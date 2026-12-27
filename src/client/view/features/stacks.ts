@@ -2,7 +2,8 @@
 // The rules are in rules/features/stacks.ts. The effects are those of client/pack/, drawn by elements.ts beside this.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mixed, type Element } from '../../../rules/elementals';
+import { mixed } from '../../../rules/elementals';
+import type { Element } from '../../../rules/patchwork';
 import type { Mark, StacksNews } from '../../../rules/features/stacks';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
@@ -163,7 +164,7 @@ class StackScene implements Scene {
   }
   /** The threads between enemies. They grow thicker with their bond, and a hit runs along them as a thicker place. */
   private tie(now: number, seconds: number) {
-    const [dark, rim] = this.threads as [THREE.InstancedMesh, THREE.InstancedMesh]; let n = 0;
+    const [dark, rim] = this.threads as unknown as [THREE.InstancedMesh, THREE.InstancedMesh]; let n = 0;
     for (const t of this.ties.slice(0, TIES)) {
       const from = this.on.get(t.a)?.body, to = this.on.get(t.b)?.body; if (!from || !to) continue;
       t.shown += (t.strong - t.shown) * Math.min(1, seconds * 4);

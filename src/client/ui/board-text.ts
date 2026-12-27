@@ -1,6 +1,6 @@
 // What a board comes to, in words and numbers. For each piece that people wear: its numbers ("7.2, 7.2, 19.4 damage", with everything attached), and what every attached patch does to it
 // ("heals you and friends within 2 tiles for 8 on use"). What the words mean is in docs/guide/gear.md, "The words for patches".
-import { buildFrom, ELEMENTS, type Build, type Element, type SlotBuild } from '../../rules/features/build';
+import { buildFrom, type Build, type Element, type SlotBuild } from '../../rules/features/build';
 import { BORROW } from '../../rules/features/buckle';
 import { aloneWait, MOMENT } from '../../rules/features/between';
 import { isWeapon, SHELTER } from '../../rules/features/combat';
@@ -12,6 +12,9 @@ import { cellsOf, pieceOf, PIECES, type Sewn, PRICE, REACH, WAYS, work, wornIn, 
 import { LAST, lentBy, numbersOf, plain } from './numbers';
 import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
+import { elementShort } from './element-text';
+import { SPIRIT } from '../../rules/spirit';
+import { TAG_NAMES } from './tags';
 
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
 const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', bellringer: 'Ring', cloud_staff: 'Wave', ramhorn_bow: 'Shoot', edelweiss_spear: 'Stab', acorn_shield: 'Shield', silver_knives: 'Knife', willow_bow: 'Shoot', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal' };
@@ -44,9 +47,9 @@ function factsOf(piece: SlotBuild): Fact[] {
 /** What a pendant does to the piece it is attached to. Its damage and healing are among the piece's numbers already, so this says how much of them is the pendant's. */
 function elementOn(piece: SlotBuild, element: Element): string {
   const { item } = piece, n = numbersOf(piece), grown = grows(piece.efficacy), friend = `heals you and a friend for ${grown} over ${seconds(grown * LIFE.every)}`, whole = 'a Perfect Block also', jump = (much: number | undefined) => `jumps on to ${LIGHTNING.jumps} more enemies for ${much}`;
-  const last = element === 'life' ? '' : `${staffOf(item) ? 'the last pulse' : 'the last hit'} does ${tenth(LAST[element] * piece.efficacy)} more to the nearest enemy`, steals = `heals you${item === 'harvest_sickle' ? ' and a friend' : ''} for ${part(LIFE.steal.part)} of all its damage, up to ${tenth(LIFE.steal.most * piece.efficacy)} a second`;
+  const last = element !== 'fire' && element !== 'lightning' ? '' : `${staffOf(item) ? 'the last pulse' : 'the last hit'} does ${tenth(LAST[element] * piece.efficacy)} more to the nearest enemy`, steals = `heals you${item === 'harvest_sickle' ? ' and a friend' : ''} for ${part(LIFE.steal.part)} of all its damage, up to ${tenth(LIFE.steal.most * piece.efficacy)} a second`;
   if (mendsWith(piece)) return `: heals ${item === 'bloom_staff' ? 'the friend you aim at' : item === 'cloud_staff' ? 'every friend its light meets' : 'you and a friend with the last hit'}. ${staffOf(item) ? `The last pulse heals ${grown} more over ${seconds(grown * LIFE.every)}. ` : ''}On an enemy, it ${steals}`;
-  if (item === 'acorn_shield') return `: ${whole} ${element === 'life' ? friend : element === 'fire' ? `burns, for ${tenth(n.deals![0]! - numbersOf({ ...piece, element: null }).deals![0]!)} of its damage` : `sends out lightning, which ${jump(n.jumps![0])}`}`;
+  if (item === 'acorn_shield') return `: ${whole} ${element === 'life' ? friend : element === 'fire' ? `burns, for ${tenth(n.deals![0]! - numbersOf({ ...piece, elements: [], element: null }).deals![0]!)} of its damage` : `sends out lightning, which ${jump(n.jumps![0])}`}`;
   if (item === 'leather_boots') return `leaves a trail that does ${n.deals![0]} damage`;
   if (item === 'clover_boots') return `ends in a burst that does ${n.deals![0]} damage${element === 'fire' ? ', burning included' : element === 'lightning' ? ` and ${jump(n.jumps![0])}` : `. If it hits, it ${friend}`}`;
   if (wornIn(item) === 'offhand') return element === 'fire' ? `: burns for ${part(FIRE.part)} more damage` : element === 'lightning' ? `: jumps on to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} of the damage` : `: ${friend} if it hits`;
@@ -86,7 +89,7 @@ export function bothOf(piece: SlotBuild): string {
 function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string {
   // Health that a pendant gives bit by bit is always the same much, so nothing raises it. Stolen life goes along with the damage.
   const { item, element } = piece, { change = {}, room, joins } = added, said: string[] = [], both = bothOf(piece);
-  if (added.element) return briefElement(piece, ELEMENTS[added.does]!) || elementOn(piece, ELEMENTS[added.does]!);
+  if (added.element) { const { turns } = pieceOf(added.does)!; return SPIRIT.on || !['fire', 'lightning', 'life'].includes(turns!) ? elementShort(turns!) : briefElement(piece, turns!) || elementOn(piece, turns!); }
   if (added.pays) return `: ${isWeapon(item) ? `${signed(PRICE.stronger)} ${both}` : `${signed(PRICE.wait - 1)} cooldown`}`;
   if (added.uses) return `: used for free on trigger${(added.much ?? 1) > 1 ? `, at ${part(added.much!)} strength` : ''}`;
   if (added.sets || added.starts) return ': triggers it';
@@ -121,10 +124,12 @@ export function attachedOn(board: Board, does: Working = work(board)): Attached[
     return core ? core.added.map(added => { const text = addedTo(slots[slot]!, added, slots), bare = text.replace(/^: /, ''); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, text: `${abilityOf(core.item)}${text.startsWith(':') ? '' : ' '}${text}`, after: bare[0]!.toUpperCase() + bare.slice(1), tone: added.pays ? 'pays' : added.sets || added.starts ? 'sets' : 'gains', bare, ...(added.setBy && { onTrigger: triggered(added, core.item, bothOf(slots[slot]!), true) }), ...((added.uses || added.starts || added.setBy === 'patch') && { quiet: true as const }) }; }) : [];
   });
 }
-/** What a patch gives Efficacy to, other than gear, a line for each kind of patch. */
+/** What a patch gives Efficacy to or turns into an element, other than gear, a line for each kind of patch. */
 export const shinesOn = (board: Board, from: number, does: Working): string[] => {
   const to = new Map<string, number>();
   for (const s of does.shines) if (s.from === from) { const line = `${ITEMS[board.pieces[s.to]!.item].name}|${signed(s.adds)}`; to.set(line, (to.get(line) ?? 0) + 1); }
+  const { turns } = pieceOf(board.pieces[from]!.item)!, turned = turns && does.arrows.filter(a => a.from === from && a.state === 'on' && a.to !== null && !wornIn(board.pieces[a.to]!.item)).map(a => row('gains', ITEMS[board.pieces[a.to!]!.item].name, `turns into ${TAG_NAMES[turns]}`));
+  if (turned?.length) return turned;
   return [...to].map(([line, n]) => { const [name, adds] = line.split('|'); return row('gains', `${name}${n > 1 ? ` ×${n}` : ''}`, `${adds} Efficacy`); });
 };
 /** "Firefly, 2 Slingshots and Firecracker". */
@@ -182,6 +187,10 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
     return `No effect on the ${nameOf(front.to)}.`;
   }
   if (!placed || !info || wornIn(placed.item) || !info.arrows.length || mine.some(a => a.state === 'on')) return null;
+  if (info.turns) {
+    const [at] = mine, to = at?.to == null ? null : board.pieces[at.to]!.item;
+    return to === null ? 'No effect: point its arrow at your main hand, your boots, or a patch that does something by itself, such as a Firecracker.' : at!.state === 'full' ? `No effect: the ${ITEMS[to].name} takes no more patches.` : wornIn(to) === 'pendant' ? 'No effect: a pendant has no hits or dashes to turn into an element.' : Object.values(does.cores).some(c => c.placed === at!.to && c.elements.includes(info.turns!)) ? `No effect: the ${ITEMS[to].name} has this element already.` : `No effect on the ${ITEMS[to].name}.`;
+  }
   const at = mine.find(a => a.to !== null), name = at ? `the ${ITEMS[board.pieces[at.to!]!.item].name}` : '', full = mine.some(a => a.state === 'full');
   if (info.joins) return full ? 'No effect: one of the two takes no more patches.' : 'No effect: it has to lie between two of your main hand, off-hand and boots.';
   if (info.passes) return 'No effect: point a charm at it, and its own arrow at a piece you wear.';

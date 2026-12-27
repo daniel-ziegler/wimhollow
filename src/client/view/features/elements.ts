@@ -158,7 +158,7 @@ class ElementScene implements Scene {
 
   news(message: unknown) {
     const m = message as ElementNews, now = performance.now(); this.now = now;
-    if (m.t === 'edge') { if (m.element) this.elements.edges.set(m.who, m.element); else this.elements.edges.delete(m.who); if (m.ethereal) this.elements.ethereal.add(m.who); else this.elements.ethereal.delete(m.who); return; }
+    if (m.t === 'edge') { this.elements.turn(m.who, m.elements); if (m.ethereal) this.elements.ethereal.add(m.who); else this.elements.ethereal.delete(m.who); return; }
     if (m.t === 'throw') { this.thrown(m); return; }
     if (m.t === 'mend') { this.healed(m); return; }
     // The server decides a blow before it lands on this screen.

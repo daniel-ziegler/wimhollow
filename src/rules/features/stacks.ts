@@ -1,8 +1,11 @@
 // Elements from patches: every hit puts a stack of each of its elements on the enemy, and what they do there is in ../elementals.ts. Nothing here asks which element it is, so any mix works.
+// Only with SPIRIT.on so far. Everywhere else an element does what elements.ts says.
 // Whoever hits an enemy adds to the same stacks, so friends build them up together. Harm from here is never a hit of its own: it puts nothing on.
 import type { Adventure, Note } from '../adventure';
-import { bent, MIXES, mixed, rulesFor, type Bend, type Element, type Hold, type Rules } from '../elementals';
+import { bent, MIXES, mixed, rulesFor, type Bend, type Hold, type Rules } from '../elementals';
 import { far, round } from '../numbers';
+import type { Element } from '../patchwork';
+import { SPIRIT } from '../spirit';
 import type { Player } from '../world';
 import { buildOf } from './build';
 import { enemiesNear, foesIn, harm, impsIn, isDown, KILLED, STRUCK, stun, type Foe, type Struck } from './combat';
@@ -45,7 +48,7 @@ const SLOWEST = 0.35;
 export const MENDS = { once: 10, each: 7 };
 
 const isGone = (adventure: Adventure, who: Enemy) => ('kind' in who ? who.hp <= 0 || !impsIn(adventure).has(who.id) : !foesIn(adventure).has(who));
-const bendsOf = (adventure: Adventure, player: Player): readonly Bend[] => buildOf(adventure, player).bends ?? [];
+const bendsOf = (adventure: Adventure, player: Player): readonly Bend[] => buildOf(adventure, player).bends;
 /** How many stacks of an element an enemy has. */
 export const stacksOn = (adventure: Adventure, who: Enemy, element: Element): number => worldOf(adventure).on.get(who)?.get(element)?.many ?? 0;
 
@@ -121,7 +124,7 @@ export function soak(adventure: Adventure, player: Player, elements: readonly El
 /** The hits of one swing are heard one by one, and count together at the end of the step. */
 const swings = new WeakMap<Adventure, Map<Player, Struck[]>>();
 STRUCK.push((adventure, struck) => {
-  if (!buildOf(adventure, struck.player).slots.weapon?.elements?.length) return;
+  if (!SPIRIT.on || !buildOf(adventure, struck.player).slots.weapon?.elements.length) return;
   const all = swings.get(adventure) ?? swings.set(adventure, new Map()).get(adventure)!, mine = all.get(struck.player);
   if (mine) mine.push(struck); else all.set(struck.player, [struck]);
 });

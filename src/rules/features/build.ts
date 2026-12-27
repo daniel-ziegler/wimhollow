@@ -1,19 +1,23 @@
 // The one answer to what somebody's patchwork board does. Everything about fighting and healing asks buildOf() and never looks at the board itself.
 import type { Adventure } from '../adventure';
 import { isQuiver, type ItemId, type WearSlot, type Worn } from '../items';
-import { cellsOf, coveredBy, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, pieceOf, PIECES, work, wornIn, type Board, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
+import { cellsOf, coveredBy, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, pieceOf, PIECES, work, wornIn, type Board, type Element, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
+import { tagBends, type Bend } from '../elementals';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { boardOf, lay, liftPockets } from './patchwork';
 
-export type Element = 'fire' | 'lightning' | 'life';
-export const ELEMENTS: { readonly [I in ItemId]?: Element } = { fire_pendant: 'fire', lightning_pendant: 'lightning', life_pendant: 'life' };
+export type { Element };
+/** The pendants that are an element. */
+export const ELEMENTS: { readonly [I in ItemId]?: Element } = Object.fromEntries(Object.entries(PIECES).flatMap(([item, { turns, links }]) => (turns && links ? [[item, turns]] : [])));
 
 /** What the board makes of the piece in one slot. 1 is as it is, and 1.2 is 20% more. */
 export interface SlotBuild {
   readonly item: ItemId;
-  /** From a pendant that touches it. For the pendant itself, its own. */
+  /** Everything that it is made of, each once: from element patches that point at it, and from a pendant that is an element. The rules ask only this. */
+  readonly elements: readonly Element[];
+  /** The first of them, for what can show only one. */
   readonly element: Element | null;
   /** Multiplies everything good that this piece does. `stronger` has it already, so this is only for what goes by neither damage nor healing of its own: how long a Stun, a Taunt or a glow lasts, and the fixed extras of the pendants. Never for waits, reach or penalties. */
   readonly efficacy: number;
@@ -46,6 +50,8 @@ export interface Build {
   readonly moments: readonly Moment[];
   /** Patches that set each other off, see chains.ts. It stays the same object until the board changes. */
   readonly chains: readonly Link[];
+  /** What their patches and tags change about elements, see rulesFor in elementals.ts. */
+  readonly bends: readonly Bend[];
   /** How many of each tag are active, see tags.ts. */
   readonly tags: Readonly<Record<Tag, Tagged>>;
 }
@@ -79,19 +85,19 @@ export function boardWith(rows: readonly Row[]): Board {
 }
 export const laidBoard = (id: BoardId): Board => boardWith(LAID[id].pieces);
 
-const PLAIN = { element: null, efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
+const PLAIN = {  efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
 /** What a board comes to with this on. */
 export function buildFrom(board: Board, worn: Worn): Build {
-  const { cores, health, guards, buckled, moments, chains, tags } = work(board), passes = worn.pendant ? ELEMENTS[worn.pendant] ?? null : null;
+  const { cores, health, guards, buckled, moments, chains, tags, bends } = work(board);
   const slot = (id: WearSlot): SlotBuild | null => {
     const item = worn[id], core = cores[id];
     // A quiver does nothing by itself, so there is nothing to build up.
     if (!item || isQuiver(item)) return null;
-    if (core?.item !== item) return { ...PLAIN, item, element: ELEMENTS[item] ?? null };
+    if (core?.item !== item) { const own = ELEMENTS[item]; return { ...PLAIN, item, elements: own ? [own] : [], element: own ?? null }; }
     const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes } = core;
-    return { item, element: core.element ? passes : null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }) };
+    return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }) };
   };
-  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, guards, buckled, moments, chains, tags };
+  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, guards, buckled, moments, chains, tags, bends: [...bends, ...tagBends(tags)] };
 }
 /** Whose Life Pendant is melded into their main hand, to try that. */
 const melded = new WeakSet<Player>();
@@ -102,7 +108,7 @@ export function buildOf(adventure: Adventure, player: Player): Build {
   const worn = wornBy(adventure, player), board = boardOf(adventure, player), meld = melded.has(player), last = made.get(player), now = (build: Build) => FOR_NOW.reduce((b, change) => change(adventure, player, b), build);
   if (last && last.board === board && last.worn === worn && last.meld === meld) return now(last.build);
   const plain = buildFrom(board, worn), { weapon } = plain.slots;
-  const build = meld && weapon?.element === 'life' && BLADES.has(weapon.item) ? { ...plain, slots: { ...plain.slots, weapon: { ...weapon, ethereal: true as const } } } : plain;
+  const build = meld && weapon?.elements.includes('life') && BLADES.has(weapon.item) ? { ...plain, slots: { ...plain.slots, weapon: { ...weapon, ethereal: true as const } } } : plain;
   made.set(player, { board, worn, meld, build });
   return now(build);
 }

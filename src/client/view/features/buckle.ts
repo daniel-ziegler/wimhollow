@@ -9,7 +9,7 @@ import type { FeatureView, Scene } from './scene';
 /** How long it runs outward, in milliseconds. */
 const RUNS = 340;
 /** A light edge and a deeper color behind it. */
-const COLORS = { none: ['#fff3c4', '#e8b84a'], heals: ['#e4ffc9', '#5fc77a'], fire: ['#ffe28a', '#f0634a'], lightning: ['#ffffff', '#86c4f8'], life: ['#f1ffb8', '#5fd23a'] } as const;
+const COLORS = { none: ['#fff3c4', '#e8b84a'], heals: ['#e4ffc9', '#5fc77a'], fire: ['#ffe28a', '#f0634a'], lightning: ['#ffffff', '#86c4f8'], life: ['#f1ffb8', '#5fd23a'], wind: ['#f2fffa', '#5cc4b8'], shadow: ['#e2b8ff', '#6a35a8'], radiance: ['#fffbe0', '#f2b93a'] } as const;
 /** The cut above the ground, in the Buckle's own colors: how long it takes, how high it is and half its width, in tiles. */
 const CUT = { runs: 260, high: 0.55, wide: 0.13, tail: 0.6 }, TEAL = ['#17697c', '#3dbcc4', '#f4fffc'];
 /** From the camera into the world. */

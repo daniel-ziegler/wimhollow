@@ -46,6 +46,11 @@ export const GEAR_ITEMS = {
   lightning_pendant: { name: 'Lightning Pendant', group: 'weapons', wear: 'pendant' },
   life_pendant: { name: 'Life Pendant', group: 'weapons', wear: 'pendant' },
   // What goes on the patchwork board.
+  // One small patch for each element. Its arrow turns what it points at into that.
+  fire_patch: { name: 'Fire Patch', group: 'weapons' }, lightning_patch: { name: 'Lightning Patch', group: 'weapons' }, life_patch: { name: 'Life Patch', group: 'weapons' },
+  wind_patch: { name: 'Wind Patch', group: 'weapons' }, shadow_patch: { name: 'Shadow Patch', group: 'weapons' }, radiance_patch: { name: 'Radiance Patch', group: 'weapons' },
+  // These change what elements do on enemies.
+  acorn_cup: { name: 'Acorn Cup', group: 'weapons' }, honey_drop: { name: 'Honey Drop', group: 'weapons' }, tinderbox: { name: 'Tinderbox', group: 'weapons' },
   buckle: { name: 'Buckle', group: 'weapons' },
   forked_twig: { name: 'Forked Twig', group: 'weapons' },
   root_knot: { name: 'Root Knot', group: 'weapons' },

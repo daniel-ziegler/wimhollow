@@ -1,9 +1,7 @@
 // The six elements as they work from patches: what their stacks do while they are on an enemy, and how two elements on one enemy strengthen each other. Only descriptions and numbers.
 // features/stacks.ts has the one set of rules for all of them. Every number here can be changed by a patch, see Bend: how many stacks, how long, what they do, to whom, and how strongly two elements mix.
 // Nothing uses stacks up yet. A cash-out is meant to be something that people build on their patchwork: it would be one more kind of Bend, and take the stacks off in stacks.ts.
-export const ELEMENT_IDS = ['fire', 'lightning', 'life', 'wind', 'shadow', 'radiance'] as const;
-export type Element = (typeof ELEMENT_IDS)[number];
-export const isElement = (value: unknown): value is Element => (ELEMENT_IDS as readonly unknown[]).includes(value);
+import { BONUS, stepOf, type Element, type Tag, type Tagged } from './patchwork';
 
 /** What stacks do. Each can be there or not, and a stack can do several. `part` is always for each stack, and of what a hit does, so slow and quick weapons are alike. Times in milliseconds, distances in tiles. */
 export interface Hold {
@@ -67,9 +65,18 @@ export interface Bend {
   /** Its stacks do this and nothing else. */ readonly hold?: Hold;
   /** Elements mix so much more strongly: 0.5 is half as much again. */ readonly mixes?: number;
 }
+/** What the tags of the newer elements bring. Those of fire, lightning and life are in features/tags.ts. */
+export function tagBends(tags: Readonly<Record<Tag, Tagged>>): Bend[] {
+  const { wind, shadow, radiance } = BONUS, at = (tag: Tag, step: number, bend: (much: number) => Bend) => (stepOf(tags[tag].count) >= step ? [bend(tags[tag].much)] : []);
+  return [
+    ...at('wind', 2, n => ({ on: 'wind', mixes: wind.mixes * n })), ...at('wind', 4, () => ({ on: 'wind', most: wind.stacks })), ...at('wind', 8, n => ({ on: 'wind', mixes: wind.more * n })),
+    ...at('shadow', 2, n => ({ on: 'shadow', more: { 'ties.part': shadow.stronger * n, 'deepens.part': shadow.stronger * n } })), ...at('shadow', 4, () => ({ on: 'shadow', most: shadow.stacks })), ...at('shadow', 8, n => ({ on: 'shadow', more: { 'ties.part': shadow.more * n, 'deepens.part': shadow.more * n } })),
+    ...at('radiance', 2, n => ({ on: 'radiance', more: { 'shines.reach': radiance.further * n } })), ...at('radiance', 4, () => ({ on: 'radiance', most: radiance.stacks })), ...at('radiance', 8, n => ({ on: 'radiance', more: { 'shines.part': radiance.more * n } })),
+  ];
+}
 /** The same Hold with other numbers. */
 export function bent(hold: Hold, more: Numbers, plus: Numbers = {}, much = 1): Hold {
-  const next = structuredClone(hold) as Record<string, Record<string, number>>;
+  const next: Record<string, Record<string, number>> = Object.fromEntries(Object.entries(hold).map(([what, numbers]) => [what, { ...numbers }]));
   for (const [path, by] of Object.entries(more)) { const [what, key] = path.split('.') as [string, string]; if (next[what]?.[key] !== undefined) next[what][key]! *= 1 + by * much; }
   for (const [path, by] of Object.entries(plus)) { const [what, key] = path.split('.') as [string, string]; if (next[what]?.[key] !== undefined) next[what][key]! += by * much; }
   return next as Hold;

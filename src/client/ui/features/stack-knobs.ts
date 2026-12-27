@@ -1,5 +1,6 @@
 // The section "Elements" of ?test=feel: every number of what elements do to enemies, as they stand in rules/elementals.ts, and the switch between the two ways of shadow. A new number there needs only its name here.
-import { ELEMENT_IDS, ELEMENTALS, MIXES, setShadow, SHADOWS, shadowWay, type Element, type ShadowWay } from '../../../rules/elementals';
+import { ELEMENTALS, MIXES, setShadow, SHADOWS, shadowWay, type ShadowWay } from '../../../rules/elementals';
+import { ELEMENT_IDS, type Element } from '../../../rules/patchwork';
 import { keptHere } from '../pane';
 import { inWords, isMoved, sliderGroups, type Slider } from './feel-knobs';
 
