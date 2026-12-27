@@ -133,12 +133,20 @@ export const GROUND = `<defs><radialGradient id="dusk" cx=".5" cy=".42" r=".75">
   + [[-3, -3], [S + 3, -3], [-3, S + 3], [S + 3, S + 3]].map(([x, y]) => `<path d="${STAR}" transform="translate(${x} ${y}) scale(1.7)" fill="#fff3cf" stroke="#241f47" stroke-width="1.2"/>`).join('');
 /** Little lights that rise from it: where, how large, and when each begins. They are HTML, so that they cost nothing to move. */
 export const MOTES = Array.from({ length: 8 }, (_, i) => `<i style="left:${(i * 61 + 7) % 97}%;top:${(i * 37 + 22) % 92}%;--big:${[8, 13, 10][i % 3]}px;animation-delay:${-(i * 1.7) % 8}s"></i>`).join('');
-/** The spaces for patches: one plain piece of cloth with one line of thread around all that touch, so that the only edges on it are those of the patches. seams: lines between the spaces, while something is in hand that goes there. */
-export function linen(cells: readonly Cell[], seams = false): string {
-  const has = new Set(cells.map(c => c.join())), between = !seams ? '' : cells.flatMap(([x, y]) => [...(has.has(`${x + 1},${y}`) ? [`M${(x + 1) * Q} ${y * Q + 9}v${Q - 18}`] : []), ...(has.has(`${x},${y + 1}`) ? [`M${x * Q + 9} ${(y + 1) * Q}h${Q - 18}`] : [])]).join('');
-  return `${lie(around(cells, Q, -6, 16), LINEN, LINE)}${between && `<path d="${between}" stroke="#a8997f" stroke-width="2.4" stroke-dasharray="2 7" stroke-linecap="round"/>`}<path d="${around(cells, Q, -0.5, 12)}" fill="none" stroke="#a08c6c" stroke-width="2.4" stroke-dasharray="7 5.5" stroke-linecap="round"/>`;
+/** How clearly each space shows on the light cloth, from faint to strong. "plain" shows none of them until something is in hand. */
+export const SPACE_LOOKS = { plain: 'Plain', seams: 'Seams', squares: 'Squares', pockets: 'Soft pockets' } as const;
+export type SpaceLook = keyof typeof SPACE_LOOKS;
+const LINEN = '#efe8da', LINEN_DARK = '#e3d8c3', LINEN_THREAD = '#b5a587';
+/** The spaces for patches: light cloth with one line of thread around all that touch. Each space shows on it, but quieter than any patch. held: something is in hand that goes there. */
+export function linen(cells: readonly Cell[], look: SpaceLook, held = false): string {
+  const has = new Set(cells.map(c => c.join())), lines = look === 'seams' || look === 'plain' && held;
+  const between = !lines ? '' : cells.flatMap(([x, y]) => [...(has.has(`${x + 1},${y}`) ? [`M${(x + 1) * Q} ${y * Q + 9}v${Q - 18}`] : []), ...(has.has(`${x},${y + 1}`) ? [`M${x * Q + 9} ${(y + 1) * Q}h${Q - 18}`] : [])]).join('');
+  const each = look !== 'squares' && look !== 'pockets' ? '' : cells.map(([cx, cy]) => {
+    const x = cx * Q, y = cy * Q, square = `<rect x="${x + 6}" y="${y + 6}" width="${Q - 12}" height="${Q - 12}" rx="11" fill="${LINEN_DARK}" ${look === 'pockets' ? `stroke="${LINEN_THREAD}" stroke-opacity=".7" stroke-width="1.8"` : ''}/>`;
+    return look === 'squares' ? square : `${square}<path d="M${x + 14} ${y + 16}Q${x + 32} ${y + 21} ${x + 50} ${y + 16}" fill="none" stroke="${LINEN_THREAD}" stroke-width="3" stroke-linecap="round"/><path d="M${x + 13} ${y + 25}V${y + 42}Q${x + 13} ${y + 51} ${x + 22} ${y + 51}H${x + 42}Q${x + 51} ${y + 51} ${x + 51} ${y + 42}V${y + 25}" fill="none" stroke="${LINEN_THREAD}" stroke-width="2" stroke-dasharray="5 5" stroke-linecap="round"/>`;
+  }).join('');
+  return `${lie(around(cells, Q, -6, 16), LINEN, LINE)}${each}${between && `<path d="${between}" stroke="${LINEN_THREAD}" stroke-width="2.6" stroke-dasharray="${look === 'seams' ? '6 5' : '2 7'}" stroke-linecap="round"/>`}<path d="${around(cells, Q, -0.5, 12)}" fill="none" stroke="#a08c6c" stroke-width="2.4" stroke-dasharray="7 5.5" stroke-linecap="round"/>`;
 }
-const LINEN = '#efe8da';
 /** The light around the copies of what you wear, below every piece. It is one drawing that patchwork.css blurs, so that lights which meet melt into each other and never add up. It is a layer of its own, because blurring it again with every change is slow. */
 export const auras = (pieces: readonly Placed[]) => pieces.map(p => { const slot = wornIn(p.item), color = slot && light(SLOT_COLORS[slot], 0.3); return color ? `<path d="${around(cellsOf(p), Q, 3, 17)}" fill="${color}" stroke="${color}" stroke-width="14"/>` : ''; }).join('');
 /** A line of light around a piece, for what is pointed at or in hand. */

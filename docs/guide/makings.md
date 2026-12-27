@@ -26,6 +26,8 @@ const { item, body, stays } = mixOf(weapon, element, imp.kind); // element: what
 
 **Air without a weapon**, such as a horn, a landing or a shot that rushes by: `airOf(game).burst({ element, x, z, far, at, ends })` (`view/wind/burst.ts`). It draws the ring, the swirls behind it and what they carry, and all of its looks come from `wears` and `air` of the element. `dir` and `half` make it a cone, `inward` a breath, and `air: 0` leaves only what is carried. `body` names an enemy or a boss: the air takes its color, and some of its wool or petals fly along, with or without an `element`. For a claw or a horn that sweeps past there is `airOf(game).sweep(…)`, for a plain ring `.ring(…)` and for a stab `.stab(…)`, with `tintOfBody(enemy, element)` as their color. Use these for enemies, bosses and off-hands instead of drawing rings and wisps of your own.
 
+**Small loose stuff** from something big: `airOf(game).bits?.scatter('dust', …)`, also `ember`, `fire`, `silk` and `petal` (`view/features/bits.ts`). What a hit throws off comes from `mixOf` by itself. Only solid stones and pieces of shell are drawn on their own, because they have edges and a shadow.
+
 **To try them:** the section "Mix anything" of `/?test=feel` has every material on every weapon, all seven elements, also the four that no pendant gives yet, and sliders for the traits and rules that count in what is worn. New ones stand there by themselves. It only changes what is drawn. In the link it is `&mix=wood,frost,…`.
 
 **To see many at once:** `npm run mixes` takes a picture of each mix at the moment of a hit and puts them side by side, in about 3 seconds each:

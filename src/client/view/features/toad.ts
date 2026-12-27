@@ -17,10 +17,10 @@ import { acrossOf } from '../../makings/ways';
 import { coresOf } from './cores';
 import type { FeatureView, Scene } from './scene';
 import { PLOPS, shard } from './toad-fall';
-import { ember, ToadFigure } from './toad-figure';
+import { ToadFigure } from './toad-figure';
 
-const { corals, golds, stones, woods } = COLORS;
-interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; kind: 'ember' | 'dust' | 'shard' }
+const { corals, golds, woods } = COLORS;
+interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; }
 interface Ball { x: number; y: number; z: number; way: number; age: number; marks: THREE.Mesh[]; flat: FlatBall }
 /** Burning ground, with the black patch under it. */
 interface Burn { x: number; z: number; age: number; lasts: number; radius: number; marks: THREE.Mesh[] }
@@ -45,13 +45,13 @@ function live(game: Game): Scene {
   const group = new THREE.Group();
   coresOf(game).bosses.push(() => (toad?.group.visible ? toad.core : null));
   let toad: ToadFigure | null = null, news: Extract<ToadNews, { t: 'toad' }> | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 };
-  const fire = new Fire(), splinters = new Sparks(), parts = pieces().map(shape => new Batch(shape, true)), burns = new Map<number, Burn>(), balls = new Map<number, Ball>(), drops: Drop[] = [], shocks: Shock[] = [], bits: Bit[] = [];
+  const fire = new Fire(), splinters = new Sparks(), parts = pieces().map(shape => new Batch(shape, true)), burns = new Map<number, Burn>(), balls = new Map<number, Ball>(), drops: Drop[] = [], shocks: Shock[] = [], shell: Bit[] = [];
   const staffAt = new THREE.Vector3();
   group.add(fire.mesh, ...parts.map(p => p.group));
   let splintering = false;
   const throwOne = (x: number, y: number, z: number, way: number, size: number) => { const flat = new FlatBall(way, size); flat.show(x, y, z, 0); group.add(flat.mesh); return flat; };
   const douse = (flat: FlatBall | undefined) => { if (flat) { group.remove(flat.mesh); flat.dispose(); } };
-  let embers: Batch | null = null, dust: Batch | null = null, shards: Batch | null = null;
+  let shards: Batch | null = null;
   /** Whether it has hit the ground yet, once it is beaten. */
   let landed = false, plopped = 0;
   /** Seconds since the thump, and how far it moves the picture. */
@@ -83,10 +83,12 @@ function live(game: Game): Scene {
     burns.set(id, { x, z, age, lasts, radius: r, marks: lay(x, z, [[scorch, woods[0], 0.75, r], [scorch, corals[0], 0.7, r * 0.78], [rim, corals[3], 0.9, r]]) });
   };
 
-  const burst = (kind: Bit['kind'], x: number, y: number, z: number, count: number, fast: number, size = 1) => {
+  /** Pieces of the shell are solid. All else is the same small stuff that flies off when anything is hit (bits.ts). */
+  const burst = (kind: 'ember' | 'dust' | 'shard', x: number, y: number, z: number, count: number, fast: number, size = 1) => {
+    if (kind !== 'shard') { air.bits?.scatter(kind === 'ember' ? 'fire' : 'dust', x, y, z, count, fast, size); return; }
     for (let i = 0; i < count; i++) {
       const way = (i / count) * 6.283 + Math.random(), speed = fast * (0.6 + Math.random() * 0.7);
-      bits.push({ kind, x, y, z, dx: Math.sin(way) * speed, dy: 1.5 + Math.random() * 2.5, dz: Math.cos(way) * speed, age: 0, life: 0.4 + Math.random() * 0.4, size: size * (0.7 + Math.random() * 0.8) });
+      shell.push({ x, y, z, dx: Math.sin(way) * speed, dy: 1.5 + Math.random() * 2.5, dz: Math.cos(way) * speed, age: 0, life: 0.4 + Math.random() * 0.4, size: size * (0.7 + Math.random() * 0.8) });
     }
   };
   // His claws and landings are the same torn air as that of weapons, in his color (view/wind/).
@@ -222,7 +224,7 @@ function live(game: Game): Scene {
           for (const [mesh, size] of [[sweep, grown], [sweepFull, radius * coming], [sweepEdge, grown]] as const) { mesh.visible = coming > 0.05; mesh.position.set(at.x, 0.06, at.z); mesh.rotation.y = at.facing; mesh.scale.setScalar(size); }
         }
         fire.hold(toad.flameAt(staffAt), seconds, STAFF * toad.fire);
-        if (act === 'fire' && age < TOAD.fire.lands + 0.3 && Math.random() < seconds * 26) { const p = toad.flameAt(new THREE.Vector3()), a = Math.random() * 6.28; bits.push({ kind: 'ember', x: p.x + Math.sin(a) * 0.7, y: p.y, z: p.z + Math.cos(a) * 0.7, dx: -Math.sin(a) * 1.8, dy: 1.6, dz: -Math.cos(a) * 1.8, age: 0, life: 0.38, size: 0.8 }); }
+        if (act === 'fire' && age < TOAD.fire.lands + 0.3 && Math.random() < seconds * 26) { const p = toad.flameAt(new THREE.Vector3()), a = Math.random() * 6.28; air.bits?.scatter('fire', p.x + Math.sin(a) * 0.7, p.y, p.z + Math.cos(a) * 0.7, 1, 1.2, 0.8); }
       }
 
       for (const [id, ball] of balls) {
@@ -253,7 +255,7 @@ function live(game: Game): Scene {
         if (gone > 0.5) { lift(s.marks); shocks.splice(i, 1); continue; }
         for (const m of s.marks) { m.scale.setScalar(Math.min(reach, s.radius)); (m.material as THREE.MeshBasicMaterial).opacity = m.userData.opacity * Math.min(1, 1 - gone / 0.5); }
         // Earth thrown up along the front.
-        if (gone < 0) for (let n = Math.ceil(seconds * 130); n > 0; n--) { const a = Math.random() * 6.283; bits.push({ kind: 'dust', x: s.x + Math.sin(a) * s.radius, y: 0.1, z: s.z + Math.cos(a) * s.radius, dx: Math.sin(a) * 1.6, dy: 1.8 + Math.random() * 1.6, dz: Math.cos(a) * 1.6, age: 0, life: 0.4, size: 1.1 + Math.random() * 0.7 }); }
+        if (gone < 0) for (let n = Math.ceil(seconds * 130); n > 0; n--) { const a = Math.random() * 6.283; air.bits?.scatter('dust', s.x + Math.sin(a) * s.radius, 0.1, s.z + Math.cos(a) * s.radius, 1, 1.6, 1.4); }
       }
       for (const [id, b] of burns) {
         const left = 1 - (b.age += seconds) / b.lasts;
@@ -266,21 +268,18 @@ function live(game: Game): Scene {
       if (some || splintering) parts.forEach((p, i) => { p.place(flown[i]!); p.group.children[1]!.visible = p.group.children[2]!.visible = false; }); // They shine, so they have no line and cast no shadow.
       splintering = some;
 
-      const loose: Record<Bit['kind'], THREE.Matrix4[]> = { ember: [], dust: [], shard: [] };
-      for (let i = bits.length - 1; i >= 0; i--) {
-        const b = bits[i]!;
+      const flying: THREE.Matrix4[] = [];
+      for (let i = shell.length - 1; i >= 0; i--) {
+        const b = shell[i]!;
         b.age += seconds; b.dy -= 8 * seconds; b.x += b.dx * seconds; b.z += b.dz * seconds; b.y = Math.max(0.05, b.y + b.dy * seconds);
-        if (b.age > b.life) { bits.splice(i, 1); continue; }
-        loose[b.kind].push(matrix(b.x, b.y, b.z, b.age * 9, Math.max(0.01, 1 - b.age / b.life) * b.size));
+        if (b.age > b.life) { shell.splice(i, 1); continue; }
+        flying.push(matrix(b.x, b.y, b.z, b.age * 9, Math.max(0.01, 1 - b.age / b.life) * b.size));
       }
-      if (loose.ember.length || embers) place(embers ??= new Batch(ember(), true), loose.ember);
-      if (loose.dust.length || dust) place(dust ??= new Batch(dustShape(), false), loose.dust);
-      if (loose.shard.length || shards) place(shards ??= new Batch(shard()), loose.shard);
+      if (flying.length || shards) place(shards ??= new Batch(shard()), flying);
 
       slivers.frame(seconds);
     },
   };
 }
-const dustShape = () => { const s = ember(), c = s.getAttribute('color'), to = new THREE.Color(stones[3]); for (let i = 0; i < c.count; i++) c.setXYZ(i, to.r, to.g, to.b); return s; };
 
 export const toad = { live } satisfies FeatureView;

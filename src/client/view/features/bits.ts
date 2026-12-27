@@ -6,8 +6,14 @@ type Sort = Omit<Piece, 'many' | 'fast'>;
 export type BitSort = PieceSort;
 
 interface Bit { sort: Sort; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; spin: number; color: THREE.Color }
-const MOST = 220;
+const MOST = 400;
 const within = ([least, most]: Range) => least + Math.random() * (most - least);
+
+/** Earth from a landing, sparks of a fire, light, thread and petals. Solid stones aren't here, because they have edges and a shadow. */
+const SCATTERS = {
+  dust: { sort: 'dust', colors: [0xe6d9ba, 0xf0e6cc, 0xc9bda6], large: 1.35 }, ember: { sort: 'spore', colors: [0xffc94f, 0xffe28a], large: 1 }, fire: { sort: 'spore', colors: [0xf0634a, 0xff9a4d, 0xffd06a], large: 1.1 },
+  silk: { sort: 'wool', colors: [0xfff8ee, 0xf8e6d6], large: 1.1 }, petal: { sort: 'petal', colors: [0xf2adc4, 0xf8d3da, 0xe898b6], large: 1.2 },
+} satisfies Record<string, { sort: PieceSort; colors: readonly number[]; large: number }>;
 
 export class Bits {
   readonly mesh: THREE.InstancedMesh;
@@ -31,6 +37,11 @@ export class Bits {
         age: 0, life: within(own.life), size: within(own.size), spin: 7 + Math.random() * 9, color: new THREE.Color(colors[Math.floor(Math.random() * colors.length)]),
       });
     }
+  }
+  /** What something big throws up all around it. size: 1 for as large as from a blow. */
+  scatter(what: keyof typeof SCATTERS, x: number, y: number, z: number, count: number, fast: number, size = 1) {
+    const { sort, colors, large } = SCATTERS[what], own = PIECES[sort], k = size * large;
+    this.fling({ ...own, size: [own.size[0] * k, own.size[1] * k], life: [own.life[0] * 1.3, own.life[1] * 1.3] }, count, x, z, 0, Math.PI, fast * 1.3, colors, y, 0.2 * size);
   }
   frame(seconds: number) {
     for (let i = this.list.length - 1; i >= 0; i--) if ((this.list[i]!.age += seconds) > this.list[i]!.life) this.list.splice(i, 1);

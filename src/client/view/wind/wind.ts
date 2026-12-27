@@ -35,6 +35,8 @@ class Strips {
   }
   /** The last four points, two and two, make a piece of a strip. */
   join() { const { n } = this, list = this.index.array as Uint16Array; list.set([n - 4, n - 3, n - 1, n - 4, n - 1, n - 2], this.many); this.many += 6; }
+  /** The last two rows of so many points each make a piece that is as wide as a row, side by side. */
+  weave(row: number) { const { n } = this, list = this.index.array as Uint16Array; for (let k = 0; k < row - 1; k++) { const a = n - 2 * row + k, b = n - row + k; list.set([a, a + 1, b + 1, a, b + 1, b], this.many); this.many += 6; } }
   begin() { this.n = this.many = 0; }
   end() {
     this.mesh.visible = this.many > 0; this.mesh.geometry.setDrawRange(0, this.many);
@@ -66,7 +68,14 @@ interface Ring extends RingOf { look: WindLook; seed: number; shed: number; spin
 const a = V(), b = V(), c = V(), side = V(), along = V();
 const EACH = 5; // a spot at least this often, in milliseconds
 const FAST = 0.022; // a tip as fast as this leaves all of its wind, in tiles for each millisecond
+/** Where across a trail it is thickest, from its edge inward. It is a body of air with two sides like a blade, or it would be a line when seen from the side and flat from everywhere else. */
+const RIDGE = 0.3;
 const APART = 0.09; // and about this close to the one before, in tiles, or a fast blade leaves a trail with corners
+
+const bulge = V(), ridge = V();
+const lit = new THREE.Color(), dim = new THREE.Color();
+/** The tint of a side of a trail that looks up so much, from 1 to -1. Its lower side is in its own shade. */
+function sideOf([light, shade]: Tint, up: number): Tint { const much = 0.75 * smooth(clamp(0.5 - up * 0.9)); return [lit.copy(light).lerp(shade, much), dim.copy(shade).multiplyScalar(1 - 0.22 * much)]; }
 
 /** gone: how far along the ribbon it is, in tiles, so that its streaks stay where they are in the air. */
 export interface RibbonPoint { p: THREE.Vector3; gone: number; age: number; wide: number }
@@ -79,7 +88,7 @@ export class Wind {
   private trails: Trail[] = []; private rings: Ring[] = []; private puffs: Puff[] = [];
   private readonly bursts = new Bursts(this);
   private readonly latest = new Map<number, Trail>();
-  private readonly strips = { ground: new Strips('ground', 3000, 1), shimmer: new Strips('shimmer', 3000, 2), brush: new Strips('brush', 4000, 2), strand: new Strips('strand', 12000, 3), puff: new Strips('puff', 3000, 3) };
+  private readonly strips = { ground: new Strips('ground', 3000, 1), shimmer: new Strips('shimmer', 3000, 2), brush: new Strips('brush', 9000, 2), strand: new Strips('strand', 12000, 3), puff: new Strips('puff', 3000, 3) };
   constructor() {
     for (const { mesh } of Object.values(this.strips)) this.group.add(mesh); this.group.add(this.bursts.mesh);
     this.strips.shimmer.mesh.onBeforeRender = renderer => lookBehind(renderer);
@@ -101,7 +110,7 @@ export class Wind {
         const tip = V(), inner = V(), had = t.spots.at(-1), q = (last - when) / (last - first), ox = (back.x - x) * q, oz = (back.z - z) * q;
         at(when, tip, inner); tip.x += ox; tip.z += oz; inner.x += ox; inner.z += oz;
         const gone = had ? had.tip.distanceTo(tip) : 0, then = now - (ms - when), took = had ? then - had.at : 0, fast = took > 0 ? clamp(gone / took / FAST) : 1;
-        t.spots.push({ tip, inner, at: then, gone: had ? had.gone + gone : 0, fast: mix(had?.fast ?? fast, fast, clamp(took / 14)) });
+        t.spots.push({ tip, inner, at: then, gone: had ? had.gone + gone : 0, fast: mix(had?.fast ?? fast, fast, clamp(took / 32)) });
         if (gone) step = Math.max(least, Math.min(EACH, step * Math.max(0.4, Math.min(2, APART / gone))));
       }
       t.step = step;
@@ -167,14 +176,15 @@ export class Wind {
   /** The way between the blade's tip and its inner end, for `brush`, `shimmer` and on the ground for `gust`. */
   private sheet(t: Trail, now: number) {
     const look = t.look as 'brush' | 'shimmer' | 'gust', l = WIND_LOOKS[look], { spots, tint } = t, name = look === 'gust' ? 'ground' : look, strip = this.strips[name], stays = l.stays;
-    let open = false;
+    const rows: { edge: THREE.Vector3; ridge: THREE.Vector3; inner: THREE.Vector3; out: THREE.Vector3; looks: number; gone: number; age: number; strong: number; body: number; joins: boolean }[] = [];
+    let open = false; bulge.set(0, 1, 0);
     const begin = spots[0]!, end = spots.at(-1)!; let drawn = -1;
     for (const spot of spots) {
       const { tip, inner, at, gone } = spot, age = (now - at) / stays;
       // A slow blade leaves more spots than the eye needs.
       if (open && spot !== end && gone - drawn < APART * 0.6) continue;
       if (age >= 1 || age < 0) { open = false; continue; }
-      if (!strip.fits(6)) return;
+      if (!strip.fits(rows.length * 6 + 12)) break;
       // Pointed where it begins, and thin right behind the blade once that has stopped.
       const starts = smooth(clamp((gone - begin.gone) / 0.7)), wide = l.wide * (0.25 + 0.75 * starts) * (look === 'gust' ? 1 : 0.4 + 0.6 * smooth(clamp(age * 5))) * (0.2 + 0.8 * smooth(spot.fast ?? 1)), drift = l.drift * age * 0.3, body = clamp(starts * 1.4) * (t.over ? 0.55 + 0.45 * clamp((end.gone - gone) / 0.5) : 1);
       a.copy(tip); b.copy(inner); c.subVectors(a, b); c.y = 0; if (c.lengthSq() > 1e-6) c.normalize();
@@ -184,12 +194,24 @@ export class Wind {
         strip.point(a.x, a.y, a.z, gone, 0, age, l.strong * t.strong, body, t.seed, tint); strip.point(b.x, b.y, b.z, gone, 1, age, l.strong * t.strong, body, t.seed, tint);
       } else if (look === 'brush') {
         a.y = Math.max(0.05, a.y + age * 0.08); b.y = Math.max(0.05, b.y + age * 0.08);
-        strip.point(a.x, a.y, a.z, gone, 0, age, l.strong * t.strong, body, t.seed, tint); strip.point(b.x, b.y, b.z, gone, 1, age, l.strong * t.strong, body, t.seed, tint);
+        // Across its way and across its width. It never turns over, also when a blade comes over the head.
+        const k = spots.indexOf(spot); along.subVectors(spots[Math.min(spots.length - 1, k + 1)]!.tip, spots[Math.max(0, k - 1)]!.tip); side.subVectors(b, a); const broad = side.length(); along.cross(side);
+        if (along.lengthSq() > 1e-10) { along.normalize(); if (along.dot(bulge) < 0) along.negate(); bulge.copy(along); }
+        const thick = l.thick * Math.min(1, broad / 0.5) * (1 - 0.5 * age), strong = l.strong * t.strong;
+        ridge.lerpVectors(a, b, RIDGE);
+        rows.push({ edge: a.clone(), ridge: ridge.clone(), inner: b.clone(), out: bulge.clone().multiplyScalar(thick), looks: bulge.y, gone, age, strong, body, joins: open });
+        open = true; drawn = gone; continue;
       } else {
         a.y = Math.max(0.04, a.y); b.y = Math.max(0.04, b.y);
         strip.point(a.x, a.y, a.z, gone, 1, age, l.strong * t.strong * body, 0, t.seed, tint); strip.point(b.x, b.y, b.z, gone, -1, age, l.strong * t.strong * body, 0, t.seed, tint);
       }
       if (open) strip.join(); open = true; drawn = gone;
+    }
+    // The side that looks away first and the one toward the camera over it, or they would shine through each other in stripes.
+    for (const up of rows.length ? rows[rows.length >> 1]!.out.dot(eye) > 0 ? [1, -1] : [-1, 1] : []) for (const { edge, ridge, inner, out, looks, gone, age, strong, body, joins } of rows) {
+      const own = sideOf(tint, looks * up); c.copy(ridge).addScaledVector(out, up); c.y = Math.max(0.05, c.y);
+      strip.point(edge.x, edge.y, edge.z, gone, 0, age, strong, body, t.seed, own); strip.point(c.x, c.y, c.z, gone, RIDGE, age, strong, body, t.seed, own); strip.point(inner.x, inner.y, inner.z, gone, 1, age, strong, body, t.seed, own);
+      if (joins) strip.weave(3);
     }
     if (look === 'gust' && !t.over && this.bits) {
       // What lies in the way flies along with the blade.
