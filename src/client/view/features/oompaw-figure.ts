@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import type { Core } from './cores';
 import { HORN, OOMPAW } from '../../../rules/features/kinds/oompaw';
+import { reactsOf } from '../../../rules/features/reacts';
+import { springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { even, MARK, petal, spot, type Egg } from '../face';
 import { ball, Beast, faceOn, hump, join, lathe, O, past, put, part, strokeOf, type Mood, type P } from './beast';
@@ -83,7 +85,7 @@ export class OompawFigure extends Beast {
 
   get core(): Core { return { on: this.body, at: [0, 0.5, 0], wide: 0.46 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
-    const { state, t } = imp, { blast, toot, slide, plug } = HORN, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, breath = Math.sin(time * 2.2);
+    const { state, t } = imp, { blast, toot, slide, plug } = HORN, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), breath = Math.sin(time * 2.2);
     let puff = 0.05, y = 0, tall = 1 + breath * 0.012, pitch = 0, roll = 0, nod = 0.04 + breath * 0.02, look = 0, hatUp = 0, hatTilt = -0.12, bell = 1, tip = 0, back = 0, hot = 0, size = 1, spin = 0, armsUp = 0, shake = 0, mood: keyof OompawFigure['faces'] = state === 'idle' || state === 'tired' ? 'calm' : 'puff';
     if (state === 'chase' || state === 'idle') { const walk = clamp(imp.speed / 1); roll = Math.sin(time * 9) * 0.07 * walk; y = Math.abs(Math.sin(time * 9)) * 0.05 * walk; if (state === 'idle') { look = Math.sin(time * 0.6) * 0.35; roll += Math.sin(time * 1.1) * 0.03; } }
     switch (state) {
@@ -108,11 +110,11 @@ export class OompawFigure extends Beast {
         // Pop! Over backwards with its feet in the air, and up again at the end.
         const e = out3(clamp(t / 420)) - smooth(clamp((t - plug.lies + 420) / 400)); pitch = -1.42 * e; y = 0.06 * e + hump(t / 420) * 0.45; back = 0.35 * e; roll = Math.sin(time * 3) * 0.09 * e; armsUp = 1.4 * e; hatUp = hump(t / 700) * 1.1; hatTilt = -0.12 + hump(t / 900) * 5; bell = 1 + 0.5 * hump(t / 260); puff = 0.05; mood = e > 0.2 ? 'ouch' : 'calm'; look = Math.sin(time * 4) * 0.3 * e; break;
       }
-      case 'hurt': { const e = 1 - smooth(clamp(t / OOMPAW.hurt)); pitch = -0.22 * e; tall = 1 - 0.13 * e; roll = Math.sin(t / 28) * 0.08 * e; hatUp = 0.12 * e; mood = 'ouch'; break; }
-      case 'dead': { const q = clamp(t / 420); pitch = -1.5 * out3(q); y = hump(q) * 0.6; spin = q * 2; armsUp = 1.5; hatUp = q * 0.9; hatTilt = q * 5; mood = 'ouch'; size = 1 - smooth(clamp((t - 480) / 300)); break; }
+      case 'hurt': { const e = reacts.bend * (1 - smooth(clamp(t / OOMPAW.hurt))); pitch = -0.22 * e; tall = 1 - 0.13 * e; roll = Math.sin(t / 28) * 0.08 * e; hatUp = 0.12 * e; mood = 'ouch'; break; }
+      case 'dead': { const q = clamp(t / 420); pitch = -1.5 * out3(q); y = hump(q) * 0.6 * reacts.fling; spin = q * 2 * reacts.fling; armsUp = 1.5; hatUp = q * 0.9; hatTilt = q * 5; mood = 'ouch'; size = 1 - smooth(clamp((t - 480) / 300)); break; }
       case 'sprout': size = past(clamp(t / OOMPAW.sprout)); y = hump(t / OOMPAW.sprout) * 0.3; break;
     }
-    if (sinceHit < 0.4 && state !== 'dead') tall *= 1 - 0.2 * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 26);
+    if (state !== 'dead') tall *= 1 + springOf(imp.kind, sinceHit, 0.2);
     this.puffed += (puff - this.puffed) * Math.min(1, seconds * 18); this.tip += (tip - this.tip) * Math.min(1, seconds * 12);
     const wide = (1 / Math.sqrt(tall)) * (1 + 0.1 * Math.max(0, this.puffed - 0.5)), sx = shake * Math.sin(now * 0.09);
     this.group.visible = size > 0.01; this.group.position.set(imp.x, 0, imp.z); this.group.rotation.y = imp.facing + spin; this.group.scale.setScalar(SIZE * Math.max(0.01, size));
@@ -125,6 +127,6 @@ export class OompawFigure extends Beast {
     this.horn.position.set(LIPS[0] + sx, LIPS[1] - 0.42 * lying, LIPS[2]); this.horn.rotation.x = -0.42 * lying; this.bell.scale.setScalar(bell);
     this.sled.rotation.z = roll * 0.4;
     for (const [name, f] of Object.entries(this.faces)) f.visible = name === mood;
-    this.light(sinceHit, hot);
+    this.light(whiteAt(imp.kind, sinceHit), hot);
   }
 }

@@ -13,9 +13,10 @@ import { TEST } from '../../address';
 import { elementsOf } from '../../elements';
 import { fightOf, ownStops, TURNING, type Happening, type SeenImp, type Swing } from '../../fight';
 import type { Blade, Game, More, Person, Pose } from '../../game';
+import { DROPS } from '../../../rules/features/drops';
 import type { ItemId } from '../../../rules/items';
 import { Sting } from '../../pack/sting';
-import { ITEM_SHAPES } from '../items';
+import { shapeOfItem, soonShown } from '../items';
 import { DAWN, GLINTS, LIFE } from '../gear/dawnsilver';
 import { COLORS, INK } from '../palette';
 import { Batch, ON_GROUND } from '../ink';
@@ -34,6 +35,8 @@ import { BlowSparks, PALE } from './blow-sparks';
 import { coresOf } from './cores';
 import { LATER } from './dash';
 import { FIGURES, type Figure } from './figures';
+import { reactsOf } from '../../../rules/features/reacts';
+import { slower } from './reacts';
 import { HealthBar } from './health-bar';
 import { HIT_LOOKS, hitLook, HitMarks } from './hit-looks';
 import { TINT_OF, TINTS, wind } from '../wind/looks';
@@ -153,31 +156,33 @@ class Foe {
   /** A blow landed. across: as in `acrossOf`. Big ones lean less, and one that only burns or stings them goes on, so it leans half as far. */
   struck(imp: SeenImp, dir: number, across: 1 | -1 | 0 | null, weapon: WeaponName) {
     const { tall } = FIGURES[imp.kind], hard = DRIVES[kinOf(weapon)] * Math.min(1, 1.45 / tall) * (imp.gentle ? 0.5 : 1);
-    const way = drivenBy(dir, across), push = LEAN.push * hard * (across === null ? 0.35 : 1);
+    const way = drivenBy(dir, across), push = LEAN.push * reactsOf(imp.kind).lean * hard * (across === null ? 0.35 : 1);
     this.speed.x += Math.sin(way) * push; this.speed.z += Math.cos(way) * push;
-    if (across === null) this.speed.flat += LEAN.push * LEAN.squash * hard;
-    const most = LEAN.push * 1.1, fast = Math.hypot(this.speed.x, this.speed.z);
+    if (across === null) this.speed.flat += LEAN.push * LEAN.squash * reactsOf(imp.kind).squash * hard;
+    const most = LEAN.push * reactsOf(imp.kind).lean * 1.1, fast = Math.hypot(this.speed.x, this.speed.z);
     if (fast > most) { this.speed.x *= most / fast; this.speed.z *= most / fast; }
   }
   /** much: how far, from 0 to about 0.6. Big ones give way less. white: for how many milliseconds. */
   squeezed(imp: SeenImp, way: number, much: number, white: number, now: number) { Object.assign(this.squeeze, { way, much: Math.min(0.5, much * Math.min(1, 1.45 / FIGURES[imp.kind].tall)), at: now, white: now + white }); }
   private lean(imp: SeenImp, now: number, seconds: number) {
+    const { sway, hop, lasts } = reactsOf(imp.kind), up = hop ? hop * Math.sin(Math.PI * clamp((now - imp.hitAt) / 1000 / (0.3 * lasts || 1))) : 0;
     const { tilt, speed, squeeze } = this, { matrix } = this.leans, since = (now - squeeze.at) / 1000;
-    for (let left = Math.min(seconds, 0.1); left > 1e-6; left -= 0.008) for (const k of ['x', 'z', 'flat'] as const) { const step = Math.min(left, 0.008); speed[k] -= (tilt[k] * LEAN.stiff + speed[k] * LEAN.slows) * step; tilt[k] += speed[k] * step; }
+    for (let left = Math.min(seconds, 0.1) / Math.max(0.1, sway); left > 1e-6; left -= 0.008) for (const k of ['x', 'z', 'flat'] as const) { const step = Math.min(left, 0.008); speed[k] -= (tilt[k] * LEAN.stiff + speed[k] * LEAN.slows) * step; tilt[k] += speed[k] * step; }
     const far = Math.hypot(tilt.x, tilt.z);
     matrix.identity(); this.leans.matrixWorldNeedsUpdate = true;
     const pressed = squeeze.much && since < 0.5 ? squeeze.much * Math.exp(-since * 11) * Math.cos(since * 26) : 0;
-    if (far + Math.abs(tilt.flat) + Math.abs(pressed) < 0.002) return;
-    const flat = 1 - Math.min(0.3, tilt.flat), wide = 1 / Math.sqrt(flat);
+    if (far + Math.abs(tilt.flat) + Math.abs(pressed) + up < 0.002) return;
+    const flat = 1 - Math.max(-0.3, Math.min(0.3, tilt.flat)), wide = 1 / Math.sqrt(flat);
     // Around the ground under it. The figure stands in the world by itself.
-    tip(matrix.makeScale(wide, flat, wide).setPosition(imp.x, 0, imp.z), Math.atan2(tilt.x, tilt.z), far);
+    tip(matrix.makeScale(wide, flat, wide).setPosition(imp.x, up, imp.z), Math.atan2(tilt.x, tilt.z), far);
     // Thinner along the blow, and wider and taller across it.
     if (pressed) matrix.multiply(TURN.makeRotationY(squeeze.way)).multiply(TURN.makeScale(1 + pressed * 0.45, 1 + pressed * 0.3, 1 - pressed)).multiply(TURN.makeRotationY(-squeeze.way));
     matrix.multiply(BACK.makeTranslation(-imp.x, 0, -imp.z));
   }
   frame(imp: SeenImp, now: number, seconds: number) {
     this.lean(imp, now, seconds);
-    if (this.sting) this.sting.pose(imp, now, seconds, elementsOf(this.game).ails.get(imp.id)); else this.figure.pose(imp, now, seconds);
+    const seen = slower(imp, now);
+    if (this.sting) this.sting.pose(seen, now, seconds, elementsOf(this.game).ails.get(imp.id)); else this.figure.pose(seen, now, seconds);
     if (now < this.squeeze.white) for (const f of flashesOf(this.figure.group)) { f.color.set(0xffffff); f.opacity = 1; f.visible = true; }
     // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
     if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);
@@ -716,6 +721,7 @@ class CombatScene implements Scene {
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(private readonly game: Game) {
+    soonShown(['thistle_tuft', ...Object.values(DROPS)]);
     coresOf(game).foe = id => this.foes.get(id)?.core ?? null;
     this.fight = fightOf(game); this.wind = airOf(game); this.wind.bits = this.bits;
     this.stir = new Stir(game, this.fight, this.bits, this.sparks, (dir, tiles, now) => this.kicks(dir, tiles, now));
@@ -763,7 +769,7 @@ class CombatScene implements Scene {
       tuft.spot.rotation.y = q * 9; tuft.spot.scale.setScalar(1.7 * (1 - e * 0.6)); tuft.spot.updateMatrix();
     }
     for (const { item } of this.tufts) if (!this.won.has(item)) {
-      const { solid, glow } = ITEM_SHAPES[item](), made = [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])];
+      const { solid, glow } = shapeOfItem(item), made = [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])];
       this.won.set(item, made); this.group.add(...made.map(b => b.group));
     }
     for (const [item, made] of this.won) for (const b of made) b.place(this.tufts.filter(t => t.item === item).map(t => t.spot.matrix));
