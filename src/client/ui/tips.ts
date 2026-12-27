@@ -10,7 +10,6 @@
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
 import { SHELTER, WEAPONS } from '../../rules/features/combat';
 import { KNIVES } from '../../rules/features/offhands';
-import { BOOMERANG, GLOVE, POT, WHIP } from '../../rules/features/thistle-offhands';
 import { RIFT } from '../../rules/features/greatsword';
 import { STORM } from '../../rules/features/storm-staff';
 import { FEATHERS, TOLL } from '../../rules/features/tiers';
@@ -94,10 +93,6 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   storm_staff: { does: [`Takes both hands. Combo of 4: two swings, then two hits all around you. Lightning jumps from the third to ${STORM.leaps[2]!.most} enemies for ${STORM.leaps[2]!.damage} damage, and from the fourth to ${STORM.leaps[3]!.most} for ${STORM.leaps[3]!.damage}.`, `Right click: a bolt for ${STORM.quick} damage. Held for up to ${seconds(STORM.full)}, it deals up to ${STORM.damage[1]} and jumps to up to ${STORM.jumps} more enemies for ${percent(STORM.part)}. Cooldown ${seconds(STORM.wait)}.`] },
   // Off-hand
   acorn_shield: { does: ['Right click raises and lowers it. Raising it Taunts.', `Raised less than ${seconds(GUARD.clean)} before a hit, it makes a Perfect Block.`] },
-  thistle_boomerang: { does: [`Flies up to ${BOOMERANG.far} tiles and back: ${BOOMERANG.damage} damage to every enemy in its way, each way.`, `Swing your main hand as it comes back, and it flies out again with ${percent(BOOMERANG.more)} more damage. Up to ${BOOMERANG.bats} times a throw.`] },
-  thistle_whip: { does: [`Pulls up to ${WHIP.most} enemies in a line to you: ${WHIP.damage} damage each.`, `Your next main hand hit on each within ${seconds(WHIP.lasts)} deals ${WHIP.tile} more damage for every tile it was away. Big enemies don’t move, but still take that damage.`] },
-  thistle_pot: { does: [`Puts a thistle on the ground for ${seconds(POT.lasts)}.`, `Each time you hit it with your main hand, it shoots ${POT.thorns} thorns the way you swing. Each deals ${percent(POT.part)} of your hit’s damage to every enemy in its way.`] },
-  thistle_glove: { does: [`Punches an enemy ${GLOVE.flies} tiles away: ${GLOVE.damage} damage, and ${GLOVE.each} more for each hit your main hand landed on it before, up to ${GLOVE.most} hits.`, `Every enemy it flies into takes the same damage. If it hits a tree or wall, it takes the damage again. Big enemies don’t fly.`] },
   silver_knives: { does: [`Throws a knife: ${KNIVES.damage} damage to the first enemy it hits. You carry ${KNIVES.most}.`, `One comes back for every ${KNIVES.refill} damage your main hand deals. If a swing hits several enemies, only the damage to the first one counts.`] },
   willow_bow: { does: ['Combo of 3: two quick shots, then three arrows in a fan.', 'You walk at less than half your pace while you shoot. An arrow stops at the first enemy it hits.'] },
   // Boots
