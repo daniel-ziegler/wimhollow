@@ -39,6 +39,7 @@ import { offhands } from './offhands';
 import { ruin } from './ruin';
 import { bow } from './bow';
 import { greatsword } from './greatsword';
+import { spear } from './spear';
 import { tiers } from './tiers';
 import type { FeatureViews, ThingShape } from './scene';
 import { storage } from './storage';
@@ -50,7 +51,7 @@ import { guide } from './companion';
 import { wim } from './wim';
 
 /** Mining and the canoe come last, because whoever mines holds a pickaxe and not their weapon. */
-export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, farming, placing, combat, between, revive, dash, crafting, building, storage, waves, honey, hogs, hollow, regions, ruin, mist, bag, toad, bosses, fireball, elements, bellstilt, crags, ending, goals, wim, guide, folk, guard, healing, levels, testing, buckle, bow, greatsword, tiers, offhands, trader, mining, chopping, canoe };
+export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, farming, placing, combat, between, revive, dash, crafting, building, storage, waves, honey, hogs, hollow, regions, ruin, mist, bag, toad, bosses, fireball, elements, bellstilt, crags, ending, goals, wim, guide, folk, guard, healing, levels, testing, buckle, bow, greatsword, spear, tiers, offhands, trader, mining, chopping, canoe };
 /** TypeScript complains here if a kind in rules/things.ts has no shape. */
 export const THING_SHAPES: Record<ThingKind, ThingShape> = {
   ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...farming.shapes, ...canoe.shapes, ...trader.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...ruin.shapes, ...regions.shapes, ...testing.shapes, ...wim.shapes, ...levels.shapes, ...mining.shapes, ...chopping.shapes,
