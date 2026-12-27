@@ -70,15 +70,17 @@ export class FightSounds {
         else if (h.weapon === 'cloud_staff') { if (!h.move) hiss(t + 0.08, 0.16, 700 * p, 2600 * p, 0.26, 0.05); else { hiss(t + 0.06, 0.46, 300, 2200, 0.2, 0.38); hiss(t + 0.46, 0.2, 600, 2800, 0.34, 0.06); } }
         // It hums through the air, and the lightning in it crackles. The bolts have their own sound.
         else if (h.weapon === 'storm_staff') {
-          if (h.move < 2) hiss(t + (h.move ? 0.05 : 0.11), 0.14, 500 * p, 2300 * p, 0.55, 0.05);
-          else if (h.move === 2) [0.05, 0.13].forEach((after, i) => hiss(t + after, 0.1, (600 + i * 130) * p, (1900 + i * 250) * p, 0.45, 0.04));
-          else if (h.move === 3) { hiss(t + 0.2, 0.3, 380 * p, 2600 * p, 0.8, 0.14); tone(t + 0.22, 0.26, 95, 48, 0.4); }
+          if (!h.move) hiss(t + 0.11, 0.14, 500 * p, 2300 * p, 0.55, 0.05);
+          // The two turns are one long rush of air that swells with each blow, and gets higher.
+          else if (h.move < 3) hiss(t + 0.02, 0.36, (360 + h.move * 90) * p, (1900 + h.move * 350) * p, 0.5, 0.17);
+          // It hums higher and higher while it charges, and then it is let go.
+          else if (h.move === 3) { tone(t + 0.06, 0.34, 120, 420, 0.13, 'triangle'); hiss(t + 0.04, 0.35, 900, 3600, 0.12, 0.31); hiss(t + 0.36, 0.3, 380 * p, 2800 * p, 0.85, 0.11); tone(t + 0.38, 0.28, 95, 46, 0.45); }
           else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);
         }
         // Each pulse of the Bloom Staff has its own sound, see 'pulse'.
         else if (h.weapon === 'bloom_staff') break;
         // One straight push through the air.
-        else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.06, 0.13, 0.55], [0.06, 0.13, 0.55], [0.03, 0.08, 0.42], [0.03, 0.08, 0.45], [0.34, 0.08, 0.65], [0.02, 0.08, 0.75], [0.02, 0.16, 0.9]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }
+        else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.06, 0.13, 0.55], [0.06, 0.13, 0.55], [0.14, 0.13, 0.65], [0.24, 0.18, 0.85], [0.03, 0.1, 0.65], [0.03, 0.1, 0.75], [0.05, 0.18, 0.95]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }
         // Wood that creaks a little while the string goes back. The shot itself is under 'bow'.
         else if (kinOf(h.weapon) === 'willow_bow') { const long = h.weapon === 'ramhorn_bow' ? 0.58 : 0.38; if (h.move === 2) { tone(t + 0.03, long - 0.04, 150 * p, 330 * p, 0.05, 'sawtooth'); hiss(t + 0.02, long, 380, 1500, 0.14, long - 0.06); } else hiss(t, 0.08, 600 * p, 1500 * p, 0.12, 0.06); }
         // It scrapes over the ground, comes around with a deep hum, and falls back to the ground. The last one hangs in the air and comes down with all its weight.

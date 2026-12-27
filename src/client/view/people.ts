@@ -93,6 +93,8 @@ export const tipOf = (weapon: string) => (weapon === 'storm_staff' ? 1 : kinOf(w
 const HIGHER = 0.2, LOWER = 0.23;
 /** The Silver Storm Staff is held around its middle. */
 const MIDDLE = 0.45, APART = 0.36;
+/** The Silver Spear slides through the hand in front, which holds it somewhere between these two places up the shaft from the other hand, in tiles. It stays near `front`, in the figure's own units. */
+const SLIDES = { from: 0.17, to: 0.62, front: new THREE.Vector3(1, 16, 9) } as const;
 const longGrip = (item: ItemId) => (item === 'storm_staff' ? MIDDLE : HIGHER);
 const AHEAD = new THREE.Vector3(0, 0, 1), SIDEWAYS = new THREE.Vector3(1, 0, 0), UPRIGHT = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
 const angles = new THREE.Euler(), aim = new THREE.Quaternion(), fold = new THREE.Quaternion(), rest = new THREE.Quaternion(), away = new THREE.Vector3();
@@ -463,6 +465,10 @@ export class PeopleView {
         // The other hand holds on to the grip too, wherever the blade goes. Over the head both hands meet at the middle of the staff, or the arms would cross while it twirls.
         const over = thing.item === 'storm_staff' ? Math.min(1, Math.max(0, ((hands?.elev ?? 0) - 0.2) / 0.7)) : 0;
         holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? APART * (1 - 0.85 * over) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1, folds, 1.75 + 0.8 * over);
+      }
+      if (thing.item === 'edelweiss_spear' && drawn >= 1) {
+        const shaft = away.set(0, 1, 0).applyQuaternion(thing.joint.quaternion), up = Math.min(SLIDES.to, Math.max(SLIDES.from, fold3.copy(SLIDES.front).sub(thing.joint.position).dot(shaft) * SIZE)) / SIZE;
+        holdOn(parts.armR, shaft.multiplyScalar(up).add(thing.joint.position), 1, folds, 2.1);
       }
       if (second && drawn >= 1) holdOn(parts.armR, away.set(0, second.at / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), second.firm, folds);
       // The hand goes to the string itself, so that it is always drawn straight back.
