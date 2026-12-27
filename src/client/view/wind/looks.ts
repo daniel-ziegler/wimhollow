@@ -1,6 +1,8 @@
 // The air that a blade and a heavy blow move, in several looks. The game has Torn gust, `brush`, and ?test=feel lets you switch between all of them. `today` is the painted look from before, which combat.ts and tiers.ts draw.
 // Every number of the looks is in WIND_LOOKS, and each of them is a slider there. How they are drawn is in wind.ts and paint.ts beside this.
 import * as THREE from 'three';
+import type { WeaponName } from '../../../rules/features/combat';
+import { mixOf, type Mix } from '../../makings/mix';
 import type { Element } from '../../pack/look';
 import type { Knob } from '../../tune';
 
@@ -41,8 +43,8 @@ export function readWind(text: string | null, first: WindLook) {
 /** The lit side of the air and its shaded side. */
 export type Tint = readonly [light: THREE.Color, shade: THREE.Color];
 const tint = (light: THREE.ColorRepresentation, shade: THREE.ColorRepresentation): Tint => [new THREE.Color(light), new THREE.Color(shade)];
-export const TINTS = {
-  plain: tint(0xfffbe6, 0xaedbcf), silver: tint(0xfbfdff, 0xaecbe6), storm: tint(0xf2fbff, 0x7fbdf0), life: tint(0xf3ffd2, 0x8fd672), firefly: tint(0xf8ffc4, 0xa9d63c),
-} as const;
-/** An element colors the ring of a blow. A burning blade has a trail of its own flames instead of wind (view/features/elements.ts). */
-export const TINT_OF: Record<Element, Tint> = { fire: tint(0xffeab8, 0xf5925a), lightning: tint(0xf2fbff, 0x7fbdf0), life: tint(0xf3ffd2, 0x8fd672) } as Record<Element, Tint>;
+/** Of a combo that a Firefly makes stronger, and of one that mends. Every other tint comes from what the weapon is made of and the element in it. */
+export const TINTS = { life: tint(0xf3ffd2, 0x8fd672), firefly: tint(0xf8ffc4, 0xa9d63c) } as const;
+const tints = new WeakMap<Mix, Tint>();
+/** The air that this weapon moves with this element in it (client/makings/). A burning blade has a trail of its own flames instead (view/features/elements.ts), and only its rings are wind. */
+export function tintOf(weapon: WeaponName, element: Element | null | undefined): Tint { const m = mixOf(weapon, element, null); let own = tints.get(m); if (!own) tints.set(m, own = tint(...m.air)); return own; }

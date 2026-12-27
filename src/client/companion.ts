@@ -41,6 +41,8 @@ const PACE = {
 } as const;
 /** It is worried about you with this much of your health left, or less. */
 const HURT = 0.4;
+/** Down the screen, along the ground. */
+const DOWN = { x: 0.6691, z: 0.7431 };
 const orderOf = (step: GuideStep) => (INTRO_STEPS as readonly GuideStep[]).indexOf(step);
 
 export class Companion {
@@ -174,7 +176,7 @@ export class Companion {
     const { stop, at, going } = this, far = stop ? Math.max(0, Math.hypot(stop.x - me.x, stop.z - me.z) - stop.aside) : Infinity;
     this.waiting = far < (narrow ? (this.waiting ? PACE.leavesNarrow : PACE.waitsNarrow) : this.waiting ? PACE.leaves : PACE.waits);
     const to = stays || !stop ? (this.words ? this.standBy(me) : this.beside(me))
-      : this.waiting ? { x: stop.x + RIGHT.x * stop.aside, z: stop.z + RIGHT.z * stop.aside }
+      : this.waiting ? this.by(stop, narrow)
         : this.words ? this.standBy(me) : this.showing > 0 ? this.ahead(me, stop, dt, narrow) : this.beside(me);
     // A spring that never swings past.
     const w = PACE.pull;
@@ -189,6 +191,11 @@ export class Companion {
   private standBy(me: Spot): Spot {
     const spots = [1, -1].map(side => ({ x: me.x + RIGHT.x * PACE.talks * side, z: me.z + RIGHT.z * PACE.talks * side }));
     return spots.find(s => this.game.land.isFree(s.x, s.z)) ?? spots[0]!;
+  }
+  /** Where it waits: to the right of the place, and on an upright screen, which would cut it off there, up and to the right. */
+  private by({ x, z, aside }: Stop, narrow: boolean): Spot {
+    const right = aside * (narrow ? 0.55 : 1), up = narrow ? aside : 0;
+    return { x: x + RIGHT.x * right - DOWN.x * up, z: z + RIGHT.z * right - DOWN.z * up };
   }
   /** Some way ahead of you, along the path to where it would wait. */
   private ahead(me: Spot, stop: Stop, dt: number, narrow: boolean): Spot {

@@ -2,12 +2,15 @@
 // How the effects look and move is in client/pack/, with all their numbers in look.ts. How an enemy takes them is in client/pack/sting.ts.
 import * as THREE from 'three';
 import { FIRE, LIFE, LIGHTNING, type ElementNews, type Mark } from '../../../rules/features/elements';
-import type { Element } from '../../../rules/features/build';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import type { Game, Person } from '../../game';
+import type { ImpKind } from '../../../rules/features/kinds';
+import { POWERS } from '../../makings/matter';
+import { mixOf } from '../../makings/mix';
 import { ARC } from '../../pack/arc';
+import type { Element } from '../../pack/look';
 import { Coat, edges, Trails } from '../../pack/edge';
 import { Field } from '../../pack/field';
 import { Effects } from '../../pack/fx';
@@ -41,6 +44,8 @@ class ElementScene implements Scene {
   private readonly later: { at: number; run: () => void }[] = [];
   /** Until when each person gets health back. */
   private readonly growing = new Map<number, number>();
+  /** Until when a blow doesn't begin something new in an enemy. */
+  private readonly held = new Map<number, number>();
   /** Whom a vine of light holds already, and until when. */
   private now = performance.now(); private warm = true;
   /** What the effects do to plants, trees and stones. */
@@ -74,7 +79,10 @@ class ElementScene implements Scene {
   /** The effects of an element, which are drawn for as long as this needs. */
   private use(e: Element, ms: number): Effects {
     if (this.warm) { this.warm = false; for (const { effects } of this.fx.values()) { effects.clear(); effects.land = this.ripples; } }
-    const f = this.fx.get(e)!; f.until = Math.max(f.until, this.now + ms + LINGER); f.effects.facing.copy(FACING); return f.effects;
+    let f = this.fx.get(e);
+    // Only for trying what no pendant gives yet (client/makings/). It isn't made ready ahead of time.
+    if (!f) { const effects = new Effects(); effects.element = e; effects.land = this.ripples; this.fx.set(e, f = { effects, until: 0 }); this.group.add(effects.group); }
+    f.until = Math.max(f.until, this.now + ms + LINGER); f.effects.facing.copy(FACING); return f.effects;
   }
   private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run }); }
   /** Where an enemy is in each picture. One that is gone, and a boss, stays where it was. */
@@ -100,8 +108,22 @@ class ElementScene implements Scene {
       this.use('lightning', late + ARC.lasts).leap('lightning', from.at, to.at, { wait: late, front: Math.max(from.front, to.front), lands: () => this.zap(path[i + 1]!, 1, to) });
     });
   }
+  /** What an element does in an enemy once the blow is over (`after` in client/makings/matter.ts), for as long as it stays in one like that. */
+  private after(e: Element, mark: Mark, kind: ImpKind, dir: number) {
+    const { after } = POWERS[e]; if (!after) return;
+    const { how, size } = after, ms = after.ms * mixOf('fists', e, kind).stays, [id, x, z] = mark;
+    if (how === 'zap') { this.zap(mark, size); return; }
+    // Quick blows only keep it going.
+    if ((this.held.get(id) ?? 0) > this.now) return; this.held.set(id, this.now + ms * 0.6);
+    const fx = this.use(e, ms);
+    if (how === 'grows') fx.mark(e, x, 0, z, size, ms);
+    else if (how === 'clings') fx.mark(e, 0, 0.3, 0, size, ms, 0, this.seen(mark));
+    else if (how === 'opens') fx.halo(e, this.chest(mark), size, ms);
+    else fx.drift(e, x, z, dir, 1.8, 5, ms, 0.4, size);
+  }
   private burn(mark: Mark, big: boolean) {
-    const long = big ? CALM.big : CALM.fire, [id] = mark;
+    // Wool burns longer than what is full of honey.
+    const [id] = mark, imp = id ? this.fight.imps.get(id) : undefined, long = (big ? CALM.big : CALM.fire) * (imp ? mixOf('fists', 'fire', imp.kind).stays : 1);
     if (id) { const ail = this.elements.ail(id), again = this.now < ail.burnt; if (!again) ail.burn = this.now; ail.burnt = Math.max(ail.burnt, this.now + long); if (again) return; }
     this.use('fire', 850).mark('fire', 0, 0.3, 0, 0.5, 850, 0, this.seen(mark));
   }
@@ -171,8 +193,9 @@ class ElementScene implements Scene {
     const { fight, elements } = this, ms = Math.min(elapsedMs, 100);
     for (const o of this.later.filter(o => o.at <= now)) { this.later.splice(this.later.indexOf(o), 1); o.run(); }
     for (const id of elements.ails.keys()) if (!fight.imps.has(id)) { elements.ails.delete(id); }
+    for (const [id, until] of this.held) if (until < now) this.held.delete(id);
     for (const h of fight.happened) {
-      if (h.t === 'hit' && !h.far) { if (elements.edges.get(h.by) === 'lightning') this.zap([h.imp, h.x, h.z], 0.8); }
+      if (h.t === 'hit' && !h.far) { const e = elements.edges.get(h.by); if (e) this.after(e, [h.imp, h.x, h.z], h.kind, h.dir); }
       else if (h.t === 'stunned') { const imp = [...fight.imps.values()].find(o => o.state === 'stunned' && Math.hypot(o.x - h.x, o.z - h.z) < 0.01); if (imp) this.use('lightning', LIGHTNING.stun).crackle('lightning', this.seen([imp.id, imp.x, imp.z]), LIGHTNING.stun); }
     }
     for (const draw of elements.life.splice(0)) draw(this.use('life', 0));
