@@ -8,6 +8,7 @@ export type Group = keyof typeof GROUPS;
 export const WEAR = { weapon: 'Main hand', offhand: 'Off-hand', boots: 'Boots', pendant: 'Pendant' } as const;
 export type WearSlot = keyof typeof WEAR;
 export const WEAR_SLOTS = Object.keys(WEAR) as WearSlot[];
+export const isWearSlot = (value: unknown): value is WearSlot => WEAR_SLOTS.some(slot => slot === value);
 /** The slots of a world. Only worlds with gear have an off-hand. */
 export const slotsOf = (gear: boolean) => WEAR_SLOTS.filter(slot => gear || slot !== 'offhand');
 export type Worn = Readonly<Record<WearSlot, ItemId | null>>;

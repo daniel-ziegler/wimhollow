@@ -1,0 +1,8 @@
+.slow { display: flex; align-items: center; gap: .25rem; pointer-events: auto; }
+.slow button { display: flex; align-items: center; gap: .3rem; min-height: 1.8rem; padding: .1rem .55rem; font-size: .78rem; }
+.slow button[aria-pressed='true'] { outline: 3px solid #8fd8c4; outline-offset: -1px; }
+.slow kbd { font: 700 .68rem Nunito, sans-serif; padding: 0 .3rem; border-radius: .3rem; background: #1d183026; }
+.slow > kbd { background: #fff3c033; margin-right: .5rem; }
+.feel-strip .slow { grid-column: 1 / -1; }
+@media (pointer: coarse) { .slow button { min-height: 2.3rem; padding: .1rem .45rem; } .slow > :nth-child(4) { margin-right: .3rem; } }
+@media (max-width: 740px) { .feel-strip .slow { flex-wrap: wrap; width: 12rem; } }

@@ -46,10 +46,10 @@ export const FLEECER: Kind = {
   hurt: 260, dead: 800, temper: Infinity, madPush: 0, killPush: 6, together: 1, tufts: false,
   forest: null, mountain: { share: 1, group: [1], nearest: 0 }, form: COAT,
   takes: ({ form }, _angle, hit) => (form === COAT && !isHeavy(hit) ? Math.ceil(hit.damage * FLEECE.soaks) : hit.damage),
-  struck: (imp, angle, was, hit) => {
+  struck: (imp, angle, was, hit, _gear, full) => {
     const { memory } = imp;
     if (imp.form === COAT) {
-      if (!isHeavy(hit) && imp.hp > FLEECER.hp * FLEECE.sheds) { if (was === 'lurk') memory.sheep = 0; return true; }
+      if (!isHeavy(hit) && imp.hp > full * FLEECE.sheds) { if (was === 'lurk') memory.sheep = 0; return true; }
       imp.form = BARE; memory.off = angle;
       return 'peel';
     }

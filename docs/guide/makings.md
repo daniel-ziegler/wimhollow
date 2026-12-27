@@ -20,7 +20,7 @@ const { item, body, stays } = mixOf(weapon, element, imp.kind); // element: what
 | A weapon | `MAKINGS`: how it hits, its material by what strikes in its picture and not by its name, and a `hint` of something else on it. Never an element |
 | A material | `MATERIALS`: four colors, what it breaks into, and its traits |
 | An enemy or a boss | `BODIES`: the same, with what flies out of it |
-| An element | its look in `pack/look.ts`, and `POWERS`: what it does to anything (`always`) and to whatever has a trait (`on`), and what goes on in an enemy after a blow (`after`) |
+| An element | its look in `pack/look.ts`, and `POWERS`: what it does to anything (`always`) and to whatever has a trait (`on`), and what goes on in an enemy after a blow (`after`). `wears` is what is loose around a weapon and dragged behind by a swing: leaves, ice, smoke, motes of light (`view/wind/carried.ts`). Without `coat` nothing is drawn on the blade itself |
 
 **Traits** are what makes this work for mixes that nobody thought of: `hard`, `shines`, `glows`, `burns`, `leads`, `lives`, `wet`, each from 0 to 1. An element only knows traits. Fire makes what `glows` hot and turns what `burns` into embers, whether that is a thistle sword or a woolly enemy. So never write the name of a material, an element or an enemy where something is drawn. If a mix looks wrong, a trait or a rule is wrong, and mending that mends all others like it.
 

@@ -30,6 +30,7 @@ const TOOLS = 'axe_silver,pick_silver,pail,deeper_backpack';
 export const FIRST_BAG = `${TOOLS},dewberry_seed*3,bellsquash_seed*3,moonmorel_seed*3,cloudberry_seed*3,gem_seed*3,branch*10,stone*10`;
 /** The newest first. */
 export const FRESH_CRAFT: readonly FreshCraft[] = [
+  { id: 'craft-birch-bow', name: 'Birch Bow', line: 'Craft it at the workbench: birch wood, birch sap and owl feathers, and no silver.', bag: 'willow_bow,redwood*6,red_resin*2,owl_feather*2', recipe: 'ramhorn_bow', tests: 'done' },
   { id: 'dishes', name: 'Cooking', line: 'Put three things in the pot over the fire, or chop star berries at the table beside it.', bag: `${TOOLS},starberry*12,dewberry*9,cloudberry*9,bellsquash*9,moonmorel*9,glowcap*9`, by: 'Esiou1' },
   { id: 'new-crops', name: 'New crops', line: 'They stand ripe beside the pond. Harvest them, plant them, and press “Everything grows back now” to see them again.', bag: `${TOOLS},dewberry_seed*3,bellsquash_seed*3,moonmorel_seed*3,cloudberry_seed*3`, by: 'Esiou1' },
   { id: 'chopping', name: 'Cutting wood', line: 'Walk to a tree and click when the light is on the gold. Green, purple and white trees feel different.', bag: 'axe_silver,deeper_backpack' },

@@ -42,8 +42,9 @@ export class Gait {
 
   dash() { this.dashing = 0; }
 
-  /** After the usual pose. ahead and side: the way they go, seen from the way they look. calm: how much of it a fight leaves to walking, from 0 to 1. arms: whether both hands are free. */
-  put({ up, parts }: { up: THREE.Group; parts: Record<Part, THREE.Group> }, { seconds, walking, stride, ahead, side, calm, arms }: { seconds: number; walking: boolean; stride: number; ahead: number; side: number; calm: number; arms: boolean }) {
+  /** After the usual pose. ahead and side: the way they go, seen from the way they look. calm: how much of it a fight leaves to walking, from 0 to 1. still: how far the body keeps out of it, as an archer's does while they shoot. arms: whether both hands are free. */
+  put({ up, parts }: { up: THREE.Group; parts: Record<Part, THREE.Group> }, { seconds, walking, stride, ahead, side, calm, still = 0, arms }: { seconds: number; walking: boolean; stride: number; ahead: number; side: number; calm: number; still?: number; arms: boolean }) {
+    calm *= 1 - still;
     this.dashing += seconds * 1000;
     const dashes = this.dashing < OVER;
     if (walking !== this.walked) { this.walked = walking; if (!dashes) { this.lean.v += walking ? PUSH.start : PUSH.stop; this.give.v += PUSH.press; } }
@@ -60,7 +61,7 @@ export class Gait {
       // The heel comes up behind and the toes come up in front.
       foot.rotation.x = -swing * way * ahead * STEP.toes * (0.4 + high) + air * 0.22;
     });
-    const over = lean + d('lean'), sinks = Math.sin(stride - 0.35) ** 2 * much, give = Math.max(-0.3, Math.min(0.3, press + d('give') + (sinks - 0.45 * much) * WALK.press));
+    const over = lean * (1 - still) + d('lean'), sinks = Math.sin(stride - 0.35) ** 2 * much, give = Math.max(-0.3, Math.min(0.3, press + d('give') + (sinks - 0.45 * much) * WALK.press));
     up.position.y += air - d('drop') + (1 - 2 * Math.abs(Math.sin(stride))) * 0.5 * WALK.up * much - Math.abs(swing) * 1.6;
     up.position.x += lift * WALK.sway * calm;
     up.rotation.x += over * ahead - 0.07 * much * ahead; up.rotation.z += -over * side - lift * WALK.tip * calm;

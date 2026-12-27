@@ -16,7 +16,8 @@ import { gainXp, XP } from './levels';
 import { outfitHearts } from './outfits';
 import { FIRST_HEALTH, nextHealth } from './health';
 import { IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
-import { IMP_KIND_IDS, IMP_KINDS, kindOf, strengthOf, type ImpKind } from './kinds';
+import { blowOf, IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
+import { powerOf } from './kinds/ranks';
 import { GUARD, isRaised, stops } from './shield';
 import { round } from '../numbers';
 
@@ -113,7 +114,7 @@ export const WEAPONS = {
   bellringer: { reach: 2.1, arc: 2.1, most: 12, hearts: 0, from: 5.2, moves: [
     { time: 1040, contact: 580, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
     { time: 1040, contact: 585, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
-    { time: 1600, contact: 880, damage: 44, stagger: 40, push: 4, pull: 0.6, reach: 1.9, ahead: 1.5, charges: true },
+    { time: 1600, contact: 880, damage: 57, stagger: 40, push: 4, pull: 0.6, reach: 1.9, ahead: 1.5, charges: true },
   ] },
   /** See bow.ts. One arrow, two side by side, and then a slow one that goes through everybody. The numbers are for each arrow. */
   ramhorn_bow: { reach: 7.2, arc: 0, most: 1, hearts: 0, from: 0, moves: [
@@ -136,14 +137,14 @@ export const WEAPONS = {
     { time: 160, contact: 100, damage: 14, stagger: 12, push: 1.8, pull: 0, reach: 3.3, line: 0.8, behind: 0.6, steps: true, charges: true },
     { time: 680, contact: 110, damage: 24, stagger: 24, push: 6, pull: 0, reach: 4, line: 0.95, behind: 0.6, steps: true, charges: true },
   ] },
-  /** It takes both hands. A slice, two turns of the whole body that run into each other, and after a charge one more all around. How it moves is one curve over all four, with these times in it (client/view/moves/storm-dance.ts), so change both together. The lightning in it and its special are in storm-staff.ts. */
+  /** It takes both hands. A slice, two turns of the whole body that run into each other, and after a charge one more all around. How it moves is one curve over all four, with these times in it (client/view/moves/storm-dance.ts), so change both together. Its special is in storm-staff.ts. */
   storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
-    { time: 320, contact: 185, damage: 8, stagger: 7, push: 1.4, pull: 0.25, charges: true },
-    { time: 340, contact: 200, damage: 8, stagger: 7, push: 1.4, pull: 0.35, charges: true },
-    { time: 300, contact: 225, damage: 8, stagger: 9, push: 1.2, pull: 0.18, arc: Math.PI, charges: true },
-    { time: 290, contact: 190, damage: 9, stagger: 10, push: 1.4, pull: 0.18, arc: Math.PI, charges: true },
-    { time: 900, contact: 250, damage: 21, stagger: 24, push: 4.5, pull: 0.5, reach: 2.4, arc: Math.PI, charges: true },
-  ], special: { time: 520, contact: 95, damage: 12, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
+    { time: 320, contact: 185, damage: 9, stagger: 7, push: 1.4, pull: 0.25, charges: true },
+    { time: 340, contact: 200, damage: 9, stagger: 7, push: 1.4, pull: 0.35, charges: true },
+    { time: 300, contact: 225, damage: 11, stagger: 9, push: 1.2, pull: 0.18, arc: Math.PI, charges: true },
+    { time: 290, contact: 190, damage: 13, stagger: 10, push: 1.4, pull: 0.18, arc: Math.PI, charges: true },
+    { time: 900, contact: 250, damage: 26, stagger: 24, push: 4.5, pull: 0.5, reach: 2.4, arc: Math.PI, charges: true },
+  ], special: { time: 520, contact: 95, damage: 30, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
 /** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */
 const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', cloud_staff: 'bloom_staff', storm_staff: 'greatsword' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
@@ -202,7 +203,7 @@ interface Hero {
   look: { dir: number; x: number; z: number } | null;
   /** How many dashes were seen. A new one cuts a punch short. */
   dashes: number;
-  bites: { steps: number; x: number; z: number; dir: number; by: ImpKind; imp: number }[];
+  bites: { steps: number; x: number; z: number; dir: number; by: ImpKind; rank: number; imp: number }[];
   /** Whether the last news about imps had none in it. */
   alone: boolean;
   /** What everyone was last told this person fights with. */
@@ -250,7 +251,7 @@ class Fight {
   get dens(): Dens { return this.homes ??= new Dens(this.adventure, this.imps); }
 
   constructor(private readonly adventure: Adventure) {
-    this.imps = new Imps(adventure, p => this.canFight(p), (p, imp) => { this.hero(p).bites.push({ steps: MERCY, x: p.x, z: p.z, dir: imp.dir, by: imp.kind, imp: imp.id }); },
+    this.imps = new Imps(adventure, p => this.canFight(p), (p, imp) => { this.hero(p).bites.push({ steps: MERCY, x: p.x, z: p.z, dir: imp.dir, by: imp.kind, rank: imp.rank, imp: imp.id }); },
       (p, imp, damage, dir, push = HERO.knock) => this.hurt(p, damage, dir, push, imp.id),
       p => this.looks(p),
       (by, imp, angle, hit) => this.hit(by, imp, angle, hit));
@@ -355,8 +356,8 @@ class Fight {
   }
 
   private bite(player: Player, hero: Hero, bite: Hero['bites'][number]) {
-    const own = IMP_KINDS[bite.by], might = strengthOf(own, this.adventure.gear).damage * (isIntro(this.adventure) ? FIRST_BITES : 1);
-    if (hero.safeUntil <= this.adventure.now && Math.hypot(player.x - bite.x, player.z - bite.z) <= own.bite) this.hurt(player, Math.round(own.damage * might), bite.dir, HERO.knock, bite.imp);
+    const own = kindOf({ kind: bite.by, rank: bite.rank }), damage = blowOf(own, own.damage, this.adventure.gear) * (isIntro(this.adventure) ? FIRST_BITES : 1);
+    if (hero.safeUntil <= this.adventure.now && Math.hypot(player.x - bite.x, player.z - bite.z) <= own.bite) this.hurt(player, Math.round(damage), bite.dir, HERO.knock, bite.imp);
   }
 
   /** Returns whether it hurt: not while knocked out, in a dash, or just after being hurt. foe: whose blow it is, if a shield can stop it. */
@@ -401,6 +402,12 @@ class Fight {
 
   /** Nothing hurts them for so many milliseconds, and enemies leave them alone. */
   keepSafe(player: Player, ms: number) { const hero = this.hero(player); hero.safeUntil = Math.max(hero.safeUntil, this.adventure.now + ms); }
+  /** Up again on the spot and whole, without Wim. */
+  standUp(player: Player) {
+    const { now } = this.adventure, hero = this.hero(player);
+    hero.downUntil = 0; hero.health = hero.most; hero.healAt = 0; hero.safeUntil = now + HERO.safe; hero.free = now; hero.move = -1; hero.blow = null; hero.flurry = []; hero.bites = [];
+    this.tell(player);
+  }
   /** They can't hit anyone until they are up again, and nothing can hurt them until `calm` later. */
   layDown(player: Player, sleep: number, calm: number) {
     const { now } = this.adventure, hero = this.hero(player);
@@ -584,7 +591,7 @@ class Fight {
     for (const part of parts) for (const key of imp.hitBy) part.hitBy.add(key);
     for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) {
       this.reward(p, imp);
-      if (adventure.gear && !parts.length) for (const item of dropsFor(adventure, p, imp.kind)) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); }
+      if (adventure.gear && !parts.length) for (const item of dropsFor(adventure, p, imp.kind, imp.rank)) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); }
     }
     imp.orders?.died?.(imp);
   }
@@ -610,15 +617,14 @@ class Fight {
 
   /** Each person who hit it has their own luck, and the fifth without a tuft always has one. On the wide land every imp drops one. */
   private reward(player: Player, imp: Imp) {
+    const { worth, finds } = powerOf(imp.rank);
     // One in parts gives its XP with its last part.
-    if (!this.imps.kin(imp).length) gainXp(this.adventure, player, imp.kind === 'bellstilt' ? XP.bellstilt : XP.enemy, 'fight');
+    if (!this.imps.kin(imp).length) gainXp(this.adventure, player, Math.round((imp.kind === 'bellstilt' ? XP.bellstilt : XP.enemy) * worth), 'fight');
     if (!kindOf(imp).tufts) return;
     const { adventure } = this, note = `combat:dry:${adventure.key(player)}`, dry = Number(adventure.recall(note) ?? 0) + 1;
     const lucky = (imp.kind === 'imp' && adventure.land.map.places !== undefined) || dry >= TUFT.certain || adventure.random() < TUFT.chance;
-    adventure.remember(note, lucky ? 0 : dry);
-    if (!lucky) return;
-    adventure.give(player, { thistle_tuft: 1 });
-    this.won(player, imp);
+    adventure.remember(note, lucky || finds ? 0 : dry);
+    for (let left = Math.max(finds, lucky ? 1 : 0); left > 0; left--) { adventure.give(player, { thistle_tuft: 1 }); this.won(player, imp); }
   }
   /** Everyone sees it hop to whoever won it. Without an item it is a thistle tuft. */
   private won(player: Player, imp: Imp, item?: ItemId) { this.adventure.news('combat', { tuft: player.id, x: round(imp.x), z: round(imp.z), ...(item && { item }) }); }
@@ -630,7 +636,7 @@ class Fight {
       const near = [...this.imps.all.values()].filter(i => Math.hypot(i.x - player.x, i.z - player.z) < SEE), hero = this.hero(player);
       if (!near.length && hero.alone) continue;
       hero.alone = !near.length;
-      adventure.news('combat', { at: now, imps: near.map(i => [i.id, round(i.x), round(i.z), round(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad || (i.kind === 'cub' && i.memory.angry) ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.form, i.target ?? 0]) }, player);
+      adventure.news('combat', { at: now, imps: near.map(i => [i.id, round(i.x), round(i.z), round(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad || (i.kind === 'cub' && i.memory.angry) ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.form, i.target ?? 0, i.rank]) }, player);
     }
   }
 }
@@ -645,8 +651,8 @@ function fightIn(adventure: Adventure): Fight {
   return fight;
 }
 
-/** Puts an enemy of any kind in the world, or returns null if there is no room there. With orders it goes for a goal, see ImpOrders. */
-export const spawnFoe = (adventure: Adventure, kind: ImpKind, x: number, z: number, orders: ImpOrders | null = null) => fightIn(adventure).imps.spawn(x, z, orders, kind);
+/** Puts an enemy of any kind in the world, or returns null if there is no room there. With orders it goes for a goal, see ImpOrders. rank: its tier and traits, see kinds/ranks.ts. */
+export const spawnFoe = (adventure: Adventure, kind: ImpKind, x: number, z: number, orders: ImpOrders | null = null, rank = 0) => fightIn(adventure).imps.spawn(x, z, orders, kind, rank);
 export const spawnImp = (adventure: Adventure, x: number, z: number, orders: ImpOrders | null = null) => spawnFoe(adventure, 'imp', x, z, orders);
 /** Where the wild ones of this world live. */
 export const densOf = (adventure: Adventure): Dens => fightIn(adventure).dens.finish();
@@ -701,6 +707,8 @@ export const healsAt = (adventure: Adventure, player: Player): number => fightIn
 export const freeAt = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).free;
 /** Someone falls asleep on the ground, and enemies leave them alone. */
 export const layDown = (adventure: Adventure, player: Player, sleep: number, calm: number) => { fightIn(adventure).layDown(player, sleep, calm); };
+/** Gets someone up at once where they are, with all their health. Only for pages made for trying things. */
+export const standUp = (adventure: Adventure, player: Player) => { fightIn(adventure).standUp(player); };
 /** Lets punches reach something else. Call removeFoe() when it is gone. */
 export const addFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.add(foe); };
 export const removeFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.delete(foe); };

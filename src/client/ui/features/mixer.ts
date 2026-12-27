@@ -72,6 +72,8 @@ export function mixer({ elements, you, wear, surprise, changed }: Asks) {
   }
   return {
     element,
+    /** After it was read from somewhere else. */
+    again() { mixAgain(); draw(); },
     /** What is worn and whom it meets now. */
     wears(w: WeaponName, e: Element | null, kind: ImpKind | null) { if (w === weapon && e === worn && kind === foe && element.childElementCount) return; if (e && e !== worn) swapped.element = null; weapon = w; worn = e; foe = kind; draw(); },
     /** The game goes on hearing from the rules which element there really is, so what was put in its place goes in again. */

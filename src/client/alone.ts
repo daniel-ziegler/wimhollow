@@ -7,7 +7,8 @@ import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
 import { BOSS_KINDS, bossesOf, homeOf, hurryBoss } from '../rules/features/bosses';
 import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-try';
 import { clearingOf, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } from '../rules/features/offhands-try';
-import { crowdOf, feelOf, HEARD, isImpKind, MOST_FRIENDS, prepareFeel, wearFeel } from '../rules/features/feel-try';
+import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, wearFeel } from '../rules/features/feel-try';
+import { Endless } from '../rules/features/endless';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
 import { tryBoard } from '../rules/features/board-try';
@@ -20,8 +21,8 @@ import { askYard, keepYard, prepareYard, type YardAsk } from '../rules/features/
 import { tryChopping } from '../rules/features/chopping-try';
 import { tryMining } from '../rules/features/mining-try';
 import { bringHog } from '../rules/features/hogs';
-import { wearAtOnce } from '../rules/features/quick-gear';
-import { isItemId } from '../rules/items';
+import { offAtOnce, wearAtOnce } from '../rules/features/quick-gear';
+import { isItemId, isWearSlot } from '../rules/items';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
 import { tryHouse } from '../rules/features/house-try';
@@ -40,6 +41,7 @@ import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepa
 import { endToad, toadOf, wakeToad } from '../rules/features/toad';
 import { World, type Player } from '../rules/world';
 import { Helpers } from './helpers';
+import { usual } from './pace';
 import { thinkHere } from './think';
 import { moment } from './view/sky';
 
@@ -68,6 +70,8 @@ export class Alone {
   private helpers!: Helpers | null;
   /** What a test link asks for. */
   private situation: Situation | null = null;
+  /** Endless waves, while they last. */
+  private endless: Endless | null = null;
   private last = performance.now();
 
   /** map: the land, which the page has already made. Making it takes long, and nobody changes it: what people fell and clear is kept elsewhere. */
@@ -170,11 +174,15 @@ export class Alone {
   }
 
   private step() {
+    const now = performance.now();
+    // In slow motion a step of the rules comes as much later. A timer is a little early now and then.
+    if (!usual() && now - this.last < STEP_MS - 1) return;
     this.helpers?.step();
-    const now = performance.now(), moved = this.world.step(now - this.last);
+    const moved = this.world.step(now - this.last);
     this.last = now;
     this.adventure?.step();
     this.situation?.step();
+    this.endless?.step();
     if (ENDS && this.adventure) for (const boss of bossesOf(this.adventure)) if (boss.act !== 'home' && boss.act !== 'rise') boss.health = Math.min(boss.health, 1);
     if (YARD && this.adventure) keepYard(this.adventure, this.you);
     if (MOUNTAIN && this.adventure) keepTrying(this.adventure, this.you);
@@ -210,6 +218,7 @@ export class Alone {
         else if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.practice === 'boolean') { if (this.helpers) { this.helpers.practice = m.ask.practice; this.helpers.set(m.ask.practice ? 2 : 0); } }
         else if (m.t === 'ask' && m.feature === 'testing' && isHintPlace(m.ask.hints)) { if (this.adventure) tryHints(this.adventure, you, m.ask.hints); }
         else if (TEST !== null && m.t === 'ask' && m.feature === 'testing' && isItemId(m.ask.wears)) { if (this.adventure) wearAtOnce(this.adventure, you, m.ask.wears); }
+        else if (TEST !== null && m.t === 'ask' && m.feature === 'testing' && isWearSlot(m.ask.off)) { if (this.adventure) offAtOnce(this.adventure, you, m.ask.off); }
         else if (YARD && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.yard === 'object' && m.ask.yard) { if (this.adventure) askYard(this.adventure, you, m.ask.yard as YardAsk); }
         else if (MOUNTAIN && m.t === 'ask' && m.feature === 'testing' && isFight(m.ask.fight)) { if (this.adventure) tryFight(this.adventure, you, m.ask.fight); }
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && isWay(m.ask.way)) { if (this.adventure) layWay(this.adventure, you, m.ask.way); }
@@ -217,9 +226,11 @@ export class Alone {
         else if ((BETWEEN || FEEL) && m.t === 'ask' && m.feature === 'testing' && m.ask.sees === true) this.adventure?.news('bag', { opens: 'board' }, you);
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && 'between' in m.ask) { const asked = askedOf(m.ask.between); if (this.adventure && this.helpers && asked) { this.helpers.set(asked.tank && asked.fight ? 1 : 0); fightBetween(this.adventure, you, asked); } }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
-        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel); }
-        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.situation?.meet(crowd.kinds, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1); }
-        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && isImpKind(m.ask.spawn)) this.situation?.add(m.ask.spawn);
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel, Array.isArray(m.ask.bare) ? m.ask.bare.filter(isWearSlot) : []); }
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1); }
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'spawn' in m.ask) { const comer = comerOf(m.ask.spawn); if (comer) this.situation?.add(comer); }
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.endless === 'number') { if (this.adventure) { this.endless?.stop(); this.situation?.meet([], false); this.helpers?.set(0); this.endless = new Endless(this.adventure, you, m.ask.endless); } }
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && m.ask.endless === false) this.endless?.stop();
         else if (OFFHANDS && m.t === 'ask' && m.feature === 'testing' && 'offhands' in m.ask) { const trial = trialOf(m.ask.offhands); if (this.adventure && trial) tryOffhand(this.adventure, you, trial); }
         else if (TRY.includes('show=gardens') && m.t === 'ask' && m.feature === 'testing' && isMoreGarden(m.ask.garden)) { if (this.adventure) tryGarden(this.adventure, you, m.ask.garden); }
         else if (TRY.includes('show=cooking') && m.t === 'ask' && m.feature === 'testing' && isPageFrom(m.ask.page)) { if (this.adventure) findPage(this.adventure, m.ask.page); }

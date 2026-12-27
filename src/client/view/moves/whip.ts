@@ -7,14 +7,14 @@ import { near, PARTS, type Body, type PartOf } from './body';
 /** On by itself only where it is tried (?test=feel). much: how far apart the parts of the body are in time, how far the arm drags the blade, and how high the loops go. 1 is the usual, 0 has none of it. */
 export const WHIP = { on: false, much: 1 };
 /** Who has it so far. The others follow one by one. */
-export const WHIPPED: ReadonlySet<WeaponName> = new Set(['moonsliver', 'harvest_sickle']);
+export const WHIPPED: ReadonlySet<WeaponName> = new Set(['moonsliver', 'harvest_sickle', 'thorn_sword', 'greatsword', 'cloud_staff', 'acorn_maul']);
 
 /** When a strike sets off, how long it is on its way, how long it stays where it ended, and when it comes to rest, in milliseconds. */
 interface Strike { from: number; for: number; stays?: number; rest: number }
 export interface Whipped {
   cut: Strike; /** The body and the blade of the cut at a moment of it. */ at: (ms: number) => Body;
   /** Where it goes if nothing follows. */ rests: Body;
-  /** The strike that usually comes next, and when. */ next: { cut: Strike; at: (ms: number) => Body; sweeps: boolean; begins: number } | null;
+  /** The strike that usually comes next, and when. */ next: { cut: Strike; at: (ms: number) => Body; sweeps: boolean; begins: number; /** It comes back the other way, so the blade has to turn around in between. */ turns: boolean } | null;
   /** It goes from one side to the other, and not straight ahead or down from above. */ sweeps: boolean;
   /** The blade keeps to its own way until it lands, for one that comes over the head. */ own: boolean;
 }
@@ -22,8 +22,8 @@ export interface Whipped {
 /** How much earlier than the blade each part sets off, in milliseconds for a quick sword. Slow weapons take more. */
 const LEADS: Partial<Record<PartOf, number>> = { lz: 40, rz: 40, lturn: 40, rturn: 40, x: 38, z: 38, drop: 36, side: 34, lean: 30, bend: 26, twist: 30, give: 20, headYaw: 10, headLean: 6, headSide: 6, freeYaw: 8, freeElev: 4, freeFar: 4 };
 const BLADE: ReadonlySet<PartOf> = new Set(['yaw', 'elev', 'roll', 'far', 'armYaw', 'armElev', 'glow', 'hop']);
-/** lift: how much higher the blade is where a cut begins and ends than in its middle, in radians. drag: how long the blade is behind the hand, in milliseconds, and most: how far at the most, in radians. out: how much further the arm reaches in the middle of a cut. */
-const LOOP = { lift: 0.34, drag: 15, most: 0.75, out: 0.14 };
+/** lift: how much higher the blade is where a cut begins than in its middle, in radians, and leaves: the same where it ends. So it goes out low and comes back from above, in a loop. wide: how much further to the side that loop goes on while it already comes down. drag: how long the blade is behind the hand, in milliseconds, and most: how far at the most, in radians. out: how much further the arm reaches in the middle of a cut. */
+const LOOP = { lift: 0.55, leaves: 0.12, wide: 0.4, drag: 15, most: 0.75, out: 0.14 };
 
 const curve = (a: number, b: number, sets: number, ends: number, t: number) => { const u = t * t, w = u * t; return (2 * w - 3 * u + 1) * a + (w - 2 * u + t) * sets + (3 * u - 2 * w) * b + (w - u) * ends; };
 /** Comes to rest at `to`, from `a` and as fast as it was. */
@@ -38,8 +38,8 @@ function lively(b: Body, much: number): Body {
 /** The strike itself for one part: when it sets off and ends, where, and how fast. */
 interface Leg { begins: number; ends: number; at: (ms: number) => number; a: number; b: number; sets: number; leaves: number }
 function legOf(p: PartOf, cut: Strike, at: (ms: number) => Body, sweeps: boolean): Leg {
-  const { much } = WHIP, end = cut.from + cut.for, long = Math.min(2.2, Math.max(0.8, cut.for / 74)), lift = sweeps ? LOOP.lift * much : 0;
-  const q = (ms: number) => clamp((ms - cut.from) / cut.for), bowl = (ms: number) => lift * (2 * q(ms) - 1) ** 2;
+  const { much } = WHIP, end = cut.from + cut.for, long = Math.min(2.2, Math.max(0.8, cut.for / 74)), lift = sweeps ? much : 0;
+  const q = (ms: number) => clamp((ms - cut.from) / cut.for), bowl = (ms: number) => { const side = 2 * q(ms) - 1; return lift * (side < 0 ? LOOP.lift : LOOP.leaves) * side ** 2; };
   let begins = cut.from, ends = end, way: (ms: number) => number;
   if (BLADE.has(p)) {
     const later = (ms: number, of: 'armYaw' | 'armElev') => { const now = at(ms)[of]; if (!sweeps) return now; const early = at(Math.min(end - 0.01, ms + LOOP.drag * long * much))[of]; return now + Math.max(-LOOP.most, Math.min(LOOP.most, early - now)); };
@@ -54,24 +54,32 @@ function legOf(p: PartOf, cut: Strike, at: (ms: number) => Body, sweeps: boolean
   return { begins, ends, at: way, a: way(begins), b: way(last), sets: (way(begins + dt) - way(begins)) / dt, leaves: (way(last) - way(last - dt)) / dt };
 }
 
+const held = (v: number, ms: number, cap: number) => Math.max(-cap, Math.min(cap, v * ms));
+/** How far a part may be carried by its speed on its way, so that it doesn't look like another swing. */
+const mostOf = (p: PartOf, way: number) => Math.max(Math.abs(way) * 1.5, p === 'yaw' ? 3 : p === 'elev' ? 1.8 : p === 'armYaw' ? 1.2 : p === 'drop' || p === 'lz' || p === 'rz' ? 3 : 0.8);
+/** How fast it is as a strike sets off, for the whole way there. The longer that takes, the more it gathers first. */
+const arrives = (leg: Leg, ms: number, cap: number) => held(leg.sets, ms, cap) * Math.min(1, 160 / ms);
+
 /** The whole swing, from where someone was and as fast as each part went (for each millisecond). */
 export function whipped({ cut, at, rests, next, sweeps, own }: Whipped, was: Body, sped: Body | null): (ms: number) => Body {
-  // Where the blade turns around to come back it is already on its way down, so that it goes through a loop and doesn't come back the way it went.
+  // Where the blade turns around to come back it is still going up, so that it goes through a loop and doesn't come back the way it went.
   const { much } = WHIP, began = near(was.free ? was : { ...was, freeFar: 1.03, free: 0 }, lively(at(cut.from), much)), calm = lively(rests, much);
   const parts = {} as Record<PartOf, (ms: number) => number>;
   for (const p of PARTS) {
-    const leg = legOf(p, cut, at, sweeps), from = began[p], all = leg.a - from, most = Math.max(Math.abs(all) * 1.5, p === 'yaw' || p === 'armYaw' ? 1.6 : p === 'drop' || p === 'lz' || p === 'rz' ? 3 : 0.7);
-    const held = (v: number, ms: number, cap: number) => Math.max(-cap, Math.min(cap, v * ms));
-    const came = held(sped?.[p] ?? 0, leg.begins, most), sets = held(leg.sets, leg.begins, Math.max(most, 0.5)) * Math.min(1, 110 / Math.max(1, leg.begins));
+    const leg = legOf(p, cut, at, sweeps), from = began[p], most = mostOf(p, leg.a - from), fast = sped?.[p] ?? 0;
+    // From standing the blade first goes up and then back, or it would come out the way it went in.
+    const rises = sweeps && p === 'elev' ? 1.3 * much * (1 - clamp(Math.abs(sped?.yaw ?? 0) / 0.002)) : 0;
+    const came = held(fast, leg.begins, most) + rises, sets = arrives(leg, leg.begins, most);
     // A long way back goes quickly at first, and slows down as it gathers.
     const slows = 1 + 0.7 * clamp((leg.begins - 90) / 150), stays = (cut.stays ?? 0) * 0.6, rise = stays / 4.5;
     // It drifts on a little where it landed, and goes on from there.
     const drift = (ms: number) => leg.b + leg.leaves * Math.min(rise, 14) * (1 - Math.exp(-ms / Math.max(1, Math.min(rise, 14)))), goesOn = leg.ends + stays, lands = stays ? drift(stays) : leg.b, leaves = stays ? leg.leaves * Math.exp(-stays / Math.max(1, Math.min(rise, 14))) : leg.leaves;
     let after: (ms: number) => number;
     if (next) {
-      const then = legOf(p, next.cut, next.at, next.sweeps), goes = next.sweeps && (p === 'elev' || p === 'armElev') ? then.sets * 0.7 : 0, to = then.a - (then.sets + goes) * then.begins * 0.5, long = Math.max(30, next.begins - goesOn);
-      const cap = Math.max(Math.abs(to - lands) * 1.5, p === 'yaw' ? 3 : p === 'elev' ? 1.8 : p === 'armYaw' ? 1 : p === 'drop' || p === 'lz' || p === 'rz' ? 3 : 0.8), out = held(leaves, long, cap);
-      after = ms => { const t = (ms - goesOn) / long; return t < 1 ? curve(lands, to, out, goes * long, t) : settles(to, goes, to, 0.02, ms - goesOn - long); };
+      // One curve all the way to where the next strike sets off, however much of it belongs to the next swing: that takes it up in the middle, as fast as it is there.
+      const then = legOf(p, next.cut, next.at, next.sweeps), ends = next.begins - goesOn, long = Math.max(40, ends + then.begins), way = then.a - lands;
+      const out = held(leaves, long, mostOf(p, way)), in_ = arrives(then, long, mostOf(p, way)), loop = p === 'yaw' && next.turns ? Math.sign(leg.leaves) * LOOP.wide * much / 0.03456 : 0, on = (ms: number) => { const t = Math.min(1, ms / long); return curve(lands, then.a, out, in_, t) + loop * t ** 3 * (1 - t) ** 2; }, stop = Math.max(20, ends), going = (on(stop) - on(stop - 1));
+      after = ms => { const t = ms - goesOn; return t < stop ? on(t) : settles(on(stop), going, on(stop), 0.02, t - stop); };
     } else {
       const soon = Math.min(0.03, 5 / Math.max(60, cut.rest - goesOn)), to = calm[p];
       after = ms => settles(lands, leaves, to, soon, ms - goesOn);
