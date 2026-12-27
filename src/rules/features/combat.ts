@@ -402,6 +402,12 @@ class Fight {
 
   /** Nothing hurts them for so many milliseconds, and enemies leave them alone. */
   keepSafe(player: Player, ms: number) { const hero = this.hero(player); hero.safeUntil = Math.max(hero.safeUntil, this.adventure.now + ms); }
+  /** Up again on the spot and whole, without Wim. */
+  standUp(player: Player) {
+    const { now } = this.adventure, hero = this.hero(player);
+    hero.downUntil = 0; hero.health = hero.most; hero.healAt = 0; hero.safeUntil = now + HERO.safe; hero.free = now; hero.move = -1; hero.blow = null; hero.flurry = []; hero.bites = [];
+    this.tell(player);
+  }
   /** They can't hit anyone until they are up again, and nothing can hurt them until `calm` later. */
   layDown(player: Player, sleep: number, calm: number) {
     const { now } = this.adventure, hero = this.hero(player);
@@ -701,6 +707,8 @@ export const healsAt = (adventure: Adventure, player: Player): number => fightIn
 export const freeAt = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).free;
 /** Someone falls asleep on the ground, and enemies leave them alone. */
 export const layDown = (adventure: Adventure, player: Player, sleep: number, calm: number) => { fightIn(adventure).layDown(player, sleep, calm); };
+/** Gets someone up at once where they are, with all their health. Only for pages made for trying things. */
+export const standUp = (adventure: Adventure, player: Player) => { fightIn(adventure).standUp(player); };
 /** Lets punches reach something else. Call removeFoe() when it is gone. */
 export const addFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.add(foe); };
 export const removeFoe = (adventure: Adventure, foe: Foe) => { fightIn(adventure).foes.delete(foe); };
