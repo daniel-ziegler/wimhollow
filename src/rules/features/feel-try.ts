@@ -2,13 +2,13 @@
 // People choose what sets off what, and the board that does it is found here, so nobody has to sew one first.
 import type { Adventure } from '../adventure';
 import { recipesOf, takesBoth, type ItemId, type WearSlot } from '../items';
-import { cellsOf, coveredBy, FIELD, fits, PATCH, pieceOf, WAYS, work, wornIn, type Board, type Placed, type Spot } from '../patchwork';
+import { cellsOf, coveredBy, FIELD, fits, isPatch, PATCH, pieceOf, PIECES, WAYS, work, wornIn, type Board, type Placed, type Spot } from '../patchwork';
 import { WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { readyAgain } from './abilities';
 import { bag } from './bag';
 import { calmDown, shieldNews } from './between';
-import { boardWith } from './build';
+import { boardWith, type Row } from './build';
 import { IMP_KIND_IDS, type ImpKind } from './kinds';
 import { rankText, readRank } from './kinds/ranks';
 import { CHOICES } from './offhands-try';
@@ -67,20 +67,41 @@ export function crowdText({ foes, still, apart, boss }: Crowd): string {
   return [...(all.length || boss ? all : ['none']), ...(boss ? ['wartlock'] : []), ...(still ? ['still'] : []), ...(apart ? ['apart'] : [])].join(',');
 }
 
+/** Whole boards to try with one click, for patches that work in ways the four places between gear can't show. The gear is part of them. */
+const SEWN = {
+  suns: { name: 'Suns on patches', pieces: [['moonsliver', 3, 2, 0], ['silver_knives', 5, 3, 0], ['fire_pendant', 3, 5, 3], ['leather_boots', 0, 6, 0], ['ladybird', 2, 3, 0], ['sun_button', 1, 3, 0], ['firefly', 4, 3, 2], ['sun_button', 4, 4, 3], ['sunflower', 4, 2, 0]] },
+} as const satisfies Record<string, { name: string; pieces: readonly Row[] }>;
+export type SewnId = keyof typeof SEWN;
+export const SEWN_IDS = Object.keys(SEWN) as SewnId[];
+export const sewnName = (id: SewnId): string => SEWN[id].name;
+/** The gear of such a board, with nothing else chosen. */
+export function sewnFeel(id: SewnId): Feel {
+  const of = (slot: WearSlot) => (SEWN[id].pieces as readonly Row[]).find(([item]) => wornIn(item) === slot)?.[0] ?? null;
+  return feelOf({ weapon: of('weapon'), offhand: of('offhand'), pendant: of('pendant'), boots: of('boots'), joints: {}, board: id })!;
+}
+/** The same without its board, if somebody chose other gear or patches since. */
+export function unsewn(feel: Feel): Feel {
+  if (!feel.board) return feel;
+  const its = sewnFeel(feel.board), same = its.weapon === feel.weapon && its.offhand === feel.offhand && its.pendant === feel.pendant && its.boots === feel.boots && !Object.keys(feel.joints).length && !feel.suns?.length;
+  const { board: _, ...rest } = feel;
+  return same ? feel : rest;
+}
+
 export interface Feel {
   weapon: (typeof CHOICES.weapon)[number]; offhand: (typeof CHOICES.offhand)[number]; pendant: (typeof CHOICES.pendant)[number];
   boots: 'leather_boots' | 'clover_boots';
   joints: { readonly [J in JointId]?: Patch };
   suns?: readonly Sun[];
+  board?: SewnId;
 }
 const BOOTS = ['leather_boots', 'clover_boots'] as const;
 const among = <T>(all: readonly T[], value: unknown): value is T => (all as readonly unknown[]).includes(value);
 export function feelOf(value: unknown): Feel | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { weapon, offhand, pendant, boots, joints, suns = [] } = value as Record<string, unknown>;
-  if (!among(CHOICES.weapon, weapon) || !among(CHOICES.offhand, offhand) || !among(CHOICES.pendant, pendant) || !among(BOOTS, boots) || typeof joints !== 'object' || joints === null || !Array.isArray(suns) || !suns.every(s => among(SUNS, s))) return null;
+  const { weapon, offhand, pendant, boots, joints, suns = [], board } = value as Record<string, unknown>;
+  if (!among(CHOICES.weapon, weapon) || !among(CHOICES.offhand, offhand) || !among(CHOICES.pendant, pendant) || !among(BOOTS, boots) || typeof joints !== 'object' || joints === null || !Array.isArray(suns) || !suns.every(s => among(SUNS, s)) || (board !== undefined && !among(SEWN_IDS, board))) return null;
   const all = Object.entries(joints).filter(([, patch]) => patch !== undefined);
-  return all.every(([joint, patch]) => Object.hasOwn(JOINTS, joint) && among(PATCHES, patch)) ? { weapon, offhand, pendant, boots, joints: Object.fromEntries(all), suns: SUNS.filter(s => suns.includes(s)) } : null;
+  return all.every(([joint, patch]) => Object.hasOwn(JOINTS, joint) && among(PATCHES, patch)) ? { weapon, offhand, pendant, boots, joints: Object.fromEntries(all), suns: SUNS.filter(s => suns.includes(s)), ...(board !== undefined && { board }) } : null;
 }
 
 interface Want { patch: Patch; from: WearSlot; to: WearSlot }
@@ -129,6 +150,8 @@ const MOST = 6000;
 const found = new Map<string, Board | null>();
 /** A board where all of this works, or null if there is none: a Queen Bee does nothing for a main hand, for example. */
 export function boardOfFeel(feel: Feel): Board | null {
+  const { board: whole } = unsewn(feel);
+  if (whole) return boardWith(SEWN[whole].pieces);
   const key = JSON.stringify([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...JOINT_IDS.map(j => feel.joints[j] ?? null), feel.suns ?? []]), old = found.get(key);
   if (old !== undefined) return old;
   const board = SUNS.filter(s => feel.suns?.includes(s)).reduce<Board | null>((b, sun) => b && shine(b, sun), search(feel));
@@ -137,14 +160,14 @@ export function boardOfFeel(feel: Feel): Board | null {
 }
 /** What everything on a board does for something else, but for the last piece. */
 const doing = (board: Board, last: number) => { const { cores, off } = work(board); return JSON.stringify([Object.entries(cores).map(([slot, c]) => [slot, c.added.filter(a => a.from < last).map(a => `${a.from} ${a.does} ${a.pays ?? a.sets ?? a.setBy ?? a.joins ?? ''}`).sort()]).sort(), off.size]); };
-/** The same board with one of these where it helps the most and stops nothing: a Sun Button at the main hand if that has room, and a Sunflower beside as many patches as it can. */
+/** The same board with one of these where it helps the most and stops nothing: a Sun Button at the main hand if that has room, and a Sunflower beside as much as it can. */
 function shine(board: Board, sun: Sun): Board | null {
   const last = board.pieces.length, was = doing(board, last);
   let best: Board | null = null, most = 0;
   for (let y = 0; y < FIELD; y++) for (let x = 0; x < FIELD; x++) for (let turn = 0; turn < (sun === 'sun_button' ? 4 : 1); turn++) {
     if (board.pieces.some(p => cellsOf(p).some(c => c[0] === x && c[1] === y))) continue;
-    const next = boardOfPieces([...board.pieces, { item: sun, x, y, turn }]), { cores, much } = work(next);
-    const good = sun === 'sunflower' ? much.size : cores.weapon?.added.some(a => a.from === last) ? 3 : cores.offhand?.added.some(a => a.from === last) ? 2 : cores.pendant?.added.some(a => a.from === last) ? 1 : 0;
+    const next = boardOfPieces([...board.pieces, { item: sun, x, y, turn }]), { cores, areas } = work(next);
+    const good = sun === 'sunflower' ? areas.find(a => a.from === last)?.feels.length ?? 0 : cores.weapon?.added.some(a => a.from === last) ? 3 : cores.offhand?.added.some(a => a.from === last) ? 2 : cores.pendant?.added.some(a => a.from === last) ? 1 : 0;
     if (good > most && doing(next, last) === was) { best = next; most = good; }
   }
   return best;
@@ -213,7 +236,7 @@ function search({ weapon, offhand, pendant, boots, joints }: Feel): Board | null
 export function prepareFeel(adventure: Adventure, player: Player) {
   for (const recipe of WITH_NEEDLE) adventure.learn(recipe);
   const has = [...new Set<ItemId | null>(['needle', ...BOOTS, ...CHOICES.weapon, ...CHOICES.offhand, ...CHOICES.pendant])].filter(item => item !== null);
-  adventure.give(player, Object.fromEntries([...has.map(item => [item, 1]), ...[...PATCHES, ...SUNS].map(item => [item, pieceOf(item)!.most ?? 6])]));
+  adventure.give(player, Object.fromEntries([...has.map(item => [item, 1]), ...(Object.keys(PIECES) as ItemId[]).filter(isPatch).map(item => [item, pieceOf(item)!.most ?? 6])]));
   liftPockets(adventure, player, 11);
   // Looked at already, so that the bag opens at the patchwork.
   bag.ask!(adventure, player, { old: [...recipesOf(true)] });
