@@ -60,12 +60,11 @@ function lentText(other: SlotBuild, to: WearSlot): string {
   const flies = other.item === 'silver_knives' && to === 'weapon' ? 'throws a free knife' : null, does = [...(deals ? [`does ${deals[0]} damage${jumps ? ` and jumps on for ${jumps[0]}` : ''}`] : []), ...(heals ? [`heals you and a friend for ${heals[0]}`] : []), ...(grows ? [`heals you and a friend for ${grows}${heals ? ' more' : ''} if it hits`] : [])];
   return `${flies ?? `ends with a small move of the ${name}`}, ${often}. It ${does.join(' and ')}`;
 }
-/** What people do with this piece that triggers something. */
-export const triggerOf = (item: ItemId) => (isWeapon(item) ? 'finishing a Combo' : item === 'acorn_shield' ? 'a Perfect Block' : wornIn(item) === 'boots' ? 'dashing' : `using your ${ITEMS[item].name}`);
 const soonerText = (item: ItemId, much: number) => seconds(Math.min(MOMENT.sooner * much, (aloneWait(item) ?? Infinity) / 2));
-function triggered({ does, much = 1 }: Added, item: ItemId, both: string): string {
-  const gives = pieceOf(does)!.sewn, what = gives && 'moment' in gives ? gives.moment : null, next = isWeapon(item) ? 'next Combo' : 'next use';
-  return what === 'sooner' ? item === 'silver_knives' ? 'one extra throw, once some knives are gone. That knife doesn’t stick' : `ready ${soonerText(item, much)} sooner` : what === 'mends' ? `${isWeapon(item) ? 'next hit' : next} also heals you and friends within ${BALM.reach} tiles for ${BALM.heals}` : `+${part((MOMENT.stronger - 1) * much)} ${both} with the ${next}`;
+/** What a triggered patch gives this piece. What triggers it is never said, because its green arrow shows that. named: with the piece's name, for where that isn't there already. */
+function triggered({ does, much = 1 }: Added, item: ItemId, both: string, named = false): string {
+  const gives = pieceOf(does)!.sewn, what = gives && 'moment' in gives ? gives.moment : null, name = named ? ` ${ITEMS[item].name}` : '', next = `next${name} ${isWeapon(item) ? 'Combo' : 'use'}`;
+  return what === 'sooner' ? item === 'silver_knives' ? `one extra${name} throw, once some knives are gone. That knife doesn’t stick` : `${named ? `${ITEMS[item].name} ready` : 'ready'} ${soonerText(item, much)} sooner` : what === 'mends' ? `${isWeapon(item) ? `next${name} hit` : next} also heals you and friends within ${BALM.reach} tiles for ${BALM.heals}` : `+${part((MOMENT.stronger - 1) * much)} ${both} with the ${next}`;
 }
 /** The pendant on a main hand, in a few words. Null where the usual text is short already. */
 function briefElement({ item }: SlotBuild, element: Element): string | null {
@@ -77,10 +76,15 @@ function briefElement({ item }: SlotBuild, element: Element): string | null {
 const NAMES: Readonly<Record<string, string>> = { damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', grudge: 'Grudge' };
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort]}</dt><dd>${f.changed ? `${f.was ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
+/** Whether more strength means damage, healing or both for this piece. */
+function bothOf(piece: SlotBuild): string {
+  const { deals, heals = [], grows = 0 } = numbersOf(piece);
+  return heals.reduce((a, b) => a + b, 0) <= grows ? 'damage' : deals ? 'damage and healing' : 'healing';
+}
 /** What one patch does to this piece. It goes on after the ability's name: "Dash (Space)" and "heals you …", or ": +20% damage". */
 function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string {
   // Health that a pendant gives bit by bit is always the same much, so nothing raises it. Stolen life goes along with the damage.
-  const { item, element } = piece, { change = {}, room, joins } = added, { deals, heals = [], grows = 0 } = numbersOf(piece), said: string[] = [], both = heals.reduce((a, b) => a + b, 0) <= grows ? 'damage' : deals ? 'damage and healing' : 'healing';
+  const { item, element } = piece, { change = {}, room, joins } = added, said: string[] = [], both = bothOf(piece);
   if (added.element) return briefElement(piece, ELEMENTS[added.does]!) || elementOn(piece, ELEMENTS[added.does]!);
   if (added.pays) return `: ${isWeapon(item) ? `${signed(PRICE.stronger)} ${both}` : `${signed(PRICE.wait - 1)} cooldown`}`;
   if (added.sets) return ': triggers it';
@@ -102,13 +106,13 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
 }
 
 /** One patch on one piece. from, to: their places in board.pieces. text: a whole sentence without its full stop. after: only what comes after the ability's name. */
-export interface Attached { from: number; to: number; patch: ItemId; item: ItemId; text: string; after: string; /** What it is for this piece. */ tone: Tone; /** `after` without its capital, and with what sets it off. */ brief: string; /** The same without that. */ bare: string }
+export interface Attached { from: number; to: number; patch: ItemId; item: ItemId; text: string; after: string; /** What it is for this piece. */ tone: Tone; /** `after` without its capital. */ bare: string; /** For a patch that something triggers: what that brings, with the piece's name. */ onTrigger?: string }
 /** Everything that is attached to something. */
 export function attachedOn(board: Board, does: Working = work(board)): Attached[] {
   const { slots } = buildFrom(board, wornOn(board));
   return WEAR_SLOTS.flatMap(slot => {
     const core = does.cores[slot];
-    return core ? core.added.map(added => { const text = addedTo(slots[slot]!, added, slots), bare = text.replace(/^: /, ''); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, text: `${abilityOf(core.item)}${text.startsWith(':') ? '' : ' '}${text}`, after: bare[0]!.toUpperCase() + bare.slice(1), tone: added.pays ? 'pays' : added.sets ? 'sets' : 'gains', brief: added.setBy ? `${bare}, triggered by ${triggerOf(slots[added.setBy]!.item)}` : bare, bare }; }) : [];
+    return core ? core.added.map(added => { const text = addedTo(slots[slot]!, added, slots), bare = text.replace(/^: /, ''); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, text: `${abilityOf(core.item)}${text.startsWith(':') ? '' : ' '}${text}`, after: bare[0]!.toUpperCase() + bare.slice(1), tone: added.pays ? 'pays' : added.sets ? 'sets' : 'gains', bare, ...(added.setBy && { onTrigger: triggered(added, core.item, bothOf(slots[slot]!), true) }) }; }) : [];
   });
 }
 /** What the patch behind a Raindrop does between pieces, if anything. */

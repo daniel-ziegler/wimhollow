@@ -118,7 +118,8 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | patch | Whatever lies in a pocket: a charm, a connector or a heart |
 | attached | The patch's arrow points at a piece that people wear, and the arrow is gold. Not "touches" |
 | Attached ability | What that piece does with its button: left click, right click, Space or Shift |
-| Triggered by | The green arrow: what sets a patch off. For a shield that is a Perfect Block |
+| Triggered by | The name of the green arrow, only where the arrows are explained |
+| On trigger | What a triggered patch does: "On trigger: +60% damage with the next Thistle Sword Combo". Never say what triggers it, because its green arrow shows that. The word itself is explained in `client/ui/words.ts` |
 | on hit | Each time a main hand hits an enemy, or heals |
 | damage, healing | Each with a number or a percentage: "+20% damage and healing" |
 | Speed | Swings are faster and cooldowns shorter: "+20% Speed" |
@@ -126,7 +127,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | Grudge | A number that each enemy keeps for each person. It attacks whoever has the most: "+40% Grudge". Never "enemies go for you more" |
 | You: | For the person and not for one piece: "You: +15 health" |
 
-- **A patch's own text** is its rows (`client/ui/rows.ts`): what triggers it, its bonus, its penalty in red, each with the real number. `about` in `tips.ts` is only for what the rows don't say.
+- **A patch's own text** is its rows (`client/ui/rows.ts`): its bonus, or "On trigger:" and what that brings, and its penalty in red, each with the real number. `about` in `tips.ts` is only for what the rows don't say.
 - **What it does right now** is said once it is attached, by `client/ui/board-text.ts`, in the same rows with the names of the gear. That shows beside the board, in the tooltips of both pieces, and before you let go of a patch.
 - **No two patches do the same.** The Acorn Rattle changes the Grudge of one piece of gear, and the Bluebell protects you and friends beside you (`SHELTER` in `features/combat.ts`).
 
