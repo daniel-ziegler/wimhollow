@@ -42,6 +42,8 @@ Read this before you change an enemy, the Wartlock, weapons, health, the dash or
 
 **What fire, lightning and life do to the land** is in `client/pack/ripples.ts`, and uses the same parts. `MANNERS` has how each element does it: fire shoves plants outward and sets leaves alight, lightning jolts every stem another way, and life draws plants to it. `Effects` in `client/pack/fx.ts` calls it as an effect moves. `LOOK.moves.world` is how strong it all is, and 0 turns it off.
 
+**What sticks in an enemy,** a knife or an arrow, holds on to a part of its figure and not to where the enemy is, or it hangs in the air when a blow pushes that figure around (`client/view/features/cores.ts`). `core` in each figure names that part and the middle of the body.
+
 **What a hit looks like** is in `client/view/features/hit-marks.ts`: the weapon says which way things fly and which mark it leaves, and `FLIES` says what flies off each kind of enemy. A new enemy needs a line there. The sorts of small things, and how each falls, are in `bits.ts`. Every enemy leans with the blow by itself (`lean` in `Foe` in `combat.ts`), so its figure needs nothing for that.
 
 **Blows that armor stops** swing on like any other and only throw pale sparks. The arm sprang back for a while, and it looked wrong. **The last blow of a fight** makes your own screen slow for a moment (`LAST` in `client/fight.ts`), only when nothing else is after you, and a press ends it at once. The server and the others notice neither.

@@ -9,6 +9,7 @@ import { COLORS } from '../palette';
 import { BlowSparks, HOT, PALE } from './blow-sparks';
 import { FlatBall, shed, slivers as pieces, Sparks } from './fireball-looks';
 import { acrossOf, drivenBy } from './hit-marks';
+import { coresOf } from './cores';
 import type { FeatureView, Scene } from './scene';
 import { PLOPS, shard } from './toad-fall';
 import { ember, ToadFigure } from './toad-figure';
@@ -37,6 +38,7 @@ const WIDE = 1.45;
 
 function live(game: Game): Scene {
   const group = new THREE.Group();
+  coresOf(game).bosses.push(() => (toad?.group.visible ? toad.core : null));
   let toad: ToadFigure | null = null, news: Extract<ToadNews, { t: 'toad' }> | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 };
   const fire = new Fire(), splinters = new Sparks(), parts = pieces().map(shape => new Batch(shape, true)), burns = new Map<number, Burn>(), balls = new Map<number, Ball>(), drops: Drop[] = [], shocks: Shock[] = [], bits: Bit[] = [], waves: { mesh: THREE.Mesh; age: number; size: number }[] = [];
   const staffAt = new THREE.Vector3();
