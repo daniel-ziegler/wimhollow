@@ -11,7 +11,7 @@ import type { Cleared, Land } from './land';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
 import { spotFor, type Place } from './spots';
 import type { Think } from './talks';
-import { thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
+import { farFrom, thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
 import type { Player, World } from './world';
 
 export type Note = string | number | boolean | null | Note[] | { [key: string]: Note };
@@ -197,6 +197,8 @@ export class Adventure {
   news(feature: FeatureName, news: Note, to?: Player) { this.host.tell({ t: 'news', feature, news }, to); }
   /** Puts someone somewhere else at once, or as near as there is room. */
   moveTo(player: Player, x: number, z: number) { this.world.moveTo(player, x, z); }
+  /** Takes someone along with something that moves, such as a canoe. Call it on every step. Until it ends their own steps do nothing. */
+  carry(player: Player, x: number, z: number, facing: number) { this.world.carry(player, x, z, facing); }
 
   // ---- for whoever runs the world ----
   /** What someone needs to know when they arrive. */
@@ -238,7 +240,7 @@ export class Adventure {
       case 'use': {
         const thing = this.things.get(message.id);
         // Someone else may have been quicker, or it is just out of reach here. Neither needs a message.
-        if (!thing || useWord(thing) === null || Math.hypot(thing.x - player.x, thing.z - player.z) > USE_REACH + USE_SLACK) return;
+        if (!thing || useWord(thing) === null || farFrom(thing, player) > USE_REACH + USE_SLACK) return;
         const users = this.features.filter(f => f.use?.[thing.kind]);
         for (const feature of users) this.guarded(feature, `use ${thing.kind}`, () => feature.use![thing.kind]!(this, player, thing));
         if (!users.length) this.say(player, 'This does nothing yet.');

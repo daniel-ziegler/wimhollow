@@ -42,7 +42,7 @@ export class CoastView {
     this.line = new CoastLine(coast, size);
     this.level = (x, z) => coast.level(x, z);
     this.borders = this.turns();
-    this.group.add((this.gulls = new Gulls()).mesh, onTheSand(coast, driftwood(coast, size)));
+    this.group.add((this.gulls = new Gulls()).mesh, onTheSand(coast, driftwood(coast, size, coast.wood)));
   }
 
   /** A bit of rock and of sea, see `Scene.first`. */

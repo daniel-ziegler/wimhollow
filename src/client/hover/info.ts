@@ -49,6 +49,7 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   ore_rock: { tall: 1, wide: 0.7, text: 'Break it with a pickaxe. It grows back.' },
   workbench: { tall: 1.1, wide: 0.75, text: 'Where you craft weapons, tools and gear.' }, chest: { tall: 0.75, wide: 0.5, text: 'Something is waiting in it.' }, storage_chest: { tall: 0.75, wide: 0.5, text: 'Keeps your things. Raiders like full ones.' },
   gem_plant: { tall: 0.95, wide: 0.42, text: 'Grows gem fruit, and sometimes a new seed.', what: 'Plant' }, wim_lantern: { tall: 1.5, wide: 0.35, text: 'Wim lived in here until somebody lit it.', name: 'Wim’s lantern' },
+  canoe: { tall: 0.5, wide: 0.8, text: 'Takes you down the river to the sea.' },
   planter: { tall: 0.6, wide: 0.45, text: 'For growing crops. They like water.' },
   shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 0.7, wide: 0.45, text: 'Sweet and full of dew. They grow back.', what: 'Plant' }, wild_bellsquash: { tall: 0.6, wide: 0.45, text: 'A fat squash. It grows back.', what: 'Plant' },
   wild_moonmorel: { tall: 0.5, wide: 0.4, text: 'Mushrooms that shine at night. They grow back.', what: 'Plant' }, wild_cloudberry: { tall: 0.5, wide: 0.4, text: 'Berries as soft as clouds. They grow back.', what: 'Plant' },

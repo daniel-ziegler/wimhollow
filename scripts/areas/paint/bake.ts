@@ -25,10 +25,10 @@ const SPRITES = {
   shelves: { stump1: from('shelves', [-6.8, -4.2], 3.6), stump2: from('shelves', [6.6, -5.2], 4), stump3: from('shelves', [14.2, 1.8], 3), stump4: from('shelves', [-14.8, 1.6], 3.2), stump5: from('shelves', [0, -13.6], 3.6), stump6: from('shelves', [-14.6, -11], 3.4), stump7: from('shelves', [15, -12.6], 3.5), log: { make: AREAS.shelves, anchor: [-3, 10.6], radius: 0, log: true },
     amber: small(little(0xf0a262, 0xfff1dc, 50, HAT, { spots: 0 }), trio), rose: small(little(0xcf6a9c, 0xffe3e4, 51, DOME(.7)), pair) },
   puffs: { cream: from('puffs', [-7.4, -3.4], .3), coral: from('puffs', [-4, -4.6], .3), pink: from('puffs', [4.4, -4], .3), teal: from('puffs', [7.2, -2], .3), parasol: { make: AREAS.puffs, anchor: [0, 0], radius: 0, find: true } },
-  crossings: {},
+  crossings: {}, arches: {},
 }[name];
 if (name === 'puffs') { delete SPRITES.parasol; const A0 = new Area(); AREAS.puffs(A0); [0xfbeacc, 0xd45a9c, 0x4fb0b8, 0xee7f7c].forEach((c, i) => { SPRITES['wee' + (i + 1)] = small(AREAS.puffs.puff(c, 0xffe9d0, 10 + i, false), i % 2 ? [[0, 0, .5, 1], [.62, .3, .27, 2]] : [[0, 0, .42, 1], [-.55, .3, .24, 2], [.4, .5, .18, 0]]); }); }
-if (name === 'crossings') Object.assign(SPRITES, Object.fromEntries(['bridges', 'bridges2', 'step1', 'step2', 'step3', 'step4'].map(k => [k, { ruin: 0, of: k }]))); else [0, 1].forEach(i => { SPRITES['ruin' + (i + 1)] = { ruin: i }; });
+if (name === 'arches') Object.assign(SPRITES, Object.fromEntries(['arch1', 'arch2', 'arch3', 'arch4'].map(k => [k, { ruin: 0, of: k }]))); else if (name === 'crossings') Object.assign(SPRITES, Object.fromEntries(['bridges', 'bridges2', 'step1', 'step2', 'step3', 'step4'].map(k => [k, { ruin: 0, of: k }]))); else [0, 1].forEach(i => { SPRITES['ruin' + (i + 1)] = { ruin: i }; });
 
 const PX = 72, SS = 2, OUT = 2048, GAP = 3, sprites = {}, cut = [], errors = [];
 let view, scene, forest, base;

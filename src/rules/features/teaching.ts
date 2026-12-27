@@ -93,7 +93,8 @@ export const teaching: Feature = {
     if (!caughtUp.has(adventure)) catchUp(adventure);
     if (!sews(adventure) && [...adventure.players.values()].some(p => adventure.bag(p).needle)) startSewing(adventure);
     for (const [part, recipe] of PARTS) {
-      if (!adventure.knows(recipe) && [...adventure.players.values()].some(p => adventure.bag(p)[part])) adventure.learn(recipe);
+      // Whoever knows the Fire Pendant had an ember, even if it is used up by now.
+      if (!adventure.knows(recipe) && (recipe === 'canoe' && adventure.knows('fire_pendant') || [...adventure.players.values()].some(p => adventure.bag(p)[part]))) adventure.learn(recipe);
     }
   },
 };

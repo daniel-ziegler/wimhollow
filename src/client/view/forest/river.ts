@@ -1,19 +1,19 @@
 // The running water of the Boulder Brook. A band of ground along the river knows at every point how far the water has come and what stones it meets, and paint.ts moves the water by that.
 // The banks and the depth come from the ground's own map, so they stand still. Only for looks.
 import * as THREE from 'three';
-import { COURSE } from '../../../rules/brook';
 import type { WorldMap } from '../../../rules/map';
 import { along } from '../../../rules/trail';
 
 /** Something in the water that it runs around: its place, and how wide it is. */
 interface Stone { readonly x: number; readonly z: number; readonly r: number }
-const ASIDE = 3.9, STEP = 0.3, PIECE = 90; // tiles to each side of the middle, between two corners, and rows of corners in one piece
+const STEP = 0.3, PIECE = 90; // tiles between two corners, and rows of corners in one piece
 const inRiver = new WeakMap<WorldMap, Stone[]>();
 function stonesIn(map: WorldMap): Stone[] {
   let all = inRiver.get(map);
   if (all) return all;
-  const { shore, decks = [] } = map.wild!;
-  const near = map.scenery.filter(s => s.kind === 'rock' && s.x > 200 && s.x < 312 && s.z > 370 && shore(s.x, s.z) < s.size * 0.3);
+  const { shore, river, decks = [] } = map.wild!, course = river!.course, reach = river!.aside + 1;
+  const close = (x: number, z: number) => course.some(p => Math.abs(p[0] - x) < reach && Math.abs(p[1] - z) < reach);
+  const near = map.scenery.filter(s => s.kind === 'rock' && shore(s.x, s.z) < s.size * 0.3 && close(s.x, s.z));
   inRiver.set(map, all = [...near.map(s => ({ x: s.x, z: s.z, r: s.size * 0.56 })), ...decks.filter(d => d.long === 0 && shore(d.x, d.z) < 0.1).map(d => ({ x: d.x, z: d.z, r: 0.48 }))]);
   return all;
 }
@@ -23,10 +23,11 @@ export const riverStones = (map: WorldMap, x: number, z: number, wide: number) =
 export const shoreAt = (stones: readonly Stone[], x: number, z: number, shore: number) => { for (const s of stones) shore = Math.max(shore, (s.r - Math.hypot(x - s.x, z - s.z)) * 2.4); return shore; };
 
 export function riverBand(map: WorldMap, paint: THREE.Material): THREE.Group {
+  const { course, aside: ASIDE } = map.wild!.river!;
   const group = new THREE.Group(), fine: { x: number; z: number; run: number }[] = [];
   // Corners at even distances along the river.
   let left = 0, run = 0;
-  const line = along(COURSE, 6);
+  const line = along(course, 6);
   for (let i = 1; i < line.length; i++) {
     const [ax, az] = line[i - 1]!, [bx, bz] = line[i]!, long = Math.hypot(bx - ax, bz - az);
     for (; left < long; left += STEP) fine.push({ x: ax + (bx - ax) * left / long, z: az + (bz - az) * left / long, run: run + left });

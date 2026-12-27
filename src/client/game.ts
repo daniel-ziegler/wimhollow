@@ -23,7 +23,7 @@ export interface Person { id: number; name: string; look: number; /** What they 
  * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
  * blade: where a held thing points, see Blade. It takes over the first arm.
  * arms: the left and the right one. up: 1 holds the hand in front of them. out: 1 throws it forward, and less than 0 draws it back. */
-export interface Pose { /** Their eyes are closed. */ asleep?: boolean; turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; /** How far they fold forward at the waist, and less than 0 arches the back, in radians. */ bend?: number; /** How high both feet are off the ground, in the figure's own units. */ hop?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade; /** How high they float, in tiles. */ lift?: number; /** How much they glow in Wim's light blue, from 0 to 1. */ glow?: number }
+export interface Pose { /** Their eyes are closed. */ asleep?: boolean; turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; /** How far they fold forward at the waist, and less than 0 arches the back, in radians. */ bend?: number; /** How high both feet are off the ground, in the figure's own units. */ hop?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade; /** How high they float, in tiles. */ lift?: number; /** They are in a boat or on their way in or out: `lift` is then how high their feet are over the water, whatever ground or bridge is there. */ afloat?: boolean; /** How much they glow in Wim's light blue, from 0 to 1. */ glow?: number }
 export interface Arm { up: number; out: number }
 /** The arm with a sword, seen from the way the person faces, however far the body has turned. yaw: to the side, and less than 0 is the sword's own side.
  * elev: up from level. wrist: how far the blade is folded up from the arm. roll: turned about its own length. far: how much the arm stretches, 1 is not at all. glow: how much it shines, up to 1, and light: in which color. */
@@ -216,6 +216,9 @@ export class Game {
     const at = this.tickNow(now) - BEHIND;
     for (const person of this.people.values()) if (person !== me) show(person, at, elapsedMs);
   }
+
+  /** You are in something that moves, such as a canoe: you are there, whatever steps you took. */
+  carry(at: Body) { this.body = { ...at }; this.before = { ...at }; this.slip = { x: 0, z: 0 }; if (this.me) { this.me.shown = { ...at }; this.me.walking = false; } }
 
   /** An attack pulls you this far, in tiles, so that you arrive after `ms`. Fast at first, and walls stop it. Returns how far along x and z. */
   pullTo(dir: number, far: number, ms: number): readonly [number, number] {

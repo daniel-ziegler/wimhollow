@@ -3,7 +3,7 @@
 import { USE_REACH } from '../../../rules/config';
 import { removeWord } from '../../../rules/features/placing';
 import { itemInfo, type ItemId } from '../../../rules/items';
-import type { Thing } from '../../../rules/things';
+import { farFrom, type Thing } from '../../../rules/things';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
 import { ghostAhead, ghostAt, placing as hand, type Ghost } from '../../placing';
@@ -14,7 +14,7 @@ import type { StartScreen } from './screen';
 /** How long you stay beside something before the button shows, so that it doesn't come up all over a garden as you walk. Q works at once. */
 const SHOWS_AFTER = 600;
 /** How long to hold it, how near an angry enemy hides it, and how high the sign floats over each see-through thing. */
-const HOLD_MS = 550, ANGRY = 5, OVER = { gem_seed: 1.55, workbench: 1.25, planter: 0.8, garden_plot: 0.8, dewberry_seed: 1.35, bellsquash_seed: 1.2, moonmorel_seed: 1.3, cloudberry_seed: 1.3 } as const;
+const HOLD_MS = 550, ANGRY = 5, OVER = { gem_seed: 1.55, workbench: 1.25, planter: 0.8, garden_plot: 0.8, canoe: 0.9, dewberry_seed: 1.35, bellsquash_seed: 1.2, moonmorel_seed: 1.3, cloudberry_seed: 1.3 } as const;
 /** With something in hand E puts it down, unless a thing to use is even closer than this, in tiles. */
 const FIRST = 0.6;
 /** How often to look again while you stand still, because others move and build too. */
@@ -53,7 +53,7 @@ export const placing: StartScreen = app => {
     if (app.aimed || wand.out || fight.isDown || fight.nearest(x, z, ANGRY, true)) return null;
     let best: Thing | null = null, reach = USE_REACH;
     for (const thing of game.land.things.values()) {
-      const far = Math.hypot(thing.x - x, thing.z - z);
+      const far = farFrom(thing, { x, z });
       if (far < reach && removeWord(thing)) { best = thing; reach = far; }
     }
     return best;
