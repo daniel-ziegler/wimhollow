@@ -10,11 +10,11 @@ const SECOND = 1000;
 const startOf = (phase: Phase) => middleOf(phase) - DAY.find(([p]) => p === phase)![1] / 2;
 /** The light from each of these steps on, until the next one here. */
 const LIGHT: readonly (readonly [GuideStep, number])[] = [
-  ['puzzle', middleOf('dawn')],
+  ['gather', middleOf('dawn')],
   ['bench', startOf('day') + 12 * SECOND],
   ['wood', middleOf('day')],
   // Late in the day, so that the sun can sink while people walk to her.
-  ['garden2', startOf('dusk') - 42 * SECOND],
+  ['garden3', startOf('dusk') - 42 * SECOND],
   // The last sun, but not all of dusk: the red ground of the fight has to show.
   ['mantis', startOf('dusk') + 8 * SECOND],
   ['sew', startOf('night') + 40 * SECOND],

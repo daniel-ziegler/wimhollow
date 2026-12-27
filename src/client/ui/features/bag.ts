@@ -24,6 +24,7 @@ import { HEART } from './reward';
 import { statsFor } from '../stats';
 import { kindLine, Tip, tipBody } from '../tip';
 import { onExplain, withWords } from '../words';
+import { showing } from '../showing';
 import { isVictory } from '../victory';
 import './bag.css';
 import './bag-window.css';
@@ -163,7 +164,7 @@ export const bag: StartScreen = app => {
   /** Not the ones whose card is still to come. */
   const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id) && !cards.includes(id)) : []);
   /** Whether something else fills the screen. */
-  const busy = () => open || document.body.matches('.at-garden:not(.between-stones)') || document.querySelector('#bench:not([hidden]), #reward:not([hidden])') !== null;
+  const busy = () => open || document.body.matches('.at-garden:not(.between-stones), .reading') || document.querySelector('#bench:not([hidden]), #reward:not([hidden])') !== null;
   const markOld = (recipes: RecipeId[]) => { old = new Set([...(old ?? []), ...recipes]); app.ask('bag', { old: recipes }); };
   handOver.fresh = () => fresh().filter(id => !byHand(game.gear, id));
   handOver.looked = recipes => { if (recipes.length) { markOld(recipes); draw(); } };
@@ -650,6 +651,7 @@ export const bag: StartScreen = app => {
       if (leaving && now > leaving.until) leaving = null;
       if (leaving && !Object.values(game.worn).includes(leaving.item)) { const { item, from } = leaving; leaving = null; goesHome(item, from); }
       if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && calling() !== calls) draw(); }
+      showing.waits = gifts.length > 0 || cards.length > 0;
       if ((gifts.length || cards.length) && !card.open && gift.item === null) {
         // On the longer first trail no card covers someone's first fight.
         if (busy() || isVictory() || (game.intro && inFight())) cardAt = Math.max(cardAt, now + CARD_NEXT_MS);
