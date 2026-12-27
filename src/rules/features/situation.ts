@@ -11,7 +11,7 @@ import { wornBy } from './gear';
 import { grudgesOf } from './grudges';
 import type { Imp } from './imps';
 import { IMP_KIND_IDS, type ImpKind } from './kinds';
-import { boardFor, type Choice } from './offhands-try';
+import { boardFor, provoke, type Choice } from './offhands-try';
 import { freely, lay, liftPockets } from './patchwork';
 import { endToad, toadOf, wakeToad } from './toad';
 
@@ -118,7 +118,7 @@ export class Situation {
     const { adventure, player } = this;
     if (!this.fights) return;
     // Imps are peaceful until someone hits them, but not here.
-    for (const foe of this.foes) if (foe && foe.state === 'idle' && foe.target !== null) { foe.state = 'chase'; foe.since = foe.provoked = adventure.now; }
+    for (const foe of this.foes) if (foe) provoke(adventure, player, foe);
     if (isDown(adventure, player)) { this.down = true; return; }
     const left = this.foes.some(foe => foe && impsIn(adventure).has(foe.id) && foe.state !== 'dead') || (this.boss && toadOf(adventure) !== null);
     if (left && !this.down) { this.clearAt = null; return; }

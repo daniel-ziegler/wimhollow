@@ -8,7 +8,7 @@ import { WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { backAt } from './bosses/boss';
 import { boardWith } from './build';
-import { healthOf, impsIn, isDown, removeImp, spawnFoe } from './combat';
+import { canFight, healthOf, impsIn, isDown, removeImp, spawnFoe } from './combat';
 import { grudgesOf } from './grudges';
 import { heal } from './healing';
 import type { Imp } from './imps';
@@ -108,6 +108,12 @@ export function another(adventure: Adventure, player: Player, kind: ImpKind) {
 }
 /** How many of them still stand. */
 export const standing = (adventure: Adventure): number => now.get(adventure)?.foes.filter(foe => foe && foe.state !== 'dead').length ?? 0;
+/** Sends an enemy that stands around after someone. Enemies forget whoever can't be hurt, as for a moment after waking up, so that is also for afterwards. */
+export function provoke(adventure: Adventure, player: Player, foe: Imp) {
+  if (foe.state !== 'idle') return;
+  if (foe.target === null) { if (!canFight(adventure, player)) return; foe.target = player.id; foe.hitBy.add(adventure.key(player)); grudgesOf(adventure).add(player, foe.id, 1); }
+  foe.state = 'chase'; foe.since = foe.provoked = adventure.now;
+}
 /** Whoever is knocked out begins the same fight again. Call it once for each step. */
 export function keepTryingOffhand(adventure: Adventure, player: Player) {
   const at = now.get(adventure);
@@ -115,6 +121,6 @@ export function keepTryingOffhand(adventure: Adventure, player: Player) {
   // Nobody who lives around there joins in. The Wartlock calls its own.
   if (!at.boss) for (const foe of [...impsIn(adventure).values()]) if (!at.foes.includes(foe)) removeImp(adventure, foe);
   // Imps are peaceful until someone hits them, but not here.
-  for (const foe of at.foes) if (foe && foe.state === 'idle' && foe.target !== null) { foe.state = 'chase'; foe.since = foe.provoked = adventure.now; }
+  for (const foe of at.foes) if (foe) provoke(adventure, player, foe);
   if (isDown(adventure, player)) at.down = true; else if (at.down) at.again();
 }
