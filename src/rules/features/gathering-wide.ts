@@ -2,15 +2,20 @@
 import { chance } from '../forest';
 import type { ItemId } from '../items';
 import type { Land } from '../land';
-import { branchesUnder, inHollow, open, spread, type Hides, type Spot } from './gathering-spots';
+import { glowcapSpots } from '../hollow';
+import { partsOf } from '../hollow-wide';
+import { fromMountain } from '../mountain';
+import { far } from '../numbers';
+import { AMOUNTS, ON_WIDE_MOUNTAIN, placeOf, share, type Place } from './area-mix';
+import { truffleSpots } from './crow';
+import { branchesUnder, inHollow, open, spread, vineCovers, type Hides, type Spot } from './gathering-spots';
 import { tileAt } from '../map';
 import { hedgeOf, OUTSIDE, stageAt, toGrove } from './grove';
 
-/** How many, and how far apart, in tiles. */
-const WIDE = {
-  branch: { first: 9, firstApart: 2.6, most: 90, apart: 13 }, stone: { first: 5, firstApart: 4, most: 44, apart: 15 },
-  gem_seed: { most: 26, apart: 36 }, golden_acorn: { most: 12, apart: 45 }, reed: { most: 40, apart: 16 }, amber: { most: 34, apart: 24 },
-} as const;
+/** How many lie beside the start, and how far apart, in tiles. What lies elsewhere is in area-mix.ts. */
+const FIRST = { branch: { most: 9, apart: 2.6 }, stone: { most: 5, apart: 4 } } as const;
+/** Gem seeds in the forest without a name lie no farther from the start than this, or nobody finds their first ones. */
+const SEEDS_NEAR = 105;
 type Closed = Parameters<typeof open>[1];
 
 /** Whether a spot is out in the open world, clear of the hedge. */
@@ -43,22 +48,52 @@ function atStart(land: Land, salt: number): Spot[] {
   for (const { x, z, reach, stage } of hedgeOf(land.map).clearings) if (stage === 0) for (let dz = -reach; dz < reach; dz++) for (let dx = -reach; dx < reach; dx++) spots.push({ x: x + dx + chance(Math.round(x + dx), Math.round(z + dz), salt), z: z + dz + chance(Math.round(x + dx), Math.round(z + dz), salt + 1) });
   return spots.filter(s => tileAt(land.map, s.x, s.z) === 'grass');
 }
-/** Those beside the start first, and then those out in the world. Nothing lies in the other parts of the first trail. */
-function both(land: Land, closed: Closed, hides: Hides, spots: Spot[], { first, firstApart, most, apart }: (typeof WIDE)['branch' | 'stone'], salt: number, more: Spot[] = []): Spot[] {
-  const free = open(land, closed, hides);
-  return [
-    ...spread([...spots, ...more].filter(s => stageAt(land.map, s) === 0 && toGrove(land.map, s) < -1), first, firstApart, salt, free),
-    ...spread(spots.filter(s => isOut(land, s)), most, apart, salt + 1, free),
-  ];
+/** On open ground in the Hollow, off its paths. */
+function purple(land: Land, salt: number): Spot[] {
+  const { wild, size } = land.map, spots: Spot[] = [];
+  if (!wild?.hollow) return spots;
+  for (let z = 0; z < size; z += 2) for (let x = 0; x < size; x += 2) {
+    const spot = { x: x + chance(x, z, salt) * 2, z: z + chance(x, z, salt + 1) * 2 };
+    if (inHollow(land, spot) === 1 && wild.path(spot.x, spot.z) > 1.2 && wild.shore(spot.x, spot.z) > 1) spots.push(spot);
+  }
+  return spots;
 }
-const outside = (land: Land, closed: Closed, hides: Hides, spots: Spot[], { most, apart }: { most: number; apart: number }, salt: number) => spread(spots.filter(s => isOut(land, s)), most, apart, salt, open(land, closed, hides));
+/** Those of one kind that are up on the mountain. */
+export const upThere = (land: Land, closed: Closed, thing: string, room = 0.35): Spot[] => (!land.map.mountain ? [] : (ON_WIDE_MOUNTAIN[thing] ?? []).map(([u, v]) => fromMountain(u, v)).filter(({ x, z }) => land.isFree(x, z, room) && !closed.some(g => far(g, { x, z }) < g.radius + room)));
+/** Beside the start. Nothing lies in the other parts of the first trail. */
+const first = (land: Land, closed: Closed, hides: Hides, spots: Spot[], { most, apart }: { most: number; apart: number }, salt: number) => spread(spots.filter(s => stageAt(land.map, s) === 0 && toGrove(land.map, s) < -1), most, apart, salt, open(land, closed, hides));
+/** Out in the world: in each area as many as belong there, and on the mountain. */
+const outside = (land: Land, closed: Closed, hides: Hides, thing: keyof typeof AMOUNTS, spots: Spot[], salt: number, widest?: number, clear: (spot: Spot) => boolean = () => true) => {
+  const free = open(land, closed, hides);
+  return [...share(land, spots.filter(s => isOut(land, s)), AMOUNTS[thing], salt, s => free(s) && clear(s), widest), ...upThere(land, closed, thing)];
+};
+/** On open grass in some of the areas, for what would otherwise lie under oaks or by the water, which few areas have. */
+const grassIn = (land: Land, salt: number, ...places: Place[]) => grass(land, salt).filter(s => places.includes(placeOf(land, s)));
 
 /** Instead of what gathering.ts does elsewhere. */
 export const WIDE_LYING: { readonly [I in ItemId]?: (land: Land, closed: Closed, hides: Hides) => Spot[] } = {
-  branch: (land, closed, hides) => both(land, closed, hides, underOaks(land), WIDE.branch, 201, atStart(land, 205)),
-  stone: (land, closed, hides) => both(land, closed, hides, shore(land, 0.5, 1.5, 211), WIDE.stone, 213),
-  gem_seed: (land, closed, hides) => outside(land, closed, hides, grass(land, 221), WIDE.gem_seed, 223),
-  golden_acorn: (land, closed, hides) => outside(land, closed, hides, underOaks(land), WIDE.golden_acorn, 231),
-  reed: (land, closed, hides) => outside(land, closed, hides, shore(land, 0.35, 1.1, 241), WIDE.reed, 243),
-  amber: (land, closed, hides) => outside(land, closed, hides, underOaks(land), WIDE.amber, 251),
+  branch: (land, closed, hides) => {
+    const oaks = underOaks(land);
+    return [...first(land, closed, hides, [...oaks, ...atStart(land, 205)], FIRST.branch, 201), ...outside(land, closed, hides, 'branch', [...oaks, ...grassIn(land, 207, 'giants', 'birches', 'flowers')], 202)];
+  },
+  stone: (land, closed, hides) => {
+    const water = shore(land, 0.5, 1.5, 211);
+    return [...first(land, closed, hides, water, FIRST.stone, 213), ...outside(land, closed, hides, 'stone', [...water, ...grassIn(land, 215, 'giants', 'birches', 'flowers', 'region-down')], 214)];
+  },
+  gem_seed: (land, closed, hides) => outside(land, closed, hides, 'gem_seed', grass(land, 221).filter(s => far(s, land.map.spawn) < SEEDS_NEAR || placeOf(land, s) !== 'meadow'), 223),
+  golden_acorn: (land, closed, hides) => outside(land, closed, hides, 'golden_acorn', [...underOaks(land), ...grassIn(land, 233, 'giants')], 231, 45),
+  reed: (land, closed, hides) => outside(land, closed, hides, 'reed', shore(land, 0.35, 1.1, 241), 243),
+  amber: (land, closed, hides) => outside(land, closed, hides, 'amber', [...underOaks(land), ...grassIn(land, 253, 'giants', 'region-honey')], 251),
+  glowcap: (land, closed, hides) => {
+    // Beside the mushroom families of the first part of the Hollow, and on open ground everywhere in it.
+    const families = partsOf(land.map.wild).flatMap(({ at, families }) => glowcapSpots(at, (x, z) => land.isFree(x, z, 0.35), families)), covered = vineCovers(land);
+    return outside(land, closed, hides, 'glowcap', [...families, ...purple(land, 261)], 263, 24, s => !covered(s));
+  },
+  rose_truffle: (land, closed, hides) => {
+    // Beside the mushroom families, some of them close to the stone puzzle, because the crow there wants them.
+    const old = truffleSpots(land, hides).filter(s => placeOf(land, s) !== 'caps');
+    return [...old, ...outside(land, closed, hides, 'rose_truffle', purple(land, 271).filter(s => placeOf(land, s) === 'caps'), 273)];
+  },
+  moon_moss: (land, closed, hides) => { const covered = vineCovers(land); return outside(land, closed, hides, 'moon_moss', purple(land, 88), 90, 24, s => !covered(s) && land.isFree(s.x, s.z, 1.2)); },
+  edelweiss: (land, closed) => upThere(land, closed, 'edelweiss'), ice_shard: (land, closed) => upThere(land, closed, 'ice_shard'),
 };

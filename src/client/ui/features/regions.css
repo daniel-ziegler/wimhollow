@@ -1,7 +1,0 @@
-#region { position: absolute; top: 21%; left: 50%; translate: -50% 0; width: max-content; max-width: 88vw; padding: 0.5rem 2.6rem 0.6rem; text-align: center; pointer-events: none; color: #fff8e4;
-  background: linear-gradient(90deg, transparent, #1d1830b8 22%, #1d1830b8 78%, transparent); animation: region 3.8s both; }
-#region strong { display: block; font: 600 clamp(1.4rem, 5vw, 2.1rem)/1.15 Fredoka, sans-serif; color: #ffdf86; }
-#region span { font-size: 0.95rem; }
-body.at-garden #region { visibility: hidden; }
-@keyframes region { 0% { opacity: 0; transform: translateY(0.5rem); } 10%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { @keyframes region { 0%, 100% { opacity: 0; } 10%, 82% { opacity: 1; } } }
