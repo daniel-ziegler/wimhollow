@@ -1,4 +1,4 @@
-// How the game begins for someone new: Wim calls them out of the dark, they pick their look, and the sleeping Hollow gets its colors back around them.
+// How the game begins for someone new: Wim calls them out of the dark, all of it fades out, and it fades in again on a bright day, where they pick their look and wake up.
 // ui/colors.ts shows the screen for the look in between. It comes once for each person. ?wake in the address shows it again, and so does SHOW=waking on a page made for trying.
 import './waking.css';
 import { between } from '../../rules/numbers';
@@ -21,50 +21,53 @@ const WAKES = ['There you are.', 'My light is caught in a lantern, by the ruins.
 
 /** How long a line stays, in milliseconds: some for each letter and some for itself. */
 const stays = (line: string) => 1900 + line.length * 48;
-/** In milliseconds: dark and silent at first, how long Wim's light takes to come, how long all is black before you have a shape, how long the dark takes to go, and the colors to spread. */
-const PACE = { hush: 700, light: 2600, blink: 600, dawn: 2200, spread: 3600 } as const;
+/** In milliseconds: dark and silent at first, how long Wim's light takes to come, how long a line takes to go, how long everything takes to fade out, stays black and takes to fade in with you there, and how long the view moves out before Wim speaks again. */
+const PACE = { hush: 700, light: 2600, line: 500, out: 1500, black: 500, in: 1900, wake: 1300 } as const;
+/** The longest that one picture counts, in milliseconds, so that a slow one doesn't cut a fade short. */
+const SLOW = 100;
 /** Where Wim floats while it calls: this many tiles left of you. */
 export const ASIDE = 1.25;
 
 export class Waking {
   private readonly box = document.createElement('div');
-  /** The gray over the world. It lies right on the picture of it, below everything on the screen. */
-  private readonly asleep = document.createElement('div');
   private readonly words: HTMLElement;
-  /** calls: Wim whispers. picks: you choose your look. wakes: you walk about while the colors come back. */
-  private part: 'calls' | 'picks' | 'wakes' = 'calls';
+  /** calls: Wim whispers. fades: everything goes black. picks: you choose your look. wakes: you walk about, and Wim says where it is. */
+  private part: 'calls' | 'fades' | 'picks' | 'wakes' = 'calls';
   private lines: readonly string[] = CALLS;
   private line = -1;
   /** How long the line has been there, and this part of it all. */
   private said = 0;
   private passed = 0;
   private over = false;
-  /** 1 is dark night, 0 is day. */
+  /** How black everything is, the screen for your look too: from 0 to 1. */
+  private black = 0;
+  /** 1 while it is the night that Wim calls in, 0 once it is day. It changes while all is black, so nobody sees it. */
   dream = 1;
 
   /** ready: Wim has called, and it is time to pick a look. */
   constructor(private readonly game: Game, private readonly view: View, private readonly ready: () => void) {
     const { box } = this;
     box.id = 'waking';
-    box.innerHTML = '<div class="dark"></div><p role="status"></p><button type="button">Skip</button>';
+    box.innerHTML = '<div class="dark"></div><div class="black"></div><p role="status"></p><button type="button">Skip</button>';
     this.words = box.querySelector('p')!;
-    box.addEventListener('click', event => { if ((event.target as HTMLElement).closest('button')) this.call(); else this.next(); });
+    box.addEventListener('click', event => { if ((event.target as HTMLElement).closest('button')) this.call(); else this.hurry(); });
     window.addEventListener('keydown', this.key, true);
-    document.body.append(box); this.asleep.id = 'asleep'; document.getElementById('view')!.after(this.asleep);
+    document.body.append(box);
     this.frame(0);
   }
 
-  get calls() { return this.part === 'calls'; }
-  /** Nobody sees you yet, not even you. */
-  get unseen() { return this.calls || (this.part === 'picks' && this.passed < PACE.blink); }
+  /** It isn't time for your look yet, and nobody sees you, not even you. */
+  get calls() { return this.part === 'calls' || this.part === 'fades'; }
   private readonly key = (event: KeyboardEvent) => {
     if (!this.calls || event.ctrlKey || event.metaKey || event.altKey || event.key === 'Tab') return;
     event.stopPropagation();
     if (event.repeat) return;
     if (event.key === 'Escape') this.call();
-    else if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); if ((event.target as HTMLElement).closest?.('button')) this.call(); else this.next(); }
+    else if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); if ((event.target as HTMLElement).closest?.('button')) this.call(); else this.hurry(); }
   };
 
+  /** Lets the line go now. */
+  private hurry() { const line = this.lines[this.line]; if (this.part === 'calls' && line) this.said = Math.max(this.said, stays(line) - PACE.line); }
   /** The next line, or what comes after the last one. */
   private next() {
     if (++this.line < this.lines.length) { this.say(this.lines[this.line]!); return; }
@@ -74,42 +77,47 @@ export class Waking {
     this.said = 0;
     this.words.replaceChildren(...text.split(' ').flatMap((word, i) => { const span = document.createElement('span'); span.textContent = word; span.style.animationDelay = `${i * 95}ms`; return [span, ' ']; }));
   }
-  /** Wim has called. */
+  /** Wim has called: everything fades out. */
   private call() {
-    if (!this.calls) return;
-    this.part = 'picks'; this.passed = 0; this.say(''); this.box.classList.add('called');
+    if (this.part !== 'calls') return;
+    this.part = 'fades'; this.box.classList.add('fades');
+  }
+  /** All is black. Behind it, night becomes day and you are there. */
+  private arrive() {
+    this.part = 'picks'; this.passed = 0; this.dream = 0; this.say(''); this.box.classList.add('called');
     this.ready();
   }
   /** You have your look and wake up. */
   leave() {
     if (this.part === 'wakes') return;
     this.part = 'wakes'; this.passed = 0; this.box.classList.add('called');
-    this.lines = lanternOf(this.game.land.things.values())?.state.lit ? WAKES_LIT : WAKES; this.line = -1;
-    this.next();
+    this.dream = 0; // scripts that take pictures press Continue while Wim still calls
+    this.lines = lanternOf(this.game.land.things.values())?.state.lit ? WAKES_LIT : WAKES; this.line = -1; this.say('');
   }
   /** Takes it all away at once. */
   stop() {
     if (this.over) return;
     this.over = true; this.dream = 0; CALLING.at = null;
-    window.removeEventListener('keydown', this.key, true); this.box.remove(); this.asleep.remove();
+    window.removeEventListener('keydown', this.key, true); this.box.remove();
   }
 
   /** Call for each picture. */
   frame(elapsedMs: number) {
     const me = this.game.me?.shown;
     if (this.over || !me) return;
-    this.passed += elapsedMs; this.said += elapsedMs;
-    if (this.part !== 'picks' && this.line < this.lines.length && (this.line < 0 ? this.passed > PACE.hush : this.said > stays(this.lines[this.line]!))) this.next();
-    if (!this.unseen) this.dream = Math.max(0, this.dream - elapsedMs / PACE.dawn);
-    const { view, dream } = this, { right } = view.axes, at = { x: me.x - right.x * ASIDE, z: me.z - right.z * ASIDE };
-    const light = this.calls ? between(PACE.hush, PACE.hush + PACE.light, this.passed) : this.part === 'picks' ? 1 - between(0, PACE.blink * 0.8, this.passed) : 0;
+    const ms = Math.min(elapsedMs, SLOW), talks = this.part === 'calls' || this.part === 'wakes';
+    this.passed += ms; this.said += ms;
+    if (talks && this.line < this.lines.length && (this.line < 0 ? this.passed > (this.part === 'calls' ? PACE.hush : PACE.wake) : this.said > stays(this.lines[this.line]!))) this.next();
+    if (this.part === 'fades') { this.black = Math.min(1, this.black + ms / PACE.out); if (this.black === 1) this.arrive(); }
+    else if (this.part === 'wakes' || (this.part === 'picks' && this.passed > PACE.black)) this.black = Math.max(0, this.black - ms / PACE.in);
+    const { view } = this, { right } = view.axes, at = { x: me.x - right.x * ASIDE, z: me.z - right.z * ASIDE };
+    const light = this.calls ? between(PACE.hush, PACE.hush + PACE.light, this.passed) : 0, line = this.lines[this.line], black = between(0, 1, this.black);
     CALLING.at = light > 0 ? at : null; CALLING.grown = light;
-    const wim = view.onScreen({ ...at, y: WIM.high + 0.3 }), you = view.onScreen({ x: me.x, y: 0.55, z: me.z }), tile = view.onScreen({ x: me.x + right.x, y: 0.55, z: me.z + right.z }).x - you.x;
-    // The colors stay close around you until you wake up.
-    const spread = this.part === 'wakes' ? between(0, 1, this.passed / PACE.spread) ** 2 : 0, awake = Math.max(tile, innerHeight * 0.1) * 0.9 + spread * Math.hypot(innerWidth, innerHeight) * 1.5;
+    const wim = view.onScreen({ ...at, y: WIM.high + 0.3 }), tile = (view.onScreen({ x: me.x, y: 0.55, z: me.z }).x - view.onScreen({ ...at, y: 0.55 }).x) / ASIDE;
     const set = (name: string, value: number) => this.box.style.setProperty(name, `${value.toFixed(1)}px`);
-    set('--wx', wim.x); set('--wy', wim.y); set('--light', tile * (0.15 + 1.75 * light)); this.asleep.style.setProperty('--x', `${you.x.toFixed(1)}px`); this.asleep.style.setProperty('--y', `${you.y.toFixed(1)}px`); this.asleep.style.setProperty('--awake', `${awake.toFixed(1)}px`); this.asleep.style.opacity = (1 - dream).toFixed(3);
-    this.box.style.setProperty('--dark', between(0, 1, dream).toFixed(3));
-    if (this.part === 'wakes' && spread === 1) { this.asleep.hidden = true; if (this.line >= this.lines.length) this.stop(); }
+    set('--wx', wim.x); set('--wy', wim.y); set('--light', tile * (0.15 + 1.75 * light));
+    this.box.style.setProperty('--dark', String(this.dream)); this.box.style.setProperty('--black', black.toFixed(3));
+    this.words.style.opacity = Math.min(line ? 1 - between(stays(line) - PACE.line, stays(line), this.said) : 1, 1 - black).toFixed(3);
+    if (this.part === 'wakes' && !this.black && this.line >= this.lines.length) this.stop();
   }
 }

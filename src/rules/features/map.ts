@@ -10,7 +10,7 @@ export const SQUARE = 8;
 const ROW = 1000;
 const placeOf = (square: number) => { const row = Math.floor((square + ROW / 2) / ROW); return { x: square - row * ROW, z: row }; };
 /** The mountain lies up to this many tiles past the first corner of the land. */
-export const PAST = 80;
+export const PAST = 160;
 export const squareAt = (x: number, z: number) => Math.floor(z / SQUARE) * ROW + Math.floor(x / SQUARE);
 /** The middle of a square, in tiles. */
 export const middleOfSquare = (square: number) => { const { x, z } = placeOf(square); return { x: (x + 0.5) * SQUARE, z: (z + 0.5) * SQUARE }; };

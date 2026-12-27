@@ -3,6 +3,7 @@
 //
 // Trees keep their number for good, and saves hold those numbers. So once people have changed a world grown by this
 // code, don't change what it grows: copy it, change the copy, and give that a new name in lands.ts.
+import type { Deck } from './decks';
 import { seeded, type Scenery, type Tile, type WorldMap } from './map';
 
 export const CHUNK = 8; // tiles along each side of a chunk
@@ -36,6 +37,12 @@ export interface Wild {
   falls?: { readonly x: number; readonly z: number };
   /** Whether the forest has ended here and something else is drawn, on land with the mountain. */
   beyond?(x: number, z: number): boolean;
+  /** Which of the areas in areas-map.ts this is in, by its place in the list, or -1. */
+  area?(x: number, z: number): number;
+  /** Tiles from here to the edge of that area. */
+  deep?(x: number, z: number): number;
+  /** Bridges and stones that people walk on over water. */
+  decks?: readonly Deck[];
   /** What stands in one chunk. */
   scenery(cx: number, cz: number): Scenery[];
 }

@@ -65,19 +65,38 @@ export class FightSounds {
     switch (h.t) {
       case 'swing':
         if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
-        else if (h.weapon === 'cloud_staff') { hiss(t + 0.2, 1.5, 3800, 3000, 0.16, 0.25); [0.42, 0.92, 1.5].forEach((d, i) => [0, 0.07, 0.13].forEach((e, k) => tone(t + d + e, 0.22, [784, 988, 1175][k]! * (1 + i * 0.06), [784, 988, 1175][k]! * (1 + i * 0.06), 0.075, 'triangle'))); }
+        // A chime rings when it flies off, see 'chime'. The sunrise swells, with one more note for each pulse.
+        else if (h.weapon === 'cloud_staff') { if (h.move < 2) hiss(t + 0.14, 0.12, 1400 * p, 3200 * p, 0.2, 0.05); else { hiss(t + 0.1, 1.6, 900, 3400, 0.16, 0.7); [392, 494, 587, 784].forEach((f, i) => tone(t + 0.42 + i * 0.28, 0.6, f, f * 1.003, 0.1, 'triangle')); } }
+        // It hums through the air, and the lightning in it crackles. The bolts have their own sound.
+        else if (h.weapon === 'storm_staff') {
+          if (h.move < 2) hiss(t + (h.move ? 0.05 : 0.11), 0.14, 500 * p, 2300 * p, 0.55, 0.05);
+          else if (h.move === 2) [0.08, 0.17, 0.25, 0.34].forEach((after, i) => hiss(t + after, 0.1, (600 + i * 130) * p, (1900 + i * 250) * p, 0.45, 0.04));
+          else if (h.move === 3) { hiss(t + 0.2, 0.3, 380 * p, 2600 * p, 0.8, 0.14); tone(t + 0.22, 0.26, 95, 48, 0.4); }
+          else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);
+        }
         else if (kinOf(h.weapon) === 'bloom_staff') [523, 659, 784].forEach((f, i) => tone(t + [0.42, 0.92, 1.5][i]!, 0.3, f, f * 1.01, 0.09, 'triangle'));
         // One straight push through the air.
-        else if (h.weapon === 'edelweiss_spear') hiss(t + (h.move === 2 ? 0.3 : 0.09), h.move === 2 ? 0.2 : 0.13, 900 * p, (h.move === 2 ? 4200 : 3400) * p, h.move === 2 ? 0.75 : 0.5, 0.05);
+        else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.06, 0.13, 0.55], [0.06, 0.13, 0.55], [0.03, 0.08, 0.42], [0.03, 0.08, 0.45], [0.34, 0.08, 0.65], [0.02, 0.08, 0.75], [0.02, 0.16, 0.9]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }
         // Wood that creaks a little while the string goes back. The shot itself is under 'bow'.
-        else if (kinOf(h.weapon) === 'willow_bow') { if (h.move === 2) { tone(t + 0.03, 0.34, 150 * p, 330 * p, 0.05, 'sawtooth'); hiss(t + 0.02, 0.37, 380, 1500, 0.14, 0.31); } else hiss(t, 0.08, 600 * p, 1500 * p, 0.12, 0.06); }
+        else if (kinOf(h.weapon) === 'willow_bow') { const long = h.weapon === 'ramhorn_bow' ? 0.58 : 0.38; if (h.move === 2) { tone(t + 0.03, long - 0.04, 150 * p, 330 * p, 0.05, 'sawtooth'); hiss(t + 0.02, long, 380, 1500, 0.14, long - 0.06); } else hiss(t, 0.08, 600 * p, 1500 * p, 0.12, 0.06); }
+        // It scrapes over the ground, comes around with a deep hum, and falls back to the ground. The last one hangs in the air and comes down with all its weight.
+        else if (h.weapon === 'bellringer') {
+          if (h.move < 2) { const at = h.move ? 0.045 : 0.04; hiss(t + 0.02, 0.3 + at, 160, 420, 0.22, 0.2); hiss(t + 0.29 + at, 0.3, 170 * p, 1300 * p, 0.85, 0.17); tone(t + 0.29 + at, 0.34, 62 * p, 150 * p, 0.5, 'triangle'); hiss(t + 0.68 + at, 0.14, 420, 120, 0.3, 0.01); }
+          else { tone(t + 0.1, 0.5, 120, 260, 0.16, 'triangle'); hiss(t + 0.74, 0.17, 220 * p, 1800 * p, 0.9, 0.13); tone(t + 0.88, 0.55, 98, 24, 1.5); tone(t + 0.88, 0.16, 190, 60, 0.8, 'triangle'); hiss(t + 0.88, 0.3, 900, 110, 0.9, 0.004); }
+        }
+        else if (h.weapon === 'frostfang') {
+          const [after, long, low] = ([[0.33, 0.17, 280], [0.16, 0.2, 480], [0.16, 0.2, 540], [0.31, 0.3, 300], [0.2, 0.2, 420]] as const)[h.move]!;
+          hiss(t + after, long, low * p, 2100 * p, 0.7, long * 0.5); tone(t + after, long, 95 * p, (h.move === 1 || h.move === 2 ? 280 : 180) * p, 0.3, 'triangle');
+          if (h.move === 0) { tone(t + 0.42, 0.36, 115, 28, 1.25); hiss(t + 0.42, 0.22, 1000, 150, 0.7, 0.004); }
+        }
+        else if (h.weapon === 'moonsliver') { const [after, long, high] = ([[0.07, 0.12, 4400], [0.03, 0.11, 3000], [0.03, 0.11, 3500], [0.03, 0.11, 3200], [0.3, 0.2, 4600]] as const)[h.move]!; hiss(t + after, long, 800 * p, high * p, [0.65, 0.42, 0.42, 0.45, 0.85][h.move]!, long * 0.4); }
         else if (kinOf(h.weapon) === 'acorn_maul') { hiss(t + 0.24, 0.2, 300 * p, 1200 * p, 0.55, 0.12); tone(t + 0.42, 0.3, 105, 32, 1); hiss(t + 0.42, 0.18, 700, 160, 0.5, 0.004); }
         // Big and slow: more air, and lower.
         else if (kinOf(h.weapon) === 'greatsword') {
           if (h.move === 3) { tone(t + 0.04, 0.36, 160 * p, 420 * p, 0.1, 'triangle'); hiss(t + 0.3, 0.2, 260 * p, 1500 * p, 0.7, 0.12); }
           else { const at = [0.13, 0.1, 0.22][h.move]!, long = h.move === 2 ? 0.38 : 0.28; hiss(t + at, long, (h.move === 1 ? 420 : 340) * p, 1900 * p, 0.7, long * 0.5); tone(t + at, long, 95 * p, 180 * p, 0.25, 'triangle'); }
         }
-        else if (h.weapon === 'harvest_sickle' && h.move === 2) hiss(t + 0.23, 0.28, 600 * p, 3000 * p, 0.6, 0.14);
+        else if (h.weapon === 'harvest_sickle') { if (h.move < 3) hiss(t + (h.move ? 0.045 : 0.08), h.move ? 0.16 : 0.13, (h.move ? 900 : 700) * p, (h.move ? 3400 : 2600) * p, 0.5, 0.03); else { if (h.move === 3) tone(t + 0.02, 0.2, 260 * p, 620 * p, 0.06, 'triangle'); hiss(t + (h.move === 3 ? 0.2 : 0), 0.21, 600 * p, (h.move === 3 ? 2800 : 3500) * p, 0.6, 0.1); } }
         else if (h.move === 2) { tone(t + 0.05, 0.4, 330 * p, 990 * p, 0.07, 'triangle'); hiss(t + 0.31, 0.14, 400 * p, 1900 * p, 0.65, 0.08); tone(t + 0.4, 0.24, 130, 38, 0.8); hiss(t + 0.4, 0.16, 900, 200, 0.4, 0.004); }
         else hiss(t + (kinOf(h.weapon) === 'thorn_sword' ? h.move ? 0.055 : 0.04 : 0.08), 0.15, (h.move ? 850 : 700) * p, (h.move ? 3100 : 2600) * p, 0.5, 0.03);
         break;
@@ -89,6 +108,9 @@ export class FightSounds {
           // A string that hums on, and the air behind the arrow.
           case 'quick': tone(t, 0.1, 400 * p, 140 * p, 0.6, 'triangle'); tone(t, 0.025, 1900 * p, 500, 0.3, 'square'); hiss(t, 0.03, 6500, 3200, 0.7, 0.001); hiss(t, 0.11, 4200 * p, 1100, 0.4, 0.002); break;
           case 'fan': tone(t, 0.2, 270 * p, 80, 0.9, 'triangle'); tone(t, 0.03, 1700 * p, 380, 0.35, 'square'); hiss(t, 0.035, 6500, 2600, 0.9, 0.001); [0, 0.018, 0.036].forEach(d => hiss(t + d, 0.17, 4800 * p, 900, 0.42, 0.002)); break;
+          case 'twin': [0, 0.022].forEach(d => { tone(t + d, 0.1, 440 * p, 150 * p, 0.45, 'triangle'); hiss(t + d, 0.11, 4600 * p, 1200, 0.36, 0.002); }); hiss(t, 0.03, 6500, 3200, 0.7, 0.001); break;
+          // One long bright arrow, with the ring of its metal.
+          case 'ray': tone(t, 0.3, 230 * p, 60, 1, 'triangle'); hiss(t, 0.04, 6800, 2600, 1, 0.001); hiss(t, 0.34, 5200 * p, 700, 0.6, 0.003); [880, 1320, 1760].forEach((f, i) => tone(t + i * 0.02, 0.5, f, f * 0.997, 0.1, 'triangle')); break;
           case 'volley': tone(t, 0.5, 120, 34, 1.2); tone(t, 0.34, 260 * p, 90, 0.8, 'triangle'); hiss(t, 0.45, 5200, 420, 0.95, 0.004); [523, 784, 1047].forEach((f, i) => tone(t + i * 0.025, 0.4, f, f * 1.01, 0.12, 'triangle')); break;
           case 'pierce': if (h.n < 5) { tone(t, 0.09, 420 * p * step(h.n), 170, 0.6, 'triangle'); hiss(t, 0.05, 5200, 1800, 0.6, 0.002); } break;
           case 'stitch': tone(t, 0.26, 150, 44, 1); hiss(t, 0.1, 5600, 900, 0.8, 0.002); tone(t, 0.3, 988, 990, 0.18, 'triangle'); tone(t + 0.05, 0.3, 1319, 1320, 0.14, 'triangle'); break;
@@ -101,13 +123,23 @@ export class FightSounds {
         break;
       }
       // The blade goes into the ground, and one thorn after the other breaks out of it.
-      case 'rift': if (h.n) break; if (h.ice) [1568, 1865, 2217, 2637].forEach((f, i) => tone(t + 0.04 + i * 0.05, 0.2, f * p, f * p * 1.02, 0.1, 'triangle')); tone(t, 0.42, 120, 30, 1.2); hiss(t, 0.2, 900, 160, 0.6, 0.003); [0, 1, 2, 3, 4].forEach(i => { tone(t + 0.03 + i * 0.05, 0.1, (170 + i * 26) * p, 70, 0.4, 'triangle'); hiss(t + 0.03 + i * 0.05, 0.08, 2600 + i * 300, 700, 0.4, 0.002); }); break;
-      // Air with a small glass bell in it.
-      case 'crescent': hiss(t, 0.3, 2600 * p, 900, 0.45, 0.03); [1175, 1760].forEach((f, i) => tone(t + i * 0.03, 0.4, f, f * 0.99, 0.13, 'triangle')); break;
+      case 'rift': if (h.n) break; tone(t, 0.42, 120, 30, 1.2); hiss(t, 0.2, 900, 160, 0.6, 0.003); [0, 1, 2, 3, 4].forEach(i => { tone(t + 0.03 + i * 0.05, 0.1, (170 + i * 26) * p, 70, 0.4, 'triangle'); hiss(t + 0.03 + i * 0.05, 0.08, 2600 + i * 300, 700, 0.4, 0.002); }); break;
+      // The silver of the second tier rings like a small bell.
+      case 'feathers': hiss(t, 0.24, 3000 * p, 1200, 0.4, 0.02); [1175, 1480, 1760].forEach((f, i) => tone(t + i * 0.035, 0.34, f, f * 0.995, 0.1, 'triangle')); break;
+      case 'bolt': hiss(t, 0.05, 7500, 2600, 0.9, 0.001); tone(t, 0.13, 1500 * p, 170 * p, 0.3, 'sawtooth'); tone(t + 0.03, 0.1, 900 * p, 240 * p, 0.2, 'square'); if (h.n > 1) hiss(t + 0.07, 0.08, 5200, 1800, 0.4, 0.002); break;
+      case 'leap': hiss(t, 0.04, 6800 * p, 2400, 0.5, 0.001); tone(t, 0.08, 1700 * p, 320 * p, 0.14, 'sawtooth'); break;
+      // One tick higher for each enemy more that it will jump on to.
+      case 'charged': { const f = 330 * 1.1892 ** (h.n - 1); tone(t, 0.16, f, f * 1.02, 0.2, 'triangle'); hiss(t, 0.05, 5200, 2600, 0.2, 0.002); if (h.n === 6) { tone(t + 0.05, 0.4, f * 1.5, f * 1.5, 0.2, 'triangle'); tone(t + 0.05, 0.4, f * 2, f * 2, 0.14, 'triangle'); } break; }
+      case 'blast': { const much = h.n / 10; hiss(t, 0.07, 9000, 1500, 1 + 0.4 * much, 0.001); tone(t, 0.25 + 0.4 * much, 150, 28, 0.7 + 0.8 * much); hiss(t + 0.03, 0.3 + 0.5 * much, 1800, 110, 0.4 + 0.5 * much, 0.01); tone(t, 0.14, 1700, 120, 0.35, 'sawtooth'); break; }
+      case 'chime': [1047, 1568].forEach((f, i) => tone(t + i * 0.02, 0.45, f * p, f * p * 0.998, 0.13, 'triangle')); break;
+      case 'chimed': tone(t, 0.5, 1319 * p, 1316 * p, 0.12, 'triangle'); break;
+      // It hums around and around until it is back in the hand.
+      case 'hurl': tone(t, 0.3, 988, 984, 0.12, 'triangle'); for (let i = 0; i < 6; i++) hiss(t + i * 0.13, 0.12, 500 * p, 1500 * p, 0.34, 0.05); break;
+      case 'caught': tone(t, 0.1, 230 * p, 110, 0.5, 'triangle'); tone(t, 0.4, 1175, 1170, 0.14, 'triangle'); hiss(t, 0.05, 2600, 900, 0.4, 0.002); break;
+      case 'echo': [[393, 0.24, 1], [786, 0.16, 0.8], [1056, 0.1, 0.6]].forEach(([f, v, long]) => tone(t, long!, f!, f! * 0.995, v!)); break;
       case 'tip': tone(t, 0.22, 1568 * p, 1580 * p, 0.17, 'triangle'); tone(t, 0.12, 180 * p, 60, 0.6); hiss(t, 0.05, 6500, 3000, 0.4, 0.001); break;
       // A big bell, whose parts don't quite fit together, as in any bell.
       case 'toll': [[262, 0.5, 1.3], [524, 0.3, 1], [629, 0.2, 0.8], [786, 0.16, 0.7], [1056, 0.12, 0.5]].forEach(([f, v, long]) => tone(t, long!, f!, f! * 0.995, v!)); tone(t, 0.36, 100, 34, 0.9); hiss(t, 0.3, 500, 2200, 0.3, 0.05); break;
-      case 'burst': if (h.n) break; tone(t, 0.3, 140, 40, 0.9); hiss(t, 0.16, 7000, 2400, 0.9, 0.002); [2093, 2637, 3136, 2349].forEach((f, i) => tone(t + i * 0.035, 0.16, f * p, f * p * 0.98, 0.12, 'triangle')); break;
       case 'dash': hiss(t, 0.24, 420 * p, 1900 * p, 0.45, 0.05); break;
       // A fist thumps where a blade would ring.
       case 'thud': case 'hit':
@@ -125,7 +157,7 @@ export class FightSounds {
       case 'healed': [659, 880].forEach((f, i) => tone(t + i * 0.08, 0.28, f, f, 0.12, 'triangle')); break;
       case 'beaten': tone(t, 0.3, 150, 40, 0.9); hiss(t + 0.1, 0.3, 3000, 700, 0.35); [660, 880, 1175].forEach((f, i) => tone(t + 0.16 + i * 0.07, 0.22, f, f, 0.13, 'triangle')); break;
       case 'wind': if (h.kind === 'oompaw') { // A long breath in, a hum that climbs in the horn, and sparks that come faster and faster.
-        hiss(t, 1.02, 300, 2100, 0.36, 0.85); tone(t, 1.09, 70, 210, 0.16, 'triangle'); tone(t + 0.5, 0.59, 140, 420, 0.07, 'sawtooth'); [0.35, 0.56, 0.72, 0.83, 0.91, 0.97, 1.03, 1.07].forEach(d => tone(t + d, 0.03, 2300 * p, 900, 0.07, 'square')); break; }
+        hiss(t, 0.71, 300, 2100, 0.36, 0.6); tone(t, 0.76, 70, 210, 0.16, 'triangle'); tone(t + 0.35, 0.41, 140, 420, 0.07, 'sawtooth'); [0.24, 0.39, 0.5, 0.58, 0.64, 0.68, 0.72, 0.75].forEach(d => tone(t + d, 0.03, 2300 * p, 900, 0.07, 'square')); break; }
         tone(t, kindOf(h).wind / 1200, 170 * VOICE[h.kind], 520 * VOICE[h.kind], 0.12, 'sawtooth'); break;
       case 'pounce': tone(t, 0.2, 700 * VOICE[h.kind], 260 * VOICE[h.kind], 0.18, 'square'); hiss(t, 0.2, 1600, 500, 0.3); break;
       case 'tired': tone(t, 0.12, 120, 50, 0.45); hiss(t, 0.1, 700, 250, 0.25); break;
@@ -155,7 +187,7 @@ export class FightSounds {
       case 'grumble': [0, 0.13, 0.27, 0.42, 0.6].forEach((d, i) => tone(t + d, 0.15, (82 - i * 5) * p, 58 - i * 4, 0.5, 'sawtooth')); hiss(t, 0.7, 240, 130, 0.35, 0.05); break;
       case 'roar': tone(t, 1.1, 150, 46, 0.7, 'sawtooth'); tone(t, 1.0, 98, 38, 0.8, 'square'); hiss(t, 1.0, 900, 180, 0.8, 0.08); tone(t, 0.5, 90, 30, 1); break;
       // The Fleecer: a growl that drops as it crouches, a bark for each leap, a bite, and a howl when its coat is gone.
-      case 'snarl': [0, 0.07, 0.14, 0.21, 0.28].forEach((d, i) => tone(t + d, 0.08, (150 + (i % 2) * 28) * p, 118, 0.22, 'sawtooth')); break;
+      case 'snarl': [0, 0.07, 0.14, 0.21, 0.28, 0.35].forEach((d, i) => tone(t + d, 0.08, (150 + (i % 2) * 28) * p, 118, 0.22, 'sawtooth')); break;
       case 'snap': hiss(t, 0.05, 3400, 1800, 0.6, 0.002); tone(t, 0.07, 520 * p, 190, 0.35, 'triangle'); break;
       case 'crouch': tone(t, 0.1, 150, 60, 0.6); hiss(t, 0.1, 900, 300, 0.35); break;
       case 'spring': tone(t, 0.17, 620 * p, 330, 0.16, 'square'); hiss(t, 0.2, 1500, 500, 0.3); break;

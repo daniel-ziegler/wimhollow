@@ -37,6 +37,8 @@ export function wornBy(adventure: Adventure, player: Player): Worn {
   if (last?.bag === bag) return last.worn;
   const kept = last?.worn ?? read(adventure, player), worn: Record<WearSlot, ItemId | null> = { ...(kept ?? NOTHING_WORN) };
   for (const slot of WEAR_SLOTS) if (worn[slot] && !bag[worn[slot]]) worn[slot] = null;
+  // The Storm Staff was for one hand once.
+  if (takesBoth(worn.weapon)) worn.offhand = null;
   // Someone from before there were slots puts on what they have. Later only what is new, so that a slot emptied on purpose stays empty.
   for (const [item] of listItems(bag)) {
     const slot = slotOf(item);

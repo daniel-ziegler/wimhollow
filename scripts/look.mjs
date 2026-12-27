@@ -44,6 +44,7 @@ export async function open(url, { out = '/tmp/look' } = {}) {
       await page.evaluate(() => new Promise(done => {
         const look = window.__look;
         look.drawn = 0; look.draws = true;
+        for (const canvas of document.querySelectorAll('canvas')) canvas.dispatchEvent(new Event('draw-whole')); // the land too, which is usually drawn over several pictures
         // Looked at outside the game's own loop: once something was drawn and that turn is over, hold still. Behind an open bag nothing is drawn.
         const see = () => { if (look.drawn || document.querySelector(':is(#bag, #bench):not([hidden])')) { look.held = true; look.draws = false; done(); } else requestAnimationFrame(see); };
         requestAnimationFrame(see);

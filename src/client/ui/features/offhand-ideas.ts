@@ -1,4 +1,5 @@
 // The page for trying the drafts of a damage off-hand (SHOW=offhands): what to wear, whom to fight, and how much each hit does.
+import { METAL } from '../../../rules/gear-items';
 import './offhand-ideas.css';
 import { boardFor, CHOICES, type Choice, type FoesName } from '../../../rules/features/offhands-try';
 import { kinOf } from '../../../rules/features/combat';
@@ -18,12 +19,13 @@ const HOW: Record<string, string> = {
   swallowtail: 'PRESS to leap past an enemy and cut it from behind. A gold fork over its head means the cut hurts almost three times as much. Beat it and you can leap again.',
   fiddlehead: 'Line enemies up, then PRESS to pull them all to you. Your next hit is stronger for each one you caught.',
   greatsword: 'It takes both hands. Hold left click for two wide cuts and one all around you, then PRESS to drive it into the ground: thorns come up in a line and hold small enemies.',
-  moonsliver: 'Hold left click for the whole combo: the third hit sends a crescent of moonlight ahead.',
-  frostfang: 'It takes both hands. PRESS to drive it into the ground: ice comes up in a line, holds small enemies, and bursts a moment later.',
-  bellringer: 'Hold left click: every second blow tolls, and a ring runs out from it that stops small enemies for a moment.',
-  ramhorn_bow: 'Hold left click to shoot. Each arrow goes through the first enemy and sticks in the second, so line them up. It works with the Spool Quiver too.',
-  cloud_staff: 'Aim at the ground and hold left click: it rains there and heals everyone below. Press “A friend” to have someone to heal.',
-  edelweiss_spear: 'Keep your distance: whoever only the tip reaches takes half as much damage again. Hold left click for two stabs and a lunge.',
+  moonsliver: 'Hold left click for the whole combo: a stab, three quick cuts, and a deep stab that sends three feathers of light ahead.',
+  frostfang: 'It takes both hands. Hold left click: a smash, a cut up from one side and from the other, and a cut nearly all around. PRESS to throw it: it whirls ahead and comes back to your hands.',
+  bellringer: 'Hold left click: a heavy swing from one side, a heavy swing from the other, then it comes down far ahead and rings out twice.',
+  ramhorn_bow: 'Hold left click: one arrow, two side by side, then a long draw for one that goes through everybody. It works with the Spool Quiver too.',
+  cloud_staff: 'Aim at a friend or an enemy. Hold left click: two chimes jump from one to the next, then a small sunrise heals everyone around. Press “A friend” to have someone to heal.',
+  edelweiss_spear: 'Aim at an enemy far away and hold left click: you leap at it with a stab, stab again, then twice quickly, and then draw back for three in rapid fire that grow and carry you forward. Whoever only the tip reaches takes half as much damage again.',
+  storm_staff: 'It takes both hands. Hold left click: a swing with each end, a twirl over your head and a wide turn, and lightning leaps from it. PRESS for a quick zap, or keep holding for up to 3 seconds: the longer, the stronger, and the more enemies it jumps through.',
   none: 'Only the main hand, to compare.',
 };
 
@@ -55,7 +57,7 @@ function page(app: App) {
         if (key === 'weapon' && item && kinOf(item) === 'willow_bow' && !choice.offhand) choice.offhand = 'spool_quiver';
         start(); });
       b.title = name; b.setAttribute('aria-label', name);
-      if (item === 'moonsliver') { const tier = document.createElement('em'); tier.textContent = 'Tier 2'; list.append(tier); }
+      if (item === 'moonsliver') { const tier = document.createElement('em'); tier.textContent = `Tier 2, of ${METAL}`; list.append(tier); }
       list.append(b);
       marks.push(() => { const is = choice[key] === item; b.setAttribute('aria-pressed', String(is)); if (is) title.textContent = `${NAMES[key]}: ${name}`; });
     }

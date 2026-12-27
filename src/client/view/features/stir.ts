@@ -2,6 +2,7 @@
 // Every browser works it out by itself from the swings it draws anyway, so nothing of this is sent or saved, and the rules know nothing about it.
 import { kinOf, moveIn, WEAPONS, type Kin, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { wrap } from '../../../rules/features/imps';
+import { GRANDS, type AreaId } from '../../../rules/areas-map';
 import type { Scenery, SceneryKind } from '../../../rules/map';
 import { nearestOn, solidRadius, type LandmarkLook, type Thing, type ThingKind } from '../../../rules/things';
 import type { Fight, Matter, Swing } from '../../fight';
@@ -15,7 +16,10 @@ import { type BlowSparks, HOT } from './blow-sparks';
 import { LASTS } from './dash';
 
 /** What things are made of, as far as a blow can tell. */
-export const MADE_OF: Record<SceneryKind, Matter | null> = { oak: 'wood', hollowtree: 'wood', pine: 'wood', vine: null, bush: 'leaves', rock: 'stone', boulder: 'stone', well: 'stone', mushroom: 'mushroom', odd: 'mushroom' };
+export const MADE_OF: Record<SceneryKind, Matter | null> = { oak: 'wood', hollowtree: 'wood', pine: 'wood', vine: null, bush: 'leaves', rock: 'stone', boulder: 'stone', well: 'stone', mushroom: 'mushroom', odd: 'mushroom', grand: null };
+const GRAND_OF: { readonly [A in AreaId]?: Matter } = { birches: 'wood', flowers: 'leaves', caps: 'mushroom', glow: 'mushroom', shelves: 'mushroom', puffs: 'mushroom' };
+/** The same for one of them. The giant trunks and stumps, and the ruins of the large areas, let a swing pass. */
+const madeOf = ({ kind, look }: Scenery): Matter | null => { if (kind !== 'grand') return MADE_OF[kind]; const { area, foot } = GRANDS[look!]!; return foot > 0 && foot < 2.1 ? GRAND_OF[area] ?? null : null; };
 /** The same for what people build and plant, and what else is a thing. What isn't here lets a swing pass. */
 const THINGS_OF: { readonly [K in ThingKind]?: Matter } = {
   wall: 'wood', door: 'wood', workbench: 'wood', chest: 'wood', storage_chest: 'wood', camp_chest: 'wood', planter: 'wood', cairn_slab: 'stone', ruin_stone: 'stone', shrine: 'stone',
@@ -58,7 +62,7 @@ export class Stir {
 
   /** One picture of someone's swing, from `was` to `ms` milliseconds into it. yaw: which way the blade points, seen from the way of the blow, for a cut from side to side. */
   swing(who: number, at: At, swing: Swing, was: number, ms: number, now: number, yaw: ((ms: number) => number) | null) {
-    const { weapon, move, dir } = swing, own: Weapon = WEAPONS[weapon], { reach = own.reach, contact } = moveIn(weapon, move), far = reach * this.fight.bigOf(who), force = FORCE[kinOf(weapon)];
+    const { weapon, move, dir } = swing, own: Weapon = WEAPONS[weapon], { reach = own.reach, contact, ahead: before = own.ahead } = moveIn(weapon, move), far = reach * this.fight.bigOf(who), force = FORCE[kinOf(weapon)];
     if (!force.hard) return;
     let done = this.done.get(who);
     if (done?.swing !== swing) this.done.set(who, done = { swing, struck: new Set(), hard: false });
@@ -74,13 +78,13 @@ export class Stir {
         if (s.what === 'wood') done.hard = true;
       }
     } else if (lands) {
-      const ahead = weapon === 'fists' ? 0 : own.ahead ?? far * 0.6, x = at.x + Math.sin(dir) * ahead, z = at.z + Math.cos(dir) * ahead;
+      const ahead = weapon === 'fists' ? 0 : before ?? far * 0.6, x = at.x + Math.sin(dir) * ahead, z = at.z + Math.cos(dir) * ahead;
       if (weapon === 'fists') this.jab(at, dir, far + force.wind);
-      else this.ring(x, z, (own.ahead ? far : far * 0.75) + force.wind, own.ahead ? 1.25 : 1, now);
+      else this.ring(x, z, (before ? far : far * 0.75) + force.wind, before ? 1.25 : 1, now);
       // A fist strikes only what is right ahead, and only one thing. The heavy ones strike all that their ring starts on.
-      const near = weapon === 'fists' ? this.around(at, far).filter(s => Math.abs(wrap(Math.atan2(s.x - at.x, s.z - at.z) - dir)) < 0.75).sort((a, b) => gapTo(a, at) - gapTo(b, at)).slice(0, 1) : this.around({ x, z }, own.ahead ? far : 0.8);
+      const near = weapon === 'fists' ? this.around(at, far).filter(s => Math.abs(wrap(Math.atan2(s.x - at.x, s.z - at.z) - dir)) < 0.75).sort((a, b) => gapTo(a, at) - gapTo(b, at)).slice(0, 1) : this.around({ x, z }, before ? far : 0.8);
       const from = weapon === 'fists' ? at : { x: at.x + Math.sin(dir) * ahead * 0.5, z: at.z + Math.cos(dir) * ahead * 0.5 };
-      for (const s of near) { this.strike(who, s, from, Math.atan2(s.x - from.x, s.z - from.z), weapon, force.hard * (own.ahead || weapon === 'fists' ? 1 : SMASH), now); if (s.what === 'wood') done.hard = true; }
+      for (const s of near) { this.strike(who, s, from, Math.atan2(s.x - from.x, s.z - from.z), weapon, force.hard * (before || weapon === 'fists' ? 1 : SMASH), now); if (s.what === 'wood') done.hard = true; }
     }
     // Wood holds the blade for a moment, but not with an enemy near, or every fight beside a tree would stutter. Stone never does: the blade glances off it and swings on.
     if (lands && done.hard && !this.fighting(at) && who === this.game.you) this.fight.halt(force.halt);
@@ -171,8 +175,8 @@ export class Stir {
 
   /** What stands within this far of a place, counted from its edge. */
   private around(at: At, far: number): Target[] {
-    const found: Target[] = [], add = (item: Scenery) => found.push({ id: `land ${item.id}`, x: item.x, z: item.z, radius: item.radius, what: MADE_OF[item.kind]!, size: item.size, item }), most = Math.ceil(far + 1), tx = Math.floor(at.x), tz = Math.floor(at.z);
-    for (let z = tz - most; z <= tz + most; z++) for (let x = tx - most; x <= tx + most; x++) for (const s of this.game.land.standing(x, z)) if (MADE_OF[s.kind] && gapTo(s, at) < far) add(s);
+    const found: Target[] = [], add = (item: Scenery) => found.push({ id: `land ${item.id}`, x: item.x, z: item.z, radius: item.radius, what: madeOf(item)!, size: item.size, item }), most = Math.ceil(far + 1), tx = Math.floor(at.x), tz = Math.floor(at.z);
+    for (let z = tz - most; z <= tz + most; z++) for (let x = tx - most; x <= tx + most; x++) for (const s of this.game.land.standing(x, z)) if (madeOf(s) && gapTo(s, at) < far) add(s);
     for (const thing of this.game.land.things.values()) {
       if (Math.abs(thing.x - at.x) > most || Math.abs(thing.z - at.z) > most) continue;
       const what = matterOf(thing), spot = { ...nearestOn(thing, at), radius: solidRadius(thing) };

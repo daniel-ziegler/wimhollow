@@ -23,8 +23,9 @@ export const FLEECE = {
     /** How near it has to pass, and what it takes. */
     hits: 0.78, damage: 32, push: 1.6, leaps: 2, bareLeaps: 3, pants: 1000, barePants: 800,
   },
-  /** Three bites, each with a lunge towards you. The last one is slower and stronger. */
-  bite: { from: 2.5, warns: 330, next: 170, last: 380, snaps: 210, runs: 5.4, lunges: 8.5, bites: 70, reach: 1.45, arc: 0.95, damage: 14, hard: 28, push: 0.35, hardPush: 1.8, pants: 750, again: 2300 },
+  /** Three bites, each with a short lunge. Before each it draws its head back for `warns`, and for the last `lock` of that it stands still and doesn't turn.
+   * The ground shows what the bite can reach from there: `shows` far, and `arc` to each side. The third is stronger. */
+  bite: { from: 2.5, warns: [560, 380, 600], lock: [190, 170, 230], snaps: 210, runs: 5.4, lunges: 6, bites: 70, until: 130, reach: 1.3, shows: 1.9, arc: 0.8, damage: 11, hard: 22, push: 0.35, hardPush: 1.8, pants: 750, again: 2300 },
   /** It throws its coat off and howls. */
   howl: 900, howls: { after: 330, reach: 2.6, push: 1.6 }, flies: 1.7,
   /** It ran its head into something. */
@@ -92,7 +93,7 @@ function think(imp: Imp, step: KindStep): boolean {
       if (!who) return false;
       const gap = far(who), angle = to(who);
       if (memory.sheep) { set('lurk'); return true; }
-      if (gap < bite.from && now >= (memory.bite ?? 0) && sees(who) && takeTurn(adventure, who, imp, 2300)) { imp.dir = angle; memory.bites = 0; set('snarl'); return true; }
+      if (gap < bite.from && now >= (memory.bite ?? 0) && sees(who) && takeTurn(adventure, who, imp, 2700)) { imp.dir = angle; memory.bites = 0; set('snarl'); return true; }
       memory.ready ||= now + 300;
       if (gap > 1.6 && gap < leap.most && now >= memory.ready && sees(who) && takeTurn(adventure, who, imp, 2600)) { memory.leaps = 0; imp.dir = angle; set('wind'); return true; }
       const speed = bare ? FLEECE.bareRuns : FLEECE.runs;
@@ -145,8 +146,8 @@ function think(imp: Imp, step: KindStep): boolean {
       return true;
     }
     case 'snarl': {
-      const n = memory.bites ?? 0, warns = n === 0 ? bite.warns : n === 1 ? bite.next : bite.last;
-      if (who) { imp.dir += Math.max(-0.35, Math.min(0.35, wrap(to(who) - imp.dir))); if (far(who) > 1.1) go(bite.runs, imp.dir); else slow(10); } else slow(10);
+      const n = memory.bites ?? 0, warns = bite.warns[n]!;
+      if (who && t < warns - bite.lock[n]!) { imp.dir += Math.max(-0.35, Math.min(0.35, wrap(to(who) - imp.dir))); if (far(who) > 1.1) go(bite.runs, imp.dir); else slow(10); } else slow(16);
       imp.facing = imp.dir;
       if (t >= warns) { imp.bitten = false; set('snap'); }
       return true;
@@ -154,7 +155,7 @@ function think(imp: Imp, step: KindStep): boolean {
     case 'snap': {
       const hard = memory.bites === 2;
       if (t < 130 && who && far(who) > 0.8) { imp.vx = Math.sin(imp.dir) * bite.lunges; imp.vz = Math.cos(imp.dir) * bite.lunges; } else slow(12);
-      if (!imp.bitten && t >= bite.bites) for (const p of adventure.players.values()) if (far(p) < bite.reach && Math.abs(wrap(to(p) - imp.dir)) < bite.arc && step.may(p) && sees(p)) { imp.bitten = true; step.hurt(p, hard ? bite.hard : bite.damage, hard ? bite.hardPush : bite.push); }
+      if (!imp.bitten && t >= bite.bites && t < bite.until) for (const p of adventure.players.values()) if (far(p) < bite.reach && Math.abs(wrap(to(p) - imp.dir)) < bite.arc && step.may(p) && sees(p)) { imp.bitten = true; step.hurt(p, hard ? bite.hard : bite.damage, hard ? bite.hardPush : bite.push); }
       if (t >= bite.snaps) {
         memory.bites = (memory.bites ?? 0) + 1;
         if (memory.bites < 3 && who && far(who) < 3.6) set('snarl');

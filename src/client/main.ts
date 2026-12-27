@@ -1,4 +1,4 @@
-import { ADVENTURES, HOME, isWorldName, WORLDS } from '../rules/lands';
+import { ADVENTURES, HOME, isLandName, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
@@ -24,7 +24,8 @@ import { device, SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
 import { Meter } from './speed';
-import { fetchPage, liftPicture, reloadBehindPicture, zoomBefore } from './still';
+import { SpeedWatch } from './speed-watch';
+import { fetchPage, liftPicture, reloadAndReturn, reloadBehindPicture, zoomBefore } from './still';
 import { Loading } from './ui/loading';
 import { Waking } from './ui/waking';
 import { canDraw, Lost } from './ui/lost';
@@ -46,9 +47,9 @@ const ENDINGS: Record<Exclude<Ending, 'fresh'>, string> = {
   outside: 'The family code has changed. Enter the new one.',
 };
 
-// The one world, unless the address asks for another: ?world=forest. With ?alone it needs no server or code.
+// The world everyone plays in, unless the address asks for another: ?world=forest. Pages made for trying begin in the smaller one, which most of them were made for. With ?alone it needs no server or code.
 const query = new URLSearchParams(__TRY__ || location.search), asked = query.get('world');
-const world = isWorldName(asked) ? asked : HOME, alone = world !== 'main' && query.has('alone');
+const world = isWorldName(asked) ? asked : __TRY__ ? 'prototype' : HOME, alone = world !== 'main' && query.has('alone');
 /** Where to begin in a world that runs alone: &at=140,116. */
 const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
 
@@ -187,6 +188,9 @@ function connect(name: string) {
 }
 
 function receive(message: ServerMessage) {
+  // After an update the world can stand on land that this page is too old to know. Nothing works until the new page is here.
+  if (message.t === 'welcome' && message.wild && !isLandName(message.wild.land)) void renew();
+  if (renewing) return;
   recorder.hear(message);
   game.receive(message, performance.now());
   adventuring?.receive(message);
@@ -207,7 +211,15 @@ function receive(message: ServerMessage) {
   }
 }
 /** Your look is asked for once. With ?dev the button to change it is there from the start. */
-function meetLook({ choose }: LookNews) { if (choose || (wakes && !loaded)) { picksFirst = true; if (loaded) pickLook().open(true); } else if (DEV) pickLook(); }
+function meetLook({ choose }: LookNews) { if (choose || (wakes && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook(); }
+/** How the game begins for someone without a look: Wim calls them first, on land where it lives, and then they pick one. */
+function begin() {
+  if (colors?.isOpen) return; // it began before the connection was lost
+  const calls = lanternOf(game.land.things.values()) && !(__TRY__ && !wakes);
+  waking?.stop(); // Wim may still be talking from the time before
+  waking = calls ? new Waking(game, view, () => colors?.wait()) : null;
+  pickLook().open(true, waking);
+}
 function calm() { clearTimeout(complaint); complaint = 0; }
 /** What the server said when it put another world in place of the last one, once. */
 function resetNotice() {
@@ -226,6 +238,22 @@ async function reloadIfUpdated() {
     // Nothing is drawn while the page is out of sight.
     if (document.hidden) reloadBehindPicture(canvas, view.zoomed);
   } catch { /* offline again: the next connection will check */ }
+}
+let renewing = false;
+/** Changes to the new page as soon as it can be fetched. */
+async function renew() {
+  if (renewing) return;
+  renewing = true; calm();
+  const text = 'The game is just being updated. One moment…';
+  hud.notice(text, true); loading.say(text);
+  for (;;) {
+    try {
+      const { build } = (await (await fetch('/version.json', { cache: 'no-store' })).json()) as { build: string };
+      if (build !== __BUILD__ && await fetchPage(build)) break;
+    } catch { /* offline: try again */ }
+    await new Promise(done => setTimeout(done, 1500));
+  }
+  if (loaded && !document.hidden) reloading = true; else reloadAndReturn();
 }
 function listPeople() { hud.who([...game.people.values()].map(p => p.name)); }
 
@@ -246,11 +274,7 @@ function settle(elapsed: number) {
   loading.fill(1);
   if (smooth < 6 && drawnFor < LONGEST.smooth) return;
   after = 0;
-  if (!picksFirst) return;
-  // Wim calls whoever is new first, on land where it lives.
-  const calls = lanternOf(game.land.things.values()) && !(__TRY__ && !wakes);
-  waking = calls ? new Waking(game, view, () => colors?.wait()) : null;
-  pickLook().open(true, waking);
+  if (picksFirst) begin();
 }
 function reveal() {
   loaded = true;
@@ -316,6 +340,8 @@ lost.tell = () => {
 };
 const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone) : null;
+/** Tells the server how smoothly the shared worlds run here. */
+const watch = alone || __TRY__ ? null : new SpeedWatch(view, game, meter, world);
 let last = performance.now();
 /** What fills the whole window while it is open. */
 const covers = ['bag', 'bench'].map(id => document.getElementById(id));
@@ -355,4 +381,5 @@ view.renderer.setAnimationLoop(() => {
   meter.end();
   speed.frame(now);
   recorder.frame(now, elapsed, online);
+  watch?.frame(elapsed, performance.now() - now, online && loaded && !lost.shown && !view.covered && !colors?.isOpen);
 });

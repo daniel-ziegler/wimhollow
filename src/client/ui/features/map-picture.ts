@@ -1,9 +1,11 @@
 // The picture of the whole land for the map: flat colors, drawn once. Only the parts that you have seen are copied to the picture that shows.
+import { AREAS, GRANDS, type AreaId } from '../../../rules/areas-map';
 import { middleOfSquare, PAST, SQUARE } from '../../../rules/features/map';
 import type { SceneryKind, Tile, WorldMap } from '../../../rules/map';
 import { MIST } from '../../../rules/features/mist';
 import { isBeyond, onMountain, roomIn } from '../../../rules/mountain';
 import { MOUNTAIN_PATH } from '../../../rules/mountain-path';
+import { waterIn } from '../../view/mountain/areas';
 import { highIn, snowIn } from '../../view/mountain/ground';
 
 /** Points for each tile. */
@@ -14,6 +16,11 @@ const COLORS = {
   oak: ['#22624c', '#3a8152'], hollowtree: ['#70307c', '#b566ae'], mushroom: ['#5a58bd', '#8b78d8'],
 } as const;
 /** What stands out from above. Bushes, rocks and the like are too small to see. Each has the size of its top, in tiles. */
+/** The ground of the areas, and what stands there. */
+const GROUNDS: Record<AreaId, string> = { giants: '#2f6b48', birches: '#7f8fc0', flowers: '#86c860', brook: '#5aa25a', caps: '#8a62b4', glow: '#4a55ad', shelves: '#6b4a92', puffs: '#9a5cb8' };
+const TOPS_OF: { readonly [A in AreaId]?: readonly string[] } = {
+  giants: ['#7a5040', '#8a5c48'], birches: ['#b5d465', '#8fc05a'], flowers: ['#fbf6ea', '#e85a44', '#e8709c', '#7a6fd6'], caps: ['#d4587a', '#8a62bf', '#3c8c98', '#e09a68'], glow: ['#7ff0d8', '#86c8ff', '#b6a0ff'], shelves: ['#d3a8c4', '#e0b0cc'], puffs: ['#fbeacc', '#ee7f7c', '#d45a9c', '#4fb0b8'],
+};
 const TOPS: Partial<Record<SceneryKind, { colors: readonly [string, string]; wide: number }>> = {
   oak: { colors: COLORS.oak, wide: 2.3 }, pine: { colors: COLORS.oak, wide: 1.6 }, hollowtree: { colors: COLORS.hollowtree, wide: 2.3 }, mushroom: { colors: COLORS.mushroom, wide: 1.3 },
 };
@@ -32,12 +39,12 @@ function spots(pen: CanvasRenderingContext2D, color: string, all: readonly (read
 }
 
 /** Snow, meadows, cliffs and the clouds below, from what the mountain's ground is like. */
-function paintMountain(pen: CanvasRenderingContext2D) {
+function paintMountain(pen: CanvasRenderingContext2D, size: number) {
   const fine = 0.5;
-  for (let z = -PAST; z < 40; z += fine) for (let x = -PAST; x < 40; x += fine) {
+  for (let z = -PAST; z < 40; z += fine) for (let x = -PAST; x < size; x += fine) {
     if (!isBeyond(x, z)) continue;
     const { u, v } = onMountain(x, z), high = highIn(u, v);
-    pen.fillStyle = COLORS[high < -1.5 || Math.abs(u) > 29 ? 'cloud' : roomIn(u, v) <= 0 ? 'cliff' : snowIn(u, v) ? 'snow' : 'meadow'];
+    pen.fillStyle = COLORS[high < -1.5 ? 'cloud' : roomIn(u, v) <= 0 ? (waterIn(u, v) ? 'water' : 'cliff') : snowIn(u, v) ? 'snow' : 'meadow'];
     pen.fillRect(x, z, fine * 1.5, fine * 1.5);
   }
 }
@@ -56,6 +63,12 @@ function paint(map: WorldMap, pathed: boolean): HTMLCanvasElement {
     for (let z = 1; z < size; z += 2) for (let x = 1; x < size; x += 2) if (wild.hollow(x, z) > 0.5) violet.push([x, z, 1.7]);
     spots(pen, COLORS.hollow, violet);
   }
+  // The areas with a look of their own.
+  if (wild?.area) AREAS.forEach(({ id }, n) => {
+    const here: [number, number, number][] = [];
+    for (let z = 1; z < size; z += 2) for (let x = 1; x < size; x += 2) if (wild.area!(x, z) === n) here.push([x, z, 1.7]);
+    spots(pen, GROUNDS[id], here);
+  });
   const tiles = (wanted: readonly Tile[], radius: number) => map.tiles.flatMap((tile, i) => (wanted.includes(tile) ? [[i % size + 0.5, Math.floor(i / size) + 0.5, radius] as const] : []));
   spots(pen, COLORS.path, tiles(['path', 'bridge'], 0.95));
   if (pathed) spots(pen, COLORS.path, MOUNTAIN_PATH.map(([x, z]) => [x, z, 1.15]));
@@ -64,8 +77,12 @@ function paint(map: WorldMap, pathed: boolean): HTMLCanvasElement {
   // The light comes from the left of the screen, which is this way on the land.
   for (const layer of [0, 1] as const) for (const [kind, top] of Object.entries(TOPS))
     spots(pen, top.colors[layer], map.scenery.filter(s => s.kind === kind).map(s => [s.x - layer * 0.35, s.z + layer * 0.1, top.wide * s.size * (layer ? 0.62 : 1)]));
+  for (const s of map.scenery) if (s.kind === 'grand') {
+    const { area, foot, room } = GRANDS[s.look!]!, of = TOPS_OF[area];
+    if (foot > 0 && of) spots(pen, of[s.look! % of.length]!, [[s.x, s.z, Math.max(0.9, foot > 1 ? foot : room * 0.7)]]);
+  }
   if (wild) { pen.strokeStyle = COLORS.mist; pen.lineWidth = MIST.begins; pen.strokeRect(0, 0, size, size); }
-  if (map.mountain) paintMountain(pen);
+  if (map.mountain) paintMountain(pen, size);
   return picture;
 }
 

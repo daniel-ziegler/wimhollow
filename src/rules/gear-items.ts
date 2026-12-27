@@ -2,17 +2,20 @@
 // items.ts puts them into ITEMS and RECIPES. No other world hands them out or lists them. What each one does is in client/ui/tips.ts.
 import type { ItemInfo } from './items';
 
+/** The metal that all weapons of the second tier are made of, as players read it. Its colors are in client/view/gear/dawnsilver.ts. */
+export const METAL = 'Silver';
 /** Never rename an id, because saved bags hold it. */
 export const GEAR_ITEMS = {
   // Main hand, off-hand, boots and pendants. The Short Sword, Leather Boots and Fire Pendant are in items.ts.
   greatsword: { name: 'Greatsword', group: 'weapons', wear: 'weapon', both: true },
-  // The second tier, see features/tiers.ts.
-  moonsliver: { name: 'Moonsliver', group: 'weapons', wear: 'weapon' },
-  frostfang: { name: 'Frostfang', group: 'weapons', wear: 'weapon', both: true },
-  bellringer: { name: 'Bellringer', group: 'weapons', wear: 'weapon' },
-  ramhorn_bow: { name: 'Ramhorn Bow', group: 'weapons', wear: 'weapon' },
-  cloud_staff: { name: 'Cloud Staff', group: 'weapons', wear: 'weapon' },
-  edelweiss_spear: { name: 'Edelweiss Spear', group: 'weapons', wear: 'weapon' },
+  // The second tier, all of METAL, see features/tiers.ts.
+  moonsliver: { name: 'Silver Sword', group: 'weapons', wear: 'weapon' },
+  frostfang: { name: 'Silver Greatsword', group: 'weapons', wear: 'weapon', both: true },
+  bellringer: { name: 'Silver Hammer', group: 'weapons', wear: 'weapon' },
+  ramhorn_bow: { name: 'Silver Bow', group: 'weapons', wear: 'weapon' },
+  cloud_staff: { name: 'Silver Staff', group: 'weapons', wear: 'weapon' },
+  edelweiss_spear: { name: 'Silver Spear', group: 'weapons', wear: 'weapon' },
+  storm_staff: { name: 'Storm Staff', group: 'weapons', wear: 'weapon', both: true },
   bloom_staff: { name: 'Bloom Staff', group: 'weapons', wear: 'weapon' },
   harvest_sickle: { name: 'Harvest Sickle', group: 'weapons', wear: 'weapon' },
   acorn_maul: { name: 'Acorn Maul', group: 'weapons', wear: 'weapon' },
@@ -99,16 +102,17 @@ export const GEAR_RECIPES = {
   bloom_staff: { makes: 'bloom_staff', needs: { branch: 4, glow_gem: 3, amber: 1 } },
   harvest_sickle: { makes: 'harvest_sickle', needs: { branch: 2, stone: 4, glow_gem: 2 } },
   acorn_maul: { makes: 'acorn_maul', needs: { branch: 6, stone: 6, wobble_stone: 3 } },
-  // Simple ones for now, until there is more to craft with. Each weapon of the second tier is made from the older one that it fights like.
+  // Simple ones for now, until there is more to craft with. Each weapon of the second tier is made from the older one that it is held like. All of them should take METAL, and iron nuggets stand in for it until it can be mined.
   greatsword: { makes: 'greatsword', needs: { branch: 6, stone: 6, glow_gem: 4, thistle_tuft: 3 } },
   willow_bow: { makes: 'willow_bow', needs: { branch: 5, reed: 4, thistle_tuft: 2 } },
   spool_quiver: { makes: 'spool_quiver', needs: { branch: 2, reed: 3, soft_fur: 1 } },
-  moonsliver: { makes: 'moonsliver', needs: { thorn_sword: 1, moon_moss: 4, ice_shard: 2 } },
-  frostfang: { makes: 'frostfang', needs: { greatsword: 1, ice_shard: 5, iron_nugget: 1 } },
-  bellringer: { makes: 'bellringer', needs: { acorn_maul: 1, bell_petal: 2, iron_nugget: 2 } },
-  ramhorn_bow: { makes: 'ramhorn_bow', needs: { willow_bow: 1, horn_chip: 2, reed: 4 } },
-  cloud_staff: { makes: 'cloud_staff', needs: { bloom_staff: 1, cloud_wool: 3, amber: 2 } },
-  edelweiss_spear: { makes: 'edelweiss_spear', needs: { branch: 6, edelweiss: 2, iron_nugget: 1 } },
+  moonsliver: { makes: 'moonsliver', needs: { thorn_sword: 1, iron_nugget: 3 } },
+  frostfang: { makes: 'frostfang', needs: { greatsword: 1, iron_nugget: 5 } },
+  bellringer: { makes: 'bellringer', needs: { acorn_maul: 1, iron_nugget: 4 } },
+  ramhorn_bow: { makes: 'ramhorn_bow', needs: { willow_bow: 1, iron_nugget: 3 } },
+  cloud_staff: { makes: 'cloud_staff', needs: { bloom_staff: 1, iron_nugget: 3 } },
+  edelweiss_spear: { makes: 'edelweiss_spear', needs: { branch: 6, iron_nugget: 4 } },
+  storm_staff: { makes: 'storm_staff', needs: { bloom_staff: 1, iron_nugget: 3 } },
   acorn_shield: { makes: 'acorn_shield', needs: { branch: 4, stone: 2, amber: 1 } },
   glow_lantern: { makes: 'glow_lantern', needs: { glow_gem: 2, reed: 3, amber: 1 } },
   clover_boots: { makes: 'clover_boots', needs: { soft_fur: 3, moon_moss: 2, reed: 3 } },

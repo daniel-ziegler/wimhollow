@@ -1,4 +1,6 @@
 // Which worlds exist, and the land each one is made of.
+import { withAreas } from './areas';
+import { LARGE } from './areas-map';
 import { LOOSE, withClusters } from './hollow-clusters';
 import { forest } from './forest';
 import { withClearing } from './grove-land';
@@ -49,9 +51,9 @@ const allGreen = (first: WorldMap, widest: WorldMap, wide = false) => {
 const furtherHollow = () => { const first = biggerHollow(), widest = widestHollow(first); return withHollowFurther(allGreen(first, widest), widest, trailTo(TO_FURTHER_HOLLOW)); };
 
 /** About twice the ground, with everything further apart, and a trail to begin with. See wide-land.ts. */
-const wide = () => {
+const wide = (more = (land: WorldMap) => land) => {
   const first = biggerHollow(), widest = widestHollow(first), land = withHollowFurther(allGreen(first, widest, true), widest, trailTo(TO_WIDE_HOLLOW), HOLLOW_BY);
-  return withPlaces(withMountain(withSolidRocks(withGlade(withOpenings(land), WIDE_GLADE), WIDE_GAPS)));
+  return withPlaces(withMountain(withSolidRocks(more(withGlade(withOpenings(land), WIDE_GLADE)), WIDE_GAPS)));
 };
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
@@ -93,16 +95,22 @@ export const LANDS = {
   /** The same with the mountain. */
   'gear-2': () => withMountain(withGlade(withSolidRocks(furtherHollow(), GAPS_FURTHER))),
   /** Only for the world `wide`: a guided start, twice the ground, and areas with a character of their own. */
-  'wide-1': wide,
+  'wide-1': () => wide(),
+  /** Nearly three times that ground again, with eight areas of the Meadow and the Hollow that look like nothing else. See areas-map.ts. */
+  'wide-2': () => wide(land => withAreas(wider(land, LARGE, 600_000, 16))),
+  /** The same, with roots, mushrooms and ruins that stop people everywhere. */
+  'wide-3': () => wide(land => withAreas(wider(land, LARGE, 600_000, 16), true)),
+  /** The same, where the Boulder Brook winds more, has great boulders, and is crossed on bridges and stepping stones. See brook.ts. */
+  'wide-4': () => wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true)),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'wide-1' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'wide-4' } as const satisfies Record<string, LandName>;
 export type WorldName = keyof typeof WORLDS;
-/** The one world everyone plays in, at the plain address. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. */
-export const HOME = 'prototype' satisfies WorldName;
+/** The world everyone plays in, at the plain address: the bigger one with the guided start. The smaller one that was here before keeps its save at ?world=prototype. The live game on the branch `main` still opens that one, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. */
+export const HOME = 'wide' satisfies WorldName;
 /** Worlds with the game's features: bags, Use, crafting and so on. `testing` adds the tools that hand out any item. `gear` is the switch for Alpha 1.0: roles through gear, the patchwork board, levels. Everything new asks for it, as `adventure.gear` or `game.gear`, so the other worlds stay as they are. */
 export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true } } = { prototype: { testing: true }, hollow: { testing: true }, gear: { testing: true, gear: true }, wide: { testing: true, gear: true } };
 export const isWorldName = (value: unknown): value is WorldName => typeof value === 'string' && Object.hasOwn(WORLDS, value);

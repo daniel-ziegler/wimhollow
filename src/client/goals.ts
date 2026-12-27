@@ -29,7 +29,7 @@ function onTrail(game: Game, now: GuideStep): Goal[] {
   const clearing = (stage: number): Place[] => { const c = map.places?.hedge.clearings.find(c => c.stage === stage); return c ? [{ x: c.x, z: c.z, wide: c.reach * 1.4, deep: c.reach, tall: 0.8, count: 12 }] : []; };
   const needs = listItems(RECIPES.thorn_sword.needs), missing = needs.filter(([item, of]) => (bag[item] ?? 0) < of);
   const all: { readonly [S in GuideStep]?: () => Goal } = {
-    lantern: () => ({ text: 'Light the lantern beside the old ruin', done: at > 0, places: () => thing('wim_lantern', 1.2) }),
+    lantern: () => ({ text: 'Find Wim’s lantern among the old ruins', done: at > 0, places: () => thing('wim_lantern', 1.2) }),
     puzzle: () => {
       const row = GARDENS.map(g => things.find(t => t.kind === 'garden' && t.state.board === g.id)), solved = row.filter(t => t?.state.solved === true).length, next = GARDENS.find((_, i) => row[i]?.state.solved !== true);
       return { text: 'Solve the three fence puzzles', done: at > 1, count: `${solved}/${GARDENS.length}`, places: () => (next ? [...(solved ? [] : gate('bench')), { x: next.x, z: next.z, wide: next.wide, deep: next.deep, tall: 1.2, count: Math.round(next.wide * 2.5) }] : []) };
@@ -40,12 +40,12 @@ function onTrail(game: Game, now: GuideStep): Goal[] {
     sword: () => ({
       text: at > 5 ? 'Craft a Short Sword' : missing.length ? `For a sword, find ${listed(missing.map(([item, of]) => named(item, of - (bag[item] ?? 0))))}` : 'Craft a Short Sword at your workbench', done: at > 5,
       // Around the last puzzle, unless only branches are missing.
-      places: () => (!missing.length ? thing('workbench', 1.8) : missing.some(([item]) => item === 'glow_gem' || item === 'glowcap') ? clearing(3) : []),
+      places: () => (!missing.length ? thing('workbench', 1.8) : missing.some(([item]) => item === 'glow_gem') ? clearing(3) : []),
     }),
   };
   return [GUIDE_STEPS[at - 1], now].flatMap(step => { const goal = step && all[step]?.(); return goal ? [{ ...goal, step }] : []; });
 }
-const NAMES: { readonly [I in ItemId]?: readonly [one: string, more: string] } = { glow_gem: ['gem fruit', 'gem fruit'], branch: ['branch', 'branches'], thistle_tuft: ['thistle tuft', 'thistle tufts'], glowcap: ['glowcap', 'glowcaps'] };
+const NAMES: { readonly [I in ItemId]?: readonly [one: string, more: string] } = { glow_gem: ['gem fruit', 'gem fruit'], branch: ['branch', 'branches'], thistle_tuft: ['thistle tuft', 'thistle tufts'] };
 const named = (item: ItemId, count: number) => `${count} ${NAMES[item]?.[count > 1 ? 1 : 0] ?? itemInfo(item).name}`;
 const listed = (words: readonly string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 

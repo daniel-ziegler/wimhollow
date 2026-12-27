@@ -10,10 +10,10 @@ export const HOLLOW_BY = { x: 104, z: 88 };
 export const TO_WIDE_HOLLOW: typeof TO_HOLLOW = [
   [106.6, 35.8], [111, 40.6], [113.6, 47], [114.6, 55], [117, 63.4], [122.4, 71], [129.6, 77.6], [137.4, 84], [143.6, 92], [148, 101.6], [155, 108.6], [163.6, 112], [172.6, 115.6], [181, 120.4], [189, 127.4], [194.6, 136.6], [197.4, 147], [202.6, 156], [209.4, 164], [215.6, 172.4], [221.4, 180.4], [226.6, 188.6], [232, 197.4],
 ];
-/** Dirt paths: the old one from the ruin to the first garden, and those that lead off the stone path to places worth a look. */
+/** Dirt paths: the old one from the start to the first garden, and those that lead off the stone path to places worth a look. */
 export const WIDE_DIRT: Layout['dirt'] = [
   [[57.09, 62.29], [60.32, 63.15], [64.76, 62.77], [71.71, 60.15], [73.78, 57.71], [74.46, 51.9]],
-  // Out of the gate beside the ruin, past the moth, and round to the stone path.
+  // Past the ruin and the moth, and round to the stone path.
   [[63, 66.4], [67.6, 72], [71.4, 78.6], [77, 85.4], [85.6, 89], [95.6, 88], [105.6, 84], [114.6, 79], [123.4, 73.4]],
   // To the imp camp.
   [[143.6, 91], [150.6, 86.4], [158.4, 84.6], [166.4, 87], [174, 88.6]],
@@ -64,7 +64,7 @@ export interface Hedge {
   /** Pieces of the hedge itself that open: around a spot, on the way `to` another. */
   readonly doors: readonly { readonly gate: string; readonly at: Point; readonly to: Point; readonly reach: number }[];
 }
-/** The first trail. It holds the start and the first three puzzles, one behind the other. */
+/** The first trail as it was when this land was made. Trees made room for these ways, so it is part of the land and never changes. The hedge that stands now is `HEDGE`. */
 export const FIRST_TRAIL: Hedge = {
   planted: 101,
   clearings: [
@@ -88,6 +88,17 @@ export const FIRST_TRAIL: Hedge = {
     // Where the path to the mountain comes through, see mountain-path.ts.
     { gate: 'mountain', at: [35.6, 50.1], to: [34.4, 48.4], reach: 2.1 },
   ],
+};
+
+/** Where the ruin stands: off the dirt path, out of sight from where people wake up, so that they have to look for it. */
+const RUIN: Point = [81, 80];
+/** The hedge of the first trail. It holds the start, the ruin and the first three puzzles, one behind the other. */
+export const HEDGE: Hedge = {
+  planted: 102,
+  clearings: [...FIRST_TRAIL.clearings, { x: 79.8, z: 81, reach: 8.4, stage: 0 }],
+  // Along the dirt path to the ruin.
+  trails: [...FIRST_TRAIL.trails.slice(0, -1), { from: '', stage: 0, spots: [[58, 65], [63.6, 67.2], [67.6, 72], [71.4, 78.6], [76, 82]] }],
+  doors: FIRST_TRAIL.doors.map(door => (door.gate === 'home' ? { ...door, at: [84.2, 88.3], to: [85.6, 89] } : door)),
 };
 
 /** Where the puzzles lie, by the id of a garden's board in puzzle-board.ts and more-gardens.json, or by the name of a place with cairns. Those that aren't here lie where they do elsewhere. */
@@ -122,5 +133,5 @@ export const REGIONS: readonly Region[] = [
   { id: 'bells', name: 'The Bell Marsh', line: 'Hold your breath.', x: 318, z: 268, radius: 18, kind: 'bellstilt', apart: 12, group: [1], open: 0 },
 ];
 /** What only the wide land has. */
-export interface Places { readonly hedge: Hedge; readonly firstImps: Point; readonly gardens: typeof WIDE_GARDENS; readonly cairns: typeof WIDE_CAIRNS; readonly regions: readonly Region[] }
-export const WIDE_PLACES: Places = { hedge: FIRST_TRAIL, firstImps: [FIRST_IMPS.x, FIRST_IMPS.z], gardens: WIDE_GARDENS, cairns: WIDE_CAIRNS, regions: REGIONS };
+export interface Places { readonly hedge: Hedge; readonly ruin: Point; readonly firstImps: Point; readonly gardens: typeof WIDE_GARDENS; readonly cairns: typeof WIDE_CAIRNS; readonly regions: readonly Region[] }
+export const WIDE_PLACES: Places = { hedge: HEDGE, ruin: RUIN, firstImps: [FIRST_IMPS.x, FIRST_IMPS.z], gardens: WIDE_GARDENS, cairns: WIDE_CAIRNS, regions: REGIONS };

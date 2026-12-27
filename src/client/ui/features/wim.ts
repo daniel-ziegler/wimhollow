@@ -23,7 +23,7 @@ const EDGE = 10;
 /** Something this much higher looks like one tile farther up the ground. */
 const UP = 0.8391;
 /** Once Wim is out, the view shows the roses that clear away in front of the first puzzle, from when to when, in milliseconds after the lantern was lit. Only for whoever is this close. */
-const SHOWS = { from: OUT_AFTER - 700, to: OUT_AFTER + 3200, near: 14 } as const;
+const SHOWS = { from: OUT_AFTER - 700, to: OUT_AFTER + 3200, near: 40 } as const;
 /** Down the screen, along the ground. */
 const DOWN = { x: 0.6691, z: 0.7431 };
 

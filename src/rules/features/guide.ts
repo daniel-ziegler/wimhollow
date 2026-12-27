@@ -15,7 +15,7 @@ import { GUIDE_NOTE as NOTE, GUIDE_STEPS, guideStep, solvedOf, type GuideStep } 
 import { READY } from './plants';
 import { GARDENS, reachOf } from './puzzle-board';
 
-/** The gate between the ruin and the first puzzle. It opens this long after the lantern was lit, once Wim is out (OUT_AFTER in client/wim.ts). */
+/** The gate between the start and the first puzzle. It opens this long after the lantern was lit, once Wim is out (OUT_AFTER in client/wim.ts). */
 const TO_PUZZLE = 'bench', WIM_IS_OUT = 4700;
 /** How fast the hedge goes once the last puzzle is solved, outward from there, in tiles a second. */
 const GOES = 13;
@@ -77,22 +77,22 @@ function layStone(adventure: Adventure) {
     return;
   }
 }
-/** What waits around the last of the three puzzles, so that nobody needs luck for their first sword: gem plants with fruit on them, seeds and glowcaps. */
-const LAID = { plants: 2, seeds: 4, caps: 3, apart: 1.5 } as const;
+/** What waits around the last of the three puzzles, so that nobody needs luck for their first sword: gem plants with fruit on them, and seeds. */
+const LAID = { plants: 2, seeds: 4, apart: 1.5 } as const;
 function lay(adventure: Adventure) {
   const { land } = adventure, glade = hedgeOf(land.map).clearings.find(c => c.stage === 3);
   if (!glade || adventure.recall('guide:laid-3')) return;
   // It used to lie where the second puzzle is now.
   if (adventure.recall('guide:laid')) for (const plant of adventure.thingsOf('gem_plant')) if (GARDENS.some(g => far(g, plant) < reachOf(g) + 0.4)) adventure.remove(plant);
   const free = open(land, closedWithGear(adventure), hides), found: { x: number; z: number }[] = [];
-  for (let i = 0; i < 700 && found.length < LAID.plants + LAID.seeds + LAID.caps; i++) {
+  for (let i = 0; i < 700 && found.length < LAID.plants + LAID.seeds; i++) {
     const r = Math.sqrt(i / 700) * (glade.reach - 0.8), turn = i * 2.4, at = { x: glade.x + Math.sin(turn) * r, z: glade.z + Math.cos(turn) * r };
     if (found.every(f => far(f, at) >= LAID.apart) && free(at)) found.push(at);
   }
   found.forEach(({ x, z }, i) => {
     adventure.clearGround(x, z);
     if (i < LAID.plants) adventure.add('gem_plant', x, z, { stage: READY });
-    else adventure.add('pickup', x, z, { item: i < LAID.plants + LAID.seeds ? 'gem_seed' : 'glowcap' });
+    else adventure.add('pickup', x, z, { item: 'gem_seed' });
   });
   adventure.remember('guide:laid-3', true);
 }
