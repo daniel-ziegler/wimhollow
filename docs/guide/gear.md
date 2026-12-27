@@ -30,7 +30,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 | A bow, or a quiver | A bow (`bow: true` on the item) only shoots with a quiver (`arrows: true`) in the off-hand, see `lacksQuiver` in `rules/items.ts`. A quiver has no button, no squares on the patchwork and gives a bow nothing else. Its recipe comes with the bow's (`COMES_WITH` in `rules/teaches.ts`), putting on a bow brings a quiver from the bag along, and whoever had a bow before bows needed one got a quiver once (`features/gear.ts`). It hangs on the back beside the bow (`QUIVER` in `client/view/people.ts`) |
 | How a bow is drawn | `client/view/features/bow-pose.ts`: `TURNED` says how far the body is turned when, `holding` keeps the bow on its line meanwhile, and `elbow` of a `Blade` how far the elbow runs ahead of the hand. The arm that draws is two pieces, cut from the usual sleeve in `client/view/people.ts` (`drawWith`), so any outfit has an elbow |
 | What a weapon does that isn't a blow | `CASTS` in `features/combat.ts`, as for the Wooden Staff |
-| A piece for the board, or what one does | Its line in `PIECES` in `rules/patchwork.ts`, its text in `client/ui/tips.ts`, and for a patch the stitch that says what it does (`WORK` in `client/ui/features/patchwork-cloth.ts`, otherwise it gets the chain of connectors). A new kind of change also needs a field in `SlotBuild` and a line in `factsOf` in `client/ui/board-text.ts` |
+| A piece for the board, or what one does | Its line in `PIECES` in `rules/patchwork.ts`, and its text in `client/ui/tips.ts`. A new kind of change also needs a field in `SlotBuild` and a line in `factsOf` in `client/ui/board-text.ts` |
 | A number that the board shows, such as a weapon's damage or a wait | The rule itself. `client/ui/numbers.ts` reads it, for the board and the tooltips |
 | XP | `gainXp(adventure, player, amount, why)` in `features/levels.ts`, with the amounts in `XP`. Picking up what grows back, harvests, crafting, enemies and the Wartlock give it already. A puzzle needs nothing either: when a thing's `solved` turns true, whoever is beside it gets 50 and everyone else 25. Call `madeMove(adventure, player, thing)` at each move, and the 50 goes to exactly those who made one |
 | Someone's level | `levelOf` and `pocketsOf` in the rules, `standingOf(game)` from `client/levels.ts` in the browser |
@@ -98,8 +98,17 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | `area` | Beehive, Hot Coal, Sunflower | Something for everything within `REACH` steps. The Coal stops patches that touch it. The Sunflower only reaches what touches it, gear and patches |
 | `front` | Mosquito, Stag Beetle, Lucky Penny, Dragonfly | A simple bonus for the gear in front, with no cost. The first three only help a main hand, and `features/keen.ts` adds them to every blow that landed (`KEEN` has the limits) |
 | `cools` | Pocket Watch | All cooldowns shorter, except a main hand's. It has no arrow and fills three pockets |
+| `chain` | Woodpecker, Crow Feather, Hedgehog, and Slingshot, Firecracker, Domino, Snowball, Jam Jar, Echo Shell | They set each other off, see below |
 | `spread` | Hearts | Health, a quarter less for each other heart within reach |
 
+- **Chains** (`chain` in `PIECES`, run by `features/chains.ts`, with their numbers in `CHAIN`) are made of parts that combine freely:
+  - `starts` is what begins one: every 4th hit, an enemy defeated, getting hurt. Gear at the green back of any patch with `does` begins one too, when it is used.
+  - `does` is what a patch does when something sets it off. Then it sets off every patch that its own arrows point at, 130 ms later. A Firefly, Queen Bee or Balm Leaf can be set off this way too, without gear at its back.
+  - A Slingshot uses the gear in front for free, and then whatever has that gear at its back goes on. So a chain runs through gear and patches alike.
+  - Efficacy makes what a patch does stronger. One that only passes on gives its Efficacy to the rest of the chain, and so do the Snowball and the Jam Jar, up to `CHAIN.most`.
+  - One chain reaches each patch once, whatever does something rests (`CHAIN.rests`), and free uses never call `used()` and never count as blows. So nothing goes round in circles. Only a defeated enemy can begin another chain.
+  - A new trigger is a word in `starts` and one line at the end of `chains.ts`. A new answer is a word in `does` and a line in `go()`.
+  - `/?test=feel` has a whole board for each kind of start, and a row of chips that light up in turn.
 - **Nothing may run away.** A moment never sets off another moment, each patch rests for `MOMENT.every`, bonuses of one kind add up, and `SOFT` halves what goes over +100% and stops at twice as fast. `tests/between.test.ts` tries boards that point in circles. Keep it so for every new patch.
 - **Efficacy multiplies whatever something does** and never what it costs. All bonuses to one thing add up, `SOFT` halves what goes over +100%, and then it multiplies once.
   - On gear it is `efficacy` in `buildOf`: damage and healing, Burn and what else an element adds, and how long Stun, Taunt and a glow last. Not range, Speed or cooldowns. `stronger` already includes it, so use `efficacy` by itself only for an effect that `stronger` doesn't touch, and never both.
@@ -119,7 +128,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 - **It has to stay fast and calm.** Cloth is a small picture that repeats (`weave`), light is drawn as lines (`halo`) and what steps back gets a veil: CSS filters on pieces, and thousands of drawn threads, made the page slow. `draw` only touches what changed, and a drag draws once for each square. Behind the open bag and the workbench the world goes on, but isn't drawn (`covered` in `view.ts`).
 - The spaces for patches are one light, neutral cloth full of small cross-stitches, with a single stitch around all that touch (`linen`). Each space shows on it as a square in a slightly darker shade, so that people can count them, but any patch stands out more. Gear is the opposite: cloth in the deep color of its slot (`badge`), so that nobody takes it for a patch or a free space.
 - Pointing at things never moves or resizes anything: the columns and the line below the field (`--told`) keep their size, and while something is dragged no card on the right gets smaller.
-- The kind of stitch says what a patch does: zigzag is stronger, slanted is faster, crosses are health and so on (`WORKS`). A card beside it explains them.
+- Every patch has the same plain stitch, which means nothing. Only its color says whose gear it helps. There is no key on the page for colors or arrows: pointing at things has to explain them.
 - The color of a patch's thread and cloth is the slot of the gear that it helps right now, and gold is for the person. A patch that does nothing is gray.
 - An attached patch and its piece become one cloth with a sewn seam (`seam`), not something laid on top.
 - Outlines are a soft brown, thinner than the ink elsewhere (`LINE`).

@@ -37,7 +37,8 @@ it('gives whoever begins with the last puzzle all that a sword takes', () => {
   w.solve('glen');
   expect(w.step()).toBe('planter');
   expect(knows(w, 'thorn_sword', 'planter', 'axe_stone', 'pick_stone')).toEqual([]);
-  expect(w.adventure.bag(w.ada)).toMatchObject({ workbench: 1, golden_thimble: 1, thistle_tuft: 2 });
+  expect(w.adventure.bag(w.ada)).toMatchObject({ workbench: 1, thistle_tuft: 2 });
+  expect(w.adventure.bag(w.ada).golden_thimble).toBeUndefined();
   w.adventure.add('planter', w.ada.x + 1, w.ada.z + 1, {}); w.wait(600);
   expect(w.adventure.bag(w.ada).gem_seed).toBe(1);
   // Two wands use up both tufts, and no imps come before the sword.
@@ -48,6 +49,10 @@ it('gives whoever begins with the last puzzle all that a sword takes', () => {
   w.adventure.give(w.ada, { thorn_sword: 1 }); w.wait(600);
   expect(w.step()).toBe('boots');
   expect(knows(w, 'builders_wand', 'storage_chest')).toEqual([]);
+  // What wakes the Seamantis comes only when she is next.
+  expect(w.adventure.bag(w.ada).golden_thimble).toBeUndefined();
+  w.adventure.give(w.ada, { leather_boots: 1 }); w.wait(600);
+  expect([w.step(), w.adventure.bag(w.ada).golden_thimble]).toEqual(['mantis', 1]);
   w.adventure.give(w.ada, { needle: 1 }); w.wait(600);
   expect(w.step()).toBe('sew');
 }, 60_000);

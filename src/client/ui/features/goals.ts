@@ -44,7 +44,8 @@ export const goals: StartScreen = app => {
     const show = (told.read || game.gear) && !reading && !(fresh && now - readAt < WAITS), all = show ? goalsOf(game, told) : [], text = JSON.stringify(all);
     if (text === drawn) return;
     drawn = text;
-    box.hidden = !show;
+    // Without any goal left there is no box.
+    box.hidden = !all.length;
     if (!show) box.classList.remove('pop');
     else if (fresh) { fresh = false; box.classList.add('pop'); }
     // A goal that you reach while it shows gets a moment of its own.

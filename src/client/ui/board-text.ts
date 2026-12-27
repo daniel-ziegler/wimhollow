@@ -88,7 +88,8 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
   const { item, element } = piece, { change = {}, room, joins } = added, said: string[] = [], both = bothOf(piece);
   if (added.element) return briefElement(piece, ELEMENTS[added.does]!) || elementOn(piece, ELEMENTS[added.does]!);
   if (added.pays) return `: ${isWeapon(item) ? `${signed(PRICE.stronger)} ${both}` : `${signed(PRICE.wait - 1)} cooldown`}`;
-  if (added.sets) return ': triggers it';
+  if (added.uses) return `: used for free on trigger${(added.much ?? 1) > 1 ? `, at ${part(added.much!)} strength` : ''}`;
+  if (added.sets || added.starts) return ': triggers it';
   if (added.setBy) return `: ${triggered(added, item, both)}`;
   if (joins) return lentText(slots[joins]!, wornIn(item)!, item);
   if (room) return `: ${room} more patches can be attached${wornIn(item) === 'pendant' ? ', and it has arrows on all four sides' : ''}`;
@@ -117,7 +118,7 @@ export function attachedOn(board: Board, does: Working = work(board)): Attached[
   const { slots } = buildFrom(board, wornOn(board));
   return WEAR_SLOTS.flatMap(slot => {
     const core = does.cores[slot];
-    return core ? core.added.map(added => { const text = addedTo(slots[slot]!, added, slots), bare = text.replace(/^: /, ''); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, text: `${abilityOf(core.item)}${text.startsWith(':') ? '' : ' '}${text}`, after: bare[0]!.toUpperCase() + bare.slice(1), tone: added.pays ? 'pays' : added.sets ? 'sets' : 'gains', bare, ...(added.setBy && { onTrigger: triggered(added, core.item, bothOf(slots[slot]!), true) }) }; }) : [];
+    return core ? core.added.map(added => { const text = addedTo(slots[slot]!, added, slots), bare = text.replace(/^: /, ''); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, text: `${abilityOf(core.item)}${text.startsWith(':') ? '' : ' '}${text}`, after: bare[0]!.toUpperCase() + bare.slice(1), tone: added.pays ? 'pays' : added.sets || added.starts ? 'sets' : 'gains', bare, ...(added.setBy && { onTrigger: triggered(added, core.item, bothOf(slots[slot]!), true) }) }; }) : [];
   });
 }
 /** What a patch gives Efficacy to, other than gear, a line for each kind of patch. */
@@ -126,6 +127,19 @@ export const shinesOn = (board: Board, from: number, does: Working): string[] =>
   for (const s of does.shines) if (s.from === from) { const line = `${ITEMS[board.pieces[s.to]!.item].name}|${signed(s.adds)}`; to.set(line, (to.get(line) ?? 0) + 1); }
   return [...to].map(([line, n]) => { const [name, adds] = line.split('|'); return row('gains', `${name}${n > 1 ? ` ×${n}` : ''}`, `${adds} Efficacy`); });
 };
+/** "Firefly, 2 Slingshots and Firecracker". */
+function together(names: readonly string[]): string {
+  const all = [...new Set(names)].map(name => { const n = names.filter(o => o === name).length; return n > 1 ? `${n} ${name}s` : name; });
+  return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? '';
+}
+/** Where a patch in a chain goes on from here, or null if this is its end. */
+export function chainOn(board: Board, from: number, does: Working): string | null {
+  const link = does.chains.find(l => l.from === from), nameOf = (id: number) => ITEMS[board.pieces[id]!.item].name;
+  if (!link) return null;
+  const next = link.does === 'uses' ? [...does.chains, ...does.moments].filter(o => o.back && link.fronts.includes(o.back) && o.from !== from).map(o => o.from) : link.next, uses = link.fronts.map(slot => does.cores[slot]!.item);
+  const said = [...uses.map(item => `${ITEMS[item].name}${link.much > 1 ? ` at ${part(link.much)} strength` : ''}`), ...(next.length ? [together(next.map(nameOf))] : [])];
+  return said.length ? row('gains', 'Here', said.join(', then ')) : null;
+}
 /** What a patch has from the Efficacy that others give it: who gives it, and what it would do without. */
 export function shoneOn(board: Board, id: number, does: Working): string | null {
   const much = does.much.get(id), from = does.shines.filter(s => s.to === id), placed = board.pieces[id]!;
@@ -145,6 +159,13 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
   const placed = board.pieces[id], info = placed && pieceOf(placed.item), mine = does.arrows.filter(a => a.from === id);
   const by = does.off.get(id);
   if (by !== undefined) return `No effect: ${board.pieces[by]!.item === 'hot_coal' ? 'patches that touch a Hot Coal stop working' : 'it lies on the sharp side of a Bramble Thorn'}.`;
+  if (placed && info?.chain) {
+    if (does.chains.some(l => l.from === id)) return null;
+    const front = mine.find(a => !a.back), nothing = mine.find(a => a.back && a.to === null);
+    if (nothing) return 'No effect: nothing triggers it. Put gear at its green arrow, or point another chain patch at it.';
+    if (info.chain.does !== 'uses') return 'No effect: point its yellow arrow at a patch that can be triggered, such as a Slingshot, a Firecracker or a Firefly.';
+    return front?.state === 'full' ? `No effect: the ${ITEMS[board.pieces[front.to!]!.item].name} has no room for more patches.` : 'No effect: point its yellow arrow at gear that didn’t trigger it.';
+  }
   // A Raindrop has the reasons of the patch behind it.
   const sewn = placed && info ? info.sewn ?? (info.copies ? copiedBy(board, placed) : undefined) : undefined;
   if (placed && sewn) {
@@ -156,7 +177,7 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
     if (!front || front.to === null) return 'No effect: point its yellow arrow at your gear.';
     if (behind && behind.to === null) return `No effect: it also needs gear at its back, ${behind.back === 'pays' ? 'which pays for it' : 'which triggers it'}.`;
     if (placed.item === 'queen_bee' && wornIn(board.pieces[front.to]!.item) === 'weapon') return 'No effect: a main hand has no cooldown.';
-    if (behind && does.moments.some(m => m.item === placed.item && m.item !== 'queen_bee' && does.cores[m.front]?.placed === front.to && does.cores[m.back]?.placed === behind.to)) return `No effect: another ${ITEMS[placed.item].name} already does this here.`;
+    if (behind && does.moments.some(m => m.item === placed.item && m.item !== 'queen_bee' && does.cores[m.front]?.placed === front.to && (m.back ? does.cores[m.back]?.placed : null) === behind.to)) return `No effect: another ${ITEMS[placed.item].name} already does this here.`;
     if (behind && Object.values(does.cores).some(c => c.placed === behind.to && c.added.some(a => a.pays && a.does !== 'bramble_thorn'))) return `No effect: the ${nameOf(behind.to!)} already has a penalty.`;
     return `No effect on the ${nameOf(front.to)}.`;
   }

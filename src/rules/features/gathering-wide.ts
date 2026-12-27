@@ -13,10 +13,10 @@ import { tileAt } from '../map';
 import { arrivalOn } from '../waterfall';
 import { hedgeOf, OUTSIDE, stageAt, toGrove } from './grove';
 
-/** How many lie beside the start, and how far apart, in tiles. What lies elsewhere is in area-mix.ts. */
-const FIRST = { branch: { most: 15, apart: 2.6 }, stone: { most: 11, apart: 3.4 } } as const;
+/** How many lie beside the start, and how far apart, in tiles. Enough for a few people at once, because things take eight minutes to come back. What lies elsewhere is in area-mix.ts. */
+const FIRST = { branch: { most: 18, apart: 2.6 }, stone: { most: 17, apart: 2.6 } } as const;
 /** And how many more just outside the hedge, no farther from the start than this. */
-const NEAR = { branch: { most: 14, apart: 6 }, stone: { most: 10, apart: 7 } } as const, NEAR_REACH = 60;
+const NEAR = { branch: { most: 20, apart: 5 }, stone: { most: 20, apart: 5 } } as const, NEAR_REACH = 60;
 /** Gem seeds in the forest without a name lie no farther from the start than this, or nobody finds their first ones. */
 const SEEDS_NEAR = 105;
 type Closed = Parameters<typeof open>[1];

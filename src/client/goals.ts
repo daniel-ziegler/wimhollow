@@ -1,6 +1,7 @@
 // The goals as they stand for you, and the big places in the world that each one is about.
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
 import type { GoalsNews } from '../rules/features/goals';
+import { openShrine } from './levels';
 import { bestAxe, cuts, treesOf } from '../rules/chopping';
 import { cropOf, isRipe } from '../rules/crops';
 import type { Thing } from '../rules/things';
@@ -58,21 +59,24 @@ const NAMES: { readonly [I in ItemId]?: readonly [one: string, more: string] } =
 const named = (item: ItemId, count: number) => `${count} ${NAMES[item]?.[count > 1 ? 1 : 0] ?? itemInfo(item).name}`;
 const listed = (words: readonly string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 
+/** Whether the box shows the lights at the top. They are about the bosses of the whole game, so Becca took them out until they are closer to what people do. */
+const LIGHTS = false;
 /** What the longer first trail is about, and what stays afterwards: the light that each of the three bosses holds. */
-function lightsGoal(game: Game, told: GoalsNews): Goal {
+function lightsGoal(game: Game, told: GoalsNews): Goal[] {
+  if (!LIGHTS) return [];
   const { bag } = game, lit = [bag.living_thread || bag.life_pendant, told.won, bag.storm_pearl || bag.lightning_pendant].filter(Boolean).length;
-  return { text: 'Wake the three old lights', done: lit === 3, count: `${lit}/3`, id: 'lights', places: () => [] };
+  return [{ text: 'Wake the three old lights', done: lit === 3, count: `${lit}/3`, id: 'lights', places: () => [] }];
 }
 /** After it: a first piece for one of the two other roles. */
 function rolesGoal(game: Game): Goal[] {
   const { recipes, bag } = FROM_MANTIS.recipes.every(r => game.recipes.has(r)) ? { recipes: FROM_MANTIS.recipes, bag: game.bag } : { recipes: [], bag: game.bag };
-  return recipes.length ? [{ text: `Craft an ${itemInfo(recipes[0]!).name} to protect, or a ${itemInfo(recipes[1]!).name} with a ${itemInfo('life_pendant').name} to heal`, done: Boolean(bag.acorn_shield || (bag.bloom_staff && bag.life_pendant)), id: 'roles', places: () => [] }] : [];
+  return recipes.length ? [{ text: `Craft an ${itemInfo(recipes[0]!).name}, or a ${itemInfo(recipes[1]!).name} and a ${itemInfo('life_pendant').name}`, done: Boolean(bag.acorn_shield || (bag.bloom_staff && bag.life_pendant)), id: 'roles', places: () => [] }] : [];
 }
 /** And then the next of the lights: the Wartlock's, in the Mushroom Hollow, where the puzzle of stacked stones gives what wakes it. */
 function nextLight(game: Game, told: GoalsNews): Goal[] {
   const { land: { map: { wild, boss } }, bag } = game, at = bag.waking_coal ? boss : wild?.hollowAt;
   if (told.won || !at) return [];
-  return [{ text: bag.waking_coal ? 'Wake the crusty one with your Waking Coal, and beat it' : 'Look for the next light in the Mushroom Hollow', done: false, id: 'hollow', places: () => (bag.waking_coal && fightOf(game).boss?.resting === false ? [] : [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }]) }];
+  return [{ text: bag.waking_coal ? 'Wake the crusty one with your Waking Coal, and beat it' : 'Something crusty sleeps in the Mushroom Hollow', done: false, id: 'hollow', places: () => (bag.waking_coal && fightOf(game).boss?.resting === false ? [] : [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }]) }];
 }
 /** What each game was told last, for the map. */
 const TOLD = new WeakMap<Game, GoalsNews>();
@@ -88,10 +92,13 @@ export function whereNext(game: Game): { x: number; z: number } | null {
 /** Where Wim hovers, and how far from its middle. */
 export interface Stop { x: number; z: number; aside: number }
 /** Where Wim should be, or null for beside you, and what it says to whoever comes close. */
-export interface Next { stop: Stop | null; line: WimLineId | null }
-/** On the longer first trail this is what comes next, and elsewhere the closest place of a goal. now: where it is already, so that it doesn't change between two that are as good. */
+export interface Next { stop: Stop | null; line: WimLineId | null; /** It says its line once, wherever you are, and leads you there after a while. */ leads?: true }
+/** On the longer first trail this is what comes next, and elsewhere a shrine while you can level up, or else the closest place of a goal. now: where it is already, so that it doesn't change between two that are as good. */
 export function nextFor(game: Game, now: Stop | null): Next {
   const told = TOLD.get(game), far = (p: { x: number; z: number }) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
+  // On the first trails XP adds up unseen until their end, so this never takes over there.
+  const shrine = openShrine(game, now);
+  if (shrine) return { stop: { x: shrine.x, z: shrine.z, aside: 1.2 }, line: 'shrine', leads: true };
   if (!told) return { stop: null, line: null };
   if (game.intro && told.guide) {
     const { hover, line = null, places } = onIntro(game, told.guide).at(-1)!, at = hover?.(now) ?? null, place = at ? null : places()[0];
@@ -101,8 +108,16 @@ export function nextFor(game: Game, now: Stop | null): Next {
   return place ? { stop: { x: place.x, z: place.z, aside: place.wide / 2 + 0.5 }, line: place.line } : { stop: null, line: null };
 }
 
+/** The group goes along the trail together, but the sword and the boots are your own: whoever has none yet needs that first, wherever the others are. */
+function ownStep({ bag }: Game, group: GuideStep): GuideStep {
+  const steps: readonly GuideStep[] = INTRO_STEPS, at = steps.indexOf(group), wears = (slot: 'weapon' | 'boots') => listItems(bag).some(([item]) => itemInfo(item).wear === slot);
+  if (at <= steps.indexOf('sword') || at > steps.indexOf('mantis')) return group;
+  if (!wears('weapon')) return 'sword';
+  return group === 'mantis' && !wears('boots') ? ((bag.thistle_tuft ?? 0) < TUFTS ? 'imps' : 'boots') : group;
+}
 /** The longer first trail: only what comes next, and before it the one that was just done. The words are loose on purpose, because Becca wants people to find their own way. What a recipe takes stands with the recipe. */
-function onIntro(game: Game, now: GuideStep): Goal[] {
+function onIntro(game: Game, group: GuideStep): Goal[] {
+  const now = ownStep(game, group);
   const things = [...game.land.things.values()], { bag, position, land: { map } } = game, steps: readonly GuideStep[] = INTRO_STEPS, at = steps.indexOf(now);
   const far = (t: { x: number; z: number }) => Math.hypot(t.x - position.x, t.z - position.z);
   const near = (kind: string, wide: number, is: (state: Thing['state'], thing: Thing) => boolean = () => true): Place[] => { const t = things.filter(t => t.kind === kind && is(t.state, t)).sort((a, b) => far(a) - far(b))[0]; return t ? [{ x: t.x, z: t.z, wide, ...STARS }] : []; };
@@ -147,12 +162,14 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
     chest: () => (bag.storage_chest ? { text: 'A nice spot for a chest', places: () => near('workbench', 1.8), line: 'go.put' } : craft('Somewhere to keep things', 'storage_chest')),
     garden3: () => ({ text: 'Farther along the path', places: () => garden('glen'), line: 'go.puzzle' }),
     sword: () => craft('Something sharp', 'thorn_sword'),
-    imps: () => ({ text: 'Something jumpy by the stone path', count: `${Math.min(TUFTS, bag.thistle_tuft ?? 0)}/${TUFTS}`, places: imps, line: 'go.imps' }),
+    imps: () => ({ text: 'Little thistle imps, up ahead', count: `${Math.min(TUFTS, bag.thistle_tuft ?? 0)}/${TUFTS}`, places: imps, line: 'go.imps' }),
     boots: () => craft('Boots, for quick feet', 'leather_boots'),
     mantis: () => { const at = map.mantis; return { text: 'The glow up in the silk', places: () => (at && fightOf(game).boss?.resting !== false ? [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []), line: 'go.mantis' }; },
     sew: () => ({ text: 'A patch, looking for a pocket', places: () => [], line: 'go.sew' }),
   };
-  return [steps[at - 1], now].flatMap(step => { const goal = step && all[step]?.(); return goal ? [{ ...goal, done: step !== now, step }] : []; });
+  // Whoever left a puzzle out on the way hasn't done it.
+  const isLeft = (step?: GuideStep) => step === 'garden2' && things.some(t => t.kind === 'garden' && t.state.board === 'pen' && t.state.solved !== true);
+  return [steps[at - 1], now].flatMap(step => { const goal = step && (step === now || !isLeft(step)) && all[step]?.(); return goal ? [{ ...goal, done: step !== now, step }] : []; });
 }
 
 /** The first thing to make in the world with gear, in the bag itself. The others may have put one down already. */
@@ -164,7 +181,7 @@ function benchGoal(game: Game, done: boolean): Goal {
 
 /** Everyone solves the puzzles together. The weapon and the Wartlock are your own. */
 export function goalsOf(game: Game, told: GoalsNews): Goal[] {
-  if (told.guide) return game.intro ? [lightsGoal(game, told), ...onIntro(game, told.guide)] : onTrail(game, told.guide);
+  if (told.guide) return game.intro ? [...lightsGoal(game, told), ...onIntro(game, told.guide)] : onTrail(game, told.guide);
   const things = [...game.land.things.values()], puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
   /** A boss of the world with gear, from when you have what wakes it, until you have what it drops or the pendant made of it. */
   const boss = (name: BossKind, text: string, key: ItemId, part: ItemId, pendant: ItemId): Goal[] => {
@@ -173,7 +190,7 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
     return [{ text, done, places() { const { boss } = fightOf(game); return boss?.resting && boss.name === name ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; } }];
   };
   // The longer first trail ends with a patch, so whoever has been through it needs nothing of that again, only the light that comes next.
-  if (game.intro) return [lightsGoal(game, told), ...rolesGoal(game), ...nextLight(game, told)];
+  if (game.intro) return [...lightsGoal(game, told), ...rolesGoal(game), ...nextLight(game, told)];
   return [
     {
       text: 'Solve the puzzles', line: 'go.puzzle', done: puzzles.length > 0 && solved === puzzles.length, count: `${solved}/${puzzles.length}`,

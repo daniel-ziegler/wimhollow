@@ -37,6 +37,8 @@ export const MANTIS = {
 } as const;
 /** The first time, on the longer first trail: for one person with their first sword and boots. */
 const GENTLE = { health: 240, hits: 0.55, /** Whoever is beaten and comes back finds her as hurt as she was, but never closer to the end than this. */ keeps: 0.3 } as const;
+/** This close to the middle of a path, in tiles. */
+const ON_PATH = 1.8;
 interface Thread { a: Player; b: Player | null; button: Spot | null; until: number }
 interface Shade extends Spot { of: Player; facing: number; health: number; age: number; swing: number; free: number; foe: Foe }
 
@@ -59,6 +61,8 @@ export class Seamantis extends Boss {
 
   protected readonly key = 'golden_thimble';
   protected get locked() { return this.canWake() ? 'Nothing gets through this silk. A Golden Thimble would wake what’s inside.' : 'She sleeps on. Something sharp would help.'; }
+  /** Her glade lies beside the stone path. Whoever is on it and hasn't hit her isn't part of the fight. */
+  protected override passes(p: Player) { return !this.hitBy.has(p.id) && (this.adventure.land.map.wild?.path(p.x, p.z) ?? 99) < ON_PATH; }
   /** On the longer first trail she is the end of it, so she sleeps until somebody has a sword. */
   protected override canWake() { return !this.gentle || hasReached(this.adventure, 'imps'); }
   protected readonly gift = { item: 'living_thread', makes: 'life_pendant', says: 'Her Living Thread makes a Life Pendant at a workbench.' } as const;

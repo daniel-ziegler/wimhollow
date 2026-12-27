@@ -1,6 +1,6 @@
-// The cloth, the thread and the seams of the patchwork. Nothing on it is only for show: the kind of stitch says what a patch does (WORKS), and the color of
-// thread and cloth says whose gear it helps right now. keyOf() explains that beside it. patchwork.ts draws the arrows, the light and what is gray.
-import { WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../../rules/items';
+// The cloth, the thread and the seams of the patchwork. The color of thread and cloth says whose gear a patch helps right now. The stitch is the same on every patch and means nothing.
+// patchwork.ts draws the arrows, the light and what is gray.
+import type { ItemId, WearSlot } from '../../../rules/items';
 import { cellsOf, FIELD, wornIn, type Cell, type Placed } from '../../../rules/patchwork';
 import { around, SLOT_COLORS } from '../kinds';
 
@@ -10,18 +10,6 @@ export const LINE = '#5d4349';
 const FINE = 2.6;
 /** What a patch helps where it lies: a piece of gear, or the person. Null while it helps nothing, and in the bag. */
 export type Helps = WearSlot | 'you' | null;
-// ---- what stitches and colors mean ----
-type Work = 'stronger' | 'efficacy' | 'faster' | 'wider' | 'twice' | 'health' | 'grudge' | 'guards' | 'link';
-const WORK: { readonly [I in ItemId]?: Work } = {
-  bramble_thorn: 'stronger', grumpy_stone: 'stronger', ladybird: 'stronger', shy_snail: 'stronger', firefly: 'stronger', magpie_nest: 'stronger', sun_button: 'efficacy', sunflower: 'efficacy', beehive: 'efficacy', hot_coal: 'stronger',
-  quick_feather: 'faster', queen_bee: 'faster', dragonfly: 'faster', pocket_watch: 'faster', mosquito: 'health', stag_beetle: 'stronger', lucky_penny: 'stronger', puffcap: 'wider', twin_cherry: 'twice', acorn_rattle: 'grudge', bluebell: 'guards',
-  balm_leaf: 'health', cloth_heart: 'health', quilted_heart: 'health', gem_heart: 'health',
-};
-const workOf = (item: ItemId): Work => WORK[item] ?? 'link';
-const WORKS: Record<Work, string> = {
-  stronger: 'Stronger', efficacy: 'More Efficacy', faster: 'Faster', wider: 'Bigger reach', twice: 'Happens twice',
-  health: 'Health', grudge: 'Grudge', guards: 'Less damage taken', link: 'Passes it on',
-};
 /** What helps the person and no piece of gear is sewn on in gold. */
 const colorOf = (helps: Helps) => (helps === 'you' ? '#d99a1f' : helps ? SLOT_COLORS[helps] : '#a08c68');
 /** Its thread, a bit deeper than the cloth of the gear, so that it shows on cream. */
@@ -71,22 +59,6 @@ const lie = (d: string, fill: string, line: string) => `<path d="${d}" fill="${I
 const flat = (d: string, fill: string, more = '') => `<path class="cloth" d="${d}" fill="${fill}" ${more}/>`;
 const box = (inset: number, round: number, fill: string, more = '') => `<rect x="${inset}" y="${inset}" width="${S - 2 * inset}" height="${S - 2 * inset}" rx="${round}" fill="${fill}" ${more}/>`;
 
-/** The stitches along the edge of a patch, one kind for each thing that patches do. */
-function sewn(work: Work, cells: readonly Cell[], gap: number, round: number, color: string, wide = 2.8): string {
-  const at = (step: number, more = 0) => along(cells, gap + more, round, step), line = (more = 0) => around(cells, Q, gap + more, round);
-  switch (work) {
-    case 'stronger': { const p = at(5.4); return thread(`M${p.slice(0, p.length - p.length % 2).map(([x, y, nx, ny], i) => { const s = i % 2 ? 3.4 : -3.4; return `${n1(x + nx * s)} ${n1(y + ny * s)}`; }).join('L')}Z`, color, wide); }
-    // Small suns.
-    case 'efficacy': return thread(at(13).map(([x, y]) => [0, 1, 2].map(i => { const a = i / 3 * Math.PI, dx = Math.cos(a) * 4.4, dy = Math.sin(a) * 4.4; return `M${n1(x - dx)} ${n1(y - dy)}L${n1(x + dx)} ${n1(y + dy)}`; }).join('')).join(''), color, wide * 0.8);
-    case 'faster': return thread(ticks(at(7.6), 3.2, 3.2, 3), color, wide);
-    case 'wider': return thread(`${line(2.6)}${ticks(at(9.6, 2.6), 6.6, 0)}`, color, wide);
-    case 'twice': return thread(`${line(-3)}${line(3.4)}`, color, wide, '7 5');
-    case 'health': return thread(at(11.4).map(([x, y]) => `M${n1(x - 3.4)} ${n1(y)}h6.8M${n1(x)} ${n1(y - 3.4)}v6.8`).join(''), color, wide);
-    case 'grudge': return thread(at(9.4).map(([x, y]) => `M${n1(x)} ${n1(y)}h.01`).join(''), color, 6);
-    case 'guards': return thread(at(12).map(([x, y, nx, ny]) => `M${n1(x + ny * 4 + nx * 2.6)} ${n1(y - nx * 4 + ny * 2.6)}L${n1(x - nx * 2.8)} ${n1(y - ny * 2.8)}L${n1(x - ny * 4 + nx * 2.6)} ${n1(y + nx * 4 + ny * 2.6)}`).join(''), color, wide);
-    case 'link': return at(10).map(([x, y, nx, ny]) => `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="4.9" ry="2.9" fill="none" stroke="${color}" stroke-width="${wide * 0.8}" transform="rotate(${n1(Math.atan2(nx, -ny) * 180 / Math.PI)} ${n1(x)} ${n1(y)})"/>`).join('');
-  }
-}
 const roundBox = (i: number, r: number) => `M${i + r} ${i}H${S - i - r}Q${S - i} ${i} ${S - i} ${i + r}V${S - i - r}Q${S - i} ${S - i} ${S - i - r} ${S - i}H${i + r}Q${i} ${S - i} ${i} ${S - i - r}V${i + r}Q${i} ${i} ${i + r} ${i}Z`;
 
 // ---- woven cloth ----
@@ -158,7 +130,7 @@ export const appears = (cells: readonly Cell[]) => `${[14, 6].map(wide => `<path
 export function back(item: ItemId, cells: readonly Cell[], helps: Helps = null): string {
   const slot = wornIn(item);
   if (slot) return badge(cells, SLOT_COLORS[slot]);
-  return `${lie(around(cells, Q, 4, 13), '#fff3da', LINE)}${flat(around(cells, Q, 5.5, 11.5), clothFor(helps))}${sewn(workOf(item), cells, 11, 9, threadOf(helps), 3.2)}`;
+  return `${lie(around(cells, Q, 4, 13), '#fff3da', LINE)}${flat(around(cells, Q, 5.5, 11.5), clothFor(helps))}${thread(around(cells, Q, 11, 9), threadOf(helps), 3.2, '8 6.5')}`;
 }
 /** Where a patch is attached, its cloth and that of the piece beside it become one. Drawn around the middle of the seam, from left to right. from, to: the slot of each, if it is gear. */
 export function seam(helps: Helps, from: WearSlot | null, to: WearSlot | null): string {
@@ -171,12 +143,4 @@ export function seam(helps: Helps, from: WearSlot | null, to: WearSlot | null): 
   const at = [-19.5, -13.5, 13.5, 19.5], color = gear ? dark(SLOT_COLORS[gear], 0.24) : threadOf(helps), d = at.map(y => `M-7.5 ${n1(y - 1.3)}L7.5 ${n1(y + 1.3)}`).join('');
   return `${side(-1, from)}${side(1, to)}<path d="M0 ${-neck + 1}V${neck - 1}" stroke="${INK}" stroke-opacity=".4" stroke-width="2.2"/><path d="M-2 ${-neck + 2}V${neck - 2}" stroke="#fff" stroke-opacity=".5" stroke-width="1.4"/>`
     + `${at.flatMap(y => [-8, 8].map(x => `<circle cx="${x}" cy="${n1(y + x * 0.17)}" r="2.5" fill="${INK}" opacity=".45"/>`)).join('')}${thread(d, color, 4)}<path d="${d}" fill="none" stroke="${light(color, 0.45)}" stroke-width="1.2" stroke-linecap="round" transform="translate(0 -.9)"/>`;
-}
-
-/** What the thread says, for a card beside the board. */
-export function keyOf(): string {
-  const strip = (work: Work, color: string) => { const id = `<svg viewBox="0 6 64 20" aria-hidden="true"><svg x="0" y="0" width="64" height="64" viewBox="0 0 64 64">${sewn(work, [[-1, 0], [0, 0], [1, 0]], 16, 4, color, 3.4)}</svg></svg>`; return id; };
-  const stitches = (Object.keys(WORKS) as Work[]).map(work => `<span>${strip(work, '#6b4a34')}${WORKS[work]}</span>`).join('');
-  const colors = `<h3>Color: what it helps</h3><p class="colors">${WEAR_SLOTS.map(slot => `<span><i style="background:${SLOT_COLORS[slot]}"></i>${WEAR[slot]}</span>`).join('')}<span><i style="background:${colorOf('you')}"></i>You</span></p>`;
-  return `<section class="stitch-key"><div><h3>Stitch: what it does</h3><p>${stitches}</p>${colors}</div></section>`;
 }

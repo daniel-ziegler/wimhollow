@@ -2,6 +2,9 @@
 #bag .tabs.four { gap: calc(14 * var(--p)); }
 #bag .tabs.four button { width: calc(218 * var(--p)); }
 #bag .tabs.four [data-page=board] { width: calc(258 * var(--p)); }
+/* The key that opens it, on the corner of its tab. */
+#hud #bag .tabs kbd { position: absolute; left: calc(-14 * var(--p)); bottom: calc(-10 * var(--p)); min-width: 1.25rem; height: 1.25rem; padding: 0 .2rem; font-size: .78rem; line-height: 1; }
+@media (pointer: coarse) { #hud #bag .tabs kbd { display: none; } }
 /* Cloth and thread around the patchwork: what is behind it, the pieces beside it and the seams of the cards. */
 #bag .lining.has-board { --sewn: #c9ad7a; --sewn2: #cfc4f5; --scrap: #4f4a80; --scrap-lit: #666099; --t3: #e9e2ff; background: #37315a; }
 #bag .has-board .page { display: block; padding: calc(124 * var(--p)) calc(40 * var(--p)) calc(28 * var(--p)); }
@@ -93,20 +96,11 @@
 .patchwork .sum li.linked { background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
 .patchwork .sum .moves { border-radius: .4rem; background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
 
-/* What stitches and colors mean. */
-.patchwork .stitch-key { order: -1; }
-.patchwork .stitch-key h3:not(:first-child) { margin-top: .6rem; }
-.patchwork .stitch-key p { gap: .3rem .9rem; }
-.patchwork .stitch-key span { display: inline-flex; align-items: center; gap: .35rem; }
-.patchwork .stitch-key svg { width: 3.2rem; height: 1rem; overflow: hidden; }
-.patchwork .stitch-key .colors i { width: .95rem; height: .95rem; border: 2px solid var(--ink); border-radius: 50%; }
-
 #piece { position: fixed; z-index: 31; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); pointer-events: none; }
 #piece text { font: 800 15px Nunito, ui-rounded, system-ui, sans-serif; fill: #1d1830; text-anchor: middle; }
 #piece[hidden] { display: none; }
 
 @container pane (max-aspect-ratio: 6/5) {
-  .patchwork .stitch-key { order: 1; }
   #bag .tabs.four { left: calc(26 * var(--p)); gap: calc(5 * var(--p)); }
   #bag .tabs.four button { width: calc(150 * var(--p)); font-size: max(30 * var(--p), .88rem); }
   #bag .tabs.four [data-page=board] { width: calc(190 * var(--p)); }
@@ -134,21 +128,19 @@
 }
 
 /* Arrows in words: bonus, penalty, and what triggers a patch. In tooltips too. */
-.between-try .marks, .between-key { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
-.between-try .marks span, .between-key span { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; }
+.between-try .marks { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
+.between-try .marks span { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; }
 /* The arrows as on the board: yellow for a bonus, red for a penalty, and teal, pointing back at the patch, for a trigger. */
-:is(.marks, .between-key, .row) i { display: inline-block; flex: none; border: .42rem solid transparent; }
-:is(.marks, .between-key, .row) i.gains { border-left: .7rem solid #ffc93d; border-right: 0; }
-:is(.marks, .between-key, .row) i.pays { border-left: .7rem solid #e5322d; border-right: 0; }
-:is(.marks, .between-key, .row) i.sets { border-right: .7rem solid #4fc4b0; border-left: 0; }
+:is(.marks, .row) i { display: inline-block; flex: none; border: .42rem solid transparent; }
+:is(.marks, .row) i.gains { border-left: .7rem solid #ffc93d; border-right: 0; }
+:is(.marks, .row) i.pays { border-left: .7rem solid #e5322d; border-right: 0; }
+:is(.marks, .row) i.sets { border-right: .7rem solid #4fc4b0; border-left: 0; }
 #hud .row { display: flex; align-items: flex-start; gap: .45rem; margin: .3rem 0 0; text-align: left; }
 #hud .row i { margin-top: .22rem; filter: drop-shadow(0 0 .5px #1d1830) drop-shadow(0 0 .5px #1d1830); }
 #hud .tip-text .row.pays { color: #c2261f; }
 #hud .tip-text .none { color: #7a5130; }
 #hud .tip-text .stats small { font-weight: 700; }
 #hud .worse { color: #c2261f; }
-/* The numbers of the gear come before what the stitches mean. */
-.patchwork .sum .stitch-key:not(:has(.between-key)) { order: 1; }
 /* What a patch reaches: faint always, clear while it is pointed at. */
 .patchwork .area { opacity: .4; pointer-events: none; transition: opacity .12s; fill-opacity: .14; stroke-width: 2.5; stroke-dasharray: 7 6; }
 .patchwork .area.quiet { opacity: 0; }

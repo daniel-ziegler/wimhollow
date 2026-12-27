@@ -29,7 +29,7 @@ import type { Look, Pin, View } from './view/view';
 
 /** In tiles: how far the button floats over the top of a thing, and how close an angry or a peaceful enemy makes a click a blow. */
 const OVER = 0.25, FIGHTING = 5, IN_REACH = 1.8;
-/** In tiles: with an angry enemy this close, a click on something to gather is still a blow. In milliseconds: also for a moment after the last one fell, because people go on clicking. */
+/** In tiles: with an angry enemy this close, a click on something to gather is a blow too, and never walks there. In milliseconds: also for a moment after the last one fell, because people go on clicking. */
 const IN_A_FIGHT = 8, CALMS = 700;
 
 /** Characters and places that a test link's empty land can't have, so it doesn't spend time on them. */
@@ -145,9 +145,9 @@ export class Adventuring implements App {
     if (this.offer) this.target = null;
     if (this.inFight(now)) this.fought = now;
     if (!online || this.still) this.errand.stop();
-    // What the mouse was put on comes before whatever is near. In a fight the mouse is for aiming.
-    const pointed = online && !this.fighting(now) ? this.pointed(true) : null;
-    if (pointed && useWord(pointed)) { this.target = pointed; this.offer = null; }
+    // What the mouse was put on comes before whatever is near. In a fight the mouse is for aiming, so only what is in reach counts.
+    const pointed = online ? this.pointed(true) : null;
+    if (pointed && useWord(pointed) && (!this.fighting(now) || this.reaches(pointed))) { this.target = pointed; this.offer = null; }
     this.offer?.sign?.classList.add('now');
     this.mark(elapsed);
     const near: Near = (x, z, radius) => this.view.near(x, z, radius, this.game.me?.shown);
@@ -192,6 +192,7 @@ export class Adventuring implements App {
     const thing = target?.side === 'item' ? this.game.land.things.get(target.id) : undefined;
     return thing && gathers(thing) ? thing : null;
   }
+  private reaches(thing: Thing) { return farFrom(thing, this.game.position) <= USE_REACH; }
   private inFight(now: number): boolean {
     const { x, z } = this.game.position, fight = fightOf(this.game), near = fight.nearest(x, z, IN_A_FIGHT, true);
     return near !== null && !(near === fight.boss && fight.boss.resting) || fight.busy(this.game.you, now) && fight.nearest(x, z, IN_REACH) !== null;
@@ -226,7 +227,9 @@ export class Adventuring implements App {
     if (this.aimed) return 'tap';
     const under = wand.out ? null : this.links.under(false), goal = this.toGather(under), fighting = this.fighting(performance.now()), near = this.usable(x, z);
     if (goal && !fighting && !this.still) { this.errand.begin(goal); return 'done'; }
-    // A click on an enemy, or in a fight, is a blow, also when something to gather lies right there.
+    // A click on an enemy, or in a fight, is a blow. In a fight it also takes what lies there in reach, so neither is lost.
+    const take = goal ?? (under?.side === 'foe' ? null : near);
+    if (take && fighting && !this.still && !wand.out && gathers(take) && useWord(take) && this.reaches(take)) this.links.send({ t: 'use', id: take.id });
     if (near && under?.side !== 'foe' && !(fighting && gathers(near))) return 'tap';
     return this.screens.some(([, screen]) => screen.press?.(x, z) ?? false) ? 'done' : 'tap';
   }

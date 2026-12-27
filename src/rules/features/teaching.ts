@@ -1,13 +1,13 @@
 // What a solved puzzle brings in a world with gear: one recipe for the whole group, and sometimes an item that wakes a boss for each person.
 // Which recipes come first and what else there is stands in rules/teaches.ts.
 import type { Adventure } from '../adventure';
-import { isRecipeId, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
+import { isRecipeId, itemInfo, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
 import { isPatch } from '../patchwork';
 import { COMES_WITH, FIRST, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, TEACHES, WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { isPathOpen } from './ending';
 import type { Feature } from './feature';
-import { isIntro } from './guide-steps';
+import { guideStep, hasReached, isIntro } from './guide-steps';
 import { isCairnPlace, placeOfGarden, puzzlesAt } from './puzzle-places';
 
 const PARTS = (Object.entries(FROM_PARTS) as [ItemId, readonly RecipeId[]][]).flatMap(([part, recipes]) => recipes.map(recipe => [part, recipe] as const));
@@ -22,10 +22,12 @@ const puzzlesIn = (adventure: Adventure): string[] => [
   ...adventure.thingsOf('cairns').flatMap(({ state }) => puzzlesAt(isCairnPlace(state.place) ? state.place : 'cairns1')),
 ];
 
+/** On the longer first trail, what wakes the Seamantis comes only when she is next: once the group has got to her and you have your boots. Before that it would send people to her too early. */
+const isEarly = (adventure: Adventure, player: Player) => isIntro(adventure) && guideStep(adventure) !== 'sew' && !(hasReached(adventure, 'mantis') && listItems(adventure.bag(player)).some(([item]) => itemInfo(item).wear === 'boots'));
 /** Gives someone every boss item of the solved puzzles that they don't have. Nobody can lose one, so this happens once for each. */
 function handOut(adventure: Adventure, player: Player) {
   for (const [puzzle, { gives }] of Object.entries(ownOf(adventure))) {
-    if (!gives || !isTaught(adventure, puzzle) || adventure.bag(player)[gives]) continue;
+    if (!gives || !isTaught(adventure, puzzle) || adventure.bag(player)[gives] || isEarly(adventure, player)) continue;
     adventure.give(player, { [gives]: 1 });
     adventure.news('bag', { got: gives }, player);
   }
@@ -112,6 +114,8 @@ export const teaching: Feature = {
     for (const [first, others] of Object.entries(COMES_WITH) as [RecipeId, readonly RecipeId[]][]) if (adventure.knows(first)) for (const other of others) if (!adventure.knows(other)) adventure.learn(other);
     // A test link says itself which recipes people know.
     if (adventure.land.map.empty) return;
+    // What was too early when its puzzle was solved.
+    if (adventure.intro && hasReached(adventure, 'mantis')) for (const player of adventure.players.values()) handOut(adventure, player);
     if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); teachSolved(adventure); }
     if (!caughtUp.has(adventure)) catchUp(adventure);
     if (!sews(adventure) && [...adventure.players.values()].some(p => adventure.bag(p).needle)) startSewing(adventure);

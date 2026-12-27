@@ -26,7 +26,7 @@ import { BORROW } from '../../rules/features/buckle';
 import { BALM, SICKLE, STAFF, WAVES_OF_LIGHT } from '../../rules/features/healing';
 import { MOMENT } from '../../rules/features/between';
 import { KEEN } from '../../rules/features/keen';
-import { PIECES, PRICE, REACH, roomOf, SWARM, type Change } from '../../rules/patchwork';
+import { CHAIN, PIECES, PRICE, REACH, roomOf, SWARM, type Change } from '../../rules/patchwork';
 import { BETTER as WOOD_FINDS, AXES } from '../../rules/chopping';
 import { BETTER as ROCK_FINDS, PICKS } from '../../rules/mining';
 import { GUARD } from '../../rules/features/shield';
@@ -38,7 +38,7 @@ export interface TipText { is?: string; about?: string; does: readonly string[] 
 
 const pockets = (n: number) => (n ? `${n} ${n === 1 ? 'pocket' : 'pockets'}` : 'no pocket');
 const patch = (is: string) => (item: ItemId, about: string, ...does: string[]): TipText => ({ is: `${is} · ${pockets(roomOf(item))}`, about, does });
-const charm = patch('Charm'), bug = patch('Bug'), area = patch('Area'), joins = patch('Connector');
+const charm = patch('Charm'), starter = patch('Chain starter'), chained = patch('Chain'), bug = patch('Bug'), area = patch('Area'), joins = patch('Connector');
 const signed = (n: number) => `${n > 0 ? '+' : '−'}${percent(Math.abs(n))}`, BOTH = 'damage and healing';
 /** What one patch changes, from the rules. */
 const sewn = (item: ItemId): Partial<{ pull: Change; free: Change; push: Change; spread: number; near: number; least: number; change: Change }> => (PIECES[item]!.sewn ?? {}) as object;
@@ -56,6 +56,7 @@ const drops = (kind: ImpKind, where = ''): TipText => from(`From ${IMP_KINDS[kin
 /** What a charm changes, with one of whatever it counts beside it: "+20%". */
 const by = (item: ItemId, what: 'stronger' | 'quicker' | 'bigger') => { const much = (PIECES[item]!.change!({ empty: 1, charms: 1 }) as Change)[what] ?? 0; return `${much < 0 ? '−' : '+'}${percent(Math.abs(much))}`; };
 
+const starts = (when: string) => row('sets', when, 'triggers the patch in front'), once = (ms: number) => aside(`At most once every ${seconds(ms)}.`), REST = 'the rest of the chain gets';
 const keen = (item: ItemId) => PIECES[item]!.change!({ empty: 0, charms: 0 }) as Change;
 const GRUDGES = (PIECES.acorn_rattle!.change!({ empty: 0, charms: 0 }) as Change).grudge!;
 
@@ -77,6 +78,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   bramble_thorn: 'The most damage for one pocket, if its left side stays empty.', quick_feather: 'Making your favorite gear faster at the cost of another piece.', puffcap: 'Hitting or healing more at once.', twin_cherry: 'Pendants and other strong single uses.', grumpy_stone: 'Heavy hits that don’t need to be fast.', magpie_nest: 'Patchworks full of patches.',
   ladybird: 'A small bonus for two pieces, with no penalty.', shy_snail: 'Patchworks with empty pockets.', queen_bee: 'Using long cooldowns more often.', firefly: 'Using your gear in turns.', balm_leaf: 'Healing without a healing weapon.',
   acorn_rattle: 'Tanks. Turned over, for healers and fighters whom enemies should leave alone.', bluebell: 'Tanks and anyone who fights close to friends.', beehive: 'Patchworks with several bugs.', sun_button: 'Making everything that one piece of gear or one patch does stronger, with no penalty.', sunflower: 'Gear and strong patches close together.', hot_coal: 'Several pieces of gear close together.',
+  woodpecker: 'Starting chains with fast weapons.', crow_feather: 'Starting chains in fights with many small enemies.', hedgehog: 'Tanks who start chains.', slingshot: 'Using your pendant or off-hand without pressing a button.', firecracker: 'Enemies all around you.', echo_shell: 'Chains with weapons that hit hard.', domino: 'Setting off several patches at once.', snowball: 'Long chains, near their start.', jam_jar: 'Chains that begin often, for one strong burst.',
   mosquito: 'Staying alive while you attack.', stag_beetle: 'Finishing big enemies and bosses sooner.', lucky_penny: 'Heavy hits.', dragonfly: 'Making two pieces of gear faster, with no penalty.', pocket_watch: 'Using your off-hand, boots and pendant more often.',
   cloth_heart: 'Surviving more hits.', quilted_heart: 'Surviving more hits.', gem_heart: 'Surviving more hits.',
   planter: 'Growing a single plant.', garden_plot: 'Growing a lot with less watering.', cooking_fire: 'Turning crops into food that heals more.', stone_wall: 'A yard that keeps the night out.', lantern: 'A yard that keeps the night out.', chopping_table: 'Star berry salads, without a fire.', pail: 'Faster harvests.', pick_stone: 'Your first pickaxe.', pick_amber: 'Faster mining.', pick_silver: 'The fastest mining, and rare gems.', axe_stone: 'Your first axe.', axe_amber: 'Purple wood.', axe_silver: 'Birch wood from the Birch Grove.',
@@ -134,6 +136,16 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   sunflower: charm('sunflower', '', row('gains', 'Gear and patches that touch it', `${signed(sunny.efficacy)} Efficacy`)),
   beehive: area('beehive', '', row('gains', `Bugs within ${REACH} squares`, `${signed(SWARM)} Efficacy`)),
   hot_coal: area('hot_coal', '', row('gains', `Gear within ${REACH} squares`, `${signed(sewn('hot_coal').change!.stronger!)} ${BOTH}`), row('pays', 'Patches that touch it', 'stop working')),
+  // What starts a chain, and what is in one.
+  woodpecker: starter('woodpecker', '', starts(`Every ${CHAIN.hits}th hit of your main hand`)),
+  crow_feather: starter('crow_feather', '', starts('When an enemy that you hit is defeated')),
+  hedgehog: starter('hedgehog', '', starts('When you get hurt'), once(CHAIN.rests.hurt)),
+  slingshot: chained('slingshot', '', onTrigger('uses the gear in front for free. Patches with that gear at their back go on.'), once(CHAIN.rests.uses)),
+  firecracker: chained('firecracker', '', onTrigger(`${CHAIN.burst.damage} damage to enemies within ${CHAIN.burst.reach} tiles, with the element of your pendant. Then it triggers the patch in front.`), once(CHAIN.rests.bursts)),
+  echo_shell: chained('echo_shell', '', onTrigger(`repeats the last hit of your main hand for ${percent(CHAIN.echo.part)} damage. Then it triggers the patch in front.`), once(CHAIN.rests.echoes)),
+  domino: chained('domino', '', onTrigger('triggers the patch at each of its 4 arrows')),
+  snowball: chained('snowball', '', onTrigger(`triggers the patch in front, and ${REST} ${signed(CHAIN.grows)} Efficacy`)),
+  jam_jar: chained('jam_jar', '', onTrigger(`keeps it. Every ${CHAIN.jar}rd one triggers the patch in front, and ${REST} ${signed(CHAIN.stored)} Efficacy.`)),
   mosquito: bug('mosquito', '', row('gains', 'Main hand in front', `+${percent(keen('mosquito').steals!)} Life Steal`)),
   stag_beetle: bug('stag_beetle', '', row('gains', 'Main hand in front', `+${percent(keen('stag_beetle').finishes!)} damage to enemies below ${percent(KEEN.low)} health`)),
   lucky_penny: charm('lucky_penny', '', row('gains', 'Main hand in front', `${percent(keen('lucky_penny').crits!)} chance of a Critical Hit`)),
@@ -142,7 +154,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   cloth_heart: heart('cloth_heart'), quilted_heart: heart('quilted_heart'), gem_heart: heart('gem_heart'),
   // Bosses
   golden_thimble: opens('the Seamantis', 'Your map shows where she is once you have found her.'), waking_coal: opens('the Wartlock', 'Your map shows where it is once you have found it.'), sky_bell: opens('the Bellwether', 'Your map shows where it is once you have found it.'),
-  needle: { is: 'Tool', does: ['Sews patches onto your patchwork, a magic cloth that copies what you wear. Open it in your bag.', 'You keep it.'] },
+  needle: { is: 'Tool', does: ['Sews patches onto your patchwork, a magic cloth that copies what you wear. Open it in your bag, or press P.', 'You keep it.'] },
   living_thread: partOf('the Seamantis'), ember: partOf('the Wartlock'), storm_pearl: partOf('the Bellwether'),
   // Tools
   chest_key: { is: 'Key', does: ['Opens the chest in the Mushroom Hollow.'] },
