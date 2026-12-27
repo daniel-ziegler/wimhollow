@@ -31,6 +31,8 @@ const PACE = {
   patience: 45_000, joins: 4,
   /** On the way there it gets at most this far ahead of you, in tiles, so that you still see it. Then it waits right there until you are this close again. The same on an upright screen. */
   leash: 5, follows: 3.2, leashNarrow: 3.4, followsNarrow: 2.2,
+  /** So much farther it may go to a spot where no treetop hides it, in tiles. Where there is none, it goes on under them after so many seconds. */
+  gap: 2, hidden: 2,
   /** How stiffly it follows, and how fast it flies at most, in tiles a second. */
   pull: 4.2, fastest: 13,
   /** On its way to a place it goes for a spot this far along the way, in tiles, which makes it a little faster than you walk. Closer than `lands` it goes straight there. */
@@ -70,7 +72,7 @@ export class Companion {
   private spoke: WimLineId | null = null; private spokeAt = -Infinity;
   private route: Route | null = null; private along = 0;
   /** The step of the way where it waits for you to follow, and which steps it would be seen at. */
-  private goal = 0; private readonly clearest = new Map<number, boolean>();
+  private goal = 0; private stuck = 0; private readonly clearest = new Map<number, boolean>();
   private heading = 0; private last = { x: 0, z: 0 };
 
   constructor(private readonly game: Game) {}
@@ -196,9 +198,11 @@ export class Companion {
    */
   private lead(me: Spot, stop: Stop, narrow: boolean, dt: number): Spot {
     const { at } = this, to = this.by(stop), leash = narrow ? PACE.leashNarrow : PACE.leash;
-    // Whoever is there already, or closer to it than Wim, needs no waiting for.
-    const isPast = apart(me, stop) < apart(at, stop) || apart(me, stop) - stop.aside < PACE.joins;
-    if (apart(at, to) < PACE.lands && (isPast || apart(to, me) < leash)) { this.route = null; return to; }
+    // Whoever is nearly there needs no waiting for.
+    const isThere = apart(me, stop) - stop.aside < PACE.joins;
+    if (apart(at, to) < PACE.lands && (isThere || apart(to, me) < leash)) { this.route = null; return to; }
+    // You went ahead another way, so it catches up and leads on from there.
+    if (apart(at, me) > leash + PACE.gap + 2 && apart(me, stop) < apart(at, stop) - 2) { this.route = null; return this.beside(me); }
     if (!this.route || apart(this.route.to, to) > 0.5) { this.route = new Route(this.game.land, at, to); this.along = this.goal = 0; this.clearest.clear(); }
     const { route } = this;
     if (!route.found) { route.search(Math.max(1.5, Math.min(6, dt * 80))); if (!route.found) return this.beside(me); }
@@ -207,13 +211,22 @@ export class Companion {
     steps.forEach((s, i) => { const far = apart(s, at); if (far < best - 0.01) { best = far; this.along = i; } });
     // It has lost the way, so it looks for another.
     if (best > PACE.strays) { this.route = null; return at; }
-    if (isPast) this.goal = steps.length - 1;
-    else if (this.goal === 0 || apart(at, me) < (narrow ? PACE.followsNarrow : PACE.follows)) {
-      for (let i = Math.max(this.goal, this.along) + 1; i < steps.length; i++) {
-        // Where all of the way near you is under trees, it goes on to the first gap.
-        if (this.goal > this.along && apart(steps[i]!, me) > leash) break;
-        if (this.isClear(i)) this.goal = i;
+    // How far along the way you are yourself, if you are on it.
+    let mine = -1, off: number = PACE.strays;
+    steps.forEach((s, i) => { const far = apart(s, me); if (far < off) { off = far; mine = i; } });
+    if (isThere) this.goal = steps.length - 1;
+    else if (this.goal === 0 || mine > this.along || apart(at, me) < (narrow ? PACE.followsNarrow : PACE.follows)) {
+      const from = Math.max(this.goal, this.along, mine);
+      let clear = -1, near = -1;
+      for (let i = from + 1; i < steps.length; i++) {
+        const far = apart(steps[i]!, me);
+        if (far > leash + PACE.gap) break;
+        if (far <= leash) near = i;
+        if ((far <= leash || clear < 0) && this.isClear(i)) { clear = i; if (far > leash) break; }
       }
+      // Where all of the way ahead is under trees, it waits a moment beside you and then goes on anyway.
+      this.stuck = clear < 0 && this.along >= from - 1 ? this.stuck + dt : 0;
+      if (clear >= 0) this.goal = clear; else if (near >= 0 && this.stuck > PACE.hidden) this.goal = near;
     }
     let i = this.along;
     for (let far = 0; far < PACE.ahead && i < this.goal; i++) far += apart(steps[i + 1]!, steps[i]!);

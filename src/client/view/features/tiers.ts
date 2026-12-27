@@ -39,6 +39,7 @@ const GLEAM = tuned('storm_staff', 'Glint of the staff', { hits: 0.55, winds: 0.
 /** The ray of the Silver Staff is made of whatever is in it: jagged like a bolt where that jumps, and otherwise straight as light. */
 const SILVER = [DAWN.body, DAWN.light, DAWN.edge].map(c => `#${c.toString(16)}`) as unknown as readonly [string, string, string];
 const jumpy = (element: Any | null) => mixOf('storm_staff', element, null).item.sorts.some(s => s.jumps > 0.5);
+const JABS = tuned('storm_staff', 'Jab, without a pendant', { wide: 0.2, flash: 1.6 }, { wide: ['Width of the tear in the air', 0, 0.6], flash: ['Flash at the point', 0, 4] });
 /** What its glints shine in. */
 const glintIn = (element: Any | null) => (element ? LOOK[element].bright : DAWN.edge);
 const rayOf = (element: Any | null) => ({ ...BOLT, ...(!jumpy(element) && { jagged: 0, forks: 0 }), colors: element ? [LOOK[element].deep, LOOK[element].bright, LOOK[element].core] as const : SILVER });
@@ -121,9 +122,9 @@ function live(game: Game): Scene {
     const paint = new THREE.MeshBasicMaterial({ color: glintIn(element), transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide }), mesh = new THREE.Mesh(glint, paint);
     mesh.renderOrder = 6; mesh.visible = false; group.add(mesh); flashes.push({ mesh, paint, at, size, follow });
   };
-  /** The light that gathers on the crystal of someone's Silver Staff. much: from 0 to 1. */
-  const gather = (person: Person, much: number, now: number) => {
-    const { mesh, paint } = glintOf(person.id), at = onBlade(person.shown, person.pose!, 0.62, spot);
+  /** The light that gathers on the crystal of someone's Silver Staff, or at the point of its back end. much: from 0 to 1. */
+  const gather = (person: Person, much: number, now: number, end: 1 | -1 = 1) => {
+    const { mesh, paint } = glintOf(person.id), at = onBlade(person.shown, person.pose!, end > 0 ? 0.62 : -0.95, spot);
     paint.color.set(glintIn(elementIn(person.id))); mesh.visible = true; mesh.position.set(at.x, at.y, at.z); mesh.quaternion.copy(FACING); mesh.rotateZ(now / 260); mesh.scale.setScalar(Math.max(0.01, GLEAM.winds * (0.25 + 0.75 * much) * (1 + 0.12 * Math.sin(now / 45)))); paint.opacity = GLEAM.strong * Math.min(1, 0.2 + much);
   };
   /** A spark at an end of someone's staff: 1 for the crystal, and -1 for the back end. */
@@ -166,6 +167,14 @@ function live(game: Game): Scene {
           storm.chain(element, backOfStaff(by, dir, x, z), ends, rayOf(element));
           fight.note({ t: power ? 'blast' : 'bolt', by, x: first![0], z: first![1], dir, n: power ? Math.round(power * 10) : hits ? path.length : 0 }); break;
         }
+        case 'jab': {
+          // The air tears along its whole way, and light flashes off the point.
+          const { dir, far, power, hits } = news, at = (on: number) => new THREE.Vector3(x + Math.sin(dir) * on, 0.55, z + Math.cos(dir) * on);
+          fight.charging.delete(by);
+          airOf(game).stab(at(0.5), at(far), JABS.wide * (1 + 0.8 * power), tintOf('storm_staff', null), now);
+          flashAt(() => at(far - 0.15), JABS.flash * (1 + 0.8 * power), null, now);
+          fight.note({ t: 'jab', by, x: x + Math.sin(dir) * far, z: z + Math.cos(dir) * far, dir, n: hits ? 1 + Math.round(power * 10) : 0 }); break;
+        }
         case 'charge': if (by !== game.you) { if (news.on) fight.charging.set(by, now); else fight.charging.delete(by); } break;
         case 'wave': {
           const { dir, element, nth } = news;
@@ -185,17 +194,17 @@ function live(game: Game): Scene {
       // Light flashes off the Silver Staff where it strikes. With lightning in it, sparks fly off both its ends while it whirls.
       for (const [who, s] of fight.swings) {
         const ms = (now - s.at) * s.quick, person = game.people.get(who);
-        if (s.weapon !== 'storm_staff' || s.move > 4 || !person?.pose) continue;
+        if (s.weapon !== 'storm_staff' || s.move > 5 || !person?.pose) continue;
         // Each blow flashes where it strikes, which is the back end in the second half of the twirl.
         const since = ms - moveIn('storm_staff', s.move).contact, end = s.move === 3 ? -1 : 1, sparks = jumpy(elementIn(who));
         if (!sparks) {
-          if (since >= 0 && since < 110 && !struck.has(s)) { struck.add(s); flashAt(() => { const { x, y, z } = onBlade(person.shown, person.pose!, end * 0.8, spot); return { x, y, z }; }, s.move === 4 ? 1.7 : 1, elementIn(who), now); }
+          if (since >= 0 && since < 110 && !struck.has(s)) { struck.add(s); flashAt(() => { const { x, y, z } = onBlade(person.shown, person.pose!, end * 0.8, spot); return { x, y, z }; }, s.move === 5 ? 2.1 : s.move === 4 ? 1.2 : 1, elementIn(who), now); }
           const wound = s.move ? windingUp(s.move, ms) : 0; if (wound) gather(person, wound, now);
           continue;
         }
         if (since >= 0 && since < 110) {
-          storm.gleam(onBlade(person.shown, person.pose, end * 0.75, spot), (s.move === 4 ? 1.9 : 1.3) * (1 - since / 110));
-          if (!struck.has(s)) { struck.add(s); for (let i = s.move === 4 ? 7 : 4; i; i--) sparkAt(person, end, 0.85, 1.4); }
+          storm.gleam(onBlade(person.shown, person.pose, end * 0.75, spot), (s.move === 5 ? 2.1 : 1.3) * (1 - since / 110));
+          if (!struck.has(s)) { struck.add(s); for (let i = s.move === 5 ? 9 : 4; i; i--) sparkAt(person, end, 0.85, 1.4); }
         }
         if (!s.move) continue;
         // They gather in the crystal while it whirls and winds up for the last slice, faster and bigger until it lets go.
@@ -219,8 +228,9 @@ function live(game: Game): Scene {
           continue;
         }
         if (person.holds !== 'storm_staff' || !person.pose) continue;
-        const level = jumpsOf(much), had = levels.get(who); if (had?.since !== since) levels.set(who, { since, level: 0 }); else if (level > had.level) { had.level = level; fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === STORM.jumps ? 6 : level }); }
-        if (!jumpy(elementIn(who))) { gather(person, much, now); continue; }
+        // Without an element it is a jab: the light gathers at the point, and it ticks once, when it is full.
+        const element = elementIn(who), level = element ? jumpsOf(much) : much >= 1 ? STORM.jumps : 0, had = levels.get(who); if (had?.since !== since) levels.set(who, { since, level: 0 }); else if (level > had.level) { had.level = level; fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === STORM.jumps ? 6 : level }); }
+        if (!jumpy(element)) { gather(person, much, now, element ? 1 : -1); continue; }
         if (now < (crackled.get(who) ?? 0)) continue;
         crackled.set(who, now + 95 - 55 * much); sparkAt(person, 1, 0.25 + 0.4 * much, 0.6 + 0.7 * much);
         // Once it is full, it wants to get out at the other end.
