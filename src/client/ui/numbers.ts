@@ -6,6 +6,7 @@ import type { Element, SlotBuild } from '../../rules/features/build';
 import { isWeapon, WEAPONS } from '../../rules/features/combat';
 import { FIRE, LIFE, LIGHTNING, STRENGTH, THROW, TWICE } from '../../rules/features/elements';
 import { BALM, SICKLE, staffOf } from '../../rules/features/healing';
+import { BOMB, BURRS, CHAIN, CUT, FLYING, KNIVES } from '../../rules/features/offhands';
 import { GUARD } from '../../rules/features/shield';
 import { itemInfo, type ItemId } from '../../rules/items';
 
@@ -69,6 +70,12 @@ export function numbersOf(piece: SlotBuild): Numbers {
       const extra = STRENGTH * power;
       return { ...all, wait: GUARD.wait / quicker, deals: [tenth(tenth(GUARD.damage * power) + (element === 'fire' ? burns(extra) : 0))], ...(element === 'lightning' && { jumps: [jumps(extra)] }), ...(element === 'life' && { heals: [LIFE.health], grows: LIFE.health }) };
     }
+    case 'thistle_dagger': return { ...all, wait: CUT.wait / quicker, ...withElement(tenth(CUT.damage * power), element) };
+    case 'thistle_burrs': return { ...all, wait: BURRS.wait / quicker, ...withElement(tenth(BURRS.damage * power), element) };
+    case 'thistle_bomb': return { ...all, wait: BOMB.wait / quicker, ...withElement(tenth(BOMB.damage * power), element) };
+    case 'silver_knives': return { ...all, wait: KNIVES.wait / quicker, ...withElement(tenth(KNIVES.damage * power), element) };
+    case 'silver_flying_dagger': return { ...all, wait: FLYING.wait / quicker };
+    case 'silver_chain': return { ...all, wait: CHAIN.wait / quicker };
     case 'leather_boots': return { ...all, ...dash, ...(element && { deals: [tenth(TRAIL.damage * stronger)] }) };
     case 'clover_boots': return { ...all, ...dash, heals: [tenth(CLOVER.heals * stronger)], ...(element && withElement(tenth(CLOVER.damage * stronger), element)), ...(element === 'life' && { grows: LIFE.health }) };
     case 'life_pendant': { const [first = 0, ...more] = again(LIFE.heals * stronger, twice); return { ...all, wait: THROW.every / quicker, heals: [tenth(first + LIFE.health), ...more], grows: LIFE.health }; }

@@ -9,6 +9,7 @@ import { amberPick, dawnsilver, silverPick, stonePick } from './gear/picks';
 import { acornMaul, acornShield, bloomStaff, cloverBoots, harvestSickle, lifePendant, lightningPendant, willowBow } from './gear/worn';
 import { gardenPlot, pail, planter } from './planter';
 import { bellringer, cloudStaff, edelweissSpear, frostfang, moonsliver, ramhornBow, stormStaff } from './gear/second-tier';
+import { silverChain, silverFlyingDagger, silverKnives, thistleBomb, thistleBurrs, thistleDagger } from './gear/offhands';
 import type { Grip, Shape } from './items';
 import { greatsword } from './thorn-sword';
 
@@ -16,7 +17,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   greatsword: () => ({ solid: greatsword() }),
   moonsliver, frostfang, bellringer, ramhorn_bow: () => ramhornBow(), cloud_staff: cloudStaff, storm_staff: stormStaff, edelweiss_spear: edelweissSpear,
   bloom_staff: bloomStaff, harvest_sickle: harvestSickle, acorn_maul: acornMaul,
-  acorn_shield: acornShield, willow_bow: () => willowBow(),
+  acorn_shield: acornShield, thistle_dagger: thistleDagger, thistle_burrs: thistleBurrs, thistle_bomb: thistleBomb, silver_knives: silverKnives, silver_flying_dagger: silverFlyingDagger, silver_chain: silverChain, willow_bow: () => willowBow(),
   clover_boots: cloverBoots, lightning_pendant: lightningPendant, life_pendant: lifePendant,
   buckle: charms.buckle, forked_twig: charms.forkedTwig, root_knot: charms.rootKnot, raindrop: charms.raindrop, twine: charms.twine,
   bramble_thorn: charms.brambleThorn, quick_feather: charms.quickFeather, puffcap: charms.puffcap, twin_cherry: charms.twinCherry, grumpy_stone: charms.grumpyStone, magpie_nest: charms.magpieNest,
@@ -32,4 +33,5 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
 };
 
 /** Where the fist holds what isn't held by its foot. */
-export const GEAR_GRIPS: { readonly [I in GearItemId]?: Grip } = { pail: { at: [0, 0.6, 0] } };
+export const GEAR_GRIPS: { readonly [I in GearItemId]?: Grip } = { pail: { at: [0, 0.6, 0] },
+  thistle_dagger: { at: [0, 0.08, 0], turn: [1.1, 0, 0] }, thistle_burrs: { at: [0, 0.3, 0] }, thistle_bomb: { at: [0, 0.1, 0] }, silver_knives: { at: [0, 0.06, 0], turn: [1, 0, 0] }, silver_flying_dagger: { at: [0, 0.08, 0], turn: [1.1, 0, 0] }, silver_chain: { at: [0, 0.53, 0] } };

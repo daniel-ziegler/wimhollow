@@ -8,6 +8,7 @@
 // - An item says only what it does by itself. What another item does to it stands on that other item: "with a pendant" is never on a weapon.
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
 import { WEAPONS } from '../../rules/features/combat';
+import { BOMB, BURRS, CHAIN, CUT, FLYING, KNIVES } from '../../rules/features/offhands';
 import { RIFT } from '../../rules/features/greatsword';
 import { STORM } from '../../rules/features/storm-staff';
 import { FEATHERS, TOLL } from '../../rules/features/tiers';
@@ -64,6 +65,12 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   storm_staff: { does: ['For fighting: it takes both hands. A swing with each end, a twirl over your head, and a turn. The last two hit all around. Lightning leaps from them.', `Right click sends a bolt out of its back end for ${STORM.quick} damage. Hold it for up to ${seconds(STORM.full)} and it does up to ${STORM.damage[1]}, and jumps on to up to ${STORM.jumps} more enemies.`] },
   // Off-hand
   acorn_shield: { does: ['For protecting friends: enemies go for you, and it stops their blows.', `Raising it taunts. Raised just in time, it stops a whole blow.`] },
+  thistle_dagger: { does: [`Stab in front of you for ${CUT.damage} damage. For ${seconds(CUT.lasts)}, enemies you stabbed take ${percent(CUT.more)} more damage from your main hand.`] },
+  thistle_burrs: { does: [`Throw burrs at up to ${BURRS.most} enemies in front of you: ${BURRS.damage} damage, and ${BURRS.each} burrs stick to each for ${seconds(BURRS.lasts)}.`, `Each hit of your main hand pops one burr, which deals that hit's damage again.`] },
+  thistle_bomb: { does: [`Put a bomb in front of you. It bursts after ${seconds(BOMB.lasts)} for ${BOMB.damage} damage to every enemy within ${BOMB.wide} tiles.`, `Hit it with your main hand and it flies up to ${BOMB.flies} tiles, bursts at the first enemy, and deals ${percent(BOMB.part)} of your hit's damage on top.`] },
+  silver_knives: { does: [`Throw a knife for ${KNIVES.damage} damage. You have ${KNIVES.most}.`, `For every ${KNIVES.refill} damage your main hand deals, you get one back. Only the first enemy of each swing counts.`] },
+  silver_flying_dagger: { does: [`A dagger flies beside you for ${seconds(FLYING.lasts)}. Each time a swing of your main hand hits, it stabs that enemy for ${percent(FLYING.part)} of the hit's damage.`] },
+  silver_chain: { does: [`Chain up to ${CHAIN.most} enemies together for ${seconds(CHAIN.lasts)}. When your main hand hits one, the others take ${percent(CHAIN.part)} of the damage.`, `An enemy chained alone takes ${percent(CHAIN.alone)} more damage from your main hand.`] },
   willow_bow: { does: ['For fighting from afar: two quick shots, then a longer draw that looses three arrows in a fan.', 'You walk much slower while you shoot. An arrow stays in the first enemy it hits, or in the ground.'] },
   // Boots
   leather_boots: { does: ['For getting away: a quick dash.'] },

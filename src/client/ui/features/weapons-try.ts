@@ -6,6 +6,7 @@ import { kinOf } from '../../../rules/features/combat';
 import { ITEMS, takesBoth, type ItemId } from '../../../rules/items';
 import { attachedOn } from '../board-text';
 import { picture } from '../pictures';
+import { TIPS } from '../tips';
 import { hitNumbers } from './hit-numbers';
 import { side, type App, type StartScreen } from './screen';
 
@@ -28,7 +29,7 @@ const HOW: Record<string, string> = {
 
 function page(app: App) {
   const touch = matchMedia('(pointer: coarse)').matches, small = matchMedia('(max-width: 740px), (max-height: 500px)').matches;
-  const choice: Choice = { offhand: null, weapon: 'moonsliver', pendant: null, patch: null };
+  const choice: Choice = { offhand: 'thistle_dagger', weapon: 'moonsliver', pendant: null, patch: null };
   let foes: FoesName = 'imps', from = 0, over = true, friend = false;
   document.body.classList.add('trying-offhands');
   const box = document.createElement('div'); box.className = 'offhand-try'; box.hidden = small;
@@ -37,7 +38,9 @@ function page(app: App) {
   how.className = 'how'; does.className = 'does';
   const start = () => {
     for (const mark of marks) mark();
-    how.textContent = (HOW[choice.offhand ?? (choice.weapon in HOW ? choice.weapon : 'none')]!.replace('Hold left click', touch ? kinOf(choice.weapon) === 'willow_bow' ? 'Hold Shoot' : 'Hold Swing' : 'Hold left click')).replace('PRESS', touch ? 'tap the round off-hand button' : 'right click');
+    // An off-hand without a line here is told in the words of its tooltip.
+    const key = choice.offhand ?? (choice.weapon in HOW ? choice.weapon : 'none');
+    how.textContent = ((HOW[key] ?? `PRESS: ${TIPS[key as ItemId].does.join(' ')}`).replace('Hold left click', touch ? kinOf(choice.weapon) === 'willow_bow' ? 'Hold Shoot' : 'Hold Swing' : 'Hold left click')).replace('PRESS', touch ? 'tap the round off-hand button' : 'right click').replace(/^./, c => c.toUpperCase());
     // What the pendant and the patch do to it, in the words of the board.
     const said = attachedOn(boardFor(choice)).filter(a => a.item === (choice.offhand ?? choice.weapon)).map(a => `${ITEMS[a.patch].name}: ${a.after}.`);
     does.textContent = said.join(' '); does.hidden = !said.length;
