@@ -16,7 +16,7 @@ export function placeOf({ map }: Land, at: Spot): Place {
 }
 
 type Amounts = { readonly [P in Place]?: number };
-/** How many of each thing there are in each place. Raise SPREAD after a change here, so that worlds people already play in get it too. */
+/** How many of each thing there are in each place. Raise SPREAD after a change here or to the outline of the land, so that worlds people already play in get it too. */
 export const AMOUNTS = {
   branch: { meadow: 60, giants: 8, birches: 12, flowers: 3, brook: 4 },
   stone: { meadow: 22, giants: 3, birches: 3, flowers: 3, brook: 14, 'region-down': 2 },

@@ -1,6 +1,7 @@
 // A few gulls that glide in wide circles over the sea near you. Only for looks.
 import * as THREE from 'three';
 import type { Coast } from '../../../rules/coast';
+import { PIECE, type CoastLine } from './line';
 import { chance } from '../../../rules/forest';
 import { custom } from '../ink';
 import type { Look } from '../land';
@@ -35,16 +36,15 @@ export class Gulls {
   /* glsl */`in vec3 vColor, vAt; void main() { vec3 at = vec3(vAt.x, 0., vAt.z); o = vec4(screen(inMist(inLight(vColor*vec3(1.05, 1.03, .98), lightOn(at)), mistOn(at))), 1.); }`, { uGull: { value: 0 } }, { side: THREE.DoubleSide });
   constructor() { this.mesh = new THREE.InstancedMesh(shape(), this.paint, MANY); this.mesh.count = 0; this.mesh.frustumCulled = false; }
 
-  frame({ focus, seconds }: Look, coast: Coast, size: number) {
+  frame({ focus, seconds }: Look, coast: Coast, line: CoastLine) {
     let n = 0;
     const { x, z } = focus, place = new THREE.Matrix4(), turn = new THREE.Quaternion(), tilt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), ahead = new THREE.Vector3(0, 0, 1);
     this.paint.uniforms.uGull!.value = seconds % 1000;
-    if (Math.min(x, z, size - x, size - z) < SEEN) for (let side = 0; side < 4; side++) for (let k = Math.floor(((side % 2 ? z : x) - SEEN) / APART); k <= ((side % 2 ? z : x) + SEEN) / APART && n < MANY; k++) {
-      const along = (k + chance(k, side, 951)) * APART, out = side < 2 ? 3 : size - 3, own = chance(k, side, 952) * 40, wide = 3.5 + 3 * chance(k, side, 953), a = own + seconds * (chance(k, side, 954) < 0.5 ? 1 : -1) * 1.7 / wide, way = chance(k, side, 954) < 0.5 ? 1 : -1;
-      const cx = side % 2 ? out : along, cz = side % 2 ? along : out;
-      if (along < 0 || along > size || Math.hypot(cx - x, cz - z) > SEEN || chance(k, side, 955) > 0.6 || coast.misty(cx, cz) > 0.1) continue;
+    for (let k = 0; k * APART < line.pieces * PIECE && n < MANY; k++) {
+      const at = line.middle((k + chance(k, 1, 951)) * APART / PIECE), own = chance(k, 1, 952) * 40, wide = 3.5 + 3 * chance(k, 1, 953), way = chance(k, 1, 954) < 0.5 ? 1 : -1, a = own + seconds * way * 1.7 / wide, cx = at.x, cz = at.z;
+      if (Math.hypot(cx - x, cz - z) > SEEN || chance(k, 1, 955) > 0.6 || coast.misty(cx, cz) > 0.1) continue;
       turn.setFromAxisAngle(up, Math.atan2(-Math.sin(a) * way, Math.cos(a) * way)).multiply(tilt.setFromAxisAngle(ahead, -0.3 * way));
-      place.compose(new THREE.Vector3(cx + Math.cos(a) * wide, 1.2 + chance(k, side, 956) * 1.4, cz + Math.sin(a) * wide * 1.2), turn, new THREE.Vector3().setScalar(1.05));
+      place.compose(new THREE.Vector3(cx + Math.cos(a) * wide, 1.2 + chance(k, 1, 956) * 1.4, cz + Math.sin(a) * wide * 1.2), turn, new THREE.Vector3().setScalar(1.05));
       place.elements[15] = 1 + own; this.mesh.setMatrixAt(n++, place);
     }
     this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true;
