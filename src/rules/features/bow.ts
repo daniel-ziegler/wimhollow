@@ -12,7 +12,7 @@ import { round } from '../numbers';
 
 /** Distances in tiles, times in milliseconds, speeds in tiles for each second. */
 export const BOW = {
-  reach: 6.8, speed: 32, wide: 0.3,
+  reach: 8.8, speed: 41.6, wide: 0.3,
   /** Which way the three of the long draw go, in radians. */
   fan: [-0.2, 0, 0.2],
   /** What each further arrow of the same shot does to the same enemy. */
