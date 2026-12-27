@@ -8,6 +8,7 @@ import { fightOf } from '../../fight';
 import { talkIn } from '../../folk';
 import { Leaves } from '../leaves';
 import { Gift, type Present } from '../gift';
+import { NO_FILL } from '../no-fill';
 import { LANTERN, pictureUrl } from '../pictures';
 import { Reunion, wakeChime } from '../reunion';
 import type { StartScreen } from './screen';
@@ -43,7 +44,7 @@ export const folk: StartScreen = app => {
   const bubble = document.createElement('div'), words = document.createElement('div'), bar = document.createElement('form');
   bubble.id = 'folk-says'; bubble.hidden = true; bubble.setAttribute('role', 'status'); bubble.append(words);
   bar.id = 'folk-bar'; bar.hidden = true;
-  bar.innerHTML = `<p id="folk-you"></p><div><input id="folk-text" maxlength="${TALK.typed}" autocomplete="off" enterkeyhint="send" aria-label="What you say" placeholder="Say something…"><button id="folk-say">Say</button></div><footer><button type="button" id="folk-sit">Sit down quietly</button><button type="button" id="folk-bye">Walk on</button></footer>`;
+  bar.innerHTML = `<p id="folk-you"></p><div><input id="folk-text" name="folk-words" maxlength="${TALK.typed}" ${NO_FILL} enterkeyhint="send" aria-label="What you say" placeholder="Say something…"><button id="folk-say">Say</button></div><footer><button type="button" id="folk-sit">Sit down quietly</button><button type="button" id="folk-bye">Walk on</button></footer>`;
   const leaves = new Leaves(), reunion = new Reunion(leaves, () => [...document.querySelectorAll<HTMLImageElement>('#hotbar img')].find(i => i.src === pictureUrl(PRIZE)) ?? document.getElementById('satchel'));
   /** The lantern isn't in the bag, so it is shown big once, and then goes to where you carry it. */
   const lantern: Present = { name: 'Lantern', picture: `<img src="${LANTERN}" alt="" draggable="false">`, now: 'Moths see its light in the dark' };
