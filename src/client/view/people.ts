@@ -98,9 +98,9 @@ function reach({ yaw, elev, wrist, roll, far, straight = 0, hands }: Blade, body
   thing.quaternion.copy(aim).multiply(fold.setFromEuler(angles.set(-wrist, 0, roll, 'XYZ'))).multiply(UPRIGHT);
 }
 /** Reaches with the other arm for a point beside the body. much: how far it has got there, from 0 to 1. */
-function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number) {
+function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number, most = 1.75) {
   arm.position.lerp(fold3.set(-SHOULDER[0], SHOULDER[1], SHOULDER[2]), much); to.sub(arm.position);
-  const long = Math.min(1.75, Math.max(0.7, to.length() / 9.1));
+  const long = Math.min(most, Math.max(0.7, to.length() / 9.1));
   arm.scale.lerp(fold3.set(1.08, long, 1.08), much);
   arm.quaternion.slerp(aim.setFromUnitVectors(fold3.set(0.43, -8.4 * long, 3.67).normalize(), to.normalize()), much);
 }
@@ -422,8 +422,9 @@ export class PeopleView {
         parts.armL.quaternion.copy(usual).slerp(aim, Math.min(1, drawn * 4));
       }
       if (kinOf(thing.item) === 'greatsword' && drawn >= 1) {
-        // The other hand holds on to the grip too, wherever the blade goes.
-        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? APART : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1);
+        // The other hand holds on to the grip too, wherever the blade goes. Over the head both hands meet at the middle of the staff, or the arms would cross while it twirls.
+        const over = thing.item === 'storm_staff' ? Math.min(1, Math.max(0, ((hands?.elev ?? 0) - 0.2) / 0.7)) : 0;
+        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? APART * (1 - 0.85 * over) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1, 1.75 + 0.8 * over);
       }
       // The hand goes to the string itself, so that it is always drawn straight back.
       if (thing.string.length && drawn >= 1 && fingers > 0) holdOn(parts.armR, away.copy(mid).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), fingers);

@@ -137,11 +137,11 @@ export const WEAPONS = {
     { time: 105, contact: 55, damage: 10, stagger: 9, push: 0.8, pull: 0.5, reach: 3.4, steps: true },
     { time: 640, contact: 62, damage: 15, stagger: 20, push: 5, pull: 0.8, reach: 3.8, line: 0.5, steps: true, charges: true },
   ] },
-  /** It takes both hands. One end swings, then the other, it whirls twice in front, and then goes all around with the whole body. The lightning in it and its special are in storm-staff.ts. */
+  /** It takes both hands. One end swings, then the other, it twirls over the head, and then goes all around with the whole body. The lightning in it and its special are in storm-staff.ts. */
   storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
     { time: 390, contact: 185, damage: 8, stagger: 7, push: 1.4, pull: 0.3, charges: true },
     { time: 340, contact: 120, damage: 8, stagger: 7, push: 1.4, pull: 0.3, charges: true },
-    { time: 560, contact: 230, damage: 9, stagger: 9, push: 0.6, pull: 0.3, arc: 2.2, charges: true },
+    { time: 600, contact: 240, damage: 9, stagger: 9, push: 0.6, pull: 0.3, arc: Math.PI, charges: true },
     { time: 860, contact: 375, damage: 18, stagger: 20, push: 4, pull: 0.5, reach: 2.3, arc: Math.PI, charges: true },
   ], special: { time: 520, contact: 95, damage: 12, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
