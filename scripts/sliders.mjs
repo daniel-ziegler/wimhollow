@@ -7,11 +7,11 @@ import { fileURLToPath } from 'node:url';
 import { film } from './film.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), given = process.argv.slice(2), take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
-/** only: sliders with these words in their name. share: such as 1/3, for one of three runs beside each other. each: how long to play with each end, in the game's milliseconds. */
-const only = take('only', ''), [nth, of] = take('share', '1/1').split('/').map(Number), each = Number(take('each', 1700)), url0 = take('url'), pages = take('pages', 'feel,craft').split(',');
+/** single: each slider by itself, which takes an hour or two instead of minutes. only: sliders with these words in their name. share: such as 1/3, for one of three runs beside each other. each: how long to play with each end, in the game's milliseconds. */
+const single = given.includes('--single') && !!given.splice(given.indexOf('--single'), 1), only = take('only', ''), [nth, of] = take('share', '1/1').split('/').map(Number), each = Number(take('each', 2600)), url0 = take('url'), pages = take('pages', 'feel,craft').split(',');
 /** In real time. A step of the page's clock usually takes less than a tenth of a second. */
 const FREEZES_MS = 45_000;
-if (given.length) { console.log('npm run sliders -- [--pages feel,craft] [--only "Knockback"] [--share 1/3] [--each 1700] [--url address]'); process.exit(2); }
+if (given.length) { console.log('npm run sliders -- [--single] [--pages feel,craft] [--only "Knockback"] [--share 1/3] [--each 1700] [--url address]'); process.exit(2); }
 
 let url = url0, server;
 if (!url) {
@@ -48,7 +48,7 @@ function move([key, value]) {
 
 
 const failed = [], known = new Set();
-let count = 0, it = null, nothing = 0;
+let count = 0, visits = 0, it = null;
 const soon = work => { let late; return Promise.race([work, new Promise((_, no) => { late = setTimeout(() => no(new Error('froze')), FREEZES_MS); })]).finally(() => clearTimeout(late)); };
 
 /** One page with something to wear. press: the buttons to press for it. acts: what to do for a while. */
@@ -61,24 +61,37 @@ async function visit(link, press, acts) {
   await open();
   const mine = (await it.page.evaluate(sliders)).filter(s => !known.has(s.key));
   for (const s of mine) known.add(s.key);
-  for (const s of mine) {
-    if (count++ % of !== nth - 1 || !s.key.includes(only)) continue;
-    for (const [end, value] of [['lowest', s.low], ['highest', s.high]]) {
-      const name = `${s.key}, ${end} (${value})`;
-      let what = '';
-      try {
-        const was = await it.page.evaluate(move, [s.key, value]);
-        await soon(acts(it));
-        const saw = await soon(it.page.evaluate(() => { const { wrong, errors } = window.__sliders, saw = { wrong, errors: [...new Set(errors)] }; window.__sliders.wrong = 0; errors.length = 0; return saw; }));
-        what = saw.errors.length ? saw.errors.join('; ') : saw.wrong ? `${saw.wrong} times something that isn't a number was drawn` : '';
-        await it.page.evaluate(move, [s.key, was]);
-        // What went wrong may stay wrong, so the next one begins afresh.
-        if (what) { await it.close(); await open(); }
-      } catch (error) { what = error.message === 'froze' ? 'the page FROZE' : error.message.split('\n')[0]; await it.close().catch(() => {}); await open(); }
-      if (what) { failed.push(`${name}: ${what}`); console.log(`WRONG  ${name}: ${what}`); }
-    }
+  const wanted = mine.filter(s => s.key.includes(only));
+  if (visits++ % of !== nth - 1 || !wanted.length) { await it.close(); return; }
+  count += wanted.length;
+  /** Plays for a while with these sliders where they are asked to be, and says what went wrong, if anything. */
+  const attempt = async set => {
+    let what = '';
+    try {
+      const was = []; for (const [s, value] of set) was.push([s.key, await it.page.evaluate(move, [s.key, value])]);
+      await soon(acts(it));
+      const saw = await soon(it.page.evaluate(() => { const { wrong, errors } = window.__sliders, saw = { wrong, errors: [...new Set(errors)] }; window.__sliders.wrong = 0; errors.length = 0; return saw; }));
+      what = saw.errors.length ? saw.errors.join('; ') : saw.wrong ? `${saw.wrong} times something that isn't a number was drawn` : '';
+      for (const one of was) await it.page.evaluate(move, one);
+    } catch (error) { what = error.message === 'froze' ? 'the page FROZE' : error.message.split('\n')[0]; }
+    // What went wrong may stay wrong, so the next one begins afresh.
+    if (what) { await it.close().catch(() => {}); await open(); }
+    return what;
+  };
+  const wrong = (name, what) => { failed.push(`${name}: ${what}`); console.log(`WRONG  ${name}: ${what}`); };
+  const alone = async (s, value) => { const what = await attempt([[s, value]]); if (what) wrong(`${s.key} at ${value}`, what); return !!what; };
+  if (single) for (const s of wanted) for (const value of [s.low, s.high]) await alone(s, value);
+  // Many at once, since each takes seconds: all at the lowest, all at the highest, and mixed in ways that put any two next to each other at different ends.
+  // One at 0 can hide what another does, so no single way is enough.
+  else for (const lows of [() => true, () => false, ...[0, 1, 2].flatMap(bit => [i => (i >> bit) % 2 === 0, i => (i >> bit) % 2 === 1])]) {
+    const set = wanted.map((s, i) => [s, lows(i) ? s.low : s.high]), what = await attempt(set);
+    if (!what) continue;
+    // Which one was it? Halves of them, and halves of those, as long as it still goes wrong.
+    let few = set;
+    while (few.length > 1) { const half = few.length >> 1, [a, b] = [few.slice(0, half), few.slice(half)]; if (await attempt(a)) few = a; else if (await attempt(b)) few = b; else break; }
+    wrong(few.map(([s, value]) => `${s.key} at ${value}`).join(' + '), await attempt(few) || what);
   }
-  if (mine.length) console.log(`${link} ${press.join(', ')}: ${mine.length} sliders`); else nothing++;
+  console.log(`${link.split('&')[0]} ${press.join(', ')}: ${wanted.length} sliders`);
   await it.close();
 }
 
@@ -102,5 +115,5 @@ if (pages.includes('feel')) {
 if (pages.includes('craft')) { await visit('/?test=craft&about=chopping&time=day', [], gathers); await visit('/?test=craft&about=mining&time=day', ['Silver Pickaxe'], gathers); }
 
 server?.close();
-console.log(failed.length ? `${failed.length} ends of sliders break something:\n${failed.join('\n')}` : `All ${count} sliders work at both ends.`);
+console.log(failed.length ? `${failed.length} things break:\n${failed.join('\n')}` : `All ${count} sliders work at both ends.`);
 process.exit(failed.length ? 1 : 0);

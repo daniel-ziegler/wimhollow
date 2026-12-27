@@ -7,7 +7,7 @@ import { DAWN, LIFE } from './dawnsilver';
 import { ball, bare, flank, join, lathe, O, piece, rod, TAU, wound, type Flat } from './pieces';
 import type { Three } from '../soft';
 
-const { shade, body, light, edge } = DAWN, WOOD = 0x46506b, CREAM = 0xe9eef4, SUN = 0xffd27a, SPARK = 0x86c4f8;
+const { shade, body, light, edge } = DAWN, WOOD = 0x46506b, CREAM = 0xe9eef4, SUN = 0xffd27a, MOON = 0xc6d3f2;
 /** A half sun with its rays, which looks both ways. */
 const sun = (at: Three, size: number, rays = 5, turn = 0) => [
   piece(ball(), SUN, at, O, [size, size, size * 0.6]),
@@ -97,16 +97,16 @@ export function cloudStaff(): Shape {
   ]) };
 }
 
-/** Silver Storm Staff: two horns of metal around a crystal with lightning in it, and bolts that stand off below. The bolt leaves between two small prongs at the back end. */
+/** Silver Staff: two horns of metal around a moonstone, and two silver leaves below. Its ray leaves between two small prongs at the back end. */
 export function stormStaff(): Shape {
   const y = 1.12, horn = (s: 1 | -1) => { const way: Flat = [[s * 0.02, y - 0.26], [s * 0.2, y - 0.16], [s * 0.27, y + 0.06], [s * 0.2, y + 0.28], [s * 0.07, y + 0.42]], wide = (t: number) => 0.058 * (1 - t) ** 0.6 + 0.006, deep = (t: number) => 0.046 * (1 - t * 0.8); return [piece(flank(way, wide, deep, -1), s > 0 ? light : body), piece(flank(way, wide, deep, 1), s > 0 ? body : light)]; };
-  const bolt = (s: 1 | -1) => { const shape = new THREE.Shape(); ([[0, 0], [0.13, 0.05], [0.1, 0.1], [0.24, 0.16], [0.07, 0.13], [0.1, 0.08], [0, 0.07]] as const).forEach(([x, up], i) => shape[i ? 'lineTo' : 'moveTo'](s * (x + 0.03), y - 0.36 + up)); return piece(new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false }).translate(0, 0, -0.015), SPARK); };
+  const ray = (s: 1 | -1) => piece(flank([[s * 0.05, y - 0.34], [s * 0.16, y - 0.27], [s * 0.25, y - 0.12]], (t: number) => 0.04 * Math.sin(Math.PI * Math.min(1, 0.25 + t * 0.75)) + 0.003, (t: number) => 0.022 * (1 - t * 0.8), s), s > 0 ? body : light);
   return { solid: join([
     rod([[0, -0.36, 0], [-0.012, 0.2, 0], [0.012, 0.55, 0], [0, 0.88, 0]], 0.044, WOOD, 16), piece(ball(), shade, [0, -0.36, 0], O, [0.07, 0.056, 0.07]),
-    ...[1, -1].map(s => rod([[s * 0.03, -0.38, 0], [s * 0.1, -0.46, 0], [s * 0.09, -0.57, 0], [s * 0.045, -0.64, 0]], t => 0.03 * (1 - t * 0.75), s > 0 ? light : body, 10)), piece(new THREE.OctahedronGeometry(1), SPARK, [0, -0.49, 0], O, [0.045, 0.07, 0.045]),
+    ...[1, -1].map(s => rod([[s * 0.03, -0.38, 0], [s * 0.1, -0.46, 0], [s * 0.09, -0.57, 0], [s * 0.045, -0.64, 0]], t => 0.03 * (1 - t * 0.75), s > 0 ? light : body, 10)), piece(new THREE.OctahedronGeometry(1), MOON, [0, -0.49, 0], O, [0.045, 0.07, 0.045]),
     ...wound(0.14, 4, 0.047, CREAM), ...wound(0.5, 5, 0.046, CREAM), piece(ball(), shade, [0, y - 0.25, 0], O, [0.075, 0.06, 0.075]),
-    ...horn(1), ...horn(-1), bolt(1), bolt(-1),
-    piece(new THREE.OctahedronGeometry(1), SPARK, [0, y + 0.07, 0], O, [0.115, 0.2, 0.115]), bare(piece(new THREE.OctahedronGeometry(1), 0xf4fbff, [0, y + 0.07, 0.05], O, [0.055, 0.12, 0.075])),
+    ...horn(1), ...horn(-1), ray(1), ray(-1),
+    piece(new THREE.OctahedronGeometry(1), MOON, [0, y + 0.07, 0], O, [0.115, 0.2, 0.115]), bare(piece(new THREE.OctahedronGeometry(1), 0xf8faff, [0, y + 0.07, 0.05], O, [0.055, 0.12, 0.075])),
   ]) };
 }
 
