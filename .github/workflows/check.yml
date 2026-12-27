@@ -15,3 +15,15 @@ jobs:
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci
       - run: npm run check -- --all
+  # Links to things to test have to open fast, see docs/guide/test-links.md.
+  load-speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - run: npm install -g playwright@1 && playwright install --with-deps --only-shell chromium
+      - run: npm run build
+      - run: npm run load-speed

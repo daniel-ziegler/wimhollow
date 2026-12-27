@@ -6,6 +6,7 @@ import type { Land } from '../land';
 import { fromMountain } from '../mountain';
 import type { Thing } from '../things';
 import type { Player } from '../world';
+import { justFound } from './bag';
 import type { Feature } from './feature';
 import { closedWithGear, hides } from './gathering';
 import { AMOUNTS, share } from './area-mix';
@@ -50,6 +51,7 @@ function pick(adventure: Adventure, player: Player, plant: Thing) {
   const crop = wildCrop(plant)!, { fruit, seed } = CROPS[crop], note = `farming:found:${crop}:${adventure.key(player)}`, first = !adventure.recall(note);
   adventure.change(plant, { gone: true, until: adventure.now + WILD.back });
   adventure.give(player, { [fruit]: WILD.fruit, ...((first || adventure.random() < WILD.seed) && { [seed]: 1 }) });
+  justFound(adventure, player, fruit);
   gainXp(adventure, player, XP.gather, 'gather');
   if (!first) return;
   adventure.remember(note, true);

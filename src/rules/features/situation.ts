@@ -12,13 +12,15 @@ import { wornBy } from './gear';
 import { grudgesOf } from './grudges';
 import type { Imp } from './imps';
 import { IMP_KIND_IDS, type ImpKind } from './kinds';
-import { boardFor, type Choice } from './offhands-try';
+import { boardFor, provoke, type Choice } from './offhands-try';
 import { freely, lay, liftPockets } from './patchwork';
 import { endToad, toadOf, wakeToad } from './toad';
 
 /** The next ones come this long after the last one fell, in milliseconds. */
 const AGAIN_MS = 2500;
 const MOST = 30;
+/** The health of someone who only stands there: more than any combo takes. */
+const STANDS = 600;
 
 /** Reads "imp*5,cub" as pairs of a name and how many. */
 const listOf = (text: string | null): [name: string, count: number][] => (text ?? '').split(',').filter(Boolean).map(part => {
@@ -28,10 +30,13 @@ const listOf = (text: string | null): [name: string, count: number][] => (text ?
 
 export class Situation {
   private foes: (Imp | null)[] = [];
+  private readonly hurt = new WeakMap<Imp, { hp: number; at: number }>();
   private down = false;
   private clearAt: number | null = null;
   private readonly kinds: ImpKind[] = [];
   private readonly boss: boolean;
+  /** They only stand there and take it, for looking at your own blows. */
+  private still = false;
   /** Names in the address that the game doesn't know. */
   readonly unknown: string[] = [];
 
@@ -45,9 +50,16 @@ export class Situation {
     }
   }
 
+  /** Tall grass would hide enemies. Clearing it takes a moment, so it is done before anybody looks. */
+  private mow() { const { x, z } = this.player; for (let dz = -9; dz <= 9; dz += 3) for (let dx = -9; dx <= 9; dx += 3) this.adventure.clearGround(x + dx, z + dz); }
+
+  /** Whether every recipe is known and nothing is news. */
+  private get quiet() { return this.apart || this.asked.get('quiet') !== null; }
+
   /** Before anybody looks, so that nothing is announced. */
   prepare() {
     const { adventure, player, asked } = this;
+    if (this.fights) this.mow();
     if (this.apart) for (const thing of [...adventure.things.values()]) adventure.remove(thing);
     const has: Items = {}, worn: ItemId[] = [];
     for (const key of ['wear', 'bag']) for (const [name, count] of listOf(asked.get(key))) {
@@ -55,11 +67,12 @@ export class Situation {
       has[name] = (has[name] ?? 0) + count;
       if (key === 'wear') worn.push(name);
     }
-    noFirstBench(adventure, player);
+    const { quiet } = this;
+    if (quiet || worn.length) noFirstBench(adventure, player);
     // Now, so that no scroll with new recipes comes up later.
     const knows = asked.get('knows');
     if (knows !== null) { for (const [name] of listOf(knows)) if (isRecipeId(name)) adventure.learn(name); else this.unknown.push(name); }
-    else for (const recipe of this.apart ? recipesOf(adventure.gear) : adventure.gear ? [...WITH_NEEDLE, ...FIRST] : []) adventure.learn(recipe);
+    else for (const recipe of quiet ? recipesOf(adventure.gear) : adventure.gear && worn.length ? [...WITH_NEEDLE, ...FIRST] : []) adventure.learn(recipe);
     for (const [name] of listOf(asked.get('learn'))) if (isRecipeId(name)) adventure.learn(name); else this.unknown.push(name);
     if (adventure.gear && worn.length) has.needle = 1;
     adventure.give(player, has);
@@ -80,7 +93,7 @@ export class Situation {
     const { adventure, player } = this, isNew = listOf(this.asked.get('new')).map(([name]) => name);
     this.unknown.push(...isNew.filter(name => !isRecipeId(name)));
     // Nothing says "New!" but what the link names.
-    bag.ask!(adventure, player, { old: recipesOf(adventure.gear).filter(id => !isNew.includes(id)) });
+    if (this.quiet) bag.ask!(adventure, player, { old: recipesOf(adventure.gear).filter(id => !isNew.includes(id)) });
     listOf(this.asked.get('put')).flatMap(([name, count]) => Array<string>(Math.min(count, MOST)).fill(name)).forEach((name, i, all) => {
       if (!isThingKind(name)) { this.unknown.push(name); return; }
       // Around you, from the top of the screen, further out the more there are. A single one is close enough to use.
@@ -89,6 +102,19 @@ export class Situation {
       adventure.clearGround(spot.x, spot.z);
       adventure.add(name, spot.x, spot.z, spot.turn === undefined ? {} : { turn: spot.turn });
     });
+    // Down the screen from you, so that it isn't in the way of what stands there.
+    listOf(this.asked.get('lies')).forEach(([item, count], i, all) => {
+      if (!isItemId(item)) { this.unknown.push(item); return; }
+      const way = Math.PI * 0.25 + (i - (all.length - 1) / 2) * 0.6, x = player.x + Math.sin(way) * 2.6, z = player.z + Math.cos(way) * 2.6;
+      adventure.clearGround(x, z);
+      adventure.add('loot', x, z, { item, count, placed: true });
+    });
+    this.fight();
+  }
+
+  /** Others from now on. still: they stand there, never hit back and never fall. */
+  meet(kinds: readonly ImpKind[], still: boolean) {
+    this.kinds.splice(0, Infinity, ...kinds); this.still = still;
     this.fight();
   }
 
@@ -104,22 +130,33 @@ export class Situation {
     const { health, most } = healthOf(adventure, player);
     if (health < most) heal(adventure, player, most - health);
     const { x, z } = player, grudges = grudgesOf(adventure), { kinds } = this;
-    for (let dz = -8; dz <= 8; dz += 2) for (let dx = -8; dx <= 8; dx += 2) adventure.clearGround(x + dx, z + dz);
+    this.mow();
     this.foes = kinds.map((kind, i) => {
-      const way = -2.356 + (i - (kinds.length - 1) / 2) * Math.min(0.42, 5 / kinds.length), far = 4.8 + (i % 2);
+      const way = -2.356 + (i - (kinds.length - 1) / 2) * Math.min(0.42, 5 / kinds.length), far = this.still ? 2.2 + (i % 2) * 1.2 : 4.8 + (i % 2);
       const foe = spawnFoe(adventure, kind, x + Math.sin(way) * far, z + Math.cos(way) * far);
-      if (foe) { foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudges.add(player, foe.id, 1); }
+      if (foe && this.still) foe.hp = STANDS; else if (foe) { foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudges.add(player, foe.id, 1); }
       return foe;
     });
     if (this.boss) wakeToad(adventure, { x: x - 4, z: z - 4 }, true);
+  }
+
+  /** It walks back to its spot after a blow, and is whole again as soon as you let it be. */
+  private hold(foe: Imp) {
+    const { now } = this.adventure;
+    if (foe.hp !== this.hurt.get(foe)?.hp) this.hurt.set(foe, { hp: foe.hp, at: now });
+    if (foe.hp < STANDS && now - this.hurt.get(foe)!.at > 1500) foe.hp = STANDS;
+    foe.target = null;
+    if (foe.state !== 'sprout' && foe.state !== 'hurt' && foe.state !== 'stunned' && foe.state !== 'dead' && foe.state !== 'idle') { foe.state = 'idle'; foe.since = now; }
+    foe.stroll = { ...foe.home, until: now + 5000 };
   }
 
   /** Call it once for each step. */
   step() {
     const { adventure, player } = this;
     if (!this.fights) return;
+    if (this.still) { for (const foe of this.foes) if (foe) this.hold(foe); return; }
     // Imps are peaceful until someone hits them, but not here.
-    for (const foe of this.foes) if (foe && foe.state === 'idle' && foe.target !== null) { foe.state = 'chase'; foe.since = foe.provoked = adventure.now; }
+    for (const foe of this.foes) if (foe) provoke(adventure, player, foe);
     if (isDown(adventure, player)) { this.down = true; return; }
     const left = this.foes.some(foe => foe && impsIn(adventure).has(foe.id) && foe.state !== 'dead') || (this.boss && toadOf(adventure) !== null);
     if (left && !this.down) { this.clearAt = null; return; }
