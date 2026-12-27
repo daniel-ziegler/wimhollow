@@ -94,7 +94,8 @@ function nextOnIntro(adventure: Adventure, player: Player, step: GuideStep): Wim
     case 'planter': return bag.planter ? says('Put your planter down close to the workbench.') : make(adventure, player, 'planter');
     case 'seed': return says('That seed wants to grow. Put it in your planter.');
     case 'wand': return make(adventure, player, 'builders_wand');
-    case 'chest': return says('Your wand can build! Make a storage chest for everything you don’t want to carry.');
+    case 'build': return says('Hold your wand and build two pieces of a wall. Each takes a branch.');
+    case 'chest': return bag.storage_chest ? says('Put your storage chest down in our camp, for everything you don’t want to carry.') : make(adventure, player, 'storage_chest');
     case 'garden3': return says('There’s one more puzzle, just along the path. Whatever wakes the next light must be there.');
     case 'sword': return make(adventure, player, 'thorn_sword');
     case 'imps': return says('Imps live in a clearing beside the stone path, and they wear thistles. Hit them right after they jump.');
@@ -130,7 +131,7 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   if (!row[0]?.state.solved) return says('There’s an old puzzle at the end of the dirt path. Solve it.');
   if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('Put your workbench down somewhere nice.') : make(adventure, player, 'workbench');
   if (!armed) return make(adventure, player, 'thorn_sword');
-  if (bag.golden_thimble && !bag.needle) return says('Your Golden Thimble wakes the Seamantis. She hangs beside the stone path, on the way to the Mushroom Hollow. Beat her, and she gives you a needle for magic cloth. Patches on it give your gear power.');
+  if (bag.golden_thimble && !bag.needle) return says('Your Golden Thimble wakes the Seamantis. She hangs beside the stone path, on the way to the Mushroom Hollow.');
   if (bag.needle && !hasSewn(adventure, player)) {
     if (listItems(bag).some(([item]) => isPatch(item))) return says('You have a Needle! Open Patchwork in your bag. The magic cloth copies what you wear. Put a patch in a pocket to give it power.');
     if (adventure.knows('bramble_thorn')) return make(adventure, player, 'bramble_thorn');

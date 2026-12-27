@@ -45,7 +45,15 @@ export const combat: StartScreen = app => {
   for (const type of ['pointermove', 'pointerdown'] as const) window.addEventListener(type, e => { const side = Math.min(innerWidth, innerHeight) || 1; hand = e.pointerType === 'mouse' ? { x: e.clientX / side, y: e.clientY / side } : null; }, { capture: true, passive: true });
   /** Punches at once if you are free to, and otherwise as soon as you are. */
   const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at, at && (using === 'mouse' || using === 'Period') ? hand : null); if (ask) app.ask('combat', ask); };
-  const press = (by: string, at: { x: number; z: number } | null) => { const now = performance.now(); sounds.wake(); held.add(by); since = now; using = by; fight.want(now); go(now, at); };
+  const press = (by: string, at: { x: number; z: number } | null) => {
+    const now = performance.now(); sounds.wake(); using = by;
+    // The Bloom Staff goes on by itself until the next press, whether or not the button is held.
+    if (fight.channels) { if (fight.channel) stop(); else begin(now, at); return; }
+    held.add(by); since = now; fight.want(now); go(now, at);
+  };
+  const begin = (now: number, at: { x: number; z: number } | null) => { fight.channel = true; if (!fight.isUp(app.game.you)) { fight.want(now); go(now, at); } };
+  /** Your beam ends at once, and there is nothing to wait for before the next one. */
+  const stop = () => { fight.channel = false; fight.letGo(app.game.you); app.ask('healing', { stop: true }); };
   /** What you punched with last, which says where the next punch aims. */
   let using = '';
   const aim = () => (using === 'mouse' ? app.pointer : using === 'Period' ? keyAim(app) : null);
@@ -83,7 +91,10 @@ export const combat: StartScreen = app => {
     tap(x, z) {
       const me = app.game.position, dx = x - me.x, dz = z - me.z;
       if (Math.hypot(dx, dz) > NEAR || !(fight.nearest(me.x, me.z, FIGHTING, true) || fight.nearest(x, z, ON_IT))) return false;
-      using = ''; sounds.wake(); fight.want(performance.now()); go(performance.now(), { x, z });
+      // A tap beside you begins a beam, but only the button ends it, or nobody could walk with their fingers meanwhile.
+      if (fight.channels && fight.channel) return false;
+      using = ''; sounds.wake();
+      if (fight.channels) begin(performance.now(), { x, z }); else { fight.want(performance.now()); go(performance.now(), { x, z }); }
       return true;
     },
     frame(now) {
@@ -92,10 +103,13 @@ export const combat: StartScreen = app => {
       // The off-hand first, if its button is held too: it goes on between two swings.
       if (free() && !fight.waiting) fight.between?.(now, held.size ? since : null);
       if (held.size && now - since > HOLD && free()) fight.want(now, true);
+      // It ends with the last heart, at a puzzle, and with another weapon in hand. A dash or a raised shield only breaks it off for a moment.
+      if (fight.channel && (!fight.channels || fight.isDown || clickless())) stop();
+      if (fight.channel && free() && !fight.isUp(app.game.you)) fight.want(now, true);
       const to = fight.follow(now, aim()); if (to) app.ask('bow', to);
       const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);
       go(now, aim());
-      const word = fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? 'Heal' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
+      const word = fight.weapon === 'fists' ? 'Punch' : fight.channel ? 'Stop' : kinOf(fight.weapon) === 'bloom_staff' ? 'Heal' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
       if (punch.textContent !== word) punch.textContent = word;
       for (const h of fight.happened) {
         // You hear yourself wake up only once Wim's light lifts you.

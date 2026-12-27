@@ -20,9 +20,11 @@ const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
 const STOP = { fists: [50, 50, 90, 125], thorn_sword: [55, 60, 115, 130], greatsword: [75, 80, 120, 140], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0], edelweiss_spear: [45, 45, 55, 95, 30, 30, 95, 115], harvest_sickle: [45, 18, 25, 40, 85, 110], acorn_maul: [110, 110, 110, 130] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
-const STOP_OWN: { readonly [W in WeaponName]?: readonly number[] } = { moonsliver: [85, 45, 45, 50, 125, 130], frostfang: [140, 95, 95, 135, 90, 150], bellringer: [130, 130, 165, 170], storm_staff: [55, 40, 40, 115, 40, 120] };
+const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [85, 45, 45, 50, 125, 130], frostfang: [95, 95, 115, 160, 90, 165], bellringer: [130, 130, 165, 170], storm_staff: [55, 40, 40, 115, 40, 120] };
 /** Moves that go on through a hit instead of stopping: how much of that time they lose. In the turns of the Silver Storm Staff a stop would look like a stutter. */
 const GOES_ON: { readonly [W in WeaponName]?: readonly number[] } = { storm_staff: [1, 0.35, 0.35] };
+/** For trying (view/features/swing-knobs.ts): this weapon's own list, which can be changed from now on. The last number is still for a hit that beats one. */
+export const ownStops = (weapon: WeaponName, hits: number): number[] => { const all = STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return STOP_OWN[weapon] = Array.from({ length: Math.max(hits + 1, all.length) }, (_, i) => (i < all.length - 1 ? all[i]! : all.at(-1)!)) as number[]; };
 /** For the hit of this move, which is counted from 0. */
 const stopOf = (weapon: WeaponName, move: number, beats = false) => { const all = STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return (beats ? all.at(-1) : all[move]) ?? 0; };
 /** How long the picture holds when you are hurt, and how much longer than an imp the boss holds it. */
@@ -93,6 +95,8 @@ export type Happening =
   | { t: 'bit' | 'fell'; who: number; dir: number }
   | { t: 'woke'; who: number }
   | { t: 'cast' | 'taunt' | 'healed'; who: number }
+  /** One of the three pulses of a Bloom Staff, from 0. */
+  | { t: 'pulse'; who: number; n: number }
   /** A fireball that someone threw goes off. */
   | { t: 'boom'; x: number; z: number }
   /** Something heavy comes down. */
@@ -165,6 +169,17 @@ export class Fight {
 
   constructor(private readonly game: Game) {}
 
+  /** Whether you keep up the beam of your Bloom Staff. One press begins it and the next ends it. ui/features/combat.ts asks for one cast after the other meanwhile. */
+  channel = false;
+  /** Whether a press starts and stops what you hold, instead of one swing. */
+  get channels() { return this.weapon === 'bloom_staff'; }
+  /** The swing of someone's beam ends at once, and yours may begin again. */
+  letGo(who: number) {
+    if (this.swings.get(who)?.weapon !== 'bloom_staff') return;
+    this.swings.delete(who);
+    if (who === this.game.you) { this.wish = null; this.again = this.rests = -1e9; }
+  }
+
   /** How much of its usual pull each weapon has, and from how far. Sliders in dev mode change it, for this browser only. */
   readonly pull = { fists: 1, thorn_sword: 1, from: 1 };
   /** Who holds the Silver Storm Staff or the Silver Spear to charge it, and since when, by this browser's clock. */
@@ -236,7 +251,7 @@ export class Fight {
   get isDown() { return this.down.has(this.game.you); }
   get serverNow() { return this.now + (this.offset ?? 0); }
 
-  welcome() { this.lent = null; this.charging.clear(); this.flurry = null; this.held = null; this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.fell.clear(); this.woke.clear(); this.armed.clear(); this.built.clear(); this.raised = new Set(); this.pressed.until = -1e9; this.foughtAt = -1e9; this.tauntAt = 0; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; this.harm_ = []; for (const p of this.game.people.values()) p.pose = null; }
+  welcome() { this.lent = null; this.channel = false; this.charging.clear(); this.flurry = null; this.held = null; this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.fell.clear(); this.woke.clear(); this.armed.clear(); this.built.clear(); this.raised = new Set(); this.pressed.until = -1e9; this.foughtAt = -1e9; this.tauntAt = 0; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; this.harm_ = []; for (const p of this.game.people.values()) p.pose = null; }
 
   receive(news: unknown, now: number) {
     if (typeof news !== 'object' || news === null) return;

@@ -2,6 +2,7 @@ import { APART as TESTING_ONE } from '../address';
 import * as THREE from 'three';
 import { PAIL } from '../../rules/crops';
 import { ducking } from '../../rules/hollow';
+import { BLOOM_BEAM } from './bloom-beam';
 import { kinOf } from '../../rules/features/combat';
 import type { ItemId } from '../../rules/items';
 import { gaits } from './moves/gait';
@@ -129,6 +130,8 @@ const SLUNG = { at: new THREE.Vector3(0.5, 19, -10.5), turn: new THREE.Quaternio
 const wornAt = (item: ItemId) => (kinOf(item) === 'willow_bow' ? SLUNG : item === 'edelweiss_spear' || item === 'storm_staff' ? WORN_SPEAR : kinOf(item) === 'greatsword' ? WORN_LONG : WORN);
 /** Where someone's string is held and where an arrow on it crosses the bow, from where they stand, as they were last drawn. */
 export const nocks = new Map<number, { nock: THREE.Vector3; grip: THREE.Vector3 }>();
+/** Where the heart of someone's Bloom Staff is, from where they stand on the ground, as they were last drawn. Only while it is in their hand. */
+export const blossoms = new Map<number, THREE.Vector3>();
 const tie = new THREE.Vector3(), mid = new THREE.Vector3(), pulls = new THREE.Vector3();
 /** Draws the string from both ends of the bow to where it is held. */
 function bend(string: readonly THREE.Mesh[], pull: number) {
@@ -319,7 +322,7 @@ export class PeopleView {
     let made = 0;
     // Someone who picked their look, or puts on another hood or outfit, gets a new figure.
     for (const [id, figure] of this.figures) if (!people.has(id) || figure.wears !== wearsOf(people.get(id)!) || (!figure.wears && figure.dress?.hood !== people.get(id)!.outfit?.hood)) {
-      figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.cloth.dispose(); figure.joined?.dispose(); figure.dress?.dispose(); this.figures.delete(id);
+      figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.cloth.dispose(); figure.joined?.dispose(); figure.dress?.dispose(); this.figures.delete(id); blossoms.delete(id);
     }
     for (const person of people.values()) {
       let figure = this.figures.get(person.id);
@@ -366,6 +369,10 @@ export class PeopleView {
         const { joint } = figure.held, { position } = figure.group; figure.group.updateMatrixWorld(true);
         at.nock.copy(mid); at.grip.set(0, 0, 0); for (const v of [at.nock, at.grip]) v.applyMatrix4(joint.matrixWorld).sub(position);
       }
+      if (figure.held?.item === 'bloom_staff' && person.drawn > 0) {
+        let at = blossoms.get(person.id); if (!at) blossoms.set(person.id, at = new THREE.Vector3());
+        figure.group.updateMatrixWorld(true); at.set(0, (BLOOM_BEAM.starts - GRIP) / SIZE, 0).applyMatrix4(figure.held.joint.matrixWorld); at.x -= x; at.y -= ground; at.z -= z;
+      } else blossoms.delete(person.id);
       this.at.set(x, 1.5 + ground, z).project(camera);
       // Clothes move only on people in the picture, or so near its edge that their shadow could be.
       if (Math.abs(this.at.x) < 1.4 && Math.abs(this.at.y) < 1.4) figure.cloth.move(figure.group, { seconds, stride: figure.stride, sway: figure.sway, ahead: Math.cos(go), side: Math.sin(go), turn: turn + (person.pose?.more ? person.pose.twist ?? 0 : 0), bend: person.pose?.bend });
@@ -452,7 +459,7 @@ export class PeopleView {
       if (drawn < 1) {
         // On its way between the back and the hand: over the shoulder, with the arm reaching for the grip. A bow goes further around, because it is wide.
         const { position: at, quaternion: way } = thing.joint;
-        at.lerpVectors(worn!.at, away.copy(at), drawn); at.y += Math.sin(drawn * Math.PI) * 9; at.x -= Math.sin(drawn * Math.PI) * (thing.string.length ? 13 : 4);
+        at.lerpVectors(worn!.at, away.copy(at), drawn); at.y += Math.sin(drawn * Math.PI) * 9; at.x -= Math.sin(drawn * Math.PI) * (thing.string.length ? 13 : 9);
         way.slerpQuaternions(worn!.turn, fold.copy(way), drawn);
         const to = away.copy(at).sub(parts.armL.position), long = Math.min(1.7, Math.max(0.8, to.length() / 9.1));
         parts.armL.scale.set(1.08, long, 1.08);

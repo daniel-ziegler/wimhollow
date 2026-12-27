@@ -1,0 +1,23 @@
+# Sliders for animations and effects
+
+Read this when you change or add the numbers of a weapon's swing, an off-hand or an effect.
+
+In `/?test=feel`, the left side has a slider for each number that the worn item reads. They come from the code, so nobody builds a panel by hand. The mark under a slider is the game's own value.
+
+**A swing needs nothing.** Every combo in `CUTS`, `GREAT`, `OWN` and so on (`client/view/features/combat.ts`) gets its sliders from `client/view/features/swing-knobs.ts`: timing, poses, the freeze on a hit, the trail. The time and contact of the rules move along in that page, so the blow lands when it looks like it.
+
+**An effect needs one call** (`client/tune.ts`):
+
+```ts
+export const BEAM = tuned('bloom_staff', 'Beam', { thick: 0.6, wisps: 14 }, { thick: 'Thickness', wisps: ['Number of wisps', 0, 40] });
+```
+
+- The first is the item it belongs to, and the second the name of the group. An item can have several groups.
+- The values are the game's own. Without ends, a slider goes from 0 to about two and a half times as much.
+- The names are read by people who don't know the code: "Thickness", not `thick`.
+- Read `BEAM.thick` where it is drawn, in every frame. What is worked out once, such as a shape, is made anew in a function given as the fifth argument.
+- An item with numbers of its own should not share them with another one, or its sliders change both.
+
+**What someone sends back** is a link with `&tune=moonsliver~Hit 2~past~250;…`: item, group, number and value. To make it the game's own, write the value into the code. For an effect it is the number in `tuned`. For a swing, `swing-knobs.ts` says what each one stands for: `wind` is `from`, `cut` is `for`, and `past` is the yaw of the second blade in degrees. `after`, `wind` and `cut` also change `time` and `contact` in `WEAPONS` (`rules/features/combat.ts`).
+
+Numbers of an element, such as fire, are in `client/pack/look.ts` and count wherever it shows. Its values were chosen on purpose, so ask before you change them for everyone.

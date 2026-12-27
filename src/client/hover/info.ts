@@ -30,31 +30,29 @@ export interface Target {
   boss?: boolean; shape: Shape | null; tell(): Told;
 }
 
-/** Where the world is wide, imps don't wait for a hit (BUMPS in rules/features/imps.ts). */
-const BOLD_IMP = 'Attacks you when you come close. It pounces along the red strip.';
-/** Two short sentences at most: what it does, and what helps. */
+/** One or two short sentences of flavor. How it fights and what helps is for people to find out, so never say that here. */
 const FOES: Readonly<Record<ImpKind, string>> = {
-  imp: 'Leaves you alone until you hit it. Then it pounces along the red strip.',
-  cub: 'Hides and waits. It rushes at you once you look away.',
-  hive: 'Throws honey that slows you down. Get up close.',
-  totter: 'Three mushrooms in a stack. Hits knock them apart.',
-  whirl: 'Comes at you spinning. Every hit makes it hop back.',
-  bellstilt: 'Drops a poison cloud on whoever stands under it.',
-  fleecer: 'Looks like a sheep. Don’t trust it.', oompaw: 'Blows one huge blast. Come close and it shoves you away.', moletain: 'Its back is solid rock. Hit it from the front.',
+  imp: 'Small, grumpy and full of thistles.',
+  cub: 'All prickles and big eyes. Is it shy?',
+  hive: 'Something in there is humming. It smells sweet.',
+  totter: 'Three mushrooms who go everywhere together.',
+  whirl: 'It never sits still.',
+  bellstilt: 'So tall, and so quiet. What a strange smell.',
+  fleecer: 'A very fluffy sheep. Probably.', oompaw: 'You can hear it practicing from far away.', moletain: 'Half mole, half mountain.',
 };
 const ITEMS_SAY: Partial<Record<ItemId, string>> = {
   branch: 'Good dry wood, for a workbench and for walls.', stone: 'Smooth and heavy. You need some for a workbench.',
   glowcap: 'A small mushroom that shines at night.', gem_seed: 'Plant it in a planter, and a gem plant grows.',
 };
 const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: string; what?: string; name?: string }>> = {
-  ore_rock: { tall: 1, wide: 0.7, text: 'Break it with a pickaxe. It grows back.' },
-  workbench: { tall: 1.1, wide: 0.75, text: 'Where you craft weapons, tools and gear.' }, chest: { tall: 0.75, wide: 0.5, text: 'Something is waiting in it.' }, storage_chest: { tall: 0.75, wide: 0.5, text: 'Keeps your things. Raiders like full ones.' },
-  gem_plant: { tall: 0.95, wide: 0.42, text: 'Grows gem fruit, and sometimes a new seed.', what: 'Plant' }, wim_lantern: { tall: 1.5, wide: 0.35, text: 'Wim lived in here until somebody lit it.', name: 'Wim’s lantern' },
-  canoe: { tall: 0.5, wide: 0.8, text: 'Takes you down the river to the sea.' },
-  planter: { tall: 0.6, wide: 0.45, text: 'For growing crops. They like water.' },
-  shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 0.7, wide: 0.45, text: 'Sweet and full of dew. They grow back.', what: 'Plant' }, wild_bellsquash: { tall: 0.6, wide: 0.45, text: 'A fat squash. It grows back.', what: 'Plant' },
-  wild_moonmorel: { tall: 0.5, wide: 0.4, text: 'Mushrooms that shine at night. They grow back.', what: 'Plant' }, wild_cloudberry: { tall: 0.5, wide: 0.4, text: 'Berries as soft as clouds. They grow back.', what: 'Plant' },
-  wild_starberry: { tall: 0.55, wide: 0.4, text: 'Sweet, with stars for seeds. Eat one to mend. They grow back.', what: 'Plant' },
+  ore_rock: { tall: 1, wide: 0.7, text: 'Very hard. Who knows what’s inside?' },
+  workbench: { tall: 1.1, wide: 0.75, text: 'Where you craft weapons, tools and gear.' }, chest: { tall: 0.75, wide: 0.5, text: 'Something is waiting in it.' }, storage_chest: { tall: 0.75, wide: 0.5, text: 'Keeps your things.' },
+  gem_plant: { tall: 0.95, wide: 0.42, text: 'Grows gem fruit.', what: 'Plant' }, wim_lantern: { tall: 1.5, wide: 0.35, text: 'Wim lived in here until somebody lit it.', name: 'Wim’s lantern' },
+  canoe: { tall: 0.5, wide: 0.8, text: 'Made for the river.' },
+  planter: { tall: 0.6, wide: 0.45, text: 'For growing things.' },
+  shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 0.7, wide: 0.45, text: 'Sweet and full of dew.', what: 'Plant' }, wild_bellsquash: { tall: 0.6, wide: 0.45, text: 'A fat squash.', what: 'Plant' },
+  wild_moonmorel: { tall: 0.5, wide: 0.4, text: 'Mushrooms that shine at night.', what: 'Plant' }, wild_cloudberry: { tall: 0.5, wide: 0.4, text: 'Berries as soft as clouds.', what: 'Plant' },
+  wild_starberry: { tall: 0.55, wide: 0.4, text: 'Sweet, with stars for seeds.', what: 'Plant' },
 };
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -74,7 +72,7 @@ export class Around {
       const f = FIGURES[imp.kind];
       out.push({ key: `foe ${imp.id}`, side: 'foe', id: imp.id, x: imp.x, z: imp.z, tall: (f.tallNow?.(imp) ?? f.tall) - 0.2, wide: Math.max(0.36, f.wide), low: 0, shape: figured(combat?.figureOf(imp.id)), tell: () => {
         const after = imp.state === 'idle' ? undefined : imp.after === game.you ? 'you' : game.people.get(imp.after)?.name;
-        return { name: upper(kindOf(imp).one), what: after ? `After ${after}` : 'Enemy', text: imp.kind === 'imp' && game.land.map.places ? BOLD_IMP : FOES[imp.kind], health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null };
+        return { name: upper(kindOf(imp).one), what: after ? `After ${after}` : 'Enemy', text: FOES[imp.kind], health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null };
       } });
     }
     const { boss } = fight, toad = boss && links.sceneOf(boss.name === 'wartlock' ? 'toad' : 'bosses');
@@ -93,7 +91,7 @@ export class Around {
     const talk = talkIn(game);
     if (talk.figures) for (const [who, name, text] of [['moth', 'Moth', 'Lives by the pond. You can talk to her.'], ['heron', 'Heron', 'Lives by the pond. You can talk to him.']] as const) if (near(talk.at[who])) out.push({ key: `folk ${who}`, side: 'folk', id: 0, x: talk.at[who].x, z: talk.at[who].z, tall: who === 'moth' ? 1.25 : 1.35, wide: 0.4, low: who === 'moth' ? 0.5 : 0, shape: { figure: talk.figures[who] }, tell: () => ({ name, what: '', text, health: null, item: null, has: null }) });
     if (talk.sister && near(talk.sister)) { const { x, z, figure } = talk.sister; out.push({ key: 'folk sister', side: 'folk', id: 0, x, z, tall: 1.2, wide: 0.45, low: 0.45, shape: { figure }, tell: () => ({ name: 'The moth’s sister', what: 'Moth', text: talk.stage === 'home' ? 'Home again.' : 'Follows any light that is close.', health: null, item: null, has: null }) }); }
-    for (const [id, crow] of crows) if (near(crow)) out.push({ key: `folk crow ${id}`, side: 'folk', id: 0, x: crow.x, z: crow.z, tall: 1.3, wide: 0.35, low: 0.6, shape: { figure: crow.figure }, tell: () => ({ name: 'Crow', what: '', text: 'Gives a hint for something rare to eat.', health: null, item: null, has: null }) });
+    for (const [id, crow] of crows) if (near(crow)) out.push({ key: `folk crow ${id}`, side: 'folk', id: 0, x: crow.x, z: crow.z, tall: 1.3, wide: 0.35, low: 0.6, shape: { figure: crow.figure }, tell: () => ({ name: 'Crow', what: '', text: 'It has its eye on your bag.', health: null, item: null, has: null }) });
     for (const thing of game.land.things.values()) {
       const { kind, id, x, z, state } = thing;
       if (!near(thing) || state.gone) continue;
@@ -104,7 +102,7 @@ export class Around {
         continue;
       }
       const say = THINGS_SAY[kind];
-      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Keep raiders off a full storage chest to get its key.' : say.text, health: null, item: null, has: null }) });
+      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Some thief must have the key.' : say.text, health: null, item: null, has: null }) });
     }
     return out;
   }

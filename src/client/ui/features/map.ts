@@ -8,6 +8,7 @@ import type { Thing, ThingKind } from '../../../rules/things';
 import { exploredOf, hearExplored, isExplored } from '../../explored';
 import type { Person } from '../../game';
 import { whereNext } from '../../goals';
+import { raid } from '../../raid';
 import { groundReady } from '../../view/mountain/ground';
 import { COLORS } from '../../view/palette';
 import { onPictureBack } from '../lost';
@@ -34,6 +35,8 @@ const INK = '#1d1830', CREAM = '#fff3c0', WOOD = '#dba468';
 
 /** Where to go next, in the blue of Wim and of the fireflies that wait there. How long one ring takes to spread, in milliseconds. */
 const NEXT = { blue: '#7fd4ff', rings: 1800 } as const;
+/** Raiders, for as long as they are there. The first rings are wider, so that people look. In milliseconds. */
+const RAID = { red: '#ff3b4e', rings: 1100, loud: 9000 } as const;
 
 /** What a base is made of. Pieces this many tiles apart belong together, and a few of them, or a workbench, make a base. */
 const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter']), APART = 8, ENOUGH = 6;
@@ -264,6 +267,8 @@ export const map: StartScreen = app => {
       });
       shown.push({ place: { ...next, icon: 'shrine', name: 'Your next goal' }, x: p.x, y: p.y, wide: 20 * small });
     }
+    const raided = raid.at && inside(spot(raid.at), 11);
+    if (raided) shown.push({ place: { ...raid.at!, icon: 'camp', name: 'Raiders!' }, x: raided.x, y: raided.y, wide: 22 * small });
     name(shown);
     const houses = bases.map(base => {
       const p = spot(base), edge = inside(p, 11);
@@ -281,6 +286,14 @@ export const map: StartScreen = app => {
       // Where the sign of a house would lie under it, it stands beside the house.
       const house = houses.find(h => Math.hypot(h.x - p.x, h.y - p.y) < 13 * small);
       sign(house ? { x: house.x + 12 * small, y: house.y + 3 * small } : p, big ? 1.1 : 0.85, 0, () => { solid(CHEST, found ? '#f2b63d' : '#b0714a', 1.6); pen.lineWidth = 1.4; pen.stroke(BAND); });
+    }
+    if (raided) {
+      const now = performance.now(), along = calm.matches ? 0.4 : (now - raid.since) % RAID.rings / RAID.rings, wide = now - raid.since < RAID.loud ? 26 : 12;
+      sign(raided, big ? 1.15 : 1, 0, () => {
+        pen.beginPath(); pen.arc(0, 0, 6 + along * wide, 0, 7); pen.globalAlpha = 1 - along; pen.strokeStyle = RAID.red; pen.lineWidth = 3.4; pen.stroke(); pen.globalAlpha = 1;
+        pen.beginPath(); pen.arc(0, 0, 6, 0, 7); pen.strokeStyle = INK; pen.lineWidth = 4; pen.stroke(); pen.fillStyle = RAID.red; pen.fill();
+        pen.fillStyle = '#ffffff'; pen.fillRect(-1.2, -3.8, 2.4, 4.6); pen.fillRect(-1.2, 1.8, 2.4, 2.2);
+      });
     }
     for (const person of game.people.values()) {
       if (person === me) continue;

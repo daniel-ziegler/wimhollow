@@ -62,10 +62,12 @@ export function grownAt(from: number, much: number, soil: Wet): number {
   const wet = Math.max(0, soil.wet - from), most = wet * pace(soil);
   return much <= most ? from + much / pace(soil) : from + wet + much - most;
 }
+/** How many times faster than usual it grows, as on the longer first trail. */
+export const fasterOf = ({ state }: Thing) => Number(state.faster) || 1;
 /** When a growing plant will be ready, if nobody waters it again. */
 export function ripeAt(planter: Thing): number {
   const crop = cropOf(planter), { stage, until } = planter.state;
-  return crop ? grownAt(Number(until), Math.max(0, RIPE - 1 - Number(stage)) * CROPS[crop].grows / RIPE, wetOf(planter)) : Infinity;
+  return crop ? grownAt(Number(until), Math.max(0, RIPE - 1 - Number(stage)) * CROPS[crop].grows / RIPE / fasterOf(planter), wetOf(planter)) : Infinity;
 }
 
 /** The planters that belong together: the four of a garden plot, or one by itself. */

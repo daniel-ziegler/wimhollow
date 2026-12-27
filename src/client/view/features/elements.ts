@@ -7,6 +7,7 @@ import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import type { Game, Person } from '../../game';
+import { ARC } from '../../pack/arc';
 import { Coat, edges, Trails } from '../../pack/edge';
 import { Field } from '../../pack/field';
 import { Effects } from '../../pack/fx';
@@ -15,6 +16,7 @@ import { sample } from '../../pack/sting';
 import { tileAt } from '../../../rules/map';
 import { freeFist } from '../people';
 import { FACING } from './combat';
+import { middleOf } from './cores';
 import type { ForestView } from '../forest/forest';
 import type { FeatureView, Scene } from './scene';
 
@@ -74,7 +76,7 @@ class ElementScene implements Scene {
   /** The effects of an element, which are drawn for as long as this needs. */
   private use(e: Element, ms: number): Effects {
     if (this.warm) { this.warm = false; for (const { effects } of this.fx.values()) { effects.clear(); effects.land = this.ripples; } }
-    const f = this.fx.get(e)!; f.until = Math.max(f.until, this.now + ms + LINGER); return f.effects;
+    const f = this.fx.get(e)!; f.until = Math.max(f.until, this.now + ms + LINGER); f.effects.facing.copy(FACING); return f.effects;
   }
   private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run }); }
   /** Where an enemy is in each picture. One that is gone, and a boss, stays where it was. */
@@ -83,18 +85,21 @@ class ElementScene implements Scene {
   private person(id: number, y: number) { let last: Spot | null = null; return (): End => { const at = this.game.people.get(id)?.shown; if (at) last = { x: at.x, z: at.z }; return { x: last?.x ?? 0, y, z: last?.z ?? 0 }; }; }
   private hand(id: number) { let last: End | null = null; return (): End => { const person = this.game.people.get(id); if (person) last = freeFist(person.shown, person.pose); return last ?? { x: 0, y: 0, z: 0 }; }; }
 
-  /** A small shock: a twitch and one spark. Whoever it hits goes on with what they do. */
-  private zap(mark: Mark) {
+  /** The middle of whoever is meant, or a place at about that height. */
+  private body([id, x, z]: Mark): { at: () => End; front: number } { return middleOf(this.game, this.group, id, x, z) ?? { at: () => ({ x, y: 0.8, z }), front: 0 }; }
+  /** A small shock: a twitch, the current over its body and spikes of light. Whoever it hits goes on with what they do. */
+  private zap(mark: Mark, size = 1, { at, front } = this.body(mark)) {
+    this.use('lightning', 200).zap('lightning', at, size, front);
     if (this.fight.imps.get(mark[0])?.state === 'stunned') return;
     if (mark[0]) this.elements.ail(mark[0]).twitch = this.now;
-    this.use('lightning', 200).crackle('lightning', this.seen(mark), 70, 0.8);
+    this.use('lightning', 200).crackle('lightning', at, 70, 0.8);
   }
   /** Lightning goes from the first to each of the others in turn. */
   private leap(path: readonly Mark[], wait: number) {
-    path.slice(1).forEach((to, i) => {
-      const from = path[i]!;
-      this.in(wait + i * LIGHTNING.gap, () => this.use('lightning', 190).arcTo('lightning', this.chest(from), this.chest(to), 190, 1, undefined, { jump: true }));
-      this.in(wait + i * LIGHTNING.gap + 16, () => this.zap(to));
+    const bodies = path.map(mark => this.body(mark));
+    bodies.slice(1).forEach((to, i) => {
+      const from = bodies[i]!, late = wait + i * ARC.gap;
+      this.use('lightning', late + ARC.lasts).leap('lightning', from.at, to.at, { wait: late, front: Math.max(from.front, to.front), lands: () => this.zap(path[i + 1]!, 1, to) });
     });
   }
   private burn(mark: Mark, big: boolean) {
@@ -123,7 +128,7 @@ class ElementScene implements Scene {
     // The server decides a blow before it lands on this screen.
     const wait = this.fight.untilContact(m.by, now);
     switch (m.t) {
-      case 'jump': this.leap(m.path, wait + 30); break;
+      case 'jump': this.leap(m.path, m.soon ? 0 : wait + 30); break;
       case 'bolt': this.in(wait, () => { const { x, z } = this.seen(m.at)(), fx = this.use('lightning', 1600); fx.strike('lightning', x, z, 300); fx.earth('lightning', x, z, 1); }); break;
       case 'burn': this.in(wait, () => { for (const who of m.who) this.burn(who, m.big); }); break;
       case 'stream': {
@@ -149,10 +154,10 @@ class ElementScene implements Scene {
   }
   private thrown({ by, dir, path }: Extract<ElementNews, { t: 'throw' }>) {
     this.casts.cast(by, dir, this.now);
-    const hand = this.hand(by), first = path[0]!, hits = first[0] !== 0 || path.length > 1 || this.bossAt(first), aim = hits ? this.chest(first) : (): End => ({ x: first[1], y: 0.05, z: first[2] });
+    const hand = this.hand(by), first = path[0]!, hits = first[0] !== 0 || path.length > 1 || this.bossAt(first), body = this.body(first), aim = hits ? body.at : (): End => ({ x: first[1], y: 0.05, z: first[2] });
     this.in(OUT, () => {
-      const fx = this.use('lightning', 1600); fx.arcTo('lightning', hand, aim, 230, 1.3, 0.12);
-      if (hits) { this.zap(first); this.leap(path, 30); } else fx.earth('lightning', first[1], first[2], 0.5);
+      const fx = this.use('lightning', 1600); fx.arcTo('lightning', hand, aim, 230, 1.3, 0.05, { front: hits ? body.front : 0 });
+      if (hits) { this.zap(first, 1.15, body); this.leap(path, 30); } else fx.earth('lightning', first[1], first[2], 0.5);
     });
   }
   /** The Life Pendant's beam goes to a friend, and its light on around them. On yourself it is only as long as your arm, so that light is nearly all of it. */
@@ -169,7 +174,7 @@ class ElementScene implements Scene {
     for (const o of this.later.filter(o => o.at <= now)) { this.later.splice(this.later.indexOf(o), 1); o.run(); }
     for (const id of elements.ails.keys()) if (!fight.imps.has(id)) { elements.ails.delete(id); }
     for (const h of fight.happened) {
-      if (h.t === 'hit' && !h.far) { if (elements.edges.get(h.by) === 'lightning') this.zap([h.imp, h.x, h.z]); }
+      if (h.t === 'hit' && !h.far) { if (elements.edges.get(h.by) === 'lightning') this.zap([h.imp, h.x, h.z], 0.8); }
       else if (h.t === 'stunned') { const imp = [...fight.imps.values()].find(o => o.state === 'stunned' && Math.hypot(o.x - h.x, o.z - h.z) < 0.01); if (imp) this.use('lightning', LIGHTNING.stun).crackle('lightning', this.seen([imp.id, imp.x, imp.z]), LIGHTNING.stun); }
     }
     for (const draw of elements.life.splice(0)) draw(this.use('life', 0));
