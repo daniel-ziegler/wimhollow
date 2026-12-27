@@ -519,8 +519,9 @@ function whipping(weapon: WeaponName, move: number, from: Stance, fromBlade: Bla
   const cuts = waysOf(weapon)!, cut = cuts[move]!, follows = move + 1 < WEAPONS[weapon].moves.length ? cuts[move + 1] : undefined;
   const at = (which: number, start: Stance, blade: Blade) => (ms: number) => bodyOf({ ...swung(weapon, which, ms, start, blade, STILL), more: null });
   const across = (c: Cut) => !c.thrust && !c.arc && !c.path && Math.abs(c.blade[1].yaw - c.blade[0].yaw) > 1.8;
+  const way = (c: Cut) => (Math.abs(c.blade[1].yaw - c.blade[0].yaw) > 1.8 ? Math.sign(c.blade[1].yaw - c.blade[0].yaw) : 0);
   const goes = whipped({ cut, at: at(move, from, fromBlade), rests: bodyOf({ stance: cut.body[2], blade: cut.blade[2], more: null }), sweeps: across(cut), own: !!cut.arc,
-    next: follows && !follows.arc ? { cut: follows, at: at(move + 1, cut.body[2], cut.blade[2]), sweeps: across(follows), begins: moveIn(weapon, move).time } : null },
+    next: follows && !follows.arc ? { cut: follows, at: at(move + 1, cut.body[2], cut.blade[2]), sweeps: across(follows), turns: !cut.thrust && !follows.thrust && way(cut) * way(follows) < 0, begins: moveIn(weapon, move).time } : null },
     bodyOf({ stance: from, blade: fromBlade, more }), sped && Object.fromEntries(PARTS.map(p => [p, sped[p] / 1000])) as Body);
   return ms => {
     const held = heldOf(goes(ms)), hop = hopOf(cut, ms), spin = swung(weapon, move, ms, from, fromBlade, STILL).spin;

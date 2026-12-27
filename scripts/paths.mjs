@@ -17,7 +17,7 @@ const nothing = new Proxy(function () {}, { get: (_, key) => (key === Symbol.toP
 for (const name of ['document', 'window', 'location', 'localStorage', 'sessionStorage', 'matchMedia', 'addEventListener', 'history', 'Image', 'AudioContext', 'HTMLElement']) if (!(name in globalThis)) globalThis[name] = name === 'location' ? { search: '', hash: '', href: 'http://localhost/', origin: 'http://localhost', pathname: '/' } : name === 'matchMedia' ? () => ({ matches: false, addEventListener() {} }) : nothing;
 const { trace } = await import(pathToFileURL(`${out}/trace.mjs`).href);
 
-const BIG = 270, W = 400, H = 420, FACES = 0.6; // They face down to the right a little, so that both sides of a swing show.
+const BIG = Number(take('big', 270)), W = 400, H = 420, FACES = 0.6; // They face down to the right a little, so that both sides of a swing show.
 const seen = ([x, y, z]) => { const c = Math.cos(FACES), s = Math.sin(FACES), rx = x * c + z * s, rz = -x * s + z * c; return [W / 2 + rx * BIG * 0.42, H * 0.6 + (rz * 0.72 - y * 0.7) * BIG * 0.42]; };
 const color = v => `hsl(${Math.round(240 - 240 * Math.min(1, v))} 85% 55%)`;
 let sheet = '', row = 0, wide = 0;
