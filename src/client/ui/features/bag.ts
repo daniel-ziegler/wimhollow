@@ -206,7 +206,7 @@ export const bag: StartScreen = app => {
   const isSeed = (item: ItemId) => itemInfo(item).use === 'Plant';
   const inFight = () => { const { x, z } = game.position; return fightOf(game).nearest(x, z, ANGRY, true) !== null; };
   let calls = -1, lookedAt = 0;
-  const call = (item: ItemId, i: number) => `<span class="call" style="--at: ${i === FRESH ? 88 : 8 + i * 10.5}%"><kbd>${(i + 1) % 10}</kbd>${itemInfo(item).use} your ${ITEMS[item].name.toLowerCase()}${needsPlanter(item) ? ' in a planter' : ''}!</span>`;
+  const call = (item: ItemId, i: number) => `<span class="call" style="--at: ${i === FRESH ? 88 : 8 + i * 10.5}%"><kbd>${(i + 1) % 10}</kbd>${itemInfo(item).use} your ${ITEMS[item].name.toLowerCase()}${needsPlanter(item, game.gear) ? ' in a planter' : ''}!</span>`;
   const slots = () => { calls = calling(); return `<div class="strap">${bar.map((kept, i) => {
     const item = kept && comes(kept) ? null : kept, n = stackIn(i)?.count ?? 0, is = [!open && hand === i && 'on', item && !n && 'out', picked && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed', calls === i && 'calls'].filter(Boolean).join(' ');
     return `<button type="button" class="slot ${is}" data-at="slot-${i}" data-slot="${i}" ${item ? `data-tip="${item}"` : ''} aria-label="${i + 1}: ${item ? `${ITEMS[item].name}, ${n}` : 'empty'}" ${open ? '' : `aria-pressed="${hand === i}"`}><kbd>${i + 1}</kbd>${item ? `${picture(item)}<b class="count">${n}</b>` : ''}${item && calls === i ? call(item, i) : ''}</button>`;

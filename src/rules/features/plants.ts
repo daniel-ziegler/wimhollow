@@ -1,4 +1,5 @@
 // Planting gem seeds, growing them and picking the gem fruit.
+// In worlds with gear a gem seed only grows in a planter (farming.ts), because Tobias asked for that. Gem plants that stood in the grass before stay, and still give fruit and their seed back.
 import type { Adventure } from '../adventure';
 import type { Land } from '../land';
 import { tileAt } from '../map';
@@ -51,6 +52,7 @@ export const plants: Feature = {
     gem_seed(adventure, player, { x, z }) {
       const planter = emptyPlanterAt(adventure.land, x, z);
       if (planter) { sow(adventure, player, planter, 'gem_seed'); return; }
+      if (adventure.gear) { adventure.say(player, 'Gem seeds only grow in a planter. You craft one at a workbench.'); return; }
       const why = whyNotPlant(adventure.land, x, z);
       if (why) { adventure.say(player, why); return; }
       if (!adventure.take(player, { gem_seed: 1 })) return;
