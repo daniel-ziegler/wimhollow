@@ -92,8 +92,8 @@ export function cutOffPage() {
   };
   /** Whether the fire shows here and nothing goes on with it right outside of this shape. */
   const ends = (sum, k, whole, w, hot) => sum[k] >= hot && [k - 4, k + 4, k - w * 4, k + w * 4].some(n => !whole[n] && sum[n] < hot);
-  /** Whether the shape goes on for a while from here. Drops and flakes of a few points have no edge that anybody sees. */
-  const deep = (whole, k, by) => { for (let i = 1; i <= THIN; i++) if (!whole[k + by * i]) return false; return true; };
+  /** Whether the shape is thick enough here for an edge that anybody sees. Drops, flakes and thin streaks of a few points are not. */
+  const wide = (whole, k, by) => { let n = 1; for (let i = 1; n <= THIN && whole[k + by * i]; i++) n++; for (let i = 1; n <= THIN && whole[k - by * i]; i++) n++; return n > THIN; };
   const look = (scene, camera, W, H, heat) => {
     const things = [], others = [], often = new Map();
     scene.traverse(o => { if (o.isMesh || o.isSprite || o.isPoints || o.isLine) others.push([o, o.layers.mask]); });
@@ -112,7 +112,7 @@ export function cutOffPage() {
       const [, , w, h] = part, edge = [], all1 = heat ? read(scene, camera, null, W, H, others, part) : null, hot = heat && /exp\(6/.test(m.fragmentShader) ? BURNS : GLOWS; let around = 0, worst = 0;
       for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
         const n = j * w + i, k = n * 4; if (!whole[k] || (whole[k - 4] && whole[k + 4] && whole[k - w * 4] && whole[k + w * 4])) continue;
-        if (![1, -1, w, -w].some(by => !whole[k - by * 4] && deep(whole, k, by * 4))) continue;
+        if (!wide(whole, k, 4) || !wide(whole, k, w * 4)) continue;
         around++; const a = real[k + 3] / 255, light = Math.max(real[k], real[k + 1], real[k + 2]) / 255, much = heat ? (light > 0.05 && ends(all1, k, whole, w, hot * 255 * 1.25) ? Math.max(1, light / hot) : 0) : Math.max(light / LIGHT, a / COVER);
         if (much >= 1) { edge.push(n); worst = Math.max(worst, much); }
       }
