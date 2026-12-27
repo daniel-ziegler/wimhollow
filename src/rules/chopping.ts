@@ -111,14 +111,14 @@ export const reachOf = ({ wide }: Tree) => Math.max(1.75, wide + 1.35);
 /** From the least rare to the rarest. */
 export const RARITIES = ['uncommon', 'rare', 'superb', 'epic'] as const;
 export type Rarity = (typeof RARITIES)[number];
-/** Always on top of the wood. The rarest are for very strong recipes, as the finds of mining are. */
+/** Always on top of the wood. Recipes take the uncommon and rare ones. The rarest are for very strong recipes, as the finds of mining are. */
 export const FINDS = {
   birch: { uncommon: 'bark_curl', rare: 'owl_feather', superb: 'blue_egg', epic: 'golden_leaf' },
   oak: { uncommon: 'big_acorn', rare: 'curly_wood', superb: 'glow_mushroom', epic: 'silver_acorn' },
   redwood: { uncommon: 'red_cone', rare: 'red_resin', superb: 'ember_feather', epic: 'glowing_heartwood' },
 } as const satisfies Record<Wood, Record<Rarity, ItemId>>;
 /** How many of each fall out of one whole tree, with the first axe, no luck, and only good blows. */
-const ODDS: Record<Rarity, number> = { uncommon: 1 / 15, rare: 1 / 300, superb: 1 / 2500, epic: 1 / 15_000 };
+const ODDS: Record<Rarity, number> = { uncommon: 1 / 8, rare: 1 / 40, superb: 1 / 2500, epic: 1 / 15_000 };
 /** How many times as likely each gets with an axe, with luck, and with a perfect blow. */
 export const BETTER: Record<Rarity, { axe: Record<AxeId, number>; lucky: number; perfect: number }> = {
   uncommon: { axe: { axe_stone: 1, axe_amber: 1.25, axe_silver: 1.6 }, lucky: 1.5, perfect: 2 }, rare: { axe: { axe_stone: 1, axe_amber: 1.4, axe_silver: 2 }, lucky: 2.5, perfect: 2.4 },
