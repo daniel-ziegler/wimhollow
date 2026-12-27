@@ -81,11 +81,11 @@ export class FightSounds {
         else if (kinOf(h.weapon) === 'willow_bow') { const long = h.weapon === 'ramhorn_bow' ? 0.58 : 0.38; if (h.move === 2) { tone(t + 0.03, long - 0.04, 150 * p, 330 * p, 0.05, 'sawtooth'); hiss(t + 0.02, long, 380, 1500, 0.14, long - 0.06); } else hiss(t, 0.08, 600 * p, 1500 * p, 0.12, 0.06); }
         // It scrapes over the ground, comes around with a deep hum, and falls back to the ground. The last one hangs in the air and comes down with all its weight.
         else if (h.weapon === 'bellringer') {
-          if (h.move < 2) { const at = h.move ? 0.025 : 0; hiss(t + 0.02, 0.3 + at, 160, 420, 0.22, 0.2); hiss(t + 0.29 + at, 0.3, 170 * p, 1300 * p, 0.85, 0.17); tone(t + 0.29 + at, 0.34, 62 * p, 150 * p, 0.5, 'triangle'); hiss(t + 0.68 + at, 0.14, 420, 120, 0.3, 0.01); }
-          else { tone(t + 0.1, 0.5, 120, 260, 0.16, 'triangle'); hiss(t + 0.8, 0.12, 300 * p, 1800 * p, 0.8, 0.07); tone(t + 0.88, 0.55, 98, 24, 1.5); tone(t + 0.88, 0.16, 190, 60, 0.8, 'triangle'); hiss(t + 0.88, 0.3, 900, 110, 0.9, 0.004); }
+          if (h.move < 2) { const at = h.move ? 0.045 : 0.04; hiss(t + 0.02, 0.3 + at, 160, 420, 0.22, 0.2); hiss(t + 0.29 + at, 0.3, 170 * p, 1300 * p, 0.85, 0.17); tone(t + 0.29 + at, 0.34, 62 * p, 150 * p, 0.5, 'triangle'); hiss(t + 0.68 + at, 0.14, 420, 120, 0.3, 0.01); }
+          else { tone(t + 0.1, 0.5, 120, 260, 0.16, 'triangle'); hiss(t + 0.74, 0.17, 220 * p, 1800 * p, 0.9, 0.13); tone(t + 0.88, 0.55, 98, 24, 1.5); tone(t + 0.88, 0.16, 190, 60, 0.8, 'triangle'); hiss(t + 0.88, 0.3, 900, 110, 0.9, 0.004); }
         }
         else if (h.weapon === 'frostfang') {
-          const [after, long, low] = ([[0.33, 0.17, 280], [0.16, 0.2, 480], [0.16, 0.2, 540], [0.29, 0.36, 300], [0.2, 0.2, 420]] as const)[h.move]!;
+          const [after, long, low] = ([[0.33, 0.17, 280], [0.16, 0.2, 480], [0.16, 0.2, 540], [0.31, 0.3, 300], [0.2, 0.2, 420]] as const)[h.move]!;
           hiss(t + after, long, low * p, 2100 * p, 0.7, long * 0.5); tone(t + after, long, 95 * p, (h.move === 1 || h.move === 2 ? 280 : 180) * p, 0.3, 'triangle');
           if (h.move === 0) { tone(t + 0.42, 0.36, 115, 28, 1.25); hiss(t + 0.42, 0.22, 1000, 150, 0.7, 0.004); }
         }

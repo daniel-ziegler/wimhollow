@@ -27,7 +27,7 @@ export function acrossOf(weapon: WeaponName, move: number): 1 | -1 | 0 | null {
   if (kinOf(weapon) === 'acorn_maul') return null;
   if (kinOf(weapon) === 'thorn_sword') return move === 2 ? null : move ? -1 : 1;
   if (kinOf(weapon) === 'greatsword') return move >= 3 ? null : move === 1 ? -1 : 1;
-  if (weapon === 'harvest_sickle') return move === 1 ? -1 : 1;
+  if (weapon === 'harvest_sickle') return move === 1 || move > 2 ? -1 : 1;
   return 0;
 }
 
