@@ -110,7 +110,7 @@ const longGrip = (item: ItemId) => (item === 'storm_staff' ? MIDDLE : HIGHER);
 const AHEAD = new THREE.Vector3(0, 0, 1), SIDEWAYS = new THREE.Vector3(1, 0, 0), UPRIGHT = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
 const angles = new THREE.Euler(), aim = new THREE.Quaternion(), fold = new THREE.Quaternion(), rest = new THREE.Quaternion(), away = new THREE.Vector3();
 /** The arm that holds something, inside a body turned by `body`. The arm always starts at the shoulder. The held thing stands along its own y. */
-function reach({ yaw, elev, wrist, roll, far, straight = 0, hands }: Blade, body: THREE.Quaternion, arm: THREE.Object3D, thing: THREE.Object3D) {
+function reach({ yaw, elev, wrist, roll, far, straight = 0, hands, slide = 0 }: Blade, body: THREE.Quaternion, arm: THREE.Object3D, thing: THREE.Object3D) {
   aim.setFromEuler(angles.set(-(hands?.elev ?? elev), hands?.yaw ?? yaw, 0, 'YXZ')).premultiply(fold.copy(body).invert());
   arm.scale.set(1.08, far, 1.08);
   away.set(-0.4 * 1.08, -8.4 * far, 3.4 * 1.08);
@@ -121,6 +121,7 @@ function reach({ yaw, elev, wrist, roll, far, straight = 0, hands }: Blade, body
   thing.position.copy(away).applyQuaternion(arm.quaternion).addScaledVector(fold3.copy(AHEAD).applyQuaternion(aim), 1.4 * Math.max(0, Math.cos(wrist))).add(arm.position);
   if (straight) turn();
   thing.quaternion.copy(aim).multiply(fold.setFromEuler(angles.set(-wrist, 0, roll, 'XYZ'))).multiply(UPRIGHT);
+  if (slide) thing.position.addScaledVector(fold3.set(0, 1, 0).applyQuaternion(thing.quaternion), slide / SIZE);
 }
 /** Reaches with the other arm for a point beside the body. much: how far it has got there, from 0 to 1. */
 function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number, folds: number, most = 1.75) {
@@ -268,6 +269,8 @@ export function freeFist(at: { x: number; z: number; facing: number }, pose: Pos
 const shownIn = ({ wears, picking }: Person) => (wears && !picking && isReady(wears) ? wears : null);
 const wearsOf = (person: Person) => { const id = shownIn(person); return id ? `${id} ${person.outfit?.skin ?? ''}` : ''; };
 
+/** Sees nobody, so their clothes hang still. */
+const ASIDE = new THREE.OrthographicCamera(1e3, 1002, 1, -1); ASIDE.updateMatrixWorld();
 /** Hooded explorers with a name above. */
 export class PeopleView {
   readonly group = new THREE.Group();
@@ -390,6 +393,17 @@ export class PeopleView {
     const joint = new THREE.Group();
     this.paint(joint, usual); joint.scale.setScalar(QUIVER.size); figure.up.add(joint);
     figure.quiver = { item, joint };
+  }
+
+  /** Puts one person in their pose without drawing them, and gives each part that shows and where it is, for whoever draws them in another way (features/echoes.ts). Only for a view of its own with nobody else in it. */
+  posed(person: Person): Piece[] {
+    const { id } = person;
+    this.update(new Map([[id, person]]), id, 0, ASIDE, 1, 1);
+    for (const all of [nocks, blossoms, wielded]) all.delete(id);
+    const { group } = this.figures.get(id)!, pieces: Piece[] = [];
+    group.updateMatrixWorld(true);
+    group.traverseVisible(o => { if (o instanceof THREE.Mesh && (o.castShadow || o.geometry === this.thread)) pieces.push({ joint: o, shape: o.geometry }); });
+    return pieces;
   }
 
   /** Straps a shield to someone's arm, or takes it off. */
@@ -591,9 +605,9 @@ export class PeopleView {
     if (thing?.string.length) bend(thing.string, thing.limbs, (held?.blade?.pull ?? 0) * taken);
     if (thing && drawn <= 0) { bent(thing.joint.position.copy(worn!.at), folds); thing.joint.quaternion.copy(worn!.turn).premultiply(fold.setFromAxisAngle(SIDEWAYS, folds)); thing.shine.visible = false; }
     if (thing && drawn > 0) {
-      const usual = calmArm.copy(parts.armL.quaternion), { yaw, elev, wrist, roll, far, straight, hands, second, fingers = 0, hand: free, loose: calm = 0 } = held?.blade ?? CARRY;
+      const usual = calmArm.copy(parts.armL.quaternion), { yaw, elev, wrist, roll, far, straight, hands, slide = 0, second, fingers = 0, hand: free, loose: calm = 0 } = held?.blade ?? CARRY;
       bent(parts.armL.position.set(...SHOULDER), folds);
-      reach({ yaw, elev: elev + Math.sin(time * 2) * 0.02 * calm, wrist: wrist + lift * 0.05 * calm, roll, far, straight, hands }, up.quaternion, parts.armL, thing.joint);
+      reach({ yaw, elev: elev + Math.sin(time * 2) * 0.02 * calm, wrist: wrist + lift * 0.05 * calm, roll, far, straight, hands, slide }, up.quaternion, parts.armL, thing.joint);
       if (calm > 0) {
         // The arm swings as in any walk, and the wrist takes up part of it.
         fold.setFromAxisAngle(SIDEWAYS, -swing * ahead * 0.4 * calm);
@@ -615,7 +629,7 @@ export class PeopleView {
       if (kinOf(thing.item) === 'greatsword' && drawn >= 1) {
         // The other hand holds on to the grip too, wherever the blade goes. Over the head both hands meet at the middle of the staff, or the arms would cross while it twirls.
         const over = thing.item === 'storm_staff' ? Math.min(1, Math.max(0, ((hands?.elev ?? 0) - 0.2) / 0.7)) : 0;
-        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? APART * (1 - 0.85 * over) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1, folds, 1.75 + 1.2 * over);
+        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? Math.min(0.86, slide + APART * (1 - 0.85 * over)) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1, folds, 1.75 + 1.2 * over);
       }
       if (thing.item === 'edelweiss_spear' && drawn >= 1) {
         const shaft = away.set(0, 1, 0).applyQuaternion(thing.joint.quaternion), front = fold3.copy(SLIDES.front).applyQuaternion(fold.copy(up.quaternion).invert());

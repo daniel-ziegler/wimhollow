@@ -143,8 +143,8 @@ export const WEAPONS = {
     { time: 340, contact: 200, damage: 9, stagger: 7, push: 1.4, pull: 0.35, charges: true },
     { time: 300, contact: 225, damage: 11, stagger: 9, push: 1.2, pull: 0.18, arc: Math.PI, charges: true },
     { time: 290, contact: 190, damage: 13, stagger: 10, push: 1.4, pull: 0.18, arc: Math.PI, charges: true },
-    { time: 340, contact: 250, damage: 10, stagger: 7, push: 0.8, pull: 0.4, reach: 2.4, arc: Math.PI, charges: true },
-    { time: 640, contact: 185, damage: 18, stagger: 20, push: 5, pull: 0.25, reach: 2.4, arc: Math.PI, charges: true },
+    { time: 340, contact: 250, damage: 12, stagger: 9, push: 1.6, pull: 0.35, reach: 2.5, arc: Math.PI, charges: true },
+    { time: 740, contact: 270, damage: 20, stagger: 22, push: 6, pull: 0.5, reach: 2.8, arc: Math.PI, charges: true },
   ], special: { time: 520, contact: 95, damage: 30, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
 /** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */

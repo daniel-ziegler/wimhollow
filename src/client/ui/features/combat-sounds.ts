@@ -71,6 +71,8 @@ export class FightSounds {
         // Only a staff with life in it sings.
         if (elementsOf(game).edges.get(h.who) !== 'life') { const big = h.n === 2; tone(t, big ? 0.2 : 0.12, big ? 420 : 520, big ? 150 : 230, big ? 0.16 : 0.1, 'triangle'); hiss(t, big ? 0.2 : 0.12, 2600, 700, big ? 0.2 : 0.12, 0.004); if (shocks(h.who)) hiss(t, 0.09, 6000, 2400, 0.16, 0.002); break; }
         const f = [523, 659, 784][h.n]!; tone(t, 0.3, f, f * 1.01, 0.09, 'triangle'); break; }
+      // A strike from far away: air, and a high soft tone that answers it.
+      case 'echo': hiss(t, 0.16, 900 * p, 3200 * p, 0.2 + 0.15 * h.heavy, 0.05); tone(t + 0.03, 0.26, 1175 * p, 880 * p, 0.05, 'sine'); if (h.heavy > 0.5) tone(t + 0.02, 0.2, 120, 55, 0.3); break;
       case 'swing':
         if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
         // The waves of light have a sound of their own, see 'wave'. Before the large one it draws in the air.
@@ -84,7 +86,7 @@ export class FightSounds {
           // It hums higher still until it is let go.
           else if (h.move === 4) { tone(t, 0.16, 250, 460, 0.13, 'triangle'); hiss(t, 0.14, 1200, 3800, 0.13, 0.11); hiss(t + 0.15, 0.2, 400 * p, 2500 * p, 0.75, 0.09); }
           // The last one draws in the air, and then everything goes at once.
-          else if (h.move === 5) { hiss(t, 0.13, 900, 3400, 0.16, 0.1); hiss(t + 0.09, 0.26, 340 * p, 3100 * p, 1.05, 0.09); tone(t + 0.13, 0.36, 100, 36, 0.85); }
+          else if (h.move === 5) { hiss(t + 0.04, 0.17, 900, 3400, 0.16, 0.13); hiss(t + 0.17, 0.27, 340 * p, 3100 * p, 1.05, 0.09); tone(t + 0.22, 0.36, 100, 36, 0.85); }
           else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);
         }
         // Each pulse of the Wooden Staff has its own sound, see 'pulse'.
