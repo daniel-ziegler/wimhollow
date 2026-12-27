@@ -65,7 +65,7 @@ export const triggerOf = (item: ItemId) => (isWeapon(item) ? 'finishing a Combo'
 const soonerText = (item: ItemId, much: number) => seconds(Math.min(MOMENT.sooner * much, (aloneWait(item) ?? Infinity) / 2));
 function triggered({ does, much = 1 }: Added, item: ItemId, both: string): string {
   const gives = pieceOf(does)!.sewn, what = gives && 'moment' in gives ? gives.moment : null, next = isWeapon(item) ? 'next Combo' : 'next use';
-  return what === 'sooner' ? item === 'silver_knives' ? 'one knife comes back' : `ready ${soonerText(item, much)} sooner` : what === 'mends' ? `${isWeapon(item) ? 'next hit' : next} also heals you and friends within ${BALM.reach} tiles for ${BALM.heals}` : `+${part((MOMENT.stronger - 1) * much)} ${both} with the ${next}`;
+  return what === 'sooner' ? item === 'silver_knives' ? 'one extra throw, once some knives are gone. That knife doesn’t stick' : `ready ${soonerText(item, much)} sooner` : what === 'mends' ? `${isWeapon(item) ? 'next hit' : next} also heals you and friends within ${BALM.reach} tiles for ${BALM.heals}` : `+${part((MOMENT.stronger - 1) * much)} ${both} with the ${next}`;
 }
 /** The pendant on a main hand, in a few words. Null where the usual text is short already. */
 function briefElement({ item }: SlotBuild, element: Element): string | null {
@@ -82,7 +82,7 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
   // Health that a pendant gives bit by bit is always the same much, so nothing raises it. Stolen life goes along with the damage.
   const { item, element } = piece, { change = {}, room, joins } = added, { deals, heals = [], grows = 0 } = numbersOf(piece), said: string[] = [], both = heals.reduce((a, b) => a + b, 0) <= grows ? 'damage' : deals ? 'damage and healing' : 'healing';
   if (added.element) return briefElement(piece, ELEMENTS[added.does]!) || elementOn(piece, ELEMENTS[added.does]!);
-  if (added.pays) return `: ${isWeapon(item) ? `${signed(PRICE.stronger)} ${both}` : item === 'silver_knives' ? `${signed(PRICE.wait - 1)} damage needed to get one back` : `${signed(PRICE.wait - 1)} cooldown`}`;
+  if (added.pays) return `: ${isWeapon(item) ? `${signed(PRICE.stronger)} ${both}` : `${signed(PRICE.wait - 1)} cooldown`}`;
   if (added.sets) return ': triggers it';
   if (added.setBy) return `: ${triggered(added, item, both)}`;
   if (joins) return lentText(slots[joins]!, wornIn(item)!);
@@ -95,7 +95,7 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
   // Leather Boots without a pendant have only their speed.
   const all = item !== 'leather_boots' || element;
   if (change.stronger && all) said.push(`${signed(change.stronger)} ${both}`);
-  if (change.quicker) said.push(item === 'silver_knives' ? `knives come back ${part(change.quicker)} faster` : `${signed(change.quicker)} speed`);
+  if (change.quicker) said.push(`${signed(change.quicker)} speed`);
   if (change.bigger && all) said.push(`${signed(change.bigger)} range`);
   if (change.grudge && all) said.push(`${signed(change.grudge)} Grudge`);
   return `: ${said.join(', ')}`;

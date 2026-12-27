@@ -93,7 +93,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   storm_staff: { does: [`Takes both hands. Combo of 4: two swings, then two hits all around you. Lightning jumps from the third to ${STORM.leaps[2]!.most} enemies for ${STORM.leaps[2]!.damage} damage, and from the fourth to ${STORM.leaps[3]!.most} for ${STORM.leaps[3]!.damage}.`, `Right click: a bolt for ${STORM.quick} damage. Held for up to ${seconds(STORM.full)}, it deals up to ${STORM.damage[1]} and jumps to up to ${STORM.jumps} more enemies for ${percent(STORM.part)}. Cooldown ${seconds(STORM.wait)}.`] },
   // Off-hand
   acorn_shield: { does: ['Right click raises and lowers it. Raising it Taunts.', `Raised less than ${seconds(GUARD.clean)} before a hit, it makes a Perfect Block.`] },
-  silver_knives: { does: [`Throws a knife: ${KNIVES.damage} damage to the first enemy it hits. You carry ${KNIVES.most}.`, `One comes back for every ${KNIVES.refill} damage your main hand deals. If a swing hits several enemies, only the damage to the first one counts.`] },
+  silver_knives: { does: [`Throws a knife: ${KNIVES.damage} damage to the first enemy it hits. You carry ${KNIVES.most}.`, `Knives stick in the enemy. Your main hand deals ${percent(KNIVES.each)} more damage to it for each one. When it dies, they all come back to you.`, `A knife that misses lies on the ground. Walk over it to pick it up, or it comes back after ${seconds(KNIVES.lies)}.`] },
   willow_bow: { does: ['Combo of 3: two quick shots, then three arrows in a fan.', 'You walk at less than half your pace while you shoot. An arrow stops at the first enemy it hits.'] },
   // Boots
   leather_boots: { does: ['A dash.'] },
