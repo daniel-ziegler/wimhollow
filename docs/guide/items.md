@@ -51,7 +51,7 @@ Read this before you change items, recipes, the bag or bar, equipment, placing, 
 
 **How long walls hold in a raid:** `STUFF` in `rules/features/waves-paths.ts` says how many hits each thing takes. A wall and a shut door take 20, which keeps the first wave off a walled-in chest for about 45 seconds. Keep the two alike, because raiders go for whatever is in their way. Damage is forgotten after each wave.
 
-**Keys that do similar things are the same everywhere**, because Daniel asked for it: Escape closes or cancels, Q puts away what you are doing (it leaves building, and held beside a plant or workbench it takes that back), R changes the piece in your hand (the next one while building, turned on the patchwork), E uses. Look for one of these before you take a new key.
+**Keys that do similar things are the same everywhere**, because Daniel asked for it: Escape closes or cancels, Q puts away (it leaves building, puts a seed or workbench in hand back into the bag, and held beside a planted one it takes that up), R changes the piece in your hand (the next one while building, turned on the patchwork), E uses. Look for one of these before you take a new key.
 
 **The wand** (`client/building.ts`) is out while someone holds it from the item bar (`app.held`), and then it takes the ground's taps: `wand.out`. A mouse press never reaches `input.ts` then, except out of reach. What may stand where is `planFor` in `rules/features/building-plan.ts`, on both sides. Walls get their corner posts by themselves: a shape's `look` in `view/features/` gets `beside(dx, dz)`, which says what stands next to it, so nothing about corners is saved.
 
