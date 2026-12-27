@@ -11,7 +11,6 @@ const WORDS: Record<keyof Reacts, readonly [part: string, name: string, max: num
   white: ['White flash', 'How long', 5],
   lean: ['Tips over with the blow', 'How far', 4], sway: ['Tips over with the blow', 'How long until it stands', 4],
   push: ['Knockback', 'How far', 5], slide: ['Knockback', 'How long it slides', 3], dazed: ['Knockback', 'How long until it acts again', 4],
-  stop: ['Pause on hit', 'How long', 4],
   flies: ['Death', 'How far it flies', 5], fling: ['Death', 'Jump and spin', 4], fall: ['Death', 'How long it takes', 4],
 };
 const WHOSE: readonly Whose[] = ['all', ...IMP_KIND_IDS];

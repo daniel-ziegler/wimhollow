@@ -1,7 +1,7 @@
 // The playground for how fighting feels (?test=feel): swap weapon, off-hand, pendant and the patches between them while you fight, and see which patch fires on which hit.
 // The boards come from rules/features/feel-try.ts. "Copy this setup" makes a link that opens the same again.
 import { query } from '../../address';
-import { fightOf } from '../../fight';
+import { fightOf, slowdown } from '../../fight';
 import { LOOK } from '../../pack/look';
 import { askAbout } from '../answered';
 import { ELEMENTS } from '../../../rules/features/build';
@@ -20,7 +20,7 @@ import './feel-try.css';
 import { FRESH, onTryFresh, type Fresh } from '../../fresh';
 import { HOW } from './weapons-try';
 import { hitNumbers } from './hit-numbers';
-import { feelKnobs, movedText, readMoved } from './feel-knobs';
+import { feelKnobs, movedText, readMoved, sliderLine } from './feel-knobs';
 import { reactKnobs, reactText, readReacts } from './react-knobs';
 import type { App } from './screen';
 import { clearView, section } from '../sides';
@@ -75,6 +75,7 @@ export function feelPage(app: App) {
   /** Within a sentence it begins with a small letter. */
   const plain = (text: string) => text.replace(/(, |: |then )?PRESS/g, (_, before = '') => before + (before ? press.replace(/^./, c => c.toLowerCase()) : press)).replace(/old left click/g, touch ? 'old Swing' : 'old left click');
   readLooks(query.get('look')); readMoved(query.get('tune')); readHit(query.get('hit')); readWind(query.get('wind'), WIND); readReacts(query.get('foe'));
+  if (query.has('slow')) slowdown.now = Math.min(2, Math.max(0, Number(query.get('slow')) || 0));
   document.body.classList.add('trying-feel');
 
   const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
@@ -197,9 +198,9 @@ export function feelPage(app: App) {
   const how = document.createElement('p'); marks.push(() => { const text = HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
   picks('offhand', 'Off-hand', CHOICES.offhand); picks('pendant', 'Pendant on your weapon', CHOICES.pendant); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${reactText() ? `&foe=${reactText()}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === 1 ? '' : `&slow=${slowdown.now}`}${reactText() ? `&foe=${reactText()}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0;
-  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), reacts: reactText() || 'as in the game' }));
+  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, reacts: reactText() || 'as in the game' }));
   const remember = () => { clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
   const knobs = feelKnobs(remember), reacts = reactKnobs(remember);
   marks.push(() => reacts.meets(crowd.kinds));
@@ -210,7 +211,10 @@ export function feelPage(app: App) {
   });
   patched.append(open);
   copy.className = 'copy';
-  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(knobs.element, copy) });
+  // For every weapon at once. Each hit has its own below.
+  const slows = document.createElement('div'); slows.className = 'feel-knobs';
+  slows.append(sliderLine({ part: '', key: 'slow', name: 'Slowdown on hits, all weapons', min: 0, max: 2, step: 0.05, was: 1, get: () => slowdown.now, set: value => { slowdown.now = value; } }, remember));
+  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(slows, knobs.element, copy) });
   section({ id: 'wind', name: 'Wind of swings and slams', side: 'right', element: inside(winds[0]!.part, mixed) });
   section({ id: 'fight', name: 'Enemies', side: 'right', element: fights });
   section({ id: 'reacts', name: 'Enemy settings', side: 'right', element: reacts.element });

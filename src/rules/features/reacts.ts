@@ -18,12 +18,10 @@ export interface Reacts {
   hop: number;
   /** How far it is pushed, how long it slides for that, and how long until it acts again. */
   push: number; slide: number; dazed: number;
-  /** How long the picture holds still. */
-  stop: number;
   /** Dying: how far it flies, how high it jumps and turns, and how long it takes. */
   flies: number; fling: number; fall: number;
 }
-const SAME: Reacts = { bend: 1, squash: 1, jerk: 1, lasts: 1, white: 1, lean: 1, sway: 1, hop: 0, push: 1, slide: 1, dazed: 1, stop: 1, flies: 1, fling: 1, fall: 1 };
+const SAME: Reacts = { bend: 1, squash: 1, jerk: 1, lasts: 1, white: 1, lean: 1, sway: 1, hop: 0, push: 1, slide: 1, dazed: 1, flies: 1, fling: 1, fall: 1 };
 export const REACT_KEYS = Object.keys(SAME) as (keyof Reacts)[];
 
 const EVERY: Partial<Reacts> = {};
