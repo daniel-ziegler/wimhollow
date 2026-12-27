@@ -10,6 +10,7 @@ import { SaveError } from '../rules/adventure';
 import type { Think } from '../rules/talks';
 import { AdventureSave } from './adventure-save';
 import { thinkWith } from './claude';
+import { Health, HEALTH_PATH } from './health';
 import type { Env } from './index';
 import { moveLand } from './move-land';
 import { Room } from './room';
@@ -19,6 +20,9 @@ import { WildSave } from './wild-save';
 
 export class WorldHost extends DurableObject<Env> {
   private room: Room;
+  private readonly health: Health;
+  /** Something went wrong, and it is about to restart from the save. */
+  private over = false;
   private readonly world: WorldName;
   private timer: ReturnType<typeof setInterval> | undefined;
 
@@ -33,12 +37,14 @@ export class WorldHost extends DurableObject<Env> {
     const name = ctx.id.name ?? Object.keys(WORLDS).find(known => env.WORLD.idFromName(known).equals(ctx.id));
     if (!isWorldName(name)) throw new Error('No such world');
     this.world = name;
-    this.room = this.open(name, db);
+    this.health = new Health(storage.kv, () => Date.now());
+    this.health.started();
+    try { this.room = this.open(name, db); } catch (error) { this.health.failed('It could not start', error); throw error; }
   }
 
   private open(name: WorldName, db: Database): Room {
     const wild = name === 'main' ? undefined : new WildSave(db, WORLDS[name]);
-    const adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), think: ADVENTURES[name].gear ? this.think() : undefined, failed: (what: string, error: unknown) => console.error(`Error in ${what}. The rest of the world goes on`, error), startOver: () => this.startOver(name, db), bringBack: () => this.bringBack(name, db) };
+    const adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), think: ADVENTURES[name].gear ? this.think() : undefined, failed: (what: string, error: unknown) => { console.error(`Error in ${what}. The rest of the world goes on`, error); this.health.failed(what, error); }, startOver: () => this.startOver(name, db), bringBack: () => this.bringBack(name, db) };
     const save = new Save(db);
     const moved = wild && moveLand(db, WORLDS[name], wild, save, adventure?.save);
     return new Room(moved ?? LANDS[wild?.land ?? WORLDS[name]](), save, () => Date.now(), wild, adventure);
@@ -72,6 +78,7 @@ export class WorldHost extends DurableObject<Env> {
   /** index.ts has already checked the pass. Nothing else can reach this. */
   override async fetch(request: Request): Promise<Response> {
     if (new URL(request.url).pathname === ATTEMPTS_PATH) return Response.json(this.room.attempts(this.world), { headers: { 'Cache-Control': 'no-store' } });
+    if (new URL(request.url).pathname === HEALTH_PATH) return Response.json({ world: this.world, resting: this.room.empty, ...this.health.report() });
     const { 0: browser, 1: server } = new WebSocketPair();
     // Plain accept(), not Cloudflare's hibernating sockets: the timer keeps this object awake while anyone plays,
     // and with nobody connected it goes to sleep by itself.
@@ -86,15 +93,20 @@ export class WorldHost extends DurableObject<Env> {
   }
 
   private runTimer() {
-    if (this.room.empty) { if (this.timer !== undefined) clearInterval(this.timer); this.timer = undefined; }
-    else this.timer ??= setInterval(() => this.safely(() => { this.room.step(); this.runTimer(); }), STEP_MS);
+    if (this.room.empty) { if (this.timer !== undefined) clearInterval(this.timer); this.timer = undefined; this.health.rests(); }
+    else this.timer ??= setInterval(() => this.safely(() => { this.health.stepped(); this.room.step(); this.runTimer(); }), STEP_MS);
   }
 
   /** An error inside one feature never gets here, unless the save failed (`guarded` in rules/adventure.ts). After any other, memory and save may differ. Restart from the save, and browsers reconnect. */
   private safely(work: () => void) {
+    if (this.over) return;
     try { work(); } catch (error) {
       console.error('World error, restarting from the save', error);
-      this.ctx.abort('World error');
+      this.over = true;
+      this.health.failed('World error, restarting from the save', error);
+      // Not before that is written down.
+      const restart = () => this.ctx.abort('World error');
+      this.ctx.storage.sync().then(restart, restart);
     }
   }
 }
