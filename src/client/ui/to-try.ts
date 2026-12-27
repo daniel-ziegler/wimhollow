@@ -17,13 +17,16 @@ type Merge = (typeof __MERGED__)[number];
 /** Whether a player can notice it here. */
 export const showsHere = (m: Merge) => m.pages.includes(PAGE);
 const alone = (m: Merge) => showsHere(m) && !m.brings.length && !m.betters && m.n >= SINCE;
+/** When it was new or last worth another look. What is older than the history stands behind, as in the file. */
+const since = (id: string) => __MERGED__.find(m => m.raises.includes(id))?.at ?? 0;
+/** The newest first, and only the newest of two lines with one id, which merging can leave behind. This order never changes while the page is open, whatever is tried or answered. */
 export const LIST: readonly ToTry[] = [
-  ...__MERGED__.filter(alone).map(m => ({ id: `pr-${m.n}`, name: m.title, line: '', round: 0, old: false, by: m.by, better: '', said: '', sets: false })),
+  ...__MERGED__.filter(alone).map(m => ({ at: m.at, id: `pr-${m.n}`, name: m.title, line: '', round: 0, old: false, by: m.by, better: '', said: '', sets: false })),
   ...(CRAFT ? FRESH_CRAFT : FRESH).map(f => {
     const first = __MERGED__.findLast(m => m.brings.includes(f.id)), better = __MERGED__.find(m => m.betters === f.id && showsHere(m));
-    return { id: f.id, name: f.name, line: f.line, round: f.round ?? 0, old: !!f.old, by: f.by ?? first?.by ?? '', ...(f.tests && { tests: f.tests }), better: better?.title ?? '', said: f.said ?? '', sets: true };
+    return { at: since(f.id), id: f.id, name: f.name, line: f.line, round: f.round ?? 0, old: !!f.old, by: f.by ?? first?.by ?? '', ...(f.tests && { tests: f.tests }), better: better?.title ?? '', said: f.said ?? '', sets: true };
   }),
-];
+].filter((f, i, all) => !all.some((o, j) => o.id === f.id && (o.round > f.round || (o.round === f.round && j < i)))).sort((a, b) => b.at - a.at);
 
 /** What somebody said elsewhere, such as in the project's chat, and Claude wrote down for them (docs/notes.md). */
 const elsewhere = new Map<string, { round: number; words: string }>();
@@ -48,11 +51,8 @@ export function saidOf(f: ToTry): string {
   const here = words()[f.id], there = elsewhere.get(f.id);
   return (there && (!here || there.round > here.round) ? there.words : here?.words) ?? f.said;
 }
-/** Those that wait for an answer: what changed since the last one, then what is new, then what was tried already. */
-export function waiting(): ToTry[] {
-  const first: Record<State, number> = { changed: 0, new: 1, tried: 2, done: 3 };
-  return LIST.filter(f => stateOf(f) !== 'done').map(f => ({ f, at: first[stateOf(f)] })).sort((a, b) => a.at - b.at).map(({ f }) => f);
-}
+/** Those that wait for an answer, in the order of the list. */
+export const waiting = (): ToTry[] => LIST.filter(f => stateOf(f) !== 'done');
 
 export function attempt(f: ToTry) {
   kept.write(TRIED, [...new Set([...kept.read<string[]>(TRIED) ?? [], mark(f)])].slice(-REMEMBERS));
