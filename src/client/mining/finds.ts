@@ -15,14 +15,18 @@ export const TREASURES: Record<Ore, Record<Rarity, { item: Treasure; name: strin
   dawnsilver: { rare: { item: 'moon_pearl', name: 'Moon pearl', light: 0xe6dcff }, epic: { item: 'moonbell', name: 'Moonbell', light: 0xbfe6ff } },
 };
 
-/** The share of rocks that hold one, with a plain pickaxe, no luck and no perfect blow. */
-const ODDS: Record<Rarity, number> = { rare: 0.02, epic: 0.002 };
-/** How many times as likely: with each pickaxe, with luck, and if every blow was perfect. A blow on a wrong spot halves it. */
-const BETTER = { pick: { stone: 1, amber: 1.3, iron: 1.6 } satisfies Record<PickName, number>, luck: { 0: 1, 2: 1.4, 5: 2 } satisfies Record<Luck, number>, perfect: 2, chipped: 0.5 };
+/** The share of rocks that hold one, with a plain pickaxe, no luck and no perfect blow. The extremely rare one is next to impossible then. */
+const ODDS: Record<Rarity, number> = { rare: 1 / 300, epic: 1 / 15000 };
+/** How many times as likely each gets: with a pickaxe, with luck, and if every blow was perfect. All three multiply, so it takes all of them together. A blow on a wrong spot halves it. */
+const BETTER: Record<Rarity, { pick: Record<PickName, number>; luck: Record<Luck, number>; perfect: number }> = {
+  rare: { pick: { stone: 1, amber: 1.4, iron: 2 }, luck: { 0: 1, 2: 1.5, 5: 2.5 }, perfect: 2.4 },
+  epic: { pick: { stone: 1, amber: 2, iron: 4 }, luck: { 0: 1, 2: 2, 5: 4 }, perfect: 3.125 },
+};
+const CHIPPED = 0.5;
 /** perfect: the share of the blows on this rock that were perfect. clean: whether none hit a wrong spot. */
 export function oddsOf(pick: PickName, luck: Luck, perfect: number, clean: boolean): Record<Rarity, number> {
-  const times = BETTER.pick[pick] * BETTER.luck[luck] * (1 + (BETTER.perfect - 1) * perfect) * (clean ? 1 : BETTER.chipped);
-  return { rare: ODDS.rare * times, epic: ODDS.epic * times };
+  const of = (r: Rarity) => ODDS[r] * BETTER[r].pick[pick] * BETTER[r].luck[luck] * (1 + (BETTER[r].perfect - 1) * perfect) * (clean ? 1 : CHIPPED);
+  return { rare: of('rare'), epic: of('epic') };
 }
 export function roll(odds: Record<Rarity, number>, chance = Math.random()): Rarity | null { return chance < odds.epic ? 'epic' : chance < odds.epic + odds.rare ? 'rare' : null; }
 

@@ -95,7 +95,7 @@ export class Panel {
   got(item: Find) { this.add(item); }
   gotRare(rarity: Rarity) { this.add(rarity); }
   /** How likely the rock in front of you holds each, as it stands. */
-  odds(odds: Record<Rarity, number>) { for (const r of ['rare', 'epic'] as const) this.chances[r].textContent = `1 in ${Math.round(1 / odds[r])}`; }
+  odds(odds: Record<Rarity, number>) { for (const r of ['rare', 'epic'] as const) this.chances[r].textContent = `1 in ${Math.round(1 / odds[r]).toLocaleString('en')}`; }
   /** The rock that people asked for has come. After it, chance decides again. */
   nextAgain() { this.next.forEach((b, i) => b.setAttribute('aria-pressed', String(!i))); }
   /** Darkens everything but this place, or nothing. */
