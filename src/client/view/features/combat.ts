@@ -11,6 +11,7 @@ import { bladeWay, DRAWN, SPIN, spinning } from '../../../rules/features/twirl';
 import { chargeOf } from '../../../rules/features/storm-staff';
 import { TEST } from '../../address';
 import { elementsOf } from '../../elements';
+import type { Element as Stuff } from '../../pack/look';
 import { fightOf, ownStops, TURNING, type Happening, type SeenImp, type Swing } from '../../fight';
 import type { Blade, Game, More, Person, Pose } from '../../game';
 import type { ItemId } from '../../../rules/items';
@@ -596,6 +597,13 @@ if (TEST !== null) for (const weapon of Object.keys(WEAPONS) as WeaponName[]) {
   trails.set(weapon, trail); tuneSwings(weapon, combo, ownStops(weapon, base.length), trail, cuts => MOVED.set(weapon, [...cuts, ...spin]));
   if (spin.length) tuneSpin();
 }
+/** What was moved about the trail of a hit, each as a part of the game's own value. An element that makes a trail of its own goes by this too (pack/edge.ts). */
+export function trailNow(weapon: WeaponName, move: number): TrailLook {
+  const { wide, tail, fade, strong } = trails.get(weapon) ?? TRAIL, hard = (cuts?: readonly Cut[]) => cuts?.[move]?.oomph ?? 1;
+  return { wide: wide / TRAIL.wide * hard(waysOf(weapon)) / hard(OWN[weapon] ?? WAYS[kinOf(weapon)]), tail: tail / TRAIL.tail, fade: fade / TRAIL.fade, strong: strong / TRAIL.strong };
+}
+/** Whether an element on this weapon draws the trail, and there is no wind. */
+export const ownTrail = (weapon: WeaponName, e: Stuff | null | undefined) => e === 'fire' || (!!e && kinOf(weapon) === 'thorn_sword');
 /** The bands of a trail, from its edge inward: how far in, as part of its width, which color, and how strong. Each two make one. */
 const BANDS: readonly (readonly [inside: number, color: 0 | 1 | 2, alpha: number])[] = [[0, 0, 1], [0.13, 0, 1], [0.13, 1, 0.95], [0.42, 1, 0.8], [0.42, 2, 0.62], [1, 2, 0]];
 /** The crescent a sword leaves in the air, laid over the way the blade really went: a white edge, a pale band behind it, and a color that fades toward the hand. It is pointed at its tail. When the swing is over, the tail runs after the blade until nothing is left. */
@@ -773,7 +781,7 @@ class CombatScene implements Scene {
     const { fight, game } = this, elements = elementsOf(game);
     for (const [id, held] of this.held) if (!game.people.has(id)) { this.group.remove(held.streak.mesh, held.slash.mesh); held.slash.mesh.geometry.dispose(); this.held.delete(id); }
     for (const person of game.people.values()) {
-      const { shown } = person, swing = fight.swings.get(person.id), down = fight.down.has(person.id), busy = !down && swing !== undefined && fight.busy(person.id, now), weapon = fight.weaponOf(person.id), sword = weapon !== 'fists', edge = elements.edges.get(person.id), element = edge === 'fire' || kinOf(weapon) === 'thorn_sword' ? edge : undefined;
+      const { shown } = person, swing = fight.swings.get(person.id), down = fight.down.has(person.id), busy = !down && swing !== undefined && fight.busy(person.id, now), weapon = fight.weaponOf(person.id), sword = weapon !== 'fists', edge = elements.edges.get(person.id), element = ownTrail(weapon, edge) ? edge : undefined;
       let hop = 0;
       person.holds = weapon === 'fists' ? null : weapon; person.ethereal = elements.ethereal.has(person.id);
       let held = this.held.get(person.id);

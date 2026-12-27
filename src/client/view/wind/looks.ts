@@ -24,8 +24,8 @@ const WORDS: Record<keyof WindNumbers, readonly [name: string, min: number, max:
 };
 const OWN = structuredClone(WIND_LOOKS);
 const RING_ONLY: readonly (keyof WindNumbers)[] = ['tall', 'fades'], TRAIL_ONLY: readonly (keyof WindNumbers)[] = ['wide', 'stays'];
-/** The sliders of the looks that are chosen. */
-export const windKnobs = (): readonly Omit<Knob, 'item'>[] => [...new Set([wind.trail, wind.ring])].flatMap(look => look === 'today' ? [] : (Object.keys(WORDS) as (keyof WindNumbers)[]).filter(key => !(wind.trail !== look && TRAIL_ONLY.includes(key)) && !(wind.ring !== look && RING_ONLY.includes(key))).map(key => {
+/** The sliders of the looks that are chosen. blade: whether the blade moves any wind, which one with a trail of flames doesn't. */
+export const windKnobs = (blade = true): readonly Omit<Knob, 'item'>[] => [...new Set(blade ? [wind.trail, wind.ring] : [wind.ring])].flatMap(look => look === 'today' ? [] : (Object.keys(WORDS) as (keyof WindNumbers)[]).filter(key => !((!blade || wind.trail !== look) && TRAIL_ONLY.includes(key)) && !(wind.ring !== look && RING_ONLY.includes(key))).map(key => {
   const [name, min, max, step] = WORDS[key];
   return { part: `Wind: ${WIND_NAMES[look]}`, key: `${look}.${key}`, name, min, max, step, was: OWN[look][key], get: () => WIND_LOOKS[look][key], set: (value: number) => { WIND_LOOKS[look][key] = value; } };
 }));
