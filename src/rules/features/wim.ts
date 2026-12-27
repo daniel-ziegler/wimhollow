@@ -65,7 +65,7 @@ const says = (text: string, needs: WimSays['needs'] = []): WimSays => ({ text, n
 function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
   const how = (item: ItemId) => (adventure.land.map.places ? HOW_ON_TRAIL[item] : undefined) ?? (adventure.gear ? HOW_WITH_GEAR[item] : undefined) ?? HOW[item] ?? '';
   const bag = adventure.bag(player), { needs, makes } = RECIPES[recipe], { name } = itemInfo(makes), about = `make ${recipe}`;
-  if (byHand(adventure.gear, recipe) && holds(bag, needs)) return { ...says(`You have all you need! Open your bag and craft the ${name} under Recipes.`), about };
+  if (byHand(adventure.gear, recipe) && holds(bag, needs)) return { ...says(`You have all you need! Open your bag and click the ${name} under Recipes to craft it.`), about };
   if (holds(bag, needs)) return { ...says(`You have all you need! Go to a workbench and craft the ${name}.`), about };
   return { ...says(`Gather this for the ${name}:`, listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item, of]) => ({ item, have: bag[item] ?? 0, of, how: how(item) }))), about };
 }

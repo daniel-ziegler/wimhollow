@@ -21,12 +21,12 @@
 #hud .slot.fresh.has.on { background: var(--stitch); translate: 0 calc(-50% - 14 * var(--p)); transform: none; }
 .slot.fresh.has em { background: var(--gold2); }
 .slot.fresh .count { bottom: calc(26 * var(--p)); right: calc(14 * var(--p)); }
-/* The satchel and the round buttons make room for it. */
-@media (min-width: 661px) and (pointer: fine) { #hud #satchel { left: calc(50% + 812 * var(--p)); } #hud #dash { left: calc(50% + 990 * var(--bar)); } }
-/* No room beside the bar: above its right end, where it only shows while it holds something. */
+/* The satchel and the round buttons make room for it while it is there. */
+#hud #satchel { transition: opacity .3s, left .2s; }
+@media (min-width: 661px) and (pointer: fine) { #hud:has(.slot.fresh) #satchel { left: calc(50% + 812 * var(--p)); } #hud:has(.slot.fresh) #dash { left: calc(50% + 990 * var(--bar)); } }
+/* No room beside the bar: above its right end. */
 @media (max-width: 660px), (pointer: coarse) {
   #hud .slot.fresh { left: auto; right: 0; top: auto; bottom: calc(100% + 14px); translate: none; width: 60px; height: 60px; --p: .42px; }
-  #hud .slot.fresh.bare { display: none; }
   #hud .slot.fresh.has.on { translate: 0 -5px; }
 }
 @media (max-width: 660px) { #hud .slot.fresh { right: 88px; bottom: calc(100% + 6px); } }
