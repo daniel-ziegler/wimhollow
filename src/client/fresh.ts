@@ -16,6 +16,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'calm-fire', name: 'Calmer fire, with sliders', line: 'Keep attacking in every direction, also toward and away from you. The flames stay round when the blade points at you, and every slider of the trail on the left now moves the fire.', feel: 'frostfang,-,fire_pendant,leather_boots', fight: 'still' },
   { id: 'bolt', name: 'Storm Staff bolt', line: 'PRESS for a quick bolt, then hold it for up to 3 seconds and let go. One bolt of the same thickness runs from the staff through every enemy it reaches.', feel: 'storm_staff,-,-,leather_boots', fight: 'still' },
   { id: 'patch-list', name: 'Patchwork: light spaces', line: 'Unused spaces are one plain light cloth with a stitch around it. Put patches on it: each has its own edge, so you see which take one space and which two.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle,answer.firefly', fight: 'still', sews: true },
   { id: 'mix', name: 'Mix anything', line: 'On the right, pick any material and element, or press Surprise me, and hit the enemies. Four elements are only drawn so far.', feel: 'moonsliver,-,-,leather_boots', fight: 'apart' },
@@ -24,7 +25,7 @@ export const FRESH: readonly Fresh[] = [
   { id: 'reacts', name: 'Enemy settings', line: 'Hit the enemies, and change how they respond on the right, under Enemy settings.', feel: 'moonsliver,-,-,leather_boots', fight: 'apart' },
   { id: 'wind', name: 'Wind of swings and slams', line: 'Pick a wind at the top right, then hold left click for the whole combo. Its last hit sends out the ring.', feel: 'bellringer,-,-,leather_boots', fight: 'still', old: true },
   { id: 'spear', name: 'Faster spear dash', line: 'PRESS and hold, aim near an enemy, let go. The dash bends to it and ends with the first of three quick stabs.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
-  { id: 'fire', name: 'Burning weapons', line: 'Stand still, walk, attack, and PRESS to spin. The flames stay on the blade, and a swing leaves its fire in the air. Try other weapons too.', feel: 'frostfang,-,fire_pendant,leather_boots', fight: 'still' },
+  { id: 'fire', name: 'Burning weapons', line: 'Stand still, walk, attack, and PRESS to spin. The flames stay on the blade, and a swing leaves its fire in the air. Try other weapons too.', feel: 'frostfang,-,fire_pendant,leather_boots', fight: 'still', old: true },
   { id: 'side-slashes', name: 'Silver Greatsword side slashes', line: 'Keep attacking. The first two hits sweep low through the enemy and curl up at the end.', feel: 'frostfang,-,-,leather_boots', fight: 'still', old: true },
   { id: 'pull', name: 'Swings pull you along', line: 'Attack with no dash before the swing: the weapon pulls you as it comes around. Then try the other weapons.', feel: 'frostfang,-,-,leather_boots', fight: 'imps', old: true },
   { id: 'efficacy', name: 'Efficacy patches', line: 'Attack and watch the damage. On the right, under Patches, turn the Sun Button and the Sunflower on and off.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,answer.firefly,sun_button,sunflower', fight: 'still' },
