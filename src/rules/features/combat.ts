@@ -138,12 +138,12 @@ export const WEAPONS = {
     { time: 190, contact: 100, damage: 14, stagger: 9, push: 0.5, pull: 1.1, line: 0.55, behind: 1.3, steps: true, charges: true },
     { time: 640, contact: 125, damage: 24, stagger: 24, push: 5, pull: 1.35, reach: 3.5, line: 0.65, behind: 1.5, steps: true, charges: true },
   ] },
-  /** It takes both hands. One end swings, then the other, it twirls over the head, and then goes all around with the whole body. The lightning in it and its special are in storm-staff.ts. */
+  /** It takes both hands. A slice, two turns of the whole body that run into each other, and after a charge one more all around. How it moves is one curve over all four, with these times in it (client/view/moves/storm-dance.ts), so change both together. The lightning in it and its special are in storm-staff.ts. */
   storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
-    { time: 390, contact: 185, damage: 8, stagger: 7, push: 1.4, pull: 0.3, charges: true },
-    { time: 340, contact: 120, damage: 8, stagger: 7, push: 1.4, pull: 0.3, charges: true },
-    { time: 330, contact: 150, damage: 7, stagger: 9, push: 0.6, pull: 0.3, arc: Math.PI, charges: true },
-    { time: 940, contact: 395, damage: 23, stagger: 24, push: 4.5, pull: 0.5, reach: 2.4, arc: Math.PI, charges: true },
+    { time: 320, contact: 185, damage: 8, stagger: 7, push: 1.4, pull: 0.3, charges: true },
+    { time: 330, contact: 190, damage: 8, stagger: 7, push: 1.4, pull: 0.3, arc: Math.PI, charges: true },
+    { time: 330, contact: 215, damage: 7, stagger: 9, push: 0.6, pull: 0.3, arc: Math.PI, charges: true },
+    { time: 1020, contact: 505, damage: 23, stagger: 24, push: 4.5, pull: 0.5, reach: 2.4, arc: Math.PI, charges: true },
   ], special: { time: 520, contact: 95, damage: 12, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
 /** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */
