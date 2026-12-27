@@ -158,7 +158,7 @@ export class AreaThings {
 
   private async make(sheet: Sheet) {
     sheet.asked = true;
-    const { area } = sheet, painted = await load(area).catch(error => { sheet.asked = false; throw error; }), { size } = sheets[area], [color, near] = painted, pictures = painted.filter(p => p !== undefined);
+    const { area } = sheet, painted = await load(area), { size } = sheets[area], [color, near] = painted, pictures = painted.filter(p => p !== undefined);
     if (!this.gone) sheet.outline = await outlineOf(color, near, size);
     await breath();
     if (this.gone) { for (const p of pictures) p.dispose(); return; }

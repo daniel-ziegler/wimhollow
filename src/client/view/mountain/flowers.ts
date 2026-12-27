@@ -2,6 +2,7 @@
 // whoever walks there just as the plants of the forest do: both read the same map of bent stems (forest/tread.ts).
 import * as THREE from 'three';
 import { fromMountain, GATE } from '../../../rules/mountain';
+import { pictureAt } from '../decoded';
 import { BEND_UNIT, type Tread } from '../forest/tread';
 import { custom } from '../ink';
 import { BREEZE_GLSL } from './breeze';
@@ -18,6 +19,7 @@ export class Flowers {
   readonly shown = { value: [] as number[] };
   private readonly file: string;
   private picture: THREE.Texture | null = null;
+  private asked = false; private gone = false;
 
   /** plot: a garden's middle and size, where none grow. land: the shader's functions for the light on the mountain. */
   constructor(tread: Tread, wind: { value: THREE.Vector4 }, plot: { value: THREE.Vector3 }, land: string, { file, px, wide, high, plants }: Bed, { u: atU, v: atV, left, right, top, bottom, cols, rows }: Sheet) {
@@ -66,11 +68,14 @@ void main() { vec4 c = texture(uPicture, vUv); if (c.a*vShown < .08) discard; o 
 
   /** Loads their picture, once. Until it is there, none show. */
   load() {
-    if (this.picture) return;
-    const picture = this.picture = new THREE.TextureLoader().load(this.file, () => { this.ready = true; this.mesh.visible = this.near; });
-    picture.colorSpace = THREE.NoColorSpace; picture.premultiplyAlpha = true;
-    this.mesh.material.uniforms.uPicture!.value = picture;
+    if (this.asked) return;
+    this.asked = true;
+    void pictureAt(this.file).then(picture => {
+      if (this.gone) { picture.dispose(); return; }
+      picture.colorSpace = THREE.NoColorSpace; picture.premultiplyAlpha = true; picture.needsUpdate = true;
+      this.mesh.material.uniforms.uPicture!.value = this.picture = picture; this.ready = true; this.mesh.visible = this.near;
+    });
   }
 
-  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.picture?.dispose(); }
+  dispose() { this.gone = true; this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.picture?.dispose(); }
 }

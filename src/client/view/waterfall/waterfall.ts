@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { chance, CHUNK, type Wild } from '../../../rules/forest';
 import { BANK, besideStream, fallsAt, fromFalls, SPRING } from '../../../rules/waterfall';
 import type { PlantKind } from '../forest/style';
+import { pictureAt } from '../decoded';
 import { NUMBERS, PLANTS, type Bed } from '../forest/plants';
 import { inkPicture, marks, SOLID } from '../ink';
 import type { Look } from '../land';
@@ -44,7 +45,7 @@ export class Waterfall {
   private at(u: number, v: number) { const { x, z } = fallsAt(u, v); return { x: x + this.by.x, z: z + this.by.z }; }
 
   private async rocks(which: keyof typeof FRAMES, picture: string, depth: string) {
-    const { frame } = FRAMES[which], middle = FRAMES[which].middle.clone().add(new THREE.Vector3(this.by.x, 0, this.by.z)), [left, low, right, high] = frame, load = new THREE.TextureLoader(), [seen, near] = await Promise.all([load.loadAsync(picture), load.loadAsync(depth)]);
+    const { frame } = FRAMES[which], middle = FRAMES[which].middle.clone().add(new THREE.Vector3(this.by.x, 0, this.by.z)), [left, low, right, high] = frame, [seen, near] = await Promise.all([pictureAt(picture), pictureAt(depth)]);
     seen!.colorSpace = THREE.SRGBColorSpace; seen!.anisotropy = 4; seen!.premultiplyAlpha = true; near!.generateMipmaps = false; near!.minFilter = THREE.LinearFilter;
     const paint = inkPicture({ right: RIGHT, up: UP, middle, frame }, { ...marks(SOLID), defines: { NEAR: REACH } }), card = new THREE.BufferGeometry();
     Object.assign(paint.uniforms, { uNear: { value: near }, uFrom: { value: LOOK_FROM } }); paint.uniforms.uPicture!.value = seen;

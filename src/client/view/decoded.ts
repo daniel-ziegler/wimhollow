@@ -1,8 +1,19 @@
 // Fetches a picture for the graphics chip and has the browser take it apart beside the game. An ordinary image is only taken apart when it is first drawn, and a large one stops the picture for that long.
 import * as THREE from 'three';
 
+/** Loads something, and tries again for as long as that fails: after a second, then two, and at last every half a minute. A connection that drops for a moment, or a computer that goes to sleep, would otherwise leave it missing until the page loads anew. */
+export async function again<T>(load: () => Promise<T>): Promise<T> {
+  for (let wait = 1; ; wait = Math.min(30, wait * 2)) {
+    try { return await load(); } catch (error) { console.warn(`Something did not load. Trying again in ${wait} s`, error); }
+    await new Promise(done => setTimeout(done, wait * 1000));
+  }
+}
+/** An ordinary picture, however often it takes. */
+export const pictureAt = (url: string): Promise<THREE.Texture> => again(() => new THREE.TextureLoader().loadAsync(url));
+
 /** premultiply: for pictures with clear parts, as `premultiplyAlpha` of a texture. flip: whether its last row is at the bottom, as Three.js usually has it. Without that, set `flipY` to false. */
-export async function decoded(url: string, premultiply: boolean, flip = false): Promise<THREE.Texture> {
+export const decoded = (url: string, premultiply: boolean, flip = false): Promise<THREE.Texture> => again(() => decode(url, premultiply, flip));
+async function decode(url: string, premultiply: boolean, flip: boolean): Promise<THREE.Texture> {
   let texture: THREE.Texture;
   try {
     const bitmap = await createImageBitmap(await (await fetch(url)).blob(), { premultiplyAlpha: premultiply ? 'premultiply' : 'none', colorSpaceConversion: 'none', imageOrientation: flip ? 'flipY' : 'from-image' });
