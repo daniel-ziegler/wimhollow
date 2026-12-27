@@ -7,7 +7,7 @@ import { GRANDS, isDeck, type AreaId } from '../../../rules/areas-map';
 import type { Scenery } from '../../../rules/map';
 import { STRUCK, sway, TOUCH, type Swing } from '../forest/hollow-things';
 import { custom, marks, TREE } from '../ink';
-import { breath, decoded } from '../decoded';
+import { breath, decoded, Rows } from '../decoded';
 import { ease, openAt } from '../opening';
 import { heapCovers } from './heaps';
 import type { Look } from '../land';
@@ -85,6 +85,8 @@ const load = async (area: string) => {
 export class AreaThings {
   readonly group = new THREE.Group();
   readonly lamps: readonly Lamp[];
+  /** Whether the loading screen waits for this. */
+  hurried = false;
   private readonly sheets: Sheet[];
   private readonly shared;
   private readonly card = new THREE.PlaneGeometry(1, 1);
@@ -96,6 +98,8 @@ export class AreaThings {
   private readonly there = new Set<Scenery>();
   private drawnAt = { x: 1e9, z: 1e9, wide: 0, tall: 0 };
   private gone = false;
+  /** Sheets on their way to the graphics chip, which get drawn once all of it is there. */
+  private readonly coming: { show: () => void; drop: () => void; rows: Rows[] }[] = [];
   /** How much shows of the giant trunks that are coming or going. */
   private readonly fading = new Map<Scenery, number>();
 
@@ -118,9 +122,19 @@ export class AreaThings {
     if (!this.gone) sheet.outline = await outlineOf(color, near, size);
     await breath();
     if (this.gone) { color.dispose(); near.dispose(); return; }
-    this.group.add(sheet.mesh = this.meshOf(size, color, near));
-    this.drawnAt.x = 1e9;
+    const mesh = this.meshOf(size, color, near), show = () => { this.group.add(sheet.mesh = mesh); this.drawnAt.x = 1e9; };
+    if (!Rows.fits(color) || !Rows.fits(near)) { show(); return; }
+    this.coming.push({ show, drop: () => { color.dispose(); near.dispose(); mesh.material.dispose(); }, rows: [new Rows(color), new Rows(near)] });
   }
+  /** Sends the graphics chip a little more of the sheets that are coming, and all of them behind the loading screen, where nobody sees a picture that takes longer. Call once for each picture, also while nothing is drawn. */
+  send(renderer: THREE.WebGLRenderer) {
+    for (let first = this.coming[0]; first; first = this.hurried ? this.coming[0] : undefined) {
+      if (first.rows[0]!.next(renderer)) first.rows.shift();
+      if (!first.rows.length) { this.coming.shift(); first.show(); }
+    }
+  }
+  /** The graphics chip lost everything. Three.js sends it again by itself, and then all together. */
+  renew() { for (const { rows, show } of this.coming.splice(0)) { for (const r of rows) r.whole(); show(); } }
   private meshOf(size: readonly number[], color: THREE.Texture | null, near: THREE.Texture | null): NonNullable<Sheet['mesh']> {
     const shape = new THREE.InstancedBufferGeometry(), paint = custom(VERTEX, FRAGMENT, { ...this.shared, uSheet: { value: new THREE.Vector2(size[0], size[1]) }, uPicture: { value: color }, uNear: { value: near } }, marks(TREE));
     if (color && near) color.flipY = near.flipY = false;
@@ -245,7 +259,7 @@ export class AreaThings {
     }
   }
 
-  dispose() { this.gone = true; for (const sheet of this.sheets) this.drop(sheet); this.card.dispose(); }
+  dispose() { this.gone = true; for (const { drop } of this.coming.splice(0)) drop(); for (const sheet of this.sheets) this.drop(sheet); this.card.dispose(); }
 }
 
 const swingOf = (s: Scenery): Swing => {
