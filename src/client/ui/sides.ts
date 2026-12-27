@@ -39,6 +39,8 @@ function readLayout(): Layout {
 }
 
 const sections = new Map<string, Made>();
+/** Stands at the bottom edge of a side, below everything that scrolls. */
+let under: HTMLElement | null = null;
 let layout = fresh(), page: { [S in SideName]: { panel: HTMLElement; stack: HTMLElement; tab: HTMLButtonElement; reset: HTMLButtonElement } } | null = null, arranging = false;
 const press = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
 
@@ -79,6 +81,11 @@ function show() {
     panel.classList.toggle('empty', !seen.length);
     tab.hidden = !seen.length || (!panel.hidden && !small.matches); tab.setAttribute('aria-expanded', String(!panel.hidden));
     reset.hidden = !moved;
+  }
+  // With the sliders, or on the other side while theirs is folded.
+  if (under) {
+    const home: SideName = layout.right.includes('sliders') ? 'right' : 'left', other = home === 'left' ? 'right' : 'left', { panel } = p[p[home].panel.hidden && !p[other].panel.hidden ? other : home];
+    if (under.parentElement !== panel) panel.append(under);
   }
 }
 /** The first layout, with those that aren't named in it. */
@@ -151,6 +158,8 @@ export function section(o: Section) {
   if (!layout.left.includes(o.id) && !layout.right.includes(o.id)) layout[o.side].push(o.id);
   show();
 }
+/** Something that stays in sight while the sections scroll. Whoever makes it hides it when there is nothing to say. */
+export function foot(element: HTMLElement) { under = element; show(); }
 /** Takes a section out of sight while there is nothing in it. */
 export function hideSection(id: string, hidden: boolean) { const s = sections.get(id); if (s && s.hidden !== hidden) { s.hidden = hidden; show(); } }
 /** Unfolds it and its side, for something that wants to be seen. */
