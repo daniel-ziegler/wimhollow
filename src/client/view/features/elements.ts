@@ -1,13 +1,14 @@
 // Fire, lightning and life on people's weapons and from their pendants, in worlds with gear. The rules say what happens (rules/features/elements.ts), and everyone sees it.
 // How the effects look and move is in client/pack/, with all their numbers in look.ts. How an enemy takes them is in client/pack/sting.ts.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FIRE, LIFE, LIGHTNING, type ElementNews, type Mark } from '../../../rules/features/elements';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import type { Game, Person } from '../../game';
 import { POWERS, type Foe } from '../../makings/matter';
-import { mixOf } from '../../makings/mix';
+import { looseOnly, mixOf } from '../../makings/mix';
 import { ARC } from '../../pack/arc';
 import type { Element } from '../../pack/look';
 import { Coat, edges, oneFlame, Trails } from '../../pack/edge';
@@ -17,6 +18,7 @@ import { Ripples } from '../../pack/ripples';
 import { sample } from '../../pack/sting';
 import { isWeapon } from '../../../rules/features/combat';
 import { tileAt } from '../../../rules/map';
+import { COLORS } from '../palette';
 import { freeFist, wielded } from '../people';
 import { Carried } from '../wind/carried';
 import { tintOf } from '../wind/looks';
@@ -38,6 +40,13 @@ const CALM = { fire: 720, big: 1300 } as const;
 /** Far under the ground, where the first of each effect is made ready. */
 const BELOW = -40;
 
+const STARS = 60, AT = new THREE.Matrix4(), PLACE = new THREE.Vector3(), TURN = new THREE.Quaternion(), SIZE = new THREE.Vector3(), AHEAD = new THREE.Vector3(0, 0, 1);
+/** Five points with a dark rim, so that it shows on grass and sand. */
+function starShape(): THREE.BufferGeometry {
+  const star = (size: number, z: number, color: number) => { const s = new THREE.Shape(), c = new THREE.Color(color); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = size * (i % 2 ? 0.5 : 1); s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } const g = new THREE.ShapeGeometry(s).translate(0, 0, z), n = g.getAttribute('position').count; g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3)); return g; };
+  return mergeGeometries([star(1.35, 0, 0x7a4a2c), star(1, 0.02, COLORS.golds[3])]);
+}
+
 class ElementScene implements Scene {
   readonly group = new THREE.Group();
   readonly early = true;
@@ -52,6 +61,7 @@ class ElementScene implements Scene {
   /** Until when a blow doesn't begin something new in an enemy. */
   private readonly held = new Map<number, number>();
   /** Whom a vine of light holds already, and until when. */
+  private readonly stars = new THREE.InstancedMesh(starShape(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), STARS);
   private now = performance.now(); private warm = true;
   /** What the effects do to plants, trees and stones. */
   private readonly ripples: Ripples;
@@ -59,6 +69,7 @@ class ElementScene implements Scene {
   constructor(private readonly game: Game) {
     this.group.add(this.fire.mesh);
     this.fight = fightOf(game); this.elements = elementsOf(game); this.casts = fireballsOf(game);
+    this.stars.frustumCulled = false; this.stars.count = 0; this.group.add(this.stars);
     const { map } = game.land;
     this.ripples = new Ripples({ standing: (x, z) => game.land.standing(x, z) }); this.group.add(this.ripples.group);
     for (const e of ['fire', 'lightning', 'life'] as const) {
@@ -206,10 +217,10 @@ class ElementScene implements Scene {
     for (const [id, until] of this.held) if (until < now) this.held.delete(id);
     for (const h of fight.happened) {
       if (h.t === 'hit' && !h.far) { const e = elements.edges.get(h.by); if (e) this.after(e, [h.imp, h.x, h.z], h.kind, h.dir); }
-      else if (h.t === 'stunned') { const imp = [...fight.imps.values()].find(o => o.state === 'stunned' && Math.hypot(o.x - h.x, o.z - h.z) < 0.01); if (imp) this.use('lightning', LIGHTNING.stun).crackle('lightning', this.seen([imp.id, imp.x, imp.z]), LIGHTNING.stun); }
+      else if (h.t === 'stunned') { const imp = [...fight.imps.values()].find(o => o.state === 'stunned' && Math.hypot(o.x - h.x, o.z - h.z) < 0.01); if (imp && elements.shocks(imp)) this.use('lightning', LIGHTNING.stun).crackle('lightning', this.seen([imp.id, imp.x, imp.z]), LIGHTNING.stun); }
     }
     for (const draw of elements.life.splice(0)) draw(this.use('life', 0));
-    this.people(now, ms);
+    this.dizzy(now); this.people(now, ms);
     if (!this.warm) this.ripples.frame(ms / 1000);
     for (const [, f] of this.fx) {
       const on = this.warm || now < f.until || f.effects.busy > 0;
@@ -218,11 +229,20 @@ class ElementScene implements Scene {
     }
   }
 
+  /** Small stars that go around over the head of whoever a blow stunned, with no element in it. */
+  private dizzy(now: number) {
+    let n = 0;
+    for (const imp of this.fight.imps.values()) if (imp.state === 'stunned' && !this.elements.shocks(imp)) for (let i = 0; i < 3 && n < STARS; i++) {
+      const a = now / 190 + i * 2.094 + imp.id, big = 0.15 * Math.min(1, imp.t / 90) * (0.85 + 0.15 * Math.sin(a));
+      this.stars.setMatrixAt(n++, AT.compose(PLACE.set(imp.x + Math.sin(a) * 0.36, 1.12 + Math.sin(a * 2) * 0.03, imp.z + Math.cos(a) * 0.36), TURN.setFromAxisAngle(AHEAD, now / 260 + i).premultiply(FACING), SIZE.setScalar(Math.max(0.001, big))));
+    }
+    this.stars.count = n; this.stars.visible = n > 0; if (n) this.stars.instanceMatrix.needsUpdate = true;
+  }
   /** What is on the blades, and what they leave in the air. */
   private people(now: number, ms: number) {
     const { game, elements } = this, seconds = ms / 1000;
     for (const id of this.blades.keys()) if (!game.people.has(id)) this.drop(id);
-    for (const { who, weapon, move, from, fromBlade, moves } of elements.cuts) { const e = elements.edges.get(who); if (e && !POWERS[e].wears) { this.bladeOf(who).trails.begin(e, weapon, move, from, fromBlade, moves); this.use(e, 900); } }
+    for (const { who, weapon, move, from, fromBlade, moves } of elements.cuts) { const e = elements.edges.get(who); if (e && !looseOnly(e)) { this.bladeOf(who).trails.begin(e, weapon, move, from, fromBlade, moves); this.use(e, 900); } }
     elements.cuts = [];
     for (const [id, blade] of this.blades) if (!elements.edges.has(id)) { blade.coat.frame(null, now, id, { x: 0, z: 0 }, 0, 0); blade.air?.end(); }
     for (const [id, e] of elements.edges) {
@@ -240,15 +260,10 @@ class ElementScene implements Scene {
     const blade = this.bladeOf(person.id), busy = this.fight.busy(person.id, now), { shown, pose } = person, stopped = this.fight.frozen && person.id === this.game.you;
     blade.roused += (Number(busy) - blade.roused) * (1 - Math.exp(-seconds * (busy ? 32 : 5)));
     const { wears } = POWERS[e], item = wielded.get(person.id)?.item;
-    if (wears) {
-      blade.coat.frame(null, now, person.id, shown, 0, 0); blade.trails.frame(stopped ? 0 : ms, now, shown, 0);
-      if (!blade.air) this.group.add((blade.air = new Carried(airOf(this.game))).group);
-      if (item && isWeapon(item)) blade.air.frame(wears, person.id, blade.roused, stopped ? 0 : ms, tintOf(item, e)); else blade.air.end();
-      return;
-    }
-    blade.air?.end();
+    if (wears && item && isWeapon(item)) { if (!blade.air) this.group.add((blade.air = new Carried(airOf(this.game))).group); blade.air.frame(wears, person.id, blade.roused, stopped ? 0 : ms, tintOf(item, e)); } else blade.air?.end();
+    if (pose?.blade && (!wears || wears.shines)) pose.blade = { ...pose.blade, glow: Coat.glow(e) * (0.1 + 0.9 * blade.roused), light: Coat.light(e) };
+    if (looseOnly(e)) { blade.coat.frame(null, now, person.id, shown, 0, 0); blade.trails.frame(stopped ? 0 : ms, now, shown, 0); return; }
     const on = blade.coat.frame(e, now, person.id, shown, blade.roused, stopped ? 0 : ms, this.fight.swings.get(person.id)?.move);
-    if (pose?.blade) pose.blade = { ...pose.blade, glow: Coat.glow(e) * (0.1 + 0.9 * blade.roused), light: Coat.light(e) };
     if (on) { const power = Math.max(0.4 * blade.roused, 0.8 * on.wake); if (power > 0.02) this.use(e, 0).gleam(on, power); }
     for (const { power, ...at } of blade.trails.frame(stopped ? 0 : ms, now, shown, pose?.turn ?? shown.facing)) this.use(e, 0).gleam(at, power);
   }

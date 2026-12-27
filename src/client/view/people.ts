@@ -98,7 +98,7 @@ const GRIP = 0.16; export const BLADE = 1.1;
 export const tipOf = (weapon: string) => (weapon === 'storm_staff' ? 1 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'cloud_staff' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : BLADE);
 /** A sword for both hands is held higher up its long grip, and the other hand is this far below. */
 const HIGHER = 0.2, LOWER = 0.23;
-/** The Silver Storm Staff is held around its middle. */
+/** The Silver Staff is held around its middle. */
 const MIDDLE = 0.45, APART = 0.36;
 /** The Silver Spear slides through the hand in front, which holds it somewhere between these two places up the shaft from the other hand, in tiles. It stays near `front`: ahead of the belly, in the figure's own units, whichever way the body has turned. */
 const SLIDES = { from: 0.13, to: 0.62, front: new THREE.Vector3(-5, 15, 11) } as const;

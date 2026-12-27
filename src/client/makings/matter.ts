@@ -82,10 +82,15 @@ export interface Change { tint?: number; bright?: number; xMany?: number; xSize?
 /** always: what it does to anything. on: what it does to whatever has a trait, and as much as it has of it.
  * stays: how long it goes on in an enemy that has the trait, compared with an imp.
  * air: the air that a blade or a slam moves with it, if the rule in mix.ts isn't enough.
- * wears: it isn't drawn on a weapon, but is the air around it, which carries these light things (view/wind/carried.ts). Its swings keep the wind of the weapon.
+ * wears: what is loose around the weapon (view/wind/carried.ts). Without `coat` nothing is drawn on the weapon, and its swings keep the wind of the weapon in the color of the element.
  * after: what goes on in the enemy after a blow, for so long in an imp. Fire and life have none, because the rules of the game say when something burns or heals. */
-export interface Power { name: string; always: Change; on: { readonly [T in Trait]?: Change }; stays: { readonly [T in Trait]?: number }; air?: Air; after?: After; wears?: readonly Light[] }
-/** What the air around a weapon carries: how much of it, how large and how wide and long. */
+export interface Power { name: string; always: Change; on: { readonly [T in Trait]?: Change }; stays: { readonly [T in Trait]?: number }; air?: Air; after?: After; wears?: Wears }
+/** What is loose around a weapon and is dragged behind by a swing. coat: what pack/edge.ts draws on the blade and in a swing stays too. shines: the blade itself takes the light of the element.
+ * drift: where the air around it goes, in tiles a second. sinks: how fast what flew off goes down, and below 0 it rises. many: how many things, where 1 is as many as leaves in wind. */
+export interface Wears { things: readonly Light[]; many: number; drift: readonly [x: number, y: number, z: number]; sinks: number; coat?: true; shines?: true; wisps?: Wisps }
+/** Soft torn ribbons that stream off the blade. lasts: in milliseconds. air: in colors of their own. */
+export interface Wisps { many: number; lasts: number; wide: number; strong: number; air?: Air }
+/** One sort of what is carried: how much of it, how large and how wide and long. */
 export interface Light { part: number; size: number; shape: readonly [wide: number, long: number]; colors: readonly number[] }
 /** zap: a shock over its body. grows: it stands up where the blow landed. clings: it stays on the enemy. carries: what is light sails on, the way of the blow: leaves, or small suns. */
 export interface After { how: 'zap' | 'grows' | 'clings' | 'carries'; ms: number; size: number }
@@ -94,17 +99,27 @@ export const POWERS: Readonly<Record<Element, Power>> = {
   // Metal glows, plants fly up as embers, and what is wet only steams.
   fire: { name: 'Fire', always: { tint: 0.25, bright: 0.2, embers: 0.35 }, on: { glows: { tint: 0.65, bright: 0.35, xLife: 1.25 }, burns: { tint: 0.6, bright: 0.2, xMany: 1.1, xLife: 1.25, xSize: 0.95, xFalls: 0.5, falls: -1.5, sways: 0.3, up: 0.8, embers: 0.5 }, wet: { tint: -0.35, xLife: 0.75, embers: -0.4 } }, stays: { burns: 0.6, wet: -0.5 }, air: [0xffeab8, 0xf5925a] },
   // Short, quick and bright, and it jumps along whatever leads it.
-  lightning: { name: 'Lightning', always: { tint: 0.2, bright: 0.3 }, on: { leads: { tint: 0.65, bright: 0.45, xFast: 1.12, xLife: 0.9, xLong: 1.15, jumps: 1 }, wet: { tint: 0.2, xMany: 1.2, jumps: 0.2 } }, stays: { leads: 0.5, wet: 0.4 }, air: [0xf2fbff, 0x7fbdf0], after: { how: 'zap', ms: 200, size: 0.8 } },
+  lightning: { name: 'Lightning', always: { tint: 0.2, bright: 0.3 }, on: { leads: { tint: 0.65, bright: 0.45, xFast: 1.12, xLife: 0.9, xLong: 1.15, jumps: 1 }, wet: { tint: 0.2, xMany: 1.2, jumps: 0.2 } }, stays: { leads: 0.5, wet: 0.4 }, air: [0xf2fbff, 0x7fbdf0], after: { how: 'zap', ms: 200, size: 0.8 },
+    // Sparks that fall off the blade.
+    wears: { many: 0.55, drift: [0.1, 0, 0.1], sinks: 2.4, coat: true, shines: true, things: [{ part: 1, size: 0.06, shape: [0.22, 1.3], colors: [0xffffff, 0xd8f0ff, 0x9fd2ff] }] } },
   // Everything breaks into splinters of ice, most of all what is wet.
-  frost: { name: 'Frost', always: { tint: 0.5, bright: 0.2, sways: -0.3, xLong: 1.15, falls: 2 }, on: { wet: { tint: 0.4, xMany: 1.5, xSize: 1.2, falls: 3 }, hard: { tint: 0.2, xMany: 1.3, xLong: 1.2 }, lives: { tint: 0.2 } }, stays: { wet: 0.6 }, after: { how: 'grows', ms: 700, size: 0.7 } },
+  frost: { name: 'Frost', always: { tint: 0.5, bright: 0.2, sways: -0.3, xLong: 1.15, falls: 2 }, on: { wet: { tint: 0.4, xMany: 1.5, xSize: 1.2, falls: 3 }, hard: { tint: 0.2, xMany: 1.3, xLong: 1.2 }, lives: { tint: 0.2 } }, stays: { wet: 0.6 }, after: { how: 'grows', ms: 700, size: 0.7 },
+    // Cold air is heavy: it runs down from the blade, with ice that glitters in it.
+    wears: { many: 0.8, drift: [0.2, -0.75, 0.15], sinks: 1.5, shines: true, wisps: { many: 4, lasts: 620, wide: 0.12, strong: 0.7, air: [0xf6fdff, 0xa9d2f2] }, things: [{ part: 3, size: 0.07, shape: [0.55, 1.2], colors: [0xffffff, 0xd4eeff, 0x9fd0f5] }, { part: 2, size: 0.05, shape: [1, 1], colors: [0xffffff, 0xe6f6ff] }] } },
   // It carries off what is light and leaves the color as it is.
   wind: { name: 'Wind', always: { tint: 0.12, xFast: 1.35, xLife: 1.35, falls: -3, sways: 0.35 }, on: { lives: { xMany: 1.3, sways: 0.3 }, hard: { tint: 0.15, falls: 1.5, sways: -0.3 } }, stays: { lives: 0.4 }, after: { how: 'carries', ms: 800, size: 0.17 },
-    wears: [{ part: 5, size: 0.12, shape: [0.85, 1.15], colors: [0x82bc5c, 0xa3c763, 0xcfe07c, 0x5f9f55] }, { part: 2, size: 0.09, shape: [1.1, 0.9], colors: [0xf2b5c4, 0xf8d3da] }, { part: 3, size: 0.07, shape: [0.4, 1.2], colors: [0xfff8e2, 0xf3e6c0] }] },
+    wears: { many: 1, drift: [0.95, 0.3, 0.3], sinks: 0.55, wisps: { many: 3, lasts: 520, wide: 0.1, strong: 0.8 }, things: [{ part: 5, size: 0.12, shape: [0.85, 1.15], colors: [0x82bc5c, 0xa3c763, 0xcfe07c, 0x5f9f55] }, { part: 2, size: 0.09, shape: [1.1, 0.9], colors: [0xf2b5c4, 0xf8d3da] }, { part: 3, size: 0.07, shape: [0.4, 1.2], colors: [0xfff8e2, 0xf3e6c0] }] } },
   // Slow and dark, and it eats the light of whatever shines.
-  shadow: { name: 'Shadow', always: { tint: 0.65, bright: -0.35, xFast: 0.75, xLife: 1.4, falls: -7, sways: 0.25, floats: 0.5 }, on: { shines: { tint: 0.2, bright: -0.2 }, lives: { xSize: 0.8, xLife: 0.85 } }, stays: { lives: 0.4 }, air: [0xd2b3cf, 0x6a2a9c], after: { how: 'clings', ms: 900, size: 0.55 } },
-  radiance: { name: 'Radiance', always: { tint: 0.5, bright: 0.4, falls: -4, xLife: 1.1, floats: 0.3 }, on: { shines: { tint: 0.3, bright: 0.4, xMany: 1.35, xLong: 1.3 } }, stays: { shines: 0.5 }, after: { how: 'carries', ms: 700, size: 0.12 } },
+  shadow: { name: 'Shadow', always: { tint: 0.65, bright: -0.35, xFast: 0.75, xLife: 1.4, falls: -7, sways: 0.25, floats: 0.5 }, on: { shines: { tint: 0.2, bright: -0.2 }, lives: { xSize: 0.8, xLife: 0.85 } }, stays: { lives: 0.4 }, air: [0xa06cc8, 0x3c1762], after: { how: 'clings', ms: 900, size: 0.55 },
+    // Dark smoke that lags behind the blade.
+    wears: { many: 0.6, drift: [0.12, 0.45, 0.05], sinks: -0.35, wisps: { many: 7, lasts: 700, wide: 0.17, strong: 0.95, air: [0x8a45c4, 0x32134f] }, things: [{ part: 1, size: 0.055, shape: [0.8, 1], colors: [0x32134f, 0x5a2490, 0x8a45c4] }] } },
+  radiance: { name: 'Radiance', always: { tint: 0.5, bright: 0.4, falls: -4, xLife: 1.1, floats: 0.3 }, on: { shines: { tint: 0.3, bright: 0.4, xMany: 1.35, xLong: 1.3 } }, stays: { shines: 0.5 }, after: { how: 'carries', ms: 700, size: 0.12 },
+    // Motes of light that rise as over a sunny meadow.
+    wears: { many: 1.15, drift: [0.1, 0.4, 0.1], sinks: -0.6, shines: true, wisps: { many: 3, lasts: 480, wide: 0.055, strong: 0.95, air: [0xfffbe0, 0xffd257] }, things: [{ part: 3, size: 0.05, shape: [1, 1], colors: [0xffffff, 0xfff3b0, 0xffd65c] }, { part: 1, size: 0.08, shape: [0.35, 1.2], colors: [0xfff3b0, 0xffd65c] }] } },
   // Plants bloom, and all else floats and takes a green shimmer.
-  life: { name: 'Life', always: { tint: 0.4, bright: 0.2, falls: -4, xLife: 1.7, drag: 1, floats: 1 }, on: { lives: { tint: 0.2, xMany: 1.2, sways: 0.35, blooms: 1 }, hard: { sways: 0.15 } }, stays: { lives: 0.5 }, air: [0xf3ffd2, 0x8fd672] },
+  life: { name: 'Life', always: { tint: 0.4, bright: 0.2, falls: -4, xLife: 1.7, drag: 1, floats: 1 }, on: { lives: { tint: 0.2, xMany: 1.2, sways: 0.35, blooms: 1 }, hard: { sways: 0.15 } }, stays: { lives: 0.5 }, air: [0xf3ffd2, 0x8fd672],
+    // Pollen and small new leaves that float up.
+    wears: { many: 0.6, drift: [0.1, 0.35, 0.1], sinks: -0.45, coat: true, shines: true, things: [{ part: 2, size: 0.045, shape: [1, 1], colors: [0xf8ffc8, 0xd9ff8f] }, { part: 1, size: 0.075, shape: [0.7, 1.1], colors: [0x8fd672, 0xb9ec8a] }] } },
 };
 
 export type Way = 'cut' | 'stab' | 'blunt' | 'arrow' | 'magic';
@@ -114,5 +129,5 @@ export interface Making { way: Way; material: Material; /** Something else on it
 export const MAKINGS: Readonly<Record<WeaponName, Making>> = {
   fists: { way: 'blunt', material: 'skin' },
   thorn_sword: { way: 'cut', material: 'wood', hint: 'thistle' }, greatsword: { way: 'cut', material: 'wood', hint: 'thistle' }, harvest_sickle: { way: 'cut', material: 'wood', hint: 'thistle' }, acorn_maul: { way: 'blunt', material: 'thistle', hint: 'wood' }, willow_bow: { way: 'arrow', material: 'wood', hint: 'thistle' }, bloom_staff: { way: 'magic', material: 'blossom' },
-  moonsliver: { way: 'cut', material: 'silver' }, frostfang: { way: 'cut', material: 'silver' }, edelweiss_spear: { way: 'stab', material: 'silver' }, bellringer: { way: 'blunt', material: 'silver' }, ramhorn_bow: { way: 'arrow', material: 'silver' }, cloud_staff: { way: 'magic', material: 'silver' }, storm_staff: { way: 'blunt', material: 'silver', own: 'lightning' },
+  moonsliver: { way: 'cut', material: 'silver' }, frostfang: { way: 'cut', material: 'silver' }, edelweiss_spear: { way: 'stab', material: 'silver' }, bellringer: { way: 'blunt', material: 'silver' }, ramhorn_bow: { way: 'arrow', material: 'silver' }, cloud_staff: { way: 'magic', material: 'silver' }, storm_staff: { way: 'blunt', material: 'silver' },
 };
