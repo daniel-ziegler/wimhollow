@@ -2,6 +2,7 @@
 // Its legs bend where a wolf's do: shoulder, elbow and wrist in front, hip, knee and hock behind. Paws are put on the ground first, and the legs follow.
 import * as THREE from 'three';
 import type { Core } from './cores';
+import type { Spots } from './rank-looks';
 import { COAT, crouchOf, FLEECE, FLEECER } from '../../../rules/features/kinds/fleecer';
 import { reactsOf } from '../../../rules/features/reacts';
 import { whiteAt } from './reacts';
@@ -177,6 +178,12 @@ export class FleecerFigure extends Beast {
     this.wool = [this.add(s.woolly, this.chest), this.add(s.rear, this.loin), this.add(s.cap, this.neck), this.add(s.ribbon, this.chest)];
   }
 
+  /** Where its tier and traits show. */
+  get spots(): Spots[] {
+    const { flash, neck } = this;
+    return [{ flash, head: { on: neck, at: [0, 0.17, -0.02], wide: 0.15 }, brow: { on: neck, at: [0.1, 0.06, 0.18], turn: 0.4 }, neck: { on: this.chest, at: [0, 0.05, 0.5], wide: 0.17, tip: 1 }, back: { on: this.spine, at: [0, 0.14, -0.05], wide: 0.13 },
+      hands: this.legs.filter(l => !l.back).map(l => ({ on: l.paw, at: [0, 0.06, 0.12], way: [0, 0.45, 1] })) }];
+  }
   get core(): Core { return { on: this.spine, at: [0, -0.02, 0.05], wide: 0.32, long: 0.75 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
     biteOf(imp);

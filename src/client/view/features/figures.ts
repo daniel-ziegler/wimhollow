@@ -8,6 +8,7 @@ import type { Walker } from '../land';
 import { fuse } from '../fused';
 import { BellstiltFigure } from './bellstilt-figure';
 import type { Core } from './cores';
+import type { Spots } from './rank-looks';
 import { CubFigure } from './cub';
 import { FleecerFigure, leapStrip } from './fleecer-figure';
 import { HogFigure } from './hogs';
@@ -27,6 +28,8 @@ export interface Figure {
   readonly steps?: readonly Walker[];
   /** Its faces, which stay clear when something else covers the body. */
   readonly bare?: readonly THREE.Object3D[];
+  /** Where the looks of tiers and traits grow, once for each body. */
+  readonly spots: readonly Spots[];
   /** Where arrows and knives stick. */
   readonly core: Core;
   dispose(): void;

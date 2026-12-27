@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOW_READY, BOW_READY_BLADE, drawing, each, looseAt, slungOf } from './bow-pose';
 import { windOf, wrap } from '../../../rules/features/imps';
-import { fullHealth, kindOf } from '../../../rules/features/kinds';
+import { fullHealth, IMP_KINDS, kindOf } from '../../../rules/features/kinds';
+import { rankedName } from '../../../rules/features/kinds/ranks';
 import { HERO, kinOf, moveIn, WEAPONS, type Kin, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { STAFF } from '../../../rules/features/healing';
 import { rushCharge } from '../../../rules/features/spear';
@@ -37,10 +38,13 @@ import { Bits } from './bits';
 import { BlowSparks, PALE } from './blow-sparks';
 import { coresOf } from './cores';
 import { LATER } from './dash';
+import { gaits } from '../moves/gait';
 import { FIGURES, type Figure } from './figures';
+import { dressFor, postureOf } from './rank-looks';
 import { reactsOf } from '../../../rules/features/reacts';
 import { slower } from './reacts';
 import { HealthBar } from './health-bar';
+import { nameLine } from './name-line';
 import { HIT_LOOKS, hitLook, hitsOf } from './hit-looks';
 import type { Element } from '../../pack/look';
 import { looseOnly } from '../../makings/mix';
@@ -114,9 +118,13 @@ class Marks {
   readonly group = new THREE.Group();
   private readonly bang = new THREE.Mesh(BANGS.now, BANG);
   private readonly health = new HealthBar(); private readonly bar = this.health.mesh;
+  /** What it is, for one with a tier or traits. */
+  private readonly name: THREE.Mesh | null;
   private was: SeenImp['state'] = 'idle'; private came = false; private since = 0;
-  constructor(private readonly kind: SeenImp['kind']) {
+  constructor(private readonly kind: SeenImp['kind'], rank: number) {
     this.group.add(this.bar);
+    this.name = rank ? nameLine(rankedName(IMP_KINDS[kind].one, rank)) : null;
+    if (this.name) this.group.add(this.name);
     this.bang.renderOrder = 6;
     this.group.add(this.bang);
   }
@@ -136,7 +144,8 @@ class Marks {
     const age = now - this.since, pop = 1.35 * (1 + 0.7 * Math.exp(-age / 90)) * clamp(age / 50 + 0.3);
     this.bang.visible = imp.warns = ready || coming;
     this.bang.geometry = ready ? BANGS.ready : BANGS.now;
-    this.bang.position.y = this.bar.visible ? 0.22 : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
+    if (this.name) { this.name.visible = this.bar.visible; this.name.position.y = 0.23; }
+    this.bang.position.y = this.bar.visible ? this.name ? 0.48 : 0.22 : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
   }
   dispose() { this.health.dispose(); }
 }
@@ -145,6 +154,7 @@ class Marks {
 const LEAN = { push: 12.5, stiff: 250, slows: 19, squash: 0.45 };
 /** How hard each weapon tips them. */
 const DRIVES: Record<Kin, number> = { fists: 0.7, thorn_sword: 1, greatsword: 1.3, harvest_sickle: 0.9, acorn_maul: 1.2, bloom_staff: 0, willow_bow: 0, edelweiss_spear: 1.1 };
+const UPRIGHT = { wide: 1, tall: 1, hop: 0 };
 class Foe {
   readonly group = new THREE.Group();
   private readonly sting: Sting | null;
@@ -153,9 +163,11 @@ class Foe {
   private readonly tilt = { x: 0, z: 0, flat: 0 }; private readonly speed = { x: 0, z: 0, flat: 0 };
   /** How a look of hits presses it together: which way, how far, and since when. */
   private readonly squeeze = { way: 0, much: 0, at: -1e9 };
+  /** How far it leans forward by its traits. */
+  private leant = 0;
   private readonly figure: Figure; private readonly lane; private readonly marks;
-  constructor(kind: SeenImp['kind'], private readonly game: Game) {
-    this.figure = FIGURES[kind].make(); fuse(this.figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind);
+  constructor({ kind, rank }: SeenImp, private readonly game: Game) {
+    this.figure = FIGURES[kind].make(); dressFor(kind, rank, this.figure.spots); fuse(this.figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind, rank);
     this.leans.matrixAutoUpdate = false; this.leans.add(this.figure.group);
     this.group.add(this.lane.mesh, this.leans, this.marks.group);
     this.sting = game.gear ? new Sting(this.figure) : null;
@@ -176,13 +188,17 @@ class Foe {
     const { tilt, speed, squeeze } = this, { matrix } = this.leans, since = (now - squeeze.at) / 1000;
     for (let left = Math.min(seconds, 0.1) / Math.max(0.1, sway); left > 1e-6; left -= 0.008) for (const k of ['x', 'z', 'flat'] as const) { const step = Math.min(left, 0.008); speed[k] -= (tilt[k] * LEAN.stiff + speed[k] * LEAN.slows) * step; tilt[k] += speed[k] * step; }
     const far = Math.hypot(tilt.x, tilt.z);
-    const { size = 1 } = kindOf(imp).power ?? {};
+    // How it holds itself comes on slowly, so that nothing jumps when it begins to attack.
+    const holds = imp.rank ? postureOf(imp, now) : null;
+    if (holds) this.leant += (holds.lean - this.leant) * Math.min(1, seconds * 14);
+    const { wide: broad, tall: high, hop: bounce } = holds ?? UPRIGHT;
     matrix.identity(); this.leans.matrixWorldNeedsUpdate = true;
     const pressed = squeeze.much && since < 0.5 ? squeeze.much * Math.exp(-since * 11) * Math.cos(since * 26) : 0;
-    if (far + Math.abs(tilt.flat) + Math.abs(pressed) + up < 0.002 && size === 1) return;
+    if (far + Math.abs(tilt.flat) + Math.abs(pressed) + up < 0.002 && !holds) return;
     const flat = 1 - Math.max(-0.3, Math.min(0.3, tilt.flat)), wide = 1 / Math.sqrt(flat);
     // Around the ground under it. The figure stands in the world by itself.
-    tip(matrix.makeScale(wide * size, flat * size, wide * size).setPosition(imp.x, up, imp.z), Math.atan2(tilt.x, tilt.z), far);
+    tip(matrix.makeScale(wide * broad, flat * high, wide * broad).setPosition(imp.x, up + bounce, imp.z), Math.atan2(tilt.x, tilt.z), far);
+    if (this.leant) tip(matrix, imp.facing, this.leant);
     // Thinner along the blow, and wider and taller across it.
     if (pressed) matrix.multiply(TURN.makeRotationY(squeeze.way)).multiply(TURN.makeScale(1 + pressed * 0.45, 1 + pressed * 0.3, 1 - pressed)).multiply(TURN.makeRotationY(-squeeze.way));
     matrix.multiply(BACK.makeTranslation(-imp.x, 0, -imp.z));
@@ -562,6 +578,8 @@ function onTrial(way: Way, move: number, from: Stance, fromBlade: Blade, more: M
   const down = (ms: number) => { const { yaw, elev, roll } = smashing(clamp((ms - cut.from) / cut.for) ** 1.5); return ms < cut.from || ms > cut.from + cut.for ? null : { yaw, elev, roll }; };
   return ms => movedAt(way, { move, cut, at, down: cut.arc ? down : null }, ms, began);
 }
+/** How long a blade goes on once a dash broke off its swing, in milliseconds. */
+const COASTS = 70;
 /** How long the last slice of the Silver Staff takes to slow down, in milliseconds. */
 const RUNS_OUT = 45;
 /** A swing of the Silver Staff. Its first and last slice are cuts like any other, and what is between them is one movement. */
@@ -768,7 +786,7 @@ const AWAY = 3000;
 /** Milliseconds: how long someone hurt is white, how long they are bent, and one blink after that. */
 const FLASH = 130, REEL = 420, BLINK = 170;
 /** What the drawing remembers of one person. from: the stance their punch began in. thrown: whether its streak or its dust has been shown. */
-interface Held { /** How far the whole body has turned around in a swing, in radians. */ spin: number; /** Whether `moves` is what they still do. */ flows: boolean; lie: number; ready: number; turn: number | null; /** How fast they turn, in radians each second. */ turns: number; stance: Stance; from: Stance; /** How body and blade moved as this swing began, how they move now, and where they were in the last picture. */ came: Going; goes: Going; last: { stance: Stance; blade: Blade } | null; swing: Swing | null; /** How far into it the last picture was, in milliseconds. */ was: number; streak: Streak; thrown: boolean; blade: Blade; fromBlade: Blade; /** What a way on trial adds, and its swing. */ more: More | null; moves: ((ms: number) => Moved) | null; slash: Slash; behind: Slash; /** When they last swung, or something was after them. */ fought: number }
+interface Held { /** How far the whole body has turned around in a swing, in radians. */ spin: number; /** Whether `moves` is what they still do. */ flows: boolean; lie: number; ready: number; turn: number | null; /** How fast they turn, in radians each second. */ turns: number; stance: Stance; from: Stance; /** How body and blade moved as this swing began, how they move now, and where they were in the last picture. */ came: Going; goes: Going; /** A dash broke off their swing: the blade goes on for a moment as fast as it went. */ coasts: { goes: Going; at: number } | null; last: { stance: Stance; blade: Blade } | null; swing: Swing | null; /** How far into it the last picture was, in milliseconds. */ was: number; streak: Streak; thrown: boolean; blade: Blade; fromBlade: Blade; /** What a way on trial adds, and its swing. */ more: More | null; moves: ((ms: number) => Moved) | null; slash: Slash; behind: Slash; /** When they last swung, or something was after them. */ fought: number }
 
 class CombatScene implements Scene {
   readonly group = new THREE.Group();
@@ -802,7 +820,7 @@ class CombatScene implements Scene {
     this.wave.mesh.renderOrder = 3;
     this.group.add(this.wind.group, this.wave.mesh, this.bits.mesh, this.sparks.mesh, this.gashes.group, this.marks.mesh, ...this.stars.map(s => s.mesh));
   }
-  first() { const lane = new Lane('imp').mesh; lane.visible = true; return [lane, new Marks('imp').group, new Streak().mesh, new Slash().mesh, ...this.wind.first()]; }
+  first() { const lane = new Lane('imp').mesh; lane.visible = true; return [lane, new Marks('imp', 1).group, new Streak().mesh, new Slash().mesh, ...this.wind.first()]; }
   onLand(land: ForestView) { this.stir.land = land; }
   welcome() { this.fight.welcome(); this.wind.clear(); }
   get walkers() {
@@ -817,7 +835,7 @@ class CombatScene implements Scene {
     for (const h of fight.happened) if (h.t === 'hit') { const imp = fight.imps.get(h.imp); if (imp) this.foes.get(h.imp)?.struck(imp, h.dir, h.far ? 0 : acrossOf(h.weapon, fight.swings.get(h.by)?.move ?? 0), h.weapon); }
     for (const imp of fight.imps.values()) {
       let foe = this.foes.get(imp.id);
-      if (!foe) { this.foes.set(imp.id, foe = new Foe(imp.kind, this.game)); this.group.add(foe.group); }
+      if (!foe) { this.foes.set(imp.id, foe = new Foe(imp, this.game)); this.group.add(foe.group); }
       foe.frame(imp, now, seconds);
     }
     this.people(now, seconds);
@@ -857,7 +875,7 @@ class CombatScene implements Scene {
       person.holds = weapon === 'fists' ? null : weapon; person.ethereal = elements.ethereal.has(person.id);
       let held = this.held.get(person.id);
       if (!held) {
-        this.held.set(person.id, held = { spin: 0, flows: false, lie: 0, ready: 0, turn: null, stance: RELAXED, from: RELAXED, swing: null, was: 0, turns: 0, came: STILL, goes: STILL, last: null, streak: new Streak(), thrown: true, blade: CARRY, fromBlade: CARRY, more: null, moves: null, slash: new Slash(), behind: new Slash(true), fought: -1e9 });
+        this.held.set(person.id, held = { spin: 0, flows: false, lie: 0, ready: 0, turn: null, stance: RELAXED, from: RELAXED, swing: null, was: 0, turns: 0, came: STILL, goes: STILL, coasts: null, last: null, streak: new Streak(), thrown: true, blade: CARRY, fromBlade: CARRY, more: null, moves: null, slash: new Slash(), behind: new Slash(true), fought: -1e9 });
         this.group.add(held.streak.mesh, held.slash.mesh, held.behind.mesh);
       }
       const ease = (rate: number) => 1 - Math.exp(-seconds * rate);
@@ -869,7 +887,7 @@ class CombatScene implements Scene {
       else if (person.drawn > 0 && now - held.fought > (slung?.stays ?? AWAY)) person.drawn = Math.max(0, person.drawn - seconds * 1000 / (slung?.away ?? 420));
       const fighting = busy || (slung ? !down && person.drawn === 1 : !down && ((swing && now - swing.at < 700) || fight.nearest(shown.x, shown.z, 5, true) !== null && (!sword || person.drawn === 1)));
       held.lie += ((down ? 1 : 0) - held.lie) * ease(14); held.ready += ((fighting ? 1 : 0) - held.ready) * ease(9);
-      if (swing && swing !== held.swing) { const last = held.swing, before = held.flows && held.moves && last?.weapon === 'storm_staff' && swing.weapon === 'storm_staff' ? { moves: held.moves, ms: (swing.at - last.at) * last.quick } : null, spun = held.spin, sped = held.moves && swing.weapon === 'edelweiss_spear' ? speedOf(held.moves, held.was) : null, whippedOn = held.moves && last && whips(swing.weapon, swing.move) ? speedOf(held.moves, held.was) : null; held.swing = swing; held.was = 0; held.from = held.stance; held.came = held.goes; held.last = null; held.fromBlade = swing.weapon === 'storm_staff' || swing.weapon === 'bellringer' ? unwound(held.blade, waysOf(swing.weapon)![swing.move]!.blade[0]) : held.blade; held.thrown = false; const way = ways.get(person.id); held.moves = swing.turns ? twirling(swing.turns, held.from, held.fromBlade, held.came) : way && way !== 'today' && swing.weapon === 'thorn_sword' ? onTrial(way, swing.move, held.from, held.fromBlade, held.more) : whips(swing.weapon, swing.move) ? whipping(swing.weapon, swing.move, held.from, held.fromBlade, held.more, whippedOn) : swing.weapon === 'edelweiss_spear' ? springing(swing.weapon, swing.move, held.from, held.fromBlade, held.more, sped) : swing.weapon === 'storm_staff' && swing.move < 5 ? stormMoves(swing.move, { stance: held.stance, blade: held.blade, spin: spun, hop: 0 }, before, held.came) : null; held.flows = false; if (element && sword) elements.cuts.push({ who: person.id, weapon: swing.weapon, move: swing.move, from: held.from, fromBlade: held.fromBlade, moves: held.moves }); }
+      if (swing && swing !== held.swing) { gaits.get(person.id)?.strikes(); held.coasts = null; const last = held.swing, before = held.flows && held.moves && last?.weapon === 'storm_staff' && swing.weapon === 'storm_staff' ? { moves: held.moves, ms: (swing.at - last.at) * last.quick } : null, spun = held.spin, sped = held.moves && swing.weapon === 'edelweiss_spear' ? speedOf(held.moves, held.was) : null, whippedOn = held.moves && last && whips(swing.weapon, swing.move) ? speedOf(held.moves, held.was) : null; held.swing = swing; held.was = 0; held.from = held.stance; held.came = held.goes; held.last = null; held.fromBlade = swing.weapon === 'storm_staff' || swing.weapon === 'bellringer' ? unwound(held.blade, waysOf(swing.weapon)![swing.move]!.blade[0]) : held.blade; held.thrown = false; const way = ways.get(person.id); held.moves = swing.turns ? twirling(swing.turns, held.from, held.fromBlade, held.came) : way && way !== 'today' && swing.weapon === 'thorn_sword' ? onTrial(way, swing.move, held.from, held.fromBlade, held.more) : whips(swing.weapon, swing.move) ? whipping(swing.weapon, swing.move, held.from, held.fromBlade, held.more, whippedOn) : swing.weapon === 'edelweiss_spear' ? springing(swing.weapon, swing.move, held.from, held.fromBlade, held.more, sped) : swing.weapon === 'storm_staff' && swing.move < 5 ? stormMoves(swing.move, { stance: held.stance, blade: held.blade, spin: spun, hop: 0 }, before, held.came) : null; held.flows = false; if (element && sword) elements.cuts.push({ who: person.id, weapon: swing.weapon, move: swing.move, from: held.from, fromBlade: held.fromBlade, moves: held.moves }); }
       held.slash.mesh.visible = held.behind.mesh.visible = false;
       const lingering = !busy && !down && swing !== undefined && (now - swing.at) * swing.quick < moveIn(swing.weapon, swing.move).time + lingers(swing.weapon, swing.move);
       if (busy) {
@@ -915,6 +933,11 @@ class CombatScene implements Scene {
         const bob = Math.sin(now / 170) * held.ready, own = HELD(weapon), rest = (sword ? own.stance : GUARD).map((v, i) => mix((sword && own.calm?.[i]) || 0, v ?? 0, held.ready) + (i === 2 ? bob * 0.35 : i === 5 || i === 7 ? bob * 0.04 : 0));
         held.stance = each(held.stance, rest as Stance, ease(sword ? 7 : 18));
         held.blade = blend(held.blade, blend(own.carry, own.ready, held.ready), ease(7));
+        if (held.coasts) {
+          const { goes: { blade: [yaw = 0, elev = 0], stance: [twist = 0] }, at } = held.coasts, left = Math.exp((at - now) / COASTS), most = (v: number) => Math.max(-0.012, Math.min(0.012, v)) * left * seconds * 1000;
+          held.blade = { ...held.blade, yaw: held.blade.yaw + most(yaw), elev: held.blade.elev + most(elev) * 0.5, ...(held.blade.hands && { hands: { yaw: held.blade.hands.yaw + most(yaw), elev: held.blade.hands.elev + most(elev) * 0.5 } }) };
+          held.stance = held.stance.map((v, i) => (i ? v : v! + most(twist))) as Stance; if (left < 0.03) held.coasts = null;
+        }
         if (held.more) held.more = calmer(held.more, ease(8));
       }
       // Whoever stops in the middle of a turn goes the short way back.
@@ -939,6 +962,7 @@ class CombatScene implements Scene {
       }
       const calm = kinOf(weapon) === 'willow_bow' || kinOf(weapon) === 'greatsword' || weapon === 'edelweiss_spear' ? person.drawn === 0 : (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) + Math.abs(held.blade.elev - CARRY.elev) < 0.05);
       person.pose = held.turn === null && !held.spin && held.lie < 0.01 && held.ready < 0.01 && (!sword || calm) && !held.more ? null : poseOf(held.stance, sword && person.drawn > 0 ? held.blade : null, held.spin ? (held.turn ?? shown.facing) + held.spin : held.turn, held.lie, hop, held.more);
+      if (person.pose && held.spin) person.pose.spin = held.spin;
       this.reel(person, now);
     }
   }
@@ -1049,7 +1073,7 @@ class CombatScene implements Scene {
         if (h.t === 'clink' && h.sparks) this.sparks.throw(h.x, 0.6, h.z, h.dir + Math.PI, 4, 0.65, PALE, 2);
         if (h.by === this.game.you) this.kicks(h.dir, h.t === 'clink' ? 0.03 : h.t === 'block' ? 0.16 : h.heavy ? 0.24 : 0.14, now); break;
       case 'dash': {
-        const at = this.game.people.get(h.who)?.shown;
+        const at = this.game.people.get(h.who)?.shown, held = this.held.get(h.who); if (held) held.coasts = { goes: held.goes, at: now };
         if (at) bits.throw('dust', 7, at.x, at.z, 0, Math.PI, 2, DUST);
         this.stir.dashed(h.who, h.who === this.game.you ? now : now + LATER);
         break;
