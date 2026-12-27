@@ -13,14 +13,14 @@ import { acornMaul, acornShield, bloomStaff, cloverBoots, harvestSickle, lifePen
 import { canoe } from './canoe';
 import { deeperBackpack, homewardButton } from './luggage';
 import { gardenPlot, pail, planter } from './planter';
-import { bellringer, cloudStaff, edelweissSpear, frostfang, moonsliver, ramhornBow, stormStaff } from './gear/second-tier';
+import { bellringer, cloudStaff, edelweissSpear, frostfang, moonsliver, birchBow, stormStaff } from './gear/second-tier';
 import { silverKnives } from './gear/offhands';
 import type { Grip, Shape } from './items';
 import { greatsword } from './thorn-sword';
 
 export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   greatsword: () => ({ solid: greatsword() }),
-  moonsliver, frostfang, bellringer, ramhorn_bow: () => ramhornBow(), cloud_staff: cloudStaff, storm_staff: stormStaff, edelweiss_spear: edelweissSpear,
+  moonsliver, frostfang, bellringer, ramhorn_bow: () => birchBow(), cloud_staff: cloudStaff, storm_staff: stormStaff, edelweiss_spear: edelweissSpear,
   bloom_staff: bloomStaff, harvest_sickle: harvestSickle, acorn_maul: acornMaul,
   acorn_shield: acornShield, silver_knives: silverKnives, willow_bow: () => willowBow(),
   clover_boots: cloverBoots, lightning_pendant: lightningPendant, life_pendant: lifePendant,
