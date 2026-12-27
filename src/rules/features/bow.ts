@@ -1,4 +1,4 @@
-// The Willow Bow and the Spool Quiver: a pair for damage from afar. First Light, the bow of the second tier, shoots one arrow, then two side by side, and then a slow one that goes through everybody.
+// The Willow Bow and the Spool Quiver: a pair for damage from afar. The Silver Bow, the bow of the second tier, shoots one arrow, then two side by side, and then a slow one that goes through everybody.
 // - The bow: two quick shots, then a longer draw that looses three in a fan. Each arrow stops in the first enemy it meets and stays there, or in the ground. None of them pushes anybody.
 // - The quiver: right click winds all of them back at once, out of whoever they are stuck in and through whoever stands in between. Your next shot then looses them all.
 // So enemies and the ground fill up with arrows while you shoot, and the question is where you stand when you call them.
@@ -23,7 +23,7 @@ export const BOW = {
   fan: [-0.2, 0, 0.2],
   /** What each further arrow of the same shot does to the same enemy. */
   again: 0.4,
-  /** The two of First Light fly this far apart. */
+  /** The two of the Silver Bow fly this far apart. */
   beside: 0.34,
   /** Without a quiver they are gone this long after they came down. */
   fades: 1500,

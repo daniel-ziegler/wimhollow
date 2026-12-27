@@ -16,7 +16,7 @@ const knob = (y: number, size: number) => [piece(ball(), body, [0, y, 0], O, [si
 /** The bright line down the middle of a blade, on both sides. */
 const ridge = (from: number, to: number, wide: number, deep: number, x = 0) => [1, -1].map(f => bare(piece(new THREE.BoxGeometry(wide, to - from, 0.012), edge, [x, (from + to) / 2, f * deep])));
 
-/** Dawnfeather: a light, straight blade like the feather of a wing, smooth on one side and parted on the other. */
+/** Silver Sword: a light, straight blade like the feather of a wing, smooth on one side and parted on the other. */
 export function moonsliver(): Shape {
   const smooth = [[0.045, 0.3], [0.095, 0.42], [0.1, 0.7], [0.07, 0.94], [0, 1.17]] as const, parted = [[0.045, 0.3], [0.1, 0.4], [0.13, 0.58], [0.075, 0.6], [0.115, 0.78], [0.065, 0.8], [0.09, 0.94], [0.045, 0.96], [0, 1.17]] as const;
   return { solid: join([
@@ -27,7 +27,7 @@ export function moonsliver(): Shape {
   ]) };
 }
 
-/** Daybreak: a long blade that grows wide toward its end, with the sun coming up over the guard. Held like the Greatsword. */
+/** Silver Greatsword: a long blade that grows wide toward its end, with the sun coming up over the guard. Held like the Greatsword. */
 export function frostfang(): Shape {
   const left = [[0.09, 0.62], [0.12, 0.8], [0.115, 1.15], [0.17, 1.5], [0.25, 1.72], [0.12, 1.86], [0, 2.0]] as const, right = [[0.09, 0.62], [0.12, 0.8], [0.115, 1.15], [0.17, 1.5], [0.25, 1.72], [0.12, 1.86], [0, 2.0]] as const;
   return { solid: join([
@@ -38,7 +38,7 @@ export function frostfang(): Shape {
   ]) };
 }
 
-/** Morning Bell: a bell on its side for a head, whose mouth strikes, with the sun inside it. */
+/** Silver Hammer: a bell on its side for a head, whose mouth strikes, with the sun inside it. */
 export function bellringer(): Shape {
   const y = 1.0, lies = [0, 0, Math.PI / 2] as const;
   const ring = (x: number, wide: number, thick: number, color: number) => piece(new THREE.TorusGeometry(wide, thick, 7, 26), color, [x, y, 0], [0, Math.PI / 2, 0]);
@@ -50,10 +50,11 @@ export function bellringer(): Shape {
     ...Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU; return bare(piece(new THREE.ConeGeometry(0.03, 0.13, 6), edge, [0.13, y + Math.cos(a) * 0.29, Math.sin(a) * 0.29], [0, 0, -Math.PI / 2])); }),
     piece(ball(), SUN, [0.26, y, 0], O, [0.1, 0.17, 0.17]),
     piece(new THREE.ConeGeometry(0.1, 0.2, 8), shade, [-0.4, y, 0], [0, 0, Math.PI / 2]), piece(ball(), edge, [-0.5, y, 0], O, 0.045),
-  ]) };
+    // Small enough for one hand, around where it is held.
+  ]).translate(0, -0.16, 0).scale(0.76, 0.76, 0.76).translate(0, 0.16, 0) };
 }
 
-/** First Light: two blades of metal like wings, bound to a grip. The string is tied where the Willow Bow's is. */
+/** Silver Bow: two blades of metal like wings, bound to a grip. The string is tied where the Willow Bow's is. */
 export function ramhornBow(string = true): Shape {
   const y = 0.16, limb = (s: 1 | -1) => {
     const way: Flat = [[0.03, y + s * 0.03], [0.1, y + s * 0.2], [0.05, y + s * 0.39], [-0.07, y + s * 0.51], [-0.17, y + s * 0.59], [-0.21, y + s * 0.7], [-0.16, y + s * 0.8]], wide = (t: number) => 0.075 * Math.sin(Math.PI * Math.min(1, 0.22 + t * 0.8)) ** 0.7 + 0.006, thick = (t: number) => 0.045 * (1 - t * 0.7);
@@ -68,7 +69,7 @@ export function ramhornBow(string = true): Shape {
   ]) };
 }
 
-/** Sunrise Staff: the sun comes up out of a bowl of metal at its end. */
+/** Silver Staff: the sun comes up out of a bowl of metal at its end. */
 export function cloudStaff(): Shape {
   const y = 1.04;
   return { solid: join([
@@ -92,7 +93,7 @@ export function stormStaff(): Shape {
   ]) };
 }
 
-/** Sunbeam Spear: one long ray between two short ones. It is held at 0.16, a third of the way up. */
+/** Silver Spear: one long ray between two short ones. It is held at 0.16, a third of the way up. */
 export function edelweissSpear(): Shape {
   const y = 1.2, blade = (t: number) => 0.088 * Math.sin(Math.PI * Math.min(1, 0.28 + t * 0.72)) ** 0.8 + 0.004, thick = (t: number) => 0.036 * Math.max(0.05, 1 - t ** 3), way: Flat = [[0, y], [0, y + 0.3], [0, 1.92]];
   return { solid: join([

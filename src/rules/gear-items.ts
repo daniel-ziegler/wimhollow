@@ -3,18 +3,18 @@
 import type { ItemInfo } from './items';
 
 /** The metal that all weapons of the second tier are made of, as players read it. Its colors are in client/view/gear/dawnsilver.ts. */
-export const METAL = 'Dawnsilver';
+export const METAL = 'Silver';
 /** Never rename an id, because saved bags hold it. */
 export const GEAR_ITEMS = {
   // Main hand, off-hand, boots and pendants. The Short Sword, Leather Boots and Fire Pendant are in items.ts.
   greatsword: { name: 'Greatsword', group: 'weapons', wear: 'weapon', both: true },
   // The second tier, all of METAL, see features/tiers.ts.
-  moonsliver: { name: 'Dawnfeather', group: 'weapons', wear: 'weapon' },
-  frostfang: { name: 'Daybreak', group: 'weapons', wear: 'weapon', both: true },
-  bellringer: { name: 'Morning Bell', group: 'weapons', wear: 'weapon' },
-  ramhorn_bow: { name: 'First Light', group: 'weapons', wear: 'weapon' },
-  cloud_staff: { name: 'Sunrise Staff', group: 'weapons', wear: 'weapon' },
-  edelweiss_spear: { name: 'Sunbeam Spear', group: 'weapons', wear: 'weapon' },
+  moonsliver: { name: 'Silver Sword', group: 'weapons', wear: 'weapon' },
+  frostfang: { name: 'Silver Greatsword', group: 'weapons', wear: 'weapon', both: true },
+  bellringer: { name: 'Silver Hammer', group: 'weapons', wear: 'weapon' },
+  ramhorn_bow: { name: 'Silver Bow', group: 'weapons', wear: 'weapon' },
+  cloud_staff: { name: 'Silver Staff', group: 'weapons', wear: 'weapon' },
+  edelweiss_spear: { name: 'Silver Spear', group: 'weapons', wear: 'weapon' },
   storm_staff: { name: 'Storm Staff', group: 'weapons', wear: 'weapon' },
   bloom_staff: { name: 'Bloom Staff', group: 'weapons', wear: 'weapon' },
   harvest_sickle: { name: 'Harvest Sickle', group: 'weapons', wear: 'weapon' },

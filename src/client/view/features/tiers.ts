@@ -1,4 +1,4 @@
-// What the second tier of weapons does on top of its blows: Dawnfeather's feathers of light, the two rings of the Morning Bell, Daybreak on its way and back, the chimes and the small sun of the Sunrise Staff, the lightning of the Storm Staff, and the streak of a stab. See rules/features/tiers.ts.
+// What the second tier of weapons does on top of its blows: the Silver Sword's feathers of light, the two rings of the Silver Hammer, the Silver Greatsword on its way and back, the chimes and the small sun of the Silver Staff, the lightning of the Storm Staff, and the streak of a stab. See rules/features/tiers.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { clamp } from '../../../rules/numbers';
@@ -191,7 +191,7 @@ function live(game: Game): Scene {
         const reach = (move.reach ?? own.reach) + 0.1, from = 0.7 + (reach - 1.5) * clamp(q * 1.6) * 0.8, to = Math.min(reach, 1.3 + (reach - 1.3) * clamp(q * 3.5)), long = Math.max(0.05, to - from);
         // Along the shaft, which is in the right hand.
         line.mesh.position.set(at.x + Math.sin(s.dir) * (from + to) / 2 - Math.cos(s.dir) * 0.2, 0.55, at.z + Math.cos(s.dir) * (from + to) / 2 + Math.sin(s.dir) * 0.2); line.mesh.rotation.y = s.dir;
-        line.mesh.scale.set((s.move === own.moves.length - 1 ? 0.5 : s.weapon === 'moonsliver' ? 0.38 : 0.26) * (1 - q * 0.7), 1, long); line.paint.opacity = 0.9 * (1 - q) ** 0.7;
+        line.mesh.scale.set((s.move === own.moves.length - 1 ? 0.55 : s.weapon === 'moonsliver' ? 0.38 : move.steps ? 0.3 + (s.move - 3) * 0.12 : 0.26) * (1 - q * 0.7), 1, long); line.paint.opacity = 0.9 * (1 - q) ** 0.7;
       }
       for (const [who, s] of streaks) if (!fight.swings.has(who)) { group.remove(s.mesh); s.paint.dispose(); streaks.delete(who); }
     },

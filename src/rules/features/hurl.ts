@@ -1,4 +1,4 @@
-// Daybreak takes both hands, so the right mouse button belongs to it too: it is thrown, whirls away and comes back to whoever threw it, and cuts everyone on both ways.
+// The Silver Greatsword takes both hands, so the right mouse button belongs to it too: it is thrown, whirls away and comes back to whoever threw it, and cuts everyone on both ways.
 // It is of the second tier, see tiers.ts. Its blows are in WEAPONS in combat.ts.
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';

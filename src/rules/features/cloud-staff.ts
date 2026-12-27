@@ -1,4 +1,4 @@
-// The Sunrise Staff first sends two chimes, which fly to a friend or an enemy and jump on from one to the next: friends are healed, enemies are hurt.
+// The Silver Staff first sends two chimes, which fly to a friend or an enemy and jump on from one to the next: friends are healed, enemies are hurt.
 // Then a small sun comes up over a spot. Three times it heals everyone in its light, and hurts the enemies there a little. It stays where it is, so people have to stand together.
 // It is of the second tier, see tiers.ts. Its numbers are CHIME and CLOUD in healing.ts.
 import type { Adventure } from '../adventure';

@@ -24,6 +24,8 @@ const GLOWS: Record<Look, number> = { none: 0xf7fff4, gold: 0xffdf86, dawn: 0xff
 const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ'))), UP = new THREE.Vector3(0, 1, 0);
 /** How long an arrow is, how high it leaves, how much it rises for each tile, and how deep it goes into the ground. */
 const LONG = 0.78, HIGH = 0.72, RISE = 0.17, DEEP = 0.1;
+/** Its tip goes to the very middle of somebody, but in someone big at least this much of it still shows. */
+const SHOWS = 0.4, deepIn = (wide: number) => Math.max(0, wide - LONG + SHOWS);
 /** An arrow that this browser saw hit waits there so long for the server to say the same. */
 const WAITS = 350;
 const MOST_TRAILS = 24, CROSS = 300;
@@ -57,24 +59,24 @@ function live(game: Game): Scene {
   const along = (a: SeenArrow, far: number) => tip(a, far + 0.05).sub(tip(a, far - 0.05)).normalize();
   /** Where an arrow on its way is about to stop in somebody, as this browser sees it. */
   const meeting = (a: SeenArrow, from: number, to: number) => {
-    let found: { far: number; who: number } | null = null;
-    const look = (who: number, x: number, z: number, wide: number) => {
+    let found: { far: number; who: number; ends: number } | null = null;
+    const look = (who: number, x: number, z: number, wide: number, body = 0) => {
       if (a.past.has(who)) return;
       const dx = x - a.x, dz = z - a.z, on = dx * Math.sin(a.dir) + dz * Math.cos(a.dir), off = Math.abs(dx * Math.cos(a.dir) - dz * Math.sin(a.dir));
       if (off >= wide) return;
       const far = Math.max(0, on - Math.sqrt(wide * wide - off * off));
-      if (on > from && far <= to && far < (found?.far ?? 1e9)) found = { far, who };
+      if (on > from && far <= to && far < (found?.far ?? 1e9)) found = { far, who, ends: Math.max(far, on - deepIn(body)) };
     };
     for (const imp of fight.imps.values()) if (fight.standing(imp)) look(imp.id, imp.x, imp.z, BOW.wide);
-    if (fight.boss) look(-1, fight.boss.x, fight.boss.z, fight.boss.radius + BOW.wide);
-    return found as { far: number; who: number } | null;
+    if (fight.boss) look(-1, fight.boss.x, fight.boss.z, fight.boss.radius + BOW.wide, fight.boss.radius);
+    return found as { far: number; who: number; ends: number } | null;
   };
   /** An arrow that is stuck in somebody: its tip, and which way it points. It goes along with them and turns as they do. */
   const lodged = (a: SeenArrow) => {
     const s = a.stuck!, imp: SeenImp | undefined = s.imp === null ? undefined : fight.imps.get(s.imp), on = imp ?? (s.boss ? fight.boss : null);
     if (on) { s.x = on.x; s.z = on.z; }
-    const dir = imp ? imp.facing + s.turn : a.dir, way = new THREE.Vector3(Math.sin(dir), -0.22, Math.cos(dir)).normalize();
-    return { at: new THREE.Vector3(s.x - Math.sin(dir) * s.deep + Math.cos(dir) * s.aside, s.high, s.z - Math.cos(dir) * s.deep - Math.sin(dir) * s.aside), way };
+    const dir = imp ? imp.facing + s.turn : a.dir, way = new THREE.Vector3(Math.sin(dir), s.dips, Math.cos(dir)).normalize();
+    return { at: new THREE.Vector3(s.x - Math.sin(dir) * s.deep, s.high, s.z - Math.cos(dir) * s.deep), way };
   };
   /** Where its tip is now, unless it is on its way back. */
   const rests = (a: SeenArrow, now: number) => (a.stuck ? lodged(a).at : a.fell ? new THREE.Vector3(a.fell.x, a.fell.y + (-DEEP - a.fell.y) * clamp((now - a.fell.at) / 200) ** 2, a.fell.z) : tip(a, flown(a, now)));
@@ -109,9 +111,9 @@ function live(game: Game): Scene {
       } else if (m.t === 'stuck') {
         const a = state.arrows.find(o => o.id === m.id); if (!a) return;
         const imp = m.imp === null ? undefined : fight.imps.get(m.imp), { boss } = fight, big = !imp && !!boss && Math.hypot(boss.x - m.x, boss.z - m.z) < boss.radius ? boss : null, on = imp ?? big ?? m, dx = on.x - a.x, dz = on.z - a.z;
-        // Each goes in a little higher or lower than the one before, so that they don't cover each other.
-        const wide = imp ? FIGURES[imp.kind].wide : big ? big.radius : 0.3, tall = imp ? FIGURES[imp.kind].tallNow?.(imp) ?? FIGURES[imp.kind].tall : big ? 2 : 1.4, off = -(dx * Math.cos(a.dir) - dz * Math.sin(a.dir)), much = ((a.id * 0.618) % 1) - 0.5;
-        a.stuck = { imp: imp ? m.imp : null, boss: !!big, x: on.x, z: on.z, turn: m.turn, aside: Math.max(-wide * 0.6, Math.min(wide * 0.6, off + much * wide * 0.5)), high: Math.max(0.42, Math.min(0.95, tall * 0.42)) + ((a.id * 0.382) % 1 - 0.5) * 0.3, deep: big ? wide * 0.7 : wide * 0.25 };
+        // All of them meet in the middle, each from a slightly different side, so that they don't cover each other.
+        const wide = imp ? FIGURES[imp.kind].wide : big ? big.radius : 0.3, tall = imp ? FIGURES[imp.kind].tallNow?.(imp) ?? FIGURES[imp.kind].tall : big ? 2 : 1.4, fan = (part: number) => ((a.id * part) % 1) - 0.5;
+        a.stuck = { imp: imp ? m.imp : null, boss: !!big, x: on.x, z: on.z, turn: m.turn + fan(0.618) * 0.7, high: Math.max(0.36, Math.min(0.95, tall * 0.45)), dips: -0.22 + fan(0.382) * 0.5, deep: deepIn(wide) };
         a.meets = { far: Math.max(0.05, dx * Math.sin(a.dir) + dz * Math.cos(a.dir) - a.stuck.deep), at: now };
       } else if (m.t === 'fell') {
         const a = state.arrows.find(o => o.id === m.id); if (!a) return;
@@ -142,7 +144,7 @@ function live(game: Game): Scene {
           if (!a.stuck && !a.fell && !a.down) {
             // It stops in whoever it meets as you see it. If the server knows better, it flies on from there.
             if (a.meets && now - a.meets.at > WAITS) { a.at = now - a.meets.far / BOW.speed * 1000; a.meets = null; }
-            else if (!a.meets) { const far = flown(a, now), meets = meeting(a, Math.max(0, far - 0.9), far); if (meets && a.through) { a.through--; a.past.add(meets.who); } else if (meets) a.meets = { far: meets.far + 0.2, at: now }; }
+            else if (!a.meets) { const far = flown(a, now), meets = meeting(a, Math.max(0, far - 0.9), far); if (meets && a.through) { a.through--; a.past.add(meets.who); } else if (meets) a.meets = { far: meets.ends, at: now }; }
           }
           const far = flown(a, now), at = rests(a, now), flies = far < (a.meets?.far ?? a.far) && !a.down;
           if (flies || a.meets && !a.stuck && !a.fell) {
