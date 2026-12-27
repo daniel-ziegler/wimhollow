@@ -39,7 +39,7 @@ export function stateOf(f: ToTry): State {
   if (there) rounds.push(there.round);
   if (f.old || rounds.some(r => r >= f.round)) return 'done';
   if ((kept.read<string[]>(TRIED) ?? []).includes(mark(f))) return 'tried';
-  return rounds.length ? 'changed' : 'new';
+  return rounds.length || f.said ? 'changed' : 'new';
 }
 /** What was said about it last, or nothing if that isn't known. */
 export function saidOf(f: ToTry): string {

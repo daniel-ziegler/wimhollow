@@ -21,13 +21,15 @@ import './feel-try.css';
 import { FRESH, onTryFresh, type Fresh } from '../../fresh';
 import { HOW } from './weapons-try';
 import { hitNumbers } from './hit-numbers';
-import { feelKnobs, movedText, readMoved, sliderLine } from './feel-knobs';
-import { reactKnobs, reactText, readReacts } from './react-knobs';
+import { feelKnobs, inWords, movedText, movedWords, readMoved, sliderLine, type Slider } from './feel-knobs';
+import { handOver } from './hand-over';
+import { reactKnobs, reactText, reactWords, readReacts } from './react-knobs';
 import type { App } from './screen';
 import { clearView, section } from '../sides';
 import { onQuickGear } from '../quick-gear';
 import { HIT_LOOKS, hitKnobs, hitLook, type HitLook } from '../../view/features/hit-looks';
-import { readWind, wind, WIND_NAMES, windText, type WindLook } from '../../view/wind/looks';
+import { ownTrail } from '../../view/features/combat';
+import { readWind, wind, windKnobs, WIND_NAMES, windText, type WindLook } from '../../view/wind/looks';
 import { describeSetup } from '../setup';
 import { elementsOf } from '../../elements';
 import { mixer, mixText, readMix } from './mixer';
@@ -152,6 +154,8 @@ export function feelPage(app: App) {
     ...(['trail', 'ring'] as const).map(what => row(what === 'trail' ? 'Only the trail' : 'Only the ring', ...WINDS.map(l => pressed(button(WIND_NAMES[l], () => blow({ [what]: l })), () => wind[what] === l))))];
   winds[0]!.head.remove();
   const mixed = document.createElement('details'), mixing = document.createElement('summary'); mixing.textContent = 'Mix trail and ring'; mixed.append(mixing, winds[1]!.part, winds[2]!.part); mixed.open = wind.trail !== wind.ring;
+  const flames = document.createElement('p'); flames.textContent = 'Your weapon has a trail of its element, so the wind only shows in slams.';
+  marks.push(() => { const own = ownTrail(feel.weapon, feel.pendant ? ELEMENTS[feel.pendant] : null); flames.hidden = !own; mixed.hidden = own; });
   gear.append(row('Ready to try', ...READY.map(r => pressed(button(r.name, () => { joint = JOINT_IDS.find(j => r.feel.joints[j]) ?? joint; wear(r.feel); }), () => textOf(r.feel) === textOf(feel)))).part);
   const picks = <K extends 'weapon' | 'offhand' | 'pendant' | 'boots'>(key: K, title: string, all: readonly Feel[K][]) => {
     const { part, head } = row(title, ...all.map(item => {
@@ -218,18 +222,15 @@ export function feelPage(app: App) {
   });
   marks.push(() => mixes.wears(feel.weapon, feel.pendant ? ELEMENTS[feel.pendant] ?? null : null, crowd.kinds[0] ?? null));
   marks.push(() => { knobs.wears([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...new Set(JOINT_IDS.map(j => feel.joints[j] ?? null))].filter(item => item !== null)); remember(); });
-  const copy = button('Copy this setup', () => {
-    const text = `${location.origin}${linkOf()}`, by = () => { prompt('Copy this link', text); };
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => { copy.textContent = 'Copied. Paste it to Claude.'; setTimeout(() => { copy.textContent = 'Copy this setup'; }, 2500); }, by); else by();
-  });
+  /** For every weapon at once. Each hit has its own below. */
+  const slow: Slider = { part: '', key: 'slow', name: 'Slowdown on hits, all weapons', min: 0, max: 2, step: 0.05, was: 1, get: () => slowdown.now, set: value => { slowdown.now = value; } };
+  const copy = handOver(linkOf, () => [...inWords('', [slow]), ...movedWords(), ...reactWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs())]);
   patched.append(open);
-  copy.className = 'copy';
-  // For every weapon at once. Each hit has its own below.
   const slows = document.createElement('div'); slows.className = 'feel-knobs';
-  slows.append(sliderLine({ part: '', key: 'slow', name: 'Slowdown on hits, all weapons', min: 0, max: 2, step: 0.05, was: 1, get: () => slowdown.now, set: value => { slowdown.now = value; } }, remember));
+  slows.append(sliderLine(slow, remember));
   const back = froze === null ? null : button('Put my sliders back', () => { location.href = froze; });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...(back ? [back] : []), slows, knobs.element, copy) });
-  section({ id: 'wind', name: 'Wind of swings and slams', side: 'right', element: inside(winds[0]!.part, mixed) });
+  section({ id: 'wind', name: 'Wind of swings and slams', side: 'right', element: inside(flames, winds[0]!.part, mixed) });
   section({ id: 'mix', name: 'Mix anything', side: 'right', element: mixes.element });
   section({ id: 'fight', name: 'Enemies', side: 'right', element: fights });
   section({ id: 'reacts', name: 'Enemy settings', side: 'right', element: reacts.element });

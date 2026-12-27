@@ -6,7 +6,7 @@ import { STEP_MS } from '../src/rules/config';
 import { laidBoard } from '../src/rules/features/build';
 import { harm, healthOf, spawnFoe } from '../src/rules/features/combat';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
-import { lungeOf, lungeSteps } from '../src/rules/features/spear';
+import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rules/features/spear';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
 import { boardOf } from '../src/rules/features/patchwork';
 import { teach } from '../src/rules/features/teaching';
@@ -66,7 +66,7 @@ describe('the board', () => {
 
 describe("the Silver Spear's lunge", () => {
   /** Charges for so long, lets go toward +x, and sends the steps that a browser sends, `late` milliseconds after. */
-  const lunge = (stabs: number, late: number, map = OPEN, gaps: readonly number[] = [], far = lungeOf(stabs)) => {
+  const lunge = (stabs: number, late: number, map = OPEN, gaps: readonly number[] = [], far = lungeOf(stabs), on = false) => {
     const m = meadow(map), ada = m.join('Ada', X, Z, 'edelweiss_spear');
     m.run(4000);
     m.ask(ada, 'spear', { hold: true }); m.run([100, 500, 1000][stabs - 1]!);
@@ -74,12 +74,16 @@ describe("the Silver Spear's lunge", () => {
     const imps = gaps.map(gap => m.imp(X + gap, Z));
     m.ask(ada, 'spear', { stabs, far }); m.ask(ada, 'abilities', { press: 'offhand', dir: Math.PI / 2 });
     let seq = 0; m.run(late);
-    for (const part of lungeSteps(Math.min(far, 12))) { m.world.receive(ada, ++seq, [{ dx: 0, dz: 0, pull: [part, 0] }]); m.run(STEP_MS); }
+    const go = (steps: number[]) => { for (const part of steps) { m.world.receive(ada, ++seq, [{ dx: 0, dz: 0, pull: [part, 0] }]); m.run(STEP_MS); } };
+    go(lungeSteps(Math.min(far, 12)));
+    // The stabs after the dash carry them on.
+    if (on) for (const move of stabsOf(stabs).slice(1)) { m.run(50); go(carrySteps(carriesOn(move), move, 1)); }
     m.run(1500);
     return { m, ada, gone: ada.x - X, harm: imps.map(imp => 1000 - imp.hp) };
   };
   it('goes as far on the server as in the browser, and nobody gets more or gets it without the stabs', () => {
     for (const stabs of [1, 2, 3]) for (const late of [0, 100]) expect(lunge(stabs, late).gone, `${stabs} stabs`).toBeCloseTo(lungeOf(stabs), 1);
+    for (const stabs of [2, 3]) expect(lunge(stabs, 0, OPEN, [], undefined, true).gone).toBeCloseTo(lungeOf(stabs) + stabsOf(stabs).slice(1).reduce((sum, move) => sum + carriesOn(move), 0), 1);
     expect(lunge(1, 0, OPEN, [], 11).gone).toBeLessThan(8);
     const m = meadow(), ada = m.join('Ada', X, Z, 'edelweiss_spear');
     m.run(1000);

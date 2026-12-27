@@ -4,6 +4,9 @@ import { ELEMENTS } from '../../../rules/features/build';
 import { itemInfo, ITEMS, type ItemId } from '../../../rules/items';
 import { keptHere } from '../pane';
 import { knobsOf, type Knob } from '../../tune';
+import { ownTrail } from '../../view/features/combat';
+import { hasWake } from '../../pack/edge';
+import { isWeapon } from '../../../rules/features/combat';
 import { windKnobs } from '../../view/wind/looks';
 import { picture } from '../pictures';
 
@@ -15,13 +18,15 @@ const PAINT: readonly (readonly [key: keyof Paint, name: string, min: number, ma
 ];
 /** Whose look an item without a pendant has. */
 const ELEMENT_OF: { readonly [I in ItemId]?: Element } = { ...ELEMENTS, bloom_staff: 'life' };
+/** What fire has that no swing shows. */
+const ELSEWHERE: readonly (keyof Paint)[] = ['slivers', 'flicker', 'swirl', 'left'], AWAY = 'Fire, only on enemies and the ground';
 const paints = new Map<string, readonly Knob[]>();
 function paintOf(item: ItemId): readonly Knob[] {
   const e = ELEMENT_OF[item], had = paints.get(item);
   if (had || !e) return had ?? [];
   const part = `${e[0]!.toUpperCase()}${e.slice(1)}, wherever it shows`;
   const own = PAINT.filter(([key, , , , only]) => typeof ORIGINAL[e][key] === 'number' && (!only || only === e)).map(([key, name, min, max]): Knob => ({
-    item, part, key, name, min, max, step: max > 10 ? 1 : 0.05, was: ORIGINAL[e][key] as number, get: () => LOOK[e][key] as number, set: value => { (LOOK[e] as unknown as Record<string, number>)[key] = value; } }));
+    item, part: e === 'fire' && ELSEWHERE.includes(key) ? AWAY : part, key, name, min, max, step: max > 10 ? 1 : 0.05, was: ORIGINAL[e][key] as number, get: () => LOOK[e][key] as number, set: value => { (LOOK[e] as unknown as Record<string, number>)[key] = value; } }));
   paints.set(item, own);
   return own;
 }
@@ -31,11 +36,15 @@ const round = (value: number) => `${Number(value.toFixed(3))}`;
 
 /** What was moved, for the address: "moonsliver~Hit 1~wind~120" for each. */
 export const movedText = (): string => (Object.keys(ITEMS) as ItemId[]).flatMap(item => allOf(item).filter(k => k.item === item && isMoved(k)).map(k => [item, k.part, k.key, round(k.get())].join('~'))).join(';');
+/** The same in words, for people. */
+export const movedWords = (): string[] => (Object.keys(ITEMS) as ItemId[]).flatMap(item => inWords(ITEMS[item].name, allOf(item).filter(k => k.item === item)));
+/** "Silver Sword, Hit 1: Slowdown 40 (was 53)" for each that was moved. */
+export const inWords = (whose: string, all: readonly Omit<Knob, 'item'>[]): string[] => all.filter(isMoved).map(k => `${[whose, k.part].filter(Boolean).join(', ')}${whose || k.part ? ': ' : ''}${k.name} ${round(k.get())} (was ${round(k.was)})`);
 /** Whatever this version of the game doesn't know is left out, and nothing goes past the ends of its slider. */
 export function readMoved(text: string | null) {
   for (const one of (text ?? '').split(';')) {
     const [item, part, key, value] = one.split('~'), much = Number(value);
-    const knob = item && Object.hasOwn(ITEMS, item) ? allOf(item as ItemId).find(k => k.part === part && k.key === key) : undefined;
+    const knob = item && Object.hasOwn(ITEMS, item) ? allOf(item as ItemId).find(k => (k.part === part || (k.part === AWAY && part === 'Fire, wherever it shows')) && k.key === key) : undefined;
     if (knob && value && Number.isFinite(much)) knob.set(Math.min(knob.max, Math.max(knob.min, much)));
   }
 }
@@ -86,9 +95,10 @@ export function feelKnobs(changed: () => void) {
     for (const item of items) { const b = button(picture(item, false, true), () => { shown = item; remember(); draw(); }); b.className = 'pick'; b.title = ITEMS[item].name; b.setAttribute('aria-label', `Sliders of ${ITEMS[item].name}`); b.setAttribute('aria-pressed', String(item === shown)); tabs.append(b); }
     element.replaceChildren(tabs, title);
     if (!shown) return;
-    // How the wind looks is the same for all weapons, and stands in the address by itself.
-    const all = [...allOf(shown), ...(itemInfo(shown).wear === 'weapon' ? windKnobs() : [])];
-    title.textContent = ITEMS[shown].name;
+    const item = shown, burns = items.map(i => ELEMENTS[i]).find(e => e), own = isWeapon(item) && ownTrail(item, burns);
+    // How the wind looks is the same for all weapons, and stands in the address by itself. What an element draws in its place has no use for its sliders, and only fire goes by those of the weapon's trail.
+    const all = [...allOf(item).filter(k => !(own && k.part === 'Trail of the blade' && !hasWake(burns!))), ...(itemInfo(item).wear === 'weapon' ? windKnobs(!own) : [])];
+    title.textContent = ITEMS[item].name;
     if (!all.length) { const none = document.createElement('p'); none.textContent = 'No sliders for this one yet.'; element.append(none); return; }
     element.append(...sliderGroups(all, shown, opened, remember, changed, draw));
   }
