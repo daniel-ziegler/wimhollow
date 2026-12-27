@@ -29,6 +29,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'horn-wind', name: 'Horn enemy: its burst blows the new wind', line: 'Walk right up to the Oompaw and hit it three times. It breathes in, and leaves and air swirl toward it. Then its burst shoots you back, with a ring, swirls, leaves and petals.', feel: 'moonsliver,-,-,leather_boots', fight: 'oompaw', tests: 'running', said: 'The new wind should also be applied to his little blast' },
   { id: 'materials', name: 'Weapons: all plain wood or plain silver', line: 'Every wooden weapon is now plain wood, and every silver one plain silver. Pick each on the right, then add a pendant to see its element.', feel: 'thorn_sword,-,-,leather_boots', fight: 'still', tests: 'done' },
   { id: 'tiers', name: 'Enemies: four tiers, with traits', line: 'A Grunt, a Veteran, an Elite and a Champion come at you. On the right, under Enemies, pick a tier and any traits, and click a creature to add one like that.', feel: 'moonsliver,-,-,leather_boots', fight: 'imp,imp.veteran.beefy,imp.elite.aggressive.nimble,imp.champion.beefy.deadly.stubborn', tests: 'running' },
   { id: 'bow', name: 'Bow: snappier release of each shot', line: 'Hold left click: two quick shots, then a long draw. The body stands still, the hand shoots back past the cheek, and string and bow snap. Press T for slow motion.', feel: 'willow_bow,-,-,leather_boots', fight: 'apart', tests: 'running', round: 1, said: 'The body should stay quiet, and the releasing arm should shoot back' },
