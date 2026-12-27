@@ -21,7 +21,7 @@ import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from './kinds';
 import { biteCrop } from './farming';
 import { chopPlant } from './plants';
 import { contents, drop, putIn, stored, takeOut } from './storage';
-import { BASE, hitsLeft, Paths, straight, stuffAround, type Spot } from './waves-paths';
+import { BASE, hitsLeft, Paths, standing, straight, stuffAround, type Spot } from './waves-paths';
 import { round } from '../numbers';
 
 export const DEFENDED = 'waves:defended';
@@ -86,7 +86,7 @@ interface Attack {
   /** Steps until the wave comes. 0 while it is here. */
   wait: number;
   damage: Map<number, number>;
-  /** The hits that the base could take when the wave came. */
+  /** How much of the base stood when the wave came, see `standing`. */
   full: number;
   stuff: Thing[];
   paths: Paths;
@@ -111,7 +111,7 @@ const comes = ({ wave, players }: Attack): Count => ({ ...WAVES[wave]!, imp: (WA
 const here = ({ raiders }: Attack): Count => { const count: { [K in RaiderKind]?: number } = {}; for (const { kind } of raiders.values()) count[kind] = (count[kind] ?? 0) + 1; return count; };
 
 const tell = (adventure: Adventure, news: WaveNews, to?: Parameters<Adventure['news']>[2]) => adventure.news('waves', news as unknown as Note, to);
-const strength = ({ stuff, damage }: Attack) => stuff.reduce((sum, t) => sum + hitsLeft(t) - (damage.get(t.id) ?? 0), 0);
+const strength = ({ stuff, damage }: Attack) => stuff.reduce((sum, t) => sum + standing(t, damage.get(t.id) ?? 0), 0);
 const progress = (attack: Attack): WaveNews => {
   const { home, wave, wait, full } = attack;
   return { t: 'attack', wave: wave + 1, waves: WAVES.length, whole: wait ? 1 : round(Math.min(1, strength(attack) / full)), left: wait ? comes(attack) : here(attack), seconds: Math.ceil((wait * STEP_MS) / 1000), at: { x: round(home.x), z: round(home.z) } };

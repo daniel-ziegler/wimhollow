@@ -18,7 +18,7 @@ import { tellTier } from './tier-news';
  * quick: the damage of a press that isn't held. held: from so long on it counts as held. Its damage grows from the first number to the second in `full`, and it jumps on to one more enemy with every part of that, up to `jumps`.
  * hop: how far it jumps, and part: what everyone after the first gets. aim: the mouse picks whoever is this near to where it points. line: or it hits whoever is this close to its way, more the longer it was charged, and without a mouse `wide` more for each tile ahead. */
 export const STORM = {
-  leaps: { 2: { most: 2, far: 4, damage: 6 }, 3: { most: 5, far: 4.8, damage: 8 } } as { readonly [move: number]: { most: number; far: number; damage: number } },
+  leaps: { 3: { most: 2, far: 4, damage: 6 }, 4: { most: 5, far: 4.8, damage: 8 } } as { readonly [move: number]: { most: number; far: number; damage: number } },
   wait: 1500, quick: 12, held: 300, full: 3000, damage: [20, 85], jumps: 6, reach: 9.5, hop: 3.6, part: 0.7, aim: 1.2, line: [0.6, 1.1], wide: 0.45, stagger: [8, 45],
 } as const;
 /** How far it is charged after so many milliseconds, from 0 to 1. */

@@ -62,6 +62,8 @@ export const THINGS = {
   wood_tree: { name: 'Tree', radius: 0, state: { wood: 'birch', gone: false, until: 0 } },
   /** Lies on the river, or on the sand once somebody rode it down. ridden: someone is in it, and then it is drawn where they are. See features/canoe.ts. */
   canoe: { name: 'Canoe', radius: 0, state: { turn: 0, afloat: true, ridden: false }, use: s => (s.ridden ? null : s.afloat ? 'Get in' : 'Take') },
+  /** The trader at the end of the river. It never leaves its place, see features/trader.ts. */
+  trader: { name: 'Ondalo', radius: 0.68, state: {} },
   workbench: { name: 'Workbench', radius: 0.65, state: {}, use: () => 'Craft' },
   wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
