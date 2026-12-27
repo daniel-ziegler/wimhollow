@@ -220,6 +220,7 @@ class ElementScene implements Scene {
       else if (h.t === 'stunned') { const imp = [...fight.imps.values()].find(o => o.state === 'stunned' && Math.hypot(o.x - h.x, o.z - h.z) < 0.01); if (imp && elements.shocks(imp)) this.use('lightning', LIGHTNING.stun).crackle('lightning', this.seen([imp.id, imp.x, imp.z]), LIGHTNING.stun); }
     }
     for (const draw of elements.life.splice(0)) draw(this.use('life', 0));
+    for (const { element, ms, draw } of elements.drawn.splice(0)) draw(this.use(element, ms));
     this.dizzy(now); this.people(now, ms);
     if (!this.warm) this.ripples.frame(ms / 1000);
     for (const [, f] of this.fx) {

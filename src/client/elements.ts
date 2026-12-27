@@ -21,13 +21,19 @@ export class Elements {
 
   /** What others want drawn with the effects of life, such as a healer's beam. It ends by itself. */
   life: ((effects: Effects) => void)[] = [];
+  /** The same with the effects of any element, which go on being drawn for `ms`. */
+  drawn: { element: Element; ms: number; draw: (effects: Effects) => void }[] = [];
+  /** Enemies that a whirl holds up in the air. */
+  readonly lifts = new Map<number, { from: number; ms: number; high: number }>();
+  /** How high over the ground an enemy is because of that. */
+  lifted(id: number, now: number): number { const l = this.lifts.get(id), q = l ? (now - l.from) / l.ms : 1; return l && q > 0 && q < 1 ? l.high * Math.sin(Math.PI * q ** 0.7) : 0; }
 
   /** Whether this person's blows neither push nor stop an enemy. The rules say the same in combat.ts. */
   calm(who: number) { const e = this.edges.get(who); return e === 'fire' || e === 'lightning' || this.ethereal.has(who); }
   /** Whether the one who hit it last strikes with lightning. Any other blow that stuns only leaves it dizzy. */
   shocks(imp: { hitBy?: number }): boolean { return this.edges.get(imp.hitBy ?? -1) === 'lightning'; }
   ail(id: number): Ail { return this.ails.get(id) ?? this.ails.set(id, { twitch: -1e9, burn: -1e9, burnt: -1e9 }).get(id)!; }
-  clear() { this.edges.clear(); this.ethereal.clear(); this.ails.clear(); this.cuts = []; this.life = []; }
+  clear() { this.edges.clear(); this.ethereal.clear(); this.ails.clear(); this.cuts = []; this.life = []; this.drawn = []; this.lifts.clear(); }
 }
 
 const all = new WeakMap<Game, Elements>();
