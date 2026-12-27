@@ -30,14 +30,15 @@ export const chopping: StartScreen = app => {
   const hit = panel.hit.bind(panel);
   panel.hit = (word, look, under, at) => { hit(word, look, under, at); if (good < LEARNED && look !== 'miss') { good++; try { localStorage.setItem(KEPT, String(good)); } catch { /* private browsing */ } } };
   if (__TRY__) Object.assign(globalThis, { chopping: trees }); // for trying it from a script
-  trees.links = { panel, strike: (tree, off, long) => app.ask('chopping', { tree, off, long }), say: text => app.say(text), onScreen: at => app.onScreen(at), danger };
+  trees.links = { panel, strike: (tree, off, long) => app.ask('chopping', { tree, off, long }), clear: stump => app.ask('chopping', { stump }), say: text => app.say(text), onScreen: at => app.onScreen(at), danger };
 
   // Before the game's own listeners, for which a press on a phone means walking, and a click a punch.
   window.addEventListener('pointerdown', e => {
     if (e.target !== canvas || e.button !== 0) return;
     if (!e.isPrimary || app.aimed || wand.out || clickless() || danger()) return;
-    const at = app.ground(e.clientX, e.clientY), tree = trees.engaged(at) ?? trees.treeAt(at);
+    const at = app.ground(e.clientX, e.clientY), going = trees.engaged(at), stump = going ? null : trees.stumpAt(at), tree = going ?? stump ?? trees.treeAt(at);
     if (!tree || !trees.axe) return;
+    if (stump && cuts(trees.axe, stump.wood)) { e.stopImmediatePropagation(); e.preventDefault(); window.focus(); trees.sounds.wake(); trees.hew(stump); return; }
     // The press is still a punch then, or a step.
     if (!trees.cuttable(tree)) { without(tree); return; }
     e.stopImmediatePropagation(); e.preventDefault(); window.focus(); trees.sounds.wake();
@@ -46,8 +47,10 @@ export const chopping: StartScreen = app => {
 
   return {
     offer(): Offer | null {
-      const near = trees.closest;
-      if (!near || danger()) return null;
+      const near = trees.closest, stump = trees.swings ? null : trees.closestStump;
+      if (!near && !stump || danger()) return null;
+      if (stump && (!near || stump.far < near.far)) { const { tree } = stump; return { word: 'Clear', name: 'Stump', far: stump.far, at: { ...trees.offerAt(tree), y: 1.1 }, use() { trees.sounds.wake(); trees.hew(tree); } }; }
+      if (!near) return null;
       const { tree, far } = near, at = trees.offerAt(tree);
       return { word: 'Chop', name: nameOf(tree), far: trees.busy ? 0 : far, at, ...((trees.busy || trees.swings) && { sign: nothing }), use() { trees.sounds.wake(); trees.down(tree); } };
     },

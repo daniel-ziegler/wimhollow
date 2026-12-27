@@ -143,7 +143,7 @@ export class AreaThings {
   /** How much shows of the giant trunks that are coming or going. */
   private readonly fading = new Map<Scenery, number>();
 
-  constructor(scenery: readonly Scenery[], private readonly isFelled: (id: number) => boolean, private readonly axes: { right: THREE.Vector3; up: THREE.Vector3; from: THREE.Vector3 }) {
+  constructor(scenery: readonly Scenery[], private readonly isFelled: (id: number) => boolean, private readonly isBare: (id: number) => boolean, private readonly axes: { right: THREE.Vector3; up: THREE.Vector3; from: THREE.Vector3 }) {
     const byArea = new Map<AreaId, Scenery[]>();
     for (const s of scenery) if (s.kind === 'grand') { const { area } = GRANDS[s.look!]!, list = byArea.get(area); if (list) list.push(s); else byArea.set(area, [s]); }
     this.sheets = [...byArea].map(([area, all]) => ({ area, all, mesh: null, asked: false, outline: null, box: [Math.min(...all.map(s => s.x)), Math.max(...all.map(s => s.x)), Math.min(...all.map(s => s.z)), Math.max(...all.map(s => s.z))] }));
@@ -285,6 +285,7 @@ export class AreaThings {
           if (!shown) continue;
         }
         const pose = this.held.get(s.id), parted = pose?.parted, down = parted || this.isFelled(s.id), scale = s.size * (pose?.size ?? 1);
+        if (down && !parted && this.isBare(s.id)) continue;
         for (const part of parted ? [1, 2] as const : down ? [1] as const : [0] as const) for (const [ax, ay, w, h, l, b, r, top, least, most] of cardsOf(s.look!)) {
           const t = topOf(top);
           if (!parted && (across + r * s.size < -wide / 2 - size || across + l * s.size > wide / 2 + size || high + t * s.size < -tall / 2 - size || high + b * s.size > tall / 2 + size)) continue;
