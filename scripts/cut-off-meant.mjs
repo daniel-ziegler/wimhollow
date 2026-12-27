@@ -4,7 +4,7 @@ export const MEANT = [
   ['if (vUp < uFrom) discard', 'someone seen through a tree, as a shape in one color'],
   ['atan(vAt.x - uFrom.', 'a coat of light around a body'],
   ['vec4(uColor, uFlash)', 'a body that flashes when it is hit'],
-  ['noise(vec2(x*.8 + seed*9., y*7. + seed*31.)), fine = noise(vec2(x*2.2', 'the wind of a trail folds over where the blade turns', .13],
+  ['noise(vec2(x*.8 + seed*9., y*7. + seed*31.)), fine = noise(vec2(x*2.2', 'the wind of a trail folds over where the blade turns', .3],
   ['vec2 p = vGround; vec4 g = ground(p)', 'the land, which goes on in the next piece'],
   ['vec2 p = vAt.xz, q = vec2(dot(p, uRight.xz)', 'the sea, which goes on in the next piece'],
   ['The roots of a giant trunk', 'trunks and stems, which stand in the ground'],

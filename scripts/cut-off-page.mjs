@@ -5,7 +5,7 @@
 /** Counts as visible: this much light, or this much of what is behind hidden. */
 const LIGHT = 0.03, COVER = 0.07;
 /** So many points along the edges are needed. A few are only the last soft points of something round. */
-const POINTS = 6; // twice as many in a picture of heat
+const POINTS = 10; // twice as many in a picture of heat
 /** Shapes with more of their outline visible than this are meant to end there, like a leaf made of triangles. */
 const SOLID = 0.55;
 /** In a picture of heat only its sum shows, from about here on: one body of fire (one-flame.ts), and the puffs of the others. */
