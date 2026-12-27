@@ -30,6 +30,8 @@ export interface Arm { up: number; out: number }
 export interface Blade { yaw: number; elev: number; wrist: number; roll: number; far: number; glow?: number; light?: string; /** How much the arm swings along with the steps, from 0 to 1. */ loose?: number;
   /** For a sword that both hands hold: which way the arms point. Then yaw and elev are only the blade's. */
   hands?: { yaw: number; elev: number };
+  /** For an axe or a pickaxe: how far up its handle the other hand holds it, in tiles from the first one, and how firmly, from 0 to 1. */
+  second?: { at: number; firm: number };
   /** For a bow. straight: how far it points the way the person faces, wherever the arm goes, from 0 to 1. pull: how far the string is back, up to 1, and below 0 it swings through. fingers: how firmly the other hand holds the string, from 0 to 1. */
   straight?: number; pull?: number; fingers?: number }
 
@@ -135,6 +137,7 @@ export class Game {
       case 'placed': this.land.add(m.object); break;
       case 'removed': this.land.delete(m.id); break;
       case 'felled': this.land.felled.add(m.id); break;
+      case 'grown': for (const id of m.ids) this.land.felled.delete(id); break;
       case 'cleared': for (const bits of m.chunks) this.land.cleared.set(bits[0], bits); break;
       case 'thing': this.land.putThing(m.thing); break;
       case 'thingGone': this.land.deleteThing(m.id); break;

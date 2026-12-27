@@ -12,7 +12,7 @@ export const TRUNK_LOOKS = 10;
 const TALL = 4.5, NARROW = 0.74;
 const BLUNT = 0.17; // roots end in a round side this high and not in a point
 /** A stump is cut this high. */
-export const CUT = 0.42;
+export const CUT = 0.52;
 /** Trees turn their trunk at most this far, so that branches still reach into the treetop and none comes straight at you. */
 const TURNS = 0.3;
 

@@ -31,7 +31,7 @@ export class WildSave {
 
   fell(id: number) { this.db.run('INSERT OR IGNORE INTO wild_felled (id) VALUES (?)', id); }
 
-  /** Only for move-land.ts: what stood in a place that is somewhere else now. */
+  /** A tree that was cut is back, or, for move-land.ts, what stood in a place that is somewhere else now. */
   regrow(id: number) { this.db.run('DELETE FROM wild_felled WHERE id = ?', id); }
 
   clear(chunks: readonly Cleared[]) {

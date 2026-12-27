@@ -15,8 +15,6 @@ interface Cover { readonly from: number; readonly to: number; readonly wide: num
 const COVERS: { readonly [K in Scenery['kind']]?: Cover } = {
   oak: { from: 1.5, to: 9.4, wide: 3.3 }, hollowtree: { from: 1, to: 9.6, wide: 3.3 }, bush: { from: -1, to: 2.6, wide: 1.3 },
 };
-/** A tree to cut, the tallest of the three kinds. */
-const WOOD_TREE: Cover = { from: 0, to: 6, wide: 1.2 };
 const coverOf = ({ kind, look = 0 }: Scenery): Cover | undefined => (kind === 'grand' && GRANDS[look] ? { from: 0, to: GRANDS[look].tall * BEHIND, wide: GRANDS[look].room * 0.6 } : COVERS[kind]);
 const IN_HEDGE = 1.8; // tiles from a bramble
 const MOST = 34; // tiles. Nothing hides anything farther away than this
@@ -54,7 +52,6 @@ export const views: Feature = {
     // Up on the mountain everything is painted ahead, and the spots there were picked with that in mind.
     for (const puzzle of puzzleGround(adventure)) if (!adventure.land.beyond(puzzle.middle.x, puzzle.middle.z)) {
       for (const s of inFrontOf(adventure, puzzle)) if (s.kind !== 'grand') adventure.fell(s.id);
-      for (const tree of [...adventure.thingsOf('wood_tree')]) if (puzzle.spots.some(spot => covers(WOOD_TREE, 1, tree, spot))) adventure.remove(tree);
     }
   },
 };
