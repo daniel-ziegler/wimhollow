@@ -149,6 +149,9 @@ export class Adventure {
     return true;
   }
 
+  /** Only for pages made for trying. It isn't told to anyone, and a save would keep the recipe. */
+  forget(recipe: RecipeId) { this.recipes.delete(recipe); }
+
   /**
    * Where a new thing would stand if someone asks for it at a point, or null if there is no room.
    * Floors go to the middle of the tile, and walls and doors to its nearest edge, with the `turn` for their state.
@@ -197,6 +200,8 @@ export class Adventure {
   news(feature: FeatureName, news: Note, to?: Player) { this.host.tell({ t: 'news', feature, news }, to); }
   /** Puts someone somewhere else at once, or as near as there is room. */
   moveTo(player: Player, x: number, z: number) { this.world.moveTo(player, x, z); }
+  /** Lets an attack carry someone this far, in tiles, for so many steps. Their browser sends the steps, and walls and water still stop them. */
+  lunge(player: Player, tiles: number, steps: number) { player.lunge = { left: tiles, steps }; }
   /** Takes someone along with something that moves, such as a canoe. Call it on every step. Until it ends their own steps do nothing. */
   carry(player: Player, x: number, z: number, facing: number) { this.world.carry(player, x, z, facing); }
 

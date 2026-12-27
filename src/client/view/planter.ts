@@ -29,13 +29,16 @@ export function earth(wet: boolean, whole: boolean): THREE.BufferGeometry {
 export const planter = () => join([planterBox(), earth(false, true)]);
 export const gardenPlot = () => join([[-0.5, -0.5], [-0.5, 0.5], [0.5, 0.5], [0.5, -0.5]].flatMap(([x, z], turn) => [put(plotCorner(), [x!, 0, z!], [0, turn * Math.PI / 2, 0]), put(earth(false, false), [x!, 0, z!])]));
 
-/** A wooden pail with two iron bands, full of water. */
-export function pail(): THREE.BufferGeometry {
+/** Half as wide as the inside of a pail is at this height. */
+const within = (y: number) => 0.148 + (y - 0.035) * 0.145;
+/** A wooden pail with two iron bands. water: how full it is, from 0 to 1. */
+export function pail(water = 0): THREE.BufferGeometry {
+  const top = 0.13 + 0.19 * water;
   const staves = 12, band = (y: number, wide: number) => soft(put(hoop(wide, 0.017), [0, y, 0], [Math.PI / 2, 0, 0]), TONES.iron);
   return join([
-    soft(turned([[0, 0], [0.15, 0], [0.165, 0.015], [0.215, 0.34], [0.222, 0.36], [0.2, 0.365], [0.19, 0.3], [0, 0.295]], 22, 36), TONES.wood, c => { const a = Math.atan2(c.p.z, c.p.x) / (Math.PI * 2) * staves; times(c, Math.abs(a - Math.round(a)) < 0.12 ? 0.74 : 0.96 + 0.07 * (Math.abs(Math.floor(a + 0.5)) % 2)); }),
+    soft(turned([[0, 0], [0.15, 0], [0.165, 0.015], [0.215, 0.34], [0.222, 0.36], [0.2, 0.365], [0.19, 0.33], [0.148, 0.035], [0, 0.034]], 34, 36), TONES.wood, c => { const deep = Math.hypot(c.p.x, c.p.z) < within(c.p.y) + 0.008 && c.p.y > 0.03 ? 0.28 + 0.75 * c.p.y : 1; times(c, deep); const a = Math.atan2(c.p.z, c.p.x) / (Math.PI * 2) * staves; times(c, Math.abs(a - Math.round(a)) < 0.12 ? 0.74 : 0.96 + 0.07 * (Math.abs(Math.floor(a + 0.5)) % 2)); }),
     band(0.09, 0.178), band(0.27, 0.206),
-    soft(new THREE.CylinderGeometry(0.193, 0.193, 0.02, 28).translate(0, 0.315, 0), [0x287a8c, 0x70c0ac, 0xe2f6e8]),
+    ...(water > 0 ? [soft(new THREE.CylinderGeometry(within(top) + 0.004, within(top) - 0.002, 0.02, 28).translate(0, top - 0.01, 0), [0x1f7f9c, 0x45b4cc, 0x9fe2ee])] : []),
     soft(tube([[-0.225, 0.32, 0], [-0.21, 0.47, 0], [-0.12, 0.58, 0], [0, 0.615, 0], [0.12, 0.58, 0], [0.21, 0.47, 0], [0.225, 0.32, 0]], () => 0.014, 20, 8), TONES.iron),
     soft(put(new THREE.CapsuleGeometry(0.026, 0.1, 5, 10), [0, 0.612, 0], [0, 0, Math.PI / 2]), TONES.bark),
     ...[-1, 1].map(s => soft(put(new THREE.SphereGeometry(0.03, 10, 8), [s * 0.222, 0.32, 0]), TONES.iron)),

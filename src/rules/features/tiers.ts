@@ -1,5 +1,5 @@
 // What the weapons of the second tier do on top of their blows. The last stab of the Silver Sword sends three feathers of light ahead, and the last blow of the Silver Hammer rings twice.
-// The Silver Greatsword flies in hurl.ts, the Silver Bow's arrows are in bow.ts, the Silver Wand is in cloud-staff.ts, the Silver Storm Staff in storm-staff.ts, and the Silver Spear's dash in spear.ts. Its line and tip are in combat.ts. Their blows are in WEAPONS in combat.ts.
+// The Silver Greatsword's spin is in twirl.ts, the Silver Bow's arrows are in bow.ts, the Silver Wand is in cloud-staff.ts, the Silver Storm Staff in storm-staff.ts, and the Silver Spear's dash in spear.ts. Its line and tip are in combat.ts. Their blows are in WEAPONS in combat.ts.
 // In the code they have the names that they began with, because those are saved: moonsliver, frostfang, bellringer, ramhorn_bow, cloud_staff and edelweiss_spear. The Silver Storm Staff came later.
 import type { Adventure } from '../adventure';
 import { round } from '../numbers';
@@ -75,7 +75,7 @@ export const tiers: Feature = {
           if (on - body > to || on + body < FEATHERS.from || Math.abs(dx * Math.cos(dir) - dz * Math.sin(dir)) > wide + body) continue;
         }
         hit.add(who);
-        if (dir === null) stun(adventure, who, TOLL.stuns);
+        if (dir === null) stun(adventure, who, TOLL.stuns * (buildOf(adventure, by).slots.weapon?.efficacy ?? 1));
         zap(adventure, by, who, dir ?? Math.atan2(dx, dz), { damage, stagger: 6, push: 0, still: true });
       }
       wave.at = to;

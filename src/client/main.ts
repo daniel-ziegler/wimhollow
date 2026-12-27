@@ -1,6 +1,7 @@
 import './ui/unchanged';
+import './ui/sideways';
 import { APART, query, TRY } from './address';
-import { ADVENTURES, HOME, isLandName, isWorldName, WORLDS } from '../rules/lands';
+import { ADVENTURES, HOME, isLandName, isSharedWorld, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
@@ -16,6 +17,7 @@ import { Door } from './ui/door';
 import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
 import { Mouse } from './mouse';
+import { askWimLines } from './wim-lines';
 import { Hover } from './hover/hover';
 import { Recorder } from './playtest/recorder';
 import type { LookNews } from '../rules/features/look';
@@ -57,7 +59,7 @@ const ENDINGS: Record<Exclude<Ending, 'fresh'>, string> = {
 
 // The world everyone plays in, unless the address asks for another: ?world=forest. Pages made for trying begin in the smaller one, which most of them were made for. With ?alone it needs no server or code.
 const asked = query.get('world');
-const world = isWorldName(asked) && (asked !== 'meadow' || query.has('alone')) ? asked : __TRY__ ? 'prototype' : HOME, alone = world !== 'main' && query.has('alone');
+const world = isWorldName(asked) && (isSharedWorld(asked) || query.has('alone')) ? asked : __TRY__ ? 'prototype' : HOME, alone = world !== 'main' && query.has('alone');
 /** Where to begin in a world that runs alone: &at=140,116. */
 const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
 
@@ -88,6 +90,9 @@ let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: 
 // full), then the screen for your look if you have none yet, then the world. Whatever takes long is made behind the loading screen, in steps, so that nothing stutters once it is gone.
 const loading = new Loading();
 fetchPictures();
+if (!TRY) void askWimLines();
+// Whoever comes back from the page /wim hears the new words right away.
+if (!TRY) { window.addEventListener('focus', () => void askWimLines()); document.addEventListener('visibilitychange', () => { if (!document.hidden) void askWimLines(); }); }
 try { sessionStorage.removeItem('script-tries'); } catch { /* private browsing */ }
 /** Whether everything that doesn't depend on who comes in is made, whether the loading screen is gone, and who wants in meanwhile. */
 let prepared = false, loaded = false, waiting: string | null = null;
@@ -164,6 +169,8 @@ for (let done = 0; done < 1;) { done = hurry(40); await loading.step('Waking the
 await loading.step('Lighting the fireflies…', 0.92, 2);
 await view.ready(10_000);
 await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
+await hover?.warm(adventuring!.creatures, 5_000);
+if (adventuring) adventuring.creatures.length = 0;
 if (view.forest) view.forest.hurried = true;
 view.blind = prepared = true;
 
@@ -429,7 +436,7 @@ function picture() {
   view.covered = !reloading && !notes.wants && over && (!windowed() || document.body.classList.contains('dragging') || now - behind < BEHIND_MS);
   if (!view.covered) behind = now;
   view.draw(online || game.me ? game : null, now, elapsed, speedTest?.frame(now, online && loaded) ?? lab?.frame(now, elapsed));
-  notes.take(canvas);
+  notes.take(canvas, view.zoomed);
   if (!loaded && online) settle(elapsed);
   if (reloading) { reloading = false; reloadBehindPicture(canvas, view.zoomed); }
   meter.end();

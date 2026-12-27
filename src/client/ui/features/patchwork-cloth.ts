@@ -11,15 +11,15 @@ const FINE = 2.6;
 /** What a patch helps where it lies: a piece of gear, or the person. Null while it helps nothing, and in the bag. */
 export type Helps = WearSlot | 'you' | null;
 // ---- what stitches and colors mean ----
-type Work = 'stronger' | 'faster' | 'wider' | 'twice' | 'health' | 'grudge' | 'guards' | 'link';
+type Work = 'stronger' | 'efficacy' | 'faster' | 'wider' | 'twice' | 'health' | 'grudge' | 'guards' | 'link';
 const WORK: { readonly [I in ItemId]?: Work } = {
-  bramble_thorn: 'stronger', grumpy_stone: 'stronger', ladybird: 'stronger', shy_snail: 'stronger', firefly: 'stronger', magpie_nest: 'stronger', beehive: 'stronger', hot_coal: 'stronger',
+  bramble_thorn: 'stronger', grumpy_stone: 'stronger', ladybird: 'stronger', shy_snail: 'stronger', firefly: 'stronger', magpie_nest: 'stronger', sun_button: 'efficacy', sunflower: 'efficacy', beehive: 'efficacy', hot_coal: 'stronger',
   quick_feather: 'faster', queen_bee: 'faster', puffcap: 'wider', twin_cherry: 'twice', acorn_rattle: 'grudge', bluebell: 'guards',
   balm_leaf: 'health', cloth_heart: 'health', quilted_heart: 'health', gem_heart: 'health',
 };
 const workOf = (item: ItemId): Work => WORK[item] ?? 'link';
 const WORKS: Record<Work, string> = {
-  stronger: 'Stronger', faster: 'Faster', wider: 'Bigger reach', twice: 'Happens twice',
+  stronger: 'Stronger', efficacy: 'More Efficacy', faster: 'Faster', wider: 'Bigger reach', twice: 'Happens twice',
   health: 'Health', grudge: 'Grudge', guards: 'Less damage taken', link: 'Passes it on',
 };
 /** What helps the person and no piece of gear is sewn on in gold. */
@@ -76,6 +76,8 @@ function sewn(work: Work, cells: readonly Cell[], gap: number, round: number, co
   const at = (step: number, more = 0) => along(cells, gap + more, round, step), line = (more = 0) => around(cells, Q, gap + more, round);
   switch (work) {
     case 'stronger': { const p = at(5.4); return thread(`M${p.slice(0, p.length - p.length % 2).map(([x, y, nx, ny], i) => { const s = i % 2 ? 3.4 : -3.4; return `${n1(x + nx * s)} ${n1(y + ny * s)}`; }).join('L')}Z`, color, wide); }
+    // Small suns.
+    case 'efficacy': return thread(at(13).map(([x, y]) => [0, 1, 2].map(i => { const a = i / 3 * Math.PI, dx = Math.cos(a) * 4.4, dy = Math.sin(a) * 4.4; return `M${n1(x - dx)} ${n1(y - dy)}L${n1(x + dx)} ${n1(y + dy)}`; }).join('')).join(''), color, wide * 0.8);
     case 'faster': return thread(ticks(at(7.6), 3.2, 3.2, 3), color, wide);
     case 'wider': return thread(`${line(2.6)}${ticks(at(9.6, 2.6), 6.6, 0)}`, color, wide);
     case 'twice': return thread(`${line(-3)}${line(3.4)}`, color, wide, '7 5');

@@ -31,7 +31,22 @@ export const AMOUNTS = {
   moon_moss: { hollow: 6, caps: 2, shelves: 12, 'region-bells': 1 },
   wild_dewberry: { meadow: 4, birches: 8 },
   wild_bellsquash: { meadow: 4, flowers: 8 },
+  wild_starberry: { meadow: 6, birches: 4 },
   wild_moonmorel: { hollow: 2, glow: 2, puffs: 8 },
+  wild_elderberry: { meadow: 3, giants: 5 },
+  wild_bell_oats: { meadow: 3, flowers: 5 },
+  wild_crook_barley: { meadow: 3, birches: 5 },
+  wild_unicorn_carrot: { meadow: 4, flowers: 4 },
+  wild_lantern_gourd: { meadow: 3, brook: 5 },
+  wild_acorn_squash: { meadow: 4, giants: 4 },
+  wild_bilberry: { hollow: 3, caps: 5 },
+  wild_buckwheat: { hollow: 3, puffs: 5 },
+  wild_braided_rye: { hollow: 3, shelves: 5 },
+  wild_button_squash: { hollow: 4, caps: 4 },
+  wild_dusk_gourd: { hollow: 3, glow: 5 },
+  wild_heartbeet: { hollow: 3, shelves: 5 },
+  // The rarest one.
+  wild_moon_truffle: { hollow: 1, glow: 3 },
 } as const satisfies { readonly [thing: string]: Amounts };
 /** Saved with a world, as the note `gathering:spread`: which round of the amounts it has. */
 export const SPREAD = 6;

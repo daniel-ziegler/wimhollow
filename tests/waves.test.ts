@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note, type SavedAdventure } from '../src/rules/adventure';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { IMP } from '../src/rules/features/imps';
-import { countAs, DEFENDED, EACH_MORE, RAID_AT, WAVES, type WaveNews } from '../src/rules/features/waves';
+import { BASE } from '../src/rules/features/waves-paths';
+import { countAs, DEFENDED, EACH_MORE, RAID_AT, raidCount, WAVES, type WaveNews } from '../src/rules/features/waves';
 import { contents } from '../src/rules/features/storage';
 import { Paths, straight, stuffAround } from '../src/rules/features/waves-paths';
 import { Land } from '../src/rules/land';
@@ -87,10 +88,25 @@ describe('the attack on the base', () => {
     expect(m.last('attack')).toMatchObject({ seconds: 0, left: { imp: WAVES[0]!.imp! + EACH_MORE }, whole: 1 });
   });
 
+  it('counts what grows in planters near a chest that has something in it, and bites it back without killing it', () => {
+    const m = meadow(); m.join('Ada', MID + 20, MID);
+    const chest = m.put('storage_chest', MID + 0.5, MID + 2.5), planters = [0, 1, 2, 3].map(i => m.put('planter', MID - 3 + i * 2, MID - 1, { crop: 'dewberry', stage: 3 }));
+    m.put('planter', MID + 5, MID - 1); m.put('planter', MID + 0.5, MID + BASE + 6, { crop: 'dewberry', stage: 3 });
+    m.run(1);
+    // Never for plants alone, and neither an empty planter nor one far away counts.
+    expect(raidCount(m.adventure.things.values(), chest)).toBe(4); expect(m.news).toEqual([]);
+    m.adventure.change(chest, { stone: RAID_AT - 4 }); m.run(0.1);
+    expect(m.last('attack')).toMatchObject({ wave: 1, seconds: 60 });
+    m.until(() => Boolean(m.last('over')), 400);
+    expect(m.last('over')).toMatchObject({ how: 'lost' });
+    for (const planter of planters) expect(m.adventure.things.get(planter.id)!.state).toMatchObject({ crop: 'dewberry', stage: 0 });
+    expect(m.adventure.thingsOf('planter')).toHaveLength(6);
+  });
+
   it('chops plants, breaks every wall if nobody helps, and comes back when the chest is full again', () => {
     const m = meadow(), ada = m.join('Ada', MID + 20, MID); smallBase(m);
     m.run(60.5);
-    const took = m.until(() => Boolean(m.last('over')), 300);
+    const took = m.until(() => Boolean(m.last('over')), 1200);
     expect(m.last('over')).toMatchObject({ how: 'lost' });
     expect(took).toBeGreaterThan(15);
     expect([...m.adventure.things.values()]).toMatchObject([{ kind: 'storage_chest' }, { kind: 'gem_plant', state: { stage: 0 } }]);
@@ -166,7 +182,7 @@ describe('the attack on the base', () => {
   };
   it('breaks through when someone who hit it is walled in', () => {
     const { m, placed, hurt } = chased([[0, 0.5], [1, 0.5], [0.5, 0], [0.5, 1]]);
-    m.until(hurt, 40);
+    m.until(hurt, 120);
     expect(hurt()).toBe(true);
     expect(placed.some(w => !m.adventure.things.has(w.id))).toBe(true);
   });

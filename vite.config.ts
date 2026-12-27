@@ -22,8 +22,8 @@ const pull = newestPull();
 /** When this version was made. A page with a later one has everything that an earlier one had. */
 const made = Date.now();
 
-/** The game, and the page that records playtests. */
-const PAGES = ['index.html', 'playtest.html'];
+/** The game, the page that records playtests, and the one that changes what Wim says. */
+const PAGES = ['index.html', 'playtest.html', 'wim.html'];
 
 /** Puts the script and styles inside the page, so that it is one file that works anywhere. */
 const onePage: Plugin = {
@@ -58,7 +58,12 @@ const stylesInside: Plugin = {
 };
 const versionFile: Plugin = {
   name: 'version-file',
-  generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made }) }); },
+  async generateBundle() {
+    // What is new on ?test=feel, so that a page from before can say it.
+    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts');
+    const names = (list: readonly { id: string; name: string; old?: true }[]) => list.filter(f => !f.old).map(({ id, name }) => ({ id, name }));
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: names(FRESH), craft: names(FRESH_CRAFT) }) });
+  },
 };
 
 /** The land everyone plays on, made ahead for the server. Not while `npm run dev` builds again and again, because it takes seconds. */
@@ -81,11 +86,13 @@ const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false :
 // SHOW=planting begins beside a seed, two plants and a workbench.
 // SHOW=mountain begins in a clearing with the mountain's enemies to choose from.
 // WORLD=gear SHOW=seamantis begins beside the Seamantis in her silk, with a sword, boots and the Golden Thimble. SHOW=bellwether does the same on the mountain. With -ends behind either, one blow beats it.
-// WORLD=gear SHOW=farm begins beside a garden plot and a planter, with a pail and seeds.
+// WORLD=gear SHOW=farm AT=88.5,133 begins at a pond, beside a garden plot and a planter, with a pail and seeds. SHOW=crops begins below one of every crop, ripe.
 // WORLD=gear SHOW=mining begins between a rock of each kind with a Stone Pickaxe. SHOW=mining-rare and SHOW=mining-epic put something rare in every rock.
 // WORLD=wide SHOW=chopping begins beside green trees with a Stone Axe, and SHOW=chopping-silver with the best one. SHOW=chopping-uncommon, -rare, -superb and -epic shake that loose with every blow. features/chopping-try.ts says where the other trees are.
 // WORLD=wide SHOW=between begins in her glade in the world everyone plays in, with every patch in the bag, boards to load, levels, and fights to try them in.
 // WORLD=gear SHOW=offhands begins in a meadow with every weapon and damage off-hand to try, with any pendant and patch.
+// WORLD=gear SHOW=farm begins beside a garden plot and a planter, with a pail and seeds.
+// WORLD=gear SHOW=cooking begins beside a cooking fire, with plenty to put in the pot.
 // WORLD=gear SHOW=board DEV=1 begins at the patchwork board in the bag, with patches on it, and a free pocket.
 // WORLD=gear SHOW=items begins beside a workbench with a full bar, a mixed bag and enough to craft with.
 // SHOW=worn begins with a sword, boots and the wand.
@@ -93,6 +100,8 @@ const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false :
 // SHOW=shrine with WORLD=gear begins next to a shrine, and DEV=1 adds a button for XP.
 // WORLD=wide SHOW=revive takes your last heart after three seconds, so that Wim brings you back.
 // WORLD=wide SHOW=canoe begins beside the river with a canoe in the bag.
+// WORLD=wide SHOW=trader begins beside Ondalo at the end of the river, with enough to trade.
+// SHOW=house begins in front of a house with two rooms, to see its walls slide down, with the wand to change it.
 // SHOW=hog begins next to a thistlehog, and SHOW=ending with a Wartlock that is almost beaten.
 // SHOW=hints begins at the last fence garden with plenty to feed the crow, and has buttons to the other puzzles.
 // SHOW=gardens begins at the last fence garden, and has buttons to put any of the spare boards there. Best with TIME=day.

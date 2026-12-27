@@ -10,7 +10,7 @@ import { pieceAt } from '../../../rules/spots';
 import { Batch } from '../ink';
 import { heightAt } from '../mountain/ground';
 import { soilAt } from '../forest/soil';
-import { ITEM_SHAPES } from '../items';
+import { shapeOfItem } from '../items';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
 import type { FeatureView, Scene } from './scene';
@@ -89,7 +89,7 @@ function live(game: Game): Scene {
   const batchesOf = (item: ItemId) => {
     let it = drawn.get(item);
     if (!it) {
-      const { solid, glow } = ITEM_SHAPES[item]();
+      const { solid, glow } = shapeOfItem(item);
       it = { batches: [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])], bright: glow !== undefined };
       group.add(...it.batches.map(b => b.group));
       drawn.set(item, it);

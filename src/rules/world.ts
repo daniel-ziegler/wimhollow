@@ -32,6 +32,10 @@ export interface Player extends Body {
   face: number | null;
   /** How far attacks may still pull them now, in tiles. */
   pull: number;
+  /** How far attacks have pulled them so far, along x and z, all added up. */
+  pulled: [number, number];
+  /** How far a lunge may still take them, in tiles, on top of that, and for how many more steps. */
+  lunge: { left: number; steps: number };
   /** The longest step they may take, 1 for a whole one. Their browser slows down by itself, so this only holds back one that doesn't. */
   stride: number;
 }
@@ -79,7 +83,7 @@ export class World {
 
   join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...landingOn(this.land.map), facing: 0 }): Player {
     const spot = isPerched(this.land.map, at.x, at.z) ? { x: at.x, z: at.z } : this.land.nearestFree(at.x, at.z);
-    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, charge: Infinity, dash: 0, dodge: 0, dashes: 0, face: null, pull: PULL.most, stride: 1 };
+    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, charge: Infinity, dash: 0, dodge: 0, dashes: 0, face: null, pull: PULL.most, pulled: [0, 0], lunge: { left: 0, steps: 0 }, stride: 1 };
     this.players.set(player.id, player);
     return player;
   }
@@ -131,8 +135,10 @@ export class World {
     const long = Math.hypot(dx, dz);
     if (player.stride < 1 && long > player.stride) return { dx: dx / long * player.stride, dz: dz / long * player.stride, ...(pull && { pull }) };
     const far = pull ? Math.hypot(...pull) : 0;
-    if (!pull || dash || far > player.pull) return { dx, dz };
-    player.pull -= far;
+    if (!pull || dash || far > player.pull + player.lunge.left) return { dx, dz };
+    const lent = Math.min(far, player.lunge.left);
+    player.lunge.left -= lent; player.pull -= far - lent;
+    player.pulled = [player.pulled[0] + pull[0], player.pulled[1] + pull[1]];
     return { dx, dz, pull };
   }
 
@@ -145,6 +151,7 @@ export class World {
       if (player.boots) player.charge = Math.min(player.boots.charges, player.charge + elapsedMs / player.boots.recharge);
       player.pull = Math.min(PULL.most, player.pull + elapsedMs / 1000 * PULL.back);
       player.dodge = Math.max(0, player.dodge - 1);
+      if (player.lunge.steps > 0 && --player.lunge.steps === 0) player.lunge.left = 0;
       // Someone who stands still afterwards sends no step that would end it.
       if (player.dash >= DASH.steps.length) player.dash = 0;
       // One step per tick looks smooth to everyone else. Take more only to catch up.

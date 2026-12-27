@@ -101,31 +101,6 @@ function finish(adventure: Adventure, step: GuideStep) {
   if (step === 'puzzle') goesAt.set(adventure, adventure.now + FLAG.wait);
   if (step === 'sword') for (const p of adventure.players.values()) adventure.say(p, 'You have your first sword! The whole forest lies ahead of you.');
 }
-/** On the longer trail: what Wim says as a step begins. The browser shows it over the Wim that goes along with each person (client/companion.ts). */
-export const CALLS: { readonly [S in GuideStep]?: string } = {
-  gather: 'Look over here! Let me teach you a few things about this world. See the branches and stones? Pick up a few. They’ll be useful later.',
-  puzzle: 'That will do! Now come down this path. The builders left puzzles in these woods, and I know an easy one.',
-  lantern: 'It worked! They hid what they knew in their puzzles. And I can feel my lantern getting warm! It’s down by the old ruins. This way!',
-  bench: 'You woke me! And I kept this old workbench for you, all this time. Put it down right here by the ruins. It’s a good place for a camp.',
-  axe: 'A camp of our own! Now make that axe. The branches and stones you picked up are just what it takes.',
-  wood: 'Try it on a tree! Strike when the light is on the gold part.',
-  tablet: 'Nice swing! Now look at the ruins. The builders carved something into that old tablet. Go and read it.',
-  pick: 'The Crusty One? Oh, that’s for much later! But look what they left behind the stone. Let’s make a pickaxe like theirs.',
-  rock: 'I know where a big grey rock is. Old rocks hide good things!',
-  garden2: 'Now you have all their tools. Follow this path up through the forest. There’s another puzzle at the end of it, a bit harder than the first.',
-  planter: 'You’re good at this! A planter, so that’s how they grew things. There’s an old workbench of theirs right here.',
-  seed: 'I’ve kept this gem seed for a very long time. Put it in your planter.',
-  wand: 'It’s growing already! And I remember now: they had a wand that builds! Its gem fruit is nearly ripe. Get the branches and stones, and take these thistles from me.',
-  build: 'Now try it! Build two pieces of a wall beside your planter. Walls keep hungry imps out.',
-  chest: 'That will hold! And our camp could use a storage chest. Make one at the workbench.',
-  garden3: 'It looks like a home already! There’s one more puzzle, just along the path. The key to the next light must be there.',
-  sword: 'A Golden Thimble! It wakes the Seamantis. She has the next light, and she won’t just give it back. You’ll want a sword.',
-  imps: 'Look at you! Now down the stone path. The imps there wear thistles, and those make good boots. Hit them right after they jump.',
-  boots: 'Well fought! There’s an old workbench right here, and reeds. Make those boots.',
-  mantis: 'You’re ready. The next light hangs in her silk. When the ground turns red, dash out of it!',
-  sew: 'Her light is awake! And she gave you a Needle. Open Patchwork in your bag.',
-  done: 'Two lights shine now, and two still sleep. You’re ready for the whole forest, and I’m coming with you.',
-};
 /** A step of the longer trail begins. */
 function begin(adventure: Adventure, step: GuideStep) {
   // Where the first fight ends, so that nobody has to walk all the way back to their camp for the boots.

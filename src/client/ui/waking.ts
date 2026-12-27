@@ -4,28 +4,10 @@ import './waking.css';
 import { between } from '../../rules/numbers';
 import { lanternOf } from '../../rules/features/wim';
 import type { Game } from '../game';
+import { wimRows } from '../wim-lines';
 import { CALLING, WIM } from '../view/features/wim';
 import type { View } from '../view/view';
 
-/** What Wim whispers before you have a shape. Who built the ruins, and what became of them, stays open. */
-const CALLS = [
-  '…is someone there?',
-  'Oh! It’s been so long since there was another sentient spirit in this Hollow.',
-  'There were so many, once. They built with stone, all through these woods. Now there are only ruins.',
-  'I can’t remember what happened to them. It grew quiet… and then the Hollow began to fall asleep.',
-  'It sleeps a little deeper every day. I can’t wake it alone.',
-  'Come closer. Let me see you.',
-] as const;
-/** And while you wake up. The last one depends on whether someone has let it out of its lantern. */
-const WAKES = ['There you are.', 'My light is caught in a lantern, by the ruins. Find me, and we’ll find out what happened here.'] as const, WAKES_LIT = [WAKES[0], 'Find me by the ruins. Maybe together we’ll find out what happened here.'] as const;
-
-/** The same on the longer first trail, where the old lights are what people go out for. */
-const INTRO_CALLS = [
-  '…is someone there?',
-  'Oh! It’s been so long since there was another sentient spirit in this Hollow.',
-  'Four old lights kept it awake. They went out, one after the other, and it fell asleep.',
-  'I can’t wake them alone. Come closer. Let me see you.',
-] as const, INTRO_WAKES = [WAKES[0], 'My light is caught in a lantern, by the ruins. But one little spark of me got out. Follow it!'] as const;
 /** How long a line stays, in milliseconds: some for each letter and some for itself. */
 const stays = (line: string) => 1900 + line.length * 48;
 /** In milliseconds: dark and silent at first, how long Wim's light takes to come, how long a line takes to go, how long everything takes to fade out, stays black and takes to fade in with you there, and how long the view moves out before Wim speaks again. */
@@ -54,7 +36,7 @@ export class Waking {
   /** ready: Wim has called, and it is time to pick a look. */
   constructor(private readonly game: Game, private readonly view: View, private readonly ready: () => void) {
     const { box } = this;
-    this.lines = game.intro ? INTRO_CALLS : CALLS;
+    this.lines = this.whispers();
     box.id = 'waking';
     box.innerHTML = '<div class="dark"></div><div class="black"></div><p role="status"></p><button type="button">Skip</button>';
     this.words = box.querySelector('p')!;
@@ -76,8 +58,12 @@ export class Waking {
 
   /** Lets the line go now. */
   private hurry() { const line = this.lines[this.line]; if (this.part === 'calls' && line) this.said = Math.max(this.said, stays(line) - PACE.line); }
+  /** What Wim says before you have a shape (rules/wim-lines.ts). */
+  private whispers() { return wimRows(this.game.intro ? 'open.intro' : 'open.wide'); }
   /** The next line, or what comes after the last one. */
   private next() {
+    // The newest words may have come only after this was made.
+    if (this.line < 0 && this.part === 'calls') this.lines = this.whispers();
     if (++this.line < this.lines.length) { this.say(this.lines[this.line]!); return; }
     if (this.calls) this.call(); else this.say('');
   }
@@ -100,7 +86,7 @@ export class Waking {
     if (this.part === 'wakes') return;
     this.part = 'wakes'; this.passed = 0; this.box.classList.add('called');
     this.dream = 0; // scripts that take pictures press Continue while Wim still calls
-    this.lines = lanternOf(this.game.land.things.values())?.state.lit ? WAKES_LIT : this.game.intro ? INTRO_WAKES : WAKES; this.line = -1; this.say('');
+    this.lines = wimRows(lanternOf(this.game.land.things.values())?.state.lit ? 'wake.lit' : this.game.intro ? 'wake.intro' : 'wake.wide'); this.line = -1; this.say('');
   }
   /** Takes it all away at once. */
   stop() {

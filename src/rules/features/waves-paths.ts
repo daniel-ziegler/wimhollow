@@ -1,5 +1,6 @@
 // The way to the nearest plant, chest or building from everywhere around the base, like water running downhill.
 import { PLAYER_RADIUS } from '../config';
+import { cropOf } from '../crops';
 import type { Land } from '../land';
 import { tileAt } from '../map';
 import { OBJECTS } from '../objects';
@@ -18,14 +19,18 @@ const hits = (n: number) => () => n;
 /**
  * What imps come for. `hits` is how many it takes until there is nothing left to do: a plant loses a stage with each, and
  * a chest one kind of item. At 0 they leave it alone. `after` is how much farther they walk for something better: 10 is a
- * tile, so they pass a plant for a full chest up to 4 tiles behind it.
+ * tile, so they pass a plant for a full chest up to 4 tiles behind it. `worth` is what one hit counts in the bar of the
+ * base, 1 if it isn't there: walls take many hits, and without it the bar would hardly show a robbed chest.
  */
-export const STUFF: { readonly [K in ThingKind]?: { hits(thing: Thing): number; after: number } } = {
+export const STUFF: { readonly [K in ThingKind]?: { hits(thing: Thing): number; after: number; worth?: number } } = {
   gem_plant: { hits: t => Number(t.state.stage) || 0, after: 40 },
+  // The plant in it, and never the planter itself.
+  planter: { hits: t => (cropOf(t) ? Number(t.state.stage) || 0 : 0), after: 40 },
   storage_chest: { hits: t => listItems(contents(t)).length, after: 0 },
   workbench: { hits: hits(18), after: 40 },
-  wall: { hits: hits(4), after: 80 },
-  door: { hits: hits(4), after: 80 },
+  // Enough to hold the first wave off a walled-in chest for about 45 seconds, so that people can get there. A door is as strong, or it would be the way in.
+  wall: { hits: hits(20), after: 80, worth: 0.2 },
+  door: { hits: hits(20), after: 80, worth: 0.2 },
   floor: { hits: hits(2), after: 80 },
 };
 /** Things this close to its middle belong to the base, and ways are found this far around it, in tiles. */
@@ -34,6 +39,8 @@ const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1,
 export type { Spot };
 
 export const hitsLeft = (thing: Thing) => STUFF[thing.kind]?.hits(thing) ?? 0;
+/** How much of a thing still stands, for the bar of the base, after this many hits. */
+export const standing = (thing: Thing, damage: number) => (hitsLeft(thing) - damage) * (STUFF[thing.kind]?.worth ?? 1);
 export const stuffAround = (land: Land, home: Spot) => [...land.things.values()].filter(t => hitsLeft(t) > 0 && Math.hypot(t.x - home.x, t.z - home.z) <= BASE);
 /** Walls and doors stand on the line between two tiles. */
 const onEdge = (thing: Thing) => thingInfo(thing.kind).grid === 'edge';

@@ -15,7 +15,7 @@ import { GARDENS, type Garden } from './puzzle-board';
 /** A puzzle's name, which is saved once it has taught something. Never rename one. */
 export type PuzzlePlace = string;
 
-const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter'];
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'chopping_table'];
 /** The gardens that every world has. */
 const FIRST_THREE: { readonly [id: string]: PuzzlePlace } = { first: 'garden1', pen: 'garden2', glen: 'garden3' };
 

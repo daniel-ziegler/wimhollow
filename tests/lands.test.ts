@@ -15,8 +15,8 @@ const SUMS: Record<LandName, number> = {
   'valley-1': -993111183, 'forest-1': -22391621, 'forest-2': 1886184777, 'forest-3': -797040537, 'forest-4': 1943659495,
   'forest-5': -2101689550, 'forest-6': -1532680866, 'forest-7': 514835898, 'forest-8': -1376090704, 'forest-9': -1542556806,
   'forest-10': -1117914804, 'forest-11': -355717183, 'forest-12': -1741614850, 'forest-13': -818362931, 'forest-14': 124314917,
-  // Nobody's save stands on the meadow, so it may change.
-  'meadow-1': 256311296, 'forest-15': 920195921, 'forest-16': 394701066, 'wide-8': -792906838, 'intro-1': -862137264, 'gear-1': -1965765154, 'gear-2': -946713914, 'wide-1': 1411469803, 'wide-2': -1383838684, 'wide-3': -124317392, 'wide-4': -149533946, 'wide-5': -1527615175, 'wide-6': -1220366636, 'wide-7': 964096777,
+  // Nobody's save stands on the meadow or the yard, so they may change.
+  'meadow-1': 256311296, 'yard-1': -1479434728, 'forest-15': 920195921, 'forest-16': 394701066, 'wide-8': -792906838, 'intro-1': -862137264, 'gear-1': -1965765154, 'gear-2': -946713914, 'wide-1': 1411469803, 'wide-2': -1383838684, 'wide-3': -124317392, 'wide-4': -149533946, 'wide-5': -1527615175, 'wide-6': -1220366636, 'wide-7': 964096777,
 };
 function sumOf({ scenery, tiles, solids = [] }: WorldMap) {
   let sum = 0;

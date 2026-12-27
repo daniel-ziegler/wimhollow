@@ -11,6 +11,9 @@ import { canoe } from './canoe';
 import { chest } from './chest';
 import { combat } from './combat';
 import { crags } from './crags';
+import { chopping } from './chopping';
+import { slicing } from './slicing';
+import { cooking } from './cooking';
 import { crafting } from './crafting';
 import { crow } from './crow';
 import { dash } from './dash';
@@ -19,6 +22,7 @@ import { ending } from './ending';
 import { farming } from './farming';
 import { fireball } from './fireball';
 import { folk } from './folk';
+import { food } from './food';
 import { gathering } from './gathering';
 import { goals } from './goals';
 import { guard } from './guard';
@@ -27,7 +31,6 @@ import { hogs } from './hogs';
 import { hollow } from './hollow';
 import { honey } from './honey';
 import { levels } from './levels';
-import { chopping } from './chopping';
 import { mining } from './mining';
 import { mist } from './mist';
 import { placing } from './placing';
@@ -39,18 +42,20 @@ import { offhands } from './offhands';
 import { ruin } from './ruin';
 import { bow } from './bow';
 import { greatsword } from './greatsword';
+import { spear } from './spear';
 import { tiers } from './tiers';
 import type { FeatureViews, ThingShape } from './scene';
 import { storage } from './storage';
 import { testing } from './testing';
 import { toad } from './toad';
+import { trader } from './trader';
 import { waves } from './waves';
 import { guide } from './companion';
 import { wim } from './wim';
 
-/** Mining and the canoe come last, because whoever mines holds a pickaxe and not their weapon. */
-export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, farming, placing, combat, between, revive, dash, crafting, building, storage, waves, honey, hogs, hollow, regions, ruin, mist, bag, toad, bosses, fireball, elements, bellstilt, crags, ending, goals, wim, guide, folk, guard, healing, levels, testing, buckle, bow, greatsword, tiers, offhands, mining, chopping, canoe };
+/** In this order. Combat sets how people stand, so whatever else holds them comes after it. Mining and the canoe come last, because whoever mines holds a pickaxe and not their weapon. */
+export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, placing, combat, farming, cooking, slicing, between, revive, dash, crafting, building, storage, waves, honey, hogs, hollow, regions, ruin, mist, bag, toad, bosses, fireball, elements, bellstilt, crags, ending, goals, wim, guide, folk, food, guard, healing, levels, testing, buckle, bow, greatsword, spear, tiers, offhands, trader, mining, chopping, canoe };
 /** TypeScript complains here if a kind in rules/things.ts has no shape. */
 export const THING_SHAPES: Record<ThingKind, ThingShape> = {
-  ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...farming.shapes, ...canoe.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...ruin.shapes, ...regions.shapes, ...testing.shapes, ...wim.shapes, ...levels.shapes, ...mining.shapes, ...chopping.shapes,
+  ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...farming.shapes, ...cooking.shapes, ...slicing.shapes, ...canoe.shapes, ...trader.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...ruin.shapes, ...regions.shapes, ...testing.shapes, ...wim.shapes, ...levels.shapes, ...mining.shapes, ...chopping.shapes,
 };

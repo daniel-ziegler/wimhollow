@@ -3,8 +3,10 @@
 import { wimIn, type WimSays } from '../../../rules/features/wim';
 import { fightOf } from '../../fight';
 import { WIM } from '../../view/features/wim';
+import { beatsOf, reading } from '../../beats';
 import { FENCINGS } from '../../fencing';
 import { isOut, OUT_AFTER, sinceLit } from '../../wim';
+import { inNewWords } from '../../wim-lines';
 import { companion } from './companion';
 import type { App, Screen, StartScreen } from './screen';
 import { fillBubble, overWim } from './wim-bubble';
@@ -45,9 +47,14 @@ function beside(app: App): Screen {
   /** Whether you want to hear from it, whether its answer is here, and what you had when you last asked. */
   let showing = false;
   let asked = false, open = false, had = '';
+  /** What it says, one beat at a time, which of them shows, and for how long already. */
+  let says: WimSays = { text: '', needs: [] }, beats: string[] = [], beat = 0, shown = 0;
+  const isLast = () => beat >= beats.length - 1;
+  const show = () => { shown = 0; fillBubble(bubble, { text: beats[beat] ?? '', needs: isLast() ? says.needs : [] }); };
+  const skip = () => { if (isLast()) close(); else { beat++; show(); } };
   bubble.id = 'wim-says'; bubble.className = 'wim-says'; bubble.hidden = true;
   bubble.setAttribute('role', 'status');
-  bubble.addEventListener('click', close);
+  bubble.addEventListener('click', skip);
   document.getElementById('hud')!.append(bubble);
 
   /** Only once it is all the way out of its lantern. */
@@ -57,7 +64,7 @@ function beside(app: App): Screen {
   function close() { asked = open = false; app.pin(bubble, null); }
   const having = () => JSON.stringify([game.bag, [...game.recipes]]);
   const ask = () => { asked = true; had = having(); app.ask('wim', { talk: true }); };
-  const talk = () => { if (open) close(); else ask(); };
+  const talk = () => { if (open) skip(); else ask(); };
   /** A click on it, or on the ground right under it. */
   const click = (x: number, z: number) => {
     const at = spot();
@@ -74,17 +81,20 @@ function beside(app: App): Screen {
     changed() { if (open && having() !== had) ask(); },
     news(news) {
       if (!asked) return;
-      fillBubble(bubble, news as WimSays);
-      open = true;
+      const next = inNewWords(news as WimSays);
+      // The same words again, with something more found, go on where they were.
+      if (!open || next.text !== says.text) { beats = beatsOf(next.text); beat = 0; }
+      says = next; open = true; show();
     },
     key(code) { if (!open || code !== 'Escape') return false; close(); return true; },
-    frame() {
+    frame(_now, elapsedMs) {
       const lit = sinceLit(game), garden = lit > SHOWS.from && lit < SHOWS.to && game.land.map.places ? FENCINGS.find(f => f.garden.lesson)?.garden : undefined;
       const shows = garden !== undefined && !fight.isDown && Math.hypot(garden.x - game.position.x, garden.z - game.position.z) < SHOWS.near;
       if (shows !== showing) { showing = shows; app.look(shows ? { x: garden.x, z: garden.z, wide: 9, deep: 9, pace: 420, opens: true } : null); }
       if (!open) return;
       const at = spot();
       if (!at || away() > LEAVES || fight.isDown) { close(); return; }
+      if (!isLast() && (shown += Math.min(elapsedMs, 100)) > reading(beats[beat]!)) skip();
       overWim(app, bubble, { x: at.x, y: OVER, z: at.z });
     },
     offer() {

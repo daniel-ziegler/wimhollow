@@ -11,7 +11,7 @@ import { hex, LOOK } from '../../pack/look';
 import { explorer, JOINTS, outfitOf } from '../explorer';
 import { Batch } from '../ink';
 import { heightAt } from '../mountain/ground';
-import { ITEM_SHAPES, type Shape } from '../items';
+import { shapeOfItem, type Shape } from '../items';
 import { COLORS } from '../palette';
 import { join, put } from '../shapes';
 import { BellwetherFigure, boulderShape, chunk, lambShape } from './bellwether-figure';
@@ -20,7 +20,10 @@ import { bar, over, type BossFigure } from './boss-figure';
 import { BossLightning, TOWARD } from './boss-lightning';
 import { flat, Marks } from './boss-marks';
 import { coresOf } from './cores';
-import { acrossOf, drivenBy } from './hit-marks';
+import { elementsOf } from '../../elements';
+import { hitLook, hitsOf } from './hit-looks';
+import { drivenBy } from './hit-marks';
+import { acrossOf } from './made-of';
 import type { FeatureView, Scene } from './scene';
 import { button, needle, SeamantisFigure } from './seamantis-figure';
 import { scrap, SilkFigure } from './seamantis-silk';
@@ -169,7 +172,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     figure?.hurt(heavy ? 1.6 : 1, calm.matches ? 0.2 : mine ? 1 : 0.25); const driven = m.far ? way + Math.PI : drivenBy(way + Math.PI, acrossOf(fight.weaponOf(m.by), fight.swings.get(m.by)?.move ?? 0)); shove = { x: Math.sin(driven), z: Math.cos(driven), size: heavy ? 0.45 : 0.28 };
     if (figure instanceof BellwetherFigure) figure.strike(heavy ? 0.5 : 0.25);
     burst(kind === 'seamantis' ? 'petal' : 'dust', x, high, z, heavy ? 10 : 5, 3, 1.1); burst('ember', x, high, z, heavy ? 8 : 4, 3.4, 1);
-    if (!m.far) sparks.throw(x, high, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT);
+    if (hitLook.now === 'star') { if (!m.far) sparks.throw(x, high, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT); }
+    else hitsOf(game).onBoss(fight, m, { x, y: high, z }, way + Math.PI, heavy, elementsOf(game).edges.get(m.by), who);
   };
 
   /** Where its horns are, about. */
@@ -439,7 +443,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         if (t >= 1 || !to) { if (to) { burst('ember', to.x, 0.9, to.z, 12, 2.4, 1.1); sparks.throw(to.x, 0.9, to.z, 0, 12, 0.7, HOT); } parcels.splice(i, 1); continue; }
         const list = thrown.get(p.item) ?? []; thrown.set(p.item, list);
         list.push(matrix(p.from.x + (to.x - p.from.x) * t + p.aside * 0.6 * Math.sin(t * Math.PI), p.from.y + (0.7 - p.from.y) * t + Math.sin(t * Math.PI) * 1.7, p.from.z + (to.z - p.from.z) * t, p.age * 9, 0.75 + 0.35 * Math.sin(t * Math.PI)));
-        if (!tossed.has(p.item)) tossed.set(p.item, ITEM_SHAPES[p.item]());
+        if (!tossed.has(p.item)) tossed.set(p.item, shapeOfItem(p.item));
       }
       for (const [item, shape] of tossed) for (const part of ['solid', 'glow'] as const) { const made = shape[part]; if (made) place(`${item} ${part}`, () => made, thrown.get(item) ?? [], part === 'glow'); }
       const inAir: THREE.Matrix4[] = [];

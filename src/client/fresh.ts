@@ -1,31 +1,52 @@
-// The "New" list of the one page for all combat work (/?test=feel): what changed, and what to wear and whom to meet to try it.
+// What is new on the one page for all combat work (/?test=feel), and what to wear and whom to meet to try it. The line at the top of that page (ui/newer.ts) offers these.
 // Each line is a link too: /?test=spear opens the page with it chosen. Add a line here instead of making a page of your own (docs/guide/test-links.md).
 import type { FeelFoes } from '../rules/features/feel-try';
 
-/** Who stands beside you: two who are hurt again and again, or one who fights. */
-export type AllyKind = 'hurt' | 'fights';
 export interface Fresh {
   /** Also the id for answers and comments about it (docs/notes.md). */
   id: string; name: string;
   /** What to do and to look at, in a sentence or two. PRESS becomes "Right click", or on a phone "Press the round off-hand button". */
   line: string;
   /** Main hand, off-hand, pendant and boots, then patches, as "Copy this setup" writes them. */
-  feel: string; fight: FeelFoes; ally?: AllyKind;
+  feel: string; fight: FeelFoes; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
   /** Opens the patchwork too. */
   sews?: true;
-  /** Not in the list any more, because it was answered or was never new. Its link goes on working. */
+  /** Not offered any more, because it was answered or was never new. Its link goes on working. */
   old?: true;
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
-  { id: 'storm', name: 'Storm Staff overhead spin', line: 'Hold left click: a slice, a slash forward, an overhead spin that hits twice, and that runs into the big last hit.', feel: 'storm_staff,-,-,leather_boots', fight: 'imps' },
+  { id: 'storm', name: 'Storm Staff twirl', line: 'Hold left click: a slice, a slash forward, one overhead twirl that hits with both ends, and that winds up into the big last hit.', feel: 'storm_staff,-,-,leather_boots', fight: 'still' },
+  { id: 'smash', name: 'Silver Greatsword smash wind-up', line: 'Keep attacking and watch the fourth hit. The sword goes over the shoulder and far down behind the back before it comes down.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },
+  { id: 'reacts', name: 'Enemy settings', line: 'Hit the enemies, and change how they respond on the right, under Enemy settings.', feel: 'moonsliver,-,-,leather_boots', fight: 'apart' },
+  { id: 'wind', name: 'Wind of swings and slams', line: 'Pick a wind at the top right, then hold left click for the whole combo. Its last hit sends out the ring.', feel: 'bellringer,-,-,leather_boots', fight: 'still' },
+  { id: 'spear', name: 'Faster spear dash', line: 'PRESS and hold, aim near an enemy, let go. The dash bends to it and ends with the first of three quick stabs.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
+  { id: 'fire', name: 'Burning weapons', line: 'Stand still, walk, attack, and PRESS to spin. The flames stay on the blade, and a swing leaves its fire in the air. Try other weapons too.', feel: 'frostfang,-,fire_pendant,leather_boots', fight: 'still' },
+  { id: 'side-slashes', name: 'Silver Greatsword side slashes', line: 'Keep attacking. The first two hits sweep low through the enemy and curl up at the end.', feel: 'frostfang,-,-,leather_boots', fight: 'still', old: true },
+  { id: 'patch-list', name: 'Patchwork list', line: 'Patches in use stay in the list, gray, with how many are free. In a small window, the bag, patchwork, recipes and workbench now use all the room.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle,answer.firefly', fight: 'still', sews: true },
+  { id: 'pull', name: 'Swings pull you along', line: 'Attack with no dash before the swing: the weapon pulls you as it comes around. Then try the other weapons.', feel: 'frostfang,-,-,leather_boots', fight: 'imps', old: true },
+  { id: 'efficacy', name: 'Efficacy patches', line: 'Attack and watch the damage. On the right, under Patches, turn the Sun Button and the Sunflower on and off.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,answer.firefly,sun_button,sunflower', fight: 'still' },
+  { id: 'bow', name: 'Bow release', line: 'Hold left click: two quick shots, then a long draw. Watch the bow arm as you let go, and the arrows all the way.', feel: 'willow_bow,-,-,leather_boots', fight: 'apart' },
+  { id: 'hits', name: 'Hit effects', line: 'Pick a hit effect on the right, under Enemy settings, and hit the enemies. It is made from your weapon and its pendant, so change both.', feel: 'moonsliver,-,-,leather_boots', fight: 'still' },
+  { id: 'buckle', name: 'Buckle: sword and knives', line: 'Finish a combo: three free knives fly out and stick. PRESS to throw a knife: your sword also cuts where it hits.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle', fight: 'imps' },
+  { id: 'twirl', name: 'Silver Greatsword spin', line: 'PRESS to spin. Walk through them while you turn.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },
+  { id: 'lightning', name: 'Lightning jumps', line: 'Hit one enemy. The lightning jumps on to the others.', feel: 'moonsliver,-,lightning_pendant,leather_boots', fight: 'apart' },
   { id: 'bloom', name: 'Bloom Staff beam', line: 'Point at a friend and press once to heal. Press again to stop.', feel: 'bloom_staff,-,-,leather_boots', fight: 'still', ally: 'hurt' },
-  { id: 'greatsword', name: 'Silver Greatsword smash', line: 'Keep attacking for the whole combo. The smash is now the last hit.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },
-  { id: 'spear', name: 'Two-handed spear', line: 'PRESS and hold to charge a dash with up to three stabs. Let go early for a shorter one.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
   { id: 'wand', name: 'Silver Wand', line: 'Hold left click for both waves. They hurt enemies and heal friends.', feel: 'cloud_staff,silver_knives,-,leather_boots', fight: 'imps', ally: 'hurt' },
   { id: 'numbers', name: 'Damage numbers', line: 'Orange for fire, blue for lightning, green for life. Change the pendant to see each.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots', fight: 'still' },
-  { id: 'knives', name: 'Throwing knives', line: 'PRESS to throw a knife. It sticks in the enemy until the enemy dies.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'imps' },
+  { id: 'knives', name: 'Throwing knives', line: 'PRESS to throw a knife. It sticks in the enemy, and comes back after 8 seconds or when the enemy dies.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'imps' },
   { id: 'offhands', name: 'Off-hands', line: 'PRESS to use your off-hand.', feel: 'moonsliver,acorn_shield,-,leather_boots', fight: 'imps', old: true },
   { id: 'wartlock', name: 'The Wartlock', line: 'Fight the boss with any gear.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'wartlock', old: true },
   { id: 'patchwork', name: 'Patchwork', line: 'Sew it yourself. Your gear and all patches are in the bag.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle', fight: 'still', sews: true, old: true },
 ];
+
+let puts: ((entry: Fresh) => void) | null = null;
+/** For the page itself: how it puts an entry's gear on and brings its enemies and friends. */
+export const onTryFresh = (put: (entry: Fresh) => void) => { puts = put; };
+/** Puts on an entry's gear, with its enemies and friends, and says what to do. False where there is no such entry, or not this page. */
+export function tryFresh(id: string): boolean {
+  const entry = FRESH.find(f => f.id === id);
+  if (!entry || !puts) return false;
+  puts(entry);
+  return true;
+}

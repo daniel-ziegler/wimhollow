@@ -38,7 +38,7 @@ export class Situation {
   /** They only stand there and take it, for looking at your own blows. */
   private still = false;
   /** How much further apart than usual they begin. */
-  private readonly space: number;
+  private space: number;
   /** Names in the address that the game doesn't know. */
   readonly unknown: string[] = [];
 
@@ -118,8 +118,8 @@ export class Situation {
   }
 
   /** Others from now on. still: they stand there, never hit back and never fall. */
-  meet(kinds: readonly ImpKind[], still: boolean, boss = false) {
-    this.kinds.splice(0, Infinity, ...kinds); this.still = still; this.boss = boss;
+  meet(kinds: readonly ImpKind[], still: boolean, boss = false, space = 1) {
+    this.kinds.splice(0, Infinity, ...kinds); this.still = still; this.boss = boss; this.space = space;
     this.fight();
   }
 
@@ -128,21 +128,36 @@ export class Situation {
   /** Everyone comes anew, up the screen from you. */
   fight() {
     const { adventure, player } = this;
-    if (!this.fights) return;
     for (const foe of this.foes) if (foe) removeImp(adventure, foe);
+    this.foes = [];
     endToad(adventure);
+    if (!this.fights) return;
     this.clearAt = null; this.down = false;
     const { health, most } = healthOf(adventure, player);
     if (health < most) heal(adventure, player, most - health);
-    const { x, z } = player, grudges = grudgesOf(adventure), { kinds } = this;
+    const { x, z } = player, { kinds } = this;
     this.mow();
     this.foes = kinds.map((kind, i) => {
       const way = -2.356 + (i - (kinds.length - 1) / 2) * Math.min(0.42, 5 / kinds.length) * this.space, far = this.still ? 2.2 + (i % 2) * 1.2 : 4.8 + (i % 2);
-      const foe = spawnFoe(adventure, kind, x + Math.sin(way) * far, z + Math.cos(way) * far);
-      if (foe && this.still) foe.hp = STANDS; else if (foe) { foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudges.add(player, foe.id, 1); }
-      return foe;
+      return this.come(kind, x + Math.sin(way) * far, z + Math.cos(way) * far);
     });
     if (this.boss) wakeToad(adventure, { x: x - 4, z: z - 4 }, true);
+  }
+
+  private come(kind: ImpKind, x: number, z: number) {
+    const { adventure, player } = this, foe = spawnFoe(adventure, kind, x, z);
+    if (foe && this.still) { foe.hp = STANDS; foe.rests = true; } else if (foe) { foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudgesOf(adventure).add(player, foe.id, 1); }
+    return foe;
+  }
+
+  /** One more, while the others go on. */
+  add(kind: ImpKind) {
+    if (this.kinds.length >= MOST) return;
+    const { x, z } = this.player, i = this.kinds.length, way = -2.356 + (i % 2 ? 1 : -1) * Math.ceil((i % 9) / 2) * 0.5, far = (this.still ? 3 : 4.8) + Math.floor(i / 9) * 1.1;
+    if (!this.fights) this.mow();
+    this.kinds.push(kind);
+    // While everyone is down, it comes with the others.
+    if (this.clearAt === null || i === 0) { this.clearAt = null; this.foes.push(this.come(kind, x + Math.sin(way) * far, z + Math.cos(way) * far)); }
   }
 
   /** It walks back to its spot after a blow, and is whole again as soon as you let it be. */

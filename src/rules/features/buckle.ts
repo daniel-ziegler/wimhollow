@@ -1,4 +1,4 @@
-// The Buckle joins two of main hand, off-hand and boots on the board. Each of them then ends with a small move of the other. Only in worlds with gear.
+// The Buckle joins two of main hand, off-hand and boots on the board. Finishing a move with one of them uses the other for free, where the first one hit. Only in worlds with gear.
 // Nothing here sets off another borrowed move, because these hits don't count as blows.
 import { STEP_MS, WALK_SPEED } from '../config';
 import type { Adventure, Note } from '../adventure';
@@ -33,7 +33,7 @@ export const LENT = {
     harvest_sickle: { damage: 5, reach: 2, arc: Math.PI, push: 1.6, stagger: 4 },
     willow_bow: { damage: 6, reach: 4, arc: 0.3, push: 1.4, stagger: 4 },
     acorn_shield: { damage: 6, reach: 1.8, arc: 1.2, push: 8, stagger: 6, daze: 500 },
-    silver_knives: { damage: 8, reach: 4, arc: 0.3, push: 1, stagger: 4 },
+    silver_knives: { damage: 4, reach: 4, arc: 0.3, push: 1, stagger: 4 },
   } as { readonly [I in ItemId]?: Hit },
   /** For the person and for the friend within `near` who needs it most. */
   heals: { bloom_staff: 4, cloud_staff: 5, harvest_sickle: 2 } as { readonly [I in ItemId]?: number }, near: 7,
@@ -88,13 +88,13 @@ function lend(adventure: Adventure, player: Player, piece: SlotBuild, to: WearSl
   for (const who of found) {
     const way = Math.atan2(who.x - at.x, who.z - at.z);
     // Before the blow, which could throw it out of reach.
-    if (hit.daze) stun(adventure, who, hit.daze);
+    if (hit.daze) stun(adventure, who, hit.daze * piece.efficacy);
     zap(adventure, player, who, way, { damage, stagger: hit.stagger, push: hit.push });
   }
-  if (element && found.length) add(adventure, player, element, found, damage);
+  if (element && found.length) add(adventure, player, element, found, damage, piece.efficacy);
 }
 
-/** The piece in this slot has just ended its own move. at: where, which is the person themselves unless it is a light. */
+/** The piece in this slot has just ended its own move. at: where, which is the person themselves unless it is a light, or the enemy that a thrown knife hit. */
 export function borrow(adventure: Adventure, player: Player, slot: WearSlot, at: { x: number; z: number }, dir: number) {
   if (!adventure.gear || isDown(adventure, player)) return;
   const { buckled, slots } = buildOf(adventure, player);

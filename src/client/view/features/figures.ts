@@ -46,7 +46,7 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
 };
 
 /** Whether this enemy can come up at all. A test link names those that do, unless it shows a page where people choose them. */
-const comes = (kind: string) => !APART || query.has('show') || (query.get('foes') ?? '').split(',').some(part => part.split('*')[0]!.trim() === kind);
+const comes = (kind: string) => !APART || (query.has('show') && query.get('show') !== 'craft') || (query.get('foes') ?? '').split(',').some(part => part.split('*')[0]!.trim() === kind);
 /** One of each creature, to make its shapes before anyone meets it. */
 export const CREATURES: readonly (() => { readonly group: THREE.Group })[] = [
   ...Object.entries(FIGURES).filter(([kind]) => comes(kind)).map(([, f]) => () => { const figure = f.make(); fuse(figure.group); return figure; }),

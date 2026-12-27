@@ -3,13 +3,14 @@
 import { ANSWERS_PATH, isMine, MINE, type Followed, type MyNotes, type NoteState } from '../../rules/notes';
 import { query, TEST } from '../address';
 import { fetchPage, reloadAndReturn } from '../still';
-import { side } from './features/screen';
 import { kept } from './pane';
+import { openSection, sidesOn } from './sides';
 
 const TICK_MS = 5000, OFTEN_MS = 20_000, SELDOM_MS = 60_000, STAYS_MS = 4 * 24 * 3600_000, REMEMBERS = 60;
 const SECRET = 'notes-mine', DONE = 'notes-done', BACK = 'notes-back', TOLD = 'notes-told', SMALL = 'notes-small', TRIES = 'trying-note';
 const SAYS: Record<NoteState, string> = { sent: 'Sent', seen: 'Seen by Claude', working: 'Working on it', ready: 'Ready to test', answered: 'Answered' };
 
+const SMALL_SCREEN = matchMedia('(max-width: 740px), (max-height: 500px)');
 let secret = '';
 /** This browser's own secret, which shows what became of its comments and nobody else's. */
 export function mine(): string {
@@ -39,14 +40,14 @@ export class Comments {
   /** The comment whose change this page was loaded for. */
   private readonly trying = Number(sessionStorage.getItem(TRIES)) || 0;
 
-  constructor(private readonly o: Answers) {
+  constructor(into: HTMLElement, private readonly o: Answers) {
     const { box, title, fold, looked, list } = this, head = document.createElement('header');
     sessionStorage.removeItem(TRIES);
     if (this.trying) this.small = false;
     box.id = 'comments'; box.hidden = true; box.setAttribute('aria-label', 'Your comments');
     fold.type = 'button'; fold.addEventListener('click', () => { fold.blur(); this.small = !this.small; kept.write(SMALL, this.small); this.show(); });
     list.className = 'list'; looked.className = 'looked';
-    head.append(title, fold); box.append(head, list, looked); side().append(box);
+    head.append(title, fold); box.append(head, list, looked); into.append(box);
     for (const type of ['pointerdown', 'wheel'] as const) box.addEventListener(type, e => e.stopPropagation());
     window.setInterval(() => { if (!document.hidden && performance.now() - this.asked > (this.shown().length ? OFTEN_MS : SELDOM_MS)) void this.ask(); }, TICK_MS);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) void this.ask(); });
@@ -66,12 +67,14 @@ export class Comments {
     const done = kept.read<number[]>(DONE) ?? [], first = (n: Followed) => (n.id === this.trying ? 0 : n.state === 'ready' ? 1 : n.state === 'answered' ? 2 : 3);
     return this.all.filter(n => !done.includes(n.id) && (n.state === 'ready' || n.state === 'answered' || Date.now() - n.came < STAYS_MS)).sort((a, b) => first(a) - first(b) || b.id - a.id);
   }
+  /** Those that a version made then answers, and this page doesn't. */
+  readyIn(made: number) { return this.shown().filter(n => n.state === 'ready' && n.made > __MADE__ && n.made <= made).map(n => short(n.text)); }
   private async ask() {
     // Whoever never wrote one and tries nothing needs no answer.
     if (!TRYING && !kept.read(BACK)) return;
     this.asked = performance.now();
     try {
-      const answer = await fetch(`${ANSWERS_PATH}?testing=${encodeURIComponent(TRYING)}`, { headers: { [MINE]: mine() }, cache: 'no-store' });
+      const answer = await fetch(`${ANSWERS_PATH}?testing=${encodeURIComponent(TRYING && `${TRYING.slice(0, 30)} ${__BUILD__.slice(0, 7)}`)}`, { headers: { [MINE]: mine() }, cache: 'no-store' });
       if (!answer.ok) return;
       const { looked, notes } = await answer.json() as MyNotes;
       this.lookedAt = looked; this.all = notes;
@@ -80,6 +83,7 @@ export class Comments {
     this.show();
     if (!news.length) return;
     kept.write(TOLD, [...told, ...news.map(n => `${n.id} ${n.state} ${n.made}`)].slice(-REMEMBERS));
+    if (sidesOn() && !SMALL_SCREEN.matches) openSection('comments');
     this.o.say(`${SAYS[news[0]!.state]}: “${short(news[0]!.text)}”`);
     this.box.classList.remove('news'); void this.box.offsetWidth; this.box.classList.add('news');
   }
@@ -103,9 +107,9 @@ export class Comments {
     row.append(state, text);
     if (n.answer) { const answer = document.createElement('p'); answer.textContent = `Claude: ${n.answer}`; row.append(answer); }
     // This page may be older than the change.
-    if (n.state === 'ready' && __MADE__ < n.made) { const b = press('Load it and test', () => void this.load(n, b)); }
+    if (n.state === 'ready' && __MADE__ < n.made) { const b = press('Load it', () => void this.load(n, b)); }
     else if (n.state === 'ready') {
-      if (n.id === this.trying) state.textContent = 'You have it now. How does it feel?';
+      state.textContent = 'It’s in. How does it feel?';
       press('Feels good', () => void this.good(n)); press('Needs work', () => this.o.work(n));
     } else if (n.state === 'answered') { press('OK', () => this.done(n.id)); press('Reply', () => this.o.work(n)); }
     if (buttons.childElementCount) row.append(buttons);

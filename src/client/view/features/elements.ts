@@ -32,8 +32,6 @@ const CALM = { fire: 720, big: 1300 } as const;
 /** Far under the ground, where the first of each effect is made ready. */
 const BELOW = -40;
 
-const EYE = new THREE.Vector3();
-
 class ElementScene implements Scene {
   readonly group = new THREE.Group();
   readonly early = true;
@@ -193,7 +191,7 @@ class ElementScene implements Scene {
     for (const id of this.blades.keys()) if (!game.people.has(id)) this.drop(id);
     for (const { who, weapon, move, from, fromBlade } of elements.cuts) { const e = elements.edges.get(who); if (e) { this.bladeOf(who).trails.begin(e, weapon, move, from, fromBlade); this.use(e, 900); } }
     elements.cuts = [];
-    for (const [id, blade] of this.blades) if (!elements.edges.has(id)) blade.coat.group.visible = false;
+    for (const [id, blade] of this.blades) if (!elements.edges.has(id)) blade.coat.frame(null, now, id, { x: 0, z: 0 }, 0, 0);
     for (const [id, e] of elements.edges) {
       const person = game.people.get(id); if (!person) continue;
       this.edge(person, e, now, ms, seconds);
@@ -205,11 +203,11 @@ class ElementScene implements Scene {
     return b;
   }
   private edge(person: Person, e: Element, now: number, ms: number, seconds: number) {
-    const blade = this.bladeOf(person.id), busy = this.fight.busy(person.id, now), { shown, pose } = person, held = pose?.blade && person.drawn > 0.9 ? pose : null;
+    const blade = this.bladeOf(person.id), busy = this.fight.busy(person.id, now), { shown, pose } = person, stopped = this.fight.frozen && person.id === this.game.you;
     blade.roused += (Number(busy) - blade.roused) * (1 - Math.exp(-seconds * (busy ? 32 : 5)));
-    const stopped = this.fight.frozen && person.id === this.game.you, on = blade.coat.frame(held ? e : null, now, shown, held ?? {}, EYE.set(0, 0, -1).applyQuaternion(FACING), blade.roused);
+    const on = blade.coat.frame(e, now, person.id, shown, blade.roused, stopped ? 0 : ms);
     if (pose?.blade) pose.blade = { ...pose.blade, glow: Coat.glow(e) * (0.1 + 0.9 * blade.roused), light: Coat.light(e) };
-    if (on && blade.roused > 0.05) this.use(e, 0).gleam(on, 0.4 * blade.roused);
+    if (on) { const power = Math.max(0.4 * blade.roused, 0.8 * on.wake); if (power > 0.02) this.use(e, 0).gleam(on, power); }
     for (const { power, ...at } of blade.trails.frame(stopped ? 0 : ms, now, shown, pose?.turn ?? shown.facing)) this.use(e, 0).gleam(at, power);
   }
 }
