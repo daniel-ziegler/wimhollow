@@ -15,7 +15,7 @@ const WAYS: Record<Way, { name: string; says: string }> = {
 const QUICK = 'Gold is perfect. Good hits in a row get faster and stronger.', WRONG = ' A wrong spot throws the pickaxe back and chips the ore.';
 const COUNTS = [['stone', 'Stone'], ['amber', 'Amber'], ['dawnsilver', 'Silver'], ['rare', 'Rare'], ['epic', 'Extremely rare']] as const;
 
-interface Calls { way(way: Way): void; pick(pick: PickName): void; luck(luck: Luck): void; next(rarity: Rarity | null): void; tires(on: boolean): void; sharpen(): void; sound(on: boolean): void; wake(): void }
+interface Calls { way(way: Way): void; pick(pick: PickName): void; luck(luck: Luck): void; /** From 0 for none to 1 for all the way. */ snap(share: number): void; next(rarity: Rarity | null): void; tires(on: boolean): void; sharpen(): void; sound(on: boolean): void; wake(): void }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
 export class Panel {
@@ -23,7 +23,7 @@ export class Panel {
   private readonly mines: Record<Way, { count: number; label: HTMLElement }>;
   private readonly tabs = new Map<Way, HTMLButtonElement>();
   private readonly says = el('p', 'says'); private readonly quick = el('p', 'quick');
-  private readonly found = el('p', 'found');
+  private readonly found = el('p', 'found'); private readonly snap = el('div', 'choice snap');
   private way: Way = 'timing'; private readonly sharpen = el('button', 'sharpen', 'Sharpen'); private readonly picks: HTMLElement[]; private readonly next: HTMLElement[]; private readonly chances = { rare: el('small'), epic: el('small') }; private readonly dim = el('div', 'dim'); private readonly drops = el('div', 'drops'); private lost = { from: 1, at: -1e9 }; private left = 1; private readonly breath = el('div', 'breath'); private told = 0; private readonly struck = el('p', 'struck'); private struckAt = 0;
 
   constructor(private readonly calls: Calls) {
@@ -47,7 +47,12 @@ export class Panel {
     this.sharpen.type = 'button'; this.sharpen.id = 'sharpen'; this.sharpen.addEventListener('click', () => { calls.sharpen(); this.sharpen.blur(); });
     pick.lastElementChild!.append(this.sharpen);
     this.drops.append(el('i'), el('i'), el('i'));
-    foot.append(pick, next, luck, tires, sound);
+    // Only the ring that follows the mouse snaps.
+    const slide = el('input'), says = el('output'), told = () => { const n = Number(slide.value); says.textContent = n === 0 ? 'Off' : n === 100 ? 'Full' : `${n}%`; calls.snap(n / 100); };
+    this.snap.append(el('span', '', 'Snapping'), el('div')); this.snap.lastElementChild!.append(slide, says);
+    slide.type = 'range'; slide.id = 'mining-snap'; slide.min = '0'; slide.max = '100'; slide.step = '5'; slide.value = '50'; slide.setAttribute('aria-label', 'Snapping');
+    slide.addEventListener('input', told); slide.addEventListener('change', () => slide.blur()); told();
+    foot.append(this.snap, pick, next, luck, tires, sound);
     for (const [id, name] of COUNTS) { const row = el('span', id), value = el('b', '', '0'); row.append(value, name); if (id === 'rare' || id === 'epic') row.append(this.chances[id]); row.hidden = id !== 'stone' && id !== 'rare' && id !== 'epic'; bag.append(row); this.has.set(id, { count: 0, value, row }); }
     this.found.setAttribute('role', 'status');
     const head = el('div', 'head'); head.append(top, this.says, this.quick);
@@ -64,6 +69,7 @@ export class Panel {
     this.way = way;
     for (const [w, b] of this.tabs) b.setAttribute('aria-pressed', String(w === way));
     this.says.textContent = WAYS[way].says; this.quick.textContent = way === 'timing' ? QUICK : QUICK + WRONG; this.quick.hidden = this.mines[way].count > 3;
+    this.snap.hidden = way !== 'mouse';
     this.calls.way(way);
   }
   /** took: how long the rock took, in milliseconds. */

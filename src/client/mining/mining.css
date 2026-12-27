@@ -24,6 +24,10 @@
 #mining .choice { background: #1d1830d9; border-radius: 17px; padding: 6px 5px 5px; display: grid; gap: 3px; }
 #mining .choice > span { font-size: 13px; padding: 0 8px; }
 #mining .choice > div { display: flex; gap: 3px; }
+#mining .choice[hidden] { display: none; }
+#mining .snap > div { align-items: center; gap: 8px; padding: 0 10px; min-height: 44px; }
+#mining .snap input { pointer-events: auto; width: 150px; height: 44px; margin: 0; accent-color: #ffd25e; cursor: pointer; }
+#mining .snap output { min-width: 38px; font-weight: 700; }
 #mining .choice button { min-width: 44px; padding: 0 12px; }
 #mining .sound { padding: 0 14px; }
 #mining .found { position: absolute; transform: translate(-50%, -60%) scale(.8); opacity: 0; font-weight: 700; font-size: 17px; white-space: nowrap; background: #1d1830e0; color: #fff8e4; border-radius: 12px; padding: 5px 12px; transition: opacity .25s, transform .25s; }

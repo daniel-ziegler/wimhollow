@@ -142,6 +142,8 @@ export class Mining {
   /** The button or key that is down: since when, whether the pickaxe is going up, and how long that takes. */
   private press: { at: number; started: boolean; sweet: number } | null = null;
   private touched = -1e9; private kick = { x: 0, z: 0, at: -1e9 }; private slow = -1e9; private strikes = 0; private picked = { step: 0, at: -1e9 };
+  /** How much the ring on the mouse snaps to the glint, from 0 to 1, and how far it is pulled right now. */
+  private snap = 0.5; private readonly pull = new THREE.Vector3();
   private started = false; private isDown = false; private keyed = false; private cleared = false; private mouse: { x: number; y: number } | null = null; private readonly keys = new Set<string>(); private now = 0;
 
   constructor(private readonly game: Game, private readonly view: View, private readonly canvas: HTMLCanvasElement, /** Takes the tall plants off the ground there. */ private readonly clear: (x: number, z: number) => void) {
@@ -159,7 +161,7 @@ export class Mining {
     view.things.group.add(this.group); view.prepare(this.group);
     this.panel = new Panel({
       way: way => { this.way = way; this.sounds.strain(null); for (const r of this.rocks) { r.glint = null; r.from = null; } this.streak = 0; this.press = null; },
-      pick: pick => { this.pick = pick; this.tellOdds(); }, luck: luck => { this.luck = luck; this.tellOdds(); }, next: rarity => { this.wanted = rarity; }, sharpen: () => { this.wear[this.pick] = 0; this.panel.wear(this.pick, 0); this.sounds.wake(); this.sounds.sharpen(); }, tires: on => { this.tires = on; this.stamina = 1; this.winded = -1e9; }, sound: on => { this.sounds.on = on; if (!on) this.sounds.strain(null); }, wake: () => this.sounds.wake(),
+      pick: pick => { this.pick = pick; this.tellOdds(); }, snap: share => { this.snap = share; }, luck: luck => { this.luck = luck; this.tellOdds(); }, next: rarity => { this.wanted = rarity; }, sharpen: () => { this.wear[this.pick] = 0; this.panel.wear(this.pick, 0); this.sounds.wake(); this.sounds.sharpen(); }, tires: on => { this.tires = on; this.stamina = 1; this.winded = -1e9; }, sound: on => { this.sounds.on = on; if (!on) this.sounds.strain(null); }, wake: () => this.sounds.wake(),
     });
     this.tellOdds();
     this.listen(canvas);
@@ -249,8 +251,17 @@ export class Mining {
     if (this.way === 'timing') return glint && { point: this.world(rock, glint.corner), on: true };
     const hit = this.mouse && this.under(this.mouse.x, this.mouse.y), mine = hit?.rock === rock ? hit.point : null;
     if (this.keyed && !mine) return glint && { point: this.world(rock, glint.corner), on: true };
-    const on = !!this.mouse && this.onGlint(rock, this.pointed(this.mouse));
+    const on = !!this.mouse && this.onGlint(rock, this.way === 'mouse' ? this.drawn(rock) : this.pointed(this.mouse));
     return on ? { point: this.world(rock, glint!.corner), on } : mine && { point: mine, on };
+  }
+  /** Where the ring on the mouse goes: toward the glint, the more the closer it is. With full snapping it goes all the way as soon as people point at the rock. */
+  private drawn(rock: Rock): THREE.Vector3 {
+    const at = this.pointed(this.mouse!);
+    if (!rock.glint || this.snap === 0) return at;
+    const to = this.world(rock, rock.glint.corner), off = at.clone().sub(to); off.addScaledVector(TO_CAMERA, -off.dot(TO_CAMERA));
+    const far = off.length(), reach = this.under(this.mouse!.x, this.mouse!.y)?.rock === rock ? 0.5 + 1.3 * this.snap : 0.5;
+    if (far >= reach || far < 1e-4) return at;
+    return to.addScaledVector(off, this.snap === 1 ? 0 : (far / reach) ** (this.snap / (1 - this.snap)));
   }
   /** A point of the ground that lies under this one of the screen. Only good for comparing on the screen, with `apart`. */
   private pointed(at: { x: number; y: number }) { const g = this.view.ground(at.x, at.y); return new THREE.Vector3(g.x, 0, g.z); }
@@ -456,7 +467,7 @@ export class Mining {
     for (const rock of this.rocks) this.tend(rock, seconds);
     this.drawRocks();
     this.drawFlying(seconds * tempo); this.drawDrops(seconds * tempo, me.shown);
-    this.drawMarks();
+    this.drawMarks(seconds);
     this.bits.frame(seconds * tempo); this.sparks.frame(seconds * tempo);
     const kicked = now - this.kick.at, push = kicked < 400 ? 1.25 * clamp((kicked + 10) / 36) * Math.exp(-kicked / 62) * Math.cos(kicked / 40) : 0;
     this.view.nudge.x = this.kick.x * push; this.view.nudge.z = this.kick.z * push;
@@ -622,7 +633,7 @@ export class Mining {
     this.sounds.pick(this.picked.step, item !== 'stone'); this.panel.got(item);
   }
   /** The glint, the rings and the flash of a good blow. */
-  private drawMarks() {
+  private drawMarks(seconds: number) {
     const { now, press } = this, rock = this.here();
     this.rocks.forEach((r, i) => {
       const marks = this.glints[i]!, [inkStar, star, halo] = marks, shows = r.broke === null && r.glint && now > r.glint.at && !(this.blow?.rock === r);
@@ -638,11 +649,13 @@ export class Mining {
     const led = charging !== null && this.way === 'mouse' && !!this.mouse && !(this.keyed && this.under(this.mouse.x, this.mouse.y)?.rock !== rock);
     for (const m of [...this.band, ...this.closing]) m.visible = charging !== null;
     for (const m of this.dot) m.visible = led;
+    // It glides there instead of jumping.
+    if (led) this.pull.lerp(this.drawn(rock!).sub(this.pointed(this.mouse!)), 1 - Math.exp(-seconds * 28)); else this.pull.set(0, 0, 0);
     this.canvas.style.cursor = led ? 'none' : '';
     if (charging !== null && rock) {
       const at = this.world(rock, rock.glint!.corner).addScaledVector(TO_CAMERA, 0.5), { right, perfect } = this.timeFor(rock), late = charging > right, inside = Math.abs(charging) <= right, best = Math.abs(charging) <= perfect, on = !!this.aim(rock)?.on, size = Math.max(0.03, MID - charging * PACE), seen = (on ? 1 : 0.4) * clamp((now - press!.at) / 90);
       const [under, band, middle] = this.band as unknown as [THREE.Mesh, THREE.Mesh, THREE.Mesh], [dark, light] = this.closing as unknown as [THREE.Mesh, THREE.Mesh], paint = (m: THREE.Mesh, color: number, opacity: number) => { const to = m.material as THREE.MeshBasicMaterial; to.color.set(color); to.opacity = opacity; };
-      const lead = led ? this.pointed(this.mouse!).addScaledVector(TO_CAMERA, 0.5) : at, bright = led ? clamp((now - press!.at) / 90) : seen;
+      const lead = led ? this.pointed(this.mouse!).add(this.pull).addScaledVector(TO_CAMERA, 0.5) : at, bright = led ? clamp((now - press!.at) / 90) : seen;
       for (const m of this.band) m.position.copy(at);
       for (const m of [...this.closing, ...this.dot]) m.position.copy(lead);
       paint(under, 0x2b2440, 0.75 * seen); paint(band, late ? 0x8f6f86 : inside ? CREAM : 0xb9a9d6, (inside ? 0.85 : 0.6) * seen); paint(middle, late ? 0xa88874 : GOLD, seen);
