@@ -21,7 +21,7 @@ export const abilityOf = (item: ItemId) => `${ABILITY[item] ?? 'Swing'}${matchMe
 /** One thing to know. sort: what is compared before and after. word: comes after the value. */
 export interface Fact { sort: string; value: string; word: string; /** It isn't as the piece is by itself. */ changed: boolean; /** What it is by itself, if it can be compared, and whether it got worse. */ was?: string; worse?: boolean }
 const tenth = (n: number) => Math.round(n * 10) / 10;
-const signed = (n: number) => `${n > 0 ? '+' : '−'}${part(Math.abs(n))}`;
+export const signed = (n: number) => `${n > 0 ? '+' : '−'}${part(Math.abs(n))}`;
 
 function factsOf(piece: SlotBuild): Fact[] {
   const n = numbersOf(piece), was = numbersOf(plain(piece.item)), { quicker, grudge } = piece, facts: Fact[] = [], of = (all: readonly number[] = []) => all.join(', ');
@@ -63,7 +63,7 @@ function lentText(other: SlotBuild, to: WearSlot, onto: ItemId): string {
 }
 const soonerText = (item: ItemId, much: number) => seconds(Math.min(MOMENT.sooner * much, (aloneWait(item) ?? Infinity) / 2));
 /** What a triggered patch gives this piece. What triggers it is never said, because its green arrow shows that. named: with the piece's name, for where that isn't there already. */
-function triggered({ does, much = 1 }: Added, item: ItemId, both: string, named = false): string {
+export function triggered({ does, much = 1 }: Pick<Added, 'does' | 'much'>, item: ItemId, both: string, named = false): string {
   const gives = pieceOf(does)!.sewn, what = gives && 'moment' in gives ? gives.moment : null, name = named ? ` ${ITEMS[item].name}` : '', next = `next${name} ${isWeapon(item) ? 'Combo' : 'use'}`;
   return what === 'sooner' ? item === 'silver_knives' ? `one extra${name} throw, once some knives are gone. That knife doesn’t stick` : `${named ? `${ITEMS[item].name} ready` : 'ready'} ${soonerText(item, much)} sooner` : what === 'mends' ? `${isWeapon(item) ? `next${name} hit` : next} also heals you and friends within ${BALM.reach} tiles for ${tenth(BALM.heals * much)}` : `+${part((MOMENT.stronger - 1) * much)} ${both} with the ${next}`;
 }
@@ -74,11 +74,11 @@ function briefElement({ item, efficacy }: SlotBuild, element: Element): string |
   if (element === 'lightning') return `: jumps to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} damage, last hit +${tenth(LAST.lightning * efficacy)} and stuns`;
   return `: heals you for ${part(LIFE.steal.part)} of its damage`;
 }
-const NAMES: Readonly<Record<string, string>> = { damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', efficacy: 'Efficacy', grudge: 'Grudge', steals: 'Life Steal', crits: 'Critical Hits', finishes: `Below ${part(KEEN.low)} health` };
+export const NAMES: Readonly<Record<string, string>> = { damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', efficacy: 'Efficacy', grudge: 'Grudge', steals: 'Life Steal', crits: 'Critical Hits', finishes: `Below ${part(KEEN.low)} health` };
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort]}</dt><dd>${f.changed ? `${f.was ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
 /** Whether more strength means damage, healing or both for this piece. */
-function bothOf(piece: SlotBuild): string {
+export function bothOf(piece: SlotBuild): string {
   const { deals, heals = [], grows = 0 } = numbersOf(piece);
   return heals.reduce((a, b) => a + b, 0) <= grows ? 'damage' : deals ? 'damage and healing' : 'healing';
 }
@@ -112,13 +112,13 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
 }
 
 /** One patch on one piece. from, to: their places in board.pieces. text: a whole sentence without its full stop. after: only what comes after the ability's name. */
-export interface Attached { from: number; to: number; patch: ItemId; item: ItemId; text: string; after: string; /** What it is for this piece. */ tone: Tone; /** `after` without its capital. */ bare: string; /** For a patch that something triggers: what that brings, with the piece's name. */ onTrigger?: string }
+export interface Attached { from: number; to: number; patch: ItemId; item: ItemId; text: string; after: string; /** What it is for this piece. */ tone: Tone; /** `after` without its capital. */ bare: string; /** For a patch that something triggers: what that brings, with the piece's name. */ onTrigger?: string; /** Only the patch says so, because a chain is told on what starts it (chain-text.ts), not on the gear that it uses. */ quiet?: true }
 /** Everything that is attached to something. */
 export function attachedOn(board: Board, does: Working = work(board)): Attached[] {
   const { slots } = buildFrom(board, wornOn(board));
   return WEAR_SLOTS.flatMap(slot => {
     const core = does.cores[slot];
-    return core ? core.added.map(added => { const text = addedTo(slots[slot]!, added, slots), bare = text.replace(/^: /, ''); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, text: `${abilityOf(core.item)}${text.startsWith(':') ? '' : ' '}${text}`, after: bare[0]!.toUpperCase() + bare.slice(1), tone: added.pays ? 'pays' : added.sets || added.starts ? 'sets' : 'gains', bare, ...(added.setBy && { onTrigger: triggered(added, core.item, bothOf(slots[slot]!), true) }) }; }) : [];
+    return core ? core.added.map(added => { const text = addedTo(slots[slot]!, added, slots), bare = text.replace(/^: /, ''); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, text: `${abilityOf(core.item)}${text.startsWith(':') ? '' : ' '}${text}`, after: bare[0]!.toUpperCase() + bare.slice(1), tone: added.pays ? 'pays' : added.sets || added.starts ? 'sets' : 'gains', bare, ...(added.setBy && { onTrigger: triggered(added, core.item, bothOf(slots[slot]!), true) }), ...((added.uses || added.starts || added.setBy === 'patch') && { quiet: true as const }) }; }) : [];
   });
 }
 /** What a patch gives Efficacy to, other than gear, a line for each kind of patch. */

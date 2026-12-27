@@ -76,7 +76,20 @@ const SEWN = {
   kills: { name: 'Defeated enemies', pieces: [['moonsliver', 0, 3, 1], ['silver_knives', 4, 3, 0], ['lightning_pendant', 4, 1, 1], ['leather_boots', 0, 5, 0], ['crow_feather', 0, 1, 0], ['snowball', 1, 1, 0], ['firecracker', 2, 1, 0], ['slingshot', 3, 1, 0]] },
   jar: { name: 'Jam Jar and echo', pieces: [['moonsliver', 0, 3, 1], ['silver_knives', 4, 3, 0], ['fire_pendant', 5, 1, 1], ['leather_boots', 0, 5, 0], ['woodpecker', 0, 1, 0], ['echo_shell', 1, 1, 0], ['jam_jar', 2, 1, 0], ['slingshot', 4, 1, 0]] },
   hurt: { name: 'Hedgehog', pieces: [['moonsliver', 3, 0, 0], ['acorn_shield', 1, 4, 0], ['life_pendant', 3, 4, 1], ['leather_boots', 5, 5, 0], ['hedgehog', 0, 1, 0], ['domino', 1, 1, 0], ['balm_leaf', 2, 1, 0], ['firecracker', 2, 2, 0], ['queen_bee', 1, 3, 1]] },
+  // For the tags: 2, 4 and 8 of each, and 4 of two at once.
+  fire2: { name: '2 Fire', pieces: [['moonsliver', 2, 1, 0], ['silver_knives', 3, 1, 0], ['fire_pendant', 1, 2, 0], ['leather_boots', 5, 2, 0]] },
+  fire4: { name: '4 Fire', pieces: [['moonsliver', 3, 4, 1], ['silver_knives', 4, 6, 2], ['fire_pendant', 6, 4, 2], ['leather_boots', 5, 3, 2], ['candle', 6, 5, 3], ['firefly', 5, 5, 3]] },
+  fire8: { name: '8 Fire', pieces: [['moonsliver', 4, 2, 2], ['silver_knives', 4, 0, 0], ['fire_pendant', 3, 2, 0], ['leather_boots', 5, 4, 3], ['candle', 5, 1, 3], ['candle', 3, 3, 0], ['bramble_thorn', 3, 0, 0], ['firefly', 4, 1, 3], ['sun_button', 3, 1, 3], ['firecracker', 3, 4, 2]] },
+  lightning2: { name: '2 Lightning', pieces: [['moonsliver', 2, 1, 0], ['silver_knives', 3, 1, 0], ['lightning_pendant', 1, 2, 0], ['leather_boots', 5, 2, 0]] },
+  lightning4: { name: '4 Lightning', pieces: [['moonsliver', 2, 1, 1], ['silver_knives', 2, 6, 2], ['lightning_pendant', 2, 2, 1], ['leather_boots', 5, 4, 3], ['storm_kite', 3, 4, 1], ['quick_feather', 2, 0, 1]] },
+  lightning8: { name: '8 Lightning', pieces: [['moonsliver', 2, 1, 0], ['silver_knives', 3, 0, 3], ['lightning_pendant', 3, 3, 0], ['leather_boots', 1, 5, 1], ['storm_kite', 0, 2, 0], ['quick_feather', 0, 6, 0], ['dragonfly', 4, 3, 0], ['woodpecker', 5, 0, 2], ['slingshot', 4, 0, 2], ['firefly', 3, 2, 1]] },
+  life2: { name: '2 Life', pieces: [['harvest_sickle', 2, 1, 0], ['acorn_shield', 4, 1, 0], ['life_pendant', 1, 2, 0], ['leather_boots', 5, 2, 0]] },
+  life4: { name: '4 Life', pieces: [['harvest_sickle', 5, 4, 2], ['acorn_shield', 2, 0, 3], ['life_pendant', 6, 6, 3], ['leather_boots', 4, 5, 3], ['mosquito', 5, 4, 1], ['seedling', 4, 4, 0]] },
+  life8: { name: '8 Life', pieces: [['harvest_sickle', 3, 0, 2], ['acorn_shield', 0, 2, 0], ['life_pendant', 4, 2, 0], ['leather_boots', 1, 0, 0], ['mosquito', 5, 1, 2], ['balm_leaf', 3, 0, 2], ['seedling', 2, 4, 0], ['cloth_heart', 6, 5, 1], ['sunflower', 6, 6, 0], ['bluebell', 0, 5, 3]] },
+  mixed: { name: '4 Fire and 4 Lightning', pieces: [['frostfang', 4, 2, 0], ['lightning_pendant', 3, 2, 0], ['clover_boots', 6, 5, 1], ['rainbow_ribbon', 2, 6, 0], ['firefly', 5, 5, 2], ['candle', 2, 2, 0], ['sun_button', 3, 3, 0]] },
 } as const satisfies Record<string, { name: string; pieces: readonly Row[] }>;
+/** Those for the tags, by how many. */
+export const TAG_BOARDS = ['fire2', 'fire4', 'fire8', 'lightning2', 'lightning4', 'lightning8', 'life2', 'life4', 'life8', 'mixed'] as const satisfies readonly (keyof typeof SEWN)[];
 export type SewnId = keyof typeof SEWN;
 export const SEWN_IDS = Object.keys(SEWN) as SewnId[];
 /** A whole board as it lies. */

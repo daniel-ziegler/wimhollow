@@ -5,9 +5,15 @@
 #newer p { margin: 0 .3rem 0 0; font-size: .92rem; line-height: 1.2; }
 #newer .buttons { display: flex; flex-wrap: wrap; gap: .3rem; }
 #newer button { flex: none; min-height: 2.1rem; padding: .1rem .8rem; font-size: .82rem; white-space: nowrap; }
+/* The name takes what is left, so the buttons stand still from one entry to the next. */
+.trying-feel #newer .bar { width: min(68rem, calc(100vw - 15.5rem)); }
+.trying-feel #newer p { flex: 1 1 11rem; min-width: 0; }
+#newer .bar .buttons .plain { min-width: 7.6rem; }
+#newer .saved { display: flex; align-items: center; color: #8ff5df; }
+#newer .saved button.plain { opacity: 1; text-decoration: underline; }
 #newer button:disabled { opacity: .4; }
 #newer button[aria-pressed='true'] { opacity: 1; background: #8ff5df; color: #181c34; }
-#newer .given { margin-left: .6rem; color: #8ff5df; opacity: 1; }
+#newer .given { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #8ff5df; opacity: 1; }
 #newer button.latest { background: #8ff5df; color: #181c34; }
 #newer button.plain { padding: .1rem .5rem; background: none; box-shadow: none; color: inherit; opacity: .8; }
 #newer button.plain:hover { opacity: 1; text-decoration: underline; }
@@ -52,12 +58,13 @@ body { --down: max(0px, var(--newer, 0px) - 2.75rem); }
   .to-try-open :is(#side, .feel-strip, #who, #write-note) { display: none; }
   #newer .list { --wide: min(24rem, calc(100vw - 1.6rem)); top: calc(max(.5rem, env(safe-area-inset-top)) + var(--newer, 0px) + .4rem); max-height: none; bottom: 11.5rem; z-index: 12; }
 }
-@media (max-width: 1080px) { #newer .hide span { display: none; } #newer .hide kbd { margin: 0; } }
+@media (max-width: 1350px) { #newer .hide span { display: none; } #newer .hide kbd { margin: 0; } }
 @media (pointer: coarse) { #newer .hide { display: none; } }
 /* A phone on its side: the fight's strip stands at the top there, so below the bar. */
 @media (max-height: 500px) { #newer .list { bottom: 7rem; } .trying-feel .feel-strip { top: calc(var(--newer, 0px) + 1rem); left: calc(50% + 2.5rem); } }
 @media (max-width: 740px) {
-  #newer .bar { max-width: calc(100vw - 11.2rem); padding: .4rem .5rem .4rem .7rem; border-radius: 1rem; }
+  .trying-feel #newer .bar { width: calc(100vw - 11.2rem); max-width: none; padding: .4rem .5rem .4rem .7rem; border-radius: 1rem; }
+  #newer .bar .buttons .plain { min-width: 0; }
   #newer button { min-height: 2.4rem; padding: .1rem .65rem; }
 }
 /* The open bag lies under all of this. */
