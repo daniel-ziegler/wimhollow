@@ -1,4 +1,4 @@
-// How enemies respond to being hit, as multiples of what the game does: 1 changes nothing. ?test=feel has a slider for each, for every kind at once or for one of them.
+// How enemies respond to being hit, as multiples of what each figure does by itself: 1 changes nothing. ?test=feel has a slider for each, for every kind at once or for one of them.
 // A value that people like goes into OWN for that kind, or into EVERY, and is then the game's own. Both sides read it: the push and the times count on the server, the rest is only drawn.
 import { IMP_KIND_IDS, type ImpKind } from './kinds';
 
@@ -24,7 +24,8 @@ export interface Reacts {
 const SAME: Reacts = { bend: 1, squash: 1, jerk: 1, lasts: 1, white: 1, lean: 1, sway: 1, hop: 0, push: 1, slide: 1, dazed: 1, flies: 1, fling: 1, fall: 1 };
 export const REACT_KEYS = Object.keys(SAME) as (keyof Reacts)[];
 
-const EVERY: Partial<Reacts> = {};
+/** Tobias picked these on 27 December 2026. */
+const EVERY: Partial<Reacts> = { bend: 0.6, squash: 0.5, jerk: 0.6, lasts: 0.75 };
 const OWN: { readonly [K in ImpKind]?: Partial<Reacts> } = {};
 
 export type Whose = ImpKind | 'all';
