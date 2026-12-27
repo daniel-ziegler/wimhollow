@@ -1,5 +1,5 @@
 // The first trail, on land that has one (`places.hedge` in rules/wide-map.ts): one thing to learn after the other.
-// Light Wim's lantern, and the roses in front of the first fence puzzle clear away. Each of the three puzzles there opens the way to the next, and with the last one the whole hedge goes. Then gather for a workbench, plant a seed, beat an imp and make the sword.
+// Light Wim's lantern, and the flag comes to one easy fence puzzle close by. With that solved the whole hedge goes. Then gather for a workbench, plant a seed, beat an imp and make the sword. The first three gardens of puzzle-board.ts lie just outside, one after the other.
 // The group goes through it once, together, and whoever comes later finds everything open.
 import type { Adventure } from '../adventure';
 import { itemInfo, listItems } from '../items';
@@ -10,20 +10,22 @@ import { far } from '../numbers';
 import type { Feature } from './feature';
 import { closedWithGear, hides } from './gathering';
 import { open } from './gathering-spots';
-import { FLAG, hedgeOf, OUTSIDE, stageAt } from './grove';
-import { GUIDE_NOTE as NOTE, GUIDE_STEPS, guideStep, solvedOf, type GuideStep } from './guide-steps';
+import { FLAG, hedgeOf, OUTSIDE, stageAt, type Spot } from './grove';
+import { GUIDE_NOTE as NOTE, GUIDE_STEPS, guideStep, isLessonDone, type GuideStep } from './guide-steps';
 import { READY } from './plants';
 import { GARDENS, reachOf } from './puzzle-board';
+import { LESSON } from './puzzle-places';
 
-/** The gate between the start and the first puzzle. It opens this long after the lantern was lit, once Wim is out (OUT_AFTER in client/wim.ts). */
-const TO_PUZZLE = 'bench', WIM_IS_OUT = 4700;
-/** How fast the hedge goes once the last puzzle is solved, outward from there, in tiles a second. */
+/** The lantern's step is over this long after it was lit, once Wim is out (OUT_AFTER in client/wim.ts). */
+const WIM_IS_OUT = 4700;
+/** The gate across the dirt path to the first of the three gardens outside. It used to open before the others, so it may stand open in a saved world. */
+const TO_GARDENS = 'bench';
+/** How fast the hedge goes once the puzzle is solved, outward from there, in tiles a second. */
 const GOES = 13;
 const LOOKS_EVERY = 250;
 
 const everyone = (adventure: Adventure) => [...adventure.players.values()];
 const hasWeapon = (adventure: Adventure, player: Player) => listItems(adventure.bag(player)).some(([item]) => itemInfo(item).wear === 'weapon');
-const isSolved = (adventure: Adventure) => solvedOf(adventure) === GARDENS.length;
 /** When the lantern was first seen lit, and when the hedge began to go. */
 const litAt = new WeakMap<Adventure, number>(), goesAt = new WeakMap<Adventure, number>();
 /** Whether the group has done this. */
@@ -34,7 +36,7 @@ const IS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure) => boolean }
     return a.now - litAt.get(a)! >= WIM_IS_OUT;
   },
   bench: a => a.thingsOf('workbench').length > 0,
-  puzzle: isSolved,
+  puzzle: isLessonDone,
   seed: a => a.thingsOf('gem_plant').length > LAID.plants,
   tuft: a => everyone(a).some(p => (a.bag(p).thistle_tuft ?? 0) > 0 || hasWeapon(a, p)),
   sword: a => everyone(a).some(p => hasWeapon(a, p)),
@@ -48,18 +50,16 @@ const isPast = (adventure: Adventure, step: GuideStep) => GUIDE_STEPS.indexOf(gu
 /** Opens at once what should be open by now. */
 function openFor(adventure: Adventure) {
   if (isPast(adventure, 'puzzle')) openRoses(adventure, () => true);
-  else if (isPast(adventure, 'lantern')) openRoses(adventure, t => t.state.gate === TO_PUZZLE);
 }
 function finish(adventure: Adventure, step: GuideStep) {
   adventure.remember(NOTE, GUIDE_STEPS[GUIDE_STEPS.indexOf(step) + 1]!);
-  if (step === 'lantern') openFor(adventure);
   if (step === 'puzzle') goesAt.set(adventure, adventure.now + FLAG.wait);
   if (step === 'sword') for (const p of adventure.players.values()) adventure.say(p, 'You have your first sword! The whole forest lies ahead of you.');
 }
-/** The hedge goes bush by bush, those by the last puzzle first. */
+/** The hedge goes bush by bush, those by the puzzle first. */
 function clearHedge(adventure: Adventure) {
-  const began = goesAt.get(adventure), garden = adventure.thingsOf('garden').find(t => t.state.board === GARDENS.at(-1)!.id);
-  if (began === undefined || !garden) return;
+  const began = goesAt.get(adventure), garden: Spot = adventure.thingsOf('garden').find(t => t.state.board === LESSON) ?? arrivalOn(adventure.land.map);
+  if (began === undefined) return;
   const reach = (adventure.now - began) / 1000 * GOES;
   openRoses(adventure, t => far(t, garden) < reach);
   if (adventure.thingsOf('bramble').every(t => t.state.open)) goesAt.delete(adventure);
@@ -77,11 +77,12 @@ function layStone(adventure: Adventure) {
     return;
   }
 }
-/** What waits around the last of the three puzzles, so that nobody needs luck for their first sword: gem plants with fruit on them, and seeds. */
+/** What waits around the first garden outside, at the end of the dirt path, so that nobody needs luck for their first sword: gem plants with fruit on them, and seeds. */
 const LAID = { plants: 2, seeds: 4, apart: 1.5 } as const;
 function lay(adventure: Adventure) {
-  const { land } = adventure, glade = hedgeOf(land.map).clearings.find(c => c.stage === 3);
-  if (!glade || adventure.recall('guide:laid-3')) return;
+  const { land } = adventure, glade = hedgeOf(land.map).clearings.find(c => c.stage === 1), step = guideStep(adventure);
+  // It used to lie around the last garden. Whoever is past needing it has it.
+  if (!glade || step === 'done' || adventure.recall('guide:laid-1')) return;
   // It used to lie where the second puzzle is now.
   if (adventure.recall('guide:laid')) for (const plant of adventure.thingsOf('gem_plant')) if (GARDENS.some(g => far(g, plant) < reachOf(g) + 0.4)) adventure.remove(plant);
   const free = open(land, closedWithGear(adventure), hides), found: { x: number; z: number }[] = [];
@@ -94,11 +95,11 @@ function lay(adventure: Adventure) {
     if (i < LAID.plants) adventure.add('gem_plant', x, z, { stage: READY });
     else adventure.add('pickup', x, z, { item: 'gem_seed' });
   });
-  adventure.remember('guide:laid-3', true);
+  adventure.remember('guide:laid-1', true);
 }
 
 /** How far people can be, see `stageAt`. */
-const opened = (adventure: Adventure, step: GuideStep) => (step === 'lantern' ? 0 : step === 'puzzle' && adventure.thingsOf('bramble').some(t => !t.state.gate && !t.state.open) ? 1 + solvedOf(adventure) : OUTSIDE);
+const opened = (adventure: Adventure, step: GuideStep) => (step === 'lantern' || step === 'puzzle' ? (adventure.thingsOf('bramble').some(t => t.state.gate === TO_GARDENS && t.state.open) ? 1 : 0) : OUTSIDE);
 /** Brings someone back who is where nobody can be yet, such as in a world that was started over around them. */
 function bringBack(adventure: Adventure, player: Player) {
   const step = guideStep(adventure);
@@ -111,6 +112,7 @@ function bringBack(adventure: Adventure, player: Player) {
 export function openTrail(adventure: Adventure, step: GuideStep = 'done') {
   if (guideStep(adventure) === null) return;
   adventure.remember(NOTE, step);
+  if (step !== 'lantern') for (const lantern of adventure.thingsOf('wim_lantern')) if (!lantern.state.lit) adventure.change(lantern, { lit: true });
   openFor(adventure);
 }
 
@@ -120,7 +122,7 @@ export const guide: Feature = {
   open(adventure) {
     if (guideStep(adventure) === null) return;
     // The workbench used to come before the puzzles, and then after the first of them.
-    if (guideStep(adventure) === 'bench' && !isSolved(adventure)) adventure.remember(NOTE, 'puzzle');
+    if (guideStep(adventure) === 'bench' && !isLessonDone(adventure)) adventure.remember(NOTE, 'puzzle');
     lay(adventure); layStone(adventure); openFor(adventure);
   },
   joined: bringBack,
