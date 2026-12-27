@@ -8,7 +8,7 @@ import { openChest } from './chest';
 import type { Feature } from './feature';
 import { bramblesOn, FLAG, flagWay, hedgeOf, isShutIn, lengthOf, spotAlong, trailFrom } from './grove';
 import { allFences, drawsFrom, fenceText, GARDENS, holds, isFence, isFinished, nearEnough, pulledBack, reachOf, readFence, REPLACED, toLand, type Garden } from './puzzle-board';
-import { ALL_GARDENS, clearFinds, endWaiting, gardensOf, isBuiltOn, keepWaiting, placeOfGarden, shrinesAside } from './puzzle-places';
+import { ALL_GARDENS, clearFinds, endWaiting, gardensOf, isBuiltOn, isMissing, keepWaiting, placeOfGarden, shrinesAside } from './puzzle-places';
 import { teach } from './teaching';
 import { isLessonOpen } from './wim-lantern';
 
@@ -50,7 +50,7 @@ const thingOf = (adventure: Adventure, { id }: Garden): Thing | undefined => adv
 /** The chest that the last garden locks. */
 const chestOf = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.lock === 'garden');
 /** Whether every garden before this one is solved. */
-const gardensIn = (adventure: Adventure) => gardensOf(adventure.land.map, adventure.gear);
+const gardensIn = (adventure: Adventure) => gardensOf(adventure.land.map, adventure.gear).filter(g => !isMissing(adventure.land.map, g.id));
 /** On the longer first trail no garden waits for another, so that nothing people pass looks as if it could be used and then can't. */
 const isOpen = (adventure: Adventure, garden: Garden) => (adventure.intro && !(garden.alone && !garden.lesson)) || (garden.lesson ? isLessonOpen(adventure.thingsOf('wim_lantern')) : garden.alone === true) || (!garden.alone && GARDENS.slice(0, GARDENS.indexOf(garden)).every(g => thingOf(adventure, g)?.state.solved));
 
@@ -148,7 +148,7 @@ export const puzzle: Feature = {
       adventure.remove(thing);
     }
     // A board that was swapped for another goes.
-    if (adventure.gear) for (const thing of adventure.thingsOf('garden')) if (!ALL_GARDENS.some(g => g.id === thing.state.board)) adventure.remove(thing);
+    if (adventure.gear) for (const thing of adventure.thingsOf('garden')) if (!ALL_GARDENS.some(g => g.id === thing.state.board) || isMissing(adventure.land.map, thing.state.board)) adventure.remove(thing);
     for (const garden of gardensIn(adventure)) {
       const thing = thingOf(adventure, garden);
       if (thing?.x === garden.x && thing.z === garden.z) continue;

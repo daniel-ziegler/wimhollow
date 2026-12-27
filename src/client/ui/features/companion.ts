@@ -3,6 +3,7 @@ import type { WimSays } from '../../../rules/features/wim';
 import { companionOf } from '../../companion';
 import { fightOf } from '../../fight';
 import { CALLING } from '../../view/features/wim';
+import { showing } from '../showing';
 import { isVictory } from '../victory';
 import type { App, Screen } from './screen';
 import { fillBubble, overWim } from './wim-bubble';
@@ -37,7 +38,7 @@ export function companion(app: App): Screen {
     return true;
   };
   /** Something covers the screen that has to be read or solved first. */
-  const isQuiet = () => { const { classList } = document.body, card = document.getElementById('unlocked'); return classList.contains('at-garden') || classList.contains('reading') || [card, document.getElementById('gift')].some(e => e && !e.hidden) || document.getElementById('waking') !== null || isVictory(); };
+  const isQuiet = () => { const { classList } = document.body, card = document.getElementById('unlocked'); return classList.contains('at-garden') || classList.contains('reading') || showing.waits || [card, document.getElementById('gift')].some(e => e && !e.hidden) || document.getElementById('waking') !== null || isVictory(); };
   return {
     welcome() { mine.forget(); },
     changed() { if (mine.words?.asked && having() !== had) ask(); },
