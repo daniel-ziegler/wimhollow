@@ -6,7 +6,7 @@ export type TryPage = 'feel' | 'craft';
 export interface Merged {
   /** The pull request. */
   n: number; title: string; by: string; /** When, in milliseconds. */ at: number;
-  /** The things to try that it brought or changed itself. */ brings: string[];
+  /** The things to try that it brought or changed itself. */ brings: string[]; /** Those of them that are new, or worth another look: their round went up. */ raises: string[];
   /** The one it goes on with, because the same Claude made that before. */ betters: string | null;
   /** Where a player can notice it. */ pages: TryPage[];
 }
@@ -36,11 +36,13 @@ export function mergedLately(): Merged[] {
     if (!squashed && !merge) continue;
     try {
       const title = squashed ? squashed[1]! : body.split('\n')[0]!.trim(), files = git('diff', '--name-only', `${hash}^1`, hash).split('\n').filter(f => f && !TRYING.test(f));
+      const rounds = (sign: string) => new Map(Object.values(LISTS).flatMap(file => [...git('diff', '-U0', `${hash}^1`, hash, '--', file).matchAll(new RegExp(`^\\${sign}\\s*\\{ id: '([\\w-]+)'.*`, 'gm'))].map(m => [m[1]!, Number(/, round: (\d+)/.exec(m[0])?.[1] ?? 0)] as const)));
+      const had = rounds('-'), raises = [...rounds('+')].filter(([id, round]) => round > (had.get(id) ?? -1)).map(([id]) => id);
       const brings = Object.values(LISTS).flatMap(file => [...git('diff', '-U0', `${hash}^1`, hash, '--', file).matchAll(/^\+\s*\{ id: '([\w-]+)'(?!.*old: true)/gm)].map(m => m[1]!));
       // A squash has the session in its own words, and a merge in those of its commits.
       const session = /Claude-Session: (\S+)/.exec(merge ? git('log', '--no-merges', '--format=%b', `${hash}^1..${hash}`) : body)?.[1] ?? merge?.[2] ?? '';
       const pages = QUIET.test(title) ? [] : (Object.keys(ABOUT) as TryPage[]).filter(page => files.length > 0 && files.filter(f => ABOUT[page].test(f)).length / files.length >= SHARE);
-      found.push({ n: Number(squashed?.[2] ?? merge![1]), title: title.replace(/\[(skip ci|ci skip)\]/gi, '').trim(), by: NAMES[author] ?? author, at: Number(when) * 1000, brings, betters: brings.length || !pages.length ? null : last.get(session) ?? null, pages });
+      found.push({ n: Number(squashed?.[2] ?? merge![1]), title: title.replace(/\[(skip ci|ci skip)\]/gi, '').trim(), by: NAMES[author] ?? author, at: Number(when) * 1000, brings, raises, betters: brings.length || !pages.length ? null : last.get(session) ?? null, pages });
       if (brings.length && session) last.set(session, brings[0]!);
     } catch { /* Its beginning isn't in the history that this build has. */ }
   }
