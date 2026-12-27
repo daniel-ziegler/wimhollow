@@ -13,6 +13,7 @@ import { Batch } from '../ink';
 import { nocks } from '../people';
 import { looseAt, pullOf } from './bow-pose';
 import { bossCore, coresOf, Stuck } from './cores';
+import { tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
 
 type Look = Element | 'none' | 'dawn';
@@ -29,6 +30,12 @@ const SHOWS = 0.4, deepIn = (wide: number) => Math.max(0, wide - LONG + SHOWS);
 /** An arrow that this browser saw hit waits there so long for the server to say the same. */
 const WAITS = 350;
 const MOST_TRAILS = 24;
+/** Of each bow. The long shots are those that go through everybody, which only the Silver Bow has. */
+const arrowsOf = (bow: 'willow_bow' | 'ramhorn_bow', far: boolean) => tuned(bow, 'Arrows', { size: 1.1, long: 3.6, wide: 0.085, snap: 1, bigSize: 1.9, bigLong: 7.5, bigWide: 0.3 }, {
+  size: ['Size as they fly', 0.4, 4], long: ['Length of the trail', 0, 10], wide: ['Width of the trail', 0, 0.5], snap: ['Snap of the air at the bow', 0, 3],
+  ...(far && { bigSize: ['Last shot: size', 0.4, 5], bigLong: ['Last shot: length of the trail', 0, 16], bigWide: ['Last shot: width of the trail', 0, 1.2] }),
+});
+const ARROWS = { willow_bow: arrowsOf('willow_bow', false), ramhorn_bow: arrowsOf('ramhorn_bow', true) };
 
 interface Line { ribbon: Ribbon; look: Look; busy: boolean }
 interface Mark { at: number; ms: number; show: (q: number, ribbon: Ribbon) => void; line: Line }
@@ -45,6 +52,7 @@ function live(game: Game): Scene {
     line.busy = true; return line;
   };
   const mark = (look: Look, ms: number, show: Mark['show']) => { const line = lineOf(look); if (line) marks.push({ at: performance.now(), ms, show, line }); };
+  const paceOf = (by: number) => (game.people.get(by)?.holds === 'ramhorn_bow' ? ARROWS.ramhorn_bow : ARROWS.willow_bow);
   const lookOf = (a: SeenArrow): Look => a.element ?? (a.ray ? 'dawn' : 'none');
   const flown = (a: SeenArrow, now: number) => Math.min(a.meets?.far ?? a.far, (now - a.at) / 1000 * BOW.speed);
   /** The tip of an arrow this far along. It flies in one curve, as thrown things do. A tree or a wall may stop it before the curve is over, and then it stays up there. */
@@ -86,7 +94,7 @@ function live(game: Game): Scene {
         const [, x, z, dir] = m.arrows[Math.floor(m.arrows.length / 2)]!;
         // Someone else may have gone on aiming while they drew.
         if (swing && m.by !== game.you) { swing.dir = dir; fight.looks.set(m.by, dir); }
-        const hard = m.kind === 'ray' ? 2 : m.kind === 'fan' ? 1.25 : 0.8, side = new THREE.Vector3(Math.cos(dir), 0, -Math.sin(dir));
+        const hard = (m.kind === 'ray' ? 2 : m.kind === 'fan' ? 1.25 : 0.8) * paceOf(m.by).snap, side = new THREE.Vector3(Math.cos(dir), 0, -Math.sin(dir));
         // The air snaps: a bent line in front of the bow that runs out and is gone at once.
         mark(look, 110, (q, ribbon) => ribbon.show(k => { const a = (k - 0.5) * 2, out = 0.75 + q * 0.9 * hard; return new THREE.Vector3(x + Math.sin(dir) * (out - a * a * 0.22), HIGH, z + Math.cos(dir) * (out - a * a * 0.22)).addScaledVector(side, a * (0.22 + 0.4 * q) * hard); }, 0, 1, k => 0.075 * hard * (1 - q) * Math.sin(k * Math.PI), EYE));
         // Usually the drawing of the swing has said so already.
@@ -112,7 +120,7 @@ function live(game: Game): Scene {
       const put = (list: THREE.Matrix4[], at: THREE.Vector3, way: THREE.Vector3, size = 1) => list.push(new THREE.Matrix4().compose(at.clone().addScaledVector(way, -LONG * size), turn.setFromUnitVectors(UP, way), one.setScalar(size)));
 
       for (const a of state.arrows) {
-        const look = lookOf(a);
+        const look = lookOf(a), own = paceOf(a.by);
         if (!a.stuck && !a.fell && !a.down) {
           // It stops in whoever it meets as you see it. If the server knows better, it flies on from there.
           if (a.meets && now - a.meets.at > WAITS) { a.at = now - a.meets.far / BOW.speed * 1000; a.meets = null; }
@@ -121,11 +129,11 @@ function live(game: Game): Scene {
         const far = flown(a, now), at = rests(a, now), flies = far < (a.meets?.far ?? a.far) && !a.down;
         if (flies || a.meets && !a.stuck && !a.fell) {
           const on = tip(a, far); at.copy(on);
-          put(bright.get(look)!, on, along(a, far), a.ray ? 1.9 : 1.1);
+          put(bright.get(look)!, on, along(a, far), a.ray ? own.bigSize : own.size);
         } else if (!a.down) { a.down = now; a.until += now; if (!a.stuck) fight.note({ t: 'bow', does: 'stick', by: a.by, x: at.x, z: at.z, dir: a.dir, n: 1 }); }
         // The trail catches up with it once it is in the ground.
-        const since = a.down ? (now - a.down) / 150 : 0, long = a.ray ? 7.5 : 3.6;
-        if (since < 1) { const line = lineOf(look), start = Math.max(0, far - long * (1 - since)), wide = a.ray ? 0.3 : 0.085; line?.ribbon.show(k => tip(a, start + (far - start) * k), 0, 1, k => wide * k * (1 - since * 0.6), EYE); }
+        const since = a.down ? (now - a.down) / 150 : 0, long = a.ray ? own.bigLong : own.long;
+        if (since < 1) { const line = lineOf(look), start = Math.max(0, far - long * (1 - since)), wide = a.ray ? own.bigWide : own.wide; line?.ribbon.show(k => tip(a, start + (far - start) * k), 0, 1, k => wide * k * (1 - since * 0.6), EYE); }
         if (a.down) {
           // It stands there leaning, and shivers when it goes in and again shortly before it is gone.
           const age = now - a.down, left = a.until - now, shiver = Math.sin(age / 16) * 0.3 * Math.exp(-age / 130), tilt = (a.fell ? 0.5 : 1 - 0.22 * clamp(age / 90)) + shiver * 0.4, way = new THREE.Vector3(Math.sin(a.dir + shiver) * Math.sin(tilt), -Math.cos(tilt), Math.cos(a.dir + shiver) * Math.sin(tilt));
