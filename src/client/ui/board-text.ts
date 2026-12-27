@@ -51,7 +51,7 @@ function elementOn(piece: SlotBuild, element: Element): string {
   if (item === 'leather_boots') return `leaves a trail that does ${n.deals![0]} damage`;
   if (item === 'clover_boots') return `ends in a burst that does ${n.deals![0]} damage${element === 'fire' ? ', burning included' : element === 'lightning' ? ` and ${jump(n.jumps![0])}` : `. If it hits, it ${friend}`}`;
   if (wornIn(item) === 'offhand') return element === 'fire' ? `: burns for ${part(FIRE.part)} more damage` : element === 'lightning' ? `: jumps on to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} of the damage` : `: ${friend} if it hits`;
-  if (element === 'fire') return `: burns for ${part(FIRE.part)} more damage. ${last[0]!.toUpperCase()}${last.slice(1)}, and sends fire along the ground`;
+  if (element === 'fire') return `: burns for ${part(FIRE.part)} more damage. ${last[0]!.toUpperCase()}${last.slice(1)}`;
   if (element === 'lightning') return `: jumps on to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} of the damage. ${last[0]!.toUpperCase()}${last.slice(1)}, and stuns`;
   return `: steals life. It ${steals}`;
 }

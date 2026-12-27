@@ -1,20 +1,27 @@
 // What an element does to the blade itself, and what the blade leaves in the air. Each element has a trail of its own kind: a tongue of fire, a jagged bolt,
 // a row of ice, thin streams of wind, three dark claws, a crown of rays, or something that grows.
 import * as THREE from 'three';
-import { onBlade, tipOf } from '../view/people';
-import type { Blade, Pose } from '../game';
-import { cutOf, cutting, poseOf } from '../view/features/combat';
-import { WEAPONS, type WeaponName } from '../../rules/features/combat';
+import { onBlade, SIZE, tipOf, wielded } from '../view/people';
+import type { Blade } from '../game';
+import { cutOf, cutting, grownOf, poseOf } from '../view/features/combat';
+import { isWeapon, type WeaponName } from '../../rules/features/combat';
+import { tuned } from '../tune';
+import { Blaze, BLAZE_SHADER } from './blaze';
 import { linear, NOISE } from './field';
 import { aside } from './fx';
 import { LOOK, type Element } from './look';
+import { FURTHEST, silhouetteOf, type Silhouette } from './silhouette';
 import { TOKEN } from './skins';
 import { clamp } from '../../rules/numbers';
 
 type Stance = Parameters<typeof cutting>[3];
 interface Spot { x: number; z: number }
-/** How long the Thistle Sword's blade is from the hand, and how much further than it and the arm its cuts reach. */
-const BLADE = tipOf('thorn_sword'), GROWN = WEAPONS.thorn_sword.reach / (BLADE + 0.3);
+/** The flames on a weapon. rest and swing: how far they stand out from it, in tiles, while it is still and while it strikes. */
+export const FLAME = tuned('fire_pendant', 'Flames on the weapon', { rest: 0.09, swing: 0.11, long: 0.46, torn: 1, over: 0.55, lean: 0.035, clear: 0.94 }, {
+  rest: ['Thickness at rest', 0, 0.3], swing: ['Thickness in a swing', 0, 0.3], long: ['Length of the tongues', 0, 0.8], torn: ['How torn they are', 0, 2.5], over: ['Flames across the blade', 0, 1], lean: ['Lag behind when it moves', 0, 0.15], clear: ['How solid at rest', 0.2, 1],
+});
+/** Elements whose trail is what the weapon on its way leaves behind (blaze.ts). The others still draw an arc of their own. */
+const WAKES: { readonly [E in Element]?: { readonly vertex: string; readonly fragment: string } } = { fire: BLAZE_SHADER };
 /** For each element: how long its trail is and how long it takes to go, in milliseconds, how much the blade itself shines, and which color it shines in. */
 const EDGE: Record<Element, { tail: number; fade: number; glow: number; light: 'deep' | 'middle' | 'bright' | 'core' }> = {
   fire: { tail: 210, fade: 230, glow: 0.6, light: 'bright' }, lightning: { tail: 170, fade: 130, glow: 0.6, light: 'core' }, frost: { tail: 240, fade: 300, glow: 0.75, light: 'bright' },
@@ -23,7 +30,7 @@ const EDGE: Record<Element, { tail: number; fade: number; glow: number; light: '
 const ORDER: Record<Element, number> = { fire: 0, lightning: 1, frost: 2, wind: 3, shadow: 4, radiance: 5, life: 6 };
 
 const HEAD = /* glsl */`precision highp float; out vec4 o; ${NOISE}
-uniform float uTime, uLeft, uWide, uRough, uGrain, uCore, uSolid, uStep; uniform vec3 uColors[4];
+uniform float uTime, uLeft, uWide, uRough, uGrain, uCore, uSolid, uStep, uLit; uniform vec3 uColors[4];
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
 #if KIND >= 40
 ${TOKEN}
@@ -88,31 +95,51 @@ void main() {
 #endif
   if (r.x <= 0.) discard; paint(r.y);
 }`;
-const COAT_VERTEX = /* glsl */`uniform vec3 uHand, uTip, uSide; uniform float uNear; out vec2 vAt; void main() { vAt = vec2(position.x*.9, uv.y*1.75 - .1); vec4 v = viewMatrix*vec4(uHand + (uTip - uHand)*vAt.y/${BLADE.toFixed(2)} + uSide*vAt.x, 1.); v.z += uNear; gl_Position = projectionMatrix*v; }`;
-/** x runs across the blade and y along it, in tiles. The blade goes from about .2 to ${BLADE}. FRONT is what lies over it, and the rest burns behind it. */
-const COAT = /* glsl */`in vec2 vAt;
+/** How much room the picture has around the weapon, for tongues that stand out from it. */
+const AIR = 0.5;
+/** It stands exactly where the weapon does, because it is placed by the same matrix, and turns around it to face the eye. */
+const COAT_VERTEX = /* glsl */`uniform vec4 uBox; uniform float uThick, uNear; uniform vec3 uGoes; out vec2 vAt; flat out float vAcross; flat out vec2 vDrift;
 void main() {
-  float A = uLeft, x = vAt.x, y = vAt.y, T = uTime, L = ${BLADE.toFixed(2)}, in1 = clamp((y - .16)/.12, 0., 1.), W = .75 + .25*uWide; vec2 r = vec2(-1., 0.);
+  mat3 own = mat3(modelMatrix)/${SIZE}; vec3 X = own[0], Y = own[1], Z = own[2], eye = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]), side = cross(Y, eye); float seen = length(side); side = seen > .01 ? side/seen : normalize(X);
+  // A flat blade is narrower from its edge, and mirrored from behind.
+  float a = dot(side, X); vAcross = (a < 0. ? -1. : 1.)*max(abs(a), uThick);
+  // Flames go up and toward the tip, and stay behind when it moves.
+  vec3 along = normalize(Y - eye*dot(Y, eye) + eye*1e-4), up = vec3(0., 1., 0.) - uGoes; vDrift = vec2(dot(side, up)*.8, dot(along, up)*.8 + .45);
+  float far = max(abs(uBox.x), abs(uBox.y))*abs(vAcross) + ${AIR.toFixed(2)}; vAt = vec2(mix(-far, far, uv.x), mix(uBox.z - ${AIR.toFixed(2)}, uBox.w + ${AIR.toFixed(2)}, uv.y));
+  vec4 v = viewMatrix*vec4(modelMatrix[3].xyz + Y*vAt.y + side*vAt.x, 1.); v.z += uNear; gl_Position = projectionMatrix*v;
+}`;
+/** x runs across the blade and y along it, in tiles. What strikes goes from .2 to L, whatever the weapon is, and x is 0 in its middle and as wide as on a sword. FRONT is what lies over it, and the rest burns behind it. */
+const COAT = /* glsl */`in vec2 vAt; flat in float vAcross; flat in vec2 vDrift; uniform sampler2D uMap; uniform vec4 uBox; uniform vec2 uEnds; uniform float uThin, uTongue, uOver;
+/** How far outside the weapon a point is, in tiles. */
+float outside(vec2 p) { vec2 at = vec2(p.x/vAcross, p.y), in1 = clamp(at, uBox.xz + .013, uBox.yw - .013); float d = (texture(uMap, (in1 - uBox.xz)/(uBox.yw - uBox.xz)).r - .5)*${(FURTHEST * 2).toFixed(2)}; return d*mix(abs(vAcross), 1., .5) + length((at - in1)*vec2(abs(vAcross), 1.)); }
+void main() {
+  vec3 row = texture(uMap, vec2(.5, (clamp(vAt.y, uBox.z, uBox.w) - uBox.z)/(uBox.w - uBox.z))).rgb; float across = uBox.y - uBox.x;
+  float A = uLeft, x = (vAt.x - (uBox.x + row.g*across)*vAcross)/clamp(row.b*across*abs(vAcross)/.12, .8, 2.2), y = vAt.y - uEnds.x + .2, T = uTime, L = uEnds.y - uEnds.x + .2, in1 = clamp((y - .16)/.12, 0., 1.), W = .75 + .25*uWide; vec2 r = vec2(-1., 0.);
 #if ELEMENT == 0 || ELEMENT == 4
+  // The weapon's own outline burns. Each point looks back against the way the flames go: whatever it finds there reaches up to here, the less the further it is. Noise that streams along tears that into tongues.
+  vec2 p = vAt, way = normalize(vDrift), over1 = vec2(way.y, -way.x); float reach = uTongue*clamp(length(vDrift), .5, 2.2)*uLit, pull = ELEMENT == 4 ? 3. : 5.;
+  float n = ns(vec2(dot(p, over1)*8.5, dot(p, way)*3.6 - T*pull)), n2 = ns(vec2(dot(p, over1)*17. + 9., dot(p, way)*7. - T*pull*1.7)), tear = (n*.72 + n2*.28 - .42)*uRough;
 #if !FRONT
-  // Flames stream along the blade and off its tip.
-  float dark = ELEMENT == 4 ? 1. : 0., t = clamp((y - .16)/(L + .3), 0., 1.), sway = (ns(vec2(y*2.6 - T*3.4, 2.)) - .5)*.26*t, n = ns(vec2(x*7., y*3.4 - T*(ELEMENT == 4 ? 3. : 5.))), half_ = (.13 + .07*sin(t*3.14))*W*(.35 + .65*A)*(1. - pow(t, 3.5))*in1;
-  float h = (half_ + (n - .42)*(.16 + .1*dark)*uRough*(.4 + t)*(1. - pow(t, 4.))*(.4 + .6*A) - .06*smoothstep(.8, 1., t) - abs(x - sway))/(.15*W); r = vec2(h, .12 + h*.62);
+  float h = -1.; for (int k = 0; k < 7; k++) { float t = float(k)/6.; h = max(h, uThin*uLit*(1. - .8*t) - outside(p - way*reach*t) - .5*uThin*t); }
+  float d = outside(p); h += tear*(.09 + 1.*clamp(d, 0., .34))*step(-.16, h); r = vec2(h, .08 + h/(uThin + .03)*.8);
+#else
+  // Some of them lick across it.
+  float d = outside(p), h = min((n*.6 + n2*.4) - mix(.86, .5, uOver*(.6 + .4*A)*uLit), (uThin*.6 - d)*3.); r = vec2(h, .42 + h*2.6);
 #endif
 #elif ELEMENT == 1 && FRONT
   // Now and then a small spark jumps along a part of the blade. At rest that is rare.
-  for (int k = 0; k < 2; k++) { float K = float(k), a = h1(vec2(uStep + K*31., 4.)), b = h1(vec2(uStep, 9. + K)); if (b > mix(.1, .75 - .35*K, A)) continue; float from = .3 + .55*a, t = (y - from)/.3; if (t < 0. || t > 1.) continue;
+  for (int k = 0; k < 2; k++) { float K = float(k), a = h1(vec2(uStep + K*31., 4.)), b = h1(vec2(uStep, 9. + K)); if (b > mix(.1, .75 - .35*K, A)) continue; float from = .3 + (L - .45)*a, t = (y - from)/.3; if (t < 0. || t > 1.) continue;
     float half_ = .02*min(1., min(t, 1. - t)*5.), d = half_ - abs(x - (jag(y*9. + uStep*5.1, uStep + K*13.)*.3 + (a - .5)*.1))*.8; r = over(r, vec2(d, d > .008 ? 1. : .1)); }
 #elif ELEMENT == 2 && FRONT
   // Splinters of ice along both edges, that point to the tip.
-  for (int k = 0; k < 7; k++) { float K = float(k), side = mod(K, 2.) < 1. ? 1. : -1., a = h1(vec2(K, 7.)), at = .3 + .115*K, w = (.05 + .012*a)*(.4 + .6*A); vec2 p = vec2(x*side - .035, y - at); p = rot(-.62)*p; float d = kite(vec2(p.x, p.y + .03), w, (.24 + .1*a)*(.4 + .6*A)); r = over(r, vec2(d, p.x > w*.15 ? .2 : p.x > -w*.4 ? .75 : 1.)); }
+  for (int k = 0; k < 7; k++) { float K = float(k), side = mod(K, 2.) < 1. ? 1. : -1., a = h1(vec2(K, 7.)), at = .3 + .115*K*L, w = (.05 + .012*a)*(.4 + .6*A); vec2 p = vec2(x*side - .035, y - at); p = rot(-.62)*p; float d = kite(vec2(p.x, p.y + .03), w, (.24 + .1*a)*(.4 + .6*A)); r = over(r, vec2(d, p.x > w*.15 ? .2 : p.x > -w*.4 ? .75 : 1.)); }
   float d = kite(vec2(x, y - L + .2), .085*(.4 + .6*A), .42*(.6 + .4*A)); r = over(r, vec2(d, x > .02 ? .25 : x > -.04 ? .75 : 1.));
 #elif ELEMENT == 3
   // Two streams that wind around the blade.
   for (int k = 0; k < 2; k++) { float turn = y*7.5 - T*7. + float(k)*3.1416, c = (.17 + .05*y)*sin(turn), near = cos(turn), d = .024*(.4 + .6*A)*in1*smoothstep(L + .3, L - .2, y) - abs(x - c)*.6; if ((near > 0.) == (FRONT == 1)) r = over(r, vec2(d, k == 0 ? 1. : .65)); }
 #elif ELEMENT == 5
 #if FRONT
-  float g = star(vec2(x, y - mix(.4, 1.05, fract(T*.45))), .19*sin(fract(T*.45)*3.1416) *(.4 + .6*A) + .001); r = vec2(g, 1.);
+  float g = star(vec2(x, y - mix(.4, L + .05, fract(T*.45))), .19*sin(fract(T*.45)*3.1416) *(.4 + .6*A) + .001); r = vec2(g, 1.);
 #else
   // A clear edge of light, and short rays along it.
   float half_ = (.09 + .06*A)*in1*(y > L - .22 ? max(0., 1. - (y - L + .22)/.38) : 1.), d = half_ - abs(x); r = vec2(d, d > .035 ? 1. : .55);
@@ -122,17 +149,20 @@ void main() {
   // Something that grows winds around the blade.
   float turn = y*8.2 + (KIND == 41 || KIND == 40 ? 0. : -T*2.2), c = .125*sin(turn), near = cos(turn), show = (.45 + .55*A)*in1*smoothstep(L + .12, L - .1, y), wide = KIND == 41 ? .042 : KIND == 24 ? .034 : KIND == 42 ? .036 : KIND == 43 || KIND == 46 ? .01 : .018, d = wide*show - abs(x - c)*.68; if ((near > 0.) == (FRONT == 1)) r = vec2(d, d > wide*.5 ? (KIND == 41 ? .45 : 1.) : .15);
 #if FRONT && KIND >= 40
-  for (int k = 0; k < 6; k++) { float K = float(k), a = h1(vec2(K, 3.)), side = mod(K, 2.) < 1. ? 1. : -1., big = ((KIND == 43 || KIND == 46) ? .05 + .025*a : KIND == 42 ? .07 : .105 + .025*a); vec2 at = vec2(side*((KIND == 43 || KIND == 46) ? .14 + .06*sin(T*2. + K) : .13), .36 + .14*K + ((KIND == 43 || KIND == 46) || KIND == 42 ? .05*sin(T*2.6 + K*2.) : 0.)); vec2 p = vec2(x, y) - at; p = rot(KIND == 45 ? side*.5 : KIND == 42 || (KIND == 43 || KIND == 46) ? 0. : side > 0. ? -.75 : -2.4)*p; big *= k < 2 ? .7 + .3*A : A; if (big < .01) continue; vec2 v = token(p/big); r = over(r, v); }
+  for (int k = 0; k < 6; k++) { float K = float(k), a = h1(vec2(K, 3.)), side = mod(K, 2.) < 1. ? 1. : -1., big = ((KIND == 43 || KIND == 46) ? .05 + .025*a : KIND == 42 ? .07 : .105 + .025*a); vec2 at = vec2(side*((KIND == 43 || KIND == 46) ? .14 + .06*sin(T*2. + K) : .13), .36 + .14*K*L + ((KIND == 43 || KIND == 46) || KIND == 42 ? .05*sin(T*2.6 + K*2.) : 0.)); vec2 p = vec2(x, y) - at; p = rot(KIND == 45 ? side*.5 : KIND == 42 || (KIND == 43 || KIND == 46) ? 0. : side > 0. ? -.75 : -2.4)*p; big *= k < 2 ? .7 + .3*A : A; if (big < .01) continue; vec2 v = token(p/big); r = over(r, v); }
 #endif
 #endif
   if (r.x <= 0.) discard; paint(r.y);
+#if ELEMENT != 0 && ELEMENT != 4
+  o.a *= uLit;
+#endif
 }`;
-const names = ['uTime', 'uLeft', 'uWide', 'uRough', 'uGrain', 'uCore', 'uSolid', 'uStep', 'uFrom', 'uTo', 'uNear'] as const;
+const names = ['uTime', 'uLeft', 'uWide', 'uRough', 'uGrain', 'uCore', 'uSolid', 'uStep', 'uFrom', 'uTo', 'uNear', 'uLit', 'uThick', 'uThin', 'uTongue', 'uOver', 'uLong', 'uTorn', 'uLicks', 'uEmbers'] as const;
 function paints(e: Element, vertexShader: string, fragment: string, front = 0) {
   const kind = LOOK[e].kind === 47 ? 43 : LOOK[e].kind; // A moonbeam's sword has the fireflies' edge.
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, defines: { ELEMENT: ORDER[e], KIND: e === 'life' ? kind : 0, FRONT: front }, vertexShader, fragmentShader: HEAD + fragment, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { ...Object.fromEntries(names.map(n => [n, { value: 0 }])), uColors: { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) }, uHand: { value: new THREE.Vector3() }, uTip: { value: new THREE.Vector3() }, uSide: { value: new THREE.Vector3() } },
+    uniforms: { ...Object.fromEntries(names.map(n => [n, { value: 0 }])), uColors: { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) }, uMap: { value: null }, uBox: { value: new THREE.Vector4(-1, 1, 0, 1) }, uEnds: { value: new THREE.Vector2(0.2, 1) }, uGoes: { value: new THREE.Vector3() } },
   });
 }
 /** The sliders, and the clock. Lightning jumps a few times a second, and the rest flows. */
@@ -150,7 +180,7 @@ class Paints {
 /** One of each, to make them ready before anybody swings. */
 export function edges(): THREE.Object3D[] {
   const square = new THREE.PlaneGeometry(1, 1), strip = new THREE.PlaneGeometry(1, 1); strip.setAttribute('aWay', strip.getAttribute('uv')); strip.deleteAttribute('uv'); strip.deleteAttribute('normal');
-  return (['fire', 'lightning', 'life'] as const).flatMap(e => [new THREE.Mesh(strip, paints(e, TRAIL_VERTEX, TRAIL)), ...[0, 1].map(front => new THREE.Mesh(square, paints(e, COAT_VERTEX, COAT, front)))]);
+  return (['fire', 'lightning', 'life'] as const).flatMap(e => [new THREE.Mesh(strip, paints(e, TRAIL_VERTEX, TRAIL)), ...[0, 1].map(front => new THREE.Mesh(square, paints(e, COAT_VERTEX, COAT, front)))]).concat(Object.entries(WAKES).map(([e, { vertex, fragment }]) => { const g = new THREE.PlaneGeometry(1, 1); g.setAttribute('aWay', new THREE.BufferAttribute(new Float32Array(16), 4)); g.deleteAttribute('uv'); g.deleteAttribute('normal'); return new THREE.Mesh(g, paints(e as Element, vertex, fragment)); }));
 }
 
 const STEPS = 44, OUT = 0.5, IN = 1.02;
@@ -169,7 +199,7 @@ class Trail {
   /** Moves it on, and says where its light is and how strong. */
   frame(ms: number, now: number, me: Spot, turn: number) {
     if (this.move < 0) return null;
-    this.ms += ms; const cut = cutOf(this.weapon, this.move), end = cut.from + cut.for, { tail, fade } = EDGE[this.e], t = this.ms;
+    this.ms += ms; const blade = tipOf(this.weapon), grown = grownOf(this.weapon), cut = cutOf(this.weapon, this.move), end = cut.from + cut.for, { tail, fade } = EDGE[this.e], t = this.ms;
     if (t < end) this.where = { x: me.x, z: me.z, turn };
     if (t > end + fade) { this.stop(); return null; }
     this.mesh.visible = t > cut.from + 8; if (!this.mesh.visible) return null;
@@ -179,8 +209,8 @@ class Trail {
     for (let i = 0; i <= STEPS; i++) {
       // The way is always cut into the same parts, so that nothing in it slides while it grows.
       const held = cutting(this.weapon, this.move, cut.from + (last - 0.01 - cut.from) * i / STEPS, this.from, this.fromBlade), pose = poseOf(held.stance, held.blade, this.where.turn, 0, held.hop);
-      [-OUT, IN].forEach((y, k) => { onBlade(this.where, pose, BLADE + 0.03 - y / GROWN, this.spot); const qx = x + (this.spot.x - x) * GROWN, qy = Math.max(0.03, this.spot.y), qz = z + (this.spot.z - z) * GROWN; this.at.setXYZ(i * 2 + k, qx, qy, qz); });
-      onBlade(this.where, pose, BLADE + 0.03, this.spot); const qx = x + (this.spot.x - x) * GROWN, qy = this.spot.y, qz = z + (this.spot.z - z) * GROWN;
+      [-OUT, IN].forEach((y, k) => { onBlade(this.where, pose, blade + 0.03 - y / grown, this.spot); const qx = x + (this.spot.x - x) * grown, qy = Math.max(0.03, this.spot.y), qz = z + (this.spot.z - z) * grown; this.at.setXYZ(i * 2 + k, qx, qy, qz); });
+      onBlade(this.where, pose, blade + 0.03, this.spot); const qx = x + (this.spot.x - x) * grown, qy = this.spot.y, qz = z + (this.spot.z - z) * grown;
       if (i) along += Math.hypot(qx - px, qy - py, qz - pz); px = qx; py = qy; pz = qz;
       if (cut.from + (last - cut.from) * i / STEPS <= first) from = along;
       this.way.setXY(i * 2, along, -OUT); this.way.setXY(i * 2 + 1, along, IN);
@@ -194,24 +224,65 @@ class Trail {
 export class Trails {
   readonly group = new THREE.Group(); private readonly all = [new Trail(), new Trail(), new Trail()]; private next = 0;
   constructor() { this.group.add(...this.all.map(t => t.mesh)); }
-  begin(...a: Parameters<Trail['begin']>) { this.all[this.next++ % 3]!.begin(...a); }
+  begin(...a: Parameters<Trail['begin']>) { if (WAKES[a[0]]) return; this.all[this.next++ % 3]!.begin(...a); }
   clear() { this.next = 0; for (const t of this.all) t.stop(); }
   frame(ms: number, now: number, me: Spot, turn: number) { return this.all.map(t => t.frame(ms, now, me, turn)).filter(l => l !== null); }
 }
 
-/** What lies on the blade and around it, wherever it is held. */
+/** What lies on the weapon and around it, and what that leaves in the air. It has no idea of poses or swings: it sits on the thing that is drawn in the hand, wherever that is. */
 export class Coat {
   readonly group = new THREE.Group();
-  private readonly parts = [0, 1].map(front => { const paint = new Paints(COAT_VERTEX, COAT, front), mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), paint.of('fire')); mesh.frustumCulled = false; mesh.renderOrder = front ? 7 : 1; this.group.add(mesh); return { paint, mesh, front }; });
-  private readonly hand = new THREE.Vector3(); private readonly tip = new THREE.Vector3(); private readonly side = new THREE.Vector3();
+  private readonly parts = [0, 1].map(front => { const paint = new Paints(COAT_VERTEX, COAT, front), mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), paint.of('fire')); mesh.frustumCulled = false; mesh.renderOrder = front ? 7 : 1; mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false; return { paint, mesh, front }; });
+  /** One for each part of the weapon that burns, such as both ends of a staff. */
+  private wakes: { all: Blaze[] } | null = null;
+  private who = -1; private e: Element | null = null; private ms = 0; private now = 0; private fresh = false; private much = 0; private sure = false; private traced: Silhouette | null = null;
+  private readonly body = new THREE.Vector3(); private readonly low = new THREE.Vector3(); private readonly tip = new THREE.Vector3(); private readonly was = new THREE.Vector3(); private readonly goes = new THREE.Vector3();
+  constructor() {
+    // The weapon gets its place only after everyone is posed, which is after `frame`. This is asked for its own place later than that, so nothing here is ever a picture behind.
+    const follower = new THREE.Object3D(); follower.updateMatrixWorld = () => this.follow();
+    this.group.add(follower, ...this.parts.map(p => p.mesh)); this.group.visible = false;
+  }
   static light(e: Element) { return LOOK[e][EDGE[e].light]; }
   static glow(e: Element) { return EDGE[e].glow; }
-  frame(e: Element | null, now: number, me: Spot, pose: Pose, eye: THREE.Vector3, roused: number) {
-    this.group.visible = !!e && !!pose.blade; if (!e || !pose.blade) return null;
-    onBlade(me, pose, 0, this.hand); onBlade(me, pose, BLADE, this.tip); this.side.subVectors(this.tip, this.hand).cross(eye); if (this.side.lengthSq() < 1e-5) this.side.set(1, 0, 0); this.side.normalize();
-    // Seen from its end a blade is short, and what is on it gets as much narrower.
-    { const way = new THREE.Vector3().subVectors(this.tip, this.hand); way.addScaledVector(eye, -way.dot(eye)); this.side.multiplyScalar(Math.max(0.5, Math.min(1, way.length() / BLADE * 1.25))); }
-    for (const { paint, mesh, front } of this.parts) { mesh.material = paint.of(e); tune(mesh.material, e, now, roused); const u = mesh.material.uniforms; u.uSolid!.value *= 0.35 + 0.65 * roused; u.uHand!.value = this.hand; u.uTip!.value = this.tip; u.uSide!.value = this.side; u.uNear!.value = front ? 0.16 : -0.06; }
-    return { x: (this.hand.x + this.tip.x) / 2, y: Math.max(0.2, (this.hand.y + this.tip.y) / 2), z: (this.hand.z + this.tip.z) / 2 };
+  /** e: null for nothing. ms: since the last picture, and 0 while a blow stands still. Returns where its light is. */
+  frame(e: Element | null, now: number, who: number, me: Spot, roused: number, ms: number) {
+    const held = e ? wielded.get(who) : undefined, weapon = held && isWeapon(held.item) ? held.item : null;
+    this.group.visible = !!held && !!weapon;
+    if (!e || !held || !weapon) { if (this.e) { this.e = null; this.sure = false; for (const w of this.wakes?.all ?? []) w.clear(); } return null; }
+    const shape = silhouetteOf(weapon, held.shape), { box, map, thick, parts } = shape;
+    if (shape !== this.traced || e !== this.e) { this.traced = shape; this.sure = false; this.wake(e, parts.length); }
+    this.who = who; this.e = e; this.ms += ms; this.now += Math.max(ms, 0); this.fresh = true; this.body.set(me.x, 0.7, me.z);
+    // It catches fire on the way from the back to the hand.
+    const lit = clamp((held.drawn - 0.35) / 0.65); this.much = held.drawn >= 1 ? 1 : 0;
+    for (const { paint, mesh, front } of this.parts) {
+      mesh.material = paint.of(e); tune(mesh.material, e, now, roused); const u = mesh.material.uniforms, burns = e === 'fire';
+      u.uSolid!.value *= burns ? FLAME.clear + (1 - FLAME.clear) * roused : 0.35 + 0.65 * roused; u.uNear!.value = front ? 0.16 : -0.06; u.uLit!.value = lit; if (burns) u.uRough!.value *= FLAME.torn;
+      u.uMap!.value = map; u.uBox!.value = box; u.uThick!.value = thick; u.uThin!.value = FLAME.rest + (FLAME.swing - FLAME.rest) * roused; u.uTongue!.value = FLAME.long; u.uOver!.value = FLAME.over; u.uGoes!.value = this.goes;
+      (u.uEnds!.value as THREE.Vector2).set(parts[0]![0], parts.at(-1)![1]);
+    }
+    for (const w of this.wakes?.all ?? []) tune(w.mesh.material, e, now);
+    return { x: (this.low.x + this.tip.x) / 2, y: Math.max(0.2, (this.low.y + this.tip.y) / 2), z: (this.low.z + this.tip.z) / 2, wake: this.trail };
+  }
+  /** How strong the fire is that it leaves in the air now. */
+  private trail = 0;
+  private wake(e: Element, many: number) {
+    for (const w of this.wakes?.all ?? []) { this.group.remove(w.mesh); w.mesh.geometry.dispose(); w.mesh.material.dispose(); }
+    const way = WAKES[e]; this.wakes = way ? { all: Array.from({ length: many }, () => aside(() => new Blaze(paints(e, way.vertex, way.fragment)))) } : null;
+    for (const w of this.wakes?.all ?? []) this.group.add(w.mesh);
+  }
+  private follow() {
+    const held = this.e && this.fresh ? wielded.get(this.who) : undefined; if (!held || !this.traced) return;
+    this.fresh = false; held.joint.updateWorldMatrix(true, false);
+    const { matrixWorld } = held.joint, { parts } = this.traced; for (const { mesh } of this.parts) mesh.matrixWorld.copy(matrixWorld);
+    this.trail = 0;
+    parts.forEach(([from, to], i) => {
+      // The lower end of a staff points the other way.
+      const [near, far] = to <= 0 ? [to, from] : [from, to]; this.low.set(0, near / SIZE, 0).applyMatrix4(matrixWorld); this.tip.set(0, far / SIZE, 0).applyMatrix4(matrixWorld);
+      const wake = this.wakes?.all[i]; if (wake) this.trail = Math.max(this.trail, wake.frame(this.ms, this.body, this.low, this.tip, this.much));
+    });
+    // How it moves, in tiles a second, evened out a little.
+    const seconds = this.now / 1000; this.now = 0;
+    if (this.sure && seconds > 0) { const k = 1 - Math.exp(-seconds * 18); this.was.subVectors(this.tip, this.was).multiplyScalar(FLAME.lean / seconds).clampLength(0, 2.2); this.goes.lerp(this.was, k); } else if (!this.sure) this.goes.set(0, 0, 0);
+    this.was.copy(this.tip); this.sure = true;
   }
 }

@@ -4,7 +4,7 @@ Read this when you change or add the numbers of a weapon's swing, an off-hand or
 
 In `/?test=feel`, the left side has a slider for each number that the worn item reads. They come from the code, so nobody builds a panel by hand. The mark under a slider is the game's own value.
 
-**A swing needs nothing.** Every combo in `CUTS`, `GREAT`, `OWN` and so on (`client/view/features/combat.ts`) gets its sliders from `client/view/features/swing-knobs.ts`: timing, poses, the freeze on a hit, the trail. The time and contact of the rules move along in that page, so the blow lands when it looks like it.
+**A swing needs nothing.** Every combo in `CUTS`, `GREAT`, `OWN` and so on (`client/view/features/combat.ts`) gets its sliders from `client/view/features/swing-knobs.ts`: timing, poses, the freeze on a hit, the trail, and how it pulls you along. The time and contact of the rules move along in that page, so the blow lands when it looks like it.
 
 **An effect needs one call** (`client/tune.ts`):
 

@@ -1,8 +1,23 @@
-#newer { position: absolute; z-index: 5; top: max(.5rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .6rem; max-width: min(40rem, calc(100vw - 36rem)); padding: .2rem .3rem .2rem .9rem; border-radius: 1.4rem; background: rgb(24 28 52 / .92); pointer-events: auto; }
-#newer[hidden] { display: none; }
-#newer p { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; color: #8ff5df; font-weight: 700; }
-#newer button { flex: none; min-height: 2.1rem; padding: .15rem .8rem; font-size: .82rem; }
+#newer { position: fixed; z-index: 12; top: max(.5rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: grid; gap: .3rem; justify-items: center; width: min(34rem, calc(100vw - 36rem)); color: #fff8e4; font: 700 .85rem/1.3 Nunito, sans-serif; pointer-events: none; }
+#newer .line, #newer .list, #newer #to-test { box-sizing: border-box; max-width: 100%; border-radius: 1.3rem; background: rgb(24 28 52 / .95); box-shadow: 0 0 0 2px #8ff5df, 0 .2rem .8rem rgb(0 0 0 / .3); pointer-events: auto; }
+#newer .line { display: flex; align-items: center; gap: .5rem; padding: .2rem .35rem .2rem 1rem; }
+#newer [hidden], #newer:has(#to-test:not([hidden])) .news { display: none !important; }
+#newer p { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#newer button { flex: none; min-height: 2.1rem; padding: .1rem .8rem; font-size: .82rem; }
+#newer button.hide { min-width: 2.1rem; padding: 0; background: none; color: inherit; font-size: 1.2rem; }
 #newer label { flex: none; display: flex; align-items: center; gap: .3rem; padding-right: .7rem; font-size: .75rem; opacity: .85; }
 #newer input { width: 1rem; height: 1rem; min-height: 0; margin: 0; accent-color: #8fd8c4; }
-@media (max-width: 1100px) { #newer { max-width: calc(100vw - 1.2rem); top: max(6rem, calc(env(safe-area-inset-top) + 5.6rem)); } }
-@media (max-width: 740px) { #newer { flex-wrap: wrap; width: 12.6rem; left: auto; right: .6rem; transform: none; padding: .5rem .7rem; border-radius: 1rem; } #newer p { white-space: normal; } #newer button { min-height: 2.75rem; } }
+#newer .list { display: grid; gap: .1rem; width: 20rem; max-height: 45dvh; overflow-y: auto; padding: .5rem; }
+#newer .list .line { box-shadow: none; background: none; padding: .1rem .2rem .1rem .6rem; }
+#newer .asks { display: contents; }
+#newer #to-test { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; width: auto; padding: .2rem .35rem .2rem 1rem; }
+#newer #to-test[hidden], #newer #to-test header button { display: none; }
+#newer #to-test .answers { flex-wrap: nowrap; }
+#newer #to-test .answers button { min-height: 2.1rem; padding: .1rem .8rem; font-size: .82rem; }
+#newer.shines > .line:not([hidden]) { animation: newer-shines .9s ease-out 3; }
+@keyframes newer-shines { 40% { box-shadow: 0 0 0 .45rem #8ff5df; } }
+@media (max-width: 1100px) { #newer { width: calc(100vw - 1.2rem); top: max(6rem, calc(env(safe-area-inset-top) + 5.6rem)); } }
+@media (max-width: 740px) { #newer { width: 13rem; top: max(8.8rem, calc(env(safe-area-inset-top) + 8.4rem)); left: auto; right: .6rem; transform: none; justify-items: end; font-size: .8rem; } #newer .line, #newer #to-test { flex-wrap: wrap; border-radius: 1rem; padding: .35rem .5rem; } #newer .line p { flex-basis: 100%; white-space: normal; } #newer .list { width: 100%; } #newer .list .line p { flex-basis: 0; } #newer button, #newer #to-test .answers button { min-height: 2.5rem; padding: .1rem .6rem; } }
+/* The open bag lies under the middle. Only a new version still shows then, in the corner beside it. */
+.in-bag #newer :is(.news, .list, #to-test) { display: none !important; }
+@media (min-width: 1101px) { .in-bag #newer { left: .6rem; transform: none; width: 15rem; justify-items: start; } .in-bag #newer .line { flex-wrap: wrap; border-radius: 1rem; padding: .4rem .6rem; } .in-bag #newer p { flex-basis: 100%; white-space: normal; } }

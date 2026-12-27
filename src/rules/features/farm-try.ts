@@ -4,6 +4,8 @@ import { CROP_IDS, CROPS, RIPE, WATER } from '../crops';
 import type { Player } from '../world';
 import { hurtPlayer } from './combat';
 import { farming } from './farming';
+import { closedWithGear, hides } from './gathering';
+import { open } from './gathering-spots';
 
 export function tryFarm(adventure: Adventure, player: Player) {
   // Up and to the right of the player on the screen, so that the water beside them stays free.
@@ -25,4 +27,24 @@ export function tryFarm(adventure: Adventure, player: Player) {
   farming.joined!(adventure, player);
   // A little hurt, so that a star berry shows what it does.
   hurtPlayer(adventure, player, 60, 0, 0);
+}
+
+/** SHOW=crops: one of every crop, ripe and in rows, with an empty planter and a few seeds in front. On the nearest open ground that has room for them. */
+export function tryCrops(adventure: Adventure, player: Player) {
+  const ACROSS = 7, GAP = 1.5, rows = Math.ceil(CROP_IDS.length / ACROSS), until = adventure.now + 600_000, { land } = adventure, seen = open(land, closedWithGear(adventure), hides);
+  /** Right and down on the screen, from a spot. */
+  const from = (s: { x: number; z: number }, right: number, down: number) => ({ x: s.x + (right + down) / Math.SQRT2, z: s.z + (down - right) / Math.SQRT2 });
+  const spots = [...CROP_IDS.map((_, i) => [(i % ACROSS - (ACROSS - 1) / 2) * GAP, (Math.floor(i / ACROSS) - rows) * GAP] as const), [-1.8, 0], [1.8, 0], [0, 0.4]] as const;
+  let best = { x: player.x, z: player.z }, most = -1;
+  for (let far = 0; far < 60 && most < spots.length; far += 2) for (let a = 0; a < 6.28; a += 2 / Math.max(2, far)) {
+    const s = { x: player.x + Math.sin(a) * far, z: player.z + Math.cos(a) * far }, room = spots.filter(([r, d]) => { const at = from(s, r, d); return seen(at) && land.isFree(at.x, at.z, 0.6) && (land.map.wild?.shore(at.x, at.z) ?? 9) > 0.8; }).length;
+    if (room > most) { best = s; most = room; }
+  }
+  for (let right = -6; right <= 6; right += 1.2) for (let down = -rows * GAP - 1; down <= 1; down += 1.2) { const { x, z } = from(best, right, down); adventure.clearGround(x, z); }
+  CROP_IDS.forEach((crop, i) => { const [r, d] = spots[i]!, { x, z } = from(best, r, d); adventure.add('planter', x, z, { crop, stage: RIPE }); });
+  const left = from(best, -1.8, 0), empty = from(best, 1.8, 0);
+  adventure.add('planter', left.x, left.z, { crop: 'dusk_gourd', stage: RIPE - 1, until }); adventure.add('planter', empty.x, empty.z);
+  adventure.moveTo(player, best.x, best.z);
+  adventure.give(player, { pail: 1, starberry: 3, elderberry_seed: 4, button_squash_seed: 4, bell_oats_seed: 4 });
+  farming.joined!(adventure, player);
 }

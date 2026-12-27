@@ -19,7 +19,7 @@ interface Layout { left: string[]; right: string[]; /** Sections that are folded
 /** Whether this page has them at all. */
 export const sidesOn = () => TRY.includes('show=feel');
 /** Where everything stands at first. What isn't named here comes last on its side. */
-const HOME: Layout = { left: ['comments', 'sliders'], right: ['wind', 'hits', 'new', 'fight', 'gear', 'patches'], closed: [] };
+const HOME: Layout = { left: ['comments', 'sliders'], right: ['fight', 'wind', 'hits', 'gear', 'patches'], closed: [] };
 const LAYOUT = 'feel-layout', OPEN: Record<SideName, string> = { left: 'feel-sliders', right: 'feel-gear' }, BOTH: readonly SideName[] = ['left', 'right'];
 /** So far a heading has to be moved before it counts as dragging, in pixels. */
 const MOVES = 6;
