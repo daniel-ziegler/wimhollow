@@ -133,9 +133,16 @@ function keepUp(adventure: Adventure) {
   // One for the wand and one for the sword, so that nobody needs a fight without a weapon.
   const isArmed = isPast(adventure, 'sword');
   if ((hasReached(adventure, 'wand') || adventure.knows('builders_wand') || adventure.knows('thorn_sword')) && !isArmed) handOver(adventure, 'tufts', { thistle_tuft: 2 });
+  // Whoever used them up for something else, such as a second wand, gets another. No imps come before the sword (`WIDE.calm` in dens.ts), so there would be no way on.
+  if (adventure.knows('thorn_sword') && !isArmed && adventure.now - (spared.get(adventure) ?? 0) > SPARE_MS && !someone(adventure, (bag, p) => bag.thistle_tuft || hasWeapon(adventure, p))) {
+    spared.set(adventure, adventure.now);
+    for (const p of adventure.players.values()) adventure.give(p, { thistle_tuft: 1 });
+  }
   // The first gem seed that people see. None lie around until the trail is over (gathering.ts).
   if ((hasReached(adventure, 'seed') || adventure.thingsOf('planter').length) && !isArmed) handOver(adventure, 'seed', { gem_seed: 1 });
 }
+/** When a world last got a spare tuft, and how long until it can get the next. */
+const spared = new WeakMap<Adventure, number>(), SPARE_MS = 30_000;
 /** Gives something to everyone here, once each. */
 function handOver(adventure: Adventure, what: string, items: Items) {
   for (const p of adventure.players.values()) {
