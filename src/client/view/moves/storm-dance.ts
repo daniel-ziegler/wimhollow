@@ -1,4 +1,4 @@
-// The combo of the Silver Storm Staff as one single movement: the first slice runs on into a slash forward, the staff goes up from there and twirls once over the head, where first the crystal and then the back end strikes, and that twirl winds up and lets go into the last slice, where the whole body turns.
+// The combo of the Silver Staff as one single movement: the first slice runs on into a slash forward, the staff goes up from there and twirls once over the head, where first the crystal and then the back end strikes, and that twirl winds up and lets go into the last slice, where the whole body turns.
 // All of it is one curve through the keys below, so nothing can stop where one swing ends and the next begins. The first and the last slice themselves are cuts in features/combat.ts.
 import { clamp } from '../../../rules/numbers';
 import type { Blade } from '../../game';
@@ -24,16 +24,16 @@ const DANCE: readonly Key[] = [
   { at: SLICED, go: 1.6, spin: 0, rise: -0.06, hand: [0.6, -0.2], far: 1.45, body: [0.75, 0.16, 2.6, 1, 0, 0, 0, 0] },
   { at: 320, go: 2.5, spin: 0, rise: 0.3, hand: [0.6, 1.05], far: 2.35, body: [0.5, 0.06, 2, 0.4, 0, 0, 0, 0] },
   { at: 400, go: 3, spin: 0, rise: 0.38, hand: [0.1, 1.15], far: 2.2, body: [-0.75, -0.12, 1, -0.8, 0, 0, 0, 0] },
-  { at: 460, go: 3.35, spin: 0, rise: 0.34, hand: [0.3, 0.95], far: 2.1, body: [0.1, 0.04, 3, 0.3, 0, 0, 0, 0] },
+  { at: 460, go: 3.42, spin: 0, rise: 0.34, hand: [0.25, 1.05], far: 2.2, body: [0.1, -0.06, 1.8, 0.3, 0, 0, 0, 0] },
   { at: 520, go: TURN, spin: 0, rise: -0.14, hand: [1.05, -0.02], far: 2.2, body: [0.7, 0.32, 4.4, 1.7, 0, 0, 0, 0] },
   { at: 565, go: TURN + 1.25, spin: 0, rise: -0.05, hand: [0.75, 0.15], far: 2.3, body: [0.95, 0.24, 3.4, 1.2, 0, 0, 0, 0] },
   { at: 660, go: TURN + 1.75, spin: 0, rise: 0.15, hand: [0.5, 1.1], far: 2.6, body: [0.5, 0.02, 1.4, 0.4, 0, 0, 0, 0] },
   { at: 760, go: TURN + 2.15, spin: 0, rise: 0.3, hand: [0.4, 1.35], far: 2.85, body: [-0.8, -0.2, 0.2, -0.9, 0, 0, 0, 0], glow: 0.15 },
-  { at: 825, go: TURN + 2.55, spin: 0, rise: 0.22, hand: [0.38, 1.32], far: 2.85, body: [0.1, 0.02, 3, 0.2, 0, 0, 0, 0], glow: 0.25 },
+  { at: 825, go: TURN + 2.65, spin: 0, rise: 0.26, hand: [0.38, 1.34], far: 2.85, body: [0.1, -0.1, 1.4, 0.2, 0, 0, 0, 0], glow: 0.25 },
   { at: 885, go: 2 * TURN, spin: 0, rise: -0.3, hand: [0.35, 1.15], far: 2.85, body: [0.7, 0.34, 5, 1.9, 0, 0, 0, 0], glow: 0.4 },
   { at: 930, go: 2 * TURN + 0.75, spin: 0, rise: 0, hand: [0.4, 1.25], far: 2.85, body: [0.8, 0.14, 3, 1, 0, 0, 0, 0], glow: 0.42 },
   { at: 1030, go: 2 * TURN + 0.95, spin: 0, rise: 0.1, hand: [0.4, 1.35], far: 2.9, body: [0.9, -0.12, 0.6, 0.9, 0, 0, 0, 0], glow: 0.5 },
-  { at: 1090, go: 2 * TURN + 1.15, spin: 0, rise: 0.14, hand: [0.3, 1.32], far: 2.85, body: [0, 0.04, 3, 0, 0, 0, 0, 0], glow: 0.55 },
+  { at: 1090, go: 2 * TURN + 1.3, spin: 0, rise: 0.12, hand: [0.32, 1.34], far: 2.87, body: [0, -0.03, 1.6, 0, 0, 0, 0, 0], glow: 0.55 },
   { at: 1150, go: 2.5 * TURN, spin: 0, rise: 0.34, hand: [0.1, 1.2], far: 2.7, body: [-0.9, 0.32, 5, -1.7, 0, 0, 0, 0], glow: 0.7 },
   { at: 1195, go: 2.5 * TURN + 0.5, spin: 0, rise: 0.36, hand: [-0.15, 1], far: 2.4, body: [-1.1, 0.24, 5.2, -1.6, 0, 0, 0, 0, 0.1], glow: 0.75 },
   { at: 1290, go: 3 * TURN + WOUND.yaw - 0.12, spin: 0, rise: 0.36, hand: [-0.7, 0.6], far: 1.6, body: [-1.3, 0.12, 6.4, -1.5, 0, 0, 0, 0, 0.24], glow: 0.9 },
@@ -53,9 +53,24 @@ const SPEEDS = POINTS.map((point, k) => point.map((v, i) => {
   return Math.sign(mean) * Math.min(Math.abs(mean), most);
 }));
 const curve = (a: number, b: number, sets: number, ends: number, long: number, q: number) => { const u = q * q, w = u * q; return (2 * w - 3 * u + 1) * a + (w - 2 * u + q) * sets * long + (3 * u - 2 * w) * b + (w - u) * ends * long; };
-function dancing(at: number): number[] {
+function keyed(at: number): number[] {
   const last = DANCE.length - 1, t = Math.max(DANCE[0]!.at, Math.min(DANCE[last]!.at, at)), k = Math.min(last - 1, Math.max(0, DANCE.findIndex(key => key.at > t) - 1) || (t >= DANCE[last]!.at ? last - 1 : 0)), long = DANCE[k + 1]!.at - DANCE[k]!.at, q = (t - DANCE[k]!.at) / long;
   return POINTS[k]!.map((v, i) => curve(v, POINTS[k + 1]![i]!, SPEEDS[k]![i]!, SPEEDS[k + 1]![i]!, long, q));
+}
+/** The tip has to go around a bend in an arc, also where the staff hangs back while the body turns around under it. So each number is taken together with those shortly before and after it: how the staff points only a little, or it wouldn't whip through as fast, and the arms and the body more. In milliseconds. */
+const EVEN = { go: 11, rise: 30, hand: 30, body: 24 }, GRID = 3;
+const evenOf = (i: number) => (i === 0 ? EVEN.go : i === 2 ? EVEN.rise : i === 3 || i === 4 || i === 5 ? EVEN.hand : EVEN.body);
+/** The whole dance, at each step of GRID. It begins and ends exactly where it did, and as fast. */
+const SMOOTH: readonly number[][] = (() => {
+  const first = DANCE[0]!.at, last = DANCE.at(-1)!.at, many = Math.round((last - first) / GRID), step = (last - first) / many, raw = Array.from({ length: many + 1 }, (_, k) => keyed(first + k * step));
+  // Past both ends it goes on as if turned around there.
+  const at = (k: number, i: number) => (k < 0 ? 2 * raw[0]![i]! - raw[-k]![i]! : k > many ? 2 * raw[many]![i]! - raw[2 * many - k]![i]! : raw[k]![i]!);
+  return raw.map((all, k) => all.map((_, i) => { const wide = evenOf(i) / step, far = Math.ceil(wide * 3); let sum = 0, weight = 0; for (let d = -far; d <= far; d++) { const w = Math.exp(-0.5 * (d / wide) ** 2); sum += at(k + d, i) * w; weight += w; } return sum / weight; }));
+})();
+function dancing(at: number): number[] {
+  const first = DANCE[0]!.at, last = DANCE.at(-1)!.at, many = SMOOTH.length - 1, k = Math.max(0, Math.min(many - 1e-6, (at - first) / (last - first) * many)), a = Math.floor(k), t = k - a, step = (last - first) / many;
+  const slope = (j: number, i: number) => (SMOOTH[Math.min(many, j + 1)]![i]! - SMOOTH[Math.max(0, j - 1)]![i]!) / (Math.min(many, j + 1) - Math.max(0, j - 1)) / step;
+  return SMOOTH[a]!.map((v, i) => curve(v, SMOOTH[a + 1]![i]!, slope(a, i), slope(a + 1, i), step, t));
 }
 /** Where they run out if no other swing follows, and how long that takes. The staff goes on until it points to the front again. */
 const OUT: readonly (Omit<Key, 'at'> & { long: number })[] = [

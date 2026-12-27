@@ -47,6 +47,9 @@ export function changed(m: Matter | Stuff, e: Element | null): Changed {
   }) };
 }
 
+/** Whether everything of this element around a weapon is loose, so that nothing is drawn on the blade or along its way. */
+export const looseOnly = (e: Element) => { const { wears } = POWERS[e]; return !!wears && !wears.coat; };
+
 /** Moved air is nearly white on its lit side and takes the color of the material, or of the element, in its shade. */
 function airOf(m: Stuff, e: Element | null): Air {
   const [light, shade] = m.air ?? [lerpColor(PLAIN[0], m.colors[3], 0.6), lerpColor(PLAIN[1], m.colors[1], 0.6)]; if (!e) return [light, shade];
@@ -58,10 +61,10 @@ const HINT = 0.25;
 const known = new Map<string, Mix>();
 /** Forget what was worked out, after a number has changed. */
 export const mixAgain = () => known.clear();
-export const makingOf = (weapon: WeaponName): Making => (swapped.material ? { way: MAKINGS[weapon].way, material: swapped.material, ...(MAKINGS[weapon].own && { own: MAKINGS[weapon].own }) } : MAKINGS[weapon]);
-/** What happens when this strikes that. element: what a pendant puts in, and otherwise it is the weapon's own. body: null for something that isn't an enemy, such as the air or the ground. */
+export const makingOf = (weapon: WeaponName): Making => (swapped.material ? { way: MAKINGS[weapon].way, material: swapped.material } : MAKINGS[weapon]);
+/** What happens when this strikes that. element: what a pendant or a patch puts in. A weapon by itself has none. body: null for something that isn't an enemy, such as the air or the ground. */
 export function mixOf(weapon: WeaponName, element: Element | null | undefined, enemy: Foe | null): Mix {
-  const making = makingOf(weapon), e = element ?? making.own ?? null, key = `${making.material} ${e} ${enemy} ${weapon}`, had = known.get(key);
+  const making = makingOf(weapon), e = element ?? null, key = `${making.material} ${e} ${enemy} ${weapon}`, had = known.get(key);
   if (had) return had;
   const body: Matter = enemy ? BODIES[enemy] : { ...MATERIALS.stone, gives: [] }, power = e ? POWERS[e] : null;
   const more = (all: Changed, much: number): Changed => ({ ...all, pieces: all.pieces.map(p => ({ ...p, many: p.many * much })), sorts: all.sorts.map(s => ({ ...s, part: s.part * much })) });

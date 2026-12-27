@@ -21,7 +21,7 @@ import { inkFill, inkFlash, inkGhost, inkGlow, inkLine, marks, PERSON, paintForP
 import { Joined, type Piece } from './joined';
 import { gripOf, ITEM_SHAPES, sheath } from './items';
 import { COLORS } from './palette';
-import { ramhornBow } from './gear/second-tier';
+import { birchBow } from './gear/second-tier';
 import { willowBow } from './gear/worn';
 import { formed } from './outfits/shade';
 import { pail } from './planter';
@@ -97,7 +97,7 @@ const GRIP = 0.16; export const BLADE = 1.1;
 export const tipOf = (weapon: string) => (weapon === 'storm_staff' ? 1 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'cloud_staff' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : BLADE);
 /** A sword for both hands is held higher up its long grip, and the other hand is this far below. */
 const HIGHER = 0.2, LOWER = 0.23;
-/** The Silver Storm Staff is held around its middle. */
+/** The Silver Staff is held around its middle. */
 const MIDDLE = 0.45, APART = 0.36;
 /** The Silver Spear slides through the hand in front, which holds it somewhere between these two places up the shaft from the other hand, in tiles. It stays near `front`: ahead of the belly, in the figure's own units, whichever way the body has turned. */
 const SLIDES = { from: 0.13, to: 0.62, front: new THREE.Vector3(-5, 15, 11) } as const;
@@ -126,7 +126,7 @@ function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number, folds: num
 }
 /** An item as big as the figure is before it is shrunk, held at the middle. */
 const fitted = (shape: THREE.BufferGeometry) => shape.translate(0, -GRIP, 0).scale(1 / SIZE, 1 / SIZE, 1 / SIZE);
-const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : item === 'ramhorn_bow' ? ramhornBow(false) : ITEM_SHAPES[item](); return solid ? fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -longGrip(item), 0) : solid) : null; };
+const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : item === 'ramhorn_bow' ? birchBow(false) : ITEM_SHAPES[item](); return solid ? fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -longGrip(item), 0) : solid) : null; };
 /** The Thistle Bow's string, in tiles from the hand: how far up and down it is tied, how far behind the hand it rests, and how far it is drawn. */
 const STRING = { up: 0.58, back: 0.17, pull: 0.32, wide: 0.011 };
 /** How a bow lies on the back: slanted, with the string outside. */

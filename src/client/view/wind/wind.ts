@@ -44,11 +44,11 @@ class Strips {
 }
 
 /** Where the blade was: its tip, and how far in its wind reaches. at: since when the air there is by itself. gone: how far the tip had come along its way, in tiles. */
-interface Spot { tip: THREE.Vector3; inner: THREE.Vector3; at: number; gone: number }
+interface Spot { tip: THREE.Vector3; inner: THREE.Vector3; at: number; gone: number; /** From 0 for a blade that hardly moves to 1 for a fast one. */ fast?: number }
 /** One line of a strand, with the moment the wind got to each point of it. */
 interface Strand { from: number; long: number; deep: number; wide: number; seed: number; /** Whether it rolls up at its end. With all of them it looks like handwriting. */ curls: boolean; points: { at: number; p: THREE.Vector3 }[]; done: boolean }
 interface Puff { p: THREE.Vector3; v: THREE.Vector3; at: number; last: number; size: number; seed: number; tint: Tint }
-interface Trail { look: WindLook; key: object; spots: Spot[]; ms: number; share: number; over: boolean; tint: Tint; strong: number; hard: number; seed: number; strands: Strand[]; next: number; shed: number; hand: { x: number; z: number } }
+interface Trail { look: WindLook; key: object; spots: Spot[]; ms: number; /** How long until the next spot, in milliseconds. */ step: number; share: number; over: boolean; tint: Tint; strong: number; hard: number; seed: number; strands: Strand[]; next: number; shed: number; hand: { x: number; z: number } }
 /** What a swing tells about itself in one picture. */
 export interface Blade {
   /** The swing it belongs to: a new one begins a new trail. */ key: object;
@@ -63,10 +63,17 @@ interface Ring extends RingOf { look: WindLook; seed: number; shed: number; spin
 
 const a = V(), b = V(), c = V(), side = V(), along = V();
 const EACH = 5; // a spot at least this often, in milliseconds
+const FAST = 0.022; // a tip as fast as this leaves all of its wind, in tiles for each millisecond
+const APART = 0.09; // and about this close to the one before, in tiles, or a fast blade leaves a trail with corners
+
+/** gone: how far along the ribbon it is, in tiles, so that its streaks stay where they are in the air. */
+export interface RibbonPoint { p: THREE.Vector3; gone: number; age: number; wide: number }
 
 export class Wind {
   readonly group = new THREE.Group();
   bits: Bits | null = null;
+  /** Ribbons of torn air for this one picture, from whoever has some. */
+  private ribbons: { points: readonly RibbonPoint[]; strong: number; seed: number; tint: Tint }[] = [];
   private trails: Trail[] = []; private rings: Ring[] = []; private puffs: Puff[] = [];
   private readonly latest = new Map<number, Trail>();
   private readonly strips = { ground: new Strips('ground', 3000, 1), shimmer: new Strips('shimmer', 3000, 2), brush: new Strips('brush', 4000, 2), strand: new Strips('strand', 12000, 3), puff: new Strips('puff', 3000, 3) };
@@ -76,21 +83,25 @@ export class Wind {
   }
   /** One of each paint, to be made ready behind the loading screen. */
   first() { return (Object.keys(PAINTS) as PaintName[]).map(name => new THREE.Mesh(this.strips[name].mesh.geometry, PAINTS[name]())); }
-  clear() { this.trails = []; this.rings = []; this.puffs = []; this.latest.clear(); }
+  clear() { this.trails = []; this.rings = []; this.puffs = []; this.ribbons = []; this.latest.clear(); }
 
   /** Call for each picture of a swing that leaves a trail. */
   blade(who: number, { key, from, to, ms, x, z, at, tint, hard, strong }: Blade, now: number) {
     if (wind.trail === 'today') return;
     let t = this.latest.get(who);
-    if (t?.key !== key) { if (ms <= from || ms > to + 60) return; t = { look: wind.trail, key, spots: [], ms: from, share: 0, over: false, tint, strong, hard, seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x, z } }; this.latest.set(who, t); this.trails.push(t); }
+    if (t?.key !== key) { if (ms <= from || ms > to + 60) return; t = { look: wind.trail, key, spots: [], ms: from, step: 2, share: 0, over: false, tint, strong, hard, seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x, z } }; this.latest.set(who, t); this.trails.push(t); }
     const last = Math.min(ms, to), first = t.ms, back = t.hand;
     if (!t.over && last > first) {
-      const many = Math.min(24, Math.ceil((last - first) / EACH));
-      for (let i = 1; i <= many; i++) {
-        const when = mix(first, last, i / many), tip = V(), inner = V(), had = t.spots.at(-1), q = 1 - i / many, ox = (back.x - x) * q, oz = (back.z - z) * q;
+      const least = (last - first) / 40; let when = first, step = Math.max(least, t.step);
+      while (when < last) {
+        when = last - when < step * 1.3 ? last : when + step;
+        const tip = V(), inner = V(), had = t.spots.at(-1), q = (last - when) / (last - first), ox = (back.x - x) * q, oz = (back.z - z) * q;
         at(when, tip, inner); tip.x += ox; tip.z += oz; inner.x += ox; inner.z += oz;
-        t.spots.push({ tip, inner, at: now - (ms - when), gone: had ? had.gone + had.tip.distanceTo(tip) : 0 });
+        const gone = had ? had.tip.distanceTo(tip) : 0, then = now - (ms - when), took = had ? then - had.at : 0, fast = took > 0 ? clamp(gone / took / FAST) : 1;
+        t.spots.push({ tip, inner, at: then, gone: had ? had.gone + gone : 0, fast: mix(had?.fast ?? fast, fast, clamp(took / 14)) });
+        if (gone) step = Math.max(least, Math.min(EACH, step * Math.max(0.4, Math.min(2, APART / gone))));
       }
+      t.step = step;
       t.ms = last; t.share = (last - from) / Math.max(1, to - from);
     }
     t.hand = { x, z };
@@ -103,15 +114,18 @@ export class Wind {
     if (long < 0.05) return;
     side.set(to.z - from.z, 0, from.x - to.x).normalize().multiplyScalar(wide);
     for (let i = 0; i <= n; i++) { const p = V().lerpVectors(from, to, i / n), w = Math.sin(Math.PI * (0.15 + 0.8 * i / n)); spots.push({ tip: p.clone().addScaledVector(side, w), inner: p.addScaledVector(side, -w), at: now + 45 * i / n, gone: long * i / n }); }
-    this.trails.push({ look: wind.trail, key: {}, spots, ms: 0, share: 0, over: true, tint, strong: 1, hard: 1, seed: Math.random(), strands: [], next: 0, shed: 0, hand: from });
+    this.trails.push({ look: wind.trail, key: {}, spots, ms: 0, step: EACH, share: 0, over: true, tint, strong: 1, hard: 1, seed: Math.random(), strands: [], next: 0, shed: 0, hand: from });
     if (wind.trail === 'gust') this.bits?.throw('leaf', Math.round(4 * WIND_LOOKS.gust.amount), to.x, to.z, Math.atan2(to.x - from.x, to.z - from.z), 0.3, 5 * WIND_LOOKS.gust.drift, LEAVES, to.y, 0.12);
   }
   /** A heavy blow came down. */
   ring(ring: RingOf) { if (wind.ring !== 'today') this.rings.push({ ...ring, look: wind.ring, seed: Math.random(), shed: 0, spin: Math.random() < 0.5 ? 1 : -1 }); }
 
+  /** Shows a ribbon in the next picture, in the paint of Torn gust and with its width to the camera. */
+  ribbon(points: readonly RibbonPoint[], strong: number, seed: number, tint: Tint) { this.ribbons.push({ points, strong, seed, tint }); }
+
   frame(now: number, seconds: number, facing: THREE.Quaternion) {
     const all = Object.values(this.strips);
-    if (!this.trails.length && !this.rings.length && !this.puffs.length) { for (const s of all) if (s.mesh.visible) { s.begin(); s.end(); } return; }
+    if (!this.trails.length && !this.rings.length && !this.puffs.length && !this.ribbons.length) { for (const s of all) if (s.mesh.visible) { s.begin(); s.end(); } return; }
     eye.set(0, 0, -1).applyQuaternion(facing); right.set(1, 0, 0).applyQuaternion(facing); up.set(0, 1, 0).applyQuaternion(facing);
     for (const s of all) s.begin();
     // Air that nobody adds to any more, because the swing was broken off.
@@ -123,21 +137,31 @@ export class Wind {
     for (const r of this.rings) this.runs(r, now, seconds);
     this.puffs = this.puffs.filter(p => now - p.at < p.last);
     for (const p of this.puffs) this.puff(p, now, seconds);
+    for (const r of this.ribbons) this.streams(r); this.ribbons = [];
     for (const s of all) s.end();
+  }
+  private streams({ points, strong, seed, tint }: Wind['ribbons'][number]) {
+    const strip = this.strips.brush; if (!strip.fits(points.length * 2)) return;
+    points.forEach(({ p, gone, age, wide }, i) => {
+      along.subVectors(points[Math.min(points.length - 1, i + 1)]!.p, points[Math.max(0, i - 1)]!.p); side.crossVectors(along, eye); if (side.lengthSq() < 1e-9) side.copy(up); side.normalize().multiplyScalar(wide);
+      strip.point(p.x - side.x, p.y - side.y, p.z - side.z, gone, 0, age, strong, 1, seed, tint); strip.point(p.x + side.x, p.y + side.y, p.z + side.z, gone, 1, age, strong, 1, seed, tint);
+      if (i) strip.join();
+    });
   }
 
   /** The way between the blade's tip and its inner end, for `brush`, `shimmer` and on the ground for `gust`. */
   private sheet(t: Trail, now: number) {
     const look = t.look as 'brush' | 'shimmer' | 'gust', l = WIND_LOOKS[look], { spots, tint } = t, name = look === 'gust' ? 'ground' : look, strip = this.strips[name], stays = l.stays;
     let open = false;
-    // Every second spot is enough for the eye.
-    const step = spots.length > 60 ? 2 : 1, begin = spots[0]!, end = spots.at(-1)!;
-    for (let i = 0; i < spots.length; i += step) {
-      const { tip, inner, at, gone } = spots[i]!, age = (now - at) / stays;
+    const begin = spots[0]!, end = spots.at(-1)!; let drawn = -1;
+    for (const spot of spots) {
+      const { tip, inner, at, gone } = spot, age = (now - at) / stays;
+      // A slow blade leaves more spots than the eye needs.
+      if (open && spot !== end && gone - drawn < APART * 0.6) continue;
       if (age >= 1 || age < 0) { open = false; continue; }
       if (!strip.fits(6)) return;
       // Pointed where it begins, and thin right behind the blade once that has stopped.
-      const starts = smooth(clamp((gone - begin.gone) / 0.7)), wide = l.wide * (0.25 + 0.75 * starts) * (look === 'gust' ? 1 : 0.4 + 0.6 * smooth(clamp(age * 5))), drift = l.drift * age * 0.3, body = clamp(starts * 1.4) * (t.over ? 0.55 + 0.45 * clamp((end.gone - gone) / 0.5) : 1);
+      const starts = smooth(clamp((gone - begin.gone) / 0.7)), wide = l.wide * (0.25 + 0.75 * starts) * (look === 'gust' ? 1 : 0.4 + 0.6 * smooth(clamp(age * 5))) * (0.2 + 0.8 * smooth(spot.fast ?? 1)), drift = l.drift * age * 0.3, body = clamp(starts * 1.4) * (t.over ? 0.55 + 0.45 * clamp((end.gone - gone) / 0.5) : 1);
       a.copy(tip); b.copy(inner); c.subVectors(a, b); c.y = 0; if (c.lengthSq() > 1e-6) c.normalize();
       b.lerpVectors(a, b, Math.min(1.25, wide * (1 - 0.35 * age))).addScaledVector(c, drift * 0.6); a.addScaledVector(c, drift);
       if (look === 'gust') {
@@ -150,7 +174,7 @@ export class Wind {
         a.y = Math.max(0.04, a.y); b.y = Math.max(0.04, b.y);
         strip.point(a.x, a.y, a.z, gone, 1, age, l.strong * t.strong * body, 0, t.seed, tint); strip.point(b.x, b.y, b.z, gone, -1, age, l.strong * t.strong * body, 0, t.seed, tint);
       }
-      if (open) strip.join(); open = true;
+      if (open) strip.join(); open = true; drawn = gone;
     }
     if (look === 'gust' && !t.over && this.bits) {
       // What lies in the way flies along with the blade.

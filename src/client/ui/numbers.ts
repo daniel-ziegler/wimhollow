@@ -46,7 +46,7 @@ function steals(hits: readonly number[], gaps: readonly number[], efficacy: numb
   let room: number = most;
   return hits.map((damage, i) => { const much = Math.min(room, damage * part); room = Math.min(most, room - much + gaps[i]! / 1000 * most); return much; });
 }
-/** The Silver Bow's second shot is two arrows, and both hit whoever stands there. */
+/** The Birch Bow's second shot is two arrows, and both hit whoever stands there. */
 const arrowsIn = (item: ItemId, move: number) => (item === 'ramhorn_bow' && move === 1 ? 2 : 1);
 /** Things that happen twice with a Twin Cherry, the second time weaker. */
 const again = (n: number, twice: boolean) => (twice ? [tenth(n), tenth(n * TWICE.part)] : [tenth(n)]);

@@ -7,7 +7,7 @@ import { isFood } from '../../../rules/food';
 import { healthOf, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown, contents } from '../../../rules/features/storage';
 import { USE_REACH } from '../../../rules/config';
-import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, spacesIn, spacesUsed, bestTool, toolSlotOf, type Group, type ItemId, type RecipeId } from '../../../rules/items';
+import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, spacesIn, spacesUsed, bestTool, toolSlotOf, heldIn, type Group, type ItemId, type RecipeId, type WearSlot } from '../../../rules/items';
 import { Gift } from '../gift';
 import { Leaves, star } from '../leaves';
 import { inOrder, onShelves } from '../recipe-order';
@@ -16,7 +16,7 @@ import { looksNow, overlay, picture, SATCHEL, showKinds } from '../pictures';
 import { RecipeCard, sign, spray } from '../recipe-card';
 import { isArriving } from '../../arriving';
 import { chestPage, chestWindow, shelvesOf } from './chest-window';
-import { pageWears, QUICK, wearsAtOnce } from '../quick-gear';
+import { offAtOnce, QUICK, wearsAtOnce } from '../quick-gear';
 import { gearSlots, slotFor, toolSlots } from './gear';
 import { fightOf } from '../../fight';
 import { hasPlaceFor, needsPlanter } from '../../placing';
@@ -172,7 +172,7 @@ export const bag: StartScreen = app => {
   showKinds(game.gear);
   statsFor(() => game);
   const tip = game.gear ? new Tip(hud) : null;
-  if (tip) tip.deedOf = ({ dataset: { slot, tool } }) => (tool === 'wand' && count('builders_wand') ? { text: 'Start building', key: 'B', run: build }
+  if (tip) tip.deedOf = ({ dataset: { slot, tool, wear } }) => (wear ? heldIn(game.worn, wear as WearSlot) && { text: 'Take off', key: 'Right click', run: () => takeOff(wear) } : tool === 'wand' && count('builders_wand') ? { text: 'Start building', key: 'B', run: build }
     : slot && hotbar.childElementCount ? { text: Number(slot) === FRESH ? 'Put in your bag' : 'Remove from hotbar', key: 'Z', run: () => remove(Number(slot)) } : null);
   onExplain(() => { if (open && shown) draw(); });
   /** Shows for a moment what you just took in hand. */
@@ -454,6 +454,13 @@ export const bag: StartScreen = app => {
   /** What you are about to take off. The rules may say no, such as in a fight, so it only flies into the bag once it is off. */
   let leaving: { item: ItemId; from: DOMRect | undefined; until: number } | null = null;
   const comesOff = (item: ItemId, slot: string) => { leaving = { item, from: slotBox(slot), until: performance.now() + 1500 }; };
+  /** Empties a slot of what you wear. A weapon for both hands goes off from the off-hand's slot too, which it fills. */
+  function takeOff(slot: string) {
+    const item = heldIn(game.worn, slot as WearSlot), from = item && slotFor(item);
+    if (!from) return;
+    comesOff(item, from);
+    if (!offAtOnce(app, from)) app.ask('gear', { off: from });
+  }
   /** Puts an item on, if it belongs in that slot. */
   function wear(item: ItemId, slot: string) {
     if (slotFor(item) !== slot || wearsAtOnce(app, item)) return;
@@ -601,7 +608,7 @@ export const bag: StartScreen = app => {
     else if (isItemId(data.item) && slotFor(data.item) && !chest() && wearsAtOnce(app, data.item)) picked = null;
     else if (isItemId(data.item)) { const nth = Number(data.nth) || 0; picked = picked?.item === data.item && picked.nth === nth ? null : { item: data.item, from: null, nth, stack: stacksOf(data.item)[nth] }; }
     else if (data.wear) {
-      if (picked) wear(picked.item, data.wear); else if (pageWears({ off: data.wear as keyof typeof game.worn })) { /* The page did it. */ } else if (Object.values(game.worn).some(item => item && slotFor(item) === data.wear)) { const off = game.worn[data.wear as keyof typeof game.worn]; if (off) comesOff(off, data.wear); app.ask('gear', { off: data.wear }); }
+      if (picked) wear(picked.item, data.wear); else takeOff(data.wear);
       picked = null;
     } else if (data.slot) {
       const slot = Number(data.slot), item = inSlot(slot);
@@ -610,11 +617,12 @@ export const bag: StartScreen = app => {
     draw();
   }
   main.addEventListener('click', pressed); crate.addEventListener('click', pressed); beside.addEventListener('click', e => { if ((e.target as Element).closest('[data-dock], [data-away]')) pressed(e); });
-  // A right click drops, or takes a stack out of the bar. A long press on a touch screen comes here too, but there it is the start of a drag.
+  // A right click drops, takes a stack out of the bar, or takes off what you wear. A long press on a touch screen comes here too, but there it is the start of a drag.
   const second = (e: MouseEvent) => {
     e.preventDefault();
     if (touch || drag || beside.contains(e.target as Node)) return;
-    const { item, slot, wear, nth, stored } = (e.target as Element).closest<HTMLElement>('[data-item], [data-slot], [data-wear], [data-stored]')?.dataset ?? {};
+    const { item, slot, wear: off, nth, stored } = (e.target as Element).closest<HTMLElement>('[data-item], [data-slot], [data-wear], [data-stored]')?.dataset ?? {};
+    if (off) { picked = null; takeOff(off); draw(); return; }
     // Beside an open chest it moves a part of a stack to the other side.
     if (chest()) {
       const from = slot ? Number(slot) : null, it = stored ?? item ?? inSlot(from), stack = !isItemId(it) || stored ? undefined : from === null ? stacksOf(it)[Number(nth) || 0] : stackIn(from), all = !isItemId(it) ? 0 : stored ? shelf(it, Number(nth) || 0) : stack?.count ?? 0;
@@ -626,8 +634,7 @@ export const bag: StartScreen = app => {
     }
     if (slot) { remove(Number(slot)); return; }
     if (!open) return;
-    const what = wear ? game.worn[wear as keyof typeof game.worn] : item;
-    if (isItemId(what) && count(what)) dropFrom(what, wear ? undefined : stacksOf(what)[Number(nth) || 0]);
+    if (isItemId(item) && count(item)) dropFrom(item, stacksOf(item)[Number(nth) || 0]);
   };
   for (const where of [pack, hotbar, worn]) where.addEventListener('contextmenu', second);
   const part = (some: number) => { if (parting) { parting.some = some; drawSplit(); } }, whole = () => { parting = null; drawSplit(); pack.querySelector<HTMLElement>('.shut')?.focus({ preventScroll: true }); };

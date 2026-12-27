@@ -1,12 +1,13 @@
-// The weapons of the second tier. All of them are made of one metal, see dawnsilver.ts, on dark shafts with pale thread, and most carry a small golden sun, so that they look like one family. They stand along y like the others.
+// The weapons of the second tier. All of them but the Birch Bow are made of one metal, see dawnsilver.ts, on dark shafts with pale thread, and most carry a small golden sun, so that they look like one family. They stand along y like the others.
 import * as THREE from 'three';
 import type { Shape } from '../items';
+import { COLORS } from '../palette';
 import { half } from '../thorn-sword';
 import { DAWN, LIFE } from './dawnsilver';
 import { ball, bare, flank, join, lathe, O, piece, rod, TAU, wound, type Flat } from './pieces';
 import type { Three } from '../soft';
 
-const { shade, body, light, edge } = DAWN, WOOD = 0x46506b, CREAM = 0xe9eef4, SUN = 0xffd27a, SPARK = 0x86c4f8;
+const { shade, body, light, edge } = DAWN, WOOD = 0x46506b, CREAM = 0xe9eef4, SUN = 0xffd27a, MOON = 0xc6d3f2;
 /** A half sun with its rays, which looks both ways. */
 const sun = (at: Three, size: number, rays = 5, turn = 0) => [
   piece(ball(), SUN, at, O, [size, size, size * 0.6]),
@@ -54,17 +55,25 @@ export function bellringer(): Shape {
   ]).translate(0, -0.16, 0).scale(0.76, 0.76, 0.76).translate(0, 0.16, 0) };
 }
 
-/** Silver Bow: two blades of metal like wings, bound to a grip. The string is tied where the Thistle Bow's is. */
-export function ramhornBow(string = true): Shape {
-  const y = 0.16, limb = (s: 1 | -1) => {
-    const way: Flat = [[0.03, y + s * 0.03], [0.1, y + s * 0.2], [0.05, y + s * 0.39], [-0.07, y + s * 0.51], [-0.17, y + s * 0.59], [-0.21, y + s * 0.7], [-0.16, y + s * 0.8]], wide = (t: number) => 0.075 * Math.sin(Math.PI * Math.min(1, 0.22 + t * 0.8)) ** 0.7 + 0.006, thick = (t: number) => 0.045 * (1 - t * 0.7);
-    return [piece(flank(way, wide, thick, -1), s > 0 ? light : body), piece(flank(way, wide, thick, 1), s > 0 ? body : light),
-      // Two feathers that stand off each wing.
-      ...([[0.12, 0.28, 0.24, -1.05], [0.05, 0.44, 0.19, -0.75]] as const).map(([x, up, long, a]) => piece(new THREE.ConeGeometry(0.036, long, 6), edge, [x + 0.05, y + s * up, 0], [0, 0, s > 0 ? a : Math.PI - a], [1, 1, 0.5]))];
+/** Birch Bow, the one weapon of this tier without metal: two broad limbs split from a white birch. The bark with its dark marks is still on their backs, and the honey-colored wood shows toward the string. A coral cloth is wound around the grip between birch leaves. The string is tied where the Thistle Bow's is. */
+export function birchBow(string = true): Shape {
+  const y = 0.16, { woods, golds, corals } = COLORS, BARK = 0xfff6e2, MARK = 0x5f3943, HONEY = woods[3], PALE = 0xf7e3bd;
+  const limb = (s: 1 | -1) => {
+    const way: Flat = [[0.035, y + s * 0.05], [0.075, y + s * 0.2], [0.045, y + s * 0.37], [-0.075, y + s * 0.51], [-0.17, y + s * 0.59], [-0.2, y + s * 0.69], [-0.13, y + s * 0.8]], line = new THREE.CatmullRomCurve3(way.map(([a, b]) => new THREE.Vector3(a, b, 0)));
+    const wide = (t: number) => 0.092 * Math.sin(Math.PI * Math.min(1, 0.3 + t * 0.62)) ** 0.8 + 0.014, thick = (t: number) => 0.042 * (1 - t * 0.5);
+    // Short dark marks across the bark, on both faces.
+    const marks = ([[0.17, 0.62, 0.05], [0.29, 0.4, 0.034], [0.4, 0.62, 0.056], [0.52, 0.38, 0.032], [0.63, 0.58, 0.044], [0.76, 0.5, 0.03]] as const).flatMap(([t, out, long]) => {
+      const p = line.getPointAt(t), go = line.getTangentAt(t), side = [go.y * s, -go.x * s] as const, off = wide(t) * out, deep = thick(t) * (1 - out);
+      return [1, -1].map(face => bare(piece(new THREE.CapsuleGeometry(0.0085, long, 3, 6), MARK, [p.x + side[0] * off, p.y + side[1] * off, face * (deep + 0.004)], [0, 0, Math.atan2(-side[0], side[1])])));
+    });
+    return [piece(flank(way, wide, thick, s), BARK), piece(flank(way, t => wide(t) * 0.42, thick, s > 0 ? -1 : 1), HONEY), ...marks,
+      // Where the end was cut, and the thread that holds the string.
+      piece(ball(), PALE, [-0.13, y + s * 0.8, 0], O, [0.032, 0.032, 0.03]), piece(new THREE.TorusGeometry(0.036, 0.014, 6, 14), corals[2], [-0.168, y + s * 0.585, 0], [1.571, s * -0.7, 0]),
+      // Two leaves beside the grip.
+      ...([[0.105, 0.135, -0.95, 0.075, golds[1]], [0.09, 0.175, -0.3, 0.062, golds[2]]] as const).map(([x, up, a, long, color]) => piece(ball(), color, [x, y + s * up, 0.045], [0, 0, s > 0 ? a : Math.PI - a], [long * 0.55, long, 0.018]))];
   };
   return { solid: join([
-    ...limb(1), ...limb(-1), rod([[0.03, y - 0.1, 0], [0.045, y, 0], [0.03, y + 0.1, 0]], 0.05, WOOD, 6), ...Array.from({ length: 5 }, (_, i) => piece(new THREE.TorusGeometry(0.056, 0.014, 6, 14), CREAM, [0.036, y - 0.064 + i * 0.032, 0], [1.571, 0, 0])),
-    piece(ball(), SUN, [0.095, y, 0], O, [0.04, 0.05, 0.05]),
+    ...limb(1), ...limb(-1), rod([[0.03, y - 0.11, 0], [0.045, y, 0], [0.03, y + 0.11, 0]], 0.05, HONEY, 6), ...Array.from({ length: 6 }, (_, i) => piece(new THREE.TorusGeometry(0.053, 0.017, 6, 14), corals[i % 2 ? 1 : 2], [0.036, y - 0.07 + i * 0.028, 0], [1.571, 0, 0])),
     ...(string ? [rod([[-0.17, y + 0.58, 0], [-0.17, y - 0.58, 0]], 0.009, CREAM, 2, 5)] : []),
   ]) };
 }
@@ -88,16 +97,16 @@ export function cloudStaff(): Shape {
   ]) };
 }
 
-/** Silver Storm Staff: two horns of metal around a crystal with lightning in it, and bolts that stand off below. The bolt leaves between two small prongs at the back end. */
+/** Silver Staff: two horns of metal around a moonstone, and two silver leaves below. Its ray leaves between two small prongs at the back end. */
 export function stormStaff(): Shape {
   const y = 1.12, horn = (s: 1 | -1) => { const way: Flat = [[s * 0.02, y - 0.26], [s * 0.2, y - 0.16], [s * 0.27, y + 0.06], [s * 0.2, y + 0.28], [s * 0.07, y + 0.42]], wide = (t: number) => 0.058 * (1 - t) ** 0.6 + 0.006, deep = (t: number) => 0.046 * (1 - t * 0.8); return [piece(flank(way, wide, deep, -1), s > 0 ? light : body), piece(flank(way, wide, deep, 1), s > 0 ? body : light)]; };
-  const bolt = (s: 1 | -1) => { const shape = new THREE.Shape(); ([[0, 0], [0.13, 0.05], [0.1, 0.1], [0.24, 0.16], [0.07, 0.13], [0.1, 0.08], [0, 0.07]] as const).forEach(([x, up], i) => shape[i ? 'lineTo' : 'moveTo'](s * (x + 0.03), y - 0.36 + up)); return piece(new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false }).translate(0, 0, -0.015), SPARK); };
+  const ray = (s: 1 | -1) => piece(flank([[s * 0.05, y - 0.34], [s * 0.16, y - 0.27], [s * 0.25, y - 0.12]], (t: number) => 0.04 * Math.sin(Math.PI * Math.min(1, 0.25 + t * 0.75)) + 0.003, (t: number) => 0.022 * (1 - t * 0.8), s), s > 0 ? body : light);
   return { solid: join([
     rod([[0, -0.36, 0], [-0.012, 0.2, 0], [0.012, 0.55, 0], [0, 0.88, 0]], 0.044, WOOD, 16), piece(ball(), shade, [0, -0.36, 0], O, [0.07, 0.056, 0.07]),
-    ...[1, -1].map(s => rod([[s * 0.03, -0.38, 0], [s * 0.1, -0.46, 0], [s * 0.09, -0.57, 0], [s * 0.045, -0.64, 0]], t => 0.03 * (1 - t * 0.75), s > 0 ? light : body, 10)), piece(new THREE.OctahedronGeometry(1), SPARK, [0, -0.49, 0], O, [0.045, 0.07, 0.045]),
+    ...[1, -1].map(s => rod([[s * 0.03, -0.38, 0], [s * 0.1, -0.46, 0], [s * 0.09, -0.57, 0], [s * 0.045, -0.64, 0]], t => 0.03 * (1 - t * 0.75), s > 0 ? light : body, 10)), piece(new THREE.OctahedronGeometry(1), MOON, [0, -0.49, 0], O, [0.045, 0.07, 0.045]),
     ...wound(0.14, 4, 0.047, CREAM), ...wound(0.5, 5, 0.046, CREAM), piece(ball(), shade, [0, y - 0.25, 0], O, [0.075, 0.06, 0.075]),
-    ...horn(1), ...horn(-1), bolt(1), bolt(-1),
-    piece(new THREE.OctahedronGeometry(1), SPARK, [0, y + 0.07, 0], O, [0.115, 0.2, 0.115]), bare(piece(new THREE.OctahedronGeometry(1), 0xf4fbff, [0, y + 0.07, 0.05], O, [0.055, 0.12, 0.075])),
+    ...horn(1), ...horn(-1), ray(1), ray(-1),
+    piece(new THREE.OctahedronGeometry(1), MOON, [0, y + 0.07, 0], O, [0.115, 0.2, 0.115]), bare(piece(new THREE.OctahedronGeometry(1), 0xf8faff, [0, y + 0.07, 0.05], O, [0.055, 0.12, 0.075])),
   ]) };
 }
 

@@ -1,3 +1,4 @@
+import './pace';
 import './ui/unchanged';
 import './ui/sideways';
 import { APART, query, TRY } from './address';

@@ -11,16 +11,16 @@ const { item, body, stays } = mixOf(weapon, element, imp.kind); // element: what
 - `item` is the weapon's half and `body` the enemy's. Each has `colors` (four, from shade to edge of light), how far it became the element (`tint`), how much it shines (`bright`), and what comes off it: `sorts` for the weapon, `pieces` for the enemy, with all numbers for their flight.
 - `stays` is how long the element goes on in this enemy, next to an imp.
 - `air` is the wind of a swing and of a slam's ring: its lit side and its shade. Wood, stone and amber get theirs from their colors by rule.
-- `making` is how the weapon hits (`way`), its material and its own element. `ways.ts` says which way each blow of a combo goes (`acrossOf`, `wayOf`).
+- `making` is how the weapon hits (`way`), and its material. It never brings an element: that comes from a pendant or something else that adds one. `ways.ts` says which way each blow of a combo goes (`acrossOf`, `wayOf`).
 
 **The descriptions** are in `matter.ts`, and a missing one doesn't build:
 
 | What is new | Its one line |
 | --- | --- |
-| A weapon | `MAKINGS`: how it hits, its material by what strikes in its picture and not by its name, a `hint` of something else on it, and an element that lives in it |
+| A weapon | `MAKINGS`: how it hits, its material by what strikes in its picture and not by its name, and a `hint` of something else on it. Never an element |
 | A material | `MATERIALS`: four colors, what it breaks into, and its traits |
 | An enemy or a boss | `BODIES`: the same, with what flies out of it |
-| An element | its look in `pack/look.ts`, and `POWERS`: what it does to anything (`always`) and to whatever has a trait (`on`), and what goes on in an enemy after a blow (`after`) |
+| An element | its look in `pack/look.ts`, and `POWERS`: what it does to anything (`always`) and to whatever has a trait (`on`), and what goes on in an enemy after a blow (`after`). `wears` is what is loose around a weapon and dragged behind by a swing: leaves, ice, smoke, motes of light (`view/wind/carried.ts`). Without `coat` nothing is drawn on the blade itself |
 
 **Traits** are what makes this work for mixes that nobody thought of: `hard`, `shines`, `glows`, `burns`, `leads`, `lives`, `wet`, each from 0 to 1. An element only knows traits. Fire makes what `glows` hot and turns what `burns` into embers, whether that is a thistle sword or a woolly enemy. So never write the name of a material, an element or an enemy where something is drawn. If a mix looks wrong, a trait or a rule is wrong, and mending that mends all others like it.
 

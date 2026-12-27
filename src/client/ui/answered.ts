@@ -1,7 +1,7 @@
 // For pages with a list of new things of their own, such as ?test=feel: which of them this browser has answered, and the panel that asks about the open one (to-test.ts).
 import { kept } from './pane';
 
-const DONE = 'tests-answered', REMEMBERS = 60;
+const DONE = 'tests-answered', REMEMBERS = 200;
 /** An entry that changes after an answer needs a new id, so that it shows again. */
 export interface Entry { id: string; says: string }
 
@@ -12,6 +12,7 @@ export const answered = (id: string) => doneTests().includes(`${id} 0`);
 /** Calls this whenever something was answered. */
 export const onAnswered = (changed: () => void) => { hearing.add(changed); };
 export function keepAnswered(mark: string) { kept.write(DONE, [...doneTests(), mark].slice(-REMEMBERS)); for (const changed of hearing) changed(); }
+export function takeBack(mark: string) { kept.write(DONE, doneTests().filter(d => d !== mark)); for (const changed of hearing) changed(); }
 
 let open: Entry | null = null, opened = () => {};
 export const openEntry = () => open;
