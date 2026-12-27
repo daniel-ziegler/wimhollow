@@ -2,6 +2,7 @@
 // everything the drawing adds to where the enemy is: the push of a blow, leaning, hopping, turning and trembling.
 import * as THREE from 'three';
 import type { Game } from '../../game';
+import { fightOf } from '../../fight';
 
 /** at: the middle of the body, as the part itself counts. wide, long: how far the body reaches from there to the side and to the front, in tiles. */
 export interface Core { readonly on: THREE.Object3D; readonly at: readonly [number, number, number]; readonly wide: number; readonly long?: number }
@@ -20,6 +21,15 @@ function placeOf({ on, at }: Core, group: THREE.Object3D) {
   place.decompose(new THREE.Vector3(), turn, new THREE.Vector3());
   const front = FRONT.clone().applyQuaternion(turn);
   return { middle: new THREE.Vector3(...at).applyMatrix4(place), turn, turned: Math.atan2(front.x, front.z) };
+}
+
+/** The middle of a body in each picture, wherever it hops, leans or is thrown, and how far toward the camera something has to be to show in front of it. Without an id it is the boss that stands there. Whoever is gone stays where they were last, and null is a place with nobody. */
+export function middleOf(game: Game, group: THREE.Object3D, id: number, x: number, z: number): { at: () => { x: number; y: number; z: number }; front: number } | null {
+  const { boss, imps } = fightOf(game), isBoss = !id && !!boss && Math.hypot(boss.x - x, boss.z - z) < boss.radius + 1;
+  if (!id && !isBoss) return null;
+  const find = () => (isBoss ? bossCore(game) : coresOf(game).foe(id)), first = find(), seen = imps.get(id);
+  let last = { x: seen?.x ?? x, y: isBoss ? 0.8 : 0.45, z: seen?.z ?? z };
+  return { front: (first?.wide ?? 0.4) * 1.4 + 0.3, at: () => { const core = find(); if (core) { const { x, y, z } = placeOf(core, group).middle; last = { x, y, z }; } return last; } };
 }
 
 /** Something that sticks in an enemy. It went in along `dir`, and `dips` tells how steeply. From then on it keeps its place in the body. */

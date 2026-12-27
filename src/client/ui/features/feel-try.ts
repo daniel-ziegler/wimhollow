@@ -20,6 +20,7 @@ import { hitNumbers } from './hit-numbers';
 import { feelKnobs, movedText, readMoved } from './feel-knobs';
 import { side, type App } from './screen';
 import { onQuickGear } from '../quick-gear';
+import { describeSetup } from '../setup';
 
 const FIGHTS: Record<FeelFoes, string> = { still: 'Stand still', imps: 'Five imps', mixed: 'Mixed group', many: 'Thirty imps', wartlock: 'The Wartlock' };
 const ALLIES: Record<AllyKind, string> = { hurt: 'Two to heal', fights: 'One who fights' };
@@ -152,6 +153,7 @@ export function feelPage(app: App) {
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
   const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${foes === (about?.fight ?? 'still') ? '' : `&fight=${foes}`}${ally === (about?.ally ?? null) ? '' : `&ally=${ally ?? 'none'}`}${about ? `&about=${about.id}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0;
+  describeSetup(() => ({ link: linkOf(), ...feel, enemies: foes, ally, sliders: movedText() || 'as in the game' }));
   const remember = () => { clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
   const knobs = feelKnobs(remember);
   marks.push(() => { knobs.wears([feel.weapon, feel.offhand, feel.pendant, feel.boots].filter(item => item !== null)); remember(); });
