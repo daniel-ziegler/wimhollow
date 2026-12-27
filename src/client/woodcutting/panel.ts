@@ -3,13 +3,13 @@ import '../mining/mining.css';
 import './woodcutting.css';
 import { RARITIES, TIERS, TOOLS, type Luck, type Rarity, type ToolName } from './tools';
 
-export type Way = 'beat' | 'hold' | 'swing' | 'free' | 'slash';
+export type Way = 'eight' | 'side' | 'heavy' | 'quick' | 'faster';
 export const WAYS: Record<Way, { name: string; says: string; quick: string }> = {
-  beat: { name: 'Steady beat', says: 'Press each time the ring closes. The beat never changes.', quick: 'You chop from above and from below in turn, and the notch gets deeper. Every fourth blow is a big one.' },
-  hold: { name: 'Easy chop', says: 'Hold, and you chop by yourself. Let go for a big fourth blow.', quick: 'If you keep holding, the big one passes by and you go on chopping.' },
-  swing: { name: 'Swipe beat', says: 'Hold and swipe along with the light, down to one side and then the other.', quick: 'It goes through the trunk on every beat.' },
-  free: { name: 'Free slash', says: 'Hold and swipe through the trunk any way you like.', quick: 'Two cuts that cross open the notch, as with a real axe. Those hit harder.' },
-  slash: { name: 'Line slash', says: 'Hold and swipe along the glowing line, right through the trunk.', quick: 'The lines take turns, so the notch opens from both sides. Stay close to them.' },
+  eight: { name: 'Figure eight', says: 'Hold and swipe along with the light, down to one side and then the other.', quick: 'This is the swipe beat from before. Every fourth blow is a big one.' },
+  side: { name: 'Side to side', says: 'Hold and swipe back and forth with the light.', quick: 'The same beat with a simpler path. Every fourth blow is a big one.' },
+  heavy: { name: 'Heavy swings', says: 'Hold, swipe through the trunk away from you, and go back above it.', quick: 'Slower, with one strong blow in each round, as a real axe swings.' },
+  quick: { name: 'Quick and big', says: 'Hold and swipe with the light: two quick ones, then wait for the big one.', quick: 'The light swings further out before the big blow.' },
+  faster: { name: 'Faster', says: 'Hold and swipe back and forth with the light.', quick: 'Each perfect blow makes the beat a little faster. A miss makes it slow again.' },
 };
 const COUNTS = [['birch', 'Birch wood'], ['oak', 'Oak wood'], ['redwood', 'Redwood'], ...TIERS.map(r => [r, RARITIES[r].name] as const)] as const;
 interface Calls { way(way: Way): void; tool(tool: ToolName): void; luck(luck: Luck): void; next(rarity: Rarity | null): void; sound(on: boolean): void; wake(): void }
@@ -40,7 +40,7 @@ export class Panel {
     for (const [id, name] of COUNTS) { const row = el('span', id), value = el('b', '', '0'); row.append(value, name); if (id in this.chances) row.append(this.chances[id as Rarity]); row.hidden = id === 'birch' || id === 'redwood'; bag.append(row); this.has.set(id, { count: 0, value, row }); }
     this.found.setAttribute('role', 'status');
     head.append(top, this.says, this.quick); root.append(this.dim, head, bag, foot, this.struck, this.found); document.body.append(root);
-    this.choose('beat');
+    this.choose('eight');
   }
   private choices<T extends string>(name: string, all: readonly (readonly [T, string])[], first: T, call: (choice: T) => void) {
     const box = el('div', 'choice'), row = el('div'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', name);
