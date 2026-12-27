@@ -246,7 +246,7 @@ const SWEEP: Cut = {
 const STAMP: Cut = { ...CUTS[2]!, from: 372, rest: 750, holds: 60 };
 /** The sickle's cuts to the side are the sword's, drawn back for longer. */
 const REAP: readonly Cut[] = [
-  { ...CUTS[0]!, from: 95, for: 85, rest: 250, holds: 120 }, { ...CUTS[1]!, from: 44, for: 66, rest: 160, holds: 90 }, { ...CUTS[0]!, from: 44, for: 66, rest: 225, holds: 110, oomph: 1.15 },
+  { ...CUTS[0]!, from: 95, for: 85, rest: 250, holds: 120 }, { ...CUTS[1]!, from: 48, for: 118, rest: 210, holds: 90 }, { ...CUTS[0]!, from: 48, for: 122, rest: 275, holds: 110, oomph: 1.15 },
   // Two turns in one go: the second begins just where the first ends.
   { ...SWEEP, from: 215, for: 150, rest: 385, holds: 40, glows: true, oomph: 1.15 },
   { ...SWEEP, body: [SWEEP.body[2], SWEEP.body[1], SWEEP.body[2]], blade: [SWEEP.blade[2], SWEEP.blade[2], { ...SWEEP.blade[2], yaw: 0.9 }], from: 1, for: 175, rest: 450, holds: 80, oomph: 1.4 },
@@ -309,14 +309,15 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { body: [[1.45, 0.36, 4.6, 1.2, 0, 0, 0.3, -0.8], [-1.1, -0.12, 3, -1.3, 0, 0, 0.7, 0.4], [-1.4, 0.3, 4, -1.2, 0, 0, 0.7, 0.4]], blade: [DRAGGED, flat(-1.75, -0.06, 1.5), flat(-2.55, -0.5, 1.3)], gathers: 1.7, from: 325, for: 230, rest: 800, holds: 220, oomph: 1.9 },
     { body: [[-0.5, -0.5, -3.2, -1.1, 0, 0, 1, 0.35], [0.35, 0.72, 5.4, 1.6, 0, 0, 0.2, -1], [0.35, 0.68, 5.6, 1.6, 0, 0, 0.2, -1]], blade: [smashing(0), { ...smashing(1), far: 1.6 }, { ...smashing(1), far: 1.55 }], arc: t => ({ ...smashing(t), far: mix(1.3, 1.6, t) }), lifts: 620, from: 815, for: 66, rest: 1230, holds: 200, oomph: 2.6 },
   ],
-  // A leap with the whole body behind the point, two quick ones from the elbow, and a breath. Then three, each drawn further back and sent further out than the one before.
+  // A leap with the whole body behind the point, another stab, two quick ones from the elbow, and a breath. Then three in rapid fire, each sent further out than the one before.
   edelweiss_spear: [
     { ...STABS[0]!, from: 80, for: 50, rest: 270, holds: 90, oomph: 1.25 },
-    { ...POKE, from: 34, for: 40, rest: 150 },
+    { ...STABS[1]!, from: 77, for: 48, rest: 270, holds: 90, oomph: 1.25 },
+    { ...POKE, from: 30, for: 40, rest: 140 },
     { ...POKE, body: [[-0.35, 0.06, 1.8, 0.7, 0, 0, 0.6, 0], [0.7, 0.26, 2.4, 1.2, 0, 0, 0.3, -0.8], [0.3, 0.14, 2, 1, 0, 0, 0.5, -0.4]], blade: [pointed(-0.04, 0.1, [-1.3, -0.45], 0.85), pointed(0.03, 0.05, [0.06, 0.02], 1.55), pointed(0, 0.06, [-0.6, -0.3], 1.15)], from: 34, for: 40, rest: 230 },
-    { thrust: true, body: [[-1.15, -0.2, 3, -0.9, 0, 0, 1, 0.3], [0.8, 0.3, 2.8, 1.3, 0, 0, 0.3, -0.9], [0.7, 0.28, 2.8, 1.2, 0, 0, 0.3, -0.8]], blade: [pointed(0, 0.05, [-2, -0.55], 0.9), pointed(0, -0.02, [0, -0.05], 1.65), pointed(0, -0.02, [-0.1, -0.1], 1.5)], from: 272, for: 48, rest: 440, holds: 90, oomph: 1.3, glows: true },
-    { thrust: true, body: [[-0.9, 0, 2.6, -0.2, 0, 0, 0.8, 0.1], [1, 0.42, 3.6, 1.6, 0, 0, 0.2, -1], [0.95, 0.4, 3.6, 1.6, 0, 0, 0.2, -1]], blade: [pointed(0.03, 0.1, [-1.75, -0.45], 0.9), pointed(0, 0.02, [0.03, 0], 1.85), pointed(0, 0.02, [0, -0.02], 1.7)], from: 76, for: 49, rest: 265, holds: 90, oomph: 1.55 },
-    { thrust: true, body: [[-1.3, -0.15, 3.4, -0.9, 0, 0, 1, 0.3], [1.15, 0.6, 4.8, 2.1, 0, 0, 0.05, -1.2], [1.2, 0.56, 4.8, 2.1, 0, 0, 0.05, -1.2]], blade: [pointed(-0.03, 0.05, [-2.1, -0.5], 0.95), pointed(0, -0.05, [0, -0.08], 2.1), pointed(0, -0.05, [0, -0.08], 1.95)], from: 122, for: 53, rest: 560, holds: 130, oomph: 2, glows: true },
+    { thrust: true, body: [[-1.15, -0.2, 3, -0.9, 0, 0, 1, 0.3], [0.8, 0.3, 2.8, 1.3, 0, 0, 0.3, -0.9], [0.7, 0.28, 2.8, 1.2, 0, 0, 0.3, -0.8]], blade: [pointed(0, 0.05, [-2, -0.55], 0.9), pointed(0, -0.02, [0, -0.05], 1.65), pointed(0, -0.02, [-0.1, -0.1], 1.5)], from: 358, for: 42, rest: 470, holds: 90, oomph: 1.3, glows: true },
+    { thrust: true, body: [[-0.9, 0, 2.6, -0.2, 0, 0, 0.8, 0.1], [1, 0.42, 3.6, 1.6, 0, 0, 0.2, -1], [0.95, 0.4, 3.6, 1.6, 0, 0, 0.2, -1]], blade: [pointed(0.03, 0.1, [-1.75, -0.45], 0.9), pointed(0, 0.02, [0.03, 0], 1.85), pointed(0, 0.02, [0, -0.02], 1.7)], from: 27, for: 28, rest: 100, holds: 60, oomph: 1.55 },
+    { thrust: true, body: [[-1.3, -0.15, 3.4, -0.9, 0, 0, 1, 0.3], [1.15, 0.6, 4.8, 2.1, 0, 0, 0.05, -1.2], [1.2, 0.56, 4.8, 2.1, 0, 0, 0.05, -1.2]], blade: [pointed(-0.03, 0.05, [-2.1, -0.5], 0.95), pointed(0, -0.05, [0, -0.08], 2.1), pointed(0, -0.05, [0, -0.08], 1.95)], from: 32, for: 30, rest: 520, holds: 130, oomph: 2, glows: true },
   ],
 };
 const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => OWN[weapon] ?? WAYS[kinOf(weapon)];
