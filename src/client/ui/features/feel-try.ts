@@ -56,7 +56,7 @@ export function feelPage(app: App) {
   /** The line of the "New" list that is open. */
   let about: Fresh | null = FRESH.find(f => f.id === query.get('about')) ?? null;
   let feel: Feel = readFeel(query.get('feel')) ?? readFeel(about?.feel ?? null) ?? READY[0]!.feel, joint: JointId = 'finish', foes: FeelFoes = Object.keys(FIGHTS).find((f): f is FeelFoes => f === query.get('fight')) ?? about?.fight ?? 'still', started = false;
-  const touch = matchMedia('(pointer: coarse)').matches, press = touch ? 'Tap the round off-hand button' : 'Right click';
+  const touch = matchMedia('(pointer: coarse)').matches, press = touch ? 'Press the round off-hand button' : 'Right click';
   /** Within a sentence it begins with a small letter. */
   const plain = (text: string) => text.replace(/(, |: |then )?PRESS/g, (_, before = '') => before + (before ? press.replace(/^./, c => c.toLowerCase()) : press)).replace(/old left click/g, touch ? 'old Swing' : 'old left click');
   readLooks(query.get('look')); readMoved(query.get('tune'));
@@ -165,7 +165,7 @@ export function feelPage(app: App) {
   /** Each side folds away into a small tab, and stays so in this browser. A phone has room for one at a time and begins with none. */
   const folding = (panel: HTMLElement, name: string, key: string, other: HTMLElement) => {
     const show = (open: boolean) => { panel.hidden = !open; tab.hidden = open && !small; tab.setAttribute('aria-expanded', String(open)); if (small && open) other.hidden = true; if (!small) kept.write(key, open); };
-    const tab = button(name, () => show(panel.hidden)), fold = button('−', () => show(false)), head = document.createElement('header'), title = document.createElement('strong');
+    const tab = button(name, () => show(!!panel.hidden)), fold = button('−', () => show(false)), head = document.createElement('header'), title = document.createElement('strong');
     fold.title = `Fold away: ${name}`; fold.setAttribute('aria-label', fold.title); title.textContent = name; head.className = 'fold'; head.append(title, fold); panel.prepend(head);
     tab.className = 'feel-tab'; tab.hidden = !panel.hidden; tab.setAttribute('aria-expanded', String(!panel.hidden));
     return tab;

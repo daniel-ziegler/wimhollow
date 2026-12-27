@@ -7,7 +7,7 @@ export type AllyKind = 'hurt' | 'fights';
 export interface Fresh {
   /** Also the id for answers and comments about it (docs/notes.md). */
   id: string; name: string;
-  /** What to do and to look at, in a sentence or two. PRESS becomes "Right click", or on a phone "Tap the round off-hand button". */
+  /** What to do and to look at, in a sentence or two. PRESS becomes "Right click", or on a phone "Press the round off-hand button". */
   line: string;
   /** Main hand, off-hand, pendant and boots, then patches, as "Copy this setup" writes them. */
   feel: string; fight: FeelFoes; ally?: AllyKind;
