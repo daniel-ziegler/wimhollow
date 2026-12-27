@@ -16,6 +16,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'smash', name: 'Silver Greatsword smash wind-up', line: 'Keep attacking and watch the fourth hit. The sword goes over the shoulder and far down behind the back before it comes down.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },
   { id: 'reacts', name: 'Enemy settings', line: 'Hit the enemies, and change how they respond on the right, under Enemy settings.', feel: 'moonsliver,-,-,leather_boots', fight: 'apart' },
   { id: 'wind', name: 'Wind of swings and slams', line: 'Pick a wind at the top right, then hold left click for the whole combo. Its last hit sends out the ring.', feel: 'bellringer,-,-,leather_boots', fight: 'still' },
   { id: 'spear', name: 'Faster spear dash', line: 'PRESS and hold, aim near an enemy, let go. The dash bends to it and ends with the first of three quick stabs.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
