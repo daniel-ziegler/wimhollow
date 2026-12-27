@@ -58,6 +58,8 @@ const by = (item: ItemId, what: 'stronger' | 'quicker' | 'bigger') => { const mu
 
 const starts = (when: string) => row('sets', when, 'triggers the patch in front'), once = (ms: number) => aside(`At most once every ${seconds(ms)}.`), REST = 'the rest of the chain gets';
 const keen = (item: ItemId) => PIECES[item]!.change!({ empty: 0, charms: 0 }) as Change;
+/** For one tag. */
+const each = (item: ItemId) => PIECES[item]!.change!({ empty: 0, charms: 0, tags: { fire: 1, lightning: 1, life: 1 } }) as Change;
 const GRUDGES = (PIECES.acorn_rattle!.change!({ empty: 0, charms: 0 }) as Change).grudge!;
 
 /** What fire and lightning do to the other pieces. */
@@ -80,8 +82,9 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   acorn_rattle: 'Tanks. Turned over, for healers and fighters whom enemies should leave alone.', bluebell: 'Tanks and anyone who fights close to friends.', beehive: 'Patchworks with several bugs.', sun_button: 'Making everything that one piece of gear or one patch does stronger, with no penalty.', sunflower: 'Gear and strong patches close together.', hot_coal: 'Several pieces of gear close together.',
   woodpecker: 'Starting chains with fast weapons.', crow_feather: 'Starting chains in fights with many small enemies.', hedgehog: 'Tanks who start chains.', slingshot: 'Using your pendant or off-hand without pressing a button.', firecracker: 'Enemies all around you.', echo_shell: 'Chains with weapons that hit hard.', domino: 'Setting off several patches at once.', snowball: 'Long chains, near their start.', jam_jar: 'Chains that begin often, for one strong burst.',
   mosquito: 'Staying alive while you attack.', stag_beetle: 'Finishing big enemies and bosses sooner.', lucky_penny: 'Heavy hits.', dragonfly: 'Making two pieces of gear faster, with no penalty.', pocket_watch: 'Using your off-hand, boots and pendant more often.',
+  candle: 'Patchworks full of Fire.', storm_kite: 'Patchworks full of Lightning.', seedling: 'Patchworks full of Life.', rainbow_ribbon: 'Getting to the next bonus of several Tags.',
   cloth_heart: 'Surviving more hits.', quilted_heart: 'Surviving more hits.', gem_heart: 'Surviving more hits.',
-  planter: 'Growing a single plant.', garden_plot: 'Growing a lot with less watering.', cooking_fire: 'Turning crops into food that heals more.', chopping_table: 'Star berry salads, without a fire.', pail: 'Faster harvests.', pick_stone: 'Your first pickaxe.', pick_amber: 'Faster mining.', pick_silver: 'The fastest mining, and rare gems.', axe_stone: 'Your first axe.', axe_amber: 'Purple wood.', axe_silver: 'Birch wood from the Birch Grove.',
+  planter: 'Growing a single plant.', garden_plot: 'Growing a lot with less watering.', cooking_fire: 'Turning crops into food that heals more.', stone_wall: 'A yard that keeps the night out.', lantern: 'A yard that keeps the night out.', chopping_table: 'Star berry salads, without a fire.', pail: 'Faster harvests.', pick_stone: 'Your first pickaxe.', pick_amber: 'Faster mining.', pick_silver: 'The fastest mining, and rare gems.', axe_stone: 'Your first axe.', axe_amber: 'Purple wood.', axe_silver: 'Birch wood from the Birch Grove.',
   workbench: 'You need it for almost every recipe.', storage_chest: 'Making room in your bag.', builders_wand: 'Building a base.',
 };
 
@@ -151,6 +154,11 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   lucky_penny: charm('lucky_penny', '', row('gains', 'Main hand in front', `${percent(keen('lucky_penny').crits!)} chance of a Critical Hit`)),
   dragonfly: bug('dragonfly', '', row('gains', 'Gear at both ends', `${by('dragonfly', 'quicker')} Speed`)),
   pocket_watch: charm('pocket_watch', '', row('gains', 'You', `all cooldowns ${percent(PIECES.pocket_watch!.cools!)} shorter`)),
+  // They go by the tags on the patchwork, see gains.ts.
+  candle: charm('candle', '', front(`${signed(each('candle').stronger!)} ${BOTH} for each active Fire Tag, its own included`)),
+  storm_kite: charm('storm_kite', '', front(`${signed(each('storm_kite').quicker!)} Speed for each active Lightning Tag, its own included`)),
+  seedling: charm('seedling', '', row('gains', 'You', `+${PIECES.seedling!.grows!.health} health for each active Life Tag, its own included`)),
+  rainbow_ribbon: charm('rainbow_ribbon', 'It has every Tag there is, so it counts for all of them at once.'),
   cloth_heart: heart('cloth_heart'), quilted_heart: heart('quilted_heart'), gem_heart: heart('gem_heart'),
   // Bosses
   golden_thimble: opens('the Seamantis', 'Your map shows where she is once you have found her.'), waking_coal: opens('the Wartlock', 'Your map shows where it is once you have found it.'), sky_bell: opens('the Bellwether', 'Your map shows where it is once you have found it.'),
@@ -172,6 +180,8 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
   garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
   cooking_fire: { is: 'For cooking', does: ['Put three crops in the pot. Some mixes make a dish.', 'Everyone shares one recipe book.'] },
+  stone_wall: { is: 'For your home', does: ['Take it in hand to build walls and gates.', 'Walls all around and a light inside keep the monsters of the night out.'] },
+  lantern: { is: 'For your home', does: ['Shines all night.', 'With walls all around it, no monster comes in at night.'] },
   chopping_table: { is: 'For cooking', does: ['Chop three star berries into a salad. An even beat makes it better.'] },
   homeward_button: { is: 'From Ondalo', does: ['Take it in hand and press it. It takes you home to the waterfall in a blink, from anywhere.', 'It never wears out.'] },
   deeper_backpack: { is: 'From Ondalo', does: ['Nine more spaces in your bag, for as long as you have it.'] },

@@ -14,7 +14,7 @@ export interface Fresh {
   mix?: string;
   /** Begins the endless waves too. */
   waves?: true;
-  /** Opens the patchwork too. */
+  /** It is about the patchwork, so the line also says how to open it. */
   sews?: true;
   /** Raise it by one when the feel really changed, and it is asked about again. A small improvement needs nothing: it is found by itself (scripts/merged.ts). */
   round?: number;
@@ -29,6 +29,9 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'tags-fire', name: 'Patchwork: 8 Fire Tags, every hit erupts', line: 'Hold left click between the enemies. Each hit erupts in flames, and burning enemies burst when they fall. On the right, under Patches, compare it with 2 and 4 Fire. Everything Fire on your patchwork counts.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,board.fire8', fight: 'imps', sews: true, tests: 'running' },
+  { id: 'tags-lightning', name: 'Patchwork: 8 Lightning Tags, a storm follows you', line: 'Hit an enemy once, and a storm follows you through the fight. Every 4th hit calls down another bolt. On the right, under Patches, compare it with 2 and 4 Lightning.', feel: 'moonsliver,silver_knives,lightning_pendant,leather_boots,board.lightning8', fight: 'imps', sews: true, tests: 'running' },
+  { id: 'tags-life', name: 'Patchwork: 8 Life Tags, a garden heals and hurts', line: 'Walk into the middle of the enemies and fight. The garden around you heals you and hurts them, and healing makes flowers burst. On the right, under Patches, compare it with 2 and 4 Life.', feel: 'harvest_sickle,acorn_shield,life_pendant,leather_boots,board.life8', fight: 'imps', sews: true, tests: 'running' },
   { id: 'dash-chain', name: 'Patchwork: chains, a dash that does it all', line: 'Press Space to dash. The first Slingshot throws your pendant’s fireball for free, that sets off the Firecracker around you, and the second Slingshot strikes with your sword. Nine new patches make chains like this.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,board.dash', fight: 'still', sews: true, tests: 'done' },
   { id: 'hit-chain', name: 'Patchwork: every 4th hit sets off five patches', line: 'Hold left click. Every 4th hit wakes the Woodpecker, and the Domino passes it on to all its sides: a stronger combo, a free knife, a fireball and a burst. The row at the bottom shows what goes off.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,board.hits', fight: 'still', sews: true, tests: 'done' },
   { id: 'kill-chain', name: 'Patchwork: one defeated enemy hits the next', line: 'Defeat an enemy with others close by. The Crow Feather begins the chain, the Snowball makes the rest 50% stronger, then come the Firecracker and free lightning, which may defeat the next one.', feel: 'moonsliver,silver_knives,lightning_pendant,leather_boots,board.kills', fight: 'imps', sews: true, tests: 'done' },
@@ -61,7 +64,7 @@ export const FRESH: readonly Fresh[] = [
   { id: 'silver-staff', name: 'Silver Staff: no lightning of its own', line: 'The Storm Staff has no lightning of its own any more. Hold left click for the combo, and PRESS for its jab.', feel: 'storm_staff,-,-,leather_boots', fight: 'still', tests: 'done', old: true, said: 'Feels good' },
   { id: 'silver-staff-lightning', name: 'Silver Staff with the Lightning Pendant', line: 'The same staff with the Lightning Pendant: sparks, jumps, and the ray is a bolt again.', feel: 'storm_staff,-,lightning_pendant,leather_boots', fight: 'still', tests: 'done', old: true, said: 'Feels good' },
   { id: 'silver-staff-fire', name: 'Silver Staff with the Fire Pendant', line: 'The same staff with the Fire Pendant: it burns, and so does the ray.', feel: 'storm_staff,-,fire_pendant,leather_boots', fight: 'still', tests: 'done', old: true, said: 'Feels good' },
-  { id: 'slam', name: 'Silver Greatsword: the slam whips', line: 'Hold left click. On the fourth strike the body goes first, while the blade still hangs far behind the back, and then it comes over last. Two sliders on the left change how long it lags and how far back it goes.', feel: 'frostfang,-,-,leather_boots', fight: 'still', tests: 'running' },
+  { id: 'slam', name: 'Silver Greatsword: the slam whips', line: 'Hold left click. The blade is drawn back in one long pull right out of the third strike, hangs there for a moment, and then comes down faster and faster. Two sliders on the left change how long it lags and how far back it goes.', feel: 'frostfang,-,-,leather_boots', fight: 'still', tests: 'running' },
   { id: 'whip', name: 'Swings: body first, then the blade whips', line: 'Hold left click for the whole combo. The body goes first and the blade whips through last, and each strike loops into the next. Try the wooden weapons too. Walk, stop and dash are new too. On the right, under Moves, you can switch back to compare.', feel: 'moonsliver,-,-,leather_boots', fight: 'still', tests: 'running' },
   { id: 'arrow-hits', name: 'Bow: every arrow shows its hit', line: 'Keep shooting at one enemy. The second quick arrow used to land without petals or an effect. Now each one shows its own, in the wood of the bow.', feel: 'willow_bow,wooden_quiver,-,leather_boots', fight: 'still', old: true, said: 'Feels good' },
   { id: 'send', name: 'Sliders: send them to Claude with one press', line: 'Move any slider, then and the bottom edge of the panel says how many you changed, with “Send to Claude” and “Reset”.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'apart' },

@@ -1,0 +1,73 @@
+// Everything that a patchwork gives right now, for whoever shows it: each piece of gear with its numbers, what adds up, the chains and the tags.
+// Every `from` is a place in board.pieces, so that a page can light up where something comes from.
+import { buildFrom } from '../../rules/features/build';
+import { KEEN } from '../../rules/features/keen';
+import { SHELTER } from '../../rules/features/combat';
+import { ITEMS, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
+import { BONUS, CHAIN, pieceOf, PRICE, stepOf, TAG_IDS, TAG_STEPS, work, wornOn, type Board, type Change, type Link, type Tag } from '../../rules/patchwork';
+import { abilityOf, attachedOn, bothOf, signed, sumOf, type Fact } from './board-text';
+import type { Tone } from './rows';
+import { percent } from './stats';
+import { bonusText, TAG_NAMES } from './tags';
+
+/** from: which patch, or null for the bonus of a tag. */
+export interface Part { from: number | null; name: string; value: string }
+/** One thing that adds up. to: the piece it is for, or null for you. much: the same as value as a number, to compare. less: smaller is better. */
+export interface Stat { sort: string; name: string; value: string; much: number; less?: true; to: WearSlot | null; parts: Part[] }
+export interface Gains {
+  gear: { slot: WearSlot; item: ItemId; /** Null if it isn't on the board. */ from: number | null; facts: Fact[]; lines: { from: number; patch: ItemId; text: string; tone: Tone }[] }[];
+  stats: Stat[];
+  /** starts: "Every 4th hit". steps: which patches go off, in turn. */
+  chains: { starts: string; steps: { from: number; item: ItemId }[] }[];
+  /** Only tags of which there is at least one. next: how many it takes for the next bonus, or null after the last. */
+  tags: { tag: Tag; name: string; count: number; next: number | null; from: number[]; steps: { at: (typeof TAG_STEPS)[number]; on: boolean; text: string }[] }[];
+}
+
+const STARTS: Record<NonNullable<Link['starts']>, string> = { hits: `Every ${CHAIN.hits}th hit`, kills: 'An enemy is defeated', hurt: 'You get hurt' };
+const tidy = (n: number) => Math.round(n * 1000) / 1000;
+
+export function gainsOf(board: Board): Gains {
+  const does = work(board), { cores, tags } = does, { slots } = buildFrom(board, wornOn(board)), attached = attachedOn(board, does), sum = sumOf(board), stats: Stat[] = [];
+  const nameOf = (from: number) => ITEMS[board.pieces[from]!.item].name, bonus = (tag: Tag, step: number, value: string): Part[] => (stepOf(tags[tag].count) ? [{ from: null, name: `${step} ${TAG_NAMES[tag]}`, value }] : []);
+  const add = (sort: string, name: string, much: number, value: string, to: WearSlot | null, parts: Part[], less = false) => { if (Math.abs(much) >= 0.001) stats.push({ sort, name, value, much: tidy(much), ...(less && { less }), to, parts }); };
+  const on = board.pieces.flatMap((p, id) => (does.off.has(id) ? [] : [{ id, info: pieceOf(p.item)!, much: does.much.get(id) ?? 1 }]));
+  const cools: Part[] = on.flatMap(({ id, info, much }) => (info.cools ? [{ from: id, name: nameOf(id), value: signed(-info.cools * much) }] : []));
+
+  for (const slot of WEAR_SLOTS) {
+    const core = cores[slot], piece = slots[slot];
+    if (!core || !piece) continue;
+    const of = (key: keyof Change): Part[] => core.added.flatMap(({ from, change }) => { const n = change?.[key]; return typeof n === 'number' && n ? [{ from, name: nameOf(from), value: signed(n) }] : []; });
+    const pays = core.added.filter(a => a.pays), both = bothOf(piece);
+    add('stronger', both.replace(/^./, c => c.toUpperCase()), core.stronger - 1, signed(core.stronger - 1), slot, [...of('stronger'), ...(slot === 'weapon' ? pays.map(a => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.stronger) })) : [])]);
+    add('efficacy', 'Efficacy', core.efficacy - 1, signed(core.efficacy - 1), slot, of('efficacy'));
+    const storm = bonus('lightning', 2, signed(BONUS.lightning.quicker * tags.lightning.much));
+    if (slot === 'weapon') add('quicker', 'Speed', core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...storm]);
+    // Everything else waits, so more Speed is a shorter cooldown.
+    else add('wait', 'Cooldown', 1 / core.quicker - 1, signed(1 / core.quicker - 1), slot, [...[...of('quicker'), ...storm].map((p): Part => ({ ...p, value: `${p.value} Speed` })), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.wait - 1) })), ...cools], true);
+    add('bigger', 'Range', core.bigger - 1, signed(core.bigger - 1), slot, of('bigger'));
+    add('steals', 'Life Steal', core.steals, `+${percent(core.steals)}`, slot, [...of('steals'), ...bonus('life', 2, signed(BONUS.life.steals * tags.life.much))]);
+    add('crits', 'Critical Hits', core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
+    add('finishes', `Damage below ${percent(KEEN.low)} health`, core.finishes, `+${percent(core.finishes)}`, slot, of('finishes'));
+    add('grudge', 'Grudge', core.grudge - 1, signed(core.grudge - 1), slot, of('grudge'));
+  }
+  add('health', 'Health', does.health, `+${does.health}`, null, [...does.healths].map(([from, n]) => ({ from, name: nameOf(from), value: `+${n}` })));
+  const guards = Math.min(SHELTER.most, does.guards);
+  add('guards', 'Damage taken', -guards, signed(-guards), null, on.flatMap(({ id, info, much }) => (info.guards ? [{ from: id, name: nameOf(id), value: signed(-info.guards * much) }] : [])), true);
+
+  const chains = (does.chains.filter(l => l.starts || l.back)).map(first => {
+    const steps: number[] = [first.from];
+    for (const id of steps) {
+      const link = does.chains.find(l => l.from === id);
+      if (!link) continue;
+      const after = link.does === 'uses' ? [...does.chains, ...does.moments].filter(o => o.back && link.fronts.includes(o.back)).map(o => o.from) : link.next;
+      for (const next of after) if (!steps.includes(next)) steps.push(next);
+    }
+    return { starts: first.starts ? STARTS[first.starts] : abilityOf(cores[first.back!]!.item), steps: steps.map(from => ({ from, item: board.pieces[from]!.item })) };
+  });
+  return {
+    gear: sum.slots.map(({ slot, item, facts }) => { const from = cores[slot]?.item === item ? cores[slot].placed : null; return { slot, item, from, facts, lines: attached.filter(a => a.to === from).map(a => ({ from: a.from, patch: a.patch, text: a.after, tone: a.tone })) }; }),
+    stats,
+    chains: chains.filter((c, i) => !chains.some((o, j) => j !== i && o.steps.length > c.steps.length && o.steps.slice(1).some(s => s.from === c.steps[0]!.from))),
+    tags: TAG_IDS.filter(tag => tags[tag].count).map(tag => { const { count, from, much } = tags[tag]; return { tag, name: TAG_NAMES[tag], count, next: TAG_STEPS.find(s => s > count) ?? null, from: [...from], steps: TAG_STEPS.map(at => ({ at, on: count >= at, text: bonusText(tag, at, much) })) }; }),
+  };
+}
