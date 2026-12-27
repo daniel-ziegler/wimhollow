@@ -9,8 +9,11 @@ import type { Packed } from '../rules/features/bag';
 import { itemInfo, type ItemId } from '../rules/items';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { useWord, type Thing } from '../rules/things';
+import { wand } from './building';
+import { Errand, gathers } from './errand';
 import { fightOf } from './fight';
 import type { Game } from './game';
+import type { Target } from './hover/info';
 import { ghostAt } from './placing';
 import { FEATURE_SCREENS } from './ui/features';
 import type { App, Offer, Screen } from './ui/features/screen';
@@ -25,8 +28,10 @@ import type { Look, View } from './view/view';
 
 /** In tiles: how far the button floats over the top of a thing, and how close an angry or a peaceful enemy makes a click a blow. */
 const OVER = 0.25, FIGHTING = 5, IN_REACH = 1.8;
+/** In tiles: with an angry enemy this close, a click on something to gather is still a blow. In milliseconds: also for a moment after the last one fell, because people go on clicking. */
+const IN_A_FIGHT = 8, CALMS = 700;
 
-interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; pointedAt(): number | null; restMouse(): void; say(text: string): void; dropTool(): void }
+interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; pointedAt(): number | null; pointing(): { target: Target; meant: boolean } | null; under(finger: boolean): Target | null; restMouse(): void; say(text: string): void; dropTool(): void }
 
 export class Adventuring implements App {
   private readonly screens: [FeatureName, Screen][] = [];
@@ -42,7 +47,12 @@ export class Adventuring implements App {
   aimed: ItemId | null = null;
   held: ItemId | null = null;
 
+  /** On your way to something to gather. */
+  readonly errand: Errand;
+  private fought = -Infinity;
+
   constructor(readonly game: Game, private readonly view: View, private readonly links: Links) {
+    this.errand = new Errand(game, thing => this.links.send({ t: 'use', id: thing.id }), text => this.say(text));
     this.button.classList.add('now');
     if (game.gear) keepFor(view.renderer);
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
@@ -100,7 +110,7 @@ export class Adventuring implements App {
   receive(message: ServerMessage) {
     switch (message.t) {
       case 'welcome':
-        this.view.things.stale = true; this.taken = true;
+        this.view.things.stale = true; this.taken = true; this.errand.stop();
         for (const [, part] of [...this.scenes, ...this.screens]) part.welcome?.();
         this.changed();
         break;
@@ -126,6 +136,11 @@ export class Adventuring implements App {
     let far = this.target ? Math.hypot(this.target.x - x, this.target.z - z) : Infinity;
     if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(); if (offer && offer.far < far) { this.offer = offer; far = offer.far; } }
     if (this.offer) this.target = null;
+    if (this.inFight(now)) this.fought = now;
+    if (!online || this.still) this.errand.stop();
+    // What the mouse was put on comes before whatever is near. In a fight the mouse is for aiming.
+    const pointed = online && !this.fighting(now) ? this.pointed(true) : null;
+    if (pointed && useWord(pointed)) { this.target = pointed; this.offer = null; }
     this.offer?.sign?.classList.add('now');
     this.mark(elapsed);
     const near: Near = (x, z, radius) => this.view.near(x, z, radius, this.game.me?.shown);
@@ -159,7 +174,24 @@ export class Adventuring implements App {
     }
     return best;
   }
+  /** Something to gather that the mouse is on. meant: only if the mouse was moved there. */
+  private pointed(meant: boolean): Thing | null {
+    const on = this.links.pointing();
+    return on && (on.meant || !meant) ? this.toGather(on.target) : null;
+  }
+  private toGather(target: Target | null): Thing | null {
+    const thing = target?.side === 'item' ? this.game.land.things.get(target.id) : undefined;
+    return thing && gathers(thing) ? thing : null;
+  }
+  private inFight(now: number): boolean {
+    const { x, z } = this.game.position, fight = fightOf(this.game), near = fight.nearest(x, z, IN_A_FIGHT, true);
+    return near !== null && !(near === fight.boss && fight.boss.resting) || fight.busy(this.game.you, now) && fight.nearest(x, z, IN_REACH) !== null;
+  }
+  private fighting(now: number) { return now - this.fought < CALMS; }
+
   private use() {
+    const goal = this.target && gathers(this.target) ? this.target : this.offer || this.target ? null : this.pointed(false);
+    if (goal && !this.still) { this.errand.begin(goal); return; }
     const use = this.offer ?? (this.target && useOf(this.target));
     if (use?.optional) rest(use.name);
     if (this.offer) this.offer.use(); else if (this.target) this.links.send({ t: 'use', id: this.target.id });
@@ -182,7 +214,11 @@ export class Adventuring implements App {
   }
   /** The mouse went down with no tool in hand. Here a click never walks, so that it can always mean a punch. */
   press(x: number, z: number): 'done' | 'tap' {
-    if (this.aimed || this.usable(x, z)) return 'tap';
+    if (this.aimed) return 'tap';
+    const under = wand.out ? null : this.links.under(false), goal = this.toGather(under), fighting = this.fighting(performance.now()), near = this.usable(x, z);
+    if (goal && !fighting && !this.still) { this.errand.begin(goal); return 'done'; }
+    // A click on an enemy, or in a fight, is a blow, also when something to gather lies right there.
+    if (near && under?.side !== 'foe' && !(fighting && gathers(near))) return 'tap';
     return this.screens.some(([, screen]) => screen.press?.(x, z) ?? false) ? 'done' : 'tap';
   }
   second(x: number, z: number) { this.screens.some(([, screen]) => screen.second?.(x, z) ?? false); }
@@ -201,6 +237,8 @@ export class Adventuring implements App {
       this.useItem(this.aimed, at);
       return true;
     }
+    const goal = this.pointer || wand.out || this.still || this.fighting(performance.now()) ? null : this.toGather(this.links.under(true));
+    if (goal) { this.errand.begin(goal); return true; }
     if (this.screens.some(([, screen]) => screen.tap?.(x, z) ?? false)) return true;
     const thing = this.usable(x, z);
     if (!thing) return false;
