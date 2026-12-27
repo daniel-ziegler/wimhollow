@@ -42,12 +42,10 @@ export const LIFE = {
 } as const;
 /** What every pendant throws. `near` is for the others that it gets to. */
 export const THROW = { every: 4000, range: 9, radius: 0.3, damage: 14, near: 8, blast: 1.6, stagger: 10 } as const;
-/** What a pendant does for a shield's clean block and a staff's last pulse is as strong as for a blow with this much damage. */
+/** What a pendant does for a shield's clean block is as strong as for a blow with this much damage. */
 export const STRENGTH = 12;
 /** Whether this is the last move of their weapon's combo, which sets off the big thing. */
 const isLast = (adventure: Adventure, player: Player, move: number) => { const name = weaponOf(wornBy(adventure, player)); return move === (staffOf(name)?.pulses.length ?? WEAPONS[name].moves.length) - 1; };
-/** Around whom a staff heals, enemies this near feel what its pendant does. */
-const AROUND = 2;
 /** The second throw of a piece that does everything twice: how much later, and how strong. */
 export const TWICE = { after: 260, part: 0.5 } as const;
 
@@ -185,19 +183,12 @@ STRUCK.push((adventure, struck) => {
   if (mine) mine.push(struck); else blows.set(struck.player, [struck]);
 });
 
-// The last pulse of a staff on somebody. Life gives them more health, and the others go to the enemies around them.
+// The last pulse of a staff on somebody blooms. Only one with a Life Pendant gets here, because no other heals.
 HEALED.push((adventure, { player, friend, pulse }) => {
   const piece = buildOf(adventure, player).slots.weapon;
   const staff = staffOf(piece?.item);
-  if (!staff || !piece?.element || pulse !== staff.pulses.length - 1) return;
-  if (piece.element === 'life') { grow(adventure, friend, piece.efficacy); tell(adventure, { t: 'bloom', by: player.id, at: [0, round(friend.x), round(friend.z)], to: [friend.id] }); return; }
-  const found = enemiesNear(adventure, friend, AROUND * piece.bigger);
-  if (!found.length) return;
-  if (piece.element !== 'lightning') { add(adventure, player, piece.element, found, STRENGTH * piece.stronger); return; }
-  // The pulse itself hurts nobody, so lightning goes from the friend to the nearest enemy, and on from there.
-  const path = [found[0]!, ...chain(adventure, found[0]!, new Set())].slice(0, LIGHTNING.jumps);
-  jump(adventure, player, path, STRENGTH * piece.stronger * LIGHTNING.part, 0);
-  tell(adventure, { t: 'jump', by: player.id, path: [[0, round(friend.x), round(friend.z)], ...path.map(markOf)], soon: true });
+  if (!staff || piece?.element !== 'life' || pulse !== staff.pulses.length - 1) return;
+  grow(adventure, friend, piece.efficacy); tell(adventure, { t: 'bloom', by: player.id, at: [0, round(friend.x), round(friend.z)], to: [friend.id] });
 });
 BLOCKED.push((adventure, player) => {
   const piece = buildOf(adventure, player).slots.offhand, found = piece?.element ? enemiesNear(adventure, player, GUARD.reach * piece.bigger) : [];

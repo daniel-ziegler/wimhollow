@@ -56,11 +56,11 @@ function feather(thin: number) {
 interface Wave { x: number; z: number; /** Null for a ring. */ dir: number | null; far: number; wide: number; soft: number; /** The Silver Hammer's own. */ bell?: true; at: number; ends: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
 
 const shapes = new Map<string, THREE.BufferGeometry>();
-/** The light of the Silver Wand: a white edge in front, green behind it that runs out on the ground, and a low curtain that stands up from the edge and fades. It goes toward +z and reaches one tile to each side. */
+/** The light of the Silver Wand: a white edge in front, silver behind it, or the color of its element, that runs out on the ground, and a low curtain that stands up from the edge and fades. It goes toward +z and reaches one tile to each side. */
 function lightShape(name: Element | 'silver'): THREE.BufferGeometry {
   const had = shapes.get(name);
   if (had) return had;
-  const [deep, body, light, heart] = (name === 'silver' ? [LIFE.deep, LIFE.body, LIFE.light, 0xffffff] : [COLOR[name][0], COLOR[name][0], COLOR[name][1], 0xffffff]).map(c => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color];
+  const [deep, body, light, heart] = (name === 'silver' ? [DAWN.body, DAWNLIGHT[0], DAWN.light, 0xffffff] : name === 'life' ? [LIFE.deep, LIFE.body, LIFE.light, 0xffffff] : [COLOR[name][0], COLOR[name][0], COLOR[name][1], 0xffffff]).map(c => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   // How far behind the edge, how high, and what color. Each two make a band.
   const thick = 0.95, rows: readonly (readonly [behind: number, high: number, color: THREE.Color, alpha: number])[] = [
     [0, 0, heart, 1], [0.2, 0, heart, 1], [0.2, 0, light, 1], [0.48, 0, light, 0.95], [0.48, 0, body, 0.8], [0.7, 0, body, 0.55], [0.7, 0, deep, 0.4], [1, 0, deep, 0],

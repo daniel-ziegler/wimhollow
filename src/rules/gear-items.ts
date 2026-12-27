@@ -218,7 +218,7 @@ export const GEAR_RECIPES = {
   silver_knives: { makes: 'silver_knives', needs: { dawnsilver: 5, soft_fur: 2, star_iron: 1 } },
   clover_boots: { makes: 'clover_boots', needs: { leather_boots: 1, soft_fur: 3, moon_moss: 2, reed: 3, owl_feather: 1, clover: 1 } },
   lightning_pendant: { makes: 'lightning_pendant', needs: { storm_pearl: 1, ice_shard: 3, horn_chip: 1, blue_amber: 1 } },
-  life_pendant: { makes: 'life_pendant', needs: { living_thread: 1, glow_gem: 3, reed: 2 } },
+  life_pendant: { makes: 'life_pendant', needs: { living_thread: 1, glow_gem: 1, reed: 2 } },
   buckle: { makes: 'buckle', needs: { stone: 4, wobble_stone: 2, beeswax: 1 } },
   root_knot: { makes: 'root_knot', needs: { branch: 5, moon_moss: 2 } },
   raindrop: { makes: 'raindrop', needs: { glow_gem: 3, moonmorel: 2 } },

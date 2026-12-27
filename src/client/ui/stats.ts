@@ -8,7 +8,7 @@ import { WEAPONS, isWeapon, type Weapon } from '../../rules/features/combat';
 import { LIFE, LIGHTNING, THROW } from '../../rules/features/elements';
 import { GLOW } from '../../rules/features/glow';
 import { GRUDGE, TAUNT } from '../../rules/features/grudges';
-import { BALM, staffOf } from '../../rules/features/healing';
+import { BALM, mendsWith, staffOf } from '../../rules/features/healing';
 import { HEART_KINDS } from '../../rules/features/health';
 import { KNIVES } from '../../rules/features/offhands';
 import { GUARD } from '../../rules/features/shield';
@@ -46,12 +46,12 @@ function gear(piece: SlotBuild): Stat[] {
     const combo = (name: string, value: string, much: number, before: number): Stat => ({ name, value: `${value} <small>(${mark(`${Math.round(much)} a second`, much, before)})</small>`, much: Math.round(much) });
     // What comes bit by bit doesn't add up from one combo to the next, and stolen life has its limit.
     const healed = a(sum(heals) - (n.grows ?? 0) - (n.stolen ?? 0)) + (n.grows ? Math.min(a(n.grows), 1000 / LIFE.every) : 0) + (n.stolen ? Math.min(a(n.stolen), LIFE.steal.most * piece.efficacy) : 0), once = heals.slice(0, -1).every(h => !h);
-    const reaches = item === 'willow_bow' ? `the first enemy, up to ${long(reach)} away` : item === 'ramhorn_bow' ? `the first enemy, up to ${long(reach)} away, then everyone up to ${long(last.reach!)}` : item === 'cloud_staff' ? `everyone in its way, ${long(reach)} ahead, then ${long(last.reach!)}` : item === 'bellringer' ? `all around, ${long(reach)}, then further ahead` : line ? `everyone in a line, ${long(reach)} ahead` : staff ? `one friend, ${long(reach)} away` : ahead ? `all in a circle ${long(reach * 2)} wide` : (last.arc ?? arc) >= Math.PI ? `${long(reach)}, then all around` : `${long(reach)} in front of you`;
+    const reaches = item === 'willow_bow' ? `the first enemy, up to ${long(reach)} away` : item === 'ramhorn_bow' ? `the first enemy, up to ${long(reach)} away, then everyone up to ${long(last.reach!)}` : item === 'cloud_staff' ? `everyone in its way, ${long(reach)} ahead, then ${long(last.reach!)}` : item === 'bellringer' ? `all around, ${long(reach)}, then further ahead` : line ? `everyone in a line, ${long(reach)} ahead` : staff ? `one ${mendsWith(piece) ? 'friend or enemy' : 'enemy'}, ${long(reach)} away` : ahead ? `all in a circle ${long(reach * 2)} wide` : (last.arc ?? arc) >= Math.PI ? `${long(reach)}, then all around` : `${long(reach)} in front of you`;
     return [
       combo(DAMAGE, list(n.deals!, was.deals), a(sum(n.deals!)), a(sum(was.deals!), was.time)), ...jumps,
       ...(n.heals ? [combo(HEALING, once ? `${list(heals.slice(-1), was.heals?.slice(-1))} with the last hit` : list(heals, was.heals), healed, a(sum(was.heals ?? []), was.time))] : []), ...balm(`every ${seconds(BALM.wait)}`),
       { name: REACH, value: reaches }, ...(piece.quicker === 1 ? [] : [{ name: 'Speed', value: mark(`${piece.quicker > 1 ? '+' : '−'}${percent(Math.abs(piece.quicker - 1))}`, piece.quicker, 1) }]),
-      ...(staff || item === 'harvest_sickle' ? [glow] : []), ...(hearts ? [health(hearts * HEART_KINDS[0].adds)] : []),
+      ...(mendsWith(piece) ? [glow] : []), ...(hearts ? [health(hearts * HEART_KINDS[0].adds)] : []),
     ];
   }
   const { pace = 1 } = itemInfo(item).dash ?? {};
