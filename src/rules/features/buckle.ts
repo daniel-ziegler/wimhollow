@@ -2,6 +2,7 @@
 // Nothing here sets off another borrowed move, because these hits don't count as blows.
 import { STEP_MS, WALK_SPEED } from '../config';
 import type { Adventure, Note } from '../adventure';
+import type { BetweenNews } from './between';
 import type { ItemId, WearSlot } from '../items';
 import type { Player } from '../world';
 import { buildOf, type Element, type SlotBuild } from './build';
@@ -98,9 +99,11 @@ export function borrow(adventure: Adventure, player: Player, slot: WearSlot, at:
   if (!adventure.gear || isDown(adventure, player)) return;
   const { buckled, slots } = buildOf(adventure, player);
   if (!buckled?.includes(slot)) return;
-  const piece = slots[buckled[0] === slot ? buckled[1] : buckled[0]], all = waitsIn(adventure), key = `${adventure.key(player)}:${slot}`;
+  const other = buckled[0] === slot ? buckled[1] : buckled[0], piece = slots[other], all = waitsIn(adventure), key = `${adventure.key(player)}:${slot}`;
   if (!piece || adventure.now < (all.get(key) ?? 0)) return;
   all.set(key, adventure.now + BORROW);
+  // Shown like what every other patch sets off, see BetweenNews.
+  adventure.news('between', { moment: { back: slot, front: other, item: 'buckle' } } satisfies BetweenNews as unknown as Note, player);
   lend(adventure, player, piece, slot, at, dir);
 }
 
