@@ -2,7 +2,9 @@
 import type { GearItemId } from '../../rules/gear-items';
 import * as charms from './gear/charms';
 import { CROP_ITEMS } from './crops';
+import { GEM_CHIPS } from './gear/gem-chips';
 import * as materials from './gear/materials';
+import { amberPick, dawnsilver, silverPick, stonePick } from './gear/picks';
 import { acornMaul, acornShield, bloomStaff, cloverBoots, fiddlehead, glowLantern, harvestSickle, lifePendant, lightningPendant, pincushion, spoolQuiver, swallowtail, willowBow } from './gear/worn';
 import { gardenPlot, pail, planter } from './planter';
 import { bellringer, cloudStaff, edelweissSpear, frostfang, moonsliver, ramhornBow, stormStaff } from './gear/second-tier';
@@ -18,9 +20,11 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   buckle: charms.buckle, forked_twig: charms.forkedTwig, root_knot: charms.rootKnot, raindrop: charms.raindrop, twine: charms.twine,
   bramble_thorn: charms.brambleThorn, quick_feather: charms.quickFeather, puffcap: charms.puffcap, twin_cherry: charms.twinCherry, grumpy_stone: charms.grumpyStone, magpie_nest: charms.magpieNest,
   ladybird: charms.ladybird, shy_snail: charms.shySnail, queen_bee: charms.queenBee, firefly: charms.firefly, balm_leaf: charms.balmLeaf, acorn_rattle: charms.acornRattle, bluebell: charms.bluebell,
+  beehive: charms.beehive, hot_coal: charms.hotCoal,
   cloth_heart: charms.clothHeart, quilted_heart: charms.quiltedHeart, gem_heart: charms.gemHeart,
   golden_thimble: materials.goldenThimble, waking_coal: materials.wakingCoal, sky_bell: materials.skyBell, living_thread: materials.livingThread, ember: materials.ember, storm_pearl: materials.stormPearl, needle: materials.needle,
   planter: () => ({ solid: planter().scale(0.6, 0.6, 0.6) }), garden_plot: () => ({ solid: gardenPlot().scale(0.34, 0.34, 0.34) }), pail: () => ({ solid: pail() }),
+  pick_stone: stonePick, pick_amber: amberPick, pick_silver: silverPick, dawnsilver, ...GEM_CHIPS,
   ...CROP_ITEMS,
   reed: materials.reed, moon_moss: materials.moonMoss, edelweiss: materials.edelweiss, bell_petal: materials.bellPetal, amber: materials.amber, ice_shard: materials.iceShard,
   soft_fur: materials.softFur, beeswax: materials.beeswax, wobble_stone: materials.wobbleStone, whirl_feather: materials.whirlFeather, cloud_wool: materials.cloudWool, horn_chip: materials.hornChip, iron_nugget: materials.ironNugget,

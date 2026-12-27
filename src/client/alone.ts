@@ -1,15 +1,17 @@
 // A world that runs in this page only: no server, no family code, nothing saved but your look. For trying things quickly.
+import { drainPlayer } from '../rules/features/combat';
 import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
 import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
 import { BOSS_KINDS, bossesOf, homeOf, hurryBoss } from '../rules/features/bosses';
 import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-try';
-import { CLEARING, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } from '../rules/features/offhands-try';
+import { clearingOf, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } from '../rules/features/offhands-try';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
 import { tryBoard } from '../rules/features/board-try';
 import { tryItems } from '../rules/features/items-try';
 import { tryFarm } from '../rules/features/farm-try';
+import { tryMining } from '../rules/features/mining-try';
 import { bringHog } from '../rules/features/hogs';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
@@ -20,6 +22,7 @@ import { isLook } from '../rules/features/look';
 import { ADVENTURES, WORLDS, type WorldName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
+import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepareBetween } from '../rules/features/between-try';
 import { endToad, toadOf, wakeToad } from '../rules/features/toad';
 import { World, type Player } from '../rules/world';
 import { Helpers } from './helpers';
@@ -32,7 +35,7 @@ const LOOK = 'look-alone';
 const BOSS = BOSS_KINDS.find(kind => __TRY__.includes(`show=${kind}`));
 /** SHOW=seamantis-ends: one blow beats it. */
 const ENDS = BOSS !== undefined && __TRY__.includes(`show=${BOSS}-ends`);
-const MOUNTAIN = __TRY__.includes('show=mountain'), OFFHANDS = __TRY__.includes('show=offhands');
+const MOUNTAIN = __TRY__.includes('show=mountain'), OFFHANDS = __TRY__.includes('show=offhands'), BETWEEN = __TRY__.includes('show=between');
 type Notes = SavedAdventure['notes'];
 function keptLook(): Notes { try { const kept = localStorage.getItem(LOOK); return kept && !__TRY__ ? JSON.parse(kept) as Notes : []; } catch { return []; } }
 function keepLook(notes: Notes | null) {
@@ -61,7 +64,8 @@ export class Alone {
     if (home) at ??= { x: home.x + 5.5, z: home.z + 5.5 };
     this.world = new World(this.map);
     if (MOUNTAIN) at ??= BEGIN;
-    if (OFFHANDS) at ??= CLEARING;
+    if (OFFHANDS || BETWEEN) at ??= clearingOf(this.world.land.map);
+    if (__TRY__.includes('show=mining')) at ??= { x: 96.5, z: 89.3 };
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
     this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: keptLook() }, {
@@ -74,6 +78,7 @@ export class Alone {
     this.you = this.world.join('You', 0, at && { ...at, facing: 0 });
     this.helpers = this.adventure && new Helpers(this.world, this.adventure, this.you, tell);
     if (OFFHANDS && this.adventure) prepareOffhands(this.adventure, this.you);
+    if (BETWEEN && this.adventure) prepareBetween(this.adventure, this.you);
     const { id, look, x, z, facing } = this.you;
     tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [...this.world.land.felled], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
@@ -83,6 +88,7 @@ export class Alone {
     if (this.adventure && __TRY__.includes('show=opened')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); }
     this.adventure?.joined(this.you);
     if (this.adventure && __TRY__.includes('show=hog')) bringHog(this.adventure, this.you);
+    if (this.adventure && __TRY__.includes('show=revive')) { const { adventure } = this; const wait = window.setInterval(() => { if (document.getElementById('loading')) return; clearInterval(wait); window.setTimeout(() => drainPlayer(adventure, this.you, 1000), 3000); }, 100); }
     if (this.adventure && __TRY__.includes('show=shrine')) {
       const first = this.adventure.thingsOf('shrine')[0];
       if (first) this.adventure.moveTo(this.you, first.x + 0.4, first.z + 1.7);
@@ -98,12 +104,13 @@ export class Alone {
     if (this.adventure && __TRY__.includes('show=board')) tryBoard(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=items')) tryItems(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=farm')) tryFarm(this.adventure, this.you);
+    if (this.adventure && __TRY__.includes('show=mining')) tryMining(this.adventure, this.you, __TRY__.includes('show=mining-epic') ? 'epic' : __TRY__.includes('show=mining-rare') ? 'rare' : null);
     if (this.adventure && __TRY__.includes('show=sparkles')) {
       giveGoals(this.adventure, this.you);
       this.adventure.learn('thorn_sword');
       this.adventure.add('workbench', this.you.x + 1.5, this.you.z - 3);
     }
-    if (this.adventure && __TRY__.includes('show=hints')) tryHints(this.adventure, this.you, 'grove');
+    if (this.adventure && __TRY__.includes('show=hints')) tryHints(this.adventure, this.you, 'glen');
     if (this.adventure && __TRY__.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
     if (BOSS) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, golden_thimble: 1, sky_bell: 1 });
     if (MOUNTAIN) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1 });
@@ -117,7 +124,8 @@ export class Alone {
     this.adventure?.step();
     if (ENDS && this.adventure) for (const boss of bossesOf(this.adventure)) if (boss.act !== 'home' && boss.act !== 'rise') boss.health = Math.min(boss.health, 1);
     if (MOUNTAIN && this.adventure) keepTrying(this.adventure, this.you);
-    if (OFFHANDS && this.adventure) keepTryingOffhand(this.adventure, this.you);
+    if ((OFFHANDS || BETWEEN) && this.adventure) keepTryingOffhand(this.adventure, this.you);
+    if (BETWEEN && this.adventure) keepTryingBetween(this.adventure, this.you);
     if (moved.length) this.tell({ t: 'tick', tick: this.world.tick, moved: moved.map(p => [p.id, p.x, p.z, p.facing]), ack: this.you.ack });
   }
 
@@ -148,6 +156,10 @@ export class Alone {
         else if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.practice === 'boolean') { if (this.helpers) { this.helpers.practice = m.ask.practice; this.helpers.set(m.ask.practice ? 2 : 0); } }
         else if (m.t === 'ask' && m.feature === 'testing' && isHintPlace(m.ask.hints)) { if (this.adventure) tryHints(this.adventure, you, m.ask.hints); }
         else if (MOUNTAIN && m.t === 'ask' && m.feature === 'testing' && isFight(m.ask.fight)) { if (this.adventure) tryFight(this.adventure, you, m.ask.fight); }
+        else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && isWay(m.ask.way)) { if (this.adventure) layWay(this.adventure, you, m.ask.way); }
+        else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.level === 'number') { if (this.adventure) beLevel(this.adventure, you, m.ask.level); }
+        else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && m.ask.sees === true) this.adventure?.news('bag', { opens: 'board' }, you);
+        else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && 'between' in m.ask) { const asked = askedOf(m.ask.between); if (this.adventure && this.helpers && asked) { this.helpers.set(asked.tank && asked.fight ? 1 : 0); fightBetween(this.adventure, you, asked); } }
         else if (OFFHANDS && m.t === 'ask' && m.feature === 'testing' && 'offhands' in m.ask) { const trial = trialOf(m.ask.offhands); if (this.adventure && trial) tryOffhand(this.adventure, you, trial); }
         else if (__TRY__.includes('show=gardens') && m.t === 'ask' && m.feature === 'testing' && isMoreGarden(m.ask.garden)) { if (this.adventure) tryGarden(this.adventure, you, m.ask.garden); }
         else if (m.t === 'ask' && m.feature === 'testing' && m.ask.raid === true) { if (this.adventure) tryRaid(this.adventure, you); }

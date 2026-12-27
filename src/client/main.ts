@@ -1,3 +1,4 @@
+import './ui/unchanged';
 import { ADVENTURES, HOME, isLandName, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -20,8 +21,6 @@ import { lanternOf } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { Lab } from './ui/lab';
-import { Mining, START } from './mining/mining';
-import { Woodcutting } from './woodcutting/woodcutting';
 import { device, SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
@@ -116,18 +115,13 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   restMouse: () => mouse.rest(),
 }) : null;
 hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
-/** SHOW=mining: a page for trying to mine, see client/mining/. */
-const mines = __TRY__.includes('show=mining');
-/** SHOW=woodcutting: a page for trying to cut wood, see client/woodcutting/. */
-const cuts = __TRY__.includes('show=woodcutting');
-const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring && !mines && !cuts, adventuring !== null);
+const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 hiddenSwitch(document.getElementById('who')!, DEV, on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
   // Alone there is no door to walk back in through.
   if (alone) location.reload(); else reloading = true;
 });
-const mining = mines || cuts ? new (mines ? Mining : Woodcutting)(game, view, canvas, (x, z) => { connection?.send({ t: 'clear', x, z }); }) : null;
-const lab = view.forest && !adventuring && !mining ? new Lab(view, game.land.map.spawn) : null;
+const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
 /** The screen for your own look. Pages made for trying only have it with SHOW=colors, and the speed test never, because it starts by itself. */
 const picksLook = adventuring !== null && (__TRY__ ? ['colors', 'waking'].includes(query.get('show') ?? '') : !query.has('speed-test'));
 let colors: Colors | null = null, waking: Waking | null = null;
@@ -137,7 +131,7 @@ const wakes = query.has('wake') || query.get('show') === 'waking';
 let picksFirst = false;
 const pickLook = (kept?: Partial<KeptLook>) => (colors ??= new Colors(game, view, {
   opened: () => { connection?.send({ t: 'ask', feature: 'look', ask: { open: true } }); },
-  done: picks => { connection?.send({ t: 'ask', feature: 'look', ask: { picks } }); },
+  done: picks => { hud.begins(false); connection?.send({ t: 'ask', feature: 'look', ask: { picks } }); },
   steady: time !== null,
 }, kept));
 /** Only listens, and only while someone has turned a playtest's recording on. */
@@ -170,7 +164,7 @@ if (alone) {
     const { at, moved, colors: picks } = (kept ?? {}) as Kept;
     if (picksLook) pickLook(picks);
     // A Bellstilt is tall, so trying one begins in a clearing.
-    connection = heard(new Alone(world, game.land.map, receive, at ?? startAt ?? (mines ? START : cuts ? Woodcutting.start(view) : undefined) ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined)));
+    connection = heard(new Alone(world, game.land.map, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined)));
     if (moved) lab?.move(moved);
     hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {}, ...(colors && { colors: colors.picks }) }));
   };
@@ -228,6 +222,7 @@ function begin() {
   if (colors?.isOpen) return; // it began before the connection was lost
   const calls = lanternOf(game.land.things.values()) && !(__TRY__ && !wakes);
   waking?.stop(); // Wim may still be talking from the time before
+  hud.begins(true);
   waking = calls ? new Waking(game, view, () => colors?.wait()) : null;
   pickLook().open(true, waking);
 }
@@ -378,14 +373,12 @@ view.renderer.setAnimationLoop(() => {
   if (loaded) waking?.frame(elapsed);
   colors?.frame(elapsed);
   if (game.me) game.me.picking = colors?.isOpen ?? false;
-  if (mining) game.face = mining.facing;
   game.advance(now, elapsed, () => {
     const move = online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.still ? adventuring?.errand.active ? adventuring.errand.step() : input.direction(game.position) : null;
-    return adventuring ? adventuring.pace(move) : mining ? mining.steer(move) : move;
+    return adventuring ? adventuring.pace(move) : move;
   });
   view.objects.preview(preview());
   adventuring?.frame(now, elapsed, online);
-  mining?.frame(now, elapsed);
   if (loaded) hover?.frame(now, elapsed);
   if (view.forest) {
     const tree = online && hud.tool === 'chop' && pointedAt ? view.forest.pick(pointedAt) : null, from = game.position;

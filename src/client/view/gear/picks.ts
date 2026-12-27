@@ -1,30 +1,11 @@
-// The three pickaxes of the page for trying to mine. A better one is a little bigger, needs fewer blows and stays in the rock a moment longer.
+// The three pickaxes, and the silver that people dig out with them. A better one is a little bigger.
 import * as THREE from 'three';
-import type { ItemId } from '../../rules/items';
-import { ITEM_SHAPES } from '../view/items';
-import { COLORS } from '../view/palette';
-import { bare, boulder, crystal, join, part, put } from '../view/shapes';
-import { faceted, soft } from '../view/soft';
+import { COLORS } from '../palette';
+import { bare, boulder, crystal, join, part, put } from '../shapes';
+import { faceted, soft } from '../soft';
+import { DAWN } from './dawnsilver';
 
 const { woods, golds, teals } = COLORS;
-
-export interface Pick {
-  name: string; item: ItemId;
-  /** Blows that a rock takes without any skill. */
-  plain: number;
-  /** How much wear it takes until it is blunt. */ lasts: number;
-  /** How much heavier than the first one it feels. */
-  heavy: number;
-  /** How much more time it leaves for a good or perfect blow. */
-  steady: number;
-}
-const id = (name: string) => name as ItemId; // only this page knows them, so they are in no bag and no save
-export const PICKS = {
-  stone: { name: 'Stone', item: id('pick_stone'), plain: 14, lasts: 80, heavy: 1, steady: 1 },
-  amber: { name: 'Amber', item: id('pick_amber'), plain: 10, lasts: 130, heavy: 1.12, steady: 1.2 },
-  silver: { name: 'Silver', item: id('pick_silver'), plain: 7, lasts: 200, heavy: 1.28, steady: 1.4 },
-} as const satisfies Record<string, Pick>;
-export type PickName = keyof typeof PICKS;
 
 /** How far the head is from the hand, and its points from the handle, in tiles. */
 export const HEAD = 0.76, POINT = 0.36;
@@ -49,19 +30,14 @@ function pick(light: number, dark: number, band: number, size: number) {
     bare(part(put(new THREE.BoxGeometry(0.135 * size, 0.03, 0.145 * size), [0, AT + 0.03, 0]), golds[2])),
   ]);
 }
-/** Dawnsilver: a lump of pale rose silver with a few smooth fingers, as if the sun were just coming up on it. */
-function dawnsilver() {
-  const tones = [0xb794bd, 0xf3c3c4, 0xfff0dc] as const, side = (shape: THREE.BufferGeometry) => soft(faceted(shape), tones);
-  return join([
+/** A lump of silver as it comes out of the rock, with a few smooth fingers. */
+export function dawnsilver() {
+  const tones = [DAWN.shade, DAWN.body, DAWN.edge] as const, side = (shape: THREE.BufferGeometry) => soft(faceted(shape), tones);
+  return { solid: join([
     side(boulder(0.15, 9, 1).applyMatrix4(new THREE.Matrix4().makeScale(1.2, 0.75, 0.95)).translate(0, 0.11, 0)),
     ...([[-0.06, 0.3, 0.3, 0.052], [0.05, 0.38, -0.12, 0.06], [0.13, 0.25, -0.55, 0.045]] as const).map(([x, tall, lean, wide], i) => side(put(put(crystal(wide, tall), [0, 0, 0], [0, i, lean]), [x, 0.12, 0.02 * i]))),
-  ]);
+  ]) };
 }
-/** Call once, before anyone holds one. */
-export function makePicks() {
-  const shapes = ITEM_SHAPES as Record<string, () => { solid: THREE.BufferGeometry }>;
-  shapes.dawnsilver = () => ({ solid: dawnsilver() });
-  shapes[PICKS.stone.item] = () => ({ solid: pick(0xc9bda6, 0x8d8497, woods[1], 1) });
-  shapes[PICKS.amber.item] = () => ({ solid: pick(0xffcf62, 0xe08a2a, woods[1], 1.08) });
-  shapes[PICKS.silver.item] = () => ({ solid: pick(0xffe9dc, 0xd393b4, 0x6d4f86, 1.18) });
-}
+export const stonePick = () => ({ solid: pick(0xc9bda6, 0x8d8497, woods[1], 1) });
+export const amberPick = () => ({ solid: pick(0xffcf62, 0xe08a2a, woods[1], 1.08) });
+export const silverPick = () => ({ solid: pick(DAWN.light, DAWN.shade, 0x6d4f86, 1.18) });

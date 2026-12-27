@@ -2,24 +2,23 @@
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { seeded } from '../../rules/map';
+import type { Ore } from '../../rules/mining';
+import { DAWN } from '../view/gear/dawnsilver';
 import { Batch } from '../view/ink';
 import { rockShape } from '../view/forest/rocks';
 import { crystal, fine, part, put } from '../view/shapes';
 
-/** What a rock is of, from the softest to the hardest. Dawnsilver is the best, and only this page knows it so far. */
-export type Ore = 'stone' | 'amber' | 'dawnsilver';
-/** tough: how many times the blows it takes. eases: how wide the time for a good or perfect blow is. hides: how likely it is to hold something rare. rings: whether every blow rings like a small bell. */
-export const ORES: Record<Ore, { name: string; deep: number; main: number; pale: number; tough: number; eases: number; hides: number; rings: boolean }> = {
-  stone: { name: 'stone', deep: 0x8f8792, main: 0xb9b0b0, pale: 0xe4dccf, tough: 0.8, eases: 1.2, hides: 1, rings: false },
-  amber: { name: 'amber', deep: 0xc8641c, main: 0xf59f2c, pale: 0xffdf86, tough: 1.25, eases: 0.95, hides: 0.6, rings: false },
-  dawnsilver: { name: 'silver', deep: 0xd98fb0, main: 0xffc9b0, pale: 0xfff0dc, tough: 2, eases: 0.7, hides: 0.35, rings: true },
+/** The colors of what is inside, and whether every blow rings like a small bell. */
+export const TINTS: Record<Ore, { deep: number; main: number; pale: number; rings: boolean }> = {
+  stone: { deep: 0x8f8792, main: 0xb9b0b0, pale: 0xe4dccf, rings: false },
+  amber: { deep: 0xc8641c, main: 0xf59f2c, pale: 0xffdf86, rings: false },
+  dawnsilver: { deep: DAWN.body, main: DAWN.light, pale: DAWN.edge, rings: true },
 };
-export const isOre = (item: string): item is Ore => item in ORES;
 
 const CELLS = 13, DETAIL = 9, FAR_IN = 0.78;
 /** From the ground to the camera, which never turns. */
 export const TO_CAMERA = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(42));
-const DUSK = [0xd0aac2, 0xba95b6, 0xa386ae].map(c => new THREE.Color(c)), WARM = [0xcfae8c, 0xbd997f, 0xa98676].map(c => new THREE.Color(c)), STONE = [0xc4b8ab, 0xb4a8a6, 0xa59aa0].map(c => new THREE.Color(c)), MOSS = [0x86b04e, 0x6f9d48].map(c => new THREE.Color(c)), FRESH = [0xe6d9ba, 0xd8c9ae].map(c => new THREE.Color(c));
+const DUSK = [0x9c9bb4, 0x8886a3, 0x777494].map(c => new THREE.Color(c)), WARM = [0xcfae8c, 0xbd997f, 0xa98676].map(c => new THREE.Color(c)), STONE = [0xc4b8ab, 0xb4a8a6, 0xa59aa0].map(c => new THREE.Color(c)), MOSS = [0x86b04e, 0x6f9d48].map(c => new THREE.Color(c)), FRESH = [0xe6d9ba, 0xd8c9ae].map(c => new THREE.Color(c));
 
 export interface Shell { cell: number; batch: Batch; middle: THREE.Vector3; size: number }
 /** Everything about one kind of rock that is worked out ahead. */
@@ -100,7 +99,7 @@ export class RockKind {
     return fine(shape, 0.8);
   }
   private body(gone: readonly number[], tones: readonly THREE.Color[], random: () => number) {
-    const points: THREE.Vector3[] = [], colors: THREE.Color[] = [], floor: THREE.Vector3[] = [], shine: THREE.Color[] = [], { deep, main, pale } = ORES[this.ore], lights = [main, pale, deep, main, pale].map(c => new THREE.Color(c)), spots = Array.from({ length: 26 }, () => new THREE.Vector3(random() - 0.5, random() - 0.2, random() - 0.5).normalize()), way = new THREE.Vector3();
+    const points: THREE.Vector3[] = [], colors: THREE.Color[] = [], floor: THREE.Vector3[] = [], shine: THREE.Color[] = [], { deep, main, pale } = TINTS[this.ore], lights = [main, pale, deep, main, pale].map(c => new THREE.Color(c)), spots = Array.from({ length: 26 }, () => new THREE.Vector3(random() - 0.5, random() - 0.2, random() - 0.5).normalize()), way = new THREE.Vector3();
     this.sides.forEach((side, i) => {
       if (!gone.includes(this.cellOf[i]!)) { points.push(...side.map(k => this.at[k]!)); colors.push(tones[i]!); return; }
       floor.push(...side.map(k => this.inner(k))); way.copy(this.at[side[0]]!).add(this.at[side[1]]!).add(this.at[side[2]]!).divideScalar(3).sub(this.heart).normalize();
@@ -119,7 +118,7 @@ export class RockKind {
     const nubs = [...this.cellsAt].filter(([k, cells]) => cells.size > 2 && this.out[k]!.dot(TO_CAMERA) > 0.25 && this.at[k]!.y > 0.15).map(([k]) => k), glow = [this.made(floor, shine)].filter(() => floor.length);
     for (const k of nubs.filter((_, i) => i % (this.ore === 'dawnsilver' ? 2 : 3) === 1).slice(0, this.ore === 'dawnsilver' ? 5 : this.ore === 'amber' ? 3 : 0)) {
       const turn = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), this.out[k]!), 'YXZ'), at = this.at[k]!.clone().addScaledVector(this.out[k]!, -0.05);
-      for (const [i, [x, tall, lean]] of ([[0, 0.17, 0], [0.05, 0.12, 0.5], [-0.045, 0.1, -0.55]] as const).entries()) glow.push(part(put(put(crystal(0.036, tall), [x, 0, 0], [0, i, -lean]), at.toArray() as [number, number, number], [turn.x, turn.y, turn.z]), i ? main : pale));
+      for (const [i, [x, tall, lean]] of ([[0, 0.27, 0], [0.085, 0.19, 0.5], [-0.075, 0.16, -0.55]] as const).entries()) glow.push(part(put(put(crystal(0.062, tall), [x, 0, 0], [0, i, -lean]), at.toArray() as [number, number, number], [turn.x, turn.y, turn.z]), i === 1 ? deep : i ? main : pale));
     }
     return { solid: new Batch(this.made(points, colors)), glow: new Batch(merge(glow), true) };
   }
@@ -183,7 +182,7 @@ export class Cracks {
   private readonly gap = lineMesh(0x2b2440, 1); private readonly light = lineMesh(0xffffff, 2);
   private changed = true;
   constructor(private kind: RockKind) { this.group.add(this.gap, this.light); this.reset(kind); }
-  reset(kind: RockKind) { this.kind = kind; this.open.clear(); (this.light.material as THREE.MeshBasicMaterial).color.set(ORES[kind.ore].pale); this.changed = true; }
+  reset(kind: RockKind) { this.kind = kind; this.open.clear(); (this.light.material as THREE.MeshBasicMaterial).color.set(TINTS[kind.ore].pale); this.changed = true; }
   /** The color of the light in them. */
   tint(color: number) { (this.light.material as THREE.MeshBasicMaterial).color.set(color); }
   /** Opens a corner this far, at this moment. */

@@ -1,5 +1,6 @@
 // Which worlds exist, and the land each one is made of.
 import { withAreas } from './areas';
+import { RAGGED, withCoast } from './coast';
 import { LARGE } from './areas-map';
 import { LOOSE, withClusters } from './hollow-clusters';
 import { forest } from './forest';
@@ -102,14 +103,20 @@ export const LANDS = {
   'wide-3': () => wide(land => withAreas(wider(land, LARGE, 600_000, 16), true)),
   /** The same, where the Boulder Brook winds more, has great boulders, and is crossed on bridges and stepping stones. See brook.ts. */
   'wide-4': () => wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true)),
+  /** The same as an island: it ends in the sea, with cliffs and three beaches, and the Hollow reaches its south-east shore. See coast.ts. */
+  'wide-5': () => withCoast(wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true))),
+  /** The same with an outline like that of a real island, with bays and headlands (`RAGGED` in coast.ts) instead of four straight sides. */
+  'wide-6': () => withCoast(wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true)), RAGGED),
+  /** The same, where the boulders of the brook have twelve shapes and many sizes. */
+  'wide-7': () => withCoast(wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true, true)), RAGGED),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'wide-4' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'wide-7' } as const satisfies Record<string, LandName>;
 export type WorldName = keyof typeof WORLDS;
-/** The world everyone plays in, at the plain address: the bigger one with the guided start. The smaller one that was here before keeps its save at ?world=prototype. The live game on the branch `main` still opens that one, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. */
+/** The world everyone plays in, at the plain address: the bigger one with the guided start. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. */
 export const HOME = 'wide' satisfies WorldName;
 /** Worlds with the game's features: bags, Use, crafting and so on. `testing` adds the tools that hand out any item. `gear` is the switch for Alpha 1.0: roles through gear, the patchwork board, levels. Everything new asks for it, as `adventure.gear` or `game.gear`, so the other worlds stay as they are. */
 export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true } } = { prototype: { testing: true }, hollow: { testing: true }, gear: { testing: true, gear: true }, wide: { testing: true, gear: true } };

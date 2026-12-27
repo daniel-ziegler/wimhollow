@@ -16,7 +16,7 @@ export function placeOf({ map }: Land, at: Spot): Place {
 }
 
 type Amounts = { readonly [P in Place]?: number };
-/** How many of each thing there are in each place. Raise SPREAD after a change here, so that worlds people already play in get it too. */
+/** How many of each thing there are in each place. Raise SPREAD after a change here or to the outline of the land, so that worlds people already play in get it too. */
 export const AMOUNTS = {
   branch: { meadow: 60, giants: 8, birches: 12, flowers: 3, brook: 4 },
   stone: { meadow: 22, giants: 3, birches: 3, flowers: 3, brook: 14, 'region-down': 2 },
@@ -34,7 +34,7 @@ export const AMOUNTS = {
   wild_moonmorel: { hollow: 2, glow: 2, puffs: 8 },
 } as const satisfies { readonly [thing: string]: Amounts };
 /** Saved with a world, as the note `gathering:spread`: which round of the amounts it has. */
-export const SPREAD = 1;
+export const SPREAD = 3;
 
 /** Takes as many of the spots in each place as belong there, as far from each other as that many can be. */
 export function share(land: Land, spots: readonly Spot[], amounts: Amounts, salt: number, clear: (spot: Spot) => boolean, widest = 32): Spot[] {

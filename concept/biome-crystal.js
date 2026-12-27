@@ -1,10 +1,11 @@
 // The Singing Ravine: dark rock with violet and blue crystals, and the gate of an old mine.
-import { add, at, blend, clamp, crown, G, glow, latheG, tube, mat, MODE, mul, ns, P3, pick, r01, ramp, rr, seed, shade, ss, T, un, V } from './engine.js';
+import { add, at, blend, clamp, crown, G, glow, jump, latheG, tube, mat, MODE, mul, ns, P3, pick, r01, ramp, rr, seed, shade, ss, T, un, V } from './engine.js';
 import { along, arch, cluster, column, fallen, land, ledge, TURN, wall, lineOf } from './kit.js';
 import { cliff } from './crag.js';
 import { block, cutFrom } from './oldstone.js';
-import { gem, laid, line, moon, peaks, person as folk, relief, ring as circle, spiral, spirit, stele, sun, waves, zigzag } from './carve.js';
+import { gem, laid, line, moon, peaks, person as folk, ring as circle, spiral, spirit, stele, sun, waves, zigzag } from './carve.js';
 const sunny = (c, x, y) => sun(c, x, y, .1, 8);
+import { door } from './crystal-door.js';
 import { area } from './area.js';
 export function make() {
   seed(66); const VIO = ['#3d2f74', '#6450ad', '#947fdc', '#c3b2f4', '#f0e8ff'], AQUA = ['#1f4f7e', '#3787b4', '#66bdd8', '#a5e4ec', '#ecfdfb'], ROSE = ['#63306f', '#a04f9f', '#d383c4', '#f0b6de', '#ffeaf6'], DARK = '#747d9c', MU = 1.6;
@@ -14,18 +15,7 @@ export function make() {
     fields: [[-12, 9.6, 5, 2.6], [12.6, 5.4, 4.4, 2.4], [6, 12.6, 5, 1.8], [-3, -13, 26, 4.4]], tones: ['#4b6f86', '#57808f', '#6a949a', '#84a9a6'],
     floor: `{ float r = ns(q*vec2(.45, .7) + 60.)*.7 + ns(q*2.4 + 3.)*.3; vec3 w = mix(${G('#7f87a4')}, ${G('#959bb4')}, edge(.5, ns(q*vec2(1.1, 2.) + 4.))); w = mix(w, ${G('#6d7594')}, edge(.7, ns(q*vec2(2.6, 4.4)))); c = mix(c, w, edge(.47, r)); float w2 = 1.52*2.; }` });
   // ---- a gate cut from the mountain itself ----
-  cutFrom('#8790b0'); const mv = E(MU) - .1, F = g.on(MU, mv + 1.0), X = V(Math.cos(TURN), 0, -Math.sin(TURN)), Z = V(Math.sin(TURN), 0, Math.cos(TURN)), put = (x, y, z, size, o = {}) => block(F.x + X.x * x + Z.x * z, y, F.z + X.z * x + Z.z * z, size, TURN + (o.turn ?? 0), { hurt: .7, ...o }), face = (x, y, z) => mat(F.x + X.x * x + Z.x * z, y, F.z + X.z * x + Z.z * z, 0, TURN);
-  put(0, 2.4, -.95, [3.35, 2.75, .7], { hurt: .4, moss: .5 }); relief(face(0, 4.16, -.2), 6.2, .86, (c, w, h) => { for (let i = 0; i < 9; i++) { const x = (i - 4) * .64; if (i % 2) gem(c, x, .2, .5); else folk(c, x, .17, .46); } line(c, -2.95, .08, 2.95, .08); }, { wear: .5 }); // the wall that it stands in
-  for (const s of [-1, 1]) { put(s * 1.95, 1.55, -.05, [.48, 1.6, .42]); put(s * 1.95, .16, .12, [.62, .2, .56]); put(s * 1.95, 3.18, .02, [.62, .2, .5], { moss: 0 }); relief(face(s * 1.95, .5, .4), .74, 2.5, (c, w, h) => { zigzag(c, -.24, .24, h * .93, 2, .1); gem(c, 0, h * .62, .55); spiral(c, 0, h * .44, .2, s); gem(c, 0, h * .06, .5); }, { wear: .5 }); }
-  put(0, 3.62, .0, [2.75, .33, .5], { moss: .45, crack: 0 }); relief(face(0, 3.38, .53), 4.9, .5, (c, w) => { zigzag(c, -2.25, 2.25, .1, 20, .26); }, { wear: .55 });
-  // the door: two leaves of stone, shut
-  relief(face(0, .02, -.12), 2.86, 3.02, (c, w, h) => { c.lineWidth = .06; line(c, 0, .02, 0, h); c.lineWidth = .075; circle(c, 0, h * .64, .92); circle(c, 0, h * .64, .8); spirit(c, 0, h * .65, .62); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; line(c, Math.cos(a) * .98, h * .64 + Math.sin(a) * .98, Math.cos(a) * (i % 2 ? 1.1 : 1.2), h * .64 + Math.sin(a) * (i % 2 ? 1.1 : 1.2)); } for (const s of [-1, 1]) { folk(c, s * .42, .2, .62); folk(c, s * .98, .2, .5); gem(c, s * 1.22, h * .84, .3); } waves(c, -1.28, 1.28, .1, 9, .035); }, { wear: .42, deep: .08, dark: .62, cell: .015 });
-  // broad steps up to it
-  for (let i = 0; i < 2; i++) for (const s of [-1, 0, 1]) put(s * 1.42 + rr(-.03, .03), .02 - i * .12 + .06, .85 + i * .62, [.7, .16, .36], { turn: rr(-.03, .03), moss: s ? .15 : 0 });
-  // two tall carved stones that keep watch beside it, the right one shorter and tilted
-  const watch = (x, z, h, o, draw) => { const [u, v] = un(F.x + X.x * x + Z.x * z, F.z + X.z * x + Z.z * z); stele(g, u, v, 1.5, h, .75, draw, o); g.taken.push([u, v, 1.1]); };
-  watch(-3.9, 1.0, 3.9, { turn: .06, lean: .02 }, (c, w, h) => { sun(c, 0, h * .84, .2, 12); folk(c, 0, h * .44, 1.15); zigzag(c, -.5, .5, .3, 5, .16); });
-  watch(3.9, 1.0, 2.9, { turn: -.08, lean: -.07 }, (c, w, h) => { moon(c, 0, h * .82, .19); folk(c, 0, h * .42, .95); waves(c, -.5, .5, .3, 3, .06); });
+  cutFrom('#8790b0'); const mv = E(MU) - .1, F = g.on(MU, mv + 1.0); door(g, F); jump(802, 27); // as far as the numbers were before the gate fell apart, so that the rest of the ravine stays the same
   // the way to it: large plates of the same stone, and a round one with their picture of the sky
   const mid = v => MU + Math.sin((v + 5) * .33) * 1.5 * ss(-5, 1, v); for (let v = mv + 3.4; v < 13; v += 1.32) { if (v > .6 && v < 5.0) continue; for (const s of [-1, 1]) { if (ns(v * 1.7 + s * 9, 4) < .3) continue; const p = g.on(mid(v) + s * .78 + rr(-.08, .08), v + rr(-.12, .12)); block(p.x, p.y - .07, p.z, [.72 * rr(.88, 1.04), .15, .56 * rr(.9, 1.05)], TURN + rr(-.1, .1), { rx: rr(-.03, .03), rz: rr(-.03, .03), broken: r01() < .3, moss: r01() < .2 ? .2 : 0 }); shade(p.x, p.z, .8, .3); } }
   laid(g, mid(2.8) - .1, 2.8, 4.0, 4.0, (c, w, h) => { c.lineWidth = .085; for (const r of [.55, 1.05, 1.62, 1.8]) circle(c, 0, h / 2, r); spirit(c, 0, h / 2, .4); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + .13, x = Math.cos(a), y = Math.sin(a); if (i % 3 === 0) sunny(c, x * 1.34, h / 2 + y * 1.34); else if (i % 3 === 1) moon(c, x * 1.34, h / 2 + y * 1.34, .14); else circle(c, x * 1.34, h / 2 + y * 1.34, .07); line(c, x * .62, h / 2 + y * .62, x * .96, h / 2 + y * .96); } }, { round: true, wear: .5, tip: 0, cell: .02 });

@@ -1,4 +1,5 @@
 // The health of the bosses after the Wartlock, their names as they wake up, and what the browser needs to know to walk near them.
+import { kept } from '../pane';
 import './toad.css';
 import './bosses.css';
 import { bodiesOf, BOSS, BOSS_KINDS, type BossKind, type BossNews } from '../../../rules/features/bosses';
@@ -13,10 +14,12 @@ const TRYING = BOSS_KINDS.some(kind => __TRY__.includes(`show=${kind}`));
 const NEAR = 14;
 const NAMES: Record<BossKind, string> = { seamantis: 'The Seamantis', bellwether: 'The Bellwether' };
 /** What helps most in each fight. Said once, when the first one begins. */
-const HINTS: Record<BossKind, string> = {
-  seamantis: 'When you are tied, lay the thread across her stitches. Gold means it will jam her.',
+const HINTS: { readonly [K in BossKind]?: string } = {
   bellwether: 'Boulders stop its charge and its lightning. A strong blow knocks a lamb into it.',
 };
+
+/** Each time the Seamantis ties you, until you have jammed her scissors once. */
+const TIED = 'You’re tied! Lay the red thread across her dashed lines. Once it turns gold, it will jam her.', JAMMED = 'jammed-her';
 
 /** What the Seamantis says when she gives up, and how high over the ground the tip of its bubble is. */
 const LINE = 'Fine, you got me… for now! Next time I’ll sew tighter.', OVER = 3.75, /** Room beside it, in points. */ EDGE = 10;
@@ -37,6 +40,8 @@ export const bosses: StartScreen = app => {
   const storm = document.createElement('div'); storm.id = 'boss-storm'; hud.before(storm);
   const [fill, stagger] = bar.querySelectorAll('i') as unknown as [HTMLElement, HTMLElement], name = bar.querySelector('strong')!, lost = bar.querySelector('b')!;
   const hinted = new Set<BossKind>();
+  /** Whether you are tied right now. */
+  let bound = false;
   /** Whose health the bar shows. */
   let shown: BossKind | null = null, rising = false, named = 0, before = 0, calming = false, since = 0;
   const hide = (kind: BossKind) => { if (shown !== kind) return; shown = null; bar.hidden = true; storm.classList.remove('on'); calm(); };
@@ -46,7 +51,10 @@ export const bosses: StartScreen = app => {
   const tied = (tie: Tie | null | undefined) => {
     const { land: { tethers }, position: me, you, people } = app.game;
     tethers.clear();
-    if (!tie || (tie.a !== you && tie.b !== you)) return;
+    const was = bound;
+    bound = !!tie && (tie.a === you || tie.b === you);
+    if (!tie || !bound) return;
+    if (!was && !kept.read<boolean>(JAMMED)) app.say(TIED);
     const other = tie.b ? people.get(tie.a === you ? tie.b : tie.a)?.samples.at(-1) : { x: tie.button![0], z: tie.button![1] };
     if (other) tethers.set(me, { x: other.x, z: other.z, long: MANTIS.tie.long });
   };
@@ -76,7 +84,8 @@ export const bosses: StartScreen = app => {
           title.querySelector('strong')!.textContent = NAMES[kind];
           app.look({ x: m.x - 0.6, z: m.z - 0.6, wide: 11, deep: 9 });
           named = window.setTimeout(() => { title.hidden = false; named = window.setTimeout(() => { title.hidden = true; }, 2000); }, 500);
-          if (!hinted.has(kind)) { hinted.add(kind); setTimeout(() => app.say(HINTS[kind]), BOSS.rise * 1000); }
+          const hint = HINTS[kind];
+          if (hint && !hinted.has(kind)) { hinted.add(kind); setTimeout(() => app.say(hint), BOSS.rise * 1000); }
         } else if (rising && m.act !== 'rise') { rising = false; app.look(null); }
         bar.hidden = m.act === 'beaten' || m.act === 'rise' || m.act === 'home';
         storm.classList.toggle('on', m.more.dark === true && !bar.hidden);
@@ -90,6 +99,8 @@ export const bosses: StartScreen = app => {
         if (kind !== shown) return;
         since ||= performance.now();
         if (!m.blocked) bar.querySelector('.health')!.animate([{ transform: 'scale(1.04, 1.7)' }, { transform: 'none' }], 180);
+      } else if (m.t === 'did') {
+        if (m.what === 'jam' && bound) kept.write(JAMMED, true);
       } else if (m.t === 'beaten') {
         // Everyone this near gets a share.
         if (Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < BOSS.shares) showVictory(NAMES[kind], kind === 'seamantis' ? AFTER : undefined);

@@ -59,7 +59,7 @@ const GRASS: { readonly [A in AreaId]?: readonly number[] } = {
 const TILES = 2; // for each point of the picture
 /** What the color of the grass is multiplied by everywhere. A half of what a point can hold is no change. */
 export function grassTints(wild: Wild, start: number, tiles: number): THREE.DataTexture {
-  const side = Math.ceil(tiles / TILES), data = new Uint8Array(side * side * 4).fill(128), light = (hex: number) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+  const side = Math.ceil(tiles / TILES), data = new Uint8Array(side * side * 4).map((_, i) => (i % 4 === 3 ? 0 : 128)), light = (hex: number) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
   const by = AREAS.map(({ id, hollow }) => { const own = GRASS[id], usual = hollow ? STYLE.hollow.grass : STYLE.grass; return own && [0, 1, 2].map(i => own.reduce((sum, c, k) => sum + light(c)[i]! / light(usual[k]!)[i]!, 0) / own.length); });
   if (wild.area) for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
     const x = start + (i + 0.5) * TILES, z = start + (j + 0.5) * TILES, tint = by[wild.area(x, z)];
@@ -67,6 +67,8 @@ export function grassTints(wild: Wild, start: number, tiles: number): THREE.Data
     const k = Math.min(1, wild.deep!(x, z) / 5);
     for (let c = 0; c < 3; c++) data[(j * side + i) * 4 + c] = Math.round(128 * (1 + (tint[c]! - 1) * k));
   }
+  // The sand of the beaches, for `sandy` in paint.ts.
+  if (wild.coast) for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) data[(j * side + i) * 4 + 3] = Math.min(255, Math.max(0, (wild.coast.sand(start + (i + 0.5) * TILES, start + (j + 0.5) * TILES) + 4) * 32));
   const map = new THREE.DataTexture(data, side, side, THREE.RGBAFormat);
   map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
   return map;

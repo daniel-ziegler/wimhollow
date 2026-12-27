@@ -341,6 +341,7 @@ export class View {
     cullBatches(this.scene, this.camera, batch => { this.outline.see(batch); this.over?.see(batch); });
     if (!this.blind && !this.covered) {
       const { info } = this.renderer; info.autoReset = false; info.reset(); // F2 counts the backdrop too
+      this.forest?.send(this.renderer);
       if (this.forest) this.backdrop.frame(this.renderer, this.camera, this.forest.backdrop, this.forest.clock, elapsedMs);
       this.shaders.wait(this.scene, this.camera, now);
       this.renderer.render(this.scene, this.camera);

@@ -172,7 +172,7 @@ export class Land {
   /** From 0 on dry ground to 1 as far into the water as anyone can walk. */
   wading(x: number, z: number) {
     const { wild } = this.map;
-    return wild && !this.beyond(x, z) && !isPerched(this.map, x, z) && deckAt(wild.decks, x, z) === 0 ? Math.min(1, Math.max(0, -wild.shore(x, z) / WADE)) : 0;
+    return wild && !this.beyond(x, z) && !isPerched(this.map, x, z) && deckAt(wild.decks, x, z) === 0 ? Math.min(1, Math.max(0, -wild.shore(x, z) / WADE, wild.coast?.wading(x, z) ?? 0)) : 0;
   }
 
   /** Whether the ground here is a bank that nobody can walk on. */

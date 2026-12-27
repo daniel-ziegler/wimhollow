@@ -86,11 +86,17 @@ function solidsOf({ u, v, wide, deep }: Boulder) {
 
 /** On the grass right beside the rocks at the foot of the falling water. */
 const ARRIVAL = { u: 4.48, v: -0.72 };
-/** Where people wake up after a defeat, and what newcomers walk down to: beside the waterfall, on land that has one. `spawn` on the map stays the middle of the start, which older saves and places are measured from. */
+/** What newcomers walk down to, and close to where people wake up after a defeat (`revivedOn`): beside the waterfall, on land that has one. `spawn` on the map stays the middle of the start, which older saves and places are measured from. */
 export function arrivalOn({ spawn, wild }: Pick<WorldMap, 'spawn' | 'wild'>): { x: number; z: number } {
   if (!wild?.falls) return spawn;
   const { x, z } = fallsAt(ARRIVAL.u, ARRIVAL.v);
   return { x: x + wild.falls.x, z: z + wild.falls.z };
+}
+
+/** Where Wim brings people back after a defeat: a little further out on that grass, so that there is room to lie beside the rocks. aside: so many tiles further to the right. */
+export function revivedOn(map: Pick<WorldMap, 'spawn' | 'wild'>, aside = 0): { x: number; z: number } {
+  const { x, z } = arrivalOn(map), here = fallsAt(0, 0), there = fallsAt((map.wild?.falls ? 1.7 : 0) + aside, 0);
+  return { x: x + there.x - here.x, z: z + there.z - here.z };
 }
 
 /** The top of the mossy rock beside there, where newcomers stand. `PERCH` is as far as they can go on it, up to `off`, where they step down to the grass. Nobody climbs back up. */

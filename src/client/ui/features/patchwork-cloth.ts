@@ -13,7 +13,7 @@ export type Helps = WearSlot | 'you' | null;
 // ---- what stitches and colors mean ----
 type Work = 'stronger' | 'faster' | 'wider' | 'twice' | 'health' | 'grudge' | 'link';
 const WORK: { readonly [I in ItemId]?: Work } = {
-  bramble_thorn: 'stronger', grumpy_stone: 'stronger', ladybird: 'stronger', shy_snail: 'stronger', firefly: 'stronger', magpie_nest: 'stronger',
+  bramble_thorn: 'stronger', grumpy_stone: 'stronger', ladybird: 'stronger', shy_snail: 'stronger', firefly: 'stronger', magpie_nest: 'stronger', beehive: 'stronger', hot_coal: 'stronger',
   quick_feather: 'faster', queen_bee: 'faster', puffcap: 'wider', twin_cherry: 'twice', acorn_rattle: 'grudge', bluebell: 'grudge',
   balm_leaf: 'health', cloth_heart: 'health', quilted_heart: 'health', gem_heart: 'health',
 };

@@ -1,7 +1,7 @@
 // Draws the mist along the edge of the world: flat sheets with billowing edges, one above the other. Each begins a little
 // farther out than the one below, so the mist gets thicker and taller toward the edge, and trees stand in it up to their tops.
 import * as THREE from 'three';
-import { MIST } from '../../../rules/features/mist';
+import { MIST, TO_SEA } from '../../../rules/features/mist';
 import { GATE, onMountain } from '../../../rules/mountain';
 import type { Game, Person } from '../../game';
 import { mistOf } from '../../mist';
@@ -46,11 +46,12 @@ export class MistScene implements Scene {
     uGap: { value: -1 },
     /** 1 while you are up on the mountain: from there the mist beside the forest ends in clouds. */
     uUp: { value: 0 },
+    uIsland: { value: 0 },
   };
   private readonly sheets = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, uniforms: this.values, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: /* glsl */`out vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
-    fragmentShader: /* glsl */`${MIST_GLSL} uniform float uHalf, uGap, uUp; in vec3 vAt; out vec4 o;
+    fragmentShader: /* glsl */`${MIST_GLSL} uniform float uHalf, uGap, uUp, uIsland; in vec3 vAt; out vec4 o;
       void main() {
         vec2 d = abs(vAt.xz - uHalf) - (uHalf - ${MIST.begins.toFixed(2)});
         float deep = (d.x > 0. && d.y > 0. ? length(d) : max(d.x, d.y))/${(MIST.begins - MIST.turns).toFixed(2)}, high = (vAt.y - ${LOWEST})/${(HIGHEST - LOWEST).toFixed(2)};
@@ -60,6 +61,10 @@ export class MistScene implements Scene {
           deep = mix(deep, -1., max((1. - smoothstep(0., 3.4, abs(u) - uGap + wave))*smoothstep(0., 1.4, uGap), 1. - smoothstep(-7.5, -1.5, v + wave*.6 - uUp*6.*smoothstep(6., 18., u))));
           deep = mix(deep, -1., uUp*smoothstep(-15., -30., vAt.z + wave));
         }
+        // An island ends in the sea, so the mist lies only beside the mountain there, and its bank breaks up along the shore.
+        if (uIsland > 0.) { float near = clamp(min((170. - vAt.x)/60., (100. - vAt.z)/60.), 0., 1.) + (ns(vAt.xz*.12 + uTime*.05) - .5)*.1; deep = mix(-1., deep, smoothstep(${TO_SEA.to.toFixed(2)}, ${TO_SEA.from.toFixed(2)}, near)); }
+        // Its edge comes and goes over the land beside the mountain, so that it is no straight line.
+        if (uIsland > 0. && deep > -.9) deep += (ns(vAt.xz*.055) - .55)*1.1;
         float c = deep + (billow(vAt.xz + high*17.) - .62)*.7 - high*1.7, e = fwidth(c) + 1e-4, a = smoothstep(-e, e, c);
         if (a < .01) discard;
         // A bright rim, then the body in two flat steps.
@@ -121,7 +126,7 @@ export class MistScene implements Scene {
     if (size !== this.size) this.lay(size);
     mine.frame(now);
     this.values.uTime.value = now / 1000 % 5000;
-    this.values.uGap.value = this.gap();
+    this.values.uGap.value = this.gap(); this.values.uIsland.value = this.game.land.map.wild?.coast ? 1 : 0;
     const at = this.game.me?.shown; this.values.uUp.value = at && this.game.land.beyond(at.x, at.z) ? 1 : 0;
     this.close.frame(this.values.uTime.value, mine.cover);
     const snores: THREE.Matrix4[] = [], questions: THREE.Matrix4[] = [];
