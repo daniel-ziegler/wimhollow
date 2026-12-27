@@ -30,4 +30,4 @@ const { item, body, stays } = mixOf(weapon, element, imp.kind); // element: what
 
 `npm run mixes -- --weapons "Silver Sword,Silver Hammer" --materials "As made,Wood" --elements "Fire,Frost" --foes "Imp,Grumblehive"`
 
-The names are those on the buttons of the page. `--at 60,120,200` takes several moments of each, and `--link "&hit=edge"` adds anything to the address.
+The names are those on the buttons of the page. `--at 60,120,200` takes several moments of each, `--late 130` waits so long after the hit, `--near 300` goes closer, and `--link "&hit=edge"` adds anything to the address.

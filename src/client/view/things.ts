@@ -10,9 +10,7 @@ import { heightAt } from './mountain/ground';
 import type { Rattle } from './rattle';
 import { LAMPLIGHT, type Lamp } from './sky';
 import { beside, CAIRNS } from '../../rules/features/cairns';
-import { wimIn } from '../../rules/features/wim';
 import { shrineLight } from './features/levels';
-import { WIM_LIGHT } from './features/wim';
 
 /** What shines around a thing when it is dark, if anything does. */
 function lampOf(thing: Thing): Lamp[] {
@@ -22,8 +20,6 @@ function lampOf(thing: Thing): Lamp[] {
   if (kind === 'cooking_fire') return lamp(0.7, 4.2, 'gold');
   // The tablet's gem.
   if (kind === 'ruin') return lamp(1.6, 2.6, 'mint');
-  // Both grow brighter while Wim comes out.
-  if (kind === 'wim_lantern') { const at = wimIn([thing]); return at ? [{ x, y: 0.6, z, wide: 3, color: WIM_LIGHT.lantern }, { ...at, y: 1, wide: 2.6, color: WIM_LIGHT.wim }] : []; }
   // The cairn puzzle is told apart by color, so a pale light that changes none of them lies on its piles and its slates.
   if (kind === 'cairns') return [0.3, -CAIRNS.back].flatMap(down => [-1.5, 1.5].map(across => ({ ...beside({ x, z }, across, down), y: 1, wide: 2.7, color: LAMPLIGHT.pale })));
   // Dark for whoever has used it.

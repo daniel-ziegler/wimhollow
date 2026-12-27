@@ -58,9 +58,9 @@ export class Seamantis extends Boss {
   private seams: { way: number; from: Spot; at: number; met: Set<number> }[] = [];
 
   protected readonly key = 'golden_thimble';
-  protected get locked() { return this.canWake() ? 'Nothing gets through this silk. A Golden Thimble would wake what’s inside.' : 'She sleeps on. It’s not time to wake her yet.'; }
-  /** On the longer first trail she is the end of it, so she sleeps until everything before her is done. */
-  protected override canWake() { return !this.gentle || hasReached(this.adventure, 'mantis'); }
+  protected get locked() { return this.canWake() ? 'Nothing gets through this silk. A Golden Thimble would wake what’s inside.' : 'She sleeps on. Something sharp would help.'; }
+  /** On the longer first trail she is the end of it, so she sleeps until somebody has a sword. */
+  protected override canWake() { return !this.gentle || hasReached(this.adventure, 'imps'); }
   protected readonly gift = { item: 'living_thread', makes: 'life_pendant', says: 'Her Living Thread makes a Life Pendant at a workbench.' } as const;
   protected override readonly farewell = MANTIS.farewell;
   /** Each person's first time brings the Needle that begins their patchwork. */

@@ -17,6 +17,7 @@ export interface Fresh {
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
   { id: 'calm-fire', name: 'Calmer fire, with sliders', line: 'Keep attacking in every direction, also toward and away from you. The flames stay round when the blade points at you, and every slider of the trail on the left now moves the fire.', feel: 'frostfang,-,fire_pendant,leather_boots', fight: 'still' },
+  { id: 'bolt', name: 'Storm Staff bolt', line: 'PRESS for a quick bolt, then hold it for up to 3 seconds and let go. One bolt of the same thickness runs from the staff through every enemy it reaches.', feel: 'storm_staff,-,-,leather_boots', fight: 'still' },
   { id: 'patch-list', name: 'Patchwork: light spaces', line: 'Unused spaces are one plain light cloth with a stitch around it. Put patches on it: each has its own edge, so you see which take one space and which two.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle,answer.firefly', fight: 'still', sews: true },
   { id: 'mix', name: 'Mix anything', line: 'On the right, pick any material and element, or press Surprise me, and hit the enemies. Four elements are only drawn so far.', feel: 'moonsliver,-,-,leather_boots', fight: 'apart' },
   { id: 'storm', name: 'Storm Staff twirl', line: 'Hold left click: a slice, a slash forward, one overhead twirl that hits with both ends, and that winds up into the big last hit.', feel: 'storm_staff,-,-,leather_boots', fight: 'still' },

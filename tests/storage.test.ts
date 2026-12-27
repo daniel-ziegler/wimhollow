@@ -62,8 +62,8 @@ describe('storage chests', () => {
     const { adventure, said, ada, chest, ask } = room(), warnings = () => said.filter(m => JSON.stringify(m).includes('"says":"chest"')).length;
     adventure.give(ada, { branch: 9 });
     ask({ chest: chest.id, put: 'branch', count: 1 });
-    expect(warnings()).toBe(0); // Wim still sleeps in its lantern.
-    adventure.add('wim_lantern', 13, 13, { lit: true }); adventure.remember(DEFENDED, true); ask({ chest: chest.id, put: 'branch', count: 1 });
+    expect(warnings()).toBe(0); // Wim doesn't live where there is no ruin.
+    adventure.add('ruin', 13, 13, {}); adventure.remember(DEFENDED, true); ask({ chest: chest.id, put: 'branch', count: 1 });
     expect(warnings()).toBe(0);
     adventure.remember(DEFENDED, null);
     for (let i = 0; i < 3; i++) ask({ chest: chest.id, put: 'branch', count: 1 });

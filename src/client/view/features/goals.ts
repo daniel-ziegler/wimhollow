@@ -1,7 +1,6 @@
 // Small fireflies in Wim's blue that hover around the big things your goals are about, until you reach the goal. Which things: client/goals.ts.
 import * as THREE from 'three';
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
-import { companionOf } from '../../companion';
 import type { Game } from '../../game';
 import { goalsOf, type Place } from '../../goals';
 import { heightAt } from '../mountain/ground';
@@ -54,10 +53,8 @@ function live(game: Game): Scene {
   const shining = new Map<string, Firefly[]>();
 
   function look() {
-    const { x, z } = game.position, way = game.intro ? companionOf(game).way : [];
+    const { x, z } = game.position;
     places = told.read || told.guide ? goalsOf(game, told).flatMap(goal => (goal.done ? [] : goal.places())).filter(p => Math.hypot(p.x - x, p.z - z) < SEEN) : [];
-    // Someone asked Wim, who lights the way there.
-    way.forEach((at, i) => places.push(i === way.length - 1 ? { ...at, wide: 1.3, deep: 0.9, tall: 0.7, count: 12 } : { ...at, wide: 0.7, deep: 0.5, tall: 0.3, count: 4 }));
   }
   /** Mostly around the edge, so that the thing itself stays clear. */
   function born({ x, z, wide, deep, tall, front = 0.3 }: Place): Firefly {
