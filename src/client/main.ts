@@ -168,6 +168,8 @@ for (let done = 0; done < 1;) { done = hurry(40); await loading.step('Waking the
 await loading.step('Lighting the fireflies…', 0.92, 2);
 await view.ready(10_000);
 await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
+await hover?.warm(adventuring!.creatures, 5_000);
+if (adventuring) adventuring.creatures.length = 0;
 if (view.forest) view.forest.hurried = true;
 view.blind = prepared = true;
 

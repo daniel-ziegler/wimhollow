@@ -50,6 +50,22 @@ export function hides({ kind, x, z, size }: Scenery, spotX: number, spotZ: numbe
   return kind === 'oak' || kind === 'hollowtree' ? nearer > -1 && nearer < 6.5 * size && aside < 2.6 * size : nearer > 0 && nearer < 2 * size && aside < 1.3 * size;
 }
 
+/** How many tiles wide the squares are by which `hidden` finds what stands near. */
+const SQUARE = 8;
+const hiders = new WeakMap<Land['map'], Map<string, Scenery[]>>();
+/** Whether anything that stands hides a spot. While someone places a thing, their browser asks for many spots with every step, so it never looks through the whole land. */
+export function hidden({ map, felled }: Pick<Land, 'map' | 'felled'>, x: number, z: number): boolean {
+  let squares = hiders.get(map);
+  if (!squares) {
+    hiders.set(map, squares = new Map());
+    for (const s of map.scenery) {
+      const far = 7.1 * s.size, [x0, x1, z0, z1] = [s.x - far, s.x + far, s.z - far, s.z + far].map(v => Math.floor(v / SQUARE)) as [number, number, number, number];
+      for (let b = z0; b <= z1; b++) for (let a = x0; a <= x1; a++) { const key = `${a},${b}`, all = squares.get(key); if (all) all.push(s); else squares.set(key, [s]); }
+    }
+  }
+  return squares.get(`${Math.floor(x / SQUARE)},${Math.floor(z / SQUARE)}`)?.some(s => !felled.has(s.id) && hides(s, x, z)) ?? false;
+}
+
 const SEEDS = 10, SEED_GAP = 1.6;
 /** A garden, with some room around it. */
 const aroundGarden = (g: Garden) => ({ x: g.x, z: g.z, radius: reachOf(g) + 0.7 });
