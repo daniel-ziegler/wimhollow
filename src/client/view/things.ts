@@ -19,6 +19,7 @@ function lampOf(thing: Thing): Lamp[] {
   const { kind, x, z, state } = thing;
   const lamp = (y: number, wide: number, color: keyof typeof LAMPLIGHT) => [{ x, y, z, wide, color: LAMPLIGHT[color] }];
   if (kind === 'workbench') return lamp(1.1, 2.8, 'gold');
+  if (kind === 'cooking_fire') return lamp(0.7, 4.2, 'gold');
   // The tablet's gem.
   if (kind === 'ruin') return lamp(1.6, 2.6, 'mint');
   // Both grow brighter while Wim comes out.

@@ -9,6 +9,7 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { isIntro } from './guide-steps';
 import { justFound } from './bag';
+import { findPage } from './cooking';
 import type { Feature } from './feature';
 import { closedWithGear, hides } from './gathering';
 import { AMOUNTS, share } from './area-mix';
@@ -16,6 +17,8 @@ import { isOut, upThere } from './gathering-wide';
 import { inHollow, NEAR, open, spread, vineCovers, type Spot } from './gathering-spots';
 import { gainXp, XP } from './levels';
 
+/** How often a page of a recipe lies beside a wild plant, until all pages of that place are found. */
+const PAGE = 0.08;
 const MOST = 12, APART = 11, ROOM = 0.8;
 /** On a wide land each area has its own amount. */
 const pickFrom = (land: Land, kind: keyof typeof AMOUNTS, spots: Spot[], salt: number, clear: (s: Spot) => boolean, most = MOST) => (land.map.places ? share(land, spots, AMOUNTS[kind], salt, clear) : spread(spots, most, most === MOST ? APART : 22, salt, clear));
@@ -77,6 +80,7 @@ function pick(adventure: Adventure, player: Player, plant: Thing) {
   adventure.give(player, { [fruit]: WILD.fruit, ...((first || adventure.random() < WILD.seed) && { [seed]: 1 }) });
   justFound(adventure, player, fruit);
   gainXp(adventure, player, XP.gather, 'gather');
+  if (adventure.random() < PAGE) findPage(adventure, inHollow(adventure.land, plant) === 1 ? 'hollow' : 'forest');
   if (!first) return;
   adventure.remember(note, true);
   adventure.news('bag', { got: seed }, player);

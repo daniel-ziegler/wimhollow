@@ -60,8 +60,9 @@ const versionFile: Plugin = {
   name: 'version-file',
   async generateBundle() {
     // What is new on ?test=feel, so that a page from before can say it.
-    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts');
-    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: FRESH.filter(f => !f.old).map(({ id, name }) => ({ id, name })) }) });
+    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts');
+    const names = (list: readonly { id: string; name: string; old?: true }[]) => list.filter(f => !f.old).map(({ id, name }) => ({ id, name }));
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: names(FRESH), craft: names(FRESH_CRAFT) }) });
   },
 };
 
@@ -90,6 +91,8 @@ const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false :
 // WORLD=wide SHOW=chopping begins beside green trees with a Stone Axe, and SHOW=chopping-silver with the best one. SHOW=chopping-uncommon, -rare, -superb and -epic shake that loose with every blow. features/chopping-try.ts says where the other trees are.
 // WORLD=wide SHOW=between begins in her glade in the world everyone plays in, with every patch in the bag, boards to load, levels, and fights to try them in.
 // WORLD=gear SHOW=offhands begins in a meadow with every weapon and damage off-hand to try, with any pendant and patch.
+// WORLD=gear SHOW=farm begins beside a garden plot and a planter, with a pail and seeds.
+// WORLD=gear SHOW=cooking begins beside a cooking fire, with plenty to put in the pot.
 // WORLD=gear SHOW=board DEV=1 begins at the patchwork board in the bag, with patches on it, and a free pocket.
 // WORLD=gear SHOW=items begins beside a workbench with a full bar, a mixed bag and enough to craft with.
 // SHOW=worn begins with a sword, boots and the wand.

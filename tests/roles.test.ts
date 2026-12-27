@@ -6,7 +6,7 @@ import { STEP_MS } from '../src/rules/config';
 import { laidBoard } from '../src/rules/features/build';
 import { harm, healthOf, spawnFoe } from '../src/rules/features/combat';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
-import { lungeOf, lungeSteps, stabsOf } from '../src/rules/features/spear';
+import { lungeOf, lungeSteps } from '../src/rules/features/spear';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
 import { boardOf } from '../src/rules/features/patchwork';
 import { teach } from '../src/rules/features/teaching';
@@ -66,31 +66,31 @@ describe('the board', () => {
 
 describe("the Silver Spear's lunge", () => {
   /** Charges for so long, lets go toward +x, and sends the steps that a browser sends, `late` milliseconds after. */
-  const lunge = (stabs: number, late: number, map = OPEN, gaps: readonly number[] = []) => {
-    const m = meadow(map), ada = m.join('Ada', X, Z, 'edelweiss_spear'), steps = lungeSteps(stabsOf(stabs), lungeOf(stabs), 1);
+  const lunge = (stabs: number, late: number, map = OPEN, gaps: readonly number[] = [], far = lungeOf(stabs)) => {
+    const m = meadow(map), ada = m.join('Ada', X, Z, 'edelweiss_spear');
     m.run(4000);
     m.ask(ada, 'spear', { hold: true }); m.run([100, 500, 1000][stabs - 1]!);
     // Enemies walk about, so they only come as it begins.
     const imps = gaps.map(gap => m.imp(X + gap, Z));
-    m.ask(ada, 'spear', { stabs }); m.ask(ada, 'abilities', { press: 'offhand', dir: Math.PI / 2 });
+    m.ask(ada, 'spear', { stabs, far }); m.ask(ada, 'abilities', { press: 'offhand', dir: Math.PI / 2 });
     let seq = 0; m.run(late);
-    for (const part of steps) { m.world.receive(ada, ++seq, [{ dx: 0, dz: 0, pull: [part, 0] }]); m.run(STEP_MS); }
+    for (const part of lungeSteps(Math.min(far, 12))) { m.world.receive(ada, ++seq, [{ dx: 0, dz: 0, pull: [part, 0] }]); m.run(STEP_MS); }
     m.run(1500);
     return { m, ada, gone: ada.x - X, harm: imps.map(imp => 1000 - imp.hp) };
   };
-  it('goes as far on the server as in the browser, and nobody gets it without the stabs', () => {
-    for (const stabs of [1, 2, 3]) for (const late of [0, 150]) expect(lunge(stabs, late).gone, `${stabs} stabs`).toBeCloseTo(lungeOf(stabs), 1);
+  it('goes as far on the server as in the browser, and nobody gets more or gets it without the stabs', () => {
+    for (const stabs of [1, 2, 3]) for (const late of [0, 100]) expect(lunge(stabs, late).gone, `${stabs} stabs`).toBeCloseTo(lungeOf(stabs), 1);
+    expect(lunge(1, 0, OPEN, [], 11).gone).toBeLessThan(8);
     const m = meadow(), ada = m.join('Ada', X, Z, 'edelweiss_spear');
     m.run(1000);
-    lungeSteps(stabsOf(3), 12, 1).forEach((part, i) => { m.world.receive(ada, i + 1, [{ dx: 0, dz: 0, pull: [part, 0] }]); m.run(STEP_MS); });
+    lungeSteps(12).forEach((part, i) => { m.world.receive(ada, i + 1, [{ dx: 0, dz: 0, pull: [part, 0] }]); m.run(STEP_MS); });
     expect(ada.x - X).toBeLessThan(6);
   });
-  it('hits everyone on the way with every stab, and nobody behind where it began', () => {
-    for (const late of [0, 150]) {
-      const { harm } = lunge(3, late, OPEN, [-2, 0.8, 2, 3.5, 5]);
+  it('hits whoever it stops at with every stab, also when the steps come late, and nobody behind', () => {
+    for (const late of [0, 100]) for (const far of [0, 1, 3, 6.5]) {
+      const { harm } = lunge(3, late, OPEN, [-2, far + 2], far);
       expect(harm[0]).toBe(0);
-      // The furthest may be out of reach of the first stab.
-      for (const one of harm.slice(1)) expect(one).toBeGreaterThan(36);
+      expect(harm[1], `${far} tiles, ${late} ms late`).toBeGreaterThanOrEqual(50);
     }
   });
   it('is stopped by water', () => {

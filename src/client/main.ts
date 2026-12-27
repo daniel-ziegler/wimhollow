@@ -1,7 +1,7 @@
 import './ui/unchanged';
 import './ui/sideways';
 import { APART, query, TRY } from './address';
-import { ADVENTURES, HOME, isLandName, isWorldName, WORLDS } from '../rules/lands';
+import { ADVENTURES, HOME, isLandName, isSharedWorld, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
@@ -59,7 +59,7 @@ const ENDINGS: Record<Exclude<Ending, 'fresh'>, string> = {
 
 // The world everyone plays in, unless the address asks for another: ?world=forest. Pages made for trying begin in the smaller one, which most of them were made for. With ?alone it needs no server or code.
 const asked = query.get('world');
-const world = isWorldName(asked) && (asked !== 'meadow' || query.has('alone')) ? asked : __TRY__ ? 'prototype' : HOME, alone = world !== 'main' && query.has('alone');
+const world = isWorldName(asked) && (isSharedWorld(asked) || query.has('alone')) ? asked : __TRY__ ? 'prototype' : HOME, alone = world !== 'main' && query.has('alone');
 /** Where to begin in a world that runs alone: &at=140,116. */
 const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
 
@@ -169,6 +169,8 @@ for (let done = 0; done < 1;) { done = hurry(40); await loading.step('Waking the
 await loading.step('Lighting the fireflies…', 0.92, 2);
 await view.ready(10_000);
 await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
+await hover?.warm(adventuring!.creatures, 5_000);
+if (adventuring) adventuring.creatures.length = 0;
 if (view.forest) view.forest.hurried = true;
 view.blind = prepared = true;
 
