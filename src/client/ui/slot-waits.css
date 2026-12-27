@@ -1,7 +1,7 @@
 /* The abilities in the slots left of the bar, in worlds with gear. --p is the bar's own unit, and .with-abilities is on #hud there. */
-/* Four slots of nearly the bar's size: the row is wider on the left than elsewhere, and still has to fit. */
-@media (min-width: 661px) { #hud.with-abilities { --bar: min(clamp(.34px, min(100vw / 1920, 100dvh / 1080) * .62, .8px), (100vw - 14px) / 2470); } }
-@media (max-width: 660px) { .with-abilities #worn { --p: min(.34px, (100vw - 160px) / 560); } }
+/* Four slots and the square of tools, of nearly the bar's size: the row is wider on the left than elsewhere, and still has to fit. */
+@media (min-width: 661px) { #hud.with-abilities { --bar: min(clamp(.34px, min(100vw / 1920, 100dvh / 1080) * .62, .8px), (100vw - 14px) / 2800); } }
+@media (max-width: 660px) { .with-abilities #worn { --p: min(.34px, (100vw - 160px) / 735); } }
 #hud.with-abilities #worn .slot { width: calc(120 * var(--p)); height: calc(120 * var(--p)); }
 .with-abilities #worn .slot > :is(img, .no-picture) { left: calc(13 * var(--p)); top: calc(18 * var(--p)); width: calc(90 * var(--p)) !important; height: calc(90 * var(--p)) !important; }
 

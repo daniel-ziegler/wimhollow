@@ -52,6 +52,23 @@ describe('the bar in the world', () => {
   });
 });
 
+describe('with gear', () => {
+  it('takes tools out of a bar saved before they had slots of their own, and leaves them in the bag', () => {
+    const wild = new WildSave(db, WORLDS.gear), open = () => { room = new Room(openStart(LANDS[wild.land]()), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, gear: true, random: () => 0.5 }); };
+    db.run("INSERT INTO adventure_bags (player, item, count) VALUES ('ada', 'axe_stone', 1), ('ada', 'pail', 1), ('ada', 'stone', 2)");
+    db.run("INSERT INTO adventure_notes (key, value) VALUES ('bag:ada', ?)", JSON.stringify({ bar: bar('axe_stone', 'stone', 'pail'), found: [], fresh: null }));
+    open();
+    const ada = join('Ada');
+    ada.give('stone');
+    expect(ada.bag()).toMatchObject({ axe_stone: 1, pail: 1, stone: 3 });
+    expect(ada.packed()!.bar).toEqual(EMPTY_BAR.map((_, i) => (i === 1 ? 'stone' : null)));
+    ada.ask({ item: 'axe_stone', slot: 0 });
+    expect(ada.packed()!.bar).not.toContain('axe_stone');
+    ada.give('stone');
+    expect(ada.bag()).toMatchObject({ axe_stone: 1 });
+  });
+});
+
 describe('a full bag', () => {
   const loose = ITEM_IDS.filter(isLoose);
   it('takes something new for as long as a slot of the bar is free, and never holds more than it has room for', () => {

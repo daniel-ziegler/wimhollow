@@ -106,7 +106,7 @@ export class Adventure {
     let bar = barOf(this, player);
     for (const [item, count] of listItems(items)) {
       const some = Math.min(count, roomFor(bag, item, bar));
-      if (some > 0) { const added = bag[item] ? [] : [item]; fits[item] = some; bag[item] = (bag[item] ?? 0) + some; bar = settle(bag, bar, added); }
+      if (some > 0) { const added = bag[item] ? [] : [item]; fits[item] = some; bag[item] = (bag[item] ?? 0) + some; bar = settle(bag, bar, added, this.gear); }
       if (some < count) rest[item] = count - some;
     }
     this.changeBag(player, fits, 1);

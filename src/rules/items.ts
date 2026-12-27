@@ -70,6 +70,13 @@ export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => gear || !Object.
 /** Small finds such as branches and seeds, and not a tool, weapon or key. */
 export const isLoose = (id: ItemId) => { const { group } = itemInfo(id); return group !== 'tools' && group !== 'weapons'; };
 
+/** The tools for gathering, in worlds with gear. Each kind has a small slot of its own beside what people wear, and never one in the bar. Nobody takes them in hand: the best one that someone has works by itself. The best comes last. */
+export const TOOLS = { axe: ['axe_stone', 'axe_amber', 'axe_silver'], pick: ['pick_stone', 'pick_amber', 'pick_silver'], pail: ['pail'] } as const satisfies Record<string, readonly ItemId[]>;
+export type ToolSlot = keyof typeof TOOLS;
+export const TOOL_SLOTS = Object.keys(TOOLS) as ToolSlot[];
+export const toolSlotOf = (item: ItemId) => TOOL_SLOTS.find(slot => (TOOLS[slot] as readonly ItemId[]).includes(item));
+export const bestTool = (bag: Readonly<Items>, slot: ToolSlot): ItemId | null => (TOOLS[slot] as readonly ItemId[]).findLast(id => bag[id]) ?? null;
+
 /** Some of each item: what's in a bag, what a recipe needs, or what to give someone. */
 export type Items = Partial<Record<ItemId, number>>;
 export const listItems = (items: Items) => (Object.entries(items) as [ItemId, number][]).filter(([, count]) => count > 0);
