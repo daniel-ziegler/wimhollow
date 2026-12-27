@@ -4,7 +4,7 @@ import { isItemId } from '../rules/items';
 import { alongLine, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
 import { pullAlong, pulled, pullShape } from '../rules/features/swing-pull';
 import { GUARD } from '../rules/features/shield';
-import { lungeOf, lungeSteps } from '../rules/features/spear';
+import { LUNGE, lungeHolds, lungeOf, lungeSteps, stabLasts } from '../rules/features/spear';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from '../rules/features/kinds';
 import type { BossKind } from '../rules/features/bosses';
@@ -54,8 +54,6 @@ export const TURNING = { from: 8.5, to: 19 } as const;
 const APART = 0.55;
 /** How fast people walk while they charge a staff or the spear, and while the spear carries them on. */
 const CHARGING = 0.5, RUSHING = 0;
-/** The dash of a spear ends this far from a boss's edge, in tiles. It goes through everyone smaller. */
-const HALTS = 1.2;
 /** So long this browser believes its own press of the shield, before it goes by what the server says. In milliseconds. */
 const TRUST = 700;
 
@@ -73,7 +71,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   /** Whether the "!" is over it, which nothing should hide. */ warns?: boolean;
 }
 /** Someone's punch. `at` is when it began, by this browser's clock. */
-export interface Swing { weapon: WeaponName; dir: number; move: number; at: number; checked: boolean; /** 1.2 is 20% quicker than the weapon usually is. */ quick: number; /** The server has heard where the arrow goes. */ aimed?: boolean; /** Which way it went as it began, as the server knows it. */ told?: number; /** Of the Silver Greatsword's spin: how many turns there are, and how far the blade was around in the last picture. */ turns?: number; way?: number }
+export interface Swing { weapon: WeaponName; dir: number; move: number; at: number; checked: boolean; /** 1.2 is 20% quicker than the weapon usually is. */ quick: number; /** The server has heard where the arrow goes. */ aimed?: boolean; /** Which way it went as it began, as the server knows it. */ told?: number; /** Of the Silver Greatsword's spin: how many turns there are, and how far the blade was around in the last picture. */ turns?: number; way?: number; /** For how many milliseconds more a dash holds it back, just before it lands. */ holds?: number }
 /** What things that stand around are made of. */
 export type Matter = 'wood' | 'leaves' | 'stone' | 'mushroom';
 /** Things that happen in a moment. The drawing and the sounds go through these each frame. */
@@ -267,7 +265,7 @@ export class Fight {
       if (m.swing === you) return;
       const who = num(m.swing), weapon = weaponIn(m), dir = num(m.dir), move = num(m.move);
       this.charging.delete(who);
-      this.looks.set(who, dir); this.swings.set(who, { weapon, dir, move, at: now, checked: true, quick: num(m.quick) || 1, ...(num(m.turns) && { turns: num(m.turns) }) });
+      this.looks.set(who, dir); this.swings.set(who, { weapon, dir, move, at: now, checked: true, quick: num(m.quick) || 1, ...(num(m.turns) && { turns: num(m.turns) }), ...(num(m.holds) && { holds: num(m.holds) }) });
       this.news_.push({ t: 'swing', who, move, weapon });
     }
     else if ('aimed' in m) {
@@ -352,6 +350,8 @@ export class Fight {
     if (this.chased(you) || (!this.boss?.resting && this.bossWithin(x, z))) this.foughtAt = now;
     for (const [who, swing] of this.swings) {
       const move = this.moveOf(swing);
+      // The point stays out until the dash is over, and only then the blow lands.
+      if (swing.holds) { const held = Math.max(0, Math.min(swing.holds, now - swing.at - move.contact + 1)); swing.at += held; swing.holds -= held; }
       if (!swing.checked && now - swing.at >= move.contact) {
         swing.checked = true;
         const answers = who === this.game.you ? this.answers : [], known = answers.flatMap(m => this.imps.get(num(m.hit)) ?? []);
@@ -367,7 +367,7 @@ export class Fight {
     if (this.flurry) {
       const last = this.swings.get(you), next = this.flurry.moves[0];
       if (!last || this.isDown || last.weapon !== this.weapon || next === undefined) this.flurry = null;
-      else if (now >= last.at + this.moveOf(last).time) this.stab(now, this.flurry.dir, next);
+      else if (now >= last.at + stabLasts(last.move, next) / last.quick) this.stab(now, this.flurry.dir, next);
     }
     for (const [id, person] of this.game.people) {
       if (!this.looks.has(id) || this.busy(id, now)) continue;
@@ -528,11 +528,11 @@ export class Fight {
   note(happening: Happening) { this.news_.push(happening); }
 
   /** The special of a weapon for both hands begins, as the server will say too. moves: its blows one after another, if it has several, counted on from the combo. Returns false while you can't. */
-  special(now: number, dir: number, moves: readonly number[] | null = null): boolean {
+  special(now: number, dir: number, moves: readonly number[] | null = null, far = 0): boolean {
     const { you } = this.game, { weapon } = this, last = this.swings.get(you);
     if (this.isDown || dashOf(this.game).active || !(WEAPONS[weapon] as Weapon).special || last && last.move >= WEAPONS[weapon].moves.length && this.busy(you, now)) return false;
     this.wish = null;
-    if (moves) { this.flurry = { dir, moves: [...moves] }; this.lunge(dir, moves); this.stab(now, dir, moves[0]!); return true; }
+    if (moves) { this.flurry = { dir, moves: [...moves] }; this.game.pullAlong(dir, lungeSteps(far)); this.stab(now, dir, moves[0]!, far); return true; }
     this.game.stopPull(); this.looks.set(you, dir);
     const quick = this.built.get(you)?.quick ?? 1, { moves: { length }, special: own } = WEAPONS[weapon] as Weapon;
     this.swings.set(you, own!.steady ? { weapon, dir, move: length, at: now, checked: true, quick: 1, turns: turnsOf(quick).many } : { weapon, dir, move: length, at: now, checked: false, quick });
@@ -540,19 +540,20 @@ export class Fight {
     return true;
   }
 
-  /** The Silver Spear carries you ahead in one go, and all its stabs happen on the way. */
-  private lunge(dir: number, moves: readonly number[]) {
-    const { you, position: { x, z } } = this.game, { boss } = this;
-    this.began = { x, z };
-    // Nobody runs into a boss that stands in the way.
-    const { on, off } = boss ? alongLine(boss.x - x, boss.z - z, dir) : { on: -1, off: 0 }, room = boss && on > 0 && off < boss.radius + 0.4 ? Math.max(0, on - boss.radius - HALTS) : Infinity;
-    this.game.pullAlong(dir, lungeSteps(moves, Math.min(lungeOf(moves.length), room), this.built.get(you)?.quick ?? 1));
+  /** Where a dash of the Silver Spear goes: it bends a little to the enemy closest to your aim, and stops in front of whoever is in the way. wide: how many times further it bends, for whoever has no mouse to aim with. */
+  dashTo(aim: number, stabs: number, wide = 1): { dir: number; far: number } {
+    const { x, z } = this.game.position, most = lungeOf(stabs);
+    let dir = aim, off = LUNGE.homes * wide;
+    const sees = (at: { x: number; z: number }, radius: number) => { const way = Math.atan2(at.x - x, at.z - z), by = Math.abs(wrap(way - aim)); if (by < off && Math.hypot(at.x - x, at.z - z) - radius < most + LUNGE.stops) { off = by; dir = way; } };
+    for (const imp of this.imps.values()) if (this.standing(imp)) sees(imp, kindOf(imp).target);
+    if (this.boss) sees(this.boss, this.boss.radius);
+    return { dir, far: Math.round(Math.min(most, this.room(dir, LUNGE.stops)) * 100) / 100 };
   }
   /** One blow of your special. */
-  private stab(now: number, dir: number, move: number) {
+  private stab(now: number, dir: number, move: number, far?: number) {
     const { you } = this.game, { weapon } = this, quick = this.built.get(you)?.quick ?? 1;
     this.flurry!.moves.shift(); if (!this.flurry!.moves.length) this.flurry = null;
-    this.looks.set(you, dir); this.swings.set(you, { weapon, dir, move, at: now, checked: false, quick });
+    this.looks.set(you, dir); this.began = { ...this.game.position }; this.swings.set(you, { weapon, dir, move, at: now, checked: false, quick, ...(far !== undefined && { holds: lungeHolds(far, move, quick) }) });
     this.news_.push({ t: 'swing', who: you, move, weapon });
   }
   /** How much pull is left just now. The server gives back only so much each second, and refuses a pull that is longer than what is left. */
@@ -579,10 +580,10 @@ export class Fight {
     return pullAlong(swing.dir, far * pulled(shape, STEP_MS / 2 * quick), shape.aside).map(n => Math.round(n * 1000) / 1000) as [number, number];
   }
   /** How far you can go this way before you are too close to an enemy, in tiles. */
-  private room(dir: number): number {
+  private room(dir: number, apart = APART): number {
     const { x, z } = this.game.position;
     let room = Infinity;
-    const stands = (at: { x: number; z: number }, radius: number) => { const { on, off } = alongLine(at.x - x, at.z - z, dir); if (on > 0 && off < radius + PLAYER_RADIUS) room = Math.min(room, Math.hypot(on, off) - radius - APART); };
+    const stands = (at: { x: number; z: number }, radius: number) => { const { on, off } = alongLine(at.x - x, at.z - z, dir); if (on > 0 && off < radius + PLAYER_RADIUS) room = Math.min(room, Math.hypot(on, off) - radius - apart); };
     for (const imp of this.imps.values()) if (this.standing(imp)) stands(imp, kindOf(imp).target);
     if (this.boss) stands(this.boss, this.boss.radius);
     return Math.max(0, room);

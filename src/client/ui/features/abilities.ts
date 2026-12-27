@@ -46,9 +46,11 @@ export const abilities: StartScreen = app => {
     if (item === 'acorn_shield') { if (fight.isDown) return false; fight.pressShield(performance.now()); }
     const { position: me } = game, charged = chargeOf(performance.now() - (since ?? Infinity)), foe = item === 'storm_staff' && to ? fight.meantBy(to, HELP, STORM.reach, 0.2 + 0.3 * charged) : to ? fight.nearest(to.x, to.z, HELP) : fight.nearest(me.x, me.z, REACH), at = foe ?? to;
     const stabs = item === 'edelweiss_spear' ? stabsAfter(since === undefined ? 0 : performance.now() - since) : null;
-    const dir = at && Math.hypot(at.x - me.x, at.z - me.z) > 0.2 ? Math.atan2(at.x - me.x, at.z - me.z) : fight.looks.get(game.you) ?? me.facing;
-    if (slot === 'offhand' && takesBoth(item)) { const now = performance.now(); if (waitOf(item, now).left > 0 || !fight.special(now, dir, stabs === null ? null : stabsOf(stabs))) return false; }
-    if (stabs) app.ask('spear', { stabs });
+    const aim = at && Math.hypot(at.x - me.x, at.z - me.z) > 0.2 ? Math.atan2(at.x - me.x, at.z - me.z) : fight.looks.get(game.you) ?? me.facing;
+    // Without a mouse it goes the way you face, and bends further.
+    const dash = stabs ? to ? fight.dashTo(aim, stabs) : fight.dashTo(me.facing, stabs, 3) : null, dir = dash?.dir ?? aim;
+    if (slot === 'offhand' && takesBoth(item)) { const now = performance.now(); if (waitOf(item, now).left > 0 || !fight.special(now, dir, stabs === null ? null : stabsOf(stabs), dash?.far)) return false; }
+    if (stabs) app.ask('spear', { stabs, far: dash!.far });
     // Only healing looks at whom somebody points at.
     const who = item === 'life_pendant' ? app.pointedAt : null;
     app.ask('abilities', { press: slot, dir: Math.round(dir * 1000) / 1000, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }), ...(who !== null && { who }) });
