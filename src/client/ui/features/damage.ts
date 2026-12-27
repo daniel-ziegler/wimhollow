@@ -41,7 +41,7 @@ const STAYS = { float: 900, pop: 800, total: 450 } as const;
 /** So many at once. Then the oldest go. */
 const MOST = 18;
 /** How far over the head it begins, in tiles, clear of the health bar, and how tall the bosses are. */
-const OVER = 0.32, TALL = { wartlock: 2.3, bellwether: 2.5, seamantis: 2.9 } as const;
+const OVER = 0.32, TALL = { wartlock: 3.9, bellwether: 3.6, seamantis: 3.9 } as const;
 /** Free places over a head to try in turn: numbers to the side, and lines up. */
 const PLACES = [[0, 0], [-1, 0], [1, 0], [0, 1], [-1, 1], [1, 1], [0, 2], [-1, 2], [1, 2]] as const;
 
@@ -75,6 +75,8 @@ export class DamageNumbers {
     // Whoever is beaten flies off, and the number stays where that happened.
     if (!imp || !imp.hp) { n.follows = false; return; }
     n.at.x = imp.x; n.at.z = imp.z; n.at.y = this.top(n.who);
+    // One that stays makes room for the "!", which matters more.
+    if (imp.warns && !n.dx && n.word.textContent && (n.extra || n.look.motion !== 'float')) { n.dx = this.wide(n) / 2 + 14; this.place(n); }
   }
   private top(who: Harm['who']) {
     if (who === 'boss') return TALL[this.fight.boss?.name ?? 'wartlock'] + OVER;
@@ -109,8 +111,13 @@ export class DamageNumbers {
     if (fresh || (counts && changed)) this.move(n, fresh);
   }
 
-  private move({ look, word, strong, extra, dx, dy }: Live, fresh: boolean) {
-    const to = (up: number, size = 1, turn = 0) => `translate(calc(-50% + ${dx.toFixed(1)}px), calc(${-50 - up}% - ${dy.toFixed(1)}px)) scale(${size}) rotate(${turn}deg)`;
+  /** In points of the screen. */
+  private wide(n: Live) { return n.word.textContent!.length * n.px * 0.62 + 5; }
+  private to({ dx, dy }: Live, up: number, size = 1, turn = 0) { return `translate(calc(-50% + ${dx.toFixed(1)}px), calc(${-50 - up}% - ${dy.toFixed(1)}px)) scale(${size}) rotate(${turn}deg)`; }
+  private place(n: Live) { for (const a of n.word.getAnimations()) if (!n.leaves) a.cancel(); n.word.style.transform = this.to(n, 0); }
+
+  private move(n: Live, fresh: boolean) {
+    const { look, word, strong, extra } = n, to = (up: number, size = 1, turn = 0) => this.to(n, up, size, turn);
     word.style.transform = to(0);
     if (this.calm.matches) return;
     if (look.motion === 'float' && !extra) word.animate([{ transform: to(0), opacity: 1, easing: 'ease-out' }, { transform: to(40, 1.2), offset: 0.15, opacity: 0.85, easing: 'ease-out' }, { transform: to(210), opacity: 0 }], { duration: STAYS.float, fill: 'forwards' });
@@ -120,11 +127,15 @@ export class DamageNumbers {
 
   /** Finds a place over its enemy where no other number is, also none of an enemy beside it. */
   private settle(n: Live, now: number) {
-    const size = (o: Live) => ({ w: o.word.textContent!.length * o.px * 0.62 + 5, h: o.px * 1.05 }), { w, h } = size(n), here = this.app.onScreen(n.at);
+    const size = (o: Live) => ({ w: this.wide(o), h: o.px * 1.05 }), { w, h } = size(n), here = this.app.onScreen(n.at);
     const others = this.all.filter(o => now < o.ends - 350).map(o => {
       const at = this.app.onScreen(o.at), s = size(o), t = Math.min(1, (now - o.began) / STAYS.float), rises = o.look.motion === 'float' && !o.extra ? 2.1 * s.h * (1 - (1 - t) ** 2) : 0;
       return { x: at.x + o.dx, y: at.y - o.dy - rises, ...s };
     });
+    // Nor over your own name, or the "!" of whoever is about to attack.
+    const me = this.app.game.position, name = this.app.onScreen({ x: me.x, y: 1.62, z: me.z }), tile = this.app.onScreen({ x: me.x, y: 0.62, z: me.z }).y - name.y;
+    others.push({ ...name, w: 44, h: 24 });
+    for (const imp of this.fight.imps.values()) if (imp.warns && imp.hp) others.push({ ...this.app.onScreen({ x: imp.x, y: this.top(imp.id) + 0.12, z: imp.z }), w: tile * 0.24, h: tile * 0.6 });
     let least = Infinity;
     // Burns begin beside the blow that they belong to.
     for (const [side, up] of n.extra ? [PLACES[2], PLACES[1], ...PLACES] : PLACES) {
