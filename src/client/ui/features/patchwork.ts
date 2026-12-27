@@ -38,6 +38,9 @@ interface Try { board: Board; /** The squares it would cover. */ cells: Cell[]; 
 export interface BoardPage { readonly element: HTMLElement; /** Pockets that wait for a place. */ waiting(): number; show(open: boolean): void; /** You just got your needle: the first time you see the board, it is sewn on. */ begin(): void; key(code: string, again?: boolean): boolean; /** Takes a patch that is being dragged out of the bag, if it can still go on. */ lift(item: ItemId, e: PointerEvent): boolean; /** Called when that number changes. */ heard: () => void }
 let page: BoardPage | null = null;
 export const boardPage = () => page;
+let current: () => Board | null = () => null;
+/** What is on this person's board. */
+export const boardNow = () => current();
 
 function art(placed: Placed): string {
   const cells = cellsOf(placed), xs = cells.map(c => c[0]), ys = cells.map(c => c[1]), left = Math.min(...xs), top = Math.min(...ys), wide = Math.max(...xs) - left + 1, tall = Math.max(...ys) - top + 1;
@@ -182,6 +185,7 @@ export const patchwork: StartScreen = app => {
   };
   INSTEAD.push(item => cardOf(item, wornIn(item) ? board.pieces.findIndex(p => p.item === item) : pointed ?? -1));
   statsWith(() => buildFrom(board, game.worn));
+  current = () => board;
   /** For a phone, which has little room. */
   const chosenText = (item: ItemId, from: number) => cardOf(item, from) ?? tipText(item);
 
