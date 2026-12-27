@@ -16,14 +16,14 @@ function lively(now: Body, later: Body, ms: number): Body {
 }
 
 const kept = new WeakMap<Body, Body[]>();
-/** target: today's swing at a moment. `from` is the same list for the whole swing, so all of it is worked out only once. */
-export function springAt(ms: number, from: Body, target: (ms: number) => Body): Body {
+/** sped: how fast each part moves as it begins, for each second, or null if it stands still. target: today's swing at a moment. `from` is the same list for the whole swing, so all of it is worked out only once. */
+export function springAt(ms: number, from: Body, target: (ms: number) => Body, sped: Body | null = null): Body {
   let all = kept.get(from);
   if (!all) {
     kept.set(from, all = [{ ...from, free: from.free || 0, freeYaw: from.free ? from.freeYaw : 1.1, freeElev: from.free ? from.freeElev : -0.5 }]);
     const goal: Body[] = [];
     for (let at = 0; at <= LONG + 80; at += STEP) goal.push(lively(target(at), target(at + 6), 6));
-    const speed = Object.fromEntries(PARTS.map(p => [p, 0])) as Body, dt = STEP / 1000;
+    const speed = Object.fromEntries(PARTS.map(p => [p, sped?.[p] ?? 0])) as Body, dt = STEP / 1000;
     for (let i = 0; i < LONG / STEP; i++) {
       const was = all[i]!, next = {} as Body;
       for (const p of PARTS) { const { quick, firm, ahead } = WEIGHTS[p] ?? SOFT, to = goal[Math.min(goal.length - 1, i + Math.round(ahead / STEP))]![p]; speed[p] += ((to - was[p]) * quick * quick - 2 * firm * quick * speed[p]) * dt; next[p] = was[p] + speed[p] * dt; }

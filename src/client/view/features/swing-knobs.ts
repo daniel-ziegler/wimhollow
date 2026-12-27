@@ -11,13 +11,13 @@ const RAD = Math.PI / 180, degrees = (much: number) => Math.round(Math.abs(much)
 
 /** base: the combo as it stands in the code. stops: how long each hit holds the picture, which is changed in place. trail: the same. put: takes the combo with everything that was moved. */
 export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly Cut[], stops: number[], trail: TrailLook, put: (cuts: readonly Cut[]) => void) {
-  const own: Weapon = WEAPONS[weapon], steps = base.map((_, i) => own.moves[i] ?? own.special ?? null), rules = steps.map(step => step && { ...step });
+  const own: Weapon = WEAPONS[weapon], more = [...(own.special ? [own.special] : []), ...(own.then ?? [])], combo = [...own.moves, ...more], steps = base.map((_, i) => combo[i] ?? { ...own.moves[0]! }), rules = steps.map(step => ({ ...step }));
   const all = tuned(weapon, 'Every hit', { speed: 1, body: 1 }, { speed: ['Speed', 0.3, 2.5], body: ['How much the body moves', 0, 2.5] }, () => apply());
   if (base.some(cut => !cut.thrust)) {
     const look: Record<keyof TrailLook, number> = tuned(weapon, 'Trail of the blade', { ...trail }, { wide: ['Width', 0, 3], tail: ['Length', 20, 500], fade: ['How long it takes to fade', 30, 800], strong: ['Strength', 0, 1] }, () => { Object.assign(trail, look); });
   }
   const hits = base.map((cut, i) => {
-    const rule = rules[i]!, posed = !cut.acts, aimed = !cut.arc && !cut.path && !cut.thrust, name = own.moves[i] ? `Hit ${i + 1}` : 'Special', [back, land] = cut.body;
+    const rule = rules[i]!, nth = i - own.moves.length, posed = !cut.acts, aimed = !cut.arc && !cut.path && !cut.thrust, name = nth < 0 ? `Hit ${i + 1}` : more.length > 1 ? `Special ${nth + 1}` : 'Special', [back, land] = cut.body;
     const values = {
       wind: cut.from, cut: cut.for, after: Math.max(0, rule.time - cut.from - cut.for), stop: stops[i] ?? 0, holds: cut.holds, strong: cut.oomph ?? 1, push: rule.push, pull: rule.pull,
       away: degrees(back[0]), into: degrees(land[0]), lean: Math.round(land[1] / RAD), low: land[2], step: Math.abs(land[3]), high: cut.leaps?.high ?? 0,
@@ -43,8 +43,8 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
     const held = (blade: Blade, yaw = 0, elev = 0): Blade => ({ ...blade, yaw: blade.yaw + yaw, elev: blade.elev + elev, far: blade.far * is.reach });
     const past = turn('past', cut.blade[1].yaw), rises = by('end') * RAD, { arc, path } = cut;
     // The rules run in this page too, so the blow lands when it looks like it.
-    const step_ = steps[i] as Changing<Weapon['moves'][number]>;
-    Object.assign(step_, { time: Math.round((rule.time + by('wind') + by('cut') + by('after')) / all.speed), contact: Math.round(when(rule.contact)), push: is.push, pull: is.pull });
+    const rulesOwn = steps[i] as Changing<Weapon['moves'][number]>;
+    Object.assign(rulesOwn, { time: Math.round((rule.time + by('wind') + by('cut') + by('after')) / all.speed), contact: Math.round(when(rule.contact)), push: is.push, pull: is.pull });
     stops[i] = is.stop;
     const moves: Cut = {
       ...cut, from: is.wind / all.speed, for: is.cut / all.speed, rest: Math.max((is.wind + is.cut) / all.speed + 30, (cut.rest + by('wind') + by('cut') + by('after')) / all.speed), holds: is.holds, oomph: is.strong,
