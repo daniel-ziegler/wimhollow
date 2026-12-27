@@ -14,7 +14,7 @@ export interface Fresh {
   mix?: string;
   /** Begins the endless waves too. */
   waves?: true;
-  /** Opens the patchwork too. */
+  /** It is about the patchwork, so the line also says how to open it. */
   sews?: true;
   /** Raise it by one when the feel really changed, and it is asked about again. A small improvement needs nothing: it is found by itself (scripts/merged.ts). */
   round?: number;
