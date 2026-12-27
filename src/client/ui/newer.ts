@@ -4,7 +4,7 @@
 import type { Fight } from '../fight';
 import { TRY } from '../address';
 import { FRESH, tryFresh } from '../fresh';
-import { FRESH_CRAFT } from '../fresh-craft';
+import { FRESH_CRAFT, tryCraft } from '../fresh-craft';
 import { fetchPage, reloadBehindPicture } from '../still';
 import { answered, onAnswered } from './answered';
 import { kept } from './pane';
@@ -64,7 +64,7 @@ export class Newer {
   private offer() {
     const { news, list } = this, seen = kept.read<string[]>(SEEN) ?? [], left = NEW.filter(f => !f.old && !seen.includes(f.id) && !answered(f.id)), [first, ...rest] = left;
     const press = (label: string, title: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', () => { b.blur(); act(); }); return b; };
-    const attempt = (id: string) => () => { this.open = false; this.seen(id); tryFresh(id); };
+    const attempt = (id: string) => () => { this.open = false; this.seen(id); (CRAFT ? tryCraft : tryFresh)(id); };
     news.hidden = !first; news.replaceChildren(); list.replaceChildren();
     if (!first) { list.hidden = true; return; }
     const text = document.createElement('p'); text.textContent = `New: ${first.name}`; text.title = text.textContent;

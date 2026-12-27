@@ -1,4 +1,4 @@
-// The "New" list of the page for gathering and crafting (/?test=craft), like fresh.ts for combat: what changed, and what to have in the bag to try it.
+// What the line at the top offers on the page for gathering and crafting (/?test=craft), like fresh.ts for combat: what changed, and what to have in the bag to try it.
 // Each line is a link too: /?test=chest opens the page with it chosen. Add a line here instead of making a page of your own (docs/guide/test-links.md).
 
 /** Which recipes people know: those of the start, with the first tools, with the first bosses beaten, or all of them. */
@@ -14,7 +14,7 @@ export interface FreshCraft {
   stage?: Stage;
   /** This recipe is chosen. */
   recipe?: string;
-  /** Not in the list any more, because it was answered or was never new. Its link goes on working. */
+  /** Not offered any more, because it was answered or was never new. Its link goes on working. */
   old?: true;
 }
 const TOOLS = 'axe_silver,pick_silver,pail,deeper_backpack';
@@ -29,3 +29,9 @@ export const FRESH_CRAFT: readonly FreshCraft[] = [
   { id: 'slot', name: 'Where new things go', line: 'Craft something, or pick something up, and look at the slots at the bottom.', bag: 'branch*60,stone*20,glowcap*3,thistle_tuft*4,glow_gem*2,builders_wand', old: true },
   { id: 'mining', name: 'Mining', line: 'Hold left click at a rock, and let go at the right moment.', bag: 'pick_silver,deeper_backpack', old: true },
 ];
+
+let puts: ((entry: FreshCraft) => void) | null = null;
+/** For the page itself: how it fills the bag for an entry. */
+export const onTryCraft = (put: (entry: FreshCraft) => void) => { puts = put; };
+/** Fills the bag for an entry and says what to do. */
+export function tryCraft(id: string) { const entry = FRESH_CRAFT.find(f => f.id === id); if (entry) puts?.(entry); }

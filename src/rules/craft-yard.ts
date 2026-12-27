@@ -1,7 +1,7 @@
 // The meadow with a few trees of each kind and a pond, for the page where gathering and crafting are tried (/?test=craft). What else stands there is laid by features/yard-try.ts.
 import { GRANDS } from './areas-map';
 import { chance, CHUNK, noise } from './forest';
-import { tileAt, type Scenery, type SceneryKind, type Tile, type WorldMap } from './map';
+import { type Scenery, type SceneryKind, type Tile, type WorldMap } from './map';
 import { meadow } from './meadow';
 
 const MIDDLE = 32;
@@ -31,5 +31,3 @@ export function craftYard(): WorldMap {
   const hollow = (x: number, z: number) => Math.min(1, Math.max(0, (PURPLE.radius - Math.hypot(x - PURPLE.x, z - PURPLE.z)) / 1.6 + (noise(x * 0.7, z * 0.7, 79) - 0.5)));
   return { ...land, tiles, scenery, calm: true, wild: { ...land.wild!, shore, hollow, area: () => -1, deep: () => 99, scenery: inChunk, trees: true } };
 }
-/** Whether something can stand there without getting wet. */
-export const isDryYard = (land: WorldMap, x: number, z: number) => tileAt(land, x, z) === 'grass' && land.wild!.shore(x, z) > 0.6;

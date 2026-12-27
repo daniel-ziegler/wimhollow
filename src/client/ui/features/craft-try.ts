@@ -5,14 +5,12 @@ import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
 import { isLoose, isRecipeId, itemInfo, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
 import { isPatch } from '../../../rules/patchwork';
 import { query } from '../../address';
-import { onTryFresh } from '../../fresh';
-import { FRESH_CRAFT, type FreshCraft, type Stage } from '../../fresh-craft';
-import { answered, askAbout, onAnswered } from '../answered';
-import { kept } from '../pane';
+import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
+import { askAbout, onAnswered } from '../answered';
 import { picture } from '../pictures';
 import { inOrder, stageOf } from '../recipe-order';
 import { describeSetup } from '../setup';
-import { clearView, hideSection, section } from '../sides';
+import { clearView, section } from '../sides';
 import { craftKnobs } from './craft-knobs';
 import { feelKnobs, movedText, readMoved } from './feel-knobs';
 import type { App } from './screen';
@@ -23,8 +21,6 @@ const STAGES: Record<Stage, string> = { 0: 'The start', 1: 'First tools', 2: 'Fi
 const FINDS: Record<string, string> = { '': 'As usual', uncommon: 'Uncommon', rare: 'Rare', superb: 'Superb', epic: 'Epic' };
 /** How many of a material one click gives. */
 const SOME = 5;
-/** What was hidden from the "New" list in this browser. */
-const HIDDEN = 'craft-hidden';
 
 const textOf = (bag: Items) => listItems(bag).map(([item, n]) => (n > 1 ? `${item}*${n}` : item)).join(',');
 const readBag = (text: string): Items => Object.fromEntries(text.split(',').filter(Boolean).map(part => { const [item, n] = part.split('*'); return [item, Number(n) || 1]; }));
@@ -53,20 +49,11 @@ export function craftPage(app: App) {
   };
   const give = (item: ItemId, n: number) => { asks({ give: { [item]: n } }); };
 
-  // ---- what is new ----
-  const hidden = new Set(kept.read<string[]>(HIDDEN) ?? []), isNew = FRESH_CRAFT.filter(f => !f.old), gone = (f: FreshCraft) => hidden.has(f.id) || answered(f.id);
-  const news = row('', ...isNew.map(f => {
-    const both = document.createElement('div'), open = pressed(button(f.name, () => {
-      about = f; chosen = isRecipeId(f.recipe) ? f.recipe : null;
-      asks({ empty: true }); asks({ give: readBag(f.bag) }); know(f.stage ?? 3); app.say(f.line); clearView(); mark();
-    }), () => about === f), seen = button('✓', () => { hidden.add(f.id); kept.write(HIDDEN, [...hidden]); mark(); });
-    seen.title = `Take “${f.name}” off this list`; seen.setAttribute('aria-label', seen.title); seen.className = 'seen'; open.title = f.line; both.className = 'new';
-    both.append(open, seen); marks.push(() => { both.hidden = gone(f); });
-    return both;
-  }));
-  marks.push(() => { hideSection('new', isNew.every(gone)); });
-  // The line at the top offers them too (ui/newer.ts).
-  onTryFresh(id => { (news.picks.children[isNew.findIndex(f => f.id === id)]?.firstElementChild as HTMLElement | undefined)?.click(); });
+  // ---- what is new, which the line at the top offers (ui/newer.ts) ----
+  onTryCraft(f => {
+    about = f; chosen = isRecipeId(f.recipe) ? f.recipe : null;
+    asks({ empty: true }); asks({ give: readBag(f.bag) }); know(f.stage ?? 3); app.say(f.line); clearView(); mark();
+  });
   marks.push(() => askAbout(about && { id: about.id, says: about.name })); onAnswered(mark);
 
   // ---- recipes ----
@@ -129,7 +116,6 @@ export function craftPage(app: App) {
 
   section({ id: 'place', name: 'Time and finds', side: 'left', element: place });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(knobs.element, copy) });
-  section({ id: 'new', name: 'New', side: 'right', element: news.part });
   section({ id: 'recipes', name: 'Recipes', side: 'right', element: inside(stages.part, pockets.part, inside(needs, more)) });
   section({ id: 'tools', name: 'Tools', side: 'right', element: tools });
   section({ id: 'materials', name: 'Materials', side: 'right', element: materials });

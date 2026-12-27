@@ -1,25 +1,24 @@
-// The "New" list of the one page for all combat work (/?test=feel): what changed, and what to wear and whom to meet to try it.
+// What is new on the one page for all combat work (/?test=feel), and what to wear and whom to meet to try it. The line at the top of that page (ui/newer.ts) offers these.
 // Each line is a link too: /?test=spear opens the page with it chosen. Add a line here instead of making a page of your own (docs/guide/test-links.md).
 import type { FeelFoes } from '../rules/features/feel-try';
 
-/** Who stands beside you: two who are hurt again and again, or one who fights. */
-export type AllyKind = 'hurt' | 'fights';
 export interface Fresh {
   /** Also the id for answers and comments about it (docs/notes.md). */
   id: string; name: string;
   /** What to do and to look at, in a sentence or two. PRESS becomes "Right click", or on a phone "Press the round off-hand button". */
   line: string;
   /** Main hand, off-hand, pendant and boots, then patches, as "Copy this setup" writes them. */
-  feel: string; fight: FeelFoes; ally?: AllyKind;
+  feel: string; fight: FeelFoes; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
   /** Opens the patchwork too. */
   sews?: true;
-  /** Not in the list any more, because it was answered or was never new. Its link goes on working. */
+  /** Not offered any more, because it was answered or was never new. Its link goes on working. */
   old?: true;
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'patch-list', name: 'Patchwork list', line: 'Patches in use stay in the list, gray, with how many are free. In a small window, the bag, patchwork, recipes and workbench now use all the room.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle,answer.firefly', fight: 'still', sews: true },
+  { id: 'pull', name: 'Swings pull you along', line: 'Attack with no dash before the swing: the weapon pulls you as it comes around. Then try the other weapons.', feel: 'frostfang,-,-,leather_boots', fight: 'imps' },
   { id: 'spear', name: 'Spear dash of light', line: 'PRESS and hold, then let go: you shoot forward as a streak of light. Let go early for a shorter dash.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
-  { id: 'patch-list', name: 'Patchwork list', line: 'Patches in use stay in the list, gray, with how many are free. In a small window, the mouse wheel scrolls the list sideways.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle,answer.firefly', fight: 'still', sews: true },
   { id: 'efficacy', name: 'Efficacy patches', line: 'Attack and watch the damage. On the right, under Patches, turn the Sun Button and the Sunflower on and off.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,answer.firefly,sun_button,sunflower', fight: 'still' },
   { id: 'bow', name: 'Bow release', line: 'Hold left click: two quick shots, then a long draw. Watch the bow arm as you let go, and the arrows all the way.', feel: 'willow_bow,-,-,leather_boots', fight: 'apart' },
   { id: 'hits', name: 'Hit effects', line: 'Pick a hit effect at the top right and hit the enemies. Try other weapons and fire too.', feel: 'moonsliver,-,-,leather_boots', fight: 'still' },
@@ -37,7 +36,13 @@ export const FRESH: readonly Fresh[] = [
   { id: 'patchwork', name: 'Patchwork', line: 'Sew it yourself. Your gear and all patches are in the bag.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle', fight: 'still', sews: true, old: true },
 ];
 
-let go: ((id: string) => void) | null = null;
-export const onTryFresh = (open: (id: string) => void) => { go = open; };
-/** Puts everything on for this entry and brings whoever it needs. */
-export const tryFresh = (id: string) => go?.(id);
+let puts: ((entry: Fresh) => void) | null = null;
+/** For the page itself: how it puts an entry's gear on and brings its enemies and friends. */
+export const onTryFresh = (put: (entry: Fresh) => void) => { puts = put; };
+/** Puts on an entry's gear, with its enemies and friends, and says what to do. False where there is no such entry, or not this page. */
+export function tryFresh(id: string): boolean {
+  const entry = FRESH.find(f => f.id === id);
+  if (!entry || !puts) return false;
+  puts(entry);
+  return true;
+}

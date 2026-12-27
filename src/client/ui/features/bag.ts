@@ -22,7 +22,8 @@ import { fightOf } from '../../fight';
 import { hasPlaceFor, needsPlanter } from '../../placing';
 import { wand } from '../../building';
 import { canSew } from '../../sewing';
-import { kept, onRoom, Pane, room, windowed } from '../pane';
+import { kept, little, onRoom, Pane, room, roomForTwo, windowed } from '../pane';
+import '../small.css';
 import { NO_FILL } from '../no-fill';
 import { boardPage as anyBoard } from './patchwork';
 import { HEART } from './reward';
@@ -97,7 +98,7 @@ export const bag: StartScreen = app => {
   behind.className = 'behind'; main.className = 'items'; beside.className = 'board'; crate.className = 'chest'; beside.hidden = crate.hidden = true;
   for (const [pane, name] of [[main, 'Your bag'], [beside, 'Your patchwork'], [crate, 'Storage chest']] as const) { pane.setAttribute('role', 'dialog'); pane.setAttribute('aria-label', name); }
   pack.append(behind, crate, main, beside);
-  const itemsPane = new Pane(main, { name: 'items', least: { w: 400, h: 320 }, home: ({ x, y, w, h }) => { const wide = Math.min(w, 780), tall = Math.min(h, 780); return { x: x + (w - wide) / 2, y: y + (h - tall) / 2, w: wide, h: tall }; } });
+  const itemsPane = new Pane(main, { name: 'items', least: { w: 400, h: 320 }, home: ({ x, y, w, h }) => { const wide = Math.min(w, little() ? 1180 : 780), tall = Math.min(h, 780); return { x: x + (w - wide) / 2, y: y + (h - tall) / 2, w: wide, h: tall }; } });
   const boardPane = new Pane(beside, { name: 'board', least: { w: 430, h: 400 }, home: ({ x, y, w, h }) => { const wide = Math.min(w * 0.58, 860); return { x: x + w - wide, y, w: wide, h: Math.min(h, 760) }; } });
 
   const chestPane = new Pane(crate, { name: 'chest', least: { w: 300, h: 320 }, home: ({ x, y, h }) => ({ x, y, w: 420, h: Math.min(h, 640) }) });
@@ -149,7 +150,7 @@ export const bag: StartScreen = app => {
   /** The stack that someone is moving a part of, how many, and where to. */
   let parting: { item: ItemId; some: number; stack?: Stack; way: 'drop' | 'put' | 'take' } | null = null;
   /** What Wim says about the open chest, where the bag's window was before it, and whether raiders could come when it was last drawn. */
-  let warning: string | null = null, wasAt: Pane['box'] = null;
+  let warning: string | null = null;
   /** What was just dropped, and how many there were, until the rules have taken it. */
   let falling: { item: ItemId; had: number } | null = null;
   let touch = matchMedia('(pointer: coarse)').matches, swallow = false;
@@ -357,12 +358,12 @@ export const bag: StartScreen = app => {
     if ((page === 'board' || group === 'patches') && !canSew(game)) { if (page === 'board') page = 'items'; if (group === 'patches') group = null; }
     if (page === 'recipes') looked = true;
     // The board is a page of its own, only where there is gear, or a window beside this one.
-    const board = boardPage(), waits = board?.waiting() ?? 0, at = chest(), own = !!board && apart && windows && !at;
+    const board = boardPage(), waits = board?.waiting() ?? 0, at = chest(), two = windows && roomForTwo(), own = !!board && apart && two && !at;
     if (own && page === 'board') page = 'items';
     const pages = at ? ['items'] as const : (['items', 'board', 'recipes', 'outfits'] as const).filter(id => id !== 'board' || (board && !own)), names = { items: at ? 'Your bag' : 'Items', board: `Patchwork${waits ? sign(waits) : ''}`, recipes: `Recipes${isNew ? sign(isNew) : ''}`, outfits: 'Outfits' };
     const button = (what: string, label: string, icon: string) => `<button type="button" class="${what}" data-at="${what}" data-${what} aria-label="${label}" title="${label}">${icon}</button>`;
     put(itemsPane.body, `<div class="tabs ${pages.length > 3 ? 'four' : ''}" role="tablist">${pages.map(id => `<button type="button" role="tab" data-at="page-${id}" data-page="${id}" aria-selected="${page === id}">${names[id]}</button>`).join('')}</div>
-      ${board && windows && !own && !at ? button('pull', 'Open the patchwork in a window of its own', `${OUT}<span>Patchwork beside this</span>`) : ''}${button('shut', 'Close the bag', CROSS)}
+      ${board && two && !own && !at ? button('pull', 'Open the patchwork in a window of its own', `${OUT}<span>Patchwork beside this</span>`) : ''}${button('shut', 'Close the bag', CROSS)}
       <div class="lining ${page === 'board' ? 'has-board' : ''}">${page === 'board' || windows ? '' : slots()}<div class="page">${page === 'items' ? items() : page === 'board' ? '' : page === 'recipes' ? recipes() : outfits()}<p class="hint" role="status">${hint()}</p></div></div>`);
     crate.hidden = !at; pack.classList.toggle('with-chest', !!at);
     if (at) put(chestPane.body, `<div class="tabs"><button type="button" data-at="chest-title" aria-selected="true">Storage chest</button></div>${button('shut', 'Close the chest', CROSS)}<div class="lining"><div class="page">${chestPage(at, game.bag, bar, ORDERS.kind, picked?.chest ? picked : null, warning)}</div></div>`);
@@ -395,13 +396,13 @@ export const bag: StartScreen = app => {
     looked = false; arriving = value && isNew.length > 0 && !chest();
     if (arriving) page = 'recipes';
     // A new needle: the bag opens at the board, once.
-    if (value && begins && canSew(game) && !chest()) { if (!apart) page = 'board'; arriving = begins = false; }
+    if (value && begins && canSew(game) && !chest()) { if (!apart || !roomForTwo()) page = 'board'; arriving = begins = false; }
     satchel.classList.remove('landed');
     if (value) gift.hide(); else { unseen.clear(); search = ''; }
     if (page === 'outfits') { seen = clad(); seenFor = 0; }
     open = value; landed = null; picked = null; shown = null; note = ''; home = null; parting = falling = null; drawSplit(); drop();
     pack.hidden = !open;
-    if (!open && chestWindow.on !== null) { chestWindow.on = null; warning = null; if (wasAt) itemsPane.place(wasAt, true); else itemsPane.box = null; }
+    if (!open && chestWindow.on !== null) { chestWindow.on = null; warning = null; itemsPane.lend(null); chestPane.lend(null); }
     if (open) { itemsPane.place(); boardPane.place(); chestPane.place(); }
     if (!open && showsBoard) anyBoard()?.show(showsBoard = false);
     // Nothing behind the bag can be reached with the Tab key.
@@ -483,12 +484,13 @@ export const bag: StartScreen = app => {
     const was = chestWindow.on;
     show(false);
     if (was === id) return;
-    chestWindow.on = id; page = 'items'; group = null; wasAt = itemsPane.box;
+    chestWindow.on = id; page = 'items'; group = null;
     // The chest on the left and the bag on the right, in the middle of the screen. The bag goes back to its place afterwards.
-    if (windowed()) {
-      const { x, y, w, h } = room(), wide = Math.min(740, w * 0.57), left = Math.min(500, w - wide - 10), tall = Math.min(h, 660), start = x + (w - wide - left - 10) / 2, top = y + (h - tall) / 2;
-      chestPane.box = { x: start, y: top, w: left, h: tall }; itemsPane.box = { x: start + left + 10, y: top, w: wide, h: tall };
-    }
+    const both = ({ x, y, w, h }: ReturnType<typeof room>) => {
+      const wide = Math.min(740, w * 0.57), left = Math.min(500, w - wide - 10), tall = Math.min(h, 660), start = x + (w - wide - left - 10) / 2, top = y + (h - tall) / 2;
+      return { left: { x: start, y: top, w: left, h: tall }, right: { x: start + left + 10, y: top, w: wide, h: tall } };
+    };
+    chestPane.lend(all => both(all).left); itemsPane.lend(all => both(all).right);
     show(true);
   };
   chestWindow.says = text => {
@@ -542,7 +544,7 @@ export const bag: StartScreen = app => {
   behind.addEventListener('click', () => { if (swallow) swallow = false; else if (picked) { picked = null; draw(); } else show(false); });
   main.addEventListener('input', e => { search = (e.target as HTMLInputElement).value; draw(); });
   /** Gives the patchwork its own window, or puts it back. */
-  function setApart(value: boolean) { apart = value; kept.write('board-apart', value); if (value) boardPane.raise(); else page = 'board'; draw(); }
+  function setApart(value: boolean) { apart = value; kept.write('board-apart', value); if (value) boardPane.raise(); else { page = 'board'; if (little()) itemsPane.forget(); } draw(); }
   /** Both windows next to each other, as large as the screen allows. */
   function sideBySide() {
     const { x, y, w, h } = room(), wide = Math.max(430, Math.min(860, w * 0.56)), tall = Math.min(h, 780), left = Math.min(780, w - wide - 10), start = x + (w - wide - left - 10) / 2, top = y + (h - tall) / 2;
@@ -550,7 +552,7 @@ export const bag: StartScreen = app => {
   }
   // Pull the tab Patchwork out of the window, and it becomes one.
   let pulled: { id: number; x: number; y: number } | null = null;
-  main.addEventListener('pointerdown', e => { if (e.button === 0 && windowed() && !apart && (e.target as Element).closest('[data-page="board"]')) pulled = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+  main.addEventListener('pointerdown', e => { if (e.button === 0 && windowed() && roomForTwo() && !apart && (e.target as Element).closest('[data-page="board"]')) pulled = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
   addEventListener('pointermove', e => {
     if (pulled?.id !== e.pointerId || Math.hypot(e.clientX - pulled.x, e.clientY - pulled.y) < 18) return;
     pulled = null; swallow = true; page = 'items';
@@ -655,7 +657,7 @@ export const bag: StartScreen = app => {
     if (!drag.moving) {
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < DRAG) return;
       // The patchwork takes a patch from here itself, and shows where it would go.
-      if (drag.from === null && drag.chest === undefined && showsBoard && apart && windowed() && isPatch(drag.item) && boardPage()?.lift(drag.item, e)) { drag = null; swallow = true; return; }
+      if (drag.from === null && drag.chest === undefined && showsBoard && apart && windowed() && roomForTwo() && isPatch(drag.item) && boardPage()?.lift(drag.item, e)) { drag = null; swallow = true; return; }
       picked = null; note = ''; draw();
       drag.moving = true;
       const some = drag.chest ?? (open && !windowed() ? 0 : drag.stack?.count ?? 0);

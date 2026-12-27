@@ -1,9 +1,11 @@
-// The pull that comes with an attack: a little toward the enemy you aim at, and never without one.
+// The pull that comes with an attack: the swing takes you along, never before it, and not into an enemy.
 import { describe, expect, it } from 'vitest';
 import { fightOf } from '../src/client/fight';
 import { Game } from '../src/client/game';
 import { PULL, STEP_MS } from '../src/rules/config';
-import { WEAPONS } from '../src/rules/features/combat';
+import { isWeapon, WEAPONS } from '../src/rules/features/combat';
+import { PULL_SHAPES, pullShape } from '../src/rules/features/swing-pull';
+import { isItemId } from '../src/rules/items';
 import type { Move } from '../src/rules/land';
 import type { WorldMap } from '../src/rules/map';
 import { parseClientMessage, type ClientMessage } from '../src/rules/protocol';
@@ -20,17 +22,12 @@ function browser() {
   let now = 1000;
   const run = (ms: number, move: Move | null = null) => { for (let t = 0; t < ms; t += 16) { now += 16; game.advance(now, 16, () => move); } };
   run(100);
-  const punch = (dir: number) => { fight.want(now); return fight.punch(now, { x: game.position.x + Math.sin(dir) * 3, z: game.position.z + Math.cos(dir) * 3 }); };
+  const punch = (dir: number, held = false) => { fight.want(now, held); return fight.punch(now, { x: game.position.x + Math.sin(dir) * 3, z: game.position.z + Math.cos(dir) * 3 }); };
   return { sent, game, fight, start, run, punch, moved: () => Math.hypot(game.position.x - start.x, game.position.z - start.z) };
 }
 
 describe('the pull of an attack', () => {
-  it('ends in the same place on the server, and goes a little further with the sword', () => {
-    for (const { fists, thorn_sword } of [WEAPONS]) fists.moves.forEach((m, i) => {
-      expect(thorn_sword.moves[i]!.pull).toBeGreaterThan(m.pull);
-      // Even the smash is a small step, and nothing like a dash.
-      expect(thorn_sword.moves[i]!.pull).toBeLessThanOrEqual(0.25);
-    });
+  it('ends in the same place on the server', () => {
     const b = browser(), world = new World(b.game.land.map), ada = world.join('Ada', 0, { ...b.start, facing: 0 });
     b.fight.boss = { name: 'wartlock', resting: false, x: b.start.x + 1.4, z: b.start.z + 1.4, radius: 0.5 };
     b.punch(Math.PI / 4); b.run(500);
@@ -39,23 +36,26 @@ describe('the pull of an attack', () => {
     expect(ada.x).not.toBe(b.start.x);
     expect([ada.x, ada.z]).toEqual([b.game.position.x, b.game.position.z]);
   });
-  it('takes you to an enemy out of reach, and to the same place on the server however often', () => {
+  it('never comes before the swing, stops before an enemy, and ends in the same place on the server however often', () => {
     const b = browser(), world = new World(b.game.land.map), ada = world.join('Ada', 0, { ...b.start, facing: 0 });
-    // The spear leaps the furthest.
-    b.game.worn = { ...b.game.worn, weapon: 'edelweiss_spear' };
     let read = 0;
-    for (let i = 0; i < 8; i++) {
-      // Always another one, on the other side, so that the server's allowance runs out.
-      const side = i % 2 ? -1 : 1, { from, reach } = WEAPONS.edelweiss_spear;
-      b.fight.boss = { name: 'wartlock', resting: false, x: b.game.position.x + side * (0.5 + Math.min(from, reach + 2.5) - 0.1), z: b.game.position.z, radius: 0.5 };
-      b.punch(side * Math.PI / 2); b.run(500);
-      if (!i) expect(Math.abs(b.fight.boss.x - b.game.position.x) - 0.5).toBeLessThan(reach);
+    for (const weapon of Object.keys(PULL_SHAPES).filter(isWeapon)) for (let i = 0; i < WEAPONS[weapon].moves.length; i++) {
+      b.game.worn = { ...b.game.worn, weapon: isItemId(weapon) ? weapon : null };
+      // The combo of the one before is over.
+      if (!i) b.run(500);
+      // Always another one, on the other side, and now and then right in front of them.
+      const side = i % 2 ? -1 : 1, { reach, moves } = WEAPONS[weapon], { contact, time } = moves[i]!, { x, z } = b.game.position, gap = i % 3 ? reach + 0.5 : 0.7;
+      b.fight.boss = { name: 'wartlock', resting: false, x: x + side * (0.5 + gap), z, radius: 0.5 };
+      b.punch(side * Math.PI / 2, i > 0);
+      b.run(contact - pullShape(weapon, i).before - STEP_MS);
+      expect([b.game.position.x, b.game.position.z], `${weapon} ${i}`).toEqual([x, z]);
+      b.run(time - contact + pullShape(weapon, i).before + STEP_MS);
+      expect(Math.abs(b.fight.boss.x - b.game.position.x) - 0.5).toBeGreaterThan(0.5);
       for (const m of b.sent.slice(read)) if (m.t === 'walk') { const r = parseClientMessage(JSON.stringify(m)); if (r?.t === 'walk') world.receive(ada, r.seq, r.moves); }
       read = b.sent.length;
-      for (let n = 0; n < 10; n++) world.step(STEP_MS);
+      for (let n = 0; n < 40; n++) world.step(STEP_MS);
+      expect([ada.x, ada.z]).toEqual([b.game.position.x, b.game.position.z]);
     }
-    for (let i = 0; i < 12; i++) world.step(STEP_MS);
-    expect([ada.x, ada.z]).toEqual([b.game.position.x, b.game.position.z]);
   });
   it('stays with the enemy you fight when the mouse only twitches, and changes when it clearly moves', () => {
     const b = browser(), { x, z } = b.game.position, ways: number[] = [];
