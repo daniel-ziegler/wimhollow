@@ -1,0 +1,74 @@
+// The game's own words, and what each means. This is the only place that explains them: they are underlined in every tooltip, and holding Control or C there shows what they mean.
+// To add one, give it a line in WORDS. Every text that has it gets the line and the explanation by itself.
+import { FIRE, LIFE } from '../../rules/features/elements';
+import { GRUDGE, TAUNT } from '../../rules/features/grudges';
+import { GUARD } from '../../rules/features/shield';
+import './words.css';
+
+interface Word { name: string; /** How it stands in a text, as a regular expression. */ find: string; means: string }
+const s = (ms: number) => `${Math.round(ms / 100) / 10} s`;
+export const WORDS = {
+  grudge: { name: 'Grudge', find: 'grudge', means: `Each enemy attacks whoever it has the most Grudge against. You build ${GRUDGE.damage} for each damage you deal and each health you heal, and ${GRUDGE.block} with a Perfect Block.` },
+  taunt: { name: 'Taunt', find: 'taunt(?:s|ed)?', means: `Every enemy within ${TAUNT.reach} tiles attacks you for ${s(TAUNT.lasts)}, whatever its Grudge says.` },
+  block: { name: 'Perfect Block', find: 'perfect blocks?', means: `Raise your shield less than ${s(GUARD.clean)} before a hit lands. You take no damage from it.` },
+  stun: { name: 'Stun', find: 'stun(?:s|ned)?', means: 'The enemy can’t move or attack. A boss is only Stunned once its stun bar is full.' },
+  burn: { name: 'Burn', find: 'burn(?:s|ing)?', means: `More damage in ${FIRE.bites} parts over ${s(FIRE.bites * FIRE.every)}.` },
+  steal: { name: 'Life Steal', find: 'life steal|steals? life', means: `Part of the damage you deal heals you, up to ${LIFE.steal.most} health a second.` },
+  combo: { name: 'Combo', find: 'combos?', means: 'All hits of a weapon in a row. Hold the button to do them one after another.' },
+  speed: { name: 'Speed', find: 'speed', means: 'Main hands swing faster. Other gear has a shorter cooldown.' },
+  attached: { name: 'Attached', find: 'attached', means: 'On your patchwork, an arrow points from one to the other, and the arrow is lit.' },
+  pocket: { name: 'Pocket', find: 'pockets?', means: 'A square on your patchwork that holds patches. You get one with each level.' },
+  bug: { name: 'Bug', find: 'bugs?', means: 'The Ladybird, Firefly, Queen Bee and Shy Snail. A Beehive makes them stronger.' },
+} as const satisfies Record<string, Word>;
+export type WordId = keyof typeof WORDS;
+const IDS = Object.keys(WORDS) as WordId[], ALL = new RegExp(`(?<![\\w’-])(?:${IDS.map(id => WORDS[id].find).join('|')})(?![\\w-])`, 'gi');
+const idOf = (text: string) => IDS.find(id => new RegExp(`^(?:${WORDS[id].find})$`, 'i').test(text))!;
+
+/** Underlines every one of these words in some HTML, but not in its headings. Pointing at one or tapping it explains it, see tip.ts. found: gets the words. */
+export function underlined(html: string, found = new Set<WordId>()): string {
+  let heading = false;
+  return html.split(/(<[^>]*>)/).map(part => {
+    if (part.startsWith('<')) { if (/^<\/?h[1-6]\b/.test(part)) heading = part[1] !== '/'; return part; }
+    return heading ? part : part.replace(ALL, text => { const id = idOf(text); found.add(id); return `<u data-tip="word-${id}">${text}</u>`; });
+  }).join('');
+}
+
+// ---- holding a key ----
+let held = false;
+const heard: (() => void)[] = [];
+/** Whether someone holds Control or C now. */
+export const explains = () => held;
+/** Called when that changes. */
+export const onExplain = (then: () => void) => { heard.push(then); };
+/** Whether an explanation is on the screen. */
+const shows = () => [...document.querySelectorAll<HTMLElement>('dl.words')].some(e => e.offsetWidth > 0);
+/** Browsers close the tab with Ctrl+W, and W is for walking. No page can stop that key, but it can have the browser ask first. */
+const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+const isKey = (e: KeyboardEvent) => e.key === 'Control' || (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.altKey);
+const down = new Set<string>();
+function hold(now: boolean) {
+  if (now === held) return;
+  held = now;
+  for (const then of heard) then();
+  if (down.has('Control') && shows()) addEventListener('beforeunload', ask); else removeEventListener('beforeunload', ask);
+}
+addEventListener('keydown', e => {
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+  if (isKey(e)) { down.add(e.key === 'Control' ? 'Control' : e.code); hold(true); return; }
+  // Nor should Ctrl+S, Ctrl+D or Ctrl+R do anything while someone reads. Copying still works.
+  if (e.ctrlKey && held && /^Key[^C]$/.test(e.code) && shows()) e.preventDefault();
+}, true);
+addEventListener('keyup', e => { down.delete(e.key === 'Control' ? 'Control' : e.code); hold(down.size > 0); }, true);
+addEventListener('blur', () => { down.clear(); hold(false); });
+// Control and the wheel would make the whole page bigger or smaller.
+addEventListener('wheel', e => { if (e.ctrlKey && held && shows()) e.preventDefault(); }, { passive: false, capture: true });
+
+/** A whole tooltip with its words underlined, and below it what they mean, or how to see that. open: someone tapped one. */
+export function withWords(html: string, open = false): string {
+  const found = new Set<WordId>(), text = underlined(html, found);
+  if (!found.size) return text;
+  if (!open && !held) return `${text}<p class="words">${matchMedia('(pointer: coarse)').matches ? 'Tap an <u>underlined</u> word to see what it means.' : 'Hold <kbd>Ctrl</kbd> or <kbd>C</kbd> to explain the <u>underlined</u> words.'}</p>`;
+  // An explanation may use another of these words.
+  for (const id of found) underlined(WORDS[id].means, found);
+  return `${text}<dl class="words">${[...found].map(id => `<div><dt>${WORDS[id].name}</dt><dd>${WORDS[id].means}</dd></div>`).join('')}</dl>`;
+}

@@ -171,6 +171,8 @@ export const HERO = {
   /** The combo goes on if the next press comes this soon after the last could end. */
   chain: 350,
 } as const;
+/** The Bluebell: how far a friend may be, in tiles, and what all Bluebells around someone come to at most. */
+export const SHELTER = { reach: 4, most: 0.3 } as const;
 /** A boss that fights within so many tiles keeps people from resting. */
 const BOSS_NEAR = 16;
 const TUFT = { chance: 0.2, certain: 5 };
@@ -356,6 +358,7 @@ class Fight {
       if (stopped === 'clean') { hero.safeUntil = now + HERO.safe; for (const heard of BLOCKED) heard(adventure, player, foe, dir); return false; }
       if (stopped) { damage = Math.ceil(damage * GUARD.half); push *= GUARD.half; }
     }
+    damage = this.sheltered(player, damage);
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
     if (!hero.health) hero.downUntil = now + HERO.down;
     else {
@@ -367,11 +370,20 @@ class Fight {
     return true;
   }
 
+  /** What is left of some damage beside people with Bluebells. */
+  private sheltered(player: Player, damage: number): number {
+    const { adventure } = this;
+    if (!adventure.gear) return damage;
+    let guards = 0;
+    for (const p of adventure.players.values()) if (p === player || (!this.hero(p).downUntil && Math.hypot(p.x - player.x, p.z - player.z) <= SHELTER.reach)) guards += buildOf(adventure, p).guards;
+    return guards ? round(damage * (1 - Math.min(SHELTER.most, guards))) : damage;
+  }
+
   /** Takes health without a blow, like poison: it pushes nobody, stops no swing, and being hurt a moment ago is no help. */
   drain(player: Player, damage: number) {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
     if (hero.downUntil) return;
-    hero.health = Math.max(0, hero.health - damage); hero.healAt = now + HERO.rest;
+    hero.health = Math.max(0, hero.health - this.sheltered(player, damage)); hero.healAt = now + HERO.rest;
     if (!hero.health) hero.downUntil = now + HERO.down;
     adventure.news('combat', { drained: player.id, health: hero.health });
   }
@@ -601,8 +613,8 @@ export const cutShort = (adventure: Adventure, player: Player) => { fightIn(adve
 let using: SlotBuild | null = null;
 /** An enemy lost health to someone, and holds it against them. Whatever goes through a blow, a blast or zap() is counted already. */
 export function resent(adventure: Adventure, player: Player, foe: number, damage: number, far: boolean) {
-  const { slots, grudge } = buildOf(adventure, player), piece = using ?? (far ? slots.pendant : slots.weapon);
-  grudgesOf(adventure).add(player, foe, damage * grudge * (piece?.grudge ?? 1) * (!far && slots.offhand?.item === 'acorn_shield' ? GRUDGE.shielded : GRUDGE.damage));
+  const { slots } = buildOf(adventure, player), piece = using ?? (far ? slots.pendant : slots.weapon);
+  grudgesOf(adventure).add(player, foe, damage * (piece?.grudge ?? 1) * (!far && slots.offhand?.item === 'acorn_shield' ? GRUDGE.shielded : GRUDGE.damage));
 }
 /** Takes an enemy away without a drop. */
 export const removeImp = (adventure: Adventure, imp: Imp) => { fightIn(adventure).imps.all.delete(imp.id); };

@@ -120,7 +120,7 @@ export const FINDS = {
 /** How many of each fall out of one whole tree, with the first axe, no luck, and only good blows. */
 const ODDS: Record<Rarity, number> = { uncommon: 1 / 15, rare: 1 / 300, superb: 1 / 2500, epic: 1 / 15_000 };
 /** How many times as likely each gets with an axe, with luck, and with a perfect blow. */
-const BETTER: Record<Rarity, { axe: Record<AxeId, number>; lucky: number; perfect: number }> = {
+export const BETTER: Record<Rarity, { axe: Record<AxeId, number>; lucky: number; perfect: number }> = {
   uncommon: { axe: { axe_stone: 1, axe_amber: 1.25, axe_silver: 1.6 }, lucky: 1.5, perfect: 2 }, rare: { axe: { axe_stone: 1, axe_amber: 1.4, axe_silver: 2 }, lucky: 2.5, perfect: 2.4 },
   superb: { axe: { axe_stone: 1, axe_amber: 1.7, axe_silver: 3 }, lucky: 3.2, perfect: 2.8 }, epic: { axe: { axe_stone: 1, axe_amber: 2, axe_silver: 4 }, lucky: 4, perfect: 3.125 },
 };

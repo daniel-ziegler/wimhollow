@@ -24,8 +24,8 @@ export class Errand {
   private steps = 0; private stuck = 0; private planned = 0;
 
   constructor(private readonly game: Game, private readonly use: (thing: Thing) => void, private readonly say: (text: string) => void) {
-    // First of all listeners, so that whatever was pressed can begin a new one.
-    window.addEventListener('keydown', e => { if (!e.repeat) this.stop(); }, true);
+    // First of all listeners, so that whatever was pressed can begin a new one. Control and C only explain words, see ui/words.ts.
+    window.addEventListener('keydown', e => { if (!e.repeat && e.key !== 'Control' && e.code !== 'KeyC') this.stop(); }, true);
     window.addEventListener('pointerdown', () => this.stop(), true);
     window.addEventListener('blur', () => this.stop());
   }

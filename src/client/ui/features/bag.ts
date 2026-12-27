@@ -22,6 +22,7 @@ import { boardPage as anyBoard } from './patchwork';
 import { HEART } from './reward';
 import { statsFor } from '../stats';
 import { Tip, tipText } from '../tip';
+import { onExplain, underlined, withWords } from '../words';
 import { isVictory } from '../victory';
 import './bag.css';
 import './bag-window.css';
@@ -153,6 +154,7 @@ export const bag: StartScreen = app => {
   showKinds(game.gear);
   statsFor(() => game);
   const tip = game.gear ? new Tip(hud) : null;
+  onExplain(() => { if (open && shown) draw(); });
   /** Shows for a moment what you just took in hand. */
   const peek = () => { if (!open && hand !== null && !busy()) tip?.peek(hotbar.querySelector(`[data-slot="${hand}"]`), inFight() ? TIP_IN_FIGHT_MS : TIP_MS); };
   /** Not the ones whose card is still to come. */
@@ -358,7 +360,7 @@ export const bag: StartScreen = app => {
     aside.hidden = !pocket;
     if (!pocket || !shown) return;
     const on = chosen.includes(shown);
-    aside.innerHTML = `${game.gear ? tipText(RECIPES[shown].makes) : `<h2>${ITEMS[RECIPES[shown].makes].name}</h2>`}<ul>${needs(shown, game.gear)}</ul>${touch ? `<button type="button" data-at="choose" data-choose="${shown}">${on ? 'Stop gathering' : 'Select'}</button>` : `<p>${byHand(game.gear, shown) ? 'Click to craft it.' : on ? 'Selected. Click again to clear it.' : 'Click to select this recipe.'}</p>`}${game.gear && !byHand(game.gear, shown) ? '<p class="where">Craft it at a workbench.</p>' : ''}`;
+    aside.innerHTML = `${game.gear ? (touch ? underlined : withWords)(tipText(RECIPES[shown].makes)) : `<h2>${ITEMS[RECIPES[shown].makes].name}</h2>`}<ul>${needs(shown, game.gear)}</ul>${touch ? `<button type="button" data-at="choose" data-choose="${shown}">${on ? 'Stop gathering' : 'Select'}</button>` : `<p>${byHand(game.gear, shown) ? 'Click to craft it.' : on ? 'Selected. Click again to clear it.' : 'Click to select this recipe.'}</p>`}${game.gear && !byHand(game.gear, shown) ? '<p class="where">Craft it at a workbench.</p>' : ''}`;
     aside.classList.toggle('touch', touch);
     const at = pocket.getBoundingClientRect(), wide = aside.offsetWidth, tall = aside.offsetHeight, gap = pocket.classList.contains('new') ? 40 : 16;
     const right = at.right + gap + wide < innerWidth, left = at.left - gap - wide > 0;

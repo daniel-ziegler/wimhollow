@@ -21,7 +21,7 @@ export interface SlotBuild {
   readonly quicker: number;
   /** Reach and width. */
   readonly bigger: number;
-  /** For the grudge that this one piece builds. The Bluebell's is in Build.grudge. */
+  /** For the grudge that this piece builds. */
   readonly grudge: number;
   /** It happens again at half strength. */
   readonly twice: boolean;
@@ -34,8 +34,8 @@ export interface Build {
   readonly slots: Readonly<Record<WearSlot, SlotBuild | null>>;
   /** Health that the hearts add. */
   readonly health: number;
-  /** For the grudge that anything this person does builds. */
-  readonly grudge: number;
+  /** What part less damage this person and friends close by take, from their Bluebells. See SHELTER in combat.ts. */
+  readonly guards: number;
   /** The two slots that a Buckle joins. */
   readonly buckled: readonly [WearSlot, WearSlot] | null;
   /** What one piece does for another when it is used, see between.ts. */
@@ -74,7 +74,7 @@ export const laidBoard = (id: BoardId): Board => boardWith(LAID[id].pieces);
 const PLAIN = { element: null, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
 /** What a board comes to with this on. */
 export function buildFrom(board: Board, worn: Worn): Build {
-  const { cores, health, grudge, buckled, moments } = work(board), passes = worn.pendant ? ELEMENTS[worn.pendant] ?? null : null;
+  const { cores, health, guards, buckled, moments } = work(board), passes = worn.pendant ? ELEMENTS[worn.pendant] ?? null : null;
   const slot = (id: WearSlot): SlotBuild | null => {
     const item = worn[id], core = cores[id];
     if (!item) return null;
@@ -82,7 +82,7 @@ export function buildFrom(board: Board, worn: Worn): Build {
     const { stronger, quicker, bigger, twice, mends } = core;
     return { item, element: core.element ? passes : null, stronger, quicker, bigger, grudge: core.grudge, twice, mends };
   };
-  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, grudge, buckled, moments };
+  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, guards, buckled, moments };
 }
 /** Whose Life Pendant is melded into their main hand, to try that. */
 const melded = new WeakSet<Player>();
