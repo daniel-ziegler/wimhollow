@@ -58,7 +58,7 @@ export type ElementNews =
   /** What someone's weapon is made of now. */
   | { t: 'edge'; who: number; element: Element | null; /** The blade is only light. */ ethereal?: true }
   /** Lightning goes from the first to each of the others in turn. With a blow it begins when that one lands. */
-  | { t: 'jump'; by: number; path: Mark[] }
+  | { t: 'jump'; by: number; path: Mark[]; /** It isn't from a blow, so it begins at once. */ soon?: true }
   /** It comes down on `at`. */
   | { t: 'bolt'; by: number; at: Mark }
   /** They burn for a while. big: twice as brightly. */
@@ -200,14 +200,14 @@ export function burnAlong(adventure: Adventure, by: Player, { x, z }: { x: numbe
 export function add(adventure: Adventure, player: Player, element: Element, hit: readonly Enemy[], damage: number) {
   const first = hit[0]!;
   if (element === 'fire') { for (const who of hit) burn(adventure, player, who, damage * FIRE.part); tell(adventure, { t: 'burn', by: player.id, who: hit.map(markOf), big: false }); }
-  else if (element === 'lightning') { const next = chain(adventure, first, new Set(hit)); if (next.length) { jump(adventure, player, next, damage * LIGHTNING.part, 0); tell(adventure, { t: 'jump', by: player.id, path: [first, ...next].map(markOf) }); } }
+  else if (element === 'lightning') { const next = chain(adventure, first, new Set(hit)); if (next.length) { jump(adventure, player, next, damage * LIGHTNING.part, 0); tell(adventure, { t: 'jump', by: player.id, path: [first, ...next].map(markOf), soon: true }); } }
   else { const to = [player, friendOf(adventure, player)].filter(o => o !== null); for (const o of to) grow(adventure, o); tell(adventure, { t: 'bloom', by: player.id, at: markOf(first), to: to.map(o => o.id) }); }
 }
 /** What a dash leaves behind it. Only a picture: boots.ts has what it does. */
 export function showTrail(adventure: Adventure, player: Player, element: Element, from: { x: number; z: number }, dir: number, far: number) {
   const x = round(from.x), z = round(from.z), end: Mark = [0, round(from.x + Math.sin(dir) * far), round(from.z + Math.cos(dir) * far)];
   if (element === 'fire') tell(adventure, { t: 'stream', by: player.id, x, z, dir: round(dir), far: round(far) });
-  else if (element === 'lightning') tell(adventure, { t: 'jump', by: player.id, path: [[0, x, z], end] });
+  else if (element === 'lightning') tell(adventure, { t: 'jump', by: player.id, path: [[0, x, z], end], soon: true });
   else tell(adventure, { t: 'bloom', by: player.id, at: end, to: [] });
 }
 STRUCK.push((adventure, struck) => {
@@ -235,7 +235,7 @@ HEALED.push((adventure, { player, friend, pulse }) => {
   // The pulse itself hurts nobody, so lightning goes from the friend to the nearest enemy, and on from there.
   const path = [found[0]!, ...chain(adventure, found[0]!, new Set())].slice(0, LIGHTNING.jumps);
   jump(adventure, player, path, STRENGTH * piece.stronger * LIGHTNING.part, 0);
-  tell(adventure, { t: 'jump', by: player.id, path: [[0, round(friend.x), round(friend.z)], ...path.map(markOf)] });
+  tell(adventure, { t: 'jump', by: player.id, path: [[0, round(friend.x), round(friend.z)], ...path.map(markOf)], soon: true });
 });
 BLOCKED.push((adventure, player) => {
   const piece = buildOf(adventure, player).slots.offhand, found = piece?.element ? enemiesNear(adventure, player, GUARD.reach * piece.bigger) : [];
