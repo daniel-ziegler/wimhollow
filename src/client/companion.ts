@@ -54,6 +54,8 @@ const BACK = ['This way!', 'Over here! We’ll look around there later.', 'Come,
 const PAUSE = 700;
 /** It says again what comes next once nothing happened for so long, in milliseconds. */
 const REMINDS = 50_000;
+/** How long the way shines after you asked, in milliseconds. */
+const LIGHTS = 9000;
 /** In milliseconds: how long it takes to read this. */
 const reading = (text: string) => 3600 + text.length * 75;
 
@@ -101,9 +103,29 @@ export class Companion {
   /** Says this now, over anything else. */
   say(words: Words) { this.words = words; this.said = 0; if (!this.change) this.stand = null; }
   hush() { this.words = null; }
+  /** You talked to it on the trail: it says again what to do now, and lights the way there. */
+  again() {
+    if (!this.step) return;
+    this.say({ text: (CALLS[this.step] ?? this.next()).replace(WOKE, ''), needs: [], big: true, asked: true });
+    this.waits = []; this.lights = LIGHTS; this.shows = []; this.looked = 0;
+  }
+  /** How long the way still shines, in milliseconds, and where: from you to what your goal is about. */
+  private lights = 0; private shows: readonly Spot[] = [];
+  get way(): readonly Spot[] { return this.lights > 0 ? this.shows : []; }
+  /** The first part of the way that it leads you, and the place itself. */
+  private light(me: Spot, ms: number, dt: number) {
+    if ((this.lights -= ms) <= 0 || !this.lead) return;
+    this.ahead(me, this.lead, dt);
+    const { lead, route } = this, near = Math.hypot(lead.x - me.x, lead.z - me.z) < PACE.ahead + 0.6;
+    if (near) { this.shows = [lead]; return; }
+    if (!route?.found || this.shows.length) return;
+    this.shows = [...route.steps.slice(this.along + 2, this.along + 22).filter((_, i) => i % 2 === 0), lead];
+  }
   /** It has only just begun, so a click was meant for something else. */
   get fresh() { return this.words !== null && this.said < 700; }
   forget() { this.solved = null; this.step = null; this.waits = []; this.hush(); this.out = null; this.lead = null; this.route = null; this.clear = 0; }
+  /** Whether the trail still goes on. */
+  get leading() { return this.step !== null && this.step !== 'done'; }
   /** Whether you can see it and talk to it. */
   get here() { return this.clear > 0.5; }
   /** Where the lead is right now, for whoever plays by script. */
@@ -124,7 +146,7 @@ export class Companion {
       // The large Wim that just came out of the lantern, in the same place.
       this.place(home); this.change = SWIRL; this.clear = 1;
       this.early = this.step === 'puzzle' || this.step === 'gather';
-      if (this.early) this.waits = [{ text: EARLY, needs: [], big: true }];
+      if (this.early) { this.waits = [{ text: EARLY, needs: [], big: true }]; this.words = null; }
       this.greets = 3; this.stand = { ...home };
     }
     this.out = out;
@@ -146,6 +168,7 @@ export class Companion {
     const big = this.words?.big === true || (this.greets -= dt) > 0;
     this.change = big ? Math.min(SWIRL, this.change + dt) : Math.max(0, this.change - dt * FASTER);
 
+    if (this.lights > 0) this.light(me, ms, dt);
     this.follow(me, now, dt, entering && lantern ? lantern : null, quiet || this.isDanger(me));
     const time = now / 1000, up = this.change / SWIRL, high = entering ? 0.55 : 1.15 + 0.09 * Math.sin(time * 2.3) + 0.03 * Math.sin(time * 5.1 + 1);
     this.at.y += (high * (1 - up) + (WIM.high + 0.06 * Math.sin(time * 2.1)) * up - this.at.y) * (1 - Math.exp(-dt * 7));

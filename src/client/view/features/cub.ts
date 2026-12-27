@@ -1,5 +1,6 @@
 // The thistle cub: a lion cub on four paws, with a golden thistle for a mane. Modeled in tiles, looking along +z.
 import * as THREE from 'three';
+import type { Core } from './cores';
 import { AMBUSH, CUB } from '../../../rules/features/kinds/cub';
 import type { SeenImp } from '../../fight';
 import { ball, softBrow, even, eye, MARK, onEgg, petal, spot, type Egg } from '../face';
@@ -160,6 +161,7 @@ export class CubFigure {
     this.claws.material.opacity = 0.95 * (1 - q ** 3); this.claws.rotation.set(0, mix(-0.8, 0.4, out3(q)), 0.22); this.claws.scale.setScalar(1.25 + 0.4 * out3(q));
   }
 
+  get core(): Core { return { on: this.body, at: [0, 0.02, 0], wide: 0.24 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
     const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000;
     // Your own punch shows at once, and the server's answer follows.

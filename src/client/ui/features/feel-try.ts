@@ -5,17 +5,17 @@ import { fightOf } from '../../fight';
 import { LOOK, ORIGINAL, type Element, type Paint } from '../../pack/look';
 import { ELEMENTS } from '../../../rules/features/build';
 import type { BetweenNews } from '../../../rules/features/between';
-import type { BuckleNews } from '../../../rules/features/buckle';
 import { WEAPONS } from '../../../rules/features/combat';
 import { boardOfFeel, feelOf, HEARD, JOINT_IDS, JOINTS, PATCHES, type Feel, type FeelFoes, type JointId } from '../../../rules/features/feel-try';
 import { CHOICES } from '../../../rules/features/offhands-try';
-import { ITEMS, takesBoth, type ItemId } from '../../../rules/items';
+import { itemInfo, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
 import { whole } from '../../../rules/numbers';
 import { attachedOn } from '../board-text';
 import { picture } from '../pictures';
 import './feel-try.css';
 import { hitNumbers } from './hit-numbers';
 import { side, type App } from './screen';
+import { onQuickGear } from '../quick-gear';
 
 const FIGHTS: Record<FeelFoes, string> = { still: 'Stand still', imps: 'Five imps', mixed: 'Mixed group' };
 const BETWEEN: Record<JointId, string> = { finish: 'Combo → off-hand', answer: 'Off-hand → combo', dash: 'Dash → combo', away: 'Combo → dash' };
@@ -61,20 +61,22 @@ export function feelPage(app: App) {
   const pressed = (b: HTMLElement, is: () => boolean) => { marks.push(() => b.setAttribute('aria-pressed', String(is()))); return b; };
   const box = document.createElement('div'); box.className = 'feel-try'; box.hidden = small;
 
-  /** What fits: patches that would find no place go, the newest wish stays. */
+  /** What was asked for last, also what doesn't fit just now: whoever tries a weapon for both hands gets the off-hand and its patches back with the next one. */
+  let wish = feel;
+  /** Puts on as much of a wish as fits. keep: the place whose patch goes last. */
   const wear = (next: Feel, keep: JointId | null = null) => {
-    let to = next;
-    if (takesBoth(to.weapon) && to.offhand) to = to.weapon !== feel.weapon ? { ...to, offhand: null } : { ...to, weapon: 'thorn_sword' };
-    const lost: JointId[] = [];
-    for (const j of [...JOINT_IDS.filter(id => id !== keep).reverse(), ...(keep ? [keep] : [])]) {
-      if (boardOfFeel(to)) break;
-      if (!to.joints[j]) continue;
-      const { [j]: _, ...joints } = to.joints; to = { ...to, joints }; lost.push(j);
-    }
+    // Somebody who picks an off-hand wants it more than the weapon for both hands.
+    wish = takesBoth(next.weapon) && next.offhand && next.offhand !== wish.offhand ? { ...next, weapon: 'thorn_sword' } : next;
+    let to: Feel = takesBoth(wish.weapon) ? { ...wish, offhand: null } : wish;
+    const lost: JointId[] = [], drop = (j: JointId) => { const { [j]: _, ...joints } = to.joints; to = { ...to, joints }; lost.push(j); };
+    // Those that can do nothing there go first, and then, where all of them together find no room, one after another.
+    for (const j of JOINT_IDS) if (to.joints[j] && !boardOfFeel({ ...to, joints: { [j]: to.joints[j] } })) drop(j);
+    for (const j of [...JOINT_IDS.filter(id => id !== keep).reverse(), ...(keep ? [keep] : [])]) if (to.joints[j] && !boardOfFeel(to)) drop(j);
     if (!boardOfFeel(to)) return;
+    const had = lost.filter(j => feel.joints[j]);
     feel = to;
     app.ask('testing', { feel });
-    if (lost.length) app.say(`No room for: ${lost.map(j => BETWEEN[j].toLowerCase()).join(', ')}`);
+    if (had.length) app.say(`Not with this: ${had.map(j => BETWEEN[j].toLowerCase()).join(', ')}`);
     mark(); lay();
   };
   const meet = (whom: FeelFoes) => { foes = whom; numbers.clear(); app.ask('testing', { meet: whom }); mark(); if (small) box.hidden = true; };
@@ -83,7 +85,7 @@ export function feelPage(app: App) {
   box.append(row('Ready to try', ...READY.map(r => pressed(button(r.name, () => { joint = JOINT_IDS.find(j => r.feel.joints[j]) ?? joint; wear(r.feel); }), () => textOf(r.feel) === textOf(feel)))).part);
   const picks = <K extends 'weapon' | 'offhand' | 'pendant' | 'boots'>(key: K, title: string, all: readonly Feel[K][]) => {
     const { part, head } = row(title, ...all.map(item => {
-      const name = item ? ITEMS[item].name : 'None', b = button(item ? picture(item, false, true) : '<i>–</i>', () => wear({ ...feel, [key]: item }));
+      const name = item ? ITEMS[item].name : 'None', b = button(item ? picture(item, false, true) : '<i>–</i>', () => wear({ ...wish, [key]: item }));
       b.title = name; b.setAttribute('aria-label', name); b.className = 'pick';
       return pressed(b, () => feel[key] === item);
     }));
@@ -91,13 +93,21 @@ export function feelPage(app: App) {
     box.append(part);
   };
 
+  // The bag does the same as these buttons. A main hand and boots are always on, so a click on their slot does nothing.
+  onQuickGear(what => {
+    if ('off' in what) { if (what.off === 'offhand' || what.off === 'pendant') wear({ ...wish, [what.off]: null }); return true; }
+    const to = feelOf({ ...wish, [itemInfo(what.item).wear!]: what.item });
+    if (to) wear(to);
+    return to !== null;
+  });
+
   const chips = JOINT_IDS.map(j => { const b = button('', () => { joint = j; mark(); }); b.className = 'joint'; marks.push(() => { const patch = feel.joints[j]; b.innerHTML = `<span>${BETWEEN[j]}</span>${patch ? picture(patch, false, true) : '<i>–</i>'}`; }); return pressed(b, () => joint === j); });
   box.append(row('Patches: what sets off what', ...chips).part);
   const patches = row('', ...[null, ...PATCHES].map(patch => {
     const name = patch ? ITEMS[patch].name : 'None', b = button(patch ? picture(patch, false, true) : '<i>–</i>', () => {
       // There is only one Buckle, so it moves over.
-      const joints = Object.fromEntries(Object.entries(feel.joints).filter(([j, p]) => j !== joint && !(patch === 'buckle' && p === 'buckle')));
-      wear({ ...feel, joints: patch ? { ...joints, [joint]: patch } : joints }, joint);
+      const joints = Object.fromEntries(Object.entries(wish.joints).filter(([j, p]) => j !== joint && !(patch === 'buckle' && p === 'buckle')));
+      wear({ ...wish, joints: patch ? { ...joints, [joint]: patch } : joints }, joint);
     });
     b.title = name; b.setAttribute('aria-label', name); b.className = 'pick';
     // By itself in this place, so that it says whether it can do anything there at all.
@@ -170,8 +180,12 @@ export function feelPage(app: App) {
     if (feature === 'between') {
       const m = news as BetweenNews;
       if ('lit' in m) strip.classList.toggle('charged', m.lit.includes('weapon'));
-      else if ('moment' in m) for (const j of JOINT_IDS) if (JOINTS[j].from === m.moment.back && JOINTS[j].to === m.moment.front && feel.joints[j] === m.moment.item) fire(j);
-    } else if (feature === 'buckle' && (news as BuckleNews).by === app.game.you) for (const j of JOINT_IDS) if (feel.joints[j] === 'buckle') fire(j);
+      else if ('moment' in m) {
+        const { back, front, item } = m.moment;
+        // A Buckle works both ways.
+        for (const j of JOINT_IDS) { const { from, to } = JOINTS[j]; if (feel.joints[j] === item && ((from === back && to === front) || (item === 'buckle' && from === front && to === back))) fire(j); }
+      }
+    }
   });
   const numbers = hitNumbers(app, much => { sum += much; last = performance.now(); const pip = pips[move]; if (pip) again(pip, 'hits'); if (total) total.textContent = `Damage of ${move === pips.length - 1 ? 'a whole combo' : 'this combo'}: ${whole(sum)}`; });
 

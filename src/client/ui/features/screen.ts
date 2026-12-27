@@ -67,6 +67,8 @@ export interface Screen {
   frame?(now: number, elapsedMs: number): void;
   /** A key was pressed. Return true if you used it. The letters W, A, S, D and E are taken. */
   key?(code: string): boolean;
+  /** E was pressed, and nothing here offers anything. */
+  spare?(): void;
   /** What E would do here right now. The closest offer or thing wins. */
   offer?(): Offer | null;
   /** Return true to keep the person from walking, such as while they are knocked out. */

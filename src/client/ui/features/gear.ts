@@ -1,7 +1,7 @@
 // The slots for what you wear, beside the pockets of the bag and left of the bar. bag.ts puts them there and hears the presses.
 // And a small sign for the first boots and the Wartlock's pendant.
 import type { GearNews } from '../../../rules/features/gear';
-import { bestTool, heldIn, itemInfo, ITEMS, slotsOf, TOOL_SLOTS, WEAR, type Items, type ToolSlot, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
+import { bestTool, heldIn, itemInfo, ITEMS, slotsOf, takesBoth, TOOL_SLOTS, WEAR, type Items, type ToolSlot, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
 import { SLOT_ICONS } from '../kinds';
 import { slotSigns } from '../slot-waits';
 import { picture } from '../pictures';
@@ -20,26 +20,27 @@ export const slotFor = (item: ItemId): WearSlot | undefined => itemInfo(item).we
  * abilities: with what each slot's ability is up to, for the slots beside the bar. Without a weapon that is your fist. */
 export function gearSlots(worn: Worn, picked: ItemId | null, press = 'Press to take it off', withGear = false, abilities = false): string {
   return `<div class="gear" role="group" aria-label="What you wear">${slotsOf(withGear).map(slot => {
-    // A weapon for both hands is in both slots.
-    const item = heldIn(worn, slot), lit = picked !== null && slotFor(picked) === slot, fist = abilities && slot === 'weapon' && !item;
-    return `<div><button type="button" class="slot ${lit ? 'open-to' : ''} ${item || fist ? '' : 'bare'}" data-at="wear-${slot}" data-wear="${slot}" ${item || fist ? `data-tip="${item ?? 'fists'}"` : ''} aria-label="${WEAR[slot]}: ${item ? `${ITEMS[item].name}. ${press}` : fist ? `Fists. ${press}` : 'empty'}">${item ? picture(item, false, true) : fist ? FIST : ICONS[slot]}${abilities ? slotSigns(slot, !item && !fist) : ''}</button><span>${WEAR[slot]}</span></div>`;
+    // A weapon for both hands takes the off-hand's slot too, which shows that and nothing of its own.
+    const item = heldIn(worn, slot), taken = item !== null && !worn[slot], lit = picked !== null && slotFor(picked) === slot, fist = abilities && slot === 'weapon' && !item;
+    return `<div><button type="button" class="slot ${lit ? 'open-to' : ''} ${item || fist ? '' : 'bare'} ${taken ? 'taken' : ''}" data-at="wear-${slot}" data-wear="${slot}" ${item || fist ? `data-tip="${taken ? `both-${item}` : item ?? 'fists'}"` : ''} aria-label="${WEAR[slot]}: ${taken ? `taken, because your ${ITEMS[item].name} needs both hands` : item ? `${ITEMS[item].name}. ${press}` : fist ? `Fists. ${press}` : 'empty'}">${item ? picture(item, false, true) : fist ? FIST : ICONS[slot]}${abilities ? slotSigns(slot, !item && !fist) : ''}</button><span>${WEAR[slot]}</span></div>`;
   }).join('')}</div>`;
 }
 
+for (const [id, { name }] of Object.entries(ITEMS)) if (takesBoth(id as ItemId)) MORE_TIPS.set(`both-${id}`, () => `<div class="tip-text"><h2>Off-hand</h2><p>Your ${name} needs both hands, so nothing else fits here. Its special move uses this slot.</p></div>`);
 const TOOL_ICONS: Record<ToolSlot, string> = {
   axe: line('<path d="M13 43 31 11"/><path d="M25 8c8-4 16 0 18 11-7-3-13-2-18 2Z"/>'),
   pick: line('<path d="M24 11v33"/><path d="M5 20c9-12 29-12 38 0"/>'),
   pail: line('<path d="M9 19h30l-4 24H13Z"/><path d="M10 19c2-17 26-17 28 0"/>'),
+  wand: line('<path d="M10 42 29 21"/><path d="m34 5 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/>'),
 };
-const TOOL_NAMES: Record<ToolSlot, string> = { axe: 'Axe', pick: 'Pickaxe', pail: 'Pail' }, NO_TOOL: Record<ToolSlot, string> = { axe: 'Craft one at a workbench, and you can cut trees.', pick: 'Craft one at a workbench, and you can break rocks.', pail: 'Craft one at a workbench, and you can water plants.' };
+const TOOL_NAMES: Record<ToolSlot, string> = { axe: 'Axe', pick: 'Pickaxe', pail: 'Pail', wand: 'Builder’s Wand' }, NO_TOOL: Record<ToolSlot, string> = { axe: 'Craft one at a workbench, and you can cut trees.', pick: 'Craft one at a workbench, and you can break rocks.', pail: 'Craft one at a workbench, and you can water plants.', wand: 'Craft one at a workbench, and you can build walls, floors and chests.' };
 for (const slot of TOOL_SLOTS) MORE_TIPS.set(`no-${slot}`, () => `<div class="tip-text"><h2>${TOOL_NAMES[slot]}</h2><p>${NO_TOOL[slot]}</p></div>`);
-/** How many small slots there are. Those without a tool yet are for later ones. */
-const TOOL_PLACES = 4;
-/** The small slots for tools, left of what you wear. Each shows the best one you have, and there is nothing to choose. */
-export const toolSlots = (bag: Readonly<Items>): string => `<div class="kit" role="group" aria-label="Your tools">${TOOL_SLOTS.map(slot => {
+/** The small slots for tools, left of what you wear. Each shows the best one you have. They work by themselves, only the wand is taken in hand: `building` says that it is, and `call` is a sign over it. */
+export const toolSlots = (bag: Readonly<Items>, building: boolean, call: string): string => `<div class="kit" role="group" aria-label="Your tools">${TOOL_SLOTS.map(slot => {
   const item = bestTool(bag, slot);
-  return `<button type="button" class="slot ${item ? '' : 'bare'}" data-at="tool-${slot}" data-tool="${slot}" data-tip="${item ?? `no-${slot}`}" aria-label="${TOOL_NAMES[slot]}: ${item ? ITEMS[item].name : 'none yet'}">${item ? picture(item) : TOOL_ICONS[slot]}</button>`;
-}).join('')}${'<i class="slot bare"></i>'.repeat(TOOL_PLACES - TOOL_SLOTS.length)}</div>`;
+  const wand = item !== null && slot === 'wand';
+  return `<button type="button" class="slot ${item ? '' : 'bare'} ${wand && building ? 'on' : ''} ${wand && call ? 'calls' : ''}" ${wand ? `aria-pressed="${building}"` : ''} data-at="tool-${slot}" data-tool="${slot}" ${wand && building ? '' : `data-tip="${item ?? `no-${slot}`}"`} aria-label="${TOOL_NAMES[slot]}: ${item ? ITEMS[item].name : 'none yet'}">${item ? picture(item) : TOOL_ICONS[slot]}${wand ? `<kbd>B</kbd>${call}` : ''}</button>`;
+}).join('')}</div>`;
 
 /** Milliseconds: how long the sign waits, because the workbench and the cards of the recipes that came with it go first, one after the other, and how long it stays. */
 const WAITS = 1700, AFTER_CARD = 900, STAYS = 5000;

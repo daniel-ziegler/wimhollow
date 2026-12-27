@@ -108,9 +108,9 @@ describe('crafting', () => {
     ada.say({ t: 'ask', feature: 'bag', ask: { hand: null, at: null } }); room.step();
     expect([packed().fresh, packed().bar.filter(item => item === 'stone').length, ada.bag().stone]).toEqual([null, 2, 30]);
     // What they crafted stays there, and neither gear nor a tool takes its place.
-    for (const learn of ['planter', 'axe_stone', 'thorn_sword'] as const) { ada.tool({ learn }); ada.give(needsFor(learn, 1)); }
-    ada.walkToBench(); ada.craft('planter', 1); ada.craft('axe_stone', 1); ada.craft('thorn_sword', 1); wait(FOUND_MS + 1);
-    expect([packed().fresh, ada.bag().axe_stone, ada.bag().thorn_sword, packed().bar.some(item => item === 'axe_stone' || item === 'thorn_sword')]).toEqual(['planter', 1, 1, false]);
+    for (const learn of ['planter', 'axe_stone', 'builders_wand', 'thorn_sword'] as const) { ada.tool({ learn }); ada.give(needsFor(learn, 1)); }
+    ada.walkToBench(); ada.craft('planter', 1); ada.craft('axe_stone', 1); ada.craft('builders_wand', 1); ada.craft('thorn_sword', 1); wait(FOUND_MS + 1);
+    expect([packed().fresh, ada.bag().axe_stone, ada.bag().builders_wand, ada.bag().thorn_sword, packed().bar.some(item => item === 'axe_stone' || item === 'builders_wand' || item === 'thorn_sword')]).toEqual(['planter', 1, 1, 1, false]);
   });
   // Those of the world with gear are only known there. It takes a while to make, so one is there for all of them.
   it.each(['prototype', 'gear'] as const)('makes three of anything at once, and leaves what is over (%s)', name => {

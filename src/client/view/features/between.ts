@@ -12,7 +12,7 @@ import { FACING } from './combat';
 import type { FeatureView, Scene } from './scene';
 
 /** From the bright middle to the edge, as the patches themselves look. */
-const COLORS: { readonly [I in ItemId]?: readonly string[] } = { firefly: ['#fffff0', '#dcff78', '#b4e04a', '#8fbf2e'], queen_bee: ['#fff7c3', '#ffc93d', '#f2a531', '#d98a1c'], balm_leaf: ['#f3ffd8', '#8fe07a', '#5fc77a', '#3f9c52'] };
+const COLORS: { readonly [I in ItemId]?: readonly string[] } = { firefly: ['#fffff0', '#dcff78', '#b4e04a', '#8fbf2e'], queen_bee: ['#fff7c3', '#ffc93d', '#f2a531', '#d98a1c'], balm_leaf: ['#f3ffd8', '#8fe07a', '#5fc77a', '#3f9c52'], buckle: ['#f4fffc', '#a6f3e8', '#3dbcc4', '#17697c'] };
 const PLAIN = COLORS.firefly!;
 /** In milliseconds: how long a light is on its way, how many it leaves behind itself, and how long a blow still counts after the server says that the strength is used up, because it shows a moment later. */
 const FLIES = 300, TAIL = 6, GRACE = 380;
@@ -60,7 +60,7 @@ function live(game: Game): Scene {
       }
       if (!('moment' in m)) return;
       const { back, front, item } = m.moment, start = place(back, new THREE.Vector3());
-      if (front === 'weapon') gave = item;
+      if (front === 'weapon' && item !== 'buckle') gave = item;
       if (start) lights.push({ from: back, to: front, at: now, start, colors: colorsOf(item), left: 0 });
     },
     frame(now, elapsed) {
