@@ -35,8 +35,8 @@ function shore(land: Land, from: number, to: number, salt: number): Spot[] {
   }
   return spots;
 }
-/** How many reeds grow around a pond at least, by how many tiles of water it has. Tobias wants them easy to find by any pond. Smaller than SMALLEST is a puddle. */
-const reedsAround = (tiles: number) => (tiles < 15 ? 2 : tiles < 60 ? 3 : tiles < 150 ? 4 : 5), SMALLEST = 6;
+/** How many reeds grow around a pond, by how many tiles of water it has and a throw of the dice from 0 to 1, which stays the same for each pond. Never more than two, as Tobias wants it. Smaller than SMALLEST is a puddle. */
+const reedsAround = (tiles: number, dice: number) => (tiles < 15 ? (dice < 0.5 ? 0 : 1) : tiles < 60 ? (dice < 0.2 ? 0 : dice < 0.8 ? 1 : 2) : dice < 0.5 ? 1 : 2), SMALLEST = 6;
 /** Every pond, as the tiles of its water by their place in the map's list. The sea isn't one, nor is the brook, which runs into it. */
 function pondsOn({ map: { tiles, size } }: Land): number[][] {
   const seen = new Set<number>(), ponds: number[][] = [];
@@ -56,7 +56,7 @@ function pondsOn({ map: { tiles, size } }: Land): number[][] {
 }
 /** Nothing grows where canoes slide onto the sand. */
 const offTheLanding = ({ map }: Land) => { const landing = map.wild?.river?.ride?.landing ?? []; return (s: Spot) => landing.every(([x, z]) => far(s, { x, z }) > 4); };
-/** The reeds that are there, and what each pond still lacks, as far from each other as its shore allows. In the Hollow too. */
+/** The reeds along the brook, and those of each pond, as far from each other as its shore allows. In the Hollow too. */
 function reedsAtPonds(land: Land, closed: Closed, hides: Hides, there: readonly Spot[]): Spot[] {
   const { wild, size } = land.map, covered = vineCovers(land), free = open(land, closed, () => false);
   if (!wild) return [...there];
@@ -64,16 +64,18 @@ function reedsAtPonds(land: Land, closed: Closed, hides: Hides, there: readonly 
   const around = [-2, -1, 0, 1, 2], arrival = arrivalOn(land.map);
   // Where trees stand close around a pond, a step further from the water, and at last under a treetop, which opens for whoever walks there.
   const ways = [{ reach: 1.1, hidden: false }, { reach: 1.8, hidden: false }, { reach: 1.8, hidden: true }];
-  const all = new Set(there);
-  // The small ones first, so that a reed between two ponds counts for both.
-  for (const pond of pondsOn(land).sort((a, b) => a.length - b.length)) {
-    const beside = new Set(pond.flatMap(at => around.flatMap(dz => around.map(dx => at + dz * size + dx)))), most = reedsAround(pond.length);
-    const reeds = [...all].filter(s => beside.has(Math.floor(s.z) * size + Math.floor(s.x)));
+  const ponds = pondsOn(land).sort((a, b) => a.length - b.length).map(pond => ({ pond, beside: new Set(pond.flatMap(at => around.flatMap(dz => around.map(dx => at + dz * size + dx)))) }));
+  const tile = (s: Spot) => Math.floor(s.z) * size + Math.floor(s.x), all = new Set(there.filter(s => !ponds.some(({ beside }) => beside.has(tile(s)))));
+  // The small ones first. A reed between two ponds counts for both, and none is added beside a pond that has its number.
+  const done = new Set<number>();
+  for (const { pond, beside } of ponds) {
+    const [first] = pond, by = { x: first! % size, z: Math.floor(first! / size) }, most = reedsAround(pond.length, chance(by.x, by.z, 317));
+    const reeds = [...all].filter(s => beside.has(tile(s)));
     // Nine tries on each tile, because the shore of a small pond has few good places.
     const spots = [...beside].flatMap(at => Array.from({ length: 9 }, (_, i) => { const x = at % size, z = Math.floor(at / size); return { x: x + (i % 3 + chance(x, z, 281 + i)) / 3, z: z + (Math.floor(i / 3) + chance(x, z, 291 + i)) / 3 }; }))
-      .filter(s => wild.shore(s.x, s.z) > 0.35 && wild.path(s.x, s.z) > 1.2 && far(s, arrival) > 5);
+      .filter(s => wild.shore(s.x, s.z) > 0.35 && wild.path(s.x, s.z) > 1.2 && far(s, arrival) > 5 && !done.has(tile(s)));
     // Only what stands close by can hide a spot here, and each spot is looked at once, because looking takes long.
-    const [first] = pond, by = { x: first! % size, z: Math.floor(first! / size) }, wide = Math.max(...pond.map(at => Math.hypot(at % size - by.x, Math.floor(at / size) - by.z))) + 16;
+    const wide = Math.max(...pond.map(at => Math.hypot(at % size - by.x, Math.floor(at / size) - by.z))) + 16;
     const trees = land.map.scenery.filter(s => far(s, by) < wide), sight = new Map<Spot, boolean>();
     const inSight = (s: Spot) => { let is = sight.get(s); if (is === undefined) sight.set(s, is = !covered(s) && !trees.some(t => far(t, s) < 12 && hides(t, s.x, s.z))); return is; };
     for (const { reach, hidden } of ways) {
@@ -82,6 +84,7 @@ function reedsAtPonds(land: Land, closed: Closed, hides: Hides, there: readonly 
       for (let apart = 12; apart > 1.4 && reeds.length < most; apart *= 0.8) reeds.push(...spread(near, most - reeds.length, apart, 289, s => reeds.every(r => far(r, s) >= apart) && (hidden || inSight(s)) && free(s)));
     }
     for (const reed of reeds) all.add(reed);
+    for (const at of beside) done.add(at);
   }
   return [...all];
 }
