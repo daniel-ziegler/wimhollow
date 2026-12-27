@@ -161,7 +161,8 @@ export class Adventuring implements App {
     // Something optional has its button only now and then.
     const shows = use?.loose && this.taken ? null : use?.optional && at ? hint(use.name, elapsed) : 'show';
     button.classList.toggle('fade', shows === 'fade');
-    this.pin(button, offer?.sign || !shows ? null : at);
+    const hidden = !offer && target && this.scenes.some(([, { hides }]) => hides === target.id);
+    this.pin(button, offer?.sign || hidden || !shows ? null : at);
   }
   /** The closest thing that can be used right now. */
   private nearest(from: { x: number; z: number }, reach: number): Thing | null {
