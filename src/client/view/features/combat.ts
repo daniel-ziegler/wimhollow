@@ -23,7 +23,7 @@ import { aboveYou } from '../mountain/ground';
 import type { ForestView } from '../forest/forest';
 import { footingAt } from '../forest/soil';
 import { CARRY, onBlade, tipOf } from '../people';
-import { flashesOf, fuse } from '../fused';
+import { fuse } from '../fused';
 import { calmer, heldOf, PARTS, type Body } from '../moves/body';
 import { springAt } from '../moves/springs';
 import { RELEASE, stormDance, trailOf, WOUND } from '../moves/storm-dance';
@@ -35,8 +35,9 @@ import { coresOf } from './cores';
 import { LATER } from './dash';
 import { FIGURES, type Figure } from './figures';
 import { HealthBar } from './health-bar';
-import { HIT_LOOKS, hitLook, HitMarks } from './hit-looks';
-import { acrossOf, drivenBy, Gashes, throwOff } from './hit-marks';
+import { HIT_LOOKS, hitLook, hitsOf } from './hit-looks';
+import { drivenBy, Gashes, throwOff } from './hit-marks';
+import { acrossOf } from './made-of';
 import type { FeatureView, Scene } from './scene';
 import { Stir } from './stir';
 import { tuneSpin, tuneSwings, type TrailLook } from './swing-knobs';
@@ -139,8 +140,8 @@ class Foe {
   /** Holds the figure, and leans with the blow that hit it. */
   private readonly leans = new THREE.Group();
   private readonly tilt = { x: 0, z: 0, flat: 0 }; private readonly speed = { x: 0, z: 0, flat: 0 };
-  /** How a look of hits presses it together: which way, how far, and until when it is white. */
-  private readonly squeeze = { way: 0, much: 0, at: -1e9, white: -1e9 };
+  /** How a look of hits presses it together: which way, how far, and since when. */
+  private readonly squeeze = { way: 0, much: 0, at: -1e9 };
   private readonly figure: Figure; private readonly lane; private readonly marks;
   constructor(kind: SeenImp['kind'], private readonly game: Game) {
     this.figure = FIGURES[kind].make(); fuse(this.figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind);
@@ -157,8 +158,8 @@ class Foe {
     const most = LEAN.push * 1.1, fast = Math.hypot(this.speed.x, this.speed.z);
     if (fast > most) { this.speed.x *= most / fast; this.speed.z *= most / fast; }
   }
-  /** much: how far, from 0 to about 0.6. Big ones give way less. white: for how many milliseconds. */
-  squeezed(imp: SeenImp, way: number, much: number, white: number, now: number) { Object.assign(this.squeeze, { way, much: Math.min(0.5, much * Math.min(1, 1.45 / FIGURES[imp.kind].tall)), at: now, white: now + white }); }
+  /** much: how far, from 0 to about 0.6. Big ones give way less. */
+  squeezed(imp: SeenImp, way: number, much: number, now: number) { Object.assign(this.squeeze, { way, much: Math.min(0.5, much * Math.min(1, 1.45 / FIGURES[imp.kind].tall)), at: now }); }
   private lean(imp: SeenImp, now: number, seconds: number) {
     const { tilt, speed, squeeze } = this, { matrix } = this.leans, since = (now - squeeze.at) / 1000;
     for (let left = Math.min(seconds, 0.1); left > 1e-6; left -= 0.008) for (const k of ['x', 'z', 'flat'] as const) { const step = Math.min(left, 0.008); speed[k] -= (tilt[k] * LEAN.stiff + speed[k] * LEAN.slows) * step; tilt[k] += speed[k] * step; }
@@ -176,7 +177,6 @@ class Foe {
   frame(imp: SeenImp, now: number, seconds: number) {
     this.lean(imp, now, seconds);
     if (this.sting) this.sting.pose(imp, now, seconds, elementsOf(this.game).ails.get(imp.id)); else this.figure.pose(imp, now, seconds);
-    if (now < this.squeeze.white) for (const f of flashesOf(this.figure.group)) { f.color.set(0xffffff); f.opacity = 1; f.visible = true; }
     // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
     if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);
     else if (!this.figure.steps) this.figure.group.position.y += footingAt(this.game.land.map, imp.x, imp.z); // long legs find the ground by themselves
@@ -688,7 +688,7 @@ class CombatScene implements Scene {
   private readonly bits = new Bits();
   private readonly sparks = new BlowSparks();
   private readonly gashes = new Gashes();
-  private readonly marks = new HitMarks(this.sparks);
+  private readonly marks;
   private readonly stir: Stir;
   private readonly stars = [star(), star(), star()].map(mesh => ({ mesh, at: -1e9, size: 1 }));
   private nextStar = 0;
@@ -704,7 +704,7 @@ class CombatScene implements Scene {
 
   constructor(private readonly game: Game) {
     coresOf(game).foe = id => this.foes.get(id)?.core ?? null;
-    this.fight = fightOf(game);
+    this.fight = fightOf(game); this.marks = hitsOf(game);
     this.stir = new Stir(game, this.fight, this.bits, this.sparks, (dir, tiles, now) => this.kicks(dir, tiles, now));
     this.bits.mesh.onBeforeRender = (_renderer, _scene, camera) => { FACING.copy(camera.quaternion); };
     this.wave.mesh.renderOrder = 3;
@@ -732,7 +732,7 @@ class CombatScene implements Scene {
     for (const h of fight.happened) this.happen(h, now);
     const since = now - this.kick.at, push = since < 400 ? 1.6 * smooth(clamp(since / 60)) * Math.exp(-since / 70) : 0; // it sets off softly and only comes back, or it would tremble
     this.nudge.x = this.kick.x * push; this.nudge.z = this.kick.z * push;
-    this.stir.frame(now); this.bits.frame(seconds * fight.tempo); this.sparks.frame(seconds * fight.tempo); this.gashes.frame(now); this.marks.frame(now, id => fight.imps.get(id));
+    this.stir.frame(now); this.bits.frame(seconds * fight.tempo); this.sparks.frame(seconds * fight.tempo); this.gashes.frame(now); this.marks.frame(seconds * fight.tempo, seconds, id => fight.imps.get(id));
     const wave = (now - this.wave.at) / 260;
     this.wave.mesh.visible = wave < 1;
     this.wave.mesh.scale.setScalar((0.35 + 0.85 * out3(clamp(wave))) * this.wave.size); this.wave.mesh.material.opacity = 0.85 * (1 - clamp(wave)) ** 1.5;
@@ -892,15 +892,15 @@ class CombatScene implements Scene {
     s.at = now; s.size = size; s.mesh.position.set(x, y, z); s.mesh.quaternion.copy(FACING); s.mesh.rotateZ(Math.random() * 6);
   }
 
-  /** A hit in one of the other looks. Lightning has a zap of its own on whoever it hits, and arrows and knives stick in them. The waves of a wand come from afar too, but only while it swings. */
+  /** What the item does, in one of the other looks. What comes from afar is an arrow, or the wave of a wand while it swings. Fireballs and what else is thrown have effects of their own. */
   private struck(h: Extract<Happening, { t: 'hit' | 'beaten' }>, move: number, across: ReturnType<typeof acrossOf>, hard: number, now: number) {
-    const element = elementsOf(this.game).edges.get(h.by), imp = this.fight.imps.get(h.imp), l = HIT_LOOKS[hitLook.now];
-    if ((h.far && !(kinOf(h.weapon) === 'bloom_staff' && this.fight.swings.has(h.by))) || element === 'lightning' || kinOf(h.weapon) === 'willow_bow') return;
+    const element = elementsOf(this.game).edges.get(h.by), imp = this.fight.imps.get(h.imp), l = HIT_LOOKS[hitLook.now], kin = kinOf(h.weapon);
+    if (h.far && kin !== 'willow_bow' && !(kin === 'bloom_staff' && this.fight.swings.has(h.by))) return;
     const { wide, tall } = FIGURES[h.kind], { happened } = this.fight, among = happened.filter(o => o.t === 'hit' && o.by === h.by).length;
     // The tip of a spear hits harder than the rest of it.
     if (happened.some(o => o.t === 'tip' && o.by === h.by)) hard *= 1.5;
-    this.marks.show({ id: h.imp, x: h.x, z: h.z, dir: h.dir, weapon: h.weapon, move, across, hard, element, wide, tall: (imp && FIGURES[h.kind].tallNow?.(imp)) ?? tall, among }, FACING, now);
-    if (imp) this.foes.get(h.imp)?.squeezed(imp, drivenBy(h.dir, across), l.squeeze * Math.sqrt(hard) * (across === null ? 0.5 : 1), l.white, now);
+    this.marks.show({ id: h.imp, by: h.by, x: h.x, z: h.z, dir: h.dir, weapon: h.weapon, move, across, hard, element, wide, tall: (imp && FIGURES[h.kind].tallNow?.(imp)) ?? tall, among, from: h.far ? undefined : this.game.people.get(h.by)?.shown }, FACING);
+    if (imp) this.foes.get(h.imp)?.squeezed(imp, drivenBy(h.dir, across), l.squeeze * Math.sqrt(hard) * (across === null ? 0.5 : 1), now);
   }
 
   private happen(h: (typeof this.fight.happened)[number], now: number) {
@@ -910,7 +910,7 @@ class CombatScene implements Scene {
         const calm = elementsOf(this.game).calm(h.by), move = this.fight.swings.get(h.by)?.move ?? 0, across = h.far ? 0 : acrossOf(h.weapon, move), heavy = across === null, strong = h.by === this.game.you && !h.far && this.fight.lent === 'stronger' ? 1.3 : 1, hard = (h.far && kinOf(h.weapon) !== 'bloom_staff' ? 1 : Math.min(1.7, waysOf(h.weapon)?.[move]?.oomph ?? 1)) * strong;
         // The picture goes along with the blow, also to the side.
         if (h.by === this.game.you && !h.far) this.kicks(h.dir + (across ?? 0) * 0.6, (heavy ? 0.14 : 0.11) * hard, now);
-        throwOff(bits, h, move, calm && !h.far);
+        throwOff(bits, h, move, calm && !h.far && hitLook.now === 'star');
         if (hitLook.now !== 'star') { this.struck(h, move, across, hard, now); break; }
         // What the element does shows by itself, and a star over it would be too much. A fireball brings its own sparks.
         if (calm || h.far || kinOf(h.weapon) === 'willow_bow') break;
@@ -973,7 +973,7 @@ class CombatScene implements Scene {
         if (h.does === 'pierce') {
           if (h.n < 4) {
             this.star(h.x - Math.sin(h.dir) * 0.2, 0.62, h.z - Math.cos(h.dir) * 0.2, 0.5, now, true);
-            this.marks.show({ id: 0, x: h.x, z: h.z, dir: h.dir, weapon: 'edelweiss_spear', move: 0, across: 0, hard: 1, element: undefined, wide: 0.4, tall: 1.3, among: 1 }, FACING, now);
+            this.marks.show({ id: 0, x: h.x, z: h.z, dir: h.dir, weapon: 'ramhorn_bow', by: h.by, move: 0, across: 0, hard: 1, element: elementsOf(this.game).edges.get(h.by), wide: 0.4, tall: 1.3, among: 1 }, FACING);
           }
           bits.throw('dust', 2, h.x, h.z, h.dir, 0.35, 5, [CREAM]);
         } else if (h.does === 'stick') { bits.throw('dust', 3, h.x, h.z, back, 0.7, 1.8, DUST); bits.throw('petal', 1, h.x, h.z, back, 0.7, 2, FRESH); this.stir.arrow(h.by, h, h.dir, now); }

@@ -53,11 +53,11 @@ function readLooks(text: string | null) {
   }
 }
 
-/** "cut,size.1.2": which look hits have, and what was moved in it. The page begins with the one that Claude would take. */
+/** "edge,size.1.2": which look hits have, and what was moved in it. The page begins with the one that Claude would take. */
 const hitText = () => [hitLook.now, ...hitKnobs().filter(k => Math.abs(k.get() - k.was) > 1e-6).map(k => `${k.key}.${Number(k.get().toFixed(3))}`)].join(',');
 function readHit(text: string | null) {
   const [look, ...moved] = (text ?? '').split(',');
-  hitLook.now = look && Object.hasOwn(HIT_LOOKS, look) ? look as HitLook : 'cut';
+  hitLook.now = look && Object.hasOwn(HIT_LOOKS, look) ? look as HitLook : 'splinters';
   for (const one of moved) { const [key, ...rest] = one.split('.'), value = Number(rest.join('.')), knob = hitKnobs().find(k => k.key === key); if (knob && rest.length && Number.isFinite(value)) knob.set(Math.min(knob.max, Math.max(knob.min, value))); }
 }
 
@@ -187,7 +187,7 @@ export function feelPage(app: App) {
   const how = document.createElement('p'); marks.push(() => { const text = HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
   picks('offhand', 'Off-hand', CHOICES.offhand); picks('pendant', 'Pendant on your weapon', CHOICES.pendant); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'cut' ? '' : `&hit=${hitText()}`}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0;
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText() }));
   const remember = () => { clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
