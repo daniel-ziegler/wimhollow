@@ -1,4 +1,4 @@
-// What the Wim that goes along with you says on the longer first trail, in a bubble over it, and talking to it: a click or tap on it, or E while you stand still.
+// The Wim that goes along with you is quiet until you talk to it, and shows a sign over it while it has something new. What it says on the longer first trail, in a bubble over it, and talking to it: a click or tap on it, or E while you stand still.
 import type { WimSays } from '../../../rules/features/wim';
 import { companionOf } from '../../companion';
 import { fightOf } from '../../fight';
@@ -12,6 +12,8 @@ import { fillBubble, overWim } from './wim-bubble';
 const REACH = 6, ON_IT = 0.75, ANGRY = 5;
 /** The tip of the bubble over the spark and over the large Wim. */
 const OVER = { small: 0.5, big: 1.4 } as const;
+/** How far over it the sign is that it wants to chat. While the button that says Talk is there, the sign moves above it. */
+const SIGN = 0.5;
 /** It says that E talks to it once you stood still for this long, in milliseconds. E does so while you walk too, where it does nothing else (`spare`). */
 const STILL = 500;
 /** A thing that E could use is always closer than this. */
@@ -25,7 +27,10 @@ export function companion(app: App): Screen {
   bubble.id = 'companion-says'; bubble.className = 'wim-says'; bubble.hidden = true;
   bubble.setAttribute('role', 'status');
   bubble.addEventListener('click', () => mine.skip());
-  document.getElementById('hud')!.append(bubble);
+  // The sign that it wants to chat. Swap it for another one here and in wim.css.
+  const sign = document.createElement('div');
+  sign.className = 'wim-wants'; sign.hidden = true; sign.setAttribute('role', 'img'); sign.setAttribute('aria-label', 'Wim has something to say'); sign.innerHTML = '<i></i><i></i><i></i>';
+  document.getElementById('hud')!.append(bubble, sign);
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
   const having = () => JSON.stringify([game.bag, [...game.recipes]]);
   const ask = () => { had = having(); app.ask('wim', { talk: true }); };
@@ -33,8 +38,8 @@ export function companion(app: App): Screen {
   const onTrail = () => mine.leading;
   const talk = () => {
     if (mine.fresh) return;
-    if (!onTrail()) { if (mine.words) mine.skip(); else ask(); return; }
-    if (mine.words?.asked) { mine.skip(); return; }
+    if (!onTrail() && !mine.isAsking) { if (mine.words) mine.skip(); else ask(); return; }
+    if (mine.words) { mine.skip(); return; }
     mine.again(); point();
   };
   /** The goal at the top right lights up too. */
@@ -48,10 +53,13 @@ export function companion(app: App): Screen {
   };
   /** Something covers the screen that has to be read or solved first. */
   const isQuiet = () => { const { classList } = document.body, card = document.getElementById('unlocked'); return classList.contains('at-garden') || classList.contains('reading') || showing.waits || [card, document.getElementById('gift')].some(e => e && !e.hidden) || document.getElementById('waking') !== null || isVictory(); };
+  const away = () => Math.hypot(mine.at.x - game.position.x, mine.at.z - game.position.z);
+  /** Whether E talks to it. It says so at once while it has something new. */
+  const canTalk = () => mine.here && (still > STILL || mine.isAsking) && !isBusy() && !isQuiet() && away() < REACH;
   return {
     welcome() { mine.forget(); },
-    changed() { if (mine.words?.asked && !onTrail() && having() !== had) ask(); },
-    news(news) { mine.say({ ...(news as WimSays), big: true, asked: true }); },
+    changed() { if (mine.words && !onTrail() && having() !== had) ask(); },
+    news(news) { mine.say({ ...(news as WimSays), big: true }); },
     key(code) { if (!mine.words || code !== 'Escape') return false; mine.hush(); return true; },
     frame(now, elapsedMs) {
       const { x, z } = game.position;
@@ -61,9 +69,12 @@ export function companion(app: App): Screen {
       const words = quiet || !mine.here ? null : mine.line, key = words ? JSON.stringify(words) : null;
       if (key !== shown) { shown = key; if (words) fillBubble(bubble, words); else app.pin(bubble, null); }
       if (words) overWim(app, bubble, { x: mine.at.x, y: mine.at.y + (mine.change > 0.7 ? OVER.big : OVER.small), z: mine.at.z });
+      const asks = mine.here && mine.isAsking && !quiet && !isBusy();
+      app.pin(sign, asks ? { x: mine.at.x, y: mine.at.y + SIGN, z: mine.at.z } : null);
+      const { using } = app;
+      sign.classList.toggle('above', using !== null && 'name' in using && using.name === 'Wim');
     },
-    offer: () => (mine.here && still > STILL && !isBusy() && !isQuiet() && Math.hypot(mine.at.x - game.position.x, mine.at.z - game.position.z) < REACH
-      ? { word: 'Talk', name: 'Wim', far: LAST, at: { x: mine.at.x, y: mine.at.y + OVER.small, z: mine.at.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),
+    offer: () => (canTalk() ? { word: 'Talk', name: 'Wim', far: LAST, at: { x: mine.at.x, y: mine.at.y + OVER.small, z: mine.at.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),
     spare() { if (!mine.here || isBusy() || isQuiet() || Math.hypot(mine.at.x - game.position.x, mine.at.z - game.position.z) > REACH) return; talk(); },
     press: click,
     tap: click,
