@@ -83,6 +83,9 @@ function regrow(adventure: Adventure) {
   if (due.some(([id]) => !down.has(id))) adventure.remember(DOWN, [...down]);
 }
 
+/** Only for pages made for trying: trees that are down come back this much sooner, in milliseconds. */
+export function hastenTrees(adventure: Adventure, ms: number) { const { down } = stateOf(adventure); for (const [id, until] of down) down.set(id, until - ms); }
+
 export const chopping: Feature = {
   gear: true,
   open(adventure) {
