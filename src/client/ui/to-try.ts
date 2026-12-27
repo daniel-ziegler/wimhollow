@@ -3,7 +3,7 @@
 import { TRY } from '../address';
 import { FRESH, tryFresh } from '../fresh';
 import { FRESH_CRAFT, tryCraft } from '../fresh-craft';
-import { askAbout, doneTests, keepAnswered } from './answered';
+import { askAbout, doneTests, keepAnswered, takeBack } from './answered';
 import { kept } from './pane';
 
 export const CRAFT = TRY.includes('show=craft');
@@ -59,4 +59,10 @@ export function attempt(f: ToTry) {
 export function keepSaid(f: ToTry, said: string) {
   kept.write(SAID, Object.fromEntries([...Object.entries(words()).filter(([id]) => id !== f.id), [f.id, { round: f.round, words: said.slice(0, 200) }]].slice(-REMEMBERS)));
   keepAnswered(`${f.id} ${f.round}`);
+}
+/** As it was before the last answer, with what had been said then. */
+export function unsay(f: ToTry, before: string) {
+  const rest = Object.entries(words()).filter(([id]) => id !== f.id);
+  kept.write(SAID, Object.fromEntries(before && before !== f.said ? [...rest, [f.id, { round: f.round - 1, words: before }]] : rest));
+  takeBack(`${f.id} ${f.round}`);
 }

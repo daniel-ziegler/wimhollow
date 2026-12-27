@@ -12,6 +12,7 @@ export const answered = (id: string) => doneTests().includes(`${id} 0`);
 /** Calls this whenever something was answered. */
 export const onAnswered = (changed: () => void) => { hearing.add(changed); };
 export function keepAnswered(mark: string) { kept.write(DONE, [...doneTests(), mark].slice(-REMEMBERS)); for (const changed of hearing) changed(); }
+export function takeBack(mark: string) { kept.write(DONE, doneTests().filter(d => d !== mark)); for (const changed of hearing) changed(); }
 
 let open: Entry | null = null, opened = () => {};
 export const openEntry = () => open;
