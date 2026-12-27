@@ -90,7 +90,7 @@ export const crafting: Feature = {
       adventure.remember(START_GONE, true);
     }
     // Whoever opened the first chest before it held a workbench gets theirs now.
-    if (adventure.knows('builders_wand')) adventure.learn('workbench');
+    if (adventure.knows('builders_wand')) { adventure.learn('workbench'); if (!adventure.gear) adventure.learn('storage_chest'); }
   },
   step(adventure) {
     // With gear everyone knows the workbench from the start, and gets theirs along with the first thing to make at it.

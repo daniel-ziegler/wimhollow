@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { ItemId } from '../../rules/items';
 import { seeded } from '../../rules/map';
 import { workbench } from './features/crafting';
+import { chestShape } from './features/storage';
 import { GEAR_GRIPS, GEAR_SHAPES } from './gear-items';
 import { gemFruit, gemSeed } from './gem';
 import { branch, chestKey, glowcaps, thistleTuft } from './gathered';
@@ -87,6 +88,7 @@ export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
   leather_boots: () => ({ solid: leatherBoots() }),
   // The one that stands in the world, small enough to carry.
   workbench: () => { const { solid, glow } = workbench(); return { solid: solid.scale(0.4, 0.4, 0.4), glow: glow.scale(0.4, 0.4, 0.4) }; },
+  storage_chest: () => ({ solid: chestShape().scale(0.55, 0.55, 0.55) }),
   ...GEAR_SHAPES,
 };
 
