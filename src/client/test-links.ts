@@ -12,4 +12,6 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   canoe: 'world=wide&show=canoe',
   patchwork: 'world=wide&show=between',
   offhands: 'world=gear&show=offhands',
+  recipes: 'put=workbench&new=ramhorn_bow,pail&bag=branch*20,stone*20,thistle_tuft*8,reed*10,glow_gem*8,glowcap*5,amber*4,birch_wood*8,bark_curl*2,soft_fur*2,beeswax*3,thorn_sword,dawnsilver*6,moonstone',
+  'recipes-few': 'put=workbench&knows=builders_wand,thorn_sword,leather_boots&new=leather_boots&bag=branch*9,stone*4,thistle_tuft*3,reed*2,glow_gem*3',
 };

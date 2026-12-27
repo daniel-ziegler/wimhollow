@@ -6,6 +6,7 @@ import { FIRST, WITH_NEEDLE } from '../teaches';
 import { isThingKind } from '../things';
 import type { Player } from '../world';
 import { growHealth, heal, healthOf, impsIn, isDown, removeImp, spawnFoe } from './combat';
+import { bag } from './bag';
 import { noFirstBench } from './crafting';
 import { wornBy } from './gear';
 import { grudgesOf } from './grudges';
@@ -56,7 +57,9 @@ export class Situation {
     }
     noFirstBench(adventure, player);
     // Now, so that no scroll with new recipes comes up later.
-    for (const recipe of this.apart ? recipesOf(adventure.gear) : adventure.gear ? [...WITH_NEEDLE, ...FIRST] : []) adventure.learn(recipe);
+    const knows = asked.get('knows');
+    if (knows !== null) { for (const [name] of listOf(knows)) if (isRecipeId(name)) adventure.learn(name); else this.unknown.push(name); }
+    else for (const recipe of this.apart ? recipesOf(adventure.gear) : adventure.gear ? [...WITH_NEEDLE, ...FIRST] : []) adventure.learn(recipe);
     for (const [name] of listOf(asked.get('learn'))) if (isRecipeId(name)) adventure.learn(name); else this.unknown.push(name);
     if (adventure.gear && worn.length) has.needle = 1;
     adventure.give(player, has);
@@ -74,11 +77,14 @@ export class Situation {
 
   /** Once you are there. */
   begin() {
-    const { adventure, player } = this;
+    const { adventure, player } = this, isNew = listOf(this.asked.get('new')).map(([name]) => name);
+    this.unknown.push(...isNew.filter(name => !isRecipeId(name)));
+    // Nothing says "New!" but what the link names.
+    bag.ask!(adventure, player, { old: recipesOf(adventure.gear).filter(id => !isNew.includes(id)) });
     listOf(this.asked.get('put')).flatMap(([name, count]) => Array<string>(Math.min(count, MOST)).fill(name)).forEach((name, i, all) => {
       if (!isThingKind(name)) { this.unknown.push(name); return; }
-      // Around you, from the top of the screen, further out the more there are.
-      const way = Math.PI * 1.25 + (i - (all.length - 1) / 2) * 0.7, far = 2.6 + Math.floor(i / 9) * 1.6, spot = adventure.spotFor(name, player.x + Math.sin(way) * far, player.z + Math.cos(way) * far);
+      // Around you, from the top of the screen, further out the more there are. A single one is close enough to use.
+      const way = Math.PI * 1.25 + (i - (all.length - 1) / 2) * 0.7, far = (all.length > 1 ? 2.6 : 1.7) + Math.floor(i / 9) * 1.6, spot = adventure.spotFor(name, player.x + Math.sin(way) * far, player.z + Math.cos(way) * far);
       if (!spot) return;
       adventure.clearGround(spot.x, spot.z);
       adventure.add(name, spot.x, spot.z, spot.turn === undefined ? {} : { turn: spot.turn });

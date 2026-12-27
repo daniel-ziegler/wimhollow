@@ -16,6 +16,8 @@ What can be asked for, also together. Names are the ids in the code, `*5` is how
 | `foes=imp*5,cub` | These come at once, up the screen from you, and again 2.5 seconds after the last one fell or you did. The ids are in `rules/features/kinds/index.ts`. `foes=wartlock` calls the Wartlock |
 | `put=workbench,storage_chest` | Things that stand around you, from `rules/things.ts` |
 | `learn=canoe` | Recipes. In the meadow you know them all |
+| `knows=workbench,thorn_sword` | Only these recipes and the plain ones, to see a short list |
+| `new=pail` | These recipes still say "New!" |
 | `hearts=5` | That many more hearts |
 | `friends=2` | Helpers that fight beside you |
 | `say=PRESS throws it.` | One line on the screen at the start. PRESS becomes "Right click", or the round button on a phone |
