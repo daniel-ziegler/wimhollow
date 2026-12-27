@@ -8,6 +8,7 @@ import { canFight, impsIn, isDown, removeImp, spawnFoe, standUp } from './combat
 import { grudgesOf } from './grudges';
 import type { Imp } from './imps';
 import { fullHealth, IMP_KIND_IDS, IMP_KINDS, strengthOf, type Kind, type ImpKind } from './kinds';
+import { mistAt } from './mist';
 import { provoke } from './offhands-try';
 
 /** Times in milliseconds, distances in tiles. alive: how many are there at once, the rest of a wave comes as those fall. */
@@ -100,7 +101,10 @@ export class Endless {
     // Straight from its side, or as close to that as there is room.
     for (let i = 0; i < 40; i++) {
       const angle = way + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 0.17, off = ENDLESS.near + adventure.random() * ENDLESS.wide;
-      const foe = spawnFoe(adventure, kind, player.x + Math.sin(angle) * off, player.z + Math.cos(angle) * off);
+      const x = player.x + Math.sin(angle) * off, z = player.z + Math.cos(angle) * off;
+      // Never out of the mist, where whoever goes after them falls asleep.
+      if (mistAt(adventure.land.map, x, z) > 0) continue;
+      const foe = spawnFoe(adventure, kind, x, z);
       if (!foe) continue;
       foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudgesOf(adventure).add(player, foe.id, 1);
       this.foes.set(foe.troupe, foe.hp);
