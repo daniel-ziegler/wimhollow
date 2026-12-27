@@ -28,13 +28,20 @@ await tick(1500);
 const press = text => page.evaluate(t => { const b = [...document.querySelectorAll('.feel-side button')].find(b => (b.title || b.textContent).trim() === t || b.textContent.replace(/\d+$/, '').trim() === t); if (!b) return false; b.click(); return true; }, text);
 const must = async text => { if (!await press(text)) { console.log(`No button "${text}"`); process.exit(1); } };
 const hits = () => page.evaluate(() => window.feelWatch.hits);
-await page.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<style>.feel-side, .feel-tab, .feel-strip, #newer, #hud > :not(canvas) { opacity: 0 !important; }</style>'); });
+await page.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<style>.feel-side, .feel-tab, .feel-strip, #newer, #labels, .labels, #hud > * { opacity: 0 !important; }</style>'); });
 
 const shots = [];
 for (const foe of foes) {
   await must('Clear all'); await tick(300); await must('Stand still'); await must(foe); await tick(2600);
   for (const weapon of weapons) { await must(weapon); for (const material of materials) { await must(material); for (const element of elements) {
     await must(element); await tick(900);
+    // They stand beside the enemy, so that neither hides the other.
+    for (let i = 0; i < 40; i++) {
+      const [me, foe] = await page.evaluate(() => [window.feelWatch.me(), window.feelWatch.foe()]); if (!foe) break;
+      const x = foe.x - 88 - me.x, y = foe.y + 22 - me.y, keys = [...(Math.abs(x) > 9 ? [x > 0 ? 'd' : 'a'] : []), ...(Math.abs(y) > 9 ? [y > 0 ? 's' : 'w'] : [])]; if (!keys.length) break;
+      for (const key of keys) await page.keyboard.down(key); await tick(34); for (const key of keys) await page.keyboard.up(key);
+    }
+    await tick(250);
     const spot = await page.evaluate(() => window.feelWatch.foe()), aim = spot ?? { x: 640, y: 300 };
     await page.mouse.move(aim.x, aim.y); await tick(60);
     const before = await hits(); await page.mouse.down(); let ms = 0;
