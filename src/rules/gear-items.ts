@@ -23,7 +23,7 @@ export const GEAR_ITEMS = {
   glow_lantern: { name: 'Glow Lantern', group: 'weapons', wear: 'offhand' },
   willow_bow: { name: 'Willow Bow', group: 'weapons', wear: 'weapon' },
   spool_quiver: { name: 'Spool Quiver', group: 'weapons', wear: 'offhand' },
-  // Drafts for a damage off-hand, see features/offhand-ideas.ts. They have no recipe.
+  // The off-hands for doing damage, see features/offhand-ideas.ts.
   pincushion: { name: 'Pincushion', group: 'weapons', wear: 'offhand' },
   swallowtail: { name: 'Swallowtail', group: 'weapons', wear: 'offhand' },
   fiddlehead: { name: 'Fiddlehead', group: 'weapons', wear: 'offhand' },
@@ -106,6 +106,9 @@ export const GEAR_RECIPES = {
   greatsword: { makes: 'greatsword', needs: { branch: 6, stone: 6, glow_gem: 4, thistle_tuft: 3 } },
   willow_bow: { makes: 'willow_bow', needs: { branch: 5, reed: 4, thistle_tuft: 2 } },
   spool_quiver: { makes: 'spool_quiver', needs: { branch: 2, reed: 3, soft_fur: 1 } },
+  pincushion: { makes: 'pincushion', needs: { thistle_tuft: 4, soft_fur: 2, amber: 1 } },
+  swallowtail: { makes: 'swallowtail', needs: { stone: 4, whirl_feather: 2, reed: 2 } },
+  fiddlehead: { makes: 'fiddlehead', needs: { reed: 5, moon_moss: 2, glow_gem: 2 } },
   moonsliver: { makes: 'moonsliver', needs: { thorn_sword: 1, iron_nugget: 3 } },
   frostfang: { makes: 'frostfang', needs: { greatsword: 1, iron_nugget: 5 } },
   bellringer: { makes: 'bellringer', needs: { acorn_maul: 1, iron_nugget: 4 } },
