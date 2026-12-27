@@ -57,13 +57,23 @@ export function topple(adventure: Adventure) {
   }
 }
 /** Lays the piles of a place, and makes room around them. */
-function build(adventure: Adventure, place: CairnPlace, middle: Spot) {
-  adventure.add('cairns', middle.x, middle.z, { deal: dealOf(place), place });
-  laySlabs(adventure, middle, 0, place);
+function build(adventure: Adventure, place: CairnPlace, middle: Spot, state: Thing['state'] = { deal: dealOf(place), place }) {
+  adventure.add('cairns', middle.x, middle.z, state);
+  laySlabs(adventure, middle, Number(state.step ?? 0), place);
   for (let across = -4; across <= 4; across++) for (let down = -4; down <= 2; down++) {
     const { x, z } = beside(middle, across, down);
     adventure.clearGround(x, z);
   }
+}
+/** Brings the piles of a place to where this land has them now, just as they are. Where something is built, they wait until it is gone. */
+function move(adventure: Adventure, built: Thing, place: CairnPlace, at: Spot) {
+  const { state } = built, deal = dealOf(place), waits = isBuiltOn(adventure, at, CAIRNS_REACH);
+  for (const slab of adventure.thingsOf('cairn_slab')) if (placeOf(slab) === place) adventure.remove(slab);
+  adventure.remove(built);
+  if (waits) return;
+  clearFinds(adventure, at, CAIRNS_REACH);
+  shrinesAside(adventure, at, CAIRNS_REACH + 2);
+  build(adventure, place, at, state.deal === deal ? state : undefined);
 }
 /** The places that only worlds with gear have. */
 function openMore(adventure: Adventure) {
@@ -78,6 +88,7 @@ function openMore(adventure: Adventure) {
       build(adventure, place, at);
       continue;
     }
+    if (built.x !== at.x || built.z !== at.z) { move(adventure, built, place, at); continue; }
     if (built.state.deal !== deal) adventure.change(built, { deal, step: 0, moves: '', solved: false, hint: '' });
     if (!built.state.solved) laySlabs(adventure, built, Number(built.state.step), place);
   }

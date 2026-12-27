@@ -11,7 +11,7 @@ import { apart, stretches } from './redrawn-land';
 import { along } from './trail';
 import { bridgeAt, COURSE, crossings, sidesOf, STONE } from './brook';
 import type { Deck } from './decks';
-import { disc, WIDEST } from './solid-rocks';
+import { disc, GREATS, LARGE as BOULDER, WIDEST } from './solid-rocks';
 import { OPEN } from './wide-land';
 import { REGIONS } from './wide-map';
 
@@ -75,7 +75,7 @@ function zones(old: Wild, size: number, kept: readonly { x: number; z: number; r
 const LOG = Array.from({ length: 12 }, (_, i): readonly [number, number, number] => { const t = i / 11, r = -6.2 + 12.7 * t, u = 1 - 2.1 * t; return [r * COS - u * SIN, -r * SIN - u * COS, 0.7]; });
 
 /** Numbers of what is far larger than people begin here. Saves hold none of them, because nobody can fell one. */
-const FIRST = 700_000;
+const FIRST = 700_000, BOULDERS = 780_000;
 /** Where the bridge stands whose middle fell into the water. */
 const BROKEN: Point = [276.4, 594.3];
 const RUINS_APART = 46, RUINS = 7;
@@ -83,8 +83,9 @@ const RUINS_APART = 46, RUINS = 7;
 /** The same land with the areas, and everything between them.
  * winding: the Boulder Brook as its picture has it, with great boulders, more bends and bridges, stepping stones and shallow water to get across. See brook.ts.
  * island: the Hollow reaches the shore in the south-east. See coast.ts.
+ * varied: twelve shapes of boulders at the brook, from the size of a person to that of a house, where there were two. Their numbers begin at BOULDERS, so that none means a rock of older land.
  * whole: everything stops people as wide as it is, down to its roots and up to a person's height. On `wide-2` people could walk into some of it. */
-export function withAreas(land: WorldMap, whole = false, winding = false, island = false): WorldMap {
+export function withAreas(land: WorldMap, whole = false, winding = false, island = false, varied = false): WorldMap {
   const old = land.wild!, { size } = land, chunks = size / CHUNK, { boss, arena, mantis } = land;
   const kept = [...REGIONS.map(({ x, z, radius }) => ({ x, z, radius: radius + 8 })), { x: 56, z: 66, radius: 60 }, { ...boss!, radius: 40 }];
   const known = zones(old, size, kept, island ? [...LINKS, ...TO_THE_SEA] : LINKS), dirt = toLines(NEW_DIRT), stones = toLines(NEW_STONES), river = winding ? toLines([COURSE], 1) : toLines([RIVER]);
@@ -234,21 +235,38 @@ export function withAreas(land: WorldMap, whole = false, winding = false, island
   const brook = AREAS.findIndex(a => a.id === 'brook');
   /** How far the nearest way across is, and the ground that leads to it. */
   const across = (x: number, z: number) => over.reduce((least, c) => { const along = (x - c.x) * c.dx + (z - c.z) * c.dz, aside = Math.max(0, Math.abs((x - c.x) * c.dz - (z - c.z) * c.dx) - 6); return Math.min(least, length(along, aside)); }, 99);
-  const rock = (x: number, z: number, big: number, room: number) => {
-    const id = FIRST + found.length, cell = Math.floor(z / CELL) * 1000 + Math.floor(x / CELL), list = byCell.get(cell), spot = { x, z, room, ruin: false };
-    found.push({ id, kind: 'rock', x, z, radius: Math.min(WIDEST, 0.5 * big), size: big });
+  const greats: { x: number; z: number; shape: number }[] = [];
+  /** The shape whose like is furthest away, so that no two of a kind stand side by side. */
+  const shapeAt = (x: number, z: number) => {
+    const away = GREATS.map((_, n) => 60 + 20 * chance(Math.floor(x * 4), Math.floor(z * 4), 841 + n));
+    for (const o of greats) away[o.shape] = Math.min(away[o.shape]!, length(o.x - x, o.z - z));
+    return away.indexOf(Math.max(...away));
+  };
+  const rock = (x: number, z: number, big: number, room: number, shape = varied && big > BOULDER ? shapeAt(x, z) : undefined) => {
+    const id = (varied ? BOULDERS : FIRST) + found.length, cell = Math.floor(z / CELL) * 1000 + Math.floor(x / CELL), list = byCell.get(cell), spot = { x, z, room, ruin: false };
+    found.push({ id, kind: 'rock', x, z, radius: Math.min(WIDEST, 0.5 * big), size: big, ...(shape !== undefined && { shape }) });
+    if (shape !== undefined) greats.push({ x, z, shape });
     if (list) list.push(spot); else byCell.set(cell, [spot]);
   };
   if (winding) {
     // Boulders as high as houses on both banks, most of them close to the water and in loose groups, with smaller ones that lean on them.
     const ways = (x: number, z: number) => Math.min(added(x, z), old.path(x, z));
     for (let z = 366, j = 0; z < size - 4; z += 5.2, j++) for (let x = 160, i = 0; x < 372; x += 5.2, i++) {
-      const a = x + chance(i, j, 821) * 5.2, b = z + chance(i, j, 822) * 5.2, off = river(a, b), big = 2.3 + 2.2 * chance(i, j, 823);
+      const a = x + chance(i, j, 821) * 5.2, b = z + chance(i, j, 822) * 5.2, off = river(a, b), roll = chance(i, j, 823), shape = varied ? shapeAt(a, b) : 0, { wide, most } = GREATS[shape]!;
       if (area(a, b) !== brook || known.deep(a, b) < 2 || chance(i, j, 824) > (off < 9 ? 0.8 : 0.12 + 0.5 * noise(a / 14, b / 14, 825))) continue;
-      if (shore(a, b) < big * 0.6 - 0.35 || ways(a, b) < big * 0.75 + 1.5 || across(a, b) < big * 0.75 + 1.4 || !clear(a, b, big * 0.8, big) || !free(a, b, big * 0.8)) continue;
-      rock(a, b, big, big * 0.72);
+      const fitting = (big: number, w: number) => shore(a, b) >= w * 0.6 - 0.35 && ways(a, b) >= w * 0.75 + 1.5 && across(a, b) >= w * 0.75 + 1.4 && clear(a, b, w * 0.8, big) && free(a, b, w * 0.8);
+      // `like`: how wide it is, as the size of an old boulder, which reached 0.84 tiles from its middle at size 1.
+      let big = 2.3 + 2.2 * roll, like = big;
+      if (varied) {
+        // Some are small and some huge, more of those close to the water. One that has no room there is smaller.
+        const grand = off < 9 ? Math.max(roll, chance(i, j, 834)) : roll;
+        const first = Math.min(most, (grand < 0.33 ? 1.4 + 2.4 * grand : grand < 0.74 ? 2.2 + 3.6 * (grand - 0.33) : 3.9 + 6 * (grand - 0.74)) * 0.84 / wide);
+        big = [1, 0.74, 0.52].map(share => first * share).find(size => size > BOULDER && fitting(size, size * wide / 0.84)) ?? 0; like = big * wide / 0.84;
+        if (!big) continue;
+      } else if (!fitting(big, like)) continue;
+      rock(a, b, big, like * 0.72, varied ? shape : undefined);
       for (let k = 0; k < 3; k++) {
-        const turn = chance(i * 7 + k, j, 826) * 2 - 1, other = Math.sqrt(1 - turn * turn) * (chance(i * 7 + k, j, 827) < 0.5 ? 1 : -1), little = 0.75 + 0.95 * chance(i * 7 + k, j, 828), far = big * 0.72 + little * 0.55, u = a + turn * far, v = b + other * far;
+        const turn = chance(i * 7 + k, j, 826) * 2 - 1, other = Math.sqrt(1 - turn * turn) * (chance(i * 7 + k, j, 827) < 0.5 ? 1 : -1), little = 0.75 + 0.95 * chance(i * 7 + k, j, 828), far = like * 0.72 + little * 0.55, u = a + turn * far, v = b + other * far;
         if (chance(i * 7 + k, j, 829) < 0.62 && shore(u, v) > -0.3 && ways(u, v) > little + 1.2 && across(u, v) > little * 0.6 + 1.2 && clear(u, v, 1, 1) && free(u, v, little * 0.2)) rock(u, v, little, little * 0.6);
       }
     }
