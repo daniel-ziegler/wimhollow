@@ -9,7 +9,7 @@ import { BALM, mendsWith, staffOf } from '../../rules/features/healing';
 import { itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { cellsOf, pieceOf, type Sewn, PRICE, REACH, WAYS, work, wornIn, wornOn, type Added, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { LAST, lentBy, numbersOf, plain } from './numbers';
-import type { Tone } from './rows';
+import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
 
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
@@ -113,6 +113,20 @@ export function attachedOn(board: Board, does: Working = work(board)): Attached[
     return core ? core.added.map(added => { const text = addedTo(slots[slot]!, added, slots), bare = text.replace(/^: /, ''); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, text: `${abilityOf(core.item)}${text.startsWith(':') ? '' : ' '}${text}`, after: bare[0]!.toUpperCase() + bare.slice(1), tone: added.pays ? 'pays' : added.sets ? 'sets' : 'gains', bare, ...(added.setBy && { onTrigger: triggered(added, core.item, bothOf(slots[slot]!), true) }) }; }) : [];
   });
 }
+/** What a patch gives Efficacy to, other than gear, a line for each kind of patch. */
+export const shinesOn = (board: Board, from: number, does: Working): string[] => {
+  const to = new Map<string, number>();
+  for (const s of does.shines) if (s.from === from) { const line = `${ITEMS[board.pieces[s.to]!.item].name}|${signed(s.adds)}`; to.set(line, (to.get(line) ?? 0) + 1); }
+  return [...to].map(([line, n]) => { const [name, adds] = line.split('|'); return row('gains', `${name}${n > 1 ? ` ×${n}` : ''}`, `${adds} Efficacy`); });
+};
+/** What a patch has from the Efficacy that others give it: who gives it, and what it would do without. */
+export function shoneOn(board: Board, id: number, does: Working): string | null {
+  const much = does.much.get(id), from = does.shines.filter(s => s.to === id), placed = board.pieces[id]!;
+  if (!much || !from.length) return null;
+  const givers = new Set(from.map(s => board.pieces[s.from]!)), less: Board = { ...board, pieces: board.pieces.filter(p => !givers.has(p)) }, at = less.pieces.indexOf(placed);
+  const lines = (b: Board, i: number) => [...new Set(attachedOn(b).filter(a => a.from === i && a.tone === 'gains').map(a => a.onTrigger ?? a.bare))], now = lines(board, id), was = lines(less, at).filter(l => !now.includes(l));
+  return `${signed(much - 1)} Efficacy from the ${from.map(s => ITEMS[board.pieces[s.from]!.item].name).filter((n, i, all) => all.indexOf(n) === i).join(' and the ')}.${was.length ? ` Without it: ${was.join(', ')}.` : ''}`;
+}
 /** What the patch behind a Raindrop does between pieces, if anything. */
 function copiedBy(board: Board, drop: Placed, seen: readonly Placed[] = []): Sewn | undefined {
   const [x, y] = cellsOf(drop)[0]!, [dx, dy] = WAYS[(drop.turn + 2) % 4]!, behind = board.pieces.find(p => cellsOf(p).some(c => c[0] === x + dx && c[1] === y + dy)), info = behind && pieceOf(behind.item);
@@ -128,7 +142,7 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
   const sewn = placed && info ? info.sewn ?? (info.copies ? copiedBy(board, placed) : undefined) : undefined;
   if (placed && sewn) {
     if ('spread' in sewn) return null;
-    if ('area' in sewn) return does.areas.some(a => a.from === id && a.feels.length) ? null : sewn.area === 'patches' ? 'No effect: no patch that Efficacy helps touches it.' : `No effect: no ${sewn.area === 'bugs' ? 'bug' : 'gear'} within ${REACH} squares.`;
+    if ('area' in sewn) return does.areas.some(a => a.from === id && a.feels.length) ? null : sewn.area === 'touching' ? 'No effect: nothing that Efficacy helps touches it.' : `No effect: no ${sewn.area === 'bugs' ? 'bug' : 'gear'} within ${REACH} squares.`;
     if (mine.some(a => a.state === 'on' && !('push' in sewn && a.back))) return null;
     const front = mine.find(a => !a.back), behind = mine.find(a => a.back), nameOf = (to: number) => ITEMS[board.pieces[to]!.item].name;
     if (front?.state === 'full') return `No effect: the ${nameOf(front.to!)} has no room for more patches.`;
@@ -144,7 +158,7 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
   if (info.joins) return full ? 'No effect: one of the two takes no more patches.' : 'No effect: it has to lie between two of your main hand, off-hand and boots.';
   if (info.passes) return 'No effect: point a charm at it, and its own arrow at a piece you wear.';
   if (full) return `No effect: ${name || 'that piece'} takes no more patches.`;
-  if (!at) return 'No effect: point its arrow at a piece you wear.';
+  if (!at) return `No effect: point its arrow at ${placed.item === 'sun_button' ? 'gear or a patch' : 'a piece you wear'}.`;
   if (info.copies) return `No effect: it needs a charm behind it that helps ${name}.`;
   if (does.cores.boots?.placed === at.to && !does.cores.boots.element) return `No effect: the ${ITEMS[board.pieces[at.to!]!.item].name} have no damage, healing or range.`;
   if (placed.item === 'shy_snail') return 'No effect: it needs an empty pocket beside it.';

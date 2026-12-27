@@ -12,7 +12,7 @@ import type { Imp } from './imps';
 import { tellTier } from './tier-news';
 
 /** Distances in tiles, speeds in tiles for each second. part: of the blow's damage, for everyone whom the blow itself didn't hit. wide: to each side. */
-export const FEATHER = { from: 0.9, far: 5.5, wide: 0.55, speed: 15, part: 0.6 } as const;
+export const FEATHER = { from: 0.9, far: 5.5, wide: 0.55, speed: 28, part: 0.6 };
 /** It goes around the spot where the hammer came down. stuns: small enemies, for so many milliseconds. part: of the blow's damage, for everyone whom the blow itself didn't hit. */
 export const TOLL = { far: 4.2, speed: 10, part: 0.6, stuns: 500 } as const;
 

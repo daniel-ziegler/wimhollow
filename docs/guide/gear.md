@@ -95,14 +95,14 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | `pull` | Quick Feather, Twin Cherry | The front gains, the piece behind pays (`PRICE`): a main hand 25% of its damage, anything else waits 1.5 times as long. One piece pays for one patch at most |
 | `moment` | Queen Bee, Firefly, Balm Leaf | When the piece behind is used, the one in front gets something once. `features/between.ts` runs it, with its numbers in `MOMENT` |
 | `push` | Bramble Thorn | The front gains, and what lies on its left is hurt: gear pays, a patch stops |
-| `area` | Beehive, Hot Coal, Sunflower | Something for everything within `REACH` steps. The Coal stops patches that touch it. The Sunflower only reaches the patches that touch it |
+| `area` | Beehive, Hot Coal, Sunflower | Something for everything within `REACH` steps. The Coal stops patches that touch it. The Sunflower only reaches what touches it, gear and patches |
 | `spread` | Hearts | Health, a quarter less for each other heart within reach |
 
 - **Nothing may run away.** A moment never sets off another moment, each patch rests for `MOMENT.every`, bonuses of one kind add up, and `SOFT` halves what goes over +100% and stops at twice as fast. `tests/between.test.ts` tries boards that point in circles. Keep it so for every new patch.
 - **Efficacy multiplies whatever something does** and never what it costs. All bonuses to one thing add up, `SOFT` halves what goes over +100%, and then it multiplies once.
   - On gear it is `efficacy` in `buildOf`: damage and healing, Burn and what else an element adds, and how long Stun, Taunt and a glow last. Not range, Speed or cooldowns. `stronger` already includes it, so use `efficacy` by itself only for an effect that `stronger` doesn't touch, and never both.
   - On a patch it is `much` in `work()`: all it gives, also Speed, range, Grudge, health and what it does on trigger. A new kind of patch must multiply by `muchOf(id)`.
-  - Nothing that only happens or doesn't gets more of it: the Buckle, Twine, Forked Twig, Root Knot and Twin Cherry. Patches that give Efficacy to patches, the Sunflower and the Beehive, never get any, so nothing runs in circles (`scales`).
+  - Nothing that only happens or doesn't gets more of it: the Buckle, Twine, Forked Twig, Root Knot and Twin Cherry. The Sun Button's arrow works on gear and on any other patch, and patches that give Efficacy give more when they get some themselves, but two Sunflowers never feed each other. In a circle nobody counts twice (`muchWith`). `shines` in `work()` says who gives how much to which patch, and the board shows the total on a small sun.
 - People may lay as many of one patch as they have, except for the Buckle (`mostOf`).
 - Twine, the Forked Twig and the Raindrop pass on or copy these patches too, the Raindrop with their cost.
 - Every cost shows on the board without a tooltip: a red arrow at whatever pays, and a red X on a patch that is stopped.
@@ -115,7 +115,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 **How it looks:** woven patches on cloth the color of dusk, with a hem of light, in `client/ui/features/patchwork-cloth.ts`. `WORLD=gear SHOW=board npm run try` begins there, with nearly everything on it. Nothing on it is only for show:
 - The canvas stays blank. Its light is only at the hem, around the copies and in a few small motes that rise (`GROUND`, `auras`, `MOTES`). Lights that meet melt together and never add up.
 - **It has to stay fast and calm.** Cloth is a small picture that repeats (`weave`), light is drawn as lines (`halo`) and what steps back gets a veil: CSS filters on pieces, and thousands of drawn threads, made the page slow. `draw` only touches what changed, and a drag draws once for each square. Behind the open bag and the workbench the world goes on, but isn't drawn (`covered` in `view.ts`).
-- The spaces for patches are one light, neutral cloth with a single stitch around all that touch (`linen`). Each space shows on it as a soft pocket in nearly the same color, so that people can count them, but any patch stands out more. `SPACES` in `patchwork.ts` says which of `SPACE_LOOKS` everyone sees, and `/?test=feel` has the others to switch to at the right of the patchwork.
+- The spaces for patches are one light, neutral cloth full of small cross-stitches, with a single stitch around all that touch (`linen`). Each space shows on it as a square in a slightly darker shade, so that people can count them, but any patch stands out more. Gear is the opposite: cloth in the deep color of its slot (`badge`), so that nobody takes it for a patch or a free space.
 - Pointing at things never moves or resizes anything: the columns and the line below the field (`--told`) keep their size, and while something is dragged no card on the right gets smaller.
 - The kind of stitch says what a patch does: zigzag is stronger, slanted is faster, crosses are health and so on (`WORKS`). A card beside it explains them.
 - The color of a patch's thread and cloth is the slot of the gear that it helps right now, and gold is for the person. A patch that does nothing is gray.
