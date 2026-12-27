@@ -1,6 +1,7 @@
 // Hearts, the Punch button and the sounds of a fight.
 import { elementsOf } from '../../elements';
 import { kinOf } from '../../../rules/features/combat';
+import { isQuiver, listItems } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import { healthShown, isReviving, revivedFor } from '../../revive';
 import { REVIVE } from '../../../rules/features/revive';
@@ -115,6 +116,11 @@ export const combat: StartScreen = app => {
       for (const h of fight.happened) {
         // You hear yourself wake up only once Wim's light lifts you.
         if (h.t === 'woke' && h.who === app.game.you) { chimes = true; continue; }
+        if (h.t === 'no-arrows') {
+          app.say(listItems(app.game.bag).some(([item]) => isQuiver(item)) ? 'Put on your quiver to shoot.' : 'You need a quiver to shoot.');
+          for (const slot of document.querySelectorAll('.gear [data-wear="offhand"]')) slot.animate([{ scale: 1, opacity: 1 }, { scale: 1.22, opacity: 1, offset: 0.3 }, { scale: 1, opacity: 1 }], { duration: 420, iterations: 2, easing: 'ease-out' });
+          continue;
+        }
         sounds.play(h, app.game);
         if (h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }], 600);
       }

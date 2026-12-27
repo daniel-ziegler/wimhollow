@@ -2,7 +2,7 @@
 import { TRY } from '../../address';
 import { METAL } from '../../../rules/gear-items';
 import './weapons-try.css';
-import { boardFor, CHOICES, type Choice, type FoesName } from '../../../rules/features/offhands-try';
+import { boardFor, CHOICES, withQuiver, type Choice, type FoesName } from '../../../rules/features/offhands-try';
 import { kinOf } from '../../../rules/features/combat';
 import { itemInfo, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
 import { attachedOn } from '../board-text';
@@ -25,7 +25,7 @@ export const HOW: Record<string, string> = {
   cloud_staff: 'Hold left click: a wave of light, then a longer breath and a much larger wave. The light hurts every enemy in its way. With a Life Pendant it heals friends too: press “A friend” to have someone to heal.',
   edelweiss_spear: 'It takes both hands. Hold left click: two stabs, one with a step forward, and a bigger one. PRESS and hold to charge, and let go to dash into an enemy: the first stab ends the dash, and two more follow at once. Let go early for a shorter dash with one or two. Whoever the tip reaches takes half as much damage again.',
   storm_staff: 'It takes both hands. Hold left click: a slice, a slash forward, a twirl overhead that hits with both ends, and one big turn. PRESS for a quick ray of light, or keep holding for up to 3 seconds: the longer, the stronger, and the more enemies it glances on to. A pendant gives all of it its element.',
-  acorn_shield: 'PRESS to raise your shield, and again to lower it. Raised just before a blow, it stops all of it.',
+  acorn_shield: 'PRESS and hold to keep your shield up, and let go to lower it. Raised just before a blow, it stops all of it.',
   none: 'Only the main hand, to compare.',
 };
 
@@ -52,8 +52,11 @@ function page(app: App) {
   };
   /** The off-hand that a weapon for both hands pushed out. It comes back with the next one for one hand. */
   let pushed: Choice['offhand'] = null;
+  const shelved = { offhand: null as Choice['offhand'] };
   const pick = (key: keyof Choice, item: ItemId | null) => {
+    const was = { ...choice };
     (choice as Record<string, unknown>)[key] = item;
+    Object.assign(choice, withQuiver(choice, was, shelved));
     if (key === 'offhand') pushed = null;
     // Nothing fits beside a weapon for both hands, so the other one goes.
     if (takesBoth(choice.weapon) && choice.offhand) { if (key === 'offhand') choice.weapon = 'thorn_sword'; else { pushed = choice.offhand; choice.offhand = null; } }

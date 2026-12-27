@@ -12,7 +12,7 @@ import { BALM, mendsWith, staffOf } from '../../rules/features/healing';
 import { HEART_KINDS } from '../../rules/features/health';
 import { KNIVES } from '../../rules/features/offhands';
 import { GUARD } from '../../rules/features/shield';
-import { itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
+import { isQuiver, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
 import { numbersOf, plain } from './numbers';
 
 /** One line of the table. much: for comparing. less: the smaller one is better. */
@@ -73,7 +73,7 @@ function seed(item: ItemId): Stat[] {
   return [{ name: 'Gives', value: `${few === many ? few : `${few} to ${many}`} ${ITEMS[fruit].name.toLowerCase()}` }, { name: 'Ready after', value: minutes(grows) }, { name: 'Then again', value: again ? `every ${minutes(again)}` : 'no, but you get the seed back' }];
 }
 /** piece: with what is attached to it. Without one, the item by itself. */
-export const statsOf = (item: ItemId, piece: SlotBuild = plain(item)): Stat[] => (itemInfo(item).wear ? gear(piece) : seed(item));
+export const statsOf = (item: ItemId, piece: SlotBuild = plain(item)): Stat[] => (isQuiver(item) ? [] : itemInfo(item).wear ? gear(piece) : seed(item));
 
 // ---- what this person has ----
 let who: () => { worn: Worn; recipes: ReadonlySet<RecipeId>; bag: Readonly<Items> } | null = () => null;

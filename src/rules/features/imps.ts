@@ -266,12 +266,14 @@ export class Imps {
     const hollow = this.adventure.land.map.wild?.hollow;
     return !!kindOf(imp).staysInHollow && !imp.orders && !!hollow && hollow(imp.home.x, imp.home.z) > HOLLOW_EDGE.enemy && hollow(at.x, at.z) < edge;
   }
+  /** Whoever just hit it, also from further away than it follows anybody, or a bow could shoot it from there for nothing. */
+  private minds(imp: Imp, p: Player) { return p.id === imp.target && this.adventure.now - imp.provoked < LEASH.minds; }
   /** Whether it still goes after someone where they are now. */
   private keeps(imp: Imp, p: Player): boolean {
     if (imp.orders) return true;
     const { roam, lose } = kindOf(imp), out = far(p, imp.home), gap = far(p, imp);
+    if (this.minds(imp, p)) return true;
     if (gap > lose) return false;
-    if (p.id === imp.target && this.adventure.now - imp.provoked < LEASH.minds) return true;
     return !this.leavesHollow(imp, p, HOLLOW_EDGE.people) && (out <= roam || (out <= roam + LEASH.more && gap <= LEASH.close));
   }
   /** Lets it give up on someone, and brings it home. Returns true when that was its step. */
@@ -316,7 +318,7 @@ export class Imps {
   }
 
   private think(imp: Imp) {
-    const { now } = this.adventure, own = kindOf(imp), { power } = own, t = (now - imp.since) / (power && imp.state === 'tired' ? power.rest : 1);
+    const { now } = this.adventure, own = kindOf(imp), { power } = own, t = (now - imp.since) / (power && imp.state === 'tired' && !own.opens ? power.rest : 1);
     const slow = (rate: number) => { const k = Math.exp(-rate * STEP); imp.vx *= k; imp.vz *= k; };
     const go = (speed: number, angle: number) => { const k = Math.min(1, STEP * 9); imp.vx += (Math.sin(angle) * speed - imp.vx) * k; imp.vz += (Math.cos(angle) * speed - imp.vz) * k; };
     const turn = (angle: number, rate: number) => { imp.facing += wrap(angle - imp.facing) * Math.min(1, STEP * rate); };
@@ -329,7 +331,7 @@ export class Imps {
       if (imp.target !== null && imp.state === 'idle') this.set(imp, 'chase');
     }
     if (own.think && !imp.rests && imp.state !== 'sprout' && (imp.state !== 'hurt' || own.thinksHurt) && imp.state !== 'dead' && imp.state !== 'stunned') {
-      const { adventure } = this, quick = power?.speed ?? 1, seen = this.target(imp), who = seen && far(imp, seen) <= own.lose ? seen : null;
+      const { adventure } = this, quick = power?.speed ?? 1, seen = this.target(imp), who = seen && (far(imp, seen) <= own.lose || this.minds(imp, seen)) ? seen : null;
       if (own.think(imp, {
         adventure, t, who, goal, quick, size: power?.size ?? 1, full: fullHealth(own, imp, adventure.gear), go: (speed, angle) => go(speed * quick, angle), slow, turn, to, set: state => this.set(imp, state), far: at => far(imp, at),
         may: p => this.canFight(p), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, blow: damage => blowOf(own, damage, adventure.gear),
@@ -354,7 +356,7 @@ export class Imps {
       }
       case 'chase': {
         let who = this.target(imp);
-        if (who && far(imp, who) > own.lose) who = null;
+        if (who && far(imp, who) > own.lose && !this.minds(imp, who)) who = null;
         imp.target = who?.id ?? null;
         if (!who && !goal) { this.set(imp, 'idle'); break; }
         const via = who && (imp.orders?.around?.(imp, who) ?? null);

@@ -2,7 +2,7 @@
 import type { Adventure } from '../adventure';
 import { CALM, FALLS, REVIVE, wakesAt } from './revive';
 import { STEP_MS, WALK_SPEED } from '../config';
-import type { ItemId, Worn } from '../items';
+import { lacksQuiver, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
 import { Dens } from './dens';
 import { buildOf, type SlotBuild } from './build';
@@ -18,7 +18,7 @@ import { FIRST_HEALTH, nextHealth } from './health';
 import { IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
 import { blowOf, IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import { powerOf } from './kinds/ranks';
-import { GUARD, isRaised, stops } from './shield';
+import { dropShield, GUARD, isRaised, stops } from './shield';
 import { round } from '../numbers';
 
 export interface Weapon {
@@ -85,7 +85,7 @@ export const WEAPONS = {
     { time: 520, contact: 115, damage: 8, stagger: 10, push: 3, pull: 0.25, reach: 1.9, arc: Math.PI, charges: true },
   ] },
   /** See bow.ts, which looses the arrows. The numbers here are for each arrow, and the last move has three. */
-  willow_bow: { reach: 6.8, arc: 0, most: 1, hearts: 0, from: 0, moves: [
+  willow_bow: { reach: 8.8, arc: 0, most: 1, hearts: 0, from: 0, moves: [
     { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 820, contact: 380, damage: 9, stagger: 6, push: 0, pull: 0, charges: true },
@@ -117,10 +117,10 @@ export const WEAPONS = {
     { time: 1600, contact: 880, damage: 57, stagger: 40, push: 4, pull: 0.6, reach: 1.9, ahead: 1.5, charges: true },
   ] },
   /** See bow.ts. One arrow, two side by side, and then a slow one that goes through everybody. The numbers are for each arrow. */
-  ramhorn_bow: { reach: 7.2, arc: 0, most: 1, hearts: 0, from: 0, moves: [
+  ramhorn_bow: { reach: 9.4, arc: 0, most: 1, hearts: 0, from: 0, moves: [
     { time: 380, contact: 95, damage: 11, stagger: 5, push: 0, pull: 0, charges: true },
     { time: 430, contact: 120, damage: 8, stagger: 4, push: 0, pull: 0, charges: true },
-    { time: 1040, contact: 600, damage: 23, stagger: 16, push: 0, pull: 0, reach: 9.5, charges: true },
+    { time: 1040, contact: 600, damage: 23, stagger: 16, push: 0, pull: 0, reach: 12.4, charges: true },
   ] },
   /** See cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
   cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, moves: [
@@ -418,6 +418,7 @@ class Fight {
   /** They can't hit anyone until they are up again, and nothing can hurt them until `calm` later. */
   layDown(player: Player, sleep: number, calm: number) {
     const { now } = this.adventure, hero = this.hero(player);
+    dropShield(this.adventure, player);
     hero.free = now + sleep; hero.safeUntil = now + sleep + calm; hero.move = -1; hero.blow = null; hero.flurry = []; hero.bites = [];
   }
 
@@ -430,7 +431,7 @@ class Fight {
     if (leaps && !hero.ahead && adventure.dashComes(player)) { this.breaksOff(hero, now); hero.ahead = true; }
     const out = leaps && now < hero.leaps;
     // Presses can arrive unevenly, so one may come a little early.
-    if (hero.downUntil || now < hero.free - 120) return;
+    if (hero.downUntil || now < hero.free - 120 || lacksQuiver(wornBy(adventure, player))) return;
     const next = !(first && weapon.hurry) && now <= hero.free + HERO.chain ? (hero.move + 1) % weapon.moves.length : 0;
     if (!next && now < hero.again - 120) return;
     hero.move = next;

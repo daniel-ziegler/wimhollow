@@ -1,6 +1,7 @@
 // The thistle cub: a lion cub on four paws, with a golden thistle for a mane. Modeled in tiles, looking along +z.
 import * as THREE from 'three';
 import type { Core } from './cores';
+import type { Spots } from './rank-looks';
 import { AMBUSH, CUB } from '../../../rules/features/kinds/cub';
 import { reactsOf } from '../../../rules/features/reacts';
 import { springOf, whiteAt } from './reacts';
@@ -163,6 +164,12 @@ export class CubFigure {
     this.claws.material.opacity = 0.95 * (1 - q ** 3); this.claws.rotation.set(0, mix(-0.8, 0.4, out3(q)), 0.22); this.claws.scale.setScalar(1.25 + 0.4 * out3(q));
   }
 
+  /** Where its tier and traits show. */
+  get spots(): Spots[] {
+    const { flash, body, head } = this;
+    return [{ flash, head: { on: head, at: [0, 0.2, 0.05], wide: 0.17, tip: 0.15 }, brow: { on: head, at: [EYE.x, 0.055, 0.235], turn: 0.4 }, neck: { on: body, at: [0, 0.02, 0.1], wide: 0.27, tip: 1.2 }, back: { on: body, at: [0, 0.14, -0.2], wide: 0.16 },
+      hands: this.front.map((on, i) => ({ on, at: [i ? 0.02 : -0.02, -LEG + 0.04, 0.15], way: [0, 0.45, 1] })) }];
+  }
   get core(): Core { return { on: this.body, at: [0, 0.02, 0], wide: 0.24 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
     const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind);

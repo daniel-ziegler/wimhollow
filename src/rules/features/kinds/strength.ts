@@ -6,7 +6,7 @@ import type { Kind } from './kind';
 export const HOLLOW_WITH_GEAR = { health: 2.5, damage: 1.5 } as const;
 const PLAIN = { health: 1, damage: 1 } as const;
 /** From this much health on, a tier adds less and less to it, and to the size: nobody wants to hit the same big one forever. */
-const BIG = 45;
+const BIG = 32;
 /** No tier or trait lifts a blow over this. People begin with 100 health. */
 export const MOST_BLOW = 75;
 const place = (kind: Kind, gear: boolean) => (gear && kind.hollow ? HOLLOW_WITH_GEAR : PLAIN);
@@ -18,7 +18,10 @@ export const fullHealth = (kind: Kind, imp: { readonly form: number }, gear: boo
 /** What a blow takes that does this much by the numbers of its kind. gear: whether the world has gear. */
 export function blowOf(kind: Kind, damage: number, gear: boolean): number {
   const plain = damage * place(kind, gear).damage;
-  return kind.power ? Math.max(plain, Math.min(MOST_BLOW, Math.round(plain * kind.power.damage))) : plain;
+  if (!kind.power) return plain;
+  // Those that hit hard already get less on top, as with health.
+  const more = (kind.power.damage - 1) * (0.5 + 0.5 * shareOf(kind.hp * place(kind, gear).health));
+  return Math.max(plain, Math.min(MOST_BLOW, Math.round(plain * (1 + more))));
 }
 /** How hard a mix is, for whoever picks enemies up to a limit: a plain imp is 1. It counts how long it lasts, how hard it hits and what else it can do. */
 export function threatOf(kind: Kind, plain: number, gear: boolean): number {
