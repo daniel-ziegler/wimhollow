@@ -2,11 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
-import { STEP_MS } from '../src/rules/config';
+import { DASH, STEP_MS } from '../src/rules/config';
 import { laidBoard } from '../src/rules/features/build';
-import { harm, healthOf, spawnFoe } from '../src/rules/features/combat';
+import { harm, healthOf, layDown, spawnFoe } from '../src/rules/features/combat';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
 import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rules/features/spear';
+import { isRaised } from '../src/rules/features/shield';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
 import { boardOf } from '../src/rules/features/patchwork';
 import { teach } from '../src/rules/features/teaching';
@@ -103,6 +104,22 @@ describe("the Silver Spear's lunge", () => {
   });
 });
 
+describe('the shield', () => {
+  it('is up while its button is held, comes back after a dash, and never stays up by itself', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'thorn_sword', 'acorn_shield', 'leather_boots'), hold = (up: boolean) => m.ask(ada, 'abilities', { press: 'offhand', dir: 0, up }), isUp = () => isRaised(m.adventure, ada);
+    m.run(200);
+    hold(true); expect(isUp()).toBe(true); m.run(3000); expect(isUp()).toBe(true); hold(false); expect(isUp()).toBe(false);
+    // A tap keeps it up for a moment.
+    hold(true); hold(false); m.run(200); expect(isUp()).toBe(true); m.run(300); expect(isUp()).toBe(false);
+    const send = () => { m.world.receive(ada, ada.received + DASH.steps.length, DASH.steps.map((_, i) => ({ dx: 1, dz: 0, dash: i + 1 }))); }, dash = () => { let seen = false; send(); m.run(1000, () => { seen ||= ada.dash > 0 && !isUp(); }); expect(seen).toBe(true); };
+    hold(true); m.run(500); dash(); expect(isUp()).toBe(true);
+    // Let go in a dash, it stays down.
+    m.run(5000); send(); m.run(STEP_MS); hold(false); m.run(1000); expect(isUp()).toBe(false);
+    hold(true); m.run(500); layDown(m.adventure, ada, 1000, 0); m.run(1500); expect(isUp()).toBe(false);
+    hold(true); expect(isUp()).toBe(true); m.adventure.take(ada, { acorn_shield: 1 }); m.run(100); m.adventure.give(ada, { acorn_shield: 1 }); m.run(500); expect(isUp()).toBe(false);
+  });
+});
+
 describe("the Wooden Staff's beam", () => {
   it('stops and begins again at once, but never shortens the swing of another weapon', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff', 'acorn_shield'), bo = m.join('Bo', X + 3, Z), cy = m.join('Cy', X - 3, Z), swings = () => m.news('combat').filter(n => n.swing === ada.id).length;
@@ -114,7 +131,7 @@ describe("the Wooden Staff's beam", () => {
     expect(m.news('healing').filter(n => 'beam' in n).map(n => n.to)).toEqual([bo.id, bo.id, bo.id]);
     // A raised shield breaks it off for a moment, and then it goes on to the same one.
     m.ask(ada, 'abilities', { press: 'offhand', dir: 0 }); m.run(100); expect(m.news('healing').at(-1)).toEqual({ ends: ada.id });
-    m.ask(ada, 'abilities', { press: 'offhand', dir: 0 }); m.run(1850); m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(bo.id);
+    m.ask(ada, 'abilities', { press: 'offhand', dir: 0, up: false }); m.run(1850); m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(bo.id);
     // Whoever dies or walks away lets it go, and the next one can begin.
     m.adventure.moveTo(bo, X + 20, Z); m.run(100); expect(m.news('healing').at(-1)).toMatchObject({ ends: ada.id, lost: true });
     m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(cy.id);
