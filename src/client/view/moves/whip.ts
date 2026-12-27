@@ -27,7 +27,7 @@ export interface Whipped {
 const LEADS: Partial<Record<PartOf, number>> = { lz: 40, rz: 40, lturn: 40, rturn: 40, x: 38, z: 38, drop: 36, side: 34, lean: 30, bend: 26, twist: 30, give: 20, headYaw: 10, headLean: 6, headSide: 6, freeYaw: 8, freeElev: 4, freeFar: 4 };
 const BLADE: ReadonlySet<PartOf> = new Set(['yaw', 'elev', 'roll', 'far', 'armYaw', 'armElev', 'glow', 'hop']);
 /** lift: how much higher the blade is where a cut begins than in its middle, in radians, and leaves: the same where it ends. So it goes out low and comes back from above, in a loop. wide: how much further to the side that loop goes on while it already comes down. drag: how long the blade is behind the hand, in milliseconds, and most: how far at the most, in radians. out: how much further the arm reaches in the middle of a cut. */
-const LOOP = { lift: 0.55, leaves: 0.12, wide: 0.4, drag: 15, most: 0.75, out: 0.14 };
+const LOOP = { lift: 0.55, leaves: 0.12, wide: 0.4, drag: 24, most: 1.15, out: 0.14 };
 
 const curve = (a: number, b: number, sets: number, ends: number, t: number) => { const u = t * t, w = u * t; return (2 * w - 3 * u + 1) * a + (w - 2 * u + t) * sets + (3 * u - 2 * w) * b + (w - u) * ends; };
 /** Comes to rest at `to`, from `a` and as fast as it was. */
@@ -52,7 +52,7 @@ function legOf(p: PartOf, cut: Strike, at: (ms: number) => Body, sweeps: boolean
   const q = (ms: number) => clamp((ms - cut.from) / cut.for), bowl = (ms: number) => { const side = 2 * q(ms) - 1; return lift * (side < 0 ? LOOP.lift : LOOP.leaves) * side ** 2; };
   let begins = cut.from, ends = end, way: (ms: number) => number;
   if (BLADE.has(p)) {
-    const later = (ms: number, of: 'armYaw' | 'armElev') => { const now = at(ms)[of]; if (!sweeps) return now; const early = at(Math.min(end - 0.01, ms + LOOP.drag * long * much))[of]; return now + Math.max(-LOOP.most, Math.min(LOOP.most, early - now)); };
+    const later = (ms: number, of: 'armYaw' | 'armElev') => { const now = at(ms)[of]; if (!sweeps) return now; const early = at(Math.min(end - 0.01, ms + LOOP.drag * long * much * WHIP.lag))[of]; return now + ahead(early - now); };
     way = p === 'elev' ? ms => at(ms).elev + bowl(ms) : p === 'armYaw' ? ms => later(ms, 'armYaw') : p === 'armElev' ? ms => later(ms, 'armElev') + bowl(ms) * 0.6
       : p === 'far' && sweeps ? ms => at(ms).far + LOOP.out * much * (Math.sin(Math.PI * q(ms)) ** 2) : ms => at(ms)[p];
   } else {
@@ -64,6 +64,8 @@ function legOf(p: PartOf, cut: Strike, at: (ms: number) => Body, sweeps: boolean
   return { begins, ends, at: way, a: way(begins), b: way(last), sets: (way(begins + dt) - way(begins)) / dt, leaves: (way(last) - way(last - dt)) / dt };
 }
 
+/** So far an arm is ahead of its blade, which it never leaves behind for more than a wrist can bend. */
+export const ahead = (far: number) => LOOP.most * Math.tanh(far / LOOP.most);
 /** So much earlier, in milliseconds. */
 const LAGS = 45;
 /** One curve through all of them, which never goes past one where it turns back. */
@@ -84,7 +86,9 @@ export function whipped({ cut, at, rests, next, sweeps, own, lofts }: Whipped, w
   const { much } = WHIP, began = near(was.free ? was : { ...was, freeFar: 1.03, free: 0 }, lively(at(cut.from), much)), calm = lively(rests, much);
   const parts = {} as Record<PartOf, (ms: number) => number>;
   for (const p of PARTS) {
-    const leg = legOf(p, cut, at, sweeps), from = began[p], most = mostOf(p, leg.a - from), fast = sped?.[p] ?? 0;
+    const leg = legOf(p, cut, at, sweeps), turn = Math.PI * 2, from = cut.tracks && p === 'armYaw' ? began[p] - Math.round((began[p] - leg.a) / turn) * turn : began[p], most = mostOf(p, leg.a - from), fast = sped?.[p] ?? 0;
+    // What comes down from above is stopped by the ground.
+    if (lofts && own && (p === 'yaw' || p === 'elev')) leg.leaves *= 0.12;
     // From standing the blade first goes up and then back, or it would come out the way it went in.
     const rises = sweeps && p === 'elev' ? 1.3 * much * (1 - clamp(Math.abs(sped?.yaw ?? 0) / 0.002)) : 0;
     const came = held(fast, leg.begins, most) + rises, sets = arrives(leg, leg.begins, most);
