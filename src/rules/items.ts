@@ -58,6 +58,8 @@ export const ITEMS = {
   leather_boots: { name: 'Leather Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 4000 } },
   /** Placed on the ground, where it becomes the thing `workbench`. */
   workbench: { name: 'Workbench', group: 'tools', use: 'Place' },
+  /** The same: it becomes the thing `storage_chest`, see features/storage.ts. */
+  storage_chest: { name: 'Storage Chest', group: 'tools', use: 'Place' },
   ...GEAR_ITEMS,
 } as const satisfies Record<string, ItemInfo>;
 
@@ -111,6 +113,7 @@ export const RECIPES = {
   builders_wand: { makes: 'builders_wand', needs: { glow_gem: 3, thistle_tuft: 1, branch: 4, stone: 2 } },
   thorn_sword: { makes: 'thorn_sword', needs: { glow_gem: 3, branch: 2, thistle_tuft: 1 } },
   workbench: { makes: 'workbench', needs: { branch: 6, stone: 3 } },
+  storage_chest: { makes: 'storage_chest', needs: { branch: 6, stone: 2 } },
   ...GEAR_RECIPES,
 } as const satisfies Record<string, Recipe>;
 
