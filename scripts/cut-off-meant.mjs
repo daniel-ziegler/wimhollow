@@ -10,4 +10,5 @@ export const MEANT = [
   ['The roots of a giant trunk', 'trunks and stems, which stand in the ground'],
   ['Tufts end in a ragged curve', 'grass, which stands in the ground'],
   ['vShown*(1. - smoothstep(1. - e*2.', 'snowflakes, which are only a few points big', .2],
+  ['texture(uPicture, vUv); if (c.a*vShown < .08)', 'flowers of the mountain, whose pictures have nothing at their edges (looked through once), so only a few points of their neighbors', .1],
 ];
