@@ -1,6 +1,10 @@
 // The goals as they stand for you, and the big places in the world that each one is about.
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
 import type { GoalsNews } from '../rules/features/goals';
+import { bestAxe, cuts, treesOf } from '../rules/chopping';
+import { cropOf, isRipe } from '../rules/crops';
+import type { Thing } from '../rules/things';
+import type { WimLineId } from '../rules/wim-lines';
 import type { BossKind } from '../rules/features/bosses/boss';
 import { itemInfo, listItems, RECIPES, type ItemId, type RecipeId } from '../rules/items';
 import { FROM_MANTIS } from '../rules/teaches';
@@ -21,8 +25,10 @@ export interface Goal {
   text: string; done: boolean; count?: string; /** On the first trail, where a goal moves up the list once it is done. */ step?: GuideStep; /** Tells it apart from the others where its words change or it comes and goes. */ id?: string;
   /** The big things to go to for it now. Never small ones, such as a single item to pick up. */
   places(): Place[];
-  /** Where Wim waits for you, if that is somewhere else than the first of `places`. */
-  stop?: { x: number; z: number };
+  /** What Wim says there. */
+  line?: WimLineId;
+  /** Where Wim hovers, if that is somewhere else than the first of `places`. now: where it does so already. */
+  hover?(now: { x: number; z: number } | null): { x: number; z: number } | null;
 }
 
 const STARS = { deep: 1, tall: 1.1, count: 5 };
@@ -35,7 +41,7 @@ function onTrail(game: Game, now: GuideStep): Goal[] {
   const all: { readonly [S in GuideStep]?: () => Goal } = {
     puzzle: () => {
       const garden = FENCINGS.find(f => f.garden.id === LESSON)!.garden;
-      return { text: 'Solve the fence puzzle', done: at > 0, places: () => [{ x: garden.x, z: garden.z, wide: garden.wide, deep: garden.deep, tall: 1.2, count: Math.round(garden.wide * 2.5) }] };
+      return { text: 'Solve the fence puzzle', line: 'go.puzzle', done: at > 0, places: () => [{ x: garden.x, z: garden.z, wide: garden.wide, deep: garden.deep, tall: 1.2, count: Math.round(garden.wide * 2.5) }] };
     },
     bench: () => benchGoal(game, at > 1),
     seed: () => ({ text: bag.gem_seed || at > 2 ? 'Plant a gem seed in a planter' : 'Find a gem seed at the end of the dirt path', done: at > 2, places: () => (bag.gem_seed ? [] : clearing(1)) }),
@@ -79,52 +85,72 @@ export function whereNext(game: Game): { x: number; z: number } | null {
   return goalsOf(game, told).filter(goal => !goal.done).flatMap(goal => goal.places()).sort((a, b) => far(a) - far(b))[0] ?? null;
 }
 
-/** Where Wim would wait for you now: beside the closest place of a goal, and on the longer first trail only of what comes next. */
-export function stopOf(game: Game): { x: number; z: number; /** How far from its middle Wim floats. */ aside: number } | null {
-  const told = TOLD.get(game);
-  if (!told) return null;
-  const goals = game.intro && told.guide ? onIntro(game, told.guide).slice(-1) : goalsOf(game, told), far = (p: Place) => Math.hypot(p.x - game.position.x, p.z - game.position.z), { stop } = goals.at(-1) ?? {};
-  if (stop) return { ...stop, aside: 0 };
-  const place = goals.filter(goal => !goal.done).flatMap(goal => goal.places()).sort((a, b) => far(a) - far(b))[0];
-  return place ? { x: place.x, z: place.z, aside: place.wide / 2 + 0.5 } : null;
+/** Where Wim hovers, and how far from its middle. */
+export interface Stop { x: number; z: number; aside: number }
+/** Where Wim should be, or null for beside you, and what it says to whoever comes close. */
+export interface Next { stop: Stop | null; line: WimLineId | null }
+/** On the longer first trail this is what comes next, and elsewhere the closest place of a goal. now: where it is already, so that it doesn't change between two that are as good. */
+export function nextFor(game: Game, now: Stop | null): Next {
+  const told = TOLD.get(game), far = (p: { x: number; z: number }) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
+  if (!told) return { stop: null, line: null };
+  if (game.intro && told.guide) {
+    const { hover, line = null, places } = onIntro(game, told.guide).at(-1)!, at = hover?.(now) ?? null, place = at ? null : places()[0];
+    return { stop: at ? { ...at, aside: 0.7 } : place ? { x: place.x, z: place.z, aside: place.wide > 2.5 ? place.wide / 2 + 0.5 : 0.7 } : null, line };
+  }
+  const place = goalsOf(game, told).filter(goal => !goal.done).flatMap(goal => goal.places().map(at => ({ ...at, line: goal.line ?? null }))).sort((a, b) => far(a) - far(b))[0];
+  return place ? { stop: { x: place.x, z: place.z, aside: place.wide / 2 + 0.5 }, line: place.line } : { stop: null, line: null };
 }
-/** Whether the rules have something for Wim to say that you haven't heard. */
-export const hasWimNews = (game: Game) => TOLD.get(game)?.wim === true;
 
-/** The longer first trail: only what comes next, and before it the one that was just done. The words are loose on purpose, because Becca wants people to find their own way. What a recipe takes stands with the recipe, and Wim says it to whoever asks twice. */
+/** The longer first trail: only what comes next, and before it the one that was just done. The words are loose on purpose, because Becca wants people to find their own way. What a recipe takes stands with the recipe. */
 function onIntro(game: Game, now: GuideStep): Goal[] {
   const things = [...game.land.things.values()], { bag, position, land: { map } } = game, steps: readonly GuideStep[] = INTRO_STEPS, at = steps.indexOf(now);
   const far = (t: { x: number; z: number }) => Math.hypot(t.x - position.x, t.z - position.z);
-  const near = (kind: string, wide: number, is: (state: Record<string, unknown>) => boolean = () => true): Place[] => { const t = things.filter(t => t.kind === kind && is(t.state)).sort((a, b) => far(a) - far(b))[0]; return t ? [{ x: t.x, z: t.z, wide, ...STARS }] : []; };
+  const near = (kind: string, wide: number, is: (state: Thing['state'], thing: Thing) => boolean = () => true): Place[] => { const t = things.filter(t => t.kind === kind && is(t.state, t)).sort((a, b) => far(a) - far(b))[0]; return t ? [{ x: t.x, z: t.z, wide, ...STARS }] : []; };
   const imps = (): Place[] => { const i = map.places?.firstImps; return i ? [{ x: i[0], z: i[1], wide: 6, deep: 4, tall: 0.8, count: 12 }] : []; };
   const garden = (board: string): Place[] => { const g = FENCINGS.find(f => f.garden.id === board)?.garden; return g ? [{ x: g.x, z: g.z, wide: g.wide, deep: g.deep, tall: 1.2, count: Math.round(g.wide * 2.5) }] : []; };
-  /** Something to make: the workbench once everything for it is there, and before that only where thistles or gem fruit come from. */
-  const craft = (text: string, recipe: RecipeId): Omit<Goal, 'done'> => {
-    const missing = listItems(RECIPES[recipe].needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item]) => item);
-    return { text, places: () => (!missing.length ? near('workbench', 1.8) : missing.includes('thistle_tuft') ? imps() : missing.includes('glow_gem') ? near('planter', 1.2) : []) };
+  /** The closest tree that this axe cuts, and the same one for as long as it stands and you are around. */
+  const tree = (now: { x: number; z: number } | null) => {
+    const axe = bestAxe(bag) ?? 'axe_stone', open = [...treesOf(game.land).values()].filter(t => cuts(axe, t.wood) && far(t) < 30 && !game.land.felled.has(t.id)), inFront = (t: { x: number; z: number; wide: number }) => ({ x: t.x + 0.6691 * (t.wide + 0.4), z: t.z + 0.7431 * (t.wide + 0.4) });
+    const same = now && open.find(t => far(t) < 14 && Math.hypot(inFront(t).x - now.x, inFront(t).z - now.z) < 0.1), best = same || open.sort((a, b) => far(a) - far(b))[0];
+    return best ? inFront(best) : null;
   };
+  /** Something to make: the workbench once everything for it is there, and before that wherever the next of it comes from. Sticks and the like lie everywhere, so Wim stays beside you for them. */
+  const craft = (text: string, recipe: RecipeId): Omit<Goal, 'done'> => {
+    const missing = listItems(RECIPES[recipe].needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item]) => item), nowhere = () => [];
+    if (!missing.length) return { text, places: () => near('workbench', 1.8), line: 'go.make' };
+    if (missing.includes('branch') || missing.includes('stone')) return { text, places: nowhere, line: 'go.sticks' };
+    if (missing.includes('birch_wood')) return { text, places: nowhere, hover: tree, line: 'go.wood' };
+    if (missing.includes('glow_gem')) {
+      const planters = things.filter(t => t.kind === 'planter');
+      if (planters.some(isRipe)) return { text, places: () => near('planter', 1.2, (_, t) => isRipe(t)), line: 'go.ripe' };
+      return planters.some(t => cropOf(t) !== null) ? { text, places: () => near('planter', 1.2, (_, t) => cropOf(t) !== null), line: 'go.grow' } : { text, places: () => near('planter', 1.2), line: 'go.seed' };
+    }
+    if (missing.includes('thistle_tuft') && at > steps.indexOf('sword')) return { text, places: imps, line: 'go.imps' };
+    return { text, places: nowhere, line: missing.includes('reed') ? 'go.reeds' : 'go.more' };
+  };
+  const camp = () => ({ x: INTRO_SPOTS.camp[0], z: INTRO_SPOTS.camp[1] });
   const all: { readonly [S in GuideStep]?: () => Omit<Goal, 'done'> } = {
-    puzzle: () => ({ text: 'Something odd down the path', places: () => garden(LESSON) }),
+    puzzle: () => ({ text: 'Something odd down the path', places: () => garden(LESSON), line: 'go.puzzle' }),
     // Wim knows a good place for it, but any other is as good.
-    bench: () => ({ text: 'A nice spot for a workbench', places: () => [], stop: { x: INTRO_SPOTS.camp[0], z: INTRO_SPOTS.camp[1] } }),
+    bench: () => ({ text: 'A nice spot for a workbench', places: () => [], hover: camp, line: 'go.put' }),
     axe: () => craft('An axe would be handy', 'axe_stone'),
     // Any tree will do.
-    wood: () => ({ text: 'Trees, and an axe', places: () => [] }),
-    tablet: () => { const ruin = ruinOf(things), at = ruin && fromRuin(ruin, AT_TABLET.x, AT_TABLET.z + 1.2); return { text: 'Old words in the ruins', places: () => (at ? [{ ...at, wide: 1.6, ...STARS }] : []) }; },
+    wood: () => ({ text: 'Trees, and an axe', places: () => [], hover: tree, line: 'go.wood' }),
+    tablet: () => { const ruin = ruinOf(things), at = ruin && fromRuin(ruin, AT_TABLET.x, AT_TABLET.z + 1.2); return { text: 'Old words in the ruins', places: () => (at ? [{ ...at, wide: 1.6, ...STARS }] : []), line: 'go.tablet' }; },
     pick: () => craft('A pickaxe, maybe', 'pick_stone'),
-    rock: () => ({ text: 'That big gray rock', places: () => near('ore_rock', 1.8, s => s.ore === 'stone' && !s.gone) }),
-    garden2: () => ({ text: 'Up the forest path', places: () => garden('pen') }),
-    planter: () => (bag.planter ? { text: 'A nice spot for a planter', places: () => near('workbench', 1.8) } : craft('A little box for growing things', 'planter')),
-    seed: () => ({ text: 'A restless seed', places: () => near('planter', 1.2, s => !s.crop) }),
+    rock: () => ({ text: 'That big gray rock', places: () => near('ore_rock', 1.8, s => s.ore === 'stone' && !s.gone), line: 'go.rock' }),
+    garden2: () => ({ text: 'Up the forest path', places: () => garden('pen'), line: 'go.puzzle' }),
+    planter: () => (bag.planter ? { text: 'A nice spot for a planter', places: () => near('workbench', 1.8), line: 'go.put' } : craft('A little box for growing things', 'planter')),
+    seed: () => ({ text: 'A restless seed', places: () => near('planter', 1.2, s => !s.crop), line: 'go.seed' }),
     wand: () => craft('A wand that builds', 'builders_wand'),
-    build: () => ({ text: 'A wall or two', places: () => near('planter', 1.2) }),
-    chest: () => (bag.storage_chest ? { text: 'A nice spot for a chest', places: () => near('workbench', 1.8) } : craft('Somewhere to keep things', 'storage_chest')),
-    garden3: () => ({ text: 'Farther along the path', places: () => garden('glen') }),
+    build: () => ({ text: 'A wall or two', places: () => near('planter', 1.2), line: 'go.wall' }),
+    chest: () => (bag.storage_chest ? { text: 'A nice spot for a chest', places: () => near('workbench', 1.8), line: 'go.put' } : craft('Somewhere to keep things', 'storage_chest')),
+    garden3: () => ({ text: 'Farther along the path', places: () => garden('glen'), line: 'go.puzzle' }),
     sword: () => craft('Something sharp', 'thorn_sword'),
-    imps: () => ({ text: 'Something jumpy by the stone path', count: `${Math.min(TUFTS, bag.thistle_tuft ?? 0)}/${TUFTS}`, places: imps }),
+    imps: () => ({ text: 'Something jumpy by the stone path', count: `${Math.min(TUFTS, bag.thistle_tuft ?? 0)}/${TUFTS}`, places: imps, line: 'go.imps' }),
     boots: () => craft('Boots, for quick feet', 'leather_boots'),
-    mantis: () => { const at = map.mantis; return { text: 'The glow up in the silk', places: () => (at && fightOf(game).boss?.resting !== false ? [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []) }; },
-    sew: () => ({ text: 'A patch, looking for a pocket', places: () => [] }),
+    mantis: () => { const at = map.mantis; return { text: 'The glow up in the silk', places: () => (at && fightOf(game).boss?.resting !== false ? [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []), line: 'go.mantis' }; },
+    sew: () => ({ text: 'A patch, looking for a pocket', places: () => [], line: 'go.sew' }),
   };
   return [steps[at - 1], now].flatMap(step => { const goal = step && all[step]?.(); return goal ? [{ ...goal, done: step !== now, step }] : []; });
 }
@@ -150,7 +176,7 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) return [lightsGoal(game, told), ...rolesGoal(game), ...nextLight(game, told)];
   return [
     {
-      text: 'Solve the puzzles', done: puzzles.length > 0 && solved === puzzles.length, count: `${solved}/${puzzles.length}`,
+      text: 'Solve the puzzles', line: 'go.puzzle', done: puzzles.length > 0 && solved === puzzles.length, count: `${solved}/${puzzles.length}`,
       places: () => puzzles.flatMap(({ kind, x, z, state }): Place[] => {
         if (state.solved === true) return [];
         if (kind === 'cairns') return [{ x, z, wide: CAIRNS.apart * 4, deep: 3, tall: 1.6, count: 10 }];
@@ -161,7 +187,7 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
     },
     ...(game.gear ? [benchGoal(game, told.bench || things.some(t => t.kind === 'workbench'))] : []),
     {
-      text: 'Forge the weapon', done: listItems(game.bag).some(([item]) => itemInfo(item).wear === 'weapon'),
+      text: 'Forge the weapon', line: 'go.make', done: listItems(game.bag).some(([item]) => itemInfo(item).wear === 'weapon'),
       // Only once it can be made there, and only the closest one, because everyone has their own.
       places() {
         if (!game.recipes.has('thorn_sword')) return [];

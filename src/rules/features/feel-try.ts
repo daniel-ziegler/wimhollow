@@ -10,6 +10,7 @@ import { bag } from './bag';
 import { calmDown, shieldNews } from './between';
 import { boardWith } from './build';
 import { IMP_KIND_IDS, type ImpKind } from './kinds';
+import { rankText, readRank } from './kinds/ranks';
 import { CHOICES } from './offhands-try';
 import { lay, liftPockets } from './patchwork';
 import { cleanSooner } from './shield';
@@ -33,24 +34,35 @@ export type Sun = (typeof SUNS)[number];
 /** Those who stand still are imps, because the others think for themselves too much for that. */
 export const FOES = { still: ['imp', 'imp', 'imp', 'imp'], imps: ['imp', 'imp', 'imp', 'imp', 'imp'], mixed: ['cub', 'imp', 'hive', 'imp'], many: Array<'imp'>(30).fill('imp'), apart: ['imp', 'cub', 'hive', 'totter'], wartlock: [] } as const satisfies Record<string, readonly ImpKind[]>;
 export type FeelFoes = keyof typeof FOES;
+/** One enemy that comes: its kind, and its tier and traits (kinds/ranks.ts). */
+export interface Comer { readonly kind: ImpKind; readonly rank: number }
 /** Whom you meet. still: they stand there and never fall. apart: further from each other. */
-export interface Crowd { kinds: readonly ImpKind[]; still: boolean; apart: boolean; boss: boolean }
+export interface Crowd { foes: readonly Comer[]; still: boolean; apart: boolean; boss: boolean }
 export const MOST_FOES = 30, MOST_FRIENDS = 5;
 export const isImpKind = (value: unknown): value is ImpKind => among(IMP_KIND_IDS, value);
-/** Reads a name from FOES, or "imp*4,cub,wartlock,still". "none" is nobody. */
+/** "imp.veteran.beefy" and back. */
+export const comerText = ({ kind, rank }: Comer) => (rank ? `${kind}.${rankText(rank)}` : kind);
+export function comerOf(text: unknown): Comer | null {
+  if (typeof text !== 'string') return null;
+  const [kind, ...words] = text.split('.'), rank = readRank(words);
+  return isImpKind(kind) && rank !== null ? { kind, rank } : null;
+}
+/** Reads a name from FOES, or "imp*4,cub.elite.deadly,wartlock,still". "none" is nobody. */
 export function crowdOf(text: unknown): Crowd | null {
   if (typeof text !== 'string') return null;
-  if (Object.hasOwn(FOES, text)) return { kinds: FOES[text as FeelFoes], still: text === 'still' || text === 'apart', apart: text === 'apart', boss: text === 'wartlock' };
-  const kinds: ImpKind[] = [], has = new Set<string>();
+  if (Object.hasOwn(FOES, text)) return { foes: FOES[text as FeelFoes].map(kind => ({ kind, rank: 0 })), still: text === 'still' || text === 'apart', apart: text === 'apart', boss: text === 'wartlock' };
+  const foes: Comer[] = [], has = new Set<string>();
   for (const part of text.split(',')) {
-    const [name = '', count = '1'] = part.split('*');
-    if (among(IMP_KIND_IDS, name)) for (let n = Math.min(MOST_FOES - kinds.length, Math.floor(Number(count)) || 1); n > 0; n--) kinds.push(name);
+    const [name = '', count = '1'] = part.split('*'), comer = comerOf(name);
+    if (comer) for (let n = Math.min(MOST_FOES - foes.length, Math.floor(Number(count)) || 1); n > 0; n--) foes.push(comer);
     else if (name === 'none' || name === 'still' || name === 'apart' || name === 'wartlock') has.add(name); else return null;
   }
-  return { kinds, still: has.has('still'), apart: has.has('apart'), boss: has.has('wartlock') };
+  return { foes, still: has.has('still'), apart: has.has('apart'), boss: has.has('wartlock') };
 }
-export function crowdText({ kinds, still, apart, boss }: Crowd): string {
-  const all = IMP_KIND_IDS.flatMap(kind => { const n = kinds.filter(k => k === kind).length; return n ? [n > 1 ? `${kind}*${n}` : kind] : []; });
+export function crowdText({ foes, still, apart, boss }: Crowd): string {
+  const many = new Map<string, number>();
+  for (const foe of [...foes].sort((a, b) => IMP_KIND_IDS.indexOf(a.kind) - IMP_KIND_IDS.indexOf(b.kind))) { const text = comerText(foe); many.set(text, (many.get(text) ?? 0) + 1); }
+  const all = [...many].map(([text, n]) => (n > 1 ? `${text}*${n}` : text));
   return [...(all.length || boss ? all : ['none']), ...(boss ? ['wartlock'] : []), ...(still ? ['still'] : []), ...(apart ? ['apart'] : [])].join(',');
 }
 

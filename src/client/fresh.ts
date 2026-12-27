@@ -1,6 +1,7 @@
 // What is new on the one page for all combat work (/?test=feel), and what to wear and whom to meet to try it. The line at the top of that page (ui/newer.ts) offers these.
 // Each line is a link too: /?test=spear opens the page with it chosen. Add a line here instead of making a page of your own (docs/guide/test-links.md).
 import type { FeelFoes } from '../rules/features/feel-try';
+import type { ImpKind } from '../rules/features/kinds';
 
 export interface Fresh {
   /** Also the id for answers and comments about it (docs/notes.md). */
@@ -8,9 +9,11 @@ export interface Fresh {
   /** What to do and to look at, in a sentence or two. PRESS becomes "Right click", or on a phone "Press the round off-hand button". */
   line: string;
   /** Main hand, off-hand, pendant and boots, then patches, as "Copy this setup" writes them. */
-  feel: string; fight: FeelFoes; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
+  feel: string; fight: FeelFoes | `${ImpKind}${string}`; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
   /** What "Mix anything" begins with: a material and an element, as `mix` in the address. */
   mix?: string;
+  /** Begins the endless waves too. */
+  waves?: true;
   /** Opens the patchwork too. */
   sews?: true;
   /** Raise it by one when the feel really changed, and it is asked about again. A small improvement needs nothing: it is found by itself (scripts/merged.ts). */
@@ -26,8 +29,12 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
-  { id: 'materials', name: 'Weapons by material', line: 'Every wooden weapon is now plain wood, and every silver one plain silver. Pick each on the right, then add a pendant to see its element.', feel: 'thorn_sword,-,-,leather_boots', fight: 'still', tests: 'running' },
-  { id: 'birch-bow', name: 'Birch Bow', line: 'It takes the place of the Silver Bow and is just as strong. Hold left click for all three shots: one arrow, two, then the one through everybody, now honey-colored.', feel: 'ramhorn_bow,-,-,leather_boots', fight: 'apart', tests: 'running', said: 'There should be no silver bow, but instead, a rarer wood bow' },
+  { id: 'materials', name: 'Weapons by material', line: 'Every wooden weapon is now plain wood, and every silver one plain silver. Pick each on the right, then add a pendant to see its element.', feel: 'thorn_sword,-,-,leather_boots', fight: 'still', tests: 'done' },
+  { id: 'tiers', name: 'Enemy tiers and traits', line: 'A Grunt, a Veteran, an Elite and a Champion come at you. On the right, under Enemies, pick a tier and any traits, and click a creature to add one like that.', feel: 'moonsliver,-,-,leather_boots', fight: 'imp,imp.veteran.beefy,imp.elite.aggressive.nimble,imp.champion.beefy.deadly.stubborn', tests: 'running' },
+  { id: 'bow', name: 'Bow release', line: 'Hold left click: two quick shots, then a long draw. The body stands still, the hand shoots back past the cheek, and string and bow snap. Press T for slow motion.', feel: 'willow_bow,-,-,leather_boots', fight: 'apart', tests: 'running', round: 1, said: 'The body should stay quiet, and the releasing arm should shoot back' },
+  { id: 'endless', name: 'Endless waves', line: 'Random enemies come from all sides, and each wave is harder. Your health is real, and it goes on until you fall. Start it with any gear under “Endless waves” on the right.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'imps', waves: true, tests: 'done' },
+  { id: 'bow-back', name: 'Bow: ready or on the back', line: 'Shoot once, then wait: the bow stays ready for a moment and goes over the shoulder onto the back. Shoot again, and it comes to the front with the first arrow. Walk and dash with it on the back too.', feel: 'willow_bow,-,-,leather_boots', fight: 'apart', tests: 'running' },
+  { id: 'birch-bow', name: 'Birch Bow', line: 'It takes the place of the Silver Bow and is just as strong. Hold left click for all three shots: one arrow, two, then the one through everybody, now honey-colored.', feel: 'ramhorn_bow,-,-,leather_boots', fight: 'apart', tests: 'done', said: 'There should be no silver bow, but instead, a rarer wood bow' },
   { id: 'mix', name: 'Mixes, with a new wind', line: 'You have the Silver Greatsword in wind. Stand still, walk, then swing: leaves and petals circle the blade, trail behind it and fly off. Then pick frost, shadow or radiance on the right: they have cold mist, dark smoke and motes of light of their own.', feel: 'frostfang,-,-,leather_boots', fight: 'apart', mix: '-,wind', tests: 'done', round: 2, said: 'Wind on weapons should go in a very different, much more organic direction' },
   { id: 'slow-motion', name: 'Slow motion', line: 'Pick a speed under the combo at the bottom, or press T for slow and back. Y stops everything, and U goes on by one picture.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'imps' },
   { id: 'hammer', name: 'Silver Hammer: one slam', line: 'Hold left click. The third blow is one slam with one ring, and nothing comes after it. Whoever it stuns sees stars. Put on the Lightning Pendant, and they get a shock instead.', feel: 'bellringer,-,-,leather_boots', fight: 'still', tests: 'done' },
@@ -39,7 +46,7 @@ export const FRESH: readonly Fresh[] = [
   { id: 'one-flame', name: 'One flame around the weapon', line: 'Attack, and PRESS to spin. Blade and trail are one fire with one outline, which the swing drags along. Try the spear, the hammer and a sword too.', feel: 'frostfang,-,fire_pendant,leather_boots', fight: 'still', tests: 'running' },
   { id: 'send', name: 'Send your sliders to Claude', line: 'Move any slider, then press “Send to Claude” under the sliders on the left. No screenshot or copying needed.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'apart' },
   { id: 'woody-hits', name: 'Woody hits', line: 'The Wooden Sword now sends off wood chips and pale splinters. Add the Fire Pendant: the chips glow and char. The hit effects are on the right, under Enemy settings.', feel: 'thorn_sword,-,-,leather_boots', fight: 'still' },
-  { id: 'spear', name: 'Bigger spear stabs', line: 'PRESS and hold for a second, then let go. The second and third stabs are much bigger, and each carries you forward.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps', round: 1, said: 'The second and third stabs need to be much bigger' },
+  { id: 'spear', name: 'Faster spear dash', line: 'PRESS and hold for a second, then let go. The dash is there in little more than half the time, and the three stabs are as before.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps', round: 2, said: 'Bigger stabs are good, make the dash faster' },
   { id: 'calm-fire', name: 'Calmer fire, with sliders', line: 'Keep attacking in every direction, also toward and away from you. The flames stay round when the blade points at you, and every slider of the trail on the left now moves the fire.', feel: 'frostfang,-,fire_pendant,leather_boots', fight: 'still', old: true },
   { id: 'bolt', name: 'Silver Staff bolt', line: 'PRESS for a quick bolt of 30 damage, or hold it for 3 seconds: 50 damage, and up to 6 enemies instead of 1.', feel: 'storm_staff,-,lightning_pendant,leather_boots', fight: 'still', round: 1, said: 'The damage difference from charging is too big' },
   { id: 'patch-list', name: 'Patchwork: light spaces', line: 'Unused spaces are one plain light cloth with a stitch around it. Put patches on it: each has its own edge, so you see which take one space and which two.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle,answer.firefly', fight: 'still', sews: true },
@@ -52,7 +59,6 @@ export const FRESH: readonly Fresh[] = [
   { id: 'side-slashes', name: 'Silver Greatsword side slashes', line: 'Keep attacking. The first two hits sweep low through the enemy and curl up at the end.', feel: 'frostfang,-,-,leather_boots', fight: 'still', old: true, said: 'Feels good' },
   { id: 'pull', name: 'Swings pull you along', line: 'Attack with no dash before the swing: the weapon pulls you as it comes around. Then try the other weapons.', feel: 'frostfang,-,-,leather_boots', fight: 'imps', old: true, said: 'Feels good' },
   { id: 'efficacy', name: 'Efficacy patches', line: 'Attack and watch the damage. On the right, under Patches, turn the Sun Button and the Sunflower on and off.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,answer.firefly,sun_button,sunflower', fight: 'still' },
-  { id: 'bow', name: 'Bow release', line: 'Hold left click: two quick shots, then a long draw. Watch the bow arm as you let go, and the arrows all the way.', feel: 'willow_bow,-,-,leather_boots', fight: 'apart' },
   { id: 'hits', name: 'Hit effects', line: 'Pick a hit effect on the right, under Enemy settings, and hit the enemies. It is made from your weapon and its pendant, so change both.', feel: 'moonsliver,-,-,leather_boots', fight: 'still' },
   { id: 'buckle', name: 'Buckle: sword and knives', line: 'Finish a combo: three free knives fly out and stick. PRESS to throw a knife: your sword also cuts where it hits.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle', fight: 'imps' },
   { id: 'twirl', name: 'Silver Greatsword spin', line: 'PRESS to spin. Walk through them while you turn.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },

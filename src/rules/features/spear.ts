@@ -22,7 +22,7 @@ const FIRST = WEAPONS.edelweiss_spear.moves.length;
 export const stabsOf = (many: number): readonly number[] => [FIRST, FIRST + 1].slice(0, many - 1).concat(FIRST + 2);
 
 /** How far the dash goes with one stab, with two and with three, in tiles, and how fast, in tiles a second. homes: how far it bends to an enemy at most, in radians. stops: how much room it leaves between you and the enemy it stops at. gap: milliseconds from one stab landing to the next. second and last: how far these stabs carry you on after the dash, and near: how close to an enemy at most. Sliders on test links change it. */
-export const LUNGE = { one: 3, two: 4.8, three: 6.5, speed: 26, homes: 0.3, stops: 1.5, gap: 170, second: 1, last: 1.5, near: 0.7 };
+export const LUNGE = { one: 3, two: 4.8, three: 6.5, speed: 45, homes: 0.3, stops: 1.5, gap: 170, second: 1, last: 1.5, near: 0.7 };
 export const lungeOf = (stabs: number) => (stabs === 1 ? LUNGE.one : stabs === 2 ? LUNGE.two : LUNGE.three);
 /** How far each step of it goes. All are as long, so that it hits at full speed. */
 export function lungeSteps(far: number): number[] {
