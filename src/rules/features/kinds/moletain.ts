@@ -10,7 +10,7 @@ export const DIG = {
   /** It comes up between `near` and `far` from you, once it has dug for `least`. After `most` it comes up right beside you too, so that nobody has to chase it. */
   near: 2.2, far: 5.6, keeps: 3.6, least: 650, most: 1400,
   emerges: 380, raises: 520, lock: 170, slaps: 380, up: 1900, quick: 900, dives: 450,
-  /** What it gets back each time it is under the ground again: a share of its full health, and a share of what it is missing. */
+  /** What it gets back each time it is under the ground again: a share of its full health, and a share of what it is missing. One of a higher tier gets back no more than any other. */
   heals: { full: 0.05, missing: 0.05 },
   /** Its hands come down on whoever is right in front of it. `after`: how long into the slap. */
   slam: { after: 60, reach: 2.4, arc: 0.85, damage: 68, push: 1.6 },
@@ -36,6 +36,7 @@ export const MOLETAIN: Kind = {
   forest: null, mountain: { share: 1, group: [1], nearest: 0 },
   takes: ({ state, facing }, angle, { damage }) => (isUnder(state) || state === 'dive' || state === 'emerge' || Math.abs(wrap(angle + Math.PI - facing)) > DIG.front && state !== 'dizzy' ? 0 : damage),
   covered: ({ state }) => isUnder(state) || state === 'dive' || state === 'emerge',
+  opens: true,
   // It is far too heavy to push.
   struck: imp => { imp.vx = imp.vz = 0; return true; },
   think,
@@ -88,7 +89,7 @@ function think(imp: Imp, step: KindStep): boolean {
     // It turns to you, but slowly.
     case 'tired': slow(14); if (who) imp.facing += Math.max(-0.075, Math.min(0.075, wrap(to(who) - imp.facing))); if (t >= (memory.up ?? DIG.up)) set('dive'); return true;
     case 'dizzy': slow(14); if (t >= DIG.dizzy) set('dive'); return true;
-    case 'dive': slow(14); if (t >= DIG.dives) { const hp = step.full; imp.hp = Math.min(hp, imp.hp + Math.round(hp * DIG.heals.full + (hp - imp.hp) * DIG.heals.missing)); set('chase'); } return true;
+    case 'dive': slow(14); if (t >= DIG.dives) { const hp = step.full, plain = Math.min(1, MOLETAIN.hp / hp); imp.hp = Math.min(hp, imp.hp + Math.round((hp * DIG.heals.full + (hp - imp.hp) * DIG.heals.missing) * plain)); set('chase'); } return true;
     default: return false;
   }
 }

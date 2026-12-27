@@ -8,7 +8,7 @@ import type { Walker } from '../land';
 import { fuse } from '../fused';
 import { BellstiltFigure } from './bellstilt-figure';
 import type { Core } from './cores';
-import type { Spots } from './rank-looks';
+import { growAhead, type Spots } from './rank-looks';
 import { CubFigure } from './cub';
 import { FleecerFigure, leapStrip } from './fleecer-figure';
 import { HogFigure } from './hogs';
@@ -53,5 +53,7 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
 const comes = (kind: string) => !APART || (query.has('show') && query.get('show') !== 'craft') || (query.get('foes') ?? '').split(',').some(part => part.split(/[*.]/)[0]!.trim() === kind);
 /** One of each creature, to make its shapes before anyone meets it. */
 export const CREATURES: readonly (() => { readonly group: THREE.Group })[] = [
-  ...Object.entries(FIGURES).filter(([kind]) => comes(kind)).map(([, f]) => () => { const figure = f.make(); fuse(figure.group); return figure; }),
+  ...Object.entries(FIGURES).filter(([kind]) => comes(kind)).flatMap(([kind, f]) => [() => { const figure = f.make(); fuse(figure.group); return figure; },
+    // What its tiers and traits grow, too.
+    () => { const figure = f.make(); growAhead(kind as ImpKind, figure.spots); fuse(figure.group); return figure; }]),
   ...(APART ? [] : [() => new HogFigure(0)]), ...(comes('wartlock') ? [() => new ToadFigure()] : [])];
