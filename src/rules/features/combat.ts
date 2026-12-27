@@ -95,7 +95,7 @@ export const WEAPONS = {
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.35, charges: true },
   ] },
   // The second tier. Each is held like an older one, and has a combo and tricks of its own, see tiers.ts.
-  /** A stab, three quick cuts, and a deep stab that sends feathers of light ahead. */
+  /** A stab, three quick cuts, and a deep stab that sends a feather of light ahead. */
   moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 4, hurry: 150, pause: 560, moves: [
     { time: 375, contact: 130, damage: 10, stagger: 8, push: 2.4, pull: 0.3, reach: 2, line: 0.4 },
     { time: 225, contact: 98, damage: 5.5, stagger: 4, push: 1, pull: 0.1 },

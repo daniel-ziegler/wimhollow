@@ -35,7 +35,7 @@ export const LENT = {
     acorn_shield: { damage: 6, reach: 1.8, arc: 1.2, push: 8, stagger: 6, daze: 500 },
     bloom_staff: { damage: 6, reach: 4, arc: 0.3, push: 1, stagger: 4 },
     cloud_staff: { damage: 9, reach: 4.4, arc: 0.4, push: 1, stagger: 5 },
-    silver_knives: { damage: 4, reach: 4, arc: 0.3, push: 1, stagger: 4 },
+    silver_knives: { damage: 12, reach: 4, arc: 0.3, push: 1, stagger: 4 },
   } as { readonly [I in ItemId]?: Hit },
   /** With a Life Pendant attached, for the person and for the friend within `near` who needs it most. */
   heals: { bloom_staff: 4, cloud_staff: 5, harvest_sickle: 2 } as { readonly [I in ItemId]?: number }, near: 7,

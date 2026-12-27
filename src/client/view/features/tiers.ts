@@ -1,4 +1,4 @@
-// What the second tier of weapons does on top of its blows: the Silver Sword's feathers of light, the ring of the Silver Hammer, the waves of light from the Silver Wand, the lightning of the Silver Staff, the light on the Silver Spear while it is charged, and the streak of a stab. See rules/features/tiers.ts.
+// What the second tier of weapons does on top of its blows: the Silver Sword's feather of light, the ring of the Silver Hammer, the waves of light from the Silver Wand, the lightning of the Silver Staff, the light on the Silver Spear while it is charged, and the streak of a stab. See rules/features/tiers.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { clamp } from '../../../rules/numbers';
@@ -8,7 +8,7 @@ import { moveIn, WEAPONS, type Weapon } from '../../../rules/features/combat';
 import type { TierNews } from '../../../rules/features/tier-news';
 import { wideAt } from '../../../rules/features/cloud-staff';
 import { LIGHT_GOES } from '../../../rules/features/healing';
-import { FEATHERS, TOLL } from '../../../rules/features/tiers';
+import { FEATHER, TOLL } from '../../../rules/features/tiers';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import { BossLightning } from './boss-lightning';
@@ -30,7 +30,7 @@ const COLOR: Record<Element, readonly [number, number]> = { fire: [0xff8722, 0xf
 const colorsOf = (element: Element | null) => (element ? COLOR[element] : DAWNLIGHT);
 /** How long each takes to go at the end, in milliseconds. */
 const RING_FADES = 220;
-const PLUMES = tuned('moonsliver', 'Feathers of light', { size: 1, strong: 0.95, fades: 130, high: 0.5 }, { size: ['Size', 0.3, 3], strong: ['Strength', 0, 1], fades: ['Time to fade, ms', 20, 800], high: ['Height', 0.05, 1.5] });
+const PLUMES = tuned('moonsliver', 'Feather of light', { size: 1, early: 45, strong: 0.95, fades: 130, high: 0.5 }, { size: ['Size', 0.3, 3], early: ['Leaves before the hit, ms', 0, 200], strong: ['Strength', 0, 1], fades: ['Time to fade, ms', 20, 800], high: ['Height', 0.05, 1.5] });
 const BELL = tuned('bellringer', 'Ring of the bell', { strong: 0.85, fades: RING_FADES, early: 1.6 }, { strong: ['Strength', 0, 1], fades: ['Time to fade, ms', 40, 1000], early: ['Fast at first', 1, 4] });
 const WAND = tuned('cloud_staff', 'Waves of light', { wide: 1, deep: 1, tall: 1, big: 1.5, strong: 1, echo: 0.38, fades: 240 }, { wide: ['Width', 0.3, 3], deep: ['Thickness', 0.2, 3], tall: ['Height', 0, 4], big: ['Second wave: how much thicker', 0.5, 4], strong: ['Strength', 0, 1], echo: ['Softer wave behind', 0, 1], fades: ['Time to fade, ms', 40, 1000] });
 const BOLT = tuned('storm_staff', 'Bolt', { thick: 0.85, jagged: 0.3, corners: 3.4, gap: 26, lasts: 280, forks: 2 }, { thick: ['Thickness', 0.3, 6], jagged: ['How jagged', 0, 1], corners: ['Corners', 0.5, 6], gap: ['Time from one to the next, ms', 5, 150], lasts: ['How long you see it, ms', 100, 900], forks: ['Small branches', 0, 6] });
@@ -47,6 +47,7 @@ const streakOf = (item: 'moonsliver' | 'edelweiss_spear') => tuned(item, 'Streak
 const STREAKS = { moonsliver: streakOf('moonsliver'), edelweiss_spear: streakOf('edelweiss_spear') };
 const GLINT = tuned('edelweiss_spear', 'Light on the tip, charging', { size: 1, spin: 1 }, { size: ['Size', 0, 4], spin: ['Spin', 0, 5] });
 
+const LAST = WEAPONS.moonsliver.moves.length - 1;
 /** A feather that flies toward +z, one tile to each side and two long. thin: how much of its width it keeps. */
 function feather(thin: number) {
   const s = new THREE.Shape(), w = 0.62 * thin;
@@ -54,7 +55,7 @@ function feather(thin: number) {
   s.lineTo(-w * 0.26, -0.5); s.lineTo(-w * 0.72, -0.62); s.lineTo(-w * 0.5, -0.24); s.lineTo(-w, -0.3); s.quadraticCurveTo(-w * 1.3, 0.35, 0, 1);
   return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2).scale(1, 1, -1);
 }
-interface Wave { x: number; z: number; /** Null for a ring. */ dir: number | null; far: number; wide: number; soft: number; /** The Silver Hammer's own. */ bell?: true; at: number; ends: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
+interface Wave { x: number; z: number; /** Null for a ring. */ dir: number | null; far: number; wide: number; soft: number; /** The Silver Hammer's own. */ bell?: true; /** Whose feather it is, until the server has told how far it flies. */ guessed?: number | undefined; at: number; ends: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
 
 const shapes = new Map<string, THREE.BufferGeometry>();
 /** The light of the Silver Wand: a white edge in front, silver behind it, or the color of its element, that runs out on the ground, and a low curtain that stands up from the edge and fades. It goes toward +z and reaches one tile to each side. */
@@ -106,10 +107,15 @@ function live(game: Game): Scene {
     const own = new THREE.Group(), paints = colorsOf(element).map((color, i) => { const paint = flat(color, 1), mesh = new THREE.Mesh((shape === 'feather' ? feathers : rings)[i], paint); mesh.renderOrder = 3 + i; mesh.position.y = i * 0.02; own.add(mesh); return paint; });
     group.add(own); waves.push({ ...more, group: own, paints });
   };
+  /** The feather of the Silver Sword leaves the blade. */
+  const leaves = (by: number, element: Element | null, more: Pick<Wave, 'x' | 'z' | 'far' | 'wide' | 'at' | 'ends' | 'guessed'> & { dir: number }) => {
+    send('feather', element, { ...more, soft: 1 });
+    fight.note({ t: 'feather', by, x: more.x + Math.sin(more.dir) * FEATHER.from, z: more.z + Math.cos(more.dir) * FEATHER.from, dir: more.dir, n: 0 });
+  };
   // The sparks of the Silver Staff while lightning is in it.
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), storm = new BossLightning(() => calm.matches); group.add(storm.group);
   let was = performance.now(); const crackled = new Map<number, number>();
-  /** Whose blow with the Silver Staff has flashed already. */
+  /** Whose blow with the Silver Staff has flashed already, and whose stab with the Silver Sword has sent its feather. */
   const struck = new WeakSet<object>();
   const levels = new Map<number, { since: number; level: number }>(), spot = new THREE.Vector3();
   const ahead = (far: number, y: number) => (who: number, dir: number, x: number, z: number) => () => { const at = game.people.get(who)?.shown ?? { x, z }; return { x: at.x + Math.sin(dir) * far, y, z: at.z + Math.cos(dir) * far }; };
@@ -149,10 +155,12 @@ function live(game: Game): Scene {
       const news = data as unknown as TierNews, now = performance.now(), { by, x, z } = news;
       switch (news.t) {
         case 'tip': fight.note({ t: 'tip', by, x, z, dir: news.dir, n: 0 }); break;
-        case 'feathers': {
-          const { dir, far: fars, wide, element } = news;
-          fars.forEach((far, i) => send('feather', element, { x, z, dir: dir + FEATHERS.fan[i]!, far, wide, soft: 1, at: now, ends: now + (far - FEATHERS.from) / FEATHERS.speed * 1000 }));
-          fight.note({ t: 'feathers', by, x: x + Math.sin(dir) * FEATHERS.from, z: z + Math.cos(dir) * FEATHERS.from, dir, n: 0 }); break;
+        case 'feather': {
+          const { dir, far, wide, element } = news, ends = now + (far - FEATHER.from) / FEATHER.speed * 1000, flies = waves.find(w => w.guessed === by);
+          if (!flies) { leaves(by, element, { x, z, dir, far, wide, at: now, ends }); break; }
+          // It is on its way already. From where it is now, it goes on so that it ends when the server says.
+          const on = (now - flies.at) / (flies.ends - flies.at) * (flies.far - FEATHER.from), q = Math.min(0.9, on / Math.max(0.1, far - FEATHER.from));
+          Object.assign(flies, { far, wide, ends, at: (now - q * ends) / (1 - q), guessed: undefined }); break;
         }
         // One big ring and nothing after it, because Tobias found several too many.
         case 'toll': send('ring', news.element, { x, z, dir: null, far: news.far, wide: 0, soft: 1, bell: true, at: now, ends: now + news.far / TOLL.speed * 1000 }); fight.note({ t: 'toll', by, x, z, dir: 0, n: 0 }); break;
@@ -191,6 +199,15 @@ function live(game: Game): Scene {
     },
     frame(now) {
       for (const { mesh } of glints.values()) mesh.visible = false;
+      // The feather leaves with the stab itself. The server tells about it only a moment after the blade is out, which looks late.
+      for (const [who, s] of fight.swings) {
+        const person = game.people.get(who), since = (now - s.at) * s.quick - moveIn('moonsliver', LAST).contact + PLUMES.early;
+        if (s.weapon !== 'moonsliver' || s.move !== LAST || since < 0 || since > 150 || struck.has(s) || !person) continue;
+        struck.add(s);
+        const { x, z } = who === game.you ? game.position : person.shown;
+        const element = elementsOf(game).edges.get(who);
+        leaves(who, element === 'fire' || element === 'lightning' || element === 'life' ? element : null, { x, z, dir: s.dir, far: FEATHER.far, wide: FEATHER.wide, at: now, ends: now + (FEATHER.far - FEATHER.from) / FEATHER.speed * 1000, guessed: who });
+      }
       // Light flashes off the Silver Staff where it strikes. With lightning in it, sparks fly off both its ends while it whirls.
       for (const [who, s] of fight.swings) {
         const ms = (now - s.at) * s.quick, person = game.people.get(who);
@@ -243,7 +260,7 @@ function live(game: Game): Scene {
       for (const { x, z, dir, far, wide, soft, bell, at, ends, group: own, paints } of waves) {
         const q = clamp((now - at) / Math.max(1, ends - at));
         if (dir !== null) {
-          const on = FEATHERS.from + (far - FEATHERS.from) * q, left = 1 - clamp((now - ends) / PLUMES.fades), size = PLUMES.size * wide * (0.7 + 0.3 * clamp(q * 4)) * (0.6 + 0.4 * left);
+          const on = FEATHER.from + (far - FEATHER.from) * q, left = 1 - clamp((now - ends) / PLUMES.fades), size = PLUMES.size * wide * (0.7 + 0.3 * clamp(q * 4)) * (0.6 + 0.4 * left);
           own.position.set(x + Math.sin(dir) * on, PLUMES.high, z + Math.cos(dir) * on); own.rotation.y = dir; own.scale.set(size * 1.35, 1, size * 1.7);
           for (const paint of paints) paint.opacity = PLUMES.strong * left;
         } else {

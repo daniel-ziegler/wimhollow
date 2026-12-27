@@ -131,7 +131,7 @@ export class FightSounds {
       // The blade goes into the ground, and one thorn after the other breaks out of it.
       case 'rift': if (h.n) break; tone(t, 0.42, 120, 30, 1.2); hiss(t, 0.2, 900, 160, 0.6, 0.003); [0, 1, 2, 3, 4].forEach(i => { tone(t + 0.03 + i * 0.05, 0.1, (170 + i * 26) * p, 70, 0.4, 'triangle'); hiss(t + 0.03 + i * 0.05, 0.08, 2600 + i * 300, 700, 0.4, 0.002); }); break;
       // The silver of the second tier rings like a small bell.
-      case 'feathers': hiss(t, 0.24, 3000 * p, 1200, 0.4, 0.02); [1175, 1480, 1760].forEach((f, i) => tone(t + i * 0.035, 0.34, f, f * 0.995, 0.1, 'triangle')); break;
+      case 'feather': hiss(t, 0.24, 3000 * p, 1200, 0.4, 0.02); [1175, 1480, 1760].forEach((f, i) => tone(t + i * 0.035, 0.34, f, f * 0.995, 0.1, 'triangle')); break;
       // Without lightning in it, the ray of the Silver Staff rings like glass.
       case 'bolt': if (!shocks(h.by)) { tone(t, 0.26, 1760 * p, 1740 * p, 0.16, 'triangle'); tone(t, 0.18, 2637 * p, 2620 * p, 0.09); tone(t, 0.14, 420 * p, 130, 0.4); hiss(t, 0.08, 6000, 2600, 0.45, 0.002); break; }
         hiss(t, 0.05, 7500, 2600, 0.9, 0.001); tone(t, 0.13, 1500 * p, 170 * p, 0.3, 'sawtooth'); tone(t + 0.03, 0.1, 900 * p, 240 * p, 0.2, 'square'); if (h.n > 1) hiss(t + 0.07, 0.08, 5200, 1800, 0.4, 0.002); break;
