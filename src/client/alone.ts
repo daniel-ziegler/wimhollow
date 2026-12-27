@@ -16,6 +16,8 @@ import { tryFarm } from '../rules/features/farm-try';
 import { tryChopping } from '../rules/features/chopping-try';
 import { tryMining } from '../rules/features/mining-try';
 import { bringHog } from '../rules/features/hogs';
+import { wearAtOnce } from '../rules/features/quick-gear';
+import { isItemId } from '../rules/items';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
 import { tryRaid } from '../rules/features/raid-try';
@@ -192,6 +194,7 @@ export class Alone {
         else if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.helpers === 'number') this.bring(m.ask.helpers);
         else if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.practice === 'boolean') { if (this.helpers) { this.helpers.practice = m.ask.practice; this.helpers.set(m.ask.practice ? 2 : 0); } }
         else if (m.t === 'ask' && m.feature === 'testing' && isHintPlace(m.ask.hints)) { if (this.adventure) tryHints(this.adventure, you, m.ask.hints); }
+        else if (TEST !== null && m.t === 'ask' && m.feature === 'testing' && isItemId(m.ask.wears)) { if (this.adventure) wearAtOnce(this.adventure, you, m.ask.wears); }
         else if (MOUNTAIN && m.t === 'ask' && m.feature === 'testing' && isFight(m.ask.fight)) { if (this.adventure) tryFight(this.adventure, you, m.ask.fight); }
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && isWay(m.ask.way)) { if (this.adventure) layWay(this.adventure, you, m.ask.way); }
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.level === 'number') { if (this.adventure) beLevel(this.adventure, you, m.ask.level); }
