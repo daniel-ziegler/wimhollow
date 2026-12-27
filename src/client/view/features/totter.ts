@@ -2,6 +2,7 @@
 // From the concept art. Each mushroom is drawn by itself, so a tower can lose one and get it back.
 import * as THREE from 'three';
 import type { Core } from './cores';
+import type { Spots } from './rank-looks';
 import { mushroomsIn, SLAM, slamOf, TOTTER, TROUPE } from '../../../rules/features/kinds/totter';
 import { reactsOf } from '../../../rules/features/reacts';
 import { springOf, whiteAt } from './reacts';
@@ -87,7 +88,7 @@ export function slamStrip(imp: SeenImp): Strip | null {
 
 class Mushroom {
   readonly group = new THREE.Group();
-  readonly faces; private readonly arms; private readonly feet;
+  readonly faces; readonly arms; private readonly feet;
   /** When it climbed on, for one that came back. */
   joined = -1e9;
   get r() { return LOOKS[this.i]!.r; }
@@ -124,6 +125,12 @@ export class TotterFigure {
   get bare() { return this.all.flatMap(m => Object.values(m.faces)); }
   dispose() { this.flash.dispose(); }
   /** The mushroom in the middle of the tower. */
+  /** Where its tier and traits show. */
+  get spots(): Spots[] {
+    const { flash } = this;
+    return this.all.map(m => ({ flash, size: m.r / 0.36, head: { on: m.group, at: [0, m.r * 1.55, -m.r * 0.16], wide: m.r * 0.94, tip: -0.3 }, brow: { on: m.group, at: [m.r * 0.4, m.r * 0.98, m.r * 0.74], turn: 0.45 }, neck: { on: m.group, at: [0, m.r * 0.4, 0], wide: m.r * 0.72 },
+      back: { on: m.group, at: [0, m.r * 0.85, -m.r * 0.75], wide: m.r * 0.6 }, hands: m.arms.map((on, i) => ({ on, at: [SIDES[i]! * m.r * 0.58, -m.r * 0.05, m.r * 0.4], way: [SIDES[i]! * 0.4, 0, 1] })) }));
+  }
   get core(): Core { const there = this.all.filter(m => m.group.visible), m = there[there.length >> 1] ?? this.all[0]!; return { on: m.group, at: [0, m.r * 0.9, 0], wide: m.r * 0.9 }; }
 
   pose(imp: SeenImp, now: number, seconds: number) {

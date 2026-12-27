@@ -11,6 +11,7 @@ import { BLOOM_BEAM } from './bloom-beam';
 import { kinOf } from '../../rules/features/combat';
 import type { ItemId } from '../../rules/items';
 import { gaits } from './moves/gait';
+import { spotting, steadies } from './moves/head';
 import type { Blade, More, Person, Pose } from '../game';
 import { shieldOnArm, straps } from './acorn-shield';
 import { bent, Cloth } from './cloth';
@@ -556,5 +557,9 @@ export class PeopleView {
     if (thing) { bent(thing.back.position.copy(worn!.at), folds); thing.back.quaternion.copy(worn!.turn).premultiply(fold.setFromAxisAngle(SIDEWAYS, folds)); }
     parts.head.rotation.set(folds * 0.55 - 0.12 - lean * 0.5 - duck * 0.2, -twist * 0.75 + (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);
     if (more) { const { head } = parts, [yaw, over, tipped] = more.head, much = more.free.much; head.rotation.set(head.rotation.x * (1 - much) + over, head.rotation.y * (1 - much) + yaw, tipped); }
+    if (held && !held.lie) {
+      const at = parts.head.rotation, looks = (1 - sway) * Math.sin(time * 0.8) * 0.25 * (1 - (more?.free.much ?? 0));
+      at.set(at.x + steadies(up.rotation.x + folds, at.x + 0.12) * 0.8, at.y + steadies(twist, at.y - looks) + spotting(held.spin ?? 0), at.z + steadies(up.rotation.z, at.z));
+    }
   }
 }

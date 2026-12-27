@@ -1,6 +1,7 @@
 // How the Oompaw looks and moves: a small, very round marmot with a big head and a hat, behind an alphorn on a small sled. From the concept art.
 import * as THREE from 'three';
 import type { Core } from './cores';
+import type { Spots } from './rank-looks';
 import { HORN, OOMPAW } from '../../../rules/features/kinds/oompaw';
 import { reactsOf } from '../../../rules/features/reacts';
 import { springOf, whiteAt } from './reacts';
@@ -83,6 +84,12 @@ export class OompawFigure extends Beast {
     this.sled = this.add(s.sled, this.whole, [0, 0, 1.2]);
   }
 
+  /** Where its tier and traits show. */
+  get spots(): Spots[] {
+    const { flash, body, head } = this;
+    return [{ flash, size: 1.1, head: { on: this.hat, at: [0, 0.03, 0], wide: 0.29 }, brow: { on: head, at: [0.15, 0.09, 0.27], turn: 0.4 }, neck: { on: body, at: [0, 0.74, 0.05], wide: 0.34 }, back: { on: body, at: [0, 0.6, -0.36], wide: 0.3 },
+      hands: this.arms.map((on, i) => ({ on, at: [i ? -0.31 : 0.31, 0.04, 0.45], way: [0, 0.2, 1] })) }];
+  }
   get core(): Core { return { on: this.body, at: [0, 0.5, 0], wide: 0.46 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
     const { state, t } = imp, { blast, toot, slide, plug } = HORN, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), breath = Math.sin(time * 2.2);
