@@ -72,9 +72,9 @@ export class FightSounds {
         // It hums through the air, and the lightning in it crackles. The bolts have their own sound.
         else if (h.weapon === 'storm_staff') {
           if (!h.move) hiss(t + 0.11, 0.14, 500 * p, 2300 * p, 0.55, 0.05);
-          else if (h.move === 1) hiss(t + 0.08, 0.2, 460 * p, 2500 * p, 0.6, 0.11);
+          else if (h.move === 1) hiss(t + 0.12, 0.14, 460 * p, 2700 * p, 0.8, 0.07);
           // The twirl is one rush of air for each end, just before that strikes, and the second is higher.
-          else if (h.move < 4) { const lands = h.move === 2 ? 0.18 : 0.14; hiss(t + lands - 0.12, 0.17, (400 + h.move * 80) * p, (1900 + h.move * 400) * p, 0.6, 0.11); tone(t + lands - 0.12, 0.2, 60 + h.move * 40, 110 + h.move * 60, 0.12, 'triangle'); }
+          else if (h.move < 4) { const lands = h.move === 2 ? 0.225 : 0.19; hiss(t + lands - 0.08, 0.14, (400 + h.move * 80) * p, (2100 + h.move * 400) * p, 0.9, 0.07); tone(t + lands - 0.12, 0.2, 60 + h.move * 40, 110 + h.move * 60, 0.12, 'triangle'); }
           // It hums higher still until it is let go.
           else if (h.move === 4) { tone(t, 0.16, 250, 460, 0.13, 'triangle'); hiss(t, 0.14, 1200, 3800, 0.13, 0.11); hiss(t + 0.11, 0.3, 380 * p, 2800 * p, 0.95, 0.12); tone(t + 0.13, 0.32, 95, 40, 0.7); }
           else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);

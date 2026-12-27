@@ -6,8 +6,7 @@ import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import type { Game, Person } from '../../game';
-import type { ImpKind } from '../../../rules/features/kinds';
-import { POWERS } from '../../makings/matter';
+import { POWERS, type Foe } from '../../makings/matter';
 import { mixOf } from '../../makings/mix';
 import { ARC } from '../../pack/arc';
 import type { Element } from '../../pack/look';
@@ -109,7 +108,7 @@ class ElementScene implements Scene {
     });
   }
   /** What an element does in an enemy once the blow is over (`after` in client/makings/matter.ts), for as long as it stays in one like that. */
-  private after(e: Element, mark: Mark, kind: ImpKind, dir: number) {
+  private after(e: Element, mark: Mark, kind: Foe, dir: number) {
     const { after } = POWERS[e]; if (!after) return;
     const { how, size } = after, ms = after.ms * mixOf('fists', e, kind).stays, [id, x, z] = mark;
     if (how === 'zap') { this.zap(mark, size); return; }
@@ -118,7 +117,6 @@ class ElementScene implements Scene {
     const fx = this.use(e, ms);
     if (how === 'grows') fx.mark(e, x, 0, z, size, ms);
     else if (how === 'clings') fx.mark(e, 0, 0.3, 0, size, ms, 0, this.seen(mark));
-    else if (how === 'opens') fx.halo(e, this.chest(mark), size, ms);
     else fx.drift(e, x, z, dir, 1.8, 5, ms, 0.4, size);
   }
   private burn(mark: Mark, big: boolean) {
@@ -193,6 +191,11 @@ class ElementScene implements Scene {
     const { fight, elements } = this, ms = Math.min(elapsedMs, 100);
     for (const o of this.later.filter(o => o.at <= now)) { this.later.splice(this.later.indexOf(o), 1); o.run(); }
     for (const id of elements.ails.keys()) if (!fight.imps.has(id)) { elements.ails.delete(id); }
+    // The same in a boss, on the side where the blow came from. Its shock is among what the rules tell.
+    for (const h of fight.harmed) if (h.who === 'boss' && !h.extra && fight.boss) {
+      const e = elements.edges.get(h.by), by = this.game.people.get(h.by)?.shown, { name, x, z, radius } = fight.boss; if (!e || !by || POWERS[e].after?.how === 'zap') continue;
+      const way = Math.atan2(by.x - x, by.z - z); this.after(e, [0, x + Math.sin(way) * radius, z + Math.cos(way) * radius], name, way + Math.PI);
+    }
     for (const [id, until] of this.held) if (until < now) this.held.delete(id);
     for (const h of fight.happened) {
       if (h.t === 'hit' && !h.far) { const e = elements.edges.get(h.by); if (e) this.after(e, [h.imp, h.x, h.z], h.kind, h.dir); }
@@ -228,7 +231,7 @@ class ElementScene implements Scene {
   private edge(person: Person, e: Element, now: number, ms: number, seconds: number) {
     const blade = this.bladeOf(person.id), busy = this.fight.busy(person.id, now), { shown, pose } = person, stopped = this.fight.frozen && person.id === this.game.you;
     blade.roused += (Number(busy) - blade.roused) * (1 - Math.exp(-seconds * (busy ? 32 : 5)));
-    const on = blade.coat.frame(e, now, person.id, shown, blade.roused, stopped ? 0 : ms);
+    const on = blade.coat.frame(e, now, person.id, shown, blade.roused, stopped ? 0 : ms, this.fight.swings.get(person.id)?.move);
     if (pose?.blade) pose.blade = { ...pose.blade, glow: Coat.glow(e) * (0.1 + 0.9 * blade.roused), light: Coat.light(e) };
     if (on) { const power = Math.max(0.4 * blade.roused, 0.8 * on.wake); if (power > 0.02) this.use(e, 0).gleam(on, power); }
     for (const { power, ...at } of blade.trails.frame(stopped ? 0 : ms, now, shown, pose?.turn ?? shown.facing)) this.use(e, 0).gleam(at, power);

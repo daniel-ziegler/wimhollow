@@ -21,8 +21,8 @@ const FIRST = WEAPONS.edelweiss_spear.moves.length;
 /** Which moves these stabs are. The last is always the strong one. */
 export const stabsOf = (many: number): readonly number[] => [FIRST, FIRST + 1].slice(0, many - 1).concat(FIRST + 2);
 
-/** How far the dash goes with one stab, with two and with three, in tiles, and how fast, in tiles a second. homes: how far it bends to an enemy at most, in radians. stops: how much room it leaves between you and the enemy it stops at. gap: milliseconds from one stab landing to the next. Sliders on test links change it. */
-export const LUNGE = { one: 3, two: 4.8, three: 6.5, speed: 26, homes: 0.3, stops: 1.5, gap: 120 };
+/** How far the dash goes with one stab, with two and with three, in tiles, and how fast, in tiles a second. homes: how far it bends to an enemy at most, in radians. stops: how much room it leaves between you and the enemy it stops at. gap: milliseconds from one stab landing to the next. second and last: how far these stabs carry you on after the dash, and near: how close to an enemy at most. Sliders on test links change it. */
+export const LUNGE = { one: 3, two: 4.8, three: 6.5, speed: 26, homes: 0.3, stops: 1.5, gap: 170, second: 1, last: 1.5, near: 0.7 };
 export const lungeOf = (stabs: number) => (stabs === 1 ? LUNGE.one : stabs === 2 ? LUNGE.two : LUNGE.three);
 /** How far each step of it goes. All are as long, so that it hits at full speed. */
 export function lungeSteps(far: number): number[] {
@@ -31,6 +31,13 @@ export function lungeSteps(far: number): number[] {
 }
 /** For how many milliseconds the point is held out before the first stab lands, so that it lands as the dash ends. */
 export const lungeHolds = (far: number, move: number, quick: number) => Math.max(0, lungeSteps(far).length * STEP_MS - moveIn('edelweiss_spear', move).contact / quick);
+/** How far a stab that comes after the dash carries them on. */
+export const carriesOn = (move: number) => (move === FIRST + 2 ? LUNGE.last : LUNGE.second);
+/** Its steps, which are over as it lands. They get shorter and shorter. */
+export function carrySteps(far: number, move: number, quick: number): number[] {
+  const many = far < 0.05 ? 0 : Math.max(2, Math.round(moveIn('edelweiss_spear', move).contact / quick / STEP_MS)), all = many * (many + 1) / 2;
+  return Array.from({ length: many }, (_, i) => far * (many - i) / all);
+}
 /** After how many milliseconds of one stab the next begins. */
 export const stabLasts = (move: number, next: number) => Math.max(0, moveIn('edelweiss_spear', move).contact + LUNGE.gap - moveIn('edelweiss_spear', next).contact);
 
@@ -51,7 +58,8 @@ const rush: Ability = {
     const far = Math.min(held?.far ?? Infinity, lungeOf(stabs));
     if (!flurry(adventure, player, dir, stabsOf(stabs), stabLasts, (move, quick) => lungeHolds(far, move, quick))) return false;
     // A second and a bit, because their steps are on their way for a while.
-    if (far) adventure.lunge(player, far + 0.1, 24);
+    const later = stabsOf(stabs).slice(1).reduce((sum, move) => sum + carriesOn(move), 0);
+    adventure.lunge(player, far + later + 0.1, 30, later);
     return true;
   },
 };

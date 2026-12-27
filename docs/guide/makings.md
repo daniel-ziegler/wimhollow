@@ -17,7 +17,7 @@ const { item, body, stays } = mixOf(weapon, element, imp.kind); // element: what
 
 | What is new | Its one line |
 | --- | --- |
-| A weapon | `MAKINGS`: how it hits, its material, and an element that lives in it |
+| A weapon | `MAKINGS`: how it hits, its material by what strikes in its picture and not by its name, a `hint` of something else on it, and an element that lives in it |
 | A material | `MATERIALS`: four colors, what it breaks into, and its traits |
 | An enemy or a boss | `BODIES`: the same, with what flies out of it |
 | An element | its look in `pack/look.ts`, and `POWERS`: what it does to anything (`always`) and to whatever has a trait (`on`), and what goes on in an enemy after a blow (`after`) |
@@ -30,4 +30,4 @@ const { item, body, stays } = mixOf(weapon, element, imp.kind); // element: what
 
 `npm run mixes -- --weapons "Silver Sword,Silver Hammer" --materials "As made,Wood" --elements "Fire,Frost" --foes "Imp,Grumblehive"`
 
-The names are those on the buttons of the page. `--at 60,120,200` takes several moments of each, and `--link "&hit=edge"` adds anything to the address.
+The names are those on the buttons of the page. `--at 60,120,200` takes several moments of each, `--late 130` waits so long after the hit, `--near 300` goes closer, and `--link "&hit=edge"` adds anything to the address.
