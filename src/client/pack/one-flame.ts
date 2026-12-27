@@ -9,7 +9,9 @@ const MELTS = 6;
 /** The picture of heat is at most this many points high. */
 const TALLEST = 900;
 /** For whatever is hot. x: 0 is the edge of the fire, 1 its middle, and below 0 it is outside but still draws other fire closer. solid: how much hides what is behind. */
-export const HEAT = /* glsl */`void heat(float x, float solid) { if (x < -.6) discard; float e = exp(${MELTS.toFixed(1)}*min(x, 1.05)); o = vec4(e, e*(gl_FragCoord.z - .5), e*solid, 0.); }`;
+export const HEAT = /* glsl */`void heat(float x, float solid, float under) { if (x < -.6) discard; float e = exp(${MELTS.toFixed(1)}*min(x, 1.05)); o = vec4(e, e*(gl_FragCoord.z + min(under, 0.) - .5), e*solid, 0.); }`;
+/** For the vertex shader of whatever is hot: how much closer to the eye each point has to be drawn so that the ground doesn't cut the fire off in a straight line. y: its height. moved: how much closer it was drawn already, in tiles. Above the ground nothing changes. */
+export const UNDER = /* glsl */`out float vUnder; float under(float y, float moved) { return .5*projectionMatrix[2][2]*((.04 - y)/max(viewMatrix[1][2], .2) - moved); }`;
 /** It adds to the picture of heat. */
 export const HEATS = ADDS;
 /** Needs `paint` from the head of the elements' shaders (edge.ts). */

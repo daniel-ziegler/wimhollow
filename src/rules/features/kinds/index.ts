@@ -7,12 +7,32 @@ import { IMP } from './imp';
 import type { Kind } from './kind';
 import { MOLETAIN } from './moletain';
 import { OOMPAW } from './oompaw';
+import { FORGET, powerOf, THREAT } from './ranks';
+import { shareOf, threatOf as threat } from './strength';
 import { TOTTER } from './totter';
 import { WHIRLIGILL } from './whirl';
 
 export type { Kind, KindStep } from './kind';
-export { fullHealth, strengthOf } from './strength';
+export { blowOf, fullHealth } from './strength';
 export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl: WHIRLIGILL, bellstilt: BELLSTILT_KIND, fleecer: FLEECER, oompaw: OOMPAW, moletain: MOLETAIN } as const satisfies Record<string, Kind>;
 export type ImpKind = keyof typeof IMP_KINDS;
 export const IMP_KIND_IDS = Object.keys(IMP_KINDS) as ImpKind[];
-export const kindOf = (imp: { readonly kind: ImpKind }): Kind => IMP_KINDS[imp.kind];
+/** Its numbers, with what its tier and its traits make of them (ranks.ts). Health and damage are still the plain ones there: ask `fullHealth` and `blowOf`. */
+export const kindOf = (imp: { readonly kind: ImpKind; readonly rank?: number }): Kind => (imp.rank ? ranked(imp.kind, imp.rank) : IMP_KINDS[imp.kind]);
+const known = new Map<string, Kind>();
+FORGET.push(() => known.clear());
+function ranked(id: ImpKind, rank: number): Kind {
+  const key = `${id} ${rank}`, old = known.get(key);
+  if (old) return old;
+  const own: Kind = IMP_KINDS[id], power = powerOf(rank), size = 1 + (power.size - 1) * shareOf(own.hp), made: Kind = {
+    ...own, power: { ...power, size }, radius: own.radius * size, target: own.target * size, bite: own.bite * size,
+    speed: own.speed * power.speed, stroll: own.stroll * power.speed, sight: Math.max(own.sight, power.spots), lose: own.lose * power.chase, roam: own.roam * power.chase,
+    hurt: own.hurt * power.dazed, together: own.together + power.together,
+    // A kind with its own answer to many hits keeps that.
+    temper: Number.isFinite(own.temper) ? Math.max(1, own.temper - power.stubborn) : own.temper,
+  };
+  known.set(key, made);
+  return made;
+}
+/** How hard one is to beat, for whoever picks enemies up to a limit. A plain imp is 1. */
+export const threatOf = (imp: { readonly kind: ImpKind; readonly rank?: number }, gear: boolean): number => threat(kindOf(imp), THREAT[imp.kind], gear);

@@ -4,6 +4,7 @@ import type { Object3D } from 'three';
 import * as THREE from 'three';
 import { itemInfo, isItemId, type ItemId } from '../../rules/items';
 import { fullHealth, kindOf, type ImpKind } from '../../rules/features/kinds';
+import { rankedName } from '../../rules/features/kinds/ranks';
 import { DROPS } from '../../rules/features/drops';
 import { isOre, ORES } from '../../rules/mining';
 import { thingInfo, type ThingKind } from '../../rules/things';
@@ -86,9 +87,9 @@ export class Around {
     for (const imp of fight.imps.values()) {
       if (imp.state === 'dead' || imp.state === 'sprout' || imp.hp <= 0 || !near(imp)) continue;
       const f = FIGURES[imp.kind];
-      out.push({ key: `foe ${imp.id}`, side: 'foe', id: imp.id, x: imp.x, z: imp.z, tall: (f.tallNow?.(imp) ?? f.tall) - 0.2, wide: Math.max(0.36, f.wide), low: 0, shape: figured(combat?.figureOf(imp.id)), tell: () => {
+      out.push({ key: `foe ${imp.id}`, side: 'foe', id: imp.id, x: imp.x, z: imp.z, tall: ((f.tallNow?.(imp) ?? f.tall) - 0.2) * (kindOf(imp).power?.size ?? 1), wide: Math.max(0.36, f.wide * (kindOf(imp).power?.size ?? 1)), low: 0, shape: figured(combat?.figureOf(imp.id)), tell: () => {
         const after = imp.state === 'idle' ? undefined : imp.after === game.you ? 'you' : game.people.get(imp.after)?.name;
-        return { name: upper(kindOf(imp).one), what: after ? `After ${after}` : 'Enemy', text: FOES[imp.kind], health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null };
+        return { name: imp.rank ? rankedName(kindOf(imp).one, imp.rank) : upper(kindOf(imp).one), what: after ? `After ${after}` : 'Enemy', text: FOES[imp.kind], health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null };
       } });
     }
     const { boss } = fight, toad = boss && links.sceneOf(boss.name === 'wartlock' ? 'toad' : 'bosses');

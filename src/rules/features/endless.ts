@@ -7,7 +7,7 @@ import type { Player } from '../world';
 import { canFight, impsIn, isDown, removeImp, spawnFoe, standUp } from './combat';
 import { grudgesOf } from './grudges';
 import type { Imp } from './imps';
-import { fullHealth, IMP_KIND_IDS, IMP_KINDS, strengthOf, type Kind, type ImpKind } from './kinds';
+import { blowOf, fullHealth, IMP_KIND_IDS, IMP_KINDS, type Kind, type ImpKind } from './kinds';
 import { mistAt } from './mist';
 import { provoke } from './offhands-try';
 
@@ -26,7 +26,7 @@ export interface Buy { readonly kind: ImpKind; readonly cost: number }
 /** How much trouble a kind is, next to an imp: by its health and by how hard it hits. Those whose harm isn't in their numbers, such as poison, count as an imp there. */
 function costOf(kind: Kind): number {
   const { imp } = IMP_KINDS, form = kind.form ?? 0;
-  return Math.max(0.7, (fullHealth(kind, { form }, true) / imp.hp) ** 0.8 * Math.sqrt((kind.damage || imp.damage) * strengthOf(kind, true).damage / imp.damage));
+  return Math.max(0.7, (fullHealth(kind, { form }, true) / imp.hp) ** 0.8 * Math.sqrt(blowOf(kind, kind.damage || imp.damage, true) / imp.damage));
 }
 export const BUYS: readonly Buy[] = IMP_KIND_IDS.map(kind => ({ kind, cost: costOf(IMP_KINDS[kind]) }));
 

@@ -91,6 +91,7 @@ void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - uWid
     }
     this.mesh.visible = lane && (wind || jump);
     if (wind) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
+    u.uWide!.value = 0.5 * (kindOf(imp).power?.size ?? 1);
     u.uFill!.value = jump ? 1 : imp.t / windOf(imp);
     u.uShow!.value = jump ? 1 - clamp(imp.t / kindOf(imp).pounce) : clamp(imp.t / 110);
   }
@@ -121,7 +122,7 @@ class Marks {
   }
   show(imp: SeenImp, now: number) {
     const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.kind === 'fleecer' && imp.state === 'lurk', ready = imp.state === 'lurk' && !plays, angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
-    const { tall: usual, tallNow } = FIGURES[this.kind], tall = tallNow?.(imp) ?? usual, hp = fullHealth(kindOf(imp), imp, !!imp.gear);
+    const { tall: usual, tallNow } = FIGURES[this.kind], tall = (tallNow?.(imp) ?? usual) * (kindOf(imp).power?.size ?? 1), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
     this.health.show(imp.hp, hp, imp.hitAt, now);
     this.bar.visible = imp.hp < hp || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad));
     this.group.visible = alive;
@@ -175,12 +176,13 @@ class Foe {
     const { tilt, speed, squeeze } = this, { matrix } = this.leans, since = (now - squeeze.at) / 1000;
     for (let left = Math.min(seconds, 0.1) / Math.max(0.1, sway); left > 1e-6; left -= 0.008) for (const k of ['x', 'z', 'flat'] as const) { const step = Math.min(left, 0.008); speed[k] -= (tilt[k] * LEAN.stiff + speed[k] * LEAN.slows) * step; tilt[k] += speed[k] * step; }
     const far = Math.hypot(tilt.x, tilt.z);
+    const { size = 1 } = kindOf(imp).power ?? {};
     matrix.identity(); this.leans.matrixWorldNeedsUpdate = true;
     const pressed = squeeze.much && since < 0.5 ? squeeze.much * Math.exp(-since * 11) * Math.cos(since * 26) : 0;
-    if (far + Math.abs(tilt.flat) + Math.abs(pressed) + up < 0.002) return;
+    if (far + Math.abs(tilt.flat) + Math.abs(pressed) + up < 0.002 && size === 1) return;
     const flat = 1 - Math.max(-0.3, Math.min(0.3, tilt.flat)), wide = 1 / Math.sqrt(flat);
     // Around the ground under it. The figure stands in the world by itself.
-    tip(matrix.makeScale(wide, flat, wide).setPosition(imp.x, up, imp.z), Math.atan2(tilt.x, tilt.z), far);
+    tip(matrix.makeScale(wide * size, flat * size, wide * size).setPosition(imp.x, up, imp.z), Math.atan2(tilt.x, tilt.z), far);
     // Thinner along the blow, and wider and taller across it.
     if (pressed) matrix.multiply(TURN.makeRotationY(squeeze.way)).multiply(TURN.makeScale(1 + pressed * 0.45, 1 + pressed * 0.3, 1 - pressed)).multiply(TURN.makeRotationY(-squeeze.way));
     matrix.multiply(BACK.makeTranslation(-imp.x, 0, -imp.z));
