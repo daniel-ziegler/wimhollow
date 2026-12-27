@@ -66,23 +66,26 @@ function uneven(s: number, apart: number, seed: number) {
   return chance(k, 2, seed) + (chance(k + 1, 2, seed) - chance(k, 2, seed)) * (s - a) / (b - a);
 }
 const TURF_ROWS = 5, DOWN_STEP = 0.125;
-interface Face { readonly out: number; readonly lean: number; readonly seed: number; /** Whether nobody sees its front, only its rim. */ readonly behind?: boolean }
+interface Face { readonly out: number; readonly lean: number; readonly seed: number; /** Whether nobody sees its front, only its rim. */ readonly behind?: boolean; /** For each column, how far it comes out, from 0 for back under the rim to 1. */ readonly full?: readonly number[] }
 /** A rock face below a rim, with buttresses, clefts and ledges of very different sizes. Its first and last column only shape the ones beside them. */
-export function* face(rims: readonly Rim[], level: Level, into: Shapes, { out, lean, seed, behind }: Face) {
+export function* face(rims: readonly Rim[], level: Level, into: Shapes, { out, lean, seed, behind, full }: Face) {
   const steps = rims.map(({ x, z }) => (behind ? 4 : Math.ceil((0.5 - level(x, z)) / DOWN_STEP))), rows = TURF_ROWS + Math.max(...steps) + 1, at: number[] = [], look: number[] = [], index: number[] = [];
   for (let c = 0; c < rims.length; c++) {
     if (c % 12 === 11) yield;
     const { s, x, z, nx, nz } = rims[c]!, foot = level(x, z) - 0.5, tall = -foot, high = -0.06 + 0.13 * uneven(s, 1.9, seed + 1), big = out * uneven(s, 2.3, seed), deepest = clamp(tall / 2.4);
-    const clefts: number[][] = [];
+    const clefts: number[][] = [], most = full?.[c] ?? 1;
     for (let k = Math.floor(s / 2.7) - 1; k <= Math.floor(s / 2.7) + 1; k++) if (chance(k, 3, seed) < 0.8) clefts.push([(k + chance(k, 4, seed)) * 2.7, (chance(k, 5, seed) - 0.5) * 0.4, 0.05 + 0.09 * chance(k, 6, seed), 0.2 + 0.4 * chance(k, 7, seed)]);
+    /** How far the rim is drawn back at the top. People walk up to where the land ends, so its grass goes on only a little further, and the rock swells out below. */
+    let back = 0;
     const surface = (y: number): readonly [far: number, tone: number, cleft: number] => {
       const f = clamp((y - foot) / tall), [a, own] = chisel(s / 1.7, y / 2.1 + s * 0.13, seed + 10), [b, own2] = chisel(s / 0.62 + y * 0.2, y / 0.8, seed + 20);
       let far = 0.22 + (big + a * 0.55) * (0.35 + 0.65 * deepest) + b * 0.15 + lean * (1 - f) ** 1.3 * deepest, cleft = 0;
       const ledge = (up: number, wide: number, salt: number) => wide * ss(0.42, 0.62, noise(s * 0.8, 7, seed + salt)) * ss(up + 0.05, up - 0.03, y);
       far += (ledge(foot + tall * (0.38 + 0.5 * (noise(s * 0.55, 3, seed) - 0.5) + 0.12 * (own - 0.5)), 0.6, 31) + ledge(foot + tall * (0.72 + 0.4 * (noise(s * 0.7, 9, seed) - 0.5) + 0.14 * (own2 - 0.5)), 0.45, 32)) * deepest;
       for (const [middle, tilt, wide, deep] of clefts as [number, number, number, number][]) { const g = (s - middle - tilt * (y - foot) - 0.12 * Math.sin(y * 3 + middle)) / wide; if (Math.abs(g) < 3) { const k = Math.exp(-g * g) * (0.2 + 0.8 * ss(high, high - 0.8, y)); far -= deep * k; cleft = Math.max(cleft, k); } }
-      return [Math.max(far, 0.12), own * 0.65 + own2 * 0.35, cleft];
+      return [(Math.max(far, 0.12) - back * ss(high - 1.7, high - 0.1, y)) * most - 0.3 * (1 - most), own * 0.65 + own2 * 0.35, cleft];
     };
+    back = Math.max(0, surface(high)[0] - 0.16) * 0.86 * most;
     const [rim] = surface(high), last = steps[c]!;
     for (let i = 0; i < rows; i++) {
       let y: number, far: number, tone = 0.5, cleft = 0;
@@ -104,17 +107,21 @@ export function* face(rims: readonly Rim[], level: Level, into: Shapes, { out, l
 const CELL = 0.92, ROW = CELL * 0.866, REACH = 2;
 /** The middle of one column. They stand in an uneven net over the whole land. */
 const middleOf = (i: number, j: number) => [(i + (j & 1) * 0.5) * CELL + (chance(i, j, 881) - 0.5) * CELL * 0.52, j * ROW + (chance(i, j, 882) - 0.5) * CELL * 0.52] as const;
-/** The columns in a square of the land, each cut off at a height that it shares with some of its neighbors. `mine` says whether one belongs to this piece of the coast, and `land` how far inside the edge it is. */
-export function* columns(west: number, north: number, east: number, south: number, mine: (x: number, z: number) => boolean, land: (x: number, z: number) => number, level: Level, into: Shapes) {
+/** The columns in a square of the land, each cut off at a height that it shares with some of its neighbors. `mine` says how many of them stand here, from 0 to 1, and 0 where they belong to another piece of the coast, and `land` how far inside the edge it is. */
+export function* columns(west: number, north: number, east: number, south: number, mine: (x: number, z: number) => number, land: (x: number, z: number) => number, level: Level, into: Shapes) {
   for (let j = Math.floor(north / ROW); j <= south / ROW; j++) {
     yield;
     for (let i = Math.floor(west / CELL) - 1; i <= east / CELL; i++) {
       const [cx, cz] = middleOf(i, j), d = -land(cx, cz);
-      if (d < -2 || d > 3.6 || !mine(cx, cz)) continue;
+      if (d < -2 || d > 3.6) continue;
+      const many = mine(cx, cz);
+      // Where few stand, those at the rim are left out, because the rock has its own.
+      if (many <= 0 || (many < 1 && (d < 0.12 || chance(i, j, 886) > many * 1.15))) continue;
       const sea = level(cx, cz), wide = 0.6 + 2.1 * ss(0.3, 0.72, noise(cx * 0.28, cz * 0.3, 883)), t = clamp((d + 0.15) / wide), group = noise(cx * 0.75, cz * 0.8, 884), own = chance(i, j, 885), lid = d < 0.12;
       let y = lid ? 0.015 + 0.05 * own : Math.min(-0.22 - 0.4 * own, sea * t ** 0.85 * 1.02 - (group - 0.5) * 2.4 + (own - 0.5) * 0.5);
       if (y < sea - 0.15 || (t >= 1 && own < 0.7)) continue;
       if (t >= 1) y = sea + 0.1 + own * 0.7;
+      if (many < 1) y = Math.min(y, sea + 0.25 + own * 0.4 + (-0.5 - sea) * many * many);
       // The part of the ground that is nearer to it than to any other.
       let around: (readonly [number, number])[] = [[cx - 2, cz - 2], [cx + 2, cz - 2], [cx + 2, cz + 2], [cx - 2, cz + 2]];
       for (let b = -REACH; b <= REACH; b++) for (let a = -REACH; a <= REACH; a++) {
