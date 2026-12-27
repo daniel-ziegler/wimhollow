@@ -68,6 +68,9 @@ Every kind of enemy comes as a Grunt, Veteran, Elite or Champion, with any mix o
 
 - **Numbers:** an enemy has its `rank`, one number for tier and traits. `kindOf(imp)` gives the kind with that rank's numbers, so read those and never `IMP_KINDS[imp.kind]`. In a kind's own file, use `blow`, `full`, `size` and `quick` from its step. Big kinds get less extra health and size (`strength.ts`).
 - **How hard one is:** `threatOf({ kind, rank }, gear)`. A plain imp is 1.
+- **Where they live:** `rules/features/tier-spread.ts`, only in worlds with gear. Up to 60 tiles from the start everyone is a Grunt, also in the whole intro and among the first imps. Then Veterans come, from 120 tiles Elites, from 200 a few Champions. The Hollow and the mountain count as further out. Only the leader of a home is drawn from that, and whoever lives with it is a tier lower or plain. Raids have none.
+- **What they leave:** 2, 4 and 8 times the XP, 1, 2 and 3 of their usual drop for certain, and a better chance of a rare find (`worth`, `finds`, `lucky`).
+- **A kind that can only be hurt while it rests** has `opens: true`, so that no tier shortens that.
 - **Looks** are grown, not put on, and nothing glows, so that they belong to the creature and don't look like an interface: scar and thorn collar, then horns, then a crown of blossoms. A new kind says in `spots` of its figure where its head, brow, neck, back and hands are, and gets all of them.
 - **To try one:** `/?test=tiers`, or `foes=imp.champion.beefy*2,cub.deadly` with `/?test`. The Enemies section has sliders for the numbers, which stand in the address as `rank=`.
 - **Fair or not:** `npm run balance:tiers -- imp,cub 12` lets a computer player fight each tier with a starting weapon and a good one. After the kinds come how often, how good the player is from 0 to 1, and traits.

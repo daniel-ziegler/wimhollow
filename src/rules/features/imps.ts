@@ -316,7 +316,7 @@ export class Imps {
   }
 
   private think(imp: Imp) {
-    const { now } = this.adventure, own = kindOf(imp), { power } = own, t = (now - imp.since) / (power && imp.state === 'tired' ? power.rest : 1);
+    const { now } = this.adventure, own = kindOf(imp), { power } = own, t = (now - imp.since) / (power && imp.state === 'tired' && !own.opens ? power.rest : 1);
     const slow = (rate: number) => { const k = Math.exp(-rate * STEP); imp.vx *= k; imp.vz *= k; };
     const go = (speed: number, angle: number) => { const k = Math.min(1, STEP * 9); imp.vx += (Math.sin(angle) * speed - imp.vx) * k; imp.vz += (Math.cos(angle) * speed - imp.vz) * k; };
     const turn = (angle: number, rate: number) => { imp.facing += wrap(angle - imp.facing) * Math.min(1, STEP * rate); };
