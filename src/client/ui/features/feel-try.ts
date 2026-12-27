@@ -22,7 +22,7 @@ import { side, type App } from './screen';
 import { onQuickGear } from '../quick-gear';
 import { describeSetup } from '../setup';
 
-const FIGHTS: Record<FeelFoes, string> = { still: 'Stand still', imps: 'Five imps', mixed: 'Mixed group', many: 'Thirty imps', wartlock: 'The Wartlock' };
+const FIGHTS: Record<FeelFoes, string> = { still: 'Stand still', imps: 'Five imps', mixed: 'Mixed group', many: 'Thirty imps', apart: 'Four apart', wartlock: 'The Wartlock' };
 const ALLIES: Record<AllyKind, string> = { hurt: 'Two to heal', fights: 'One who fights' };
 /** What was hidden from the "New" list in this browser. */
 const HIDDEN = 'feel-hidden';
@@ -156,7 +156,7 @@ export function feelPage(app: App) {
   describeSetup(() => ({ link: linkOf(), ...feel, enemies: foes, ally, sliders: movedText() || 'as in the game' }));
   const remember = () => { clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
   const knobs = feelKnobs(remember);
-  marks.push(() => { knobs.wears([feel.weapon, feel.offhand, feel.pendant, feel.boots].filter(item => item !== null)); remember(); });
+  marks.push(() => { knobs.wears([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...new Set(JOINT_IDS.map(j => feel.joints[j] ?? null))].filter(item => item !== null)); remember(); });
   const copy = button('Copy this setup', () => {
     const text = `${location.origin}${linkOf()}`, by = () => { prompt('Copy this link', text); };
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => { copy.textContent = 'Copied. Paste it to Claude.'; setTimeout(() => { copy.textContent = 'Copy this setup'; }, 2500); }, by); else by();
