@@ -24,6 +24,7 @@ What can be asked for, also together. Names are the ids in the code, `*5` is how
 | `quiet` | The same outside the meadow, so that no scroll with a new recipe comes up over what you want to show |
 | `hearts=5` | That many more hearts |
 | `friends=2` | Helpers that fight beside you |
+| `hurt` | Those helpers only stand there and lose health again and again, to heal them |
 | `say=PRESS throws it.` | One line on the screen at the start. PRESS becomes "Right click", or the round button on a phone |
 | `time=night` | The time of day. It is day otherwise |
 | `world=wide&at=125,127` | The real land at that spot, in place of the meadow. It takes longer to load |

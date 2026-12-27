@@ -74,13 +74,13 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   acorn_rattle: 'Tanks. Turned over, for healers and fighters whom enemies should leave alone.', bluebell: 'Tanks and anyone who fights close to friends.', beehive: 'Patchworks with several bugs.', hot_coal: 'Several pieces of gear close together.',
   cloth_heart: 'Surviving more hits.', quilted_heart: 'Surviving more hits.', gem_heart: 'Surviving more hits.',
   planter: 'Growing a single plant.', garden_plot: 'Growing a lot with less watering.', pail: 'Faster harvests.', pick_stone: 'Your first pickaxe.', pick_amber: 'Faster mining.', pick_silver: 'The fastest mining, and rare gems.', axe_stone: 'Your first axe.', axe_amber: 'Purple wood.', axe_silver: 'Birch wood from the Birch Grove.',
-  workbench: 'You need it for almost every recipe.', builders_wand: 'Building a base.',
+  workbench: 'You need it for almost every recipe.', storage_chest: 'Making room in your bag.', builders_wand: 'Building a base.',
 };
 
 export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Main hand. Their numbers are in stats.ts.
   thorn_sword: { does: ['Combo of 3: two quick slashes, then a heavy one.', 'Slow clicks repeat the first slash.'] },
-  bloom_staff: { does: [`Combo of 3 pulses that heal the friend you aim at, or damage an enemy. Aimed at nobody, it heals you for ${percent(STAFF.self)} of that.`, 'The third pulse also raises that friend’s damage.'] },
+  bloom_staff: { does: ['One press starts the beam, the next stops it.', `Combo of 3 pulses that heal the friend you aim at, or damage an enemy. Aimed at nobody, it heals you for ${percent(STAFF.self)} of that.`, 'The third pulse also raises that friend’s damage.'] },
   greatsword: { does: ['Takes both hands. Combo of 3: two wide cuts, then one all around you.', `Right click: thorns up to ${RIFT.far} tiles ahead deal ${WEAPONS.greatsword.special.damage} damage and Stun for ${seconds(RIFT.stuns)}. Cooldown ${seconds(RIFT.wait)}.`] },
   harvest_sickle: { does: ['Combo of 5: three slashes, then two hits all around you.', `If the last one hits, it heals you and a friend within ${SICKLE.reach} tiles, and raises that friend’s damage.`] },
   acorn_maul: { does: ['Combo of 2 slow blows. Each hits every enemy in a circle in front of you.'] },
@@ -91,7 +91,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   ramhorn_bow: { does: ['Combo of 3: one arrow, two side by side, then one that flies further and goes through every enemy.', 'You walk at less than half your pace while you shoot.'] },
   cloud_staff: { does: ['Combo of 2: a wave of light, then a larger one. Each goes through everyone in its way, heals friends and damages enemies.', `The larger one also raises your friends’ damage. A wave that hits an enemy heals you for ${WAVES_OF_LIGHT[0].back}, the larger one for ${WAVES_OF_LIGHT[1].back}.`] },
   edelweiss_spear: { does: ['Takes both hands. Combo of 4 stabs. The first leaps at an enemy out of reach, the third steps forward, and the last is the strongest.', `Right click: hold to charge for up to ${seconds(RUSH.held[1])}, then let go to dash ahead with 3 stabs for ${stabsOf(3).map(m => moveIn('edelweiss_spear', m).damage).join(', ')} damage. Let go early for a shorter dash with 1 or 2. They hit everyone you run past. Cooldown ${seconds(RUSH.wait)}.`, `The outer ${percent(1 - WEAPONS.edelweiss_spear.tip.from)} of its range deals ${percent(WEAPONS.edelweiss_spear.tip.harder - 1)} more damage.`] },
-  storm_staff: { does: [`Takes both hands. Combo of 4: two swings, then two hits all around you. Lightning jumps from the third to ${STORM.leaps[2]!.most} enemies for ${STORM.leaps[2]!.damage} damage, and from the fourth to ${STORM.leaps[3]!.most} for ${STORM.leaps[3]!.damage}.`, `Right click: a bolt for ${STORM.quick} damage. Held for up to ${seconds(STORM.full)}, it deals up to ${STORM.damage[1]} and jumps to up to ${STORM.jumps} more enemies for ${percent(STORM.part)}. Cooldown ${seconds(STORM.wait)}.`] },
+  storm_staff: { does: [`Takes both hands. Combo of 4: a slice, then three hits all around you, the last after a short charge. Lightning jumps from the third to ${STORM.leaps[2]!.most} enemies for ${STORM.leaps[2]!.damage} damage, and from the fourth to ${STORM.leaps[3]!.most} for ${STORM.leaps[3]!.damage}.`, `Right click: a bolt for ${STORM.quick} damage. Held for up to ${seconds(STORM.full)}, it deals up to ${STORM.damage[1]} and jumps to up to ${STORM.jumps} more enemies for ${percent(STORM.part)}. Cooldown ${seconds(STORM.wait)}.`] },
   // Off-hand
   acorn_shield: { does: ['Right click raises and lowers it. Raising it Taunts.', `Raised less than ${seconds(GUARD.clean)} before a hit, it makes a Perfect Block.`] },
   silver_knives: { does: [`Throws a knife: ${KNIVES.damage} damage to the first enemy it hits. You carry ${KNIVES.most}.`, `Knives stick in the enemy. Your main hand deals ${percent(KNIVES.each)} more damage to it for each one. When it dies, they all come back to you.`, `A knife that misses lies on the ground. Walk over it to pick it up, or it comes back after ${seconds(KNIVES.lies)}.`] },
@@ -133,7 +133,8 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Tools
   chest_key: { is: 'Key', does: ['Opens the chest in the Mushroom Hollow.'] },
   workbench: { is: 'Tool', does: ['Place it and use it to craft everything you have a recipe for.'] },
-  builders_wand: { is: 'Tool', does: ['Builds walls, floors, doors and storage chests from branches.', 'Walls and doors keep enemies away from your plants.'] },
+  storage_chest: { is: 'Tool', does: ['Place it and keep as much in it as you like. Everyone shares what is inside.'] },
+  builders_wand: { is: 'Tool', does: ['Builds walls, floors and doors from branches.', 'Walls and doors keep enemies away from your plants.'] },
   spark: { is: 'Keepsake', does: ['From beating the Wartlock. It does nothing.'] },
   pick_stone: { is: 'Tool', does: ['Breaks rocks for stone, amber and silver. Hold, and let go when the ring reaches the gold.'] },
   pick_amber: { is: 'Tool', does: ['Breaks rocks.', pick('pick_amber')] },
