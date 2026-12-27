@@ -15,6 +15,7 @@ import { boardNow } from './features/patchwork';
 import { side } from './features/screen';
 import { Newer } from './newer';
 import { setupNow } from './setup';
+import { hideSection, section, sidesOn } from './sides';
 import { ToTestPanel } from './to-test';
 import './notes.css';
 
@@ -64,11 +65,13 @@ export class Notes {
     top.className = 'top'; answers.className = 'answers';
     picture.alt = 'The picture that goes with it';
     text.maxLength = MOST.text; text.placeholder = 'What’s wrong, or what’s good? You can paste a screenshot too.'; text.setAttribute('aria-label', 'Your note');
-    code.type = 'password'; code.placeholder = 'Family code'; code.setAttribute('aria-label', 'Family code'); code.hidden = true;
+    code.type = 'password'; code.placeholder = 'Family code'; code.setAttribute('aria-label', 'Family code'); code.hidden = true; code.autocomplete = 'current-password';
+    // In a form of its own: Chrome takes a password box without one as a pair with any text box before it, and wrote people's names into the bag's search.
+    const lock = document.createElement('form'); lock.className = 'lock'; lock.append(code); lock.addEventListener('submit', e => e.preventDefault());
     top.append(picture, text); answers.append(note);
     if (Listening) { const talk = press('Dictate', () => this.listen(talk)); talk.title = 'Your browser turns speech into text. It may send the sound to its maker for that.'; answers.append(talk); }
     answers.append(press('Close', () => this.close()), this.send);
-    box.append(top, code, answers); document.body.append(box);
+    box.append(top, lock, answers); document.body.append(box);
     text.addEventListener('paste', e => { const file = [...e.clipboardData?.files ?? []].find(f => f.type.startsWith('image/')); if (file) { e.preventDefault(); void this.pasted(file); } });
     for (const type of ['pointerdown', 'wheel'] as const) box.addEventListener(type, e => e.stopPropagation());
     window.addEventListener('keydown', e => {
@@ -95,7 +98,13 @@ export class Notes {
     b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 4v-4H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/></svg>${matchMedia('(pointer: coarse)').matches ? '' : '<kbd>N</kbd>'}`;
     b.addEventListener('click', () => { b.blur(); if (this.around()?.ready()) this.open(); });
     document.getElementById('hud')!.append(b);
-    const feedback = document.createElement('div'); feedback.id = 'feedback'; side().append(feedback);
+    const feedback = document.createElement('div'); feedback.id = 'feedback';
+    if (sidesOn()) {
+      // One section there, out of sight while it has nothing to say.
+      const look = () => hideSection('comments', [...feedback.children].every(c => (c as HTMLElement).hidden));
+      section({ id: 'comments', name: 'Comments', side: 'left', element: feedback });
+      new MutationObserver(look).observe(feedback, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); look();
+    } else side().append(feedback);
     this.panel = new ToTestPanel(feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)) });
     this.comments = new Comments(feedback, {
       say: words => this.around()?.say(words),

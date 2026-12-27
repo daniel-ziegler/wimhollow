@@ -4,11 +4,13 @@ import { ANSWERS_PATH, isMine, MINE, type Followed, type MyNotes, type NoteState
 import { query, TEST } from '../address';
 import { fetchPage, reloadAndReturn } from '../still';
 import { kept } from './pane';
+import { openSection, sidesOn } from './sides';
 
 const TICK_MS = 5000, OFTEN_MS = 20_000, SELDOM_MS = 60_000, STAYS_MS = 4 * 24 * 3600_000, REMEMBERS = 60;
 const SECRET = 'notes-mine', DONE = 'notes-done', BACK = 'notes-back', TOLD = 'notes-told', SMALL = 'notes-small', TRIES = 'trying-note';
 const SAYS: Record<NoteState, string> = { sent: 'Sent', seen: 'Seen by Claude', working: 'Working on it', ready: 'Ready to test', answered: 'Answered' };
 
+const SMALL_SCREEN = matchMedia('(max-width: 740px), (max-height: 500px)');
 let secret = '';
 /** This browser's own secret, which shows what became of its comments and nobody else's. */
 export function mine(): string {
@@ -81,6 +83,7 @@ export class Comments {
     this.show();
     if (!news.length) return;
     kept.write(TOLD, [...told, ...news.map(n => `${n.id} ${n.state} ${n.made}`)].slice(-REMEMBERS));
+    if (sidesOn() && !SMALL_SCREEN.matches) openSection('comments');
     this.o.say(`${SAYS[news[0]!.state]}: “${short(news[0]!.text)}”`);
     this.box.classList.remove('news'); void this.box.offsetWidth; this.box.classList.add('news');
   }
