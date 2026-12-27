@@ -265,11 +265,14 @@ export class ForestView implements LandView {
   /** The graphics chip lost everything. Three.js sends most of it again by itself, and this sees to the rest. */
   renew() {
     for (const map of [this.map, this.lateMap]) { map.clearUpdateRanges(); map.needsUpdate = true; }
-    this.tread.renew(); this.mountain?.renew();
+    this.tread.renew(); this.mountain?.renew(); this.areas?.renew();
   }
 
   /** Sends the graphics chip what changed since the last picture. Call before drawing one. */
   send(renderer: THREE.WebGLRenderer) { this.tread.send(renderer); }
+
+  /** Sends it a little more of the pictures that are on their way. Call once for each picture, also while nothing is drawn. */
+  sendMore(renderer: THREE.WebGLRenderer) { this.areas?.send(renderer); }
 
   /** The path to the mountain, on land that has one. */
   showPath(open: boolean) {
@@ -449,7 +452,7 @@ export class ForestView implements LandView {
     this.ripples.frame(look.people, look.elapsed, v.uRipples.value);
 
     const { x, z } = look.focus;
-    this.hollow?.frame(look); this.areas?.frame(look, this.settings.fade ? this.settings.open : 0); this.heaps?.frame(look.focus.x, look.focus.z, look.wide, look.tall); this.waterfall?.frame(look);
+    this.hollow?.frame(look); if (this.areas) this.areas.hurried = this.hurried; this.areas?.frame(look, this.settings.fade ? this.settings.open : 0); this.heaps?.frame(look.focus.x, look.focus.z, look.wide, look.tall); this.waterfall?.frame(look);
     this.fireflies.frame(look, [...this.chunks.values()].flatMap(c => c.lamp ?? []));
     this.flapkins.frame(look, this.chunks.values());
     const missing: { cx: number; cz: number; far: number; chunk: Chunk | undefined }[] = [], needed = new Set<number>();

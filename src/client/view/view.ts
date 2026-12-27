@@ -339,6 +339,7 @@ export class View {
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);
     cullBatches(this.scene, this.camera, batch => { this.outline.see(batch); this.over?.see(batch); });
+    this.forest?.sendMore(this.renderer);
     if (!this.blind && !this.covered) {
       const { info } = this.renderer; info.autoReset = false; info.reset(); // F2 counts the backdrop too
       this.forest?.send(this.renderer);
