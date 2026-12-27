@@ -42,6 +42,13 @@
 #tracks h2 { display: flex; align-items: center; gap: calc(8 * var(--p)); margin-bottom: calc(4 * var(--p)); padding-bottom: calc(4 * var(--p)); border-bottom: 2px solid rgb(251 243 220 / .3); font: 600 calc(22 * var(--p))/1.1 Fredoka, sans-serif; color: var(--gold2); }
 #tracks h2 img { width: calc(38 * var(--p)); height: calc(38 * var(--p)); }
 #tracks .ready h2 { color: #dcec8c; }
+#tracks h2 span:not(.no-picture) { flex: 1; }
+/* The small minus: it takes a recipe off, and folds the goals. The button reaches further than what you see, for fingers. */
+#hud #tracks button { position: relative; min-width: 0; min-height: 0; margin: 0; padding: 0; box-shadow: none; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-shadow: inherit; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+#tracks button::after { content: ""; position: absolute; inset: -.55rem; }
+#tracks .tiny { flex: none; display: block; width: max(24 * var(--p), 1.15rem); height: max(24 * var(--p), 1.15rem); box-sizing: border-box; border: 2px solid rgb(251 243 220 / .55); border-radius: 50%; color: var(--paper); background: linear-gradient(currentColor, currentColor) center / 50% 2.5px no-repeat; }
+#tracks .tiny.plus { background: linear-gradient(currentColor, currentColor) center / 50% 2.5px no-repeat, linear-gradient(currentColor, currentColor) center / 2.5px 50% no-repeat; }
+#tracks button:is(:hover, :focus-visible) .tiny { border-color: var(--button-top); background-color: var(--button-top); color: var(--ink); }
 #tracks li { display: flex; align-items: center; gap: calc(8 * var(--p)); height: calc(30 * var(--p)); font-size: calc(18 * var(--p)); }
 #tracks li :is(img, .no-picture) { width: calc(27 * var(--p)); height: calc(27 * var(--p)); }
 #tracks li span:not(.no-picture) { flex: 1; }

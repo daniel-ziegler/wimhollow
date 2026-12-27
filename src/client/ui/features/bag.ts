@@ -75,6 +75,8 @@ export const bag: StartScreen = app => {
   const worn = make('worn'), hotbar = make('hotbar'), satchel = make('satchel', 'button') as HTMLButtonElement, tracks = make('tracks'), gathering = document.createElement('div'), pack = make('bag'), split = make('split', 'form') as HTMLFormElement, ghost = make('dragged');
   // The goals go above it: see goals.ts.
   tracks.append(gathering);
+  // The minus on a recipe you gather for takes it off, without the bag.
+  gathering.addEventListener('click', e => { const id = (e.target as Element).closest<HTMLElement>('[data-untrack]')?.dataset.untrack; if (isRecipeId(id) && chosen.includes(id)) choose(id); });
   satchel.type = 'button'; satchel.setAttribute('aria-label', 'Open the bag');
   pack.hidden = split.hidden = ghost.hidden = true;
   split.setAttribute('role', 'dialog'); split.setAttribute('aria-label', 'How many to drop');
@@ -321,7 +323,7 @@ export const bag: StartScreen = app => {
     satchel.classList.toggle('has-new', isNew > 0);
     satchel.setAttribute('aria-label', isNew ? `Open the bag. New recipes: ${isNew}` : 'Open the bag');
     put(satchel, `${isNew ? HALO : ''}<img src="${SATCHEL}" alt="" draggable="false"><kbd>I</kbd>${isNew ? sign(isNew) : ''}`);
-    put(gathering, chosen.filter(id => game.recipes.has(id)).map(id => `<section class="${holds(game.bag, RECIPES[id].needs) ? 'ready' : ''}"><h2>${picture(RECIPES[id].makes, true)}${ITEMS[RECIPES[id].makes].name}</h2><ul>${needs(id)}</ul></section>`).join(''));
+    put(gathering, chosen.filter(id => game.recipes.has(id)).map(id => `<section class="${holds(game.bag, RECIPES[id].needs) ? 'ready' : ''}"><h2>${picture(RECIPES[id].makes, true)}<span>${ITEMS[RECIPES[id].makes].name}</span><button type="button" data-untrack="${id}" aria-label="Stop gathering for ${ITEMS[RECIPES[id].makes].name}" title="Stop gathering for this"><i class="tiny"></i></button></h2><ul>${needs(id)}</ul></section>`).join(''));
     if (!open) return;
     if ((page === 'board' || group === 'patches') && !canSew(game)) { if (page === 'board') page = 'items'; if (group === 'patches') group = null; }
     if (page === 'recipes') looked = true;
