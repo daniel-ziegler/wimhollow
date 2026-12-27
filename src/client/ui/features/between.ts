@@ -6,6 +6,7 @@ import type { FoesName } from '../../../rules/features/offhands-try';
 import { ITEMS, WEAR_SLOTS, type ItemId } from '../../../rules/items';
 import { BETWEEN } from '../../../rules/patchwork';
 import { fightOf } from '../../fight';
+import { row } from '../board-text';
 import { draftTips } from '../tip';
 import type { TipText } from '../tips';
 import { hitNumbers } from './hit-numbers';
@@ -13,31 +14,32 @@ import { side, type App, type StartScreen } from './screen';
 
 const TRYING = __TRY__.includes('show=between');
 const WAYS: Record<WayName, { name: string; tank: boolean; how: string }> = {
-  blocks: { name: 'Blocks well', tank: false, how: 'Raise the shield just before a blow lands. Each combo you finish makes the shield ready sooner, and your next whole block heals you.' },
-  dodges: { name: 'Dodges well', tank: false, how: 'Dash often: you have two dashes, and the sword pays for them. Shield and pendant pay for the sword.' },
-  behind: { name: 'Behind a tank', tank: true, how: 'A friend takes the blows. Shield, boots and pendant all pay for the sword, so just keep hitting.' },
+  blocks: { name: 'Blocks well', tank: false, how: 'Raise the shield just before a hit. Full combos shorten its cooldown, and your whole blocks heal you.' },
+  dodges: { name: 'Dodges well', tank: false, how: 'You can dash twice in a row. Penalties: less sword damage, and longer cooldowns on shield and pendant.' },
+  behind: { name: 'Behind a tank', tank: true, how: 'A friend takes the hits, so you can go for damage. Penalties: longer cooldowns on shield, boots and pendant.' },
   today: { name: 'Today’s best five', tank: false, how: 'The patches and rules as they are in the game now, to compare.' },
 };
 const FIGHTS: Record<FoesName, string> = { imps: '30 imps', mixed: 'Mixed group', wartlock: 'The Wartlock' };
 const SWITCHES: { key: keyof Omit<Rules, 'between'>; name: string; off: string; on: string }[] = [
-  { key: 'prices', name: 'Prices', on: 'The piece behind pays', off: 'Nobody pays, as today' },
-  { key: 'copies', name: 'Several of the same', on: 'As many as you like', off: 'One of each, as today' },
-  { key: 'oneHeart', name: 'Hearts', on: 'One, +25 for each piece it touches', off: 'Many, +40 each, as today' },
+  { key: 'prices', name: 'Penalties', on: 'On', off: 'Off, as today' },
+  { key: 'copies', name: 'Several of the same', on: 'Allowed', off: 'One of each, as today' },
+  { key: 'oneHeart', name: 'Hearts', on: 'Only one, +25 per gear it touches', off: 'Several, +40 each, as today' },
 ];
 
 /** What the tooltips of the draft's patches say. */
 function tips(): { readonly [I in ItemId]?: TipText } {
   if (!BETWEEN.on) return {};
-  const { prices, oneHeart } = RULES, few = `once every ${MOMENT.every / 1000} s at most`, charm = (pockets: number, ...does: string[]): TipText => ({ is: `Charm · ${pockets} ${pockets === 1 ? 'pocket' : 'pockets'}`, does }), pays = 'The piece behind pays: a main hand with 25% of its damage, anything else with waits half again as long. Each piece can pay for one patch.';
+  const { prices, oneHeart } = RULES, limit = `once every ${MOMENT.every / 1000} s`, both = 'damage and healing', front = (text: string) => row('gains', 'Bonus', text), trigger = row('sets', 'Trigger', 'using the gear at the back'), penalty = row('pays', 'Penalty', 'main hand −25% damage, other gear +50% cooldown'), alone = (text: string) => `<p class="none">Nothing at the back: ${text}</p>`;
+  const charm = (pockets: number, ...does: string[]): TipText => ({ is: `Charm · ${pockets} ${pockets === 1 ? 'pocket' : 'pockets'}`, does });
   return {
-    bramble_thorn: prices ? charm(1, 'In front: +40% damage and healing.', pays, 'With nothing behind it: +15%, for free.') : charm(1, 'In front: +20% damage and healing.'),
-    quick_feather: prices ? charm(1, 'In front: +35% speed.', pays, 'With nothing behind it: +12%, for free.') : charm(1, 'In front: +20% speed.'),
-    twin_cherry: prices ? charm(2, 'In front: happens a second time, at half strength.', pays, 'It needs a piece behind it.') : charm(2, 'In front: happens a second time, at half strength.'),
-    firefly: charm(1, `Whenever you use the piece behind it, the next use of the one in front is 60% stronger, ${few}.`),
-    queen_bee: charm(1, `Whenever you use the piece behind her, the one in front is ready ${MOMENT.sooner / 1000} s sooner, ${few}.`),
-    balm_leaf: charm(1, `Whenever you use the piece behind it, the next use of the one in front also heals you and friends close by for 8, ${few}.`),
-    ladybird: charm(1, 'On both sides: +10% damage and healing, for free.'),
-    ...(oneHeart && { quilted_heart: { is: 'Heart · 1 pocket', does: ['+25 health for each piece of gear that it touches.'] } }),
+    bramble_thorn: prices ? charm(1, front(`+40% ${both}`), penalty, alone('+15%, no penalty')) : charm(1, front(`+20% ${both}`)),
+    quick_feather: prices ? charm(1, front('+35% speed'), penalty, alone('+12%, no penalty')) : charm(1, front('+20% speed')),
+    twin_cherry: prices ? charm(2, front('happens twice, the second at half strength'), penalty, alone('no effect')) : charm(2, front('happens twice, the second at half strength')),
+    firefly: charm(1, trigger, front(`next use +60%, ${limit}`)),
+    queen_bee: charm(1, trigger, front(`ready ${MOMENT.sooner / 1000} s sooner, ${limit}`)),
+    balm_leaf: charm(1, trigger, front(`next use also heals 8, ${limit}`)),
+    ladybird: charm(1, front(`+10% ${both}, front and back`)),
+    ...(oneHeart && { quilted_heart: { is: 'Heart · 1 pocket', does: [front('+25 health per piece of gear it touches')] } }),
   };
 }
 
@@ -62,7 +64,7 @@ function page(app: App) {
     button('A friend takes the blows', () => { tank = !tank; begin(foes ?? last); }, () => tank));
   box.append(fights);
   const marksAre = document.createElement('p'); marksAre.className = 'marks';
-  marksAre.innerHTML = '<span><i class="gains"></i>gains</span><span><i class="pays"></i>pays</span><span><i class="sets"></i>sets it off</span>';
+  marksAre.innerHTML = '<span><i class="gains"></i>Bonus</span><span><i class="pays"></i>Penalty</span><span><i class="sets"></i>Trigger</span>';
   box.append(marksAre);
   const rules = document.createElement('details'), title = document.createElement('summary'); title.textContent = 'Rules to switch'; rules.append(title);
   for (const s of SWITCHES) {

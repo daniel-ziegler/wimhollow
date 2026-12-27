@@ -2,7 +2,7 @@
 // What it says is in tips.ts.
 import { isItemId, itemInfo, ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 import { mark } from './kinds';
-import { isPatch, mostOf } from '../../rules/patchwork';
+import { BETWEEN, isPatch, mostOf } from '../../rules/patchwork';
 import { sews, statTable, usesOf } from './stats';
 import { TIPS, type TipText } from './tips';
 import './tip.css';
@@ -17,14 +17,17 @@ export function kindLine(item: ItemId): string {
 }
 /** A patch that someone finds before they have a needle. */
 const EARLY = { does: ['It gives your gear power once it is sewn onto magic cloth. Keep it until you have a needle.'] } as const;
-/** Texts in place of the usual ones, while a draft is tried. */
+/** Tooltips in place of the usual ones, while a draft is tried. Each of `does` is a line in HTML. */
 let drafts: () => { readonly [I in ItemId]?: TipText } = () => ({});
 export const draftTips = (of: typeof drafts) => { drafts = of; };
 /** Whether a second one is of no use, because only one fits on the patchwork. */
 export const onlyOne = (item: ItemId) => isPatch(item) && mostOf(item) === 1;
 /** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
 export function tipBody(item: ItemId, kind = true): string {
-  const { does: [first, ...others] } = sews() || !isPatch(item) ? drafts()[item] ?? TIPS[item] : EARLY, rest = others.filter(text => sews() || !/attached/i.test(text)), uses = usesOf(item), line = (text: string) => `<p>${text}</p>`;
+  const draft = drafts()[item];
+  if (draft && sews()) return `${kind ? `<p class="kind"><span>${mark(item)}${draft.is}</span></p>` : ''}${draft.does.join('')}`;
+  if (BETWEEN.on && itemInfo(item).wear) return `${kind ? `<p class="kind"><span>${mark(item)}${kindLine(item)}</span></p>` : ''}<p>${TIPS[item].does[0] ?? ''}</p>${statTable(item)}`;
+  const { does: [first, ...others] } = sews() || !isPatch(item) ? TIPS[item] : EARLY, rest = others.filter(text => sews() || !/attached/i.test(text)), uses = usesOf(item), line = (text: string) => `<p>${text}</p>`;
   return `${kind ? `<p class="kind"><span>${mark(item)}${kindLine(item)}</span></p>` : ''}${first ? line(first) : ''}${statTable(item)}${rest.map(line).join('')}${onlyOne(item) ? `<p class="only">Only one fits on ${sews() ? 'your patchwork' : 'the cloth'}.</p>` : ''}${uses ? line(uses) : ''}`;
 }
 /** The text alone, for a panel that has more to say, such as what a recipe needs. */
@@ -35,6 +38,9 @@ export const MORE_TIPS = new Map<string, () => string>();
 
 /** What else to say about an item because of where it is now, such as on the board. Null for nothing. */
 export const NOW: ((item: ItemId) => string | null)[] = [];
+/** The whole tooltip in place of the usual one, for something that is on the board. Null for the usual one. */
+export const INSTEAD: ((item: ItemId) => string | null)[] = [];
+const insteadOf = (item: ItemId) => INSTEAD.map(say => say(item)).find(text => text !== null);
 const nowText = (item: ItemId) => NOW.map(say => say(item) ?? '').join('');
 
 const GAP = 12, WIDE = 300;
@@ -63,7 +69,7 @@ export class Tip {
     this.on = on;
     this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || isItemId(item));
     if (this.card.hidden || !on) return;
-    this.card.innerHTML = MORE_TIPS.get(item!)?.() ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
+    this.card.innerHTML = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
     // Beside it. Above it where the screen is narrow, so that a finger doesn't cover it, and above something long.
     const right = at.right + GAP + wide < innerWidth - 8, left = at.left - GAP - wide > 8, beside = !coarse() && at.width < WIDE && (right || left);

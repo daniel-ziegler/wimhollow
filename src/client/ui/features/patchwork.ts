@@ -4,12 +4,12 @@ import type { PatchworkNews } from '../../../rules/features/patchwork';
 import { buildFrom, ELEMENTS } from '../../../rules/features/build';
 import { ITEMS, listItems, type ItemId } from '../../../rules/items';
 import { BETWEEN, cellsOf, coveredBy, FIELD, fits, isPatch, keyOf, mostOf, NEW_BOARD, pack, PATCH, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, unpack, WAYS, work, wornIn, wornOn, type Board, type Cell, type Placed, type Shown, type Spot } from '../../../rules/patchwork';
-import { abilityOf, attachedOn, changes, sumOf, whyNot } from '../board-text';
+import { abilityOf, attachedOn, changes, sumOf, whyNot, numbersTable, row, type Tone } from '../board-text';
 import { SLOT_COLORS as FRAMES } from '../kinds';
 import { clothUrl, picture, pictureUrl } from '../pictures';
 import { shapedArt } from '../shaped-art';
 import { statsWith } from '../stats';
-import { NOW, tipText } from '../tip';
+import { INSTEAD, kindLine, NOW, tipText } from '../tip';
 import { wheelTurns } from '../wheel';
 import { hearSewn } from '../../sewing';
 import './patchwork.css';
@@ -51,15 +51,15 @@ function art(placed: Placed): string {
   const [cx, cy] = [at[0]! * Q, at[1]! * Q];
   return `<text x="${cx}" y="${cy}" font-size="${font}" ${upright ? `transform="rotate(-90 ${cx} ${cy})"` : ''}>${words.map((w, i) => `<tspan x="${cx}" y="${cy + (i - (words.length - 1) / 2) * font * 1.05 + font * 0.34}">${w}</tspan>`).join('')}</text>`;
 }
-/** Coral for what pays, and teal for what sets a patch off. Only in the draft in rules/features/between.ts. */
-const BETWEEN_KEY = '<section class="stitch-key"><div><h3>The two ends of a patch</h3><p class="between-key"><span><i class="gains"></i>This piece gains</span><span><i class="pays"></i>This piece pays</span><span><i class="sets"></i>This piece sets it off</span></p></div></section>';
-const BACK = { pays: '#ff7f6b', sets: '#4fc4b0' } as const;
+/** Red for a penalty, and teal for what triggers a patch. Only in the draft in rules/features/between.ts. */
+const BETWEEN_KEY = '<section class="stitch-key"><div><h3>Arrows</h3><p class="between-key"><span><i class="gains"></i>Bonus</span><span><i class="pays"></i>Penalty</span><span><i class="sets"></i>Trigger</span></p></div></section>';
+const BACK = { pays: '#e5322d', sets: '#4fc4b0' } as const;
 function arrow({ x, y, way, state, element, back }: Pick<Shown, 'x' | 'y' | 'way' | 'state' | 'element' | 'back'>, color: string): string {
   if (back) {
-    const [bx, by] = WAYS[way]!, fill = state === 'on' ? BACK[back] : state === 'full' ? '#d9604c' : '#a9a493';
-    return `<g transform="translate(${(x + 0.5 + bx * 0.45) * Q} ${(y + 0.5 + by * 0.45) * Q}) rotate(${way * 90})" class="arrow ${state}">${back === 'pays' ? `<rect x="-5" y="-13" width="10" height="26" rx="5" fill="${fill}" stroke="${LINE}" stroke-width="2.6"/>` : `<circle r="8.5" fill="${fill}" stroke="${LINE}" stroke-width="2.6"/>`}</g>`;
+    const [bx, by] = WAYS[way]!, fill = state === 'on' ? BACK[back] : '#a9a493';
+    return `<g transform="translate(${(x + 0.5 + bx * 0.45) * Q} ${(y + 0.5 + by * 0.45) * Q}) rotate(${way * 90})" class="arrow ${state}"><path d="${back === 'pays' ? 'M-8 -13 L12 0 L-8 13 Z' : 'M9 -11 L-8 0 L9 11 Z'}" fill="${fill}" stroke="${LINE}" stroke-width="2.6" stroke-linejoin="round"/></g>`;
   }
-  const [dx, dy] = WAYS[way]!, cx = (x + 0.5 + dx * 0.44) * Q, cy = (y + 0.5 + dy * 0.44) * Q, fill = state === 'on' ? (element ? color : '#ffc93d') : state === 'full' ? '#d9604c' : '#a9a493';
+  const [dx, dy] = WAYS[way]!, cx = (x + 0.5 + dx * 0.44) * Q, cy = (y + 0.5 + dy * 0.44) * Q, fill = state === 'on' ? (element ? color : '#ffc93d') : state === 'full' && !BETWEEN.on ? '#d9604c' : '#a9a493';
   return `<g transform="translate(${cx} ${cy}) rotate(${way * 90})" class="arrow ${state}"><path d="M-7 -11 L10 0 L-7 11 Z" fill="${fill}" stroke="${LINE}" stroke-width="2.6" stroke-linejoin="round"/>${state === 'full' ? `<path d="M-15 -8 L-15 8" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` : ''}</g>`;
 }
 /** To the middle of the seam that an arrow crosses, with the piece it points at to the right. */
@@ -105,6 +105,8 @@ function sewOn(field: HTMLElement) {
 /** How far to turn the needle's picture so that its point leads, in degrees. */
 const POINTS = 236;
 
+/** The trigger first, then the bonus, then the penalty. */
+const ORDER: readonly Tone[] = ['sets', 'gains', 'pays'];
 export const patchwork: StartScreen = app => {
   const { game } = app;
   if (!game.gear) return {};
@@ -151,10 +153,21 @@ export const patchwork: StartScreen = app => {
     const lines = [...by.map(a => `<p><b>On your ${ITEMS[a.item].name}:</b> ${a.text}.</p>`), ...on.map(a => `<p><b>${ITEMS[a.patch].name}:</b> ${a.after}.</p>`), ...(why ? [`<p>${why}</p>`] : [])];
     return lines.length ? `<div class="tip-now ${why ? 'off' : ''}">${lines.join('')}</div>` : null;
   };
-  NOW.push(nowOf);
+  /** In the draft: the whole tooltip of what is on the board, with only what counts there. */
+  const cardOf = (item: ItemId, id: number): string | null => {
+    const placed = board.pieces[id];
+    if (!BETWEEN.on || placed?.item !== item) return null;
+    const all = attachedOn(board), slot = wornIn(item), why = whyNot(board, id), head = `<h2>${ITEMS[item].name}</h2><p class="kind"><span>${kindLine(item)}</span></p>`;
+    if (slot) return `<div class="tip-text">${head}${numbersTable(sumOf(board).slots.find(s => s.slot === slot)?.facts ?? [])}${all.filter(a => a.to === id && a.tone !== 'sets').map(a => row(a.tone, ITEMS[a.patch].name, a.brief)).join('')}</div>`;
+    const lines = all.filter(a => a.from === id).sort((a, b) => ORDER.indexOf(a.tone) - ORDER.indexOf(b.tone)).map(a => row(a.tone, ITEMS[a.item].name, a.brief.replace(/ after .*/, '')));
+    return lines.length || why ? `<div class="tip-text">${head}${lines.join('')}${why ? `<p class="none">${why}</p>` : ''}</div>` : null;
+  };
+  INSTEAD.push(item => cardOf(item, wornIn(item) ? board.pieces.findIndex(p => p.item === item) : pointed ?? -1));
+  NOW.push(item => (BETWEEN.on ? null : nowOf(item)));
   statsWith(() => buildFrom(board, game.worn));
   /** For a phone, which has little room: what a patch really does where it is, and its general text only while it does nothing. What is attached to a worn piece is in the list below. */
   const chosenText = (item: ItemId, from: number) => {
+    if (BETWEEN.on) return cardOf(item, from) ?? tipText(item);
     if (from < 0 || wornIn(item)) return tipText(item);
     const now = nowOf(item);
     return now && !whyNot(board, from) ? now.replaceAll('<b>On your', `<b>${ITEMS[item].name} on your`) : `${tipText(item)}${now ?? ''}`;
@@ -284,7 +297,7 @@ export const patchwork: StartScreen = app => {
     const inHand = preview?.placed && preview.ok ? shown.pieces.findIndex(p => p.item === preview.placed!.item && p.x === preview.placed!.x && p.y === preview.placed!.y) : h?.what === 'piece' && h.from >= 0 && !preview ? h.from : -1;
     if (h) pointed = inHand < 0 ? null : inHand;
     /** What letting go would do: what the patch does for the piece it gets to, and every number that changes. */
-    const comes = () => { const why = whyNot(shown, inHand, does_), lines = [...all.filter(a => a.from === inHand).map(a => `<b>${a.text}.</b>`), ...changes(before, after)]; return why ? [why, ...lines].join('<br>') : lines.join('<br>') || 'Nothing changes.'; };
+    const comes = () => { const mine = all.filter(a => a.from === inHand); if (BETWEEN.on && mine.length && !wornIn(mine[0]!.patch)) return mine.map(a => row(a.tone, ITEMS[a.item].name, a.brief.replace(/ after .*/, ''))).join(''); const why = whyNot(shown, inHand, does_), lines = [...all.filter(a => a.from === inHand).map(a => `<b>${a.text}.</b>`), ...changes(before, after)]; return why ? [why, ...lines].join('<br>') : lines.join('<br>') || 'Nothing changes.'; };
     const loose = shown.pieces.flatMap((p, id) => { const why = whyNot(shown, id, does_); return why ? [`<b>${ITEMS[p.item].name}</b><br>${why}`] : []; });
     const line = fights ? 'You can change your patchwork 6 seconds after a fight.' : sorry ? sorry
       : preview ? preview.ok ? comes() : no ? h!.what === 'piece' ? !pieceOf(h!.item)!.free ? 'This needs free pockets.' : preview.cells.some(c => pocketsIn(board).has(keyOf(...c))) ? 'This lies beside pockets, not in them.' : 'Something is in the way.' : 'A pocket needs a free square.' : ''
@@ -300,8 +313,8 @@ export const patchwork: StartScreen = app => {
 
     const cards = `${after.slots.map(({ slot, item, facts }) => { const core = does_.cores[slot]; return `<section><i style="background:${FRAMES[slot]}">${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core ? `<small>${core.used} of ${core.links} attached</small>` : ''}</h3><p><span>${abilityOf(item)}</span>${facts.map(f => {
       const was = before.slots.find(s => s.slot === slot && s.item === item)?.facts.find(b => b.sort === f.sort), moves = preview?.ok && was?.value !== f.value;
-      return `<span class="${f.changed ? 'more' : ''} ${moves ? 'moves' : ''}"><b>${f.value}</b> ${f.word}</span>`;
-    }).join('')}</p>${core?.added.length ? `<ul>${all.filter(a => a.to === core.placed).map(a => `<li data-from="${a.from}" data-to="${a.to}"><i>${picture(a.patch, false, true)}</i><span><b>${ITEMS[a.patch].name}</b> ${a.after}.</span></li>`).join('')}</ul>` : ''}</div></section>`; }).join('')}${after.whole.length ? `<section class="whole"><div><h3>You</h3><p>${after.whole.map(f => `<span class="more ${preview?.ok && before.whole.find(b => b.sort === f.sort)?.value !== f.value ? 'moves' : ''}"><b>${f.value}</b> ${f.word}</span>`).join('')}</p></div></section>` : ''}${BETWEEN.on ? BETWEEN_KEY : ''}${stitchKey()}`;
+      return `<span class="${f.changed ? f.worse ? 'less' : 'more' : ''} ${moves ? 'moves' : ''}"><b>${f.value}</b> ${f.word}</span>`;
+    }).join('')}</p>${core?.added.some(a => !a.sets) ? `<ul>${all.filter(a => a.to === core.placed && !(BETWEEN.on && a.tone === 'sets')).map(a => `<li class="${BETWEEN.on ? a.tone : ''}" data-from="${a.from}" data-to="${a.to}"><i>${picture(a.patch, false, true)}</i><span><b>${ITEMS[a.patch].name}${BETWEEN.on ? ':' : ''}</b> ${BETWEEN.on ? a.brief : `${a.after}.`}</span></li>`).join('')}</ul>` : ''}</div></section>`; }).join('')}${after.whole.length ? `<section class="whole"><div><h3>You</h3><p>${after.whole.map(f => `<span class="more ${preview?.ok && before.whole.find(b => b.sort === f.sort)?.value !== f.value ? 'moves' : ''}"><b>${f.value}</b> ${f.word}</span>`).join('')}</p></div></section>` : ''}${BETWEEN.on ? BETWEEN_KEY : ''}${stitchKey()}`;
     if (cards !== drawnSum) { sum.innerHTML = drawnSum = cards; if (moving) sum.querySelectorAll<HTMLElement>('section').forEach((s, i) => { if (tallest[i]) s.style.minHeight = `${tallest[i]}px`; }); }
 
     light();

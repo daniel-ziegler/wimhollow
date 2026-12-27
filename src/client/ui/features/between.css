@@ -28,7 +28,16 @@
 .in-bag #side .between-try { z-index: 7; left: 50%; translate: -50% 0; right: auto; top: auto; bottom: 5rem; max-height: calc(100dvh - 7rem); }
 .between-try .marks, .between-key { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
 .between-try .marks span, .between-key span { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; }
-:is(.marks, .between-key) i { display: inline-block; flex: none; }
-:is(.marks, .between-key) .gains { border: .42rem solid transparent; border-left: .7rem solid #ffc93d; border-right: 0; }
-:is(.marks, .between-key) .pays { width: .4rem; height: 1rem; border-radius: .2rem; background: #ff7f6b; }
-:is(.marks, .between-key) .sets { width: .75rem; height: .75rem; border-radius: 50%; background: #4fc4b0; }
+/* The arrows as on the board: yellow for a bonus, red for a penalty, and teal, pointing back at the patch, for a trigger. */
+:is(.marks, .between-key, .row) i { display: inline-block; flex: none; border: .42rem solid transparent; }
+:is(.marks, .between-key, .row) i.gains { border-left: .7rem solid #ffc93d; border-right: 0; }
+:is(.marks, .between-key, .row) i.pays { border-left: .7rem solid #e5322d; border-right: 0; }
+:is(.marks, .between-key, .row) i.sets { border-right: .7rem solid #4fc4b0; border-left: 0; }
+#hud .row { display: flex; align-items: flex-start; gap: .45rem; margin: .3rem 0 0; text-align: left; }
+#hud .row i { margin-top: .22rem; filter: drop-shadow(0 0 .5px #1d1830) drop-shadow(0 0 .5px #1d1830); }
+#hud .tip-text .row.pays { color: #c2261f; }
+#hud .tip-text .none { color: #7a5130; }
+#hud .tip-text .stats small { font-weight: 700; }
+.trying-between #hud .worse { color: #c2261f; }
+/* The numbers of the gear come before what the stitches mean. */
+.trying-between .patchwork .sum .stitch-key:not(:has(.between-key)) { order: 1; }

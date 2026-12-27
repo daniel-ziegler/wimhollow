@@ -79,10 +79,12 @@
 .patchwork .sum small { font: 700 .75rem/1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; white-space: nowrap; }
 .patchwork .sum p { display: flex; flex-wrap: wrap; gap: .15rem .7rem; font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
 .patchwork .sum .more b { color: #2f6b3c; }
+.patchwork .sum :is(.less b, li.pays) { color: #c2261f; }
 .patchwork .sum ul { display: flex; flex-direction: column; gap: .4rem; margin: .4rem 0 0; padding: .55rem 0 0; border-top: 2px dashed #dcc9a0; list-style: none; }
 .patchwork .sum li { display: flex; gap: .4rem; border-radius: .5rem; font: 700 .85rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; }
 .patchwork .sum li i { flex: none; width: 1.5rem; height: 1.5rem; font-style: normal; }
 .patchwork .sum li b { color: #2f6b3c; }
+.patchwork .sum li.pays b { color: inherit; }
 .patchwork .sum li.linked { background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
 .patchwork .sum .moves { border-radius: .4rem; background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
 
