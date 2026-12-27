@@ -34,4 +34,6 @@ Whatever the game doesn't know, it says on the screen. Open your link once befor
 
 ## Handing it over
 
+Put buttons for the answer into the game itself with one command, using the link's name as the id: see "Something to try" in `docs/notes.md`.
+
 Give the link as soon as it runs, and go on checking meanwhile. On the task board, set the task to blocked on whoever should try it, put the direct https link in it, and say whether your checks are still running. The status page of what is ready to play takes both from there.

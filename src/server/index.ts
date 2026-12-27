@@ -2,7 +2,7 @@
 import { codeIsSet, codeMatches, hasPass, makePassCookie, readsNotes } from './door';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { HOME, isSharedWorld } from '../rules/lands';
-import { MOST, NOTES_PATH, takesNotes } from '../rules/notes';
+import { MOST, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
 import { PLAYTEST_PATH } from '../rules/playtest';
 import { SPEEDS_PATH } from '../rules/speeds';
 import { HEALTH_PATH } from './health';
@@ -74,6 +74,14 @@ export default {
     // Notes from inside the game. Only Claude's key reads them, because they can be about what somebody made.
     if (url.pathname === NOTES_PATH && request.method === 'GET') {
       if (!takesNotes(url.hostname) || !(await readsNotes(request.headers.get('Authorization')))) return answer(404, { state: 'not-found' });
+      return env.NOTES.getByName('all').fetch(request);
+    }
+
+    // What there is to try. Players read it, and only Claude's key changes it.
+    if (url.pathname === TESTS_PATH && takesNotes(url.hostname)) {
+      const claude = await readsNotes(request.headers.get('Authorization'));
+      if (!claude && (request.method !== 'GET' || !(await inside()))) return answer(401, { state: 'outside' });
+      if (!['GET', 'POST'].includes(request.method) || (request.method === 'POST' && Number(request.headers.get('Content-Length') ?? Infinity) > 10_000)) return answer(400, { state: 'not-found' });
       return env.NOTES.getByName('all').fetch(request);
     }
 
