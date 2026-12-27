@@ -1,6 +1,7 @@
 // A clearing for trying weapons and off-hands alone, with any main hand, pendant and patch. A server never calls this.
 import type { Adventure } from '../adventure';
 import { takesBoth, type ItemId } from '../items';
+import type { WorldMap } from '../map';
 import type { Board, Placed } from '../patchwork';
 import { far } from '../numbers';
 import { WITH_NEEDLE } from '../teaches';
@@ -15,8 +16,8 @@ import type { ImpKind } from './kinds';
 import { lay, liftPockets } from './patchwork';
 import { endToad, wakeToad } from './toad';
 
-/** The glade of the Seamantis, the widest meadow without trees in front of it. She stays away. */
-export const clearingOf = ({ mantis = { x: 86, z: 98 } }: { mantis?: { x: number; z: number } }) => ({ x: mantis.x + 1.5, z: mantis.z - 4.5 });
+/** The glade of the Seamantis, the widest meadow without trees in front of it. She stays away. On empty land, its middle. */
+export const clearingOf = ({ mantis = { x: 86, z: 98 }, empty, spawn }: { mantis?: { x: number; z: number } } & Pick<WorldMap, 'empty' | 'spawn'>) => (empty ? spawn : { x: mantis.x + 1.5, z: mantis.z - 4.5 });
 export const FOES = { imps: ['imp', 'imp', 'imp', 'imp', 'imp', 'imp', 'imp'], mixed: ['cub', 'imp', 'hive', 'imp'], wartlock: [] } as const satisfies Record<string, readonly ImpKind[]>;
 export type FoesName = keyof typeof FOES;
 /** What can be chosen. null: nothing there. */

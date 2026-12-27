@@ -50,6 +50,8 @@ export interface Wild {
   river?: River;
   /** Where the land ends in the sea, on land that is an island. */
   coast?: Coast;
+  /** Nothing grows here but grass and daisies. */
+  plain?: true;
   /** What stands in one chunk. */
   scenery(cx: number, cz: number): Scenery[];
 }
