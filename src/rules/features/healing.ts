@@ -29,7 +29,7 @@ export const CHIME = { heals: 6, damage: 6, most: 4, hop: 4.5, speed: 13, aim: 1
 const SUNRISE = [CHIME, CHIME, ...CLOUD.pulses.map(({ heals }) => ({ heals, damage: CLOUD.damage }))], BEAM = STAFF.pulses.map(({ heals }) => ({ heals, damage: STAFF.damage }));
 export const staffOf = (item: string | undefined): { readonly pulses: readonly { heals: number; damage: number }[] } | null => (item === 'bloom_staff' ? { pulses: BEAM } : item === 'cloud_staff' ? { pulses: SUNRISE } : null);
 /** For you and for the friend within `reach` tiles who needs it most, once for each sweep that hits. */
-export const SICKLE = { heals: 2, reach: 5 } as const;
+export const SICKLE = { heals: 2.5, reach: 5 } as const;
 export const LANTERN = {
   heals: 10, wait: 6000, lasts: 8000,
   /** How far away you can set it, and how close someone has to come to it, in tiles. */

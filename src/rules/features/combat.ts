@@ -1,7 +1,7 @@
 // Fighting, health and drops. The server decides every hit. How imps behave is in imps.ts.
 import type { Adventure } from '../adventure';
 import { isGuided } from './guide-steps';
-import { PULL, STEP_MS, WALK_SPEED } from '../config';
+import { STEP_MS, WALK_SPEED } from '../config';
 import type { ItemId, Worn } from '../items';
 import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
@@ -29,7 +29,7 @@ export interface Weapon {
   most: number;
   /** How many more hearts it gives while you have it. */
   hearts: number;
-  /** An attack turns you to an enemy whose edge is at most this far away, in tiles, and pulls you toward it. About one and a quarter more than its reach, so that a long weapon finds them from further away. */
+  /** An attack turns you to an enemy whose edge is at most this far away, in tiles, and pulls you toward it, see LEAP. About two and a half more than its reach, so that a long weapon finds them from further away. */
   from: number;
   /** How fast you walk during its swings, if not as with most others. */
   walks?: number;
@@ -37,7 +37,7 @@ export interface Weapon {
   ahead?: number;
   /** It hits whoever is in a line ahead, this far to each side, and `arc` doesn't count. */
   line?: number;
-  /** Whoever is at least this part of its reach away is hit by the tip, which does so many times the damage. */
+  /** Whoever is at least this part of the weapon's own reach away is hit by the tip, which does so many times the damage. */
   tip?: { from: number; harder: number };
   /** With this, only someone who holds the button, or presses again within so many milliseconds, goes on with the combo. Any slower press is the first move again. */
   hurry?: number;
@@ -45,38 +45,41 @@ export interface Weapon {
   pause?: number;
   /** The combo, one after another. time: until the next can begin. contact: when it lands. stagger: how far it brings a foe with a stagger bar toward falling. Imps have none. push: about 6.5 for each tile.
    * reach and arc: instead of the weapon's own. charges: the hit is decided when it lands and not when it begins, because so much can happen before.
-   * pull: how far it pulls you toward the enemy you aim at, in tiles, or less when you are close. line and ahead: instead of the weapon's own, and 0 for none. */
-  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; reach?: number; arc?: number; line?: number; ahead?: number; charges?: boolean }[];
+   * pull: how far it pulls you toward the enemy you aim at, in tiles, or less when you are close. steps: it goes that far also with nobody there, and closer up than others. line and ahead: instead of the weapon's own, and 0 for none. */
+  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; reach?: number; arc?: number; line?: number; ahead?: number; steps?: boolean; charges?: boolean }[];
   /** What the right mouse button does with a weapon that takes both hands. It isn't part of the combo, and counts as the move after its last. */
   special?: Weapon['moves'][number];
 }
 /** Every number about hitting. A foe with armor takes that much off each hit. */
 export const WEAPONS = {
-  fists: { reach: 1, arc: 1.35, most: 1, hearts: 0, from: 1.6, moves: [
+  fists: { reach: 1, arc: 1.35, most: 1, hearts: 0, from: 2.4, moves: [
     { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9, pull: 0.1 },
     { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9, pull: 0.1 },
     { time: 460, contact: 135, damage: 2, stagger: 1, push: 2, pull: 0.15 },
   ] },
   /** Players see it as the Short Sword. */
   // The first slash is over at once, and clicks at a calm pace repeat it, good for hitting something at the right moment. Because of its pause that does only about half as much harm in the same time as the combo.
-  thorn_sword: { reach: 1.35, arc: 1.75, most: 8, hearts: 1, from: 2.6, hurry: 150, pause: 495, moves: [
+  thorn_sword: { reach: 1.35, arc: 1.75, most: 8, hearts: 1, from: 3.9, hurry: 150, pause: 495, moves: [
     { time: 250, contact: 105, damage: 5, stagger: 4, push: 1.6, pull: 0.15 },
     { time: 255, contact: 118, damage: 5, stagger: 4, push: 1.7, pull: 0.15 },
     { time: 800, contact: 400, damage: 14, stagger: 22, push: 5.25, pull: 0.25, reach: 1.69, charges: true },
   ] },
   // The ones from here on are only in worlds with gear.
   /** It takes both hands. The special's blow is here, and the thorns it raises are in greatsword.ts. */
-  greatsword: { reach: 2.1, arc: 1.9, most: 10, hearts: 0, from: 3.35, moves: [
+  greatsword: { reach: 2.1, arc: 1.9, most: 10, hearts: 0, from: 5, moves: [
     { time: 480, contact: 270, damage: 11, stagger: 9, push: 2.4, pull: 0.2, charges: true },
     { time: 460, contact: 240, damage: 11, stagger: 9, push: 2.4, pull: 0.2, charges: true },
     { time: 960, contact: 440, damage: 20, stagger: 22, push: 4.5, pull: 0.2, reach: 2.3, arc: Math.PI, charges: true },
   ], special: { time: 900, contact: 415, damage: 22, stagger: 24, push: 0, pull: 0, reach: 2.2, arc: 0.45, charges: true } },
   /** It heals, see healing.ts. The numbers here are for one whole beam of three pulses. */
   bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, moves: [{ time: 1800, contact: 450, damage: 2, stagger: 1, push: 0, pull: 0, charges: true }] },
-  harvest_sickle: { reach: 1.54, arc: 1.75, most: 8, hearts: 0, from: 2.8, moves: [
-    { time: 270, contact: 160, damage: 4, stagger: 4, push: 1.6, pull: 0.15 },
-    { time: 240, contact: 130, damage: 4, stagger: 4, push: 1.7, pull: 0.15 },
-    { time: 690, contact: 380, damage: 8, stagger: 14, push: 3, pull: 0.25, reach: 1.8, arc: Math.PI, charges: true },
+  harvest_sickle: { reach: 1.54, arc: 1.75, most: 8, hearts: 0, from: 4.2, moves: [
+    // A slash, two quick ones, and a short breath before two turns, which both hit all around.
+    { time: 260, contact: 140, damage: 4, stagger: 4, push: 1.4, pull: 0.15 },
+    { time: 165, contact: 80, damage: 3, stagger: 3, push: 0.8, pull: 0.15 },
+    { time: 235, contact: 80, damage: 3, stagger: 3, push: 1.2, pull: 0.15 },
+    { time: 385, contact: 290, damage: 5, stagger: 6, push: 0.6, pull: 0.25, reach: 1.8, arc: Math.PI, charges: true },
+    { time: 520, contact: 115, damage: 7, stagger: 10, push: 3, pull: 0.15, reach: 1.9, arc: Math.PI, charges: true },
   ] },
   /** See bow.ts, which looses the arrows. The numbers here are for each arrow, and the last move has three. */
   willow_bow: { reach: 6.8, arc: 0, most: 1, hearts: 0, from: 0, moves: [
@@ -84,13 +87,13 @@ export const WEAPONS = {
     { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 820, contact: 380, damage: 9, stagger: 6, push: 0, pull: 0, charges: true },
   ] },
-  acorn_maul: { reach: 1.5, arc: Math.PI, most: 12, hearts: 0, from: 3.2, ahead: 0.8, moves: [
+  acorn_maul: { reach: 1.5, arc: Math.PI, most: 12, hearts: 0, from: 4.8, ahead: 0.8, moves: [
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
   ] },
   // The second tier. Each is held like an older one, and has a combo and tricks of its own, see tiers.ts.
   /** A stab, three quick cuts, and a deep stab that sends feathers of light ahead. */
-  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 2.65, hurry: 150, pause: 560, moves: [
+  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 4, hurry: 150, pause: 560, moves: [
     { time: 340, contact: 130, damage: 9, stagger: 8, push: 2.4, pull: 0.4, reach: 2, line: 0.4 },
     { time: 225, contact: 98, damage: 5.5, stagger: 4, push: 1, pull: 0.12 },
     { time: 225, contact: 104, damage: 5.5, stagger: 4, push: 1, pull: 0.12 },
@@ -98,14 +101,14 @@ export const WEAPONS = {
     { time: 780, contact: 370, damage: 17, stagger: 22, push: 5.5, pull: 0.55, reach: 2.3, line: 0.55, charges: true },
   ] },
   /** Down in front, up from one side and up from the other, and once all around. The special throws it, see hurl.ts. */
-  frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 3.45, moves: [
+  frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 5.2, moves: [
     { time: 760, contact: 420, damage: 23, stagger: 20, push: 2, pull: 0.45, reach: 2.8, line: 0.75, charges: true },
     { time: 530, contact: 265, damage: 15, stagger: 12, push: 2.8, pull: 0.3, charges: true },
     { time: 530, contact: 265, damage: 15, stagger: 12, push: 2.8, pull: 0.3, charges: true },
     { time: 1020, contact: 430, damage: 26, stagger: 26, push: 6.5, pull: 0.3, reach: 2.6, arc: Math.PI, charges: true },
   ], special: { time: 1330, contact: 300, damage: 18, stagger: 14, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
   /** They drag it around from one side and then from the other, and bring it down far ahead. */
-  bellringer: { reach: 2.4, arc: 2.1, most: 12, hearts: 0, from: 3.65, moves: [
+  bellringer: { reach: 2.1, arc: 2.1, most: 12, hearts: 0, from: 5.2, moves: [
     { time: 900, contact: 470, damage: 21, stagger: 18, push: 4.5, pull: 0.4, charges: true },
     { time: 900, contact: 495, damage: 21, stagger: 18, push: 4.5, pull: 0.4, charges: true },
     { time: 1500, contact: 880, damage: 40, stagger: 40, push: 4, pull: 0.8, reach: 1.9, ahead: 1.5, charges: true },
@@ -122,12 +125,14 @@ export const WEAPONS = {
     { time: 620, contact: 230, damage: 6, stagger: 3, push: 0, pull: 0, charges: true },
     { time: 1800, contact: 450, damage: 2, stagger: 1, push: 0, pull: 0, charges: true },
   ] },
-  /** One quick stab after another, and you walk almost as fast as ever. They are best from as far away as they reach. */
-  edelweiss_spear: { reach: 2.75, arc: 1.7, most: 8, hearts: 0, from: 4, line: 0.4, tip: { from: 0.6, harder: 1.5 }, walks: 0.88, moves: [
-    { time: 235, contact: 88, damage: 6, stagger: 4, push: 0.5, pull: 0.35 },
-    { time: 235, contact: 88, damage: 6, stagger: 4, push: 0.5, pull: 0.35 },
-    { time: 235, contact: 88, damage: 6, stagger: 4, push: 0.5, pull: 0.35 },
-    { time: 290, contact: 100, damage: 8, stagger: 7, push: 1.8, pull: 0.45, reach: 3 },
+  /** A leap at whoever is far away, two quick stabs, and after a short breath three that grow and step forward. You walk almost as fast as ever. */
+  edelweiss_spear: { reach: 2.75, arc: 1.7, most: 8, hearts: 0, from: 6.8, line: 0.4, tip: { from: 0.6, harder: 1.5 }, walks: 0.88, moves: [
+    { time: 320, contact: 130, damage: 8, stagger: 6, push: 0.8, pull: 2.3 },
+    { time: 170, contact: 74, damage: 6, stagger: 4, push: 0.4, pull: 0.3 },
+    { time: 270, contact: 74, damage: 6, stagger: 4, push: 0.8, pull: 0.3 },
+    { time: 460, contact: 320, damage: 9, stagger: 8, push: 1.6, pull: 0.45, reach: 3.1, steps: true, charges: true },
+    { time: 280, contact: 125, damage: 11, stagger: 9, push: 2, pull: 0.65, reach: 3.4, steps: true },
+    { time: 700, contact: 175, damage: 16, stagger: 20, push: 5, pull: 0.95, reach: 3.8, line: 0.5, steps: true, charges: true },
   ] },
   /** It hurts, see storm-staff.ts. Three quick bolts that jump on, and then lightning from the sky. */
   storm_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, moves: [
@@ -172,6 +177,8 @@ const TUFT = { chance: 0.2, certain: 5 };
 const LATE = 600, SLACK = 0.35;
 /** The sliders in dev mode can make attacks pull this many times as far. */
 export const MOST_PULL = 4;
+/** Toward an enemy that is out of reach, any attack pulls you as far as it takes to hit them, up to so many tiles. */
+export const LEAP = 3;
 /** A bite is decided this many steps after it touches you, so that a dodge you made in time on your screen counts. */
 const MERCY = 3;
 const STRIDE = WALK_SPEED * STEP_MS / 1000;
@@ -394,7 +401,7 @@ class Fight {
     else if (move.charges) hero.blow = { at: now + move.contact / quick, dir, seen: seen + move.contact / quick, weapon, move };
     else {
       const from = { x: player.x, z: player.z, facing: 0 };
-      if (Math.hypot(...pull) <= Math.min(PULL.step * 3, move.pull * MOST_PULL)) adventure.land.walk(from, { dx: 0, dz: 0, pull });
+      if (Math.hypot(...pull) <= Math.max(LEAP + 0.05, move.pull * MOST_PULL)) adventure.land.walk(from, { dx: 0, dz: 0, pull });
       this.strike(player, dir, seen, weapon, move, from);
     }
   }
@@ -431,7 +438,7 @@ class Fight {
     const reached = (at: { x: number; z: number }, radius: number, hit: (tip: boolean) => void, wide = 0) => {
       const dx = at.x - from.x, dz = at.z - from.z, gap = Math.hypot(dx, dz) - radius;
       if (line) {
-        const { on, off } = alongLine(dx, dz, dir), tip = weapon.tip !== undefined && on - radius + 0.3 >= long * weapon.tip.from;
+        const { on, off } = alongLine(dx, dz, dir), tip = weapon.tip !== undefined && on - radius + 0.3 >= weapon.reach * this.hero(player).big * weapon.tip.from;
         return on > 0 && on - radius <= long + SLACK && off <= line + radius ? [{ gap: on - radius, hit: () => hit(tip) }] : [];
       }
       return gap <= long + SLACK && (Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc + wide || gap < 0.14) ? [{ gap, hit: () => hit(false) }] : [];

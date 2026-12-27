@@ -50,7 +50,8 @@ export function bellringer(): Shape {
     ...Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU; return bare(piece(new THREE.ConeGeometry(0.03, 0.13, 6), edge, [0.13, y + Math.cos(a) * 0.29, Math.sin(a) * 0.29], [0, 0, -Math.PI / 2])); }),
     piece(ball(), SUN, [0.26, y, 0], O, [0.1, 0.17, 0.17]),
     piece(new THREE.ConeGeometry(0.1, 0.2, 8), shade, [-0.4, y, 0], [0, 0, Math.PI / 2]), piece(ball(), edge, [-0.5, y, 0], O, 0.045),
-  ]) };
+    // Small enough for one hand, around where it is held.
+  ]).translate(0, -0.16, 0).scale(0.76, 0.76, 0.76).translate(0, 0.16, 0) };
 }
 
 /** Silver Bow: two blades of metal like wings, bound to a grip. The string is tied where the Willow Bow's is. */

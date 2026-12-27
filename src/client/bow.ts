@@ -12,8 +12,8 @@ export interface SeenArrow {
   down: number; until: number;
   /** It is on its way into an enemy: how far that is along its way, and since when this browser waits there for the server's word. */
   meets: { far: number; at: number } | null;
-  /** The enemy it is stuck in, or null for one that stands still, and where in it: which way it points from the way that one faces, how far off the middle, and how high. */
-  stuck: { imp: number | null; boss: boolean; x: number; z: number; turn: number; aside: number; high: number; deep: number } | null;
+  /** The enemy it is stuck in, or null for one that stands still, and where in it: which way it points from the way that one faces, how high its tip is, how steeply it points down, and how far before the middle it stops. */
+  stuck: { imp: number | null; boss: boolean; x: number; z: number; turn: number; high: number; dips: number; deep: number } | null;
   /** Where it fell down when that enemy was beaten. */
   fell: { x: number; y: number; z: number; at: number } | null;
   /** When it was called, or 0, and where it was then. */
