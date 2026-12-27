@@ -1,13 +1,14 @@
 // What this browser believes about the fight: imps a moment behind, and your own punches at once.
 // view/features/combat.ts draws it, and ui/features/combat.ts has the hearts and buttons.
 import { isItemId } from '../rules/items';
-import { alongLine, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, LEAP, LEAPS, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
+import { alongLine, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
+import { pullAlong, pulled, pullShape } from '../rules/features/swing-pull';
 import { GUARD } from '../rules/features/shield';
 import { lungeOf, lungeSteps } from '../rules/features/spear';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from '../rules/features/kinds';
 import type { BossKind } from '../rules/features/bosses';
-import { PLAYER_RADIUS, PULL } from '../rules/config';
+import { PLAYER_RADIUS, PULL, STEP_MS } from '../rules/config';
 import type { ItemId } from '../rules/items';
 import { bladeWay, DRAWN, passes, SPIN, turnsOf } from '../rules/features/twirl';
 import { roam } from '../rules/features/kinds/roomy';
@@ -50,9 +51,7 @@ const TURNS = 450;
 /** How soon you face them, in 1/seconds: the higher, the sooner. It takes as long as the weapon is drawn back, so that you face them as the blow lands. Never slower than from, nor faster than to. */
 export const TURNING = { from: 8.5, to: 19 } as const;
 /** An attack stops this far from an enemy's edge, in tiles. */
-const APART = 0.55, /** Those that step forward end up this close. */ STEPS = 1.4;
-/** The pull is over this many milliseconds before a slow blow lands, so that the server has heard of it by then. */
-const EARLIER = 100;
+const APART = 0.55;
 /** How fast people walk while they charge a staff or the spear, and while the spear carries them on. */
 const CHARGING = 0.5, RUSHING = 0;
 /** The dash of a spear ends this far from a boss's edge, in tiles. It goes through everyone smaller. */
@@ -558,11 +557,35 @@ export class Fight {
   }
   /** How much pull is left just now. The server gives back only so much each second, and refuses a pull that is longer than what is left. */
   private slack(now: number) { return Math.min(PULL.most, this.spring.left + (now - this.spring.at) / 1000 * PULL.back); }
-  /** Takes you this far, so that you are there in `ms`. Returns how far along x and z. */
-  private tug(now: number, dir: number, far: number, ms: number): readonly [number, number] | undefined {
-    const left = this.slack(now), goes = Math.min(far, left - 0.4), pulled = goes > 0.03 ? this.game.pullTo(dir, goes, ms) : (this.game.stopPull(), undefined);
-    this.spring = { left: left - (pulled ? Math.hypot(...pulled) : 0), at: now };
-    return pulled;
+  /** The weight of this swing takes you along. Returns how far it will have by the time the blow lands, along x and z. */
+  private sweep(now: number, swing: Swing, far: number, contact: number): readonly [number, number] | undefined {
+    const { you } = this.game, { weapon, move, quick } = swing, shape = pullShape(weapon, move), since = (at: number) => (at - swing.at) * quick - contact;
+    this.game.stopPull();
+    if (far < 0.02) return undefined;
+    this.spring = { left: this.slack(now) - far * Math.hypot(1, shape.aside), at: now };
+    let done = 0;
+    // By the clock of the swing, so a hit that holds the blade for a moment holds you too.
+    this.game.swept = until => {
+      if (this.swings.get(you) !== swing || this.isDown) { this.game.swept = null; return null; }
+      const part = pulled(shape, since(until)), goes = far * (part - done), { way } = this.game;
+      done = part;
+      if (part >= 1) this.game.swept = null;
+      // It doesn't hold back anyone walking away.
+      if (goes < 0.002 || way && way.dx * Math.sin(swing.dir) + way.dz * Math.cos(swing.dir) < -0.5 * Math.hypot(way.dx, way.dz)) return null;
+      const [x, z] = pullAlong(swing.dir, Math.min(goes, this.room(swing.dir)), shape.aside);
+      return Math.hypot(x, z) < 0.002 ? null : [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000];
+    };
+    // Steps are whole, so on average you are half of one ahead of the blade.
+    return pullAlong(swing.dir, far * pulled(shape, STEP_MS / 2 * quick), shape.aside).map(n => Math.round(n * 1000) / 1000) as [number, number];
+  }
+  /** How far you can go this way before you are too close to an enemy, in tiles. */
+  private room(dir: number): number {
+    const { x, z } = this.game.position;
+    let room = Infinity;
+    const stands = (at: { x: number; z: number }, radius: number) => { const { on, off } = alongLine(at.x - x, at.z - z, dir); if (on > 0 && off < radius + PLAYER_RADIUS) room = Math.min(room, Math.hypot(on, off) - radius - APART); };
+    for (const imp of this.imps.values()) if (this.standing(imp)) stands(imp, kindOf(imp).target);
+    if (this.boss) stands(this.boss, this.boss.radius);
+    return Math.max(0, room);
   }
 
   /** Asks for a punch. held: you didn't press again, but hold the button. A press that still waits goes first. */
@@ -659,16 +682,12 @@ export class Fight {
     this.looks.set(you, dir);
     this.swings.set(you, { weapon: this.weapon, dir, told: dir, move, at: now, checked: false, quick });
     this.news_.push({ t: 'swing', who: you, move, weapon: this.weapon });
-    // It pulls you to the enemy you aim at, but never into it. With nobody there you stay where you are, and it doesn't hold back anyone walking away.
-    const { pull, contact, steps } = own.moves[move]!;
-    // A spear stays as far away as its tip hits.
-    const apart = steps ? STEPS : own.tip ? own.reach * 0.8 : APART, edge = foe ? Math.hypot(foe.x - position.x, foe.z - position.z) - foe.radius : 0;
-    const most = Math.max(0, this.slack(now) - 0.4);
-    // Out of reach, it takes you as far as it needs to hit them.
-    const far = Math.min(most, Math.max(Math.min(pull * this.pull[this.weapon === 'fists' ? 'fists' : 'thorn_sword'], edge - apart), Math.min(LEAP, own.leaps ?? LEAPS, edge - (own.moves[move]!.reach ?? own.reach) * 0.85)));
-    const { way } = this.game, to = foe ? Math.atan2(foe.x - position.x, foe.z - position.z) : dir, goes = foe ? far : steps ? Math.min(most, pull) : 0, leaving = way && way.dx * Math.sin(to) + way.dz * Math.cos(to) < -0.5 * Math.hypot(way.dx, way.dz);
-    const pulled = this.tug(now, to, leaving ? 0 : goes, contact / quick - EARLIER);
-    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND - this.lag), ...(!this.goesOn && { first: true }), ...(pulled && { pull: pulled }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
+    // Its weight pulls you along while the blade is on its way, see swing-pull.ts, but never into an enemy.
+    const { pull, contact } = own.moves[move]!, much = pull * this.pull[this.weapon === 'fists' ? 'fists' : 'thorn_sword'], edge = foe ? Math.hypot(foe.x - position.x, foe.z - position.z) - foe.radius : Infinity;
+    // A spear stays as far away as its tip hits. Whoever is only just out of reach is still hit.
+    const far = Math.max(0, Math.min(Math.max(much, Math.min(much && much + STRETCH, foe ? edge - (own.moves[move]!.reach ?? own.reach) * 0.85 : 0)), edge - (own.tip ? own.reach * 0.8 : APART), this.slack(now) - 0.4));
+    const by = this.sweep(now, this.swings.get(you)!, far, contact);
+    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND - this.lag), ...(!this.goesOn && { first: true }), ...(by && { pull: by }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
   }
 }
 
