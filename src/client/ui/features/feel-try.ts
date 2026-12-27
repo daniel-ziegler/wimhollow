@@ -10,6 +10,7 @@ import { WEAPONS } from '../../../rules/features/combat';
 import { boardOfFeel, feelOf, HEARD, JOINT_IDS, JOINTS, PATCHES, type Feel, type FeelFoes, type JointId } from '../../../rules/features/feel-try';
 import { CHOICES } from '../../../rules/features/offhands-try';
 import { ITEMS, takesBoth, type ItemId } from '../../../rules/items';
+import { whole } from '../../../rules/numbers';
 import { attachedOn } from '../board-text';
 import { picture } from '../pictures';
 import './feel-try.css';
@@ -172,7 +173,7 @@ export function feelPage(app: App) {
       else if ('moment' in m) for (const j of JOINT_IDS) if (JOINTS[j].from === m.moment.back && JOINTS[j].to === m.moment.front && feel.joints[j] === m.moment.item) fire(j);
     } else if (feature === 'buckle' && (news as BuckleNews).by === app.game.you) for (const j of JOINT_IDS) if (feel.joints[j] === 'buckle') fire(j);
   });
-  const numbers = hitNumbers(app, much => { sum += much; last = performance.now(); const pip = pips[move]; if (pip) again(pip, 'hits'); if (total) total.textContent = `Damage of ${move === pips.length - 1 ? 'a whole combo' : 'this combo'}: ${Math.round(sum * 10) / 10}`; });
+  const numbers = hitNumbers(app, much => { sum += much; last = performance.now(); const pip = pips[move]; if (pip) again(pip, 'hits'); if (total) total.textContent = `Damage of ${move === pips.length - 1 ? 'a whole combo' : 'this combo'}: ${whole(sum)}`; });
 
   mark(); lay();
   return {
