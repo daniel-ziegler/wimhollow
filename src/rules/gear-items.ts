@@ -25,11 +25,11 @@ export const DISH_ITEMS = {
 export const GEAR_ITEMS = {
   // Main hand, off-hand, boots and pendants. The Thistle Sword, Leather Boots and Fire Pendant are in items.ts.
   greatsword: { name: 'Thistle Greatsword', group: 'weapons', wear: 'weapon', both: true },
-  // The second tier, all of METAL, see features/tiers.ts.
+  // The second tier, all of METAL but the bow, which is of birch, see features/tiers.ts.
   moonsliver: { name: 'Silver Sword', group: 'weapons', wear: 'weapon' },
   frostfang: { name: 'Silver Greatsword', group: 'weapons', wear: 'weapon', both: true },
   bellringer: { name: 'Silver Hammer', group: 'weapons', wear: 'weapon' },
-  ramhorn_bow: { name: 'Silver Bow', group: 'weapons', wear: 'weapon' },
+  ramhorn_bow: { name: 'Birch Bow', group: 'weapons', wear: 'weapon' },
   cloud_staff: { name: 'Silver Wand', group: 'weapons', wear: 'weapon' },
   edelweiss_spear: { name: 'Silver Spear', group: 'weapons', wear: 'weapon', both: true },
   storm_staff: { name: 'Silver Staff', group: 'weapons', wear: 'weapon', both: true },
@@ -210,7 +210,7 @@ export const GEAR_RECIPES = {
   moonsliver: { makes: 'moonsliver', needs: { thorn_sword: 1, dawnsilver: 6, moonstone: 1 } },
   frostfang: { makes: 'frostfang', needs: { greatsword: 1, dawnsilver: 10, moonstone: 1, star_iron: 2, curly_wood: 1 } },
   bellringer: { makes: 'bellringer', needs: { acorn_maul: 1, oak_wood: 3, dawnsilver: 8, star_iron: 2, big_acorn: 2 } },
-  ramhorn_bow: { makes: 'ramhorn_bow', needs: { willow_bow: 1, redwood: 2, dawnsilver: 6, owl_feather: 2 } },
+  ramhorn_bow: { makes: 'ramhorn_bow', needs: { willow_bow: 1, redwood: 6, red_resin: 2, owl_feather: 2 } },
   cloud_staff: { makes: 'cloud_staff', needs: { bloom_staff: 1, birch_wood: 4, dawnsilver: 6, blue_amber: 1 } },
   edelweiss_spear: { makes: 'edelweiss_spear', needs: { redwood: 3, dawnsilver: 8, moonstone: 1, red_resin: 2 } },
   storm_staff: { makes: 'storm_staff', needs: { bloom_staff: 1, redwood: 3, dawnsilver: 8, moonstone: 2, red_resin: 1 } },
