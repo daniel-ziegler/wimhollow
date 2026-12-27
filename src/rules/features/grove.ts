@@ -54,8 +54,23 @@ function toLine(at: Spot, a: Spot, b: Spot) {
   const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((at.x - a.x) * dx + (at.z - a.z) * dz) / (dx * dx + dz * dz)));
   return Math.hypot(a.x + dx * t - at.x, a.z + dz * t - at.z);
 }
-/** How far each part of the open ground between the brambles is. */
-const parts = (map: On, at: Spot) => { const { clearings, trails } = hedgeOf(map); return [...clearings.map(c => ({ gap: far(at, c) - c.reach, stage: c.stage })), ...trails.map(({ spots, stage }) => ({ gap: Math.min(...spots.slice(1).map((b, i) => toLine(at, toSpot(spots[i]!), toSpot(b)))) - WIDE, stage }))]; };
+/** The parts of the open ground between the brambles, each path as spots. Kept, because lining up the brambles asks for them many thousand times whenever a world starts. */
+const grounds = new WeakMap<Hedge, { clearings: Hedge['clearings']; trails: { spots: Spot[]; stage: number }[] }>();
+function groundOf(hedge: Hedge) {
+  let ground = grounds.get(hedge);
+  if (!ground) grounds.set(hedge, ground = { clearings: hedge.clearings, trails: hedge.trails.map(({ spots, stage }) => ({ spots: spots.map(toSpot), stage })) });
+  return ground;
+}
+/** How far each part is. */
+function parts(map: On, at: Spot) {
+  const { clearings, trails } = groundOf(hedgeOf(map)), all = clearings.map(c => ({ gap: far(at, c) - c.reach, stage: c.stage }));
+  for (const { spots, stage } of trails) {
+    let near = Infinity;
+    for (let i = 1; i < spots.length; i++) near = Math.min(near, toLine(at, spots[i - 1]!, spots[i]!));
+    all.push({ gap: near - WIDE, stage });
+  }
+  return all;
+}
 /** The square around all of it, because most of a wide land is nowhere near. */
 const boxes = new WeakMap<Hedge, { x: number; z: number; toX: number; toZ: number }>();
 function toBox(map: On, at: Spot): number {

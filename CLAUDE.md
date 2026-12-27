@@ -11,7 +11,7 @@ Several people change this game at once, each with their own Claude. Keep change
 
 **The branch isn't the world of the same name.** In the code, `prototype` is also the name of a world, the smaller one without the guided start. The playthrough on `main` is saved under that name. Never rename it.
 
-Merging to `prototype` updates its address about a minute later, and everyone trying things there reconnects by themselves. The old page fetches the new one while people play on, and then changes to it behind a picture of the world (`client/still.ts`, `public/still.js`). A break is only mentioned after 2.5 seconds. Fights and enemies start over, because they aren't saved.
+Merging to `prototype` updates its address about a minute later, and everyone trying things there reconnects by themselves. The old page fetches the new one while people play on, and then changes to it behind a picture of the world (`client/still.ts`, `public/still.js`). A break is only mentioned after 2.5 seconds, and the report of F2 lists the last ones with their reasons (`client/drops.ts`). Fights and enemies start over, because they aren't saved.
 
 ## Read only what your change needs
 

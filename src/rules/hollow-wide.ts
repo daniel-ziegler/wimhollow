@@ -72,7 +72,11 @@ function depth(x: number, z: number): number {
 /** The same land with the widest Hollow. */
 export function withWiderHollow(land: WorldMap): WorldMap {
   const at = MIDDLE, old = land.wild!, { size } = land, chunks = size / CHUNK, first = old.hollow!;
-  const wider = (x: number, z: number) => Math.min(1, Math.max(0, (depth(x, z) + (noise(x * 0.14, z * 0.14, 1011) - 0.5) * 7) / 4 + 0.5));
+  const wider = (x: number, z: number) => {
+    const deep = depth(x, z);
+    // The noise moves its edge by 3.5 at most, so further out or in than this it changes nothing.
+    return deep < -5.6 ? 0 : deep > 5.6 ? 1 : Math.min(1, Math.max(0, (deep + (noise(x * 0.14, z * 0.14, 1011) - 0.5) * 7) / 4 + 0.5));
+  };
   const hollow = (x: number, z: number) => Math.max(first(x, z), wider(x, z));
   const pools = (x: number, z: number) => {
     const [r, u] = seenFrom(at, x, z);

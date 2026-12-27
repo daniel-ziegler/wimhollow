@@ -4,8 +4,9 @@ import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
 import { middleOf, PHASES } from '../rules/daytime';
 import { Alone } from './alone';
-import { Connection, type Ending } from './connection';
+import { Connection, status, type Ending } from './connection';
 import { Game } from './game';
+import { understood } from './newer';
 import { Input } from './input';
 import { Adventuring } from './adventuring';
 import { hiddenSwitch } from './ui/dev-mode';
@@ -68,6 +69,8 @@ let connection: { send(message: ClientMessage): boolean } | null = null, online 
 const mouse = new Mouse();
 /** Short breaks, as after an update, are only mentioned when they last longer than this. */
 const PATIENCE_MS = 2500;
+/** A world that isn't back after this has another problem than a restart. Meanwhile the page looks this often what is wrong. */
+const STARTS_WITHIN_MS = 45_000, LOOKS_AGAIN_MS = 5000;
 let complaint = 0;
 /** The page is about to load itself again, right after the next picture. */
 let reloading = false;
@@ -181,7 +184,7 @@ function connect(name: string) {
   if (loaded) hud.notice('Walking in…', true); else loading.say('Walking in…');
   connection = heard(new Connection(world, name, {
     message: receive,
-    waiting: () => { online = false; recorder.link('lost'); complaint ||= window.setTimeout(() => { liftPicture(); const text = 'Lost the connection. Trying again…'; hud.notice(text, true); loading.say(text); }, PATIENCE_MS); },
+    waiting: () => { online = false; recorder.link('lost'); complaint ||= window.setTimeout(() => void complain(performance.now()), PATIENCE_MS); },
     ended: (why, said) => {
       online = false; connection = null; colors?.shut(); recorder.link('ended'); calm(); liftPicture();
       // A new page, so that nothing of the old world is left on it.
@@ -191,7 +194,11 @@ function connect(name: string) {
   }, () => (game.me ? game.position : null)));
 }
 
-function receive(message: ServerMessage) {
+function receive(sent: ServerMessage) {
+  const message = understood(sent);
+  if (!message) return;
+  // Before anything else, so that a page which fails at something newer still changes to the new version.
+  if (message.t === 'welcome' && !alone) void reloadIfUpdated();
   // After an update the world can stand on land that this page is too old to know. Nothing works until the new page is here.
   if (message.t === 'welcome' && message.wild && !isLandName(message.wild.land)) void renew();
   if (renewing) return;
@@ -199,7 +206,7 @@ function receive(message: ServerMessage) {
   game.receive(message, performance.now());
   adventuring?.receive(message);
   switch (message.t) {
-    case 'welcome': calm(); if (!alone) void reloadIfUpdated(); online = true; hud.notice(loaded ? resetNotice() : ''); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
+    case 'welcome': calm(); online = true; hud.notice(loaded ? resetNotice() : ''); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
     case 'joined': hud.notice(`${message.player.name} is here`); listPeople(); break;
     case 'left': listPeople(); break;
     case 'placed': case 'removed': view.objects.update(game.land.objects.values()); view.forest?.furnished(); break;
@@ -224,6 +231,15 @@ function begin() {
   hud.begins(true);
   waking = calls ? new Waking(game, view, () => colors?.wait()) : null;
   pickLook().open(true, waking);
+}
+/** Says what is wrong until the world is back. After each update it starts again, which takes some seconds. If the front door still answers, it is that and not the network. */
+async function complain(since: number) {
+  const mine = complaint, state = await status();
+  if (complaint !== mine) return; // it came back meanwhile
+  liftPicture();
+  const text = state === 'unreachable' ? 'Lost the connection. Trying again…' : performance.now() - since < STARTS_WITHIN_MS ? 'The world is restarting. One moment…' : 'The world doesn’t answer. Still trying…';
+  hud.notice(text, true); loading.say(text);
+  complaint = window.setTimeout(() => void complain(since), LOOKS_AGAIN_MS);
 }
 function calm() { clearTimeout(complaint); complaint = 0; }
 /** What the server said when it put another world in place of the last one, once. */
@@ -357,6 +373,13 @@ let behind = 0;
 const covers = ['bag', 'bench'].map(id => document.getElementById(id));
 
 view.renderer.setAnimationLoop(() => {
+  try { picture(); } catch (error) {
+    // An old page can fail at what a newer server sends. It must still get to the new version.
+    if (reloading) { reloading = false; reloadAndReturn(); }
+    throw error;
+  }
+});
+function picture() {
   const now = performance.now(), elapsed = now - last;
   last = now;
   // Before you are in, the loading screen covers everything.
@@ -394,4 +417,4 @@ view.renderer.setAnimationLoop(() => {
   speed.frame(now);
   recorder.frame(now, elapsed, online);
   watch?.frame(elapsed, performance.now() - now, online && loaded && !lost.shown && !over && !colors?.isOpen);
-});
+}
