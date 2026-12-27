@@ -1,8 +1,10 @@
 // On a page with settings of its own (setup.ts), such as ?test=feel: a small line at the top as soon as a newer version is online, with what is new and a button that loads it.
 // Everything that was set comes back. In a calm moment it loads by itself, unless somebody switched that off, and then says what came. It asks no server that needs the family code.
-// Below that it offers the entries of client/fresh.ts that this browser hasn't tried yet, and asks how the open one feels (to-test.ts).
+// Below that it offers the entries of client/fresh.ts, or on ?test=craft of fresh-craft.ts, that this browser hasn't tried yet, and asks how the open one feels (to-test.ts).
 import type { Fight } from '../fight';
+import { TRY } from '../address';
 import { FRESH, tryFresh } from '../fresh';
+import { FRESH_CRAFT, tryCraft } from '../fresh-craft';
 import { fetchPage, reloadBehindPicture } from '../still';
 import { answered, onAnswered } from './answered';
 import { kept } from './pane';
@@ -11,8 +13,10 @@ import { sidesOn } from './sides';
 import './newer.css';
 
 const ASKS_MS = 15_000, TICK_MS = 1000, READS_MS = 8000, CALM_MS = 10_000, BETWEEN_MS = 120_000, SAYS_MS = 15_000;
-const ITSELF = 'loads-itself', LAST = 'loaded-itself', CAME = 'came-with', SEEN = 'feel-hidden', REMEMBERS = 200;
-interface Version { build: string; made: number; pull: { title: string } | null; fresh?: { id: string; name: string }[] }
+const ITSELF = 'loads-itself', LAST = 'loaded-itself', CAME = 'came-with', REMEMBERS = 200;
+/** Each page offers its own list, and remembers what was hidden from it. */
+const CRAFT = TRY.includes('show=craft'), NEW: readonly { id: string; name: string; old?: true }[] = CRAFT ? FRESH_CRAFT : FRESH, SEEN = CRAFT ? 'craft-hidden' : 'feel-hidden';
+interface Version { build: string; made: number; pull: { title: string } | null; fresh?: { id: string; name: string }[]; craft?: { id: string; name: string }[] }
 interface Around { fight: Fight; you(): number; at(): { x: number; z: number }; /** Whether nothing is open that a reload would take away. */ free(): boolean; /** What somebody commented on and what this version may answer. */ answers(made: number): string[] }
 
 export class Newer {
@@ -58,9 +62,9 @@ export class Newer {
   private seen(...ids: string[]) { kept.write(SEEN, [...new Set([...kept.read<string[]>(SEEN) ?? [], ...ids])].slice(-REMEMBERS)); this.offer(); }
   /** What this browser hasn't tried yet, the newest first. */
   private offer() {
-    const { news, list } = this, seen = kept.read<string[]>(SEEN) ?? [], left = FRESH.filter(f => !f.old && !seen.includes(f.id) && !answered(f.id)), [first, ...rest] = left;
+    const { news, list } = this, seen = kept.read<string[]>(SEEN) ?? [], left = NEW.filter(f => !f.old && !seen.includes(f.id) && !answered(f.id)), [first, ...rest] = left;
     const press = (label: string, title: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', () => { b.blur(); act(); }); return b; };
-    const attempt = (id: string) => () => { this.open = false; this.seen(id); tryFresh(id); };
+    const attempt = (id: string) => () => { this.open = false; this.seen(id); (CRAFT ? tryCraft : tryFresh)(id); };
     news.hidden = !first; news.replaceChildren(); list.replaceChildren();
     if (!first) { list.hidden = true; return; }
     const text = document.createElement('p'); text.textContent = `New: ${first.name}`; text.title = text.textContent;
@@ -89,7 +93,7 @@ export class Newer {
       if (!(version.made > __MADE__) || version.build === __BUILD__ || version.build === this.version?.build) return;
       if (!this.version) this.since = performance.now();
       this.version = version;
-      const known = new Set(FRESH.map(f => f.id)), fresh = (version.fresh ?? []).filter(f => !known.has(f.id)).map(f => f.name), what = [...this.around.answers(version.made).map(t => `your comment “${t}”`), ...fresh];
+      const known = new Set(NEW.map(f => f.id)), fresh = ((CRAFT ? version.craft : version.fresh) ?? []).filter(f => !known.has(f.id)).map(f => f.name), what = [...this.around.answers(version.made).map(t => `your comment “${t}”`), ...fresh];
       this.text.textContent = what.length ? `Ready: ${what.slice(0, 2).join(', ')}${what.length > 2 ? ` and ${what.length - 2} more` : ''}` : `New version: ${version.pull?.title ?? 'small changes'}`;
       this.text.title = this.text.textContent;
       this.line.hidden = this.button.hidden = this.label.hidden = false; this.shine();
