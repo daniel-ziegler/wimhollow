@@ -7,6 +7,7 @@ import { fightOf } from '../../fight';
 import { tuned } from '../../tune';
 import { DAWNLIGHT } from '../gear/dawnsilver';
 import type { FeatureView, Scene } from './scene';
+import { onBlade } from '../people';
 import { ribbon } from './dash';
 
 const FAR = tuned('edelweiss_spear', 'Dash of the right click', { ...LUNGE }, { one: ['How far with one stab, tiles', 0, 8], two: ['How far with two stabs, tiles', 0, 10], three: ['How far with three stabs, tiles', 0, 12], speed: ['Speed, tiles a second', 8, 36], homes: ['Bends towards an enemy, radians', 0, 1], stops: ['Stops this far from an enemy, tiles', 0.4, 3], gap: ['Between two stabs, ms', 50, 400], second: ['Second stab carries you, tiles', 0, 4], last: ['Last stab carries you, tiles', 0, 4], near: ['Carries you this close to an enemy, tiles', 0.3, 3] }, () => { Object.assign(LUNGE, FAR); });
@@ -19,7 +20,7 @@ const POINT = tuned('edelweiss_spear', 'Light of the second and last stab', { lo
   long: ['Length', 0, 3], wide: ['Width', 0, 3], last: ['How much bigger the last is', 0.5, 3], body: ['How bright the body is', 0, 1], stays: ['How long you see it, ms', 0, 400], fade: ['Time to fade, ms', 30, 800], strong: ['Strength', 0, 1],
 });
 const LAST = WEAPONS.edelweiss_spear.moves.length + 2, SHOOTS = 45, RING = 240, STANDS = 110, STILL: More = { side: 0, x: 0, z: 0, give: 0, head: [0, 0, 0], free: { yaw: 0, elev: 0, far: 1, much: 0 }, feet: [[0, 0, 0, 0], [0, 0, 0, 0]] };
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const spot = new THREE.Vector3(), mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** ends: when the first stab lands, which ends the dash. from: where they were as it began. */
 interface Run { at: number; ends: number; from: { x: number; z: number } | null; streak: THREE.Group; ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> }
@@ -60,7 +61,7 @@ class SpearScene implements Scene {
       if (!person || over >= 1) { this.group.remove(light); for (const { geometry, material } of paints) { geometry.dispose(); material.dispose(); } return false; }
       // It shoots out in the last moment before the stab lands, and drifts on a little as it goes.
       const out = Math.min(1, Math.max(0, (ms + SHOOTS) / SHOOTS)), on = 0.65 + 0.7 * over * big, { x, z } = person.shown;
-      light.visible = out > 0; light.position.set(x + Math.sin(dir) * on, 0.55, z + Math.cos(dir) * on); light.scale.set(POINT.wide * big * (1 - 0.75 * over), 1, 2.9 * POINT.long * big * (0.35 + 0.65 * out));
+      light.visible = out > 0; light.position.set(x + Math.sin(dir) * on, Math.max(0.35, person.pose ? onBlade(person.shown, person.pose, 0.6, spot).y + 0.05 : 0), z + Math.cos(dir) * on); light.scale.set(POINT.wide * big * (1 - 0.75 * over), 1, 2.9 * POINT.long * big * (0.35 + 0.65 * out));
       for (const { material } of paints) material.opacity = POINT.strong * (1 - over);
       if (person.pose) person.pose = { ...person.pose, glow: Math.max(person.pose.glow ?? 0, POINT.body * out * (1 - over)) };
       return true;

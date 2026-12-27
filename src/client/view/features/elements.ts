@@ -10,7 +10,7 @@ import { POWERS, type Foe } from '../../makings/matter';
 import { mixOf } from '../../makings/mix';
 import { ARC } from '../../pack/arc';
 import type { Element } from '../../pack/look';
-import { Coat, edges, Trails } from '../../pack/edge';
+import { Coat, edges, oneFlame, Trails } from '../../pack/edge';
 import { Field } from '../../pack/field';
 import { Effects } from '../../pack/fx';
 import { Ripples } from '../../pack/ripples';
@@ -40,6 +40,8 @@ class ElementScene implements Scene {
   private readonly fight; private readonly elements; private readonly casts;
   private readonly fx = new Map<Element, { effects: Effects; until: number }>();
   private readonly blades = new Map<number, { trails: Trails; coat: Coat; /** From 0, a blade at rest, to 1, a blade that strikes. */ roused: number }>();
+  /** All weapons that burn are one fire. */
+  private readonly fire = oneFlame();
   private readonly later: { at: number; run: () => void }[] = [];
   /** Until when each person gets health back. */
   private readonly growing = new Map<number, number>();
@@ -51,6 +53,7 @@ class ElementScene implements Scene {
   private readonly ripples: Ripples;
 
   constructor(private readonly game: Game) {
+    this.group.add(this.fire.mesh);
     this.fight = fightOf(game); this.elements = elementsOf(game); this.casts = fireballsOf(game);
     const { map } = game.land;
     this.ripples = new Ripples({ standing: (x, z) => game.land.standing(x, z) }); this.group.add(this.ripples.group);
@@ -73,7 +76,7 @@ class ElementScene implements Scene {
     this.elements.clear(); this.growing.clear(); this.later.length = 0;
     for (const id of [...this.blades.keys()]) this.drop(id);
   }
-  private drop(id: number) { const b = this.blades.get(id); if (b) this.group.remove(b.trails.group, b.coat.group); this.blades.delete(id); }
+  private drop(id: number) { const b = this.blades.get(id); if (b) { this.group.remove(b.trails.group, b.coat.group); b.coat.end(); } this.blades.delete(id); }
 
   /** The effects of an element, which are drawn for as long as this needs. */
   private use(e: Element, ms: number): Effects {
@@ -222,10 +225,11 @@ class ElementScene implements Scene {
       const person = game.people.get(id); if (!person) continue;
       this.edge(person, e, now, ms, seconds);
     }
+    this.fire.frame(now);
   }
   private bladeOf(id: number) {
     let b = this.blades.get(id);
-    if (!b) { this.blades.set(id, b = { trails: new Trails(), coat: new Coat(), roused: 0 }); this.group.add(b.trails.group, b.coat.group); }
+    if (!b) { this.blades.set(id, b = { trails: new Trails(), coat: new Coat(this.fire), roused: 0 }); this.group.add(b.trails.group, b.coat.group); }
     return b;
   }
   private edge(person: Person, e: Element, now: number, ms: number, seconds: number) {
