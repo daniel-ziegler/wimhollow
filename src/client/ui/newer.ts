@@ -50,6 +50,8 @@ export class Newer {
     if (came) { text.textContent = `Updated. ${came}`; text.title = text.textContent; this.says = SAYS_MS; button.hidden = true; line.hidden = false; this.shine(); }
     if (sidesOn()) {
       onAnswered(() => this.show());
+      const chosen = openEntry()?.id ?? new URLSearchParams(location.search).get('about');
+      this.now = LIST.find(f => f.id === chosen && stateOf(f) !== 'done') ?? null;
       onOpened(() => { const entry = openEntry(), f = entry && LIST.find(l => l.id === entry.id); if (f && f !== this.now) { this.now = f; this.after = ''; } this.show(); });
       this.show();
     }
@@ -126,7 +128,7 @@ export class Newer {
       const version = await (await fetch('/version.json', { cache: 'no-store' })).json() as Version;
       if (!(version.made > __MADE__) || version.build === __BUILD__ || version.build === this.version?.build || this.loading) return;
       this.version = version; if (this.open) this.show();
-      const known = new Set(__MERGED__.map(m => m.n)), merged = (version.merged ?? []).filter(m => !known.has(m.n) && (!sidesOn() || showsHere(m)));
+      const known = new Set(__MERGED__.map(m => m.n)), merged = (version.merged ?? []).filter(m => !known.has(m.n) && (known.size > 0 || m.at > __MADE__) && (!sidesOn() || showsHere(m)));
       const fresh = sidesOn() ? ((CRAFT ? version.craft : version.fresh) ?? []).filter(f => !LIST.some(l => l.id === f.id && l.round >= (f.round ?? 0))) : [];
       const what = [...this.around.answers(version.made).map(t => `your comment “${t}”`), ...fresh.map(f => f.name), ...merged.filter(m => !m.brings.some(id => fresh.some(f => f.id === id))).map(m => m.title)];
       // Something that can't be noticed here only waits in the list. Without a history nobody can tell.
