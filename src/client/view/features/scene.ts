@@ -41,6 +41,8 @@ export interface Scene {
   readonly walkers?: Iterable<Walker>;
   /** What shines here in the dark, in this picture. */
   readonly lamps?: readonly Lamp[];
+  /** The number of a thing whose button (E) stays away right now, because you show something in its place. */
+  readonly hides?: number | null;
   /** You arrived, or came back after losing the connection. Forget what you knew. */
   welcome?(): void;
   /** Your rules file sent this with adventure.news(). */
