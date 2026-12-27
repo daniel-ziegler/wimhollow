@@ -17,6 +17,8 @@ import { send } from './fireball';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import type { Imp } from './imps';
+import { spend } from './spirit';
+import { COSTS } from '../spirit';
 
 /** What the browser hears for each patch that a chain gets to. back: the gear that began it. front: the gear that it used or helped. full: a Jam Jar that isn't full yet has this many of CHAIN.jar in it. */
 export interface ChainNews { chain: { from: number; item: ItemId; back: WearSlot | null; front: WearSlot | null; full?: number } }
@@ -87,6 +89,8 @@ function go(adventure: Adventure, { player, id, boost, met, links, back }: Spark
   if (!link) return;
   const { item, does, starts, much, next, fronts } = link, power = much + boost, rest = does ? CHAIN.rests[does] : starts === 'hurt' ? CHAIN.rests.hurt : 0;
   if (adventure.now < (mine.rests.get(id) ?? 0)) return;
+  // Too little spirit energy, and the chain ends here.
+  if ((does === 'uses' || does === 'bursts' || does === 'echoes') && !spend(adventure, player, COSTS[does], true)) return;
   if (rest) mine.rests.set(id, adventure.now + rest);
   if (does === 'stores') {
     const full = (mine.jars.get(id) ?? 0) + 1;
