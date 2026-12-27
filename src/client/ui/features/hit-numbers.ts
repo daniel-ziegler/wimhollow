@@ -1,11 +1,11 @@
 // How much each hit does, over whoever was hit. Only for pages made for trying something in a fight.
 import './offhand-ideas.css';
-import { CLEARING } from '../../../rules/features/offhands-try';
+import { clearingOf } from '../../../rules/features/offhands-try';
 import { fightOf } from '../../fight';
 import type { App } from './screen';
 
 export function hitNumbers(app: App) {
-  const fight = fightOf(app.game);
+  const fight = fightOf(app.game), clearing = clearingOf(app.game.land.map);
   /** What each enemy's health was, to show what a hit took. */
   const seen = new Map<number, { hp: number; sum: number; at: number }>();
   const show = (id: number, much: number) => {
@@ -23,7 +23,7 @@ export function hitNumbers(app: App) {
       for (const imp of fight.imps.values()) {
         const last = seen.get(imp.id);
         // Those that live elsewhere are not part of it.
-        if (Math.hypot(imp.x - CLEARING.x, imp.z - CLEARING.z) > 16) continue;
+        if (Math.hypot(imp.x - clearing.x, imp.z - clearing.z) > 16) continue;
         if (imp.state === 'dead') beaten++; else left++;
         if (!last) { seen.set(imp.id, { hp: imp.hp, sum: 0, at: now }); continue; }
         if (imp.hp < last.hp) { if (!last.sum) last.at = now; last.sum += last.hp - imp.hp; }

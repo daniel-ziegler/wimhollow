@@ -15,7 +15,7 @@ import { lay, liftPockets } from './patchwork';
 import { endToad, wakeToad } from './toad';
 
 /** The glade of the Seamantis, the widest meadow without trees in front of it. She stays away. */
-export const CLEARING = { x: 87.5, z: 93.5 };
+export const clearingOf = ({ mantis = { x: 86, z: 98 } }: { mantis?: { x: number; z: number } }) => ({ x: mantis.x + 1.5, z: mantis.z - 4.5 });
 export const FOES = { imps: ['imp', 'imp', 'imp', 'imp', 'imp', 'imp', 'imp'], mixed: ['cub', 'imp', 'hive', 'imp'], wartlock: [] } as const satisfies Record<string, readonly ImpKind[]>;
 export type FoesName = keyof typeof FOES;
 /** What can be chosen. null: nothing there. */
@@ -53,7 +53,7 @@ export function prepareOffhands(adventure: Adventure, player: Player) {
   adventure.give(player, Object.fromEntries(all.flatMap(item => (item ? [[item, 1]] : []))));
   adventure.remember(backAt('seamantis'), adventure.now + 1e10);
   // The shrines stand somewhere else in each new world, and one of them could be in the way.
-  for (const shrine of adventure.thingsOf('shrine')) if (far(shrine, CLEARING) < 14) adventure.remove(shrine);
+  for (const shrine of adventure.thingsOf('shrine')) if (far(shrine, clearingOf(adventure.land.map)) < 14) adventure.remove(shrine);
 }
 
 const now = new WeakMap<Adventure, { again: () => void; boss: boolean; down: boolean; foes: (Imp | null)[] }>();
@@ -73,7 +73,7 @@ export function leaveInPeace(adventure: Adventure) {
 export function meet(adventure: Adventure, player: Player, foes: FoesName, again: () => void) {
   for (const foe of [...impsIn(adventure).values()]) removeImp(adventure, foe);
   endToad(adventure);
-  const { x, z } = CLEARING;
+  const { x, z } = clearingOf(adventure.land.map);
   for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) adventure.clearGround(x + dx, z + dz);
   adventure.moveTo(player, x + 2, z + 2);
   const { health, most } = healthOf(adventure, player);

@@ -4,7 +4,7 @@ import { STEP_MS } from '../rules/config';
 import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
 import { BOSS_KINDS, bossesOf, homeOf, hurryBoss } from '../rules/features/bosses';
 import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-try';
-import { CLEARING, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } from '../rules/features/offhands-try';
+import { clearingOf, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } from '../rules/features/offhands-try';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
 import { tryBoard } from '../rules/features/board-try';
@@ -19,7 +19,7 @@ import { isLook } from '../rules/features/look';
 import { ADVENTURES, WORLDS, type WorldName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
-import { askedOf, fightBetween, isWay, keepTryingBetween, layWay, prepareBetween } from '../rules/features/between';
+import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepareBetween } from '../rules/features/between';
 import { endToad, toadOf, wakeToad } from '../rules/features/toad';
 import { World, type Player } from '../rules/world';
 import { Helpers } from './helpers';
@@ -61,7 +61,7 @@ export class Alone {
     if (home) at ??= { x: home.x + 5.5, z: home.z + 5.5 };
     this.world = new World(this.map);
     if (MOUNTAIN) at ??= BEGIN;
-    if (OFFHANDS || BETWEEN) at ??= CLEARING;
+    if (OFFHANDS || BETWEEN) at ??= clearingOf(this.world.land.map);
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
     this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: keptLook() }, {
@@ -150,6 +150,7 @@ export class Alone {
         else if (m.t === 'ask' && m.feature === 'testing' && isHintPlace(m.ask.hints)) { if (this.adventure) tryHints(this.adventure, you, m.ask.hints); }
         else if (MOUNTAIN && m.t === 'ask' && m.feature === 'testing' && isFight(m.ask.fight)) { if (this.adventure) tryFight(this.adventure, you, m.ask.fight); }
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && isWay(m.ask.way)) { if (this.adventure) layWay(this.adventure, you, m.ask.way); }
+        else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.level === 'number') { if (this.adventure) beLevel(this.adventure, you, m.ask.level); }
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && m.ask.sees === true) this.adventure?.news('bag', { opens: 'board' }, you);
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && 'between' in m.ask) { const asked = askedOf(m.ask.between); if (this.adventure && this.helpers && asked) { this.helpers.set(asked.tank && asked.fight ? 1 : 0); fightBetween(this.adventure, you, asked); } }
         else if (OFFHANDS && m.t === 'ask' && m.feature === 'testing' && 'offhands' in m.ask) { const trial = trialOf(m.ask.offhands); if (this.adventure && trial) tryOffhand(this.adventure, you, trial); }

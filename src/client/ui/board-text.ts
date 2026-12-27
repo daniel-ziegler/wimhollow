@@ -69,11 +69,33 @@ function lentText(other: SlotBuild, to: WearSlot): string {
 // The draft in rules/features/between.ts: a patch between two pieces.
 /** What a patch is for one of its pieces: a bonus, a penalty or only the trigger. */
 export type Tone = 'gains' | 'pays' | 'sets';
-/** What has to happen with this piece: "a full combo". */
-const triggerOf = (item: ItemId, name = 'it') => (isWeapon(item) ? 'a full combo' : item === 'acorn_shield' ? 'a whole block' : wornIn(item) === 'boots' ? 'a dash' : `using ${name}`);
+/** What people do with this piece that starts something: "you finish a combo". */
+const doing = (item: ItemId) => (isWeapon(item) ? 'you finish a combo' : item === 'acorn_shield' ? 'you raise your shield just before a hit' : wornIn(item) === 'boots' ? 'you dash' : `you use your ${ITEMS[item].name}`);
+/** One thing that a patch does to a piece, as a whole sentence for the draft's tooltips. */
+function sentenceOf(piece: SlotBuild, added: Added, slots: Build['slots'], brief: string): string {
+  const text = sentenceFor(piece, added, slots, brief), name = ITEMS[piece.item].name;
+  // Boots are more than one.
+  return wornIn(piece.item) === 'boots' ? text.replace(new RegExp(`(${name}) (does|is|takes|has|reaches)`), (_, boots, verb) => `${boots} ${{ does: 'do', is: 'are', takes: 'take', has: 'have', reaches: 'reach' }[verb as 'does']}`) : text;
+}
+function sentenceFor(piece: SlotBuild, added: Added, slots: Build['slots'], brief: string): string {
+  const { item } = piece, { change = {} } = added, name = `your ${ITEMS[item].name}`, Your = `Y${name.slice(1)}`, weapon = isWeapon(item), hits = weapon || !!numbersOf(piece).deals, what = hits ? 'damage' : 'healing', said: string[] = [];
+  const longer = (much: number) => (weapon ? `does ${part(much)} less damage` : `takes ${part(much)} longer to be ready again`);
+  if (added.pays) return `${Your} ${longer(weapon ? -PRICE.stronger : PRICE.wait - 1)}.`;
+  if (added.setBy) {
+    const gives = pieceOf(added.does)!.sewn, kind = gives && 'moment' in gives ? gives.moment : null, much = added.much ?? 1, next = weapon ? 'in your next combo' : 'the next time you use it';
+    const gets = kind === 'sooner' ? `is ready again ${soonerText(item, much)} sooner` : kind === 'mends' ? `also heals you and friends nearby for ${BALM.heals} ${next}` : `does ${part((MOMENT.stronger - 1) * much)} more ${what} ${next}`;
+    return `When ${doing(slots[added.setBy]!.item)}, ${name} ${gets}.`;
+  }
+  if (added.room) return `${Your} has room for ${added.room} more patches.`;
+  if (change.stronger) said.push(`does ${part(change.stronger)} more ${what}`);
+  if (change.quicker) said.push(change.quicker > 0 ? `${weapon ? 'swings' : 'is ready again'} ${part(change.quicker)} faster` : `is ${part(-change.quicker)} slower`);
+  if (change.bigger) said.push(`reaches ${part(change.bigger)} further`);
+  return said.length ? `${Your} ${said.join(' and ')}.` : change.twice && weapon ? `Each hit of ${name} lands twice, the second time at half strength.` : `${Your} ${brief}.`;
+}
+const soonerText = (item: ItemId, much: number) => seconds(Math.min(MOMENT.sooner * much, (aloneWait(item) ?? Infinity) / 2));
 function triggered({ does, much = 1 }: Added, item: ItemId): string {
   const gives = pieceOf(does)!.sewn, what = gives && 'moment' in gives ? gives.moment : null;
-  return what === 'sooner' ? `ready ${seconds(Math.min(MOMENT.sooner * much, (aloneWait(item) ?? Infinity) / 2))} sooner` : what === 'mends' ? `next use also heals ${BALM.heals}` : `next use +${part((MOMENT.stronger - 1) * much)}`;
+  return what === 'sooner' ? `ready ${soonerText(item, much)} sooner` : what === 'mends' ? `next use also heals ${BALM.heals}` : `next use +${part((MOMENT.stronger - 1) * much)}`;
 }
 /** The pendant on a main hand, in a few words. Null where the usual text is short already. */
 function briefElement({ item }: SlotBuild, element: Element): string | null {
@@ -82,6 +104,8 @@ function briefElement({ item }: SlotBuild, element: Element): string | null {
   if (element === 'lightning') return `: jumps to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} damage, last hit +${LAST.lightning} and stuns`;
   return `: heals you for ${part(LIFE.steal.part)} of its damage`;
 }
+/** A whole sentence, with the arrow as on the board. */
+export const sentenceRow = (tone: Tone, text: string) => `<p class="row ${tone}"><i class="${tone}"></i><span>${text}</span></p>`;
 /** One line of a tooltip in the draft: the arrow as on the board, a name, and what happens. */
 export const row = (tone: Tone, name: string, text: string) => `<p class="row ${tone}"><i class="${tone}"></i><span><b>${name}:</b> ${text}</span></p>`;
 const NAMES: Readonly<Record<string, string>> = { damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', grudge: 'Grudge' };
@@ -93,7 +117,7 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
   const { item, element } = piece, { change = {}, room, joins } = added, { deals, heals = [], grows = 0 } = numbersOf(piece), said: string[] = [], both = heals.reduce((a, b) => a + b, 0) <= grows ? 'damage' : deals ? 'damage and healing' : 'healing';
   if (added.element) return (BETWEEN.on && briefElement(piece, ELEMENTS[added.does]!)) || elementOn(piece, ELEMENTS[added.does]!);
   if (added.pays) return `: ${isWeapon(item) ? `${signed(PRICE.stronger)} ${both}` : `${signed(PRICE.wait - 1)} cooldown`}`;
-  if (added.sets) return `: ${triggerOf(item)} triggers it (max. every ${seconds(MOMENT.every)})`;
+  if (added.sets) return ': starts it';
   if (added.setBy) return `: ${triggered(added, item)}`;
   if (joins) return lentText(slots[joins]!, wornIn(item)!);
   if (room) return `: ${room} more patches can be attached${wornIn(item) === 'pendant' ? ', and it has arrows on all four sides' : ''}`;
@@ -112,13 +136,13 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
 }
 
 /** One patch on one piece. from, to: their places in board.pieces. text: a whole sentence without its full stop. after: only what comes after the ability's name. */
-export interface Attached { from: number; to: number; patch: ItemId; item: ItemId; text: string; after: string; /** In the draft: what it is for this piece. */ tone: Tone; /** In the draft: `after` without its capital, and with what sets it off. */ brief: string }
+export interface Attached { from: number; to: number; patch: ItemId; item: ItemId; text: string; after: string; /** In the draft: what it is for this piece. */ tone: Tone; /** In the draft: `after` without its capital, and with what sets it off. */ brief: string; /** In the draft: the same as a whole sentence. */ sentence: string }
 /** Everything that is attached to something. */
 export function attachedOn(board: Board, does: Working = work(board)): Attached[] {
   const { slots } = buildFrom(board, wornOn(board));
   return WEAR_SLOTS.flatMap(slot => {
     const core = does.cores[slot];
-    return core ? core.added.map(added => { const text = addedTo(slots[slot]!, added, slots), bare = text.replace(/^: /, ''); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, text: `${abilityOf(core.item)}${text.startsWith(':') ? '' : ' '}${text}`, after: bare[0]!.toUpperCase() + bare.slice(1), tone: added.pays ? 'pays' : added.sets ? 'sets' : 'gains', brief: added.setBy ? `${bare} after ${triggerOf(slots[added.setBy]!.item, `the ${ITEMS[slots[added.setBy]!.item].name}`)}` : bare }; }) : [];
+    return core ? core.added.map(added => { const text = addedTo(slots[slot]!, added, slots), bare = text.replace(/^: /, ''); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, text: `${abilityOf(core.item)}${text.startsWith(':') ? '' : ' '}${text}`, after: bare[0]!.toUpperCase() + bare.slice(1), tone: added.pays ? 'pays' : added.sets ? 'sets' : 'gains', brief: added.setBy ? `${bare} when ${doing(slots[added.setBy]!.item)}` : bare, sentence: BETWEEN.on ? sentenceOf(slots[slot]!, added, slots, bare) : text }; }) : [];
   });
 }
 /** Why a patch does nothing. Null if it does something, or if it needs no piece, such as a heart. */
@@ -128,12 +152,12 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
   if (by !== undefined) return `No effect: ${board.pieces[by]!.item === 'waking_coal' ? 'patches that touch a Waking Coal stop working' : 'it lies on the sharp side of a Bramble Thorn'}.`;
   if (placed && info?.sewn) {
     if ('spread' in info.sewn) return null;
-    if ('area' in info.sewn) return does.areas.some(a => a.from === id && a.feels.length) ? null : `No effect: no ${info.sewn.area === 'bugs' ? 'bug' : 'gear'} within ${REACH} steps.`;
+    if ('area' in info.sewn) return does.areas.some(a => a.from === id && a.feels.length) ? null : `No effect: no ${info.sewn.area === 'bugs' ? 'bug' : 'gear'} within ${REACH} squares.`;
     if (mine.some(a => a.state === 'on' && !('push' in info.sewn! && a.back))) return null;
     const front = mine.find(a => !a.back), behind = mine.find(a => a.back), nameOf = (to: number) => ITEMS[board.pieces[to]!.item].name;
     if (front?.state === 'full') return `No effect: the ${nameOf(front.to!)} has no room for more patches.`;
     if (!front || front.to === null) return 'No effect: point its yellow arrow at your gear.';
-    if (behind && behind.to === null) return `No effect: it also needs gear at its back, ${behind.back === 'pays' ? 'which gets the penalty' : 'as the trigger'}.`;
+    if (behind && behind.to === null) return `No effect: it also needs gear at its back, ${behind.back === 'pays' ? 'which gets worse for it' : 'which you use first'}.`;
     if (placed.item === 'queen_bee' && wornIn(board.pieces[front.to]!.item) === 'weapon') return 'No effect: a main hand has no cooldown.';
     if (behind && does.moments.some(m => m.item === placed.item && m.item !== 'queen_bee' && does.cores[m.front]?.placed === front.to && does.cores[m.back]?.placed === behind.to)) return `No effect: another ${ITEMS[placed.item].name} already does this here.`;
     if (behind && Object.values(does.cores).some(c => c.placed === behind.to && c.added.some(a => a.pays && a.does !== 'bramble_thorn'))) return `No effect: the ${nameOf(behind.to!)} already has a penalty.`;

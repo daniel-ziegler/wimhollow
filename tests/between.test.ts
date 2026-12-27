@@ -42,7 +42,7 @@ it('patches in a circle stop after one step, and keep to their limit', () => {
   expect(triggers).toBe(1);
 
   // Doubled bees from two sides, and the pendant still waits at least half as long as by itself.
-  lay(adventure, you, boardOfWay('bugs'));
+  liftPockets(adventure, you, 11); lay(adventure, you, boardOfWay('bugs'));
   const casts: number[] = []; let was = uses.pendant, seq = 0, side = 1, next = 0;
   const flatOut = () => {
     if (uses.pendant > was) { was = uses.pendant; casts.push(now); }

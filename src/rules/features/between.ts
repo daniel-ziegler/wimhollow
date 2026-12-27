@@ -3,7 +3,7 @@
 // Here are the draft's patches, the moments that one piece sets off in another, and the boards and fights to try it with. A server never turns it on.
 import type { Adventure, Note } from '../adventure';
 import { itemInfo, ITEMS, type ItemId, type WearSlot } from '../items';
-import { BETWEEN, cellsOf, coveredBy, FIELD, fits, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, PIECES, pieceOf, pocketsIn, WAYS, type Board, type Cell, type Moment, type PieceInfo, type Placed } from '../patchwork';
+import { BETWEEN, cellsOf, coveredBy, fits, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, PIECES, pieceOf, type Board, type Cell, type Moment, type PieceInfo, type Placed } from '../patchwork';
 import { WITH_NEEDLE } from '../teaches';
 import { far } from '../numbers';
 import type { Player } from '../world';
@@ -17,8 +17,8 @@ import { FIREBALL, fireballSooner } from './fireball';
 import { wornBy } from './gear';
 import { grudgesOf, TOAD_ID } from './grudges';
 import { balm, CAST } from './healing';
-import { another, CLEARING, FOES, leaveInPeace, meet, standing, type FoesName } from './offhands-try';
-import { lay, liftPockets } from './patchwork';
+import { another, CHOICES, clearingOf, FOES, leaveInPeace, meet, standing, type FoesName } from './offhands-try';
+import { boardOf, lay, liftPockets } from './patchwork';
 import { cleanIn, cleanSooner, GUARD } from './shield';
 
 // ---- the draft's patches ----
@@ -29,6 +29,8 @@ export const RULES: Rules = { between: true, prices: true, copies: true, hearts:
 const AS_IS: { readonly [I in ItemId]?: PieceInfo } = { ...PIECES };
 /** The patches of the draft. */
 export const PATCHES = ['bramble_thorn', 'quick_feather', 'twin_cherry', 'firefly', 'queen_bee', 'balm_leaf', 'ladybird', 'quilted_heart', 'root_knot', 'beeswax', 'waking_coal'] as const satisfies readonly ItemId[];
+/** Patches that work in the draft as they do in the game. The Raindrop, Twine and Forked Twig aren't there, because they can't pass on the draft's patches. */
+export const AS_BEFORE = ['shy_snail', 'puffcap', 'grumpy_stone', 'magpie_nest', 'acorn_rattle', 'bluebell', 'buckle'] as const satisfies readonly ItemId[];
 const one: readonly Cell[] = [[0, 0]], two: readonly Cell[] = [[0, 0], [1, 0]], corner: readonly Cell[] = [[0, 0], [1, 0], [0, 1]];
 /** Materials that stand in for new patches, so that the draft saves no new ids, and what they are called here. */
 const CALLED: { readonly [I in ItemId]?: string } = { beeswax: 'Beehive' };
@@ -37,6 +39,7 @@ function drafted({ prices, copies, hearts }: Rules): { [I in ItemId]?: PieceInfo
   const charm = { cells: one, arrows: [[0, 0]], charm: true, ...(copies && { most: Infinity }) } as const satisfies PieceInfo, cherry = { ...charm, cells: two, arrows: [[1, 0]] } as const;
   const heart = AS_IS.quilted_heart!;
   return {
+    ...(copies && Object.fromEntries(AS_BEFORE.filter(item => item !== 'buckle').map(item => [item, { ...AS_IS[item]!, most: Infinity }]))),
     bramble_thorn: { ...charm, ...(prices ? { sewn: { push: { stronger: 0.4 } } } : { change: () => ({ stronger: 0.2 }) }) },
     quick_feather: { ...charm, ...(prices ? { sewn: { pull: { quicker: 0.35 }, free: { quicker: 0.12 } } } : { change: () => ({ quicker: 0.2 }) }) },
     twin_cherry: { ...cherry, ...(prices ? { sewn: { pull: { twice: true }, free: null } } : { change: () => ({ twice: true }) }) },
@@ -153,23 +156,21 @@ const LAID = {
   blocks: [['thorn_sword', 2, 2, 3], ['acorn_shield', 2, 4, 2], ['leather_boots', 3, 6, 0], ['lightning_pendant', 6, 2, 0], ['queen_bee', 3, 5, 3], ['queen_bee', 3, 3, 1], ['balm_leaf', 2, 3, 3], ['firefly', 5, 2, 2], ['bramble_thorn', 4, 1, 1], ['quick_feather', 6, 1, 1], ['quilted_heart', 4, 0, 2], ['quilted_heart', 5, 6, 2], ['ladybird', 6, 3, 3]],
   dodges: [['thorn_sword', 2, 3, 3], ['acorn_shield', 6, 1, 3], ['leather_boots', 3, 0, 3], ['lightning_pendant', 4, 5, 1], ['twin_cherry', 4, 1, 2], ['balm_leaf', 3, 2, 3], ['quick_feather', 3, 5, 0], ['bramble_thorn', 1, 3, 0], ['bramble_thorn', 4, 2, 1], ['ladybird', 5, 5, 0], ['quilted_heart', 1, 4, 0], ['firefly', 4, 4, 3]],
   behind: [['thorn_sword', 2, 1, 0], ['acorn_shield', 5, 1, 0], ['leather_boots', 4, 2, 1], ['lightning_pendant', 5, 3, 0], ['bramble_thorn', 1, 2, 0], ['bramble_thorn', 1, 1, 0], ['quick_feather', 5, 4, 3], ['twin_cherry', 3, 1, 2], ['ladybird', 5, 2, 1], ['quick_feather', 3, 2, 2], ['firefly', 3, 3, 2], ['root_knot', 1, 3, 0]],
+  /** As in the game: what you wear, and the first two pockets. */
+  own: [],
   /** With the patches as they are in the game. */
   today: [['thorn_sword', 4, 1, 0], ['lightning_pendant', 5, 2, 2], ['firefly', 5, 3, 2], ['quick_feather', 3, 1, 0], ['twin_cherry', 2, 2, 0], ['root_knot', 5, 1, 2], ['bramble_thorn', 4, 4, 3], ['acorn_shield', 0, 0, 0], ['leather_boots', 0, 5, 0]],
 } as const satisfies Record<string, readonly Piece[]>;
 export type WayName = keyof typeof LAID;
 export const isWay = (value: unknown): value is WayName => typeof value === 'string' && Object.hasOwn(LAID, value);
-export const POCKETS = MOST_POCKETS;
-/** One of them as a board with POCKETS pockets, under its patches first and then beside the gear. Call it with the rules that it is made for. */
+/** The level that people have when they get their needle, more or less. */
+export const BEGINS_AT = 4;
+/** One of them as a board with pockets under its patches and no more. The others wait to be placed, as after a new level. Call it with the rules that it is made for. */
 export function boardOfWay(way: WayName): Board {
-  const pieces = LAID[way].map(([item, x, y, turn]): Placed => ({ item, x, y, turn })), under = pieces.filter(p => !pieceOf(p.item)!.free).flatMap(cellsOf), keys = new Set(under.map(c => keyOf(...c)));
+  const pieces = (LAID[way] as readonly Piece[]).map(([item, x, y, turn]): Placed => ({ item, x, y, turn })), under = pieces.filter(p => !pieceOf(p.item)!.free).flatMap(cellsOf), keys = new Set(under.map(c => keyOf(...c)));
   let patch = NEW_BOARD.patch;
   for (const [x, y] of under) for (const turn of [0, 1]) if (coveredBy(PATCH, { x, y, turn }).every(c => keys.has(keyOf(...c)))) patch = { x, y, turn };
   const first = new Set(coveredBy(PATCH, patch).map(c => keyOf(...c))), board: Board = { patch, spaces: under.filter(c => !first.has(keyOf(...c))), pieces };
-  const worn = new Set(pieces.filter(p => pieceOf(p.item)!.links).flatMap(cellsOf).map(c => keyOf(...c)));
-  for (let y = 0; y < FIELD; y++) for (let x = 0; x < FIELD; x++) {
-    const beside = WAYS.filter(([dx, dy]) => x + dx >= 0 && x + dx < FIELD && worn.has(keyOf(x + dx, y + dy))).length;
-    if (board.spaces.length + PATCH.length < POCKETS && beside > 0 && !pocketsIn(board).has(keyOf(x, y)) && !worn.has(keyOf(x, y))) board.spaces.push([x, y]);
-  }
   return board;
 }
 /** Whether every piece of a board has its place, for the test. */
@@ -178,19 +179,32 @@ export const liesWell = (board: Board): boolean => board.pieces.every(p => fits(
 /** Everything to try is in the bag before anybody looks. */
 export function prepareBetween(adventure: Adventure, player: Player) {
   for (const recipe of WITH_NEEDLE) adventure.learn(recipe);
-  const gear: readonly ItemId[] = ['needle', 'thorn_sword', 'acorn_maul', 'bloom_staff', 'harvest_sickle', 'acorn_shield', 'glow_lantern', 'leather_boots', 'clover_boots', 'lightning_pendant', 'fire_pendant', 'life_pendant'];
-  adventure.give(player, Object.fromEntries([...gear.map(item => [item, 1]), ...PATCHES.map(item => [item, (['root_knot', 'beeswax', 'waking_coal'] as ItemId[]).includes(item) ? 2 : 6])]));
+  const gear = [...new Set<ItemId | null>(['needle', 'acorn_shield', 'glow_lantern', 'leather_boots', 'clover_boots', ...CHOICES.weapon, ...CHOICES.offhand, ...CHOICES.pendant])].filter(item => item !== null);
+  adventure.give(player, Object.fromEntries([...gear.map(item => [item, 1]), ...[...PATCHES, ...AS_BEFORE].map(item => [item, item === 'buckle' ? 1 : (['root_knot', 'beeswax', 'waking_coal', 'magpie_nest'] as ItemId[]).includes(item) ? 2 : 6])]));
   adventure.remember(backAt('seamantis'), adventure.now + 1e10);
-  for (const shrine of adventure.thingsOf('shrine')) if (far(shrine, CLEARING) < 14) adventure.remove(shrine);
+  for (const shrine of adventure.thingsOf('shrine')) if (far(shrine, clearingOf(adventure.land.map)) < 14) adventure.remove(shrine);
   // Looked at already, so that the bag opens at the patchwork.
   bag.ask!(adventure, player, { old: [...WITH_NEEDLE] });
   setRules(RULES);
-  layWay(adventure, player, 'bugs');
+  layWay(adventure, player, 'own');
 }
 export function layWay(adventure: Adventure, player: Player, way: WayName) {
   setRules({ ...RULES, between: way !== 'today' });
-  liftPockets(adventure, player, POCKETS);
+  if (way === 'own') {
+    liftPockets(adventure, player, 1 + BEGINS_AT);
+    lay(adventure, player, { ...NEW_BOARD, pieces: STARTS.map(([item, x, y, turn]) => ({ item, x, y, turn })) });
+    return;
+  }
+  liftPockets(adventure, player, MOST_POCKETS);
   lay(adventure, player, boardOfWay(way));
+}
+/** What you wear at first, where the game puts it by itself. */
+const STARTS: readonly Piece[] = [['thorn_sword', 2, 1, 0], ['acorn_shield', 3, 1, 0], ['lightning_pendant', 1, 2, 0], ['leather_boots', 5, 2, 0]];
+/** As many pockets as someone of this level has. New ones wait to be placed. */
+export function beLevel(adventure: Adventure, player: Player, level: number) {
+  if (!Number.isInteger(level) || level < 1 || level >= MOST_POCKETS) return;
+  liftPockets(adventure, player, 1 + level);
+  lay(adventure, player, boardOf(adventure, player));
 }
 /** So many come one after another, because a few are beaten before a patch has done its thing twice. The Wartlock comes alone. */
 const CROWD: { readonly [F in FoesName]?: number } = { imps: 30, mixed: 14 };

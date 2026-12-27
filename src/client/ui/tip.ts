@@ -20,12 +20,16 @@ const EARLY = { does: ['It gives your gear power once it is sewn onto magic clot
 /** Tooltips in place of the usual ones, while a draft is tried. Each of `does` is a line in HTML. */
 let drafts: () => { readonly [I in ItemId]?: TipText } = () => ({});
 export const draftTips = (of: typeof drafts) => { drafts = of; };
+/** What a patch does, in a sentence or two, while a draft is tried: with its general text, and on the board before what it does there. */
+let about: (item: ItemId) => string | undefined = () => undefined;
+export const draftWords = (of: typeof about) => { about = of; };
+export const aboutOf = (item: ItemId): string => { const text = sews() && about(item); return text ? `<p class="about">${text}</p>` : ''; };
 /** Whether a second one is of no use, because only one fits on the patchwork. */
 export const onlyOne = (item: ItemId) => isPatch(item) && mostOf(item) === 1;
 /** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
 export function tipBody(item: ItemId, kind = true): string {
   const draft = drafts()[item];
-  if (draft && sews()) return `${kind ? `<p class="kind"><span>${mark(item)}${draft.is}</span></p>` : ''}${draft.does.join('')}`;
+  if (draft && sews()) return `${kind ? `<p class="kind"><span>${mark(item)}${draft.is}</span></p>` : ''}${aboutOf(item)}${draft.does.join('')}`;
   if (BETWEEN.on && itemInfo(item).wear) return `${kind ? `<p class="kind"><span>${mark(item)}${kindLine(item)}</span></p>` : ''}<p>${TIPS[item].does[0] ?? ''}</p>${statTable(item)}`;
   const { does: [first, ...others] } = sews() || !isPatch(item) ? TIPS[item] : EARLY, rest = others.filter(text => sews() || !/attached/i.test(text)), uses = usesOf(item), line = (text: string) => `<p>${text}</p>`;
   return `${kind ? `<p class="kind"><span>${mark(item)}${kindLine(item)}</span></p>` : ''}${first ? line(first) : ''}${statTable(item)}${rest.map(line).join('')}${onlyOne(item) ? `<p class="only">Only one fits on ${sews() ? 'your patchwork' : 'the cloth'}.</p>` : ''}${uses ? line(uses) : ''}`;

@@ -46,3 +46,4 @@
 .trying-between .patchwork .area.quiet { opacity: 0; }
 .trying-between .patchwork .area.on { opacity: 1; fill-opacity: .3; }
 .trying-between .patchwork .stopped { pointer-events: none; }
+#hud .tip-text .about { margin: .25rem 0 .4rem; line-height: 1.35; }
