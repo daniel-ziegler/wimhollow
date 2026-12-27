@@ -28,7 +28,7 @@ export function bookOf(adventure: Adventure): Book {
   const note = adventure.recall(BOOK) as Partial<Book> | undefined;
   return note ? { made: (note.made ?? []).filter(isDishId), pages: (note.pages ?? []).filter(isDishId), tried: note.tried ?? [] } : EMPTY_BOOK;
 }
-function write(adventure: Adventure, book: Book) {
+export function writeBook(adventure: Adventure, book: Book) {
   adventure.remember(BOOK, book as unknown as Note);
   adventure.news('cooking', { book } as unknown as Note);
 }
@@ -40,7 +40,7 @@ export function findPage(adventure: Adventure, from: PageFrom): DishId | null {
   const book = bookOf(adventure), left = DISH_IDS.filter(id => DISHES[id].page === from && !book.made.includes(id) && !book.pages.includes(id));
   const dish = left[Math.floor(adventure.random() * left.length)];
   if (!dish) return null;
-  write(adventure, { ...book, pages: [...book.pages, dish] });
+  writeBook(adventure, { ...book, pages: [...book.pages, dish] });
   adventure.news('cooking', { page: dish });
   return dish;
 }
@@ -48,7 +48,7 @@ export function findPage(adventure: Adventure, from: PageFrom): DishId | null {
 /** Somebody made this dish. Returns whether it is new, and then the book has it from now on. */
 export function madeDish(adventure: Adventure, dish: DishId): boolean {
   const book = bookOf(adventure), first = !book.made.includes(dish);
-  if (first) write(adventure, { ...book, made: [...book.made, dish] });
+  if (first) writeBook(adventure, { ...book, made: [...book.made, dish] });
   return first;
 }
 
@@ -69,7 +69,7 @@ function finish(adventure: Adventure, fire: Thing) {
   const { player, mix } = job, dish = dishOf(mix), book = bookOf(adventure), first = dish !== null && madeDish(adventure, dish), key = mixKey(mix);
   adventure.remember(potOf(adventure, player), null);
   adventure.give(player, dish ? { [dish]: 1 } : itemsOf(mix));
-  if (!dish && !book.tried.includes(key)) write(adventure, { ...book, tried: [...book.tried, key] });
+  if (!dish && !book.tried.includes(key)) writeBook(adventure, { ...book, tried: [...book.tried, key] });
   adventure.news('cooking', { done: { fire: fire.id, dish, first, pair: dish ? null : pairOf(mix, book.made) } }, player);
 }
 

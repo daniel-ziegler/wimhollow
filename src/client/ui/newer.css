@@ -18,6 +18,8 @@
 @keyframes newer-shines { 40% { box-shadow: 0 0 0 .45rem #8ff5df; } }
 @media (max-width: 1100px) { #newer { width: calc(100vw - 1.2rem); top: max(6rem, calc(env(safe-area-inset-top) + 5.6rem)); } }
 @media (max-width: 740px) { #newer { width: 13rem; top: max(8.8rem, calc(env(safe-area-inset-top) + 8.4rem)); left: auto; right: .6rem; transform: none; justify-items: end; font-size: .8rem; } #newer .line, #newer #to-test { flex-wrap: wrap; border-radius: 1rem; padding: .35rem .5rem; } #newer .line p { flex-basis: 100%; white-space: normal; } #newer .list { width: 100%; } #newer .list .line p { flex-basis: 0; } #newer button, #newer #to-test .answers button { min-height: 2.5rem; padding: .1rem .6rem; } }
+/* An open side takes most of a phone. */
+@media (max-width: 740px) { body:has(#side .feel-side:not([hidden], .empty)) #newer { display: none; } }
 /* The open bag lies under the middle. Only a new version still shows then, in the corner beside it. */
 .in-bag #newer :is(.news, .list, #to-test) { display: none !important; }
 @media (min-width: 1101px) { .in-bag #newer { left: .6rem; transform: none; width: 15rem; justify-items: start; } .in-bag #newer .line { flex-wrap: wrap; border-radius: 1rem; padding: .4rem .6rem; } .in-bag #newer p { flex-basis: 100%; white-space: normal; } }

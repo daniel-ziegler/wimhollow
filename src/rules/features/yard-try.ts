@@ -1,5 +1,5 @@
 // The playground for gathering and crafting (/?test=craft): one of everything to gather, close together, with the stations beside it. Only for a world that runs in one page.
-// Whatever is new shows up by itself: an ore in ORES, a crop in CROPS, a wild crop in WILD_CROPS, an item to pick up in BACK_AFTER_MS. For a new station, such as one for cooking, add a line to STATIONS.
+// Whatever is new shows up by itself: an ore in ORES, a crop in CROPS, a wild crop in WILD_CROPS, an item to pick up in BACK_AFTER_MS. For a new station, add a line to STATIONS.
 import type { Adventure } from '../adventure';
 import { RARITIES as IN_TREES } from '../chopping';
 import { onYard } from '../craft-yard';
@@ -8,21 +8,23 @@ import { isItemId, isRecipeId, itemInfo, itemsOf, listItems, recipesOf, TOOLS, t
 import { ORES, type Ore } from '../mining';
 import type { ThingKind } from '../things';
 import type { Player } from '../world';
+import { DISH_IDS, EMPTY_BOOK } from '../dishes';
 import { emptyBar, hasPlaced } from './bag';
 import { hastenTrees, wish as fromTrees } from './chopping';
+import { writeBook } from './cooking';
 import { farming } from './farming';
 import { BACK_AFTER_MS } from './gathering';
 import { wish as fromRocks } from './mining';
 
-/** What people use, and where it stands: so many tiles to the right of the middle, and so many up the screen. The places from -5 to -2 are free for cooking. */
-const STATIONS: readonly (readonly [kind: ThingKind, right: number, up: number])[] = [['workbench', 0, 3.2], ['storage_chest', 2.4, 3]];
+/** What people use, and where it stands: so many tiles to the right of the middle, and so many up the screen. */
+const STATIONS: readonly (readonly [kind: ThingKind, right: number, up: number])[] = [['workbench', 0, 3.2], ['storage_chest', 2.4, 3], ['cooking_fire', -2.6, 2.2], ['chopping_table', -4.4, 0.4]];
 /** Kinds that change by themselves after a while, and so can be hurried. */
 const GROWS: readonly ThingKind[] = ['planter', 'pickup', 'ore_rock', 'gem_plant', ...WILD_KINDS];
 
 /** How much faster than usual things grow, and come back. */
 export const SPEEDS = [1, 10, 100] as const;
-/** What the page can ask for. knows: only these recipes. find: this falls out of every rock and tree, and null is as usual. tool: this one, and none of the others of its kind. */
-export type YardAsk = { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items };
+/** What the page can ask for. dishes: which the recipe book shows. knows: only these recipes. find: this falls out of every rock and tree, and null is as usual. tool: this one, and none of the others of its kind. */
+export type YardAsk = { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'none' };
 
 interface State { speed: number; at: number; told: boolean }
 const states = new WeakMap<Adventure, State>();
@@ -95,6 +97,7 @@ export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
     for (const id of all) adventure.forget(id);
     for (const id of known) if (all.includes(id)) adventure.learn(id);
   }
+  if ('dishes' in ask) writeBook(adventure, ask.dishes === 'all' ? { ...EMPTY_BOOK, made: [...DISH_IDS] } : EMPTY_BOOK);
   if ('tool' in ask && isItemId(ask.tool)) hold(adventure, player, ask.tool);
   if ('give' in ask) { const items = amounts(ask.give); if (listItems(items).length) adventure.give(player, items); }
 }
