@@ -110,7 +110,7 @@ export function* columns(west: number, north: number, east: number, south: numbe
     yield;
     for (let i = Math.floor(west / CELL) - 1; i <= east / CELL; i++) {
       const [cx, cz] = middleOf(i, j), d = -land(cx, cz);
-      if (d < -1 || d > 3.6 || !mine(cx, cz)) continue;
+      if (d < -2 || d > 3.6 || !mine(cx, cz)) continue;
       const sea = level(cx, cz), wide = 0.6 + 2.1 * ss(0.3, 0.72, noise(cx * 0.28, cz * 0.3, 883)), t = clamp((d + 0.15) / wide), group = noise(cx * 0.75, cz * 0.8, 884), own = chance(i, j, 885), lid = d < 0.12;
       let y = lid ? 0.015 + 0.05 * own : Math.min(-0.22 - 0.4 * own, sea * t ** 0.85 * 1.02 - (group - 0.5) * 2.4 + (own - 0.5) * 0.5);
       if (y < sea - 0.15 || (t >= 1 && own < 0.7)) continue;
@@ -135,7 +135,7 @@ export function* columns(west: number, north: number, east: number, south: numbe
           at.push(a[0], low, a[1], b[0], low, b[1], c[0], up, c[1], e[0], up, e[1]);
           for (let q = 0; q < 4; q++) { normal.push(nx * flat, slope, nz * flat); look.push(tone, kind, cleft); }
           // Turned so that its front looks out.
-          if (ux * nz - uz * nx > 0) index.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); else index.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
+          if (ux * nz - uz * nx < 0) index.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); else index.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
         }
       };
       // It breaks across every now and then.
