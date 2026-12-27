@@ -1,6 +1,7 @@
 // The picture of the whole land for the map: flat colors, drawn once. Only the parts that you have seen are copied to the picture that shows.
 import { AREAS, GRANDS, type AreaId } from '../../../rules/areas-map';
 import { middleOfSquare, PAST, SQUARE } from '../../../rules/features/map';
+import { noise } from '../../../rules/forest';
 import { INLAND, type Coast } from '../../../rules/coast';
 import type { SceneryKind, Tile, WorldMap } from '../../../rules/map';
 import { MIST, mistAt } from '../../../rules/features/mist';
@@ -54,8 +55,9 @@ function paintMountain(pen: CanvasRenderingContext2D, size: number) {
 function paintSea(pen: CanvasRenderingContext2D, map: WorldMap, coast: Coast) {
   const { size } = map, fine = 1 / FINE, depths = [0.8, 3, 7];
   for (let z = 0; z < size; z += fine) for (let x = 0; x < size; x += fine) {
-    if (Math.min(x, z, size - x, size - z) > INLAND) { x = size - INLAND; continue; }
-    const land = coast.land(x, z), deep = depths.findIndex(d => -land < d);
+    const land = coast.land(x, z);
+    if (land > INLAND) { x += 6; continue; }
+    const deep = depths.findIndex(d => -land < d);
     if (land > 0 && coast.sand(x, z) <= 0) continue;
     pen.fillStyle = land > 0 ? COLORS.sand : COLORS.sea[deep < 0 ? 3 : deep]!;
     pen.fillRect(x, z, fine * 1.4, fine * 1.4);
@@ -64,9 +66,12 @@ function paintSea(pen: CanvasRenderingContext2D, map: WorldMap, coast: Coast) {
 /** Mist lies over everything that is under it. */
 function paintMist(pen: CanvasRenderingContext2D, map: WorldMap) {
   pen.fillStyle = COLORS.mist;
-  for (let z = 0; z < 110; z += 0.5) for (let x = 0; x < 180; x += 0.5) {
-    if (Math.min(x, z) > MIST.begins) { x = 180; continue; }
-    if (mistAt(map, x, z) > 0.5) pen.fillRect(x, z, 0.7, 0.7);
+  // Uneven on both sides, as its billows are in the world.
+  for (let z = -12; z < 110; z += 0.5) for (let x = -12; x < 180; x += 0.5) {
+    const deep = Math.min(x, z);
+    if (deep > 24) { x = 180; continue; }
+    const wave = 26 * (noise(x / 13 + 40, z / 13 + 40, 879) - 0.5) + 8 * (noise(x / 5 + 40, z / 5 + 40, 880) - 0.5);
+    if (deep < 8 + wave && deep > -5 + wave * 0.5 && mistAt(map, Math.min(x, x - deep + 4), Math.min(z, z - deep + 4)) > 0) pen.fillRect(x, z, 0.7, 0.7);
   }
 }
 
