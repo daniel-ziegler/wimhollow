@@ -11,7 +11,7 @@ import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ThingKind } from '../src/rules/things';
 import { World } from '../src/rules/world';
 
-const NIGHTFALL = 12 * 60_000, far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+const NIGHTFALL = 12 * 60_000;
 const made = LANDS[WORLDS.wide]();
 /** at: how long after dawn it begins. */
 function world(at: number, seed = 3) {
