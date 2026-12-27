@@ -80,7 +80,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
 export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Main hand. Their numbers are in stats.ts.
   thorn_sword: { does: ['Combo of 3: two quick slashes, then a heavy one.', 'Slow clicks repeat the first slash.'] },
-  bloom_staff: { does: [`Combo of 3 pulses that heal the friend you aim at, or damage an enemy. Aimed at nobody, it heals you for ${percent(STAFF.self)} of that.`, 'The third pulse also raises that friend’s damage.'] },
+  bloom_staff: { does: ['One press starts the beam, the next stops it.', `Combo of 3 pulses that heal the friend you aim at, or damage an enemy. Aimed at nobody, it heals you for ${percent(STAFF.self)} of that.`, 'The third pulse also raises that friend’s damage.'] },
   greatsword: { does: ['Takes both hands. Combo of 3: two wide cuts, then one all around you.', `Right click: thorns up to ${RIFT.far} tiles ahead deal ${WEAPONS.greatsword.special.damage} damage and Stun for ${seconds(RIFT.stuns)}. Cooldown ${seconds(RIFT.wait)}.`] },
   harvest_sickle: { does: ['Combo of 5: three slashes, then two hits all around you.', `If the last one hits, it heals you and a friend within ${SICKLE.reach} tiles, and raises that friend’s damage.`] },
   acorn_maul: { does: ['Combo of 2 slow blows. Each hits every enemy in a circle in front of you.'] },

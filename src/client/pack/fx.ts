@@ -25,6 +25,8 @@ const is = (e: Element, ...kinds: number[]) => kinds.includes(kindOf(e)) || (kin
 const flower = (e: Element) => (kindOf(e) === 47 ? 53 : growth(e) ? kindOf(e) + 10 : 25);
 /** Those that burn in the living fire itself, wherever something stands or lies. */
 const burns = (e: Element) => is(e, 0, 4), icy = (e: Element) => is(e, 2, 11, 23);
+/** How a beam that stays is drawn, read again in every picture but for `wisps`. thick: 1 is as thick as other beams of life. wisps: how many fly along each tile. big: their size. spread: how far they stray from the beam. high: how far the beam lies over the middle of them, in tiles. */
+export interface Streams { thick: number; wisps: number; big: number; spread: number; high: number }
 /** What each kind of life is made of. `beam`: how thick its beam is, if it has one, and its colors from the edge in. `flow`: how many small things stream along each tile, and how big they are. `held`: they are leaves that stay where they grew. `level`: they don't turn over. `tail`: each draws a line behind it. `far`: how far they stray. */
 interface Growth { beam: number; colors?: readonly [string, string, string]; flow: number; big: number; far: number; held?: boolean; level?: boolean; tail?: boolean }
 const GROWTH: Partial<Record<number, Growth>> = {
@@ -128,11 +130,11 @@ export class Effects {
     this.add(700, q => { const left = 1 - q, p = at(); this.field.glow({ x: p.x, y: 0.5, z: p.z }, 0.8 * left * (2 - left)); });
   }
   /** A green moonbeam, for as long as `now` gives what shows of it. */
-  private shine(e: Element, from: () => End, to: () => End, life: number, size: number, now: (age: number) => Shine) {
+  private shine(e: Element, from: () => End, to: () => End, life: number, size: number, now: (age: number) => Shine, thick = () => 1) {
     const moon = aside(() => new MoonBeam()), at = (o: End) => new THREE.Vector3(o.x, o.y, o.z); this.group.add(moon.group);
     this.add(life, (_, age) => {
       const l = LOOK[e], a = at(from()), b = at(to()), s = now(age), beat = 1 + l.flicker * 0.14 * (Math.sin(age / 41) * 0.6 + Math.sin(age / 23 + 1) * 0.4);
-      moon.show(e, a, b, s, 0.17 * Math.min(1.2, size) * l.size * l.thick * beat, 0.62 * (0.6 + 0.4 * Math.min(1.2, size)) * (0.4 + l.size), age / 1000 * l.speed, this.facing);
+      moon.show(e, a, b, s, 0.17 * Math.min(1.2, size) * l.size * l.thick * beat * thick(), 0.62 * (0.6 + 0.4 * Math.min(1.2, size)) * (0.4 + l.size), age / 1000 * l.speed, this.facing);
       for (let i = 0; i < 4; i++) this.field.glow(a.clone().lerp(b, s.tail + (s.head - s.tail) * (i + 0.5) / 4), 0.2 * size * Math.max(0, s.head - s.tail));
       this.field.glow(b, 0.5 * s.open * s.left);
     }, () => { this.group.remove(moon.group); moon.dispose(); });
@@ -510,7 +512,7 @@ export class Effects {
   private ribbon(e: Element) { const l = LOOK[e], o = aside(() => new Ribbon([l.deep, l.middle, l.core])); this.group.add(o.mesh); return { o, end: () => { this.group.remove(o.mesh); o.dispose(); } }; }
   private get eye() { return new THREE.Vector3(0, 0, -1).applyQuaternion(this.facing); }
   /** Life that runs along a way, made of whatever its kind is made of. `at` says for each moment which part of the way shows. */
-  private grown(e: Element, life: number, size: number, long: number, at: (age: number) => { path: (t: number) => THREE.Vector3; head: number; tail: number; /** How much bigger a piece is there. */ big?: (t: number) => number }, many = 1) {
+  private grown(e: Element, life: number, size: number, long: number, at: (age: number) => { path: (t: number) => THREE.Vector3; head: number; tail: number; /** How much bigger a piece is there. */ big?: (t: number) => number }, many = 1, strays = () => 1) {
     const g = growth(e)!, l = LOOK[e], wide = 0.085 * l.thick * l.size * size * g.beam;
     if (g.beam) {
       const o = aside(() => new Ribbon(g.colors ?? (g.held ? [l.deep, l.middle, l.bright] : [l.deep, l.middle, l.core]))); this.group.add(o.mesh);
@@ -521,10 +523,10 @@ export class Effects {
     }
     const n = Math.max(3, Math.round(g.flow * long * l.grain * (0.6 + 0.4 * size) * many));
     for (let i = 0; i < n; i++) {
-      const s = this.skin('bit', e, kindOf(e) === 47 ? 11.5 : 21), first = (i + 0.7 * Math.random()) / n, beat = Math.random() * 6.283, own = g.big * l.size * Math.sqrt(size) * (0.75 + 0.5 * Math.random()), fast = (0.75 + 0.5 * Math.random()) * l.speed * 1.5 / Math.max(1, long), off = g.far * (0.4 + 0.6 * Math.random()) * l.rough, line = g.tail ? aside(() => new Ribbon([l.deep, l.middle, l.bright])) : null;
+      const s = this.skin('bit', e, kindOf(e) === 47 ? 11.5 : 21), first = (i + 0.7 * Math.random()) / n, beat = Math.random() * 6.283, own = g.big * l.size * Math.sqrt(size) * (0.75 + 0.5 * Math.random()), fast = (0.75 + 0.5 * Math.random()) * l.speed * 1.5 / Math.max(1, long), stray = g.far * (0.4 + 0.6 * Math.random()) * l.rough, line = g.tail ? aside(() => new Ribbon([l.deep, l.middle, l.bright])) : null;
       s.box(-1.4, 1.4, -1.2, 1.2); s.set({ uNear: 0.35 }); if (line) this.group.add(line.mesh);
       this.add(life, (_, age) => {
-        const { path, head, tail, big: swell } = at(age), time = age / 1000, t = g.held ? 0.06 + first * 0.9 : (first + time * fast) % 1, since = g.held ? clamp((head - t) * 5) : 1, { right, up } = this;
+        const { path, head, tail, big: swell } = at(age), time = age / 1000, off = stray * strays(), t = g.held ? 0.06 + first * 0.9 : (first + time * fast) % 1, since = g.held ? clamp((head - t) * 5) : 1, { right, up } = this;
         const place = (v: number, when: number) => path(v).addScaledVector(right, Math.sin(when * 5 + beat) * off).addScaledVector(up, Math.cos(when * 4.1 + beat * 2) * off - (is(e, 42) ? 0.12 * Math.sin(v * 9 + beat) ** 2 : 0));
         s.mesh.visible = t < head && t > tail; if (line) line.mesh.visible = s.mesh.visible; if (!s.mesh.visible) return;
         const big = own * since * (g.held ? 1 + 0.25 * Math.sin(since * Math.PI) : Math.min(1, (head - t) * 9, (1 - t) * 9 + 0.3)) * (swell?.(t) ?? 1), p = place(t, time), spin = g.level ? 0.18 * Math.sin(time * 6 + beat) : g.held ? (i % 2 ? 0.75 : -0.75) + 0.14 * Math.sin(time * 5 + beat) : beat + time * 7 * (i % 2 ? 1 : -1), flip = g.level || g.held ? 1 : 0.5 + 0.5 * Math.abs(Math.cos(time * 6 + beat));
@@ -567,13 +569,13 @@ export class Effects {
     }
   }
   /** Goes from one to the other for as long as `now` gives something. shown: how much of the way it covers. wave: where health runs along it, from 0 to 1. */
-  stream(e: Element, a: () => End, b: () => End, now: () => { shown: number; wave: number | null } | null) {
+  stream(e: Element, a: () => End, b: () => End, now: () => { shown: number; wave: number | null } | null, own: Streams) {
     const l = LOOK[e], turn = Math.random() * 6.283; this.ends = () => !now(); this.leans(e, a, b, 1e9, () => now()?.shown ?? null);
     this.grown(e, 1e9, 1, Math.max(2, Math.hypot(b().x - a().x, b().z - a().z)), age => {
       const { shown, wave } = now() ?? { shown: 0, wave: null }, p = a(), q = b(), far = Math.hypot(q.x - p.x, q.z - p.z) || 0.01, side = { x: (q.z - p.z) / far, z: -(q.x - p.x) / far }, time = age / 1000 * l.speed;
-      return { head: shown, tail: 0, big: t => 1 + (wave === null ? 0 : 0.9 * Math.exp(-(((t - wave) * 5) ** 2))), path: t => { const pin = Math.sin(Math.PI * clamp(t)) ** 0.6 * 0.1 * l.rough, w = t * far * 3 - time * 5 + turn; return new THREE.Vector3(p.x + (q.x - p.x) * t + side.x * Math.sin(w) * pin, p.y + (q.y - p.y) * t + (0.18 + far * 0.07) * Math.sin(Math.PI * clamp(t)) + Math.cos(w) * pin * 0.8, p.z + (q.z - p.z) * t + side.z * Math.sin(w) * pin); } };
-    }, 4.5);
-    if (kindOf(e) === 47) this.shine(e, a, b, 1e9, 0.8, () => { const { shown, wave } = now() ?? { shown: 0, wave: null }, there = clamp((shown - 0.8) / 0.2); return { tail: 0, head: shown, wave, open: there, left: there }; });
+      return { head: shown, tail: 0, big: t => 1 + (wave === null ? 0 : 0.9 * Math.exp(-(((t - wave) * 5) ** 2))) * own.big, path: t => { const pin = Math.sin(Math.PI * clamp(t)) ** 0.6 * 0.1 * l.rough * own.spread, w = t * far * 3 - time * 5 + turn; return new THREE.Vector3(p.x + (q.x - p.x) * t + side.x * Math.sin(w) * pin, p.y + (q.y - p.y) * t - own.high * Math.sin(Math.PI * clamp(t)) + Math.cos(w) * pin * 0.8, p.z + (q.z - p.z) * t + side.z * Math.sin(w) * pin); } };
+    }, own.wisps / ((growth(e)?.flow ?? 1) * l.grain), () => own.spread);
+    if (kindOf(e) === 47) this.shine(e, a, b, 1e9, 0.8, () => { const { shown, wave } = now() ?? { shown: 0, wave: null }, there = clamp((shown - 0.8) / 0.2); return { tail: 0, head: shown, wave, open: there, left: there }; }, () => own.thick);
     this.ends = undefined;
   }
   /** Circles around somebody and rises, for as long as `now` gives how much of it shows. */

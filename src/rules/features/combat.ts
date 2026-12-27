@@ -466,6 +466,8 @@ class Fight {
 
   /** Their shield went up, which ends a blow of theirs. The next one still takes as long to begin. */
   cutShort(player: Player) { const hero = this.hero(player); hero.blow = null; hero.flurry = []; hero.cut = true; hero.move = -1; }
+  /** They let go of what they hold on with, such as a beam, and may begin again at once. until: when it would have ended, so that this never shortens another swing. */
+  letGo(player: Player, until: number) { const hero = this.hero(player), { now } = this.adventure; if (hero.free === until) hero.free = hero.again = Math.min(hero.free, now); }
   /** What someone's weapon makes of its damage: their board, and a glow. */
   private might(player: Player): number {
     const { adventure } = this;
@@ -642,6 +644,8 @@ export const flurry = (adventure: Adventure, player: Player, dir: number, moves:
 export const zap = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow) => { fightIn(adventure).zap(player, who, dir, blow); };
 /** Ends a blow of theirs that hasn't landed. */
 export const cutShort = (adventure: Adventure, player: Player) => { fightIn(adventure).cutShort(player); };
+/** Ends the swing that would have gone on until then, so that the next can begin at once. */
+export const letGo = (adventure: Adventure, player: Player, until: number) => { fightIn(adventure).letGo(player, until); };
 /** The piece that harm() is for, while it is at work. */
 let using: SlotBuild | null = null;
 /** An enemy lost health to someone, and holds it against them. Whatever goes through a blow, a blast or zap() is counted already. */

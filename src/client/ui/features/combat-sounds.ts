@@ -63,6 +63,7 @@ export class FightSounds {
       o.connect(g).connect(this.out); o.start(when); o.stop(when + length + 0.02);
     };
     switch (h.t) {
+      case 'pulse': { const f = [523, 659, 784][h.n]!; tone(t, 0.3, f, f * 1.01, 0.09, 'triangle'); break; }
       case 'swing':
         if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
         // The waves of light have a sound of their own, see 'wave'. Before the large one it draws in the air.
@@ -76,7 +77,8 @@ export class FightSounds {
           else if (h.move === 3) { tone(t + 0.06, 0.34, 120, 420, 0.13, 'triangle'); hiss(t + 0.04, 0.35, 900, 3600, 0.12, 0.31); hiss(t + 0.36, 0.3, 380 * p, 2800 * p, 0.85, 0.11); tone(t + 0.38, 0.28, 95, 46, 0.45); }
           else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);
         }
-        else if (kinOf(h.weapon) === 'bloom_staff') [523, 659, 784].forEach((f, i) => tone(t + [0.42, 0.92, 1.5][i]!, 0.3, f, f * 1.01, 0.09, 'triangle'));
+        // Each pulse of the Bloom Staff has its own sound, see 'pulse'.
+        else if (h.weapon === 'bloom_staff') break;
         // One straight push through the air.
         else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.06, 0.13, 0.55], [0.06, 0.13, 0.55], [0.14, 0.13, 0.65], [0.24, 0.18, 0.85], [0.03, 0.1, 0.65], [0.03, 0.1, 0.75], [0.05, 0.18, 0.95]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }
         // Wood that creaks a little while the string goes back. The shot itself is under 'bow'.
