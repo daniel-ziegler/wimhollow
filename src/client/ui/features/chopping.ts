@@ -1,5 +1,5 @@
 // What you press to cut wood: a click, a tap or E at a tree in reach, when the light is on the gold.
-import { AXES, axeFor, WOODS, type Wood } from '../../../rules/chopping';
+import { AXES, axeFor, cuts, nameOf, WOODS, type Tree } from '../../../rules/chopping';
 import { itemInfo } from '../../../rules/items';
 import { wand } from '../../building';
 import { choppingOf } from '../../chopping/chopping';
@@ -18,11 +18,11 @@ export const chopping: StartScreen = app => {
   document.getElementById('hud')!.append(panel.root);
   let good = learned(), told = -Infinity;
   const danger = () => { const { x, z } = game.position, angry = fight.nearest(x, z, ANGRY, true); return fight.isDown || angry !== null && !(angry === fight.boss && fight.boss.resting) || fight.nearest(x, z, IN_REACH) !== null; };
-  /** Says which axe a tree takes. */
-  const without = (wood: Wood) => {
-    if (performance.now() - told < 2500) return;
+  /** Says which axe a tree takes, or what holds it. */
+  const without = ({ wood }: Tree) => {
+    if (performance.now() - told < 6000) return;
     told = performance.now(); const axe = axeFor(wood), best = AXES[axe].level === 3;
-    app.say(wood === 'birch' ? 'You need an axe. Craft one at a workbench.' : `You need ${best ? 'a' : 'an'} ${itemInfo(axe).name}${best ? '' : ' or a better one'} to cut ${WOODS[wood].many}.`);
+    app.say(cuts(trees.axe, wood) ? 'The brambles hold this tree. Open the way first.' : `You need ${best ? 'a' : 'an'} ${itemInfo(axe).name}${best ? '' : ' or a better one'} to cut ${WOODS[wood].many}.`);
   };
   /** Stands for the button over a tree while you are at work on it, because it would hide the light. */
   const nothing = document.createElement('i');
@@ -30,31 +30,32 @@ export const chopping: StartScreen = app => {
   const hit = panel.hit.bind(panel);
   panel.hit = (word, look, under, at) => { hit(word, look, under, at); if (good < LEARNED && look !== 'miss') { good++; try { localStorage.setItem(KEPT, String(good)); } catch { /* private browsing */ } } };
   if (__TRY__) Object.assign(globalThis, { chopping: trees }); // for trying it from a script
-  trees.links = { panel, strike: (tree, off, long) => app.ask('chopping', { tree, off, long }), say: text => app.say(text), onScreen: at => app.onScreen(at) };
+  trees.links = { panel, strike: (tree, off, long) => app.ask('chopping', { tree, off, long }), say: text => app.say(text), onScreen: at => app.onScreen(at), danger };
 
   // Before the game's own listeners, for which a press on a phone means walking, and a click a punch.
   window.addEventListener('pointerdown', e => {
     if (e.target !== canvas || e.button !== 0) return;
-    if (!e.isPrimary || app.aimed || wand.out || clickless() || danger()) { trees.stopWalking(); return; }
+    if (!e.isPrimary || app.aimed || wand.out || clickless() || danger()) return;
     const at = app.ground(e.clientX, e.clientY), tree = trees.engaged(at) ?? trees.treeAt(at);
-    if (!tree) { trees.stopWalking(); return; }
+    if (!tree || !trees.axe) return;
+    // The press is still a punch then, or a step.
+    if (!trees.cuttable(tree)) { without(tree); return; }
     e.stopImmediatePropagation(); e.preventDefault(); window.focus(); trees.sounds.wake();
-    if (trees.cuttable(tree)) trees.down(tree); else without(tree.wood);
+    trees.down(tree);
   }, true);
 
   return {
     offer(): Offer | null {
       const near = trees.closest;
       if (!near || danger()) return null;
-      const { tree, far } = near;
-      return { word: 'Chop', name: WOODS[tree.wood].name, far: trees.busy ? 0 : far, at: { x: tree.x, y: 1.75 + trees.above, z: tree.z }, thing: tree.id, ...((trees.busy || trees.cuttable(tree) && good >= LEARNED) && { sign: nothing }), use() { trees.sounds.wake(); if (trees.cuttable(tree)) trees.down(tree); else without(tree.wood); } };
+      const { tree, far } = near, at = trees.offerAt(tree);
+      return { word: 'Chop', name: nameOf(tree), far: trees.busy ? 0 : far, at, ...((trees.busy || good >= LEARNED) && { sign: nothing }), use() { trees.sounds.wake(); trees.down(tree); } };
     },
     steer: move => trees.steer(move),
     frame(now) {
-      if (trees.busy && danger()) trees.stopWalking();
       panel.frame(now);
       const near = good < LEARNED && !danger() ? trees.closest : null;
-      panel.explain(near && trees.cuttable(near.tree) ? 'Press when the light is on the gold.' : null);
+      panel.explain(near ? 'Press when the light is on the gold.' : null);
     },
   };
 };

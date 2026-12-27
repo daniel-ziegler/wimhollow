@@ -1,23 +1,56 @@
 // Cutting wood, in worlds with gear: the trees, the axes, and how a blow is judged by its timing. The server decides with this, and the browser shows a blow with it at once.
 // A light swings past the trunk. People strike when it is on the gold part, and after every hit it gets a new speed that nobody can foresee.
+import { GRANDS } from './areas-map';
+import { oakFoot } from './forest';
 import type { ItemId, Items } from './items';
+import type { Land } from './land';
+import type { Scenery } from './map';
 import { mix } from './numbers';
 
-/** From the first to the last level. Saved with every tree, so never rename one. */
+/** From the first to the last level: the green trees of the forest and the white birches, the purple trees of the Hollow, and the giants. The words are older than that, and saved worlds hold them in the names of items. */
 export type Wood = 'birch' | 'oak' | 'redwood';
 export interface WoodInfo {
-  name: string; many: string; /** The axe that it takes at least, from 1 to 3. */ level: number;
+  many: string; /** The axe that it takes at least, from 1 to 3. */ level: number;
   /** What everyone who helped gets, and how much more of its wood whoever cut it well. */ gives: Items; wood: ItemId; well: number;
   /** How much work it is. */ tough: number; /** How much time it leaves for a good or perfect blow. */ eases: number;
   /** How often something falls out of it. */ hides: number; /** How long it takes until it is back, in milliseconds. */ back: number;
 }
 export const WOODS: Readonly<Record<Wood, WoodInfo>> = {
-  birch: { name: 'Birch', many: 'birches', level: 1, gives: { birch_wood: 3, branch: 3 }, wood: 'birch_wood', well: 1, tough: 0.7, eases: 1.15, hides: 0.7, back: 3 * 60_000 },
-  oak: { name: 'Oak', many: 'oaks', level: 2, gives: { oak_wood: 3, branch: 4 }, wood: 'oak_wood', well: 1, tough: 1.2, eases: 1, hides: 1, back: 6 * 60_000 },
-  redwood: { name: 'Redwood', many: 'redwoods', level: 3, gives: { redwood: 3, branch: 4 }, wood: 'redwood', well: 1, tough: 1.9, eases: 0.85, hides: 1.8, back: 10 * 60_000 },
+  birch: { many: 'green trees', level: 1, gives: { birch_wood: 3, branch: 3 }, wood: 'birch_wood', well: 1, tough: 0.7, eases: 1.15, hides: 0.7, back: 10 * 60_000 },
+  oak: { many: 'the purple trees', level: 2, gives: { oak_wood: 3, branch: 4 }, wood: 'oak_wood', well: 1, tough: 1.2, eases: 1, hides: 1, back: 15 * 60_000 },
+  redwood: { many: 'the giant trees', level: 3, gives: { redwood: 5, branch: 4 }, wood: 'redwood', well: 2, tough: 2.2, eases: 0.85, hides: 1.8, back: 20 * 60_000 },
 };
 export const WOOD_IDS = Object.keys(WOODS) as Wood[];
-export const isWood = (value: unknown): value is Wood => typeof value === 'string' && Object.hasOwn(WOODS, value);
+
+// ---- which trees ----
+/** Every tree that grows in the world, by its number in the land. */
+export interface Tree { readonly id: number; readonly x: number; readonly z: number; readonly wood: Wood; readonly item: Scenery; /** How wide its trunk is for walking. */ readonly wide: number }
+/** What a tree gives, or null for anything that isn't a tree. */
+export function woodOf({ kind, look }: Scenery): Wood | null {
+  if (kind === 'oak') return 'birch';
+  if (kind === 'hollowtree') return 'oak';
+  const key = kind === 'grand' ? GRANDS[look!]!.key : '';
+  return key.startsWith('birch') ? 'birch' : key.startsWith('trunk') ? 'redwood' : null;
+}
+export const nameOf = ({ item, wood }: Tree) => (item.kind === 'oak' ? 'Tree' : item.kind === 'hollowtree' ? 'Purple tree' : wood === 'birch' ? 'Birch' : 'Giant tree');
+const known = new WeakMap<Land['map'], ReadonlyMap<number, Tree>>();
+/** All trees of a land, standing or not. Only wild land has any that can be cut. */
+export function treesOf({ map }: Pick<Land, 'map'>): ReadonlyMap<number, Tree> {
+  let all = known.get(map);
+  if (!all) {
+    const found = new Map<number, Tree>();
+    if (map.wild) for (const item of map.scenery) { const wood = woodOf(item); if (wood) found.set(item.id, { id: item.id, x: item.x, z: item.z, wood, item, wide: item.kind === 'oak' ? oakFoot(item) : item.kind === 'grand' ? GRANDS[item.look!]!.foot * item.size : item.radius }); }
+    known.set(map, all = found);
+  }
+  return all;
+}
+/** Closed brambles this near hold a tree. Those trees are part of the hedge, and without them people could walk around the first puzzle. */
+const HOLDS = 2;
+export function isHeld(land: Land, { x, z, wide }: Tree): boolean {
+  const far = Math.ceil(HOLDS + wide), tx = Math.floor(x), tz = Math.floor(z);
+  for (let b = -far; b <= far; b++) for (let a = -far; a <= far; a++) for (const t of land.thingsOn(tx + a, tz + b)) if (t.kind === 'bramble' && !t.state.open && Math.hypot(t.x - x, t.z - z) < HOLDS + wide) return true;
+  return false;
+}
 
 export interface AxeInfo { level: number; /** How hard it hits next to the first one. */ bite: number; /** How much more time it leaves. */ steady: number; /** How hard a perfect blow strikes a second time. */ twice: number }
 /** From the worst to the best. People use the best one in their bag. */
@@ -71,8 +104,8 @@ export const DONE = 0.995;
 /** Whoever has at least this share of perfect blows on a tree gets more of its wood. */
 export const WELL = 0.6;
 export const givesOf = (wood: Wood, well: boolean): Items => { const { gives, wood: item, well: more } = WOODS[wood]; return well ? { ...gives, [item]: (gives[item] ?? 0) + more } : { ...gives }; };
-/** How close people stand, from the middle of the trunk, and how wide it is for walking. */
-export const TREE_REACH = 1.75, TREE_WIDE = 0.42;
+/** How close people stand, from the middle of the trunk. */
+export const reachOf = ({ wide }: Tree) => Math.max(1.75, wide + 1.35);
 
 // ---- what falls out of a tree ----
 /** From the least rare to the rarest. */

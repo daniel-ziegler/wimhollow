@@ -67,7 +67,7 @@ export class Alone {
     if (MOUNTAIN) at ??= BEGIN;
     if (OFFHANDS || BETWEEN) at ??= clearingOf(this.world.land.map);
     if (__TRY__.includes('show=mining')) at ??= { x: 96.5, z: 89.3 };
-    if (__TRY__.includes('show=chopping')) at ??= { x: 93.6, z: 91.9 };
+    if (__TRY__.includes('show=chopping')) at ??= { x: 125.6, z: 126.9 };
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
     this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: keptLook() }, {
@@ -75,6 +75,7 @@ export class Alone {
       // Copied, as a connection would, so that the page can't share memory with the rules.
       failed: (what, error) => console.error(`Error in ${what}`, error),
       cleared: chunks => { if (arrived) tell({ t: 'cleared', chunks: structuredClone(chunks) }); },
+      felled: id => tell({ t: 'felled', id }), grown: ids => tell({ t: 'grown', ids }),
       tell: (message, to) => { if (!arrived) return; this.helpers?.hear(message); if (!to || to === this.you) tell(structuredClone(message)); },
     }, extra.testing, extra.gear) : null;
     this.you = this.world.join('You', 0, at && { ...at, facing: 0 });
@@ -88,6 +89,7 @@ export class Alone {
     const from = GUIDE_STEPS.find(step => __TRY__.includes(`show=trail-${step}`));
     if (this.adventure && from) { openTrail(this.adventure, from); this.adventure.give(this.you, from === 'sword' ? { glow_gem: 3, branch: 2, thistle_tuft: 1 } : {}); }
     if (this.adventure && __TRY__.includes('show=opened')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); }
+    if (this.adventure && __TRY__.includes('show=chopping')) openTrail(this.adventure);
     this.adventure?.joined(this.you);
     if (this.adventure && __TRY__.includes('show=hog')) bringHog(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=revive')) { const { adventure } = this; const wait = window.setInterval(() => { if (document.getElementById('loading')) return; clearInterval(wait); window.setTimeout(() => drainPlayer(adventure, this.you, 1000), 3000); }, 100); }

@@ -1,7 +1,6 @@
 // Things in the prototype world that remember something: a chest that is open, a plant that has grown.
 // (objects.ts is older and simpler: decorations that people place, with nothing to remember.)
 
-import { TREE_WIDE } from './chopping';
 import { ROCK_WIDE } from './mining';
 
 /** Small and flat, because all of it is sent and saved each time it changes. */
@@ -58,7 +57,8 @@ export const THINGS = {
   /** A rock to mine, see features/mining.ts. ore is what it is of, by its name in rules/mining.ts, and shape only changes its looks. While it is gone, until says when it comes back. */
   ore_rock: { name: 'Rock', radius: s => (s.gone ? 0 : ROCK_WIDE), state: { ore: 'stone', shape: 0, gone: false, until: 0 } },
   /** A tree to cut with an axe, see features/chopping.ts. wood is which, by its name in rules/chopping.ts. While it is gone, until says when it comes back. */
-  wood_tree: { name: 'Tree', radius: s => (s.gone ? 0 : TREE_WIDE), state: { wood: 'birch', gone: false, until: 0 } },
+  /** Worlds from before every tree could be cut had these. features/chopping.ts takes them away. */
+  wood_tree: { name: 'Tree', radius: 0, state: { wood: 'birch', gone: false, until: 0 } },
   workbench: { name: 'Workbench', radius: 0.65, state: {}, use: () => 'Craft' },
   wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },

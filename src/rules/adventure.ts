@@ -32,6 +32,9 @@ export interface Host {
   tell(message: ServerMessage, to?: Player): void;
   /** Saves and shows ground that lost its brush. */
   cleared(chunks: Cleared[]): void;
+  /** Saves and shows that a tree is down, and that some are back. */
+  felled?(id: number): void;
+  grown?(ids: number[]): void;
   /** Each of these is written down at once. */
   keep: {
     thing(thing: Thing): void;
@@ -166,6 +169,10 @@ export class Adventure {
     const chunks = this.land.map.wild ? this.land.clear(Math.floor(x), Math.floor(z)) : [];
     if (chunks.length) this.host.cleared(chunks);
   }
+  /** Takes a tree, bush or rock of the land away, for walking too. */
+  fell(id: number) { if (this.land.felled.has(id)) return; this.land.felled.add(id); this.host.felled?.(id); }
+  /** Puts those back that were felled. */
+  regrow(ids: readonly number[]) { const back = ids.filter(id => this.land.felled.delete(id)); if (back.length) this.host.grown?.(back); }
   private shareThing(thing: Thing) {
     this.host.keep.thing(thing);
     this.host.tell({ t: 'thing', thing });

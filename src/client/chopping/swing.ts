@@ -1,7 +1,7 @@
 // How an axe goes into a trunk: from the side, back over the shoulder and round into the wood.
 import * as THREE from 'three';
 import type { Blade, Pose } from '../game';
-import { CARRY, onBlade } from '../view/people';
+import { between, onBlade, SHOULDERED } from '../view/people';
 import { poseOf, type Stance } from '../view/features/combat';
 import { clamp, mix, out3, smooth } from '../../rules/numbers';
 import { AXE } from './items';
@@ -18,10 +18,9 @@ function arc(angle: number, far: number, high: number, tips: number, share = 0):
   point.set(0, 0, 0).addScaledVector(ahead, c).addScaledVector(over, s); going.set(0, 0, 0).addScaledVector(ahead, s).addScaledVector(over, -c);
   const yaw = Math.atan2(point.x, point.z);
   side.set(Math.cos(yaw), 0, -Math.sin(yaw)); above.crossVectors(point, side);
-  return { yaw, elev: Math.asin(clamp((point.y + 1) / 2) * 2 - 1), wrist: 0, roll: Math.atan2(going.dot(above), going.dot(side)), far };
+  return { yaw, elev: Math.asin(clamp((point.y + 1) / 2) * 2 - 1), wrist: 0, roll: Math.atan2(going.dot(above), going.dot(side)), far, hands: { yaw: mix(0.5, -0.3, share), elev: mix(high - 0.1, 0.1, share) }, second: { at: mix(0.2, 0.42, share), firm: 1 } };
 }
 const each = (a: Stance, b: Stance, t: number) => a.map((v, i) => mix(v ?? 0, b[i] ?? 0, t)) as Stance;
-const blend = (a: Blade, b: Blade, t: number): Blade => ({ yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t), loose: mix(a.loose ?? 0, b.loose ?? 0, t) });
 
 /** tip: how far the circle of the swing lies over when it lands: under a quarter turn it comes from above, over it from below. */
 export interface Aim { tip: number; turn: number; high: number; far: number; lunge: { x: number; z: number } }
@@ -46,7 +45,7 @@ export function ready(up: number, turn: number, now: number, from: Aim | null, l
   const angle = RAISED + Math.sin(now / 420) * 0.03;
   if (from && lift < 1) { const t = smooth(lift); return poseOf(each(DOWN, UP, out3(lift)), arc(angle * t, mix(from.far, 1.05, t), mix(from.high, 0, t), from.tip, t), turn); }
   const t = smooth(up);
-  return poseOf(each(CALM, UP, t), blend(CARRY, arc(angle, 1.05, 0, HIGH), t), turn);
+  return poseOf(each(CALM, UP, t), between(SHOULDERED, arc(angle, 1.05, 0, HIGH), t), turn);
 }
 export function swinging(t: number, aim: Aim, turn: number): Pose { const fast = t * (0.35 + 0.65 * t); return poseOf(each(UP, DOWN, smooth(t)), arc(RAISED * (1 - fast), mix(1.05, aim.far, t), mix(0, aim.high, t), aim.tip, 1 - t), turn); }
 export const biting = (aim: Aim, t: number): Pose => poseOf(each(DOWN, [0.62, 0.2, 2.1, 0.9, 0, 0, 0.7, 0.6], out3(t)), arc(-0.03 * out3(t), aim.far, aim.high, aim.tip), aim.turn);
