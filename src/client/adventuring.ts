@@ -216,7 +216,7 @@ export class Adventuring implements App {
   /** Returns true if a key did something here. */
   key(code: string): boolean {
     if (code === 'KeyE') { this.use(); return true; }
-    if (code === 'Escape' && this.aimed) { this.aim(null); return true; }
+    if ((code === 'Escape' || code === 'KeyQ') && this.aimed) { this.aim(null); return true; }
     return this.screens.some(([, screen]) => screen.key?.(code) ?? false);
   }
   /** The mouse went down with no tool in hand. Here a click never walks, so that it can always mean a punch. */
