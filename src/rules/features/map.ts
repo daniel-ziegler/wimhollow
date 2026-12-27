@@ -19,31 +19,37 @@ export const middleOfSquare = (square: number) => { const { x, z } = placeOf(squ
 export type MapNews = { seen: number[]; all: boolean };
 
 const note = (adventure: Adventure, player: Player) => `map:${adventure.key(player)}`;
-/** at: the square they were in last. */
-const walks = new WeakMap<Player, { seen: Set<number>; at: number }>();
+/** From this near, in tiles, the middle of a square counts as seen. That is about what fits on a screen, so that nothing is on the map before it was in sight. */
+const SIGHT = 14;
+/** Looked at again after this many tiles, so that it is saved seldom. */
+const LOOKS = 4;
+/** at: where they were when that was last looked at. */
+const walks = new WeakMap<Player, { seen: Set<number>; at: string }>();
+/** Whether this spot is on someone's map. */
+export const hasSeen = (player: Player, { x, z }: { x: number; z: number }): boolean => walks.get(player)?.seen.has(squareAt(x, z)) ?? false;
 
-/** The square someone is in and those up to two away, without the corners. That is about what fits on a screen that is zoomed out. */
-function around(square: number, { size, mountain }: WorldMap): number[] {
-  const { x, z } = placeOf(square), first = mountain ? -PAST / SQUARE : 0, last = Math.ceil(size / SQUARE) - 1, found: number[] = [];
-  for (let b = Math.max(first, z - 2); b <= Math.min(last, z + 2); b++) for (let a = Math.max(first, x - 2); a <= Math.min(last, x + 2); a++) if (Math.abs(a - x) + Math.abs(b - z) < 4) found.push(b * ROW + a);
+/** The squares that someone at this spot sees. */
+function around(at: { x: number; z: number }, { size, mountain }: WorldMap): number[] {
+  const { x, z } = placeOf(squareAt(at.x, at.z)), first = mountain ? -PAST / SQUARE : 0, last = Math.ceil(size / SQUARE) - 1, found: number[] = [];
+  for (let b = Math.max(first, z - 2); b <= Math.min(last, z + 2); b++) for (let a = Math.max(first, x - 2); a <= Math.min(last, x + 2); a++) if (Math.hypot((a + 0.5) * SQUARE - at.x, (b + 0.5) * SQUARE - at.z) < SIGHT) found.push(b * ROW + a);
   return found;
 }
 
 export const map: Feature = {
   joined(adventure, player) {
     const saved = adventure.recall(note(adventure, player)), seen = new Set(Array.isArray(saved) ? saved.filter(n => typeof n === 'number') : []);
-    walks.set(player, { seen, at: NaN });
+    walks.set(player, { seen, at: '' });
     adventure.news('map', { seen: [...seen], all: true } satisfies MapNews, player);
   },
   step(adventure) {
     for (const player of adventure.players.values()) {
-      const walk = walks.get(player), at = squareAt(player.x, player.z);
+      const walk = walks.get(player), at = `${Math.floor(player.x / LOOKS)},${Math.floor(player.z / LOOKS)}`;
       if (!walk || walk.at === at) continue;
       walk.at = at;
-      const fresh = around(at, adventure.land.map).filter(square => !walk.seen.has(square));
+      const fresh = around(player, adventure.land.map).filter(square => !walk.seen.has(square));
       if (!fresh.length) continue;
       for (const square of fresh) walk.seen.add(square);
-      // One row, and only when someone sees new land, so it is written a few hundred times at most for each person.
+      // One row, and only when someone sees new land, so it is written at most as often as there are squares.
       adventure.remember(note(adventure, player), [...walk.seen]);
       adventure.news('map', { seen: fresh, all: false } satisfies MapNews, player);
     }

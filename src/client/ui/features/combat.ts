@@ -1,6 +1,8 @@
 // Hearts, the Punch button and the sounds of a fight.
 import { kinOf } from '../../../rules/features/combat';
 import { fightOf } from '../../fight';
+import { healthShown, isReviving, revivedFor } from '../../revive';
+import { REVIVE } from '../../../rules/features/revive';
 import './combat.css';
 import { ahead } from '../../view/ahead';
 import { FightSounds } from './combat-sounds';
@@ -17,8 +19,7 @@ const HOLD = 250;
 export const combat: StartScreen = app => {
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
-  const hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), knocked = make('knocked'), punch = make('punch', 'button') as HTMLButtonElement, sound = document.createElement('button');
-  knocked.textContent = 'You were knocked out. You still have all your things.';
+  const hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement, sound = document.createElement('button');
   punch.type = sound.type = 'button'; punch.textContent = 'Punch';
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
   punch.hidden = !app.game.gear && !matchMedia('(pointer: coarse)').matches;
@@ -30,6 +31,8 @@ export const combat: StartScreen = app => {
   window.addEventListener('mouseup', e => { if (e.button === 0) held.delete('mouse'); });
   window.addEventListener('keyup', e => held.delete(e.code));
   window.addEventListener('blur', () => held.clear());
+  /** Wim has yet to lift you. */
+  let chimes = false;
   /** What is held down to punch: keys by their code, the button or the mouse. Holding goes on punching. */
   const held = new Set<string>();
   /** When the last of them went down, and which pointer is on the button. */
@@ -46,7 +49,7 @@ export const combat: StartScreen = app => {
   const label = () => { sound.textContent = sounds.on ? 'Sound: on' : 'Sound: off'; };
   sound.addEventListener('click', () => { sounds.toggle(); label(); sound.blur(); });
   label();
-  hud.prepend(low.element, hurt, knocked); hud.append(hearts.element, punch); side().append(sound, ...(DEV ? pullSliders(fight) : []));
+  hud.prepend(low.element, hurt); hud.append(hearts.element, punch); side().append(sound, ...(DEV ? pullSliders(fight) : []));
 
   ahead(() => sounds.prepare());
   // The browser prepares the round shade over a slot that waits, and a wide soft glow, only when it first paints one, which can stop the picture for up to 0.3 seconds.
@@ -91,13 +94,16 @@ export const combat: StartScreen = app => {
       const word = fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? 'Heal' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
       if (punch.textContent !== word) punch.textContent = word;
       for (const h of fight.happened) {
+        // You hear yourself wake up only once Wim's light lifts you.
+        if (h.t === 'woke' && h.who === app.game.you) { chimes = true; continue; }
         sounds.play(h, app.game);
         if (h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }], 600);
       }
-      hearts.frame(fight.health, fight.most, now, Math.min(100, now - last));
-      low.frame(fight.isDown ? 0 : fight.health, fight.most, now);
+      if (chimes && revivedFor(fight, app.game.you, now) > REVIVE.rise) { chimes = false; sounds.play({ t: 'woke', who: app.game.you }, app.game); }
+      const health = healthShown(fight, app.game.you, now);
+      hearts.frame(health, fight.most, now, Math.min(100, now - last));
+      low.frame(fight.isDown || isReviving(fight, app.game.you, now) ? 0 : fight.health, fight.most, now);
       last = now;
-      knocked.classList.toggle('on', fight.isDown);
     },
   };
 };
