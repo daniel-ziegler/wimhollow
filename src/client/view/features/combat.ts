@@ -283,6 +283,8 @@ export interface Cut {
   bites?: number;
   /** For a blow from above: how much higher the blade goes on its way back, in radians. */
   over?: number;
+  /** Its blade gets behind them in one curve from wherever the last strike left it (moves/loft.ts). */
+  lofts?: true;
   /** Light gathers while they draw back. */
   glows?: boolean;
   /** A ring of air runs out where it lands, as it does with a turn of the whole body. */
@@ -292,10 +294,11 @@ export interface Cut {
 }
 /** The smash turns arm and blade around the shoulder in one flat circle, tipped sideways by `tip` so that it passes the head. The edge leads all the way. Angles go from ahead over the top to behind, in radians. */
 const SMASH = { back: 2.7, down: -0.36, tip: 0.55, far: [1.5, 1.35] } as const;
-const AHEAD = new THREE.Vector3(0, 0, 1), OVER = new THREE.Vector3(-Math.sin(SMASH.tip), Math.cos(SMASH.tip), 0);
+const AHEAD = new THREE.Vector3(0, 0, 1), OVER = new THREE.Vector3();
 const point = new THREE.Vector3(), going = new THREE.Vector3(), side = new THREE.Vector3(), above = new THREE.Vector3();
-/** back: where it begins, if not where the sword does. */
-function smashing(t: number, back: number = SMASH.back): Blade {
+/** back: where it begins, if not where the sword does. tip: how far it leans over to the side of the sword arm. */
+function smashing(t: number, back: number = SMASH.back, tip: number = SMASH.tip): Blade {
+  OVER.set(-Math.sin(tip), Math.cos(tip), 0);
   const angle = mix(back, SMASH.down, t), c = Math.cos(angle), s = Math.sin(angle);
   point.set(0, 0, 0).addScaledVector(AHEAD, c).addScaledVector(OVER, s); going.set(0, 0, 0).addScaledVector(AHEAD, s).addScaledVector(OVER, -c);
   const yaw = Math.atan2(point.x, point.z);
@@ -309,7 +312,7 @@ const CUTS: readonly Cut[] = [
   { body: [[1.15, 0.05, 1.9, 1.1, 0, 0, 0.3, -0.8], [-0.85, 0.28, 1.8, -1, 0, 0, 0.7, 0.2], [-1, 0.24, 1.5, -1, 0, 0, 0.7, 0.1]],
     blade: [{ yaw: 2.45, elev: -0.06, wrist: 0, roll: 0, far: 1.1 }, { yaw: -2.05, elev: 0.2, wrist: 0, roll: 0, far: 1.3 }, { yaw: -2.4, elev: 0.3, wrist: 0, roll: 0, far: 1.1 }], from: 72, for: 84, rest: 240, holds: 75 },
   { body: [[-0.6, -0.42, -1.6, -0.9, 0, 0, 1, 0.35], [0.3, 0.46, 3.6, 1, 0, 0, 0.3, -0.9], [-0.6, 0.16, 2, 0.4, 0, 0, 0.6, -0.2]],
-    blade: [smashing(0), smashing(1), { yaw: -1.7, elev: -0.1, wrist: 0, roll: 0, far: 1.1 }], arc: t => smashing(t), from: 342, for: 58, stays: 190, rest: 790, holds: 60 },
+    blade: [smashing(0), smashing(1), { yaw: -1.7, elev: -0.1, wrist: 0, roll: 0, far: 1.1 }], arc: t => smashing(t), lofts: true, from: 342, for: 58, stays: 190, rest: 790, holds: 60 },
 ];
 /** The Wooden Greatsword's third: everything around is mown down, in one turn of the whole body. */
 const SWEEP: Cut = {
@@ -340,12 +343,12 @@ const REAP: readonly Cut[] = [
 const two = (yaw: number, elev: number, hands: readonly [number, number], far = 1, roll = 0): Blade => ({ yaw, elev, wrist: 0, roll, far, hands: { yaw: hands[0], elev: hands[1] } });
 const heaving = (t: number): Blade => ({ ...smashing(t), far: mix(1.1, 1.2, t), hands: { yaw: mix(0.35, 0.5, t), elev: mix(1.25, -0.45, t) } });
 /** The Silver Greatsword is held up higher before it comes down, so that its wide blade stays out of the hood. */
-/** How far the Silver Greatsword goes back before its smash: over the head and down behind the back. back: as in SMASH. over: how much higher the blade goes on its way there, in radians. */
-const HEAVE = { back: 3.35, over: 0.7, far: 1.3, hands: [-1.2, 1] } as const;
+/** How far the Silver Greatsword goes back before its smash: over the head and down behind the back. back: as in SMASH. lofts: the same if it comes flying from the last cut, so that it needn't be drawn back as far. tip: it comes around behind the back to the other shoulder, and from there over the head. held: where the hands are then, high up beside the hood. over: how much higher the blade goes on its way there, in radians. */
+const HEAVE = { back: 3.35, lofts: 1.9, tip: -0.15, over: 0.7, far: 1.3, hands: [-1.2, 1], held: [-1.3, 0.9] } as const;
 const cleaving = (t: number): Blade => {
-  const blade = smashing(t, HEAVE.back);
+  const blade = WHIP.on ? smashing(t, HEAVE.lofts, HEAVE.tip) : smashing(t, HEAVE.back), hands = WHIP.on ? HEAVE.held : HEAVE.hands;
   // Behind them it passes the place where left turns into right, and it has to come from the left.
-  return { ...blade, yaw: blade.yaw > 2 ? blade.yaw - Math.PI * 2 : blade.yaw, far: mix(HEAVE.far, 1.2, t), hands: { yaw: mix(HEAVE.hands[0], 0.3, t), elev: mix(HEAVE.hands[1], -0.45, t) } };
+  return { ...blade, yaw: blade.yaw > 2 ? blade.yaw - Math.PI * 2 : blade.yaw, far: mix(HEAVE.far, 1.2, t), hands: { yaw: mix(hands[0], 0.3, t), elev: mix(hands[1], -0.45, t) } };
 };
 /** The Silver Greatsword's cuts from low to high. The blade stays as low as the enemies are nearly all the way across, and only curls up once it is past them. Its edge turns along with it. */
 const curling = (from: Blade, to: Blade) => (t: number): Blade => {
@@ -404,7 +407,7 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { body: [[1.25, 0.24, 5, 1.2, 0, 0, 0, 0, 0.5], [-1.05, 0.06, 1.2, -1.2, 0, 0, 0, 0, -0.12], [-1.2, 0.2, 4.2, -1.2, 0, 0, 0, 0, 0.4]], ...curls(two(1.95, -0.2, [1.4, -0.75], 1.05), two(-2.2, 0.85, [-0.55, 0.1], 1.45, -0.5), two(-1.98, -0.12, [-0.5, -0.65], 1.06)), sinks: true, from: 252, for: 150, stays: 90, rest: 640, holds: 150, oomph: 1.45 },
     { body: [[-1.25, 0.24, 5, -1.2, 0, 0, 0, 0, 0.5], [1.05, 0.06, 1.2, 1.2, 0, 0, 0, 0, -0.12], [1.45, 0.02, 3, 1, 0, 0, 0, 0, 0]], ...curls(two(-1.95, -0.2, [-0.5, -0.75], 1.05), two(2.2, 0.85, [1.6, 0.1], 1.45, 0.5), two(2.5, 0.36, [1.75, -0.05], 1.12)), from: 217, for: 150, stays: 90, rest: 620, holds: 150, oomph: 1.45 },
     { body: [[1.55, 0.02, 3.6, 0.9, 0, 0, 0, 0], [-1.15, 0.3, 3.8, -1.3, 0, 0, 0, 0], [-1.4, 0.28, 3.4, -1.3, 0, 0, 0, 0]], blade: [two(2.55, 0.3, [1.8, -0.1], 1.1), two(-2.3, -0.06, [-0.6, -0.3], 1.35), two(-2.65, 0, [-0.7, -0.3], 1.2)], pace: [0.25, 0.5], from: 325, for: 128, rest: 700, holds: 170, oomph: 1.7 },
-    { leaps: { high: 6.5, from: 335, to: 478 }, body: [[-0.4, -0.22, -0.6, -1.1, 0, 0, 0, 0, -0.5], [0.1, 0.36, 5.2, 1.4, 0, 0, 0, 0, 0.75], [1.05, 0.24, 4.6, 1.2, 0, 0, 0, 0, 0.45]], blade: [cleaving(0), cleaving(1), two(1.75, -0.2, [1.35, -0.75], 1.05)], arc: cleaving, over: HEAVE.over, bites: 0.16, from: 400, for: 80, stays: 240, rest: 990, holds: 170, oomph: 2.4 },
+    { leaps: { high: 6.5, from: 335, to: 478 }, body: [[-0.4, -0.22, -0.6, -1.1, 0, 0, 0, 0, -0.5], [0.1, 0.36, 5.2, 1.4, 0, 0, 0, 0, 0.75], [1.05, 0.24, 4.6, 1.2, 0, 0, 0, 0, 0.45]], blade: [cleaving(0), cleaving(1), two(1.75, -0.2, [1.35, -0.75], 1.05)], arc: cleaving, lofts: true, over: HEAVE.over, bites: 0.16, from: 400, for: 80, stays: 240, rest: 990, holds: 170, oomph: 2.4 },
     { body: [[-1.25, 0.14, 4.8, -1.1, 0, 0, 0, 0, 0.3], [-0.2, 0.1, 3, 0.9, 0, 0, 0, 0, 0.1], [0.6, 0.18, 3.2, 1, 0, 0, 0, 0, 0.15]], blade: [two(DRAWN, -0.04, [-0.7, -0.45], 1.1), two(-0.35, -0.08, [-0.15, -0.25], 1.5), two(0.95, -0.06, [0.75, -0.4], 1.2)], sinks: true, from: spinning().from, for: spinning().for, rest: WEAPONS.frostfang.special.time, holds: 120, oomph: 1.25 },
   ],
   // A dance that never stops turning the same way. A slice runs on into two turns of the whole body, which climb and wind up into a charge, and that lets go into one more wide turn. The fifth sends the bolt out of the back end.
@@ -547,8 +550,8 @@ function whipping(weapon: WeaponName, move: number, from: Stance, fromBlade: Bla
   const across = (c: Cut) => !c.thrust && !c.arc && !c.path && Math.abs(c.blade[1].yaw - c.blade[0].yaw) > 1.8;
   const way = (c: Cut) => (Math.abs(c.blade[1].yaw - c.blade[0].yaw) > 1.8 ? Math.sign(c.blade[1].yaw - c.blade[0].yaw) : 0);
   // The hammer is thrown by the whole body already (`acts`), so only its corners go.
-  const goes = evened(cut.acts ? hauledBy(weapon, move, from, fromBlade, sped) : whipped({ cut, at: at(move, from, fromBlade), rests: bodyOf({ stance: cut.body[2], blade: cut.blade[2], more: null }), sweeps: across(cut), own: !!cut.arc,
-    next: follows && !follows.arc ? { cut: follows, at: at(move + 1, cut.body[2], cut.blade[2]), sweeps: across(follows), turns: !cut.thrust && !follows.thrust && way(cut) * way(follows) < 0, begins: moveIn(weapon, move).time } : null },
+  const goes = evened(cut.acts ? hauledBy(weapon, move, from, fromBlade, sped) : whipped({ cut, at: at(move, from, fromBlade), rests: bodyOf({ stance: cut.body[2], blade: cut.blade[2], more: null }), sweeps: across(cut), own: !!cut.arc, lofts: !!cut.lofts,
+    next: follows && (!follows.arc || follows.lofts) ? { lofts: !!follows.lofts, cut: follows, at: at(move + 1, cut.body[2], cut.blade[2]), sweeps: across(follows), turns: !cut.thrust && !follows.thrust && way(cut) * way(follows) < 0, begins: moveIn(weapon, move).time } : null },
     bodyOf({ stance: from, blade: fromBlade, more }), sped && Object.fromEntries(PARTS.map(p => [p, sped[p] / 1000])) as Body), cut, EVEN[weapon] ?? 9);
   return ms => {
     const held = heldOf(goes(ms)), hop = hopOf(cut, ms), spin = swung(weapon, move, ms, from, fromBlade, STILL).spin;

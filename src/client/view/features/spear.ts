@@ -5,7 +5,10 @@ import { LUNGE, rushCharge } from '../../../rules/features/spear';
 import type { Game, More } from '../../game';
 import { fightOf } from '../../fight';
 import { tuned } from '../../tune';
+import { elementsOf } from '../../elements';
 import { DAWNLIGHT } from '../gear/dawnsilver';
+import { tintOf } from '../wind/looks';
+import { airOf } from '../wind/wind';
 import type { FeatureView, Scene } from './scene';
 import { onBlade } from '../people';
 import { ribbon } from './dash';
@@ -23,7 +26,7 @@ const LAST = WEAPONS.edelweiss_spear.moves.length + 2, SHOOTS = 45, RING = 240, 
 const spot = new THREE.Vector3(), mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** ends: when the first stab lands, which ends the dash. from: where they were as it began. */
-interface Run { at: number; ends: number; from: { x: number; z: number } | null; streak: THREE.Group; ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> }
+interface Run { at: number; ends: number; from: { x: number; z: number } | null; streak: THREE.Group }
 
 /** at: when the stab lands. */
 interface Point { who: number; at: number; dir: number; big: number; light: THREE.Group }
@@ -36,16 +39,16 @@ class SpearScene implements Scene {
 
   private begin(who: number, now: number) {
     this.end(who);
-    const streak = new THREE.Group(), ring = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: DAWNLIGHT[1], transparent: true, depthWrite: false }));
-    streak.add(ribbon(0.36, DAWNLIGHT[0], 1), ribbon(0.2, DAWNLIGHT[1], 2)); ring.renderOrder = 1; ring.visible = streak.visible = false;
-    this.group.add(streak, ring);
-    this.runs.set(who, { at: now, ends: now, from: null, streak, ring });
+    const streak = new THREE.Group();
+    streak.add(ribbon(0.36, DAWNLIGHT[0], 1), ribbon(0.2, DAWNLIGHT[1], 2)); streak.visible = false;
+    this.group.add(streak);
+    this.runs.set(who, { at: now, ends: now, from: null, streak });
   }
   private end(who: number) {
     const run = this.runs.get(who);
     if (!run) return;
-    this.group.remove(run.streak, run.ring);
-    for (const mesh of [...run.streak.children, run.ring] as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) { mesh.geometry.dispose(); mesh.material.dispose(); }
+    this.group.remove(run.streak);
+    for (const mesh of run.streak.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) { mesh.geometry.dispose(); mesh.material.dispose(); }
     this.runs.delete(who);
   }
 
@@ -87,11 +90,10 @@ class SpearScene implements Scene {
     for (const [who, run] of this.runs) {
       const person = game.people.get(who), over = Math.max(0, now - run.ends) / LIGHT.fade, ms = now - run.at;
       if (!person || over >= 1) { this.end(who); continue; }
-      const { x, z, facing } = person.shown, from = run.from ??= { x, z }, dx = x - from.x, dz = z - from.z, gone = Math.hypot(dx, dz), was = person.pose, turn = was?.turn ?? facing;
+      const { x, z, facing } = person.shown, begins = !run.from, from = run.from ??= { x, z }, dx = x - from.x, dz = z - from.z, gone = Math.hypot(dx, dz), was = person.pose, turn = was?.turn ?? facing;
+      if (begins && LIGHT.burst > 0) airOf(game).ring({ x, z, far: LIGHT.burst, at: now, ends: now + RING, from: 0.25, early: 3, tint: tintOf('edelweiss_spear', elementsOf(game).edges.get(who)) });
       const far = Math.min(LIGHT.longest, gone + 0.3) * (1 - over);
       run.streak.visible = gone > 0.15; run.streak.position.set(x, 0.5, z); run.streak.rotation.y = gone > 0.15 ? Math.atan2(dx, dz) : turn; run.streak.scale.set((1 - over * 0.7) * LIGHT.wide, 1, far);
-      const q = Math.min(1, ms / RING);
-      run.ring.visible = q < 1 && LIGHT.burst > 0; run.ring.position.set(from.x, 0.06, from.z); run.ring.scale.setScalar(LIGHT.burst * (0.25 + 0.75 * (1 - (1 - q) ** 3))); run.ring.material.opacity = 0.9 * (1 - q);
       // The body is flat at once, and stands up again as the first stab lands.
       const up = Math.min(1, ms / 40), k = up * (1 - Math.min(1, Math.max(0, now - run.ends) / STANDS)) ** 2, flat = LIGHT.flat * k, more = was?.more ?? STILL;
       person.pose = { ...was, turn, glow: Math.max(was?.glow ?? 0, LIGHT.glow * up * (1 - over)), lean: mix(was?.lean ?? 0, LIGHT.flat, k), drop: mix(was?.drop ?? 0, 0, k), hop: mix(was?.hop ?? 0, LIGHT.high, k), flies: k,

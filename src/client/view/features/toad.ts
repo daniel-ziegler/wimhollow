@@ -6,6 +6,8 @@ import type { Game } from '../../game';
 import { Fire } from '../fire';
 import { Batch, ON_GROUND } from '../ink';
 import { COLORS } from '../palette';
+import { tintOfBody } from '../wind/looks';
+import { airOf } from '../wind/wind';
 import { BlowSparks, HOT, PALE } from './blow-sparks';
 import { FlatBall, shed, slivers as pieces, Sparks } from './fireball-looks';
 import { elementsOf } from '../../elements';
@@ -43,7 +45,7 @@ function live(game: Game): Scene {
   const group = new THREE.Group();
   coresOf(game).bosses.push(() => (toad?.group.visible ? toad.core : null));
   let toad: ToadFigure | null = null, news: Extract<ToadNews, { t: 'toad' }> | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 };
-  const fire = new Fire(), splinters = new Sparks(), parts = pieces().map(shape => new Batch(shape, true)), burns = new Map<number, Burn>(), balls = new Map<number, Ball>(), drops: Drop[] = [], shocks: Shock[] = [], bits: Bit[] = [], waves: { mesh: THREE.Mesh; age: number; size: number }[] = [];
+  const fire = new Fire(), splinters = new Sparks(), parts = pieces().map(shape => new Batch(shape, true)), burns = new Map<number, Burn>(), balls = new Map<number, Ball>(), drops: Drop[] = [], shocks: Shock[] = [], bits: Bit[] = [];
   const staffAt = new THREE.Vector3();
   group.add(fire.mesh, ...parts.map(p => p.group));
   let splintering = false;
@@ -64,7 +66,6 @@ function live(game: Game): Scene {
   /** How far the shockwave will go: a paler circle around the first one. */
   const outer = under(new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2), flat(corals[3], 0.16), -5), outerEdge = under(new THREE.RingGeometry(0.98, 1.005, 64).rotateX(-Math.PI / 2), flat(golds[3], 0.6), -4);
   const sweep = under(wedge(0.1, 1), both(flat(corals[2], 0.28)), -3), sweepFull = under(wedge(0.1, 1), both(flat(corals[2], 0.4)), -2), sweepEdge = under(wedge(0.965, 1.01), both(flat(golds[3], 0.95)), -1);
-  const slashShape = wedge(0.45, 1), ringShape = new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2);
 
   // Where a fireball will come down, and what it leaves. The edge is ragged like a scorch mark, but keeps to the size that burns.
   const disc = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), rim = new THREE.RingGeometry(0.94, 1.02, 56).rotateX(-Math.PI / 2), scorch = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
@@ -88,10 +89,8 @@ function live(game: Game): Scene {
       bits.push({ kind, x, y, z, dx: Math.sin(way) * speed, dy: 1.5 + Math.random() * 2.5, dz: Math.cos(way) * speed, age: 0, life: 0.4 + Math.random() * 0.4, size: size * (0.7 + Math.random() * 0.8) });
     }
   };
-  const wave = (shape: THREE.BufferGeometry, color: number, x: number, y: number, z: number, size: number, turn = 0) => {
-    const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }));
-    mesh.position.set(x, y, z); mesh.rotation.y = turn; mesh.renderOrder = 3; group.add(mesh); waves.push({ mesh, age: 0, size });
-  };
+  // His claws and landings are the same torn air as that of weapons, in his color (view/wind/).
+  const air = airOf(game), gust = (x: number, z: number, far: number, lasts = 300) => { const now = performance.now(); air.burst({ body: 'wartlock', x, z, from: 0.6, far, at: now, ends: now + lasts, air: 0.8, things: 0.7 }); };
   const slivers = new BlowSparks();
   group.add(slivers.mesh);
   /** Which way the last blow pushed it, and how far. It only looks so: by the rules it stands its ground. */
@@ -151,8 +150,8 @@ function live(game: Game): Scene {
         }
         case 'out': dropRain(); for (const id of [...balls.keys()]) dropBall(id); for (const b of burns.values()) b.age = Math.max(b.age, b.lasts - 0.4); for (const s of shocks) lift(s.marks); shocks.length = 0; break;
         case 'land':
-          if (actName(m.act) === 'smash') { wave(ringShape, golds[3], m.x, 0.08, m.z, TOAD.smash.radius); burst('dust', m.x, 0.15, m.z, 22, 3.4, 1.7); shocks.push({ x: m.x, z: m.z, radius: TOAD.smash.radius, marks: lay(m.x, m.z, [[front, golds[3], 0.95, TOAD.smash.radius], [trail, corals[3], 0.5, TOAD.smash.radius]]) }); }
-          else wave(slashShape, golds[3], m.x, 0.55, m.z, TOAD.slash.radius, at.facing);
+          if (actName(m.act) === 'smash') { gust(m.x, m.z, TOAD.smash.radius); burst('dust', m.x, 0.15, m.z, 22, 3.4, 1.7); shocks.push({ x: m.x, z: m.z, radius: TOAD.smash.radius, marks: lay(m.x, m.z, [[front, golds[3], 0.95, TOAD.smash.radius], [trail, corals[3], 0.5, TOAD.smash.radius]]) }); }
+          else air.sweep({ x: m.x, z: m.z, y: 0.7, dir: at.facing, arc: TOAD.slash.arc, far: TOAD.slash.radius, deep: 0.5, tint: tintOfBody('wartlock', 'fire') }, performance.now());
           break;
         // It shows when the fist or blade gets there, which is a moment after the server decided.
         case 'hit': blows.push({ m, at: performance.now() + fight.untilContact(m.by, performance.now()) }); break;
@@ -178,7 +177,7 @@ function live(game: Game): Scene {
           if (!landed && age >= TOAD.falls) {
             landed = true; thump = 0; fight.dropped(at.x, at.z, 1);
             for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; burst('dust', at.x + Math.sin(a) * 1.25, 0.15, at.z + Math.cos(a) * 1.25, 3, 2.2, 1.9); }
-            wave(ringShape, stones[4], at.x, 0.1, at.z, 2.7);
+            gust(at.x, at.z, 2.7);
           }
           for (; plopped < ORDER.length && age >= TOAD.falls + PLOPS[ORDER[plopped]!]!; plopped++) {
             const leg = ORDER[plopped]!, a = at.facing + (leg < 3 ? -1 : 1) * [1.1, 1.57, 2.05][leg % 3]!, x = at.x + Math.sin(a) * 1.6, z = at.z + Math.cos(a) * 1.75;
@@ -204,7 +203,7 @@ function live(game: Game): Scene {
           else if (!burstOut) {
             burstOut = true; fight.note({ t: 'roar', x: at.x, z: at.z });
             burst('dust', at.x, 0.2, at.z, 34, 4.6, 2.1); burst('ember', at.x, 1.4, at.z, 26, 4, 1.7);
-            wave(ringShape, golds[3], at.x, 0.1, at.z, 4.6); wave(ringShape, corals[2], at.x, 0.12, at.z, 3.2);
+            gust(at.x, at.z, 4.6, 420);
           }
         }
         words.visible = act === 'grumble' && age < TOAD.grumble.lasts;
@@ -279,12 +278,6 @@ function live(game: Game): Scene {
       if (loose.shard.length || shards) place(shards ??= new Batch(shard()), loose.shard);
 
       slivers.frame(seconds);
-
-      for (let i = waves.length - 1; i >= 0; i--) {
-        const w = waves[i]!, t = (w.age += seconds) / 0.28, paint = w.mesh.material as THREE.MeshBasicMaterial;
-        w.mesh.scale.setScalar(w.size * (0.6 + 0.4 * (1 - (1 - Math.min(1, t)) ** 2))); paint.opacity = 0.9 * Math.max(0, 1 - t);
-        if (t > 1) { group.remove(w.mesh); paint.dispose(); waves.splice(i, 1); }
-      }
     },
   };
 }

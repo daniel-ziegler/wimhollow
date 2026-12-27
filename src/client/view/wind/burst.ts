@@ -1,16 +1,16 @@
 // Air that something blows out or breathes in without swinging a weapon: a horn, a landing, a shot that rushes by. Whoever does it only says where, how far and with which element.
-// All of its looks come from the element (`wears` of POWERS in client/makings/matter.ts), the same leaves, ice, smoke or light that are loose around a weapon with it. So a new element works in all bursts, and a new burst with all elements.
+// Its looks come from the element (`wears` of POWERS in client/makings/matter.ts), the same leaves, ice, smoke or light that are loose around a weapon with it. Whoever does it can add their own body, and the air takes its color. So a new element or enemy works in all bursts, and a new burst with all of them.
 import * as THREE from 'three';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
-import { POWERS, type Light } from '../../makings/matter';
+import { BODIES, POWERS, type Foe, type Light } from '../../makings/matter';
 import type { Element } from '../../pack/look';
 import { aboveYou } from '../mountain/ground';
-import type { Tint } from './looks';
+import { tintOfBody, type Tint } from './looks';
 import type { RibbonPoint, RingOf } from './wind';
 
-/** A burst from here. It has gone `far` tiles at the moment `ends`, and what it carries sails on. dir and half: which way it goes and how far to each side of that, in radians, and all around if left out.
+/** A burst from here. element: what goes along in it, such as leaves or ice. body: who does it, whose color the air takes and some of whose wool or petals fly along. Either or both. It has gone `far` tiles at the moment `ends`, and what it carries sails on. dir and half: which way it goes and how far to each side of that, in radians, and all around if left out.
  * by: whoever does it, if the air stays around them while they move. inward: a breath instead, from `far` to `from`. air and things: how much air there is to see and how much it carries, 1 for most, and 0 for none. high: how high it begins. */
-export interface BurstOf { element: Element; x: number; z: number; far: number; at: number; ends: number; from?: number; dir?: number; half?: number; by?: { x: number; z: number }; inward?: true; air?: number; things?: number; high?: number }
+export interface BurstOf { element?: Element; body?: Foe; x: number; z: number; far: number; at: number; ends: number; from?: number; dir?: number; half?: number; by?: { x: number; z: number }; inward?: true; air?: number; things?: number; high?: number }
 
 /** All numbers of a burst that aren't the element's. Lengths are in tiles. */
 const BURST = {
@@ -32,13 +32,19 @@ export const LEAF = (() => {
 })();
 const tints = new Map<string, Tint>();
 export const tinted = (air: readonly [light: number, shade: number]): Tint => { const key = air.join(); let own = tints.get(key); if (!own) tints.set(key, own = [new THREE.Color(air[0]), new THREE.Color(air[1])]); return own; };
-/** What an element looks like in the air by itself. */
-const airOfElement = (e: Element) => { const { wears, air } = POWERS[e]; return tinted(wears?.wisps?.air ?? air ?? CLEAR); };
+/** The air of a burst, and what it carries. */
+const airOf = ({ element, body }: BurstOf): Tint => { if (body) return tintOfBody(body, element); const { wears, air } = POWERS[element ?? 'wind']; return tinted(wears?.wisps?.air ?? air ?? CLEAR); };
+interface Load { things: readonly Light[]; many: number; drift: readonly [x: number, y: number, z: number]; sinks: number }
+const EARTH: Load = { things: [], many: 1, drift: [0.2, 0, 0.1], sinks: 1.2 };
+function loadOf({ element, body }: BurstOf): Load {
+  const own = element ? POWERS[element].wears ?? EARTH : EARTH; if (!body) return own;
+  return { ...own, things: [...own.things, { part: 4, size: 0.1, shape: [0.8, 1], colors: BODIES[body].colors }] };
+}
 
 /** One thing or ribbon on its way: which way it goes, how far, how high, how late it sets off and how it differs from the others. */
 interface One { a: number; far: number; high: number; late: number; own: number }
 interface Thing extends One { sort: Light; color: THREE.Color; drift: THREE.Vector3; lasts: number }
-interface Burst extends Omit<BurstOf, 'things'> { ribbons: One[]; things: Thing[]; tint: Tint }
+interface Burst extends Omit<BurstOf, 'things'> { ribbons: One[]; things: Thing[]; tint: Tint; load: Load }
 
 const spot = new THREE.Object3D(), before = new THREE.Vector3(), pull = new THREE.Vector3();
 
@@ -49,16 +55,16 @@ export class Bursts {
   get busy() { return this.all.length > 0; }
   clear() { this.all = []; this.mesh.count = 0; }
   add(b: BurstOf) {
-    const { wears } = POWERS[b.element], { half = Math.PI, dir = 0, high = 0.5 } = b, share = half / Math.PI, round = share === 1;
-    const some = (each: number, amount = 1) => amount && Math.max(3, Math.round(each * b.far * share * amount)), all = wears?.things.reduce((sum, s) => sum + s.part, 0) ?? 0;
+    const load = loadOf(b), tint = airOf(b), { half = Math.PI, dir = 0, high = 0.5 } = b, share = half / Math.PI, round = share === 1;
+    const some = (each: number, amount = 1) => amount && Math.max(3, Math.round(each * b.far * share * amount)), all = load.things.reduce((sum, s) => sum + s.part, 0);
     // Spread out evenly, but not like the spokes of a wheel.
     const one = (i: number, n: number): One => ({ a: dir + ((i + 0.5 + 0.8 * (Math.random() - 0.5)) / n * 2 - 1) * half, far: b.far * (0.6 + 0.4 * Math.random()), high: high * (0.3 + 1.5 * Math.random()), late: 0.3 * Math.random(), own: Math.random() });
-    const ribbons = some(BURST.ribbons, b.air), carried = wears ? some(BURST.things * wears.many, b.things) : 0;
-    this.all.push({ ...b, tint: airOfElement(b.element), ribbons: Array.from({ length: ribbons }, (_, i) => one(i, ribbons)), things: Array.from({ length: carried }, (_, i) => {
-      let n = Math.random() * all; const sort = wears!.things.find(s => (n -= s.part) <= 0) ?? wears!.things[0]!;
+    const ribbons = some(BURST.ribbons, b.air), carried = all ? some(BURST.things * load.many, b.things) : 0;
+    this.all.push({ ...b, tint, load, ribbons: Array.from({ length: ribbons }, (_, i) => one(i, ribbons)), things: Array.from({ length: carried }, (_, i) => {
+      let n = Math.random() * all; const sort = load.things.find(s => (n -= s.part) <= 0) ?? load.things[0]!;
       return { ...one(i, carried), sort, color: new THREE.Color(sort.colors[Math.floor(Math.random() * sort.colors.length)]), drift: new THREE.Vector3(), lasts: 650 + 750 * Math.random() };
     }) });
-    if (round && !b.inward) this.wind.ring({ x: b.x, z: b.z, far: b.far, at: b.at, ends: b.ends, from: (b.from ?? 0) / b.far, early: 2.2, tint: airOfElement(b.element) });
+    if (round && !b.inward) this.wind.ring({ x: b.x, z: b.z, far: b.far, at: b.at, ends: b.ends, from: (b.from ?? 0) / b.far, early: 2.2, tint });
   }
   /** Where one is when it has done q of its way. */
   private place(b: Burst, o: One, q: number, to: THREE.Vector3) {
@@ -70,7 +76,7 @@ export class Bursts {
     let n = 0;
     this.all = this.all.filter(b => now < b.ends + (b.inward ? 80 : 1500));
     for (const b of this.all) {
-      const long = b.ends - b.at, [airy, takes] = b.inward ? [long, long] : [long * BURST.lags[0]!, long * BURST.lags[1]!], { wears } = POWERS[b.element], wide = 0.17;
+      const long = b.ends - b.at, [airy, takes] = b.inward ? [long, long] : [long * BURST.lags[0]!, long * BURST.lags[1]!], { load } = b, wide = 0.17;
       for (const o of b.ribbons) {
         // Its head runs ahead and its tail comes after, until both are there.
         const t = (now - b.at) / airy - o.late, head = clamp(t), tail = clamp(t - BURST.tail);
@@ -83,7 +89,7 @@ export class Bursts {
         const age = now - b.at - o.late * takes, q = clamp(age / takes), free = b.inward ? 0 : clamp((q - 0.35) / 0.5), left = b.inward ? Math.min(1, q * 5, (1 - q) * 6) : clamp((o.lasts + takes - age) / 300);
         if (age <= 0 || left <= 0 || n >= BURST.most) continue;
         // Once the burst has lost its strength it goes along with the air of the element, sways, and sinks or rises.
-        if (free) { const [x, y, z] = wears!.drift, sways = age / 1000; pull.set(x + 0.9 * Math.sin(sways * 6 + o.own * 7), y - wears!.sinks, z + 0.7 * Math.cos(sways * 5 + o.own * 7)); o.drift.addScaledVector(pull, seconds * free); }
+        if (free) { const [x, y, z] = load.drift, sways = age / 1000; pull.set(x + 0.9 * Math.sin(sways * 6 + o.own * 7), y - load.sinks, z + 0.7 * Math.cos(sways * 5 + o.own * 7)); o.drift.addScaledVector(pull, seconds * free); }
         this.place(b, o, q, spot.position).add(o.drift); spot.position.y = Math.max(spot.position.y, aboveYou(spot.position.x, spot.position.z) + 0.04);
         const turns = age / 1000 * (4 + 5 * o.own) * (1 - 0.5 * free);
         spot.rotation.set(turns * 0.8 + o.own * 6, o.a + 0.6 * Math.sin(turns), turns * 0.5);

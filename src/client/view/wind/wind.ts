@@ -58,6 +58,7 @@ export interface Blade {
   /** Puts the tip and the inner end of its wind at a moment into these two, seen from where they stand now. */ at(ms: number, tip: THREE.Vector3, inner: THREE.Vector3): void;
   tint: Tint; /** 1 for most, more for a heavy one. */ hard: number; strong: number;
 }
+export interface SweepOf { x: number; z: number; /** Above the ground. */ y: number; dir: number; arc: number; far: number; deep?: number; ms?: number; back?: boolean; tint: Tint; hard?: number }
 /** A ring from here, which is `far` tiles wide at the moment `ends`. early: how much faster it is at first. */
 export interface RingOf { x: number; z: number; far: number; at: number; ends: number; early?: number; from?: number; tint: Tint; strong?: number }
 interface Ring extends RingOf { look: WindLook; seed: number; shed: number; spin: 1 | -1 }
@@ -118,6 +119,14 @@ export class Wind {
     for (let i = 0; i <= n; i++) { const p = V().lerpVectors(from, to, i / n), w = Math.sin(Math.PI * (0.15 + 0.8 * i / n)); spots.push({ tip: p.clone().addScaledVector(side, w), inner: p.addScaledVector(side, -w), at: now + 45 * i / n, gone: long * i / n }); }
     this.trails.push({ look: wind.trail, key: {}, spots, ms: 0, step: EACH, share: 0, over: true, tint, strong: 1, hard: 1, seed: Math.random(), strands: [], next: 0, shed: 0, hand: from });
     if (wind.trail === 'gust') this.bits?.throw('leaf', Math.round(4 * WIND_LOOKS.gust.amount), to.x, to.z, Math.atan2(to.x - from.x, to.z - from.z), 0.3, 5 * WIND_LOOKS.gust.drift, LEAVES, to.y, 0.12);
+  }
+  /** A claw, a horn or anything else without a blade sweeps past, `arc` to each side of `dir`, as far as `far` and as deep as `deep` of that. It takes `ms`, and goes the other way with `back`. */
+  sweep({ x, z, y, dir, arc, far, deep = 0.45, ms = 90, back = false, tint, hard = 1.4 }: SweepOf, now: number) {
+    if (wind.trail === 'today') return;
+    const n = Math.max(10, Math.ceil(arc * far * 5)), spots: Spot[] = [];
+    // Outermost in the middle of its way, as a claw is.
+    for (let i = 0; i <= n; i++) { const q = i / n, w = dir + arc * (2 * q - 1) * (back ? -1 : 1), r = far * (0.86 + 0.14 * Math.sin(Math.PI * q)), near = r * (1 - deep), high = aboveYou(x, z) + y + 0.25 * (0.5 - q); spots.push({ tip: V().set(x + Math.sin(w) * r, high, z + Math.cos(w) * r), inner: V().set(x + Math.sin(w) * near, high, z + Math.cos(w) * near), at: now + ms * q, gone: 2 * arc * far * q }); }
+    this.trails.push({ look: wind.trail, key: {}, spots, ms: 0, step: EACH, share: 0, over: true, tint, strong: 1, hard, seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x, z } });
   }
   /** A heavy blow came down. */
   ring(ring: RingOf) { if (wind.ring !== 'today') this.rings.push({ ...ring, look: wind.ring, seed: Math.random(), shed: 0, spin: Math.random() < 0.5 ? 1 : -1 }); }
