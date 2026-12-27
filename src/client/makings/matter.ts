@@ -81,8 +81,8 @@ export interface Change { tint?: number; bright?: number; xMany?: number; xSize?
  * air: the air that a blade or a slam moves with it, if the rule in mix.ts isn't enough.
  * after: what goes on in the enemy after a blow, for so long in an imp. Fire and life have none, because the rules of the game say when something burns or heals. */
 export interface Power { name: string; always: Change; on: { readonly [T in Trait]?: Change }; stays: { readonly [T in Trait]?: number }; air?: Air; after?: After }
-/** zap: a shock over its body. grows: it stands up where the blow landed. clings: it stays on the enemy. opens: rings of light. carries: what is light sails on, the way of the blow. */
-export interface After { how: 'zap' | 'grows' | 'clings' | 'opens' | 'carries'; ms: number; size: number }
+/** zap: a shock over its body. grows: it stands up where the blow landed. clings: it stays on the enemy. carries: what is light sails on, the way of the blow: leaves, or small suns. */
+export interface After { how: 'zap' | 'grows' | 'clings' | 'carries'; ms: number; size: number }
 /** Their colors are in pack/look.ts, with everything else about how they are drawn. */
 export const POWERS: Readonly<Record<Element, Power>> = {
   // Metal glows, plants fly up as embers, and what is wet only steams.
@@ -95,7 +95,7 @@ export const POWERS: Readonly<Record<Element, Power>> = {
   wind: { name: 'Wind', always: { tint: 0.12, xFast: 1.35, xLife: 1.35, falls: -3, sways: 0.35 }, on: { lives: { xMany: 1.3, sways: 0.3 }, hard: { tint: 0.15, falls: 1.5, sways: -0.3 } }, stays: { lives: 0.4 }, after: { how: 'carries', ms: 800, size: 0.17 } },
   // Slow and dark, and it eats the light of whatever shines.
   shadow: { name: 'Shadow', always: { tint: 0.65, bright: -0.35, xFast: 0.75, xLife: 1.4, falls: -7, sways: 0.25, floats: 0.5 }, on: { shines: { tint: 0.2, bright: -0.2 }, lives: { xSize: 0.8, xLife: 0.85 } }, stays: { lives: 0.4 }, air: [0xd2b3cf, 0x6a2a9c], after: { how: 'clings', ms: 900, size: 0.55 } },
-  radiance: { name: 'Radiance', always: { tint: 0.5, bright: 0.4, falls: -4, xLife: 1.1, floats: 0.3 }, on: { shines: { tint: 0.3, bright: 0.4, xMany: 1.35, xLong: 1.3 } }, stays: { shines: 0.5 }, after: { how: 'opens', ms: 480, size: 0.6 } },
+  radiance: { name: 'Radiance', always: { tint: 0.5, bright: 0.4, falls: -4, xLife: 1.1, floats: 0.3 }, on: { shines: { tint: 0.3, bright: 0.4, xMany: 1.35, xLong: 1.3 } }, stays: { shines: 0.5 }, after: { how: 'carries', ms: 700, size: 0.12 } },
   // Plants bloom, and all else floats and takes a green shimmer.
   life: { name: 'Life', always: { tint: 0.4, bright: 0.2, falls: -4, xLife: 1.7, drag: 1, floats: 1 }, on: { lives: { tint: 0.2, xMany: 1.2, sways: 0.35, blooms: 1 }, hard: { sways: 0.15 } }, stays: { lives: 0.5 }, air: [0xf3ffd2, 0x8fd672] },
 };
