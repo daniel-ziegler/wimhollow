@@ -15,8 +15,12 @@ import { Field } from '../../pack/field';
 import { Effects } from '../../pack/fx';
 import { Ripples } from '../../pack/ripples';
 import { sample } from '../../pack/sting';
+import { isWeapon } from '../../../rules/features/combat';
 import { tileAt } from '../../../rules/map';
-import { freeFist } from '../people';
+import { freeFist, wielded } from '../people';
+import { Carried } from '../wind/carried';
+import { tintOf } from '../wind/looks';
+import { airOf } from '../wind/wind';
 import { FACING } from './combat';
 import { middleOf } from './cores';
 import type { ForestView } from '../forest/forest';
@@ -39,7 +43,7 @@ class ElementScene implements Scene {
   readonly early = true;
   private readonly fight; private readonly elements; private readonly casts;
   private readonly fx = new Map<Element, { effects: Effects; until: number }>();
-  private readonly blades = new Map<number, { trails: Trails; coat: Coat; /** From 0, a blade at rest, to 1, a blade that strikes. */ roused: number }>();
+  private readonly blades = new Map<number, { trails: Trails; coat: Coat; /** From 0, a blade at rest, to 1, a blade that strikes. */ roused: number; /** Only with an element that is air. */ air?: Carried }>();
   /** All weapons that burn are one fire. */
   private readonly fire = oneFlame();
   private readonly later: { at: number; run: () => void }[] = [];
@@ -76,7 +80,7 @@ class ElementScene implements Scene {
     this.elements.clear(); this.growing.clear(); this.later.length = 0;
     for (const id of [...this.blades.keys()]) this.drop(id);
   }
-  private drop(id: number) { const b = this.blades.get(id); if (b) { this.group.remove(b.trails.group, b.coat.group); b.coat.end(); } this.blades.delete(id); }
+  private drop(id: number) { const b = this.blades.get(id); if (b) { this.group.remove(b.trails.group, b.coat.group); b.coat.end(); if (b.air) { this.group.remove(b.air.group); b.air.dispose(); } } this.blades.delete(id); }
 
   /** The effects of an element, which are drawn for as long as this needs. */
   private use(e: Element, ms: number): Effects {
@@ -218,9 +222,9 @@ class ElementScene implements Scene {
   private people(now: number, ms: number) {
     const { game, elements } = this, seconds = ms / 1000;
     for (const id of this.blades.keys()) if (!game.people.has(id)) this.drop(id);
-    for (const { who, weapon, move, from, fromBlade } of elements.cuts) { const e = elements.edges.get(who); if (e) { this.bladeOf(who).trails.begin(e, weapon, move, from, fromBlade); this.use(e, 900); } }
+    for (const { who, weapon, move, from, fromBlade } of elements.cuts) { const e = elements.edges.get(who); if (e && !POWERS[e].wears) { this.bladeOf(who).trails.begin(e, weapon, move, from, fromBlade); this.use(e, 900); } }
     elements.cuts = [];
-    for (const [id, blade] of this.blades) if (!elements.edges.has(id)) blade.coat.frame(null, now, id, { x: 0, z: 0 }, 0, 0);
+    for (const [id, blade] of this.blades) if (!elements.edges.has(id)) { blade.coat.frame(null, now, id, { x: 0, z: 0 }, 0, 0); blade.air?.end(); }
     for (const [id, e] of elements.edges) {
       const person = game.people.get(id); if (!person) continue;
       this.edge(person, e, now, ms, seconds);
@@ -235,6 +239,14 @@ class ElementScene implements Scene {
   private edge(person: Person, e: Element, now: number, ms: number, seconds: number) {
     const blade = this.bladeOf(person.id), busy = this.fight.busy(person.id, now), { shown, pose } = person, stopped = this.fight.frozen && person.id === this.game.you;
     blade.roused += (Number(busy) - blade.roused) * (1 - Math.exp(-seconds * (busy ? 32 : 5)));
+    const { wears } = POWERS[e], item = wielded.get(person.id)?.item;
+    if (wears) {
+      blade.coat.frame(null, now, person.id, shown, 0, 0); blade.trails.frame(stopped ? 0 : ms, now, shown, 0);
+      if (!blade.air) this.group.add((blade.air = new Carried(airOf(this.game))).group);
+      if (item && isWeapon(item)) blade.air.frame(wears, person.id, blade.roused, stopped ? 0 : ms, tintOf(item, e)); else blade.air.end();
+      return;
+    }
+    blade.air?.end();
     const on = blade.coat.frame(e, now, person.id, shown, blade.roused, stopped ? 0 : ms, this.fight.swings.get(person.id)?.move);
     if (pose?.blade) pose.blade = { ...pose.blade, glow: Coat.glow(e) * (0.1 + 0.9 * blade.roused), light: Coat.light(e) };
     if (on) { const power = Math.max(0.4 * blade.roused, 0.8 * on.wake); if (power > 0.02) this.use(e, 0).gleam(on, power); }
