@@ -7,7 +7,7 @@ Read this before you change how a person moves, or when you want to see a moveme
 | Way | File | What it is |
 | --- | --- | --- |
 | Today | `CUTS` in `client/view/features/combat.ts` | Three poses for each swing, and one clock for the whole body |
-| Springs | `moves/springs.ts` | Today's swing as the goal, which each part follows with a weight of its own |
+| Springs | `moves/springs.ts` | Today's swing as the goal, which each part follows with a weight of its own. The Silver Spear moves this way in the game |
 | Key poses | `moves/poses.ts` | Five to eight poses for each swing, each with its moment in milliseconds. `AFTER` lets some parts come earlier or later |
 | Animator's clips | `moves/clips.ts`, `clips-data.ts` | Read off KayKit Character Animations 1.1 by Kay Lousberg (CC0), squeezed so that the blow lands when the rules say |
 
