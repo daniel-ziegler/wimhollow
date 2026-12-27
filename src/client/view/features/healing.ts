@@ -74,7 +74,7 @@ function live(game: Game): Scene {
   const drop = (id: number) => { const l = lights.get(id); if (l) { group.remove(l.group); l.pool.material.dispose(); lights.delete(id); } };
   const orbs = new Map<number, THREE.MeshBasicMaterial>(), ball = new THREE.SphereGeometry(0.15, 16, 12), disc = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), core = new THREE.MeshBasicMaterial({ color: 0xfffbe6 });
   return {
-    group,
+    group, first: () => [new THREE.Sprite(written('+1'))],
     welcome() { for (const c of counts.splice(0)) group.remove(c.sprite); beams.clear(); glows.clear(); for (const id of [...lights.keys()]) drop(id); },
     news(news) {
       const m = news as HealingNews, now = performance.now();

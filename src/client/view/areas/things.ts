@@ -7,6 +7,7 @@ import { GRANDS, isDeck, type AreaId } from '../../../rules/areas-map';
 import type { Scenery } from '../../../rules/map';
 import { STRUCK, sway, TOUCH, type Swing } from '../forest/hollow-things';
 import { custom, marks, TREE } from '../ink';
+import { breath, decoded } from '../decoded';
 import type { Look } from '../land';
 import { LAMPLIGHT, type Lamp } from '../sky';
 import sheets from './sheets.json';
@@ -50,7 +51,7 @@ void main() { vec4 c = texture(uPicture, vUv); if (c.a < .5) discard;
 
 /** Where a sheet is painted and how near, small enough to ask it which points hide you. */
 interface Outline { readonly wide: number; readonly solid: Uint8Array; readonly near: Uint8Array }
-function outlineOf(color: THREE.Texture, near: THREE.Texture, [w, h]: readonly number[]): Outline {
+async function outlineOf(color: THREE.Texture, near: THREE.Texture, [w, h]: readonly number[]): Promise<Outline> {
   const wide = Math.ceil(w! / COARSE), high = Math.ceil(h! / COARSE), canvas = document.createElement('canvas');
   canvas.width = wide; canvas.height = high;
   const pen = canvas.getContext('2d', { willReadFrequently: true })!, read = ({ image }: THREE.Texture, part: number) => {
@@ -58,12 +59,14 @@ function outlineOf(color: THREE.Texture, near: THREE.Texture, [w, h]: readonly n
     const { data } = pen.getImageData(0, 0, wide, high);
     return Uint8Array.from({ length: wide * high }, (_, i) => data[i * 4 + part]!);
   };
-  return { wide, solid: read(color, 3), near: read(near, 0) };
+  const solid = read(color, 3);
+  await breath();
+  return { wide, solid, near: read(near, 0) };
 }
 interface Sheet { readonly area: AreaId; readonly all: Scenery[]; mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null; asked: boolean; outline: Outline | null; readonly box: readonly [west: number, east: number, north: number, south: number] }
 const load = async (area: string) => {
-  const [color, near] = await Promise.all([`./${area}.webp`, `./${area}-near.webp`].map(name => new THREE.TextureLoader().loadAsync(PICTURES[name]!)));
-  color!.colorSpace = THREE.SRGBColorSpace; color!.premultiplyAlpha = true; color!.anisotropy = 2;
+  const [color, near] = await Promise.all([`./${area}.webp`, `./${area}-near.webp`].map((name, i) => decoded(PICTURES[name]!, !i)));
+  color!.colorSpace = THREE.SRGBColorSpace; color!.anisotropy = 2;
   near!.generateMipmaps = false; near!.minFilter = THREE.LinearFilter;
   return { color: color!, near: near! };
 };
@@ -91,6 +94,8 @@ export class AreaThings {
     for (const s of scenery) if (s.kind === 'grand') { const { area } = GRANDS[s.look!]!, list = byArea.get(area); if (list) list.push(s); else byArea.set(area, [s]); }
     this.sheets = [...byArea].map(([area, all]) => ({ area, all, mesh: null, asked: false, outline: null, box: [Math.min(...all.map(s => s.x)), Math.max(...all.map(s => s.x)), Math.min(...all.map(s => s.z)), Math.max(...all.map(s => s.z))] }));
     this.shared = { uRight: { value: axes.right }, uUp: { value: axes.up }, uFrom: { value: axes.from }, uTime: { value: 0 }, uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 } };
+    // Never seen: it gets the shader ready behind the loading screen, for when the first area comes near.
+    const spare = this.meshOf([1, 1], null, null); spare.visible = false; this.group.add(spare);
     this.lamps = (byArea.get('glow') ?? []).flatMap((s): Lamp[] => {
       const { key, tall, foot } = GRANDS[s.look!]!, color = key.startsWith('mint') || key === 'shine1' ? LAMPLIGHT.mint : key.startsWith('blue') || key === 'shine2' ? LAMPLIGHT.blue : LAMPLIGHT.violet;
       return foot > 0 ? [{ x: s.x, y: Math.min(1.6, tall * 0.4), z: s.z, wide: tall > 2 ? 2.6 + tall * 0.42 : 1.7, color }] : [];
@@ -100,15 +105,19 @@ export class AreaThings {
   private async make(sheet: Sheet) {
     sheet.asked = true;
     const { area } = sheet, { color, near } = await load(area).catch(error => { sheet.asked = false; throw error; }), { size } = sheets[area];
+    if (!this.gone) sheet.outline = await outlineOf(color, near, size);
+    await breath();
     if (this.gone) { color.dispose(); near.dispose(); return; }
-    sheet.outline = outlineOf(color, near, size);
-    const shape = new THREE.InstancedBufferGeometry(), paint = custom(VERTEX, FRAGMENT, { ...this.shared, uSheet: { value: new THREE.Vector2(...size) }, uPicture: { value: color }, uNear: { value: near } }, marks(TREE));
-    color.flipY = near.flipY = false; color.needsUpdate = near.needsUpdate = true;
-    shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position')); shape.instanceCount = 0;
-    const mesh = sheet.mesh = new THREE.Mesh(shape, paint);
-    mesh.frustumCulled = false; mesh.renderOrder = -2; mesh.matrixAutoUpdate = false;
-    this.group.add(mesh);
+    this.group.add(sheet.mesh = this.meshOf(size, color, near));
     this.drawnAt.x = 1e9;
+  }
+  private meshOf(size: readonly number[], color: THREE.Texture | null, near: THREE.Texture | null): NonNullable<Sheet['mesh']> {
+    const shape = new THREE.InstancedBufferGeometry(), paint = custom(VERTEX, FRAGMENT, { ...this.shared, uSheet: { value: new THREE.Vector2(size[0], size[1]) }, uPicture: { value: color }, uNear: { value: near } }, marks(TREE));
+    if (color && near) color.flipY = near.flipY = false;
+    shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position')); shape.instanceCount = 0;
+    const mesh = new THREE.Mesh(shape, paint);
+    mesh.frustumCulled = false; mesh.renderOrder = -2; mesh.matrixAutoUpdate = false;
+    return mesh;
   }
   private drop(sheet: Sheet) {
     const { mesh } = sheet;

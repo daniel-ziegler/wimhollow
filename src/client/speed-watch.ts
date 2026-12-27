@@ -12,7 +12,7 @@ const PAUSE_MS = 10_000;
 const WORST = 6, SLOW_MS = 25;
 /** The graphics chip is timed for the first second of every fifteen only, because timing it costs a little too. */
 const CHIP_EVERY = 15_000, CHIP_FOR = 1000;
-const MOST_WAITING = 10;
+const MOST_WAITING = 10, MOST_TASKS = 300;
 
 interface Place { x: number; z: number; ms: number; pictures: number; stutters: number }
 const tenth = (n: number) => Math.round(n * 10) / 10;
@@ -28,7 +28,10 @@ export class SpeedWatch {
   /** Time in the world since the page opened. */
   private played = 0;
   /** What the last picture was like. How long it took is only known once the next one begins. */
-  private readonly last = { counts: false, x: 0, z: 0, code: 0, people: 0, creatures: 0, draws: 0, triangles: 0, shaders: 0, shapes: 0, textures: 0, newShaders: 0, newShapes: 0, newTextures: 0 };
+  private readonly last = { counts: false, x: 0, z: 0, code: 0, people: 0, creatures: 0, draws: 0, triangles: 0, shaders: 0, shapes: 0, textures: 0, newShaders: 0, newShapes: 0, newTextures: 0, firsts: 0, newFirsts: 0, late: 0 };
+  /** When each of the slowest began, and what kept the page busy for long, whoever did it: [from, to]. Null where the browser doesn't tell. */
+  private readonly began = new WeakMap<SlowPicture, number>();
+  private tasks: [number, number][] | null = null;
   private readonly run = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
   private part = 0;
   private waiting: string[] = [];
@@ -41,6 +44,10 @@ export class SpeedWatch {
     this.device = { chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), browser: navigator.userAgent, model: '', screen: [screen.width, screen.height], ratio: devicePixelRatio,
       touch: navigator.maxTouchPoints > 0, cores: navigator.hardwareConcurrency ?? null, memory: about.deviceMemory ?? null };
     about.userAgentData?.getHighEntropyValues(['model']).then(({ model }) => { this.device.model = model ?? ''; }, () => {});
+    if (globalThis.PerformanceObserver?.supportedEntryTypes?.includes('longtask')) {
+      this.tasks = [];
+      new PerformanceObserver(list => { for (const { startTime, duration } of list.getEntries()) this.tasks!.push([startTime, startTime + duration]); this.tasks!.splice(0, this.tasks!.length - MOST_TASKS); }).observe({ type: 'longtask' });
+    }
     const hidden = () => { this.last.counts = false; if (document.hidden) this.safely(() => { this.pack(); this.leave(); }); };
     document.addEventListener('visibilitychange', hidden);
     window.addEventListener('pagehide', () => this.safely(() => { this.pack(); this.leave(); }));
@@ -50,10 +57,10 @@ export class SpeedWatch {
   frame(gap: number, code: number, counts: boolean) {
     this.safely(() => {
       const { last, view, game } = this, { render, memory, programs } = view.renderer.info;
-      if (last.counts && counts && gap < PAUSE_MS) this.count(gap);
-      const { x, z } = game.position, shaders = programs?.length ?? 0;
-      last.newShaders = shaders - last.shaders; last.newShapes = memory.geometries - last.shapes; last.newTextures = memory.textures - last.textures;
-      last.shaders = shaders; last.shapes = memory.geometries; last.textures = memory.textures;
+      if (last.counts && counts && gap < PAUSE_MS) this.count(gap, performance.now() - code - gap);
+      const { x, z } = game.position, shaders = programs?.reduce((most, p) => Math.max(most, p.id + 1), 0) ?? 0, { firsts, late } = view.shaders; // by their number, because some may be gone again
+      last.newShaders = shaders - last.shaders; last.newShapes = memory.geometries - last.shapes; last.newTextures = memory.textures - last.textures; last.newFirsts = firsts - last.firsts;
+      last.shaders = shaders; last.shapes = memory.geometries; last.textures = memory.textures; last.firsts = firsts; last.late = late;
       last.x = x; last.z = z; last.code = code; last.people = game.people.size; last.creatures = view.walkers.length;
       last.draws = render.calls; last.triangles = render.triangles; last.counts = counts;
       if (counts && this.ms % CHIP_EVERY < CHIP_FOR) this.meter.listeners.add(this.keep); else this.meter.listeners.delete(this.keep);
@@ -62,7 +69,7 @@ export class SpeedWatch {
   }
   private readonly keep = (picture: Picture) => { this.chips.push(picture); };
 
-  private count(gap: number) {
+  private count(gap: number, began: number) {
     const { last, gaps, codes, places, worst } = this, step = stepOf(gap), code = Math.min(200, Math.round(last.code * 2)) / 2;
     this.ms += gap; this.played += gap; this.pictures++;
     gaps.set(step, (gaps.get(step) ?? 0) + 1);
@@ -73,8 +80,9 @@ export class SpeedWatch {
     place.ms += gap; place.pictures++; if (gap >= STUTTER_MS) place.stutters++;
     if (gap < SLOW_MS || (worst.length === WORST && gap <= worst.at(-1)!.ms)) return;
     if (worst.length === WORST) worst.pop();
-    worst.push({ ms: tenth(gap), x: tenth(last.x), z: tenth(last.z), code: tenth(last.code), after: tenth(this.played / 1000), people: last.people, creatures: last.creatures, draws: last.draws, triangles: last.triangles,
-      shaders: Math.max(0, last.newShaders), shapes: Math.max(0, last.newShapes), textures: Math.max(0, last.newTextures) });
+    const slow: SlowPicture = { ms: tenth(gap), x: tenth(last.x), z: tenth(last.z), code: tenth(last.code), after: tenth(this.played / 1000), people: last.people, creatures: last.creatures, draws: last.draws, triangles: last.triangles,
+      shaders: Math.max(0, last.newShaders), shapes: Math.max(0, last.newShapes), textures: Math.max(0, last.newTextures), firsts: last.newFirsts, late: last.late, busy: null };
+    this.began.set(slow, began); worst.push(slow);
     worst.sort((a, b) => b.ms - a.ms);
   }
 
@@ -82,6 +90,10 @@ export class SpeedWatch {
   private pack() {
     const name = this.game.me?.name;
     if (this.ms < LEAST_MS || !name) return;
+    for (const slow of this.worst) {
+      const from = this.began.get(slow)!;
+      slow.busy = this.tasks && tenth(this.tasks.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(b, from + slow.ms) - Math.max(a, from)), 0));
+    }
     const { width, height } = this.view.renderer.domElement, chips = this.chips.flatMap(p => (p.chip === null ? [] : [[p.chip, 1] as const]));
     const speed: SpeedPart = {
       seconds: tenth(this.ms / 1000), pictures: this.pictures, gaps: [...this.gaps].sort((a, b) => a[0] - b[0]), code: shareOf(this.codes, 0.5), chip: chips.length ? tenth(shareOf(chips, 0.5)) : null,

@@ -87,7 +87,7 @@ export class Effects {
   get element() { return this.field.element; } set element(e: Stuff) { this.field.element = e; }
   /** Everything that `e` is drawn with, to make it ready before it is first seen. */
   static all(e: Stuff) {
-    const kind = LOOK[e].kind, group = new THREE.Group(), skins = aside(() => [...(['band', 'ball', 'mark', 'pool', 'beam', 'bit'] as const).map(s => new Skin(s, e, 0, 0)), ...(is(e as Element, ...LIFE) ? [new Skin('mark', e, 0, 0, { kind: flower(e as Element) })] : []), new Skin('pool', null, 0, 0)]);
+    const kind = LOOK[e].kind, group = new THREE.Group(), skins = aside(() => [...(['band', 'ball', 'mark', 'pool', 'beam', 'bit'] as const).map(s => new Skin(s, e, 0, 0)), ...(is(e as Element, ...LIFE) ? [new Skin('mark', e, 0, 0, { kind: flower(e as Element) })] : []), new Skin('pool', null, 0, 0), new Skin('band', null, 0, 0)]);
     const moon = kind === 47 ? aside(() => new MoonBeam()) : null;
     group.add(...skins.map(s => s.mesh)); if (moon) group.add(moon.group); return { group, end: () => { for (const s of skins) s.dispose(); moon?.dispose(); } };
   }

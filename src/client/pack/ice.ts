@@ -1,6 +1,5 @@
 // Ice on somebody: frost that climbs up the body with each hit, and a solid block around whoever is frozen. The block melts into a puddle.
 import * as THREE from 'three';
-import { release } from './kept';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { linear, NOISE } from './field';
 import { LOOK } from './look';
@@ -50,7 +49,7 @@ export class Block {
     this.group.rotation.y = turn;
   }
   set(x: number, z: number, open: number, melt: number) { this.group.position.set(x, 0, z); for (const p of this.paints) { p.uniforms.uOpen!.value = Math.max(0.01, open); p.uniforms.uMelt!.value = melt; } }
-  dispose() { for (const p of this.paints) release(p); }
+  dispose() { for (const p of this.paints) p.dispose(); }
 }
 
 /** Flat sides in the clean steps of the game, white edges, and snow at the foot. */
@@ -83,5 +82,5 @@ export class Crystal {
     this.mesh.position.copy(at as THREE.Vector3); this.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn)); this.mesh.scale.set(Math.max(0.01, wide), Math.max(0.01, tall), Math.max(0.01, wide));
     for (const p of this.paints) p.uniforms.uMelt!.value = melt;
   }
-  dispose() { for (const p of this.paints) release(p); }
+  dispose() { for (const p of this.paints) p.dispose(); }
 }

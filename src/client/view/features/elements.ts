@@ -7,7 +7,7 @@ import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import type { Game, Person } from '../../game';
-import { Coat, Trails } from '../../pack/edge';
+import { Coat, edges, Trails } from '../../pack/edge';
 import { Field } from '../../pack/field';
 import { Effects } from '../../pack/fx';
 import { Ripples } from '../../pack/ripples';
@@ -61,8 +61,8 @@ class ElementScene implements Scene {
     spare.visible = false; spare.add(coat); this.group.add(spare);
     bolts.arcTo('lightning', under, under, 1e6); life.strand('life', under, under, { stay: 1e6 }); life.coil('life', under, 1e6); life.bloom('life', under, 0.1, 1e6, true);
   }
-  /** The picture of heat that every flame starts as. */
-  first() { const field = new Field(); field.wink({ x: 0, y: 0.5, z: 0 }); field.update(0.016); field.settle(); return [field.mesh]; }
+  /** The picture of heat that every flame starts as, and what is on blades. */
+  first() { const field = new Field(); field.wink({ x: 0, y: 0.5, z: 0 }); field.update(0.016); field.settle(); return [field.mesh, ...edges()]; }
   onLand(land: ForestView) { this.ripples.view = land; }
   welcome() {
     this.ripples.clear();

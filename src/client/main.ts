@@ -149,7 +149,7 @@ const heard = (to: { send(message: ClientMessage): boolean }) => ({ send(message
 for (let done = 0; done < 1;) { done = hurry(40); await loading.step('Waking the creatures…', 0.65 + 0.2 * done); }
 await loading.step('Lighting the fireflies…', 0.92, 2);
 await view.ready(10_000);
-adventuring?.warm();
+await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
 if (view.forest) view.forest.hurried = true;
 view.blind = prepared = true;
 
