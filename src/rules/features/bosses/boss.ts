@@ -151,7 +151,9 @@ export abstract class Boss {
   protected get weak() { return this.health * 2 <= this.full; }
   get full() { return healthFor(this.alone, this.crowd, BOSS.group.more); }
   get stunned() { return this.stuns.has(this.act); }
-  protected get people() { return [...this.adventure.players.values()].filter(p => !isDown(this.adventure, p)); }
+  protected get people() { return [...this.adventure.players.values()].filter(p => !isDown(this.adventure, p) && !this.passes(p)); }
+  /** Whether someone only walks past. It leaves them alone, and doesn't grow stronger for them. */
+  protected passes(_p: Player): boolean { return false; }
   /** The places that are about to hurt, for helpers, and for how many seconds they have been there. */
   get dangers(): { mark: Mark; since: number }[] { return this.warned.map(w => ({ mark: this.placed(w), since: seconds(w.since) })); }
 
@@ -224,7 +226,7 @@ export abstract class Boss {
   }
   /** Someone goes before it was handed out. */
   settle(p: Player) { this.reward(p); this.words.delete(p); }
-  private near(within: number) { return crowdAt(this.adventure.players.values(), this, within); }
+  private near(within: number) { return crowdAt([...this.adventure.players.values()].filter(p => !this.passes(p)), this, within); }
   /** Someone joined the fight or left it: it keeps the share of health and of its bar that it had. */
   private fit() {
     const { crowd, fewer } = crowdNow(this, this.near(BOSS.sees), Math.max(1, this.near(BOSS.chase.loses)), BOSS.group.gone);

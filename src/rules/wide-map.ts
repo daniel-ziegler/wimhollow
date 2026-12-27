@@ -51,6 +51,9 @@ export const WIDE_PONDS: Layout['ponds'] = [
 ];
 /** Where the Seamantis hangs. */
 export const WIDE_GLADE = { x: 158, z: 131, radius: 12 };
+/** Where she hangs since `wide-9`: 7 tiles from the stone path, so that whoever walks along it sees her, on a phone too. The older glade stays open below it.
+ * `edge`: a spot on the path, and which way it is from there to her. What grows on the other side of the path stays. */
+export const NEAR_GLADE = { x: 164, z: 119.7, radius: 12, edge: { x: 163.6, z: 112, toX: -0.371, toZ: 0.928 } };
 
 type Point = readonly [x: number, z: number];
 /** Ground that a hedge of roses closes off all around, and the ways through it. */
