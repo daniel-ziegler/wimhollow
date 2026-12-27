@@ -7,7 +7,7 @@ import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import type { Game, Person } from '../../game';
 import { POWERS, type Foe } from '../../makings/matter';
-import { mixOf } from '../../makings/mix';
+import { looseOnly, mixOf } from '../../makings/mix';
 import { ARC } from '../../pack/arc';
 import type { Element } from '../../pack/look';
 import { Coat, edges, oneFlame, Trails } from '../../pack/edge';
@@ -222,7 +222,7 @@ class ElementScene implements Scene {
   private people(now: number, ms: number) {
     const { game, elements } = this, seconds = ms / 1000;
     for (const id of this.blades.keys()) if (!game.people.has(id)) this.drop(id);
-    for (const { who, weapon, move, from, fromBlade, moves } of elements.cuts) { const e = elements.edges.get(who); if (e && !POWERS[e].wears) { this.bladeOf(who).trails.begin(e, weapon, move, from, fromBlade, moves); this.use(e, 900); } }
+    for (const { who, weapon, move, from, fromBlade, moves } of elements.cuts) { const e = elements.edges.get(who); if (e && !looseOnly(e)) { this.bladeOf(who).trails.begin(e, weapon, move, from, fromBlade, moves); this.use(e, 900); } }
     elements.cuts = [];
     for (const [id, blade] of this.blades) if (!elements.edges.has(id)) { blade.coat.frame(null, now, id, { x: 0, z: 0 }, 0, 0); blade.air?.end(); }
     for (const [id, e] of elements.edges) {
@@ -240,15 +240,10 @@ class ElementScene implements Scene {
     const blade = this.bladeOf(person.id), busy = this.fight.busy(person.id, now), { shown, pose } = person, stopped = this.fight.frozen && person.id === this.game.you;
     blade.roused += (Number(busy) - blade.roused) * (1 - Math.exp(-seconds * (busy ? 32 : 5)));
     const { wears } = POWERS[e], item = wielded.get(person.id)?.item;
-    if (wears) {
-      blade.coat.frame(null, now, person.id, shown, 0, 0); blade.trails.frame(stopped ? 0 : ms, now, shown, 0);
-      if (!blade.air) this.group.add((blade.air = new Carried(airOf(this.game))).group);
-      if (item && isWeapon(item)) blade.air.frame(wears, person.id, blade.roused, stopped ? 0 : ms, tintOf(item, e)); else blade.air.end();
-      return;
-    }
-    blade.air?.end();
+    if (wears && item && isWeapon(item)) { if (!blade.air) this.group.add((blade.air = new Carried(airOf(this.game))).group); blade.air.frame(wears, person.id, blade.roused, stopped ? 0 : ms, tintOf(item, e)); } else blade.air?.end();
+    if (pose?.blade && (!wears || wears.shines)) pose.blade = { ...pose.blade, glow: Coat.glow(e) * (0.1 + 0.9 * blade.roused), light: Coat.light(e) };
+    if (looseOnly(e)) { blade.coat.frame(null, now, person.id, shown, 0, 0); blade.trails.frame(stopped ? 0 : ms, now, shown, 0); return; }
     const on = blade.coat.frame(e, now, person.id, shown, blade.roused, stopped ? 0 : ms, this.fight.swings.get(person.id)?.move);
-    if (pose?.blade) pose.blade = { ...pose.blade, glow: Coat.glow(e) * (0.1 + 0.9 * blade.roused), light: Coat.light(e) };
     if (on) { const power = Math.max(0.4 * blade.roused, 0.8 * on.wake); if (power > 0.02) this.use(e, 0).gleam(on, power); }
     for (const { power, ...at } of blade.trails.frame(stopped ? 0 : ms, now, shown, pose?.turn ?? shown.facing)) this.use(e, 0).gleam(at, power);
   }
