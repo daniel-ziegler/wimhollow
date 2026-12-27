@@ -18,8 +18,8 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'storm', name: 'Storm Staff overhead spin', line: 'Hold left click: a slice, a slash forward, an overhead spin that hits twice, and that runs into the big last hit.', feel: 'storm_staff,-,-,leather_boots', fight: 'imps' },
   { id: 'bloom', name: 'Bloom Staff beam', line: 'Point at a friend and press once to heal. Press again to stop.', feel: 'bloom_staff,-,-,leather_boots', fight: 'still', ally: 'hurt' },
-  { id: 'storm', name: 'Storm Staff spin', line: 'Hold left click for the whole combo. PRESS to send a bolt.', feel: 'storm_staff,-,-,leather_boots', fight: 'imps' },
   { id: 'greatsword', name: 'Silver Greatsword smash', line: 'Keep attacking for the whole combo. The smash is now the last hit.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },
   { id: 'spear', name: 'Two-handed spear', line: 'PRESS and hold to charge a dash with up to three stabs. Let go early for a shorter one.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
   { id: 'wand', name: 'Silver Wand', line: 'Hold left click for both waves. They hurt enemies and heal friends.', feel: 'cloud_staff,silver_knives,-,leather_boots', fight: 'imps', ally: 'hurt' },
