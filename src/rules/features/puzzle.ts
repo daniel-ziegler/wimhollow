@@ -81,10 +81,15 @@ function lay(adventure: Adventure, garden: Garden, old?: Thing) {
 }
 
 // ---- the way into the forest ----
-/** Plants the brambles and makes room for the gardens between them. */
+/** Plants the brambles and makes room for the gardens between them. Those that stand right already stay as they are, open or not. */
 function plant(adventure: Adventure) {
-  for (const old of adventure.thingsOf('bramble')) adventure.remove(old);
-  bramblesOn(adventure.land).forEach(({ x, z, gate }, i) => {
+  const spots = bramblesOn(adventure.land), right = new Set<number>();
+  for (const old of adventure.thingsOf('bramble')) {
+    const i = spots.findIndex(({ x, z, gate }) => gate === old.state.gate && Math.hypot(old.x - x, old.z - z) < 0.05);
+    if (i < 0) adventure.remove(old); else right.add(i);
+  }
+  spots.forEach(({ x, z, gate }, i) => {
+    if (right.has(i)) return;
     for (const lying of adventure.thingsOf('pickup')) if (Math.hypot(lying.x - x, lying.z - z) < 0.8) adventure.remove(lying);
     // In the way of something that people built, or right beside it: their building stays, and closes the gap just as well.
     if (adventure.land.isFree(x, z, 0.1)) adventure.add('bramble', x, z, { gate, shape: i % 3, turn: (i * 7) % 4 });
