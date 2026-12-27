@@ -149,6 +149,9 @@ export class Adventure {
     return true;
   }
 
+  /** Only for pages made for trying. It isn't told to anyone, and a save would keep the recipe. */
+  forget(recipe: RecipeId) { this.recipes.delete(recipe); }
+
   /**
    * Where a new thing would stand if someone asks for it at a point, or null if there is no room.
    * Floors go to the middle of the tile, and walls and doors to its nearest edge, with the `turn` for their state.

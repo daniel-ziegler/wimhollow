@@ -1,4 +1,4 @@
-// The two sides of the combat page (/?test=feel). Each is a stack of sections: drag one by its heading to another place or to the other side, or press the heading to fold it.
+// The two sides of the pages for trying things: combat (/?test=feel), and gathering and crafting (/?test=craft). Each is a stack of sections: drag one by its heading to another place or to the other side, or press the heading to fold it.
 // A whole side folds away into a small tab. This browser remembers all of it. A phone has room for one side at a time, and begins with none.
 import { TRY } from '../address';
 import { side as corner } from './features/screen';
@@ -16,11 +16,14 @@ export interface Section {
 interface Made extends Section { box: HTMLElement; head: HTMLElement; hidden: boolean }
 interface Layout { left: string[]; right: string[]; /** Sections that are folded. */ closed: string[] }
 
+const CRAFT = TRY.includes('show=craft');
 /** Whether this page has them at all. */
-export const sidesOn = () => TRY.includes('show=feel');
+export const sidesOn = () => CRAFT || TRY.includes('show=feel');
 /** Where everything stands at first. What isn't named here comes last on its side. */
-const HOME: Layout = { left: ['comments', 'sliders'], right: ['new', 'fight', 'gear', 'patches'], closed: [] };
-const LAYOUT = 'feel-layout', OPEN: Record<SideName, string> = { left: 'feel-sliders', right: 'feel-gear' }, BOTH: readonly SideName[] = ['left', 'right'];
+const HOME: Layout = CRAFT ? { left: ['comments', 'place', 'sliders'], right: ['new', 'recipes', 'tools', 'materials', 'equipment'], closed: ['sliders', 'equipment'] }
+  : { left: ['comments', 'sliders'], right: ['new', 'fight', 'gear', 'patches'], closed: [] };
+/** Each page remembers its own. */
+const PAGE = CRAFT ? 'craft' : 'feel', LAYOUT = `${PAGE}-layout`, OPEN: Record<SideName, string> = CRAFT ? { left: 'craft-left', right: 'craft-right' } : { left: 'feel-sliders', right: 'feel-gear' }, BOTH: readonly SideName[] = ['left', 'right'];
 /** So far a heading has to be moved before it counts as dragging, in pixels. */
 const MOVES = 6;
 
