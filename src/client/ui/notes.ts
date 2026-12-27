@@ -13,6 +13,7 @@ import type { View } from '../view/view';
 import { Comments, mine } from './comments';
 import { boardNow } from './features/patchwork';
 import { side } from './features/screen';
+import { Newer } from './newer';
 import { setupNow } from './setup';
 import { ToTestPanel } from './to-test';
 import './notes.css';
@@ -40,6 +41,7 @@ export class Notes {
   /** What the note is about, if it began at the panel. */
   private test: OpenTest | null = null;
   private comments: Comments | null = null;
+  private newer: Newer | null = null;
   /** The earlier comment that this one goes on from. */
   private follows: Followed | null = null;
   private about: Record<string, unknown> = {};
@@ -87,10 +89,10 @@ export class Notes {
   offer() {
     if (!this.on) return;
     const b = document.createElement('button');
-    b.type = 'button'; b.id = 'write-note'; b.textContent = matchMedia('(pointer: coarse)').matches ? 'Comment' : 'Comment (N)'; b.title = 'Tell Claude what’s wrong or good. It gets a picture and your setup by itself.';
-    b.classList.toggle('testing', TEST !== null);
+    b.type = 'button'; b.id = 'write-note'; b.title = 'Comment (N): tell Claude what’s wrong or good. It gets a picture and your setup by itself.'; b.setAttribute('aria-label', 'Comment');
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 4v-4H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/></svg>${matchMedia('(pointer: coarse)').matches ? '' : '<kbd>N</kbd>'}`;
     b.addEventListener('click', () => { b.blur(); if (this.around()?.ready()) this.open(); });
-    side().append(b);
+    document.getElementById('hud')!.append(b);
     const feedback = document.createElement('div'); feedback.id = 'feedback'; side().append(feedback);
     this.panel = new ToTestPanel(feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words) });
     this.comments = new Comments(feedback, {
@@ -98,7 +100,14 @@ export class Notes {
       good: note => this.quick({ follows: note.id, was: note.text }, 'Feels good'),
       work: note => { if (this.around()?.ready()) this.open(null, note); },
     });
+    if (TEST !== null) {
+      const { game } = this.around()!;
+      this.newer = new Newer({ fight: fightOf(game), you: () => game.you, at: () => game.position, free: () => this.free, answers: made => this.comments!.readyIn(made) });
+    }
   }
+
+  /** Whether a reload would take nothing away. */
+  private get free() { return this.box.hidden && !this.sending && !document.querySelector('dialog[open], #bag:not([hidden]), #bench:not([hidden])') && this.around()?.ready() === true; }
 
   private playing() { const around = this.around(); return around?.alone ? ownName() : around?.game.me?.name || ownName(); }
   /** A button's answer goes out by itself, and the panel hears whether it arrived. */
@@ -127,7 +136,8 @@ export class Notes {
   private say(text: string) { this.note.textContent = text; }
 
   /** Call right after drawing, because the canvas is empty later. */
-  take(canvas: HTMLCanvasElement) {
+  take(canvas: HTMLCanvasElement, zoom: number) {
+    this.newer?.drawn(canvas, zoom);
     if (!this.wants) return;
     this.wants = false;
     this.draw(canvas, canvas.width, canvas.height);
@@ -189,7 +199,7 @@ export class Notes {
     this.hearing?.stop(); this.sending = this.send.disabled = true; this.say('Sending…');
     const { test, follows } = this, about = { ...this.about, ...(test && { test, answer: 'Needs work' }), ...(follows && { follows: follows.id, was: follows.text, answer: 'Needs work' }) }, said = await this.deliver({ name: this.playing(), text: words, about, picture: this.jpeg, mine: mine() });
     this.sending = this.send.disabled = false;
-    if (typeof said === 'number') { text.value = code.value = ''; this.close(); if (test) this.panel?.answered(test); if (follows) this.comments?.done(follows.id); this.comments?.sent(said, words, this.wasAt); this.around()?.say('Sent. The list at the left shows what becomes of it.'); return; }
+    if (typeof said === 'number') { text.value = code.value = ''; this.close(); if (test) this.panel?.answered(test); if (follows) this.comments?.done(follows.id); this.comments?.sent(said, words, this.wasAt); this.around()?.say('Sent. The list shows what becomes of it.'); return; }
     this.say(said); kept.write(text.value);
   }
   /** The note's number, or what went wrong. Nothing written is lost then. */

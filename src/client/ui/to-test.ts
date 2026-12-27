@@ -29,7 +29,7 @@ export class ToTestPanel {
     answers.className = 'answers';
     answers.append(press(GOOD, test => void this.answer(test, GOOD)), press(WORK, test => this.o.work(test)), this.finish);
     head.append(title, fold); panel.append(head, state, line, answers); into.append(panel);
-    onOpened(() => this.show());
+    onOpened(() => this.show()); this.show();
     window.setInterval(() => { if (!document.hidden) void this.ask(); }, ASKS_MS);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) void this.ask(); });
     void this.ask();

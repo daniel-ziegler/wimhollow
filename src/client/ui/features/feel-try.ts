@@ -3,6 +3,7 @@
 import { query } from '../../address';
 import { fightOf } from '../../fight';
 import { LOOK } from '../../pack/look';
+import { answered, askAbout, onAnswered } from '../answered';
 import { kept } from '../pane';
 import { ELEMENTS } from '../../../rules/features/build';
 import type { BetweenNews } from '../../../rules/features/between';
@@ -92,16 +93,18 @@ export function feelPage(app: App) {
   const befriend = (whom: AllyKind | null) => { ally = whom; app.ask('testing', { ally }); mark(); };
   const meet = (whom: FeelFoes) => { foes = whom; numbers.clear(); app.ask('testing', { meet: whom }); mark(); if (small) box.hidden = true; };
 
-  const hidden = new Set(kept.read<string[]>(HIDDEN) ?? []), isNew = FRESH.filter(f => !f.old);
+  const hidden = new Set(kept.read<string[]>(HIDDEN) ?? []), isNew = FRESH.filter(f => !f.old), gone = (f: Fresh) => hidden.has(f.id) || answered(f.id);
   const tell = (f: Fresh) => { app.say(plain(f.line)); if (f.sews) app.ask('testing', { sees: true }); };
   const news = row('New', ...isNew.map(f => {
     const both = document.createElement('div'), open = pressed(button(f.name, () => { const to = readFeel(f.feel); if (!to) return; about = null; wear(to); about = f; if (ally !== (f.ally ?? null)) befriend(f.ally ?? null); meet(f.fight); tell(f); }), () => about === f);
     const seen = button('✓', () => { hidden.add(f.id); kept.write(HIDDEN, [...hidden]); mark(); });
     seen.title = `Take “${f.name}” off this list`; seen.setAttribute('aria-label', seen.title); seen.className = 'seen'; open.title = plain(f.line); both.className = 'new';
-    both.append(open, seen); marks.push(() => { both.hidden = hidden.has(f.id); });
+    both.append(open, seen); marks.push(() => { both.hidden = gone(f); });
     return both;
   }));
-  marks.push(() => { news.part.hidden = isNew.every(f => hidden.has(f.id)); });
+  marks.push(() => { news.part.hidden = isNew.every(gone); });
+  // The panel at the left asks how the chosen one feels. Whatever was answered goes from the list.
+  marks.push(() => askAbout(about && { id: about.id, says: about.name })); onAnswered(mark);
   box.append(news.part);
   box.append(row('Enemies', ...(Object.keys(FIGHTS) as FeelFoes[]).map(f => pressed(button(FIGHTS[f], () => meet(f)), () => foes === f))).part);
   // Those to heal stand beside you, and are hurt again a moment after they are well.
@@ -153,7 +156,7 @@ export function feelPage(app: App) {
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
   const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${foes === (about?.fight ?? 'still') ? '' : `&fight=${foes}`}${ally === (about?.ally ?? null) ? '' : `&ally=${ally ?? 'none'}`}${about ? `&about=${about.id}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0;
-  describeSetup(() => ({ link: linkOf(), ...feel, enemies: foes, ally, sliders: movedText() || 'as in the game' }));
+  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: foes, ally, sliders: movedText() || 'as in the game' }));
   const remember = () => { clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
   const knobs = feelKnobs(remember);
   marks.push(() => { knobs.wears([feel.weapon, feel.offhand, feel.pendant, feel.boots].filter(item => item !== null)); remember(); });

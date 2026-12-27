@@ -65,6 +65,8 @@ export class Comments {
     const done = kept.read<number[]>(DONE) ?? [], first = (n: Followed) => (n.id === this.trying ? 0 : n.state === 'ready' ? 1 : n.state === 'answered' ? 2 : 3);
     return this.all.filter(n => !done.includes(n.id) && (n.state === 'ready' || n.state === 'answered' || Date.now() - n.came < STAYS_MS)).sort((a, b) => first(a) - first(b) || b.id - a.id);
   }
+  /** Those that a version made then answers, and this page doesn't. */
+  readyIn(made: number) { return this.shown().filter(n => n.state === 'ready' && n.made > __MADE__ && n.made <= made).map(n => short(n.text)); }
   private async ask() {
     // Whoever never wrote one and tries nothing needs no answer.
     if (!TRYING && !kept.read(BACK)) return;
@@ -102,9 +104,9 @@ export class Comments {
     row.append(state, text);
     if (n.answer) { const answer = document.createElement('p'); answer.textContent = `Claude: ${n.answer}`; row.append(answer); }
     // This page may be older than the change.
-    if (n.state === 'ready' && __MADE__ < n.made) { const b = press('Load it and test', () => void this.load(n, b)); }
+    if (n.state === 'ready' && __MADE__ < n.made) { const b = press('Load it', () => void this.load(n, b)); }
     else if (n.state === 'ready') {
-      if (n.id === this.trying) state.textContent = 'You have it now. How does it feel?';
+      state.textContent = 'It’s in. How does it feel?';
       press('Feels good', () => void this.good(n)); press('Needs work', () => this.o.work(n));
     } else if (n.state === 'answered') { press('OK', () => this.done(n.id)); press('Reply', () => this.o.work(n)); }
     if (buttons.childElementCount) row.append(buttons);
