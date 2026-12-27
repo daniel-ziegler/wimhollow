@@ -29,7 +29,7 @@ const DEEP = 0.24; // how far the water comes up at its deepest
 
 interface Figure { /** All of their own shape at once, or null for those who are drawn part by part. */ joined: Joined | null; /** Their usual arm and the one that holds a sword, of which one shows. */ arms: readonly THREE.Object3D[]; group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; /** Whether they stand on the rock by the waterfall. */ perched: boolean; /** What part of their health the label shows. */ well: number; stride: number; sway: number; /** Where they were, and which way they go, smoothed. */ was: { x: number; z: number }; way: { x: number; z: number }; /** How far they duck, from 0 to 1. */ duck: number; held: Held | null; carried: Carried | null; shield: Strapped | null; flash: THREE.ShaderMaterial; flashes: THREE.Mesh[]; lids: THREE.Mesh; /** Only of someone who chose their own colors. */ dress: Dress | null; /** The outfit they wear in place of their own clothes, with the color of their skin. */ wears: string; cloth: Cloth; /** The arm of the sword while it hangs down, and with a sword in hand. */ swordArms: readonly [THREE.BufferGeometry, THREE.BufferGeometry] }
 /** A weapon with its sheath. The two shining copies show only while it charges. */
-interface Held { item: ItemId; ethereal: boolean; joint: THREE.Group; back: THREE.Group; shine: THREE.Group; paints: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial]; /** The two halves of a bow's string. */ string: THREE.Mesh[] }
+interface Held { item: ItemId; ethereal: boolean; joint: THREE.Group; back: THREE.Group; shine: THREE.Group; paints: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial]; /** The two halves of a bow's string. */ string: THREE.Mesh[]; /** What bends of a bow. */ limbs: Limbs | null }
 
 /** Anything else from the item bar, in the other fist. turn: how it lies in the hand. */
 interface Carried { item: ItemId; joint: THREE.Group; turn: THREE.Quaternion }
@@ -131,11 +131,24 @@ export const nocks = new Map<number, { nock: THREE.Vector3; grip: THREE.Vector3 
 /** Where the heart of someone's Bloom Staff is, from where they stand on the ground, as they were last drawn. Only while it is in their hand. */
 export const blossoms = new Map<number, THREE.Vector3>();
 const tie = new THREE.Vector3(), mid = new THREE.Vector3(), pulls = new THREE.Vector3();
-/** Draws the string from both ends of the bow to where it is held. */
-function bend(string: readonly THREE.Mesh[], pull: number) {
+/** How far the ends of a bow come back and together when it is fully drawn, in tiles. */
+const LIMBS = { back: 0.12, in: 0.055 };
+/** A bow's own shape, which bends, and how it is at rest. */
+interface Limbs { shape: THREE.BufferGeometry; rest: Float32Array; now: number }
+function flex({ shape, rest, now }: Limbs, much: number) {
+  if (Math.abs(much - now) < 1e-3) return false;
+  const at = shape.getAttribute('position') as THREE.BufferAttribute, to = at.array as Float32Array, end = STRING.up / SIZE;
+  // The further from the grip, the more it gives.
+  for (let i = 0; i < to.length; i += 3) { const y = rest[i + 1]!, k = (y / end) ** 2 * much / SIZE; to[i] = rest[i]! - k * LIMBS.back; to[i + 1] = y - Math.sign(y) * k * LIMBS.in; }
+  at.needsUpdate = true;
+  return true;
+}
+/** Draws the string from both ends of the bow to where it is held, and bends the bow as far. */
+function bend(string: readonly THREE.Mesh[], limbs: Limbs | null, pull: number) {
+  if (limbs && flex(limbs, pull)) limbs.now = pull;
   mid.set(-(STRING.back + STRING.pull * Math.max(0, pull)) + STRING.back * 2 * Math.max(0, -pull), 0, 0).divideScalar(SIZE);
   string.forEach((half, i) => {
-    tie.set(-STRING.back, i ? -STRING.up : STRING.up, 0).divideScalar(SIZE);
+    tie.set(-STRING.back - LIMBS.back * pull, (i ? -1 : 1) * (STRING.up - LIMBS.in * pull), 0).divideScalar(SIZE);
     half.position.copy(tie).add(mid).multiplyScalar(0.5); pulls.copy(tie).sub(mid);
     half.scale.set(STRING.wide / SIZE, pulls.length(), STRING.wide / SIZE); half.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, pulls.normalize());
   });
@@ -228,11 +241,13 @@ export class PeopleView {
   /** Puts a weapon on someone's back, or takes it away. */
   private hold(figure: Figure, item: ItemId | null, ethereal: boolean) {
     if ((figure.held?.item ?? null) === item && (!item || figure.held?.ethereal === ethereal)) return;
-    if (figure.held) { figure.up.remove(figure.held.joint, figure.held.back); for (const paint of figure.held.paints) paint.dispose(); }
+    if (figure.held) { figure.up.remove(figure.held.joint, figure.held.back); for (const paint of figure.held.paints) paint.dispose(); figure.held.limbs?.shape.dispose(); }
     figure.held = null;
-    const shape = item && (this.items.get(item) ?? fittedItem(item));
-    if (!item || !shape) return;
-    this.items.set(item, shape);
+    const made = item && (this.items.get(item) ?? fittedItem(item));
+    if (!item || !made) return;
+    this.items.set(item, made);
+    // Each bow bends by itself.
+    const bends = kinOf(item) === 'willow_bow', shape = bends ? made.clone() : made, limbs: Limbs | null = bends ? { shape, rest: (shape.getAttribute('position').array as Float32Array).slice(), now: 0 } : null;
     const joint = new THREE.Group(), back = new THREE.Group(), shine = new THREE.Group(), paints: Held['paints'] = [shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)];
     this.cover ??= fitted(sheath());
     if (ethereal) { const mesh = new THREE.Mesh(shape, spirit); mesh.renderOrder = 3; joint.add(mesh); } else this.paint(joint, shape);
@@ -242,10 +257,10 @@ export class PeopleView {
     shine.visible = false; joint.add(shine);
     back.position.copy(wornAt(item).at); back.quaternion.copy(wornAt(item).turn);
     // The string is a part of the bow, so that it stays on it wherever the bow goes.
-    const string = kinOf(item) === 'willow_bow' ? [0, 1].map(() => new THREE.Mesh(this.thread, this.twine)) : [];
-    if (string.length) { joint.add(...string); bend(string, 0); }
+    const string = bends ? [0, 1].map(() => new THREE.Mesh(this.thread, this.twine)) : [];
+    if (string.length) { joint.add(...string); bend(string, limbs, 0); }
     figure.up.add(joint, back);
-    figure.held = { item, ethereal, joint, back, shine, paints, string };
+    figure.held = { item, ethereal, joint, back, shine, paints, string, limbs };
   }
 
   /** Puts anything else in someone's fist, or takes it away. */
@@ -320,7 +335,7 @@ export class PeopleView {
     let made = 0;
     // Someone who picked their look, or puts on another hood or outfit, gets a new figure.
     for (const [id, figure] of this.figures) if (!people.has(id) || figure.wears !== wearsOf(people.get(id)!) || (!figure.wears && figure.dress?.hood !== people.get(id)!.outfit?.hood)) {
-      figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.cloth.dispose(); figure.joined?.dispose(); figure.dress?.dispose(); this.figures.delete(id); blossoms.delete(id);
+      figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.held?.limbs?.shape.dispose(); figure.cloth.dispose(); figure.joined?.dispose(); figure.dress?.dispose(); this.figures.delete(id); blossoms.delete(id);
     }
     for (const person of people.values()) {
       let figure = this.figures.get(person.id);
@@ -438,7 +453,7 @@ export class PeopleView {
       joint.quaternion.identity().slerp(quaternion, WRIST).multiply(LEAN).multiply(turn);
     }
     const worn = thing && wornAt(thing.item);
-    if (thing?.string.length) bend(thing.string, drawn < 1 ? 0 : held?.blade?.pull ?? 0);
+    if (thing?.string.length) bend(thing.string, thing.limbs, drawn < 1 ? 0 : held?.blade?.pull ?? 0);
     if (thing && drawn <= 0) { thing.joint.position.copy(worn!.at); thing.joint.quaternion.copy(worn!.turn); thing.shine.visible = false; }
     if (thing && drawn > 0) {
       const usual = calmArm.copy(parts.armL.quaternion), { yaw, elev, wrist, roll, far, straight, hands, second, fingers = 0, loose: calm = 0 } = held?.blade ?? CARRY;

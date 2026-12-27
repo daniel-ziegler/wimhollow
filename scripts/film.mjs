@@ -32,6 +32,8 @@ function clockwork() {
       film.draws = false;
     } };
   performance.now = () => (held ? at : real() - off);
+  // The rules go by this one, so both have to stop and go on together.
+  const day = Date.now() - real(); Date.now = () => Math.round(day + performance.now());
   window.requestAnimationFrame = call => { if (held) return next.push(call); return ask(time => { if (held) next.push(call); else { film.frames++; call(time); } }); };
   window.setInterval = (call, ms = 0, ...rest) => { const id = every(() => { if (!held) call(...rest); }, ms); beats.set(id, { ms: Math.max(ms, 4), last: 0, call: () => call(...rest) }); return id; };
   window.clearInterval = id => { beats.delete(id); stop(id); };
