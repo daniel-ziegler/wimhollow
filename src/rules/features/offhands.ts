@@ -19,8 +19,8 @@ export const KNIVES = { most: 4, damage: 8, reach: 7, wide: 0.35, fast: 18, wait
 type Enemy = Imp | Foe;
 export type OffhandNews =
   | { t: 'knife'; by: number; dir: number; far: number; ms: number }
-  /** One is in an enemy now. who: as in the news about fights, and 0 for a boss. */
-  | { t: 'stuck'; id: number; by: number; who: number; dir: number }
+  /** One is in an enemy now. who: as in the news about fights, 0 for a boss, and -1 for anything else, which is drawn where it was hit. */
+  | { t: 'stuck'; id: number; by: number; who: number; x: number; z: number; dir: number }
   | { t: 'lies'; id: number; by: number; x: number; z: number; dir: number }
   /** They fly back from here. */
   | { t: 'back'; by: number; ids: readonly number[]; x: number; z: number }
@@ -52,7 +52,8 @@ function deal(adventure: Adventure, player: Player, who: Enemy, damage: number, 
   if (piece.element && (piece.element === 'life' || alive(adventure, who))) add(adventure, player, piece.element, [who], damage);
 }
 
-const idOf = (who: Enemy) => ('kind' in who ? who.id : 0);
+/** 0 for a boss, and -1 for what else can be hit, such as a boss's lamb. */
+const idOf = (who: Enemy) => ('kind' in who ? who.id : who.mind ? 0 : -1);
 
 // ---- Silver Throwing Knives: they stay in an enemy until it falls, and your main hand hits it harder for each ----
 
@@ -76,7 +77,7 @@ function toss(adventure: Adventure, player: Player, piece: SlotBuild, dir: numbe
     tell(adventure, where(knife));
   } });
 }
-const where = ({ id, by, who, x, z, dir }: Out): OffhandNews => (who ? { t: 'stuck', id, by: by.id, who: idOf(who), dir: round(dir) } : { t: 'lies', id, by: by.id, x: round(x), z: round(z), dir: round(dir) });
+const where = ({ id, by, who, x, z, dir }: Out): OffhandNews => (who ? { t: 'stuck', id, by: by.id, who: idOf(who), x: round(x), z: round(z), dir: round(dir) } : { t: 'lies', id, by: by.id, x: round(x), z: round(z), dir: round(dir) });
 /** Those that come back do so at once, all from one enemy together. */
 function comeBack(adventure: Adventure) {
   const state = stateOf(adventure), { now } = adventure, back = new Map<Player, Map<Enemy | number, Out[]>>();
