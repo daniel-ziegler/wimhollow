@@ -29,7 +29,7 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
     };
     const words: { [K in keyof typeof values]?: Words } = {
       ...(!clocked && { wind: ['Drawing back, ms', 10, Math.max(500, cut.from * 2)], cut: ['The swing itself, ms', 20, 500], after: ['Until the next hit, ms', 0, 1000], reach: ['Arm stretched out', 0.5, 2] }), stop: ['Freeze on a hit, ms', 0, 300], holds: ['Holds the end, ms', 0, 500], strong: ['Weight: trail, shake and dust', 0, 4],
-      push: ['Pushes enemies away', 0, 12], pull: ['Moves you forward, tiles', 0, 3],
+      push: ['Pushes enemies away', 0, 12], ...((nth < 0 || rule.pull > 0) && { pull: ['Moves you forward, tiles', 0, 3] }),
       ...(posed && { away: ['Body turns back, °', 0, 180], into: ['Body turns into it, °', 0, 180], lean: ['Leans forward, °', -45, 60], low: ['Crouches', -3, 9], step: ['Step', 0, 3] }),
       ...(aimed && { behind: ['Blade starts behind, °', 0, 260], past: ['Blade goes past, °', 0, 260], up: ['Blade’s height at first, °', -60, 90], end: ['Blade’s height at the hit, °', -60, 90] }),
       ...(cut.leaps && !clocked && { high: ['Jump', 0, 15] }),

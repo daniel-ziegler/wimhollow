@@ -17,6 +17,7 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   bellwether: 'world=gear&show=bellwether',
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
+  house: 'show=house&quiet',
   'number-looks': 'show=numbers&foes=imp*4&still&space=1.5',
   boards: 'show=between',
   moves: 'wear=thorn_sword,leather_boots&show=moves',

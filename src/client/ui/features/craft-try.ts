@@ -5,6 +5,7 @@ import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
 import { isLoose, isRecipeId, itemInfo, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
 import { isPatch } from '../../../rules/patchwork';
 import { query } from '../../address';
+import { onTryFresh } from '../../fresh';
 import { FRESH_CRAFT, type FreshCraft, type Stage } from '../../fresh-craft';
 import { answered, askAbout, onAnswered } from '../answered';
 import { kept } from '../pane';
@@ -64,6 +65,8 @@ export function craftPage(app: App) {
     return both;
   }));
   marks.push(() => { hideSection('new', isNew.every(gone)); });
+  // The line at the top offers them too (ui/newer.ts).
+  onTryFresh(id => { (news.picks.children[isNew.findIndex(f => f.id === id)]?.firstElementChild as HTMLElement | undefined)?.click(); });
   marks.push(() => askAbout(about && { id: about.id, says: about.name })); onAnswered(mark);
 
   // ---- recipes ----

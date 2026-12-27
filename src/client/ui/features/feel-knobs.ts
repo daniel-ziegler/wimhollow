@@ -1,8 +1,10 @@
 // The left side of ?test=feel: whatever is selected, a slider for each number that its animations and effects read. They come from client/tune.ts, and those of an element from pack/look.ts.
 import { LOOK, ORIGINAL, type Element, type Paint } from '../../pack/look';
 import { ELEMENTS } from '../../../rules/features/build';
-import { ITEMS, type ItemId } from '../../../rules/items';
+import { itemInfo, ITEMS, type ItemId } from '../../../rules/items';
+import { keptHere } from '../pane';
 import { knobsOf, type Knob } from '../../tune';
+import { hitKnobs } from '../../view/features/hit-looks';
 import { picture } from '../pictures';
 
 /** All numbers of an element's look that do something in the game, in the order they are shown. */
@@ -41,9 +43,11 @@ export function readMoved(text: string | null) {
 /** changed: after each move. */
 export function feelKnobs(changed: () => void) {
   const element = document.createElement('div'); element.className = 'feel-knobs';
-  let items: readonly ItemId[] = [], shown: ItemId | null = null;
+  const before = keptHere.read<{ shown: ItemId | null; opened: [string, boolean][] }>('feel-knobs');
+  let items: readonly ItemId[] = [], shown: ItemId | null = before?.shown ?? null;
+  const remember = () => keptHere.write('feel-knobs', { shown, opened: [...opened] });
   /** Parts that somebody opened or closed. The first one is open otherwise. */
-  const opened = new Map<string, boolean>();
+  const opened = new Map<string, boolean>(before?.opened);
   const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
   function line(k: Knob, told: () => void) {
     const label = document.createElement('label'), head = document.createElement('span'), much = document.createElement('b'), input = document.createElement('input');
@@ -64,21 +68,22 @@ export function feelKnobs(changed: () => void) {
     return label;
   }
   function draw() {
-    const top = element.scrollTop, tabs = document.createElement('div'), title = document.createElement('strong'); tabs.className = 'picks';
-    for (const item of items) { const b = button(picture(item, false, true), () => { shown = item; draw(); }); b.className = 'pick'; b.title = ITEMS[item].name; b.setAttribute('aria-label', `Sliders of ${ITEMS[item].name}`); b.setAttribute('aria-pressed', String(item === shown)); tabs.append(b); }
+    const tabs = document.createElement('div'), title = document.createElement('strong'); tabs.className = 'picks';
+    for (const item of items) { const b = button(picture(item, false, true), () => { shown = item; remember(); draw(); }); b.className = 'pick'; b.title = ITEMS[item].name; b.setAttribute('aria-label', `Sliders of ${ITEMS[item].name}`); b.setAttribute('aria-pressed', String(item === shown)); tabs.append(b); }
     element.replaceChildren(tabs, title);
     if (!shown) return;
-    const all = allOf(shown), item = shown, reset = button('All as in the game', () => { for (const k of all) k.set(k.was); draw(); changed(); });
+    // How a hit looks is the same for all weapons, and stands in the address by itself.
+    const item = shown, all = [...allOf(shown), ...(itemInfo(shown).wear === 'weapon' ? hitKnobs().map(k => ({ ...k, item })) : [])], reset = button('All as in the game', () => { for (const k of all) k.set(k.was); draw(); changed(); });
     title.textContent = ITEMS[item].name;
     if (!all.length) { const none = document.createElement('p'); none.textContent = 'No sliders for this one yet.'; element.append(none); return; }
     const parts = [...new Set(all.map(k => k.part))], told = () => { reset.hidden = !all.some(isMoved); changed(); };
     for (const [i, part] of parts.entries()) {
       const fold = document.createElement('details'), name = document.createElement('summary'), key = `${item}~${part}`;
-      name.textContent = part; fold.open = opened.get(key) ?? i === 0; fold.addEventListener('toggle', () => { opened.set(key, fold.open); });
+      name.textContent = part; fold.open = opened.get(key) ?? i === 0; fold.addEventListener('toggle', () => { opened.set(key, fold.open); remember(); });
       fold.append(name, ...all.filter(k => k.part === part).map(k => line(k, told)));
       element.append(fold);
     }
-    reset.hidden = !all.some(isMoved); element.append(reset); element.scrollTop = top;
+    reset.hidden = !all.some(isMoved); element.append(reset);
   }
   return {
     element,
@@ -87,8 +92,10 @@ export function feelKnobs(changed: () => void) {
       const fresh = now.find(item => !items.includes(item));
       if (!fresh && now.length === items.length) return;
       shown = items.length && fresh ? fresh : shown && now.includes(shown) ? shown : now[0] ?? null;
-      items = now; draw();
+      items = now; remember(); draw();
     },
+    /** Other numbers are shown now. */
+    again: draw,
     /** The part of the hit that is happening is lit. */
     hit(move: number) { for (const fold of element.querySelectorAll('details')) fold.classList.toggle('now', fold.firstElementChild!.textContent === `Hit ${move + 1}`); },
   };

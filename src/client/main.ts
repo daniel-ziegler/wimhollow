@@ -1,4 +1,5 @@
 import './ui/unchanged';
+import './ui/sideways';
 import { APART, query, TRY } from './address';
 import { ADVENTURES, HOME, isLandName, isSharedWorld, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
