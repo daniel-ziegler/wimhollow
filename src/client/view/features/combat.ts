@@ -1024,10 +1024,8 @@ class CombatScene implements Scene {
       case 'bow': {
         const back = h.dir + Math.PI;
         if (h.does === 'pierce') {
-          if (h.n < 4) {
-            this.star(h.x - Math.sin(h.dir) * 0.2, 0.62, h.z - Math.cos(h.dir) * 0.2, 0.5, now, true);
-            this.marks.show({ id: 0, x: h.x, z: h.z, dir: h.dir, weapon: 'ramhorn_bow', by: h.by, move: 0, across: 0, hard: 1, element: elementsOf(this.game).edges.get(h.by), wide: 0.4, tall: 1.3, among: 1 }, FACING);
-          }
+          // What the arrow does to whom it met comes with the hit itself, see `struck`.
+          if (h.n < 4) this.star(h.x - Math.sin(h.dir) * 0.2, 0.62, h.z - Math.cos(h.dir) * 0.2, 0.5, now, true);
           bits.throw('dust', 2, h.x, h.z, h.dir, 0.35, 5, [CREAM]);
         } else if (h.does === 'stick') { bits.throw('dust', 3, h.x, h.z, back, 0.7, 1.8, DUST); bits.throw('petal', 1, h.x, h.z, back, 0.7, 2, FRESH); this.stir.arrow(h.by, h, h.dir, now); }
         else if (h.does === 'fan' || h.does === 'ray') {

@@ -7,10 +7,12 @@ import { BODIES, MAKINGS, MATERIALS, PIECES, POWERS, PLAIN, type Air, type Chang
 /** Pieces as they fly, with the colors that each of them picks from. */
 export interface Flying extends Piece { colors: readonly number[] }
 /** What a weapon breaks into, with what the element makes of it, see Change. */
-export interface Breaking extends Sort { embers: number; jumps: number; floats: number; blooms: boolean }
+export interface Broken extends Sort { embers: number; jumps: number; floats: number; blooms: boolean }
+/** The same, and what it is a piece of. */
+export interface Breaking extends Broken { of: Material }
 /** Some matter with an element in it: its colors, and what comes off an enemy (`pieces`) or a weapon (`sorts`). */
-export interface Changed { colors: Four; pieces: Flying[]; sorts: Breaking[]; /** How far it has become the element, from 0 to 1. */ tint: number; /** How much it shines by itself: above 0 is brighter than daylight, below is dark. */ bright: number }
-export interface Mix { making: Making; element: Element | null; /** The weapon's half and the enemy's. */ item: Changed; body: Changed; /** How long the element goes on in this enemy. 1 is as long as in an imp. */ stays: number; /** The air that a blow with it moves: its trail and the ring of a slam. */ air: Air }
+export interface Changed { colors: Four; pieces: Flying[]; sorts: Broken[]; /** How far it has become the element, from 0 to 1. */ tint: number; /** How much it shines by itself: above 0 is brighter than daylight, below is dark. */ bright: number }
+export interface Mix { making: Making; element: Element | null; /** The weapon's half and the enemy's. */ item: Changed & { sorts: Breaking[] }; body: Changed; /** How long the element goes on in this enemy. 1 is as long as in an imp. */ stays: number; /** The air that a blow with it moves: its trail and the ring of a slam. */ air: Air }
 
 /** Only for trying (the section "Mix anything" of ?test=feel): how much each part does, where 1 is the game's own, and what somebody put in place of the real material and element. */
 export const PARTS = { element: 1, material: 1, enemy: 1 };
@@ -51,10 +53,12 @@ function airOf(m: Stuff, e: Element | null): Air {
   const [, middle, , core] = fourOf(e), [l, s] = POWERS[e].air ?? [lerpColor(PLAIN[0], core, 0.6), middle]; return [lerpColor(light, l, PARTS.element), lerpColor(shade, s, PARTS.element)];
 }
 
+/** How much of a weapon's `hint` flies along, next to what it is made of. */
+const HINT = 0.25;
 const known = new Map<string, Mix>();
 /** Forget what was worked out, after a number has changed. */
 export const mixAgain = () => known.clear();
-export const makingOf = (weapon: WeaponName): Making => (swapped.material ? { ...MAKINGS[weapon], material: swapped.material } : MAKINGS[weapon]);
+export const makingOf = (weapon: WeaponName): Making => (swapped.material ? { way: MAKINGS[weapon].way, material: swapped.material, ...(MAKINGS[weapon].own && { own: MAKINGS[weapon].own }) } : MAKINGS[weapon]);
 /** What happens when this strikes that. element: what a pendant puts in, and otherwise it is the weapon's own. body: null for something that isn't an enemy, such as the air or the ground. */
 export function mixOf(weapon: WeaponName, element: Element | null | undefined, enemy: Foe | null): Mix {
   const making = makingOf(weapon), e = element ?? making.own ?? null, key = `${making.material} ${e} ${enemy} ${weapon}`, had = known.get(key);
@@ -62,6 +66,7 @@ export function mixOf(weapon: WeaponName, element: Element | null | undefined, e
   const body: Matter = enemy ? BODIES[enemy] : { ...MATERIALS.stone, gives: [] }, power = e ? POWERS[e] : null;
   const more = (all: Changed, much: number): Changed => ({ ...all, pieces: all.pieces.map(p => ({ ...p, many: p.many * much })), sorts: all.sorts.map(s => ({ ...s, part: s.part * much })) });
   const stays = power ? Math.max(0.25, 1 + TRAITS.reduce((sum, t) => sum + (power.stays[t] ?? 0) * (body[t] - BODIES.imp[t]), 0)) : 0;
-  const mix: Mix = { making, element: e, item: more(changed(MATERIALS[making.material], e), PARTS.material), body: more(changed(body, e), PARTS.enemy), stays, air: airOf(MATERIALS[making.material], e) };
+  const item = more(changed(MATERIALS[making.material], e), PARTS.material), from = (of: Material, much: number): Breaking[] => more(changed(MATERIALS[of], e), PARTS.material * much).sorts.map(s => ({ ...s, of }));
+  const mix: Mix = { making, element: e, item: { ...item, sorts: [...from(making.material, 1), ...(making.hint ? from(making.hint, HINT) : [])] }, body: more(changed(body, e), PARTS.enemy), stays, air: airOf(MATERIALS[making.material], e) };
   known.set(key, mix); return mix;
 }
