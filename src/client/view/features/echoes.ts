@@ -19,12 +19,12 @@ import { BlowSparks } from './blow-sparks';
 import { FACING, poseOf, soloOf, type Solo, type Stance } from './combat';
 import type { FeatureView, Scene } from './scene';
 
-const LIGHT = tuned('echo_shell', 'Ghosts: how they look', { solid: 0.74, edge: 0.8, own: 0.22, trail: 0.8, thin: 0.07 }, { solid: ['How solid they are', 0, 1], edge: ['How bright the edge is', 0, 1], own: ['Colors of your own clothes', 0, 1], trail: ['Trail of the weapon', 0, 1.5], thin: ['How much fainter with each one more', 0, 0.6] });
+const LIGHT = tuned('echo_shell', 'Ghosts: how they look', { solid: 0.84, edge: 0.8, own: 0.22, trail: 0.8, thin: 0.07 }, { solid: ['How solid they are', 0, 1], edge: ['How bright the edge is', 0, 1], own: ['Colors of your own clothes', 0, 1], trail: ['Trail of the weapon', 0, 1.5], thin: ['How much fainter with each one more', 0, 0.6] });
 const COUNT = tuned('echo_shell', 'Ghosts: how many and where', { most: 6, apart: 0.85, out: 2.4, holds: 110, fades: 300 }, { most: ['Most at once, for each person', 1, 12], apart: ['How far apart they stand', 0, 1.6], out: ['How far they step away from you', 0.3, 5], holds: ['How long they stay after the strike, ms', 0, 500], fades: ['Time to dissolve, ms', 40, 900] });
 knobsFor('echo_shell', 'Ghosts: when they strike', ECHO, { lead: ['Time until they strike, ms', 80, 600], gap: ['Time between two of them, ms', 0, 300], most: ['Longest wait, ms', 0, 1500], shows: ['For trying: ghosts for each strike', 1, 20] });
 
 /** Of no element: moonlight. */
-const PALE = { body: new THREE.Color('#7fb2ff'), light: new THREE.Color('#eef8ff'), sparks: ['#ffffff', '#dcebff', '#a9c9f5', '#86a8dc'].map(c => new THREE.Color(c)) };
+const PALE = { body: new THREE.Color('#78b4ff'), light: new THREE.Color('#eef8ff'), sparks: ['#ffffff', '#dcebff', '#a9c9f5', '#86a8dc'].map(c => new THREE.Color(c)) };
 /** Where they stand around whom they strike, one after the other, as turns of COUNT.apart. Never in line with you, where you would hide them. */
 const PLACES = [1, -1, 2, -2, 3, -3, 1.5, -1.5, 2.5, -2.5, 0.5, -0.5];
 /** An off-hand or a pendant is thrown with the free hand: drawn back, and out. */
@@ -43,7 +43,7 @@ const BEHIND = { transparent: true, stencilWrite: true, stencilRef: PERSON, sten
 const near = () => custom(VERTEX, /* glsl */`in vec3 vAt; ${SAME} void main() { if (left(vAt) < 0.) discard; o = vec4(0.); }`, { uParts: { value: null }, uGone: { value: 0 } }, { ...BEHIND, colorWrite: false, depthWrite: true });
 const light = () => custom(VERTEX, /* glsl */`in vec3 vColor, vNormal, vAt; uniform vec3 uBody, uLight, uEye; uniform float uShow, uSolid, uEdge, uOwn, uFlash; ${SAME}
 void main() { float rest = left(vAt); if (rest < 0.) discard; vec3 n = normalize(vNormal); float turned = 1. - abs(dot(n, uEye)), edge = smoothstep(.55, .85, turned), lit = smoothstep(-.03, .08, dot(n, uToSun));
-  float tone = dot(vColor, vec3(.3, .55, .15)); vec3 c = mix(uBody*mix(.62, 1., lit)*mix(.8, 1.15, smoothstep(.05, .6, tone)), mix(vColor, uBody, .25)*mix(.75, 1.1, lit), uOwn);
+  float tone = dot(vColor, vec3(.3, .55, .15)); vec3 c = mix(uBody*mix(.78, 1.08, lit)*mix(.86, 1.15, smoothstep(.05, .6, tone)), mix(vColor, uBody, .25)*mix(.75, 1.1, lit), uOwn);
   float flakes = (1. - smoothstep(0., .12, rest))*step(.001, uGone); edge = max(edge*uEdge, flakes); c = mix(mix(c, uLight, edge), uLight, uFlash);
   o = vec4(screen(c), uShow*max(mix(uSolid, 1., edge*.9), uFlash*.8)); }`,
   { uParts: { value: null }, uGone: { value: 0 }, uShow: { value: 0 }, uFlash: { value: 0 }, uSolid: { value: 0 }, uEdge: { value: 0 }, uOwn: { value: 0 }, uBody: { value: new THREE.Color() }, uLight: { value: new THREE.Color() }, uEye: { value: new THREE.Vector3(0, 0, 1) } }, { ...BEHIND, depthWrite: false, depthFunc: THREE.LessEqualDepth });
@@ -118,7 +118,9 @@ function live(game: Game): Scene {
     welcome() { ghosts.forEach(leave); ghosts = []; cuts = []; },
     news(heard) {
       const news = heard as EchoNews, at = performance.now() + news.wait, all = ghosts.filter(g => g.news.by === news.by), hits = at + news.lead;
-      if (all.length >= Math.round(COUNT.most)) {
+      // Those that throw take half of the places at most, so that there is room for those with the weapon.
+      const throwers = news.slot === 'weapon' ? 0 : all.filter(g => g.news.slot !== 'weapon').length;
+      if (all.length >= Math.round(COUNT.most) || throwers >= Math.ceil(COUNT.most / 2)) {
         const with_ = all.filter(g => !g.struck).at(-1);
         if (with_) with_.joins++;
         cuts.push({ at: hits - 40, news }); return;
