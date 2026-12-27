@@ -27,9 +27,9 @@ export class Beast {
     whole.add(...litPart(shape, this.flash).children);
     return whole;
   }
-  /** White for a moment when it is hit, or `hot` before it attacks. */
-  light(sinceHit: number, hot = 0) {
-    const white = clamp(1.6 - sinceHit * 11);
+  /** White for a moment when it is hit (whiteAt in reacts.ts), or `hot` before it attacks. */
+  light(much: number, hot = 0) {
+    const white = clamp(much);
     this.flash.color.set(white > hot ? COLORS.golds[3] : COLORS.corals[3]);
     this.flash.opacity = Math.max(white, hot); this.flash.visible = this.flash.opacity > 0.01;
   }

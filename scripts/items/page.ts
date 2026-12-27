@@ -9,7 +9,6 @@ import { POSES } from './poses';
 
 /** What has a picture in the bag's style although it is no item. */
 const OTHERS: Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }> = { 'lent-lantern': () => handLantern(true) };
-const shapeOf = (item: ItemId) => (OTHERS[item] ?? ITEM_SHAPES[item])();
 
 const SIZE = 256, BIG = 4, ROOM = 0.93;
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true, premultipliedAlpha: true });
@@ -20,7 +19,7 @@ chalk.fragmentShader = chalk.fragmentShader.replace(/void main\(\) \{[^]*$/, 'vo
 
 /** Pictures of an item that looks different at times, by the name of their file. */
 const MORE: Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }> = { 'pail-full': () => ({ solid: pail(1) }) };
-const shapeOf = (item: ItemId) => (MORE[item] ?? ITEM_SHAPES[item])();
+const shapeOf = (item: ItemId) => (OTHERS[item] ?? MORE[item] ?? ITEM_SHAPES[item])();
 
 /** `outlined`: only white lines, for a recipe that nobody has made yet. */
 function draw(item: ItemId, outlined: boolean): string {
