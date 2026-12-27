@@ -1,9 +1,10 @@
 // The left side of ?test=feel: whatever is selected, a slider for each number that its animations and effects read. They come from client/tune.ts, and those of an element from pack/look.ts.
 import { LOOK, ORIGINAL, type Element, type Paint } from '../../pack/look';
 import { ELEMENTS } from '../../../rules/features/build';
-import { ITEMS, type ItemId } from '../../../rules/items';
+import { itemInfo, ITEMS, type ItemId } from '../../../rules/items';
 import { keptHere } from '../pane';
 import { knobsOf, type Knob } from '../../tune';
+import { windKnobs } from '../../view/wind/looks';
 import { picture } from '../pictures';
 
 /** All numbers of an element's look that do something in the game, in the order they are shown. */
@@ -85,7 +86,8 @@ export function feelKnobs(changed: () => void) {
     for (const item of items) { const b = button(picture(item, false, true), () => { shown = item; remember(); draw(); }); b.className = 'pick'; b.title = ITEMS[item].name; b.setAttribute('aria-label', `Sliders of ${ITEMS[item].name}`); b.setAttribute('aria-pressed', String(item === shown)); tabs.append(b); }
     element.replaceChildren(tabs, title);
     if (!shown) return;
-    const all = allOf(shown);
+    // How the wind looks is the same for all weapons, and stands in the address by itself.
+    const all = [...allOf(shown), ...(itemInfo(shown).wear === 'weapon' ? windKnobs() : [])];
     title.textContent = ITEMS[shown].name;
     if (!all.length) { const none = document.createElement('p'); none.textContent = 'No sliders for this one yet.'; element.append(none); return; }
     element.append(...sliderGroups(all, shown, opened, remember, changed, draw));
@@ -99,6 +101,8 @@ export function feelKnobs(changed: () => void) {
       shown = items.length && fresh ? fresh : shown && now.includes(shown) ? shown : now[0] ?? null;
       items = now; remember(); draw();
     },
+    /** Other numbers are shown now. */
+    again: draw,
     /** The part of the hit that is happening is lit. */
     hit(move: number) { for (const fold of element.querySelectorAll('details')) fold.classList.toggle('now', fold.firstElementChild!.textContent === `Hit ${move + 1}`); },
   };

@@ -55,6 +55,8 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 0.7, wide: 0.45, text: 'Sweet and full of dew.', what: 'Plant' }, wild_bellsquash: { tall: 0.6, wide: 0.45, text: 'A fat squash.', what: 'Plant' },
   wild_moonmorel: { tall: 0.5, wide: 0.4, text: 'Mushrooms that shine at night.', what: 'Plant' }, wild_cloudberry: { tall: 0.5, wide: 0.4, text: 'Berries as soft as clouds.', what: 'Plant' },
   wild_starberry: { tall: 0.55, wide: 0.4, text: 'Sweet, with stars for seeds.', what: 'Plant' },
+  chopping_table: { tall: 0.75, wide: 0.9, text: 'Chop three star berries into a salad.' },
+  cooking_fire: { tall: 1.35, wide: 0.8, text: 'Put three things in the pot and see what comes out.' },
   wild_elderberry: { tall: 1.05, wide: 0.5, text: 'Some of the berries shine like little moons at night.', what: 'Plant' },
   wild_bell_oats: { tall: 0.95, wide: 0.45, text: 'Every grain is a tiny bell.', what: 'Plant' },
   wild_crook_barley: { tall: 0.9, wide: 0.45, text: 'Its ears curl over like a shepherd’s crook.', what: 'Plant' },

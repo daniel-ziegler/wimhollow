@@ -29,7 +29,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `moves.md` | How a person moves: swings, and the ways of moving on trial. Also to see any movement picture by picture |
 | `tuning.md` | The numbers of a weapon's swing or an effect. Also to give a new animation or effect sliders in `/?test=feel` |
 | `pictures.md` | Nothing: read it before you take a picture of the game or play through something |
-| `test-links.md` | Nothing: read it before you give someone a thing to try. All combat work goes on the one page `/?test=feel`, by a line in `client/fresh.ts` |
+| `test-links.md` | Nothing: read it before you give someone a thing to try. All combat work goes on the one page `/?test=feel`, by a line in `client/fresh.ts`, and all gathering and crafting on `/?test=craft`, by one in `client/fresh-craft.ts` |
 | `live-game.md` | Anything on `main` |
 
 New lines about one part go into its page, not here. If your branch is older than these pages and this file conflicts, move your lines to the page.
@@ -184,6 +184,8 @@ Each feature has its own files, already connected. Change only your own feature'
 | Mining, only in the world `gear`: rocks, pickaxes, rare finds | `mining.ts`, `mining-spots.ts`, `../mining.ts` | `mining.ts`, all of it in `client/mining/` | `mining.ts` |
 | Cutting wood, only in the world `gear`: any tree, axes, what falls out of them | `chopping.ts`, `../chopping.ts` | `chopping.ts`, all of it in `client/chopping/` | `chopping.ts` |
 | Farming, only in the world `gear`: planters, garden plots, the pail, crops and where they grow wild | `farming.ts`, `wild-crops.ts`, `../crops.ts` | `farming.ts`, `../planter.ts`, `../crops.ts` | `farming.ts` |
+| Cooking, only in worlds with gear: the fire with its pot, dishes, and the recipe book that everyone shares. Bosses and wild plants bring its pages (`findPage`) (`WORLD=gear SHOW=cooking AT=55.4,65.9 npm run try`) | `cooking.ts`, `../dishes.ts`, healing in `../food.ts` | `cooking.ts`, `../dishes.ts` | `cooking.ts` |
+| Chopping star berries at a table, on a beat. Better knives and the haunted table are only on the try page of cooking, because how people get them isn't decided | `slicing.ts` | `slicing.ts`, all of it in `client/view/slicing/` | `slicing.ts` |
 | Alpha 1.0, only in the world `gear`: off-hand and pendant buttons, the board, levels and shrines | `abilities.ts`, `build.ts`, `levels.ts`, `shrine-spots.ts` | `levels.ts` | `abilities.ts`, `levels.ts`, `ui/tip.ts` |
 
 The project's prototype plan says what each step does, and the task board says who is on it and what they agreed. Read your step's task and its notes first. What the steps hand to each other:

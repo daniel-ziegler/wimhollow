@@ -1,0 +1,8 @@
+/* Only what the page for combat (feel-try.css) doesn't have. */
+.feel-side .pick { position: relative; }
+#side .feel-side .pick[hidden] { display: none; }
+.feel-side .pick .has { position: absolute; right: .15rem; bottom: .05rem; width: auto; height: auto; font-size: .72rem; line-height: 1; color: #fff3c0; text-shadow: 0 0 3px #1d1830, 0 0 3px #1d1830, 0 0 3px #1d1830; }
+.feel-side .needs ul { list-style: none; margin: 0 0 .4rem; padding: 0; display: grid; gap: .15rem; }
+.feel-side .needs li { display: grid; grid-template-columns: 1.5rem 1fr auto; align-items: center; gap: .4rem; font-size: .85rem; }
+.feel-side .needs img { width: 1.5rem; height: 1.5rem; }
+.feel-side .needs b { font-variant-numeric: tabular-nums; }

@@ -42,3 +42,11 @@ Read this before you draw or restyle anything that a player sees: creatures, the
 - Whatever takes long to make and is first needed while people play goes into `ahead(...)` (`client/view/ahead.ts`). The loading screen waits for all of it. A scene with `early: true` has its shaders prepared there too.
 - What moves on the screen changes only `transform`, `translate` and `opacity`, so that it goes on while the page is busy.
 - Its picture, `loading.webp`, was taken in the game at night, without people.
+
+## The wind of blades and slams
+
+The air that a weapon moves is in `client/view/wind/`: `looks.ts` has the looks and every number of them, `paint.ts` the paints, `wind.ts` the trails and rings. The game still has `today` (`Slash` and `wave` in `combat.ts`, `send('ring', …)` in `tiers.ts`) until Tobias has picked one in `/?test=feel`. A new weapon gets all of them by itself:
+
+- **Trail:** it comes from the way of the blade in `waysOf`. A stab calls `airOf(game).stab(…)`.
+- **Ring:** call `airOf(game).ring({ x, z, far, at, ends, tint })`, where `far` is how far the blow really reaches at the moment `ends`. One ring for each blow.
+- **Elements:** a burning blade has a trail of its own flames (`view/features/elements.ts`) and no wind. A ring takes the element's color from `TINT_OF`.

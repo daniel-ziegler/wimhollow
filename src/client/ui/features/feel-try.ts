@@ -26,6 +26,7 @@ import type { App } from './screen';
 import { clearView, section } from '../sides';
 import { onQuickGear } from '../quick-gear';
 import { HIT_LOOKS, hitKnobs, hitLook, type HitLook } from '../../view/features/hit-looks';
+import { readWind, wind, WIND_NAMES, windText, type WindLook } from '../../view/wind/looks';
 import { describeSetup } from '../setup';
 
 const BETWEEN: Record<JointId, string> = { finish: 'Combo → off-hand', answer: 'Off-hand → combo', dash: 'Dash → combo', away: 'Combo → dash' };
@@ -62,6 +63,9 @@ function readHit(text: string | null) {
   for (const one of moved) { const [key, ...rest] = one.split('.'), value = Number(rest.join('.')), knob = hitKnobs().find(k => k.key === key); if (knob && rest.length && Number.isFinite(value)) knob.set(Math.min(knob.max, Math.max(knob.min, value))); }
 }
 
+/** The look of the wind that this page begins with. The game itself still has `today`. */
+const WIND: WindLook = 'brush', WINDS = Object.keys(WIND_NAMES) as WindLook[];
+
 export function feelPage(app: App) {
   const fight = fightOf(app.game);
   /** What is being tried of what is new. */
@@ -70,7 +74,7 @@ export function feelPage(app: App) {
   const touch = matchMedia('(pointer: coarse)').matches, press = touch ? 'Press the round off-hand button' : 'Right click';
   /** Within a sentence it begins with a small letter. */
   const plain = (text: string) => text.replace(/(, |: |then )?PRESS/g, (_, before = '') => before + (before ? press.replace(/^./, c => c.toLowerCase()) : press)).replace(/old left click/g, touch ? 'old Swing' : 'old left click');
-  readLooks(query.get('look')); readMoved(query.get('tune')); readHit(query.get('hit')); readReacts(query.get('foe'));
+  readLooks(query.get('look')); readMoved(query.get('tune')); readHit(query.get('hit')); readWind(query.get('wind'), WIND); readReacts(query.get('foe'));
   document.body.classList.add('trying-feel');
 
   const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
@@ -135,6 +139,12 @@ export function feelPage(app: App) {
   fights.append(row('',
     pressed(button('Fight back', () => meet({ ...crowd, still: false })), () => !crowd.still), pressed(button('Stand still', () => meet({ ...crowd, still: true })), () => crowd.still),
     button('Clear all', () => { befriend(0); meet({ kinds: [], still: crowd.still, apart: false, boss: false }); })).part);
+  // One click changes both. Below, each can have a look of its own.
+  const blow = (next: Partial<typeof wind>) => { Object.assign(wind, next); knobs.again(); mark(); remember(); };
+  const winds = [row('', ...WINDS.map(l => pressed(button(WIND_NAMES[l], () => blow({ trail: l, ring: l })), () => wind.trail === l && wind.ring === l))),
+    ...(['trail', 'ring'] as const).map(what => row(what === 'trail' ? 'Only the trail' : 'Only the ring', ...WINDS.map(l => pressed(button(WIND_NAMES[l], () => blow({ [what]: l })), () => wind[what] === l))))];
+  winds[0]!.head.remove();
+  const mixed = document.createElement('details'), mixing = document.createElement('summary'); mixing.textContent = 'Mix trail and ring'; mixed.append(mixing, winds[1]!.part, winds[2]!.part); mixed.open = wind.trail !== wind.ring;
   gear.append(row('Ready to try', ...READY.map(r => pressed(button(r.name, () => { joint = JOINT_IDS.find(j => r.feel.joints[j]) ?? joint; wear(r.feel); }), () => textOf(r.feel) === textOf(feel)))).part);
   const picks = <K extends 'weapon' | 'offhand' | 'pendant' | 'boots'>(key: K, title: string, all: readonly Feel[K][]) => {
     const { part, head } = row(title, ...all.map(item => {
@@ -187,9 +197,9 @@ export function feelPage(app: App) {
   const how = document.createElement('p'); marks.push(() => { const text = HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
   picks('offhand', 'Off-hand', CHOICES.offhand); picks('pendant', 'Pendant on your weapon', CHOICES.pendant); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'cut' ? '' : `&hit=${hitText()}`}${reactText() ? `&foe=${reactText()}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'cut' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${reactText() ? `&foe=${reactText()}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0;
-  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), reacts: reactText() || 'as in the game' }));
+  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), reacts: reactText() || 'as in the game' }));
   const remember = () => { clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
   const knobs = feelKnobs(remember), reacts = reactKnobs(remember);
   marks.push(() => reacts.meets(crowd.kinds));
@@ -201,6 +211,7 @@ export function feelPage(app: App) {
   patched.append(open);
   copy.className = 'copy';
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(knobs.element, copy) });
+  section({ id: 'wind', name: 'Wind of swings and slams', side: 'right', element: inside(winds[0]!.part, mixed) });
   section({ id: 'fight', name: 'Enemies', side: 'right', element: fights });
   section({ id: 'reacts', name: 'Enemy settings', side: 'right', element: reacts.element });
   section({ id: 'gear', name: 'Gear', side: 'right', element: gear });

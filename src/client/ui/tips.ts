@@ -17,6 +17,7 @@ import { STORM } from '../../rules/features/storm-staff';
 import { FEATHERS, TOLL } from '../../rules/features/tiers';
 import { SPIN, spinning } from '../../rules/features/twirl';
 import type { ItemId } from '../../rules/items';
+import { DISH_IDS, dishSays, type DishId } from '../../rules/dishes';
 import { PAIL, WATER } from '../../rules/crops';
 import { IMP_KINDS, type ImpKind } from '../../rules/features/kinds';
 import { TRAIL } from '../../rules/features/boots';
@@ -75,7 +76,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   ladybird: 'A small bonus for two pieces, with no penalty.', shy_snail: 'Patchworks with empty pockets.', queen_bee: 'Using long cooldowns more often.', firefly: 'Using your gear in turns.', balm_leaf: 'Healing without a healing weapon.',
   acorn_rattle: 'Tanks. Turned over, for healers and fighters whom enemies should leave alone.', bluebell: 'Tanks and anyone who fights close to friends.', beehive: 'Patchworks with several bugs.', sun_button: 'Making everything that one piece of gear does stronger, with no penalty.', sunflower: 'Several strong patches close together.', hot_coal: 'Several pieces of gear close together.',
   cloth_heart: 'Surviving more hits.', quilted_heart: 'Surviving more hits.', gem_heart: 'Surviving more hits.',
-  planter: 'Growing a single plant.', garden_plot: 'Growing a lot with less watering.', pail: 'Faster harvests.', pick_stone: 'Your first pickaxe.', pick_amber: 'Faster mining.', pick_silver: 'The fastest mining, and rare gems.', axe_stone: 'Your first axe.', axe_amber: 'Purple wood.', axe_silver: 'Birch wood from the Birch Grove.',
+  planter: 'Growing a single plant.', garden_plot: 'Growing a lot with less watering.', cooking_fire: 'Turning crops into food that heals more.', chopping_table: 'Star berry salads, without a fire.', pail: 'Faster harvests.', pick_stone: 'Your first pickaxe.', pick_amber: 'Faster mining.', pick_silver: 'The fastest mining, and rare gems.', axe_stone: 'Your first axe.', axe_amber: 'Purple wood.', axe_silver: 'Birch wood from the Birch Grove.',
   workbench: 'You need it for almost every recipe.', storage_chest: 'Making room in your bag.', builders_wand: 'Building a base.',
 };
 
@@ -92,7 +93,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   bellringer: { does: ['Combo of 3 slow blows: a wide swing from each side, then one far ahead.', `The last blow sends out a ring that reaches ${TOLL.far} tiles and Stuns for ${seconds(TOLL.stuns)}. It deals ${percent(TOLL.part)} of its damage to enemies the blow missed, and a moment later ${percent(TOLL.echo)} to all.`] },
   ramhorn_bow: { does: ['Combo of 3: one arrow, two side by side, then one that flies further and goes through every enemy.', 'You walk at less than half your pace while you shoot.'] },
   cloud_staff: { does: ['Combo of 2: a wave of light, then a larger one. Each goes through everyone in its way, heals friends and damages enemies.', `The larger one also raises your friends’ damage. A wave that hits an enemy heals you for ${WAVES_OF_LIGHT[0].back}, the larger one for ${WAVES_OF_LIGHT[1].back}.`] },
-  edelweiss_spear: { does: ['Takes both hands. Combo of 4 stabs. The third reaches further, and the last is the strongest.', `Right click: hold to charge for up to ${seconds(RUSH.held[1])}, then let go to dash ahead with 3 stabs for ${stabsOf(3).map(m => moveIn('edelweiss_spear', m).damage).join(', ')} damage. Let go early for a shorter dash with 1 or 2. They hit everyone you run past. Cooldown ${seconds(RUSH.wait)}.`, `The outer ${percent(1 - WEAPONS.edelweiss_spear.tip.from)} of its range deals ${percent(WEAPONS.edelweiss_spear.tip.harder - 1)} more damage.`] },
+  edelweiss_spear: { does: ['Takes both hands. Combo of 4 stabs. The third reaches further, and the last is the strongest.', `Right click: hold to charge for up to ${seconds(RUSH.held[1])}, then let go to dash into an enemy and stab 3 times for ${stabsOf(3).map(m => moveIn('edelweiss_spear', m).damage).join(', ')} damage. The dash ends with the first stab. Let go early for a shorter dash with 1 or 2. Cooldown ${seconds(RUSH.wait)}.`, `The outer ${percent(1 - WEAPONS.edelweiss_spear.tip.from)} of its range deals ${percent(WEAPONS.edelweiss_spear.tip.harder - 1)} more damage.`] },
   storm_staff: { does: [`Takes both hands. Combo of 5: a slice, a slash forward, two hits all around you from a spin overhead, and a big turn that hits all around you. Lightning jumps from the fourth to ${STORM.leaps[3]!.most} enemies for ${STORM.leaps[3]!.damage} damage, and from the fifth to ${STORM.leaps[4]!.most} for ${STORM.leaps[4]!.damage}.`, `Right click: a bolt for ${STORM.quick} damage. Held for up to ${seconds(STORM.full)}, it deals up to ${STORM.damage[1]} and jumps to up to ${STORM.jumps} more enemies for ${percent(STORM.part)}. Cooldown ${seconds(STORM.wait)}.`] },
   // Off-hand
   acorn_shield: { does: ['Right click raises and lowers it. Raising it Taunts.', `Raised less than ${seconds(GUARD.clean)} before a hit, it makes a Perfect Block.`] },
@@ -102,7 +103,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   leather_boots: { does: ['A dash.'] },
   clover_boots: { does: ['A dash.', `Rare finds in rocks and trees are ${ROCK_FINDS.rare.lucky} times as likely.`] },
   // Pendants. What they do to other pieces stands here, and never on those pieces.
-  fire_pendant: { does: ['Throws a ball of fire.', `An attached main hand Burns enemies for ${percent(FIRE.part)} more damage. The last hit of its Combo deals ${FIRE.third} more and sends fire along the ground.`, hurts()] },
+  fire_pendant: { does: ['Throws a ball of fire.', `An attached main hand Burns enemies for ${percent(FIRE.part)} more damage. The last hit of its Combo deals ${FIRE.third} more.`, hurts()] },
   lightning_pendant: { does: ['Throws lightning that jumps on to more enemies.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its Combo deals ${LIGHTNING.bolt} more and Stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
   life_pendant: { does: ['Heals the friend you point at, or whoever in range has the least health left. That may be you.', `An attached main hand has Life Steal: ${percent(LIFE.steal.part)} of its damage.`, `Attached boots deal ${TRAIL.damage} damage.`] },
   // Connectors
@@ -149,6 +150,8 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // The garden
   planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
   garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
+  cooking_fire: { is: 'For cooking', does: ['Put three crops in the pot. Some mixes make a dish.', 'Everyone shares one recipe book.'] },
+  chopping_table: { is: 'For cooking', does: ['Chop three star berries into a salad. An even beat makes it better.'] },
   homeward_button: { is: 'From Ondalo', does: ['Take it in hand and press it. It takes you home to the waterfall in a blink, from anywhere.', 'It never wears out.'] },
   deeper_backpack: { is: 'From Ondalo', does: ['Nine more spaces in your bag, for as long as you have it.'] },
   canoe: { is: 'For the river', does: ['Put it on the river in the Boulder Brook and get in. It takes you down to the sea.'] },
@@ -158,6 +161,8 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   moonmorel_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
   cloudberry_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
   starberry_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
+  ...Object.fromEntries(DISH_IDS.map(id => [id, { is: 'Dish', does: [dishSays(id)] } satisfies TipText])) as unknown as Record<DishId, TipText>,
+  fine_star_salad: { is: 'Dish', does: [foodSays('fine_star_salad')] },
   dewberry: from('Grows wild in the forest, and in planters.'), bellsquash: from('Grows wild beside the forest’s paths, and in planters.'),
   moonmorel: from('Grows wild in the Mushroom Hollow, and in planters.'), cloudberry: from('Grows wild on the mountain, and in planters.'),
   starberry: { is: 'Food', does: [foodSays('starberry'), 'Grows wild in the forest, and in planters.'] },

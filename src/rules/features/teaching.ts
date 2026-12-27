@@ -102,6 +102,8 @@ export const teaching: Feature = {
   },
   joined: handOut,
   step(adventure) {
+    // A test link says itself which recipes people know.
+    if (adventure.land.map.empty) return;
     if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); teachSolved(adventure); }
     if (!caughtUp.has(adventure)) catchUp(adventure);
     if (!sews(adventure) && [...adventure.players.values()].some(p => adventure.bag(p).needle)) startSewing(adventure);

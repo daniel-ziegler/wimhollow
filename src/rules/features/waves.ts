@@ -318,7 +318,7 @@ export const waves: Feature = {
     const attack = attacks.get(adventure);
     if (!attack) {
       // Once beaten, they stay away.
-      if (adventure.recall(DEFENDED)) return;
+      if (adventure.recall(DEFENDED) || adventure.land.map.calm) return;
       if (adventure.now < Number(adventure.recall(PEACE) ?? 0)) return;
       const middle = target(adventure);
       if (middle) begin(adventure, middle);
