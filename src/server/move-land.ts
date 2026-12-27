@@ -49,14 +49,16 @@ function moveHollow({ wild: was }: WorldMap, map: WorldMap, shared: ReadonlySet<
 /**
  * Nothing that people made is lost. What they built stays where it is, or goes ashore in one piece where the land now ends before it, and new trees, bushes and rocks in its way are taken away.
  * Loose things that would end up in water or inside something solid go to the nearest free spot.
+ * Returns the new land if it had to be made, because making it a second time takes seconds in which nobody gets an answer.
  */
-export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save, adventure?: AdventureSave) {
+export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save, adventure?: AdventureSave): WorldMap | undefined {
   const from = wild.land;
   if (from === to) return;
   if (!mayFollow(from, to)) { console.error(`This world stays on ${from}: nothing says that ${to} may follow it (mayFollow in move-land.ts)`); return; }
   try {
+    const map = LANDS[to]();
     db.together(() => {
-      const before = LANDS[from](), map = LANDS[to](), objects = save.objects(), were = new Map(before.scenery.map(s => [s.id, s]));
+      const before = LANDS[from](), objects = save.objects(), were = new Map(before.scenery.map(s => [s.id, s]));
       // Numbers that still mean the same tree, bush or rock.
       const shared = new Set(map.scenery.filter(({ id, x, z }) => { const was = were.get(id); return was?.x === x && was.z === z; }).map(s => s.id)), hollowMoved = moveHollow(before, map, shared, wild, adventure);
       // Glowcaps grow again in all of it, also in a part that is new.
@@ -76,9 +78,11 @@ export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save,
         if (!thingInfo(thing.kind).grid && old.isFree(thing.x, thing.z) && !land.isFree(thing.x, thing.z)) adventure!.thing({ ...thing, ...land.nearestFree(thing.x, thing.z) });
       wild.moveTo(to);
     });
+    return map;
   } catch (error) {
     // Better the old land than no world at all.
     wild.land = from;
     console.error(`Couldn't move this world from ${from} to ${to}`, error);
+    return;
   }
 }

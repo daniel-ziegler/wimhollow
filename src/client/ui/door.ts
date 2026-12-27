@@ -1,15 +1,20 @@
 import { MAX_NAME_LENGTH } from '../../rules/config';
 import { cleanName } from '../../rules/protocol';
 import { liftPicture } from '../still';
-import { enter, status, type DoorState } from '../connection';
+import { enter, status, trouble, type DoorState } from '../connection';
+import { noAnswer } from '../drops';
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const NOTES: Partial<Record<DoorState, string>> = {
   'not-set-up': 'This world isn’t open yet. It needs a family code first, which is set in Cloudflare.',
   'wrong-code': 'That isn’t the family code. Check it and try again.',
   wait: 'Too many tries. Wait a minute, then try again.',
-  unreachable: 'The world can’t be reached right now. Check your connection and try again.',
+  starting: 'The world is restarting. You’ll walk in by yourself as soon as it’s back.',
+  unreachable: 'There’s no connection right now. It keeps trying by itself.',
 };
+
+/** How long the door waits without a word, and how long between two tries, in milliseconds. */
+const QUIET_MS = 2500, AGAIN_MS = 1500;
 
 /** Reads the code from a join link (?code=...), and takes it out of the address so it isn't left on show. */
 function takeCodeFromAddress(): string {
@@ -27,6 +32,8 @@ export class Door {
   private readonly code = get<HTMLInputElement>('code');
   private readonly button = get('enter').querySelector('button')!;
   private needsCode = false;
+  /** The front door has said that this browser has a pass. */
+  private inside = false;
   /** While it asks the server something, and whether the world is loaded. Only then can you walk in. */
   private asking = false;
   private loaded = false;
@@ -49,13 +56,14 @@ export class Door {
   async open(note = '') {
     get('door').hidden = false;
     this.say(note);
-    this.ask(this.linkCode !== '');
-    let state = await status();
+    this.ask(true);
+    let state = await this.patiently(status, 'The world is restarting. One moment…');
     if (this.linkCode && state === 'outside') {
-      state = await enter(this.linkCode);
+      state = await this.patiently(() => enter(this.linkCode), 'The world is restarting. One moment…');
       if (state === 'wrong-code') { this.code.value = ''; note = 'The code in that link doesn’t work. Ask for a new link, or type the family code.'; }
     }
     this.linkCode = '';
+    this.inside = state === 'inside';
     this.ask(false);
     this.askCode(state === 'outside' || state === 'wrong-code' || state === 'wait');
     this.say(note || (NOTES[state] ?? ''));
@@ -65,6 +73,19 @@ export class Door {
     if (returning && state === 'inside') { void this.submit(); return; }
     liftPicture();
     this.focus();
+  }
+
+  /** Asks until there is an answer. Several updates an hour restart the world, and nobody should have to press again because of one. */
+  private async patiently(question: () => Promise<DoorState>, restarting = NOTES.starting!): Promise<DoorState> {
+    const quiet = window.setTimeout(() => this.say(restarting), QUIET_MS);
+    for (let tries = 0; ; tries++) {
+      const state = await question();
+      clearTimeout(quiet);
+      if (state !== 'starting' && state !== 'unreachable') { this.say(''); return state; }
+      if (!tries) noAnswer(trouble);
+      this.say(state === 'starting' ? restarting : NOTES.unreachable!);
+      await new Promise(done => setTimeout(done, AGAIN_MS));
+    }
   }
 
   private ask(asking: boolean) { this.asking = asking; this.button.disabled = asking || !this.loaded; }
@@ -78,7 +99,8 @@ export class Door {
     if (!name) { this.say(`Use up to ${MAX_NAME_LENGTH} letters or numbers for your name.`); return; }
     this.ask(true);
     this.say('');
-    const state = this.needsCode ? await enter(this.code.value) : await status();
+    // With a pass there is nothing to ask first: the connection waits for a world that is starting, and says so if the pass no longer works.
+    const state = this.needsCode ? await this.patiently(() => enter(this.code.value)) : this.inside ? 'inside' : await this.patiently(status);
     this.ask(false);
     if (state === 'inside') {
       this.code.value = '';
