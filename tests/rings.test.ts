@@ -53,17 +53,42 @@ it('has nothing tall in front of any puzzle, also after a restart', () => {
   w.again();
   expect(w.land.felled).toEqual(felled);
   for (const puzzle of puzzleGround(w.adventure)) if (puzzle.middle.x > 0) expect(inFrontOf(w.adventure, puzzle), `at ${puzzle.middle.x}, ${puzzle.middle.z}`).toEqual([]);
-  // Trees are part of the hedge around the start. Without them people could walk out before the first puzzle.
+}, 60_000);
+
+/** Every spot that people can walk to from the start, no farther than this from it. */
+function walkable(w: ReturnType<typeof world>, reach: number) {
   const step = 0.25, seen = new Set<string>(), next: [number, number][] = [[59 / step, 71 / step]], start = byId(LESSON);
   let farthest = 0;
-  while (next.length && farthest < 60) {
-    const [i, j] = next.pop()!, key = `${i},${j}`, x = i * step, z = j * step;
-    if (seen.has(key) || !w.land.isFree(x, z, 0.28)) continue;
-    seen.add(key); farthest = Math.max(farthest, Math.hypot(x - start.x, z - start.z));
+  while (next.length) {
+    const [i, j] = next.pop()!, key = `${i},${j}`, x = i * step, z = j * step, far = Math.hypot(x - start.x, z - start.z);
+    if (seen.has(key) || far > reach || !w.land.isFree(x, z, 0.28)) continue;
+    seen.add(key); farthest = Math.max(farthest, far);
     next.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
   }
-  expect(seen.size).toBeGreaterThan(1000);
-  expect(farthest).toBeLessThan(40);
+  return { farthest, has: ({ x, z }: { x: number; z: number }) => seen.has(`${Math.round(x / step)},${Math.round(z / step)}`) };
+}
+it('lets people leave the start right away, and keeps the roses around the gardens outside', () => {
+  const w = world(), rows = GARDENS.map(g => byId(g.id));
+  const isRight = () => { const at = walkable(w, 70); expect(at.farthest).toBeGreaterThan(65); expect(rows.map(at.has)).toEqual([false, false, false]); };
+  w.join();
+  isRight();
+  // Someone who walked out and comes back later is still there.
+  const ada = () => [...w.adventure.players.values()][0]!;
+  w.adventure.moveTo(ada(), 96, 100);
+  const { x, z } = ada();
+  w.adventure.joined(ada());
+  expect(ada()).toMatchObject({ x, z });
+  // A world that was saved with roses all around the start loses them, and one where they were open stays open.
+  for (const open of [false, true]) {
+    for (let i = 0; i < 6; i++) w.adventure.add('bramble', 50 + i, 91, { gate: '', shape: 0, turn: 0, ...(open && { open }) });
+    if (open) { w.adventure.remember(GUIDE_NOTE, 'done'); for (const b of w.adventure.thingsOf('bramble')) w.adventure.change(b, { open: true }); }
+    w.adventure.remember('puzzle:brambles', 102);
+    w.again();
+    expect(w.adventure.thingsOf('bramble').filter(b => b.z === 91)).toEqual([]);
+    if (!open) isRight();
+  }
+  expect(w.adventure.thingsOf('bramble').every(t => t.state.open)).toBe(true);
+  expect(rows.map(walkable(w, 70).has)).toEqual([true, true, true]);
 }, 60_000);
 
 it('opens the first trail with one puzzle, once Wim is awake, and then the three outside one after the other', () => {
