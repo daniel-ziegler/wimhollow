@@ -46,8 +46,9 @@
 #bag .search { flex: 1 1 6.5rem; display: flex; align-items: center; gap: .35rem; max-width: 13rem; margin-left: auto; padding: 0 .6rem; height: 2rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--deep); color: var(--t3); }
 #bag .search:focus-within { border-color: var(--button-top); }
 #bag .search svg { flex: none; width: 1rem; }
-#bag .search input { flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--paper); font: 800 .92rem/1 Nunito, ui-rounded, system-ui, sans-serif; user-select: text; -webkit-user-select: text; }
+#bag .search input { flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; outline: 0; background: none; appearance: none; -webkit-appearance: none; color: var(--paper); font: 800 .92rem/1 Nunito, ui-rounded, system-ui, sans-serif; user-select: text; -webkit-user-select: text; }
 #bag .search input::placeholder { color: var(--t3); opacity: .8; }
+#bag .search input::-webkit-search-cancel-button { display: none; }
 #bag .sorts { display: flex; align-items: center; }
 #hud #bag .sorts button { height: 2rem; padding: 0 .65rem; border: 2px solid var(--ink); border-left-width: 0; background: var(--t1); font: 600 .88rem/1 Fredoka, sans-serif; }
 #hud #bag .sorts button:first-of-type { border-left-width: 2px; border-radius: 1rem 0 0 1rem; }
