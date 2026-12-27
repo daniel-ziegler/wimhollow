@@ -18,7 +18,9 @@ export function tryFarm(adventure: Adventure, player: Player) {
   adventure.add('planter', x + 1.5, z - 1.5, { crop: crop(3), stage: 2, until, wet: now + WATER.lasts, days: 1 });
   adventure.add('planter', x + 2.5, z - 1.5, { crop: 'starberry', stage: RIPE });
   adventure.add('planter', x + 2.5, z + 0.5);
-  adventure.give(player, { pail: 1, starberry: 5, planter: 1, garden_plot: 1, ...Object.fromEntries(CROP_IDS.map(id => [CROPS[id].seed, 4])) });
+  // With the first thing in it raiders come, because the plants count too.
+  adventure.add('storage_chest', x + 0.5, z + 0.5);
+  adventure.give(player, { thorn_sword: 1, pail: 1, starberry: 5, planter: 1, garden_plot: 1, ...Object.fromEntries(CROP_IDS.map(id => [CROPS[id].seed, 4])) });
   farming.joined!(adventure, player);
   // A little hurt, so that a star berry shows what it does.
   hurtPlayer(adventure, player, 60, 0, 0);

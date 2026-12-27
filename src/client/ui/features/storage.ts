@@ -1,10 +1,11 @@
 // What is in a storage chest, next to what is in your bag. A plain panel, made to be restyled with the bag.
 // And the number over a pile that lies on the ground.
 import './storage.css';
-import { RAID_AT } from '../../../rules/features/waves';
+import type { Thing } from '../../../rules/things';
+import { RAID_AT, raidCount } from '../../../rules/features/waves';
 import { raid } from '../../raid';
 import type { StorageNews } from '../../../rules/features/storage';
-import { contents, stored } from '../../../rules/features/storage';
+import { contents } from '../../../rules/features/storage';
 import { USE_REACH } from '../../../rules/config';
 import { ITEMS, listItems, roomFor, SPACES, spacesUsed, type Items } from '../../../rules/items';
 import type { StartScreen } from './screen';
@@ -27,6 +28,8 @@ export const storage: StartScreen = app => {
   panel.id = 'storage'; panel.hidden = true; panel.setAttribute('aria-label', 'Storage chest');
   document.getElementById('hud')!.append(panel);
   let open: number | null = null;
+  /** What a chest has for raiders, plants in planters nearby included. */
+  const drawn = (at: Thing) => raidCount(app.game.land.things.values(), at);
 
   const button = (text: string, label: string, act: () => void) => {
     const b = document.createElement('button');
@@ -38,7 +41,7 @@ export const storage: StartScreen = app => {
   const list = (title: string, empty: string, items: Items, way: 'put' | 'take', word: string) => {
     const box = document.createElement('div'), all = listItems(items);
     box.append(text('h3', title), ...(all.length ? all.map(([id, count]) => {
-      const row = document.createElement('p'), { name } = ITEMS[id], calls = (some: number) => way === 'put' && raid.watching && stored(chest()!) + some >= RAID_AT, move = (some: number) => app.ask('storage', { chest: open, [way]: id, count: some });
+      const row = document.createElement('p'), { name } = ITEMS[id], calls = (some: number) => way === 'put' && raid.watching && drawn(chest()!) + some >= RAID_AT, move = (some: number) => app.ask('storage', { chest: open, [way]: id, count: some });
       const one = button(`${word} 1`, `${word} 1 ${name}`, () => move(1)), every = button('All', `${word} all ${name}`, () => move(count));
       if (way === 'take') one.disabled = every.disabled = roomFor(app.game.bag, id, app.game.bar) <= 0;
       for (const [b, some] of [[one, 1], [every, count]] as const) if (calls(some)) { b.classList.add('calls'); b.setAttribute('aria-label', `${b.getAttribute('aria-label')}, which brings the raid`); }
@@ -57,7 +60,7 @@ export const storage: StartScreen = app => {
     const warning = document.createElement('div');
     warning.className = 'warning'; warning.hidden = !raid.watching;
     const bag = list(`In your bag: ${spacesUsed(app.game.bag, app.game.bar)} of ${SPACES} spaces full`, 'Your bag is empty.', app.game.bag, 'put', 'Put');
-    warning.append(meter(stored(at)), text('p', `With ${RAID_AT} things in it, a chest brings raiders.${bag.querySelector('.calls') ? ' A red button does that now.' : ''}`));
+    warning.append(meter(drawn(at)), text('p', `With ${RAID_AT} things in it, a chest brings raiders. Plants in planters nearby count too.${bag.querySelector('.calls') ? ' A red button does that now.' : ''}`));
     panel.replaceChildren(top, warning, list('In the chest', 'Nothing yet.', contents(at), 'take', 'Take'), bag);
     panel.hidden = false;
   };
@@ -69,12 +72,12 @@ export const storage: StartScreen = app => {
     const { x, z } = app.game.position, far = (t: { x: number; z: number }) => Math.hypot(t.x - x, t.z - z);
     let near = null, least = SIGN_FROM;
     if (raid.watching && open === null) for (const t of app.game.land.things.values()) if (t.kind === 'storage_chest' && far(t) < least) { near = t; least = far(t); }
-    const now = near ? `${near.id} ${stored(near)}` : '';
+    const now = near ? `${near.id} ${drawn(near)}` : '';
     // Above the button that opens it.
     sign.classList.toggle('over', least < USE_REACH);
     if (now === signed) return;
     signed = now;
-    if (near) sign.replaceChildren(meter(stored(near)));
+    if (near) sign.replaceChildren(meter(drawn(near)));
     app.pin(sign, near && { x: near.x, y: 1.25, z: near.z });
   }
   const numbers = new Map<number, HTMLElement>();

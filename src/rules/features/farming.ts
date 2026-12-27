@@ -102,6 +102,12 @@ export function takeBack(adventure: Adventure, player: Player, planter: Thing) {
   adventure.give(player, got);
 }
 
+/** A raider bit into a plant: it goes back one stage and grows on from there. Its seed is safe, so nobody has to plant it again. */
+export function biteCrop(adventure: Adventure, planter: Thing) {
+  const crop = cropOf(planter), stage = Number(planter.state.stage);
+  if (crop && stage > 0) adventure.change(planter, { stage: stage - 1, until: grownAt(adventure.now, CROPS[crop].grows / RIPE, wetOf(planter)) });
+}
+
 // ---- water ----
 const pailNote = (adventure: Adventure, player: Player) => `farming:water:${adventure.key(player)}`;
 const waterOf = (adventure: Adventure, player: Player) => Number(adventure.recall(pailNote(adventure, player)) ?? 0);

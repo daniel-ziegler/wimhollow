@@ -1,14 +1,16 @@
-// A storage chest with RAID_AT things in it brings imps a minute later, until they are beaten once. They come in three waves, for
-// that chest and the workbench, plants and buildings around it. After a defeat they come back when a chest is that full again.
+// A storage chest with RAID_AT things in it brings imps a minute later, until they are beaten once. Each plant in a planter near the
+// chest counts as one thing more. They come in three waves, for that chest and the workbench, plants and buildings around it. After a
+// defeat they come back when a chest is that full again.
 // They chop plants back, which grow again, and carry off what is in the chests. Beat a thief and it drops what it took.
 //
 // For the key (chest.ts): `adventure.recall(DEFENDED)` is `{ x, z }`, where the last imp fell, once all waves are beaten.
 // It is saved, so look at it in `step` and nothing is missed over a restart.
 //
-// For building.ts and plants.ts: this file decides when an imp breaks something, and removes it or calls chopPlant. What
+// For building.ts and plants.ts: this file decides when an imp breaks something, and removes it or calls chopPlant or biteCrop. What
 // imps come for is the list STUFF in waves-paths.ts. Damage isn't saved and is forgotten after each wave.
 import type { Adventure, Note } from '../adventure';
 import { STEP_MS } from '../config';
+import { cropOf } from '../crops';
 import { isItemId, ITEMS, listItems, type ItemId } from '../items';
 import { solidRadius, type Thing } from '../things';
 import { removeImp, spawnFoe } from './combat';
@@ -16,6 +18,7 @@ import type { Feature } from './feature';
 import { isIntro } from './guide-steps';
 import type { Imp, ImpOrders } from './imps';
 import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from './kinds';
+import { biteCrop } from './farming';
 import { chopPlant } from './plants';
 import { contents, drop, putIn, stored, takeOut } from './storage';
 import { BASE, hitsLeft, Paths, straight, stuffAround, type Spot } from './waves-paths';
@@ -24,6 +27,8 @@ import { round } from '../numbers';
 export const DEFENDED = 'waves:defended';
 /** How many things in one chest bring the raid, whatever they are. Few, so that a first chest soon matters. The browser shows how close each chest is. */
 export const RAID_AT = 5;
+/** What a chest has for raiders: the things in it, and what grows in planters around it. */
+export const raidCount = (things: Iterable<Thing>, chest: Thing) => { let count = stored(chest); for (const t of things) if (cropOf(t) && Math.hypot(t.x - chest.x, t.z - chest.z) <= BASE) count++; return count; };
 /** Where the raid comes to, while it is on, so that a restart doesn't end it. */
 const COMING = 'waves:coming';
 /** No raid begins before this, for some peace after a defeat. */
@@ -163,7 +168,7 @@ function arrive(adventure: Adventure, attack: Attack) {
  */
 function target(adventure: Adventure): Thing | null {
   if (isIntro(adventure)) return null;
-  const chest = adventure.thingsOf('storage_chest').find(c => stored(c) >= RAID_AT), was = adventure.recall(COMING) as unknown as Spot | null | undefined;
+  const chest = adventure.thingsOf('storage_chest').find(c => stored(c) > 0 && raidCount(adventure.things.values(), c) >= RAID_AT), was = adventure.recall(COMING) as unknown as Spot | null | undefined;
   if (!was) return chest ?? null;
   const far = (t: Thing) => Math.hypot(t.x - was.x, t.z - was.z);
   const chests = adventure.thingsOf('storage_chest').some(c => stored(c) > 0 && far(c) <= BASE);
@@ -225,11 +230,12 @@ function bitten(adventure: Adventure, attack: Attack, imp: Imp) {
   const raider = attack.raiders.get(imp), breaks = raider?.breaks;
   // Someone may have removed it a moment ago.
   if (attacks.get(adventure) !== attack || !raider || !breaks || !adventure.things.has(breaks.id)) return;
-  const leaf = breaks.kind === 'gem_plant', most = hitsLeft(breaks);
+  const leaf = breaks.kind === 'gem_plant' || breaks.kind === 'planter', most = hitsLeft(breaks);
   // Another imp was quicker, or someone emptied the chest.
   if (!most) { look(adventure, attack); return; }
   let broke = false;
-  if (leaf) chopPlant(adventure, breaks);
+  if (breaks.kind === 'planter') biteCrop(adventure, breaks);
+  else if (leaf) chopPlant(adventure, breaks);
   else if (breaks.kind === 'storage_chest') steal(adventure, attack, imp, raider, breaks);
   else {
     const hits = (attack.damage.get(breaks.id) ?? 0) + 1;

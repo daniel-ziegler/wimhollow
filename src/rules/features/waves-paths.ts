@@ -1,5 +1,6 @@
 // The way to the nearest plant, chest or building from everywhere around the base, like water running downhill.
 import { PLAYER_RADIUS } from '../config';
+import { cropOf } from '../crops';
 import type { Land } from '../land';
 import { tileAt } from '../map';
 import { OBJECTS } from '../objects';
@@ -22,6 +23,8 @@ const hits = (n: number) => () => n;
  */
 export const STUFF: { readonly [K in ThingKind]?: { hits(thing: Thing): number; after: number } } = {
   gem_plant: { hits: t => Number(t.state.stage) || 0, after: 40 },
+  // The plant in it, and never the planter itself.
+  planter: { hits: t => (cropOf(t) ? Number(t.state.stage) || 0 : 0), after: 40 },
   storage_chest: { hits: t => listItems(contents(t)).length, after: 0 },
   workbench: { hits: hits(18), after: 40 },
   wall: { hits: hits(4), after: 80 },
