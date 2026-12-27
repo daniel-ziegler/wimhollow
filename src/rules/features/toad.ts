@@ -10,6 +10,7 @@ import { wornBy } from './gear';
 import { finish } from './ending';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, weaponOf, type Foe } from './combat';
 import { grudgesOf, TOAD_ID, type Mind } from './grudges';
+import { findPage } from './cooking';
 import type { Feature } from './feature';
 import { gainXp, XP } from './levels';
 import { crowdAt as countAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
@@ -519,6 +520,7 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
     tell(adventure, { t: 'out' });
     if (b.home) adventure.remember(BACK, adventure.now + TOAD.home.returns * 60_000);
     tell(adventure, { t: 'beaten', x: round(b.x), z: round(b.z), by: [...b.hitBy] });
+    if (adventure.gear) findPage(adventure, 'wartlock');
     // Everyone who hit it gets their own prize, and once they have them all, gems.
     for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) {
       const prize = prizeFor(adventure, p);

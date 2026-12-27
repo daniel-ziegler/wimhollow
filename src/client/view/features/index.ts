@@ -11,6 +11,9 @@ import { canoe } from './canoe';
 import { chest } from './chest';
 import { combat } from './combat';
 import { crags } from './crags';
+import { chopping } from './chopping';
+import { slicing } from './slicing';
+import { cooking } from './cooking';
 import { crafting } from './crafting';
 import { crow } from './crow';
 import { dash } from './dash';
@@ -28,7 +31,6 @@ import { hogs } from './hogs';
 import { hollow } from './hollow';
 import { honey } from './honey';
 import { levels } from './levels';
-import { chopping } from './chopping';
 import { mining } from './mining';
 import { mist } from './mist';
 import { placing } from './placing';
@@ -51,8 +53,8 @@ import { guide } from './companion';
 import { wim } from './wim';
 
 /** In this order. Combat sets how people stand, so whatever else holds them comes after it. Mining and the canoe come last, because whoever mines holds a pickaxe and not their weapon. */
-export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, placing, combat, farming, between, revive, dash, crafting, building, storage, waves, honey, hogs, hollow, regions, ruin, mist, bag, toad, bosses, fireball, elements, bellstilt, crags, ending, goals, wim, guide, folk, food, guard, healing, levels, testing, buckle, bow, greatsword, tiers, offhands, trader, mining, chopping, canoe };
+export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, placing, combat, farming, cooking, slicing, between, revive, dash, crafting, building, storage, waves, honey, hogs, hollow, regions, ruin, mist, bag, toad, bosses, fireball, elements, bellstilt, crags, ending, goals, wim, guide, folk, food, guard, healing, levels, testing, buckle, bow, greatsword, tiers, offhands, trader, mining, chopping, canoe };
 /** TypeScript complains here if a kind in rules/things.ts has no shape. */
 export const THING_SHAPES: Record<ThingKind, ThingShape> = {
-  ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...farming.shapes, ...canoe.shapes, ...trader.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...ruin.shapes, ...regions.shapes, ...testing.shapes, ...wim.shapes, ...levels.shapes, ...mining.shapes, ...chopping.shapes,
+  ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...farming.shapes, ...cooking.shapes, ...slicing.shapes, ...canoe.shapes, ...trader.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...ruin.shapes, ...regions.shapes, ...testing.shapes, ...wim.shapes, ...levels.shapes, ...mining.shapes, ...chopping.shapes,
 };

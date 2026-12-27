@@ -17,6 +17,7 @@ import { STORM } from '../../rules/features/storm-staff';
 import { FEATHERS, TOLL } from '../../rules/features/tiers';
 import { SPIN, spinning } from '../../rules/features/twirl';
 import type { ItemId } from '../../rules/items';
+import { DISH_IDS, dishSays, type DishId } from '../../rules/dishes';
 import { PAIL, WATER } from '../../rules/crops';
 import { IMP_KINDS, type ImpKind } from '../../rules/features/kinds';
 import { TRAIL } from '../../rules/features/boots';
@@ -75,7 +76,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   ladybird: 'A small bonus for two pieces, with no penalty.', shy_snail: 'Patchworks with empty pockets.', queen_bee: 'Using long cooldowns more often.', firefly: 'Using your gear in turns.', balm_leaf: 'Healing without a healing weapon.',
   acorn_rattle: 'Tanks. Turned over, for healers and fighters whom enemies should leave alone.', bluebell: 'Tanks and anyone who fights close to friends.', beehive: 'Patchworks with several bugs.', sun_button: 'Making everything that one piece of gear does stronger, with no penalty.', sunflower: 'Several strong patches close together.', hot_coal: 'Several pieces of gear close together.',
   cloth_heart: 'Surviving more hits.', quilted_heart: 'Surviving more hits.', gem_heart: 'Surviving more hits.',
-  planter: 'Growing a single plant.', garden_plot: 'Growing a lot with less watering.', pail: 'Faster harvests.', pick_stone: 'Your first pickaxe.', pick_amber: 'Faster mining.', pick_silver: 'The fastest mining, and rare gems.', axe_stone: 'Your first axe.', axe_amber: 'Purple wood.', axe_silver: 'Birch wood from the Birch Grove.',
+  planter: 'Growing a single plant.', garden_plot: 'Growing a lot with less watering.', cooking_fire: 'Turning crops into food that heals more.', chopping_table: 'Star berry salads, without a fire.', pail: 'Faster harvests.', pick_stone: 'Your first pickaxe.', pick_amber: 'Faster mining.', pick_silver: 'The fastest mining, and rare gems.', axe_stone: 'Your first axe.', axe_amber: 'Purple wood.', axe_silver: 'Birch wood from the Birch Grove.',
   workbench: 'You need it for almost every recipe.', storage_chest: 'Making room in your bag.', builders_wand: 'Building a base.',
 };
 
@@ -149,6 +150,8 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // The garden
   planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
   garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
+  cooking_fire: { is: 'For cooking', does: ['Put three crops in the pot. Some mixes make a dish.', 'Everyone shares one recipe book.'] },
+  chopping_table: { is: 'For cooking', does: ['Chop three star berries into a salad. An even beat makes it better.'] },
   homeward_button: { is: 'From Ondalo', does: ['Take it in hand and press it. It takes you home to the waterfall in a blink, from anywhere.', 'It never wears out.'] },
   deeper_backpack: { is: 'From Ondalo', does: ['Nine more spaces in your bag, for as long as you have it.'] },
   canoe: { is: 'For the river', does: ['Put it on the river in the Boulder Brook and get in. It takes you down to the sea.'] },
@@ -158,6 +161,8 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   moonmorel_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
   cloudberry_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
   starberry_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
+  ...Object.fromEntries(DISH_IDS.map(id => [id, { is: 'Dish', does: [dishSays(id)] } satisfies TipText])) as unknown as Record<DishId, TipText>,
+  fine_star_salad: { is: 'Dish', does: [foodSays('fine_star_salad')] },
   dewberry: from('Grows wild in the forest, and in planters.'), bellsquash: from('Grows wild beside the forest’s paths, and in planters.'),
   moonmorel: from('Grows wild in the Mushroom Hollow, and in planters.'), cloudberry: from('Grows wild on the mountain, and in planters.'),
   starberry: { is: 'Food', does: [foodSays('starberry'), 'Grows wild in the forest, and in planters.'] },

@@ -12,6 +12,9 @@ import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
 import { tryBoard } from '../rules/features/board-try';
 import { tryItems } from '../rules/features/items-try';
+import { isPageFrom } from '../rules/dishes';
+import { findPage } from '../rules/features/cooking';
+import { tryCooking } from '../rules/features/cooking-try';
 import { tryFarm } from '../rules/features/farm-try';
 import { tryChopping } from '../rules/features/chopping-try';
 import { tryMining } from '../rules/features/mining-try';
@@ -129,6 +132,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=board')) tryBoard(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=items')) tryItems(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=farm')) tryFarm(this.adventure, this.you);
+    if (this.adventure && TRY.includes('show=cooking')) tryCooking(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=mining')) tryMining(this.adventure, this.you, TRY.includes('show=mining-epic') ? 'epic' : TRY.includes('show=mining-rare') ? 'rare' : null);
     if (this.adventure && TRY.includes('show=chopping')) tryChopping(this.adventure, this.you, (['uncommon', 'rare', 'superb', 'epic'] as const).find(r => TRY.includes(`show=chopping-${r}`)) ?? null, TRY.includes('show=chopping-'));
     if (this.adventure && TRY.includes('show=sparkles')) {
@@ -209,6 +213,7 @@ export class Alone {
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.meet === 'string' && Object.hasOwn(FEEL_FOES, m.ask.meet)) this.situation?.meet(FEEL_FOES[m.ask.meet as FeelFoes], m.ask.meet === 'still' || m.ask.meet === 'apart', m.ask.meet === 'wartlock', m.ask.meet === 'apart' ? 1.9 : 1);
         else if (OFFHANDS && m.t === 'ask' && m.feature === 'testing' && 'offhands' in m.ask) { const trial = trialOf(m.ask.offhands); if (this.adventure && trial) tryOffhand(this.adventure, you, trial); }
         else if (TRY.includes('show=gardens') && m.t === 'ask' && m.feature === 'testing' && isMoreGarden(m.ask.garden)) { if (this.adventure) tryGarden(this.adventure, you, m.ask.garden); }
+        else if (TRY.includes('show=cooking') && m.t === 'ask' && m.feature === 'testing' && isPageFrom(m.ask.page)) { if (this.adventure) findPage(this.adventure, m.ask.page); }
         else if (m.t === 'ask' && m.feature === 'testing' && m.ask.raid === true) { if (this.adventure) tryRaid(this.adventure, you); }
         else this.adventure?.receive(you, m);
         break;

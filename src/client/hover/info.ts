@@ -55,6 +55,8 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 0.7, wide: 0.45, text: 'Sweet and full of dew.', what: 'Plant' }, wild_bellsquash: { tall: 0.6, wide: 0.45, text: 'A fat squash.', what: 'Plant' },
   wild_moonmorel: { tall: 0.5, wide: 0.4, text: 'Mushrooms that shine at night.', what: 'Plant' }, wild_cloudberry: { tall: 0.5, wide: 0.4, text: 'Berries as soft as clouds.', what: 'Plant' },
   wild_starberry: { tall: 0.55, wide: 0.4, text: 'Sweet, with stars for seeds.', what: 'Plant' },
+  chopping_table: { tall: 0.75, wide: 0.9, text: 'Chop three star berries into a salad.' },
+  cooking_fire: { tall: 1.35, wide: 0.8, text: 'Put three things in the pot and see what comes out.' },
 };
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 

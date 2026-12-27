@@ -32,12 +32,14 @@ const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number) => (
   gem_seed: ({ land, gear }, x, z) => { const planter = emptyPlanterAt(land, x, z); return planter ? { x: planter.x, z: planter.z } : gear || whyNotPlant(land, x, z) ? null : { x, z }; },
   ...Object.fromEntries(IN_PLANTERS.map(seed => [seed, ({ land }: Game, x: number, z: number) => emptyPlanterAt(land, x, z)])),
   workbench: (game, x, z) => benchSpot(game.land, peopleIn(game), x, z),
+  cooking_fire: (game, x, z) => benchSpot(game.land, peopleIn(game), x, z, 'cooking_fire'),
+  chopping_table: (game, x, z) => benchSpot(game.land, peopleIn(game), x, z, 'chopping_table'),
   storage_chest: (game, x, z) => chestSpot(game.land, peopleIn(game), x, z),
   planter: (game, x, z) => planterSpot(game.land, peopleIn(game), x, z),
   garden_plot: (game, x, z) => plotSpot(game.land, peopleIn(game), x, z),
 };
 /** How far in front of you it goes when no mouse points anywhere, in tiles. */
-const AHEAD: { readonly [I in ItemId]?: number } = { gem_seed: 1.15, workbench: 1.5, storage_chest: 1.4, planter: 1.3, garden_plot: 1.9, canoe: 1.9 };
+const AHEAD: { readonly [I in ItemId]?: number } = { gem_seed: 1.15, workbench: 1.5, storage_chest: 1.4, planter: 1.3, garden_plot: 1.9, cooking_fire: 1.5, chopping_table: 1.9, canoe: 1.9 };
 /** Which ways to try then, from where you look, in radians. */
 const ASIDE = [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI];
 /** A little less than the reach, so that you can still take a step before the server hears of it. */

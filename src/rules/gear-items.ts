@@ -4,6 +4,23 @@ import type { ItemInfo } from './items';
 
 /** All weapons of the first tier but the Bloom Staff, which Tobias wants as it is, are made of thistle and named after it, and all of the second of this metal, so that people see at once how good one is. This is its name as players read it. Its colors are in client/view/gear/dawnsilver.ts. */
 export const METAL = 'Silver';
+/** What people cook. What goes in each is in dishes.ts. */
+export const DISH_ITEMS = {
+  star_salad: { name: 'Star Berry Salad', group: 'plants' },
+  dewberry_compote: { name: 'Warm Dewberry Bowl', group: 'plants' },
+  cloudberry_crumble: { name: 'Cloudberry Crumble', group: 'plants' },
+  roasted_squash: { name: 'Roasted Squash Platter', group: 'plants' },
+  morel_skewers: { name: 'Moonmorel Skewers', group: 'plants' },
+  glowcap_broth: { name: 'Glowcap Broth', group: 'plants' },
+  meadow_tart: { name: 'Meadow Tart', group: 'plants' },
+  three_berry_pie: { name: 'Three-Berry Pie', group: 'plants' },
+  stuffed_squash: { name: 'Stuffed Bellsquash', group: 'plants' },
+  lantern_soup: { name: 'Lantern Soup', group: 'plants' },
+  wartlock_stew: { name: 'Wartlock Stew', group: 'plants' },
+  silk_soup: { name: 'Silk Swirl Soup', group: 'plants' },
+  cloud_pudding: { name: 'Bellwether Pudding', group: 'plants' },
+} as const satisfies Record<string, ItemInfo>;
+
 /** Never rename an id, because saved bags hold it. */
 export const GEAR_ITEMS = {
   // Main hand, off-hand, boots and pendants. The Thistle Sword, Leather Boots and Fire Pendant are in items.ts.
@@ -72,6 +89,8 @@ export const GEAR_ITEMS = {
   // For the garden, see features/farming.ts.
   planter: { name: 'Planter', group: 'tools', use: 'Place' },
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },
+  cooking_fire: { name: 'Cooking Fire', group: 'tools', use: 'Place' },
+  chopping_table: { name: 'Chopping Table', group: 'tools', use: 'Place' },
   pail: { name: 'Pail', group: 'tools' },
   /** For the river, see features/canoe.ts. */
   canoe: { name: 'Canoe', group: 'tools', use: 'Place' },
@@ -89,6 +108,10 @@ export const GEAR_ITEMS = {
   cloudberry: { name: 'Cloudberry', group: 'plants' },
   /** People can eat it, see food.ts. */
   starberry: { name: 'Star berry', group: 'plants' },
+  // What people cook, see dishes.ts.
+  ...DISH_ITEMS,
+  /** A star berry salad that somebody chopped well. */
+  fine_star_salad: { name: 'Fine Star Berry Salad', group: 'plants' },
   // What people find, and what enemies drop.
   reed: { name: 'Reed', group: 'plants' },
   moon_moss: { name: 'Moon moss', group: 'plants' },
@@ -138,6 +161,8 @@ export const GEAR_RECIPES = {
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
+  cooking_fire: { makes: 'cooking_fire', needs: { branch: 6, stone: 5 } },
+  chopping_table: { makes: 'chopping_table', needs: { branch: 6, stone: 2 } },
   canoe: { makes: 'canoe', needs: { birch_wood: 10, reed: 6, beeswax: 3 } },
   pick_stone: { makes: 'pick_stone', needs: { branch: 3, stone: 4 } },
   pick_amber: { makes: 'pick_amber', needs: { pick_stone: 1, birch_wood: 2, amber: 6, bark_curl: 1 } },
