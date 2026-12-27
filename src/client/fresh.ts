@@ -25,7 +25,7 @@ export const FRESH: readonly Fresh[] = [
   { id: 'spear', name: 'Two-handed spear', line: 'PRESS and hold to charge a dash with up to three stabs. Let go early for a shorter one.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
   { id: 'wand', name: 'Silver Wand', line: 'Hold left click for both waves. They hurt enemies and heal friends.', feel: 'cloud_staff,silver_knives,-,leather_boots', fight: 'imps', ally: 'hurt' },
   { id: 'numbers', name: 'Damage numbers', line: 'Orange for fire, blue for lightning, green for life. Change the pendant to see each.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots', fight: 'still' },
-  { id: 'knives', name: 'Throwing knives', line: 'PRESS to throw a knife. It sticks in the enemy until the enemy dies.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'imps' },
+  { id: 'knives', name: 'Throwing knives', line: 'PRESS to throw a knife. It sticks in the enemy, and comes back after 8 seconds or when the enemy dies.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'imps' },
   { id: 'offhands', name: 'Off-hands', line: 'PRESS to use your off-hand.', feel: 'moonsliver,acorn_shield,-,leather_boots', fight: 'imps', old: true },
   { id: 'wartlock', name: 'The Wartlock', line: 'Fight the boss with any gear.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'wartlock', old: true },
   { id: 'patchwork', name: 'Patchwork', line: 'Sew it yourself. Your gear and all patches are in the bag.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle', fight: 'still', sews: true, old: true },
