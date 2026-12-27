@@ -34,19 +34,23 @@ const matter = (name: string, colors: Four, gives: Matter['gives'], traits: Part
 /** What a weapon's material breaks into. Each is drawn in its own way in view/features/hit-looks.ts. part: of all pieces, from 0 to 1. long and wide in tiles, fast in tiles a second, life in seconds. */
 export type Shred = 'needle' | 'spine' | 'fluff' | 'dot' | 'chip' | 'shard';
 export interface Sort { shape: Shred; part: number; long: number; wide: number; fast: number; falls: number; drag: number; life: number }
-export interface Stuff extends Matter { sorts: readonly Sort[]; /** Thorns, hairs or fibres stand off it. Without them it is smooth and breaks along straight lines. */ rough: boolean }
-const stuff = (name: string, colors: Four, rough: boolean, sorts: readonly Sort[], traits: Partial<Traits>): Stuff => ({ ...matter(name, colors, [], traits), rough, sorts });
+export interface Stuff extends Matter { sorts: readonly Sort[]; /** Thorns, hairs or fibres stand off it. Without them it is smooth and breaks along straight lines. */ rough: boolean; /** The air that it moves, if that isn't what the rule in mix.ts makes of its colors. */ air?: Air }
+/** The lit side of moved air and its shaded side. */
+export type Air = readonly [light: number, shade: number];
+/** Air that nothing colors. */
+export const PLAIN: Air = [0xfffbe6, 0xaedbcf];
+const stuff = (name: string, colors: Four, rough: boolean, sorts: readonly Sort[], traits: Partial<Traits>, air?: Air): Stuff => ({ ...matter(name, colors, [], traits), rough, sorts, ...(air && { air }) });
 /** What weapons are made of. */
 export const MATERIALS = {
   /** Cold and clean: fine bright splinters with a facet that catches the light as they turn. The colors are those of gear/dawnsilver.ts, a little deeper in the shade so that they show on grass. */
-  silver: stuff('Silver', [0x4a5878, 0xa3b1c8, 0xd9e3ee, 0xfafdff], false, [{ shape: 'needle', part: 1, long: 0.2, wide: 0.045, fast: 7.5, falls: 9, drag: 3.4, life: 0.42 }], { hard: 0.9, shines: 1, glows: 1, leads: 1 }),
+  silver: stuff('Silver', [0x4a5878, 0xa3b1c8, 0xd9e3ee, 0xfafdff], false, [{ shape: 'needle', part: 1, long: 0.2, wide: 0.045, fast: 7.5, falls: 9, drag: 3.4, life: 0.42 }], { hard: 0.9, shines: 1, glows: 1, leads: 1 }, [0xfbfdff, 0xaecbe6]),
   /** Green spines that shoot out straight, and purple down that hangs in the air after them. */
-  thistle: stuff('Thistle', [0x2f5a3c, 0x5f9a4e, 0xb583d6, 0xf0d3f5], true, [{ shape: 'spine', part: 0.55, long: 0.15, wide: 0.036, fast: 7, falls: 10, drag: 3.6, life: 0.4 }, { shape: 'fluff', part: 0.45, long: 0.13, wide: 0.13, fast: 4.4, falls: 0.8, drag: 4.6, life: 0.8 }], { hard: 0.25, burns: 1, leads: 0.35, lives: 1, wet: 0.15 }),
+  thistle: stuff('Thistle', [0x2f5a3c, 0x5f9a4e, 0xb583d6, 0xf0d3f5], true, [{ shape: 'spine', part: 0.55, long: 0.15, wide: 0.036, fast: 7, falls: 10, drag: 3.6, life: 0.4 }, { shape: 'fluff', part: 0.45, long: 0.13, wide: 0.13, fast: 4.4, falls: 0.8, drag: 4.6, life: 0.8 }], { hard: 0.25, burns: 1, leads: 0.35, lives: 1, wet: 0.15 }, PLAIN),
   wood: stuff('Wood', [0x5f3943, 0x8a5240, 0xb0714a, 0xf0c890], true, [{ shape: 'chip', part: 1, long: 0.14, wide: 0.045, fast: 6, falls: 13, drag: 2, life: 0.5 }], { hard: 0.45, burns: 0.9, leads: 0.1, lives: 0.7 }),
   stone: stuff('Stone', [0x5a547a, 0x7d748f, 0xc9bda6, 0xf4ead0], false, [{ shape: 'shard', part: 0.6, long: 0.09, wide: 0.07, fast: 5.6, falls: 15, drag: 1.4, life: 0.5 }, { shape: 'dot', part: 0.4, long: 0.07, wide: 0.07, fast: 3, falls: 0.5, drag: 5, life: 0.45 }], { hard: 1, shines: 0.1, glows: 0.35 }),
   amber: stuff('Amber', [0xb8743c, 0xf2b63d, 0xffdf86, 0xfff3c0], false, [{ shape: 'shard', part: 1, long: 0.12, wide: 0.065, fast: 6.5, falls: 11, drag: 2.2, life: 0.5 }], { hard: 0.7, shines: 0.7, glows: 0.5, burns: 0.5, leads: 0.6 }),
   /** Bare hands: only a little dust. */
-  skin: stuff('Bare hands', [0xb99a78, 0xe6d9ba, 0xf6ecd4, 0xfffaf0], true, [{ shape: 'dot', part: 0.6, long: 0.05, wide: 0.05, fast: 3.4, falls: 1, drag: 5, life: 0.35 }], { burns: 0.6, leads: 0.2, lives: 0.3 }),
+  skin: stuff('Bare hands', [0xb99a78, 0xe6d9ba, 0xf6ecd4, 0xfffaf0], true, [{ shape: 'dot', part: 0.6, long: 0.05, wide: 0.05, fast: 3.4, falls: 1, drag: 5, life: 0.35 }], { burns: 0.6, leads: 0.2, lives: 0.3 }, PLAIN),
 } as const satisfies Record<string, Stuff>;
 export type Material = keyof typeof MATERIALS;
 export const MATERIAL_IDS = Object.keys(MATERIALS) as Material[];
@@ -73,23 +77,27 @@ export const BODIES: Readonly<Record<Foe, Matter>> = {
 /** What an element does to pieces of something. tint: how far their colors become its own, 1 is all the way. bright: how much more it shines, or less. The rest changes the numbers of a Piece: those with `x` multiply, the others are added. */
 export interface Change { tint?: number; bright?: number; xMany?: number; xSize?: number; xLong?: number; xFast?: number; xLife?: number; xFalls?: number; falls?: number; drag?: number; sways?: number; up?: number; /** How many embers they leave behind, how often it jumps from one to the next, how far they float up in place of falling, and whether spines become leaves, all from 0 to 1. */ embers?: number; jumps?: number; floats?: number; blooms?: number }
 /** always: what it does to anything. on: what it does to whatever has a trait, and as much as it has of it.
- * stays: how long it goes on in an enemy that has the trait, compared with an imp. */
-export interface Power { name: string; always: Change; on: { readonly [T in Trait]?: Change }; stays: { readonly [T in Trait]?: number } }
+ * stays: how long it goes on in an enemy that has the trait, compared with an imp.
+ * air: the air that a blade or a slam moves with it, if the rule in mix.ts isn't enough.
+ * after: what goes on in the enemy after a blow, for so long in an imp. Fire and life have none, because the rules of the game say when something burns or heals. */
+export interface Power { name: string; always: Change; on: { readonly [T in Trait]?: Change }; stays: { readonly [T in Trait]?: number }; air?: Air; after?: After }
+/** zap: a shock over its body. grows: it stands up where the blow landed. clings: it stays on the enemy. opens: rings of light. carries: what is light sails on, the way of the blow. */
+export interface After { how: 'zap' | 'grows' | 'clings' | 'opens' | 'carries'; ms: number; size: number }
 /** Their colors are in pack/look.ts, with everything else about how they are drawn. */
 export const POWERS: Readonly<Record<Element, Power>> = {
   // Metal glows, plants fly up as embers, and what is wet only steams.
-  fire: { name: 'Fire', always: { tint: 0.25, bright: 0.2, embers: 0.35 }, on: { glows: { tint: 0.65, bright: 0.35, xLife: 1.25 }, burns: { tint: 0.6, bright: 0.2, xMany: 1.1, xLife: 1.25, xSize: 0.95, xFalls: 0.5, falls: -1.5, sways: 0.3, up: 0.8, embers: 0.5 }, wet: { tint: -0.35, xLife: 0.75, embers: -0.4 } }, stays: { burns: 0.6, wet: -0.5 } },
+  fire: { name: 'Fire', always: { tint: 0.25, bright: 0.2, embers: 0.35 }, on: { glows: { tint: 0.65, bright: 0.35, xLife: 1.25 }, burns: { tint: 0.6, bright: 0.2, xMany: 1.1, xLife: 1.25, xSize: 0.95, xFalls: 0.5, falls: -1.5, sways: 0.3, up: 0.8, embers: 0.5 }, wet: { tint: -0.35, xLife: 0.75, embers: -0.4 } }, stays: { burns: 0.6, wet: -0.5 }, air: [0xffeab8, 0xf5925a] },
   // Short, quick and bright, and it jumps along whatever leads it.
-  lightning: { name: 'Lightning', always: { tint: 0.2, bright: 0.3 }, on: { leads: { tint: 0.65, bright: 0.45, xFast: 1.12, xLife: 0.9, xLong: 1.15, jumps: 1 }, wet: { tint: 0.2, xMany: 1.2, jumps: 0.2 } }, stays: { leads: 0.5, wet: 0.4 } },
+  lightning: { name: 'Lightning', always: { tint: 0.2, bright: 0.3 }, on: { leads: { tint: 0.65, bright: 0.45, xFast: 1.12, xLife: 0.9, xLong: 1.15, jumps: 1 }, wet: { tint: 0.2, xMany: 1.2, jumps: 0.2 } }, stays: { leads: 0.5, wet: 0.4 }, air: [0xf2fbff, 0x7fbdf0], after: { how: 'zap', ms: 200, size: 0.8 } },
   // Everything breaks into splinters of ice, most of all what is wet.
-  frost: { name: 'Frost', always: { tint: 0.5, bright: 0.2, sways: -0.3, xLong: 1.15, falls: 2 }, on: { wet: { tint: 0.4, xMany: 1.5, xSize: 1.2, falls: 3 }, hard: { tint: 0.2, xMany: 1.3, xLong: 1.2 }, lives: { tint: 0.2 } }, stays: { wet: 0.6 } },
+  frost: { name: 'Frost', always: { tint: 0.5, bright: 0.2, sways: -0.3, xLong: 1.15, falls: 2 }, on: { wet: { tint: 0.4, xMany: 1.5, xSize: 1.2, falls: 3 }, hard: { tint: 0.2, xMany: 1.3, xLong: 1.2 }, lives: { tint: 0.2 } }, stays: { wet: 0.6 }, after: { how: 'grows', ms: 700, size: 0.7 } },
   // It carries off what is light and leaves the color as it is.
-  wind: { name: 'Wind', always: { tint: 0.12, xFast: 1.35, xLife: 1.35, falls: -3, sways: 0.35 }, on: { lives: { xMany: 1.3, sways: 0.3 }, hard: { tint: 0.15, falls: 1.5, sways: -0.3 } }, stays: {} },
+  wind: { name: 'Wind', always: { tint: 0.12, xFast: 1.35, xLife: 1.35, falls: -3, sways: 0.35 }, on: { lives: { xMany: 1.3, sways: 0.3 }, hard: { tint: 0.15, falls: 1.5, sways: -0.3 } }, stays: { lives: 0.4 }, after: { how: 'carries', ms: 800, size: 0.17 } },
   // Slow and dark, and it eats the light of whatever shines.
-  shadow: { name: 'Shadow', always: { tint: 0.65, bright: -0.35, xFast: 0.75, xLife: 1.4, falls: -7, sways: 0.25, floats: 0.5 }, on: { shines: { tint: 0.2, bright: -0.2 }, lives: { xSize: 0.8, xLife: 0.85 } }, stays: { lives: 0.4 } },
-  radiance: { name: 'Radiance', always: { tint: 0.5, bright: 0.4, falls: -4, xLife: 1.1, floats: 0.3 }, on: { shines: { tint: 0.3, bright: 0.4, xMany: 1.35, xLong: 1.3 } }, stays: {} },
+  shadow: { name: 'Shadow', always: { tint: 0.65, bright: -0.35, xFast: 0.75, xLife: 1.4, falls: -7, sways: 0.25, floats: 0.5 }, on: { shines: { tint: 0.2, bright: -0.2 }, lives: { xSize: 0.8, xLife: 0.85 } }, stays: { lives: 0.4 }, air: [0xd2b3cf, 0x6a2a9c], after: { how: 'clings', ms: 900, size: 0.55 } },
+  radiance: { name: 'Radiance', always: { tint: 0.5, bright: 0.4, falls: -4, xLife: 1.1, floats: 0.3 }, on: { shines: { tint: 0.3, bright: 0.4, xMany: 1.35, xLong: 1.3 } }, stays: { shines: 0.5 }, after: { how: 'opens', ms: 480, size: 0.6 } },
   // Plants bloom, and all else floats and takes a green shimmer.
-  life: { name: 'Life', always: { tint: 0.4, bright: 0.2, falls: -4, xLife: 1.7, drag: 1, floats: 1 }, on: { lives: { tint: 0.2, xMany: 1.2, sways: 0.35, blooms: 1 }, hard: { sways: 0.15 } }, stays: { lives: 0.5 } },
+  life: { name: 'Life', always: { tint: 0.4, bright: 0.2, falls: -4, xLife: 1.7, drag: 1, floats: 1 }, on: { lives: { tint: 0.2, xMany: 1.2, sways: 0.35, blooms: 1 }, hard: { sways: 0.15 } }, stays: { lives: 0.5 }, air: [0xf3ffd2, 0x8fd672] },
 };
 
 export type Way = 'cut' | 'stab' | 'blunt' | 'arrow' | 'magic';

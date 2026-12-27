@@ -2,7 +2,7 @@
 import { clamp } from '../../rules/numbers';
 import type { WeaponName } from '../../rules/features/combat';
 import { hex, LOOK, type Element } from '../pack/look';
-import { BODIES, MAKINGS, MATERIALS, PIECES, POWERS, type Change, type Foe, type Four, type Making, type Material, type Matter, type Piece, type Sort, type Stuff, type Trait, type Traits } from './matter';
+import { BODIES, MAKINGS, MATERIALS, PIECES, POWERS, PLAIN, type Air, type Change, type Foe, type Four, type Making, type Material, type Matter, type Piece, type Sort, type Stuff, type Trait, type Traits } from './matter';
 
 /** Pieces as they fly, with the colors that each of them picks from. */
 export interface Flying extends Piece { colors: readonly number[] }
@@ -10,7 +10,7 @@ export interface Flying extends Piece { colors: readonly number[] }
 export interface Breaking extends Sort { embers: number; jumps: number; floats: number; blooms: boolean }
 /** Some matter with an element in it: its colors, and what comes off an enemy (`pieces`) or a weapon (`sorts`). */
 export interface Changed { colors: Four; pieces: Flying[]; sorts: Breaking[]; /** How far it has become the element, from 0 to 1. */ tint: number; /** How much it shines by itself: above 0 is brighter than daylight, below is dark. */ bright: number }
-export interface Mix { making: Making; element: Element | null; /** The weapon's half and the enemy's. */ item: Changed; body: Changed; /** How long the element goes on in this enemy. 1 is as long as in an imp. */ stays: number }
+export interface Mix { making: Making; element: Element | null; /** The weapon's half and the enemy's. */ item: Changed; body: Changed; /** How long the element goes on in this enemy. 1 is as long as in an imp. */ stays: number; /** The air that a blow with it moves: its trail and the ring of a slam. */ air: Air }
 
 /** Only for trying (the section "Mix anything" of ?test=feel): how much each part does, where 1 is the game's own, and what somebody put in place of the real material and element. */
 export const PARTS = { element: 1, material: 1, enemy: 1 };
@@ -45,6 +45,12 @@ export function changed(m: Matter | Stuff, e: Element | null): Changed {
   }) };
 }
 
+/** Moved air is nearly white on its lit side and takes the color of the material, or of the element, in its shade. */
+function airOf(m: Stuff, e: Element | null): Air {
+  const [light, shade] = m.air ?? [lerpColor(PLAIN[0], m.colors[3], 0.6), lerpColor(PLAIN[1], m.colors[1], 0.6)]; if (!e) return [light, shade];
+  const [, middle, , core] = fourOf(e), [l, s] = POWERS[e].air ?? [lerpColor(PLAIN[0], core, 0.6), middle]; return [lerpColor(light, l, PARTS.element), lerpColor(shade, s, PARTS.element)];
+}
+
 const known = new Map<string, Mix>();
 /** Forget what was worked out, after a number has changed. */
 export const mixAgain = () => known.clear();
@@ -56,6 +62,6 @@ export function mixOf(weapon: WeaponName, element: Element | null | undefined, e
   const body: Matter = enemy ? BODIES[enemy] : { ...MATERIALS.stone, gives: [] }, power = e ? POWERS[e] : null;
   const more = (all: Changed, much: number): Changed => ({ ...all, pieces: all.pieces.map(p => ({ ...p, many: p.many * much })), sorts: all.sorts.map(s => ({ ...s, part: s.part * much })) });
   const stays = power ? Math.max(0.25, 1 + TRAITS.reduce((sum, t) => sum + (power.stays[t] ?? 0) * (body[t] - BODIES.imp[t]), 0)) : 0;
-  const mix: Mix = { making, element: e, item: more(changed(MATERIALS[making.material], e), PARTS.material), body: more(changed(body, e), PARTS.enemy), stays };
+  const mix: Mix = { making, element: e, item: more(changed(MATERIALS[making.material], e), PARTS.material), body: more(changed(body, e), PARTS.enemy), stays, air: airOf(MATERIALS[making.material], e) };
   known.set(key, mix); return mix;
 }
