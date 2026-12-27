@@ -49,7 +49,7 @@ for (;;) {
     after = id; found++;
     if (picture) ask(`picture=${id}`, `${out}/${id}.jpg`);
     console.log(`\n--- Note ${id} (${state}) from ${name}${device ? `, browser ${device}` : ''}, ${new Date(came).toISOString()}${picture ? `, picture ${out}/${id}.jpg` : ''}\n${text}\n${JSON.stringify(about)}`);
-    if (state === 'sent') settle(id, 'seen');
+    if (state === 'sent') settle(id, about.quick ? 'answered' : 'seen');
   }
 }
 console.log(`\n${found} notes. The last number is ${after}.`);

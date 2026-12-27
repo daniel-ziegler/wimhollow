@@ -1,0 +1,37 @@
+#side .feel-side { --wide: 18rem; box-sizing: border-box; width: var(--wide); max-width: calc(100vw - 1.6rem); position: fixed; top: 6.4rem; z-index: 4; max-height: calc(100dvh - 14.5rem); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: .3rem; padding: .4rem .5rem .6rem; border-radius: 14px; background: #1d1830e0; color: #fff3c0; pointer-events: auto; }
+#side .feel-side.left { left: max(.8rem, env(safe-area-inset-left)); }
+#side .feel-side.right { right: max(.8rem, env(safe-area-inset-right)); }
+#side .feel-side[hidden], #side .feel-side.empty, #side .feel-side [hidden], #side .feel-tab[hidden] { display: none; }
+.feel-side .side-head { display: flex; justify-content: flex-end; align-items: center; gap: .4rem; }
+#side .feel-side .side-head button { min-height: 1.6rem; padding: 0 .7rem; font-size: 1rem; line-height: 1; }
+#side .feel-side .side-head .reset { font-size: .8rem; margin-right: auto; }
+.feel-side .stack { overflow-y: auto; min-height: 0; display: grid; align-content: start; gap: .4rem; scrollbar-width: thin; scrollbar-color: #8fd8c4 transparent; padding-right: .2rem; }
+.feel-side .part { border-radius: 10px; background: #fff3c00d; }
+#side .feel-side .heading { position: sticky; top: 0; z-index: 1; width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: .45rem; min-height: 2rem; padding: .2rem .6rem; border-radius: 10px; background: #342c4f; color: #fff3c0; cursor: grab; text-align: left; box-shadow: none; user-select: none; }
+.feel-side .heading strong { margin: 0; font-size: .92rem; flex: 1; }
+.feel-side .heading i { width: .45rem; height: .45rem; border: solid; border-width: 0 2px 2px 0; transform: translateY(-.1rem) rotate(45deg); }
+.feel-side .closed .heading i { transform: rotate(-45deg); }
+.feel-side .grip { opacity: .6; touch-action: none; padding: .2rem .1rem; }
+.feel-side .inside { padding: .45rem .5rem .6rem; }
+.feel-side .closed .inside, .arranging .feel-side .inside { display: none; }
+.trying-feel.in-bag :is(.feel-side, .feel-tab) { visibility: hidden; }
+/* While one is dragged, everything folds to its heading, and an empty side shows where it would be. */
+.arranging, .arranging * { cursor: grabbing !important; user-select: none; }
+.arranging #side .feel-side, .arranging #side .feel-side.empty { display: grid; outline: 2px dashed #8fd8c4; }
+.arranging .feel-side .stack { min-height: 3rem; }
+.arranging #side .feel-side .moving .heading { background: #8fd8c4; color: #1d1830; }
+@media (min-width: 741px) and (min-height: 501px) {
+  #side .feel-tab { position: fixed; top: 6.4rem; z-index: 4; min-height: 2.2rem; padding: .4rem .7rem; font-size: .9rem; }
+  #side .feel-tab.left { left: max(.8rem, env(safe-area-inset-left)); }
+  #side .feel-tab.right { right: max(.8rem, env(safe-area-inset-right)); }
+}
+@media (max-width: 740px) {
+  #side .feel-side { --wide: 19rem; top: auto; bottom: 11rem; max-height: calc(100dvh - 18rem); }
+  #side .feel-side.left { max-height: 45dvh; }
+  .arranging #side .feel-side.left { bottom: auto; top: 6rem; }
+}
+@media (max-height: 500px) {
+  #side .feel-side, #side .feel-side.right { left: 8.8rem; right: auto; top: .5rem; max-height: calc(100dvh - 1rem); --wide: 21rem; }
+  .arranging #side .feel-side { --wide: 15rem; }
+  .arranging #side .feel-side.right { left: auto; right: .5rem; }
+}

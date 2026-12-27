@@ -22,8 +22,8 @@ const pull = newestPull();
 /** When this version was made. A page with a later one has everything that an earlier one had. */
 const made = Date.now();
 
-/** The game, and the page that records playtests. */
-const PAGES = ['index.html', 'playtest.html'];
+/** The game, the page that records playtests, and the one that changes what Wim says. */
+const PAGES = ['index.html', 'playtest.html', 'wim.html'];
 
 /** Puts the script and styles inside the page, so that it is one file that works anywhere. */
 const onePage: Plugin = {
@@ -58,7 +58,11 @@ const stylesInside: Plugin = {
 };
 const versionFile: Plugin = {
   name: 'version-file',
-  generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made }) }); },
+  async generateBundle() {
+    // What is new on ?test=feel, so that a page from before can say it.
+    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts');
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: FRESH.filter(f => !f.old).map(({ id, name }) => ({ id, name })) }) });
+  },
 };
 
 /** The land everyone plays on, made ahead for the server. Not while `npm run dev` builds again and again, because it takes seconds. */

@@ -1,5 +1,5 @@
 // The builder's wand: take it in hand with B or its slot, choose a wall, floor or door, and press the ground. There is no text.
-// A mouse draws a row of walls or floors while you hold it, and its right button takes one back. On a touch screen each tap is one piece, and holding still walks.
+// A mouse draws a row of walls or floors while you hold it, and its right button takes one back. R goes on to the next piece, and Q leaves, as B and Escape do. On a touch screen each tap is one piece, and holding still walks.
 import { COST, inReach, PIECES, placeFor, planFor } from '../../../rules/features/building-plan';
 import { holds } from '../../../rules/items';
 import { edgeAt, pieceAt, placeOf } from '../../../rules/spots';
@@ -145,9 +145,10 @@ export const building: StartScreen = app => {
     welcome() { asked.clear(); hold(false); },
     changed() { show(); },
     key(code) {
-      if (code !== 'KeyQ' || !wand.out) return false;
-      choose(next());
-      return true;
+      if (!wand.out) return false;
+      if (code === 'KeyR') { choose(next()); return true; }
+      if (code === 'KeyQ') { wand.stop(); return true; }
+      return false;
     },
     tap(x, z) {
       const aim = wand.out ? aimAt({ x, z }) : null;

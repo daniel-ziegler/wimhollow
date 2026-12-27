@@ -6,6 +6,7 @@ import { WIM } from '../../view/features/wim';
 import { beatsOf, reading } from '../../beats';
 import { FENCINGS } from '../../fencing';
 import { isOut, OUT_AFTER, sinceLit } from '../../wim';
+import { inNewWords } from '../../wim-lines';
 import { companion } from './companion';
 import type { App, Screen, StartScreen } from './screen';
 import { fillBubble, overWim } from './wim-bubble';
@@ -80,7 +81,7 @@ function beside(app: App): Screen {
     changed() { if (open && having() !== had) ask(); },
     news(news) {
       if (!asked) return;
-      const next = news as WimSays;
+      const next = inNewWords(news as WimSays);
       // The same words again, with something more found, go on where they were.
       if (!open || next.text !== says.text) { beats = beatsOf(next.text); beat = 0; }
       says = next; open = true; show();
