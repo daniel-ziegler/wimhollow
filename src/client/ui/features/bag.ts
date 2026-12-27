@@ -38,7 +38,7 @@ type Tab = Group | 'patches';
 const PATCHES = line('<path d="M8 8h32v32H8Z"/><path d="M15 15h18v18H15Z" stroke-dasharray="4 5.2" stroke-width="3"/>');
 const PATCH_ORDER = ['charm', 'connector', 'heart'];
 const isTab = (value: unknown): value is Tab => typeof value === 'string' && (value === 'patches' || Object.hasOwn(GROUPS, value));
-/** Everything is in one list, sorted by one of these. A tab beside it leaves only its kind. */
+/** Everything is in one list, sorted by one of these. A tab beside it puts its kind on top, and the rest below in gray. */
 const SORTS = { kind: 'Kind', newest: 'Newest', name: 'Name', most: 'Amount' } as const;
 type Sort = keyof typeof SORTS;
 const KIND_ORDER: readonly Tab[] = ['weapons', 'patches', 'tools', 'plants', 'gems', 'materials'];
@@ -203,24 +203,26 @@ export const bag: StartScreen = app => {
     kind: (a, b) => KIND_ORDER.indexOf(tabOf(a)) - KIND_ORDER.indexOf(tabOf(b)) || within(a) - within(b) || byName(a, b),
     newest: (a, b) => (arrived.get(b) ?? 0) - (arrived.get(a) ?? 0) || byName(a, b), name: byName, most: (a, b) => count(b) - count(a) || byName(a, b),
   };
-  /** Whether the filter and the search leave this item in the list. */
-  const listed = (item: ItemId) => (group === null || tabOf(item) === group) && ITEMS[item].name.toLowerCase().includes(search.trim().toLowerCase());
+  /** Whether the tab beside the list is about this item, or none is chosen. The others are gray and come after it. */
+  const wanted = (item: ItemId) => group === null || tabOf(item) === group;
+  /** Whether the search leaves this item in the list. */
+  const listed = (item: ItemId) => ITEMS[item].name.toLowerCase().includes(search.trim().toLowerCase());
   function items() {
-    const all = listItems(game.bag), mine = all.filter(([item]) => listed(item)).sort(([a], [b]) => ORDERS[sort](a, b)), whole = group === null && !search.trim(), used = spacesUsed(game.bag);
+    const all = listItems(game.bag), mine = all.filter(([item]) => listed(item)).sort(([a], [b]) => Number(wanted(b)) - Number(wanted(a)) || ORDERS[sort](a, b)), whole = !search.trim(), used = spacesUsed(game.bag);
     // One pocket for each space that an item takes.
     const stacks = mine.flatMap(([item, n]) => (isLoose(item) ? Array.from({ length: Math.ceil(n / STACK) }, (_, i) => [item, Math.min(STACK, n - i * STACK), i] as const) : [[item, n, 0] as const]));
-    const name = tabs().find(tab => tab.id === group)?.name;
-    return `<nav aria-label="Show only one kind">${[{ id: 'all', name: 'Everything', icon: ALL }, ...tabs()].map(({ id, name, icon }) => {
+    const name = tabs().find(tab => tab.id === group)?.name, rest = group === null ? -1 : stacks.findIndex(([item]) => !wanted(item)), none = '<p class="nothing">' + (search.trim() ? `Nothing here is called “${plain(search.trim())}”.` : `You have no ${name?.toLowerCase()} right now.`) + '</p>';
+    return `<nav aria-label="Put one kind first">${[{ id: 'all', name: 'Everything', icon: ALL }, ...tabs()].map(({ id, name, icon }) => {
       const n = id === 'all' ? all.length : all.filter(([item]) => tabOf(item) === id).length, on = id === (group ?? 'all'), lit = home && home.item && !listed(home.item) && tabOf(home.item) === id;
       return `<button type="button" class="${n ? '' : 'nothing'} ${lit ? 'lit' : ''}" data-at="group-${id}" data-group="${id}" aria-label="${name}: ${n}" title="${name}" aria-pressed="${on}">${icon}${n && id !== 'all' ? `<b>${n}</b>` : ''}</button>`;
     }).join('')}</nav>
       <section class="with-gear whole-names"><header><h2>${name ?? 'Everything'}</h2><small class="spaces ${used >= SPACES ? 'full' : ''}">${used} of ${SPACES} spaces full</small>
         <label class="search">${LENS}<input type="text" data-at="search" value="${plain(search)}" placeholder="Search" aria-label="Search your items" autocomplete="off" spellcheck="false" maxlength="30"></label>
-        <div class="sorts" role="group" aria-label="Sort by"><span>Sort</span>${Object.entries(SORTS).map(([id, name]) => `<button type="button" data-at="sort-${id}" data-sort="${id}" aria-pressed="${id === sort}">${name}</button>`).join('')}</div></header>
-        ${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${stacks.map(([item, n, nth]) => {
+        <div class="sorts" role="group" aria-label="Sort by">${Object.entries(SORTS).map(([id, name]) => `<button type="button" data-at="sort-${id}" data-sort="${id}" aria-pressed="${id === sort}">${name}</button>`).join('')}</div></header>
+        ${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${(group !== null && rest === 0) || (!whole && !stacks.length) ? none : ''}${stacks.map(([item, n, nth], i) => {
         const at = nth ? -1 : bar.indexOf(item), news = item === made ? 'Just made' : unseen.has(item) ? 'New' : '';
-        return `<button type="button" class="pocket ${picked?.item === item ? 'picked' : ''} ${home?.item === item && !nth ? 'home' : ''}" data-at="item-${item}${nth || ''}" data-item="${item}" data-tip="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at >= 0 ? `<kbd>${at + 1}</kbd>` : ''}${news && !nth ? `<em>${news}</em>` : ''}${slotFor(item) && game.worn[slotFor(item)!] === item ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
-      }).join('')}${whole ? empty(used, SPACES) : ''}${stacks.length || whole ? '' : `<p class="nothing">${search.trim() ? `Nothing here is called “${plain(search.trim())}”.` : `You have no ${name?.toLowerCase()} right now.`}</p>`}</div></section>`;
+        return `${i === rest ? '<h3>Everything else</h3>' : ''}<button type="button" class="pocket ${wanted(item) ? '' : 'other'} ${picked?.item === item ? 'picked' : ''} ${home?.item === item && !nth ? 'home' : ''}" data-at="item-${item}${nth || ''}" data-item="${item}" data-tip="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at >= 0 ? `<kbd>${at + 1}</kbd>` : ''}${news && !nth ? `<em>${news}</em>` : ''}${slotFor(item) && game.worn[slotFor(item)!] === item ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
+      }).join('')}${whole ? empty(used, SPACES) : ''}</div></section>`;
   }
   /** Shows something flying from one place on the screen to another. */
   function fly(item: ItemId, from: DOMRect, to: Element | null, then?: () => void) {
@@ -232,7 +234,7 @@ export const bag: StartScreen = app => {
     const steps = Array.from({ length: 13 }, (_, i) => { const t = i / 12, e = t * t * (3 - 2 * t); return { transform: `translate(${x + (toX - x) * e}px, ${y + (toY - y) * e - Math.sin(e * Math.PI) * up}px) translate(-50%, -50%) scale(${1 + Math.sin(e * Math.PI) * 0.35})` }; });
     it.animate(steps, { duration: FLIES_MS }).finished.catch(() => null).then(() => { it.remove(); then?.(); });
   }
-  /** Something lost its slot. It flies to where it is in the bag now, and that lights up: its pocket, or while a filter hides that, the tab of its kind. */
+  /** Something lost its slot. It flies to where it is in the bag now, and that lights up: its pocket, or while a search hides that, the tab of its kind. */
   function goesHome(item: ItemId, from: DOMRect | undefined) {
     if (!open || !count(item)) return;
     const mark = home = { item, until: performance.now() + FLIES_MS + LIT_MS };
@@ -259,7 +261,7 @@ export const bag: StartScreen = app => {
       const { makes } = RECIPES[id], on = chosen.includes(id), mark = isNew.includes(id);
       return `<button type="button" class="pocket ${on ? 'chosen' : ''} ${mark ? 'new' : ''} ${mark && arriving ? 'arrives' : ''}" data-at="recipe-${id}" data-recipe="${id}" aria-pressed="${on}">${mark ? GLOW : ''}${picture(makes, true)}<span>${ITEMS[makes].name}</span>${mark ? `${spray('up')}${spray('down')}<em class="fresh">New!</em>` : ''}${on ? '<em>Selected</em>' : ''}</button>`;
     };
-    return `<section class="recipes"><h2>Recipes</h2><div class="pockets">${game.gear && game.recipes.size ? `${hasBench() ? '' : handmade(pocket)}${byKind(rest, pocket, { name: 'New', recipes: isNew })}${hasBench() ? handmade(pocket) : ''}` : `${known.map(pocket).join('')}${empty(known.length, RECIPE_POCKETS)}`}</div></section>`;
+    return `<section class="recipes whole-names"><h2>Recipes</h2><div class="pockets">${game.gear && game.recipes.size ? `${hasBench() ? '' : handmade(pocket)}${byKind(rest, pocket, { name: 'New', recipes: isNew })}${hasBench() ? handmade(pocket) : ''}` : `${known.map(pocket).join('')}${empty(known.length, RECIPE_POCKETS)}`}</div></section>`;
   }
   /** The outfit that the big picture shows, how long it has shown it, and the small pictures, made again when your look changes. */
   let seen: Clothes = null, seenFor = 0;
@@ -447,13 +449,13 @@ export const bag: StartScreen = app => {
     if (data.pull !== undefined) { page = 'items'; sideBySide(); setApart(true); return; }
     if (data.dock !== undefined) { setApart(false); return; }
     if (data.away !== undefined) { apart = false; kept.write('board-apart', false); draw(); return; }
-    if (isItemId(data.find)) { const item = data.find; group = null; search = ''; note = ''; home = { item, until: 0 }; draw(); main.querySelector(`.pocket[data-item="${item}"]`)?.scrollIntoView({ block: 'nearest' }); setTimeout(() => { if (home?.until === 0) { home = null; draw(); } }, LIT_MS); return; }
+    if (isItemId(data.find)) { const item = data.find; search = ''; note = ''; home = { item, until: 0 }; draw(); main.querySelector(`.pocket[data-item="${item}"]`)?.scrollIntoView({ block: 'nearest' }); setTimeout(() => { if (home?.until === 0) { home = null; draw(); } }, LIT_MS); return; }
     if (data.sort && Object.hasOwn(SORTS, data.sort)) { sort = data.sort as Sort; kept.write('sort', sort); draw(); return; }
     if (isItemId(data.drop)) { dropFrom(data.drop); return; }
     if (data.outfit !== undefined) { const next = game.outfits.find(id => id === data.outfit) ?? null; if (next !== seen) seenFor = 0; seen = next; }
     else if (data.puton !== undefined) { app.ask('outfits', { wear: seen }); seenFor = 0; }
     else if (data.page) { if (data.page === 'outfits') { seen = clad(); seenFor = 0; } page = data.page === 'recipes' || data.page === 'outfits' || data.page === 'board' ? data.page : 'items'; picked = null; shown = null; }
-    else if (data.group) { group = isTab(data.group) && data.group !== group ? data.group : null; picked = null; home = null; }
+    else if (data.group) { group = isTab(data.group) && data.group !== group ? data.group : null; picked = null; home = null; draw(); main.querySelector('.pockets')?.scrollTo(0, 0); return; }
     else if (isRecipeId(data.make)) { app.ask('crafting', { make: data.make, count: 1 }); return; }
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
     else if (isRecipeId(data.recipe)) { shown = data.recipe; if (!touch || byHand(game.gear, data.recipe)) { choose(data.recipe); return; } }

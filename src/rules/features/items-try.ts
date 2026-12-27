@@ -2,11 +2,12 @@
 import type { Adventure } from '../adventure';
 import { NEW_BOARD, PATCH } from '../patchwork';
 import type { Player } from '../world';
+import { recipesOf } from '../items';
 import { bag, hasPlaced } from './bag';
 import { lay, liftPockets } from './patchwork';
 
 export function tryItems(adventure: Adventure, player: Player) {
-  const recipes = ['planter', 'garden_plot', 'pail', 'greatsword', 'willow_bow', 'acorn_shield', 'clover_boots', 'twin_cherry', 'puffcap', 'thorn_sword', 'workbench'] as const;
+  const recipes = recipesOf(true);
   for (const recipe of recipes) adventure.learn(recipe);
   // The first nine that aren't worn or sewn fill the bar.
   adventure.give(player, { bellsquash_seed: 4, amber: 6, pail: 1, builders_wand: 1, gem_seed: 5, dewberry: 7, chest_key: 1, thistle_tuft: 8, glowcap: 3 });

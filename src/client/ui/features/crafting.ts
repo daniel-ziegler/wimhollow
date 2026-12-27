@@ -27,7 +27,7 @@ export const crafting: StartScreen = app => {
   bench.innerHTML = `<div class="tabs"><button type="button" tabindex="-1" aria-selected="true">Workbench</button></div>
     <button type="button" class="shut" aria-label="Leave the workbench">${CROSS}</button>
     <div class="lining"><div class="page">
-      <section class="recipes"><h2>Recipes</h2><p class="unknown">You don’t know any recipes yet.</p><div class="pockets"></div><p class="made" role="status"></p></section>
+      <section class="recipes whole-names"><h2>Recipes</h2><p class="unknown">You don’t know any recipes yet.</p><div class="pockets"></div><p class="made" role="status"></p></section>
       <article><header></header><div class="about"></div><ul></ul>
         <div class="amount"><p><span>How many?</span><b></b></p>
           <button type="button" class="less" aria-label="One less">−</button>
