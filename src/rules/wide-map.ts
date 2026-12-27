@@ -126,7 +126,7 @@ export const WIDE_GARDENS: { readonly [board: string]: Point } = {
 /** The first imps live in a clearing right beside the stone path. Two of the three first puzzles were in these clearings once, and the trees still leave them open. */
 export const FIRST_IMPS = { x: 120.6, z: 52.6 };
 export const CLEARED: readonly (readonly [x: number, z: number, radius: number])[] = [[FIRST_IMPS.x, FIRST_IMPS.z, 5], [213, 92, 8]];
-export const WIDE_CAIRNS: { readonly [place: string]: Point } = { cairns6: [176, 196], cairns2: [290.5, 206.5], cairns3: [232.5, 287.5], cairns5: [442, 177] };
+export const WIDE_CAIRNS: { readonly [place: string]: Point } = { cairns6: [176, 196], cairns2: [290.5, 206.5], cairns5: [232.5, 287.5], cairns3: [442, 177] };
 
 /** An area with a character of its own, where one kind of enemy is at home. */
 export interface Region {

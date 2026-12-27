@@ -6,7 +6,7 @@ import type { Spot } from '../hollow';
 import type { Land } from '../land';
 import type { WorldMap } from '../map';
 import type { Places } from '../wide-map';
-import type { ThingKind } from '../things';
+import type { Thing, ThingKind } from '../things';
 import { CAIRN_EASY, CAIRN_POOL, CAIRN_WARMUPS } from './cairn-pool';
 import { STEPS, type Step } from './cairn-stones';
 import { MORE_GARDENS } from './more-gardens';
@@ -101,6 +101,15 @@ export const puzzlesAt = (place: CairnPlace): PuzzlePlace[] => stepsAt(place).fl
 /** Whether people built something where a new puzzle would go. It then waits until that is gone, and the other puzzles teach its recipe. */
 export const isBuiltOn = (adventure: Adventure, at: Spot, radius: number) =>
   [...adventure.things.values()].some(t => BUILT.includes(t.kind) && Math.hypot(t.x - at.x, t.z - at.z) < radius);
+/** Keeps the state of a puzzle that has to wait because something is built where it goes now, so that a solved one is still solved once there is room. */
+export const keepWaiting = (adventure: Adventure, puzzle: string, state: Thing['state']) => adventure.remember(`puzzle:waits:${puzzle}`, state);
+/** The state that such a puzzle had, if it waited. From then on nothing is kept. */
+export function endWaiting(adventure: Adventure, puzzle: string): Thing['state'] | undefined {
+  const key = `puzzle:waits:${puzzle}`, state = adventure.recall(key);
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return undefined;
+  adventure.remember(key, null);
+  return state as Thing['state'];
+}
 /** Takes away what lies or grows wild where a new puzzle goes, in a world that people have played in. */
 export function clearFinds(adventure: Adventure, at: Spot, radius: number) {
   for (const thing of [...adventure.things.values()]) if ((thing.kind === 'pickup' || wildCrop(thing)) && Math.hypot(thing.x - at.x, thing.z - at.z) < radius) adventure.remove(thing);
