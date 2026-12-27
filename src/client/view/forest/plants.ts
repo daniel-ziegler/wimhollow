@@ -5,6 +5,7 @@ import { chance, CHUNK, noise, type Wild } from '../../../rules/forest';
 import type { Scenery } from '../../../rules/map';
 import type { PlantKind } from './style';
 
+/** No reeds grow by themselves: every one that people see can be picked, see gathering.ts. */
 export const PLANTS = ['grass', 'fern', 'broad', 'lupin', 'foxglove', 'daisy', 'wild', 'reed', 'poppy', 'iris', 'duskfern', 'dusktuft', 'spire', 'snowbell', 'lily', 'boulder', 'pad'] as const satisfies readonly PlantKind[];
 /** Usual width and height of the whole drawing, in tiles. */
 export const SIZES: Record<PlantKind, [number, number]> = {
@@ -153,7 +154,6 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
         const drift = own === undefined && shore > 0.6 ? driftAt(t.x + dx, t.z + dz, t.woods, t.path, t.hollow) : null;
         if (own !== undefined) { if (own && t.path > 1.2) [kind, color] = own; }
         else if (t.hollow) { if (drift && shore > 1.2) { if (roll < drift[2]) [kind, color] = drift; } else if (roll > 0.994) kind = 'dusktuft'; }
-        else if (t.shore < 1.3 && t.rocky < 0.6 && roll < 0.2) kind = 'reed';
         else if (drift) { if (roll < drift[2]) [kind, color] = drift; }
         else if ((t.woods > 0.3 || t.shore < 2.4) && t.ferny > 0.46 && noise(t.x * 0.8, t.z * 0.8, 32) > 0.42 && roll < 0.24) { kind = t.which > 0.42 ? 'fern' : 'broad'; }
         else if (roll > 0.992) kind = 'daisy';
