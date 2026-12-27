@@ -11,6 +11,8 @@ export interface Fresh {
   feel: string; fight: FeelFoes; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
   /** What "Mix anything" begins with: a material and an element, as `mix` in the address. */
   mix?: string;
+  /** Begins the endless waves too. */
+  waves?: true;
   /** Opens the patchwork too. */
   sews?: true;
   /** Raise it by one when the feel really changed, and it is asked about again. A small improvement needs nothing: it is found by itself (scripts/merged.ts). */
@@ -26,6 +28,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'endless', name: 'Endless waves', line: 'Random enemies come from all sides, and each wave is harder. Your health is real, and it goes on until you fall. Start it with any gear under “Endless waves” on the right.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'imps', waves: true, tests: 'running' },
   { id: 'slow-motion', name: 'Slow motion', line: 'Pick a speed under the combo at the bottom, or press T for slow and back. Y stops everything, and U goes on by one picture.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'imps' },
   { id: 'hammer', name: 'Silver Hammer: one slam', line: 'Hold left click. The third blow is one slam with one ring, and nothing comes after it. Whoever it stuns sees stars. Put on the Lightning Pendant, and they get a shock instead.', feel: 'bellringer,-,-,leather_boots', fight: 'still', tests: 'running' },
   { id: 'silver-staff', name: 'Plain Silver Staff', line: 'The Storm Staff has no lightning of its own any more. Hold left click for the combo, and PRESS and hold to charge its ray.', feel: 'storm_staff,-,-,leather_boots', fight: 'still', tests: 'done' },
