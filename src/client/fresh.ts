@@ -29,6 +29,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'bow-range', name: 'Bows reach 30% further', line: 'Both bows shoot 30% further, and the arrows fly faster, so they take as long as before. Shoot from far away: whoever you hit comes for you. Range and speed are sliders under “Arrows”.', feel: 'willow_bow,wooden_quiver,-,leather_boots', fight: 'apart', tests: 'running' },
   { id: 'quiver', name: 'Bows need a quiver', line: 'Shoot, then take the quiver off with a right click on its slot: the bow doesn’t shoot, and the empty slot shows what is missing. Put it back on from the bag. It hangs on your back beside the bow.', feel: 'willow_bow,wooden_quiver,-,leather_boots', fight: 'apart', tests: 'running' },
   { id: 'horn-wind', name: 'Horn enemy: its burst blows the new wind', line: 'Walk right up to the Oompaw and hit it three times. It breathes in, and leaves and air swirl toward it. Then its burst shoots you back, with a ring, swirls, leaves and petals.', feel: 'moonsliver,-,-,leather_boots', fight: 'oompaw', tests: 'running', said: 'The new wind should also be applied to his little blast' },
   { id: 'materials', name: 'Weapons: all plain wood or plain silver', line: 'Every wooden weapon is now plain wood, and every silver one plain silver. Pick each on the right, then add a pendant to see its element.', feel: 'thorn_sword,-,-,leather_boots', fight: 'still', tests: 'done' },
