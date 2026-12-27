@@ -14,6 +14,7 @@ import { shapedArt } from '../shaped-art';
 import { stripAt } from '../sideways';
 import { pageWears } from '../quick-gear';
 import { statsWith } from '../stats';
+import { chainRow, chainsOn } from '../chain-text';
 import { aboutOf, INSTEAD, kindLine, tipBody, tipText } from '../tip';
 import { wheelTurns } from '../wheel';
 import { underlined } from '../words';
@@ -185,9 +186,9 @@ export const patchwork: StartScreen = app => {
     const placed = board.pieces[id];
     if (placed?.item !== item) return null;
     const all = attachedOn(board), slot = wornIn(item), why = whyNot(board, id), head = `<h2>${ITEMS[item].name}</h2><p class="kind"><span><b>${kindLine(item)}</b></span></p>`;
-    if (slot) return `<div class="tip-text">${head}${numbersTable(sumOf(board).slots.find(s => s.slot === slot)?.facts ?? [])}${all.filter(a => a.to === id && a.tone !== 'sets').map(a => row(a.tone, nameOn(a), a.bare)).join('')}</div>`;
+    if (slot) return `<div class="tip-text">${head}${numbersTable(sumOf(board).slots.find(s => s.slot === slot)?.facts ?? [])}${all.filter(a => a.to === id && a.tone !== 'sets' && !a.quiet).map(a => row(a.tone, nameOn(a), a.bare)).join('')}${chainsOn(board).filter(c => c.by === slot).map(chainRow).join('')}</div>`;
     // What it does right here. The general text is for patches that do nothing yet, or that have an area.
-    const does = work(board), chain = chainOn(board, id, does), lines = pieceOf(item)!.chain && !why ? [tipBody(item, false), ...(chain ? [chain] : [])] : doesHere(all.filter(a => a.from === id));
+    const does = work(board), chain = chainOn(board, id, does), starts = pieceOf(item)!.chain?.starts && chainsOn(board, does).find(c => c.from.includes(id)), lines = pieceOf(item)!.chain && !why ? starts ? [chainRow(starts)] : [tipBody(item, false), ...(chain ? [chain] : [])] : doesHere(all.filter(a => a.from === id));
     const area = does.areas.find(a => a.from === id), sewn = pieceOf(item)!.sewn;
     if (area && sewn && 'spread' in sewn) lines.push(row('gains', 'You', `+${Math.round(Math.max(sewn.least, sewn.spread - sewn.near * area.feels.length) * (does.much.get(id) ?? 1))} health`), ...(area.feels.length ? [row('pays', area.feels.length === 1 ? 'Another heart is close' : `${area.feels.length} hearts are close`, `−${Math.min(sewn.spread - sewn.least, sewn.near * area.feels.length)} health`)] : []));
     lines.push(...shinesOn(board, id, does));
