@@ -1,8 +1,8 @@
-// What the elements of patches put on enemies: small charms that go around whoever has them, one for each stack, and what is seen when they cash out.
+// What the elements of patches put on enemies: small charms that go around whoever has them, one for each stack, flames that grow as wind stokes them, threads of shadow from one to the other, and what a hit sets off there.
 // The rules are in rules/features/stacks.ts. The effects are those of client/pack/, drawn by elements.ts beside this.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { STACKS, type Element } from '../../../rules/elementals';
+import { mixed, type Element } from '../../../rules/elementals';
 import type { Mark, StacksNews } from '../../../rules/features/stacks';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
@@ -42,10 +42,14 @@ function charmOf({ parts, rim }: Drawing): THREE.BufferGeometry {
 
 /** In tiles and milliseconds. size: of a charm. turn: how long a ring takes to go around. row: between the rings of two elements. */
 const RING = { size: 0.2, wide: 0.3, turn: 3400, row: 0.25, tilt: 0.3, comes: 180, goes: 900 };
-const MOST = 240;
+/** Flames on whoever burns: how often new ones come, and how big they are with one stack, with five, and with all the wind there is. */
+const FLAMES = { every: 230, lasts: 430, one: 0.3, five: 0.62, stoked: 1.15, gust: 640 };
+/** A thread of shadow: how wide it is at first and at its strongest, how far it hangs, and how many pieces it has. */
+const THREAD = { thin: 0.035, thick: 0.13, rim: 0.035, hangs: 0.22, pieces: 9 };
+const MOST = 240, TIES = 40;
 const IDS = Object.keys(DRAWINGS) as Element[];
-interface Has { element: Element; many: number; until: number; /** When the last one came. */ came: number }
-interface On { mark: Mark; has: Has[]; burns: number; body: ReturnType<typeof middleOf> }
+interface Has { element: Element; many: number; most: number; until: number; /** When the last one came. */ came: number }
+interface On { mark: Mark; has: Has[]; body: ReturnType<typeof middleOf>; /** When its next flames come, and the next wind in them. */ flames: number; gust: number }
 const AT = new THREE.Matrix4(), PLACE = new THREE.Vector3(), TURN = new THREE.Quaternion(), SIZE = new THREE.Vector3(), AHEAD = new THREE.Vector3(0, 0, 1), TO = new THREE.Vector3(), RIGHT = new THREE.Vector3(), HIGH = new THREE.Vector3();
 const out = (q: number) => { const p = Math.min(1, Math.max(0, q)) - 1; return 1 + 2.7 * p ** 3 + 1.7 * p ** 2; };
 
@@ -53,7 +57,12 @@ class StackScene implements Scene {
   readonly group = new THREE.Group();
   private readonly elements; private readonly fight;
   private readonly charms = new Map<Element, THREE.InstancedMesh>();
+  /** The dark middle of all threads, and their bright rim behind it. */
+  private readonly threads = [0x1d0b30, 0xb55cf0].map(color => { const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }), TIES * THREAD.pieces); m.frustumCulled = false; m.count = 0; m.visible = false; return m; });
   private readonly on = new Map<number, On>();
+  private ties: { a: number; b: number; strong: number; shown: number }[] = [];
+  /** Until when a hit runs along the threads of this one. */
+  private readonly runs = new Map<number, number>();
   private readonly later: { at: number; run: () => void }[] = [];
   private now = performance.now();
   constructor(private readonly game: Game) {
@@ -62,8 +71,9 @@ class StackScene implements Scene {
       const mesh = new THREE.InstancedMesh(charmOf(DRAWINGS[e]), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), MOST);
       mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; this.charms.set(e, mesh); this.group.add(mesh);
     }
+    this.group.add(...this.threads);
   }
-  welcome() { this.on.clear(); this.later.length = 0; }
+  welcome() { this.on.clear(); this.ties = []; this.runs.clear(); this.later.length = 0; }
   private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run }); }
   private draw(element: Element, ms: number, draw: (fx: Effects) => void) { this.elements.drawn.push({ element, ms, draw }); }
   private body([id, x, z]: Mark) { return middleOf(this.game, this.group, id, x, z) ?? { at: () => ({ x, y: 0.7, z }), front: 0 }; }
@@ -71,65 +81,59 @@ class StackScene implements Scene {
 
   news(message: unknown) {
     const m = message as StacksNews, now = performance.now(); this.now = now;
-    if (m.t === 'fan') { for (const mark of m.who) this.fanned(mark); return; }
-    if (m.t === 'cash') { this.cash(m); return; }
+    if (m.t === 'on') { this.shows(m, now); return; }
+    // The server decides a blow before it lands on this screen.
+    this.in(this.fight.untilContact(m.by, now), () => this.happens(m));
+  }
+  private shows(m: Extract<StacksNews, { t: 'on' }>, now: number) {
     const seen = new Set<number>();
-    for (const { at, has, burns = 0 } of m.on) {
+    for (const { at, has } of m.on) {
       const [id] = at, was = this.on.get(id); seen.add(id);
-      this.on.set(id, { mark: at, burns: now + burns, body: was?.body ?? middleOf(this.game, this.group, ...at), has: has.map(([element, many, ms]) => { const old = was?.has.find(h => h.element === element); return { element, many, until: now + ms, came: old && old.many >= many ? old.came : now }; }) });
-      if (burns && id) { const ail = this.elements.ail(id); if (now >= ail.burnt) ail.burn = now; ail.burnt = now + burns; }
+      this.on.set(id, { flames: 0, gust: 0, ...was, mark: at, body: was?.body ?? middleOf(this.game, this.group, ...at), has: has.map(([element, many, ms, most]) => { const old = was?.has.find(h => h.element === element); return { element, many, most, until: now + ms, came: old && old.many >= many ? old.came : now }; }) });
+      const fire = has.find(([e]) => e === 'fire');
+      if (fire && id) { const ail = this.elements.ail(id); if (now >= ail.burnt) ail.burn = now; ail.burnt = now + fire[2]; }
     }
     for (const id of this.on.keys()) if (!seen.has(id)) { this.on.delete(id); const ail = this.elements.ails.get(id); if (ail) ail.burnt = Math.min(ail.burnt, now); }
+    this.ties = m.ties.map(([a, b, strong]) => ({ a, b, strong, shown: this.ties.find(t => t.a === a && t.b === b)?.shown ?? 0 }));
   }
 
-  private fanned(mark: Mark) {
-    const body = this.body(mark), { x, z } = body.at();
-    airOf(this.game).burst({ element: 'wind', x, z, from: 1.3, far: 0.25, at: this.now, ends: this.now + 260, inward: true, things: 0.5 });
-    this.draw('fire', 700, fx => { fx.cloud('fire', x, z, 0.75, 420); fx.mark('fire', 0, 0.3, 0, 0.95, 900, 0, () => body.at()); });
-  }
-  private cash({ element, at, to, reach, ms = 0, healed = [] }: Extract<StacksNews, { t: 'cash' }>) {
-    const body = this.body(at), { x, z } = body.at(), wide = Math.max(1, reach);
-    switch (element) {
-      case 'fire':
-        this.draw('fire', 1200, fx => { fx.cloud('fire', x, z, wide * 0.55, 520); fx.ring('fire', x, z, 0.3, wide, 420); });
-        break;
-      case 'lightning': {
-        const bodies = [body, ...to.map(m => this.body(m))];
-        this.draw('lightning', 1600, fx => {
-          fx.strike('lightning', x, z, 320, 1.3); fx.earth('lightning', x, z, 1.2); fx.zap('lightning', body.at, 1.4, body.front);
-          bodies.slice(1).forEach((next, i) => fx.leap('lightning', bodies[i]!.at, next.at, { wait: 90 + i * 70, size: 1.2, front: Math.max(bodies[i]!.front, next.front), lands: () => this.draw('lightning', 300, f => f.zap('lightning', next.at, 1, next.front)) }));
+  private happens(m: Exclude<StacksNews, { t: 'on' }>) {
+    switch (m.t) {
+      case 'shock': {
+        const bodies = m.path.map(mark => this.body(mark)), { x, z } = bodies[0]!.at();
+        this.draw('lightning', 1400, fx => {
+          fx.strike('lightning', x, z, 280, 0.9); fx.earth('lightning', x, z, 0.8); fx.zap('lightning', bodies[0]!.at, 1.3, bodies[0]!.front);
+          bodies.slice(1).forEach((next, i) => fx.leap('lightning', bodies[i]!.at, next.at, { wait: 80 + i * 70, size: 1.2, front: Math.max(bodies[i]!.front, next.front), lands: () => this.draw('lightning', 300, f => f.zap('lightning', next.at, 1, next.front)) }));
         });
         break;
       }
-      case 'life':
-        this.draw('life', 1600, fx => { fx.bloom('life', () => ({ x, y: 0.05, z }), 1.15, 1100, true); fx.halo('life', body.at, 0.9, 420); healed.forEach((id, i) => fx.strand('life', body.at, this.person(id), { run: 180, stay: 420, bow: 0.2, many: i ? 2 : 3 })); });
-        for (const id of healed) this.in(200, () => this.draw('life', 900, fx => { fx.lift('life', this.person(id), 4, 800); fx.coil('life', this.person(id), 800, { r: 0.42, high: 1.4, loose: 0.3, turns: 1.8 }); }));
+      case 'shine':
+        this.draw('radiance', 900, fx => m.at.forEach(({ at, reach, many }, i) => {
+          const body = this.body(at), { x, z } = body.at(), strong = Math.min(1, many / 5);
+          fx.halo('radiance', body.at, 0.45 + 0.5 * strong, 360, strong > 0.7);
+          // One ring for the whole swing, as far as it shines.
+          if (!i) fx.ring('radiance', x, z, 0.3, reach, 260 + 200 * strong);
+        }));
         break;
-      case 'wind': {
-        const air = airOf(this.game), now = this.now;
-        for (let i = 0; i < 3; i++) air.burst({ element: 'wind', x, z, from: wide * (1 - i * 0.12), far: 0.35, at: now + i * ms * 0.24, ends: now + i * ms * 0.24 + ms * 0.6, inward: true, air: 1.2, things: 1 });
-        if (at[0]) this.elements.lifts.set(at[0], { from: now, ms: ms + 380, high: 0.95 });
-        for (const [id] of to) if (id) this.elements.lifts.set(id, { from: now + 60, ms, high: 0.28 });
-        this.in(ms, () => { const p = body.at(); air.burst({ element: 'wind', x: p.x, z: p.z, from: 0.3, far: 1.7, at: this.now, ends: this.now + 260, air: 0.8, things: 0.6 }); });
-        break;
-      }
-      case 'shadow': {
-        // It draws in, goes dark, and breaks open. If its enemy fell, it goes over to the next one first.
-        const goal = to[0] ? this.body(to[0]) : body, wait = to[0] ? 150 : 0;
-        if (to[0]) this.draw('shadow', 500, fx => fx.arcTo('shadow', body.at, goal.at, 260, 1.4, 0.3));
-        this.in(wait, () => { const p = goal.at(); this.draw('shadow', 1500, fx => { fx.ring('shadow', p.x, p.z, 1.7, 0.15, 210); fx.open('shadow', goal.at, null, 1.5, 1.25, []); fx.shatter(p.x, p.z, 0, 1.5); }); this.in(170, () => this.draw('shadow', 900, fx => { fx.cloud('shadow', p.x, p.z, 0.85, 520); fx.ring('shadow', p.x, p.z, 0.2, 1.5, 420); })); });
-        break;
-      }
-      case 'radiance':
-        this.draw('radiance', 1300, fx => { fx.strike('radiance', x, z, 520, 1.1); fx.halo('radiance', body.at, wide * 0.62, 520, true); fx.ring('radiance', x, z, 0.3, wide, 460); for (const m of to) fx.halo('radiance', this.body(m).at, 0.6, 380); });
-        break;
+      case 'share': this.runs.set(m.at[0], this.now + 260); for (const to of m.to) { const b = this.body(to); this.in(130, () => this.draw('shadow', 500, fx => fx.halo('shadow', b.at, 0.42, 300))); } break;
+      case 'deep': { const b = this.body(m.at); if (m.part > 0.15) this.draw('shadow', 700, fx => { const { x, z } = b.at(); fx.open('shadow', b.at, null, 0.45 + 0.85 * m.part, 0.4 + 0.7 * m.part, []); if (m.part >= 1) fx.ring('shadow', x, z, 1.3, 0.2, 260); }); break; }
+      case 'heal': { const from = this.body(m.at), many = this.on.get(m.at[0])?.has.find(h => h.element === 'life')?.many ?? 1; this.draw('life', 900, fx => { for (const id of m.to) { fx.strand('life', from.at, this.person(id), { run: 140, stay: 130, go: 200, size: 0.45 + 0.12 * many, bow: 0.18, many: many > 3 ? 2 : 1 }); fx.lift('life', this.person(id), 1 + Math.round(many / 3), 700); } }); break; }
     }
   }
 
-  frame(now: number) {
+  /** Whoever burns has flames on them: more and bigger ones for each stack, and with wind they roar. */
+  private burn(one: On, now: number) {
+    const fire = one.has.find(h => h.element === 'fire'), wind = one.has.find(h => h.element === 'wind');
+    if (!fire || !one.body || now < one.flames) return;
+    const stoked = wind ? mixed(fire.many, wind.many) : 0, { at, front } = one.body, part = Math.min(1, (fire.many - 1) / 4), size = (FLAMES.one + (FLAMES.five - FLAMES.one) * part) * (1 + (FLAMES.stoked / FLAMES.five - 1) * Math.min(1.4, stoked)), many = 1 + Math.round(part + 2 * Math.min(1.5, stoked)), aside = 0.1 + front * 0.22;
+    one.flames = now + FLAMES.every;
+    this.draw('fire', 700, fx => { for (let i = 0; i < many; i++) { const a = i / many * 6.283 + now / 500, x = many > 1 ? Math.sin(a) * aside : 0, z = many > 1 ? Math.cos(a) * aside : 0; fx.mark('fire', x, 0.25, z, size, FLAMES.lasts, i * 40, () => at()); } if (stoked > 0.5) { const p = at(); fx.spark('fire', p); fx.gleam({ ...p, y: 0.6 }, stoked); } });
+    if (stoked && now > one.gust) { one.gust = now + FLAMES.gust; const { x, z } = at(); airOf(this.game).burst({ element: 'wind', x, z, from: 0.5 + 0.8 * Math.min(1, stoked), far: 0.2, at: now, ends: now + 300, inward: true, air: 0.35 + 0.6 * Math.min(1, stoked), things: 0.25 }); }
+  }
+
+  frame(now: number, elapsedMs: number) {
     this.now = now;
     for (const o of this.later.filter(o => o.at <= now)) { this.later.splice(this.later.indexOf(o), 1); o.run(); }
-    for (const [id, l] of this.elements.lifts) if (now > l.from + l.ms) this.elements.lifts.delete(id);
     const count = new Map<Element, number>(IDS.map(e => [e, 0]));
     TO.set(0, 0, 1).applyQuaternion(FACING); RIGHT.set(1, 0, 0).applyQuaternion(FACING); HIGH.set(0, 1, 0).applyQuaternion(FACING);
     for (const [id, one] of this.on) {
@@ -138,15 +142,16 @@ class StackScene implements Scene {
       // The picture of an enemy may come a moment after the news about it.
       one.body ??= middleOf(this.game, this.group, ...one.mark);
       if (!one.body) continue;
+      this.burn(one, now);
       const { x, y, z } = one.body.at(), { front } = one.body, broad = id ? 0.12 + front * 0.62 : 1.3, rows = one.has.length;
       one.has.forEach((h, row) => {
-        const { sways, spins } = DRAWINGS[h.element], full = Math.round(STACKS.full), close = h.many >= full - 1, mesh = this.charms.get(h.element)!, left = h.until - now;
+        const { sways, spins } = DRAWINGS[h.element], full = h.many >= h.most, mesh = this.charms.get(h.element)!, left = h.until - now;
         if (left <= 0) return;
-        const pulse = close ? 1 + 0.16 * Math.sin(now / 70) : 1, fades = Math.min(1, left / RING.goes), high = (row - (rows - 1) / 2) * RING.row;
+        const fades = Math.min(1, left / RING.goes), high = (row - (rows - 1) / 2) * RING.row;
         for (let i = 0; i < h.many; i++) {
           const n = count.get(h.element)!; if (n >= MOST) return;
           // They keep their places in the ring, so an empty place shows how many are missing. The whole ring is in front of the body.
-          const a = now / RING.turn * 6.283 * (close ? 2 : 1) * (row % 2 ? -1 : 1) + i / full * 6.283 + id, near = Math.cos(a), fresh = i === h.many - 1 ? out((now - h.came) / RING.comes) : 1, size = (id ? 1 : 1.7) * RING.size * pulse * fades * fresh * (0.88 + 0.16 * near);
+          const a = now / RING.turn * 6.283 * (full ? 1.6 : 1) * (row % 2 ? -1 : 1) + i / h.most * 6.283 + id, near = Math.cos(a), fresh = i === h.many - 1 ? out((now - h.came) / RING.comes) : 1, size = (id ? 1 : 1.7) * RING.size * (full ? 1.12 : 1) * fades * fresh * (0.88 + 0.16 * near);
           PLACE.set(x, y, z).addScaledVector(RIGHT, Math.sin(a) * broad).addScaledVector(HIGH, high - near * broad * RING.tilt).addScaledVector(TO, front + 0.1 + near * 0.1);
           TURN.setFromAxisAngle(AHEAD, spins ? -now / 1000 * spins + i : (sways ?? 0) * Math.sin(now / 260 + i * 2)).premultiply(FACING);
           mesh.setMatrixAt(n, AT.compose(PLACE, TURN, SIZE.setScalar(Math.max(0.001, size)))); count.set(h.element, n + 1);
@@ -154,6 +159,30 @@ class StackScene implements Scene {
       });
     }
     for (const [e, mesh] of this.charms) { mesh.count = count.get(e)!; mesh.visible = mesh.count > 0; if (mesh.count) mesh.instanceMatrix.needsUpdate = true; }
+    this.tie(now, Math.min(100, elapsedMs) / 1000);
+  }
+  /** The threads between enemies. They grow thicker with their bond, and a hit runs along them as a thicker place. */
+  private tie(now: number, seconds: number) {
+    const [dark, rim] = this.threads as [THREE.InstancedMesh, THREE.InstancedMesh]; let n = 0;
+    for (const t of this.ties.slice(0, TIES)) {
+      const from = this.on.get(t.a)?.body, to = this.on.get(t.b)?.body; if (!from || !to) continue;
+      t.shown += (t.strong - t.shown) * Math.min(1, seconds * 4);
+      const a = from.at(), b = to.at(), runs = Math.max(this.runs.get(t.a) ?? 0, this.runs.get(t.b) ?? 0) - now, wide = THREAD.thin + (THREAD.thick - THREAD.thin) * t.shown;
+      const spot = (q: number) => new THREE.Vector3(a.x + (b.x - a.x) * q, a.y + (b.y - a.y) * q - THREAD.hangs * 4 * q * (1 - q) + 0.05 * Math.sin(q * 9 + now / 180 + t.a), a.z + (b.z - a.z) * q);
+      let last = spot(0);
+      for (let i = 1; i <= THREAD.pieces; i++) {
+        const next = spot(i / THREAD.pieces), way = next.clone().sub(last), long = way.length(), q = (i - 0.5) / THREAD.pieces, bulge = runs > 0 ? 1 + 1.6 * Math.exp(-40 * (((this.runs.get(t.a) ?? 0) > now ? q : 1 - q) - (1 - runs / 260)) ** 2) : 1;
+        // It lies across the view, and is thinner in its middle.
+        const angle = Math.atan2(way.dot(HIGH), way.dot(RIGHT)), w = wide * bulge * (0.7 + 0.6 * Math.abs(q - 0.5));
+        PLACE.copy(last).add(next).multiplyScalar(0.5); TURN.setFromAxisAngle(AHEAD, angle).premultiply(FACING);
+        const flat = Math.hypot(way.dot(HIGH), way.dot(RIGHT)) + Math.min(0.03, long * 0.2);
+        dark.setMatrixAt(n, AT.compose(PLACE, TURN, SIZE.set(flat, w, 1)));
+        rim.setMatrixAt(n++, AT.compose(PLACE.addScaledVector(TO, -0.03), TURN, SIZE.set(flat, w + 2 * THREAD.rim, 1)));
+        last = next;
+      }
+    }
+    for (const [id, until] of this.runs) if (until < now) this.runs.delete(id);
+    for (const mesh of this.threads) { mesh.count = n; mesh.visible = n > 0; if (n) mesh.instanceMatrix.needsUpdate = true; }
   }
 }
 

@@ -1,79 +1,86 @@
-// The six elements as they work from patches: what each puts on an enemy, and what it does when it is cashed out. Only descriptions and numbers.
-// features/stacks.ts has the one set of rules for all of them, so a new element, or a new pair that helps each other, is only a line here. Nothing in here names a weapon, and any mix works.
+// The six elements as they work from patches: what their stacks do while they are on an enemy, and how two elements on one enemy strengthen each other. Only descriptions and numbers.
+// features/stacks.ts has the one set of rules for all of them. Every number here can be changed by a patch, see Bend: how many stacks, how long, what they do, to whom, and how strongly two elements mix.
+// Nothing uses stacks up yet. A cash-out is meant to be something that people build on their patchwork: it would be one more kind of Bend, and take the stacks off in stacks.ts.
 export const ELEMENT_IDS = ['fire', 'lightning', 'life', 'wind', 'shadow', 'radiance'] as const;
 export type Element = (typeof ELEMENT_IDS)[number];
 export const isElement = (value: unknown): value is Element => (ELEMENT_IDS as readonly unknown[]).includes(value);
 
-/** What counts for all of them. The sliders of the playground change these numbers. Times in milliseconds, distances in tiles. */
-export const STACKS = {
-  /** So many cash out by themselves. */
-  full: 5,
-  /** Without another hit they are gone after this long. */
-  lasts: 6000,
-  /** The last blow of a combo puts on so many, any other one. */
-  last: 2,
-  /** How strong all cash-outs are. */
-  cash: 1,
-  /** An enemy that is defeated cashes out what is on it, from this many on. */
-  least: 2,
-  /** Nobody gets back more health than this from all of it: so much at once, and then so much a second. */
-  heals: { once: 12, each: 5 },
-  /** Two cash-outs on one enemy follow each other by this much, so that both are seen. */
-  gap: 160,
-};
-/** Wind fans the flames: what is left of a burn goes `faster` times as fast, and does this much more in all. */
-export const FAN = { faster: 2, more: 0.1 };
-
-/** What the stacks do while they are on. All damage is a part of what the hits did, so slow and quick weapons are alike. */
+/** What stacks do. Each can be there or not, and a stack can do several. `part` is always for each stack, and of what a hit does, so slow and quick weapons are alike. Times in milliseconds, distances in tiles. */
 export interface Hold {
-  /** This part of each hit burns on, over so long. A new hit starts the time again and adds to what is left. */
-  burns?: { part: number; ms: number };
-  /** This much slower for each stack. */
-  slows?: number;
-  /** Each hit gives back this part of its damage as health, for each stack that is on already. */
-  heals?: number;
-  /** Remembers this part of all the damage that people do to it. */
-  remembers?: number;
-  /** Each hit also does this part of its damage to others so close by, for each stack. */
-  shines?: { part: number; reach: number };
-}
-/** What a cash-out does. `part` is of all damage that the hits did which put the stacks on. */
-export interface Cash {
-  /** To the enemy itself. */
-  hits?: number;
-  /** To everyone else so close by. */
-  area?: { part: number; reach: number };
-  /** It jumps on, from one to the next. */
-  jumps?: { part: number; reach: number; many: number };
-  /** Puts so many stacks on everyone else close by, as strong as `part` says, but never the last one that is missing, so nothing goes round in circles. */
-  spreads?: { stacks: number; part: number; reach: number };
-  /** Lifts the enemy up and pulls the others to it. */
-  whirls?: { reach: number; ms: number; stuns: number };
-  /** Health for whoever did it, and for friends so close to the enemy. */
+  /** Burns for this part of the damage that people do to it in a second. */
+  burns?: { part: number };
+  /** Slower by this much. */
+  slows?: { part: number };
+  /** The more stacks, the more often a hit also shocks: `often` is how much of a shock each hit adds, for each stack. A shock does `part` of the hit, stuns, and jumps on to so many others. */
+  shocks?: { often: number; part: number; stuns: number; jumps: number; reach: number };
+  /** Hits give health to whoever hits, and `friends` as much of it to friends so close to them. */
   heals?: { part: number; friends: number; reach: number };
-  /** Deals all that it remembers. If its enemy falls, the next one so close by gets it. */
-  recalls?: { reach: number };
+  /** Hits light up, and harm everyone so close by, the enemy too. */
+  shines?: { part: number; reach: number };
+  /** Enemies with stacks so close to each other are tied together, and share out this part of each hit on one of them. A bond grows by `grows` of that for each second, up to `most` times as much on top. */
+  ties?: { part: number; reach: number; grows: number; most: number };
+  /** Each hit in a row on this enemy does more. After `hits` of them it is all of `part`. */
+  deepens?: { part: number; hits: number };
 }
-export interface Elemental { /** What people see. */ name: string; /** What its stacks are called. */ stack: string; /** Its cash-out. */ cashName: string; hold: Hold; cash: Cash; /** Which goes first when several cash out at once: the lowest. Wind gathers the enemies for all others. */ turn: number }
+export interface Elemental { /** What people see. */ name: string; /** What its stacks are called. */ stack: string; /** The most stacks. */ most: number; /** Without another hit they are gone after this long. */ lasts: number; hold: Hold }
+
+/** Two ways for shadow, to compare. Which one it is stands in ELEMENTALS. */
+export const SHADOWS = {
+  threads: { name: 'Threads between enemies', hold: { ties: { part: 0.07, reach: 5, grows: 0.25, most: 2 } } },
+  hunt: { name: 'One enemy, harder each hit', hold: { deepens: { part: 0.15, hits: 10 } } },
+} satisfies Record<string, { name: string; hold: Hold }>;
+export type ShadowWay = keyof typeof SHADOWS;
 
 export const ELEMENTALS: Record<Element, Elemental> = {
-  /** Damage over time. */
-  fire: { name: 'Fire', stack: 'Burn', cashName: 'Wildfire', turn: 1, hold: { burns: { part: 0.45, ms: 4000 } }, cash: { area: { part: 0.06, reach: 2.6 }, spreads: { stacks: 2, part: 0.18, reach: 2.6 } } },
-  /** Nothing, and then a lot. */
-  lightning: { name: 'Lightning', stack: 'Charge', cashName: 'Thunderbolt', turn: 2, hold: {}, cash: { hits: 0.45, jumps: { part: 0.15, reach: 3.5, many: 3 } } },
-  /** Keeps you alive. */
-  life: { name: 'Life', stack: 'Seeds', cashName: 'Bloom', turn: 5, hold: { heals: 0.012 }, cash: { hits: 0.12, heals: { part: 0.14, friends: 0.14, reach: 5 } } },
-  /** Crowd control. */
-  wind: { name: 'Wind', stack: 'Gust', cashName: 'Whirlwind', turn: 0, hold: { slows: 0.09 }, cash: { hits: 0.1, area: { part: 0.05, reach: 4 }, whirls: { reach: 4, ms: 600, stuns: 1100 } } },
-  /** One big target. */
-  shadow: { name: 'Shadow', stack: 'Doom', cashName: 'Reckoning', turn: 4, hold: { remembers: 0.7 }, cash: { recalls: { reach: 3 } } },
-  /** Many at once. */
-  radiance: { name: 'Radiance', stack: 'Glow', cashName: 'Flash', turn: 3, hold: { shines: { part: 0.025, reach: 2.4 } }, cash: { hits: 0.15, area: { part: 0.18, reach: 3.2 } } },
+  fire: { name: 'Fire', stack: 'Burn', most: 5, lasts: 6000, hold: { burns: { part: 0.07 } } },
+  lightning: { name: 'Lightning', stack: 'Charge', most: 5, lasts: 6000, hold: { shocks: { often: 0.05, part: 1.5, stuns: 500, jumps: 0, reach: 3.5 } } },
+  life: { name: 'Life', stack: 'Life Spirit', most: 5, lasts: 6000, hold: { heals: { part: 0.03, friends: 0, reach: 6 } } },
+  wind: { name: 'Wind', stack: 'Gust', most: 5, lasts: 6000, hold: { slows: { part: 0.07 } } },
+  shadow: { name: 'Shadow', stack: 'Shadow', most: 5, lasts: 6000, hold: SHADOWS.threads.hold },
+  radiance: { name: 'Radiance', stack: 'Glow', most: 5, lasts: 6000, hold: { shines: { part: 0.04, reach: 3 } } },
 };
+export const shadowWay = (): ShadowWay => (ELEMENTALS.shadow.hold === SHADOWS.hunt.hold ? 'hunt' : 'threads');
+export const setShadow = (way: ShadowWay) => { ELEMENTALS.shadow.hold = SHADOWS[way].hold; };
 
-/** Pairs that help each other: when the first cashes out, this happens to every enemy it reaches that has the second one on it.
- * fans: the burn goes faster and does a little more. sets: it cashes out right away, whatever it has. */
-export const SYNERGIES: readonly { readonly when: Element; readonly on: Element; readonly does: 'fans' | 'sets' }[] = [
-  { when: 'wind', on: 'fire', does: 'fans' },
-  { when: 'radiance', on: 'shadow', does: 'sets' },
+/** Changes numbers of a Hold by their names, such as 'burns.part'. What isn't there stays away. */
+export type Numbers = Readonly<Record<string, number>>;
+/** While both are on an enemy, `by` strengthens `on`: with five stacks of each, these numbers go up by so much of themselves (`more`), or by so much (`plus`). It grows with both, so five and one is a fifth of it. */
+export interface Mix { readonly by: Element; readonly on: Element; readonly name: string; readonly says: string; readonly more: Record<string, number>; readonly plus: Record<string, number> }
+export const MIXES: readonly Mix[] = [
+  { by: 'wind', on: 'fire', name: 'Stoked', says: 'Burns faster', more: { 'burns.part': 1.6 }, plus: {} },
+  { by: 'wind', on: 'lightning', name: 'Storm', says: 'Shocks jump to others', more: {}, plus: { 'shocks.jumps': 3 } },
+  { by: 'wind', on: 'life', name: 'Fresh air', says: 'Heals more', more: { 'heals.part': 0.8 }, plus: {} },
+  { by: 'wind', on: 'shadow', name: 'Deep night', says: 'Grows faster', more: { 'ties.grows': 1.5, 'ties.reach': 0.4, 'deepens.part': 0.5 }, plus: {} },
+  { by: 'wind', on: 'radiance', name: 'Clear sky', says: 'Shines further', more: { 'shines.reach': 0.5, 'shines.part': 0.3 }, plus: {} },
 ];
+/** What two elements count as full, for a mix. */
+const FULL = 5;
+/** How strongly two elements mix: 1 with five stacks of each, and more if somebody's patches allow more stacks. */
+export const mixed = (many: number, other: number): number => many * other / FULL ** 2;
+
+/** What a patch changes about elements. on: only this one. */
+export interface Bend {
+  readonly on?: Element;
+  /** So many more stacks. */ readonly most?: number;
+  /** Stacks last so many times as long. */ readonly lasts?: number;
+  readonly more?: Numbers; readonly plus?: Numbers;
+  /** Its stacks do this and nothing else. */ readonly hold?: Hold;
+  /** Elements mix so much more strongly: 0.5 is half as much again. */ readonly mixes?: number;
+}
+/** The same Hold with other numbers. */
+export function bent(hold: Hold, more: Numbers, plus: Numbers = {}, much = 1): Hold {
+  const next = structuredClone(hold) as Record<string, Record<string, number>>;
+  for (const [path, by] of Object.entries(more)) { const [what, key] = path.split('.') as [string, string]; if (next[what]?.[key] !== undefined) next[what][key]! *= 1 + by * much; }
+  for (const [path, by] of Object.entries(plus)) { const [what, key] = path.split('.') as [string, string]; if (next[what]?.[key] !== undefined) next[what][key]! += by * much; }
+  return next as Hold;
+}
+export interface Rules extends Elemental { /** How strongly it mixes, 1 as usual. */ mixes: number }
+/** An element as somebody's patches make it. */
+export function rulesFor(element: Element, bends: readonly Bend[]): Rules {
+  const own = ELEMENTALS[element], mine = bends.filter(b => !b.on || b.on === element);
+  const all: Rules = { ...own, most: Math.round(own.most), mixes: 1 };
+  // What replaces comes first, so that everything else works on it.
+  for (const b of mine) if (b.hold) all.hold = b.hold;
+  for (const b of mine) { all.most += b.most ?? 0; all.lasts *= b.lasts ?? 1; all.mixes += b.mixes ?? 0; if (b.more || b.plus) all.hold = bent(all.hold, b.more ?? {}, b.plus); }
+  return all;
+}

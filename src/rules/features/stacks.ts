@@ -1,147 +1,121 @@
-// Elements from patches: every hit puts stacks of its elements on the enemy, and enough of them cash out. What each element does is in ../elementals.ts, and nothing here asks which one it is.
-// Whoever hits an enemy adds to the same stacks, so friends build them up together. Harm from here is never a hit of its own: it puts nothing on by itself, but for what a cash-out spreads.
+// Elements from patches: every hit puts a stack of each of its elements on the enemy, and what they do there is in ../elementals.ts. Nothing here asks which element it is, so any mix works.
+// Whoever hits an enemy adds to the same stacks, so friends build them up together. Harm from here is never a hit of its own: it puts nothing on.
 import type { Adventure, Note } from '../adventure';
-import { ELEMENTALS, FAN, STACKS, SYNERGIES, type Element } from '../elementals';
+import { bent, MIXES, mixed, rulesFor, type Bend, type Element, type Hold, type Rules } from '../elementals';
 import { far, round } from '../numbers';
 import type { Player } from '../world';
-import { enemiesNear, foesIn, harm, impsIn, isDown, KILLED, STRUCK, stun, weaponOf, WEAPONS, type Foe, type Struck } from './combat';
 import { buildOf } from './build';
+import { enemiesNear, foesIn, harm, impsIn, isDown, KILLED, STRUCK, stun, type Foe, type Struck } from './combat';
 import type { Feature } from './feature';
-import { wornBy } from './gear';
-import { heal as healWith, staffOf } from './healing';
+import { heal } from './healing';
 import type { Imp } from './imps';
 
 type Enemy = Imp | Foe;
 /** An enemy as the browser knows it: its id, or 0 for a boss, and where it was. */
 export type Mark = readonly [id: number, x: number, z: number];
+/** One element on one enemy. */
+export type Seen = readonly [element: Element, many: number, ms: number, most: number];
 export type StacksNews =
-  /** All that is on enemies now, for each: its mark, then an element, how many stacks, and until when. Only when something changed. */
-  | { t: 'on'; now: number; on: { at: Mark; has: [element: Element, many: number, ms: number][]; /** It burns for so long still. */ burns?: number }[] }
-  /** A cash-out. to: whom it reached, in order. ms: how long a whirl pulls. */
-  | { t: 'cash'; by: number; element: Element; at: Mark; to: Mark[]; reach: number; ms?: number; /** Whom it healed. */ healed?: number[] }
-  /** These burn faster now. */
-  | { t: 'fan'; who: Mark[] };
+  /** All that is on enemies now, and which of them are tied together and how strongly, from 0 to 1. Only when something changed. */
+  | { t: 'on'; on: { at: Mark; has: Seen[] }[]; ties: [a: number, b: number, strong: number][] }
+  /** A hit shocked the first, and it jumped on to the others. */
+  | { t: 'shock'; by: number; path: Mark[] }
+  /** Hits lit these up, so far around, with so many stacks. */
+  | { t: 'shine'; by: number; at: { at: Mark; reach: number; many: number }[] }
+  /** A hit on the first went along the threads to the others. */
+  | { t: 'share'; by: number; at: Mark; to: Mark[] }
+  /** Hits in a row on it, as a part of the most there is. */
+  | { t: 'deep'; by: number; at: Mark; part: number }
+  /** Health went over from the enemy to these people. */
+  | { t: 'heal'; by: number; at: Mark; to: number[] };
 
-/** One element on one enemy. fed: the damage of the hits that put it on. */
-interface Stack { many: number; until: number; fed: number; /** What is still to burn, and until when. */ left: number; ends: number; bite: number; /** Fanned since it was lit. */ fanned: boolean; /** Damage that it remembers. */ holds: number; by: Player }
-interface World { on: Map<Enemy, Map<Element, Stack>>; later: { at: number; run: () => void }[]; whirls: { at: Enemy; x: number; z: number; until: number; who: Imp[] }[]; told: string }
+/** by: who put on the last one. power: how much damage people do to it in a second, for what burns. charge: how far the next shock is, from 0 to 1. row: hits in a row. tied: for how many seconds it has been tied. */
+interface Stack { many: number; until: number; by: Player; power: number; hit: number; bite: number; charge: number; row: number; tied: number }
+interface World { on: Map<Enemy, Map<Element, Stack>>; told: string }
 const worlds = new WeakMap<Adventure, World>();
-const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { on: new Map(), later: [], whirls: [], told: '' }).get(adventure)!;
+const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { on: new Map(), told: '' }).get(adventure)!;
 const tell = (adventure: Adventure, news: StacksNews, player?: Player) => { adventure.news('stacks', news as unknown as Note, player); };
 const tenth = (n: number) => Math.round(n * 10) / 10;
 const markOf = (who: Enemy): Mark => ['kind' in who ? who.id : 0, round(who.x), round(who.z)];
 /** How often a burn bites. */
 const BITE = 400;
-/** How fast a whirl pulls, in tiles a second, and how near it brings them. */
-const PULL = { speed: 7, near: 0.75 };
 /** Nothing gets slower than this. */
-const SLOWEST = 0.4;
+const SLOWEST = 0.35;
+/** Nobody gets back more health than this from their hits, or a crowd would heal without end: so much at once, and then so much a second. */
+export const MENDS = { once: 10, each: 7 };
 
 const isGone = (adventure: Adventure, who: Enemy) => ('kind' in who ? who.hp <= 0 || !impsIn(adventure).has(who.id) : !foesIn(adventure).has(who));
-/** What an element has on an enemy, for others such as the tags. */
+const bendsOf = (adventure: Adventure, player: Player): readonly Bend[] => buildOf(adventure, player).bends ?? [];
+/** How many stacks of an element an enemy has. */
 export const stacksOn = (adventure: Adventure, who: Enemy, element: Element): number => worldOf(adventure).on.get(who)?.get(element)?.many ?? 0;
-export const isAblaze = (adventure: Adventure, who: Enemy): boolean => (worldOf(adventure).on.get(who)?.get('fire')?.left ?? 0) > 0;
 
-/** Harm from an element. Whatever remembers damage hears of it too. */
-function hurt(adventure: Adventure, player: Player, who: Enemy, damage: number, recalled = false) {
-  if (damage < 0.05 || isGone(adventure, who)) return;
-  if (!recalled) recall(adventure, who, damage);
-  harm(adventure, player, who, tenth(damage));
+/** What an element's stacks do on this enemy right now, with the patches of whoever put them on, and with what the other elements there add. */
+function holdOn(adventure: Adventure, all: ReadonlyMap<Element, Stack>, element: Element, rules: Rules): Hold {
+  let { hold } = rules;
+  for (const mix of MIXES) {
+    const other = mix.on === element ? all.get(mix.by) : undefined;
+    if (other) hold = bent(hold, mix.more, mix.plus, mixed(all.get(element)!.many, other.many) * Math.max(rules.mixes, rulesFor(mix.by, bendsOf(adventure, other.by)).mixes));
+  }
+  return hold;
 }
-function recall(adventure: Adventure, who: Enemy, damage: number) {
-  for (const [element, s] of worldOf(adventure).on.get(who) ?? []) if (s.many > 0) s.holds += damage * (ELEMENTALS[element].hold.remembers ?? 0);
-}
+const doesOn = (adventure: Adventure, who: Enemy): { s: Stack; most: number; hold: Hold }[] => {
+  const all = worldOf(adventure).on.get(who);
+  return all ? [...all].map(([element, s]) => { const rules = rulesFor(element, bendsOf(adventure, s.by)); return { s, most: rules.most, hold: holdOn(adventure, all, element, rules) }; }) : [];
+};
+function hurt(adventure: Adventure, player: Player, who: Enemy, damage: number) { if (damage >= 0.05 && !isGone(adventure, who)) harm(adventure, player, who, tenth(damage)); }
 
-/** Health that someone gets back, as long as they have room for more. A crowd would heal without end. */
 const room = new WeakMap<Player, { left: number; at: number }>();
-function mend(adventure: Adventure, from: Player, to: Player, much: number) {
-  const { once, each } = STACKS.heals, { now } = adventure, was = room.get(to), left = Math.min(once, (was?.left ?? once) + (now - (was?.at ?? now)) / 1000 * each), got = Math.min(left, much);
-  if (got < 0.05) return;
-  room.set(to, { left: left - (healWith(adventure, from, to, got, 'steal', null)), at: now });
+function mend(adventure: Adventure, from: Player, to: Player, much: number): boolean {
+  const { now } = adventure, was = room.get(to), left = Math.min(MENDS.once, (was?.left ?? MENDS.once) + (now - (was?.at ?? now)) / 1000 * MENDS.each), got = Math.min(left, much);
+  if (got < 0.05) return false;
+  const given = heal(adventure, from, to, got, 'steal', null);
+  room.set(to, { left: left - given, at: now });
+  return given > 0;
 }
 
-/** Puts stacks on an enemy. damage: what the hit did. spread: it came from a cash-out, and doesn't make the next one stronger, or a crowd would make it grow without end. */
-function put(adventure: Adventure, player: Player, who: Enemy, element: Element, many: number, damage: number, spread = false) {
-  const { on } = worldOf(adventure), { now } = adventure, { hold } = ELEMENTALS[element];
-  const all = on.get(who) ?? on.set(who, new Map()).get(who)!, s = all.get(element) ?? { many: 0, until: 0, fed: 0, left: 0, ends: 0, bite: 0, fanned: false, holds: 0, by: player };
-  all.set(element, s);
-  s.many = Math.min(Math.round(STACKS.full), s.many + many); s.until = now + STACKS.lasts; if (!spread) s.fed += damage; s.by = player;
-  if (hold.burns) { if (s.left <= 0) s.bite = now + BITE; s.left += damage * hold.burns.part; s.ends = now + hold.burns.ms; s.fanned = false; }
-}
+/** Those who are tied to this one. */
+const tiedTo = (adventure: Adventure, who: Enemy, reach: number): Enemy[] => [...worldOf(adventure).on].filter(([o]) => o !== who && !isGone(adventure, o) && far(o, who) <= reach).filter(([, all]) => [...all].some(([e, s]) => rulesFor(e, bendsOf(adventure, s.by)).hold.ties)).map(([o]) => o);
 
 /** What a hit with these elements does to everyone it hit. For a weapon this happens by itself. Anything else that hits, such as a dash, a burst or a throw, calls it. */
-export function soak(adventure: Adventure, player: Player, elements: readonly Element[], hits: readonly { who: Enemy; damage: number }[], many = 1) {
+export function soak(adventure: Adventure, player: Player, elements: readonly Element[], hits: readonly { who: Enemy; damage: number }[]) {
   if (!elements.length) return;
+  const { on } = worldOf(adventure), { now } = adventure, bends = bendsOf(adventure, player), lit: { at: Mark; reach: number; many: number }[] = [], struck = new Set(hits.map(h => h.who));
+  // Whoever they turn away from isn't hit in a row any more.
+  for (const [who, all] of on) if (!struck.has(who)) for (const s of all.values()) if (s.by === player) s.row = 0;
   for (const { who, damage } of hits) {
+    if (isGone(adventure, who)) continue;
+    const all = on.get(who) ?? on.set(who, new Map()).get(who)!;
     for (const element of elements) {
-      const { hold } = ELEMENTALS[element], had = stacksOn(adventure, who, element);
-      if (hold.heals && had) mend(adventure, player, player, damage * hold.heals * had);
-      if (hold.shines && had) for (const o of enemiesNear(adventure, who, hold.shines.reach)) if (o !== who) hurt(adventure, player, o, damage * hold.shines.part * had);
-      if (!isGone(adventure, who)) put(adventure, player, who, element, many, damage);
+      const { most, lasts } = rulesFor(element, bends), s = all.get(element) ?? { many: 0, until: 0, by: player, power: damage / 0.7, hit: now - 700, bite: now + BITE, charge: 0, row: 0, tied: 0 };
+      all.set(element, s);
+      // How hard they hit in all, whether that is with few heavy blows or many light ones.
+      const gap = Math.min(2000, Math.max(200, now - s.hit)) / 1000;
+      s.power += (damage / gap - s.power) * Math.min(1, gap); s.hit = now;
+      s.many = Math.max(s.many, Math.min(most, s.many + 1)); s.until = now + lasts; s.by = player; s.row++;
     }
-    recall(adventure, who, damage);
   }
-  for (const { who } of hits) if (!isGone(adventure, who)) ripe(adventure, who);
-}
-/** Cashes out whatever is full, one after another. */
-function ripe(adventure: Adventure, who: Enemy) {
-  const { on, later } = worldOf(adventure), full = [...on.get(who) ?? []].filter(([, s]) => s.many >= Math.round(STACKS.full)).map(([element]) => element).sort((a, b) => ELEMENTALS[a].turn - ELEMENTALS[b].turn);
-  let wait = 0;
-  for (const element of full) {
-    // One before it may have set it off already.
-    const paid = pay(adventure, who, element);
-    if (!paid) continue;
-    if (wait) later.push({ at: adventure.now + wait, run: () => cash(adventure, who, element, paid) }); else cash(adventure, who, element, paid);
-    // What comes after a whirl waits until everyone is there.
-    wait += ELEMENTALS[element].cash.whirls?.ms ?? STACKS.gap;
+  // Only once everyone has their stacks, so that it doesn't matter who was hit first.
+  for (const { who, damage } of hits) for (const { s, hold } of doesOn(adventure, who)) {
+    const { shocks, heals, shines, ties, deepens } = hold;
+    if (shocks && (s.charge += shocks.often * s.many) >= 1) {
+      s.charge = 0;
+      const path: Enemy[] = [who];
+      while (path.length <= Math.floor(shocks.jumps + 0.01)) { const next = enemiesNear(adventure, path.at(-1)!, shocks.reach).find(o => !path.includes(o)); if (!next) break; path.push(next); }
+      tell(adventure, { t: 'shock', by: player.id, path: path.map(markOf) });
+      for (const o of path) { if (shocks.stuns && !isGone(adventure, o)) stun(adventure, o, shocks.stuns); hurt(adventure, player, o, damage * shocks.part); }
+    }
+    if (heals) {
+      const much = damage * heals.part * s.many, to = [...adventure.players.values()].filter(p => !isDown(adventure, p) && (p === player || (heals.friends > 0 && far(p, player) <= heals.reach))).filter(p => mend(adventure, player, p, p === player ? much : much * heals.friends));
+      if (to.length) tell(adventure, { t: 'heal', by: player.id, at: markOf(who), to: to.map(p => p.id) });
+    }
+    if (shines) { lit.push({ at: markOf(who), reach: tenth(shines.reach), many: s.many }); for (const o of enemiesNear(adventure, who, shines.reach)) hurt(adventure, player, o, damage * shines.part * s.many); }
+    if (ties) {
+      const others = tiedTo(adventure, who, ties.reach), much = damage * ties.part * s.many * (1 + Math.min(ties.most, s.tied * ties.grows));
+      if (others.length) { tell(adventure, { t: 'share', by: player.id, at: markOf(who), to: others.map(markOf) }); for (const o of others) hurt(adventure, player, o, much / others.length); }
+    }
+    if (deepens) { const part = Math.min(1, s.row / Math.max(1, deepens.hits)); tell(adventure, { t: 'deep', by: player.id, at: markOf(who), part: Math.round(part * 100) / 100 }); hurt(adventure, player, who, damage * deepens.part * s.many * part); }
   }
-}
-/** What a cash-out has to work with. */
-interface Paid { by: Player; fed: number; holds: number }
-/** Takes the stacks off. What burns goes on burning. */
-function pay(adventure: Adventure, who: Enemy, element: Element): Paid | null {
-  const s = worldOf(adventure).on.get(who)?.get(element);
-  if (!s || !s.many) return null;
-  const paid = { by: s.by, fed: s.fed, holds: s.holds };
-  s.many = 0; s.fed = 0; s.holds = 0;
-  return paid;
-}
-function cash(adventure: Adventure, who: Enemy, element: Element, { by, fed, holds }: Paid) {
-  const { cash: does } = ELEMENTALS[element], world = worldOf(adventure), { now } = adventure, much = fed * STACKS.cash, fell = isGone(adventure, who), at = { x: who.x, z: who.z };
-  const reached: Enemy[] = [], reach = Math.max(does.area?.reach ?? 0, does.spreads?.reach ?? 0, does.whirls?.reach ?? 0);
-  const near = reach ? enemiesNear(adventure, at, reach).filter(o => o !== who) : [], within = (o: Enemy, far_: number) => far(o, at) - ('kind' in o ? 0 : o.radius) <= far_;
-  let healed: Player[] | undefined;
-  if (does.jumps) {
-    const { reach: leap, many } = does.jumps; let last: Enemy = who;
-    while (reached.length < many) { const next = enemiesNear(adventure, last, leap).find(o => o !== who && !reached.includes(o)); if (!next) break; reached.push(last = next); }
-  } else if (does.recalls && fell) { const next = enemiesNear(adventure, at, does.recalls.reach).find(o => o !== who); if (next) reached.push(next); } else reached.push(...near);
-  if (does.heals) healed = [...adventure.players.values()].filter(p => !isDown(adventure, p) && (p === by || far(p, at) <= does.heals!.reach));
-  // First what everyone sees, then what it does: that may defeat others, and they cash out in their turn.
-  tell(adventure, { t: 'cash', by: by.id, element, at: markOf(who), to: reached.map(markOf), reach, ...(does.whirls && { ms: does.whirls.ms }), ...(healed && { healed: healed.map(p => p.id) }) });
-  if (does.whirls) {
-    const pulled = reached.filter((o): o is Imp => 'kind' in o);
-    world.whirls.push({ at: who, ...at, until: now + does.whirls.ms, who: pulled });
-    for (const o of [...(fell ? [] : [who]), ...pulled]) stun(adventure, o, does.whirls.stuns);
-  }
-  const touched = new Set<Enemy>(reached); if (!fell) touched.add(who);
-  for (const { when, on, does: what } of SYNERGIES) if (when === element) {
-    if (what === 'fans') fan(adventure, [...touched], on, does.whirls?.ms ?? 0);
-    else for (const o of touched) { const paid = pay(adventure, o, on); if (paid) world.later.push({ at: now + STACKS.gap, run: () => cash(adventure, o, on, paid) }); }
-  }
-  if (does.spreads) for (const o of near) if (within(o, does.spreads.reach)) { const room = Math.round(STACKS.full) - 1 - stacksOn(adventure, o, element); put(adventure, by, o, element, Math.max(0, Math.min(room, does.spreads.stacks)), much * does.spreads.part, true); }
-  if (does.recalls) { for (const o of fell ? reached : [who]) hurt(adventure, by, o, holds * STACKS.cash, true); }
-  if (does.hits && !fell) hurt(adventure, by, who, much * does.hits);
-  if (does.area) for (const o of near) if (within(o, does.area.reach)) hurt(adventure, by, o, much * does.area.part);
-  if (does.jumps) for (const o of reached) hurt(adventure, by, o, much * does.jumps.part);
-  if (does.heals) for (const p of healed!) mend(adventure, by, p, much * (p === by ? does.heals.part : does.heals.friends));
-}
-/** Wind gets into a fire, once for each time that it was lit. */
-function fan(adventure: Adventure, who: readonly Enemy[], element: Element, wait: number) {
-  worldOf(adventure).later.push({ at: adventure.now + wait, run: () => {
-    const { on } = worldOf(adventure), { now } = adventure, lit: Enemy[] = [];
-    for (const o of who) { const s = on.get(o)?.get(element); if (!s || s.left <= 0 || s.fanned || isGone(adventure, o)) continue; s.left *= 1 + FAN.more; s.ends = now + (s.ends - now) / Math.max(1, FAN.faster); s.fanned = true; lit.push(o); }
-    if (lit.length) tell(adventure, { t: 'fan', who: lit.map(markOf) });
-  } });
+  if (lit.length) tell(adventure, { t: 'shine', by: player.id, at: lit });
 }
 
 /** The hits of one swing are heard one by one, and count together at the end of the step. */
@@ -151,67 +125,36 @@ STRUCK.push((adventure, struck) => {
   const all = swings.get(adventure) ?? swings.set(adventure, new Map()).get(adventure)!, mine = all.get(struck.player);
   if (mine) mine.push(struck); else all.set(struck.player, [struck]);
 });
-/** Whether this is the last blow of their combo. */
-const isLast = (adventure: Adventure, { player, move }: Struck) => { const name = weaponOf(wornBy(adventure, player)); return move === (staffOf(name)?.pulses.length ?? WEAPONS[name].moves.length) - 1; };
-/** Whoever is defeated cashes out what is on them. Everyone who helped is told of it, and it happens once. */
-KILLED.push((adventure, _player, imp) => {
-  const all = worldOf(adventure).on.get(imp);
-  if (!all) return;
-  let wait = 60;
-  for (const [element, s] of [...all].sort(([a], [b]) => ELEMENTALS[a].turn - ELEMENTALS[b].turn)) {
-    if (s.many < STACKS.least) continue;
-    const paid = pay(adventure, imp, element)!;
-    worldOf(adventure).later.push({ at: adventure.now + wait, run: () => cash(adventure, imp, element, paid) });
-    wait += STACKS.gap;
-  }
-  worldOf(adventure).on.delete(imp);
-});
+KILLED.push((adventure, _player, imp) => { worldOf(adventure).on.delete(imp); });
 
 export const stacks: Feature = {
   gear: true,
-  joined(adventure, player) { worldOf(adventure).told = ''; tell(adventure, { t: 'on', now: adventure.now, on: seen(adventure) }, player); },
+  joined(adventure, player) { tell(adventure, seen(adventure), player); },
   left(adventure, player) { swings.get(adventure)?.delete(player); },
   step(adventure) {
     const world = worldOf(adventure), { now } = adventure, mine = swings.get(adventure);
-    const due = world.later.filter(o => o.at <= now);
-    if (due.length) { world.later = world.later.filter(o => o.at > now); for (const o of due) o.run(); }
-    if (mine?.size) { const all = [...mine]; mine.clear(); for (const [player, hit] of all) soak(adventure, player, buildOf(adventure, player).slots.weapon?.elements ?? [], hit, isLast(adventure, hit[0]!) ? Math.round(STACKS.last) : 1); }
+    if (mine?.size) { const all = [...mine]; mine.clear(); for (const [player, hit] of all) soak(adventure, player, buildOf(adventure, player).slots.weapon?.elements ?? [], hit); }
     for (const [who, all] of world.on) {
-      if (isGone(adventure, who)) { if ('kind' in who) who.slowed = 1; world.on.delete(who); continue; }
+      for (const [element, s] of all) if (now >= s.until) all.delete(element);
       let slow = 1;
-      for (const [element, s] of all) {
-        const { hold } = ELEMENTALS[element];
-        if (s.many && now >= s.until) { s.many = 0; s.fed = 0; s.holds = 0; }
-        if (s.left > 0 && now >= s.bite) {
-          // As much as it takes to be over in time.
-          const part = Math.min(1, BITE / Math.max(BITE, s.ends - now + BITE)), much = s.left * part;
-          s.left = part >= 1 ? 0 : s.left - much; s.bite = now + BITE;
-          hurt(adventure, s.by, who, much);
-          if (isGone(adventure, who)) break;
-        }
-        if (hold.slows) slow -= hold.slows * s.many;
-        if (!s.many && s.left <= 0) all.delete(element);
+      for (const { s, hold: { burns, slows, ties } } of doesOn(adventure, who)) {
+        if (slows) slow -= slows.part * s.many;
+        if (ties) s.tied = tiedTo(adventure, who, ties.reach).length ? s.tied + 0.05 : 0;
+        if (burns && now >= s.bite) { s.bite = now + BITE; hurt(adventure, s.by, who, s.power * burns.part * s.many * BITE / 1000); }
       }
-      if ('kind' in who) who.slowed = Math.max(SLOWEST, slow);
-      if (!all.size) world.on.delete(who);
+      const gone = isGone(adventure, who);
+      if ('kind' in who) who.slowed = gone || !all.size ? 1 : Math.max(SLOWEST, slow);
+      if (gone || !all.size) world.on.delete(who);
     }
-    world.whirls = world.whirls.filter(w => now < w.until);
-    for (const w of world.whirls) {
-      if (!isGone(adventure, w.at)) { w.x = w.at.x; w.z = w.at.z; }
-      for (const imp of w.who) {
-        if (isGone(adventure, imp)) continue;
-        const dx = w.x - imp.x, dz = w.z - imp.z, gap = Math.hypot(dx, dz), speed = gap > PULL.near ? Math.min(PULL.speed, (gap - PULL.near) * 12) : 0;
-        if (speed) { imp.vx = dx / gap * speed; imp.vz = dz / gap * speed; }
-      }
-    }
-    const on = seen(adventure), told = JSON.stringify(on.map(o => [o.at[0], o.has.map(([e, n, ms]) => [e, n, Math.round((now + ms) / 500)]), o.burns && Math.round((now + o.burns) / 500)]));
-    if (told !== world.told) { world.told = told; tell(adventure, { t: 'on', now, on }); }
+    const news = seen(adventure), told = JSON.stringify([news.on.map(o => [o.at[0], o.has.map(([e, n, ms]) => [e, n, Math.round((now + ms) / 500)])]), news.ties]);
+    if (told !== world.told) { world.told = told; tell(adventure, news); }
   },
 };
-function seen(adventure: Adventure) {
-  const { now } = adventure;
-  return [...worldOf(adventure).on].filter(([who]) => !isGone(adventure, who)).map(([who, all]) => {
-    const burns = Math.max(0, ...[...all.values()].map(s => (s.left > 0 ? Math.round(s.ends - now) : 0)));
-    return { at: markOf(who), has: [...all].filter(([, s]) => s.many > 0).map(([e, s]): [Element, number, number] => [e, s.many, Math.round(s.until - now)]), ...(burns && { burns }) };
-  }).filter(o => o.has.length || o.burns);
+function seen(adventure: Adventure): Extract<StacksNews, { t: 'on' }> {
+  const { now } = adventure, all = [...worldOf(adventure).on].filter(([who]) => !isGone(adventure, who)), ties: [number, number, number][] = [];
+  for (const [who] of all) for (const { s, most, hold: { ties: tie } } of doesOn(adventure, who)) if (tie) for (const o of tiedTo(adventure, who, tie.reach)) {
+    const a = markOf(who)[0], b = markOf(o)[0];
+    if (!ties.some(([c, d]) => (c === a && d === b) || (c === b && d === a))) ties.push([a, b, Math.round(s.many / most * (1 + Math.min(tie.most, s.tied * tie.grows)) / (1 + tie.most) * 10) / 10]);
+  }
+  return { t: 'on', on: all.map(([who, own]) => ({ at: markOf(who), has: [...own].map(([e, s]): Seen => [e, s.many, Math.round(s.until - now), rulesFor(e, bendsOf(adventure, s.by)).most]) })), ties };
 }

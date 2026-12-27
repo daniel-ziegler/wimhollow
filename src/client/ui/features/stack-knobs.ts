@@ -1,43 +1,45 @@
-// The section "Elements" of ?test=feel: every number of what elements do to enemies, as they stand in rules/elementals.ts. A new number there gets its slider here by itself.
-import { ELEMENT_IDS, ELEMENTALS, FAN, STACKS, type Element } from '../../../rules/elementals';
+// The section "Elements" of ?test=feel: every number of what elements do to enemies, as they stand in rules/elementals.ts, and the switch between the two ways of shadow. A new number there needs only its name here.
+import { ELEMENT_IDS, ELEMENTALS, MIXES, setShadow, SHADOWS, shadowWay, type Element, type ShadowWay } from '../../../rules/elementals';
 import { keptHere } from '../pane';
 import { inWords, isMoved, sliderGroups, type Slider } from './feel-knobs';
 
-type Whose = 'all' | Element;
-const WHOSE: readonly Whose[] = ['all', ...ELEMENT_IDS];
-const nameOf = (who: Whose) => (who === 'all' ? 'All elements' : ELEMENTALS[who].name);
-/** What each number is called, and the end of its slider if twice and a half as much isn't it. */
+/** What each number is called, and the end of its slider if two and a half times as much isn't it. */
 const WORDS: Readonly<Record<string, string | readonly [name: string, max: number, whole?: true]>> = {
-  full: ['Stacks for a cash-out', 12, true], lasts: ['How long stacks stay', 15000], last: ['Stacks from the last blow of a combo', 5, true], cash: 'Strength of cash-outs', least: ['Stacks that go off when an enemy falls', 12, true], gap: 'Time between two cash-outs',
-  'heals.once': 'Most health at once', 'heals.each': 'Most health each second',
-  'fan.faster': ['Fanned flames: how much faster', 5], 'fan.more': ['Fanned flames: more damage', 1],
-  'burns.part': 'Burns for this part of a hit', 'burns.ms': 'How long it burns', slows: ['Slower for each stack', 0.2], heals: 'Health from a hit, for each stack', remembers: 'Part of the damage it remembers', 'shines.part': 'Damage to others, for each stack', 'shines.reach': 'How far it shines',
-  hits: 'Damage to the enemy', 'area.part': 'Damage around', 'area.reach': 'How far it reaches', 'jumps.part': 'Damage of each jump', 'jumps.reach': 'How far it jumps', 'jumps.many': ['How many jumps', 8, true], 'spreads.stacks': ['Stacks it spreads', 4, true], 'spreads.part': 'Strength of what it spreads', 'spreads.reach': 'How far it spreads',
-  'whirls.reach': 'How far it pulls', 'whirls.ms': 'How long it pulls', 'whirls.stuns': 'How long it stuns', 'heals.part': 'Health for you', 'heals.friends': 'Health for friends', 'heals.reach': 'How far friends can be', 'recalls.reach': 'How far it goes to another enemy',
+  most: ['Most stacks', 12, true], lasts: 'How long stacks stay',
+  'burns.part': 'Burns for, each stack', 'slows.part': ['Slows, each stack', 0.15],
+  'shocks.often': 'How often it shocks, each stack', 'shocks.part': 'Damage of a shock', 'shocks.stuns': 'How long it stuns', 'shocks.jumps': ['Jumps to others', 6], 'shocks.reach': 'How far it jumps',
+  'heals.part': 'Health from a hit, each stack', 'heals.friends': ['Part of it for friends', 1], 'heals.reach': 'How far friends can be',
+  'shines.part': 'Damage around, each stack', 'shines.reach': 'How far it shines',
+  'ties.part': 'Damage it shares, each stack', 'ties.reach': 'How long a thread can be', 'ties.grows': 'How fast the bond grows', 'ties.most': 'How strong it gets',
+  'deepens.part': 'More damage, each stack', 'deepens.hits': ['Hits in a row until the most', 30, true],
 };
-function slidersIn(part: string, start: string, all: object, before = ''): Slider[] {
+/** flat: only the numbers that stand in it directly. */
+function slidersIn(part: string, start: string, all: object, before = '', flat = false): Slider[] {
   return Object.entries(all).flatMap(([key, value]): Slider[] => {
     const path = before + key, own = all as Record<string, number>;
-    if (typeof value === 'object' && value) return slidersIn(part, start, value as object, `${path}.`);
+    if (typeof value === 'object' && value) return flat ? [] : slidersIn(part, start, value as object, `${path}.`);
     const words = WORDS[path];
     if (typeof value !== 'number' || !words) return [];
     const [name, max, whole] = typeof words === 'string' ? [words, value * 2.5] : words;
     return [{ part, key: `${start}.${path}`, name, min: whole ? 1 : 0, max, step: whole ? 1 : Number((max / 200).toPrecision(1)), was: value, get: () => own[key]!, set: now => { own[key] = now; } }];
   });
 }
-const ALL = Object.fromEntries(WHOSE.map(who => {
-  if (who === 'all') return [who, [...slidersIn('Stacks and cash-outs', who, STACKS), ...slidersIn('Wind and Fire', who, { fan: FAN })]];
-  const { stack, cashName, hold, cash } = ELEMENTALS[who];
-  return [who, [...slidersIn(`${stack}: while stacks are on`, `${who}.hold`, hold), ...slidersIn(`${cashName}: the cash-out`, `${who}.cash`, cash)]];
-})) as Record<Whose, Slider[]>;
-const every = () => WHOSE.flatMap(who => ALL[who]);
+/** Shadow has its two ways. Each keeps its own sliders. */
+const OF = Object.fromEntries(ELEMENT_IDS.map(e => [e, [
+  ...slidersIn(`${ELEMENTALS[e].stack}, its stacks`, e, ELEMENTALS[e], '', true),
+  ...(e === 'shadow' ? (Object.keys(SHADOWS) as ShadowWay[]).flatMap(way => slidersIn(SHADOWS[way].name, e, SHADOWS[way].hold)) : slidersIn('What they do', e, ELEMENTALS[e].hold)),
+  ...MIXES.filter(m => m.by === e || m.on === e).flatMap(m => [...slidersIn(`${m.name}: ${ELEMENTALS[m.by].name} on ${ELEMENTALS[m.on].name}`, `${m.name}.more`, m.more), ...slidersIn(`${m.name}: ${ELEMENTALS[m.by].name} on ${ELEMENTALS[m.on].name}`, `${m.name}.plus`, m.plus)]),
+]])) as Record<Element, Slider[]>;
+/** A mix stands under both of its elements. */
+const every = () => [...new Map(ELEMENT_IDS.flatMap(e => OF[e]).map(k => [k.key, k])).values()];
 
-/** What was moved, for the address: "all.full~4,fire.hold.burns.part~0.6". */
-export const stackText = () => every().filter(isMoved).map(k => `${k.key}~${Number(k.get().toFixed(3))}`).join(',');
+/** What was moved, for the address: "hunt,fire.burns.part~0.1". */
+export const stackText = () => [...(shadowWay() === 'threads' ? [] : [shadowWay()]), ...every().filter(isMoved).map(k => `${k.key}~${Number(k.get().toFixed(3))}`)].join(',');
 export const stackMoved = (): Slider[] => every().filter(isMoved);
-export const stackWords = (): string[] => WHOSE.flatMap(who => inWords(nameOf(who), ALL[who]));
+export const stackWords = (): string[] => [...(shadowWay() === 'threads' ? [] : [`Shadow: ${SHADOWS[shadowWay()].name}`]), ...inWords('', every())];
 export function readStacks(text: string | null) {
   for (const one of (text ?? '').split(',')) {
+    if (Object.hasOwn(SHADOWS, one)) { setShadow(one as ShadowWay); continue; }
     const [key, much] = one.split('~'), value = Number(much), k = every().find(s => s.key === key);
     if (k && much && Number.isFinite(value)) k.set(Math.min(k.max, Math.max(k.min, value)));
   }
@@ -45,14 +47,16 @@ export function readStacks(text: string | null) {
 
 /** changed: after each move. */
 export function stackKnobs(changed: () => void) {
-  const element = document.createElement('div'), before = keptHere.read<{ who: Whose; opened: [string, boolean][] }>('stack-knobs'), opened = new Map<string, boolean>(before?.opened);
-  let who: Whose = before?.who ?? 'all';
+  const element = document.createElement('div'), before = keptHere.read<{ who: Element; opened: [string, boolean][] }>('stack-knobs'), opened = new Map<string, boolean>(before?.opened);
+  let who: Element = before?.who ?? 'fire';
   const remember = () => keptHere.write('stack-knobs', { who, opened: [...opened] });
   element.className = 'feel-knobs';
   function draw() {
-    const picks = document.createElement('div'); picks.className = 'picks';
-    for (const one of WHOSE) { const b = document.createElement('button'); b.type = 'button'; b.textContent = nameOf(one); b.setAttribute('aria-pressed', String(one === who)); b.addEventListener('click', () => { who = one; remember(); draw(); b.blur(); }); picks.append(b); }
-    element.replaceChildren(picks, ...sliderGroups(ALL[who], `stacks-${who}`, opened, remember, changed, draw));
+    const line = (...all: [name: string, on: boolean, act: () => void][]) => { const picks = document.createElement('div'); picks.className = 'picks'; for (const [name, on, act] of all) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.setAttribute('aria-pressed', String(on)); b.addEventListener('click', () => { act(); remember(); draw(); changed(); b.blur(); }); picks.append(b); } return picks; };
+    const ways = Object.keys(SHADOWS) as ShadowWay[], hidden = ways.filter(way => way !== shadowWay()).map(way => SHADOWS[way].name);
+    element.replaceChildren(line(...ELEMENT_IDS.map(e => [ELEMENTALS[e].name, e === who, () => { who = e; }] as [string, boolean, () => void])),
+      ...(who === 'shadow' ? [line(...ways.map(way => [SHADOWS[way].name, way === shadowWay(), () => setShadow(way)] as [string, boolean, () => void]))] : []),
+      ...sliderGroups(OF[who].filter(k => !hidden.includes(k.part)), `stacks-${who}`, opened, remember, changed, draw));
   }
   draw();
   return { element, /** The sliders of these are the ones to look at now. */ show(now: readonly Element[]) { if (now[0] && now[0] !== who) { who = now[0]; draw(); } } };
