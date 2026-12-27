@@ -1,9 +1,8 @@
 // The rules that put the descriptions in matter.ts together. Whoever draws an effect asks `mixOf` and draws what it says, without knowing which weapon, material, element or enemy it was.
 import { clamp } from '../../rules/numbers';
 import type { WeaponName } from '../../rules/features/combat';
-import type { ImpKind } from '../../rules/features/kinds';
 import { hex, LOOK, type Element } from '../pack/look';
-import { BODIES, MAKINGS, MATERIALS, PIECES, POWERS, type Change, type Four, type Making, type Material, type Matter, type Piece, type Sort, type Stuff, type Trait, type Traits } from './matter';
+import { BODIES, MAKINGS, MATERIALS, PIECES, POWERS, type Change, type Foe, type Four, type Making, type Material, type Matter, type Piece, type Sort, type Stuff, type Trait, type Traits } from './matter';
 
 /** Pieces as they fly, with the colors that each of them picks from. */
 export interface Flying extends Piece { colors: readonly number[] }
@@ -51,7 +50,7 @@ const known = new Map<string, Mix>();
 export const mixAgain = () => known.clear();
 export const makingOf = (weapon: WeaponName): Making => (swapped.material ? { ...MAKINGS[weapon], material: swapped.material } : MAKINGS[weapon]);
 /** What happens when this strikes that. element: what a pendant puts in, and otherwise it is the weapon's own. body: null for something that isn't an enemy, such as the air or the ground. */
-export function mixOf(weapon: WeaponName, element: Element | null | undefined, enemy: ImpKind | null): Mix {
+export function mixOf(weapon: WeaponName, element: Element | null | undefined, enemy: Foe | null): Mix {
   const making = makingOf(weapon), e = element ?? making.own ?? null, key = `${making.material} ${e} ${enemy} ${weapon}`, had = known.get(key);
   if (had) return had;
   const body: Matter = enemy ? BODIES[enemy] : { ...MATERIALS.stone, gives: [] }, power = e ? POWERS[e] : null;
