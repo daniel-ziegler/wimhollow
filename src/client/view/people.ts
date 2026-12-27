@@ -268,6 +268,8 @@ export function freeFist(at: { x: number; z: number; facing: number }, pose: Pos
 const shownIn = ({ wears, picking }: Person) => (wears && !picking && isReady(wears) ? wears : null);
 const wearsOf = (person: Person) => { const id = shownIn(person); return id ? `${id} ${person.outfit?.skin ?? ''}` : ''; };
 
+/** Sees nobody, so their clothes hang still. */
+const ASIDE = new THREE.OrthographicCamera(1e3, 1002, 1, -1); ASIDE.updateMatrixWorld();
 /** Hooded explorers with a name above. */
 export class PeopleView {
   readonly group = new THREE.Group();
@@ -390,6 +392,17 @@ export class PeopleView {
     const joint = new THREE.Group();
     this.paint(joint, usual); joint.scale.setScalar(QUIVER.size); figure.up.add(joint);
     figure.quiver = { item, joint };
+  }
+
+  /** Puts one person in their pose without drawing them, and gives each part that shows and where it is, for whoever draws them in another way (features/echoes.ts). Only for a view of its own with nobody else in it. */
+  posed(person: Person): Piece[] {
+    const { id } = person;
+    this.update(new Map([[id, person]]), id, 0, ASIDE, 1, 1);
+    for (const all of [nocks, blossoms, wielded]) all.delete(id);
+    const { group } = this.figures.get(id)!, pieces: Piece[] = [];
+    group.updateMatrixWorld(true);
+    group.traverseVisible(o => { if (o instanceof THREE.Mesh && (o.castShadow || o.geometry === this.thread)) pieces.push({ joint: o, shape: o.geometry }); });
+    return pieces;
   }
 
   /** Straps a shield to someone's arm, or takes it off. */

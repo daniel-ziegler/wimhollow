@@ -2,6 +2,7 @@
 // Each line is a link too: /?test=spear opens the page with it chosen. Add a line here instead of making a page of your own (docs/guide/test-links.md).
 import type { FeelFoes } from '../rules/features/feel-try';
 import type { ImpKind } from '../rules/features/kinds';
+import type { ItemId } from '../rules/items';
 
 export interface Fresh {
   /** Also the id for answers and comments about it (docs/notes.md). */
@@ -16,6 +17,8 @@ export interface Fresh {
   waves?: true;
   /** It is about the patchwork, so the line also says how to open it. */
   sews?: true;
+  /** Whose sliders are shown first, in place of the weapon's. */
+  sliders?: ItemId;
   /** Raise it by one when the feel really changed, and it is asked about again. A small improvement needs nothing: it is found by itself (scripts/merged.ts). */
   round?: number;
   /** How far its own tests are. Without it nothing is said. */
@@ -29,6 +32,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'echo-ghosts', name: 'Echoes: a ghost of you does the free strikes', line: 'Hold left click. Every 4th hit, see-through ghosts of you step out and do the free strikes and throws with your own moves. For a real crowd, move “For trying: ghosts for each strike” up at the left, under “Ghosts: when they strike”.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,board.echoes', fight: 'still', sliders: 'echo_shell', tests: 'running' },
   { id: 'one-flame', name: 'Fire Pendant: fire goes around the weapon', line: 'Stand still and turn around once, also with the Silver Staff. The weapon is inside the fire from every side, the fire is less see-through, and no flame hangs below your feet.', feel: 'frostfang,-,fire_pendant,leather_boots', fight: 'still', round: 2, said: 'A little less see-through, and less like a flat plane that cuts through the sword.', tests: 'running' },
   { id: 'tags-fire', name: 'Patchwork: 8 Fire Tags, every hit erupts', line: 'Hold left click between the enemies. Each hit erupts in flames, and burning enemies burst when they fall. On the right, under Patches, compare it with 2 and 4 Fire. Everything Fire on your patchwork counts.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,board.fire8', fight: 'imps', sews: true, tests: 'running' },
   { id: 'tags-lightning', name: 'Patchwork: 8 Lightning Tags, a storm follows you', line: 'Hit an enemy once, and a storm follows you through the fight. Every 4th hit calls down another bolt. On the right, under Patches, compare it with 2 and 4 Lightning.', feel: 'moonsliver,silver_knives,lightning_pendant,leather_boots,board.lightning8', fight: 'imps', sews: true, tests: 'running' },

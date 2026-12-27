@@ -80,6 +80,8 @@ export type Matter = 'wood' | 'leaves' | 'stone' | 'mushroom';
 /** Things that happen in a moment. The drawing and the sounds go through these each frame. */
 export type Happening =
   | { t: 'swing'; who: number; move: number; weapon: WeaponName }
+  /** A ghost of someone strikes, see view/features/echoes.ts. heavy: from 0 to 1. */
+  | { t: 'echo'; who: number; x: number; z: number; heavy: number }
   /** You wanted to shoot, but have no quiver on. */
   | { t: 'no-arrows'; who: number }
   | { t: 'dash'; who: number }
