@@ -3,11 +3,13 @@ import '../mining/mining.css';
 import './woodcutting.css';
 import { RARITIES, TIERS, TOOLS, type Luck, type Rarity, type ToolName } from './tools';
 
-export type Way = 'rings' | 'leaves' | 'slash';
+export type Way = 'beat' | 'hold' | 'swing' | 'free' | 'slash';
 export const WAYS: Record<Way, { name: string; says: string; quick: string }> = {
-  rings: { name: 'Growth rings', says: 'Hold, and let go when the light is in a gold ring.', quick: 'The outer rings hit much harder, but their gold is thinner. Past the last one, the blow is wasted.' },
-  leaves: { name: 'Falling leaves', says: 'Press when a leaf is in the gold, and cut it in two.', quick: 'Blue and golden leaves fall faster. They hit harder and make this tree luckier.' },
-  slash: { name: 'Slash', says: 'Hold and swipe along the glowing line, right through the trunk.', quick: 'The closer you stay to the line, the better. You can keep holding and swipe back and forth.' },
+  beat: { name: 'Steady beat', says: 'Press each time the ring closes. The beat never changes.', quick: 'You chop from above and from below in turn, and the notch gets deeper. Every fourth blow is a big one.' },
+  hold: { name: 'Easy chop', says: 'Hold, and you chop by yourself. Let go for a big fourth blow.', quick: 'If you keep holding, the big one passes by and you go on chopping.' },
+  swing: { name: 'Swipe beat', says: 'Hold and swipe along with the light, down to one side and then the other.', quick: 'It goes through the trunk on every beat.' },
+  free: { name: 'Free slash', says: 'Hold and swipe through the trunk any way you like.', quick: 'Two cuts that cross open the notch, as with a real axe. Those hit harder.' },
+  slash: { name: 'Line slash', says: 'Hold and swipe along the glowing line, right through the trunk.', quick: 'The lines take turns, so the notch opens from both sides. Stay close to them.' },
 };
 const COUNTS = [['birch', 'Birch wood'], ['oak', 'Oak wood'], ['redwood', 'Redwood'], ...TIERS.map(r => [r, RARITIES[r].name] as const)] as const;
 interface Calls { way(way: Way): void; tool(tool: ToolName): void; luck(luck: Luck): void; next(rarity: Rarity | null): void; sound(on: boolean): void; wake(): void }
@@ -38,7 +40,7 @@ export class Panel {
     for (const [id, name] of COUNTS) { const row = el('span', id), value = el('b', '', '0'); row.append(value, name); if (id in this.chances) row.append(this.chances[id as Rarity]); row.hidden = id === 'birch' || id === 'redwood'; bag.append(row); this.has.set(id, { count: 0, value, row }); }
     this.found.setAttribute('role', 'status');
     head.append(top, this.says, this.quick); root.append(this.dim, head, bag, foot, this.struck, this.found); document.body.append(root);
-    this.choose('rings');
+    this.choose('beat');
   }
   private choices<T extends string>(name: string, all: readonly (readonly [T, string])[], first: T, call: (choice: T) => void) {
     const box = el('div', 'choice'), row = el('div'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', name);

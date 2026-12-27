@@ -38,9 +38,9 @@ const BETTER: Record<Rarity, { tool: Record<ToolName, number>; luck: Record<Luck
   superb: { tool: { stone: 1, amber: 1.7, silver: 3 }, luck: { 0: 1, 2: 1.8, 5: 3.2 }, perfect: 3.5 },
   epic: { tool: { stone: 1, amber: 2, silver: 4 }, luck: { 0: 1, 2: 2, 5: 4 }, perfect: 4 },
 };
-/** perfect: how well the tree was cut, from 0 to 1. more: what else made this tree luckier. */
-export function oddsOf(wood: Wood, tool: ToolName, luck: Luck, perfect: number, more = 0): Record<Rarity, number> {
-  const of = (r: Rarity) => Math.min(0.6, ODDS[r] * WOODS[wood].hides * BETTER[r].tool[tool] * BETTER[r].luck[luck] * (1 + (BETTER[r].perfect - 1) * perfect) * (1 + more));
+/** perfect: how well the tree was cut, from 0 to 1. */
+export function oddsOf(wood: Wood, tool: ToolName, luck: Luck, perfect: number): Record<Rarity, number> {
+  const of = (r: Rarity) => Math.min(0.6, ODDS[r] * WOODS[wood].hides * BETTER[r].tool[tool] * BETTER[r].luck[luck] * (1 + (BETTER[r].perfect - 1) * perfect));
   return { uncommon: of('uncommon'), rare: of('rare'), superb: of('superb'), epic: of('epic') };
 }
 export function roll(odds: Record<Rarity, number>, chance = Math.random()): Rarity | null { for (const r of ['epic', 'superb', 'rare', 'uncommon'] as const) { if (chance < odds[r]) return r; chance -= odds[r]; } return null; }
