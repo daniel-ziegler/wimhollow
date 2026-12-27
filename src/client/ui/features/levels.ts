@@ -41,6 +41,7 @@ export const levels: StartScreen = app => {
   const levelUp = () => { if (near) app.ask('levels', { shrine: near.id }); };
   button.addEventListener('click', () => { button.blur(); levelUp(); });
 
+  const hint = () => { const shrine = shrineFor(game); return !shrine ? '' : shrine === 'unseen' ? 'Find a shrine' : 'Go to the shrine on your map'; };
   function draw() {
     const { level, have, needs, ready, top } = standingOf(game), now = `${level} ${have} ${top}`;
     if (now === drawn) return;
@@ -84,7 +85,7 @@ export const levels: StartScreen = app => {
     frame(now) {
       draw();
       // On the line: what you just got, or where to go once it is full.
-      say(words, now - gotAt < GOT ? `+${sum} XP` : bar.classList.contains('full') && shrineFor(game) ? 'Go to the shrine on your map' : '');
+      say(words, now - gotAt < GOT ? `+${sum} XP` : bar.classList.contains('full') ? hint() : '');
       moment.hidden = now - newAt > STAYS;
       near = beside();
       // The words about the new level are enough while they show.
