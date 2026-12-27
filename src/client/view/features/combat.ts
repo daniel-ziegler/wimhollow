@@ -1,7 +1,7 @@
 // Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BOW_READY, BOW_READY_BLADE, drawing, each, looseAt, slungOf } from './bow-pose';
+import { BOW_READY, bowReady, drawing, each, looseAt, slungOf } from './bow-pose';
 import { windOf, wrap } from '../../../rules/features/imps';
 import { fullHealth, kindOf } from '../../../rules/features/kinds';
 import { HERO, kinOf, moveIn, WEAPONS, type Kin, type Weapon, type WeaponName } from '../../../rules/features/combat';
@@ -403,8 +403,10 @@ const STABS: readonly Cut[] = [
 ];
 /** The Silver Spear is held as a real one: side-on, with the back hand low at the hip and the other one ahead of the belly, so that the shaft runs along their side. calm: the same with nothing near. */
 const SPEAR_READY: Stance = [-1.05, 0.06, 1.8, 0.9, 0, 0, 0, 0], SPEAR_CALM: Stance = [-0.65, 0, 0, 0, 0, 0, 0, 0], SPEAR_READY_BLADE = pointed(0.12, 0.12, [-0.9, -1.1], 1), SPEAR_CARRY = pointed(0.16, 0.5, [-1.2, -1.3], 1.05);
+/** The Silver Staff is longer below the hands than they are high, so they slide down to its end: across the body when somebody is near, and otherwise upright with its foot above the ground, as a walking staff. */
+const STAFF_READY: Blade = { ...two(-0.5, 0.5, [0.3, -0.3]), slide: 0.2 }, STAFF_CARRY: Blade = { ...two(-0.9, 1.3, [0.3, -0.35]), slide: 0.42 };
 /** How each weapon is held between two swings: ready for the next, and once nothing is near. */
-const HELD = (weapon: WeaponName): { stance: Stance; calm?: Stance; ready: Blade; carry: Blade } => kinOf(weapon) === 'willow_bow' ? { stance: BOW_READY, ready: BOW_READY_BLADE, carry: BOW_READY_BLADE } : kinOf(weapon) === 'greatsword' ? { stance: GREAT_READY, ready: GREAT_READY_BLADE, carry: GREAT_CARRY } : weapon === 'edelweiss_spear' ? { stance: SPEAR_READY, calm: SPEAR_CALM, ready: SPEAR_READY_BLADE, carry: SPEAR_CARRY } : { stance: READY, ready: READY_BLADE, carry: CARRY };
+const HELD = (weapon: WeaponName): { stance: Stance; calm?: Stance; ready: Blade; carry: Blade } => kinOf(weapon) === 'willow_bow' ? { stance: BOW_READY, ready: bowReady(weapon), carry: bowReady(weapon) } : weapon === 'storm_staff' ? { stance: GREAT_READY, ready: STAFF_READY, carry: STAFF_CARRY } : kinOf(weapon) === 'greatsword' ? { stance: GREAT_READY, ready: GREAT_READY_BLADE, carry: GREAT_CARRY } : weapon === 'edelweiss_spear' ? { stance: SPEAR_READY, calm: SPEAR_CALM, ready: SPEAR_READY_BLADE, carry: SPEAR_CARRY } : { stance: READY, ready: READY_BLADE, carry: CARRY };
 const WAYS: { readonly [W in Kin]?: readonly Cut[] } = { thorn_sword: CUTS, greatsword: GREAT, harvest_sickle: REAP, acorn_maul: [STAMP, STAMP] };
 const flat = (yaw: number, elev: number, far: number, roll = 0): Blade => ({ yaw, elev, wrist: 0, roll, far });
 /** Where the blow of the Silver Hammer from above begins, in radians as in SMASH: on the ground behind them. */
