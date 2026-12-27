@@ -1,14 +1,21 @@
-#newer { position: fixed; z-index: 12; top: max(.5rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: grid; gap: .3rem; justify-items: center; width: min(34rem, calc(100vw - 36rem)); color: #fff8e4; font: 700 .85rem/1.3 Nunito, sans-serif; pointer-events: none; }
+/* What there is to try stands at the top left. A new version and the question about what was tried come and go at the top in the middle. */
+#newer { position: fixed; z-index: 12; top: max(.5rem, env(safe-area-inset-top)); left: max(.8rem, env(safe-area-inset-left)); display: grid; gap: .3rem; justify-items: start; width: min(21rem, calc(100vw - 14rem)); color: #fff8e4; font: 700 .85rem/1.3 Nunito, sans-serif; pointer-events: none; }
 #newer .line, #newer .list, #newer #to-test { box-sizing: border-box; max-width: 100%; border-radius: 1.3rem; background: rgb(24 28 52 / .95); box-shadow: 0 0 0 2px #8ff5df, 0 .2rem .8rem rgb(0 0 0 / .3); pointer-events: auto; }
 #newer .line { display: flex; align-items: center; gap: .5rem; padding: .2rem .35rem .2rem 1rem; }
-#newer [hidden], #newer:has(#to-test:not([hidden])) .news { display: none !important; }
+#newer [hidden] { display: none !important; }
+#newer > .line:not(.news), #newer #to-test { position: fixed; top: max(.5rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: min(34rem, calc(100vw - 48rem)); }
+#newer > .line:not(.news, [hidden]) ~ .asks #to-test { top: calc(max(.5rem, env(safe-area-inset-top)) + 2.9rem); }
 #newer p { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #newer button { flex: none; min-height: 2.1rem; padding: .1rem .8rem; font-size: .82rem; }
-#newer button.hide { min-width: 2.1rem; padding: 0; background: none; color: inherit; font-size: 1.2rem; }
+#newer button.more { display: flex; align-items: center; gap: .45rem; padding: 0 .75rem; }
+#newer button.more i { width: .5rem; height: .5rem; border: solid; border-width: 0 2px 2px 0; transform: translateY(-.12rem) rotate(45deg); }
+#newer button.more[aria-expanded='true'] i { transform: translateY(.12rem) rotate(-135deg); }
 #newer label { flex: none; display: flex; align-items: center; gap: .3rem; padding-right: .7rem; font-size: .75rem; opacity: .85; }
 #newer input { width: 1rem; height: 1rem; min-height: 0; margin: 0; accent-color: #8fd8c4; }
-#newer .list { display: grid; gap: .1rem; width: 20rem; max-height: 45dvh; overflow-y: auto; padding: .5rem; }
+#newer .list { display: grid; gap: .1rem; width: 21rem; max-height: 60dvh; overflow-y: auto; padding: .5rem; }
 #newer .list .line { box-shadow: none; background: none; padding: .1rem .2rem .1rem .6rem; }
+#newer .list .tried p { opacity: .65; }
+#newer .list .tried p::before { content: '✓ '; color: #8ff5df; }
 #newer .asks { display: contents; }
 #newer #to-test { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; width: auto; padding: .2rem .35rem .2rem 1rem; }
 #newer #to-test[hidden], #newer #to-test header button { display: none; }
@@ -16,10 +23,23 @@
 #newer #to-test .answers button { min-height: 2.1rem; padding: .1rem .8rem; font-size: .82rem; }
 #newer.shines > .line:not([hidden]) { animation: newer-shines .9s ease-out 3; }
 @keyframes newer-shines { 40% { box-shadow: 0 0 0 .45rem #8ff5df; } }
-@media (max-width: 1100px) { #newer { width: calc(100vw - 1.2rem); top: max(6rem, calc(env(safe-area-inset-top) + 5.6rem)); } }
-@media (max-width: 740px) { #newer { width: 13rem; top: max(8.8rem, calc(env(safe-area-inset-top) + 8.4rem)); left: auto; right: .6rem; transform: none; justify-items: end; font-size: .8rem; } #newer .line, #newer #to-test { flex-wrap: wrap; border-radius: 1rem; padding: .35rem .5rem; } #newer .line p { flex-basis: 100%; white-space: normal; } #newer .list { width: 100%; } #newer .list .line p { flex-basis: 0; } #newer button, #newer #to-test .answers button { min-height: 2.5rem; padding: .1rem .6rem; } }
-/* An open side takes most of a phone. */
-@media (max-width: 740px) { body:has(#side .feel-side:not([hidden], .empty)) #newer { display: none; } }
-/* The open bag lies under the middle. Only a new version still shows then, in the corner beside it. */
+@media (max-width: 1500px) { #newer > .line:not(.news), #newer #to-test { max-width: calc(100vw - 38rem); } }
+@media (max-width: 1100px) { #newer > .line:not(.news), #newer #to-test { max-width: calc(100vw - 1.2rem); top: max(6rem, calc(env(safe-area-inset-top) + 5.6rem)); } #newer > .line:not(.news, [hidden]) ~ .asks #to-test { top: 9rem; } }
+@media (max-width: 740px) {
+  #newer { width: calc(100vw - 11.4rem); font-size: .78rem; }
+  #newer .news { width: 100%; gap: .3rem; padding: .15rem .2rem .15rem .7rem; }
+  #newer .news p { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.15; }
+  #newer button, #newer #to-test .answers button { min-height: 2.5rem; padding: .1rem .6rem; }
+  #newer .list { width: calc(100vw - 1.6rem); }
+  #newer > .line:not(.news), #newer #to-test { flex-wrap: wrap; width: 13rem; top: max(8.8rem, calc(env(safe-area-inset-top) + 8.4rem)); left: auto; right: .6rem; transform: none; border-radius: 1rem; padding: .35rem .5rem; }
+  #newer > .line:not(.news) p { flex-basis: 100%; white-space: normal; }
+  #newer > .line:not(.news, [hidden]) ~ .asks #to-test { top: 15rem; }
+  #newer:has(.list:not([hidden])) #to-test { display: none; }
+  /* An open side takes most of a phone. */
+  body:has(#side .feel-side:not([hidden], .empty)) #newer > .line:not(.news), body:has(#side .feel-side:not([hidden], .empty)) #newer #to-test { display: none; }
+}
+/* The open bag lies under all of this. Only a new version still shows then, in the corner beside it. */
 .in-bag #newer :is(.news, .list, #to-test) { display: none !important; }
-@media (min-width: 1101px) { .in-bag #newer { left: .6rem; transform: none; width: 15rem; justify-items: start; } .in-bag #newer .line { flex-wrap: wrap; border-radius: 1rem; padding: .4rem .6rem; } .in-bag #newer p { flex-basis: 100%; white-space: normal; } }
+@media (min-width: 1101px) { .in-bag #newer > .line:not(.news) { left: .6rem; transform: none; width: 15rem; flex-wrap: wrap; border-radius: 1rem; padding: .4rem .6rem; } .in-bag #newer > .line:not(.news) p { flex-basis: 100%; white-space: normal; } }
+/* On these pages who is there hardly matters, so it stands small beside the sound. */
+.trying-feel #who { top: calc(max(3.2rem, calc(env(safe-area-inset-top) + 2.8rem)) + .85rem); left: calc(max(.8rem, env(safe-area-inset-left)) + 6.8rem); padding: 0; background: none; font-size: .68rem; opacity: .75; text-shadow: 0 0 3px #1d1830, 0 0 3px #1d1830; }

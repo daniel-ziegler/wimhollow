@@ -1,6 +1,6 @@
 // On a page with settings of its own (setup.ts), such as ?test=feel: a small line at the top as soon as a newer version is online, with what is new and a button that loads it.
 // Everything that was set comes back. In a calm moment it loads by itself, unless somebody switched that off, and then says what came. It asks no server that needs the family code.
-// Below that it offers the entries of client/fresh.ts, or on ?test=craft of fresh-craft.ts, that this browser hasn't tried yet, and asks how the open one feels (to-test.ts).
+// Below that it offers the entries of client/fresh.ts, or on ?test=craft of fresh-craft.ts, the newest one always and the earlier ones in a list, and asks how the open one feels (to-test.ts).
 import type { Fight } from '../fight';
 import { TRY } from '../address';
 import { FRESH, tryFresh } from '../fresh';
@@ -14,7 +14,7 @@ import './newer.css';
 
 const ASKS_MS = 15_000, TICK_MS = 1000, READS_MS = 8000, CALM_MS = 10_000, BETWEEN_MS = 120_000, SAYS_MS = 15_000;
 const ITSELF = 'loads-itself', LAST = 'loaded-itself', CAME = 'came-with', REMEMBERS = 200;
-/** Each page offers its own list, and remembers what was hidden from it. */
+/** Each page offers its own list, and remembers what was tried from it. */
 const CRAFT = TRY.includes('show=craft'), NEW: readonly { id: string; name: string; old?: true }[] = CRAFT ? FRESH_CRAFT : FRESH, SEEN = CRAFT ? 'craft-hidden' : 'feel-hidden';
 interface Version { build: string; made: number; pull: { title: string } | null; fresh?: { id: string; name: string }[]; craft?: { id: string; name: string }[] }
 interface Around { fight: Fight; you(): number; at(): { x: number; z: number }; /** Whether nothing is open that a reload would take away. */ free(): boolean; /** What somebody commented on and what this version may answer. */ answers(made: number): string[] }
@@ -60,19 +60,21 @@ export class Newer {
   private shine() { this.box.classList.remove('shines'); void this.box.offsetWidth; this.box.classList.add('shines'); }
 
   private seen(...ids: string[]) { kept.write(SEEN, [...new Set([...kept.read<string[]>(SEEN) ?? [], ...ids])].slice(-REMEMBERS)); this.offer(); }
-  /** What this browser hasn't tried yet, the newest first. */
+  /** The newest thing to try stays here, also once it was tried. The list below it has everything from before, with a mark on what this browser has tried. */
   private offer() {
-    const { news, list } = this, seen = kept.read<string[]>(SEEN) ?? [], left = NEW.filter(f => !f.old && !seen.includes(f.id) && !answered(f.id)), [first, ...rest] = left;
+    const { news, list } = this, seen = kept.read<string[]>(SEEN) ?? [], tried = (id: string) => seen.includes(id) || answered(id), [first, ...rest] = NEW;
     const press = (label: string, title: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', () => { b.blur(); act(); }); return b; };
     const attempt = (id: string) => () => { this.open = false; this.seen(id); (CRAFT ? tryCraft : tryFresh)(id); };
+    const named = (f: { id: string; name: string }, before = '') => { const p = document.createElement('p'); p.textContent = `${before}${f.name}`; p.title = f.name; return p; };
     news.hidden = !first; news.replaceChildren(); list.replaceChildren();
     if (!first) { list.hidden = true; return; }
-    const text = document.createElement('p'); text.textContent = `New: ${first.name}`; text.title = text.textContent;
-    news.append(text, press('Try it', `Try “${first.name}”`, attempt(first.id)));
-    if (rest.length) news.append(press(this.open ? 'Less' : `+${rest.length}`, this.open ? 'Fold the list' : `Show ${rest.length} more`, () => { this.open = !this.open; this.offer(); }));
-    const hide = press('×', 'Hide what is new', () => { this.open = false; this.seen(...left.map(f => f.id)); }); hide.className = 'hide'; news.append(hide);
+    news.append(named(first, tried(first.id) ? '' : 'New: '), press('Try it', `Try “${first.name}”`, attempt(first.id)));
+    if (rest.length) {
+      const left = rest.filter(f => !f.old && !tried(f.id)).length, more = press('', this.open ? 'Close the list' : `Show earlier things to try${left ? `, ${left} of them new to you` : ''}`, () => { this.open = !this.open; this.offer(); });
+      more.className = 'more'; more.setAttribute('aria-expanded', String(this.open)); more.append(...(left ? [`${left}`] : []), document.createElement('i')); news.append(more);
+    }
     list.hidden = !this.open || !rest.length;
-    for (const f of rest) { const row = document.createElement('div'), name = document.createElement('p'); row.className = 'line'; name.textContent = f.name; row.append(name, press('Try it', `Try “${f.name}”`, attempt(f.id))); list.append(row); }
+    for (const f of rest) { const row = document.createElement('div'); row.className = f.old || tried(f.id) ? 'line tried' : 'line'; row.append(named(f), press('Try it', `Try “${f.name}”`, attempt(f.id))); list.append(row); }
   }
 
   private tick() {
