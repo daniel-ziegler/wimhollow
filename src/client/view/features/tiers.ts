@@ -1,11 +1,10 @@
-// What the second tier of weapons does on top of its blows: the Silver Sword's feathers of light, the two rings of the Silver Hammer, the Silver Greatsword on its way and back, the waves of light from the Silver Wand, the lightning of the Silver Storm Staff, the light on the Silver Spear while it is charged, and the streak of a stab. See rules/features/tiers.ts.
+// What the second tier of weapons does on top of its blows: the Silver Sword's feathers of light, the two rings of the Silver Hammer, the waves of light from the Silver Wand, the lightning of the Silver Storm Staff, the light on the Silver Spear while it is charged, and the streak of a stab. See rules/features/tiers.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { clamp } from '../../../rules/numbers';
 import { rushCharge, stabsAfter } from '../../../rules/features/spear';
 import { chargeOf, jumpsOf } from '../../../rules/features/storm-staff';
 import { moveIn, WEAPONS, type Weapon } from '../../../rules/features/combat';
-import { bladeAt, HURL } from '../../../rules/features/hurl';
 import type { TierNews } from '../../../rules/features/tier-news';
 import { wideAt } from '../../../rules/features/cloud-staff';
 import { LIGHT_GOES } from '../../../rules/features/healing';
@@ -16,8 +15,6 @@ import { ARC } from '../../pack/arc';
 import { BossLightning } from './boss-lightning';
 import type { Game, Person } from '../../game';
 import { DAWN, DAWNLIGHT, LIFE } from '../gear/dawnsilver';
-import { frostfang } from '../gear/second-tier';
-import { Batch } from '../ink';
 import { windingUp } from '../moves/storm-dance';
 import { onBlade, tipOf } from '../people';
 import { cutOf, FACING } from './combat';
@@ -64,8 +61,6 @@ function lightShape(name: Element | 'silver'): THREE.BufferGeometry {
   shapes.set(name, shape);
   return shape;
 }
-interface Thrown { news: Extract<TierNews, { t: 'hurl' }>; at: number; whirl: THREE.Group; paints: THREE.MeshBasicMaterial[] }
-const HURLS = HURL.out + HURL.stays + HURL.back;
 /** A stab leaves a thin streak, one tile long here. */
 function streakShape() {
   const s = new THREE.Shape();
@@ -82,13 +77,9 @@ function glintShape() {
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), feathers = [feather(1), feather(0.5)], rings = [new THREE.RingGeometry(0.8, 1, 56).rotateX(-Math.PI / 2), new THREE.RingGeometry(0.9, 0.97, 56).rotateX(-Math.PI / 2)];
-  let lightsOut: { news: Extract<TierNews, { t: 'wave' }>; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; at: number; strong: number; tall: number }[] = [], waves: Wave[] = [], thrown: Thrown[] = [];
-  const halfWhirls = [0, 1].map(i => new THREE.RingGeometry(i ? 0.86 : 0.72, i ? 0.97 : 1.04, 40, 1, 0, 2.3).rotateX(-Math.PI / 2));
-  // Lying flat, and turning around its middle.
-  const blade = new Batch(frostfang().solid!.translate(0, -1.05, 0).rotateY(Math.PI / 2).rotateX(Math.PI / 2)); group.add(blade.group);
+  let lightsOut: { news: Extract<TierNews, { t: 'wave' }>; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; at: number; strong: number; tall: number }[] = [], waves: Wave[] = [];
   const flat = (color: number, opacity: number, more: object = {}) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...more });
   const drop = (own: THREE.Object3D, paints: readonly THREE.Material[]) => { group.remove(own); for (const paint of paints) paint.dispose(); };
-  const endThrown = (t: Thrown) => { const person = game.people.get(t.news.by); if (person) person.empty = false; drop(t.whirl, t.paints); };
 
   const send = (shape: 'feather' | 'ring', element: Element | null, more: Omit<Wave, 'group' | 'paints'>) => {
     const own = new THREE.Group(), paints = colorsOf(element).map((color, i) => { const paint = flat(color, 1), mesh = new THREE.Mesh((shape === 'feather' ? feathers : rings)[i], paint); mesh.renderOrder = 3 + i; mesh.position.y = i * 0.02; own.add(mesh); return paint; });
@@ -118,7 +109,7 @@ function live(game: Game): Scene {
   const end = (w: Wave) => drop(w.group, w.paints);
   return {
     group, first: () => [new THREE.Mesh(streak, stabbing()), new THREE.Mesh(lightShape('silver'), lit())],
-    welcome() { storm.clear(); for (const g of glints.values()) drop(g.mesh, [g.paint]); glints.clear(); waves.forEach(end); waves = []; lightsOut.forEach(l => group.remove(l.mesh)); lightsOut = []; thrown.forEach(endThrown); thrown = []; for (const s of streaks.values()) { group.remove(s.mesh); s.paint.dispose(); } streaks.clear(); },
+    welcome() { storm.clear(); for (const g of glints.values()) drop(g.mesh, [g.paint]); glints.clear(); waves.forEach(end); waves = []; lightsOut.forEach(l => group.remove(l.mesh)); lightsOut = []; for (const s of streaks.values()) { group.remove(s.mesh); s.paint.dispose(); } streaks.clear(); },
     news(data) {
       const news = data as unknown as TierNews, now = performance.now(), { by, x, z } = news;
       switch (news.t) {
@@ -148,12 +139,6 @@ function live(game: Game): Scene {
           fight.note({ t: leaps ? 'leap' : power ? 'blast' : 'bolt', by, x: first![0], z: first![1], dir, n: power ? Math.round(power * 10) : hits ? path.length : 0 }); break;
         }
         case 'charge': if (by !== game.you) { if (news.on) fight.charging.set(by, now); else fight.charging.delete(by); } break;
-        case 'hurl': {
-          const paints = colorsOf(news.element).map(color => flat(color, 0.8)), whirl = new THREE.Group();
-          // Two bright halves run around with it.
-          for (const half of [0, 1]) paints.forEach((paint, i) => { const m = new THREE.Mesh(halfWhirls[i], paint); m.rotation.y = half * Math.PI; m.position.y = i * 0.02; m.renderOrder = 3 + i; whirl.add(m); });
-          group.add(whirl); thrown.push({ news, at: now, whirl, paints }); fight.note({ t: 'hurl', by, x, z, dir: news.dir, n: 0 }); break;
-        }
         case 'wave': {
           const { dir, element, nth } = news;
           // A softer one runs after each.
@@ -224,14 +209,6 @@ function live(game: Game): Scene {
         const wide = wideAt(nth, on) * big, deep = (0.8 + 0.25 * q) * (nth ? 1.5 : 1);
         mesh.position.set(x + Math.sin(dir) * (on + drift), 0.06, z + Math.cos(dir) * (on + drift)); mesh.rotation.y = dir; mesh.scale.set(wide * (1 - 0.25 * over), tall * clamp(ms / 90) * (1 - 0.7 * over), deep * big);
       }
-      thrown = thrown.filter(t => { const done = now > t.at + HURLS; if (done) { endThrown(t); const at = game.people.get(t.news.by)?.shown; if (at) fight.note({ t: 'caught', by: t.news.by, x: at.x, z: at.z, dir: at.facing, n: 0 }); } return !done; });
-      blade.place(thrown.map(({ news, at, whirl, paints }) => {
-        const person = game.people.get(news.by), ms = now - at, spot = bladeAt(news, person?.shown ?? news, ms), size = news.wide / HURL.wide;
-        if (person) person.empty = true;
-        whirl.position.set(spot.x, 0.6, spot.z); whirl.rotation.y = ms / 46; whirl.scale.set(news.wide * 1.08, 1, news.wide * 1.08);
-        const left = clamp(ms / 80) * clamp((HURLS - ms) / 90); for (const paint of paints) paint.opacity = 0.8 * left;
-        return new THREE.Matrix4().makeRotationY(ms / 46 + 0.35).scale(new THREE.Vector3(size, size, size)).setPosition(spot.x, 0.62, spot.z);
-      }));
       for (const [who, s] of fight.swings) {
         const stabs = s.weapon === 'edelweiss_spear' || s.weapon === 'moonsliver';
         if (!stabs && !streaks.has(who)) continue;

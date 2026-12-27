@@ -1,4 +1,5 @@
 // Every sound of a fight is made in code. Nothing plays before the first press, because browsers don't allow it.
+import { spinning } from '../../../rules/features/twirl';
 import { kinOf } from '../../../rules/features/combat';
 import type { Happening } from '../../fight';
 import type { Game } from '../../game';
@@ -89,7 +90,7 @@ export class FightSounds {
           else { tone(t + 0.1, 0.5, 120, 260, 0.16, 'triangle'); hiss(t + 0.74, 0.17, 220 * p, 1800 * p, 0.9, 0.13); tone(t + 0.88, 0.55, 98, 24, 1.5); tone(t + 0.88, 0.16, 190, 60, 0.8, 'triangle'); hiss(t + 0.88, 0.3, 900, 110, 0.9, 0.004); }
         }
         else if (h.weapon === 'frostfang') {
-          const [after, long, low] = ([[0.215, 0.2, 480], [0.16, 0.2, 540], [0.29, 0.3, 300], [0.39, 0.17, 280], [0.2, 0.2, 420]] as const)[h.move]!;
+          const [after, long, low] = ([[0.215, 0.2, 480], [0.16, 0.2, 540], [0.29, 0.3, 300], [0.39, 0.17, 280], [0.04, 0.24, 200]] as const)[h.move]!;
           hiss(t + after, long, low * p, 2100 * p, 0.7, long * 0.5); tone(t + after, long, 95 * p, (h.move < 2 ? 280 : 180) * p, 0.3, 'triangle');
           if (h.move === 3) { tone(t + 0.48, 0.42, 115, 26, 1.4); hiss(t + 0.48, 0.24, 1000, 140, 0.8, 0.004); }
         }
@@ -130,9 +131,12 @@ export class FightSounds {
       case 'charged': { const f = 330 * 1.1892 ** (h.n - 1); tone(t, 0.16, f, f * 1.02, 0.2, 'triangle'); hiss(t, 0.05, 5200, 2600, 0.2, 0.002); if (h.n === 6) { tone(t + 0.05, 0.4, f * 1.5, f * 1.5, 0.2, 'triangle'); tone(t + 0.05, 0.4, f * 2, f * 2, 0.14, 'triangle'); } break; }
       case 'blast': { const much = h.n / 10; hiss(t, 0.07, 9000, 1500, 1 + 0.4 * much, 0.001); tone(t, 0.25 + 0.4 * much, 150, 28, 0.7 + 0.8 * much); hiss(t + 0.03, 0.3 + 0.5 * much, 1800, 110, 0.4 + 0.5 * much, 0.01); tone(t, 0.14, 1700, 120, 0.35, 'sawtooth'); break; }
       case 'wave': if (h.n) { hiss(t, 0.7, 2400, 400, 0.34, 0.03); tone(t, 0.35, 150, 55, 0.6); } else hiss(t, 0.34, 2600 * p, 900 * p, 0.2, 0.03); (h.n ? [392, 587, 784, 1175, 1568] : [659, 988, 1319]).forEach((f, i) => tone(t + i * 0.035, h.n ? 0.85 : 0.42, f, f * 1.004, 0.1, 'triangle')); break;
-      // It hums around and around until it is back in the hand.
-      case 'hurl': tone(t, 0.3, 988, 984, 0.12, 'triangle'); for (let i = 0; i < 6; i++) hiss(t + i * 0.13, 0.12, 500 * p, 1500 * p, 0.34, 0.05); break;
-      case 'caught': tone(t, 0.1, 230 * p, 110, 0.5, 'triangle'); tone(t, 0.4, 1175, 1170, 0.14, 'triangle'); hiss(t, 0.05, 2600, 900, 0.4, 0.002); break;
+      // One deep rush of air for each turn, which runs into the next. At the end the silver rings out.
+      case 'turn': {
+        const long = spinning().for / h.of / 1000, last = h.n >= h.of;
+        if (last) { hiss(t, 0.34, 900 * p, 180, 0.4, 0.02); tone(t, 0.4, 1175, 1170, 0.1, 'triangle'); break; }
+        hiss(t, long * 1.25, (300 + 25 * h.n) * p, (1500 + 90 * h.n) * p, 0.5, long * 0.55); tone(t, long, 82 * p, 150 * p, 0.24, 'triangle'); break;
+      }
       case 'echo': [[393, 0.24, 1], [786, 0.16, 0.8], [1056, 0.1, 0.6]].forEach(([f, v, long]) => tone(t, long!, f!, f! * 0.995, v!)); break;
       case 'tip': tone(t, 0.22, 1568 * p, 1580 * p, 0.17, 'triangle'); tone(t, 0.12, 180 * p, 60, 0.6); hiss(t, 0.05, 6500, 3000, 0.4, 0.001); break;
       // A big bell, whose parts don't quite fit together, as in any bell.
