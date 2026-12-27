@@ -13,10 +13,10 @@ export const SMALL = { ...LOOK, damp: 0, tones: [0x5c5564, 0x80767f, 0xaa9d98, 0
 export const GREEN = [0x3f6d42, 0x6f9d48, 0xa3c25a], BLUE = [0x2c5170, 0x3f7a90, 0x5fa3ab];
 
 /** Where a rock has split. The first split runs in from the side of the rock and dies out on its face. The others start at one before them and run away from it, as real joints do. */
-function splitsOf(shape, { seed, size: [w] }, big) {
+function splitsOf(shape, { seed, size: [w], splits }, big) {
   const many = w > .78 ? 3 : w > .5 ? 1.6 : 0, r = rng(seed * 7 + 3), between = (a, b) => a + (b - a) * r(), out = [], RIGHT = V(.743, 0, -.669);
   const lean = between(.12, .55) * (r() < .5 ? -1 : 1), from = r() < .5 ? -1 : 1;
-  for (let i = 0; i < Math.floor(many + r()); i++) {
+  for (let i = 0; i < (splits ?? Math.floor(many + r())); i++) {
     const parent = i ? 0 : -1, side = i % 2 ? 1 : -1, across = i ? from * -between(.0, .42) + (i > 1 ? from * .5 : 0) : between(-.15, .15);
     const dir = V(.669 * .8, between(.8, 1.2), .743 * .8).addScaledVector(RIGHT, across).normalize(), at = dir.clone().multiplyScalar(reach(shape, dir, 60));
     const u = RIGHT.clone().addScaledVector(dir, -RIGHT.dot(dir)).normalize(), v = dir.clone().cross(u).normalize(); if (v.y < 0) v.negate();
@@ -41,7 +41,7 @@ float level(vec2 p) { vec3 q = vec3(p.x, 0., p.y); return uBuried*(.006 + .05*sm
 export const FRAGMENT = /* glsl */`
 in vec3 vP, vAt; out vec4 o;
 uniform vec4 uPlane[${MOST}], uSide[${NOTCH}], uShelf[${NOTCH}], uNear[${NEAR}]; uniform vec3 uNearSize[${NEAR}], uTone[5], uMoss[3], uWarm, uCool, uLip;
-uniform int uCount, uLedges, uNears; uniform float uSoft, uWobble, uUneven, uEdge, uMossy, uPatch, uPits, uDamp, uBig, uSeed, uFacet, uBands, uTall, uStroke, uShine;
+uniform int uCount, uLedges, uNears; uniform float uSoft, uWobble, uUneven, uEdge, uMossy, uPatch, uPits, uDamp, uBig, uSeed, uFacet, uBands, uTall, uStroke, uShine, uLayers;
 uniform int uSplits, uSplitOf[4]; uniform vec4 uSplit[4], uRun[4]; uniform vec3 uSplitDir[4]; uniform float uSplitMid[4], uSplitSide[4], uSplitWide[4];
 float kink(float x, float k) { float i = floor(x), f = x - i; return mix(h3(vec3(i, k, 1.)), h3(vec3(i + 1., k, 1.)), f); }
 float line(float d, float w) { float a = min(fwidth(d)*.7, .012) + 1e-5; return 1. - smoothstep(w - a, w + a, d); }
@@ -77,6 +77,9 @@ void main() {
   // The inside corner of a ledge.
   float hollow = 1. - smoothstep(0., .26*uBig, dent);
   if (uLedges > 0) c = mix(c, uTone[0]*.8, line(dent, .012 + .03*broken)*.9);
+  // Layers: level lines that wave a little, break off and come again, with every other layer a touch darker.
+  if (uLayers > 0.) { float y = (p.y + (fbm(p*1.7/uBig + 11. + uSeed) - .5)*.16*uTall + (n3(p*13.) - .5)*.012*uBig)/uTall*uLayers, k = floor(y + .5), off = abs(y - k)/uLayers*uTall, side = 1. - smoothstep(.72, .9, N.y), w = .013*uBig*(.3 + 1.2*h3(vec3(k, uSeed, 3.)))*smoothstep(.3, .5, n3(vec3(p.xz*2.6/uBig, k*3.1 + uSeed)));
+    c *= 1. - .07*step(.5, h3(vec3(floor(y + .5 + .5*sign(y - k)), uSeed, 8.)))*side; c = mix(c, c*vec3(.58, .54, .6), line(off, w)*step(.0012, w)*side); }
   // Splits: long, a little bent, with sharp small turns. They are darker stone, not black, and one lip of each catches the sun.
   float seam = 0., away[4]; away[0] = away[1] = away[2] = away[3] = 9.;
   for (int j = 0; j < uSplits; j++) {
@@ -110,11 +113,12 @@ export const HEAD = /* glsl */`precision highp float; uniform vec3 uToSun; vec3 
 export const sun = V(...LIGHT.from).normalize();
 /** One rock. `rim` is how far its own outline reaches, in tiles, or 0. `beside` are rocks whose shadow may fall on it. */
 export function paintRock(rock, { look = LOOK, moss = GREEN, rim = 0, spread = 0, beside = [] } = {}) {
+  look = { ...look, ...rock.paint };
   const shape = cut(rock), { planes } = shape, ledges = shape.ledges.map(([a, b]) => [...a, ...b]), big = Math.max(.12, wideOf(rock)), [, h] = rock.size, form = rockShape({ ...rock, x: 0, z: 0 }, 40);
   const pad = (list, n) => Array.from({ length: n }, (_, i) => new THREE.Vector4(...(list[i] ?? [0, 0, 0, 0]))), splits = splitsOf(shape, rock, big), four = (f, none) => Array.from({ length: 4 }, (_, i) => (splits[i] ? f(splits[i]) : none));
   const near = beside.slice(0, NEAR), u = { uToSun: sun, uSplits: splits.length, uSplit: pad(splits.map(q => [...q.n.toArray(), q.d]), 4), uRun: pad(splits.map(q => [...q.run.toArray(), q.end]), 4), uSplitDir: four(q => q.dir, V(0, 0, 0)), uSplitMid: four(q => q.mid, 0), uSplitOf: four(q => q.parent, -1), uSplitSide: four(q => q.side ?? 1, 1), uSplitWide: four(q => q.wide * .0155 * Math.sqrt(big), 0),
     uPlane: pad(planes, MOST), uCount: planes.length, uSide: pad(ledges.map(l => l.slice(0, 4)), NOTCH), uShelf: pad(ledges.map(l => l.slice(4)), NOTCH), uLedges: ledges.length, uTone: look.tones.map(lin), uMoss: moss.map(lin), uWarm: V(...look.warm), uCool: V(...look.cool), uLip: lin(look.lip),
-    uSoft: look.soft / big, uWobble: look.wobble * big, uUneven: look.uneven, uEdge: look.edge * Math.sqrt(big), uMossy: rock.moss ?? 0, uPatch: look.patch, uPits: look.pits, uDamp: look.damp, uBig: big, uSeed: rock.seed % 97, uFacet: look.facet, uBands: look.bands, uTall: h, uStroke: look.stroke, uShine: look.shine,
+    uSoft: look.soft / big, uWobble: look.wobble * big, uUneven: look.uneven, uEdge: look.edge * Math.sqrt(big), uMossy: rock.moss ?? 0, uPatch: look.patch, uPits: look.pits, uDamp: look.damp, uBig: big, uSeed: rock.seed % 97, uFacet: look.facet, uBands: look.bands, uTall: h, uLayers: rock.layers ?? 0, uStroke: look.stroke, uShine: look.shine,
     uNear: Array.from({ length: NEAR }, (_, i) => { const b = near[i]; return b ? new THREE.Vector4(b.x ?? 0, (b.y ?? 0) + b.size[1] * .2, b.z ?? 0, 0) : new THREE.Vector4(); }), uNearSize: Array.from({ length: NEAR }, (_, i) => { const b = near[i]; return b ? V(b.size[0] * .84, b.size[1] * .68, b.size[2] * .84) : V(1, 1, 1); }), uNears: near.length };
   const uniforms = Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }])), fill = more => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...uniforms, uSpread: { value: 0 } }, ...more,
     vertexShader: `precision highp float; uniform float uSpread; out vec3 vP, vAt; void main() { vP = position; vec4 w = modelMatrix*vec4(position + normal*uSpread, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, fragmentShader: HEAD + NOISE + LEVEL + FRAGMENT });
