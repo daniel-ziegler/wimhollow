@@ -1,4 +1,5 @@
 // After the Wartlock has fallen: whoever has no outfit chooses one. That it is beaten says victory.ts, as for every boss.
+import { TRY } from '../../address';
 import type { EndingNews, PathNews } from '../../../rules/features/ending';
 import { REWARD } from '../../../rules/features/outfits';
 import { fightOf } from '../../fight';
@@ -18,7 +19,7 @@ export const ending: StartScreen = app => {
   const busy = () => fightOf(app.game).isDown || document.body.classList.contains('at-garden') || document.body.classList.contains('picking') || document.querySelector('#bag:not([hidden]), #bench:not([hidden]), #unlocked:not([hidden])') !== null;
 
   // On a page made for trying it: a Wartlock that two hits beat.
-  const trying = __TRY__.includes('show=ending'), fight = () => app.ask('testing', { boss: 'weak' });
+  const trying = TRY.includes('show=ending'), fight = () => app.ask('testing', { boss: 'weak' });
   if (trying) {
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = 'Call a weak Wartlock';

@@ -1,4 +1,5 @@
 import './ui/unchanged';
+import { APART, query, TRY } from './address';
 import { ADVENTURES, HOME, isLandName, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -54,15 +55,15 @@ const ENDINGS: Record<Exclude<Ending, 'fresh'>, string> = {
 };
 
 // The world everyone plays in, unless the address asks for another: ?world=forest. Pages made for trying begin in the smaller one, which most of them were made for. With ?alone it needs no server or code.
-const query = new URLSearchParams(__TRY__ || location.search), asked = query.get('world');
-const world = isWorldName(asked) ? asked : __TRY__ ? 'prototype' : HOME, alone = world !== 'main' && query.has('alone');
+const asked = query.get('world');
+const world = isWorldName(asked) && (asked !== 'meadow' || query.has('alone')) ? asked : __TRY__ ? 'prototype' : HOME, alone = world !== 'main' && query.has('alone');
 /** Where to begin in a world that runs alone: &at=140,116. */
 const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
 
 // With ?dev, &time=night keeps that time of day on this screen, and &time=130 the moment that many seconds after dawn begins.
-const time = DEV || __TRY__ ? query.get('time') : null, phase = PHASES.find(p => p === time);
+const time = DEV || TRY ? query.get('time') : null, phase = PHASES.find(p => p === time);
 if (phase) keepTime(middleOf(phase)); else if (time && Number.isFinite(Number(time))) keepTime(Number(time) * 1000);
-if (__TRY__ && Number(query.get('from'))) startTime(Number(query.get('from')) * 1000);
+if (TRY && Number(query.get('from'))) startTime(Number(query.get('from')) * 1000);
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 // Inside another page, such as an artifact, keys only arrive while this one has the focus. The puzzles and the wand stop the presses that would
@@ -128,8 +129,8 @@ hiddenSwitch(document.getElementById('who')!, DEV, on => {
   if (alone) location.reload(); else reloading = true;
 });
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
-/** The screen for your own look. Pages made for trying only have it with SHOW=colors, and the speed test never, because it starts by itself. */
-const picksLook = adventuring !== null && (__TRY__ ? ['colors', 'waking'].includes(query.get('show') ?? '') : !query.has('speed-test'));
+/** The screen for your own look. Pages made for trying and test links only have it with SHOW=colors, and the speed test never, because it starts by itself. */
+const picksLook = adventuring !== null && (TRY ? ['colors', 'waking'].includes(query.get('show') ?? '') : !query.has('speed-test'));
 let colors: Colors | null = null, waking: Waking | null = null;
 /** Shows the beginning again to someone who has a look: ?wake. */
 const wakes = query.has('wake') || query.get('show') === 'waking';
@@ -162,6 +163,7 @@ await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 +
 if (view.forest) view.forest.hurried = true;
 view.blind = prepared = true;
 
+document.body.classList.toggle('testing-one', APART);
 if (alone) {
   hud.show(true);
   // When a new version of a tried-out page replaces this one, you stay where you were and keep the sliders you moved.
@@ -237,7 +239,7 @@ const callsAgain = () => { const lantern = lanternOf(game.land.things.values());
 /** How the game begins for someone without a look: Wim calls them first, on land where it lives, and then they pick one. */
 function begin() {
   if (colors?.isOpen) return; // it began before the connection was lost
-  const calls = lanternOf(game.land.things.values()) && !(__TRY__ && !wakes);
+  const calls = lanternOf(game.land.things.values()) && !(TRY && !wakes);
   waking?.stop(); // Wim may still be talking from the time before
   hud.begins(true);
   waking = calls ? new Waking(game, view, () => colors?.wait()) : null;
@@ -317,7 +319,7 @@ function reveal() {
   liftPicture();
   const reset = resetNotice();
   if (reset) hud.notice(reset);
-  if (__TRY__ ? query.get('show') === 'updated' : wasUpdated()) showUpdate();
+  if (TRY ? query.get('show') === 'updated' : wasUpdated()) showUpdate();
 }
 
 const input = new Input({

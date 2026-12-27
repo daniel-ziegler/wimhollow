@@ -27,6 +27,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `wide.md` | Anything only in the world `wide`: the bigger land, the first trail, the areas with one kind of enemy |
 | `items.md` | Items, recipes, the bag and bar, equipment, placing, building, the small map, what E does |
 | `pictures.md` | Nothing: read it before you take a picture of the game or play through something |
+| `test-links.md` | Nothing: read it before you give someone a thing to try. `/?test=knives` opens the game right in it |
 | `live-game.md` | Anything on `main` |
 
 New lines about one part go into its page, not here. If your branch is older than these pages and this file conflicts, move your lines to the page.

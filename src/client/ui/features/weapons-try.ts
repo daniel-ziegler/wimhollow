@@ -1,4 +1,5 @@
 // The page for trying weapons and off-hands (SHOW=offhands): what to wear, whom to fight, and how much each hit does.
+import { TRY } from '../../address';
 import { METAL } from '../../../rules/gear-items';
 import './weapons-try.css';
 import { boardFor, CHOICES, type Choice, type FoesName } from '../../../rules/features/offhands-try';
@@ -10,7 +11,7 @@ import { TIPS } from '../tips';
 import { hitNumbers } from './hit-numbers';
 import { side, type App, type StartScreen } from './screen';
 
-const TRYING = __TRY__.includes('show=offhands');
+const TRYING = TRY.includes('show=offhands');
 const NAMES: Record<keyof Choice, string> = { offhand: 'Off-hand', weapon: 'Main hand', pendant: 'Pendant', patch: 'Patch' };
 const FOES: Record<FoesName, string> = { imps: 'Seven imps', mixed: 'Mixed group', wartlock: 'The Wartlock' };
 /** What to do, and when. */
