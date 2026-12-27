@@ -6,6 +6,7 @@ import { mushroomsIn, SLAM, slamOf, TOTTER, TROUPE } from '../../../rules/featur
 import { reactsOf } from '../../../rules/features/reacts';
 import { springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
+import { kindOf } from '../../../rules/features/kinds';
 import { softBrow, even, eye, MARK, onEgg, piece, spot } from '../face';
 import { flashOf, litPart } from './lit';
 import { ball, lathe, Model, O, tube, type P } from '../model';
@@ -78,7 +79,7 @@ export function tallOfTotter(imp: SeenImp) {
 }
 /** Both slams show where they will land. */
 export function slamStrip(imp: SeenImp): Strip | null {
-  const { long, wide, wind, bounce } = slamOf(imp.form, imp.gear), { state, t } = imp;
+  const { long, wide, wind, bounce } = slamOf(imp.form, imp.gear, kindOf(imp).power?.size), { state, t } = imp;
   if (state === 'pounce') return { long, wide, fill: 1, show: 1 - clamp((t - SLAM.fall) / (SLAM.down - SLAM.fall)), aims: false };
   if (state !== 'wind' && state !== 'bounce') return null;
   return { long, wide, fill: t / (state === 'wind' ? wind : bounce), show: clamp(t / 110), aims: true };
