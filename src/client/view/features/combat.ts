@@ -39,8 +39,8 @@ import { Stir } from './stir';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const HEART = COLORS.corals[2], CREAM = COLORS.golds[3], GOLD = COLORS.golds[1];
-/** Towards the camera, for marks that float above things. Copied from the camera at each picture. */
-export const FACING = new THREE.Quaternion();
+/** Towards the camera, for marks that float above things. It is right from the start, and copied from the camera whenever bits fly. */
+export const FACING = new THREE.Quaternion().setFromEuler(new THREE.Euler(-THREE.MathUtils.degToRad(40), THREE.MathUtils.degToRad(42), 0, 'YXZ'));
 /** Marks on top of everything, such as an imp's health. */
 const mark = (color: number, order: number) => new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, name: `mark ${order}` });
 
