@@ -8,7 +8,7 @@ import type { Player } from '../world';
 import { buildOf, type Element, type SlotBuild } from './build';
 import { BLOCKED, enemiesNear, isDown, stun, SWUNG, WEAPONS, weaponOf, zap } from './combat';
 import { strike } from './echoes';
-import { add } from './elements';
+import { addAll } from './elements';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
@@ -47,6 +47,8 @@ export const LENT = {
 /** What the browser hears, to draw it: a sweep of this shape around a spot. arc: to each side of dir. */
 export interface BuckleNews { by: number; x: number; z: number; dir: number; reach: number; arc: number; element: Element | null; heals: boolean }
 export const showSweep = (adventure: Adventure, news: BuckleNews) => adventure.news('buckle', { ...news, x: tidy(news.x), z: tidy(news.z), dir: tidy(news.dir), reach: tidy(news.reach), arc: tidy(news.arc) } satisfies BuckleNews as unknown as Note);
+/** The same with everything that something is made of, one over the other. */
+export const showSweeps = (adventure: Adventure, news: Omit<BuckleNews, 'element'>, elements: readonly Element[]) => { for (const element of elements.length ? elements : [null]) showSweep(adventure, { ...news, element }); };
 
 /** Pieces that lend a move of their own instead of a sweep. It does the damage in LENT.hits too, because the texts say that one. It never calls borrow(). */
 export const LENDS: { [I in ItemId]?: (adventure: Adventure, player: Player, piece: SlotBuild, dir: number) => void } = {};
@@ -79,7 +81,7 @@ export function lend(adventure: Adventure, player: Player, piece: SlotBuild, to:
 }
 /** near: it began at the person themselves. */
 function land(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: number; z: number }, near: boolean, dir: number) {
-  const { item, element, stronger, bigger, twice } = piece, power = stronger * (twice ? 1.5 : 1), own = LENDS[item];
+  const { item, elements, stronger, bigger, twice } = piece, power = stronger * (twice ? 1.5 : 1), own = LENDS[item];
   if (own && near) { own(adventure, player, piece, dir); return; }
   const hit = LENT.hits[item], heals = mendsWith(piece) ? LENT.heals[item] : undefined;
   if (heals) {
@@ -89,7 +91,7 @@ function land(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: n
   }
   const reach = (hit?.reach ?? 1.4) * bigger, arc = near ? hit?.arc ?? Math.PI : Math.PI;
   // The ghost shows a blow by itself.
-  if (!hit) { showSweep(adventure, { by: player.id, x: at.x, z: at.z, dir, reach, arc, element, heals: true }); return; }
+  if (!hit) { showSweeps(adventure, { by: player.id, x: at.x, z: at.z, dir, reach, arc, heals: true }, elements); return; }
   const found = enemiesNear(adventure, at, reach + 1.5).filter(who => {
     const dx = who.x - at.x, dz = who.z - at.z, gap = Math.hypot(dx, dz) - ('radius' in who ? who.radius : 0.3);
     return gap <= reach && (gap < 0.2 || Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc);
@@ -101,7 +103,7 @@ function land(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: n
     if (hit.daze) stun(adventure, who, hit.daze * piece.efficacy);
     zap(adventure, player, who, way, { damage, stagger: hit.stagger, push: hit.push });
   }
-  if (element && found.length) add(adventure, player, element, found, damage, piece.efficacy);
+  addAll(adventure, player, elements, found, damage, piece.efficacy);
 }
 
 /** The piece in this slot has just ended its own move. at: where, which is the person themselves unless it is a light, or the enemy that a thrown knife hit. */

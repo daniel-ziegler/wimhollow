@@ -21,6 +21,8 @@ import { powerOf } from './kinds/ranks';
 import { dropShield, GUARD, isRaised, stops } from './shield';
 import { round } from '../numbers';
 
+/** Whether blows with it neither push nor stop anyone. client/elements.ts says the same. */
+const isCalm = (piece: SlotBuild | null) => !!piece && (piece.elements.includes('fire') || piece.elements.includes('lightning') || !!piece.ethereal);
 export interface Weapon {
   /** From the middle of the person to the end of the weapon, in tiles. */
   reach: number;
@@ -514,7 +516,7 @@ class Fight {
     const { adventure } = this, { now } = adventure, long = (move.reach ?? weapon.reach) * this.hero(player).big, arc = move.arc ?? weapon.arc, ahead = move.ahead ?? weapon.ahead, line = move.line ?? weapon.line, blow = { ...move, damage: round(move.damage * this.might(player)) };
     if (ahead) from = { x: from.x + Math.sin(dir) * ahead, z: from.z + Math.cos(dir) * ahead };
     const when = Math.min(now, Math.max(now - LATE, seen));
-    const { element, ethereal } = (adventure.gear && buildOf(adventure, player).slots.weapon) || { element: null }, calm = element === 'fire' || element === 'lightning' || !!ethereal;
+    const calm = isCalm(adventure.gear ? buildOf(adventure, player).slots.weapon : null);
     // The last blow of a special counts as the end of a combo, and those before it as the one before that.
     const { moves, special, then } = weapon, combo = moves.indexOf(move), swing = { player, damage: blow.damage, dir, move: combo >= 0 ? combo : moves.length - (move === (then?.at(-1) ?? special) ? 1 : 2) };
     const { began } = this.hero(player), back = move.behind === undefined ? 0 : move.behind + Math.hypot(from.x - began.x, from.z - began.z);
@@ -530,14 +532,14 @@ class Fight {
     };
     [
       ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => reached(Imps.at(imp, when), kindOf(imp).target, tip => { this.hit(player, imp, dir, { ...blow, damage: harder(tip) }, false, calm); landed(imp, harder(tip), tip); })),
-      ...[...this.foes].flatMap(foe => reached(foe, foe.radius, tip => { foe.hit(player, harder(tip), dir, ethereal ? 0 : move.stagger); landed(foe, harder(tip), tip); }, breadth(player, foe))),
+      ...[...this.foes].flatMap(foe => reached(foe, foe.radius, tip => { foe.hit(player, harder(tip), dir, buildOf(adventure, player).slots.weapon?.ethereal ? 0 : move.stagger); landed(foe, harder(tip), tip); }, breadth(player, foe))),
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most).forEach(o => o.hit());
     if (adventure.gear) for (const heard of SWUNG) heard(adventure, swing);
   }
 
   /** Cuts whoever is this near, all around. meets: what the blade does to one that stands this way, or null if it isn't there just now. Returns what landed, and whoever calls this tells STRUCK. */
   cleave(player: Player, reach: number, meets: (who: Imp | Foe, way: number) => Blow | null): Struck[] {
-    const piece = buildOf(this.adventure, player).slots.weapon, calm = piece?.element === 'fire' || piece?.element === 'lightning' || !!piece?.ethereal, might = this.might(player), landed: Struck[] = [];
+    const piece = buildOf(this.adventure, player).slots.weapon, calm = isCalm(piece), might = this.might(player), landed: Struck[] = [];
     this.hero(player).healAt = Math.max(this.hero(player).healAt, this.adventure.now + HERO.rest);
     for (const { who, x, z, radius } of this.targets(player)) {
       if (Math.hypot(x - player.x, z - player.z) - radius > reach * this.hero(player).big + SLACK) continue;

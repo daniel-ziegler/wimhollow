@@ -30,7 +30,7 @@ export const LIGHT_GOES = { speed: 15, from: 0.4 };
 /** What a staff does, pulse by pulse over its whole combo: `damage` to an enemy, and `heals` for a friend with a Life Pendant. Null for any other item. */
 export const staffOf = (item: string | undefined): { readonly pulses: readonly { heals: number; damage: number }[] } | null => (item === 'bloom_staff' ? STAFF : item === 'cloud_staff' ? { pulses: WAVES_OF_LIGHT } : null);
 /** Whether this piece heals friends by itself: a staff or the sickle with a Life Pendant attached. */
-export const mendsWith = (piece: Pick<SlotBuild, 'item' | 'element'> | null): boolean => piece?.element === 'life' && (staffOf(piece.item) !== null || piece.item === 'harvest_sickle');
+export const mendsWith = (piece: Pick<SlotBuild, 'item' | 'elements'> | null): boolean => !!piece?.elements.includes('life') && (staffOf(piece.item) !== null || piece.item === 'harvest_sickle');
 /** With a Life Pendant, for you and for the friend within `reach` tiles who needs it most, once for each sweep that hits. */
 export const SICKLE = { heals: 2.5, reach: 5 } as const;
 /** The Balm Leaf heals each time the piece it is attached to is used. wait: for a main hand, which hits all the time. */

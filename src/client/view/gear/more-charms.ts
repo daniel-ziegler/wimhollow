@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { eye, onEgg, spot } from '../face';
 import type { Shape } from '../items';
+import type { Element } from '../../../rules/patchwork';
 import { faceted, petal, TONES, tube, turned, type Three, type Tones } from '../soft';
 import { ball, bare, charmRing, join, O, round, stitch, TAU, V } from './pieces';
 
@@ -91,3 +92,11 @@ export const rainbowRibbon = () => one(
   ...([[1, [0xb8743c, 0xffc93f, 0xffe594], [0xb84d22, 0xf2803d, 0xffb27e]], [-1, [0x3f8840, 0x6fbb5a, 0xaee08c], [0x5a4a9c, 0x8d7bd0, 0xc0b2f0]]] as const).flatMap(([s, outer, inner]) => [round(ball(20, 14), outer, [s * 0.125, 0.29, 0], [0, 0, s * 0.25], [0.12, 0.1, 0.05]), round(ball(16, 12), inner, [s * 0.13, 0.295, 0.03], [0, 0, s * 0.25], [0.072, 0.058, 0.035])]),
   round(petal({ long: 0.27, wide: 0.1, thick: 0.02, tip: 0.6 }), RED, [0, 0.27, -0.01], [0, 0, 2.72]), round(petal({ long: 0.27, wide: 0.1, thick: 0.02, tip: 0.6 }), [0x2f6f9c, 0x58a8d8, 0xa0d6f2], [0, 0.27, -0.01], [0, 0, -2.72]),
   round(ball(20, 14), CREAM, [0, 0.29, 0.03], O, [0.066, 0.062, 0.05]), ...flat(0, 0.295, 0.08, 0.026, 0.024), charmRing(0.36, 0, 0, 0.045));
+
+/** The patches that turn something into an element: a round button of felt in its color, with a small sign of it on top. A new element needs its colors and its sign here, and in scripts/items/elements.mjs for its picture. */
+const FELT: Record<Element, { button: Tones; sign: () => THREE.BufferGeometry[] }> = {
+  fire: { button: [0xb8431f, 0xf0743a, 0xffa86a], sign: () => [round(ball(18, 14), [0xd9602e, 0xffb03d, 0xffd97a], [0, 0.4, 0], O, [0.07, 0.11, 0.05])] },
+  lightning: { button: [0x5a4a9c, 0x8d7bd0, 0xc0b2f0], sign: () => [stick([[0.05, 0.5, 0], [-0.04, 0.42, 0], [0.04, 0.4, 0], [-0.03, 0.32, 0]], 0.024, GOLD)] },
+  life: { button: [0x3f8840, 0x6fbb5a, 0xaee08c], sign: () => [-1, 1].map(s => round(petal({ long: 0.17, wide: 0.1, thick: 0.02, bend: 0.05, tip: 1.6 }), TONES.leaf, [0, 0.34, 0], [0, 0, -s * 0.8])) },
+};
+export const elementPatch = (e: Element) => one(disc(0.18, 0.06, FELT[e].button, [0, 0.19, 0]), round(new THREE.TorusGeometry(0.17, 0.016, 8, 36), CREAM, [0, 0.19, 0.02]), ...flat(0, 0.18, 0.032, 0.055, 0.044), ...FELT[e].sign());
