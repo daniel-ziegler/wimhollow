@@ -865,9 +865,11 @@ class CombatScene implements Scene {
     if (!cut?.arc) return;
     // The ring runs out as far as the blow reaches: ahead of the sword, and around the maul.
     const own: Weapon = WEAPONS[weapon], step = moveIn(weapon, move), ahead = step.ahead ?? own.ahead, big = this.fight.bigOf(who), far = ahead ?? (tipOf(weapon) + 0.15) * grownOf(weapon) * big, x = at.x + Math.sin(dir) * far, z = at.z + Math.cos(dir) * far;
-    this.wave.at = now; this.wave.size = Math.sqrt(hard) * (ahead ? (step.reach ?? own.reach) * 0.95 : grownOf(weapon)) * big; this.wave.mesh.position.set(x, 0.05, z);
+    // The Silver Hammer sends out a ring of its own (tiers.ts), and two would be too much.
+    const rings = weapon !== 'bellringer';
+    if (rings) this.wave.at = now; this.wave.size = Math.sqrt(hard) * (ahead ? (step.reach ?? own.reach) * 0.95 : grownOf(weapon)) * big; this.wave.mesh.position.set(x, 0.05, z);
     this.bits.throw('dust', Math.round(9 * hard), x, z, 0, Math.PI, 2.6 * Math.sqrt(hard), DUST); this.bits.throw('petal', 5, x, z, dir, 0.9, 2.2, FRESH);
-    if (hard > 1) { this.bits.throw('dust', Math.round(5 * hard), x, z, 0, Math.PI, 4, SOIL); this.stir.ring(x, z, 2.4 * hard, 0.8 * hard, now); }
+    if (hard > 1) { this.bits.throw('dust', Math.round(5 * hard), x, z, 0, Math.PI, 4, SOIL); if (rings) this.stir.ring(x, z, 2.4 * hard, 0.8 * hard, now); }
     if (who === this.game.you) this.kicks(dir, 0.14 * hard, now);
   }
 
@@ -955,7 +957,8 @@ class CombatScene implements Scene {
       case 'feathers': bits.throw('petal', 5, h.x, h.z, h.dir, 0.7, 5, GLINTS, 0.5); if (h.by === this.game.you) this.kicks(h.dir, 0.12, now); break;
       case 'toll': bits.throw('dust', 16, h.x, h.z, 0, Math.PI, 5, SOIL); this.stir.ring(h.x, h.z, 4.2, 1.5, now); if (h.by === this.game.you) this.kicks(h.dir, 0.2, now); break;
       case 'tip': this.star(h.x - Math.sin(h.dir) * 0.3, 0.7, h.z - Math.cos(h.dir) * 0.3, 0.8, now, true); bits.throw('petal', 5, h.x, h.z, h.dir, 0.5, 5.5, [0xffffff, 0xf7cb52]); if (h.by === this.game.you) this.kicks(h.dir, 0.1, now); break;
-      case 'echo': bits.throw('petal', 8, h.x, h.z, 0, Math.PI, 4.5, GLINTS, 0.4); this.stir.ring(h.x, h.z, 4.2, 0.9, now); break;
+      // The ground trembles once more, without another ring.
+      case 'echo': bits.throw('dust', 6, h.x, h.z, 0, Math.PI, 2, DUST, 0.08, 3); break;
       // Dust and grass go around with it. The last turn sends the air out all around. Nothing shakes, because it goes on for so long.
       case 'turn': bits.throw('dust', 4, h.x, h.z, 0, Math.PI, 2.6, DUST); bits.throw('petal', 3, h.x, h.z, 0, Math.PI, 3.4, FRESH); if (h.n >= h.of) { bits.throw('petal', 8, h.x, h.z, 0, Math.PI, 4.2, GLINTS); this.stir.ring(h.x, h.z, 3.2, 1.1, now); } break;
       case 'bolt': if (h.n) { this.star(h.x, 0.7, h.z, 0.5, now, true); if (h.by === this.game.you) this.fight.halt(35); } break;

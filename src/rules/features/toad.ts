@@ -315,7 +315,7 @@ function rest(adventure: Adventure, b: Boss) {
   b.stagger = Math.max(0, b.stagger - fullStagger(b) / steps(heals));
   b.health = Math.min(fullHealth(b), round(b.health + fullHealth(b) / steps(heals)));
   // Rested, it is ready for whoever comes next.
-  if (b.health === fullHealth(b) && (b.crowd > 1 || b.hitBy.size)) { b.crowd = 1; b.fewer = 0; b.health = b.alone; b.stagger = 0; b.hitBy.clear(); }
+  if (b.health === fullHealth(b) && (b.crowd > 1 || b.hitBy.size)) { b.crowd = 1; b.fewer = 0; b.health = b.alone; b.stagger = 0; b.hitBy.clear(); lost.delete(b); }
 }
 
 function act(adventure: Adventure, fight: Fight, b: Boss) {
@@ -533,9 +533,19 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
   return true;
 }
 
+/** Who hit it and then left, by their key. Whoever loses the connection comes back with a new id, and should still get their prize. */
+const lost = new WeakMap<Boss, Set<string>>();
+
 export const toad: Feature = {
+  left(adventure, player) {
+    const { boss } = fightOf(adventure);
+    if (!boss?.hitBy.has(player.id)) return;
+    if (!lost.has(boss)) lost.set(boss, new Set());
+    lost.get(boss)!.add(adventure.key(player));
+  },
   joined(adventure, player) {
     const { boss, burns } = fightOf(adventure);
+    if (boss && lost.get(boss)?.has(adventure.key(player))) boss.hitBy.add(player.id);
     if (boss) share(adventure, boss, player);
     // The small fires of the rain are out before anyone has arrived.
     for (const b of burns) if (b.id) tell(adventure, { t: 'burn', id: b.id, x: round(b.x), z: round(b.z), left: round(seconds(b.left)) }, player);
