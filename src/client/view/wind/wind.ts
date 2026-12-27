@@ -5,6 +5,7 @@ import type { Game } from '../../game';
 import { clamp, mix } from '../../../rules/numbers';
 import type { Bits } from '../features/bits';
 import { aboveYou } from '../mountain/ground';
+import { Bursts, type BurstOf } from './burst';
 import { lookBehind, PAINTS, type PaintName } from './paint';
 import { TINTS, wind, WIND_LOOKS, type Tint, type WindLook } from './looks';
 
@@ -75,15 +76,16 @@ export class Wind {
   /** Ribbons of torn air for this one picture, from whoever has some. */
   private ribbons: { points: readonly RibbonPoint[]; strong: number; seed: number; tint: Tint }[] = [];
   private trails: Trail[] = []; private rings: Ring[] = []; private puffs: Puff[] = [];
+  private readonly bursts = new Bursts(this);
   private readonly latest = new Map<number, Trail>();
   private readonly strips = { ground: new Strips('ground', 3000, 1), shimmer: new Strips('shimmer', 3000, 2), brush: new Strips('brush', 4000, 2), strand: new Strips('strand', 12000, 3), puff: new Strips('puff', 3000, 3) };
   constructor() {
-    for (const { mesh } of Object.values(this.strips)) this.group.add(mesh);
+    for (const { mesh } of Object.values(this.strips)) this.group.add(mesh); this.group.add(this.bursts.mesh);
     this.strips.shimmer.mesh.onBeforeRender = renderer => lookBehind(renderer);
   }
   /** One of each paint, to be made ready behind the loading screen. */
   first() { return (Object.keys(PAINTS) as PaintName[]).map(name => new THREE.Mesh(this.strips[name].mesh.geometry, PAINTS[name]())); }
-  clear() { this.trails = []; this.rings = []; this.puffs = []; this.ribbons = []; this.latest.clear(); }
+  clear() { this.trails = []; this.rings = []; this.puffs = []; this.ribbons = []; this.latest.clear(); this.bursts.clear(); }
 
   /** Call for each picture of a swing that leaves a trail. */
   blade(who: number, { key, from, to, ms, x, z, at, tint, hard, strong }: Blade, now: number) {
@@ -120,10 +122,14 @@ export class Wind {
   /** A heavy blow came down. */
   ring(ring: RingOf) { if (wind.ring !== 'today') this.rings.push({ ...ring, look: wind.ring, seed: Math.random(), shed: 0, spin: Math.random() < 0.5 ? 1 : -1 }); }
 
+  /** Air that is blown out or breathed in without a weapon, with whatever its element carries (burst.ts). */
+  burst(of: BurstOf) { this.bursts.add(of); }
+
   /** Shows a ribbon in the next picture, in the paint of Torn gust and with its width to the camera. */
   ribbon(points: readonly RibbonPoint[], strong: number, seed: number, tint: Tint) { this.ribbons.push({ points, strong, seed, tint }); }
 
   frame(now: number, seconds: number, facing: THREE.Quaternion) {
+    if (this.bursts.busy) this.bursts.frame(now, seconds);
     const all = Object.values(this.strips);
     if (!this.trails.length && !this.rings.length && !this.puffs.length && !this.ribbons.length) { for (const s of all) if (s.mesh.visible) { s.begin(); s.end(); } return; }
     eye.set(0, 0, -1).applyQuaternion(facing); right.set(1, 0, 0).applyQuaternion(facing); up.set(0, 1, 0).applyQuaternion(facing);
