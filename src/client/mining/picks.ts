@@ -15,12 +15,14 @@ export interface Pick {
   /** How much wear it takes until it is blunt. */ lasts: number;
   /** How much heavier than the first one it feels. */
   heavy: number;
+  /** How much more time it leaves for a good or perfect blow. */
+  steady: number;
 }
 const id = (name: string) => name as ItemId; // only this page knows them, so they are in no bag and no save
 export const PICKS = {
-  stone: { name: 'Stone', item: id('pick_stone'), plain: 14, lasts: 80, heavy: 1 },
-  amber: { name: 'Amber', item: id('pick_amber'), plain: 10, lasts: 130, heavy: 1.12 },
-  iron: { name: 'Iron', item: id('pick_iron'), plain: 7, lasts: 200, heavy: 1.28 },
+  stone: { name: 'Stone', item: id('pick_stone'), plain: 14, lasts: 80, heavy: 1, steady: 1 },
+  amber: { name: 'Amber', item: id('pick_amber'), plain: 10, lasts: 130, heavy: 1.12, steady: 1.2 },
+  silver: { name: 'Silver', item: id('pick_silver'), plain: 7, lasts: 200, heavy: 1.28, steady: 1.4 },
 } as const satisfies Record<string, Pick>;
 export type PickName = keyof typeof PICKS;
 
@@ -61,5 +63,5 @@ export function makePicks() {
   shapes.dawnsilver = () => ({ solid: dawnsilver() });
   shapes[PICKS.stone.item] = () => ({ solid: pick(0xc9bda6, 0x8d8497, woods[1], 1) });
   shapes[PICKS.amber.item] = () => ({ solid: pick(0xffcf62, 0xe08a2a, woods[1], 1.08) });
-  shapes[PICKS.iron.item] = () => ({ solid: pick(0xd3def4, 0x66739f, 0x3b3566, 1.18) });
+  shapes[PICKS.silver.item] = () => ({ solid: pick(0xffe9dc, 0xd393b4, 0x6d4f86, 1.18) });
 }

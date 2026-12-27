@@ -4,15 +4,15 @@ import type { Find } from './mining';
 import type { Rarity } from './finds';
 import { PICKS, type PickName } from './picks';
 
-export type Way = 'both' | 'crack';
+export type Way = 'timing' | 'easy' | 'exact';
 export type Luck = 0 | 2 | 5;
-const coarse = matchMedia('(pointer: coarse)').matches, press = coarse ? 'Tap' : 'Click';
 const WAYS: Record<Way, { name: string; says: string }> = {
-  both: { name: 'Big blows', says: `Hold on a glint. Let go while the ring is in the band.` },
-  crack: { name: 'Quick taps', says: `${press} the glint. The crack runs on.` },
+  timing: { name: 'Timing only', says: 'Hold anywhere by the rock. Let go while the ring is in the band.' },
+  easy: { name: 'Easy aim', says: 'Hold near the glint. Let go while the ring is in the band.' },
+  exact: { name: 'Exact aim', says: 'Hold on the glint. Let go while the ring is in the band.' },
 };
-const QUICK = 'Gold is perfect. Good hits in a row get faster and stronger. A wrong spot throws the pickaxe back and chips the ore.';
-const COUNTS = [['stone', 'Stone'], ['amber', 'Amber'], ['iron_nugget', 'Iron'], ['dawnsilver', 'Silver'], ['rare', 'Rare'], ['epic', 'Extremely rare']] as const;
+const QUICK = 'Gold is perfect. Good hits in a row get faster and stronger.', WRONG = ' A wrong spot throws the pickaxe back and chips the ore.';
+const COUNTS = [['stone', 'Stone'], ['amber', 'Amber'], ['dawnsilver', 'Silver'], ['rare', 'Rare'], ['epic', 'Extremely rare']] as const;
 
 interface Calls { way(way: Way): void; pick(pick: PickName): void; luck(luck: Luck): void; next(rarity: Rarity | null): void; tires(on: boolean): void; sharpen(): void; sound(on: boolean): void; wake(): void }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -23,7 +23,7 @@ export class Panel {
   private readonly tabs = new Map<Way, HTMLButtonElement>();
   private readonly says = el('p', 'says'); private readonly quick = el('p', 'quick');
   private readonly found = el('p', 'found');
-  private way: Way = 'both'; private readonly sharpen = el('button', 'sharpen', 'Sharpen'); private readonly picks: HTMLElement[]; private readonly next: HTMLElement[]; private readonly chances = { rare: el('small'), epic: el('small') }; private readonly dim = el('div', 'dim'); private readonly drops = el('div', 'drops'); private lost = { from: 1, at: -1e9 }; private left = 1; private readonly breath = el('div', 'breath'); private told = 0; private readonly struck = el('p', 'struck'); private struckAt = 0;
+  private way: Way = 'timing'; private readonly sharpen = el('button', 'sharpen', 'Sharpen'); private readonly picks: HTMLElement[]; private readonly next: HTMLElement[]; private readonly chances = { rare: el('small'), epic: el('small') }; private readonly dim = el('div', 'dim'); private readonly drops = el('div', 'drops'); private lost = { from: 1, at: -1e9 }; private left = 1; private readonly breath = el('div', 'breath'); private told = 0; private readonly struck = el('p', 'struck'); private struckAt = 0;
 
   constructor(private readonly calls: Calls) {
     document.body.classList.add('mining');
@@ -51,7 +51,7 @@ export class Panel {
     this.found.setAttribute('role', 'status');
     const head = el('div', 'head'); head.append(top, this.says, this.quick);
     root.append(this.dim, head, bag, foot, this.breath, this.drops, this.struck, this.found); document.body.append(root);
-    this.choose('both');
+    this.choose('timing');
   }
   private choices<T extends string>(name: string, all: readonly (readonly [T, string])[], first: T, call: (choice: T) => void) {
     const box = el('div', 'choice'), row = el('div'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', name);
@@ -62,7 +62,7 @@ export class Panel {
   choose(way: Way) {
     this.way = way;
     for (const [w, b] of this.tabs) b.setAttribute('aria-pressed', String(w === way));
-    this.says.textContent = WAYS[way].says; this.quick.textContent = QUICK; this.quick.hidden = this.mines[way].count > 3;
+    this.says.textContent = WAYS[way].says; this.quick.textContent = way === 'timing' ? QUICK : QUICK + WRONG; this.quick.hidden = this.mines[way].count > 3;
     this.calls.way(way);
   }
   /** took: how long the rock took, in milliseconds. */

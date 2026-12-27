@@ -6,20 +6,20 @@ import { Batch } from '../view/ink';
 import { rockShape } from '../view/forest/rocks';
 import { crystal, fine, part, put } from '../view/shapes';
 
-/** What a rock holds. Dawnsilver is the best, and only this page knows it so far. */
-export type Ore = 'amber' | 'iron_nugget' | 'dawnsilver';
-/** tough: how many times the blows of other rocks it takes. rings: whether every blow rings like a small bell. */
-export const ORES: Record<Ore, { name: string; deep: number; main: number; pale: number; tough: number; rings: boolean }> = {
-  amber: { name: 'amber', deep: 0xc8641c, main: 0xf59f2c, pale: 0xffdf86, tough: 1, rings: false },
-  iron_nugget: { name: 'iron nugget', deep: 0x3a3f63, main: 0x7f8cb4, pale: 0xbac6e6, tough: 1, rings: false },
-  dawnsilver: { name: 'silver', deep: 0xd98fb0, main: 0xffc9b0, pale: 0xfff0dc, tough: 1.5, rings: true },
+/** What a rock is of, from the softest to the hardest. Dawnsilver is the best, and only this page knows it so far. */
+export type Ore = 'stone' | 'amber' | 'dawnsilver';
+/** tough: how many times the blows it takes. eases: how wide the time for a good or perfect blow is. hides: how likely it is to hold something rare. rings: whether every blow rings like a small bell. */
+export const ORES: Record<Ore, { name: string; deep: number; main: number; pale: number; tough: number; eases: number; hides: number; rings: boolean }> = {
+  stone: { name: 'stone', deep: 0x8f8792, main: 0xb9b0b0, pale: 0xe4dccf, tough: 0.8, eases: 1.2, hides: 1, rings: false },
+  amber: { name: 'amber', deep: 0xc8641c, main: 0xf59f2c, pale: 0xffdf86, tough: 1.25, eases: 0.95, hides: 0.6, rings: false },
+  dawnsilver: { name: 'silver', deep: 0xd98fb0, main: 0xffc9b0, pale: 0xfff0dc, tough: 2, eases: 0.7, hides: 0.35, rings: true },
 };
 export const isOre = (item: string): item is Ore => item in ORES;
 
 const CELLS = 13, DETAIL = 9, FAR_IN = 0.78;
 /** From the ground to the camera, which never turns. */
 export const TO_CAMERA = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(42));
-const DUSK = [0xd0aac2, 0xba95b6, 0xa386ae].map(c => new THREE.Color(c)), STONE = [0xc4b8ab, 0xb4a8a6, 0xa59aa0].map(c => new THREE.Color(c)), MOSS = [0x86b04e, 0x6f9d48].map(c => new THREE.Color(c)), FRESH = [0xe6d9ba, 0xd8c9ae].map(c => new THREE.Color(c));
+const DUSK = [0xd0aac2, 0xba95b6, 0xa386ae].map(c => new THREE.Color(c)), WARM = [0xcfae8c, 0xbd997f, 0xa98676].map(c => new THREE.Color(c)), STONE = [0xc4b8ab, 0xb4a8a6, 0xa59aa0].map(c => new THREE.Color(c)), MOSS = [0x86b04e, 0x6f9d48].map(c => new THREE.Color(c)), FRESH = [0xe6d9ba, 0xd8c9ae].map(c => new THREE.Color(c));
 
 export interface Shell { cell: number; batch: Batch; middle: THREE.Vector3; size: number }
 /** Everything about one kind of rock that is worked out ahead. */
@@ -87,7 +87,7 @@ export class RockKind {
     return this.sides.map(([i, j, k]) => {
       a.copy(this.at[j]!).sub(this.at[i]!).cross(b.copy(this.at[k]!).sub(this.at[i]!)).normalize();
       const key = a.toArray().map(v => Math.round(v * 2)).join();
-      if (!tones.has(key)) tones.set(key, (this.ore === 'dawnsilver' ? DUSK : STONE)[Math.floor(random() * STONE.length)]!);
+      if (!tones.has(key)) tones.set(key, (this.ore === 'dawnsilver' ? DUSK : this.ore === 'amber' ? WARM : STONE)[Math.floor(random() * STONE.length)]!);
       const m = this.at[i]!, near = Math.hypot(m.x - moss.x, (m.y - moss.y) * 1.3, m.z - moss.z) + 0.05 * Math.sin(m.x * 23 + m.z * 31);
       return near < wide ? MOSS[near < wide * 0.6 ? 0 : 1]! : tones.get(key)!;
     });
@@ -117,7 +117,7 @@ export class RockKind {
     }
     // Bits of what is inside show on the outside, so that you know what you are about to get.
     const nubs = [...this.cellsAt].filter(([k, cells]) => cells.size > 2 && this.out[k]!.dot(TO_CAMERA) > 0.25 && this.at[k]!.y > 0.15).map(([k]) => k), glow = [this.made(floor, shine)].filter(() => floor.length);
-    for (const k of nubs.filter((_, i) => i % (this.ore === 'dawnsilver' ? 2 : 3) === 1).slice(0, this.ore === 'dawnsilver' ? 5 : 3)) {
+    for (const k of nubs.filter((_, i) => i % (this.ore === 'dawnsilver' ? 2 : 3) === 1).slice(0, this.ore === 'dawnsilver' ? 5 : this.ore === 'amber' ? 3 : 0)) {
       const turn = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), this.out[k]!), 'YXZ'), at = this.at[k]!.clone().addScaledVector(this.out[k]!, -0.05);
       for (const [i, [x, tall, lean]] of ([[0, 0.17, 0], [0.05, 0.12, 0.5], [-0.045, 0.1, -0.55]] as const).entries()) glow.push(part(put(put(crystal(0.036, tall), [x, 0, 0], [0, i, -lean]), at.toArray() as [number, number, number], [turn.x, turn.y, turn.z]), i ? main : pale));
     }

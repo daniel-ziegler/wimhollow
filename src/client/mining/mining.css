@@ -8,7 +8,7 @@
 #mining button:focus-visible { outline: 3px solid #fff8e4; outline-offset: 2px; }
 #mining p { margin: 0; }
 #mining .head { display: grid; justify-items: center; gap: 6px; text-align: center; text-shadow: 0 1px 3px #1d1830, 0 0 10px #1d183099; }
-#mining .ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 5px; border-radius: 17px; background: #1d1830d9; width: min(100%, 420px); text-shadow: none; }
+#mining .ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 5px; border-radius: 17px; background: #1d1830d9; width: min(100%, 500px); text-shadow: none; }
 #mining .ways button { display: grid; align-content: center; padding: 6px 8px; line-height: 1.15; }
 #mining small { font-size: 13px; font-weight: 500; opacity: .75; }
 #mining .says { font-size: 17px; font-weight: 700; margin-top: 4px; }
@@ -17,7 +17,7 @@
 #mining .bag span { background: #1d1830cc; border-radius: 10px; padding: 4px 10px; font-size: 14px; }
 #mining .bag span[hidden] { display: none; }
 #mining .bag b { font-size: 18px; margin-right: 6px; font-variant-numeric: tabular-nums; }
-#mining .bag .amber b { color: #ffcf62; } #mining .bag .dawnsilver b { color: #ffc9b0; } #mining .bag .iron_nugget b { color: #d3def4; } #mining .bag .rare b { color: #a9d8ff; } #mining .bag .epic b { color: #ffd45f; } #mining .bag small { margin-left: 7px; }
+#mining .bag .amber b { color: #ffcf62; } #mining .bag .dawnsilver b { color: #ffc9b0; } #mining .bag .rare b { color: #a9d8ff; } #mining .bag .epic b { color: #ffd45f; } #mining .bag small { margin-left: 7px; }
 #mining .up { animation: mined .22s ease-out; }
 @keyframes mined { 30% { transform: scale(1.14); } }
 #mining .foot { display: flex; gap: 10px; align-items: end; justify-content: center; flex-wrap: wrap; }

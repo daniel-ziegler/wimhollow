@@ -7,28 +7,28 @@ import { join, put } from '../view/shapes';
 import { faceted, soft, toward, type Corner, type Tones } from '../view/soft';
 import type { Luck } from './panel';
 import type { PickName } from './picks';
-import type { Ore } from './rock';
+import { ORES, type Ore } from './rock';
 
 export type Rarity = 'rare' | 'epic';
 /** Always a small piece of a rare gem or mineral, because powerful recipes are to need them. */
 export type Treasure = 'blue_amber' | 'sunstone' | 'star_iron' | 'black_opal' | 'moonstone' | 'star_sapphire';
 export const TREASURES: Record<Ore, Record<Rarity, { item: Treasure; name: string; light: number }>> = {
+  stone: { rare: { item: 'star_iron', name: 'Chunk of star iron', light: 0xb4c8ff }, epic: { item: 'black_opal', name: 'Sliver of black opal', light: 0x9ff5dc } },
   amber: { rare: { item: 'blue_amber', name: 'Blue amber chip', light: 0x8fd0ff }, epic: { item: 'sunstone', name: 'Sliver of sunstone', light: 0xffc06a } },
-  iron_nugget: { rare: { item: 'star_iron', name: 'Chunk of star iron', light: 0xb4c8ff }, epic: { item: 'black_opal', name: 'Sliver of black opal', light: 0x9ff5dc } },
   dawnsilver: { rare: { item: 'moonstone', name: 'Moonstone chip', light: 0xe2e8ff }, epic: { item: 'star_sapphire', name: 'Sliver of star sapphire', light: 0x86aaff } },
 };
 
-/** The share of rocks that hold one, with a plain pickaxe, no luck and no perfect blow. The extremely rare one is next to impossible then. */
+/** The share of plain stones that hold one, with a plain pickaxe, no luck and no perfect blow. The extremely rare one is next to impossible then. */
 const ODDS: Record<Rarity, number> = { rare: 1 / 300, epic: 1 / 15000 };
 /** How many times as likely each gets: with a pickaxe, with luck, and if every blow was perfect. All three multiply, so it takes all of them together. A blow on a wrong spot halves it. */
 const BETTER: Record<Rarity, { pick: Record<PickName, number>; luck: Record<Luck, number>; perfect: number }> = {
-  rare: { pick: { stone: 1, amber: 1.4, iron: 2 }, luck: { 0: 1, 2: 1.5, 5: 2.5 }, perfect: 2.4 },
-  epic: { pick: { stone: 1, amber: 2, iron: 4 }, luck: { 0: 1, 2: 2, 5: 4 }, perfect: 3.125 },
+  rare: { pick: { stone: 1, amber: 1.4, silver: 2 }, luck: { 0: 1, 2: 1.5, 5: 2.5 }, perfect: 2.4 },
+  epic: { pick: { stone: 1, amber: 2, silver: 4 }, luck: { 0: 1, 2: 2, 5: 4 }, perfect: 3.125 },
 };
 const CHIPPED = 0.5;
 /** perfect: the share of the blows on this rock that were perfect. clean: whether none hit a wrong spot. */
-export function oddsOf(pick: PickName, luck: Luck, perfect: number, clean: boolean): Record<Rarity, number> {
-  const of = (r: Rarity) => ODDS[r] * BETTER[r].pick[pick] * BETTER[r].luck[luck] * (1 + (BETTER[r].perfect - 1) * perfect) * (clean ? 1 : CHIPPED);
+export function oddsOf(ore: Ore, pick: PickName, luck: Luck, perfect: number, clean: boolean): Record<Rarity, number> {
+  const of = (r: Rarity) => ODDS[r] * ORES[ore].hides * BETTER[r].pick[pick] * BETTER[r].luck[luck] * (1 + (BETTER[r].perfect - 1) * perfect) * (clean ? 1 : CHIPPED);
   return { rare: of('rare'), epic: of('epic') };
 }
 export function roll(odds: Record<Rarity, number>, chance = Math.random()): Rarity | null { return chance < odds.epic ? 'epic' : chance < odds.epic + odds.rare ? 'rare' : null; }
