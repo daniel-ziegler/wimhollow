@@ -39,6 +39,12 @@
 /* Attached to nothing, so it does nothing. Nothing shows through cloth: what is gray or steps back only loses its color. */
 .patchwork .piece.loose { filter: grayscale(1) brightness(.72); }
 /* What belongs together, while one of it is pointed at or in hand. */
+.patchwork .links .linked.pays .halo { stroke: #ff6a5c; }
+.patchwork .links .linked.sets .halo { stroke: #6fe3ce; }
+.patchwork .arrow path { transform-box: fill-box; }
+.patchwork .arrow.goes path { animation: goes .7s ease-in-out infinite alternate; }
+@keyframes goes { to { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .patchwork .arrow.goes path { animation: none; } }
 .patchwork .veil { display: none; }
 .patchwork .links .piece:not(.linked, .held) .veil { display: inline; }
 .patchwork .seam.back { opacity: .3; }
@@ -93,8 +99,31 @@
 .patchwork .sum li i { flex: none; width: 1.5rem; height: 1.5rem; font-style: normal; }
 .patchwork .sum li b { color: #2f6b3c; }
 .patchwork .sum li.pays b { color: inherit; }
-.patchwork .sum li.linked { background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
+.patchwork .sum .linked { background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
 .patchwork .sum .moves { border-radius: .4rem; background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
+/* What it was before, and how much better or worse it is. */
+.patchwork .sum small.better { color: #2f6b3c; }
+.patchwork .sum small.worse { color: #c2261f; }
+/* Everything that the patchwork gives, below the gear. */
+#hud #bag .patchwork .sum .gained { background: #fff8e2; }
+/* It always shows, and the gear scrolls behind it, where there is room for both. */
+.patchwork .sum { container: cards / size; }
+@container cards (min-height: 380px) { #hud #bag .patchwork .sum .gained { position: sticky; bottom: 0; margin-top: auto; box-shadow: 0 0 0 6px #37315a; } }
+.patchwork .gained dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .3rem .8rem; margin: .1rem 0 0; font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
+.patchwork .gained dl > div { display: contents; }
+.patchwork .gained dd { display: flex; flex-wrap: wrap; gap: .25rem .8rem; margin: 0; }
+.patchwork .gain { display: inline-flex; align-items: center; gap: .3rem; border-radius: .4rem; }
+.patchwork .gain .for { width: 1.05rem; height: 1.05rem; padding: .12rem; border: 1.5px solid var(--ink); border-radius: .35rem; }
+.patchwork .gained :is(.gain, li) { cursor: default; }
+.patchwork .gained .chain em { margin: 0 .3rem; color: #a87748; font-style: normal; }
+#hud #bag .patchwork .gained .chain img { width: 1.3rem; height: 1.3rem; margin-right: .2rem; vertical-align: middle; }
+#hud .patchwork .gained .tag { flex-direction: column; gap: .05rem; }
+#hud#hud .patchwork .gained .tag p { display: flex; align-items: center; gap: .5rem; }
+.patchwork .gained .tag b { color: var(--tag); }
+.patchwork .gained .tag .pips { display: flex; gap: .2rem; width: auto; height: auto; }
+.patchwork .gained .tag .pips i { width: .6rem; height: .6rem; border: 1.5px solid var(--ink); border-radius: 50%; background: #e9dbb6; }
+.patchwork .gained .tag .pips .on { background: var(--tag); }
+.patchwork .gained .tag .next { color: #7a5130; }
 
 #piece { position: fixed; z-index: 31; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); pointer-events: none; }
 #piece text { font: 800 15px Nunito, ui-rounded, system-ui, sans-serif; fill: #1d1830; text-anchor: middle; }
