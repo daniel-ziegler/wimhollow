@@ -109,12 +109,12 @@ export class FightSounds {
       case 'bow': {
         const step = (n: number) => 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(9, n - 1)]! / 12);
         switch (h.does) {
-          // A string that hums on, and the air behind the arrow.
-          case 'quick': tone(t, 0.1, 400 * p, 140 * p, 0.6, 'triangle'); tone(t, 0.025, 1900 * p, 500, 0.3, 'square'); hiss(t, 0.03, 6500, 3200, 0.7, 0.001); hiss(t, 0.11, 4200 * p, 1100, 0.4, 0.002); break;
-          case 'fan': tone(t, 0.2, 270 * p, 80, 0.9, 'triangle'); tone(t, 0.03, 1700 * p, 380, 0.35, 'square'); hiss(t, 0.035, 6500, 2600, 0.9, 0.001); [0, 0.018, 0.036].forEach(d => hiss(t + d, 0.17, 4800 * p, 900, 0.42, 0.002)); break;
-          case 'twin': [0, 0.022].forEach(d => { tone(t + d, 0.1, 440 * p, 150 * p, 0.45, 'triangle'); hiss(t + d, 0.11, 4600 * p, 1200, 0.36, 0.002); }); hiss(t, 0.03, 6500, 3200, 0.7, 0.001); break;
+          // The wood gives a dry knock as the bow springs forward, the string hums on, and the air rushes after the arrow.
+          case 'quick': tone(t, 0.07, 190 * p, 58, 1); tone(t, 0.13, 400 * p, 150 * p, 0.6, 'triangle'); tone(t, 0.025, 1900 * p, 500, 0.32, 'square'); hiss(t, 0.03, 6500, 2600, 0.9, 0.001); hiss(t + 0.008, 0.13, 4400 * p, 900, 0.42, 0.004); break;
+          case 'fan': tone(t, 0.13, 165 * p, 40, 1.4); tone(t, 0.26, 270 * p, 92, 0.95, 'triangle'); tone(t, 0.03, 1700 * p, 380, 0.38, 'square'); hiss(t, 0.035, 6500, 2200, 1.1, 0.001); [0, 0.018, 0.036].forEach(d => hiss(t + d, 0.19, 4800 * p, 800, 0.42, 0.003)); break;
+          case 'twin': tone(t, 0.08, 185 * p, 54, 1.1); [0, 0.022].forEach(d => { tone(t + d, 0.12, 440 * p, 160 * p, 0.45, 'triangle'); hiss(t + d, 0.12, 4600 * p, 1000, 0.38, 0.003); }); hiss(t, 0.03, 6500, 2600, 0.9, 0.001); break;
           // One long bright arrow, with the ring of its metal.
-          case 'ray': tone(t, 0.3, 230 * p, 60, 1, 'triangle'); hiss(t, 0.04, 6800, 2600, 1, 0.001); hiss(t, 0.34, 5200 * p, 700, 0.6, 0.003); [880, 1320, 1760].forEach((f, i) => tone(t + i * 0.02, 0.5, f, f * 0.997, 0.1, 'triangle')); break;
+          case 'ray': tone(t, 0.2, 150 * p, 32, 1.6); tone(t, 0.34, 230 * p, 66, 1, 'triangle'); hiss(t, 0.04, 6800, 2200, 1.2, 0.001); hiss(t, 0.36, 5200 * p, 600, 0.65, 0.004); [880, 1320, 1760].forEach((f, i) => tone(t + i * 0.02, 0.55, f, f * 0.997, 0.11, 'triangle')); break;
           case 'pierce': if (h.n < 5) { tone(t, 0.09, 420 * p * step(h.n), 170, 0.6, 'triangle'); hiss(t, 0.05, 5200, 1800, 0.6, 0.002); } break;
           case 'stick': tone(t, 0.07, 250 * p, 110, 0.28, 'triangle'); hiss(t, 0.04, 1500, 500, 0.16, 0.002); break;
         }
