@@ -51,7 +51,9 @@ float jag(float u, float row) { return (nl(vec2(u, row)) - .5)*.72 + (nl(vec2(u*
 float kite(vec2 p, float w, float h) { float m = h*.4; return min(w*(p.y < m ? mix(.55, 1., p.y/m) : (h - p.y)/(h - m)) - abs(p.x), p.y); }
 float star(vec2 p, float r) { p = abs(p)/r; return 1. - pow(p.x, .5) - pow(p.y, .5); }
 vec2 leaf(vec2 p) { p.y -= .12*sin(p.x*2.); float d = .4*(1. - p.x*p.x) - abs(p.y); return vec2(d, abs(p.y) < .05 ? .1 : p.y > 0. ? .75 : .4); }
-void paint(float x) { x = clamp(x, 0., 1.); vec3 c = x < .3 ? uColors[0] : x < .56 ? uColors[1] : x < 1. - .16*uCore ? uColors[2] : uColors[3]; o = vec4(screen(c), uSolid); }
+/** Where one color ends and the next begins, without steps between the points of the screen. */
+float part(float at, float x) { float w = min(fwidth(x), .1)*.75 + 1e-5; return smoothstep(at - w, at + w, x); }
+void paint(float x) { x = clamp(x, 0., 1.); vec3 c = mix(mix(mix(uColors[0], uColors[1], part(.3, x)), uColors[2], part(.56, x)), uColors[3], part(1. - .16*uCore, x)); o = vec4(screen(c), uSolid); }
 ${HEAT}
 `;
 const TRAIL_VERTEX = /* glsl */`in vec2 aWay; out vec2 vAt; void main() { vAt = aWay; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`;
@@ -130,15 +132,19 @@ void main() {
   float A = uLeft, x = (vAt.x - (uBox.x + row.g*across)*vAcross)/clamp(row.b*across*abs(vAcross)/.12, .8, 2.2), y = up - uEnds.x + .2, T = uTime, L = uEnds.y - uEnds.x + .2, in1 = clamp((y - .16)/.12, 0., 1.), W = .75 + .25*uWide; vec2 r = vec2(-1., 0.);
 #if ELEMENT == 0 || ELEMENT == 4
   // The weapon's own outline burns. Each point looks back against the way the flames go: whatever it finds there reaches up to here, the less the further it is. Noise that streams along tears that into tongues.
-  vec2 p = vAt, way = normalize(vDrift), over1 = vec2(way.y, -way.x); float full = smoothstep(.15, .75, vShort), fine = mix(.5, 1., full), reach = uTongue*clamp(length(vDrift), .5, mix(1.1, 2.2, full))*uLit, thin = uThin + .05*(1. - full), pull = ELEMENT == 4 ? 3. : 5.;
+  vec2 p = vAt, way = normalize(vDrift), over1 = vec2(way.y, -way.x); float full = smoothstep(.15, .75, vShort), fine = mix(.5, 1., full), reach = uTongue*clamp(length(vDrift), .5, mix(1., 1.9, full))*uLit, thin = uThin + .05*(1. - full), pull = ELEMENT == 4 ? 3. : 5.;
   // Seen from its tip there is little room, so it has fewer and rounder tongues.
-  float n = ns(vec2(dot(p, over1)*8.5*fine, dot(p, way)*3.6*fine - T*pull)), n2 = ns(vec2(dot(p, over1)*17.*fine + 9., dot(p, way)*7.*fine - T*pull*1.7)), tear = (mix(n, n*.72 + n2*.28, full) - .42)*uRough*mix(.55, 1., full);
+  float n = ns(vec2(dot(p, over1)*6.4*fine, dot(p, way)*2.*fine - T*pull*.7)), n2 = ns(vec2(dot(p, over1)*10.*fine + 9., dot(p, way)*4.4*fine - T*pull*1.2)), tear = (mix(n, n*.85 + n2*.15, full) - .42)*uRough*mix(.55, 1., full);
 #if !FRONT
-  float h = -1.; for (int k = 0; k < 7; k++) { float t = float(k)/6.; h = max(h, thin*uLit*(1. - .8*t) - outside(p - way*reach*t) - .5*thin*t); }
-  float d = outside(p); h += tear*(.09 + 1.*clamp(d, 0., .34))*step(-.16, h); r = vec2(h, .08 + h/(uThin + .03)*.8);
+  // Where the noise is high the fire reaches further, which makes tongues with round valleys between them.
+  reach *= mix(1., mix(.3, 1.55, smoothstep(.25, .75, n)), min(1., uRough)); // The looks back melt into each other, the more the further they are apart, or each would show as a step.
+  float apart = reach/15., melt = 1./(.034 + 1.3*apart), all = 0.; for (int k = 0; k < 16; k++) { float t = float(k)/15.; all += exp(melt*(thin*uLit*(1. - .8*t) - outside(p - way*reach*t) - .5*thin*t)); }
+  float h = log(max(all, 1e-6))/melt - log(1. + 1./(melt*max(apart, .004)))/melt - .008;
+  float d = outside(p); h += tear*(.09 + 1.*clamp(d, 0., .34))*smoothstep(-.22, -.1, h); r = vec2(h, .08 + h/(uThin + .03)*.8);
 #else
-  // Some of them lick across it.
-  float d = outside(p), h = min((n*.6 + n2*.4) - mix(.86, .5, uOver*(.6 + .4*A)*uLit), (uThin*.6 - d)*3.); r = vec2(h, .42 + h*2.6);
+  // They lick over its edges toward the middle, which stays free. There is one shape all around it and no loose pieces, and it goes over into the fire behind it.
+  float d = outside(p), room = row.b*across*min(abs(vAcross), vShort), over2 = min(.15, room*.62)*uOver*(.75 + .4*A)*uLit*clamp(n*3.4 - 1., 0., 1.5), h = over2 + d, soft = fwidth(h) + 1e-4;
+  if (h <= 0. || d > .06) discard; paint(.6 + h*2.4); o.a *= smoothstep(0., soft*1.5, h)*smoothstep(.06, .045, d); return;
 #endif
 #elif ELEMENT == 1 && FRONT
   // Now and then a small spark jumps along a part of the blade. At rest that is rare.
@@ -284,7 +290,8 @@ export class Coat {
     const back = this.parts[0]!.mesh, home = hot ? this.hot : this.group; if (back.parent !== home) home.add(back);
     this.who = who; this.e = e; this.move = move ?? this.move; this.how = swung(e, weapon, this.move); this.ms += ms; this.now += Math.max(ms, 0); this.fresh = true; this.body.set(me.x, 0.7, me.z);
     // It catches fire on the way from the back to the hand.
-    const lit = clamp((held.drawn - 0.35) / 0.65); this.much = held.drawn >= 1 ? 1 : 0;
+    const lit = clamp((held.drawn - 0.35) / 0.65); // Only a blow leaves fire in the air. Someone who turns around or walks only bends the flames.
+    this.much = held.drawn >= 1 ? clamp(roused * 1.6 - 0.15) : 0;
     for (const { paint, mesh, front } of this.parts) {
       mesh.material = paint.of(e); tune(mesh.material, e, now, roused); const u = mesh.material.uniforms, burns = e === 'fire';
       u.uSolid!.value *= burns ? FLAME.clear + (1 - FLAME.clear) * roused : 0.35 + 0.65 * roused; u.uNear!.value = front ? 0.16 : -0.06; u.uLit!.value = lit; if (burns) u.uRough!.value *= FLAME.torn;

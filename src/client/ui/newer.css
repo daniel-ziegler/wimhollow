@@ -1,62 +1,77 @@
-/* What there is to try stands at the top left. What is newer, and the question about what was tried, come and go at the top in the middle. */
-#newer { position: fixed; z-index: 12; top: max(.5rem, env(safe-area-inset-top)); left: max(.8rem, env(safe-area-inset-left)); display: grid; gap: .3rem; justify-items: start; width: min(21rem, calc(100vw - 14rem)); color: #fff8e4; font: 700 .85rem/1.3 Nunito, sans-serif; pointer-events: none; }
-#newer .line, #newer .list { box-sizing: border-box; max-width: 100%; border-radius: 1.3rem; background: rgb(24 28 52 / .95); box-shadow: 0 0 0 2px #8ff5df, 0 .2rem .8rem rgb(0 0 0 / .3); pointer-events: auto; }
-#newer .line { display: flex; align-items: center; gap: .5rem; padding: .2rem .35rem .2rem 1rem; }
-#newer [hidden] { display: none !important; }
-#newer > .line:not(.news) { position: fixed; top: max(.5rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: min(34rem, calc(100vw - 48rem)); }
-#newer > .line:not(.news, .asks, [hidden]) ~ .asks { top: calc(max(.5rem, env(safe-area-inset-top)) + 2.9rem); }
-#newer p { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#newer .news p { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.15; }
-#newer button { flex: none; min-height: 2.1rem; padding: .1rem .8rem; font-size: .82rem; }
+/* One bar at the top, and the list where the left side stands otherwise. Whatever else is at the left begins below the bar (--newer is its height), so nothing here covers anything at any width. */
+#newer { color: #fff8e4; font: 700 .85rem/1.3 Nunito, sans-serif; }
+#newer [hidden], #newer[hidden] { display: none !important; }
+#newer .bar { position: fixed; z-index: 12; top: max(.5rem, env(safe-area-inset-top)); left: max(.8rem, env(safe-area-inset-left)); max-width: calc(100vw - 15.5rem); box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; padding: .25rem .4rem .25rem 1rem; border-radius: 1.3rem; background: rgb(24 28 52 / .95); box-shadow: 0 .2rem .8rem rgb(0 0 0 / .3); }
+#newer p { margin: 0 .3rem 0 0; font-size: .92rem; line-height: 1.2; }
+#newer .buttons { display: flex; flex-wrap: wrap; gap: .3rem; }
+#newer button { flex: none; min-height: 2.1rem; padding: .1rem .8rem; font-size: .82rem; white-space: nowrap; }
 #newer button.latest { background: #8ff5df; color: #181c34; }
-#newer button:is(.later, .plain) { background: none; color: inherit; }
-#newer button.more { display: flex; align-items: center; gap: .45rem; padding: 0 .75rem; }
-#newer button.more i { width: .5rem; height: .5rem; border: solid; border-width: 0 2px 2px 0; transform: translateY(-.12rem) rotate(45deg); }
+#newer button.plain { padding: .1rem .5rem; background: none; box-shadow: none; color: inherit; opacity: .8; }
+#newer button.plain:hover { opacity: 1; text-decoration: underline; }
+#newer button.more { display: flex; align-items: center; gap: .45rem; padding: 0 .75rem; background: rgb(255 248 228 / .14); color: inherit; }
+#newer button.more i { width: .42rem; height: .42rem; border: solid; border-width: 0 2px 2px 0; transform: translateY(-.12rem) rotate(45deg); }
 #newer button.more[aria-expanded='true'] i { transform: translateY(.12rem) rotate(-135deg); }
-#newer .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; width: 25rem; max-width: calc(100vw - 1.6rem); max-height: 72dvh; overflow-y: auto; padding: .6rem; border-radius: 1rem; background: #181c34; }
-#newer .head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 2.1rem; padding: 0 .4rem; }
-#newer article { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem .5rem; padding: .45rem .4rem .45rem .7rem; border-radius: .7rem; background: rgb(255 255 255 / .06); }
-#newer .what { flex: 1 1 100%; min-width: 0; display: grid; gap: .1rem; justify-items: start; }
-#newer .buttons button { padding: .1rem .6rem; font-size: .78rem; white-space: nowrap; }
-#newer button.name { min-height: 0; max-width: 100%; padding: 0; border-radius: .2rem; background: none; box-shadow: none; color: inherit; font-size: .88rem; text-align: left; white-space: normal; }
-#newer button.name i { display: inline-block; width: .38rem; height: .38rem; margin-left: .5rem; border: solid; border-width: 0 2px 2px 0; transform: translateY(-.12rem) rotate(45deg); }
-#newer button.name[aria-expanded='true'] i { transform: rotate(-135deg); }
-#newer .last { display: flex; align-items: center; gap: .5rem; padding: 0 .4rem 0 .7rem; color: #8ff5df; }
-#newer .buttons { display: flex; gap: .3rem; }
-#newer small { font-size: .76rem; font-weight: 600; opacity: .85; }
-#newer .state { color: #8ff5df; opacity: 1; }
-#newer .changed .state, #newer .tried .state { color: #ffdf86; }
-#newer .better { color: #ffdf86; }
-#newer .done { opacity: .8; }
-#newer button.fold { justify-self: start; }
-#newer.shines > .line:not(.news, [hidden]) { animation: newer-shines .9s ease-out 3; }
-@keyframes newer-shines { 40% { box-shadow: 0 0 0 .45rem #8ff5df; } }
-@media (max-width: 1500px) { #newer > .line:not(.news) { max-width: calc(100vw - 42rem); } }
-/* Smaller windows have the name beside it already. First the question goes into the gap of the top row, then between the two sides. */
-@media (max-width: 1400px) { #newer .how span { display: none; } #newer .how::first-letter { text-transform: uppercase; } #newer > .line:not(.news) { left: 22.4rem; transform: none; max-width: calc(100vw - 33.5rem); } }
-@media (max-width: 1040px) {
-  #newer > .line:not(.news) { flex-wrap: wrap; justify-content: center; box-sizing: border-box; width: 18rem; max-width: none; top: 6.8rem; left: 50%; transform: translateX(-50%); border-radius: 1rem; padding: .4rem .5rem; }
-  #newer > .line:not(.news) p { flex-basis: 100%; text-align: center; }
-  #newer > .line:not(.news) button { padding: .1rem .55rem; font-size: .78rem; }
-  #newer > .line:not(.news, .asks, [hidden]) ~ .asks { top: 12.2rem; }
-  #newer:has(.list:not([hidden])) > .line:not(.news) { display: none; }
+:is(#newer, #show-tools) kbd { margin-left: .35rem; padding: 0 .3rem; border-radius: .35rem; background: rgb(255 248 228 / .18); font: 800 .7rem/1.2rem Nunito, sans-serif; }
+#newer .list { --wide: 18rem; position: fixed; z-index: 5; left: max(.8rem, env(safe-area-inset-left)); top: calc(6.4rem + var(--down)); width: var(--wide); max-height: calc(100dvh - 14.5rem - var(--down)); box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .25rem; overflow-y: auto; padding: .5rem; border-radius: 14px; background: #1d1830f0; scrollbar-width: thin; scrollbar-color: #8fd8c4 transparent; }
+#newer .brings { padding: .2rem .5rem .4rem; color: #8ff5df; }
+#newer small { font-size: .76rem; font-weight: 600; line-height: 1.3; opacity: .85; }
+#newer article { position: relative; border-radius: .7rem; }
+#newer article:is(:hover, :focus-within) { background: rgb(255 255 255 / .08); }
+#newer button.name { width: 100%; min-height: 0; display: grid; gap: .1rem; justify-items: start; padding: .4rem .6rem; border-radius: inherit; background: none; box-shadow: none; color: inherit; text-align: left; white-space: normal; }
+#newer .name strong { font-size: .88rem; line-height: 1.25; }
+#newer .name .state { line-height: 1.6rem; }
+#newer .changed .state { color: #ffdf86; opacity: 1; }
+#newer article.now { background: rgb(143 245 223 / .13); box-shadow: inset 3px 0 #8ff5df; }
+#newer .now .state { color: #8ff5df; opacity: 1; }
+#newer .done { opacity: .7; }
+/* Under the mouse the answers take the place of the state, so nothing moves. */
+#newer .quick { position: absolute; left: .5rem; bottom: .3rem; display: flex; gap: .2rem; opacity: 0; pointer-events: none; }
+#newer .quick button { min-height: 1.45rem; padding: 0 .5rem; font-size: .72rem; }
+#newer .quick button.plain { padding: 0 .2rem; }
+@media (hover: hover) { #newer article:hover .quick { opacity: 1; pointer-events: auto; } #newer article:hover:has(.quick) .state { visibility: hidden; } }
+#newer article:has(.quick :focus-visible) .quick { opacity: 1; pointer-events: auto; }
+#newer article:has(.quick :focus-visible) .state { visibility: hidden; }
+#newer button.fold { justify-self: start; margin-top: .3rem; }
+#newer.shines button.latest { animation: newer-shines .9s ease-out 3; }
+@keyframes newer-shines { 40% { box-shadow: 0 0 0 .45rem #8ff5df80; } }
+
+/* One row of the bar fits above what stands at the left. Whatever is higher moves that down. */
+body { --down: max(0px, var(--newer, 0px) - 2.75rem); }
+.trying-feel #side { top: calc(max(3.2rem, env(safe-area-inset-top) + 2.8rem) + var(--down)); }
+@media (min-width: 741px) and (min-height: 501px) {
+  .trying-feel #side :is(.feel-side, .feel-tab).left { top: calc(6.4rem + var(--down)); }
+  .trying-feel #side .feel-side.left { max-height: calc(100dvh - 14.5rem - var(--down)); }
+  .to-try-open #side :is(.feel-side, .feel-tab).left { display: none; }
 }
+@media (min-width: 741px) and (max-width: 1250px) and (min-height: 501px) { .trying-feel #side .feel-side.left, #newer .list { max-height: calc(100dvh - 17.8rem - var(--down)); } }
+@media (min-width: 741px) and (max-width: 1080px) and (min-height: 501px) { #newer .list { --wide: 14.5rem; } #newer .quick button { padding: 0 .4rem; font-size: .7rem; } }
+@media (max-width: 740px), (max-height: 500px) {
+  .to-try-open :is(#side, .feel-strip, #who, #write-note) { display: none; }
+  #newer .list { --wide: min(24rem, calc(100vw - 1.6rem)); top: calc(max(.5rem, env(safe-area-inset-top)) + var(--newer, 0px) + .4rem); max-height: none; bottom: 11.5rem; z-index: 12; }
+}
+@media (max-width: 1080px) { #newer .hide span { display: none; } #newer .hide kbd { margin: 0; } }
+@media (pointer: coarse) { #newer .hide { display: none; } }
+/* A phone on its side: the fight's strip stands at the top there, so below the bar. */
+@media (max-height: 500px) { #newer .list { bottom: 7rem; } .trying-feel .feel-strip { top: calc(var(--newer, 0px) + 1rem); left: calc(50% + 2.5rem); } }
 @media (max-width: 740px) {
-  #newer { width: calc(100vw - 11.4rem); font-size: .78rem; }
-  #newer .news { width: 100%; gap: .3rem; padding: .15rem .2rem .15rem .7rem; }
-  #newer .news p { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.15; }
-  #newer button { min-height: 2.5rem; padding: .1rem .6rem; }
-  #newer .buttons { flex-wrap: wrap; gap: .2rem; }
-  #newer .buttons button { padding: .1rem .42rem; font-size: .74rem; }
-  #newer .news button.more { padding: 0 .45rem; gap: .25rem; }
-  #newer > .line:not(.news) { flex-wrap: wrap; width: 13rem; top: max(8.8rem, calc(env(safe-area-inset-top) + 8.4rem)); left: auto; right: .6rem; transform: none; border-radius: 1rem; padding: .35rem .5rem; }
-  #newer > .line:not(.news) p { flex-basis: 100%; white-space: normal; }
-  #newer > .line:not(.news, .asks, [hidden]) ~ .asks { top: 15rem; }
-  /* An open side takes most of a phone. */
-  body:has(#side .feel-side:not([hidden], .empty)) #newer > .line:not(.news) { display: none; }
+  #newer .bar { max-width: calc(100vw - 11.2rem); padding: .4rem .5rem .4rem .7rem; border-radius: 1rem; }
+  #newer button { min-height: 2.4rem; padding: .1rem .65rem; }
 }
-/* The open bag lies under all of this. Only a new version still shows then, in the corner beside it. */
-.in-bag #newer :is(.news, .list, .asks) { display: none !important; }
-@media (min-width: 1101px) { .in-bag #newer > .line:not(.news) { left: .6rem; transform: none; width: 15rem; flex-wrap: wrap; border-radius: 1rem; padding: .4rem .6rem; } .in-bag #newer > .line:not(.news) p { flex-basis: 100%; white-space: normal; } }
+/* The open bag lies under all of this. */
+.in-bag #newer { display: none; }
+/* A comment is written between the sides, under the bar. */
+@media (min-width: 961px) and (min-height: 501px) { .trying-feel #note { top: calc(6.4rem + var(--down)); bottom: auto; width: min(34rem, calc(100vw - 40rem)); } }
+@media (max-width: 960px) { .trying-feel:has(#note:not([hidden])) :is(.feel-side, #newer .list) { visibility: hidden; } }
+/* What a fight shows at the top in the middle begins below the bar, between the sides. */
+@media (min-width: 741px) and (min-height: 501px) { .trying-feel :is(#toad-bar, #boss-bar, #waves) { top: calc(3.8rem + var(--down)); max-width: calc(100vw - 33rem); min-width: 0; } .trying-feel .endless-line { top: calc(3.6rem + var(--down)); } .trying-feel #hud:has(:is(#toad-bar, #boss-bar, #waves):not([hidden])) #notice { margin-top: 1.6rem; } }
+/* What to do with the thing being tried, for a few seconds, between the sides too. */
+.trying-feel #notice { top: calc(6.4rem + var(--down)); max-width: min(34rem, calc(100vw - 42rem)); box-sizing: border-box; font-size: .92rem; line-height: 1.3; }
+@media (max-width: 1080px) { .trying-feel #notice { max-width: calc(100vw - 33rem); } }
+@media (max-width: 740px) { .trying-feel #notice { top: calc(var(--newer, 0px) + 11rem); max-width: calc(100vw - 1.6rem); font-size: .82rem; } }
+@media (max-height: 500px) { .trying-feel #notice { top: auto; bottom: 7rem; max-width: 60vw; } }
+/* H hides everything that isn't the game. */
+.only-play :is(#newer, #side, .feel-strip, #write-note, #who) { display: none !important; }
+#show-tools { display: none; position: fixed; z-index: 12; top: max(.5rem, env(safe-area-inset-top)); left: max(.8rem, env(safe-area-inset-left)); min-height: 2rem; padding: .1rem .7rem; background: rgb(24 28 52 / .6); color: #fff8e4; font: 700 .8rem Nunito, sans-serif; }
+.only-play:not(.in-bag) #show-tools { display: block; }
 /* On these pages who is there hardly matters, so it stands small beside the sound. */
-.trying-feel #who { top: calc(max(3.2rem, calc(env(safe-area-inset-top) + 2.8rem)) + .85rem); left: calc(max(.8rem, env(safe-area-inset-left)) + 6.8rem); padding: 0; background: none; font-size: .68rem; opacity: .75; text-shadow: 0 0 3px #1d1830, 0 0 3px #1d1830; }
+.trying-feel #who { top: calc(max(3.2rem, env(safe-area-inset-top) + 2.8rem) + .85rem + var(--down)); left: calc(max(.8rem, env(safe-area-inset-left)) + 6.8rem); padding: 0; background: none; font-size: .68rem; opacity: .75; text-shadow: 0 0 3px #1d1830, 0 0 3px #1d1830; }

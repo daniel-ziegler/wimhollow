@@ -11,7 +11,7 @@ import { FROM_DASH, WEAPONS } from '../../../rules/features/combat';
 import { boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, PATCHES, SUNS, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
 import { IMP_KIND_IDS, IMP_KINDS } from '../../../rules/features/kinds';
 import { rankOf, TIER_IDS, TIERS, TRAIT_IDS, TRAITS, type TierId, type TraitId } from '../../../rules/features/kinds/ranks';
-import { rankKnobs, rankMoves, rankMoved, readRankMoves } from './rank-knobs';
+import { rankKnobs, rankKnobsMoved, rankMoves, rankMoved, readRankMoves } from './rank-knobs';
 import { CHOICES, withQuiver } from '../../../rules/features/offhands-try';
 import { isBow, isItemId, itemInfo, ITEMS, takesBoth, WEAR_SLOTS, type ItemId, type WearSlot } from '../../../rules/items';
 import { work } from '../../../rules/patchwork';
@@ -23,12 +23,12 @@ import './feel-try.css';
 import { FRESH, onTryFresh, type Fresh } from '../../fresh';
 import { HOW } from './weapons-try';
 import { hitNumbers } from './hit-numbers';
-import { feelKnobs, inWords, movedText, movedWords, readMoved, sliderLine, type Slider } from './feel-knobs';
+import { feelKnobs, inWords, isMoved, movedKnobs, movedText, movedWords, readMoved, sliderLine, type Slider } from './feel-knobs';
 import { handOver } from './hand-over';
 import { slowButtons } from './slow';
-import { reactKnobs, reactText, reactWords, readReacts } from './react-knobs';
+import { reactKnobs, reactMoved, reactText, reactWords, readReacts } from './react-knobs';
 import type { App } from './screen';
-import { clearView, section } from '../sides';
+import { clearView, foot, section } from '../sides';
 import { TIER_WAYS, TRAIT_WAYS, USUAL, rankWays, waysText, type TierWay, type TraitWay } from '../../view/features/rank-ways';
 import { endlessWaves } from './endless';
 import { onQuickGear } from '../quick-gear';
@@ -37,7 +37,7 @@ import { HANGS, ownTrail } from '../../view/features/combat';
 import { readWind, wind, windKnobs, WIND_NAMES, windText, type WindLook } from '../../view/wind/looks';
 import { describeSetup } from '../setup';
 import { elementsOf } from '../../elements';
-import { mixer, mixText, readMix } from './mixer';
+import { mixer, mixMoved, mixText, mixWords, readMix } from './mixer';
 import { HEAD } from '../../view/moves/head';
 import { WHIP } from '../../view/moves/whip';
 import { Gait, gaits } from '../../view/moves/gait';
@@ -246,9 +246,9 @@ export function feelPage(app: App) {
   picks('offhand', 'Off-hand', CHOICES.offhand); picks('pendant', 'Pendant on your weapon', CHOICES.pendant); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
   const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === 1 ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${walks ? '' : '&walk=today'}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
-  let later = 0;
+  let later = 0, told: (() => void) | null = null;
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.on ? WHIP.much : 'today', walk: walks ? 'new' : 'today', reacts: reactText() || 'as in the game', tiers: rankMoves() || 'as in the game', shows: waysText(), mix: mixText() || 'as in the game' }));
-  const remember = () => { clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
+  const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
   const knobs = feelKnobs(remember), reacts = reactKnobs(remember);
   const ranks = rankKnobs(remember); fights.append(ranks.element);
   marks.push(() => ranks.shows([tier, ...traits]));
@@ -272,12 +272,17 @@ export function feelPage(app: App) {
   const moving = inside(
     row('Swings', pressed(button('New', () => { WHIP.on = true; mark(); }), () => WHIP.on), pressed(button('As before', () => { WHIP.on = false; mark(); }), () => !WHIP.on)).part,
     row('Walk, stop and dash', pressed(button('New', () => { walks = true; mark(); }), () => walks), pressed(button('As before', () => { walks = false; mark(); }), () => !walks)).part);
-  const copy = handOver(linkOf, () => [...inWords('', [slow, whip, lag, hangs, leap, head]), ...(WHIP.on ? [] : ['Swings: as before']), ...(walks ? [] : ['Walk, stop and dash: as before']), ...movedWords(), ...reactWords(), ...rankMoved(), ...inWords('', hitKnobs()), ...inWords('', windKnobs())]);
+  const sends = handOver({
+    linkOf, changed: () => remember(),
+    moved: () => [...[slow, whip, lag, hangs, leap, head, ...hitKnobs(), ...windKnobs()].filter(isMoved), ...movedKnobs(), ...reactMoved(), ...rankKnobsMoved(), ...mixMoved()],
+    words: () => [...inWords('', [slow, whip, lag, hangs, leap, head]), ...(WHIP.on ? [] : ['Swings: as before']), ...(walks ? [] : ['Walk, stop and dash: as before']), ...movedWords(), ...reactWords(), ...rankMoved(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
+  });
   patched.append(open);
   const slows = document.createElement('div'); slows.className = 'feel-knobs';
   slows.append(sliderLine(slow, remember), sliderLine(whip, remember), sliderLine(lag, remember), sliderLine(hangs, remember), sliderLine(leap, remember), sliderLine(head, remember));
   const back = froze === null ? null : button('Put my sliders back', () => { location.href = froze; });
-  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...(back ? [back] : []), slows, knobs.element, copy) });
+  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...(back ? [back] : []), slows, knobs.element) });
+  foot(sends.element); told = sends.again;
   section({ id: 'moving', name: 'Moves, new and before', side: 'right', element: moving });
   section({ id: 'wind', name: 'Wind of swings and slams', side: 'right', element: inside(flames, winds[0]!.part, mixed) });
   section({ id: 'mix', name: 'Mix anything', side: 'right', element: mixes.element });

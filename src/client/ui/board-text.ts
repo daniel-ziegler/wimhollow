@@ -2,7 +2,6 @@
 // ("heals you and friends within 2 tiles for 8 on use"). What the words mean is in docs/guide/gear.md, "The words for patches".
 import { buildFrom, ELEMENTS, type Build, type Element, type SlotBuild } from '../../rules/features/build';
 import { BORROW } from '../../rules/features/buckle';
-import { KNIVES } from '../../rules/features/offhands';
 import { aloneWait, MOMENT } from '../../rules/features/between';
 import { isWeapon, SHELTER } from '../../rules/features/combat';
 import { FIRE, grows, LIFE, LIGHTNING, TWICE } from '../../rules/features/elements';
@@ -55,8 +54,8 @@ function elementOn(piece: SlotBuild, element: Element): string {
 function lentText(other: SlotBuild, to: WearSlot, onto: ItemId): string {
   const { deals, jumps, heals, grows } = lentBy(other), name = ITEMS[other.item].name, often = `once every ${seconds(BORROW)}`;
   if (wornIn(other.item) === 'boots') return `${to === 'weapon' ? 'ends with a leap at an enemy' : 'makes your dash ready again'}, ${often}, from the ${name}`;
-  const fan = other.item === 'silver_knives' && to === 'weapon', flies = fan ? `ends by throwing ${KNIVES.fan.knives} free knives` : onto === 'silver_knives' ? `also strikes with the ${name} where it hits` : null, does = [...(deals ? [`does ${deals[0]} damage${jumps ? ` and jumps on for ${jumps[0]}` : ''}`] : []), ...(heals ? [`heals you and a friend for ${heals[0]}`] : []), ...(grows ? [`heals you and a friend for ${grows}${heals ? ' more' : ''} if it hits`] : [])];
-  return `${flies ?? `ends with a small move of the ${name}`}, ${often}. ${fan ? 'Each' : 'It'} ${does.join(' and ')}${fan ? ' and sticks' : ''}`;
+  const throws = other.item === 'silver_knives' && to === 'weapon', flies = throws ? 'ends by throwing a free knife' : onto === 'silver_knives' ? `also strikes with the ${name} where it hits` : null, does = [...(deals ? [`does ${deals[0]} damage${jumps ? ` and jumps on for ${jumps[0]}` : ''}`] : []), ...(heals ? [`heals you and a friend for ${heals[0]}`] : []), ...(grows ? [`heals you and a friend for ${grows}${heals ? ' more' : ''} if it hits`] : [])];
+  return `${flies ?? `ends with a small move of the ${name}`}, ${often}. It ${does.join(' and ')}${throws ? ' and sticks' : ''}`;
 }
 const soonerText = (item: ItemId, much: number) => seconds(Math.min(MOMENT.sooner * much, (aloneWait(item) ?? Infinity) / 2));
 /** What a triggered patch gives this piece. What triggers it is never said, because its green arrow shows that. named: with the piece's name, for where that isn't there already. */
