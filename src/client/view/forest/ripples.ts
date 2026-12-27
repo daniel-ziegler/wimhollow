@@ -8,6 +8,7 @@ export const RIPPLE_SECONDS = 1.7;
 const NEAR = 0.8; // tiles from the edge where the water starts to feel your steps
 const EVERY = 0.9; // tiles walked for each ring
 const RESTING = 1.3; // seconds between rings around someone who stands in the water
+const RIDING = 7; // tiles a second from which nobody walks any more: they sit in a canoe, which has a wake of its own
 const OUT = 0.3; // rings from the shore begin this far out in the water
 
 interface Walker extends Spot { walked: number; rested: number }
@@ -27,7 +28,7 @@ export class Ripples {
       // The list has no names in it, but nobody walks a whole tile between two pictures.
       const before = this.walkers.find(w => Math.hypot(w.x - x, w.z - z) < 1), walker: Walker = { x, z, walked: before?.walked ?? 0, rested: before?.rested ?? 0 };
       const shore = this.above(x, z) ? Infinity : this.shore(x, z);
-      if (!before || shore > NEAR) return { ...walker, walked: EVERY, rested: 0 };
+      if (!before || shore > NEAR || Math.hypot(before.x - x, before.z - z) > RIDING * elapsed) return { ...walker, walked: EVERY, rested: 0 };
       walker.walked += Math.hypot(before.x - x, before.z - z);
       walker.rested = shore < 0 ? walker.rested + elapsed : 0;
       if (walker.walked >= EVERY || walker.rested >= RESTING) { walker.walked = walker.rested = 0; this.ring(x, z, shore); }
