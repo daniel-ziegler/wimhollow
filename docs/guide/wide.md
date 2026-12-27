@@ -21,17 +21,32 @@ Read this before you change anything in the world `wide`, which everyone plays i
 - **The edge is an island's since `wide-5`:** `rules/coast.ts` says where the land ends (`coastOf(size).land`, in tiles inland), with a short beach at each of `BEACHES` and mist only near the mountain (`misty`), which falls off into it. `wide-6` has the outline of a real island: `RAGGED` there lists its corners, with every bay, inlet and point, and `coastOf` roughens what lies between them. A beach needs a corner right at its middle. After a change to an outline raise `SPREAD` in `features/area-mix.ts`, so that resources that would lie in the sea are laid again. A base that would stand in the sea goes ashore in one piece (`server/ashore.ts`). Everything past the edge is `water` tiles, which stop people. Ponds end before it, and only the brook flows out. `withCoast` takes away what would stand there and keeps all numbers.
 - **The coast is drawn** in `client/view/coast/`, piece by piece as people come near: `rock.ts` has the shapes (`face` for the Meadow's brown cliffs, `columns` for the Hollow, `stack` and `arch` in the water), `paint.ts` their colors, the sand and the sea, whose foam only lies where the water meets something. Swamps and other new biomes get their own rock there. Pieces must meet exactly, so everything along the rim goes by `CoastLine`, which follows the edge once around the island and fits a whole number of them.
 
-**The first trail** (`features/guide.ts`, its steps in `guide-steps.ts`) teaches one thing after the other: Wim's lantern, the three fence puzzles, putting down the workbench that comes with the first recipe, planting a seed, an imp, and the Thorn Sword. A hedge of roses closes in the start and the puzzles. Once Wim is out of its lantern, the roses in front of the first puzzle shake and clear away. Each puzzle opens the way to the next, and the last one clears the whole hedge.
+**The first trail** (`features/guide.ts`, its steps in `guide-steps.ts`) teaches one thing after the other: Wim's lantern, one easy fence puzzle, putting down the workbench that comes with the first recipe, planting a seed, an imp, and the Thorn Sword. A hedge of roses closes in the start, the ruin and that puzzle. Once Wim is out of its lantern, the red flag hops to the puzzle (`LESSON` in `puzzle-places.ts`), and solving it clears the whole hedge. The three gardens of `GARDENS` lie just outside, at the end of the dirt path, and open one after the other. They were part of the trail once, so a world where one of them is solved counts as past the puzzle (`isLessonDone`).
 - The ruin stands off the dirt path to the south-east (`RUIN` in `rules/wide-map.ts`), and not beside the waterfall as elsewhere, so that people have to look for Wim. The map shows it once they have been there.
 - Wim stays vague: it says to solve a puzzle and never what that gives. The goals at the top right say plainly what is next.
 - The hedge is `HEDGE`. `FIRST_TRAIL` is what the trees made room for, and part of the land, so it never changes.
 - The puzzles come before gathering, because nobody knows what to gather for until they have a recipe.
-- The three lie where they do in every other world, so they aren't in `WIDE_GARDENS`. The gates at the `doors` in `rules/wide-map.ts` don't open by themselves, and go with the rest.
+- Those three lie where they do in every other world, so they aren't in `WIDE_GARDENS`. All gates in `rules/wide-map.ts` go with the rest of the hedge. The first gem plants and seeds lie around the first of the three (`lay` in `guide.ts`).
 - The heron and his lanterns live by the next pond to the south here, not by the waterfall (`folkPlaces` in `features/folk.ts`), because the start should stay calm.
 - The group goes through it once, together. The step is saved as the note `guide:step`, so never rename one.
-- What a step needs lies inside the hedge from the start (`lay` in `guide.ts`, `WIDE_LYING` in `gathering-wide.ts`), so nobody is stuck for want of luck. Keep it so.
+- What a step needs lies there from the start (`lay` in `guide.ts`, `WIDE_LYING` in `gathering-wide.ts`), inside the hedge until the puzzle is solved and close by after that, so nobody is stuck for want of luck. Keep it so.
 - What Wim and the goals say is in `HOW_ON_TRAIL` (`wim.ts`) and `client/goals.ts`.
 - A page made for trying: `WORLD=wide SHOW=trail`, `SHOW=trail-seed` for one step, `SHOW=opened AT=183,90` for any place outside. In the test tools, "Open the first trail" does it.
+
+**Puzzles get harder with the distance from the start.** Tobias asked for rings, and for nothing really hard until pretty far out. Where each lies is `WIDE_GARDENS` and `WIDE_CAIRNS` in `rules/wide-map.ts`, in tiles from where people arrive:
+
+| Tiles | Fence gardens | Cairns |
+| --- | --- | --- |
+| 11 | `dawn`, 5 beds, on the first trail | |
+| 31 to 64 | `first`, `pen` and `glen`: 4, 10 and 12 beds, one after the other | |
+| 60 to 120 | `even-1` with 12 beds, `hogs-small` and `mole-small` with 10, `even-2` with 14 | |
+| 120 to 230 | `hogs-mid` with 14, `mole-mid` with 15 | `cairns6`, 7 to 13 moves |
+| 230 to 320 | `more-2`, `more-3`, `mole-2`, `mole-3`, `more-1`, `hogs-1`, with 18 to 20 | `cairns1`, `cairns2`, `cairns3`, 18 to 24 moves |
+| 320 and more | `hogs-2`, `both-1`, `hogs-3`, `both-2` | `cairns5` |
+
+- `mole-1` and `cairns4` are on the mountain. They are close in tiles, but nobody gets there before the Wartlock is beaten, so they may be hard.
+- How hard a board is was judged by its beds and by how many stretches somebody tries who backs out at each dead end. No person has compared them yet.
+- Moving a puzzle or changing which lies where is safe: a saved world moves it along at its next start, solved or not (`tests/rings.test.ts`). `PUZZLE_ROOM` is where trees made room and is part of the land, so it never changes. Any other spot has to be open by itself, on every land that `wide` may have, with no treetop in front of it.
 
 **What each area has of its own** is in `features/area-mix.ts`, as Becca chose it: `AMOUNTS` is how many of each thing lie in each area, `LIVES` which enemies live there, `ON_WIDE_MOUNTAIN` the spots on the mountain, picked by hand, and `PEAKS` who lives in its six areas.
 - Raise `SPREAD` there after changing where things lie, and worlds that people already play in are laid again as they open. Enemies need nothing, because their homes are new at every start.

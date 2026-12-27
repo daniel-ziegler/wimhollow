@@ -7,7 +7,7 @@ import type { Land } from '../land';
 import type { WorldMap } from '../map';
 import type { Places } from '../wide-map';
 import type { ThingKind } from '../things';
-import { CAIRN_POOL, CAIRN_WARMUPS } from './cairn-pool';
+import { CAIRN_EASY, CAIRN_POOL, CAIRN_WARMUPS } from './cairn-pool';
 import { STEPS, type Step } from './cairn-stones';
 import { MORE_GARDENS } from './more-gardens';
 import { GARDENS, type Garden } from './puzzle-board';
@@ -17,10 +17,10 @@ export type PuzzlePlace = string;
 
 const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter'];
 /** The gardens that every world has. */
-const FIRST_THREE: { readonly [id: string]: PuzzlePlace } = { first: 'garden1', pen: 'garden2', grove: 'garden3' };
+const FIRST_THREE: { readonly [id: string]: PuzzlePlace } = { first: 'garden1', pen: 'garden2', glen: 'garden3' };
 
-/** Gardens of their own in the forest, open from the start. `board` is an id in more-gardens.json, which has one answer for each. */
-const EXTRA: readonly { place: PuzzlePlace; board: string; x: number; z: number; size: number }[] = [
+/** Gardens of their own in the forest, open from the start. `board` is an id in more-gardens.json, which has one answer for each. `x` and `z` are for the world `gear`. Where they lie in `wide` is in rules/wide-map.ts. */
+const EXTRA: readonly { place: PuzzlePlace; board: string; x?: number; z?: number; size: number }[] = [
   // The plain rules, past the Seamantis's glade on the way to the Mushroom Hollow.
   { place: 'garden4', board: 'more-2', x: 88.5, z: 116.5, size: 7 },
   // A small one that shows what a tunnel does, before the bigger one on the mountain.
@@ -39,15 +39,27 @@ const EXTRA: readonly { place: PuzzlePlace; board: string; x: number; z: number;
   { place: 'garden13', board: 'hogs-3', x: 225.5, z: 100.5, size: 7 },
   { place: 'garden14', board: 'both-1', x: 113.5, z: 225.5, size: 7 },
   { place: 'garden15', board: 'both-2', x: 228.1, z: 156.1, size: 7 },
+  // Only in the world `wide`, so they come last. The one that everybody begins with, and then those that lead up to the hard ones.
+  { place: 'garden16', board: 'dawn', size: 4 },
+  { place: 'garden17', board: 'even-1', size: 5.6 },
+  { place: 'garden18', board: 'even-2', size: 6 },
+  { place: 'garden19', board: 'hogs-mid', size: 6 },
+  { place: 'garden20', board: 'mole-mid', size: 6.4 },
+  { place: 'garden21', board: 'more-3', size: 7 },
 ];
-export const GEAR_GARDENS: readonly Garden[] = EXTRA.map(({ board: id, x, z, size }) => ({ id, board: MORE_GARDENS.find(g => g.id === id)!.board, x, z, wide: size, deep: size, chest: false, alone: true }));
+/** Those of the world `gear`. */
+const IN_GEAR = GARDENS.length + EXTRA.filter(e => e.x !== undefined).length;
+/** The board of the first trail, see features/guide.ts. */
+export const LESSON = 'dawn';
+export const GEAR_GARDENS: readonly Garden[] = EXTRA.map(({ board: id, x = 0, z = 0, size }) => ({ id, board: MORE_GARDENS.find(g => g.id === id)!.board, x, z, wide: size, deep: size, chest: false, alone: true, ...(id === LESSON && { lesson: true }) }));
 /** Those of worlds with gear too. A garden of theirs has no thing in any other world. */
 export const ALL_GARDENS: readonly Garden[] = [...GARDENS, ...GEAR_GARDENS];
+const IN_GEAR_WORLD = ALL_GARDENS.slice(0, IN_GEAR);
 const moved = new WeakMap<Places, readonly Garden[]>();
 /** Every garden of a land, in the order they are solved. On land with places of its own, all but the first three lie elsewhere and are open from the start. */
 export function gardensOf({ places }: Pick<WorldMap, 'places'>, gear: boolean): readonly Garden[] {
   if (!gear) return GARDENS;
-  if (!places) return ALL_GARDENS;
+  if (!places) return IN_GEAR_WORLD;
   let gardens = moved.get(places);
   if (!gardens) moved.set(places, gardens = ALL_GARDENS.map(garden => { const at = places.gardens[garden.id]; return at ? { ...garden, x: at[0], z: at[1], alone: true } : garden; }));
   return gardens;
@@ -69,6 +81,8 @@ export const CAIRN_PLACES = {
   cairns4: { steps: [CAIRN_POOL[9]!], at: { x: -10.8, z: -48.7 } },
   // The plain rules once more, in the forest. No twist, so nothing to show first.
   cairns5: { steps: CAIRN_POOL.slice(0, 3), at: { x: 105.5, z: 142.5 } },
+  // Easier ones, for whoever comes by before the Hollow. Only in the world `wide`, see WIDE_CAIRNS.
+  cairns6: { steps: CAIRN_EASY, at: null },
 } as const satisfies { readonly [place: string]: { steps: readonly Step[]; at: Spot | null } };
 export type CairnPlace = keyof typeof CAIRN_PLACES;
 export const CAIRN_PLACE_IDS = Object.keys(CAIRN_PLACES) as CairnPlace[];

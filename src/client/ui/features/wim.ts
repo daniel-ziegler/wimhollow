@@ -4,7 +4,7 @@ import { wimIn, type WimSays } from '../../../rules/features/wim';
 import { itemInfo } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import { WIM } from '../../view/features/wim';
-import { gatesOf } from '../../../rules/features/grove';
+import { FENCINGS } from '../../fencing';
 import { isOut, OUT_AFTER, sinceLit } from '../../wim';
 import { picture } from '../pictures';
 import type { StartScreen } from './screen';
@@ -73,9 +73,9 @@ export const wim: StartScreen = app => {
     },
     key(code) { if (!open || code !== 'Escape') return false; close(); return true; },
     frame() {
-      const lit = sinceLit(game), gate = lit > SHOWS.from && lit < SHOWS.to && game.land.map.places ? gatesOf(game.land.map).find(g => g.gate === 'bench')?.at : undefined;
-      const shows = gate !== undefined && !fight.isDown && Math.hypot(gate.x - game.position.x, gate.z - game.position.z) < SHOWS.near;
-      if (shows !== showing) { showing = shows; app.look(shows ? { x: gate.x, z: gate.z, wide: 9, deep: 9, pace: 420, opens: true } : null); }
+      const lit = sinceLit(game), garden = lit > SHOWS.from && lit < SHOWS.to && game.land.map.places ? FENCINGS.find(f => f.garden.lesson)?.garden : undefined;
+      const shows = garden !== undefined && !fight.isDown && Math.hypot(garden.x - game.position.x, garden.z - game.position.z) < SHOWS.near;
+      if (shows !== showing) { showing = shows; app.look(shows ? { x: garden.x, z: garden.z, wide: 9, deep: 9, pace: 420, opens: true } : null); }
       if (!open) return;
       const at = spot();
       if (!at || away() > LEAVES || fight.isDown) { close(); return; }
