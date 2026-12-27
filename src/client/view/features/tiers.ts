@@ -15,6 +15,7 @@ import type { Game, Person } from '../../game';
 import { DAWN, DAWNLIGHT, LIFE } from '../gear/dawnsilver';
 import { frostfang } from '../gear/second-tier';
 import { Batch } from '../ink';
+import { windingUp } from '../moves/storm-dance';
 import { onBlade, tipOf } from '../people';
 import { cutOf } from './combat';
 import type { FeatureView, Scene } from './scene';
@@ -150,7 +151,12 @@ function live(game: Game): Scene {
       // Sparks fly off both ends of the Silver Storm Staff while it whirls.
       for (const [who, s] of fight.swings) {
         const ms = (now - s.at) * s.quick, person = game.people.get(who);
-        if (s.weapon !== 'storm_staff' || (s.move !== 2 && s.move !== 3) || !person?.pose || now < (crackled.get(who) ?? 0)) continue;
+        if (s.weapon !== 'storm_staff' || !s.move || s.move > 3 || !person?.pose) continue;
+        // They gather in the crystal while it winds up for the last slice, faster and bigger until it lets go.
+        const wound = s.move === 3 ? windingUp(ms) : 0;
+        if (wound) storm.gleam(onBlade(person.shown, person.pose, 0.62, spot), 0.25 + 1.1 * wound ** 2);
+        if (now < (crackled.get(who) ?? 0)) continue;
+        if (wound) { crackled.set(who, now + 75 - 50 * wound); sparkAt(person, 1, 0.2 + 0.5 * wound, 0.6 + 0.9 * wound); continue; }
         const { from, for: goes } = cutOf('storm_staff', s.move); if (ms < from || ms > from + goes) continue;
         crackled.set(who, now + 45); sparkAt(person, Math.random() < 0.5 ? 1 : -1, 0.65, 1.1);
       }
