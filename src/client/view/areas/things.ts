@@ -50,7 +50,7 @@ void main() { vec4 c = texture(uPicture, vUv); if (c.a < .5) discard;
   gl_FragDepth = (vDepth.x + (near + vNearer)*vDepth.y)*.5 + .5;
   // Earth clings to the roots of a giant trunk, up to where its bark begins.
   c.rgb /= pow(c.a, 2.2);
-  if (vRooted > .5) { float n = sin(at.x*2.3 + at.y*1.7)*sin(at.z*2.9 - at.y)*.22 + sin(at.x*6.1 - at.z*3.)*sin(at.z*5.3 + at.y*7.)*.1, l = dot(c.rgb, vec3(.3, .5, .2)); c.rgb = mix(c.rgb, vec3(.27, .135, .068)*(.45 + 3.2*l), .85*smoothstep(1.35, .35, at.y + n)); }
+  if (vRooted > .5) { float n = sin(at.x*2.3 + at.y*1.7)*sin(at.z*2.9 - at.y)*.22 + sin(at.x*6.1 - at.z*3.)*sin(at.z*5.3 + at.y*7.)*.1, l = dot(c.rgb, vec3(.3, .5, .2)); c.rgb = mix(c.rgb, vec3(.27, .135, .068)*(.45 + 3.2*l), .8*smoothstep(.72, .16, at.y + n*.6)); }
   vec3 k = lightOn(at); if (vOwn.z > 0.) k = mix(k, vec3(1.02, 1.06, 1.1), uDark*vOwn.z*smoothstep(.15, .6, vUp/vOwn.w));
   o = vec4(screen(inMist(inLight(c.rgb, k), mistOn(at))), 1.); }`;
 
