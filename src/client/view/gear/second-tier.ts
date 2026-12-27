@@ -27,7 +27,7 @@ export function moonsliver(): Shape {
   ]) };
 }
 
-/** Silver Greatsword: a long blade that grows wide toward its end, with the sun coming up over the guard. Held like the Greatsword. */
+/** Silver Greatsword: a long blade that grows wide toward its end, with the sun coming up over the guard. Held like the Thistle Greatsword. */
 export function frostfang(): Shape {
   const left = [[0.09, 0.62], [0.12, 0.8], [0.115, 1.15], [0.17, 1.5], [0.25, 1.72], [0.12, 1.86], [0, 2.0]] as const, right = [[0.09, 0.62], [0.12, 0.8], [0.115, 1.15], [0.17, 1.5], [0.25, 1.72], [0.12, 1.86], [0, 2.0]] as const;
   return { solid: join([
@@ -54,7 +54,7 @@ export function bellringer(): Shape {
   ]).translate(0, -0.16, 0).scale(0.76, 0.76, 0.76).translate(0, 0.16, 0) };
 }
 
-/** Silver Bow: two blades of metal like wings, bound to a grip. The string is tied where the Willow Bow's is. */
+/** Silver Bow: two blades of metal like wings, bound to a grip. The string is tied where the Thistle Bow's is. */
 export function ramhornBow(string = true): Shape {
   const y = 0.16, limb = (s: 1 | -1) => {
     const way: Flat = [[0.03, y + s * 0.03], [0.1, y + s * 0.2], [0.05, y + s * 0.39], [-0.07, y + s * 0.51], [-0.17, y + s * 0.59], [-0.21, y + s * 0.7], [-0.16, y + s * 0.8]], wide = (t: number) => 0.075 * Math.sin(Math.PI * Math.min(1, 0.22 + t * 0.8)) ** 0.7 + 0.006, thick = (t: number) => 0.045 * (1 - t * 0.7);
@@ -88,7 +88,7 @@ export function cloudStaff(): Shape {
   ]) };
 }
 
-/** Storm Staff: two horns of metal around a crystal with lightning in it, and bolts that stand off below. The bolt leaves between two small prongs at the back end. */
+/** Silver Storm Staff: two horns of metal around a crystal with lightning in it, and bolts that stand off below. The bolt leaves between two small prongs at the back end. */
 export function stormStaff(): Shape {
   const y = 1.12, horn = (s: 1 | -1) => { const way: Flat = [[s * 0.02, y - 0.26], [s * 0.2, y - 0.16], [s * 0.27, y + 0.06], [s * 0.2, y + 0.28], [s * 0.07, y + 0.42]], wide = (t: number) => 0.058 * (1 - t) ** 0.6 + 0.006, deep = (t: number) => 0.046 * (1 - t * 0.8); return [piece(flank(way, wide, deep, -1), s > 0 ? light : body), piece(flank(way, wide, deep, 1), s > 0 ? body : light)]; };
   const bolt = (s: 1 | -1) => { const shape = new THREE.Shape(); ([[0, 0], [0.13, 0.05], [0.1, 0.1], [0.24, 0.16], [0.07, 0.13], [0.1, 0.08], [0, 0.07]] as const).forEach(([x, up], i) => shape[i ? 'lineTo' : 'moveTo'](s * (x + 0.03), y - 0.36 + up)); return piece(new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false }).translate(0, 0, -0.015), SPARK); };

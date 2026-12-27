@@ -1,4 +1,4 @@
-// Building blocks for the items of worlds with gear. What people hold or wear has the clean steps and ink lines of shapes.ts, like the Short Sword.
+// Building blocks for the items of worlds with gear. What people hold or wear has the clean steps and ink lines of shapes.ts, like the Thistle Sword.
 // Charms, hearts and materials have the softer look of soft.ts, like everything else that people gather.
 import * as THREE from 'three';
 import { COLORS } from '../palette';

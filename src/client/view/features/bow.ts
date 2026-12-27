@@ -1,4 +1,4 @@
-// How the Willow Bow and the Spool Quiver look: the string and what lies on it, arrows that fly with a thread behind them and stick in the ground, and all of them coming back. See rules/features/bow.ts.
+// How the Thistle Bow and the Spool Quiver look: the string and what lies on it, arrows that fly with a thread behind them and stick in the ground, and all of them coming back. See rules/features/bow.ts.
 import { kinOf } from '../../../rules/features/combat';
 import * as THREE from 'three';
 import { BOW, linesOf, QUIVER, type BowNews } from '../../../rules/features/bow';
