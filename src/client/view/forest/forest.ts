@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { grassTints, sunUnder } from '../areas/flora';
 import { AreaThings, shadesOf } from '../areas/things';
+import { deckAt } from '../../../rules/decks';
 import { CHUNK, chance, noise } from '../../../rules/forest';
 import { chunkOf, type Cleared, type Land } from '../../../rules/land';
 import type { Scenery } from '../../../rules/map';
@@ -156,7 +157,7 @@ export class ForestView implements LandView {
     this.hollow = hollowAt ? new HollowThings(this.wild, land.map.scenery, { right: this.right, up: this.up }) : null;
     if (this.hollow) this.group.add(this.hollow.group);
     if (this.wild.area) { this.areas = new AreaThings(land.map.scenery, { right: this.right, up: this.up, from: this.lookFrom }); this.group.add(this.areas.group); }
-    this.ripples = new Ripples(this.wild.shore);
+    this.ripples = new Ripples(this.wild.shore, (x, z) => this.above(x, z));
     this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), grassTints(this.wild, start, tiles), { right: this.right, up: this.up, away: this.away });
     this.group.add(feet(this.paint.values.uTime, this.paint.values.uPeople));
     if (this.wild.raised) {
@@ -395,6 +396,9 @@ export class ForestView implements LandView {
     this.map.needsUpdate = this.lateMap.needsUpdate = true;
   }
 
+  /** Whether someone here walks over the water, on a bridge or a stepping stone. */
+  private above(x: number, z: number) { return deckAt(this.wild.decks, x, z) > 0; }
+
   // ---- drawing ----
   frame(look: Look) {
     this.last = look;
@@ -404,7 +408,7 @@ export class ForestView implements LandView {
     v.uLeafSize.value = this.settings.leafSize;
     v.uShade.value.copy(SKY.uShade.value).lerp(v.uSun.value, 1 - this.settings.shade).clampScalar(0, 2);
     if (me) v.uMe.value.set(me.x, 0, me.z);
-    v.uPeople.value.forEach((spot, i) => { const p = look.people[i]; if (p) spot.set(p.x, p.z); else spot.set(1e6, 1e6); });
+    v.uPeople.value.forEach((spot, i) => { const p = look.people[i]; if (p && !this.above(p.x, p.z)) spot.set(p.x, p.z); else spot.set(1e6, 1e6); });
 
     v.uBeds.value.forEach((spot, i) => { const bed = look.beds[i]; if (bed) spot.set(bed.x, bed.z, bed.lie); else spot.z = 0; });
 
