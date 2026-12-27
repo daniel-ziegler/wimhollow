@@ -16,6 +16,7 @@ export const BEAM = tuned('bloom_staff', 'Beam', { thick: 0.6, wisps: 14 }, { th
 - The values are the game's own. Without ends, a slider goes from 0 to about two and a half times as much.
 - The names are read by people who don't know the code: "Thickness", not `thick`.
 - Read `BEAM.thick` where it is drawn, in every frame. What is worked out once, such as a shape, is made anew in a function given as the fifth argument.
+- Two items that look the same share one set: add a line to `SAME` in `client/tune.ts`, as the Clover Boots do with the Leather Boots.
 - An item with numbers of its own should not share them with another one, or its sliders change both.
 
 **What someone sends back** is a link with `&tune=moonsliver~Hit 2~past~250;…`: item, group, number and value. To make it the game's own, write the value into the code. For an effect it is the number in `tuned`. For a swing, `swing-knobs.ts` says what each one stands for: `wind` is `from`, `cut` is `for`, and `past` is the yaw of the second blade in degrees. `after`, `wind` and `cut` also change `time` and `contact` in `WEAPONS` (`rules/features/combat.ts`).

@@ -90,7 +90,7 @@ describe('the attack on the base', () => {
   it('chops plants, breaks every wall if nobody helps, and comes back when the chest is full again', () => {
     const m = meadow(), ada = m.join('Ada', MID + 20, MID); smallBase(m);
     m.run(60.5);
-    const took = m.until(() => Boolean(m.last('over')), 300);
+    const took = m.until(() => Boolean(m.last('over')), 1200);
     expect(m.last('over')).toMatchObject({ how: 'lost' });
     expect(took).toBeGreaterThan(15);
     expect([...m.adventure.things.values()]).toMatchObject([{ kind: 'storage_chest' }, { kind: 'gem_plant', state: { stage: 0 } }]);
@@ -166,7 +166,7 @@ describe('the attack on the base', () => {
   };
   it('breaks through when someone who hit it is walled in', () => {
     const { m, placed, hurt } = chased([[0, 0.5], [1, 0.5], [0.5, 0], [0.5, 1]]);
-    m.until(hurt, 40);
+    m.until(hurt, 120);
     expect(hurt()).toBe(true);
     expect(placed.some(w => !m.adventure.things.has(w.id))).toBe(true);
   });

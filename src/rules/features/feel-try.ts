@@ -28,7 +28,7 @@ export const JOINT_IDS = Object.keys(JOINTS) as JointId[];
 export const PATCHES = ['firefly', 'queen_bee', 'balm_leaf', 'buckle', 'twin_cherry', 'quick_feather', 'bramble_thorn'] as const satisfies readonly ItemId[];
 type Patch = (typeof PATCHES)[number];
 /** Those who stand still are imps, because the others think for themselves too much for that. */
-export const FOES = { still: ['imp', 'imp', 'imp', 'imp'], imps: ['imp', 'imp', 'imp', 'imp', 'imp'], mixed: ['cub', 'imp', 'hive', 'imp'] } as const satisfies Record<string, readonly ImpKind[]>;
+export const FOES = { still: ['imp', 'imp', 'imp', 'imp'], imps: ['imp', 'imp', 'imp', 'imp', 'imp'], mixed: ['cub', 'imp', 'hive', 'imp'], many: Array<'imp'>(30).fill('imp'), apart: ['imp', 'cub', 'hive', 'totter'], wartlock: [] } as const satisfies Record<string, readonly ImpKind[]>;
 export type FeelFoes = keyof typeof FOES;
 
 export interface Feel {

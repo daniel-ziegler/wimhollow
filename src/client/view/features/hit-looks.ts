@@ -71,13 +71,13 @@ void main() {
   vec2 p = vP; float look = floor(vHow.x/4. + .01), way = vHow.x - look*4., q = vHow.y, seed = vHow.z, n = vHow.w, go = out3(.3 + q/.4), left = 1. - ease((q - .3)/.7); D = -9.; H = 0.;
   if (look < .5) { // Clean cut
     if (way < .5) { vec2 c = p; c.y += .2*(c.x*c.x - .35); streak(c, mix(-1.4, 1.15, ease((q - .3)/.7)), mix(-.9, 1.4, go), .15*(.35 + .65*left)); }
-    else if (way < 1.5) { streak(vec2(-p.x + .2, p.y), mix(-1.35, .5, ease((q - .3)/.7)), .75, .17*(.3 + .7*left)); hoop(p + vec2(.25, 0.), vec2(.16, .52)*(.45 + .75*go), .075*left); }
+    else if (way < 1.5) { hoop(p + vec2(.1, 0.), vec2(.11, .4)*(.4 + .75*go), .05*left); streak(vec2(-p.x, p.y), mix(-1.45, .2, ease((q - .3)/.7)), .75, .14*(.3 + .7*left)); }
     else if (way < 2.5) {
       hoop(p, vec2(.34, .8)*(.4 + .7*go), .12*left);
       float k = max(n, 1.); for (float i = 0.; i < 12.; i++) { if (i >= n) break; float a = (i - (k - 1.)*.5)*2.3/k; vec2 c = turned(p, a); float r = .35 + .5*go; streak(vec2(-c.x + 2.*r, c.y), r - .12, mix(r + .12, r + .5, left), .095*left); }
     } else { glint(turned(p, .5*q), 1.25*(.4 + .6*go)*left); hoop(p, vec2(.75*(.35 + .75*go)), .055*left); }
   } else if (look < 1.5) { // Comic pop
-    vec2 s = way < .5 ? vec2(1.25, .62) : way < 1.5 ? vec2(1.45, .42) : way < 2.5 ? vec2(.92, 1.08) : vec2(.95), c = p/s; c.x -= way < 1.5 ? .12 : 0.;
+    vec2 s = way < .5 ? vec2(1.25, .62) : way < 1.5 ? vec2(1.2, .5) : way < 2.5 ? vec2(.92, 1.08) : vec2(.95), c = p/s; c.x -= way < 1.5 ? .12 : 0.;
     float a = atan(c.y, c.x), r = length(c), t = a/6.2832*n + seed, cell = floor(t), saw = abs(fract(t) - .5)*2., tall = .55 + .45*h1(mod(cell, max(n, 1.)) + floor(seed*10.));
     float grow = .5 + .6*go, R = way > 2.5 ? grow*(.72 + .16*cos(a*max(n - 2., 3.))) : grow*(.52 + .56*(1. - saw)*tall*(.8 + .3*cos(a)));
     // It opens from behind, so that its shards seem to fly on.
@@ -90,8 +90,8 @@ void main() {
     vec2 c = p; float k = max(n, 1.), fan = way < .5 ? .12 : way < 1.5 ? .05 : .5;
     // Lines that shoot out on the far side.
     for (float i = 0.; i < 12.; i++) { if (i >= n) break; float at = i - (k - 1.)*.5, mid = 1. - .4*abs(at)/k; vec2 l = turned(p - vec2(0., at*(way < 2. ? .24 : .16)), at*fan); streak(l, mix(.35, 1.5*mid, ease((q - .15)/.85)), mix(.6, 1.65*mid, go), .085*(.4 + .6*left)); }
-    // And a short bright edge where it went in, but not for a cut, which goes past.
-    if (way < .5) {} else if (way < 2.5) { float bend = way < 1.5 ? .5 : .9; vec2 e = vec2(c.x + .42 - bend*c.y*c.y, c.y); float n1 = way < 1.5 ? .3 : .62, over = abs(c.y) - n1; add(over > 0. ? -length(vec2(over, e.x)) : .13*left*(1. - c.y*c.y/n1/n1) - abs(e.x), 1.); } else glint(p, .95*left);
+    // And a short bright edge where it went in, but only for a flat blow.
+    if (way > 1.5 && way < 2.5) { vec2 e = vec2(c.x + .3 - .9*c.y*c.y, c.y); float n1 = .62, over = abs(c.y) - n1; add(over > 0. ? -length(vec2(over, e.x)) : .13*left*(1. - c.y*c.y/n1/n1) - abs(e.x), 1.); } else glint(p, .95*left);
   }
   float w = fwidth(vP.x) , ink = (1.5*w + .012)*(1. - ease((q - .7)/.3)), a = smoothstep(-ink - w, -ink, D); if (a <= 0. || q >= 1.) discard;
   vec3 c = H > .62 ? vBright : H > .3 ? vMid : vEdge; c = mix(uInk, c, smoothstep(-w*.5, w*.5, D)); o = linearToOutputTexel(vec4(c, a));
@@ -112,7 +112,8 @@ export class HitMarks {
     const shape = new THREE.PlaneGeometry(2, 2); shape.setAttribute('aHow', this.how); for (const { name, list } of this.colors) shape.setAttribute(name, list);
     this.how.setUsage(THREE.DynamicDrawUsage);
     this.mesh = new THREE.InstancedMesh(shape, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthTest: false, depthWrite: false, uniforms: { uInk: { value: new THREE.Color(0x1d1830) } }, vertexShader: VERTEX, fragmentShader: FRAGMENT }), MOST);
-    this.mesh.renderOrder = 9; this.mesh.frustumCulled = false; this.mesh.visible = false;
+    this.mesh.renderOrder = 4; // under health and damage numbers
+    this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
   show(b: Blow, facing: THREE.Quaternion, now: number) {
     const look = hitLook.now; if (look === 'star') return;
@@ -122,7 +123,7 @@ export class HitMarks {
     // A cut to the side runs a little downhill, as an arm does.
     if (b.across === null) to.set(0, -1, 0); else if (b.across) to.set(Math.cos(b.dir) * b.across, -0.25, -Math.sin(b.dir) * b.across); else to.set(Math.sin(b.dir), 0, Math.cos(b.dir));
     // On the side of the body that the blow came to, at the height of its middle.
-    const i = this.next++ % MOST, off = b.wide * (way === LIGHT ? 0.1 : 0.35), y = Math.min(1.15, Math.max(0.5, b.tall * 0.48)), colors = colorsOf(look, way, b.element);
+    const i = this.next++ % MOST, off = b.wide * (way === LIGHT || way === STAB ? 0.1 : 0.35), y = Math.min(1.15, Math.max(0.5, b.tall * 0.48)), colors = colorsOf(look, way, b.element);
     // The mark's own upper side is away from whoever struck, as the arc of their swing is.
     const turn = facing.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Z, Math.atan2(to.dot(up), to.dot(right)))), at = new THREE.Vector3(b.x - Math.sin(b.dir) * off, y, b.z - Math.cos(b.dir) * off), over = new THREE.Vector3(0, 1, 0).applyQuaternion(turn);
     this.marks[i] = { at: now, last: l.last * (last ? 1.15 : 1), id: b.id, off: new THREE.Vector3(at.x - b.x, y, at.z - b.z) };
