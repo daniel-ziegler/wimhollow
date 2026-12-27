@@ -1,7 +1,7 @@
 // Every tree of the land but the giants can be cut with an axe, in worlds with gear. All of it is timing: strike when the light is on the gold part. The numbers are in rules/chopping.ts.
 // Each blow can shake something rare loose, for whoever made it. Whoever helped gets everything that the tree gives.
 import type { Adventure } from '../adventure';
-import { bestAxe, cuts, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type Rarity, type Tree } from '../chopping';
+import { bestAxe, cuts, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type Rarity, type Tree } from '../chopping';
 import { LUCKY } from '../mining';
 import type { ItemId } from '../items';
 import { far } from '../numbers';
@@ -18,7 +18,11 @@ export interface BlowNews { blow: number; by: number; axe: AxeId; grade: Grade; 
 export interface FellNews { fell: number; by: number; helped: [player: number, well: boolean][] }
 /** How far along trees are, for someone who arrives, and 0 for one that nobody went on with. */
 export interface WorkNews { work: [tree: number, work: number][] }
-export type ChoppingNews = BlowNews | FellNews | WorkNews;
+/** A blow on a stump. left: how many it still takes, and at 0 it is gone for good. */
+export interface StumpNews { stump: number; by: number; axe: AxeId; left: number }
+/** The trees whose stump is gone too, for someone who arrives. */
+export interface BareNews { bare: number[] }
+export type ChoppingNews = BlowNews | FellNews | WorkNews | StumpNews | BareNews;
 
 /** Pages made for trying can ask for something rare with the next blows. */
 export const wish: { find: Rarity | null } = { find: null };
@@ -31,12 +35,14 @@ const SLACK = 0.45;
 const CLEAR = 0.7;
 /** The trees that are down and when each comes back. Only these are saved. Whatever else is felled, such as by a base, stays away. */
 const DOWN = 'chopping:down';
+/** The trees whose stump people took away. Saved too. They stay in the land's list of felled ones, and never in DOWN. */
+const BARE = 'chopping:bare';
 
 interface Part { blows: number; perfects: number; work: number }
 interface Cut { work: number; at: number; parts: Map<string, Part> }
-interface State { trees: Map<number, Cut>; /** The same as is saved. */ down: Map<number, number>; people: Map<number, { streak: number; at: number }>; looked: number }
+interface State { trees: Map<number, Cut>; /** The same as is saved. */ down: Map<number, number>; /** The same as is saved. */ bare: Set<number>; stumps: Map<number, { blows: number; at: number }>; people: Map<number, { streak: number; at: number }>; looked: number }
 const states = new WeakMap<Adventure, State>();
-const stateOf = (adventure: Adventure) => { let s = states.get(adventure); if (!s) states.set(adventure, s = { trees: new Map(), down: new Map((adventure.recall(DOWN) as [number, number][] | undefined) ?? []), people: new Map(), looked: 0 }); return s; };
+const stateOf = (adventure: Adventure) => { let s = states.get(adventure); if (!s) states.set(adventure, s = { trees: new Map(), down: new Map((adventure.recall(DOWN) as [number, number][] | undefined) ?? []), bare: new Set((adventure.recall(BARE) as number[] | undefined) ?? []), stumps: new Map(), people: new Map(), looked: 0 }); return s; };
 const tell = (adventure: Adventure, news: ChoppingNews, player?: Player) => adventure.news('chopping', news as never, player);
 const short = (work: number) => Math.min(1, Math.round(work * 1000) / 1000);
 
@@ -63,6 +69,19 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
   tell(adventure, { fell: id, by: player.id, helped: helped.map(h => [h.who.id, h.well] as [number, boolean]) });
   down.set(id, now + WOODS[wood].back); adventure.remember(DOWN, [...down]); adventure.fell(id);
   for (const { who, well } of helped) { adventure.give(who, givesOf(wood, well)); gainXp(adventure, who, XP.harvest, 'harvest'); }
+}
+
+/** A blow on what a tree left. The last one takes it away, and the tree with it. */
+function clear(adventure: Adventure, player: Player, it: Tree) {
+  const { wood, id } = it, axe = bestAxe(adventure.bag(player)), { now } = adventure, { down, bare, stumps, people } = stateOf(adventure), until = down.get(id), last = people.get(player.id);
+  if (bare.has(id) || !axe || !cuts(axe, wood) || isDown(adventure, player) || far(player, it) > reachOf(it) + SLACK || last && now - last.at < STUMP.apart || until !== undefined && now < until - WOODS[wood].back + STUMP.rests) return;
+  people.set(player.id, { streak: 0, at: now });
+  const before = stumps.get(id), blows = (before && now - before.at < HEALS ? before.blows : 0) + 1, left = STUMP.blows - blows;
+  tell(adventure, { stump: id, by: player.id, axe, left });
+  if (left > 0) { stumps.set(id, { blows, at: now }); return; }
+  stumps.delete(id); bare.add(id); adventure.remember(BARE, [...bare]);
+  if (down.delete(id)) adventure.remember(DOWN, [...down]);
+  adventure.give(player, { [WOODS[wood].wood]: STUMP.gives });
 }
 
 /** Whether a tree can come back: 'wait' while someone stands there, and 'never' once people have built there. */
@@ -95,8 +114,11 @@ export const chopping: Feature = {
     // For a short time people could fell the giants. Those all stand again.
     const { land } = adventure, { down } = stateOf(adventure), giants = land.felled.size ? land.map.scenery.filter(s => isGiant(s) && land.felled.has(s.id)).map(s => s.id) : [];
     if (giants.length) { for (const id of giants) down.delete(id); adventure.regrow(giants); adventure.remember(DOWN, [...down]); }
+    // On new land, some of these may stand again.
+    const { bare } = stateOf(adventure), stands = [...bare].filter(id => !land.felled.has(id));
+    if (stands.length) { for (const id of stands) bare.delete(id); adventure.remember(BARE, [...bare]); }
   },
-  joined(adventure, player) { tell(adventure, { work: [...stateOf(adventure).trees].map(([id, t]) => [id, short(t.work)]) }, player); },
+  joined(adventure, player) { tell(adventure, { work: [...stateOf(adventure).trees].map(([id, t]) => [id, short(t.work)]) }, player); tell(adventure, { bare: [...stateOf(adventure).bare] }, player); },
   left(adventure, player) { stateOf(adventure).people.delete(player.id); },
   step(adventure) {
     const state = stateOf(adventure), { now } = adventure;
@@ -105,8 +127,8 @@ export const chopping: Feature = {
     regrow(adventure);
     for (const [id, tree] of state.trees) if (now - tree.at > HEALS) { state.trees.delete(id); tell(adventure, { work: [[id, 0]] }); }
   },
-  ask(adventure, player, { tree: id, off, long }) {
-    const { land } = adventure, tree = typeof id === 'number' ? treesOf(land).get(id) : undefined;
-    if (tree && !land.felled.has(tree.id) && typeof off === 'number' && Number.isFinite(off) && isPace(long)) strike(adventure, player, tree, off, long);
+  ask(adventure, player, { tree: id, stump, off, long }) {
+    const { land } = adventure, cut = typeof stump === 'number' && land.felled.has(stump) ? treesOf(land).get(stump) : undefined, tree = typeof id === 'number' ? treesOf(land).get(id) : undefined;
+    if (tree && !land.felled.has(tree.id) && typeof off === 'number' && Number.isFinite(off) && isPace(long)) strike(adventure, player, tree, off, long); else if (cut) clear(adventure, player, cut);
   },
 };

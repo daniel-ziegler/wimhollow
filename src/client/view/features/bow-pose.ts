@@ -19,6 +19,9 @@ function holding(twist: number, elev: number, far: number): Blade {
 }
 /** Between two shots the bow stays pointed at the target, a little lower, and the hand is on the string. When they stop shooting it goes on the back: there is no other way of holding it. */
 export const BOW_READY = stands(TURNED.ready), BOW_READY_BLADE: Blade = { ...holding(TURNED.ready, -0.16, 1.02), elbow: [0, 0.35] };
+/** Ram's bow is longer and held higher, or its lower end would be in the ground. */
+const RAMHORN_READY: Blade = { ...BOW_READY_BLADE, elev: 0.18 };
+export const bowReady = (weapon: WeaponName) => (weapon === 'ramhorn_bow' ? RAMHORN_READY : BOW_READY_BLADE);
 /** Each move drawn all the way: how high the arm with the bow is, and how far out it pushes. */
 const DRAWN = [[0.03, 1.2], [0, 1.2], [0.05, 1.26]] as const;
 /** What a shot feels like. Each bow has numbers of its own, and ?test=feel has a slider for each. */
