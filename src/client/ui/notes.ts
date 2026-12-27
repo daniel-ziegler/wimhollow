@@ -225,7 +225,7 @@ export class Notes {
     this.hearing?.stop(); this.sending = this.send.disabled = true; this.say('Sending…');
     const { test, follows } = this, button = words === this.pressed, answer = button ? words : 'Not yet', about = { ...this.about, ...(button && { quick: true }), ...(test && { test, answer }), ...(follows && { follows: follows.id, was: follows.text, answer }) }, said = await this.deliver({ name: this.playing(), text: words, about, picture: this.jpeg, mine: mine() });
     this.sending = this.send.disabled = false;
-    if (typeof said === 'number') { code.value = ''; if (!button) text.value = ''; this.close(); if (test) { this.panel?.answered(test); this.newer?.answered(test, words); } if (follows) this.comments?.done(follows.id); if (button) { this.comments?.done(said); this.around()?.say(`“${words}” is saved for Claude.`); } else { this.comments?.sent(said, words, this.wasAt); this.around()?.say('Sent. The list shows what becomes of it.'); } return; }
+    if (typeof said === 'number') { code.value = ''; if (!button) text.value = ''; this.close(); if (test) this.panel?.answered(test); /* The next entry says what to do there, so nothing else is said over it. */ const goes = !!test && !!this.newer?.answered(test, words); if (follows) this.comments?.done(follows.id); if (button) { this.comments?.done(said); if (!goes) this.around()?.say(`“${words}” is saved for Claude.`); } else { this.comments?.sent(said, words, this.wasAt); if (!goes) this.around()?.say('Sent. The list shows what becomes of it.'); } return; }
     this.say(said); kept.write(text.value);
   }
   /** The note's number, or what went wrong. Nothing written is lost then. */

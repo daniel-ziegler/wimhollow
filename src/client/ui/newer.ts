@@ -1,4 +1,4 @@
-// The pages for trying things (/?test=…). One bar at the top has the one thing that is being tried, with its answers, or else the next one. At its end are how many are left, which opens the list (to-try.ts), and "Load the latest" as soon as something newer is online that shows here. Nothing loads by itself, and everything that was set comes back.
+// The pages for trying things (/?test=…). One bar at the top has the one thing that is being tried, with its answers, or else the next one. At its end are how many are left, which opens the list (to-try.ts), and "Load the latest" as soon as something newer is online that shows here. An answer goes straight on to the next one. Nothing loads by itself, and everything that was set comes back.
 // Everything has a place of its own: the bar at the top, the list where the left side stands otherwise, the sides (sides.ts), and the fight at the bottom. H hides all of it. What is being tried stands first in the list until it is answered, and the rest never changes its order.
 import { TESTS_PATH, type OpenTest } from '../../rules/notes';
 import { fetchPage, reloadBehindPicture } from '../still';
@@ -9,7 +9,7 @@ import { attempt, CRAFT, heard, keepSaid, LIST, saidElsewhere, saidOf, showsHere
 import { keptHere } from './pane';
 import './newer.css';
 
-const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, TRYING = 'trying-now', BEFORE = `tried-before${CRAFT}`, HIDES = 'KeyH', STEPS = 30;
+const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, TRYING = 'trying-now', BEFORE = `tried-before${CRAFT}`, HIDES = 'KeyH', STEPS = 30, UNDO_MS = 6000, SETTLES_MS = 600;
 const GOOD = 'Feels good', NOT_YET = 'Not yet', ALREADY = 'Already answered', HOST = 'Tobias';
 const STATES: Record<State, string> = { new: 'Not tried', changed: 'Changed since your feedback', tried: 'Tried, no feedback yet', done: '' }, TESTS = { running: 'Early, still being tested', done: 'Tested' };
 /** Here the list lies over the game, so it closes once something is chosen. */
@@ -35,8 +35,9 @@ export class Newer {
   private brings: string[] = [];
   /** The one in the bar: what is being tried, or what comes next. */
   private now: ToTry | null = null;
-  /** What was answered last, until the next one is begun or waved away. */
-  private after: { f: ToTry; said: string; before: string } | null = null;
+  /** What was answered last, for a few seconds, with whether that went on to the next one. */
+  private after: { f: ToTry; said: string; before: string; went: boolean } | null = null;
+  private fades = 0; private went = -SETTLES_MS;
   /** Whether that one is being tried. */
   private trying = false;
   /** What was tried or answered before it, for "Back". */
@@ -75,7 +76,7 @@ export class Newer {
   private shine() { this.box.classList.remove('shines'); void this.box.offsetWidth; this.box.classList.add('shines'); }
 
   private press(label: string, title: string, act: () => void, name = '') { const b = make('button', name, label); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', () => { b.blur(); act(); }); return b; }
-  private begin(f: ToTry) { if (SMALL.matches) this.open = false; this.take(f); if (f.sets) this.page = f.id; attempt(f); this.show(); }
+  private begin(f: ToTry) { if (SMALL.matches) this.open = false; this.take(f); if (f.sets) this.page = f.id; this.went = performance.now(); attempt(f); this.show(); }
   private leaves(f: ToTry) { this.before = [...this.before.filter(id => id !== f.id), f.id].slice(-STEPS); keptHere.write(BEFORE, this.before); }
   /** The one before, also when it was answered, so that a wrong press can be put right. */
   private earlier() { return this.before.map(id => LIST.find(f => f.id === id)).findLast(f => f && f !== this.now); }
@@ -92,29 +93,35 @@ export class Newer {
   private tries(f: ToTry) { return this.press('Try it', `Try “${f.name}”`, () => this.begin(f)); }
   private answers(f: ToTry) {
     return [
-      this.press(GOOD, `“${f.name}” feels good`, () => { if (this.busy) return; this.busy = true; void this.around.answer(asTest(f), GOOD).then(arrived => { this.busy = false; if (arrived) this.answered(asTest(f), GOOD); }); }),
-      this.press(NOT_YET, `Say what is missing in “${f.name}”`, () => this.around.work(asTest(f))),
+      this.press(GOOD, `“${f.name}” feels good`, () => { if (this.busy || this.settling()) return; this.busy = true; void this.around.answer(asTest(f), GOOD).then(arrived => { this.busy = false; if (arrived) this.answered(asTest(f), GOOD); }); }),
+      this.press(NOT_YET, `Say what is missing in “${f.name}”`, () => { if (!this.settling()) this.around.work(asTest(f)); }),
       // For what was answered elsewhere, or needs no answer. Nothing is sent, and it only comes back when its round goes up.
-      this.press(ALREADY, `Don’t ask about “${f.name}” any more`, () => this.answered(asTest(f), ALREADY), 'plain'),
+      this.press(ALREADY, `Don’t ask about “${f.name}” any more`, () => { if (!this.settling()) this.answered(asTest(f), ALREADY); }, 'plain'),
     ];
   }
-  /** It arrived, so the next one comes. */
-  answered(test: OpenTest, said: string) {
+  /** The buttons stay where they are, so a double click would answer the next one too. */
+  private settling() { return performance.now() - this.went < SETTLES_MS; }
+  /** It arrived, so the next one comes, with all it needs. Says whether it did. */
+  answered(test: OpenTest, said: string): boolean {
     const f = LIST.find(l => l.id === test.id);
-    if (!f) return;
+    if (!f) return false;
     const before = saidOf(f);
     keepSaid(f, said); this.around.settled(f.id);
     // Something else in the list can be answered while this one is being tried.
-    if (!this.trying || this.now === f) this.next();
-    this.leaves(f); this.after = { f, said, before }; this.show(); this.shine();
+    const went = !this.trying || this.now === f, next = went && this.following(f);
+    if (next) this.begin(next); else if (went) this.next();
+    this.leaves(f); this.after = { f, said, before, went }; this.show();
+    clearTimeout(this.fades); this.fades = window.setTimeout(() => { this.after = null; this.show(); }, UNDO_MS);
+    return !!next;
   }
 
   /** What was sent stays with Claude, so it hears that it no longer counts. */
   private undo() {
     const { after } = this;
     if (!after) return;
-    this.after = null; if (!this.trying) this.take(after.f);
+    this.after = null;
     this.unanswer(after.f, after.said, after.before);
+    if (after.went) { this.trying = false; this.before = this.before.filter(id => id !== after.f.id); keptHere.write(BEFORE, this.before); this.begin(after.f); }
   }
   private unanswer(f: ToTry, said: string, before = '') {
     unsay(f, before); this.show();
@@ -126,29 +133,30 @@ export class Newer {
     const { bar, list, after, button } = this, left = waiting(), now = this.now ??= left[0] ?? LIST[0] ?? null, open = this.open && !!now, trying = this.trying && !!now, done = !!now && stateOf(now) === 'done';
     list.hidden = !open; document.body.classList.toggle('to-try-open', open);
     if (!now) return;
-    const name = make('p', '', trying ? now.name : left.length ? `${after ? `“${after.said}” is saved. ` : ''}Next: ${now.name}` : 'You gave feedback on everything'), buttons = make('div', 'buttons');
+    const name = make('p', '', trying ? now.name : left.length ? `Next: ${now.name}` : 'You gave feedback on everything'), buttons = make('div', 'buttons');
     name.title = [now.name, now.line].filter(Boolean).join(': ');
+    const saved = make('span', 'saved'); if (after) saved.append('Saved', this.press('Undo', `Take back “${after.said}” for “${after.f.name}”`, () => this.undo(), 'plain'));
     const back = this.press('Back', this.earlier() ? `Back to “${this.earlier()!.name}”` : 'Nothing was tried before this', () => this.goBack()), next = this.following(now); back.disabled = !this.earlier();
     if (trying) {
       const [good, notYet, already] = this.answers(now), said = saidOf(now);
       buttons.append(good!, notYet!, back); if (next) buttons.append(this.press('Next', 'Try the next one, and come back to this later', () => this.begin(next)));
       if (!done) buttons.append(already!);
       else {
-        name.append(make('small', 'given', said === ALREADY ? said : said ? `You said: “${said}”` : 'Answered'));
+        name.append(make('small', 'given', said === ALREADY ? said : said ? `You said: “${said}”` : 'Answered')); name.title += said && `\nYou said: “${said}”`;
         if (said === GOOD) { good!.setAttribute('aria-pressed', 'true'); good!.disabled = true; }
         if (!now.old) buttons.append(this.press('Undo', `Take back your answer for “${now.name}”`, () => this.unanswer(now, said), 'plain'));
       }
     }
-    else { if (left.length) buttons.append(this.tries(now)); buttons.append(back); if (after) buttons.append(this.press('Undo', `Take back “${after.said}” for “${after.f.name}”`, () => this.undo(), 'plain')); }
+    else { if (left.length) buttons.append(this.tries(now)); buttons.append(back); }
     const more = this.press(left.length ? `${left.length} left` : 'All done', open ? 'Close the list' : `Show everything to try. ${left.length} still wait for your feedback`, () => { this.open = !this.open; this.show(); }, 'more');
     more.setAttribute('aria-expanded', String(open)); more.append(make('i'));
     const hide = this.press('', 'Hide all of this and just play (H)', () => this.hide(true), 'plain hide'); hide.append(make('span', '', 'Hide'), make('kbd', '', 'H'));
     button.title = this.brings.join('\n');
-    bar.replaceChildren(name, buttons, button, more, hide);
+    bar.replaceChildren(name, ...(after ? [saved] : []), buttons, button, more, hide);
     if (open) {
       this.fill(left, trying ? now : null);
       // The list says what to do already.
-      const notice = document.getElementById('notice'); if (trying && notice && notice.textContent === doing(now)) notice.hidden = true;
+      const notice = document.getElementById('notice'); if (trying && notice && notice.textContent?.startsWith(doing(now))) notice.hidden = true;
     }
   }
   private fill(left: readonly ToTry[], first: ToTry | null) {
