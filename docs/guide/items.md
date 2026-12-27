@@ -34,6 +34,8 @@ Read this before you change items, recipes, the bag or bar, equipment, placing, 
 
 **Anything that comes into a bag** shows as a line such as "+2 Gem fruit" by itself (`client/ui/features/gathering.ts`), so rules don't need to `say` it.
 
+**The Recipes page of the bag:** a click on a recipe opens a panel that stays (`details` in `client/ui/features/bag.ts`): what it makes, what that is good for, its numbers next to what you wear, and what it needs. The words and numbers come from `tipBody`, so write them in `client/ui/tips.ts`. The click never crafts or chooses anything. The button "Gather for this" keeps what it needs on the screen, and only the workbench has "Craft" there.
+
 **A new recipe** brings up its card by itself after `learn(recipe)`, for everyone who plays (`client/ui/recipe-card.ts`). It waits while the bag, the workbench or a garden fills the screen. Then the bag says "New!" until that person has looked, which is saved as `old` with their bar. **Unlock a recipe** (with `?dev`) shows it again. `Leaves` in `client/ui/leaves.ts` throws leaves over any screen.
 
 **Another item to pick up:** say where it lies in `LYING` and how soon it comes back in `BACK_AFTER_MS`, both in `rules/features/gathering.ts`. For something an enemy drops, `add('pickup', x, z, { item })` is enough. Items without a time are gone once taken. Each world places an item's spots only once.
