@@ -1,4 +1,4 @@
-#side .feel-side { --wide: 18rem; box-sizing: border-box; width: var(--wide); max-width: calc(100vw - 1.6rem); position: fixed; top: 6.4rem; z-index: 4; max-height: calc(100dvh - 14.5rem); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: .3rem; padding: .4rem .5rem .6rem; border-radius: 14px; background: #1d1830e0; color: #fff3c0; pointer-events: auto; }
+#side .feel-side { --wide: 18rem; box-sizing: border-box; width: var(--wide); max-width: calc(100vw - 1.6rem); position: fixed; top: 6.4rem; z-index: 4; max-height: calc(100dvh - 14.5rem); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: .3rem; padding: .4rem .5rem .6rem; border-radius: 14px; background: #1d1830e0; color: #fff3c0; pointer-events: auto; }
 #side .feel-side.left { left: max(.8rem, env(safe-area-inset-left)); }
 #side .feel-side.right { right: max(.8rem, env(safe-area-inset-right)); }
 #side .feel-side[hidden], #side .feel-side.empty, #side .feel-side [hidden], #side .feel-tab[hidden] { display: none; }

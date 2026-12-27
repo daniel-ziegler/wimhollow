@@ -4,7 +4,7 @@ import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from '../../../rules/features/k
 import { REACT_KEYS, reactOf, setReact, type Reacts, type Whose } from '../../../rules/features/reacts';
 import { HIT_NAMES, hitKnobs, hitLook, type HitLook } from '../../view/features/hit-looks';
 import { keptHere } from '../pane';
-import { inWords, sliderGroups, type Slider } from './feel-knobs';
+import { inWords, isMoved, sliderGroups, type Slider } from './feel-knobs';
 
 const WORDS: Record<keyof Reacts, readonly [part: string, name: string, max: number]> = {
   bend: ['Hit animation', 'Bends back', 4], squash: ['Hit animation', 'Squash', 3], jerk: ['Hit animation', 'Jerk and shake', 4], hop: ['Hit animation', 'Hop, in tiles', 1], lasts: ['Hit animation', 'How long it takes', 4],
@@ -19,6 +19,8 @@ const slidersOf = (who: Whose): Slider[] => (Object.keys(WORDS) as (keyof Reacts
 
 /** What was moved, for the address: "all.bend.1.5,cub.push.2". */
 export const reactText = () => WHOSE.flatMap(who => slidersOf(who).filter(k => Math.abs(k.get() - k.was) > 1e-6).map(k => `${who}.${k.key}.${Number(k.get().toFixed(3))}`)).join(',');
+/** Those sliders themselves. */
+export const reactMoved = (): Slider[] => WHOSE.flatMap(slidersOf).filter(isMoved);
 export const reactWords = (): string[] => WHOSE.flatMap(who => inWords(who === 'all' ? 'All enemies' : IMP_KINDS[who].one.replace(/^./, c => c.toUpperCase()), slidersOf(who)));
 export function readReacts(text: string | null) {
   for (const one of (text ?? '').split(',')) {

@@ -31,11 +31,13 @@ function paintOf(item: ItemId): readonly Knob[] {
   return own;
 }
 const allOf = (item: ItemId): readonly Knob[] => [...knobsOf(item), ...paintOf(item)];
-const isMoved = (k: Omit<Knob, 'item'>) => Math.abs(k.get() - k.was) > 1e-6;
+export const isMoved = (k: Omit<Knob, 'item'>) => Math.abs(k.get() - k.was) > 1e-6;
 const round = (value: number) => `${Number(value.toFixed(3))}`;
 
 /** What was moved, for the address: "moonsliver~Hit 1~wind~120" for each. */
 export const movedText = (): string => (Object.keys(ITEMS) as ItemId[]).flatMap(item => allOf(item).filter(k => k.item === item && isMoved(k)).map(k => [item, k.part, k.key, round(k.get())].join('~'))).join(';');
+/** Those sliders themselves. */
+export const movedKnobs = (): Slider[] => (Object.keys(ITEMS) as ItemId[]).flatMap(item => allOf(item).filter(k => k.item === item && isMoved(k)));
 /** The same in words, for people. */
 export const movedWords = (): string[] => (Object.keys(ITEMS) as ItemId[]).flatMap(item => inWords(ITEMS[item].name, allOf(item).filter(k => k.item === item)));
 /** "Silver Sword, Hit 1: Slowdown 40 (was 53)" for each that was moved. */
@@ -50,6 +52,9 @@ export function readMoved(text: string | null) {
 }
 
 export type Slider = Omit<Knob, 'item'>;
+const MOVED = 'slider-moved';
+/** Puts all of these back to the game's own value, wherever they stand on the page. */
+export function putBack(all: readonly Slider[]) { for (const k of all) k.set(k.was); for (const one of document.querySelectorAll('.feel-knobs label, .feel-knobs button')) one.dispatchEvent(new Event(MOVED)); }
 const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
 export function sliderLine(k: Slider, told: () => void) {
   const label = document.createElement('label'), head = document.createElement('span'), much = document.createElement('b'), input = document.createElement('input');
@@ -66,6 +71,8 @@ export function sliderLine(k: Slider, told: () => void) {
   });
   // So that the arrow keys walk again afterwards.
   input.addEventListener('change', () => input.blur());
+  // Something else moved it.
+  label.addEventListener(MOVED, say);
   head.textContent = k.name; label.append(head, much, back, input); say();
   return label;
 }
@@ -78,7 +85,7 @@ export function sliderGroups(all: readonly Slider[], name: string, opened: Map<s
     fold.append(title, ...all.filter(k => k.part === part).map(k => sliderLine(k, told)));
     return fold;
   });
-  reset.hidden = !all.some(isMoved);
+  reset.hidden = !all.some(isMoved); reset.addEventListener(MOVED, () => { reset.hidden = !all.some(isMoved); });
   return [...groups, reset];
 }
 

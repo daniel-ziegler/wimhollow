@@ -1,6 +1,4 @@
 .feel-side strong:empty { display: none; }
-.feel-side .copy { position: sticky; bottom: 0; display: flex; gap: .4rem; margin-top: .5rem; }
-#side .feel-side .copy button { flex: 1 1 50%; padding: .3rem .4rem; font-size: .82rem; }
 .feel-side .inside > div + div { margin-top: .5rem; }
 .feel-side strong { display: block; font-size: .85rem; margin-bottom: .25rem; }
 .feel-side p { margin: 0; font-size: .85rem; line-height: 1.35; text-align: left; }
