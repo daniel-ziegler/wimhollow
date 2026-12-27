@@ -3,8 +3,8 @@ import type { Adventure, Note } from '../adventure';
 import type { Element } from './build';
 
 export type TierNews = { by: number; x: number; z: number } & (
-  /** far: how far they fly, in tiles, one for each of FEATHERS.fan. */
-  | { t: 'feathers'; element: Element | null; dir: number; far: readonly number[]; wide: number }
+  /** far: how far it flies, in tiles. */
+  | { t: 'feather'; element: Element | null; dir: number; far: number; wide: number }
   | { t: 'toll'; element: Element | null; far: number }
   /** A wave of light leaves the Silver Wand, or a ring if dir is null. nth: which pulse of its combo. */
   | { t: 'wave'; element: Element | null; dir: number; far: number; big: number; nth: number }

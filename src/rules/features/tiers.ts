@@ -1,4 +1,4 @@
-// What the weapons of the second tier do on top of their blows. The last stab of the Silver Sword sends three feathers of light ahead, and the last blow of the Silver Hammer sends out a ring.
+// What the weapons of the second tier do on top of their blows. The last stab of the Silver Sword sends a feather of light ahead, and the last blow of the Silver Hammer sends out a ring.
 // The Silver Greatsword's spin is in twirl.ts, the Birch Bow's arrows are in bow.ts, the Silver Wand is in cloud-staff.ts, the Silver Staff in storm-staff.ts, and the Silver Spear's dash in spear.ts. Its line and tip are in combat.ts. Their blows are in WEAPONS in combat.ts.
 // In the code they have the names that they began with, because those are saved: moonsliver, frostfang, bellringer, ramhorn_bow, cloud_staff and edelweiss_spear. The Silver Staff came later.
 import type { Adventure } from '../adventure';
@@ -11,8 +11,8 @@ import type { Feature } from './feature';
 import type { Imp } from './imps';
 import { tellTier } from './tier-news';
 
-/** Distances in tiles, speeds in tiles for each second. fan: which way each goes, in radians. part: of the blow's damage, for everyone whom the blow itself didn't hit. wide: to each side. */
-export const FEATHERS = { fan: [-0.24, 0, 0.24], from: 0.9, far: 5.5, wide: 0.4, speed: 15, part: 0.6 } as const;
+/** Distances in tiles, speeds in tiles for each second. part: of the blow's damage, for everyone whom the blow itself didn't hit. wide: to each side. */
+export const FEATHER = { from: 0.9, far: 5.5, wide: 0.55, speed: 15, part: 0.6 } as const;
 /** It goes around the spot where the hammer came down. stuns: small enemies, for so many milliseconds. part: of the blow's damage, for everyone whom the blow itself didn't hit. */
 export const TOLL = { far: 4.2, speed: 10, part: 0.6, stuns: 500 } as const;
 
@@ -33,17 +33,12 @@ SWUNG.push((adventure, { player, dir, damage, move }) => {
   if (!piece) return;
   const { land } = adventure, { item, bigger, element } = piece, base = { by: player.id, element };
   if (item === 'moonsliver' && move === WEAPONS.moonsliver.moves.length - 1) {
-    const { x, z } = player, most = FEATHERS.far * bigger, wide = FEATHERS.wide * bigger;
-    const fars = FEATHERS.fan.map(turn => {
-      const sin = Math.sin(dir + turn), cos = Math.cos(dir + turn);
-      // Trunks and walls stop it.
-      let far: number = FEATHERS.from;
-      while (far < most && !land.stopsShot(x + sin * (far + 0.1), z + cos * (far + 0.1), 0.1)) far += 0.1;
-      // One enemy is hit by one of them only, because they share whom they hit.
-      wavesIn(adventure).push({ by: player, x, z, dir: dir + turn, at: FEATHERS.from, far, wide, speed: FEATHERS.speed, damage: round(damage * FEATHERS.part), hit });
-      return round(far);
-    });
-    tellTier(adventure, { ...base, t: 'feathers', x: round(x), z: round(z), dir: round(dir), far: fars, wide: round(wide) });
+    const { x, z } = player, most = FEATHER.far * bigger, wide = FEATHER.wide * bigger, sin = Math.sin(dir), cos = Math.cos(dir);
+    // Trunks and walls stop it.
+    let far: number = FEATHER.from;
+    while (far < most && !land.stopsShot(x + sin * (far + 0.1), z + cos * (far + 0.1), 0.1)) far += 0.1;
+    wavesIn(adventure).push({ by: player, x, z, dir, at: FEATHER.from, far, wide, speed: FEATHER.speed, damage: round(damage * FEATHER.part), hit });
+    tellTier(adventure, { ...base, t: 'feather', x: round(x), z: round(z), dir: round(dir), far: round(far), wide: round(wide) });
   }
   if (item === 'bellringer' && move === WEAPONS.bellringer.moves.length - 1) {
     const { ahead } = WEAPONS.bellringer.moves[2], x = player.x + Math.sin(dir) * ahead, z = player.z + Math.cos(dir) * ahead, far = TOLL.far * bigger, ring = { by: player, x, z, dir: null, at: 0, far, wide: 0, speed: TOLL.speed };
@@ -67,7 +62,7 @@ export const tiers: Feature = {
         if (dir === null) { if (Math.hypot(dx, dz) - body > to) continue; }
         else {
           const on = dx * Math.sin(dir) + dz * Math.cos(dir);
-          if (on - body > to || on + body < FEATHERS.from || Math.abs(dx * Math.cos(dir) - dz * Math.sin(dir)) > wide + body) continue;
+          if (on - body > to || on + body < FEATHER.from || Math.abs(dx * Math.cos(dir) - dz * Math.sin(dir)) > wide + body) continue;
         }
         hit.add(who);
         if (dir === null) stun(adventure, who, TOLL.stuns * (buildOf(adventure, by).slots.weapon?.efficacy ?? 1));

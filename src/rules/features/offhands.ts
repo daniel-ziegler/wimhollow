@@ -14,15 +14,13 @@ import type { Imp } from './imps';
 import { kindOf } from './kinds';
 
 /** Distances in tiles, times in milliseconds. fast: in tiles a second. each: how much more the main hand of whoever threw them does to an enemy, for each knife in it. lies: how long one stays in an enemy or on the ground. near: how close you have to walk to pick it up. */
-export const KNIVES = { most: 4, damage: 8, reach: 7, wide: 0.35, fast: 18, wait: 300, each: 0.05, lies: 8000, near: 0.9, /** How far away an enemy lets go of them. */ lost: 25,
-  /** What a Buckle lets fly at the end of a combo: so many, this far apart (as an angle), each with the damage in LENT.hits. They stick and count like the others, but none of them comes back to the hand. */
-  fan: { knives: 3, apart: 0.2 } } as const;
+export const KNIVES = { most: 4, damage: 8, reach: 7, wide: 0.35, fast: 18, wait: 300, each: 0.05, lies: 8000, near: 0.9, /** How far away an enemy lets go of them. */ lost: 25 } as const;
 
 type Enemy = Imp | Foe;
 export type OffhandNews =
   | { t: 'knife'; by: number; dir: number; far: number; ms: number; free?: true }
   /** One is in an enemy now. who: as in the news about fights, 0 for a boss, and -1 for anything else, which is drawn where it was hit. */
-  | { t: 'stuck'; id: number; by: number; who: number; x: number; z: number; dir: number }
+  | { t: 'stuck'; id: number; by: number; who: number; x: number; z: number; dir: number; free?: true }
   | { t: 'lies'; id: number; by: number; x: number; z: number; dir: number }
   /** They fly back from here. */
   | { t: 'back'; by: number; ids: readonly number[]; x: number; z: number }
@@ -88,7 +86,7 @@ function toss(adventure: Adventure, player: Player, piece: SlotBuild, dir: numbe
     tell(adventure, where(knife));
   } });
 }
-const where = ({ id, by, who, x, z, dir }: Out): OffhandNews => (who ? { t: 'stuck', id, by: by.id, who: idOf(who), x: round(x), z: round(z), dir: round(dir) } : { t: 'lies', id, by: by.id, x: round(x), z: round(z), dir: round(dir) });
+const where = ({ id, by, who, x, z, dir, free }: Out): OffhandNews => (who ? { t: 'stuck', id, by: by.id, who: idOf(who), x: round(x), z: round(z), dir: round(dir), ...(free && { free }) } : { t: 'lies', id, by: by.id, x: round(x), z: round(z), dir: round(dir) });
 /** Those that come back do so at once, all from one enemy together. */
 function comeBack(adventure: Adventure) {
   const state = stateOf(adventure), { now } = adventure, gone: number[] = [], back = new Map<Player, Map<Enemy | number, Out[]>>();
@@ -134,7 +132,8 @@ STRUCK.push((adventure, { player, who, damage }) => {
 });
 
 Object.assign(ABILITIES, { silver_knives: fling });
-LENDS.silver_knives = (adventure, player, piece, dir) => { for (let i = 0; i < KNIVES.fan.knives; i++) toss(adventure, player, piece, dir + (i - (KNIVES.fan.knives - 1) / 2) * KNIVES.fan.apart, 'free'); };
+// One that goes where the blow went. It has the damage in LENT.hits.
+LENDS.silver_knives = (adventure, player, piece, dir) => { toss(adventure, player, piece, dir, 'free'); };
 
 export const offhands: Feature = {
   gear: true,
