@@ -104,7 +104,7 @@ function layStop(adventure: Adventure) {
   if (!imps || adventure.recall('guide:stop')) return;
   adventure.remember('guide:stop', true);
   putBy(adventure, imps, 'workbench', 3.2);
-  for (let i = 0; i < 3; i++) putBy(adventure, imps, 'pickup', 2.2, { item: 'reed' });
+  for (let i = 0; i < 6; i++) putBy(adventure, imps, 'pickup', 2.2, { item: 'reed' });
 }
 /** Puts something as near to a spot as there is room, but not nearer than `apart`. */
 function putBy(adventure: Adventure, [midX, midZ]: readonly [x: number, z: number], kind: 'workbench' | 'pickup' | 'ore_rock', apart = 0, state: Thing['state'] = {}) {
