@@ -1,0 +1,43 @@
+/* Ondalo's greeting, and its wares in the look of the bag. */
+#trader-says { border-color: #8a5f38; background: #fdf4de; color: #3a2a2c; cursor: pointer; }
+#trader-says::after { border-color: #8a5f38; }
+#trader-says h3 { margin: 0 0 .1rem; font: 600 1.15rem/1.2 Fredoka, sans-serif; color: #a5492c; }
+
+#wares { --ink: #1d1830; position: fixed; z-index: 3; right: max(3vw, 1rem); top: 46%; translate: 0 -50%; box-sizing: border-box; width: min(33rem, 44vw); max-height: calc(100dvh - 9rem); display: flex; padding: 1rem; border: 3px solid var(--ink); border-radius: 2.4rem; background: #d9ae78; box-shadow: 0 .45rem 0 rgb(29 24 48 / .35); color: var(--ink); font: 700 .95rem/1.3 Nunito, sans-serif; pointer-events: auto; animation: over-in .16s; }
+#wares[hidden] { display: none; }
+#wares::before { content: ''; position: absolute; inset: .35rem; border: 2.5px dashed #a87748; border-radius: 2rem; pointer-events: none; }
+#wares .in { flex: 1; min-width: 0; box-sizing: border-box; overflow: auto; scrollbar-width: none; padding: .9rem 1rem 1rem; border: 3px solid var(--ink); border-radius: 1.6rem; background: #1f5768; }
+#wares h2 { margin: 0; text-align: center; font: 600 1.6rem/1.1 Fredoka, sans-serif; color: #fbf3dc; }
+#wares .sub { margin: .1rem 0 .8rem; text-align: center; color: #8fd8c4; }
+#wares .all { display: grid; gap: .8rem; }
+#wares article { display: grid; grid-template-columns: 6.6rem 1fr; gap: .5rem 1rem; align-items: center; padding: .8rem; border: 3px solid var(--ink); border-radius: 1.4rem; background: #fbf3dc; }
+#wares .art { position: relative; width: 6.6rem; height: 6.6rem; box-sizing: border-box; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 1.3rem 1.3rem 2.2rem 2.2rem; background: #2f7f83; box-shadow: inset 0 .7rem 0 #59b3a4, inset 0 .85rem 0 var(--ink); }
+#wares .art img { width: 5rem; height: 5rem; margin-top: .5rem; object-fit: contain; }
+#wares .art b { position: absolute; right: -.5rem; bottom: -.4rem; padding: 0 .55rem; border: 3px solid var(--ink); border-radius: 2rem; background: #f5e9d2; font: 600 1.15rem/1.3 Fredoka, sans-serif; }
+#wares h3 { margin: 0; font: 600 1.3rem/1.15 Fredoka, sans-serif; }
+#wares article p { margin: .15rem 0 0; color: #6b4a34; }
+#wares .yours p { color: #2f6b3c; }
+#wares .pay { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; padding-top: .55rem; border-top: 2px dashed #dcc9a0; }
+#wares .pay span { display: flex; align-items: center; gap: .2rem; font: 600 1.05rem/1 Fredoka, sans-serif; color: #2f6b3c; }
+#wares .pay span.short { color: #a5492c; }
+#wares .pay img { width: 1.9rem; height: 1.9rem; object-fit: contain; }
+#wares .pay button { margin-left: auto; min-height: 2.75rem; padding: 0 1rem; border: 3px solid var(--ink); border-radius: 1rem 1rem 1.4rem 1.4rem; background: #e5cea8; box-shadow: inset 0 .35rem 0 #f5e9d2, 0 .22rem 0 var(--ink); color: var(--ink); font: 600 1.15rem/1 Fredoka, sans-serif; cursor: pointer; }
+#wares .pay button:disabled { border-color: #a39a9c; background: #ece4d3; box-shadow: none; color: #7c7185; cursor: default; }
+#wares .shut { position: absolute; z-index: 1; right: -.5rem; top: -.5rem; width: 2.75rem; height: 2.75rem; min-height: 0; display: grid; place-items: center; padding: 0; border: 3px solid var(--ink); border-radius: 50%; background: #f5e9d2; color: var(--ink); cursor: pointer; }
+#wares .shut svg { width: 1.2rem; height: 1.2rem; }
+@media (max-width: 899px), (max-height: 559px) {
+  #wares { right: 50%; translate: 50% -50%; width: min(33rem, calc(100vw - 1.6rem)); padding: .7rem; }
+  #wares .in { padding: .7rem .6rem; }
+  #wares .pay { gap: .3rem .45rem; } #wares .pay span { gap: .1rem; font-size: .92rem; } #wares .pay img { width: 1.5rem; height: 1.5rem; } #wares .pay button { padding: 0 .8rem; font-size: 1.05rem; }
+}
+/* On its side, a phone has room for both next to each other. */
+@media (max-height: 559px) and (min-width: 640px) {
+  #wares { width: min(46rem, calc(100vw - 2rem)); max-height: calc(100dvh - 5rem); top: 43%; }
+  #wares .all { grid-template-columns: 1fr 1fr; }
+  #wares .sub { display: none; } #wares h2 { margin-bottom: .5rem; font-size: 1.25rem; }
+  #wares article { grid-template-columns: 4.4rem 1fr; } #wares .art { width: 4.4rem; height: 4.4rem; } #wares .art img { width: 3.2rem; height: 3.2rem; }
+}
+
+/* Going home: the screen closes and opens again. */
+#blink { position: fixed; inset: 0; z-index: 5; background: #14102a; opacity: 0; pointer-events: none; transition: opacity .45s; }
+#blink.shuts { opacity: 1; transition: opacity .18s; }
