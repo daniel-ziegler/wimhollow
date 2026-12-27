@@ -278,6 +278,9 @@ export class ForestView implements LandView {
   /** Sends it a little more of the pictures that are on their way. Call once for each picture, also while nothing is drawn. */
   sendMore(renderer: THREE.WebGLRenderer) { this.areas?.send(renderer); }
 
+  /** Samples of what comes near only later, see `Scene.first`. */
+  first() { return this.shore?.first() ?? []; }
+
   /** The path to the mountain, on land that has one. */
   showPath(open: boolean) {
     const { map } = this.land;

@@ -27,6 +27,7 @@ import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
 import { Meter } from './speed';
 import { SpeedWatch } from './speed-watch';
+import { lap, nextPicture, startLap } from './laps';
 import { fetchPage, leaveForUpdate, liftPicture, reloadAndReturn, reloadBehindPicture, wasUpdated, zoomBefore } from './still';
 import { Loading } from './ui/loading';
 import { showUpdate } from './ui/updated';
@@ -195,7 +196,8 @@ function connect(name: string) {
   }, () => (game.me ? game.position : null)));
 }
 
-function receive(sent: ServerMessage) {
+function receive(sent: ServerMessage) { startLap(); take(sent); lap(`message ${sent.t === 'news' ? sent.feature : sent.t}`); }
+function take(sent: ServerMessage) {
   const message = understood(sent);
   if (!message) return;
   // Before anything else, so that a page which fails at something newer still changes to the new version.
@@ -382,7 +384,7 @@ view.renderer.setAnimationLoop(() => {
 });
 function picture() {
   const now = performance.now(), elapsed = now - last;
-  last = now;
+  last = now; nextPicture();
   // Before you are in, the loading screen covers everything.
   if (!loaded && !game.me) return;
   if (!lost.shown) lost.drew(elapsed);
@@ -403,6 +405,7 @@ function picture() {
   view.objects.preview(preview());
   adventuring?.frame(now, elapsed, online);
   if (loaded) hover?.frame(now, elapsed);
+  lap('hover');
   if (view.forest) {
     const tree = online && hud.tool === 'chop' && pointedAt ? view.forest.pick(pointedAt) : null, from = game.position;
     view.forest.point(tree && Math.hypot(tree.x - from.x, tree.z - from.z) <= REACH ? tree : null);
