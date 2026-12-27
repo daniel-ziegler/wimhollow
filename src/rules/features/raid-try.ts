@@ -1,5 +1,6 @@
 // A small base that is ready at once, for trying the raid alone. A server never calls this.
 import type { Adventure } from '../adventure';
+import { RIPE } from '../crops';
 import type { Spot } from '../spots';
 import type { Thing } from '../things';
 import type { Player } from '../world';
@@ -39,7 +40,7 @@ export function tryRaid(adventure: Adventure, player: Player) {
     made.push(adventure.add('wall', x - 1.5, z + i, { turn: 1 }), adventure.add('wall', x + 1.5, z + i, { turn: 1 }));
     made.push(i ? adventure.add('wall', x + i, z + 1.5, { turn: 0 }) : adventure.add('door', x, z + 1.5, { turn: 0, open: true }));
   }
-  made.push(adventure.add('gem_plant', x - 0.9, z + 0.2, { stage: 3, until: 0 }), adventure.add('gem_plant', x + 0.9, z + 0.2, { stage: 3, until: 0 }));
+  for (const side of [-0.9, 0.9]) made.push(adventure.gear ? adventure.add('planter', x + side, z + 0.2, { crop: 'dewberry', stage: RIPE }) : adventure.add('gem_plant', x + side, z + 0.2, { stage: 3, until: 0 }));
   made.push(adventure.add('storage_chest', x, z - 0.8, { branch: 12, stone: 8, glow_gem: 3 }));
   built.set(adventure, made);
   adventure.moveTo(player, x, z + 2.5);

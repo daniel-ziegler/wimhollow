@@ -101,31 +101,6 @@ function finish(adventure: Adventure, step: GuideStep) {
   if (step === 'puzzle') goesAt.set(adventure, adventure.now + FLAG.wait);
   if (step === 'sword') for (const p of adventure.players.values()) adventure.say(p, 'You have your first sword! The whole forest lies ahead of you.');
 }
-/** On the longer trail: what Wim says during a step once people talk to it, in one or two short beats, because the goals at the top right already say what to do. The browser shows it over the Wim that goes along with each person (client/companion.ts). */
-export const CALLS: { readonly [S in GuideStep]?: string } = {
-  gather: 'I’m stuck in a lantern. Only this spark got out. Pick up some branches and stones. I would, but I have no hands.',
-  puzzle: 'Fine, I’ll show you around. There’s a puzzle down this path.',
-  lantern: 'Huh, you solved it! My lantern is getting warm. This way, to the old ruins!',
-  bench: 'You woke me! Not that I was waiting. Put this old workbench down, right here.',
-  axe: 'A camp! Not bad, I guess. Now make that axe.',
-  wood: 'Try it on a tree! Strike when the light is on the gold part.',
-  tablet: 'Nice swing, I suppose. Now go and read the old tablet.',
-  pick: 'A feast? Huh. I don’t remember that. Nice stonework, though. Let’s make a pickaxe like theirs.',
-  rock: 'I know a big grey rock. Old rocks hide good things!',
-  garden2: 'Up this path! The next puzzle is harder. Don’t say I didn’t warn you.',
-  planter: 'So that’s how they grew things! Make us a planter.',
-  seed: 'I kept this gem seed for ages. Put it in your planter.',
-  wand: 'It’s growing already! Now make a wand that builds. Take these thistles, I don’t need them.',
-  build: 'Now try it! Two pieces of wall beside your planter. Imps love a snack.',
-  chest: 'That will hold. Probably. Now make a storage chest at the workbench.',
-  garden3: 'I love our camp! I mean, it’s fine. One more puzzle, just along the path.',
-  sword: 'A Golden Thimble! It wakes the Seamantis. Make a sword first. She won’t be nice.',
-  imps: 'Look at you! Now the imps, down the stone path. Hit them right after they jump.',
-  boots: 'Well fought! I wasn’t worried. Now make those boots.',
-  mantis: 'The next light hangs in her silk. When the ground turns red, dash!',
-  sew: 'Her light is awake! Now open Patchwork in your bag.',
-  done: 'Two lights shine, and two still sleep. The Crusty One has the next, in the Mushroom Hollow. I’ll come along. Somebody has to.',
-};
 /** A step of the longer trail begins. */
 function begin(adventure: Adventure, step: GuideStep) {
   // Where the first fight ends, so that nobody has to walk all the way back to their camp for the boots.

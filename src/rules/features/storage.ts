@@ -10,13 +10,14 @@ import type { Player } from '../world';
 import { hasPlaced, hasTaken, justFound, partWith, roomOf, slotsOf } from './bag';
 import { chestSpot } from './building-plan';
 import { isDown } from './combat';
+import type { WimLineId } from '../wim-lines';
 import type { Feature } from './feature';
 import { hides } from './gathering';
 import { DEFENDED, RAID_AT } from './waves';
 import { lanternOf } from './wim';
 
 /** What the browser hears when you press Use on a chest, or what Wim says about it. */
-export type StorageNews = { open: number } | { says: string }
+export type StorageNews = { open: number } | { says: WimLineId }
 
 /** How close you have to be to pick up what a thief dropped, in tiles. */
 const PICK_UP = 0.9;
@@ -115,7 +116,7 @@ function warn(adventure: Adventure, player: Player, before: number) {
   const note = `storage:warned:${adventure.key(player)}`;
   if (before >= RAID_AT || adventure.recall(note) || adventure.recall(DEFENDED) || !lanternOf(adventure.thingsOf('wim_lantern'))?.state.lit) return;
   adventure.remember(note, true);
-  adventure.news('storage', { says: 'Oh, careful! A full chest doesn’t stay a secret for long.' } satisfies StorageNews, player);
+  adventure.news('storage', { says: 'chest' } satisfies StorageNews, player);
 }
 /** Puts these in, as far as someone has them. from: the slot of the bar that they come from. */
 function store(adventure: Adventure, player: Player, chest: Thing, items: Items, from?: unknown) {

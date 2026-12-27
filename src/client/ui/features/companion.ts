@@ -1,6 +1,7 @@
 // The Wim that goes along with you is quiet until you talk to it, and shows a sign over it while it has something new. What it says on the longer first trail, in a bubble over it, and talking to it: a click or tap on it, or E while you stand still.
 import type { WimSays } from '../../../rules/features/wim';
 import { companionOf } from '../../companion';
+import { inNewWords } from '../../wim-lines';
 import { fightOf } from '../../fight';
 import { CALLING } from '../../view/features/wim';
 import { showing } from '../showing';
@@ -59,7 +60,7 @@ export function companion(app: App): Screen {
   return {
     welcome() { mine.forget(); },
     changed() { if (mine.words && !onTrail() && having() !== had) ask(); },
-    news(news) { mine.say({ ...(news as WimSays), big: true }); },
+    news(news) { mine.say({ ...inNewWords(news as WimSays), big: true }); },
     key(code) { if (!mine.words || code !== 'Escape') return false; mine.hush(); return true; },
     frame(now, elapsedMs) {
       const { x, z } = game.position;
