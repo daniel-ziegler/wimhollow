@@ -101,8 +101,12 @@ it('the Twine, Forked Twig and Raindrop pass on patches that lie between two pie
 it('Efficacy adds up, never feeds itself, and leaves what a patch costs alone', () => {
   // Two Sunflowers side by side, and both touch the Sun Button above the sword.
   const suns = work(boardWith([['thorn_sword', 3, 3, 0], ['sun_button', 3, 2, 1], ['sunflower', 2, 2, 0], ['sunflower', 2, 1, 0], ['sunflower', 4, 2, 0]]));
-  expect([...suns.much.values()]).toEqual([1.5]);
-  expect(suns.cores.weapon!.efficacy).toBe(1.225);
+  expect([...suns.much.values()]).toEqual([1.3]);
+  expect(suns.cores.weapon!.efficacy).toBe(1.26);
+  // A Sun Button also points at patches. In a row each gives more, and two that point at each other still come to an end.
+  const row = work(boardWith([['thorn_sword', 3, 0, 0], ['ladybird', 2, 0, 0], ['sun_button', 1, 0, 0], ['sun_button', 0, 0, 0]]));
+  expect(row.cores.weapon!.stronger).toBe(1.124);
+  expect([...work(boardWith([['thorn_sword', 5, 0, 0], ['sun_button', 1, 0, 0], ['sun_button', 2, 0, 2]])).much.values()]).toEqual([1.24, 1.24]);
   // A Quick Feather gives more with a Sunflower beside it, and the piece behind it pays what it always does.
   const pays = (more: readonly Row[]) => work(boardWith([['acorn_shield', 0, 0, 0], ['quick_feather', 2, 0, 0], ['thorn_sword', 3, 0, 0], ...more])).cores;
   const plain = pays([]), sunny = pays([['sunflower', 2, 1, 0]]);
