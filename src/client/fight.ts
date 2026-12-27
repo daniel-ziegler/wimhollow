@@ -6,6 +6,7 @@ import { pullAlong, pulled, pullShape } from '../rules/features/swing-pull';
 import { GUARD } from '../rules/features/shield';
 import { LUNGE, lungeHolds, lungeOf, lungeSteps, stabLasts } from '../rules/features/spear';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
+import { reactsOf } from '../rules/features/reacts';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from '../rules/features/kinds';
 import type { BossKind } from '../rules/features/bosses';
 import { PLAYER_RADIUS, PULL, STEP_MS } from '../rules/config';
@@ -357,7 +358,7 @@ export class Fight {
         const answers = who === this.game.you ? this.answers : [], known = answers.flatMap(m => this.imps.get(num(m.hit)) ?? []);
         const imps = (known.length ? known : this.reachable(swing)).filter(imp => now - imp.hitAt > 120);
         for (const imp of imps) this.mark(imp, swing.dir, who, now);
-        if (imps.length) this.stop = { left: stopOf(swing.weapon, swing.move, imps.some(imp => imp.hp <= move.damage)), imps };
+        if (imps.length) this.stop = { left: stopOf(swing.weapon, swing.move, imps.some(imp => imp.hp <= move.damage)) * Math.max(...imps.map(imp => reactsOf(imp.kind).stop)), imps };
         this.answers = [];
         for (const answer of answers) this.receive(answer, now);
       }

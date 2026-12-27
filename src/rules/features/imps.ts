@@ -10,6 +10,7 @@ import { grudgesOf } from './grudges';
 import { fullHealth, kindOf, strengthOf, type ImpKind } from './kinds';
 import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
 import { reachOf } from './puzzle-board';
+import { reactsOf } from './reacts';
 import { ALL_GARDENS } from './puzzle-places';
 import { wayAround } from './way';
 import { far } from '../numbers';
@@ -65,6 +66,8 @@ export interface Imp {
   returning: boolean;
   /** When someone last hit it. */
   provoked: number;
+  /** It does nothing of its own, for looking at blows (situation.ts). */
+  rests?: boolean;
   /** How long it is stunned, and when it can be stunned again. */
   stun: { ms: number; again: number };
   /** Where it walks to get around something on the way home, and until when. */
@@ -191,7 +194,8 @@ export class Imps {
     if (!dead && imp.state === 'stunned') return;
     const tough = !dead && (own.steady?.(imp) || imp.mad && imp.state !== 'tired');
     const push = hit.still ? 0 : dead ? own.killPush : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
-    imp.vx = Math.sin(angle) * push; imp.vz = Math.cos(angle) * push;
+    const reacts = reactsOf(imp.kind), goes = push * (dead ? reacts.flies : reacts.push) / (dead ? 1 : reacts.slide);
+    imp.vx = Math.sin(angle) * goes; imp.vz = Math.cos(angle) * goes;
     if (tough) return;
     const special = dead ? null : own.struck?.(imp, angle, imp.state, blow, this.adventure.gear) ?? null;
     if (special) { if (special !== true) this.set(imp, special); return; }
@@ -235,7 +239,7 @@ export class Imps {
       const { now } = this.adventure;
       imp.trail.push({ at: now, x: imp.x, z: imp.z });
       while (imp.trail[0]!.at < now - KEEP_TRAIL) imp.trail.shift();
-      if (imp.state === 'dead' && now - imp.since > kindOf(imp).dead) this.all.delete(imp.id);
+      if (imp.state === 'dead' && now - imp.since > kindOf(imp).dead * Math.max(1, reactsOf(imp.kind).fall)) this.all.delete(imp.id);
     }
   }
 
@@ -316,7 +320,7 @@ export class Imps {
       imp.target = this.prey(imp, sight)?.id ?? null;
       if (imp.target !== null && imp.state === 'idle') this.set(imp, 'chase');
     }
-    if (own.think && imp.state !== 'sprout' && (imp.state !== 'hurt' || own.thinksHurt) && imp.state !== 'dead' && imp.state !== 'stunned') {
+    if (own.think && !imp.rests && imp.state !== 'sprout' && (imp.state !== 'hurt' || own.thinksHurt) && imp.state !== 'dead' && imp.state !== 'stunned') {
       const { adventure } = this, seen = this.target(imp), who = seen && far(imp, seen) <= own.lose ? seen : null;
       if (own.think(imp, {
         adventure, t, who, goal, go, slow, turn, to, set: state => this.set(imp, state), far: at => far(imp, at),
@@ -375,8 +379,9 @@ export class Imps {
       }
       case 'tired': slow(9); if (t >= own.tired) this.set(imp, 'chase'); break;
       case 'hurt': {
-        slow(6.5);
-        if (t < (imp.mad ? SHAKES : own.hurt)) break;
+        const reacts = reactsOf(imp.kind);
+        slow(6.5 / reacts.slide);
+        if (t < (imp.mad ? SHAKES : own.hurt) * reacts.dazed) break;
         const at = this.target(imp);
         if (imp.mad && at) { imp.dir = to(at); this.set(imp, own.strikesBack ?? 'wind'); } else { imp.mad = false; this.set(imp, 'chase'); }
         break;

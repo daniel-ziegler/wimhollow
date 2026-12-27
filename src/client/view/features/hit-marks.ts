@@ -1,35 +1,13 @@
 // What a hit on an enemy looks like. It answers to both sides: the weapon says which way things fly and which mark it leaves, and what the enemy is made of says what flies.
 import * as THREE from 'three';
-import { kinOf, type WeaponName } from '../../../rules/features/combat';
-import type { ImpKind } from '../../../rules/features/kinds';
+import { kinOf } from '../../../rules/features/combat';
 import type { Happening } from '../../fight';
 import { COLORS } from '../palette';
-import type { Bits, BitSort } from './bits';
+import type { Bits } from './bits';
+import { acrossOf, FLIES } from './made-of';
 import { FIGURES } from './figures';
 
-/** What flies off each kind, and how many of each for a cut with the sword. The colors are the `fluff` of its figure, or its own. */
-const FLIES: Readonly<Record<ImpKind, readonly (readonly [sort: BitSort, count: number, colors?: readonly number[]])[]>> = {
-  imp: [['petal', 9], ['leaf', 4]], // a thistle
-  cub: [['petal', 7], ['wool', 5]], // a mane of thistle down
-  hive: [['drop', 9, [0xf5a51f, 0xf2be55, 0xffd45f]], ['chip', 5, [0xe9ad3e, 0xb8743c]]], // honey and bits of comb
-  totter: [['spore', 7], ['chip', 5]], whirl: [['spore', 10], ['petal', 3]], // mushrooms
-  bellstilt: [['leaf', 9], ['drop', 3]], // flowers
-  fleecer: [['wool', 13]], oompaw: [['wool', 8], ['chip', 3]], // wool and fur
-  moletain: [['drop', 5, [0x8a5f48, 0x74503f, 0xa07355]], ['wool', 6]], // earth in its fur
-};
 const DUST = [0xe6d9ba];
-
-/** The second tier, whose combos go their own ways. The last of the two-handed one is thrown. */
-const ACROSS: { readonly [W in WeaponName]?: readonly (1 | -1 | 0 | null)[] } = { moonsliver: [0, -1, 1, -1, 0], frostfang: [-1, 1, -1, null, 1], bellringer: [1, -1, null], edelweiss_spear: [0, 0, 0, 0, 0, 0, 0], storm_staff: [1, 1, 1, 1, 1, 0], cloud_staff: [1, -1] };
-/** Which way a blow goes across whoever it hits: 1 and -1 for a cut from side to side, 0 for one that goes straight in, and null for one that comes down from above. */
-export function acrossOf(weapon: WeaponName, move: number): 1 | -1 | 0 | null {
-  const own = ACROSS[weapon]; if (own) return own[move] ?? 0;
-  if (kinOf(weapon) === 'acorn_maul') return null;
-  if (kinOf(weapon) === 'thorn_sword') return move === 2 ? null : move ? -1 : 1;
-  if (kinOf(weapon) === 'greatsword') return move >= 3 ? null : move === 1 ? -1 : 1;
-  if (weapon === 'harvest_sickle') return move === 1 || move > 2 ? -1 : 1;
-  return 0;
-}
 
 /** Where such a blow drives whoever it hits: along with the blade, for a cut from side to side. */
 export const drivenBy = (dir: number, across: ReturnType<typeof acrossOf>) => dir + (across ?? 0) * 1.05;
