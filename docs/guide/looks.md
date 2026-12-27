@@ -39,6 +39,14 @@ Read this before you draw or restyle anything that a player sees: creatures, the
 **How the game begins:** someone new hears Wim in the dark, everything fades to black and in again on a bright day, where they pick their look and wake up (`client/ui/waking.ts`, with all that Wim says). The story: people once lived all through the Hollow and left only ruins, nobody knows what became of them, and Wim can't remember. Keep it a mystery. It comes for everyone who has no look in that world yet, so also for all after a reset of the world. `/?alone&wake` shows it again.
 
 **The loading screen** covers everything until the world is ready: `client/ui/loading.ts` and `loading.css`, shown by `index.html` before any script runs, and led by `client/main.ts`. The order is loading screen, name (unless you play alone), "Choose your look" for whoever has none yet, world. Becca asked for this, so that nobody sees the world half ready or stuttering. The bar fills to the end first, and only then can people press Walk in, so it never waits for a click. Once full it disappears, so that it is clear that the next step is to press Walk in:
-- Whatever takes long to make and is first needed while people play goes into `ahead(...)` (`client/view/ahead.ts`). The loading screen waits for all of it. A scene with `early: true` has its shaders prepared there too.
+- Whatever takes long to make and is first needed while people play goes into `ahead(...)` (`client/view/ahead.ts`). The loading screen waits for all of it. For the shape of an item that comes flying or falls out of something, `soonShown([...])` does that and `shapeOfItem` gives it (`client/view/items.ts`). A scene with `early: true` has its shaders prepared there too.
 - What moves on the screen changes only `transform`, `translate` and `opacity`, so that it goes on while the page is busy.
 - Its picture, `loading.webp`, was taken in the game at night, without people.
+
+## The wind of blades and slams
+
+The air that a weapon moves is in `client/view/wind/`: `looks.ts` has the looks and every number of them, `paint.ts` the paints, `wind.ts` the trails and rings. The game still has `today` (`Slash` and `wave` in `combat.ts`, `send('ring', …)` in `tiers.ts`) until Tobias has picked one in `/?test=feel`. A new weapon gets all of them by itself:
+
+- **Trail:** it comes from the way of the blade in `waysOf`. A stab calls `airOf(game).stab(…)`.
+- **Ring:** call `airOf(game).ring({ x, z, far, at, ends, tint })`, where `far` is how far the blow really reaches at the moment `ends`. One ring for each blow.
+- **Elements:** a burning blade has a trail of its own flames (`view/features/elements.ts`) and no wind. A ring takes the element's color from `TINT_OF`.

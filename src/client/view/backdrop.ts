@@ -4,6 +4,7 @@
 // What a blow or a gust moves can't wait for that. The small piece around it is drawn again into the finished one, with every picture.
 import * as THREE from 'three';
 import { marks, TREE } from './ink';
+import type { Shaders } from './shaders';
 import { COLORS } from './palette';
 
 /** How long one backdrop takes to draw, in milliseconds, spread over the pictures shown meanwhile.
@@ -55,13 +56,16 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDep
     return { hole: new THREE.Vector4(), camera: new THREE.OrthographicCamera(), seconds: 0, target, at: new THREE.Vector3(1e9, 0, 0), tall: 0, near: 0, wide: 0, high: 0 };
   }
   /** Makes its shaders ready. They differ a little from those that draw to the page. */
-  prepare(renderer: THREE.WebGLRenderer, { trees, plants, ground }: Behind, camera: THREE.Camera) {
-    const was = renderer.getRenderTarget();
-    this.stage.children = [...trees, ...plants, ...ground]; renderer.setRenderTarget(this.next.target);
-    const ready = renderer.compileAsync(this.stage, camera);
-    renderer.setRenderTarget(was); this.stage.children = [];
-    return ready;
+  prepare(shaders: Shaders, samples: readonly THREE.Object3D[], camera: THREE.Camera) { return shaders.whenReady('backdrop', samples, camera, this.stage, this.next.target); }
+  /** Draws once with each of them, while something covers the picture. */
+  async rehearse(shaders: Shaders, samples: readonly THREE.Object3D[], camera: THREE.Camera, until: number) {
+    const scene = new THREE.Scene(), small = new THREE.WebGLRenderTarget(8, 8);
+    scene.matrixWorldAutoUpdate = false; scene.children = [...samples];
+    await shaders.rehearse(scene, camera, async () => {}, until, small);
+    scene.children = []; small.dispose();
   }
+  /** What has to stay out of it until its shaders are there. */
+  private late: ReadonlySet<THREE.Object3D> = new Set();
 
   /** Where in a finished one the picture's corner is now, in its points, or null where it doesn't cover the picture any more. */
   private moved(of: Drawn, camera: THREE.OrthographicCamera, wide: number, high: number, tall: number) {
@@ -76,7 +80,8 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDep
   renew() { this.shown.at.set(1e9, 0, 0); this.shares = []; }
 
   /** Draws a share and shows the last finished one. time: the seconds that its paint goes by. */
-  frame(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera, land: Behind, time: { value: number }, elapsedMs: number) {
+  frame(renderer: THREE.WebGLRenderer, shaders: Shaders, camera: THREE.OrthographicCamera, land: Behind, time: { value: number }, elapsedMs: number) {
+    this.late = shaders.missing('backdrop', [...land.trees, ...land.plants, ...land.ground], camera, this.stage, this.next.target);
     camera.matrixWorld.extractBasis(this.right, this.up, this.away); this.away.negate();
     this.pace += (Math.min(100, Math.max(4, elapsedMs)) - this.pace) * 0.05;
     const { width: wide, height: high } = renderer.domElement, tall = camera.top - camera.bottom;
@@ -138,7 +143,7 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDep
     sight.updateProjectionMatrix();
     this.frustum.setFromProjectionMatrix(this.toScreen.multiplyMatrices(sight.projectionMatrix, sight.matrixWorldInverse));
   }
-  private readonly shows = (o: THREE.Object3D) => o.visible && (!o.frustumCulled || this.frustum.intersectsObject(o));
+  private readonly shows = (o: THREE.Object3D) => o.visible && !this.late.has(o) && (!o.frustumCulled || this.frustum.intersectsObject(o));
 
   private begin(camera: THREE.OrthographicCamera, { trees, plants, ground, arranged, hole }: Behind, seconds: number, wide: number, high: number, tall: number, parts: number) {
     const { next } = this, points = high / tall * this.fine, spare = Math.ceil(SPARE * points) + 1, w = Math.ceil(wide * this.fine) + spare * 2, h = Math.ceil(high * this.fine) + spare * 2;
