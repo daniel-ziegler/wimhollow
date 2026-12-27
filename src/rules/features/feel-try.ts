@@ -71,9 +71,16 @@ export function crowdText({ foes, still, apart, boss }: Crowd): string {
 const SEWN = {
   suns: { name: 'Suns on patches', pieces: [['moonsliver', 3, 2, 0], ['silver_knives', 5, 3, 0], ['fire_pendant', 3, 5, 3], ['leather_boots', 0, 6, 0], ['ladybird', 2, 3, 0], ['sun_button', 1, 3, 0], ['firefly', 4, 3, 2], ['sun_button', 4, 4, 3], ['sunflower', 4, 2, 0]] },
   keen: { name: 'Simple ones', pieces: [['moonsliver', 3, 2, 0], ['silver_knives', 5, 0, 0], ['fire_pendant', 3, 5, 3], ['leather_boots', 5, 3, 0], ['mosquito', 2, 2, 0], ['lucky_penny', 2, 3, 0], ['stag_beetle', 2, 4, 0], ['root_knot', 3, 1, 1], ['dragonfly', 5, 1, 3], ['pocket_watch', 0, 0, 0]] },
+  dash: { name: 'Dash chain', pieces: [['moonsliver', 6, 0, 0], ['silver_knives', 0, 4, 0], ['fire_pendant', 3, 1, 1], ['leather_boots', 0, 1, 0], ['slingshot', 2, 1, 0], ['firecracker', 4, 1, 0], ['slingshot', 5, 1, 0]] },
+  hits: { name: 'Every 4th hit', pieces: [['moonsliver', 0, 0, 1], ['silver_knives', 3, 2, 0], ['fire_pendant', 3, 3, 0], ['leather_boots', 5, 5, 0], ['woodpecker', 0, 2, 0], ['domino', 1, 2, 0], ['firefly', 1, 1, 3], ['slingshot', 2, 2, 0], ['slingshot', 2, 3, 0], ['firecracker', 1, 4, 1]] },
+  kills: { name: 'Defeated enemies', pieces: [['moonsliver', 0, 3, 1], ['silver_knives', 4, 3, 0], ['lightning_pendant', 4, 1, 1], ['leather_boots', 0, 5, 0], ['crow_feather', 0, 1, 0], ['snowball', 1, 1, 0], ['firecracker', 2, 1, 0], ['slingshot', 3, 1, 0]] },
+  jar: { name: 'Jam Jar and echo', pieces: [['moonsliver', 0, 3, 1], ['silver_knives', 4, 3, 0], ['fire_pendant', 5, 1, 1], ['leather_boots', 0, 5, 0], ['woodpecker', 0, 1, 0], ['echo_shell', 1, 1, 0], ['jam_jar', 2, 1, 0], ['slingshot', 4, 1, 0]] },
+  hurt: { name: 'Hedgehog', pieces: [['moonsliver', 3, 0, 0], ['acorn_shield', 1, 4, 0], ['life_pendant', 3, 4, 1], ['leather_boots', 5, 5, 0], ['hedgehog', 0, 1, 0], ['domino', 1, 1, 0], ['balm_leaf', 2, 1, 0], ['firecracker', 2, 2, 0], ['queen_bee', 1, 3, 1]] },
 } as const satisfies Record<string, { name: string; pieces: readonly Row[] }>;
 export type SewnId = keyof typeof SEWN;
 export const SEWN_IDS = Object.keys(SEWN) as SewnId[];
+/** A whole board as it lies. */
+export const sewnBoard = (id: SewnId): Board => boardWith(SEWN[id].pieces);
 export const sewnName = (id: SewnId): string => SEWN[id].name;
 /** The gear of such a board, with nothing else chosen. */
 export function sewnFeel(id: SewnId): Feel {
