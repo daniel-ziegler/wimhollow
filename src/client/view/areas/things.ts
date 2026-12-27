@@ -45,6 +45,21 @@ void main() { vec2 k = position.xy + .5; vec2 s = mix(aFrame.xy, aFrame.zw, k)*a
 const FRAGMENT = /* glsl */`in vec3 vAt, vPlain; in vec2 vUv, vDepth; flat in vec4 vOwn; flat in float vShown, vOpens, vNearer, vRooted; flat in vec4 vPart; flat in vec2 vTile; in float vUp; flat in vec3 vCut; in float vSide; uniform sampler2D uPicture, uNear, uBare, uLeaves; uniform vec2 uSheet; uniform vec3 uFrom, uRight, uUp, uMe; uniform float uOpen, uLeafy;
 float dot2(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 float lump(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(dot2(i), dot2(i + vec2(1, 0)), f.x), mix(dot2(i + vec2(0, 1)), dot2(i + 1.), f.x), f.y) - .5; }
+/** Whether it is open here. q: from the middle of your body on the screen, in tiles, on: the same place on the land, wide: the opening, and paint: the color, which the pieces at the edge change a little.
+ *  The edge breaks up into leaf shapes, as in the treetops. They stay where they are on the thing, and each goes as a whole at its own distance. */
+bool opened(vec2 q, vec2 on, float wide, inout vec3 paint) {
+  float far = length(q); if (far < wide*.6) return true;
+  if (far > wide*1.3) return false;
+  const float CELL = .34; vec2 home = floor(on/CELL); vec3 leaf = vec3(0.); float top = -1.;
+  for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) {
+    vec2 id = home + vec2(i, j); float n = dot2(id + 11.), m = dot2(id + 57.), order = fract(n*7.3); vec2 off = on - (id + .5 + (vec2(m, n) - .5)*.4)*CELL;
+    float edge = wide*(.8 + .34*n), left = smoothstep(edge*.84, edge, length(q - off)), turn = m*6.283; if (left < .3 || order < top) continue;
+    vec2 v = mat2(cos(turn), -sin(turn), sin(turn), cos(turn))*off/(vec2(.21, .4)*(.8 + .4*m)*left);
+    if (abs(v.x) < 1. - v.y*v.y) { top = order; leaf = vec3(v.x/(1.02 - v.y*v.y), n, 1.); } }
+  if (leaf.z < .5) return far < wide*1.14;
+  paint *= 1. + smoothstep(wide*1.3, wide*.95, far)*((leaf.y - .5)*.3 + leaf.x*.16 - .1*smoothstep(.12, 0., abs(leaf.x)));
+  return false;
+}
 void main() { vec2 uv = vUv;
   // The roots of a giant trunk were painted almost straight. They bend here, each tree's its own way, and less the higher up.
   if (vRooted > .5) { vec2 q = vec2(dot(vPlain, uRight), dot(vPlain, uUp)), rim = min(uv - vPart.xy, vPart.zw - uv)/vTile; float k = smoothstep(2.3, .7, vUp)*smoothstep(0., .5, min(rim.x, rim.y));
@@ -59,9 +74,9 @@ void main() { vec2 uv = vUv;
   float near = mix(vOwn.x, vOwn.y, texture(uNear, uv).r); if (vCut.z > 1.5) near += vCut.y*.7; vec3 at = vPlain + uFrom*near;
   // Soil covers its lowest edge, here more and there less. The heap in heaps.ts lies right behind it.
   if (vRooted > .5 && vCut.z < 1.5 && at.y < .3 + lump(at.xz*1.5)*.62 + lump(at.xz*4.3)*.26) discard;
-  // What hides you opens around you in a plain circle, which Becca asked for, and nothing beside it does. A ruin never does: a hole in it looks like a gap between two broken halves.
+  // What hides you opens around you, and nothing beside it does, which Becca asked for. A ruin never does: a hole in it looks like a gap between two broken halves.
   if (uOpen*vOpens > 0.) { vec3 d = at - uMe - vec3(0., .5, 0.); if (dot(d, uFrom) > .35) { vec2 q = vec2(dot(d, uRight), dot(d, uUp)); float wide = uOpen*vOpens;
-    if (uLeafy < .5) { if (length(q) < wide) discard; }
+    if (uLeafy < .5) { if (opened(q, vec2(dot(at, uRight), dot(at, uUp)), wide, c.rgb)) discard; }
     // A tree loses whole leaves, each at its own distance as in the forest, down to its trunk and branches. scripts/areas/leaves.py painted which point belongs to which leaf.
     else if (length(q) < wide*1.2 + .5) { vec3 leaf = floor(texelFetch(uLeaves, ivec2(uv*uSheet), 0).rgb*255. + .5);
       if (leaf.r > .5) { vec2 off = (leaf.rg - 128.)*.5/uSheet/vTile*vec2(1., -1.), middle = q + off, on = vec2(dot(at, uRight), dot(at, uUp)) + off; bool heart = leaf.r == 128. && leaf.g == 128.;

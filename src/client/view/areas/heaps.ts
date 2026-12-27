@@ -41,6 +41,8 @@ function grow(key: string): Heap {
   const points: number[] = [], soil: number[] = [], index: number[] = [], high = new Float32Array((RINGS + 1) * SIDES);
   for (let i = 0; i <= RINGS; i++) for (let j = 0; j < SIDES; j++) { const p = at(j, i / RINGS); points.push(p.x, p.high, p.z); soil.push(p.near, 1); high[i * SIDES + j] = p.high; }
   for (let i = 0; i < RINGS; i++) for (let j = 0; j < SIDES; j++) { const a = i * SIDES + j, b = i * SIDES + ((j + 1) % SIDES), c = a + SIDES, d = b + SIDES; index.push(a, b, c, c, b, d); }
+  // Its middle, which shows when the trunk opens around someone.
+  { const middle = points.length / 3; points.push(0, high[0]!, 0); soil.push(at(0, 0).near, 1); for (let j = 0; j < SIDES; j++) index.push(middle, (j + 1) % SIDES, j); }
   // Rows of grass that come up its slope, as in growSoil.
   ([[0.77, 0.24], [0.84, 0.3], [0.91, 0.34], [0.97, 0.34]] as const).forEach(([share, tall], row) => {
     const first = points.length / 3; let long = row * 23.7 + s * 3, before: readonly [number, number] | null = null;
