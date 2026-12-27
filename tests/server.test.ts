@@ -69,6 +69,15 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
   expect((await fetch(`${SITE}/api/notes`, { headers: { Cookie: cookie } })).status).toBe(404);
   expect((await fetch(`${SITE}/api/notes/tests`, { method: 'POST', headers: { Origin: SITE, Cookie: cookie }, body: JSON.stringify({ id: 'x', title: 'X', line: '', checked: true, who: '' }) })).status).toBe(401);
   expect((await fetch(`${SITE}/api/notes`, { headers: { Cookie: cookie, Authorization: `Bearer ${'0'.repeat(64)}` } })).status).toBe(404);
+  // What became of a note shows only to the browser that wrote it, and only the key changes it.
+  const answers = (headers: Record<string, string>, body?: string) => fetch(`${SITE}/api/notes/answers`, { method: body ? 'POST' : 'GET', headers: { Origin: SITE, Cookie: cookie, ...headers }, ...(body && { body }) });
+  const [hers, his] = ['a'.repeat(32), 'b'.repeat(32)];
+  await fetch(`${SITE}/api/notes`, { method: 'POST', headers: { Origin: SITE, Cookie: cookie }, body: JSON.stringify({ name: 'Ada', text: 'Too slow', about: {}, picture: '', mine: hers }) });
+  expect(await (await answers({ 'X-Notes-Of': hers })).json()).toMatchObject({ notes: [{ id: 2, text: 'Too slow', state: 'sent' }] });
+  expect(await (await answers({ 'X-Notes-Of': his })).json()).toMatchObject({ notes: [] });
+  expect((await answers({ 'X-Notes-Of': hers, Cookie: '' })).status).toBe(401);
+  expect((await answers({})).status).toBe(401);
+  expect((await answers({ 'X-Notes-Of': hers }, JSON.stringify({ id: 2, state: 'ready', answer: '', made: 0 }))).status).toBe(401);
   expect(await refusedWith(connect(cookie, 'https://elsewhere.example'))).toBe(403);
 
   const [ada, ben] = [await join('Ada', cookie), await join('Ben', cookie)];

@@ -1,6 +1,6 @@
 # Notes from inside the game
 
-On the prototype and on test copies, **N** (or the button **Note** at the left) opens a small box. People write or dictate what is wrong, press Enter and play on. The live game's address never shows it, and its server refuses notes (`takesNotes` in `rules/notes.ts`).
+On the prototype and on test copies, **N** (or the button **Comment** at the left) opens a small box. People write or dictate what is wrong, press Enter and play on. The live game's address never shows it, and its server refuses notes (`takesNotes` in `rules/notes.ts`).
 
 ## What comes with a note
 
@@ -11,6 +11,20 @@ What a note says is what somebody typed, and anyone with the family code can wri
 ## Reading them
 
 `NOTES_KEY=<file with the key> NOTES_AT=<the prototype's address> npm run notes -- --after 12` prints what came after note 12 and saves the pictures in `/tmp/notes`. The key is not in this repository, which only has its fingerprint (`READER`). It reads notes and changes what there is to try, and opens nothing else. For a new key, put the SHA-256 of 64 random hexadecimal letters there. Never commit notes: they have people's names in them.
+
+## Telling people what became of it
+
+A small list under the button shows each comment to the browser that wrote it, with its state and a short answer from Claude. The browser asks every 20 seconds while something is in the list. Reading a note moves it from "Sent" to "Seen by Claude" by itself. The rest is up to whoever works on it, with the same two settings as above:
+
+- `npm run notes -- --answer 12 --state working --say "I make the third swing quicker."` when you begin.
+- `npm run notes -- --answer 12 --state ready --commit <the merge> --say "The third swing is 0.1 s quicker."` after the merge. It waits until that commit is online and changes nothing if it isn't, so nobody is told too early. The button **Load it and test** then opens the same spot and gear in the new version, which asks **Feels good** or **Needs work** about that comment. Both arrive as notes with `follows`, the number of the comment.
+- `npm run notes -- --answer 12 --state answered --say "…"` for a question, or when nothing has to change.
+
+`npm run notes` also says when somebody last had a test page open, and which comments are still open. The list tells people when Claude last looked, so look every minute or two while somebody is testing.
+
+`browser` in a note is the beginning of a secret that this one browser keeps. Two notes with the same one come from the same browser, whatever name they have.
+
+A page with settings of its own hands them over with `describeSetup` (`client/ui/setup.ts`), as `?test=feel` does with its gear, enemies and sliders. They then come with each comment as `setup`, and its `link` opens the same again.
 
 ## Something to try
 
@@ -26,4 +40,5 @@ A press is feedback. It never allows a merge or anything else.
 
 - `client/ui/notes.ts` is the box, made before anything else that hears keys, so the game doesn't react to typing. `main.ts` hands it the next picture right after drawing.
 - Sending takes the family code, as joining does. `/?alone` asks for it once. At most 20 a minute come from one network.
+- `client/ui/comments.ts` is the list. `__MADE__` is when the page was built, and an answer holds when the version with the change was, so a page knows whether it already has it.
 - `NoteHost` keeps them in a Durable Object of its own (`server/note-save.ts`), away from every world, so a reset doesn't touch them. Above 100 million letters the oldest go.
