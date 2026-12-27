@@ -135,8 +135,8 @@ export class Fight {
   raised: ReadonlySet<number> = new Set();
   /** When your shield can stop a whole blow again. */
   shieldAgain: { until: number; every: number } | null = null;
-  /** Your own shield as you last pressed it, and until when that counts. */
-  private pressed = { up: false, until: -1e9 };
+  /** Your own shield as you last pressed it or let go, and until when that counts. at: when it went up. stays: until when a tap keeps it up. */
+  private pressed = { up: false, until: -1e9, at: -1e9, stays: -1e9 };
   /** When you can taunt again, by this browser's clock. */
   tauntAt = 0;
   /** When a swing that you cut short would have been over. */
@@ -221,13 +221,17 @@ export class Fight {
   /** Whether someone holds up a shield. Yours goes up as you press. */
   isUp(who: number): boolean {
     if (this.offhandOf(who) !== 'acorn_shield' || this.down.has(who)) return false;
-    return who === this.game.you && this.now < this.pressed.until ? this.pressed.up : this.raised.has(who);
+    return who === this.game.you && this.now < this.pressed.until ? this.pressed.up || this.now < this.pressed.stays : this.raised.has(who);
   }
-  /** You raise your shield or lower it. Raising it cuts a swing short. */
-  pressShield(now: number) {
-    const up = !this.isUp(this.game.you);
-    this.pressed = { up, until: now + TRUST };
-    if (up) this.cutShort(this.game.you, now);
+  /** You raise your shield. fresh: you pressed just now, which cuts a swing short. Otherwise it comes back after a dash. */
+  raiseShield(now: number, fresh: boolean) {
+    this.pressed = { up: true, until: now + TRUST, at: this.isUp(this.game.you) ? this.pressed.at : now, stays: -1e9 };
+    if (fresh) this.cutShort(this.game.you, now);
+  }
+  /** You let go of it. After a tap it stays up a moment longer, as on the server. */
+  lowerShield(now: number) {
+    const stays = this.isUp(this.game.you) ? this.pressed.at + GUARD.tap : -1e9;
+    this.pressed = { ...this.pressed, up: false, stays, until: Math.max(now, stays) + TRUST };
   }
   /** Whatever else you do now ends your swing. Returns whether there was one. */
   breakOff(now: number): boolean {
@@ -526,7 +530,7 @@ export class Fight {
   /** Someone dashes, which cuts their punch short. */
   dashed(who: number, now: number) {
     this.swings.delete(who); this.looks.delete(who);
-    if (who === this.game.you) { this.flurry = null; this.pressed = { up: false, until: now + TRUST }; const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
+    if (who === this.game.you) { this.flurry = null; this.pressed = { up: false, until: now + TRUST, at: -1e9, stays: -1e9 }; const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
     this.news_.push({ t: 'dash', who });
   }
 

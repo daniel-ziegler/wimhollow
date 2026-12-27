@@ -29,6 +29,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'shield-hold', name: 'Shield: hold to block', line: 'PRESS and hold: the shield is up until you let go. Tap it just before a hit for a Perfect Block. Dash or attack while you hold, and it comes back up by itself.', feel: 'moonsliver,acorn_shield,-,leather_boots', fight: 'imps', tests: 'running' },
   { id: 'horn-wind', name: 'The horn enemy blows the new wind', line: 'Walk right up to the Oompaw and hit it three times. It breathes in, and leaves and air swirl toward it. Then its burst shoots you back, with a ring, swirls, leaves and petals.', feel: 'moonsliver,-,-,leather_boots', fight: 'oompaw', tests: 'running', said: 'The new wind should also be applied to his little blast' },
   { id: 'materials', name: 'Weapons by material', line: 'Every wooden weapon is now plain wood, and every silver one plain silver. Pick each on the right, then add a pendant to see its element.', feel: 'thorn_sword,-,-,leather_boots', fight: 'still', tests: 'done' },
   { id: 'tiers', name: 'Enemy tiers and traits', line: 'A Grunt, a Veteran, an Elite and a Champion come at you. On the right, under Enemies, pick a tier and any traits, and click a creature to add one like that.', feel: 'moonsliver,-,-,leather_boots', fight: 'imp,imp.veteran.beefy,imp.elite.aggressive.nimble,imp.champion.beefy.deadly.stubborn', tests: 'running' },
