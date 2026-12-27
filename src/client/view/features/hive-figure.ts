@@ -1,6 +1,7 @@
 // How the Grumblehive looks and moves: a fallen beehive with legs, a honey dipper and three bees. From the concept art.
 import * as THREE from 'three';
 import type { Core } from './cores';
+import type { Spots } from './rank-looks';
 import { CROWDED, HIVE } from '../../../rules/features/kinds/hive';
 import { softBrow, even, eye, MARK, onEgg, petal, piece, spot } from '../face';
 import { reactsOf } from '../../../rules/features/reacts';
@@ -109,6 +110,12 @@ export class HiveFigure {
   get bare() { return Object.values(this.faces); }
   dispose() { this.flash.dispose(); }
 
+  /** Where its tier and traits show. */
+  get spots(): Spots[] {
+    const { flash, body } = this;
+    return [{ flash, size: 1.1, head: { on: body, at: [0, 1.02, 0], wide: 0.29 }, brow: { on: body, at: [0.15, 0.68, 0.57], turn: 0.4 }, neck: { on: body, at: [0, 0.32, 0], wide: 0.4 }, back: { on: body, at: [0, 0.78, -0.4], wide: 0.34 },
+      hands: [{ on: body, at: [0.56, 0.32, 0.43], way: [0.2, -0.2, 1] }, { on: this.arm, at: [-0.31, -0.14, 0.27], way: [-0.3, -0.5, 1] }] }];
+  }
   get core(): Core { return { on: this.body, at: [0, 0.6, 0], wide: 0.5 }; }
   pose(hive: SeenImp, now: number, seconds: number) {
     const { state } = hive, time = now / 1000 + hive.id * 1.7, t = hive.t, sinceHit = (now - hive.hitAt) / 1000, reacts = reactsOf(hive.kind), sp = clamp(hive.speed / HIVE.speed);
