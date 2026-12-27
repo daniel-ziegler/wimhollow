@@ -1,121 +1,153 @@
-// On a page with settings of its own (setup.ts), such as ?test=feel: a small line at the top as soon as a newer version is online, with what is new and a button that loads it.
-// Everything that was set comes back. In a calm moment it loads by itself, unless somebody switched that off, and then says what came. It asks no server that needs the family code.
-// Below that it offers the entries of client/fresh.ts, or on ?test=craft of fresh-craft.ts, the newest one always and the earlier ones in a list, and asks how the open one feels (to-test.ts).
-import type { Fight } from '../fight';
-import { TRY } from '../address';
-import { FRESH, tryFresh } from '../fresh';
-import { FRESH_CRAFT, tryCraft } from '../fresh-craft';
+// The pages for trying things (/?test=…). As soon as something newer is online that shows here, a line at the top says what, with the one button that loads it: "Load the latest". Nothing loads by itself, and everything that was set comes back.
+// On ?test=feel and ?test=craft the top left has what there is to try (to-try.ts): the open one or the next one, and a list with what still waits for an answer first. After an answer it offers the next. It asks no server that needs the family code, except for what was said elsewhere.
+import { TESTS_PATH, type OpenTest } from '../../rules/notes';
 import { fetchPage, reloadBehindPicture } from '../still';
-import { answered, onAnswered } from './answered';
-import { kept } from './pane';
+import { onAnswered, onOpened, openEntry } from './answered';
 import { setupNow } from './setup';
 import { sidesOn } from './sides';
+import { attempt, CRAFT, keepSaid, LIST, saidElsewhere, saidOf, showsHere, stateOf, waiting, type State, type ToTry } from './to-try';
 import './newer.css';
 
-const ASKS_MS = 15_000, TICK_MS = 1000, READS_MS = 8000, CALM_MS = 10_000, BETWEEN_MS = 120_000, SAYS_MS = 15_000;
-const ITSELF = 'loads-itself', LAST = 'loaded-itself', CAME = 'came-with', REMEMBERS = 200;
-/** Each page offers its own list, and remembers what was tried from it. */
-const CRAFT = TRY.includes('show=craft'), NEW: readonly { id: string; name: string; old?: true }[] = CRAFT ? FRESH_CRAFT : FRESH, SEEN = CRAFT ? 'craft-hidden' : 'feel-hidden';
-interface Version { build: string; made: number; pull: { title: string } | null; fresh?: { id: string; name: string }[]; craft?: { id: string; name: string }[] }
-interface Around { fight: Fight; you(): number; at(): { x: number; z: number }; /** Whether nothing is open that a reload would take away. */ free(): boolean; /** What somebody commented on and what this version may answer. */ answers(made: number): string[] }
+const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, SAYS_MS = 15_000, CAME = 'came-with', NAMES = 2;
+const GOOD = 'Feels good', NOT_YET = 'Not yet', ALREADY = 'Already answered';
+const STATES: Record<State, string> = { new: 'Not tried', changed: 'Changed since your feedback', tried: 'Tried, no feedback yet', done: '' }, TESTS = { running: 'Early, still being tested', done: 'Tested' };
+interface Offered { id: string; name: string; round?: number }
+interface Version { build: string; made: number; pull: { title: string } | null; fresh?: Offered[]; craft?: Offered[]; merged?: (typeof __MERGED__)[number][] }
+interface Around {
+  at(): { x: number; z: number }; name(): string;
+  /** What somebody commented on and what this version may answer. */ answers(made: number): string[];
+  /** Opens the box to write what is missing. */ work(test: OpenTest): void; /** Whether it arrived. */ answer(test: OpenTest, words: string): Promise<boolean>;
+}
+const asTest = (f: ToTry): OpenTest => ({ id: f.id, title: f.name, line: '', checked: f.tests === 'done', who: '', changed: f.round });
+const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
 
 export class Newer {
-  /** Where the question about an open entry goes. */
-  readonly asks = document.createElement('div');
-  private readonly box = document.createElement('section');
-  private readonly line = document.createElement('div');
-  private readonly label = document.createElement('label');
-  private readonly news = document.createElement('div');
-  private readonly list = document.createElement('div');
-  private readonly text = document.createElement('p');
-  private readonly button = document.createElement('button');
-  private open = false;
+  private readonly box = make('section');
+  private readonly line = make('div', 'line');
+  private readonly text = make('p');
+  private readonly button = make('button', 'latest', 'Load the latest');
+  private readonly asks = make('div', 'line asks');
+  private readonly news = make('div', 'line news');
+  private readonly list = make('div', 'list');
+  /** The one on the top line: what is being tried, or what comes next. */
+  private now: ToTry | null = null;
+  /** What was answered last, until the next one is begun or waved away. */
+  private after = '';
+  private open = false; private done = false;
   /** How much longer it says what came with this version. */
   private says = 0;
   private version: Version | null = null;
-  private since = 0;
-  private asked = -ASKS_MS;
-  private busy = 0;
-  private health = 0;
-  private go = false;
-  private loading = false;
+  private asked = -ASKS_MS; private askedTests = -TESTS_MS;
+  private go = false; private loading = false; private busy = false;
 
   constructor(private readonly around: Around) {
-    const { box, line, text, button, label, news, list, asks } = this, itself = document.createElement('input');
-    box.id = 'newer'; line.className = 'line'; line.hidden = true; line.setAttribute('role', 'status'); news.className = 'line news'; news.hidden = true; list.className = 'list'; list.hidden = true; asks.className = 'asks';
-    button.type = 'button'; button.textContent = 'Load it'; button.addEventListener('click', () => void this.load());
-    itself.type = 'checkbox'; itself.checked = this.itself; itself.addEventListener('change', () => { kept.write(ITSELF, itself.checked); itself.blur(); });
-    label.title = 'Load new versions by themselves once you do nothing for ten seconds'; label.append(itself, 'By itself when I pause');
-    line.append(text, button, label); box.append(line, asks, news, list); document.body.append(box);
-    box.addEventListener('pointerdown', e => e.stopPropagation());
+    const { box, line, text, button, news, list, asks } = this;
+    box.id = 'newer'; line.hidden = asks.hidden = news.hidden = list.hidden = true; line.setAttribute('role', 'status'); asks.setAttribute('role', 'status');
+    button.type = 'button'; button.addEventListener('click', () => { button.blur(); void this.load(); });
+    line.append(text, button); box.append(line, asks, news, list); document.body.append(box);
+    for (const type of ['pointerdown', 'wheel'] as const) box.addEventListener(type, e => e.stopPropagation());
     const came = sessionStorage.getItem(CAME); sessionStorage.removeItem(CAME);
-    if (came) { text.textContent = `Updated. ${came}`; text.title = text.textContent; this.says = SAYS_MS; button.hidden = label.hidden = true; line.hidden = false; this.shine(); }
-    if (sidesOn()) { onAnswered(() => this.offer()); this.offer(); }
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.asked = -ASKS_MS; });
-    for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'keyup', 'input', 'touchmove'] as const) addEventListener(type, () => { this.busy = performance.now(); }, { capture: true, passive: true });
+    if (came) { text.textContent = `Updated. ${came}`; text.title = text.textContent; this.says = SAYS_MS; button.hidden = true; line.hidden = false; this.shine(); }
+    if (sidesOn()) {
+      onAnswered(() => this.show());
+      onOpened(() => { const entry = openEntry(), f = entry && LIST.find(l => l.id === entry.id); if (f && f !== this.now) { this.now = f; this.after = ''; } this.show(); });
+      this.show();
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.asked = this.askedTests = -TESTS_MS; });
     window.setInterval(() => this.tick(), TICK_MS);
   }
-  private get itself() { return kept.read<boolean>(ITSELF) ?? true; }
-
   private shine() { this.box.classList.remove('shines'); void this.box.offsetWidth; this.box.classList.add('shines'); }
 
-  private seen(...ids: string[]) { kept.write(SEEN, [...new Set([...kept.read<string[]>(SEEN) ?? [], ...ids])].slice(-REMEMBERS)); this.offer(); }
-  /** The newest thing to try stays here, also once it was tried. The list below it has everything from before, with a mark on what this browser has tried. */
-  private offer() {
-    const { news, list } = this, seen = kept.read<string[]>(SEEN) ?? [], tried = (id: string) => seen.includes(id) || answered(id), [first, ...rest] = NEW;
-    const press = (label: string, title: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', () => { b.blur(); act(); }); return b; };
-    const attempt = (id: string) => () => { this.open = false; this.seen(id); (CRAFT ? tryCraft : tryFresh)(id); };
-    const named = (f: { id: string; name: string }, before = '') => { const p = document.createElement('p'); p.textContent = `${before}${f.name}`; p.title = f.name; return p; };
-    news.hidden = !first; news.replaceChildren(); list.replaceChildren();
-    if (!first) { list.hidden = true; return; }
-    news.append(named(first, tried(first.id) ? '' : 'New: '), press('Try it', `Try “${first.name}”`, attempt(first.id)));
-    if (rest.length) {
-      const left = rest.filter(f => !f.old && !tried(f.id)).length, more = press('', this.open ? 'Close the list' : `Show earlier things to try${left ? `, ${left} of them new to you` : ''}`, () => { this.open = !this.open; this.offer(); });
-      more.className = 'more'; more.setAttribute('aria-expanded', String(this.open)); more.append(...(left ? [`${left}`] : []), document.createElement('i')); news.append(more);
-    }
-    list.hidden = !this.open || !rest.length;
-    for (const f of rest) { const row = document.createElement('div'); row.className = f.old || tried(f.id) ? 'line tried' : 'line'; row.append(named(f), press('Try it', `Try “${f.name}”`, attempt(f.id))); list.append(row); }
+  private press(label: string, title: string, act: () => void, name = '') { const b = make('button', name, label); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', () => { b.blur(); act(); }); return b; }
+  private begin(f: ToTry) { this.open = false; this.after = ''; this.now = f; attempt(f); this.show(); }
+  private tries(f: ToTry) { return this.press('Try it', `Try “${f.name}”`, () => this.begin(f)); }
+  private answers(f: ToTry) {
+    return [
+      this.press(GOOD, `“${f.name}” feels good`, () => { if (this.busy) return; this.busy = true; void this.around.answer(asTest(f), GOOD).then(arrived => { this.busy = false; if (arrived) this.answered(asTest(f), GOOD); }); }),
+      this.press(NOT_YET, `Say what is missing in “${f.name}”`, () => this.around.work(asTest(f))),
+      // For what was answered elsewhere, or needs no answer. Nothing is sent, and it only comes back when its round goes up.
+      this.press(ALREADY, `Don’t ask about “${f.name}” any more`, () => this.answered(asTest(f), ALREADY), 'plain'),
+    ];
+  }
+  /** It arrived, so the next one comes. */
+  answered(test: OpenTest, said: string) {
+    const f = LIST.find(l => l.id === test.id);
+    if (!f) return;
+    keepSaid(f, said);
+    this.after = f.name; this.now = waiting()[0] ?? f; this.show(); this.shine();
+  }
+
+  private show() {
+    const { news, list, asks } = this, left = waiting(), now = this.now ??= left[0] ?? LIST[0] ?? null;
+    news.hidden = !now; list.hidden = !this.open;
+    if (!now) return;
+    const state = stateOf(now), name = make('p', '', now.name), more = this.press(left.length ? `${left.length} left` : 'All done', this.open ? 'Close the list' : `Show everything to try. ${left.length} still wait for your feedback`, () => { this.open = !this.open; this.show(); }, 'more');
+    name.title = [now.name, now.line].filter(Boolean).join(': '); more.setAttribute('aria-expanded', String(this.open)); more.append(make('i'));
+    news.replaceChildren(name, this.tries(now), more);
+    asks.hidden = !(this.after || state === 'tried');
+    if (this.after) asks.replaceChildren(make('p', '', left.length ? `Next: ${now.name}` : 'That was the last one.'), ...(left.length ? [this.tries(now)] : []), this.press('×', 'Later', () => { this.after = ''; this.show(); }, 'later'));
+    else asks.replaceChildren(make('p', '', `${now.name}: how does it feel?`), ...this.answers(now));
+    if (this.open) this.fill(left);
+  }
+  private fill(left: readonly ToTry[]) {
+    const { list } = this, far = list.scrollTop, done = LIST.filter(f => !left.includes(f)), head = make('div', 'head');
+    head.append(make('strong', '', left.length ? `${left.length} left to give feedback on` : 'You gave feedback on everything'), ...(this.version ? [this.press('Load the latest', 'Load the newest version', () => void this.load(), 'latest')] : [make('small', '', 'This is the latest')]));
+    const fold = this.press(`Feedback given (${done.length})`, this.done ? 'Fold what is done' : 'Show what is done', () => { this.done = !this.done; this.show(); }, 'fold more');
+    fold.setAttribute('aria-expanded', String(this.done)); fold.append(make('i'));
+    list.replaceChildren(head, ...left.map(f => this.row(f)), ...(done.length ? [fold] : []), ...(this.done ? done.map(f => this.row(f)) : []));
+    list.scrollTop = far;
+  }
+  private row(f: ToTry) {
+    const state = stateOf(f), row = make('article', state), what = make('div'), buttons = make('div', 'buttons'), said = saidOf(f);
+    const facts = [state === 'done' ? (said === ALREADY ? said : said ? `“${said}”` : 'Feedback given') : STATES[state], f.by && `by ${f.by}`, f.tests && TESTS[f.tests]].filter(Boolean).join(' · ');
+    what.append(make('strong', '', f.name), make('small', 'state', facts));
+    if (state === 'changed' && said) what.append(make('small', '', `You said: “${said}”`));
+    if (f.line && state !== 'done') what.append(make('small', '', f.line.replaceAll('PRESS', matchMedia('(pointer: coarse)').matches ? 'Press the round off-hand button' : 'Right click')));
+    if (f.better) what.append(make('small', 'better', `Better since: ${f.better}`));
+    buttons.append(...(f.sets ? [this.tries(f)] : []), ...(state === 'tried' || (!f.sets && state !== 'done') ? this.answers(f) : []));
+    row.append(what, buttons);
+    return row;
   }
 
   private tick() {
-    const now = performance.now(), { fight } = this.around;
-    // Swinging, or being hit.
-    if (fight.swings.has(this.around.you()) || fight.health < this.health) this.busy = now;
-    this.health = fight.health;
-    if (this.says && !document.hidden && (this.says -= TICK_MS) <= 0) { this.says = 0; if (!this.version) this.line.hidden = true; }
+    const now = performance.now();
+    if (this.says && !document.hidden && (this.says -= TICK_MS) <= 0) { this.says = 0; if (this.button.hidden) this.line.hidden = true; }
+    if (document.hidden) return;
     if (now - this.asked > ASKS_MS) { this.asked = now; void this.ask(); }
-    if (!this.version || this.loading || !this.itself || !this.around.free()) return;
-    // Everyone gets to read what is new first. Several versions in a row don't load one after the other.
-    if (document.hidden || (now - this.since > READS_MS && now - this.busy > CALM_MS)) if (Date.now() - (Number(sessionStorage.getItem(LAST)) || 0) > BETWEEN_MS) void this.load(true);
+    if (sidesOn() && now - this.askedTests > TESTS_MS) { this.askedTests = now; void this.askTests(); }
+  }
+  /** Without the family code there is no answer, and nothing is missed but what was said elsewhere. */
+  private async askTests() {
+    try { const answer = await fetch(TESTS_PATH, { cache: 'no-store' }); if (answer.ok) { saidElsewhere(await answer.json() as OpenTest[], this.around.name()); if (this.now && stateOf(this.now) === 'done' && !openEntry()) this.now = null; this.show(); } } catch { /* the next time */ }
   }
   private async ask() {
-    if (!setupNow()) return;
+    if (!setupNow() && sidesOn()) return;
     try {
       const version = await (await fetch('/version.json', { cache: 'no-store' })).json() as Version;
-      if (!(version.made > __MADE__) || version.build === __BUILD__ || version.build === this.version?.build) return;
-      if (!this.version) this.since = performance.now();
-      this.version = version;
-      const known = new Set(NEW.map(f => f.id)), fresh = ((CRAFT ? version.craft : version.fresh) ?? []).filter(f => !known.has(f.id)).map(f => f.name), what = [...this.around.answers(version.made).map(t => `your comment “${t}”`), ...fresh];
-      this.text.textContent = what.length ? `Ready: ${what.slice(0, 2).join(', ')}${what.length > 2 ? ` and ${what.length - 2} more` : ''}` : `New version: ${version.pull?.title ?? 'small changes'}`;
-      this.text.title = this.text.textContent;
-      this.line.hidden = this.button.hidden = this.label.hidden = false; this.shine();
+      if (!(version.made > __MADE__) || version.build === __BUILD__ || version.build === this.version?.build || this.loading) return;
+      this.version = version; if (this.open) this.show();
+      const known = new Set(__MERGED__.map(m => m.n)), merged = (version.merged ?? []).filter(m => !known.has(m.n) && (!sidesOn() || showsHere(m)));
+      const fresh = sidesOn() ? ((CRAFT ? version.craft : version.fresh) ?? []).filter(f => !LIST.some(l => l.id === f.id && l.round >= (f.round ?? 0))) : [];
+      const what = [...this.around.answers(version.made).map(t => `your comment “${t}”`), ...fresh.map(f => f.name), ...merged.filter(m => !m.brings.some(id => fresh.some(f => f.id === id))).map(m => m.title)];
+      // Something that can't be noticed here only waits in the list. Without a history nobody can tell.
+      if (!what.length && version.merged?.length) return;
+      this.text.textContent = what.length ? `Ready: ${what.slice(0, NAMES).join(', ')}${what.length > NAMES ? ` and ${what.length - NAMES} more` : ''}` : `Ready: ${version.pull?.title ?? 'small changes'}`;
+      this.text.title = what.join('\n');
+      this.says = 0; this.line.hidden = this.button.hidden = false; this.shine();
     } catch { /* the next time */ }
   }
   /** The new page is fetched first, so that the old one never comes back. */
-  private async load(alone = false) {
-    if (this.loading || !this.version) return;
-    this.loading = true; this.button.textContent = 'Loading…';
+  private async load() {
+    if (this.loading) return;
+    this.loading = true; this.button.textContent = 'Loading…'; this.line.hidden = this.button.hidden = false;
     let there = false;
-    for (let tries = 0; tries < 5 && !there; tries++) { if (tries) await new Promise(done => setTimeout(done, 1500)); there = await fetchPage(this.version.build); }
-    // Somebody may have begun to play or write meanwhile.
-    if (there && !(alone && !document.hidden && (performance.now() - this.busy < CALM_MS || !this.around.free()))) {
-      sessionStorage.setItem(LAST, `${Date.now()}`);
-      sessionStorage.setItem(CAME, this.text.textContent!.replace(/^Ready: /, 'It has: '));
-      this.go = true;
-      if (document.hidden) this.leave(() => location.reload());
-      return;
+    // The newest one there is by now, which may be newer than what the line says.
+    for (let tries = 0; tries < 5 && !there; tries++) {
+      if (tries) await new Promise(done => setTimeout(done, 1500));
+      try { there = await fetchPage((await (await fetch('/version.json', { cache: 'no-store' })).json() as Version).build); } catch { /* tried again */ }
     }
-    this.loading = false; this.button.textContent = there ? 'Load it' : 'Not there yet. Try again';
+    if (there) { sessionStorage.setItem(CAME, this.text.textContent!.replace(/^Ready: /, 'It has: ')); this.go = true; if (document.hidden) this.leave(() => location.reload()); return; }
+    this.loading = false; this.button.textContent = 'Not there yet. Try again';
   }
   private leave(reload: () => void) {
     const link = setupNow()?.link;
