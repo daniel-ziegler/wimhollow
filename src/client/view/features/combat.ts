@@ -571,7 +571,7 @@ function grounded(stance: Stance, blade: Blade, high: number, hop: number): Blad
 }
 
 /** How much further a weapon reaches than its blade and an arm. What the Silver Wand sends out goes on by itself. Its marks grow with that, so that they show what it hits. */
-const grownOf = (weapon: WeaponName) => (weapon === 'cloud_staff' ? 1 : WEAPONS[weapon].reach / (tipOf(weapon) + 0.3));
+export const grownOf = (weapon: WeaponName) => (weapon === 'cloud_staff' ? 1 : WEAPONS[weapon].reach / (tipOf(weapon) + 0.3));
 /** How long the end of a swing is held once it is over, in milliseconds. */
 const lingers = (weapon: WeaponName, move: number) => { const cut = waysOf(weapon)?.[move]; return cut ? cut.holds * 1.5 + 80 : 0; };
 /** How much of a turn the trail of the spin is long. */
@@ -752,7 +752,7 @@ class CombatScene implements Scene {
     const { fight, game } = this, elements = elementsOf(game);
     for (const [id, held] of this.held) if (!game.people.has(id)) { this.group.remove(held.streak.mesh, held.slash.mesh); held.slash.mesh.geometry.dispose(); this.held.delete(id); }
     for (const person of game.people.values()) {
-      const { shown } = person, swing = fight.swings.get(person.id), down = fight.down.has(person.id), busy = !down && swing !== undefined && fight.busy(person.id, now), weapon = fight.weaponOf(person.id), sword = weapon !== 'fists', element = kinOf(weapon) === 'thorn_sword' ? elements.edges.get(person.id) : undefined;
+      const { shown } = person, swing = fight.swings.get(person.id), down = fight.down.has(person.id), busy = !down && swing !== undefined && fight.busy(person.id, now), weapon = fight.weaponOf(person.id), sword = weapon !== 'fists', edge = elements.edges.get(person.id), element = edge === 'fire' || kinOf(weapon) === 'thorn_sword' ? edge : undefined;
       let hop = 0;
       person.holds = weapon === 'fists' ? null : weapon; person.ethereal = elements.ethereal.has(person.id);
       let held = this.held.get(person.id);

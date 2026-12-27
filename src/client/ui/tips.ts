@@ -102,7 +102,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   leather_boots: { does: ['A dash.'] },
   clover_boots: { does: ['A dash.', `Rare finds in rocks and trees are ${ROCK_FINDS.rare.lucky} times as likely.`] },
   // Pendants. What they do to other pieces stands here, and never on those pieces.
-  fire_pendant: { does: ['Throws a ball of fire.', `An attached main hand Burns enemies for ${percent(FIRE.part)} more damage. The last hit of its Combo deals ${FIRE.third} more and sends fire along the ground.`, hurts()] },
+  fire_pendant: { does: ['Throws a ball of fire.', `An attached main hand Burns enemies for ${percent(FIRE.part)} more damage. The last hit of its Combo deals ${FIRE.third} more.`, hurts()] },
   lightning_pendant: { does: ['Throws lightning that jumps on to more enemies.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its Combo deals ${LIGHTNING.bolt} more and Stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
   life_pendant: { does: ['Heals the friend you point at, or whoever in range has the least health left. That may be you.', `An attached main hand has Life Steal: ${percent(LIFE.steal.part)} of its damage.`, `Attached boots deal ${TRAIL.damage} damage.`] },
   // Connectors
