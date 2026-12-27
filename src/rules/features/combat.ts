@@ -74,15 +74,15 @@ export const WEAPONS = {
     { time: 510, contact: 240, damage: 12, stagger: 9, push: 2.4, pull: 0.3, charges: true },
     { time: 960, contact: 440, damage: 20, stagger: 22, push: 4.5, pull: 0.4, reach: 2.3, arc: Math.PI, charges: true },
   ], special: { time: 900, contact: 415, damage: 22, stagger: 24, push: 0, pull: 0, reach: 2.2, arc: 0.45, charges: true } },
-  /** It heals, see healing.ts. The numbers here are for one whole beam of three pulses. */
-  bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, moves: [{ time: 1800, contact: 450, damage: 2, stagger: 1, push: 0, pull: 0, charges: true }] },
+  /** Its beam is in healing.ts, with the damage of each pulse. The damage here is for the whole beam. */
+  bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, moves: [{ time: 1800, contact: 450, damage: 22, stagger: 1, push: 0, pull: 0, charges: true }] },
   harvest_sickle: { reach: 1.54, arc: 1.75, most: 8, hearts: 0, from: 4.2, moves: [
     // A slash, two quick ones, and a short breath before two turns, which both hit all around.
-    { time: 260, contact: 140, damage: 4, stagger: 4, push: 1.4, pull: 0.12 },
-    { time: 215, contact: 105, damage: 3, stagger: 3, push: 0.8, pull: 0.1 },
-    { time: 285, contact: 108, damage: 3, stagger: 3, push: 1.2, pull: 0.12 },
-    { time: 385, contact: 290, damage: 5, stagger: 6, push: 0.6, pull: 0.2, reach: 1.8, arc: Math.PI, charges: true },
-    { time: 520, contact: 115, damage: 7, stagger: 10, push: 3, pull: 0.25, reach: 1.9, arc: Math.PI, charges: true },
+    { time: 260, contact: 140, damage: 5, stagger: 4, push: 1.4, pull: 0.12 },
+    { time: 215, contact: 105, damage: 4, stagger: 3, push: 0.8, pull: 0.1 },
+    { time: 285, contact: 108, damage: 4, stagger: 3, push: 1.2, pull: 0.12 },
+    { time: 385, contact: 290, damage: 6, stagger: 6, push: 0.6, pull: 0.2, reach: 1.8, arc: Math.PI, charges: true },
+    { time: 520, contact: 115, damage: 8, stagger: 10, push: 3, pull: 0.25, reach: 1.9, arc: Math.PI, charges: true },
   ] },
   /** See bow.ts, which looses the arrows. The numbers here are for each arrow, and the last move has three. */
   willow_bow: { reach: 8.8, arc: 0, most: 1, hearts: 0, from: 0, moves: [
@@ -122,10 +122,10 @@ export const WEAPONS = {
     { time: 430, contact: 120, damage: 8, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 1040, contact: 600, damage: 23, stagger: 16, push: 0, pull: 0, reach: 12.4, charges: true },
   ] },
-  /** It heals friends and hurts enemies, see cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
+  /** See cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
   cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 520, contact: 190, damage: 8, stagger: 5, push: 0, pull: 0, charges: true },
-    { time: 1120, contact: 560, damage: 15, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
+    { time: 520, contact: 190, damage: 10, stagger: 5, push: 0, pull: 0, charges: true },
+    { time: 1120, contact: 560, damage: 20, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
   ] },
   /** It takes both hands. Two quick stabs, a longer one, and a bigger one. You walk almost as fast as ever. The special is up to three stabs in a dash, and spear.ts says how many. */
   edelweiss_spear: { reach: 2.75, arc: 1.7, most: 8, hearts: 0, from: 6.8, line: 0.4, tip: { from: 0.6, harder: 1.5 }, walks: 0.88, moves: [
@@ -143,7 +143,8 @@ export const WEAPONS = {
     { time: 340, contact: 200, damage: 9, stagger: 7, push: 1.4, pull: 0.35, charges: true },
     { time: 300, contact: 225, damage: 11, stagger: 9, push: 1.2, pull: 0.18, arc: Math.PI, charges: true },
     { time: 290, contact: 190, damage: 13, stagger: 10, push: 1.4, pull: 0.18, arc: Math.PI, charges: true },
-    { time: 900, contact: 250, damage: 26, stagger: 24, push: 4.5, pull: 0.5, reach: 2.4, arc: Math.PI, charges: true },
+    { time: 340, contact: 250, damage: 10, stagger: 7, push: 0.8, pull: 0.4, reach: 2.4, arc: Math.PI, charges: true },
+    { time: 640, contact: 185, damage: 18, stagger: 20, push: 5, pull: 0.25, reach: 2.4, arc: Math.PI, charges: true },
   ], special: { time: 520, contact: 95, damage: 30, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
 /** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */

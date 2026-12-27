@@ -17,7 +17,7 @@ void main() { float e = abs(vUv.y), w = fwidth(vUv.y), a = 1. - smoothstep(1. - 
 const BRUSH = /* glsl */`${COMMON}
 void main() { float x = vUv.x, y = vUv.y, age = vHow.x, seed = vHow.w;
   float streak = noise(vec2(x*.8 + seed*9., y*7. + seed*31.)), fine = noise(vec2(x*2.2 - seed*5., y*19. + seed*13.)), n = streak*.65 + fine*.35;
-  float d = 1.28 - y*.95 - age*1.15 - (1. - n)*(.55 + .55*age) - (1. - vHow.z)*.9, edge = y - (.02 + .2*age*(noise(vec2(x*1.6, seed*7.)) - .15));
+  float d = 1.28 - y*.95 - age*1.15 - (1. - n)*(.4 + .6*age) - (1. - vHow.z)*.9, edge = y - (.02 + .07*age*noise(vec2(x*.5, seed*7.)));
   d = min(d, edge*6.); float w = fwidth(d) + .001; if (d <= 0.) discard;
   float bright = smoothstep(.2 - w, .2 + w, min(d, edge*3.4 + .12)); o = vec4(lit(bright), smoothstep(0., w*1.5, d)*mix(.62, 1., bright)*vHow.y); }`;
 /** Bent grass shows its light side. It only makes the ground lighter, so grass, path and night stay what they are. y goes across the band, 0 at its front. */

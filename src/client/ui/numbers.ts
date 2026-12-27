@@ -5,7 +5,7 @@ import { LENT } from '../../rules/features/buckle';
 import type { Element, SlotBuild } from '../../rules/features/build';
 import { isWeapon, WEAPONS } from '../../rules/features/combat';
 import { FIRE, grows, LIFE, LIGHTNING, STRENGTH, THROW, TWICE } from '../../rules/features/elements';
-import { BALM, SICKLE, staffOf } from '../../rules/features/healing';
+import { BALM, mendsWith, SICKLE, staffOf } from '../../rules/features/healing';
 import { KNIVES } from '../../rules/features/offhands';
 import { GUARD } from '../../rules/features/shield';
 import { itemInfo, type ItemId } from '../../rules/items';
@@ -60,7 +60,7 @@ export function numbersOf(piece: SlotBuild): Numbers {
   const all = { bigger, ...(mends && { balm: BALM.heals }) }, dash = { wait: wait / quicker, charges: (itemInfo(item).dash?.charges ?? 0) + (twice ? 1 : 0) };
   if (isWeapon(item)) {
     const staff = staffOf(item), { moves } = WEAPONS[item], hits = (staff ? staff.pulses.map(p => p.damage) : moves.map(m => m.damage)).map(n => tenth(n * power)), end = hits.length - 1, stolen = element === 'life' && !staff ? steals(hits.map((n, i) => n * arrowsIn(item, i)), moves.map(m => m.time / quicker), efficacy) : [];
-    const heals = hits.map((_, i) => tenth((staff ? staff.pulses[i]!.heals * power : item === 'harvest_sickle' && i === end ? SICKLE.heals * power : 0) + (stolen[i] ?? 0) + (staff && element === 'life' && i === end ? grown : 0)));
+    const mends = mendsWith(piece), heals = hits.map((_, i) => tenth((mends && staff ? staff.pulses[i]!.heals * power : mends && item === 'harvest_sickle' && i === end ? SICKLE.heals * power : 0) + (stolen[i] ?? 0) + (staff && element === 'life' && i === end ? grown : 0)));
     return {
       ...all, time: moves.reduce((sum, m) => sum + m.time, 0) / quicker,
       deals: hits.map((n, i) => tenth((n + (element === 'fire' ? burns(n) : 0)) * arrowsIn(item, i) + (element && element !== 'life' && i === end ? tenth(LAST[element] * efficacy) : 0))),
@@ -81,10 +81,8 @@ export function numbersOf(piece: SlotBuild): Numbers {
   return all;
 }
 
-/** What a Wooden Staff's last pulse does to the enemies around the friend it heals. */
-export const aroundFriend = ({ element, stronger }: SlotBuild) => (element === 'fire' ? burns(STRENGTH * stronger) : element === 'lightning' ? jumps(STRENGTH * stronger) : 0);
 /** The small move that this piece lends through a Buckle. */
 export function lentBy(piece: SlotBuild): Numbers {
-  const power = powerOf(piece), hit = LENT.hits[piece.item], heals = LENT.heals[piece.item] ?? 0;
+  const power = powerOf(piece), hit = LENT.hits[piece.item], heals = (mendsWith(piece) && LENT.heals[piece.item]) || 0;
   return { bigger: piece.bigger, ...(hit && withElement(tenth(hit.damage * power), piece.element)), ...(heals && { heals: [tenth(heals * power)] }), ...(hit && piece.element === 'life' && { grows: grows(piece.efficacy) }) };
 }

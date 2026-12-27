@@ -14,12 +14,14 @@ import { shapedArt } from '../shaped-art';
 import { stripAt } from '../sideways';
 import { pageWears } from '../quick-gear';
 import { statsWith } from '../stats';
+import { TRY } from '../../address';
+import { kept } from '../pane';
 import { aboutOf, INSTEAD, kindLine, tipText } from '../tip';
 import { wheelTurns } from '../wheel';
 import { underlined } from '../words';
 import { hearSewn } from '../../sewing';
 import './patchwork.css';
-import { appears, auras, back, GROUND, halo, keyOf as stitchKey, LINE, linen, MOTES, seam, veil, type Helps } from './patchwork-cloth';
+import { appears, auras, back, GROUND, halo, keyOf as stitchKey, LINE, linen, MOTES, seam, SPACE_LOOKS, veil, type Helps, type SpaceLook } from './patchwork-cloth';
 import type { StartScreen } from './screen';
 
 /** One square of the board in its drawing. */
@@ -36,6 +38,9 @@ const ELEMENT_COLORS = { fire: '#ff8a3c', lightning: '#ffd84a', life: '#93dc78' 
 /** What is in hand: a piece, one of the pockets, a new pocket, or the first two. from: its place in the board's list, or -1 if it isn't on the board. */
 type Held = { what: 'piece'; item: ItemId; from: number; over: boolean } | { what: 'space'; from: number } | { what: 'patch' };
 interface Try { board: Board; /** The squares it would cover. */ cells: Cell[]; ok: boolean; placed: Placed | null }
+
+/** How the unused spaces look, and whether this page has the others to try. */
+const SPACES: SpaceLook = 'pockets', LOOKS_TRY = TRY.includes('show=feel'), LOOK_KEPT = 'patchwork-spaces';
 
 /** The page itself, for the bag. Null where there is no gear. */
 export interface BoardPage { readonly element: HTMLElement; /** Pockets that wait for a place. */ waiting(): number; show(open: boolean): void; /** You just got your needle: the first time you see the board, it is sewn on. */ begin(): void; key(code: string, again?: boolean): boolean; /** Takes a patch that is being dragged out of the bag, if it can still go on. */ lift(item: ItemId, e: PointerEvent): boolean; /** Called when that number changes. */ heard: () => void }
@@ -296,6 +301,13 @@ export const patchwork: StartScreen = app => {
       svg.querySelector(`[data-piece="${board.pieces.indexOf(p)}"]`)?.animate([{ opacity: 0 }, { opacity: 1 }], 800);
     }
   }
+  /** How the spaces look. On the page for trying things, people can switch. */
+  let look = LOOKS_TRY ? kept.read<SpaceLook>(LOOK_KEPT) ?? SPACES : SPACES;
+  if (!(look in SPACE_LOOKS)) look = SPACES;
+  sum.addEventListener('click', e => {
+    const to = (e.target as Element).closest<HTMLElement>('[data-look]')?.dataset.look as SpaceLook | undefined;
+    if (to) { look = to; kept.write(LOOK_KEPT, to); draw(); }
+  });
   let drawnTray = '', drawnCloths = '', drawnLights = '', drawnSum = '', waited = 0;
   function draw() {
     hearSewn(game, board.pieces.some(p => isPatch(p.item)));
@@ -308,7 +320,7 @@ export const patchwork: StartScreen = app => {
     const grid = !h ? '' : Array.from({ length: FIELD * FIELD }, (_, i) => `<circle cx="${(i % FIELD + 0.5) * Q}" cy="${(Math.floor(i / FIELD) + 0.5) * Q}" r="2.6" fill="#a7a2e6"/>`).join('');
     // Mint on the dark cloth, and a deeper green on the light one.
     const light_ = pocketsIn(shown), lit = [...good].map(k => { const on = light_.has(k), glow = on ? '#2fa58f' : '#bff5ea'; return `<rect x="${k % FIELD * Q + 6}" y="${Math.floor(k / FIELD) * Q + 6}" width="${Q - 12}" height="${Q - 12}" rx="12" fill="${glow}" fill-opacity="${on ? 0.16 : 0.34}" stroke="${glow}" stroke-opacity="${on ? 0.8 : 0.34}" stroke-width="3"/>`; }).join('');
-    const spaces = `<g class="linen">${linen([...coveredBy(PATCH, shown.patch), ...shown.spaces], !!h && !(h.what === 'piece' && pieceOf(h.item)!.free))}</g>`;
+    const spaces = `<g class="linen">${linen([...coveredBy(PATCH, shown.patch), ...shown.spaces], look, !!h && !(h.what === 'piece' && pieceOf(h.item)!.free))}</g>`;
     const pips = (id: number) => { const core = Object.values(does_.cores).find(c => c.placed === id); if (!core) return ''; const cells = cellsOf(shown.pieces[id]!), [x, y] = cells.reduce((a, c) => (c[1] > a[1] || (c[1] === a[1] && c[0] > a[0]) ? c : a)); return Array.from({ length: core.links }, (_, i) => button((x + 1) * Q - 14 - i * 12, (y + 1) * Q - 13, i >= core.links - core.used)).join(''); };
     /** What a patch helps, for the color of its thread. */
     const helps = (p: Placed, id: number): Helps => { const to = does_.arrows.find(a => a.from === id && !a.back && a.state === 'on' && a.to !== null)?.to; return to != null ? wornIn(shown.pieces[to]!.item) : pieceOf(p.item)!.health || (pieceOf(p.item)!.sewn && !pieceOf(p.item)!.arrows.length) || pieceOf(p.item)!.guards ? 'you' : null; };
@@ -343,7 +355,7 @@ export const patchwork: StartScreen = app => {
     const show = (what: string, on: boolean) => { does.querySelector<HTMLElement>(`[data-does="${what}"]`)!.hidden = !on; };
     show('turn', !!h && (h.what === 'patch' || (h.what === 'piece' && h.from >= 0))); show('over', h?.what === 'piece' && !!pieceOf(h.item)!.over); show('off', h?.what === 'piece' && h.from >= 0);
 
-    const cards = `${after.slots.map(({ slot, item, facts }) => { const core = does_.cores[slot]; return `<section><i style="background:${FRAMES[slot]}">${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core ? `<small>${core.used} of ${core.links} attached</small>` : ''}</h3><p><span>${abilityOf(item)}</span>${facts.map(f => {
+    const cards = `${LOOKS_TRY ? `<section class="space-looks"><div><h3>Unused spaces</h3><p>${(Object.keys(SPACE_LOOKS) as SpaceLook[]).map(id => `<button type="button" data-look="${id}" aria-pressed="${id === look}">${SPACE_LOOKS[id]}</button>`).join('')}</p></div></section>` : ''}${after.slots.map(({ slot, item, facts }) => { const core = does_.cores[slot]; return `<section><i style="background:${FRAMES[slot]}">${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core ? `<small>${core.used} of ${core.links} attached</small>` : ''}</h3><p><span>${abilityOf(item)}</span>${facts.map(f => {
       const was = before.slots.find(s => s.slot === slot && s.item === item)?.facts.find(b => b.sort === f.sort), moves = preview?.ok && was?.value !== f.value;
       return `<span class="${f.changed ? f.worse ? 'less' : 'more' : ''} ${moves ? 'moves' : ''}"><b>${f.value}</b> ${underlined(f.word)}</span>`;
     }).join('')}</p>${core?.added.some(a => !a.sets) ? `<ul>${all.filter(a => a.to === core.placed && a.tone !== 'sets').map(a => `<li class="${a.tone}" data-from="${a.from}" data-to="${a.to}"><i>${picture(a.patch, false, true)}</i><span><b>${underlined(nameOn(a))}:</b> ${underlined(a.bare)}</span></li>`).join('')}</ul>` : ''}</div></section>`; }).join('')}${after.whole.length ? `<section class="whole"><div><h3>You</h3><p>${after.whole.map(f => `<span class="more ${preview?.ok && before.whole.find(b => b.sort === f.sort)?.value !== f.value ? 'moves' : ''}"><b>${f.value}</b> ${f.word}</span>`).join('')}</p></div></section>` : ''}${ARROW_KEY}${stitchKey()}`;
@@ -352,7 +364,7 @@ export const patchwork: StartScreen = app => {
     light();
 
     const chosenItem = h?.what === 'piece' && h.from < 0 ? h.item : null, newPocket = h?.what === 'space' && h.from < 0;
-    const buttons = `${fresh ? `<button type="button" class="new ${newPocket ? 'on' : ''}" data-new aria-label="New pocket"><svg viewBox="-36 -36 136 136" aria-hidden="true">${linen([[0, 0]])}</svg><span>New pocket</span>${fresh > 1 ? `<b class="count">${fresh}</b>` : ''}</button>` : ''}${owned().map(({ item, n, on, left }) => {
+    const buttons = `${fresh ? `<button type="button" class="new ${newPocket ? 'on' : ''}" data-new aria-label="New pocket"><svg viewBox="-36 -36 136 136" aria-hidden="true">${linen([[0, 0]], look)}</svg><span>New pocket</span>${fresh > 1 ? `<b class="count">${fresh}</b>` : ''}</button>` : ''}${owned().map(({ item, n, on, left }) => {
       const { name } = ITEMS[item], free = `${n - on} of ${n} free`, note = `${free}.${on ? ` ${n === 1 ? 'It is' : on === n ? 'All are' : on === 1 ? '1 is' : `${on} are`} on your patchwork.` : ''}${left > 0 || on === n ? '' : ` Only ${mostOf(item) === 1 ? 'one' : mostOf(item)} of these can be on it.`}`, inside = `${alone(item, turns.get(item), overs.has(item))}<span>${name}</span><b class="count">${n - on}/${n}</b>`;
       return left > 0 ? `<button type="button" class="${chosenItem === item ? 'on' : ''}" data-spare="${item}" aria-label="${name}, ${free}" ${touch ? '' : `data-tip="${item}" data-note="${note}"`}>${inside}</button>`
         : `<button type="button" class="used" data-used="${item}" aria-disabled="true" aria-label="${name}, ${free}" data-tip="${item}" data-note="${note}">${inside}</button>`;
@@ -496,7 +508,7 @@ export const patchwork: StartScreen = app => {
       // While something is dragged, no card gets smaller, so that those below it stay where they are.
       tallest = [...sum.querySelectorAll<HTMLElement>('section')].map(s => s.offsetHeight);
       const size = svg.getBoundingClientRect().width / (FIELD * Q + 12) * Q;
-      ghost.innerHTML = held!.what === 'piece' ? alone(held!.item, turn, held!.over) : `<svg viewBox="-36 -36 136 136">${linen([[0, 0]])}</svg>`;
+      ghost.innerHTML = held!.what === 'piece' ? alone(held!.item, turn, held!.over) : `<svg viewBox="-36 -36 136 136">${linen([[0, 0]], look)}</svg>`;
       ghost.style.setProperty('--wide', `${size * 2}px`);
       document.body.classList.add('dragging');
     }

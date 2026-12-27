@@ -123,7 +123,7 @@ describe('the shield', () => {
 
 describe("the Wooden Staff's beam", () => {
   it('stops and begins again at once, but never shortens the swing of another weapon', () => {
-    const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff', 'acorn_shield'), bo = m.join('Bo', X + 3, Z), cy = m.join('Cy', X - 3, Z), swings = () => m.news('combat').filter(n => n.swing === ada.id).length;
+    const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff', 'acorn_shield', 'needle', 'life_pendant'), bo = m.join('Bo', X + 3, Z), cy = m.join('Cy', X - 3, Z), swings = () => m.news('combat').filter(n => n.swing === ada.id).length;
     m.run(200);
     m.punch(ada, 0, bo); m.run(300); m.punch(ada, 0, bo); expect(swings()).toBe(1);
     m.ask(ada, 'healing', { stop: true }); m.punch(ada, 0, bo); expect(swings()).toBe(2);
@@ -138,6 +138,17 @@ describe("the Wooden Staff's beam", () => {
     m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(cy.id);
     m.run(100); m.adventure.take(ada, { bloom_staff: 1 }); m.adventure.give(ada, { greatsword: 1 }); m.run(1900);
     const before = swings(); m.punch(ada, 0); m.ask(ada, 'healing', { stop: true }); m.punch(ada, 0); expect(swings()).toBe(before + 1);
+  });
+});
+
+describe('healing', () => {
+  it('needs a Life Pendant on the staff', () => {
+    for (const pendant of [null, 'fire_pendant', 'life_pendant'] as const) for (const staff of ['bloom_staff', 'cloud_staff'] as const) {
+      const m = meadow(), ada = m.join('Ada', X, Z, staff, 'needle', ...(pendant ? [pendant] : [])), bo = m.join('Bo', X + 3, Z);
+      (healthOf(m.adventure, bo) as { health: number }).health = 5; m.run(200);
+      m.punch(ada, 0, bo); m.run(1700);
+      expect(m.news('healing').some(n => n.heal === ada.id && n.to === bo.id), `${staff} with ${pendant}`).toBe(pendant === 'life_pendant');
+    }
   });
 });
 
