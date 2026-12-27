@@ -53,6 +53,8 @@ Read this before you change items, recipes, the bag or bar, equipment, placing, 
 - A chest saves only a count for each item, so it has no slots and never gets full. Every move is one `ask` to `rules/features/storage.ts`, which has the last word, so two people at one chest can't copy anything. Nothing with `own` goes in, because people would get it anew.
 - Wim warns each person once (`warn` there), when they first put something in. It is one vague line, and nothing on or over the chest speaks of raiders or how close a raid is, because Daniel wants people to find that out. `/?test=chest` has all of it to try.
 
+**Raids are paused** for now, because Becca wants dangerous nights instead. `RAIDS` in `rules/features/waves.ts` brings them back, with Wim's warning. Pages made for trying one still have it.
+
 **How long walls hold in a raid:** `STUFF` in `rules/features/waves-paths.ts` says how many hits each thing takes. A wall and a shut door take 20, which keeps the first wave off a walled-in chest for about 45 seconds. Keep the two alike, because raiders go for whatever is in their way. Damage is forgotten after each wave.
 
 **Keys that do similar things are the same everywhere**, because Daniel asked for it: Escape closes or cancels, Q puts away (it leaves building, puts a seed or workbench in hand back into the bag, and held beside a planted one it takes that up), R changes the piece in your hand (the next one while building, turned on the patchwork), E uses. Look for one of these before you take a new key.
