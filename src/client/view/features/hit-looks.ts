@@ -14,10 +14,10 @@ export type HitLook = 'star' | 'cut' | 'pop' | 'petals' | 'body';
 export interface HitNumbers { size: number; last: number; finish: number; heavy: number; pieces: number; sparks: number; squeeze: number; white: number; crowd: number }
 export const HIT_LOOKS: Record<HitLook, HitNumbers> = {
   star: { size: 1, last: 180, finish: 1, heavy: 0.6, pieces: 0, sparks: 0, squeeze: 0, white: 0, crowd: 0 },
-  cut: { size: 0.84, last: 210, finish: 1.3, heavy: 0.6, pieces: 5, sparks: 3, squeeze: 0.14, white: 0, crowd: 0.06 },
-  pop: { size: 0.74, last: 210, finish: 1.35, heavy: 0.6, pieces: 9, sparks: 0, squeeze: 0.18, white: 0, crowd: 0.08 },
-  petals: { size: 0.85, last: 340, finish: 1.3, heavy: 0.6, pieces: 7, sparks: 0, squeeze: 0.1, white: 0, crowd: 0.08 },
-  body: { size: 0.8, last: 170, finish: 1.3, heavy: 0.6, pieces: 3, sparks: 0, squeeze: 0.34, white: 90, crowd: 0.04 },
+  cut: { size: 0.84, last: 210, finish: 1.3, heavy: 0.4, pieces: 5, sparks: 3, squeeze: 0.14, white: 0, crowd: 0.06 },
+  pop: { size: 0.74, last: 210, finish: 1.35, heavy: 0.4, pieces: 9, sparks: 0, squeeze: 0.18, white: 0, crowd: 0.08 },
+  petals: { size: 0.85, last: 340, finish: 1.3, heavy: 0.4, pieces: 7, sparks: 0, squeeze: 0.1, white: 0, crowd: 0.08 },
+  body: { size: 0.8, last: 170, finish: 1.3, heavy: 0.4, pieces: 3, sparks: 0, squeeze: 0.34, white: 90, crowd: 0.04 },
 };
 export const HIT_NAMES: Record<HitLook, string> = { cut: 'Clean cut', pop: 'Comic pop', petals: 'Petal burst', body: 'Body blow', star: 'Star (today)' };
 /** The look that is drawn now. Only ?test=feel changes it. */
@@ -65,7 +65,7 @@ vec2 turned(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c*p.x +
 // A streak from a to b along x, thin at its tail and full near its head.
 void streak(vec2 p, float a, float b, float w) { float n = max(b - a, .001), u = clamp((p.x - a)/n, 0., 1.), f = w*pow(u, 1.1)*pow(1. - u, .75)*2.45, over = max(a - p.x, p.x - b); float d = over > 0. ? -length(vec2(over, p.y)) : f - abs(p.y); add(d, d/max(f, .004)*1.25); }
 void petal(vec2 p, float n, float w) { float u = clamp(p.x/n + .5, 0., 1.), f = w*sin(3.1416*pow(u, .8)), over = abs(p.x) - n*.5; float d = over > 0. ? -length(vec2(over, p.y)) : (f - abs(p.y))*.9; add(d, p.y > 0. ? .9 : .4); }
-void hoop(vec2 p, vec2 r, float w) { float k = length(p/r), d = w - abs(k - 1.)*min(r.x, r.y); add(d, d/max(w, .01)); }
+void hoop(vec2 p, vec2 r, float w) { float k = length(p/r), d = w - abs(k - 1.)*k/max(length(p/(r*r)), .01); add(d, d/max(w, .01)); }
 void glint(vec2 p, float r) { p = abs(p)/max(r, .001); float s = 1. - sqrt(p.x) - sqrt(p.y); add(s*r*.5, s*2.2); }
 void main() {
   vec2 p = vP; float look = floor(vHow.x/4. + .01), way = vHow.x - look*4., q = vHow.y, seed = vHow.z, n = vHow.w, go = out3(.3 + q/.4), left = 1. - ease((q - .3)/.7); D = -9.; H = 0.;
@@ -83,7 +83,7 @@ void main() {
     // It opens from behind, so that its shards seem to fly on.
     float hole = length(c - vec2(-.16*(1. - q), 0.)) - 1.25*ease((q - .28)/.72), wide = min(s.x, s.y); float d = min((R - r)*.62, q > .28 ? hole : 9.)*wide; add(d, min((R - r)/max(R, .01)*1.35, q > .28 ? .35 + hole*1.2 : 9.));
   } else if (look < 2.5) { // Petal burst
-    float far = way < .5 ? 2.3 : way < 1.5 ? 1.3 : 5.4, k = max(n, 1.);
+    float far = way < .5 ? 2.3 : way < 1.5 ? 1.8 : 5.4, k = max(n, 1.);
     for (float i = 0.; i < 12.; i++) { if (i >= n) break; float e = h1(i + seed*20.), a = (i + .5 - k*.5)/k*far + (e - .5)*.25, r = (.25 + (way < 2. ? 1.15 : .8)*out3(q*1.1)*(.45 + .75*h1(i*3. + seed*7.))); vec2 c = turned(p, a + (way > 2.5 ? q*1.6 : 0.)); c.x -= r; c = turned(c, (e - .5)*3.*q); float big = (.35 + .65*out3(q/.18))*(1. - ease((q - .45)/.55)); petal(c, .52*big, .15*big); }
     float f = 1. - ease(q/.42); if (f > .4) { if (way < .5) streak(p, -.75, .85, .17*f); else if (way < 1.5) streak(vec2(-p.x, p.y), -.9, .5, .13*f); else add(.36*f*(1.2 - .4*f) - length(p*vec2(1.25, 1.)), 1.); }
   } else { // Body blow
@@ -91,7 +91,7 @@ void main() {
     // Lines that shoot out on the far side.
     for (float i = 0.; i < 12.; i++) { if (i >= n) break; float at = i - (k - 1.)*.5, mid = 1. - .4*abs(at)/k; vec2 l = turned(p - vec2(0., at*(way < 2. ? .24 : .16)), at*fan); streak(l, mix(.35, 1.5*mid, ease((q - .15)/.85)), mix(.6, 1.65*mid, go), .085*(.4 + .6*left)); }
     // And a short bright edge where it went in, but only for a flat blow.
-    if (way > 1.5 && way < 2.5) { vec2 e = vec2(c.x + .3 - .9*c.y*c.y, c.y); float n1 = .62, over = abs(c.y) - n1; add(over > 0. ? -length(vec2(over, e.x)) : .13*left*(1. - c.y*c.y/n1/n1) - abs(e.x), 1.); } else glint(p, .95*left);
+    if (way > 1.5 && way < 2.5) { vec2 e = vec2(c.x + .3 - .9*c.y*c.y, c.y); float n1 = .62, over = abs(c.y) - n1; add(over > 0. ? -length(vec2(over, e.x)) : .13*left*(1. - c.y*c.y/n1/n1) - abs(e.x), 1.); } else if (way > 2.5) glint(p, .95*left);
   }
   float w = fwidth(vP.x) , ink = (1.5*w + .012)*(1. - ease((q - .7)/.3)), a = smoothstep(-ink - w, -ink, D); if (a <= 0. || q >= 1.) discard;
   vec3 c = H > .62 ? vBright : H > .3 ? vMid : vEdge; c = mix(uInk, c, smoothstep(-w*.5, w*.5, D)); o = linearToOutputTexel(vec4(c, a));
@@ -118,7 +118,7 @@ export class HitMarks {
   show(b: Blow, facing: THREE.Quaternion, now: number) {
     const look = hitLook.now; if (look === 'star') return;
     const l = HIT_LOOKS[look], way = wayOf(b.weapon, b.across), last = b.move === WEAPONS[b.weapon].moves.length - 1 && moveIn(b.weapon, b.move).stagger >= 9;
-    const size = l.size * (1 + (b.hard - 1) * l.heavy) * (last ? l.finish : 1) / (1 + l.crowd * (b.among - 1));
+    const size = l.size * (way === BLUNT ? 0.82 : 1) * (1 + (b.hard - 1) * l.heavy) * (last ? l.finish : 1) / (1 + l.crowd * (b.among - 1));
     right.set(1, 0, 0).applyQuaternion(facing); up.set(0, 1, 0).applyQuaternion(facing);
     // A cut to the side runs a little downhill, as an arm does.
     if (b.across === null) to.set(0, -1, 0); else if (b.across) to.set(Math.cos(b.dir) * b.across, -0.25, -Math.sin(b.dir) * b.across); else to.set(Math.sin(b.dir), 0, Math.cos(b.dir));

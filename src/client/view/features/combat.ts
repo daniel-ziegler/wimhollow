@@ -850,10 +850,10 @@ class CombatScene implements Scene {
     s.at = now; s.size = size; s.mesh.position.set(x, y, z); s.mesh.quaternion.copy(FACING); s.mesh.rotateZ(Math.random() * 6);
   }
 
-  /** A hit in one of the other looks. Lightning has a zap of its own on whoever it hits, and arrows and knives stick in them. */
+  /** A hit in one of the other looks. Lightning has a zap of its own on whoever it hits, and arrows and knives stick in them. The waves of a wand come from afar too, but only while it swings. */
   private struck(h: Extract<Happening, { t: 'hit' | 'beaten' }>, move: number, across: ReturnType<typeof acrossOf>, hard: number, now: number) {
     const element = elementsOf(this.game).edges.get(h.by), imp = this.fight.imps.get(h.imp), l = HIT_LOOKS[hitLook.now];
-    if (h.far || element === 'lightning' || kinOf(h.weapon) === 'willow_bow') return;
+    if ((h.far && !(kinOf(h.weapon) === 'bloom_staff' && this.fight.swings.has(h.by))) || element === 'lightning' || kinOf(h.weapon) === 'willow_bow') return;
     const { wide, tall } = FIGURES[h.kind], among = this.fight.happened.filter(o => o.t === 'hit' && o.by === h.by).length;
     this.marks.show({ id: h.imp, x: h.x, z: h.z, dir: h.dir, weapon: h.weapon, move, across, hard, element, wide, tall: (imp && FIGURES[h.kind].tallNow?.(imp)) ?? tall, among }, FACING, now);
     if (imp) this.foes.get(h.imp)?.squeezed(imp, drivenBy(h.dir, across), l.squeeze * Math.sqrt(hard) * (across === null ? 0.5 : 1), l.white, now);
@@ -863,7 +863,7 @@ class CombatScene implements Scene {
     const { bits } = this;
     switch (h.t) {
       case 'hit': {
-        const calm = elementsOf(this.game).calm(h.by), move = this.fight.swings.get(h.by)?.move ?? 0, across = h.far ? 0 : acrossOf(h.weapon, move), heavy = across === null, strong = h.by === this.game.you && !h.far && this.fight.lent === 'stronger' ? 1.3 : 1, hard = (h.far ? 1 : Math.min(1.7, waysOf(h.weapon)?.[move]?.oomph ?? 1)) * strong;
+        const calm = elementsOf(this.game).calm(h.by), move = this.fight.swings.get(h.by)?.move ?? 0, across = h.far ? 0 : acrossOf(h.weapon, move), heavy = across === null, strong = h.by === this.game.you && !h.far && this.fight.lent === 'stronger' ? 1.3 : 1, hard = (h.far && kinOf(h.weapon) !== 'bloom_staff' ? 1 : Math.min(1.7, waysOf(h.weapon)?.[move]?.oomph ?? 1)) * strong;
         // The picture goes along with the blow, also to the side.
         if (h.by === this.game.you && !h.far) this.kicks(h.dir + (across ?? 0) * 0.6, (heavy ? 0.14 : 0.11) * hard, now);
         throwOff(bits, h, move, calm && !h.far);
