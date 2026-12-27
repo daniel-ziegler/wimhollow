@@ -22,6 +22,8 @@ export const DENS = {
   apart: 21.5, inHollow: 26,
   /** No home is closer to the start, to the ruin, to the way to the fence gardens, to the boss or to the chest in the Hollow. `arena` is from the edge of the open ground beside the boss. */
   start: 9, ruin: 8, grove: 3, boss: 10, arena: 3, chest: 6,
+  /** Nor to a beach, from its middle. Becca wants no enemies on the shore where canoes land. */
+  beach: 24,
   /** Only where there is less mist than this. */
   mist: -0.5,
   /** Nor this close to anything people built. */
@@ -117,6 +119,7 @@ export class Dens {
       // As if the mist never parted, so that nothing lives by the bridge or on the mountain.
       if (mistAt({ size: map.size }, at.x, at.z) > DENS.mist || (inHollow ? share < 1 : share > 0)) return false;
     }
+    if (wild?.coast?.beaches.some(b => far(at, b) < DENS.beach)) return false;
     if (map.boss && far(at, map.boss) < DENS.boss) return false;
     if (map.arena && far(at, map.arena) < map.arena.radius + DENS.arena) return false;
     if (map.mantis && far(at, map.mantis) < map.mantis.radius + DENS.arena) return false;

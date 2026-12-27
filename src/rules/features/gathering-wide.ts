@@ -54,6 +54,8 @@ function pondsOn({ map: { tiles, size } }: Land): number[][] {
   });
   return ponds;
 }
+/** Nothing grows where canoes slide onto the sand. */
+const offTheLanding = ({ map }: Land) => { const landing = map.wild?.river?.ride?.landing ?? []; return (s: Spot) => landing.every(([x, z]) => far(s, { x, z }) > 4); };
 /** The reeds that are there, and what each pond still lacks, as far from each other as its shore allows. In the Hollow too. */
 function reedsAtPonds(land: Land, closed: Closed, hides: Hides, there: readonly Spot[]): Spot[] {
   const { wild, size } = land.map, covered = vineCovers(land), free = open(land, closed, () => false);
@@ -139,7 +141,7 @@ export const WIDE_LYING: { readonly [I in ItemId]?: (land: Land, closed: Closed,
   },
   gem_seed: (land, closed, hides) => outside(land, closed, hides, 'gem_seed', grass(land, 221).filter(s => far(s, land.map.spawn) < SEEDS_NEAR || placeOf(land, s) !== 'meadow'), 223),
   golden_acorn: (land, closed, hides) => outside(land, closed, hides, 'golden_acorn', [...underOaks(land), ...grassIn(land, 233, 'giants')], 231, 45),
-  reed: (land, closed, hides) => reedsAtPonds(land, closed, hides, outside(land, closed, hides, 'reed', shore(land, 0.35, 1.1, 241), 243)),
+  reed: (land, closed, hides) => reedsAtPonds(land, closed, hides, outside(land, closed, hides, 'reed', shore(land, 0.35, 1.1, 241), 243)).filter(offTheLanding(land)),
   glowcap: (land, closed, hides) => {
     // Beside the mushroom families of the first part of the Hollow, and on open ground everywhere in it.
     const families = partsOf(land.map.wild).flatMap(({ at, families }) => glowcapSpots(at, (x, z) => land.isFree(x, z, 0.35), families)), covered = vineCovers(land);

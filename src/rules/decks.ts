@@ -9,7 +9,8 @@ export function deckAt(decks: readonly Deck[] | undefined, x: number, z: number)
   let most = 0;
   for (const d of decks) {
     const dx = x - d.x, dz = z - d.z;
-    if (dx > 4.6 || dx < -4.6 || dz > 4.6 || dz < -4.6) continue;
+    const reach = Math.max(4.6, d.long + d.wide);
+    if (dx > reach || dx < -reach || dz > reach || dz < -reach) continue;
     if (d.long === 0) { const off = length(dx, dz); if (off < d.wide) most = Math.max(most, d.high * Math.min(1, 0.3 + (d.wide - off) * 5)); continue; }
     const t = (dx * d.cos - dz * d.sin) / d.long, across = dx * d.sin + dz * d.cos;
     if (t > -1 && t < 1 && across > -d.wide && across < d.wide) most = Math.max(most, d.high * (1 - t * t));

@@ -128,7 +128,7 @@
   #bag .patchwork .sum section > i { width: 2.2rem; height: 2.2rem; }
 }
 
-/* Arrows in words: bonus, penalty, and what to use first. In tooltips too. */
+/* Arrows in words: bonus, penalty, and what triggers a patch. In tooltips too. */
 .between-try .marks, .between-key { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
 .between-try .marks span, .between-key span { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; }
 /* The arrows as on the board: yellow for a bonus, red for a penalty, and teal, pointing back at the patch, for a trigger. */
