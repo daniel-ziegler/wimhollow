@@ -32,8 +32,11 @@ export const combat: StartScreen = app => {
   const held = new Set<string>();
   /** When the last of them went down. */
   let since = 0;
+  /** Where the mouse is on the screen, whose shorter side is 1. */
+  let hand: { x: number; y: number } | null = null;
+  for (const type of ['pointermove', 'pointerdown'] as const) window.addEventListener(type, e => { const side = Math.min(innerWidth, innerHeight) || 1; hand = e.pointerType === 'mouse' ? { x: e.clientX / side, y: e.clientY / side } : null; }, { capture: true, passive: true });
   /** Punches at once if you are free to, and otherwise as soon as you are. */
-  const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at); if (ask) app.ask('combat', ask); };
+  const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at, at && (using === 'mouse' || using === 'Period') ? hand : null); if (ask) app.ask('combat', ask); };
   const press = (by: string, at: { x: number; z: number } | null) => { const now = performance.now(); sounds.wake(); held.add(by); since = now; using = by; fight.want(now); go(now, at); };
   /** What you punched with last, which says where the next punch aims. */
   let using = '';

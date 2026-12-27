@@ -1,7 +1,7 @@
 // What this browser believes about the fight: imps a moment behind, and your own punches at once.
 // view/features/combat.ts draws it, and ui/features/combat.ts has the hearts and buttons.
 import { isItemId } from '../rules/items';
-import { alongLine, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, LEAP, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
+import { alongLine, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, LEAPS, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
 import { GUARD } from '../rules/features/shield';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from '../rules/features/kinds';
@@ -20,7 +20,7 @@ const BEHIND = 130;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
-const STOP = { fists: [50, 50, 90, 125], thorn_sword: [55, 60, 115, 130], greatsword: [75, 80, 120, 140], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0], edelweiss_spear: [45, 30, 35, 45, 60, 100, 110], harvest_sickle: [45, 30, 35, 40, 85, 110], acorn_maul: [110, 110, 110, 130] } as const satisfies Record<Kin, readonly number[]>;
+const STOP = { fists: [50, 50, 90, 125], thorn_sword: [55, 60, 115, 130], greatsword: [75, 80, 120, 140], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0], edelweiss_spear: [45, 45, 30, 35, 40, 25, 95, 110], harvest_sickle: [45, 18, 25, 40, 85, 110], acorn_maul: [110, 110, 110, 130] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
 const STOP_OWN: { readonly [W in WeaponName]?: readonly number[] } = { moonsliver: [85, 45, 45, 50, 125, 130], frostfang: [140, 95, 95, 135, 90, 150], bellringer: [130, 130, 165, 170], storm_staff: [55, 55, 45, 115, 40, 120] };
 /** For the hit of this move, which is counted from 0. */
@@ -37,8 +37,12 @@ const LONG_DRAW = 250, AHEAD = 90;
 const HELP = 2.6;
 /** How near a boss you are in its fight, in tiles. */
 const BOSS_NEAR = 16;
-/** An attack pulls you only to enemies this near to your aim, in radians, and stops this far from their edge, in tiles. */
-const PULLED = 0.9, APART = 0.55, /** Those that step forward end up this close. */ STEPS = 1.4;
+/** With a mouse, an attack stays with the enemy that you fight, and what the mouse does in between counts only when it is clearly meant.
+ * clear: it moved this far since it last counted, as a part of the screen's shorter side. turned: or half as far, when that turns the aim by more than this, in radians. lasts: so long after a swing, in milliseconds, before any place of the mouse counts again.
+ * wide: whoever is this near to the aim is hit then, in radians, and near: whoever is in reach may be this far off it. on: the mouse is on somebody when it is this close to their edge, in tiles. */
+const HAND = { clear: 0.13, turned: 1.4, lasts: 1200, wide: 1.2, near: 1.7, on: 0.5 } as const;
+/** An attack stops this far from an enemy's edge, in tiles. */
+const APART = 0.55, /** Those that step forward end up this close. */ STEPS = 1.4;
 /** The pull is over this many milliseconds before a slow blow lands, so that the server has heard of it by then. */
 const EARLIER = 100;
 /** How fast people walk while they charge a staff. */
@@ -146,6 +150,8 @@ export class Fight {
   readonly pull = { fists: 1, thorn_sword: 1, from: 1 };
   /** Who holds the Storm Staff to charge it, and since when, by this browser's clock. */
   readonly charging = new Map<number, number>();
+  /** Whom you fight with the mouse. hand and aim: where it was on the screen when it last counted, and which way that was. dir: which way the last attack went. */
+  private held: { hand: { x: number; y: number }; aim: number; dir: number; who: SeenImp | 'boss' | null; until: number } | null = null;
   /** How much pull the server still allows you, in tiles, as of `at`. */
   private spring: { left: number; at: number } = { left: PULL.most, at: 0 };
 
@@ -194,7 +200,7 @@ export class Fight {
   get isDown() { return this.down.has(this.game.you); }
   get serverNow() { return this.now + (this.offset ?? 0); }
 
-  welcome() { this.charging.clear(); this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.armed.clear(); this.built.clear(); this.raised = new Set(); this.pressed.until = -1e9; this.tauntAt = 0; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; for (const p of this.game.people.values()) p.pose = null; }
+  welcome() { this.charging.clear(); this.held = null; this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.armed.clear(); this.built.clear(); this.raised = new Set(); this.pressed.until = -1e9; this.tauntAt = 0; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; for (const p of this.game.people.values()) p.pose = null; }
 
   receive(news: unknown, now: number) {
     if (typeof news !== 'object' || news === null) return;
@@ -322,16 +328,19 @@ export class Fight {
     }
   }
 
-  /** The enemy that an attack this way pulls you to: the closest to where you aim, counting both the angle and how far it is. */
-  // Whoever lies in wait isn't given away from afar.
-  private pullTarget(dir: number, from: number): { x: number; z: number; radius: number } | null {
-    const { position } = this.game, foes = [...this.imps.values()].filter(imp => this.standing(imp) && (imp.state !== 'lurk' || Math.hypot(imp.x - position.x, imp.z - position.z) < HELP)).map(imp => ({ x: imp.x, z: imp.z, radius: kindOf(imp).radius }));
+  /** Whoever an attack goes for: the closest, counting both how far they are and how far off the aim. off: how many tiles further away a whole radian counts, and wide: how far off the aim they may be. at: where the mouse is, if that counts. */
+  private quarry(dir: number, within: number, off: number, wide: (gap: number, boss: boolean) => number, at: { x: number; z: number } | null, stays: SeenImp | 'boss' | null): { who: SeenImp | 'boss'; x: number; z: number; radius: number } | null {
+    const { x, z } = this.game.position;
     let best = null, least = Infinity;
-    for (const foe of this.boss ? [...foes, this.boss] : foes) {
-      const dx = foe.x - position.x, dz = foe.z - position.z, gap = Math.hypot(dx, dz) - foe.radius, off = Math.abs(wrap(Math.atan2(dx, dz) - dir));
-      if (gap > from || off > PULLED || gap + off * 2 >= least) continue;
-      least = gap + off * 2; best = { x: foe.x, z: foe.z, radius: foe.radius };
-    }
+    const look = (who: SeenImp | 'boss', foe: { x: number; z: number }, radius: number, far: number) => {
+      const gap = Math.hypot(foe.x - x, foe.z - z) - radius, turn = Math.abs(wrap(Math.atan2(foe.x - x, foe.z - z) - dir));
+      if (gap > far || turn > wide(gap, who === 'boss')) return;
+      const score = gap + turn * off - (who === stays ? 1.5 : 0) - (at && Math.hypot(foe.x - at.x, foe.z - at.z) < radius + HAND.on ? 3 : 0);
+      if (score < least) { least = score; best = { who, x: foe.x, z: foe.z, radius }; }
+    };
+    // Whoever lies in wait isn't given away from afar.
+    for (const imp of this.imps.values()) if (this.standing(imp)) { const { radius } = kindOf(imp); look(imp, imp, radius, imp.state === 'lurk' ? Math.min(within, HELP - radius) : within); }
+    if (this.boss) look('boss', this.boss, this.boss.radius, within);
     return best;
   }
 
@@ -440,9 +449,9 @@ export class Fight {
     return { aim: Math.round(swing.dir * 100) / 100 };
   }
 
-  /** Starts the punch you asked for, as soon as you are free to. at: where the mouse points, or null to go for whatever is near.
+  /** Starts the punch you asked for, as soon as you are free to. at: where the mouse points, or null to go for whatever is near. hand: where it is on the screen, whose shorter side is 1. Without it, as with a tap, `at` always counts.
    * Returns what to send to the server. */
-  punch(now: number, at: { x: number; z: number } | null): { punch: number; seen: number; first?: boolean; pull?: readonly [number, number]; at?: readonly [number, number] } | null {
+  punch(now: number, at: { x: number; z: number } | null, hand: { x: number; y: number } | null = null): { punch: number; seen: number; first?: boolean; pull?: readonly [number, number]; at?: readonly [number, number] } | null {
     const { wish } = this, { you, position } = this.game, last = this.swings.get(you);
     if (wish === null) return null;
     if (now - wish > EARLY || this.isDown) { this.wish = null; return null; }
@@ -454,10 +463,24 @@ export class Fight {
     const own: Weapon = WEAPONS[this.weapon], move = last && last.move < own.moves.length && this.goesOn && now <= over + HERO.chain ? (last.move + 1) % own.moves.length : 0;
     if (!move && now < this.again) return null;
     this.wish = null;
-    let dir = at && Math.hypot(at.x - position.x, at.z - position.z) > 0.2 ? Math.atan2(at.x - position.x, at.z - position.z) : this.looks.get(you) ?? position.facing;
-    // A little help with aiming. With keys it looks further to the sides, and all around for the boss or an imp in reach.
-    const imp = staff || bow ? null : this.nearest(position.x, position.z, Math.max(HELP, own.from));
-    if (imp) { const to = Math.atan2(imp.x - position.x, imp.z - position.z); const close = Math.hypot(imp.x - position.x, imp.z - position.z) < WEAPONS[this.weapon].reach + ('kind' in imp ? kindOf(imp).target : imp.radius); if (Math.abs(wrap(to - dir)) < (at ? 0.8 : close || imp === this.boss ? 4 : 1.9)) dir = to; }
+    // By where you are drawn, because after a leap the picture is still on its way, and the mouse with it.
+    const seen = (!bow && this.game.me?.shown) || position, points = at !== null && Math.hypot(at.x - seen.x, at.z - seen.z) > 0.2;
+    let dir = points ? Math.atan2(at.x - seen.x, at.z - seen.z) : this.looks.get(you) ?? position.facing;
+    let foe: ReturnType<Fight['quarry']> = null;
+    if (!staff && !bow) {
+      const within = Math.max(HELP - 0.4, own.from * this.pull.from), reach = own.moves[move]!.reach ?? own.reach, { held } = this;
+      const goesOn = at && hand && held && now < held.until, moved = goesOn ? Math.hypot(hand.x - held.hand.x, hand.y - held.hand.y) : Infinity;
+      if (goesOn && moved < HAND.clear && !(moved > HAND.clear / 2 && Math.abs(wrap(dir - held.aim)) > HAND.turned)) {
+        // They go on with the same one, or with whoever is next to it, all around.
+        foe = this.quarry(held.dir, within, 0.7, () => 4, null, held.who);
+      } else {
+        // With keys it looks further to the sides, and all around for the boss or an imp in reach.
+        foe = this.quarry(dir, within, at ? 2 : 1, (gap, boss) => (at ? (gap < reach ? HAND.near : HAND.wide) : boss || gap < reach ? 4 : 1.9), at, null);
+        this.held = at && hand ? { hand, aim: dir, dir, who: null, until: 0 } : null;
+      }
+      if (foe && Math.hypot(foe.x - position.x, foe.z - position.z) > 0.05) dir = Math.atan2(foe.x - position.x, foe.z - position.z);
+      if (this.held) { this.held.dir = dir; this.held.who = foe?.who ?? null; this.held.until = now + own.moves[move]!.time + HAND.lasts; }
+    }
     const mark = bow ? this.shotAt(at) : null;
     if (mark && Math.hypot(mark.x - position.x, mark.z - position.z) > 0.05) dir = Math.atan2(mark.x - position.x, mark.z - position.z);
     const quick = (this.built.get(you)?.quick ?? 1) * (this.isUp(you) ? GUARD.swings : 1);
@@ -466,14 +489,14 @@ export class Fight {
     this.swings.set(you, { weapon: this.weapon, dir, move, at: now, checked: false, quick, many: bow ? bowOf(this.game).nocked.get(you)?.count ?? 0 : 0 });
     this.news_.push({ t: 'swing', who: you, move, weapon: this.weapon });
     // It pulls you to the enemy you aim at, but never into it. With nobody there you stay where you are, and it doesn't hold back anyone walking away.
-    const { from } = own, { pull, contact, steps } = own.moves[move]!, foe = this.pullTarget(dir, from * this.pull.from);
+    const { pull, contact, steps } = own.moves[move]!;
     // A spear stays as far away as its tip hits.
     const apart = steps ? STEPS : own.tip ? own.reach * 0.8 : APART, edge = foe ? Math.hypot(foe.x - position.x, foe.z - position.z) - foe.radius : 0;
     // The server gives back only so much each second, and refuses a pull that is longer than what is left.
     const left = Math.min(PULL.most, this.spring.left + (now - this.spring.at) / 1000 * PULL.back), most = Math.max(0, left - 0.4);
     // Out of reach, it takes you as far as it needs to hit them.
-    const far = Math.min(most, Math.max(Math.min(pull * this.pull[this.weapon === 'fists' ? 'fists' : 'thorn_sword'], edge - apart), Math.min(LEAP, edge - (own.moves[move]!.reach ?? own.reach) * 0.85)));
-    const { way } = this.game, to = foe ? Math.atan2(foe.x - position.x, foe.z - position.z) : dir, goes = foe ? far : steps ? Math.min(most, pull) : 0, leaving = way && way.dx * Math.sin(to) + way.dz * Math.cos(to) < 0;
+    const far = Math.min(most, Math.max(Math.min(pull * this.pull[this.weapon === 'fists' ? 'fists' : 'thorn_sword'], edge - apart), Math.min(own.leaps ?? LEAPS, edge - (own.moves[move]!.reach ?? own.reach) * 0.85)));
+    const { way } = this.game, to = foe ? Math.atan2(foe.x - position.x, foe.z - position.z) : dir, goes = foe ? far : steps ? Math.min(most, pull) : 0, leaving = way && way.dx * Math.sin(to) + way.dz * Math.cos(to) < -0.5 * Math.hypot(way.dx, way.dz);
     const pulled = !leaving && goes > 0.03 ? this.game.pullTo(to, goes, contact / quick - EARLIER) : (this.game.stopPull(), undefined);
     this.spring = { left: left - (pulled ? Math.hypot(...pulled) : 0), at: now };
     return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND - this.lag), ...(!this.goesOn && { first: true }), ...(pulled && { pull: pulled }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };

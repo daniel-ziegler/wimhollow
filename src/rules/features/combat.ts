@@ -29,8 +29,10 @@ export interface Weapon {
   most: number;
   /** How many more hearts it gives while you have it. */
   hearts: number;
-  /** An attack turns you to an enemy whose edge is at most this far away, in tiles, and pulls you toward it, see LEAP. About two and a half more than its reach, so that a long weapon finds them from further away. */
+  /** An attack turns you to an enemy whose edge is at most this far away, in tiles, and takes you toward it, see `leaps`. About two and a half more than its reach, so that a long weapon finds them from further away. */
   from: number;
+  /** Toward an enemy that is out of reach, an attack takes you as far as it needs to hit them, but at most so many tiles. LEAPS without it. */
+  leaps?: number;
   /** How fast you walk during its swings, if not as with most others. */
   walks?: number;
   /** The blow goes around a spot this far in front of them, in tiles, and not around themselves. */
@@ -76,8 +78,8 @@ export const WEAPONS = {
   harvest_sickle: { reach: 1.54, arc: 1.75, most: 8, hearts: 0, from: 4.2, moves: [
     // A slash, two quick ones, and a short breath before two turns, which both hit all around.
     { time: 260, contact: 140, damage: 4, stagger: 4, push: 1.4, pull: 0.15 },
-    { time: 165, contact: 80, damage: 3, stagger: 3, push: 0.8, pull: 0.15 },
-    { time: 235, contact: 80, damage: 3, stagger: 3, push: 1.2, pull: 0.15 },
+    { time: 215, contact: 105, damage: 3, stagger: 3, push: 0.8, pull: 0.15 },
+    { time: 285, contact: 108, damage: 3, stagger: 3, push: 1.2, pull: 0.15 },
     { time: 385, contact: 290, damage: 5, stagger: 6, push: 0.6, pull: 0.25, reach: 1.8, arc: Math.PI, charges: true },
     { time: 520, contact: 115, damage: 7, stagger: 10, push: 3, pull: 0.15, reach: 1.9, arc: Math.PI, charges: true },
   ] },
@@ -87,7 +89,7 @@ export const WEAPONS = {
     { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 820, contact: 380, damage: 9, stagger: 6, push: 0, pull: 0, charges: true },
   ] },
-  acorn_maul: { reach: 1.5, arc: Math.PI, most: 12, hearts: 0, from: 4.8, ahead: 0.8, moves: [
+  acorn_maul: { reach: 1.5, arc: Math.PI, most: 12, hearts: 0, from: 4.8, leaps: 0.4, ahead: 0.8, moves: [
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.25, charges: true },
   ] },
@@ -108,10 +110,10 @@ export const WEAPONS = {
     { time: 1020, contact: 430, damage: 26, stagger: 26, push: 6.5, pull: 0.3, reach: 2.6, arc: Math.PI, charges: true },
   ], special: { time: 1330, contact: 300, damage: 18, stagger: 14, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
   /** They drag it around from one side and then from the other, and bring it down far ahead. */
-  bellringer: { reach: 2.1, arc: 2.1, most: 12, hearts: 0, from: 5.2, moves: [
-    { time: 900, contact: 470, damage: 21, stagger: 18, push: 4.5, pull: 0.4, charges: true },
-    { time: 900, contact: 495, damage: 21, stagger: 18, push: 4.5, pull: 0.4, charges: true },
-    { time: 1500, contact: 880, damage: 40, stagger: 40, push: 4, pull: 0.8, reach: 1.9, ahead: 1.5, charges: true },
+  bellringer: { reach: 2.1, arc: 2.1, most: 12, hearts: 0, from: 5.2, leaps: 0.4, moves: [
+    { time: 900, contact: 470, damage: 21, stagger: 18, push: 4.5, pull: 0.2, charges: true },
+    { time: 900, contact: 495, damage: 21, stagger: 18, push: 4.5, pull: 0.2, charges: true },
+    { time: 1500, contact: 880, damage: 40, stagger: 40, push: 4, pull: 0.4, reach: 1.9, ahead: 1.5, charges: true },
   ] },
   /** See bow.ts. One arrow, two side by side, and then a slow one that goes through everybody. The numbers are for each arrow. */
   ramhorn_bow: { reach: 7.2, arc: 0, most: 1, hearts: 0, from: 0, moves: [
@@ -125,14 +127,15 @@ export const WEAPONS = {
     { time: 620, contact: 230, damage: 6, stagger: 3, push: 0, pull: 0, charges: true },
     { time: 1800, contact: 450, damage: 2, stagger: 1, push: 0, pull: 0, charges: true },
   ] },
-  /** A leap at whoever is far away, two quick stabs, and after a short breath three that grow and step forward. You walk almost as fast as ever. */
-  edelweiss_spear: { reach: 2.75, arc: 1.7, most: 8, hearts: 0, from: 6.8, line: 0.4, tip: { from: 0.6, harder: 1.5 }, walks: 0.88, moves: [
+  /** A leap at whoever is far away, another stab, two quick ones, and after a breath three in rapid fire that grow and step forward. You walk almost as fast as ever. */
+  edelweiss_spear: { reach: 2.75, arc: 1.7, most: 8, hearts: 0, from: 6.8, leaps: 3, line: 0.4, tip: { from: 0.6, harder: 1.5 }, walks: 0.88, moves: [
     { time: 320, contact: 130, damage: 8, stagger: 6, push: 0.8, pull: 2.3 },
-    { time: 170, contact: 74, damage: 6, stagger: 4, push: 0.4, pull: 0.3 },
-    { time: 270, contact: 74, damage: 6, stagger: 4, push: 0.8, pull: 0.3 },
-    { time: 460, contact: 320, damage: 9, stagger: 8, push: 1.6, pull: 0.45, reach: 3.1, steps: true, charges: true },
-    { time: 280, contact: 125, damage: 11, stagger: 9, push: 2, pull: 0.65, reach: 3.4, steps: true },
-    { time: 700, contact: 175, damage: 16, stagger: 20, push: 5, pull: 0.95, reach: 3.8, line: 0.5, steps: true, charges: true },
+    { time: 320, contact: 125, damage: 8, stagger: 6, push: 0.8, pull: 0.5 },
+    { time: 155, contact: 70, damage: 6, stagger: 4, push: 0.4, pull: 0.3 },
+    { time: 290, contact: 74, damage: 6, stagger: 4, push: 0.8, pull: 0.3 },
+    { time: 480, contact: 400, damage: 9, stagger: 8, push: 0.8, pull: 0.45, reach: 3.1, steps: true, charges: true },
+    { time: 105, contact: 55, damage: 10, stagger: 9, push: 0.8, pull: 0.5, reach: 3.4, steps: true },
+    { time: 640, contact: 62, damage: 15, stagger: 20, push: 5, pull: 0.8, reach: 3.8, line: 0.5, steps: true, charges: true },
   ] },
   /** It takes both hands. One end swings, then the other, it whirls twice in front, and then goes all around with the whole body. The lightning in it and its special are in storm-staff.ts. */
   storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
@@ -177,8 +180,8 @@ const TUFT = { chance: 0.2, certain: 5 };
 const LATE = 600, SLACK = 0.35;
 /** The sliders in dev mode can make attacks pull this many times as far. */
 export const MOST_PULL = 4;
-/** Toward an enemy that is out of reach, any attack pulls you as far as it takes to hit them, up to so many tiles. */
-export const LEAP = 3;
+/** How far most weapons take you toward an enemy out of reach, see `leaps`, and the furthest that any may, in tiles. Most only turn you and take a step, because a dash with every swing is too much. */
+export const LEAPS = 1, LEAP = 3;
 /** A bite is decided this many steps after it touches you, so that a dodge you made in time on your screen counts. */
 const MERCY = 3;
 const STRIDE = WALK_SPEED * STEP_MS / 1000;

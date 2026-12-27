@@ -41,19 +41,29 @@ describe('the pull of an attack', () => {
   });
   it('takes you to an enemy out of reach, and to the same place on the server however often', () => {
     const b = browser(), world = new World(b.game.land.map), ada = world.join('Ada', 0, { ...b.start, facing: 0 });
+    // The spear leaps the furthest.
+    b.game.worn = { ...b.game.worn, weapon: 'edelweiss_spear' };
     let read = 0;
     for (let i = 0; i < 8; i++) {
       // Always another one, on the other side, so that the server's allowance runs out.
-      const side = i % 2 ? -1 : 1, { from } = WEAPONS.fists;
-      b.fight.boss = { name: 'wartlock', resting: false, x: b.game.position.x + side * (0.5 + from - 0.1), z: b.game.position.z, radius: 0.5 };
+      const side = i % 2 ? -1 : 1, { from, reach } = WEAPONS.edelweiss_spear;
+      b.fight.boss = { name: 'wartlock', resting: false, x: b.game.position.x + side * (0.5 + Math.min(from, reach + 2.5) - 0.1), z: b.game.position.z, radius: 0.5 };
       b.punch(side * Math.PI / 2); b.run(500);
-      if (!i) expect(Math.abs(b.fight.boss.x - b.game.position.x) - 0.5).toBeLessThan(WEAPONS.fists.reach);
+      if (!i) expect(Math.abs(b.fight.boss.x - b.game.position.x) - 0.5).toBeLessThan(reach);
       for (const m of b.sent.slice(read)) if (m.t === 'walk') { const r = parseClientMessage(JSON.stringify(m)); if (r?.t === 'walk') world.receive(ada, r.seq, r.moves); }
       read = b.sent.length;
       for (let n = 0; n < 10; n++) world.step(STEP_MS);
     }
     for (let i = 0; i < 12; i++) world.step(STEP_MS);
     expect([ada.x, ada.z]).toEqual([b.game.position.x, b.game.position.z]);
+  });
+  it('stays with the enemy you fight when the mouse only twitches, and changes when it clearly moves', () => {
+    const b = browser(), { x, z } = b.game.position, ways: number[] = [];
+    b.fight.boss = { name: 'wartlock', resting: false, x: x + 1.2, z, radius: 0.5 };
+    let now = 2000;
+    // On the enemy, a twitch away from it, and then far away from it.
+    for (const [side, hand] of [[1, 0.6], [-1, 0.56], [-1, 0.2]] as const) { now += 600; b.fight.want(now); ways.push(b.fight.punch(now, { x: b.game.position.x + side * 3, z }, { x: hand, y: 0.5 })!.punch); }
+    expect(ways[0]).toBeCloseTo(Math.PI / 2, 1); expect(ways[1]).toBeCloseTo(Math.PI / 2, 1); expect(ways[2]).toBeCloseTo(-Math.PI / 2, 1);
   });
   it('has a limit on the server, in one step and over time', () => {
     const read = (pull: unknown) => parseClientMessage(JSON.stringify({ t: 'walk', seq: 1, moves: [{ dx: 0, dz: 0, pull }] }));

@@ -24,7 +24,7 @@ const HOW: Record<string, string> = {
   bellringer: 'Hold left click: a heavy swing from one side, a heavy swing from the other, then it comes down far ahead and rings out twice.',
   ramhorn_bow: 'Hold left click: one arrow, two side by side, then a long draw for one that goes through everybody. It works with the Spool Quiver too.',
   cloud_staff: 'Aim at a friend or an enemy. Hold left click: two chimes jump from one to the next, then a small sunrise heals everyone around. Press “A friend” to have someone to heal.',
-  edelweiss_spear: 'Aim at an enemy far away and hold left click: you leap at it with a stab, stab twice more, then draw back for three that grow and carry you forward. Whoever only the tip reaches takes half as much damage again.',
+  edelweiss_spear: 'Aim at an enemy far away and hold left click: you leap at it with a stab, stab again, then twice quickly, and then draw back for three in rapid fire that grow and carry you forward. Whoever only the tip reaches takes half as much damage again.',
   storm_staff: 'It takes both hands. Hold left click: a swing with each end, a whirl and a turn, and lightning leaps from it. PRESS for a quick zap, or keep holding for up to 3 seconds: the longer, the stronger, and the more enemies it jumps through.',
   none: 'Only the main hand, to compare.',
 };
