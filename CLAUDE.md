@@ -199,7 +199,7 @@ The project's prototype plan says what each step does, and the task board says w
 | Workbench | The recipe `workbench`, then a known recipe and what it `needs` | One `workbench` for each person, once (`firstBench` in `crafting.ts`), then `builders_wand`, `thorn_sword` |
 | Building | `builders_wand` in the bag, `branch` | The things `wall`, `floor` and `door` |
 | Storage | The item `storage_chest`, from the workbench | The thing `storage_chest`, which the raiders steal from |
-| Attack | A `storage_chest` with `RAID_AT` things in it (`waves.ts`), whatever they are. Neither the wand nor building sets it off. What raiders attack around it is `STUFF` in `waves-paths.ts`. Nobody is told that it is coming: the banner and the ping on the small map (`client/raid.ts`) come with the raiders | The moment the base is defended, which brings `chest_key` |
+| Attack | A `storage_chest` with `RAID_AT` things in it (`waves.ts`), whatever they are. Each plant in a planter near it counts as one more (`raidCount`). Neither the wand nor building sets it off. What raiders attack around it is `STUFF` in `waves-paths.ts`. Nobody is told that it is coming: the banner and the ping on the small map (`client/raid.ts`) come with the raiders | The moment the base is defended, which brings `chest_key` |
 
 The **builder's wand** is the first thing people craft. It isn't used up, and it builds walls, floors and doors that protect plants and buildings.
 

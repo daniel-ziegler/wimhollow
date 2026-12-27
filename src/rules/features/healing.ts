@@ -40,7 +40,7 @@ export const HEALED: ((adventure: Adventure, healed: Healed) => void)[] = [];
 
 /** Called when someone's staff ends with its last pulse. */
 export const CAST: ((adventure: Adventure, player: Player, dir: number) => void)[] = [];
-type HealFrom = 'staff' | 'sickle' | 'balm' | 'lent' | 'steal' | 'ethereal' | 'pendant';
+type HealFrom = 'staff' | 'sickle' | 'balm' | 'lent' | 'steal' | 'ethereal' | 'pendant' | 'food';
 /** What the browser hears. */
 export type HealingNews =
   /** Someone's staff begins, at a person or at an enemy. ms: how long it takes. */
@@ -76,6 +76,8 @@ export function heal(adventure: Adventure, healer: Player, to: Player, much: num
   for (const { mind } of mindsIn(adventure)) if (minds(mind.id, mind.target)) { grudges.add(healer, mind.id, size); mind.hitBy.add(healer.id); }
   return got;
 }
+/** Shows the health that someone got from food. No enemy minds that. */
+export function ate(adventure: Adventure, player: Player, got: number) { if (got) tell(adventure, { heal: player.id, to: player.id, much: tidy(got), from: 'food' }); }
 /** Nobody makes themselves glow. */
 export function glow(adventure: Adventure, healer: Player, to: Player) {
   if (healer === to || isDown(adventure, to)) return;

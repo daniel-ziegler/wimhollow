@@ -8,6 +8,7 @@
 // - The game's own words are in words.ts, with a capital letter. They are underlined and explained by themselves, so don't explain them here.
 // - An item says only what it does by itself. What another item does to it stands on that other item: "with a pendant" is never on a weapon.
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
+import { foodSays } from '../../rules/food';
 import { moveIn, SHELTER, WEAPONS } from '../../rules/features/combat';
 import { KNIVES } from '../../rules/features/offhands';
 import { RIFT } from '../../rules/features/greatsword';
@@ -151,13 +152,15 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   homeward_button: { is: 'From Ondalo', does: ['Take it in hand and press it. It takes you home to the waterfall in a blink, from anywhere.', 'It never wears out.'] },
   deeper_backpack: { is: 'From Ondalo', does: ['Nine more spaces in your bag, for as long as you have it.'] },
   canoe: { is: 'For the river', does: ['Put it on the river in the Boulder Brook and get in. It takes you down to the sea.'] },
-  pail: { is: 'For the garden', does: [`Fill it at any water. It holds ${PAIL.pours} pours.`, `A watered plant grows ${percent(WATER.quicker)} faster for ${Math.round(WATER.lasts / 60_000)} min. Each watering adds as much again, up to ${1 + WATER.quicker * WATER.most} times as fast.`] },
+  pail: { is: 'For the garden', does: [`Fill it at any water. A full one waters ${PAIL.pours} times.`, `A watered plant grows ${percent(WATER.quicker)} faster for ${Math.round(WATER.lasts / 60_000)} min. Each watering adds as much again, up to ${1 + WATER.quicker * WATER.most} times as fast.`] },
   dewberry_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
   bellsquash_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
   moonmorel_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
   cloudberry_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
+  starberry_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
   dewberry: from('Grows wild in the forest, and in planters.'), bellsquash: from('Grows wild beside the forest’s paths, and in planters.'),
   moonmorel: from('Grows wild in the Mushroom Hollow, and in planters.'), cloudberry: from('Grows wild on the mountain, and in planters.'),
+  starberry: { is: 'Food', does: [foodSays('starberry'), 'Grows wild in the forest, and in planters.'] },
   // Materials: only where to get more. What people make from them is added by itself, see usesOf in stats.ts.
   gem_seed: { is: 'Seed', does: ['Grows in a planter. It lies in the forest.'] }, glow_gem: from('Plant gem seeds and pick what grows.'), branch: from('Lies under the trees in the forest, and comes from every tree you cut.'), stone: from('From rocks, and beside water in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
   thistle_tuft: from('From imps and thistle cubs.'), golden_acorn: from('Rare, in the forest. The crow by the gardens trades a hint for it.'), rose_truffle: from('Rare, in the Mushroom Hollow. The crow by the cairns trades a hint for it.'),

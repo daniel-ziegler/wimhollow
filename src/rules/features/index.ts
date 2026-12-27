@@ -21,6 +21,7 @@ import type { Feature } from './feature';
 import { farming } from './farming';
 import { fireball } from './fireball';
 import { folk } from './folk';
+import { food } from './food';
 import { gathering } from './gathering';
 import { gear } from './gear';
 import { givenBack } from './given-back';
@@ -64,6 +65,6 @@ import { wildCrops } from './wild-crops';
 import { wim } from './wim';
 
 export type { Feature } from './feature';
-export const FEATURES = { canoe, puzzle, cairns, crow, ruin, chest, gear, gathering, mining, chopping, plants, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, mist, revive, bag, toad, bosses, fireball, ending, bellstilt, crags, goals, map, look, outfits, wim, folk, teaching, patchwork, build, abilities, elements, guard, healing, levels, farming, wildCrops, guide, regions, testing, buckle, boots, bow, greatsword, twirling, tiers, storm, spear, between, views, givenBack, offhands, trader } as const satisfies Record<string, Feature>;
+export const FEATURES = { canoe, puzzle, cairns, crow, ruin, chest, gear, gathering, mining, chopping, plants, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, mist, revive, bag, toad, bosses, fireball, ending, bellstilt, crags, goals, map, look, outfits, wim, folk, teaching, patchwork, build, abilities, elements, guard, healing, levels, farming, wildCrops, food, guide, regions, testing, buckle, boots, bow, greatsword, twirling, tiers, storm, spear, between, views, givenBack, offhands, trader } as const satisfies Record<string, Feature>;
 export type FeatureName = keyof typeof FEATURES;
 export const isFeatureName = (value: unknown): value is FeatureName => typeof value === 'string' && Object.hasOwn(FEATURES, value);
