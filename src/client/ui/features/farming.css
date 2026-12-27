@@ -8,3 +8,6 @@
 .pours i.on { background: #6fe3ff; }
 :is(#bag, #bench) .pocket .pours { bottom: 29%; }
 #tip .water { margin: .4rem 0 0; color: #14708c; font-weight: 700; }
+/* The small slot for the pail has no room for drops, so there it is one bar in as many parts. */
+#worn .kit .pours { left: 9%; right: 9%; bottom: 7%; gap: 1px; padding: 1px; border-radius: 3px; background: #1d1830; }
+#worn .kit .pours i { flex: 1; width: auto; min-width: 0; height: max(3px, calc(8 * var(--p))); border: 0; border-radius: 1px; rotate: none; }

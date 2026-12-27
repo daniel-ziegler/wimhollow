@@ -14,9 +14,9 @@ import { bare, part } from '../shapes';
 import { growing, type Growing } from './plants';
 import type { FeatureView, Scene } from './scene';
 
-/** In milliseconds: a scoop with the pail, from when to when it is in the water, and how long the splash and a ripple take. */
-export const SCOOP = 1150;
-const IN = 330, OUT = 640, SPLASH = 520, RIPPLE = 800;
+/** In milliseconds: a scoop with the pail, when it goes into the water and comes out again, and how long the splash and the ripple take. */
+export const SCOOP = 1200;
+const IN = 330, OUT = 700, SPLASH = 520, RIPPLE = 900;
 const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 /** The way to the nearest water from here, and how far it is. */
 function toWater(game: Game, { x, z, facing }: { x: number; z: number; facing: number }): { way: number; far: number } {
@@ -50,16 +50,15 @@ function live(game: Game): Scene {
       if (!s || !scoops.has(person.id)) continue;
       const { x, z } = person.shown, y = aboveYou(x, z), ax = x + Math.sin(s.way) * s.far, az = z + Math.cos(s.way) * s.far;
       if (ms < SCOOP) {
-        const down = smooth(0, IN, ms) * (1 - smooth(OUT, SCOOP - 120, ms)), dip = smooth(80, IN, ms) * (1 - smooth(IN + 60, OUT, ms)), was = person.pose, ends = 1 - smooth(SCOOP - 200, SCOOP, ms), begins = smooth(0, 160, ms), wrap = Math.atan2(Math.sin(s.way - person.shown.facing), Math.cos(s.way - person.shown.facing));
+        // One sweep that never stops: down, through the water and up again. The pail points into it and rights itself on the way out.
+        const down = smooth(0, IN + 90, ms) * (1 - smooth(OUT - 130, SCOOP - 100, ms)), through = smooth(IN - 120, OUT + 40, ms), dip = smooth(60, IN, ms) * (1 - through), was = person.pose, ends = 1 - smooth(SCOOP - 200, SCOOP, ms), begins = smooth(0, 160, ms), wrap = Math.atan2(Math.sin(s.way - person.shown.facing), Math.cos(s.way - person.shown.facing));
         person.shows = 'pail';
-        person.pose = { ...was, turn: person.shown.facing + wrap * begins * ends, lean: 0.55 * down, drop: 3.6 * down, twist: 0.35 * down, stride: -0.9 * down, tip: 1.5 * dip + 0.5 * down, step: Math.min(0.5, s.far - 0.6) * down, arms: [{ up: 0.35 * down, out: 0 }, { up: 0.62 * down + 0.3 * smooth(OUT, OUT + 160, ms) * ends, out: 1.25 * down }] };
+        person.pose = { ...was, turn: person.shown.facing + wrap * begins * ends, lean: 0.55 * down, drop: 3.6 * down, twist: (0.55 - 0.75 * through) * down, stride: -0.9 * down, tip: 1.5 * dip, step: Math.min(0.5, s.far - 0.6) * down, arms: [{ up: 0.35 * down, out: 0 }, { up: 0.62 * down + 0.3 * smooth(OUT, OUT + 160, ms) * ends, out: 1.25 * down }] };
       } else if (person.shows === 'pail') person.shows = null;
-      // Drops fly up where it goes in and comes out, and rings run over the water.
-      for (const [begin, many, high] of [[IN - 60, 8, 0.5], [OUT - 60, 14, 0.85]] as const) {
-        const t = (ms - begin) / SPLASH, r = (ms - begin) / RIPPLE;
-        if (t > 0 && t < 1) for (let i = 0; i < many; i++) { const a = i * 2.4 + begin, out = (0.1 + 0.26 * ((i * 0.618) % 1)) * (0.4 + t), up = high * (0.6 + 0.4 * ((i * 0.38) % 1)); falling.push(new THREE.Matrix4().makeTranslation(ax + Math.sin(a) * out, y + 4 * up * t * (1 - t), az + Math.cos(a) * out)); }
-        if (r > 0 && r < 1) { const wide = 0.1 + 0.3 * Math.sqrt(r); rings.push(new THREE.Matrix4().makeScale(wide, 1 - r, wide).setPosition(ax, y + 0.02, az)); }
-      }
+      // One splash and one ring, where it comes out full.
+      const t = (ms - OUT + 60) / SPLASH, r = (ms - OUT + 60) / RIPPLE, many = 16;
+      if (t > 0 && t < 1) for (let i = 0; i < many; i++) { const a = i * 2.4, out = (0.1 + 0.26 * ((i * 0.618) % 1)) * (0.4 + t), up = 0.85 * (0.6 + 0.4 * ((i * 0.38) % 1)); falling.push(new THREE.Matrix4().makeTranslation(ax + Math.sin(a) * out, y + 4 * up * t * (1 - t), az + Math.cos(a) * out)); }
+      if (r > 0 && r < 1) { const wide = 0.1 + 0.32 * Math.sqrt(r); rings.push(new THREE.Matrix4().makeScale(wide, 1 - r, wide).setPosition(ax, y + 0.02, az)); }
     }
     ripples.place(rings);
   }
