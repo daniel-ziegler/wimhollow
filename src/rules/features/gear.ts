@@ -6,12 +6,14 @@ import type { Player } from '../world';
 import type { Feature } from './feature';
 import { inFight, NOT_NOW } from './patchwork';
 
-/** What a browser hears about its own slots, or that this item was just given to them. */
-export type GearNews = { worn: Worn } | { found: ItemId };
+/** What a browser hears about its own slots, with what was in each before, or that this item was just given to them. */
+export type GearNews = { worn: Worn; last: Worn } | { found: ItemId };
 /** The quiver that people get for a bow from before bows needed one. */
 const QUIVER: ItemId = 'wooden_quiver';
 
 const noteOf = (adventure: Adventure, player: Player) => `gear:${adventure.key(player)}`;
+/** What each slot held before, for putting it back on. */
+const lastOf = (adventure: Adventure, player: Player) => `gear:last:${adventure.key(player)}`;
 /** Who was given their first boots, so that boots put away in a chest don't come back as a second pair. */
 const bootsOf = (adventure: Adventure, player: Player) => `gear:boots:${adventure.key(player)}`;
 const slotOf = (item: ItemId): WearSlot | undefined => itemInfo(item).wear;
@@ -19,17 +21,22 @@ const slotOf = (item: ItemId): WearSlot | undefined => itemInfo(item).wear;
 /** What each person wore, and what was in their bag then. */
 const known = new WeakMap<Player, { bag: Readonly<Items>; worn: Worn }>();
 
-function read(adventure: Adventure, player: Player): Worn | null {
-  const kept = adventure.recall(noteOf(adventure, player)) as Record<string, unknown> | undefined;
+function read(adventure: Adventure, note: string): Worn | null {
+  const kept = adventure.recall(note) as Record<string, unknown> | undefined;
   if (!kept) return null;
   // Skips items that this version of the game doesn't know, or that go elsewhere now.
   const at = (slot: WearSlot) => { const item = kept[slot]; return isItemId(item) && slotOf(item) === slot ? item : null; };
-  return { weapon: at('weapon'), offhand: takesBoth(at('weapon')) ? null : at('offhand'), boots: at('boots'), pendant: at('pendant') };
+  return { weapon: at('weapon'), offhand: at('offhand'), boots: at('boots'), pendant: at('pendant') };
 }
+const tell = (adventure: Adventure, player: Player, worn: Worn) => adventure.news('gear', { worn: { ...worn }, last: { ...(read(adventure, lastOf(adventure, player)) ?? NOTHING_WORN) } } satisfies GearNews, player);
+/** For the start of a page for trying things, where the first gear was never chosen. */
+export function forgetLast(adventure: Adventure, player: Player) { adventure.remember(lastOf(adventure, player), { ...NOTHING_WORN }); tell(adventure, player, wornBy(adventure, player)); }
 function wear(adventure: Adventure, player: Player, worn: Worn) {
+  const was = known.get(player)?.worn ?? NOTHING_WORN, gone = WEAR_SLOTS.filter(slot => was[slot] && was[slot] !== worn[slot]);
   known.set(player, { bag: adventure.bag(player), worn });
   adventure.remember(noteOf(adventure, player), { ...worn });
-  adventure.news('gear', { worn: { ...worn } }, player);
+  if (gone.length) adventure.remember(lastOf(adventure, player), { ...(read(adventure, lastOf(adventure, player)) ?? NOTHING_WORN), ...Object.fromEntries(gone.map(slot => [slot, was[slot]])) });
+  tell(adventure, player, worn);
   player.boots = worn.boots ? itemInfo(worn.boots).dash ?? null : null;
 }
 
@@ -37,7 +44,7 @@ function wear(adventure: Adventure, player: Player, worn: Worn) {
 export function wornBy(adventure: Adventure, player: Player): Worn {
   const bag = adventure.bag(player), last = known.get(player);
   if (last?.bag === bag) return last.worn;
-  const kept = last?.worn ?? read(adventure, player), worn: Record<WearSlot, ItemId | null> = { ...(kept ?? NOTHING_WORN) };
+  const kept = last?.worn ?? read(adventure, noteOf(adventure, player)), worn: Record<WearSlot, ItemId | null> = { ...(kept ?? NOTHING_WORN) };
   for (const slot of WEAR_SLOTS) if (worn[slot] && !bag[worn[slot]]) worn[slot] = null;
   // The Silver Staff and the Silver Spear were for one hand once.
   if (takesBoth(worn.weapon)) worn.offhand = null;
@@ -92,7 +99,7 @@ export const gear: Feature = {
     wornBy(adventure, player); firstQuiver(adventure, player);
     const worn = wornBy(adventure, player);
     player.boots = worn.boots ? itemInfo(worn.boots).dash ?? null : null;
-    adventure.news('gear', { worn: { ...worn } }, player);
+    tell(adventure, player, worn);
   },
   step(adventure) {
     for (const player of adventure.players.values()) { firstBoots(adventure, player); wornBy(adventure, player); }

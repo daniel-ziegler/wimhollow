@@ -44,6 +44,9 @@
 #worn .kit .on > kbd { background: var(--button); }
 @media (pointer: coarse) { #worn .kit .slot > kbd { display: none; } }
 
+/* What was in an empty slot, which a right click brings back. */
+#hud #worn .gear .slot.was { opacity: .8; }
+#hud .gear .slot.was > :is(img, .no-picture) { opacity: .55; filter: grayscale(.75); }
 /* The off-hand beside a weapon for both hands: only a small gray picture of it, because the slot is taken and holds nothing itself. */
 #hud .gear .slot.taken { background: var(--deep); box-shadow: none; }
 #hud .gear .slot.taken > :is(img, .no-picture) { opacity: .45; filter: grayscale(1); scale: .62; }

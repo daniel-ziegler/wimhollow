@@ -99,9 +99,5 @@ export function readRank(words: readonly string[]): number | null {
   for (const word of words) if (Object.hasOwn(TIERS, word)) tier = word as TierId; else if (Object.hasOwn(TRAITS, word)) traits.push(word as TraitId); else return null;
   return rankOf(tier, traits);
 }
-/** "Beefy Veteran Imp". A Grunt doesn't say so. */
-export const rankedName = (one: string, rank: number): string =>
-  [...traitsOf(rank).map(t => TRAITS[t].name), ...(rank & 3 ? [TIERS[tierOf(rank)].name] : []), one.replace(/(^| )./g, c => c.toUpperCase())].join(' ');
-
 /** How hard a plain one of each kind is to beat, next to an imp. */
 export const THREAT: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.3, hive: 1.4, totter: 2.2, whirl: 1.6, bellstilt: 2.8, fleecer: 4, oompaw: 3.5, moletain: 4.5 };

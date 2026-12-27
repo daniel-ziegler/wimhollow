@@ -67,7 +67,10 @@ export class FightSounds {
     /** Whether lightning is in what they strike with. */
     const shocks = (who: number) => elementsOf(game).edges.get(who) === 'lightning';
     switch (h.t) {
-      case 'pulse': { const f = [523, 659, 784][h.n]!; tone(t, 0.3, f, f * 1.01, 0.09, 'triangle'); break; }
+      case 'pulse': {
+        // Only a staff with life in it sings.
+        if (elementsOf(game).edges.get(h.who) !== 'life') { const big = h.n === 2; tone(t, big ? 0.2 : 0.12, big ? 420 : 520, big ? 150 : 230, big ? 0.16 : 0.1, 'triangle'); hiss(t, big ? 0.2 : 0.12, 2600, 700, big ? 0.2 : 0.12, 0.004); if (shocks(h.who)) hiss(t, 0.09, 6000, 2400, 0.16, 0.002); break; }
+        const f = [523, 659, 784][h.n]!; tone(t, 0.3, f, f * 1.01, 0.09, 'triangle'); break; }
       case 'swing':
         if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
         // The waves of light have a sound of their own, see 'wave'. Before the large one it draws in the air.

@@ -59,6 +59,8 @@ export class Game {
   bar: Bar = EMPTY_BAR;
   /** What you wear, as the rules last said. */
   worn: Worn = NOTHING_WORN;
+  /** What was in each of those slots before. They may not have it any more. */
+  lastWorn: Worn = NOTHING_WORN;
   /** The outfits that you have. */
   outfits: readonly OutfitId[] = [];
   readonly recipes = new Set<RecipeId>();
@@ -106,7 +108,7 @@ export class Game {
         this.land = new Land(this.map, m.objects, m.wild);
         for (const thing of m.adventure?.things ?? []) this.land.putThing(thing);
         this.bag = m.adventure?.bag ?? {}; this.bar = EMPTY_BAR;
-        this.worn = NOTHING_WORN;
+        this.worn = NOTHING_WORN; this.lastWorn = NOTHING_WORN;
         this.outfits = [];
         this.recipes.clear();
         for (const recipe of m.adventure?.recipes ?? []) this.recipes.add(recipe);
@@ -149,7 +151,7 @@ export class Game {
       case 'learned': this.recipes.add(m.recipe); break;
       case 'news':
         if (m.feature === 'bag' && 'bar' in (m.news as object)) this.bar = (m.news as unknown as Packed).bar;
-        if (m.feature === 'gear') { const news = m.news as unknown as GearNews; if ('worn' in news) this.worn = news.worn; }
+        if (m.feature === 'gear') { const news = m.news as unknown as GearNews; if ('worn' in news) { this.worn = news.worn; this.lastWorn = news.last; } }
         if (m.feature === 'look') for (const [id, picks] of (m.news as unknown as LookNews).looks) { const person = this.people.get(id); if (person) { person.picks = picks; person.outfit = outfitFrom(picks); } }
         if (m.feature === 'outfits') {
           const { wears, has } = m.news as unknown as OutfitNews;

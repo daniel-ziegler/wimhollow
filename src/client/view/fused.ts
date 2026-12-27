@@ -6,8 +6,40 @@ import { MOST_PARTS, paintForParts, shadow } from './ink';
 import { simpler } from './simpler';
 
 const simple = new WeakMap<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
+/** What a shape in other colors was made from, and how. */
+const recolored = new WeakMap<THREE.BufferGeometry, { from: THREE.BufferGeometry; key: string; paint: (color: THREE.Color) => void }>();
+const versions = new WeakMap<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
+/** The same shape in other colors. key: the same for the same colors. It costs little, because everything but the colors is shared and worked out once. */
+export function recolor(from: THREE.BufferGeometry, key: string, paint: (color: THREE.Color) => void): THREE.BufferGeometry {
+  let all = versions.get(from);
+  if (!all) versions.set(from, all = new Map());
+  let shape = all.get(key);
+  if (!shape) {
+    shape = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(from.attributes)) shape.setAttribute(name, a);
+    shape.setIndex(from.index); shape.boundingSphere = from.boundingSphere; shape.boundingBox = from.boundingBox;
+    const c = new THREE.Color();
+    for (const name of ['color', 'aDeep', 'aPale']) {
+      const own = from.getAttribute(name) as THREE.BufferAttribute | undefined;
+      if (!own) continue;
+      const out = own.clone(), done = new Map<string, readonly [number, number, number]>();
+      for (let i = 0; i < own.count; i++) {
+        const was = `${own.getX(i)} ${own.getY(i)} ${own.getZ(i)}`;
+        let to = done.get(was);
+        // A part without soft tones has zeros or less there.
+        if (!to) { c.fromBufferAttribute(own, i); if (name === 'color' || c.r + c.g + c.b > 0) paint(c); done.set(was, to = [c.r, c.g, c.b]); }
+        out.setXYZ(i, ...to);
+      }
+      shape.setAttribute(name, out);
+    }
+    all.set(key, shape); recolored.set(shape, { from, key, paint });
+  }
+  return shape;
+}
 /** A shape as fine as it has to be at this size. Parts that share one go on sharing it. */
-function simply(shape: THREE.BufferGeometry, size: number) {
+function simply(shape: THREE.BufferGeometry, size: number): THREE.BufferGeometry {
+  const other = recolored.get(shape);
+  if (other) return recolor(simply(other.from, size), other.key, other.paint);
   let known = simple.get(shape);
   if (!known) simple.set(shape, known = new Map());
   const key = size.toPrecision(2);
@@ -178,7 +210,7 @@ export function fuse(figure: THREE.Object3D, except: readonly THREE.BufferGeomet
     // Parts reach further while the figure moves, jumps or swings.
     around.radius *= 1.8;
     around.applyMatrix4(toFigure);
-    const steps = first.material === shadow ? parts.map(p => SHADOW_STEP / Math.max(1e-4, p.matrixWorld.getMaxScaleOnAxis())) : null, shapes = parts.map(p => (steps ? p.geometry : simply(p.geometry, p.matrixWorld.getMaxScaleOnAxis())));
+    const steps = first.material === shadow ? parts.map(p => SHADOW_STEP / Math.max(1e-4, p.matrixWorld.getMaxScaleOnAxis())) : null, shapes = parts.map(p => (steps ? recolored.get(p.geometry)?.from ?? p.geometry : simply(p.geometry, p.matrixWorld.getMaxScaleOnAxis())));
     const nodes = parts.map(p => (resting.has(p) ? p.parent! : p)), key = nodes.map(n => n.id).join(' '), had = known.get(key), places = had ?? new Places(figure, nodes);
     known.set(key, places);
     const whole = wholeOf(shapes, steps), fused = new Fused(places, !had, whole, paintForParts(first.material)!, around);

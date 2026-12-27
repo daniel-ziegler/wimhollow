@@ -26,7 +26,7 @@ function join(name: string) {
   line.message(JSON.stringify({ t: 'hello', name })); step();
   const news = (feature: string) => heard.flatMap(m => (m.t === 'news' && m.feature === feature ? [m.news as unknown] : []));
   return {
-    give: (...items: ItemId[]) => { for (const give of items) send('testing', { give }); }, tool: (what: Record<string, unknown>) => send('testing', what), ask: (what: Record<string, unknown>) => send('gear', what),
+    last: () => (news('gear').findLast(n => 'last' in (n as object)) as { last: Worn }).last, give: (...items: ItemId[]) => { for (const give of items) send('testing', { give }); }, tool: (what: Record<string, unknown>) => send('testing', what), ask: (what: Record<string, unknown>) => send('gear', what),
     worn: () => (news('gear').findLast(n => 'worn' in (n as object)) as { worn: Worn }).worn, most: () => (news('combat').findLast(n => 'most' in (n as object)) as { most: number }).most,
     bag: () => heard.reduce<Items>((bag, m) => (m.t === 'bag' ? m.bag : m.t === 'welcome' ? m.adventure?.bag ?? {} : bag), {}), hangUp: () => { line.closed(); step(); },
   };
@@ -43,6 +43,8 @@ describe('what people wear', () => {
     ada.hangUp(); start();
     const again = join('Ada');
     expect(again.worn()).toEqual({ ...NOTHING_WORN, boots: 'leather_boots' });
+    // What a right click on the empty slot brings back.
+    expect(again.last()).toEqual({ ...NOTHING_WORN, weapon: 'thorn_sword' });
     again.ask({ wear: 'thorn_sword' });
     expect(again.worn().weapon).toBe('thorn_sword');
   });

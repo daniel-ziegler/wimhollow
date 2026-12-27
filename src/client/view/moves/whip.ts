@@ -2,6 +2,7 @@
 // Between two strikes nothing stops or turns on the spot: each part leaves as fast as it came, and the blade goes around in a loop to where the next strike begins.
 import type { WeaponName } from '../../../rules/features/combat';
 import { mix, clamp } from '../../../rules/numbers';
+import { loft, type Points } from './loft';
 import { near, PARTS, TURNS, type Body, type PartOf } from './body';
 
 /** On by itself only where it is tried (?test=feel). much: how far apart the parts of the body are in time, how far the arm drags the blade, and how high the loops go. 1 is the usual, 0 has none of it. */
@@ -14,9 +15,10 @@ interface Strike { from: number; for: number; stays?: number; rest: number }
 export interface Whipped {
   cut: Strike; /** The body and the blade of the cut at a moment of it. */ at: (ms: number) => Body;
   /** Where it goes if nothing follows. */ rests: Body;
-  /** The strike that usually comes next, and when. */ next: { cut: Strike; at: (ms: number) => Body; sweeps: boolean; begins: number; /** It comes back the other way, so the blade has to turn around in between. */ turns: boolean } | null;
+  /** The strike that usually comes next, and when. */ next: { cut: Strike; at: (ms: number) => Body; sweeps: boolean; begins: number; /** It comes down from above, and the blade gets there in one curve. */ lofts?: boolean; /** It comes back the other way, so the blade has to turn around in between. */ turns: boolean } | null;
   /** It goes from one side to the other, and not straight ahead or down from above. */ sweeps: boolean;
   /** The blade keeps to its own way until it lands, for one that comes over the head. */ own: boolean;
+  /** One of those that the blade gets to in one curve, from wherever it was (loft.ts). */ lofts?: boolean;
 }
 
 /** How much earlier than the blade each part sets off, in milliseconds for a quick sword. Slow weapons take more. */
@@ -61,7 +63,7 @@ const mostOf = (p: PartOf, way: number) => Math.max(Math.abs(way) * 1.5, p === '
 const arrives = (leg: Leg, ms: number, cap: number) => held(leg.sets, ms, cap) * Math.min(1, 160 / ms);
 
 /** The whole swing, from where someone was and as fast as each part went (for each millisecond). */
-export function whipped({ cut, at, rests, next, sweeps, own }: Whipped, was: Body, sped: Body | null): (ms: number) => Body {
+export function whipped({ cut, at, rests, next, sweeps, own, lofts }: Whipped, was: Body, sped: Body | null): (ms: number) => Body {
   // Where the blade turns around to come back it is still going up, so that it goes through a loop and doesn't come back the way it went.
   const { much } = WHIP, began = near(was.free ? was : { ...was, freeFar: 1.03, free: 0 }, lively(at(cut.from), much)), calm = lively(rests, much);
   const parts = {} as Record<PartOf, (ms: number) => number>;
@@ -85,9 +87,15 @@ export function whipped({ cut, at, rests, next, sweeps, own }: Whipped, was: Bod
       const soon = Math.min(0.03, 5 / Math.max(60, cut.rest - goesOn)), to = calm[p];
       after = ms => settles(lands, leaves, to, soon, ms - goesOn);
     }
-    parts[p] = own && BLADE.has(p) ? ms => at(ms)[p] + (sped?.[p] ?? 0) * ms * Math.exp(-ms / 45) * (1 - clamp(ms / cut.from)) : ms => (ms < leg.begins ? curve(from, leg.a, came / slows, sets, 1 - (1 - ms / leg.begins) ** slows) : ms < leg.ends ? leg.at(ms) : ms < goesOn ? drift(ms - leg.ends) : after(ms));
+    parts[p] = own && !lofts && BLADE.has(p) ? ms => at(ms)[p] + (sped?.[p] ?? 0) * ms * Math.exp(-ms / 45) * (1 - clamp(ms / cut.from)) : ms => (ms < leg.begins ? curve(from, leg.a, came / slows, sets, 1 - (1 - ms / leg.begins) ** slows) : ms < leg.ends ? leg.at(ms) : ms < goesOn ? drift(ms - leg.ends) : after(ms));
   }
-  return ms => { const out = {} as Body; for (const p of PARTS) out[p] = parts[p](ms); out.glow = at(ms).glow; out.free = mix(began.free, 1, clamp(ms / 70)); return out; };
+  // How fast the blade goes is taken over a few milliseconds.
+  const spot = (at: (ms: number) => Points, ms: number, to: number): Points => { const a = at(ms), b = at(ms + to); return { yaw: a.yaw + (b.yaw - a.yaw) / Math.abs(to), elev: a.elev + (b.elev - a.elev) / Math.abs(to), roll: a.roll }; };
+  const pointsOf = (c: Strike, of: (ms: number) => Body, across: boolean) => { const [yaw, elev, roll] = (['yaw', 'elev', 'roll'] as const).map(p => legOf(p, c, of, across)); return (ms: number): Points => ({ yaw: yaw!.at(ms), elev: elev!.at(ms), roll: roll!.at(ms) }); }, mineAt = pointsOf(cut, at, sweeps);
+  const comes = lofts ? loft(began, { yaw: began.yaw - (sped?.yaw ?? 0), elev: began.elev - (sped?.elev ?? 0), roll: began.roll }, mineAt(cut.from), spot(mineAt, cut.from, 2), cut.from) : null;
+  const end = cut.from + cut.for - 0.01, then = next?.lofts ? next : null, long = then ? then.begins - end : 0, thenAt = then && pointsOf(then.cut, then.at, then.sweeps), goes = then && thenAt && loft(mineAt(end), spot(mineAt, end, -4), thenAt(then.cut.from), spot(thenAt, then.cut.from, 2), long + then.cut.from);
+  const blade = (ms: number): Points | null => (comes && ms < cut.from ? comes(ms) : goes && ms > end ? goes(ms - end < long ? ms - end : long + 60 * (1 - Math.exp((end + long - ms) / 60))) : null);
+  return ms => { const out = {} as Body; for (const p of PARTS) out[p] = parts[p](ms); const mine = blade(ms); if (mine) { out.yaw = mine.yaw; out.elev = mine.elev; out.roll = mine.roll; } out.glow = at(ms).glow; out.free = mix(began.free, 1, clamp(ms / 70)); return out; };
 }
 
 const GRID = 4;
