@@ -16,7 +16,8 @@ interface Page {
   /** Brings back the enemies and friends from before. */
   back(): void;
 }
-const BEST = 'endless-best', MOST_KEPT = 30, SHOWN = 6, NUMBERS = 1000;
+/** The number goes up when the waves change so much that older runs can't be compared. */
+const BEST = 'endless-best-2', MOST_KEPT = 30, SHOWN = 6, NUMBERS = 1000;
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const further = (a: Run, b: Run) => a.wave - b.wave || a.beaten - b.beaten || a.damage - b.damage;
 const readBest = () => kept.read<Record<string, Run>>(BEST) ?? {};

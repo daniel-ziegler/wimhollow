@@ -17,7 +17,7 @@ const NAMES: Record<keyof Choice, string> = { offhand: 'Off-hand', weapon: 'Main
 const FOES: Record<FoesName, string> = { imps: 'Seven imps', mixed: 'Mixed group', wartlock: 'The Wartlock' };
 /** What to do, and when. */
 export const HOW: Record<string, string> = {
-  greatsword: 'It takes both hands. Hold left click for two wide cuts and one all around you, then PRESS to drive it into the ground: thorns come up in a line and hold small enemies.',
+  greatsword: 'It takes both hands. Hold left click for two wide cuts and one all around you, then PRESS to drive it into the ground: wooden spikes come up in a line and hold small enemies.',
   moonsliver: 'Hold left click for the whole combo: a stab, three quick cuts, and a deep stab that sends three feathers of light ahead.',
   frostfang: 'It takes both hands. Hold left click: a cut up from one side and from the other, a cut nearly all around, and a smash. PRESS to spin with it and cut everyone around you. You can walk meanwhile, and the quicker your weapon, the more turns there are.',
   bellringer: 'Hold left click: a heavy swing from one side, a heavy swing from the other, then it comes down far ahead and sends out one big ring.',

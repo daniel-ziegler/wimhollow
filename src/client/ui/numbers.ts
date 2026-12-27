@@ -81,7 +81,7 @@ export function numbersOf(piece: SlotBuild): Numbers {
   return all;
 }
 
-/** What a Bloom Staff's last pulse does to the enemies around the friend it heals. */
+/** What a Wooden Staff's last pulse does to the enemies around the friend it heals. */
 export const aroundFriend = ({ element, stronger }: SlotBuild) => (element === 'fire' ? burns(STRENGTH * stronger) : element === 'lightning' ? jumps(STRENGTH * stronger) : 0);
 /** The small move that this piece lends through a Buckle. */
 export function lentBy(piece: SlotBuild): Numbers {
