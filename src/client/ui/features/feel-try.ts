@@ -18,6 +18,7 @@ import { hitNumbers } from './hit-numbers';
 import { feelKnobs, movedText, readMoved } from './feel-knobs';
 import { side, type App } from './screen';
 import { onQuickGear } from '../quick-gear';
+import { HIT_LOOKS, HIT_NAMES, hitKnobs, hitLook, type HitLook } from '../../view/features/hit-looks';
 
 const FIGHTS: Record<FeelFoes, string> = { still: 'Stand still', imps: 'Five imps', mixed: 'Mixed group' };
 const BETWEEN: Record<JointId, string> = { finish: 'Combo → off-hand', answer: 'Off-hand → combo', dash: 'Dash → combo', away: 'Combo → dash' };
@@ -46,10 +47,18 @@ function readLooks(text: string | null) {
   }
 }
 
+/** "cut,size.1.2": which look hits have, and what was moved in it. The page begins with the one that Claude would take. */
+const hitText = () => [hitLook.now, ...hitKnobs().filter(k => Math.abs(k.get() - k.was) > 1e-6).map(k => `${k.key}.${Number(k.get().toFixed(3))}`)].join(',');
+function readHit(text: string | null) {
+  const [look, ...moved] = (text ?? '').split(',');
+  hitLook.now = look && Object.hasOwn(HIT_LOOKS, look) ? look as HitLook : 'cut';
+  for (const one of moved) { const [key, ...rest] = one.split('.'), value = Number(rest.join('.')), knob = hitKnobs().find(k => k.key === key); if (knob && rest.length && Number.isFinite(value)) knob.set(Math.min(knob.max, Math.max(knob.min, value))); }
+}
+
 export function feelPage(app: App) {
   const small = matchMedia('(max-width: 740px), (max-height: 500px)').matches, fight = fightOf(app.game);
   let feel: Feel = readFeel(query.get('feel')) ?? READY[0]!.feel, joint: JointId = 'finish', foes: FeelFoes = Object.keys(FIGHTS).find((f): f is FeelFoes => f === query.get('fight')) ?? 'still', started = false;
-  readLooks(query.get('look')); readMoved(query.get('tune'));
+  readLooks(query.get('look')); readMoved(query.get('tune')); readHit(query.get('hit'));
   document.body.classList.add('trying-feel');
 
   const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
@@ -82,6 +91,7 @@ export function feelPage(app: App) {
   box.append(row('Enemies', ...(Object.keys(FIGHTS) as FeelFoes[]).map(f => pressed(button(FIGHTS[f], () => meet(f)), () => foes === f))).part);
   // They stand beside you, and are hurt again a moment after they are well.
   box.append(row('Ally', pressed(button('Someone to heal', () => { ally = !ally; app.ask('testing', { ally }); mark(); }), () => ally)).part);
+  box.append(row('Hit effect', ...(Object.keys(HIT_NAMES) as HitLook[]).map(l => pressed(button(HIT_NAMES[l], () => { hitLook.now = l; knobs.again(); mark(); }), () => hitLook.now === l))).part);
   box.append(row('Ready to try', ...READY.map(r => pressed(button(r.name, () => { joint = JOINT_IDS.find(j => r.feel.joints[j]) ?? joint; wear(r.feel); }), () => textOf(r.feel) === textOf(feel)))).part);
   const picks = <K extends 'weapon' | 'offhand' | 'pendant' | 'boots'>(key: K, title: string, all: readonly Feel[K][]) => {
     const { part, head } = row(title, ...all.map(item => {
@@ -125,7 +135,7 @@ export function feelPage(app: App) {
 
   picks('weapon', 'Main hand', CHOICES.weapon); picks('offhand', 'Off-hand', CHOICES.offhand); picks('pendant', 'Pendant on your weapon', CHOICES.pendant); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${foes === 'still' ? '' : `&fight=${foes}`}${ally ? '&ally' : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${foes === 'still' ? '' : `&fight=${foes}`}${ally ? '&ally' : ''}${hitText() === 'cut' ? '' : `&hit=${hitText()}`}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0;
   const remember = () => { clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
   const knobs = feelKnobs(remember);

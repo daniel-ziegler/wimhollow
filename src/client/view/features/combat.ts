@@ -10,7 +10,7 @@ import { rushCharge } from '../../../rules/features/spear';
 import { chargeOf } from '../../../rules/features/storm-staff';
 import { TEST } from '../../address';
 import { elementsOf } from '../../elements';
-import { fightOf, ownStops, TURNING, type SeenImp, type Swing } from '../../fight';
+import { fightOf, ownStops, TURNING, type Happening, type SeenImp, type Swing } from '../../fight';
 import type { Blade, Game, More, Person, Pose } from '../../game';
 import type { ItemId } from '../../../rules/items';
 import { Sting } from '../../pack/sting';
@@ -22,7 +22,7 @@ import { aboveYou } from '../mountain/ground';
 import type { ForestView } from '../forest/forest';
 import { footingAt } from '../forest/soil';
 import { CARRY, onBlade, tipOf } from '../people';
-import { fuse } from '../fused';
+import { flashesOf, fuse } from '../fused';
 import { calmer, heldOf, PARTS, type Body } from '../moves/body';
 import { springAt } from '../moves/springs';
 import { RELEASE, stormDance, trailOf, WOUND } from '../moves/storm-dance';
@@ -34,6 +34,7 @@ import { coresOf } from './cores';
 import { LATER } from './dash';
 import { FIGURES, type Figure } from './figures';
 import { HealthBar } from './health-bar';
+import { HIT_LOOKS, hitLook, HitMarks } from './hit-looks';
 import { acrossOf, drivenBy, Gashes, throwOff } from './hit-marks';
 import type { FeatureView, Scene } from './scene';
 import { Stir } from './stir';
@@ -83,7 +84,7 @@ void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - uWid
   }
 }
 
-const BACK = new THREE.Matrix4();
+const BACK = new THREE.Matrix4(), TURN = new THREE.Matrix4();
 const YELLOW = 0xffd23f;
 /** The "!" in one piece, its ink first and the color on top. */
 function bang(color: number) {
@@ -137,6 +138,8 @@ class Foe {
   /** Holds the figure, and leans with the blow that hit it. */
   private readonly leans = new THREE.Group();
   private readonly tilt = { x: 0, z: 0, flat: 0 }; private readonly speed = { x: 0, z: 0, flat: 0 };
+  /** How a look of hits presses it together: which way, how far, and until when it is white. */
+  private readonly squeeze = { way: 0, much: 0, at: -1e9, white: -1e9 };
   private readonly figure: Figure; private readonly lane; private readonly marks;
   constructor(kind: SeenImp['kind'], private readonly game: Game) {
     this.figure = FIGURES[kind].make(); fuse(this.figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind);
@@ -153,19 +156,26 @@ class Foe {
     const most = LEAN.push * 1.1, fast = Math.hypot(this.speed.x, this.speed.z);
     if (fast > most) { this.speed.x *= most / fast; this.speed.z *= most / fast; }
   }
-  private lean(imp: SeenImp, seconds: number) {
-    const { tilt, speed } = this, { matrix } = this.leans;
+  /** much: how far, from 0 to about 0.6. Big ones give way less. white: for how many milliseconds. */
+  squeezed(imp: SeenImp, way: number, much: number, white: number, now: number) { Object.assign(this.squeeze, { way, much: Math.min(0.5, much * Math.min(1, 1.45 / FIGURES[imp.kind].tall)), at: now, white: now + white }); }
+  private lean(imp: SeenImp, now: number, seconds: number) {
+    const { tilt, speed, squeeze } = this, { matrix } = this.leans, since = (now - squeeze.at) / 1000;
     for (let left = Math.min(seconds, 0.1); left > 1e-6; left -= 0.008) for (const k of ['x', 'z', 'flat'] as const) { const step = Math.min(left, 0.008); speed[k] -= (tilt[k] * LEAN.stiff + speed[k] * LEAN.slows) * step; tilt[k] += speed[k] * step; }
     const far = Math.hypot(tilt.x, tilt.z);
     matrix.identity(); this.leans.matrixWorldNeedsUpdate = true;
-    if (far + Math.abs(tilt.flat) < 0.002) return;
+    const pressed = squeeze.much && since < 0.5 ? squeeze.much * Math.exp(-since * 11) * Math.cos(since * 26) : 0;
+    if (far + Math.abs(tilt.flat) + Math.abs(pressed) < 0.002) return;
     const flat = 1 - Math.min(0.3, tilt.flat), wide = 1 / Math.sqrt(flat);
     // Around the ground under it. The figure stands in the world by itself.
-    tip(matrix.makeScale(wide, flat, wide).setPosition(imp.x, 0, imp.z), Math.atan2(tilt.x, tilt.z), far).multiply(BACK.makeTranslation(-imp.x, 0, -imp.z));
+    tip(matrix.makeScale(wide, flat, wide).setPosition(imp.x, 0, imp.z), Math.atan2(tilt.x, tilt.z), far);
+    // Thinner along the blow, and wider and taller across it.
+    if (pressed) matrix.multiply(TURN.makeRotationY(squeeze.way)).multiply(TURN.makeScale(1 + pressed * 0.45, 1 + pressed * 0.3, 1 - pressed)).multiply(TURN.makeRotationY(-squeeze.way));
+    matrix.multiply(BACK.makeTranslation(-imp.x, 0, -imp.z));
   }
   frame(imp: SeenImp, now: number, seconds: number) {
-    this.lean(imp, seconds);
+    this.lean(imp, now, seconds);
     if (this.sting) this.sting.pose(imp, now, seconds, elementsOf(this.game).ails.get(imp.id)); else this.figure.pose(imp, now, seconds);
+    if (now < this.squeeze.white) for (const f of flashesOf(this.figure.group)) { f.color.set(0xffffff); f.opacity = 1; f.visible = true; }
     // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
     if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);
     else if (!this.figure.steps) this.figure.group.position.y += footingAt(this.game.land.map, imp.x, imp.z); // long legs find the ground by themselves
@@ -643,6 +653,7 @@ class CombatScene implements Scene {
   private readonly bits = new Bits();
   private readonly sparks = new BlowSparks();
   private readonly gashes = new Gashes();
+  private readonly marks = new HitMarks(this.sparks);
   private readonly stir: Stir;
   private readonly stars = [star(), star(), star()].map(mesh => ({ mesh, at: -1e9, size: 1 }));
   private nextStar = 0;
@@ -662,7 +673,7 @@ class CombatScene implements Scene {
     this.stir = new Stir(game, this.fight, this.bits, this.sparks, (dir, tiles, now) => this.jolt(dir, tiles, now));
     this.bits.mesh.onBeforeRender = (_renderer, _scene, camera) => { FACING.copy(camera.quaternion); };
     this.wave.mesh.renderOrder = 3;
-    this.group.add(this.wave.mesh, this.bits.mesh, this.sparks.mesh, this.gashes.group, ...this.stars.map(s => s.mesh));
+    this.group.add(this.wave.mesh, this.bits.mesh, this.sparks.mesh, this.gashes.group, this.marks.mesh, ...this.stars.map(s => s.mesh));
   }
   first() { const lane = new Lane('imp').mesh; lane.visible = true; return [lane, new Marks('imp').group, new Streak().mesh, new Slash().mesh]; }
   onLand(land: ForestView) { this.stir.land = land; }
@@ -686,12 +697,12 @@ class CombatScene implements Scene {
     for (const h of fight.happened) this.happen(h, now);
     const since = now - this.kick.at, push = since < 400 ? 1.25 * clamp((since + 10) / 36) * Math.exp(-since / 62) * Math.cos(since / 40) : 0; // it swings back only once, or it would tremble
     this.nudge.x = this.kick.x * push; this.nudge.z = this.kick.z * push;
-    this.stir.frame(now); this.bits.frame(seconds * fight.tempo); this.sparks.frame(seconds * fight.tempo); this.gashes.frame(now);
+    this.stir.frame(now); this.bits.frame(seconds * fight.tempo); this.sparks.frame(seconds * fight.tempo); this.gashes.frame(now); this.marks.frame(now, id => fight.imps.get(id));
     const wave = (now - this.wave.at) / 260;
     this.wave.mesh.visible = wave < 1;
     this.wave.mesh.scale.setScalar((0.35 + 0.85 * out3(clamp(wave))) * this.wave.size); this.wave.mesh.material.opacity = 0.85 * (1 - clamp(wave)) ** 1.5;
     for (const s of this.stars) {
-      const q = (now - s.at) / 180;
+      const q = (now - s.at) / HIT_LOOKS.star.last;
       s.mesh.visible = q < 1;
       s.mesh.scale.setScalar(s.size * (q < 0.35 ? 0.55 + q * 1.6 : 1.1 - (q - 0.35) * 0.55));
     }
@@ -834,6 +845,15 @@ class CombatScene implements Scene {
     s.at = now; s.size = size; s.mesh.position.set(x, y, z); s.mesh.quaternion.copy(FACING); s.mesh.rotateZ(Math.random() * 6);
   }
 
+  /** A hit in one of the other looks. Lightning has a zap of its own on whoever it hits, and arrows and knives stick in them. */
+  private struck(h: Extract<Happening, { t: 'hit' | 'beaten' }>, move: number, across: ReturnType<typeof acrossOf>, hard: number, now: number) {
+    const element = elementsOf(this.game).edges.get(h.by), imp = this.fight.imps.get(h.imp), l = HIT_LOOKS[hitLook.now];
+    if (h.far || element === 'lightning' || kinOf(h.weapon) === 'willow_bow') return;
+    const { wide, tall } = FIGURES[h.kind], among = this.fight.happened.filter(o => o.t === 'hit' && o.by === h.by).length;
+    this.marks.show({ id: h.imp, x: h.x, z: h.z, dir: h.dir, weapon: h.weapon, move, across, hard, element, wide, tall: (imp && FIGURES[h.kind].tallNow?.(imp)) ?? tall, among }, FACING, now);
+    if (imp) this.foes.get(h.imp)?.squeezed(imp, drivenBy(h.dir, across), l.squeeze * Math.sqrt(hard) * (across === null ? 0.5 : 1), l.white, now);
+  }
+
   private happen(h: (typeof this.fight.happened)[number], now: number) {
     const { bits } = this;
     switch (h.t) {
@@ -842,10 +862,11 @@ class CombatScene implements Scene {
         // The picture goes along with the blow, also to the side.
         if (h.by === this.game.you) this.jolt(h.dir + (across ?? 0) * 0.6, (heavy ? 0.14 : 0.11) * hard * (SHAKES[h.weapon] ?? 1), now);
         throwOff(bits, h, move, calm && !h.far);
+        if (hitLook.now !== 'star') { this.struck(h, move, across, hard, now); break; }
         // What the element does shows by itself, and a star over it would be too much. A fireball brings its own sparks.
         if (calm || h.far || kinOf(h.weapon) === 'willow_bow') break;
         const x = h.x - Math.sin(h.dir) * 0.4, z = h.z - Math.cos(h.dir) * 0.4, blade = kinOf(h.weapon) === 'thorn_sword' || (kinOf(h.weapon) === 'greatsword' && h.weapon !== 'storm_staff') || h.weapon === 'harvest_sickle';
-        this.star(x, 0.62, z, (kinOf(h.weapon) === 'acorn_maul' ? 0.78 : blade ? 0.46 : 0.54) * (1 + (hard - 1) * 0.6), now);
+        this.star(x, 0.62, z, (kinOf(h.weapon) === 'acorn_maul' ? 0.78 : blade ? 0.46 : 0.54) * (1 + (hard - 1) * HIT_LOOKS.star.heavy) * HIT_LOOKS.star.size, now);
         if (blade && across !== 0) this.gashes.show(h.x - Math.sin(h.dir) * 0.15, 0.62, h.z - Math.cos(h.dir) * 0.15, h.dir, across, (heavy ? 1.15 : 0.95) * hard, FACING, now);
         break;
       }
