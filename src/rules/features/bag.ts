@@ -1,6 +1,6 @@
 // The nine items in each person's bar, and the recipes they gather for. What is in the bag itself is in adventure.ts.
 import type { Adventure } from '../adventure';
-import { freeSlot, RECIPES, holds, isItemId, isLoose, isRecipeId, itemInfo, listItems, RECIPE_IDS, roomFor, SPACES, spacesUsed, type ItemId, type Items, type RecipeId } from '../items';
+import { freeSlot, RECIPES, holds, isItemId, isLoose, isRecipeId, itemInfo, listItems, RECIPE_IDS, roomFor, SPACES, spacesUsed, toolSlotOf, type ItemId, type Items, type RecipeId } from '../items';
 import { isPatch } from '../patchwork';
 import { KNOWN } from '../teaches';
 import type { Player } from '../world';
@@ -55,7 +55,8 @@ function read(adventure: Adventure, player: Player): Packed | null {
   // Bars saved before this was kept: whoever had something loose took it from somewhere.
   const taken = kept.taken ?? [...(kept.bar ?? []), ...(kept.placed ?? []), ...listItems(adventure.bag(player)).map(([item]) => item)].some(item => isItemId(item) && isLoose(item));
   // Skips items and recipes that this version of the game doesn't know.
-  return { bar: EMPTY_BAR.map((_, i) => { const item = kept.bar?.[i]; return isItemId(item) ? item : null; }), chosen: (kept.chosen ?? []).filter(isRecipeId), old: (kept.old ?? []).filter(isRecipeId), placed: (kept.placed ?? []).filter(isItemId), taken: taken === true, fresh: isItemId(kept.fresh) ? kept.fresh : null };
+  // With gear, tools have slots of their own, so they leave the bars saved before that. They are still in the bag.
+  return { bar: EMPTY_BAR.map((_, i) => { const item = kept.bar?.[i]; return isItemId(item) && !(adventure.gear && toolSlotOf(item)) ? item : null; }), chosen: (kept.chosen ?? []).filter(isRecipeId), old: (kept.old ?? []).filter(isRecipeId), placed: (kept.placed ?? []).filter(isItemId), taken: taken === true, fresh: isItemId(kept.fresh) ? kept.fresh : null };
 }
 function write(adventure: Adventure, player: Player, { bar, chosen, old, placed, taken, fresh }: Packed) {
   const kept = { bar: [...bar], chosen: [...chosen], old: [...old], placed: [...placed], taken, fresh: fresh && adventure.bag(player)[fresh] ? fresh : null };
@@ -72,19 +73,19 @@ export function hasTaken(adventure: Adventure, player: Player) {
   const kept = read(adventure, player) ?? NOTHING_YET(adventure);
   if (!kept.taken) write(adventure, player, { ...kept, taken: true });
 }
-/** Gives items their first place in the bar, as long as there are empty slots. What people wear has slots of its own, see gear.ts, and patches are only for the patchwork. */
-function fill(bar: Bar, items: readonly ItemId[]): Bar {
+/** Gives items their first place in the bar, as long as there are empty slots. What people wear has slots of its own, see gear.ts, and so have tools with gear, and patches are only for the patchwork. */
+function fill(bar: Bar, items: readonly ItemId[], gear: boolean): Bar {
   for (const item of items) {
     const slot = bar.indexOf(null);
     if (slot < 0) break;
-    if (!bar.includes(item) && !itemInfo(item).wear && !isPatch(item)) bar = arrange(bar, item, slot);
+    if (!bar.includes(item) && !itemInfo(item).wear && !isPatch(item) && !(gear && toolSlotOf(item))) bar = arrange(bar, item, slot);
   }
   return bar;
 }
 
 /** The bar once these new items are in the bag. What no longer fits into the bag goes into free slots, too. */
-export function settle(bag: Readonly<Items>, bar: Bar, added: readonly ItemId[]): Bar {
-  bar = fill(bar, added);
+export function settle(bag: Readonly<Items>, bar: Bar, added: readonly ItemId[], gear = false): Bar {
+  bar = fill(bar, added, gear);
   while (spacesUsed(bag, bar) > SPACES) {
     const slot = freeSlot(bag, bar), loose = listItems(bag).map(([item]) => item).filter(item => isLoose(item) && !bar.includes(item)), item = loose.at(-1);
     if (slot < 0 || !item) break;
@@ -109,7 +110,7 @@ function hold(adventure: Adventure, player: Player, item: ItemId | null) {
 
 /** Someone crafted this. It goes into the slot for what is new and into their hand. What was in that slot gets an empty one in the bar, or else is only in the bag. */
 export function justMade(adventure: Adventure, player: Player, item: ItemId) {
-  const kept = read(adventure, player) ?? NOTHING_YET(adventure), bar = kept.fresh && kept.fresh !== item ? fill(kept.bar, [kept.fresh]) : kept.bar;
+  const kept = read(adventure, player) ?? NOTHING_YET(adventure), bar = kept.fresh && kept.fresh !== item ? fill(kept.bar, [kept.fresh], adventure.gear) : kept.bar;
   // Nobody has to gather for it any more.
   const chosen = kept.chosen.filter(id => RECIPES[id].makes !== item);
   write(adventure, player, { ...kept, bar, chosen, fresh: item });
@@ -125,7 +126,7 @@ export const bag: Feature = {
     const before = kept !== null && !('old' in (adventure.recall(noteOf(adventure, player)) as object));
     if (before) write(adventure, player, { ...kept, old: RECIPE_IDS.filter(id => adventure.knows(id)) });
     else if (kept) adventure.news('bag', { bar: [...kept.bar], chosen: [...kept.chosen], old: [...kept.old], placed: [...kept.placed], taken: kept.taken, fresh: kept.fresh }, player);
-    else if (listItems(items).length) write(adventure, player, { ...NOTHING_YET(adventure), bar: fill(EMPTY_BAR, listItems(items).map(([item]) => item)), taken: listItems(items).some(([item]) => isLoose(item)) });
+    else if (listItems(items).length) write(adventure, player, { ...NOTHING_YET(adventure), bar: fill(EMPTY_BAR, listItems(items).map(([item]) => item), adventure.gear), taken: listItems(items).some(([item]) => isLoose(item)) });
     else adventure.news('bag', { bar: [...EMPTY_BAR], chosen: [], old: [...NOTHING_YET(adventure).old], placed: [], taken: false, fresh: null }, player);
   },
   left(adventure, player) { hold(adventure, player, null); },
@@ -137,7 +138,7 @@ export const bag: Feature = {
       const held = hands.get(player);
       if (held && !items[held]) hold(adventure, player, null);
       const added = listItems(items).map(([item]) => item).filter(item => !before[item]);
-      const kept = read(adventure, player) ?? NOTHING_YET(adventure), bar = settle(items, kept.bar, added.filter(item => item !== kept.fresh));
+      const kept = read(adventure, player) ?? NOTHING_YET(adventure), bar = settle(items, kept.bar, added.filter(item => item !== kept.fresh), adventure.gear);
       if (bar !== kept.bar || (kept.fresh && !items[kept.fresh])) write(adventure, player, { ...kept, bar });
       // Until they plant one, a seed they pick up is shown big, with what to do with it.
       if (added.includes('gem_seed') && !kept.placed.includes('gem_seed')) adventure.news('bag', { got: 'gem_seed', soon: true }, player);
@@ -147,6 +148,7 @@ export const bag: Feature = {
     if (hand === null || (isItemId(hand) && holds(adventure.bag(player), { [hand]: 1 }))) hold(adventure, player, hand);
     const kept = read(adventure, player) ?? NOTHING_YET(adventure);
     if (typeof slot === 'number' && Number.isInteger(slot) && slot >= 0 && slot < SLOTS && (item === null || isItemId(item))) {
+      if (item !== null && adventure.gear && toolSlotOf(item)) return;
       if (item !== null && !kept.bar.includes(item) && !holds(adventure.bag(player), { [item]: 1 })) return;
       const bar = rearrange(adventure.bag(player), kept.bar, item, slot, swap === true);
       if (!bar) adventure.say(player, NO_ROOM);
