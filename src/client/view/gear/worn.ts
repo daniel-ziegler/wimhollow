@@ -25,9 +25,9 @@ export function bloomStaff(): Shape {
 }
 
 /** Pale carved wood, from its light side to its dark one, and what a thistle is of: its thorns, and its petals from the outer ones to the inner. The two swords have the same, see thorn-sword.ts. */
-export const CARVED = 0xf0d2a0, THORN = plums[1], BLOOM = [plums[2], 0xb079c4, 0xc99ad8] as const;
+const CARVED = 0xf0d2a0, THORN = plums[1], BLOOM = [plums[2], 0xb079c4, 0xc99ad8] as const;
 /** A thistle's head, which grows along +y from its stem at 0: a bud of green scales, and petals that open like a brush. `size` is how wide the bud is to each side. */
-export function thistle(size: number, around = 11): THREE.BufferGeometry[] {
+function thistle(size: number, around = 11): THREE.BufferGeometry[] {
   const petals = ([[around + 2, 0.72, 1.5, 0], [around, 0.42, 1.7, 0.5], [around - 3, 0.14, 1.75, 0.2]] as const).flatMap(([n, lean, long, off], row) => Array.from({ length: n }, (_, i) =>
     piece(petal({ long: size * long, wide: size * 0.5, thick: size * 0.1, bend: -0.25, cup: 0.25, belly: 0.62, tip: 1.1, rows: 5, sides: 6 }).translate(0, 0, size * (0.5 - row * 0.16)).rotateX(lean), BLOOM[row]!, [0, size * 1.25, 0], [0, (i + off) / n * TAU, 0])));
   const cup = Array.from({ length: 3 }, (_, row) => Array.from({ length: 9 }, (_, i) =>
@@ -37,7 +37,7 @@ export function thistle(size: number, around = 11): THREE.BufferGeometry[] {
 /** Turned and moved, with the ink lines that its corners remember turned along. */
 export const placed = (parts: THREE.BufferGeometry[], at: Three, turn: Three) => parts.map(g => put(g, at, turn));
 /** A thorn that points along `a`, in radians from straight up toward +x. */
-export const thorn = (x: number, y: number, a: number, long = 0.13, wide = 0.034) => piece(new THREE.ConeGeometry(wide, long, 6).translate(0, long * 0.35, 0), THORN, [x, y, 0], [0, 0, -a]);
+const thorn = (x: number, y: number, a: number, long = 0.13, wide = 0.034) => piece(new THREE.ConeGeometry(wide, long, 6).translate(0, long * 0.35, 0), THORN, [x, y, 0], [0, 0, -a]);
 
 /** A wide hooked blade of carved wood with thorns along its back, which grows out of a thistle. */
 export function harvestSickle(): Shape {

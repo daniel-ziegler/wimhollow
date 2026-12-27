@@ -16,7 +16,7 @@ import { kindOf } from './kinds';
 /** Distances in tiles, times in milliseconds. refill: how much damage of the main hand brings one back. fast: in tiles a second. */
 export const KNIVES = { most: 4, damage: 8, reach: 7, wide: 0.35, refill: 25, fast: 18, wait: 300 } as const;
 
-export type Enemy = Imp | Foe;
+type Enemy = Imp | Foe;
 export type OffhandNews =
   | { t: 'knife'; by: number; dir: number; far: number; ms: number }
   /** They fly back from the enemy at this place. */
@@ -35,14 +35,14 @@ interface State {
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { knives: new Map(), swings: new Map(), later: [] }).get(adventure)!;
 const tell = (adventure: Adventure, news: OffhandNews, to?: Player) => adventure.news('offhands', news as unknown as Note, to);
-export const tenth = (n: number) => Math.round(n * 10) / 10;
-export const wideOf = (who: Enemy) => ('kind' in who ? kindOf(who).target : who.radius);
-export const alive = (adventure: Adventure, who: Enemy) => ('kind' in who ? who.hp > 0 && who.state !== 'dead' && impsIn(adventure).has(who.id) : foesIn(adventure).has(who));
+const tenth = (n: number) => Math.round(n * 10) / 10;
+const wideOf = (who: Enemy) => ('kind' in who ? kindOf(who).target : who.radius);
+const alive = (adventure: Adventure, who: Enemy) => ('kind' in who ? who.hp > 0 && who.state !== 'dead' && impsIn(adventure).has(who.id) : foesIn(adventure).has(who));
 /** How much stronger its own damage is. A Twin Cherry makes it half as strong again, as with a main hand. */
-export const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
 
 /** Harm by an off-hand, with what its pendant does on top. */
-export function deal(adventure: Adventure, player: Player, who: Enemy, damage: number, piece: SlotBuild) {
+function deal(adventure: Adventure, player: Player, who: Enemy, damage: number, piece: SlotBuild) {
   if (!alive(adventure, who)) return;
   harm(adventure, player, who, tenth(damage), piece);
   if (piece.element && (piece.element === 'life' || alive(adventure, who))) add(adventure, player, piece.element, [who], damage);
