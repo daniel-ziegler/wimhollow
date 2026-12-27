@@ -1,7 +1,6 @@
 // A smooth beam of light that bends: it can run between two places, wind around somebody, or snake along the ground. It has a real place in the world, so
 // whoever stands in front of it covers it.
 import * as THREE from 'three';
-import { release } from './kept';
 
 const POINTS = 64, LAYERS = [1, 0.66, 0.3] as const;
 export class Ribbon {
@@ -27,5 +26,5 @@ export class Ribbon {
     }
     this.at.needsUpdate = true;
   }
-  dispose() { this.mesh.geometry.dispose(); release(this.mesh.material); }
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }

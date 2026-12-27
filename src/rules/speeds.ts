@@ -36,6 +36,10 @@ export interface SlowPicture {
   people: number; creatures: number; draws: number; triangles: number;
   /** What was made new for it: programs for the graphics chip, shapes and pictures. */
   shaders: number; shapes: number; textures: number;
+  /** Programs that were drawn with for the first time, which can make the chip's driver build them again, and things left out because theirs weren't ready (client/view/shaders.ts). */
+  firsts: number; late: number;
+  /** How long the page was busy in pieces of 50 ms or more, with the game's code or anything else, such as the browser's own work. Null where the browser doesn't tell, and in older reports. */
+  busy: number | null;
 }
 /** About a minute of play. Only pictures of the world count, not loading, a hidden page, or an open bag. */
 export interface SpeedPart {
@@ -74,7 +78,7 @@ export function readReport(body: string): SpeedReport | null {
     speed: {
       seconds, pictures, gaps: list(s.gaps, 80).map(g => nums(g, 2) as Counts[number]), code: num(s.code), chip: some(s.chip), points: nums(s.points, 2) as [number, number], tall: num(s.tall),
       places: list(s.places, 60).map(p => nums(p, 5) as SpeedPart['places'][number]),
-      worst: list(s.worst, WORST).map(object).map(w => ({ ms: num(w.ms), x: num(w.x), z: num(w.z), code: num(w.code), after: num(w.after), people: num(w.people), creatures: num(w.creatures), draws: num(w.draws), triangles: num(w.triangles), shaders: num(w.shaders), shapes: num(w.shapes), textures: num(w.textures) })),
+      worst: list(s.worst, WORST).map(object).map(w => ({ ms: num(w.ms), x: num(w.x), z: num(w.z), code: num(w.code), after: num(w.after), people: num(w.people), creatures: num(w.creatures), draws: num(w.draws), triangles: num(w.triangles), shaders: num(w.shaders), shapes: num(w.shapes), textures: num(w.textures), firsts: num(w.firsts), late: num(w.late), busy: some(w.busy) })),
     },
   };
 }
@@ -121,7 +125,8 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const middle = (corner: number) => corner + SQUARE / 2;
 const slowLine = (s: Slow) => {
   const fresh = [s.shaders && plural(s.shaders, 'shader'), s.shapes && plural(s.shapes, 'shape'), s.textures && plural(s.textures, 'texture')].filter(Boolean).join(', ');
-  return `    ${Math.round(s.ms)} ms at ${s.x.toFixed(0)}, ${s.z.toFixed(0)} in ${s.world}: code ${Math.round(s.code)} ms, ${Math.round(s.after)} s after arriving, ${plural(s.people, 'player')}, ${plural(s.creatures, 'creature')}, ${s.draws} draws, ${Math.round(s.triangles / 1000)}k triangles${fresh ? `, newly made: ${fresh}` : ''} (${short(s.build)}, ${when(s.came)})`;
+  const more = `${s.busy == null ? '' : `, page busy ${Math.round(s.busy)} ms`}${fresh ? `, newly made: ${fresh}` : ''}${s.firsts ? `, first drawn: ${plural(s.firsts, 'shader')}` : ''}${s.late ? `, waiting: ${plural(s.late, 'thing')}` : ''}`;
+  return `    ${Math.round(s.ms)} ms at ${s.x.toFixed(0)}, ${s.z.toFixed(0)} in ${s.world}: code ${Math.round(s.code)} ms, ${Math.round(s.after)} s after arriving, ${plural(s.people, 'player')}, ${plural(s.creatures, 'creature')}, ${s.draws} draws, ${Math.round(s.triangles / 1000)}k triangles${more} (${short(s.build)}, ${when(s.came)})`;
 };
 
 /** Takes the reports one by one, and says in words what is in them. */

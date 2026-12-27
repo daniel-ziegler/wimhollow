@@ -23,7 +23,7 @@ function live(game: Game): Scene {
   let sparking = false;
   const drop = (id: number) => { const ball = balls.get(id); balls.delete(id); if (ball) { group.remove(ball.flat.mesh); ball.flat.dispose(); } return ball; };
   return {
-    group,
+    group, first() { const own = new Fire(); own.wink({ x: 0, y: 0.5, z: 0 }); own.update(0.016); return [own.mesh, new FlatBall(0).mesh]; },
     welcome() { for (const id of [...balls.keys()]) drop(id); },
     news(message) {
       const m = message as FireballNews;

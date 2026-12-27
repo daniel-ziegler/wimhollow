@@ -15,6 +15,7 @@ import { ValleyView, type LandView, type Walker } from './land';
 import { shareOf } from './areas/flora';
 import { ObjectsView } from './objects';
 import { Outline } from './outline';
+import { Shaders } from './shaders';
 import { COLORS } from './palette';
 import { PeopleView } from './people';
 import { FADE, LAMPLIGHT, lightLamps, moment, shine, showMoons, type Lamp } from './sky';
@@ -80,6 +81,7 @@ export class View {
   private deeps: number | null = null;
   private readonly edges = new Edges();
   private readonly backdrop = new Backdrop();
+  readonly shaders: Shaders;
   private sharpness = 1;
   private tall = innerWidth < innerHeight ? 14 : 16; // tiles of height in view
   private width = 1;
@@ -87,6 +89,7 @@ export class View {
 
   constructor(private readonly canvas: HTMLCanvasElement, labels: HTMLElement, land: Land) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
+    this.shaders = new Shaders(this.renderer);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = new THREE.Color(COLORS.sky);
@@ -103,7 +106,7 @@ export class View {
     // Set here too, not only in the style sheet. Without a fixed size, each resize would make the canvas bigger, which calls for the next one.
     Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%' });
     canvas.addEventListener('webglcontextlost', () => this.forest?.renew());
-    canvas.addEventListener('webglcontextrestored', () => this.backdrop.renew());
+    canvas.addEventListener('webglcontextrestored', () => { this.backdrop.renew(); this.shaders.renew(); });
     canvas.addEventListener('draw-whole', () => this.backdrop.renew()); // from scripts/look.mjs, which leaves out the pictures that the backdrop is drawn in
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
@@ -166,8 +169,8 @@ export class View {
   }
   /** Samples of what people get only later, see `Scene.first`. */
   first() { return this.people.first(); }
-  /** Draws these once, tiny, while something covers the picture, so that their shapes are on the graphics chip before they are first seen. */
-  glimpse(groups: readonly THREE.Object3D[]) {
+  /** Draws these and one of everything else once, tiny, while something covers the picture, so that the graphics chip has done it all before it is first seen. pause: lets the loading screen go on, and hears how much is done, from 0 to 1. */
+  async glimpse(groups: readonly THREE.Object3D[], pause: (share: number) => Promise<unknown>, most: number) {
     const all = new THREE.Group(), size = this.renderer.getSize(new THREE.Vector2());
     all.add(...groups); all.position.copy(this.focus);
     this.scene.add(all); this.scene.updateMatrixWorld();
@@ -175,6 +178,7 @@ export class View {
     this.renderer.setViewport(0, 0, 32, 32);
     this.renderer.render(this.scene, this.camera);
     this.renderer.setViewport(0, 0, size.x, size.y);
+    await this.shaders.rehearse(this.scene, this.camera, pause, performance.now() + most);
     this.scene.remove(all);
   }
 
@@ -338,7 +342,9 @@ export class View {
     if (!this.blind && !this.covered) {
       const { info } = this.renderer; info.autoReset = false; info.reset(); // F2 counts the backdrop too
       if (this.forest) this.backdrop.frame(this.renderer, this.camera, this.forest.backdrop, this.forest.clock, elapsedMs);
+      this.shaders.wait(this.scene, this.camera, now);
       this.renderer.render(this.scene, this.camera);
+      this.shaders.show();
       this.over?.draw(this.renderer, this.camera, this.width, this.height); info.autoReset = false;
       this.edges.smooth(this.renderer);
     }

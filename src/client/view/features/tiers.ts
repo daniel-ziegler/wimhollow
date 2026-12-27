@@ -93,9 +93,10 @@ function live(game: Game): Scene {
     storm.spark(() => ({ x, y, z }), () => ({ x: x + Math.sin(a) * wide, y: Math.max(0.05, y + up), z: z + Math.cos(a) * wide }), size, 110, 0.3);
   };
   const place = new THREE.Matrix4(), streaks = new Map<number, { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial }>(), streak = streakShape();
+  const stabbing = () => new THREE.MeshBasicMaterial({ color: DAWN.edge, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const end = (w: Wave) => drop(w.group, w.paints);
   return {
-    group,
+    group, first: () => [new THREE.Mesh(streak, stabbing()), new THREE.InstancedMesh(mote, flat(0xffffff, 1), 1)],
     welcome() { storm.clear(); waves.forEach(end); waves = []; suns.forEach(endSun); suns = []; flights.forEach(endFlight); flights = []; thrown.forEach(endThrown); thrown = []; for (const s of streaks.values()) { group.remove(s.mesh); s.paint.dispose(); } streaks.clear(); },
     news(data) {
       const news = data as unknown as TierNews, now = performance.now(), { by, x, z } = news;
@@ -207,7 +208,7 @@ function live(game: Game): Scene {
         let line = streaks.get(who);
         if (!line) {
           if (!seen) continue;
-          const paint = new THREE.MeshBasicMaterial({ color: DAWN.edge, transparent: true, depthWrite: false, side: THREE.DoubleSide }); line = { paint, mesh: new THREE.Mesh(streak, paint) }; line.mesh.renderOrder = 4; group.add(line.mesh); streaks.set(who, line);
+          const paint = stabbing(); line = { paint, mesh: new THREE.Mesh(streak, paint) }; line.mesh.renderOrder = 4; group.add(line.mesh); streaks.set(who, line);
         }
         line.mesh.visible = seen;
         if (!seen || !move) continue;
