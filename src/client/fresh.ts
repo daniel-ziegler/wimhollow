@@ -1,6 +1,7 @@
 // What is new on the one page for all combat work (/?test=feel), and what to wear and whom to meet to try it. The line at the top of that page (ui/newer.ts) offers these.
 // Each line is a link too: /?test=spear opens the page with it chosen. Add a line here instead of making a page of your own (docs/guide/test-links.md).
 import type { FeelFoes } from '../rules/features/feel-try';
+import type { ImpKind } from '../rules/features/kinds';
 
 export interface Fresh {
   /** Also the id for answers and comments about it (docs/notes.md). */
@@ -8,7 +9,7 @@ export interface Fresh {
   /** What to do and to look at, in a sentence or two. PRESS becomes "Right click", or on a phone "Press the round off-hand button". */
   line: string;
   /** Main hand, off-hand, pendant and boots, then patches, as "Copy this setup" writes them. */
-  feel: string; fight: FeelFoes; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
+  feel: string; fight: FeelFoes | `${ImpKind}${string}`; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
   /** What "Mix anything" begins with: a material and an element, as `mix` in the address. */
   mix?: string;
   /** Opens the patchwork too. */
@@ -26,6 +27,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'tiers', name: 'Enemy tiers and traits', line: 'A Grunt, a Veteran, an Elite and a Champion come at you. On the right, under Enemies, pick a tier and any traits, and click a creature to add one like that.', feel: 'moonsliver,-,-,leather_boots', fight: 'imp,imp.veteran.beefy,imp.elite.aggressive.nimble,imp.champion.beefy.deadly.stubborn', tests: 'running' },
   { id: 'slow-motion', name: 'Slow motion', line: 'Pick a speed under the combo at the bottom, or press T for slow and back. Y stops everything, and U goes on by one picture.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'imps' },
   { id: 'hammer', name: 'Silver Hammer: one slam', line: 'Hold left click. The third blow is one slam with one ring, and nothing comes after it. Whoever it stuns sees stars. Put on the Lightning Pendant, and they get a shock instead.', feel: 'bellringer,-,-,leather_boots', fight: 'still', tests: 'running' },
   { id: 'silver-staff', name: 'Plain Silver Staff', line: 'The Storm Staff has no lightning of its own any more. Hold left click for the combo, and PRESS and hold to charge its ray.', feel: 'storm_staff,-,-,leather_boots', fight: 'still', tests: 'done' },

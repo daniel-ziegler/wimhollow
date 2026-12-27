@@ -3,6 +3,7 @@
 import type { Adventure } from '../../adventure';
 import type { Player } from '../../world';
 import type { Imp, ImpState } from '../imps';
+import type { Power } from './ranks';
 
 type Spot = { x: number; z: number };
 
@@ -45,6 +46,8 @@ export interface Kind {
   /** How far from its home people can be before it gives up, see LEASH in imps.ts. */
   roam: number;
   sprout: number;
+  /** What its tier and traits make of it, see ranks.ts. Only in what `kindOf` gives for one that has some, and never in a kind's own file. */
+  power?: Power;
   /** Within `range` it winds up for `wind` and stops turning for the last `lock` of that. Then it jumps `leap` tiles in `pounce`, and rests for `tired`. */
   range: number; wind: number; lock: number; pounce: number; leap: number; tired: number;
   /** How near a jump has to pass to hurt someone, and what it takes from their health. */
@@ -89,8 +92,8 @@ export interface Kind {
   think?(imp: Imp, step: KindStep): boolean;
   /** Calls think() while it is hurt too, for one that can do something about being hit again and again. */
   thinksHurt?: boolean;
-  /** Someone hit it, `angle` is the way they hit it, and it lives. Return the state it goes to, true to go on with what it was doing, or null for what every kind does: it is thrown back and goes to `hurt`. gear: whether the world has gear. */
-  struck?(imp: Imp, angle: number, was: ImpState, blow: Hit, gear: boolean): ImpState | true | null;
+  /** Someone hit it, `angle` is the way they hit it, and it lives. Return the state it goes to, true to go on with what it was doing, or null for what every kind does: it is thrown back and goes to `hurt`. gear: whether the world has gear. full: its health when nothing has hurt it. */
+  struck?(imp: Imp, angle: number, was: ImpState, blow: Hit, gear: boolean, full: number): ImpState | true | null;
   /** How much of a hit it feels, for one with something that protects it. 0 when the hit bounces off. The browser asks too, so it may look only at what is in `imp`. */
   takes?(imp: { readonly state: ImpState; readonly form: number; readonly facing: number }, angle: number, hit: Hit): number;
 }
@@ -108,6 +111,12 @@ export interface KindStep {
   faces(player: Player): boolean;
   /** The browsers draw it by its state, so use the ones there are: `wind` before an attack, `pounce` for the attack, `tired` after it. A new one goes at the end of IMP_STATES. */
   set(state: ImpState): void;
+  /** How fast this one is next to others of its kind. `go` counts it already, so this is only for what sets vx and vz itself. */
+  readonly quick: number;
+  /** Its health when nothing has hurt it, with its tier and everything. */
+  readonly full: number;
+  /** How big it is next to others of its kind, for an attack that reaches further then. */
+  readonly size: number;
   /** Speeds up towards an angle, or slows down. It is moved after think(). */
   go(speed: number, angle: number): void;
   slow(rate: number): void;
@@ -120,7 +129,9 @@ export interface KindStep {
   keeps(player: Player): boolean;
   /** Whether no wall or tree stands between them. */
   sees(at: Spot): boolean;
-  /** Takes health from someone and pushes them away from it. The Hollow's enemies take more in worlds with gear, see strength.ts. Returns false if they are safe just now. */
+  /** What a blow of this one takes that does this much by the numbers of its kind. hurt() counts it already, so this is for what flies, or comes up later. */
+  blow(damage: number): number;
+  /** Takes health from someone and pushes them away from it. Some take more than the number here, see strength.ts. Returns false if they are safe just now. */
   hurt(player: Player, damage: number, push?: number): boolean;
   /** The other living parts of this one, see split(). */
   readonly kin: readonly Imp[];

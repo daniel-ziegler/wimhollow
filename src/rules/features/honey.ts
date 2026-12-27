@@ -35,7 +35,7 @@ export type HoneyNews =
 
 interface Spot { x: number; z: number }
 /** `goes`: whether a deep one still comes. Something in the air always lands. */
-interface Coming { id: number; to: Spot; from: Spot; at: number; goes?: () => boolean }
+interface Coming { id: number; damage: number; to: Spot; from: Spot; at: number; goes?: () => boolean }
 interface Pots { next: number; flying: Coming[]; ends: Map<number, number> }
 // One server can run several worlds, so each has honey of its own.
 const pots = new WeakMap<Adventure, Pots>();
@@ -51,16 +51,16 @@ export function honeyTarget(adventure: Adventure, from: Spot): Player | null {
 }
 
 /** Flings honey from one spot to another. It lands there whatever stands between. */
-export function flingHoney(adventure: Adventure, from: Spot, to: Spot) {
+export function flingHoney(adventure: Adventure, from: Spot, to: Spot, damage: number = HONEY.damage) {
   const mine = potsIn(adventure), id = mine.next++, spot = { x: round(to.x), z: round(to.z) };
-  mine.flying.push({ id, from: { x: from.x, z: from.z }, to: spot, at: adventure.now + HONEY.flies });
+  mine.flying.push({ id, damage, from: { x: from.x, z: from.z }, to: spot, at: adventure.now + HONEY.flies });
   tell(adventure, { t: 'fling', id, x: round(from.x), z: round(from.z), to: [spot.x, spot.z] });
 }
 
 /** Marks a spot, and drops deep honey there a moment later if `goes` still says so. */
 export function brewHoney(adventure: Adventure, at: Spot, takes: number, goes: () => boolean) {
   const mine = potsIn(adventure), id = mine.next++, spot = { x: round(at.x), z: round(at.z) };
-  mine.flying.push({ id, from: spot, to: spot, at: adventure.now + takes, goes });
+  mine.flying.push({ id, damage: 0, from: spot, to: spot, at: adventure.now + takes, goes });
   tell(adventure, { t: 'brew', id, ...spot, takes });
 }
 
@@ -81,9 +81,9 @@ export const honey: Feature = {
     const landed = mine.flying.filter(f => now >= f.at);
     if (!landed.length) return;
     mine.flying = mine.flying.filter(f => now < f.at);
-    for (const { id, from, to, goes } of landed) {
+    for (const { id, damage, from, to, goes } of landed) {
       const deep = goes !== undefined, { radius, lasts } = deep ? HONEY.deep : HONEY;
-      if (!deep) for (const p of adventure.players.values()) if (far(p, to) < HONEY.splash) hurtPlayer(adventure, p, HONEY.damage, Math.atan2(to.x - from.x, to.z - from.z), 0);
+      if (!deep) for (const p of adventure.players.values()) if (far(p, to) < HONEY.splash) hurtPlayer(adventure, p, damage, Math.atan2(to.x - from.x, to.z - from.z), 0);
       if (mine.ends.size >= HONEY.most) dry(adventure, mine, mine.ends.keys().next().value!);
       mine.ends.set(id, now + lasts);
       land.puddles.set(id, { ...to, radius, deep });
