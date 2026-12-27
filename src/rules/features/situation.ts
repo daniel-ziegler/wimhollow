@@ -88,6 +88,13 @@ export class Situation {
       adventure.clearGround(spot.x, spot.z);
       adventure.add(name, spot.x, spot.z, spot.turn === undefined ? {} : { turn: spot.turn });
     });
+    // Down the screen from you, so that it isn't in the way of what stands there.
+    listOf(this.asked.get('lies')).forEach(([item, count], i, all) => {
+      if (!isItemId(item)) { this.unknown.push(item); return; }
+      const way = Math.PI * 0.25 + (i - (all.length - 1) / 2) * 0.6, x = player.x + Math.sin(way) * 2.6, z = player.z + Math.cos(way) * 2.6;
+      adventure.clearGround(x, z);
+      adventure.add('loot', x, z, { item, count, placed: true });
+    });
     this.fight();
   }
 

@@ -7,7 +7,7 @@ import type { Land } from '../land';
 import { tileAt, type Scenery } from '../map';
 import { WILD_CROPS, wildCrop } from '../crops';
 import type { Thing } from '../things';
-import { hasTaken } from './bag';
+import { hasTaken, justFound } from './bag';
 import { hasRoom } from './storage';
 import { CAIRNS_REACH } from './cairns';
 import { keyTaken } from './chest';
@@ -139,6 +139,7 @@ export const gathering: Feature = {
       if (!isItemId(item) || !hasRoom(adventure, player, item)) return;
       hasTaken(adventure, player);
       adventure.give(player, { [item]: 1 });
+      justFound(adventure, player, item);
       if (item === 'chest_key') keyTaken(adventure, player);
       const wait = BACK_AFTER_MS[item];
       if (wait) adventure.change(thing, { gone: true, until: adventure.now + wait }); else adventure.remove(thing);
