@@ -21,7 +21,7 @@ import { askWimLines } from './wim-lines';
 import { Hover } from './hover/hover';
 import { Recorder } from './playtest/recorder';
 import type { LookNews } from '../rules/features/look';
-import { lanternOf } from '../rules/features/wim';
+import { hasWim } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { Lab } from './ui/lab';
@@ -245,12 +245,12 @@ function take(sent: ServerMessage) {
 }
 /** Your look is asked for once. With ?dev the button to change it is there from the start. */
 function meetLook({ choose }: LookNews) { if (choose || ((wakes || callsAgain()) && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook(); }
-/** The longer first trail begins with Wim's call, also for people who have a look from another world, until someone has lit the lantern. */
-const callsAgain = () => { const lantern = lanternOf(game.land.things.values()); return game.intro && lantern !== undefined && !lantern.state.lit; };
+/** The longer first trail begins with Wim's call, also for people who have a look from another world, until someone has solved a puzzle. */
+const callsAgain = () => { const things = [...game.land.things.values()]; return game.intro && hasWim(things) && !things.some(t => t.kind === 'garden' && t.state.solved === true); };
 /** How the game begins for someone without a look: Wim calls them first, on land where it lives, and then they pick one. */
 function begin() {
   if (colors?.isOpen) return; // it began before the connection was lost
-  const calls = lanternOf(game.land.things.values()) && !(TRY && !wakes);
+  const calls = hasWim(game.land.things.values()) && !(TRY && !wakes);
   waking?.stop(); // Wim may still be talking from the time before
   hud.begins(true);
   waking = calls ? new Waking(game, view, () => colors?.wait()) : null;

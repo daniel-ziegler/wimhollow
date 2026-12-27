@@ -4,7 +4,7 @@ import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import { hasWon } from './ending';
 import type { Feature } from './feature';
-import { guideStep, isGuided, type GuideStep } from './guide-steps';
+import { guideStep, isIntro, type GuideStep } from './guide-steps';
 import { goalsNote, hasGoals } from './has-goals';
 import { AT_TABLET, fromRuin, ruinOf } from './ruin';
 import { heardFromWim, wimsTopic } from './wim';
@@ -23,10 +23,10 @@ const BENCH = 'goals-bench';
 /** How often it is worked out what Wim would say, in milliseconds. */
 const ASKS_WIM = 1000;
 const wims = new WeakMap<Player, { at: number; topic: string | null }>();
-/** Not on the first trail, where the goals say each next step themselves. */
+/** Not on the longer first trail, where the browser knows by itself when Wim has something new. */
 function hasNews(adventure: Adventure, player: Player): boolean {
   let wim = wims.get(player);
-  if (!wim || adventure.now - wim.at >= ASKS_WIM) wims.set(player, wim = { at: adventure.now, topic: isGuided(adventure) ? null : wimsTopic(adventure, player) });
+  if (!wim || adventure.now - wim.at >= ASKS_WIM) wims.set(player, wim = { at: adventure.now, topic: isIntro(adventure) ? null : wimsTopic(adventure, player) });
   return wim.topic !== null && wim.topic !== heardFromWim(adventure, player);
 }
 /** What each of them heard last. */
