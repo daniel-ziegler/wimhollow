@@ -16,6 +16,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'send', name: 'Send your sliders to Claude', line: 'Move any slider, then press “Send to Claude” under the sliders on the left. No screenshot or copying needed.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'apart' },
   { id: 'mix', name: 'Mixes with trails and materials', line: 'On the right, pick a material and an element, or press Surprise me. The weapon, its trail, the hit and what goes on in the enemy all change with it. Frost, wind, shadow and radiance are only drawn so far.', feel: 'moonsliver,-,-,leather_boots', fight: 'apart' },
   { id: 'woody-hits', name: 'Woody hits', line: 'The Thistle Sword now sends off wood chips and pale splinters, with a hint of thistle. Add the Fire Pendant: the chips glow and char. The hit effects are on the right, under Enemy settings.', feel: 'thorn_sword,-,-,leather_boots', fight: 'still' },
   { id: 'spear', name: 'Bigger spear stabs', line: 'PRESS and hold for a second, then let go. The second and third stabs are much bigger, and each carries you forward.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
