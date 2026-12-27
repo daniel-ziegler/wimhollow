@@ -50,7 +50,6 @@ const EARLY = `${WOKE}And before I could even call you! Now try the puzzle with 
 /** Someone solved a puzzle whose turn comes later. */
 const AHEAD = 'You solved that one already! It will help us later.';
 const BACK = ['This way!', 'Over here! We’ll look around there later.', 'Come, follow me!'] as const;
-/** When several steps are done at once, because someone did them before, only the last one gets its words: what began less than this many milliseconds ago gives way. */
 /** In milliseconds: it waits so long after a step began or a card was closed before it talks, so that one thing comes after the other. */
 const PAUSE = 700;
 /** It says again what comes next once nothing happened for so long, in milliseconds. */

@@ -1,4 +1,5 @@
 // The health of the bosses after the Wartlock, their names as they wake up, and what the browser needs to know to walk near them.
+import { TRY } from '../../address';
 import { kept } from '../pane';
 import './toad.css';
 import './bosses.css';
@@ -9,7 +10,7 @@ import { showVictory } from '../victory';
 import { side, type StartScreen } from './screen';
 
 /** A page made for trying one of them. */
-const TRYING = BOSS_KINDS.some(kind => __TRY__.includes(`show=${kind}`));
+const TRYING = BOSS_KINDS.some(kind => TRY.includes(`show=${kind}`));
 /** Its health shows for whoever is this near, in tiles. */
 const NEAR = 14;
 const NAMES: Record<BossKind, string> = { seamantis: 'The Seamantis', bellwether: 'The Bellwether' };

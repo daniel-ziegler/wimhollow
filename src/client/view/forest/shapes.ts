@@ -158,12 +158,14 @@ export function crown(b: Builder, blobs: readonly Blob[], opens: boolean, perAre
 
 /** An oak is its treetop. The trunk is a shape of its own, so that any trunk can stand under any treetop, and so is the soil around it. */
 export type Shape = 'oak' | 'trunk' | 'soil' | 'bush' | 'rock' | 'stump' | 'hollowtree' | 'hollowbush' | 'hollowrock' | 'hollowstump';
+/** For land where nothing stands. */
+export const NO_SHAPES: ReturnType<typeof growShapes> = { shapes: { oak: [], trunk: [], soil: [], bush: [], rock: [], stump: [], hollowtree: [], hollowbush: [], hollowrock: [], hollowstump: [] }, crowns: { oak: [], hollowtree: [] } };
 /** A few versions of each shape, so neighbors differ. */
-export function growShapes(sun: THREE.Vector3, away: THREE.Vector3): { shapes: Record<Shape, THREE.BufferGeometry[]>; /** The round parts of each version's treetop. */ crowns: { oak: Blob[][]; hollowtree: Blob[][] } } {
+export function growShapes(sun: THREE.Vector3, away: THREE.Vector3, /** Whether the land has a Mushroom Hollow. Its trees take a while to make. */ hasHollow = true): { shapes: Record<Shape, THREE.BufferGeometry[]>; /** The round parts of each version's treetop. */ crowns: { oak: Blob[][]; hollowtree: Blob[][] } } {
   const random = seeded(12), wobble = (n: number) => (random() - 0.5) * n;
   const make = (count: number, draw: (b: Builder, i: number) => void, leafy = false) => Array.from({ length: count }, (_, i) => { const b = new Builder(); draw(b, i); return leafy ? withSeen(b, away) : b.build(); });
   const crowns: Blob[][] = [];
-  const hollow = growHollowTrees(sun, away);
+  const hollow = hasHollow ? growHollowTrees(sun, away) : { shapes: [], crowns: [] };
   const right = new THREE.Vector3().crossVectors(away, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(right, away);
   const clump = (b: Builder, rocks: readonly Rock[], square: number) => { for (const r of rocks) b.rock(rockShape(r, r.size[0] > 0.5 ? 12 : 6), square, right, up, sun); };
   /** The rings on a stump. The rest of it is the foot of the tree itself, see `stub` in forest.ts. */

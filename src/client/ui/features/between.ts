@@ -1,4 +1,5 @@
 // What one piece of gear just did for another through a patch (rules/features/between.ts): a light hops between their slots, and a slot glows while something waits for its next use.
+import { TRY } from '../../address';
 import './between.css';
 import type { BetweenNews } from '../../../rules/features/between';
 import { ITEMS, WEAR_SLOTS } from '../../../rules/items';
@@ -8,7 +9,7 @@ import type { StartScreen } from './screen';
 
 export const between: StartScreen = app => {
   if (!app.game.gear) return {};
-  const trying = __TRY__.includes('show=between') ? tryPage(app) : null, fight = fightOf(app.game);
+  const trying = TRY.includes('show=between') ? tryPage(app) : null, fight = fightOf(app.game);
   /** The slots left of the bar. */
   const slotAt = (slot: string) => document.querySelector<HTMLElement>(`#worn [data-wear="${slot}"]`);
   let lit: readonly string[] = [];

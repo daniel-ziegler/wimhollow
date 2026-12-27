@@ -18,6 +18,7 @@ import { fightOf } from '../../fight';
 import { hasPlaceFor, needsPlanter } from '../../placing';
 import { canSew } from '../../sewing';
 import { kept, onRoom, Pane, room, windowed } from '../pane';
+import { NO_FILL } from '../no-fill';
 import { boardPage as anyBoard } from './patchwork';
 import { HEART } from './reward';
 import { statsFor } from '../stats';
@@ -248,7 +249,7 @@ export const bag: StartScreen = app => {
       return `<button type="button" class="${n ? '' : 'nothing'} ${lit ? 'lit' : ''}" data-at="group-${id}" data-group="${id}" aria-label="${name}: ${n}" title="${name}" aria-pressed="${on}">${icon}${n && id !== 'all' ? `<b>${n}</b>` : ''}</button>`;
     }).join('')}</nav>
       <section class="with-gear whole-names"><header><h2>${name ?? 'Everything'}</h2><small class="spaces ${used >= SPACES ? 'full' : ''}" title="What is in your bar takes no space here">${used} of ${SPACES} spaces full</small>
-        <label class="search">${LENS}<input type="text" data-at="search" value="${plain(search)}" placeholder="Search" aria-label="Search your items" autocomplete="off" spellcheck="false" maxlength="30"></label>
+        <label class="search">${LENS}<input type="search" name="item-filter" data-at="search" value="${plain(search)}" placeholder="Search" aria-label="Search your items" ${NO_FILL} spellcheck="false" maxlength="30"></label>
         <div class="sorts" role="group" aria-label="Sort by">${Object.entries(SORTS).map(([id, name]) => `<button type="button" data-at="sort-${id}" data-sort="${id}" aria-pressed="${id === sort}">${name}</button>`).join('')}</div></header>
         ${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${(group !== null && rest === 0) || (!whole && !stacks.length) ? none : ''}${stacks.map(([item, n, nth, at, last], i) => {
         const news = item === made ? 'Just made' : unseen.has(item) ? 'New' : '';

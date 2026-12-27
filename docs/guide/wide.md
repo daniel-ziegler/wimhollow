@@ -62,7 +62,7 @@ Read this before you change anything in the world `wide`, which everyone plays i
 
 **What each area has of its own** is in `features/area-mix.ts`, as Becca chose it: `AMOUNTS` is how many of each thing lie in each area, `LIVES` which enemies live there, `ON_WIDE_MOUNTAIN` the spots on the mountain, picked by hand, and `PEAKS` who lives in its six areas.
 - Raise `SPREAD` there after changing where things lie, and worlds that people already play in are laid again as they open. Enemies need nothing, because their homes are new at every start.
-- Every pond has two to five reeds, by its size, in the Hollow too (`reedsAtPonds` in `gathering-wide.ts`), because Tobias wants them easy to find by any pond. The amounts for the areas come on top.
+- A pond has none, one or two reeds, by its size, in the Hollow too (`reedsAround` in `gathering-wide.ts`): none or one at small ones, mostly one at medium ones, one or two at large ones, and never more, because Tobias wants it so. The brook has its own amount in `AMOUNTS`.
 - Gem seeds lie close to the start, and no farther out in the plain forest than `SEEDS_NEAR` (`gathering-wide.ts`). Branches and stones lie at the start itself (`FIRST`) and just outside its hedge (`NEAR`).
 - Nothing says an area's name as you walk in, because Becca didn't like it. The map still does.
 

@@ -1,5 +1,6 @@
 // The Cloudflare side of notes from inside the game: one Durable Object holds them, and no world. What it does is in note-save.ts.
 import { DurableObject } from 'cloudflare:workers';
+import { TESTS_PATH } from '../rules/notes';
 import type { Env } from './index';
 import { NoteSave } from './note-save';
 import type { Row } from './save';
@@ -18,7 +19,12 @@ export class NoteHost extends DurableObject<Env> {
 
   /** index.ts has already checked who may do what, and how long it is. */
   override async fetch(request: Request): Promise<Response> {
-    const headers = { 'Cache-Control': 'no-store' }, query = new URL(request.url).searchParams;
+    const headers = { 'Cache-Control': 'no-store' }, { pathname, searchParams: query } = new URL(request.url);
+    if (pathname === TESTS_PATH) {
+      if (request.method === 'GET') return Response.json(this.save.tests(), { headers });
+      const kept = this.save.test(await request.text());
+      return Response.json({ kept }, { status: kept ? 200 : 400, headers });
+    }
     if (request.method === 'POST') { const id = this.save.add(await request.text()); return Response.json({ id }, { status: id === null ? 400 : 200, headers }); }
     if (!query.has('picture')) return Response.json(this.save.after(Number(query.get('after')) || 0), { headers });
     const picture = this.save.picture(Number(query.get('picture')) || 0);

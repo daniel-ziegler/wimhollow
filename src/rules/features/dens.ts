@@ -278,6 +278,7 @@ export class Dens {
   beaten(den: Den) { den.left = Math.max(0, den.left - 1); den.due = this.adventure.now + DENS.back; }
 
   step() {
+    if (this.adventure.land.map.empty) return;
     if (this.planning) { this.goOn(); return; }
     const { players, now } = this.adventure, people = [...players.values()], living = new Map<unknown, Imp[]>();
     for (const imp of this.imps.all.values()) if (imp.troupe.band && imp.state !== 'dead') { const list = living.get(imp.troupe.band); if (list) list.push(imp); else living.set(imp.troupe.band, [imp]); }

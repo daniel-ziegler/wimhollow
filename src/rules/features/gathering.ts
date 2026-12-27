@@ -6,6 +6,7 @@ import { isItemId, type ItemId } from '../items';
 import type { Land } from '../land';
 import { tileAt, type Scenery } from '../map';
 import { WILD_CROPS, wildCrop } from '../crops';
+import type { Thing } from '../things';
 import { hasTaken } from './bag';
 import { hasRoom } from './storage';
 import { CAIRNS_REACH } from './cairns';
@@ -91,9 +92,10 @@ function nearFirstGarden(adventure: Adventure, most: number): Spot[] {
   return found;
 }
 
-/** The amounts in area-mix.ts are new to this world: what lies out in the open goes, and everything is laid once more. What is behind the hedge at the start stays. */
+/** The amounts in area-mix.ts are new to this world: what lies out in the open goes, and everything is laid once more. What is behind the hedge at the start stays, and so do the reeds that the first trail put beside its first imps (guide.ts), because it does that only once. */
 function layAgain(adventure: Adventure, items: readonly string[]) {
-  for (const thing of adventure.thingsOf('pickup')) if (items.includes(String(thing.state.item)) && isOut(adventure.land, thing)) adventure.remove(thing);
+  const [x, z] = adventure.land.map.places!.firstImps, ofTrail = (t: Thing) => t.state.item === 'reed' && Boolean(adventure.recall('guide:stop')) && Math.hypot(t.x - x, t.z - z) < 8;
+  for (const thing of adventure.thingsOf('pickup')) if (items.includes(String(thing.state.item)) && isOut(adventure.land, thing) && !ofTrail(thing)) adventure.remove(thing);
   for (const thing of [...adventure.things.values()]) if (wildCrop(thing)) adventure.remove(thing);
   for (const item of items) adventure.remember(`gathering:${item}`, false);
   for (const crop of Object.values(WILD_CROPS)) adventure.remember(`farming:wild:${crop}`, false);

@@ -1,7 +1,7 @@
 // Press N while you play, write or say what is wrong, press Enter and play on. The note goes to Claude with a picture and what was going on (docs/notes.md).
 // Only on the prototype and test copies, never at the live game's address. A page made with "npm run try" has no server to send it to.
 import { phaseAt } from '../../rules/daytime';
-import { MOST, NOTES_PATH, takesNotes, type Note } from '../../rules/notes';
+import { MOST, NOTES_PATH, takesNotes, type Note, type OpenTest } from '../../rules/notes';
 import { round } from '../../rules/numbers';
 import { enter } from '../connection';
 import { fightOf } from '../fight';
@@ -11,6 +11,7 @@ import { moment } from '../view/sky';
 import type { View } from '../view/view';
 import { boardNow } from './features/patchwork';
 import { side } from './features/screen';
+import { ToTestPanel } from './to-test';
 import './notes.css';
 
 const KEY = 'KeyN', DRAFT = 'wimhollow-note', WIDEST = 1280, WAITS_MS = 20_000, ERRORS = 5, SHOWS = 20, WORDS = 400;
@@ -32,6 +33,9 @@ export class Notes {
   private readonly note = document.createElement('p');
   private readonly code = document.createElement('input');
   private readonly send: HTMLButtonElement;
+  private panel: ToTestPanel | null = null;
+  /** What the note is about, if it began at the panel. */
+  private test: OpenTest | null = null;
   private about: Record<string, unknown> = {};
   private jpeg = '';
   private sending = false;
@@ -79,14 +83,25 @@ export class Notes {
     b.type = 'button'; b.id = 'write-note'; b.textContent = matchMedia('(pointer: coarse)').matches ? 'Note' : 'Note (N)'; b.title = 'Write to Claude about what you see';
     b.addEventListener('click', () => { b.blur(); if (this.around()?.ready()) this.open(); });
     side().append(b);
+    this.panel = new ToTestPanel(() => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick(test, words) });
   }
 
-  private open() {
+  private playing() { const around = this.around(); return around?.alone ? ownName() : around?.game.me?.name || ownName(); }
+  /** A button's answer goes out by itself, and the panel hears whether it arrived. */
+  private async quick(test: OpenTest, words: string): Promise<boolean> {
+    const said = await this.deliver({ name: this.playing(), text: words, about: { ...this.now(), test }, picture: '' });
+    this.around()?.say(typeof said === 'number' ? `“${words}” is saved for Claude.` : said.replace(' Your note is still here, so', ' Please'));
+    return typeof said === 'number';
+  }
+
+  private open(test: OpenTest | null = null) {
+    if (test) this.test = test;
     if (!this.box.hidden) { this.text.focus(); return; }
+    this.test = test;
     // As it is right now, before the box covers anything or somebody walks on.
     this.about = this.now(); this.jpeg = ''; this.picture.removeAttribute('src'); this.wants = true;
     this.text.value = kept.read(); this.code.hidden = true;
-    this.say(Listening ? 'Enter sends it. The world goes on meanwhile.' : 'Enter sends it. Your own dictation works here too.');
+    this.say(test ? `About “${test.title}”. Enter sends it.` : Listening ? 'Enter sends it. The world goes on meanwhile.' : 'Enter sends it. Your own dictation works here too.');
     this.box.hidden = false; this.text.focus();
   }
   private close() {
@@ -148,9 +163,9 @@ export class Notes {
     const { text, code } = this, words = text.value.trim();
     if (!words || this.sending) { text.focus(); return; }
     this.hearing?.stop(); this.sending = this.send.disabled = true; this.say('Sending…');
-    const said = await this.deliver({ name: this.about.alone ? ownName() : this.around()?.game.me?.name || ownName(), text: words, about: this.about, picture: this.jpeg });
+    const { test } = this, said = await this.deliver({ name: this.playing(), text: words, about: test ? { ...this.about, test, answer: 'Needs work' } : this.about, picture: this.jpeg });
     this.sending = this.send.disabled = false;
-    if (typeof said === 'number') { text.value = code.value = ''; this.close(); this.around()?.say(`Note ${said} is saved for Claude.`); return; }
+    if (typeof said === 'number') { text.value = code.value = ''; this.close(); if (test) this.panel?.answered(test); this.around()?.say(`Note ${said} is saved for Claude.`); return; }
     this.say(said); kept.write(text.value);
   }
   /** The note's number, or what went wrong. Nothing written is lost then. */
