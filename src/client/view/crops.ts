@@ -2,6 +2,7 @@
 // bellsquash lies among its vines, and moonmorels stand by themselves. What shines at night is in `glow`.
 import * as THREE from 'three';
 import type { CropId } from '../../rules/crops';
+import { FARM_FRUIT, FARM_PLANTS } from './farm-plants';
 import { GEM_STAGES, type Shape } from './features/plants';
 import { fine, join, put } from './shapes';
 import { mark, petal, soft, surface, times, TONES, toward, tube, turned, veined, type Corner, type Three, type Tones } from './soft';
@@ -74,13 +75,32 @@ function starberry(size: number, at: Three = O, turn: Three = O, tones: Tones = 
 const three = (one: () => THREE.BufferGeometry) => join([put(one(), [-0.13, 0.12, -0.05], [0.1, 0, 0.5], 0.9), put(one(), [0.14, 0.13, -0.06], [0.1, 0, -0.55], 0.95), put(one(), [0.01, 0.13, 0.12], [0.15, 0, -0.08], 1.05)]);
 const drop = (tones: Tones, wide: number, tall: number, paint?: (c: Corner) => void) => () => round(turned([[0, -0.5], [0.26, -0.42], [0.4, -0.12], [0.3, 0.2], [0.1, 0.44], [0, 0.5]], 12, 16), tones, O, O, [wide, tall, wide * 0.75], paint);
 const stripes = (dark: number, many: number) => (c: Corner) => { if (Math.cos(Math.atan2(c.p.z, c.p.x) * many) > 0.55) toward(c, color(dark), 0.6); };
+/** Flat, with a darker rim. */
+const rimmed = (c: Corner) => { if (Math.abs(c.p.x) > 0.105) times(c, 0.86, 0.72, 0.55); };
+/** Round, with small spots all over. */
+const spore = (tones: Tones, spots: Tones) => () => join([round(ball(16, 12), tones, O, O, 0.115), ...Array.from({ length: 14 }, (_, i) => { const y = 1 - (i + 0.5) / 7, r = Math.sqrt(1 - y * y), a = i * 2.39996; return round(ball(7, 5), spots, [Math.sin(a) * r * 0.105, y * 0.105, Math.cos(a) * r * 0.105], O, 0.03); })]);
 const SEEDS: Record<Exclude<CropId, 'gem'>, () => THREE.BufferGeometry> = {
   dewberry: drop([0x3c2d7a, 0x7c6ccb, 0xb9aef0], 0.27, 0.29, stripes(0x3c2d7a, 5)),
-  bellsquash: drop([0xc9a068, 0xf8e3b4, 0xfffaea], 0.36, 0.38, c => { if (Math.abs(c.p.x) > 0.105) times(c, 0.86, 0.72, 0.55); }),
-  moonmorel: () => join([round(ball(16, 12), MOON, O, O, 0.115), ...Array.from({ length: 14 }, (_, i) => { const y = 1 - (i + 0.5) / 7, r = Math.sqrt(1 - y * y), a = i * 2.39996; return round(ball(7, 5), PIT, [Math.sin(a) * r * 0.105, y * 0.105, Math.cos(a) * r * 0.105], O, 0.03); })]),
+  bellsquash: drop([0xc9a068, 0xf8e3b4, 0xfffaea], 0.36, 0.38, rimmed),
+  moonmorel: spore(MOON, PIT),
   cloudberry: drop([0xb8622c, 0xf3a548, 0xffdf9c], 0.29, 0.27, stripes(0xb8622c, 4)),
   // A star that is a little fat.
   starberry: () => join([round(ball(12, 9), STARS, O, O, [0.085, 0.085, 0.06]), ...Array.from({ length: 5 }, (_, i) => round(petal({ long: 0.17, wide: 0.12, thick: 0.05, tip: 1.6, belly: 0.25, rows: 5 }), STARS, O, [0, 0, i / 5 * TAU]))]),
+  elderberry: drop([0x271a4a, 0x573b92, 0xa58ad8], 0.24, 0.29, stripes(0x271a4a, 4)),
+  bell_oats: drop([0xb98238, 0xf3cd6c, 0xfff0b4], 0.17, 0.38),
+  crook_barley: drop([0xa85a28, 0xe89a34, 0xffd070], 0.21, 0.34, stripes(0xa85a28, 3)),
+  lantern_gourd: drop([0xd98a4a, 0xffdc9a, 0xfff6dc], 0.34, 0.38, rimmed),
+  acorn_squash: drop([0xa8744a, 0xe9c48a, 0xfff0cc], 0.34, 0.36, rimmed),
+  unicorn_carrot: drop([0x8a5a3c, 0xd9a86a, 0xf5d8a4], 0.19, 0.33, stripes(0x8a5a3c, 6)),
+  bilberry: drop([0x25358a, 0x4a6ae0, 0xa8c2ff], 0.25, 0.27, stripes(0x25358a, 5)),
+  buckwheat: drop([0xb4702f, 0xffcf55, 0xfff0b0], 0.3, 0.32, stripes(0xb4702f, 3)),
+  braided_rye: drop([0x5c2a66, 0xb35cb8, 0xf0bdee], 0.18, 0.37, stripes(0x5c2a66, 3)),
+  button_squash: drop([0xc9a2a4, 0xfbe6cf, 0xfffaf0], 0.36, 0.36, rimmed),
+  dusk_gourd: drop([0x7a6cd0, 0xe0a8d8, 0xffe4dc], 0.34, 0.38, rimmed),
+  heartbeet: drop([0x6d1a4c, 0xc4387c, 0xf07fae], 0.29, 0.27, stripes(0x6d1a4c, 4)),
+  moon_truffle: spore([0x9a90c4, 0xe8ecf8, 0xffffff], [0x8a94cc, 0xa7b4dc, 0xc4cef0]),
+  glowcap: spore([0x3565ae, 0x72bdea, 0xc9f0fa], [0xcdeef2, 0xfffdf0, 0xffffff]),
+  rose_truffle: spore([0xa8406e, 0xf08cae, 0xffc8d6], [0xffd6dc, 0xfff0ec, 0xffffff]),
 };
 const seeds = (crop: keyof typeof SEEDS) => (): Shape => ({ solid: three(SEEDS[crop]) });
 
@@ -128,6 +148,7 @@ const DANGLE = [[0.15, 0.4, 0.2, 0.25], [-0.75, 0.41, 0.2, 0.24], [1, 0.41, 0.19
 const starberryPlant = (ripe: boolean): Shape => ({ solid: join([mound(0.24), ...Array.from({ length: 9 }, (_, i) => trefoil(i * 2.4 + 0.3, i < 4 ? 0.12 : 0.24, i < 4 ? 0.27 : 0.19, 0.17, i % 2 ? DARK : LIGHT)).flat(),
   ...DANGLE.flatMap(([a, far, high, size], i) => { const x = Math.sin(a) * far, z = Math.cos(a) * far; return [fine(stalk([[0, 0.05, 0], [x * 0.5, high + 0.1, z * 0.5], [x, high, z]], 0.012, LIGHT), 0.75), ...(ripe ? [starberry(size, [x, high, z], [0.15, a, 0])] : i < 5 ? blossom([x, high + 0.02, z], 0.085, WHITE, i * 0.3) : [starberry(0.12, [x, high, z], [0, a, 0], PALE)])]; })]) });
 
+type FarmPlant = keyof typeof FARM_PLANTS;
 /** Every crop from the seed to ripe. */
 export const CROP_STAGES: Record<CropId, readonly (() => Shape)[]> = {
   gem: GEM_STAGES,
@@ -136,6 +157,7 @@ export const CROP_STAGES: Record<CropId, readonly (() => Shape)[]> = {
   moonmorel: [sown('moonmorel'), sproutingMorels, () => morels(0.62), () => morels(1)],
   cloudberry: [sown('cloudberry'), sprout(SILVER, 0.2), cloudFlowers, cloudRipe],
   starberry: [sown('starberry'), sprout(LIGHT, 0.18), () => starberryPlant(false), () => starberryPlant(true)],
+  ...(Object.fromEntries(Object.entries(FARM_PLANTS).map(([crop, looks]) => [crop, [sown(crop as FarmPlant), ...looks]])) as unknown as Record<FarmPlant, readonly (() => Shape)[]>),
 };
 /** The items, standing on the ground. */
 export const CROP_ITEMS = {
@@ -145,4 +167,6 @@ export const CROP_ITEMS = {
   cloudberry: () => cloudberry(0.18, [0, 0.24, 0], 14, 12),
   starberry: () => ({ solid: starberry(0.48, [0, 0.48, 0], [0, 0.35, 0], RUBY, true) }),
   dewberry_seed: seeds('dewberry'), bellsquash_seed: seeds('bellsquash'), moonmorel_seed: seeds('moonmorel'), cloudberry_seed: seeds('cloudberry'), starberry_seed: seeds('starberry'),
+  ...FARM_FRUIT,
+  ...(Object.fromEntries(Object.keys(FARM_PLANTS).map(crop => [`${crop}_seed`, seeds(crop as FarmPlant)])) as Record<`${FarmPlant}_seed`, () => Shape>),
 } satisfies Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }>;

@@ -2,7 +2,7 @@
 // A garden plot is four planters with the same `bed`: one pour waters all of it, and one pick takes everything that is ready.
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { bedOf, CROP_IDS, CROPS, cropFrom, cropInfo, cropOf, fasterOf, grownAt, grownIn, isRipe, isWet, PAIL, RIPE, WATER, wetOf } from '../crops';
+import { bedOf, CROP_IDS, CROPS, cropFrom, cropInfo, cropOf, fasterOf, grownAt, grownIn, isRipe, isWet, PAIL, PLANTER_SEEDS, RIPE, WATER, wetOf } from '../crops';
 import { listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
 import { spotFor, type Spot } from '../spots';
@@ -149,7 +149,7 @@ export const farming: Feature = {
     }
   },
   useItem: {
-    ...Object.fromEntries((['dewberry_seed', 'bellsquash_seed', 'moonmorel_seed', 'cloudberry_seed', 'starberry_seed'] as const).map(seed => [seed, (adventure: Adventure, player: Player, { x, z }: Spot) => {
+    ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, (adventure: Adventure, player: Player, { x, z }: Spot) => {
       const planter = emptyPlanterAt(adventure.land, x, z);
       if (planter) sow(adventure, player, planter, seed); else adventure.say(player, 'It grows in a planter. You craft one at a workbench.');
     }])),

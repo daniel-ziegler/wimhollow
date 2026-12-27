@@ -540,10 +540,10 @@ export class Fight {
     return true;
   }
 
-  /** Where a dash of the Silver Spear goes: it bends a little to the enemy closest to your aim, and stops in front of whoever is in the way. wide: how many times further it bends, for whoever has no mouse to aim with. */
-  dashTo(aim: number, stabs: number, wide = 1): { dir: number; far: number } {
+  /** Where a dash of the Silver Spear goes: it bends a little to the enemy closest to your aim, and stops in front of whoever is in the way. */
+  dashTo(aim: number, stabs: number): { dir: number; far: number } {
     const { x, z } = this.game.position, most = lungeOf(stabs);
-    let dir = aim, off = LUNGE.homes * wide;
+    let dir = aim, off = LUNGE.homes;
     const sees = (at: { x: number; z: number }, radius: number) => { const way = Math.atan2(at.x - x, at.z - z), by = Math.abs(wrap(way - aim)); if (by < off && Math.hypot(at.x - x, at.z - z) - radius < most + LUNGE.stops) { off = by; dir = way; } };
     for (const imp of this.imps.values()) if (this.standing(imp)) sees(imp, kindOf(imp).target);
     if (this.boss) sees(this.boss, this.boss.radius);
