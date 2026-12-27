@@ -100,6 +100,8 @@ function live(game: Game): Scene {
   // The Silver Storm Staff's lightning is always lightning, whatever its pendant is.
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), storm = new BossLightning(() => calm.matches); group.add(storm.group);
   let was = performance.now(); const crackled = new Map<number, number>();
+  /** Whose blow with the Silver Storm Staff has flashed already. */
+  const struck = new WeakSet<object>();
   const levels = new Map<number, { since: number; level: number }>(), spot = new THREE.Vector3();
   const ahead = (far: number, y: number) => (who: number, dir: number, x: number, z: number) => () => { const at = game.people.get(who)?.shown ?? { x, z }; return { x: at.x + Math.sin(dir) * far, y, z: at.z + Math.cos(dir) * far }; };
   /** Where the back end of someone's Silver Storm Staff is while it points ahead, and where small bolts leap from it. */
@@ -169,7 +171,14 @@ function live(game: Game): Scene {
       // Sparks fly off both ends of the Silver Storm Staff while it whirls.
       for (const [who, s] of fight.swings) {
         const ms = (now - s.at) * s.quick, person = game.people.get(who);
-        if (s.weapon !== 'storm_staff' || !s.move || s.move > 4 || !person?.pose) continue;
+        if (s.weapon !== 'storm_staff' || s.move > 4 || !person?.pose) continue;
+        // Each blow flashes where it strikes, which is the back end in the second half of the twirl.
+        const since = ms - moveIn('storm_staff', s.move).contact, end = s.move === 3 ? -1 : 1;
+        if (since >= 0 && since < 110) {
+          storm.gleam(onBlade(person.shown, person.pose, end * 0.75, spot), (s.move === 4 ? 1.9 : 1.3) * (1 - since / 110));
+          if (!struck.has(s)) { struck.add(s); for (let i = s.move === 4 ? 7 : 4; i; i--) sparkAt(person, end, 0.85, 1.4); }
+        }
+        if (!s.move) continue;
         // They gather in the crystal while it whirls and winds up for the last slice, faster and bigger until it lets go.
         const wound = windingUp(s.move, ms);
         if (wound) storm.gleam(onBlade(person.shown, person.pose, 0.62, spot), 0.25 + 1.1 * wound ** 2);

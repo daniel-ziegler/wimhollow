@@ -16,6 +16,8 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'storm', name: 'Storm Staff twirl', line: 'Hold left click: a slice, a slash forward, one overhead twirl that hits with both ends, and that winds up into the big last hit.', feel: 'storm_staff,-,-,leather_boots', fight: 'still' },
+  { id: 'smash', name: 'Silver Greatsword smash wind-up', line: 'Keep attacking and watch the fourth hit. The sword goes over the shoulder and far down behind the back before it comes down.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },
   { id: 'reacts', name: 'Enemy settings', line: 'Hit the enemies, and change how they respond on the right, under Enemy settings.', feel: 'moonsliver,-,-,leather_boots', fight: 'apart' },
   { id: 'wind', name: 'Wind of swings and slams', line: 'Pick a wind at the top right, then hold left click for the whole combo. Its last hit sends out the ring.', feel: 'bellringer,-,-,leather_boots', fight: 'still' },
   { id: 'spear', name: 'Faster spear dash', line: 'PRESS and hold, aim near an enemy, let go. The dash bends to it and ends with the first of three quick stabs.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
@@ -29,7 +31,6 @@ export const FRESH: readonly Fresh[] = [
   { id: 'buckle', name: 'Buckle: sword and knives', line: 'Finish a combo: three free knives fly out and stick. PRESS to throw a knife: your sword also cuts where it hits.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle', fight: 'imps' },
   { id: 'twirl', name: 'Silver Greatsword spin', line: 'PRESS to spin. Walk through them while you turn.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },
   { id: 'lightning', name: 'Lightning jumps', line: 'Hit one enemy. The lightning jumps on to the others.', feel: 'moonsliver,-,lightning_pendant,leather_boots', fight: 'apart' },
-  { id: 'storm', name: 'Storm Staff overhead spin', line: 'Hold left click: a slice, a slash forward, an overhead spin that hits twice, and that runs into the big last hit.', feel: 'storm_staff,-,-,leather_boots', fight: 'imps' },
   { id: 'bloom', name: 'Bloom Staff beam', line: 'Point at a friend and press once to heal. Press again to stop.', feel: 'bloom_staff,-,-,leather_boots', fight: 'still', ally: 'hurt' },
   { id: 'wand', name: 'Silver Wand', line: 'Hold left click for both waves. They hurt enemies and heal friends.', feel: 'cloud_staff,silver_knives,-,leather_boots', fight: 'imps', ally: 'hurt' },
   { id: 'numbers', name: 'Damage numbers', line: 'Orange for fire, blue for lightning, green for life. Change the pendant to see each.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots', fight: 'still' },
