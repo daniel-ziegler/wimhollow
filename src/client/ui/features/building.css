@@ -24,7 +24,7 @@ body.building :is(#tools, #hint) { visibility: hidden; }
 body.at-garden #build { visibility: hidden; }
 /* Above what you wear, and left of the buttons for your thumb. */
 @media (max-width: 660px) { #build { left: 10px; bottom: calc(var(--above) + 70px); transform: none; justify-items: start; } }
-/* Five of them would reach over the button that opens a chest or door, so they go above it. */
+/* All of them would reach over the button that opens a chest or door, so they go above it. */
 @media (max-width: 540px) { #build { bottom: calc(var(--above) + 136px); } #build > div { gap: .3rem; } #build button { width: 2.9rem; height: 2.9rem; } }
 /* A sixth in the row would lie under the button for blows. */
 @media (max-width: 540px) { #build .stop { position: absolute; left: 12.2rem; top: -1.1rem; } }
