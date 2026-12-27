@@ -103,7 +103,7 @@ it('opens the first trail with one puzzle, once Wim is awake, and then the three
   w.draw(line, lesson);
   w.wait(12_000);
   expect(w.adventure.thingsOf('bramble').every(t => t.state.open === true)).toBe(true);
-  expect([guideStep(w.adventure), w.adventure.knows('thorn_sword'), w.adventure.thingsOf('gem_plant').length]).toEqual(['bench', true, 2]);
+  expect([guideStep(w.adventure), w.adventure.knows('thorn_sword'), w.adventure.thingsOf('gem_plant').length]).toEqual(['bench', true, 0]);
   w.draw(line, glen); w.draw(line, pen);
   expect(solved(w)).toEqual([LESSON]);
   for (const garden of [first, pen, glen]) w.draw(line, garden);

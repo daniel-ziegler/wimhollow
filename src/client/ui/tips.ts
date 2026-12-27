@@ -152,7 +152,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   dewberry: from('Grows wild in the forest, and in planters.'), bellsquash: from('Grows wild beside the forest’s paths, and in planters.'),
   moonmorel: from('Grows wild in the Mushroom Hollow, and in planters.'), cloudberry: from('Grows wild on the mountain, and in planters.'),
   // Materials: only where to get more. What people make from them is added by itself, see usesOf in stats.ts.
-  gem_seed: { is: 'Seed', does: ['Grows in the grass or in a planter. It lies in the forest.'] }, glow_gem: from('Plant gem seeds and pick what grows.'), branch: from('Lies under the trees in the forest, and comes from every tree you cut.'), stone: from('From rocks, and beside water in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
+  gem_seed: { is: 'Seed', does: ['Grows in a planter. It lies in the forest.'] }, glow_gem: from('Plant gem seeds and pick what grows.'), branch: from('Lies under the trees in the forest, and comes from every tree you cut.'), stone: from('From rocks, and beside water in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
   thistle_tuft: from('From imps and thistle cubs.'), golden_acorn: from('Rare, in the forest. The crow by the gardens trades a hint for it.'), rose_truffle: from('Rare, in the Mushroom Hollow. The crow by the cairns trades a hint for it.'),
   reed: from('Grows along the water in the forest.'), amber: from('From amber rocks, a bit further out in the forest. Any pickaxe breaks them.'), moon_moss: from('Grows in the Mushroom Hollow.'),
   edelweiss: from('Grows on the mountain.'), ice_shard: from('Lies on the mountain.'),
