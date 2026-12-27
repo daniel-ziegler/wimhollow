@@ -7,9 +7,7 @@ import type { Stance } from './combat';
 
 /** The bow is turned with its string toward whoever holds it. */
 const HALF = Math.PI / 2;
-/** Lowered, it hangs beside the leg with its string down, clear of the cloak. */
-export const BOW_CARRY: Blade = { yaw: -1.25, elev: -0.8, wrist: 3.6, roll: -HALF, far: 1.05, straight: 1, loose: 0.6 };
-/** Between two shots it stands upright in front of them. */
+/** Between two shots it stands upright in front of them. There is no other way of holding it: when they stop shooting it goes on the back. */
 export const BOW_READY: Stance = [0.7, 0.05, 0.7, 0.6, 0, 0, 0.75, 0.05], BOW_READY_BLADE: Blade = { yaw: 0.35, elev: -0.12, wrist: 1.5, roll: -HALF, far: 1.1, straight: 1 };
 /** Each move drawn all the way: side on, so that the string runs past the chest straight back. The last goes deeper and leans back. */
 const DRAWN: readonly { stance: Stance; blade: Blade }[] = [
@@ -25,6 +23,10 @@ const feels = (item: 'willow_bow' | 'ramhorn_bow', own: { pop: number; settle: n
   release: tuned(item, 'Letting go', { ...own, tilt: 0.42, lean: 0.15, hand: 0.5, snap: 0.75, long: 1.45 }, {
     pop: ['Bow arm pops forward', 0, 1], tilt: ['Bow tips forward', 0, 1.2], lean: ['Body goes after the arrow', 0, 0.6], hand: ['Hand flies back', 0, 1.5], snap: ['String and bow spring through', 0, 1.5], settle: ['How long it settles, ms', 20, 250], long: ['How much stronger the last shot is', 1, 3] }),
 });
+/** How it comes off the back and goes there again. All in milliseconds. The first shot leaves as soon as any other, so it has to be out by then. */
+const slung = (item: 'willow_bow' | 'ramhorn_bow') => tuned(item, 'On the back', { out: 70, stays: 1750, away: 460 }, { out: ['Time to bring it to the front, ms', 30, 90], stays: ['How long it stays ready after a shot, ms', 200, 5000], away: ['Time to put it on the back, ms', 100, 1200] });
+const SLUNG = { willow_bow: slung('willow_bow'), ramhorn_bow: slung('ramhorn_bow') };
+export const slungOf = (weapon: WeaponName) => (weapon === 'ramhorn_bow' ? SLUNG.ramhorn_bow : weapon === 'willow_bow' ? SLUNG.willow_bow : null);
 const FEELS = { willow_bow: feels('willow_bow', { pop: 0.4, settle: 75 }), ramhorn_bow: feels('ramhorn_bow', { pop: 0.42, settle: 85 }) };
 const feelOf = (weapon: WeaponName) => FEELS[weapon === 'ramhorn_bow' ? 'ramhorn_bow' : 'willow_bow'];
 /** A kick that is there at once and swings back past its rest once. ms: since it began. It goes slowly enough for sixty pictures a second, or it would flicker. */
