@@ -1,0 +1,32 @@
+# Combat effects from parts
+
+Read this before you add or change an effect of a fight: a hit, a trail, a ring, pieces that fly, what goes on in an enemy.
+
+Tobias wants any mix of weapon, material, element and enemy to look right **without anyone designing that mix**. So nothing asks "is this the silver sword with fire?". Each part is described once in `client/makings/`, rules put them together, and whoever draws asks for the result:
+
+```ts
+const { item, body, stays } = mixOf(weapon, element, imp.kind); // element: what a pendant gives, or null
+```
+
+- `item` is the weapon's half and `body` the enemy's. Each has `colors` (four, from shade to edge of light), how far it became the element (`tint`), how much it shines (`bright`), and what comes off it: `sorts` for the weapon, `pieces` for the enemy, with all numbers for their flight.
+- `stays` is how long the element goes on in this enemy, next to an imp.
+- `making` is how the weapon hits (`way`), its material and its own element. `ways.ts` says which way each blow of a combo goes (`acrossOf`, `wayOf`).
+
+**The descriptions** are in `matter.ts`, and a missing one doesn't build:
+
+| What is new | Its one line |
+| --- | --- |
+| A weapon | `MAKINGS`: how it hits, its material, and an element that lives in it |
+| A material | `MATERIALS`: four colors, what it breaks into, and its traits |
+| An enemy or a boss | `BODIES`: the same, with what flies out of it |
+| An element | its look in `pack/look.ts`, and `POWERS`: what it does to anything (`always`) and to whatever has a trait (`on`) |
+
+**Traits** are what makes this work for mixes that nobody thought of: `hard`, `shines`, `glows`, `burns`, `leads`, `lives`, `wet`, each from 0 to 1. An element only knows traits. Fire makes what `glows` hot and turns what `burns` into embers, whether that is a thistle sword or a woolly enemy. So never write the name of a material, an element or an enemy where something is drawn. If a mix looks wrong, a trait or a rule is wrong, and mending that mends all others like it.
+
+**To try them:** the section "Mix anything" of `/?test=feel` has every material on every weapon, all seven elements, also the four that no pendant gives yet, and sliders for the traits and rules that count in what is worn. New ones stand there by themselves. It only changes what is drawn. In the link it is `&mix=wood,frost,…`.
+
+**To see many at once:** `npm run mixes` takes a picture of each mix at the moment of a hit and puts them side by side, in about 3 seconds each:
+
+`npm run mixes -- --weapons "Silver Sword,Silver Hammer" --materials "As made,Wood" --elements "Fire,Frost" --foes "Imp,Grumblehive"`
+
+The names are those on the buttons of the page. `--at 60,120,200` takes several moments of each, and `--link "&hit=edge"` adds anything to the address.

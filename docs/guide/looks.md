@@ -45,7 +45,7 @@ Read this before you draw or restyle anything that a player sees: creatures, the
 
 ## The wind of blades and slams
 
-The air that a weapon moves is in `client/view/wind/`: `looks.ts` has the looks and every number of them, `paint.ts` the paints, `wind.ts` the trails and rings. The game still has `today` (`Slash` and `wave` in `combat.ts`, `send('ring', …)` in `tiers.ts`) until Tobias has picked one in `/?test=feel`. A new weapon gets all of them by itself:
+The air that a weapon moves is in `client/view/wind/`: `looks.ts` has the looks and every number of them, `paint.ts` the paints, `wind.ts` the trails and rings. The game has Torn gust (`brush`) for both, set in `wind` in `looks.ts`. The others, and `today`, the painted look from before (`Slash` and `wave` in `combat.ts`, `send('ring', …)` in `tiers.ts`), are only in `/?test=feel`. A new weapon gets all of them by itself:
 
 - **Trail:** it comes from the way of the blade in `waysOf`. A stab calls `airOf(game).stab(…)`.
 - **Ring:** call `airOf(game).ring({ x, z, far, at, ends, tint })`, where `far` is how far the blow really reaches at the moment `ends`. One ring for each blow.
