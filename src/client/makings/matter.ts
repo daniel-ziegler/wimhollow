@@ -82,8 +82,11 @@ export interface Change { tint?: number; bright?: number; xMany?: number; xSize?
 /** always: what it does to anything. on: what it does to whatever has a trait, and as much as it has of it.
  * stays: how long it goes on in an enemy that has the trait, compared with an imp.
  * air: the air that a blade or a slam moves with it, if the rule in mix.ts isn't enough.
+ * wears: it isn't drawn on a weapon, but is the air around it, which carries these light things (view/wind/carried.ts). Its swings keep the wind of the weapon.
  * after: what goes on in the enemy after a blow, for so long in an imp. Fire and life have none, because the rules of the game say when something burns or heals. */
-export interface Power { name: string; always: Change; on: { readonly [T in Trait]?: Change }; stays: { readonly [T in Trait]?: number }; air?: Air; after?: After }
+export interface Power { name: string; always: Change; on: { readonly [T in Trait]?: Change }; stays: { readonly [T in Trait]?: number }; air?: Air; after?: After; wears?: readonly Light[] }
+/** What the air around a weapon carries: how much of it, how large and how wide and long. */
+export interface Light { part: number; size: number; shape: readonly [wide: number, long: number]; colors: readonly number[] }
 /** zap: a shock over its body. grows: it stands up where the blow landed. clings: it stays on the enemy. carries: what is light sails on, the way of the blow: leaves, or small suns. */
 export interface After { how: 'zap' | 'grows' | 'clings' | 'carries'; ms: number; size: number }
 /** Their colors are in pack/look.ts, with everything else about how they are drawn. */
@@ -95,7 +98,8 @@ export const POWERS: Readonly<Record<Element, Power>> = {
   // Everything breaks into splinters of ice, most of all what is wet.
   frost: { name: 'Frost', always: { tint: 0.5, bright: 0.2, sways: -0.3, xLong: 1.15, falls: 2 }, on: { wet: { tint: 0.4, xMany: 1.5, xSize: 1.2, falls: 3 }, hard: { tint: 0.2, xMany: 1.3, xLong: 1.2 }, lives: { tint: 0.2 } }, stays: { wet: 0.6 }, after: { how: 'grows', ms: 700, size: 0.7 } },
   // It carries off what is light and leaves the color as it is.
-  wind: { name: 'Wind', always: { tint: 0.12, xFast: 1.35, xLife: 1.35, falls: -3, sways: 0.35 }, on: { lives: { xMany: 1.3, sways: 0.3 }, hard: { tint: 0.15, falls: 1.5, sways: -0.3 } }, stays: { lives: 0.4 }, after: { how: 'carries', ms: 800, size: 0.17 } },
+  wind: { name: 'Wind', always: { tint: 0.12, xFast: 1.35, xLife: 1.35, falls: -3, sways: 0.35 }, on: { lives: { xMany: 1.3, sways: 0.3 }, hard: { tint: 0.15, falls: 1.5, sways: -0.3 } }, stays: { lives: 0.4 }, after: { how: 'carries', ms: 800, size: 0.17 },
+    wears: [{ part: 5, size: 0.12, shape: [0.85, 1.15], colors: [0x82bc5c, 0xa3c763, 0xcfe07c, 0x5f9f55] }, { part: 2, size: 0.09, shape: [1.1, 0.9], colors: [0xf2b5c4, 0xf8d3da] }, { part: 3, size: 0.07, shape: [0.4, 1.2], colors: [0xfff8e2, 0xf3e6c0] }] },
   // Slow and dark, and it eats the light of whatever shines.
   shadow: { name: 'Shadow', always: { tint: 0.65, bright: -0.35, xFast: 0.75, xLife: 1.4, falls: -7, sways: 0.25, floats: 0.5 }, on: { shines: { tint: 0.2, bright: -0.2 }, lives: { xSize: 0.8, xLife: 0.85 } }, stays: { lives: 0.4 }, air: [0xd2b3cf, 0x6a2a9c], after: { how: 'clings', ms: 900, size: 0.55 } },
   radiance: { name: 'Radiance', always: { tint: 0.5, bright: 0.4, falls: -4, xLife: 1.1, floats: 0.3 }, on: { shines: { tint: 0.3, bright: 0.4, xMany: 1.35, xLong: 1.3 } }, stays: { shines: 0.5 }, after: { how: 'carries', ms: 700, size: 0.12 } },
