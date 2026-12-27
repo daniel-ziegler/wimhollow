@@ -153,8 +153,8 @@ function live(game: Game): Scene {
           fars.forEach((far, i) => send('feather', element, { x, z, dir: dir + FEATHERS.fan[i]!, far, wide, soft: 1, at: now, ends: now + (far - FEATHERS.from) / FEATHERS.speed * 1000 }));
           fight.note({ t: 'feathers', by, x: x + Math.sin(dir) * FEATHERS.from, z: z + Math.cos(dir) * FEATHERS.from, dir, n: 0 }); break;
         }
-        // One big ring. The second hit of the rules has none of its own, because Tobias found several too many.
-        case 'toll': if (!news.echo) send('ring', news.element, { x, z, dir: null, far: news.far, wide: 0, soft: 1, bell: true, at: now, ends: now + news.far / TOLL.speed * 1000 }); fight.note({ t: news.echo ? 'echo' : 'toll', by, x, z, dir: 0, n: 0 }); break;
+        // One big ring and nothing after it, because Tobias found several too many.
+        case 'toll': send('ring', news.element, { x, z, dir: null, far: news.far, wide: 0, soft: 1, bell: true, at: now, ends: now + news.far / TOLL.speed * 1000 }); fight.note({ t: 'toll', by, x, z, dir: 0, n: 0 }); break;
         case 'bolt': {
           const { path, hits, power } = news, element = elementIn(by), jumps = jumpy(element), [first] = path, dir = Math.atan2(first![0] - x, first![1] - z);
           fight.charging.delete(by);

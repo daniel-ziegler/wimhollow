@@ -142,7 +142,6 @@ export class FightSounds {
         if (last) { hiss(t, 0.34, 900 * p, 180, 0.4, 0.02); tone(t, 0.4, 1175, 1170, 0.1, 'triangle'); break; }
         hiss(t, long * 1.25, (300 + 25 * h.n) * p, (1500 + 90 * h.n) * p, 0.5, long * 0.55); tone(t, long, 82 * p, 150 * p, 0.24, 'triangle'); break;
       }
-      case 'echo': [[393, 0.24, 1], [786, 0.16, 0.8], [1056, 0.1, 0.6]].forEach(([f, v, long]) => tone(t, long!, f!, f! * 0.995, v!)); break;
       case 'tip': tone(t, 0.22, 1568 * p, 1580 * p, 0.17, 'triangle'); tone(t, 0.12, 180 * p, 60, 0.6); hiss(t, 0.05, 6500, 3000, 0.4, 0.001); break;
       // A big bell, whose parts don't quite fit together, as in any bell.
       case 'toll': [[262, 0.5, 1.3], [524, 0.3, 1], [629, 0.2, 0.8], [786, 0.16, 0.7], [1056, 0.12, 0.5]].forEach(([f, v, long]) => tone(t, long!, f!, f! * 0.995, v!)); tone(t, 0.36, 100, 34, 0.9); hiss(t, 0.3, 500, 2200, 0.3, 0.05); break;

@@ -66,7 +66,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   t: number;
   speed: number;
   /** When you saw it hit, before or after the server said so, and which way. */
-  hitAt: number; hitDir: number;
+  hitAt: number; hitDir: number; /** Who hit it last. */ hitBy?: number;
   /** That blow neither pushed it nor stopped it, as with fire and lightning. */ gentle?: boolean;
   /** It looks hurt, whatever it does. */ wince?: boolean;
   /** Whether this world has gear, where some kinds are stronger. */ gear?: boolean;
@@ -82,8 +82,8 @@ export type Happening =
   | { t: 'dash'; who: number }
   /** Thorns come up in a line, see view/features/greatsword.ts. */
   | { t: 'rift'; by: number; x: number; z: number; dir: number; /** Which of them, from 0, where the blade went in. */ n: number }
-  /** What the second tier does on top: feathers leave, a bell rings and echoes, a wave or a ring of light leaves a staff, the tip of a spear hits here, and lightning leaves a staff, leaps from it or gathers in it. See view/features/tiers.ts. */
-  | { t: 'feathers' | 'toll' | 'echo' | 'wave' | 'tip' | 'bolt' | 'blast' | 'charged'; by: number; x: number; z: number; dir: number; n: number }
+  /** What the second tier does on top: feathers leave, a hammer rings, a wave or a ring of light leaves a staff, the tip of a spear hits here, and lightning leaves a staff, leaps from it or gathers in it. See view/features/tiers.ts. */
+  | { t: 'feathers' | 'toll' | 'wave' | 'tip' | 'bolt' | 'blast' | 'charged'; by: number; x: number; z: number; dir: number; n: number }
   /** A turn of the Silver Greatsword's spin begins, and after the last one it comes to rest. n: which of them, from 0, and of: how many there are. */
   | { t: 'turn'; by: number; x: number; z: number; dir: number; n: number; of: number }
   /** What arrows do, see view/features/bow.ts. n: how many, or which one in a row. */
@@ -283,6 +283,7 @@ export class Fight {
       // Of a spin, each turn shows, and most of them your own screen has seen already.
       // Your swings were shown already when they landed, but nobody saw an arrow's hit before this news. Two that land together are one.
       const arrow = m.far === true && m.extra !== true && kinOf(this.weaponOf(num(m.by))) === 'willow_bow';
+      imp.hitBy = num(m.by);
       if (m.by !== you || now - imp.hitAt > (arrow ? 60 : mine?.turns ? Math.max(200, 0.7 * moveIn(mine.weapon, mine.move).time / mine.turns) : 500)) this.mark(imp, num(m.dir), num(m.by), now, m.far === true);
       if (!imp.hp && m.by === you && (m.far === true ? kinOf(this.weapon) === 'willow_bow' : this.busy(you, now)) && !mine?.turns && !this.hunted(you, this.game.position.x, this.game.position.z) && !this.nearest(this.game.position.x, this.game.position.z, LAST.alone, true)) this.slowed = LAST.long;
       if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir: num(m.dir), weapon: this.weaponOf(num(m.by)) });
@@ -328,7 +329,7 @@ export class Fight {
     // A kind that is hard on this side takes no harm. The blade swings on.
     const { damage, push } = this.blowOf(by);
     if (kindOf(imp).takes?.(imp, dir, { damage, push, far }) === 0) { imp.hitAt = now; imp.hitDir = dir; this.news_.push({ t: 'clink', by, x: imp.x - Math.sin(dir) * kindOf(imp).target, z: imp.z - Math.cos(dir) * kindOf(imp).target, dir, weapon: this.weaponOf(by), heavy: false, sparks: !far }); return; }
-    imp.hitAt = now; imp.hitDir = dir; imp.gentle = this.game.gear && (far || !!elementsOf(this.game).calm(by));
+    imp.hitAt = now; imp.hitDir = dir; imp.hitBy = by; imp.gentle = this.game.gear && (far || !!elementsOf(this.game).calm(by));
     this.news_.push({ t: 'hit', by, imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir, weapon: this.weaponOf(by), far });
   }
 

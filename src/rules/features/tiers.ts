@@ -1,10 +1,10 @@
-// What the weapons of the second tier do on top of their blows. The last stab of the Silver Sword sends three feathers of light ahead, and the last blow of the Silver Hammer rings twice.
+// What the weapons of the second tier do on top of their blows. The last stab of the Silver Sword sends three feathers of light ahead, and the last blow of the Silver Hammer sends out a ring.
 // The Silver Greatsword's spin is in twirl.ts, the Silver Bow's arrows are in bow.ts, the Silver Wand is in cloud-staff.ts, the Silver Staff in storm-staff.ts, and the Silver Spear's dash in spear.ts. Its line and tip are in combat.ts. Their blows are in WEAPONS in combat.ts.
 // In the code they have the names that they began with, because those are saved: moonsliver, frostfang, bellringer, ramhorn_bow, cloud_staff and edelweiss_spear. The Silver Staff came later.
 import type { Adventure } from '../adventure';
 import { round } from '../numbers';
 import type { Player } from '../world';
-import { buildOf, type Element } from './build';
+import { buildOf } from './build';
 import { clearLights, stepLights } from './cloud-staff';
 import { enemiesNear, isDown, STRUCK, stun, SWUNG, WEAPONS, zap, type Foe } from './combat';
 import type { Feature } from './feature';
@@ -13,10 +13,10 @@ import { tellTier } from './tier-news';
 
 /** Distances in tiles, speeds in tiles for each second. fan: which way each goes, in radians. part: of the blow's damage, for everyone whom the blow itself didn't hit. wide: to each side. */
 export const FEATHERS = { fan: [-0.24, 0, 0.24], from: 0.9, far: 5.5, wide: 0.4, speed: 15, part: 0.6 } as const;
-/** It goes around the spot where the hammer came down. stuns: small enemies, for so many milliseconds. The echo comes `after` that many, and hits everyone there again with `echo` of the damage. */
-export const TOLL = { far: 4.2, speed: 10, part: 0.5, stuns: 500, after: 420, echo: 0.3 } as const;
+/** It goes around the spot where the hammer came down. stuns: small enemies, for so many milliseconds. part: of the blow's damage, for everyone whom the blow itself didn't hit. */
+export const TOLL = { far: 4.2, speed: 10, part: 0.6, stuns: 500 } as const;
 
-interface Wave { by: Player; x: number; z: number; /** Null for one that goes all around. */ dir: number | null; at: number; far: number; wide: number; speed: number; damage: number; hit: Set<Imp | Foe>; /** When it begins, and what is told then. */ starts?: { at: number; element: Element | null } }
+interface Wave { by: Player; x: number; z: number; /** Null for one that goes all around. */ dir: number | null; at: number; far: number; wide: number; speed: number; damage: number; hit: Set<Imp | Foe> }
 const waves = new WeakMap<Adventure, Wave[]>();
 const wavesIn = (adventure: Adventure) => waves.get(adventure) ?? waves.set(adventure, []).get(adventure)!;
 
@@ -47,8 +47,8 @@ SWUNG.push((adventure, { player, dir, damage, move }) => {
   }
   if (item === 'bellringer' && move === WEAPONS.bellringer.moves.length - 1) {
     const { ahead } = WEAPONS.bellringer.moves[2], x = player.x + Math.sin(dir) * ahead, z = player.z + Math.cos(dir) * ahead, far = TOLL.far * bigger, ring = { by: player, x, z, dir: null, at: 0, far, wide: 0, speed: TOLL.speed };
-    wavesIn(adventure).push({ ...ring, damage: round(damage * TOLL.part), hit }, { ...ring, damage: round(damage * TOLL.echo), hit: new Set(), starts: { at: adventure.now + TOLL.after, element } });
-    tellTier(adventure, { ...base, t: 'toll', x: round(x), z: round(z), far: round(far), echo: false });
+    wavesIn(adventure).push({ ...ring, damage: round(damage * TOLL.part), hit });
+    tellTier(adventure, { ...base, t: 'toll', x: round(x), z: round(z), far: round(far) });
   }
 });
 
@@ -59,12 +59,7 @@ export const tiers: Feature = {
     stepLights(adventure);
     const all = wavesIn(adventure);
     for (const wave of [...all]) {
-      const { by, x, z, dir, wide, damage, hit, starts } = wave;
-      if (starts) {
-        if (adventure.now < starts.at) continue;
-        delete wave.starts;
-        tellTier(adventure, { t: 'toll', by: by.id, element: starts.element, x: round(x), z: round(z), far: round(wave.far), echo: true });
-      }
+      const { by, x, z, dir, wide, damage, hit } = wave;
       const to = Math.min(wave.far, wave.at + wave.speed / 20);
       if (!isDown(adventure, by)) for (const who of enemiesNear(adventure, { x, z }, wave.far + 1)) {
         const dx = who.x - x, dz = who.z - z, body = 'radius' in who ? who.radius : 0.3;

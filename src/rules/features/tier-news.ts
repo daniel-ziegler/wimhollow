@@ -5,8 +5,7 @@ import type { Element } from './build';
 export type TierNews = { by: number; x: number; z: number } & (
   /** far: how far they fly, in tiles, one for each of FEATHERS.fan. */
   | { t: 'feathers'; element: Element | null; dir: number; far: readonly number[]; wide: number }
-  /** echo: the second, softer ring. */
-  | { t: 'toll'; element: Element | null; far: number; echo: boolean }
+  | { t: 'toll'; element: Element | null; far: number }
   /** A wave of light leaves the Silver Wand, or a ring if dir is null. nth: which pulse of its combo. */
   | { t: 'wave'; element: Element | null; dir: number; far: number; big: number; nth: number }
   /** A ray from the Silver Staff through everyone on the path, or into thin air. power: how far it was charged, from 0 to 1. */
