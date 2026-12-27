@@ -594,7 +594,9 @@ function fightIn(adventure: Adventure): Fight {
 export const spawnFoe = (adventure: Adventure, kind: ImpKind, x: number, z: number, orders: ImpOrders | null = null) => fightIn(adventure).imps.spawn(x, z, orders, kind);
 export const spawnImp = (adventure: Adventure, x: number, z: number, orders: ImpOrders | null = null) => spawnFoe(adventure, 'imp', x, z, orders);
 /** Where the wild ones of this world live. */
-export const densOf = (adventure: Adventure): Dens => fightIn(adventure).dens;
+export const densOf = (adventure: Adventure): Dens => fightIn(adventure).dens.finish();
+/** Whether it is known where all enemies live. Right after a start it isn't for a second or two. */
+export const areDensPlanned = (adventure: Adventure) => fightIn(adventure).dens.planned;
 /** Every enemy that is an imp or like one, by its number. */
 export const impsIn = (adventure: Adventure): ReadonlyMap<number, Imp> => fightIn(adventure).imps.all;
 /** Everything else that can be hit. */

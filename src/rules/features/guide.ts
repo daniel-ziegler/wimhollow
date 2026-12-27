@@ -166,7 +166,7 @@ function layStone(adventure: Adventure) {
 }
 /** What waits around the first garden outside, at the end of the dirt path, so that nobody needs luck for their first sword: gem plants with fruit on them, and seeds. */
 /** `more`: plants on the longer trail, where the wand takes some of the fruit too and nobody should have to wait for it. */
-const LAID = { plants: 2, more: 4, seeds: 4, apart: 1.5 } as const;
+const LAID = { plants: 2, more: 4, seeds: 4, apart: 1.5, clear: 2.6 } as const;
 function lay(adventure: Adventure) {
   const { land } = adventure, glade = hedgeOf(land.map).clearings.find(c => c.stage === 1), step = guideStep(adventure), plants = adventure.intro ? LAID.more : LAID.plants;
   // It used to lie around the last garden. Whoever is past needing it has it.
@@ -176,7 +176,9 @@ function lay(adventure: Adventure) {
   const free = open(land, closedWithGear(adventure), hides), found: { x: number; z: number }[] = [];
   for (let i = 0; i < 700 && found.length < plants + LAID.seeds; i++) {
     const r = Math.sqrt(i / 700) * (glade.reach - 0.8), turn = i * 2.4, at = { x: glade.x + Math.sin(turn) * r, z: glade.z + Math.cos(turn) * r };
-    if (found.every(f => far(f, at) >= LAID.apart) && free(at)) found.push(at);
+    // Whoever looks at a puzzle looks from the south, so large plants there would hide its fence.
+    const hidesPuzzle = adventure.intro && GARDENS.some(g => at.z > g.z && far(g, at) < reachOf(g) + LAID.clear);
+    if (found.every(f => far(f, at) >= LAID.apart) && !hidesPuzzle && free(at)) found.push(at);
   }
   found.forEach(({ x, z }, i) => {
     adventure.clearGround(x, z);
