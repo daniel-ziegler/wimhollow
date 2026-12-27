@@ -1,16 +1,19 @@
 // Press N while you play, write or say what is wrong, press Enter and play on. The note goes to Claude with a picture and what was going on (docs/notes.md).
 // Only on the prototype and test copies, never at the live game's address. A page made with "npm run try" has no server to send it to.
 import { phaseAt } from '../../rules/daytime';
-import { MOST, NOTES_PATH, takesNotes, type Note, type OpenTest } from '../../rules/notes';
+import { MOST, NOTES_PATH, takesNotes, type Followed, type Note, type OpenTest } from '../../rules/notes';
 import { round } from '../../rules/numbers';
+import { TEST } from '../address';
 import { enter } from '../connection';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
 import { chipName } from '../speed';
 import { moment } from '../view/sky';
 import type { View } from '../view/view';
+import { Comments, mine } from './comments';
 import { boardNow } from './features/patchwork';
 import { side } from './features/screen';
+import { setupNow } from './setup';
 import { ToTestPanel } from './to-test';
 import './notes.css';
 
@@ -36,8 +39,12 @@ export class Notes {
   private panel: ToTestPanel | null = null;
   /** What the note is about, if it began at the panel. */
   private test: OpenTest | null = null;
+  private comments: Comments | null = null;
+  /** The earlier comment that this one goes on from. */
+  private follows: Followed | null = null;
   private about: Record<string, unknown> = {};
   private jpeg = '';
+  private wasAt = '';
   private sending = false;
   private hearing: Listener | null = null;
   private readonly errors: string[] = [];
@@ -53,11 +60,13 @@ export class Notes {
     top.className = 'top'; answers.className = 'answers';
     picture.alt = 'The picture that goes with it';
     text.maxLength = MOST.text; text.placeholder = 'What’s wrong, or what’s good? You can paste a screenshot too.'; text.setAttribute('aria-label', 'Your note');
-    code.type = 'password'; code.placeholder = 'Family code'; code.setAttribute('aria-label', 'Family code'); code.hidden = true;
+    code.type = 'password'; code.placeholder = 'Family code'; code.setAttribute('aria-label', 'Family code'); code.hidden = true; code.autocomplete = 'current-password';
+    // In a form of its own: Chrome takes a password box without one as a pair with any text box before it, and wrote people's names into the bag's search.
+    const lock = document.createElement('form'); lock.className = 'lock'; lock.append(code); lock.addEventListener('submit', e => e.preventDefault());
     top.append(picture, text); answers.append(note);
     if (Listening) { const talk = press('Dictate', () => this.listen(talk)); talk.title = 'Your browser turns speech into text. It may send the sound to its maker for that.'; answers.append(talk); }
     answers.append(press('Close', () => this.close()), this.send);
-    box.append(top, code, answers); document.body.append(box);
+    box.append(top, lock, answers); document.body.append(box);
     text.addEventListener('paste', e => { const file = [...e.clipboardData?.files ?? []].find(f => f.type.startsWith('image/')); if (file) { e.preventDefault(); void this.pasted(file); } });
     for (const type of ['pointerdown', 'wheel'] as const) box.addEventListener(type, e => e.stopPropagation());
     window.addEventListener('keydown', e => {
@@ -68,7 +77,7 @@ export class Notes {
         else if (e.key === 'Enter' && !e.shiftKey && (e.target === text || e.target === code)) { e.preventDefault(); void this.post(); }
         return;
       }
-      if (e.code !== KEY || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable]')) || !this.around()?.ready()) return;
+      if (e.code !== KEY || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.matches('input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]')) || !this.around()?.ready()) return;
       e.preventDefault(); e.stopImmediatePropagation(); this.open();
     }, true);
     window.addEventListener('error', e => this.failed(`${e.message} (${e.filename.split('/').pop()}:${e.lineno}:${e.colno})`));
@@ -80,28 +89,34 @@ export class Notes {
   offer() {
     if (!this.on) return;
     const b = document.createElement('button');
-    b.type = 'button'; b.id = 'write-note'; b.textContent = matchMedia('(pointer: coarse)').matches ? 'Note' : 'Note (N)'; b.title = 'Write to Claude about what you see';
+    b.type = 'button'; b.id = 'write-note'; b.textContent = matchMedia('(pointer: coarse)').matches ? 'Comment' : 'Comment (N)'; b.title = 'Tell Claude what’s wrong or good. It gets a picture and your setup by itself.';
+    b.classList.toggle('testing', TEST !== null);
     b.addEventListener('click', () => { b.blur(); if (this.around()?.ready()) this.open(); });
     side().append(b);
-    this.panel = new ToTestPanel(() => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick(test, words) });
+    this.panel = new ToTestPanel(() => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words) });
+    this.comments = new Comments({
+      say: words => this.around()?.say(words),
+      good: note => this.quick({ follows: note.id, was: note.text }, 'Feels good'),
+      work: note => { if (this.around()?.ready()) this.open(null, note); },
+    });
   }
 
   private playing() { const around = this.around(); return around?.alone ? ownName() : around?.game.me?.name || ownName(); }
   /** A button's answer goes out by itself, and the panel hears whether it arrived. */
-  private async quick(test: OpenTest, words: string): Promise<boolean> {
-    const said = await this.deliver({ name: this.playing(), text: words, about: { ...this.now(), test }, picture: '' });
+  private async quick(what: Record<string, unknown>, words: string): Promise<boolean> {
+    const said = await this.deliver({ name: this.playing(), text: words, about: { ...this.now(), ...what }, picture: '', mine: '' });
     this.around()?.say(typeof said === 'number' ? `“${words}” is saved for Claude.` : said.replace(' Your note is still here, so', ' Please'));
     return typeof said === 'number';
   }
 
-  private open(test: OpenTest | null = null) {
-    if (test) this.test = test;
+  private open(test: OpenTest | null = null, follows: Followed | null = null) {
+    if (test || follows) { this.test = test; this.follows = follows; }
     if (!this.box.hidden) { this.text.focus(); return; }
-    this.test = test;
+    this.test = test; this.follows = follows;
     // As it is right now, before the box covers anything or somebody walks on.
-    this.about = this.now(); this.jpeg = ''; this.picture.removeAttribute('src'); this.wants = true;
+    this.about = this.now(); this.wasAt = this.link(); this.jpeg = ''; this.picture.removeAttribute('src'); this.wants = true;
     this.text.value = kept.read(); this.code.hidden = true;
-    this.say(test ? `About “${test.title}”. Enter sends it.` : Listening ? 'Enter sends it. The world goes on meanwhile.' : 'Enter sends it. Your own dictation works here too.');
+    this.say(follows ? `Still not right: “${follows.text.slice(0, 60)}”. What’s missing?` : test ? `About “${test.title}”. Enter sends it.` : Listening ? 'Enter sends it. The world goes on meanwhile.' : 'Enter sends it. Your own dictation works here too.');
     this.box.hidden = false; this.text.focus();
   }
   private close() {
@@ -131,17 +146,25 @@ export class Notes {
     try { const image = await createImageBitmap(file); this.draw(image, image.width, image.height); image.close(); this.about.pasted = true; this.say('Your screenshot goes with it.'); } catch { this.say('That picture didn’t work.'); }
   }
 
+  /** Opens this spot and setup again. Empty in the world that everyone plays in, which remembers where you are. */
+  private link(): string {
+    if (TEST === null) return '';
+    const { x, z } = this.around()!.game.position, link = new URL(setupNow()?.link ?? `${location.pathname}${location.search}`, location.origin);
+    link.searchParams.set('at', `${round(x)},${round(z)}`);
+    return `${link.pathname}${link.search}`;
+  }
+
   /** What Claude needs to find the same place and moment again. */
   private now(): Record<string, unknown> {
     const { game, view, world, alone, using, pointer } = this.around()!, { x, z, facing } = game.position, fight = fightOf(game), mouse = pointer(), { info } = view.renderer;
     const shows: Record<string, string> = {};
     for (const e of document.querySelectorAll('#hud > *, #side > *, dialog[open]')) {
-      if (Object.keys(shows).length >= SHOWS || e.id === 'side' || e.id === 'write-note' || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      if (Object.keys(shows).length >= SHOWS || e.id === 'side' || e.id === 'write-note' || e.id === 'comments' || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       const words = (e.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, WORDS);
       if (words) shows[e.id || e.className.toString().split(' ')[0] || e.tagName.toLowerCase()] = words;
     }
     return {
-      build: __BUILD__, pull: __PULL__?.number ?? null, world, alone, land: game.landName, address: `${location.pathname}${location.search}`,
+      setup: setupNow(), build: __BUILD__, pull: __PULL__?.number ?? null, world, alone, land: game.landName, address: `${location.pathname}${location.search}`,
       at: [round(x), round(z)], facing: round(facing), zoom: round(view.zoomed), pointer: mouse && [round(mouse.x), round(mouse.z)], time: phaseAt(moment()).phase,
       health: [fight.health, fight.most], worn: game.worn, board: boardNow()?.pieces.map(p => p.item) ?? null, bag: game.bag, using: using(), people: [...game.people.values()].map(p => p.name), corrections: game.corrections,
       shows, errors: this.errors, window: [innerWidth, innerHeight, devicePixelRatio], touch: matchMedia('(pointer: coarse)').matches, draws: info.render.calls, chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), browser: navigator.userAgent,
@@ -163,9 +186,9 @@ export class Notes {
     const { text, code } = this, words = text.value.trim();
     if (!words || this.sending) { text.focus(); return; }
     this.hearing?.stop(); this.sending = this.send.disabled = true; this.say('Sending…');
-    const { test } = this, said = await this.deliver({ name: this.playing(), text: words, about: test ? { ...this.about, test, answer: 'Needs work' } : this.about, picture: this.jpeg });
+    const { test, follows } = this, about = { ...this.about, ...(test && { test, answer: 'Needs work' }), ...(follows && { follows: follows.id, was: follows.text, answer: 'Needs work' }) }, said = await this.deliver({ name: this.playing(), text: words, about, picture: this.jpeg, mine: mine() });
     this.sending = this.send.disabled = false;
-    if (typeof said === 'number') { text.value = code.value = ''; this.close(); if (test) this.panel?.answered(test); this.around()?.say(`Note ${said} is saved for Claude.`); return; }
+    if (typeof said === 'number') { text.value = code.value = ''; this.close(); if (test) this.panel?.answered(test); if (follows) this.comments?.done(follows.id); this.comments?.sent(said, words, this.wasAt); this.around()?.say('Sent. The list at the left shows what becomes of it.'); return; }
     this.say(said); kept.write(text.value);
   }
   /** The note's number, or what went wrong. Nothing written is lost then. */

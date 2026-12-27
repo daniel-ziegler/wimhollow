@@ -29,7 +29,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `moves.md` | How a person moves: swings, and the ways of moving on trial. Also to see any movement picture by picture |
 | `tuning.md` | The numbers of a weapon's swing or an effect. Also to give a new animation or effect sliders in `/?test=feel` |
 | `pictures.md` | Nothing: read it before you take a picture of the game or play through something |
-| `test-links.md` | Nothing: read it before you give someone a thing to try. `/?test=knives` opens the game right in it |
+| `test-links.md` | Nothing: read it before you give someone a thing to try. All combat work goes on the one page `/?test=feel`, by a line in `client/fresh.ts` |
 | `live-game.md` | Anything on `main` |
 
 New lines about one part go into its page, not here. If your branch is older than these pages and this file conflicts, move your lines to the page.
@@ -48,7 +48,7 @@ New lines about one part go into its page, not here. If your branch is older tha
 
 **Everyone plays in one world** at each branch's plain address (`HOME` in `rules/lands.ts`). On `prototype` that is `wide`, the bigger one with the guided start and everything of Alpha 1.0 (`docs/guide/wide.md`). On `main` too, since 27 December 2026. The smaller one from before, `prototype`, keeps its save at `/?world=prototype`. `npm run try` and `npm run look` open that one too, unless you say `WORLD=wide`. The two branches never share a save. Everyone's play is saved there, so try things with `/?alone`, `npm run try` or a test copy.
 
-**Reset the whole world** (test tools, `?dev`) erases the save for everyone and starts it over on the newest land. It asks for a typed word, and is never to be tried in the one world: use `/?alone&dev` or a test copy. `server/start-over.ts` empties every table it finds, so new kinds of saved data need nothing extra, and first copies them all to the table `old_worlds`, which holds the last 10. **Bring back the last world** beside it puts the newest copy back for everyone, and copies the world that was there, so doing it again swaps them.
+**Reset the whole world** (test tools, `?dev`) erases the save for everyone and starts it over on the newest land. On the prototype and test copies everyone also has it as **Reset world** at the left, never on the live game's address (`FOR_EVERYONE` in `client/ui/features/testing.ts`). It asks for a typed word, except in a world of your own, and is never to be tried in the one world: use `/?alone` or a test copy. `server/start-over.ts` empties every table it finds, so new kinds of saved data need nothing extra, and first copies them all to the table `old_worlds`, which holds the last 10. **Bring back the last world** beside it puts the newest copy back for everyone, and copies the world that was there, so doing it again swaps them.
 
 ## Merging
 
@@ -176,6 +176,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Wim as a small spark that leads the way, only in the world `intro` | | `companion.ts`, `client/companion.ts`, `client/route.ts` | `companion.ts` |
 | The first trail, only in the world `wide` | `guide.ts`, `guide-steps.ts` | | `goals.ts` |
 | The canoe that takes you down the river to the beach, only in the world `wide` | `canoe.ts`, `../ride.ts` | `canoe.ts`, its shape in `client/view/canoe.ts` | `canoe.ts` |
+| Ondalo, the trader on the beach where the river ends: the Homeward Button and nine more spaces in the bag, only in the world `wide` | `trader.ts` | `trader.ts`, shape and movement in `client/view/ondalo.ts` and `luggage.ts` | `trader.ts`, `client/trader.ts` |
 | The eight large areas (Giant Trees, Glowing Deeps and so on), only in the world `wide` | `../areas-map.ts`, `../areas.ts` | `client/view/areas/` | |
 | Areas with one kind of enemy, and the imp camps, only in the world `wide` | `regions.ts` | `regions.ts` | |
 | What lies and lives in each area, only in the world `wide` | `area-mix.ts` | | |

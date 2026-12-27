@@ -9,7 +9,7 @@ import { lay, liftPockets } from '../src/rules/features/patchwork';
 import { LANDS } from '../src/rules/lands';
 import { World } from '../src/rules/world';
 
-it('every knife comes back: from an enemy when it dies, and from the ground by walking there or by itself', () => {
+it('every knife comes back: from an enemy after a while or when it dies, and from the ground by walking there or by itself', () => {
   const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
   let now = 1e12, left = 0, lies = { x: 0, z: 0 }, held = true;
   const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, {
@@ -25,7 +25,10 @@ it('every knife comes back: from an enemy when it dies, and from the ground by w
   expect(left).toBe(KNIVES.most);
   run(500);
   for (let i = 0; i <= KNIVES.most; i++) toss(0);
-  run(KNIVES.lies * 2);
+  expect(left).toBe(0);
+  run(KNIVES.lies);
+  expect(left).toBe(KNIVES.most);
+  for (let i = 0; i < KNIVES.most; i++) toss(0);
   expect(left).toBe(0);
   cub.hp = 0.1; held = false;
   for (let i = 0; i < 3; i++) { adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now } }); run(700); }

@@ -15,6 +15,7 @@ import { Batch } from '../ink';
 import { nocks } from '../people';
 import { looseAt, pullOf } from './bow-pose';
 import { bossCore, coresOf, Stuck } from './cores';
+import { tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
 
 type Look = Element | 'none' | 'dawn';
@@ -34,11 +35,15 @@ const WAITS = 350, ALONE = 1500;
 const EARLY = 80;
 /** How soon an arrow is on its way after it left the string beside it, in tiles, and how long it takes to settle in whoever it hit, in milliseconds. */
 const JOINS = 1.2, SETTLES = 50;
-const looks = (item: 'willow_bow' | 'ramhorn_bow') => tuned(item, 'Arrows', { thick: 1.7, long: 1.12, trail: 1, tail: 1, ring: 1 }, { thick: ['Thickness in flight', 0.5, 4], long: ['Length in flight', 0.5, 2.5], trail: ['Width of the trail', 0, 3], tail: ['Length of the trail', 0, 3], ring: ['Burst of air on the last shot', 0, 3] });
-const FLIES = { willow_bow: looks('willow_bow'), ramhorn_bow: looks('ramhorn_bow') };
 const MOST_TRAILS = 24;
 /** How long an arrow takes to go, in milliseconds. */
 const GOES = 220;
+/** Of each bow. The long shots are those that go through everybody, which only the Silver Bow has. */
+const arrowsOf = (bow: 'willow_bow' | 'ramhorn_bow', far: boolean) => tuned(bow, 'Arrows', { size: 1.12, thick: 1.5, long: 3.6, wide: 0.085, snap: 1, bigSize: 1.9, bigLong: 7.5, bigWide: 0.3 }, {
+  size: ['Size as they fly', 0.4, 4], thick: ['Thickness as they fly', 0.5, 4], long: ['Length of the trail', 0, 10], wide: ['Width of the trail', 0, 0.5], snap: ['Snap of the air on the last shot', 0, 3],
+  ...(far && { bigSize: ['Last shot: size', 0.4, 5], bigLong: ['Last shot: length of the trail', 0, 16], bigWide: ['Last shot: width of the trail', 0, 1.2] }),
+});
+const ARROWS = { willow_bow: arrowsOf('willow_bow', false), ramhorn_bow: arrowsOf('ramhorn_bow', true) };
 
 interface Line { ribbon: Ribbon; look: Look; busy: boolean }
 interface Mark { at: number; ms: number; show: (q: number, ribbon: Ribbon) => void; line: Line }
@@ -56,7 +61,7 @@ function live(game: Game): Scene {
   };
   const mark = (look: Look, at: number, ms: number, show: Mark['show']) => { const line = lineOf(look); if (line) marks.push({ at, ms, show, line }); };
   const lookOf = (a: SeenArrow): Look => a.element ?? (a.ray ? 'dawn' : 'none');
-  const fliesAs = (by: number) => FLIES[fight.weaponOf(by) === 'ramhorn_bow' ? 'ramhorn_bow' : 'willow_bow'];
+  const paceOf = (by: number) => (fight.weaponOf(by) === 'ramhorn_bow' ? ARROWS.ramhorn_bow : ARROWS.willow_bow);
   const flown = (a: SeenArrow, now: number) => Math.max(0, Math.min(a.meets?.far ?? a.far, (now - a.at) / 1000 * BOW.speed));
   /** The tip of an arrow this far along. It flies in one curve, as thrown things do. A tree or a wall may stop it before the curve is over, and then it stays up there. */
   const course = (a: SeenArrow, far: number) => { const all = Math.max(a.far, BOW.reach), q = far / all, up = (a.ray ? RISE * 0.5 : RISE) * all; return new THREE.Vector3(a.x + Math.sin(a.dir) * far, HIGH + up * q - (HIGH + DEEP + up) * q * q, a.z + Math.cos(a.dir) * far); };
@@ -134,7 +139,7 @@ function live(game: Game): Scene {
       return a;
     });
     state.arrows.push(...arrows); waiting.push({ by: who, at: arrows[0]!.at, arrows });
-    if (move === 2) burst(lookOf(arrows[0]!), arrows[0]!.at, at.x, at.z, dir, (ray ? 2 : 1.25) * fliesAs(who).ring);
+    if (move === 2) burst(lookOf(arrows[0]!), arrows[0]!.at, at.x, at.z, dir, (ray ? 2 : 1.25) * paceOf(who).snap);
   };
 
   const forget = () => { state.arrows = []; waiting.length = 0; ready.clear(); };
@@ -164,7 +169,7 @@ function live(game: Game): Scene {
         const left = swing ? swing.at + looseAt(swing.weapon, swing.move) / swing.quick : now, began = now - left >= 0 && now - left < 130 ? left : now, look: Look = m.element ?? (ray ? 'dawn' : 'none');
         if (swing) loosed.add(swing);
         for (const [id, x, z, dir, far] of m.arrows) state.arrows.push(made({ id, by: m.by, element: m.element, ray, sure: now, x, z, dir, far, at: began, through: m.through ?? 0, lies: m.lies }));
-        burst(look, now, x, z, dir, (ray ? 2 : m.kind === 'fan' ? 1.25 : 0) * fliesAs(m.by).ring);
+        burst(look, now, x, z, dir, (ray ? 2 : m.kind === 'fan' ? 1.25 : 0) * paceOf(m.by).snap);
         // Usually the drawing of the swing has said so already.
         if (!swing) fight.note({ t: 'bow', does: m.kind, by: m.by, x, z, dir, n: m.arrows.length });
       } else if (m.t === 'stuck') {
@@ -191,7 +196,7 @@ function live(game: Game): Scene {
       state.arrows = state.arrows.filter(a => (a.sure || now - a.at < ALONE) && !(a.until && now >= a.until));
 
       for (const a of state.arrows) {
-        const look = lookOf(a), flight = fliesAs(a.by);
+        const look = lookOf(a), own = paceOf(a.by), size = a.ray ? own.bigSize : own.size, thick = a.ray ? size : size * own.thick;
         // It stops in whoever it meets as you see it. If the server knows better, it flies on from there.
         if (a.meets && !a.meets.sure && a.sure && !a.fell && now - Math.max(a.meets.at, a.sure) > WAITS) {
           if (a.meets.who !== null) a.past.add(a.meets.who);
@@ -209,20 +214,20 @@ function live(game: Game): Scene {
         }
         const far = flown(a, now);
         if (!a.down && far >= (a.meets?.far ?? a.far)) { a.came = { at: tip(a, far), way: along(a, far) }; a.down = now; a.until = now + a.lies; if (!a.stuck) fight.note({ t: 'bow', does: 'stick', by: a.by, x: a.came.at.x, z: a.came.at.z, dir: a.dir, n: 1 }); }
-        const at = rests(a, now), gone = a.until ? clamp((a.until - now) / GOES) : 1, big = a.ray ? 1.7 : 1, fat = a.ray ? 1.2 : 1;
+        const at = rests(a, now), gone = a.until ? clamp((a.until - now) / GOES) : 1;
         // On the string it is as thin as it is there, and grows a little as it gets going.
-        if (!a.down) { const k = clamp(far / 1.2); put(look, at, along(a, far), 1 + (flight.long * big - 1) * k, 1 + (flight.thick * fat - 1) * k); }
+        if (!a.down) { const k = clamp(far / 1.2); put(look, at, along(a, far), 1 + (size - 1) * k, 1 + (thick - 1) * k); }
         // The trail catches up with it once it came down.
-        const since = a.down ? (now - a.down) / 150 : 0, long = (a.ray ? 7.5 : 3.6) * flight.tail;
-        if (since < 1 && far > 0.05) { const line = lineOf(look), start = Math.max(0, far - long * (1 - since)), wide = (a.ray ? 0.3 : 0.085) * flight.trail; line?.ribbon.show(k => tip(a, start + (far - start) * k), 0, 1, k => wide * k * (1 - since * 0.6), EYE); }
+        const since = a.down ? (now - a.down) / 150 : 0, long = a.ray ? own.bigLong : own.long;
+        if (since < 1 && far > 0.05) { const line = lineOf(look), start = Math.max(0, far - long * (1 - since)), wide = a.ray ? own.bigWide : own.wide; line?.ribbon.show(k => tip(a, start + (far - start) * k), 0, 1, k => wide * k * (1 - since * 0.6), EYE); }
         if (a.down) {
           // It shivers when it goes in, and stands there leaning. In somebody, or up in a tree, it keeps the way it flew.
           const age = now - a.down, k = clamp(age / SETTLES), shiver = Math.sin(age / 16) * 0.3 * Math.exp(-age / 130), tilt = (a.fell ? 0.5 : 1 - 0.22 * clamp(age / 90)) + shiver * 0.4, way = new THREE.Vector3(Math.sin(a.dir + shiver) * Math.sin(tilt), -Math.cos(tilt), Math.cos(a.dir + shiver) * Math.sin(tilt));
           const hangs = a.stuck ? lodged(a).way : !a.fell && at.y > 0.15 ? along(a, far) : null;
           if (hangs) way.copy(hangs).add(new THREE.Vector3(Math.cos(a.dir) * shiver * 0.6, shiver * 0.5, -Math.sin(a.dir) * shiver * 0.6)).normalize();
           if (a.came && !a.fell && k < 1) way.lerp(a.came.way, 1 - k).normalize();
-          const slim = clamp(age / 120), size = Math.max(0.05, gone);
-          put(look, at, way, size * (1 + (flight.long * big - 1) * (1 - slim)), size * (1.2 + (flight.thick * fat - 1.2) * (1 - slim)));
+          const slim = clamp(age / 120), left = Math.max(0.05, gone);
+          put(look, at, way, left * (1 + (size - 1) * (1 - slim)), left * (1.2 + (thick - 1.2) * (1 - slim)));
         }
       }
 

@@ -14,7 +14,7 @@ import { RIFT } from '../../rules/features/greatsword';
 import { RUSH, stabsOf } from '../../rules/features/spear';
 import { STORM } from '../../rules/features/storm-staff';
 import { FEATHERS, TOLL } from '../../rules/features/tiers';
-import { HURL } from '../../rules/features/hurl';
+import { SPIN, spinning } from '../../rules/features/twirl';
 import type { ItemId } from '../../rules/items';
 import { PAIL, WATER } from '../../rules/crops';
 import { IMP_KINDS, type ImpKind } from '../../rules/features/kinds';
@@ -63,7 +63,7 @@ const axe = (id: 'axe_amber' | 'axe_silver') => `Each blow cuts ${percent(AXES[i
 /** What something that people craft is good for, or how it plays, in one plain line. For where someone picks what to craft. The tooltips leave it out, so that they stay short. */
 export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   thorn_sword: 'Fast, for fighting one or two enemies up close.', greatsword: 'Slow and strong, for groups. Leaves no hand for a shield.', harvest_sickle: 'Healing friends while you fight beside them.', acorn_maul: 'Slow, for hitting many enemies at once.', willow_bow: 'Damage from a safe distance.', bloom_staff: 'Healing one friend from afar. Weak on your own.',
-  moonsliver: 'Fast, and its last stab also reaches enemies further away.', frostfang: 'Very strong hits up close, and a throw for enemies far away.', bellringer: 'Slow, for hitting and stunning whole groups.', ramhorn_bow: 'Damage from far away, best when enemies stand in a line.', cloud_staff: 'Healing several friends and damaging enemies with the same wave.', edelweiss_spear: 'Keeping enemies at the tip, two steps away from you, and dashing through groups.', storm_staff: 'Groups up close, and charged bolts from afar.',
+  moonsliver: 'Fast, and its last stab also reaches enemies further away.', frostfang: 'Very strong hits up close, and a spin for when they are all around you.', bellringer: 'Slow, for hitting and stunning whole groups.', ramhorn_bow: 'Damage from far away, best when enemies stand in a line.', cloud_staff: 'Healing several friends and damaging enemies with the same wave.', edelweiss_spear: 'Keeping enemies at the tip, two steps away from you, and dashing through groups.', storm_staff: 'Groups up close, and charged bolts from afar.',
   acorn_shield: 'Protecting friends: enemies attack you, and you block.',
   silver_knives: 'Damage from a few steps away, in turns with your main hand.',
   leather_boots: 'Getting out of the way.', clover_boots: 'Getting around faster, and luck for mining and woodcutting.',
@@ -86,15 +86,15 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   acorn_maul: { does: ['Combo of 2 slow blows. Each hits every enemy in a circle in front of you.'] },
   // The second tier
   moonsliver: { does: ['Combo of 5: a stab, three quick cuts and a deep stab.', `The last stab sends 3 feathers ${FEATHERS.far} tiles ahead. They deal ${percent(FEATHERS.part)} of its damage to enemies it missed.`] },
-  frostfang: { does: ['Takes both hands. Combo of 4: a cut from each side, a wide cut nearly all around you, then a smash.', `Right click throws it ${HURL.far} tiles ahead: ${WEAPONS.frostfang.special.damage} damage on the way out, and again on the way back. Cooldown ${seconds(HURL.wait)}.`] },
+  frostfang: { does: ['Takes both hands. Combo of 4: a cut from each side, a wide cut nearly all around you, then a smash.', `Right click: spin for ${seconds(spinning().for)} while you walk. ${SPIN.turns} turns, each deals ${WEAPONS.frostfang.special.damage} damage to everyone around you. Attack speed adds turns. Cooldown ${seconds(SPIN.wait)}.`] },
   bellringer: { does: ['Combo of 3 slow blows: a wide swing from each side, then one far ahead.', `The last blow sends out 2 rings that reach ${TOLL.far} tiles and Stun for ${seconds(TOLL.stuns)}. The first deals ${percent(TOLL.part)} of its damage to enemies it missed, the second ${percent(TOLL.echo)} to all.`] },
   ramhorn_bow: { does: ['Combo of 3: one arrow, two side by side, then one that flies further and goes through every enemy.', 'You walk at less than half your pace while you shoot.'] },
   cloud_staff: { does: ['Combo of 2: a wave of light, then a larger one. Each goes through everyone in its way, heals friends and damages enemies.', `The larger one also raises your friends’ damage. A wave that hits an enemy heals you for ${WAVES_OF_LIGHT[0].back}, the larger one for ${WAVES_OF_LIGHT[1].back}.`] },
   edelweiss_spear: { does: ['Takes both hands. Combo of 4 stabs. The first leaps at an enemy out of reach, the third steps forward, and the last is the strongest.', `Right click: hold to charge for up to ${seconds(RUSH.held[1])}, then let go to dash ahead with 3 stabs for ${stabsOf(3).map(m => moveIn('edelweiss_spear', m).damage).join(', ')} damage. Let go early for a shorter dash with 1 or 2. They hit everyone you run past. Cooldown ${seconds(RUSH.wait)}.`, `The outer ${percent(1 - WEAPONS.edelweiss_spear.tip.from)} of its range deals ${percent(WEAPONS.edelweiss_spear.tip.harder - 1)} more damage.`] },
-  storm_staff: { does: [`Takes both hands. Combo of 4: a slice, then three hits all around you, the last after a short charge. Lightning jumps from the third to ${STORM.leaps[2]!.most} enemies for ${STORM.leaps[2]!.damage} damage, and from the fourth to ${STORM.leaps[3]!.most} for ${STORM.leaps[3]!.damage}.`, `Right click: a bolt for ${STORM.quick} damage. Held for up to ${seconds(STORM.full)}, it deals up to ${STORM.damage[1]} and jumps to up to ${STORM.jumps} more enemies for ${percent(STORM.part)}. Cooldown ${seconds(STORM.wait)}.`] },
+  storm_staff: { does: [`Takes both hands. Combo of 5: a slice, a slash forward, two hits all around you from a spin overhead, and a big turn that hits all around you. Lightning jumps from the fourth to ${STORM.leaps[3]!.most} enemies for ${STORM.leaps[3]!.damage} damage, and from the fifth to ${STORM.leaps[4]!.most} for ${STORM.leaps[4]!.damage}.`, `Right click: a bolt for ${STORM.quick} damage. Held for up to ${seconds(STORM.full)}, it deals up to ${STORM.damage[1]} and jumps to up to ${STORM.jumps} more enemies for ${percent(STORM.part)}. Cooldown ${seconds(STORM.wait)}.`] },
   // Off-hand
   acorn_shield: { does: ['Right click raises and lowers it. Raising it Taunts.', `Raised less than ${seconds(GUARD.clean)} before a hit, it makes a Perfect Block.`] },
-  silver_knives: { does: [`Throws a knife: ${KNIVES.damage} damage to the first enemy it hits. You carry ${KNIVES.most}.`, `Knives stick in the enemy. Your main hand deals ${percent(KNIVES.each)} more damage to it for each one. When it dies, they all come back to you.`, `A knife that misses lies on the ground. Walk over it to pick it up, or it comes back after ${seconds(KNIVES.lies)}.`] },
+  silver_knives: { does: [`Throws a knife: ${KNIVES.damage} damage to the first enemy it hits. You carry ${KNIVES.most}.`, `Knives stick in the enemy. Your main hand deals ${percent(KNIVES.each)} more damage to it for each one. They come back to you after ${seconds(KNIVES.lies)}, or at once when it dies.`, `A knife that misses lies on the ground. Walk over it to pick it up, or it comes back after ${seconds(KNIVES.lies)}.`] },
   willow_bow: { does: ['Combo of 3: two quick shots, then three arrows in a fan.', 'You walk at less than half your pace while you shoot. An arrow stops at the first enemy it hits.'] },
   // Boots
   leather_boots: { does: ['A dash.'] },
@@ -145,6 +145,8 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // The garden
   planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
   garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
+  homeward_button: { is: 'From Ondalo', does: ['Take it in hand and press it. It takes you home to the waterfall in a blink, from anywhere.', 'It never wears out.'] },
+  deeper_backpack: { is: 'From Ondalo', does: ['Nine more spaces in your bag, for as long as you have it.'] },
   canoe: { is: 'For the river', does: ['Put it on the river in the Boulder Brook and get in. It takes you down to the sea.'] },
   pail: { is: 'For the garden', does: [`Fill it at any water. It holds ${PAIL.pours} pours.`, `A watered plant grows ${percent(WATER.quicker)} faster for ${Math.round(WATER.lasts / 60_000)} min. Each watering adds as much again, up to ${1 + WATER.quicker * WATER.most} times as fast.`] },
   dewberry_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },

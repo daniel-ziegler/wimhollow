@@ -1,5 +1,6 @@
 // Sliders for how each weapon is swung, worked out from the numbers of its combo, so that a new combo in combat.ts has them by itself. Only on test links (client/tune.ts).
 import { WEAPONS, type Weapon, type WeaponName } from '../../../rules/features/combat';
+import { SPIN, spinning } from '../../../rules/features/twirl';
 import { tuned, type Words } from '../../tune';
 import type { Blade } from '../../game';
 import type { Cut, Stance } from './combat';
@@ -60,4 +61,16 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
     };
     return moves;
   }));
+}
+
+/** The Silver Greatsword's spin. Its numbers belong to the rules, which run in this page too. */
+export function tuneSpin() {
+  const special = WEAPONS.frostfang.special as Changing<Weapon['moves'][number]>, { from, for: long } = spinning(), { damage, reach = 0, push } = special;
+  const own = tuned('frostfang', 'Spin', { turns: SPIN.turns, long, wind: from, ends: SPIN.ends, damage, reach, walks: SPIN.walks, push, flings: SPIN.flings, wait: SPIN.wait }, {
+    turns: ['Turns at normal speed', 1, 12], long: ['How long it spins, ms', 500, 5000], wind: ['Drawing back, ms', 50, 700], ends: ['Coming to rest, ms', 50, 900], damage: ['Damage of each turn', 1, 50], reach: ['Reach, tiles', 1, 5],
+    walks: ['Walking speed', 0, 1.2], push: ['Each turn pushes', 0, 8], flings: ['The last turn pushes', 0, 12], wait: ['Cooldown, ms', 0, 15_000],
+  }, () => {
+    Object.assign(SPIN, { turns: own.turns, ends: own.ends, walks: own.walks, flings: own.flings, wait: own.wait });
+    Object.assign(special, { contact: own.wind, time: own.wind + own.long + own.ends, damage: own.damage, reach: own.reach, push: own.push });
+  });
 }

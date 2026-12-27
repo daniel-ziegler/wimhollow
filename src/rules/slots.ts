@@ -2,7 +2,7 @@
 //
 // A bag only knows how many someone has of each item. All stacks of it are full but one, the started one, which is used
 // up first and fills up first. A slot holds one stack, so an item can have several. What has no slot is in the bag.
-import { freeSlot, isLoose, listItems, SPACES, spacesUsed, stackOf, stacksOf, type ItemId, type Items } from './items';
+import { freeSlot, isLoose, listItems, spacesIn, spacesUsed, stackOf, stacksOf, type ItemId, type Items } from './items';
 
 export const SLOTS = 9;
 export type Bar = readonly (ItemId | null)[];
@@ -89,7 +89,7 @@ export function settle(bag: Bag, slots: Slots, before: Bag, fills: (item: ItemId
       next = putIn(bag, next, item, slot);
     }
   }
-  while (spacesUsed(bag, next.bar) > SPACES) {
+  while (spacesUsed(bag, next.bar) > spacesIn(bag)) {
     const { bar } = next, slot = freeSlot(bag, bar), rest = listItems(bag).filter(([id, has]) => isLoose(id) && slotsWith(bar, id).length < stacksOf(id, has)).map(([id]) => id);
     const item = rest.findLast(id => !bar.includes(id)) ?? rest.at(-1);
     if (slot < 0 || !item) break;
@@ -113,7 +113,7 @@ export function rearrange(bag: Bag, slots: Slots, item: ItemId | null, slot: num
     if (out !== null) cells[out] = swap ? there : null;
   } else cells[slot] = null;
   const next = lay(cells), spaces = spacesUsed(bag, next.bar);
-  if (spaces <= SPACES || spaces <= spacesUsed(bag, now.bar)) return next;
+  if (spaces <= spacesIn(bag) || spaces <= spacesUsed(bag, now.bar)) return next;
   const free = item === null || !there ? -1 : freeSlot(bag, next.bar);
   if (free < 0) return null;
   cells[free] = there;
