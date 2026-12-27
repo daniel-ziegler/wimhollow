@@ -31,7 +31,7 @@ const HOW: Record<string, string> = {
 
 function page(app: App) {
   const touch = matchMedia('(pointer: coarse)').matches, small = matchMedia('(max-width: 740px), (max-height: 500px)').matches;
-  const choice: Choice = { offhand: 'thistle_boomerang', weapon: 'thorn_sword', pendant: null, patch: null };
+  const choice: Choice = { offhand: 'silver_knives', weapon: 'moonsliver', pendant: null, patch: null };
   let foes: FoesName = 'imps', from = 0, over = true, friend = false;
   document.body.classList.add('trying-offhands');
   const box = document.createElement('div'); box.className = 'offhand-try'; box.hidden = small;
