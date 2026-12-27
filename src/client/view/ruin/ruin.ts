@@ -20,7 +20,7 @@ const slab = (outline: Outline, deep: number) => new THREE.ExtrudeGeometry(new T
 /** How the tablet leans back, and where its front begins. The view and the click on it use these too. */
 export const FRONT = { lean: -0.16, y: 0.46, z: 0, wide: 1.6, tall: 1.88 } as const;
 /** The text on it: how high a capital is, how long a line may get before all of them become smaller, how high the first line stands above the bottom of the front, how far apart the lines are, and how far in front of FRONT.z they are. */
-const WORDS = { size: 0.108, longest: 1.42, first: 1.25, apart: 0.182, out: DEEP + 0.03 } as const;
+const WORDS = { size: 0.108, longest: 1.42, first: 1.26, apart: 0.155, out: DEEP + 0.03 } as const;
 /** The part of the front that the picture of the words fills, and how many points that has for each tile. */
 const PAGE: Box = [-0.76, 0.28, 0.76, 1.38], SHARP = 1100;
 

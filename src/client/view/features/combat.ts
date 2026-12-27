@@ -448,8 +448,8 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   ],
   // The staff is swept wide to one side, and a wave of light flies off it. From there it is drawn on, far behind the shoulder, where they crouch and the light gathers, and comes all the way back with the whole body for the large one.
   cloud_staff: [
-    { flows: true, body: [[-0.95, -0.04, 1.8, -0.8, 0, 0, 0.6, 0.3], [0.8, 0.2, 2.8, 1.1, 0, 0, 0.3, -0.5], [1.05, 0.12, 2.4, 1, 0, 0, 0.4, -0.2]], blade: [flat(-2.1, 0.3, 1.25), flat(1.35, 0.1, 1.5), beside(flat(1.95, 0.25, 1.4))], from: 115, for: 120, rest: 430, holds: 110, oomph: 1.2 },
-    { glows: true, lofts: true, strains: [260, 480], body: [[1.6, 0.1, 5.2, 1.3, 0, 0, 0.3, -0.7, 0.35], [-1, 0.26, 3, -1.5, 0, 0, 0.8, 0.5, 0.1], [-1, 0.06, 2, -0.9, 0, 0, 0.6, 0.3]], blade: [{ ...flat(2.5, 0.4, 1.2), hands: { yaw: 1.5, elev: -0.1 } }, flat(-1.6, 0.06, 1.65), flat(-2.1, 0.3, 1.3)], pace: [0.25, 0.5], from: 475, for: 135, stays: 170, rest: 1050, holds: 170, oomph: 2 },
+    { flows: true, body: [[-0.95, -0.04, 1.8, -0.8, 0, 0, 0.6, 0.3], [0.8, 0.2, 2.8, 1.1, 0, 0, 0.3, -0.5], [1.05, 0.12, 2.4, 1, 0, 0, 0.4, -0.2]], blade: [flat(-2.1, 0.3, 1.25), flat(1.35, 0.1, 1.5), beside(flat(1.95, 0.25, 1.4))], from: 100, for: 104, rest: 374, holds: 96, oomph: 1.2 },
+    { glows: true, lofts: true, strains: [226, 417], body: [[1.6, 0.1, 5.2, 1.3, 0, 0, 0.3, -0.7, 0.35], [-1, 0.26, 3, -1.5, 0, 0, 0.8, 0.5, 0.1], [-1, 0.06, 2, -0.9, 0, 0, 0.6, 0.3]], blade: [{ ...flat(2.5, 0.4, 1.2), hands: { yaw: 1.5, elev: -0.1 } }, flat(-1.6, 0.06, 1.65), flat(-2.1, 0.3, 1.3)], pace: [0.25, 0.5], from: 411, for: 117, stays: 148, rest: 913, holds: 148, oomph: 2 },
   ],
   // The head lies on the ground far behind. They fold down over it, brace, and throw themselves the other way, but it only moves once the whole body pulls. Then it flies, and pulls them along until they catch it on the other side.
   // For the blow from above it rests behind them, upside down. They crouch, heave it up with an arched back, jump, and fold together over it as it comes down.

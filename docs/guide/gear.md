@@ -95,14 +95,14 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | `pull` | Quick Feather, Twin Cherry | The front gains, the piece behind pays (`PRICE`): a main hand 25% of its damage, anything else waits 1.5 times as long. One piece pays for one patch at most |
 | `moment` | Queen Bee, Firefly, Balm Leaf | When the piece behind is used, the one in front gets something once. `features/between.ts` runs it, with its numbers in `MOMENT` |
 | `push` | Bramble Thorn | The front gains, and what lies on its left is hurt: gear pays, a patch stops |
-| `area` | Beehive, Hot Coal, Sunflower | Something for everything within `REACH` steps. The Coal stops patches that touch it. The Sunflower only reaches the patches that touch it |
+| `area` | Beehive, Hot Coal, Sunflower | Something for everything within `REACH` steps. The Coal stops patches that touch it. The Sunflower only reaches what touches it, gear and patches |
 | `spread` | Hearts | Health, a quarter less for each other heart within reach |
 
 - **Nothing may run away.** A moment never sets off another moment, each patch rests for `MOMENT.every`, bonuses of one kind add up, and `SOFT` halves what goes over +100% and stops at twice as fast. `tests/between.test.ts` tries boards that point in circles. Keep it so for every new patch.
 - **Efficacy multiplies whatever something does** and never what it costs. All bonuses to one thing add up, `SOFT` halves what goes over +100%, and then it multiplies once.
   - On gear it is `efficacy` in `buildOf`: damage and healing, Burn and what else an element adds, and how long Stun, Taunt and a glow last. Not range, Speed or cooldowns. `stronger` already includes it, so use `efficacy` by itself only for an effect that `stronger` doesn't touch, and never both.
   - On a patch it is `much` in `work()`: all it gives, also Speed, range, Grudge, health and what it does on trigger. A new kind of patch must multiply by `muchOf(id)`.
-  - Nothing that only happens or doesn't gets more of it: the Buckle, Twine, Forked Twig, Root Knot and Twin Cherry. Patches that give Efficacy to patches, the Sunflower and the Beehive, never get any, so nothing runs in circles (`scales`).
+  - Nothing that only happens or doesn't gets more of it: the Buckle, Twine, Forked Twig, Root Knot and Twin Cherry. The Sun Button's arrow works on gear and on any other patch, and patches that give Efficacy give more when they get some themselves, but two Sunflowers never feed each other. In a circle nobody counts twice (`muchWith`). `shines` in `work()` says who gives how much to which patch, and the board shows the total on a small sun.
 - People may lay as many of one patch as they have, except for the Buckle (`mostOf`).
 - Twine, the Forked Twig and the Raindrop pass on or copy these patches too, the Raindrop with their cost.
 - Every cost shows on the board without a tooltip: a red arrow at whatever pays, and a red X on a patch that is stopped.

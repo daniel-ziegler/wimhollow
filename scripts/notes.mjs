@@ -24,7 +24,7 @@ const said = name => { const i = process.argv.indexOf(name); return i < 0 ? '' :
 if (said('--said')) { const id = said('--said'), words = process.argv[process.argv.indexOf('--said') + 2] ?? ''; console.log(ask('', '', '/tests', JSON.stringify({ id: `said-${id}`, title: said('--round') || '0', line: words, checked: true, who: '' }))); process.exit(); }
 const settle = (id, state, answer = '', made = 0, title = '', entry = '') => ask('', '', '/answers', JSON.stringify({ id, state, answer, made, title, entry }));
 /** The name of an entry on the test pages, so that one thing has one title everywhere. */
-const named = entry => ['fresh', 'fresh-craft'].map(f => new RegExp(`id: '${entry}', name: '((?:[^'\\\\]|\\\\.)+)'`).exec(readFileSync(new URL(`../src/client/${f}.ts`, import.meta.url), 'utf8'))?.[1]).find(Boolean);
+const named = entry => ['fresh', 'fresh-craft'].map(f => new RegExp(`id: '${entry}',[^\n]*? name: '((?:[^'\\\\]|\\\\.)+)'`).exec(readFileSync(new URL(`../src/client/${f}.ts`, import.meta.url), 'utf8'))?.[1]).find(Boolean);
 /** The version that is online, once it has this commit in it. */
 async function live(commit) {
   for (let tries = 0; tries < 20; tries++) {

@@ -78,7 +78,7 @@ export class Blaze {
         next.along = was.along + far; next.strong = much * how.strong * clamp((fast - BLAZE.slow) / Math.max(1, BLAZE.fast - BLAZE.slow));
       }
       all.push(next);
-    }
+    } else if (ms === was.ms) { was.pivot.copy(body); was.low.copy(from).sub(body); was.tip.copy(to).sub(body); } // The clock of a blow stops at a hit, while the blade goes on for one more picture. Without this the trail would come loose from it.
     while (all.length > MOST || (all.length > 2 && all[1]!.ms < ms - lasts)) all.shift();
     const newest = all.at(-1)!; this.mesh.visible = all.length > 1 && all.some(m => m.strong > 0.01);
     if (!this.mesh.visible) { if (newest.along > 100) all.length = 0; return 0; }

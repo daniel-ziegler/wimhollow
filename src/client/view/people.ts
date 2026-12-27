@@ -151,6 +151,15 @@ function upperOf(whole: THREE.BufferGeometry): THREE.BufferGeometry {
   for (let i = 0, n = all ? all.count : at.count; i < n; i += 3) { const three = [0, 1, 2].map(j => (all ? all.getX(i + j) : i + j)); if (three.every(v => at.getY(v) > -6.2)) keep.push(...three); }
   half.setIndex(keep); return half;
 }
+/** An outfit has its shade painted into it (outfits/shade.ts), and a sleeve is darkest where it goes into the coat. An elbow is out in the light, so there the sleeve gets the color of its brightest part. */
+function inLight(whole: THREE.BufferGeometry): THREE.BufferGeometry {
+  const own = whole.clone(), at = own.getAttribute('position'), c = own.getAttribute('color'), hue = new THREE.Vector3(), v = new THREE.Vector3(), best = new THREE.Vector3(), cloth: number[] = [];
+  for (let i = 0; i < at.count; i++) if (at.getY(i) > 0) hue.add(v.fromBufferAttribute(c, i));
+  hue.normalize();
+  for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(c, i); if (at.getY(i) < -7 || v.clone().normalize().distanceTo(hue) > 0.14) continue; cloth.push(i); if (v.lengthSq() > best.lengthSq()) best.copy(v); }
+  for (const i of cloth) { v.fromBufferAttribute(c, i).lerp(best, 0.85); c.setXYZ(i, v.x, v.y, v.z); }
+  return own;
+}
 /** The same arm from its elbow on, which is round where the whole one goes into the cloak. */
 function foreOf(whole: THREE.BufferGeometry): THREE.BufferGeometry {
   const own = new THREE.BufferGeometry(), at = whole.getAttribute('position').clone(), out = whole.getAttribute('aOut').clone(), n = at.count, v = new THREE.Vector3(), middle = new THREE.Vector3(), high: boolean[] = [];
@@ -166,6 +175,8 @@ function foreOf(whole: THREE.BufferGeometry): THREE.BufferGeometry {
   own.setAttribute('position', at); if (whole.index) own.setIndex(whole.index);
   own.computeVertexNormals();
   const fresh = own.getAttribute('normal'), usual = whole.getAttribute('normal');
+  // Some sleeves are wound the other way around, and their light would come from inside.
+  for (let i = 0; i < n; i++) if (fresh.getX(i) * (at.getX(i) - middle.x) + fresh.getY(i) * Math.max(0, at.getY(i)) + fresh.getZ(i) * (at.getZ(i) - middle.z) < 0) fresh.setXYZ(i, -fresh.getX(i), -fresh.getY(i), -fresh.getZ(i));
   for (let i = 0; i < n; i++) if (high[i]) out.setXYZ(i, fresh.getX(i) * line, fresh.getY(i) * line, fresh.getZ(i) * line); else fresh.setXYZ(i, usual.getX(i), usual.getY(i), usual.getZ(i));
   own.setAttribute('aOut', out); return own;
 }
@@ -339,7 +350,7 @@ export class PeopleView {
     figure.up.add(joint, back);
     figure.held = { item, of, ethereal, shape, joint, back, shine, paints, string, limbs };
     if (bends && !figure.upper) {
-      const [upper, fore] = [upperOf(figure.freeArm), foreOf(figure.freeArm)].map(half => {
+      const sleeve = figure.wears ? inLight(figure.freeArm) : figure.freeArm, [upper, fore] = [upperOf(sleeve), foreOf(sleeve)].map(half => {
         const part = new THREE.Group(), over = new THREE.Mesh(half, figure.flash);
         this.paint(part, half, false, figure.wears ? this.formed : this.fill);
         over.renderOrder = 3; over.visible = false; part.add(over); figure.flashes.push(over); figure.up.add(part); return part;
