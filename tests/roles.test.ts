@@ -1,4 +1,5 @@
 // Alpha 1.0: whom enemies go for, the shield, healing and the glow, what pendants add, the board, levels, and what puzzles teach.
+import { setRaised } from '../src/rules/features/shield';
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
@@ -60,6 +61,26 @@ describe('the board', () => {
       for (const piece of board.pieces) expect(fits({ ...board, pieces: board.pieces.filter(p => p !== piece) }, piece), `${piece.item} in ${id}`).toBe(true);
     }
     for (const wrong of [null, 7, 'x', [], {}, { patch: 'x' }, { patch: [0, 0, 0], spaces: 3, pieces: [] }]) expect(unpack(wrong)).toBeNull();
+  });
+});
+
+describe("the Bloom Staff's beam", () => {
+  it('stops and begins again at once, but never shortens the swing of another weapon', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff'), bo = m.join('Bo', X + 3, Z), cy = m.join('Cy', X - 3, Z), swings = () => m.news('combat').filter(n => n.swing === ada.id).length;
+    m.run(200);
+    m.punch(ada, 0, bo); m.run(300); m.punch(ada, 0, bo); expect(swings()).toBe(1);
+    m.ask(ada, 'healing', { stop: true }); m.punch(ada, 0, bo); expect(swings()).toBe(2);
+    // It stays on the one it began on, wherever the mouse is by then.
+    m.run(1850); m.punch(ada, 0, cy);
+    expect(m.news('healing').filter(n => 'beam' in n).map(n => n.to)).toEqual([bo.id, bo.id, bo.id]);
+    // A raised shield breaks it off for a moment, and then it goes on to the same one.
+    setRaised(m.adventure, ada, true); m.run(100); expect(m.news('healing').at(-1)).toEqual({ ends: ada.id });
+    setRaised(m.adventure, ada, false); m.run(1850); m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(bo.id);
+    // Whoever dies or walks away lets it go, and the next one can begin.
+    m.adventure.moveTo(bo, X + 20, Z); m.run(100); expect(m.news('healing').at(-1)).toMatchObject({ ends: ada.id, lost: true });
+    m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(cy.id);
+    m.run(100); m.adventure.take(ada, { bloom_staff: 1 }); m.adventure.give(ada, { greatsword: 1 }); m.run(1900);
+    const before = swings(); m.punch(ada, 0); m.ask(ada, 'healing', { stop: true }); m.punch(ada, 0); expect(swings()).toBe(before + 1);
   });
 });
 
