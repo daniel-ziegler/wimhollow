@@ -1,5 +1,5 @@
-// More cairn puzzles, ready to be given a place and a reward. Nothing in the game uses them yet: copy one into STEPS in cairn-stones.ts, or give it cairns of its own.
-// All of them were found by trying thousands of random piles. How hard they are for people has not been measured.
+// More cairn puzzles. puzzle-places.ts says where each of them lies, and what it teaches is in teaches.ts.
+// All of them were found by trying thousands of random piles. The first person who played the whole pool found those with the crow a step harder than the rest.
 import type { Step } from './cairn-stones';
 
 /** One small step for each twist, to come before the first puzzle that has it. */
@@ -24,7 +24,7 @@ export const CAIRN_POOL: readonly Step[] = [
   { marks: 3, sizes: 4, spots: [[23, 24, 14, 22], [13, 4, 2, 3], [12, 1, 21], [11]], small: [3] },
   { marks: 3, sizes: 4, spots: [[22, 3, 24, 14], [12, 21, 23, 11], [13, 1, 2, 4], []], small: [3] },
   { marks: 3, sizes: 4, spots: [[3, 14, 23, 1, 24], [2, 11, 13, 21, 22], [12, 4], []], small: [2, 3] },
-  // The crow. In the second and third, stones that have locked must be taken apart again.
+  // The crow, which makes these a step harder. In the second and third, stones that have locked must be taken apart again.
   { marks: 3, sizes: 4, spots: [[14, 4, 23], [11, 24, 12], [13, 22, 3], [1, 2, 21]], crow: 0 },
   { marks: 3, sizes: 4, spots: [[14, 23, 3], [4, 21, 22], [1, 24, 12], [13, 2, 11]], crow: 3 },
   { marks: 4, sizes: 3, spots: [[33, 1, 12], [22, 23, 13], [21, 31, 3], [32, 2, 11]], crow: 0 },
