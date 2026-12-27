@@ -98,6 +98,18 @@ it('the Twine, Forked Twig and Raindrop pass on patches that lie between two pie
   expect(drop.cores.weapon!.quicker).toBe(1.35);
 });
 
+it('Efficacy adds up, never feeds itself, and leaves what a patch costs alone', () => {
+  // Two Sunflowers side by side, and both touch the Sun Button above the sword.
+  const suns = work(boardWith([['thorn_sword', 3, 3, 0], ['sun_button', 3, 2, 1], ['sunflower', 2, 2, 0], ['sunflower', 2, 1, 0], ['sunflower', 4, 2, 0]]));
+  expect([...suns.much.values()]).toEqual([1.5]);
+  expect(suns.cores.weapon!.efficacy).toBe(1.225);
+  // A Quick Feather gives more with a Sunflower beside it, and the piece behind it pays what it always does.
+  const pays = (more: readonly Row[]) => work(boardWith([['acorn_shield', 0, 0, 0], ['quick_feather', 2, 0, 0], ['thorn_sword', 3, 0, 0], ...more])).cores;
+  const plain = pays([]), sunny = pays([['sunflower', 2, 1, 0]]);
+  expect(sunny.weapon!.quicker).toBeGreaterThan(plain.weapon!.quicker);
+  expect(sunny.offhand!.quicker).toBe(plain.offhand!.quicker);
+});
+
 it('a board from before the new rules keeps its gear, and what no longer fits is back in the bag', () => {
   // As it was saved when the Twin Cherry took three squares and the Queen Bee two.
   const old = { patch: [3, 2, 0], spaces: [[3, 3], [4, 3], [4, 4], [2, 4], [1, 5], [2, 5]], pieces: [['thorn_sword', 2, 1, 0], ['acorn_shield', 3, 1, 0], ['leather_boots', 5, 2, 0], ['lightning_pendant', 1, 2, 0], ['twin_cherry', 3, 3, 0], ['queen_bee', 1, 5, 0], ['cloth_heart', 4, 2, 0], ['bramble_thorn', 3, 2, 2]] };

@@ -39,6 +39,14 @@ describe('the Wartlock', () => {
     expect(toadOf(adventure)).toBeNull();
     expect(news('gone')).toHaveLength(1);
   });
+  it('still has a prize for whoever hit it, lost the connection and came back', () => {
+    const { world, adventure, ada } = start(6), join = () => { const ben = world.join('Ben', 0, { ...OPEN.spawn, facing: 0 }); adventure.joined(ben); return ben; }, before = join();
+    hitToad(adventure, before, 1, 1);
+    world.leave(before.id); adventure.left(before);
+    const ben = join();
+    hitToad(adventure, ada, TOAD.health + 1, 1);
+    expect(adventure.bag(ben).fire_pendant).toBe(1);
+  });
   it('is made for as many players as are near, and keeps its share of health when one joins', () => {
     const { world, adventure, ada, step } = start(6), boss = () => toadOf(adventure)!;
     expect(boss()).toMatchObject({ crowd: 1, health: TOAD.health });

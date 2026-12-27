@@ -875,7 +875,9 @@ class CombatScene implements Scene {
     if (!this.calm.matches) this.kick = { x: Math.sin(dir) * tiles, z: Math.cos(dir) * tiles, at: now };
   }
 
-  private star(x: number, y: number, z: number, size: number, now: number) {
+  /** onFoe: it stands for a hit on an enemy, so another look of hits shows that in its own way. */
+  private star(x: number, y: number, z: number, size: number, now: number, onFoe = false) {
+    if (onFoe && hitLook.now !== 'star') return;
     const s = this.stars[this.nextStar++ % this.stars.length]!;
     s.at = now; s.size = size; s.mesh.position.set(x, y, z); s.mesh.quaternion.copy(FACING); s.mesh.rotateZ(Math.random() * 6);
   }
@@ -884,7 +886,9 @@ class CombatScene implements Scene {
   private struck(h: Extract<Happening, { t: 'hit' | 'beaten' }>, move: number, across: ReturnType<typeof acrossOf>, hard: number, now: number) {
     const element = elementsOf(this.game).edges.get(h.by), imp = this.fight.imps.get(h.imp), l = HIT_LOOKS[hitLook.now];
     if ((h.far && !(kinOf(h.weapon) === 'bloom_staff' && this.fight.swings.has(h.by))) || element === 'lightning' || kinOf(h.weapon) === 'willow_bow') return;
-    const { wide, tall } = FIGURES[h.kind], among = this.fight.happened.filter(o => o.t === 'hit' && o.by === h.by).length;
+    const { wide, tall } = FIGURES[h.kind], { happened } = this.fight, among = happened.filter(o => o.t === 'hit' && o.by === h.by).length;
+    // The tip of a spear hits harder than the rest of it.
+    if (happened.some(o => o.t === 'tip' && o.by === h.by)) hard *= 1.5;
     this.marks.show({ id: h.imp, x: h.x, z: h.z, dir: h.dir, weapon: h.weapon, move, across, hard, element, wide, tall: (imp && FIGURES[h.kind].tallNow?.(imp)) ?? tall, among }, FACING, now);
     if (imp) this.foes.get(h.imp)?.squeezed(imp, drivenBy(h.dir, across), l.squeeze * Math.sqrt(hard) * (across === null ? 0.5 : 1), l.white, now);
   }
@@ -942,12 +946,12 @@ class CombatScene implements Scene {
       case 'rift': bits.throw('dust', h.n ? 4 : 12, h.x, h.z, h.n ? 0 : h.dir, h.n ? Math.PI : 0.9, h.n ? 1.8 : 3.2, SOIL); bits.throw('petal', h.n ? 1 : 3, h.x, h.z, h.dir, 1, 2.2, FRESH); if (!h.n) { this.stir.ring(h.x, h.z, 2.6, 1.2, now); if (h.by === this.game.you) this.kicks(h.dir, 0.26, now); } break;
       case 'feathers': bits.throw('petal', 5, h.x, h.z, h.dir, 0.7, 5, GLINTS, 0.5); if (h.by === this.game.you) this.kicks(h.dir, 0.12, now); break;
       case 'toll': bits.throw('dust', 16, h.x, h.z, 0, Math.PI, 5, SOIL); this.stir.ring(h.x, h.z, 4.2, 1.5, now); if (h.by === this.game.you) this.kicks(h.dir, 0.2, now); break;
-      case 'tip': this.star(h.x - Math.sin(h.dir) * 0.3, 0.7, h.z - Math.cos(h.dir) * 0.3, 0.8, now); bits.throw('petal', 5, h.x, h.z, h.dir, 0.5, 5.5, [0xffffff, 0xf7cb52]); if (h.by === this.game.you) this.kicks(h.dir, 0.1, now); break;
+      case 'tip': this.star(h.x - Math.sin(h.dir) * 0.3, 0.7, h.z - Math.cos(h.dir) * 0.3, 0.8, now, true); bits.throw('petal', 5, h.x, h.z, h.dir, 0.5, 5.5, [0xffffff, 0xf7cb52]); if (h.by === this.game.you) this.kicks(h.dir, 0.1, now); break;
       case 'echo': bits.throw('petal', 8, h.x, h.z, 0, Math.PI, 4.5, GLINTS, 0.4); this.stir.ring(h.x, h.z, 4.2, 0.9, now); break;
       // Dust and grass go around with it. The last turn sends the air out all around. Nothing shakes, because it goes on for so long.
       case 'turn': bits.throw('dust', 4, h.x, h.z, 0, Math.PI, 2.6, DUST); bits.throw('petal', 3, h.x, h.z, 0, Math.PI, 3.4, FRESH); if (h.n >= h.of) { bits.throw('petal', 8, h.x, h.z, 0, Math.PI, 4.2, GLINTS); this.stir.ring(h.x, h.z, 3.2, 1.1, now); } break;
-      case 'bolt': if (h.n) { this.star(h.x, 0.7, h.z, 0.5, now); if (h.by === this.game.you) this.fight.halt(35); } break;
-      case 'leap': this.star(h.x, 0.6, h.z, 0.36, now); break;
+      case 'bolt': if (h.n) { this.star(h.x, 0.7, h.z, 0.5, now, true); if (h.by === this.game.you) this.fight.halt(35); } break;
+      case 'leap': this.star(h.x, 0.6, h.z, 0.36, now, true); break;
       // n: how far it was charged, from 0 to 10.
       case 'blast': { const much = h.n / 10; bits.throw('dust', Math.round(6 + 10 * much), h.x, h.z, 0, Math.PI, 2.4 + 1.6 * much, SOIL); this.star(h.x, 0.7, h.z, 0.6 + 0.5 * much, now); this.stir.ring(h.x, h.z, 1.6 + 2.2 * much, 0.7 + 0.9 * much, now); if (h.by === this.game.you) { this.kicks(h.dir + Math.PI, 0.1 + 0.2 * much, now); this.fight.halt(35 + 60 * much); } break; }
       case 'charged': break;
@@ -956,7 +960,10 @@ class CombatScene implements Scene {
       case 'bow': {
         const back = h.dir + Math.PI;
         if (h.does === 'pierce') {
-          if (h.n < 4) this.star(h.x - Math.sin(h.dir) * 0.2, 0.62, h.z - Math.cos(h.dir) * 0.2, 0.5, now);
+          if (h.n < 4) {
+            this.star(h.x - Math.sin(h.dir) * 0.2, 0.62, h.z - Math.cos(h.dir) * 0.2, 0.5, now, true);
+            this.marks.show({ id: 0, x: h.x, z: h.z, dir: h.dir, weapon: 'edelweiss_spear', move: 0, across: 0, hard: 1, element: undefined, wide: 0.4, tall: 1.3, among: 1 }, FACING, now);
+          }
           bits.throw('dust', 2, h.x, h.z, h.dir, 0.35, 5, [CREAM]);
         } else if (h.does === 'stick') { bits.throw('dust', 3, h.x, h.z, back, 0.7, 1.8, DUST); bits.throw('petal', 1, h.x, h.z, back, 0.7, 2, FRESH); this.stir.arrow(h.by, h, h.dir, now); }
         else if (h.does === 'fan' || h.does === 'ray') {

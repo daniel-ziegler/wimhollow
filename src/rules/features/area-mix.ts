@@ -31,6 +31,7 @@ export const AMOUNTS = {
   moon_moss: { hollow: 6, caps: 2, shelves: 12, 'region-bells': 1 },
   wild_dewberry: { meadow: 4, birches: 8 },
   wild_bellsquash: { meadow: 4, flowers: 8 },
+  wild_starberry: { meadow: 6, birches: 4 },
   wild_moonmorel: { hollow: 2, glow: 2, puffs: 8 },
 } as const satisfies { readonly [thing: string]: Amounts };
 /** Saved with a world, as the note `gathering:spread`: which round of the amounts it has. */

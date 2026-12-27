@@ -15,7 +15,9 @@ export interface SlotBuild {
   readonly item: ItemId;
   /** From a pendant that touches it. For the pendant itself, its own. */
   readonly element: Element | null;
-  /** More damage and more healing. */
+  /** Multiplies everything good that this piece does. `stronger` has it already, so this is only for what goes by neither damage nor healing of its own: how long a Stun, a Taunt or a glow lasts, and the fixed extras of the pendants. Never for waits, reach or penalties. */
+  readonly efficacy: number;
+  /** More damage and more healing, with the Efficacy in it. */
   readonly stronger: number;
   /** Divides how long a swing or a wait takes. */
   readonly quicker: number;
@@ -71,7 +73,7 @@ export function boardWith(rows: readonly Row[]): Board {
 }
 export const laidBoard = (id: BoardId): Board => boardWith(LAID[id].pieces);
 
-const PLAIN = { element: null, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
+const PLAIN = { element: null, efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
 /** What a board comes to with this on. */
 export function buildFrom(board: Board, worn: Worn): Build {
   const { cores, health, guards, buckled, moments } = work(board), passes = worn.pendant ? ELEMENTS[worn.pendant] ?? null : null;
@@ -79,8 +81,8 @@ export function buildFrom(board: Board, worn: Worn): Build {
     const item = worn[id], core = cores[id];
     if (!item) return null;
     if (core?.item !== item) return { ...PLAIN, item, element: ELEMENTS[item] ?? null };
-    const { stronger, quicker, bigger, twice, mends } = core;
-    return { item, element: core.element ? passes : null, stronger, quicker, bigger, grudge: core.grudge, twice, mends };
+    const { efficacy, stronger, quicker, bigger, twice, mends } = core;
+    return { item, element: core.element ? passes : null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends };
   };
   return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, guards, buckled, moments };
 }

@@ -16,7 +16,7 @@ export interface Ghost extends Spot { item: ItemId; allowed: boolean; /** How it
 export const placing: { ghost: Ghost | null } = { ghost: null };
 
 /** Seeds that grow only in a planter. */
-const IN_PLANTERS = ['dewberry_seed', 'bellsquash_seed', 'moonmorel_seed', 'cloudberry_seed'] as const;
+const IN_PLANTERS = ['dewberry_seed', 'bellsquash_seed', 'moonmorel_seed', 'cloudberry_seed', 'starberry_seed'] as const;
 /** An empty planter this close is near enough to ask for a seed, in tiles. */
 const PLANTER_NEAR = 12;
 /** Gem seeds too, in worlds that have planters. */
