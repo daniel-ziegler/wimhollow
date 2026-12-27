@@ -2,6 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
+import type { Packed } from '../src/rules/features/bag';
 import { needsFor } from '../src/rules/features/crafting';
 import { SPACES, spacesUsed, listItems, RECIPE_IDS, RECIPES, recipesOf, type ItemId } from '../src/rules/items';
 import { Land } from '../src/rules/land';
@@ -36,6 +37,7 @@ function join(name: string) {
   return {
     bench, say, tool, at: welcome.players.at(-1)!,
     got: () => heard.flatMap(m => (m.t === 'news' && m.feature === 'bag' && 'got' in (m.news as object) ? [(m.news as { got: string }).got] : [])),
+    packed: () => heard.flatMap(m => (m.t === 'news' && m.feature === 'bag' && 'bar' in (m.news as object) ? [m.news as unknown as Packed] : [])).at(-1)!,
     craft: (make: unknown, count: unknown) => say({ t: 'ask', feature: 'crafting', ask: { make, count } }),
     give: (items: Partial<Record<ItemId, number>>) => { for (const [give, n] of listItems(items)) for (let i = 0; i < n; i++) { now += 50; tool({ give }); } },
     bag: () => heard.findLast(m => m.t === 'bag')?.bag ?? {},
@@ -77,6 +79,20 @@ describe('the workbench', () => {
 });
 
 describe('crafting', () => {
+  it('puts what you made into its own slot, which nothing else can fill, and never loses the last one', () => {
+    world = 'gear'; sqlite = new DatabaseSync(':memory:'); start(); putBench(); start();
+    const ada = join('Ada'), packed = () => ada.packed();
+    for (const learn of ['planter', 'pail']) ada.tool({ learn });
+    ada.give({ ...needsFor('planter', 2), stone: 20, branch: 40 }); ada.give(needsFor('pail', 1)); ada.walkToBench();
+    ada.craft('planter', 1); now += STEP_MS; room.step();
+    expect([packed().fresh, packed().bar.includes('planter'), ada.bag().planter]).toEqual(['planter', false, 1]);
+    ada.say({ t: 'ask', feature: 'bag', ask: { item: 'stone', slot: 9 } });
+    expect(packed().fresh).toBe('planter');
+    ada.craft('pail', 1); now += STEP_MS; room.step();
+    expect([packed().fresh, packed().bar.includes('planter'), ada.bag().planter, ada.bag().pail]).toEqual(['pail', true, 1, 1]);
+    ada.say({ t: 'ask', feature: 'bag', ask: { item: 'pail', slot: 0, swap: true } });
+    expect([packed().fresh, packed().bar[0], ada.bag().pail]).toEqual([null, 'pail', 1]);
+  });
   // Those of the world with gear are only known there. It takes a while to make, so one is there for all of them.
   it.each(['prototype', 'gear'] as const)('makes three of anything at once, and leaves what is over (%s)', name => {
     if (name === 'gear') { sqlite = new DatabaseSync(':memory:'); world = name; start(); putBench(); start(); }
