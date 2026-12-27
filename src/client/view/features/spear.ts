@@ -10,7 +10,7 @@ import type { FeatureView, Scene } from './scene';
 import { onBlade } from '../people';
 import { ribbon } from './dash';
 
-const FAR = tuned('edelweiss_spear', 'Dash of the right click', { ...LUNGE }, { one: ['How far with one stab, tiles', 0, 8], two: ['How far with two stabs, tiles', 0, 10], three: ['How far with three stabs, tiles', 0, 12], speed: ['Speed, tiles a second', 8, 36], homes: ['Bends towards an enemy, radians', 0, 1], stops: ['Stops this far from an enemy, tiles', 0.4, 3], gap: ['Between two stabs, ms', 50, 400], second: ['Second stab carries you, tiles', 0, 4], last: ['Last stab carries you, tiles', 0, 4], near: ['Carries you this close to an enemy, tiles', 0.3, 3] }, () => { Object.assign(LUNGE, FAR); });
+const FAR = tuned('edelweiss_spear', 'Dash of the right click', { ...LUNGE }, { one: ['How far with one stab, tiles', 0, 8], two: ['How far with two stabs, tiles', 0, 10], three: ['How far with three stabs, tiles', 0, 12], speed: ['Speed, tiles a second', 8, 66], homes: ['Bends towards an enemy, radians', 0, 1], stops: ['Stops this far from an enemy, tiles', 0.4, 3], gap: ['Between two stabs, ms', 50, 400], second: ['Second stab carries you, tiles', 0, 4], last: ['Last stab carries you, tiles', 0, 4], near: ['Carries you this close to an enemy, tiles', 0.3, 3] }, () => { Object.assign(LUNGE, FAR); });
 const LIGHT = tuned('edelweiss_spear', 'Light of the dash', { glow: 0.8, charging: 0.35, flat: 1.15, high: 9, wide: 1, longest: 4, fade: 260, burst: 1.5 }, {
   glow: ['How bright the body is', 0, 1], charging: ['How bright it is while charging', 0, 1], flat: ['How flat the body lies', 0, 1.5], high: ['How high they fly', 0, 20],
   wide: ['Width of the streak', 0, 4], longest: ['Length of the streak, tiles', 0, 10], fade: ['Time to fade, ms', 30, 1000], burst: ['Ring at the start', 0, 4],
@@ -93,7 +93,7 @@ class SpearScene implements Scene {
       const q = Math.min(1, ms / RING);
       run.ring.visible = q < 1 && LIGHT.burst > 0; run.ring.position.set(from.x, 0.06, from.z); run.ring.scale.setScalar(LIGHT.burst * (0.25 + 0.75 * (1 - (1 - q) ** 3))); run.ring.material.opacity = 0.9 * (1 - q);
       // The body is flat at once, and stands up again as the first stab lands.
-      const up = Math.min(1, ms / 60), k = up * (1 - Math.min(1, Math.max(0, now - run.ends) / STANDS)) ** 2, flat = LIGHT.flat * k, more = was?.more ?? STILL;
+      const up = Math.min(1, ms / 40), k = up * (1 - Math.min(1, Math.max(0, now - run.ends) / STANDS)) ** 2, flat = LIGHT.flat * k, more = was?.more ?? STILL;
       person.pose = { ...was, turn, glow: Math.max(was?.glow ?? 0, LIGHT.glow * up * (1 - over)), lean: mix(was?.lean ?? 0, LIGHT.flat, k), drop: mix(was?.drop ?? 0, 0, k), hop: mix(was?.hop ?? 0, LIGHT.high, k), flies: k,
         ...(was?.blade && { blade: { ...was.blade, glow: Math.max(was.blade.glow ?? 0, 0.9 * k) } }), more: { ...more, z: more.z - 15 * Math.sin(flat), head: [more.head[0], more.head[1] + 0.35 * flat, more.head[2]] } };
     }
