@@ -69,6 +69,16 @@ export const slotsOf = (adventure: Adventure, player: Player): Slots => read(adv
 /** How many more of an item someone can carry. */
 export const roomOf = (adventure: Adventure, player: Player, item: ItemId) => roomFor(adventure.bag(player), item, slotsOf(adventure, player).bar);
 
+/**
+ * Someone parts with an item by hand: `away` takes that many out of their bag and says whether it did. from: the slot of the
+ * bar that they came from, if any. The slot of a whole stack is free again, and any other once none are left.
+ */
+export function partWith(adventure: Adventure, player: Player, item: ItemId, count: number, from: unknown, away: () => boolean) {
+  const kept = read(adventure, player) ?? NOTHING_YET(adventure), bag = adventure.bag(player), whole = typeof from === 'number' && kept.bar[from] === item && count >= inSlotOf(bag, kept, from);
+  const went = away(), left = adventure.bag(player), next = tidy(left, went && whole ? without(bag, kept, from as number) : kept);
+  write(adventure, player, { ...kept, part: next.part, bar: next.bar.map(other => (!left[item] && other === item ? null : other)) });
+}
+
 /** What each person's bag held when it was last looked at. */
 const seen = new WeakMap<Player, Readonly<Items>>();
 /** What each person has in hand, for everyone to see. Not saved. */
@@ -156,11 +166,7 @@ export const bag: Feature = {
     const ahead = x === undefined && z === undefined, atX = ahead ? player.x : x, atZ = ahead ? player.z : z;
     const some = count === undefined || (typeof count === 'number' && Number.isSafeInteger(count) && count > 0);
     if (isItemId(drop) && canPutDown(drop) && some && typeof atX === 'number' && typeof atZ === 'number' && Number.isFinite(atX) && Number.isFinite(atZ)) {
-      const bag = adventure.bag(player), whole = typeof from === 'number' && kept.bar[from] === drop && Number(count) >= inSlotOf(bag, kept, from);
-      const fell = !isDown(adventure, player) && putDown(adventure, player, drop, atX, atZ, count as number | undefined);
-      // The slot of the whole stack is free again, and any other once none are left.
-      const left = adventure.bag(player), next = tidy(left, fell && whole ? without(bag, kept, from as number) : kept);
-      write(adventure, player, { ...kept, part: next.part, bar: next.bar.map(item => (!left[drop] && item === drop ? null : item)) });
+      partWith(adventure, player, drop, Number(count), from, () => !isDown(adventure, player) && putDown(adventure, player, drop, atX, atZ, count as number | undefined));
     }
     if (isRecipeId(recipe) && adventure.knows(recipe)) {
       const others = kept.chosen.filter(id => id !== recipe);
