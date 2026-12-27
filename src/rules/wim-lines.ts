@@ -13,51 +13,65 @@ interface Line {
   text: string;
   /** What the game fills in where the text has the name in braces, with an example. */
   fills?: { readonly [name: string]: string };
-  /** Each row of the text is said by itself, one after the other. */
+  /** Each row of the text is said by itself: one after the other in the opening, and elsewhere a different one each time that people talk to it. */
   rows?: true;
 }
 
 const INTRO = ['intro'] as const, WIDE = ['wide'] as const, GEAR = ['intro', 'wide'] as const, SMALL = ['small'] as const, ALL = ['intro', 'wide', 'small'] as const;
-const OPENS = 'The opening', TRAIL = 'The first trail, when you talk to him', ALONG = 'If you do things in another order', ANY = 'At any time', AFTER = 'After the first trail', MAIN = 'Only in the main world', OLD = 'Only in the old, small world', HOW = 'How to find things';
-const GOAL = { goal: 'solve the fence puzzle' }, THING = { thing: 'Thistle Sword' };
-const step = (when: string, text: string) => ({ part: TRAIL, when, in: INTRO, text }) as const;
+const OPENS = 'The opening', TRAIL = 'The first trail, when you talk to him', NEAR = 'When you talk to him near something', ALONG = 'If you do things in another order', ANY = 'At any time', AFTER = 'After the first trail', MAIN = 'Only in the main world', OLD = 'Only in the old, small world', HOW = 'How to find things';
+const THING = { thing: 'Thistle Sword' };
+const TURNS = ' (each row is another thing he says there, in turn)';
+const hint = (when: string, ...rows: string[]) => ({ part: TRAIL, when: when + TURNS, in: INTRO, rows: true, text: rows.join('\n') }) as const;
+const near = (when: string, ...rows: string[]) => ({ part: NEAR, when: when + TURNS, in: ALL, rows: true, text: rows.join('\n') }) as const;
 const how = (thing: string, text: string, where: readonly WimWorld[] = GEAR) => ({ part: HOW, when: `Under the list of what you still need: ${thing}`, in: where, text }) as const;
 
 /** The ids are saved, so never rename one. One whose words are gone from the game can go. */
 export const WIM_LINES = {
   'open.intro': { part: OPENS, when: 'In the dark, before you pick your look', in: INTRO, rows: true, text: 'Oh? Another sentient being? How curious.\nIt’s been quiet here for so long.\nAt least, I think it’s been a while.\nMy memories seem to slip like a dream just after waking.\nBut that’s no matter for you…\nCould you be a friend?\nLet’s get a closer look at you.' },
-  'wake.intro': { part: OPENS, when: 'After you pick your look, as you wake up', in: INTRO, rows: true, text: 'Huh. I like it. This way.' },
+  'wake.intro': { part: OPENS, when: 'After you pick your look, as you wake up', in: ALL, rows: true, text: 'Huh. I like it. This way.' },
 
-  'step.gather': step('First of all: pick up branches and stones', 'This spark is all of me that got out. The rest is stuck in a lantern. Would you pick up some branches and stones? I have no hands.'),
-  'step.puzzle': step('You have branches and stones, and the first puzzle is next', 'There’s something odd down this path. Someone left this unfinished. Rude.'),
-  'step.lantern': step('You solved the first puzzle, and Wim’s lantern is next', 'Oh, you’re clever! I felt my lantern get warm just now. It’s by the old ruins. Come and see?'),
-  woke: { part: TRAIL, when: 'You lit the lantern. Said right before the next line, and only once', in: INTRO, text: 'You woke me!' },
-  'step.bench': step('Wim is out of the lantern: put down the workbench', 'So this is what big feels like. I’d forgotten. That workbench looks heavy. Put it down, stay a while.'),
-  'step.axe': step('The workbench stands: make an axe', 'Now it looks like somebody lives here. I like that. Didn’t you want to make an axe?'),
-  'step.wood': step('You have an axe: cut a tree', 'Do trees mind, do you think? Try one. Strike when the light is on the gold part.'),
-  'step.tablet': step('You cut a tree: read the tablet in the ruins', 'Good swing! The tree looked surprised. There are old words in the ruins. I think there was music here once.'),
-  'step.pick': step('You read the tablet: make a pickaxe', 'A moon fest? I must have been invited. Surely. Look how neatly they cut this stone. What if we had a pickaxe like theirs?'),
-  'step.rock': step('You have a pickaxe: break the big rock', 'There’s a big grey rock I’ve always wondered about. What do you suppose is inside?'),
-  'step.garden2': step('You broke the rock: the second puzzle', 'Something shiny! I knew it. Well, I hoped. There’s another puzzle up this path. It’s a grumpy one.'),
-  'step.planter': step('You solved the second puzzle: make a planter', 'So that’s how they grew things. In little boxes! Could we have one?'),
-  'step.seed': step('The planter stands: plant the gem seed', 'I’ve been keeping this seed. I forget what for. Shall we put it in the planter and find out?'),
-  'step.wand': step('The seed is planted: make the builder’s wand', 'It’s growing! Did you see? Take these thistles, they tickle. I think they belong in a wand.'),
-  'step.build': step('You have the wand: build two walls', 'A wand that builds! Try two walls beside the planter. Imps love a snack.'),
-  'step.chest': step('The walls stand: make a storage chest', 'Very sturdy. I flew into it twice. Your pockets look full. A chest might help.'),
-  'step.garden3': step('The chest stands: the third puzzle', 'We have a home now. When did that happen? There’s one more puzzle along this path. I’ll watch. I’m good at watching.'),
-  'step.sword': step('You solved the third puzzle: make a sword', 'A Golden Thimble! Somebody will want that back. She’s large, and not a morning person. Make a sword first.'),
-  'step.imps': step('You have a sword: fight the first imps', 'Ooh, pointy. Shall we see who lives down the stone path? Imps jump first and think later. Hit them when they land.'),
-  'step.boots': step('You beat the imps: make boots', 'You were wonderful! I hid. Now, boots. You’ll want to be quick for what comes next.'),
-  'step.mantis': step('You have boots: fight the Seamantis', 'See that glow, up in the silk? I think it’s one of ours. If the ground turns red, dash!'),
-  'step.sew': step('You beat the Seamantis: sew the first patch', 'Her light is awake! I’d forgotten the color. And you found a patch. Look under Patchwork in your bag.'),
-  'step.done': step('The patch is sewn, and the first trail is over', 'Two lights awake. There were four, I think. The next is in the Mushroom Hollow, with someone crusty. I’d bring something sharp.'),
+  'hint.puzzle': hint('Right at the start: the first puzzle', 'There’s something odd down the path. I keep looking at it.', 'I wonder where that path goes. Don’t you wonder?', 'No hurry. The red flag has been waving at nobody for ages.'),
+  'hint.bench': hint('You solved the first puzzle, and have a workbench to put down', 'Oh, you’re clever! Is that a whole workbench? It looks heavy.', 'The old ruins are nice. Lots of room. Just saying.'),
+  'hint.axe': hint('The workbench stands: an axe is next', 'Now it looks like somebody lives here. I like that. I wonder what you could make.', 'Those trees look very sure of themselves. What if you had an axe?'),
+  'hint.wood': hint('You have an axe: a tree is next', 'Ooh, an axe. The trees haven’t noticed yet.', 'You could swing that at something. Not me.'),
+  'hint.tablet': hint('You cut a tree: the tablet in the ruins is next', 'That tree looked surprised. There are old words in the ruins, did you see?', 'I can’t read the old words anymore. Maybe you can.'),
+  'hint.pick': hint('You read the tablet: a pickaxe is next', 'A moon fest? I must have been invited. Surely. And Alodine… I nearly know that name.', 'Look how neatly they cut this stone. What did they use, do you think?'),
+  'hint.rock': hint('You have a pickaxe: the big rock is next', 'There’s a big gray rock I’ve always wondered about.', 'That pickaxe looks bored.'),
+  'hint.garden2': hint('You broke the rock: the second puzzle is next', 'Something shiny! I knew it. Well, I hoped. The path goes on uphill, you know.', 'I think there’s another odd garden up the path. A grumpy one.'),
+  'hint.planter': hint('You solved the second puzzle: a planter is next', 'So that’s how they grew things. In little boxes!', 'A little box of our own would be nice. For growing.'),
+  'hint.seed': hint('The planter stands: the gem seed is next', 'I’ve been keeping this seed. I forget what for.', 'It wiggles sometimes. I think it wants a bed.'),
+  'hint.wand': hint('The seed is planted: the builder’s wand is next', 'It’s growing! Did you see? Take these thistles, they tickle. Maybe they’re good for something.', 'They used to build with a sort of stick. A wand! That’s the word.'),
+  'hint.build': hint('You have the wand: two walls are next', 'A wand that builds! Go on, do a wall. Do two.', 'Things nibble around here. A wall might be nice.'),
+  'hint.chest': hint('The walls stand: a storage chest is next', 'Very sturdy. I flew into it twice. Your pockets look full.', 'If I had things, I’d keep them in a chest.'),
+  'hint.garden3': hint('The chest stands: the third puzzle is next', 'We have a home now. When did that happen? The path goes on a little, if you like.', 'There’s one more puzzle along the path. I’ll watch. I’m good at watching.'),
+  'hint.sword': hint('You solved the third puzzle: a sword is next', 'That thimble belongs to somebody. She’s large, and not a morning person.', 'I’d feel braver if you had something sharp. I’d hide behind it.'),
+  'hint.imps': hint('You have a sword: the first imps are next', 'Ooh, pointy. Something jumpy lives by the stone path. We could say hello.', 'They jump first and think later. I’d wait until they land.'),
+  'hint.boots': hint('You beat the imps: boots are next', 'You were wonderful! I hid.', 'They were quick, weren’t they? Imagine having boots like that.'),
+  'hint.mantis': hint('You have boots: the Seamantis is next', 'See that glow, up in the silk? I think it’s one of ours.', 'If the ground turns red, I’d be somewhere else.'),
+  'hint.sew': hint('You beat the Seamantis: the first patch is next', 'Her light is awake! I’d forgotten the color. And is that a patch? I love a pocket.', 'There’s a whole patchwork in your bag. Something might fit there.'),
+  'hint.done': hint('The patch is sewn, and the first trail is over', 'One light awake. There were three, I think. The next is in the Mushroom Hollow, with someone crusty. I’d bring something sharp.'),
+  'hint.carry': hint('You carry a planter or a chest that you could put down', 'Is that for me? No? Then put it down somewhere nice.'),
 
-  early: { part: ALONG, when: 'You lit the lantern before the first puzzle. Said right after “You woke me!”', in: INTRO, text: 'And so soon! Most people start with the puzzle by the red flag.' },
-  ahead: { part: ALONG, when: 'You solved a later puzzle first. The next line comes right after it', in: INTRO, text: 'You did that one already? I looked away for a moment!' },
-  next: { part: ALONG, when: 'Right after that: what comes next', in: INTRO, text: 'Shall we {goal}?', fills: GOAL },
+  'near.puzzle': near('A puzzle that isn’t solved', 'A game, how fun.', 'Hmm, how is this solved?', 'Oh, this looks weird. Maybe worth trying.', 'Someone left this unfinished. Rude.'),
+  'near.solved': near('A puzzle that is solved', 'That was fun. Do another!', 'It looks pleased with itself now.'),
+  'near.tree.axe': near('A tree, and you have an axe', 'Swingy swing swing.', 'Do trees mind, do you think?', 'Timber! Is that the word? Timber.'),
+  'near.tree': near('A tree, and you have no axe', 'Good tree, this. I’ve napped in worse.', 'It’s been growing all this time. Very patient.'),
+  'near.rock.pick': near('A big rock, and you have a pickaxe', 'Knock, knock.', 'What do you suppose is inside?'),
+  'near.rock': near('A big rock, and you have no pickaxe', 'I bumped into this one once. It won.', 'That looks hard. Harder than hands.'),
+  'near.ready': near('A workbench, and you have all you need for what comes next', 'Ooh, I think you have all the pieces.', 'Make it, make it. Can I watch?'),
+  'near.bench': near('A workbench', 'So many little tools. What does this one do?', 'Oh, maybe make something? I’ll clap. Somehow.'),
+  'near.planter': near('An empty planter', 'An empty little bed. It looks lonely.', 'Something should live in here.'),
+  'near.grows': near('A planter where something grows', 'Is it done yet? …How about now?', 'Grow, grow, grow. I’m helping.'),
+  'near.ripe': near('A planter where something is ripe', 'That looks delicious. I assume. I’ve no mouth.'),
+  'near.chest': near('A storage chest', 'I could live in there. Just for a bit.'),
+  'near.ruin': near('The ruins', 'I think there was music here once.', 'Somebody swept these stones every day. I’m almost sure.'),
+  'near.hog': near('A thistlehog', 'Prickly outside, soft inside. I approve.'),
+  'near.stick': near('A branch on the ground', 'Ooh, a stick. A good one.'),
+  'near.stone': near('A stone on the ground', 'That’s a nice stone. Very round.'),
+
+  ahead: { part: ALONG, when: 'You skipped some of the first trail. What comes next is said right after it', in: INTRO, text: 'You did that already? I looked away for a moment!' },
   'mantis.near': { part: ALONG, when: 'You come near the Seamantis too early', in: INTRO, text: 'Shh. Someone’s asleep up there. Let’s not be here when she wakes.' },
   'mantis.close': { part: ALONG, when: 'You go right up to her too early', in: INTRO, text: 'You’re very brave. Or very lost. She won’t wake for us yet.' },
-  first: { part: ALONG, when: 'Right after either of those two', in: INTRO, text: 'First, let’s {goal}.', fills: GOAL },
 
   revive: { part: ANY, when: 'You lost your last heart, and Wim brings you back', in: ALL, text: 'There you are. You went out like a candle. Please don’t do that again. I only just found you.' },
   hurt: { part: ANY, when: 'You talk to Wim on the first trail with little health left. The line of the step comes right after it', in: INTRO, text: 'You’re leaking. Is that normal?' },
@@ -83,9 +97,7 @@ export const WIM_LINES = {
   'shrine.look': { part: AFTER, when: 'After that, if you haven’t found one', in: GEAR, text: 'Look for old stones, standing in a ring.' },
 
   'open.wide': { part: MAIN, when: 'The opening, in the dark', in: ['wide', 'small'], rows: true, text: 'Oh? Another sentient being? How curious.\nIt’s been quiet here for so long.\nAt least, I think it’s been a while.\nMy memories seem to slip like a dream just after waking.\nBut that’s no matter for you…\nCould you be a friend?\nLet’s get a closer look at you.' },
-  'wake.wide': { part: MAIN, when: 'As you wake up', in: ['wide', 'small'], rows: true, text: 'Huh. I like it.\nI’d come closer, but I’m stuck in a lantern, by the ruins.\nCome and find me?' },
-  'wake.lit': { part: MAIN, when: 'As you wake up, when a friend has lit the lantern already', in: ALL, rows: true, text: 'Huh. I like it.\nI’m by the ruins. Come and find me?' },
-  'wide.puzzle': { part: MAIN, when: 'Wim is out of the lantern: the first puzzle', in: WIDE, text: 'You woke me! See the red flag, by the dirt path? Someone left that puzzle unfinished. Rude.' },
+  'wide.first': { part: MAIN, when: 'The first puzzle comes next', in: WIDE, text: 'See the red flag, by the dirt path? Someone left that puzzle unfinished. Rude.' },
   'wide.bench': { part: MAIN, when: 'You have a workbench in your bag', in: WIDE, text: 'Are you carrying a whole workbench? Put it down somewhere you like.' },
   'wide.sword': { part: MAIN, when: 'You know how to make a sword, but there is no workbench. Pictures of what you need show below', in: WIDE, text: 'A sword? How exciting. And a bit worrying. You’ll need a workbench first:' },
   'wide.sweet': { part: MAIN, when: 'You have no gem seed yet', in: WIDE, text: 'I smell something sweet, at the end of the old dirt path. I wonder if its seeds would grow in a planter.' },

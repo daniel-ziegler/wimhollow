@@ -1,4 +1,4 @@
-// Draws how Wim brings someone back beside the waterfall: its spark swirls up into the large Wim, its light runs down into them, and they float up in it and stand.
+// Draws how Wim brings someone back beside the waterfall: its light runs down into them, and they float up in it and stand.
 // It also lets whoever loses their last heart sink down softly. When each part comes is in rules/features/revive.ts.
 import * as THREE from 'three';
 import { REVIVE } from '../../../rules/features/revive';
@@ -8,11 +8,11 @@ import type { Game, Person } from '../../game';
 import { revivedFor } from '../../revive';
 import { RIGHT, UP } from '../ruin/picture';
 import type { Lamp } from '../sky';
-import { FASTER, SWIRL, WimBody } from '../wim-body';
+import { WimBody } from '../wim-body';
 import type { FeatureView, Scene } from './scene';
 import { own, SIZES, WISPS } from './wim';
 
-const { sin, cos, min, max, PI, atan2 } = Math;
+const { sin, cos, PI, atan2 } = Math;
 /** Where Wim is while it brings someone back, for what it says. */
 export const WIM_AT = new Map<number, { x: number; y: number; z: number }>();
 /** They lie with their head to the left on the screen. */
@@ -27,12 +27,10 @@ class Light extends WimBody {
 
   /** s: seconds since they lay down. lift: how high they float. */
   frame({ x, z }: { x: number; z: number }, s: number, now: number, lift: number) {
-    const V = REVIVE, time = now / 1000, up = smooth(V.rise, V.rise + 1.5, s), leaves = smooth(V.back + SWIRL / FASTER, V.gone, s);
+    const V = REVIVE, time = now / 1000, up = smooth(V.rise, V.rise + 1.5, s), leaves = smooth(V.back + 1.4, V.gone, s);
     // Over them while they lie there, and then beside them. In the end the spark rises and is gone.
     const at = new THREE.Vector3(x, 1.6 - 0.55 * up + 0.07 * sin(time * 2.3) + 0.025 * sin(time * 5.1 + 1) + 1.5 * leaves, z).addScaledVector(RIGHT, -0.72 - 0.55 * up + 0.5 * leaves * sin(leaves * 4));
-    // How far it has changed, in seconds. It goes backwards at the end.
-    const a = s < V.back ? min(SWIRL, max(0, s - V.change)) : max(0, SWIRL - (s - V.back) * FASTER);
-    this.show(at, a, time, 1 - leaves, smooth(V.land - 0.3, V.land + 1, s));
+    this.show(at, time, 1 - leaves, 1.7);
 
     // The middle of whoever lies there, and then stands.
     const stands = smooth(V.rise, V.land, s), heart = new THREE.Vector3(x, 0.28 + 0.3 * stands + lift, z).addScaledVector(RIGHT, -0.62 * (1 - stands)), shines = smooth(V.flow + 0.3, V.flow + 1.1, s) * (1 - smooth(V.land - 0.1, V.land + 1.1, s));

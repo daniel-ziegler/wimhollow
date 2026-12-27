@@ -107,8 +107,8 @@ export const crafting: Feature = {
   },
   step(adventure) {
     // With gear everyone knows the workbench from the start, and gets theirs along with the first thing to make at it.
-    // On the longer first trail Wim has kept one for them.
-    if (adventure.intro ? hasReached(adventure, 'bench') : adventure.knows(adventure.gear ? 'thorn_sword' : 'workbench')) for (const player of adventure.players.values()) firstBench(adventure, player);
+    // On the longer first trail it comes with the first puzzle that they solve, whichever that is.
+    if (adventure.intro ? hasReached(adventure, 'bench') || adventure.knows('planter') || adventure.knows('thorn_sword') : adventure.knows(adventure.gear ? 'thorn_sword' : 'workbench')) for (const player of adventure.players.values()) firstBench(adventure, player);
   },
   useItem: {
     workbench: (adventure, player, at) => putStand(adventure, player, 'workbench', at),
