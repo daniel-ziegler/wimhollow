@@ -100,7 +100,7 @@ export class Newer {
     news.replaceChildren(name, this.tries(now), more);
     asks.hidden = this.after ? this.open : state !== 'tried';
     if (this.after) asks.replaceChildren(make('p', '', left.length ? `Next: ${now.name}` : 'That was the last one.'), ...(left.length ? [this.tries(now)] : []), this.undoes(), this.press('×', 'Later', () => { this.after = null; this.show(); }, 'later'));
-    else asks.replaceChildren(make('p', '', `${now.name}: how does it feel?`), ...this.answers(now));
+    else { const how = make('p', 'how'); how.append(make('span', '', `${now.name}: `), 'how does it feel?'); asks.replaceChildren(how, ...this.answers(now)); }
     if (this.open) this.fill(left);
   }
   private fill(left: readonly ToTry[]) {
