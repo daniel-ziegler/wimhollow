@@ -107,6 +107,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
   - A Slingshot uses the gear in front for free, and then whatever has that gear at its back goes on. So a chain runs through gear and patches alike.
   - Efficacy makes what a patch does stronger. One that only passes on gives its Efficacy to the rest of the chain, and so do the Snowball and the Jam Jar, up to `CHAIN.most`.
   - One chain reaches each patch once, whatever does something rests (`CHAIN.rests`), and free uses never call `used()` and never count as blows. So nothing goes round in circles. Only a defeated enemy can begin another chain.
+  - **A chain is told on what starts it, never on the gear that it uses.** "When you dash: 1. Throws a Fireball for 14 damage. 2. …" stands on the boots, and "When an enemy is defeated" on the Crow Feather and under "You". `chainsOn` in `client/ui/chain-text.ts` makes the steps, with the Efficacy that a chain picks up in their numbers. A new answer needs its words there.
   - A new trigger is a word in `starts` and one line at the end of `chains.ts`. A new answer is a word in `does` and a line in `go()`.
   - `/?test=feel` has a whole board for each kind of start, and a row of chips that light up in turn.
 - **Tags** (`TAGS` in `rules/patchwork.ts`) are labels on patches and pendants, for now Fire, Lightning and Life. 2, 4 and 8 of one bring bonuses for the whole patchwork, which add to each other (`BONUS`).
