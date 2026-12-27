@@ -149,7 +149,7 @@ Simple, easy to read, and nothing more than people need. All texts are in `clien
 - If three sentences aren't enough, make the item simpler, not the text longer.
 - Read a number from the rules, also inside a sentence. Don't type it.
 
-**The first workbench:** in the world with gear it is crafted anywhere, straight from the bag (`byHand` in `rules/features/crafting.ts`), and everything else at a workbench. Its card is first among the recipes until you have put one down. Whoever makes one gets no free one with the first puzzle.
+**The first workbench:** in the world with gear it is crafted anywhere, straight from the bag (`byHand` in `rules/features/crafting.ts`), and everything else at a workbench. Its card is first among the recipes until you have put one down. What it needs and the button that makes it only open once someone clicks that card. Whoever makes one gets no free one with the first puzzle.
 
 ## Mining
 
