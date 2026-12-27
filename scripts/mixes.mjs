@@ -11,8 +11,8 @@ const root = fileURLToPath(new URL('../', import.meta.url)), given = process.arg
 const list = text => text.split(',').map(s => s.trim()), out = take('out', '/tmp/mixes'), url0 = take('url'), link = take('link', '');
 const weapons = list(take('weapons', 'Silver Sword')), materials = list(take('materials', 'As made')), elements = list(take('elements', 'None,Fire,Lightning,Life,Frost,Wind,Shadow,Radiance')), foes = list(take('foes', 'Imp'));
 /** After the click, in milliseconds. By default it is once for each combination, a moment after the first hit lands. */
-const times = list(take('at', '')).filter(Boolean).map(Number), name = take('name', 'mixes'), hit = Number(take('hit', '1')), columns = Number(take('columns', 0)), wide = Number(take('wide', 330)), tall = Number(take('tall', 260));
-if (given.length) { console.log('npm run mixes -- [--weapons "Silver Sword,Silver Hammer"] [--materials "As made,Wood"] [--elements "None,Frost"] [--foes "Imp,Hive"] [--hit 1] [--at 60,120,180] [--link "&hit=edge"] [--name mixes] [--url address] [--out folder]'); process.exit(2); }
+const times = list(take('at', '')).filter(Boolean).map(Number), name = take('name', 'mixes'), hit = Number(take('hit', '1')), late = Number(take('late', '50')), near = Number(take('near', '0')), columns = Number(take('columns', 0)), wide = Number(take('wide', 330)), tall = Number(take('tall', 260));
+if (given.length) { console.log('npm run mixes -- [--weapons "Silver Sword,Silver Hammer"] [--materials "As made,Wood"] [--elements "None,Frost"] [--foes "Imp,Hive"] [--hit 1] [--at 60,120,180] [--late 50] [--near 300] [--link "&hit=edge"] [--name mixes] [--url address] [--out folder]'); process.exit(2); }
 mkdirSync(out, { recursive: true });
 
 let url = url0, server;
@@ -27,6 +27,7 @@ await tick(1500);
 /** Presses a button of the panels by what it says. */
 const press = text => page.evaluate(t => { const b = [...document.querySelectorAll('.feel-side button')].find(b => (b.title || b.textContent).trim() === t || b.textContent.replace(/\d+$/, '').trim() === t); if (!b) return false; b.click(); return true; }, text);
 const must = async text => { if (!await press(text)) { console.log(`No button "${text}"`); process.exit(1); } };
+if (near) { await page.mouse.move(640, 300); await page.mouse.wheel(0, -near); await tick(600); }
 const hits = () => page.evaluate(() => window.feelWatch.hits);
 await page.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<style>.feel-side, .feel-tab, .feel-strip, #newer, #labels, .labels, #hud > * { opacity: 0 !important; }</style>'); });
 
@@ -48,7 +49,7 @@ for (const foe of foes) {
     const box = { x: Math.max(0, Math.min(1280 - wide, aim.x - wide / 2)), y: Math.max(0, Math.min(800 - tall, aim.y - tall * 0.45)), width: wide, height: tall };
     const shot = async more => { await tick(1000 / 60, true); shots.push({ png: (await page.screenshot({ clip: box, type: 'jpeg', quality: 92, timeout: 90_000 })).toString('base64'), title: [weapon, material === 'As made' ? '' : material, element === 'None' ? '' : element, foe, more].filter(Boolean).join(' · ') }); };
     if (times.length) for (const time of times) { await tick(time - ms - 1000 / 60); await shot(`${time} ms`); ms = time; }
-    else { while (ms < 6000 && await hits() < before + hit) { await tick(1000 / 60); ms += 1000 / 60; } await tick(50); await shot(ms >= 6000 ? 'no hit' : ''); }
+    else { while (ms < 6000 && await hits() < before + hit) { await tick(1000 / 60); ms += 1000 / 60; } await tick(late); await shot(ms >= 6000 ? 'no hit' : ''); }
     await page.mouse.up(); await tick(1500);
   } } }
 }
