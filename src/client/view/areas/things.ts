@@ -1,0 +1,287 @@
+// The giant trunks, flowers and mushrooms of the areas. Each was painted ahead from its real shape, exactly as the camera sees it, with a second picture that says how near every point is (scripts/areas).
+// So one flat card stands for it, and still people walk in front of it, behind it and between its roots.
+import * as THREE from 'three';
+import solid from '../../../rules/area-solids.json';
+import { floorOf } from '../../../rules/brook';
+import { GRANDS, isDeck, type AreaId } from '../../../rules/areas-map';
+import type { Scenery } from '../../../rules/map';
+import { STRUCK, sway, TOUCH, type Swing } from '../forest/hollow-things';
+import { custom, marks, TREE } from '../ink';
+import { breath, decoded } from '../decoded';
+import { ease, openAt } from '../opening';
+import type { Look } from '../land';
+import { LAMPLIGHT, type Lamp } from '../sky';
+import sheets from './sheets.json';
+
+const PICTURES = import.meta.glob('./*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+/** Where it lies on the sheet, its edges on the screen measured in tiles from its foot, and how near its points are at the least and the most. */
+type Card = readonly [x: number, y: number, wide: number, high: number, left: number, bottom: number, right: number, top: number, least: number, most: number];
+const cardsOf = (look: number) => { const { key, area } = GRANDS[look]!; return (sheets[area].cards as unknown as Record<string, readonly Card[]>)[key] ?? []; };
+const RISE = 0.7660444; // how much of a height shows on the screen
+/** The wind moves these: how far, at the top. */
+const SWAYS: { readonly [A in AreaId]?: number } = { birches: 0.1, flowers: 0.16 };
+const HIGHEST = 30; // where the giant trunks end, above any picture
+const topOf = (top: number) => (top > 15 ? HIGHEST : top), isTrunk = (s: Scenery) => GRANDS[s.look!]!.key.startsWith('trunk'), isRuin = (s: Scenery) => { const { key } = GRANDS[s.look!]!; return key.includes('ruin') || isDeck(key); };
+/** Which way a bridge is painted. */
+const turnOf = (key: string) => (key.endsWith('1') ? 0 : 1);
+/** Points of your body on the screen, in tiles from your feet. */
+const BODY = [0.15, 0.45, 0.75].flatMap(y => [-0.18, 0, 0.18].map(x => [x, y] as const));
+/** How many tiles before something hides you it begins to open. */
+const SOON_OPEN = 1.3;
+const COARSE = 8; // points of a sheet for each one of its outline
+/** Everything here that grows leans away from whoever bumps into it, by default: how far its top goes, in tiles. Only what is as heavy as a house or made of stone stands still. */
+const BUMPED = 0.26;
+const yields = ({ look }: Scenery) => { const { foot } = GRANDS[look!]!; return foot > 0 && foot < 2.1; };
+const NUMBERS = 20, SOON = 30, FAR = 90; // tiles around the picture where an area's sheet is fetched, and where it is let go
+
+const VERTEX = /* glsl */`in vec4 aSpot, aFrame, aAt, aNear, aLean; uniform vec3 uRight; uniform vec2 uSheet; uniform float uTime; out vec3 vAt, vPlain; out vec2 vUv, vDepth; flat out vec4 vOwn; flat out float vShown, vOpens, vNearer; out float vUp;
+float wave(float t) { return sin(t) + .5*sin(t*1.7 + 1.); }
+void main() { vec2 k = position.xy + .5; vec2 s = mix(aFrame.xy, aFrame.zw, k)*aSpot.z; vUv = vec2(mix(aAt.x + 1., aAt.z - 1., k.x), mix(aAt.w - 1., aAt.y + 1., k.y))/uSheet; vUp = s.y; s.y *= 1. + aLean.y;
+  float lean = max(s.y, 0.)*max(s.y, 0.)*.022*aNear.z*(.4 + wave(uTime*.9 + aSpot.x*.35 + aSpot.y*.2)) + max(s.y, 0.)*aLean.x;
+  vPlain = vec3(aSpot.x, 0., aSpot.y) + uRight*s.x + vec3(0., s.y/${RISE}, 0.); vAt = vPlain; vOwn = vec4(aNear.xy*aSpot.z, aNear.w > 1.5 && aNear.w < 2.5 ? 1. : 0., aSpot.w); vOpens = aLean.z; vNearer = aLean.w; vShown = aNear.w > 1.5 ? 1. : aNear.w;
+  gl_Position = projectionMatrix*viewMatrix*vec4(vPlain + uRight*lean, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`;
+const FRAGMENT = /* glsl */`in vec3 vAt, vPlain; in vec2 vUv, vDepth; flat in vec4 vOwn; flat in float vShown, vOpens, vNearer; in float vUp; uniform sampler2D uPicture, uNear; uniform vec3 uFrom, uRight, uUp, uMe; uniform float uOpen;
+void main() { vec4 c = texture(uPicture, vUv); if (c.a < .5) discard;
+  // A giant trunk comes and goes in fine dots.
+  if (vShown < .999 && fract(52.9829189*fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) >= vShown) discard;
+  float near = mix(vOwn.x, vOwn.y, texture(uNear, vUv).r); vec3 at = vPlain + uFrom*near;
+  // What hides you opens around you in a plain circle, which Becca asked for, and nothing beside it does. A ruin never does: a hole in it looks like a gap between two broken halves.
+  if (uOpen*vOpens > 0.) { vec3 d = at - uMe - vec3(0., .5, 0.); if (dot(d, uFrom) > .35) { vec2 q = vec2(dot(d, uRight), dot(d, uUp)); if (length(q) < uOpen*vOpens) discard; } }
+  // Whoever walks on it stands in front of it.
+  gl_FragDepth = (vDepth.x + (near + vNearer)*vDepth.y)*.5 + .5;
+  vec3 k = lightOn(at); if (vOwn.z > 0.) k = mix(k, vec3(1.02, 1.06, 1.1), uDark*vOwn.z*smoothstep(.15, .6, vUp/vOwn.w));
+  o = vec4(screen(inMist(inLight(c.rgb/pow(c.a, 2.2), k), mistOn(at))), 1.); }`;
+
+/** Where a sheet is painted and how near, small enough to ask it which points hide you. */
+interface Outline { readonly wide: number; readonly solid: Uint8Array; readonly near: Uint8Array }
+async function outlineOf(color: THREE.Texture, near: THREE.Texture, [w, h]: readonly number[]): Promise<Outline> {
+  const wide = Math.ceil(w! / COARSE), high = Math.ceil(h! / COARSE), canvas = document.createElement('canvas');
+  canvas.width = wide; canvas.height = high;
+  const pen = canvas.getContext('2d', { willReadFrequently: true })!, read = ({ image }: THREE.Texture, part: number) => {
+    pen.clearRect(0, 0, wide, high); pen.drawImage(image as CanvasImageSource, 0, 0, w! / COARSE, h! / COARSE);
+    const { data } = pen.getImageData(0, 0, wide, high);
+    return Uint8Array.from({ length: wide * high }, (_, i) => data[i * 4 + part]!);
+  };
+  const solid = read(color, 3);
+  await breath();
+  return { wide, solid, near: read(near, 0) };
+}
+interface Sheet { readonly area: AreaId; readonly all: Scenery[]; mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null; asked: boolean; outline: Outline | null; readonly box: readonly [west: number, east: number, north: number, south: number] }
+const load = async (area: string) => {
+  const [color, near] = await Promise.all([`./${area}.webp`, `./${area}-near.webp`].map((name, i) => decoded(PICTURES[name]!, !i)));
+  color!.colorSpace = THREE.SRGBColorSpace; color!.anisotropy = 2;
+  near!.generateMipmaps = false; near!.minFilter = THREE.LinearFilter;
+  return { color: color!, near: near! };
+};
+
+export class AreaThings {
+  readonly group = new THREE.Group();
+  readonly lamps: readonly Lamp[];
+  private readonly sheets: Sheet[];
+  private readonly shared;
+  private readonly card = new THREE.PlaneGeometry(1, 1);
+  /** What someone bumped into, until it stands still again, and what is drawn now, with the numbers of its cards. */
+  private readonly swings = new Map<Scenery, Swing>();
+  /** How far those are open that hide you or are about to, from 0 to 1. */
+  private readonly open = new Map<Scenery, number>();
+  /** Steps you could take from where you stand, the shortest first: how far, where that is on the screen, and how much further from the camera. */
+  private readonly steps: (readonly [far: number, x: number, y: number, back: number])[];
+  private drawn: { s: Scenery; mesh: NonNullable<Sheet['mesh']>; first: number; cards: number }[] = [];
+  private readonly there = new Set<Scenery>();
+  private drawnAt = { x: 1e9, z: 1e9, wide: 0, tall: 0 };
+  private gone = false;
+  /** How much shows of the giant trunks that are coming or going. */
+  private readonly fading = new Map<Scenery, number>();
+
+  constructor(scenery: readonly Scenery[], private readonly axes: { right: THREE.Vector3; up: THREE.Vector3; from: THREE.Vector3 }) {
+    const byArea = new Map<AreaId, Scenery[]>();
+    for (const s of scenery) if (s.kind === 'grand') { const { area } = GRANDS[s.look!]!, list = byArea.get(area); if (list) list.push(s); else byArea.set(area, [s]); }
+    this.sheets = [...byArea].map(([area, all]) => ({ area, all, mesh: null, asked: false, outline: null, box: [Math.min(...all.map(s => s.x)), Math.max(...all.map(s => s.x)), Math.min(...all.map(s => s.z)), Math.max(...all.map(s => s.z))] }));
+    this.shared = { uRight: { value: axes.right }, uUp: { value: axes.up }, uFrom: { value: axes.from }, uTime: { value: 0 }, uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 } };
+    this.steps = [[0, 0, 0, 0]];
+    for (let far = 0.1; far < SOON_OPEN; far += 0.1) for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, x = Math.sin(a) * far, z = Math.cos(a) * far, { right, up, from } = axes;
+      this.steps.push([far, x * right.x + z * right.z, x * up.x + z * up.z, -(x * from.x + z * from.z) + (x * up.x + z * up.z) / RISE * from.y]);
+    }
+    // Never seen: it gets the shader ready behind the loading screen, for when the first area comes near.
+    const spare = this.meshOf([1, 1], null, null); spare.visible = false; this.group.add(spare);
+    this.lamps = (byArea.get('glow') ?? []).flatMap((s): Lamp[] => {
+      const { key, tall, foot } = GRANDS[s.look!]!, color = key.startsWith('mint') || key === 'shine1' ? LAMPLIGHT.mint : key.startsWith('blue') || key === 'shine2' ? LAMPLIGHT.blue : LAMPLIGHT.violet;
+      return foot > 0 ? [{ x: s.x, y: Math.min(1.6, tall * 0.4), z: s.z, wide: tall > 2 ? 2.6 + tall * 0.42 : 1.7, color }] : [];
+    });
+  }
+
+  private async make(sheet: Sheet) {
+    sheet.asked = true;
+    const { area } = sheet, { color, near } = await load(area).catch(error => { sheet.asked = false; throw error; }), { size } = sheets[area];
+    if (!this.gone) sheet.outline = await outlineOf(color, near, size);
+    await breath();
+    if (this.gone) { color.dispose(); near.dispose(); return; }
+    this.group.add(sheet.mesh = this.meshOf(size, color, near));
+    this.drawnAt.x = 1e9;
+  }
+  private meshOf(size: readonly number[], color: THREE.Texture | null, near: THREE.Texture | null): NonNullable<Sheet['mesh']> {
+    const shape = new THREE.InstancedBufferGeometry(), paint = custom(VERTEX, FRAGMENT, { ...this.shared, uSheet: { value: new THREE.Vector2(size[0], size[1]) }, uPicture: { value: color }, uNear: { value: near } }, marks(TREE));
+    if (color && near) color.flipY = near.flipY = false;
+    shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position')); shape.instanceCount = 0;
+    const mesh = new THREE.Mesh(shape, paint);
+    mesh.frustumCulled = false; mesh.renderOrder = -2; mesh.matrixAutoUpdate = false;
+    return mesh;
+  }
+  private drop(sheet: Sheet) {
+    const { mesh } = sheet;
+    if (!mesh) return;
+    this.group.remove(mesh); mesh.geometry.deleteAttribute('position'); mesh.geometry.index = null; mesh.geometry.dispose();
+    for (const name of ['uPicture', 'uNear']) (mesh.material.uniforms[name]!.value as THREE.Texture).dispose();
+    mesh.material.dispose(); sheet.mesh = sheet.outline = null; sheet.asked = false;
+  }
+
+  /** What people and animals bump into leans away, and comes back. */
+  private bump(walkers: Look['walkers'], elapsed: number) {
+    for (const { s, mesh, first, cards } of this.drawn) {
+      if (!yields(s)) continue;
+      let swing = this.swings.get(s);
+      if (!swing) {
+        const fresh = swingOf(s);
+        if (!walkers.some(w => Math.hypot(w.x - s.x, w.z - s.z) < fresh.reach + w.r)) continue;
+        this.swings.set(s, swing = fresh);
+      }
+      if (sway(swing, walkers, elapsed)) this.tell(mesh, s, first, cards); else this.swings.delete(s);
+    }
+  }
+  private tell(mesh: NonNullable<Sheet['mesh']>, s: Scenery, first: number, cards: number) {
+    const held = (mesh.geometry.getAttribute('aLean') as THREE.InterleavedBufferAttribute).data, lean = this.leanOf(s);
+    for (let i = first; i < first + cards; i++) (held.array as Float32Array).set(lean, i * NUMBERS + 16);
+    held.needsUpdate = true;
+  }
+  /** How it leans on the screen, to the right and up, and how far it is open around you. */
+  private leanOf(s: Scenery): readonly [number, number, number] {
+    const swing = this.swings.get(s), { right, up } = this.axes;
+    const opens = this.open.get(s) ?? 0;
+    return swing ? [swing.leanX * right.x + swing.leanZ * right.z, (swing.leanX * up.x + swing.leanZ * up.z) / RISE, opens] : [0, 0, opens];
+  }
+  /** A blow makes it lean over. way: which way it is pushed. */
+  strike(s: Scenery, way: number, hard: number) {
+    if (!yields(s)) return;
+    const swing = this.swings.get(s) ?? swingOf(s), push = STRUCK * swing.most * Math.min(hard, 1.8);
+    swing.speedX += Math.sin(way) * push; swing.speedZ += Math.cos(way) * push; swing.still = false;
+    this.swings.set(s, swing);
+  }
+
+  /** How many tiles you could walk at the most until this hides you from the camera, or more than `SOON_OPEN`. It does when what is painted on it lies over most of your body, and nearer than you. */
+  private gap(s: Scenery, { wide, solid, near }: Outline, me: { x: number; z: number }) {
+    const { right, up, from } = this.axes, dx = s.x - me.x, dz = s.z - me.z, size = s.size;
+    const across = -(dx * right.x + dz * right.z), high = -(dx * up.x + dz * up.z), nearer = dx * from.x + dz * from.z + high / RISE * from.y;
+    const cards = cardsOf(s.look!).filter(([, , , , l, b, r, top]) => across + SOON_OPEN + 0.3 > l * size && across - SOON_OPEN - 0.3 < r * size && high + SOON_OPEN + 1 > b * size && high - SOON_OPEN < topOf(top) * size);
+    if (!cards.length) return Infinity;
+    for (const [far, x, y, back] of this.steps) {
+      let hidden = 0;
+      BODY.forEach(([bx, by]) => {
+        for (const [ax, ay, w, h, l, b, r, top, least, most] of cards) {
+          const t = topOf(top), u = ((across + x + bx) / size - l) / (r - l), v = (t - (high + y + by) / size) / (t - b);
+          if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
+          const at = Math.floor((ay + v * h) / COARSE) * wide + Math.floor((ax + u * w) / COARSE);
+          if (solid[at]! > 127 && nearer + back + (least + (most - least) * near[at]! / 255) * size > 0.35) { hidden++; break; }
+        }
+      });
+      if (hidden >= 5) return far;
+    }
+    return Infinity;
+  }
+  /** Opens each thing by itself, by how close it is to hiding you. Ruins stay whole. */
+  private openUp(me: { x: number; z: number } | null, elapsed: number) {
+    for (const { all, mesh, outline } of this.sheets) if (mesh && outline) for (const s of all) {
+      const was = this.open.get(s) ?? 0, close = me !== null && Math.abs(s.x - me.x) + Math.abs(s.z - me.z) < 40 && !isRuin(s) && (!isTrunk(s) || this.there.has(s));
+      if (!was && !close) continue;
+      const now = ease(was, close ? openAt(this.gap(s, outline, me), SOON_OPEN) : 0, elapsed);
+      if (now === was) continue;
+      if (now) this.open.set(s, now); else this.open.delete(s);
+      const drawn = this.drawn.find(d => d.s === s);
+      if (drawn) this.tell(drawn.mesh, s, drawn.first, drawn.cards);
+    }
+  }
+
+  frame({ focus, wide, tall, seconds, elapsed, walkers, me }: Look, opens: number) {
+    const { x, z } = focus, d = this.drawnAt;
+    this.shared.uTime.value = seconds % 1000;
+    if (me) this.shared.uMe.value.set(me.x, 0, me.z);
+    this.shared.uOpen.value = opens * 0.62;
+    this.openUp(opens > 0 ? me : null, elapsed);
+    for (const sheet of this.sheets) {
+      const [west, east, north, south] = sheet.box, off = Math.hypot(Math.max(0, west - x, x - east), Math.max(0, north - z, z - south)) - tall;
+      if (!sheet.asked && off < SOON) void this.make(sheet).catch(error => console.error(`Couldn't draw the ${sheet.area}`, error)); else if (sheet.mesh && off > FAR) this.drop(sheet);
+    }
+    this.bump(walkers, elapsed);
+    if (!this.fading.size && Math.abs(d.x - x) + Math.abs(d.z - z) < 1 && d.wide === wide && d.tall === tall) return;
+    const jumped = Math.abs(d.x - x) + Math.abs(d.z - z) > 12;
+    this.drawnAt = { x, z, wide, tall };
+    const { right, up } = this.axes;
+    this.drawn = [];
+    for (const { all, mesh, area } of this.sheets) {
+      if (!mesh) continue;
+      const cards: number[] = [], size = 1.5;
+      for (const s of all) {
+        const dx = s.x - x, dz = s.z - z, across = dx * right.x + dz * right.z, high = dx * up.x + dz * up.z;
+        if (Math.abs(across) > wide / 2 + 14 || high > tall / 2 + 6 || high < -tall / 2 - 32) continue;
+        // A giant whose foot lies below the picture would hide most of it, so it isn't there until you see where it stands.
+        let shown = 1;
+        if (isTrunk(s)) {
+          const wanted = high > -tall / 2 - (this.there.has(s) ? 1.6 : 0.6) ? 1 : 0, before = this.fading.get(s) ?? (this.there.has(s) ? 1 : 0);
+          shown = jumped ? wanted : Math.min(1, Math.max(0, before + (wanted ? elapsed : -elapsed) / 0.45));
+          if (Math.abs(shown - wanted) < 0.01) { shown = wanted; this.fading.delete(s); } else this.fading.set(s, shown);
+          if (wanted) this.there.add(s); else this.there.delete(s);
+          if (!shown) continue;
+        }
+        for (const [ax, ay, w, h, l, b, r, top, least, most] of cardsOf(s.look!)) {
+          const t = topOf(top);
+          if (across + r * s.size < -wide / 2 - size || across + l * s.size > wide / 2 + size || high + t * s.size < -tall / 2 - size || high + b * s.size > tall / 2 + size) continue;
+          const own = GRANDS[s.look!]!, glows = area === 'glow' && own.foot > 0;
+          if (!isRuin(s)) { const last = this.drawn.at(-1); if (last?.s === s) last.cards++; else this.drawn.push({ s, mesh, first: cards.length / NUMBERS, cards: 1 }); }
+          cards.push(s.x, s.z, s.size, t * s.size, l, b, r, t, ax, ay, ax + w, ay + h, least, most, own.foot > 0 ? SWAYS[area] ?? 0 : 0, isRuin(s) ? 3 : glows ? 2 : shown, ...this.leanOf(s), isDeck(own.key) ? -0.06 : 0.1);
+        }
+      }
+      const { geometry: shape } = mesh, count = cards.length / NUMBERS;
+      let held = (shape.getAttribute('aSpot') as THREE.InterleavedBufferAttribute | undefined)?.data as THREE.InstancedInterleavedBuffer | undefined;
+      if (!held || held.count < count) {
+        shape.dispose(); held = new THREE.InstancedInterleavedBuffer(new Float32Array(Math.max(64, count * 2) * NUMBERS), NUMBERS);
+        ['aSpot', 'aFrame', 'aAt', 'aNear', 'aLean'].forEach((name, i) => shape.setAttribute(name, new THREE.InterleavedBufferAttribute(held!, 4, i * 4)));
+      }
+      (held.array as Float32Array).set(cards); held.needsUpdate = true;
+      shape.instanceCount = count; mesh.visible = count > 0;
+    }
+  }
+
+  dispose() { this.gone = true; for (const sheet of this.sheets) this.drop(sheet); this.card.dispose(); }
+}
+
+const swingOf = (s: Scenery): Swing => {
+  const { key, tall } = GRANDS[s.look!]!, foot = FEET[key]?.[0]?.[2] ?? 0;
+  return { x: s.x, z: s.z, reach: foot * s.size + TOUCH, most: BUMPED / Math.max(1.6, tall * s.size), leanX: 0, leanZ: 0, speedX: 0, speedZ: 0, still: true };
+};
+
+type Circle = readonly [x: number, y: number, z: number, r: number];
+const FEET = solid as unknown as Record<string, readonly (readonly [number, number, number])[]>;
+/** What throws its shadow on the ground, from its foot, at size 1. */
+export const shadesOf = (look: number): readonly Circle[] => SHADES[look]!;
+const SHADES = GRANDS.map(({ key, area, foot }, look): readonly Circle[] => {
+  if (area === 'giants' && foot > 0) return [[0, 0.8, 0, 3.3]];
+  if (key.startsWith('step')) return [[0, 0.1, 0, 0.6]];
+  if (isDeck(key)) return floorOf(turnOf(key)).map(([x, z]) => [x, 0.4, z, 1.1]);
+  if (key.includes('ruin')) return FEET[key]!.map(([x, z, r]) => [x, 0.4, z, r + 0.15]);
+  if (key === 'log') return Array.from({ length: 12 }, (_, i): Circle => { const t = i / 11, r = -6.2 + 12.7 * t, u = 1 - 2.1 * t; return [r * 0.7431 - u * 0.6691, 0.7, -r * 0.6691 - u * 0.7431, 1]; });
+  if (area === 'birches') return [[0, 4.6, 0, 1.1], [0, 6.1, 0, 0.9], [0, 0.6, 0, 0.45]];
+  const [[, , , , left, , right, top] = [0, 0, 0, 0, -1, 0, 1, 1]] = cardsOf(look) as readonly [Card?], half = (right - left) / 2;
+  if (area === 'shelves' && foot > 1) return [[0, 0.6, 0, foot + 0.4], [0, 1.8, 0, foot], [0, 3, 0, foot * 0.85]];
+  if (area === 'puffs') return [[0, half * 0.6, 0, half * 0.95]];
+  return [[0, 0.2, 0, foot + 0.15], [0, Math.max(0.5, (top - half * 0.75) / RISE), 0, half * 0.86]];
+});
+/** Where no plants grow around one of them, at size 1. The floors of the larger ruins stay clear too. */
+export function groundOf(look: number): readonly (readonly [x: number, z: number, r: number])[] {
+  const { key, foot, tall } = GRANDS[look]!, own = FEET[key]!;
+  if (key.startsWith('step')) return [[0, 0, 0.6]];
+  if (isDeck(key)) return floorOf(turnOf(key)).map(([x, z]) => [x, z, 1.35]);
+  if (key.includes('ruin')) return [...own, ...(PAVED.has(key) ? [[0.2, 0.2, 2.7] as const] : [])];
+  // Under the cap of a small mushroom something may still grow.
+  return foot > 2 || foot === 0 ? own.map(([x, z, r]) => [x, z, r + 0.1]) : foot < 0.35 && tall < 1.7 && tall > 1 ? own.map(([x, z, r]) => [x, z, r * 0.45]) : [[0, 0, Math.min(own[0]![2], foot) + 0.05]];
+}
+const PAVED = new Set(['giants-ruin1', 'flowers-ruin1', 'caps-ruin1', 'puffs-ruin1']);

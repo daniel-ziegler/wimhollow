@@ -1,5 +1,6 @@
 // Draws what Game believes. Nothing in view/ changes the world.
 import * as THREE from 'three';
+import { Backdrop } from './backdrop';
 import { Edges } from './edges';
 import { PLAYER_RADIUS } from '../../rules/config';
 import type { Land } from '../../rules/land';
@@ -11,8 +12,10 @@ import { hasGround, heightAt, yours } from './mountain/ground';
 import { ForestView } from './forest/forest';
 import { type Batch, cullBatches, lightFrom, setLine, showLines, INK_VALUES } from './ink';
 import { ValleyView, type LandView, type Walker } from './land';
+import { shareOf } from './areas/flora';
 import { ObjectsView } from './objects';
 import { Outline } from './outline';
+import { Shaders } from './shaders';
 import { COLORS } from './palette';
 import { PeopleView } from './people';
 import { FADE, LAMPLIGHT, lightLamps, moment, shine, showMoons, type Lamp } from './sky';
@@ -23,6 +26,11 @@ import { rattleOf } from './rattle';
 const DISTANCE = 60, SHADOW_REACH = 17;
 /** Tiles beyond the edge of the picture that still count as near: a few seconds of walking, and room for zooming out. */
 const SOON = 20;
+const RIGHT = new THREE.Vector3(), UP = new THREE.Vector3(), TOWARD = new THREE.Vector3();
+/** The most points of the picture for each point of the page, across and down. Phones have more, but nobody tells them apart in motion, and each one costs. */
+const SHARPEST = 2;
+/** The same for trees, plants and the ground, see backdrop.ts. They are most of the picture, and look as good with fewer. Whoever walks there doesn't. */
+const SHARPEST_LAND = 1.5;
 const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 
 /** Somewhere to look other than at yourself: its middle, and its size across and down the screen, in tiles along the ground. */
@@ -69,7 +77,11 @@ export class View {
   private map: WorldMap | null = null;
   /** How far you are in the Mushroom Hollow, from 0 to 1. It follows slowly, so that the light doesn't jump at its edge. */
   private inHollow: number | null = null;
+  /** The same for the Glowing Deeps. */
+  private deeps: number | null = null;
   private readonly edges = new Edges();
+  private readonly backdrop = new Backdrop();
+  readonly shaders: Shaders;
   private sharpness = 1;
   private tall = innerWidth < innerHeight ? 14 : 16; // tiles of height in view
   private width = 1;
@@ -77,6 +89,7 @@ export class View {
 
   constructor(private readonly canvas: HTMLCanvasElement, labels: HTMLElement, land: Land) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'high-performance' });
+    this.shaders = new Shaders(this.renderer);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = new THREE.Color(COLORS.sky);
@@ -93,6 +106,8 @@ export class View {
     // Set here too, not only in the style sheet. Without a fixed size, each resize would make the canvas bigger, which calls for the next one.
     Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%' });
     canvas.addEventListener('webglcontextlost', () => this.forest?.renew());
+    canvas.addEventListener('webglcontextrestored', () => { this.backdrop.renew(); this.shaders.renew(); });
+    canvas.addEventListener('draw-whole', () => this.backdrop.renew()); // from scripts/look.mjs, which leaves out the pictures that the backdrop is drawn in
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
   }
@@ -114,6 +129,7 @@ export class View {
     lightFrom(this.forest?.sunMap ?? null);
     this.people.hollowAt = land.map.wild?.hollowAt;
     this.scene.add(this.land.group);
+    if (this.forest) this.scene.add(this.backdrop.group); else this.scene.remove(this.backdrop.group);
     this.paintEarth();
     if (this.forest) for (const call of this.followers) call(this.forest);
   }
@@ -147,13 +163,14 @@ export class View {
   /** Done once the graphics chip is ready to draw everything there is so far, or after `most` milliseconds. Browsers prepare that beside the page, so it goes on moving. */
   async ready(most: number) {
     this.prepare(this.scene);
+    if (this.forest) this.preparing.push(this.backdrop.prepare(this.renderer, this.forest.backdrop, this.camera));
     await Promise.race([Promise.allSettled(this.preparing), new Promise(done => setTimeout(done, most))]);
     this.preparing = [];
   }
   /** Samples of what people get only later, see `Scene.first`. */
   first() { return this.people.first(); }
-  /** Draws these once, tiny, while something covers the picture, so that their shapes are on the graphics chip before they are first seen. */
-  glimpse(groups: readonly THREE.Object3D[]) {
+  /** Draws these and one of everything else once, tiny, while something covers the picture, so that the graphics chip has done it all before it is first seen. pause: lets the loading screen go on, and hears how much is done, from 0 to 1. */
+  async glimpse(groups: readonly THREE.Object3D[], pause: (share: number) => Promise<unknown>, most: number) {
     const all = new THREE.Group(), size = this.renderer.getSize(new THREE.Vector2());
     all.add(...groups); all.position.copy(this.focus);
     this.scene.add(all); this.scene.updateMatrixWorld();
@@ -161,13 +178,16 @@ export class View {
     this.renderer.setViewport(0, 0, 32, 32);
     this.renderer.render(this.scene, this.camera);
     this.renderer.setViewport(0, 0, size.x, size.y);
+    await this.shaders.rehearse(this.scene, this.camera, pause, performance.now() + most);
     this.scene.remove(all);
   }
 
   private resize() {
     this.width = this.canvas.clientWidth || 1;
     this.height = this.canvas.clientHeight || 1;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * this.sharpness);
+    const most = Math.min(devicePixelRatio, SHARPEST);
+    this.renderer.setPixelRatio(most * this.sharpness);
+    this.backdrop.fine = Math.min(1, SHARPEST_LAND / most);
     this.renderer.setSize(this.width, this.height, false);
     this.aim();
   }
@@ -191,6 +211,10 @@ export class View {
     const { x, y, z } = this.focus;
     this.camera.position.set(x + this.nudge.x, y, z + this.nudge.z).addScaledVector(this.land.lookFrom, DISTANCE);
     this.camera.lookAt(x + this.nudge.x, y, z + this.nudge.z);
+    // It moves by whole points of the screen, so that the backdrop, which does too, never shivers behind what stands on it.
+    const points = this.renderer.domElement.height / this.tall;
+    this.camera.updateMatrixWorld(); this.camera.matrixWorld.extractBasis(RIGHT, UP, TOWARD);
+    for (const way of [RIGHT, UP]) { const at = this.camera.position.dot(way) * points; this.camera.position.addScaledVector(way, (Math.round(at) - at) / points); }
     this.camera.near = near;
     this.camera.updateMatrixWorld();
     this.camera.updateProjectionMatrix();
@@ -236,7 +260,9 @@ export class View {
   private light(people: readonly { x: number; z: number }[], elapsedMs: number) {
     const { forest, focus: { x, z } } = this, hollow = this.map?.wild?.hollow?.(x, z) ?? 0;
     this.inHollow = this.inHollow === null ? hollow : hollow + (this.inHollow - hollow) * Math.exp(-elapsedMs / 1500);
-    shine(forest ? moment() : null, this.inHollow);
+    const deeps = shareOf(this.map?.wild, 'glow', x, z);
+    this.deeps = this.deeps === null ? deeps : deeps + (this.deeps - deeps) * Math.exp(-elapsedMs / 1500);
+    shine(forest ? moment() : null, this.inHollow, this.deeps);
     if (!forest) return;
     const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide * FADE;
     const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps, ...this.lamps].filter(l => far(l) < reach).sort((a, b) => far(a) - far(b));
@@ -270,6 +296,7 @@ export class View {
     if (look || this.easing !== null) {
       const goal = look ? Math.max(look.deep * this.land.lookFrom.y + 0.6, look.wide * this.height / this.width) : tall;
       this.easing = goal + ((this.easing ?? tall) - goal) * Math.exp(-elapsedMs / (look?.pace ?? 260));
+      if (Math.abs(this.easing - goal) < 0.005) this.easing = goal; // Less than a point of the screen. While it changes at all, the backdrop has to be drawn whole each time.
       this.tall = this.easing;
       if (!look && Math.abs(this.easing - tall) < 0.02) this.easing = null;
     }
@@ -312,7 +339,15 @@ export class View {
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);
     cullBatches(this.scene, this.camera, batch => { this.outline.see(batch); this.over?.see(batch); });
-    if (!this.blind && !this.covered) { this.renderer.render(this.scene, this.camera); this.over?.draw(this.renderer, this.camera, this.width, this.height); this.edges.smooth(this.renderer); }
+    if (!this.blind && !this.covered) {
+      const { info } = this.renderer; info.autoReset = false; info.reset(); // F2 counts the backdrop too
+      if (this.forest) this.backdrop.frame(this.renderer, this.camera, this.forest.backdrop, this.forest.clock, elapsedMs);
+      this.shaders.wait(this.scene, this.camera, now);
+      this.renderer.render(this.scene, this.camera);
+      this.shaders.show();
+      this.over?.draw(this.renderer, this.camera, this.width, this.height); info.autoReset = false;
+      this.edges.smooth(this.renderer);
+    }
     this.tall = tall;
     this.focus.copy(usual);
   }

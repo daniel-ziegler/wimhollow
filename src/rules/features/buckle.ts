@@ -21,12 +21,24 @@ interface Hit { damage: number; reach: number; arc: number; push: number; stagge
 export const LENT = {
   hits: {
     thorn_sword: { damage: 8, reach: 1.9, arc: 1.2, push: 1.6, stagger: 6 },
+    greatsword: { damage: 9, reach: 2.4, arc: 1.2, push: 2, stagger: 8 },
     acorn_maul: { damage: 8, reach: 2.2, arc: Math.PI, push: 3.5, stagger: 8 },
+    moonsliver: { damage: 10, reach: 1.9, arc: 1.2, push: 1.6, stagger: 8 },
+    frostfang: { damage: 12, reach: 2.4, arc: 1.2, push: 2, stagger: 10 },
+    bellringer: { damage: 10, reach: 2.2, arc: Math.PI, push: 3.5, stagger: 10 },
+    ramhorn_bow: { damage: 8, reach: 4.4, arc: 0.3, push: 1.4, stagger: 5 },
+    storm_staff: { damage: 9, reach: 3.6, arc: 0.4, push: 1, stagger: 6 },
+    edelweiss_spear: { damage: 9, reach: 2.8, arc: 0.4, push: 2, stagger: 7 },
     harvest_sickle: { damage: 5, reach: 2, arc: Math.PI, push: 1.6, stagger: 4 },
+    pincushion: { damage: 5, reach: 1.8, arc: Math.PI, push: 0, stagger: 4 },
+    swallowtail: { damage: 9, reach: 1.9, arc: 0.9, push: 1, stagger: 5 },
+    willow_bow: { damage: 6, reach: 4, arc: 0.3, push: 1.4, stagger: 4 },
+    spool_quiver: { damage: 5, reach: 2.6, arc: 0.7, push: 0, stagger: 4 },
+    fiddlehead: { damage: 5, reach: 2.6, arc: 0.7, push: -4, stagger: 4 },
     acorn_shield: { damage: 6, reach: 1.8, arc: 1.2, push: 8, stagger: 6, daze: 500 },
   } as { readonly [I in ItemId]?: Hit },
   /** For the person and for the friend within `near` who needs it most. */
-  heals: { bloom_staff: 4, harvest_sickle: 2 } as { readonly [I in ItemId]?: number }, near: 7,
+  heals: { bloom_staff: 4, cloud_staff: 5, harvest_sickle: 2 } as { readonly [I in ItemId]?: number }, near: 7,
   /** What a small light heals, and how far ahead it is set. */
   light: 4, ahead: 1,
   /** The leap: how far, how far away the enemy can be, and how much room it leaves. */

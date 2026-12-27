@@ -50,7 +50,7 @@ class Grid {
 interface Piece { readonly ax: number; readonly az: number; readonly dx: number; readonly dz: number; readonly long: number }
 const piece = ([ax, az]: Point, [bx, bz]: Point): Piece => { const dx = bx - ax, dz = bz - az; return { ax, az, dx, dz, long: dx * dx + dz * dz || 1 }; };
 /** How far a straight piece is, in tiles times tiles. This runs millions of times while a land is made, so it takes plain numbers. */
-function apart({ ax, az, dx, dz, long }: Piece, x: number, z: number) {
+export function apart({ ax, az, dx, dz, long }: Piece, x: number, z: number) {
   let t = ((x - ax) * dx + (z - az) * dz) / long;
   if (t < 0) t = 0; else if (t > 1) t = 1;
   const offX = ax + dx * t - x, offZ = az + dz * t - z;
@@ -60,7 +60,7 @@ function apart({ ax, az, dx, dz, long }: Piece, x: number, z: number) {
 interface Stretch { west: number; east: number; north: number; south: number; readonly pieces: Piece[] }
 const TOGETHER = 6;
 /** Lines in stretches, so that whoever looks for the nearest piece can pass over those that are far away. */
-function stretches(lines: readonly (readonly Point[])[]): Stretch[] {
+export function stretches(lines: readonly (readonly Point[])[]): Stretch[] {
   const all: Stretch[] = [];
   for (const line of lines) for (let i = 1; i < line.length; i++) {
     const a = line[i - 1]!, b = line[i]!;

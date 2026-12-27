@@ -2,6 +2,7 @@
 // view/features/elements.ts keeps it up to date. The fight and the enemies look things up here.
 import type { Blade, Game } from './game';
 import type { Element } from '../rules/features/build';
+import type { WeaponName } from '../rules/features/combat';
 import type { Effects } from './pack/fx';
 import type { Stance } from './view/features/combat';
 
@@ -16,7 +17,7 @@ export class Elements {
   /** By the id of the enemy. */
   readonly ails = new Map<number, Ail>();
   /** The cuts that began since the last picture, and the stance that each began in. */
-  cuts: { who: number; move: number; from: Stance; fromBlade: Blade }[] = [];
+  cuts: { who: number; weapon: WeaponName; move: number; from: Stance; fromBlade: Blade }[] = [];
 
   /** What others want drawn with the effects of life, such as a healer's beam. It ends by itself. */
   life: ((effects: Effects) => void)[] = [];

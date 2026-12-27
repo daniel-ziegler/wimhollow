@@ -137,7 +137,7 @@ export const map: StartScreen = app => {
     if (!me || !wide) return;
     if (stale) look();
     if (canvas.width !== Math.round(wide * sharp) || canvas.height !== Math.round(high * sharp)) { canvas.width = Math.round(wide * sharp); canvas.height = Math.round(high * sharp); }
-    const places = placesOn(game).filter(place => !place.found || isSeen(place)), middle = big ? whole(me.shown, places, wide, high) : { ...me.shown, scale: wide / ACROSS }, k = middle.scale;
+    const places = placesOn(game).filter(place => !place.found || place.wanted || isSeen(place)), middle = big ? whole(me.shown, places, wide, high) : { ...me.shown, scale: wide / ACROSS }, k = middle.scale;
     const spot = ({ x, z }: Spot) => { const dx = x - middle.x, dz = z - middle.z; return { x: (dx * RIGHT.x + dz * RIGHT.z) * k, y: (dx * DOWN.x + dz * DOWN.z) * k }; };
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, canvas.width, canvas.height);
@@ -166,8 +166,8 @@ export const map: StartScreen = app => {
     // Fewer icons are easier to read, so one that would lie on another isn't drawn.
     for (const place of places) {
       const p = inside(spot(place), place.boss ? 14 : 11);
-      // The small map shows only what is in its range, bosses too. The big one shows them all.
-      if (p.out && !big) continue;
+      // The small map shows only what is in its range, bosses too, and where you should go now. The big one shows them all.
+      if (p.out && !big && !place.wanted) continue;
       const wide = 24 * (place.boss ? 1.1 : 0.85) * (big ? 1.15 : 0.9) * small;
       if (shown.some(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * 0.42)) continue;
       shown.push({ place, x: p.x, y: p.y, wide });

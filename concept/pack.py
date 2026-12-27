@@ -13,8 +13,8 @@ def one(n):
 with ThreadPoolExecutor(4) as p: list(p.map(one, [f.split('-')[-1][:-4] for f in glob.glob(D + '/depth-*.png')]))
 
 if len(sys.argv) > 2:
-    import json, re, shutil, itertools
-    game = sys.argv[2]; to = f'{game}/src/client/view/mountain/pictures'; js = open(f'{game}/concept/picture.js').read(); grid = {k: float(re.search(rf'GRID = .*?{k}: (-?[\d.]+)', js).group(1)) for k in ('left', 'back', 'each', 'wide', 'deep')}
+    import json, shutil
+    game = sys.argv[2]; to = f'{game}/src/client/view/mountain/pictures'
     for f in glob.glob(f'{to}/*.webp'): __import__('os').remove(f)
     __import__('os').makedirs(to, exist_ok=True)
     for k in ('color', 'depth'):
@@ -32,8 +32,5 @@ if len(sys.argv) > 2:
         page.save(f'{to}/trees-{n}.webp', quality=88, alpha_quality=92, method=5, exact=True)
         pages.append({'wide': WIDE, 'high': y + row, 'plants': sorted(([*t[:3], *at, *t[5:9]] for t, at in zip(mine, spots)), key=lambda t: t[1])})
     json.dump({'px': trees['px'], 'pages': pages}, open(f'{to}/../trees.json', 'w'))
-    g = Image.open(f'{D}/ground.png').convert('RGB'); g.save(f'{to}/ground.webp', lossless=True, method=6)
-    # Half as fine is enough for walking. Letters say how much room there is, in steps, and numbers how often in a row.
-    r = np.asarray(g)[:int(grid['deep']), :, 2].astype(float) / 200; r = r.reshape(r.shape[0] // 2, 2, r.shape[1] // 2, 2).mean((1, 3)); step = .06; q = np.clip(np.floor(r / step + .3), 0, 15).astype(int).ravel()
-    text = ''.join(chr(97 + k) + (str(n) if n > 1 else '') for k, n in ((k, len(list(v))) for k, v in itertools.groupby(q.tolist())))
-    json.dump({'left': grid['left'], 'back': grid['back'], 'each': grid['each'] * 2, 'wide': int(grid['wide'] / 2), 'deep': int(grid['deep'] / 2), 'step': step, 'room': text}, open(f'{game}/src/rules/mountain-room.json', 'w'))
+    # The ground is put together with that of the areas around it: run pack-areas.py next.
+    Image.open(f'{D}/ground.png').convert('RGB').save(f'{game}/concept/first-ground.webp', lossless=True, method=6)

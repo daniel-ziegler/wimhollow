@@ -15,6 +15,7 @@ export class BlowSparks {
   constructor() {
     const sliver = new THREE.BufferGeometry(); sliver.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.5, 0, 0.5, 0.18, 0, 0, -0.5, 0, -0.5, 0.18, 0], 3)); sliver.setIndex([0, 3, 1, 3, 2, 1]);
     this.mesh = new THREE.InstancedMesh(sliver, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true }), MOST);
+    this.mesh.setColorAt(0, LINE); // at once, as colors that come later would make it another shader
     this.mesh.renderOrder = 5; this.mesh.frustumCulled = false; this.mesh.count = 0;
   }
   /** Most of them fly off to the side that the blow came from, `way`. rays: how many short ones stay where it hit, for the flash. */

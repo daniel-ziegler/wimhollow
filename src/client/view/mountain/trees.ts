@@ -4,19 +4,26 @@ import * as THREE from 'three';
 import type { Scenery } from '../../../rules/map';
 import { fromMountain, onMountain } from '../../../rules/mountain';
 import { custom } from '../ink';
+import { ease, openAt } from '../opening';
 import { BREEZE_GLSL } from './breeze';
-import { COS, PICTURE, SIN, type Seen } from './picture';
-import list from './trees.json';
+import { COS, FIRST, SIN, type Seen, type Sheet } from './picture';
 
-const FILES = import.meta.glob('./pictures/trees-*.webp', { eager: true, query: '?url', import: 'default' });
-const { px, pages } = list, n = (value: number) => value.toFixed(4);
+const n = (value: number) => value.toFixed(4);
 type Tree = [u: number, v: number, y: number, x: number, top: number, wide: number, high: number, left: number, low: number];
-interface Page { mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>; box: { left: number; right: number; low: number; high: number }; loading: Promise<void> | null; ready: boolean; shown: number }
+/** Trees side by side in pictures, and where each of them stands. */
+export interface Forest { readonly px: number; readonly pages: readonly { readonly file: string; readonly wide: number; readonly high: number; readonly plants: readonly (readonly number[])[] }[] }
+interface Page { readonly file: string; readonly plants: readonly Tree[];  mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>; box: { left: number; right: number; low: number; high: number }; loading: Promise<void> | null; ready: boolean; shown: number }
 
 /** So many firs can shake at once. How fast a blow pushes one over, for each tile of its height, and how it swings back. */
 const MOST_STRUCK = 4, PUSH = 0.5, STIFF = 170, SLOWS = 5;
+/** How wide the foot of a tree is, for its size, how close a body is that touches it, and how hard that shakes it. */
+const FOOT = 0.32, TOUCH = 0.09, BUMP = 0.42;
+/** How far around you what hides you opens, in tiles. */
+const OPEN = 0.95;
+/** How many tiles before a tree hides you it begins to open. */
+const SOON = 1.1;
 const BEND = /* glsl */`in vec4 aRoot, aCut, aCard; in float aDown; ${BREEZE_GLSL}
-uniform vec3 uStruck[${MOST_STRUCK}]; out vec2 vUv, vAt; out vec3 vWorld;
+uniform vec3 uStruck[${MOST_STRUCK}]; out vec2 vUv, vAt; out vec3 vWorld; out float vDown;
 const vec3 RIGHT = vec3(.7431, 0., -.6691), UPS = vec3(${n(-0.6691 * SIN)}, ${n(COS)}, ${n(-0.7431 * SIN)});
 /** The breeze here, so many seconds ago. */
 float gustAt(float ago) { return uWind.w*blows(uWind.x - ago - uWind.y - (aRoot.w - uWind.z)*.07); }
@@ -34,6 +41,7 @@ void main() {
   vAt = vec2(aRoot.w + card.x, aDown - (aRoot.y*${n(COS)} + card.y)/${n(SIN)});
   // Stacked as the cone that it is: its lower branches reach toward the viewer, over what lies at its foot.
   float reach = max(aCard.z*.42*(1. - up)*sqrt(1. - edge*edge*.96), -rise/${n(SIN)}), high = max(0., rise + reach*${n(SIN)})/${n(COS)};
+  vDown = aDown + reach;
   gl_Position.z = (projectionMatrix*viewMatrix*modelMatrix*vec4(aRoot.xyz + vec3(.6691*reach, high + .03, .7431*reach), 1.)).z;
 }`;
 
@@ -44,19 +52,26 @@ export class Trees {
   private readonly pages: Page[];
   /** Those that someone struck: where they stand, and how far they lean along the picture. */
   private readonly leans = { value: Array.from({ length: MOST_STRUCK }, () => new THREE.Vector3(1e6, 1e6, 0)) };
+  /** The middle of your body on the picture, how far down the mountain you stand, and how wide the trees are open around you. */
+  private readonly me = { value: new THREE.Vector4() };
   private readonly speeds = new Array<number>(MOST_STRUCK).fill(0);
   private next = 0;
-  /** Every fir, as something that can be struck. The rules only know the solid circles they stand on. */
-  private readonly firs: Scenery[] = pages.flatMap(({ plants }) => (plants as Tree[]).map(([u, v, , , , , high]) => ({ id: -1, kind: 'pine' as const, ...fromMountain(u, v), radius: 0.35, size: high / px / 4 }))).map((s, i) => ({ ...s, id: -1 - i }));
+  /** Every tree, as something that can be struck. The rules only know the solid circles they stand on. */
+  private readonly firs: Scenery[];
+  /** Those that someone leans against. */
+  private touched = new Set<Scenery>();
   private gone = false;
+  private readonly px: number;
 
   /** land: the shader's functions for the light on the mountain and the clouds around it. */
-  constructor(wind: { value: THREE.Vector4 }, land: string) {
+  constructor(wind: { value: THREE.Vector4 }, land: string, { px, pages }: Forest, sheet: Sheet = FIRST) {
+    this.px = px;
+    this.firs = pages.flatMap(({ plants }) => (plants as readonly Tree[]).map(([u, v, , , , , high]) => ({ id: -1, kind: 'pine' as const, ...fromMountain(u, v), radius: 0.35, size: high / px / 4 }))).map((s, i) => ({ ...s, id: -1 - i }));
     const card = new THREE.PlaneGeometry(1, 1, 8, 14).translate(0.5, 0.5, 0);
-    this.pages = pages.map(({ wide, high, plants }, i) => {
+    this.pages = pages.map(({ file, wide, high, plants }, i) => {
       const shape = new THREE.InstancedBufferGeometry(), root: number[] = [], cut: number[] = [], size: number[] = [], down: number[] = [], box = { left: 1e9, right: -1e9, low: 1e9, high: -1e9 };
       shape.index = card.index; shape.setAttribute('position', card.getAttribute('position'));
-      for (const [u, v, y, x0, y0, w, h, l, d] of plants as Tree[]) {
+      for (const [u, v, y, x0, y0, w, h, l, d] of plants as readonly Tree[]) {
         const { x, z } = fromMountain(u, v), s = -v * SIN + y * COS;
         root.push(x, y, z, u); cut.push(x0 / wide, 1 - (y0 + h) / high, w / wide, h / high); size.push(l, d, w / px, h / px); down.push(v);
         box.left = Math.min(box.left, u + l); box.right = Math.max(box.right, u + l + w / px); box.low = Math.min(box.low, s + d); box.high = Math.max(box.high, s + d + h / px);
@@ -64,19 +79,22 @@ export class Trees {
       shape.setAttribute('aRoot', new THREE.InstancedBufferAttribute(new Float32Array(root), 4)); shape.setAttribute('aCut', new THREE.InstancedBufferAttribute(new Float32Array(cut), 4));
       shape.setAttribute('aCard', new THREE.InstancedBufferAttribute(new Float32Array(size), 4)); shape.setAttribute('aDown', new THREE.InstancedBufferAttribute(new Float32Array(down), 1));
       shape.instanceCount = plants.length;
-      const mesh = new THREE.Mesh(shape, custom(BEND, /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; uniform sampler2D uPicture; uniform float uShown; ${land}
+      const mesh = new THREE.Mesh(shape, custom(BEND, /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in float vDown; uniform sampler2D uPicture; uniform float uShown; uniform vec4 uMe; ${land}
 void main() { vec4 c = texture(uPicture, vUv); if (c.a < .08) discard; c.rgb /= c.a;
+  // What hides you opens around you in a plain circle, as everywhere.
+  if (vDown > uMe.z && length((vAt - uMe.xy)*vec2(1., ${n(SIN)})) < uMe.w) discard;
+${sheet !== FIRST ? '' : /* glsl */`
   // At the edges of the land the clouds cover the trees as they do the ground.
-  float edge = min(vAt.x - ${n(PICTURE.left)}, ${n(PICTURE.right)} - vAt.x), high = ${n(PICTURE.top)} + vAt.y*${n(SIN)}, thick = 1. - smoothstep(0., .35, min(edge/4., high/2.5) - ns(vAt*vec2(.3, .8))*.55); if (thick > 0.) c.rgb = mix(c.rgb, clouds(vAt), thick);
-  o = vec4(lit(c.rgb, vWorld), c.a*uShown); }`, { uWind: wind, uStruck: this.leans, uPicture: { value: null }, uShown: { value: 0 } }, { transparent: true }));
+  float edge = min(vAt.x - ${n(FIRST.left)}, ${n(FIRST.right)} - vAt.x), high = ${n(FIRST.top)} + vAt.y*${n(SIN)}, thick = 1. - smoothstep(0., .35, min(edge/4., high/2.5) - ns(vAt*vec2(.3, .8))*.55); if (thick > 0.) c.rgb = mix(c.rgb, clouds(vAt), thick);`}
+  o = vec4(lit(c.rgb, vWorld), c.a*uShown); }`, { uWind: wind, uStruck: this.leans, uMe: this.me, uPicture: { value: null }, uShown: { value: 0 } }, { transparent: true }));
       // After the small plants, and from the back to the front.
       mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = -2.4 + i * 0.01; this.group.add(mesh);
-      return { mesh, box, loading: null, ready: false, shown: 0 };
+      return { file, plants: plants as unknown as readonly Tree[], mesh, box, loading: null, ready: false, shown: 0 };
     });
   }
 
-  private async load(page: Page, i: number) {
-    const image = await createImageBitmap(await (await fetch(FILES[`./pictures/trees-${i}.webp`] as string)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'premultiply', imageOrientation: 'flipY' });
+  private async load(page: Page) {
+    const image = await createImageBitmap(await (await fetch(page.file)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'premultiply', imageOrientation: 'flipY' });
     if (this.gone) { image.close(); return; }
     const texture = new THREE.Texture(image);
     Object.assign(texture, { flipY: false, colorSpace: THREE.NoColorSpace, premultiplyAlpha: false, minFilter: THREE.LinearMipmapLinearFilter });
@@ -94,9 +112,9 @@ void main() { vec4 c = texture(uPicture, vUv); if (c.a < .08) discard; c.rgb /= 
     this.leans.value.forEach((lean, i) => {
       for (let left = Math.min(elapsed, 0.1); left > 0; left -= 0.016) { const t = Math.min(left, 0.016); this.speeds[i]! -= (lean.z * STIFF + this.speeds[i]! * SLOWS) * t; lean.z += this.speeds[i]! * t; }
     });
-    this.pages.forEach((page, i) => {
+    this.pages.forEach(page => {
       const { left, right, low, high } = page.box, far = Math.max(left - u - wide / 2, u - wide / 2 - right, low - s - tall / 2, s - tall / 2 - high);
-      if (far < load) page.loading ??= this.load(page, i).catch(error => { console.error('A picture of trees did not load', error); setTimeout(() => { page.loading = null; }, 4000); });
+      if (far < load) page.loading ??= this.load(page).catch(error => { console.error('A picture of trees did not load', error); setTimeout(() => { page.loading = null; }, 4000); });
       else if (far > drop && page.ready) this.drop(page);
       if (far < 0 && !page.ready) this.missing++;
       page.shown = page.ready ? (hurried || far > 0 ? 1 : Math.min(1, page.shown + elapsed * 2)) : 0;
@@ -105,6 +123,30 @@ void main() { vec4 c = texture(uPicture, vUv); if (c.a < .08) discard; c.rgb /= 
   }
 
   near(x: number, z: number, far: number): Scenery[] { return this.firs.filter(s => Math.hypot(s.x - x, s.z - z) - s.radius < far); }
+  /** Opens the trees in front of you, the more the closer one is to hiding you. at: where you stand, in the mountain's tiles, and how high. */
+  open(at: { u: number; v: number; y: number } | null, elapsed: number) {
+    const { value } = this.me, high = at ? at.v - (at.y + 0.5) * COS / SIN : 0;
+    let gap = Infinity;
+    // How far you are beside the cone of a tree, above or below it, and in front of it.
+    if (at) for (const page of this.pages) if (page.ready) for (const [u, v, y, , , w, h] of page.plants) {
+      if (Math.abs(u - at.u) > 12 || Math.abs(v - at.v) > 24) continue;
+      const up = (v - high) * SIN - y * COS, tall = h / this.px, half = w / this.px / 2, narrow = 1 - up / tall;
+      gap = Math.min(gap, Math.max(Math.abs(u - at.u) - half * narrow * 0.9, -0.6 - up, up - tall, at.v + 0.1 - v - half * 0.84 * narrow));
+    }
+    value.w = OPEN * ease(value.w / OPEN, openAt(gap, SOON), elapsed);
+    if (at) value.set(at.u, high, at.v + 0.1, value.w);
+  }
+  has(fir: Scenery) { return this.firs.includes(fir); }
+  /** Whoever bumps into one makes it sway a little, once for each time. */
+  bump(walkers: Iterable<{ x: number; z: number; r: number }>) {
+    const now = new Set<Scenery>();
+    for (const w of walkers) for (const fir of this.near(w.x, w.z, 1.2)) {
+      if (Math.hypot(fir.x - w.x, fir.z - w.z) > fir.size * FOOT + w.r + TOUCH) continue;
+      now.add(fir);
+      if (!this.touched.has(fir)) this.strike(fir, Math.atan2(fir.x - w.x, fir.z - w.z), BUMP);
+    }
+    this.touched = now;
+  }
   /** They are flat pictures, so only what goes along the picture shows. A blow straight into it or out of it still makes them shiver. */
   strike(fir: Scenery, way: number, hard: number) {
     const { u, v } = onMountain(fir.x, fir.z), { value } = this.leans;

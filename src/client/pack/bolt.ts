@@ -1,7 +1,6 @@
 // Lightning between two places in the world: a jagged line that arches over the ground, runs from one end to the other, and lets go where it began.
 // It has a real place, so whoever stands in front of it covers it.
 import * as THREE from 'three';
-import { release } from './kept';
 
 const POINTS = 72, LAYERS = [1, 0.7, 0.36] as const;
 export interface End { x: number; y: number; z: number }
@@ -35,5 +34,5 @@ export class Bolt {
     }
     this.at.needsUpdate = true; this.mesh.visible = head > tail + 0.01;
   }
-  dispose() { this.mesh.geometry.dispose(); release(this.mesh.material); }
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }

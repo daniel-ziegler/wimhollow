@@ -1,7 +1,7 @@
 // A thin white line around whatever E would use right now, just outside its ink line, that fades outward like a faint glow.
 // Only what you can really see of it gets one, and it has no filling, so it never looks like the pale shapes of forest/unseen.ts, which mean that something hidden stops you.
 import * as THREE from 'three';
-import { Fused } from './fused';
+import { linesOf } from './fused';
 import { INK_LINE, INK_VALUES, PERSON, type Batch } from './ink';
 
 /** What to put a line around: a thing by its number, or a figure that isn't one, such as an animal. */
@@ -31,6 +31,9 @@ const paint = (wide: number, show: { value: number }, strength: number, atNight:
   glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: 'precision highp float; uniform float uShow, uStrength, uAtNight, uDark; out vec4 o; void main() { o = vec4(1., 1., 1., uShow*uStrength*(1. - uAtNight*uDark)); }',
   uniforms: { ...INK_VALUES, uWide: { value: wide / INK_LINE }, uShow: show, uStrength: { value: strength }, uAtNight: { value: atNight } },
   side: THREE.DoubleSide, transparent: true, depthWrite: false, stencilWrite: true, stencilWriteMask: COVERED, ...extra });
+
+/** What a part has until it follows something. With normals, as things have them, because without them it would be another shader. */
+const ANY = new THREE.PlaneGeometry(1, 1);
 
 export class Outline {
   readonly group = new THREE.Group();
@@ -68,7 +71,7 @@ export class Outline {
     for (const part of this.parts) for (const mesh of part) mesh.visible = false;
     if (!this.wanted || !('figure' in this.wanted)) return;
     // Every part of a figure is drawn a few times. The one that draws its ink line is the one to follow.
-    this.wanted.figure.traverseVisible(o => { if (o instanceof THREE.Mesh && !(o instanceof Fused) && o.material.side === THREE.BackSide) this.add(o.geometry, o.matrixWorld); });
+    linesOf(this.wanted.figure, (shape, place) => this.add(shape, place));
   }
   see(batch: Batch) {
     if (!this.wanted || !('thing' in this.wanted)) return;
@@ -82,7 +85,7 @@ export class Outline {
 
   private part(i: number): THREE.Mesh[] {
     return this.parts[i] ??= this.paints.map((paint, k) => {
-      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), paint);
+      const mesh = new THREE.Mesh(ANY, paint);
       mesh.frustumCulled = mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = mesh.visible = false;
       mesh.renderOrder = 4 + k / 100; // after everything solid, and each ring around all parts before the next one
       this.group.add(mesh);

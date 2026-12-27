@@ -1,0 +1,129 @@
+diff --git a/src/client/view/forest/bark.ts b/src/client/view/forest/bark.ts
+index 094b33e..9ddb838 100644
+--- a/src/client/view/forest/bark.ts
++++ b/src/client/view/forest/bark.ts
+@@ -25,4 +25,5 @@ vec3 bark(vec3 way, vec2 around, float high, float tree, float calm) {
+   float thin = pn(vec2(u*n4 + wide*2.6, y*1.25 + 21.), n4) - .5, gone = pn(vec2(u*17. + 5., y*2.1 + 13.), 17.);
+   crack = max(crack, edge(.05*busy - .01*calm - abs(thin - .04))*edge(gone - .5)*.62);
+   o = mix(o, l > -.1 ? T[4] : T[2], edge(.04*busy - .01*calm - abs(thin + .16))*edge(.46 - gone)*edge(l + .3)*.25);
++${(globalThis as any).__mossy ? 'o = mix(o, mix(mix(vec3(.025,.1,.06), vec3(.055,.2,.075), tone(l + .12)), vec3(.13,.33,.085), tone(l - .5)), .92*smoothstep(.2, .32, way.y*.9 + g*1.3 + wide*.5 - .1 + .34*smoothstep(1.1, .1, high)));' : ''}
+   return mix(o, mix(T[5], o, .18), crack*(dusky > .5 ? .27 : .4))*(dusky > .5 ? mix(vec3(1.), tintOf(tree), .35) : tintOf(tree)); }`;
+diff --git a/src/client/view/forest/forest.ts b/src/client/view/forest/forest.ts
+index c71d83c..974fd73 100644
+--- a/src/client/view/forest/forest.ts
++++ b/src/client/view/forest/forest.ts
+@@ -366,7 +366,7 @@ export class ForestView implements LandView {
+           return Math.max(0, least) * 255;
+         };
+         const at = ((z0 + j) * wide + x0 + i) * 4;
+-        this.dots[at] = light(near); this.late[at / 4] = light(later);
++        this.dots[at] = light(near) * ((this.wild as any).sunny?.(x, z, ragged) ?? 1); this.late[at / 4] = light(later);
+         this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - (this.wild.earthen ?? this.wild.path)(x, z))) * 255; // a half is one tile out
+         const bare = bareness(x, z);
+         this.dots[at + 2] = ((this.wild.hollow?.(x, z) ?? 0) > 0.3 ? bare : wornAt(x, z, bare)) * 255; // bare ground of its own color in the Hollow, and earth elsewhere
+diff --git a/src/client/view/forest/hollow-things.ts b/src/client/view/forest/hollow-things.ts
+index 163ee33..5167d48 100644
+--- a/src/client/view/forest/hollow-things.ts
++++ b/src/client/view/forest/hollow-things.ts
+@@ -43,7 +43,7 @@ function tube(points: readonly THREE.Vector3[], wide: (t: number) => number, row
+ const horn = (points: readonly Three[], wide: (t: number) => number, rows: number, sides: number) => tube(points.map(v), wide, rows, sides);
+ 
+ /** A thick leaf that rises from its foot and bends over, toward +z. */
+-function blade(long: number, wide: number, shape: THREE.BufferGeometry = ball(8, 8)) {
++export function blade(long: number, wide: number, shape: THREE.BufferGeometry = ball(8, 8)) {
+   const p = shape.rotateX(Math.PI / 2).getAttribute('position');
+   for (let i = 0; i < p.count; i++) {
+     const t = (p.getZ(i) + 1) / 2, k = Math.sqrt(Math.max(0, Math.sin(Math.PI * t ** 0.8))), x = p.getX(i);
+@@ -61,7 +61,7 @@ function tonesOf(color: number, light = 1): [number, number, number] {
+ }
+ type Paint = (c: Corner) => void;
+ /** Marks tones for the Hollow's light in ink.ts: 2, or 4 for cleaner steps. */
+-function hollowLight(shape: THREE.BufferGeometry, how: 2 | 4) { const pale = shape.getAttribute('aPale').array as Float32Array; for (let i = 0; i < pale.length; i += 3) pale[i] = Math.min(1.4, pale[i]!) + how; return shape; }
++export function hollowLight(shape: THREE.BufferGeometry, how: 2 | 4) { const pale = shape.getAttribute('aPale').array as Float32Array; for (let i = 0; i < pale.length; i += 3) pale[i] = Math.min(1.4, pale[i]!) + how; return shape; }
+ /** Darker toward the foot of the part and a little uneven. */
+ const usual = (shape: THREE.BufferGeometry): Paint => { shape.computeBoundingBox(); const { min, max } = shape.boundingBox!, tall = Math.max(0.05, max.y - min.y); return c => { const up = (c.p.y - min.y) / tall, k = (0.57 + 0.57 * THREE.MathUtils.smoothstep(up, 0, 0.85)) * (0.94 + 0.12 * grainy(c.p.x * 6 + c.p.z * 5, c.p.y * 5)); times(c, k, k, k ** 0.8); }; };
+ 
+@@ -69,7 +69,7 @@ const usual = (shape: THREE.BufferGeometry): Paint => { shape.computeBoundingBox
+ const leafy = (long: number, wide: number) => { const g = blade(long, wide, new THREE.SphereGeometry(1, 8, 5)), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.abs(p.getX(i)) * 0.35); return g; };
+ 
+ /** Collects the parts of one shape. Bright parts shine in the shade too. */
+-class Sculpt {
++export class Sculpt {
+   private readonly solid: THREE.BufferGeometry[] = [];
+   private readonly bright: THREE.BufferGeometry[] = [];
+   private readonly nightly: THREE.BufferGeometry[] = [];
+@@ -120,7 +120,7 @@ function mushroom(look: number, tall: number, big: boolean) {
+ 
+ // ---- strange plants ----
+ const DEW = 0xb9fbe2;
+-const strange: Record<(typeof ODD)[number], () => Batch[]> = {
++export const strange: Record<(typeof ODD)[number], () => Batch[]> = {
+   /** A stalk that rolls up like a fern tip, with glowing drops along the curl. */
+   lullcoil() {
+     const s = new Sculpt(place([0, 0, 0], [0, 0.75, 0])), h = 2.8, q = h * 0.24, points: Three[] = [[0, -0.1, 0], [-0.12, h * 0.3, 0], [-0.1, h * 0.62, 0]];
+diff --git a/src/client/view/forest/paint.ts b/src/client/view/forest/paint.ts
+index de38102..1652fd2 100644
+--- a/src/client/view/forest/paint.ts
++++ b/src/client/view/forest/paint.ts
+@@ -293,7 +293,7 @@ ${HIGH_GLSL}${SLOPE}
+         if (vInk < -2.5) { o = shown(inMist(inLight(texture(uRocks, vUv).rgb*vColor, vLight.rgb), vLight.a), 1.); return; }
+         if (vInk < -.5) { vec3 c = bark(normalize(vWay), vUv, vHigh, vTree, vCalm)*under*vColor;
+           // Earth clings to the lowest part.
+-          float dusty = vHigh + (ns(vUv*4. + vTree*90.) - .5)*.2; c = mix(c, vDusk > .5 ? vec3(.055, .03, .14) : mix(uGround[2], vec3(.2, .095, .045), .5)*.72, .5*smoothstep(.36, .3, dusty) + .2*smoothstep(.27, .22, dusty)); o = shown(inMist(inLight(c, vLight.rgb), vLight.a), 1.); return; }
++          float dusty = vHigh + (ns(vUv*4. + vTree*90.) - .5)*.2; c = mix(c, vDusk > .5 ? vec3(.055, .03, .14) : mix(uGround[2], vec3(.2, .095, .045), .5)*.72, (.5*smoothstep(.36, .3, dusty) + .2*smoothstep(.27, .22, dusty))*${(globalThis as any).__mossy ? '.25' : '1.'}); o = shown(inMist(inLight(c, vLight.rgb), vLight.a), 1.); return; }
+         leafLine = uTreeLine; vec4 c = stamp(vUv, vColor, vColor); c.rgb = softly(c.rgb, platter(vUv)*.75); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a), c.a); }`, true, marks(TREE)),
+ 
+     /** Marks on the ground show on it as they do on the ground itself. */
+diff --git a/src/client/view/forest/plants.ts b/src/client/view/forest/plants.ts
+index 4448ec5..11ce10d 100644
+--- a/src/client/view/forest/plants.ts
++++ b/src/client/view/forest/plants.ts
+@@ -151,6 +151,7 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
+         else if (drift) { if (roll < drift[2]) [kind, color] = drift; }
+         else if ((t.woods > 0.3 || t.shore < 2.4) && t.ferny > 0.46 && noise(t.x * 0.8, t.z * 0.8, 32) > 0.42 && roll < 0.24) { kind = t.which > 0.42 ? 'fern' : 'broad'; }
+         else if (roll > 0.992) kind = 'daisy';
++        const own = (wild as any).flora?.(t.x + dx, t.z + dz, roll, layer); if (own !== undefined) [kind, color] = own ?? ['grass', 0];
+       }
+       if (!fits(kind, t.x + dx, t.z + dz, size)) {
+         if (wet || kind === 'grass' || !fits('grass', t.x + dx, t.z + dz, size)) continue;
+diff --git a/src/client/view/ink.ts b/src/client/view/ink.ts
+index c2619a2..13bf865 100644
+--- a/src/client/view/ink.ts
++++ b/src/client/view/ink.ts
+@@ -87,7 +87,23 @@ const SOFT = /* glsl */`in vec3 vDeep, vPale;
+ vec3 toned(float t) { if (vPale.r > 3.5) return mix(mix(mix(vDeep, vColor, .3), vColor, smoothstep(-.05, .1, t)), vPale - vec3(4., 0., 0.), smoothstep(.55, .68, t)); return mix(mix(mix(vDeep, mix(vDeep, vColor, .42), smoothstep(-.5, -.1, t)), vColor, smoothstep(-.06, .3, t)), vPale - vec3(vPale.r > 1.5 ? 2. : 0., 0., 0.), smoothstep(.55, .9, t)); }`;
+ /** Two clean steps of light: turned to the sun, and facing it. */
+ const STEPS = /* glsl */`in vec3 vColor, vNormal, vAt; in float vSun; ${SOFT}
+-vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min(t, vPale.r > 1.5 ? .62*t - .02 : .12*t - .08), t, vSun);
++float h3(vec3 p) { p = fract(p*.3183099 + .1); p *= 17.; return fract(p.x*p.y*p.z*(p.x + p.y + p.z)); }
++float n3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f*f*(3. - 2.*f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
++/** Three calm tones that meet in broad, slightly uneven edges, and a cooler, deeper foot. No strokes. */
++vec3 brushed(vec3 n, float sun) {
++  float wash = n3(vAt*.8 + 7.), t = dot(n, uToSun); t = mix(min(t, .5*t - .06), t, sun); t = t*.9 + (wash - .5)*.2; const float G = ${(globalThis as any).__run ?? '0.'}; t = mix(t, n.y*1.05 - .22 + (wash - .5)*.5, .45*G);
++  if (vPale.r > 5.5) { // stems: flat tones with clear, slightly uneven edges
++    float edge = (n3(vec3(vAt.x*2.2, vAt.y*.5, vAt.z*2.2)) - .5)*.16, k = dot(n, uToSun); k = mix(min(k, .5*k - .06), k, sun) + edge;
++    vec3 light = vPale - vec3(6., 0., 0.), s = mix(mix(vDeep, vColor, .4), mix(vDeep, vColor, .74), smoothstep(-.17, -.145, k));
++    s = mix(s, vColor, smoothstep(.115, .14, k)); s = mix(s, mix(vColor, light, .55), smoothstep(.5, .525, k));
++    s *= mix(vec3(1.), ${(globalThis as any).__foot ?? 'vec3(.5, .62, .6)'}, .3*(1. - smoothstep(.0, .03, vAt.y - .5 - edge*2.4)));
++    return s*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(.1, .15, k)*.75 + .25); }
++  vec3 pale = vPale - vec3(4., 0., 0.), low = mix(vDeep, vColor, .42)*vec3(.95, .97, 1.06);
++  vec3 c = mix(low, vColor, smoothstep(-.12, .14, t)); c = mix(c, mix(vColor, pale, .6), smoothstep(.5, .72, t));
++  c *= mix(vec3(1.), mix(vec3(.9, .9, 1.04), vec3(1.07, 1.04, .97), smoothstep(.25, .75, n3(vAt*.55 + 31.))), G); c *= 1. - G*.2*smoothstep(.35, -.15, n.y);
++  c = mix(c, c*${(globalThis as any).__foot ?? 'vec3(.5, .62, .6)'}, smoothstep(1.2, .0, vAt.y)*.6);
++  return c*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(-.35, .45, t)); }
++vec3 stepped(vec3 n) { if (vPale.r > 3.5 && ${(globalThis as any).__painted ? 'true' : 'false'}) return inLight(brushed(n, vSun), lightOn(vAt)); if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min(t, vPale.r > 1.5 ? .62*t - .02 : .12*t - .08), t, vSun);
+     return inLight(toned(t)*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(-.2, .4, t)), lightOn(vAt)); }
+   float d = dot(n, uToSun), b = (.12 + .55*smoothstep(-.02, .06, d) + .33*smoothstep(.5, .6, d))*vSun;
+   return inLight(vColor*mix(uShade*${per([0.46, 0.5, 0.68], LIGHT.shade)}*(.85 + .35*n.y), uSun*${per([1.2, 1.1, 0.92], LIGHT.sun)}, b), lightOn(vAt)); }`;
+diff --git a/src/client/view/sky.ts b/src/client/view/sky.ts
+index f7cc1d5..9270e79 100644
+--- a/src/client/view/sky.ts
++++ b/src/client/view/sky.ts
+@@ -82,6 +82,7 @@ export function shine(now: number | null, hollow: number) {
+   SKY.uDark.value = light.dark; SKY.uMist.value = light.mist; SKY.uMoon.value = light.moon; SKY.uLate.value = light.late;
+   // Passes high overhead, so shadows shrink and grow again on the other side.
+   SKY.uToSun.value.lerpVectors(EARLY, LATE, light.late).normalize();
++  (globalThis as any).__light?.(SKY);
+ }
+ /** The lights to show, the most important first. */
+ export function lightLamps(lamps: readonly Lamp[]) {

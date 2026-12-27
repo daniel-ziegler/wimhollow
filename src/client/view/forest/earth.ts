@@ -32,7 +32,7 @@ export const FADE = 4;
 export const fromPath = (path: number, shore: number) => Math.min(1, Math.max(path, 2 - (shore - 0.9) * 1.6) / FADE);
 
 /** Needs the paint's TURF and VIEW, and a uBlades. */
-export const EARTH = /* glsl */`uniform sampler2D uClouds; uniform vec3 uEarth[6];
+export const EARTH = /* glsl */`uniform sampler2D uClouds; uniform vec3 uEarth[12];
 vec2 clouds(vec2 p) { return texture(uClouds, p/${UNITS}.).rg; }
 float cloud(vec2 p) { return clouds(p).r; }
 /** Tiles to the middle of the nearest dirt path. */
@@ -50,21 +50,23 @@ float fromPatch(float worn) { return worn < .02 ? 9. : 2.6 - 2.3*worn; }
 /** The earth of a path or patch in rgb, and in a how much it covers what grows there. far says how close its middle is. */
 vec4 earth(vec2 p, vec3 grass, float stroke, float far) {
   if (far > 3.) return vec4(0.);
+  // The Hollow has earth of its own, and the one turns into the other within a few steps.
+  float dusk = smoothstep(.1, .9, texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).r + (cloud(p*.8 + 31.) - .5)*.5); vec3 soil[6]; for (int i = 0; i < 6; i++) soil[i] = mix(uEarth[i], uEarth[i + 6], dusk);
   vec2 q = onScreen(p), w = swept(q); float dabs = cloud(w*vec2(1., 2.4) + 13.), fine = cloud(q*vec2(3.5, 9.) + 8.), worn = smoothstep(1.2, .2, far + (dabs - .5)*.8);
   // Broad washes: paler where feet go, warmer and greener ones elsewhere, and soft smudges.
-  vec3 c = mix(uEarth[0], uEarth[1], smoothstep(.42, .62, cloud(w*vec2(.36, .62) + 3.)*.55 + dabs*.25 + worn*.2)); vec2 washes = clouds(w*vec2(.45, .85) + 19.);
-  c = mix(c, uEarth[4], smoothstep(.55, .72, washes.r)*.55); c = mix(c, uEarth[3], smoothstep(.5, .72, washes.g + (1. - worn)*.16)*.5);
-  c *= 1. + (dabs - .5)*.22 + (fine - .5)*.13; c = mix(c, uEarth[2], smoothstep(.55, .75, cloud(q*vec2(1.7, 2.8) + 5.))*.32);
+  vec3 c = mix(soil[0], soil[1], smoothstep(.42, .62, cloud(w*vec2(.36, .62) + 3.)*.55 + dabs*.25 + worn*.2)); vec2 washes = clouds(w*vec2(.45, .85) + 19.);
+  c = mix(c, soil[4], smoothstep(.55, .72, washes.r)*.55); c = mix(c, soil[3], smoothstep(.5, .72, washes.g + (1. - worn)*.16)*.5);
+  c *= 1. + (dabs - .5)*.22 + (fine - .5)*.13; c = mix(c, soil[2], smoothstep(.55, .75, cloud(q*vec2(1.7, 2.8) + 5.))*.32);
   // A few flat stones, mostly under the earth.
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 cell = floor(q/1.25) + vec2(i, j); if (hash(cell + 19.) > .3) continue;
     vec2 at = (cell + .2 + .6*vec2(hash(cell), hash(cell + 41.)))*1.25, e = q - at; if (dot(e, e) > .3 || fromPath(at.x*uRight.xz/dot(uRight.xz, uRight.xz) + at.y*uUp.xz/dot(uUp.xz, uUp.xz)) > 1.) continue;
     float own = hash(cell + 7.), t = own*.63 - .3; e.y *= 1.75; e = mat2(cos(t), sin(t), -sin(t), cos(t))*e;
     float a = atan(e.y, e.x), l = length(e) - (.13 + .17*own*own)*(1. + .13*sin(a*2. + own*6.3) + .09*sin(a*3. + own*12.6)), buried = max(0., cloud(q*2.6 + own*30.) - .5 + e.y*1.1);
-    c *= 1. - .2*smoothstep(.07, 0., abs(l + .01))*step(e.y, .06); c = mix(c, mix(uEarth[5]*(.93 + .22*smoothstep(-.03, .06, e.y + (dabs - .5)*.12)), c, .22 + .25*own), smoothstep(.02, -.025, l + buried*.45)); }
+    c *= 1. - .2*smoothstep(.07, 0., abs(l + .01))*step(e.y, .06); c = mix(c, mix(soil[5]*(.93 + .22*smoothstep(-.03, .06, e.y + (dabs - .5)*.12)), c, .22 + .25*own), smoothstep(.02, -.025, l + buried*.45)); }
   // Crumbled spots are dark toward the light, with a pale lip on the far side.
   float group = smoothstep(.5, .72, cloud(q*vec2(.8, 1.3) + 21.)), low = crumbled(q, group), lip = crumbled(q + vec2(-.035, .04), group), show = smoothstep(1.5, .7, far)*.8;
-  c = mix(c, uEarth[2], low*.62*show); c = mix(c, uEarth[1]*1.1, clamp(lip - low, 0., 1.)*.6*show);
+  c = mix(c, soil[2], low*.62*show); c = mix(c, soil[1]*1.1, clamp(lip - low, 0., 1.)*.6*show);
   // Grass comes back little by little: a green breath over the earth, then thin strokes of it, then all of it.
   float green = greenAt(w, far), column = ns(vec2(q.x*24., q.y*2.4))*.6 + ns(vec2(q.x*47. + 5., q.y*4.))*.4 - .5;
-  c = mix(c, mix(uEarth[3], grass, .45 + .4*green), smoothstep(0., .8, green + (dabs - .5)*.25)*.78);
+  c = mix(c, mix(soil[3], grass, .45 + .4*green), smoothstep(0., .8, green + (dabs - .5)*.25)*.78);
   return vec4(c, 1. - max(smoothstep(.5, .57, green + stroke*.32 + column*.55 - .06)*smoothstep(.1, .8, green + .15), smoothstep(.86, 1., green))); }`;

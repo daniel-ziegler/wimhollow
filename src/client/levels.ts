@@ -10,6 +10,19 @@ export const hearLevels = (game: Game, { xp, used }: LevelNews) => { all.set(gam
 const told = (game: Game) => all.get(game) ?? NOTHING;
 
 export const hasUsed = (game: Game, shrine: Thing) => told(game).used.has(String(shrine.state.name));
+/** While you can level up: the closest shrine you haven't used, for the map. One across the bridge to the mountain only when this side has none left. null as long as the roses of the first trail keep you in. */
+export function shrineFor(game: Game): Thing | null {
+  if (!standingOf(game).ready) return null;
+  const { land, position } = game, side = land.beyond(position.x, position.z);
+  let best: Thing | null = null, least = Infinity;
+  for (const thing of land.things.values()) {
+    if (land.map.places && thing.kind === 'bramble' && thing.state.open !== true) return null;
+    if (thing.kind !== 'shrine' || hasUsed(game, thing)) continue;
+    const far = Math.hypot(thing.x - position.x, thing.z - position.z) + (land.beyond(thing.x, thing.z) === side ? 0 : 1e6);
+    if (far < least) { best = thing; least = far; }
+  }
+  return best;
+}
 export interface Standing {
   level: number;
   /** The XP toward the next level, how much that takes, and how many levels are waiting for a shrine. */

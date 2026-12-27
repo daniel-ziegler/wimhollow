@@ -117,7 +117,7 @@ export class BellstiltFigure implements Figure {
   private readonly bell = new THREE.Group();
   private readonly flash = flashOf();
   /** The same glow on its face, but never so strong that the face is gone. */
-  private readonly blush = this.flash.clone();
+  private readonly blush = flashOf();
   private readonly moods: Record<Mood, THREE.Group>; private readonly clapper;
   private readonly legs: { thigh: THREE.Group; shin: THREE.Group; foot: THREE.Group }[];
   private feet: Foot[] | null = null; private id: number | null = null;

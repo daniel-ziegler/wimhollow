@@ -54,10 +54,10 @@ const HOW: { readonly [I in ItemId]?: string } = {
   reed: 'Pick it along the water in the forest', amber: 'Look at the foot of oaks', moon_moss: 'Pick it in the Mushroom Hollow',
 };
 /** Where that is different or can be said better in worlds with gear. */
-const HOW_WITH_GEAR: { readonly [I in ItemId]?: string } = { glowcap: 'Look around the first fence puzzle', thistle_tuft: 'Fight imps and thistle cubs until one drops it' };
+const HOW_WITH_GEAR: { readonly [I in ItemId]?: string } = { thistle_tuft: 'Fight imps and thistle cubs until one drops it' };
 
 /** On land with a first trail, where some of each waits in the glade. */
-const HOW_ON_TRAIL: { readonly [I in ItemId]?: string } = { glowcap: 'Pick one around the third fence puzzle', glow_gem: 'Pick it from the gem plants around the third fence puzzle, or plant seeds', thistle_tuft: 'Beat an imp. Each one drops it', branch: 'Pick them up under trees', stone: 'Pick them up beside water' };
+const HOW_ON_TRAIL: { readonly [I in ItemId]?: string } = { glow_gem: 'Pick it from the gem plants around the third fence puzzle, or plant seeds', thistle_tuft: 'Beat an imp. Each one drops it', branch: 'Pick them up under trees', stone: 'Pick them up beside water' };
 
 const says = (text: string, needs: WimSays['needs'] = []): WimSays => ({ text, needs });
 /** To gather for a recipe, or to make it once you have everything. */
@@ -74,17 +74,17 @@ function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): Wim
   const bag = adventure.bag(player);
   switch (step) {
     case 'bench': {
-      if (bag.workbench) return says('Put your workbench down somewhere nice. You can make your sword there.');
+      if (bag.workbench) return says('A workbench! Put it down somewhere you like.');
       const next = make(adventure, player, 'workbench');
-      return next.needs.length && adventure.knows('thorn_sword') ? { ...next, text: 'Now you know how to make a Thorn Sword! For that you need a workbench first. Gather this for it:' } : next;
+      return next.needs.length && adventure.knows('thorn_sword') ? { ...next, text: 'A sword… it’s been so long since I saw one. You’ll need a workbench first:' } : next;
     }
     case 'puzzle': {
       const solved = solvedOf(adventure);
-      if (!solved) return says('You woke me! And the roses on the dirt path are gone. Follow it to a fence puzzle. Whoever built these ruins hid what they knew in puzzles. Each one teaches you a recipe.');
-      return says(`You solved ${solved} of ${GARDENS.length} fence puzzles! The roses let you through to the next one. Follow the way they opened.`);
+      if (!solved) return says('You woke me! Look, the roses are letting go of the old dirt path, not far from the waterfall. There’s a puzzle behind them. Solve it.');
+      return says('You solved it! The roses are opening again. There’s another puzzle behind them. Solve that one, too.');
     }
-    case 'seed': return says(bag.gem_seed ? 'Plant your gem seed in the grass. In two minutes it grows gem fruit.' : 'Go back to the third fence puzzle. Pick the ripe gem fruit around it, take a gem seed and plant it.');
-    case 'tuft': return says('Two imps live in a clearing beside the stone path. Beat one for its thistle tuft. Step out of the way when it jumps!');
+    case 'seed': return says(bag.gem_seed ? 'That seed wants to grow. Try the grass.' : 'Something sweet grows around the last puzzle. Its seeds like the grass.');
+    case 'tuft': return says('Something prickly lives in a clearing beside the stone path. Watch out when it jumps!');
     case 'sword': return make(adventure, player, 'thorn_sword');
     default: return null;
   }
@@ -95,7 +95,7 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   const step = guideStep(adventure), trail = step && nextOnTrail(adventure, player, step);
   if (trail) return trail;
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon'), row = GARDENS.map(g => adventure.thingsOf('garden').find(t => t.state.board === g.id));
-  if (!row[0]?.state.solved) return says('Solve the fence puzzle at the end of the dirt path. Every puzzle here teaches a recipe.');
+  if (!row[0]?.state.solved) return says('There’s an old puzzle at the end of the dirt path. Solve it.');
   if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('Put your workbench down somewhere nice.') : make(adventure, player, 'workbench');
   if (!armed) return make(adventure, player, 'thorn_sword');
   if (bag.golden_thimble && !bag.needle) return says('Your Golden Thimble wakes the Seamantis. Your map shows where she hangs. Beat her, and she gives you a needle for magic cloth. Patches on it give your gear power.');
@@ -105,12 +105,12 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   }
   if (hasWon(adventure, player)) {
     const rest = [...adventure.thingsOf('garden'), ...adventure.thingsOf('cairns')].some(t => t.state.solved !== true);
-    if (bag.storm_pearl || bag.lightning_pendant) return rest ? says('You beat them all! Try the puzzles you haven’t solved. Each one teaches a new recipe.') : says('You beat them all and solved every puzzle! Stay and play as long as you like.');
+    if (bag.storm_pearl || bag.lightning_pendant) return rest ? says('You beat them all! But there are still puzzles that nobody has solved.') : says('You beat them all and solved every puzzle! Stay and play as long as you like.');
     if (bag.sky_bell) return says('Your Sky Bell wakes the Bellwether. It sleeps on the mountain, where your map shows it.');
-    return says('You beat the Wartlock! Follow the new dirt path to the mountain, and solve the fence puzzle there for a Sky Bell.');
+    return says('You beat the Wartlock! Follow the new dirt path to the mountain, and solve the puzzle there.');
   }
-  if (!row.every(g => g?.state.solved)) return says('Solve the next fence puzzle, further into the forest. It teaches another recipe.');
-  if (!bag.waking_coal) return says('Follow the stone path to the Mushroom Hollow. Solve the first puzzle of stacked stones for a Waking Coal.');
+  if (!row.every(g => g?.state.solved)) return says('There’s another puzzle, further into the forest. Solve that one, too.');
+  if (!bag.waking_coal) return says('Follow the stone path to the Mushroom Hollow. Solve the puzzle of stacked stones there.');
   return says('Your Waking Coal wakes the Wartlock. Craft better gear first, then go to its shell in the Mushroom Hollow.');
 }
 
@@ -119,7 +119,7 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
   if (adventure.gear) {
     const next = nextWithGear(adventure, player);
     // Shrines can be far away, so what comes next is said along with it.
-    return canLevelUp(adventure, player) && !isGuided(adventure) ? { ...next, text: `You can level up at a shrine! Your map shows them. ${next.text}` } : next;
+    return canLevelUp(adventure, player) && !isGuided(adventure) ? { ...next, text: `You can level up at a shrine! Your map shows the closest one. ${next.text}` } : next;
   }
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon');
   if (hasWon(adventure, player)) return says('You did it all! The forest is safe. Stay and play as long as you like.');

@@ -28,6 +28,8 @@ export interface Target {
   boss?: boolean; shape: Shape | null; tell(): Told;
 }
 
+/** Where the world is wide, imps don't wait for a hit (BUMPS in rules/features/imps.ts). */
+const BOLD_IMP = 'Goes for you when you come close. It pounces along the red strip.';
 /** Two short sentences at most: what it does, and what helps. */
 const FOES: Readonly<Record<ImpKind, string>> = {
   imp: 'Leaves you alone until you hit it. Then it pounces along the red strip.',
@@ -67,7 +69,7 @@ export class Around {
       const f = FIGURES[imp.kind];
       out.push({ key: `foe ${imp.id}`, side: 'foe', id: imp.id, x: imp.x, z: imp.z, tall: (f.tallNow?.(imp) ?? f.tall) - 0.2, wide: Math.max(0.36, f.wide), low: 0, shape: figured(combat?.figureOf(imp.id)), tell: () => {
         const after = imp.state === 'idle' ? undefined : imp.after === game.you ? 'you' : game.people.get(imp.after)?.name;
-        return { name: upper(kindOf(imp).one), what: after ? `After ${after}` : 'Enemy', text: FOES[imp.kind], health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null };
+        return { name: upper(kindOf(imp).one), what: after ? `After ${after}` : 'Enemy', text: imp.kind === 'imp' && game.land.map.places ? BOLD_IMP : FOES[imp.kind], health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null };
       } });
     }
     const { boss } = fight, toad = boss && links.sceneOf(boss.name === 'wartlock' ? 'toad' : 'bosses');
@@ -96,7 +98,7 @@ export class Around {
         continue;
       }
       const say = THINGS_SAY[kind];
-      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: { thing: id }, tell: () => ({ name: say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'chest' && state.open ? 'Already opened.' : say.text, health: null, item: null, has: null }) });
+      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: { thing: id }, tell: () => ({ name: say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Keep raiders off a full storage chest to get its key.' : say.text, health: null, item: null, has: null }) });
     }
     return out;
   }

@@ -1,7 +1,7 @@
 // What the off-hand and the pendant do when their button is pressed, in worlds with gear. Each piece adds its own line to ABILITIES.
 // This file checks the press, keeps the waits, and tells the browser, whose slots show them (ui/features/abilities.ts).
 import type { Adventure, Note } from '../adventure';
-import { itemInfo, type ItemId } from '../items';
+import { itemInfo, takesBoth, type ItemId } from '../items';
 import type { Player } from '../world';
 import { buildOf, type Build, type SlotBuild } from './build';
 import { isDown } from './combat';
@@ -33,11 +33,19 @@ const waits = new WeakMap<Adventure, Map<string, number>>();
 const waitsIn = (adventure: Adventure) => waits.get(adventure) ?? waits.set(adventure, new Map()).get(adventure)!;
 const number = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
+/** Makes what someone has in a slot ready at once. */
+export function readyAgain(adventure: Adventure, player: Player, slot: PressSlot) {
+  const piece = buildOf(adventure, player).slots[slot];
+  if (!piece) return;
+  waitsIn(adventure).delete(`${adventure.key(player)}:${piece.item}`);
+  adventure.news('abilities', { slot, ready: 0, every: 0 } satisfies AbilityNews as Note, player);
+}
+
 export const abilities: Feature = {
   gear: true,
   ask(adventure, player, { press, dir, x, z, who }) {
     if ((press !== 'offhand' && press !== 'pendant') || !number(dir) || isDown(adventure, player)) return;
-    const build = buildOf(adventure, player), piece = build.slots[press];
+    const build = buildOf(adventure, player), { weapon } = build.slots, piece = build.slots[press] ?? (press === 'offhand' && weapon && takesBoth(weapon.item) ? weapon : null);
     if (!piece) return;
     const ability = ABILITIES[piece.item], { now } = adventure, all = waitsIn(adventure), key = `${adventure.key(player)}:${piece.item}`, ready = all.get(key) ?? 0;
     if (!ability) { adventure.say(player, `The ${itemInfo(piece.item).name} does nothing yet.`); return; }

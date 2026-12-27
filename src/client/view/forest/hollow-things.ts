@@ -334,17 +334,18 @@ function lights(at: Spot, wild: Wild, scenery: readonly Scenery[], right: THREE.
 }
 
 // ---- brushing past ----
-const TOUCH = 0.7; // tiles from its solid middle where a plant feels someone
+export const TOUCH = 0.7; // tiles from its solid middle where a plant feels someone
 const SPRING = 70, SLOWS = 13; // how fast it swings, and how soon that dies down
-const STRUCK = 24; // how fast a blow makes it lean, for each radian that it leans at most when someone walks by
+export const STRUCK = 24; // how fast a blow makes it lean, for each radian that it leans at most when someone walks by
 /** One plant or mushroom that leans away from whoever walks by and settles back, without swinging to and fro. */
-interface Swaying { x: number; z: number; reach: number; most: number; base: THREE.Matrix4; leanX: number; leanZ: number; speedX: number; speedZ: number; still: boolean }
+export interface Swing { x: number; z: number; reach: number; most: number; leanX: number; leanZ: number; speedX: number; speedZ: number; still: boolean }
+interface Swaying extends Swing { base: THREE.Matrix4 }
 const swaying = (s: Scenery, base: THREE.Matrix4): Swaying => {
   const big = s.kind === 'mushroom' && s.size > 0.9;
   return { x: s.x, z: s.z, reach: Math.max(s.radius + TOUCH, big ? s.size * 0.75 : 0), most: big ? 0.08 : s.kind === 'mushroom' ? 0.2 : 0.15, base, leanX: 0, leanZ: 0, speedX: 0, speedZ: 0, still: true };
 };
 /** Moves one on by a moment. Returns whether it has to be drawn in a new place. */
-function sway(s: Swaying, walkers: Look['walkers'], elapsed: number): boolean {
+export function sway(s: Swing, walkers: Look['walkers'], elapsed: number): boolean {
   let toX = 0, toZ = 0;
   for (const p of walkers) {
     const dx = s.x - p.x, dz = s.z - p.z, far = Math.max(0, Math.hypot(dx, dz) - Math.max(0, p.r - PLAYER_RADIUS));

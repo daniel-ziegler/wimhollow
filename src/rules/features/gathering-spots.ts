@@ -83,7 +83,7 @@ export function spread(spots: readonly Spot[], most: number, apart: number, salt
 }
 /** Free ground in plain sight. */
 export const open = (land: Land, closed: readonly Garden[], hides: Hides) => ({ x, z }: Spot) =>
-  land.isFree(x, z, 0.35) && far({ x, z }, land.map.spawn) > 3 && !closed.some(g => far(g, { x, z }) < g.radius + 0.5) && !land.map.scenery.some(s => Math.hypot(s.x - x, s.z - z) < 12 && hides(s, x, z));
+  land.isFree(x, z, 0.35) && far({ x, z }, land.map.spawn) > 3 && !closed.some(g => far(g, { x, z }) < g.radius + 0.5) && !land.map.scenery.some(s => Math.abs(s.x - x) < 12 && Math.abs(s.z - z) < 12 && Math.hypot(s.x - x, s.z - z) < 12 && hides(s, x, z));
 export const inHollow = (land: Land, { x, z }: Spot) => land.map.wild?.hollow?.(x, z) ?? 0;
 
 /** Reeds, on the last dry ground along the water of the forest. */

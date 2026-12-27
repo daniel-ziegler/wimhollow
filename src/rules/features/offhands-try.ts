@@ -1,0 +1,90 @@
+// A clearing for trying the drafts of a damage off-hand alone, with any main hand, pendant and patch. A server never calls this.
+import type { Adventure } from '../adventure';
+import { takesBoth, type ItemId } from '../items';
+import type { Board, Placed } from '../patchwork';
+import { far } from '../numbers';
+import { WITH_NEEDLE } from '../teaches';
+import type { Player } from '../world';
+import { backAt } from './bosses/boss';
+import { healthOf, impsIn, isDown, removeImp, spawnFoe } from './combat';
+import { grudgesOf } from './grudges';
+import { heal } from './healing';
+import type { Imp } from './imps';
+import type { ImpKind } from './kinds';
+import { lay, liftPockets } from './patchwork';
+import { endToad, wakeToad } from './toad';
+
+/** The glade of the Seamantis, the widest meadow without trees in front of it. She stays away. */
+export const CLEARING = { x: 87.5, z: 93.5 };
+export const FOES = { imps: ['imp', 'imp', 'imp', 'imp', 'imp', 'imp', 'imp'], mixed: ['cub', 'imp', 'hive', 'imp'], wartlock: [] } as const satisfies Record<string, readonly ImpKind[]>;
+export type FoesName = keyof typeof FOES;
+/** What can be chosen. null: nothing there. */
+export const CHOICES = {
+  offhand: ['spool_quiver', 'pincushion', 'swallowtail', 'fiddlehead', null],
+  // The first tier, and then the second.
+  weapon: ['thorn_sword', 'greatsword', 'acorn_maul', 'willow_bow', 'harvest_sickle', 'bloom_staff', 'moonsliver', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'edelweiss_spear', 'storm_staff'],
+  pendant: [null, 'fire_pendant', 'lightning_pendant', 'life_pendant'],
+  patch: [null, 'bramble_thorn', 'quick_feather', 'puffcap', 'twin_cherry', 'balm_leaf'],
+} as const satisfies Record<string, readonly (ItemId | null)[]>;
+export type Choice = { -readonly [K in keyof typeof CHOICES]: (typeof CHOICES)[K][number] };
+export interface Trial { foes: FoesName; choice: Choice }
+export function trialOf(value: unknown): Trial | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { foes, choice } = value as { foes?: unknown; choice?: Record<string, unknown> };
+  if (typeof foes !== 'string' || !Object.hasOwn(FOES, foes) || typeof choice !== 'object' || choice === null) return null;
+  return Object.entries(CHOICES).every(([key, all]) => (all as readonly unknown[]).includes(choice[key])) ? { foes: foes as FoesName, choice: choice as unknown as Choice } : null;
+}
+
+const HOW: { readonly [I in ItemId]?: Omit<Placed, 'item'> } = { puffcap: { x: 3, y: 2, turn: 2 }, twin_cherry: { x: 3, y: 2, turn: 3 } };
+/** The pendant and the patch work on the off-hand and on nothing else, so that you see what they do to it. */
+export function boardFor({ offhand, weapon, pendant, patch }: Choice): Board {
+  // A weapon for both hands lies where the off-hand would.
+  const pieces: Placed[] = [takesBoth(weapon) ? { item: weapon, x: 3, y: 0, turn: 3 } : { item: weapon, x: 0, y: 0, turn: 0 }, { item: 'leather_boots', x: 5, y: 4, turn: 0 }];
+  if (offhand && !takesBoth(weapon)) pieces.push({ item: offhand, x: 3, y: 1, turn: 0 });
+  if (pendant) pieces.push({ item: pendant, x: 2, y: 1, turn: 0 });
+  if (patch) pieces.push({ item: patch, ...(HOW[patch] ?? { x: 3, y: 2, turn: 3 }) });
+  return { patch: { x: 3, y: 2, turn: 0 }, spaces: [[3, 3], [4, 3]], pieces };
+}
+
+/** Everything to choose from is in the bag before anybody looks, so that nothing is announced. */
+export function prepareOffhands(adventure: Adventure, player: Player) {
+  for (const recipe of WITH_NEEDLE) adventure.learn(recipe);
+  const all: readonly (ItemId | null)[] = [...Object.values(CHOICES).flat(), 'needle', 'leather_boots'];
+  adventure.give(player, Object.fromEntries(all.flatMap(item => (item ? [[item, 1]] : []))));
+  adventure.remember(backAt('seamantis'), adventure.now + 1e10);
+  // The shrines stand somewhere else in each new world, and one of them could be in the way.
+  for (const shrine of adventure.thingsOf('shrine')) if (far(shrine, CLEARING) < 14) adventure.remove(shrine);
+}
+
+const now = new WeakMap<Adventure, { trial: Trial; down: boolean; foes: readonly (Imp | null)[] }>();
+/** Puts everything on and starts the fight anew. */
+export function tryOffhand(adventure: Adventure, player: Player, trial: Trial) {
+  const { choice, foes } = trial;
+  liftPockets(adventure, player, 4);
+  lay(adventure, player, boardFor(choice));
+  for (const foe of [...impsIn(adventure).values()]) removeImp(adventure, foe);
+  endToad(adventure);
+  const { x, z } = CLEARING;
+  for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) adventure.clearGround(x + dx, z + dz);
+  adventure.moveTo(player, x + 2, z + 2);
+  const { health, most } = healthOf(adventure, player);
+  if (health < most) heal(adventure, player, player, most - health, 'lent', null);
+  // Up the screen from you, in a loose bow.
+  const kinds: readonly ImpKind[] = FOES[foes];
+  const all = kinds.map((kind, i) => { const a = -2.356 + (i - (kinds.length - 1) / 2) * 0.42; return spawnFoe(adventure, kind, x + 2 + Math.sin(a) * (4.6 + (i % 2)), z + 2 + Math.cos(a) * (4.6 + (i % 2))); });
+  // They go for you at once, and every other one for your friend if you brought one.
+  const everyone = [player, ...[...adventure.players.values()].filter(p => p !== player)], grudges = grudgesOf(adventure);
+  all.forEach((foe, i) => { const who = everyone[i % everyone.length]!; if (foe) { foe.hitBy.add(adventure.key(who)); foe.target = who.id; grudges.add(who, foe.id, 1); } });
+  if (foes === 'wartlock') wakeToad(adventure, { x: x - 2, z: z - 2 }, true);
+  now.set(adventure, { trial, down: false, foes: all });
+}
+/** Whoever is knocked out begins the same fight again. Call it once for each step. */
+export function keepTryingOffhand(adventure: Adventure, player: Player) {
+  const at = now.get(adventure);
+  if (!at) return;
+  // Nobody who lives around there joins in. The Wartlock calls its own.
+  if (at.trial.foes !== 'wartlock') for (const foe of [...impsIn(adventure).values()]) if (!at.foes.includes(foe)) removeImp(adventure, foe);
+  // Imps are peaceful until someone hits them, but not here.
+  for (const foe of at.foes) if (foe && foe.state === 'idle' && foe.target !== null) { foe.state = 'chase'; foe.since = foe.provoked = adventure.now; }
+  if (isDown(adventure, player)) at.down = true; else if (at.down) tryOffhand(adventure, player, at.trial);
+}

@@ -1,15 +1,16 @@
 // What the figures of enemies share: how each part is drawn, and how it lights up when it is hit.
 import * as THREE from 'three';
-import { fill, HIDDEN, inkFill, inkFlash, inkGhost, inkHalo, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+import { resting } from '../fused';
+import { fill, flashParts, HIDDEN, inkFill, inkFlash, inkGhost, inkHalo, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
 
 /** Marked like people, so that nobody's see-through version shows on top of them. */
 const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID), true);
 /** One color all over a small enemy, for when it is hit or about to attack. Each has its own. */
-export const flashOf = (color = 0xffffff) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, color });
-/** A part of a small enemy, with its shadow, ink line and flash. */
+export const flashOf = (color = 0xffffff) => flashParts(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, color }));
+/** A part of a small enemy, with its shadow, ink line and flash. Move or hide the whole of it, never one of the four. */
 export function litPart(shape: THREE.BufferGeometry, flash: THREE.Material): THREE.Group {
   const whole = new THREE.Group();
-  for (const [paint, order] of [[shadow, 0], [FILL, 1], [LINE, 1], [flash, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; whole.add(m); }
+  for (const [paint, order] of [[shadow, 0], [FILL, 1], [LINE, 1], [flash, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; resting.add(m); whole.add(m); }
   return whole;
 }
 

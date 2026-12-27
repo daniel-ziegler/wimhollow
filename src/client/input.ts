@@ -39,20 +39,29 @@ export class Input {
     window.addEventListener('blur', () => this.release());
     document.addEventListener('visibilitychange', () => this.release());
 
-    canvas.addEventListener('pointerdown', e => {
-      if (e.button !== 0) return;
-      canvas.setPointerCapture(e.pointerId);
-      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    /** The pointer that is the mouse. */
+    let mouse = 1;
+    const down = (e: MouseEvent, id: number, isMouse: boolean) => {
+      this.pointers.set(id, { x: e.clientX, y: e.clientY });
       if (this.pointers.size === 1) {
         this.press = null;
-        const at = o.ground(e.clientX, e.clientY), means = e.pointerType === 'mouse' ? o.press(at.x, at.z) : 'walk';
+        const at = o.ground(e.clientX, e.clientY), means = isMouse ? o.press(at.x, at.z) : 'walk';
         if (means === 'done') return;
-        this.press = { id: e.pointerId, since: performance.now(), pinched: false, walks: means === 'walk', startX: e.clientX, startY: e.clientY };
+        this.press = { id, since: performance.now(), pinched: false, walks: means === 'walk', startX: e.clientX, startY: e.clientY };
         this.goal = null;
       } else if (this.press) this.press.pinched = true;
+    };
+    canvas.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse') mouse = e.pointerId;
+      if (e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      down(e, e.pointerId, e.pointerType === 'mouse');
     });
-    // Unlike pointerdown, this also comes while the left button is down.
-    canvas.addEventListener('mousedown', e => { if (e.button === 2) { const at = o.ground(e.clientX, e.clientY); o.second(at.x, at.z); } });
+    // Unlike pointerdown, this also comes while another button is down. For the left one alone, pointerdown came already.
+    canvas.addEventListener('mousedown', e => {
+      if (e.button === 2) { const at = o.ground(e.clientX, e.clientY); o.second(at.x, at.z); }
+      else if (e.button === 0 && e.buttons !== 1) down(e, mouse, true);
+    });
     canvas.addEventListener('pointermove', e => {
       const at = o.ground(e.clientX, e.clientY);
       o.hover(at.x, at.z);
@@ -65,9 +74,9 @@ export class Input {
       }
       pointer.x = e.clientX; pointer.y = e.clientY;
     });
-    const up = (e: PointerEvent) => {
-      this.pointers.delete(e.pointerId);
-      if (this.press?.id !== e.pointerId) return;
+    const up = (e: MouseEvent, id: number) => {
+      this.pointers.delete(id);
+      if (this.press?.id !== id) return;
       const { since, pinched, walks, startX, startY } = this.press;
       this.press = null;
       const moved = Math.hypot(e.clientX - startX, e.clientY - startY);
@@ -75,8 +84,10 @@ export class Input {
       const at = o.ground(e.clientX, e.clientY);
       if (!o.tap(at.x, at.z) && walks) this.goal = { ...at, best: Infinity, stuck: 0 };
     };
-    canvas.addEventListener('pointerup', up);
-    canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('pointerup', e => up(e, e.pointerId));
+    canvas.addEventListener('pointercancel', e => up(e, e.pointerId));
+    // The same the other way round: no pointerup comes while another button is still down.
+    window.addEventListener('mouseup', e => { if (e.button === 0 && e.buttons) up(e, mouse); });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
     canvas.addEventListener('wheel', e => { e.preventDefault(); o.zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
   }

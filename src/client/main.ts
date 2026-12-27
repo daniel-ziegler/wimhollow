@@ -1,4 +1,4 @@
-import { ADVENTURES, HOME, isWorldName, WORLDS } from '../rules/lands';
+import { ADVENTURES, HOME, isLandName, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
@@ -20,13 +20,14 @@ import { lanternOf } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { Lab } from './ui/lab';
-import { Mining, START } from './mining/mining';
 import { device, SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
 import { Meter } from './speed';
-import { fetchPage, liftPicture, reloadBehindPicture, zoomBefore } from './still';
+import { SpeedWatch } from './speed-watch';
+import { fetchPage, leaveForUpdate, liftPicture, reloadAndReturn, reloadBehindPicture, wasUpdated, zoomBefore } from './still';
 import { Loading } from './ui/loading';
+import { showUpdate } from './ui/updated';
 import { Waking } from './ui/waking';
 import { canDraw, Lost } from './ui/lost';
 import { hurry } from './view/ahead';
@@ -47,9 +48,9 @@ const ENDINGS: Record<Exclude<Ending, 'fresh'>, string> = {
   outside: 'The family code has changed. Enter the new one.',
 };
 
-// The one world, unless the address asks for another: ?world=forest. With ?alone it needs no server or code.
+// The world everyone plays in, unless the address asks for another: ?world=forest. Pages made for trying begin in the smaller one, which most of them were made for. With ?alone it needs no server or code.
 const query = new URLSearchParams(__TRY__ || location.search), asked = query.get('world');
-const world = isWorldName(asked) ? asked : HOME, alone = world !== 'main' && query.has('alone');
+const world = isWorldName(asked) ? asked : __TRY__ ? 'prototype' : HOME, alone = world !== 'main' && query.has('alone');
 /** Where to begin in a world that runs alone: &at=140,116. */
 const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
 
@@ -107,19 +108,18 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   dropTool: () => hud.choose(null),
   pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null),
   pointedAt: () => hover?.person ?? null,
+  pointing: () => hover?.pointing ?? null,
+  under: finger => hover?.under(finger) ?? null,
   restMouse: () => mouse.rest(),
 }) : null;
 hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
-/** SHOW=mining: a page for trying to mine, see client/mining/. */
-const mines = __TRY__.includes('show=mining');
-const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring && !mines, adventuring !== null);
+const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 hiddenSwitch(document.getElementById('who')!, DEV, on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
   // Alone there is no door to walk back in through.
   if (alone) location.reload(); else reloading = true;
 });
-const mining = mines ? new Mining(game, view, canvas, (x, z) => { connection?.send({ t: 'clear', x, z }); }) : null;
-const lab = view.forest && !adventuring && !mining ? new Lab(view, game.land.map.spawn) : null;
+const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
 /** The screen for your own look. Pages made for trying only have it with SHOW=colors, and the speed test never, because it starts by itself. */
 const picksLook = adventuring !== null && (__TRY__ ? ['colors', 'waking'].includes(query.get('show') ?? '') : !query.has('speed-test'));
 let colors: Colors | null = null, waking: Waking | null = null;
@@ -150,7 +150,7 @@ const heard = (to: { send(message: ClientMessage): boolean }) => ({ send(message
 for (let done = 0; done < 1;) { done = hurry(40); await loading.step('Waking the creatures…', 0.65 + 0.2 * done); }
 await loading.step('Lighting the fireflies…', 0.92, 2);
 await view.ready(10_000);
-adventuring?.warm();
+await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
 if (view.forest) view.forest.hurried = true;
 view.blind = prepared = true;
 
@@ -162,7 +162,7 @@ if (alone) {
     const { at, moved, colors: picks } = (kept ?? {}) as Kept;
     if (picksLook) pickLook(picks);
     // A Bellstilt is tall, so trying one begins in a clearing.
-    connection = heard(new Alone(world, game.land.map, receive, at ?? startAt ?? (mining ? START : undefined) ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined)));
+    connection = heard(new Alone(world, game.land.map, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined)));
     if (moved) lab?.move(moved);
     hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {}, ...(colors && { colors: colors.picks }) }));
   };
@@ -191,6 +191,9 @@ function connect(name: string) {
 }
 
 function receive(message: ServerMessage) {
+  // After an update the world can stand on land that this page is too old to know. Nothing works until the new page is here.
+  if (message.t === 'welcome' && message.wild && !isLandName(message.wild.land)) void renew();
+  if (renewing) return;
   recorder.hear(message);
   game.receive(message, performance.now());
   adventuring?.receive(message);
@@ -211,7 +214,15 @@ function receive(message: ServerMessage) {
   }
 }
 /** Your look is asked for once. With ?dev the button to change it is there from the start. */
-function meetLook({ choose }: LookNews) { if (choose || (wakes && !loaded)) { picksFirst = true; if (loaded) pickLook().open(true); } else if (DEV) pickLook(); }
+function meetLook({ choose }: LookNews) { if (choose || (wakes && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook(); }
+/** How the game begins for someone without a look: Wim calls them first, on land where it lives, and then they pick one. */
+function begin() {
+  if (colors?.isOpen) return; // it began before the connection was lost
+  const calls = lanternOf(game.land.things.values()) && !(__TRY__ && !wakes);
+  waking?.stop(); // Wim may still be talking from the time before
+  waking = calls ? new Waking(game, view, () => colors?.wait()) : null;
+  pickLook().open(true, waking);
+}
 function calm() { clearTimeout(complaint); complaint = 0; }
 /** What the server said when it put another world in place of the last one, once. */
 function resetNotice() {
@@ -226,10 +237,28 @@ async function reloadIfUpdated() {
     if (build === __BUILD__ || sessionStorage.getItem('reloaded-for') === build) return;
     for (let tries = 0; tries < 5 && !(await fetchPage(build)); tries++) await new Promise(done => setTimeout(done, 1500));
     sessionStorage.setItem('reloaded-for', build);
+    leaveForUpdate();
     reloading = true;
     // Nothing is drawn while the page is out of sight.
     if (document.hidden) reloadBehindPicture(canvas, view.zoomed);
   } catch { /* offline again: the next connection will check */ }
+}
+let renewing = false;
+/** Changes to the new page as soon as it can be fetched. */
+async function renew() {
+  if (renewing) return;
+  renewing = true; calm();
+  const text = 'The game is just being updated. One moment…';
+  hud.notice(text, true); loading.say(text);
+  for (;;) {
+    try {
+      const { build } = (await (await fetch('/version.json', { cache: 'no-store' })).json()) as { build: string };
+      if (build !== __BUILD__ && await fetchPage(build)) break;
+    } catch { /* offline: try again */ }
+    await new Promise(done => setTimeout(done, 1500));
+  }
+  leaveForUpdate();
+  if (loaded && !document.hidden) reloading = true; else reloadAndReturn();
 }
 function listPeople() { hud.who([...game.people.values()].map(p => p.name)); }
 
@@ -250,11 +279,7 @@ function settle(elapsed: number) {
   loading.fill(1);
   if (smooth < 6 && drawnFor < LONGEST.smooth) return;
   after = 0;
-  if (!picksFirst) return;
-  // Wim calls whoever is new first, on land where it lives.
-  const calls = lanternOf(game.land.things.values()) && !(__TRY__ && !wakes);
-  waking = calls ? new Waking(game, view, () => colors?.wait()) : null;
-  pickLook().open(true, waking);
+  if (picksFirst) begin();
 }
 function reveal() {
   loaded = true;
@@ -263,6 +288,7 @@ function reveal() {
   liftPicture();
   const reset = resetNotice();
   if (reset) hud.notice(reset);
+  if (__TRY__ ? query.get('show') === 'updated' : wasUpdated()) showUpdate();
 }
 
 const input = new Input({
@@ -320,6 +346,8 @@ lost.tell = () => {
 };
 const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone) : null;
+/** Tells the server how smoothly the shared worlds run here. */
+const watch = alone || __TRY__ ? null : new SpeedWatch(view, game, meter, world);
 let last = performance.now();
 /** What fills the whole window while it is open. */
 const covers = ['bag', 'bench'].map(id => document.getElementById(id));
@@ -340,14 +368,12 @@ view.renderer.setAnimationLoop(() => {
   if (loaded) waking?.frame(elapsed);
   colors?.frame(elapsed);
   if (game.me) game.me.picking = colors?.isOpen ?? false;
-  if (mining) game.face = mining.facing;
   game.advance(now, elapsed, () => {
-    const move = online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.still ? input.direction(game.position) : null;
-    return adventuring ? adventuring.pace(move) : mining ? mining.steer(move) : move;
+    const move = online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.still ? adventuring?.errand.active ? adventuring.errand.step() : input.direction(game.position) : null;
+    return adventuring ? adventuring.pace(move) : move;
   });
   view.objects.preview(preview());
   adventuring?.frame(now, elapsed, online);
-  mining?.frame(now, elapsed);
   if (loaded) hover?.frame(now, elapsed);
   if (view.forest) {
     const tree = online && hud.tool === 'chop' && pointedAt ? view.forest.pick(pointedAt) : null, from = game.position;
@@ -361,4 +387,5 @@ view.renderer.setAnimationLoop(() => {
   meter.end();
   speed.frame(now);
   recorder.frame(now, elapsed, online);
+  watch?.frame(elapsed, performance.now() - now, online && loaded && !lost.shown && !view.covered && !colors?.isOpen);
 });
