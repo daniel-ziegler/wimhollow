@@ -193,8 +193,9 @@ export class Game {
     while (this.spare >= STEP_MS) {
       this.spare -= STEP_MS;
       this.before = { ...this.body };
-      const way = this.way = steer(), pull = this.pulls.shift() ?? this.swept?.(now - this.spare + STEP_MS), pulled = pull && (pull[0] || pull[1]) && !way?.dash;
-      if (way?.dash) this.stopPull();
+      const way = this.way = steer(), pull = way?.dash ? null : this.pulls.shift() ?? this.swept?.(now - this.spare + STEP_MS), pulled = pull && (pull[0] || pull[1]);
+      // A pull that belongs to the attack after it waits until the dash is over.
+      if (way?.dash === 1) this.stopPull();
       const move: Move | null = pulled ? { ...(way ?? { dx: 0, dz: 0 }), pull } : way;
       if (move) {
         this.land.stride(this.body, move, this.quick);
@@ -233,6 +234,8 @@ export class Game {
   /** The weight of a swing takes you along. Asked once for each step, with the moment at which you will be seen at its end, and says how far along x and z, or null for not at all. */
   swept: ((until: number) => readonly [number, number] | null) | null = null;
 
+  /** Sends your last steps now, because what you do next builds on them. */
+  hurry() { if (this.outbox.length) this.flush(); }
   private flush() {
     if (this.face !== null) this.told = { face: tidy(this.face), at: this.told.at };
     this.send({ t: 'walk', seq: this.seq, moves: this.outbox, ...(this.face !== null && { face: tidy(this.face) }) });

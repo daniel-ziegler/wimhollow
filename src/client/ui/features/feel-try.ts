@@ -7,7 +7,7 @@ import { LOOK, type Element } from '../../pack/look';
 import { askAbout } from '../answered';
 import { ELEMENTS } from '../../../rules/features/build';
 import type { BetweenNews } from '../../../rules/features/between';
-import { WEAPONS } from '../../../rules/features/combat';
+import { FROM_DASH, WEAPONS } from '../../../rules/features/combat';
 import { boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, PATCHES, SUNS, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
 import { IMP_KIND_IDS, IMP_KINDS } from '../../../rules/features/kinds';
 import { rankOf, TIER_IDS, TIERS, TRAIT_IDS, TRAITS, type TierId, type TraitId } from '../../../rules/features/kinds/ranks';
@@ -92,6 +92,7 @@ export function feelPage(app: App) {
   if (query.has('slow') && !froze) slowdown.now = Math.min(2, Math.max(0, Number(query.get('slow')) || 0));
   WHIP.on = query.get('whip') !== 'off';
   if (query.has('whip') && WHIP.on) WHIP.much = Math.min(2, Math.max(0, Number(query.get('whip')) || 0));
+  if (query.has('leap')) FROM_DASH.quick = Math.min(3, Math.max(1, Number(query.get('leap')) || FROM_DASH.quick));
   let walks = query.get('walk') !== 'today';
   document.body.classList.add('trying-feel');
 
@@ -251,15 +252,16 @@ export function feelPage(app: App) {
   marks.push(() => { knobs.wears([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...new Set(JOINT_IDS.map(j => feel.joints[j] ?? null))].filter(item => item !== null)); remember(); });
   /** For every weapon at once. Each hit has its own below. */
   const slow: Slider = { part: '', key: 'slow', name: 'Slowdown on hits, all weapons', min: 0, max: 2, step: 0.05, was: 1, get: () => slowdown.now, set: value => { slowdown.now = value; } };
+  const leap: Slider = { part: '', key: 'leap', name: 'Attack out of a dash, times as fast', min: 1, max: 3, step: 0.05, was: FROM_DASH.quick, get: () => FROM_DASH.quick, set: value => { FROM_DASH.quick = value; } };
   const whip: Slider = { part: '', key: 'whip', name: 'Whip of the new swings', min: 0, max: 2, step: 0.05, was: 1, get: () => WHIP.much, set: value => { WHIP.much = value; } };
   /** Everything about moving can be compared with how it was. */
   const moving = inside(
     row('Swings', pressed(button('New', () => { WHIP.on = true; mark(); }), () => WHIP.on), pressed(button('As before', () => { WHIP.on = false; mark(); }), () => !WHIP.on)).part,
     row('Walk, stop and dash', pressed(button('New', () => { walks = true; mark(); }), () => walks), pressed(button('As before', () => { walks = false; mark(); }), () => !walks)).part);
-  const copy = handOver(linkOf, () => [...inWords('', [slow, whip]), ...(WHIP.on ? [] : ['Swings: as before']), ...(walks ? [] : ['Walk, stop and dash: as before']), ...movedWords(), ...reactWords(), ...rankMoved(), ...inWords('', hitKnobs()), ...inWords('', windKnobs())]);
+  const copy = handOver(linkOf, () => [...inWords('', [slow, whip, leap]), ...(WHIP.on ? [] : ['Swings: as before']), ...(walks ? [] : ['Walk, stop and dash: as before']), ...movedWords(), ...reactWords(), ...rankMoved(), ...inWords('', hitKnobs()), ...inWords('', windKnobs())]);
   patched.append(open);
   const slows = document.createElement('div'); slows.className = 'feel-knobs';
-  slows.append(sliderLine(slow, remember), sliderLine(whip, remember));
+  slows.append(sliderLine(slow, remember), sliderLine(whip, remember), sliderLine(leap, remember));
   const back = froze === null ? null : button('Put my sliders back', () => { location.href = froze; });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...(back ? [back] : []), slows, knobs.element, copy) });
   section({ id: 'moving', name: 'Moves, new and before', side: 'right', element: moving });
