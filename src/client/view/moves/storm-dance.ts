@@ -12,26 +12,31 @@ interface Key { at: number; go: number; spin: number; rise: number; hand: readon
 
 const TURN = Math.PI * 2;
 /** When each swing begins on the one clock of the dance, in milliseconds. These are the `time`s in WEAPONS, added up. */
-export const BEGINS = [0, 320, 660, 870, 1060] as const;
+export const BEGINS = [0, 320, 660, 960, 1250] as const;
 /** When the first slice is through, and when the charge lets go. */
 const SLICED = 245;
 export const RELEASE = 125;
 /** Drawn back for the last slice: low, turned away, with the crystal high behind the shoulder. */
 export const WOUND = { yaw: -2.4, rise: 0.36, hand: [-1, 0.2], far: 1.2, body: [-1.45, 0.16, 7.6, -1.5, 0, 0, 0, 0, 0.3] } as const satisfies { yaw: number; body: Stance; rise: number; hand: readonly [number, number]; far: number };
-/** The blows land as the staff comes past the front: the slash after one whole turn, the twirl over the head after two, and half a turn later its back end. The staff is fastest there, and draws breath in between. The body doesn't turn with it, it saves that for the last slice. */
+/** The blows land as the staff comes past the front: the slash after one whole turn, the twirl over the head after two, and half a turn later its back end.
+ * Before each, the staff hangs back while the body draws away and then goes ahead of it. Then it whips all the way through in 60 milliseconds, many times as fast, and runs out behind the enemy. The body doesn't turn with it, it saves that for the last slice. */
 const DANCE: readonly Key[] = [
   { at: SLICED, go: 1.6, spin: 0, rise: -0.06, hand: [0.6, -0.2], far: 1.45, body: [0.75, 0.16, 2.6, 1, 0, 0, 0, 0] },
-  { at: 320, go: 2.9, spin: 0, rise: 0.3, hand: [0.6, 1.05], far: 2.35, body: [0.4, 0.06, 1.8, 0.4, 0, 0, 0, 0] },
-  { at: 400, go: 4.3, spin: 0, rise: 0.35, hand: [0.1, 1.15], far: 2.2, body: [-0.7, -0.08, 1, -0.7, 0, 0, 0, 0] },
-  { at: 455, go: 5.28, spin: 0, rise: 0.1, hand: [0.5, 0.6], far: 2, body: [-0.3, 0.1, 2, 0.4, 0, 0, 0, 0] },
-  { at: 510, go: TURN, spin: 0, rise: -0.12, hand: [1.05, -0.02], far: 2.15, body: [0.5, 0.28, 3.6, 1.4, 0, 0, 0, 0] },
-  { at: 580, go: TURN + 1.15, spin: 0, rise: -0.05, hand: [0.7, 0.2], far: 2.3, body: [0.85, 0.2, 3, 1.1, 0, 0, 0, 0] },
-  { at: 670, go: TURN + 2.5, spin: 0, rise: 0.12, hand: [0.45, 1.2], far: 2.7, body: [0.4, 0.02, 1, 0.3, 0, 0, 0, 0], glow: 0.05 },
-  { at: 765, go: TURN + 3.9, spin: 0, rise: 0.1, hand: [0.4, 1.35], far: 2.9, body: [-0.45, -0.1, 0, -0.5, 0, 0, 0, 0], glow: 0.15 },
-  { at: 840, go: 2 * TURN, spin: 0, rise: -0.16, hand: [0.35, 1.25], far: 2.8, body: [0.4, 0.2, 3, 1.4, 0, 0, 0, 0], glow: 0.35 },
-  { at: 935, go: 2 * TURN + 1.5, spin: 0, rise: 0.08, hand: [0.4, 1.3], far: 2.85, body: [0.45, 0, 1, 0.5, 0, 0, 0, 0], glow: 0.45 },
-  { at: 1010, go: 2.5 * TURN, spin: 0, rise: 0.22, hand: [0.1, 1.2], far: 2.6, body: [-0.5, 0.18, 3.4, -1, 0, 0, 0, 0], glow: 0.65 },
-  { at: 1095, go: 3 * TURN + WOUND.yaw - 0.12, spin: 0, rise: 0.3, hand: [-0.6, 0.75], far: 1.8, body: [-1.05, 0.12, 5.6, -1.3, 0, 0, 0, 0, 0.18], glow: 0.85 },
+  { at: 320, go: 2.5, spin: 0, rise: 0.3, hand: [0.6, 1.05], far: 2.35, body: [0.5, 0.06, 2, 0.4, 0, 0, 0, 0] },
+  { at: 400, go: 3, spin: 0, rise: 0.38, hand: [0.1, 1.15], far: 2.2, body: [-0.75, -0.12, 1, -0.8, 0, 0, 0, 0] },
+  { at: 460, go: 3.35, spin: 0, rise: 0.34, hand: [0.3, 0.95], far: 2.1, body: [0.1, 0.04, 3, 0.3, 0, 0, 0, 0] },
+  { at: 520, go: TURN, spin: 0, rise: -0.14, hand: [1.05, -0.02], far: 2.2, body: [0.7, 0.32, 4.4, 1.7, 0, 0, 0, 0] },
+  { at: 565, go: TURN + 1.25, spin: 0, rise: -0.05, hand: [0.75, 0.15], far: 2.3, body: [0.95, 0.24, 3.4, 1.2, 0, 0, 0, 0] },
+  { at: 660, go: TURN + 1.75, spin: 0, rise: 0.15, hand: [0.5, 1.1], far: 2.6, body: [0.5, 0.02, 1.4, 0.4, 0, 0, 0, 0] },
+  { at: 760, go: TURN + 2.15, spin: 0, rise: 0.3, hand: [0.4, 1.35], far: 2.85, body: [-0.8, -0.2, 0.2, -0.9, 0, 0, 0, 0], glow: 0.15 },
+  { at: 825, go: TURN + 2.55, spin: 0, rise: 0.22, hand: [0.38, 1.32], far: 2.85, body: [0.1, 0.02, 3, 0.2, 0, 0, 0, 0], glow: 0.25 },
+  { at: 885, go: 2 * TURN, spin: 0, rise: -0.3, hand: [0.35, 1.15], far: 2.85, body: [0.7, 0.34, 5, 1.9, 0, 0, 0, 0], glow: 0.4 },
+  { at: 930, go: 2 * TURN + 0.75, spin: 0, rise: 0, hand: [0.4, 1.25], far: 2.85, body: [0.8, 0.14, 3, 1, 0, 0, 0, 0], glow: 0.42 },
+  { at: 1030, go: 2 * TURN + 0.95, spin: 0, rise: 0.1, hand: [0.4, 1.35], far: 2.9, body: [0.9, -0.12, 0.6, 0.9, 0, 0, 0, 0], glow: 0.5 },
+  { at: 1090, go: 2 * TURN + 1.15, spin: 0, rise: 0.14, hand: [0.3, 1.32], far: 2.85, body: [0, 0.04, 3, 0, 0, 0, 0, 0], glow: 0.55 },
+  { at: 1150, go: 2.5 * TURN, spin: 0, rise: 0.34, hand: [0.1, 1.2], far: 2.7, body: [-0.9, 0.32, 5, -1.7, 0, 0, 0, 0], glow: 0.7 },
+  { at: 1195, go: 2.5 * TURN + 0.5, spin: 0, rise: 0.36, hand: [-0.15, 1], far: 2.4, body: [-1.1, 0.24, 5.2, -1.6, 0, 0, 0, 0, 0.1], glow: 0.75 },
+  { at: 1290, go: 3 * TURN + WOUND.yaw - 0.12, spin: 0, rise: 0.36, hand: [-0.7, 0.6], far: 1.6, body: [-1.3, 0.12, 6.4, -1.5, 0, 0, 0, 0, 0.24], glow: 0.9 },
   { at: BEGINS[4] + RELEASE, go: 3 * TURN + WOUND.yaw, spin: 0, rise: WOUND.rise, hand: WOUND.hand, far: WOUND.far, body: WOUND.body, glow: 1 },
 ];
 /** go and spin first, and then everything else. */
@@ -94,6 +99,6 @@ export function stormDance(move: number, was: Moment, before: { moves: Moves; ms
 /** Between which moments a swing leaves a trail. It runs on through the slash and the whirl, and right into the last slice. */
 export const trailOf = (move: number): { from: number; for: number } => (move ? { from: -400, for: 400 + (move < 4 ? BEGINS[move + 1]! - BEGINS[move]! : RELEASE + 280) } : { from: 115, for: BEGINS[1] - 115 });
 /** The same for the back end of the staff, which strikes only in the twirl. */
-export const backTrailOf = (move: number): { from: number; for: number } | null => (move === 3 ? { from: -20, for: 200 } : null);
+export const backTrailOf = (move: number): { from: number; for: number } | null => (move === 3 ? { from: 125, for: 130 } : null);
 /** How far they have wound up for the last slice, from 0 to 1. It grows all through the whirl, and is over when they stop on the way. */
-export const windingUp = (move: number, ms: number) => (move < 2 || ms >= (move === 4 ? RELEASE : BEGINS[move + 1]! - BEGINS[move]!) ? 0 : clamp((BEGINS[move]! + ms - 700) / (BEGINS[4] + RELEASE - 700)));
+export const windingUp = (move: number, ms: number) => (move < 2 || ms >= (move === 4 ? RELEASE : BEGINS[move + 1]! - BEGINS[move]!) ? 0 : clamp((BEGINS[move]! + ms - 890) / (BEGINS[4] + RELEASE - 890)));
