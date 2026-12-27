@@ -1,15 +1,18 @@
 // The front door. Pages and scripts are served by Cloudflare before this runs, so only /api/ requests get here.
-import { codeIsSet, codeMatches, hasPass, makePassCookie } from './door';
+import { codeIsSet, codeMatches, hasPass, makePassCookie, readsNotes } from './door';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { HOME, isWorldName } from '../rules/lands';
+import { MOST, NOTES_PATH, takesNotes } from '../rules/notes';
 import { PLAYTEST_PATH } from '../rules/playtest';
 import { SPEEDS_PATH } from '../rules/speeds';
 import { HEALTH_PATH } from './health';
 import type { WorldHost } from './host-cloudflare';
+import type { NoteHost } from './note-host';
 import { INSIDE, type PlaytestHost } from './playtest-host';
 import type { SpeedHost } from './speed-host';
 
 export { WorldHost } from './host-cloudflare';
+export { NoteHost } from './note-host';
 export { PlaytestHost } from './playtest-host';
 export { SpeedHost } from './speed-host';
 
@@ -19,6 +22,8 @@ export interface Env {
   PLAYTESTS: DurableObjectNamespace<PlaytestHost>;
   /** Everyone's frame rates, apart from every world. */
   SPEEDS: DurableObjectNamespace<SpeedHost>;
+  /** Notes that people write while they play, apart from every world. */
+  NOTES: DurableObjectNamespace<NoteHost>;
   GUESSES: RateLimit;
   /** The files of the page, and the land that the build made ahead. */
   ASSETS: Fetcher;
@@ -66,10 +71,23 @@ export default {
     // Everyone's frame rates. Reading them works by opening the address too.
     if (url.pathname === SPEEDS_PATH && request.method === 'GET') return (await inside()) ? env.SPEEDS.getByName('all').fetch(request) : answer(401, { state: 'outside' });
 
+    // Notes from inside the game. Only Claude's key reads them, because they can be about what somebody made.
+    if (url.pathname === NOTES_PATH && request.method === 'GET') {
+      if (!takesNotes(url.hostname) || !(await readsNotes(request.headers.get('Authorization')))) return answer(404, { state: 'not-found' });
+      return env.NOTES.getByName('all').fetch(request);
+    }
+
     // Everything below changes something, so it must come from our own page and not another website.
     if (request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });
 
     if (url.pathname === SPEEDS_PATH && request.method === 'POST') return (await inside()) ? env.SPEEDS.getByName('all').fetch(request) : answer(401, { state: 'outside' });
+
+    if (url.pathname === NOTES_PATH && request.method === 'POST' && takesNotes(url.hostname)) {
+      if (!(await inside())) return answer(401, { state: 'outside' });
+      if (!(await env.GUESSES.limit({ key: `note ${network(request.headers.get('CF-Connecting-IP') ?? 'local')}` })).success) return answer(429, { state: 'wait' });
+      if (Number(request.headers.get('Content-Length') ?? Infinity) > (MOST.text + MOST.about) * 4 + MOST.picture) return answer(413, { state: 'too-long' });
+      return env.NOTES.getByName('all').fetch(request);
+    }
 
     if (url.pathname === '/api/enter' && request.method === 'POST') {
       const { success } = await env.GUESSES.limit({ key: network(request.headers.get('CF-Connecting-IP') ?? 'local') });

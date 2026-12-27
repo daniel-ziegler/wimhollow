@@ -22,6 +22,7 @@ import { lanternOf } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { Lab } from './ui/lab';
+import { Notes, type Around } from './ui/notes';
 import { device, SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
@@ -65,6 +66,9 @@ if (phase) keepTime(middleOf(phase)); else if (time && Number.isFinite(Number(ti
 if (__TRY__ && Number(query.get('from'))) startTime(Number(query.get('from')) * 1000);
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
+/** N writes a note to Claude. It is here before anything else hears a key. What it may look at comes once the world is there. */
+let noted: Around | null = null;
+const notes = new Notes(() => noted);
 // Inside another page, such as an artifact, keys only arrive while this one has the focus. The puzzles and the wand stop the presses that would
 // bring it back by themselves, so every press asks for it. First of all listeners, before any of those stops the press.
 window.addEventListener('pointerdown', () => window.focus(), true);
@@ -145,13 +149,13 @@ const recorder = new Recorder({
   game, alone, world, zoomed: () => view.zoomed, say: text => hud.notice(text),
   pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null),
   ground: (x, y) => view.ground(x, y),
-  using: () => {
-    const target = adventuring?.using;
-    if (!target) return null;
-    const { word, name } = 'word' in target ? target : useOf(target);
-    return `${word}: ${name}`;
-  },
+  using: () => usingNow(),
 });
+const usingNow = () => { const target = adventuring?.using; if (!target) return null; const { word, name } = 'word' in target ? target : useOf(target); return `${word}: ${name}`; };
+if (adventuring) {
+  noted = { game, view, world, alone, using: usingNow, say: text => hud.notice(text), pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null), ready: () => loaded && !lost.shown && !colors?.isOpen && game.me !== undefined };
+  notes.offer();
+}
 /** Everything that goes to the rules passes the recorder. */
 const heard = (to: { send(message: ClientMessage): boolean }) => ({ send(message: ClientMessage) { recorder.say(message); return to.send(message); } });
 
@@ -420,9 +424,10 @@ function picture() {
   }
   // A picture for a reload needs the world, even then.
   const over = covers.some(c => c && !c.hidden);
-  view.covered = !reloading && over && (!windowed() || document.body.classList.contains('dragging') || now - behind < BEHIND_MS);
+  view.covered = !reloading && !notes.wants && over && (!windowed() || document.body.classList.contains('dragging') || now - behind < BEHIND_MS);
   if (!view.covered) behind = now;
   view.draw(online || game.me ? game : null, now, elapsed, speedTest?.frame(now, online && loaded) ?? lab?.frame(now, elapsed));
+  notes.take(canvas);
   if (!loaded && online) settle(elapsed);
   if (reloading) { reloading = false; reloadBehindPicture(canvas, view.zoomed); }
   meter.end();

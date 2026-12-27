@@ -57,10 +57,16 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
   expect((await enter(CODE, 'https://elsewhere.example')).status).toBe(403);
   expect(await refusedWith(connect(''))).toBe(401);
 
+  // Notes: nobody writes one without the code, and not even the code reads them.
+  const note = (cookie = '') => fetch(`${SITE}/api/notes`, { method: 'POST', headers: { Origin: SITE, Cookie: cookie }, body: JSON.stringify({ name: 'Ada', text: 'It stuttered', about: {}, picture: '' }) });
+  expect((await note()).status).toBe(401);
   const entered = await enter(CODE);
   expect(entered.status).toBe(200);
   const cookie = entered.headers.get('Set-Cookie')!.split(';')[0]!;
   expect(entered.headers.get('Set-Cookie')).toMatch(/HttpOnly; SameSite=Strict/);
+  expect(await (await note(cookie)).json()).toEqual({ id: 1 });
+  expect((await fetch(`${SITE}/api/notes`, { headers: { Cookie: cookie } })).status).toBe(404);
+  expect((await fetch(`${SITE}/api/notes`, { headers: { Cookie: cookie, Authorization: `Bearer ${'0'.repeat(64)}` } })).status).toBe(404);
   expect(await refusedWith(connect(cookie, 'https://elsewhere.example'))).toBe(403);
 
   const [ada, ben] = [await join('Ada', cookie), await join('Ben', cookie)];
