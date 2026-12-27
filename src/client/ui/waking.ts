@@ -91,6 +91,7 @@ export class Waking {
   leave() {
     if (this.part === 'wakes') return;
     this.part = 'wakes'; this.passed = 0; this.box.classList.add('called');
+    this.dream = 0; // scripts that take pictures press Continue while Wim still calls
     this.lines = lanternOf(this.game.land.things.values())?.state.lit ? WAKES_LIT : WAKES; this.line = -1; this.say('');
   }
   /** Takes it all away at once. */
