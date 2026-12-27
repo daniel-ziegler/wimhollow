@@ -34,7 +34,7 @@ type Held = { what: 'piece'; item: ItemId; from: number; over: boolean } | { wha
 interface Try { board: Board; /** The squares it would cover. */ cells: Cell[]; ok: boolean; placed: Placed | null }
 
 /** The page itself, for the bag. Null where there is no gear. */
-export interface BoardPage { readonly element: HTMLElement; /** Pockets that wait for a place. */ waiting(): number; show(open: boolean): void; /** You just got your needle: the first time you see the board, it is sewn on. */ begin(): void; key(code: string, again?: boolean): boolean; /** Called when that number changes. */ heard: () => void }
+export interface BoardPage { readonly element: HTMLElement; /** Pockets that wait for a place. */ waiting(): number; show(open: boolean): void; /** You just got your needle: the first time you see the board, it is sewn on. */ begin(): void; key(code: string, again?: boolean): boolean; /** Takes a patch that is being dragged out of the bag, if it can still go on. */ lift(item: ItemId, e: PointerEvent): boolean; /** Called when that number changes. */ heard: () => void }
 let page: BoardPage | null = null;
 export const boardPage = () => page;
 
@@ -532,6 +532,12 @@ export const patchwork: StartScreen = app => {
     element, waiting, heard: () => {},
     show(value) { open = value; if (!open) { stop(); take(null); } draw(); if (open && begins) { begins = false; sewOn(field); } },
     begin() { begins = true; },
+    lift(item, e) {
+      if (!open || fights || drag || !spare().some(s => s.item === item)) return false;
+      touch = e.pointerType !== 'mouse'; grabbed = 0;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moving: false, click: { what: 'piece', item, from: -1, over: overs.has(item) }, again: false };
+      return true;
+    },
     key(code, repeated = false) {
       if (!open) return false;
       if (code === 'KeyR') { const on = repeated ? null : toTurn(); if (on) rotate(on.h, on.pivot); return true; }

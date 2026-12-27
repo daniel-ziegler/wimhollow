@@ -1,12 +1,13 @@
 // To try the patchwork (SHOW=between), only in a page made for that: every patch in the bag, ready boards, levels, and whom to fight.
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';
-import { cellsOf, coveredBy, fits, isPatch, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, PIECES, pieceOf, type Board, type Placed } from '../patchwork';
+import { fits, isPatch, MOST_POCKETS, NEW_BOARD, PIECES, type Board } from '../patchwork';
 import { WITH_NEEDLE } from '../teaches';
 import { far } from '../numbers';
 import type { Player } from '../world';
 import { readyAgain } from './abilities';
 import { bag } from './bag';
+import { boardWith, type Row } from './build';
 import { calmDown, shieldNews } from './between';
 import { backAt } from './bosses/boss';
 import { heal as giveHealth, healthOf, impsIn, isDown } from './combat';
@@ -16,7 +17,6 @@ import { boardOf, freely, lay, liftPockets } from './patchwork';
 import { cleanSooner } from './shield';
 
 const PATCHES = (Object.keys(PIECES) as ItemId[]).filter(isPatch);
-type Piece = readonly [item: ItemId, x: number, y: number, turn: number];
 const LAID = {
   bugs: [['thorn_sword', 3, 5, 1], ['acorn_shield', 4, 3, 2], ['leather_boots', 0, 2, 3], ['lightning_pendant', 2, 3, 1], ['beehive', 2, 4, 0], ['firefly', 3, 3, 2], ['firefly', 5, 4, 1], ['queen_bee', 1, 3, 0], ['queen_bee', 4, 4, 3], ['ladybird', 3, 6, 3], ['quilted_heart', 2, 0, 0]],
   coal: [['thorn_sword', 0, 3, 3], ['acorn_shield', 2, 6, 2], ['leather_boots', 0, 5, 0], ['lightning_pendant', 3, 3, 2], ['hot_coal', 1, 1, 2], ['twin_cherry', 3, 4, 3], ['bramble_thorn', 4, 3, 2], ['quick_feather', 1, 4, 3], ['quilted_heart', 2, 4, 3], ['firefly', 0, 4, 3]],
@@ -25,19 +25,13 @@ const LAID = {
   behind: [['thorn_sword', 2, 1, 0], ['acorn_shield', 5, 1, 0], ['leather_boots', 4, 2, 1], ['lightning_pendant', 5, 3, 0], ['bramble_thorn', 1, 2, 0], ['bramble_thorn', 1, 1, 0], ['quick_feather', 5, 4, 3], ['twin_cherry', 3, 1, 2], ['ladybird', 5, 2, 1], ['quick_feather', 3, 2, 2], ['firefly', 3, 3, 2], ['root_knot', 1, 3, 0]],
   /** As in the game: what you wear, and the first two pockets. */
   own: [],
-} as const satisfies Record<string, readonly Piece[]>;
+} as const satisfies Record<string, readonly Row[]>;
 export type WayName = keyof typeof LAID;
 export const isWay = (value: unknown): value is WayName => typeof value === 'string' && Object.hasOwn(LAID, value);
 /** The level that people have when they get their needle, more or less. */
 export const BEGINS_AT = 4;
-/** One of them as a board with pockets under its patches and no more. The others wait to be placed, as after a new level. */
-export function boardOfWay(way: WayName): Board {
-  const pieces = (LAID[way] as readonly Piece[]).map(([item, x, y, turn]): Placed => ({ item, x, y, turn })), under = pieces.filter(p => !pieceOf(p.item)!.free).flatMap(cellsOf), keys = new Set(under.map(c => keyOf(...c)));
-  let patch = NEW_BOARD.patch;
-  for (const [x, y] of under) for (const turn of [0, 1]) if (coveredBy(PATCH, { x, y, turn }).every(c => keys.has(keyOf(...c)))) patch = { x, y, turn };
-  const first = new Set(coveredBy(PATCH, patch).map(c => keyOf(...c))), board: Board = { patch, spaces: under.filter(c => !first.has(keyOf(...c))), pieces };
-  return board;
-}
+/** One of them as a board. Pockets beyond those under its patches wait to be placed, as after a new level. */
+export const boardOfWay = (way: WayName): Board => boardWith(LAID[way]);
 /** Whether every piece of a board has its place, for the test. */
 export const liesWell = (board: Board): boolean => board.pieces.every(p => fits({ ...board, pieces: board.pieces.filter(o => o !== p) }, p));
 
@@ -63,7 +57,7 @@ export function layWay(adventure: Adventure, player: Player, way: WayName) {
   lay(adventure, player, boardOfWay(way));
 }
 /** What you wear at first, where the game puts it by itself. */
-const STARTS: readonly Piece[] = [['thorn_sword', 2, 1, 0], ['acorn_shield', 3, 1, 0], ['lightning_pendant', 1, 2, 0], ['leather_boots', 5, 2, 0]];
+const STARTS: readonly Row[] = [['thorn_sword', 2, 1, 0], ['acorn_shield', 3, 1, 0], ['lightning_pendant', 1, 2, 0], ['leather_boots', 5, 2, 0]];
 /** As many pockets as someone of this level has. New ones wait to be placed. */
 export function beLevel(adventure: Adventure, player: Player, level: number) {
   if (!Number.isInteger(level) || level < 1 || level >= MOST_POCKETS) return;

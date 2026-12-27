@@ -79,7 +79,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   raindrop: { cells: one, arrows: [[0, R]], copies: true },
   twine: { cells: two, arrows: [[1, R]], passes: {} },
 
-  bramble_thorn: between(one, { push: { stronger: 0.4 } }),
+  bramble_thorn: between(one, { push: { stronger: 0.35 } }),
   quick_feather: between(one, { pull: { quicker: 0.35 }, free: { quicker: 0.12 } }),
   puffcap: charm(two, [[0, D], [1, R]], () => ({ bigger: 0.3 })),
   twin_cherry: between(two, { pull: { twice: true }, free: null }),

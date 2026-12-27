@@ -1,18 +1,17 @@
-// The draft in rules/features/between.ts: patches that trigger each other in a circle must never go on by themselves.
-import { afterAll, expect, it } from 'vitest';
+// The patchwork (rules/patchwork.ts, features/between.ts): patches that set each other off in a circle must never go on by themselves, and boards from before a change of the rules lose nothing.
+import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { boardOfWay, liesWell, MOMENT, prepareBetween, RULES, setRules } from '../src/rules/features/between';
+import { MOMENT } from '../src/rules/features/between';
+import { boardOfWay, liesWell, prepareBetween } from '../src/rules/features/between-try';
 import { ABILITIES } from '../src/rules/features/abilities';
 import { buildOf, USED } from '../src/rules/features/build';
 import { spawnFoe } from '../src/rules/features/combat';
 import { lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId, WearSlot } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
-import { work, wornIn } from '../src/rules/patchwork';
+import { pack, settle, unpack, work, wornIn, wornOn } from '../src/rules/patchwork';
 import { World } from '../src/rules/world';
-
-afterAll(() => { setRules({ ...RULES, between: false }); });
 
 type Row = readonly [item: ItemId, x: number, y: number, turn: number];
 /** Sword, boots and pendant, each of which triggers the next one. */
@@ -69,9 +68,8 @@ it('patches in a circle stop after one step, and keep to their limit', () => {
 const boardWith = (rows: readonly Row[]) => ({ patch: { x: 0, y: 6, turn: 0 }, spaces: [], pieces: rows.map(([item, x, y, turn]) => ({ item, x, y, turn })) });
 
 it('what stops patches goes by where they lie, never round in circles', () => {
-  setRules({ ...RULES, between: true });
   // The Coal stops the Thorn beside it, so that one can't stop the Coal, nor the Firefly.
-  const { off, cores } = work(boardWith([['thorn_sword', 0, 0, 0], ['waking_coal', 1, 1, 0], ['bramble_thorn', 1, 3, 0], ['firefly', 5, 5, 0]]));
+  const { off, cores } = work(boardWith([['thorn_sword', 0, 0, 0], ['hot_coal', 1, 1, 0], ['bramble_thorn', 1, 3, 0], ['firefly', 5, 5, 0]]));
   expect([...off]).toEqual([[2, 1]]);
   expect(cores.weapon!.stronger).toBe(1.3);
   // Two Thorns whose sharp sides face each other both keep working.
@@ -80,10 +78,35 @@ it('what stops patches goes by where they lie, never round in circles', () => {
 
 it('every ready board has room for its pieces, and all of its patches work', () => {
   for (const way of ['bugs', 'coal', 'blocks', 'dodges', 'behind'] as const) {
-    setRules({ ...RULES, between: true });
-    const board = boardOfWay(way), { off, arrows, areas } = work(board);
+      const board = boardOfWay(way), { off, arrows, areas } = work(board);
     expect(liesWell(board), way).toBe(true);
     expect(off.size, way).toBe(0);
     board.pieces.forEach((p, id) => { if (!wornIn(p.item)) expect(arrows.some(a => a.from === id && a.state === 'on' && !a.back) || areas.some(a => a.from === id), `${way}: ${p.item}`).toBe(true); });
   }
+});
+
+it('the Twine, Forked Twig and Raindrop pass on patches that lie between two pieces', () => {
+  // Boots, a Queen Bee, a Twine, and the pendant at its end.
+  const twine = work(boardWith([['leather_boots', 0, 0, 0], ['lightning_pendant', 5, 0, 0], ['queen_bee', 2, 0, 0], ['twine', 3, 0, 0]]));
+  expect(twine.moments.map(m => `${m.back}>${m.front}`)).toEqual(['boots>pendant']);
+  // The Twig's two arms help two pieces, and the piece behind the Feather pays once.
+  const twig = work(boardWith([['acorn_shield', 3, 0, 1], ['quick_feather', 3, 2, 1], ['forked_twig', 2, 3, 2], ['leather_boots', 5, 4, 1], ['thorn_sword', 1, 4, 0]]));
+  expect(twig.cores.weapon!.quicker).toBe(1.35); expect(twig.cores.boots!.quicker).toBe(1.35);
+  expect(twig.cores.offhand!.quicker).toBe(0.667);
+  // The Raindrop repeats the Feather for the piece in front of it, and the piece behind the Feather pays again.
+  const drop = work(boardWith([['acorn_shield', 0, 0, 0], ['quick_feather', 2, 0, 0], ['raindrop', 3, 0, 0], ['thorn_sword', 4, 0, 0]]));
+  expect(drop.cores.weapon!.quicker).toBe(1.35);
+});
+
+it('a board from before the new rules keeps its gear, and what no longer fits is back in the bag', () => {
+  // As it was saved when the Twin Cherry took three squares and the Queen Bee two.
+  const old = { patch: [3, 2, 0], spaces: [[3, 3], [4, 3], [4, 4], [2, 4], [1, 5], [2, 5]], pieces: [['thorn_sword', 2, 1, 0], ['acorn_shield', 3, 1, 0], ['leather_boots', 5, 2, 0], ['lightning_pendant', 1, 2, 0], ['twin_cherry', 3, 3, 0], ['queen_bee', 1, 5, 0], ['cloth_heart', 4, 2, 0], ['bramble_thorn', 3, 2, 2]] };
+  const bag = { thorn_sword: 1, acorn_shield: 1, leather_boots: 1, lightning_pendant: 1, twin_cherry: 1, queen_bee: 1, cloth_heart: 1, bramble_thorn: 1 }, had = { ...bag }, board = unpack(old)!, now = settle(board, bag, wornOn(board), 8);
+  expect(bag).toEqual(had);
+  expect(now.pieces.filter(p => wornIn(p.item)).length).toBe(4);
+  expect(now.spaces.length).toBe(6);
+  expect(liesWell(now)).toBe(true);
+  // Nothing moves any more after that, or it would be saved over and over.
+  expect(pack(settle(now, bag, wornOn(now), 8))).toEqual(pack(now));
+  expect(() => work(now)).not.toThrow();
 });

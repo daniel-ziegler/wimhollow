@@ -1,4 +1,4 @@
-// How the three drafts of a damage off-hand look: pins that stick in enemies and fly back, a leap past somebody, and a vine that pulls. See rules/features/offhand-ideas.ts.
+// How the three off-hands for damage look: pins that stick in enemies and fly back, a leap past somebody, and a vine that pulls. See rules/features/offhand-ideas.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { kindOf } from '../../../rules/features/kinds';

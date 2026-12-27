@@ -8,7 +8,7 @@ import { spotFor, type Spot } from '../spots';
 import { thingInfo } from '../things';
 import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
-import { hasPlaced } from './bag';
+import { hasPlaced, justMade } from './bag';
 import { CAIRNS_REACH } from './cairns';
 import type { Feature } from './feature';
 import { madeFirst } from './levels';
@@ -68,6 +68,7 @@ function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: nu
   if (!hand && !atWorkbench(adventure, player)) { adventure.say(player, 'Walk back to a workbench to craft.'); return false; }
   if (count > enoughFor(adventure.bag(player), recipe) || !adventure.take(player, needsFor(recipe, count))) return false;
   adventure.give(player, { [RECIPES[recipe].makes]: count });
+  if (adventure.bag(player)[RECIPES[recipe].makes]) justMade(adventure, player, RECIPES[recipe].makes);
   madeFirst(adventure, player, recipe);
   if (hand) {
     // Theirs is made, so the first puzzle doesn't bring another.

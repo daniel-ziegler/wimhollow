@@ -43,9 +43,8 @@ const BOSS_NEAR = 16;
 const HAND = { clear: 0.13, turned: 1.4, lasts: 1200, wide: 1.2, near: 1.7, on: 0.5 } as const;
 /** While you attack, you turn to whoever you fight all the time: also as you draw back, between two swings, and so long after a press, in milliseconds. */
 const TURNS = 450;
-/** How you turn to them, to be compared on the page for trying weapons. swing: it takes as long as the weapon is drawn back, so that you face them as the blow lands. soft: always slowly. magnet: sooner, and you step further toward them. before: at once, as it was at first.
- * from and to: how soon you are there, in 1/seconds. The higher, the sooner. steps: how much further the steps toward them go. */
-export const TURNING = { swing: { from: 8.5, to: 19, steps: 1 }, soft: { from: 7, to: 9, steps: 1 }, magnet: { from: 13, to: 24, steps: 1.8 }, before: { from: 90, to: 90, steps: 1 } } as const;
+/** How soon you face them, in 1/seconds: the higher, the sooner. It takes as long as the weapon is drawn back, so that you face them as the blow lands. Never slower than from, nor faster than to. */
+export const TURNING = { from: 8.5, to: 19 } as const;
 /** An attack stops this far from an enemy's edge, in tiles. */
 const APART = 0.55, /** Those that step forward end up this close. */ STEPS = 1.4;
 /** The pull is over this many milliseconds before a slow blow lands, so that the server has heard of it by then. */
@@ -117,7 +116,7 @@ export class Fight {
   /** What everyone has in their off-hand, and whose shield is up. guard's drawing keeps these up to date. */
   offhand: ReadonlyMap<number, ItemId> = new Map();
   raised: ReadonlySet<number> = new Set();
-  /** Only while the draft in rules/features/between.ts is tried: when your shield can stop a whole blow again. */
+  /** When your shield can stop a whole blow again. */
   shieldAgain: { until: number; every: number } | null = null;
   /** Your own shield as you last pressed it, and until when that counts. */
   private pressed = { up: false, until: -1e9 };
@@ -157,7 +156,6 @@ export class Fight {
 
   /** How much of its usual pull each weapon has, and from how far. Sliders in dev mode change it, for this browser only. */
   readonly pull = { fists: 1, thorn_sword: 1, from: 1 };
-  turning: keyof typeof TURNING = 'swing';
   /** Who holds the Storm Staff to charge it, and since when, by this browser's clock. */
   readonly charging = new Map<number, number>();
   /** Set by ui/features/abilities.ts, for as long as the button of the off-hand is held too. dropCharge: a new press of the other button ends the charging.
@@ -567,7 +565,7 @@ export class Fight {
     // The server gives back only so much each second, and refuses a pull that is longer than what is left.
     const left = Math.min(PULL.most, this.spring.left + (now - this.spring.at) / 1000 * PULL.back), most = Math.max(0, left - 0.4);
     // Out of reach, it takes you as far as it needs to hit them.
-    const far = Math.min(most, Math.max(Math.min(pull * this.pull[this.weapon === 'fists' ? 'fists' : 'thorn_sword'], edge - apart), Math.min(LEAP, (own.leaps ?? LEAPS) * TURNING[this.turning].steps, edge - (own.moves[move]!.reach ?? own.reach) * 0.85)));
+    const far = Math.min(most, Math.max(Math.min(pull * this.pull[this.weapon === 'fists' ? 'fists' : 'thorn_sword'], edge - apart), Math.min(LEAP, own.leaps ?? LEAPS, edge - (own.moves[move]!.reach ?? own.reach) * 0.85)));
     const { way } = this.game, to = foe ? Math.atan2(foe.x - position.x, foe.z - position.z) : dir, goes = foe ? far : steps ? Math.min(most, pull) : 0, leaving = way && way.dx * Math.sin(to) + way.dz * Math.cos(to) < -0.5 * Math.hypot(way.dx, way.dz);
     const pulled = !leaving && goes > 0.03 ? this.game.pullTo(to, goes, contact / quick - EARLIER) : (this.game.stopPull(), undefined);
     this.spring = { left: left - (pulled ? Math.hypot(...pulled) : 0), at: now };

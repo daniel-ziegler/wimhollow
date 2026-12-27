@@ -8,6 +8,7 @@ import { clearingOf, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } f
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
 import { tryBoard } from '../rules/features/board-try';
+import { tryItems } from '../rules/features/items-try';
 import { tryFarm } from '../rules/features/farm-try';
 import { bringHog } from '../rules/features/hogs';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
@@ -97,6 +98,7 @@ export class Alone {
       this.adventure.add('workbench', x - 1.5, z - 3);
     }
     if (this.adventure && __TRY__.includes('show=board')) tryBoard(this.adventure, this.you);
+    if (this.adventure && __TRY__.includes('show=items')) tryItems(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=farm')) tryFarm(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=sparkles')) {
       giveGoals(this.adventure, this.you);
