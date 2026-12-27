@@ -38,7 +38,7 @@ function wearing(item: ItemId, pendant: ItemId | null) {
 const attached = (item: ItemId, { stronger = 1.2, twice = false, element = null }: Partial<SlotBuild>): SlotBuild => ({ item, element, stronger, twice, quicker: 1, bigger: 1, grudge: 1, mends: false });
 
 describe('the numbers shown for a main hand', () => {
-  for (const [item, pendant, twice] of [['thorn_sword', null, false], ['thorn_sword', 'fire_pendant', true], ['harvest_sickle', 'life_pendant', true], ['acorn_maul', 'lightning_pendant', true]] as const) {
+  for (const [item, pendant, twice] of [['thorn_sword', null, false], ['thorn_sword', 'fire_pendant', true], ['harvest_sickle', 'life_pendant', true], ['acorn_maul', 'lightning_pendant', true], ['ramhorn_bow', null, false], ['ramhorn_bow', 'fire_pendant', false]] as const) {
     it(`${item} with ${pendant ?? 'no pendant'}${twice ? ' and a Twin Cherry' : ''}`, () => {
       const { m, ada } = wearing(item, pendant), piece = attached(item, { element: pendant ? ELEMENTS[pendant]! : null, twice });
       Object.assign(buildOf(m.adventure, ada).slots.weapon!, piece);
