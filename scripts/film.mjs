@@ -90,6 +90,8 @@ async function main() {
   if (steps) await (await import(pathToFileURL(resolve(steps)).href)).default({ ...it, out });
   else {
     await it.tick(300);
+    await it.page.evaluate(() => [...document.querySelectorAll('.moves-try button')].find(b => b.textContent === 'Sword').click());
+    await it.tick(100);
     const box = { w: 150, h: 150 }, spots = [];
     for (const name of names) { const at = await it.named(name); if (at) spots.push({ title: name, box: { x: at.x - box.w / 2, y: at.y - 25, ...box } }); else console.log(`Nobody called ${name}`); }
     for (const which of swing ? [swing] : [1, 2, 3]) {
