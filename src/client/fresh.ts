@@ -16,6 +16,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'greatsword', name: 'Silver Greatsword side slashes', line: 'Keep attacking. The first two hits sweep low through the enemy and curl up at the end.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },
   { id: 'patch-list', name: 'Patchwork list', line: 'Patches in use stay in the list, gray, with how many are free. In a small window, the bag, patchwork, recipes and workbench now use all the room.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle,answer.firefly', fight: 'still', sews: true },
   { id: 'pull', name: 'Swings pull you along', line: 'Attack with no dash before the swing: the weapon pulls you as it comes around. Then try the other weapons.', feel: 'frostfang,-,-,leather_boots', fight: 'imps' },
   { id: 'spear', name: 'Spear dash of light', line: 'PRESS and hold, then let go: you shoot forward as a streak of light. Let go early for a shorter dash.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
@@ -27,7 +28,6 @@ export const FRESH: readonly Fresh[] = [
   { id: 'lightning', name: 'Lightning jumps', line: 'Hit one enemy. The lightning jumps on to the others.', feel: 'moonsliver,-,lightning_pendant,leather_boots', fight: 'apart' },
   { id: 'storm', name: 'Storm Staff overhead spin', line: 'Hold left click: a slice, a slash forward, an overhead spin that hits twice, and that runs into the big last hit.', feel: 'storm_staff,-,-,leather_boots', fight: 'imps' },
   { id: 'bloom', name: 'Bloom Staff beam', line: 'Point at a friend and press once to heal. Press again to stop.', feel: 'bloom_staff,-,-,leather_boots', fight: 'still', ally: 'hurt' },
-  { id: 'greatsword', name: 'Silver Greatsword smash', line: 'Keep attacking for the whole combo. The smash is now the last hit.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },
   { id: 'wand', name: 'Silver Wand', line: 'Hold left click for both waves. They hurt enemies and heal friends.', feel: 'cloud_staff,silver_knives,-,leather_boots', fight: 'imps', ally: 'hurt' },
   { id: 'numbers', name: 'Damage numbers', line: 'Orange for fire, blue for lightning, green for life. Change the pendant to see each.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots', fight: 'still' },
   { id: 'knives', name: 'Throwing knives', line: 'PRESS to throw a knife. It sticks in the enemy, and comes back after 8 seconds or when the enemy dies.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'imps' },
