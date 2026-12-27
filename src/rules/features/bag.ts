@@ -1,6 +1,6 @@
 // The nine items in each person's bar, and the recipes they gather for. What is in the bag itself is in adventure.ts.
 import type { Adventure } from '../adventure';
-import { RECIPES, holds, isItemId, isLoose, isRecipeId, itemInfo, listItems, RECIPE_IDS, roomFor, stackOf, toolSlotOf, type ItemId, type Items, type RecipeId } from '../items';
+import { RECIPES, holds, isItemId, isLoose, isRecipeId, wearOf, listItems, RECIPE_IDS, roomFor, stackOf, toolSlotOf, type ItemId, type Items, type RecipeId } from '../items';
 import { isPatch } from '../patchwork';
 import { EMPTY_BAR, inSlotOf, NO_SLOTS, place, rearrange, settle, SLOTS, tidy, without, type Slots } from '../slots';
 import { KNOWN } from '../teaches';
@@ -62,7 +62,7 @@ export function hasTaken(adventure: Adventure, player: Player) {
   if (!kept.taken) write(adventure, player, { ...kept, taken: true });
 }
 /** Whether an item has a slot of its own: what people wear, see gear.ts, and with gear their tools. */
-const hasPlace = (gear: boolean, item: ItemId) => !!itemInfo(item).wear || (gear && !!toolSlotOf(item));
+const hasPlace = (gear: boolean, item: ItemId) => !!wearOf(item) || (gear && !!toolSlotOf(item));
 /** Whether an item goes into the bar by itself. Patches are only for the patchwork, and nobody takes the Deeper Backpack in hand. */
 const fills = (gear: boolean) => (item: ItemId) => !hasPlace(gear, item) && !isPatch(item) && item !== 'deeper_backpack';
 /** The slots of someone's bar once their bag went from `before` to this. */

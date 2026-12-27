@@ -1,5 +1,6 @@
 // What people can carry, and what they can craft from it. What only worlds with gear have is in gear-items.ts.
 import { GEAR_ITEMS, GEAR_RECIPES } from './gear-items';
+import { SPIRIT, type Energy } from './spirit';
 
 /** The bag's pages, in order. */
 export const GROUPS = { plants: 'Plants', gems: 'Gems', weapons: 'Equipment', materials: 'Materials', tools: 'Tools' } as const;
@@ -9,17 +10,25 @@ export const WEAR = { weapon: 'Main hand', offhand: 'Off-hand', boots: 'Boots', 
 export type WearSlot = keyof typeof WEAR;
 export const WEAR_SLOTS = Object.keys(WEAR) as WearSlot[];
 export const isWearSlot = (value: unknown): value is WearSlot => WEAR_SLOTS.some(slot => slot === value);
-/** The slots of a world. Only worlds with gear have an off-hand. */
-export const slotsOf = (gear: boolean) => WEAR_SLOTS.filter(slot => gear || slot !== 'offhand');
+/** The slots of a world. Only worlds with gear have an off-hand, and not with the newer kind of gear (spirit.ts). */
+export const slotsOf = (gear: boolean) => WEAR_SLOTS.filter(slot => (gear && !SPIRIT.on) || slot !== 'offhand');
+/** Which slot an item goes in, if any. With the newer kind of gear a shield is a main hand, a pendant has to hold energy, and other off-hands go nowhere. */
+export function wearOf(item: ItemId): WearSlot | undefined {
+  const { wear, shield, energy } = itemInfo(item);
+  return !SPIRIT.on ? wear : wear === 'offhand' ? shield && 'weapon' : wear === 'pendant' ? energy && wear : wear;
+}
+/** The energy that a pendant holds. */
+export const energyIn = (item: ItemId | null): Energy | null => (item && itemInfo(item).energy) ?? null;
 export type Worn = Readonly<Record<WearSlot, ItemId | null>>;
 export const NOTHING_WORN: Worn = { weapon: null, offhand: null, boots: null, pendant: null };
 /** What the ability of a slot belongs to. For a weapon that takes both hands, the off-hand's button is its own. */
 export const heldIn = (worn: Worn, slot: WearSlot): ItemId | null => worn[slot] ?? (slot === 'offhand' && takesBoth(worn.weapon) ? worn.weapon : null);
-export const takesBoth = (item: ItemId | null): boolean => item !== null && itemInfo(item).both === true;
+/** With the newer kind of gear every main hand does, because its right click is its own. */
+export const takesBoth = (item: ItemId | null): boolean => item !== null && (itemInfo(item).both === true || (SPIRIT.on && wearOf(item) === 'weapon'));
 export const isBow = (item: ItemId | null): boolean => item !== null && itemInfo(item).bow === true;
 export const isQuiver = (item: ItemId | null): boolean => item !== null && itemInfo(item).arrows === true;
 /** Whether they hold a bow without a quiver, so that it doesn't shoot. Tobias asked for that. */
-export const lacksQuiver = ({ weapon, offhand }: Worn): boolean => isBow(weapon) && !isQuiver(offhand);
+export const lacksQuiver = ({ weapon, offhand }: Worn): boolean => !SPIRIT.on && isBow(weapon) && !isQuiver(offhand);
 /** How often someone can dash. recharge: milliseconds until a dash is back. pace: 1.05 is walking 5% faster. */
 export interface Dashing { charges: number; recharge: number; pace?: number }
 export interface ItemInfo {
@@ -36,6 +45,10 @@ export interface ItemInfo {
   bow?: true;
   /** For an off-hand that a bow takes its arrows from. It has no ability of its own. */
   arrows?: true;
+  /** For a shield, which one hand holds up. */
+  shield?: true;
+  /** For a pendant: the kind of spirit energy it holds. */
+  energy?: Energy;
   /** For boots: the dash they give. */
   dash?: Dashing;
   /** Everyone has their own, so nobody can put it down. */

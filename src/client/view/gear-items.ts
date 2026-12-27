@@ -10,7 +10,7 @@ import { tableShape } from './features/slicing';
 import { DISH_SHAPES, fineSalad } from './dishes';
 import * as materials from './gear/materials';
 import { amberPick, dawnsilver, silverPick, stonePick } from './gear/picks';
-import { acornMaul, acornShield, bloomStaff, cloverBoots, harvestSickle, lifePendant, lightningPendant, woodenQuiver, willowBow } from './gear/worn';
+import { acornMaul, acornShield, bloomStaff, bluePendant, cloverBoots, harvestSickle, lifePendant, lightningPendant, woodenQuiver, willowBow, yellowPendant } from './gear/worn';
 import { canoe } from './canoe';
 import { deeperBackpack, homewardButton } from './luggage';
 import { gardenPlot, pail, planter } from './planter';
@@ -26,6 +26,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   bloom_staff: bloomStaff, harvest_sickle: harvestSickle, acorn_maul: acornMaul,
   acorn_shield: acornShield, silver_knives: silverKnives, willow_bow: () => willowBow(), wooden_quiver: woodenQuiver,
   clover_boots: cloverBoots, lightning_pendant: lightningPendant, life_pendant: lifePendant,
+  yellow_pendant: yellowPendant, blue_pendant: bluePendant,
   fire_patch: () => more.elementPatch('fire'), lightning_patch: () => more.elementPatch('lightning'), life_patch: () => more.elementPatch('life'),
   buckle: charms.buckle, forked_twig: charms.forkedTwig, root_knot: charms.rootKnot, raindrop: charms.raindrop, twine: charms.twine,
   bramble_thorn: charms.brambleThorn, quick_feather: charms.quickFeather, puffcap: charms.puffcap, twin_cherry: charms.twinCherry, grumpy_stone: charms.grumpyStone, magpie_nest: charms.magpieNest,
