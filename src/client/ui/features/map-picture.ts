@@ -8,8 +8,8 @@ import { MOUNTAIN_PATH } from '../../../rules/mountain-path';
 import { waterIn } from '../../view/mountain/areas';
 import { highIn, snowIn } from '../../view/mountain/ground';
 
-/** Points for each tile. */
-export const FINE = 3;
+/** Points for each tile. Fewer look blurred once the map is zoomed in. */
+export const FINE = 5;
 const COLORS = {
   grass: '#4c9854', hollow: '#7656a6', path: '#debc8a', shore: '#e2f6e8', water: '#3e9c9c', mist: '#b4c6de',
   cloud: '#dfe6f0', cliff: '#7f8bab', meadow: '#5cab74', snow: '#ffffff',
