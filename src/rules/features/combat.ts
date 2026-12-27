@@ -1,9 +1,8 @@
 // Fighting, health and drops. The server decides every hit. How imps behave is in imps.ts.
 import type { Adventure } from '../adventure';
-import { isGuided } from './guide-steps';
+import { CALM, FALLS, REVIVE, wakesAt } from './revive';
 import { STEP_MS, WALK_SPEED } from '../config';
 import type { ItemId, Worn } from '../items';
-import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
 import { Dens } from './dens';
 import { buildOf, type SlotBuild } from './build';
@@ -168,7 +167,7 @@ export const HERO = {
   rest: 6000, heal: 1000, heals: 0.02,
   /** Until then you still get `mends` health back every `mend`, but not in worlds with gear: there, only weapons, pendants and food heal in a fight. */
   mend: 2000, mends: 1,
-  down: 2200, safeAwake: 2500,
+  down: FALLS, safeAwake: REVIVE.land * 1000 + CALM,
   /** The combo goes on if the next press comes this soon after the last could end. */
   chain: 350,
 } as const;
@@ -314,7 +313,7 @@ class Fight {
       hero.blow = null;
       if (now < hero.downUntil) return;
       const start = wakesAt(adventure, player);
-      hero.downUntil = 0; hero.health = hero.most; hero.safeUntil = now + HERO.safeAwake; hero.bites = [];
+      hero.downUntil = 0; hero.health = hero.most; hero.safeUntil = now + HERO.safeAwake; hero.free = now + REVIVE.land * 1000; hero.bites = [];
       adventure.moveTo(player, start.x, start.z);
       adventure.news('combat', { woke: player.id, health: hero.health });
       return;
@@ -645,16 +644,6 @@ export const stun = (adventure: Adventure, who: Imp | Foe, ms: number): boolean 
 export const heal = (adventure: Adventure, player: Player, amount: number): number => fightIn(adventure).heal(player, amount);
 /** Everything that can be hit within so many tiles of a spot, the nearest first. */
 export const enemiesNear = (adventure: Adventure, at: { x: number; z: number }, within: number): (Imp | Foe)[] => fightIn(adventure).near(at, within);
-
-/** Where someone wakes up after a defeat. On the wide land the start can be very far away, so there it is beside the nearest shrine, once the first trail lies behind them. */
-function wakesAt(adventure: Adventure, player: Player): { x: number; z: number } {
-  const { land } = adventure, start = arrivalOn(land.map);
-  if (!land.map.places || isGuided(adventure)) return start;
-  // On the mountain only the ones up there, because the ground in between is a gorge.
-  const up = land.beyond(player.x, player.z), gap = (at: { x: number; z: number }) => Math.hypot(at.x - player.x, at.z - player.z);
-  const near = adventure.thingsOf('shrine').filter(s => land.beyond(s.x, s.z) === up).sort((a, b) => gap(a) - gap(b))[0];
-  return near && gap(near) < gap(start) ? land.nearestFree(near.x, near.z + 1.4) : start;
-}
 
 export const combat: Feature = {
   step(adventure) { fightIn(adventure).step(); },
