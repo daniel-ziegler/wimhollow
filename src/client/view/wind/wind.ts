@@ -64,9 +64,14 @@ interface Ring extends RingOf { look: WindLook; seed: number; shed: number; spin
 const a = V(), b = V(), c = V(), side = V(), along = V();
 const EACH = 5; // a spot at least this often, in milliseconds
 
+/** gone: how far along the ribbon it is, in tiles, so that its streaks stay where they are in the air. */
+export interface RibbonPoint { p: THREE.Vector3; gone: number; age: number; wide: number }
+
 export class Wind {
   readonly group = new THREE.Group();
   bits: Bits | null = null;
+  /** Ribbons of torn air for this one picture, from whoever has some. */
+  private ribbons: { points: readonly RibbonPoint[]; strong: number; seed: number; tint: Tint }[] = [];
   private trails: Trail[] = []; private rings: Ring[] = []; private puffs: Puff[] = [];
   private readonly latest = new Map<number, Trail>();
   private readonly strips = { ground: new Strips('ground', 3000, 1), shimmer: new Strips('shimmer', 3000, 2), brush: new Strips('brush', 4000, 2), strand: new Strips('strand', 12000, 3), puff: new Strips('puff', 3000, 3) };
@@ -76,7 +81,7 @@ export class Wind {
   }
   /** One of each paint, to be made ready behind the loading screen. */
   first() { return (Object.keys(PAINTS) as PaintName[]).map(name => new THREE.Mesh(this.strips[name].mesh.geometry, PAINTS[name]())); }
-  clear() { this.trails = []; this.rings = []; this.puffs = []; this.latest.clear(); }
+  clear() { this.trails = []; this.rings = []; this.puffs = []; this.ribbons = []; this.latest.clear(); }
 
   /** Call for each picture of a swing that leaves a trail. */
   blade(who: number, { key, from, to, ms, x, z, at, tint, hard, strong }: Blade, now: number) {
@@ -109,9 +114,12 @@ export class Wind {
   /** A heavy blow came down. */
   ring(ring: RingOf) { if (wind.ring !== 'today') this.rings.push({ ...ring, look: wind.ring, seed: Math.random(), shed: 0, spin: Math.random() < 0.5 ? 1 : -1 }); }
 
+  /** Shows a ribbon in the next picture, in the paint of Torn gust and with its width to the camera. */
+  ribbon(points: readonly RibbonPoint[], strong: number, seed: number, tint: Tint) { this.ribbons.push({ points, strong, seed, tint }); }
+
   frame(now: number, seconds: number, facing: THREE.Quaternion) {
     const all = Object.values(this.strips);
-    if (!this.trails.length && !this.rings.length && !this.puffs.length) { for (const s of all) if (s.mesh.visible) { s.begin(); s.end(); } return; }
+    if (!this.trails.length && !this.rings.length && !this.puffs.length && !this.ribbons.length) { for (const s of all) if (s.mesh.visible) { s.begin(); s.end(); } return; }
     eye.set(0, 0, -1).applyQuaternion(facing); right.set(1, 0, 0).applyQuaternion(facing); up.set(0, 1, 0).applyQuaternion(facing);
     for (const s of all) s.begin();
     // Air that nobody adds to any more, because the swing was broken off.
@@ -123,7 +131,16 @@ export class Wind {
     for (const r of this.rings) this.runs(r, now, seconds);
     this.puffs = this.puffs.filter(p => now - p.at < p.last);
     for (const p of this.puffs) this.puff(p, now, seconds);
+    for (const r of this.ribbons) this.streams(r); this.ribbons = [];
     for (const s of all) s.end();
+  }
+  private streams({ points, strong, seed, tint }: Wind['ribbons'][number]) {
+    const strip = this.strips.brush; if (!strip.fits(points.length * 2)) return;
+    points.forEach(({ p, gone, age, wide }, i) => {
+      along.subVectors(points[Math.min(points.length - 1, i + 1)]!.p, points[Math.max(0, i - 1)]!.p); side.crossVectors(along, eye); if (side.lengthSq() < 1e-9) side.copy(up); side.normalize().multiplyScalar(wide);
+      strip.point(p.x - side.x, p.y - side.y, p.z - side.z, gone, 0, age, strong, 1, seed, tint); strip.point(p.x + side.x, p.y + side.y, p.z + side.z, gone, 1, age, strong, 1, seed, tint);
+      if (i) strip.join();
+    });
   }
 
   /** The way between the blade's tip and its inner end, for `brush`, `shimmer` and on the ground for `gust`. */

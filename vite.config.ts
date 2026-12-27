@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
 import { defineConfig, runnerImport, type Plugin } from 'vite';
+import { mergedLately } from './scripts/merged';
 
 // Builds the page into dist/. Wrangler, Cloudflare's tool, builds src/server/ by itself.
 const build = process.env.WORKERS_CI_COMMIT_SHA ?? 'local';
@@ -21,6 +22,8 @@ function newestPull(): { number: number; title: string } | null {
 const pull = newestPull();
 /** When this version was made. A page with a later one has everything that an earlier one had. */
 const made = Date.now();
+/** What was merged lately, for the lists on the pages for trying things. */
+const merged = mergedLately();
 
 /** The game, the page that records playtests, and the one that changes what Wim says. */
 const PAGES = ['index.html', 'playtest.html', 'wim.html'];
@@ -61,8 +64,8 @@ const versionFile: Plugin = {
   async generateBundle() {
     // What is new on ?test=feel, so that a page from before can say it.
     const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts');
-    const names = (list: readonly { id: string; name: string; old?: true }[]) => list.filter(f => !f.old).map(({ id, name }) => ({ id, name }));
-    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: names(FRESH), craft: names(FRESH_CRAFT) }) });
+    const names = (list: readonly { id: string; name: string; old?: true; round?: number }[]) => list.filter(f => !f.old).map(({ id, name, round }) => ({ id, name, round }));
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: names(FRESH), craft: names(FRESH_CRAFT), merged }) });
   },
 };
 
@@ -119,7 +122,7 @@ const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false :
 export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
-    define: { __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __MADE__: String(made), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
+    define: { __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __MADE__: String(made), __MERGED__: JSON.stringify(merged), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
     build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : asFiles, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
     plugins: trying ? [onePage] : [stylesInside, versionFile, landAhead],
   };
