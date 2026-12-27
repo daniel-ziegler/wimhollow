@@ -5,11 +5,11 @@ import { fetchPage, reloadBehindPicture } from '../still';
 import { onAnswered, onOpened, openEntry } from './answered';
 import { setupNow } from './setup';
 import { sidesOn } from './sides';
-import { attempt, CRAFT, keepSaid, LIST, saidElsewhere, saidOf, showsHere, stateOf, waiting, type State, type ToTry } from './to-try';
+import { attempt, CRAFT, keepSaid, LIST, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
 import './newer.css';
 
 const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, SAYS_MS = 15_000, CAME = 'came-with', NAMES = 2;
-const GOOD = 'Feels good', NOT_YET = 'Not yet', ALREADY = 'Already answered';
+const GOOD = 'Feels good', NOT_YET = 'Not yet', ALREADY = 'Already answered', HOST = 'Tobias';
 const STATES: Record<State, string> = { new: 'Not tried', changed: 'Changed since your feedback', tried: 'Tried, no feedback yet', done: '' }, TESTS = { running: 'Early, still being tested', done: 'Tested' };
 interface Offered { id: string; name: string; round?: number }
 interface Version { build: string; made: number; pull: { title: string } | null; fresh?: Offered[]; craft?: Offered[]; merged?: (typeof __MERGED__)[number][] }
@@ -32,7 +32,9 @@ export class Newer {
   /** The one on the top line: what is being tried, or what comes next. */
   private now: ToTry | null = null;
   /** What was answered last, until the next one is begun or waved away. */
-  private after = '';
+  private after: { f: ToTry; said: string; before: string } | null = null;
+  /** Whose line in the list is unfolded. */
+  private more = '';
   private open = false; private done = false;
   /** How much longer it says what came with this version. */
   private says = 0;
@@ -52,7 +54,7 @@ export class Newer {
       onAnswered(() => this.show());
       const chosen = openEntry()?.id ?? new URLSearchParams(location.search).get('about');
       this.now = LIST.find(f => f.id === chosen && stateOf(f) !== 'done') ?? null;
-      onOpened(() => { const entry = openEntry(), f = entry && LIST.find(l => l.id === entry.id); if (f && f !== this.now) { this.now = f; this.after = ''; } this.show(); });
+      onOpened(() => { const entry = openEntry(), f = entry && LIST.find(l => l.id === entry.id); if (f && f !== this.now) { this.now = f; this.after = null; } this.show(); });
       this.show();
     }
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.asked = this.askedTests = -TESTS_MS; });
@@ -61,7 +63,7 @@ export class Newer {
   private shine() { this.box.classList.remove('shines'); void this.box.offsetWidth; this.box.classList.add('shines'); }
 
   private press(label: string, title: string, act: () => void, name = '') { const b = make('button', name, label); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', () => { b.blur(); act(); }); return b; }
-  private begin(f: ToTry) { this.open = false; this.after = ''; this.now = f; attempt(f); this.show(); }
+  private begin(f: ToTry) { this.open = false; this.after = null; this.now = f; attempt(f); this.show(); }
   private tries(f: ToTry) { return this.press('Try it', `Try “${f.name}”`, () => this.begin(f)); }
   private answers(f: ToTry) {
     return [
@@ -75,9 +77,19 @@ export class Newer {
   answered(test: OpenTest, said: string) {
     const f = LIST.find(l => l.id === test.id);
     if (!f) return;
+    const before = saidOf(f);
     keepSaid(f, said);
-    this.after = f.name; this.now = waiting()[0] ?? f; this.show(); this.shine();
+    this.after = { f, said, before }; this.now = waiting()[0] ?? f; this.show(); this.shine();
   }
+
+  /** What was sent stays with Claude, so it hears that it no longer counts. */
+  private undo() {
+    const { after } = this;
+    if (!after) return;
+    unsay(after.f, after.before); this.after = null; this.now = after.f; this.show();
+    if (after.said !== ALREADY) void this.around.answer(asTest(after.f), `Took back: “${after.said}”`);
+  }
+  private undoes() { const { f, said } = this.after!; return this.press('Undo', `Take back “${said}” for “${f.name}”`, () => this.undo(), 'plain'); }
 
   private show() {
     const { news, list, asks } = this, left = waiting(), now = this.now ??= left[0] ?? LIST[0] ?? null;
@@ -86,8 +98,8 @@ export class Newer {
     const state = stateOf(now), name = make('p', '', now.name), more = this.press(left.length ? `${left.length} left` : 'All done', this.open ? 'Close the list' : `Show everything to try. ${left.length} still wait for your feedback`, () => { this.open = !this.open; this.show(); }, 'more');
     name.title = [now.name, now.line].filter(Boolean).join(': '); more.setAttribute('aria-expanded', String(this.open)); more.append(make('i'));
     news.replaceChildren(name, this.tries(now), more);
-    asks.hidden = !(this.after || state === 'tried');
-    if (this.after) asks.replaceChildren(make('p', '', left.length ? `Next: ${now.name}` : 'That was the last one.'), ...(left.length ? [this.tries(now)] : []), this.press('×', 'Later', () => { this.after = ''; this.show(); }, 'later'));
+    asks.hidden = this.after ? this.open : state !== 'tried';
+    if (this.after) asks.replaceChildren(make('p', '', left.length ? `Next: ${now.name}` : 'That was the last one.'), ...(left.length ? [this.tries(now)] : []), this.undoes(), this.press('×', 'Later', () => { this.after = null; this.show(); }, 'later'));
     else asks.replaceChildren(make('p', '', `${now.name}: how does it feel?`), ...this.answers(now));
     if (this.open) this.fill(left);
   }
@@ -96,17 +108,19 @@ export class Newer {
     head.append(make('strong', '', left.length ? `${left.length} left to give feedback on` : 'You gave feedback on everything'), ...(this.version ? [this.press('Load the latest', 'Load the newest version', () => void this.load(), 'latest')] : [make('small', '', 'This is the latest')]));
     const fold = this.press(`Feedback given (${done.length})`, this.done ? 'Fold what is done' : 'Show what is done', () => { this.done = !this.done; this.show(); }, 'fold more');
     fold.setAttribute('aria-expanded', String(this.done)); fold.append(make('i'));
-    list.replaceChildren(head, ...left.map(f => this.row(f)), ...(done.length ? [fold] : []), ...(this.done ? done.map(f => this.row(f)) : []));
+    const last = make('div', 'last'); if (this.after) last.append(make('p', '', `${this.after.f.name}: ${this.after.said}`), this.undoes());
+    list.replaceChildren(head, ...(this.after ? [last] : []), ...left.map(f => this.row(f)), ...(done.length ? [fold] : []), ...(this.done ? done.map(f => this.row(f)) : []));
     list.scrollTop = far;
   }
   private row(f: ToTry) {
-    const state = stateOf(f), row = make('article', state), what = make('div'), buttons = make('div', 'buttons'), said = saidOf(f);
-    const facts = [state === 'done' ? (said === ALREADY ? said : said ? `“${said}”` : 'Feedback given') : STATES[state], f.by && `by ${f.by}`, f.tests && TESTS[f.tests]].filter(Boolean).join(' · ');
-    what.append(make('strong', '', f.name), make('small', 'state', facts));
-    if (state === 'changed' && said) what.append(make('small', '', `You said: “${said}”`));
-    if (f.line && state !== 'done') what.append(make('small', '', f.line.replaceAll('PRESS', matchMedia('(pointer: coarse)').matches ? 'Press the round off-hand button' : 'Right click')));
-    if (f.better) what.append(make('small', 'better', `Better since: ${f.better}`));
-    buttons.append(...(f.sets ? [this.tries(f)] : []), ...(state === 'tried' || (!f.sets && state !== 'done') ? this.answers(f) : []));
+    const state = stateOf(f), row = make('article', state), what = make('div', 'what'), buttons = make('div', 'buttons'), said = saidOf(f), unfolded = this.more === f.id;
+    // Nearly everything here is made with Tobias, so only others are named.
+    const facts = [state === 'done' ? (said === ALREADY ? said : said ? `“${said}”` : 'Feedback given') : STATES[state], f.by !== HOST && f.by && `by ${f.by}`, f.tests && TESTS[f.tests]].filter(Boolean).join(' · ');
+    const rest = [state === 'changed' && said ? `You said: “${said}”` : '', f.line.replaceAll('PRESS', matchMedia('(pointer: coarse)').matches ? 'Press the round off-hand button' : 'Right click'), f.better ? `Better since: ${f.better}` : ''].filter(Boolean);
+    const name = this.press(f.name, unfolded ? 'Show less' : 'Show more', () => { this.more = unfolded ? '' : f.id; this.show(); }, 'name');
+    name.setAttribute('aria-expanded', String(unfolded)); name.append(make('i'));
+    what.append(name, make('small', 'state', facts), ...(unfolded ? rest.map(t => make('small', '', t)) : []));
+    buttons.append(...(f.sets ? [this.tries(f)] : []), ...(state === 'done' ? [] : this.answers(f)));
     row.append(what, buttons);
     return row;
   }

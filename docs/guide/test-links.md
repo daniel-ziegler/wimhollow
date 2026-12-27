@@ -73,5 +73,5 @@ Give the link as soon as it runs, and go on checking meanwhile. On the task boar
 - **It works out by itself** which page a merge belongs to, by its files, and whose entry it goes on with, by the Claude session in the commit. A merge that fits a page and belongs to no entry gets a line of its own, with who made it. If a new folder of combat or crafting isn't noticed, add it to `ABOUT` there.
 - **Raise `round`** (1, 2, …) only when the feel changed enough to ask again. The id stays. It then returns to the top as "Changed since your feedback". Small fixes don't ask again.
 - **After feedback** set `old: true` and `said: 'Feels good'`, or what was said. When you raise `round`, take `old` out and leave `said`, so that people see what they had said.
-- **`by`** is for work by somebody else than the merge says.
+- **`by`** is for work by somebody else than the merge says. Tobias's name is left out, because nearly everything there is made with them.
 - **Feedback given elsewhere**, such as in a chat: `npm run notes -- --said <id> "Feels good"` marks it at once, without a merge (`docs/notes.md`).
