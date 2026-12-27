@@ -14,7 +14,7 @@ export const HORN = {
   /** How far the mouth of the horn is from its middle, and how near to that a blast has to come back. */
   long: 1.46, mouth: 0.55,
   /** `from`: how near you have to be. It turns with you while it breathes in, except at the end (`lock`). `kick`: how fast the blast pushes it back. */
-  blast: { from: 9.5, warns: 1125, lock: 340, ends: 750, kick: 5.5, rests: 1000, again: 1500, more: 900 },
+  blast: { from: 9.5, warns: 790, lock: 240, ends: 750, kick: 5.5, rests: 1000, again: 1500, more: 900 },
   /** It breathes in, and a burst of air all around it shoots back everyone this near. It hurts nobody. It is fastest at first, and slows to nothing in `pushes`. Its blast follows at once. `again` is long enough that it slides away in between. */
   toot: { near: 2.8, breath: 900, blows: 380, reach: 3.7, pushes: 340, speed: 32, again: 4200 },
   slide: { near: 2.9, time: 850, speed: 7.2, again: 5200 },

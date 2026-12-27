@@ -157,7 +157,7 @@ export class FightSounds {
       case 'healed': [659, 880].forEach((f, i) => tone(t + i * 0.08, 0.28, f, f, 0.12, 'triangle')); break;
       case 'beaten': tone(t, 0.3, 150, 40, 0.9); hiss(t + 0.1, 0.3, 3000, 700, 0.35); [660, 880, 1175].forEach((f, i) => tone(t + 0.16 + i * 0.07, 0.22, f, f, 0.13, 'triangle')); break;
       case 'wind': if (h.kind === 'oompaw') { // A long breath in, a hum that climbs in the horn, and sparks that come faster and faster.
-        hiss(t, 1.02, 300, 2100, 0.36, 0.85); tone(t, 1.09, 70, 210, 0.16, 'triangle'); tone(t + 0.5, 0.59, 140, 420, 0.07, 'sawtooth'); [0.35, 0.56, 0.72, 0.83, 0.91, 0.97, 1.03, 1.07].forEach(d => tone(t + d, 0.03, 2300 * p, 900, 0.07, 'square')); break; }
+        hiss(t, 0.71, 300, 2100, 0.36, 0.6); tone(t, 0.76, 70, 210, 0.16, 'triangle'); tone(t + 0.35, 0.41, 140, 420, 0.07, 'sawtooth'); [0.24, 0.39, 0.5, 0.58, 0.64, 0.68, 0.72, 0.75].forEach(d => tone(t + d, 0.03, 2300 * p, 900, 0.07, 'square')); break; }
         tone(t, kindOf(h).wind / 1200, 170 * VOICE[h.kind], 520 * VOICE[h.kind], 0.12, 'sawtooth'); break;
       case 'pounce': tone(t, 0.2, 700 * VOICE[h.kind], 260 * VOICE[h.kind], 0.18, 'square'); hiss(t, 0.2, 1600, 500, 0.3); break;
       case 'tired': tone(t, 0.12, 120, 50, 0.45); hiss(t, 0.1, 700, 250, 0.25); break;
