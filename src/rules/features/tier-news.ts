@@ -1,4 +1,4 @@
-// What the browser hears of the second tier of weapons, see tiers.ts, hurl.ts, cloud-staff.ts and storm-staff.ts.
+// What the browser hears of the second tier of weapons, see tiers.ts, cloud-staff.ts and storm-staff.ts.
 import type { Adventure, Note } from '../adventure';
 import type { Element } from './build';
 
@@ -7,7 +7,6 @@ export type TierNews = { by: number; x: number; z: number } & (
   | { t: 'feathers'; element: Element | null; dir: number; far: readonly number[]; wide: number }
   /** echo: the second, softer ring. */
   | { t: 'toll'; element: Element | null; far: number; echo: boolean }
-  | { t: 'hurl'; element: Element | null; dir: number; far: number; wide: number }
   /** A wave of light leaves the Silver Wand, or a ring if dir is null. nth: which pulse of its combo. */
   | { t: 'wave'; element: Element | null; dir: number; far: number; big: number; nth: number }
   /** Lightning from a staff through everyone on the path, or into thin air. power: how far it was charged, from 0 to 1. leaps: a small one that leapt from it during a swing. */

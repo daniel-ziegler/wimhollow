@@ -701,7 +701,8 @@ export const bag: StartScreen = app => {
   addEventListener('pointercancel', e => { if (drag?.id === e.pointerId) { drop(); draw(); } });
   // Z does what the tooltip of a slot offers. By its letter, because it lies elsewhere on some keyboards.
   addEventListener('keydown', e => {
-    if (e.key.toLowerCase() !== 'z' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest?.('input, textarea') || !tip?.offers('Z')) return;
+    // Chrome sends a keydown without a key when it fills in a name.
+    if (e.key?.toLowerCase() !== 'z' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest?.('input, textarea') || !tip?.offers('Z')) return;
     e.preventDefault(); e.stopImmediatePropagation();
     tip.act();
   }, true);

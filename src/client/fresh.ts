@@ -18,6 +18,9 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'hits', name: 'Hit effects', line: 'Pick a hit effect at the top right and hit the enemies. Try other weapons and fire too.', feel: 'moonsliver,-,-,leather_boots', fight: 'still' },
+  { id: 'buckle', name: 'Buckle: sword and knives', line: 'Finish a combo: three free knives fly out and stick. PRESS to throw a knife: your sword also cuts where it hits.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle', fight: 'imps' },
+  { id: 'twirl', name: 'Silver Greatsword spin', line: 'PRESS to spin. Walk through them while you turn.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },
   { id: 'spear', name: 'Spear held in both hands', line: 'Keep attacking and look at the hands. PRESS and hold to charge a dash with up to three stabs.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
   { id: 'lightning', name: 'Lightning jumps', line: 'Hit one enemy. The lightning jumps on to the others.', feel: 'moonsliver,-,lightning_pendant,leather_boots', fight: 'apart' },
   { id: 'storm', name: 'Storm Staff overhead spin', line: 'Hold left click: a slice, a slash forward, an overhead spin that hits twice, and that runs into the big last hit.', feel: 'storm_staff,-,-,leather_boots', fight: 'imps' },
@@ -25,7 +28,7 @@ export const FRESH: readonly Fresh[] = [
   { id: 'greatsword', name: 'Silver Greatsword smash', line: 'Keep attacking for the whole combo. The smash is now the last hit.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },
   { id: 'wand', name: 'Silver Wand', line: 'Hold left click for both waves. They hurt enemies and heal friends.', feel: 'cloud_staff,silver_knives,-,leather_boots', fight: 'imps', ally: 'hurt' },
   { id: 'numbers', name: 'Damage numbers', line: 'Orange for fire, blue for lightning, green for life. Change the pendant to see each.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots', fight: 'still' },
-  { id: 'knives', name: 'Throwing knives', line: 'PRESS to throw a knife. It sticks in the enemy until the enemy dies.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'imps' },
+  { id: 'knives', name: 'Throwing knives', line: 'PRESS to throw a knife. It sticks in the enemy, and comes back after 8 seconds or when the enemy dies.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'imps' },
   { id: 'offhands', name: 'Off-hands', line: 'PRESS to use your off-hand.', feel: 'moonsliver,acorn_shield,-,leather_boots', fight: 'imps', old: true },
   { id: 'wartlock', name: 'The Wartlock', line: 'Fight the boss with any gear.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'wartlock', old: true },
   { id: 'patchwork', name: 'Patchwork', line: 'Sew it yourself. Your gear and all patches are in the bag.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle', fight: 'still', sews: true, old: true },

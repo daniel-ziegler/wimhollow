@@ -7,8 +7,8 @@
 #note button { min-height: 2.75rem; font-size: .9rem; }
 #note button.quiet { background: rgb(255 248 228 / .14); color: inherit; }
 #note button[aria-pressed="true"] { background: #f0634a; color: #fff; }
+#note .lock { display: contents; }
 #note input { font-size: .9rem; }
-#side #write-note { min-height: 2.2rem; padding: .15rem .8rem; border-radius: 1.2rem; font-size: .82rem; }
 @media (max-width: 480px), (max-height: 480px) { #note { bottom: auto; top: max(.6rem, env(safe-area-inset-top)); } #note img { width: 5rem; } #note .answers p { flex-basis: 100%; } }
 #to-test { width: min(17rem, calc(100vw - 1.6rem)); display: grid; gap: .5rem; padding: .7rem .8rem; border-radius: 1rem; background: rgb(24 28 52 / .92); }
 #to-test header { display: flex; align-items: center; gap: .5rem; }
@@ -19,8 +19,7 @@
 #to-test .state.busy { color: #ffdf86; }
 #to-test .answers { display: flex; flex-wrap: wrap; gap: .4rem; }
 #side #to-test .answers button { flex: 1 1 auto; min-height: 2.75rem; padding: .3rem .6rem; font-size: .85rem; }
-#to-test.small > :not(header) { display: none; }
-#side #write-note.testing { min-height: 2.75rem; padding: .3rem 1.1rem; background: #8ff5df; color: #1d1830; font-size: .95rem; }
+#feedback:not(.inside) #to-test.small > :not(header) { display: none; }
 #comments { width: min(17rem, calc(100vw - 1.6rem)); display: grid; gap: .45rem; padding: .6rem .8rem; border-radius: 1rem; background: rgb(24 28 52 / .92); }
 #comments[hidden] { display: none; }
 #comments header { display: flex; align-items: center; gap: .5rem; }
@@ -37,12 +36,19 @@
 #comments .state.ready, #comments .state.answered, #comments.ready strong { color: #8ff5df; }
 #comments .answers { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .2rem; }
 #side #comments .answers button { flex: 1 1 auto; min-height: 2.75rem; padding: .3rem .6rem; font-size: .85rem; }
-#comments.small > :not(header) { display: none; }
+#feedback:not(.inside) #comments.small > :not(header) { display: none; }
 #comments.news { animation: comment-news 1.2s ease-out 2; }
 @keyframes comment-news { 30% { box-shadow: 0 0 0 .3rem #8ff5df; } }
-/* The sliders of ?test=feel take the place below the buttons at the left, so there the button goes beside the others and the list beside the sliders. */
-@media (min-width: 741px) and (min-height: 501px) {
-  body.trying-feel #side #write-note { position: fixed; top: max(3.2rem, calc(env(safe-area-inset-top) + 2.8rem)); left: 13.2rem; z-index: 4; }
-  body.trying-feel:has(.feel-left:not([hidden])) #comments { position: fixed; top: 6.4rem; left: 18.6rem; z-index: 4; }
-  body.trying-feel.in-bag #comments { visibility: hidden; }
-}
+#feedback { display: grid; gap: .5rem; }
+#feedback:not(:has(> :not([hidden]))) { display: none; }
+/* On the combat page they are a section among the others (sides.ts), which has the heading, the box and the folding. */
+#side #feedback.inside :is(#comments, #to-test) { width: auto; padding: 0; background: none; border-radius: .6rem; }
+#side #feedback.inside #comments > header, #side #feedback.inside #to-test header button { display: none; }
+#side #feedback.inside #comments .list { max-height: none; }
+/* Small, in the corner. Where the bar reaches that far, just above it. */
+#write-note { position: absolute; z-index: 4; left: max(.5rem, env(safe-area-inset-left)); bottom: max(.5rem, env(safe-area-inset-bottom)); width: 2.3rem; min-height: 2.3rem; height: 2.3rem; padding: 0; display: grid; place-items: center; border-radius: .8rem; opacity: .8; pointer-events: auto; }
+#write-note:hover, #write-note:focus-visible { opacity: 1; }
+#write-note svg { width: 1.25rem; fill: currentColor; }
+#write-note kbd { position: absolute; right: -.35rem; top: -.4rem; padding: 0 .28rem; border-radius: .5rem; background: #fff8e4; color: #1d1830; font: 800 .65rem/1.05rem Nunito, sans-serif; }
+@media (max-width: 1250px) { #write-note { bottom: max(8.6rem, calc(env(safe-area-inset-bottom) + 8.3rem)); } }
+@media (pointer: coarse) { #write-note { width: 2.5rem; height: 2.5rem; } }

@@ -3,6 +3,7 @@
 import { query } from '../../address';
 import { fightOf } from '../../fight';
 import { LOOK } from '../../pack/look';
+import { answered, askAbout, onAnswered } from '../answered';
 import { kept } from '../pane';
 import { ELEMENTS } from '../../../rules/features/build';
 import type { BetweenNews } from '../../../rules/features/between';
@@ -18,8 +19,10 @@ import { FRESH, type AllyKind, type Fresh } from '../../fresh';
 import { HOW } from './weapons-try';
 import { hitNumbers } from './hit-numbers';
 import { feelKnobs, movedText, readMoved } from './feel-knobs';
-import { side, type App } from './screen';
+import type { App } from './screen';
+import { clearView, hideSection, section } from '../sides';
 import { onQuickGear } from '../quick-gear';
+import { HIT_LOOKS, HIT_NAMES, hitKnobs, hitLook, type HitLook } from '../../view/features/hit-looks';
 import { describeSetup } from '../setup';
 
 const FIGHTS: Record<FeelFoes, string> = { still: 'Stand still', imps: 'Five imps', mixed: 'Mixed group', many: 'Thirty imps', apart: 'Four apart', wartlock: 'The Wartlock' };
@@ -52,22 +55,32 @@ function readLooks(text: string | null) {
   }
 }
 
+/** "cut,size.1.2": which look hits have, and what was moved in it. The page begins with the one that Claude would take. */
+const hitText = () => [hitLook.now, ...hitKnobs().filter(k => Math.abs(k.get() - k.was) > 1e-6).map(k => `${k.key}.${Number(k.get().toFixed(3))}`)].join(',');
+function readHit(text: string | null) {
+  const [look, ...moved] = (text ?? '').split(',');
+  hitLook.now = look && Object.hasOwn(HIT_LOOKS, look) ? look as HitLook : 'cut';
+  for (const one of moved) { const [key, ...rest] = one.split('.'), value = Number(rest.join('.')), knob = hitKnobs().find(k => k.key === key); if (knob && rest.length && Number.isFinite(value)) knob.set(Math.min(knob.max, Math.max(knob.min, value))); }
+}
+
 export function feelPage(app: App) {
-  const small = matchMedia('(max-width: 740px), (max-height: 500px)').matches, fight = fightOf(app.game);
+  const fight = fightOf(app.game);
   /** The line of the "New" list that is open. */
   let about: Fresh | null = FRESH.find(f => f.id === query.get('about')) ?? null;
   let feel: Feel = readFeel(query.get('feel')) ?? readFeel(about?.feel ?? null) ?? READY[0]!.feel, joint: JointId = 'finish', foes: FeelFoes = Object.keys(FIGHTS).find((f): f is FeelFoes => f === query.get('fight')) ?? about?.fight ?? 'still', started = false;
   const touch = matchMedia('(pointer: coarse)').matches, press = touch ? 'Press the round off-hand button' : 'Right click';
   /** Within a sentence it begins with a small letter. */
   const plain = (text: string) => text.replace(/(, |: |then )?PRESS/g, (_, before = '') => before + (before ? press.replace(/^./, c => c.toLowerCase()) : press)).replace(/old left click/g, touch ? 'old Swing' : 'old left click');
-  readLooks(query.get('look')); readMoved(query.get('tune'));
+  readLooks(query.get('look')); readMoved(query.get('tune')); readHit(query.get('hit'));
   document.body.classList.add('trying-feel');
 
   const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
   const row = (title: string, ...inside: HTMLElement[]) => { const part = document.createElement('div'), head = document.createElement('strong'), picks = document.createElement('div'); head.textContent = title; picks.className = 'picks'; picks.append(...inside); part.append(head, picks); return { part, head, picks }; };
   const marks: (() => void)[] = [], mark = () => { for (const m of marks) m(); };
   const pressed = (b: HTMLElement, is: () => boolean) => { marks.push(() => b.setAttribute('aria-pressed', String(is()))); return b; };
-  const box = document.createElement('div'); box.className = 'feel-try'; box.hidden = small || kept.read('feel-gear') === false;
+  /** What is in a section of the two sides (ui/sides.ts). */
+  const inside = (...what: HTMLElement[]) => { const all = document.createElement('div'); all.append(...what); return all; };
+  const fights = inside(), gear = inside(), patched = inside();
 
   /** What was asked for last, also what doesn't fit just now: whoever tries a weapon for both hands gets the off-hand and its patches back with the next one. */
   let wish = feel;
@@ -90,23 +103,25 @@ export function feelPage(app: App) {
   };
   let ally: AllyKind | null = query.has('ally') ? query.get('ally') === 'fights' ? 'fights' : query.get('ally') === 'none' ? null : 'hurt' : about?.ally ?? null;
   const befriend = (whom: AllyKind | null) => { ally = whom; app.ask('testing', { ally }); mark(); };
-  const meet = (whom: FeelFoes) => { foes = whom; numbers.clear(); app.ask('testing', { meet: whom }); mark(); if (small) box.hidden = true; };
+  const meet = (whom: FeelFoes) => { foes = whom; numbers.clear(); app.ask('testing', { meet: whom }); mark(); clearView(); };
 
-  const hidden = new Set(kept.read<string[]>(HIDDEN) ?? []), isNew = FRESH.filter(f => !f.old);
+  const hidden = new Set(kept.read<string[]>(HIDDEN) ?? []), isNew = FRESH.filter(f => !f.old), gone = (f: Fresh) => hidden.has(f.id) || answered(f.id);
   const tell = (f: Fresh) => { app.say(plain(f.line)); if (f.sews) app.ask('testing', { sees: true }); };
-  const news = row('New', ...isNew.map(f => {
+  const news = row('', ...isNew.map(f => {
     const both = document.createElement('div'), open = pressed(button(f.name, () => { const to = readFeel(f.feel); if (!to) return; about = null; wear(to); about = f; if (ally !== (f.ally ?? null)) befriend(f.ally ?? null); meet(f.fight); tell(f); }), () => about === f);
     const seen = button('✓', () => { hidden.add(f.id); kept.write(HIDDEN, [...hidden]); mark(); });
     seen.title = `Take “${f.name}” off this list`; seen.setAttribute('aria-label', seen.title); seen.className = 'seen'; open.title = plain(f.line); both.className = 'new';
-    both.append(open, seen); marks.push(() => { both.hidden = hidden.has(f.id); });
+    both.append(open, seen); marks.push(() => { both.hidden = gone(f); });
     return both;
   }));
-  marks.push(() => { news.part.hidden = isNew.every(f => hidden.has(f.id)); });
-  box.append(news.part);
-  box.append(row('Enemies', ...(Object.keys(FIGHTS) as FeelFoes[]).map(f => pressed(button(FIGHTS[f], () => meet(f)), () => foes === f))).part);
+  marks.push(() => { hideSection('new', isNew.every(gone)); });
+  // The comments ask how the chosen one feels. Whatever was answered goes from the list.
+  marks.push(() => askAbout(about && { id: about.id, says: about.name })); onAnswered(mark);
+  fights.append(row('Enemies', ...(Object.keys(FIGHTS) as FeelFoes[]).map(f => pressed(button(FIGHTS[f], () => meet(f)), () => foes === f))).part);
   // Those to heal stand beside you, and are hurt again a moment after they are well.
-  box.append(row('Allies', ...(Object.keys(ALLIES) as AllyKind[]).map(a => pressed(button(ALLIES[a], () => befriend(ally === a ? null : a)), () => ally === a))).part);
-  box.append(row('Ready to try', ...READY.map(r => pressed(button(r.name, () => { joint = JOINT_IDS.find(j => r.feel.joints[j]) ?? joint; wear(r.feel); }), () => textOf(r.feel) === textOf(feel)))).part);
+  fights.append(row('Allies', ...(Object.keys(ALLIES) as AllyKind[]).map(a => pressed(button(ALLIES[a], () => befriend(ally === a ? null : a)), () => ally === a))).part);
+  const hits = row('Hit effect', ...(Object.keys(HIT_NAMES) as HitLook[]).map(l => pressed(button(HIT_NAMES[l], () => { hitLook.now = l; knobs.again(); mark(); remember(); }), () => hitLook.now === l)));
+  gear.append(row('Ready to try', ...READY.map(r => pressed(button(r.name, () => { joint = JOINT_IDS.find(j => r.feel.joints[j]) ?? joint; wear(r.feel); }), () => textOf(r.feel) === textOf(feel)))).part);
   const picks = <K extends 'weapon' | 'offhand' | 'pendant' | 'boots'>(key: K, title: string, all: readonly Feel[K][]) => {
     const { part, head } = row(title, ...all.map(item => {
       const name = item ? ITEMS[item].name : 'None', b = button(item ? picture(item, false, true) : '<i>–</i>', () => wear({ ...wish, [key]: item }));
@@ -114,7 +129,7 @@ export function feelPage(app: App) {
       return pressed(b, () => feel[key] === item);
     }));
     marks.push(() => { const item = feel[key]; head.textContent = `${title}: ${item ? ITEMS[item].name : 'None'}`; });
-    box.append(part);
+    gear.append(part);
   };
 
   // The bag does the same as these buttons. A main hand and boots are always on, so a click on their slot does nothing.
@@ -126,7 +141,7 @@ export function feelPage(app: App) {
   });
 
   const chips = JOINT_IDS.map(j => { const b = button('', () => { joint = j; mark(); }); b.className = 'joint'; marks.push(() => { const patch = feel.joints[j]; b.innerHTML = `<span>${BETWEEN[j]}</span>${patch ? picture(patch, false, true) : '<i>–</i>'}`; }); return pressed(b, () => joint === j); });
-  box.append(row('Patches: what sets off what', ...chips).part);
+  patched.append(row('What sets off what', ...chips).part);
   const patches = row('', ...[null, ...PATCHES].map(patch => {
     const name = patch ? ITEMS[patch].name : 'None', b = button(patch ? picture(patch, false, true) : '<i>–</i>', () => {
       // There is only one Buckle, so it moves over.
@@ -144,16 +159,16 @@ export function feelPage(app: App) {
     const patch = feel.joints[joint], { from, to } = JOINTS[joint], said = patch ? attachedOn(boardOfFeel(feel)!).filter(a => a.patch === patch && [feel[from], feel[to]].includes(a.item as never)) : [];
     does.textContent = [...new Set(said.map(a => `${a.text}.`))].join(' '); does.hidden = !said.length;
   });
-  box.append(patches.part, does);
+  patched.append(patches.part, does);
   const open = button('Open the patchwork', () => app.ask('testing', { sees: true }));
 
   picks('weapon', 'Main hand', CHOICES.weapon);
-  const how = document.createElement('p'); marks.push(() => { const text = HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); box.append(how);
+  const how = document.createElement('p'); marks.push(() => { const text = HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
   picks('offhand', 'Off-hand', CHOICES.offhand); picks('pendant', 'Pendant on your weapon', CHOICES.pendant); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${foes === (about?.fight ?? 'still') ? '' : `&fight=${foes}`}${ally === (about?.ally ?? null) ? '' : `&ally=${ally ?? 'none'}`}${about ? `&about=${about.id}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${foes === (about?.fight ?? 'still') ? '' : `&fight=${foes}`}${ally === (about?.ally ?? null) ? '' : `&ally=${ally ?? 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'cut' ? '' : `&hit=${hitText()}`}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0;
-  describeSetup(() => ({ link: linkOf(), ...feel, enemies: foes, ally, sliders: movedText() || 'as in the game' }));
+  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: foes, ally, sliders: movedText() || 'as in the game', hits: hitText() }));
   const remember = () => { clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
   const knobs = feelKnobs(remember);
   marks.push(() => { knobs.wears([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...new Set(JOINT_IDS.map(j => feel.joints[j] ?? null))].filter(item => item !== null)); remember(); });
@@ -161,20 +176,15 @@ export function feelPage(app: App) {
     const text = `${location.origin}${linkOf()}`, by = () => { prompt('Copy this link', text); };
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => { copy.textContent = 'Copied. Paste it to Claude.'; setTimeout(() => { copy.textContent = 'Copy this setup'; }, 2500); }, by); else by();
   });
-  box.append(open);
-  const left = document.createElement('div'); left.className = 'feel-left'; left.hidden = small || kept.read('feel-sliders') === false;
-  left.append(knobs.element, copy);
-  /** Each side folds away into a small tab, and stays so in this browser. A phone has room for one at a time and begins with none. */
-  const folding = (panel: HTMLElement, name: string, key: string, other: HTMLElement) => {
-    const show = (open: boolean) => { panel.hidden = !open; tab.hidden = open && !small; tab.setAttribute('aria-expanded', String(open)); if (small && open) other.hidden = true; if (!small) kept.write(key, open); };
-    const tab = button(name, () => show(!!panel.hidden)), fold = button('−', () => show(false)), head = document.createElement('header'), title = document.createElement('strong');
-    fold.title = `Fold away: ${name}`; fold.setAttribute('aria-label', fold.title); title.textContent = name; head.className = 'fold'; head.append(title, fold); panel.prepend(head);
-    tab.className = 'feel-tab'; tab.hidden = !panel.hidden; tab.setAttribute('aria-expanded', String(!panel.hidden));
-    return tab;
-  };
-  const tabs = [folding(box, 'Gear and enemies', 'feel-gear', left), folding(left, 'Sliders', 'feel-sliders', box)];
-  tabs[0]!.classList.add('right');
-  side().append(...tabs, left, box);
+  patched.append(open);
+  copy.className = 'copy';
+  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(knobs.element, copy) });
+  hits.head.remove();
+  section({ id: 'hits', name: 'Hit effect', side: 'right', element: inside(hits.picks) });
+  section({ id: 'new', name: 'New', side: 'right', element: news.part });
+  section({ id: 'fight', name: 'Enemies and allies', side: 'right', element: fights });
+  section({ id: 'gear', name: 'Gear', side: 'right', element: gear });
+  section({ id: 'patches', name: 'Patches', side: 'right', element: patched });
 
   // ---- which patch fires on which hit ----
   const strip = document.createElement('div'); strip.className = 'feel-strip'; document.getElementById('hud')!.append(strip);

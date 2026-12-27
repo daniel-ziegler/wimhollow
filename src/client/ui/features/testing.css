@@ -6,3 +6,6 @@
 .start-over .answers { display: flex; flex-wrap: wrap; gap: .5rem; }
 .start-over .answers button { flex: 1 1 auto; }
 .start-over .erase { background: #b8573f; color: #fff8e4; }
+.start-over label[hidden] { display: none; }
+#side #reset-world { border: 3px solid #1d1830; background: var(--button); }
+#side #reset-world:hover { background: var(--button-top); }

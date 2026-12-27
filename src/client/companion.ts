@@ -3,7 +3,7 @@
 // view/features/companion.ts draws it, and ui/features/companion.ts shows what it says.
 import type { WimSays } from '../rules/features/wim';
 import { lanternOf, wimIn } from '../rules/features/wim';
-import { CALLS } from '../rules/features/guide';
+import { isWimLine, type WimLineId } from '../rules/wim-lines';
 import { INTRO_STEPS, type GuideStep } from '../rules/features/guide-steps';
 import type { Thing } from '../rules/things';
 import { REVIVE } from '../rules/features/revive';
@@ -17,6 +17,7 @@ import { WIM } from './view/features/wim';
 import { RIGHT } from './view/ruin/picture';
 import { FASTER, SWIRL } from './view/wim-body';
 import { OUT_AFTER, sinceLit } from './wim';
+import { wimText } from './wim-lines';
 
 interface Spot { x: number; z: number }
 /** What it says once you talk to it. It stays until you leave or press again. big: it turns into the large Wim for it. */
@@ -42,10 +43,9 @@ const PACE = {
 } as const;
 /** Whose turn each puzzle is on the trail. */
 const TURN: { readonly [board: string]: typeof INTRO_STEPS[number] } = { dawn: 'puzzle', pen: 'garden2', glen: 'garden3' };
-const WOKE = 'You woke me! ';
-const EARLY = `${WOKE}So soon! Now try the puzzle with the red flag.`;
-/** Someone solved a puzzle whose turn comes later. */
-const AHEAD = 'You solved that one already!';
+/** The line for a step of the trail (rules/wim-lines.ts), or null where it has none. */
+const lineOf = (step: GuideStep): WimLineId | null => { const id = `step.${step}`; return isWimLine(id) ? id : null; };
+const lower = (goal: string) => `${goal.charAt(0).toLowerCase()}${goal.slice(1)}`;
 /** How long the way shines after you asked, in milliseconds. */
 const LIGHTS = 9000;
 
@@ -60,7 +60,7 @@ export class Companion {
   private readonly going = { x: 0, z: 0 };
   private step: GuideStep | null = null;
   /** Something new that you haven't asked it about yet, and for how long it has had that, in milliseconds. It never speaks first, because Becca wants it quiet until people talk to it. */
-  private fresher: string | null = null; private asks = 0;
+  private fresher: (() => string) | null = null; private asks = 0;
   private said = 0;
   /** What it says, one beat at a time, which of them shows, and for how long already. */
   private beats: readonly string[] = []; private beat = 0; private shown = 0;
@@ -83,13 +83,13 @@ export class Companion {
     if (step === this.step) return;
     const first = this.step === null;
     this.step = step; this.lead = null; this.looked = 0;
-    let text = CALLS[step];
-    if (!text || (first && step === 'done')) return;
-    if (step === 'bench' && (first || this.early)) text = text.replace(WOKE, '');
+    const line = lineOf(step);
+    if (!line || (first && step === 'done')) return;
+    const woke = step === 'bench' && !first && !this.early;
     // What it said or wanted to say about the step before is over.
-    this.wants(text); this.words = null;
+    this.wants(() => `${woke ? `${wimText('woke')} ` : ''}${wimText(line)}`); this.words = null;
   }
-  private wants(text: string) { this.fresher = text; this.asks = 0; }
+  private wants(text: () => string) { this.fresher = text; this.asks = 0; }
   /** It has something new to say. */
   get isAsking() { return this.fresher !== null && !this.words; }
   /** Says this now, over anything else. */
@@ -103,7 +103,8 @@ export class Companion {
   /** You talked to it on the trail: it says what is new, or again what to do now, and lights the way there. */
   again() {
     if (!this.step) return;
-    this.say({ text: this.fresher ?? (CALLS[this.step] ?? this.next()).replace(WOKE, ''), needs: [], big: true });
+    const line = lineOf(this.step);
+    this.say({ text: this.fresher?.() ?? (line ? wimText(line) : this.next()), needs: [], big: true });
     this.fresher = null; this.lights = LIGHTS; this.shows = []; this.looked = 0;
   }
   /** How long the way still shines, in milliseconds, and where: from you to what your goal is about. */
@@ -142,7 +143,7 @@ export class Companion {
       // The large Wim that just came out of the lantern, in the same place.
       this.place(home); this.change = SWIRL; this.clear = 1;
       this.early = this.step === 'puzzle' || this.step === 'gather';
-      if (this.early) { this.wants(EARLY); this.words = null; }
+      if (this.early) { this.wants(() => `${wimText('woke')} ${wimText('early')}`); this.words = null; }
       this.greets = 3; this.stand = { ...home };
     }
     this.out = out;
@@ -175,10 +176,10 @@ export class Companion {
     for (const t of things) if (t.kind === 'garden' && t.state.solved === true) solved.add(String(t.state.board));
     const before = this.solved; this.solved = solved;
     if (!before || !this.step || this.step === 'done') return;
-    for (const board of solved) if (!before.has(board) && TURN[board] !== this.step && INTRO_STEPS.indexOf(TURN[board] ?? 'done') > INTRO_STEPS.indexOf(this.step as typeof INTRO_STEPS[number])) { this.wants(`${AHEAD} ${this.next()}`); this.words = null; }
+    for (const board of solved) if (!before.has(board) && TURN[board] !== this.step && INTRO_STEPS.indexOf(TURN[board] ?? 'done') > INTRO_STEPS.indexOf(this.step as typeof INTRO_STEPS[number])) { this.wants(() => `${wimText('ahead')} ${this.next()}`); this.words = null; }
   }
   /** What comes next, as a sentence. */
-  private next(): string { const { text } = leadOf(this.game); return text ? `Now ${text.charAt(0).toLowerCase()}${text.slice(1)}.` : ''; }
+  private next(): string { const { text } = leadOf(this.game); return text ? wimText('next', { goal: lower(text) }) : ''; }
   /** It has a word for whoever comes to the Seamantis too early. */
   private warns(me: Spot) {
     const { game } = this, { mantis } = game.land.map, at = this.step ? INTRO_STEPS.indexOf(this.step as typeof INTRO_STEPS[number]) : -1;
@@ -187,7 +188,7 @@ export class Companion {
     if (far > PACE.off) { if (this.warned) this.fresher = null; this.warned = 0; }
     else if (near > this.warned) {
       this.warned = near;
-      this.wants(`${near === 2 ? 'She won’t wake for us yet.' : 'Shh! The Seamantis sleeps there, and we’re not ready.'}${next ? ` First: ${next.charAt(0).toLowerCase()}${next.slice(1)}.` : ''}`);
+      this.wants(() => `${wimText(near === 2 ? 'mantis.close' : 'mantis.near')}${next ? ` ${wimText('first', { goal: lower(next) })}` : ''}`);
     }
   }
 

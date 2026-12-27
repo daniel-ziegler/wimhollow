@@ -1,0 +1,8 @@
+#newer { position: absolute; z-index: 5; top: max(.5rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .6rem; max-width: min(40rem, calc(100vw - 36rem)); padding: .2rem .3rem .2rem .9rem; border-radius: 1.4rem; background: rgb(24 28 52 / .92); pointer-events: auto; }
+#newer[hidden] { display: none; }
+#newer p { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; color: #8ff5df; font-weight: 700; }
+#newer button { flex: none; min-height: 2.1rem; padding: .15rem .8rem; font-size: .82rem; }
+#newer label { flex: none; display: flex; align-items: center; gap: .3rem; padding-right: .7rem; font-size: .75rem; opacity: .85; }
+#newer input { width: 1rem; height: 1rem; min-height: 0; margin: 0; accent-color: #8fd8c4; }
+@media (max-width: 1100px) { #newer { max-width: calc(100vw - 1.2rem); top: max(6rem, calc(env(safe-area-inset-top) + 5.6rem)); } }
+@media (max-width: 740px) { #newer { flex-wrap: wrap; width: 12.6rem; left: auto; right: .6rem; transform: none; padding: .5rem .7rem; border-radius: 1rem; } #newer p { white-space: normal; } #newer button { min-height: 2.75rem; } }
