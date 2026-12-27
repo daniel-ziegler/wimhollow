@@ -153,7 +153,7 @@ ${PLOT}
         float rough = ns(v*vec2(.5, 1.5) + vec2(uTime*.05, 0.)), d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.14 + (ns(p*.55 + 7.) - .5)*.04;
 #ifdef RIVER
         // Everything in it moves down the river at one speed, and spreads around stones. Its banks stand still.
-        float run = vFlow.x - uTime*1.25, aside = vFlow.y - vRock.z + (ns(vec2(run*.16, 3.)) - .5)*.7;
+        float run = vFlow.x - uTime*3.4, aside = vFlow.y - vRock.z + (ns(vec2(run*.16, 3.)) - .5)*.7;
         rough = mix(rough, ns(vec2(run*.3, aside*1.15)), vFlow.w); d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.2;
 #endif
         // Three clear depths with a narrow soft edge between them. The bank up the screen throws its shade on the water below it.
@@ -199,7 +199,7 @@ ${SAND}
       void main() {
         vec2 p = vAt.xz; float edge = coast(p); if (edge < 0.) discard; vec4 g = ground(p); float shore = g.a*8. - 4., s = sunny(p, g.r); vec3 k = lightOn(vAt); float mist = mistOn(vAt), glow = lively(p);
 #ifdef RIVER
-        if (shore >= 0. || abs(vFlow.y) > 3.8) discard;
+        if (shore >= 0. || abs(vFlow.y) > 4.4) discard;
 #endif
         if (shore < 0.) { vec3 c = inLight(water(p, shore)*mix(vec3(.55, .7, .82), vec3(1.04), s), k); c = mix(mirrored(c, p, shore), vec3(.3, .95, .9), rim*glow*.8); o = shown(inMist(c, mist)); return; }
         k += shoreGlow(glow, shore);

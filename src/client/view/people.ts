@@ -315,8 +315,8 @@ export class PeopleView {
       }
       if (person.outfit) figure.dress?.wear(person.outfit, seconds);
       const { x, z, facing } = person.shown;
-      const ground = this.footing(x, z);
-      figure.group.position.set(x + (person.lunge?.x ?? 0), ground + (person.pose?.lift ?? 0) - DEEP * this.wading(x, z), z + (person.lunge?.z ?? 0));
+      const ground = person.pose?.afloat ? 0 : this.footing(x, z);
+      figure.group.position.set(x + (person.lunge?.x ?? 0), ground + (person.pose?.lift ?? 0) - (person.pose?.afloat ? 0 : DEEP * this.wading(x, z)), z + (person.lunge?.z ?? 0));
       // The usual shadow never falls on rocks.
       const high = this.perch(x, z), perch = high !== null, from = perch ? shadow : shadowOnRock, to = perch ? shadowOnRock : shadow;
       if (perch) shadowOnRock.uniforms.uHigh!.value = high;

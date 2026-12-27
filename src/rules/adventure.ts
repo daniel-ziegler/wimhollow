@@ -191,6 +191,8 @@ export class Adventure {
   news(feature: FeatureName, news: Note, to?: Player) { this.host.tell({ t: 'news', feature, news }, to); }
   /** Puts someone somewhere else at once, or as near as there is room. */
   moveTo(player: Player, x: number, z: number) { this.world.moveTo(player, x, z); }
+  /** Takes someone along with something that moves, such as a canoe. Call it on every step. Until it ends their own steps do nothing. */
+  carry(player: Player, x: number, z: number, facing: number) { this.world.carry(player, x, z, facing); }
 
   // ---- for whoever runs the world ----
   /** What someone needs to know when they arrive. */

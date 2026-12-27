@@ -1,0 +1,105 @@
+// The canoe: it goes on the river, and whoever gets in is taken down to the beach in the west. How a ride goes is in rules/ride.ts.
+import type { Adventure } from '../adventure';
+import type { Land } from '../land';
+import type { WorldMap } from '../map';
+import { round } from '../numbers';
+import { lasts, laneAt, laneOf, onLane, ridingAt, type Ride } from '../ride';
+import type { Spot } from '../spots';
+import type { Thing } from '../things';
+import type { Player } from '../world';
+import { isDown } from './combat';
+import type { Feature } from './feature';
+
+/** How far from the middle of the river someone may point, how far beside it a canoe lies at most, how far apart canoes are, and how close to a bridge and to the end of the river none may lie. */
+const REACHES = 4.2, BESIDE = 1.9, APART = 3.8, BRIDGE = 2.6, END = 45;
+/** Where a canoe would lie if someone puts it down here, and how it is turned, or null. The browser asks too. */
+export function canoeSpot({ map, things }: Land, x: number, z: number): (Spot & { way: number }) | null {
+  const river = map.wild?.river, lane = river && laneOf(river);
+  if (!river?.ride || !lane) return null;
+  const { at, off } = onLane(lane, x, z);
+  if (Math.abs(off) > REACHES || at < river.ride.from || at > lane.end - END) return null;
+  const mid = laneAt(lane, at);
+  for (const beside of [Math.min(BESIDE, Math.abs(off)), 1.6, 1.3, 0.9, 0.4]) {
+    const aside = Math.sign(off) * Math.min(beside, Math.abs(off)), spot = { x: round(mid.x + Math.cos(mid.way) * aside), z: round(mid.z - Math.sin(mid.way) * aside), way: round(mid.way) };
+    if (map.wild!.shore(spot.x, spot.z) > -0.55) continue;
+    if (map.wild!.decks?.some(d => Math.hypot(d.x - spot.x, d.z - spot.z) < BRIDGE) || [...things.values()].some(t => t.kind === 'canoe' && !t.state.ridden && Math.hypot(t.x - spot.x, t.z - spot.z) < APART)) return null;
+    return spot;
+  }
+  return null;
+}
+const QUARTER = Math.PI / 2;
+
+/** One ride: who, in which canoe, how it goes, and how many milliseconds ago it began. */
+export type RideNews = [who: number, canoe: number, from: number, off: number, x: number, z: number, ago: number];
+interface Under extends Ride { readonly canoe: Thing; readonly began: number }
+const rides = new WeakMap<Adventure, Map<Player, Under>>();
+const ridesIn = (adventure: Adventure) => { let all = rides.get(adventure); if (!all) rides.set(adventure, all = new Map()); return all; };
+const tell = (adventure: Adventure, to?: Player) => adventure.news('canoe', { rides: [...ridesIn(adventure)].map(([{ id }, { canoe, from, off, x, z, began }]): RideNews => [id, canoe.id, from, off, x, z, adventure.now - began]) }, to);
+
+/** The canoe lies where the ride is now, on the water or on the sand. */
+function leave(adventure: Adventure, player: Player, ride: Under, landed: boolean) {
+  const lane = laneOf(adventure.land.map.wild!.river!)!, { canoe: { x, z, way } } = ridingAt(lane, ride, landed ? lasts(lane, ride) : (adventure.now - ride.began) / 1000);
+  // On the sand they lie side by side, away from the open part of the beach.
+  const there = landed ? adventure.thingsOf('canoe').filter(t => !t.state.afloat && Math.hypot(t.x - x, t.z - z) < 8).length : 0;
+  ridesIn(adventure).delete(player);
+  adventure.remove(ride.canoe);
+  adventure.add('canoe', round(x - Math.min(there, 2) * 1.2), round(z + (there % 3) * 0.3), { turn: round(way / QUARTER), afloat: !landed });
+}
+
+export const canoe: Feature = {
+  gear: true,
+  open(adventure) { for (const thing of adventure.thingsOf('canoe')) if (thing.state.ridden) adventure.change(thing, { ridden: false }); },
+  joined(adventure, player) { tell(adventure, player); },
+  left(adventure, player) {
+    const ride = ridesIn(adventure).get(player);
+    if (ride) { leave(adventure, player, ride, false); tell(adventure); }
+  },
+  step(adventure) {
+    const all = ridesIn(adventure);
+    if (!all.size) return;
+    const lane = laneOf(adventure.land.map.wild!.river!)!;
+    for (const [player, ride] of [...all]) {
+      const at = ridingAt(lane, ride, (adventure.now - ride.began) / 1000);
+      // Nothing reaches them on the water.
+      player.dodge = Math.max(player.dodge, 3);
+      adventure.carry(player, round(at.x), round(at.z), at.facing);
+      if (!at.done) continue;
+      leave(adventure, player, ride, true);
+      adventure.moveTo(player, at.x, at.z);
+      tell(adventure);
+    }
+  },
+  useItem: {
+    canoe(adventure, player, { x, z }) {
+      const spot = canoeSpot(adventure.land, x, z);
+      if (!spot) { adventure.say(player, 'A canoe goes on the river.'); return; }
+      if (adventure.take(player, { canoe: 1 })) adventure.add('canoe', spot.x, spot.z, { turn: round(spot.way / QUARTER) });
+    },
+  },
+  use: {
+    canoe(adventure, player, thing) {
+      if (isDown(adventure, player) || ridesIn(adventure).has(player)) return;
+      if (!thing.state.afloat) { adventure.remove(thing); adventure.give(player, { canoe: 1 }); return; }
+      const river = adventure.land.map.wild?.river, lane = river && laneOf(river);
+      if (!lane) return;
+      const { at, off } = onLane(lane, thing.x, thing.z);
+      ridesIn(adventure).set(player, { canoe: thing, from: round(at), off: round(off), x: round(player.x), z: round(player.z), began: adventure.now });
+      adventure.change(thing, { ridden: true });
+      tell(adventure);
+    },
+  },
+};
+
+/** Dry ground beside the river, for a page made for trying: about half a minute above the sea. */
+export function besideRiver(map: WorldMap): Spot {
+  const lane = laneOf(map.wild!.river!)!;
+  for (let at = lane.end - 400; at < lane.end; at += 0.5) {
+    const { x, z, way } = laneAt(lane, at);
+    // Down the screen from it, so that the river shows, and with room around.
+    for (const side of [1, -1]) for (let off = 2.4; off < 4.2; off += 0.2) {
+      const a = x + Math.cos(way) * off * side, b = z - Math.sin(way) * off * side, shore = map.wild!.shore(a, b);
+      if ((a - x) * 0.67 + (b - z) * 0.74 > 1.6 && shore > 0.25 && shore < 0.6 && !map.wild!.decks!.some(d => Math.hypot(d.x - a, d.z - b) < 10) && !map.scenery.some(s => Math.hypot(s.x - a, s.z - b) < 2.6)) return { x: round(a), z: round(b) };
+    }
+  }
+  return map.spawn;
+}

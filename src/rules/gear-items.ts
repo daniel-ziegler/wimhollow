@@ -75,6 +75,8 @@ export const GEAR_ITEMS = {
   planter: { name: 'Planter', group: 'tools', use: 'Place' },
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },
   pail: { name: 'Pail', group: 'tools' },
+  /** For the river, see features/canoe.ts. */
+  canoe: { name: 'Canoe', group: 'tools', use: 'Place' },
   dewberry_seed: { name: 'Dewberry seed', group: 'plants', use: 'Plant' },
   bellsquash_seed: { name: 'Bellsquash seed', group: 'plants', use: 'Plant' },
   moonmorel_seed: { name: 'Moonmorel spore', group: 'plants', use: 'Plant' },
@@ -131,6 +133,7 @@ export const GEAR_RECIPES = {
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
+  canoe: { makes: 'canoe', needs: { birch_wood: 10, reed: 6, beeswax: 3 } },
   pick_stone: { makes: 'pick_stone', needs: { branch: 3, stone: 4 } },
   pick_amber: { makes: 'pick_amber', needs: { pick_stone: 1, birch_wood: 2, amber: 6 } },
   pick_silver: { makes: 'pick_silver', needs: { pick_amber: 1, oak_wood: 2, dawnsilver: 6 } },

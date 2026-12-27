@@ -2,7 +2,7 @@
 // So one flat card stands for it, and still people walk in front of it, behind it and between its roots.
 import * as THREE from 'three';
 import solid from '../../../rules/area-solids.json';
-import { floorOf } from '../../../rules/brook';
+import { floorOf, type Bridge } from '../../../rules/brook';
 import { GRANDS, isDeck, type AreaId } from '../../../rules/areas-map';
 import type { Scenery } from '../../../rules/map';
 import { STRUCK, sway, TOUCH, type Swing } from '../forest/hollow-things';
@@ -24,7 +24,7 @@ const SWAYS: { readonly [A in AreaId]?: number } = { birches: 0.1, flowers: 0.16
 const HIGHEST = 30; // where the giant trunks end, above any picture
 const topOf = (top: number) => (top > 15 ? HIGHEST : top), isTrunk = (s: Scenery) => GRANDS[s.look!]!.key.startsWith('trunk'), isRuin = (s: Scenery) => { const { key } = GRANDS[s.look!]!; return key.includes('ruin') || isDeck(key); };
 /** Which way a bridge is painted. */
-const turnOf = (key: string) => (key.endsWith('1') ? 0 : 1);
+const turnOf = (key: string) => (Number(key.at(-1)) - 1) as Bridge;
 /** Points of your body on the screen, in tiles from your feet, and how many of them are covered when it begins to open and when it is all open. A mere sliver doesn't count, because the hole would show beside someone in full view. */
 const BODY = [0.1, 0.28, 0.46, 0.64, 0.82, 1].flatMap(y => [-0.22, -0.11, 0, 0.11, 0.22].map(x => [x, y] as const)), BEGINS = 4, ALL_OPEN = 18;
 const COARSE = 8; // points of a sheet for each one of its outline

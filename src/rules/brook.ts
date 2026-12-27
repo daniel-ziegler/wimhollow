@@ -13,31 +13,51 @@ const BENDS: readonly Point[] = [
 ];
 /** What the river keeps to: the broken bridge, and where the path wades through it. */
 const KEPT: readonly Point[] = [[276.4, 594.3], [260, 520]];
+/** A river: its middle from its beginning to its end, how far the water has come at each of those points, and how far to each side its water may reach. */
+export interface River { readonly course: readonly Point[]; readonly run: readonly number[]; readonly aside: number;
+  /** Where a canoe can go, on a river that has that: from how far down people get in, the last stretch, where it leaves the middle and slides onto the sand, and where they step out. */
+  readonly ride?: { readonly from: number; readonly leaves: number; readonly landing: readonly Point[]; readonly out: Point } }
+const smoothed = (line: readonly Point[], times: number) => { for (let k = 0; k < times; k++) line = line.map(([x, z], i): Point => { const a = line[i - 1], b = line[i + 1]; return a && b ? [x / 2 + (a[0] + b[0]) / 4, z / 2 + (a[1] + b[1]) / 4] : [x, z]; }); return line; };
+const runOf = (line: readonly Point[]) => line.reduce<number[]>((all, [x, z], i) => { const before = line[i - 1]; all.push(before ? all[i - 1]! + length(x - before[0], z - before[1]) : 0); return all; }, []);
 const WOUND: readonly Point[] = along(BENDS, 9).map(([x, z]) => {
   const free = Math.min(1, ...KEPT.map(([a, b]) => Math.max(0, length(x - a, z - b) - 4) / 8));
   return [x + (noise(x / 7.5, z / 7.5, 751) - 0.5) * 8 * free, z + (noise(x / 7.5, z / 7.5, 752) - 0.5) * 8 * free];
 });
 /** The middle of the river from its beginning to its end, about every tile and a half. Smaller bends lie on the larger ones.
  * Every point goes halfway to the middle of the two beside it, a few times, so that no bend is a corner. */
-export const COURSE: readonly Point[] = [0, 1, 2].reduce((line: readonly Point[]) => line.map(([x, z], i): Point => { const a = line[i - 1], b = line[i + 1]; return a && b ? [x / 2 + (a[0] + b[0]) / 4, z / 2 + (a[1] + b[1]) / 4] : [x, z]; }), WOUND);
+export const COURSE: readonly Point[] = smoothed(WOUND, 3);
 /** How far the water has come at each of those points, in tiles. */
-export const RUN: readonly number[] = COURSE.reduce<number[]>((all, [x, z], i) => { const before = COURSE[i - 1]; all.push(before ? all[i - 1]! + length(x - before[0], z - before[1]) : 0); return all; }, []);
+export const RUN: readonly number[] = runOf(COURSE);
+export const SOUTHWARD: River = { course: COURSE, run: RUN, aside: 3.9 };
 
-/** The two bridges as they are painted, by how they are turned: from left to right on the screen, and up to the right. */
-const TURNS = [[0.7431, 0.6691], [0.0528, 0.9986]] as const;
+/** The river since `wide-8`, which runs the other way: from a spring behind the broken bridge up through the same bends, and then west into the sea beside the beach there. It is wider and its bends are rounder, so that a canoe gets through. */
+const WEST_BENDS: readonly Point[] = [
+  [285, 614], [284, 604], [276.4, 594.3], [268, 585], [271, 575], [279, 567], [272, 558], [258, 556], [251, 546], [257, 533], [261, 520], [254, 509], [240, 508], [227, 506], [220, 495], [229, 484], [243, 480], [247, 467], [237, 457], [232, 445], [242, 436], [257, 435], [269, 427], [268, 414], [257, 404], [250, 393],
+  [240, 382], [226, 382], [214, 376], [206, 364], [200, 350], [189, 338], [174, 334], [160, 336], [148, 328], [142, 314], [143, 298], [134, 284], [119, 277], [103, 275], [90, 266], [82, 252], [76, 238], [64, 230], [52, 222], [44, 212], [32, 210], [20, 206], [10, 200], [-2, 197], [-16, 196],
+];
+const WEST_LINE = smoothed(along(WEST_BENDS, 9), 5);
+export const WESTWARD: River = { course: WEST_LINE, run: runOf(WEST_LINE), aside: 4.5, ride: { from: 34, leaves: 25, landing: [[21.5, 205.6], [18.2, 204.4], [15.6, 205.2], [14.2, 207.2], [13.6, 209.4]], out: [15.3, 210.2] } };
+/** Spots along its new half that belong to the Boulder Brook, so that the area goes with the river to the sea. */
+export const WEST_BANKS: readonly (readonly [x: number, z: number, radius: number])[] = WEST_BENDS.slice(26, -3).flatMap(([x, z], i, all): [number, number, number][] => { const next = all[i + 1]; return next ? [[x, z, 15], [(x + next[0]) / 2, (z + next[1]) / 2, 15]] : [[x, z, 13]]; });
+
+/** Which of the painted bridges it is. The first two are low. A canoe fits under the four high ones, which lie an eighth of a turn apart. */
+export type Bridge = 0 | 1 | 2 | 3 | 4 | 5;
+/** How they are turned on the screen: from left to right, and up to the right. The high ones: from left to right, up to the right, straight up, and up to the left. */
+const TURNS = [[0.7431, 0.6691], [0.0528, 0.9986], [0.7432, 0.6691], [0.0528, 0.9986], [-0.669, 0.7433], [-0.9986, 0.0526]] as const;
+const HIGH_LONG = 6.6, HIGH_HUMP = 2.3;
 const HALF_LONG = 4.4, HALF_WIDE = 1.05, HUMP = 1.12;
-export const bridgeAt = (x: number, z: number, turn: 0 | 1): Deck => ({ x, z, cos: TURNS[turn][0], sin: TURNS[turn][1], long: HALF_LONG, wide: HALF_WIDE, high: HUMP });
+export const bridgeAt = (x: number, z: number, turn: Bridge): Deck => ({ x, z, cos: TURNS[turn][0], sin: TURNS[turn][1], long: turn > 1 ? HIGH_LONG : HALF_LONG, wide: HALF_WIDE, high: turn > 1 ? HIGH_HUMP : HUMP });
 export const STONE = { wide: 0.68, high: 0.18, apart: 1.08 } as const;
 /** What stops people along the sides of a bridge, at size 1 and as area-solids.json has it. */
-export const sidesOf = (turn: 0 | 1): (readonly [x: number, z: number, r: number])[] => {
-  const [cos, sin] = TURNS[turn], all: [number, number, number][] = [];
-  for (let i = -9; i <= 9; i++) for (const side of [-1.14, 1.14]) all.push([i * 0.4 * cos + side * sin, -i * 0.4 * sin + side * cos, 0.24]);
+export const sidesOf = (turn: Bridge): (readonly [x: number, z: number, r: number])[] => {
+  const [cos, sin] = TURNS[turn], all: [number, number, number][] = [], ends = turn > 1 ? 15 : 9;
+  for (let i = -ends; i <= ends; i++) for (const side of [-1.14, 1.14]) all.push([i * 0.4 * cos + side * sin, -i * 0.4 * sin + side * cos, 0.24]);
   return all;
 };
 /** Spots along the middle of a bridge. */
-export const floorOf = (turn: 0 | 1): (readonly [x: number, z: number])[] => Array.from({ length: 9 }, (_, i) => [(i - 4) * 0.95 * TURNS[turn][0], (4 - i) * 0.95 * TURNS[turn][1]]);
+export const floorOf = (turn: Bridge): (readonly [x: number, z: number])[] => { const half = turn > 1 ? 6 : 4; return Array.from({ length: half * 2 + 1 }, (_, i) => [(i - half) * 0.95 * TURNS[turn][0], (half - i) * 0.95 * TURNS[turn][1]]); };
 
-export interface Crossing { readonly kind: 'bridge' | 'steps' | 'ford'; readonly x: number; readonly z: number; /** The way the water runs there. */ readonly dx: number; readonly dz: number; readonly turn: 0 | 1 }
+export interface Crossing { readonly kind: 'bridge' | 'steps' | 'ford'; readonly x: number; readonly z: number; /** The way the water runs there. */ readonly dx: number; readonly dz: number; readonly turn: Bridge }
 const EVERY = 21, ORDER = ['steps', 'bridge', 'ford', 'bridge', 'steps', 'bridge', 'ford'] as const;
 /** Every way across. taken: how far something else is that a crossing would be in the way of. */
 export function crossings(taken: (x: number, z: number) => number, size: number): Crossing[] {
@@ -51,7 +71,7 @@ export function crossings(taken: (x: number, z: number) => number, size: number)
       if (RUN[i]! < from || RUN[i]! > from + EVERY - 7 || !before || !after || x < 12 || z < 12 || x > size - 12 || z > size - 12 || taken(x, z) < 9) return;
       const long = length(after[0] - before[0], after[1] - before[1]), dx = (after[0] - before[0]) / long, dz = (after[1] - before[1]) / long;
       const bent = (RUN[i + 2]! - RUN[i - 2]!) / long - 1;
-      TURNS.forEach(([cos, sin], turn) => {
+      TURNS.slice(0, 2).forEach(([cos, sin], turn) => {
         // How much of the bridge would run along the water instead of across it.
         const off = bent * 3 + (kind === 'bridge' ? Math.abs(dx * cos - dz * sin) : turn);
         if (off < least) { least = off; best = { kind, x, z, dx, dz, turn: turn as 0 | 1 }; }
@@ -61,4 +81,35 @@ export function crossings(taken: (x: number, z: number) => number, size: number)
     found.push(kind === 'bridge' && least > 0.36 ? { ...(best as Crossing), kind: 'steps' } : best); next++;
   }
   return found;
+}
+/** The ways over the river that runs west: high bridges alone. There is one wherever a path meets the water, and one in every straight enough stretch between those. path: tiles to the nearest path. */
+const BETWEEN = 38, APART = 24;
+export function highBridges({ course, run }: River, path: (x: number, z: number) => number, taken: (x: number, z: number) => number): Crossing[] {
+  const found: (Crossing & { at: number })[] = [], end = run.at(-1)! - 62;
+  const at = (i: number): (Crossing & { at: number; off: number }) | null => {
+    const [x, z] = course[i]!, before = course[i - 2], after = course[i + 2];
+    if (!before || !after) return null;
+    const long = length(after[0] - before[0], after[1] - before[1]), dx = (after[0] - before[0]) / long, dz = (after[1] - before[1]) / long, bent = (run[i + 2]! - run[i - 2]!) / long - 1;
+    let turn: Bridge = 2, least = 9;
+    for (const t of [2, 3, 4, 5] as const) { const off = Math.abs(dx * TURNS[t][0] - dz * TURNS[t][1]); if (off < least) { least = off; turn = t; } }
+    return { kind: 'bridge', x, z, dx, dz, turn, at: run[i]!, off: bent * 12 + least };
+  };
+  // Where a path comes to the water, at the point of the river that is nearest to its middle.
+  for (let i = 0; i < course.length; i++) {
+    if (path(...course[i]!) > 1.2 || run[i]! > end) continue;
+    let best = i;
+    for (; i < course.length && path(...course[i]!) <= 1.2; i++) if (path(...course[i]!) < path(...course[best]!)) best = i;
+    const bridge = at(best);
+    if (bridge && taken(bridge.x, bridge.z) > 9) found.push(bridge);
+  }
+  for (let from = 34; from < end; from += BETWEEN) {
+    let best: ReturnType<typeof at> = null;
+    course.forEach(([x, z], i) => {
+      if (run[i]! < from || run[i]! > from + BETWEEN - 9 || taken(x, z) < 12 || path(x, z) < 9 || found.some(f => Math.abs(f.at - run[i]!) < APART || length(f.x - x, f.z - z) < 13)) return;
+      const here = at(i);
+      if (here && here.off < (best?.off ?? 0.34)) best = here;
+    });
+    if (best) found.push(best);
+  }
+  return found.sort((a, b) => a.at - b.at);
 }

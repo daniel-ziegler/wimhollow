@@ -96,6 +96,15 @@ export class World {
     this.jumped.add(player);
   }
 
+  /** Puts someone exactly there, also over water. */
+  carry(player: Player, x: number, z: number, facing: number) {
+    Object.assign(player, { x, z, facing });
+    player.queue.length = 0;
+    player.dash = 0;
+    player.ack = player.received;
+    this.jumped.add(player);
+  }
+
   /** Queues steps from a player's browser. Steps already seen are skipped. */
   receive(player: Player, seq: number, moves: Move[], face: number | null = null) {
     player.face = face;
