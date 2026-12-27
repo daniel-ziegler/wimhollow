@@ -68,7 +68,7 @@ export const crafting: StartScreen = app => {
     const all = inOrder(game.recipes), ready = all.filter(id => enoughFor(game.bag, id) > 0);
     for (const id of only ? ready : []) only!.add(id);
     const known = only ? all.filter(id => only!.has(id)) : all;
-    if (!shown || !game.recipes.has(shown)) shown = ready.find(id => fresh.includes(id)) ?? ready.find(id => !have(id)) ?? ready[0] ?? known[0] ?? null;
+    if (!shown || !game.recipes.has(shown)) shown = ready.find(id => fresh.includes(id)) ?? known.find(id => fresh.includes(id)) ?? ready.find(id => !have(id)) ?? known.find(id => !have(id)) ?? ready[0] ?? known[0] ?? null;
     const button = get<HTMLButtonElement>('.only');
     button.hidden = all.length < MANY; button.disabled = !only && !ready.length;
     button.setAttribute('aria-pressed', String(!!only));
@@ -99,8 +99,8 @@ export const crafting: StartScreen = app => {
       const mine = game.bag[item] ?? 0, enough = mine >= wanted;
       return `<li class="${enough ? 'enough' : ''}" ${game.gear ? `data-tip="${item}"` : ''}>${picture(item)}<span>${ITEMS[item].name}</span><b>${mine}/${wanted}</b><i>${enough ? TICK : ''}</i></li>`;
     }).join(''));
-    // A second patch of a kind has no use, so it says so where people choose how many.
-    const spare = game.gear && onlyOne(makes) ? have(shown) ? 'You have one already' : count > 1 ? 'You can only use one' : null : null;
+    // A second patch of a kind, or a second tool, has no use, so it says so where people choose how many.
+    const again = game.gear && !!toolSlotOf(makes) && have(shown) > 0, spare = game.gear && (onlyOne(makes) || toolSlotOf(makes)) ? have(shown) ? 'You have one already' : count > 1 ? 'You can only use one' : null : null;
     get('.amount b').textContent = max ? spare ?? `Enough for ${max}` : short.length === 1 ? `You need ${short[0]![1] - (game.bag[short[0]![0]] ?? 0)} more ${ITEMS[short[0]![0]].name}` : 'You need more resources';
     less.disabled = !max || count <= 1; more.disabled = count >= max;
     const part = (n: number) => (max > 1 ? (n - 1) / (max - 1) * 100 : 0);
@@ -110,7 +110,7 @@ export const crafting: StartScreen = app => {
     get('strong').textContent = String(max ? count : 0);
     for (const [name, value] of [['min', max ? 1 : 0], ['max', max], ['now', max ? count : 0]] as const) rail.setAttribute(`aria-value${name}`, String(value));
     rail.setAttribute('aria-disabled', String(max < 2));
-    put(go, `${HAMMER}<span>Craft${max && count > 1 ? ` ${count}` : ''}</span>`);
+    put(go, `${HAMMER}<span>Craft${max && count > 1 ? ` ${count}` : again ? ' another' : ''}</span>`);
     go.disabled = !max;
     if (game.gear) fit();
   }
@@ -141,6 +141,8 @@ export const crafting: StartScreen = app => {
     if (at === id) return;
     if (fresh.length) handOver.looked([...fresh]);
     fresh = id === null ? [] : handOver.fresh(); only = null;
+    // Each visit begins with what is new or still missing. Left on the last recipe, people made a second axe instead of their pickaxe.
+    shown = null;
     at = id; dragging = null; waiting = 0; count = 1; tell(''); ready = null;
     bench.hidden = at === null;
     hud.classList.toggle('with-windows', at !== null && windowed());

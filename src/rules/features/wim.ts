@@ -8,6 +8,7 @@ import { isPatch } from '../patchwork';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { hasWon } from './ending';
+import { goalsNote, hasGoals } from './has-goals';
 import type { Feature } from './feature';
 import { canLevelUp, hasUsed } from './levels';
 import { hasSeen } from './map';
@@ -115,7 +116,7 @@ function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): Wim
       const next = make(adventure, player, 'workbench');
       return next.needs.length && adventure.knows('thorn_sword') ? { ...next, text: 'A sword… it’s been so long since I saw one. You’ll need a workbench first:' } : next;
     }
-    case 'puzzle': return says('You woke me! Look, a red flag. There’s an old puzzle beside the dirt path, on the way back to the waterfall. Solve it, and the roses may let go.');
+    case 'puzzle': return says('You woke me! Look, a red flag. Solve the old puzzle there, beside the dirt path.');
     case 'seed': return says(!bag.gem_seed ? 'Something sweet lies at the end of the old dirt path. Its seeds grow in a planter.' : bag.planter || adventure.thingsOf('planter').length ? 'That seed wants to grow. Put it in a planter.' : 'That seed wants to grow. Craft a planter for it at your workbench.');
     case 'tuft': return says('Something prickly lives in a clearing beside the stone path. Watch out when it jumps!');
     case 'sword': return make(adventure, player, 'thorn_sword');
@@ -133,13 +134,13 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   if (!armed) return make(adventure, player, 'thorn_sword');
   if (bag.golden_thimble && !bag.needle) return says('Your Golden Thimble wakes the Seamantis. She hangs beside the stone path, on the way to the Mushroom Hollow.');
   if (bag.needle && !hasSewn(adventure, player)) {
-    if (listItems(bag).some(([item]) => isPatch(item))) return says('You have a Needle! Open Patchwork in your bag. The magic cloth copies what you wear. Put a patch in a pocket to give it power.');
+    if (listItems(bag).some(([item]) => isPatch(item))) return says('You have a Needle! Open Patchwork in your bag, and put a patch in a pocket.');
     if (adventure.knows('bramble_thorn')) return make(adventure, player, 'bramble_thorn');
   }
   // After the longer first trail: the way into the two other roles.
   if (adventure.intro && !bag.acorn_shield && !bag.bloom_staff && adventure.knows('acorn_shield')) {
     const next = make(adventure, player, 'acorn_shield');
-    return { ...next, text: `Two lights shine, and two still sleep! With her amber you can protect the others or heal them: make an Acorn Shield or a Bloom Staff. ${next.text}` };
+    return { ...next, text: `Two lights still sleep! An Acorn Shield protects the others, and a Bloom Staff heals them. ${next.text}` };
   }
   if (hasWon(adventure, player)) {
     const rest = [...adventure.thingsOf('garden'), ...adventure.thingsOf('cairns')].some(t => t.state.solved !== true);
@@ -148,8 +149,8 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
     return says('You beat the Wartlock! Follow the new dirt path to the mountain, and solve the puzzle there.');
   }
   if (!row.every(g => g?.state.solved)) return says('There’s another puzzle, further into the forest. Solve that one, too.');
-  if (!bag.waking_coal) return says('Follow the stone path to the Mushroom Hollow. Solve the puzzle of stacked stones there.');
-  return says('Your Waking Coal wakes the Wartlock. Craft better gear first, then go to its shell in the Mushroom Hollow.');
+  if (!bag.waking_coal) return says('The Crusty One sleeps in the Mushroom Hollow, down the stone path. We have to beat it. First, solve the stacked stones there.');
+  return says('Your Waking Coal wakes the Crusty One, in the Mushroom Hollow. Get better gear first. I’m not carrying you home!');
 }
 
 /** The first step that this person hasn't done. The group shares its puzzles, recipes and workbenches, and the rest is their own. How to solve a puzzle is never said here. */
@@ -196,6 +197,8 @@ export const wim: Feature = {
     if (talk !== true || !at || (!adventure.intro && Math.hypot(player.x - at.x, player.z - at.z) > NEAR)) return;
     const next = nextStep(adventure, player), topic = topicOf(next);
     if (heardFromWim(adventure, player) !== topic) adventure.remember(heardNote(adventure, player), topic);
+    // Where the goals don't show from the start, they come from Wim. In worlds with gear this note is for the tablet, a step of the longer trail.
+    if (!adventure.gear && !hasGoals(adventure, player)) adventure.remember(goalsNote(adventure, player), true);
     adventure.news('wim', next as unknown as Note, player);
   },
 };

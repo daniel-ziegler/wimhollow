@@ -38,7 +38,7 @@ export class Situation {
   /** They only stand there and take it, for looking at your own blows. */
   private still = false;
   /** How much further apart than usual they begin. */
-  private readonly space: number;
+  private space: number;
   /** Names in the address that the game doesn't know. */
   readonly unknown: string[] = [];
 
@@ -118,8 +118,8 @@ export class Situation {
   }
 
   /** Others from now on. still: they stand there, never hit back and never fall. */
-  meet(kinds: readonly ImpKind[], still: boolean, boss = false) {
-    this.kinds.splice(0, Infinity, ...kinds); this.still = still; this.boss = boss;
+  meet(kinds: readonly ImpKind[], still: boolean, boss = false, space = 1) {
+    this.kinds.splice(0, Infinity, ...kinds); this.still = still; this.boss = boss; this.space = space;
     this.fight();
   }
 
