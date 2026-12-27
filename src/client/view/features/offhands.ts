@@ -21,7 +21,7 @@ const BACK = 260;
 let left: number = KNIVES.most;
 export const knivesLeft = () => left;
 
-/** Coming back, they spin and rise in an arc. */
+/** Coming back, they spin and rise in an arc. to: read it, and never change what it gives. */
 interface Thrown { from: THREE.Vector3; to: () => THREE.Vector3; at: number; ms: number; back: boolean }
 interface Trail { ribbon: Ribbon; of: Thrown }
 
@@ -52,7 +52,7 @@ function live(game: Game): Scene {
     frame(now) {
       thrown = thrown.filter(f => now < f.at + f.ms);
       knives.place(thrown.filter(f => now >= f.at).map(f => {
-        const q = clamp((now - f.at) / f.ms), way = f.to().sub(f.from), turn = new THREE.Quaternion().setFromUnitVectors(UP, way.lengthSq() ? way.normalize() : UP);
+        const q = clamp((now - f.at) / f.ms), way = new THREE.Vector3().subVectors(f.to(), f.from), turn = new THREE.Quaternion().setFromUnitVectors(UP, way.lengthSq() ? way.normalize() : UP);
         if (f.back) turn.premultiply(new THREE.Quaternion().setFromAxisAngle(EYE, now * 0.03));
         return new THREE.Matrix4().compose(where(f, q), turn, new THREE.Vector3(1.2, 1.2, 1.2));
       }));
