@@ -199,7 +199,7 @@ export class Wind {
         // Across its way and across its width. It never turns over, also when a blade comes over the head.
         const k = spots.indexOf(spot); along.subVectors(spots[Math.min(spots.length - 1, k + 1)]!.tip, spots[Math.max(0, k - 1)]!.tip); side.subVectors(b, a); const broad = side.length(); along.cross(side);
         if (along.lengthSq() > 1e-10) { along.normalize(); if (along.dot(bulge) < 0) along.negate(); bulge.copy(along); }
-        const thick = l.thick * Math.min(1, broad / 0.5) * (1 - 0.5 * age), strong = l.strong * t.strong;
+        const thick = l.thick * Math.min(1, broad / 0.5) * (1 - 0.5 * age), strong = l.strong * t.strong * smooth(clamp((gone - begin.gone) / 0.3)) * smooth(clamp((end.gone - gone) / 0.2));
         ridge.lerpVectors(a, b, RIDGE);
         rows.push({ edge: a.clone(), ridge: ridge.clone(), inner: b.clone(), out: bulge.clone().multiplyScalar(thick), looks: bulge.y, gone, age, strong, body, joins: open });
         open = true; drawn = gone; continue;
@@ -329,8 +329,8 @@ export class Wind {
       else if (r.look === 'shimmer') this.lay('shimmer', parts, way => { place(way, go + 0.04, 0.05, a); place(way, Math.max(0.02, go - band), 0.05, b); }, way => way * 3, 1, -1, age, strong, 0, seed, tint);
       else {
         // A low wall of air that rolls outward in waves, and torn streaks on the ground that it leaves behind.
-        this.lay('brush', parts, way => { const high = tall * (0.62 + 0.24 * Math.sin(way * waves + seed * 9 + spin * q * 2.5) + 0.14 * Math.sin(way * (waves * 2 + 1) - seed * 5)); place(way, go + high * 0.45, high, a); place(way, go - 0.06, 0.02, b); }, way => way * far * 0.9, 0, 0.95, 0.12 + 0.88 * age, strong, 1, seed, tint);
-        this.lay('brush', parts, way => { place(way, go, 0.05, a); place(way, Math.max(0.02, go - (0.35 + 0.3 * small) * l.tall), 0.05, b); }, way => way * far * 0.7, 0.1, 1.1, 0.25 + 0.75 * age, strong * 0.8, 1, seed, tint);
+        this.lay('brush', parts, way => { const high = tall * (0.62 + 0.24 * Math.sin(way * waves + seed * 9 + spin * q * 2.5) + 0.14 * Math.sin(way * (waves * 2 + 1) - seed * 5)); place(way, go + high * 0.45, high, a); place(way, go - 0.06, 0.02, b); }, way => way * far * 0.9, 0, 1, 0.12 + 0.88 * age, strong, 1, seed, tint);
+        this.lay('brush', parts, way => { place(way, go, 0.05, a); place(way, Math.max(0.02, go - (0.35 + 0.3 * small) * l.tall), 0.05, b); }, way => way * far * 0.7, 0, 1, 0.25 + 0.75 * age, strong * 0.8, 1, seed, tint);
       }
       if (r.look === 'gust' && q < 0.85 && this.bits) {
         r.shed += seconds * 1000 / Math.max(1, r.ends - r.at) * (4 + far * 7) * l.amount;
