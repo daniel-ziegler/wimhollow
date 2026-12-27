@@ -9,6 +9,7 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   feel: COMBAT,
   mining: 'world=gear&show=mining',
   farm: 'world=gear&show=farm',
+  crops: 'world=gear&show=crops',
   mountain: 'world=gear&show=mountain',
   seamantis: 'world=gear&show=seamantis',
   bellwether: 'world=gear&show=bellwether',
