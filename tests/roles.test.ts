@@ -6,7 +6,7 @@ import { STEP_MS } from '../src/rules/config';
 import { laidBoard } from '../src/rules/features/build';
 import { harm, healthOf, spawnFoe } from '../src/rules/features/combat';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
-import { lungeOf, lungeSteps, stabsOf } from '../src/rules/features/spear';
+import { lungeOf, lungeSteps } from '../src/rules/features/spear';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
 import { boardOf } from '../src/rules/features/patchwork';
 import { teach } from '../src/rules/features/teaching';
