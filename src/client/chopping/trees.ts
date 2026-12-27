@@ -1,4 +1,4 @@
-// The three kinds of trees on the page for trying to cut wood. Each is a foot, a trunk that can part anywhere, and a treetop of the forest's own leaves.
+// The three kinds of trees that people cut. Each is a foot, a trunk that can part anywhere, and a treetop of the forest's own leaves.
 import * as THREE from 'three';
 import { seeded } from '../../rules/map';
 import { TO_CAMERA } from '../mining/rock';
@@ -6,13 +6,13 @@ import { Batch, INK_VALUES } from '../view/ink';
 import { bare, join, part, put } from '../view/shapes';
 import { Builder, crown, type Blob } from '../view/forest/shapes';
 import { STYLE } from '../view/forest/style';
-import type { Wood } from './tools';
+import type { Wood } from '../../rules/chopping';
 
 /** How high the trunk goes up into the leaves. */
 export const TOP = 2.35;
 interface Look { r: number; bark: readonly [number, number, number]; wood: number; ring: number; leaves: readonly number[]; blobs: readonly Blob[]; size: number }
 export const LOOKS: Record<Wood, Look> = {
-  birch: { r: 0.17, bark: [0xf3ede2, 0xd8cfca, 0x4a3f52], wood: 0xf0d2a0, ring: 0xdba468, leaves: [0xe6ea86, 0xcfe07c, 0xa3c763, 0x7fb258, 0x4f9552, 0x33774c, 0x22624c], blobs: [[0, 2.5, 0, 0.66], [0.22, 3.1, 0.05, 0.6], [-0.25, 3.05, -0.1, 0.55], [0.02, 3.62, 0, 0.45]], size: 0.42 },
+  birch: { r: 0.17, bark: [0xf3ede2, 0xd8cfca, 0x4a3f52], wood: 0xf0d2a0, ring: 0xdba468, leaves: [0xe6ea86, 0xcfe07c, 0xa3c763, 0x7fb258, 0x4f9552, 0x33774c, 0x22624c], blobs: [[0, 2.5, 0, 0.66], [0.16, 3.02, 0.1, 0.62], [-0.2, 3.05, -0.05, 0.56], [0.02, 3.5, 0.02, 0.5]], size: 0.42 },
   oak: { r: 0.24, bark: [0x906548, 0x785240, 0x60423c], wood: 0xdba468, ring: 0xb0714a, leaves: STYLE.leaves, blobs: [[0, 2.7, 0, 0.82], [0.5, 2.55, 0.15, 0.55], [-0.5, 2.6, 0.1, 0.55], [0.05, 3.3, -0.05, 0.66], [0, 2.6, -0.45, 0.55], [0.05, 2.45, 0.5, 0.5]], size: 0.5 },
   redwood: { r: 0.3, bark: [0xb0604c, 0x8a3f38, 0x6a2f35], wood: 0xf0a47c, ring: 0xc8644c, leaves: [0x7fb86a, 0x4f9a62, 0x327a5c, 0x22624c, 0x174a43, 0x123f3e, 0x0f3437], blobs: [[0, 2.35, 0, 0.86], [0.1, 2.95, 0.05, 0.7], [-0.05, 3.5, 0, 0.54], [0, 4, 0, 0.36]], size: 0.44 },
 };
@@ -55,7 +55,7 @@ export class Kind {
     this.gash = new Batch(gash(look, false)); this.slit = new Batch(gash(look, true));
     this.wedge = new Batch(join([part(put(new THREE.CylinderGeometry(0.02, r * 0.75, 1, 3), [0, 0, 0], [0, 0, Math.PI / 2], [1, 0.42, 1]), look.wood)]));
     const b = new Builder(), sun = INK_VALUES.uToSun.value, away = TO_CAMERA.clone().negate();
-    crown(b, look.blobs, false, 62, look.size, seeded(41 + wood.length), sun, away, undefined, look.leaves, look.leaves[5]);
+    crown(b, look.blobs, false, wood === 'birch' ? 84 : 62, look.size, seeded(41 + wood.length), sun, away, undefined, look.leaves, look.leaves[5]);
     this.leaves = new THREE.InstancedMesh(b.build(), new THREE.MeshBasicMaterial(), most); this.leaves.frustumCulled = false; this.leaves.count = 0;
   }
   get batches() { return [this.foot, this.trunk, this.stumpEnd, this.trunkEnd, this.heart, this.gash, this.slit, this.wedge]; }

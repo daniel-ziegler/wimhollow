@@ -4,9 +4,8 @@ import type { Blade, Pose } from '../game';
 import { CARRY, onBlade } from '../view/people';
 import { poseOf, type Stance } from '../view/features/combat';
 import { clamp, mix, out3, smooth } from '../../rules/numbers';
+import { AXE } from './items';
 
-/** How far the head of an axe is from the hand, and its edge from the handle, in tiles. */
-export const AXE = { head: 0.8, edge: 0.28 };
 const CALM: Stance = [0, 0, 0, 0, 0, 0, 0, 0], UP: Stance = [-0.7, -0.08, 0.6, -0.5, 0, 0, 1, 0.35], DOWN: Stance = [0.55, 0.16, 1.9, 0.9, 0, 0, 0.7, 0.6];
 /** Angles go from ahead around the side to behind, in radians. HIGH is how far the circle lies over to the side when the axe is up. */
 const RAISED = 2.05, HIGH = 0.25, ABOVE = 0.6, BELOW = 1.85;
@@ -38,7 +37,7 @@ export function aimAt(at: { x: number; z: number }, target: THREE.Vector3, below
     const miss = Math.hypot(target.x - head.x, (target.y - head.y) * 2.6, target.z - head.z) + Math.abs(turn - to) * 0.08;
     if (miss < least) { least = miss; aim = { tip, turn, high, far, lunge: { x: 0, z: 0 } }; best.copy(head); }
   }
-  const x = target.x - best.x, z = target.z - best.z, most = Math.min(1, 0.5 / (Math.hypot(x, z) || 1));
+  const x = target.x - best.x, z = target.z - best.z, most = Math.min(1, 0.7 / (Math.hypot(x, z) || 1));
   aim.lunge = { x: x * most, z: z * most };
   return aim;
 }

@@ -11,6 +11,7 @@ import { isHintPlace, tryHints } from '../rules/features/hints-try';
 import { tryBoard } from '../rules/features/board-try';
 import { tryItems } from '../rules/features/items-try';
 import { tryFarm } from '../rules/features/farm-try';
+import { tryChopping } from '../rules/features/chopping-try';
 import { tryMining } from '../rules/features/mining-try';
 import { bringHog } from '../rules/features/hogs';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
@@ -66,6 +67,7 @@ export class Alone {
     if (MOUNTAIN) at ??= BEGIN;
     if (OFFHANDS || BETWEEN) at ??= clearingOf(this.world.land.map);
     if (__TRY__.includes('show=mining')) at ??= { x: 96.5, z: 89.3 };
+    if (__TRY__.includes('show=chopping')) at ??= { x: 93.6, z: 91.9 };
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
     this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: keptLook() }, {
@@ -105,6 +107,7 @@ export class Alone {
     if (this.adventure && __TRY__.includes('show=items')) tryItems(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=farm')) tryFarm(this.adventure, this.you);
     if (this.adventure && __TRY__.includes('show=mining')) tryMining(this.adventure, this.you, __TRY__.includes('show=mining-epic') ? 'epic' : __TRY__.includes('show=mining-rare') ? 'rare' : null);
+    if (this.adventure && __TRY__.includes('show=chopping')) tryChopping(this.adventure, this.you, (['uncommon', 'rare', 'superb', 'epic'] as const).find(r => __TRY__.includes(`show=chopping-${r}`)) ?? null, __TRY__.includes('show=chopping-'));
     if (this.adventure && __TRY__.includes('show=sparkles')) {
       giveGoals(this.adventure, this.you);
       this.adventure.learn('thorn_sword');

@@ -165,3 +165,17 @@ Rocks (`ore_rock`) that people break with a pickaxe, only in worlds with gear. T
 - **How it looks and sounds** is in `client/mining/`. An "+2 Stone" line and new recipe cards wait until the pieces have reached you (`client/arriving.ts`).
 
 `WORLD=gear SHOW=mining npm run try` begins between one rock of each kind.
+
+## Cutting wood
+
+Trees (`wood_tree`) that people fell with an axe, only in worlds with gear. Tobias tried several ways and chose this one: a light swings past the trunk like a pendulum, and one press is one blow.
+
+- **The light** keeps its speed until a blow lands and then gets a new one by chance, so there is no pattern to learn. About three in ten are slow and golden, and those blows count more. It stops the moment you press, exactly where the last picture showed it. The gold part of its track is exactly how far a blow is perfect. Bad timing only costs time.
+- **The numbers** are in `rules/chopping.ts`: trees (`WOODS`), axes (`AXES`), how much a blow cuts (`workOf`) and the chances. `rules/features/chopping.ts` decides everything, and also that nobody strikes faster than the light swings.
+- **Three levels:** birch needs any axe, oak the Amber Axe and redwood the Silver Axe. Each axe is made from the wood of the level before. The best axe in the bag is used by itself.
+- **Finds fall out of the tree with each blow,** on top of the wood (`FINDS`, four kinds for each tree, from uncommon to extremely rare). `ODDS` is for a whole tree cut with ordinary blows and `oddsOf` shares it out by how much a blow cut. A stronger axe and a perfect blow add more than that share, so that fewer, harder blows are never worse. They are meant for recipes that don't exist yet.
+- **You strike from wherever you stand** in reach, and nobody is walked around the tree. The tree always falls away from where you stand.
+- **Everyone who helped** gets all the wood.
+- **Where trees stand** is `rules/features/chopping-spots.ts`. How they look and sound is in `client/chopping/`.
+
+`WORLD=gear SHOW=chopping npm run try` begins beside one tree of each kind with a Stone Axe. `chopping-silver` has the Silver Axe, and `chopping-uncommon`, `-rare`, `-superb` and `-epic` shake out such a find with every blow.
