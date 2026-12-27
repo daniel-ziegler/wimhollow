@@ -1,4 +1,5 @@
 // Mining, in worlds with gear: what rocks are of, what pickaxes do, and how a blow is judged by its timing. The server decides with this, and the browser shows a blow with it at once.
+import { GROWS_BACK_MS } from './config';
 import type { ItemId, Items } from './items';
 import { clamp } from './numbers';
 
@@ -15,8 +16,8 @@ export interface OreInfo {
 }
 /** The harder the rock, the more blows it takes, the closer they have to be timed, and the less often something rare is in it. */
 export const ORES: Readonly<Record<Ore, OreInfo>> = {
-  stone: { name: 'Rock', gives: { stone: 5 }, chipped: { stone: 3 }, tough: 0.8, eases: 1.2, hides: { rare: 1, epic: 1 }, back: 3 * 60_000 },
-  amber: { name: 'Amber rock', gives: { amber: 2, stone: 3 }, chipped: { amber: 1, stone: 2 }, tough: 1.25, eases: 0.95, hides: { rare: 0.75, epic: 0.6 }, back: 6 * 60_000 },
+  stone: { name: 'Rock', gives: { stone: 5 }, chipped: { stone: 3 }, tough: 0.8, eases: 1.2, hides: { rare: 1, epic: 1 }, back: GROWS_BACK_MS },
+  amber: { name: 'Amber rock', gives: { amber: 2, stone: 3 }, chipped: { amber: 1, stone: 2 }, tough: 1.25, eases: 0.95, hides: { rare: 0.75, epic: 0.6 }, back: GROWS_BACK_MS },
   dawnsilver: { name: 'Silver rock', gives: { dawnsilver: 2, stone: 3 }, chipped: { dawnsilver: 1, stone: 2 }, tough: 2, eases: 0.7, hides: { rare: 0.6, epic: 0.35 }, back: 10 * 60_000 },
 };
 export const isOre = (value: unknown): value is Ore => typeof value === 'string' && Object.hasOwn(ORES, value);
