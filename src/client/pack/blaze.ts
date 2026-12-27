@@ -32,7 +32,7 @@ void main() {
   // Late, only the longest streaks would be left, as thin lines. So gaps open along the way, and what is thin goes out first.
   h -= smoothstep(.28, .75, old)*(.16 + 1.3*uTorn*smoothstep(.35, .75, ns(vec2(s*2.6*uGrain, 21.))));
   // What is left of it at the end: a few embers.
-  vec3 c = cell(vec2(s*4.6 - T*.4, y*6.)); float big = .3*uEmbers*smoothstep(.3, .55, old)*(1. - smoothstep(.7, 1., old))*step(1. - .38*uMany, c.z), d = big - length((c.xy - vec2(s*4.6 - T*.4, y*6.))*vec2(1., .8));
+  vec3 c = cell(vec2(s*4.6 - T*.4, y*6.)); float big = .3*uEmbers*smoothstep(.3, .55, old)*(1. - smoothstep(.7, 1., old))*step(1. - .19*uMany, c.z), d = big - length((c.xy - vec2(s*4.6 - T*.4, y*6.))*vec2(1., .8));
   if (d > 0. && h <= 0. && y < uLong) h = .27 + 2.*d;
   heat(h*.95, uSolid, vUnder);
 }`;
@@ -93,13 +93,13 @@ export class Blaze {
       this.at.setXYZ(k0, a.x, Math.max(0.03, a.y + up), a.z); low.add(pivot); this.at.setXYZ(k0 + 1, low.x, Math.max(0.03, low.y + up), low.z);
       this.way.setXYZW(k0, along, -lick, old, strong); this.way.setXYZW(k0 + 1, along, own, old, strong);
     }
-    // Where the blade goes straight at the eye or away from it, its way is only a thin line in the picture. No fire is better there than a spike.
+    // Where the blade goes straight at the eye or away from it, or along itself, its way is only a thin line in the picture. No fire is better there than a spike.
     const { at, way } = this; let was1 = 1;
     for (let i = 0; i <= STEPS; i++) {
       const k = Math.max(0, i - 2) * 2, l = Math.min(STEPS, i + 2) * 2, j = i * 2;
       a.set(at.getX(l) + at.getX(l + 1) - at.getX(k) - at.getX(k + 1), at.getY(l) + at.getY(l + 1) - at.getY(k) - at.getY(k + 1), at.getZ(l) + at.getZ(l + 1) - at.getZ(k) - at.getZ(k + 1));
       b.set(at.getX(j) - at.getX(j + 1), at.getY(j) - at.getY(j + 1), at.getZ(j) - at.getZ(j + 1)).cross(a); const size = b.length();
-      if (size > 1e-6) was1 = clamp((Math.abs(b.dot(eye)) / size - 0.2) / 0.3);
+      if (size > 1e-6) { const flat = clamp((Math.abs(b.dot(eye)) / size - 0.2) / 0.3), way1 = Math.sqrt(Math.max(1e-12, a.lengthSq() - a.dot(eye) ** 2)), own = Math.hypot(at.getX(j) - at.getX(j + 1), at.getY(j) - at.getY(j + 1), at.getZ(j) - at.getZ(j + 1)); was1 = flat * clamp((Math.abs(b.dot(eye)) / way1 / Math.max(own, 0.05) - 0.18) / 0.27); }
       way.setW(j, way.getW(j) * was1); way.setW(j + 1, way.getW(j + 1) * was1);
     }
     this.at.needsUpdate = this.way.needsUpdate = true;
