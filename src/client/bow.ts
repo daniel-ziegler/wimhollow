@@ -1,6 +1,8 @@
 // What this browser knows about the Thistle Bow: which arrows are where. view/features/bow.ts fills it in.
+import type { Vector3 } from 'three';
 import type { Element } from '../rules/features/build';
 import type { Game } from './game';
+import type { Stuck } from './view/features/cores';
 
 export interface SeenArrow {
   id: number; by: number; element: Element | null; /** The slow one of the Silver Bow. */ ray: boolean;
@@ -12,8 +14,8 @@ export interface SeenArrow {
   down: number; until: number;
   /** It is on its way into an enemy: how far that is along its way, and since when this browser waits there for the server's word. */
   meets: { far: number; at: number } | null;
-  /** The enemy it is stuck in, or null for one that stands still, and where in it: which way it points from the way that one faces, how high its tip is, how steeply it points down, and how far before the middle it stops. */
-  stuck: { imp: number | null; boss: boolean; x: number; z: number; turn: number; high: number; dips: number; deep: number } | null;
+  /** The enemy it is stuck in, or null for one that stands still, and where in it: how it goes along with the body, and where its tip was in the last picture and which way it pointed. */
+  stuck: { imp: number | null; boss: boolean; in: Stuck; at: Vector3; way: Vector3 } | null;
   /** Where it fell down when that enemy was beaten. */
   fell: { x: number; y: number; z: number; at: number } | null;
 }

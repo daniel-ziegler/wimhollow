@@ -1,5 +1,6 @@
 // How the Moletain looks and moves: a stout mole with a star for a nose, huge pale hands, and a small snowy mountain on its back. From the concept art.
 import * as THREE from 'three';
+import type { Core } from './cores';
 import { DIG, isUnder, MOLETAIN } from '../../../rules/features/kinds/moletain';
 import type { SeenImp } from '../../fight';
 import { even, petal, spot, type Egg } from '../face';
@@ -80,6 +81,7 @@ export class MoletainFigure extends Beast {
     this.clods = Array.from({ length: CLODS }, () => this.add(s.clod, this.group));
   }
 
+  get core(): Core { return { on: this.beast, at: [0, 0.45, 0.05], wide: 0.76 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
     const { state, t } = imp, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, under = isUnder(state), breath = Math.sin(time * 2.4);
     /** out: 0 with only the peak above the ground, 1 when all of it is out. lift: how far both arms are raised. */

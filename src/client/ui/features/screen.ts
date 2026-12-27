@@ -5,7 +5,7 @@ import type { Move } from '../../../rules/land';
 import type { Scenery } from '../../../rules/map';
 import type { Thing } from '../../../rules/things';
 import type { Game } from '../../game';
-import type { Look } from '../../view/view';
+import type { Look, Pin } from '../../view/view';
 import { startsInDev } from '../dev-mode';
 import type { Use } from '../use';
 
@@ -40,7 +40,7 @@ export interface App {
   /** What `look` was last given. */
   readonly looking: Look | null;
   /** Keeps an element of yours over a point of the world, y tiles above the ground, and hides it when that is off the screen. null hides it. Its place is set with `transform`, so put it at 0, 0. */
-  pin(element: HTMLElement, at: { x: number; y: number; z: number } | null): void;
+  pin(element: HTMLElement, at: Pin | null): void;
   /** What E would do right now: a thing, an offer, or nothing. */
   readonly using: Thing | Offer | null;
   /** Where a point of the world is on the screen, in points from the top left. It may be outside it. */

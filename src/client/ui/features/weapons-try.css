@@ -11,9 +11,6 @@
 .offhand-try .picks i { font-style: normal; display: grid; place-items: center; }
 #side .offhand-try .fights button { padding: .4rem .6rem; font-size: .85rem; }
 #side .offhand-try button[aria-pressed='true'] { outline: 3px solid #8fd8c4; outline-offset: -1px; }
-.offhand-hit { position: absolute; z-index: 3; pointer-events: none; font: 800 1.05rem Nunito, sans-serif; color: #fff3c0; text-shadow: 0 0 3px #1d1830, 0 0 3px #1d1830, 0 1px 3px #1d1830; transform: translate(-50%, -50%); animation: offhand-hit .9s ease-out forwards; }
-.offhand-hit.big { font-size: 1.7rem; color: #ffc93d; }
-@keyframes offhand-hit { 15% { transform: translate(-50%, -90%) scale(1.2); } to { transform: translate(-50%, -260%); opacity: 0; } }
 .trying-offhands #goals { display: none; }
 @media (max-width: 740px) { #side .offhand-try { right: auto; left: .8rem; top: 16.5rem; max-height: calc(100dvh - 26rem); } }
 @media (max-height: 500px) { #side .offhand-try { right: auto; left: 8.8rem; top: .5rem; max-height: calc(100dvh - 6.5rem); width: 21rem; } }

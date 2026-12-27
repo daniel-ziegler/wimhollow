@@ -26,6 +26,7 @@ import { bodyOf, movedAt, ways, type Way } from '../moves/ways';
 import { tip } from '../rattle';
 import { Bits } from './bits';
 import { BlowSparks, PALE } from './blow-sparks';
+import { coresOf } from './cores';
 import { LATER } from './dash';
 import { FIGURES, type Figure } from './figures';
 import { HealthBar } from './health-bar';
@@ -167,6 +168,7 @@ class Foe {
   }
   get steps() { return this.figure.steps; }
   get body() { return this.figure.group; }
+  get core() { return this.figure.core; }
   dispose() { this.sting?.dispose(); this.figure.dispose(); this.lane.mesh.material.dispose(); this.marks.dispose(); }
 }
 
@@ -345,8 +347,8 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   ],
   // The staff is swept wide to one side, and a wave of light flies off it. From there it is drawn on, far behind the shoulder, where they crouch and the light gathers, and comes all the way back with the whole body for the large one.
   cloud_staff: [
-    { flows: true, body: [[-0.95, -0.04, 1.8, -0.8, 0, 0, 0.6, 0.3], [0.8, 0.2, 2.8, 1.1, 0, 0, 0.3, -0.5], [1.05, 0.12, 2.4, 1, 0, 0, 0.4, -0.2]], blade: [flat(-2.1, 0.3, 1.25), flat(1.35, 0.1, 1.5), flat(2.05, 0.25, 1.35)], from: 115, for: 120, rest: 430, holds: 110, oomph: 1.2 },
-    { glows: true, strains: [260, 480], body: [[1.6, 0.1, 5.2, 1.3, 0, 0, 0.3, -0.7, 0.35], [-1, 0.26, 3, -1.5, 0, 0, 0.8, 0.5, 0.1], [-1, 0.06, 2, -0.9, 0, 0, 0.6, 0.3]], blade: [flat(2.75, 0.4, 1.2), flat(-1.6, 0.06, 1.65), flat(-2.1, 0.3, 1.3)], pace: [0.25, 0.5], from: 475, for: 135, stays: 170, rest: 1050, holds: 170, oomph: 2 },
+    { flows: true, body: [[-0.95, -0.04, 1.8, -0.8, 0, 0, 0.6, 0.3], [0.8, 0.2, 2.8, 1.1, 0, 0, 0.3, -0.5], [1.05, 0.12, 2.4, 1, 0, 0, 0.4, -0.2]], blade: [flat(-2.1, 0.3, 1.25), flat(1.35, 0.1, 1.5), { ...flat(1.95, 0.25, 1.4), hands: { yaw: 1.5, elev: 0.1 } }], from: 115, for: 120, rest: 430, holds: 110, oomph: 1.2 },
+    { glows: true, strains: [260, 480], body: [[1.6, 0.1, 5.2, 1.3, 0, 0, 0.3, -0.7, 0.35], [-1, 0.26, 3, -1.5, 0, 0, 0.8, 0.5, 0.1], [-1, 0.06, 2, -0.9, 0, 0, 0.6, 0.3]], blade: [{ ...flat(2.5, 0.4, 1.2), hands: { yaw: 1.5, elev: -0.1 } }, flat(-1.6, 0.06, 1.65), flat(-2.1, 0.3, 1.3)], pace: [0.25, 0.5], from: 475, for: 135, stays: 170, rest: 1050, holds: 170, oomph: 2 },
   ],
   // The head lies on the ground far behind. They fold down over it, brace, and throw themselves the other way, but it only moves once the whole body pulls. Then it flies, and pulls them along until they catch it on the other side.
   // For the blow from above it rests behind them, upside down. They crouch, heave it up with an arched back, jump, and fold together over it as it comes down.
@@ -369,6 +371,8 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { thrust: true, body: [[0.35, 0.36, 3.8, 1.2, 0, 0, 0.35, -0.65], [1.15, 0.6, 4.8, 2.1, 0, 0, 0.05, -1.2], [1.2, 0.56, 4.8, 2.1, 0, 0, 0.05, -1.2]], blade: [pointed(0, 0, [-0.9, -0.42], 1.05), pointed(0, -0.05, [0, -0.08], 2.1), pointed(0, -0.05, [0, -0.08], 1.95)], from: 26, for: 42, rest: 520, holds: 130, oomph: 2, glows: true },
   ],
 };
+/** How much of the usual shake a weapon gives your own screen. A wave of light goes through several enemies one after the other, and each of them shakes it again. */
+const SHAKES: { readonly [W in WeaponName]?: number } = { cloud_staff: 0.55 };
 const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => OWN[weapon] ?? WAYS[kinOf(weapon)];
 /** The same blade, with as few whole turns as it can have on its way to another. The Silver Storm Staff goes around and around. */
 const unwound = (blade: Blade, to: Blade, onward = false): Blade => {
@@ -491,7 +495,7 @@ function grounded(stance: Stance, blade: Blade, high: number, hop: number): Blad
   return lifted;
 }
 
-/** How much further a weapon reaches than its blade and an arm. What the Silver Staff sends out goes on by itself. Its marks grow with that, so that they show what it hits. */
+/** How much further a weapon reaches than its blade and an arm. What the Silver Wand sends out goes on by itself. Its marks grow with that, so that they show what it hits. */
 const grownOf = (weapon: WeaponName) => (weapon === 'cloud_staff' ? 1 : WEAPONS[weapon].reach / (tipOf(weapon) + 0.3));
 /** How long the end of a swing is held once it is over, in milliseconds. */
 const lingers = (weapon: WeaponName, move: number) => { const cut = waysOf(weapon)?.[move]; return cut ? cut.holds * 1.5 + 80 : 0; };
@@ -503,7 +507,7 @@ class Slash {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly at = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * BANDS.length * 3), 3);
   private readonly spot = new THREE.Vector3(); private readonly inner = new THREE.Vector3();
-  /** Of anything else, of dawnsilver, of the Silver Storm Staff, of the life in the Silver Staff, and while a Firefly makes the combo stronger. */
+  /** Of anything else, of dawnsilver, of the Silver Storm Staff, of the life in the Silver Wand, and while a Firefly makes the combo stronger. */
   private readonly colors = [[0xffffff, 0xfdf3e4, COLORS.plums[3]], [0xffffff, DAWN.light, 0x8fb0de], [0xffffff, 0xbfe8ff, 0x5fb2f2], [0xffffff, LIFE.light, LIFE.body], [0xffffff, 0xdcff78, 0x9fd034]].map(own => {
     const paints = own.map(c => new THREE.Color(c)), all: number[] = [];
     for (let i = 0; i <= STEPS; i++) { const strong = smooth(clamp(i / STEPS * 1.5)); for (const [, color, alpha] of BANDS) { const { r, g, b } = paints[color]!; all.push(r, g, b, alpha * strong); } }
@@ -570,7 +574,7 @@ function star(): THREE.Group {
   return group;
 }
 
-/** Leaves and petals of light from the Silver Staff. */
+/** Leaves and petals of light from the Silver Wand. */
 const LEAVES = [LIFE.body, LIFE.light, LIFE.light, 0xffffff];
 const SOIL = [0x8a5f48, 0x74503f, 0xa07355];
 const DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c763, 0xcfe07c, 0x8fd8c4];
@@ -604,6 +608,7 @@ class CombatScene implements Scene {
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(private readonly game: Game) {
+    coresOf(game).foe = id => this.foes.get(id)?.core ?? null;
     this.fight = fightOf(game);
     this.stir = new Stir(game, this.fight, this.bits, this.sparks, (dir, tiles, now) => this.jolt(dir, tiles, now));
     this.bits.mesh.onBeforeRender = (_renderer, _scene, camera) => { FACING.copy(camera.quaternion); };
@@ -748,7 +753,7 @@ class CombatScene implements Scene {
     if (cut && !cut.arc && hard > 1) {
       // The air shakes a little also where it hits nobody.
       if (cut.spin) { this.stir.ring(at.x, at.z, moveIn(weapon, move).reach ?? WEAPONS[weapon].reach, 0.7 * hard, now); this.bits.throw('dust', Math.round(6 * hard), at.x, at.z, 0, Math.PI, 3, DUST); }
-      if (who === this.game.you) this.jolt(dir, 0.05 * hard, now);
+      if (who === this.game.you) this.jolt(dir, 0.05 * hard * (SHAKES[weapon] ?? 1), now);
       if (moveIn(weapon, move).steps) this.bits.throw('dust', Math.round(3 * hard), at.x - Math.sin(dir) * 0.3, at.z - Math.cos(dir) * 0.3, dir + Math.PI, 0.7, 1.8, DUST);
     }
     if (!cut?.arc) return;
@@ -775,7 +780,7 @@ class CombatScene implements Scene {
       case 'hit': {
         const calm = elementsOf(this.game).calm(h.by), move = this.fight.swings.get(h.by)?.move ?? 0, across = h.far ? 0 : acrossOf(h.weapon, move), heavy = across === null, strong = h.by === this.game.you && !h.far && this.fight.lent === 'stronger' ? 1.3 : 1, hard = (h.far ? 1 : Math.min(1.7, waysOf(h.weapon)?.[move]?.oomph ?? 1)) * strong;
         // The picture goes along with the blow, also to the side.
-        if (h.by === this.game.you) this.jolt(h.dir + (across ?? 0) * 0.6, (heavy ? 0.14 : 0.11) * hard, now);
+        if (h.by === this.game.you) this.jolt(h.dir + (across ?? 0) * 0.6, (heavy ? 0.14 : 0.11) * hard * (SHAKES[h.weapon] ?? 1), now);
         throwOff(bits, h, move, calm && !h.far);
         // What the element does shows by itself, and a star over it would be too much. A fireball brings its own sparks.
         if (calm || h.far || kinOf(h.weapon) === 'willow_bow') break;
@@ -831,7 +836,7 @@ class CombatScene implements Scene {
       case 'blast': { const much = h.n / 10; bits.throw('dust', Math.round(6 + 10 * much), h.x, h.z, 0, Math.PI, 2.4 + 1.6 * much, SOIL); this.star(h.x, 0.7, h.z, 0.6 + 0.5 * much, now); this.stir.ring(h.x, h.z, 1.6 + 2.2 * much, 0.7 + 0.9 * much, now); if (h.by === this.game.you) { this.jolt(h.dir + Math.PI, 0.1 + 0.2 * much, now); this.fight.halt(35 + 60 * much); } break; }
       case 'charged': break;
       // n: 0, or 1 for the large one.
-      case 'wave': bits.throw('petal', 7 + 13 * h.n, h.x + Math.sin(h.dir) * 0.8, h.z + Math.cos(h.dir) * 0.8, h.dir, 0.55 + 0.35 * h.n, 6 + 2 * h.n, LEAVES, 0.5); if (h.n) { this.stir.ring(h.x, h.z, 2.6, 0.9, now); bits.throw('dust', 7, h.x, h.z, h.dir + Math.PI, 0.9, 2.4, DUST); } if (h.by === this.game.you) this.jolt(h.dir, 0.08 + 0.12 * h.n, now); break;
+      case 'wave': bits.throw('petal', 7 + 13 * h.n, h.x + Math.sin(h.dir) * 0.8, h.z + Math.cos(h.dir) * 0.8, h.dir, 0.55 + 0.35 * h.n, 6 + 2 * h.n, LEAVES, 0.5); if (h.n) { this.stir.ring(h.x, h.z, 2.6, 0.9, now); bits.throw('dust', 7, h.x, h.z, h.dir + Math.PI, 0.9, 2.4, DUST); } if (h.by === this.game.you) this.jolt(h.dir, (0.08 + 0.12 * h.n) * SHAKES.cloud_staff!, now); break;
       case 'bow': {
         const mine = h.by === this.game.you, back = h.dir + Math.PI;
         if (h.does === 'pierce') {
