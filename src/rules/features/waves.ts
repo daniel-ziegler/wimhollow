@@ -24,6 +24,8 @@ import { contents, drop, putIn, stored, takeOut } from './storage';
 import { BASE, hitsLeft, Paths, standing, straight, stuffAround, type Spot } from './waves-paths';
 import { round } from '../numbers';
 
+/** Raids are paused, because Becca wants dangerous nights instead (night.ts). `on: true` brings all of it back: the raid, and Wim's word at the first chest. Pages made for trying a raid still have it. */
+export const RAIDS = { on: false };
 export const DEFENDED = 'waves:defended';
 /** How many things in one chest bring the raid, whatever they are. Few, so that a first chest soon matters. Nothing tells people, so that they find out. */
 export const RAID_AT = 5;
@@ -317,6 +319,7 @@ export const waves: Feature = {
   step(adventure) {
     const attack = attacks.get(adventure);
     if (!attack) {
+      if (!RAIDS.on) return;
       // Once beaten, they stay away.
       if (adventure.recall(DEFENDED) || adventure.land.map.calm) return;
       if (adventure.now < Number(adventure.recall(PEACE) ?? 0)) return;
