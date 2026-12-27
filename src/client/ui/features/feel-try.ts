@@ -16,6 +16,7 @@ import './feel-try.css';
 import { hitNumbers } from './hit-numbers';
 import { side, type App } from './screen';
 import { onQuickGear } from '../quick-gear';
+import { describeSetup } from '../setup';
 
 const FIGHTS: Record<FeelFoes, string> = { still: 'Stand still', imps: 'Five imps', mixed: 'Mixed group' };
 const BETWEEN: Record<JointId, string> = { finish: 'Combo → off-hand', answer: 'Off-hand → combo', dash: 'Dash → combo', away: 'Combo → dash' };
@@ -51,7 +52,7 @@ function readLooks(text: string | null) {
 
 export function feelPage(app: App) {
   const small = matchMedia('(max-width: 740px), (max-height: 500px)').matches, fight = fightOf(app.game);
-  let feel: Feel = readFeel(query.get('feel')) ?? READY[0]!.feel, joint: JointId = 'finish', foes: FeelFoes = 'still', started = false;
+  let feel: Feel = readFeel(query.get('feel')) ?? READY[0]!.feel, joint: JointId = 'finish', foes: FeelFoes = Object.keys(FIGHTS).find((f): f is FeelFoes => f === query.get('fight')) ?? 'still', started = false;
   readLooks(query.get('look'));
   document.body.classList.add('trying-feel');
 
@@ -141,8 +142,10 @@ export function feelPage(app: App) {
     }
     list.append(button('As in the game', () => { for (const [key] of SLIDERS) LOOK[e][key] = ORIGINAL[e][key]; shown = null; mark(); }));
   });
+  const link = () => { const looks = looksText(); return `/?test=feel&feel=${textOf(feel)}${looks ? `&look=${looks}` : ''}${foes === 'still' ? '' : `&fight=${foes}`}`; };
+  describeSetup(() => ({ link: link(), ...feel, enemies: foes, looks: looksText() || 'as in the game' }));
   const copy = button('Copy this setup', () => {
-    const looks = looksText(), text = `${location.origin}/?test=feel&feel=${textOf(feel)}${looks ? `&look=${looks}` : ''}`, by = () => { prompt('Copy this link', text); };
+    const text = `${location.origin}${link()}`, by = () => { prompt('Copy this link', text); };
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => { copy.textContent = 'Copied. Paste it to Claude.'; setTimeout(() => { copy.textContent = 'Copy this setup'; }, 2500); }, by); else by();
   });
   box.append(tune, open, copy);
