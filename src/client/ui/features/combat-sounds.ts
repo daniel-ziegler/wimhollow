@@ -84,7 +84,7 @@ export class FightSounds {
           // It hums higher still until it is let go.
           else if (h.move === 4) { tone(t, 0.16, 250, 460, 0.13, 'triangle'); hiss(t, 0.14, 1200, 3800, 0.13, 0.11); hiss(t + 0.15, 0.2, 400 * p, 2500 * p, 0.75, 0.09); }
           // The last one draws in the air, and then everything goes at once.
-          else if (h.move === 5) { hiss(t, 0.13, 900, 3400, 0.16, 0.1); hiss(t + 0.09, 0.26, 340 * p, 3100 * p, 1.05, 0.09); tone(t + 0.13, 0.36, 100, 36, 0.85); }
+          else if (h.move === 5) { hiss(t + 0.04, 0.17, 900, 3400, 0.16, 0.13); hiss(t + 0.17, 0.27, 340 * p, 3100 * p, 1.05, 0.09); tone(t + 0.22, 0.36, 100, 36, 0.85); }
           else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);
         }
         // Each pulse of the Wooden Staff has its own sound, see 'pulse'.
