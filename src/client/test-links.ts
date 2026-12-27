@@ -12,4 +12,5 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   canoe: 'world=wide&show=canoe&quiet',
   patchwork: 'show=between',
   offhands: 'show=offhands',
+  moves: 'wear=thorn_sword&show=moves',
 };
