@@ -399,7 +399,9 @@ export class PeopleView {
     const { id } = person;
     this.update(new Map([[id, person]]), id, 0, ASIDE, 1, 1);
     for (const all of [nocks, blossoms, wielded]) all.delete(id);
-    const { group } = this.figures.get(id)!, pieces: Piece[] = [];
+    const { group, cloth } = this.figures.get(id)!, pieces: Piece[] = [];
+    // Nobody sees this one on the screen, so its scarf isn't hung otherwise.
+    cloth.move(group, { seconds: 0, stride: 0, sway: 0, ahead: 0, side: 0, turn: person.pose?.turn ?? person.shown.facing });
     group.updateMatrixWorld(true);
     group.traverseVisible(o => { if (o instanceof THREE.Mesh && (o.castShadow || o.geometry === this.thread)) pieces.push({ joint: o, shape: o.geometry }); });
     return pieces;
