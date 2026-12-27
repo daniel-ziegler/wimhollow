@@ -34,8 +34,8 @@ export interface Player extends Body {
   pull: number;
   /** How far attacks have pulled them so far, along x and z, all added up. */
   pulled: [number, number];
-  /** How far a lunge may still take them, in tiles, on top of that, and for how many more steps. */
-  lunge: { left: number; steps: number };
+  /** How far a lunge may still take them, in tiles, on top of that, and for how many more steps. later: how much of it is for after the first blow. */
+  lunge: { left: number; steps: number; later: number };
   /** The longest step they may take, 1 for a whole one. Their browser slows down by itself, so this only holds back one that doesn't. */
   stride: number;
 }
@@ -83,7 +83,7 @@ export class World {
 
   join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...landingOn(this.land.map), facing: 0 }): Player {
     const spot = isPerched(this.land.map, at.x, at.z) ? { x: at.x, z: at.z } : this.land.nearestFree(at.x, at.z);
-    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, charge: Infinity, dash: 0, dodge: 0, dashes: 0, face: null, pull: PULL.most, pulled: [0, 0], lunge: { left: 0, steps: 0 }, stride: 1 };
+    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, charge: Infinity, dash: 0, dodge: 0, dashes: 0, face: null, pull: PULL.most, pulled: [0, 0], lunge: { left: 0, steps: 0, later: 0 }, stride: 1 };
     this.players.set(player.id, player);
     return player;
   }
