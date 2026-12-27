@@ -60,8 +60,9 @@ const versionFile: Plugin = {
   name: 'version-file',
   async generateBundle() {
     // What is new on ?test=feel, so that a page from before can say it.
-    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts');
-    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: FRESH.filter(f => !f.old).map(({ id, name }) => ({ id, name })) }) });
+    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts');
+    const names = (list: readonly { id: string; name: string; old?: true }[]) => list.filter(f => !f.old).map(({ id, name }) => ({ id, name }));
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: names(FRESH), craft: names(FRESH_CRAFT) }) });
   },
 };
 

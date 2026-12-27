@@ -30,7 +30,7 @@ Object.assign(LATER, { amber: ROCKS.amber, dawnsilver: ROCKS.dawnsilver });
 
 /** What it is made from that people craft too, such as the Thistle Sword for the Silver Sword. */
 const madeFrom = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item]) => item).filter(isRecipeId);
-const stageOf = (id: RecipeId): number => Math.max(LATE.includes(id) ? 3 : 0, ...listItems(RECIPES[id].needs).map(([item]) => LATER[item] ?? (isRecipeId(item) ? stageOf(item) : 0)));
+export const stageOf = (id: RecipeId): number => Math.max(LATE.includes(id) ? 3 : 0, ...listItems(RECIPES[id].needs).map(([item]) => LATER[item] ?? (isRecipeId(item) ? stageOf(item) : 0)));
 const rootOf = (id: RecipeId): RecipeId => { const [from] = madeFrom(id); return from ? rootOf(from) : id; };
 const depthOf = (id: RecipeId): number => Math.max(0, ...madeFrom(id).map(from => depthOf(from) + 1));
 const at = (list: readonly unknown[], what: unknown) => { const i = list.indexOf(what); return i < 0 ? list.length : i; };
