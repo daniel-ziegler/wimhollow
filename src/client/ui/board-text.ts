@@ -92,8 +92,8 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
     if (isWeapon(item) || wornIn(item) === 'offhand') return `: ×${1 + TWICE.part} ${both}`;
     return itemInfo(item).dash ? 'can be used twice in a row' : 'throws a second time, at half strength';
   }
-  // Leather Boots without a pendant have only their speed.
-  const all = item !== 'leather_boots' || element;
+  // Boots without a pendant have only their speed.
+  const all = wornIn(item) !== 'boots' || element;
   if (change.stronger && all) said.push(`${signed(change.stronger)} ${both}`);
   if (change.quicker) said.push(`${signed(change.quicker)} speed`);
   if (change.bigger && all) said.push(`${signed(change.bigger)} range`);
@@ -144,7 +144,7 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
   if (full) return `No effect: ${name || 'that piece'} takes no more patches.`;
   if (!at) return 'No effect: point its arrow at a piece you wear.';
   if (info.copies) return `No effect: it needs a charm behind it that helps ${name}.`;
-  if (does.cores.boots?.placed === at.to && !does.cores.boots.element && board.pieces[at.to!]!.item === 'leather_boots') return 'No effect: the Leather Boots only dash. They have no damage, healing or range.';
+  if (does.cores.boots?.placed === at.to && !does.cores.boots.element) return `No effect: the ${ITEMS[board.pieces[at.to!]!.item].name} have no damage, healing or range.`;
   if (placed.item === 'shy_snail') return 'No effect: it needs an empty pocket beside it.';
   if (placed.item === 'magpie_nest') return 'No effect: it needs a charm or connector beside it.';
   return `No effect: it does nothing for ${name}.`;

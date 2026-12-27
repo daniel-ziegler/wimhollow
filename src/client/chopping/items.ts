@@ -29,7 +29,19 @@ function log(bark: number, wood: number, ring: number) {
 const GOLD: Tones = [0xb8743c, 0xf2b63d, 0xfff3c0], SILVER: Tones = [0x8d97c4, 0xd3dcf4, 0xffffff];
 const feather = (tones: Tones, bar: number, quill: number) => join([soft(put(petal({ long: 0.62, wide: 0.17, thick: 0.02, bend: 0.12, tip: 1.2, belly: 0.55, rows: 10, sides: 8 }), [0, 0.05, 0]), tones, c => { if (Math.sin(c.p.y * 34 + Math.abs(c.p.x) * 14) > 0.35) toward(c, new THREE.Color(bar), 0.75); }), part(tube([[0, 0, 0.012], [0, 0.3, 0.03], [0, 0.62, 0.05]], t => 0.011 * (1 - t * 0.7), 6, 5), quill)]);
 const acorn = (nut: Tones, cap: Tones, stem: number) => join([soft(put(turned([[0, 0], [0.06, 0.03], [0.13, 0.12], [0.145, 0.24], [0, 0.26]]), [0, 0.02, 0]), nut), soft(put(turned([[0, 0], [0.17, 0.01], [0.175, 0.06], [0.12, 0.13], [0.03, 0.16], [0, 0.165]]), [0, 0.24, 0]), cap), part(tube([[0, 0.38, 0], [0.01, 0.44, 0], [0.04, 0.48, 0]], () => 0.018, 4, 6), stem)]);
+/** Four heart-shaped leaves on a stem, facing +z, light along the middle of each. */
+function clover() {
+  const heart = new THREE.Shape(), k = 0.21, at = 0.36;
+  heart.moveTo(0, 0.1 * k); heart.bezierCurveTo(0.42 * k, 0.4 * k, 0.72 * k, 1.16 * k, 0.32 * k, 1.16 * k); heart.quadraticCurveTo(0.08 * k, 1.14 * k, 0, 0.86 * k); heart.quadraticCurveTo(-0.08 * k, 1.14 * k, -0.32 * k, 1.16 * k); heart.bezierCurveTo(-0.72 * k, 1.16 * k, -0.42 * k, 0.4 * k, 0, 0.1 * k);
+  const leaf = () => new THREE.ExtrudeGeometry(heart, { depth: 0.012, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.014, bevelSegments: 2, curveSegments: 8 });
+  return join([
+    part(tube([[0.05, 0, -0.03], [0.03, 0.12, -0.03], [0, 0.24, -0.03], [0, at, -0.02]], t => 0.022 - 0.008 * t, 8, 6), 0x2f8a5a),
+    ...Array.from({ length: 4 }, (_, i) => soft(put(leaf(), [0, at, 0], [0.16, 0, (i + 0.5) * Math.PI / 2]), [0x2f8a5a, 0x4fbf6c, 0xb4f0a0])),
+    ...Array.from({ length: 4 }, (_, i) => bare(part(put(new THREE.CapsuleGeometry(0.009, 0.1, 3, 6), [-Math.sin((i + 0.5) * Math.PI / 2) * 0.09, at + Math.cos((i + 0.5) * Math.PI / 2) * 0.09, 0.034], [0, 0, (i + 0.5) * Math.PI / 2]), 0xd8f8bc))),
+  ]);
+}
 export const WOOD_ITEMS = {
+  clover: () => ({ solid: clover() }),
   axe_stone: () => ({ solid: axe(0xe2d8c4, 0x8d8497, 1) }), axe_amber: () => ({ solid: axe(0xffe08a, 0xe08a2a, 1.08) }), axe_silver: () => ({ solid: axe(0xffffff, DAWN.light, 1.16) }),
   birch_wood: () => ({ solid: log(0x906548, 0xf0d2a0, 0xdba468) }), oak_wood: () => ({ solid: log(0x6b4a86, 0xd9b3e6, 0xa678c0) }), redwood: () => ({ solid: join([log(0xfbf7ee, 0xf7e3bd, 0xe0b47c), ...[-0.13, 0.02, 0.14].map((x, i) => bare(part(put(new THREE.CylinderGeometry(0.133, 0.133, 0.026, 8, 1, true, i * 0.5 - 0.2, 1.1), [x, 0.13, 0], [0, 0, Math.PI / 2]), 0x4a3f52)))]) }),
   bark_curl: () => {

@@ -2,7 +2,7 @@
 import { layGardens } from './fencing';
 import { STEP_MS, STEPS_PER_MESSAGE } from '../rules/config';
 import { Land, type Body, type Move } from '../rules/land';
-import { NOTHING_WORN, type ItemId, type Items, type RecipeId, type Worn } from '../rules/items';
+import { itemInfo, NOTHING_WORN, type ItemId, type Items, type RecipeId, type Worn } from '../rules/items';
 import type { Packed } from '../rules/features/bag';
 import { EMPTY_BAR, type Bar } from '../rules/slots';
 import type { GearNews } from '../rules/features/gear';
@@ -168,12 +168,15 @@ export class Game {
 
   private tickNow(now: number) { return (this.clock ?? 0) + now / STEP_MS; }
 
+  /** How much faster your boots make you. The server asks them too, see World. */
+  private get quick() { const { boots } = this.worn; return boots ? itemInfo(boots).dash?.pace : 1; }
+
   /** The server says where you were after step `ack`. Start from there and replay the steps it hasn't seen. */
   private correct(x: number, z: number, ack: number) {
     this.pending = this.pending.filter(p => p.seq > ack);
     const old = { ...this.body };
     this.body.x = x; this.body.z = z;
-    for (const p of this.pending) this.land.stride(this.body, p.move);
+    for (const p of this.pending) this.land.stride(this.body, p.move, this.quick);
     this.body.facing = old.facing;
     const dx = old.x - this.body.x, dz = old.z - this.body.z, gap = Math.hypot(dx, dz);
     if (gap < 1e-4) return;
@@ -195,7 +198,7 @@ export class Game {
       if (way?.dash) this.pulls = [];
       const move: Move | null = pulled ? { ...(way ?? { dx: 0, dz: 0 }), pull } : way;
       if (move) {
-        this.land.stride(this.body, move);
+        this.land.stride(this.body, move, this.quick);
         this.pending.push({ seq: ++this.seq, move });
         this.outbox.push(move);
       }
