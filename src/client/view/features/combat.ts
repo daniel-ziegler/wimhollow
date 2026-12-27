@@ -533,9 +533,9 @@ export function comboOf(weapon: WeaponName, step = 2): { ms: number; move: numbe
   const all: ReturnType<typeof comboOf> = [], own = HELD(weapon);
   let held: Moved = { stance: own.stance, blade: own.ready, hop: 0, more: null }, before: ((ms: number) => Moved) | null = null, ends = 0, came = STILL, clock = 0;
   WEAPONS[weapon].moves.forEach((_, move) => {
-    const from = held.stance, blade = held.blade, speed = came, moves = whips(weapon, move) ? whipping(weapon, move, from, blade, held.more ?? null, before && speedOf(before, ends)) : (ms: number): Moved => swinging(weapon, move, ms, from, blade, speed), { time } = moveIn(weapon, move), long = move === WEAPONS[weapon].moves.length - 1 ? time + 300 : time;
+    const from = held.stance, blade = held.blade, speed = came, moves = whips(weapon, move) ? whipping(weapon, move, from, blade, held.more ?? null, before && speedOf(before, ends)) : weapon === 'storm_staff' ? stormMoves(move, held, before && { moves: before, ms: ends }, speed) : weapon === 'edelweiss_spear' ? springing(weapon, move, from, blade, held.more ?? null, before && speedOf(before, ends)) : (ms: number): Moved => swinging(weapon, move, ms, from, blade, speed), { time } = moveIn(weapon, move), long = move === WEAPONS[weapon].moves.length - 1 ? time + 300 : time;
     for (let ms = 0; ms < long; ms += step) { const next = moves(ms); came = goingFrom(held, next, step); held = next; all.push({ ms: clock + ms, move, into: ms, pose: poseOf(held.stance, held.blade, held.spin ?? 0, 0, held.hop, held.more) }); }
-    before = whips(weapon, move) ? moves : null; ends = time; clock += time;
+    before = whips(weapon, move) || weapon === 'storm_staff' || weapon === 'edelweiss_spear' ? moves : null; ends = time; clock += time;
   });
   return all;
 }
@@ -551,10 +551,19 @@ function onTrial(way: Way, move: number, from: Stance, fromBlade: Blade, more: M
   const down = (ms: number) => { const { yaw, elev, roll } = smashing(clamp((ms - cut.from) / cut.for) ** 1.5); return ms < cut.from || ms > cut.from + cut.for ? null : { yaw, elev, roll }; };
   return ms => movedAt(way, { move, cut, at, down: cut.arc ? down : null }, ms, began);
 }
+/** How long the last slice of the Silver Staff takes to slow down, in milliseconds. */
+const RUNS_OUT = 45;
 /** A swing of the Silver Staff. Its first and last slice are cuts like any other, and what is between them is one movement. */
 function stormMoves(move: number, was: Moved, before: { moves: (ms: number) => Moved; ms: number } | null, came: Going): (ms: number) => Moved {
   const from = was.stance, begins = OWN.storm_staff![move]!, turned = wrap(was.spin ?? 0), fromBlade = unwound({ ...was.blade, yaw: was.blade.yaw + turned }, begins.blade[0]);
-  return stormDance(move, was, before, ms => { const held = swinging('storm_staff', move, ms, from, fromBlade, came); return move ? { ...held, spin: ms < begins.from + begins.for ? held.spin ?? 0 : begins.spin ?? 0 } : held; });
+  const end = begins.from + begins.for, all = (ms: number) => { const { blade, spin = 0 } = swinging('storm_staff', move, ms, from, fromBlade, came); return blade.yaw + spin; }, fast = move ? all(end - 0.01) - all(end - 1.01) - all(end + 1) + all(end) : 0;
+  return stormDance(move, was, before, ms => {
+    const held = swinging('storm_staff', move, ms, from, fromBlade, came), q = clamp(ms / begins.from);
+    // First up and then back, so that it comes around in an arc.
+    if (!move) return { ...held, blade: { ...held.blade, elev: held.blade.elev + 3.2 * q * (1 - q) ** 2 } };
+    // The last slice runs out on its way instead of stopping dead.
+    return { ...held, spin: ms < end ? held.spin ?? 0 : (begins.spin ?? 0) + fast * RUNS_OUT * (1 - Math.exp((end - ms) / RUNS_OUT)) };
+  });
 }
 /** How long it takes until the body has caught up with the blade, in milliseconds. */
 const CATCHES_UP = 320;
