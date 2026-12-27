@@ -1,6 +1,6 @@
 // Small fireflies in Wim's blue that hover around the big things your goals are about, until you reach the goal. Which things: client/goals.ts.
 import * as THREE from 'three';
-import type { GoalsNews } from '../../../rules/features/goals';
+import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import type { Game } from '../../game';
 import { goalsOf, type Place } from '../../goals';
 import { heightAt } from '../mountain/ground';
@@ -49,7 +49,7 @@ function live(game: Game): Scene {
   const group = new THREE.Group(), lights = new Lights();
   group.add(lights.mesh);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let told: GoalsNews = { read: false, won: false }, places: Place[] = [], lookedAt = -Infinity;
+  let told: GoalsNews = NOTHING_TOLD, places: Place[] = [], lookedAt = -Infinity;
   const shining = new Map<string, Firefly[]>();
 
   function look() {
@@ -67,7 +67,7 @@ function live(game: Game): Scene {
 
   return {
     group, grounded: true, early: true,
-    welcome() { told = { read: false, won: false }; places = []; shining.clear(); lookedAt = -Infinity; },
+    welcome() { told = NOTHING_TOLD; places = []; shining.clear(); lookedAt = -Infinity; },
     news(news) { told = news as GoalsNews; lookedAt = -Infinity; },
     frame(now, elapsed) {
       if (now - lookedAt > EVERY) { lookedAt = now; look(); }

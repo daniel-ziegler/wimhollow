@@ -1,0 +1,3 @@
+/* What a piece will do stronger the next time, or with a bit of healing. */
+#hud #worn .slot.set-off { box-shadow: 0 0 0 3px #4fc4b0, 0 0 14px 5px #4fc4b0aa; }
+.between-spark { position: fixed; left: -8px; top: -8px; z-index: 6; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(#fff 20%, #7fe8d4 50%, #4fc4b000 72%); box-shadow: 0 0 12px 5px #4fc4b0aa; pointer-events: none; }

@@ -17,7 +17,7 @@ import { fromRuin, ruinOf, type Spot } from './ruin';
 import { lampSpot } from './testing';
 
 /** What Wim says. `needs`: what you still have to find for it, with how you get each. */
-export interface WimSays { text: string; needs: readonly { item: ItemId; have: number; of: number; how: string }[] }
+export interface WimSays { text: string; needs: readonly { item: ItemId; have: number; of: number; how: string }[]; /** What it is about, where the words change along the way. */ about?: string }
 
 /** Where the lantern stands, measured from the ruin's middle: the first of these with room for it. */
 const BESIDE_RUIN = [[3.1, 3.6], [2.3, 4], [3.6, 4.6], [1.2, 4.3], [2.4, 5.2]] as const;
@@ -63,10 +63,10 @@ const says = (text: string, needs: WimSays['needs'] = []): WimSays => ({ text, n
 /** To gather for a recipe, or to make it once you have everything. */
 function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
   const how = (item: ItemId) => (adventure.land.map.places ? HOW_ON_TRAIL[item] : undefined) ?? (adventure.gear ? HOW_WITH_GEAR[item] : undefined) ?? HOW[item] ?? '';
-  const bag = adventure.bag(player), { needs, makes } = RECIPES[recipe], { name } = itemInfo(makes);
-  if (byHand(adventure.gear, recipe) && holds(bag, needs)) return says(`You have all you need! Open your bag and craft the ${name} under Recipes.`);
-  if (holds(bag, needs)) return says(`You have all you need! Go to a workbench and craft the ${name}.`);
-  return says(`Gather this for the ${name}:`, listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item, of]) => ({ item, have: bag[item] ?? 0, of, how: how(item) })));
+  const bag = adventure.bag(player), { needs, makes } = RECIPES[recipe], { name } = itemInfo(makes), about = `make ${recipe}`;
+  if (byHand(adventure.gear, recipe) && holds(bag, needs)) return { ...says(`You have all you need! Open your bag and craft the ${name} under Recipes.`), about };
+  if (holds(bag, needs)) return { ...says(`You have all you need! Go to a workbench and craft the ${name}.`), about };
+  return { ...says(`Gather this for the ${name}:`, listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item, of]) => ({ item, have: bag[item] ?? 0, of, how: how(item) }))), about };
 }
 
 /** On the first trail: what the group is learning now. */
@@ -119,7 +119,7 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
   if (adventure.gear) {
     const next = nextWithGear(adventure, player);
     // Shrines can be far away, so what comes next is said along with it.
-    return canLevelUp(adventure, player) && !isGuided(adventure) ? { ...next, text: `You can level up at a shrine! Your map shows the closest one. ${next.text}` } : next;
+    return canLevelUp(adventure, player) && !isGuided(adventure) ? { ...next, about: next.about ?? next.text, text: `You can level up at a shrine! Your map shows the closest one. ${next.text}` } : next;
   }
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon');
   if (hasWon(adventure, player)) return says('You did it all! The forest is safe. Stay and play as long as you like.');
@@ -139,6 +139,13 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
   return says('You have a weapon! Follow the stone path to the Mushroom Hollow and defeat the crusty one.');
 }
 
+const topicOf = ({ about, text }: WimSays) => about ?? text;
+/** What Wim would talk about now. null while it is still in its lantern. */
+export const wimsTopic = (adventure: Adventure, player: Player) => (lanternOf(adventure.thingsOf('wim_lantern'))?.state.lit ? topicOf(nextStep(adventure, player)) : null);
+const heardNote = (adventure: Adventure, player: Player) => `wim:${adventure.key(player)}`;
+/** What it told this person last. */
+export const heardFromWim = (adventure: Adventure, player: Player) => adventure.recall(heardNote(adventure, player)) ?? null;
+
 export const wim: Feature = {
   open: putLantern,
   use: {
@@ -148,6 +155,8 @@ export const wim: Feature = {
   ask(adventure, player, { talk }) {
     const at = wimIn(adventure.things.values());
     if (talk !== true || !at || Math.hypot(player.x - at.x, player.z - at.z) > NEAR) return;
-    adventure.news('wim', nextStep(adventure, player) as unknown as Note, player);
+    const next = nextStep(adventure, player), topic = topicOf(next);
+    if (heardFromWim(adventure, player) !== topic) adventure.remember(heardNote(adventure, player), topic);
+    adventure.news('wim', next as unknown as Note, player);
   },
 };

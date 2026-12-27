@@ -1,7 +1,7 @@
 // The one answer to what somebody's patchwork board does. Everything about fighting and healing asks buildOf() and never looks at the board itself.
 import type { Adventure } from '../adventure';
 import type { ItemId, WearSlot, Worn } from '../items';
-import { cellsOf, coveredBy, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, pieceOf, PIECES, unpack, work, wornIn, type Board } from '../patchwork';
+import { cellsOf, coveredBy, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, pieceOf, PIECES, work, wornIn, type Board, type Moment, type Placed } from '../patchwork';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -38,43 +38,43 @@ export interface Build {
   readonly grudge: number;
   /** The two slots that a Buckle joins. */
   readonly buckled: readonly [WearSlot, WearSlot] | null;
+  /** What one piece does for another when it is used, see between.ts. */
+  readonly moments: readonly Moment[];
 }
+/** Called when someone's piece in this slot has done its thing: a combo has ended, a shield has stopped a whole blow, a dash is over, a spell is thrown. */
+export const USED: ((adventure: Adventure, player: Player, slot: WearSlot) => void)[] = [];
+export const used = (adventure: Adventure, player: Player, slot: WearSlot) => { for (const heard of USED) heard(adventure, player, slot); };
+/** Changes what someone's board does for a moment. */
+export const FOR_NOW: ((adventure: Adventure, player: Player, build: Build) => Build)[] = [];
 
+/** A piece of a ready board: the item, its square, and quarter turns. */
+export type Row = readonly [item: ItemId, x: number, y: number, turn: number];
 /** Boards for level 4 with 5 pockets, about where people meet the Wartlock, to try things with. The item list has their pictures. */
 const LAID = {
-  tank: { name: 'Tank', patch: [4, 2, 1], pieces: [
-    ['thorn_sword', 1, 1, 1], ['acorn_shield', 2, 3, 0], ['leather_boots', 6, 3, 1], ['lightning_pendant', 3, 0, 3], ['buckle', 2, 2, 1],
-    ['quick_feather', 3, 2, 1], ['acorn_rattle', 4, 1, 2], ['bluebell', 5, 1, 3], ['cloth_heart', 4, 2, 0], ['cloth_heart', 4, 3, 0]] },
-  healer: { name: 'Healer', patch: [5, 2, 0], pieces: [
-    ['bloom_staff', 4, 3, 3], ['glow_lantern', 4, 5, 2], ['leather_boots', 0, 2, 2], ['life_pendant', 6, 4, 3], ['buckle', 4, 4, 3],
-    ['root_knot', 6, 2, 1], ['quick_feather', 5, 2, 1], ['firefly', 4, 2, 1], ['bramble_thorn', 5, 6, 3], ['bluebell', 2, 2, 3, 1]] },
-  sickle: { name: 'Sickle healer', patch: [4, 2, 0], pieces: [
-    ['harvest_sickle', 3, 3, 0], ['glow_lantern', 6, 2, 1], ['leather_boots', 0, 5, 0], ['life_pendant', 2, 4, 0], ['buckle', 5, 3, 0],
-    ['root_knot', 2, 3, 0], ['balm_leaf', 3, 2, 1], ['bramble_thorn', 4, 2, 1], ['quick_feather', 5, 2, 0], ['cloth_heart', 3, 1, 0]] },
-  damage: { name: 'Damage', patch: [5, 6, 0], pieces: [
-    ['thorn_sword', 4, 5, 3], ['leather_boots', 0, 4, 0], ['lightning_pendant', 5, 4, 3],
-    ['root_knot', 5, 6, 3], ['firefly', 6, 6, 3], ['bramble_thorn', 6, 4, 1], ['quick_feather', 3, 5, 0], ['cloth_heart', 4, 4, 0]] },
-  fire: { name: 'Fire sword', patch: [5, 6, 0], pieces: [
-    ['thorn_sword', 4, 5, 3], ['leather_boots', 0, 4, 0], ['fire_pendant', 5, 4, 1],
-    ['root_knot', 5, 6, 3], ['firefly', 6, 6, 3], ['bramble_thorn', 6, 4, 1], ['quick_feather', 3, 5, 0], ['cloth_heart', 4, 4, 0]] },
-  alone: { name: 'On your own', patch: [4, 3, 0], pieces: [
-    ['thorn_sword', 4, 4, 1], ['acorn_shield', 1, 4, 0], ['leather_boots', 3, 5, 3], ['life_pendant', 5, 5, 3], ['buckle', 3, 4, 2],
-    ['root_knot', 6, 5, 3], ['quick_feather', 4, 3, 1], ['bramble_thorn', 5, 3, 1], ['balm_leaf', 0, 4, 0], ['cloth_heart', 4, 5, 0]] },
-} as const;
+  tank: { name: 'Tank', pieces: [['thorn_sword', 2, 1, 0], ['acorn_shield', 6, 1, 3], ['leather_boots', 4, 1, 3], ['lightning_pendant', 2, 0, 3], ['buckle', 3, 2, 2], ['queen_bee', 5, 2, 0], ['balm_leaf', 5, 1, 0], ['firefly', 3, 1, 2], ['acorn_rattle', 3, 0, 2], ['cloth_heart', 6, 6, 3]] },
+  healer: { name: 'Healer', pieces: [['bloom_staff', 4, 3, 2], ['glow_lantern', 2, 3, 1], ['leather_boots', 6, 3, 3], ['life_pendant', 2, 5, 3], ['buckle', 3, 3, 0], ['quick_feather', 5, 4, 2], ['queen_bee', 3, 5, 2], ['firefly', 3, 4, 0], ['ladybird', 1, 5, 2], ['cloth_heart', 5, 5, 1]] },
+  sickle: { name: 'Sickle healer', pieces: [['harvest_sickle', 0, 4, 1], ['glow_lantern', 3, 2, 2], ['leather_boots', 0, 2, 0], ['life_pendant', 0, 0, 3], ['buckle', 2, 2, 2], ['quick_feather', 1, 3, 1], ['balm_leaf', 0, 3, 1], ['bramble_thorn', 1, 6, 3], ['queen_bee', 0, 1, 3], ['cloth_heart', 4, 4, 2]] },
+  damage: { name: 'Damage', pieces: [['thorn_sword', 2, 1, 0], ['leather_boots', 4, 1, 3], ['lightning_pendant', 1, 3, 2], ['bramble_thorn', 2, 0, 1], ['bramble_thorn', 1, 2, 0], ['quick_feather', 3, 1, 2], ['firefly', 3, 2, 2], ['root_knot', 3, 3, 2]] },
+  fire: { name: 'Fire sword', pieces: [['thorn_sword', 3, 3, 3], ['leather_boots', 3, 5, 1], ['fire_pendant', 4, 4, 3], ['hot_coal', 5, 5, 3], ['bramble_thorn', 2, 3, 0], ['firefly', 3, 4, 3]] },
+  alone: { name: 'On your own', pieces: [['thorn_sword', 0, 5, 1], ['acorn_shield', 4, 3, 1], ['leather_boots', 1, 3, 2], ['life_pendant', 4, 5, 0], ['buckle', 3, 3, 0], ['firefly', 1, 4, 1], ['queen_bee', 3, 5, 0], ['balm_leaf', 2, 4, 1], ['bramble_thorn', 1, 6, 3], ['cloth_heart', 0, 4, 2]] },
+} as const satisfies Record<string, { name: string; pieces: readonly Row[] }>;
 export type BoardId = keyof typeof LAID;
 export const BOARDS: Readonly<Record<BoardId, { readonly name: string }>> = LAID;
 const isBoardId = (value: unknown): value is BoardId => typeof value === 'string' && Object.hasOwn(LAID, value);
-/** One of them as a board. Its pockets are where its charms are. */
-export function laidBoard(id: BoardId): Board {
-  const { patch: [x, y, turn], pieces } = LAID[id], board = unpack({ patch: [x, y, turn], spaces: [], pieces })!, under = coveredBy(PATCH, board.patch).map(c => keyOf(...c));
-  const spaces = board.pieces.filter(p => !pieceOf(p.item)!.free).flatMap(cellsOf).filter(c => !under.includes(keyOf(...c)));
-  return { ...board, spaces };
+/** A board of these, with pockets under its patches and no more. */
+export function boardWith(rows: readonly Row[]): Board {
+  const pieces = rows.map(([item, x, y, turn]): Placed => ({ item, x, y, turn })), under = pieces.filter(p => !pieceOf(p.item)!.free).flatMap(cellsOf), keys = new Set(under.map(c => keyOf(...c)));
+  let { patch } = NEW_BOARD;
+  for (const [x, y] of under) for (const turn of [0, 1]) if (coveredBy(PATCH, { x, y, turn }).every(c => keys.has(keyOf(...c)))) patch = { x, y, turn };
+  const first = new Set(coveredBy(PATCH, patch).map(c => keyOf(...c)));
+  return { patch, spaces: under.filter(c => !first.has(keyOf(...c))), pieces };
 }
+export const laidBoard = (id: BoardId): Board => boardWith(LAID[id].pieces);
 
 const PLAIN = { element: null, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
 /** What a board comes to with this on. */
 export function buildFrom(board: Board, worn: Worn): Build {
-  const { cores, health, grudge, buckled } = work(board), passes = worn.pendant ? ELEMENTS[worn.pendant] ?? null : null;
+  const { cores, health, grudge, buckled, moments } = work(board), passes = worn.pendant ? ELEMENTS[worn.pendant] ?? null : null;
   const slot = (id: WearSlot): SlotBuild | null => {
     const item = worn[id], core = cores[id];
     if (!item) return null;
@@ -82,7 +82,7 @@ export function buildFrom(board: Board, worn: Worn): Build {
     const { stronger, quicker, bigger, twice, mends } = core;
     return { item, element: core.element ? passes : null, stronger, quicker, bigger, grudge: core.grudge, twice, mends };
   };
-  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, grudge, buckled };
+  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, grudge, buckled, moments };
 }
 /** Whose Life Pendant is melded into their main hand, to try that. */
 const melded = new WeakSet<Player>();
@@ -90,12 +90,12 @@ const BLADES: ReadonlySet<ItemId> = new Set<ItemId>(['thorn_sword', 'moonsliver'
 const made = new WeakMap<Player, { board: Board; worn: Worn; meld: boolean; build: Build }>();
 /** What someone's gear and board do right now. */
 export function buildOf(adventure: Adventure, player: Player): Build {
-  const worn = wornBy(adventure, player), board = boardOf(adventure, player), meld = melded.has(player), last = made.get(player);
-  if (last && last.board === board && last.worn === worn && last.meld === meld) return last.build;
+  const worn = wornBy(adventure, player), board = boardOf(adventure, player), meld = melded.has(player), last = made.get(player), now = (build: Build) => FOR_NOW.reduce((b, change) => change(adventure, player, b), build);
+  if (last && last.board === board && last.worn === worn && last.meld === meld) return now(last.build);
   const plain = buildFrom(board, worn), { weapon } = plain.slots;
   const build = meld && weapon?.element === 'life' && BLADES.has(weapon.item) ? { ...plain, slots: { ...plain.slots, weapon: { ...weapon, ethereal: true as const } } } : plain;
   made.set(player, { board, worn, meld, build });
-  return build;
+  return now(build);
 }
 
 /** Test tools. */

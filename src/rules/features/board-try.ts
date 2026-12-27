@@ -1,19 +1,18 @@
-// WORLD=gear SHOW=board npm run try: begins at the patchwork board, with one of nearly everything that can be on it: patches that work, among them the ones in the shape of an L and a T, and a free pocket.
+// WORLD=gear SHOW=board npm run try: begins at the patchwork board, with one of nearly everything that can be on it: patches that work, among them an area, and a free pocket.
 import type { Adventure } from '../adventure';
-import { cellsOf, coveredBy, keyOf, PATCH, pieceOf, type Board, type Placed } from '../patchwork';
+import type { ItemId } from '../items';
+import { isPatch, PATCH, PIECES, type Board } from '../patchwork';
 import type { Player } from '../world';
+import { boardWith, type Row } from './build';
 import { lay, liftPockets } from './patchwork';
 
+const LAID: readonly Row[] = [['thorn_sword', 3, 1, 3], ['fire_pendant', 0, 3, 2], ['acorn_shield', 0, 0, 3], ['leather_boots', 4, 3, 2], ['twin_cherry', 1, 1, 0], ['quick_feather', 5, 2, 3], ['beehive', 2, 2, 1], ['firefly', 4, 2, 3], ['queen_bee', 0, 2, 1], ['cloth_heart', 6, 2, 1]];
+/** A free pocket. */
+const FREE = [5, 5] as const;
+
 export function tryBoard(adventure: Adventure, player: Player) {
-  const pieces: Placed[] = [
-    { item: 'thorn_sword', x: 1, y: 1, turn: 1 }, { item: 'fire_pendant', x: 4, y: 1, turn: 2 }, { item: 'acorn_shield', x: 6, y: 3, turn: 1 }, { item: 'leather_boots', x: 2, y: 4, turn: 1 },
-    { item: 'twin_cherry', x: 1, y: 2, turn: 3 }, { item: 'quick_feather', x: 3, y: 2, turn: 3 }, { item: 'forked_twig', x: 3, y: 4, turn: 0 }, { item: 'balm_leaf', x: 4, y: 6, turn: 3 },
-    { item: 'cloth_heart', x: 0, y: 3, turn: 0 },
-  ];
-  const patch = { x: 3, y: 4, turn: 0 }, under = coveredBy(PATCH, patch).map(c => keyOf(...c));
-  const board: Board = { patch, pieces, spaces: [...pieces.filter(p => !pieceOf(p.item)!.free).flatMap(cellsOf).filter(c => !under.includes(keyOf(...c))), [6, 5]] };
-  const have = Object.fromEntries(board.pieces.map(p => [p.item, 1]));
-  adventure.give(player, { ...have, needle: 1, bramble_thorn: 1, ladybird: 1, bloom_staff: 1, harvest_sickle: 1, glow_lantern: 1, life_pendant: 1, puffcap: 1, grumpy_stone: 1, magpie_nest: 1, queen_bee: 1, shy_snail: 1, acorn_rattle: 1, bluebell: 1, firefly: 1, raindrop: 1, root_knot: 1, twine: 1, buckle: 1, quilted_heart: 1, gem_heart: 1 });
+  const laid = boardWith(LAID), board: Board = { ...laid, spaces: [...laid.spaces, FREE] };
+  adventure.give(player, { ...Object.fromEntries((Object.keys(PIECES) as ItemId[]).map(item => [item, isPatch(item) ? 3 : 1])), needle: 1 });
   liftPockets(adventure, player, PATCH.length + board.spaces.length);
   lay(adventure, player, board);
   adventure.news('bag', { opens: 'board' }, player);

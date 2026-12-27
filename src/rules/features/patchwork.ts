@@ -33,8 +33,11 @@ const fights = new WeakSet<Player>();
 
 /** When each person's last fight is over. While they heal, the next bit of health is never further away than HERO.heal. */
 const until = new WeakMap<Player, number>();
+/** Where a page made for trying lets everything change at any time. */
+export const freely = new WeakSet<Adventure>();
 /** Nobody changes their gear while they fight, so that a swap in the middle of one is no trick. */
 export function inFight(adventure: Adventure, player: Player): boolean {
+  if (freely.has(adventure)) return false;
   const heals = healsAt(adventure, player);
   if (heals - adventure.now > HERO.heal) until.set(player, heals);
   return (until.get(player) ?? 0) > adventure.now;
