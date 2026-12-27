@@ -12,6 +12,7 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   ...Object.fromEntries(FRESH_CRAFT.map(({ id, bag }) => [id, `${CRAFT}&about=${id}&bag=${bag}`])),
   craft: `${CRAFT}&bag=${FIRST_BAG}`,
   farm: 'world=gear&show=farm',
+  cooking: 'world=gear&show=cooking&at=55.4,65.9',
   crops: 'world=gear&show=crops',
   mountain: 'world=gear&show=mountain',
   seamantis: 'world=gear&show=seamantis',

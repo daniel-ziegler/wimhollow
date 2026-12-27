@@ -1,0 +1,100 @@
+/* The cooking panel, the recipe book and the card for a finished dish. They use the bag's colors and its pockets. --p is one pixel of Becca's concept art. */
+:is(#cook, #cookbook, #cooked, #chop, #chopped, #page-found, #find-pages) {
+  --ink: #1d1830; --deep: #184557; --t0: #1f5768; --t1: #2f7f83; --t2: #59b3a4; --t3: #8fd8c4; --cream: #fff3c0; --paper: #fbf3dc; --strap: #8f6a45; --stitch: #dcb27a; --tan1: #b98a58;
+  font: 800 1rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); outline: none; user-select: none; -webkit-user-select: none; pointer-events: auto;
+}
+:is(#cook, #cookbook, :is(#cooked, #chopped))[hidden] { display: none; }
+:is(#cook, #cookbook, :is(#cooked, #chopped), #page-found) :is(h2, h3, p) { margin: 0; }
+:is(#cook, #cookbook, :is(#cooked, #chopped), #page-found) img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+:is(#cook, #cookbook, :is(#cooked, #chopped)) button { min-height: 0; padding: 0; font: inherit; color: inherit; }
+:is(#cook, #cookbook) .shut { position: absolute; right: -.7rem; top: -.7rem; width: 2.6rem; height: 2.6rem; padding: .65rem !important; border: 3px solid var(--ink); border-radius: 50%; background: var(--button); }
+/* The rest of the screen makes room. */
+:is(body.at-pot, body.at-table) #hud > :is(#punch, #hotbar, #worn, #satchel, #tracks, #side, #map, #dash, #find-pages, #hearts, #level, #gathered, #hint, .over) { visibility: hidden; }
+
+#cook { --p: min(.86px, (100vw - 1.6rem) / 760); position: fixed; z-index: 3; left: 50%; bottom: max(.9rem, env(safe-area-inset-bottom)); translate: -50% 0; width: calc(740 * var(--p)); padding: calc(22 * var(--p)) calc(26 * var(--p)) calc(24 * var(--p)); border: 3px solid var(--ink); border-radius: calc(40 * var(--p)); background: var(--strap); box-shadow: 0 5px 0 rgb(29 24 48 / .4); display: grid; justify-items: center; gap: calc(16 * var(--p)); }
+#cook::before { content: ""; position: absolute; inset: calc(8 * var(--p)); border: 2px dashed var(--stitch); border-radius: calc(32 * var(--p)); opacity: .75; pointer-events: none; }
+#cook .hint { position: relative; min-height: 1.25em; max-width: 34em; padding: 0 1rem; text-align: center; font-size: max(24 * var(--p), .92rem); color: var(--paper); text-wrap: balance; }
+#cook .row { display: flex; align-items: center; justify-content: center; gap: calc(26 * var(--p)); }
+#cook .slots { display: flex; align-items: center; gap: calc(8 * var(--p)); font: 600 calc(34 * var(--p))/1 Fredoka, sans-serif; color: var(--stitch); }
+#cook .slots i { font-style: normal; }
+#hud #cook .slot { width: calc(106 * var(--p)); height: calc(106 * var(--p)); }
+#cook .slot > img { left: calc(12 * var(--p)); top: calc(15 * var(--p)); width: calc(77 * var(--p)) !important; height: calc(77 * var(--p)) !important; }
+#hud #cook .slots .slot { background: #6b4c36; box-shadow: inset 0 calc(10 * var(--p)) 0 #573b2c; opacity: 1; }
+#cook .slots .slot::after { border-color: var(--stitch); inset: calc(10 * var(--p)); border-top: 2px dashed var(--stitch); border-radius: calc(20 * var(--p)); opacity: .7; }
+#hud #cook .slots .slot.full { background: var(--paper); box-shadow: inset 0 calc(10 * var(--p)) 0 #fff; }
+#cook .slots .full::after { display: none; }
+#cook .slots .full > img { animation: into-slot .22s ease-out; }
+@keyframes into-slot { from { transform: translateY(35%) scale(.6); } }
+#cook .shelf { display: flex; gap: calc(9 * var(--p)); }
+#cook .shelf .slot[aria-disabled=true]:not(.out) > img { opacity: .75; }
+:is(#cook .go, :is(#cooked, #chopped) .do button, #cookbook .use) { border: 3px solid var(--ink) !important; border-radius: 1rem 1rem 1.5rem 1.5rem !important; background: var(--button) !important; box-shadow: inset 0 .4rem 0 var(--button-top), 0 .25rem 0 var(--ink); font-family: Fredoka, sans-serif !important; font-weight: 600 !important; color: var(--ink) !important; }
+:is(#cook .go, :is(#cooked, #chopped) .do button, #cookbook .use):hover:not(:disabled) { background: var(--button-lit) !important; }
+:is(#cook .go, :is(#cooked, #chopped) .do button, #cookbook .use):active:not(:disabled) { transform: translateY(.18rem); box-shadow: inset 0 .4rem 0 var(--button-top), 0 .07rem 0 var(--ink); }
+#cook .go { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: .3rem; width: calc(210 * var(--p)); height: calc(100 * var(--p)); font-size: calc(38 * var(--p)) !important; }
+#cook .go img { width: calc(66 * var(--p)); height: calc(66 * var(--p)); }
+#cook .go:disabled { opacity: 1; background: #cdbfa8 !important; box-shadow: none; color: #75697a !important; }
+#cook.cooks .go::after { content: ""; position: absolute; inset: 0; background: #f28d42; transform-origin: left; transform: scaleX(var(--done, 0)); mix-blend-mode: multiply; }
+#cook.cooks :is(.shelf, .slots, .book, .shut) { opacity: .55; pointer-events: none; }
+#cook .book { position: absolute; left: calc(18 * var(--p)); bottom: calc(100% - 3px); display: flex; align-items: center; gap: .45rem; height: 2.7rem; padding: 0 .9rem 0 .6rem; border: 3px solid var(--ink); border-bottom: 0; border-radius: 1rem 1rem 0 0; background: var(--button); font-size: .95rem; }
+#cook .book svg { width: 1.75rem; height: 1.75rem; }
+#cook .book b { font: 600 1rem/1 Fredoka, sans-serif; color: #7a5130; }
+
+/* ---- the book ---- */
+#cookbook { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgb(18 48 58 / .55); }
+#cookbook .cover { position: relative; display: grid; grid-template-columns: 1.15fr 1fr; width: min(880px, 100vw - 2.4rem); height: min(560px, 100dvh - 2.4rem); border: 4px solid var(--ink); border-radius: 1.4rem; background: var(--paper); box-shadow: 0 0 0 .55rem #a8643c, 0 0 0 calc(.55rem + 4px) var(--ink), 0 1rem 0 .3rem rgb(29 24 48 / .4); }
+#cookbook .cover > div { min-width: 0; min-height: 0; overflow: auto; scrollbar-width: thin; padding: 1.3rem 1.5rem; }
+#cookbook .left { border-right: 3px solid #dcc9a0; box-shadow: inset -1.4rem 0 1.2rem -1.2rem rgb(143 106 69 / .5); }
+#cookbook .right { display: flex; flex-direction: column; align-items: center; gap: .55rem; text-align: center; box-shadow: inset 1.4rem 0 1.2rem -1.2rem rgb(143 106 69 / .5); }
+#cookbook h2 { font: 600 1.8rem/1 Fredoka, sans-serif; }
+#cookbook .found { margin: .3rem 0 .9rem; color: #7a5130; }
+#cookbook .dishes { display: grid; grid-template-columns: repeat(4, 1fr); gap: .55rem; }
+#cookbook .dish { position: relative; aspect-ratio: 1; padding: .35rem; border: 3px solid #cbb286; border-radius: 1rem; background: #f3e4bd; }
+#cookbook .dish.made { background: #fffaf0; border-color: var(--tan1); }
+#cookbook .dish.page { border-style: dashed; border-color: var(--tan1); }
+#cookbook .dish.page img { opacity: .6; }
+#cookbook .unknown img { filter: brightness(0); opacity: .17; }
+#cookbook .dish > b { position: absolute; inset: 0; display: grid; place-items: center; font: 600 1.7rem/1 Fredoka, sans-serif; color: #8a5f38; }
+#cookbook .dish.chosen { outline: 4px solid var(--t2); outline-offset: 1px; }
+:is(#cookbook, :is(#cooked, #chopped)) .hero { position: relative; flex: none; width: 10.5rem; height: 10.5rem; }
+:is(#cookbook, :is(#cooked, #chopped)) .hero svg { position: absolute; inset: 0; }
+:is(#cookbook, :is(#cooked, #chopped)) .hero > :is(img, .no-picture) { position: absolute; inset: 14%; width: 72%; height: 72%; }
+#cookbook h3, :is(#cooked, #chopped) h2 { font: 600 1.6rem/1.1 Fredoka, sans-serif; text-wrap: balance; }
+#cookbook .mix { display: flex; justify-content: center; gap: .4rem; }
+#cookbook .mix span { width: 5.6rem; font-size: .82rem; line-height: 1.1; }
+#cookbook .mix img { height: 3.2rem; margin-bottom: .2rem; }
+#cookbook .soft, :is(#cooked, #chopped) .soft { color: #7a5130; font-size: .9rem; }
+#cookbook .use { padding: .65rem 1.1rem .5rem !important; margin-top: .2rem; font-size: 1.1rem !important; }
+#cookbook .use:disabled { opacity: 1; background: #ece4d3 !important; box-shadow: none; color: #7c7185 !important; }
+#cookbook details { width: 100%; margin-top: auto; padding-top: .5rem; border-top: 2px dashed #dcc9a0; font-size: .9rem; color: #7a5130; }
+#cookbook summary { cursor: pointer; }
+#cookbook .tried { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem; margin-top: .5rem; }
+#cookbook .tried span { display: flex; padding: .15rem .3rem; border: 2px solid #dcc9a0; border-radius: .7rem; }
+#cookbook .tried img { width: 1.5rem; height: 1.5rem; }
+
+/* ---- the finished dish ---- */
+:is(#cooked, #chopped) { position: fixed; z-index: 4; left: 50%; top: 50%; translate: -50% -54%; width: min(21rem, 100vw - 2rem); display: grid; justify-items: center; gap: .35rem; padding: 1.3rem 1.2rem 1.4rem; border: 4px solid var(--ink); border-radius: 1.6rem; background: var(--paper); box-shadow: 0 .5rem 0 rgb(29 24 48 / .4); text-align: center; }
+:is(#cooked, #chopped) .new { position: absolute; top: -1.4rem; padding: .35rem 1.2rem .4rem; border: 3px solid var(--ink); border-radius: 1rem; background: #a5a4f2; font: 600 1.35rem/1.2 Fredoka, sans-serif; }
+:is(#cooked, #chopped) .hero { width: 11.5rem; height: 11.5rem; }
+:is(#cooked, #chopped) .do { display: flex; gap: .7rem; margin-top: .5rem; }
+:is(#cooked, #chopped) .do button { padding: .75rem 1.2rem .6rem; font-size: 1.15rem; }
+:is(#cooked, #chopped) .soft:empty { display: none; }
+
+#page-found { position: fixed; z-index: 4; left: 50%; top: 1rem; translate: -50% -160%; display: flex; align-items: center; gap: .7rem; padding: .5rem 1.2rem .5rem .7rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: var(--paper); box-shadow: 0 .3rem 0 rgb(29 24 48 / .4); opacity: 0; transition: translate .35s, opacity .35s; pointer-events: none; }
+#page-found.on { translate: -50% 0; opacity: 1; }
+#page-found img { width: 3.4rem; height: 3.4rem; }
+#page-found :is(b, span) { display: block; white-space: nowrap; }
+#page-found b { font: 600 1.15rem/1.2 Fredoka, sans-serif; }
+#find-pages { position: fixed; z-index: 1; left: .8rem; bottom: 8.6rem; width: 9rem; padding: .5rem; border: 3px solid var(--ink); border-radius: 1rem; background: var(--paper); font-size: .85rem; }
+#find-pages summary { cursor: pointer; }
+#find-pages button { display: block; width: 100%; margin-top: .3rem; min-height: 0; padding: .3rem .6rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--button); color: var(--ink); font: inherit; }
+#find-pages button:disabled { opacity: .45; }
+
+@media (prefers-reduced-motion: no-preference) { :is(#cooked, #chopped) { animation: dish-pop .35s cubic-bezier(.3, 1.5, .6, 1); } @keyframes dish-pop { from { scale: .5; opacity: 0; } } :is(#cooked, #chopped) .hero > img { animation: dish-hop 1.8s ease-in-out infinite; } @keyframes dish-hop { 50% { transform: translateY(-4%) rotate(2deg); } } }
+@media (max-aspect-ratio: 1/1) {
+  #cookbook .cover { grid-template: minmax(0, .85fr) minmax(0, 1fr) / 1fr; height: min(46rem, 100dvh - 2.4rem); }
+  #cookbook .cover > div { padding: .9rem 1rem; }
+  #cookbook .left { border-right: 0; border-bottom: 3px solid #dcc9a0; box-shadow: none; } #cookbook .right { box-shadow: none; }
+  #cookbook .dishes { grid-template-columns: repeat(5, 1fr); gap: .4rem; }
+  #cookbook .hero { width: 7rem; height: 7rem; }
+}
+@media (max-height: 520px) { #cook { --p: min(.62px, (100vw - 1.6rem) / 760); left: auto; right: .8rem; translate: none; } :is(#cooked, #chopped) .hero { width: 6rem; height: 6rem; } }
