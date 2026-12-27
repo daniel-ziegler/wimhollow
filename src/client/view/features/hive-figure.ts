@@ -1,5 +1,6 @@
 // How the Grumblehive looks and moves: a fallen beehive with legs, a honey dipper and three bees. From the concept art.
 import * as THREE from 'three';
+import type { Core } from './cores';
 import { CROWDED, HIVE } from '../../../rules/features/kinds/hive';
 import { softBrow, even, eye, MARK, onEgg, petal, piece, spot } from '../face';
 import type { SeenImp } from '../../fight';
@@ -106,6 +107,7 @@ export class HiveFigure {
   get bare() { return Object.values(this.faces); }
   dispose() { this.flash.dispose(); }
 
+  get core(): Core { return { on: this.body, at: [0, 0.6, 0], wide: 0.5 }; }
   pose(hive: SeenImp, now: number, seconds: number) {
     const { state } = hive, time = now / 1000 + hive.id * 1.7, t = hive.t, sinceHit = (now - hive.hitAt) / 1000, sp = clamp(hive.speed / HIVE.speed);
     this.stride += hive.speed * seconds * 6;

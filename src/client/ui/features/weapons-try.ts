@@ -4,12 +4,13 @@ import { METAL } from '../../../rules/gear-items';
 import './weapons-try.css';
 import { boardFor, CHOICES, type Choice, type FoesName } from '../../../rules/features/offhands-try';
 import { kinOf } from '../../../rules/features/combat';
-import { ITEMS, takesBoth, type ItemId } from '../../../rules/items';
+import { itemInfo, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
 import { attachedOn } from '../board-text';
 import { picture } from '../pictures';
 import { TIPS } from '../tips';
 import { hitNumbers } from './hit-numbers';
 import { side, type App, type StartScreen } from './screen';
+import { onQuickGear } from '../quick-gear';
 
 const TRYING = TRY.includes('show=offhands');
 const NAMES: Record<keyof Choice, string> = { offhand: 'Off-hand', weapon: 'Main hand', pendant: 'Pendant', patch: 'Patch' };
@@ -22,7 +23,7 @@ const HOW: Record<string, string> = {
   bellringer: 'Hold left click: a heavy swing from one side, a heavy swing from the other, then it comes down far ahead and rings out twice.',
   ramhorn_bow: 'Hold left click: one arrow, two side by side, then a long draw for one that goes through everybody.',
   cloud_staff: 'Hold left click: a wave of light, then a longer breath and a much larger wave. The light hurts enemies and heals friends. Press “A friend” to have someone to heal.',
-  edelweiss_spear: 'Aim at an enemy far away and hold left click: you leap at it with a stab, stab again, then twice quickly, and then draw back for three in rapid fire that grow and carry you forward. Whoever only the tip reaches takes half as much damage again.',
+  edelweiss_spear: 'It takes both hands. Hold left click: two stabs, one with a step forward, and a bigger one. PRESS and hold to charge, and let go to dash ahead with three stabs. Let go early for a shorter dash with one or two. Whoever the tip reaches takes half as much damage again.',
   storm_staff: 'It takes both hands. Hold left click: a swing with each end, a short twirl over your head and one big turn, and lightning leaps from it. PRESS for a quick zap, or keep holding for up to 3 seconds: the longer, the stronger, and the more enemies it jumps through.',
   acorn_shield: 'PRESS to raise your shield, and again to lower it. Raised just before a blow, it stops all of it.',
   none: 'Only the main hand, to compare.',
@@ -49,14 +50,26 @@ function page(app: App) {
     from = performance.now(); over = false; numbers.clear();
     app.ask('testing', { offhands: { foes, choice: { ...choice } } });
   };
+  /** The off-hand that a weapon for both hands pushed out. It comes back with the next one for one hand. */
+  let pushed: Choice['offhand'] = null;
+  const pick = (key: keyof Choice, item: ItemId | null) => {
+    (choice as Record<string, unknown>)[key] = item;
+    if (key === 'offhand') pushed = null;
+    // Nothing fits beside a weapon for both hands, so the other one goes.
+    if (takesBoth(choice.weapon) && choice.offhand) { if (key === 'offhand') choice.weapon = 'thorn_sword'; else { pushed = choice.offhand; choice.offhand = null; } }
+    else if (!takesBoth(choice.weapon) && pushed) { choice.offhand = pushed; pushed = null; }
+    start();
+  };
+  onQuickGear(what => {
+    const key = 'off' in what ? what.off : itemInfo(what.item).wear!, item = 'off' in what ? null : what.item;
+    if (key !== 'boots' && (CHOICES[key] as readonly (ItemId | null)[]).includes(item)) pick(key, item);
+    return true;
+  });
   for (const key of Object.keys(CHOICES) as (keyof Choice)[]) {
     const row = document.createElement('div'), title = document.createElement('strong'), list = document.createElement('div');
     title.textContent = NAMES[key]; row.className = 'row'; list.className = 'picks'; row.append(title, list);
     for (const item of CHOICES[key]) {
-      const name = item ? ITEMS[item as ItemId].name : 'None', b = button(item ? picture(item as ItemId, false, true) : '<i>–</i>', () => { (choice as Record<string, unknown>)[key] = item;
-        // Nothing fits beside a weapon for both hands, so the other one goes.
-        if (takesBoth(choice.weapon) && choice.offhand) { if (key === 'offhand') choice.weapon = 'thorn_sword'; else choice.offhand = null; }
-        start(); });
+      const name = item ? ITEMS[item as ItemId].name : 'None', b = button(item ? picture(item as ItemId, false, true) : '<i>–</i>', () => pick(key, item));
       b.title = name; b.setAttribute('aria-label', name);
       if (item === 'moonsliver') { const tier = document.createElement('em'); tier.textContent = `Tier 2, of ${METAL}`; list.append(tier); }
       list.append(b);
