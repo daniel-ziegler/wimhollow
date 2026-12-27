@@ -2,6 +2,7 @@
 // every tree and its number, so a world saved on it could move here.
 //
 // Like forest.ts, this may only use + - * / and square roots, because every browser and the server must grow the same.
+import { listsKnown } from './ahead';
 import { CHUNK, noise, type Wild } from './forest';
 import { seeded, type Scenery, type Tile, type WorldMap } from './map';
 
@@ -174,7 +175,7 @@ export function glowcapSpots(at: Spot, isFree: (x: number, z: number) => boolean
 export const GREEN_TOP = 6; // oaks end this far below the Hollow, or their green tops would stand in the purple
 /** The same forest with the Hollow in it. */
 export function withHollow(forest: WorldMap, at: Spot): WorldMap {
-  const { size, spawn } = forest, old = forest.wild!, chunks = size / CHUNK, inside = furnish(at, old.path);
+  const { size, spawn } = forest, old = forest.wild!, chunks = size / CHUNK, inside = listsKnown() ? [] : furnish(at, old.path);
   const byChunk = new Map<number, Scenery[]>(), key = (cx: number, cz: number) => cz * 1000 + cx;
   for (const s of inside) { const k = key(Math.floor(s.x / CHUNK), Math.floor(s.z / CHUNK)), list = byChunk.get(k); if (list) list.push(s); else byChunk.set(k, [s]); }
   const wild: Wild = {
@@ -187,7 +188,7 @@ export function withHollow(forest: WorldMap, at: Spot): WorldMap {
     const x = (i % size) + 0.5, z = Math.floor(i / size) + 0.5;
     return hollowness(at, x, z) <= 0 ? tile : pools(at, x, z) < -0.1 ? 'water' : old.path(x, z) < 1 ? 'path' : 'grass';
   }), scenery: Scenery[] = [];
-  for (let cz = 0; cz < chunks; cz++) for (let cx = 0; cx < chunks; cx++) scenery.push(...wild.scenery(cx, cz));
+  if (!listsKnown()) for (let cz = 0; cz < chunks; cz++) for (let cx = 0; cx < chunks; cx++) scenery.push(...wild.scenery(cx, cz));
   const { chest, boss } = placesIn(at);
   return { size, tiles, scenery, spawn, wild, keyChest: chest, boss };
 }

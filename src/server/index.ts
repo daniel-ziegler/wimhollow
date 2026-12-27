@@ -4,6 +4,7 @@ import { ATTEMPTS_PATH } from '../rules/attempts';
 import { HOME, isWorldName } from '../rules/lands';
 import { PLAYTEST_PATH } from '../rules/playtest';
 import { SPEEDS_PATH } from '../rules/speeds';
+import { HEALTH_PATH } from './health';
 import type { WorldHost } from './host-cloudflare';
 import { INSIDE, type PlaytestHost } from './playtest-host';
 import type { SpeedHost } from './speed-host';
@@ -19,6 +20,8 @@ export interface Env {
   /** Everyone's frame rates, apart from every world. */
   SPEEDS: DurableObjectNamespace<SpeedHost>;
   GUESSES: RateLimit;
+  /** The files of the page, and the land that the build made ahead. */
+  ASSETS: Fetcher;
   /** Set in the Cloudflare dashboard as a secret. Never in the repository, which is public. */
   FAMILY_CODE?: string;
   /** Also a secret, and optional: with it, characters answer live (docs/deploy.md). */
@@ -40,6 +43,16 @@ export default {
 
     if (url.pathname === '/api/status' && request.method === 'GET')
       return answer(200, { state: (await inside()) ? 'inside' : 'outside' });
+
+    // How the world is doing, without a pass, because whoever repairs it may have none. It starts the world if nobody plays, so not too often.
+    if (url.pathname === HEALTH_PATH && request.method === 'GET') {
+      const name = url.searchParams.get('name') ?? HOME;
+      if (!isWorldName(name)) return answer(404, { state: 'not-found' });
+      if (!(await env.GUESSES.limit({ key: 'health' })).success) return answer(429, { state: 'wait' });
+      const asked = Date.now();
+      try { const world = await (await env.WORLD.getByName(name).fetch(request)).json<object>(); return answer(200, { ok: true, tookMs: Date.now() - asked, ...world }); }
+      catch (error) { return answer(503, { ok: false, tookMs: Date.now() - asked, error: String(error).slice(0, 300) }); }
+    }
 
     // Everyone's attempts at the puzzles, for whoever has been let in. Only reads, so opening the address by itself works too.
     if (url.pathname === ATTEMPTS_PATH && request.method === 'GET') {

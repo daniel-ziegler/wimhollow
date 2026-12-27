@@ -120,10 +120,10 @@ export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'wide-8' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'wide-8', intro: 'wide-8' } as const satisfies Record<string, LandName>;
 export type WorldName = keyof typeof WORLDS;
-/** The world everyone plays in, at the plain address: the bigger one with the guided start. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. */
+/** The world everyone plays in, at the plain address: the bigger one with the guided start. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. `intro` is the bigger one with the new first 15 minutes, for trying them before they come to `wide`. */
 export const HOME = 'wide' satisfies WorldName;
-/** Worlds with the game's features: bags, Use, crafting and so on. `testing` adds the tools that hand out any item. `gear` is the switch for Alpha 1.0: roles through gear, the patchwork board, levels. Everything new asks for it, as `adventure.gear` or `game.gear`, so the other worlds stay as they are. */
-export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true } } = { prototype: { testing: true }, hollow: { testing: true }, gear: { testing: true, gear: true }, wide: { testing: true, gear: true } };
+/** Worlds with the game's features: bags, Use, crafting and so on. `testing` adds the tools that hand out any item. `gear` is the switch for Alpha 1.0: roles through gear, the patchwork board, levels. Everything new asks for it, as `adventure.gear` or `game.gear`, so the other worlds stay as they are. `intro` is the longer first trail, see INTRO_STEPS in features/guide-steps.ts. */
+export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true; intro?: true } } = { prototype: { testing: true }, hollow: { testing: true }, gear: { testing: true, gear: true }, wide: { testing: true, gear: true }, intro: { testing: true, gear: true, intro: true } };
 export const isWorldName = (value: unknown): value is WorldName => typeof value === 'string' && Object.hasOwn(WORLDS, value);

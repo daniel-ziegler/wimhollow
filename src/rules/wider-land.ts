@@ -1,4 +1,5 @@
 // More of the same forest to the south and east, so that there are places a walk away from the start.
+import { listsKnown } from './ahead';
 import { CHUNK, type Wild } from './forest';
 import type { Scenery, Tile, WorldMap } from './map';
 
@@ -22,9 +23,9 @@ export function wider(land: WorldMap, size: number, first = FIRST, grown = land.
     },
   };
   const tiles: Tile[] = [], scenery: Scenery[] = [...land.scenery];
-  for (let z = 0; z < size; z++) for (let x = 0; x < size; x++)
+  if (!listsKnown()) for (let z = 0; z < size; z++) for (let x = 0; x < size; x++)
     tiles.push(x < land.size && z < land.size ? land.tiles[z * land.size + x]! : old.shore(x + 0.5, z + 0.5) < -0.1 ? 'water' : old.path(x + 0.5, z + 0.5) < 1 ? 'path' : 'grass');
-  for (let cz = 0; cz < chunks; cz++) for (let cx = 0; cx < chunks; cx++) if (isNew(cx, cz)) scenery.push(...wild.scenery(cx, cz));
+  if (!listsKnown()) for (let cz = 0; cz < chunks; cz++) for (let cx = 0; cx < chunks; cx++) if (isNew(cx, cz)) scenery.push(...wild.scenery(cx, cz));
   return { ...land, size, tiles, scenery, wild };
 }
 

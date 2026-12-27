@@ -19,7 +19,7 @@ import { layOut } from '../rules/features/uses-try';
 import { tryRaid } from '../rules/features/raid-try';
 import { besideRiver } from '../rules/features/canoe';
 import { openTrail } from '../rules/features/guide';
-import { GUIDE_STEPS } from '../rules/features/guide-steps';
+import { stepsOf } from '../rules/features/guide-steps';
 import { isLook } from '../rules/features/look';
 import { ADVENTURES, WORLDS, type WorldName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
@@ -81,7 +81,7 @@ export class Alone {
       cleared: chunks => { if (arrived) tell({ t: 'cleared', chunks: structuredClone(chunks) }); },
       felled: id => { if (arrived) tell({ t: 'felled', id }); }, grown: ids => { if (arrived) tell({ t: 'grown', ids }); },
       tell: (message, to) => { if (!arrived) return; this.helpers?.hear(message); if (!to || to === this.you) tell(structuredClone(message)); },
-    }, extra.testing, extra.gear) : null;
+    }, extra.testing, extra.gear, extra.intro) : null;
     this.you = this.world.join('You', 0, at && { ...at, facing: 0 });
     this.helpers = this.adventure && new Helpers(this.world, this.adventure, this.you, tell);
     if (OFFHANDS && this.adventure) prepareOffhands(this.adventure, this.you);
@@ -90,7 +90,7 @@ export class Alone {
     tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [...this.world.land.felled], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
     arrived = true;
-    const from = GUIDE_STEPS.find(step => __TRY__.includes(`show=trail-${step}`));
+    const from = stepsOf(extra?.intro === true).find(step => __TRY__.includes(`show=trail-${step}`));
     if (this.adventure && from) { openTrail(this.adventure, from); this.adventure.give(this.you, from === 'sword' ? { glow_gem: 3, branch: 2, thistle_tuft: 1 } : {}); }
     if (this.adventure && __TRY__.includes('show=opened')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); }
     if (this.adventure && CANOE) { openTrail(this.adventure); this.adventure.learn('canoe'); this.adventure.give(this.you, { canoe: 1, thorn_sword: 1, leather_boots: 1 }); }

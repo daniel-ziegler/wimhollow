@@ -51,14 +51,14 @@ function moveHollow({ wild: was }: WorldMap, map: WorldMap, shared: ReadonlySet<
  * Loose things that would end up in water or inside something solid go to the nearest free spot.
  * Returns the new land if it had to be made, because making it a second time takes seconds in which nobody gets an answer.
  */
-export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save, adventure?: AdventureSave): WorldMap | undefined {
+export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save, adventure?: AdventureSave, make = (name: LandName): WorldMap => LANDS[name]()): WorldMap | undefined {
   const from = wild.land;
   if (from === to) return;
   if (!mayFollow(from, to)) { console.error(`This world stays on ${from}: nothing says that ${to} may follow it (mayFollow in move-land.ts)`); return; }
   try {
-    const map = LANDS[to]();
+    const map = make(to);
     db.together(() => {
-      const before = LANDS[from](), objects = save.objects(), were = new Map(before.scenery.map(s => [s.id, s]));
+      const before = make(from), objects = save.objects(), were = new Map(before.scenery.map(s => [s.id, s]));
       // Numbers that still mean the same tree, bush or rock.
       const shared = new Set(map.scenery.filter(({ id, x, z }) => { const was = were.get(id); return was?.x === x && was.z === z; }).map(s => s.id)), hollowMoved = moveHollow(before, map, shared, wild, adventure);
       // Glowcaps grow again in all of it, also in a part that is new.

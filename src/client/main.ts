@@ -36,6 +36,7 @@ import { canDraw, Lost } from './ui/lost';
 import { hurry } from './view/ahead';
 import { awaitingPictures, fetchPictures } from './view/pictures';
 import type { ForestSettings } from './view/forest/style';
+import { ringed } from './view/forest/plants';
 import { keepTime, startTime } from './view/sky';
 import { View } from './view/view';
 import { finish } from './view/wear';
@@ -95,7 +96,8 @@ void door?.open();
 const hot = window.claude?.hot, keptBefore = new Promise<unknown>(done => { if (alone && hot?.ready) hot.ready(done); else done(null); });
 
 await loading.step('Growing the forest…', 0.3, 1);
-const game = new Game(WORLDS[world], message => connection?.send(message) ?? false, ADVENTURES[world]?.gear);
+const game = new Game(WORLDS[world], message => connection?.send(message) ?? false, ADVENTURES[world]?.gear, ADVENTURES[world]?.intro);
+if (game.intro) ringed.around = game.land.map.mantis ?? null;
 await loading.step('Growing the forest…', 0.55, 1.5);
 const lost = new Lost(canvas, alone);
 const view = await (async () => {
@@ -212,7 +214,7 @@ function take(sent: ServerMessage) {
   game.receive(message, performance.now());
   adventuring?.receive(message);
   switch (message.t) {
-    case 'welcome': calm(); online = true; hud.notice(loaded ? resetNotice() : ''); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
+    case 'welcome': if (complaint) loading.say('Walking in…'); calm(); online = true; hud.notice(loaded ? resetNotice() : ''); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
     case 'joined': hud.notice(`${message.player.name} is here`); listPeople(); break;
     case 'left': listPeople(); break;
     case 'placed': case 'removed': view.objects.update(game.land.objects.values()); view.forest?.furnished(); break;
@@ -229,7 +231,9 @@ function take(sent: ServerMessage) {
   }
 }
 /** Your look is asked for once. With ?dev the button to change it is there from the start. */
-function meetLook({ choose }: LookNews) { if (choose || (wakes && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook(); }
+function meetLook({ choose }: LookNews) { if (choose || ((wakes || callsAgain()) && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook(); }
+/** The longer first trail begins with Wim's call, also for people who have a look from another world, until someone has lit the lantern. */
+const callsAgain = () => { const lantern = lanternOf(game.land.things.values()); return game.intro && lantern !== undefined && !lantern.state.lit; };
 /** How the game begins for someone without a look: Wim calls them first, on land where it lives, and then they pick one. */
 function begin() {
   if (colors?.isOpen) return; // it began before the connection was lost

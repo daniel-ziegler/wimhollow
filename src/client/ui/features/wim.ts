@@ -1,13 +1,13 @@
 // Talking to Wim: a click or tap on it, or E next to it. What it says is in a bubble over it until you walk away or press again.
 // The rules decide what that is, see rules/features/wim.ts.
 import { wimIn, type WimSays } from '../../../rules/features/wim';
-import { itemInfo } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import { WIM } from '../../view/features/wim';
 import { FENCINGS } from '../../fencing';
 import { isOut, OUT_AFTER, sinceLit } from '../../wim';
-import { picture } from '../pictures';
-import type { App, StartScreen } from './screen';
+import { companion } from './companion';
+import type { App, Screen, StartScreen } from './screen';
+import { fillBubble, overWim } from './wim-bubble';
 import './wim.css';
 
 /** In tiles: how close you can talk to it, and how far you can go until the bubble closes. */
@@ -18,8 +18,6 @@ const ANGRY = 5;
 const ON_IT = 0.7;
 /** How high the tip of the bubble and of the button is. */
 const OVER = WIM.high + 1.4;
-/** Room between the bubble and the edge of the screen, in points. */
-const EDGE = 10;
 /** Something this much higher looks like one tile farther up the ground. */
 const UP = 0.8391;
 /** Once Wim is out, the view shows the roses that clear away in front of the first puzzle, from when to when, in milliseconds after the lantern was lit. Only for whoever is this close. */
@@ -27,16 +25,22 @@ const SHOWS = { from: OUT_AFTER - 700, to: OUT_AFTER + 3200, near: 40 } as const
 /** Down the screen, along the ground. */
 const DOWN = { x: 0.6691, z: 0.7431 };
 
-/** Puts what Wim says over it. On a small screen it moves in from the edges, and its tip stays over Wim. */
-export function overWim(app: App, bubble: HTMLElement, over: { x: number; y: number; z: number }) {
-  const { x, y } = app.onScreen(over), half = bubble.offsetWidth / 2;
-  app.pin(bubble, over);
-  const aside = Math.max(0, EDGE + half - x) - Math.max(0, x + half + EDGE - innerWidth);
-  bubble.style.marginTop = `${Math.max(0, EDGE + bubble.offsetHeight - y).toFixed(1)}px`;
-  bubble.style.marginLeft = `${aside.toFixed(1)}px`; bubble.style.setProperty('--tip', `${(-aside).toFixed(1)}px`);
-}
-
+/** Wim beside its lantern, or on the longer first trail the one that goes along with you. */
 export const wim: StartScreen = app => {
+  const stays = beside(app), goes = companion(app), now = () => (app.game.intro ? goes : stays);
+  return {
+    welcome() { stays.welcome?.(); goes.welcome?.(); },
+    changed() { now().changed?.(); },
+    news(news) { now().news?.(news); },
+    key: code => now().key?.(code) ?? false,
+    frame(at, elapsedMs) { now().frame?.(at, elapsedMs); },
+    offer: () => now().offer?.() ?? null,
+    press: (x, z) => now().press?.(x, z) ?? false,
+    tap: (x, z) => now().tap?.(x, z) ?? false,
+  };
+};
+
+function beside(app: App): Screen {
   const { game } = app, fight = fightOf(game), bubble = document.createElement('div');
   /** Whether you want to hear from it, whether its answer is here, and what you had when you last asked. */
   let showing = false;
@@ -65,19 +69,12 @@ export const wim: StartScreen = app => {
   };
 
   return {
-    welcome: close,
+    welcome() { close(); },
     // What you just did may have been what it told you.
     changed() { if (open && having() !== had) ask(); },
     news(news) {
       if (!asked) return;
-      const { text, needs } = news as WimSays;
-      bubble.innerHTML = '<p></p>';
-      bubble.firstElementChild!.textContent = text;
-      if (needs.length) {
-        const list = document.createElement('ul');
-        list.innerHTML = needs.map(({ item, have, of, how }) => `<li>${picture(item)}<span><b>${itemInfo(item).name} <i>${have}/${of}</i></b>${how}</span></li>`).join('');
-        bubble.append(list);
-      }
+      fillBubble(bubble, news as WimSays);
       open = true;
     },
     key(code) { if (!open || code !== 'Escape') return false; close(); return true; },
@@ -97,4 +94,4 @@ export const wim: StartScreen = app => {
     press: click,
     tap: click,
   };
-};
+}

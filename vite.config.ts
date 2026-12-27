@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { defineConfig, type Plugin } from 'vite';
+import { gzipSync } from 'node:zlib';
+import { defineConfig, runnerImport, type Plugin } from 'vite';
 
 // Builds the page into dist/. Wrangler, Cloudflare's tool, builds src/server/ by itself.
 const build = process.env.WORKERS_CI_COMMIT_SHA ?? 'local';
@@ -58,6 +59,16 @@ const versionFile: Plugin = {
   generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull }) }); },
 };
 
+/** The land everyone plays on, made ahead for the server. Not while `npm run dev` builds again and again, because it takes seconds. */
+const landAhead: Plugin = {
+  name: 'land-ahead',
+  async generateBundle() {
+    if (this.meta.watchMode) return;
+    const { module: { landFile, writeLand } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { HOME, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
+    this.emitFile({ type: 'asset', fileName: landFile(WORLDS[HOME]).slice(1), source: gzipSync(writeLand(WORLDS[HOME])) });
+  },
+};
+
 /** Small pictures go into the script, except the mountain's: it fetches them, and the page's rules (public/_headers) don't allow that for what is in the script. */
 const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false : undefined;
 
@@ -98,6 +109,6 @@ export default defineConfig(({ mode }) => {
   return {
     define: { __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
     build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : asFiles, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
-    plugins: trying ? [onePage] : [stylesInside, versionFile],
+    plugins: trying ? [onePage] : [stylesInside, versionFile, landAhead],
   };
 });

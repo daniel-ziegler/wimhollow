@@ -70,8 +70,33 @@ function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
   return { ...says(`Gather this for the ${name}:`, listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item, of]) => ({ item, have: bag[item] ?? 0, of, how: how(item) }))), about };
 }
 
+/** On the longer first trail. The goals say plainly what to do, and Wim says why. */
+function nextOnIntro(adventure: Adventure, player: Player, step: GuideStep): WimSays | null {
+  const bag = adventure.bag(player);
+  switch (step) {
+    case 'puzzle': return says('The builders’ old puzzles wake things up. The one with the red flag is a good first one, beside the pond.');
+    case 'bench': return says('Put your workbench down in the glade, and we have a camp.');
+    case 'axe': return make(adventure, player, 'axe_stone');
+    case 'wood': return says('The trees here grow back quickly, so don’t be shy. Try your axe on one, and strike when the light is on the gold part.');
+    case 'planter': return bag.planter ? says('Put your planter down close to the workbench.') : make(adventure, player, 'planter');
+    case 'seed': return says(bag.gem_seed ? 'That seed wants to grow. Put it in your planter.' : 'Gem plants grow in the glade. Take their fruit, and find a seed for your planter.');
+    case 'garden1': return says('There’s an old puzzle right here in the glade. Whoever built it could build almost anything.');
+    case 'wand': return make(adventure, player, 'builders_wand');
+    case 'chest': return says('Your wand can build! Make a storage chest for everything you don’t want to carry.');
+    case 'pick': return make(adventure, player, 'pick_stone');
+    case 'rock': return says('Find a big grey rock and try your pickaxe. Hold, and let go at the right moment.');
+    case 'garden2': return says('There’s one more puzzle, just up the path. Whatever wakes the next light must be there.');
+    case 'sword': return make(adventure, player, 'thorn_sword');
+    case 'imps': return says('Imps live in a clearing beside the stone path, and they wear thistles. Hit them right after they jump.');
+    case 'boots': return make(adventure, player, 'leather_boots');
+    case 'mantis': return says('The next old light hangs in the silk beside the stone path. Your Golden Thimble wakes her. When the ground turns red, get out of there.');
+    case 'sew': return says('Her light shines again! Open Patchwork in your bag, and put the Bramble Thorn in a pocket next to your sword.');
+    default: return null;
+  }
+}
 /** On the first trail: what the group is learning now. */
 function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): WimSays | null {
+  if (adventure.intro) return nextOnIntro(adventure, player, step);
   const bag = adventure.bag(player);
   switch (step) {
     case 'bench': {
@@ -99,6 +124,11 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   if (bag.needle && !hasSewn(adventure, player)) {
     if (listItems(bag).some(([item]) => isPatch(item))) return says('You have a Needle! Open Patchwork in your bag. The magic cloth copies what you wear. Put a patch in a pocket to give it power.');
     if (adventure.knows('bramble_thorn')) return make(adventure, player, 'bramble_thorn');
+  }
+  // After the longer first trail: the way into the two other roles.
+  if (adventure.intro && !bag.acorn_shield && !bag.bloom_staff && adventure.knows('acorn_shield')) {
+    const next = make(adventure, player, 'acorn_shield');
+    return { ...next, text: `Two lights shine, and two still sleep! With her amber you can protect the others or heal them: make an Acorn Shield or a Bloom Staff. ${next.text}` };
   }
   if (hasWon(adventure, player)) {
     const rest = [...adventure.thingsOf('garden'), ...adventure.thingsOf('cairns')].some(t => t.state.solved !== true);
@@ -151,7 +181,8 @@ export const wim: Feature = {
   /** { talk: true }: they talk to it. */
   ask(adventure, player, { talk }) {
     const at = wimIn(adventure.things.values());
-    if (talk !== true || !at || Math.hypot(player.x - at.x, player.z - at.z) > NEAR) return;
+    // On the longer first trail it goes along with everyone.
+    if (talk !== true || !at || (!adventure.intro && Math.hypot(player.x - at.x, player.z - at.z) > NEAR)) return;
     const next = nextStep(adventure, player), topic = topicOf(next);
     if (heardFromWim(adventure, player) !== topic) adventure.remember(heardNote(adventure, player), topic);
     adventure.news('wim', next as unknown as Note, player);

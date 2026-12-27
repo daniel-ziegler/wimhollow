@@ -84,7 +84,7 @@ export class Game {
 
   private map: WorldMap;
 
-  constructor(public landName: LandName, private readonly send: (message: ClientMessage) => boolean, /** Whether this world has gear, roles and levels. */ readonly gear = false) {
+  constructor(public landName: LandName, private readonly send: (message: ClientMessage) => boolean, /** Whether this world has gear, roles and levels. */ readonly gear = false, /** Whether it begins with the longer first trail. */ readonly intro = false) {
     this.map = LANDS[landName]();
     layGardens(this.map);
     this.land = new Land(this.map);

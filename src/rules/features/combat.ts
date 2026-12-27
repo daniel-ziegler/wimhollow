@@ -11,6 +11,7 @@ import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { GRUDGE, grudgesOf, type Mind } from './grudges';
+import { isIntro } from './guide-steps';
 import { gainXp, XP } from './levels';
 import { outfitHearts } from './outfits';
 import { FIRST_HEALTH, nextHealth } from './health';
@@ -187,6 +188,9 @@ const MERCY = 3;
 const STRIDE = WALK_SPEED * STEP_MS / 1000;
 const SEE = 30, SHARE_EVERY = 2;
 
+/** How hard enemies bite on the longer first trail, where people fight for the first time. */
+const FIRST_BITES = 0.5;
+
 interface Hero {
   health: number; most: number; safeUntil: number; downUntil: number; healAt: number; mendAt: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
@@ -344,8 +348,8 @@ class Fight {
   }
 
   private bite(player: Player, hero: Hero, bite: Hero['bites'][number]) {
-    const own = IMP_KINDS[bite.by];
-    if (hero.safeUntil <= this.adventure.now && Math.hypot(player.x - bite.x, player.z - bite.z) <= own.bite) this.hurt(player, own.damage * strengthOf(own, this.adventure.gear).damage, bite.dir, HERO.knock, bite.imp);
+    const own = IMP_KINDS[bite.by], might = strengthOf(own, this.adventure.gear).damage * (isIntro(this.adventure) ? FIRST_BITES : 1);
+    if (hero.safeUntil <= this.adventure.now && Math.hypot(player.x - bite.x, player.z - bite.z) <= own.bite) this.hurt(player, Math.round(own.damage * might), bite.dir, HERO.knock, bite.imp);
   }
 
   /** Returns whether it hurt: not while knocked out, in a dash, or just after being hurt. foe: whose blow it is, if a shield can stop it. */
@@ -594,7 +598,9 @@ function fightIn(adventure: Adventure): Fight {
 export const spawnFoe = (adventure: Adventure, kind: ImpKind, x: number, z: number, orders: ImpOrders | null = null) => fightIn(adventure).imps.spawn(x, z, orders, kind);
 export const spawnImp = (adventure: Adventure, x: number, z: number, orders: ImpOrders | null = null) => spawnFoe(adventure, 'imp', x, z, orders);
 /** Where the wild ones of this world live. */
-export const densOf = (adventure: Adventure): Dens => fightIn(adventure).dens;
+export const densOf = (adventure: Adventure): Dens => fightIn(adventure).dens.finish();
+/** Whether it is known where all enemies live. Right after a start it isn't for a second or two. */
+export const areDensPlanned = (adventure: Adventure) => fightIn(adventure).dens.planned;
 /** Every enemy that is an imp or like one, by its number. */
 export const impsIn = (adventure: Adventure): ReadonlyMap<number, Imp> => fightIn(adventure).imps.all;
 /** Everything else that can be hit. */

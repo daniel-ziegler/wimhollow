@@ -75,8 +75,8 @@ export class Adventure {
   /** How people go about the puzzles, for tuning them later. Nothing in the game may depend on it. */
   readonly attempts: Attempts;
 
-  /** testing: whether to add the tools that hand out anything. gear: whether this world has gear, roles and levels. */
-  constructor(private readonly world: World, saved: SavedAdventure, private readonly host: Host, readonly testing: boolean, readonly gear = false) {
+  /** testing: whether to add the tools that hand out anything. gear: whether this world has gear, roles and levels. intro: whether it begins with the longer first trail. */
+  constructor(private readonly world: World, saved: SavedAdventure, private readonly host: Host, readonly testing: boolean, readonly gear = false, readonly intro = false) {
     for (const thing of saved.things) this.land.putThing(thing);
     for (const [player, item, count] of saved.bags) this.bags.set(player, { ...this.bags.get(player), [item]: count });
     for (const [player, item, count] of saved.gone ?? []) this.gone.set(player, { ...this.gone.get(player), [item]: count });

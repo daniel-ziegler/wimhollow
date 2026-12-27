@@ -3,7 +3,7 @@ import { REVIVE } from '../../../rules/features/revive';
 import { fightOf } from '../../fight';
 import { darkness, isReviving, revivedFor } from '../../revive';
 import { WIM_AT } from '../../view/features/revive';
-import { overWim } from './wim';
+import { overWim } from './wim-bubble';
 import type { StartScreen } from './screen';
 import './revive.css';
 

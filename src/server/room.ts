@@ -58,7 +58,7 @@ export class Room {
 
   constructor(map: WorldMap, private readonly save: Save, private readonly now: () => number, private readonly wild?: WildSave,
     /** startOver: makes the whole world new, and calls end() here. bringBack: the same with the world from before the last reset. failed: hears of errors in one feature, which then stop nothing else. */
-    private readonly extra?: { save: AdventureSave; testing: boolean; gear?: boolean; random: () => number; attempts?: AttemptSave; think?: Think; failed?: (what: string, error: unknown) => void; startOver?: () => void; /** Says why, if it can't. */ bringBack?: () => string | null }) {
+    private readonly extra?: { save: AdventureSave; testing: boolean; gear?: boolean; intro?: boolean; random: () => number; attempts?: AttemptSave; think?: Think; failed?: (what: string, error: unknown) => void; startOver?: () => void; /** Says why, if it can't. */ bringBack?: () => string | null }) {
     this.world = new World(map, save.objects(), save.nextObjectId(), wild?.changes());
     this.adventure = extra ? new Adventure(this.world, extra.save.load(), {
       now, random: extra.random, keep: extra.save, attempts: extra.attempts, think: extra.think, failed: extra.failed,
@@ -69,7 +69,7 @@ export class Room {
         if (!to) { this.sendAll(message); return; }
         for (const guest of this.guests) if (guest.player === to) this.send(guest, message);
       },
-    }, extra.testing, extra.gear) : null;
+    }, extra.testing, extra.gear, extra.intro) : null;
     this.lastStep = this.lastBeat = this.lastSave = this.startedAt = now();
   }
 
