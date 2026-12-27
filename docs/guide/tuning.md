@@ -19,6 +19,8 @@ export const BEAM = tuned('bloom_staff', 'Beam', { thick: 0.6, wisps: 14 }, { th
 - Two items that look the same share one set: add a line to `SAME` in `client/tune.ts`, as the Clover Boots do with the Leather Boots.
 - An item with numbers of its own should not share them with another one, or its sliders change both.
 
+**Slow motion** on both pages (`client/pace.ts`, T, Y and U) slows the page's own clock, so everything that goes by `performance.now()` or `Date.now()` slows down with it, the rules too. An effect that moves by CSS or `element.animate` needs a line there. Use `realTime()` for what is kept longer than the page.
+
 **Every slider has to work at both ends.** A number that something is divided by, or that a loop counts with, must not reach 0 there: `Math.max(0.05, long)` where it is used, or an end of its own above 0 if 0 means nothing. `npm run build && npm run sliders` moves each slider of `/?test=feel` and `/?test=craft` to both ends during a fight, and finds new ones by itself. `--only "Beam"` tries those with that in their name.
 
 **What someone sends back** comes from the two buttons under the sliders (`client/ui/features/hand-over.ts`). "Send to Claude" sends a comment (`docs/notes.md`) with every slider that was moved in words, and `about.settings`. "Copy this setup" is a link with `&tune=moonsliver~Hit 2~past~250;…`: item, group, number and value. To make it the game's own, write the value into the code. For an effect it is the number in `tuned`. For a swing, `swing-knobs.ts` says what each one stands for: `wind` is `from`, `cut` is `for`, and `past` is the yaw of the second blade in degrees. `after`, `wind` and `cut` also change `time` and `contact` in `WEAPONS` (`rules/features/combat.ts`).

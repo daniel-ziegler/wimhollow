@@ -507,9 +507,9 @@ export class Effects {
   }
   /** One bolt through several bodies, as thick at the last as at the first. It runs from one to the next, all of it stays until it has reached the last, and it goes at once.
    * body: false for a spot in the air, where it runs out to a point. thick: 1 is as thick as LOOK.lightning says. gap: how long it takes to each next one. forks: how many small ones branch off between two. */
-  chain(e: Element, from: () => End, to: readonly { at: () => End; front: number; body: boolean; lands: () => void }[], { thick, jagged, corners, gap, lasts, forks }: { thick: number; jagged: number; corners: number; gap: number; lasts: number; forks: number }) {
-    const l = LOOK[e], { eye } = this, wide = 0.068 * l.thick * thick, made: Bolt[] = [];
-    const bolt = (size: number, front: number) => { const o = aside(() => new Bolt([l.deep, l.bright, l.core], Array.from({ length: 146 }, Math.random), wide * size, jagged * (0.5 + 0.5 * size), corners * (size < 1 ? 1.6 : 1), false, ARC.bright, true)); o.even = true; this.toFront(o.mesh, front); o.mesh.visible = false; this.group.add(o.mesh); made.push(o); return o; };
+  chain(e: Element | null, from: () => End, to: readonly { at: () => End; front: number; body: boolean; lands: () => void }[], { thick, jagged, corners, gap, lasts, forks, colors }: { thick: number; jagged: number; corners: number; gap: number; lasts: number; forks: number; colors: readonly [string, string, string] }) {
+    const { eye } = this, wide = 0.068 * LOOK.lightning.thick * thick, made: Bolt[] = [];
+    const bolt = (size: number, front: number) => { const o = aside(() => new Bolt(colors, Array.from({ length: 146 }, Math.random), wide * size, jagged * (0.5 + 0.5 * size), corners * (size < 1 ? 1.6 : 1), false, ARC.bright, true)); o.even = true; this.toFront(o.mesh, front); o.mesh.visible = false; this.group.add(o.mesh); made.push(o); return o; };
     const parts = to.map((end, i) => ({ end, from: i ? to[i - 1]!.at : from, there: false, bolt: bolt(1, Math.max(end.front, i ? to[i - 1]!.front : 0)), forks: Array.from({ length: Math.round(forks) }, () => ({ bolt: bolt(0.5, end.front), on: 0, side: 0, far: 0 })) }));
     const life = gap * to.length + lasts; let beat = -1;
     this.add(life, (_, age) => {
@@ -524,7 +524,8 @@ export class Effects {
           const p = part.bolt.on(f.on);
           if (p) f.bolt.show(p, { x: p.x + Math.sin(way + f.side) * f.far, y: Math.max(0.08, p.y - 0.25 * f.far), z: p.z + Math.cos(way + f.side) * f.far }, 0, 0, 1, eye, Math.max(0.02, fat), [false, true]);
         }
-        for (const f of [0.2, 0.5, 0.8]) if (f < head) this.field.glow({ x: a.x + (b.x - a.x) * f, y: 0.05, z: a.z + (b.z - a.z) * f }, 0.5 * fat);
+        // The light on the ground is always that of the living fire.
+        if (e === this.element) for (const f of [0.2, 0.5, 0.8]) if (f < head) this.field.glow({ x: a.x + (b.x - a.x) * f, y: 0.05, z: a.z + (b.z - a.z) * f }, 0.5 * fat);
         if (!part.there && head === 1) { part.there = true; this.land?.pass(e, a, b, 0.45, 0.5); part.end.lands(); }
       });
     }, () => { for (const o of made) { this.group.remove(o.mesh); o.dispose(); } });
