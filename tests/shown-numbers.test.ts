@@ -9,7 +9,7 @@ import { drainPlayer, healthOf, hurtPlayer, spawnFoe, WEAPONS } from '../src/rul
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
 import { World, type Player } from '../src/rules/world';
-import type { ItemId } from '../src/rules/items';
+import { isBow, type ItemId } from '../src/rules/items';
 import { wornIn } from '../src/rules/patchwork';
 
 const valley = LANDS['valley-1'](), OPEN: WorldMap = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] }, { x: X, z: Z } = OPEN.spawn;
@@ -31,7 +31,8 @@ function meadow() {
 /** Ada wears this. `attached` is the piece with a Bramble Thorn on it, and maybe a Twin Cherry. */
 function wearing(item: ItemId, pendant: ItemId | null) {
   const m = meadow(), ada = m.join('Ada', X, Z);
-  for (const i of [item, ...(pendant && pendant !== item ? [pendant] : [])]) m.adventure.give(ada, { [i]: 1 });
+  // A bow only shoots with a quiver.
+  for (const i of [item, ...(isBow(item) ? ['thistle_quiver' as const] : []), ...(pendant && pendant !== item ? [pendant] : [])]) m.adventure.give(ada, { [i]: 1 });
   m.run(200);
   return { m, ada };
 }

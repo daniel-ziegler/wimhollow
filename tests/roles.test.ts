@@ -250,3 +250,24 @@ describe('cutting wood', () => {
     }
   });
 });
+
+describe('a bow and its quiver', () => {
+  const hurt = (m: ReturnType<typeof meadow>, who: Player, foe = m.imp(who.x, who.z + 3)) => { m.punch(who, 0); m.run(900, () => { foe.x = who.x; foe.z = who.z + 3; }); return 1000 - foe.hp; };
+  it('only shoots with one, and a new one goes on in place of a shield', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'willow_bow', 'acorn_shield'), foe = m.imp(X, Z + 3);
+    expect(hurt(m, ada, foe)).toBe(0);
+    m.adventure.give(ada, { thistle_quiver: 1 }); m.run(100);
+    expect(hurt(m, ada, foe)).toBeGreaterThan(0);
+  });
+  it('comes once to whoever had a bow before bows needed one', () => {
+    const m = meadow(), ada = m.world.join('Ada', 0, { x: X, z: Z, facing: 0 });
+    m.adventure.give(ada, { willow_bow: 1, acorn_shield: 1 });
+    m.adventure.joined(ada); m.adventure.joined(ada); m.run(100);
+    expect(m.adventure.bag(ada).thistle_quiver).toBe(1);
+    expect(hurt(m, ada)).toBeGreaterThan(0);
+  });
+  it('is learned with the bow', () => {
+    const m = meadow(); m.join('Ada'); m.adventure.learn('willow_bow'); m.run(100);
+    expect(m.adventure.knows('thistle_quiver')).toBe(true);
+  });
+});

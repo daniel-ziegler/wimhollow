@@ -97,6 +97,18 @@ export function willowArrow(color?: number): THREE.BufferGeometry {
     ...Array.from({ length: 3 }, (_, i) => { const a = i / 3 * TAU; return piece(new THREE.BoxGeometry(0.075, 0.17, 0.012), c(i ? CREAM : corals[2]), [Math.sin(a) * 0.045, 0.11, Math.cos(a) * 0.045], [0, a + Math.PI / 2, 0]); }),
   ]);
 }
+/** A quiver of pale carved wood that stands in a thistle's green cup, with a band of thorns and arrows in it. It stands on y = 0, and its mouth is at 0.56. */
+export function thistleQuiver(): Shape {
+  const top = 0.56, cup = Array.from({ length: 3 }, (_, row) => Array.from({ length: 8 }, (_, i) =>
+    piece(new THREE.ConeGeometry(0.042, 0.13, 4).scale(1, 1, 0.4).rotateX(0.3).translate(0, 0.09 + row * 0.065, 0.088 + row * 0.006), leaves[row === 1 ? 2 : 1], O, [0, (i + row / 2) / 8 * TAU, 0]))).flat();
+  const arrows = ([[0, 0, 0.3, 0, 0], [0.05, 0.02, 0.25, 0.1, -0.13], [-0.05, 0.025, 0.27, 0.08, 0.14], [0.01, -0.05, 0.22, -0.14, -0.03]] as const).map(([x, z, up, a, b]) => willowArrow().rotateX(Math.PI).translate(0, up + 0.04, 0).rotateX(a).rotateZ(b).translate(x, top, z));
+  return { solid: join([
+    lathe([[0, 0], [0.06, 0.005], [0.085, 0.05], [0.095, 0.2], [0.112, top - 0.02], [0.118, top], [0.092, top], [0.08, top - 0.09], [0, top - 0.09]], CARVED), ...cup,
+    piece(new THREE.TorusGeometry(0.114, 0.02, 7, 20), BLOOM[0], [0, top - 0.015, 0], [Math.PI / 2, 0, 0]), piece(new THREE.TorusGeometry(0.106, 0.013, 6, 20), woods[1], [0, 0.4, 0], [Math.PI / 2, 0, 0]),
+    ...Array.from({ length: 6 }, (_, i) => piece(new THREE.ConeGeometry(0.017, 0.06, 6).rotateX(Math.PI / 2).translate(0, 0.4, 0.13), THORN, O, [0, (i + 0.5) / 6 * TAU, 0])),
+    ...arrows,
+  ]) };
+}
 /** Four heart-shaped leaves around 0, facing +z. */
 const clover = (size: number, color: number): THREE.BufferGeometry[] => Array.from({ length: 4 }, (_, i) => {
   const a = i * TAU / 4 + TAU / 8, heart = new THREE.Shape();

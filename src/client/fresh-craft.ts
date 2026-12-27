@@ -30,6 +30,7 @@ const TOOLS = 'axe_silver,pick_silver,pail,deeper_backpack';
 export const FIRST_BAG = `${TOOLS},dewberry_seed*3,bellsquash_seed*3,moonmorel_seed*3,cloudberry_seed*3,gem_seed*3,branch*10,stone*10`;
 /** The newest first. */
 export const FRESH_CRAFT: readonly FreshCraft[] = [
+  { id: 'craft-quiver', name: 'Thistle Quiver', line: 'Craft it at the workbench from thistle tufts and reeds. Every bow needs one now, and the recipe comes with the Thistle Bow’s.', bag: 'willow_bow,thistle_tuft*2,reed*3', recipe: 'thistle_quiver', tests: 'running' },
   { id: 'craft-birch-bow', name: 'Birch Bow', line: 'Craft it at the workbench: birch wood, birch sap and owl feathers, and no silver.', bag: 'willow_bow,redwood*6,red_resin*2,owl_feather*2', recipe: 'ramhorn_bow', tests: 'done' },
   { id: 'dishes', name: 'Cooking', line: 'Put three things in the pot over the fire, or chop star berries at the table beside it.', bag: `${TOOLS},starberry*12,dewberry*9,cloudberry*9,bellsquash*9,moonmorel*9,glowcap*9`, by: 'Esiou1' },
   { id: 'new-crops', name: 'New crops', line: 'They stand ripe beside the pond. Harvest them, plant them, and press “Everything grows back now” to see them again.', bag: `${TOOLS},dewberry_seed*3,bellsquash_seed*3,moonmorel_seed*3,cloudberry_seed*3`, by: 'Esiou1' },

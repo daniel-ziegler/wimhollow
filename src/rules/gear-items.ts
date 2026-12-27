@@ -29,7 +29,7 @@ export const GEAR_ITEMS = {
   moonsliver: { name: 'Silver Sword', group: 'weapons', wear: 'weapon' },
   frostfang: { name: 'Silver Greatsword', group: 'weapons', wear: 'weapon', both: true },
   bellringer: { name: 'Silver Hammer', group: 'weapons', wear: 'weapon' },
-  ramhorn_bow: { name: 'Birch Bow', group: 'weapons', wear: 'weapon' },
+  ramhorn_bow: { name: 'Birch Bow', group: 'weapons', wear: 'weapon', bow: true },
   cloud_staff: { name: 'Silver Wand', group: 'weapons', wear: 'weapon' },
   edelweiss_spear: { name: 'Silver Spear', group: 'weapons', wear: 'weapon', both: true },
   storm_staff: { name: 'Silver Staff', group: 'weapons', wear: 'weapon', both: true },
@@ -39,7 +39,9 @@ export const GEAR_ITEMS = {
   acorn_shield: { name: 'Acorn Shield', group: 'weapons', wear: 'offhand' },
   // For doing damage, see features/offhands.ts.
   silver_knives: { name: 'Silver Throwing Knives', group: 'weapons', wear: 'offhand' },
-  willow_bow: { name: 'Thistle Bow', group: 'weapons', wear: 'weapon' },
+  willow_bow: { name: 'Thistle Bow', group: 'weapons', wear: 'weapon', bow: true },
+  // Every bow takes its arrows from it.
+  thistle_quiver: { name: 'Thistle Quiver', group: 'weapons', wear: 'offhand', arrows: true },
   clover_boots: { name: 'Clover Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 3000, pace: 1.05 } },
   lightning_pendant: { name: 'Lightning Pendant', group: 'weapons', wear: 'pendant' },
   life_pendant: { name: 'Life Pendant', group: 'weapons', wear: 'pendant' },
@@ -207,6 +209,8 @@ export const GEAR_RECIPES = {
   // The thistle ones take what lies around, what imps drop, or what a Stone Axe cuts: never amber, nor oak, which takes an Amber Axe. Each weapon of the second tier is made from the older one that it is held like. All of them take METAL, which people mine on the mountain. A rock gives 2.
   greatsword: { makes: 'greatsword', needs: { thistle_tuft: 6, birch_wood: 4, glow_gem: 3, bark_curl: 2 } },
   willow_bow: { makes: 'willow_bow', needs: { thistle_tuft: 4, birch_wood: 3, reed: 4, bark_curl: 1 } },
+  // From what lies around at the start, so that whoever can make a bow can make this too.
+  thistle_quiver: { makes: 'thistle_quiver', needs: { thistle_tuft: 2, reed: 3 } },
   moonsliver: { makes: 'moonsliver', needs: { thorn_sword: 1, dawnsilver: 6, moonstone: 1 } },
   frostfang: { makes: 'frostfang', needs: { greatsword: 1, dawnsilver: 10, moonstone: 1, star_iron: 2, curly_wood: 1 } },
   bellringer: { makes: 'bellringer', needs: { acorn_maul: 1, oak_wood: 3, dawnsilver: 8, star_iron: 2, big_acorn: 2 } },
