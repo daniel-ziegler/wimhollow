@@ -1,4 +1,4 @@
-// What the second tier of weapons does on top of its blows: the Silver Sword's feathers of light, the two rings of the Silver Hammer, the Silver Greatsword on its way and back, the waves of light from the Silver Staff, the lightning of the Storm Staff, and the streak of a stab. See rules/features/tiers.ts.
+// What the second tier of weapons does on top of its blows: the Silver Sword's feathers of light, the two rings of the Silver Hammer, the Silver Greatsword on its way and back, the waves of light from the Silver Staff, the lightning of the Silver Storm Staff, and the streak of a stab. See rules/features/tiers.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { clamp } from '../../../rules/numbers';
@@ -83,12 +83,12 @@ function live(game: Game): Scene {
     const own = new THREE.Group(), paints = colorsOf(element).map((color, i) => { const paint = flat(color, 1), mesh = new THREE.Mesh((shape === 'feather' ? feathers : rings)[i], paint); mesh.renderOrder = 3 + i; mesh.position.y = i * 0.02; own.add(mesh); return paint; });
     group.add(own); waves.push({ ...more, group: own, paints });
   };
-  // The Storm Staff's lightning is always lightning, whatever its pendant is.
+  // The Silver Storm Staff's lightning is always lightning, whatever its pendant is.
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), storm = new BossLightning(() => calm.matches); group.add(storm.group);
   let was = performance.now(); const crackled = new Map<number, number>();
   const levels = new Map<number, { since: number; level: number }>(), spot = new THREE.Vector3();
   const ahead = (far: number, y: number) => (who: number, dir: number, x: number, z: number) => () => { const at = game.people.get(who)?.shown ?? { x, z }; return { x: at.x + Math.sin(dir) * far, y, z: at.z + Math.cos(dir) * far }; };
-  /** Where the back end of someone's Storm Staff is while it points ahead, and where small bolts leap from it. */
+  /** Where the back end of someone's Silver Storm Staff is while it points ahead, and where small bolts leap from it. */
   const backOfStaff = (who: number, dir: number, x: number, z: number) => { const guess = ahead(1.15, 0.6)(who, dir, x, z); return () => { const person = game.people.get(who); if (person?.holds !== 'storm_staff' || !person.pose) return guess(); const { x, y, z } = onBlade(person.shown, person.pose, -0.95, spot); return { x, y, z }; }; }, besideStaff = ahead(0.75, 0.8);
   /** A spark at an end of someone's staff: 1 for the crystal, and -1 for the back end. */
   const sparkAt = ({ shown, pose }: Person, end: 1 | -1, wide: number, size: number) => {
@@ -147,7 +147,7 @@ function live(game: Game): Scene {
       }
     },
     frame(now) {
-      // Sparks fly off both ends of the Storm Staff while it whirls.
+      // Sparks fly off both ends of the Silver Storm Staff while it whirls.
       for (const [who, s] of fight.swings) {
         const ms = (now - s.at) * s.quick, person = game.people.get(who);
         if (s.weapon !== 'storm_staff' || (s.move !== 2 && s.move !== 3) || !person?.pose || now < (crackled.get(who) ?? 0)) continue;

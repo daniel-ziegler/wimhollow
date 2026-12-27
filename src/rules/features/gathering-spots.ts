@@ -1,4 +1,4 @@
-// Where branches and stones lie, and in worlds with gear reeds, amber and moon moss. Worked out from the land, so any wild land has them, and always in the same places.
+// Where branches and stones lie, and in worlds with gear reeds and moon moss. Worked out from the land, so any wild land has them, and always in the same places.
 import { chance } from '../forest';
 import { along } from '../hollow';
 import { partsOf } from '../hollow-wide';
@@ -71,7 +71,7 @@ export function stoneSpots(land: Land, gardens: readonly Garden[]): Spot[] {
 export type Hides = (s: Scenery, x: number, z: number) => boolean;
 /** In tiles: no farther than this from the start, so that they are close to where people play. */
 export const NEAR = 75;
-const REEDS = 24, REED_GAP = 5, AMBERS = 18, AMBER_GAP = 7, MOSSES = 24, MOSS_GAP = 9;
+const REEDS = 24, REED_GAP = 5, MOSSES = 24, MOSS_GAP = 9;
 /** Takes what comes first by chance, so that they lie all over and not only near the start. */
 export function spread(spots: readonly Spot[], most: number, apart: number, salt: number, clear: (spot: Spot) => boolean): Spot[] {
   const kept: Spot[] = [];
@@ -95,14 +95,6 @@ export function reedSpots(land: Land, closed: readonly Garden[], hides: Hides): 
     if (shore > 0.35 && shore < 1.1 && far(spot, spawn) < NEAR && wild.path(spot.x, spot.z) > 1.2 && inHollow(land, spot) === 0) spots.push(spot);
   }
   return spread(spots, REEDS, REED_GAP, 85, open(land, closed, (s, x, z) => hides(s, x, z) || (s.kind === 'oak' && inFront(s, { x, z }, 8 * s.size, 3.4 * s.size))));
-}
-/** Amber, at the foot of oaks, on the side that you look from. */
-export function amberSpots(land: Land, closed: readonly Garden[], hides: Hides): Spot[] {
-  const spots = land.map.scenery.filter(s => s.kind === 'oak' && far(s, land.map.spawn) < NEAR && inHollow(land, s) === 0).map(tree => {
-    const angle = Math.PI / 4 + (chance(tree.id, 7, 86) - 0.5) * 0.9, out = tree.radius + 0.75;
-    return { x: tree.x + Math.cos(angle) * out, z: tree.z + Math.sin(angle) * out };
-  });
-  return spread(spots, AMBERS, AMBER_GAP, 87, open(land, closed, hides));
 }
 /** Whether the great vine, which rises in high arches, covers a spot on the screen. Only its low parts are scenery. */
 export const vineCovers = (land: Land) => {

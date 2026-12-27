@@ -9,6 +9,7 @@ import { CAIRN_PLACE_IDS, gardensOf, LESSON } from '../src/rules/features/puzzle
 import { inFrontOf, puzzleGround } from '../src/rules/features/views';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { tileAt } from '../src/rules/map';
+import { arrivalOn } from '../src/rules/waterfall';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
@@ -53,17 +54,42 @@ it('has nothing tall in front of any puzzle, also after a restart', () => {
   w.again();
   expect(w.land.felled).toEqual(felled);
   for (const puzzle of puzzleGround(w.adventure)) if (puzzle.middle.x > 0) expect(inFrontOf(w.adventure, puzzle), `at ${puzzle.middle.x}, ${puzzle.middle.z}`).toEqual([]);
-  // Trees are part of the hedge around the start. Without them people could walk out before the first puzzle.
+}, 60_000);
+
+/** Every spot that people can walk to from the start, no farther than this from it. */
+function walkable(w: ReturnType<typeof world>, reach: number) {
   const step = 0.25, seen = new Set<string>(), next: [number, number][] = [[59 / step, 71 / step]], start = byId(LESSON);
   let farthest = 0;
-  while (next.length && farthest < 60) {
-    const [i, j] = next.pop()!, key = `${i},${j}`, x = i * step, z = j * step;
-    if (seen.has(key) || !w.land.isFree(x, z, 0.28)) continue;
-    seen.add(key); farthest = Math.max(farthest, Math.hypot(x - start.x, z - start.z));
+  while (next.length) {
+    const [i, j] = next.pop()!, key = `${i},${j}`, x = i * step, z = j * step, far = Math.hypot(x - start.x, z - start.z);
+    if (seen.has(key) || far > reach || !w.land.isFree(x, z, 0.28)) continue;
+    seen.add(key); farthest = Math.max(farthest, far);
     next.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
   }
-  expect(seen.size).toBeGreaterThan(1000);
-  expect(farthest).toBeLessThan(40);
+  return { farthest, has: ({ x, z }: { x: number; z: number }) => seen.has(`${Math.round(x / step)},${Math.round(z / step)}`) };
+}
+it('lets people leave the start right away, and keeps the roses around the gardens outside', () => {
+  const w = world(), rows = GARDENS.map(g => byId(g.id));
+  const isRight = () => { const at = walkable(w, 70); expect(at.farthest).toBeGreaterThan(65); expect(rows.map(at.has)).toEqual([false, false, false]); };
+  w.join();
+  isRight();
+  // Someone who walked out and comes back later is still there.
+  const ada = () => [...w.adventure.players.values()][0]!;
+  w.adventure.moveTo(ada(), 96, 100);
+  const { x, z } = ada();
+  w.adventure.joined(ada());
+  expect(ada()).toMatchObject({ x, z });
+  // A world that was saved with roses all around the start loses them, and one where they were open stays open.
+  for (const open of [false, true]) {
+    for (let i = 0; i < 6; i++) w.adventure.add('bramble', 50 + i, 91, { gate: '', shape: 0, turn: 0, ...(open && { open }) });
+    if (open) { w.adventure.remember(GUIDE_NOTE, 'done'); for (const b of w.adventure.thingsOf('bramble')) w.adventure.change(b, { open: true }); }
+    w.adventure.remember('puzzle:brambles', 102);
+    w.again();
+    expect(w.adventure.thingsOf('bramble').filter(b => b.z === 91)).toEqual([]);
+    if (!open) isRight();
+  }
+  expect(w.adventure.thingsOf('bramble').every(t => t.state.open)).toBe(true);
+  expect(rows.map(walkable(w, 70).has)).toEqual([true, true, true]);
 }, 60_000);
 
 it('opens the first trail with one puzzle, once Wim is awake, and then the three outside one after the other', () => {
@@ -120,3 +146,22 @@ it('keeps what people solved before the puzzles moved', () => {
   expect(cairnsIn(w.adventure.thingsOf('cairns'), 'cairns6')).toMatchObject({ x: 176, z: 196, state: { solved: false } });
   expect(guideStep(w.adventure)).toBe('done');
 }, 60_000);
+
+it('has amber only in rocks, a bit further out, also in a world from when it lay under the oaks', () => {
+  const w = world(), { x, z } = arrivalOn(map), rocks = (ore: string) => w.adventure.thingsOf('ore_rock').filter(t => t.state.ore === ore).map(t => `${t.x} ${t.z}`).sort();
+  const lies = () => w.adventure.thingsOf('pickup').filter(t => t.state.item === 'amber').length, stone = rocks('stone');
+  // As it was saved then.
+  for (const t of w.adventure.thingsOf('ore_rock')) if (t.state.ore === 'amber') w.adventure.remove(t);
+  w.adventure.add('ore_rock', x + 23, z, { ore: 'amber', shape: 0 }); w.adventure.add('pickup', x + 20, z, { item: 'amber' });
+  w.adventure.remember('mining:rocks', 1);
+  for (let again = 0; again < 2; again++) {
+    w.again();
+    const amber = w.adventure.thingsOf('ore_rock').filter(t => t.state.ore === 'amber');
+    expect([lies(), rocks('stone')]).toEqual([0, stone]);
+    expect(amber.length).toBeGreaterThan(10);
+    for (const rock of amber) {
+      expect(Math.hypot(rock.x - x, rock.z - z)).toBeGreaterThan(90);
+      expect(Math.hypot(rock.x - map.mantis!.x, rock.z - map.mantis!.z)).toBeGreaterThan(map.mantis!.radius);
+    }
+  }
+});

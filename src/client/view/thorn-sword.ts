@@ -1,5 +1,5 @@
-// The Short Sword, whose id is thorn_sword, tied together by hand from two branches, a thistle and a glowcap. The blade stands along y, and it is held at 0.16.
-// And the Greatsword, made the same way and much bigger, which both hands hold.
+// The Thistle Sword, whose id is thorn_sword, tied together by hand from two branches, a thistle and a glowcap. The blade stands along y, and it is held at 0.16.
+// And the Thistle Greatsword, made the same way and much bigger, which both hands hold.
 import * as THREE from 'three';
 import { COLORS } from './palette';
 import { bare, join, part, put } from './shapes';

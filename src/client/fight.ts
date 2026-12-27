@@ -159,7 +159,7 @@ export class Fight {
 
   /** How much of its usual pull each weapon has, and from how far. Sliders in dev mode change it, for this browser only. */
   readonly pull = { fists: 1, thorn_sword: 1, from: 1 };
-  /** Who holds the Storm Staff to charge it, and since when, by this browser's clock. */
+  /** Who holds the Silver Storm Staff to charge it, and since when, by this browser's clock. */
   readonly charging = new Map<number, number>();
   /** Set by ui/features/abilities.ts, for as long as the button of the off-hand is held too. dropCharge: a new press of the other button ends the charging.
    * between: you are free, and nothing else was pressed. left: since when the button for swinging is held, or null. */

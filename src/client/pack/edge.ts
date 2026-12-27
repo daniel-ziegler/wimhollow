@@ -13,7 +13,7 @@ import { clamp } from '../../rules/numbers';
 
 type Stance = Parameters<typeof cutting>[3];
 interface Spot { x: number; z: number }
-/** How long the Short Sword's blade is from the hand, and how much further than it and the arm its cuts reach. */
+/** How long the Thistle Sword's blade is from the hand, and how much further than it and the arm its cuts reach. */
 const BLADE = tipOf('thorn_sword'), GROWN = WEAPONS.thorn_sword.reach / (BLADE + 0.3);
 /** For each element: how long its trail is and how long it takes to go, in milliseconds, how much the blade itself shines, and which color it shines in. */
 const EDGE: Record<Element, { tail: number; fade: number; glow: number; light: 'deep' | 'middle' | 'bright' | 'core' }> = {

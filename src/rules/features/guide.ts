@@ -176,10 +176,10 @@ function lay(adventure: Adventure) {
 
 /** How far people can be, see `stageAt`. */
 const opened = (adventure: Adventure, step: GuideStep) => (step === 'puzzle' || !hasReached(adventure, 'puzzle') ? (adventure.thingsOf('bramble').some(t => t.state.gate === TO_GARDENS && t.state.open) ? 1 : 0) : OUTSIDE);
-/** Brings someone back who is where nobody can be yet, such as in a world that was started over around them. */
+/** Brings someone back who is behind roses that are still closed. Anywhere outside is fine. */
 function bringBack(adventure: Adventure, player: Player) {
-  const step = guideStep(adventure);
-  if (step === null || stageAt(adventure.land.map, player) <= opened(adventure, step)) return;
+  const step = guideStep(adventure), stage = stageAt(adventure.land.map, player);
+  if (step === null || stage === OUTSIDE || stage <= opened(adventure, step)) return;
   const { x, z } = arrivalOn(adventure.land.map);
   adventure.moveTo(player, x, z);
 }

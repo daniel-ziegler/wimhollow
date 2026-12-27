@@ -28,6 +28,6 @@ export const bellstilt: StartScreen = app => {
       started = true;
       setTimeout(() => { call(); app.say(matchMedia('(pointer: coarse)').matches ? 'Tap to walk. Hold Punch to hit. Step aside when it swells up. A hit right as it starts stops the cloud!' : 'Walk with WASD. Hold the mouse to hit. Step aside when it swells up. A hit right as it starts stops the cloud!'); }, 600);
     },
-    changed() { arm.textContent = sword() ? 'Weapon: Short Sword' : 'Weapon: fists'; },
+    changed() { arm.textContent = sword() ? 'Weapon: Thistle Sword' : 'Weapon: fists'; },
   };
 };

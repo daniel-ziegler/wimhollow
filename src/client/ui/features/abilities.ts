@@ -65,7 +65,7 @@ export const abilities: StartScreen = app => {
   const waitOf = (item: ItemId | null, now: number) => { const wait = item && waits.get(item); return wait ? { left: Math.max(0, wait.until - now), every: wait.every } : { left: 0, every: 0 }; };
   /** Which pointer is on one of the round buttons. */
   let finger = -1;
-  /** The Storm Staff goes off when the button is let go. Everything else but the shield is used again and again while it is held.
+  /** The Silver Storm Staff goes off when the button is let go. Everything else but the shield is used again and again while it is held.
    * down: which button holds it now. at: since when. fresh: it was pressed just now, and doesn't wait for a swing to end. asked: when it was last used. off: until when it still tries to go off, for whoever lets go in the middle of a dash. */
   const holding = { down: null as string | null, at: 0, fresh: false, asked: 0, off: 0 };
   const staff = () => heldIn(game.worn, 'offhand') === 'storm_staff';

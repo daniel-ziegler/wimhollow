@@ -1,4 +1,4 @@
-// The thorns that the Greatsword raises: they break out of the ground one after the other, in a line ahead of the blade, and sink back. See rules/features/greatsword.ts.
+// The thorns that the Thistle Greatsword raises: they break out of the ground one after the other, in a line ahead of the blade, and sink back. See rules/features/greatsword.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { RIFT, type RiftNews } from '../../../rules/features/greatsword';

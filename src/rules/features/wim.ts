@@ -52,7 +52,7 @@ function putLantern(adventure: Adventure) {
 const HOW: { readonly [I in ItemId]?: string } = {
   branch: 'Pick them up in the forest', stone: 'Pick them up in the forest',
   glow_gem: 'Plant gem seeds and pick what grows', thistle_tuft: 'Fight enemies until one drops it', glowcap: 'Pick one in the Mushroom Hollow',
-  reed: 'Pick it along the water in the forest', amber: 'Look at the foot of oaks', moon_moss: 'Pick it in the Mushroom Hollow',
+  reed: 'Pick it along the water in the forest', amber: 'Break amber rocks with a pickaxe, a bit further out in the forest', moon_moss: 'Pick it in the Mushroom Hollow',
 };
 /** Where that is different or can be said better in worlds with gear. */
 const HOW_WITH_GEAR: { readonly [I in ItemId]?: string } = { thistle_tuft: 'Fight imps and thistle cubs until one drops it' };
