@@ -5,6 +5,9 @@ import { STAFF, type HealingNews } from '../../../rules/features/healing';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
+import { mixOf } from '../../makings/mix';
+import { LOOK } from '../../pack/look';
+import { tuned } from '../../tune';
 import { BLOOM_BEAM, onAgain } from '../bloom-beam';
 import { blossoms } from '../people';
 import type { FeatureView, Scene } from './scene';
@@ -18,6 +21,9 @@ interface Count { who: number; much: number; at: number; x: number; z: number; s
 const REACHES = 220, LETS_GO = 180, WAVE = 260;
 /** It waits so long for the next cast, which can come late over a slow connection, before it lets go by itself. */
 const WAITS = 600;
+/** Without life in it, the Wooden Staff shoots a ray with each pulse: of pale wood, or of the pendant's element. last: how much thicker the third one is. */
+const RAY = tuned('bloom_staff', 'Ray, without the Life Pendant', { thick: 0.45, last: 1.7, lasts: 440 }, { thick: ['Thickness', 0.2, 4], last: ['Third pulse: how much thicker', 1, 4], lasts: ['How long you see it, ms', 80, 900] });
+const WOODEN = ['#8a5730', '#dca566', '#ffe3b3'] as const;
 interface Beam { to: number | null; foe: number | null; at: number; /** Since when it is on this one. It stays while somebody goes on. */ since: number; ms: number; ended: number; /** Whether its fireflies are on their way. */ drawn: boolean; /** Where it last went. */ last: { x: number; z: number } | null }
 
 function live(game: Game): Scene {
@@ -38,6 +44,16 @@ function live(game: Game): Scene {
     }, BLOOM_BEAM));
   };
   onAgain(() => { for (const b of beams.values()) { b.since = performance.now() - REACHES; b.drawn = false; } });
+  /** One pulse of a staff that has no life in it. */
+  const shoot = (who: number, nth: number) => {
+    const b = beams.get(who), element = elements.edges.get(who) ?? null, last = nth === STAFF.pulses.length - 1;
+    if (!b || b.foe === null || element === 'life') return;
+    const jumps = element !== null && mixOf('bloom_staff', element, null).item.sorts.some(s => s.jumps > 0.5), boss = b.foe <= 0;
+    let from = { x: 0, y: 1.15, z: 0 }, to = { x: b.last?.x ?? 0, y: boss ? 0.9 : 0.6, z: b.last?.z ?? 0 };
+    const staff = () => { const at = game.people.get(who)?.shown, tip = blossoms.get(who); if (at && tip) from = { x: at.x + tip.x, y: tip.y, z: at.z + tip.z }; return from; };
+    const aim = () => { const at = target(b); if (at) to = { ...to, x: at.x, z: at.z }; return to; };
+    elements.life.push(fx => { fx.chain(element, staff, [{ at: aim, front: 0, body: true, lands: () => {} }], { thick: RAY.thick * (last ? RAY.last : 1), jagged: jumps ? 0.3 : 0, corners: 3.4, gap: 60, lasts: RAY.lasts * (last ? 1.4 : 1), forks: jumps ? 2 : 0, colors: element ? [LOOK[element].deep, LOOK[element].bright, LOOK[element].core] : WOODEN }); });
+  };
   /** The fireflies around somebody who glows. */
   const swarm = (who: number) => {
     let last = { x: 0, z: 0 };
@@ -91,7 +107,7 @@ function live(game: Game): Scene {
       for (const [who, swing] of fight.swings) {
         if (swing.weapon !== 'bloom_staff') continue;
         const ms = (now - swing.at) * swing.quick, n = STAFF.pulses.filter(p => p.at <= ms).length, had = pulsed.get(who) ?? 0;
-        if (n > had) fight.note({ t: 'pulse', who, n: n - 1 });
+        if (n > had) { fight.note({ t: 'pulse', who, n: n - 1 }); shoot(who, n - 1); }
         pulsed.set(who, n);
       }
       for (const who of pulsed.keys()) if (!fight.swings.has(who)) pulsed.delete(who);
@@ -104,7 +120,7 @@ function live(game: Game): Scene {
         // A beam at an enemy that is just beaten ends where it was.
         if (at) b.last = { x: at.x, z: at.z };
         if (!game.people.has(who) || !b.last || now - (b.ended || b.at + b.ms + WAITS) >= LETS_GO) beams.delete(who);
-        else if (!b.drawn) { b.drawn = true; shine(who, b.since); }
+        else if (!b.drawn) { b.drawn = true; if (elements.edges.get(who) === 'life') shine(who, b.since); }
       }
       for (const c of [...counts]) {
         const t = (now - c.at) / COUNTS, at = game.people.get(c.who)?.shown;

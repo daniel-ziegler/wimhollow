@@ -17,7 +17,7 @@ const PAINT: readonly (readonly [key: keyof Paint, name: string, min: number, ma
   ['slash', 'Size on a swing', 0.1, 3], ['jump', 'Zaps between enemies', 0.1, 3, 'lightning'], ['left', 'Mark on the ground', 0, 3],
 ];
 /** Whose look an item without a pendant has. */
-const ELEMENT_OF: { readonly [I in ItemId]?: Element } = { ...ELEMENTS, bloom_staff: 'life' };
+const ELEMENT_OF: { readonly [I in ItemId]?: Element } = ELEMENTS;
 /** What fire has that no swing shows. */
 const ELSEWHERE: readonly (keyof Paint)[] = ['slivers', 'flicker', 'swirl', 'left'], AWAY = 'Fire, only on enemies and the ground';
 const paints = new Map<string, readonly Knob[]>();

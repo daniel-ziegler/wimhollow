@@ -11,7 +11,7 @@ import { add } from './elements';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { CAST, heal, neediest } from './healing';
+import { CAST, heal, mendsWith, neediest } from './healing';
 import { wrap } from './imps';
 import { round as tidy } from '../numbers';
 
@@ -33,9 +33,11 @@ export const LENT = {
     harvest_sickle: { damage: 5, reach: 2, arc: Math.PI, push: 1.6, stagger: 4 },
     willow_bow: { damage: 6, reach: 4, arc: 0.3, push: 1.4, stagger: 4 },
     acorn_shield: { damage: 6, reach: 1.8, arc: 1.2, push: 8, stagger: 6, daze: 500 },
+    bloom_staff: { damage: 6, reach: 4, arc: 0.3, push: 1, stagger: 4 },
+    cloud_staff: { damage: 9, reach: 4.4, arc: 0.4, push: 1, stagger: 5 },
     silver_knives: { damage: 4, reach: 4, arc: 0.3, push: 1, stagger: 4 },
   } as { readonly [I in ItemId]?: Hit },
-  /** For the person and for the friend within `near` who needs it most. */
+  /** With a Life Pendant attached, for the person and for the friend within `near` who needs it most. */
   heals: { bloom_staff: 4, cloud_staff: 5, harvest_sickle: 2 } as { readonly [I in ItemId]?: number }, near: 7,
   /** The leap: how far, how far away the enemy can be, and how much room it leaves. */
   leap: 2, sees: 5, room: 0.7,
@@ -71,7 +73,7 @@ function lend(adventure: Adventure, player: Player, piece: SlotBuild, to: WearSl
   }
   const own = LENDS[item];
   if (own && at === player) { own(adventure, player, piece, dir); return; }
-  const hit = LENT.hits[item], heals = LENT.heals[item];
+  const hit = LENT.hits[item], heals = mendsWith(piece) ? LENT.heals[item] : undefined;
   if (heals) {
     heal(adventure, player, player, heals * power, 'lent', piece);
     const friend = neediest(adventure, player, LENT.near, [player]);
