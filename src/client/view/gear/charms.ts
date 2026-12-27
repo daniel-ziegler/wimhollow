@@ -75,6 +75,19 @@ export const magpieNest = () => one(
   charmRing(0.29, -0.0, -0.07, 0.06),
 );
 
+/** Petals all around a middle, as on a daisy. */
+const rays = (n: number, y: number, from: number, long: number, wide: number, tones: Tones, z = 0, shift = 0) => Array.from({ length: n }, (_, i) => { const a = (i + shift) / n * TAU; return round(petal({ long, wide, thick: 0.02, bend: 0.12, tip: 1.6 }).translate(0, from, 0), tones, [0, y, z], [0, 0, a]); });
+/** A sunflower's head. */
+export const sunflower = () => one(
+  ...rays(12, 0.26, 0.1, 0.15, 0.085, [0xc9782a, 0xf6b53a, 0xffdf86], -0.02, 0.5), ...rays(12, 0.26, 0.1, 0.13, 0.08, YELLOW),
+  round(ball(20, 12), [0x5f3943, 0x8a5240, 0xb0714a], [0, 0.26, 0.01], O, [0.12, 0.12, 0.05]), charmRing(0.5, 0, 0, 0.045),
+);
+/** A round button with a sun's rays, sewn on with a cross of thread. */
+export const sunButton = () => one(
+  ...rays(8, 0.24, 0.12, 0.1, 0.09, [0xb8743c, 0xf2b63d, 0xffdf86], -0.01), round(new THREE.CylinderGeometry(0.155, 0.165, 0.05, 28).rotateX(Math.PI / 2), [0xc05a34, 0xff9a68, 0xffc59a], [0, 0.24, 0.01]),
+  round(new THREE.TorusGeometry(0.135, 0.018, 8, 28), [0xb8743c, 0xf2b63d, 0xffdf86], [0, 0.24, 0.035]), ...[-1, 1].map(s => stitch(V(-0.04, 0.24 - s * 0.04, 0.045), V(0.04, 0.24 + s * 0.04, 0.045), CREAM, 0.016)), charmRing(0.45, 0, 0, 0.045),
+);
+
 /** A round red beetle, seen from its back. Its head points up. */
 export const ladybird = () => {
   const y = 0.2, dome = (x: number, up: number) => Math.sqrt(Math.max(0, 1 - (x / 0.2) ** 2 - (up / 0.195) ** 2)) * 0.13;
