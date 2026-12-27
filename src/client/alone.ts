@@ -1,4 +1,5 @@
 // A world that runs in this page only: no server, no family code, nothing saved but your look. For trying things quickly.
+import { drainPlayer } from '../rules/features/combat';
 import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
 import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
@@ -87,6 +88,7 @@ export class Alone {
     if (this.adventure && __TRY__.includes('show=opened')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); }
     this.adventure?.joined(this.you);
     if (this.adventure && __TRY__.includes('show=hog')) bringHog(this.adventure, this.you);
+    if (this.adventure && __TRY__.includes('show=revive')) { const { adventure } = this; const wait = window.setInterval(() => { if (document.getElementById('loading')) return; clearInterval(wait); window.setTimeout(() => drainPlayer(adventure, this.you, 1000), 3000); }, 100); }
     if (this.adventure && __TRY__.includes('show=shrine')) {
       const first = this.adventure.thingsOf('shrine')[0];
       if (first) this.adventure.moveTo(this.you, first.x + 0.4, first.z + 1.7);

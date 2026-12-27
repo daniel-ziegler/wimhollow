@@ -110,6 +110,9 @@ export class Fight {
   readonly imps = new Map<number, SeenImp>();
   readonly swings = new Map<number, Swing>();
   readonly down = new Set<number>();
+  /** When each person lost their last heart, and when they lay down beside the waterfall for Wim to bring them back. */
+  readonly fell = new Map<number, number>();
+  readonly woke = new Map<number, number>();
   private readonly armed = new Map<number, WeaponName>();
   /** What someone's board makes of their weapon: how quick it is, and how far it reaches. */
   private readonly built = new Map<number, { quick: number; big: number }>();
@@ -220,7 +223,7 @@ export class Fight {
   get isDown() { return this.down.has(this.game.you); }
   get serverNow() { return this.now + (this.offset ?? 0); }
 
-  welcome() { this.charging.clear(); this.held = null; this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.armed.clear(); this.built.clear(); this.raised = new Set(); this.pressed.until = -1e9; this.foughtAt = -1e9; this.tauntAt = 0; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; for (const p of this.game.people.values()) p.pose = null; }
+  welcome() { this.charging.clear(); this.held = null; this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.fell.clear(); this.woke.clear(); this.armed.clear(); this.built.clear(); this.raised = new Set(); this.pressed.until = -1e9; this.foughtAt = -1e9; this.tauntAt = 0; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; for (const p of this.game.people.values()) p.pose = null; }
 
   receive(news: unknown, now: number) {
     if (typeof news !== 'object' || news === null) return;
@@ -250,15 +253,15 @@ export class Fight {
       const who = num(m.bit), health = num(m.health);
       this.hurts.set(who, { at: now, dir: num(m.dir) });
       if (who === you) { this.foughtAt = now; this.health = health; this.safeUntil = now + HERO.safe; this.wish = null; this.stop = { left: OUCH, imps: [] }; }
-      if (!health) this.down.add(who);
+      if (!health) { this.down.add(who); this.fell.set(who, now); }
       this.news_.push({ t: health ? 'bit' : 'fell', who, dir: num(m.dir) });
     } else if ('drained' in m) {
       const who = num(m.drained), health = num(m.health);
       if (who === you) { this.foughtAt = now; this.health = health; }
-      if (!health) { this.down.add(who); this.news_.push({ t: 'fell', who, dir: 0 }); }
+      if (!health) { this.down.add(who); this.fell.set(who, now); this.news_.push({ t: 'fell', who, dir: 0 }); }
     } else if ('woke' in m) {
       const who = num(m.woke);
-      this.down.delete(who);
+      this.down.delete(who); this.woke.set(who, now);
       if (who === you) { this.foughtAt = -1e9; this.health = num(m.health); this.safeUntil = now + HERO.safeAwake; }
       this.news_.push({ t: 'woke', who });
     } else if ('tuft' in m) this.news_.push({ t: 'tuft', who: num(m.tuft), x: num(m.x), z: num(m.z), item: isItemId(m.item) ? m.item : 'thistle_tuft' });
