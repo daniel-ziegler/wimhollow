@@ -57,7 +57,7 @@ export class Comments {
   sent(id: number, text: string, link: string) {
     kept.write(BACK, Object.fromEntries([...Object.entries(kept.read<Record<string, string>>(BACK) ?? {}), [`${id}`, link]].slice(-REMEMBERS)));
     this.all = [{ id, came: Date.now(), text, state: 'sent', answer: '', made: 0 }, ...this.all.filter(n => n.id !== id)];
-    this.show(); this.asked = performance.now();
+    void this.ask(); this.show();
   }
   /** Nothing is left to do about it, so it goes from the list. */
   done(id: number) { kept.write(DONE, [...kept.read<number[]>(DONE) ?? [], id].slice(-REMEMBERS)); this.show(); }
@@ -91,7 +91,7 @@ export class Comments {
     title.textContent = ready ? `${ready} ready to test` : `Your comments (${notes.length})`;
     fold.textContent = this.small ? '+' : '−'; fold.setAttribute('aria-label', this.small ? 'Show more' : 'Show less');
     const minutes = Math.round((Date.now() - this.lookedAt) / 60_000);
-    looked.textContent = notes.some(n => n.state === 'sent') ? (this.lookedAt ? `Claude last looked ${minutes < 1 ? 'just now' : minutes < 90 ? `${minutes} min ago` : `${Math.round(minutes / 60)} hours ago`}.` : 'Claude hasn’t looked yet.') : '';
+    looked.textContent = notes.some(n => n.state === 'sent') ? (this.lookedAt ? `Claude last looked ${minutes < 1 ? 'just now' : minutes < 90 ? `${minutes} min ago` : `${Math.round(minutes / 60)} hours ago`}.` : '') : '';
     // Only when something changed, so that no button goes away under the mouse.
     const now = JSON.stringify(notes);
     if (now !== this.drawn) { this.drawn = now; list.replaceChildren(...notes.map(n => this.row(n))); }
