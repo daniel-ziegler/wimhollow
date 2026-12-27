@@ -16,9 +16,9 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'patch-list', name: 'Patchwork list', line: 'Patches in use stay in the list, gray, with how many are free. In a small window, the bag, patchwork, recipes and workbench now use all the room.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle,answer.firefly', fight: 'still', sews: true },
   { id: 'pull', name: 'Swings pull you along', line: 'Attack with no dash before the swing: the weapon pulls you as it comes around. Then try the other weapons.', feel: 'frostfang,-,-,leather_boots', fight: 'imps' },
   { id: 'spear', name: 'Spear dash of light', line: 'PRESS and hold, then let go: you shoot forward as a streak of light. Let go early for a shorter dash.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
-  { id: 'patch-list', name: 'Patchwork list', line: 'Patches in use stay in the list, gray, with how many are free. In a small window, the mouse wheel scrolls the list sideways.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle,answer.firefly', fight: 'still', sews: true },
   { id: 'efficacy', name: 'Efficacy patches', line: 'Attack and watch the damage. On the right, under Patches, turn the Sun Button and the Sunflower on and off.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,answer.firefly,sun_button,sunflower', fight: 'still' },
   { id: 'bow', name: 'Bow release', line: 'Hold left click: two quick shots, then a long draw. Watch the bow arm as you let go, and the arrows all the way.', feel: 'willow_bow,-,-,leather_boots', fight: 'apart' },
   { id: 'hits', name: 'Hit effects', line: 'Pick a hit effect at the top right and hit the enemies. Try other weapons and fire too.', feel: 'moonsliver,-,-,leather_boots', fight: 'still' },
