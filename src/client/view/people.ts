@@ -1,5 +1,9 @@
 import { APART as TESTING_ONE } from '../address';
 import * as THREE from 'three';
+import type { WeaponName } from '../../rules/features/combat';
+import { MAKINGS, MATERIALS, type Material } from '../makings/matter';
+import { swapped } from '../makings/mix';
+import { remade } from './gear/remade';
 import { PAIL } from '../../rules/crops';
 import { ducking } from '../../rules/hollow';
 import { BLOOM_BEAM } from './bloom-beam';
@@ -31,7 +35,7 @@ const DEEP = 0.24; // how far the water comes up at its deepest
 
 interface Figure { /** All of their own shape at once, or null for those who are drawn part by part. */ joined: Joined | null; /** Their usual arm and the one that holds a sword, of which one shows. */ arms: readonly THREE.Object3D[]; group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; /** Whether they stand on the rock by the waterfall. */ perched: boolean; /** What part of their health the label shows. */ well: number; stride: number; sway: number; /** Where they were, and which way they go, smoothed. */ was: { x: number; z: number }; way: { x: number; z: number }; /** How far they duck, from 0 to 1. */ duck: number; held: Held | null; carried: Carried | null; shield: Strapped | null; flash: THREE.ShaderMaterial; flashes: THREE.Mesh[]; lids: THREE.Mesh; /** Only of someone who chose their own colors. */ dress: Dress | null; /** The outfit they wear in place of their own clothes, with the color of their skin. */ wears: string; cloth: Cloth; /** The arm of the sword while it hangs down, and with a sword in hand. */ swordArms: readonly [THREE.BufferGeometry, THREE.BufferGeometry] }
 /** A weapon with its sheath. The two shining copies show only while it charges. */
-interface Held { item: ItemId; ethereal: boolean; shape: THREE.BufferGeometry; joint: THREE.Group; back: THREE.Group; shine: THREE.Group; paints: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial]; /** The two halves of a bow's string. */ string: THREE.Mesh[]; /** What bends of a bow. */ limbs: Limbs | null }
+interface Held { item: ItemId; /** What it is made of instead, for trying. */ of: Material | null; ethereal: boolean; shape: THREE.BufferGeometry; joint: THREE.Group; back: THREE.Group; shine: THREE.Group; paints: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial]; /** The two halves of a bow's string. */ string: THREE.Mesh[]; /** What bends of a bow. */ limbs: Limbs | null }
 
 /** Anything else from the item bar, in the other fist. turn: how it lies in the hand. */
 interface Carried { item: ItemId; /** How many waterings are in it. */ water: number; joint: THREE.Group; turn: THREE.Quaternion }
@@ -204,6 +208,12 @@ export class PeopleView {
   private readonly hidden = inkGhost(COLORS.golds[3], { ...marks(PERSON), stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc });
   private readonly looks = new Map<number, ReturnType<typeof explorer>>();
   private readonly items = new Map<ItemId, THREE.BufferGeometry>();
+  /** Weapons as if they were made of something else, which only happens on ?test=feel. */
+  private readonly others = new Map<string, THREE.BufferGeometry>();
+  private madeOf(item: ItemId, usual: THREE.BufferGeometry) {
+    const to = swapped.material, from = Object.hasOwn(MAKINGS, item) ? MAKINGS[item as WeaponName].material : null; if (!to || !from || to === from) return usual;
+    const key = `${item} ${to}`; let own = this.others.get(key); if (!own) this.others.set(key, own = remade(usual, from === 'silver', MATERIALS[to].colors)); return own;
+  }
   private readonly glow = inkGlow(marks(PERSON | SOLID));
   private readonly carried = new Map<string, { shape: THREE.BufferGeometry; bright: boolean }[]>();
   private cover: THREE.BufferGeometry | null = null;
@@ -247,12 +257,13 @@ export class PeopleView {
   first(): THREE.Object3D[] { this.cover ??= fitted(sheath()); return [...[shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)].map(paint => new THREE.Mesh(this.cover!, paint)), new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.glow)]; }
   /** Puts a weapon on someone's back, or takes it away. */
   private hold(figure: Figure, item: ItemId | null, ethereal: boolean) {
-    if ((figure.held?.item ?? null) === item && (!item || figure.held?.ethereal === ethereal)) return;
+    if ((figure.held?.item ?? null) === item && (!item || figure.held?.ethereal === ethereal && figure.held.of === swapped.material)) return;
     if (figure.held) { figure.up.remove(figure.held.joint, figure.held.back); for (const paint of figure.held.paints) paint.dispose(); figure.held.limbs?.shape.dispose(); }
     figure.held = null;
-    const made = item && (this.items.get(item) ?? fittedItem(item));
-    if (!item || !made) return;
-    this.items.set(item, made);
+    const usual = item && (this.items.get(item) ?? fittedItem(item)), of = swapped.material;
+    if (!item || !usual) return;
+    this.items.set(item, usual);
+    const made = this.madeOf(item, usual);
     // Each bow bends by itself.
     const bends = kinOf(item) === 'willow_bow', shape = bends ? made.clone() : made, limbs: Limbs | null = bends ? { shape, rest: (shape.getAttribute('position').array as Float32Array).slice(), now: 0 } : null;
     const joint = new THREE.Group(), back = new THREE.Group(), shine = new THREE.Group(), paints: Held['paints'] = [shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)];
@@ -267,7 +278,7 @@ export class PeopleView {
     const string = bends ? [0, 1].map(() => new THREE.Mesh(this.thread, this.twine)) : [];
     if (string.length) { joint.add(...string); bend(string, limbs, 0); }
     figure.up.add(joint, back);
-    figure.held = { item, ethereal, shape, joint, back, shine, paints, string, limbs };
+    figure.held = { item, of, ethereal, shape, joint, back, shine, paints, string, limbs };
   }
 
   /** Puts anything else in someone's fist, or takes it away. */
