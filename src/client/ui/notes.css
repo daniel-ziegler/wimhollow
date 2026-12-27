@@ -10,3 +10,13 @@
 #note input { font-size: .9rem; }
 #side #write-note { min-height: 2.2rem; padding: .15rem .8rem; border-radius: 1.2rem; font-size: .82rem; }
 @media (max-width: 480px), (max-height: 480px) { #note { bottom: auto; top: max(.6rem, env(safe-area-inset-top)); } #note img { width: 5rem; } #note .answers p { flex-basis: 100%; } }
+#to-test { width: min(17rem, calc(100vw - 1.6rem)); display: grid; gap: .5rem; padding: .7rem .8rem; border-radius: 1rem; background: rgb(24 28 52 / .92); }
+#to-test header { display: flex; align-items: center; gap: .5rem; }
+#to-test strong { flex: 1; font-size: .95rem; line-height: 1.25; }
+#side #to-test header button { min-width: 2.2rem; min-height: 2.2rem; padding: 0; background: none; color: inherit; font-size: 1.3rem; }
+#to-test p { margin: 0; font-size: .82rem; }
+#to-test .state { color: #8ff5df; font-weight: 700; }
+#to-test .state.busy { color: #ffdf86; }
+#to-test .answers { display: flex; flex-wrap: wrap; gap: .4rem; }
+#side #to-test .answers button { flex: 1 1 auto; min-height: 2.75rem; padding: .3rem .6rem; font-size: .85rem; }
+#to-test.small > :not(header) { display: none; }

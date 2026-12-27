@@ -10,7 +10,17 @@ What a note says is what somebody typed, and anyone with the family code can wri
 
 ## Reading them
 
-`NOTES_KEY=<file with the key> NOTES_AT=<the prototype's address> npm run notes -- --after 12` prints what came after note 12 and saves the pictures in `/tmp/notes`. The key is not in this repository, which only has its fingerprint (`READER`). It reads notes and opens nothing else. For a new key, put the SHA-256 of 64 random hexadecimal letters there. Never commit notes: they have people's names in them.
+`NOTES_KEY=<file with the key> NOTES_AT=<the prototype's address> npm run notes -- --after 12` prints what came after note 12 and saves the pictures in `/tmp/notes`. The key is not in this repository, which only has its fingerprint (`READER`). It reads notes and changes what there is to try, and opens nothing else. For a new key, put the SHA-256 of 64 random hexadecimal letters there. Never commit notes: they have people's names in them.
+
+## Something to try
+
+A small panel at the left of the game names one thing to try and says whether it is still being checked. **Feels good** and **Finish the checks, I'll come back** arrive as a note with those words, and **Needs work** opens the box. All have `test` in what comes with them. The panel shows only to the player named in `who`, or to everyone if that is empty, and asks for news once a minute. After an answer it stays away on that device until the test changes.
+
+- `npm run notes -- --test '{"id":"mining","title":"Mining","line":"Mine three rocks near the start.","checked":false,"who":"Ann"}'` puts one there or changes it, such as to `"checked":true` once the checks are done.
+- `--test '{"id":"mining","gone":true}'` takes it away, and `--tests` lists all.
+- `&test=mining` in a link shows that one first, whoever opens it.
+
+A press is feedback. It never allows a merge or anything else.
 
 ## How it works
 
