@@ -171,9 +171,9 @@ function live(game: Game): Scene {
       // Sparks fly off both ends of the Silver Storm Staff while it whirls.
       for (const [who, s] of fight.swings) {
         const ms = (now - s.at) * s.quick, person = game.people.get(who);
-        if (s.weapon !== 'storm_staff' || !s.move || s.move > 3 || !person?.pose) continue;
-        // They gather in the crystal while it winds up for the last slice, faster and bigger until it lets go.
-        const wound = s.move === 3 ? windingUp(ms) : 0;
+        if (s.weapon !== 'storm_staff' || !s.move || s.move > 4 || !person?.pose) continue;
+        // They gather in the crystal while it whirls and winds up for the last slice, faster and bigger until it lets go.
+        const wound = windingUp(s.move, ms);
         if (wound) storm.gleam(onBlade(person.shown, person.pose, 0.62, spot), 0.25 + 1.1 * wound ** 2);
         if (now < (crackled.get(who) ?? 0)) continue;
         if (wound) { crackled.set(who, now + 75 - 50 * wound); sparkAt(person, 1, 0.2 + 0.5 * wound, 0.6 + 0.9 * wound); continue; }
