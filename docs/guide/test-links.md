@@ -4,7 +4,7 @@ Read this before you hand anything to a person to try. A test link opens the gam
 
 Put it behind the address of the prototype, or of your branch's test copy:
 
-- **Any mix of material and element** is under "Mix anything" on that page, and `&mix=wood,frost` opens it with one. `makings.md` says how the parts work.
+- **Any mix of material and element** is under "Mix anything" on `/?test=feel`, and `&mix=wood,frost` behind that opens it with one. `makings.md` says how the parts work.
 - `/?test=knives` is a link with a name. All of them are in `src/client/test-links.ts`.
 - `/?test&wear=moonsliver,silver_knives&foes=imp*5` describes everything itself. **It needs no code at all**, so begin with this.
 
