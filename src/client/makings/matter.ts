@@ -2,6 +2,7 @@
 // mix.ts puts them together by rules, so no pair of them is designed by hand. A new material, element, weapon or enemy needs one line here, and docs/guide/makings.md says how.
 import type { Element } from '../pack/look';
 import type { WeaponName } from '../../rules/features/combat';
+import type { BossKind } from '../../rules/features/bosses';
 import type { ImpKind } from '../../rules/features/kinds';
 
 export type Range = readonly [least: number, most: number];
@@ -55,8 +56,9 @@ export type Material = keyof typeof MATERIALS;
 export const MATERIAL_IDS = Object.keys(MATERIALS) as Material[];
 
 const HONEY = [0xf5a51f, 0xf2be55, 0xffd45f] as const, COMB = [0xe9ad3e, 0xb8743c] as const, EARTH = [0x8a5f48, 0x74503f, 0xa07355] as const;
+export type Foe = ImpKind | BossKind | 'wartlock';
 /** What each kind of enemy is made of. Without colors of their own, its pieces have all four. */
-export const BODIES: Readonly<Record<ImpKind, Matter>> = {
+export const BODIES: Readonly<Record<Foe, Matter>> = {
   imp: matter('Thistle and leaves', [0xe27fa6, 0xeda0bd, 0xc94f86, 0x8b78d8], [['petal', 9], ['leaf', 4]], { burns: 0.9, leads: 0.4, lives: 1, wet: 0.2 }),
   cub: matter('Thistle down', [0xffc93f, 0xffeb94, 0xf0962f, 0xd4682a], [['petal', 7], ['wool', 5]], { burns: 1, leads: 0.4, lives: 0.8 }),
   hive: matter('Honeycomb', [0xe9ad3e, 0xf2be55, 0xf5a51f, 0xffeb94], [['drop', 9, HONEY], ['chip', 5, COMB]], { hard: 0.3, glows: 0.5, burns: 0.4, leads: 0.5, wet: 0.7 }),
@@ -66,6 +68,10 @@ export const BODIES: Readonly<Record<ImpKind, Matter>> = {
   fleecer: matter('Wool', [0xf6ecd6, 0xeaddc2, 0xfbf4e4, 0x98a1b9], [['wool', 13]], { burns: 1, leads: 0.7, lives: 0.3 }),
   oompaw: matter('Fur', [0xb5703f, 0xf0d3a2, 0xdba862, 0x7c4a35], [['wool', 8], ['chip', 3]], { hard: 0.2, burns: 0.8, leads: 0.4, lives: 0.3 }),
   moletain: matter('Fur full of earth', [0x725576, 0xeab6a6, 0xee8a8c, 0x8d96ab], [['drop', 5, EARTH], ['wool', 6]], { hard: 0.5, glows: 0.2, burns: 0.4, leads: 0.1, lives: 0.2, wet: 0.2 }),
+  // The bosses, whose pieces fly out to both sides because they are so large.
+  wartlock: matter('Toad and shell', [0x6d4a8f, 0x8f6bb0, 0xb596d0, 0x8a5240], [['spore', 9, [0x6d4a8f, 0x8f6bb0, 0xb596d0]], ['chip', 6, [0x8a5240, 0xb0714a]]], { hard: 0.4, burns: 0.3, leads: 0.6, lives: 0.6, wet: 0.7 }),
+  seamantis: matter('Petals and thread', [0xd3759d, 0xe898b6, 0xf4c6d2, 0xfffaf0], [['petal', 11, [0xf4c6d2, 0xe898b6, 0xd3759d]], ['wool', 5, [0xf8e6d6, 0xfffaf0]]], { burns: 0.9, leads: 0.3, lives: 0.9, wet: 0.1 }),
+  bellwether: matter('Storm wool', [0x7f5f9e, 0x9b78b4, 0xb593c6, 0xcbb0d8], [['wool', 16, [0xcbb0d8, 0xb593c6, 0x9b78b4]]], { burns: 0.8, leads: 0.9, lives: 0.3, wet: 0.3 }),
 };
 
 /** What an element does to pieces of something. tint: how far their colors become its own, 1 is all the way. bright: how much more it shines, or less. The rest changes the numbers of a Piece: those with `x` multiply, the others are added. */

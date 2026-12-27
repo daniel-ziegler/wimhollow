@@ -16,15 +16,15 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'patch-list', name: 'Patchwork: light spaces', line: 'Unused spaces are one plain light cloth with a stitch around it. Put patches on it: each has its own edge, so you see which take one space and which two.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle,answer.firefly', fight: 'still', sews: true },
   { id: 'mix', name: 'Mix anything', line: 'On the right, pick any material and element, or press Surprise me, and hit the enemies. Four elements are only drawn so far.', feel: 'moonsliver,-,-,leather_boots', fight: 'apart' },
   { id: 'storm', name: 'Storm Staff twirl', line: 'Hold left click: a slice, a slash forward, one overhead twirl that hits with both ends, and that winds up into the big last hit.', feel: 'storm_staff,-,-,leather_boots', fight: 'still' },
-  { id: 'smash', name: 'Silver Greatsword smash wind-up', line: 'Keep attacking and watch the fourth hit. The sword goes over the shoulder and far down behind the back before it comes down.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },
+  { id: 'smash', name: 'Silver Greatsword smash wind-up', line: 'Keep attacking and watch the fourth hit. The sword goes over the shoulder and far down behind the back before it comes down.', feel: 'frostfang,-,-,leather_boots', fight: 'still', old: true },
   { id: 'reacts', name: 'Enemy settings', line: 'Hit the enemies, and change how they respond on the right, under Enemy settings.', feel: 'moonsliver,-,-,leather_boots', fight: 'apart' },
   { id: 'wind', name: 'Wind of swings and slams', line: 'Pick a wind at the top right, then hold left click for the whole combo. Its last hit sends out the ring.', feel: 'bellringer,-,-,leather_boots', fight: 'still', old: true },
   { id: 'spear', name: 'Faster spear dash', line: 'PRESS and hold, aim near an enemy, let go. The dash bends to it and ends with the first of three quick stabs.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
   { id: 'fire', name: 'Burning weapons', line: 'Stand still, walk, attack, and PRESS to spin. The flames stay on the blade, and a swing leaves its fire in the air. Try other weapons too.', feel: 'frostfang,-,fire_pendant,leather_boots', fight: 'still' },
   { id: 'side-slashes', name: 'Silver Greatsword side slashes', line: 'Keep attacking. The first two hits sweep low through the enemy and curl up at the end.', feel: 'frostfang,-,-,leather_boots', fight: 'still', old: true },
-  { id: 'patch-list', name: 'Patchwork list', line: 'Patches in use stay in the list, gray, with how many are free. In a small window, the bag, patchwork, recipes and workbench now use all the room.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle,answer.firefly', fight: 'still', sews: true },
   { id: 'pull', name: 'Swings pull you along', line: 'Attack with no dash before the swing: the weapon pulls you as it comes around. Then try the other weapons.', feel: 'frostfang,-,-,leather_boots', fight: 'imps', old: true },
   { id: 'efficacy', name: 'Efficacy patches', line: 'Attack and watch the damage. On the right, under Patches, turn the Sun Button and the Sunflower on and off.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,answer.firefly,sun_button,sunflower', fight: 'still' },
   { id: 'bow', name: 'Bow release', line: 'Hold left click: two quick shots, then a long draw. Watch the bow arm as you let go, and the arrows all the way.', feel: 'willow_bow,-,-,leather_boots', fight: 'apart' },

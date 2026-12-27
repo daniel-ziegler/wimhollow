@@ -133,8 +133,12 @@ export const GROUND = `<defs><radialGradient id="dusk" cx=".5" cy=".42" r=".75">
   + [[-3, -3], [S + 3, -3], [-3, S + 3], [S + 3, S + 3]].map(([x, y]) => `<path d="${STAR}" transform="translate(${x} ${y}) scale(1.7)" fill="#fff3cf" stroke="#241f47" stroke-width="1.2"/>`).join('');
 /** Little lights that rise from it: where, how large, and when each begins. They are HTML, so that they cost nothing to move. */
 export const MOTES = Array.from({ length: 8 }, (_, i) => `<i style="left:${(i * 61 + 7) % 97}%;top:${(i * 37 + 22) % 92}%;--big:${[8, 13, 10][i % 3]}px;animation-delay:${-(i * 1.7) % 8}s"></i>`).join('');
-/** Pockets, sewn on at three sides and open at the top. */
-export const pouch = (cells: readonly Cell[]) => `${flat(around(cells, Q, 3, 12), weave('#7673bd', '#6c69b2'), `stroke="${INK}" stroke-opacity=".6" stroke-width="2.4"`)}${cells.map(([cx, cy]) => { const x = cx * Q, y = cy * Q; return `<path d="M${x + 11} ${y + 14}Q${x + 32} ${y + 20} ${x + 53} ${y + 14}" fill="none" stroke="#35316b" stroke-width="5" stroke-linecap="round"/>${thread(`M${x + 11} ${y + 23}V${y + 43}Q${x + 11} ${y + 53} ${x + 21} ${y + 53}H${x + 43}Q${x + 53} ${y + 53} ${x + 53} ${y + 43}V${y + 23}`, '#e9e2ff', 2.2, '5.5 5')}`; }).join('')}`;
+/** The spaces for patches: one plain piece of cloth with one line of thread around all that touch, so that the only edges on it are those of the patches. seams: lines between the spaces, while something is in hand that goes there. */
+export function linen(cells: readonly Cell[], seams = false): string {
+  const has = new Set(cells.map(c => c.join())), between = !seams ? '' : cells.flatMap(([x, y]) => [...(has.has(`${x + 1},${y}`) ? [`M${(x + 1) * Q} ${y * Q + 9}v${Q - 18}`] : []), ...(has.has(`${x},${y + 1}`) ? [`M${x * Q + 9} ${(y + 1) * Q}h${Q - 18}`] : [])]).join('');
+  return `${lie(around(cells, Q, -6, 16), LINEN, LINE)}${between && `<path d="${between}" stroke="#a8997f" stroke-width="2.4" stroke-dasharray="2 7" stroke-linecap="round"/>`}<path d="${around(cells, Q, -0.5, 12)}" fill="none" stroke="#a08c6c" stroke-width="2.4" stroke-dasharray="7 5.5" stroke-linecap="round"/>`;
+}
+const LINEN = '#efe8da';
 /** The light around the copies of what you wear, below every piece. It is one drawing that patchwork.css blurs, so that lights which meet melt into each other and never add up. It is a layer of its own, because blurring it again with every change is slow. */
 export const auras = (pieces: readonly Placed[]) => pieces.map(p => { const slot = wornIn(p.item), color = slot && light(SLOT_COLORS[slot], 0.3); return color ? `<path d="${around(cellsOf(p), Q, 3, 17)}" fill="${color}" stroke="${color}" stroke-width="14"/>` : ''; }).join('');
 /** A line of light around a piece, for what is pointed at or in hand. */

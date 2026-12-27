@@ -12,7 +12,9 @@ import type { Game } from '../../game';
 import { linear, NOISE } from '../../pack/field';
 import { ALL, LOOK, type Element } from '../../pack/look';
 import { wielded } from '../people';
+import type { Bits } from './bits';
 import { FACING } from './combat';
+import { throwOff } from './hit-marks';
 import { MATERIAL_IDS, MATERIALS, type Shred } from '../../makings/matter';
 import { mixOf, type Breaking, type Mix } from '../../makings/mix';
 import { acrossOf, BLUNT, CUT, LIGHT, STAB, wayOf, type Way } from '../../makings/ways';
@@ -43,8 +45,8 @@ export const hitKnobs = (look: HitLook = hitLook.now): readonly Omit<Knob, 'item
 });
 
 /** The shapes that the shader knows. */
-const NEEDLE = 0, SPINE = 1, FLUFF = 2, DOT = 3, ARC = 4, EDGE = 5, SPLASH = 6, DENT = 7, LEAF = 8, WINK = 9;
-const SHREDS: Record<Shred, number> = { needle: NEEDLE, spine: SPINE, fluff: FLUFF, dot: DOT, chip: SPINE, shard: NEEDLE };
+const NEEDLE = 0, SPINE = 1, FLUFF = 2, DOT = 3, ARC = 4, EDGE = 5, SPLASH = 6, DENT = 7, LEAF = 8, WINK = 9, CHIP = 10, SHARD = 11;
+const SHREDS: Record<Shred, number> = { needle: NEEDLE, spine: SPINE, fluff: FLUFF, dot: DOT, chip: CHIP, shard: SHARD };
 const MOST = 260;
 const VERTEX = `in vec3 aAt, aX, aY; in vec4 aHow, aMore; out vec2 vP; flat out vec2 vHalf; flat out vec4 vHow, vMore;
 void main() { vHalf = vec2(length(aX), length(aY)); vP = position.xy*vHalf; vHow = aHow; vMore = aMore;
@@ -81,7 +83,13 @@ void main() {
     vec2 h = vec2(u.x + .75, u.y); float a = atan(h.y, h.x), r = length(h), open = .45 + .6*ease(q*4.), i = a/open*4.; float hair = .5 - abs(fract(i + .5) - .5), tall = 1.6 - .28*abs(floor(i + .5))*.6;
     D = abs(a) < open*1.1 && r < tall*shrink ? (.34*(1. - r/tall*.6) - abs(fract(i + .5) - .5)*max(r, .16)*1.5)*vHalf.y*.8 : -1.; if (r < .3) D = max(D, (.3 - r)*vHalf.y); L = r < .32 ? .1 : r > .75 ? .95 : .7;
   } else if (shape == ${DOT}) { D = (shrink - length(u))*vHalf.x; L = length(u + vec2(.2, -.25)) < .45 ? .95 : .5; }
-  else if (shape == ${LEAF}) { float f = .95*(1. - u.x*u.x)*shrink; D = (f - abs(u.y))*vHalf.y; L = abs(u.y) < .12 ? .95 : u.y > 0. ? .62 : .35; }
+  else if (shape == ${CHIP}) {
+    // A flat bit with a grain, that tumbles.
+    float turn = .35 + .65*abs(cos(q*17. + seed*30.)); vec2 c = vec2(u.x + .25*u.y, u.y/turn); D = (.8*shrink - max(abs(c.x), abs(c.y)))*min(vHalf.x, vHalf.y); L = abs(c.y - .3) < .16 ? .1 : turn > .7 ? .7 : .4;
+  } else if (shape == ${SHARD}) {
+    // Glassy, with three sides.
+    float turn = sin(q*20. + seed*40.), f = u.x < -.2 ? (u.x + 1.)/.8 : (1. - u.x)/1.2; D = (f*shrink - abs(u.y + .2*turn*f))*vHalf.y; L = u.y > .25*u.x + .1*turn ? .95 : u.y > -.35 ? .6 : .35;
+  } else if (shape == ${LEAF}) { float f = .95*(1. - u.x*u.x)*shrink; D = (f - abs(u.y))*vHalf.y; L = abs(u.y) < .12 ? .95 : u.y > 0. ? .62 : .35; }
   else if (shape == ${ARC}) {
     // Sharp corners from one piece to the other, new ones about twenty times a second.
     float t = u.x*.5 + .5, step1 = floor(uTime*22. + seed*9.), n = floor(clamp(vHalf.x*2.*7., 2., 9.)), i = floor(t*n), f = fract(t*n);
@@ -160,6 +168,8 @@ class Ways {
 }
 
 export class HitMarks {
+  /** What flies out of a boss goes here. */
+  bits: Bits | null = null;
   readonly mesh: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly pieces: Piece[] = [];
   private readonly ways = new Ways();
@@ -187,7 +197,7 @@ export class HitMarks {
   show(b: Blow, facing: THREE.Quaternion) {
     const look = hitLook.now; if (look === 'star') return;
     const l = HIT_LOOKS[look], way = wayOf(b.weapon, b.across), mixed = mixOf(b.weapon, b.element, null), made = mixed.making.material, power = mixed.element, last = b.move === WEAPONS[b.weapon].moves.length - 1 && moveIn(b.weapon, b.move).stagger >= 9;
-    const less = 1 + l.crowd * (b.among - 1), weight = (1 + (b.hard - 1) * l.heavy) * (last ? l.finish : 1), size = l.size * weight * (way === LIGHT ? 0.8 : 1) * (made === 'skin' ? 0.6 : 1) / Math.sqrt(less);
+    const less = 1 + l.crowd * (b.among - 1), weight = (1 + (b.hard - 1) * l.heavy) * (last ? l.finish : 1), size = l.size * weight * (way === LIGHT ? 0.8 : 1) * (mixed.item.sorts.every(s => s.shape === 'dot') ? 0.6 : 1) / Math.sqrt(less);
     EYE.set(0, 0, 1).applyQuaternion(facing); this.paint();
     const through = this.through(b, way), matter = MATERIAL_IDS.indexOf(made), high = b.y ?? Math.min(1.15, Math.max(0.45, b.tall * 0.48));
     // Where the weapon met the body: on its near side, or for a blow from above on top.
@@ -215,7 +225,9 @@ export class HitMarks {
 
   /** A boss takes it at `at`, on the side that the blow came to. What is thrown at one shows by itself, except arrows. */
   onBoss(fight: ReturnType<typeof fightOf>, { by, far }: { by: number; far?: boolean | undefined }, at: { x: number; y: number; z: number }, dir: number, heavy: boolean, element: Element | undefined, from: { x: number; z: number }) {
-    const weapon = fight.weaponOf(by), move = fight.swings.get(by)?.move ?? 0; if (far && kinOf(weapon) !== 'willow_bow' && !(kinOf(weapon) === 'bloom_staff' && fight.swings.has(by))) return;
+    const weapon = fight.weaponOf(by), move = fight.swings.get(by)?.move ?? 0;
+    if (fight.boss && this.bits) throwOff(this.bits, { kind: fight.boss.name, x: at.x - Math.sin(dir) * 0.2, z: at.z - Math.cos(dir) * 0.2, dir, weapon, ...(far && { far }) }, move, false, element ?? null, at.y, true);
+    if (far && kinOf(weapon) !== 'willow_bow' && !(kinOf(weapon) === 'bloom_staff' && fight.swings.has(by))) return;
     this.show({ id: 0, by, ...at, dir, weapon, move, across: far ? 0 : acrossOf(weapon, move), hard: heavy ? 1.6 : 1.25, element, wide: 0, tall: 1, among: 1, from: far ? undefined : from }, FACING);
   }
 
