@@ -20,7 +20,7 @@ const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
 const STOP = { fists: [50, 50, 90, 125], thorn_sword: [55, 60, 115, 130], greatsword: [75, 80, 120, 140], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0], edelweiss_spear: [45, 45, 30, 35, 40, 25, 95, 110], harvest_sickle: [45, 18, 25, 40, 85, 110], acorn_maul: [110, 110, 110, 130] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
-const STOP_OWN: { readonly [W in WeaponName]?: readonly number[] } = { moonsliver: [85, 45, 45, 50, 125, 130], frostfang: [140, 95, 95, 135, 90, 150], bellringer: [130, 130, 165, 170], storm_staff: [55, 55, 45, 115, 40, 120] };
+const STOP_OWN: { readonly [W in WeaponName]?: readonly number[] } = { moonsliver: [85, 45, 45, 50, 125, 130], frostfang: [95, 95, 115, 160, 90, 165], bellringer: [130, 130, 165, 170], storm_staff: [55, 55, 45, 115, 40, 120] };
 /** For the hit of this move, which is counted from 0. */
 const stopOf = (weapon: WeaponName, move: number, beats = false) => { const all = STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return (beats ? all.at(-1) : all[move]) ?? 0; };
 /** How long the picture holds when you are hurt, and how much longer than an imp the boss holds it. */

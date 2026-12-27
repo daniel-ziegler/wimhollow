@@ -2,6 +2,7 @@
 // docs/guide/test-links.md says what can be asked for. Add a line here when a link is used more than once.
 export const TEST_LINKS: Readonly<Record<string, string>> = {
   knives: 'wear=moonsliver,silver_knives,leather_boots&foes=imp*5&say=PRESS throws a knife. It sticks in the enemy until the enemy dies.',
+  greatsword: 'wear=frostfang,leather_boots&foes=imp*5&say=Hold left click for the whole combo. The smash is now the last hit.',
   wartlock: 'wear=moonsliver,silver_knives,leather_boots&foes=wartlock',
   feel: 'show=feel&foes=cub,imp*3,hive',
   numbers: 'show=numbers&foes=imp*4&still',
