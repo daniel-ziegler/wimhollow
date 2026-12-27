@@ -2,10 +2,11 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
-import { EMPTY_BAR, rearrange, settle, type Bar, type Packed } from '../src/rules/features/bag';
-import { isLoose, ITEM_IDS, roomFor, SPACES, spacesUsed, type ItemId, type Items } from '../src/rules/items';
+import type { Packed } from '../src/rules/features/bag';
+import { isLoose, ITEM_IDS, listItems, roomFor, SPACES, spacesUsed, stackOf, type ItemId, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
+import { EMPTY_BAR, NO_SLOTS, rearrange, settle, stacksIn, type Slots } from '../src/rules/slots';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
@@ -69,22 +70,46 @@ describe('with gear', () => {
   });
 });
 
+describe('more than one stack', () => {
+  it('gives each a slot, also in a bar from before that, and drops only the one that was dragged', () => {
+    db.run("INSERT INTO adventure_bags (player, item, count) VALUES ('ada', 'branch', 45), ('ada', 'stone', 2)");
+    db.run("INSERT INTO adventure_notes (key, value) VALUES ('bag:ada', ?)", JSON.stringify({ bar: bar('branch', 'stone'), old: [], fresh: null }));
+    start();
+    const ada = join('Ada'), slots = () => ada.packed()!, has = { branch: 45, stone: 2 };
+    expect(slots().bar).toEqual(bar('branch', 'stone', 'branch', 'branch'));
+    expect(stacksIn(has, slots(), 'branch').map(s => s.count)).toEqual([20, 20, 5]);
+    ada.ask({ drop: 'branch', count: 20, from: 0, x: 0, z: 0 });
+    expect(ada.bag()).toEqual({ branch: 25, stone: 2 });
+    expect(slots().bar).toEqual(bar(null, 'stone', 'branch', 'branch'));
+    expect(stacksIn({ branch: 25 }, slots(), 'branch').map(s => s.count)).toEqual([20, 5]);
+  });
+});
+
 describe('a full bag', () => {
   const loose = ITEM_IDS.filter(isLoose);
-  it('takes something new for as long as a slot of the bar is free, and never holds more than it has room for', () => {
+  const counts = (bag: Items, slots: Slots, item: ItemId) => stacksIn(bag, slots, item).map(stack => stack.count).sort((a, b) => b - a);
+  it('takes something new for as long as a slot of the bar is free, and every slot and space holds one stack at most', () => {
     let seed = 7; const random = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
     for (let round = 0; round < 60; round++) {
-      let bag: Items = {}, now: Bar = EMPTY_BAR;
+      let bag: Items = {}, now = NO_SLOTS;
       for (let i = 0; i < 120; i++) {
-        const item = loose[random(loose.length)]!, has = bag[item] ?? 0, room = roomFor(bag, item, now);
-        if (!has && now.includes(null)) expect(room).toBeGreaterThan(0);
+        const item = loose[random(loose.length)]!, has = bag[item] ?? 0, room = roomFor(bag, item, now.bar), before = bag;
+        if (!has && now.bar.includes(null)) expect(room).toBeGreaterThan(0);
         if (random(4)) {
           const some = Math.min(1 + random(25), room);
-          if (some) { bag = { ...bag, [item]: has + some }; now = settle(bag, now, has ? [] : [item]); }
-        } else if (random(2)) { bag = { ...bag, [item]: 0 }; now = now.map(other => (other === item ? null : other)); }
-        else now = rearrange(bag, now, has ? item : null, random(9), random(2) > 0) ?? now;
-        expect(spacesUsed(bag, now)).toBeLessThanOrEqual(SPACES);
-        expect(new Set(now.filter(Boolean)).size).toBe(now.filter(Boolean).length);
+          if (some) { bag = { ...bag, [item]: has + some }; now = settle(bag, now, before); }
+        } else if (random(2)) { bag = { ...bag, [item]: Math.max(0, has - 1 - random(25)) }; now = settle(bag, now, before, undefined, random(9)); }
+        else {
+          // A stack stays the same one wherever it goes.
+          const stack = stacksIn(bag, now, item)[random(3)], slot = random(9), next = rearrange(bag, now, stack ? item : null, slot, { swap: random(2) > 0, from: stack?.slot ?? null, started: stack?.started }) ?? now;
+          if (stack && next !== now && now.bar[slot] !== item) expect(stacksIn(bag, next, item).find(s => s.slot === slot)?.count).toBe(stack.count);
+          now = next;
+        }
+        expect(spacesUsed(bag, now.bar)).toBeLessThanOrEqual(SPACES);
+        for (const [id, all] of listItems(bag)) {
+          const each = counts(bag, now, id);
+          expect(each.reduce((sum, n) => sum + n, 0)).toBe(all); expect(Math.max(...each)).toBeLessThanOrEqual(stackOf(id));
+        }
       }
     }
   });
