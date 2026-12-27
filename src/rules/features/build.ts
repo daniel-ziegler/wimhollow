@@ -1,6 +1,6 @@
 // The one answer to what somebody's patchwork board does. Everything about fighting and healing asks buildOf() and never looks at the board itself.
 import type { Adventure } from '../adventure';
-import type { ItemId, WearSlot, Worn } from '../items';
+import { isQuiver, type ItemId, type WearSlot, type Worn } from '../items';
 import { cellsOf, coveredBy, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, pieceOf, PIECES, work, wornIn, type Board, type Moment, type Placed } from '../patchwork';
 import type { Player } from '../world';
 import type { Feature } from './feature';
@@ -79,7 +79,8 @@ export function buildFrom(board: Board, worn: Worn): Build {
   const { cores, health, guards, buckled, moments } = work(board), passes = worn.pendant ? ELEMENTS[worn.pendant] ?? null : null;
   const slot = (id: WearSlot): SlotBuild | null => {
     const item = worn[id], core = cores[id];
-    if (!item) return null;
+    // A quiver does nothing by itself, so there is nothing to build up.
+    if (!item || isQuiver(item)) return null;
     if (core?.item !== item) return { ...PLAIN, item, element: ELEMENTS[item] ?? null };
     const { efficacy, stronger, quicker, bigger, twice, mends } = core;
     return { item, element: core.element ? passes : null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends };
