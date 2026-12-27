@@ -10,9 +10,11 @@ import { TIPS } from './tips';
 export { isPatch };
 
 export type Kind = 'gear' | 'charm' | 'connector' | 'heart' | 'boss' | 'tool' | 'material';
+/** What Ondalo trades is everyone's own too, but no boss gave it. */
+const TRADED: readonly ItemId[] = ['homeward_button', 'deeper_backpack'];
 export function kindOf(item: ItemId): Kind {
   const { wear, own, group } = itemInfo(item), piece = pieceOf(item);
-  return wear ? 'gear' : piece ? piece.charm ? 'charm' : piece.health ? 'heart' : 'connector' : own ? 'boss' : group === 'tools' ? 'tool' : 'material';
+  return wear ? 'gear' : piece ? piece.charm ? 'charm' : piece.health ? 'heart' : 'connector' : own && !TRADED.includes(item) ? 'boss' : group === 'tools' ? 'tool' : 'material';
 }
 /** The word for one of them: "Charm", or "Main hand". Nothing for materials, which are most of what people find. */
 export function kindWord(item: ItemId): string {

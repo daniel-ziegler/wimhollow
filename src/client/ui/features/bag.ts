@@ -6,7 +6,7 @@ import { NO_SLOTS, rearrange, slotsWith, stacksIn, used as usedUp, without, type
 import { healthOf, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown, contents } from '../../../rules/features/storage';
 import { USE_REACH } from '../../../rules/config';
-import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, SPACES, spacesUsed, bestTool, toolSlotOf, type Group, type ItemId, type RecipeId } from '../../../rules/items';
+import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, spacesIn, spacesUsed, bestTool, toolSlotOf, type Group, type ItemId, type RecipeId } from '../../../rules/items';
 import { Gift } from '../gift';
 import { Leaves, star } from '../leaves';
 import { inOrder, onShelves } from '../recipe-order';
@@ -259,7 +259,7 @@ export const bag: StartScreen = app => {
   /** Whether the search leaves this item in the list. */
   const listed = (item: ItemId) => ITEMS[item].name.toLowerCase().includes(search.trim().toLowerCase());
   function items() {
-    const all = listItems(game.bag), mine = all.filter(([item]) => listed(item)).sort(([a], [b]) => Number(wanted(b)) - Number(wanted(a)) || ORDERS[sort](a, b)), whole = !search.trim(), used = spacesUsed(game.bag, bar);
+    const all = listItems(game.bag), mine = all.filter(([item]) => listed(item)).sort(([a], [b]) => Number(wanted(b)) - Number(wanted(a)) || ORDERS[sort](a, b)), whole = !search.trim(), used = spacesUsed(game.bag, bar), room = spacesIn(game.bag);
     // One pocket for each stack.
     const stacks = mine.flatMap(([item]) => stacksOf(item).map(({ count, slot }, i, all) => [item, count, i, slot, i === all.length - 1] as const));
     const name = tabs().find(tab => tab.id === group)?.name, rest = group === null ? -1 : stacks.findIndex(([item]) => !wanted(item)), none = '<p class="nothing">' + (search.trim() ? `Nothing here is called “${plain(search.trim())}”.` : `You have no ${name?.toLowerCase()} right now.`) + '</p>';
@@ -267,13 +267,13 @@ export const bag: StartScreen = app => {
       const n = id === 'all' ? all.length : all.filter(([item]) => tabOf(item) === id).length, on = id === (group ?? 'all'), lit = home && home.item && !listed(home.item) && tabOf(home.item) === id;
       return `<button type="button" class="${n ? '' : 'nothing'} ${lit ? 'lit' : ''}" data-at="group-${id}" data-group="${id}" aria-label="${name}: ${n}" title="${name}" aria-pressed="${on}">${icon}${n && id !== 'all' ? `<b>${n}</b>` : ''}</button>`;
     }).join('')}</nav>
-      <section class="with-gear whole-names"><header><h2>${name ?? 'Everything'}</h2><small class="spaces ${used >= SPACES ? 'full' : ''}" title="What is in your bar takes no space here">${used} of ${SPACES} spaces full</small>
+      <section class="with-gear whole-names"><header><h2>${name ?? 'Everything'}</h2><small class="spaces ${used >= room ? 'full' : ''}" title="What is in your bar takes no space here">${used} of ${room} spaces full</small>
         <label class="search">${LENS}<input type="search" name="item-filter" data-at="search" value="${plain(search)}" placeholder="Search" aria-label="Search your items" ${NO_FILL} spellcheck="false" maxlength="30"></label>
         <div class="sorts" role="group" aria-label="Sort by">${Object.entries(SORTS).map(([id, name]) => `<button type="button" data-at="sort-${id}" data-sort="${id}" aria-pressed="${id === sort}">${name}</button>`).join('')}</div></header>
         ${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${(group !== null && rest === 0) || (!whole && !stacks.length) ? none : ''}${stacks.map(([item, n, nth, at, last], i) => {
         const news = item === made ? 'Just made' : unseen.has(item) ? 'New' : '';
         return `${i === rest ? '<h3>Everything else</h3>' : ''}<button type="button" class="pocket ${wanted(item) ? '' : 'other'} ${picked?.item === item && !picked.chest && (picked.nth ?? picked.stack?.slot) === (picked.nth === undefined ? at : nth) ? 'picked' : ''} ${home?.item === item && last ? 'home' : ''}" data-at="item-${item}${nth || ''}" data-item="${item}" data-nth="${nth}" data-tip="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at !== null ? `<kbd>${at + 1}</kbd>` : ''}${news && !nth ? `<em>${news}</em>` : ''}${(slotFor(item) && game.worn[slotFor(item)!] === item) || (toolOf(item) && bestTool(game.bag, toolOf(item)!) === item) ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
-      }).join('')}${whole ? empty(used, SPACES) : ''}</div></section>`;
+      }).join('')}${whole ? empty(used, room) : ''}</div></section>`;
   }
   /** Shows something flying from one place on the screen to another. */
   function fly(item: ItemId, from: DOMRect, to: Element | null, then?: () => void) {
