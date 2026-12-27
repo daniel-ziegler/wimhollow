@@ -8,6 +8,8 @@ export const GUARD = {
   health: 40,
   /** A blow this soon after raising it is stopped whole: a clean block. Then that needs `wait` until it can happen again. In milliseconds. */
   clean: 1000, wait: 3000,
+  /** A tap keeps it up this long, in milliseconds. Whoever holds on longer lowers it the moment they let go. */
+  tap: 350,
   /** What part of a blow still hurts when it is only held up. */
   half: 0.5,
   /** How fast people walk and swing with it up, next to usual. */
@@ -22,16 +24,26 @@ export const GUARD = {
 
 /** What it does to a blow: `clean` stops it, `held` halves it. */
 export type Stops = 'clean' | 'held' | null;
-interface Shield { at: number; /** When the next clean block can happen. */ ready: number; up: boolean }
+interface Shield { at: number; /** When the next clean block can happen. */ ready: number; up: boolean; /** Whether they hold its button. */ held: boolean }
 const all = new WeakMap<Adventure, Map<string, Shield>>();
 const of = (adventure: Adventure, player: Player): Shield => {
   const shields = all.get(adventure) ?? all.set(adventure, new Map()).get(adventure)!, key = adventure.key(player);
-  return shields.get(key) ?? shields.set(key, { at: 0, ready: 0, up: false }).get(key)!;
+  return shields.get(key) ?? shields.set(key, { at: 0, ready: 0, up: false, held: false }).get(key)!;
 };
 export const isRaised = (adventure: Adventure, player: Player): boolean => adventure.gear && of(adventure, player).up;
 export const raisedAt = (adventure: Adventure, player: Player): number => of(adventure, player).at;
-/** Raises it or lowers it. guard.ts tells everyone, and lowers it when they dash, are knocked out or put it away. */
-export function setRaised(adventure: Adventure, player: Player, up: boolean) { const shield = of(adventure, player); shield.up = up; if (up) shield.at = adventure.now; }
+/** They press its button or let go. Returns whether they weren't holding it yet. guard.ts then raises and lowers it. */
+export function holdShield(adventure: Adventure, player: Player, held: boolean): boolean { const shield = of(adventure, player), fresh = held && !shield.held; shield.held = held; return fresh; }
+/** Lowers it at once and forgets the button, for whoever falls, sleeps or puts it away. */
+export function dropShield(adventure: Adventure, player: Player) { const shield = of(adventure, player); shield.up = shield.held = false; }
+/** Up while its button is held, and down in a dash, after which it comes back by itself. Returns whether it has just gone up. */
+export function moveShield(adventure: Adventure, player: Player): boolean {
+  const shield = of(adventure, player), { now } = adventure;
+  if (player.dash) shield.up = false;
+  else if (shield.held && !shield.up) { shield.up = true; shield.at = now; return true; }
+  else if (!shield.held && now - shield.at >= GUARD.tap) shield.up = false;
+  return false;
+}
 /** A blow goes `dir`, and they look `looks`. quicker: from the board, for the wait between clean blocks. */
 export function stops(adventure: Adventure, player: Player, looks: number, dir: number, quicker: number): Stops {
   const shield = of(adventure, player), { now } = adventure, off = looks - dir - Math.PI;

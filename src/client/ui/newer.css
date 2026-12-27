@@ -6,6 +6,7 @@
 #newer > .line:not(.news) { position: fixed; top: max(.5rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: min(34rem, calc(100vw - 48rem)); }
 #newer > .line:not(.news, .asks, [hidden]) ~ .asks { top: calc(max(.5rem, env(safe-area-inset-top)) + 2.9rem); }
 #newer p { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#newer .news p { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.15; }
 #newer button { flex: none; min-height: 2.1rem; padding: .1rem .8rem; font-size: .82rem; }
 #newer button.latest { background: #8ff5df; color: #181c34; }
 #newer button:is(.later, .plain) { background: none; color: inherit; }
