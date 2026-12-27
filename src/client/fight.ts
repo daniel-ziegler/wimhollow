@@ -379,6 +379,12 @@ export class Fight {
     return best;
   }
 
+  /** Whom a bolt towards this spot is meant for: whoever is there, or else whoever is close to the way there. off: how far off the aim they may be, in radians. */
+  meantBy(to: { x: number; z: number }, within: number, reach: number, off: number): { x: number; z: number } | null {
+    const { x, z } = this.game.position, there = this.nearest(to.x, to.z, within);
+    return there && Math.hypot(there.x - x, there.z - z) < reach ? there : this.quarry(Math.atan2(to.x - x, to.z - z), reach - 0.6, 6, () => off, to, null);
+  }
+
   /** Whether an enemy is after this person, or a boss fights near them. */
   hunted(who: number, x: number, z: number): boolean {
     for (const imp of this.imps.values()) if (imp.after === who && this.standing(imp)) return true;

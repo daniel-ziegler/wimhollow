@@ -86,7 +86,7 @@ function live(game: Game): Scene {
   const levels = new Map<number, { since: number; level: number }>(), spot = new THREE.Vector3();
   const ahead = (far: number, y: number) => (who: number, dir: number, x: number, z: number) => () => { const at = game.people.get(who)?.shown ?? { x, z }; return { x: at.x + Math.sin(dir) * far, y, z: at.z + Math.cos(dir) * far }; };
   /** Where the back end of someone's Storm Staff is while it points ahead, and where small bolts leap from it. */
-  const backOfStaff = ahead(1.15, 0.6), besideStaff = ahead(0.75, 0.8);
+  const backOfStaff = (who: number, dir: number, x: number, z: number) => { const guess = ahead(1.15, 0.6)(who, dir, x, z); return () => { const person = game.people.get(who); if (person?.holds !== 'storm_staff' || !person.pose) return guess(); const { x, y, z } = onBlade(person.shown, person.pose, -0.95, spot); return { x, y, z }; }; }, besideStaff = ahead(0.75, 0.8);
   /** A spark at an end of someone's staff: 1 for the crystal, and -1 for the back end. */
   const sparkAt = ({ shown, pose }: Person, end: 1 | -1, wide: number, size: number) => {
     const { x, y, z } = onBlade(shown, pose!, end * (end > 0 ? 0.62 : 0.95), spot), a = Math.random() * 6.28, up = (Math.random() - 0.35) * wide;
@@ -109,13 +109,14 @@ function live(game: Game): Scene {
         }
         case 'toll': send('ring', news.element, { x, z, dir: null, far: news.far, wide: 0, soft: news.echo ? 0.6 : 1, at: now, ends: now + news.far / TOLL.speed * 1000 }); fight.note({ t: news.echo ? 'echo' : 'toll', by, x, z, dir: 0, n: 0 }); break;
         case 'bolt': {
-          const { path, hits, power, leaps } = news, [first] = path, dir = Math.atan2(first![0] - x, first![1] - z), strands = power > 0.66 ? 3 : power > 0 ? 2 : 1;
+          const { path, hits, power, leaps } = news, [first] = path, dir = Math.atan2(first![0] - x, first![1] - z);
           if (!leaps) fight.charging.delete(by);
           let from = leaps ? besideStaff(by, dir, x, z) : backOfStaff(by, dir, x, z);
           path.forEach(([px, pz], i) => {
             const a = from, imp = hits ? fight.nearest(px, pz, 1) : null, b = () => ({ x: imp?.x ?? px, y: hits ? 0.6 : 0.5, z: imp?.z ?? pz });
             if (leaps) storm.spark(a, b, 1.1, 170, 0.2);
-            else for (let k = 0; k < strands; k++) storm.spark(a, b, (i ? 1.1 + power : 1.7 + 1.8 * power) * (k ? 0.55 : 1), (i ? 190 : 230) + 200 * power, (i ? 0.25 : 0.08) + k * 0.16);
+            // Always one line, straight ahead. The longer it was charged, the thicker it is.
+            else storm.spark(a, b, i ? 1.2 + 1.1 * power : 1.8 + 3.4 * power, (i ? 190 : 230) + 200 * power, i ? 0.12 : 0, { wild: i ? 0.8 : 0.4 / (1 + power) });
             from = b;
           });
           if (power && hits) send('ring', 'lightning', { x: first![0], z: first![1], dir: null, far: 0.7 + 0.9 * power, wide: 0, soft: 0.9, at: now, ends: now + 170 });

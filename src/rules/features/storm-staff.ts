@@ -16,10 +16,10 @@ import { tellTier } from './tier-news';
 /** Distances in tiles, times in milliseconds.
  * leaps: by move of the combo, how many small bolts leap from it, how far, and what each does.
  * quick: the damage of a press that isn't held. held: from so long on it counts as held. Its damage grows from the first number to the second in `full`, and it jumps on to one more enemy with every part of that, up to `jumps`.
- * hop: how far it jumps, and part: what everyone after the first gets. aim: the mouse picks whoever is this near to where it points. line: or it hits whoever is this close to its way, and without a mouse `wide` more for each tile ahead. */
+ * hop: how far it jumps, and part: what everyone after the first gets. aim: the mouse picks whoever is this near to where it points. line: or it hits whoever is this close to its way, more the longer it was charged, and without a mouse `wide` more for each tile ahead. */
 export const STORM = {
   leaps: { 2: { most: 2, far: 4, damage: 6 }, 3: { most: 5, far: 4.8, damage: 8 } } as { readonly [move: number]: { most: number; far: number; damage: number } },
-  wait: 1500, quick: 12, held: 300, full: 3000, damage: [20, 85], jumps: 6, reach: 8.5, hop: 3.6, part: 0.7, aim: 1.2, line: 0.6, wide: 0.45, stagger: [8, 45],
+  wait: 1500, quick: 12, held: 300, full: 3000, damage: [20, 85], jumps: 6, reach: 9.5, hop: 3.6, part: 0.7, aim: 1.2, line: [0.6, 1.1], wide: 0.45, stagger: [8, 45],
 } as const;
 /** How far it is charged after so many milliseconds, from 0 to 1. */
 export const chargeOf = (ms: number) => (ms < STORM.held ? 0 : clamp((ms - STORM.held) / (STORM.full - STORM.held)));
@@ -50,8 +50,9 @@ const blast: Ability = {
     return special(adventure, player, dir, () => {
       const reach = STORM.reach * piece.bigger, sees = (who: { x: number; z: number }) => !covered(adventure, player, who);
       const damage = round((charge ? STORM.damage[0] + (STORM.damage[1] - STORM.damage[0]) * charge : STORM.quick) * might(adventure, player, piece)), stagger = STORM.stagger[0] + (STORM.stagger[1] - STORM.stagger[0]) * charge;
+      const line = STORM.line[0] + (STORM.line[1] - STORM.line[0]) * charge;
       // Whoever the mouse is on, or else the nearest on the way there, and beyond.
-      const inLine = () => enemiesNear(adventure, player, reach).find(who => { const { on, off } = alongLine(who.x - player.x, who.z - player.z, dir); return on > 0 && off < (at ? STORM.line : Math.max(STORM.line, on * STORM.wide)) && sees(who); });
+      const inLine = () => enemiesNear(adventure, player, reach).find(who => { const { on, off } = alongLine(who.x - player.x, who.z - player.z, dir); return on > 0 && off < (at ? line : Math.max(line, on * STORM.wide)) && sees(who); });
       const first = at && gap(player, at) <= reach && enemiesNear(adventure, at, STORM.aim).find(sees) || inLine() || null, met: Enemy[] = first ? [first] : [], jumps = jumpsOf(charge);
       while (met.length && met.length <= jumps) { const next = enemiesNear(adventure, met.at(-1)!, STORM.hop).find(o => !met.includes(o)); if (!next) break; met.push(next); }
       // Into thin air it goes as far as it can.

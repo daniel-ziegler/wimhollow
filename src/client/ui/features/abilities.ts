@@ -35,11 +35,12 @@ export const abilities: StartScreen = app => {
   touch(matchMedia('(pointer: coarse)').matches);
   for (const type of ['pointerdown', 'pointermove'] as const) window.addEventListener(type, e => touch(e.pointerType !== 'mouse'), { capture: true, passive: true });
 
-  const press = (slot: PressSlot, to: { x: number; z: number } | null) => {
+  /** since: when they began to charge it, if they did. */
+  const press = (slot: PressSlot, to: { x: number; z: number } | null, since?: number) => {
     const item = heldIn(game.worn, slot);
     if (item === 'acorn_shield') { if (fight.isDown) return false; fight.pressShield(performance.now()); }
     // A light goes where the mouse points, and not to an enemy near it.
-    const { position: me } = game, foe = item === 'glow_lantern' ? null : to ? fight.nearest(to.x, to.z, HELP) : fight.nearest(me.x, me.z, REACH), at = foe ?? to;
+    const { position: me } = game, charged = chargeOf(performance.now() - (since ?? Infinity)), foe = item === 'glow_lantern' ? null : item === 'storm_staff' && to ? fight.meantBy(to, HELP, STORM.reach, 0.2 + 0.3 * charged) : to ? fight.nearest(to.x, to.z, HELP) : fight.nearest(me.x, me.z, REACH), at = foe ?? to;
     const dir = at && Math.hypot(at.x - me.x, at.z - me.z) > 0.2 ? Math.atan2(at.x - me.x, at.z - me.z) : fight.looks.get(game.you) ?? me.facing;
     if (slot === 'offhand' && takesBoth(item)) { const now = performance.now(); if (waitOf(item, now).left > 0 || !fight.special(now, dir)) return false; }
     // Only healing looks at whom somebody points at.
@@ -69,7 +70,7 @@ export const abilities: StartScreen = app => {
     if (holding.down !== button) return;
     holding.down = null; if (fight.charging.has(game.you)) holding.off = performance.now() + 400;
   };
-  const goOff = () => { const now = performance.now(), since = fight.charging.get(game.you); fight.charging.delete(game.you); if (dash.active || !press('offhand', keyAim(app))) { if (now < holding.off && since !== undefined) fight.charging.set(game.you, since); else giveUp(); } else holding.off = 0; };
+  const goOff = () => { const now = performance.now(), since = fight.charging.get(game.you); fight.charging.delete(game.you); if (dash.active || !press('offhand', keyAim(app), since)) { if (now < holding.off && since !== undefined) fight.charging.set(game.you, since); else giveUp(); } else holding.off = 0; };
   window.addEventListener('mouseup', e => { if (e.button === 2) letGo('mouse'); });
   window.addEventListener('keyup', e => { if (e.code === 'Comma') letGo('key'); });
   for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, e => { if (e.pointerType !== 'mouse') letGo('finger'); });
