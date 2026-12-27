@@ -2,8 +2,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
-import { EMPTY_BAR, type Packed } from '../src/rules/features/bag';
-import type { ItemId } from '../src/rules/items';
+import { EMPTY_BAR, rearrange, settle, type Bar, type Packed } from '../src/rules/features/bag';
+import { isLoose, ITEM_IDS, roomFor, SPACES, spacesUsed, type ItemId, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
 import { AdventureSave } from '../src/server/adventure-save';
@@ -49,6 +49,27 @@ describe('the bar in the world', () => {
     db.run("INSERT INTO adventure_bags (player, item, count) VALUES ('ada', 'stone', 2), ('ada', 'branch', 3)");
     start();
     expect([...join('Ada').packed()!.bar].sort()).toEqual([...bar('stone', 'branch')].sort());
+  });
+});
+
+describe('a full bag', () => {
+  const loose = ITEM_IDS.filter(isLoose);
+  it('takes something new for as long as a slot of the bar is free, and never holds more than it has room for', () => {
+    let seed = 7; const random = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+    for (let round = 0; round < 60; round++) {
+      let bag: Items = {}, now: Bar = EMPTY_BAR;
+      for (let i = 0; i < 120; i++) {
+        const item = loose[random(loose.length)]!, has = bag[item] ?? 0, room = roomFor(bag, item, now);
+        if (!has && now.includes(null)) expect(room).toBeGreaterThan(0);
+        if (random(4)) {
+          const some = Math.min(1 + random(25), room);
+          if (some) { bag = { ...bag, [item]: has + some }; now = settle(bag, now, has ? [] : [item]); }
+        } else if (random(2)) { bag = { ...bag, [item]: 0 }; now = now.map(other => (other === item ? null : other)); }
+        else now = rearrange(bag, now, has ? item : null, random(9), random(2) > 0) ?? now;
+        expect(spacesUsed(bag, now)).toBeLessThanOrEqual(SPACES);
+        expect(new Set(now.filter(Boolean)).size).toBe(now.filter(Boolean).length);
+      }
+    }
   });
 });
 

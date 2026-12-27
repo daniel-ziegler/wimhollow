@@ -101,7 +101,7 @@ describe('crafting', () => {
     for (const recipe of name === 'gear' ? RECIPE_IDS : recipesOf(false)) {
       ada.tool({ empty: true });
       ada.tool({ learn: recipe }); // What a bag can hold with the spark. One of anything has to fit.
-      const count = [3, 2, 1].find(n => spacesUsed(needsFor(recipe, n)) < SPACES)!;
+      const count = [3, 2, 1].find(n => spacesUsed(needsFor(recipe, n), []) < SPACES)!;
       expect(count, recipe).toBeDefined();
       ada.give(needsFor(recipe, count)); ada.give({ spark: 1 });
       ada.craft(recipe, count);
