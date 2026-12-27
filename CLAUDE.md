@@ -171,7 +171,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Patches between two pieces of gear: what sets off what, only in the world `gear` | `between.ts`, `between-try.ts` to try them, `feel-try.ts` for `?test=feel` | `between.ts`, the light from one piece to the other and on the blade | `between.ts`, `between-try.ts` |
 | Tank and healer, only in the world `gear`: grudges, taunt, shield, healing weapons | `grudges.ts`, `shield.ts`, `guard.ts`, `healing.ts`, `glow.ts` | `guard.ts`, `healing.ts` | |
 | What an item that left the game was made of, given back | `../gone-items.ts`, `given-back.ts` | | |
-| Newer weapons, only in the world `gear`: the bow, the Thistle Greatsword, and the second tier. `WORLD=gear SHOW=offhands npm run try` has all of them to try | `bow.ts`, `greatsword.ts`, `tiers.ts`, `cloud-staff.ts`, `storm-staff.ts`, `spear.ts`, `hurl.ts` | the same names, `bow-pose.ts`, shapes in `client/view/gear/second-tier.ts`, their metal in `dawnsilver.ts` | |
+| Newer weapons, only in the world `gear`: the bow, the Thistle Greatsword, and the second tier. `WORLD=gear SHOW=offhands npm run try` has all of them to try | `bow.ts`, `greatsword.ts`, `tiers.ts`, `cloud-staff.ts`, `storm-staff.ts`, `spear.ts`, `twirl.ts` | the same names, `bow-pose.ts`, shapes in `client/view/gear/second-tier.ts`, their metal in `dawnsilver.ts` | |
 | The Silver Throwing Knives, an off-hand for doing damage, only in the world `gear` | `offhands.ts` | `offhands.ts`, shape in `client/view/gear/offhands.ts` | the count on the slot in `abilities.ts` |
 | Fire, lightning and life on weapons and pendants, only in the world `gear` | `elements.ts` | `elements.ts`, the effects in `client/pack/` | |
 | Wim as a small spark that leads the way, only in the world `intro` | | `companion.ts`, `client/companion.ts`, `client/route.ts` | `companion.ts` |
@@ -199,7 +199,7 @@ The project's prototype plan says what each step does, and the task board says w
 | Workbench | The recipe `workbench`, then a known recipe and what it `needs` | One `workbench` for each person, once (`firstBench` in `crafting.ts`), then `builders_wand`, `thorn_sword` |
 | Building | `builders_wand` in the bag, `branch` | The things `wall`, `floor` and `door` |
 | Storage | The item `storage_chest`, from the workbench | The thing `storage_chest`, which the raiders steal from |
-| Attack | A `storage_chest` with `RAID_AT` things in it (`waves.ts`), whatever they are. Neither the wand nor building sets it off. What raiders attack around it is `STUFF` in `waves-paths.ts`. Nobody is told that it is coming: the banner and the ping on the small map (`client/raid.ts`) come with the raiders | The moment the base is defended, which brings `chest_key` |
+| Attack | A `storage_chest` with `RAID_AT` things in it (`waves.ts`), whatever they are. Each plant in a planter near it counts as one more (`raidCount`). Neither the wand nor building sets it off. What raiders attack around it is `STUFF` in `waves-paths.ts`. Nobody is told that it is coming: the banner and the ping on the small map (`client/raid.ts`) come with the raiders | The moment the base is defended, which brings `chest_key` |
 
 The **builder's wand** is the first thing people craft. It isn't used up, and it builds walls, floors and doors that protect plants and buildings.
 

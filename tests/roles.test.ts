@@ -4,7 +4,7 @@ import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
 import { STEP_MS } from '../src/rules/config';
 import { laidBoard } from '../src/rules/features/build';
-import { harm, spawnFoe } from '../src/rules/features/combat';
+import { harm, healthOf, spawnFoe } from '../src/rules/features/combat';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
 import { boardOf } from '../src/rules/features/patchwork';
@@ -116,6 +116,36 @@ it('nothing of this is in a world without gear', () => {
   plain.receive(ada, { t: 'ask', feature: 'levels', ask: { xp: 1000 } }); plain.receive(ada, { t: 'ask', feature: 'build', ask: { board: 'tank' } });
   giveGlow(plain, ada); harm(plain, ada, imp, 1);
   expect([levelOf(plain, ada), plain.bag(ada), glowOf(plain, ada)]).toEqual([1, {}, 1]);
+});
+
+describe('food', () => {
+  const hurtTo = (m: ReturnType<typeof meadow>, who: Player, health: number) => { (healthOf(m.adventure, who) as { health: number }).health = health; };
+  it('gives a star berry’s health back bit by bit, also in a fight, and only one berry at a time', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'starberry', 'starberry', 'starberry');
+    // Somebody is after Ada the whole time, so nothing else gives any health.
+    const imp = m.imp(X + 3, Z), after = () => { imp.target = ada.id; imp.state = 'hurt'; };
+    after();
+    hurtTo(m, ada, 40);
+    m.ask(ada, 'food', { eat: 'starberry' }); m.ask(ada, 'food', { eat: 'starberry' }); m.ask(ada, 'food', { eat: 'dewberry' });
+    expect(m.adventure.bag(ada).starberry).toBe(2);
+    m.run(10_000, after);
+    expect(healthOf(m.adventure, ada).health).toBe(50);
+    m.run(15_000, after);
+    expect(healthOf(m.adventure, ada).health).toBe(60);
+    m.ask(ada, 'food', { eat: 'starberry' });
+    expect(m.adventure.bag(ada).starberry).toBe(1);
+  });
+});
+
+describe('the pail', () => {
+  it('is empty until it is filled at the water, and everyone hears what is left', () => {
+    const m = meadow(LANDS[WORLDS.gear]()), { wild, size } = m.adventure.land.map;
+    const by = (() => { for (let z = 1; z < size; z += 0.5) for (let x = 1; x < size; x += 0.5) if (Math.abs(wild!.shore(x, z) - 0.6) < 0.2 && m.adventure.land.isFree(x, z, 0.4)) return { x, z }; throw new Error('No shore'); })();
+    const ada = m.join('Ada', by.x, by.z, 'pail');
+    expect(m.news('farming').at(-1)).toEqual({ who: ada.id, water: 0 });
+    m.ask(ada, 'farming', { fill: true });
+    expect(m.news('farming').at(-1)).toEqual({ who: ada.id, water: 5, fills: true });
+  });
 });
 
 describe('mining', () => {

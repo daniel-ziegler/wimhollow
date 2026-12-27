@@ -45,6 +45,8 @@ export const GEAR_ITEMS = {
   balm_leaf: { name: 'Balm Leaf', group: 'weapons' },
   acorn_rattle: { name: 'Acorn Rattle', group: 'weapons' },
   bluebell: { name: 'Bluebell', group: 'weapons' },
+  sun_button: { name: 'Sun Button', group: 'weapons' },
+  sunflower: { name: 'Sunflower', group: 'weapons' },
   beehive: { name: 'Beehive', group: 'weapons' },
   hot_coal: { name: 'Hot Coal', group: 'weapons' },
   cloth_heart: { name: 'Cloth Heart', group: 'weapons' },
@@ -80,10 +82,13 @@ export const GEAR_ITEMS = {
   bellsquash_seed: { name: 'Bellsquash seed', group: 'plants', use: 'Plant' },
   moonmorel_seed: { name: 'Moonmorel spore', group: 'plants', use: 'Plant' },
   cloudberry_seed: { name: 'Cloudberry seed', group: 'plants', use: 'Plant' },
+  starberry_seed: { name: 'Star berry seed', group: 'plants', use: 'Plant' },
   dewberry: { name: 'Dewberry', group: 'plants' },
   bellsquash: { name: 'Bellsquash', group: 'plants' },
   moonmorel: { name: 'Moonmorel', group: 'plants' },
   cloudberry: { name: 'Cloudberry', group: 'plants' },
+  /** People can eat it, see food.ts. */
+  starberry: { name: 'Star berry', group: 'plants' },
   // What people find, and what enemies drop.
   reed: { name: 'Reed', group: 'plants' },
   moon_moss: { name: 'Moon moss', group: 'plants' },
