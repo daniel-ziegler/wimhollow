@@ -108,7 +108,7 @@ export class Panel {
   }
   tell(text: string, more: string, look: string, at: { x: number; y: number }, stays: number) {
     this.found.replaceChildren(...(more ? [el('small', '', more)] : []), text); this.found.className = `found ${look}`; void this.found.offsetWidth; this.found.classList.add('shows');
-    this.found.style.left = `${Math.min(innerWidth - 110, Math.max(110, at.x))}px`; this.found.style.top = `${Math.max(190, at.y)}px`;
+    const half = this.found.offsetWidth / 2 + 8; this.found.style.left = `${Math.min(innerWidth - half, Math.max(half, at.x))}px`; this.found.style.top = `${Math.max(190, at.y)}px`;
     this.told = performance.now() + stays;
   }
   frame(now: number) {
