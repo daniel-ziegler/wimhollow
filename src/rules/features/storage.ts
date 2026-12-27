@@ -12,7 +12,6 @@ import { chestSpot } from './building-plan';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { hides } from './gathering';
-import { isIntro } from './guide-steps';
 import { DEFENDED, RAID_AT } from './waves';
 import { lanternOf } from './wim';
 
@@ -111,16 +110,12 @@ export const canPutDown = (item: ItemId) => !itemInfo(item).own;
 export const matching = (chest: Pick<Thing, 'state'>, bag: Readonly<Items>, bar: readonly (ItemId | null)[]): Items =>
   Object.fromEntries(listItems(bag).filter(([item]) => Number(chest.state[item]) > 0 && canPutDown(item) && !(itemInfo(item).use && bar.includes(item))));
 
-/** Wim warns each person once, as they put their first things into a chest, for as long as raiders can still come. */
-function warn(adventure: Adventure, player: Player, chest: Thing, before: number) {
+/** Wim warns each person once, as they put their first things into a chest, for as long as raiders can still come. One line and no numbers: the rest is theirs to find out. */
+function warn(adventure: Adventure, player: Player, before: number) {
   const note = `storage:warned:${adventure.key(player)}`;
   if (before >= RAID_AT || adventure.recall(note) || adventure.recall(DEFENDED) || !lanternOf(adventure.thingsOf('wim_lantern'))?.state.lit) return;
   adventure.remember(note, true);
-  // On the longer first trail no raid comes yet, see waves.ts.
-  const says = isIntro(adventure) ? 'Oh, careful! Raiders love a full chest. They haven’t found our camp yet, but one day they will.'
-    : stored(chest) >= RAID_AT ? 'Oh, careful! Raiders love a full chest, and they can smell this one already. Get ready!'
-    : `Oh, careful! Raiders love a full chest. With ${RAID_AT} things in there, they’ll come for it.`;
-  adventure.news('storage', { says } satisfies StorageNews, player);
+  adventure.news('storage', { says: 'Oh, careful! Raiders love a full chest.' } satisfies StorageNews, player);
 }
 /** Puts these in, as far as someone has them. from: the slot of the bar that they come from. */
 function store(adventure: Adventure, player: Player, chest: Thing, items: Items, from?: unknown) {
@@ -130,7 +125,7 @@ function store(adventure: Adventure, player: Player, chest: Thing, items: Items,
     if (some < 1 || !canPutDown(item)) continue;
     partWith(adventure, player, item, some, from, () => adventure.take(player, { [item]: some }) && (putIn(adventure, chest, item, some), true));
   }
-  if (stored(chest) > before) warn(adventure, player, chest, before);
+  if (stored(chest) > before) warn(adventure, player, before);
 }
 
 export const storage: Feature = {

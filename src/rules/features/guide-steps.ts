@@ -7,15 +7,16 @@ import { LESSON } from './puzzle-places';
 /** In this order. Saved by name, so never rename one. */
 export const GUIDE_STEPS = ['lantern', 'puzzle', 'bench', 'seed', 'tuft', 'sword', 'done'] as const;
 /**
- * The longer trail of worlds with `intro`: about 15 minutes, up to the Seamantis and the first patch. It goes along one line and never doubles back:
- * wake Wim (the puzzle beside the start, then the ruin), make a camp in the glade and learn everything peaceful there, then get ready and fight, on along the stone path.
+ * The longer trail of worlds with `intro`: about 15 minutes, up to the Seamantis and the first patch. It goes along one path (rules/intro-land.ts) and never doubles back:
+ * pick a few things up, solve the easy puzzle and wake Wim, make a camp beside the ruin with the first tools, then up through the forest to two more puzzles, and on to the first fights.
+ * A puzzle or a place teaches something, people make and use it, and only then comes the next puzzle. Tobias asked for that.
  */
-export const INTRO_STEPS = ['puzzle', 'lantern', 'bench', 'axe', 'wood', 'planter', 'seed', 'garden1', 'wand', 'chest', 'pick', 'rock', 'garden2', 'sword', 'imps', 'boots', 'mantis', 'sew', 'done'] as const;
+export const INTRO_STEPS = ['gather', 'puzzle', 'lantern', 'bench', 'axe', 'wood', 'tablet', 'pick', 'rock', 'garden2', 'planter', 'seed', 'wand', 'chest', 'garden3', 'sword', 'imps', 'boots', 'mantis', 'sew', 'done'] as const;
 export type GuideStep = (typeof GUIDE_STEPS)[number] | (typeof INTRO_STEPS)[number];
 /** The steps of this world, in their order. */
 export const stepsOf = (intro: boolean): readonly GuideStep[] => (intro ? INTRO_STEPS : GUIDE_STEPS);
-/** On the longer trail, what the group learns as a step begins. The puzzles on it teach the rest, see INTRO_TEACHES in rules/teaches.ts. */
-export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], planter: ['planter'], chest: ['storage_chest'], pick: ['pick_stone'], boots: ['leather_boots'], done: ['pail', 'garden_plot'] };
+/** On the longer trail, what the group learns as a step begins. Its puzzles have taught some of it by then, see INTRO_TEACHES in rules/teaches.ts, but whoever does things in another order gets it here at the latest. */
+export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], pick: ['pick_stone'], planter: ['planter'], wand: ['builders_wand'], chest: ['storage_chest'], sword: ['thorn_sword'], boots: ['leather_boots'], done: ['pail', 'garden_plot'] };
 export const GUIDE_NOTE = 'guide:step';
 /** What the group is learning now. null on land without a first trail. */
 export function guideStep(adventure: Adventure): GuideStep | null {

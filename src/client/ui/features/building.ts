@@ -1,4 +1,4 @@
-// The builder's wand: hold it from the bar, choose a wall, floor or door, and press the ground. There is no text.
+// The builder's wand: take it in hand with B or its slot, choose a wall, floor or door, and press the ground. There is no text.
 // A mouse draws a row of walls or floors while you hold it, and its right button takes one back. On a touch screen each tap is one piece, and holding still walks.
 import { COST, inReach, PIECES, placeFor, planFor } from '../../../rules/features/building-plan';
 import { holds } from '../../../rules/items';
@@ -28,6 +28,8 @@ export const building: StartScreen = app => {
   const bar = document.createElement('div'), row = document.createElement('div');
   bar.id = 'build'; row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', 'What to build');
   const buttons = TOOLS.map(tool => { const b = button(NAMES[tool], PICTURES[tool], () => choose(tool)); row.append(b); return b; });
+  const stop = button('Stop building', '×', () => wand.stop());
+  stop.className = 'stop'; row.append(stop);
   bar.innerHTML = TWIGS; bar.append(row);
   hud.append(bar);
   const next = () => TOOLS[(TOOLS.indexOf(wand.tool) + 1) % TOOLS.length]!;

@@ -15,8 +15,8 @@ export const NOTHING_WORN: Worn = { weapon: null, offhand: null, boots: null, pe
 /** What the ability of a slot belongs to. For a weapon that takes both hands, the off-hand's button is its own. */
 export const heldIn = (worn: Worn, slot: WearSlot): ItemId | null => worn[slot] ?? (slot === 'offhand' && takesBoth(worn.weapon) ? worn.weapon : null);
 export const takesBoth = (item: ItemId | null): boolean => item !== null && itemInfo(item).both === true;
-/** How often someone can dash. recharge: milliseconds until a dash is back. */
-export interface Dashing { charges: number; recharge: number }
+/** How often someone can dash. recharge: milliseconds until a dash is back. pace: 1.05 is walking 5% faster. */
+export interface Dashing { charges: number; recharge: number; pace?: number }
 export interface ItemInfo {
   name: string;
   /** Which page of the bag it is on. */
@@ -73,7 +73,7 @@ export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => gear || !Object.
 export const isLoose = (id: ItemId) => { const { group } = itemInfo(id); return group !== 'tools' && group !== 'weapons'; };
 
 /** The tools for gathering, in worlds with gear. Each kind has a small slot of its own beside what people wear, and never one in the bar. Nobody takes them in hand: the best one that someone has works by itself. The best comes last. */
-export const TOOLS = { axe: ['axe_stone', 'axe_amber', 'axe_silver'], pick: ['pick_stone', 'pick_amber', 'pick_silver'], pail: ['pail'] } as const satisfies Record<string, readonly ItemId[]>;
+export const TOOLS = { axe: ['axe_stone', 'axe_amber', 'axe_silver'], pick: ['pick_stone', 'pick_amber', 'pick_silver'], pail: ['pail'], wand: ['builders_wand'] } as const satisfies Record<string, readonly ItemId[]>;
 export type ToolSlot = keyof typeof TOOLS;
 export const TOOL_SLOTS = Object.keys(TOOLS) as ToolSlot[];
 export const toolSlotOf = (item: ItemId) => TOOL_SLOTS.find(slot => (TOOLS[slot] as readonly ItemId[]).includes(item));

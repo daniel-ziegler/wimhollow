@@ -12,6 +12,7 @@ import type { Player } from '../world';
 import { hasPlaced, inHand } from './bag';
 import { CAIRNS_REACH } from './cairns';
 import { isDown } from './combat';
+import { isIntro } from './guide-steps';
 import type { Feature } from './feature';
 import { hides, keepOut } from './gathering';
 import { gainHarvestXp } from './levels';
@@ -56,16 +57,20 @@ export const byWater = (land: Land, { x, z }: Spot) => !land.beyond(x, z) && (la
 
 // ---- planting and picking ----
 const around = (adventure: Adventure, planter: Thing) => bedOf(adventure.things.values(), planter);
+/** On the longer first trail gem plants grow this many times faster, and one pick is enough for the wand and the sword, so that nobody has to wait for them. */
+const ON_TRAIL = { faster: 5, fruit: 6 } as const;
+const paceOf = (adventure: Adventure, crop: string) => (crop === 'gem' && isIntro(adventure) ? ON_TRAIL.faster : 1);
 /** Puts a seed from someone's bag into an empty planter. */
 export function sow(adventure: Adventure, player: Player, planter: Thing, seed: ItemId): boolean {
   const crop = cropFrom(seed), { now } = adventure;
   if (!crop || cropOf(planter) || !adventure.take(player, { [seed]: 1 })) return false;
   const soil = { wet: Number(planter.state.wet), days: isWet(planter, now) ? 1 : 0 };
-  adventure.change(planter, { crop, stage: 0, days: soil.days, until: grownAt(now, CROPS[crop].grows / RIPE, soil) });
+  adventure.change(planter, { crop, stage: 0, days: soil.days, until: grownAt(now, CROPS[crop].grows / RIPE / paceOf(adventure, crop), soil) });
   hasPlaced(adventure, player, seed);
   return true;
 }
 function harvestOf(adventure: Adventure, planter: Thing): Items {
+  if (cropOf(planter) === 'gem' && isIntro(adventure)) return { glow_gem: ON_TRAIL.fruit };
   const { fruit, seed, gives: [few, many], back } = cropInfo(cropOf(planter)!);
   return { [fruit]: few + Math.floor(adventure.random() * (many - few + 1)), ...(adventure.random() < back && { [seed]: 1 }) };
 }
@@ -76,7 +81,7 @@ function pick(adventure: Adventure, player: Player, planter: Thing) {
     if (!isRipe(one)) continue;
     const { again } = cropInfo(cropOf(one)!);
     for (const [item, count] of listItems(harvestOf(adventure, one))) got[item] = (got[item] ?? 0) + count;
-    adventure.change(one, again ? { stage: RIPE - 1, until: grownAt(now, again, wetOf(one)) } : EMPTY);
+    adventure.change(one, again ? { stage: RIPE - 1, until: grownAt(now, again / paceOf(adventure, cropOf(one)!), wetOf(one)) } : EMPTY);
     gainHarvestXp(adventure, player, one.id);
   }
   adventure.give(player, got);
@@ -128,7 +133,7 @@ export const farming: Feature = {
       if (!crop || isRipe(planter) || now < Number(planter.state.until)) continue;
       let stage = Number(planter.state.stage), until = Number(planter.state.until);
       // More than one stage may have passed while nobody played.
-      for (; stage < RIPE && now >= until; until = grownAt(until, CROPS[crop].grows / RIPE, wetOf(planter))) stage++;
+      for (; stage < RIPE && now >= until; until = grownAt(until, CROPS[crop].grows / RIPE / paceOf(adventure, crop), wetOf(planter))) stage++;
       adventure.change(planter, { stage, until });
     }
   },

@@ -65,7 +65,8 @@ const landAhead: Plugin = {
   async generateBundle() {
     if (this.meta.watchMode) return;
     const { module: { landFile, writeLand } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { HOME, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
-    this.emitFile({ type: 'asset', fileName: landFile(WORLDS[HOME]).slice(1), source: gzipSync(writeLand(WORLDS[HOME])) });
+    // The world with the longer first trail too, because people try things there.
+    for (const land of new Set([WORLDS[HOME], WORLDS.intro])) this.emitFile({ type: 'asset', fileName: landFile(land).slice(1), source: gzipSync(writeLand(land)) });
   },
 };
 

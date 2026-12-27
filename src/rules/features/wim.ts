@@ -13,6 +13,7 @@ import { canLevelUp, hasUsed } from './levels';
 import { hasSeen } from './map';
 import { hasSewn } from './patchwork';
 import { guideStep, isGuided, type GuideStep } from './guide-steps';
+import { isMissing } from './puzzle-places';
 import { GARDENS } from './puzzle-board';
 import { fromRuin, ruinOf, type Spot } from './ruin';
 import { lampSpot } from './testing';
@@ -59,7 +60,7 @@ const HOW_WITH_GEAR: { readonly [I in ItemId]?: string } = {
   glow_gem: 'Plant gem seeds in a planter and pick what grows', thistle_tuft: 'Fight imps and thistle cubs until one drops it',
   birch_wood: 'Cut green trees with an axe', oak_wood: 'Cut the purple trees of the Mushroom Hollow with an Amber Axe', redwood: 'Cut the white birches of the Birch Grove with a Silver Axe', dawnsilver: 'Break silver rocks on the mountain with a pickaxe',
   bark_curl: 'Sometimes falls out of green trees while you cut them', owl_feather: 'Rarely falls out of green trees while you cut them',
-  big_acorn: 'Sometimes falls out of the purple trees of the Mushroom Hollow while you cut them', curly_wood: 'Rarely falls out of the purple trees of the Mushroom Hollow while you cut them',
+  big_acorn: 'Sometimes falls out of the purple trees of the Mushroom Hollow while you cut them', curly_wood: 'Rarely falls out of the purple trees of the Mushroom Hollow while you cut them', clover: 'Rarely falls out of the purple trees of the Mushroom Hollow while you cut them',
   red_cone: 'Sometimes falls out of the white birches of the Birch Grove while you cut them', red_resin: 'Rarely falls out of the white birches of the Birch Grove while you cut them',
   star_iron: 'Rarely lies in plain rocks that you break', blue_amber: 'Rarely lies in amber rocks that you break', moonstone: 'Rarely lies in silver rocks that you break, on the mountain',
 };
@@ -81,18 +82,20 @@ function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
 function nextOnIntro(adventure: Adventure, player: Player, step: GuideStep): WimSays | null {
   const bag = adventure.bag(player);
   switch (step) {
-    case 'puzzle': return says('The builders’ old puzzles wake things up. The one with the red flag is a good first one, beside the pond.');
-    case 'bench': return says('Put your workbench down in the glade, and we have a camp.');
+    case 'gather': return says('Branches lie under the trees, and stones by the water. Pick up a few of each. We’ll need them soon.');
+    case 'puzzle': return says('The builders’ old puzzles wake things up. The one with the red flag, down the path, is a good first one.');
+    case 'bench': return says('Put your workbench down here by the ruins, and we have a camp.');
     case 'axe': return make(adventure, player, 'axe_stone');
     case 'wood': return says('The trees here grow back quickly, so don’t be shy. Try your axe on one, and strike when the light is on the gold part.');
+    case 'tablet': return says('There’s a tablet in the ruins, with old letters on it. Go up to it and read it.');
+    case 'pick': return make(adventure, player, 'pick_stone');
+    case 'rock': return says('There’s a big grey rock beside the path up into the forest. Hold, and let go at the right moment.');
+    case 'garden2': return says('Follow the path up through the forest. The next puzzle is a bit harder than the first.');
     case 'planter': return bag.planter ? says('Put your planter down close to the workbench.') : make(adventure, player, 'planter');
-    case 'seed': return says(bag.gem_seed ? 'That seed wants to grow. Put it in your planter.' : 'Gem plants grow in the glade. Take their fruit, and find a seed for your planter.');
-    case 'garden1': return says('There’s an old puzzle right here in the glade. Whoever built it could build almost anything.');
+    case 'seed': return says('That seed wants to grow. Put it in your planter.');
     case 'wand': return make(adventure, player, 'builders_wand');
     case 'chest': return bag.storage_chest ? says('Put your storage chest down in our camp, for everything you don’t want to carry.') : make(adventure, player, 'storage_chest');
-    case 'pick': return make(adventure, player, 'pick_stone');
-    case 'rock': return says('Find a big grey rock and try your pickaxe. Hold, and let go at the right moment.');
-    case 'garden2': return says('There’s one more puzzle, just up the path. Whatever wakes the next light must be there.');
+    case 'garden3': return says('There’s one more puzzle, just along the path. Whatever wakes the next light must be there.');
     case 'sword': return make(adventure, player, 'thorn_sword');
     case 'imps': return says('Imps live in a clearing beside the stone path, and they wear thistles. Hit them right after they jump.');
     case 'boots': return make(adventure, player, 'leather_boots');
@@ -123,7 +126,7 @@ function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): Wim
 function nextWithGear(adventure: Adventure, player: Player): WimSays {
   const step = guideStep(adventure), trail = step && nextOnTrail(adventure, player, step);
   if (trail) return trail;
-  const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon'), row = GARDENS.map(g => adventure.thingsOf('garden').find(t => t.state.board === g.id));
+  const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon'), row = GARDENS.filter(g => !isMissing(adventure.land.map, g.id)).map(g => adventure.thingsOf('garden').find(t => t.state.board === g.id));
   if (!row[0]?.state.solved) return says('There’s an old puzzle at the end of the dirt path. Solve it.');
   if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('Put your workbench down somewhere nice.') : make(adventure, player, 'workbench');
   if (!armed) return make(adventure, player, 'thorn_sword');

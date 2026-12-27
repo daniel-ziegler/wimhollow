@@ -1,6 +1,6 @@
 // The first trail, on land that has one (`places.hedge` in rules/wide-map.ts): one thing to learn after the other.
 // Light Wim's lantern, and the flag comes to one easy fence puzzle close by. With that solved the whole hedge goes. Then gather for a workbench, plant a seed, beat an imp and make the sword. The first three gardens of puzzle-board.ts lie just outside, one after the other.
-// Worlds with `intro` have a longer one, INTRO_STEPS in guide-steps.ts, which begins with the puzzle, has no hedge, and ends with the Seamantis and the first patch. Nothing there takes amber: people only have stone tools.
+// Worlds with `intro` have a longer one, INTRO_STEPS in guide-steps.ts, on land of its own (rules/intro-land.ts), without a hedge. It ends with the Seamantis and the first patch. Nothing there takes amber: people only have stone tools.
 // The group goes through it once, together, and whoever comes later finds everything open.
 import type { Adventure } from '../adventure';
 import { bestAxe } from '../chopping';
@@ -8,6 +8,7 @@ import { cropOf } from '../crops';
 import { itemInfo, listItems, type Items } from '../items';
 import { bestPick } from '../mining';
 import { FROM_MANTIS } from '../teaches';
+import { INTRO_SPOTS } from '../intro-land';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { arrivalOn } from '../waterfall';
@@ -16,6 +17,7 @@ import type { Feature } from './feature';
 import { closedWithGear, hides } from './gathering';
 import { open } from './gathering-spots';
 import { FLAG, hedgeOf, OUTSIDE, stageAt, type Spot } from './grove';
+import { hasGoals } from './has-goals';
 import { GUIDE_NOTE as NOTE, guideStep, hasReached, isLessonDone, LEARNS, stepsOf, type GuideStep } from './guide-steps';
 import { hasSewn } from './patchwork';
 import { GARDENS, reachOf } from './puzzle-board';
@@ -37,6 +39,10 @@ const someone = (adventure: Adventure, has: (bag: Readonly<Items>, player: Playe
 const isSolved = (adventure: Adventure, board: string) => adventure.thingsOf('garden').some(t => t.state.board === board && t.state.solved === true);
 /** Tufts for the boots, which the first imps drop. */
 export const TUFTS = 2;
+/** What people pick up first on the longer trail, just enough for their first tool. */
+export const GATHER = { branch: 3, stone: 3 } as const;
+/** The builders' old workbenches on the longer trail, which stand there from the start. */
+const isOld = (bench: Thing) => INTRO_SPOTS.benches.some(([x, z]) => far(bench, { x, z }) < 3);
 const hasWeapon = (adventure: Adventure, player: Player) => listItems(adventure.bag(player)).some(([item]) => itemInfo(item).wear === 'weapon');
 /** When the lantern was first seen lit, and when the hedge began to go. */
 const litAt = new WeakMap<Adventure, number>(), goesAt = new WeakMap<Adventure, number>();
@@ -47,20 +53,23 @@ const IS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure) => boolean }
     if (!litAt.has(a)) litAt.set(a, a.now);
     return a.now - litAt.get(a)! >= WIM_IS_OUT;
   },
-  bench: a => a.thingsOf('workbench').length > 0,
-  puzzle: isLessonDone,
+  bench: a => a.thingsOf('workbench').some(t => !isOld(t)),
+  puzzle: a => (a.intro ? isSolved(a, LESSON) || !a.thingsOf('garden').some(t => t.state.board === LESSON) : isLessonDone(a)),
+  // Whoever went straight to the puzzle doesn't need to be told.
+  gather: a => someone(a, bag => (bag.branch ?? 0) >= GATHER.branch && (bag.stone ?? 0) >= GATHER.stone) || isSolved(a, LESSON),
+  tablet: a => everyone(a).some(p => hasGoals(a, p)),
   seed: a => (!a.intro && a.thingsOf('gem_plant').length > OLD_PLANTS) || a.thingsOf('planter').some(t => cropOf(t) !== null),
   tuft: a => everyone(a).some(p => (a.bag(p).thistle_tuft ?? 0) > 0 || hasWeapon(a, p)),
   sword: a => everyone(a).some(p => hasWeapon(a, p)),
   axe: a => someone(a, bag => bestAxe(bag)),
   wood: a => someone(a, bag => bag.birch_wood),
   planter: a => a.thingsOf('planter').length > 0,
-  garden1: a => isSolved(a, 'first'),
   imps: a => someone(a, bag => (bag.thistle_tuft ?? 0) >= TUFTS || bag.leather_boots),
   boots: a => someone(a, bag => bag.leather_boots),
   pick: a => someone(a, bag => bestPick(bag)),
   rock: a => a.thingsOf('ore_rock').some(t => t.state.gone),
   garden2: a => isSolved(a, 'pen'),
+  garden3: a => isSolved(a, 'glen'),
   wand: a => someone(a, bag => bag.builders_wand),
   chest: a => a.thingsOf('storage_chest').length > 0,
   mantis: a => someone(a, bag => bag.needle),
@@ -89,21 +98,23 @@ function finish(adventure: Adventure, step: GuideStep) {
 }
 /** On the longer trail: what Wim says as a step begins. The browser shows it over the Wim that goes along with each person (client/companion.ts). */
 export const CALLS: { readonly [S in GuideStep]?: string } = {
-  puzzle: 'The builders’ old puzzles wake things up. See the red flag? Try it, it’s an easy one!',
-  lantern: 'It worked! I can feel my lantern getting warm, over by the ruins. This way!',
-  bench: 'You woke me! Three more lights sleep in this Hollow, and we’ll need tools to reach them. I kept this old workbench for you. Come, I know a good place for a camp!',
-  axe: 'A camp of our own! First an axe. Pick up branches and stones, then use the workbench.',
-  wood: 'Now try it on a tree. Strike when the light is on the gold part.',
-  planter: 'Nice swing! Next a planter, so that we never run out of gem fruit.',
-  seed: 'There are gem seeds in this glade. Put one in your planter.',
-  garden1: 'It’s growing already! There’s another puzzle right beside us. The builders hid what they knew in these.',
-  wand: 'A wand that builds! Pick the gem fruit in the glade, and take these thistles from me.',
-  chest: 'That wand can build us walls and doors! But first, our camp could use a storage chest. Make one at your workbench.',
-  pick: 'It looks like a home already. Now a pickaxe, because old rocks hide good things.',
-  rock: 'Come, I know where a big grey rock is!',
-  garden2: 'One more puzzle, just up the path. The next light sleeps deep in the forest, and its key must be there.',
+  gather: 'Look over here! Let me teach you a few things about this world. See the branches and stones? Pick up a few. They’ll be useful later.',
+  puzzle: 'That will do! Now come down this path. The builders left puzzles in these woods, and I know an easy one.',
+  lantern: 'It worked! They hid what they knew in their puzzles. And I can feel my lantern getting warm! It’s down by the old ruins. This way!',
+  bench: 'You woke me! And I kept this old workbench for you, all this time. Put it down right here by the ruins. It’s a good place for a camp.',
+  axe: 'A camp of our own! Now make that axe. The branches and stones you picked up are just what it takes.',
+  wood: 'Try it on a tree! Strike when the light is on the gold part.',
+  tablet: 'Nice swing! Now look at the ruins. The builders carved something into that old tablet. Go and read it.',
+  pick: 'The Crusty One? Oh, that’s for much later! But look what they left behind the stone. Let’s make a pickaxe like theirs.',
+  rock: 'I know where a big grey rock is. Old rocks hide good things!',
+  garden2: 'Now you have all their tools. Follow this path up through the forest. There’s another puzzle at the end of it, a bit harder than the first.',
+  planter: 'You’re good at this! A planter, so that’s how they grew things. There’s an old workbench of theirs right here.',
+  seed: 'I’ve kept this gem seed for a very long time. Put it in your planter.',
+  wand: 'It’s growing already! And I remember now: they had a wand that builds! Its gem fruit is nearly ripe. Get the branches and stones, and take these thistles from me.',
+  chest: 'That wand can build us walls and doors! But first, our camp could use a storage chest. Make one at the workbench.',
+  garden3: 'It looks like a home already! There’s one more puzzle, just along the path. The key to the next light must be there.',
   sword: 'A Golden Thimble! It wakes the Seamantis. She has the next light, and she won’t just give it back. You’ll want a sword.',
-  imps: 'Look at you! Now to the stone path. The imps there wear thistles, and those make good boots. Hit them right after they jump.',
+  imps: 'Look at you! Now down the stone path. The imps there wear thistles, and those make good boots. Hit them right after they jump.',
   boots: 'Well fought! There’s an old workbench right here, and reeds. Make those boots.',
   mantis: 'You’re ready. The next light hangs in her silk. When the ground turns red, dash out of it!',
   sew: 'Her light is awake! And she gave you a Needle. Open Patchwork in your bag.',
@@ -119,30 +130,44 @@ function layStop(adventure: Adventure) {
   const imps = adventure.land.map.places?.firstImps;
   if (!imps || adventure.recall('guide:stop')) return;
   adventure.remember('guide:stop', true);
-  const put = (kind: 'workbench' | 'pickup', apart: number, state: Thing['state']) => {
-    for (let i = 0; i < 160; i++) {
-      const r = apart + i * 0.03, x = imps[0] + Math.sin(i * 2.4) * r, z = imps[1] + Math.cos(i * 2.4) * r;
-      if (!adventure.land.isFree(x, z, 0.7)) continue;
-      const spot = adventure.spotFor(kind, x, z);
-      if (!spot || [...adventure.things.values()].some(t => far(t, spot) < 1.1)) continue;
-      adventure.clearGround(spot.x, spot.z);
-      adventure.add(kind, spot.x, spot.z, state);
-      return;
-    }
-  };
-  put('workbench', 3.2, {});
-  for (let i = 0; i < 3; i++) put('pickup', 2.2, { item: 'reed' });
+  putBy(adventure, imps, 'workbench', 3.2);
+  for (let i = 0; i < 3; i++) putBy(adventure, imps, 'pickup', 2.2, { item: 'reed' });
+}
+/** Puts something as near to a spot as there is room, but not nearer than `apart`. */
+function putBy(adventure: Adventure, [midX, midZ]: readonly [x: number, z: number], kind: 'workbench' | 'pickup' | 'ore_rock', apart = 0, state: Thing['state'] = {}) {
+  for (let i = 0; i < 160; i++) {
+    const r = apart + i * 0.03, x = midX + Math.sin(i * 2.4) * r, z = midZ + Math.cos(i * 2.4) * r;
+    if (!adventure.land.isFree(x, z, 0.7)) continue;
+    const spot = adventure.spotFor(kind, x, z);
+    if (!spot || [...adventure.things.values()].some(t => far(t, spot) < 1.1)) continue;
+    adventure.clearGround(spot.x, spot.z);
+    adventure.add(kind, spot.x, spot.z, state);
+    return;
+  }
+}
+/** What stands along the longer trail from the start: the builders' old workbenches below the puzzles, and a big rock on the way up. */
+function layAlong(adventure: Adventure) {
+  if (adventure.recall('guide:along') || adventure.land.map.places?.without === undefined) return;
+  adventure.remember('guide:along', true);
+  for (const bench of INTRO_SPOTS.benches) putBy(adventure, bench, 'workbench');
+  putBy(adventure, INTRO_SPOTS.rock, 'ore_rock', 0, { ore: 'stone', shape: 1 });
 }
 /** What people know and get by now on the longer trail. Looked at again and again, so whoever comes later gets it too. */
 function keepUp(adventure: Adventure) {
   for (const step of stepsOf(true)) if (hasReached(adventure, step)) for (const recipe of LEARNS[step] ?? []) adventure.learn(recipe);
   if (hasReached(adventure, 'sew')) for (const recipe of FROM_MANTIS.recipes) adventure.learn(recipe);
   // One for the wand and one for the sword, so that nobody needs a fight without a weapon.
-  if (hasReached(adventure, 'wand') && !isPast(adventure, 'sword')) for (const p of adventure.players.values()) {
-    const note = `guide:tufts:${adventure.key(p)}`;
+  if (hasReached(adventure, 'wand') && !isPast(adventure, 'sword')) handOver(adventure, 'tufts', { thistle_tuft: 2 });
+  // The first gem seed that people see. None lie around until the trail is over (gathering.ts).
+  if (guideStep(adventure) === 'seed') handOver(adventure, 'seed', { gem_seed: 1 });
+}
+/** Gives something to everyone here, once each. */
+function handOver(adventure: Adventure, what: string, items: Items) {
+  for (const p of adventure.players.values()) {
+    const note = `guide:${what}:${adventure.key(p)}`;
     if (adventure.recall(note)) continue;
     adventure.remember(note, true);
-    adventure.give(p, { thistle_tuft: 2 });
+    adventure.give(p, items);
   }
 }
 /** The hedge goes bush by bush, those by the puzzle first. */
@@ -167,19 +192,17 @@ function layStone(adventure: Adventure) {
   }
 }
 /** What waits around the first garden outside, at the end of the dirt path, so that nobody needs luck for their first sword: gem fruit and seeds. No plants: gem seeds only grow in planters. */
-const LAID = { fruit: 2, more: 6, seeds: 4, apart: 1.5, clear: 2.6 } as const;
+const LAID = { fruit: 2, seeds: 4, apart: 1.5 } as const;
 function lay(adventure: Adventure) {
-  const { land } = adventure, glade = hedgeOf(land.map).clearings.find(c => c.stage === 1), step = guideStep(adventure), fruit = adventure.intro ? LAID.more : LAID.fruit;
+  const { land } = adventure, glade = hedgeOf(land.map).clearings.find(c => c.stage === 1), step = guideStep(adventure), { fruit } = LAID;
   // It used to lie around the last garden. Whoever is past needing it has it.
-  if (!glade || step === 'done' || adventure.recall('guide:laid-1')) return;
+  if (!glade || adventure.intro || step === 'done' || adventure.recall('guide:laid-1')) return;
   // It used to lie where the second puzzle is now.
   if (adventure.recall('guide:laid')) for (const plant of adventure.thingsOf('gem_plant')) if (GARDENS.some(g => far(g, plant) < reachOf(g) + 0.4)) adventure.remove(plant);
   const free = open(land, closedWithGear(adventure), hides), found: { x: number; z: number }[] = [];
   for (let i = 0; i < 700 && found.length < fruit + LAID.seeds; i++) {
     const r = Math.sqrt(i / 700) * (glade.reach - 0.8), turn = i * 2.4, at = { x: glade.x + Math.sin(turn) * r, z: glade.z + Math.cos(turn) * r };
-    // Whoever looks at a puzzle looks from the south, so large plants there would hide its fence.
-    const hidesPuzzle = adventure.intro && GARDENS.some(g => at.z > g.z && far(g, at) < reachOf(g) + LAID.clear);
-    if (found.every(f => far(f, at) >= LAID.apart) && !hidesPuzzle && free(at)) found.push(at);
+    if (found.every(f => far(f, at) >= LAID.apart) && free(at)) found.push(at);
   }
   found.forEach(({ x, z }, i) => {
     adventure.clearGround(x, z);
@@ -214,7 +237,7 @@ export const guide: Feature = {
     if (guideStep(adventure) === null) return;
     // The workbench used to come before the puzzles, and then after the first of them.
     if (!adventure.intro && guideStep(adventure) === 'bench' && !isLessonDone(adventure)) adventure.remember(NOTE, 'puzzle');
-    lay(adventure); layStone(adventure); openFor(adventure);
+    lay(adventure); if (adventure.intro) layAlong(adventure); else layStone(adventure); openFor(adventure);
   },
   joined(adventure, player) { bringBack(adventure, player); tell(adventure, player); },
   /** { open: true }: from the test tools. */

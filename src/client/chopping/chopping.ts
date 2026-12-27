@@ -2,7 +2,7 @@
 // Your own blow shows at once, judged by the same rules as on the server (rules/chopping.ts). A tree falls, and something shakes loose, only when the server says so.
 // ui/features/chopping.ts brings what you press, and view/features/chopping.ts draws all of this.
 import * as THREE from 'three';
-import { AXES, bestAxe, cuts, DONE, FINDS, givesOf, gradeOf, HELD, isBig, isGood, isHeld, newPace, PACE, reachOf, treesOf, windowsOf, woodOf, workOf, type AxeId, type Grade, type Rarity, type Tree as Grown } from '../../rules/chopping';
+import { AXES, bestAxe, cuts, DONE, givesOf, gradeOf, HELD, isBig, isGood, isHeld, newPace, PACE, reachOf, treesOf, windowsOf, woodOf, workOf, type AxeId, type Grade, type Rarity, type Tree as Grown } from '../../rules/chopping';
 import type { BlowNews, ChoppingNews, FellNews } from '../../rules/features/chopping';
 import { wrap } from '../../rules/features/imps';
 import { itemInfo, type ItemId } from '../../rules/items';
@@ -113,6 +113,7 @@ export class Chopping implements Scene {
   /** The last pass that was used up, and the last one that was heard. */ private taken = -1; private heard = -1;
   /** Where the light stopped when you struck, and the speed it goes on with. */ private held: { until: number; grade: Grade; next: number } | null = null;
   /** Perfect ones in a row, and when the last blow was. */ private streak = 0; private stroke = -1e9;
+  /** Your blows that the server hasn't answered yet, the oldest first, and how much each one should cut. */ private sent: { tree: Tree; long: number; adds: number }[] = [];
   private echo: { tree: Tree; at: number; target: THREE.Vector3; slant: number } | null = null;
   /** What is in reach, worked out once for each picture. */ private around: { at: number; all: Grown[] } = { at: -1, all: [] };
   private kick = { x: 0, z: 0, at: -1e9 }; private slow = { at: -1e9, takes: 0 }; private picked = { step: 0, at: -1e9 }; private now = 0;
@@ -128,27 +129,34 @@ export class Chopping implements Scene {
   welcome() {
     for (const t of this.trees.values()) if (t.held) this.forest?.hold(t.it.item, null);
     this.trees.clear(); this.cutters.clear(); this.drops = []; this.loose = []; this.shown = null; this.echo = null; this.held = null; this.links?.panel.dims(null);
-    this.streak = 0;
+    this.streak = 0; this.sent = [];
   }
   news(sent: unknown) {
     const news = sent as ChoppingNews;
     if ('work' in news && Array.isArray(news.work)) { for (const [id, work] of news.work) { const tree = this.treeOf(id); if (tree) { tree.truth = tree.work = work; if (!work) Object.assign(tree, { cuts: [], came: 0, face: null }); } } return; }
     if ('blow' in news) this.hears(news); else if ('fell' in news) this.falls(news);
   }
-  private hears({ blow: id, by, axe, grade, long, streak, work, find }: BlowNews) {
+  private hears({ blow: id, by, axe, grade, long, streak, work, find, item }: BlowNews) {
     const tree = this.treeOf(id), person = this.game.people.get(by), own = by === this.game.you;
     if (!tree) return;
+    // The server does the blows in order, and leaves out any that it doesn't believe.
+    if (own) this.sent.splice(0, this.sent.findIndex(s => s.tree === tree && s.long === long) + 1);
     tree.truth = work;
     const seen = person && this.shows(tree) && tree.state === 'stands';
-    if (own) { if (!this.mine.blow && tree.waits === null && work < DONE) tree.work = Math.max(tree.work, work); }
+    if (own) { if (this.mine.blow?.tree === tree) this.mine.blow.work = this.expects(tree); else this.settles(tree); }
     else if (!seen) tree.work = work;
     else {
       // Someone else's blow, a moment after they struck.
       const c = this.cutterOf(by); if (c.blow) this.land(by, c, c.blow); // the last one was still on its way
       c.axe = axe; this.start(person, c, tree, grade, isBig(long), streak, work);
+      this.settles(tree);
     }
-    if (find && (own || seen)) this.shakes(tree, FINDS[tree.it.wood][find], find, by);
+    if (find && item && (own || seen)) this.shakes(tree, item, find, by);
   }
+  /** How far along a tree is, with the blows of yours that the server hasn't answered yet. */
+  private expects(t: Tree) { return this.sent.reduce((sum, s) => (s.tree === t ? Math.min(1, sum + s.adds) : sum), t.truth); }
+  /** If a tree that seemed done isn't, the work goes on at once. */
+  private settles(t: Tree) { const work = this.expects(t); if (t.waits !== null && work < DONE) t.waits = null; if (t.waits === null && work < DONE) t.work = work; }
   private falls(news: FellNews) {
     const tree = this.treeOf(news.fell); if (!tree) return;
     tree.fell = news; tree.waits = null;
@@ -217,9 +225,11 @@ export class Chopping implements Scene {
   }
   /** Whether people strike, so that nothing else is asked of them. */
   get busy() { return this.mine.blow !== null || this.now - this.mine.touched < 900; }
+  /** Whether the light swings, so that the next press is a blow. */
+  get swings() { return this.here() !== null; }
   /** The tree that people stand right beside, or that they are cutting, and how far its bark is. */
   get closest(): { tree: Grown; far: number } | null {
-    const { x, z } = this.game.position, own = this.here(), tree = own && this.now - this.mine.touched < 3500 ? own.it : this.reachable.find(t => this.cuttable(t));
+    const { x, z } = this.game.position, own = this.here(), tree = own ? own.it : this.mine.tree?.waits != null ? null : this.reachable.find(t => this.cuttable(t) && this.trees.get(t.id)?.fell == null);
     if (!tree) return null;
     const far = Math.hypot(tree.x - x, tree.z - z) - tree.wide;
     return far < BESIDE || tree === own?.it ? { tree, far } : null;
@@ -232,7 +242,7 @@ export class Chopping implements Scene {
   down(it: Grown) {
     const { mine } = this, t = this.cuttable(it) && this.near(it, 0.3) ? this.treeOf(it.id) : null;
     if (t?.state !== 'stands') return;
-    // The first press at another tree only brings the light there, because nobody could see it yet.
+    // The first press at a tree only brings the light there, because nobody could see it yet.
     if (t !== mine.tree) { this.adopt(t); mine.touched = this.now; return; }
     mine.touched = this.now;
     if (this.now > t.grown + 400) this.strike();
@@ -254,8 +264,10 @@ export class Chopping implements Scene {
     // After a miss it keeps its speed, so that people can learn it.
     this.held = { until: this.now + (good ? HELD.hit : HELD.miss), grade, next: good ? newPace(long, Math.random) : long };
     this.streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0; this.stroke = this.now; mine.axe = axe;
+    this.sent.push({ tree: t, long: Math.round(long), adds: workOf(grade, long, before, t.it.wood, axe) });
+    this.start(me, mine, t, grade, isBig(long), this.streak, this.expects(t));
+    // After the start, because a world of your own answers at once.
     this.links?.strike(t.it.id, Math.round(off), Math.round(long));
-    this.start(me, mine, t, grade, isBig(long), this.streak, Math.min(1, t.work + workOf(grade, long, before, t.it.wood, axe)));
     this.sounds.near(1); this.sounds.swing(1);
   }
   /** Which way the notch of a tree faces, and so where it will fall: to the front, where people see it, and not onto whoever cuts it. */
@@ -273,7 +285,7 @@ export class Chopping implements Scene {
     c.blow = null; c.last = { aim, at: now };
     if (t.state !== 'stands') return;
     const strength = clamp((good ? PACE[big ? 'big' : 'quick'].hard * (perfect ? 1 : 0.6) : 0.4) / 3), y = from.y, target = from.clone(); target.y += t.y;
-    t.work = Math.max(t.work, blow.work); this.on(t);
+    t.work = own ? blow.work : Math.max(t.work, blow.work); this.on(t);
     t.pull.x += Math.sin(dir) * (0.35 + 0.7 * strength); t.pull.z += Math.cos(dir) * (0.35 + 0.7 * strength); t.rustle = 0.05 + 0.07 * strength;
     if (own) { this.jolt(dir, good ? 0.03 + 0.06 * strength : 0.015); if (perfect) this.slow = { at: now, takes: 70 + 60 * strength }; }
     this.sounds.near(own ? 1 : this.loudness(t));
@@ -408,11 +420,8 @@ export class Chopping implements Scene {
   private act() {
     const { now, mine, me } = this;
     if (this.echo && now >= this.echo.at) this.again();
-    // Whoever stands beside a tree with a good enough axe sees the light before the first blow. Once they go on to another one, it comes along.
-    if (!mine.blow && !this.held && now - mine.touched > 1200) {
-      const next = !me?.walking && !this.links?.danger() ? this.closest?.tree : null;
-      if (next && next !== mine.tree?.it) this.adopt(this.treeOf(next.id)!); else if (!next && mine.tree) mine.tree = null;
-    }
+    // The light only comes with a press, and goes once people walk off, or do nothing for long.
+    if (mine.tree && !mine.blow && !this.held && now - mine.touched > 1200 && (me?.walking || this.links?.danger() || now - mine.touched > HELD.rests || mine.tree.waits === null && !this.here())) mine.tree = null;
     if (!this.here() || this.held) return;
     // The next pass is told to the sounds a little early, so that they play it at exactly the right time.
     const pass = Math.ceil(this.q), left = (pass - this.q) * this.long;
@@ -434,7 +443,7 @@ export class Chopping implements Scene {
   }
   /** What a tree does by itself: sways and falls. */
   private tend(t: Tree, seconds: number) {
-    if (t.waits !== null && this.now - t.waits > FEEL.trusts) { t.waits = null; t.work = Math.min(t.truth, 0.97); }
+    if (t.waits !== null && this.now - t.waits > FEEL.trusts) { t.waits = null; t.work = t.truth; this.sent = this.sent.filter(s => s.tree !== t); }
     for (let left = seconds; left > 1e-6; left -= 0.008) for (const k of ['x', 'z'] as const) { const step = Math.min(left, 0.008); t.pull[k] -= (t.sway[k] * 230 + t.pull[k] * 7) * step; t.sway[k] += t.pull[k] * step; }
     t.rustle *= Math.exp(-seconds * 4);
     if (t.state === 'falls' || t.state === 'lies') this.topple(t, seconds);

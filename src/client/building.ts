@@ -13,6 +13,8 @@ class Building {
   tool: WandTool = 'wall';
   /** null when the pointer is elsewhere or too far away. */
   aim: Aim | null = null;
+  /** Puts it away. The bag sets it, because it knows what is in hand. */
+  stop: () => void = () => {};
 }
 /** You have one wand in hand, so there is one of these. */
 export const wand = new Building();

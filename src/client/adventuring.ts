@@ -25,7 +25,7 @@ import { ahead } from './view/ahead';
 import { FEATURE_VIEWS } from './view/features';
 import { CREATURES } from './view/features/figures';
 import type { Near, Scene } from './view/features/scene';
-import type { Look, View } from './view/view';
+import type { Look, Pin, View } from './view/view';
 
 /** In tiles: how far the button floats over the top of a thing, and how close an angry or a peaceful enemy makes a click a blow. */
 const OVER = 0.25, FIGHTING = 5, IN_REACH = 1.8;
@@ -99,7 +99,7 @@ export class Adventuring implements App {
   look(at: Look | null) { this.view.look = at; }
   get looking() { return this.view.look; }
   get using() { return this.offer ?? this.target; }
-  pin(element: HTMLElement, at: { x: number; y: number; z: number } | null) { if (at) this.view.pins.set(element, at); else { this.view.pins.delete(element); element.hidden = true; } }
+  pin(element: HTMLElement, at: Pin | null) { if (at) this.view.pins.set(element, at); else { this.view.pins.delete(element); element.hidden = true; } }
   onScreen(at: { x: number; y: number; z: number }) { return this.view.onScreen(at); }
   shelter(trees: readonly Scenery[]) { this.view.forest?.shelter(trees); }
   hold(item: ItemId | null) { this.held = item; }
@@ -201,7 +201,7 @@ export class Adventuring implements App {
     if (goal && !this.still) { this.errand.begin(goal); return; }
     const use = this.offer ?? (this.target && useOf(this.target));
     if (use?.optional) rest(use.name);
-    if (this.offer) this.offer.use(); else if (this.target) this.links.send({ t: 'use', id: this.target.id });
+    if (this.offer) this.offer.use(); else if (this.target) this.links.send({ t: 'use', id: this.target.id }); else for (const [, screen] of this.screens) screen.spare?.();
   }
 
   /** The step you asked for, slower while a screen slows you down. */

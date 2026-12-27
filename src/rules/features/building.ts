@@ -1,6 +1,7 @@
 // Building walls, floors and doors with the builder's wand. What is allowed where is in building-plan.ts.
 import type { Adventure } from '../adventure';
 import { USE_SLACK } from '../config';
+import { hasPlaced } from './bag';
 import { COST, doorwayClear, inReach, isPiece, planFor } from './building-plan';
 import type { Feature } from './feature';
 
@@ -26,6 +27,7 @@ export const building: Feature = {
       if (plan.instead) adventure.remove(plan.instead);
       else if (adventure.things.size >= MOST_PIECES || !adventure.take(player, COST)) return;
       adventure.add(build, plan.x, plan.z, plan.turn === undefined ? {} : { turn: plan.turn });
+      hasPlaced(adventure, player, 'builders_wand');
       tell(adventure, { x: plan.x, z: plan.z, gone: false });
     } else if (typeof take === 'number') {
       const thing = adventure.things.get(take);

@@ -1,7 +1,7 @@
 // The bar of nine items and the slot for what you just crafted, the bag's window with its recipes, the patchwork's own window or an open storage chest beside it, and the list of what you still gather for the recipes you chose.
 import { GOOD_FOR, TIPS } from '../tips';
 import { byHand } from '../../../rules/features/crafting';
-import { FRESH, MOST_CHOSEN, NO_ROOM, type Packed } from '../../../rules/features/bag';
+import { FRESH, MOST_CHOSEN, NO_ROOM, WAND, type Packed } from '../../../rules/features/bag';
 import { NO_SLOTS, rearrange, slotsWith, stacksIn, used as usedUp, without, type Bar, type Slots, type Stack } from '../../../rules/slots';
 import { healthOf, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown, contents } from '../../../rules/features/storage';
@@ -14,11 +14,11 @@ import { isPatch, kindOf } from '../kinds';
 import { picture, SATCHEL, showKinds } from '../pictures';
 import { RecipeCard, sign, spray } from '../recipe-card';
 import { isArriving } from '../../arriving';
-import { callsRaid, chestPage, chestWindow, shelvesOf } from './chest-window';
+import { chestPage, chestWindow, shelvesOf } from './chest-window';
 import { gearSlots, slotFor, toolSlots } from './gear';
-import { raid } from '../../raid';
 import { fightOf } from '../../fight';
 import { hasPlaceFor, needsPlanter } from '../../placing';
+import { wand } from '../../building';
 import { canSew } from '../../sewing';
 import { kept, onRoom, Pane, room, windowed } from '../pane';
 import { NO_FILL } from '../no-fill';
@@ -27,6 +27,7 @@ import { HEART } from './reward';
 import { statsFor } from '../stats';
 import { kindLine, Tip, tipBody } from '../tip';
 import { onExplain, withWords } from '../words';
+import { showing } from '../showing';
 import { isVictory } from '../victory';
 import './bag.css';
 import './bag-window.css';
@@ -115,7 +116,7 @@ export const bag: StartScreen = app => {
   /** The stack in a slot. In the one for what is new, it is the last stack, because the others were there before. */
   const stackIn = (slot: number): Stack | undefined => { const item = inSlot(slot); return !item ? undefined : slot === FRESH ? stacksOf(item).at(-1) : stacksOf(item).find(stack => stack.slot === slot); };
   /** What is in a slot, that one included. */
-  const inSlot = (slot: number | null): ItemId | null => (slot === null ? null : slot === FRESH ? made : bar[slot] ?? null);
+  const inSlot = (slot: number | null): ItemId | null => (slot === null ? null : slot === FRESH ? made : slot === WAND ? (game.gear && count('builders_wand') ? 'builders_wand' : null) : bar[slot] ?? null);
   /** The slot in hand. */
   let hand: number | null = null, told = '';
   /** Whether crafting put it in your hand, so that reaching for it doesn't put it away. */
@@ -144,7 +145,7 @@ export const bag: StartScreen = app => {
   /** The stack that someone is moving a part of, how many, and where to. */
   let parting: { item: ItemId; some: number; stack?: Stack; way: 'drop' | 'put' | 'take' } | null = null;
   /** What Wim says about the open chest, where the bag's window was before it, and whether raiders could come when it was last drawn. */
-  let warning: string | null = null, wasAt: Pane['box'] = null, watched = false;
+  let warning: string | null = null, wasAt: Pane['box'] = null;
   /** What was just dropped, and how many there were, until the rules have taken it. */
   let falling: { item: ItemId; had: number } | null = null;
   let touch = matchMedia('(pointer: coarse)').matches, swallow = false;
@@ -166,13 +167,15 @@ export const bag: StartScreen = app => {
   showKinds(game.gear);
   statsFor(() => game);
   const tip = game.gear ? new Tip(hud) : null;
+  if (tip) tip.deedOf = ({ dataset: { slot, tool } }) => (tool === 'wand' && count('builders_wand') ? { text: 'Start building', key: 'B', run: build }
+    : slot && hotbar.childElementCount ? { text: Number(slot) === FRESH ? 'Put in your bag' : 'Remove from hotbar', key: 'Z', run: () => remove(Number(slot)) } : null);
   onExplain(() => { if (open && shown) draw(); });
   /** Shows for a moment what you just took in hand. */
   const peek = () => { if (!open && hand !== null && !busy()) tip?.peek(hotbar.querySelector(`[data-slot="${hand}"]`), inFight() ? TIP_IN_FIGHT_MS : TIP_MS); };
   /** Not the ones whose card is still to come. */
   const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id) && !cards.includes(id)) : []);
   /** Whether something else fills the screen. */
-  const busy = () => open || document.body.matches('.at-garden:not(.between-stones)') || document.querySelector('#bench:not([hidden]), #reward:not([hidden])') !== null;
+  const busy = () => open || document.body.matches('.at-garden:not(.between-stones), .reading') || document.querySelector('#bench:not([hidden]), #reward:not([hidden])') !== null;
   const markOld = (recipes: RecipeId[]) => { old = new Set([...(old ?? []), ...recipes]); app.ask('bag', { old: recipes }); };
   handOver.fresh = () => fresh().filter(id => !byHand(game.gear, id));
   handOver.looked = recipes => { if (recipes.length) { markOld(recipes); draw(); } };
@@ -219,7 +222,7 @@ export const bag: StartScreen = app => {
   /** Which small slot a tool has, in worlds with gear. */
   function toolOf(item: ItemId) { return game.gear ? toolSlotOf(item) : undefined; }
   /** The slot of something for the ground that you never put there yet, with a sign over it until you take it in hand. Not in a fight, not while there is nowhere to put it, and for seeds only until you planted any. */
-  const calling = () => (open || hand !== null || !placed || inFight() ? -1 : [...bar, made].findIndex(item => item && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item) && !(isSeed(item) && placed!.some(isSeed)) && hasPlaceFor(game, item)));
+  const calling = () => { if (open || hand !== null || !placed || inFight()) return -1; const i = [...bar, made].findIndex(item => item && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item) && !(isSeed(item) && placed!.some(isSeed)) && hasPlaceFor(game, item)); return i < 0 && inSlot(WAND) && count('branch') && !placed.includes('builders_wand') ? WAND : i; };
   const isSeed = (item: ItemId) => itemInfo(item).use === 'Plant';
   const inFight = () => { const { x, z } = game.position; return fightOf(game).nearest(x, z, ANGRY, true) !== null; };
   let calls = -1, lookedAt = 0;
@@ -324,7 +327,7 @@ export const bag: StartScreen = app => {
   }
   /** What to do with what was tapped while a chest is open, and otherwise how things move. */
   const chestWords = () => note || (!picked ? (touch ? 'Drag things across, or tap one twice.' : 'Drag things across, or click one twice. Right-click for a part of it.') : picked.chest ? `Choose a slot for ${ITEMS[picked.item].name}, or take it.` : `Choose a slot for ${ITEMS[picked.item].name}, or put it in the chest.`);
-  const chestButton = () => { const at = chest(); if (!picked || !at) return ''; const calls = !picked.chest && canPutDown(picked.item) && callsRaid(at, picked.stack?.count ?? count(picked.item)); return `<button type="button" data-at="across" data-across class="${calls ? 'calls' : ''}">${picked.chest ? 'Take' : calls ? 'Put in, brings raiders!' : 'Put in'}</button>`; };
+  const chestButton = () => (picked && chest() ? `<button type="button" data-at="across" data-across>${picked.chest ? 'Take' : 'Put in'}</button>` : '');
   const words = () => chest() ? chestWords() : page === 'outfits' || page === 'board' ? '' : note || (picked ? slotFor(picked.item) ? `Choose the lit slot to wear the ${ITEMS[picked.item].name}.` : `Choose a slot for ${ITEMS[picked.item].name}.`
     : page === 'recipes' ? (game.recipes.size ? chosen.length ? `Gathering for ${chosen.length} of ${MOST_CHOSEN} recipes` : '' : 'You don’t know any recipes yet.')
     : listItems(game.bag).length ? touch ? 'Tap an item to move or drop it.' : 'Drag an item to a slot, or out of the window to drop it.' : 'Your bag is empty.');
@@ -338,7 +341,7 @@ export const bag: StartScreen = app => {
     const windows = windowed(), covered = open && !windows;
     hud.classList.toggle('with-windows', open && windows);
     put(hotbar, covered ? '' : slots() + freshSlot());
-    put(worn, covered ? '' : (game.gear ? toolSlots(game.bag) : '') + gearSlots(game.worn, open ? picked?.item ?? null : null, open ? undefined : 'Press to open the bag', game.gear, game.gear));
+    put(worn, covered ? '' : (game.gear ? toolSlots(game.bag, !open && hand === WAND, calls === WAND ? '<span class="call" style="--at: 14%"><kbd>B</kbd>Build with your wand!</span>' : '') : '') + gearSlots(game.worn, open ? picked?.item ?? null : null, open ? undefined : 'Press to open the bag', game.gear, game.gear));
     const isNew = fresh().length;
     satchel.classList.toggle('has-new', isNew > 0);
     satchel.setAttribute('aria-label', isNew ? `Open the bag. New recipes: ${isNew}` : 'Open the bag');
@@ -373,8 +376,7 @@ export const bag: StartScreen = app => {
     range.style.setProperty('--at', String(all > 1 ? (some - 1) / (all - 1) : 1));
     split.querySelector<HTMLButtonElement>('.less')!.disabled = some <= 1; split.querySelector<HTMLButtonElement>('.more')!.disabled = some >= all;
     const go = split.querySelector<HTMLButtonElement>('.go')!;
-    const at = chest(), calls = way === 'put' && !!at && callsRaid(at, some);
-    go.textContent = way === 'take' ? `Take ${some}` : way === 'put' ? `Put in ${some}${calls ? ', brings raiders!' : ''}` : `Drop ${some}`; go.classList.toggle('calls', calls);
+    go.textContent = way === 'take' ? `Take ${some}` : way === 'put' ? `Put in ${some}` : `Drop ${some}`;
     for (const e of [split, range]) e.setAttribute('aria-label', `How many to ${way === 'put' ? 'put in' : way}`);
     if (had) go.focus({ preventScroll: true });
   }
@@ -406,7 +408,7 @@ export const bag: StartScreen = app => {
   /** stack: which one of the item. */
   function move(item: ItemId | null, slot: number, swap = false, stack?: Stack) {
     if (item !== null && toolOf(item)) {
-      note = `Your ${ITEMS[item].name} has a place of its own, left of what you wear. It works by itself.`;
+      note = `Your ${ITEMS[item].name} has a place of its own, left of what you wear. ${toolOf(item) === 'wand' ? touch ? 'Tap it there to build.' : 'Press B to build.' : 'It works by itself.'}`;
       if (!open) app.say(note);
       return;
     }
@@ -424,6 +426,24 @@ export const bag: StartScreen = app => {
     // What had this slot is only in the bag now, so show where.
     if (there && (slot === FRESH ? !bar.includes(there) : slotsWith(bar, there).length < had) && there !== made) { if (open) goesHome(there, from); else { draw(); if (from && count(there)) fly(there, from, satchel); } }
   }
+  /** Takes a stack out of the bar, back into the bag. It stays when the bag is full. */
+  function remove(slot: number) {
+    if (drag || !inSlot(slot)) return;
+    picked = null; note = '';
+    move(null, slot);
+    draw();
+  }
+  /** Takes the wand in hand to build, or puts it away. In worlds without gear it is in the bar. */
+  function build(): boolean {
+    const slot = game.gear ? WAND : bar.indexOf('builders_wand');
+    if (!count('builders_wand') || slot < 0) return false;
+    if (open) show(false);
+    leaveBench();
+    tip?.hide(); // It would cover the pieces to choose from.
+    take(slot);
+    return true;
+  }
+  wand.stop = () => { if (inSlot(hand) === 'builders_wand') take(null); };
   /** What you are about to take off. The rules may say no, such as in a fight, so it only flies into the bag once it is off. */
   let leaving: { item: ItemId; from: DOMRect | undefined; until: number } | null = null;
   const comesOff = (item: ItemId, slot: string) => { leaving = { item, from: slotBox(slot), until: performance.now() + 1500 }; };
@@ -457,7 +477,7 @@ export const bag: StartScreen = app => {
     const was = chestWindow.on;
     show(false);
     if (was === id) return;
-    chestWindow.on = id; page = 'items'; group = null; wasAt = itemsPane.box; watched = raid.watching;
+    chestWindow.on = id; page = 'items'; group = null; wasAt = itemsPane.box;
     // The chest on the left and the bag on the right, in the middle of the screen. The bag goes back to its place afterwards.
     if (windowed()) {
       const { x, y, w, h } = room(), wide = Math.min(740, w * 0.57), left = Math.min(500, w - wide - 10), tall = Math.min(h, 660), start = x + (w - wide - left - 10) / 2, top = y + (h - tall) / 2;
@@ -512,7 +532,7 @@ export const bag: StartScreen = app => {
   });
   satchel.addEventListener('click', () => { leaveBench(); show(!open); });
   // Everything you can wear is among the weapons.
-  worn.addEventListener('click', e => { const on = e.target as Element, tool = on.closest('[data-tool]'); if (open && !tool) pressed(e); else if (tool || on.closest('[data-wear]')) { leaveBench(); page = 'items'; group = tool ? 'tools' : 'weapons'; picked = null; if (open) draw(); else show(true); } });
+  worn.addEventListener('click', e => { const on = e.target as Element, tool = on.closest<HTMLElement>('[data-tool]'); if (tool?.dataset.tool === 'wand' && build()) return; if (open && !tool) pressed(e); else if (tool || on.closest('[data-wear]')) { leaveBench(); page = 'items'; group = tool ? 'tools' : 'weapons'; picked = null; if (open) draw(); else show(true); } });
   behind.addEventListener('click', () => { if (swallow) swallow = false; else if (picked) { picked = null; draw(); } else show(false); });
   main.addEventListener('input', e => { search = (e.target as HTMLInputElement).value; draw(); });
   /** Gives the patchwork its own window, or puts it back. */
@@ -579,11 +599,10 @@ export const bag: StartScreen = app => {
     draw();
   }
   main.addEventListener('click', pressed); crate.addEventListener('click', pressed); beside.addEventListener('click', e => { if ((e.target as Element).closest('[data-dock], [data-away]')) pressed(e); });
-  // A right click drops. A long press on a touch screen comes here too, but there it is the start of a drag.
+  // A right click drops, or takes a stack out of the bar. A long press on a touch screen comes here too, but there it is the start of a drag.
   const second = (e: MouseEvent) => {
     e.preventDefault();
-    if (!open || beside.contains(e.target as Node)) return;
-    if (touch || drag) return;
+    if (touch || drag || beside.contains(e.target as Node)) return;
     const { item, slot, wear, nth, stored } = (e.target as Element).closest<HTMLElement>('[data-item], [data-slot], [data-wear], [data-stored]')?.dataset ?? {};
     // Beside an open chest it moves a part of a stack to the other side.
     if (chest()) {
@@ -594,8 +613,10 @@ export const bag: StartScreen = app => {
       draw(); drawSplit();
       return;
     }
-    const what = slot ? inSlot(Number(slot)) : wear ? game.worn[wear as keyof typeof game.worn] : item;
-    if (isItemId(what) && count(what)) dropFrom(what, slot ? stackIn(Number(slot)) : wear ? undefined : stacksOf(what)[Number(nth) || 0]);
+    if (slot) { remove(Number(slot)); return; }
+    if (!open) return;
+    const what = wear ? game.worn[wear as keyof typeof game.worn] : item;
+    if (isItemId(what) && count(what)) dropFrom(what, wear ? undefined : stacksOf(what)[Number(nth) || 0]);
   };
   for (const where of [pack, hotbar, worn]) where.addEventListener('contextmenu', second);
   const part = (some: number) => { if (parting) { parting.some = some; drawSplit(); } }, whole = () => { parting = null; drawSplit(); pack.querySelector<HTMLElement>('.shut')?.focus({ preventScroll: true }); };
@@ -669,6 +690,12 @@ export const bag: StartScreen = app => {
     draw();
   });
   addEventListener('pointercancel', e => { if (drag?.id === e.pointerId) { drop(); draw(); } });
+  // Z does what the tooltip of a slot offers. By its letter, because it lies elsewhere on some keyboards.
+  addEventListener('keydown', e => {
+    if (e.key.toLowerCase() !== 'z' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest?.('input, textarea') || !tip?.offers('Z')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    tip.act();
+  }, true);
   // While the bag is open, the keys for walking and fighting must not reach the world behind it.
   addEventListener('keydown', e => {
     if (open && e.target instanceof HTMLInputElement && main.contains(e.target)) { e.stopImmediatePropagation(); if (e.code === 'Escape' || e.code === 'Enter') { if (e.code === 'Escape' && search) { search = ''; draw(); } else e.target.blur(); } return; }
@@ -685,7 +712,7 @@ export const bag: StartScreen = app => {
       fly(item, from, to, () => { landed = item; draw(); to.isConnected && to.animate([{ scale: 1 }, { scale: 1.18 }, { scale: 1 }], 320); });
     });
   };
-  handOver.takeUp = item => { const slot = item === made ? FRESH : bar.indexOf(item); if (slot >= 0) { hand = null; take(slot); } };
+  handOver.takeUp = item => { const slot = item === 'builders_wand' && game.gear ? WAND : item === made ? FRESH : bar.indexOf(item); if (slot >= 0) { hand = null; take(slot); } };
 
   return {
     still: () => open,
@@ -738,9 +765,10 @@ export const bag: StartScreen = app => {
       const seconds = Math.min(0.05, elapsed / 1000);
       if (leaving && now > leaving.until) leaving = null;
       const at = chest();
-      if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > USE_REACH + 0.4)) show(false); else if (at && watched !== raid.watching) { watched = raid.watching; draw(); }
+      if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > USE_REACH + 0.4)) show(false);
       if (leaving && !Object.values(game.worn).includes(leaving.item)) { const { item, from } = leaving; leaving = null; goesHome(item, from); }
       if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && calling() !== calls) draw(); }
+      showing.waits = gifts.length > 0 || cards.length > 0;
       if ((gifts.length || cards.length) && !card.open && gift.item === null) {
         // On the longer first trail no card covers someone's first fight.
         if (busy() || isVictory() || (game.intro && inFight())) cardAt = Math.max(cardAt, now + CARD_NEXT_MS);
@@ -759,6 +787,7 @@ export const bag: StartScreen = app => {
       if (code === 'Escape' && parting) { whole(); return true; }
       if (code === 'Escape' && open) { show(false); return true; }
       if (code === 'Escape' && hand !== null) { take(null); return true; }
+      if (code === 'KeyB') return build();
       const digit = /^Digit([0-9])$/.exec(code)?.[1];
       if (digit === undefined) return false;
       const slot = digit === '0' ? FRESH : Number(digit) - 1;
