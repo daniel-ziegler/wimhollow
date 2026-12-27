@@ -12,7 +12,7 @@ export interface Merged {
 }
 /** People go by the name they have in the project where that is in this repository anyway, and otherwise by the one on GitHub. */
 const NAMES: Readonly<Record<string, string>> = { tziegler7: 'Tobias', 'rziegler-star': 'Becca', 'Daniel Ziegler': 'Daniel' };
-const LOOKS_BACK = 45, DEEPER = 60, /** So many of its files have to be about a page, or it only brushed past. */ SHARE = 0.34, LISTS: Record<TryPage, string> = { feel: 'src/client/fresh.ts', craft: 'src/client/fresh-craft.ts' };
+/** Further back only to know what a merge goes on with. */ const LOOKS_BACK = 100, DEEPER = 120, TELLS = 45, /** So many of its files have to be about a page, or it only brushed past. */ SHARE = 0.34, LISTS: Record<TryPage, string> = { feel: 'src/client/fresh.ts', craft: 'src/client/fresh-craft.ts' };
 /** Files by which a change belongs to a page. What only tests, guides or the pages for trying do is nothing that a player can notice. */
 const ABOUT: Record<TryPage, RegExp> = {
   feel: /^src\/(client\/(pack|fight|swing|view\/(wind|moves|gear|flames|fire|figures))|(rules|client\/view|client\/ui)\/features\/(combat|spear|bow|greatsword|storm|cloud|twirl|tiers|between|elements|offhands|shield|guard|healing|fireball|kinds|bosses|toad|imps?\b|cub|hive|totter|whirl|swing|grudges|glow|patchwork|damage|abilities|figures|hit)|rules\/(patchwork|combat))/,
@@ -44,5 +44,5 @@ export function mergedLately(): Merged[] {
       if (brings.length && session) last.set(session, brings[0]!);
     } catch { /* Its beginning isn't in the history that this build has. */ }
   }
-  return found.reverse();
+  return found.reverse().slice(0, TELLS);
 }
