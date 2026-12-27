@@ -14,11 +14,6 @@ const TRYING = BOSS_KINDS.some(kind => TRY.includes(`show=${kind}`));
 /** Its health shows for whoever is this near, in tiles. */
 const NEAR = 14;
 const NAMES: Record<BossKind, string> = { seamantis: 'The Seamantis', bellwether: 'The Bellwether' };
-/** What helps most in each fight. Said once, when the first one begins. */
-const HINTS: { readonly [K in BossKind]?: string } = {
-  bellwether: 'Boulders stop its charge and its lightning. A strong blow knocks a lamb into it.',
-};
-
 /** Each time the Seamantis ties you, until you have jammed her scissors once. */
 const TIED = 'You’re tied! Lay the red thread across her dashed lines. Once it turns gold, it will jam her.', JAMMED = 'jammed-her';
 
@@ -40,7 +35,6 @@ export const bosses: StartScreen = app => {
   // The light goes dim while the Bellwether's storm is out.
   const storm = document.createElement('div'); storm.id = 'boss-storm'; hud.before(storm);
   const [fill, stagger] = bar.querySelectorAll('i') as unknown as [HTMLElement, HTMLElement], name = bar.querySelector('strong')!, lost = bar.querySelector('b')!;
-  const hinted = new Set<BossKind>();
   /** Whether you are tied right now. */
   let bound = false;
   /** Whose health the bar shows. */
@@ -85,8 +79,6 @@ export const bosses: StartScreen = app => {
           title.querySelector('strong')!.textContent = NAMES[kind];
           app.look({ x: m.x - 0.6, z: m.z - 0.6, wide: 11, deep: 9 });
           named = window.setTimeout(() => { title.hidden = false; named = window.setTimeout(() => { title.hidden = true; }, 2000); }, 500);
-          const hint = HINTS[kind];
-          if (hint && !hinted.has(kind)) { hinted.add(kind); setTimeout(() => app.say(hint), BOSS.rise * 1000); }
         } else if (rising && m.act !== 'rise') { rising = false; app.look(null); }
         bar.hidden = m.act === 'beaten' || m.act === 'rise' || m.act === 'home';
         storm.classList.toggle('on', m.more.dark === true && !bar.hidden);

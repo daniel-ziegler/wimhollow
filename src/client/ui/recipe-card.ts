@@ -34,7 +34,6 @@ export class RecipeCard {
   private readonly all = document.createElement('div');
   private readonly card: HTMLElement;
   private readonly dim: HTMLElement;
-  private readonly more: HTMLElement;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private age = 0;
   private bursts = 0;
@@ -44,8 +43,8 @@ export class RecipeCard {
   /** into: what it flies into. landed: called once it is there. */
   constructor(private readonly leaves: Leaves, private readonly into: HTMLElement, private readonly landed: () => void) {
     this.all.id = 'unlocked'; this.all.hidden = true;
-    this.all.innerHTML = '<div class="dim"></div><button type="button" class="card"></button><p class="more"></p>';
-    [this.dim, this.card, this.more] = [...this.all.children] as [HTMLElement, HTMLElement, HTMLElement];
+    this.all.innerHTML = '<div class="dim"></div><button type="button" class="card"></button>';
+    [this.dim, this.card] = [...this.all.children] as [HTMLElement, HTMLElement];
     this.all.insertBefore(leaves.behind, this.card);
     this.all.addEventListener('click', () => this.close());
     // Anything you press puts it away. Keys for walking still walk, in case you are in a hurry.
@@ -68,7 +67,6 @@ export class RecipeCard {
       this.card.setAttribute('aria-label', `New recipes: ${recipes.map(r => ITEMS[RECIPES[r].makes].name).join(', ')}. Put them in your bag.`);
       this.card.innerHTML = `${SHEET('New recipes!')}<span class="in">${recipes.map(r => RECIPES[r].makes).map(item => `<span>${picture(item)}<strong>${ITEMS[item].name}</strong></span>`).join('')}</span>`;
     } else this.one(recipe);
-    this.more.textContent = `${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} anywhere to put ${many ? 'them' : 'it'} in your bag`;
     this.age = 0; this.bursts = 0; this.left = null;
     this.all.hidden = false;
     this.frame(0);
@@ -98,7 +96,6 @@ export class RecipeCard {
       }
       this.at(0, (1 - ease(p)) * 24, (1 - ease(p)) * -14 + (calm ? 0 : Math.sin(t * 1.3) * 0.7), p > 0 ? Math.max(0.02, pop(p)) : 0);
       this.dim.style.opacity = String(0.46 * clamp(t / 0.35));
-      this.more.style.opacity = String(clamp((t - STAYS) / 0.4));
       // A card with several has none.
       const light = this.card.querySelector<SVGElement>('.star');
       if (light) light.style.rotate = `${calm ? 0 : t * 9}deg`;
@@ -107,7 +104,6 @@ export class RecipeCard {
     const p = calm ? 1 : clamp((t - this.left) / FLIES), e = p * p * (3 - 2 * p), to = this.into.getBoundingClientRect(), toX = to.left + to.width / 2, toY = to.top + to.height / 2;
     this.at((toX - x) * e, (toY - y) * e - Math.sin(e * Math.PI) * 90, e * 28, 1 - 0.93 * e);
     this.dim.style.opacity = String(0.46 * (1 - p));
-    this.more.style.opacity = '0';
     if (p < 1) return;
     this.all.hidden = true;
     this.leaves.burst(toX, toY, { count: 18, speed: 420, unit: Math.max(0.6, unit * 0.8), size: 0.62, seconds: 1.3, lift: 160 });

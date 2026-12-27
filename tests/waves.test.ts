@@ -25,7 +25,7 @@ function meadow(saved: SavedAdventure = NEW_ADVENTURE, seed = 7) {
     now: () => now, random: () => (roll = (roll * 16807) % 2147483647) / 2147483647, cleared: keep,
     tell: (message, to) => {
       if (message.t !== 'news') return;
-      if (message.feature === 'waves' && (message.news as unknown as WaveNews).t !== 'quiet') news.push({ to, m: message.news as unknown as WaveNews });
+      if (message.feature === 'waves') news.push({ to, m: message.news as unknown as WaveNews });
       const { bit, health: left } = message.news as { bit?: number; health?: number }, whose = bit ?? to?.id;
       if (message.feature === 'combat' && whose !== undefined && left !== undefined) health.set(whose, left);
       const all = (message.news as { imps?: number[][] }).imps;

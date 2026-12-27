@@ -499,7 +499,7 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
   const fight = fightOf(adventure), b = fight.boss;
   if (!b || b.act === 'beaten') return false;
   if (isTucked(b.act) || b.act === 'rise') {
-    if (b.act === 'shell' && !wakesFor(adventure, player)) { grumble(b); adventure.say(player, adventure.gear ? 'Only a Waking Coal wakes what’s in this shell. The stacked stones in the Mushroom Hollow give you one.' : 'That does nothing to this shell. A sword might wake what’s inside.'); }
+    if (b.act === 'shell' && !wakesFor(adventure, player)) { grumble(b); adventure.say(player, adventure.gear ? 'Only a Waking Coal wakes what’s in this shell.' : 'That does nothing to this shell. A sword might wake what’s inside.'); }
     else if (b.act !== 'rise' && wakesFor(adventure, player)) rise(adventure, b);
     tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: false, blocked: true, ...(far && { far }) });
     share(adventure, b);
