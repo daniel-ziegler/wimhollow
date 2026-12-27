@@ -20,7 +20,7 @@ import { IMP_KINDS, type ImpKind } from '../../rules/features/kinds';
 import { TRAIL } from '../../rules/features/boots';
 import { FIRE, LIFE, LIGHTNING } from '../../rules/features/elements';
 import { BORROW } from '../../rules/features/buckle';
-import { BALM, CHIME, LANTERN } from '../../rules/features/healing';
+import { BALM, LANTERN } from '../../rules/features/healing';
 import { PIECES, type Change } from '../../rules/patchwork';
 import { percent, seconds } from './stats';
 
@@ -53,7 +53,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   frostfang: { does: ['For fighting: it takes both hands. A smash, a cut up from each side, and a wide cut that hits nearly all around.', `Right click throws it ${HURL.far} tiles ahead. It deals ${WEAPONS.frostfang.special.damage} damage on the way out and again on the way back, every ${seconds(HURL.wait)}.`] },
   bellringer: { does: ['For groups: slow and heavy. A wide swing from each side, then you bring it down far ahead.', `The blow rings twice, ${TOLL.far} tiles around. The first ring deals ${percent(TOLL.part)} of its damage to everyone it didn’t reach and stops them for ${seconds(TOLL.stuns)}, the second deals ${percent(TOLL.echo)} to all.`] },
   ramhorn_bow: { does: ['For fighting from afar: one arrow, then two side by side, then a long draw.', 'The third arrow flies further and goes through everyone. You walk much slower while you shoot.'] },
-  cloud_staff: { does: [`For healing friends who stand together. Two chimes jump from one to the next, up to ${CHIME.most} times: friends are healed, enemies hurt.`, 'Then a small sunrise heals everyone around the friend you aim at. Its last pulse also raises their damage.'] },
+  cloud_staff: { does: ['For healing and fighting at once. Two sweeps send out waves of light, which go through everyone: friends are healed, enemies hurt.', 'Then you plant it, and three rings of light do the same all around you. The last one also raises your friends’ damage.'] },
   edelweiss_spear: { does: ['For fighting from two steps away: quick stabs, then three in rapid fire that grow and carry you forward. The first leaps at an enemy far away.', `Its tip hurts most: whoever a stab only just reaches takes ${percent(WEAPONS.edelweiss_spear.tip.harder - 1)} more damage.`] },
   storm_staff: { does: ['For fighting: it takes both hands. A swing with each end, a twirl over your head, and a turn. The last two hit all around. Lightning leaps from them.', `Right click sends a bolt out of its back end for ${STORM.quick} damage. Hold it for up to ${seconds(STORM.full)} and it does up to ${STORM.damage[1]}, and jumps on to up to ${STORM.jumps} more enemies.`] },
   // Off-hand

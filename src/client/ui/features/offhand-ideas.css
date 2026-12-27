@@ -17,3 +17,6 @@
 @media (max-width: 740px) { #side .offhand-try { right: auto; left: .8rem; top: 16.5rem; max-height: calc(100dvh - 26rem); } }
 @media (max-height: 500px) { #side .offhand-try { right: auto; left: 8.8rem; top: .5rem; max-height: calc(100dvh - 6.5rem); width: 21rem; } }
 .offhand-try .picks em { flex-basis: 100%; font-style: normal; font-size: 0.85em; opacity: 0.8; }
+#side .offhand-try .ways { flex-wrap: nowrap; }
+#side .offhand-try .ways button { flex: 1 1 auto; min-height: 2rem; padding: .3rem .4rem; font-size: .78rem; white-space: nowrap; }
+.offhand-try p.turn { font-size: .78rem; }

@@ -172,7 +172,7 @@ class Trail {
     let along = 0, px = 0, py = 0, pz = 0, from = 0;
     for (let i = 0; i <= STEPS; i++) {
       // The way is always cut into the same parts, so that nothing in it slides while it grows.
-      const held = cutting(this.weapon, this.move, cut.from + (last - 0.01 - cut.from) * i / STEPS, this.from, this.fromBlade), pose = poseOf(held.stance, held.blade, this.where.turn);
+      const held = cutting(this.weapon, this.move, cut.from + (last - 0.01 - cut.from) * i / STEPS, this.from, this.fromBlade), pose = poseOf(held.stance, held.blade, this.where.turn, 0, held.hop);
       [-OUT, IN].forEach((y, k) => { onBlade(this.where, pose, BLADE + 0.03 - y / GROWN, this.spot); const qx = x + (this.spot.x - x) * GROWN, qy = Math.max(0.03, this.spot.y), qz = z + (this.spot.z - z) * GROWN; this.at.setXYZ(i * 2 + k, qx, qy, qz); });
       onBlade(this.where, pose, BLADE + 0.03, this.spot); const qx = x + (this.spot.x - x) * GROWN, qy = this.spot.y, qz = z + (this.spot.z - z) * GROWN;
       if (i) along += Math.hypot(qx - px, qy - py, qz - pz); px = qx; py = qy; pz = qz;
