@@ -441,7 +441,7 @@ export class PeopleView {
   }
   /** Steps while walking. ahead and side: which way they go, seen from the way they look: 1, 0 is straight ahead and -1, 0 backwards. Standing still, they breathe and look around. Arms are put up for a fight. */
   private pose({ up, parts, stride, sway, duck, held: thing, carried, shield }: Figure, time: number, held: Pose | null, drawn: number, ahead: number, side: number, guard: Person['shield']) {
-    const { lean = 0, twist = 0, drop = 0, bend: folds = 0, hop = 0, stride: stance = 0, arms = [REST, REST], more } = held ?? {}, set = stance * 4.5 * (1 - sway);
+    const { lean = 0, twist = 0, drop = 0, bend: folds = 0, hop = 0, stride: stance = 0, arms = [REST, REST], more, flies = 0 } = held ?? {}, set = stance * 4.5 * (1 - sway);
     const swing = Math.sin(stride) * sway, lift = Math.cos(stride) * sway;
     // Sideways the feet close and open instead of passing each other, and they point a little that way.
     parts.left.position.set(-3.2 + swing * side * 2, Math.max(0, -lift) * 2.6 + hop, swing * ahead * 4.4 + set);
@@ -460,6 +460,8 @@ export class PeopleView {
       arm.scale.set(1 + far * 0.2, 1 + far * 0.4, 1 + far * 0.2);
     });
     if (more) this.more(up, parts, more, sway, folds);
+    // Stretched out in the air, the feet are at the end of the robe, wherever the body is.
+    if (flies > 0) for (const [foot, x] of [[parts.left, -2.6], [parts.right, 2.6]] as const) { foot.position.lerp(away.set(x, up.position.y - Math.cos(lean), up.position.z - 1.5 * Math.sin(lean)), flies); foot.rotation.x += (lean - foot.rotation.x) * flies; foot.rotation.y *= 1 - flies; }
     if (carried && held?.both) this.withBoth(up, parts, carried.joint, held.both, folds);
     if (shield && guard) {
       // Raised, the forearm lies across the chest, whichever way the body has turned. A blow pushes it back toward them.

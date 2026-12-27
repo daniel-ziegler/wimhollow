@@ -137,6 +137,8 @@ export class Tip {
     if (this.card.hidden || !on) return;
     const text = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
     this.card.innerHTML = item!.startsWith('word-') ? text : withWords(text, this.tapped);
+    // What only holds for this one, such as how many of a patch are free.
+    if (on.dataset.note) this.card.querySelector('.tip-text')?.insertAdjacentHTML('beforeend', `<p class="only">${on.dataset.note}</p>`);
     // Not in a short look that a key brought up, where a blow could land on it.
     const deed = this.timer && !coarse() && !this.pointed() ? null : this.deedOf(on);
     if (deed) this.card.insertAdjacentHTML('beforeend', `<button type="button" class="tip-do" tabindex="-1">${deed.text}<kbd>${deed.key}</kbd></button>`);

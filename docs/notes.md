@@ -30,7 +30,9 @@ A page with a list of new things of its own calls `askAbout({ id, says })` when 
 
 ## New versions load by themselves
 
-On a page that uses `describeSetup`, a line at the top says when a newer version is online and what is new in it: the comments it answers, new entries of `FRESH` (`client/fresh.ts`), or else the title of the newest pull request. **Load it** opens the same setup and spot in it. It also loads by itself after ten seconds in which nobody pressed or moved anything, swung or was hit, with no box or bag open, and at most every two minutes. A check box switches that off (`client/ui/newer.ts`). Whatever `link` in the setup leaves out is lost each time.
+On a page that uses `describeSetup`, a line at the top says when a newer version is online and what is new in it: the comments it answers, new entries of `FRESH` (`client/fresh.ts`), or else the title of the newest pull request. **Load it** opens the same setup and spot in it. It also loads by itself after ten seconds in which nobody pressed or moved anything, swung or was hit, with no box or bag open, and at most every two minutes. A check box switches that off (`client/ui/newer.ts`). After each load the line says what came. In a tab in the background it loads at once.
+
+On `?test=feel` the same place offers the entries of `FRESH` that this browser hasn't tried, hidden or answered. **Try it** calls `tryFresh`, and then it asks how that one feels. Whatever `link` in the setup leaves out is lost each time.
 
 ## Something to try
 
