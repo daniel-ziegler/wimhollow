@@ -17,7 +17,7 @@ import { RecipeCard, sign, spray } from '../recipe-card';
 import { isArriving } from '../../arriving';
 import { chestPage, chestWindow, shelvesOf } from './chest-window';
 import { offAtOnce, QUICK, wearsAtOnce } from '../quick-gear';
-import { gearSlots, slotFor, toolSlots } from './gear';
+import { backIn, gearSlots, slotFor, toolSlots } from './gear';
 import { fightOf } from '../../fight';
 import { hasPlaceFor, needsPlanter } from '../../placing';
 import { wand } from '../../building';
@@ -172,7 +172,11 @@ export const bag: StartScreen = app => {
   showKinds(game.gear);
   statsFor(() => game);
   const tip = game.gear ? new Tip(hud) : null;
-  if (tip) tip.deedOf = ({ dataset: { slot, tool, wear } }) => (wear ? heldIn(game.worn, wear as WearSlot) && { text: 'Take off', key: 'Right click', run: () => takeOff(wear) } : tool === 'wand' && count('builders_wand') ? { text: 'Start building', key: 'B', run: build }
+  const wornDeed = (slot: WearSlot) => {
+    const back = backIn(game, slot);
+    return heldIn(game.worn, slot) ? { text: 'Take off', key: 'Right click', run: () => { takeOff(slot); } } : back && { text: `Put the ${ITEMS[back].name} back on`, key: 'Right click', run: () => putBack(slot) };
+  };
+  if (tip) tip.deedOf = ({ dataset: { slot, tool, wear } }) => (wear ? wornDeed(wear as WearSlot) : tool === 'wand' && count('builders_wand') ? { text: 'Start building', key: 'B', run: build }
     : slot && hotbar.childElementCount ? { text: Number(slot) === FRESH ? 'Put in your bag' : 'Remove from hotbar', key: 'Z', run: () => remove(Number(slot)) } : null);
   onExplain(() => { if (open && shown) draw(); });
   /** Shows for a moment what you just took in hand. */
@@ -276,7 +280,7 @@ export const bag: StartScreen = app => {
       <section class="with-gear whole-names"><header><h2>${name ?? 'Everything'}</h2><small class="spaces ${used >= room ? 'full' : ''}" title="What is in your bar takes no space here">${used} of ${room} spaces full</small>
         <label class="search">${LENS}<input type="search" name="item-filter" data-at="search" value="${plain(search)}" placeholder="Search" aria-label="Search your items" ${NO_FILL} spellcheck="false" maxlength="30"></label>
         <div class="sorts" role="group" aria-label="Sort by">${Object.entries(SORTS).map(([id, name]) => `<button type="button" data-at="sort-${id}" data-sort="${id}" aria-pressed="${id === sort}">${name}</button>`).join('')}</div></header>
-        ${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${(group !== null && rest === 0) || (!whole && !stacks.length) ? none : ''}${stacks.map(([item, n, nth, at, last], i) => {
+        ${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear, false, slot => backIn(game, slot))}<div class="pockets">${(group !== null && rest === 0) || (!whole && !stacks.length) ? none : ''}${stacks.map(([item, n, nth, at, last], i) => {
         const news = item === made ? 'Just made' : unseen.has(item) ? 'New' : '';
         return `${i === rest ? '<h3>Everything else</h3>' : ''}<button type="button" class="pocket ${wanted(item) ? '' : 'other'} ${picked?.item === item && !picked.chest && (picked.nth ?? picked.stack?.slot) === (picked.nth === undefined ? at : nth) ? 'picked' : ''} ${home?.item === item && last ? 'home' : ''}" data-at="item-${item}${nth || ''}" data-item="${item}" data-nth="${nth}" data-tip="${item}">${picture(item)}${many(item, n)}<span>${ITEMS[item].name}</span>${at !== null ? `<kbd>${at + 1}</kbd>` : ''}${news && !nth ? `<em>${news}</em>` : ''}${(slotFor(item) && game.worn[slotFor(item)!] === item) || (toolOf(item) && bestTool(game.bag, toolOf(item)!) === item) ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
       }).join('')}${whole ? empty(used, room) : ''}</div></section>`;
@@ -348,7 +352,7 @@ export const bag: StartScreen = app => {
     const windows = windowed(), covered = open && !windows;
     hud.classList.toggle('with-windows', open && windows);
     put(hotbar, covered ? '' : slots() + freshSlot());
-    put(worn, covered ? '' : (game.gear ? toolSlots(game.bag, !open && hand === WAND, calls === WAND ? '<span class="call" style="--at: 14%"><kbd>B</kbd>Build with your wand!</span>' : '') : '') + gearSlots(game.worn, open ? picked?.item ?? null : null, open ? undefined : 'Press to open the bag', game.gear, game.gear));
+    put(worn, covered ? '' : (game.gear ? toolSlots(game.bag, !open && hand === WAND, calls === WAND ? '<span class="call" style="--at: 14%"><kbd>B</kbd>Build with your wand!</span>' : '') : '') + gearSlots(game.worn, open ? picked?.item ?? null : null, open ? undefined : 'Press to open the bag', game.gear, game.gear, slot => backIn(game, slot)));
     const isNew = fresh().length;
     satchel.classList.toggle('has-new', isNew > 0);
     satchel.setAttribute('aria-label', isNew ? `Open the bag. New recipes: ${isNew}` : 'Open the bag');
@@ -455,12 +459,15 @@ export const bag: StartScreen = app => {
   let leaving: { item: ItemId; from: DOMRect | undefined; until: number } | null = null;
   const comesOff = (item: ItemId, slot: string) => { leaving = { item, from: slotBox(slot), until: performance.now() + 1500 }; };
   /** Empties a slot of what you wear. A weapon for both hands goes off from the off-hand's slot too, which it fills. */
-  function takeOff(slot: string) {
+  function takeOff(slot: string): boolean {
     const item = heldIn(game.worn, slot as WearSlot), from = item && slotFor(item);
-    if (!from) return;
+    if (!from) return false;
     comesOff(item, from);
     if (!offAtOnce(app, from)) app.ask('gear', { off: from });
+    return true;
   }
+  /** Puts back on what was in an empty slot last. */
+  function putBack(slot: WearSlot) { const item = backIn(game, slot); if (item) wear(item, slotFor(item)!); }
   /** Puts an item on, if it belongs in that slot. */
   function wear(item: ItemId, slot: string) {
     if (slotFor(item) !== slot || wearsAtOnce(app, item)) return;
@@ -622,7 +629,7 @@ export const bag: StartScreen = app => {
     e.preventDefault();
     if (touch || drag || beside.contains(e.target as Node)) return;
     const { item, slot, wear: off, nth, stored } = (e.target as Element).closest<HTMLElement>('[data-item], [data-slot], [data-wear], [data-stored]')?.dataset ?? {};
-    if (off) { picked = null; takeOff(off); draw(); return; }
+    if (off) { picked = null; if (!takeOff(off)) putBack(off as WearSlot); draw(); return; }
     // Beside an open chest it moves a part of a stack to the other side.
     if (chest()) {
       const from = slot ? Number(slot) : null, it = stored ?? item ?? inSlot(from), stack = !isItemId(it) || stored ? undefined : from === null ? stacksOf(it)[Number(nth) || 0] : stackIn(from), all = !isItemId(it) ? 0 : stored ? shelf(it, Number(nth) || 0) : stack?.count ?? 0;
