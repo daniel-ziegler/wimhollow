@@ -53,7 +53,7 @@ const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.
 function deal(adventure: Adventure, player: Player, who: Enemy, damage: number, piece: SlotBuild) {
   if (!alive(adventure, who)) return;
   harm(adventure, player, who, tenth(damage), piece);
-  if (piece.element && (piece.element === 'life' || alive(adventure, who))) add(adventure, player, piece.element, [who], damage);
+  if (piece.element && (piece.element === 'life' || alive(adventure, who))) add(adventure, player, piece.element, [who], damage, piece.efficacy);
 }
 
 /** 0 for a boss, and -1 for what else can be hit, such as a boss's lamb. */
@@ -127,9 +127,10 @@ const fling: Ability = {
   },
 };
 STRUCK.push((adventure, { player, who, damage }) => {
-  if (buildOf(adventure, player).slots.offhand?.item !== 'silver_knives') return;
+  const { offhand } = buildOf(adventure, player).slots;
+  if (offhand?.item !== 'silver_knives') return;
   const stuck = stateOf(adventure).out.filter(o => o.by === player && o.who === who).length;
-  if (stuck && alive(adventure, who)) harm(adventure, player, who, tenth(damage * KNIVES.each * stuck));
+  if (stuck && alive(adventure, who)) harm(adventure, player, who, tenth(damage * KNIVES.each * offhand.efficacy * stuck));
 });
 
 Object.assign(ABILITIES, { silver_knives: fling });

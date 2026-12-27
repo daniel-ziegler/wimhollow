@@ -79,20 +79,20 @@ export function heal(adventure: Adventure, healer: Player, to: Player, much: num
 /** Nobody makes themselves glow. */
 export function glow(adventure: Adventure, healer: Player, to: Player) {
   if (healer === to || isDown(adventure, to)) return;
-  giveGlow(adventure, to);
-  tell(adventure, { glow: to.id, ms: GLOW.lasts });
+  giveGlow(adventure, to, GLOW.lasts * (buildOf(adventure, healer).slots.weapon?.efficacy ?? 1));
+  tell(adventure, { glow: to.id, ms: Math.round(glowLeft(adventure, to)) });
 }
 /** Whoever needs it most of the people this near, and the closest of those who need it equally. */
 export function neediest(adventure: Adventure, at: { x: number; z: number }, reach: number, without: readonly Player[]): Player | undefined {
   const share = (p: Player) => { const { health, most } = healthOf(adventure, p); return health / most; };
   return [...adventure.players.values()].filter(p => !without.includes(p) && !isDown(adventure, p) && gap(p, at) <= reach).sort((a, b) => share(a) - share(b) || gap(a, at) - gap(b, at))[0];
 }
-/** The Balm Leaf: whoever uses the piece it is attached to, and friends around `at`. */
-export function balm(adventure: Adventure, player: Player, at: { x: number; z: number } = player) {
+/** The Balm Leaf: whoever uses the piece it is attached to, and friends around `at`. much: with its Efficacy. */
+export function balm(adventure: Adventure, player: Player, at: { x: number; z: number } = player, much = 1) {
   const to = [...adventure.players.values()].filter(p => (p === player || gap(p, at) <= BALM.reach) && !isDown(adventure, p));
   if (!to.length) return;
   tell(adventure, { balm: player.id, to: to.map(p => p.id) });
-  for (const p of to) heal(adventure, player, p, BALM.heals, 'balm', null);
+  for (const p of to) heal(adventure, player, p, BALM.heals * much, 'balm', null);
 }
 /** On a main hand it waits, because that hits all the time. */
 export function balmOnHit(adventure: Adventure, player: Player, at?: { x: number; z: number }) {
