@@ -87,7 +87,7 @@ const spirit = new THREE.ShaderMaterial({
 /** How far up an item it is held, in tiles, and how long a sword is from there. */
 const GRIP = 0.16; export const BLADE = 1.1;
 /** For those that are longer or shorter. Beside the arm, that is what a swing's marks grow from. */
-export const tipOf = (weapon: string) => (weapon === 'storm_staff' ? 1 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : kinOf(weapon) === 'thorn_sword' ? 1 : BLADE);
+export const tipOf = (weapon: string) => (weapon === 'storm_staff' ? 1 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'cloud_staff' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : BLADE);
 /** A sword for both hands is held higher up its long grip, and the other hand is this far below. */
 const HIGHER = 0.2, LOWER = 0.23;
 /** The Silver Storm Staff is held around its middle. */

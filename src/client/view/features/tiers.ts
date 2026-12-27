@@ -1,4 +1,4 @@
-// What the second tier of weapons does on top of its blows: the Silver Sword's feathers of light, the two rings of the Silver Hammer, the Silver Greatsword on its way and back, the waves of light from the Silver Staff, the lightning of the Silver Storm Staff, the light on the Silver Spear while it is charged, and the streak of a stab. See rules/features/tiers.ts.
+// What the second tier of weapons does on top of its blows: the Silver Sword's feathers of light, the two rings of the Silver Hammer, the Silver Greatsword on its way and back, the waves of light from the Silver Wand, the lightning of the Silver Storm Staff, the light on the Silver Spear while it is charged, and the streak of a stab. See rules/features/tiers.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { clamp } from '../../../rules/numbers';
@@ -36,7 +36,7 @@ function feather(thin: number) {
 interface Wave { x: number; z: number; /** Null for a ring. */ dir: number | null; far: number; wide: number; soft: number; at: number; ends: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
 
 const LIGHT_FADES = 240, shapes = new Map<string, THREE.BufferGeometry>();
-/** The light of the Silver Staff: a white edge in front, green behind it that runs out on the ground, and a low curtain that stands up from the edge and fades. It goes toward +z and reaches one tile to each side. */
+/** The light of the Silver Wand: a white edge in front, green behind it that runs out on the ground, and a low curtain that stands up from the edge and fades. It goes toward +z and reaches one tile to each side. */
 function lightShape(name: Element | 'silver'): THREE.BufferGeometry {
   const had = shapes.get(name);
   if (had) return had;

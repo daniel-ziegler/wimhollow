@@ -1,4 +1,4 @@
-// The Silver Staff has life in it. A sweep sends a wave of light ahead, which goes through everyone: friends are healed, enemies are hurt.
+// The Silver Wand has life in it. A sweep sends a wave of light ahead, which goes through everyone: friends are healed, enemies are hurt.
 // Then its holder draws it far back, and sends a much larger one, which also gives the glow.
 // It is of the second tier, see tiers.ts. Its numbers are WAVES_OF_LIGHT in healing.ts.
 import type { Adventure } from '../adventure';
