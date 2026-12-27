@@ -1,4 +1,4 @@
-// The combo of the Silver Storm Staff as one single movement: the first slice runs on into a slash forward, the staff goes up from there and twirls once over the head, where first the crystal and then the back end strikes, and that twirl winds up and lets go into the last slice, where the whole body turns.
+// The combo of the Silver Staff as one single movement: the first slice runs on into a slash forward, the staff goes up from there and twirls once over the head, where first the crystal and then the back end strikes, and that twirl winds up and lets go into the last slice, where the whole body turns.
 // All of it is one curve through the keys below, so nothing can stop where one swing ends and the next begins. The first and the last slice themselves are cuts in features/combat.ts.
 import { clamp } from '../../../rules/numbers';
 import type { Blade } from '../../game';

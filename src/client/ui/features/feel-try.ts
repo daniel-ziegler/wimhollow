@@ -11,7 +11,7 @@ import { WEAPONS } from '../../../rules/features/combat';
 import { boardOfFeel, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, PATCHES, SUNS, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
 import { IMP_KIND_IDS, IMP_KINDS } from '../../../rules/features/kinds';
 import { CHOICES } from '../../../rules/features/offhands-try';
-import { itemInfo, ITEMS, takesBoth, WEAR_SLOTS, type ItemId } from '../../../rules/items';
+import { itemInfo, ITEMS, takesBoth, WEAR_SLOTS, type ItemId, type WearSlot } from '../../../rules/items';
 import { work } from '../../../rules/patchwork';
 import { percent } from '../stats';
 import { whole } from '../../../rules/numbers';
@@ -101,6 +101,8 @@ export function feelPage(app: App) {
 
   /** What was asked for last, also what doesn't fit just now: whoever tries a weapon for both hands gets the off-hand and its patches back with the next one. */
   let wish = feel;
+  /** A main hand and boots that someone took off. They stay in the wish, and off until one is picked again. */
+  const bare = new Set<WearSlot>();
   /** Puts on as much of a wish as fits. keep: the place whose patch goes last. */
   const wear = (next: Feel, keep: JointId | null = null) => {
     // Somebody who picks an off-hand wants it more than the weapon for both hands.
@@ -116,7 +118,7 @@ export function feelPage(app: App) {
     const had = lost.filter(j => feel.joints[j]);
     feel = to;
     if (about && readFeel(about.feel)?.weapon !== feel.weapon) about = null;
-    app.ask('testing', { feel });
+    app.ask('testing', { feel, bare: [...bare] });
     if (had.length) app.say(`Not with this: ${had.map(j => BETWEEN[j].toLowerCase()).join(', ')}`);
     else if (dark) app.say(`No room for the ${ITEMS[dark].name} with this.`);
     mark(); lay();
@@ -129,7 +131,7 @@ export function feelPage(app: App) {
   const tell = (f: Fresh) => { app.say(plain(f.line)); if (f.sews) app.ask('testing', { sees: true }); };
   onTryFresh(f => {
     const to = readFeel(f.feel); if (!to) return;
-    const mixed = about?.mix; about = null; wear(to); about = f;
+    const mixed = about?.mix; about = null; bare.clear(); wear(to); about = f;
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
     if (friends !== friendsFor(f)) befriend(friendsFor(f));
     meet(crowdFor(f)); tell(f); clearView();
@@ -162,22 +164,22 @@ export function feelPage(app: App) {
   const mixed = document.createElement('details'), mixing = document.createElement('summary'); mixing.textContent = 'Mix trail and ring'; mixed.append(mixing, winds[1]!.part, winds[2]!.part); mixed.open = wind.trail !== wind.ring;
   const flames = document.createElement('p'); flames.textContent = 'Your weapon has a trail of its element, so the wind only shows in slams.';
   marks.push(() => { const own = ownTrail(feel.weapon, feel.pendant ? ELEMENTS[feel.pendant] : null); flames.hidden = !own; mixed.hidden = own; });
-  gear.append(row('Ready to try', ...READY.map(r => pressed(button(r.name, () => { joint = JOINT_IDS.find(j => r.feel.joints[j]) ?? joint; wear(r.feel); }), () => textOf(r.feel) === textOf(feel)))).part);
+  gear.append(row('Ready to try', ...READY.map(r => pressed(button(r.name, () => { joint = JOINT_IDS.find(j => r.feel.joints[j]) ?? joint; bare.clear(); wear(r.feel); }), () => !bare.size && textOf(r.feel) === textOf(feel)))).part);
   const picks = <K extends 'weapon' | 'offhand' | 'pendant' | 'boots'>(key: K, title: string, all: readonly Feel[K][]) => {
     const { part, head } = row(title, ...all.map(item => {
-      const name = item ? ITEMS[item].name : 'None', b = button(item ? picture(item, false, true) : '<i>–</i>', () => wear({ ...wish, [key]: item }));
+      const name = item ? ITEMS[item].name : 'None', b = button(item ? picture(item, false, true) : '<i>–</i>', () => { bare.delete(key); wear({ ...wish, [key]: item }); });
       b.title = name; b.setAttribute('aria-label', name); b.className = 'pick';
-      return pressed(b, () => feel[key] === item);
+      return pressed(b, () => feel[key] === item && !bare.has(key));
     }));
-    marks.push(() => { const item = feel[key]; head.textContent = `${title}: ${item ? ITEMS[item].name : 'None'}`; });
+    marks.push(() => { const item = bare.has(key) ? null : feel[key]; head.textContent = `${title}: ${item ? ITEMS[item].name : 'None'}`; });
     gear.append(part);
   };
 
-  // The bag does the same as these buttons. A main hand and boots are always on, so a click on their slot does nothing.
+  // The bag does the same as these buttons. Whoever takes off a weapon for both hands has empty hands, without the off-hand from before.
   onQuickGear(what => {
-    if ('off' in what) { if (what.off === 'offhand' || what.off === 'pendant') wear({ ...wish, [what.off]: null }); return true; }
+    if ('off' in what) { const { off } = what; if (off === 'weapon' || off === 'boots') { bare.add(off); wear(off === 'weapon' && takesBoth(wish.weapon) ? { ...wish, offhand: null } : wish); } else wear({ ...wish, [off]: null }); return true; }
     const to = feelOf({ ...wish, [itemInfo(what.item).wear!]: what.item });
-    if (to) wear(to);
+    if (to) { bare.delete(itemInfo(what.item).wear!); wear(to); }
     return to !== null;
   });
 
@@ -211,7 +213,7 @@ export function feelPage(app: App) {
   const open = button('Open the patchwork', () => app.ask('testing', { sees: true }));
 
   picks('weapon', 'Main hand', CHOICES.weapon);
-  const how = document.createElement('p'); marks.push(() => { const text = HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
+  const how = document.createElement('p'); marks.push(() => { const text = bare.has('weapon') ? null : HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
   picks('offhand', 'Off-hand', CHOICES.offhand); picks('pendant', 'Pendant on your weapon', CHOICES.pendant); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
   const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === 1 ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${walks ? '' : '&walk=today'}${reactText() ? `&foe=${reactText()}` : ''}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
@@ -224,7 +226,7 @@ export function feelPage(app: App) {
   const mixes = mixer({
     elements: elementsOf(app.game), you: () => app.game.you, changed: remember,
     wear: e => { if ((feel.pendant ? ELEMENTS[feel.pendant] ?? null : null) !== e) wear({ ...wish, pendant: pendantOf(e) }); },
-    surprise: () => { wear({ ...wish, weapon: any(CHOICES.weapon) }); meet({ ...crowd, kinds: Array(3).fill(any(IMP_KIND_IDS)), still: true, boss: false }); },
+    surprise: () => { bare.delete('weapon'); wear({ ...wish, weapon: any(CHOICES.weapon) }); meet({ ...crowd, kinds: Array(3).fill(any(IMP_KIND_IDS)), still: true, boss: false }); },
   });
   marks.push(() => mixes.wears(feel.weapon, feel.pendant ? ELEMENTS[feel.pendant] ?? null : null, crowd.kinds[0] ?? null));
   marks.push(() => { knobs.wears([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...new Set(JOINT_IDS.map(j => feel.joints[j] ?? null))].filter(item => item !== null)); remember(); });
@@ -255,11 +257,11 @@ export function feelPage(app: App) {
   /** The chips of the patches, by where they lie, and when each may fire again. */
   const fired = new Map<JointId, { chip: HTMLElement; until: number }>();
   const lay = () => {
-    const { moves } = WEAPONS[feel.weapon], e = feel.pendant ? ELEMENTS[feel.pendant] ?? null : null;
+    const fists = bare.has('weapon'), { moves } = WEAPONS[fists ? 'fists' : feel.weapon], e = !fists && feel.pendant ? ELEMENTS[feel.pendant] ?? null : null;
     strip.replaceChildren(); fired.clear(); pips = []; sum = 0;
     const chipOf = (j: JointId) => {
       const patch = feel.joints[j], chip = document.createElement('span'), to = feel[JOINTS[j].to];
-      if (!patch) return null;
+      if (!patch || bare.has(JOINTS[j].from) || bare.has(JOINTS[j].to)) return null;
       chip.className = 'chip'; chip.title = `${BETWEEN[j]}: ${ITEMS[patch].name}`; chip.innerHTML = `${picture(patch, false, true)}<b>→</b>${to ? picture(to as ItemId, false, true) : ''}`;
       fired.set(j, { chip, until: 0 });
       return chip;
