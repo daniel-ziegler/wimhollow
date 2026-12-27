@@ -1,15 +1,15 @@
 // The buttons and counts of the page for trying to cut wood.
 import '../mining/mining.css';
 import './woodcutting.css';
-import { TOOLS, type Luck, type Rarity, type ToolName } from './tools';
+import { RARITIES, TIERS, TOOLS, type Luck, type Rarity, type ToolName } from './tools';
 
-export type Way = 'domino' | 'wedge' | 'saw';
+export type Way = 'rings' | 'leaves' | 'slash';
 export const WAYS: Record<Way, { name: string; says: string; quick: string }> = {
-  domino: { name: 'Domino', says: 'Hold to chop. Press again when the arrow points at another tree.', quick: 'Hit it in the gold and it falls too. More trees in a row give more wood and more luck.' },
-  wedge: { name: 'Wedges', says: 'Press to cut where the mark is. Cut again inside the band.', quick: 'The wood between two cuts splits out. The further apart, the more, but past the gold it holds.' },
-  saw: { name: 'Saw', says: 'Hold to push, let go to pull. Turn around while the dot is in the band.', quick: 'Gold is perfect. Good turns in a row make the saw faster and stronger.' },
+  rings: { name: 'Growth rings', says: 'Hold, and let go when the light is in a gold ring.', quick: 'The outer rings hit much harder, but their gold is thinner. Past the last one, the blow is wasted.' },
+  leaves: { name: 'Falling leaves', says: 'Press when a leaf is in the gold, and cut it in two.', quick: 'Blue and golden leaves fall faster. They hit harder and make this tree luckier.' },
+  slash: { name: 'Slash', says: 'Hold and swipe along the glowing line, right through the trunk.', quick: 'The closer you stay to the line, the better. You can keep holding and swipe back and forth.' },
 };
-const COUNTS = [['birch', 'Birch wood'], ['oak', 'Oak wood'], ['redwood', 'Redwood'], ['rare', 'Rare'], ['epic', 'Extremely rare']] as const;
+const COUNTS = [['birch', 'Birch wood'], ['oak', 'Oak wood'], ['redwood', 'Redwood'], ...TIERS.map(r => [r, RARITIES[r].name] as const)] as const;
 interface Calls { way(way: Way): void; tool(tool: ToolName): void; luck(luck: Luck): void; next(rarity: Rarity | null): void; sound(on: boolean): void; wake(): void }
 interface Spot { x: number; y: number }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -18,7 +18,7 @@ export class Panel {
   private readonly has = new Map<string, { count: number; value: HTMLElement; row: HTMLElement }>();
   private readonly tabs = new Map<Way, { button: HTMLButtonElement; label: HTMLElement; count: number }>();
   private readonly says = el('p', 'says'); private readonly quick = el('p', 'quick'); private readonly found = el('p', 'found'); private readonly struck = el('p', 'struck'); private readonly dim = el('div', 'dim');
-  private readonly chances = { rare: el('small'), epic: el('small') }; private readonly next: HTMLElement[]; private struckAt = 0; private told = 0;
+  private readonly chances = Object.fromEntries(TIERS.map(r => [r, el('small')])) as Record<Rarity, HTMLElement>; private readonly next: HTMLElement[]; private struckAt = 0; private told = 0;
   constructor(private readonly calls: Calls) {
     document.body.classList.add('mining');
     const root = el('div', 'wood'), top = el('div', 'ways'), foot = el('div', 'foot'), bag = el('div', 'bag'), head = el('div', 'head');
@@ -28,17 +28,17 @@ export class Panel {
       button.type = 'button'; button.id = `way-${way}`; button.append(el('span', '', WAYS[way].name), label); button.addEventListener('click', () => { this.choose(way); button.blur(); });
       this.tabs.set(way, { button, label, count: 0 }); top.append(button);
     }
-    const tool = this.choices('Axe and saw', (Object.keys(TOOLS) as ToolName[]).map(t => [t, TOOLS[t].name] as const), 'stone', t => calls.tool(t));
-    const next = this.choices('Next tree', [['chance', 'Chance'], ['rare', 'Rare'], ['epic', 'Extremely rare']] as const, 'chance', r => calls.next(r === 'chance' ? null : r));
+    const tool = this.choices('Axe', (Object.keys(TOOLS) as ToolName[]).map(t => [t, TOOLS[t].name] as const), 'stone', t => { this.quick.textContent = TOOLS[t].says; calls.tool(t); });
+    const next = this.choices('Next tree', [['chance', 'Chance'], ['rare', 'Rare'], ['superb', 'Very rare'], ['epic', 'Extremely rare']] as const, 'chance', r => calls.next(r === 'chance' ? null : r));
     const luck = this.choices('Clovers of luck', [['0', '0'], ['2', '2'], ['5', '5']] as const, '0', n => calls.luck(Number(n) as Luck));
     const sound = el('button', 'sound', 'Sound on'); sound.type = 'button'; sound.id = 'wood-sound';
     sound.addEventListener('click', () => { const on = sound.textContent !== 'Sound on'; sound.textContent = on ? 'Sound on' : 'Sound off'; calls.sound(on); sound.blur(); });
     this.next = [...next.querySelectorAll('button')];
     foot.append(tool, next, luck, sound);
-    for (const [id, name] of COUNTS) { const row = el('span', id), value = el('b', '', '0'); row.append(value, name); if (id === 'rare' || id === 'epic') row.append(this.chances[id]); row.hidden = id === 'birch' || id === 'redwood'; bag.append(row); this.has.set(id, { count: 0, value, row }); }
+    for (const [id, name] of COUNTS) { const row = el('span', id), value = el('b', '', '0'); row.append(value, name); if (id in this.chances) row.append(this.chances[id as Rarity]); row.hidden = id === 'birch' || id === 'redwood'; bag.append(row); this.has.set(id, { count: 0, value, row }); }
     this.found.setAttribute('role', 'status');
     head.append(top, this.says, this.quick); root.append(this.dim, head, bag, foot, this.struck, this.found); document.body.append(root);
-    this.choose('domino');
+    this.choose('rings');
   }
   private choices<T extends string>(name: string, all: readonly (readonly [T, string])[], first: T, call: (choice: T) => void) {
     const box = el('div', 'choice'), row = el('div'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', name);
@@ -49,7 +49,7 @@ export class Panel {
   choose(way: Way) { for (const [w, { button }] of this.tabs) button.setAttribute('aria-pressed', String(w === way)); this.says.textContent = WAYS[way].says; this.quick.textContent = WAYS[way].quick; this.calls.way(way); }
   felled(way: Way, more: string) { const t = this.tabs.get(way)!; t.count++; t.label.textContent = `${t.count} ${t.count === 1 ? 'tree' : 'trees'}, ${more}`; }
   add(id: string) { const h = this.has.get(id); if (!h) return; h.count++; h.value.textContent = String(h.count); h.row.hidden = false; h.row.classList.remove('up'); void h.row.offsetWidth; h.row.classList.add('up'); }
-  odds(odds: Record<Rarity, number>) { for (const r of ['rare', 'epic'] as const) this.chances[r].textContent = `1 in ${Math.round(1 / odds[r]).toLocaleString('en')}`; }
+  odds(odds: Record<Rarity, number>) { for (const r of TIERS) { const text = `1 in ${Math.round(1 / odds[r]).toLocaleString('en')}`; if (this.chances[r].textContent !== text) this.chances[r].textContent = text; } }
   nextAgain() { this.next.forEach((b, i) => b.setAttribute('aria-pressed', String(!i))); }
   dims(at: Spot | null) { if (at) { this.dim.style.setProperty('--x', `${at.x}px`); this.dim.style.setProperty('--y', `${at.y}px`); } this.dim.classList.toggle('shows', !!at); }
   hit(word: string, more: string, look: string, at: Spot) {

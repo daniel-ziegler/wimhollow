@@ -1,4 +1,4 @@
-// How an axe goes into a trunk: from the side, back over the shoulder and round into the wood. And how the saw goes back and forth.
+// How an axe goes into a trunk: from the side, back over the shoulder and round into the wood.
 import * as THREE from 'three';
 import type { Blade, Pose } from '../game';
 import { CARRY, onBlade } from '../view/people';
@@ -49,11 +49,3 @@ export function ready(up: number, turn: number, now: number, from: Aim | null, l
 }
 export function swinging(t: number, aim: Aim, turn: number): Pose { const fast = t * (0.35 + 0.65 * t); return poseOf(each(UP, DOWN, smooth(t)), arc(RAISED * (1 - fast), mix(1.05, aim.far, t), mix(0, aim.high, t), 1 - t), turn); }
 export const biting = (aim: Aim, t: number): Pose => poseOf(each(DOWN, [0.62, 0.2, 2.1, 0.9, 0, 0, 0.7, 0.6], out3(t)), arc(-0.03 * out3(t), aim.far, aim.high), aim.turn);
-
-/** With the saw against the trunk. at: from -1, pulled back, to 1, pushed all the way. */
-export function sawing(at: number, turn: number, up: number, /** Which side of the trunk they stand on. The bow of the saw is always in front of it. */ side: 1 | -1): Pose {
-  const t = smooth(up);
-  return poseOf(each(CALM, [-0.12 + 0.3 * at, 0.2 + 0.08 * at, 2, 0.8, 0.4, 0.5 + 0.2 * at, 0.7, 0.5], t), blend(CARRY, { yaw: 0, elev: -0.1, wrist: 0, roll: side < 0 ? Math.PI : 0, far: 1.05 + 0.32 * at }, t), turn);
-}
-/** along: where the middle of the saw is from the hand. */
-export const SAW = { along: 0.68 };

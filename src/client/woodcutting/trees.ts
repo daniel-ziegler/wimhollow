@@ -42,7 +42,7 @@ function gash(look: Look, dark: boolean) {
 }
 /** Everything one kind of tree is drawn with. Many trees share it. */
 export class Kind {
-  readonly foot: Batch; readonly trunk: Batch; readonly stumpEnd: Batch; readonly trunkEnd: Batch; readonly heart: Batch; readonly gash: Batch; readonly slit: Batch; readonly wedge: Batch;
+  readonly foot: Batch; readonly trunk: Batch; readonly stumpEnd: Batch; readonly trunkEnd: Batch; readonly heart: Batch; readonly gash: Batch; readonly slit: Batch;
   readonly leaves: THREE.InstancedMesh;
   readonly r: number;
   constructor(readonly wood: Wood, most: number) {
@@ -53,10 +53,9 @@ export class Kind {
     this.stumpEnd = new Batch(join(ends(look, 1))); this.trunkEnd = new Batch(join(ends(look, -1)));
     this.heart = new Batch(join(look.blobs.map(([x, y, z, k]) => bare(part(new THREE.IcosahedronGeometry(k * 0.86, 2).translate(x, y, z), look.leaves[5]!)))));
     this.gash = new Batch(gash(look, false)); this.slit = new Batch(gash(look, true));
-    this.wedge = new Batch(join([part(put(new THREE.CylinderGeometry(0.02, r * 0.75, 1, 3), [0, 0, 0], [0, 0, Math.PI / 2], [1, 0.42, 1]), look.wood)]));
     const b = new Builder(), sun = INK_VALUES.uToSun.value, away = TO_CAMERA.clone().negate();
     crown(b, look.blobs, false, 62, look.size, seeded(41 + wood.length), sun, away, undefined, look.leaves, look.leaves[5]);
     this.leaves = new THREE.InstancedMesh(b.build(), new THREE.MeshBasicMaterial(), most); this.leaves.frustumCulled = false; this.leaves.count = 0;
   }
-  get batches() { return [this.foot, this.trunk, this.stumpEnd, this.trunkEnd, this.heart, this.gash, this.slit, this.wedge]; }
+  get batches() { return [this.foot, this.trunk, this.stumpEnd, this.trunkEnd, this.heart, this.gash, this.slit]; }
 }
