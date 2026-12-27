@@ -5,6 +5,7 @@ import { USE_REACH, USE_SLACK } from './config';
 import { FEATURES, type Feature, type FeatureName } from './features';
 import { settled, slotsOf } from './features/bag';
 import { leave } from './features/storage';
+import type { GoneId } from './gone-items';
 import { holds, listItems, roomFor, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
@@ -18,6 +19,8 @@ export type Note = string | number | boolean | null | Note[] | { [key: string]: 
 export interface SavedAdventure {
   things: Thing[]; nextThing: number;
   bags: [player: string, item: ItemId, count: number][];
+  /** What people have that is no longer in the game, see gone-items.ts. */
+  gone?: [player: string, item: GoneId, count: number][];
   recipes: RecipeId[];
   notes: [key: string, value: Note][];
 }
@@ -61,6 +64,7 @@ const STARTS_AGAIN_AFTER = 10 * 60_000;
 
 export class Adventure {
   private readonly bags = new Map<string, Items>();
+  private readonly gone = new Map<string, Partial<Record<GoneId, number>>>();
   private readonly recipes: Set<RecipeId>;
   private readonly notes: Map<string, Note>;
   private readonly features: readonly Feature[];
@@ -75,6 +79,7 @@ export class Adventure {
   constructor(private readonly world: World, saved: SavedAdventure, private readonly host: Host, readonly testing: boolean, readonly gear = false) {
     for (const thing of saved.things) this.land.putThing(thing);
     for (const [player, item, count] of saved.bags) this.bags.set(player, { ...this.bags.get(player), [item]: count });
+    for (const [player, item, count] of saved.gone ?? []) this.gone.set(player, { ...this.gone.get(player), [item]: count });
     this.recipes = new Set(saved.recipes);
     this.notes = new Map(saved.notes);
     this.nextThing = saved.nextThing;
@@ -101,6 +106,8 @@ export class Adventure {
   key(player: Player) { return nameKey(player.name); }
 
   bag(player: Player): Readonly<Items> { return this.bags.get(this.key(player)) ?? {}; }
+  /** What someone has in the save that is no longer in the game. Only for given-back.ts. */
+  goneOf(player: Player): Readonly<Partial<Record<GoneId, number>>> { return this.gone.get(this.key(player)) ?? {}; }
   /** With take(), the only way that a bag changes. What doesn't fit lands on the ground beside them, so nothing is lost. */
   give(player: Player, items: Items) {
     const fits: Items = {}, rest: Items = {};

@@ -10,7 +10,7 @@ import { add } from './elements';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { CAST, heal, LIT, neediest, setLight } from './healing';
+import { CAST, heal, neediest } from './healing';
 import { wrap } from './imps';
 import { round as tidy } from '../numbers';
 
@@ -30,17 +30,11 @@ export const LENT = {
     storm_staff: { damage: 9, reach: 3.6, arc: 0.4, push: 1, stagger: 6 },
     edelweiss_spear: { damage: 9, reach: 2.8, arc: 0.4, push: 2, stagger: 7 },
     harvest_sickle: { damage: 5, reach: 2, arc: Math.PI, push: 1.6, stagger: 4 },
-    pincushion: { damage: 5, reach: 1.8, arc: Math.PI, push: 0, stagger: 4 },
-    swallowtail: { damage: 9, reach: 1.9, arc: 0.9, push: 1, stagger: 5 },
     willow_bow: { damage: 6, reach: 4, arc: 0.3, push: 1.4, stagger: 4 },
-    spool_quiver: { damage: 5, reach: 2.6, arc: 0.7, push: 0, stagger: 4 },
-    fiddlehead: { damage: 5, reach: 2.6, arc: 0.7, push: -4, stagger: 4 },
     acorn_shield: { damage: 6, reach: 1.8, arc: 1.2, push: 8, stagger: 6, daze: 500 },
   } as { readonly [I in ItemId]?: Hit },
   /** For the person and for the friend within `near` who needs it most. */
   heals: { bloom_staff: 4, cloud_staff: 5, harvest_sickle: 2 } as { readonly [I in ItemId]?: number }, near: 7,
-  /** What a small light heals, and how far ahead it is set. */
-  light: 4, ahead: 1,
   /** The leap: how far, how far away the enemy can be, and how much room it leaves. */
   leap: 2, sees: 5, room: 0.7,
 } as const;
@@ -65,13 +59,6 @@ function leap(adventure: Adventure, player: Player) {
 
 function lend(adventure: Adventure, player: Player, piece: SlotBuild, to: WearSlot, at: { x: number; z: number }, dir: number) {
   const { item, element, stronger, bigger, twice } = piece, power = stronger * (twice ? 1.5 : 1);
-  if (piece.item === 'glow_lantern') {
-    // On the way to it nothing is in between, so that a light never lies in a wall.
-    const body = { x: at.x, z: at.z, facing: 0 };
-    if (at === player) for (let i = 0; i < 10; i++) adventure.land.walk(body, { dx: Math.sin(dir) * LENT.ahead / 10 / (WALK_SPEED * STEP_MS / 1000), dz: Math.cos(dir) * LENT.ahead / 10 / (WALK_SPEED * STEP_MS / 1000) });
-    setLight(adventure, player, body, LENT.light * power, piece);
-    return;
-  }
   if (piece === buildOf(adventure, player).slots.boots) {
     if (to === 'weapon') leap(adventure, player);
     else { player.charge = player.boots?.charges ?? player.charge; adventure.news('dash', { ready: true }, player); }
@@ -114,6 +101,5 @@ export function borrow(adventure: Adventure, player: Player, slot: WearSlot, at:
 SWUNG.push((adventure, { player, dir, move }) => { if (move === WEAPONS[weaponOf(wornBy(adventure, player))].moves.length - 1) borrow(adventure, player, 'weapon', player, dir); });
 CAST.push((adventure, player, dir) => { borrow(adventure, player, 'weapon', player, dir); });
 BLOCKED.push((adventure, player, _foe, dir) => { borrow(adventure, player, 'offhand', player, dir + Math.PI); });
-LIT.push((adventure, player, at, dir) => { borrow(adventure, player, 'offhand', at, dir); });
 
 export const buckle: Feature = { gear: true };

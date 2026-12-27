@@ -6,12 +6,10 @@ import { GUARD } from '../rules/features/shield';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from '../rules/features/kinds';
 import type { BossKind } from '../rules/features/bosses';
-import { QUIVER } from '../rules/features/bow';
 import { PLAYER_RADIUS, PULL } from '../rules/config';
 import type { ItemId } from '../rules/items';
 import { roam } from '../rules/features/kinds/roomy';
 import { elementsOf } from './elements';
-import { bowOf } from './bow';
 import { dashOf } from './dash';
 import type { Game } from './game';
 
@@ -67,7 +65,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   /** Whether this world has gear, where some kinds are stronger. */ gear?: boolean;
 }
 /** Someone's punch. `at` is when it began, by this browser's clock. */
-export interface Swing { weapon: WeaponName; dir: number; move: number; at: number; checked: boolean; /** 1.2 is 20% quicker than the weapon usually is. */ quick: number; /** The server has heard where the arrow goes. */ aimed?: boolean; /** Which way it went as it began, as the server knows it. */ told?: number; /** How many arrows are on the string of a bow, if it is more than usual. */ many?: number }
+export interface Swing { weapon: WeaponName; dir: number; move: number; at: number; checked: boolean; /** 1.2 is 20% quicker than the weapon usually is. */ quick: number; /** The server has heard where the arrow goes. */ aimed?: boolean; /** Which way it went as it began, as the server knows it. */ told?: number; }
 /** What things that stand around are made of. */
 export type Matter = 'wood' | 'leaves' | 'stone' | 'mushroom';
 /** Things that happen in a moment. The drawing and the sounds go through these each frame. */
@@ -79,7 +77,7 @@ export type Happening =
   /** What the second tier does on top: feathers leave, a bell rings and echoes, a sword is thrown and caught again, a wave or a ring of light leaves a staff, the tip of a spear hits here, and lightning leaves a staff, leaps from it or gathers in it. See view/features/tiers.ts. */
   | { t: 'feathers' | 'toll' | 'echo' | 'hurl' | 'caught' | 'wave' | 'tip' | 'bolt' | 'blast' | 'leap' | 'charged'; by: number; x: number; z: number; dir: number; n: number }
   /** What arrows do, see view/features/bow.ts. n: how many, or which one in a row. */
-  | { t: 'bow'; does: 'quick' | 'fan' | 'twin' | 'ray' | 'volley' | 'stick' | 'pierce' | 'stitch' | 'call' | 'catch' | 'nocked'; by: number; x: number; z: number; dir: number; n: number }
+  | { t: 'bow'; does: 'quick' | 'fan' | 'twin' | 'ray' | 'stick' | 'pierce'; by: number; x: number; z: number; dir: number; n: number }
   | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName; /** With something thrown. */ far?: boolean }
   /** A blow on the boss: one that went in, and one that its armor stopped. A shield that stops half a blow sounds the same, and `block` is one that stops all of it. */
   | { t: 'thud' | 'clink' | 'block'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean; /** The hard side of a small enemy, whose drawing shows no sparks of its own. */ sparks?: boolean }
@@ -234,7 +232,7 @@ export class Fight {
       if (m.swing === you) return;
       const who = num(m.swing), weapon = weaponIn(m), dir = num(m.dir), move = num(m.move);
       this.charging.delete(who);
-      this.looks.set(who, dir); this.swings.set(who, { weapon, dir, move, at: now, checked: true, quick: num(m.quick) || 1, many: kinOf(weapon) === 'willow_bow' ? bowOf(this.game).nocked.get(who)?.count ?? 0 : 0 });
+      this.looks.set(who, dir); this.swings.set(who, { weapon, dir, move, at: now, checked: true, quick: num(m.quick) || 1 });
       this.news_.push({ t: 'swing', who, move, weapon });
     }
     else if ('aimed' in m) {
@@ -442,7 +440,7 @@ export class Fight {
   get pace() { return this.charging.has(this.game.you) ? CHARGING : this.busy(this.game.you, this.now) ? kinOf(this.weapon) === 'willow_bow' ? this.bowPace : (WEAPONS[this.weapon] as Weapon).walks ?? SLOW : this.isUp(this.game.you) ? GUARD.pace : 1; }
 
   /** A bow holds you back while you draw it, most of all for the big shot, and lets you go a little once the arrow is off. */
-  private get bowPace() { const s = this.swings.get(this.game.you)!, draws = (this.now - s.at) * s.quick < (s.many ? QUIVER.volley.contact : moveIn(s.weapon, s.move).contact); return draws ? (s.move === 2 && !s.many ? 0.15 : 0.3) : 0.45; }
+  private get bowPace() { const s = this.swings.get(this.game.you)!, draws = (this.now - s.at) * s.quick < moveIn(s.weapon, s.move).contact; return draws ? (s.move === 2 ? 0.15 : 0.3) : 0.45; }
 
   /** Your blow meets a tree, which holds it for a moment. An enemy that it hit too has done so already. */
   halt(ms: number) { this.stop ??= { left: ms, imps: [] }; }
@@ -462,7 +460,7 @@ export class Fight {
     const { you } = this.game, { weapon } = this, last = this.swings.get(you);
     if (this.isDown || dashOf(this.game).active || !(WEAPONS[weapon] as Weapon).special || last && last.move >= WEAPONS[weapon].moves.length && this.busy(you, now)) return false;
     this.game.stopPull(); this.looks.set(you, dir);
-    this.swings.set(you, { weapon, dir, move: WEAPONS[weapon].moves.length, at: now, checked: false, quick: this.built.get(you)?.quick ?? 1, many: 0 });
+    this.swings.set(you, { weapon, dir, move: WEAPONS[weapon].moves.length, at: now, checked: false, quick: this.built.get(you)?.quick ?? 1 });
     this.news_.push({ t: 'swing', who: you, move: WEAPONS[weapon].moves.length, weapon });
     return true;
   }
@@ -483,7 +481,7 @@ export class Fight {
   /** While you draw a bow for long, it goes along with where you aim, or the arrow would fly to where they were when you began. Returns what to send once, just before the arrow leaves. */
   follow(now: number, at: { x: number; z: number } | null): { aim: number } | null {
     const swing = this.swings.get(this.game.you), { position } = this.game;
-    if (!swing || swing.many || swing.aimed || kinOf(swing.weapon) !== 'willow_bow') return null;
+    if (!swing || swing.aimed || kinOf(swing.weapon) !== 'willow_bow') return null;
     const { contact } = this.moveOf(swing), ms = now - swing.at;
     if (contact < LONG_DRAW || ms >= contact) return null;
     const mark = this.shotAt(at) ?? at;
@@ -559,7 +557,7 @@ export class Fight {
     const quick = (this.built.get(you)?.quick ?? 1) * (this.isUp(you) ? GUARD.swings : 1);
     this.again = now + Math.max(own.moves[move]!.time, own.pause ?? 0) / quick;
     this.looks.set(you, dir);
-    this.swings.set(you, { weapon: this.weapon, dir, told: dir, move, at: now, checked: false, quick, many: bow ? bowOf(this.game).nocked.get(you)?.count ?? 0 : 0 });
+    this.swings.set(you, { weapon: this.weapon, dir, told: dir, move, at: now, checked: false, quick });
     this.news_.push({ t: 'swing', who: you, move, weapon: this.weapon });
     // It pulls you to the enemy you aim at, but never into it. With nobody there you stay where you are, and it doesn't hold back anyone walking away.
     const { pull, contact, steps } = own.moves[move]!;
