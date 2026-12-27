@@ -24,10 +24,8 @@ const HIGHEST = 30; // where the giant trunks end, above any picture
 const topOf = (top: number) => (top > 15 ? HIGHEST : top), isTrunk = (s: Scenery) => GRANDS[s.look!]!.key.startsWith('trunk'), isRuin = (s: Scenery) => { const { key } = GRANDS[s.look!]!; return key.includes('ruin') || isDeck(key); };
 /** Which way a bridge is painted. */
 const turnOf = (key: string) => (key.endsWith('1') ? 0 : 1);
-/** Points of your body on the screen, in tiles from your feet. */
-const BODY = [0.15, 0.45, 0.75].flatMap(y => [-0.18, 0, 0.18].map(x => [x, y] as const));
-/** How many tiles before something hides you it begins to open. */
-const SOON_OPEN = 1.3;
+/** Points of your body on the screen, in tiles from your feet, and how many of them are covered when it begins to open and when it is all open. A mere sliver doesn't count, because the hole would show beside someone in full view. */
+const BODY = [0.1, 0.28, 0.46, 0.64, 0.82, 1].flatMap(y => [-0.22, -0.11, 0, 0.11, 0.22].map(x => [x, y] as const)), BEGINS = 4, ALL_OPEN = 18;
 const COARSE = 8; // points of a sheet for each one of its outline
 /** Everything here that grows leans away from whoever bumps into it, by default: how far its top goes, in tiles. Only what is as heavy as a house or made of stone stands still. */
 const BUMPED = 0.26;
@@ -82,10 +80,8 @@ export class AreaThings {
   private readonly card = new THREE.PlaneGeometry(1, 1);
   /** What someone bumped into, until it stands still again, and what is drawn now, with the numbers of its cards. */
   private readonly swings = new Map<Scenery, Swing>();
-  /** How far those are open that hide you or are about to, from 0 to 1. */
+  /** How far those are open that hide you, from 0 to 1. */
   private readonly open = new Map<Scenery, number>();
-  /** Steps you could take from where you stand, the shortest first: how far, where that is on the screen, and how much further from the camera. */
-  private readonly steps: (readonly [far: number, x: number, y: number, back: number])[];
   private drawn: { s: Scenery; mesh: NonNullable<Sheet['mesh']>; first: number; cards: number }[] = [];
   private readonly there = new Set<Scenery>();
   private drawnAt = { x: 1e9, z: 1e9, wide: 0, tall: 0 };
@@ -98,11 +94,6 @@ export class AreaThings {
     for (const s of scenery) if (s.kind === 'grand') { const { area } = GRANDS[s.look!]!, list = byArea.get(area); if (list) list.push(s); else byArea.set(area, [s]); }
     this.sheets = [...byArea].map(([area, all]) => ({ area, all, mesh: null, asked: false, outline: null, box: [Math.min(...all.map(s => s.x)), Math.max(...all.map(s => s.x)), Math.min(...all.map(s => s.z)), Math.max(...all.map(s => s.z))] }));
     this.shared = { uRight: { value: axes.right }, uUp: { value: axes.up }, uFrom: { value: axes.from }, uTime: { value: 0 }, uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 } };
-    this.steps = [[0, 0, 0, 0]];
-    for (let far = 0.1; far < SOON_OPEN; far += 0.1) for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI / 4, x = Math.sin(a) * far, z = Math.cos(a) * far, { right, up, from } = axes;
-      this.steps.push([far, x * right.x + z * right.z, x * up.x + z * up.z, -(x * from.x + z * from.z) + (x * up.x + z * up.z) / RISE * from.y]);
-    }
     // Never seen: it gets the shader ready behind the loading screen, for when the first area comes near.
     const spare = this.meshOf([1, 1], null, null); spare.visible = false; this.group.add(spare);
     this.lamps = (byArea.get('glow') ?? []).flatMap((s): Lamp[] => {
@@ -168,32 +159,25 @@ export class AreaThings {
     this.swings.set(s, swing);
   }
 
-  /** How many tiles you could walk at the most until this hides you from the camera, or more than `SOON_OPEN`. It does when what is painted on it lies over most of your body, and nearer than you. */
-  private gap(s: Scenery, { wide, solid, near }: Outline, me: { x: number; z: number }) {
+  /** How many points of your body this covers: what is painted there on it is nearer to the camera than you. */
+  private covers(s: Scenery, { wide, solid, near }: Outline, me: { x: number; z: number }) {
     const { right, up, from } = this.axes, dx = s.x - me.x, dz = s.z - me.z, size = s.size;
     const across = -(dx * right.x + dz * right.z), high = -(dx * up.x + dz * up.z), nearer = dx * from.x + dz * from.z + high / RISE * from.y;
-    const cards = cardsOf(s.look!).filter(([, , , , l, b, r, top]) => across + SOON_OPEN + 0.3 > l * size && across - SOON_OPEN - 0.3 < r * size && high + SOON_OPEN + 1 > b * size && high - SOON_OPEN < topOf(top) * size);
-    if (!cards.length) return Infinity;
-    for (const [far, x, y, back] of this.steps) {
-      let hidden = 0;
-      BODY.forEach(([bx, by]) => {
-        for (const [ax, ay, w, h, l, b, r, top, least, most] of cards) {
-          const t = topOf(top), u = ((across + x + bx) / size - l) / (r - l), v = (t - (high + y + by) / size) / (t - b);
-          if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
-          const at = Math.floor((ay + v * h) / COARSE) * wide + Math.floor((ax + u * w) / COARSE);
-          if (solid[at]! > 127 && nearer + back + (least + (most - least) * near[at]! / 255) * size > 0.35) { hidden++; break; }
-        }
-      });
-      if (hidden >= 5) return far;
-    }
-    return Infinity;
+    const cards = cardsOf(s.look!).filter(([, , , , l, b, r, top]) => across + 0.3 > l * size && across - 0.3 < r * size && high + 1.1 > b * size && high < topOf(top) * size);
+    if (!cards.length) return 0;
+    return BODY.filter(([bx, by]) => cards.some(([ax, ay, w, h, l, b, r, top, least, most]) => {
+      const t = topOf(top), u = ((across + bx) / size - l) / (r - l), v = (t - (high + by) / size) / (t - b);
+      if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
+      const at = Math.floor((ay + v * h) / COARSE) * wide + Math.floor((ax + u * w) / COARSE);
+      return solid[at]! > 127 && nearer + (least + (most - least) * near[at]! / 255) * size > 0.35;
+    })).length;
   }
-  /** Opens each thing by itself, by how close it is to hiding you. Ruins stay whole. */
+  /** Opens each thing by itself, by how much of you it covers, so nothing opens beside you, which Becca asked for. Ruins stay whole. */
   private openUp(me: { x: number; z: number } | null, elapsed: number) {
     for (const { all, mesh, outline } of this.sheets) if (mesh && outline) for (const s of all) {
       const was = this.open.get(s) ?? 0, close = me !== null && Math.abs(s.x - me.x) + Math.abs(s.z - me.z) < 40 && !isRuin(s) && (!isTrunk(s) || this.there.has(s));
       if (!was && !close) continue;
-      const now = ease(was, close ? openAt(this.gap(s, outline, me), SOON_OPEN) : 0, elapsed);
+      const now = ease(was, close ? openAt(-this.covers(s, outline, me), -BEGINS, -ALL_OPEN) : 0, elapsed);
       if (now === was) continue;
       if (now) this.open.set(s, now); else this.open.delete(s);
       const drawn = this.drawn.find(d => d.s === s);

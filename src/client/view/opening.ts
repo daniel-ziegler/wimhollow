@@ -1,4 +1,4 @@
-// How far what would hide you is open around you. It begins before it hides you, and follows how close it is, so nothing jumps.
+// How far what hides you is open around you. It begins when one side of you is covered, never beside you, and follows how much is, so nothing jumps or flickers along an edge.
 import { clamp, smooth } from '../../rules/numbers';
 
 /** About how long opening and closing trail behind where you stand, in seconds. Closing takes longer, so that passing one tree after another stays calm. */

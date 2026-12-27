@@ -50,13 +50,15 @@ const UP = new THREE.Vector3(0, 1, 0);
 const PLACE = new THREE.Vector3(), TURN = new THREE.Quaternion(), ABOUT = new THREE.Quaternion(), SIZE = new THREE.Vector3(); // for `put`
 /** How far you can walk, in tiles, before the backdrop has left out the treetops at the new place. */
 const ROOM = 2;
-/** How far a treetop is from you, in tiles on the screen, when it begins to open and when it is all open. Below 0 you are behind it. */
-const SOON = 2.4, FULL = -0.5;
-/** Further away than this the opening is still too small to reach a leaf, so it stays shut, and the backdrop goes on drawing every tree. */
-const REACHES = 1.7;
+/** How far a treetop is from the line down the middle of your body, in tiles on the screen, when it begins to open and when it is all open. It covers one side of you at the first, and nothing opens beside you, which Becca asked for. */
+const SOON = 0.12, FULL = -0.25;
+/** This near, the backdrop already leaves out the treetops around you, so that the opening doesn't have to wait for it. They stay whole until then. */
+const READY = 1.7;
 /** Seconds until trees that nobody comes near any more go back to the shape that can't open, so that walking past many doesn't sort them all each time. */
 const RESTS = 1.5;
 const MIDDLE = 0.5; // how high the middle of a person is
+/** How far your head and your feet are from that on the screen. */
+const HEAD = 0.5, FEET = 0.3;
 
 /** How a kind of scenery is drawn here. The rest of what stands in the Hollow is in hollow-things.ts. Scenery there has a look of its own. */
 const shapeOf = ({ kind, look }: Scenery): Shape | null =>
@@ -468,9 +470,9 @@ export class ForestView implements LandView {
       }
     }
     const gap = this.settings.fade && me ? this.gap(me) : Infinity;
-    this.open = ease(this.open, gap < REACHES ? openAt(gap, SOON, FULL) : 0, look.elapsed);
+    this.open = ease(this.open, openAt(gap, SOON, FULL), look.elapsed);
     v.uOpen.value = this.settings.open * this.open;
-    this.rested = this.open > 0 ? 0 : this.rested + look.elapsed;
+    this.rested = this.open > 0 || gap < READY ? 0 : this.rested + look.elapsed;
     if (this.opened !== this.rested < RESTS) { this.opened = !this.opened; this.stale = true; }
     const d = this.drawnAt;
     if (this.stale || Math.abs(d.x - x) + Math.abs(d.z - z) > 1 || d.wide !== look.wide || d.tall !== look.tall) this.arrange(look);
@@ -478,7 +480,7 @@ export class ForestView implements LandView {
 
   private version(item: Scenery, shape: Shape) { if (shape === 'trunk' || shape === 'soil' || shape === 'stump') return stanceOf(item).look; if (shape === 'rock' || shape === 'hollowrock') return clumpOf(item, shape === 'hollowrock'); return item.look !== undefined ? item.look % this.shapes[shape].length : Math.floor(chance(item.id, 3, 8) * this.shapes[shape].length); }
 
-  /** How many tiles of the screen lie between you and the nearest treetop in front of you, below 0 behind one. Bushes don't count. */
+  /** How many tiles of the screen lie between the middle line of your body and the nearest treetop in front of you, below 0 behind one. Bushes don't count. */
   private gap(me: { x: number; z: number }) {
     let least = Infinity;
     for (const chunk of this.chunks.values()) for (const s of chunk.scenery) {
@@ -489,7 +491,8 @@ export class ForestView implements LandView {
         if (behind > 0) continue; // this part of the tree is behind you
         // What is hardly in front of you counts as further off, so that nothing jumps as you come past it.
         const across = x * this.right.x + z * this.right.z, upward = x * this.up.x + y * this.up.y + z * this.up.z;
-        least = Math.min(least, Math.hypot(across, upward) - r * s.size * 1.08 + Math.max(0, behind + 1) * (SOON - FULL));
+        const off = upward - Math.max(-FEET, Math.min(HEAD, upward));
+        least = Math.min(least, Math.hypot(across, off) - r * s.size * 1.08 + Math.max(0, behind + 1) * (SOON - FULL));
       }
     }
     return least;
