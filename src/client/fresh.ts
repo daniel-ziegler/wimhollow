@@ -29,6 +29,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'horn-wind', name: 'The horn enemy blows the new wind', line: 'Walk right up to the Oompaw and hit it three times. It breathes in, and leaves and air swirl toward it. Then its burst shoots you back, with a ring, swirls, leaves and petals.', feel: 'moonsliver,-,-,leather_boots', fight: 'oompaw', tests: 'running', said: 'The new wind should also be applied to his little blast' },
   { id: 'tiers', name: 'Enemy tiers and traits', line: 'A Grunt, a Veteran, an Elite and a Champion come at you. On the right, under Enemies, pick a tier and any traits, and click a creature to add one like that.', feel: 'moonsliver,-,-,leather_boots', fight: 'imp,imp.veteran.beefy,imp.elite.aggressive.nimble,imp.champion.beefy.deadly.stubborn', tests: 'running' },
   { id: 'bow', name: 'Bow release', line: 'Hold left click: two quick shots, then a long draw. The body stands still, the hand shoots back past the cheek, and string and bow snap. Press T for slow motion.', feel: 'willow_bow,-,-,leather_boots', fight: 'apart', tests: 'running', round: 1, said: 'The body should stay quiet, and the releasing arm should shoot back' },
   { id: 'endless', name: 'Endless waves', line: 'Random enemies come from all sides, and each wave is harder. Your health is real, and it goes on until you fall. Start it with any gear under “Endless waves” on the right.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'imps', waves: true, tests: 'done' },
