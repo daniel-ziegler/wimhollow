@@ -1,5 +1,6 @@
 // What the figures of the bosses after the Wartlock share: parts that light up when hit, and red where something hides them.
 import * as THREE from 'three';
+import type { Core } from './cores';
 import { fuse } from '../fused';
 import { Batch } from '../ink';
 import { tube as bent, v, type P } from '../model';
@@ -65,6 +66,8 @@ export abstract class BossFigure {
   /** How fast it turns, softened: more than 0 to its left. And how high it is in the air, from 0 to 1 and back, and how much of the way is behind it. */
   protected turning = 0; protected high = 0; protected flown = 0;
   private looked = 0;
+  /** Where arrows and knives stick. */
+  abstract readonly core: Core;
   constructor() { this.group.add(this.whole); }
 
   protected joint(to: THREE.Object3D, at: P = [0, 0, 0]) { const g = new THREE.Group(); g.position.set(...at); to.add(g); return g; }

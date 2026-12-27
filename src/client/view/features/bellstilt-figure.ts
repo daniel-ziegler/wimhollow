@@ -2,6 +2,7 @@
 // it was put until it takes its next step. Every part keeps to its own ring around the middle, so that none can touch another:
 // the bell stays inside BELL, and shins and feet outside it.
 import * as THREE from 'three';
+import type { Core } from './cores';
 import { BELLSTILT } from '../../../rules/features/bellstilt-cloud';
 import { wrap } from '../../../rules/features/imps';
 import type { SeenImp } from '../../fight';
@@ -148,6 +149,7 @@ export class BellstiltFigure implements Figure {
   /** For the test that measures the gaps between them. */
   get parts() { return { bell: [...this.bell.children], legs: this.legs }; }
 
+  get core(): Core { return { on: this.bell, at: [0, -0.4, 0], wide: 0.36 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
     this.id = imp.id;
     const time = now / 1000 + imp.id * 1.7, t = imp.t, sinceHit = (now - imp.hitAt) / 1000;

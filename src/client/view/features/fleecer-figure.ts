@@ -1,6 +1,7 @@
 // How the Fleecer looks and moves: a lean grey wolf in a sheep's coat, with a ribbon, floppy borrowed ears and small horns. From the concept art.
 // Its legs bend where a wolf's do: shoulder, elbow and wrist in front, hip, knee and hock behind. Paws are put on the ground first, and the legs follow.
 import * as THREE from 'three';
+import type { Core } from './cores';
 import { COAT, crouchOf, FLEECE, FLEECER } from '../../../rules/features/kinds/fleecer';
 import type { SeenImp } from '../../fight';
 import { even, onEgg, petal, type Egg } from '../face';
@@ -174,6 +175,7 @@ export class FleecerFigure extends Beast {
     this.wool = [this.add(s.woolly, this.chest), this.add(s.rear, this.loin), this.add(s.cap, this.neck), this.add(s.ribbon, this.chest)];
   }
 
+  get core(): Core { return { on: this.spine, at: [0, -0.02, 0.05], wide: 0.32, long: 0.75 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
     biteOf(imp);
     const { state, t } = imp, { leap, bite } = FLEECE, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, dressed = imp.form === COAT, ease = Math.min(1, seconds * 14);

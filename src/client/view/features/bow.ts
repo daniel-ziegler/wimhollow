@@ -5,14 +5,14 @@ import { BOW, type BowNews } from '../../../rules/features/bow';
 import type { Element } from '../../../rules/features/build';
 import { clamp } from '../../../rules/numbers';
 import { bowOf, type SeenArrow } from '../../bow';
-import { fightOf, type SeenImp } from '../../fight';
+import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { Ribbon } from '../../pack/vine';
 import { willowArrow } from '../gear/worn';
 import { Batch } from '../ink';
 import { nocks } from '../people';
 import { looseAt, pullOf } from './bow-pose';
-import { FIGURES } from './figures';
+import { bossCore, coresOf, Stuck } from './cores';
 import type { FeatureView, Scene } from './scene';
 
 type Look = Element | 'none' | 'dawn';
@@ -64,12 +64,11 @@ function live(game: Game): Scene {
     if (fight.boss) look(-1, fight.boss.x, fight.boss.z, fight.boss.radius + BOW.wide, fight.boss.radius);
     return found as { far: number; who: number; ends: number } | null;
   };
-  /** An arrow that is stuck in somebody: its tip, and which way it points. It goes along with them and turns as they do. */
+  /** An arrow that is stuck in somebody: its tip, and which way it points. It goes along with the body, however that moves. */
   const lodged = (a: SeenArrow) => {
-    const s = a.stuck!, imp: SeenImp | undefined = s.imp === null ? undefined : fight.imps.get(s.imp), on = imp ?? (s.boss ? fight.boss : null);
-    if (on) { s.x = on.x; s.z = on.z; }
-    const dir = imp ? imp.facing + s.turn : a.dir, way = new THREE.Vector3(Math.sin(dir), s.dips, Math.cos(dir)).normalize();
-    return { at: new THREE.Vector3(s.x - Math.sin(dir) * s.deep, s.high, s.z - Math.cos(dir) * s.deep), way };
+    const s = a.stuck!, core = s.imp !== null ? coresOf(game).foe(s.imp) : s.boss ? bossCore(game) : null;
+    if (core) { const { at, way, wide } = s.in.in(core, group); s.way.copy(way); s.at.copy(at).addScaledVector(way, -deepIn(wide)); }
+    return { at: s.at.clone(), way: s.way.clone() };
   };
   /** Where its tip is now. */
   const rests = (a: SeenArrow, now: number) => (a.stuck ? lodged(a).at : a.fell ? new THREE.Vector3(a.fell.x, a.fell.y + (-DEEP - a.fell.y) * clamp((now - a.fell.at) / 200) ** 2, a.fell.z) : tip(a, flown(a, now)));
@@ -96,9 +95,10 @@ function live(game: Game): Scene {
         const a = state.arrows.find(o => o.id === m.id); if (!a) return;
         const imp = m.imp === null ? undefined : fight.imps.get(m.imp), { boss } = fight, big = !imp && !!boss && Math.hypot(boss.x - m.x, boss.z - m.z) < boss.radius ? boss : null, on = imp ?? big ?? m, dx = on.x - a.x, dz = on.z - a.z;
         // All of them meet in the middle, each from a slightly different side, so that they don't cover each other.
-        const wide = imp ? FIGURES[imp.kind].wide : big ? big.radius : 0.3, tall = imp ? FIGURES[imp.kind].tallNow?.(imp) ?? FIGURES[imp.kind].tall : big ? 2 : 1.4, fan = (part: number) => ((a.id * part) % 1) - 0.5;
-        a.stuck = { imp: imp ? m.imp : null, boss: !!big, x: on.x, z: on.z, turn: m.turn + fan(0.618) * 0.7, high: Math.max(0.36, Math.min(0.95, tall * 0.45)), dips: -0.22 + fan(0.382) * 0.5, deep: deepIn(wide) };
-        a.meets = { far: Math.max(0.05, dx * Math.sin(a.dir) + dz * Math.cos(a.dir) - a.stuck.deep), at: now };
+        const core = imp ? coresOf(game).foe(imp.id) : big ? bossCore(game) : null, fan = (part: number) => ((a.id * part) % 1) - 0.5, dir = (imp ? imp.facing : 0) + m.turn + fan(0.618) * 0.7, dips = -0.22 + fan(0.382) * 0.5;
+        const deep = deepIn(core?.wide ?? 0.3), way = new THREE.Vector3(Math.sin(dir), dips, Math.cos(dir)).normalize();
+        a.stuck = { imp: imp ? m.imp : null, boss: !!big, in: new Stuck(dir, dips), at: new THREE.Vector3(on.x, 0.6, on.z).addScaledVector(way, -deep), way };
+        a.meets = { far: Math.max(0.05, dx * Math.sin(a.dir) + dz * Math.cos(a.dir) - deep), at: now };
       } else if (m.t === 'fell') {
         const a = state.arrows.find(o => o.id === m.id); if (!a) return;
         const at = a.stuck ? lodged(a).at : new THREE.Vector3(m.x, 0.6, m.z);

@@ -6,6 +6,7 @@ import type { SeenImp } from '../../fight';
 import type { Walker } from '../land';
 import { fuse } from '../fused';
 import { BellstiltFigure } from './bellstilt-figure';
+import type { Core } from './cores';
 import { CubFigure } from './cub';
 import { FleecerFigure, leapStrip } from './fleecer-figure';
 import { HogFigure } from './hogs';
@@ -25,6 +26,8 @@ export interface Figure {
   readonly steps?: readonly Walker[];
   /** Its faces, which stay clear when something else covers the body. */
   readonly bare?: readonly THREE.Object3D[];
+  /** Where arrows and knives stick. */
+  readonly core: Core;
   dispose(): void;
 }
 /** The strip of ground that an attack will hit, from the middle of the enemy. fill: how close the attack is, from 0 to 1. aims: whether it still turns. */

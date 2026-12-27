@@ -1,5 +1,6 @@
 // How the Whirligill looks and moves: a little chanterelle that hops on its one point and spins like a top. From the concept art.
 import * as THREE from 'three';
+import type { Core } from './cores';
 import { WHIRL, WHIRLIGILL } from '../../../rules/features/kinds/whirl';
 import { softBrow, even, eye, MARK, onEgg, piece, spot, type Egg } from '../face';
 import type { SeenImp } from '../../fight';
@@ -92,6 +93,7 @@ export class WhirlFigure {
   get bare() { return Object.values(this.faces); }
   dispose() { this.flash.dispose(); }
 
+  get core(): Core { return { on: this.body, at: [0, 0.34, 0], wide: 0.27 }; }
   pose(top: SeenImp, now: number, seconds: number) {
     const { state, t } = top, time = now / 1000 + top.id * 1.7, sinceHit = (now - top.hitAt) / 1000, walk = clamp(top.speed / WHIRLIGILL.speed), spins = state === 'rush' || state === 'slash';
     // It hops along on its point, and never stands quite still.

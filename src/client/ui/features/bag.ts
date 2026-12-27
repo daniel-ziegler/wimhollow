@@ -15,6 +15,7 @@ import { picture, SATCHEL, showKinds } from '../pictures';
 import { RecipeCard, sign, spray } from '../recipe-card';
 import { isArriving } from '../../arriving';
 import { chestPage, chestWindow, shelvesOf } from './chest-window';
+import { pageWears, QUICK, wearsAtOnce } from '../quick-gear';
 import { gearSlots, slotFor, toolSlots } from './gear';
 import { fightOf } from '../../fight';
 import { hasPlaceFor, needsPlanter } from '../../placing';
@@ -330,7 +331,7 @@ export const bag: StartScreen = app => {
   const chestButton = () => (picked && chest() ? `<button type="button" data-at="across" data-across>${picked.chest ? 'Take' : 'Put in'}</button>` : '');
   const words = () => chest() ? chestWords() : page === 'outfits' || page === 'board' ? '' : note || (picked ? slotFor(picked.item) ? `Choose the lit slot to wear the ${ITEMS[picked.item].name}.` : `Choose a slot for ${ITEMS[picked.item].name}.`
     : page === 'recipes' ? (game.recipes.size ? chosen.length ? `Gathering for ${chosen.length} of ${MOST_CHOSEN} recipes` : '' : 'You don’t know any recipes yet.')
-    : listItems(game.bag).length ? touch ? 'Tap an item to move or drop it.' : 'Drag an item to a slot, or out of the window to drop it.' : 'Your bag is empty.');
+    : listItems(game.bag).length ? QUICK ? `${touch ? 'Tap' : 'Click'} a weapon or other gear to put it on.` : touch ? 'Tap an item to move or drop it.' : 'Drag an item to a slot, or out of the window to drop it.' : 'Your bag is empty.');
   const hint = () => `<span>${words()}</span>${chest() ? chestButton() : picked && count(picked.item) ? `<button type="button" data-at="drop" data-drop="${picked.item}">Drop</button>` : ''}${home && page === 'items' && !listed(home.item) ? `<button type="button" data-at="find" data-find="${home.item}">Show it</button>` : ''}`;
 
   let showsBoard = false;
@@ -449,7 +450,7 @@ export const bag: StartScreen = app => {
   const comesOff = (item: ItemId, slot: string) => { leaving = { item, from: slotBox(slot), until: performance.now() + 1500 }; };
   /** Puts an item on, if it belongs in that slot. */
   function wear(item: ItemId, slot: string) {
-    if (slotFor(item) !== slot) return;
+    if (slotFor(item) !== slot || wearsAtOnce(app, item)) return;
     const was = game.worn[slot as keyof typeof game.worn];
     if (was && was !== item) comesOff(was, slot);
     app.ask('gear', { wear: item });
@@ -588,13 +589,14 @@ export const bag: StartScreen = app => {
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
     else if (data.back !== undefined) { const id = shown; shown = null; draw(); main.querySelector<HTMLElement>(`[data-recipe="${id}"]`)?.focus({ preventScroll: true }); return; }
     else if (isRecipeId(data.recipe)) { shown = data.recipe; draw(); main.querySelector(`[data-recipe="${shown}"]`)?.scrollIntoView({ block: 'nearest' }); return; }
+    else if (isItemId(data.item) && slotFor(data.item) && wearsAtOnce(app, data.item)) picked = null;
     else if (isItemId(data.item)) { const nth = Number(data.nth) || 0; picked = picked?.item === data.item && picked.nth === nth ? null : { item: data.item, from: null, nth, stack: stacksOf(data.item)[nth] }; }
     else if (data.wear) {
-      if (picked) wear(picked.item, data.wear); else if (Object.values(game.worn).some(item => item && slotFor(item) === data.wear)) { const off = game.worn[data.wear as keyof typeof game.worn]; if (off) comesOff(off, data.wear); app.ask('gear', { off: data.wear }); }
+      if (picked) wear(picked.item, data.wear); else if (pageWears({ off: data.wear as keyof typeof game.worn })) { /* The page did it. */ } else if (Object.values(game.worn).some(item => item && slotFor(item) === data.wear)) { const off = game.worn[data.wear as keyof typeof game.worn]; if (off) comesOff(off, data.wear); app.ask('gear', { off: data.wear }); }
       picked = null;
     } else if (data.slot) {
       const slot = Number(data.slot), item = inSlot(slot);
-      if (picked) { move(picked.item, slot, picked.from !== null, picked.stack); picked = null; } else if (item) picked = { item, from: slot, stack: stackIn(slot) };
+      if (picked) { move(picked.item, slot, picked.from !== null, picked.stack); picked = null; } else if (item && slotFor(item) && wearsAtOnce(app, item)) picked = null; else if (item) picked = { item, from: slot, stack: stackIn(slot) };
     } else picked = null;
     draw();
   }
