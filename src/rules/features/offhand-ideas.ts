@@ -1,4 +1,4 @@
-// Three ideas for an off-hand that is for damage. This is a draft to try out: nobody can craft them, and the ones that aren't picked go away.
+// Three off-hands that are for damage. Their recipes are in gear-items.ts, and puzzles teach them like any other.
 // - Pincushion: hits leave pins, and right click pulls them all out at once. The question is when.
 // - Swallowtail: right click leaps past an enemy and cuts from behind. It is strong against one that attacks, or is after somebody else.
 // - Fiddlehead: right click unrolls along a line and pulls in everything on it, for one strong hit. The question is where to stand.

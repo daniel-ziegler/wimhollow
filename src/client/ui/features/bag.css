@@ -52,8 +52,11 @@
 
 /* ---- the open bag ---- */
 /* Wide windows. The strap of nine needs 1400, and the five kinds of items need 1080 in height. */
-:is(#bag, #bench) { --p: clamp(.28px, min(100vw / 1400, 100dvh / 1080), 1.4px); --pocket: max(var(--p), .46px); position: fixed; inset: 0; z-index: 2; background: var(--tan); pointer-events: auto; overflow: hidden; }
-:is(#bag, #bench)::before { content: ""; position: absolute; inset: calc(13 * var(--p)); border: max(3 * var(--p), 2px) dashed #a87748; border-radius: calc(62 * var(--p)); }
+/* Each window is a .pane, see ui/pane.css. On a phone it fills the screen. #bag itself only holds its windows. */
+#bag { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+.pane { container: pane / size; position: absolute; background: var(--tan); pointer-events: auto; overflow: hidden; }
+.pane:not(.windowed) { --p: clamp(.28px, min(100vw / 1400, 100dvh / 1080), 1.4px); --pocket: max(var(--p), .46px); position: fixed; inset: 0; z-index: 2; }
+.pane::before { content: ""; position: absolute; inset: calc(13 * var(--p)); border: max(3 * var(--p), 2px) dashed #a87748; border-radius: calc(62 * var(--p)); }
 :is(#bag, #bench) .lining { position: absolute; inset: calc(32 * var(--p)); display: flex; flex-direction: column; overflow: hidden; border: max(4 * var(--p), 2px) solid var(--ink); border-radius: calc(50 * var(--p)); background: linear-gradient(var(--deep) calc(340 * var(--p)), var(--t0) 0); }
 :is(#bag, #bench) .tabs { position: absolute; z-index: 1; left: 50%; top: calc(28 * var(--p)); translate: -50% 0; display: flex; gap: calc(18 * var(--p)); }
 :is(#bag, #bench) .tabs button { position: relative; width: calc(270 * var(--p)); height: calc(86 * var(--p)); border: max(4 * var(--p), 2px) solid var(--ink); border-top: 0; border-radius: 0 0 calc(34 * var(--p)) calc(34 * var(--p)); background: var(--tan1); color: var(--ink); font: 600 max(38 * var(--p), 1.05rem)/1 Fredoka, sans-serif; }
@@ -90,14 +93,10 @@
 :is(#bag, #bench) .pocket.none { cursor: default; touch-action: auto; border-color: var(--deep) !important; background: #1b4d5f; box-shadow: inset 0 calc(15 * var(--p)) 0 #24606f, inset 0 calc(18 * var(--p)) 0 var(--deep); }
 :is(#bag, #bench) .pocket.none::after { opacity: .22; }
 :is(#bag, #bench) .recipes { padding-left: calc(64 * var(--p)); }
-:is(#bag, #bench) .recipes .pockets { grid-template-columns: repeat(auto-fill, calc(320 * var(--p))); gap: calc(26 * var(--p)); padding-top: calc(24 * var(--p)); }
-:is(#bag, #bench) .recipes .pocket { height: calc(288 * var(--p)); border-radius: calc(30 * var(--p)) calc(30 * var(--p)) calc(64 * var(--p)) calc(64 * var(--p)); background: var(--t0); box-shadow: inset 0 calc(17 * var(--p)) 0 var(--t1), inset 0 calc(20 * var(--p)) 0 var(--ink); cursor: pointer; touch-action: auto; }
-:is(#bag, #bench) .recipes .pocket::after { border-radius: calc(4 * var(--p)) calc(4 * var(--p)) calc(52 * var(--p)) calc(52 * var(--p)); }
-:is(#bag, #bench) .recipes .pocket > :is(img, .no-picture) { top: calc(32 * var(--p)); width: calc(180 * var(--p)); height: calc(180 * var(--p)); }
-:is(#bag, #bench) .recipes .pocket > span:not(.no-picture) { bottom: calc(26 * var(--p)); font: 600 max(28 * var(--p), .82rem)/1 Fredoka, sans-serif; }
-:is(#bag, #bench) .recipes .pocket.none { cursor: default; background: #1b4d5f; box-shadow: inset 0 calc(17 * var(--p)) 0 #24606f, inset 0 calc(20 * var(--p)) 0 var(--deep); }
-:is(#bag, #bench) .recipes .pocket.shown { background: var(--t1); box-shadow: inset 0 calc(17 * var(--p)) 0 var(--t2), inset 0 calc(20 * var(--p)) 0 var(--ink); }
-:is(#bag, #bench) .recipes .pocket.chosen { background: var(--strap); box-shadow: inset 0 calc(17 * var(--p)) 0 var(--button), inset 0 calc(20 * var(--p)) 0 var(--ink), 0 0 0 max(7 * var(--p), 3px) var(--button-top); }
+:is(#bag, #bench) .recipes .pocket { background: var(--t0); box-shadow: inset 0 calc(15 * var(--p)) 0 var(--t1), inset 0 calc(18 * var(--p)) 0 var(--ink); cursor: pointer; touch-action: auto; }
+:is(#bag, #bench) .recipes .pocket.none { cursor: default; background: #1b4d5f; box-shadow: inset 0 calc(15 * var(--p)) 0 #24606f, inset 0 calc(18 * var(--p)) 0 var(--deep); }
+:is(#bag, #bench) .recipes .pocket.shown { background: var(--t1); box-shadow: inset 0 calc(15 * var(--p)) 0 var(--t2), inset 0 calc(18 * var(--p)) 0 var(--ink); }
+:is(#bag, #bench) .recipes .pocket.chosen { background: var(--strap); box-shadow: inset 0 calc(15 * var(--p)) 0 var(--button), inset 0 calc(18 * var(--p)) 0 var(--ink), 0 0 0 max(7 * var(--p), 3px) var(--button-top); }
 :is(#bag, #bench) .recipes .pocket.chosen::after { border-color: var(--button-top); opacity: 1; }
 :is(#bag, #bench) em { position: absolute; z-index: 2; right: calc(-10 * var(--p)); top: calc(-20 * var(--p)); padding: calc(5 * var(--p)) calc(15 * var(--p)); border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--button-top); color: var(--ink); font: 600 max(23 * var(--p), .72rem)/1.2 Fredoka, sans-serif; }
 #bag aside { position: fixed; z-index: 3; width: max(404 * var(--p), 15.5rem); padding: max(20 * var(--p), .8rem) max(24 * var(--p), .9rem); border: max(4 * var(--p), 2px) solid var(--ink); border-radius: max(32 * var(--p), 1.1rem); background: var(--paper); color: var(--ink); box-shadow: 0 calc(9 * var(--p)) 0 rgb(29 24 48 / .38); pointer-events: none; }
@@ -117,7 +116,7 @@
 #bag aside p.where { font-weight: 700; color: var(--ink); }
 /* What you make in the bag itself: its card, and beside it what it needs and the button. */
 #bag .by-hand { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: stretch; gap: calc(26 * var(--p)); }
-#bag .by-hand > .pocket { width: calc(320 * var(--p)); }
+#bag .by-hand > .pocket { width: calc(184 * var(--p)); align-self: center; }
 #bag .by-hand > div { flex: 1; min-width: 12rem; max-width: 26rem; display: flex; flex-direction: column; justify-content: center; gap: .5rem; padding: .7rem .9rem; border: max(4 * var(--p), 2px) solid var(--ink); border-radius: 1.1rem; background: var(--paper); color: var(--ink); }
 #bag .by-hand p { margin: 0; font-size: .85rem; }
 #bag .by-hand ul { margin: 0; padding: 0; list-style: none; }
@@ -184,8 +183,8 @@ body.at-garden :is(#hotbar, #worn, #satchel, #tracks) { opacity: 0; pointer-even
   .has-bar #hint { bottom: calc(var(--above) + 70px); max-width: calc(100vw - 170px); }
 }
 /* Windows that are taller than wide: bigger pockets, and the strap across the whole width. */
-@media (max-aspect-ratio: 6/5) {
-  :is(#bag, #bench) { --p: clamp(.3px, min(100vw / 850, (100dvh - 175px) / 790), 1.1px); --pocket: max(var(--p) * .93, .4px); }
+@media (max-aspect-ratio: 6/5) { .pane:not(.windowed) { --p: clamp(.3px, min(100vw / 850, (100dvh - 175px) / 790), 1.1px); --pocket: max(var(--p) * .93, .4px); } }
+@container pane (max-aspect-ratio: 6/5) {
   :is(#bag, #bench) .strap { --p: min((100vw - 64px) / 1235, 1px); margin-top: calc(56px + 20 * var(--p)); }
   :is(#bag, #bench) .lining { background: linear-gradient(var(--deep) 130px, var(--t0) 0); }
   :is(#bag, #bench) .tabs { left: calc(44 * var(--p)); translate: none; }
@@ -228,14 +227,14 @@ body.at-garden :is(#hotbar, #worn, #satchel, #tracks) { opacity: 0; pointer-even
 #bag .wearing button { min-height: max(62 * var(--p), 2.75rem); width: 100%; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--button); color: var(--ink); font: 600 max(28 * var(--p), 1.05rem)/1 Fredoka, sans-serif; }
 #bag .wearing button:hover:not(:disabled) { background: var(--button-top); }
 #bag .wearing button:disabled { opacity: 1; background: var(--tan1); cursor: default; }
-@media (max-aspect-ratio: 6/5) {
+@container pane (max-aspect-ratio: 6/5) {
   #bag .tabs { gap: calc(9 * var(--p)); }
   #bag .tabs button { width: calc(206 * var(--p)); }
   #bag .outfits { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); padding: 0 calc(34 * var(--p)); }
   #bag .outfits .pocket > span:not(.no-picture) { font-size: .74rem; letter-spacing: -.02em; }
   #bag .outfits h2 { grid-area: 1 / 1; }
   #bag .outfits .pockets { grid-area: 3 / 1; }
-  #bag .outfits .wearing { grid-area: 2 / 1; display: grid; grid-template: 1fr auto auto 1fr / 46% 1fr; column-gap: calc(24 * var(--p)); height: 25dvh; margin: calc(14 * var(--p)) 0 calc(4 * var(--p)); text-align: left; justify-items: start; }
+  #bag .outfits .wearing { grid-area: 2 / 1; display: grid; grid-template: 1fr auto auto 1fr / 46% 1fr; column-gap: calc(24 * var(--p)); height: 25cqh; margin: calc(14 * var(--p)) 0 calc(4 * var(--p)); text-align: left; justify-items: start; }
   #bag .wearing .stage { grid-area: 1 / 1 / 5 / 2; height: 100%; }
   #bag .wearing h3 { grid-area: 1 / 2; align-self: end; }
   #bag .wearing p { grid-area: 2 / 2; }

@@ -36,6 +36,7 @@ import type { ForestSettings } from './view/forest/style';
 import { keepTime, startTime } from './view/sky';
 import { View } from './view/view';
 import { finish } from './view/wear';
+import { windowed } from './ui/pane';
 
 const REFUSALS: Record<Refusal, string> = {
   far: 'That’s too far away. Walk closer.', taken: 'Something is already there.', water: 'You can’t put that there.',
@@ -349,7 +350,9 @@ const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, s
 /** Tells the server how smoothly the shared worlds run here. */
 const watch = alone || __TRY__ ? null : new SpeedWatch(view, game, meter, world);
 let last = performance.now();
-/** What fills the whole window while it is open. */
+/** What lies over the world while it is open. On a phone it fills the screen, so the world isn't drawn. Behind windows it is, but only this often, and not while something is dragged, because both at once are slow. */
+const BEHIND_MS = 100;
+let behind = 0;
 const covers = ['bag', 'bench'].map(id => document.getElementById(id));
 
 view.renderer.setAnimationLoop(() => {
@@ -380,12 +383,14 @@ view.renderer.setAnimationLoop(() => {
     view.forest.point(tree && Math.hypot(tree.x - from.x, tree.z - from.z) <= REACH ? tree : null);
   }
   // A picture for a reload needs the world, even then.
-  view.covered = !reloading && covers.some(c => c && !c.hidden);
+  const over = covers.some(c => c && !c.hidden);
+  view.covered = !reloading && over && (!windowed() || document.body.classList.contains('dragging') || now - behind < BEHIND_MS);
+  if (!view.covered) behind = now;
   view.draw(online || game.me ? game : null, now, elapsed, speedTest?.frame(now, online && loaded) ?? lab?.frame(now, elapsed));
   if (!loaded && online) settle(elapsed);
   if (reloading) { reloading = false; reloadBehindPicture(canvas, view.zoomed); }
   meter.end();
   speed.frame(now);
   recorder.frame(now, elapsed, online);
-  watch?.frame(elapsed, performance.now() - now, online && loaded && !lost.shown && !view.covered && !colors?.isOpen);
+  watch?.frame(elapsed, performance.now() - now, online && loaded && !lost.shown && !over && !colors?.isOpen);
 });

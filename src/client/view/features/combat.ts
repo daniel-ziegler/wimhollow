@@ -705,7 +705,7 @@ class CombatScene implements Scene {
       if (held.turn !== null) {
         if (look === undefined) { held.turn += wrap(to - held.turn) * ease(16); held.turns = 0; } else {
           // It sets off gently and slows down before it is there. While they draw back, there is only so much time left until the blow lands.
-          const { from, to: most } = TURNING[person.id === game.you ? fight.turning : 'swing'], left = busy ? (moveIn(swing.weapon, swing.move).contact - held.was) / 1000 : 0, soon = left > 0 ? Math.min(most, Math.max(from, 4 / left)) : from;
+          const { from, to: most } = TURNING, left = busy ? (moveIn(swing.weapon, swing.move).contact - held.was) / 1000 : 0, soon = left > 0 ? Math.min(most, Math.max(from, 4 / left)) : from;
           for (let part = seconds; part > 0; part -= 0.008) { const dt = Math.min(part, 0.008); held.turns += (wrap(to - held.turn) * soon - 2 * held.turns) * soon * dt; held.turn += held.turns * dt; }
         }
         if (look === undefined && Math.abs(wrap(to - held.turn)) < 0.04) held.turn = null;
