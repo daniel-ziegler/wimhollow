@@ -85,7 +85,7 @@ function live(game: Game): Scene {
         const { x, z, facing } = person.shown;
         // Its light shows for as long as it can stop a whole blow, and bursts when it does. After that only the shield is there.
         s.since = up ? s.since || now : 0;
-        const since = now - s.struck, bursting = since < HOLD + BURST, clean = up && !swings && now - s.since < GUARD.clean && now - s.struck > GUARD.wait;
+        const since = now - s.struck, bursting = since < HOLD + BURST, clean = up && !swings && now - s.since < GUARD.clean && (person.id === game.you && fight.shieldAgain ? now >= fight.shieldAgain.until : now - s.struck > GUARD.wait);
         s.time += elapsed / 1000;
         if (!bursting) { s.open = clamp(s.open + (clean ? elapsed : -elapsed) / RISE); s.dir = person.pose?.turn ?? facing; }
         const open = 1 - (1 - s.open) ** 3 + 0.12 * Math.sin(s.open * Math.PI);

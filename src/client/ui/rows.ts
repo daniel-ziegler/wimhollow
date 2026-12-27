@@ -1,0 +1,9 @@
+// The lines of a tooltip about the patchwork: each begins with the arrow that is on the board for the same thing.
+/** What a patch is for one of its pieces: a bonus, a penalty, or the piece to use first. */
+export type Tone = 'gains' | 'pays' | 'sets';
+/** The arrow, a name, and what happens. */
+export const row = (tone: Tone, name: string, text: string) => `<p class="row ${tone}"><i class="${tone}"></i><span><b>${name}:</b> ${text}</span></p>`;
+/** The arrow and a whole sentence. */
+export const sentenceRow = (tone: Tone, text: string) => `<p class="row ${tone}"><i class="${tone}"></i><span>${text}</span></p>`;
+/** Something to know that is neither good nor bad. */
+export const aside = (text: string) => `<p class="none">${text}</p>`;

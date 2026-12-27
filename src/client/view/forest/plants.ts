@@ -136,6 +136,8 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
     for (const t of tiles) {
       const { dx, dz, roll, size } = spotOf(t.x, t.z, layer);
       if (bareness(t.x + dx, t.z + dz) > 0.5 || (t.path < 2.2 && !byPath(wild, t.x + dx, t.z + dz, layer))) continue;
+      // Nothing grows on sand, or hangs over the rim of a cliff.
+      if (wild.coast && (wild.coast.land(t.x + dx, t.z + dz) < 0.35 || wild.coast.sand(t.x + dx, t.z + dz) > -0.4)) continue;
       const shore = t.shore < 2 ? wild.shore(t.x + dx, t.z + dz) : t.shore, wet = shore < 0.2;
       // The Hollow's pools show their whole shore: nothing stands on it or in front of it.
       if (t.hollow && !wet && (shore < 0.35 || (shore < 1.6 && wild.shore(t.x + dx - FRONT.x, t.z + dz - FRONT.z) < 0.35))) continue;

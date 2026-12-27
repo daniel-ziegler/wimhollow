@@ -1,17 +1,18 @@
 // The picture of the whole land for the map: flat colors, drawn once. Only the parts that you have seen are copied to the picture that shows.
 import { AREAS, GRANDS, type AreaId } from '../../../rules/areas-map';
 import { middleOfSquare, PAST, SQUARE } from '../../../rules/features/map';
+import { INLAND, type Coast } from '../../../rules/coast';
 import type { SceneryKind, Tile, WorldMap } from '../../../rules/map';
-import { MIST } from '../../../rules/features/mist';
+import { MIST, mistAt } from '../../../rules/features/mist';
 import { isBeyond, onMountain, roomIn } from '../../../rules/mountain';
 import { MOUNTAIN_PATH } from '../../../rules/mountain-path';
 import { waterIn } from '../../view/mountain/areas';
 import { highIn, snowIn } from '../../view/mountain/ground';
 
-/** Points for each tile. */
-export const FINE = 3;
+/** Points for each tile. Fewer look blurred once the map is zoomed in. */
+export const FINE = 5;
 const COLORS = {
-  grass: '#4c9854', hollow: '#7656a6', path: '#debc8a', shore: '#e2f6e8', water: '#3e9c9c', mist: '#b4c6de',
+  grass: '#4c9854', hollow: '#7656a6', path: '#debc8a', shore: '#e2f6e8', water: '#3e9c9c', mist: '#b4c6de', sea: ['#7fc6b6', '#3f9ea2', '#2a7f95', '#1f6884'], sand: '#efd9a8',
   cloud: '#dfe6f0', cliff: '#7f8bab', meadow: '#5cab74', snow: '#ffffff',
   oak: ['#22624c', '#3a8152'], hollowtree: ['#70307c', '#b566ae'], mushroom: ['#5a58bd', '#8b78d8'],
 } as const;
@@ -49,6 +50,26 @@ function paintMountain(pen: CanvasRenderingContext2D, size: number) {
   }
 }
 
+/** The sea around an island, deeper further out, with its beaches, and the mist where the mountain begins. */
+function paintSea(pen: CanvasRenderingContext2D, map: WorldMap, coast: Coast) {
+  const { size } = map, fine = 1 / FINE, depths = [0.8, 3, 7];
+  for (let z = 0; z < size; z += fine) for (let x = 0; x < size; x += fine) {
+    if (Math.min(x, z, size - x, size - z) > INLAND) { x = size - INLAND; continue; }
+    const land = coast.land(x, z), deep = depths.findIndex(d => -land < d);
+    if (land > 0 && coast.sand(x, z) <= 0) continue;
+    pen.fillStyle = land > 0 ? COLORS.sand : COLORS.sea[deep < 0 ? 3 : deep]!;
+    pen.fillRect(x, z, fine * 1.4, fine * 1.4);
+  }
+}
+/** Mist lies over everything that is under it. */
+function paintMist(pen: CanvasRenderingContext2D, map: WorldMap) {
+  pen.fillStyle = COLORS.mist;
+  for (let z = 0; z < 110; z += 0.5) for (let x = 0; x < 180; x += 0.5) {
+    if (Math.min(x, z) > MIST.begins) { x = 180; continue; }
+    if (mistAt(map, x, z) > 0.5) pen.fillRect(x, z, 0.7, 0.7);
+  }
+}
+
 /** On land with the mountain the picture begins this many tiles before the land. */
 const before = (map: WorldMap) => (map.mountain ? PAST : 0);
 
@@ -69,11 +90,12 @@ function paint(map: WorldMap, pathed: boolean): HTMLCanvasElement {
     for (let z = 1; z < size; z += 2) for (let x = 1; x < size; x += 2) if (wild.area!(x, z) === n) here.push([x, z, 1.7]);
     spots(pen, GROUNDS[id], here);
   });
-  const tiles = (wanted: readonly Tile[], radius: number) => map.tiles.flatMap((tile, i) => (wanted.includes(tile) ? [[i % size + 0.5, Math.floor(i / size) + 0.5, radius] as const] : []));
+  const tiles = (wanted: readonly Tile[], radius: number) => map.tiles.flatMap((tile, i) => (wanted.includes(tile) && !(tile === 'water' && wild?.coast && wild.coast.land(i % size + 0.5, Math.floor(i / size) + 0.5) < 1.6) ? [[i % size + 0.5, Math.floor(i / size) + 0.5, radius] as const] : []));
   spots(pen, COLORS.path, tiles(['path', 'bridge'], 0.95));
   if (pathed) spots(pen, COLORS.path, MOUNTAIN_PATH.map(([x, z]) => [x, z, 1.15]));
   spots(pen, COLORS.shore, tiles(['water'], 1.3));
   spots(pen, COLORS.water, tiles(['water'], 0.8));
+  if (wild?.coast) paintSea(pen, map, wild.coast);
   // The light comes from the left of the screen, which is this way on the land.
   for (const layer of [0, 1] as const) for (const [kind, top] of Object.entries(TOPS))
     spots(pen, top.colors[layer], map.scenery.filter(s => s.kind === kind).map(s => [s.x - layer * 0.35, s.z + layer * 0.1, top.wide * s.size * (layer ? 0.62 : 1)]));
@@ -81,7 +103,7 @@ function paint(map: WorldMap, pathed: boolean): HTMLCanvasElement {
     const { area, foot, room } = GRANDS[s.look!]!, of = TOPS_OF[area];
     if (foot > 0 && of) spots(pen, of[s.look! % of.length]!, [[s.x, s.z, Math.max(0.9, foot > 1 ? foot : room * 0.7)]]);
   }
-  if (wild) { pen.strokeStyle = COLORS.mist; pen.lineWidth = MIST.begins; pen.strokeRect(0, 0, size, size); }
+  if (wild?.coast) paintMist(pen, map); else if (wild) { pen.strokeStyle = COLORS.mist; pen.lineWidth = MIST.begins; pen.strokeRect(0, 0, size, size); }
   if (map.mountain) paintMountain(pen, size);
   return picture;
 }

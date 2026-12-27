@@ -3,7 +3,12 @@ import * as THREE from 'three';
 import type { ItemId } from '../../src/rules/items';
 import { INK_VALUES, inkFill, inkGlow, inkLine } from '../../src/client/view/ink';
 import { ITEM_SHAPES } from '../../src/client/view/items';
+import { handLantern } from '../../src/client/view/furniture';
 import { POSES } from './poses';
+
+/** What has a picture in the bag's style although it is no item. */
+const OTHERS: Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }> = { 'lent-lantern': () => handLantern(true) };
+const shapeOf = (item: ItemId) => (OTHERS[item] ?? ITEM_SHAPES[item])();
 
 const SIZE = 256, BIG = 4, ROOM = 0.93;
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true, premultipliedAlpha: true });
@@ -14,7 +19,7 @@ chalk.fragmentShader = chalk.fragmentShader.replace(/void main\(\) \{[^]*$/, 'vo
 
 /** `outlined`: only white lines, for a recipe that nobody has made yet. */
 function draw(item: ItemId, outlined: boolean): string {
-  const { solid, glow: bright } = ITEM_SHAPES[item](), { turn = [0, 0, 0], from = 0.3 } = POSES[item] ?? {}, group = new THREE.Group(), scene = new THREE.Scene();
+  const { solid, glow: bright } = shapeOf(item), { turn = [0, 0, 0], from = 0.3 } = POSES[item] ?? {}, group = new THREE.Group(), scene = new THREE.Scene();
   for (const [shape, paint] of [[solid, fill], [bright, glow]] as const) if (shape) group.add(new THREE.Mesh(shape, outlined ? clear : paint), new THREE.Mesh(shape, outlined ? chalk : line));
   group.rotation.set(turn[0], turn[1], turn[2], 'ZXY'); scene.add(group); group.updateMatrixWorld(true);
   camera.position.set(0, Math.sin(from), Math.cos(from)).multiplyScalar(10); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
@@ -29,4 +34,4 @@ function draw(item: ItemId, outlined: boolean): string {
   for (let s = SIZE * BIG / 2; s >= SIZE; s /= 2) { const c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(from2, 0, 0, s, s); from2 = c; }
   return from2.toDataURL('image/webp', 0.9);
 }
-Object.assign(window, { draw, weigh: (item: ItemId) => { const t = performance.now(), { solid, glow } = ITEM_SHAPES[item](); return [Math.round(performance.now() - t), ((solid?.index?.count ?? 0) + (glow?.index?.count ?? 0)) / 3]; } });
+Object.assign(window, { draw, weigh: (item: ItemId) => { const t = performance.now(), { solid, glow } = shapeOf(item); return [Math.round(performance.now() - t), ((solid?.index?.count ?? 0) + (glow?.index?.count ?? 0)) / 3]; } });

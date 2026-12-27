@@ -69,6 +69,7 @@ const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false :
 // WORLD=gear SHOW=seamantis begins beside the Seamantis in her silk, with a sword, boots and the Golden Thimble. SHOW=bellwether does the same on the mountain. With -ends behind either, one blow beats it.
 // WORLD=gear SHOW=farm begins beside a garden plot and a planter, with a pail and seeds.
 // WORLD=gear SHOW=mining begins between a rock of each kind with a Stone Pickaxe. SHOW=mining-rare and SHOW=mining-epic put something rare in every rock.
+// WORLD=wide SHOW=between begins in her glade in the world everyone plays in, with every patch in the bag, boards to load, levels, and fights to try them in.
 // WORLD=gear SHOW=offhands begins in a meadow with every weapon and damage off-hand to try, with any pendant and patch.
 // WORLD=gear SHOW=board DEV=1 begins at the patchwork board in the bag, with patches on it, and a free pocket.
 // WORLD=gear SHOW=items begins beside a workbench with a full bar, a mixed bag and enough to craft with.

@@ -1,6 +1,6 @@
 // The nine items in each person's bar, and the recipes they gather for. What is in the bag itself is in adventure.ts.
 import type { Adventure } from '../adventure';
-import { holds, isItemId, isLoose, isRecipeId, itemInfo, listItems, RECIPE_IDS, type ItemId, type Items, type RecipeId } from '../items';
+import { RECIPES, holds, isItemId, isLoose, isRecipeId, itemInfo, listItems, RECIPE_IDS, type ItemId, type Items, type RecipeId } from '../items';
 import { isPatch } from '../patchwork';
 import { KNOWN } from '../teaches';
 import type { Player } from '../world';
@@ -89,7 +89,9 @@ function hold(adventure: Adventure, player: Player, item: ItemId | null) {
 /** Someone crafted this. Unless it is in the bar or worn, it goes into the slot for what is new, in place of the last one, which stays in the bag. */
 export function justMade(adventure: Adventure, player: Player, item: ItemId) {
   const kept = read(adventure, player) ?? NOTHING_YET(adventure), bar = fill(kept.bar, [item]);
-  write(adventure, player, { ...kept, bar, fresh: Object.values(wornBy(adventure, player)).includes(item) ? kept.fresh : item });
+  // Nobody has to gather for it any more.
+  const chosen = kept.chosen.filter(id => RECIPES[id].makes !== item);
+  write(adventure, player, { ...kept, bar, chosen, fresh: Object.values(wornBy(adventure, player)).includes(item) ? kept.fresh : item });
 }
 
 export const bag: Feature = {

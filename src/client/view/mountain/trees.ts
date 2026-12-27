@@ -20,8 +20,10 @@ const MOST_STRUCK = 4, PUSH = 0.5, STIFF = 170, SLOWS = 5;
 const FOOT = 0.32, TOUCH = 0.09, BUMP = 0.42;
 /** How far around you what hides you opens, in tiles. */
 const OPEN = 0.95;
-/** How many tiles before a tree hides you it begins to open. */
-const SOON = 1.1;
+/** How far the side of a tree is from the middle of you when it begins to open and when it is all open. It covers one side of you at the first. */
+const SOON = 0.12, FULL = -0.1;
+/** Your feet, your middle and your head on the screen, in tiles from your middle. */
+const BODY = [-0.3, 0.1, 0.5];
 const BEND = /* glsl */`in vec4 aRoot, aCut, aCard; in float aDown; ${BREEZE_GLSL}
 uniform vec3 uStruck[${MOST_STRUCK}]; out vec2 vUv, vAt; out vec3 vWorld; out float vDown;
 const vec3 RIGHT = vec3(.7431, 0., -.6691), UPS = vec3(${n(-0.6691 * SIN)}, ${n(COS)}, ${n(-0.7431 * SIN)});
@@ -84,8 +86,8 @@ void main() { vec4 c = texture(uPicture, vUv); if (c.a < .08) discard; c.rgb /= 
   // What hides you opens around you in a plain circle, as everywhere.
   if (vDown > uMe.z && length((vAt - uMe.xy)*vec2(1., ${n(SIN)})) < uMe.w) discard;
 ${sheet !== FIRST ? '' : /* glsl */`
-  // At the edges of the land the clouds cover the trees as they do the ground.
-  float edge = min(vAt.x - ${n(FIRST.left)}, ${n(FIRST.right)} - vAt.x), high = ${n(FIRST.top)} + vAt.y*${n(SIN)}, thick = 1. - smoothstep(0., .35, min(edge/4., high/2.5) - ns(vAt*vec2(.3, .8))*.55); if (thick > 0.) c.rgb = mix(c.rgb, clouds(vAt), thick);`}
+  // At the edges of the land the trees fade into the clouds, as the ground does.
+  c.a *= 1. - sideMist(vAt);`}
   o = vec4(lit(c.rgb, vWorld), c.a*uShown); }`, { uWind: wind, uStruck: this.leans, uMe: this.me, uPicture: { value: null }, uShown: { value: 0 } }, { transparent: true }));
       // After the small plants, and from the back to the front.
       mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = -2.4 + i * 0.01; this.group.add(mesh);
@@ -123,17 +125,18 @@ ${sheet !== FIRST ? '' : /* glsl */`
   }
 
   near(x: number, z: number, far: number): Scenery[] { return this.firs.filter(s => Math.hypot(s.x - x, s.z - z) - s.radius < far); }
-  /** Opens the trees in front of you, the more the closer one is to hiding you. at: where you stand, in the mountain's tiles, and how high. */
+  /** Opens the trees in front of you, the more of you one covers. at: where you stand, in the mountain's tiles, and how high. */
   open(at: { u: number; v: number; y: number } | null, elapsed: number) {
     const { value } = this.me, high = at ? at.v - (at.y + 0.5) * COS / SIN : 0;
     let gap = Infinity;
     // How far you are beside the cone of a tree, above or below it, and in front of it.
     if (at) for (const page of this.pages) if (page.ready) for (const [u, v, y, , , w, h] of page.plants) {
       if (Math.abs(u - at.u) > 12 || Math.abs(v - at.v) > 24) continue;
-      const up = (v - high) * SIN - y * COS, tall = h / this.px, half = w / this.px / 2, narrow = 1 - up / tall;
-      gap = Math.min(gap, Math.max(Math.abs(u - at.u) - half * narrow * 0.9, -0.6 - up, up - tall, at.v + 0.1 - v - half * 0.84 * narrow));
+      const middle = (v - high) * SIN - y * COS, tall = h / this.px, half = w / this.px / 2;
+      // A cone covers your feet first beside it, and your head at its foot.
+      for (const part of BODY) { const up = middle + part, narrow = 1 - up / tall; gap = Math.min(gap, Math.max(Math.abs(u - at.u) - half * narrow * 0.9, -up, up - tall, at.v + 0.1 - v - half * 0.84 * narrow)); }
     }
-    value.w = OPEN * ease(value.w / OPEN, openAt(gap, SOON), elapsed);
+    value.w = OPEN * ease(value.w / OPEN, openAt(gap, SOON, FULL), elapsed);
     if (at) value.set(at.u, high, at.v + 0.1, value.w);
   }
   has(fir: Scenery) { return this.firs.includes(fir); }

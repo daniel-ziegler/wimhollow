@@ -28,6 +28,8 @@ export type AreaId = (typeof AREAS)[number]['id'];
 
 /** The Hollow between its old part and the new areas: from, to, and how far to each side. */
 export const LINKS: readonly (readonly [Point, Point, number])[] = [[[318, 306], [366, 350], 26], [[366, 350], [396, 408], 24], [[396, 408], [440, 440], 34]];
+/** The same once more along the shore, for an island. */
+export const TO_THE_SEA: typeof LINKS = [[[425, 706], [640, 690], 34], [[640, 690], [690, 640], 48], [[690, 640], [706, 470], 34]];
 
 export const NEW_DIRT: Layout['dirt'] = [
   // From Honeywood through the birches, and down past the flowers to the puffballs.

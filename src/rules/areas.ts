@@ -3,7 +3,7 @@
 // Like forest.ts, this may only use + - * / and square roots, because every browser and the server must grow the same.
 import feet from './area-feet.json';
 import solid from './area-solids.json';
-import { AREAS, FILL, FORDS, GATES, GLOW_POOLS, GRANDS, isDeck, LINKS, NEW_DIRT, NEW_STONES, RIVER, type Grand } from './areas-map';
+import { AREAS, FILL, FORDS, GATES, GLOW_POOLS, GRANDS, isDeck, LINKS, NEW_DIRT, NEW_STONES, RIVER, TO_THE_SEA, type Grand } from './areas-map';
 import { chance, CHUNK, noise, type Wild } from './forest';
 import { GREEN_TOP, seenFrom, TREE_LOOKS } from './hollow';
 import type { Scenery, Solid, Tile, WorldMap } from './map';
@@ -32,7 +32,7 @@ const PAST = 24, STEP = 2, NONE = 255; // tiles past the edges where it is known
 const MELT = 26; // tiles over which the spots of one area grow together
 const RIM = 11; // the Hollow reaches this far past its areas
 /** Which area every point of the land is in and how deep, and how far it is into the new parts of the Hollow. */
-function zones(old: Wild, size: number, kept: readonly { x: number; z: number; radius: number }[]) {
+function zones(old: Wild, size: number, kept: readonly { x: number; z: number; radius: number }[], links = LINKS) {
   const across = Math.floor((size + PAST * 2) / STEP) + 1, area = new Uint8Array(across * across).fill(NONE), deep = new Float32Array(across * across), purple = new Float32Array(across * across).fill(-40);
   const boxes = AREAS.map(({ spots }) => ({ west: Math.min(...spots.map(s => s[0] - s[2])) - 52, east: Math.max(...spots.map(s => s[0] + s[2])) + 52, north: Math.min(...spots.map(s => s[1] - s[2])) - 52, south: Math.max(...spots.map(s => s[1] + s[2])) + 52 }));
   for (let j = 0; j < across; j++) for (let i = 0; i < across; i++) {
@@ -47,7 +47,7 @@ function zones(old: Wild, size: number, kept: readonly { x: number; z: number; r
       return most - (noise(x / 30 + 9, z / 30 + 9, 80 + id.length * 7 + id.charCodeAt(0)) - 0.5) * 50 - rough;
     });
     let hollow = -99;
-    for (const [[ax, az], [bx, bz], reach] of LINKS) {
+    for (const [[ax, az], [bx, bz], reach] of links) {
       const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
       hollow = Math.max(hollow, reach - length(ax + dx * t - x, az + dz * t - z) - rough * 0.7 - (noise(x / 34 + 9, z / 34 + 9, 71) - 0.5) * 28);
     }
@@ -82,11 +82,12 @@ const RUINS_APART = 46, RUINS = 7;
 
 /** The same land with the areas, and everything between them.
  * winding: the Boulder Brook as its picture has it, with great boulders, more bends and bridges, stepping stones and shallow water to get across. See brook.ts.
+ * island: the Hollow reaches the shore in the south-east. See coast.ts.
  * whole: everything stops people as wide as it is, down to its roots and up to a person's height. On `wide-2` people could walk into some of it. */
-export function withAreas(land: WorldMap, whole = false, winding = false): WorldMap {
+export function withAreas(land: WorldMap, whole = false, winding = false, island = false): WorldMap {
   const old = land.wild!, { size } = land, chunks = size / CHUNK, { boss, arena, mantis } = land;
   const kept = [...REGIONS.map(({ x, z, radius }) => ({ x, z, radius: radius + 8 })), { x: 56, z: 66, radius: 60 }, { ...boss!, radius: 40 }];
-  const known = zones(old, size, kept), dirt = toLines(NEW_DIRT), stones = toLines(NEW_STONES), river = winding ? toLines([COURSE], 1) : toLines([RIVER]);
+  const known = zones(old, size, kept, island ? [...LINKS, ...TO_THE_SEA] : LINKS), dirt = toLines(NEW_DIRT), stones = toLines(NEW_STONES), river = winding ? toLines([COURSE], 1) : toLines([RIVER]);
   const hollow = (x: number, z: number) => Math.max(old.hollow!(x, z), Math.min(1, Math.max(0, (known.purple(x, z) + (noise(x * 0.3, z * 0.3, 73) - 0.5) * 3) / 4 + 0.5)));
 
   const over = winding ? crossings((x, z) => Math.min(dirt(x, z), length(x - BROKEN[0], z - BROKEN[1])), size) : [], fords: readonly Point[] = winding ? over.filter(c => c.kind === 'ford').map(c => [c.x, c.z]) : FORDS, bridges = over.filter(c => c.kind === 'bridge');

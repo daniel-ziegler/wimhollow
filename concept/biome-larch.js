@@ -6,9 +6,12 @@ export function make() {
   seed(72); const GOLD = ['#8f5a30', '#bd8234', '#e0ab42', '#f2cb62', '#fbe699'], AMBER = ['#7d3a25', '#a8552a', '#d07a34', '#e9a24a', '#f7cc7c'], ROSEHIP = ['#6d2a32', '#a33f3c', '#cf6048', '#e98a62', '#f7b98e'];
   const E = ledge([[-20, -1.8], [-10, -.4], [-4, -1.6], [3, -2.4], [10, -1.2], [20, -2.6]], 9), SU = 2.4, trees = [];
   const way = (u, v) => { const c = v > E(SU) ? SU + (v - E(SU) - 1.4) * -.35 + Math.sin(v * .5) * .6 : SU + (E(SU) - v) * .12; return Math.abs(u - c) < .75 + (ns(u * 1.7, v * 1.7) - .5) * .5 && (v > E(SU) + 1.2 || v < E(SU) - 1.6); };
-  const g = land({ rim: { r: 19.5, q: 13.5, seed: 33 }, W: 21, free: [[-9, 11.4, 1.8], [17.6, 5, 1.7]], snowy: -1.1, levels: [{ E, h: 2.7, seed: 23, stair: SU, o: { cap: .1 } }, { E: ledge([[-20, -11], [-6, -12.4], [6, -12], [20, -10.6]], 33), h: 3.2, seed: 15, o: { cap: .3 } }], path: way, tufts: 44000,
+  /** The highest level comes down in steps toward both ends, so that it doesn't end as a wall at the outline. 1 is its full height. */
+  const crest = u => { const t = ss(0, 1, Math.min((u + 11.4) / 6.4, (15 - u) / 7)), n = 3.4, a = t * n; return (Math.floor(a) + ss(.35, .75, a % 1)) / n * .75 + t * .25; };
+  const g = land({ rim: { r: 19.5, q: 13.5, seed: 33 }, W: 21, free: [[-9, 11.4, 1.8], [17.6, 5, 1.7]], snowy: -1.1, levels: [{ E, h: 2.7, seed: 23, stair: SU, o: { cap: .1 } }, { E: ledge([[-20, -11], [-6, -12.4], [6, -12], [20, -10.6]], 33), h: 3.2, seed: 15, crest, o: { cap: .3 } }], path: way, tufts: 44000,
     fields: [[-13.4, -7.4, 3.6, 1.9], [11.8, -8.0, 4, 2.0], [-6.6, 2.4, 4.4, 2.0], [9.6, 1.6, 3.6, 1.6], [0, -15.6, 26, 3.4]],
     more: `float gold(vec2 q) { return ns(q*.42 + 70.)*.6 + ns(q*1.5)*.28 + ns(q*5.)*.12; }`, floor: `{ float r = gold(q); c = mix(c, ${G('#c9b45e')}, edge(.60, r)*.85); c = mix(c, ${G('#dfae4e')}, edge(.68, r)*.9); c = mix(c, ${G('#f0c766')}, edge(.80, ns(q*vec2(6., 9.)))*edge(.56, r)*.8); }` });
+  for (const u of [-11.6, -10.6, -9.6, 12.4, 13.4, 14.4, 15.4]) g.solid.push([u, -12.6, 1]); // nobody walks up its low ends
   steps(g.levels[0], { snow: 0 });
   const top = E(SU) - 2.6; arch(g.on(SU + .3, top), 1.05, 1.9, { deep: .36, w: .3, snow: .3, keep: f => f < .36 || f > .5, left: 1.9 });
   wall(g.on, [[SU - 5.6, top + .5], [SU - 1.45, top]], t => .4 + 1.3 * t * t, { thick: .3, snow: .3 }); wall(g.on, [[SU + 2.05, top], [SU + 5.4, top + .4]], t => 1.7 - 1.3 * ss(.1, .8, t), { thick: .3, snow: .3 });

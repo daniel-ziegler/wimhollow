@@ -10,12 +10,13 @@ import type { Game } from './game';
 import { GARDENS } from '../rules/features/puzzle-board';
 import { gatesOf } from '../rules/features/grove';
 import { GUIDE_STEPS, type GuideStep } from '../rules/features/guide-steps';
+import { wimIn } from '../rules/features/wim';
 import { canSew, hasSewn } from './sewing';
 
 /** Somewhere that sparkles: its middle, how far the sparkles reach across and down the screen and up, in tiles, and how many show at once. */
 export interface Place { x: number; z: number; wide: number; deep: number; tall: number; count: number; /** How far they stay in front of its middle, so that nothing round hides them. */ front?: number }
 export interface Goal {
-  text: string; done: boolean; count?: string; /** On the first trail, where a goal moves up the list once it is done. */ step?: GuideStep;
+  text: string; done: boolean; count?: string; /** On the first trail, where a goal moves up the list once it is done. */ step?: GuideStep; /** Tells it apart from the others where its words change or it comes and goes. */ id?: string;
   /** The big things to go to for it now. Never small ones, such as a single item to pick up. */
   places(): Place[];
 }
@@ -53,7 +54,7 @@ const listed = (words: readonly string[]) => (words.length < 2 ? words.join('') 
 function benchGoal(game: Game, done: boolean): Goal {
   const needs = listItems(RECIPES.workbench.needs), all = needs.reduce((sum, [, of]) => sum + of, 0), have = needs.reduce((sum, [item, of]) => sum + Math.min(of, game.bag[item] ?? 0), 0);
   const text = done ? 'Make a workbench' : game.bag.workbench ? 'Put your workbench down' : have === all ? 'Craft a workbench: open your bag, then Recipes' : `Gather ${needs.map(([item, of]) => `${of} ${item === 'branch' ? 'branches' : 'stones'}`).join(' and ')} for a workbench`;
-  return { text, done, ...(done || game.bag.workbench || have === all ? {} : { count: `${have}/${all}` }), places: () => [] };
+  return { text, done, id: 'bench', ...(done || game.bag.workbench || have === all ? {} : { count: `${have}/${all}` }), places: () => [] };
 }
 
 /** Everyone solves the puzzles together. The weapon and the Wartlock are your own. */
@@ -67,6 +68,7 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
     return [{ text, done, places() { const { boss } = fightOf(game); return boss?.resting && boss.name === name ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; } }];
   };
   return [
+    ...(told.wim ? [{ text: 'Talk to Wim', done: false, places: () => { const at = wimIn(things); return at ? [{ ...at, wide: 1.2, ...STARS }] : []; } }] : []),
     {
       text: 'Solve the puzzles', done: puzzles.length > 0 && solved === puzzles.length, count: `${solved}/${puzzles.length}`,
       places: () => puzzles.flatMap(({ kind, x, z, state }): Place[] => {
@@ -77,7 +79,7 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
         return garden ? [{ x: garden.x, z: garden.z, wide: garden.wide, deep: garden.deep, tall: 1.2, count: Math.round(garden.wide * 2) }] : [];
       }),
     },
-    ...(game.gear ? [benchGoal(game, things.some(t => t.kind === 'workbench'))] : []),
+    ...(game.gear ? [benchGoal(game, told.bench || things.some(t => t.kind === 'workbench'))] : []),
     {
       text: 'Forge the weapon', done: listItems(game.bag).some(([item]) => itemInfo(item).wear === 'weapon'),
       // Only once it can be made there, and only the closest one, because everyone has their own.

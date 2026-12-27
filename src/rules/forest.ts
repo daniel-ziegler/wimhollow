@@ -3,6 +3,7 @@
 //
 // Trees keep their number for good, and saves hold those numbers. So once people have changed a world grown by this
 // code, don't change what it grows: copy it, change the copy, and give that a new name in lands.ts.
+import type { Coast } from './coast';
 import type { Deck } from './decks';
 import { seeded, type Scenery, type Tile, type WorldMap } from './map';
 
@@ -43,6 +44,8 @@ export interface Wild {
   deep?(x: number, z: number): number;
   /** Bridges and stones that people walk on over water. */
   decks?: readonly Deck[];
+  /** Where the land ends in the sea, on land that is an island. */
+  coast?: Coast;
   /** What stands in one chunk. */
   scenery(cx: number, cz: number): Scenery[];
 }
