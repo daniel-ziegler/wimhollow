@@ -11,7 +11,7 @@ import { FlatBall, shed, slivers as pieces, Sparks } from './fireball-looks';
 import { elementsOf } from '../../elements';
 import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
-import { acrossOf } from './made-of';
+import { acrossOf } from '../../makings/ways';
 import { coresOf } from './cores';
 import type { FeatureView, Scene } from './scene';
 import { PLOPS, shard } from './toad-fall';

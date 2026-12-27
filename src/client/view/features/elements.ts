@@ -2,12 +2,13 @@
 // How the effects look and move is in client/pack/, with all their numbers in look.ts. How an enemy takes them is in client/pack/sting.ts.
 import * as THREE from 'three';
 import { FIRE, LIFE, LIGHTNING, type ElementNews, type Mark } from '../../../rules/features/elements';
-import type { Element } from '../../../rules/features/build';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import type { Game, Person } from '../../game';
+import { mixOf } from '../../makings/mix';
 import { ARC } from '../../pack/arc';
+import type { Element } from '../../pack/look';
 import { Coat, edges, Trails } from '../../pack/edge';
 import { Field } from '../../pack/field';
 import { Effects } from '../../pack/fx';
@@ -74,7 +75,10 @@ class ElementScene implements Scene {
   /** The effects of an element, which are drawn for as long as this needs. */
   private use(e: Element, ms: number): Effects {
     if (this.warm) { this.warm = false; for (const { effects } of this.fx.values()) { effects.clear(); effects.land = this.ripples; } }
-    const f = this.fx.get(e)!; f.until = Math.max(f.until, this.now + ms + LINGER); f.effects.facing.copy(FACING); return f.effects;
+    let f = this.fx.get(e);
+    // Only for trying what no pendant gives yet (client/makings/). It isn't made ready ahead of time.
+    if (!f) { const effects = new Effects(); effects.element = e; effects.land = this.ripples; this.fx.set(e, f = { effects, until: 0 }); this.group.add(effects.group); }
+    f.until = Math.max(f.until, this.now + ms + LINGER); f.effects.facing.copy(FACING); return f.effects;
   }
   private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run }); }
   /** Where an enemy is in each picture. One that is gone, and a boss, stays where it was. */
@@ -101,7 +105,8 @@ class ElementScene implements Scene {
     });
   }
   private burn(mark: Mark, big: boolean) {
-    const long = big ? CALM.big : CALM.fire, [id] = mark;
+    // Wool burns longer than what is full of honey.
+    const [id] = mark, imp = id ? this.fight.imps.get(id) : undefined, long = (big ? CALM.big : CALM.fire) * (imp ? mixOf('fists', 'fire', imp.kind).stays : 1);
     if (id) { const ail = this.elements.ail(id), again = this.now < ail.burnt; if (!again) ail.burn = this.now; ail.burnt = Math.max(ail.burnt, this.now + long); if (again) return; }
     this.use('fire', 850).mark('fire', 0, 0.3, 0, 0.5, 850, 0, this.seen(mark));
   }
