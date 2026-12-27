@@ -1,6 +1,7 @@
 // The lands that saved worlds stand on: none of them ever changes, and on those people play, everything can be walked to.
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
+import { isHeld, treesOf } from '../src/rules/chopping';
 import { USE_REACH } from '../src/rules/config';
 import type { Land } from '../src/rules/land';
 import { LANDS, WORLDS, type LandName } from '../src/rules/lands';
@@ -44,14 +45,27 @@ function reached(land: Land) {
     return false;
   };
 }
-it.each(['prototype', 'gear', 'wide'] as const)('everything in the world %s can be walked to once the brambles are gone', name => {
-  const skip = () => {}, world = new World(LANDS[WORLDS[name]]()), { map } = world.land;
+function started(name: 'prototype' | 'gear' | 'wide') {
+  const skip = () => {}, world = new World(LANDS[WORLDS[name]]());
   let roll = 7;
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => 1e12, random: () => (roll = (roll * 16807) % 2147483647) / 2147483647, cleared: skip, tell: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } }, false, name !== 'prototype');
+  return { world, adventure };
+}
+it.each(['prototype', 'gear', 'wide'] as const)('everything in the world %s can be walked to once the brambles are gone', name => {
+  const { world, adventure } = started(name), { map } = world.land;
   for (const bramble of adventure.thingsOf('bramble')) adventure.remove(bramble);
   const canReach = reached(world.land), things = [...adventure.things.values()].filter(t => t.kind !== 'ruin_stone');
   expect(things.length).toBeGreaterThan(50);
   // The middle of a fence garden is further from its edge than that of other things.
   expect(things.filter(t => !canReach(t, t.kind === 'garden' ? 4 : USE_REACH))).toEqual([]);
   for (const [what, spot] of Object.entries({ boss: map.boss, keyChest: map.keyChest, mantis: map.mantis, ram: map.ram })) if (spot) expect(canReach(spot, USE_REACH), what).toBe(true);
+});
+it('no closed place opens when people cut every tree that they can', () => {
+  const { world: { land }, adventure } = started('wide'), things = [...adventure.things.values()], shut = () => { const canReach = reached(land); return things.filter(t => !canReach(t, 1)).map(t => `${t.kind} ${t.x} ${t.z}`); };
+  const before = shut(), trees = [...treesOf(land).values()].filter(t => !isHeld(land, t));
+  expect(before.length).toBeGreaterThan(0); expect(trees.length).toBeGreaterThan(5000);
+  for (const tree of trees) land.felled.add(tree.id);
+  // Something may be easier to get at from the side of a tree, but nothing behind brambles.
+  const after = new Set(shut()), opened = before.filter(t => !after.has(t));
+  expect(opened).toEqual([]);
 });

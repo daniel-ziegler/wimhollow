@@ -2,12 +2,12 @@
 // items.ts puts them into ITEMS and RECIPES. No other world hands them out or lists them. What each one does is in client/ui/tips.ts.
 import type { ItemInfo } from './items';
 
-/** The metal that all weapons of the second tier are made of, as players read it. Its colors are in client/view/gear/dawnsilver.ts. */
+/** All weapons of the first tier but the Bloom Staff, which Tobias wants as it is, are made of thistle and named after it, and all of the second of this metal, so that people see at once how good one is. This is its name as players read it. Its colors are in client/view/gear/dawnsilver.ts. */
 export const METAL = 'Silver';
 /** Never rename an id, because saved bags hold it. */
 export const GEAR_ITEMS = {
-  // Main hand, off-hand, boots and pendants. The Short Sword, Leather Boots and Fire Pendant are in items.ts.
-  greatsword: { name: 'Greatsword', group: 'weapons', wear: 'weapon', both: true },
+  // Main hand, off-hand, boots and pendants. The Thistle Sword, Leather Boots and Fire Pendant are in items.ts.
+  greatsword: { name: 'Thistle Greatsword', group: 'weapons', wear: 'weapon', both: true },
   // The second tier, all of METAL, see features/tiers.ts.
   moonsliver: { name: 'Silver Sword', group: 'weapons', wear: 'weapon' },
   frostfang: { name: 'Silver Greatsword', group: 'weapons', wear: 'weapon', both: true },
@@ -15,13 +15,13 @@ export const GEAR_ITEMS = {
   ramhorn_bow: { name: 'Silver Bow', group: 'weapons', wear: 'weapon' },
   cloud_staff: { name: 'Silver Staff', group: 'weapons', wear: 'weapon' },
   edelweiss_spear: { name: 'Silver Spear', group: 'weapons', wear: 'weapon' },
-  storm_staff: { name: 'Storm Staff', group: 'weapons', wear: 'weapon', both: true },
+  storm_staff: { name: 'Silver Storm Staff', group: 'weapons', wear: 'weapon', both: true },
   bloom_staff: { name: 'Bloom Staff', group: 'weapons', wear: 'weapon' },
-  harvest_sickle: { name: 'Harvest Sickle', group: 'weapons', wear: 'weapon' },
-  acorn_maul: { name: 'Acorn Maul', group: 'weapons', wear: 'weapon' },
+  harvest_sickle: { name: 'Thistle Sickle', group: 'weapons', wear: 'weapon' },
+  acorn_maul: { name: 'Thistle Hammer', group: 'weapons', wear: 'weapon' },
   acorn_shield: { name: 'Acorn Shield', group: 'weapons', wear: 'offhand' },
   glow_lantern: { name: 'Glow Lantern', group: 'weapons', wear: 'offhand' },
-  willow_bow: { name: 'Willow Bow', group: 'weapons', wear: 'weapon' },
+  willow_bow: { name: 'Thistle Bow', group: 'weapons', wear: 'weapon' },
   spool_quiver: { name: 'Spool Quiver', group: 'weapons', wear: 'offhand' },
   // The off-hands for doing damage, see features/offhand-ideas.ts.
   pincushion: { name: 'Pincushion', group: 'weapons', wear: 'offhand' },
@@ -140,13 +140,13 @@ export const GEAR_RECIPES = {
   leather_boots: { makes: 'leather_boots', needs: { thistle_tuft: 2, reed: 2 } },
   fire_pendant: { makes: 'fire_pendant', needs: { ember: 1, amber: 3, glowcap: 3 } },
   bloom_staff: { makes: 'bloom_staff', needs: { branch: 4, glow_gem: 3, amber: 1 } },
-  harvest_sickle: { makes: 'harvest_sickle', needs: { branch: 2, stone: 4, glow_gem: 2 } },
-  acorn_maul: { makes: 'acorn_maul', needs: { oak_wood: 4, stone: 6, wobble_stone: 3 } },
-  // Simple ones for now, until there is more to craft with. Each weapon of the second tier is made from the older one that it is held like. All of them take METAL, which people mine on the mountain. A rock gives 2.
-  greatsword: { makes: 'greatsword', needs: { oak_wood: 4, stone: 6, glow_gem: 4, thistle_tuft: 3 } },
-  willow_bow: { makes: 'willow_bow', needs: { birch_wood: 3, reed: 4, thistle_tuft: 2 } },
+  harvest_sickle: { makes: 'harvest_sickle', needs: { thistle_tuft: 4, branch: 3, glow_gem: 2 } },
+  acorn_maul: { makes: 'acorn_maul', needs: { thistle_tuft: 5, birch_wood: 3, stone: 4 } },
+  // The thistle ones take what lies around, what imps drop, or what a Stone Axe cuts: never amber, nor oak, which takes an Amber Axe. Each weapon of the second tier is made from the older one that it is held like. All of them take METAL, which people mine on the mountain. A rock gives 2.
+  greatsword: { makes: 'greatsword', needs: { thistle_tuft: 6, birch_wood: 4, glow_gem: 3 } },
+  willow_bow: { makes: 'willow_bow', needs: { thistle_tuft: 4, birch_wood: 3, reed: 4 } },
   spool_quiver: { makes: 'spool_quiver', needs: { birch_wood: 1, reed: 3, soft_fur: 1 } },
-  pincushion: { makes: 'pincushion', needs: { thistle_tuft: 4, soft_fur: 2, amber: 1 } },
+  pincushion: { makes: 'pincushion', needs: { thistle_tuft: 4, soft_fur: 2 } },
   swallowtail: { makes: 'swallowtail', needs: { stone: 4, whirl_feather: 2, reed: 2 } },
   fiddlehead: { makes: 'fiddlehead', needs: { reed: 5, moon_moss: 2, glow_gem: 2 } },
   moonsliver: { makes: 'moonsliver', needs: { thorn_sword: 1, dawnsilver: 6 } },
@@ -157,7 +157,7 @@ export const GEAR_RECIPES = {
   edelweiss_spear: { makes: 'edelweiss_spear', needs: { redwood: 3, dawnsilver: 8 } },
   storm_staff: { makes: 'storm_staff', needs: { bloom_staff: 1, redwood: 3, dawnsilver: 8 } },
   acorn_shield: { makes: 'acorn_shield', needs: { branch: 4, stone: 2, amber: 1 } },
-  glow_lantern: { makes: 'glow_lantern', needs: { glow_gem: 2, reed: 3, amber: 1 } },
+  glow_lantern: { makes: 'glow_lantern', needs: { glow_gem: 3, reed: 3 } },
   clover_boots: { makes: 'clover_boots', needs: { soft_fur: 3, moon_moss: 2, reed: 3 } },
   lightning_pendant: { makes: 'lightning_pendant', needs: { storm_pearl: 1, ice_shard: 3, horn_chip: 1 } },
   life_pendant: { makes: 'life_pendant', needs: { living_thread: 1, glow_gem: 3, reed: 2 } },

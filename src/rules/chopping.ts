@@ -34,12 +34,12 @@ export function woodOf({ kind, look }: Scenery): Wood | null {
 }
 export const nameOf = ({ item, wood }: Tree) => (item.kind === 'oak' ? 'Tree' : item.kind === 'hollowtree' ? 'Purple tree' : wood === 'birch' ? 'Birch' : 'Giant tree');
 const known = new WeakMap<Land['map'], ReadonlyMap<number, Tree>>();
-/** All trees of a land, standing or not. Only wild land has any that can be cut. */
+/** All trees of a land, standing or not. */
 export function treesOf({ map }: Pick<Land, 'map'>): ReadonlyMap<number, Tree> {
   let all = known.get(map);
   if (!all) {
     const found = new Map<number, Tree>();
-    if (map.wild) for (const item of map.scenery) { const wood = woodOf(item); if (wood) found.set(item.id, { id: item.id, x: item.x, z: item.z, wood, item, wide: item.kind === 'oak' ? oakFoot(item) : item.kind === 'grand' ? GRANDS[item.look!]!.foot * item.size : item.radius }); }
+    for (const item of map.scenery) { const wood = woodOf(item); if (wood) found.set(item.id, { id: item.id, x: item.x, z: item.z, wood, item, wide: item.kind === 'oak' ? oakFoot(item) : item.kind === 'grand' ? GRANDS[item.look!]!.foot * item.size : item.radius }); }
     known.set(map, all = found);
   }
   return all;

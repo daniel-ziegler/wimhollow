@@ -39,7 +39,7 @@ import { Waterfall } from '../waterfall/waterfall';
 import { cutGround, FOREST_ENDS, Mountain } from '../mountain/mountain';
 import { MOUNTAIN_PATH, withMountainPath } from '../../../rules/mountain-path';
 import { feet } from './feet';
-import type { Behind } from '../backdrop';
+import type { Behind, Stirred } from '../backdrop';
 import { STYLE, usualSettings, type ForestSettings } from './style';
 
 /** Points of the ground map along each tile. The largest land has fewer, or a phone couldn't hold the map. */
@@ -69,7 +69,11 @@ const shapeOf = ({ kind, look }: Scenery): Shape | null =>
   kind === 'oak' || kind === 'hollowtree' ? kind : kind === 'bush' ? (look === undefined ? 'bush' : 'hollowbush') : kind === 'rock' ? (look === undefined ? 'rock' : 'hollowrock') : null;
 /** How things shake when they are struck. push: how fast they lean over, for each tile of their height. stiff and slows: how they swing back. rustles: how far their leaves fly about, in tiles. */
 const SHAKES = { tree: { push: 0.55, stiff: 210, slows: 5.5, rustles: 0.05 }, bush: { push: 5.5, stiff: 240, slows: 9, rustles: 0.045 } } as const;
-interface Shaken { x: number; z: number; speedX: number; speedZ: number; rustle: number; push: number; stiff: number; slows: number; rustles: number }
+/** How long plants move after a gust, in seconds, how far they lean out of it and how high they are at most, in tiles. */
+const BLOWS = 1, LEANS = 0.7, PLANT = 1.4;
+/** The room that things take up while they shake or fall, in tiles at size 1. */
+const ROOMS = { bush: { reach: 1.5, tall: 1.8 }, tree: { reach: 3.4, tall: 5.5 }, fall: { reach: 6.5, tall: 5.5 } } as const;
+interface Shaken { item: Scenery; x: number; z: number; speedX: number; speedZ: number; rustle: number; push: number; stiff: number; slows: number; rustles: number }
 const isTree = (s: Scenery) => s.kind === 'oak' || s.kind === 'hollowtree';
 
 /** stub: only its stump. */
@@ -79,8 +83,18 @@ interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh
 export class ForestView implements LandView {
   readonly group = new THREE.Group();
   /** What backdrop.ts draws. */
-  get backdrop(): Behind { const all = [...this.chunks.values()]; return { trees: this.stands.map(s => s.mesh), plants: all.map(c => c.plants), ground: all.map(c => c.ground), lively: this.falling.size > 0 || this.struck.size > 0 || this.moving > 0, arranged: this.arranged, hole: this.opened ? this.hole.set(this.paint.values.uMe.value.x, this.paint.values.uMe.value.y, this.paint.values.uMe.value.z, this.settings.open * 1.2 + ROOM) : this.hole.set(0, 0, 0, 0), leaveOut: this.paint.trees.uniforms.uHole!.value, left: this.left }; }
+  get backdrop(): Behind { const all = [...this.chunks.values()]; return { trees: this.stands.map(s => s.mesh), plants: all.map(c => c.plants), ground: all.map(c => c.ground), stirred: this.stirred(), arranged: this.arranged, hole: this.opened ? this.hole.set(this.paint.values.uMe.value.x, this.paint.values.uMe.value.y, this.paint.values.uMe.value.z, this.settings.open * 1.2 + ROOM) : this.hole.set(0, 0, 0, 0), leaveOut: this.paint.trees.uniforms.uHole!.value, left: this.left }; }
   private readonly hole = new THREE.Vector4();
+  /** Where plants still move from a gust, and for how many more seconds. */
+  private gusts: { x: number; z: number; reach: number; left: number }[] = [];
+  private stirred(): Stirred[] {
+    const high = (x: number, z: number) => this.wild.raised?.(x, z) ?? 0, all: Stirred[] = this.gusts.map(({ x, z, reach }) => ({ x, y: high(x, z), z, reach: reach + LEANS, tall: PLANT }));
+    const add = ({ x, z, size }: Scenery, { reach, tall }: { reach: number; tall: number }) => all.push({ x, y: high(x, z), z, reach: reach * size, tall: tall * size });
+    for (const [id, { item }] of this.struck) if (!this.falling.has(id)) add(item, isTree(item) ? ROOMS.tree : ROOMS.bush);
+    for (const { item } of this.falling.values()) add(item, ROOMS.fall);
+    for (const { item, falls } of this.moved.values()) add(item, falls ? ROOMS.fall : ROOMS.tree);
+    return all;
+  }
   /** Called with the hole of the backdrop that shows now, whose treetops are then drawn on top of it. */
   private readonly left = (hole: THREE.Vector4) => { this.paint.nearby.uniforms.uHole!.value.copy(hole); for (const { mesh, near } of this.stands) if (near) { near.visible = hole.w > 0 && mesh.visible; near.count = mesh.count; } };
   private arranged = 0;
@@ -120,7 +134,8 @@ export class ForestView implements LandView {
   private readonly struck = new Map<number, Shaken>();
   /** Trees that people are cutting, and for how many more pictures any of those moves. */
   private readonly held = new Map<number, Held>();
-  private moving = 0;
+  /** Those that just moved, for how many more pictures, and whether they fall. */
+  private readonly moved = new Map<number, { item: Scenery; left: number; falls: boolean }>();
   private canopy: readonly Scenery[] = [];
   private readonly crowns: Record<'oak' | 'hollowtree', Blob[][]>;
   /** Where the Mushroom Hollow and the paths are, one point for each tile. */
@@ -245,7 +260,7 @@ export class ForestView implements LandView {
   }
 
   // ---- changes ----
-  reset(land: Land) { this.land = land; this.falling.clear(); this.held.clear(); this.forget(); }
+  reset(land: Land) { this.land = land; this.falling.clear(); this.held.clear(); this.moved.clear(); this.forget(); }
   private forget() { for (const chunk of this.chunks.values()) this.drop(chunk); this.stale = true; }
 
   felled(id: number) {
@@ -270,7 +285,7 @@ export class ForestView implements LandView {
   hold(item: Scenery, how: Held | null) {
     const before = this.held.get(item.id);
     if (item.kind === 'grand') this.areas?.hold(item, how);
-    this.moving = 2;
+    if (item.kind !== 'grand') this.moved.set(item.id, { item, left: 2, falls: !!(how ?? before)?.parted });
     if (how) this.held.set(item.id, how); else this.held.delete(item.id);
     if (before?.parted === how?.parted && !before === !how) return;
     this.stale = true;
@@ -302,6 +317,9 @@ export class ForestView implements LandView {
 
   /** Sends it a little more of the pictures that are on their way. Call once for each picture, also while nothing is drawn. */
   sendMore(renderer: THREE.WebGLRenderer) { this.areas?.send(renderer); }
+
+  /** Samples of what comes near only later, see `Scene.first`. */
+  first() { return this.shore?.first() ?? []; }
 
   /** The path to the mountain, on land that has one. */
   showPath(open: boolean) {
@@ -472,6 +490,7 @@ export class ForestView implements LandView {
     v.uBeds.value.forEach((spot, i) => { const bed = look.beds[i]; if (bed) spot.set(bed.x, bed.z, bed.lie); else spot.z = 0; });
 
     this.tread.frame(look.focus, look.walkers, look.elapsed);
+    if (this.gusts.length) this.gusts = this.gusts.filter(g => (g.left -= look.elapsed) > 0);
     for (const { cx, cz, plants: { geometry } } of this.chunks.values()) {
       const card = this.tread.moves(cx, cz) ? this.bendy : this.card;
       if (geometry.index !== card.index) { geometry.index = card.index; geometry.setAttribute('position', card.getAttribute('position')); }
@@ -583,14 +602,19 @@ export class ForestView implements LandView {
     const own = isTree(item) ? SHAKES.tree : item.kind === 'bush' ? SHAKES.bush : null;
     if (!own) return;
     let shaken = this.struck.get(item.id);
-    if (!shaken) this.struck.set(item.id, shaken = { ...own, x: 0, z: 0, speedX: 0, speedZ: 0, rustle: 0 });
+    if (!shaken) this.struck.set(item.id, shaken = { ...own, item, x: 0, z: 0, speedX: 0, speedZ: 0, rustle: 0 });
     shaken.speedX += Math.sin(way) * own.push * hard; shaken.speedZ += Math.cos(way) * own.push * hard;
     const fast = Math.hypot(shaken.speedX, shaken.speedZ), most = own.push * 2;
     if (fast > most) { shaken.speedX *= most / fast; shaken.speedZ *= most / fast; }
     shaken.rustle = Math.min(own.rustles * 1.6, Math.max(shaken.rustle, own.rustles * hard));
   }
   /** A gust over the plants, see `Tread.gust`. */
-  gust(...gust: Parameters<Tread['gust']>) { this.tread.gust(...gust); }
+  gust(...gust: Parameters<Tread['gust']>) {
+    this.tread.gust(...gust);
+    // The next moments of a swing or a dash belong to the same gust, unless it gets too long.
+    const [x, z, reach] = gust, same = this.gusts.find(g => Math.hypot(g.x - x, g.z - z) + reach < Math.max(g.reach, 3.5));
+    if (same) { same.reach = Math.max(same.reach, Math.hypot(same.x - x, same.z - z) + reach); same.left = BLOWS; } else this.gusts.push({ x, z, reach, left: BLOWS });
+  }
   /** The small plants that someone comes past on their way from one place to another, this far to each side: where, and the color of their petals, or null for grass and leaves. */
   *passed(from: { x: number; z: number }, to: { x: number; z: number }, wide: number): Generator<{ x: number; z: number; petal: number | null }> {
     const dx = to.x - from.x, dz = to.z - from.z, long = Math.hypot(dx, dz), chunkOf = (v: number) => Math.floor(v / CHUNK);
@@ -610,8 +634,8 @@ export class ForestView implements LandView {
 
   /** Moves what was struck on by a moment. Only those few are put in their place again. */
   private shake(elapsed: number) {
-    if (!this.struck.size && !this.moving) return;
-    this.moving = Math.max(0, this.moving - 1);
+    if (!this.struck.size && !this.moved.size) return;
+    for (const [id, m] of this.moved) if (!m.left--) this.moved.delete(id);
     const over: number[] = [];
     for (const [id, s] of this.struck) {
       // In short steps, so that a slow picture can't make it swing wildly.

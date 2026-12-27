@@ -39,35 +39,69 @@ export const INSTEAD: ((item: ItemId) => string | null)[] = [];
 const insteadOf = (item: ItemId) => INSTEAD.map(say => say(item)).find(text => text !== null);
 
 const GAP = 12, WIDE = 300;
+/** How long it takes to fade, in milliseconds, as in tip.css. */
+const FADES_MS = 300;
 export class Tip {
   private readonly card = document.createElement('div');
-  private on: Element | null = null;
+  /** What it is about, and the panel around that. */
+  private on: HTMLElement | null = null;
+  private panel: Element | null = null;
+  /** Runs while it only shows for a moment. */
+  private timer = 0;
 
   /** within: what it listens to. home: where the card goes. */
-  constructor(within: HTMLElement, home = within) {
+  constructor(private readonly within: HTMLElement, home = within) {
     this.card.id = 'tip'; this.card.hidden = true; this.card.setAttribute('role', 'tooltip');
     home.append(this.card);
-    const over = (e: Event) => { this.show((e.target as Element).closest('[data-tip]')); };
-    within.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !e.buttons) over(e); });
-    within.addEventListener('focusin', e => { if ((e.target as Element).matches(':focus-visible')) over(e); });
+    // On the whole page, because the world lies outside of `within`, and going there has to take it away.
+    document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !e.buttons) this.over(e.target); });
+    within.addEventListener('focusin', e => { if ((e.target as Element).matches(':focus-visible')) this.over(e.target); });
     // A tap shows it until the next one. The press itself may draw everything again, so this waits for that.
-    within.addEventListener('click', e => { if ((e as PointerEvent).pointerType === 'mouse') return; const { x, y } = e as PointerEvent; setTimeout(() => { this.show(document.elementFromPoint(x, y)?.closest('[data-tip]') ?? null); }); });
+    within.addEventListener('click', e => { if ((e as PointerEvent).pointerType === 'mouse') return; const { x, y } = e as PointerEvent; setTimeout(() => this.over(document.elementFromPoint(x, y))); });
     // Away while something is dragged, and when what it is about has gone.
     addEventListener('pointerdown', () => this.show(null), true);
     document.addEventListener('pointerleave', () => this.show(null));
-    new MutationObserver(() => { if (this.on && !this.on.isConnected) this.show(null); }).observe(within, { childList: true, subtree: true });
+    new MutationObserver(() => { if (this.on && !this.on.isConnected) this.again(); }).observe(within, { childList: true, subtree: true });
   }
 
-  private show(on: Element | null) {
-    const item = (on as HTMLElement | null)?.dataset.tip;
-    if (on === this.on) return;
-    this.on = on;
+  /** Shows it for a moment, such as when a key takes something in hand. Pointing at it keeps it. */
+  peek(on: HTMLElement | null, ms: number) {
+    if (!on || getComputedStyle(on).visibility === 'hidden') return;
+    this.show(on);
+    if (this.card.hidden) return;
+    const pointed = () => matchMedia('(hover: hover)').matches && this.on?.matches(':hover');
+    this.timer = window.setTimeout(() => {
+      this.timer = 0;
+      if (pointed()) return;
+      this.card.classList.add('fades');
+      this.timer = window.setTimeout(() => this.show(null), FADES_MS);
+    }, ms);
+  }
+
+  private over(target: EventTarget | null) {
+    const on = target instanceof Element && this.within.contains(target) ? target.closest<HTMLElement>('[data-tip]') : null;
+    // The mouse on its way over the world doesn't end a short look.
+    if (on ? on !== this.on || this.card.classList.contains('fades') : !this.timer) this.show(on);
+  }
+  /** The bar and the bag draw themselves again whenever something changes, also under a mouse that rests. What stands in the same place now goes on. */
+  private again() {
+    const { at } = this.on!.dataset, now = at && this.panel?.isConnected ? this.panel.querySelector<HTMLElement>(`[data-at="${at}"]`) : null;
+    if (now?.dataset.tip) { this.on = now; this.fill(); } else this.show(null);
+  }
+  private show(on: HTMLElement | null) {
+    clearTimeout(this.timer); this.timer = 0;
+    this.card.classList.remove('fades');
+    this.on = on; this.panel = on?.closest('[id]') ?? null;
+    this.fill();
+  }
+  private fill() {
+    const { on } = this, item = on?.dataset.tip;
     this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || isItemId(item));
     if (this.card.hidden || !on) return;
     this.card.innerHTML = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? tipText(item as ItemId);
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
-    // Beside it. Above it where the screen is narrow, so that a finger doesn't cover it, and above something long.
-    const right = at.right + GAP + wide < innerWidth - 8, left = at.left - GAP - wide > 8, beside = !coarse() && at.width < WIDE && (right || left);
+    // Beside it. Above it in the bar, where it would cover the other slots, where the screen is narrow, so that a finger doesn't cover it, and above something long.
+    const right = at.right + GAP + wide < innerWidth - 8, left = at.left - GAP - wide > 8, beside = !coarse() && !on.closest('#hotbar, #worn') && at.width < WIDE && (right || left);
     this.card.style.left = `${beside ? (right ? at.right + GAP : at.left - GAP - wide) : keep(at.left + at.width / 2 - wide / 2, innerWidth - wide)}px`;
     this.card.style.top = `${beside ? keep(at.top, innerHeight - tall) : at.top - GAP - tall > 8 ? at.top - GAP - tall : keep(at.bottom + GAP, innerHeight - tall)}px`;
   }

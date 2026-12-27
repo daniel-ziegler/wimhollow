@@ -1,12 +1,12 @@
 // Fetches a picture for the graphics chip and has the browser take it apart beside the game. An ordinary image is only taken apart when it is first drawn, and a large one stops the picture for that long.
 import * as THREE from 'three';
 
-/** premultiply: for pictures with clear parts, as `premultiplyAlpha` of a texture. Set `flipY` to false, because the rows are not turned over. */
-export async function decoded(url: string, premultiply: boolean): Promise<THREE.Texture> {
+/** premultiply: for pictures with clear parts, as `premultiplyAlpha` of a texture. flip: whether its last row is at the bottom, as Three.js usually has it. Without that, set `flipY` to false. */
+export async function decoded(url: string, premultiply: boolean, flip = false): Promise<THREE.Texture> {
   let texture: THREE.Texture;
   try {
-    const bitmap = await createImageBitmap(await (await fetch(url)).blob(), { premultiplyAlpha: premultiply ? 'premultiply' : 'none', colorSpaceConversion: 'none' });
-    texture = new THREE.Texture(bitmap); texture.addEventListener('dispose', () => bitmap.close());
+    const bitmap = await createImageBitmap(await (await fetch(url)).blob(), { premultiplyAlpha: premultiply ? 'premultiply' : 'none', colorSpaceConversion: 'none', imageOrientation: flip ? 'flipY' : 'from-image' });
+    texture = new THREE.Texture(bitmap); texture.flipY = false; texture.addEventListener('dispose', () => bitmap.close());
   } catch { texture = await new THREE.TextureLoader().loadAsync(url); } // older browsers, and pages that may not fetch
   texture.premultiplyAlpha = premultiply; texture.needsUpdate = true;
   return texture;
@@ -36,3 +36,25 @@ export class Rows {
   /** From here on it is like any other, which Three.js sends whole if the chip ever loses it. */
   whole() { this.to.source.dataReady = this.to.mipmapsAutoUpdate = true; }
 }
+
+/** Large pictures on their way to the graphics chip, one after the other. */
+export class Coming {
+  private readonly all: { show: () => void; drop: () => void; rows: Rows[] }[] = [];
+  /** show: called once all of them are there, or right away where they can't be sent in parts. drop: throws them away if that never happens. */
+  add(pictures: readonly THREE.Texture[], show: () => void, drop: () => void = () => {}) { if (pictures.every(Rows.fits)) this.all.push({ show, drop, rows: pictures.map(p => new Rows(p)) }); else show(); }
+  /** Call once for each picture of the game. hurried: sends everything, for behind the loading screen, where nobody sees a picture that takes longer. */
+  send(renderer: THREE.WebGLRenderer, hurried: boolean) {
+    for (let first = this.all[0]; first; first = hurried ? this.all[0] : undefined) {
+      if (!first.rows.length || first.rows[0]!.next(renderer)) first.rows.shift();
+      if (!first.rows.length) { this.all.shift(); first.show(); }
+    }
+  }
+  /** The graphics chip lost everything. Three.js sends it again by itself, and then all together. */
+  renew() { for (const { rows, show } of this.all.splice(0)) { for (const r of rows) r.whole(); show(); } }
+  dispose() { for (const { drop } of this.all.splice(0)) drop(); }
+}
+/** For whatever has no view of its own to send them. view.ts does it. */
+const coming = new Coming();
+export const sendComing = (renderer: THREE.WebGLRenderer, hurried: boolean) => coming.send(renderer, hurried), renewComing = () => coming.renew();
+/** Done once the graphics chip has all of them, so that the first picture with them takes no longer than others. */
+export const onChip = (pictures: readonly THREE.Texture[]) => new Promise<void>(done => coming.add(pictures, done));

@@ -27,8 +27,8 @@ const STANDS: { readonly [region: string]: readonly Mark[] } = {
 };
 /** What each camp's chest gives everyone near it, and where it stands, in tiles from the middle. */
 const CHESTS: { readonly [region: string]: { readonly x: number; readonly z: number; readonly gives: { readonly [I in ItemId]?: number } } } = {
-  camp: { x: 2.6, z: -3.2, gives: { golden_acorn: 1, gem_seed: 2, amber: 1, stone: 4, branch: 6 } },
-  camp2: { x: -2.4, z: -3, gives: { golden_acorn: 2, gem_seed: 3, amber: 3, moon_moss: 2, soft_fur: 2 } },
+  camp: { x: 2.6, z: -3.2, gives: { golden_acorn: 1, gem_seed: 2, thistle_tuft: 2, stone: 4, branch: 6 } },
+  camp2: { x: -2.4, z: -3, gives: { golden_acorn: 2, gem_seed: 3, thistle_tuft: 4, moon_moss: 2, soft_fur: 2 } },
 };
 /** Nobody opens it while an imp is this close to it. `shares`: who stands this near gets as much as whoever opens it. */
 const CHEST = { guards: 11, shares: 14, back: 10 * 60_000 } as const;

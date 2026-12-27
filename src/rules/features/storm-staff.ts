@@ -1,4 +1,4 @@
-// The Storm Staff is a battle staff for both hands. It is swung and spun, and lightning leaps from it during the spins. The right mouse button sends a bolt out of its back end, and the longer that is held, the harder it hits and the more enemies it jumps on to.
+// The Silver Storm Staff is a battle staff for both hands. It is swung and spun, and lightning leaps from it during the spins. The right mouse button sends a bolt out of its back end, and the longer that is held, the harder it hits and the more enemies it jumps on to.
 // It is of the second tier, see tiers.ts. Its blows are in WEAPONS in combat.ts. A Lightning Pendant isn't needed for any of it, and adds its own jumps.
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';

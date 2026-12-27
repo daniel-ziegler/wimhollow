@@ -1,4 +1,4 @@
-// Healing: the Bloom Staff, the Harvest Sickle's sweep, the Glow Lantern and the Balm Leaf. Only in worlds with gear.
+// Healing: the Bloom Staff, the Thistle Sickle's sweep, the Glow Lantern and the Balm Leaf. Only in worlds with gear.
 // Whoever gets health from a friend's weapon or light also glows for a while, see glow.ts.
 import type { Adventure, Note } from '../adventure';
 import { STEP_MS, WALK_SPEED } from '../config';

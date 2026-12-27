@@ -52,7 +52,7 @@ function putLantern(adventure: Adventure) {
 const HOW: { readonly [I in ItemId]?: string } = {
   branch: 'Pick them up in the forest', stone: 'Pick them up in the forest',
   glow_gem: 'Plant gem seeds and pick what grows', thistle_tuft: 'Fight enemies until one drops it', glowcap: 'Pick one in the Mushroom Hollow',
-  reed: 'Pick it along the water in the forest', amber: 'Look at the foot of oaks', moon_moss: 'Pick it in the Mushroom Hollow',
+  reed: 'Pick it along the water in the forest', amber: 'Break amber rocks with a pickaxe, a bit further out in the forest', moon_moss: 'Pick it in the Mushroom Hollow',
 };
 /** Where that is different or can be said better in worlds with gear. */
 const HOW_WITH_GEAR: { readonly [I in ItemId]?: string } = { thistle_tuft: 'Fight imps and thistle cubs until one drops it' };
@@ -65,7 +65,7 @@ const says = (text: string, needs: WimSays['needs'] = []): WimSays => ({ text, n
 function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
   const how = (item: ItemId) => (adventure.land.map.places ? HOW_ON_TRAIL[item] : undefined) ?? (adventure.gear ? HOW_WITH_GEAR[item] : undefined) ?? HOW[item] ?? '';
   const bag = adventure.bag(player), { needs, makes } = RECIPES[recipe], { name } = itemInfo(makes), about = `make ${recipe}`;
-  if (byHand(adventure.gear, recipe) && holds(bag, needs)) return { ...says(`You have all you need! Open your bag and craft the ${name} under Recipes.`), about };
+  if (byHand(adventure.gear, recipe) && holds(bag, needs)) return { ...says(`You have all you need! Open your bag and click the ${name} under Recipes to craft it.`), about };
   if (holds(bag, needs)) return { ...says(`You have all you need! Go to a workbench and craft the ${name}.`), about };
   return { ...says(`Gather this for the ${name}:`, listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item, of]) => ({ item, have: bag[item] ?? 0, of, how: how(item) }))), about };
 }

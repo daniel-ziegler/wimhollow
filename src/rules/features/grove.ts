@@ -88,10 +88,12 @@ export function toGrove(map: On, at: Spot): number {
   if (off > 8) return off;
   return parts(map, at).map(p => p.gap).reduce((a, b) => { const k = Math.max(0, 1 - Math.abs(a - b)); return Math.min(a, b) - k * k / 4; });
 }
+/** The part that a spot is in, or the closest one. */
+const partAt = (map: On, at: Spot) => parts(map, at).reduce((a, b) => (b.gap < a.gap ? b : a));
 /** How many gates have to be open for people to be here, on land with a first trail. */
 export function stageAt(map: On, at: Spot): number {
   if (toBox(map, at) > 1) return OUTSIDE;
-  const near = parts(map, at).reduce((a, b) => (b.gap < a.gap ? b : a));
+  const near = partAt(map, at);
   return near.gap < 0.5 ? near.stage : OUTSIDE;
 }
 /** The stage of everything outside the first trail. */
@@ -109,7 +111,7 @@ export function bramblesOn(land: Land): (Spot & { gate: string })[] {
 }
 /** The same without a look at the trees. */
 function lineUp(map: WorldMap): (Spot & { gate: string })[] {
-  const { doors, trails } = hedgeOf(map), edge = (at: Spot) => toGrove(map, at);
+  const { doors, trails, from: stageFrom } = hedgeOf(map), edge = (at: Spot) => toGrove(map, at);
   const slope = ({ x, z }: Spot) => { const gx = edge({ x: x + 0.01, z }) - edge({ x: x - 0.01, z }), gz = edge({ x, z: z + 0.01 }) - edge({ x, z: z - 0.01 }), long = Math.hypot(gx, gz); return { x: gx / long, z: gz / long }; };
   const settle = (at: Spot) => { for (let i = 0; i < 4; i++) { const s = slope(at), off = edge(at); at = { x: at.x - s.x * off, z: at.z - s.z * off }; } return at; };
   const [mouth, next] = trailFrom(map, 'first') as [Spot, Spot], found: (Spot & { gate: string })[] = [];
@@ -134,7 +136,10 @@ function lineUp(map: WorldMap): (Spot & { gate: string })[] {
     const [a, b] = trailFrom(map, from) as [Spot, Spot], long = far(a, b), side = { x: -(b.z - a.z) / long, z: (b.x - a.x) / long };
     for (let i = -5; i <= 5; i++) { const spot = { x: a.x + side.x * i * 0.75, z: a.z + side.z * i * 0.75 }; if (edge(spot) < 0.1) found.push({ ...spot, gate: from }); }
   }
-  return found;
+  if (stageFrom === undefined) return found;
+  // Those beside a gate stay too, so that nobody slips past its end.
+  const gates = found.filter(f => f.gate && partAt(map, f).stage >= stageFrom);
+  return found.filter(f => partAt(map, f).stage >= stageFrom || gates.some(g => far(g, f) < APART * 1.2));
 }
 /** Whether someone here is shut in by brambles that haven't opened yet. */
 export const isShutIn = (at: Spot, solved: (garden: string) => boolean) => toGrove({}, at) < 0 && (!solved('first') || (!solved('pen') && beyond(at) > 0 && far(at, GARDENS.find(g => g.id === 'pen')!) > 3));

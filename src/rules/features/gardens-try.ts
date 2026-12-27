@@ -2,7 +2,7 @@
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import { MORE_GARDENS } from './more-gardens';
-import { fenceText, GARDENS, reachOf } from './puzzle-board';
+import { fenceText, GARDENS, reachOf, toLand } from './puzzle-board';
 import { puzzle } from './puzzle';
 
 export const isMoreGarden = (value: unknown): value is string => MORE_GARDENS.some(g => g.id === value);
@@ -18,7 +18,12 @@ export function tryGarden(adventure: Adventure, player: Player, id: string | nul
   }
   // It teaches nothing here, so that no recipe's card gets in the way of the next board.
   const chest = adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand' || c.state.recipe === '');
-  if (chest) adventure.change(chest, { open: false, lock: 'garden', recipe: '' });
+  if (chest) {
+    // Every board ends somewhere else on its edge, and the chest stands where the fence has to arrive, as `lay` in puzzle.ts puts it.
+    const [endX, endY] = board.at[board.end]!, { x, z } = toLand(last, [endX + 62, endY]);
+    adventure.remove(chest);
+    adventure.add('chest', x, z, { open: false, lock: 'garden', recipe: '' });
+  }
   if (id !== null) return;
   puzzle.open!(adventure);
   const { x, z } = adventure.land.nearestFree(last.x + (reachOf(last) + 0.45) * 0.6691, last.z + (reachOf(last) + 0.45) * 0.7431);

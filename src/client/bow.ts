@@ -1,4 +1,4 @@
-// What this browser knows about the Willow Bow and the Spool Quiver: whose next shot looses many, and which arrows are where. view/features/bow.ts fills it in.
+// What this browser knows about the Thistle Bow and the Spool Quiver: whose next shot looses many, and which arrows are where. view/features/bow.ts fills it in.
 import type { Element } from '../rules/features/build';
 import type { Game } from './game';
 

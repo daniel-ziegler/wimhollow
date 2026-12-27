@@ -54,7 +54,7 @@ export const ITEMS = {
   fire_pendant: { name: 'Fire Pendant', group: 'weapons', wear: 'pendant' },
   /** What you build with. It has no `use` word, because building.ts decides how you choose a wall, floor or door. */
   builders_wand: { name: 'Builder’s Wand', group: 'tools' },
-  thorn_sword: { name: 'Short Sword', group: 'weapons', wear: 'weapon' },
+  thorn_sword: { name: 'Thistle Sword', group: 'weapons', wear: 'weapon' },
   leather_boots: { name: 'Leather Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 4000 } },
   /** Placed on the ground, where it becomes the thing `workbench`. */
   workbench: { name: 'Workbench', group: 'tools', use: 'Place' },
@@ -70,21 +70,39 @@ export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => gear || !Object.
 /** Small finds such as branches and seeds, and not a tool, weapon or key. */
 export const isLoose = (id: ItemId) => { const { group } = itemInfo(id); return group !== 'tools' && group !== 'weapons'; };
 
+/** The tools for gathering, in worlds with gear. Each kind has a small slot of its own beside what people wear, and never one in the bar. Nobody takes them in hand: the best one that someone has works by itself. The best comes last. */
+export const TOOLS = { axe: ['axe_stone', 'axe_amber', 'axe_silver'], pick: ['pick_stone', 'pick_amber', 'pick_silver'], pail: ['pail'] } as const satisfies Record<string, readonly ItemId[]>;
+export type ToolSlot = keyof typeof TOOLS;
+export const TOOL_SLOTS = Object.keys(TOOLS) as ToolSlot[];
+export const toolSlotOf = (item: ItemId) => TOOL_SLOTS.find(slot => (TOOLS[slot] as readonly ItemId[]).includes(item));
+export const bestTool = (bag: Readonly<Items>, slot: ToolSlot): ItemId | null => (TOOLS[slot] as readonly ItemId[]).findLast(id => bag[id]) ?? null;
+
 /** Some of each item: what's in a bag, what a recipe needs, or what to give someone. */
 export type Items = Partial<Record<ItemId, number>>;
 export const listItems = (items: Items) => (Object.entries(items) as [ItemId, number][]).filter(([, count]) => count > 0);
 /** Whether a bag holds at least all of these. */
 export const holds = (bag: Items, wanted: Items) => listItems(wanted).every(([id, count]) => (bag[id] ?? 0) >= count);
 
-/** A bag has this many spaces, each for up to STACK of one small find (isLoose). Equipment, tools and keys take none. */
+/** A bag has this many spaces, each for one stack of a small find (isLoose). Equipment, tools and keys take none, and neither does a stack in a slot of the bar: that lies there. */
 export const SPACES = 12, STACK = 10;
+/** Tobias wanted more of these in a stack. */
+const LARGER: Items = { branch: 20, stone: 20 };
+/** How many of an item make a full stack. What takes no space is always one stack. */
+export const stackOf = (item: ItemId) => (isLoose(item) ? LARGER[item] ?? STACK : Infinity);
+export const stacksOf = (item: ItemId, count: number) => (count <= 0 ? 0 : isLoose(item) ? Math.ceil(count / stackOf(item)) : 1);
+type InBar = readonly (ItemId | null)[];
+const slotted = (bar: InBar, item: ItemId) => bar.filter(other => other === item).length;
 /** How many spaces are taken. It can be more than there are, in bags from before there was a limit. */
-export const spacesUsed = (bag: Items) => listItems(bag).reduce((sum, [id, count]) => sum + (isLoose(id) ? Math.ceil(count / STACK) : 0), 0);
-/** How many more of an item fit in a bag. */
-export function roomFor(bag: Items, item: ItemId): number {
+export const spacesUsed = (bag: Items, bar: InBar) => listItems(bag).reduce((sum, [id, count]) => sum + (isLoose(id) ? Math.max(0, stacksOf(id, count) - slotted(bar, id)) : 0), 0);
+/** A slot of the bar that something new can have: an empty one, or else one whose stack ran out. -1 for none. */
+export const freeSlot = (bag: Items, bar: InBar) => { const empty = bar.indexOf(null); return empty >= 0 ? empty : bar.findIndex((item, i) => slotted(bar.slice(0, i), item!) >= stacksOf(item!, bag[item!] ?? 0)); };
+/** How many more of an item fit in a bag and its bar. When the bag is full, what has no slot yet moves into the free ones (settle in slots.ts), so something new fits for as long as one is free. */
+export function roomFor(bag: Items, item: ItemId, bar: InBar): number {
   if (!isLoose(item)) return Infinity;
-  const has = bag[item] ?? 0;
-  return Math.ceil(has / STACK) * STACK - has + Math.max(0, SPACES - spacesUsed(bag)) * STACK;
+  const has = bag[item] ?? 0, stacks = listItems(bag).reduce((sum, [id, count]) => sum + (isLoose(id) ? stacksOf(id, count) : 0), 0);
+  // Tools and the like in the bar leave no room there.
+  const slots = bar.filter(other => !other || !bag[other] || isLoose(other)).length;
+  return (has ? stacksOf(item, has) * stackOf(item) - has : 0) + Math.max(!has && freeSlot(bag, bar) >= 0 ? 1 : 0, SPACES + slots - stacks) * stackOf(item);
 }
 
 export interface Recipe { makes: ItemId; needs: Items }

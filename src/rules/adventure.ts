@@ -3,6 +3,7 @@
 import { Attempts, type AttemptKeep } from './attempts';
 import { USE_REACH, USE_SLACK } from './config';
 import { FEATURES, type Feature, type FeatureName } from './features';
+import { settled, slotsOf } from './features/bag';
 import { leave } from './features/storage';
 import { holds, listItems, roomFor, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
@@ -32,7 +33,7 @@ export interface Host {
   tell(message: ServerMessage, to?: Player): void;
   /** Saves and shows ground that lost its brush. */
   cleared(chunks: Cleared[]): void;
-  /** Saves and shows that a tree is down, and that some are back. */
+  /** Saves and shows that a tree or bush is gone, and that some are back. */
   felled?(id: number): void;
   grown?(ids: number[]): void;
   /** Each of these is written down at once. */
@@ -102,10 +103,11 @@ export class Adventure {
   bag(player: Player): Readonly<Items> { return this.bags.get(this.key(player)) ?? {}; }
   /** With take(), the only way that a bag changes. What doesn't fit lands on the ground beside them, so nothing is lost. */
   give(player: Player, items: Items) {
-    const fits: Items = {}, rest: Items = {}, bag = { ...this.bag(player) };
+    const fits: Items = {}, rest: Items = {};
+    let bag = this.bag(player), slots = slotsOf(this, player);
     for (const [item, count] of listItems(items)) {
-      const some = Math.min(count, roomFor(bag, item));
-      if (some > 0) { fits[item] = some; bag[item] = (bag[item] ?? 0) + some; }
+      const some = Math.min(count, roomFor(bag, item, slots.bar));
+      if (some > 0) { const next = { ...bag, [item]: (bag[item] ?? 0) + some }; fits[item] = some; slots = settled(this, next, slots, bag); bag = next; }
       if (some < count) rest[item] = count - some;
     }
     this.changeBag(player, fits, 1);
@@ -169,7 +171,7 @@ export class Adventure {
     const chunks = this.land.map.wild ? this.land.clear(Math.floor(x), Math.floor(z)) : [];
     if (chunks.length) this.host.cleared(chunks);
   }
-  /** Takes a tree, bush or rock of the land away, for walking too. */
+  /** Takes away a tree or bush of the land, for walking too. A tree leaves its stump. */
   fell(id: number) { if (this.land.felled.has(id)) return; this.land.felled.add(id); this.host.felled?.(id); }
   /** Puts those back that were felled. */
   regrow(ids: readonly number[]) { const back = ids.filter(id => this.land.felled.delete(id)); if (back.length) this.host.grown?.(back); }
