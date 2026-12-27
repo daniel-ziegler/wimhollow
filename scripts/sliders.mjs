@@ -111,7 +111,7 @@ const buttonsOf = async (link, section, from = '') => { const it = await film(`$
 if (pages.includes('feel')) {
   const link = `/?test=feel${FOES}`;
   await visit(link, [], fights);
-  for (const gear of await buttonsOf(link, 'gear', 'Thistle Sword')) await visit(link, [gear], fights);
+  for (const gear of await buttonsOf(link, 'gear', 'Wooden Sword')) await visit(link, [gear], fights);
   for (const wind of await buttonsOf(link, 'wind')) await visit(link, [wind], fights);
   for (const look of await buttonsOf(link, 'reacts', 'Splinters')) await visit(link, [look], fights);
 }

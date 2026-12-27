@@ -4,7 +4,7 @@ import type { ItemId } from './items';
 /** To add one, such as a dish, give it a line here. Everything else follows from it: eating, the words and the countdown. Health that comes back bit by bit: `heals` every `each` milliseconds, for `lasts` milliseconds. */
 export interface Food { heals: number; each: number; lasts: number }
 export const FOODS = {
-  /** One heart in all. A Bloom Staff gives a friend nearly as much in one cast. */
+  /** One heart in all. A Wooden Staff gives a friend nearly as much in one cast. */
   starberry: { heals: 2, each: 2000, lasts: 20_000 },
   // Dishes, see dishes.ts. Three star berries in one salad work three times as hard as one.
   star_salad: { heals: 6, each: 2000, lasts: 20_000 },

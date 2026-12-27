@@ -99,7 +99,7 @@ export type Happening =
   | { t: 'bit' | 'fell'; who: number; dir: number }
   | { t: 'woke'; who: number }
   | { t: 'cast' | 'taunt' | 'healed'; who: number }
-  /** One of the three pulses of a Bloom Staff, from 0. */
+  /** One of the three pulses of a Wooden Staff, from 0. */
   | { t: 'pulse'; who: number; n: number }
   /** A fireball that someone threw goes off. */
   | { t: 'boom'; x: number; z: number }
@@ -173,7 +173,7 @@ export class Fight {
 
   constructor(private readonly game: Game) {}
 
-  /** Whether you keep up the beam of your Bloom Staff. One press begins it and the next ends it. ui/features/combat.ts asks for one cast after the other meanwhile. */
+  /** Whether you keep up the beam of your Wooden Staff. One press begins it and the next ends it. ui/features/combat.ts asks for one cast after the other meanwhile. */
   channel = false;
   /** Whether a press starts and stops what you hold, instead of one swing. */
   get channels() { return this.weapon === 'bloom_staff'; }
