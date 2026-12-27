@@ -74,7 +74,7 @@ export class Comments {
     if (!TRYING && !kept.read(BACK)) return;
     this.asked = performance.now();
     try {
-      const answer = await fetch(`${ANSWERS_PATH}?testing=${encodeURIComponent(TRYING)}`, { headers: { [MINE]: mine() }, cache: 'no-store' });
+      const answer = await fetch(`${ANSWERS_PATH}?testing=${encodeURIComponent(TRYING && `${TRYING.slice(0, 30)} ${__BUILD__.slice(0, 7)}`)}`, { headers: { [MINE]: mine() }, cache: 'no-store' });
       if (!answer.ok) return;
       const { looked, notes } = await answer.json() as MyNotes;
       this.lookedAt = looked; this.all = notes;

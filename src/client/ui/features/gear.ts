@@ -4,7 +4,7 @@ import type { GearNews } from '../../../rules/features/gear';
 import { bestTool, heldIn, itemInfo, ITEMS, slotsOf, takesBoth, TOOL_SLOTS, WEAR, type Items, type ToolSlot, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
 import { SLOT_ICONS } from '../kinds';
 import { slotSigns } from '../slot-waits';
-import { picture } from '../pictures';
+import { overlay, picture } from '../pictures';
 import { MORE_TIPS } from '../tip';
 import './gear.css';
 import type { StartScreen } from './screen';
@@ -39,7 +39,7 @@ for (const slot of TOOL_SLOTS) MORE_TIPS.set(`no-${slot}`, () => `<div class="ti
 export const toolSlots = (bag: Readonly<Items>, building: boolean, call: string): string => `<div class="kit" role="group" aria-label="Your tools">${TOOL_SLOTS.map(slot => {
   const item = bestTool(bag, slot);
   const wand = item !== null && slot === 'wand';
-  return `<button type="button" class="slot ${item ? '' : 'bare'} ${wand && building ? 'on' : ''} ${wand && call ? 'calls' : ''}" ${wand ? `aria-pressed="${building}"` : ''} data-at="tool-${slot}" data-tool="${slot}" ${wand && building ? '' : `data-tip="${item ?? `no-${slot}`}"`} aria-label="${TOOL_NAMES[slot]}: ${item ? ITEMS[item].name : 'none yet'}">${item ? picture(item) : TOOL_ICONS[slot]}${wand ? `<kbd>B</kbd>${call}` : ''}</button>`;
+  return `<button type="button" class="slot ${item ? '' : 'bare'} ${wand && building ? 'on' : ''} ${wand && call ? 'calls' : ''}" ${wand ? `aria-pressed="${building}"` : ''} data-at="tool-${slot}" data-tool="${slot}" ${wand && building ? '' : `data-tip="${item ?? `no-${slot}`}"`} aria-label="${TOOL_NAMES[slot]}: ${item ? ITEMS[item].name : 'none yet'}">${item ? `${picture(item)}${overlay(item)}` : TOOL_ICONS[slot]}${wand ? `<kbd>B</kbd>${call}` : ''}</button>`;
 }).join('')}</div>`;
 
 /** Milliseconds: how long the sign waits, because the workbench and the cards of the recipes that came with it go first, one after the other, and how long it stays. */

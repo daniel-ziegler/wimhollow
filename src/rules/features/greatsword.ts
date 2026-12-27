@@ -50,7 +50,7 @@ export const greatsword: Feature = {
         if (hit.has(who) || on < 0 || on - body > to || on + body < 0 || Math.abs(dx * Math.cos(dir) - dz * Math.sin(dir)) > wide + body) continue;
         const first = !hit.size;
         hit.add(who);
-        stun(adventure, who, RIFT.stuns);
+        stun(adventure, who, RIFT.stuns * (buildOf(adventure, by).slots.weapon?.efficacy ?? 1));
         zap(adventure, by, who, dir, { damage, stagger: WEAPONS.greatsword.special.stagger, push: 0, still: true });
         for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move: first ? WEAPONS.greatsword.moves.length - 1 : 0 });
       }

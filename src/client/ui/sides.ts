@@ -1,8 +1,8 @@
-// The two sides of the combat page (/?test=feel). Each is a stack of sections: drag one by its heading to another place or to the other side, or press the heading to fold it.
+// The two sides of the pages for trying things: combat (/?test=feel), and gathering and crafting (/?test=craft). Each is a stack of sections: drag one by its heading to another place or to the other side, or press the heading to fold it.
 // A whole side folds away into a small tab. This browser remembers all of it. A phone has room for one side at a time, and begins with none.
 import { TRY } from '../address';
 import { side as corner } from './features/screen';
-import { kept } from './pane';
+import { kept, keptHere } from './pane';
 import './sides.css';
 
 export type SideName = 'left' | 'right';
@@ -16,11 +16,14 @@ export interface Section {
 interface Made extends Section { box: HTMLElement; head: HTMLElement; hidden: boolean }
 interface Layout { left: string[]; right: string[]; /** Sections that are folded. */ closed: string[] }
 
+const CRAFT = TRY.includes('show=craft');
 /** Whether this page has them at all. */
-export const sidesOn = () => TRY.includes('show=feel');
+export const sidesOn = () => CRAFT || TRY.includes('show=feel');
 /** Where everything stands at first. What isn't named here comes last on its side. */
-const HOME: Layout = { left: ['comments', 'sliders'], right: ['new', 'fight', 'gear', 'patches'], closed: [] };
-const LAYOUT = 'feel-layout', OPEN: Record<SideName, string> = { left: 'feel-sliders', right: 'feel-gear' }, BOTH: readonly SideName[] = ['left', 'right'];
+const HOME: Layout = CRAFT ? { left: ['comments', 'place', 'sliders'], right: ['recipes', 'tools', 'materials', 'equipment'], closed: ['sliders', 'equipment'] }
+  : { left: ['comments', 'sliders'], right: ['fight', 'wind', 'hits', 'gear', 'patches'], closed: [] };
+/** Each page remembers its own. */
+const PAGE = CRAFT ? 'craft' : 'feel', LAYOUT = `${PAGE}-layout`, OPEN: Record<SideName, string> = CRAFT ? { left: 'craft-left', right: 'craft-right' } : { left: 'feel-sliders', right: 'feel-gear' }, BOTH: readonly SideName[] = ['left', 'right'];
 /** So far a heading has to be moved before it counts as dragging, in pixels. */
 const MOVES = 6;
 
@@ -49,6 +52,14 @@ function build() {
     fold.title = `Fold the ${at} side away`; fold.setAttribute('aria-label', fold.title);
     head.append(reset, fold); panel.append(head, stack);
     panel.hidden = small.matches || kept.read(OPEN[at]) === false;
+    // Nothing scrolls before the game shows and its sections are there, so it goes back to where it was once it can.
+    const scrolled = `feel-scroll-${at}`, far = keptHere.read<number>(scrolled) ?? 0;
+    let tries = 0;
+    const back = window.setInterval(() => {
+      if (stack.scrollHeight - stack.clientHeight >= far && stack.clientHeight) stack.scrollTop = far; else if (++tries < 100) return;
+      clearInterval(back);
+      stack.addEventListener('scroll', () => { if (!arranging && !panel.hidden) keptHere.write(scrolled, stack.scrollTop); }, { passive: true });
+    }, 200);
     return { panel, stack, tab, reset };
   };
   page = { left: make('left'), right: make('right') };

@@ -2,7 +2,7 @@
 // At one you craft any known recipe, as many at once as the bag has enough for.
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { isRecipeId, listItems, RECIPES, type Items, type RecipeId } from '../items';
+import { isRecipeId, itemInfo, listItems, RECIPES, type Items, type RecipeId } from '../items';
 import type { Land } from '../land';
 import { spotFor, type Spot } from '../spots';
 import { thingInfo } from '../things';
@@ -29,23 +29,36 @@ export const needsFor = (recipe: RecipeId, count: number): Items =>
 const START = 7.5, START_GONE = 'crafting:start-gone';
 /** Where a workbench may stand if there is no room right where someone tapped: round about it, nearest first. */
 const AROUND = [0, 0.4, 0.8].flatMap(far => (far ? Array.from({ length: 8 }, (_, i) => [Math.sin(i * Math.PI / 4) * far, Math.cos(i * Math.PI / 4) * far] as const) : [[0, 0] as const]));
-/** Room round a workbench, beside other things, and where people arrive. */
-const ROOM = 0.7, THING_GAP = 1.1, SPAWN_ROOM = 2;
+/** Room round a workbench or what people cook with, beside other things, and where people arrive. */
+const ROOM = { workbench: 0.7, cooking_fire: 0.75, chopping_table: 1.05 } as const, THING_GAP = 1.1, SPAWN_ROOM = 2;
+/** The ground around the old ruin is heaped up to this far from its middle, and would cover the stones of a low fire. */
+const HEAPED = 4.8;
+export type Stand = keyof typeof ROOM;
 
-/** A spot for a workbench near this one that is in nobody's way, or null. The browser asks too, to show where it would go. */
-export function benchSpot(land: Land, people: Iterable<Spot>, x: number, z: number): Spot | null {
+/** A spot for a workbench, a cooking fire or a chopping table near this one that is in nobody's way, or null. The browser asks too, to show where it would go. */
+export function benchSpot(land: Land, people: Iterable<Spot>, x: number, z: number, kind: Stand = 'workbench'): Spot | null {
   const near = (a: { x: number; z: number }, b: { x: number; z: number }, gap: number) => Math.hypot(a.x - b.x, a.z - b.z) < gap;
-  const things = [...land.things.values()], closed = keepOut({ land }), cairns = things.filter(t => t.kind === 'cairns'), all = [...people];
+  const things = [...land.things.values()], closed = keepOut({ land }), cairns = things.filter(t => t.kind === 'cairns'), ruins = kind === 'workbench' ? [] : things.filter(t => t.kind === 'ruin'), all = [...people], room = ROOM[kind];
   for (const [dx, dz] of AROUND) {
-    const spot = spotFor(land, all, 'workbench', x + dx, z + dz);
-    if (!spot || !land.isFree(spot.x, spot.z, ROOM) || near(spot, arrivalOn(land.map), SPAWN_ROOM)) continue;
-    if (closed.some(c => near(c, spot, c.radius + ROOM)) || cairns.some(c => near(c, spot, CAIRNS_REACH))) continue;
+    const spot = spotFor(land, all, kind, x + dx, z + dz);
+    if (!spot || !land.isFree(spot.x, spot.z, room) || near(spot, arrivalOn(land.map), SPAWN_ROOM)) continue;
+    if (closed.some(c => near(c, spot, c.radius + room)) || cairns.some(c => near(c, spot, CAIRNS_REACH)) || ruins.some(r => near(r, spot, HEAPED))) continue;
     if (things.some(t => thingInfo(t.kind).grid === undefined && near(t, spot, THING_GAP))) continue;
     // Under a treetop nobody would find it again.
     if (hidden(land, spot.x, spot.z)) continue;
     return spot;
   }
   return null;
+}
+
+/** Puts one down near where someone pointed, out of their bag. */
+export function putStand(adventure: Adventure, player: Player, kind: Stand, { x, z }: Spot) {
+  const spot = benchSpot(adventure.land, adventure.players.values(), x, z, kind);
+  if (!spot) { adventure.say(player, `There’s no good place for a ${itemInfo(kind).name.toLowerCase()} here.`); return; }
+  if (!adventure.take(player, { [kind]: 1 })) return;
+  adventure.clearGround(spot.x, spot.z);
+  adventure.add(kind, spot.x, spot.z);
+  hasPlaced(adventure, player, kind);
 }
 
 const benchNote = (adventure: Adventure, player: Player) => `crafting:bench:${adventure.key(player)}`;
@@ -98,14 +111,7 @@ export const crafting: Feature = {
     if (adventure.intro ? hasReached(adventure, 'bench') : adventure.knows(adventure.gear ? 'thorn_sword' : 'workbench')) for (const player of adventure.players.values()) firstBench(adventure, player);
   },
   useItem: {
-    workbench(adventure, player, { x, z }) {
-      const spot = benchSpot(adventure.land, adventure.players.values(), x, z);
-      if (!spot) { adventure.say(player, 'There’s no good place for a workbench here.'); return; }
-      if (!adventure.take(player, { workbench: 1 })) return;
-      adventure.clearGround(spot.x, spot.z);
-      adventure.add('workbench', spot.x, spot.z);
-      hasPlaced(adventure, player, 'workbench');
-    },
+    workbench: (adventure, player, at) => putStand(adventure, player, 'workbench', at),
   },
   use: { workbench: (adventure, player, bench) => adventure.news('crafting', { open: bench.id }, player) },
   ask(adventure, player, { make, count }) {

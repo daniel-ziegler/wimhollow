@@ -3,31 +3,31 @@
 import { query } from '../../address';
 import { fightOf } from '../../fight';
 import { LOOK } from '../../pack/look';
-import { answered, askAbout, onAnswered } from '../answered';
-import { kept } from '../pane';
+import { askAbout } from '../answered';
 import { ELEMENTS } from '../../../rules/features/build';
 import type { BetweenNews } from '../../../rules/features/between';
 import { WEAPONS } from '../../../rules/features/combat';
-import { boardOfFeel, feelOf, HEARD, JOINT_IDS, JOINTS, PATCHES, type Feel, type FeelFoes, type JointId } from '../../../rules/features/feel-try';
+import { boardOfFeel, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, PATCHES, SUNS, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
+import { IMP_KIND_IDS, IMP_KINDS } from '../../../rules/features/kinds';
 import { CHOICES } from '../../../rules/features/offhands-try';
-import { itemInfo, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
+import { itemInfo, ITEMS, takesBoth, WEAR_SLOTS, type ItemId } from '../../../rules/items';
+import { work } from '../../../rules/patchwork';
+import { percent } from '../stats';
 import { whole } from '../../../rules/numbers';
 import { attachedOn } from '../board-text';
 import { picture } from '../pictures';
 import './feel-try.css';
-import { FRESH, type AllyKind, type Fresh } from '../../fresh';
+import { FRESH, onTryFresh, type Fresh } from '../../fresh';
 import { HOW } from './weapons-try';
 import { hitNumbers } from './hit-numbers';
 import { feelKnobs, movedText, readMoved } from './feel-knobs';
 import type { App } from './screen';
-import { clearView, hideSection, section } from '../sides';
+import { clearView, section } from '../sides';
 import { onQuickGear } from '../quick-gear';
+import { HIT_LOOKS, HIT_NAMES, hitKnobs, hitLook, type HitLook } from '../../view/features/hit-looks';
+import { readWind, wind, WIND_NAMES, windText, type WindLook } from '../../view/wind/looks';
 import { describeSetup } from '../setup';
 
-const FIGHTS: Record<FeelFoes, string> = { still: 'Stand still', imps: 'Five imps', mixed: 'Mixed group', many: 'Thirty imps', apart: 'Four apart', wartlock: 'The Wartlock' };
-const ALLIES: Record<AllyKind, string> = { hurt: 'Two to heal', fights: 'One who fights' };
-/** What was hidden from the "New" list in this browser. */
-const HIDDEN = 'feel-hidden';
 const BETWEEN: Record<JointId, string> = { finish: 'Combo → off-hand', answer: 'Off-hand → combo', dash: 'Dash → combo', away: 'Combo → dash' };
 /** Worth trying first. */
 const READY: readonly { name: string; feel: Feel }[] = [
@@ -40,10 +40,10 @@ const READY: readonly { name: string; feel: Feel }[] = [
 const RESTS = { buckle: 3000, other: 4000 };
 
 /** "moonsliver,silver_knives,-,leather_boots,finish.buckle" and back. */
-const textOf = (f: Feel) => [f.weapon, f.offhand ?? '-', f.pendant ?? '-', f.boots, ...JOINT_IDS.flatMap(j => (f.joints[j] ? [`${j}.${f.joints[j]}`] : []))].join(',');
+const textOf = (f: Feel) => [f.weapon, f.offhand ?? '-', f.pendant ?? '-', f.boots, ...JOINT_IDS.flatMap(j => (f.joints[j] ? [`${j}.${f.joints[j]}`] : [])), ...(f.suns ?? [])].join(',');
 function readFeel(text: string | null): Feel | null {
   const [weapon, offhand, pendant, boots, ...joints] = (text ?? '').split(','), item = (s?: string) => (s === '-' ? null : s);
-  const feel = feelOf({ weapon, offhand: item(offhand), pendant: item(pendant), boots, joints: Object.fromEntries(joints.map(j => j.split('.'))) });
+  const feel = feelOf({ weapon, offhand: item(offhand), pendant: item(pendant), boots, joints: Object.fromEntries(joints.filter(j => j.includes('.')).map(j => j.split('.'))), suns: joints.filter(j => !j.includes('.')) });
   return feel && boardOfFeel(feel) ? feel : null;
 }
 /** Links from before the sliders of each item say "lightning.size.0.6". */
@@ -54,15 +54,26 @@ function readLooks(text: string | null) {
   }
 }
 
+/** "cut,size.1.2": which look hits have, and what was moved in it. The page begins with the one that Claude would take. */
+const hitText = () => [hitLook.now, ...hitKnobs().filter(k => Math.abs(k.get() - k.was) > 1e-6).map(k => `${k.key}.${Number(k.get().toFixed(3))}`)].join(',');
+function readHit(text: string | null) {
+  const [look, ...moved] = (text ?? '').split(',');
+  hitLook.now = look && Object.hasOwn(HIT_LOOKS, look) ? look as HitLook : 'cut';
+  for (const one of moved) { const [key, ...rest] = one.split('.'), value = Number(rest.join('.')), knob = hitKnobs().find(k => k.key === key); if (knob && rest.length && Number.isFinite(value)) knob.set(Math.min(knob.max, Math.max(knob.min, value))); }
+}
+
+/** The look of the wind that this page begins with. The game itself still has `today`. */
+const WIND: WindLook = 'brush', WINDS = Object.keys(WIND_NAMES) as WindLook[];
+
 export function feelPage(app: App) {
   const fight = fightOf(app.game);
-  /** The line of the "New" list that is open. */
+  /** What is being tried of what is new. */
   let about: Fresh | null = FRESH.find(f => f.id === query.get('about')) ?? null;
-  let feel: Feel = readFeel(query.get('feel')) ?? readFeel(about?.feel ?? null) ?? READY[0]!.feel, joint: JointId = 'finish', foes: FeelFoes = Object.keys(FIGHTS).find((f): f is FeelFoes => f === query.get('fight')) ?? about?.fight ?? 'still', started = false;
+  let feel: Feel = readFeel(query.get('feel')) ?? readFeel(about?.feel ?? null) ?? READY[0]!.feel, joint: JointId = 'finish', started = false;
   const touch = matchMedia('(pointer: coarse)').matches, press = touch ? 'Press the round off-hand button' : 'Right click';
   /** Within a sentence it begins with a small letter. */
   const plain = (text: string) => text.replace(/(, |: |then )?PRESS/g, (_, before = '') => before + (before ? press.replace(/^./, c => c.toLowerCase()) : press)).replace(/old left click/g, touch ? 'old Swing' : 'old left click');
-  readLooks(query.get('look')); readMoved(query.get('tune'));
+  readLooks(query.get('look')); readMoved(query.get('tune')); readHit(query.get('hit')); readWind(query.get('wind'), WIND);
   document.body.classList.add('trying-feel');
 
   const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
@@ -79,38 +90,61 @@ export function feelPage(app: App) {
   const wear = (next: Feel, keep: JointId | null = null) => {
     // Somebody who picks an off-hand wants it more than the weapon for both hands.
     wish = takesBoth(next.weapon) && next.offhand && next.offhand !== wish.offhand ? { ...next, weapon: 'thorn_sword' } : next;
-    let to: Feel = takesBoth(wish.weapon) ? { ...wish, offhand: null } : wish;
+    let to: Feel = { ...wish, suns: [], ...(takesBoth(wish.weapon) && { offhand: null }) };
     const lost: JointId[] = [], drop = (j: JointId) => { const { [j]: _, ...joints } = to.joints; to = { ...to, joints }; lost.push(j); };
     // Those that can do nothing there go first, and then, where all of them together find no room, one after another.
     for (const j of JOINT_IDS) if (to.joints[j] && !boardOfFeel({ ...to, joints: { [j]: to.joints[j] } })) drop(j);
     for (const j of [...JOINT_IDS.filter(id => id !== keep).reverse(), ...(keep ? [keep] : [])]) if (to.joints[j] && !boardOfFeel(to)) drop(j);
     if (!boardOfFeel(to)) return;
+    for (const sun of wish.suns ?? []) { const more = { ...to, suns: SUNS.filter(s => s === sun || to.suns?.includes(s)) }; if (boardOfFeel(more)) to = more; }
+    const dark = (feel.suns ?? []).concat(next.suns ?? []).find(s => wish.suns?.includes(s) && !to.suns?.includes(s));
     const had = lost.filter(j => feel.joints[j]);
     feel = to;
     if (about && readFeel(about.feel)?.weapon !== feel.weapon) about = null;
     app.ask('testing', { feel });
     if (had.length) app.say(`Not with this: ${had.map(j => BETWEEN[j].toLowerCase()).join(', ')}`);
+    else if (dark) app.say(`No room for the ${ITEMS[dark].name} with this.`);
     mark(); lay();
   };
-  let ally: AllyKind | null = query.has('ally') ? query.get('ally') === 'fights' ? 'fights' : query.get('ally') === 'none' ? null : 'hurt' : about?.ally ?? null;
-  const befriend = (whom: AllyKind | null) => { ally = whom; app.ask('testing', { ally }); mark(); };
-  const meet = (whom: FeelFoes) => { foes = whom; numbers.clear(); app.ask('testing', { meet: whom }); mark(); clearView(); };
-
-  const hidden = new Set(kept.read<string[]>(HIDDEN) ?? []), isNew = FRESH.filter(f => !f.old), gone = (f: Fresh) => hidden.has(f.id) || answered(f.id);
+  const crowdFor = (f: Fresh | null) => crowdOf(f?.fight ?? 'still')!, friendsFor = (f: Fresh | null) => (f?.ally ? 2 : 0);
+  let crowd: Crowd = crowdOf(query.get('fight')) ?? crowdFor(about);
+  let friends = query.has('ally') ? query.get('ally') === 'none' ? 0 : Math.min(MOST_FRIENDS, Math.max(0, Math.floor(Number(query.get('ally'))) || 2)) : friendsFor(about);
+  const befriend = (count: number) => { friends = count; app.ask('testing', { friends }); };
+  const meet = (whom: Crowd) => { crowd = whom; numbers.clear(); app.ask('testing', { meet: crowdText(crowd) }); mark(); };
   const tell = (f: Fresh) => { app.say(plain(f.line)); if (f.sews) app.ask('testing', { sees: true }); };
-  const news = row('', ...isNew.map(f => {
-    const both = document.createElement('div'), open = pressed(button(f.name, () => { const to = readFeel(f.feel); if (!to) return; about = null; wear(to); about = f; if (ally !== (f.ally ?? null)) befriend(f.ally ?? null); meet(f.fight); tell(f); }), () => about === f);
-    const seen = button('✓', () => { hidden.add(f.id); kept.write(HIDDEN, [...hidden]); mark(); });
-    seen.title = `Take “${f.name}” off this list`; seen.setAttribute('aria-label', seen.title); seen.className = 'seen'; open.title = plain(f.line); both.className = 'new';
-    both.append(open, seen); marks.push(() => { both.hidden = gone(f); });
-    return both;
-  }));
-  marks.push(() => { hideSection('new', isNew.every(gone)); });
-  // The comments ask how the chosen one feels. Whatever was answered goes from the list.
-  marks.push(() => askAbout(about && { id: about.id, says: about.name })); onAnswered(mark);
-  fights.append(row('Enemies', ...(Object.keys(FIGHTS) as FeelFoes[]).map(f => pressed(button(FIGHTS[f], () => meet(f)), () => foes === f))).part);
-  // Those to heal stand beside you, and are hurt again a moment after they are well.
-  fights.append(row('Allies', ...(Object.keys(ALLIES) as AllyKind[]).map(a => pressed(button(ALLIES[a], () => befriend(ally === a ? null : a)), () => ally === a))).part);
+  onTryFresh(f => {
+    const to = readFeel(f.feel); if (!to) return;
+    about = null; wear(to); about = f;
+    if (friends !== friendsFor(f)) befriend(friendsFor(f));
+    meet(crowdFor(f)); tell(f); clearView();
+  });
+  marks.push(() => askAbout(about && { id: about.id, says: about.name }));
+
+  const upper = (text: string) => text.replace(/^./, c => c.toUpperCase());
+  /** One more with each press. It says how many there are. */
+  const spawns = (name: string, count: () => number, act: () => void) => {
+    const b = button('', act), many = document.createElement('b');
+    b.className = 'spawn'; b.append(name, many); marks.push(() => { const n = count(); many.textContent = n ? `${n}` : ''; many.hidden = !n; });
+    return b;
+  };
+  fights.append(row('Click to add one',
+    ...IMP_KIND_IDS.map(kind => spawns(upper(IMP_KINDS[kind].one), () => crowd.kinds.filter(k => k === kind).length, () => {
+      if (crowd.kinds.length >= MOST_FOES) { app.say(`No more than ${MOST_FOES} enemies fit here.`); return; }
+      crowd = { ...crowd, kinds: [...crowd.kinds, kind] }; app.ask('testing', { spawn: kind }); mark();
+    })),
+    spawns('The Wartlock', () => Number(crowd.boss), () => meet({ ...crowd, boss: true })),
+    // They stand beside you, and are hurt again a moment after they are well.
+    spawns('Hurt friend', () => friends, () => { if (friends < MOST_FRIENDS) befriend(friends + 1); mark(); })).part);
+  fights.append(row('',
+    pressed(button('Fight back', () => meet({ ...crowd, still: false })), () => !crowd.still), pressed(button('Stand still', () => meet({ ...crowd, still: true })), () => crowd.still),
+    button('Clear all', () => { befriend(0); meet({ kinds: [], still: crowd.still, apart: false, boss: false }); })).part);
+  const hits = row('Hit effect', ...(Object.keys(HIT_NAMES) as HitLook[]).map(l => pressed(button(HIT_NAMES[l], () => { hitLook.now = l; knobs.again(); mark(); remember(); }), () => hitLook.now === l)));
+  // One click changes both. Below, each can have a look of its own.
+  const blow = (next: Partial<typeof wind>) => { Object.assign(wind, next); knobs.again(); mark(); remember(); };
+  const winds = [row('', ...WINDS.map(l => pressed(button(WIND_NAMES[l], () => blow({ trail: l, ring: l })), () => wind.trail === l && wind.ring === l))),
+    ...(['trail', 'ring'] as const).map(what => row(what === 'trail' ? 'Only the trail' : 'Only the ring', ...WINDS.map(l => pressed(button(WIND_NAMES[l], () => blow({ [what]: l })), () => wind[what] === l))))];
+  winds[0]!.head.remove();
+  const mixed = document.createElement('details'), mixing = document.createElement('summary'); mixing.textContent = 'Mix trail and ring'; mixed.append(mixing, winds[1]!.part, winds[2]!.part); mixed.open = wind.trail !== wind.ring;
   gear.append(row('Ready to try', ...READY.map(r => pressed(button(r.name, () => { joint = JOINT_IDS.find(j => r.feel.joints[j]) ?? joint; wear(r.feel); }), () => textOf(r.feel) === textOf(feel)))).part);
   const picks = <K extends 'weapon' | 'offhand' | 'pendant' | 'boots'>(key: K, title: string, all: readonly Feel[K][]) => {
     const { part, head } = row(title, ...all.map(item => {
@@ -150,15 +184,22 @@ export function feelPage(app: App) {
     does.textContent = [...new Set(said.map(a => `${a.text}.`))].join(' '); does.hidden = !said.length;
   });
   patched.append(patches.part, does);
+  const suns = row('Efficacy', ...SUNS.map(sun => { const b = button(picture(sun, false, true), () => wear({ ...wish, suns: SUNS.filter(s => (s === sun) !== !!feel.suns?.includes(s)) })); b.title = ITEMS[sun].name; b.setAttribute('aria-label', b.title); b.className = 'pick'; return pressed(b, () => !!feel.suns?.includes(sun)); }));
+  const shines = document.createElement('p'); shines.className = 'does';
+  marks.push(() => {
+    const board = boardOfFeel(feel)!, { cores, much } = work(board), on = WEAR_SLOTS.flatMap(slot => { const core = cores[slot]; return core && core.efficacy !== 1 ? [`${ITEMS[core.item].name} +${percent(core.efficacy - 1)}`] : []; });
+    shines.textContent = [...on, ...[...much].map(([id, n]) => `${ITEMS[board.pieces[id]!.item].name} +${percent(n - 1)}`)].join(', '); shines.hidden = !shines.textContent;
+  });
+  patched.append(suns.part, shines);
   const open = button('Open the patchwork', () => app.ask('testing', { sees: true }));
 
   picks('weapon', 'Main hand', CHOICES.weapon);
   const how = document.createElement('p'); marks.push(() => { const text = HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
   picks('offhand', 'Off-hand', CHOICES.offhand); picks('pendant', 'Pendant on your weapon', CHOICES.pendant); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${foes === (about?.fight ?? 'still') ? '' : `&fight=${foes}`}${ally === (about?.ally ?? null) ? '' : `&ally=${ally ?? 'none'}`}${about ? `&about=${about.id}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'cut' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0;
-  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: foes, ally, sliders: movedText() || 'as in the game' }));
+  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText() }));
   const remember = () => { clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
   const knobs = feelKnobs(remember);
   marks.push(() => { knobs.wears([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...new Set(JOINT_IDS.map(j => feel.joints[j] ?? null))].filter(item => item !== null)); remember(); });
@@ -169,8 +210,10 @@ export function feelPage(app: App) {
   patched.append(open);
   copy.className = 'copy';
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(knobs.element, copy) });
-  section({ id: 'new', name: 'New', side: 'right', element: news.part });
-  section({ id: 'fight', name: 'Enemies and allies', side: 'right', element: fights });
+  hits.head.remove();
+  section({ id: 'hits', name: 'Hit effect', side: 'right', element: inside(hits.picks) });
+  section({ id: 'wind', name: 'Wind of swings and slams', side: 'right', element: inside(winds[0]!.part, mixed) });
+  section({ id: 'fight', name: 'Enemies', side: 'right', element: fights });
   section({ id: 'gear', name: 'Gear', side: 'right', element: gear });
   section({ id: 'patches', name: 'Patches', side: 'right', element: patched });
 
@@ -216,7 +259,7 @@ export function feelPage(app: App) {
 
   mark(); lay();
   return {
-    welcome() { if (!started) { started = true; setTimeout(() => { app.ask('testing', { feel }); app.ask('testing', { meet: foes }); if (ally) app.ask('testing', { ally }); if (about) tell(about); }, 300); } },
+    welcome() { if (!started) { started = true; setTimeout(() => { app.ask('testing', { feel }); app.ask('testing', { meet: crowdText(crowd) }); if (friends) app.ask('testing', { friends }); if (about) tell(about); }, 300); } },
     frame(now: number) {
       document.body.classList.toggle('in-bag', !!document.querySelector('#bag:not([hidden])'));
       numbers.frame(now);

@@ -4,7 +4,7 @@ Read this when you change or add the numbers of a weapon's swing, an off-hand or
 
 In `/?test=feel`, the left side has a slider for each number that the worn item reads. They come from the code, so nobody builds a panel by hand. The mark under a slider is the game's own value.
 
-**A swing needs nothing.** Every combo in `CUTS`, `GREAT`, `OWN` and so on (`client/view/features/combat.ts`) gets its sliders from `client/view/features/swing-knobs.ts`: timing, poses, the freeze on a hit, the trail. The time and contact of the rules move along in that page, so the blow lands when it looks like it.
+**A swing needs nothing.** Every combo in `CUTS`, `GREAT`, `OWN` and so on (`client/view/features/combat.ts`) gets its sliders from `client/view/features/swing-knobs.ts`: timing, poses, the freeze on a hit, the trail, and how it pulls you along. The time and contact of the rules move along in that page, so the blow lands when it looks like it.
 
 **An effect needs one call** (`client/tune.ts`):
 
@@ -22,3 +22,5 @@ export const BEAM = tuned('bloom_staff', 'Beam', { thick: 0.6, wisps: 14 }, { th
 **What someone sends back** is a link with `&tune=moonsliver~Hit 2~past~250;…`: item, group, number and value. To make it the game's own, write the value into the code. For an effect it is the number in `tuned`. For a swing, `swing-knobs.ts` says what each one stands for: `wind` is `from`, `cut` is `for`, and `past` is the yaw of the second blade in degrees. `after`, `wind` and `cut` also change `time` and `contact` in `WEAPONS` (`rules/features/combat.ts`).
 
 Numbers of an element, such as fire, are in `client/pack/look.ts` and count wherever it shows. Its values were chosen on purpose, so ask before you change them for everyone.
+
+**What shows where a blow lands on an enemy** is in `client/view/features/hit-looks.ts`: four looks beside today's star, which `HIT_LOOKS` describes in numbers. All are drawn by one shader, which knows whether a blow cuts, stabs, hits flat or is only light (`wayOf`), and takes the colors of fire or life from `pack/look.ts`. Lightning has its own zap in place of it. The game draws `hitLook.now`, which is `star` until one is chosen. In `/?test=feel` the section "Hit effect" switches it, its sliders are the last group of every weapon, and the link has them as `&hit=cut,size.1.2`.

@@ -52,6 +52,8 @@ export interface Wild {
   coast?: Coast;
   /** Nothing grows here but grass and daisies. */
   plain?: true;
+  /** But trees stand on it, so the page makes their shapes. */
+  trees?: true;
   /** What stands in one chunk. */
   scenery(cx: number, cz: number): Scenery[];
 }

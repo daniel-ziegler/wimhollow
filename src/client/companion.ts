@@ -48,6 +48,8 @@ const lineOf = (step: GuideStep): WimLineId | null => { const id = `step.${step}
 const lower = (goal: string) => `${goal.charAt(0).toLowerCase()}${goal.slice(1)}`;
 /** How long the way shines after you asked, in milliseconds. */
 const LIGHTS = 9000;
+/** It is worried about you with this much of your health left, or less. */
+const HURT = 0.4;
 
 export class Companion {
   /** Where it is, and how high. */
@@ -103,8 +105,8 @@ export class Companion {
   /** You talked to it on the trail: it says what is new, or again what to do now, and lights the way there. */
   again() {
     if (!this.step) return;
-    const line = lineOf(this.step);
-    this.say({ text: this.fresher?.() ?? (line ? wimText(line) : this.next()), needs: [], big: true });
+    const line = lineOf(this.step), { health, most } = fightOf(this.game), text = this.fresher?.() ?? (line ? wimText(line) : this.next());
+    this.say({ text: health > 0 && health <= most * HURT ? `${wimText('hurt')} ${text}` : text, needs: [], big: true });
     this.fresher = null; this.lights = LIGHTS; this.shows = []; this.looked = 0;
   }
   /** How long the way still shines, in milliseconds, and where: from you to what your goal is about. */

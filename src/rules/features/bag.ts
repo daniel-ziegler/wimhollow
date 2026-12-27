@@ -54,6 +54,8 @@ export function hasPlaced(adventure: Adventure, player: Player, item: ItemId) {
   const kept = read(adventure, player) ?? NOTHING_YET(adventure);
   if (!kept.placed.includes(item)) write(adventure, player, { ...kept, placed: [...kept.placed, item] });
 }
+/** Only for pages made for trying: the bar holds no places for what is gone. */
+export function emptyBar(adventure: Adventure, player: Player) { const kept = read(adventure, player); if (kept) write(adventure, player, { ...kept, bar: EMPTY_BAR, part: [] }); }
 /** Someone took something off the ground, so they know how. */
 export function hasTaken(adventure: Adventure, player: Player) {
   const kept = read(adventure, player) ?? NOTHING_YET(adventure);
