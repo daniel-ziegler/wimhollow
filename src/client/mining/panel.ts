@@ -7,10 +7,10 @@ export type Way = 'both' | 'crack';
 export type Luck = 0 | 2 | 5;
 const coarse = matchMedia('(pointer: coarse)').matches, press = coarse ? 'Tap' : 'Click';
 const WAYS: Record<Way, { name: string; says: string }> = {
-  both: { name: 'Big blows', says: `Hold on a glint. Let go as the ring closes.` },
+  both: { name: 'Big blows', says: `Hold on a glint. Let go while the ring is in the band.` },
   crack: { name: 'Quick taps', says: `${press} the glint. The crack runs on.` },
 };
-const QUICK = 'Good hits in a row get faster and stronger. A wrong spot throws the pickaxe back and chips the ore.';
+const QUICK = 'Gold is perfect. Good hits in a row get faster and stronger. A wrong spot throws the pickaxe back and chips the ore.';
 const COUNTS = [['stone', 'Stone'], ['amber', 'Amber'], ['iron_nugget', 'Iron'], ['dawnsilver', 'Silver'], ['starlit', 'Starlit']] as const;
 
 interface Calls { way(way: Way): void; pick(pick: PickName): void; luck(luck: Luck): void; tires(on: boolean): void; sharpen(): void; sound(on: boolean): void; wake(): void }
@@ -22,7 +22,7 @@ export class Panel {
   private readonly tabs = new Map<Way, HTMLButtonElement>();
   private readonly says = el('p', 'says'); private readonly quick = el('p', 'quick');
   private readonly found = el('p', 'found');
-  private way: Way = 'both'; private readonly sharpen = el('button', 'sharpen', 'Sharpen'); private readonly picks: HTMLElement[]; private readonly grump = el('div', 'grump'); private readonly breath = el('div', 'breath'); private told = 0;
+  private way: Way = 'both'; private readonly sharpen = el('button', 'sharpen', 'Sharpen'); private readonly picks: HTMLElement[]; private readonly drops = el('div', 'drops'); private lost = { from: 1, at: -1e9 }; private left = 1; private readonly breath = el('div', 'breath'); private told = 0; private readonly struck = el('p', 'struck'); private struckAt = 0;
 
   constructor(private readonly calls: Calls) {
     document.body.classList.add('mining');
@@ -42,12 +42,12 @@ export class Panel {
     this.picks = [...pick.querySelectorAll('button')];
     this.sharpen.type = 'button'; this.sharpen.id = 'sharpen'; this.sharpen.addEventListener('click', () => { calls.sharpen(); this.sharpen.blur(); });
     pick.lastElementChild!.append(this.sharpen);
-    this.grump.innerHTML = '<svg viewBox="0 0 48 30" width="48" height="30" aria-hidden="true"><path d="M4 20c3-9 10-14 15-9s-3 13-7 9 5-17 14-15 5 16-1 16-3-14 7-16 14 7 10 13"/></svg>';
+    this.drops.append(el('i'), el('i'), el('i'));
     foot.append(pick, tires, luck, sound);
     for (const [id, name] of COUNTS) { const row = el('span', id), value = el('b', '', '0'); row.append(value, name); row.hidden = id !== 'stone'; bag.append(row); this.has.set(id, { count: 0, value, row }); }
     this.found.setAttribute('role', 'status');
     const head = el('div', 'head'); head.append(top, this.says, this.quick);
-    root.append(head, bag, foot, this.breath, this.grump, this.found); document.body.append(root);
+    root.append(head, bag, foot, this.breath, this.drops, this.struck, this.found); document.body.append(root);
     this.choose('both');
   }
   private choices<T extends string>(name: string, all: readonly (readonly [T, string])[], first: T, call: (choice: T) => void) {
@@ -74,19 +74,35 @@ export class Panel {
     b.style.setProperty('--sharp', `${Math.round((1 - worn) * 100)}%`); b.classList.toggle('worn', worn > 0.01); b.classList.toggle('blunt', worn >= 1);
     this.sharpen.classList.toggle('needed', worn >= 1);
   }
-  /** A scribble over the head of someone who is a little unhappy. */
-  grumble(at: { x: number; y: number } | null) { this.grump.classList.toggle('shows', !!at); if (at) this.grump.style.transform = `translate(${at.x - 24}px, ${at.y - 34}px)`; }
+  /** A blow on the wrong spot: a few drops of sweat fly off, and the ring shows how much stamina it took. */
+  missed(at: { x: number; y: number }, side: 1 | -1, tires: boolean) {
+    const { drops } = this;
+    drops.style.transform = `translate(${at.x}px, ${at.y}px) scaleX(${-side}) translateX(14px)`; drops.classList.remove('shows'); void drops.offsetWidth; drops.classList.add('shows');
+    if (tires) { this.lost = { from: this.left, at: performance.now() }; this.breath.classList.remove('hurt'); void this.breath.offsetWidth; this.breath.classList.add('hurt'); }
+  }
   /** at: at the player's head on the screen, or null while nobody needs to know. side: 1 to show it to the right of them, away from the rock. */
   stamina(share: number, winded: boolean, at: { x: number; y: number } | null, side: 1 | -1) {
+    // What was just lost stays red for a moment, and then runs out.
+    const since = performance.now() - this.lost.at, was = since < 900 ? share + (this.lost.from - share) * Math.min(1, Math.max(0, (900 - since) / 450)) : share;
+    if (since > 30) this.left = share;
+    this.breath.style.setProperty('--was', `${Math.round(Math.max(share, was) * 100)}%`);
     this.breath.classList.toggle('shows', !!at); this.breath.classList.toggle('winded', winded);
-    if (at) { this.breath.style.transform = `translate(${at.x + (side > 0 ? 18 : -44)}px, ${at.y - 12}px)`; this.breath.style.setProperty('--left', `${Math.round(share * 100)}%`); }
+    if (at) { this.breath.style.translate = `${at.x + (side > 0 ? 18 : -44)}px ${at.y - 12}px`; this.breath.style.setProperty('--left', `${Math.round(share * 100)}%`); }
   }
   private add(id: string) { const h = this.has.get(id); if (!h) return; h.count++; h.value.textContent = String(h.count); h.row.hidden = false; h.row.classList.remove('up'); void h.row.offsetWidth; h.row.classList.add('up'); }
   got(item: Find, _star: boolean) { this.add(item); }
+  /** What a blow was like, in a word, where it landed. */
+  hit(word: string, more: string, look: string, at: { x: number; y: number }) {
+    const { struck } = this;
+    struck.replaceChildren(word, ...(more ? [el('small', '', more)] : [])); struck.className = `struck ${look}`; void struck.offsetWidth; struck.classList.add('shows');
+    struck.style.left = `${Math.min(innerWidth - 70, Math.max(70, at.x))}px`; struck.style.top = `${at.y}px`; this.struckAt = performance.now();
+  }
   tell(text: string, look: string, at: { x: number; y: number }) {
     this.found.textContent = text; this.found.className = `found ${look}`; void this.found.offsetWidth; this.found.classList.add('shows');
     this.found.style.left = `${Math.min(innerWidth - 90, Math.max(90, at.x))}px`; this.found.style.top = `${Math.max(190, at.y)}px`;
     this.told = performance.now();
   }
-  frame(now: number) { if (this.told && now - this.told > 1500) { this.found.classList.remove('shows'); this.told = 0; } }
+  frame(now: number) {
+    if (this.struckAt && now - this.struckAt > 650) { this.struck.classList.remove('shows'); this.struckAt = 0; }
+    if (this.told && now - this.told > 1500) { this.found.classList.remove('shows'); this.told = 0; } }
 }

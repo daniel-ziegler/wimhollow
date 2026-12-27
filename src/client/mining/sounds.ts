@@ -45,6 +45,8 @@ export class MiningSounds {
     if (rings) this.bell(t + 0.006, NOTES[Math.min(Math.max(step, 0) + 2, 7)]! * 2, 0.07 + 0.05 * hard, 1.5);
     this.patter(t + 0.07, 3 + hard * 2, 0.12, 0.1);
   }
+  /** On top of a good blow: a bright bell, its fifth and its octave, and a shimmer. */
+  perfect(step: number) { const t = this.time; if (t === null) return; const f = NOTES[Math.min(Math.max(step, 0), 7)]!; [2, 3, 4].forEach((k, i) => this.bell(t + 0.02 + i * 0.045, f * k, 0.15 - i * 0.03, 1.1)); this.hiss(t + 0.02, 0.35, 6500, 9000, 0.07, 0.02, 2); }
   /** Small stones that land. */
   private patter(t: number, count: number, over: number, loud: number) { for (let i = 0; i < count; i++) { const f = 900 + Math.random() * 1900, w = t + over * (i + Math.random()); this.hiss(w, 0.03, f, f * 0.7, loud * (0.5 + Math.random()), 0.001, 4); } }
   /** A crack that runs on for this long, in seconds. */
