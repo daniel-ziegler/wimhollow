@@ -9,10 +9,12 @@ import { isDown } from './combat';
 import type { Feature } from './feature';
 import { canPutDown, putDown } from './storage';
 
-export const NO_ROOM = 'Your bag is full, so this stays in the bar.';
+export const NO_ROOM = 'Your bag is full, so this stays in your hotbar.';
 export const MOST_CHOSEN = 3;
 /** The slot after those, for what is new: what you just crafted or found. Key 0. */
 export const FRESH = SLOTS;
+/** The small slot of the builder's wand, the one tool that people take in hand. Only in worlds with gear. Key B. */
+export const WAND = SLOTS + 1;
 /** How long something you found stays there before it goes where it belongs, unless you hold it. */
 export const FOUND_MS = 8000;
 /** The bar only points at stacks of items, see slots.ts: they are counted in the bag, and an item that ran out keeps its place. */
