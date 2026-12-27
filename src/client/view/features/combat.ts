@@ -673,14 +673,14 @@ class CombatScene implements Scene {
         held.was = ms;
         if (swing.weapon !== 'fists') {
           person.drawn = Math.min(1, person.drawn + seconds / 0.075);
-          const { stance, blade, spin: turned = 0, hop: jumped = 0 }: { stance: Stance; blade: Blade; spin?: number; hop?: number } = swing.weapon === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade), spin: 0 } : kinOf(swing.weapon) === 'willow_bow' ? { ...drawing(swing.weapon, swing.move, ms, swing.many ?? 0, held.from, held.fromBlade), spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade, held.came);
+          const { stance, blade, spin: turned = 0, hop: jumped = 0 }: { stance: Stance; blade: Blade; spin?: number; hop?: number } = swing.weapon === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade), spin: 0 } : kinOf(swing.weapon) === 'willow_bow' ? { ...drawing(swing.weapon, swing.move, ms, held.from, held.fromBlade), spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade, held.came);
           held.stance = stance; held.blade = swing.weapon === 'bellringer' ? grounded(stance, blade, swing.move === 2 && ms >= CAST ? 0.2 : swing.move ? 0.33 : 0.2 + 0.13 * smooth(clamp(ms / 200)), jumped) : blade; spin = turned; hop = jumped;
           // The head of the hammer scrapes over the ground.
           if (swing.weapon === 'bellringer' && held.blade !== blade && Math.floor(ms / 75) !== Math.floor(before / 75)) { const way = swing.dir + blade.yaw; this.bits.throw('dust', 1, shown.x + Math.sin(way) * 1.1, shown.z + Math.cos(way) * 1.1, way, 1, 1, DUST); }
-          if (!held.thrown && ms >= (kinOf(swing.weapon) === 'willow_bow' ? looseAt(swing.weapon, swing.move, swing.many ?? 0) : contact)) {
+          if (!held.thrown && ms >= (kinOf(swing.weapon) === 'willow_bow' ? looseAt(swing.weapon, swing.move) : contact)) {
             held.thrown = true; this.land(person.id, shown, swing, now);
             // The kick and the sound come right with the string, and don't wait for the server's word of the arrows.
-            if (kinOf(swing.weapon) === 'willow_bow') fight.note({ t: 'bow', does: swing.many ? 'volley' : swing.weapon === 'ramhorn_bow' ? (['quick', 'twin', 'ray'] as const)[swing.move]! : swing.move === 2 ? 'fan' : 'quick', by: person.id, x: shown.x, z: shown.z, dir: swing.dir, n: swing.many || 1 });
+            if (kinOf(swing.weapon) === 'willow_bow') fight.note({ t: 'bow', does: swing.weapon === 'ramhorn_bow' ? (['quick', 'twin', 'ray'] as const)[swing.move]! : swing.move === 2 ? 'fan' : 'quick', by: person.id, x: shown.x, z: shown.z, dir: swing.dir, n: 1 });
           }
         } else held.stance = punching(swing.move, ms, held.from);
         if (swing.weapon === 'fists' && !held.thrown && ms >= contact * 0.6) { held.thrown = true; held.streak.show(shown.x + Math.sin(swing.dir) * 0.1, shown.z + Math.cos(swing.dir) * 0.1, swing.dir, swing.move, now); }
@@ -821,19 +821,16 @@ class CombatScene implements Scene {
       case 'wave': bits.throw('petal', 7 + 13 * h.n, h.x + Math.sin(h.dir) * 0.8, h.z + Math.cos(h.dir) * 0.8, h.dir, 0.55 + 0.35 * h.n, 6 + 2 * h.n, LEAVES, 0.5); if (h.n) { this.stir.ring(h.x, h.z, 2.6, 0.9, now); bits.throw('dust', 7, h.x, h.z, h.dir + Math.PI, 0.9, 2.4, DUST); } if (h.by === this.game.you) this.jolt(h.dir, 0.08 + 0.12 * h.n, now); break;
       case 'bow': {
         const mine = h.by === this.game.you, back = h.dir + Math.PI;
-        if (h.does === 'pierce' || h.does === 'stitch') {
-          if (h.n < 4) this.star(h.x - Math.sin(h.dir) * 0.2, 0.62, h.z - Math.cos(h.dir) * 0.2, h.does === 'stitch' ? 0.85 : 0.5, now);
+        if (h.does === 'pierce') {
+          if (h.n < 4) this.star(h.x - Math.sin(h.dir) * 0.2, 0.62, h.z - Math.cos(h.dir) * 0.2, 0.5, now);
           bits.throw('dust', 2, h.x, h.z, h.dir, 0.35, 5, [CREAM]);
-          if (mine) { this.jolt(h.dir, h.does === 'stitch' ? 0.24 : 0.09 + Math.min(0.1, h.n * 0.03), now); this.fight.halt(h.does === 'stitch' ? 85 : h.n === 1 ? 32 : 0); }
+          if (mine) { this.jolt(h.dir, 0.09 + Math.min(0.1, h.n * 0.03), now); this.fight.halt(h.n === 1 ? 32 : 0); }
         } else if (h.does === 'stick') { bits.throw('dust', 3, h.x, h.z, back, 0.7, 1.8, DUST); bits.throw('petal', 1, h.x, h.z, back, 0.7, 2, FRESH); this.stir.arrow(h.by, h, h.dir, now); }
-        else if (h.does === 'fan' || h.does === 'ray' || h.does === 'volley') {
-          const hard = h.does === 'volley';
-          bits.throw('dust', hard ? 16 : 7, h.x, h.z, hard ? 0 : back, hard ? Math.PI : 0.8, hard ? 3.4 : 2.2, DUST);
-          if (hard) this.stir.ring(h.x, h.z, 3, 1.3, now); else this.stir.loosed(h, h.dir, 1.6);
-          if (mine) this.jolt(back, hard ? 0.3 : h.does === 'ray' ? 0.22 : 0.15, now);
+        else if (h.does === 'fan' || h.does === 'ray') {
+          bits.throw('dust', 7, h.x, h.z, back, 0.8, 2.2, DUST);
+          this.stir.loosed(h, h.dir, 1.6);
+          if (mine) this.jolt(back, h.does === 'ray' ? 0.22 : 0.15, now);
         } else if (h.does === 'quick' || h.does === 'twin') { this.stir.loosed(h, h.dir, 1); if (mine) this.jolt(back, 0.08, now); }
-        else if (h.does === 'catch') { this.star(h.x, 0.75, h.z, 0.3 + Math.min(0.3, h.n * 0.03), now); if (mine) this.jolt(h.n * 2.4, 0.05, now); }
-        else if (h.does === 'nocked') bits.throw('petal', 10, h.x, h.z, 0, Math.PI, 2.6, [0xffdf86, 0xffc93d, CREAM]);
         break;
       }
       case 'cast': case 'taunt': case 'healed': case 'swing': case 'struck': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'toot': case 'plug': case 'dizzy': case 'crag': break;

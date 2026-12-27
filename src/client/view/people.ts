@@ -74,7 +74,6 @@ const spirit = new THREE.ShaderMaterial({
     vec3 n = normalize(cross(dFdx(vAt), dFdy(vAt))); n = length(vN) > .1 ? normalize(vN) : n;
     float rim = 1. - abs(n.z); gl_FragColor = vec4(mix(vec3(.66, 1., .6), vec3(.97, 1., .93), smoothstep(.2, .7, rim)), .55 + .45*smoothstep(.15, .75, rim)); }`,
 });
-const QUIVER_TURN = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, 0, -0.42));
 /** How far up an item it is held, in tiles, and how long a sword is from there. */
 const GRIP = 0.16; export const BLADE = 1.1;
 /** For those that are longer or shorter. Beside the arm, that is what a swing's marks grow from. */
@@ -399,8 +398,6 @@ export class PeopleView {
       const { joint, turn } = carried, { position, quaternion, scale } = parts.armR;
       joint.position.set(...FIST).multiply(scale).applyQuaternion(quaternion).add(position);
       joint.quaternion.identity().slerp(quaternion, WRIST).multiply(LEAN).multiply(turn);
-      // Both hands belong to the bow, so its quiver hangs on the back.
-      if (carried.item === 'spool_quiver') { joint.position.set(2.4, 16.5, -7.6); joint.quaternion.copy(QUIVER_TURN); }
     }
     const worn = thing && wornAt(thing.item);
     if (thing?.string.length) bend(thing.string, drawn < 1 ? 0 : held?.blade?.pull ?? 0);

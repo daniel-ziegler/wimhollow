@@ -12,15 +12,13 @@ import { RIFT } from '../../rules/features/greatsword';
 import { STORM } from '../../rules/features/storm-staff';
 import { FEATHERS, TOLL } from '../../rules/features/tiers';
 import { HURL } from '../../rules/features/hurl';
-import { QUIVER } from '../../rules/features/bow';
-import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
 import type { ItemId } from '../../rules/items';
 import { PAIL, WATER } from '../../rules/crops';
 import { IMP_KINDS, type ImpKind } from '../../rules/features/kinds';
 import { TRAIL } from '../../rules/features/boots';
 import { FIRE, LIFE, LIGHTNING } from '../../rules/features/elements';
 import { BORROW } from '../../rules/features/buckle';
-import { BALM, LANTERN } from '../../rules/features/healing';
+import { BALM } from '../../rules/features/healing';
 import { MOMENT } from '../../rules/features/between';
 import { PIECES, PRICE, REACH, roomOf, type Change } from '../../rules/patchwork';
 import { aside, row } from './rows';
@@ -47,7 +45,7 @@ const drops = (kind: ImpKind, where = ''): TipText => from(`From ${IMP_KINDS[kin
 const by = (item: ItemId, what: 'stronger' | 'quicker' | 'bigger') => { const much = (PIECES[item]!.change!({ empty: 1, charms: 1 }) as Change)[what] ?? 0; return `${much < 0 ? '−' : '+'}${percent(Math.abs(much))}`; };
 
 /** What fire and lightning do to the other pieces. */
-const hurts = () => `Attached boots deal ${TRAIL.damage} damage, and an attached lantern ${LANTERN.damage}.`;
+const hurts = () => `Attached boots deal ${TRAIL.damage} damage.`;
 
 export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Main hand. Their numbers are in stats.ts.
@@ -66,20 +64,14 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   storm_staff: { does: ['For fighting: it takes both hands. A swing with each end, a twirl over your head, and a turn. The last two hit all around. Lightning leaps from them.', `Right click sends a bolt out of its back end for ${STORM.quick} damage. Hold it for up to ${seconds(STORM.full)} and it does up to ${STORM.damage[1]}, and jumps on to up to ${STORM.jumps} more enemies.`] },
   // Off-hand
   acorn_shield: { does: ['For protecting friends: enemies go for you, and it stops their blows.', `Raising it taunts. Raised just in time, it stops a whole blow.`] },
-  glow_lantern: { does: ['For healing: it sets down a light, and the first hurt person to touch it is healed.', 'It also raises the damage of friends who touch it.'] },
-  // Drafts for a damage off-hand
-  pincushion: { does: [`For fighting: each hit of your main hand leaves a pin in the enemy, and a heavy one ${PINS.heavy}. Pull them all out at once.`, `Each pin deals ${PINS.damage} damage. All ${PINS.most} in one enemy deal ${PINS.full} more and stun it. They fall out after ${seconds(PINS.falls)} without a hit.`] },
-  swallowtail: { does: ['For fighting: you leap past an enemy and cut it from behind.', `${LEAP.open} damage in place of ${LEAP.damage} while it attacks or is after somebody else. If you beat it, you can leap again at once.`] },
-  fiddlehead: { does: ['For groups: a vine unrolls and pulls every small enemy on it to you. A big one pulls you to it.', `Your next hit deals ${percent(VINE.harder)} more damage for each enemy, for up to ${VINE.most}.`] },
   willow_bow: { does: ['For fighting from afar: two quick shots, then a longer draw that looses three arrows in a fan.', 'You walk much slower while you shoot. An arrow stays in the first enemy it hits, or in the ground.'] },
-  spool_quiver: { does: [`For the Thistle Bow: your arrows stay for ${seconds(QUIVER.lies)}, up to ${QUIVER.most} of them. Call them all back, out of whoever they are stuck in and through every enemy on their way.`, `${QUIVER.stitch} through one enemy stun it. Your next shot then looses all that you caught at once.`] },
   // Boots
   leather_boots: { does: ['For getting away: a quick dash.'] },
   clover_boots: { does: ['For healing while you move: a dash that ends in a burst for everyone near you.', 'They bring luck: rare finds are more likely when you mine.'] },
   // Pendants. What they do to other pieces stands here, and never on those pieces.
   fire_pendant: { does: ['For more damage: throws a ball of fire.', `An attached main hand burns enemies for ${percent(FIRE.part)} more damage. The last hit of its combo deals ${FIRE.third} more and sends fire along the ground.`, hurts()] },
   lightning_pendant: { does: ['For groups: throws lightning that jumps on.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its combo deals ${LIGHTNING.bolt} more and stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
-  life_pendant: { does: ['For healing: heals the most wounded friend in range, or you. Point at someone to heal them first.', `An attached main hand steals life: it heals you for ${percent(LIFE.steal.part)} of its damage, up to ${LIFE.steal.most} a second.`, `Attached boots deal ${TRAIL.damage} damage, and an attached lantern heals one more.`] },
+  life_pendant: { does: ['For healing: heals the most wounded friend in range, or you. Point at someone to heal them first.', `An attached main hand steals life: it heals you for ${percent(LIFE.steal.part)} of its damage, up to ${LIFE.steal.most} a second.`, `Attached boots deal ${TRAIL.damage} damage.`] },
   // Connectors
   buckle: joins('buckle', 'Joins two of your main hand, off-hand and boots.', front(`each one ends with a small move of the other, once every ${seconds(BORROW)}`)),
   forked_twig: joins('forked_twig', 'Carries the bonus of the patch that points at it on to two pieces of gear, at full strength.'),

@@ -88,10 +88,6 @@ describe('the numbers shown for everything else', () => {
     });
     expect(lost).toBeCloseTo(total(shown.deals), 1); expect(jumped).toBeCloseTo(total(shown.jumps), 1);
   });
-  it('glow_lantern with fire_pendant', () => {
-    const { shown, lost } = tried('glow_lantern', 'fire_pendant', false, (m, ada, foe) => { press(m, ada as never, 'offhand', 1); m.run(1000, () => { foe.x = X; foe.z = Z + 1; }); });
-    expect(lost).toBeCloseTo(total(shown.deals), 1);
-  });
   it('clover_boots with fire_pendant', () => {
     const { shown, lost } = tried('clover_boots', 'fire_pendant', false, (m, ada, foe) => {
       m.dash(ada);
