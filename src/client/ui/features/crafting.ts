@@ -1,10 +1,12 @@
 // The workbench screen. It looks like the bag's recipes and uses the same styles, from bag.css.
 import { enoughFor, needsFor, type CraftingNews } from '../../../rules/features/crafting';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
-import { ITEMS, listItems, RECIPES, type RecipeId } from '../../../rules/items';
+import { itemInfo, ITEMS, listItems, RECIPES, type ItemId, type RecipeId } from '../../../rules/items';
 import { byKind } from '../recipe-list';
 import { kindLine, onlyOne, tipBody } from '../tip';
 import { picture } from '../pictures';
+import { Pane, windowed } from '../pane';
+import { handOver } from './bag';
 import './bag.css';
 import './crafting.css';
 import type { StartScreen } from './screen';
@@ -34,6 +36,7 @@ export const crafting: StartScreen = app => {
         <button type="button" class="go"></button></article>
     </div></div>`;
   hud.append(bench);
+  const pane = new Pane(bench, { name: 'bench', least: { w: 560, h: 380 }, unit: { w: 1400, h: 960 }, home: ({ x, y, w, h }) => { const wide = Math.min(w, 1180), tall = Math.min(h, 780); return { x: x + (w - wide) / 2, y: y + (h - tall) / 2, w: wide, h: tall }; } });
   const get = <T extends HTMLElement = HTMLElement>(what: string) => bench.querySelector<T>(what)!;
   const pockets = get('.pockets'), card = get('article'), rail = get('.rail'), made = get('.made'), section = get('section');
   const less = get<HTMLButtonElement>('.less'), more = get<HTMLButtonElement>('.more'), go = get<HTMLButtonElement>('.go');
@@ -42,6 +45,8 @@ export const crafting: StartScreen = app => {
   let at: number | null = null, shown: RecipeId | null = null, count = 1, dragging: number | null = null;
   /** Until when to wait for the answer to the last craft, and how many it was. */
   let waiting = 0, asked = 0, toast = 0;
+  /** What was just made and goes on the ground, so that it can be placed right away. */
+  let ready: ItemId | null = null;
 
   /** How tall the card's header is in the card's own unit, as in crafting.css. */
   const HEADER = 134;
@@ -113,17 +118,20 @@ export const crafting: StartScreen = app => {
     waiting = performance.now() + ANSWER_MS; asked = count;
     app.ask('crafting', { make: shown, count });
   }
-  function tell(html: string) {
+  /** stays: until something else is made or chosen, because there is something to press. */
+  function tell(html: string, stays = false) {
     clearTimeout(toast);
     made.innerHTML = html;
-    if (html) toast = window.setTimeout(() => { made.innerHTML = ''; }, TOAST_MS);
+    if (html && !stays) toast = window.setTimeout(() => { made.innerHTML = ''; }, TOAST_MS);
   }
   function show(id: number | null) {
     if (at === id) return;
-    at = id; dragging = null; waiting = 0; count = 1; tell('');
+    at = id; dragging = null; waiting = 0; count = 1; tell(''); ready = null;
     bench.hidden = at === null;
+    hud.classList.toggle('with-windows', at !== null && windowed());
+    if (at !== null) pane.place();
     // Nothing behind the workbench can be reached with the Tab key.
-    for (const other of hud.children) if (other !== bench) (other as HTMLElement).inert = at !== null;
+    for (const other of hud.children) if (other !== bench) (other as HTMLElement).inert = at !== null && !(windowed() && ['hotbar', 'worn', 'satchel'].includes(other.id));
     if (at === null) { (document.activeElement as HTMLElement | null)?.blur(); return; }
     draw();
     bench.focus({ preventScroll: true });
@@ -141,9 +149,13 @@ export const crafting: StartScreen = app => {
 
   // ---- doing ----
   get('.shut').addEventListener('click', () => show(null));
+  document.addEventListener('leave-bench', () => show(null));
+  made.addEventListener('click', e => { if ((e.target as Element).closest('button')) place(); });
+  /** Leaves the workbench with what was just made in hand. */
+  function place() { const item = ready; show(null); if (item) handOver.takeUp(item); }
   pockets.addEventListener('click', e => {
     const id = (e.target as Element).closest<HTMLElement>('[data-recipe]')?.dataset.recipe as RecipeId | undefined;
-    if (id && id !== shown) { shown = id; set(1); }
+    if (id && id !== shown) { shown = id; tell(''); ready = null; set(1); }
   });
   less.addEventListener('click', () => set(count - 1));
   more.addEventListener('click', () => set(count + 1));
@@ -159,9 +171,12 @@ export const crafting: StartScreen = app => {
   // While this is open, no key reaches the world behind it.
   addEventListener('keydown', e => {
     if (at === null || e.ctrlKey || e.metaKey || e.altKey) return;
+    // A number takes that slot in hand, as it does anywhere, and leaves the workbench for it.
+    if (/^Digit[0-9]$/.test(e.code) && !e.repeat) { show(null); return; }
     e.stopImmediatePropagation();
     const on = document.activeElement;
-    if (e.code === 'Escape' || (e.code === 'KeyE' && !e.repeat)) show(null);
+    if (e.code === 'KeyP' && ready && !e.repeat) place();
+    else if (e.code === 'Escape' || (e.code === 'KeyE' && !e.repeat)) show(null);
     else if (e.code === 'ArrowLeft') set(count - 1);
     else if (e.code === 'ArrowRight') set(count + 1);
     else if (e.code === 'Home' && on === rail) set(1);
@@ -180,7 +195,10 @@ export const crafting: StartScreen = app => {
       waiting = 0;
       if (!said.made) { draw(); return; }
       const { makes } = RECIPES[said.made];
-      tell(`${picture(makes)}${said.count > 1 ? `${said.count} × ` : ''}${ITEMS[makes].name} added to your bag`);
+      tell(`${picture(makes)}${said.count > 1 ? `${said.count} × ` : ''}${ITEMS[makes].name} added to your bag${itemInfo(makes).use ? `<button type="button">${itemInfo(makes).use} it now${matchMedia('(pointer: coarse)').matches ? '' : ' <kbd>P</kbd>'}</button>` : ''}`, !!itemInfo(makes).use);
+      ready = itemInfo(makes).use ? makes : null;
+      const from = card.querySelector('header > :is(img, .no-picture)')?.getBoundingClientRect();
+      if (from && windowed()) handOver.made(makes, from);
       set(1);
     },
     frame() {

@@ -98,14 +98,14 @@
 #piece text { font: 800 15px Nunito, ui-rounded, system-ui, sans-serif; fill: #1d1830; text-anchor: middle; }
 #piece[hidden] { display: none; }
 
-@media (max-aspect-ratio: 6/5) {
+@container pane (max-aspect-ratio: 6/5) {
   .patchwork .stitch-key { order: 1; }
   #bag .tabs.four { left: calc(26 * var(--p)); gap: calc(5 * var(--p)); }
   #bag .tabs.four button { width: calc(150 * var(--p)); font-size: max(30 * var(--p), .88rem); }
   #bag .tabs.four [data-page=board] { width: calc(190 * var(--p)); }
   #bag .has-board .page { padding: 70px 10px 10px; }
   .patchwork { grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "field" "told" "tray" "sum"; gap: .45rem; }
-  .patchwork .field { height: auto; width: min(100%, 52dvh); }
+  .patchwork .field { height: auto; width: min(100%, 52cqh); }
   .patchwork .told { display: flex; flex-direction: column; height: 9.2rem; min-height: 0; }
   .patchwork .told .now { flex: 0 1 auto; min-height: 0; overflow: auto; scrollbar-width: none; }
   .patchwork .told .does { flex: none; }
@@ -117,7 +117,7 @@
   .patchwork .tray > .extra { order: 1; margin: 0; }
 }
 /* A phone on its side. */
-@media (max-height: 500px) and (min-aspect-ratio: 6/5) {
+@container pane (max-height: 500px) and (min-aspect-ratio: 6/5) {
   #bag .has-board .page { padding: 46px 10px 6px; }
   .patchwork { grid-template: minmax(0, 1fr) var(--told) / auto minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "field tray sum" "field told told"; gap: 6px 10px; }
   .patchwork { --told: 4rem; }
