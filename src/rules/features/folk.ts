@@ -1,4 +1,4 @@
-// The moth and the heron, who live by two ponds near the start and have a story to tell. Each strolls around its own place. Nothing is sent or
+// The moth and the heron, who live by the water and have a story to tell. Each strolls around its own place. Nothing is sent or
 // saved for that: where they mean to go follows the time of day, so everyone sees the same. What they say and know is in rules/folk/.
 import type { Adventure } from '../adventure';
 import { phaseAt, ROUND_MS } from '../daytime';
@@ -23,9 +23,9 @@ const around = (homes: FolkPlaces['homes'], pond: Place, posts: readonly Post[])
 /** The empty post is the third on every land. The heron's home is beside it. */
 const EMPTY = 2;
 const AT_WATERFALL = around({ moth: { x: 74.4, z: 90 }, heron: { x: 56.8, z: 72.33 }, sister: { x: 44.7, z: 80.3 } }, { x: 50.3, z: 76 }, [{ x: 52.1, z: 69.5 }, { x: 55.2, z: 70.3 }, { x: 56.15, z: 72.7, empty: true }, { x: 56.2, z: 75.4 }, { x: 54.3, z: 78.9 }, { x: 52.7, z: 81.3 }]);
-/** On the wide land, by the next pond to the south, because the start there is Wim's alone. */
-const PAST_START = around({ moth: { x: 74.4, z: 90 }, heron: { x: 58.4, z: 94.8 }, sister: { x: 63.6, z: 84.5 } }, { x: 62.9, z: 91.4 }, [{ x: 62.33, z: 97.88 }, { x: 60.41, z: 96.75 }, { x: 59.26, z: 94.45, empty: true }, { x: 58.31, z: 92.63 }, { x: 57.47, z: 90.93 }, { x: 58.28, z: 89.24 }]);
-export const folkPlaces = ({ places }: Pick<WorldMap, 'places'>): FolkPlaces => (places ? PAST_START : AT_WATERFALL);
+/** On the wide land, by the big pond far to the south of the ruin, because Becca wants their story well away from where people begin. No treetop hides any of it there. */
+const FAR_SOUTH = around({ moth: { x: 109.8, z: 143.7 }, heron: { x: 79.27, z: 139.17 }, sister: { x: 101, z: 129.9 } }, { x: 90.5, z: 138.5 }, [{ x: 79.46, z: 134.48 }, { x: 79.38, z: 136.78 }, { x: 80.37, z: 139.11, empty: true }, { x: 81.46, z: 140.88 }, { x: 82.44, z: 142.83 }, { x: 82.58, z: 145.47 }]);
+export const folkPlaces = ({ places }: Pick<WorldMap, 'places'>): FolkPlaces => (places ? FAR_SOUTH : AT_WATERFALL);
 /** The posts that have a lantern, in their order. */
 const LAMPS = AT_WATERFALL.posts.flatMap((p, i) => (p.empty ? [] : [i]));
 /** The heron takes this long for each lantern at dusk and at dawn, and begins this long after the change. In milliseconds. */

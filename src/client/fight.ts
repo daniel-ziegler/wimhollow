@@ -7,6 +7,7 @@ import { GUARD } from '../rules/features/shield';
 import { carriesOn, carrySteps, LUNGE, lungeHolds, lungeOf, lungeSteps, stabLasts } from '../rules/features/spear';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from '../rules/features/kinds';
+import { isRank } from '../rules/features/kinds/ranks';
 import type { BossKind } from '../rules/features/bosses';
 import { PLAYER_RADIUS, PULL, STEP_MS } from '../rules/config';
 import type { ItemId } from '../rules/items';
@@ -61,7 +62,7 @@ const TRUST = 700;
 
 interface Sample { at: number; x: number; z: number; facing: number; state: ImpState; since: number; hp: number; mad: boolean; form: number; /** Whom it is after, or 0. */ after: number }
 export interface SeenImp extends Omit<Sample, 'at'> {
-  id: number; kind: ImpKind; samples: Sample[];
+  id: number; kind: ImpKind; /** Its tier and traits, see rules/features/kinds/ranks.ts. */ rank: number; samples: Sample[];
   /** Milliseconds since it entered its state, as shown. */
   t: number;
   speed: number;
@@ -306,7 +307,7 @@ export class Fight {
       if (who === you) { this.foughtAt = -1e9; this.health = num(m.health); this.safeUntil = now + HERO.safeAwake; }
       this.news_.push({ t: 'woke', who });
     } else if ('tuft' in m) this.news_.push({ t: 'tuft', who: num(m.tuft), x: num(m.x), z: num(m.z), item: isItemId(m.item) ? m.item : 'thistle_tuft' });
-    else if ('most' in m) { this.health = num(m.health); this.most = num(m.most); if (m.down === true) this.down.add(you); }
+    else if ('most' in m) { this.health = num(m.health); this.most = num(m.most); if (m.down === true) this.down.add(you); else this.down.delete(you); }
   }
 
   private snapshot(at: number, list: number[][], now: number) {
@@ -315,11 +316,11 @@ export class Fight {
     // Follow late news slowly and early news quickly.
     this.offset += (guess - this.offset) * (guess > this.offset ? 0.3 : 0.02);
     const here = new Set<number>();
-    for (const [id = 0, x = 0, z = 0, facing = 0, state = 0, age = 0, hp = 0, mad = 0, kind = 0, form = 0, after = 0] of list) {
+    for (const [id = 0, x = 0, z = 0, facing = 0, state = 0, age = 0, hp = 0, mad = 0, kind = 0, form = 0, after = 0, rank = 0] of list) {
       here.add(id);
       const sample: Sample = { at, x, z, facing, state: IMP_STATES[state] ?? 'idle', since: at - age, hp, mad: mad === 1, form, after }, imp = this.imps.get(id);
       if (imp) { imp.samples.push(sample); if (imp.samples.length > 20) imp.samples.shift(); if (form !== imp.samples.at(-2)?.form || hp !== imp.hp && !this.answers.some(m => m.hit === id)) imp.hp = hp; }
-      else this.imps.set(id, { ...sample, id, kind: IMP_KIND_IDS[kind] ?? 'imp', samples: [sample], t: age, speed: 0, hitAt: -1e9, hitDir: 0, gear: this.game.gear });
+      else this.imps.set(id, { ...sample, id, kind: IMP_KIND_IDS[kind] ?? 'imp', rank: isRank(rank) ? rank : 0, samples: [sample], t: age, speed: 0, hitAt: -1e9, hitDir: 0, gear: this.game.gear });
     }
     for (const id of this.imps.keys()) if (!here.has(id)) this.imps.delete(id);
   }
