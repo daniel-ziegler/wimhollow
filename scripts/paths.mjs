@@ -1,5 +1,5 @@
 // "npm run paths" draws where the tip of each weapon goes through its whole combo, as the camera sees it, with its speed as color: slow is blue and fast is red.
-// A good strike is one clean arc with a single peak, and between two strikes there is a loop and no corner. docs/guide/moves.md says how to read it.
+// --back follows the other end of a staff, and --only new leaves out how it was. A good strike is one clean arc with a single peak, and between two strikes there is a loop and no corner. docs/guide/moves.md says how to read it.
 import { build } from 'esbuild';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -7,10 +7,10 @@ import { execSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), given = process.argv.slice(2), take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
-const out = take('out', '/tmp/paths'), weapons = take('weapons', 'moonsliver').split(',');
+const out = take('out', '/tmp/paths'), weapons = take('weapons', 'moonsliver').split(','), only = take('only', ''), back = given.includes('--back');
 mkdirSync(out, { recursive: true });
 const entry = `import * as THREE from 'three'; import { comboOf } from './src/client/view/features/combat'; import { onBlade, tipOf } from './src/client/view/people'; import { WHIP } from './src/client/view/moves/whip'; import { moveIn } from './src/rules/features/combat';
-export function trace(weapon, on) { WHIP.on = on; const all = comboOf(weapon, 2), at = { x: 0, z: 0, facing: 0 }; return all.map(({ ms, move, into, pose }) => { const p = onBlade(at, { ...pose, turn: (pose.turn ?? 0) }, tipOf(weapon), new THREE.Vector3()), h = onBlade(at, pose, 0, new THREE.Vector3()); return { ms, move, into, hits: moveIn(weapon, move).contact, p: p.toArray(), h: h.toArray(), twist: pose.twist, yaw: pose.blade.yaw, arm: pose.blade.hands?.yaw ?? pose.blade.yaw }; }); }`;
+export function trace(weapon, on, back) { WHIP.on = on; const all = comboOf(weapon, 2), at = { x: 0, z: 0, facing: 0 }; return all.map(({ ms, move, into, pose }) => { const p = onBlade(at, { ...pose, turn: (pose.turn ?? 0) }, (back ? -0.95 : tipOf(weapon)), new THREE.Vector3()), h = onBlade(at, pose, 0, new THREE.Vector3()); return { ms, move, into, hits: moveIn(weapon, move).contact, p: p.toArray(), h: h.toArray(), twist: pose.twist, yaw: pose.blade.yaw, arm: pose.blade.hands?.yaw ?? pose.blade.yaw }; }); }`;
 await build({ stdin: { contents: entry, resolveDir: root, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: `${out}/trace.mjs`, loader: { '.css': 'empty', '.png': 'empty', '.webp': 'empty', '.jpg': 'empty', '.mp3': 'empty', '.woff2': 'empty', '.svg': 'text' }, define: { 'import.meta.env.DEV': 'false', __TRY__: '""' }, logLevel: 'error' });
 // The drawing asks for a page as it loads, but nothing here is drawn on one.
 const nothing = new Proxy(function () {}, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : key === 'length' ? 0 : key === Symbol.iterator ? [][Symbol.iterator] : nothing), apply: () => nothing, construct: () => nothing, set: () => true });
@@ -21,8 +21,8 @@ const BIG = Number(take('big', 270)), W = 400, H = 420, FACES = 0.6; // They fac
 const seen = ([x, y, z]) => { const c = Math.cos(FACES), s = Math.sin(FACES), rx = x * c + z * s, rz = -x * s + z * c; return [W / 2 + rx * BIG * 0.42, H * 0.6 + (rz * 0.72 - y * 0.7) * BIG * 0.42]; };
 const color = v => `hsl(${Math.round(240 - 240 * Math.min(1, v))} 85% 55%)`;
 let sheet = '', row = 0, wide = 0;
-for (const weapon of weapons) for (const on of [false, true]) {
-  const all = trace(weapon, on), moves = Math.max(...all.map(a => a.move)) + 1, speed = all.map((a, i) => { const b = all[Math.min(all.length - 1, i + 1)], c = all[Math.max(0, i - 1)]; return Math.hypot(...a.p.map((_, k) => b.p[k] - c.p[k])) / (b.ms - c.ms || 1) * 1000; }), most = Math.max(...speed);
+for (const weapon of weapons) for (const on of only === 'new' ? [true] : [false, true]) {
+  const all = trace(weapon, on, back), moves = Math.max(...all.map(a => a.move)) + 1, speed = all.map((a, i) => { const b = all[Math.min(all.length - 1, i + 1)], c = all[Math.max(0, i - 1)]; return Math.hypot(...a.p.map((_, k) => b.p[k] - c.p[k])) / (b.ms - c.ms || 1) * 1000; }), most = Math.max(...speed);
   // How sharply it turns on the screen while it still goes somewhere, for each 10 pixels of its way.
   let words = '';
   for (let m = 0; m < moves; m++) {
