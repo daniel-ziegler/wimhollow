@@ -10,6 +10,7 @@ import { SLOT_COLORS as FRAMES } from '../kinds';
 import { clothUrl, picture, pictureUrl } from '../pictures';
 import { aside, onTrigger, row, TRIGGER, type Tone } from '../rows';
 import { shapedArt } from '../shaped-art';
+import { pageWears } from '../quick-gear';
 import { statsWith } from '../stats';
 import { aboutOf, INSTEAD, kindLine, tipText } from '../tip';
 import { wheelTurns } from '../wheel';
@@ -505,6 +506,8 @@ export const patchwork: StartScreen = app => {
       if (tried?.ok) put(tried, touch); else if (!at && held.what === 'piece' && held.from >= 0) off(); else take(null);
     } else if (!moving) {
       // A tap: first on what to move, then on where it goes. Another piece that is in the way is chosen instead.
+      // On some test links, gear beside the board goes on with one click.
+      if (click?.what === 'piece' && click.from < 0 && wornIn(click.item) && pageWears({ item: click.item })) { take(null); draw(); return; }
       const tried = held && at && !fights && !again && !(click?.what === 'piece' && click.from >= 0) ? best(held, at) : null;
       if (tried?.ok) put(tried, touch); else take(again ? null : click);
     }

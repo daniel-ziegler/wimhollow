@@ -1,6 +1,7 @@
 // How the Totterstack looks and moves: three small mushrooms that play apart, stand on each other and slam down as one.
 // From the concept art. Each mushroom is drawn by itself, so a tower can lose one and get it back.
 import * as THREE from 'three';
+import type { Core } from './cores';
 import { mushroomsIn, SLAM, slamOf, TOTTER, TROUPE } from '../../../rules/features/kinds/totter';
 import type { SeenImp } from '../../fight';
 import { softBrow, even, eye, MARK, onEgg, piece, spot } from '../face';
@@ -86,6 +87,7 @@ class Mushroom {
   readonly faces; private readonly arms; private readonly feet;
   /** When it climbed on, for one that came back. */
   joined = -1e9;
+  get r() { return LOOKS[this.i]!.r; }
   constructor(private readonly i: number, flash: THREE.Material) {
     const s = (made ??= LOOKS.map((_, n) => shapes(n)))[i]!, { r } = LOOKS[i]!;
     const add = (shape: THREE.BufferGeometry, x = 0, y = 0, z = 0) => {
@@ -118,6 +120,8 @@ export class TotterFigure {
   constructor() { this.group.add(...this.all.map(m => m.group)); }
   get bare() { return this.all.flatMap(m => Object.values(m.faces)); }
   dispose() { this.flash.dispose(); }
+  /** The mushroom in the middle of the tower. */
+  get core(): Core { const there = this.all.filter(m => m.group.visible), m = there[there.length >> 1] ?? this.all[0]!; return { on: m.group, at: [0, m.r * 0.9, 0], wide: m.r * 0.9 }; }
 
   pose(imp: SeenImp, now: number, seconds: number) {
     const { state, t, form } = imp, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, sp = clamp(imp.speed / TOTTER.speed), inside = mushroomsIn(form), n = inside.length;
