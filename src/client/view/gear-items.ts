@@ -32,6 +32,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   sun_button: charms.sunButton, sunflower: charms.sunflower, beehive: charms.beehive, hot_coal: charms.hotCoal,
   woodpecker: more.woodpecker, crow_feather: more.crowFeather, hedgehog: more.hedgehog, slingshot: more.slingshot, firecracker: more.firecracker, domino: more.domino, snowball: more.snowball, jam_jar: more.jamJar, echo_shell: more.echoShell,
   mosquito: more.mosquito, stag_beetle: more.stagBeetle, lucky_penny: more.luckyPenny, dragonfly: more.dragonfly, pocket_watch: more.pocketWatch,
+  candle: more.candle, storm_kite: more.stormKite, seedling: more.seedling, rainbow_ribbon: more.rainbowRibbon,
   cloth_heart: charms.clothHeart, quilted_heart: charms.quiltedHeart, gem_heart: charms.gemHeart,
   golden_thimble: materials.goldenThimble, waking_coal: materials.wakingCoal, sky_bell: materials.skyBell, living_thread: materials.livingThread, ember: materials.ember, storm_pearl: materials.stormPearl, needle: materials.needle,
   stone_wall: () => ({ solid: stoneWall(0).scale(0.6, 0.6, 0.6) }), lantern: () => { const { solid, glow } = lanternPost(); return { solid: solid.scale(0.42, 0.42, 0.42), glow: glow.scale(0.42, 0.42, 0.42) }; },

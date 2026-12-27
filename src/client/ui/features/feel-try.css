@@ -37,6 +37,7 @@
 
 .feel-strip { position: absolute; left: 50%; bottom: 8.6rem; transform: translateX(-50%); z-index: 3; pointer-events: none; display: grid; grid-template-columns: auto auto auto; align-items: center; justify-items: center; gap: .3rem .6rem; padding: .45rem .7rem; border-radius: 14px; background: #1d1830c8; color: #fff3c0; font: 800 .85rem Nunito, sans-serif; }
 .feel-strip .combo, .feel-strip .before, .feel-strip .after { display: flex; gap: .3rem; align-items: center; }
+.feel-strip .tags { grid-column: 1 / -1; display: flex; gap: .7rem; }
 .feel-strip .total { grid-column: 1 / -1; font-size: .8rem; opacity: .85; }
 .feel-strip .pip { --tint: #fff3c0; width: 1.7rem; height: 1.7rem; border-radius: 50%; display: grid; place-items: center; box-sizing: border-box; border: 2px solid var(--tint); opacity: .55; }
 .feel-strip .pip.last { width: 2.2rem; height: 2.2rem; border-width: 3px; }
