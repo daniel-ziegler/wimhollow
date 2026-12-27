@@ -20,6 +20,8 @@ export interface Env {
   /** Everyone's frame rates, apart from every world. */
   SPEEDS: DurableObjectNamespace<SpeedHost>;
   GUESSES: RateLimit;
+  /** The files of the page, and the land that the build made ahead. */
+  ASSETS: Fetcher;
   /** Set in the Cloudflare dashboard as a secret. Never in the repository, which is public. */
   FAMILY_CODE?: string;
   /** Also a secret, and optional: with it, characters answer live (docs/deploy.md). */

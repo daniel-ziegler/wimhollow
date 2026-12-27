@@ -1,6 +1,7 @@
 // The larger land: more forest and more of the Mushroom Hollow around the wide land, with eight areas that have a look of their own. areas-map.ts says what lies where.
 //
 // Like forest.ts, this may only use + - * / and square roots, because every browser and the server must grow the same.
+import { filled, listsKnown } from './ahead';
 import feet from './area-feet.json';
 import solid from './area-solids.json';
 import { AREAS, FILL, FORDS, GATES, GLOW_POOLS, GRANDS, isDeck, LINKS, NEW_DIRT, NEW_STONES, RIVER, TO_THE_SEA, type Grand } from './areas-map';
@@ -36,37 +37,39 @@ const BROOK = AREAS.findIndex(a => a.id === 'brook');
 function zones(old: Wild, size: number, kept: readonly { x: number; z: number; radius: number }[], links = LINKS, banks: readonly (readonly [x: number, z: number, radius: number])[] = []) {
   const across = Math.floor((size + PAST * 2) / STEP) + 1, area = new Uint8Array(across * across).fill(NONE), deep = new Float32Array(across * across), purple = new Float32Array(across * across).fill(-40);
   const boxes = AREAS.map(({ spots }) => ({ west: Math.min(...spots.map(s => s[0] - s[2])) - 52, east: Math.max(...spots.map(s => s[0] + s[2])) + 52, north: Math.min(...spots.map(s => s[1] - s[2])) - 52, south: Math.max(...spots.map(s => s[1] + s[2])) + 52 }));
-  for (let j = 0; j < across; j++) for (let i = 0; i < across; i++) {
-    const x = i * STEP - PAST, z = j * STEP - PAST, at = j * across + i, before = old.hollow!(x, z);
-    if (before >= 0.5) continue;
-    const rough = (noise(x / 11 + 9, z / 11 + 9, 71) - 0.5) * 20 + (noise(x / 4.5 + 9, z / 4.5 + 9, 72) - 0.5) * 6;
-    const into = AREAS.map(({ spots, id }, n) => {
-      const box = boxes[n]!;
-      if (x < box.west || x > box.east || z < box.north || z > box.south) return -99;
-      let most = -99;
-      for (const [a, b, reach] of spots) { const here = reach - length(x - a, z - b), mix = Math.max(0, MELT - Math.abs(most - here)) / MELT; most = Math.max(most, here) + mix * mix * MELT * 0.25; }
-      return most - (noise(x / 30 + 9, z / 30 + 9, 80 + id.length * 7 + id.charCodeAt(0)) - 0.5) * 50 - rough;
-    });
-    let hollow = -99;
-    for (const [[ax, az], [bx, bz], reach] of links) {
-      const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-      hollow = Math.max(hollow, reach - length(ax + dx * t - x, az + dz * t - z) - rough * 0.7 - (noise(x / 34 + 9, z / 34 + 9, 71) - 0.5) * 28);
+  filled([area, deep, purple], () => {
+    for (let j = 0; j < across; j++) for (let i = 0; i < across; i++) {
+      const x = i * STEP - PAST, z = j * STEP - PAST, at = j * across + i, before = old.hollow!(x, z);
+      if (before >= 0.5) continue;
+      const rough = (noise(x / 11 + 9, z / 11 + 9, 71) - 0.5) * 20 + (noise(x / 4.5 + 9, z / 4.5 + 9, 72) - 0.5) * 6;
+      const into = AREAS.map(({ spots, id }, n) => {
+        const box = boxes[n]!;
+        if (x < box.west || x > box.east || z < box.north || z > box.south) return -99;
+        let most = -99;
+        for (const [a, b, reach] of spots) { const here = reach - length(x - a, z - b), mix = Math.max(0, MELT - Math.abs(most - here)) / MELT; most = Math.max(most, here) + mix * mix * MELT * 0.25; }
+        return most - (noise(x / 30 + 9, z / 30 + 9, 80 + id.length * 7 + id.charCodeAt(0)) - 0.5) * 50 - rough;
+      });
+      let hollow = -99;
+      for (const [[ax, az], [bx, bz], reach] of links) {
+        const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+        hollow = Math.max(hollow, reach - length(ax + dx * t - x, az + dz * t - z) - rough * 0.7 - (noise(x / 34 + 9, z / 34 + 9, 71) - 0.5) * 28);
+      }
+      AREAS.forEach((a, n) => { if (a.hollow) hollow = Math.max(hollow, into[n]! + RIM); });
+      purple[at] = Math.max(-40, hollow);
+      // What people know of the older land keeps some of its own ground around it.
+      let away = 16;
+      for (const k of kept) away = Math.min(away, Math.max(0, length(x - k.x, z - k.z) - k.radius));
+      const could = into.map((d, n) => (AREAS[n]!.hollow ? d : Math.min(d - (16 - away) * 2, -hollow - 2)));
+      // Beside the river it is the brook, whatever else would be there.
+      let bank = -99;
+      for (const [a, b, reach] of banks) if (Math.abs(a - x) < 30 && Math.abs(b - z) < 30) bank = Math.max(bank, reach - length(x - a, z - b) - rough * 0.35);
+      if (bank > 0) could[BROOK] = Math.max(could[BROOK]!, Math.max(...could) + bank, bank);
+      const best = could.indexOf(Math.max(...could)), d = could[best]!;
+      if (d <= 0) continue;
+      const next = Math.max(0, ...could.filter((_, n) => n !== best));
+      area[at] = best; deep[at] = Math.min(d, d - next + 1, before > 0 ? 1 : 99);
     }
-    AREAS.forEach((a, n) => { if (a.hollow) hollow = Math.max(hollow, into[n]! + RIM); });
-    purple[at] = Math.max(-40, hollow);
-    // What people know of the older land keeps some of its own ground around it.
-    let away = 16;
-    for (const k of kept) away = Math.min(away, Math.max(0, length(x - k.x, z - k.z) - k.radius));
-    const could = into.map((d, n) => (AREAS[n]!.hollow ? d : Math.min(d - (16 - away) * 2, -hollow - 2)));
-    // Beside the river it is the brook, whatever else would be there.
-    let bank = -99;
-    for (const [a, b, reach] of banks) if (Math.abs(a - x) < 30 && Math.abs(b - z) < 30) bank = Math.max(bank, reach - length(x - a, z - b) - rough * 0.35);
-    if (bank > 0) could[BROOK] = Math.max(could[BROOK]!, Math.max(...could) + bank, bank);
-    const best = could.indexOf(Math.max(...could)), d = could[best]!;
-    if (d <= 0) continue;
-    const next = Math.max(0, ...could.filter((_, n) => n !== best));
-    area[at] = best; deep[at] = Math.min(d, d - next + 1, before > 0 ? 1 : 99);
-  }
+  });
   const mixed = (values: Float32Array, x: number, z: number) => {
     const a = Math.max(0, Math.min(across - 1.001, (x + PAST) / STEP)), b = Math.max(0, Math.min(across - 1.001, (z + PAST) / STEP)), i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, here = j * across + i;
     return (values[here]! * (1 - u) + values[here + 1]! * u) * (1 - v) + (values[here + across]! * (1 - u) + values[here + across + 1]! * u) * v;
@@ -206,7 +209,7 @@ export function withAreas(land: WorldMap, whole = false, winding = false, island
     }
   }
   const lines = [...NEW_DIRT, ...NEW_STONES].flatMap(points => along(points, 6));
-  AREAS.forEach(({ id }, n) => {
+  if (!listsKnown()) AREAS.forEach(({ id }, n) => {
     const big = lookOf(`${id}-ruin1`), small = lookOf(`${id}-ruin2`), mine: { x: number; z: number }[] = found.filter(s => s.look === big);
     const beside = lines.filter(([x, z]) => area(x, z) === n).flatMap(([x, z], i) => [1, -1].map(side => { const far = 6 + 3 * chance(i, side + 2, 761), turn = chance(i, side + 2, 762) * 2 - 1, other = Math.sqrt(1 - turn * turn) * side; return { x: x + far * other, z: z + far * turn }; }));
     const box = AREAS[n]!.spots, lost = Array.from({ length: 400 }, (_, i) => { const [a, b, r] = box[i % box.length]!; return { x: a + (chance(i, n, 763) * 2 - 1) * r, z: b + (chance(i, n, 764) * 2 - 1) * r }; });
@@ -219,8 +222,8 @@ export function withAreas(land: WorldMap, whole = false, winding = false, island
     }
   });
   const log = lookOf('log'), stumps = AREAS.findIndex(a => a.id === 'shelves');
-  for (let i = 0, logs = 0; i < 300 && logs < 5; i++) { const x = 420 + chance(i, 1, 765) * 150, z = 430 + chance(i, 2, 766) * 170; if (fits(stumps, { ...GRANDS[log]!, foot: 5.5 }, x, z, 1, 6) && found.every(s => s.look !== log || length(s.x - x, s.z - z) > 40)) { put(log, x, z); logs++; } }
-  AREAS.forEach(({ id, spots }, n) => {
+  for (let i = 0, logs = 0; i < 300 && logs < 5 && !listsKnown(); i++) { const x = 420 + chance(i, 1, 765) * 150, z = 430 + chance(i, 2, 766) * 170; if (fits(stumps, { ...GRANDS[log]!, foot: 5.5 }, x, z, 1, 6) && found.every(s => s.look !== log || length(s.x - x, s.z - z) > 40)) { put(log, x, z); logs++; } }
+  if (!listsKnown()) AREAS.forEach(({ id, spots }, n) => {
     const { apart: gap, open: bare, small } = FILL[id] as { apart: number; open: number; small?: number };
     const west = Math.min(...spots.map(s => s[0] - s[2])) - 30, east = Math.max(...spots.map(s => s[0] + s[2])) + 30, north = Math.min(...spots.map(s => s[1] - s[2])) - 30, south = Math.max(...spots.map(s => s[1] + s[2])) + 30;
     for (const layer of [1, 2] as const) {
@@ -255,7 +258,7 @@ export function withAreas(land: WorldMap, whole = false, winding = false, island
     if (shape !== undefined) greats.push({ x, z, shape });
     if (list) list.push(spot); else byCell.set(cell, [spot]);
   };
-  if (winding) {
+  if (winding && !listsKnown()) {
     // Boulders as high as houses on both banks, most of them close to the water and in loose groups, with smaller ones that lean on them.
     const ways = (x: number, z: number) => Math.min(added(x, z), old.path(x, z));
     for (let z = west ? 184 : 366, j = 0; z < size - 4; z += 5.2, j++) for (let x = west ? 4 : 160, i = 0; x < 372; x += 5.2, i++) {
@@ -282,7 +285,7 @@ export function withAreas(land: WorldMap, whole = false, winding = false, island
       const off = west ? (chance(i, 1, 831) < 0.5 ? -1 : 1) * (1.95 + 0.4 * chance(i, 4, 835)) : (chance(i, 1, 831) - 0.5) * 2.6, before = COURSE[i - 1] ?? [x, z - 1], long = length(x - before[0], z - before[1]) || 1, a = x - (z - before[1]) / long * off, b = z + (x - before[0]) / long * off, big = west ? 0.55 + 0.55 * chance(i, 2, 832) : 0.7 + 0.75 * chance(i, 2, 832);
       if (chance(i, 3, 833) < 0.24 && area(a, b) === brook && shore(a, b) < (west ? -0.3 : -0.8) && across(a, b) > 3.4 && added(a, b) > 4 && length(a - BROKEN[0], b - BROKEN[1]) > 5 && free(a, b, big * 0.6 + 1.6)) rock(a, b, big, big * 0.7);
     });
-  } else for (let z = 370, j = 0; z < 690; z += 3.4, j++) for (let x = 160, i = 0; x < 372; x += 3.4, i++) {
+  } else if (!listsKnown()) for (let z = 370, j = 0; z < 690; z += 3.4, j++) for (let x = 160, i = 0; x < 372; x += 3.4, i++) {
     const a = x + chance(i, j, 801) * 3.4, b = z + chance(i, j, 802) * 3.4, off = river(a, b), roll = chance(i, j, 803);
     if (area(a, b) !== brook || roll > (off < 5 ? 0.62 : 0.1 + 0.34 * noise(a / 12, b / 12, 804)) || added(a, b) < 2.4 || old.path(a, b) < 2.4) continue;
     const big = 0.7 + 1.15 * chance(i, j, 805) * chance(i, j, 806) + (off > 5 ? 0.25 : 0), wet = shore(a, b), ford = FORDS.some(f => length(a - f[0], b - f[1]) < 4.5);
@@ -311,6 +314,6 @@ export function withAreas(land: WorldMap, whole = false, winding = false, island
     const x = (i % size) + 0.5, z = Math.floor(i / size) + 0.5;
     return shore(x, z) < -0.1 ? 'water' : tile === 'path' || path(x, z) < 1 ? 'path' : 'grass';
   }), scenery: Scenery[] = [];
-  for (let cz = 0; cz < chunks; cz++) for (let cx = 0; cx < chunks; cx++) scenery.push(...wild.scenery(cx, cz));
+  if (!listsKnown()) for (let cz = 0; cz < chunks; cz++) for (let cx = 0; cx < chunks; cx++) scenery.push(...wild.scenery(cx, cz));
   return { ...land, tiles, scenery, wild, solids };
 }
