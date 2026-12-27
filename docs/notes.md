@@ -18,7 +18,7 @@ A small panel at the left of the game names one thing to try and says whether it
 
 - `npm run notes -- --test '{"id":"mining","title":"Mining","line":"Mine three rocks near the start.","checked":false,"who":"Ann"}'` puts one there or changes it, such as to `"checked":true` once the checks are done.
 - `--test '{"id":"mining","gone":true}'` takes it away, and `--tests` lists all.
-- `&test=mining` in a link shows that one first, whoever opens it.
+- On a test link (`docs/guide/test-links.md`) the panel asks about that thing only, whoever opens it: `/?test=knives` shows the one with the id `knives`. A link without a name says it with `about`: `/?test&foes=imp*5&about=imps`. The plain game shows whatever is open for that player.
 
 A press is feedback. It never allows a merge or anything else.
 

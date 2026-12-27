@@ -18,7 +18,6 @@ import { open } from './gathering-spots';
 import { FLAG, hedgeOf, OUTSIDE, stageAt, type Spot } from './grove';
 import { GUIDE_NOTE as NOTE, guideStep, hasReached, isLessonDone, LEARNS, stepsOf, type GuideStep } from './guide-steps';
 import { hasSewn } from './patchwork';
-import { READY } from './plants';
 import { GARDENS, reachOf } from './puzzle-board';
 import { LESSON } from './puzzle-places';
 
@@ -29,6 +28,9 @@ const TO_GARDENS = 'bench';
 /** How fast the hedge goes once the puzzle is solved, outward from there, in tiles a second. */
 const GOES = 13;
 const LOOKS_EVERY = 250;
+
+/** So many gem plants stood in the glade in worlds that began before gem seeds needed a planter. One more was planted by people. */
+const OLD_PLANTS = 2;
 
 const everyone = (adventure: Adventure) => [...adventure.players.values()];
 const someone = (adventure: Adventure, has: (bag: Readonly<Items>, player: Player) => unknown) => everyone(adventure).some(p => has(adventure.bag(p), p));
@@ -47,7 +49,7 @@ const IS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure) => boolean }
   },
   bench: a => a.thingsOf('workbench').length > 0,
   puzzle: isLessonDone,
-  seed: a => (!a.intro && a.thingsOf('gem_plant').length > LAID.plants) || a.thingsOf('planter').some(t => cropOf(t) !== null),
+  seed: a => (!a.intro && a.thingsOf('gem_plant').length > OLD_PLANTS) || a.thingsOf('planter').some(t => cropOf(t) !== null),
   tuft: a => everyone(a).some(p => (a.bag(p).thistle_tuft ?? 0) > 0 || hasWeapon(a, p)),
   sword: a => everyone(a).some(p => hasWeapon(a, p)),
   axe: a => someone(a, bag => bestAxe(bag)),
@@ -164,17 +166,16 @@ function layStone(adventure: Adventure) {
     return;
   }
 }
-/** What waits around the first garden outside, at the end of the dirt path, so that nobody needs luck for their first sword: gem plants with fruit on them, and seeds. */
-/** `more`: plants on the longer trail, where the wand takes some of the fruit too and nobody should have to wait for it. */
-const LAID = { plants: 2, more: 4, seeds: 4, apart: 1.5, clear: 2.6 } as const;
+/** What waits around the first garden outside, at the end of the dirt path, so that nobody needs luck for their first sword: gem fruit and seeds. No plants: gem seeds only grow in planters. */
+const LAID = { fruit: 2, more: 6, seeds: 4, apart: 1.5, clear: 2.6 } as const;
 function lay(adventure: Adventure) {
-  const { land } = adventure, glade = hedgeOf(land.map).clearings.find(c => c.stage === 1), step = guideStep(adventure), plants = adventure.intro ? LAID.more : LAID.plants;
+  const { land } = adventure, glade = hedgeOf(land.map).clearings.find(c => c.stage === 1), step = guideStep(adventure), fruit = adventure.intro ? LAID.more : LAID.fruit;
   // It used to lie around the last garden. Whoever is past needing it has it.
   if (!glade || step === 'done' || adventure.recall('guide:laid-1')) return;
   // It used to lie where the second puzzle is now.
   if (adventure.recall('guide:laid')) for (const plant of adventure.thingsOf('gem_plant')) if (GARDENS.some(g => far(g, plant) < reachOf(g) + 0.4)) adventure.remove(plant);
   const free = open(land, closedWithGear(adventure), hides), found: { x: number; z: number }[] = [];
-  for (let i = 0; i < 700 && found.length < plants + LAID.seeds; i++) {
+  for (let i = 0; i < 700 && found.length < fruit + LAID.seeds; i++) {
     const r = Math.sqrt(i / 700) * (glade.reach - 0.8), turn = i * 2.4, at = { x: glade.x + Math.sin(turn) * r, z: glade.z + Math.cos(turn) * r };
     // Whoever looks at a puzzle looks from the south, so large plants there would hide its fence.
     const hidesPuzzle = adventure.intro && GARDENS.some(g => at.z > g.z && far(g, at) < reachOf(g) + LAID.clear);
@@ -182,8 +183,7 @@ function lay(adventure: Adventure) {
   }
   found.forEach(({ x, z }, i) => {
     adventure.clearGround(x, z);
-    if (i < plants) adventure.add('gem_plant', x, z, { stage: READY });
-    else adventure.add('pickup', x, z, { item: 'gem_seed' });
+    adventure.add('pickup', x, z, { item: i < fruit ? 'glow_gem' : 'gem_seed' });
   });
   adventure.remember('guide:laid-1', true);
 }

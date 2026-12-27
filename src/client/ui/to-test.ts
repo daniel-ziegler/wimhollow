@@ -38,9 +38,10 @@ export class ToTestPanel {
     try { const answer = await fetch(TESTS_PATH, { cache: 'no-store' }); if (answer.ok) { this.all = await answer.json() as OpenTest[]; this.show(); } } catch { /* the next time */ }
   }
   private show() {
-    const done = kept.read<string[]>(DONE) ?? [], me = this.name().toLowerCase(), asked = new URLSearchParams(location.search).get('test');
-    const open = this.all.filter(t => (t.id === asked || !t.who || t.who.toLowerCase() === me) && !done.includes(mark(t)));
-    this.test = open.find(t => t.id === asked) ?? open[0] ?? null;
+    const done = kept.read<string[]>(DONE) ?? [], me = this.name().toLowerCase(), address = new URLSearchParams(location.search), asked = address.get('about') || address.get('test');
+    // A link that opens one thing asks about that one only.
+    const open = this.all.filter(t => (asked ? t.id === asked : address.has('test') ? false : !t.who || t.who.toLowerCase() === me) && !done.includes(mark(t)));
+    this.test = open[0] ?? null;
     this.panel.hidden = !this.test;
     if (!this.test) return;
     const { title, line, checked } = this.test;

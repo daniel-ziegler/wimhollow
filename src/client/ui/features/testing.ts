@@ -1,4 +1,5 @@
 // Test tools: any item, recipe or thing. Shown in dev mode only (?dev). The rules answer them where ADVENTURES says testing.
+import { query, TRY } from '../../address';
 import { ITEMS, itemsOf, RECIPES, recipesOf } from '../../../rules/items';
 import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from '../../../rules/features/kinds';
 import { isThingKind, THINGS } from '../../../rules/things';
@@ -11,7 +12,7 @@ import { speedsList } from './speeds';
 import { DEV, side, type App, type StartScreen } from './screen';
 import './testing.css';
 
-const ALONE = new URLSearchParams(__TRY__ || location.search).has('alone');
+const ALONE = query.has('alone');
 interface Question { title: string; text: string; word: string; stay: string; go: string }
 const RESET: Question = {
   title: 'Reset the whole world?', word: RESET_WORD, stay: 'Keep the world', go: ALONE ? 'Start over' : 'Erase it for everyone',
@@ -112,7 +113,7 @@ export const testing: StartScreen = app => {
     ...Object.keys(THINGS).filter(isThingKind).map(kind => button(`Put ${THINGS[kind].name}`, () => app.ask('testing', { put: kind }))),
     button('Remove the nearest', () => app.ask('testing', { remove: true })));
   // A page made with SHOW=cub has that button outside too, and one with SHOW=imp,cub has both.
-  const outside = /show=([\w,]+)/.exec(__TRY__)?.[1]?.split(',') ?? [];
+  const outside = /show=([\w,]+)/.exec(TRY)?.[1]?.split(',') ?? [];
   side().append(...IMP_KIND_IDS.filter(foe => outside.includes(foe)).map(call), ...(ALONE && app.game.gear ? [meld] : []), open, panel);
   return {};
 };

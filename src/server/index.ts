@@ -1,7 +1,7 @@
 // The front door. Pages and scripts are served by Cloudflare before this runs, so only /api/ requests get here.
 import { codeIsSet, codeMatches, hasPass, makePassCookie, readsNotes } from './door';
 import { ATTEMPTS_PATH } from '../rules/attempts';
-import { HOME, isWorldName } from '../rules/lands';
+import { HOME, isSharedWorld } from '../rules/lands';
 import { MOST, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
 import { PLAYTEST_PATH } from '../rules/playtest';
 import { SPEEDS_PATH } from '../rules/speeds';
@@ -52,7 +52,7 @@ export default {
     // How the world is doing, without a pass, because whoever repairs it may have none. It starts the world if nobody plays, so not too often.
     if (url.pathname === HEALTH_PATH && request.method === 'GET') {
       const name = url.searchParams.get('name') ?? HOME;
-      if (!isWorldName(name)) return answer(404, { state: 'not-found' });
+      if (!isSharedWorld(name)) return answer(404, { state: 'not-found' });
       if (!(await env.GUESSES.limit({ key: 'health' })).success) return answer(429, { state: 'wait' });
       const asked = Date.now();
       try { const world = await (await env.WORLD.getByName(name).fetch(request)).json<object>(); return answer(200, { ok: true, tookMs: Date.now() - asked, ...world }); }
@@ -63,7 +63,7 @@ export default {
     if (url.pathname === ATTEMPTS_PATH && request.method === 'GET') {
       if (!(await inside())) return answer(401, { state: 'outside' });
       const name = url.searchParams.get('name') ?? HOME;
-      return isWorldName(name) ? env.WORLD.getByName(name).fetch(request) : answer(404, { state: 'not-found' });
+      return isSharedWorld(name) ? env.WORLD.getByName(name).fetch(request) : answer(404, { state: 'not-found' });
     }
 
     if (url.pathname.startsWith(`${PLAYTEST_PATH}/`)) return playtest(request, env, url, await inside());
@@ -108,7 +108,7 @@ export default {
     if (url.pathname === '/api/world' && request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
       if (!(await inside())) return answer(401, { state: 'outside' });
       const name = url.searchParams.get('name') ?? HOME;
-      return isWorldName(name) ? env.WORLD.getByName(name).fetch(request) : answer(404, { state: 'not-found' });
+      return isSharedWorld(name) ? env.WORLD.getByName(name).fetch(request) : answer(404, { state: 'not-found' });
     }
     return answer(404, { state: 'not-found' });
   },

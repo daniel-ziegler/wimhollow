@@ -56,7 +56,7 @@ const HOW: { readonly [I in ItemId]?: string } = {
 };
 /** Where that is different or can be said better in worlds with gear. */
 const HOW_WITH_GEAR: { readonly [I in ItemId]?: string } = {
-  thistle_tuft: 'Fight imps and thistle cubs until one drops it',
+  glow_gem: 'Plant gem seeds in a planter and pick what grows', thistle_tuft: 'Fight imps and thistle cubs until one drops it',
   birch_wood: 'Cut green trees with an axe', oak_wood: 'Cut the purple trees of the Mushroom Hollow with an Amber Axe', redwood: 'Cut the white birches of the Birch Grove with a Silver Axe', dawnsilver: 'Break silver rocks on the mountain with a pickaxe',
   bark_curl: 'Sometimes falls out of green trees while you cut them', owl_feather: 'Rarely falls out of green trees while you cut them',
   big_acorn: 'Sometimes falls out of the purple trees of the Mushroom Hollow while you cut them', curly_wood: 'Rarely falls out of the purple trees of the Mushroom Hollow while you cut them',
@@ -65,7 +65,7 @@ const HOW_WITH_GEAR: { readonly [I in ItemId]?: string } = {
 };
 
 /** On land with a first trail, where some of each waits in the glade. */
-const HOW_ON_TRAIL: { readonly [I in ItemId]?: string } = { glow_gem: 'Pick it from the gem plants at the end of the old dirt path, or plant seeds', thistle_tuft: 'Beat an imp. Each one drops it', branch: 'Pick them up under trees', stone: 'Pick them up beside water' };
+const HOW_ON_TRAIL: { readonly [I in ItemId]?: string } = { glow_gem: 'Some lies at the end of the old dirt path. More grows from gem seeds in a planter', thistle_tuft: 'Beat an imp. Each one drops it', branch: 'Pick them up under trees', stone: 'Pick them up beside water' };
 
 const says = (text: string, needs: WimSays['needs'] = []): WimSays => ({ text, needs });
 /** To gather for a recipe, or to make it once you have everything. */
@@ -112,7 +112,7 @@ function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): Wim
       return next.needs.length && adventure.knows('thorn_sword') ? { ...next, text: 'A sword… it’s been so long since I saw one. You’ll need a workbench first:' } : next;
     }
     case 'puzzle': return says('You woke me! Look, a red flag. There’s an old puzzle beside the dirt path, on the way back to the waterfall. Solve it, and the roses may let go.');
-    case 'seed': return says(bag.gem_seed ? 'That seed wants to grow. Try the grass.' : 'Something sweet grows at the end of the old dirt path. Its seeds like the grass.');
+    case 'seed': return says(!bag.gem_seed ? 'Something sweet lies at the end of the old dirt path. Its seeds grow in a planter.' : bag.planter || adventure.thingsOf('planter').length ? 'That seed wants to grow. Put it in a planter.' : 'That seed wants to grow. Craft a planter for it at your workbench.');
     case 'tuft': return says('Something prickly lives in a clearing beside the stone path. Watch out when it jumps!');
     case 'sword': return make(adventure, player, 'thorn_sword');
     default: return null;
