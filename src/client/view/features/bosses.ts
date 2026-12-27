@@ -28,16 +28,15 @@ import { drivenBy } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
 import type { FeatureView, Scene } from './scene';
 import { button, needle, SeamantisFigure } from './seamantis-figure';
-import { scrap, SilkFigure } from './seamantis-silk';
-import { ember } from './toad-figure';
+import { SilkFigure } from './seamantis-silk';
 import { far } from '../../../rules/numbers';
 
-const { golds, stones } = COLORS;
+const { golds } = COLORS;
 /** How long after the Seamantis has stopped turning she also looks still here, in seconds. */
 const SETTLES = 0.1;
 type Boss = Extract<BossNews, { t: 'boss' }>;
 type Hit = Extract<BossNews, { t: 'hit' }>;
-interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; kind: 'ember' | 'dust' | 'chunk' | 'silk' | 'petal' }
+interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; }
 interface Boulder extends Spot { age: number; /** Seconds since it broke, or -1. */ broke: number; lean: number }
 interface Ring extends Spot { radius: number; rocks: Rock[]; mesh: THREE.Mesh; wake: THREE.Mesh }
 interface Seam { from: Spot; way: number; at: number; shown: number }
@@ -51,7 +50,6 @@ const SIZE: Record<BossKind, { wide: number; out: number; high: number; make: ()
 };
 /** The silk bursts this long after she has begun to move in it, in seconds. */
 const BURSTS = 0.35, /** Above the grass of the mountain, which is a little uneven. */ OVER = 0.07, SEEN = 40, SIDES = 96;
-const painted = (shape: THREE.BufferGeometry, color: number) => { const c = shape.getAttribute('color'), to = new THREE.Color(color); for (let i = 0; i < c.count; i++) c.setXYZ(i, to.r, to.g, to.b); return shape; };
 /** Someone's shadow that stands up: the shape of a player, all dark but for pale eyes. */
 function shadeShape() {
   const dark = { cloak: 0x4a3c66, rim: 0x5d4d7c, scarf: 0x3f3358, ends: 0x3f3358, skin: 0x332a4a, eye: 0xf3e4ff, blush: 0x332a4a, nose: 0x332a4a, hood: outfitOf(0).hood } as const, parts = explorer(dark);
@@ -83,7 +81,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   let lift = 0;
   const nearest = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
   const between = (now: number) => { const t = Math.min(1, (now - heard) / gap), to = news ?? before; return { x: before.x + (to.x - before.x) * t, z: before.z + (to.z - before.z) * t, facing: before.facing + nearest(to.facing - before.facing) * t }; };
-  const bits: Bit[] = [], boulders = new Map<number, Boulder>(), rings: Ring[] = [], seams: Seam[] = [], needles: (Spot & { age: number; turn: number })[] = [], blows: { m: Hit; at: number }[] = [];
+  const chunks: Bit[] = [], boulders = new Map<number, Boulder>(), rings: Ring[] = [], seams: Seam[] = [], needles: (Spot & { age: number; turn: number })[] = [], blows: { m: Hit; at: number }[] = [];
   let thread: Thread | null = null, tied = 0, shade: Shade | null = null, shadeAt: Shade | null = null, shadeHurt = 9;
 
   /** What she throws to people when she gives up, and the stitches that she leaves in the air as she flies off. */
@@ -109,10 +107,12 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     batch.place(list);
   };
   const matrix = (x: number, y: number, z: number, way: number, size: number | [number, number, number], lean = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, way, 0, 'YXZ')), typeof size === 'number' ? new THREE.Vector3().setScalar(size) : new THREE.Vector3(...size));
-  const burst = (kind: Bit['kind'], x: number, y: number, z: number, count: number, fast: number, size = 1) => {
+  /** Stones have edges and a shadow of their own. All else is the same small stuff that flies off when anything is hit (bits.ts). */
+  const burst = (kind: 'ember' | 'dust' | 'chunk' | 'silk' | 'petal', x: number, y: number, z: number, count: number, fast: number, size = 1) => {
+    if (kind !== 'chunk') { air.bits?.scatter(kind, x, y, z, count, fast, size); return; }
     for (let i = 0; i < count; i++) {
       const way = (i / count) * 6.283 + Math.random(), speed = fast * (0.6 + Math.random() * 0.7);
-      bits.push({ kind, x, y, z, dx: Math.sin(way) * speed, dy: 1.5 + Math.random() * 2.5, dz: Math.cos(way) * speed, age: 0, life: (kind === 'silk' ? 0.8 : kind === 'chunk' ? 0.7 : 0.4) + Math.random() * 0.4, size: size * (0.7 + Math.random() * 0.8) });
+      chunks.push({ x, y, z, dx: Math.sin(way) * speed, dy: 1.5 + Math.random() * 2.5, dz: Math.cos(way) * speed, age: 0, life: 0.7 + Math.random() * 0.4, size: size * (0.7 + Math.random() * 0.8) });
     }
   };
   // Rings, claws and landings are the same torn air as those of weapons, in the color of who moves it (view/wind/).
@@ -369,7 +369,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         for (const m of [r.mesh, r.wake]) m.position.set(r.x, 0.07, r.z);
         bandOf(r.mesh, r, r.radius - 0.24, r.radius + 0.06); bandOf(r.wake, r, r.radius - 0.75, r.radius - 0.42);
         const pale = Math.max(0, 1 - Math.max(0, gone) / 0.6); (r.mesh.material as THREE.MeshBasicMaterial).opacity = 0.95 * pale; (r.wake.material as THREE.MeshBasicMaterial).opacity = 0.5 * pale;
-        if (gone < 0) for (let n = Math.ceil(seconds * 70); n > 0; n--) { const a = Math.random() * 6.283; if (r.radius < reachOf(r, a, RAM.toll.reach, r.rocks)) bits.push({ kind: 'dust', x: r.x + Math.sin(a) * r.radius, y: 0.1, z: r.z + Math.cos(a) * r.radius, dx: Math.sin(a) * 1.6, dy: 1.6 + Math.random() * 1.2, dz: Math.cos(a) * 1.6, age: 0, life: 0.35, size: 0.8 + Math.random() * 0.5 }); }
+        if (gone < 0) for (let n = Math.ceil(seconds * 70); n > 0; n--) { const a = Math.random() * 6.283; if (r.radius < reachOf(r, a, RAM.toll.reach, r.rocks)) air.bits?.scatter('dust', r.x + Math.sin(a) * r.radius, 0.1, r.z + Math.cos(a) * r.radius, 1, 1.6);}
       }
       // The arms that go around. Between two messages they keep turning by themselves.
       const wheel = news?.more.wheel as { way: number; side: number; on: boolean } | null | undefined;
@@ -451,14 +451,14 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       for (let i = sewn.length - 1; i >= 0; i--) { const s = sewn[i]!; if ((s.age += seconds) > 1.9) { sewn.splice(i, 1); continue; } const size = Math.min(1, s.age * 9) * Math.min(1, (1.9 - s.age) / 0.5); inAir.push(new THREE.Matrix4().compose(s.at, s.turn, new THREE.Vector3(size, size, size))); }
       place('stitch', () => bar([0, -0.2, 0], [0, 0.2, 0], 0.055, 0.055, 0xe23a42, 8), inAir);
 
-      const loose: Record<Bit['kind'], THREE.Matrix4[]> = { ember: [], dust: [], chunk: [], silk: [], petal: [] };
-      for (let i = bits.length - 1; i >= 0; i--) {
-        const b = bits[i]!;
-        b.age += seconds; b.dy -= (b.kind === 'petal' || b.kind === 'silk' ? 3.5 : 8) * seconds; b.x += b.dx * seconds; b.z += b.dz * seconds; b.y = Math.max(0.05, b.y + b.dy * seconds);
-        if (b.age > b.life) { bits.splice(i, 1); continue; }
-        loose[b.kind].push(matrix(b.x, b.y, b.z, b.age * 9, Math.max(0.01, 1 - b.age / b.life) * b.size));
+      const flying: THREE.Matrix4[] = [];
+      for (let i = chunks.length - 1; i >= 0; i--) {
+        const b = chunks[i]!;
+        b.age += seconds; b.dy -= 8 * seconds; b.x += b.dx * seconds; b.z += b.dz * seconds; b.y = Math.max(0.05, b.y + b.dy * seconds);
+        if (b.age > b.life) { chunks.splice(i, 1); continue; }
+        flying.push(matrix(b.x, b.y, b.z, b.age * 9, Math.max(0.01, 1 - b.age / b.life) * b.size));
       }
-      place('ember', () => painted(ember(), golds[2]), loose.ember, true); place('dust', () => painted(ember(), stones[3]), loose.dust); place('chunk', chunk, loose.chunk); place('silk', scrap, loose.silk); place('petal', () => painted(ember(), 0xf2adc4).scale(1.5, 0.4, 1), loose.petal);
+      place('chunk', chunk, flying);
       sparks.frame(seconds);
     },
   };
