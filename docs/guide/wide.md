@@ -45,7 +45,7 @@ Read this before you change anything in the world `wide`, which everyone plays i
 | 320 and more | `hogs-2`, `both-1`, `hogs-3`, `both-2` | `cairns5` |
 
 - `mole-1` and `cairns4` are on the mountain. They are close in tiles, but nobody gets there before the Wartlock is beaten, so they may be hard.
-- How hard a board is was judged by its beds and by how many stretches somebody tries who backs out at each dead end. No person has compared them yet.
+- How hard a board is was judged by its beds and by how many stretches somebody tries who backs out at each dead end. No person has compared the gardens yet. The first person who played all ten of `CAIRN_POOL` found the cairns with the crow (`cairns3` and `cairns4`) a step harder than the others, so `cairns2` and `cairns5` are the easier ones of the last two rings.
 - Moving a puzzle or changing which lies where is safe: a saved world moves it along at its next start, solved or not (`tests/rings.test.ts`). `PUZZLE_ROOM` is where trees made room and is part of the land, so it never changes. Any other spot has to be open by itself, on every land that `wide` may have, with no treetop in front of it.
 
 **What each area has of its own** is in `features/area-mix.ts`, as Becca chose it: `AMOUNTS` is how many of each thing lie in each area, `LIVES` which enemies live there, `ON_WIDE_MOUNTAIN` the spots on the mountain, picked by hand, and `PEAKS` who lives in its six areas.
