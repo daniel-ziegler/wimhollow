@@ -103,7 +103,8 @@ export function stormStaff(): Shape {
   const ray = (s: 1 | -1) => piece(flank([[s * 0.05, y - 0.34], [s * 0.16, y - 0.27], [s * 0.25, y - 0.12]], (t: number) => 0.04 * Math.sin(Math.PI * Math.min(1, 0.25 + t * 0.75)) + 0.003, (t: number) => 0.022 * (1 - t * 0.8), s), s > 0 ? body : light);
   return { solid: join([
     rod([[0, -0.36, 0], [-0.012, 0.2, 0], [0.012, 0.55, 0], [0, 0.88, 0]], 0.044, WOOD, 16), piece(ball(), shade, [0, -0.36, 0], O, [0.07, 0.056, 0.07]),
-    ...[1, -1].map(s => rod([[s * 0.03, -0.38, 0], [s * 0.1, -0.46, 0], [s * 0.09, -0.57, 0], [s * 0.045, -0.64, 0]], t => 0.03 * (1 - t * 0.75), s > 0 ? light : body, 10)), piece(new THREE.OctahedronGeometry(1), MOON, [0, -0.49, 0], O, [0.045, 0.07, 0.045]),
+    // The sharp point that it jabs with.
+    piece(new THREE.OctahedronGeometry(1), light, [0, -0.62, 0], O, [0.062, 0.32, 0.036]), piece(new THREE.OctahedronGeometry(1), body, [0, -0.46, 0], O, [0.1, 0.075, 0.05]),
     ...wound(0.14, 4, 0.047, CREAM), ...wound(0.5, 5, 0.046, CREAM), piece(ball(), shade, [0, y - 0.25, 0], O, [0.075, 0.06, 0.075]),
     ...horn(1), ...horn(-1), ray(1), ray(-1),
     piece(new THREE.OctahedronGeometry(1), MOON, [0, y + 0.07, 0], O, [0.115, 0.2, 0.115]), bare(piece(new THREE.OctahedronGeometry(1), 0xf8faff, [0, y + 0.07, 0.05], O, [0.055, 0.12, 0.075])),

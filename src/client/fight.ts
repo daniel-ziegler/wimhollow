@@ -86,7 +86,7 @@ export type Happening =
   /** Thorns come up in a line, see view/features/greatsword.ts. */
   | { t: 'rift'; by: number; x: number; z: number; dir: number; /** Which of them, from 0, where the blade went in. */ n: number }
   /** What the second tier does on top: feathers leave, a hammer rings, a wave or a ring of light leaves a staff, the tip of a spear hits here, and lightning leaves a staff, leaps from it or gathers in it. See view/features/tiers.ts. */
-  | { t: 'feathers' | 'toll' | 'wave' | 'tip' | 'bolt' | 'blast' | 'charged'; by: number; x: number; z: number; dir: number; n: number }
+  | { t: 'feathers' | 'toll' | 'wave' | 'tip' | 'bolt' | 'blast' | 'jab' | 'charged'; by: number; x: number; z: number; dir: number; n: number }
   /** A turn of the Silver Greatsword's spin begins, and after the last one it comes to rest. n: which of them, from 0, and of: how many there are. */
   | { t: 'turn'; by: number; x: number; z: number; dir: number; n: number; of: number }
   /** What arrows do, see view/features/bow.ts. n: how many, or which one in a row. */
