@@ -45,16 +45,21 @@ function trace(weapon: WeaponName, shape: THREE.BufferGeometry): Silhouette {
       const px = x + 0.5, py = y + 0.5, u = ((bx - px) * (cy - py) - (cx - px) * (by - py)) / area, v = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) / area; if (u >= 0 && v >= 0 && u + v <= 1) fill(x, y);
     }
   }
-  const out = spread(full, wide, tall, 1), within = spread(full, wide, tall, 0), data = new Uint8Array(wide * tall * 4);
+  const out = spread(full, wide, tall, 1), within = spread(full, wide, tall, 0), far = even(out.map((d, i) => (full[i] ? 0.5 - within[i]! : d - 0.5) * CELL), wide, tall), data = new Uint16Array(wide * tall * 4), half1 = THREE.DataUtils.toHalfFloat;
   // The middle and the width of each row. Rows with nothing in them take those of the nearest one, and all are evened out, so that what winds around it doesn't jump.
   const rows = Array.from({ length: tall }, (_, y) => { let a = wide, b = -1; for (let x = 0; x < wide; x++) if (full[y * wide + x]) { a = Math.min(a, x); b = x; } return b < 0 ? null : { middle: (a + b + 1) / 2, half: (b + 1 - a) / 2 }; });
   const near = rows.map((row, y) => { for (let d = 0; !row && d < tall; d++) row = rows[y - d] ?? rows[y + d] ?? null; return row ?? { middle: wide / 2, half: 2 }; });
   for (let y = 0; y < tall; y++) {
     let middle = 0, half = 0, n = 0; for (let d = -5; d <= 5; d++) { const row = near[y + d]; if (row) { middle += row.middle; half += row.half; n++; } }
-    for (let x = 0; x < wide; x++) { const i = y * wide + x, d = (full[i] ? 0.5 - within[i]! : out[i]! - 0.5) * CELL; data.set([clamp(d / FURTHEST / 2 + 0.5) * 255, middle / n / wide * 255, half / n / wide * 255, 255], i * 4); }
+    for (let x = 0; x < wide; x++) { const i = y * wide + x; data.set([half1(clamp(far[i]! / FURTHEST / 2 + 0.5)), half1(middle / n / wide), half1(half / n / wide), half1(1)], i * 4); }
   }
-  const map = new THREE.DataTexture(data, wide, tall); map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
+  const map = new THREE.DataTexture(data, wide, tall, THREE.RGBAFormat, THREE.HalfFloatType); map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
   return { map, box, parts, thick: Math.max(0.3, Math.min(1, deep * 2 / (right - left))) };
+}
+/** The points of the picture would show as small steps in every flame, so each distance is evened out with those around it. */
+function even(d: Float32Array, wide: number, tall: number): Float32Array {
+  const pass = (from: Float32Array, dx: number, dy: number) => from.map((_, i) => { const x = i % wide, y = (i - x) / wide; let sum = 0; for (let k = -2; k <= 2; k++) sum += from[Math.min(tall - 1, Math.max(0, y + k * dy)) * wide + Math.min(wide - 1, Math.max(0, x + k * dx))]!; return sum / 5; });
+  return pass(pass(pass(pass(d, 1, 0), 0, 1), 1, 0), 0, 1);
 }
 /** How many points each one is from the nearest that is `like` this. */
 function spread(full: Uint8Array, wide: number, tall: number, like: 0 | 1): Float32Array {
