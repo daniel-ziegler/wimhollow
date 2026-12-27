@@ -26,7 +26,7 @@ import { TO_FURTHER_HOLLOW, trailTo, withTrail } from './trail';
 import { FURTHER_LEFT, withPondsMoved, withWaterfall } from './waterfall';
 import { withIntroTrail } from './intro-land';
 import { inTheWay, WIDE, WIDE_GAPS, withOpenings, withPlaces } from './wide-land';
-import { HOLLOW_BY, TO_WIDE_HOLLOW, WIDE_DIRT, WIDE_GLADE, WIDE_PONDS } from './wide-map';
+import { HOLLOW_BY, NEAR_GLADE, TO_WIDE_HOLLOW, WIDE_DIRT, WIDE_GLADE, WIDE_PONDS } from './wide-map';
 import { wider, withoutLake } from './wider-land';
 
 const farHollow = () => withHollow(wider(withoutLake(withClearing(forest(20261225)), NEAR), 184), FAR);
@@ -123,6 +123,10 @@ export const LANDS = {
   'wide-8': riverWest,
   /** Only for the world `intro`: the same with a dirt path along the whole longer first trail. See intro-land.ts. */
   'intro-1': () => withIntroTrail(riverWest()),
+  /** The same as `wide-8`, where the Seamantis hangs closer to the stone path, with the trees in between gone. */
+  'wide-9': () => withGlade(riverWest(), NEAR_GLADE),
+  /** And the same as `intro-1`. */
+  'intro-2': () => withGlade(withIntroTrail(riverWest()), NEAR_GLADE),
   /** A small meadow for testing one thing at a time, see docs/guide/test-links.md. */
   'meadow-1': meadow,
   /** The same with a few trees and a pond, for ?test=craft. */
