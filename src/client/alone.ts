@@ -20,6 +20,7 @@ import { wearAtOnce } from '../rules/features/quick-gear';
 import { isItemId } from '../rules/items';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
+import { tryHouse } from '../rules/features/house-try';
 import { tryRaid } from '../rules/features/raid-try';
 import { Situation } from '../rules/features/situation';
 import { traderSpot } from '../rules/features/trader';
@@ -137,6 +138,7 @@ export class Alone {
     }
     if (this.adventure && TRY.includes('show=hints')) tryHints(this.adventure, this.you, 'glen');
     if (this.adventure && TRY.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
+    if (this.adventure && TRY.includes('show=house')) tryHouse(this.adventure, this.you);
     if (BOSS) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, golden_thimble: 1, sky_bell: 1 });
     if (MOUNTAIN) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1 });
     if (TRY.includes('show=worn')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, builders_wand: 1, branch: 12, gem_seed: 3 });

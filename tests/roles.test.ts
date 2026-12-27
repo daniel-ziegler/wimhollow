@@ -114,7 +114,7 @@ it('nothing of this is in a world without gear', () => {
   const ada = world.join('Ada', 0, { x: X, z: Z, facing: 0 }); plain.joined(ada);
   const imp = spawnFoe(plain, 'cub', X, Z + 3)!;
   plain.receive(ada, { t: 'ask', feature: 'levels', ask: { xp: 1000 } }); plain.receive(ada, { t: 'ask', feature: 'build', ask: { board: 'tank' } });
-  giveGlow(plain, ada); harm(plain, ada, imp, 1);
+  giveGlow(plain, ada, 1000); harm(plain, ada, imp, 1);
   expect([levelOf(plain, ada), plain.bag(ada), glowOf(plain, ada)]).toEqual([1, {}, 1]);
 });
 

@@ -15,6 +15,7 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   chopping: 'world=wide&show=chopping&quiet',
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
+  house: 'show=house&quiet',
   slot: 'bag=branch*60,stone*20,builders_wand&put=workbench&lies=glowcap*3,thistle_tuft*4,glow_gem*2&say=Pick something up, and craft at the workbench.',
   chest: 'bag=branch*28,stone*9,glowcap*6,thistle_tuft*3,reed*4&put=wim_lantern,storage_chest,workbench&lies=glow_gem*2,gem_seed*2&say=Craft a storage chest at the workbench, or open the one that stands here.',
   'number-looks': 'show=numbers&foes=imp*4&still&space=1.5',
