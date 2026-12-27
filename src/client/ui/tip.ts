@@ -69,7 +69,7 @@ export class Tip {
     onExplain(() => { if (this.on) { this.card.classList.remove('fades'); this.fill(); } });
     // Away while something is dragged, and when what it is about has gone.
     addEventListener('pointerdown', e => { if (!this.card.contains(e.target as Node)) this.show(null); }, true);
-    document.addEventListener('pointerleave', () => this.show(null));
+    document.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') this.show(null); }); // A finger leaves after each tap.
     new MutationObserver(() => { if (this.on && !this.on.isConnected) this.again(); }).observe(within, { childList: true, subtree: true });
   }
 

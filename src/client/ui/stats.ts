@@ -1,7 +1,5 @@
 // The numbers of an item, in worlds with gear: a small table for the tooltip, the bag's recipes and the workbench, and how it compares to what you wear.
 // What you wear shows what it really does, with everything that is attached to it (numbers.ts). Every number comes from the rules, so nothing here gets old. What a number can't say is in tips.ts.
-import { QUIVER } from '../../rules/features/bow';
-import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
 import { DASH } from '../../rules/config';
 import { cropFrom, cropInfo } from '../../rules/crops';
 import { CLOVER, TRAIL } from '../../rules/features/boots';
@@ -10,7 +8,7 @@ import { WEAPONS, isWeapon, type Weapon } from '../../rules/features/combat';
 import { LIFE, LIGHTNING, THROW } from '../../rules/features/elements';
 import { GLOW } from '../../rules/features/glow';
 import { GRUDGE, TAUNT } from '../../rules/features/grudges';
-import { BALM, LANTERN, staffOf } from '../../rules/features/healing';
+import { BALM, staffOf } from '../../rules/features/healing';
 import { HEART_KINDS } from '../../rules/features/health';
 import { GUARD } from '../../rules/features/shield';
 import { itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
@@ -34,7 +32,7 @@ const health = (much: number): Stat => ({ name: HEALTH, value: `+${much}`, much 
 
 /** The table of one piece as `piece` has it. */
 function gear(piece: SlotBuild): Stat[] {
-  const { item, element } = piece, n = numbersOf(piece), was = numbersOf(plain(item)), { bigger } = n, long = (far: number) => mark(tiles(far * bigger), bigger, 1);
+  const { item } = piece, n = numbersOf(piece), was = numbersOf(plain(item)), { bigger } = n, long = (far: number) => mark(tiles(far * bigger), bigger, 1);
   const cooldown = (name = COOLDOWN): Stat => ({ name, value: mark(seconds(n.wait!), n.wait!, was.wait, true), much: n.wait! / 1000, less: true });
   const damage = (more = ''): Stat[] => (n.deals ? [{ name: DAMAGE, value: `${list(n.deals, was.deals)}${n.near ? `, and ${list(n.near, was.near)} close by` : ''}${more}`, much: sum(n.deals) }] : []);
   const healing = (more = ''): Stat[] => (n.heals ? [{ name: HEALING, value: `${list(n.heals, was.heals)}${more}`, much: sum(n.heals) }] : []);
@@ -60,11 +58,6 @@ function gear(piece: SlotBuild): Stat[] {
     case 'acorn_shield': return [health(GUARD.health), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, cooldown('Perfect Block’s cooldown'),
       { name: 'Perfect Block hits', value: `${list(n.deals!, was.deals)}, within ${long(GUARD.reach)}` }, ...jumps, ...healing(' each, on a Perfect Block'), ...balm(`${n.heals ? 'around you' : 'around you, on a Perfect Block'}`),
       { name: 'Taunts', value: `${tiles(TAUNT.reach)} around, for ${seconds(TAUNT.lasts)}` }, { name: 'Taunt’s cooldown', value: seconds(TAUNT.wait) }, { name: 'Grudge', value: `+${percent(GRUDGE.shielded - 1)} from your attacks` }];
-    case 'glow_lantern': return [...damage(' to each enemy'), ...healing(element === 'life' ? ` for <b class="better">2 people</b>` : ''), ...balm('around you'), { name: REACH, value: tiles(LANTERN.reach) }, glow, { name: 'Shines', value: `for ${seconds(LANTERN.lasts)}${bigger === 1 ? '' : `, ${long(LANTERN.near * 2)} wide`}` }, cooldown()];
-    case 'pincushion': return [{ name: DAMAGE, value: `${list(n.deals!, was.deals)} for each pin, up to ${round(n.deals![0]! * PINS.most + PINS.full * piece.stronger)}`, much: n.deals![0]! }, ...balm('around you'), { name: REACH, value: long(PINS.reach) }, cooldown()];
-    case 'spool_quiver': return [{ name: DAMAGE, value: `${list(n.deals!, was.deals)} for each arrow, and ${percent(QUIVER.again)} of that from each further one`, much: n.deals![0]! }, ...balm('around you'), cooldown()];
-    case 'swallowtail': return [{ name: DAMAGE, value: `${round(n.deals![0]!)}, or ${round(n.deals![1]!)}`, much: n.deals![0]! }, ...balm('around you'), { name: REACH, value: long(LEAP.reach) }, cooldown()];
-    case 'fiddlehead': return [...damage(), ...balm('around you'), { name: REACH, value: long(VINE.reach) }, cooldown()];
     case 'leather_boots': return [...damage(), ...(n.deals ? [{ name: REACH, value: `${long(TRAIL.wide * 2)} wide` }] : []), ...balm('around you'), ...dash()];
     case 'clover_boots': return [...damage(), ...jumps, ...(n.balm ? [{ name: HEALING, value: `<b class="better">${round(n.heals![0]! + n.balm)}</b>, or ${list(n.heals!, was.heals)} beyond ${tiles(BALM.reach)}`, much: n.heals![0]! + n.balm }] : healing()), ...(n.grows ? [{ name: '', value: `<b class="better">${n.grows}</b> more each if it hits` }] : []), { name: REACH, value: `${long(CLOVER.reach)} around you` }, ...dash()];
     default: return [...damage(), ...healing(n.grows ? ` <small>(${n.grows} of it over ${seconds(n.grows * LIFE.every)})</small>` : ''), ...balm('around you'), { name: REACH, value: long(THROW.range) }, cooldown()];

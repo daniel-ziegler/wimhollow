@@ -14,9 +14,10 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 | Something on top of a weapon's blow, such as an element or grudge | Add a function to `STRUCK` in `features/combat.ts`. It is called after each blow that landed, only here. `SWUNG` is called once for each swing after that, also for one that hit nobody |
 | What fire, lightning or life does | `features/elements.ts`: the numbers are at the top, `BLOWS` has what each adds to a blow, and `cast` what the pendants throw. `harm`, `stun`, `heal` and `enemiesNear` in `combat.ts` do the rest |
 | How an element looks | Only `client/pack/look.ts`. Its settings are final and shared with the effects playground, so ask before you change them. `client/pack/fx.ts` has the effects, `pack/sting.ts` how enemies react, and `view/features/elements.ts` draws what the server tells |
-| How a charm or the board changes anything | Never look at the board. Ask `buildOf(adventure, player)` in `features/build.ts`: for each slot its `element`, `stronger`, `quicker`, `bigger`, `grudge`, `twice` and `mends`, and `health`, `grudge` and `buckled` for the person. |
-| Something on top of a heal by a weapon or a light | Add a function to `HEALED` in `features/healing.ts`. `heal` in `combat.ts` only gives health: no grudge, no glow |
-| What a piece lends through the Buckle | `LENT` in `features/buckle.ts`. A new weapon or off-hand needs a line there. When a slot has ended its own move, call `borrow(adventure, player, slot, at, dir)`: weapons, shield, lantern and dashes do it already |
+| How a charm or the board changes anything | Never look at the board. Ask `buildOf(adventure, player)` in `features/build.ts`: for each slot its `element`, `stronger`, `quicker`, `bigger`, `grudge`, `twice` and `mends`, and `health`, `guards` and `buckled` for the person. |
+| Something on top of a heal by a weapon | Add a function to `HEALED` in `features/healing.ts`. `heal` in `combat.ts` only gives health: no grudge, no glow |
+| What a piece lends through the Buckle | `LENT` in `features/buckle.ts`. A new weapon or off-hand needs a line there. When a slot has ended its own move, call `borrow(adventure, player, slot, at, dir)`: weapons, shield and dashes do it already |
+| Taking an item out of the game | Remove it everywhere, and give its id, name and what it was made of a line in `rules/gone-items.ts`. `features/given-back.ts` then gives everyone the materials once, from bags, chests and piles. The save keeps the item, so a revert brings it back. Never use the id again |
 | What boots do at the end of a dash | `landed` in `features/boots.ts`, which also makes the dash quicker or gives a second one |
 | Whether numbers still fit together | `npm run balance`: computer players fight the bosses with boards for the level where people meet each boss, by the real rules, in about a minute. `npm run balance -- wartlock 10` does ten fights of that one only. Compare its numbers with each other: people are slower. The aim is 40 to 50 seconds for every group, and each boss a little harder than the one before. The boards are in `scripts/balance/boards.mjs` |
 | Something when a shield stops a whole blow | Add a function to `BLOCKED` in `features/combat.ts` |
@@ -57,7 +58,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 - **Life steal:** a Life Pendant attached to a main hand gives back part of the damage of its blows, with a limit for each second (`LIFE.steal` in `features/elements.ts`). Nobody casts it, so it shows only a firefly or two on whoever is healed. The beam is for heals that someone casts. A combination should join what both things are for, as here, and not add a second effect beside the first.
 - **The Life Pendant's spell** only heals (`lifePendant` in `features/elements.ts`). It goes to whoever someone points at, friend or themselves, if they are hurt and in range, and otherwise to whoever has the least of their health left. An enemy under the mouse counts as nobody. If nobody is hurt, it stays ready. `app.pointedAt` is the friend with the line around them, also one that a finger tapped a moment ago.
 - **The ethereal sword** is only to try, with `?alone&dev` and the button "Try the ethereal sword": a Life Pendant fully melded into a main hand (`ETHEREAL` in `features/combat.ts`, `ethereal` in `SlotBuild`). It does little damage, pushes nobody, and heals every friend it touches. No item gives it yet.
-- **Glow** (`features/glow.ts`): 40% more damage for 4 seconds for someone who was healed by a friend's weapon or light. Multiply new kinds of damage by `glowOf(adventure, player)`.
+- **Glow** (`features/glow.ts`): 40% more damage for 4 seconds for someone who was healed by a friend's weapon. Multiply new kinds of damage by `glowOf(adventure, player)`.
 - **Bosses:** everything in `bosses/boss.ts` already goes for its biggest grudge, obeys taunts, and is shaken by a clean block. A new kind only needs a number of its own in `BOSS_IDS` (`grudges.ts`), and `fight.boss.name` in the browser must be the same word. `pick()`, for several blows in a row, still takes anybody, unless somebody taunts. Any other `Foe` can do the same with a `mind`, as the Wartlock does in `toad.ts`. The Wartlock's health here is in `TOAD.gear`.
 - **Drawing:** `client/view/features/guard.ts` and `healing.ts`. The shield of light and the fireflies are the ones in `client/pack/`. To use fireflies, push a function to `elementsOf(game).life` that draws with the effects it gets.
 
@@ -117,16 +118,17 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | patch | Whatever lies in a pocket: a charm, a connector or a heart |
 | attached | The patch's arrow points at a piece that people wear, and the arrow is gold. Not "touches" |
 | Attached ability | What that piece does with its button: left click, right click, Space or Shift |
-| on use | Each time the button does its thing. For a shield, each time it stops a whole blow |
+| Triggered by | The green arrow: what sets a patch off. For a shield that is a Perfect Block |
 | on hit | Each time a main hand hits an enemy, or heals |
 | damage, healing | Each with a number or a percentage: "+20% damage and healing" |
-| speed | Swings are faster and cooldowns shorter: "+20% speed" |
+| Speed | Swings are faster and cooldowns shorter: "+20% Speed" |
 | range | How far and how wide: "+30% range" |
-| grudge | How much enemies go for you |
-| You: | For the person and not for one piece: "You: +20% grudge" |
+| Grudge | A number that each enemy keeps for each person. It attacks whoever has the most: "+40% Grudge". Never "enemies go for you more" |
+| You: | For the person and not for one piece: "You: +15 health" |
 
-- **A patch's own text** (`about` in `tips.ts`) says what it does in whole sentences, with its cost: "When the gear behind it is used, …". Never "trigger", which people didn't understand.
-- **What it does right now** is said once it is attached, by `client/ui/board-text.ts`, in whole sentences with the names of the gear and the real numbers: "When you dash, your Lightning Pendant is ready again 1 second sooner." Bonuses are green and costs red. That shows beside the board, in the tooltips of both pieces, and before you let go of a patch.
+- **A patch's own text** is its rows (`client/ui/rows.ts`): what triggers it, its bonus, its penalty in red, each with the real number. `about` in `tips.ts` is only for what the rows don't say.
+- **What it does right now** is said once it is attached, by `client/ui/board-text.ts`, in the same rows with the names of the gear. That shows beside the board, in the tooltips of both pieces, and before you let go of a patch.
+- **No two patches do the same.** The Acorn Rattle changes the Grudge of one piece of gear, and the Bluebell protects you and friends beside you (`SHELTER` in `features/combat.ts`).
 
 **To try things** (`?dev`): "Patchwork: Tank" and so on lay a whole board for level 4 and give you its pieces. "Patchwork: every piece, 11 pockets" gives everything there is. The extra pockets last until the world restarts.
 
@@ -136,7 +138,7 @@ Simple, easy to read, and nothing more than people need. All texts are in `clien
 
 1. **The name.**
 2. **What it is:** its slot and button, or "Charm · 1 pocket".
-3. **What it is for,** in one sentence.
+3. **What it does,** exactly and with numbers. What it is good for stands in `GOOD_FOR` in `tips.ts`, for where people pick what to craft, and not in the tooltip.
 4. **Its numbers,** as a table, for what people wear and for seeds. `client/ui/stats.ts` reads them from the rules, always in the same order and with the same names, and shows how much better or worse each is than what you wear in that slot. The workbench and the bag's recipes show the same. For something that people wear, these are the real numbers with everything attached to it: the last hit of a combo shows its whole damage, burn and pendant included, and what changed is green, or red if it got worse. `client/ui/numbers.ts` works them out, also for the board, and `tests/shown-numbers.test.ts` compares some of them with what the game does. When a pendant or patch does something else than before, change it there.
 5. **What else it does:** at most two more short sentences.
 6. **"Only one fits on your patchwork"** for whatever has a `most` in `rules/patchwork.ts`, by itself. That is only the Buckle now.
@@ -144,7 +146,8 @@ Simple, easy to read, and nothing more than people need. All texts are in `clien
 
 - **An item says only what it does by itself.** What another item does to it stands on that other item. The pendant says that an attached sword burns enemies, and the sword says nothing about pendants. Otherwise every tooltip gets long.
 - Every item needs a text: the type checker asks for it.
-- Always the same words: health, damage, healing, speed, range, cooldown, grudge, attached. What each means is under "The words for patches". Seconds as "4 s".
+- Always the same words: health, damage, healing, speed, range, cooldown, Grudge, attached. What each means is under "The words for patches". Seconds as "4 s".
+- **The game's own words** (Grudge, Taunt, Perfect Block, Stun and so on) are explained in one place, `WORDS` in `client/ui/words.ts`. Every tooltip underlines them by itself, and holding Control or C, or tapping one on a phone, explains them. A panel of its own calls `withWords(html)`, or `underlined(html)` where there is no room for the explanations. A new word like these needs a line there. Everyone walks with W, and Ctrl+W closes the tab, which no page can stop: the browser is made to ask first.
 - Say what happens, not how it works inside. No story, no "allows you to".
 - Leave out what people see anyway, or learn by using it once, such as that the shield slows them down.
 - If three sentences aren't enough, make the item simpler, not the text longer.

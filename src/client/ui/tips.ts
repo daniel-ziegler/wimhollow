@@ -13,15 +13,13 @@ import { RIFT } from '../../rules/features/greatsword';
 import { STORM } from '../../rules/features/storm-staff';
 import { FEATHERS, TOLL } from '../../rules/features/tiers';
 import { HURL } from '../../rules/features/hurl';
-import { QUIVER } from '../../rules/features/bow';
-import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
 import type { ItemId } from '../../rules/items';
 import { PAIL, WATER } from '../../rules/crops';
 import { IMP_KINDS, type ImpKind } from '../../rules/features/kinds';
 import { CLOVER, TRAIL } from '../../rules/features/boots';
 import { FIRE, LIFE, LIGHTNING, TWICE } from '../../rules/features/elements';
 import { BORROW } from '../../rules/features/buckle';
-import { BALM, LANTERN, SICKLE, STAFF, WAVES_OF_LIGHT } from '../../rules/features/healing';
+import { BALM, SICKLE, STAFF, WAVES_OF_LIGHT } from '../../rules/features/healing';
 import { MOMENT } from '../../rules/features/between';
 import { PIECES, PRICE, REACH, roomOf, SWARM, type Change } from '../../rules/patchwork';
 import { BETTER as WOOD_FINDS, AXES } from '../../rules/chopping';
@@ -55,7 +53,7 @@ const by = (item: ItemId, what: 'stronger' | 'quicker' | 'bigger') => { const mu
 const GRUDGES = (PIECES.acorn_rattle!.change!({ empty: 0, charms: 0 }) as Change).grudge!;
 
 /** What fire and lightning do to the other pieces. */
-const hurts = () => `Attached boots deal ${TRAIL.damage} damage, and an attached lantern ${LANTERN.damage}.`;
+const hurts = () => `Attached boots deal ${TRAIL.damage} damage.`;
 /** What a better tool does next to the first one. */
 const pick = (id: 'pick_amber' | 'pick_silver') => `${percent(1 - PICKS[id].blows / PICKS.pick_stone.blows)} fewer blows than the Stone Pickaxe, and ${percent(PICKS[id].steady - 1)} more time for a perfect one. Rare finds are ${ROCK_FINDS.rare.pick[id]} times as likely.`;
 const axe = (id: 'axe_amber' | 'axe_silver') => `Each blow cuts ${percent(AXES[id].bite - 1)} deeper than the Stone Axe, with ${percent(AXES[id].steady - 1)} more time for a perfect one. Rare finds are ${WOOD_FINDS.rare.axe[id]} times as likely.`;
@@ -93,20 +91,14 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   storm_staff: { does: [`Takes both hands. Combo of 4: two swings, then two hits all around you. Lightning jumps from the third to ${STORM.leaps[2]!.most} enemies for ${STORM.leaps[2]!.damage} damage, and from the fourth to ${STORM.leaps[3]!.most} for ${STORM.leaps[3]!.damage}.`, `Right click: a bolt for ${STORM.quick} damage. Held for up to ${seconds(STORM.full)}, it deals up to ${STORM.damage[1]} and jumps to up to ${STORM.jumps} more enemies for ${percent(STORM.part)}.`] },
   // Off-hand
   acorn_shield: { does: ['Right click raises and lowers it. Raising it Taunts.', `Raised less than ${seconds(GUARD.clean)} before a hit, it makes a Perfect Block.`] },
-  glow_lantern: { does: ['For healing: it sets down a light, and the first hurt person to touch it is healed.', 'It also raises the damage of friends who touch it.'] },
-  // Drafts for a damage off-hand
-  pincushion: { does: [`For fighting: each hit of your main hand leaves a pin in the enemy, and a heavy one ${PINS.heavy}. Pull them all out at once.`, `Each pin deals ${PINS.damage} damage. All ${PINS.most} in one enemy deal ${PINS.full} more and stun it. They fall out after ${seconds(PINS.falls)} without a hit.`] },
-  swallowtail: { does: ['For fighting: you leap past an enemy and cut it from behind.', `${LEAP.open} damage in place of ${LEAP.damage} while it attacks or is after somebody else. If you beat it, you can leap again at once.`] },
-  fiddlehead: { does: ['For groups: a vine unrolls and pulls every small enemy on it to you. A big one pulls you to it.', `Your next hit deals ${percent(VINE.harder)} more damage for each enemy, for up to ${VINE.most}.`] },
-  willow_bow: { does: ['For fighting from afar: two quick shots, then a longer draw that looses three arrows in a fan.', 'You walk much slower while you shoot. An arrow stays in the first enemy it hits, or in the ground.'] },
-  spool_quiver: { does: [`For the Thistle Bow: your arrows stay for ${seconds(QUIVER.lies)}, up to ${QUIVER.most} of them. Call them all back, out of whoever they are stuck in and through every enemy on their way.`, `${QUIVER.stitch} through one enemy stun it. Your next shot then looses all that you caught at once.`] },
+  willow_bow: { does: ['Combo of 3: two quick shots, then three arrows in a fan.', 'You walk at less than half your pace while you shoot. An arrow stops at the first enemy it hits.'] },
   // Boots
   leather_boots: { does: ['A dash.'] },
   clover_boots: { does: [`A dash that heals you and every friend within ${CLOVER.reach} tiles where it ends.`, `Rare finds in rocks and trees are ${ROCK_FINDS.rare.lucky} times as likely.`] },
   // Pendants. What they do to other pieces stands here, and never on those pieces.
   fire_pendant: { does: ['Throws a ball of fire.', `An attached main hand Burns enemies for ${percent(FIRE.part)} more damage. The last hit of its Combo deals ${FIRE.third} more and sends fire along the ground.`, hurts()] },
   lightning_pendant: { does: ['Throws lightning that jumps on to more enemies.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its Combo deals ${LIGHTNING.bolt} more and Stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
-  life_pendant: { does: ['Heals the friend you point at, or whoever in range has the least health left. That may be you.', `An attached main hand has Life Steal: ${percent(LIFE.steal.part)} of its damage.`, `Attached boots deal ${TRAIL.damage} damage, and an attached lantern heals one more.`] },
+  life_pendant: { does: ['Heals the friend you point at, or whoever in range has the least health left. That may be you.', `An attached main hand has Life Steal: ${percent(LIFE.steal.part)} of its damage.`, `Attached boots deal ${TRAIL.damage} damage.`] },
   // Connectors
   buckle: joins('buckle', 'Lies between two of your main hand, off-hand and boots.', row('gains', 'Both', `using one adds a small move of the other, at most once every ${seconds(BORROW)}`)),
   forked_twig: joins('forked_twig', 'Passes the patch that points at it on to 2 pieces of gear, at full strength for each.'),

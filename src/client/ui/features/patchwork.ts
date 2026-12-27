@@ -446,7 +446,8 @@ export const patchwork: StartScreen = app => {
     const was = touch;
     touch = e.pointerType !== 'mouse';
     if (was !== touch) draw();
-    if ((e.target as Element).closest('.does')) return;
+    // A tap on an underlined word explains it (tip.ts), and what is in hand stays there.
+    if ((e.target as Element).closest('.does, .now u, .sum u')) return;
     const found = under(e);
     if (!found && !held) return;
     // What a finger touched is drawn again while it moves, and its moves would go away with the old drawing.
