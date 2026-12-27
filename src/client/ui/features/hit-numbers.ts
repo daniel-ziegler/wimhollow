@@ -1,5 +1,5 @@
 // How much each hit does, over whoever was hit. Only for pages made for trying something in a fight.
-import './offhand-ideas.css';
+import './weapons-try.css';
 import { clearingOf } from '../../../rules/features/offhands-try';
 import { fightOf } from '../../fight';
 import type { App } from './screen';

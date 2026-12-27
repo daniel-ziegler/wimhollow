@@ -1,10 +1,11 @@
 // The bar of nine items and the slot for what you just crafted, the bag's window with its recipes, the patchwork's own window beside it, and the list of what you still gather for the recipes you chose.
 import { TIPS } from '../tips';
 import { byHand } from '../../../rules/features/crafting';
-import { EMPTY_BAR, FRESH, MOST_CHOSEN, NO_ROOM, rearrange, type Bar, type Packed } from '../../../rules/features/bag';
+import { FRESH, MOST_CHOSEN, NO_ROOM, type Packed } from '../../../rules/features/bag';
+import { NO_SLOTS, rearrange, slotsWith, stacksIn, used as usedUp, without, type Bar, type Slots, type Stack } from '../../../rules/slots';
 import { healthOf, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown } from '../../../rules/features/storage';
-import { GROUPS, holds, isItemId, isLoose, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, SPACES, spacesUsed, STACK, type Group, type ItemId, type RecipeId } from '../../../rules/items';
+import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, SPACES, spacesUsed, bestTool, toolSlotOf, type Group, type ItemId, type RecipeId } from '../../../rules/items';
 import { Gift } from '../gift';
 import { Leaves, star } from '../leaves';
 import { byKind } from '../recipe-list';
@@ -12,7 +13,7 @@ import { isPatch, kindOf } from '../kinds';
 import { picture, SATCHEL, showKinds } from '../pictures';
 import { RecipeCard, sign, spray } from '../recipe-card';
 import { isArriving } from '../../arriving';
-import { gearSlots, slotFor } from './gear';
+import { gearSlots, slotFor, toolSlots } from './gear';
 import { fightOf } from '../../fight';
 import { hasPlaceFor, needsPlanter } from '../../placing';
 import { canSew } from '../../sewing';
@@ -94,17 +95,22 @@ export const bag: StartScreen = app => {
   craft.addEventListener('click', () => { tools.hidden = !tools.hidden; craft.setAttribute('aria-expanded', String(!tools.hidden)); craft.blur(); });
   if (DEV) side().append(craft, tools);
 
-  let bar: Bar = EMPTY_BAR, chosen: readonly RecipeId[] = [], placed: readonly ItemId[] | null = null;
+  /** The slots of the bar, and only what is in them. */
+  let slotted: Slots = NO_SLOTS, bar: Bar = slotted.bar, chosen: readonly RecipeId[] = [], placed: readonly ItemId[] | null = null;
   /** What you just crafted, which has a slot of its own beside the bar. */
   let made: ItemId | null = null;
+  const lay = (next: Slots) => { slotted = next; bar = next.bar; };
+  const stacksOf = (item: ItemId) => stacksIn(game.bag, slotted, item);
+  /** The stack in a slot. In the one for what is new, it is the last stack, because the others were there before. */
+  const stackIn = (slot: number): Stack | undefined => { const item = inSlot(slot); return !item ? undefined : slot === FRESH ? stacksOf(item).at(-1) : stacksOf(item).find(stack => stack.slot === slot); };
   /** What is in a slot, that one included. */
   const inSlot = (slot: number | null): ItemId | null => (slot === null ? null : slot === FRESH ? made : bar[slot] ?? null);
   /** The slot in hand. */
-  let hand: number | null = null, told: ItemId | null = null;
+  let hand: number | null = null, told = '';
   /** Whether crafting put it in your hand, so that reaching for it doesn't put it away. */
   let handed = false;
   /** Tells everyone what you hold. */
-  const tell = () => { const item = inSlot(hand); if (item !== told) app.ask('bag', { hand: told = item }); app.hold(item); };
+  const tell = () => { const item = inSlot(hand), now = item ? `${item} ${hand}` : ''; if (now !== told) { told = now; app.ask('bag', { hand: item, at: hand }); } app.hold(item); };
   let open = false, page: 'items' | 'board' | 'recipes' | 'outfits' = 'items', group: Tab | null = null, shown: RecipeId | null = null, note = '';
   /** Whether the patchwork has a window of its own. */
   let apart = kept.read<boolean>('board-apart') === true;
@@ -115,9 +121,9 @@ export const bag: StartScreen = app => {
   let arrivals = 0, settled = 0, before: Readonly<Record<string, number | undefined>> | null = null;
   /** Something that just went back into the bag, which is lit there, and what is still on its way. */
   let home: { item: ItemId; until: number } | null = null;
-  /** Tapped, and waiting for a tap on a slot. from is its slot if it came from the bar. */
-  let picked: { item: ItemId; from: number | null } | null = null;
-  let drag: { item: ItemId; from: number | null; id: number; x: number; y: number; /** How big its picture is where it comes from, in pixels. */ wide: number; moving: boolean } | null = null;
+  /** Tapped, and waiting for a tap on a slot. from is its slot if it came from the bar, and stack is which one it is of its item. */
+  let picked: { item: ItemId; from: number | null; stack?: Stack; nth?: number } | null = null;
+  let drag: { item: ItemId; from: number | null; stack?: Stack; id: number; x: number; y: number; /** How big its picture is where it comes from, in pixels. */ wide: number; moving: boolean } | null = null;
   /** Whether the new recipes were on screen since the bag opened, and whether it is opening on them right now. */
   let looked = false, arriving = false;
   /** Whether you just got your needle and haven't opened the bag since. */
@@ -125,7 +131,7 @@ export const bag: StartScreen = app => {
   /** The board, for whoever has a needle. */
   const boardPage = () => (canSew(game) ? anyBoard() : null);
   /** The stack that someone is dropping a part of, and how many. */
-  let parting: { item: ItemId; some: number } | null = null;
+  let parting: { item: ItemId; some: number; stack?: Stack } | null = null;
   /** What was just dropped, and how many there were, until the rules have taken it. */
   let falling: { item: ItemId; had: number } | null = null;
   let touch = matchMedia('(pointer: coarse)').matches, swallow = false;
@@ -138,7 +144,7 @@ export const bag: StartScreen = app => {
   const leaves = new Leaves(), card = new RecipeCard(leaves, satchel, () => { satchel.classList.add('landed'); cardAt = performance.now() + CARD_NEXT_MS; draw(); });
   /** Things you were just given, which are shown before any card. */
   let gifts: ItemId[] = [], landed: ItemId | null = null;
-  const slotOf = (item: ItemId) => (item === made ? hotbar.querySelector('.fresh') : bar.includes(item) ? hotbar.querySelector(`[data-slot="${bar.indexOf(item)}"]`) : null);
+  const slotOf = (item: ItemId) => (item === made ? hotbar.querySelector('.fresh') : bar.includes(item) ? hotbar.querySelector(`[data-slot="${bar.indexOf(item)}"]`) : toolOf(item) ? worn.querySelector(`[data-tool="${toolOf(item)}"]`) : null);
   const gift = new Gift(leaves, item => slotOf(item) ?? satchel, item => { landed = item; cardAt = performance.now() + CARD_NEXT_MS; draw(); if (item === made && hand === FRESH) peek(); });
   /** Whether an item's slot still looks empty, because the item is on its way there. */
   const comes = (item: ItemId) => !open && (gift.item === item || gifts.includes(item)) && count(item) === 1;
@@ -186,6 +192,8 @@ export const bag: StartScreen = app => {
     if (pockets) pockets.scrollTop = scroll;
   };
   const count = (item: ItemId) => game.bag[item] ?? 0;
+  /** Which small slot a tool has, in worlds with gear. */
+  function toolOf(item: ItemId) { return game.gear ? toolSlotOf(item) : undefined; }
   /** The slot of something for the ground that you never put there yet, with a sign over it until you take it in hand. Not in a fight, not while there is nowhere to put it, and for seeds only until you planted any. */
   const calling = () => (open || hand !== null || !placed || inFight() ? -1 : [...bar, made].findIndex(item => item && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item) && !(isSeed(item) && placed!.some(isSeed)) && hasPlaceFor(game, item)));
   const isSeed = (item: ItemId) => itemInfo(item).use === 'Plant';
@@ -193,14 +201,14 @@ export const bag: StartScreen = app => {
   let calls = -1, lookedAt = 0;
   const call = (item: ItemId, i: number) => `<span class="call" style="--at: ${i === FRESH ? 88 : 8 + i * 10.5}%"><kbd>${(i + 1) % 10}</kbd>${itemInfo(item).use} your ${ITEMS[item].name.toLowerCase()}${needsPlanter(item) ? ' in a planter' : ''}!</span>`;
   const slots = () => { calls = calling(); return `<div class="strap">${bar.map((kept, i) => {
-    const item = kept && comes(kept) ? null : kept, is = [!open && hand === i && 'on', item && !count(item) && 'out', picked && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed', calls === i && 'calls'].filter(Boolean).join(' ');
-    return `<button type="button" class="slot ${is}" data-at="slot-${i}" data-slot="${i}" ${item ? `data-tip="${item}"` : ''} aria-label="${i + 1}: ${item ? `${ITEMS[item].name}, ${count(item)}` : 'empty'}" ${open ? '' : `aria-pressed="${hand === i}"`}><kbd>${i + 1}</kbd>${item ? `${picture(item)}<b class="count">${count(item)}</b>` : ''}${item && calls === i ? call(item, i) : ''}</button>`;
+    const item = kept && comes(kept) ? null : kept, n = stackIn(i)?.count ?? 0, is = [!open && hand === i && 'on', item && !n && 'out', picked && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed', calls === i && 'calls'].filter(Boolean).join(' ');
+    return `<button type="button" class="slot ${is}" data-at="slot-${i}" data-slot="${i}" ${item ? `data-tip="${item}"` : ''} aria-label="${i + 1}: ${item ? `${ITEMS[item].name}, ${n}` : 'empty'}" ${open ? '' : `aria-pressed="${hand === i}"`}><kbd>${i + 1}</kbd>${item ? `${picture(item)}<b class="count">${n}</b>` : ''}${item && calls === i ? call(item, i) : ''}</button>`;
   }).join('')}</div>`; };
   /** The slot for what you just crafted. It is only there while it holds something, and empty for as long as that is still flying in. */
   const freshSlot = () => {
     if (!made) return '';
-    const item = made && !comes(made) ? made : null, calls = calling() === FRESH, is = [item ? 'has' : 'bare', !open && hand === FRESH && 'on', picked?.from === FRESH && 'picked', item && landed === item && 'landed', calls && 'calls'].filter(Boolean).join(' ');
-    return `<button type="button" class="slot fresh ${is}" data-at="slot-${FRESH}" data-slot="${FRESH}" ${item ? `data-tip="${item}"` : ''} aria-label="0, just crafted: ${item ? `${ITEMS[item].name}, ${count(item)}` : 'nothing'}"><kbd>0</kbd>${item ? `${picture(item)}<b class="count">${count(item)}</b>` : SPARKS}<em>${item ? 'Just made' : 'New'}</em>${item && calls ? call(item, FRESH) : ''}</button>`;
+    const item = made && !comes(made) ? made : null, n = stackIn(FRESH)?.count ?? 0, calls = calling() === FRESH, is = [item ? 'has' : 'bare', !open && hand === FRESH && 'on', picked?.from === FRESH && 'picked', item && landed === item && 'landed', calls && 'calls'].filter(Boolean).join(' ');
+    return `<button type="button" class="slot fresh ${is}" data-at="slot-${FRESH}" data-slot="${FRESH}" ${item ? `data-tip="${item}"` : ''} aria-label="0, just crafted: ${item ? `${ITEMS[item].name}, ${n}` : 'nothing'}"><kbd>0</kbd>${item ? `${picture(item)}<b class="count">${n}</b>` : SPARKS}<em>${item ? 'Just made' : 'New'}</em>${item && calls ? call(item, FRESH) : ''}</button>`;
   };
   /** With `where`, what is still missing says where to get it. */
   const needs = (id: RecipeId, where = false) => listItems(RECIPES[id].needs).map(([item, wanted]) => {
@@ -224,8 +232,8 @@ export const bag: StartScreen = app => {
   const listed = (item: ItemId) => ITEMS[item].name.toLowerCase().includes(search.trim().toLowerCase());
   function items() {
     const all = listItems(game.bag), mine = all.filter(([item]) => listed(item)).sort(([a], [b]) => Number(wanted(b)) - Number(wanted(a)) || ORDERS[sort](a, b)), whole = !search.trim(), used = spacesUsed(game.bag, bar);
-    // One pocket for each space that an item takes.
-    const stacks = mine.flatMap(([item, n]) => (isLoose(item) ? Array.from({ length: Math.ceil(n / STACK) }, (_, i) => [item, Math.min(STACK, n - i * STACK), i] as const) : [[item, n, 0] as const]));
+    // One pocket for each stack.
+    const stacks = mine.flatMap(([item]) => stacksOf(item).map(({ count, slot }, i, all) => [item, count, i, slot, i === all.length - 1] as const));
     const name = tabs().find(tab => tab.id === group)?.name, rest = group === null ? -1 : stacks.findIndex(([item]) => !wanted(item)), none = '<p class="nothing">' + (search.trim() ? `Nothing here is called “${plain(search.trim())}”.` : `You have no ${name?.toLowerCase()} right now.`) + '</p>';
     return `<nav aria-label="Put one kind first">${[{ id: 'all', name: 'Everything', icon: ALL }, ...tabs()].map(({ id, name, icon }) => {
       const n = id === 'all' ? all.length : all.filter(([item]) => tabOf(item) === id).length, on = id === (group ?? 'all'), lit = home && home.item && !listed(home.item) && tabOf(home.item) === id;
@@ -234,9 +242,9 @@ export const bag: StartScreen = app => {
       <section class="with-gear whole-names"><header><h2>${name ?? 'Everything'}</h2><small class="spaces ${used >= SPACES ? 'full' : ''}" title="What is in your bar takes no space here">${used} of ${SPACES} spaces full</small>
         <label class="search">${LENS}<input type="text" data-at="search" value="${plain(search)}" placeholder="Search" aria-label="Search your items" autocomplete="off" spellcheck="false" maxlength="30"></label>
         <div class="sorts" role="group" aria-label="Sort by">${Object.entries(SORTS).map(([id, name]) => `<button type="button" data-at="sort-${id}" data-sort="${id}" aria-pressed="${id === sort}">${name}</button>`).join('')}</div></header>
-        ${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${(group !== null && rest === 0) || (!whole && !stacks.length) ? none : ''}${stacks.map(([item, n, nth], i) => {
-        const at = nth ? -1 : bar.indexOf(item), news = item === made ? 'Just made' : unseen.has(item) ? 'New' : '';
-        return `${i === rest ? '<h3>Everything else</h3>' : ''}<button type="button" class="pocket ${wanted(item) ? '' : 'other'} ${picked?.item === item ? 'picked' : ''} ${home?.item === item && !nth ? 'home' : ''}" data-at="item-${item}${nth || ''}" data-item="${item}" data-tip="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at >= 0 ? `<kbd>${at + 1}</kbd>` : ''}${news && !nth ? `<em>${news}</em>` : ''}${slotFor(item) && game.worn[slotFor(item)!] === item ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
+        ${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${(group !== null && rest === 0) || (!whole && !stacks.length) ? none : ''}${stacks.map(([item, n, nth, at, last], i) => {
+        const news = item === made ? 'Just made' : unseen.has(item) ? 'New' : '';
+        return `${i === rest ? '<h3>Everything else</h3>' : ''}<button type="button" class="pocket ${wanted(item) ? '' : 'other'} ${picked?.item === item && (picked.nth ?? picked.stack?.slot) === (picked.nth === undefined ? at : nth) ? 'picked' : ''} ${home?.item === item && last ? 'home' : ''}" data-at="item-${item}${nth || ''}" data-item="${item}" data-nth="${nth}" data-tip="${item}">${picture(item)}<b class="count">${n}</b><span>${ITEMS[item].name}</span>${at !== null ? `<kbd>${at + 1}</kbd>` : ''}${news && !nth ? `<em>${news}</em>` : ''}${(slotFor(item) && game.worn[slotFor(item)!] === item) || (toolOf(item) && bestTool(game.bag, toolOf(item)!) === item) ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
       }).join('')}${whole ? empty(used, SPACES) : ''}</div></section>`;
   }
   /** Shows something flying from one place on the screen to another. */
@@ -255,7 +263,7 @@ export const bag: StartScreen = app => {
     const mark = home = { item, until: performance.now() + FLIES_MS + LIT_MS };
     if (page === 'items') note = listed(item) ? `${ITEMS[item].name} went back into your bag.` : `${ITEMS[item].name} went back into your bag, under ${tabs().find(tab => tab.id === tabOf(item))!.name}.`;
     draw();
-    const pocket = main.querySelector<HTMLElement>(`.pocket[data-item="${item}"]`);
+    const pocket = [...main.querySelectorAll<HTMLElement>(`.pocket[data-item="${item}"]`)].at(-1);
     pocket?.scrollIntoView({ block: 'nearest' });
     if (from) fly(item, from, pocket ?? main.querySelector(`[data-group="${tabOf(item)}"]`) ?? main.querySelector('[data-page="items"]'));
     setTimeout(() => { if (home === mark) { home = null; draw(); } }, FLIES_MS + LIT_MS);
@@ -305,7 +313,7 @@ export const bag: StartScreen = app => {
     const windows = windowed(), covered = open && !windows;
     hud.classList.toggle('with-windows', open && windows);
     put(hotbar, covered ? '' : slots() + freshSlot());
-    put(worn, covered ? '' : gearSlots(game.worn, open ? picked?.item ?? null : null, open ? undefined : 'Press to open the bag', game.gear, game.gear));
+    put(worn, covered ? '' : (game.gear ? toolSlots(game.bag) : '') + gearSlots(game.worn, open ? picked?.item ?? null : null, open ? undefined : 'Press to open the bag', game.gear, game.gear));
     const isNew = fresh().length;
     satchel.classList.toggle('has-new', isNew > 0);
     satchel.setAttribute('aria-label', isNew ? `Open the bag. New recipes: ${isNew}` : 'Open the bag');
@@ -333,8 +341,8 @@ export const bag: StartScreen = app => {
     const had = split.hidden;
     split.hidden = !parting; pack.inert = parting !== null;
     if (!parting) return;
-    const { item } = parting, all = count(item), some = parting.some = Math.max(1, Math.min(all, parting.some)), range = split.querySelector('input')!;
-    put(split.querySelector('header')!, `${picture(item)}<div><h2>${ITEMS[item].name}</h2><p>${all > some ? `You keep ${all - some}` : 'You keep none'}</p></div>`);
+    const { item, stack } = parting, all = Math.min(count(item), stack?.count ?? Infinity), some = parting.some = Math.max(1, Math.min(all, parting.some)), range = split.querySelector('input')!;
+    put(split.querySelector('header')!, `${picture(item)}<div><h2>${ITEMS[item].name}</h2><p>${count(item) > some ? `You keep ${count(item) - some}` : 'You keep none'}</p></div>`);
     range.max = String(all); range.value = String(some);
     range.style.setProperty('--at', String(all > 1 ? (some - 1) / (all - 1) : 1));
     split.querySelector<HTMLButtonElement>('.less')!.disabled = some <= 1; split.querySelector<HTMLButtonElement>('.more')!.disabled = some >= all;
@@ -382,20 +390,27 @@ export const bag: StartScreen = app => {
     if (open) for (const pocket of pack.querySelectorAll('.pocket.new')) { const { left, top, width, height } = pocket.getBoundingClientRect(); leaves.burst(left + width / 2, top + height / 2, { count: 26, speed: 900, unit: width / 300, from: 110, seconds: 1.7 }); }
     if (open) main.querySelector<HTMLElement>('.shut')!.focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur();
   }
-  function move(item: ItemId | null, slot: number, swap = false) {
+  /** stack: which one of the item. */
+  function move(item: ItemId | null, slot: number, swap = false, stack?: Stack) {
+    if (item !== null && toolOf(item)) {
+      if (item === made) move(null, FRESH);
+      note = `Your ${ITEMS[item].name} has a place of its own, left of what you wear. It works by itself.`;
+      if (!open) app.say(note);
+      return;
+    }
     const there = inSlot(slot), from = slotBox(slot);
     if (item !== null && slot === FRESH) { note = 'This slot is only for what you just crafted.'; return; }
     if (item !== null && there === item) return;
-    const held = inSlot(hand), next = slot === FRESH ? bar : rearrange(game.bag, bar, item, slot, swap);
+    const held = inSlot(hand), way = { swap, from: stack?.slot ?? null, started: stack?.started ?? false }, next = slot === FRESH ? slotted : rearrange(game.bag, slotted, item, slot, way), had = there ? slotsWith(bar, there).length : 0;
     if (!next) { if (open) note = NO_ROOM; else app.say(NO_ROOM); return; }
     if (slot === FRESH) made = null;
-    bar = next;
+    lay(next);
     // What you just crafted stays in your hand when it gets a place in the bar.
     if (item !== null && item === made) { made = null; if (hand === FRESH) hand = slot; }
     if (hand !== null && inSlot(hand) !== held) take(null);
-    app.ask('bag', { item, slot, swap });
+    app.ask('bag', { item, slot, ...way });
     // What had this slot is only in the bag now, so show where.
-    if (there && !bar.includes(there) && there !== made) { if (open) goesHome(there, from); else { draw(); if (from && count(there)) fly(there, from, satchel); } }
+    if (there && (slot === FRESH ? !bar.includes(there) : slotsWith(bar, there).length < had) && there !== made) { if (open) goesHome(there, from); else { draw(); if (from && count(there)) fly(there, from, satchel); } }
   }
   /** What you are about to take off. The rules may say no, such as in a fight, so it only flies into the bag once it is off. */
   let leaving: { item: ItemId; from: DOMRect | undefined; until: number } | null = null;
@@ -408,13 +423,17 @@ export const bag: StartScreen = app => {
     app.ask('gear', { wear: item });
   }
   /** Drops one of an item in front of you at once, and asks how many of a stack. */
-  function dropFrom(item: ItemId) {
-    const all = count(item);
+  function dropFrom(item: ItemId, stack?: Stack) {
+    const all = stack?.count ?? count(item);
     picked = null; note = '';
-    if (!canPutDown(item)) note = keeps(item); else if (all > 1) parting = { item, some: 1 }; else if (all) letGo(item, 1);
+    if (!canPutDown(item)) note = keeps(item); else if (all > 1) parting = { item, some: 1, stack }; else if (all) letGo(item, 1, stack);
     draw(); drawSplit();
   }
-  function letGo(item: ItemId, some: number) { falling = { item, had: count(item) }; app.ask('bag', { drop: item, count: some }); }
+  function letGo(item: ItemId, some: number, stack?: Stack) {
+    falling = { item, had: count(item) };
+    if (stack && stack.slot !== null && some >= stack.count) lay(without(game.bag, slotted, stack.slot));
+    app.ask('bag', { drop: item, count: some, from: stack?.slot ?? null });
+  }
   /** Takes a slot in hand, or puts it away if it was in hand already. */
   function take(slot: number | null) {
     const item = inSlot(slot), was = hand;
@@ -425,8 +444,8 @@ export const bag: StartScreen = app => {
     app.aim(hand !== null && item && itemInfo(item).use ? item : null); // This also draws.
     peek();
   }
-  /** What you crafted more of and have in the bar anyway gives up the slot for new things once you put it away. */
-  function clears() { if (hand !== FRESH && made && bar.includes(made)) { made = null; app.ask('bag', { item: null, slot: FRESH }); } }
+  /** A tool, and what you crafted more of and have in the bar anyway, gives up the slot for new things once you put it away. */
+  function clears() { if (hand !== FRESH && made && (bar.includes(made) || toolOf(made))) { made = null; app.ask('bag', { item: null, slot: FRESH }); } }
   function choose(id: RecipeId) {
     const on = !chosen.includes(id);
     if (on && chosen.length >= MOST_CHOSEN) { note = `You can select ${MOST_CHOSEN} recipes at most. Clear one first.`; draw(); return; }
@@ -445,7 +464,7 @@ export const bag: StartScreen = app => {
   });
   satchel.addEventListener('click', () => { leaveBench(); show(!open); });
   // Everything you can wear is among the weapons.
-  worn.addEventListener('click', e => { if (open) pressed(e); else if ((e.target as Element).closest('[data-wear]')) { leaveBench(); page = 'items'; group = 'weapons'; show(true); } });
+  worn.addEventListener('click', e => { const on = e.target as Element, tool = on.closest('[data-tool]'); if (open && !tool) pressed(e); else if (tool || on.closest('[data-wear]')) { leaveBench(); page = 'items'; group = tool ? 'tools' : 'weapons'; picked = null; if (open) draw(); else show(true); } });
   behind.addEventListener('click', () => { if (swallow) swallow = false; else if (picked) { picked = null; draw(); } else show(false); });
   main.addEventListener('input', e => { search = (e.target as HTMLInputElement).value; draw(); });
   /** Gives the patchwork its own window, or puts it back. */
@@ -477,9 +496,9 @@ export const bag: StartScreen = app => {
     if (data.pull !== undefined) { page = 'items'; sideBySide(); setApart(true); return; }
     if (data.dock !== undefined) { setApart(false); return; }
     if (data.away !== undefined) { apart = false; kept.write('board-apart', false); draw(); return; }
-    if (isItemId(data.find)) { const item = data.find; search = ''; note = ''; home = { item, until: 0 }; draw(); main.querySelector(`.pocket[data-item="${item}"]`)?.scrollIntoView({ block: 'nearest' }); setTimeout(() => { if (home?.until === 0) { home = null; draw(); } }, LIT_MS); return; }
+    if (isItemId(data.find)) { const item = data.find; search = ''; note = ''; home = { item, until: 0 }; draw(); [...main.querySelectorAll(`.pocket[data-item="${item}"]`)].at(-1)?.scrollIntoView({ block: 'nearest' }); setTimeout(() => { if (home?.until === 0) { home = null; draw(); } }, LIT_MS); return; }
     if (data.sort && Object.hasOwn(SORTS, data.sort)) { sort = data.sort as Sort; kept.write('sort', sort); draw(); return; }
-    if (isItemId(data.drop)) { dropFrom(data.drop); return; }
+    if (isItemId(data.drop)) { dropFrom(data.drop, picked?.item === data.drop ? picked.stack : undefined); return; }
     if (data.outfit !== undefined) { const next = game.outfits.find(id => id === data.outfit) ?? null; if (next !== seen) seenFor = 0; seen = next; }
     else if (data.puton !== undefined) { app.ask('outfits', { wear: seen }); seenFor = 0; }
     else if (data.page) { if (data.page === 'outfits') { seen = clad(); seenFor = 0; } page = data.page === 'recipes' || data.page === 'outfits' || data.page === 'board' ? data.page : 'items'; picked = null; shown = making = null; }
@@ -491,13 +510,13 @@ export const bag: StartScreen = app => {
       if (byHand(game.gear, shown)) { making = making === shown ? null : shown; draw(); main.querySelector('.by-hand')?.scrollIntoView({ block: 'nearest' }); return; }
       if (!touch) { choose(shown); return; }
     }
-    else if (isItemId(data.item)) picked = picked?.item === data.item ? null : { item: data.item, from: null };
+    else if (isItemId(data.item)) { const nth = Number(data.nth) || 0; picked = picked?.item === data.item && picked.nth === nth ? null : { item: data.item, from: null, nth, stack: stacksOf(data.item)[nth] }; }
     else if (data.wear) {
       if (picked) wear(picked.item, data.wear); else if (Object.values(game.worn).some(item => item && slotFor(item) === data.wear)) { const off = game.worn[data.wear as keyof typeof game.worn]; if (off) comesOff(off, data.wear); app.ask('gear', { off: data.wear }); }
       picked = null;
     } else if (data.slot) {
       const slot = Number(data.slot), item = inSlot(slot);
-      if (picked) { move(picked.item, slot, picked.from !== null); picked = null; } else if (item) picked = { item, from: slot };
+      if (picked) { move(picked.item, slot, picked.from !== null, picked.stack); picked = null; } else if (item) picked = { item, from: slot, stack: stackIn(slot) };
     } else { picked = null; if (touch) shown = null; }
     draw();
   }
@@ -507,9 +526,9 @@ export const bag: StartScreen = app => {
     e.preventDefault();
     if (!open || beside.contains(e.target as Node)) return;
     if (touch || drag) return;
-    const { item, slot, wear } = (e.target as Element).closest<HTMLElement>('[data-item], [data-slot], [data-wear]')?.dataset ?? {};
+    const { item, slot, wear, nth } = (e.target as Element).closest<HTMLElement>('[data-item], [data-slot], [data-wear]')?.dataset ?? {};
     const what = slot ? inSlot(Number(slot)) : wear ? game.worn[wear as keyof typeof game.worn] : item;
-    if (isItemId(what) && count(what)) dropFrom(what);
+    if (isItemId(what) && count(what)) dropFrom(what, slot ? stackIn(Number(slot)) : wear ? undefined : stacksOf(what)[Number(nth) || 0]);
   };
   for (const where of [pack, hotbar, worn]) where.addEventListener('contextmenu', second);
   const part = (some: number) => { if (parting) { parting.some = some; drawSplit(); } }, whole = () => { parting = null; drawSplit(); pack.querySelector<HTMLElement>('.shut')?.focus({ preventScroll: true }); };
@@ -519,7 +538,7 @@ export const bag: StartScreen = app => {
     const on = e.target as Element;
     if (on === split || on.closest('.shut')) whole(); else if (parting && on.closest('.less')) part(parting.some - 1); else if (parting && on.closest('.more')) part(parting.some + 1);
   });
-  split.addEventListener('submit', e => { e.preventDefault(); if (parting) letGo(parting.item, parting.some); whole(); });
+  split.addEventListener('submit', e => { e.preventDefault(); if (parting) letGo(parting.item, parting.some, parting.stack); whole(); });
   const over = (e: Event) => {
     if (page !== 'recipes' || (touch && e.type === 'pointerover')) return;
     const id = (e.target as Element).closest<HTMLElement>('[data-recipe]')?.dataset.recipe, now = isRecipeId(id) ? id : null;
@@ -535,7 +554,7 @@ export const bag: StartScreen = app => {
     const place = (e.target as Element).closest<HTMLElement>('[data-item], [data-slot]'), data = place?.dataset;
     if (!data || e.button !== 0 || drag) return;
     const from = data.slot ? Number(data.slot) : null, item = from === null ? data.item : inSlot(from);
-    if (isItemId(item)) drag = { item, from, id: e.pointerId, x: e.clientX, y: e.clientY, wide: place?.querySelector(':scope > :is(img, .no-picture)')?.getBoundingClientRect().width ?? 48, moving: false };
+    if (isItemId(item)) drag = { item, from, stack: from === null ? stacksOf(item)[Number(data.nth) || 0] : stackIn(from), id: e.pointerId, x: e.clientX, y: e.clientY, wide: place?.querySelector(':scope > :is(img, .no-picture)')?.getBoundingClientRect().width ?? 48, moving: false };
   };
   pack.addEventListener('pointerdown', press); hotbar.addEventListener('pointerdown', press);
   const slotAt = (e: PointerEvent) => document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(open ? '#hud :is([data-slot], [data-wear])' : '#hotbar [data-slot]') ?? null;
@@ -551,7 +570,7 @@ export const bag: StartScreen = app => {
       if (drag.from === null && showsBoard && apart && windowed() && isPatch(drag.item) && boardPage()?.lift(drag.item, e)) { drag = null; swallow = true; return; }
       picked = null; note = ''; draw();
       drag.moving = true;
-      const some = open && !windowed() ? 0 : count(drag.item);
+      const some = open && !windowed() ? 0 : drag.stack?.count ?? 0;
       ghost.innerHTML = `${picture(drag.item)}${some > 1 ? `<b class="count">${some}</b>` : ''}${some ? '<em>Drop</em>' : ''}`; ghost.hidden = false;
       ghost.style.setProperty('--wide', `${drag.wide}px`);
       document.body.classList.add('dragging');
@@ -562,22 +581,24 @@ export const bag: StartScreen = app => {
   });
   function drop() { drag = null; ghost.hidden = true; document.body.classList.remove('dragging'); light(null); }
   const keeps = (item: ItemId) => `Everyone has their own ${ITEMS[item].name}, so you keep yours.`;
-  /** Puts all of an item on the ground, for whoever takes it. One that you ran out of only leaves the bar. */
-  function putDown(item: ItemId, from: number, e: PointerEvent) {
+  /** Puts a whole stack on the ground, for whoever takes it. One that you ran out of only leaves the bar. */
+  function putDown(item: ItemId, from: number, e: PointerEvent, stack?: Stack) {
     if (!count(item)) { move(null, from); return; }
     if (!canPutDown(item)) { app.say(keeps(item)); return; }
     const { x, z } = app.ground(e.clientX, e.clientY);
-    app.ask('bag', { drop: item, x, z });
+    // Its slot is free at once, and the other stacks stay where they are.
+    if (stack && from !== FRESH) lay(without(game.bag, slotted, from));
+    app.ask('bag', { drop: item, x, z, from, ...(stack && { count: stack.count }) });
   }
   addEventListener('pointerup', e => {
     if (drag?.id !== e.pointerId) return;
-    const { item, from, moving } = drag, slot = slotAt(e), falls = outside(e);
+    const { item, from, moving, stack } = drag, slot = slotAt(e), falls = outside(e);
     drop();
     if (!moving) return;
     swallow = true; // The click that follows a drag means nothing.
     setTimeout(() => { swallow = false; });
     const inBag = from !== null && document.elementFromPoint(e.clientX, e.clientY)?.closest('#satchel');
-    if (inBag) move(null, from); else if (slot?.dataset.wear) wear(item, slot.dataset.wear); else if (slot) move(item, Number(slot.dataset.slot), from !== null); else if (falls && open) dropFrom(item); else if (falls && from !== null) putDown(item, from, e); else if (from !== null && open) move(null, from);
+    if (inBag) move(null, from); else if (slot?.dataset.wear) wear(item, slot.dataset.wear); else if (slot) move(item, Number(slot.dataset.slot), from !== null, stack); else if (falls && open) dropFrom(item, stack); else if (falls && from !== null) putDown(item, from, e, stack); else if (from !== null && open) move(null, from);
     draw();
   });
   addEventListener('pointercancel', e => { if (drag?.id === e.pointerId) { drop(); draw(); } });
@@ -600,11 +621,16 @@ export const bag: StartScreen = app => {
 
   return {
     still: () => open,
-    welcome() { bar = EMPTY_BAR; made = null; before = null; arrived.clear(); unseen.clear(); arrivals = 0; settled = performance.now() + SETTLES_MS; chosen = []; placed = null; hand = told = null; handed = false; old = null; known = new Set(game.recipes); cards = []; drop(); card.hide(); gifts = []; gift.hide(); landed = null; app.hold(null); show(false); },
+    welcome() { lay(NO_SLOTS); made = null; before = null; arrived.clear(); unseen.clear(); arrivals = 0; settled = performance.now() + SETTLES_MS; chosen = []; placed = null; hand = null; told = ''; handed = false; old = null; known = new Set(game.recipes); cards = []; drop(); card.hide(); gifts = []; gift.hide(); landed = null; app.hold(null); show(false); },
     changed() {
       for (const id of game.recipes) if (!known.has(id)) { known.add(id); bringUp(id, CARD_AFTER_MS); }
       for (const [id, n] of listItems(game.bag)) if (n > (before?.[id] ?? 0)) { arrived.set(id, ++arrivals); if (before && !before[id] && performance.now() > settled) unseen.add(id); }
+      const held = inSlot(hand);
+      // The rules do the same, so that the numbers are right at once.
+      lay(usedUp(game.bag, slotted, before ?? {}, hand));
       before = game.bag;
+      // The stack in hand is used up, so go on with the next one.
+      if (held && hand !== FRESH && inSlot(hand) !== held && bar.includes(held)) hand = bar.indexOf(held);
       const item = inSlot(hand);
       // Used up, or put away with Escape.
       if (!item || !count(item) || (itemInfo(item).use && app.aimed !== item)) { const was = hand; hand = null; handed = false; if (was === FRESH) clears(); }
@@ -629,7 +655,8 @@ export const bag: StartScreen = app => {
       if (isItemId(crafted)) { if (crafted === made && count(crafted)) { hand = null; take(FRESH); handed = true; } return; }
       if (!('bar' in (news as object))) return;
       const packed = news as Packed, last = made, from = slotBox(FRESH);
-      ({ bar, chosen, placed } = packed); made = packed.fresh;
+      ({ chosen, placed } = packed); lay({ bar: packed.bar, part: packed.part }); made = packed.fresh;
+      if (hand !== null && !inSlot(hand)) take(null);
       old = new Set(packed.old);
       cards = cards.filter(id => !old!.has(id));
       draw();
@@ -662,7 +689,7 @@ export const bag: StartScreen = app => {
       if (digit === undefined) return false;
       const slot = digit === '0' ? FRESH : Number(digit) - 1;
       if (slot === FRESH && !made) return false;
-      if (!open) take(slot); else if (picked) { move(picked.item, slot, picked.from !== null); picked = null; draw(); }
+      if (!open) take(slot); else if (picked) { move(picked.item, slot, picked.from !== null, picked.stack); picked = null; draw(); }
       return true;
     },
   };

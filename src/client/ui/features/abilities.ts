@@ -5,9 +5,7 @@ import type { AbilityNews, PressSlot } from '../../../rules/features/abilities';
 import { heldIn, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
 import { FIREBALL } from '../../../rules/features/fireball';
 import { WEAPONS } from '../../../rules/features/combat';
-import { QUIVER } from '../../../rules/features/bow';
 import { chargeOf, jumpsOf, STORM } from '../../../rules/features/storm-staff';
-import { bowOf } from '../../bow';
 import { dashOf } from '../../dash';
 import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
@@ -41,8 +39,7 @@ export const abilities: StartScreen = app => {
   const press = (slot: PressSlot, to: { x: number; z: number } | null, since?: number) => {
     const item = heldIn(game.worn, slot);
     if (item === 'acorn_shield') { if (fight.isDown) return false; fight.pressShield(performance.now()); }
-    // A light goes where the mouse points, and not to an enemy near it.
-    const { position: me } = game, charged = chargeOf(performance.now() - (since ?? Infinity)), foe = item === 'glow_lantern' ? null : item === 'storm_staff' && to ? fight.meantBy(to, HELP, STORM.reach, 0.2 + 0.3 * charged) : to ? fight.nearest(to.x, to.z, HELP) : fight.nearest(me.x, me.z, REACH), at = foe ?? to;
+    const { position: me } = game, charged = chargeOf(performance.now() - (since ?? Infinity)), foe = item === 'storm_staff' && to ? fight.meantBy(to, HELP, STORM.reach, 0.2 + 0.3 * charged) : to ? fight.nearest(to.x, to.z, HELP) : fight.nearest(me.x, me.z, REACH), at = foe ?? to;
     const dir = at && Math.hypot(at.x - me.x, at.z - me.z) > 0.2 ? Math.atan2(at.x - me.x, at.z - me.z) : fight.looks.get(game.you) ?? me.facing;
     if (slot === 'offhand' && takesBoth(item)) { const now = performance.now(); if (waitOf(item, now).left > 0 || !fight.special(now, dir)) return false; }
     // Only healing looks at whom somebody points at.
@@ -65,7 +62,7 @@ export const abilities: StartScreen = app => {
   const waitOf = (item: ItemId | null, now: number) => { const wait = item && waits.get(item); return wait ? { left: Math.max(0, wait.until - now), every: wait.every } : { left: 0, every: 0 }; };
   /** Which pointer is on one of the round buttons. */
   let finger = -1;
-  /** The Storm Staff goes off when the button is let go. Everything else but the shield is used again and again while it is held.
+  /** The Silver Storm Staff goes off when the button is let go. Everything else but the shield is used again and again while it is held.
    * down: which button holds it now. at: since when. fresh: it was pressed just now, and doesn't wait for a swing to end. asked: when it was last used. off: until when it still tries to go off, for whoever lets go in the middle of a dash. */
   const holding = { down: null as string | null, at: 0, fresh: false, asked: 0, off: 0 };
   const staff = () => heldIn(game.worn, 'offhand') === 'storm_staff';
@@ -125,10 +122,8 @@ export const abilities: StartScreen = app => {
       const { offhand, pendant } = game.worn, shield = offhand === 'acorn_shield', up = shield && fight.isUp(game.you), { boots } = dash, swing = fight.swingLeft(now);
       slots.offhand.button.classList.toggle('up', up);
       signs.show('weapon', swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
-      // One dot for two arrows, or they wouldn't fit.
-      const lying = offhand === 'spool_quiver' ? bowOf(game).arrows.filter(a => a.by === game.you && a.down && !a.called).length : 0;
       const { shieldAgain } = fight;
-      signs.show('offhand', { ...(shield && shieldAgain ? { left: Math.max(0, shieldAgain.until - now), every: shieldAgain.every } : waitOf(heldIn(game.worn, 'offhand'), now)), on: up, ...(offhand === 'spool_quiver' && { charges: [Math.ceil(lying / 2), QUIVER.most / 2] as const }), ...(charged !== undefined && { on: true, charges: [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }), taunts: shield && now >= fight.tauntAt });
+      signs.show('offhand', { ...(shield && shieldAgain ? { left: Math.max(0, shieldAgain.until - now), every: shieldAgain.every } : waitOf(heldIn(game.worn, 'offhand'), now)), on: up, ...(charged !== undefined && { on: true, charges: [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }), taunts: shield && now >= fight.tauntAt });
       signs.show('boots', boots ? { left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.floor(Math.min(boots.charges, dash.charge) + 1e-6), boots.charges] } : { left: 0, every: 0 });
       signs.show('pendant', pendant === 'fire_pendant' ? { left: (1 - fire.charge(now)) * FIREBALL.every, every: FIREBALL.every } : waitOf(pendant, now));
     },

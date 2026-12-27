@@ -302,7 +302,7 @@ ${HIGH_GLSL}${SLOPE}
 
   const around = () => ({ ...u, uHole: { value: new THREE.Vector4() } });
   const trees = (extra?: THREE.ShaderMaterialParameters) => make(/* glsl */`
-      in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; uniform vec4 uHole; out vec2 vUv; out vec3 vColor; out float vOpen, vHole; out vec3 vWay; out float vHigh, vCalm, vUnder; flat out float vInk, vTree, vDusk; out vec4 vLight;
+      in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; uniform vec4 uHole; out vec2 vUv; out vec3 vColor; out float vOpen, vHole; out vec3 vWay; out float vHigh, vCalm, vUnder; flat out float vPart, vInk, vTree, vDusk; out vec4 vLight;
       void main() {
         vec3 at = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; float size = length(instanceMatrix[0].xyz), leaf = 1. - step(.5, aAt.w); bool crown = abs(aAt.w - .5) < 1.; vOpen = 0.; vHole = 1.;
 #ifdef HOLE
@@ -319,7 +319,7 @@ ${HIGH_GLSL}${SLOPE}
           // Someone struck it: its leaves rustle, each clump by itself.
           + leaf*instanceMatrix[0].w*(uRight*sin(uTime*31. + at.x*7. + at.y*9.) + uUp*.6*sin(uTime*37. + at.z*8. + at.y*5.));
         vInk = aAt.w > 3.2 ? 2. : step(2.5, aAt.w); if (vInk > .5) w = at + normalize(mat3(instanceMatrix)*position)*uLine*(vInk > 1.5 ? .55 : 1.); else if (aAt.w > 1.5) w = at;
-        vTree = hash(floor(instanceMatrix[3].xz*8.)); vDusk = 0.; vUnder = 0.; if (abs(aAt.w - 2.2) < .1 || abs(aAt.w - 3.1) < .05) { vDusk = aColor.g; vUnder = aColor.b; } vWay = vec3(0.); vHigh = aAt.y; vCalm = 0.;
+        vTree = hash(floor(instanceMatrix[3].xz*8.)); vDusk = 0.; vUnder = 0.; if (abs(aAt.w - 2.2) < .1 || abs(aAt.w - 3.1) < .05) { vDusk = aColor.g; vUnder = aColor.b; } vWay = vec3(0.); vHigh = aAt.y; vCalm = 0.; vPart = instanceMatrix[1].w; // where the trunk is cut through: above 0 for what lies on top of that, below 0 for the stump
         // Bark, and the line around it, which has the color of the bark beside it and ends where the soil begins.
         if (abs(aAt.w - 2.2) < .1) { vWay = normalize(mat3(instanceMatrix)*position); vInk = -1.; vCalm = aColor.r; }
         if (abs(aAt.w - 3.1) < .05) { vWay = normalize(mat3(instanceMatrix)*position); vInk = 1.3; vCalm = aColor.r; w = at + vWay*uLine*.85*smoothstep(.08, .3, aAt.y); }
@@ -329,7 +329,7 @@ ${HIGH_GLSL}${SLOPE}
         if (!crown || (leaf > .5 && vHole >= 0.)) gl_Position = vec4(2., 2., 2., 1.);
 #endif
       }`, /* glsl */`
-      in vec4 vLight; in vec2 vUv; in vec3 vColor; in float vOpen, vHole; in vec3 vWay; in float vHigh, vCalm, vUnder; flat in float vInk, vTree, vDusk; uniform vec3 uTreeLine, uGround[9]; uniform vec3 uInk; uniform sampler2D uRocks;
+      in vec4 vLight; in vec2 vUv; in vec3 vColor; in float vOpen, vHole; in vec3 vWay; in float vHigh, vCalm, vUnder; flat in float vPart, vInk, vTree, vDusk; uniform vec3 uTreeLine, uGround[9]; uniform vec3 uInk; uniform sampler2D uRocks;
       ${BARK}
       ${LINE_GLSL}
       /** 1 for the Hollow's leaves, which are shaded softly. */
@@ -340,6 +340,7 @@ ${HIGH_GLSL}${SLOPE}
 #elif defined(BEHIND)
         if (vHole < 0.) discard;
 #endif
+        if (vPart > 0. ? vHigh < vPart : vPart < 0. && vHigh > -vPart) discard;
         if (vOpen > .6) discard; dusky = vDusk; vec3 under = mix(vec3(1.), vec3(.5, .5, .72), vUnder*vDusk);
         if (vInk > .5) { if (gl_FrontFacing) discard; if (vInk > 1.2 && vInk < 1.4) { o = shown(inMist(inLight(bark(normalize(vWay), vUv, vHigh, vTree, 1.)*under*vColor*mix(.7, 1., smoothstep(.15, .6, vCalm)), vLight.rgb), vLight.a)); return; }
           o = shown(vInk > 1.5 ? inMist(inLight(vColor, vLight.rgb), vLight.a) : lineOf(uInk, vColor)*uTint); return; }

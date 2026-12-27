@@ -111,14 +111,8 @@ export class FightSounds {
           case 'twin': [0, 0.022].forEach(d => { tone(t + d, 0.1, 440 * p, 150 * p, 0.45, 'triangle'); hiss(t + d, 0.11, 4600 * p, 1200, 0.36, 0.002); }); hiss(t, 0.03, 6500, 3200, 0.7, 0.001); break;
           // One long bright arrow, with the ring of its metal.
           case 'ray': tone(t, 0.3, 230 * p, 60, 1, 'triangle'); hiss(t, 0.04, 6800, 2600, 1, 0.001); hiss(t, 0.34, 5200 * p, 700, 0.6, 0.003); [880, 1320, 1760].forEach((f, i) => tone(t + i * 0.02, 0.5, f, f * 0.997, 0.1, 'triangle')); break;
-          case 'volley': tone(t, 0.5, 120, 34, 1.2); tone(t, 0.34, 260 * p, 90, 0.8, 'triangle'); hiss(t, 0.45, 5200, 420, 0.95, 0.004); [523, 784, 1047].forEach((f, i) => tone(t + i * 0.025, 0.4, f, f * 1.01, 0.12, 'triangle')); break;
           case 'pierce': if (h.n < 5) { tone(t, 0.09, 420 * p * step(h.n), 170, 0.6, 'triangle'); hiss(t, 0.05, 5200, 1800, 0.6, 0.002); } break;
-          case 'stitch': tone(t, 0.26, 150, 44, 1); hiss(t, 0.1, 5600, 900, 0.8, 0.002); tone(t, 0.3, 988, 990, 0.18, 'triangle'); tone(t + 0.05, 0.3, 1319, 1320, 0.14, 'triangle'); break;
           case 'stick': tone(t, 0.07, 250 * p, 110, 0.28, 'triangle'); hiss(t, 0.04, 1500, 500, 0.16, 0.002); break;
-          // The thread goes tight, and then everything comes at once.
-          case 'call': tone(t, 0.14, 440 * p, 1250 * p, 0.2, 'triangle'); hiss(t + 0.1, 0.38, 700, 4600, 0.6, 0.24); break;
-          case 'catch': tone(t, 0.14, 523 * step(h.n), 527 * step(h.n), 0.24, 'triangle'); hiss(t, 0.03, 4200, 2400, 0.24, 0.002); break;
-          case 'nocked': tone(t, 0.32, 1047, 1050, 0.16, 'triangle'); tone(t + 0.06, 0.4, 1568, 1572, 0.13, 'triangle'); break;
         }
         break;
       }

@@ -253,7 +253,7 @@ const CUTS: readonly Cut[] = [
   { body: [[-0.6, -0.42, -1.6, -0.9, 0, 0, 1, 0.35], [0.3, 0.46, 3.6, 1, 0, 0, 0.3, -0.9], [-0.6, 0.16, 2, 0.4, 0, 0, 0.6, -0.2]],
     blade: [smashing(0), smashing(1), { yaw: -1.7, elev: -0.1, wrist: 0, roll: 0, far: 1.1 }], arc: t => smashing(t), from: 342, for: 58, stays: 190, rest: 790, holds: 60 },
 ];
-/** The Greatsword's third: everything around is mown down, in one turn of the whole body. */
+/** The Thistle Greatsword's third: everything around is mown down, in one turn of the whole body. */
 const SWEEP: Cut = {
   body: [[-0.9, 0.05, 2.2, -0.6, 0, 0, 0.7, 0.2], [0.4, 0.2, 2.6, 0.9, 0, 0, 0.3, -0.6], [0.6, 0.18, 2.2, 0.9, 0, 0, 0.3, -0.6]],
   blade: [{ yaw: -2.2, elev: 0.1, wrist: 0, roll: 0, far: 1.1 }, { yaw: -0.5, elev: -0.12, wrist: 0, roll: 0, far: 1.3 }, { yaw: 0.4, elev: -0.12, wrist: 0, roll: 0, far: 1.15 }],
@@ -274,7 +274,7 @@ const REAP: readonly Cut[] = [
   { ...REAPED, from: 215, for: 150, rest: 385, holds: 40, glows: true, oomph: 1.15 },
   { ...REAPED, body: [REAPED.body[2], REAPED.body[1], REAPED.body[2]], blade: [REAPED.blade[2], REAPED.blade[2], { ...REAPED.blade[2], yaw: -1.3 }], from: 14, for: 162, rest: 500, holds: 80, oomph: 1.4 },
 ];
-/** The Greatsword goes the same ways, later and longer. Both hands stay in front of the chest, and only the blade goes far around. The fourth is its special. */
+/** The Thistle Greatsword goes the same ways, later and longer. Both hands stay in front of the chest, and only the blade goes far around. The fourth is its special. */
 const two = (yaw: number, elev: number, hands: readonly [number, number], far = 1, roll = 0): Blade => ({ yaw, elev, wrist: 0, roll, far, hands: { yaw: hands[0], elev: hands[1] } });
 const heaving = (t: number): Blade => ({ ...smashing(t), far: mix(1.1, 1.2, t), hands: { yaw: mix(0.35, 0.5, t), elev: mix(1.25, -0.45, t) } });
 const GREAT: readonly Cut[] = [
@@ -302,9 +302,9 @@ const FLIP = 3.4;
 const poke = (twist: readonly [number, number], lean: readonly [number, number], drop: number, far: number, elev = 0): Pick<Cut, 'thrust' | 'body' | 'blade'> => ({ thrust: true,
   body: [[twist[0], lean[0], drop, 1, 0, 0, 0.4, -0.4], [twist[1], lean[1], drop + 0.4, 1.3, 0, 0, 0.3, -0.8], [mix(twist[1], twist[0], 0.35), lean[1], drop + 0.3, 1.25, 0, 0, 0.35, -0.65]],
   blade: [pointed(0, elev, [-0.9, -0.42], 1), pointed(0, -0.03 + elev, [0, -0.08], far), pointed(0, elev, [-0.75, -0.38], 1.05)] });
-/** The Storm Staff twirls over the head, a little lower in front. Both hands are at its middle, see `holdOn` in people.ts. */
+/** The Silver Storm Staff twirls over the head, a little lower in front. Both hands are at its middle, see `holdOn` in people.ts. */
 const twirled = (yaw: number): Blade => two(yaw, -0.14 * Math.cos(yaw), [0.45, 1.2], 2.3);
-/** While the Storm Staff is charged, its crystal is behind them and gathers lightning, and its back end points where the bolt will go. It trembles more and more. */
+/** While the Silver Storm Staff is charged, its crystal is behind them and gathers lightning, and its back end points where the bolt will go. It trembles more and more. */
 const CHARGE: Stance = [-0.7, 0.1, 3, 0.9, 0, 0, 0, 0], CHARGE_BLADE = two(-Math.PI, 0.16, [-1.15, -0.5], 1.05);
 /** What the body does when the Silver Hammer is hauled from one side to the other. way: 1 from their right to their left, and -1 back. */
 const hauled = (way: number): NonNullable<Cut['acts']> => ([
@@ -368,7 +368,7 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   ],
 };
 const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => OWN[weapon] ?? WAYS[kinOf(weapon)];
-/** The same blade, with as few whole turns as it can have on its way to another. The Storm Staff goes around and around. */
+/** The same blade, with as few whole turns as it can have on its way to another. The Silver Storm Staff goes around and around. */
 const unwound = (blade: Blade, to: Blade, onward = false): Blade => {
   const all = Math.PI * 2, whole = (of: number, near: number) => of - Math.round((of - near) / all) * all, yaw = whole(blade.yaw, to.yaw);
   // It only turns on the same way, and never back, but for a little.
@@ -492,7 +492,7 @@ class Slash {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly at = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * BANDS.length * 3), 3);
   private readonly spot = new THREE.Vector3(); private readonly inner = new THREE.Vector3();
-  /** Of anything else, of dawnsilver, of the Storm Staff, and of the life in the Silver Staff. */
+  /** Of anything else, of dawnsilver, of the Silver Storm Staff, and of the life in the Silver Staff. */
   private readonly colors = [[0xffffff, 0xfdf3e4, COLORS.plums[3]], [0xffffff, DAWN.light, 0x8fb0de], [0xffffff, 0xbfe8ff, 0x5fb2f2], [0xffffff, LIFE.light, LIFE.body]].map(own => {
     const paints = own.map(c => new THREE.Color(c)), all: number[] = [];
     for (let i = 0; i <= STEPS; i++) { const strong = smooth(clamp(i / STEPS * 1.5)); for (const [, color, alpha] of BANDS) { const { r, g, b } = paints[color]!; all.push(r, g, b, alpha * strong); } }
@@ -673,14 +673,14 @@ class CombatScene implements Scene {
         held.was = ms;
         if (swing.weapon !== 'fists') {
           person.drawn = Math.min(1, person.drawn + seconds / 0.075);
-          const { stance, blade, spin: turned = 0, hop: jumped = 0 }: { stance: Stance; blade: Blade; spin?: number; hop?: number } = swing.weapon === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade), spin: 0 } : kinOf(swing.weapon) === 'willow_bow' ? { ...drawing(swing.weapon, swing.move, ms, swing.many ?? 0, held.from, held.fromBlade), spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade, held.came);
+          const { stance, blade, spin: turned = 0, hop: jumped = 0 }: { stance: Stance; blade: Blade; spin?: number; hop?: number } = swing.weapon === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade), spin: 0 } : kinOf(swing.weapon) === 'willow_bow' ? { ...drawing(swing.weapon, swing.move, ms, held.from, held.fromBlade), spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade, held.came);
           held.stance = stance; held.blade = swing.weapon === 'bellringer' ? grounded(stance, blade, swing.move === 2 && ms >= CAST ? 0.2 : swing.move ? 0.33 : 0.2 + 0.13 * smooth(clamp(ms / 200)), jumped) : blade; spin = turned; hop = jumped;
           // The head of the hammer scrapes over the ground.
           if (swing.weapon === 'bellringer' && held.blade !== blade && Math.floor(ms / 75) !== Math.floor(before / 75)) { const way = swing.dir + blade.yaw; this.bits.throw('dust', 1, shown.x + Math.sin(way) * 1.1, shown.z + Math.cos(way) * 1.1, way, 1, 1, DUST); }
-          if (!held.thrown && ms >= (kinOf(swing.weapon) === 'willow_bow' ? looseAt(swing.weapon, swing.move, swing.many ?? 0) : contact)) {
+          if (!held.thrown && ms >= (kinOf(swing.weapon) === 'willow_bow' ? looseAt(swing.weapon, swing.move) : contact)) {
             held.thrown = true; this.land(person.id, shown, swing, now);
             // The kick and the sound come right with the string, and don't wait for the server's word of the arrows.
-            if (kinOf(swing.weapon) === 'willow_bow') fight.note({ t: 'bow', does: swing.many ? 'volley' : swing.weapon === 'ramhorn_bow' ? (['quick', 'twin', 'ray'] as const)[swing.move]! : swing.move === 2 ? 'fan' : 'quick', by: person.id, x: shown.x, z: shown.z, dir: swing.dir, n: swing.many || 1 });
+            if (kinOf(swing.weapon) === 'willow_bow') fight.note({ t: 'bow', does: swing.weapon === 'ramhorn_bow' ? (['quick', 'twin', 'ray'] as const)[swing.move]! : swing.move === 2 ? 'fan' : 'quick', by: person.id, x: shown.x, z: shown.z, dir: swing.dir, n: 1 });
           }
         } else held.stance = punching(swing.move, ms, held.from);
         if (swing.weapon === 'fists' && !held.thrown && ms >= contact * 0.6) { held.thrown = true; held.streak.show(shown.x + Math.sin(swing.dir) * 0.1, shown.z + Math.cos(swing.dir) * 0.1, swing.dir, swing.move, now); }
@@ -821,19 +821,16 @@ class CombatScene implements Scene {
       case 'wave': bits.throw('petal', 7 + 13 * h.n, h.x + Math.sin(h.dir) * 0.8, h.z + Math.cos(h.dir) * 0.8, h.dir, 0.55 + 0.35 * h.n, 6 + 2 * h.n, LEAVES, 0.5); if (h.n) { this.stir.ring(h.x, h.z, 2.6, 0.9, now); bits.throw('dust', 7, h.x, h.z, h.dir + Math.PI, 0.9, 2.4, DUST); } if (h.by === this.game.you) this.jolt(h.dir, 0.08 + 0.12 * h.n, now); break;
       case 'bow': {
         const mine = h.by === this.game.you, back = h.dir + Math.PI;
-        if (h.does === 'pierce' || h.does === 'stitch') {
-          if (h.n < 4) this.star(h.x - Math.sin(h.dir) * 0.2, 0.62, h.z - Math.cos(h.dir) * 0.2, h.does === 'stitch' ? 0.85 : 0.5, now);
+        if (h.does === 'pierce') {
+          if (h.n < 4) this.star(h.x - Math.sin(h.dir) * 0.2, 0.62, h.z - Math.cos(h.dir) * 0.2, 0.5, now);
           bits.throw('dust', 2, h.x, h.z, h.dir, 0.35, 5, [CREAM]);
-          if (mine) { this.jolt(h.dir, h.does === 'stitch' ? 0.24 : 0.09 + Math.min(0.1, h.n * 0.03), now); this.fight.halt(h.does === 'stitch' ? 85 : h.n === 1 ? 32 : 0); }
+          if (mine) { this.jolt(h.dir, 0.09 + Math.min(0.1, h.n * 0.03), now); this.fight.halt(h.n === 1 ? 32 : 0); }
         } else if (h.does === 'stick') { bits.throw('dust', 3, h.x, h.z, back, 0.7, 1.8, DUST); bits.throw('petal', 1, h.x, h.z, back, 0.7, 2, FRESH); this.stir.arrow(h.by, h, h.dir, now); }
-        else if (h.does === 'fan' || h.does === 'ray' || h.does === 'volley') {
-          const hard = h.does === 'volley';
-          bits.throw('dust', hard ? 16 : 7, h.x, h.z, hard ? 0 : back, hard ? Math.PI : 0.8, hard ? 3.4 : 2.2, DUST);
-          if (hard) this.stir.ring(h.x, h.z, 3, 1.3, now); else this.stir.loosed(h, h.dir, 1.6);
-          if (mine) this.jolt(back, hard ? 0.3 : h.does === 'ray' ? 0.22 : 0.15, now);
+        else if (h.does === 'fan' || h.does === 'ray') {
+          bits.throw('dust', 7, h.x, h.z, back, 0.8, 2.2, DUST);
+          this.stir.loosed(h, h.dir, 1.6);
+          if (mine) this.jolt(back, h.does === 'ray' ? 0.22 : 0.15, now);
         } else if (h.does === 'quick' || h.does === 'twin') { this.stir.loosed(h, h.dir, 1); if (mine) this.jolt(back, 0.08, now); }
-        else if (h.does === 'catch') { this.star(h.x, 0.75, h.z, 0.3 + Math.min(0.3, h.n * 0.03), now); if (mine) this.jolt(h.n * 2.4, 0.05, now); }
-        else if (h.does === 'nocked') bits.throw('petal', 10, h.x, h.z, 0, Math.PI, 2.6, [0xffdf86, 0xffc93d, CREAM]);
         break;
       }
       case 'cast': case 'taunt': case 'healed': case 'swing': case 'struck': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'toot': case 'plug': case 'dizzy': case 'crag': break;

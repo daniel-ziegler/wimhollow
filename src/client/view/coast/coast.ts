@@ -45,6 +45,11 @@ export class CoastView {
     this.group.add((this.gulls = new Gulls()).mesh, onTheSand(coast, driftwood(coast, size, coast.wood)));
   }
 
+  /** A bit of rock and of sea, see `Scene.first`. */
+  first(): THREE.Object3D[] {
+    const shape = (...parts: [string, number][]) => { const g = new THREE.BufferGeometry(); for (const [name, size] of parts) g.setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(size * 3), size)); return g; };
+    return [new THREE.Mesh(shape(['position', 3], ['normal', 3], ['aLook', 3]), this.paint.cliffs), new THREE.Mesh(shape(['position', 3], ['aSea', 2]), this.paint.sea(new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat), new THREE.Vector3(0, 0, SQUARE)))];
+  }
   /** Whether the ground here is that of the Hollow. */
   private violet(x: number, z: number) { return (this.wild.hollow?.(x, z) ?? 0) > 0.5; }
 

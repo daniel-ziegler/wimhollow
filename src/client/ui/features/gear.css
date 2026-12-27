@@ -30,6 +30,16 @@
 #hud #worn .slot.bare { opacity: .5; }
 @media (max-width: 660px) { #worn { --p: .34px; right: auto; left: 10px; bottom: var(--above); } }
 
+/* The tools: four small slots in a square as tall as that row. Empty ones are only a hint. */
+#worn { display: flex; align-items: stretch; gap: calc(10 * var(--p)); }
+#worn .kit { display: grid; grid-template: 1fr 1fr / 1fr 1fr; place-content: center; gap: calc(7 * var(--p)); padding: calc(9 * var(--p)) calc(12 * var(--p)); border: max(3 * var(--p), 2px) solid var(--ink); border-radius: calc(34 * var(--p)); background: var(--deep); box-shadow: 0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42); }
+#hud#hud #worn .kit .slot { box-sizing: border-box; width: calc(66 * var(--p)); height: calc(66 * var(--p)); border-width: max(2 * var(--p), 1.5px) !important; border-radius: calc(18 * var(--p)); background: var(--t1); box-shadow: none; }
+#worn .kit .slot::after { content: none; }
+#hud#hud #worn .kit .slot > :is(img, .no-picture) { left: 4%; top: 4%; width: 92% !important; height: 92% !important; }
+#hud#hud #worn .kit .slot > svg { left: 18%; top: 18%; width: 64%; color: var(--t3); }
+#hud#hud #worn .kit .slot.bare { background: none; border-color: var(--t0) !important; opacity: .6; }
+#hud#hud #worn .kit i.slot { cursor: default; opacity: .35; }
+
 /* The sign for something you were given to wear. */
 #found { --ink: #1d1830; position: absolute; left: 50%; top: max(4.6rem, calc(env(safe-area-inset-top) + 4.2rem)); translate: -50% 0; display: flex; align-items: center; gap: .7rem; padding: .5rem 1.3rem .5rem .7rem; border: 3px solid var(--ink); border-radius: 1.3rem; background: #fbf3dc; color: var(--ink); box-shadow: 0 .3rem 0 rgb(29 24 48 / .42); white-space: nowrap; pointer-events: none; animation: found .35s cubic-bezier(.3, 1.6, .6, 1); }
 #found[hidden] { display: none; }

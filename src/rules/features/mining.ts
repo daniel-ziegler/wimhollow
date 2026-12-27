@@ -28,6 +28,8 @@ export const wish: { find: Rarity | null } = { find: null };
 const HELPED = 0.12, HEALS = 90_000;
 /** Some more reach for a message that comes late. */
 const SLACK = 0.45;
+/** Saved with a world, as the note `mining:rocks`: which round of the rocks' places it has. */
+const LAID = 2;
 /** Nothing grows back onto people or what they built. */
 const CLEAR = 1.25;
 
@@ -75,12 +77,16 @@ function isClear(adventure: Adventure, rock: Thing) {
 export const mining: Feature = {
   gear: true,
   open(adventure) {
-    if (adventure.recall('mining:rocks')) return;
-    for (const [ore, spots] of Object.entries(rockSpots(adventure.land, closedWithGear(adventure), hides))) spots.forEach(({ x, z }, i) => {
+    const laid = adventure.recall('mining:rocks');
+    if (laid === LAID) return;
+    // Amber moved further out once. A world from before that keeps its other rocks where they are.
+    if (laid) for (const rock of adventure.thingsOf('ore_rock')) if (rock.state.ore === 'amber') adventure.remove(rock);
+    const kept = adventure.thingsOf('ore_rock').map(({ x, z }) => ({ x, z, radius: 6 }));
+    for (const [ore, spots] of Object.entries(rockSpots(adventure.land, [...closedWithGear(adventure), ...kept], hides))) if (!laid || ore === 'amber') spots.forEach(({ x, z }, i) => {
       for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) adventure.clearGround(x + dx, z + dz);
       adventure.add('ore_rock', x, z, { ore, shape: i % 3 });
     });
-    adventure.remember('mining:rocks', 1);
+    adventure.remember('mining:rocks', LAID);
   },
   joined(adventure, player) { tell(adventure, { work: [...stateOf(adventure).rocks].map(([id, r]) => [id, Math.round(r.work * 1000) / 1000]) }, player); },
   left(adventure, player) { stateOf(adventure).people.delete(player.id); },

@@ -142,7 +142,6 @@ export const WIDE_LYING: { readonly [I in ItemId]?: (land: Land, closed: Closed,
   gem_seed: (land, closed, hides) => outside(land, closed, hides, 'gem_seed', grass(land, 221).filter(s => far(s, land.map.spawn) < SEEDS_NEAR || placeOf(land, s) !== 'meadow'), 223),
   golden_acorn: (land, closed, hides) => outside(land, closed, hides, 'golden_acorn', [...underOaks(land), ...grassIn(land, 233, 'giants')], 231, 45),
   reed: (land, closed, hides) => reedsAtPonds(land, closed, hides, outside(land, closed, hides, 'reed', shore(land, 0.35, 1.1, 241), 243)).filter(offTheLanding(land)),
-  amber: (land, closed, hides) => outside(land, closed, hides, 'amber', [...underOaks(land), ...grassIn(land, 253, 'giants', 'region-honey')], 251),
   glowcap: (land, closed, hides) => {
     // Beside the mushroom families of the first part of the Hollow, and on open ground everywhere in it.
     const families = partsOf(land.map.wild).flatMap(({ at, families }) => glowcapSpots(at, (x, z) => land.isFree(x, z, 0.35), families)), covered = vineCovers(land);

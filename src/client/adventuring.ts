@@ -14,6 +14,7 @@ import { Errand, gathers } from './errand';
 import { fightOf } from './fight';
 import type { Game } from './game';
 import type { Target } from './hover/info';
+import { lap } from './laps';
 import { ghostAt } from './placing';
 import { FEATURE_SCREENS } from './ui/features';
 import type { App, Offer, Screen } from './ui/features/screen';
@@ -142,8 +143,9 @@ export class Adventuring implements App {
     this.offer?.sign?.classList.add('now');
     this.mark(elapsed);
     const near: Near = (x, z, radius) => this.view.near(x, z, radius, this.game.me?.shown);
-    for (const [, scene] of this.scenes) scene.frame?.(now, elapsed, near);
-    for (const [, screen] of this.screens) screen.frame?.(now, elapsed);
+    lap('steps');
+    for (const [name, scene] of this.scenes) { scene.frame?.(now, elapsed, near); lap(name); }
+    for (const [name, screen] of this.screens) { screen.frame?.(now, elapsed); lap(`${name} screen`); }
     this.view.walkers = this.scenes.flatMap(([, { walkers }]) => (walkers ? [...walkers] : []));
     this.view.lamps = this.scenes.flatMap(([, { lamps }]) => lamps ?? []);
     for (const [, { group, grounded }] of this.scenes) group.position.y = grounded ? 0 : this.view.lift;

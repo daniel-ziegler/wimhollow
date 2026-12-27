@@ -122,24 +122,35 @@ describe('mining', () => {
 });
 
 describe('cutting wood', () => {
-  const treeIn = (m: ReturnType<typeof meadow>, wood = 'birch') => m.adventure.add('wood_tree', X + 1.2, Z, { wood });
-  const has = (m: ReturnType<typeof meadow>, who: Player, item: 'birch_wood' | 'oak_wood') => m.adventure.bag(who)[item] ?? 0;
+  // An oak, and a purple tree, which takes a better axe.
+  const GROVE: WorldMap = { ...OPEN, scenery: [{ kind: 'oak', id: 1, look: 0, x: X + 1.2, z: Z, size: 1, radius: 0.4 }, { kind: 'hollowtree', id: 2, look: 0, x: X - 1.2, z: Z, size: 1, radius: 0.4 }] };
+  const wood = (m: ReturnType<typeof meadow>, who: Player) => m.adventure.bag(who).birch_wood ?? 0, MINUTES = 60_000;
 
-  it('gives a tree once, to those who helped, however many messages come', () => {
-    const m = meadow(), ada = m.join('Ada', X, Z, 'axe_stone'), bo = m.join('Bo', X + 1.2, Z + 1.2, 'axe_stone'), idle = m.join('Cy', X + 1, Z - 1.2, 'axe_stone'), tree = treeIn(m), blow = { tree: tree.id, off: 0, long: 500 };
+  it('gives a tree once, to those who helped, and it grows back', () => {
+    const m = meadow(GROVE), { land } = m.adventure, ada = m.join('Ada', X, Z, 'axe_stone'), bo = m.join('Bo', X + 1.2, Z + 1.2, 'axe_stone'), idle = m.join('Cy', X + 1, Z - 1.2, 'axe_stone'), blow = { tree: 1, off: 0, long: 500 };
     // All at once, as nobody can swing.
     for (let i = 0; i < 50; i++) m.ask(ada, 'chopping', { ...blow, long: 1000 });
-    expect(tree.state.gone).toBeFalsy();
-    for (let i = 0; i < 20 && !tree.state.gone; i++) { m.run(900); m.ask(ada, 'chopping', blow); m.ask(bo, 'chopping', blow); }
-    expect(tree.state.gone).toBe(true);
-    const had = [has(m, ada, 'birch_wood'), has(m, bo, 'birch_wood')];
-    expect(had[0]).toBeGreaterThan(0); expect(had[1]).toBeGreaterThan(0); expect(has(m, idle, 'birch_wood')).toBe(0);
+    expect(land.felled.has(1)).toBe(false);
+    for (let i = 0; i < 20 && !land.felled.has(1); i++) { m.run(900); m.ask(ada, 'chopping', blow); m.ask(bo, 'chopping', blow); }
+    expect(land.felled.has(1)).toBe(true);
+    const had = [wood(m, ada), wood(m, bo)];
+    expect(had[0]).toBeGreaterThan(0); expect(had[1]).toBeGreaterThan(0); expect(wood(m, idle)).toBe(0);
     m.run(900); m.ask(ada, 'chopping', blow); m.ask(bo, 'chopping', blow);
-    expect([has(m, ada, 'birch_wood'), has(m, bo, 'birch_wood')]).toEqual(had);
+    expect([wood(m, ada), wood(m, bo)]).toEqual(had);
+    // Not onto someone who stands there.
+    ada.x = X + 1.2; m.run(11 * MINUTES); expect(land.felled.has(1)).toBe(true);
+    for (const who of [ada, bo, idle]) who.x = X - 3; m.run(3000); expect(land.felled.has(1)).toBe(false);
+  });
+  it('never grows back into what people built, and leaves alone what was felled for good', () => {
+    const m = meadow(GROVE), { land } = m.adventure, ada = m.join('Ada', X, Z, 'axe_silver');
+    m.adventure.fell(2);
+    for (let i = 0; i < 20 && !land.felled.has(1); i++) { m.run(900); m.ask(ada, 'chopping', { tree: 1, off: 0, long: 500 }); }
+    m.adventure.add('workbench', X + 1.2, Z, {}); m.run(21 * MINUTES);
+    expect([...land.felled].sort()).toEqual([1, 2]);
   });
   it('needs a good enough axe, a tree in reach and a possible blow', () => {
-    const m = meadow(), bare = m.join('Ada'), away = m.join('Bo', X + 6, Z, 'axe_silver'), weak = m.join('Cy', X, Z + 0.5, 'axe_stone'), odd = m.join('Di', X, Z - 0.5, 'axe_silver'), tree = treeIn(m, 'oak'), blow = { tree: tree.id, off: 0, long: 500 };
-    for (let i = 0; i < 6; i++) { m.run(1500); for (const who of [bare, away, weak]) m.ask(who, 'chopping', blow); for (const wrong of [{ off: NaN }, { off: 'x' }, { long: 1e9 }, { long: 0 }, { long: null }, { tree: 'x' }]) m.ask(odd, 'chopping', { ...blow, ...wrong }); }
+    const m = meadow(GROVE), bare = m.join('Ada'), away = m.join('Bo', X + 6, Z, 'axe_silver'), weak = m.join('Cy', X, Z + 0.5, 'axe_stone'), odd = m.join('Di', X, Z - 0.5, 'axe_silver'), blow = { tree: 2, off: 0, long: 500 };
+    for (let i = 0; i < 6; i++) { m.run(1500); for (const who of [bare, away, weak]) m.ask(who, 'chopping', blow); for (const wrong of [{ off: NaN }, { off: 'x' }, { long: 1e9 }, { long: 0 }, { long: null }, { tree: 'x' }, { tree: 7 }]) m.ask(odd, 'chopping', { ...blow, ...wrong }); }
     expect(m.news('chopping').some(n => 'blow' in n)).toBe(false);
   });
   it('finds more than twice as much with an axe that needs half the blows', () => {

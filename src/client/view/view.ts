@@ -1,5 +1,6 @@
 // Draws what Game believes. Nothing in view/ changes the world.
 import * as THREE from 'three';
+import { lap } from '../laps';
 import { Backdrop } from './backdrop';
 import { Edges } from './edges';
 import { PLAYER_RADIUS } from '../../rules/config';
@@ -9,6 +10,7 @@ import { isPerched, landingOn, perchHigh } from '../../rules/waterfall';
 import type { Game } from '../game';
 import { footingAt } from './forest/soil';
 import { hasGround, heightAt, yours } from './mountain/ground';
+import { renewComing, sendComing } from './decoded';
 import { ForestView } from './forest/forest';
 import { type Batch, cullBatches, lightFrom, setLine, showLines, INK_VALUES } from './ink';
 import { ValleyView, type LandView, type Walker } from './land';
@@ -105,7 +107,7 @@ export class View {
     this.focus.set(start.x, 0, start.z);
     // Set here too, not only in the style sheet. Without a fixed size, each resize would make the canvas bigger, which calls for the next one.
     Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%' });
-    canvas.addEventListener('webglcontextlost', () => this.forest?.renew());
+    canvas.addEventListener('webglcontextlost', () => { this.forest?.renew(); renewComing(); });
     canvas.addEventListener('webglcontextrestored', () => { this.backdrop.renew(); this.shaders.renew(); });
     canvas.addEventListener('draw-whole', () => this.backdrop.renew()); // from scripts/look.mjs, which leaves out the pictures that the backdrop is drawn in
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -168,7 +170,7 @@ export class View {
     this.preparing = [];
   }
   /** Samples of what people get only later, see `Scene.first`. */
-  first() { return this.people.first(); }
+  first() { return [...this.people.first(), ...(this.land.first?.() ?? [])]; }
   /** Draws these and one of everything else once, tiny, while something covers the picture, so that the graphics chip has done it all before it is first seen. pause: lets the loading screen go on, and hears how much is done, from 0 to 1. */
   async glimpse(groups: readonly THREE.Object3D[], pause: (share: number) => Promise<unknown>, most: number) {
     const all = new THREE.Group(), size = this.renderer.getSize(new THREE.Vector2());
@@ -327,6 +329,7 @@ export class View {
     if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
     if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
     this.people.group.visible = !this.look?.alone;
+    lap('people and things');
     this.movePins();
     const others = [...(game?.people.values() ?? [])].map(p => p.shown);
     const beds = [...(game?.people.values() ?? [])].flatMap(({ shown: { x, z, facing }, pose }) => {
@@ -336,19 +339,26 @@ export class View {
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
     this.land.frame({ focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : me?.shown ?? null, people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    lap('land');
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);
     cullBatches(this.scene, this.camera, batch => { this.outline.see(batch); this.over?.see(batch); });
-    this.forest?.sendMore(this.renderer);
+    lap('sorting');
+    this.forest?.sendMore(this.renderer); sendComing(this.renderer, this.forest?.hurried ?? false);
     if (!this.blind && !this.covered) {
       const { info } = this.renderer; info.autoReset = false; info.reset(); // F2 counts the backdrop too
       this.forest?.send(this.renderer);
+      lap('sending pictures');
       if (this.forest) this.backdrop.frame(this.renderer, this.camera, this.forest.backdrop, this.forest.clock, elapsedMs);
+      lap('backdrop');
       this.shaders.wait(this.scene, this.camera, now);
+      lap('shaders');
       this.renderer.render(this.scene, this.camera);
       this.shaders.show();
+      lap('drawing');
       this.over?.draw(this.renderer, this.camera, this.width, this.height); info.autoReset = false;
       this.edges.smooth(this.renderer);
+      lap('edges');
     }
     this.tall = tall;
     this.focus.copy(usual);

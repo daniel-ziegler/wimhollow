@@ -2,6 +2,7 @@
 // first valley and its save version stay as they are. Items, recipes and kinds that this version of the game doesn't
 // know are skipped and left in the save, so going back to older code is safe.
 import type { Host, Note, SavedAdventure } from '../rules/adventure';
+import { isGone } from '../rules/gone-items';
 import { isItemId, isRecipeId, type ItemId, type RecipeId } from '../rules/items';
 import { isThingKind, thingInfo, type Thing, type ThingState } from '../rules/things';
 import type { Database } from './save';
@@ -17,13 +18,13 @@ export class AdventureSave implements Keep {
   }
 
   load(): SavedAdventure {
-    const { db } = this;
+    const { db } = this, bags = db.run('SELECT player, item, count FROM adventure_bags');
     return {
       things: db.run('SELECT id, kind, x, z, state FROM adventure_things ORDER BY id').flatMap(({ id, kind, x, z, state }) =>
         isThingKind(kind) ? [{ id: Number(id), kind, x: Number(x), z: Number(z), state: { ...thingInfo(kind).state, ...(JSON.parse(String(state)) as ThingState) } }] : []),
       nextThing: Number(db.run('SELECT max(id) AS id FROM adventure_things')[0]?.id ?? 0) + 1,
-      bags: db.run('SELECT player, item, count FROM adventure_bags').flatMap(({ player, item, count }): SavedAdventure['bags'] =>
-        isItemId(item) ? [[String(player), item, Number(count)]] : []),
+      bags: bags.flatMap(({ player, item, count }): SavedAdventure['bags'] => (isItemId(item) ? [[String(player), item, Number(count)]] : [])),
+      gone: bags.flatMap(({ player, item, count }): NonNullable<SavedAdventure['gone']> => (isGone(item) ? [[String(player), item, Number(count)]] : [])),
       recipes: db.run('SELECT recipe FROM adventure_recipes').map(row => row.recipe).filter(isRecipeId),
       notes: db.run('SELECT key, value FROM adventure_notes').map(({ key, value }) => [String(key), JSON.parse(String(value)) as Note]),
     };

@@ -12,15 +12,13 @@ import { RIFT } from '../../rules/features/greatsword';
 import { STORM } from '../../rules/features/storm-staff';
 import { FEATHERS, TOLL } from '../../rules/features/tiers';
 import { HURL } from '../../rules/features/hurl';
-import { QUIVER } from '../../rules/features/bow';
-import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
 import type { ItemId } from '../../rules/items';
 import { PAIL, WATER } from '../../rules/crops';
 import { IMP_KINDS, type ImpKind } from '../../rules/features/kinds';
 import { TRAIL } from '../../rules/features/boots';
 import { FIRE, LIFE, LIGHTNING } from '../../rules/features/elements';
 import { BORROW } from '../../rules/features/buckle';
-import { BALM, LANTERN } from '../../rules/features/healing';
+import { BALM } from '../../rules/features/healing';
 import { MOMENT } from '../../rules/features/between';
 import { PIECES, PRICE, REACH, roomOf, type Change } from '../../rules/patchwork';
 import { aside, row } from './rows';
@@ -47,7 +45,7 @@ const drops = (kind: ImpKind, where = ''): TipText => from(`From ${IMP_KINDS[kin
 const by = (item: ItemId, what: 'stronger' | 'quicker' | 'bigger') => { const much = (PIECES[item]!.change!({ empty: 1, charms: 1 }) as Change)[what] ?? 0; return `${much < 0 ? '−' : '+'}${percent(Math.abs(much))}`; };
 
 /** What fire and lightning do to the other pieces. */
-const hurts = () => `Attached boots deal ${TRAIL.damage} damage, and an attached lantern ${LANTERN.damage}.`;
+const hurts = () => `Attached boots deal ${TRAIL.damage} damage.`;
 
 export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Main hand. Their numbers are in stats.ts.
@@ -66,20 +64,14 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   storm_staff: { does: ['For fighting: it takes both hands. A swing with each end, a twirl over your head, and a turn. The last two hit all around. Lightning leaps from them.', `Right click sends a bolt out of its back end for ${STORM.quick} damage. Hold it for up to ${seconds(STORM.full)} and it does up to ${STORM.damage[1]}, and jumps on to up to ${STORM.jumps} more enemies.`] },
   // Off-hand
   acorn_shield: { does: ['For protecting friends: enemies go for you, and it stops their blows.', `Raising it taunts. Raised just in time, it stops a whole blow.`] },
-  glow_lantern: { does: ['For healing: it sets down a light, and the first hurt person to touch it is healed.', 'It also raises the damage of friends who touch it.'] },
-  // Drafts for a damage off-hand
-  pincushion: { does: [`For fighting: each hit of your main hand leaves a pin in the enemy, and a heavy one ${PINS.heavy}. Pull them all out at once.`, `Each pin deals ${PINS.damage} damage. All ${PINS.most} in one enemy deal ${PINS.full} more and stun it. They fall out after ${seconds(PINS.falls)} without a hit.`] },
-  swallowtail: { does: ['For fighting: you leap past an enemy and cut it from behind.', `${LEAP.open} damage in place of ${LEAP.damage} while it attacks or is after somebody else. If you beat it, you can leap again at once.`] },
-  fiddlehead: { does: ['For groups: a vine unrolls and pulls every small enemy on it to you. A big one pulls you to it.', `Your next hit deals ${percent(VINE.harder)} more damage for each enemy, for up to ${VINE.most}.`] },
   willow_bow: { does: ['For fighting from afar: two quick shots, then a longer draw that looses three arrows in a fan.', 'You walk much slower while you shoot. An arrow stays in the first enemy it hits, or in the ground.'] },
-  spool_quiver: { does: [`For the Willow Bow: your arrows stay for ${seconds(QUIVER.lies)}, up to ${QUIVER.most} of them. Call them all back, out of whoever they are stuck in and through every enemy on their way.`, `${QUIVER.stitch} through one enemy stun it. Your next shot then looses all that you caught at once.`] },
   // Boots
   leather_boots: { does: ['For getting away: a quick dash.'] },
   clover_boots: { does: ['For healing while you move: a dash that ends in a burst for everyone near you.', 'They bring luck: rare finds are more likely when you mine.'] },
   // Pendants. What they do to other pieces stands here, and never on those pieces.
   fire_pendant: { does: ['For more damage: throws a ball of fire.', `An attached main hand burns enemies for ${percent(FIRE.part)} more damage. The last hit of its combo deals ${FIRE.third} more and sends fire along the ground.`, hurts()] },
   lightning_pendant: { does: ['For groups: throws lightning that jumps on.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its combo deals ${LIGHTNING.bolt} more and stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
-  life_pendant: { does: ['For healing: heals the most wounded friend in range, or you. Point at someone to heal them first.', `An attached main hand steals life: it heals you for ${percent(LIFE.steal.part)} of its damage, up to ${LIFE.steal.most} a second.`, `Attached boots deal ${TRAIL.damage} damage, and an attached lantern heals one more.`] },
+  life_pendant: { does: ['For healing: heals the most wounded friend in range, or you. Point at someone to heal them first.', `An attached main hand steals life: it heals you for ${percent(LIFE.steal.part)} of its damage, up to ${LIFE.steal.most} a second.`, `Attached boots deal ${TRAIL.damage} damage.`] },
   // Connectors
   buckle: joins('buckle', 'Joins two of your main hand, off-hand and boots.', front(`each one ends with a small move of the other, once every ${seconds(BORROW)}`)),
   forked_twig: joins('forked_twig', 'Carries the bonus of the patch that points at it on to two pieces of gear, at full strength.'),
@@ -115,9 +107,9 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   pick_stone: { is: 'Tool', does: ['Breaks rocks for stone, amber and silver. Hold, and let go when the ring reaches the gold.'] },
   pick_amber: { is: 'Tool', does: ['Breaks rocks with fewer blows, leaves more time for a perfect one, and finds rare gems more often.'] },
   pick_silver: { is: 'Tool', does: ['The best pickaxe: the fewest blows, the most time for a perfect one, and the most rare gems.'] },
-  axe_stone: { is: 'Tool', does: ['Cuts birches. Press when the light is on the gold.'] },
-  axe_amber: { is: 'Tool', does: ['Cuts birches and oaks with fewer blows, and leaves more time for a perfect one. Each blow shakes something rare loose more often.'] },
-  axe_silver: { is: 'Tool', does: ['Cuts every tree, redwoods too. A perfect blow strikes twice, and rare finds are most likely.'] },
+  axe_stone: { is: 'Tool', does: ['Cuts green trees and birches. Press when the light is on the gold.'] },
+  axe_amber: { is: 'Tool', does: ['Cuts purple trees too, and all of them with fewer blows. It leaves more time for a perfect one. Each blow shakes something rare loose more often.'] },
+  axe_silver: { is: 'Tool', does: ['Cuts every tree, the giant ones too. A perfect blow strikes twice, and rare finds are most likely.'] },
   // The garden
   planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
   garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
@@ -132,14 +124,14 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Materials: only where to get more. What people make from them is added by itself, see usesOf in stats.ts.
   gem_seed: { is: 'Seed', does: ['Grows in the grass or in a planter. It lies in the forest.'] }, glow_gem: from('Plant gem seeds and pick what grows.'), branch: from('Lies under the trees in the forest, and comes from every tree you cut.'), stone: from('From rocks, and beside water in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
   thistle_tuft: from('From imps and thistle cubs.'), golden_acorn: from('Rare, in the forest. The crow by the gardens trades a hint for it.'), rose_truffle: from('Rare, in the Mushroom Hollow. The crow by the cairns trades a hint for it.'),
-  reed: from('Grows along the water in the forest.'), amber: from('From amber rocks, and at the foot of oaks in the forest.'), moon_moss: from('Grows in the Mushroom Hollow.'),
+  reed: from('Grows along the water in the forest.'), amber: from('From amber rocks, a bit further out in the forest. Any pickaxe breaks them.'), moon_moss: from('Grows in the Mushroom Hollow.'),
   edelweiss: from('Grows on the mountain.'), ice_shard: from('Lies on the mountain.'),
   soft_fur: drops('cub'), beeswax: drops('hive'), wobble_stone: drops('totter'), whirl_feather: drops('whirl'), bell_petal: drops('bellstilt'),
   cloud_wool: drops('fleecer', ' on the mountain'), horn_chip: drops('oompaw', ' on the mountain'), dawnsilver: from('From silver rocks on the mountain.'),
   star_iron: from('Rare, in plain rocks.'), black_opal: from('Extremely rare, in plain rocks.'), blue_amber: from('Rare, in amber rocks.'), sunstone: from('Extremely rare, in amber rocks.'), moonstone: from('Rare, in silver rocks.'), star_sapphire: from('Extremely rare, in silver rocks.'),
   iron_nugget: drops('moletain', ' on the mountain'),
-  birch_wood: from('From birches. Any axe cuts them.'), oak_wood: from('From oaks. It takes an Amber Axe.'), redwood: from('From redwoods. It takes a Silver Axe.'),
-  bark_curl: from('Uncommon, out of birches.'), owl_feather: from('Rare, out of birches.'), blue_egg: from('Very rare, out of birches.'), golden_leaf: from('Extremely rare, out of birches.'),
-  big_acorn: from('Uncommon, out of oaks.'), curly_wood: from('Rare, out of oaks.'), glow_mushroom: from('Very rare, out of oaks.'), silver_acorn: from('Extremely rare, out of oaks.'),
-  red_cone: from('Uncommon, out of redwoods.'), red_resin: from('Rare, out of redwoods.'), ember_feather: from('Very rare, out of redwoods.'), glowing_heartwood: from('Extremely rare, out of redwoods.'),
+  birch_wood: from('From green trees and birches. Any axe cuts them.'), oak_wood: from('From the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), redwood: from('From giant trees. It takes a Silver Axe.'),
+  bark_curl: from('Uncommon, out of green trees and birches.'), owl_feather: from('Rare, out of green trees and birches.'), blue_egg: from('Very rare, out of green trees and birches.'), golden_leaf: from('Extremely rare, out of green trees and birches.'),
+  big_acorn: from('Uncommon, out of purple trees.'), curly_wood: from('Rare, out of purple trees.'), glow_mushroom: from('Very rare, out of purple trees.'), silver_acorn: from('Extremely rare, out of purple trees.'),
+  red_cone: from('Uncommon, out of giant trees.'), red_resin: from('Rare, out of giant trees.'), ember_feather: from('Very rare, out of giant trees.'), glowing_heartwood: from('Extremely rare, out of giant trees.'),
 };

@@ -1,13 +1,11 @@
 // What a board comes to, in words and numbers. For each piece that people wear: its numbers ("7.2, 7.2, 19.4 damage", with everything attached), and what every attached patch does to it
 // ("heals you and friends within 2 tiles for 8 on use"). What the words mean is in docs/guide/gear.md, "The words for patches".
-import { QUIVER } from '../../rules/features/bow';
 import { buildFrom, ELEMENTS, type Build, type Element, type SlotBuild } from '../../rules/features/build';
 import { BORROW } from '../../rules/features/buckle';
 import { aloneWait, MOMENT } from '../../rules/features/between';
 import { isWeapon } from '../../rules/features/combat';
 import { FIRE, LIFE, LIGHTNING, TWICE } from '../../rules/features/elements';
 import { BALM, staffOf } from '../../rules/features/healing';
-import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
 import { itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { cellsOf, pieceOf, type Sewn, PRICE, REACH, WAYS, work, wornIn, wornOn, type Added, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { aroundFriend, LAST, lentBy, numbersOf, plain } from './numbers';
@@ -15,7 +13,7 @@ import type { Tone } from './rows';
 import { percent as part, seconds } from './stats';
 
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
-const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', bellringer: 'Ring', cloud_staff: 'Wave', ramhorn_bow: 'Shoot', edelweiss_spear: 'Stab', acorn_shield: 'Shield', glow_lantern: 'Light', pincushion: 'Pull', swallowtail: 'Leap', fiddlehead: 'Vine', willow_bow: 'Shoot', spool_quiver: 'Call back', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal' };
+const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', bellringer: 'Ring', cloud_staff: 'Wave', ramhorn_bow: 'Shoot', edelweiss_spear: 'Stab', acorn_shield: 'Shield', willow_bow: 'Shoot', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal' };
 /** "Dash (Space)". On a phone there are no keys. */
 export const abilityOf = (item: ItemId) => `${ABILITY[item] ?? 'Swing'}${matchMedia('(pointer: coarse)').matches ? '' : ` (${BUTTONS[wornIn(item)!]})`}`;
 
@@ -48,11 +46,6 @@ function elementOn(piece: SlotBuild, element: Element): string {
     return element === 'fire' ? `: burns an enemy for ${part(FIRE.part)} more damage, and ${last}. On a friend, it burns enemies around them for ${around}` : `: ${last} and stuns. On a friend, lightning jumps from them to the ${LIGHTNING.jumps} closest enemies for ${around}`;
   }
   if (item === 'acorn_shield') return `: ${whole} ${element === 'life' ? friend : element === 'fire' ? `burns, for ${tenth(n.deals![0]! - numbersOf({ ...piece, element: null }).deals![0]!)} of its damage` : `sends out lightning, which ${jump(n.jumps![0])}`}`;
-  if (item === 'glow_lantern') return element === 'life' ? 'heals one more friend, or you for half more if you are alone' : `does ${n.deals![0]} damage to each enemy who touches the light`;
-  if (item === 'pincushion') return element === 'fire' ? 'leaves pins that burn for as long as they stick' : element === 'lightning' ? 'sends lightning between all enemies with pins, and each feels the pins of the others' : `heals you or a friend for ${PINS.heals} for each pin`;
-  if (item === 'spool_quiver') return element === 'fire' ? 'makes arrows burn where they lie, and hurts whoever stands near them' : element === 'lightning' ? 'runs lightning between arrows that lie close together, which hurts whoever crosses it' : `heals you or a friend for ${QUIVER.heals} for each hit on the way back, up to ${QUIVER.healsMost}`;
-  if (item === 'swallowtail') return element === 'fire' ? 'leaves fire along its way' : element === 'lightning' ? `goes on to ${LEAP.more} more enemies for ${part(LEAP.part)} of the damage` : `heals you for ${part(LEAP.steals)} of its damage`;
-  if (item === 'fiddlehead') return element === 'fire' ? `ends in a blast that does ${VINE.blast} damage where they land` : element === 'lightning' ? `ties them together for ${seconds(VINE.tied)}, and each feels ${part(VINE.shares)} of the hits on the others` : `also pulls a friend to you and heals them for ${VINE.friend}, or you for ${VINE.each} for each enemy`;
   if (item === 'leather_boots') return `leaves a trail that does ${n.deals![0]} damage`;
   if (item === 'clover_boots') return `ends in a burst that does ${n.deals![0]} damage${element === 'fire' ? ', burning included' : element === 'lightning' ? ` and ${jump(n.jumps![0])}` : `. If it hits, it ${friend}`}`;
   if (element === 'fire') return `: burns for ${part(FIRE.part)} more damage. ${last[0]!.toUpperCase()}${last.slice(1)}, and sends fire along the ground`;
@@ -63,7 +56,6 @@ function elementOn(piece: SlotBuild, element: Element): string {
 function lentText(other: SlotBuild, to: WearSlot): string {
   const { deals, jumps, heals, grows } = lentBy(other), name = ITEMS[other.item].name, often = `once every ${seconds(BORROW)}`;
   if (wornIn(other.item) === 'boots') return `${to === 'weapon' ? 'ends with a leap at an enemy' : 'makes your dash ready again'}, ${often}, from the ${name}`;
-  if (other.item === 'glow_lantern') return `sets a small light that heals ${heals![0]}, ${often}, from the ${name}`;
   const does = [...(deals ? [`does ${deals[0]} damage${jumps ? ` and jumps on for ${jumps[0]}` : ''}`] : []), ...(heals ? [`heals you and a friend for ${heals[0]}`] : []), ...(grows ? [`heals you and a friend for ${grows}${heals ? ' more' : ''} if it hits`] : [])];
   return `ends with a small move of the ${name}, ${often}. It ${does.join(' and ')}`;
 }
@@ -119,7 +111,7 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
   if (change.mends) return `heals you and friends within ${BALM.reach} tiles for ${BALM.heals} ${isWeapon(item) ? `on hit, once every ${seconds(BALM.wait)}` : item === 'acorn_shield' ? 'when it stops a whole blow' : 'on use'}`;
   if (change.twice) {
     if (isWeapon(item) || item === 'acorn_shield') return `: ×${1 + TWICE.part} ${both}`;
-    return itemInfo(item).dash ? 'can be used twice in a row' : item === 'glow_lantern' ? 'sets a second light with half the healing' : item === 'pincushion' || item === 'swallowtail' ? 'hits a second time, at half strength' : item === 'fiddlehead' ? `: ${signed(0.5)} damage` : 'throws a second time, at half strength';
+    return itemInfo(item).dash ? 'can be used twice in a row' : 'throws a second time, at half strength';
   }
   // Leather Boots without a pendant have only their speed.
   const all = item !== 'leather_boots' || element;

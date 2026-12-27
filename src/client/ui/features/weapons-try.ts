@@ -1,6 +1,6 @@
 // The page for trying weapons and off-hands (SHOW=offhands): what to wear, whom to fight, and how much each hit does.
 import { METAL } from '../../../rules/gear-items';
-import './offhand-ideas.css';
+import './weapons-try.css';
 import { boardFor, CHOICES, type Choice, type FoesName } from '../../../rules/features/offhands-try';
 import { kinOf } from '../../../rules/features/combat';
 import { ITEMS, takesBoth, type ItemId } from '../../../rules/items';
@@ -14,18 +14,15 @@ const NAMES: Record<keyof Choice, string> = { offhand: 'Off-hand', weapon: 'Main
 const FOES: Record<FoesName, string> = { imps: 'Seven imps', mixed: 'Mixed group', wartlock: 'The Wartlock' };
 /** What to do, and when. */
 const HOW: Record<string, string> = {
-  spool_quiver: 'Hold left click to shoot: two quick shots, then a fan of three. Your arrows stick in the first enemy they hit, or in the ground. PRESS to rip them all out: they fly back to you through everyone in between. Your next shot looses every arrow you caught.',
-  pincushion: 'Hit an enemy to stick pins in it, then PRESS to pull them all out. Wait for all 8 and it’s stunned, but don’t wait too long: they fall out.',
-  swallowtail: 'PRESS to leap past an enemy and cut it from behind. A gold fork over its head means the cut hurts almost three times as much. Beat it and you can leap again.',
-  fiddlehead: 'Line enemies up, then PRESS to pull them all to you. Your next hit is stronger for each one you caught.',
   greatsword: 'It takes both hands. Hold left click for two wide cuts and one all around you, then PRESS to drive it into the ground: thorns come up in a line and hold small enemies.',
   moonsliver: 'Hold left click for the whole combo: a stab, three quick cuts, and a deep stab that sends three feathers of light ahead.',
   frostfang: 'It takes both hands. Hold left click: a smash, a cut up from one side and from the other, and a cut nearly all around. PRESS to throw it: it whirls ahead and comes back to your hands.',
   bellringer: 'Hold left click: a heavy swing from one side, a heavy swing from the other, then it comes down far ahead and rings out twice.',
-  ramhorn_bow: 'Hold left click: one arrow, two side by side, then a long draw for one that goes through everybody. It works with the Spool Quiver too.',
+  ramhorn_bow: 'Hold left click: one arrow, two side by side, then a long draw for one that goes through everybody.',
   cloud_staff: 'Hold left click: a wave of light, then a longer breath and a much larger wave. The light hurts enemies and heals friends. Press “A friend” to have someone to heal.',
   edelweiss_spear: 'Aim at an enemy far away and hold left click: you leap at it with a stab, stab again, then twice quickly, and then draw back for three in rapid fire that grow and carry you forward. Whoever only the tip reaches takes half as much damage again.',
   storm_staff: 'It takes both hands. Hold left click: a swing with each end, a short twirl over your head and one big turn, and lightning leaps from it. PRESS for a quick zap, or keep holding for up to 3 seconds: the longer, the stronger, and the more enemies it jumps through.',
+  acorn_shield: 'PRESS to raise your shield, and again to lower it. Raised just before a blow, it stops all of it.',
   none: 'Only the main hand, to compare.',
 };
 
@@ -40,7 +37,7 @@ function page(app: App) {
   how.className = 'how'; does.className = 'does';
   const start = () => {
     for (const mark of marks) mark();
-    how.textContent = (choice.offhand === 'spool_quiver' && kinOf(choice.weapon) !== 'willow_bow' ? 'PRESS to throw three arrows, then again to call them back through your enemies. It’s made for the bows.' : HOW[choice.offhand ?? (choice.weapon in HOW ? choice.weapon : 'none')]!.replace('Hold left click', touch ? kinOf(choice.weapon) === 'willow_bow' ? 'Hold Shoot' : 'Hold Swing' : 'Hold left click')).replace('PRESS', touch ? 'tap the round off-hand button' : 'right click');
+    how.textContent = (HOW[choice.offhand ?? (choice.weapon in HOW ? choice.weapon : 'none')]!.replace('Hold left click', touch ? kinOf(choice.weapon) === 'willow_bow' ? 'Hold Shoot' : 'Hold Swing' : 'Hold left click')).replace('PRESS', touch ? 'tap the round off-hand button' : 'right click');
     // What the pendant and the patch do to it, in the words of the board.
     const said = attachedOn(boardFor(choice)).filter(a => a.item === (choice.offhand ?? choice.weapon)).map(a => `${ITEMS[a.patch].name}: ${a.after}.`);
     does.textContent = said.join(' '); does.hidden = !said.length;
@@ -52,9 +49,8 @@ function page(app: App) {
     title.textContent = NAMES[key]; row.className = 'row'; list.className = 'picks'; row.append(title, list);
     for (const item of CHOICES[key]) {
       const name = item ? ITEMS[item as ItemId].name : 'None', b = button(item ? picture(item as ItemId, false, true) : '<i>–</i>', () => { (choice as Record<string, unknown>)[key] = item;
-        // Nothing fits beside a weapon for both hands, so the other one goes. The bow comes with its quiver.
+        // Nothing fits beside a weapon for both hands, so the other one goes.
         if (takesBoth(choice.weapon) && choice.offhand) { if (key === 'offhand') choice.weapon = 'thorn_sword'; else choice.offhand = null; }
-        if (key === 'weapon' && item && kinOf(item) === 'willow_bow' && !choice.offhand) choice.offhand = 'spool_quiver';
         start(); });
       b.title = name; b.setAttribute('aria-label', name);
       if (item === 'moonsliver') { const tier = document.createElement('em'); tier.textContent = `Tier 2, of ${METAL}`; list.append(tier); }
@@ -85,7 +81,7 @@ function page(app: App) {
   };
 }
 
-export const offhandIdeas: StartScreen = app => {
+export const weaponsTry: StartScreen = app => {
   const trying = TRYING ? page(app) : null;
   let started = false;
   return trying ? {

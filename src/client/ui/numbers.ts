@@ -1,13 +1,11 @@
 // What a piece really does with everything that is attached to it: each hit of a combo as an enemy feels it, each heal, each cooldown.
 // The tooltips (stats.ts) and the board (board-text.ts) both read it, so they always say the same. Every number comes from the rules, and tests/shown-numbers.test.ts compares them with what the game does.
 import { CLOVER, TRAIL } from '../../rules/features/boots';
-import { QUIVER } from '../../rules/features/bow';
 import { LENT } from '../../rules/features/buckle';
 import type { Element, SlotBuild } from '../../rules/features/build';
 import { isWeapon, WEAPONS } from '../../rules/features/combat';
 import { FIRE, LIFE, LIGHTNING, STRENGTH, THROW, TWICE } from '../../rules/features/elements';
-import { BALM, LANTERN, SICKLE, staffOf } from '../../rules/features/healing';
-import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
+import { BALM, SICKLE, staffOf } from '../../rules/features/healing';
 import { GUARD } from '../../rules/features/shield';
 import { itemInfo, type ItemId } from '../../rules/items';
 
@@ -71,11 +69,6 @@ export function numbersOf(piece: SlotBuild): Numbers {
       const extra = STRENGTH * power;
       return { ...all, wait: GUARD.wait / quicker, deals: [tenth(tenth(GUARD.damage * power) + (element === 'fire' ? burns(extra) : 0))], ...(element === 'lightning' && { jumps: [jumps(extra)] }), ...(element === 'life' && { heals: [LIFE.health], grows: LIFE.health }) };
     }
-    case 'glow_lantern': return { ...all, wait: LANTERN.wait / quicker, heals: again(LANTERN.heals * stronger, twice), ...(element && element !== 'life' && { deals: [tenth(LANTERN.damage * stronger)] }) };
-    case 'pincushion': return { ...all, wait: PINS.wait / quicker, deals: [tenth(PINS.damage * power)] };
-    case 'spool_quiver': return { ...all, wait: QUIVER.wait / quicker, deals: [tenth(QUIVER.damage * power)] };
-    case 'swallowtail': return { ...all, wait: LEAP.wait / quicker, deals: [tenth(LEAP.damage * power), tenth(LEAP.open * power)] };
-    case 'fiddlehead': return { ...all, wait: VINE.wait / quicker, deals: [tenth(VINE.damage * power)] };
     case 'leather_boots': return { ...all, ...dash, ...(element && { deals: [tenth(TRAIL.damage * stronger)] }) };
     case 'clover_boots': return { ...all, ...dash, heals: [tenth(CLOVER.heals * stronger)], ...(element && withElement(tenth(CLOVER.damage * stronger), element)), ...(element === 'life' && { grows: LIFE.health }) };
     case 'life_pendant': { const [first = 0, ...more] = again(LIFE.heals * stronger, twice); return { ...all, wait: THROW.every / quicker, heals: [tenth(first + LIFE.health), ...more], grows: LIFE.health }; }
@@ -88,6 +81,6 @@ export function numbersOf(piece: SlotBuild): Numbers {
 export const aroundFriend = ({ element, stronger }: SlotBuild) => (element === 'fire' ? burns(STRENGTH * stronger) : element === 'lightning' ? jumps(STRENGTH * stronger) : 0);
 /** The small move that this piece lends through a Buckle. */
 export function lentBy(piece: SlotBuild): Numbers {
-  const power = powerOf(piece), hit = LENT.hits[piece.item], heals = LENT.heals[piece.item] ?? (piece.item === 'glow_lantern' ? LENT.light : 0);
+  const power = powerOf(piece), hit = LENT.hits[piece.item], heals = LENT.heals[piece.item] ?? 0;
   return { bigger: piece.bigger, ...(hit && withElement(tenth(hit.damage * power), piece.element)), ...(heals && { heals: [tenth(heals * power)] }), ...(hit && piece.element === 'life' && { grows: LIFE.health }) };
 }

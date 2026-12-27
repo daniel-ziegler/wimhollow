@@ -82,16 +82,16 @@ describe('crafting', () => {
   it('puts what you made into its own slot, which nothing else can fill, and never loses the last one', () => {
     world = 'gear'; sqlite = new DatabaseSync(':memory:'); start(); putBench(); start();
     const ada = join('Ada'), packed = () => ada.packed();
-    for (const learn of ['planter', 'pail']) ada.tool({ learn });
-    ada.give({ ...needsFor('planter', 2), stone: 20, branch: 40 }); ada.give(needsFor('pail', 1)); ada.walkToBench();
+    for (const learn of ['planter', 'garden_plot']) ada.tool({ learn });
+    ada.give({ ...needsFor('planter', 2), stone: 20, branch: 40 }); ada.give(needsFor('garden_plot', 1)); ada.walkToBench();
     ada.craft('planter', 1); now += STEP_MS; room.step();
     expect([packed().fresh, packed().bar.includes('planter'), ada.bag().planter]).toEqual(['planter', false, 1]);
     ada.say({ t: 'ask', feature: 'bag', ask: { item: 'stone', slot: 9 } });
     expect(packed().fresh).toBe('planter');
-    ada.craft('pail', 1); now += STEP_MS; room.step();
-    expect([packed().fresh, packed().bar.includes('planter'), ada.bag().planter, ada.bag().pail]).toEqual(['pail', true, 1, 1]);
-    ada.say({ t: 'ask', feature: 'bag', ask: { item: 'pail', slot: 0, swap: true } });
-    expect([packed().fresh, packed().bar[0], ada.bag().pail]).toEqual([null, 'pail', 1]);
+    ada.craft('garden_plot', 1); now += STEP_MS; room.step();
+    expect([packed().fresh, packed().bar.includes('planter'), ada.bag().planter, ada.bag().garden_plot]).toEqual(['garden_plot', true, 1, 1]);
+    ada.say({ t: 'ask', feature: 'bag', ask: { item: 'garden_plot', slot: 0, swap: true } });
+    expect([packed().fresh, packed().bar[0], ada.bag().garden_plot]).toEqual([null, 'garden_plot', 1]);
   });
   // Those of the world with gear are only known there. It takes a while to make, so one is there for all of them.
   it.each(['prototype', 'gear'] as const)('makes three of anything at once, and leaves what is over (%s)', name => {
