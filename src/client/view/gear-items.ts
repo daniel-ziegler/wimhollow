@@ -2,6 +2,7 @@
 import type { GearItemId } from '../../rules/gear-items';
 import { WOOD_ITEMS } from '../chopping/items';
 import * as charms from './gear/charms';
+import * as more from './gear/more-charms';
 import { CROP_ITEMS } from './crops';
 import { GEM_CHIPS } from './gear/gem-chips';
 import { fireShape } from './features/cooking';
@@ -28,6 +29,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   bramble_thorn: charms.brambleThorn, quick_feather: charms.quickFeather, puffcap: charms.puffcap, twin_cherry: charms.twinCherry, grumpy_stone: charms.grumpyStone, magpie_nest: charms.magpieNest,
   ladybird: charms.ladybird, shy_snail: charms.shySnail, queen_bee: charms.queenBee, firefly: charms.firefly, balm_leaf: charms.balmLeaf, acorn_rattle: charms.acornRattle, bluebell: charms.bluebell,
   sun_button: charms.sunButton, sunflower: charms.sunflower, beehive: charms.beehive, hot_coal: charms.hotCoal,
+  mosquito: more.mosquito, stag_beetle: more.stagBeetle, lucky_penny: more.luckyPenny, dragonfly: more.dragonfly, pocket_watch: more.pocketWatch,
   cloth_heart: charms.clothHeart, quilted_heart: charms.quiltedHeart, gem_heart: charms.gemHeart,
   golden_thimble: materials.goldenThimble, waking_coal: materials.wakingCoal, sky_bell: materials.skyBell, living_thread: materials.livingThread, ember: materials.ember, storm_pearl: materials.stormPearl, needle: materials.needle,
   planter: () => ({ solid: planter().scale(0.6, 0.6, 0.6) }), garden_plot: () => ({ solid: gardenPlot().scale(0.34, 0.34, 0.34) }), pail: () => ({ solid: pail() }), cooking_fire: () => ({ solid: fireShape().scale(0.36, 0.36, 0.36) }), chopping_table: () => ({ solid: tableShape().scale(0.42, 0.42, 0.42) }), canoe: () => ({ solid: canoe().scale(0.36, 0.36, 0.36).translate(0, 0.03, 0) }),

@@ -29,6 +29,8 @@ export interface SlotBuild {
   readonly twice: boolean;
   /** It also heals, see the Balm Leaf. */
   readonly mends: boolean;
+  /** For a main hand, see keen.ts: Life Steal besides that of a Life Pendant, the chance of a critical hit, and how much more it does to enemies who are almost beaten. */
+  readonly steals?: number; readonly crits?: number; readonly finishes?: number;
   /** Fully melded with a Life Pendant: a blade that does little damage and heals the friends it touches, see ETHEREAL in healing.ts. Only a test tool gives it so far. */
   readonly ethereal?: true;
 }
@@ -82,8 +84,8 @@ export function buildFrom(board: Board, worn: Worn): Build {
     // A quiver does nothing by itself, so there is nothing to build up.
     if (!item || isQuiver(item)) return null;
     if (core?.item !== item) return { ...PLAIN, item, element: ELEMENTS[item] ?? null };
-    const { efficacy, stronger, quicker, bigger, twice, mends } = core;
-    return { item, element: core.element ? passes : null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends };
+    const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes } = core;
+    return { item, element: core.element ? passes : null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }) };
   };
   return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, guards, buckled, moments };
 }

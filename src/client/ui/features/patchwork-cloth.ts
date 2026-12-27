@@ -14,7 +14,7 @@ export type Helps = WearSlot | 'you' | null;
 type Work = 'stronger' | 'efficacy' | 'faster' | 'wider' | 'twice' | 'health' | 'grudge' | 'guards' | 'link';
 const WORK: { readonly [I in ItemId]?: Work } = {
   bramble_thorn: 'stronger', grumpy_stone: 'stronger', ladybird: 'stronger', shy_snail: 'stronger', firefly: 'stronger', magpie_nest: 'stronger', sun_button: 'efficacy', sunflower: 'efficacy', beehive: 'efficacy', hot_coal: 'stronger',
-  quick_feather: 'faster', queen_bee: 'faster', puffcap: 'wider', twin_cherry: 'twice', acorn_rattle: 'grudge', bluebell: 'guards',
+  quick_feather: 'faster', queen_bee: 'faster', dragonfly: 'faster', pocket_watch: 'faster', mosquito: 'health', stag_beetle: 'stronger', lucky_penny: 'stronger', puffcap: 'wider', twin_cherry: 'twice', acorn_rattle: 'grudge', bluebell: 'guards',
   balm_leaf: 'health', cloth_heart: 'health', quilted_heart: 'health', gem_heart: 'health',
 };
 const workOf = (item: ItemId): Work => WORK[item] ?? 'link';
