@@ -1,18 +1,19 @@
 // Planters and garden plots with their soil, dry or wet, what grows in them, and the drops when someone waters.
 import * as THREE from 'three';
 import { clamp } from '../../../rules/numbers';
-import { cropOf, isWet, RIPE, wildCrop, type CropId } from '../../../rules/crops';
+import { cropOf, isWet, RIPE, WILD_KINDS, wildCrop, type CropId, type WildKind } from '../../../rules/crops';
 import type { FarmingNews } from '../../../rules/features/farming';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { CROP_STAGES } from '../crops';
 import { Batch } from '../ink';
 import { aboveYou } from '../mountain/ground';
+import { Moonshine } from '../moonshine';
 import { earth, planterBox, plotCorner, SOIL } from '../planter';
 import { rattleOf } from '../rattle';
 import { bare, part } from '../shapes';
-import { growing, type Growing } from './plants';
-import type { FeatureView, Scene } from './scene';
+import { growing, turnOf, type Growing } from './plants';
+import type { FeatureView, Scene, ThingShape } from './scene';
 
 /** In milliseconds: a scoop with the pail, when it goes into the water and comes out again, and how long the splash and the ripple take. */
 export const SCOOP = 1200;
@@ -39,7 +40,8 @@ function live(game: Game): Scene {
   /** Everyone's water, and who scoops some up right now. */
   const water = new Map<number, number>(), scoops = new Map<number, { at: number; way: number; far: number; had: number }>(), fight = fightOf(game);
   const ripples = new Batch(bare(part(new THREE.TorusGeometry(1, 0.07, 5, 40).rotateX(Math.PI / 2).scale(1, 0.3, 1), 0xb4ece6)), true);
-  group.add(drops.group, ripples.group);
+  const moonshine = new Moonshine(), CLOSE = 16; // tiles
+  group.add(drops.group, ripples.group, moonshine.mesh);
   /** Down into the water with the pail, and up again with the water in it. */
   function scoop(now: number, falling: THREE.Matrix4[]) {
     const rings: THREE.Matrix4[] = [];
@@ -75,7 +77,7 @@ function live(game: Game): Scene {
       const lists = new Map<string, THREE.Matrix4[]>([...soils.keys()].map(key => [key, []])), here: Growing<CropId>[] = [], falling: THREE.Matrix4[] = [], clock = Date.now(), still = new Map<number, number>();
       for (const thing of game.land.things.values()) {
         const wild = wildCrop(thing);
-        if (wild) here.push({ id: thing.id, crop: wild, stage: !thing.state.gone ? RIPE : wild === 'moonmorel' ? RIPE - 2 : RIPE - 1, x: thing.x, y: aboveYou(thing.x, thing.z), z: thing.z });
+        if (wild) here.push({ id: thing.id, crop: wild, stage: !thing.state.gone ? RIPE : wild === 'moonmorel' || wild === 'moon_truffle' ? RIPE - 2 : RIPE - 1, x: thing.x, y: aboveYou(thing.x, thing.z), z: thing.z });
         if (thing.kind !== 'planter') continue;
         const { id, x, z, state } = thing, y = aboveYou(x, z), crop = cropOf(thing), wet = Number(state.wet);
         if (!arrived && wet > (wets.get(id) ?? 0) && wet > clock) poured.set(id, now);
@@ -94,6 +96,8 @@ function live(game: Game): Scene {
       scoop(now, falling);
       drops.place(falling);
       plants.frame(now, here);
+      const { x, z } = game.position;
+      moonshine.place(here.filter(p => p.crop === 'elderberry' && p.stage >= RIPE && Math.hypot(p.x - x, p.z - z) < CLOSE).map(p => new THREE.Matrix4().makeRotationY(turnOf(p.id)).setPosition(p.x, p.y, p.z)));
     },
   };
 }
@@ -102,7 +106,7 @@ export const farming = {
   // A plot's planters say with `turn` which corner they are.
   shapes: {
     // Drawn below, because they pop up when they are back.
-    wild_dewberry: { look: () => null, draw: () => ({}) }, wild_bellsquash: { look: () => null, draw: () => ({}) }, wild_moonmorel: { look: () => null, draw: () => ({}) }, wild_cloudberry: { look: () => null, draw: () => ({}) }, wild_starberry: { look: () => null, draw: () => ({}) },
+    ...(Object.fromEntries(WILD_KINDS.map(kind => [kind, { look: () => null, draw: () => ({}) }])) as unknown as Record<WildKind, ThingShape>),
     planter: { look: ({ bed }) => (bed ? 'plot' : 'one'), draw: look => ({ solid: look === 'plot' ? plotCorner() : planterBox() }) },
   },
   live,

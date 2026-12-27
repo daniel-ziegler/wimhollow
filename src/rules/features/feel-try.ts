@@ -9,7 +9,7 @@ import { readyAgain } from './abilities';
 import { bag } from './bag';
 import { calmDown, shieldNews } from './between';
 import { boardWith } from './build';
-import type { ImpKind } from './kinds';
+import { IMP_KIND_IDS, type ImpKind } from './kinds';
 import { CHOICES } from './offhands-try';
 import { lay, liftPockets } from './patchwork';
 import { cleanSooner } from './shield';
@@ -33,6 +33,26 @@ export type Sun = (typeof SUNS)[number];
 /** Those who stand still are imps, because the others think for themselves too much for that. */
 export const FOES = { still: ['imp', 'imp', 'imp', 'imp'], imps: ['imp', 'imp', 'imp', 'imp', 'imp'], mixed: ['cub', 'imp', 'hive', 'imp'], many: Array<'imp'>(30).fill('imp'), apart: ['imp', 'cub', 'hive', 'totter'], wartlock: [] } as const satisfies Record<string, readonly ImpKind[]>;
 export type FeelFoes = keyof typeof FOES;
+/** Whom you meet. still: they stand there and never fall. apart: further from each other. */
+export interface Crowd { kinds: readonly ImpKind[]; still: boolean; apart: boolean; boss: boolean }
+export const MOST_FOES = 30, MOST_FRIENDS = 5;
+export const isImpKind = (value: unknown): value is ImpKind => among(IMP_KIND_IDS, value);
+/** Reads a name from FOES, or "imp*4,cub,wartlock,still". "none" is nobody. */
+export function crowdOf(text: unknown): Crowd | null {
+  if (typeof text !== 'string') return null;
+  if (Object.hasOwn(FOES, text)) return { kinds: FOES[text as FeelFoes], still: text === 'still' || text === 'apart', apart: text === 'apart', boss: text === 'wartlock' };
+  const kinds: ImpKind[] = [], has = new Set<string>();
+  for (const part of text.split(',')) {
+    const [name = '', count = '1'] = part.split('*');
+    if (among(IMP_KIND_IDS, name)) for (let n = Math.min(MOST_FOES - kinds.length, Math.floor(Number(count)) || 1); n > 0; n--) kinds.push(name);
+    else if (name === 'none' || name === 'still' || name === 'apart' || name === 'wartlock') has.add(name); else return null;
+  }
+  return { kinds, still: has.has('still'), apart: has.has('apart'), boss: has.has('wartlock') };
+}
+export function crowdText({ kinds, still, apart, boss }: Crowd): string {
+  const all = IMP_KIND_IDS.flatMap(kind => { const n = kinds.filter(k => k === kind).length; return n ? [n > 1 ? `${kind}*${n}` : kind] : []; });
+  return [...(all.length || boss ? all : ['none']), ...(boss ? ['wartlock'] : []), ...(still ? ['still'] : []), ...(apart ? ['apart'] : [])].join(',');
+}
 
 export interface Feel {
   weapon: (typeof CHOICES.weapon)[number]; offhand: (typeof CHOICES.offhand)[number]; pendant: (typeof CHOICES.pendant)[number];

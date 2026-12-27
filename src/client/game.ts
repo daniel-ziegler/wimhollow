@@ -193,9 +193,8 @@ export class Game {
     while (this.spare >= STEP_MS) {
       this.spare -= STEP_MS;
       this.before = { ...this.body };
-      const way = steer(), pull = this.pulls.shift(), pulled = pull && (pull[0] || pull[1]) && !way?.dash;
-      this.way = way;
-      if (way?.dash) this.pulls = [];
+      const way = this.way = steer(), pull = this.pulls.shift() ?? this.swept?.(now - this.spare + STEP_MS), pulled = pull && (pull[0] || pull[1]) && !way?.dash;
+      if (way?.dash) this.stopPull();
       const move: Move | null = pulled ? { ...(way ?? { dx: 0, dz: 0 }), pull } : way;
       if (move) {
         this.land.stride(this.body, move, this.quick);
@@ -227,20 +226,12 @@ export class Game {
   /** You are in something that moves, such as a canoe: you are there, whatever steps you took. */
   carry(at: Body) { this.body = { ...at }; this.before = { ...at }; this.slip = { x: 0, z: 0 }; if (this.me) { this.me.shown = { ...at }; this.me.walking = false; } }
 
-  /** An attack pulls you this far, in tiles, so that you arrive after `ms`. Fast at first, and walls stop it. Returns how far along x and z. */
-  pullTo(dir: number, far: number, ms: number): readonly [number, number] {
-    const last = Math.max(PULLS.length, Math.floor(ms / STEP_MS)), sum = [0, 0] as [number, number];
-    this.pulls = Array.from({ length: last }, (_, i) => {
-      const part = far * (PULLS[i - last + PULLS.length] ?? 0), step = [fine(Math.sin(dir) * part), fine(Math.cos(dir) * part)] as const;
-      sum[0] += step[0]; sum[1] += step[1];
-      return step;
-    });
-    return [fine(sum[0]), fine(sum[1])];
-  }
   /** An attack carries you along, by so much in each of the next steps. */
-  pullAlong(dir: number, steps: readonly number[]) { this.pulls = steps.map(part => [fine(Math.sin(dir) * part), fine(Math.cos(dir) * part)] as const); }
+  pullAlong(dir: number, steps: readonly number[]) { this.stopPull(); this.pulls = steps.map(part => [fine(Math.sin(dir) * part), fine(Math.cos(dir) * part)] as const); }
   /** Ends a pull early. */
-  stopPull() { this.pulls = []; }
+  stopPull() { this.pulls = []; this.swept = null; }
+  /** The weight of a swing takes you along. Asked once for each step, with the moment at which you will be seen at its end, and says how far along x and z, or null for not at all. */
+  swept: ((until: number) => readonly [number, number] | null) | null = null;
 
   private flush() {
     if (this.face !== null) this.told = { face: tidy(this.face), at: this.told.at };
@@ -251,8 +242,6 @@ export class Game {
 
 /** How long most of a turn takes you, in milliseconds. settling: how much longer at first when you begin or stop looking at the mouse, and lasts: until that is over. */
 const TURNS = { usual: 60, settling: 200, lasts: 700 } as const;
-/** What share of a pull each of its steps takes. */
-const PULLS = [0.5, 0.3, 0.2] as const;
 const fine = (n: number) => Math.round(n * 1000) / 1000;
 
 function show(person: Person, tick: number, elapsedMs: number) {
