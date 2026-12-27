@@ -11,7 +11,7 @@ import { Blaze, BLAZE_SHADER, type Swung } from './blaze';
 import { linear, NOISE } from './field';
 import { aside } from './fx';
 import { LOOK, ORIGINAL, type Element, type Paint } from './look';
-import { BOX_VERTEX, HEAT, HEATS, ONE_FLAME, OneFlame } from './one-flame';
+import { BOX_VERTEX, HEAT, HEATS, ONE_FLAME, OneFlame, UNDER } from './one-flame';
 import { FURTHEST, silhouetteOf, type Silhouette } from './silhouette';
 import { TOKEN } from './skins';
 import type { FlameBox } from '../view/flame-box';
@@ -109,7 +109,7 @@ void main() {
 /** How much room the picture has around the weapon, for tongues that stand out from it. */
 const AIR = 0.5;
 /** It stands exactly where the weapon does, because it is placed by the same matrix, and turns around it to face the eye. */
-const COAT_VERTEX = /* glsl */`uniform vec4 uBox; uniform float uThick, uNear; uniform vec3 uGoes; out vec2 vAt; flat out float vAcross, vShort; flat out vec2 vDrift;
+const COAT_VERTEX = /* glsl */`${UNDER} uniform vec4 uBox; uniform float uThick, uNear; uniform vec3 uGoes; out vec2 vAt; flat out float vAcross, vShort; flat out vec2 vDrift;
 void main() {
   mat3 own = mat3(modelMatrix)/${SIZE}; vec3 X = own[0], Y = own[1], Z = own[2], eye = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]), side = cross(Y, eye); float seen = length(side); side = seen > .01 ? side/seen : normalize(X);
   // A flat blade is narrower from its edge, and mirrored from behind.
@@ -119,10 +119,10 @@ void main() {
   // A weapon that points at the eye is short in the picture. Everything is measured as it is seen, so that its flames aren't squeezed together with it.
   vShort = max(seen, .06); vDrift = vec2(dot(side, up)*.8, dot(along, up)*.8 + .45*vShort);
   float far = max(abs(uBox.x), abs(uBox.y))*abs(vAcross) + ${AIR.toFixed(2)}; float end = uv.y < .5 ? uBox.z : uBox.w, air = uv.y < .5 ? -${AIR.toFixed(2)} : ${AIR.toFixed(2)}; vAt = vec2(mix(-far, far, uv.x), end*vShort + air);
-  vec4 v = viewMatrix*vec4(modelMatrix[3].xyz + Y*end + along*air + side*vAt.x, 1.); v.z += uNear; gl_Position = projectionMatrix*v;
+  vec3 at = modelMatrix[3].xyz + Y*end + along*air + side*vAt.x; vec4 v = viewMatrix*vec4(at, 1.); v.z += uNear; gl_Position = projectionMatrix*v; vUnder = under(at.y, uNear);
 }`;
 /** x runs across the blade and y along it, in tiles. What strikes goes from .2 to L, whatever the weapon is, and x is 0 in its middle and as wide as on a sword. FRONT is what lies over it, and the rest burns behind it. */
-const COAT = /* glsl */`in vec2 vAt; flat in float vAcross, vShort; flat in vec2 vDrift; uniform sampler2D uMap; uniform vec4 uBox; uniform vec2 uEnds; uniform float uThin, uTongue, uOver;
+const COAT = /* glsl */`in vec2 vAt; in float vUnder; flat in float vAcross, vShort; flat in vec2 vDrift; uniform sampler2D uMap; uniform vec4 uBox; uniform vec2 uEnds; uniform float uThin, uTongue, uOver;
 /** How far outside the weapon a point is, in tiles as they are seen. */
 float outside(vec2 p) { vec2 at = vec2(p.x/vAcross, p.y/vShort), in1 = clamp(at, uBox.xz + .013, uBox.yw - .013); float d = (texture(uMap, (in1 - uBox.xz)/(uBox.yw - uBox.xz)).r - .5)*${(FURTHEST * 2).toFixed(2)}; return d*mix(min(abs(vAcross), vShort), 1., .5) + length((at - in1)*vec2(abs(vAcross), vShort)); }
 void main() {
@@ -167,7 +167,7 @@ void main() {
 #endif
 #endif
 #if ELEMENT == 0 && !FRONT
-  heat(r.y - .08, uSolid); return;
+  heat(r.y - .08, uSolid, vUnder); return;
 #endif
   if (r.x <= 0.) discard; paint(r.y);
 #if ELEMENT != 0 && ELEMENT != 4

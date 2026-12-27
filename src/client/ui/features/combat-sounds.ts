@@ -82,7 +82,7 @@ export class FightSounds {
           else if (h.move === 4) { tone(t, 0.16, 250, 460, 0.13, 'triangle'); hiss(t, 0.14, 1200, 3800, 0.13, 0.11); hiss(t + 0.11, 0.3, 380 * p, 2800 * p, 0.95, 0.12); tone(t + 0.13, 0.32, 95, 40, 0.7); }
           else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);
         }
-        // Each pulse of the Bloom Staff has its own sound, see 'pulse'.
+        // Each pulse of the Wooden Staff has its own sound, see 'pulse'.
         else if (h.weapon === 'bloom_staff') break;
         // One straight push through the air.
         else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.06, 0.13, 0.55], [0.06, 0.13, 0.55], [0.14, 0.13, 0.65], [0.24, 0.18, 0.85], [0.03, 0.1, 0.65], [0.03, 0.1, 0.75], [0.05, 0.18, 0.95]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }

@@ -103,7 +103,7 @@ describe("the Silver Spear's lunge", () => {
   });
 });
 
-describe("the Bloom Staff's beam", () => {
+describe("the Wooden Staff's beam", () => {
   it('stops and begins again at once, but never shortens the swing of another weapon', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff', 'acorn_shield'), bo = m.join('Bo', X + 3, Z), cy = m.join('Cy', X - 3, Z), swings = () => m.news('combat').filter(n => n.swing === ada.id).length;
     m.run(200);

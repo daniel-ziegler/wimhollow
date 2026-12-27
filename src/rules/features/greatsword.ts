@@ -1,4 +1,4 @@
-// The Thistle Greatsword takes both hands, so the right mouse button belongs to it too: it drives the blade into the ground, and thorns come up in a line ahead.
+// The Wooden Greatsword takes both hands, so the right mouse button belongs to it too: it drives the blade into the ground, and thorns come up in a line ahead.
 // Its blows are in WEAPONS in combat.ts.
 import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';

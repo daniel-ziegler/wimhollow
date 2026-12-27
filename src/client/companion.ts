@@ -1,7 +1,8 @@
 // Wim, the small spark, in every world with a ruin. Each browser moves its own.
-// On the longer first trail it stays beside you for a while, so that you can look around. Only if you haven't got to what comes next by then does it fly off there, hover over it, and says something very short when you come close. While you gather things for that, it stays beside you instead of flying from one to the next, because Becca didn't like that.
+// On the longer first trail it stays beside you for a while, so that you can look around. Only if you haven't got to what comes next by then does it lead the way there: a little ahead, always in sight, waiting on the spot until you follow. Then it hovers over the place and says something very short when you come close. While you gather things for that, it stays beside you instead of flying from one to the next, because Becca didn't like that.
 // Anywhere else it goes where you go, floats over to a place of your goals once you are near it, and says something when you talk to it.
 // view/features/companion.ts draws it, ui/features/companion.ts shows what it says, and ui/features/map.ts shows where it is.
+import { isHidden } from '../rules/features/views';
 import { hasWim, type WimSays } from '../rules/features/wim';
 import type { WimLineId } from '../rules/wim-lines';
 import type { GuideStep } from '../rules/features/guide-steps';
@@ -26,8 +27,10 @@ const PACE = {
   speaks: 4.5, edge: 2.4, hushes: 12.5,
   /** Its short words stay this long, and come again if you are still there after so long, in milliseconds. */
   stays: 5000, again: 30_000,
-  /** On the longer first trail: so long it stays beside you before it flies off to what comes next, in milliseconds, unless you come this close to that yourself, in tiles. Becca asked for half a minute to a minute. */
+  /** On the longer first trail: so long it stays beside you before it leads the way to what comes next, in milliseconds, unless you come this close to that yourself, in tiles. Becca asked for half a minute to a minute. */
   patience: 45_000, joins: 4,
+  /** On the way there it gets at most this far ahead of you, in tiles, so that you still see it. Then it waits right there until you are this close again. The same on an upright screen. */
+  leash: 5, follows: 3.2, leashNarrow: 3.4, followsNarrow: 2.2,
   /** How stiffly it follows, and how fast it flies at most, in tiles a second. */
   pull: 4.2, fastest: 13,
   /** On its way to a place it goes for a spot this far along the way, in tiles, which makes it a little faster than you walk. Closer than `lands` it goes straight there. */
@@ -66,6 +69,8 @@ export class Companion {
   /** What it said last by itself, and when. */
   private spoke: WimLineId | null = null; private spokeAt = -Infinity;
   private route: Route | null = null; private along = 0;
+  /** The step of the way where it waits for you to follow, and which steps it would be seen at. */
+  private goal = 0; private readonly clearest = new Map<number, boolean>();
   private heading = 0; private last = { x: 0, z: 0 };
 
   constructor(private readonly game: Game) {}
@@ -160,7 +165,7 @@ export class Companion {
     this.waiting = far < (narrow ? (this.waiting ? PACE.leavesNarrow : PACE.waitsNarrow) : this.waiting ? PACE.leaves : PACE.waits);
     if (stop && this.leading && (this.idle > PACE.patience || far < PACE.joins)) this.off = true;
     if (this.leading) this.waiting = false;
-    const leads = this.leading && stop !== null && this.off, to = leads ? this.wayTo(this.by(stop), dt) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me);
+    const leads = this.leading && stop !== null && this.off, to = leads ? this.lead(me, stop, narrow, dt) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me);
     if (!leads) {
       this.route = null;
       // It comes back to you, and you see it come.
@@ -185,20 +190,42 @@ export class Companion {
     const isWide = aside > 1.5 && innerWidth < innerHeight, right = aside * (isWide ? 0.55 : 1), up = isWide ? aside : 0;
     return { x: x + RIGHT.x * right - DOWN.x * up, z: z + RIGHT.z * right - DOWN.z * up };
   }
-  /** Where to go for now on its way there, along the paths, as you would walk. */
-  private wayTo(to: Spot, dt: number): Spot {
-    const { at } = this;
-    if (apart(at, to) < PACE.lands) { this.route = null; return to; }
-    if (!this.route || apart(this.route.to, to) > 0.5) { this.route = new Route(this.game.land, at, to); this.along = 0; }
+  /**
+   * Where to go for now on its way there, along the paths, as you would walk. It is never out of your sight unless you walk away:
+   * it goes to the farthest spot of the way that is near you and has no treetop in front of it, and waits there until you follow.
+   */
+  private lead(me: Spot, stop: Stop, narrow: boolean, dt: number): Spot {
+    const { at } = this, to = this.by(stop), leash = narrow ? PACE.leashNarrow : PACE.leash;
+    // Whoever is there already, or closer to it than Wim, needs no waiting for.
+    const isPast = apart(me, stop) < apart(at, stop) || apart(me, stop) - stop.aside < PACE.joins;
+    if (apart(at, to) < PACE.lands && (isPast || apart(to, me) < leash)) { this.route = null; return to; }
+    if (!this.route || apart(this.route.to, to) > 0.5) { this.route = new Route(this.game.land, at, to); this.along = this.goal = 0; this.clearest.clear(); }
     const { route } = this;
-    if (!route.found) { route.search(Math.max(1.5, Math.min(6, dt * 80))); if (!route.found) return at; }
+    if (!route.found) { route.search(Math.max(1.5, Math.min(6, dt * 80))); if (!route.found) return this.beside(me); }
+    const { steps } = route;
     let best = Infinity;
-    route.steps.forEach((s, i) => { const far = apart(s, at); if (far < best - 0.01) { best = far; this.along = i; } });
+    steps.forEach((s, i) => { const far = apart(s, at); if (far < best - 0.01) { best = far; this.along = i; } });
+    // It has lost the way, so it looks for another.
+    if (best > PACE.strays) { this.route = null; return at; }
+    if (isPast) this.goal = steps.length - 1;
+    else if (this.goal === 0 || apart(at, me) < (narrow ? PACE.followsNarrow : PACE.follows)) {
+      for (let i = Math.max(this.goal, this.along) + 1; i < steps.length; i++) {
+        // Where all of the way near you is under trees, it goes on to the first gap.
+        if (this.goal > this.along && apart(steps[i]!, me) > leash) break;
+        if (this.isClear(i)) this.goal = i;
+      }
+    }
     let i = this.along;
-    for (let far = 0; far < PACE.ahead && i < route.steps.length - 1; i++) far += apart(route.steps[i + 1]!, route.steps[i]!);
-    // Nothing stops a spark, so where the way ends or it has lost it, it flies straight on.
-    if (best > PACE.strays || i >= route.steps.length - 1) { const off = apart(at, to), share = Math.min(1, PACE.ahead / off); return { x: at.x + (to.x - at.x) * share, z: at.z + (to.z - at.z) * share }; }
-    return route.steps[i]!;
+    for (let far = 0; far < PACE.ahead && i < this.goal; i++) far += apart(steps[i + 1]!, steps[i]!);
+    // Nothing stops a spark, so where the way ends it flies straight on.
+    if (i >= steps.length - 1) { const off = apart(at, to), share = Math.min(1, PACE.ahead / off); return { x: at.x + (to.x - at.x) * share, z: at.z + (to.z - at.z) * share }; }
+    return steps[i]!;
+  }
+  /** Whether you would see it at this step of the way, with a little room above it. */
+  private isClear(i: number): boolean {
+    let is = this.clearest.get(i);
+    if (is === undefined) this.clearest.set(i, is = [0.4, 1.2, 2].every(high => !isHidden(this.game.land, this.route!.steps[i]!, high)));
+    return is;
   }
 }
 

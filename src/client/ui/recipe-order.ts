@@ -28,7 +28,7 @@ const ROCKS: Record<Ore, number> = { stone: 1, amber: 1, dawnsilver: 3 };
 for (const ore of Object.keys(ORES) as Ore[]) for (const item of Object.values(IN_ROCKS[ore])) LATER[item] = ROCKS[ore];
 Object.assign(LATER, { amber: ROCKS.amber, dawnsilver: ROCKS.dawnsilver });
 
-/** What it is made from that people craft too, such as the Thistle Sword for the Silver Sword. */
+/** What it is made from that people craft too, such as the Wooden Sword for the Silver Sword. */
 const madeFrom = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item]) => item).filter(isRecipeId);
 export const stageOf = (id: RecipeId): number => Math.max(LATE.includes(id) ? 3 : 0, ...listItems(RECIPES[id].needs).map(([item]) => LATER[item] ?? (isRecipeId(item) ? stageOf(item) : 0)));
 const rootOf = (id: RecipeId): RecipeId => { const [from] = madeFrom(id); return from ? rootOf(from) : id; };

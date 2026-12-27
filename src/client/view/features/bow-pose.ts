@@ -1,4 +1,4 @@
-// How someone stands with the Thistle Bow: side on, the string drawn back, and the kick when it is let go. combat.ts uses it for the body and bow.ts for the string.
+// How someone stands with the Wooden Bow: side on, the string drawn back, and the kick when it is let go. combat.ts uses it for the body and bow.ts for the string.
 import { moveIn, type WeaponName } from '../../../rules/features/combat';
 import { clamp } from '../../../rules/numbers';
 import type { Blade } from '../../game';
