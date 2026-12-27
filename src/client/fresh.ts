@@ -18,6 +18,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'patch-list', name: 'Patchwork list', line: 'Patches in use stay in the list, gray, with how many are free. In a small window, the mouse wheel scrolls the list sideways.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle,answer.firefly', fight: 'still', sews: true },
   { id: 'efficacy', name: 'Efficacy patches', line: 'Attack and watch the damage. On the right, under Patches, turn the Sun Button and the Sunflower on and off.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,answer.firefly,sun_button,sunflower', fight: 'still' },
   { id: 'bow', name: 'Bow release', line: 'Hold left click: two quick shots, then a long draw. Watch the bow arm as you let go, and the arrows all the way.', feel: 'willow_bow,-,-,leather_boots', fight: 'apart' },
   { id: 'hits', name: 'Hit effects', line: 'Pick a hit effect at the top right and hit the enemies. Try other weapons and fire too.', feel: 'moonsliver,-,-,leather_boots', fight: 'still' },
