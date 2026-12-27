@@ -13,9 +13,10 @@ import { TEST } from '../../address';
 import { elementsOf } from '../../elements';
 import { fightOf, ownStops, TURNING, type Happening, type SeenImp, type Swing } from '../../fight';
 import type { Blade, Game, More, Person, Pose } from '../../game';
+import { DROPS } from '../../../rules/features/drops';
 import type { ItemId } from '../../../rules/items';
 import { Sting } from '../../pack/sting';
-import { ITEM_SHAPES } from '../items';
+import { shapeOfItem, soonShown } from '../items';
 import { DAWN, GLINTS, LIFE } from '../gear/dawnsilver';
 import { COLORS, INK } from '../palette';
 import { Batch, ON_GROUND } from '../ink';
@@ -716,6 +717,7 @@ class CombatScene implements Scene {
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(private readonly game: Game) {
+    soonShown(['thistle_tuft', ...Object.values(DROPS)]);
     coresOf(game).foe = id => this.foes.get(id)?.core ?? null;
     this.fight = fightOf(game); this.wind = airOf(game); this.wind.bits = this.bits;
     this.stir = new Stir(game, this.fight, this.bits, this.sparks, (dir, tiles, now) => this.kicks(dir, tiles, now));
@@ -763,7 +765,7 @@ class CombatScene implements Scene {
       tuft.spot.rotation.y = q * 9; tuft.spot.scale.setScalar(1.7 * (1 - e * 0.6)); tuft.spot.updateMatrix();
     }
     for (const { item } of this.tufts) if (!this.won.has(item)) {
-      const { solid, glow } = ITEM_SHAPES[item](), made = [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])];
+      const { solid, glow } = shapeOfItem(item), made = [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])];
       this.won.set(item, made); this.group.add(...made.map(b => b.group));
     }
     for (const [item, made] of this.won) for (const b of made) b.place(this.tufts.filter(t => t.item === item).map(t => t.spot.matrix));

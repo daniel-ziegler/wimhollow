@@ -14,7 +14,7 @@ import { CAIRNS_REACH } from './cairns';
 import { isDown } from './combat';
 import { isIntro } from './guide-steps';
 import type { Feature } from './feature';
-import { hides, keepOut } from './gathering';
+import { hidden, keepOut } from './gathering';
 import { gainHarvestXp } from './levels';
 
 /** To everyone, because they see it in someone's hand: how many waterings are in whose pail, and whether they fill it right now. */
@@ -34,7 +34,7 @@ function roomOn(land: Land, people: readonly Spot[]): Room {
     && ![boss, arena, mantis].some(open => open && near(open, at, open.radius + ROOM)) && !closed.some(c => near(c, at, c.radius + ROOM))
     && !things.some(t => t.kind === 'cairns' ? near(t, at, CAIRNS_REACH) : thingInfo(t.kind).grid === undefined && near(t, at, t.kind === 'planter' ? 0.9 : t.kind === 'pickup' || t.kind === 'gem_plant' || t.kind === 'loot' ? LOW_GAP : THING_GAP))
     // Under a treetop nobody would find it again.
-    && !land.map.scenery.some(s => near(s, at, 12) && !land.felled.has(s.id) && hides(s, at.x, at.z));
+    && !hidden(land, at.x, at.z);
 }
 /** The middle of the tile for a planter near this spot, or null. The browser asks too, to show where it would go. */
 export function planterSpot(land: Land, people: Iterable<Spot>, x: number, z: number): Spot | null {
