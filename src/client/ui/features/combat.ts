@@ -81,6 +81,7 @@ export const combat: StartScreen = app => {
       // Only once you are free, so that letting go doesn't leave one more punch waiting.
       if (held.size && now - since > HOLD && !fight.busy(app.game.you, now)) fight.want(now, true);
       const to = fight.follow(now, aim()); if (to) app.ask('bow', to);
+      const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);
       go(now, aim());
       const word = fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? 'Heal' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
       if (punch.textContent !== word) punch.textContent = word;
