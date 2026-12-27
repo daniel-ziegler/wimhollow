@@ -30,6 +30,14 @@
 #unlocked .needs :is(img, .no-picture) { width: calc(62 * var(--c)); height: calc(62 * var(--c)); }
 #unlocked .needs b { margin-bottom: calc(3 * var(--c)); font: 600 calc(25 * var(--c))/1 Fredoka, sans-serif; }
 
+/* Several new recipes on one card: only their pictures and names. */
+#unlocked .many .in { display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: calc(12 * var(--c)) calc(8 * var(--c)); }
+#unlocked .many .in > span { min-width: 0; display: grid; justify-items: center; align-content: start; }
+#unlocked .many .in :is(img, .no-picture) { width: calc(96 * var(--c)); height: calc(96 * var(--c)); }
+/* Its name stands below anyway. */
+#unlocked .many .no-picture { box-sizing: border-box; border: calc(4 * var(--c)) dashed #d3b77d; border-radius: 50%; font-size: 0; }
+#unlocked .many strong { margin: calc(5 * var(--c)) 0 0; font-size: calc(23 * var(--c)); line-height: 1.05; text-align: center; white-space: normal; }
+
 /* ---- the sign on the bag ---- */
 .sign { position: absolute; z-index: 3; pointer-events: none; }
 .sign svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -46,14 +54,14 @@
 @keyframes bag-hop { 40% { scale: 1.16 .9; } 70% { scale: .95 1.06; } }
 
 /* ---- new in the bag ---- */
-#bag .recipes .pocket.new { background: var(--t1); box-shadow: inset 0 calc(17 * var(--p)) 0 #a5a4f2, inset 0 calc(20 * var(--p)) 0 var(--ink), 0 0 0 max(6 * var(--p), 3px) #a5a4f2; }
+#bag .recipes .pocket.new { background: var(--t1); box-shadow: inset 0 calc(15 * var(--p)) 0 #a5a4f2, inset 0 calc(18 * var(--p)) 0 var(--ink), 0 0 0 max(6 * var(--p), 3px) #a5a4f2; }
 #bag .recipes .pocket.new::after { border-color: #dcdcff; opacity: 1; }
 #bag .recipes .pocket.arrives { animation: new-pop .5s .1s; }
-#bag .pocket .glow { position: absolute; left: 50%; top: calc(22 * var(--p)); translate: -50% 0; width: calc(206 * var(--p)); height: calc(206 * var(--p)); }
-#bag .pocket .spray { position: absolute; z-index: 1; width: calc(130 * var(--p)); height: calc(130 * var(--p)); overflow: visible; pointer-events: none; }
-#bag .pocket .spray.up { right: calc(-50 * var(--p)); top: calc(-44 * var(--p)); rotate: 90deg; animation: spray 3.5s ease-in-out infinite alternate; }
-#bag .pocket .spray.down { left: calc(-50 * var(--p)); bottom: calc(-40 * var(--p)); rotate: 270deg; animation: spray 4.1s ease-in-out infinite alternate-reverse; }
-#bag em.fresh { right: auto; left: 50%; translate: -50% 0; top: calc(-24 * var(--p)); padding: calc(6 * var(--p)) calc(24 * var(--p)); background: #a5a4f2; font-size: max(29 * var(--p), .86rem); }
+#bag .pocket .glow { position: absolute; left: 50%; top: calc(16 * var(--p)); translate: -50% 0; width: calc(134 * var(--p)); height: calc(134 * var(--p)); }
+#bag .pocket .spray { position: absolute; z-index: 1; width: calc(84 * var(--p)); height: calc(84 * var(--p)); overflow: visible; pointer-events: none; }
+#bag .pocket .spray.up { right: calc(-32 * var(--p)); top: calc(-28 * var(--p)); rotate: 90deg; animation: spray 3.5s ease-in-out infinite alternate; }
+#bag .pocket .spray.down { left: calc(-32 * var(--p)); bottom: calc(-26 * var(--p)); rotate: 270deg; animation: spray 4.1s ease-in-out infinite alternate-reverse; }
+#bag em.fresh { right: auto; left: 50%; translate: -50% 0; top: calc(-24 * var(--p)); padding: calc(3 * var(--p)) calc(16 * var(--p)); background: #a5a4f2; font-size: max(23 * var(--p), .7rem); }
 #bag .pocket.new em:not(.fresh) { top: auto; bottom: calc(-18 * var(--p)); right: 50%; translate: 50% 0; }
 @keyframes new-pop { 50% { scale: 1.07; } }
 @keyframes spray { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }

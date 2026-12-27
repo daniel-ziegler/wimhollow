@@ -9,12 +9,13 @@ import { Batch, SOLID } from '../ink';
 import { bare, join, part } from '../shapes';
 import { castAt, DEEP, PALE, PETAL, shotAt } from './bellstilt-figure';
 import type { FeatureView, Scene } from './scene';
+import { clamp, smooth } from '../../../rules/numbers';
 
 const { speed: SPEED, flies: FLIES } = BELLSTILT.petal, TAU = Math.PI * 2, SIDES = 96;
 const PUFFS = 88;
 /** The poison is gone from the rules at its end, so it thins out a little before. */
 const OPENS = 260, FADES = 900, SPLASH = 380;
-const clamp = (v: number) => Math.max(0, Math.min(1, v)), out3 = (t: number) => 1 - (1 - clamp(t)) ** 3, smooth = (t: number) => t * t * (3 - 2 * t);
+const out3 = (t: number) => 1 - (1 - clamp(t)) ** 3;
 
 /** One ball of the cloud. `away` is its place from the middle, as a share of how far the cloud gets that way. */
 interface Puff { way: number; away: number; size: number; /** It thins out sooner or later than others, from 0 to 1. */ late: number; beat: number; turn: number }
@@ -102,6 +103,7 @@ function live(game: Game): Scene {
 
   return {
     group,
+    first: () => [new THREE.Mesh(area(), wisps())],
     welcome() { for (const id of [...clouds.keys()]) drop(id); darts.clear(); sick.clear(); splashes = []; slams = []; },
     news(message) {
       const m = message as BellstiltNews, now = performance.now();

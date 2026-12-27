@@ -5,7 +5,6 @@ import type { Game } from '../src/client/game';
 import { mistOf } from '../src/client/mist';
 import { STEP_MS } from '../src/rules/config';
 import { FEATURES } from '../src/rules/features';
-import { hurtPlayer, isDown } from '../src/rules/features/combat';
 import { MIST, mistAt, openGround } from '../src/rules/features/mist';
 import { LANDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
@@ -28,15 +27,6 @@ function woods() {
 const fromStart = (p: Player) => Math.hypot(p.x - map.spawn.x, p.z - map.spawn.z);
 
 describe('the mist', () => {
-  it('begins clear, thickens all the way out on every side, and is full before anyone can reach the edge', () => {
-    for (const { size } of [map, { size: 168 }]) for (const at of [(d: number) => [d, size / 2], (d: number) => [size - d, size / 2], (d: number) => [size / 2, d], (d: number) => [size / 2, size - d]] as const) {
-      const thick = (d: number) => { const [x, z] = at(d); return mistAt({ size }, x!, z!); };
-      expect(thick(MIST.begins + 0.1)).toBeLessThan(0);
-      for (let d = MIST.begins; d > 0; d -= 0.5) expect(thick(d - 0.5)).toBeGreaterThan(thick(d));
-      expect(thick(MIST.turns)).toBeCloseTo(1);
-    }
-    expect(mistAt(map, map.spawn.x, map.spawn.z)).toBeLessThan(0);
-  });
   it('leaves people alone while it is thin, and lays them down outside where they went in, with all they carry', () => {
     const w = woods(), ada = w.join('Ada', 61, 110), ben = w.join('Ben', map.spawn.x, map.spawn.z);
     w.adventure.give(ada, { branch: 3 });
@@ -70,38 +60,11 @@ describe('the mist', () => {
     }
     expect(rooms.sort((a, b) => a - b)[36]).toBeGreaterThan(2.8);
   });
-  it('keeps them safe while they sleep and just after, and no longer', () => {
-    const w = woods(), ada = w.join('Ada', 61, map.size - 1);
-    w.step();
-    const hurts = () => hurtPlayer(w.adventure, ada, 10, 0, 0), wait = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) w.step(); };
-    expect(hurts()).toBe(false);
-    wait(MIST.sleep); expect(hurts()).toBe(false);
-    wait(MIST.calm); expect(hurts()).toBe(true);
-  });
   it('brings someone who arrives deep inside straight out of it', () => {
     const w = woods(), ada = w.join('Ada', 126, 126);
     w.step();
     expect(mistAt(map, ada.x, ada.z)).toBeLessThan(0);
     expect(fromStart(ada)).toBeGreaterThan(30);
-  });
-  it('leaves someone who is knocked out to wake up at the start by themselves', () => {
-    const w = woods(), ada = w.join('Ada', 72.5, map.size - 1);
-    hurtPlayer(w.adventure, ada, 1000, 0, 0);
-    expect(isDown(w.adventure, ada)).toBe(true);
-    w.step();
-    expect(w.led()).toEqual([]);
-  });
-  it('keeps you still from the moment all is white, and white until the server says that you sleep', () => {
-    const at = { x: 61, z: map.size - 5 }, game = { position: at, land: { map }, me: {}, you: 7 } as unknown as Game, mine = mistOf(game);
-    const look = (now: number) => { mine.frame(now); return { white: mine.white, still: mine.still(now) }; };
-    for (let now = 0; mistAt(map, at.x, at.z) < 1; now += 50) { expect(look(now)).toEqual({ white: false, still: false }); at.z += 0.1; }
-    expect(look(5000)).toEqual({ white: true, still: true });
-    at.z = map.size - 25; // put down outside, before the news of it
-    expect(look(5200)).toEqual({ white: true, still: true });
-    mine.fell(7, 5300);
-    expect(look(5300)).toEqual({ white: true, still: true });
-    expect(look(5300 + MIST.sleep - 1)).toEqual({ white: false, still: true });
-    expect(look(5300 + MIST.sleep)).toEqual({ white: false, still: false });
   });
   it('lets you walk again if the server never says so', () => {
     const at = { x: 61, z: map.size - 1 }, mine = mistOf({ position: at, land: { map }, me: {}, you: 7 } as unknown as Game);

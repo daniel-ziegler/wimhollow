@@ -1,0 +1,27 @@
+// What each puzzle brings in a world with gear, and what people know without one. This is the one list of it, so that recipes are easy to move.
+// A solved puzzle teaches the whole group one recipe: those of FIRST in their order, whichever puzzles people solve, and then any other at random.
+// How one is picked is in features/teaching.ts. Which board stands at which place is in features/puzzle-places.ts.
+import type { ItemId, RecipeId } from './items';
+
+/** The plain ones, which everyone knows from the start. */
+export const KNOWN: readonly RecipeId[] = ['workbench', 'planter', 'pail', 'garden_plot', 'pick_stone'];
+/** A sword and a dash, then a shield for whoever protects the others, and a staff and a light for whoever heals them. */
+export const FIRST: readonly RecipeId[] = ['thorn_sword', 'leather_boots', 'acorn_shield', 'bloom_staff', 'glow_lantern'];
+/** Patches are of no use without a needle. So the first Needle that anyone in the group gets brings these, and puzzles teach patches only after that. */
+export const WITH_NEEDLE: readonly RecipeId[] = ['bramble_thorn', 'cloth_heart'];
+/** Whoever first has one of these teaches the group what is made of it: a pendant from what a boss drops, a pickaxe from the first amber, and a pickaxe and a sword from the first silver. */
+export const FROM_PARTS: { readonly [I in ItemId]?: readonly RecipeId[] } = { living_thread: ['life_pendant'], ember: ['fire_pendant'], storm_pearl: ['lightning_pendant'], amber: ['pick_amber'], dawnsilver: ['pick_silver', 'moonsliver'] };
+/** These take something that only the mountain has, so they come once the way there is open. */
+export const LATE: readonly RecipeId[] = ['magpie_nest', 'queen_bee', 'gem_heart', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'edelweiss_spear', 'storm_staff'];
+/** These come along with another recipe, because they are of little use without it. */
+export const ALONG: { readonly [R in RecipeId]?: RecipeId } = { willow_bow: 'spool_quiver' };
+
+export interface Teaches { /** Always this one, whenever it is solved. */ recipe?: RecipeId; /** For each person, once: what opens a boss. */ gives?: ItemId }
+/** The puzzles that bring something of their own. */
+export const TEACHES: { readonly [puzzle: string]: Teaches } = {
+  garden2: { gives: 'golden_thimble' },
+  // It has the chest with the builder's wand.
+  garden3: { recipe: 'builders_wand' },
+  cairns1: { gives: 'waking_coal' },
+  garden6: { gives: 'sky_bell' },
+};

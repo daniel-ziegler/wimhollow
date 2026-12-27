@@ -1,7 +1,9 @@
 // Feeding the crow beside a puzzle: a bubble over it shows what it wants. A click on it, or E, gives it one. See rules/features/crow.ts.
-import { CAIRN_STEP, CLUES, FOOD, hintFor, type CrowNews } from '../../../rules/features/crow';
+import { cairnsIn } from '../../../rules/features/cairns';
+import { CLUES, FOOD, hintFor, type CrowNews } from '../../../rules/features/crow';
 import { HINT_PLACES } from '../../../rules/features/hints-try';
-import { GARDENS, reachOf } from '../../../rules/features/puzzle-board';
+import { FENCINGS } from '../../fencing';
+import { reachOf } from '../../../rules/features/puzzle-board';
 import { solve } from '../../../rules/features/cairn-stones';
 import { itemInfo, type ItemId } from '../../../rules/items';
 import { stacking } from '../../stacking';
@@ -14,6 +16,8 @@ import type { StartScreen } from './screen';
 const NEAR = 1.7, OVER = 1.2;
 /** Nobody means to feed it twice this fast, in milliseconds. */
 const PAUSE = 700;
+/** Undo jumps three times, each lower than the last. `translate`, because its slow glow already uses `scale`. */
+const BOUNCE = [0, -1.5, 0, -0.9, 0, -0.4, 0].map((up, i) => ({ translate: `0 ${up}rem`, easing: i % 2 ? 'ease-in' : 'ease-out' })), BOUNCE_MS = 1100;
 
 export const crow: StartScreen = app => {
   const { game } = app, bubble = document.createElement('button');
@@ -25,7 +29,7 @@ export const crow: StartScreen = app => {
   document.getElementById('hud')!.prepend(bubble);
 
   const garden = (id: string) => [...game.land.things.values()].find(t => t.kind === 'garden' && t.state.board === id);
-  const cairns = () => [...game.land.things.values()].find(t => t.kind === 'cairns');
+  const cairns = () => cairnsIn(game.land.things.values());
   const food = (place: string): ItemId => (place === 'cairns' ? FOOD.cairns : FOOD.garden);
   const has = () => (at === null ? 0 : game.bag[food(at)] ?? 0);
   function feed() {
@@ -39,12 +43,17 @@ export const crow: StartScreen = app => {
   /** Which crow you can feed from here, if it still has something to say. */
   function place(): string | null {
     const { x, z } = game.position;
-    if (stacking.near && crows.has('cairns')) return stacking.ready && !stacking.tip && !stuck ? 'cairns' : null;
+    if (stacking.near && stacking.place === 'cairns1' && crows.has('cairns')) return stacking.hasHints && stacking.ready && !stacking.tip ? 'cairns' : null;
     // Only in the closer view.
     if (!document.body.classList.contains('at-garden')) return null;
-    return GARDENS.find(g => crows.has(g.id) && Math.hypot(x - g.x, z - g.z) < reachOf(g) + NEAR && Number(garden(g.id)?.state.clues) < CLUES[g.id]!.order.length)?.id ?? null;
+    return FENCINGS.map(f => f.garden).find(g => crows.has(g.id) && Math.hypot(x - g.x, z - g.z) < reachOf(g) + NEAR && Number(garden(g.id)?.state.clues) < CLUES[g.id]!.order.length)?.id ?? null;
   }
-  const isStuck = () => stacking.step === CAIRN_STEP && !stacking.solved && solve(stacking.board, stacking.stones) === null;
+  /** At every refusal, also when Undo is lit already. */
+  function bounceUndo() {
+    if (!stacking.hasHints || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.querySelector('#cairn-buttons button')?.animate(BOUNCE, BOUNCE_MS);
+  }
+  const isStuck = () => stacking.hasHints && !stacking.solved && solve(stacking.board, stacking.stones) === null;
 
   // On a page made for trying the hints, buttons lead from one puzzle to the next.
   if (__TRY__.includes('show=hints')) {
@@ -61,10 +70,10 @@ export const crow: StartScreen = app => {
 
   return {
     welcome() { stuck = false; },
-    news(news) { const said = news as CrowNews; if ('stuck' in said) { stuck = true; stacking.stuck = true; } },
+    news(news) { const said = news as CrowNews; if ('stuck' in said) { stuck = true; stacking.stuck = true; bounceUndo(); } },
     changed() { if (stuck) { stuck = isStuck(); if (stuck) stacking.stuck = true; } },
     frame() {
-      stacking.tip = stacking.step === CAIRN_STEP && stacking.ready ? hintFor(stacking.stones, cairns()?.state.hint) : null;
+      stacking.tip = stacking.hasHints && stacking.ready ? hintFor(stacking.stones, cairns()?.state.hint) : null;
       at = place();
       const crow = at === null ? undefined : crows.get(at);
       app.pin(bubble, crow && !crow.busy ? { x: crow.x, y: at === 'cairns' ? 0.35 : OVER, z: crow.z } : null);

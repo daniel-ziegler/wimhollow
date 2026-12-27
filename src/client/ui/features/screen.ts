@@ -6,6 +6,7 @@ import type { Scenery } from '../../../rules/map';
 import type { Thing } from '../../../rules/things';
 import type { Game } from '../../game';
 import type { Look } from '../../view/view';
+import { startsInDev } from '../dev-mode';
 import type { Use } from '../use';
 
 /** What a feature's screens can see and do. */
@@ -28,10 +29,12 @@ export interface App {
   dropTool(): void;
   /** Where the mouse points on the ground right now. null on a touch screen, and when the mouse is elsewhere. */
   readonly pointer: { x: number; z: number } | null;
+  /** The friend that the mouse or a tap is on, who has a line around them, or yourself. null for anything else. */
+  readonly pointedAt: number | null;
   /** Lets go of the mouse, such as after a puzzle: people look where they walk until they use it again. */
   restMouse(): void;
-  /** The point on the ground under a point on the screen. */
-  ground(clientX: number, clientY: number): { x: number; z: number };
+  /** The point on the ground under a point on the screen. high: how high the ground is there, if not as high as where you stand. */
+  ground(clientX: number, clientY: number, high?: number): { x: number; z: number };
   /** Moves the view to one place, close enough to fit it, until you call it with null. */
   look(at: Look | null): void;
   /** Keeps an element of yours over a point of the world, y tiles above the ground, and hides it when that is off the screen. null hides it. Its place is set with `transform`, so put it at 0, 0. */
@@ -46,8 +49,9 @@ export interface App {
 
 /** Something that E can do and that isn't a thing, such as petting an animal. far: how many tiles away it is. at: where the button over it goes.
  * figure: how it is drawn, which gets the faint white line. Things get both by themselves.
+ * thing: the number of a thing that it belongs to, which then gets the line.
  * sign: a button of your own that shows instead of the usual one. It has the class `now` while E does this. */
-export interface Offer extends Use { far: number; at: { x: number; y: number; z: number }; figure?: Object3D | null; use(): void; sign?: HTMLElement }
+export interface Offer extends Use { far: number; at: { x: number; y: number; z: number }; figure?: Object3D | null; thing?: number; use(): void; sign?: HTMLElement }
 
 /** One feature's buttons and panels. Leave out what you don't need. */
 export interface Screen {
@@ -84,8 +88,8 @@ export const clickless = (): boolean => document.body.classList.contains('at-gar
 /** Where such a key aims: at the mouse while you look at it, and otherwise null, for whatever is near. */
 export const keyAim = (app: App) => (app.game.face === null ? null : app.pointer);
 
-/** Dev mode, for the people who make the game: add ?dev to the address. It only decides what is shown here, not what the rules allow. */
-export const DEV = new URLSearchParams(__TRY__ || location.search).has('dev');
+/** Dev mode, for the people who make the game: add ?dev to the address, or turn it on in the game (ui/dev-mode.ts). It only decides what is shown here, not what the rules allow. */
+export const DEV = startsInDev();
 
 /** The column on the left where buttons and small panels go. */
 export function side(): HTMLElement {

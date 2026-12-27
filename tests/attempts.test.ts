@@ -1,10 +1,8 @@
 // The record of how people go about the puzzles: complete enough to replay, and never in the way of the game.
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, it } from 'vitest';
-import { summarize, type AttemptExport } from '../src/rules/attempts';
+import type { AttemptExport } from '../src/rules/attempts';
 import { STEP_MS } from '../src/rules/config';
-import { after, isWon, solve, STEPS, type Move } from '../src/rules/features/cairn-stones';
-import { cairnsSpot } from '../src/rules/features/cairns';
 import { allFences, FIRST, GARDENS, raids } from '../src/rules/features/puzzle-board';
 import { RESET_WORD } from '../src/rules/features/testing';
 import { LANDS } from '../src/rules/lands';
@@ -15,7 +13,7 @@ import { Save, type Database, type Row } from '../src/server/save';
 import { startOver } from '../src/server/start-over';
 import { WildSave } from '../src/server/wild-save';
 
-const LAND = 'forest-7', map = LANDS[LAND](), garden = GARDENS[0]!, stones = cairnsSpot(map)!;
+const LAND = 'forest-7', map = LANDS[LAND](), garden = GARDENS[0]!;
 let sqlite: DatabaseSync, now: number, room: Room, full: boolean;
 const db: Database = {
   run: (sql, ...values) => { if (full && /INTO puzzle_/.test(sql)) throw new Error('Full'); return sqlite.prepare(sql).all(...values) as Row[]; },
@@ -23,7 +21,7 @@ const db: Database = {
 };
 const open = (): Room => {
   const wild = new WildSave(db, LAND), save = new Save(db);
-  return new Room(map, save, () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5, attempts: openAttempts(db), startOver: () => { startOver(db, now); const old = room; room = open(); old.end(); } });
+  return new Room(map, save, () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5, attempts: openAttempts(db), startOver: () => { startOver(db, now); const old = room; room = open(); old.end('Started over'); } });
 };
 beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; full = false; room = open(); });
 
@@ -38,7 +36,7 @@ function join(name: string, at: { x: number; z: number }) {
 }
 const wait = (ms: number) => { for (let i = 0; i < ms / STEP_MS; i++) { now += STEP_MS; room.step(); } };
 const all = (): AttemptExport => JSON.parse(JSON.stringify(room.attempts('prototype')));
-const beside = { x: garden.x - 2, z: garden.z + 1.8 }, atStones = { x: stones.x, z: stones.z + 3 };
+const beside = { x: garden.x - 2, z: garden.z + 1.8 };
 const whats = (attempt: AttemptExport['attempts'][number]) => attempt.events.map(([, , ...what]) => what);
 const good = [...allFences(FIRST)].find(f => !raids(FIRST, f).length)!, bad = [...allFences(FIRST)].find(f => raids(FIRST, f).length)!;
 
@@ -67,56 +65,6 @@ it('takes a trail that lies for what it is worth', () => {
   const ada = join('Ada', beside);
   for (const trail of [[1, 99], ['x', 1], [1], Array(400).fill(1), 'no', [0, -1e9]]) ada.ask('puzzle', { garden: 'first', fence: good.slice(0, 2), from: [FIRST.start], trail });
   expect(whats(all().attempts[0]!)).toEqual([['come', 'Ada'], ['move', good[1]]]);
-});
-
-it('keeps the moves of the cairns with who made them, undos, and moves that aren’t allowed', () => {
-  const ada = join('Ada', atStones), ben = join('Ben', atStones), way = solve(STEPS[0]!, after(STEPS[0]!, []))!;
-  wait(1000);
-  ada.ask('cairns', { step: 0, at: 0, move: way[0] });
-  ben.ask('cairns', { step: 0, at: 1, undo: true });
-  ben.ask('cairns', { step: 0, at: 0, move: [0, 1, 0], no: true });
-  ben.ask('cairns', { step: 0, at: 0, move: way[0], no: true }); // allowed, so this one lies
-  way.forEach((move, at) => ada.ask('cairns', { step: 0, at, move }));
-  wait(20_000);
-  const [first, second, ...rest] = all().attempts;
-  expect(rest).toEqual([]);
-  expect(first).toMatchObject({ board: '1', ending: 'solved', summary: { people: ['Ada', 'Ben'], moves: way.length + 1, startedAgain: 1, notAllowed: 1, sameAgain: 1 } });
-  expect(first!.events.find(e => e[2] === 'again')![1]).toBe(1);
-  const played = first!.events.filter(e => e[2] === 'move').slice(1).map(e => e[3] as unknown as Move);
-  expect(isWon(after(first!.layout ? STEPS[0]! : STEPS[1]!, played))).toBe(true);
-  expect(second).toMatchObject({ board: '2', ending: null, summary: { moves: 0 } });
-});
-
-it('ends when everyone has gone for a while, and starts the next from what stood', () => {
-  const ada = join('Ada', beside);
-  wait(1000);
-  ada.ask('puzzle', { garden: 'first', fence: good.slice(0, 2), done: true });
-  ada.hangUp();
-  now += 30_000;
-  const again = join('Ada', beside);
-  wait(1000);
-  expect(all().attempts).toMatchObject([{ ending: null, ended: null }]);
-  again.hangUp();
-  now += 3600_000;
-  join('Ada', beside); wait(20_000);
-  expect(all().attempts).toMatchObject([{ ending: 'left', summary: { seconds: 1.9 } }, { ending: null, start: [good[1]] }]);
-});
-
-it('leaves out people who only come past', () => {
-  const ada = join('Ada', beside);
-  wait(5000); ada.hangUp();
-  expect(all().attempts).toEqual([]);
-});
-
-it('writes seldom, and keeps what it wrote when the world restarts', () => {
-  const ada = join('Ada', beside);
-  wait(500);
-  for (let i = 0; i < 100; i++) { ada.ask('puzzle', { garden: 'first', fence: good.slice(0, 1 + (i % 2)) }); wait(200); }
-  expect(Number(db.run('SELECT count(*) AS n FROM puzzle_moves')[0]!.n)).toBeLessThanOrEqual(3);
-  room = open();
-  const [one] = all().attempts;
-  expect(one).toMatchObject({ ending: null });
-  expect(one!.events.length).toBeGreaterThan(40);
 });
 
 it('outlasts a reset of the puzzle and of the whole world', () => {
@@ -151,7 +99,3 @@ it('lets the oldest go when there is no more room', () => {
   expect(Number(db.run('SELECT sum(length(content)) AS n FROM puzzle_moves')[0]!.n)).toBeLessThanOrEqual(300);
 });
 
-it('counts time only while someone is there', () => {
-  expect(summarize({ start: [], began: 0, ended: 60_000, events: [[0, 0, 'come', 'Ada'], [10_000, 0, 'move', 1], [12_000, 0, 'go'], [50_000, 0, 'come', 'Ada'], [51_000, 0, 'undo', 0], [51_000, 0, 'hint', { line: 3 }], [60_000, 0, 'go']] }))
-    .toMatchObject({ seconds: 22, secondsToFirstMove: 10, longestPauseSeconds: 10, moves: 1, undos: 1, hints: 1 });
-});

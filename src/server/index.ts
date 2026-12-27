@@ -3,19 +3,26 @@ import { codeIsSet, codeMatches, hasPass, makePassCookie } from './door';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { HOME, isWorldName } from '../rules/lands';
 import { PLAYTEST_PATH } from '../rules/playtest';
+import { SPEEDS_PATH } from '../rules/speeds';
 import type { WorldHost } from './host-cloudflare';
 import { INSIDE, type PlaytestHost } from './playtest-host';
+import type { SpeedHost } from './speed-host';
 
 export { WorldHost } from './host-cloudflare';
 export { PlaytestHost } from './playtest-host';
+export { SpeedHost } from './speed-host';
 
 export interface Env {
   WORLD: DurableObjectNamespace<WorldHost>;
   /** Recordings of playtests, apart from every world. */
   PLAYTESTS: DurableObjectNamespace<PlaytestHost>;
+  /** Everyone's frame rates, apart from every world. */
+  SPEEDS: DurableObjectNamespace<SpeedHost>;
   GUESSES: RateLimit;
   /** Set in the Cloudflare dashboard as a secret. Never in the repository, which is public. */
   FAMILY_CODE?: string;
+  /** Also a secret, and optional: with it, characters answer live (docs/deploy.md). */
+  ANTHROPIC_API_KEY?: string;
 }
 
 const answer = (status: number, body: object, headers: Record<string, string> = {}) =>
@@ -43,8 +50,13 @@ export default {
 
     if (url.pathname.startsWith(`${PLAYTEST_PATH}/`)) return playtest(request, env, url, await inside());
 
+    // Everyone's frame rates. Reading them works by opening the address too.
+    if (url.pathname === SPEEDS_PATH && request.method === 'GET') return (await inside()) ? env.SPEEDS.getByName('all').fetch(request) : answer(401, { state: 'outside' });
+
     // Everything below changes something, so it must come from our own page and not another website.
     if (request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });
+
+    if (url.pathname === SPEEDS_PATH && request.method === 'POST') return (await inside()) ? env.SPEEDS.getByName('all').fetch(request) : answer(401, { state: 'outside' });
 
     if (url.pathname === '/api/enter' && request.method === 'POST') {
       const { success } = await env.GUESSES.limit({ key: network(request.headers.get('CF-Connecting-IP') ?? 'local') });

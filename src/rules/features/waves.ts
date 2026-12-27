@@ -17,11 +17,12 @@ import type { Imp, ImpOrders } from './imps';
 import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from './kinds';
 import { chopPlant } from './plants';
 import { contents, drop, putIn, stored, takeOut } from './storage';
-import { hitsLeft, Paths, straight, stuffAround, type Spot } from './waves-paths';
+import { BASE, hitsLeft, Paths, straight, stuffAround, type Spot } from './waves-paths';
+import { round } from '../numbers';
 
 export const DEFENDED = 'waves:defended';
-/** How many things in one chest bring the raid, whatever they are. The browser shows how close each chest is. */
-export const RAID_AT = 20;
+/** How many things in one chest bring the raid, whatever they are. Few, so that a first chest soon matters. The browser shows how close each chest is. */
+export const RAID_AT = 5;
 /** Where the raid comes to, while it is on, so that a restart doesn't end it. */
 const COMING = 'waves:coming';
 /** No raid begins before this, for some peace after a defeat. */
@@ -106,7 +107,6 @@ const comes = ({ wave, players }: Attack): Count => ({ ...WAVES[wave]!, imp: (WA
 const here = ({ raiders }: Attack): Count => { const count: { [K in RaiderKind]?: number } = {}; for (const { kind } of raiders.values()) count[kind] = (count[kind] ?? 0) + 1; return count; };
 
 const tell = (adventure: Adventure, news: WaveNews, to?: Parameters<Adventure['news']>[2]) => adventure.news('waves', news as unknown as Note, to);
-const round = (n: number) => Math.round(n * 100) / 100;
 const strength = ({ stuff, damage }: Attack) => stuff.reduce((sum, t) => sum + hitsLeft(t) - (damage.get(t.id) ?? 0), 0);
 const progress = (attack: Attack): WaveNews => {
   const { wave, wait, full } = attack;
@@ -155,12 +155,16 @@ function arrive(adventure: Adventure, attack: Attack) {
   attack.full = strength(attack);
 }
 
-/** What has to be defended: a chest that is full enough, or after a restart whatever stands nearest to where the raid was. */
+/**
+ * What has to be defended: a chest that is full enough, or after a restart whatever stands nearest to where the raid was.
+ * Only a chest brings raiders, so after a restart they don't come back for walls and floors alone.
+ */
 function target(adventure: Adventure): Thing | null {
   const chest = adventure.thingsOf('storage_chest').find(c => stored(c) >= RAID_AT), was = adventure.recall(COMING) as unknown as Spot | null | undefined;
   if (!was) return chest ?? null;
   const far = (t: Thing) => Math.hypot(t.x - was.x, t.z - was.z);
-  const left = stuffAround(adventure.land, was).sort((a, b) => far(a) - far(b))[0];
+  const chests = adventure.thingsOf('storage_chest').some(c => stored(c) > 0 && far(c) <= BASE);
+  const left = chests ? stuffAround(adventure.land, was).sort((a, b) => far(a) - far(b))[0] : undefined;
   if (!left) adventure.remember(COMING, null);
   return left ?? chest ?? null;
 }

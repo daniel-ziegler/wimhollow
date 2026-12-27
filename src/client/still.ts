@@ -1,7 +1,7 @@
 // Loads the page again for an update with as little to see as possible. The new page is fetched first, while people
 // play on. Then the last picture of the world stays on the screen (public/still.js) until the new page draws it.
 
-const KEPT = { picture: 'still', zoom: 'still-zoom', back: 'walk-back-in' } as const;
+const KEPT = { picture: 'still', zoom: 'still-zoom', back: 'walk-back-in', from: 'updated-from' } as const;
 const WIDEST = 1600; // points. Bigger pictures may not fit in what a browser keeps
 
 /** Fetches the page of this build and its script, so that they load at once afterwards. False if they aren't all there yet, as can happen right after an update. */
@@ -26,6 +26,18 @@ export function reloadBehindPicture(canvas: HTMLCanvasElement, zoom: number) {
   } catch { /* too big to keep: load without it */ }
   sessionStorage.setItem(KEPT.back, 'yes');
   location.reload();
+}
+
+/** Loads the page again and walks back in, when there is no picture to keep. */
+export function reloadAndReturn() { sessionStorage.setItem(KEPT.back, 'yes'); location.reload(); }
+
+/** Call before changing to a newer version, so that the new page can say that the game was updated. */
+export function leaveForUpdate() { sessionStorage.setItem(KEPT.from, __BUILD__); }
+/** Whether the page just loaded itself again and is a newer version now, once. */
+export function wasUpdated(): boolean {
+  const from = sessionStorage.getItem(KEPT.from);
+  sessionStorage.removeItem(KEPT.from);
+  return from !== null && from !== __BUILD__;
 }
 
 /** How far the view was zoomed before the page loaded itself again, once. */

@@ -1,25 +1,35 @@
 // What this browser believes about the world: you, moved at once, and everyone else, a moment behind.
+import { layGardens } from './fencing';
 import { STEP_MS, STEPS_PER_MESSAGE } from '../rules/config';
 import { Land, type Body, type Move } from '../rules/land';
 import { NOTHING_WORN, type ItemId, type Items, type RecipeId, type Worn } from '../rules/items';
 import type { GearNews } from '../rules/features/gear';
+import type { LookNews, Picks } from '../rules/features/look';
+import type { OutfitId, OutfitNews } from '../rules/features/outfits';
 import { LANDS, type LandName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
+import type { Outfit } from './view/explorer';
 import type { ClientMessage, PlayerInfo, ServerMessage } from '../rules/protocol';
+import { outfitFrom } from './wardrobe';
+import { round as tidy } from '../rules/numbers';
 
 export interface Spot { x: number; z: number }
 interface Sample extends Body { tick: number }
 /** hand: what they took from the item bar, which stays in their fist. holds: a weapon they wear on their back. drawn: 0 while it is there, 1 when it is in their hand, and between while it moves. flash: how white they are from a hit, up to 1. */
-export interface Person { id: number; name: string; look: number; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null; hand: ItemId | null; holds: ItemId | null; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean }
+export interface Person { id: number; name: string; look: number; /** What they picked, and how that is drawn, in place of the cloak that goes with `look`. */ picks?: Picks; outfit?: Outfit; /** An outfit over their own clothes, which hides all of them but the face. */ wears: OutfitId | null; /** Their own screen for choosing a look is open, which shows them without it. */ picking?: boolean; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null; /** How far their figure leans away from where they stand, in tiles. The camera doesn't go along. */ lunge?: { readonly x: number; readonly z: number } | null; hand: ItemId | null; /** Whether the weapon they hold is only light. */ ethereal?: boolean; holds: ItemId | null; /** They threw what they hold, and it isn't back yet. */ empty?: boolean; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean; /** A shield on their arm: how far it is raised, from 0 to 1, and how hard it was just hit. */ shield: { up: number; hit: number } | null; /** What hangs from their free hand or lies in it: an off-hand other than a shield. */ off: ItemId | null; /** What part of their health they have, as a friend sees it. */ well: number }
 /** How a feature holds someone for a moment, such as while they punch. Only for looks. turn: which way they face. lean: forward, in radians. lie: 1 is flat on their back.
  * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
  * blade: where a held thing points, see Blade. It takes over the first arm.
  * arms: the left and the right one. up: 1 holds the hand in front of them. out: 1 throws it forward, and less than 0 draws it back. */
-export interface Pose { /** Their eyes are closed. */ asleep?: boolean; turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade }
+export interface Pose { /** Their eyes are closed. */ asleep?: boolean; turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; /** How far they fold forward at the waist, and less than 0 arches the back, in radians. */ bend?: number; /** How high both feet are off the ground, in the figure's own units. */ hop?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade }
 export interface Arm { up: number; out: number }
 /** The arm with a sword, seen from the way the person faces, however far the body has turned. yaw: to the side, and less than 0 is the sword's own side.
- * elev: up from level. wrist: how far the blade is folded up from the arm. roll: turned about its own length. far: how much the arm stretches, 1 is not at all. glow: how much it shines white, up to 1. */
-export interface Blade { yaw: number; elev: number; wrist: number; roll: number; far: number; glow?: number; /** How much the arm swings along with the steps, from 0 to 1. */ loose?: number }
+ * elev: up from level. wrist: how far the blade is folded up from the arm. roll: turned about its own length. far: how much the arm stretches, 1 is not at all. glow: how much it shines, up to 1, and light: in which color. */
+export interface Blade { yaw: number; elev: number; wrist: number; roll: number; far: number; glow?: number; light?: string; /** How much the arm swings along with the steps, from 0 to 1. */ loose?: number;
+  /** For a sword that both hands hold: which way the arms point. Then yaw and elev are only the blade's. */
+  hands?: { yaw: number; elev: number };
+  /** For a bow. straight: how far it points the way the person faces, wherever the arm goes, from 0 to 1. pull: how far the string is back, up to 1, and below 0 it swings through. fingers: how firmly the other hand holds the string, from 0 to 1. */
+  straight?: number; pull?: number; fingers?: number }
 
 /** How far behind the newest news others are shown, in steps. Hides uneven arrival. */
 const BEHIND = 2.5;
@@ -39,6 +49,8 @@ export class Game {
   bag: Readonly<Items> = {};
   /** What you wear, as the rules last said. */
   worn: Worn = NOTHING_WORN;
+  /** The outfits that you have. */
+  outfits: readonly OutfitId[] = [];
   readonly recipes = new Set<RecipeId>();
 
   /** Where your own steps have taken you, ahead of the server. */
@@ -66,8 +78,9 @@ export class Game {
 
   private map: WorldMap;
 
-  constructor(public landName: LandName, private readonly send: (message: ClientMessage) => boolean) {
+  constructor(public landName: LandName, private readonly send: (message: ClientMessage) => boolean, /** Whether this world has gear, roles and levels. */ readonly gear = false) {
     this.map = LANDS[landName]();
+    layGardens(this.map);
     this.land = new Land(this.map);
   }
 
@@ -79,11 +92,12 @@ export class Game {
     switch (m.t) {
       case 'welcome':
         // An older world may stand on older land than new ones do.
-        if (m.wild && m.wild.land !== this.landName) { this.landName = m.wild.land; this.map = LANDS[m.wild.land](); }
+        if (m.wild && m.wild.land !== this.landName) { this.landName = m.wild.land; this.map = LANDS[m.wild.land](); layGardens(this.map); }
         this.land = new Land(this.map, m.objects, m.wild);
         for (const thing of m.adventure?.things ?? []) this.land.putThing(thing);
         this.bag = m.adventure?.bag ?? {};
         this.worn = NOTHING_WORN;
+        this.outfits = [];
         this.recipes.clear();
         for (const recipe of m.adventure?.recipes ?? []) this.recipes.add(recipe);
         this.people.clear();
@@ -122,14 +136,21 @@ export class Game {
       case 'thingGone': this.land.deleteThing(m.id); break;
       case 'bag': this.bag = m.bag; break;
       case 'learned': this.recipes.add(m.recipe); break;
-      case 'news': if (m.feature === 'gear') { const news = m.news as unknown as GearNews; if ('worn' in news) this.worn = news.worn; } break;
+      case 'news': if (m.feature === 'gear') { const news = m.news as unknown as GearNews; if ('worn' in news) this.worn = news.worn; }
+        if (m.feature === 'look') for (const [id, picks] of (m.news as unknown as LookNews).looks) { const person = this.people.get(id); if (person) { person.picks = picks; person.outfit = outfitFrom(picks); } }
+        if (m.feature === 'outfits') {
+          const { wears, has } = m.news as unknown as OutfitNews;
+          for (const [id, outfit] of wears) { const person = this.people.get(id); if (person) person.wears = outfit; }
+          if (has) this.outfits = has;
+        }
+        break;
       case 'refused': case 'say': break;
     }
   }
 
   private meet(p: PlayerInfo, tick: number) {
     const at = { x: p.x, z: p.z, facing: p.facing };
-    this.people.set(p.id, { id: p.id, name: p.name, look: p.look, samples: [{ ...at, tick }], shown: at, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0, aims: false });
+    this.people.set(p.id, { id: p.id, name: p.name, look: p.look, wears: null, samples: [{ ...at, tick }], shown: at, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0, aims: false, shield: null, off: null, well: 1 });
   }
 
   private tickNow(now: number) { return (this.clock ?? 0) + now / STEP_MS; }
@@ -212,7 +233,6 @@ const TURNS = { usual: 60, settling: 200, lasts: 700 } as const;
 /** What share of a pull each of its steps takes. */
 const PULLS = [0.5, 0.3, 0.2] as const;
 const fine = (n: number) => Math.round(n * 1000) / 1000;
-const tidy = (n: number) => Math.round(n * 100) / 100;
 
 function show(person: Person, tick: number, elapsedMs: number) {
   const s = person.samples, was = person.shown.facing;

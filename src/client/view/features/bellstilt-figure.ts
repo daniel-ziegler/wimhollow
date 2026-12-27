@@ -1,15 +1,17 @@
 // The Bellstilt: a bellflower that hangs under three long stilts. The bell turns, and the stilts don't: each foot stays where
 // it was put until it takes its next step. Every part keeps to its own ring around the middle, so that none can touch another:
-// the bell stays inside BELL, and shins and feet outside it. tests/bellstilt-figure.test.ts measures that in every pose.
+// the bell stays inside BELL, and shins and feet outside it.
 import * as THREE from 'three';
 import { BELLSTILT } from '../../../rules/features/bellstilt-cloud';
 import { wrap } from '../../../rules/features/imps';
 import type { SeenImp } from '../../fight';
 import { ball, softBrow, eye, MARK, onEgg, petal, piece, spot, type Egg } from '../face';
-import { inkFill, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
+import { tube as bent } from '../model';
+import { flashOf, litPart } from './lit';
 import { COLORS } from '../palette';
 import { bare, join } from '../shapes';
 import type { Figure } from './figures';
+import { smooth } from '../../../rules/numbers';
 
 const { golds, corals, pinks } = COLORS, TAU = Math.PI * 2;
 export const PETAL = 0x8fd0ec, DEEP = 0x4f9ccb, PALE = 0xe4f6fb;
@@ -26,14 +28,7 @@ const STEP = 0.13, LAG = 0.1, LIFT = 0.16;
 type Three = readonly [number, number, number];
 const FLAT: Three = [0, 0, 0];
 /** A tube that is `thick(t)` wide along its way from 0 to 1. */
-function tube(points: readonly Three[], thick: (t: number) => number, rows = 20, sides = 9) {
-  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), shape = new THREE.TubeGeometry(curve, rows, 1, sides), at = shape.getAttribute('position');
-  for (let row = 0; row <= rows; row++) {
-    const mid = curve.getPointAt(row / rows), r = thick(row / rows);
-    for (let i = row * (sides + 1); i < (row + 1) * (sides + 1); i++) at.setXYZ(i, mid.x + (at.getX(i) - mid.x) * r, mid.y + (at.getY(i) - mid.y) * r, mid.z + (at.getZ(i) - mid.z) * r);
-  }
-  return shape;
-}
+const tube = (points: readonly Three[], thick: (t: number) => number, rows = 20, sides = 9) => bent(points, thick, rows, sides);
 /** Six soft petals: the bell is a little wider at each, and its rim flares there. */
 function petals(profile: readonly (readonly [number, number])[]) {
   const shape = new THREE.LatheGeometry(profile.map(p => new THREE.Vector2(...p)), 48), p = shape.getAttribute('position');
@@ -83,9 +78,8 @@ function shapes() {
 }
 let made: ReturnType<typeof shapes> | null = null;
 
-const clamp = (v: number, low = 0, high = 1) => Math.max(low, Math.min(high, v)), smooth = (t: number) => t * t * (3 - 2 * t), out3 = (t: number) => 1 - (1 - clamp(t)) ** 3;
+const clamp = (v: number, low = 0, high = 1) => Math.max(low, Math.min(high, v)), out3 = (t: number) => 1 - (1 - clamp(t)) ** 3;
 // Marked like people, so that nobody's see-through version shows on top of it.
-const FILL = inkFill(marks(PERSON | SOLID)), LINE = inkLine(marks(PERSON | SOLID), true);
 
 /** When each Bellstilt last shot a petal, or is about to. The drawing of the petals fills this in. */
 export const shotAt = new Map<number, number>();
@@ -121,9 +115,9 @@ export class BellstiltFigure implements Figure {
   readonly group = new THREE.Group();
   private readonly frame = new THREE.Group();
   private readonly bell = new THREE.Group();
-  private readonly flash = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  private readonly flash = flashOf();
   /** The same glow on its face, but never so strong that the face is gone. */
-  private readonly blush = this.flash.clone();
+  private readonly blush = flashOf();
   private readonly moods: Record<Mood, THREE.Group>; private readonly clapper;
   private readonly legs: { thigh: THREE.Group; shin: THREE.Group; foot: THREE.Group }[];
   private feet: Foot[] | null = null; private id: number | null = null;
@@ -134,8 +128,8 @@ export class BellstiltFigure implements Figure {
   constructor() {
     const s = made ??= shapes();
     const add = (shape: THREE.BufferGeometry, to: THREE.Object3D, glow = this.flash) => {
-      const whole = new THREE.Group();
-      for (const [paint, order] of [[shadow, 0], [FILL, 1], [LINE, 1], [glow, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; whole.add(m); }
+      const whole = litPart(shape, glow);
+      for (const m of whole.children) m.frustumCulled = false;
       to.add(whole);
       return whole;
     };
@@ -149,6 +143,7 @@ export class BellstiltFigure implements Figure {
   }
   /** Each foot on the ground, and the bell, which hangs low enough to brush through flowers. */
   get steps() { return [{ ...this.last, r: 0.38 }, ...(this.feet ?? []).filter(f => f.y < 0.08).map(({ x, z }) => ({ x, z, r: 0.12 }))]; }
+  get bare() { return Object.values(this.moods); }
   dispose() { this.flash.dispose(); this.blush.dispose(); if (this.id !== null) { shotAt.delete(this.id); castAt.delete(this.id); } }
   /** For the test that measures the gaps between them. */
   get parts() { return { bell: [...this.bell.children], legs: this.legs }; }
@@ -173,6 +168,7 @@ export class BellstiltFigure implements Figure {
       case 'dead': size = 1 - smooth(clamp(t / 320)); high -= 0.3 * clamp(t / 320); mood = 'sore'; break;
       case 'sprout': size = out3(t / 900); high -= 0.35 * (1 - smooth(clamp(t / 900))); break;
     }
+    if (imp.wince && state !== 'dead') mood = 'sore';
     // Before it spits a petal the bell swells up and glows, and then it springs back.
     const shot = (now - (shotAt.get(imp.id) ?? -Infinity)) / 260, swell = 1 + (shot * 260) / BELLSTILT.petal.aims;
     if (shot < 0 && swell > 0 && state === 'chase') { const e = smooth(clamp(swell)); tall -= 0.1 * e; wide += 0.05 * e; high -= 0.05 * e; hot = Math.max(hot, 0.6 * e); mood = 'angry'; }

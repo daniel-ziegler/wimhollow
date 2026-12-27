@@ -1,0 +1,71 @@
+// The outfits that people wear over their own clothes. Whoever beats the Wartlock and has none may choose one, see ending.ts.
+// Each person has their own, kept and worn here. How one looks is in client/view/outfits/.
+import type { Adventure } from '../adventure';
+import type { Player } from '../world';
+import type { Feature } from './feature';
+import { HEART_KINDS } from './health';
+
+/** hearts: what one adds while it is worn, which is the same for all. Their ids are saved, so never rename one. */
+export const OUTFITS = {
+  forest_warden: { name: 'Forest Warden', hearts: 1 },
+  mushroom_sage: { name: 'Mushroom Sage', hearts: 1 },
+  moonmoth: { name: 'Moonmoth', hearts: 1 },
+} as const;
+export type OutfitId = keyof typeof OUTFITS;
+export const OUTFIT_IDS = Object.keys(OUTFITS) as OutfitId[];
+export const isOutfitId = (value: unknown): value is OutfitId => typeof value === 'string' && Object.hasOwn(OUTFITS, value);
+/** The health that an outfit adds, as screens say it. */
+export const healthOf = (id: OutfitId) => OUTFITS[id].hearts * HEART_KINDS[0].adds;
+/** What the Wartlock's fall lets someone choose from. */
+export const REWARD: readonly OutfitId[] = ['forest_warden', 'mushroom_sage', 'moonmoth'];
+
+/** wears: what people wear, by number, and null for their own clothes. has: all of your own, only to you. */
+export type OutfitNews = { wears: [id: number, outfit: OutfitId | null][]; has?: OutfitId[] };
+interface Closet { has: readonly OutfitId[]; worn: OutfitId | null; /** They may choose one, and haven't yet. */ choose: boolean }
+
+const noteOf = (adventure: Adventure, player: Player) => `outfits:${adventure.key(player)}`;
+/** What each person has, so that the note is only read once. */
+const closets = new WeakMap<Player, Closet>();
+function closet(adventure: Adventure, player: Player): Closet {
+  let own = closets.get(player);
+  if (!own) {
+    const kept = (adventure.recall(noteOf(adventure, player)) ?? {}) as { has?: unknown; worn?: unknown; choose?: unknown };
+    // Skips outfits that this version of the game doesn't know.
+    const has = Array.isArray(kept.has) ? OUTFIT_IDS.filter(id => (kept.has as unknown[]).includes(id)) : [];
+    closets.set(player, own = { has, worn: has.find(id => id === kept.worn) ?? null, choose: kept.choose === true });
+  }
+  return own;
+}
+function keep(adventure: Adventure, player: Player, next: Closet) {
+  closets.set(player, next);
+  adventure.remember(noteOf(adventure, player), { has: [...next.has], worn: next.worn, choose: next.choose });
+  for (const other of adventure.players.values()) adventure.news('outfits', { wears: [[player.id, next.worn]], ...(other === player && { has: [...next.has] }) } satisfies OutfitNews, other);
+}
+
+export const outfitWornBy = (adventure: Adventure, player: Player): OutfitId | null => closet(adventure, player).worn;
+/** The hearts that their outfit adds. */
+export const outfitHearts = (adventure: Adventure, player: Player): number => { const worn = outfitWornBy(adventure, player); return worn ? OUTFITS[worn].hearts : 0; };
+/** Lets them choose one, unless they have one. Returns whether they may. */
+export function offerOutfit(adventure: Adventure, player: Player): boolean {
+  const own = closet(adventure, player);
+  if (own.has.length) return false;
+  if (!own.choose) keep(adventure, player, { ...own, choose: true });
+  return true;
+}
+export const isChoosingOutfit = (adventure: Adventure, player: Player) => closet(adventure, player).choose;
+/** For trying it out: they have none again. */
+export const forgetOutfits = (adventure: Adventure, player: Player) => { keep(adventure, player, { has: [], worn: null, choose: false }); };
+
+export const outfits: Feature = {
+  joined(adventure, player) {
+    const own = closet(adventure, player);
+    adventure.news('outfits', { wears: [...adventure.players.values()].map(p => [p.id, outfitWornBy(adventure, p)]), has: [...own.has] } satisfies OutfitNews, player);
+    if (own.worn) for (const other of adventure.players.values()) if (other !== player) adventure.news('outfits', { wears: [[player.id, own.worn]] } satisfies OutfitNews, other);
+  },
+  /** choose: the one they take as their reward, and put on. wear: one of theirs to put on, or null for their own clothes. */
+  ask(adventure, player, { choose, wear }) {
+    const own = closet(adventure, player);
+    if (own.choose && REWARD.some(id => id === choose)) keep(adventure, player, { has: [...own.has, choose as OutfitId], worn: choose as OutfitId, choose: false });
+    else if (wear !== own.worn && (wear === null || (isOutfitId(wear) && own.has.includes(wear)))) keep(adventure, player, { ...own, worn: wear });
+  },
+};

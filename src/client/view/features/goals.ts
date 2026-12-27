@@ -1,60 +1,73 @@
-// Small gold stars that twinkle around the big things your goals are about, until you reach the goal. Which things: client/goals.ts.
+// Small fireflies in Wim's blue that hover around the big things your goals are about, until you reach the goal. Which things: client/goals.ts.
 import * as THREE from 'three';
-import type { GoalsNews } from '../../../rules/features/goals';
+import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import type { Game } from '../../game';
 import { goalsOf, type Place } from '../../goals';
-import { COLORS } from '../palette';
+import { heightAt } from '../mountain/ground';
+import { LOOK_FROM, RIGHT, UP } from '../ruin/picture';
 import type { FeatureView, Scene } from './scene';
+import { BLUE, GLOW, PAINT, PALE, rgb } from './wim';
 
-/** At most this many stars, only for places up to `SEEN` tiles away, and how often to look which places those are, in milliseconds. */
-const MOST = 44, SEEN = 26, EVERY = 400;
-/** Seconds that a star lives, at least and at most, its size in tiles from middle to tip, and how far it rises. */
-const LIFE = [1.1, 2] as const, SIZE = [0.18, 0.34] as const, RISES = 0.3;
+/** At most this many fireflies, only for places up to `SEEN` tiles away, and how often to look which places those are, in milliseconds. */
+const MOST = 80, SEEN = 26, EVERY = 400;
+/** Seconds that one lives, at least and at most, how far its glow reaches in tiles, and how many there are for each one that a place asks for. */
+const LIFE = [2.6, 4.2] as const, SIZE = [0.15, 0.25] as const, MORE = 1.8;
+/** How far one strolls to the side, and up and down, in tiles. */
+const STROLL = 0.09, BOB = 0.12;
 /** Right and down on the screen, along the ground. */
-const RIGHT = { x: 0.7431, z: -0.6691 }, DOWN = { x: 0.6691, z: 0.7431 };
+const ACROSS = { x: 0.7431, z: -0.6691 }, DOWN = { x: 0.6691, z: 0.7431 };
 
-interface Star { x: number; y: number; z: number; age: number; life: number; size: number; turn: number }
+interface Firefly { x: number; y: number; z: number; age: number; life: number; size: number; own: number }
 const between = ([low, high]: readonly [number, number]) => low + Math.random() * (high - low);
 
-/** A star with four thin points, pale in the middle of gold with a darker edge, so that it shows on light ground as well as on grass. */
-function starShape(): THREE.BufferGeometry {
-  const at: number[] = [], paint: number[] = [];
-  for (const [size, waist, up, color] of [[1, 0.27, 0, COLORS.golds[0]], [0.86, 0.2, 0.01, COLORS.golds[1]], [0.66, 0.13, 0.02, COLORS.golds[3]]] as const) {
-    const { r, g, b } = new THREE.Color(color), tip = (i: number) => { const a = i * Math.PI / 4, far = i % 2 ? waist : size; return [Math.sin(a) * far, Math.cos(a) * far, up]; };
-    for (let i = 0; i < 8; i++) { at.push(0, 0, up, ...tip(i + 1), ...tip(i)); paint.push(r, g, b, r, g, b, r, g, b); }
+/** Round lights on cards that face the camera: a pale heart, a rim of deeper blue that keeps it clear by day, when light alone washes out, and a soft glow. */
+class Lights {
+  readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  private readonly spots = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
+  private readonly shown = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1);
+
+  constructor() {
+    const flat = new THREE.PlaneGeometry(2, 2), shape = new THREE.InstancedBufferGeometry();
+    shape.index = flat.index; shape.setAttribute('position', flat.getAttribute('position')); shape.setAttribute('aSpot', this.spots); shape.setAttribute('aShown', this.shown); shape.instanceCount = 0;
+    this.mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({
+      ...PAINT, uniforms: { uR: { value: RIGHT }, uU: { value: UP }, uPale: rgb(PALE), uBlue: rgb(BLUE), uGlow: rgb(GLOW) },
+      vertexShader: /* glsl */`in vec4 aSpot; in float aShown; uniform vec3 uR, uU; out vec2 vAt; flat out float vShown;
+        void main() { vAt = position.xy; vShown = aShown; gl_Position = projectionMatrix*viewMatrix*vec4(aSpot.xyz + (uR*vAt.x + uU*vAt.y)*aSpot.w, 1.); }`,
+      fragmentShader: /* glsl */`in vec2 vAt; flat in float vShown; uniform vec3 uPale, uBlue, uGlow; out vec4 o;
+        void main() { float d = length(vAt), px = fwidth(d); if (d > 1.) discard;
+          float heart = smoothstep(.3 + px, .3 - px, d), rim = smoothstep(.46, .28, d)*.85, far = 1. - max(d - .3, 0.)/.7, glow = far*far*.9;
+          vec4 c = vec4(mix(mix(uPale, vec3(1.), .5), uBlue, smoothstep(.12, .32, d)), 1.)*heart;
+          c += vec4(uBlue*uBlue, 1.)*rim*(1. - c.a); c += vec4(uGlow, .7)*glow*(1. - c.a); o = c*vShown; }`,
+    }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.visible = false;
   }
-  const shape = new THREE.BufferGeometry();
-  shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-  shape.setAttribute('color', new THREE.Float32BufferAttribute(paint, 3));
-  return shape;
+  put(i: number, x: number, y: number, z: number, size: number, shown: number) { this.spots.setXYZW(i, x, y, z, size); this.shown.setX(i, shown); }
+  done(count: number) { this.mesh.geometry.instanceCount = count; this.mesh.visible = count > 0; if (count) this.spots.needsUpdate = this.shown.needsUpdate = true; }
 }
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), stars = new THREE.InstancedMesh(starShape(), new THREE.MeshBasicMaterial({ vertexColors: true }), MOST);
-  stars.count = 0; stars.frustumCulled = false; group.add(stars);
+  const group = new THREE.Group(), lights = new Lights();
+  group.add(lights.mesh);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  // They face the camera, which never turns.
-  const facing = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ')), ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(facing), axis = new THREE.Vector3(0, 0, 1);
-  const spot = new THREE.Vector3(), turned = new THREE.Quaternion(), wide = new THREE.Vector3(), matrix = new THREE.Matrix4();
-  let told: GoalsNews = { read: false, won: false }, places: Place[] = [], lookedAt = -Infinity;
-  const shining = new Map<string, Star[]>();
+  let told: GoalsNews = NOTHING_TOLD, places: Place[] = [], lookedAt = -Infinity;
+  const shining = new Map<string, Firefly[]>();
 
   function look() {
     const { x, z } = game.position;
-    places = told.read ? goalsOf(game, told).flatMap(goal => (goal.done ? [] : goal.places())).filter(p => Math.hypot(p.x - x, p.z - z) < SEEN) : [];
+    places = told.read || told.guide ? goalsOf(game, told).flatMap(goal => (goal.done ? [] : goal.places())).filter(p => Math.hypot(p.x - x, p.z - z) < SEEN) : [];
   }
   /** Mostly around the edge, so that the thing itself stays clear. */
-  function born({ x, z, wide, deep, tall, front = 0.3 }: Place): Star {
+  function born({ x, z, wide, deep, tall, front = 0.3 }: Place): Firefly {
     const a = Math.random() * Math.PI * 2, far = 0.72 + Math.random() * 0.36, across = Math.sin(a) * far * wide / 2, down = Math.cos(a) * far * deep / 2;
     return {
-      x: x + across * RIGHT.x + down * DOWN.x + ahead.x * front, y: 0.25 + Math.random() * tall + ahead.y * front, z: z + across * RIGHT.z + down * DOWN.z + ahead.z * front,
-      age: 0, life: between(LIFE), size: between(SIZE), turn: (Math.random() - 0.5) * 0.5,
+      x: x + across * ACROSS.x + down * DOWN.x + LOOK_FROM.x * front, y: heightAt(x, z) + 0.25 + Math.random() * tall + LOOK_FROM.y * front, z: z + across * ACROSS.z + down * DOWN.z + LOOK_FROM.z * front,
+      age: 0, life: between(LIFE), size: between(SIZE), own: Math.random() * 2 * Math.PI,
     };
   }
 
   return {
-    group, early: true,
-    welcome() { told = { read: false, won: false }; places = []; shining.clear(); lookedAt = -Infinity; },
+    group, grounded: true, early: true,
+    welcome() { told = NOTHING_TOLD; places = []; shining.clear(); lookedAt = -Infinity; },
     news(news) { told = news as GoalsNews; lookedAt = -Infinity; },
     frame(now, elapsed) {
       if (now - lookedAt > EVERY) { lookedAt = now; look(); }
@@ -65,23 +78,20 @@ function live(game: Game): Scene {
       for (const [key, place] of open) {
         const list = shining.get(key) ?? [];
         shining.set(key, list);
-        // They come one by one, so that they never twinkle together.
-        if (list.length < place.count && Math.random() < seconds * place.count / LIFE[0]) list.push(born(place));
+        // They come one by one, so that they never all come and go together.
+        if (list.length < place.count * MORE && Math.random() < seconds * place.count * MORE / LIFE[0]) list.push(born(place));
       }
       for (const [key, list] of shining) {
         for (let i = list.length - 1; i >= 0; i--) {
-          const star = list[i]!, t = (star.age += seconds) / star.life;
+          const one = list[i]!, t = (one.age += seconds) / one.life;
           if (t >= 1) { list.splice(i, 1); continue; }
           if (n >= MOST) continue;
-          const still = calm.matches;
-          spot.set(star.x, star.y + (still ? 0 : t * RISES), star.z);
-          turned.setFromAxisAngle(axis, star.turn * (still ? 1 : 1 + t * 1.5)).premultiply(facing);
-          stars.setMatrixAt(n++, matrix.compose(spot, turned, wide.setScalar(Math.max(0.001, star.size * Math.sin(t * Math.PI)))));
+          const side = calm.matches ? 0 : Math.sin(one.age * 1.3 + one.own) * STROLL, up = calm.matches ? 0 : Math.sin(one.age * 0.9 + one.own * 2) * BOB;
+          lights.put(n++, one.x + side * ACROSS.x, one.y + up, one.z + side * ACROSS.z, one.size * (0.6 + 0.4 * Math.min(1, t * 4)), Math.min(1, t * 5, (1 - t) * 4) * (0.88 + 0.12 * Math.sin(one.age * 3 + one.own)));
         }
         if (!list.length && !open.has(key)) shining.delete(key);
       }
-      stars.count = n; stars.visible = n > 0;
-      if (n) stars.instanceMatrix.needsUpdate = true;
+      lights.done(n);
     },
   };
 }

@@ -2,6 +2,7 @@
 // outside it, near where they went in. Nothing is lost on the way: not health, and nothing from the bag.
 import type { Adventure } from '../adventure';
 import type { WorldMap } from '../map';
+import { clearing } from '../mountain';
 import type { Feature } from './feature';
 import { OBJECTS } from '../objects';
 import { nearestOn, solidRadius } from '../things';
@@ -23,11 +24,17 @@ export const MIST = {
   room: 3, search: 18,
 } as const;
 
-/** How thick the mist is: 0 or less is clear, and from 1 nobody stays awake in it. It keeps growing past the edge, for drawing. Corners are round. */
-export function mistAt({ size }: Pick<WorldMap, 'size'>, x: number, z: number): number {
+/** What there is instead of mist where the way to the mountain is open. */
+const PARTED = -4;
+/** Where an island ends in the sea there is no mist, only beside the mountain. The land goes on under it there. */
+export const TO_SEA = { from: 0.46, to: 0.3 } as const;
+const seaAt = (misty: number) => Math.min(1, Math.max(0, (TO_SEA.from - misty) / (TO_SEA.from - TO_SEA.to)));
+/** How thick the mist is: 0 or less is clear, and from 1 nobody stays awake in it. It keeps growing past the edge, but not over the mountain and the way there. Corners are round. */
+export function mistAt({ size, mountain, wild }: Pick<WorldMap, 'size' | 'mountain' | 'wild'>, x: number, z: number): number {
   const wide = size / 2 - MIST.begins, dx = Math.abs(x - size / 2) - wide, dz = Math.abs(z - size / 2) - wide;
   const out = dx > 0 && dz > 0 ? Math.sqrt(dx * dx + dz * dz) : Math.max(dx, dz);
-  return out / (MIST.begins - MIST.turns);
+  const mist = out / (MIST.begins - MIST.turns), open = Math.max(mountain ? clearing(x, z) : 0, wild?.coast ? seaAt(wild.coast.misty(x, z)) : 0);
+  return mist * (1 - open) + PARTED * open;
 }
 
 /** Where each person last stood outside the mist. */
@@ -41,6 +48,8 @@ function nearestOutside(map: WorldMap, { x, z }: { x: number; z: number }) {
   return map.spawn;
 }
 
+/** How wide the squares are in which things in the way are looked up, in tiles. */
+const SQUARE = 4;
 /** Toward the camera along the ground, and how much of the ground and of a tree's height the slanted view shows. */
 const CAMERA = { x: 0.669, z: 0.743 }, FLAT = 0.643, TALL = 0.766;
 /** A tree of size 1: how high the middle of its top is, and how wide around that. */
@@ -52,11 +61,20 @@ export function openGround(adventure: Adventure, from: { x: number; z: number },
   const standing = map.scenery.filter(s => near(s) && !land.felled.has(s.id)), trees = standing.filter(s => s.kind === 'oak' || s.kind === 'hollowtree');
   const things = [...land.things.values()].filter(t => near(t) && solidRadius(t) > 0), gardens = gardensIn(adventure.things.values());
   const round = [...standing, ...[...land.objects.values()].map(o => ({ x: o.x + 0.5, z: o.z + 0.5, radius: OBJECTS[o.kind].radius })).filter(near), ...[...adventure.players.values()].filter(p => p !== sleeper).map(p => ({ x: p.x, z: p.z, radius: 0 }))];
-  /** Tiles from the middle of someone lying here, whose head is to the left on the screen, to the nearest thing in the way. */
+  // What could leave too little room there, for each square of ground.
+  const crowded = new Map<number, typeof round>(), square = (x: number, z: number) => Math.floor(x / SQUARE) * 4096 + Math.floor(z / SQUARE);
+  for (const s of round) {
+    const wide = s.radius + MIST.room;
+    for (let x = Math.floor((s.x - wide) / SQUARE); x <= (s.x + wide) / SQUARE; x++) for (let z = Math.floor((s.z - wide) / SQUARE); z <= (s.z + wide) / SQUARE; z++) {
+      const key = x * 4096 + z, there = crowded.get(key);
+      if (there) there.push(s); else crowded.set(key, [s]);
+    }
+  }
+  /** Tiles from the middle of someone lying here, whose head is to the left on the screen, to the nearest thing in the way. It is only right up to MIST.room, and more is no better. */
   const room = (feetX: number, feetZ: number) => {
     const x = feetX - CAMERA.z * 0.5, z = feetZ + CAMERA.x * 0.5;
     let least = map.wild?.shore(x, z) ?? Infinity;
-    for (const s of round) least = Math.min(least, Math.hypot(s.x - x, s.z - z) - s.radius);
+    for (const s of crowded.get(square(x, z)) ?? []) least = Math.min(least, Math.hypot(s.x - x, s.z - z) - s.radius);
     for (const t of things) { const at = nearestOn(t, { x, z }); least = Math.min(least, Math.hypot(at.x - x, at.z - z) - solidRadius(t)); }
     return least;
   };
@@ -74,18 +92,23 @@ export function openGround(adventure: Adventure, from: { x: number; z: number },
 
   // Walks out from the spot in half tiles, nearest first.
   let best = { x: from.x, z: from.z }, least = Infinity;
-  const seen = new Set(['0,0']), next: [i: number, j: number, far: number][] = [[0, 0, 0]];
+  const wide = MIST.search * 2 + 1, seen = new Uint8Array((2 * wide + 1) ** 2), next: [i: number, j: number, far: number][] = [[0, 0, 0]];
+  seen[wide * (2 * wide + 1) + wide] = 1;
   for (let n = 0; n < next.length; n++) {
-    const [i, j, far] = next[n]!, x = from.x + i / 2, z = from.z + j / 2;
+    const [i, j, far] = next[n]!;
+    // Everything from here on is further away than the best spot is worth.
+    if (far >= least) break;
+    const x = from.x + i / 2, z = from.z + j / 2;
     if (isOutside(map, x, z) && !gardenAt(gardens, { x, z })) {
       // A tile more of room is worth walking 40 for, and a tile less of a tree in front of them 20.
-      const cost = far + (MIST.room - Math.min(MIST.room, room(x, z))) * 40 + hidden(x, z) * 20;
+      const bare = far + (MIST.room - Math.min(MIST.room, room(x, z))) * 40;
+      const cost = bare < least ? bare + hidden(x, z) * 20 : Infinity;
       if (cost < least) { least = cost; best = { x, z }; }
     }
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      const a = i + di, b = j + dj, key = `${a},${b}`;
-      if (seen.has(key) || Math.hypot(a, b) / 2 > MIST.search) continue;
-      seen.add(key);
+      const a = i + di, b = j + dj, key = (a + wide) * (2 * wide + 1) + b + wide;
+      if (seen[key] || Math.hypot(a, b) / 2 > MIST.search) continue;
+      seen[key] = 1;
       if (land.isFree(from.x + a / 2, from.z + b / 2)) next.push([a, b, far + 0.5]);
     }
   }

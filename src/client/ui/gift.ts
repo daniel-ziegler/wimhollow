@@ -2,31 +2,37 @@
 import { ITEMS, type ItemId } from '../../rules/items';
 import { star, type Leaves } from './leaves';
 import { picture } from './pictures';
-import { clamp, ease, pop } from './recipe-card';
+import { pop } from './recipe-card';
 import './gift.css';
+import { clamp, out3 as ease } from '../../rules/numbers';
 
 /** Seconds: how long it takes to pop up, how long it stays after that, and how long it flies. */
 const POPS = 0.45, STAYS = 1.15, FLIES = 0.55;
 
-/** What to do with it, for things that go on the ground. */
-const WHAT_NOW: { readonly [I in ItemId]?: string } = { gem_seed: 'Plant it in the grass', workbench: 'Place it on the ground' };
+/** What to do with it, for things that go on the ground or open a boss. */
+const WHAT_NOW: { readonly [I in ItemId]?: string } = { gem_seed: 'Plant it in the grass', workbench: 'Place it on the ground', dewberry_seed: 'Plant it in a planter', bellsquash_seed: 'Plant it in a planter', moonmorel_seed: 'Plant it in a planter', cloudberry_seed: 'Plant it in a planter', planter: 'Place it on the ground', garden_plot: 'Place it on the ground', golden_thimble: 'Wakes the Seamantis. You keep it', waking_coal: 'Wakes the Wartlock. You keep it', sky_bell: 'Wakes the Bellwether. You keep it', needle: 'Open your bag to start your patchwork' };
 
-export class Gift {
+/** Something that isn't an item, so it says itself what it is. `picture` is HTML. */
+export interface Present { name: string; picture: string; now: string }
+const partsOf = (it: ItemId | Present): Present => (typeof it === 'string' ? { name: ITEMS[it].name, picture: picture(it), now: WHAT_NOW[it] ?? '' } : it);
+
+export class Gift<T extends ItemId | Present = ItemId> {
   readonly element = document.createElement('div');
   /** What is on its way right now. */
-  item: ItemId | null = null;
+  item: T | null = null;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private age = 0;
   private burst = 0;
 
   /** into: what it flies into. landed: called once it is there. */
-  constructor(private readonly leaves: Leaves, private readonly into: (item: ItemId) => Element, private readonly landed: (item: ItemId) => void) {
+  constructor(private readonly leaves: Leaves, private readonly into: (item: T) => { getBoundingClientRect(): DOMRect }, private readonly landed: (item: T) => void) {
     this.element.id = 'gift'; this.element.hidden = true;
     this.element.setAttribute('role', 'status');
   }
 
-  show(item: ItemId) {
-    this.element.innerHTML = `<span class="thing"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 74)}" fill="#ffdf86"/><polygon points="${star(14, 80, 62)}" fill="#fff8dc"/></svg>${picture(item)}</span><b><small>You got a</small>${ITEMS[item].name}!${WHAT_NOW[item] ? `<small>${WHAT_NOW[item]}</small>` : ''}</b>`;
+  show(item: T) {
+    const { name, picture, now } = partsOf(item);
+    this.element.innerHTML = `<span class="thing"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 74)}" fill="#ffdf86"/><polygon points="${star(14, 80, 62)}" fill="#fff8dc"/></svg>${picture}</span><b><small>You got ${/^[AEIOU]/.test(name) ? 'an' : 'a'}</small>${name}!${now ? `<small>${now}</small>` : ''}</b>`;
     this.item = item; this.age = 0; this.burst = 0;
     this.element.hidden = false;
     this.frame(0);

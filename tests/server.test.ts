@@ -6,7 +6,8 @@ import { join as path } from 'node:path';
 import { build } from 'vite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { RESET_WORD } from '../src/rules/features/testing';
+import { RESET_WORD, RETURN_WORD } from '../src/rules/features/testing';
+import { HOME, WORLDS } from '../src/rules/lands';
 import { CLOSE, type ClientMessage, type ServerMessage } from '../src/rules/protocol';
 
 const PORT = 8790, SITE = `http://localhost:${PORT}`, CODE = 'code only for this test';
@@ -70,9 +71,9 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
   ada.say({ t: 'place', kind: 'lantern', x: Math.floor(first.x) + 1, z: Math.floor(first.z) });
   const { object } = await ben.wait('placed');
 
-  // The plain address is the prototype's world, with its land and its bags, so older links lead to the same place.
-  expect(ada.welcome).toMatchObject({ wild: { land: 'forest-9' }, adventure: {} });
-  const dee = await join('Dee', cookie, '?name=prototype');
+  // The plain address is the one world, with its land and its bags, and links with its name lead to the same place.
+  expect(ada.welcome).toMatchObject({ wild: { land: WORLDS[HOME] }, adventure: {} });
+  const dee = await join('Dee', cookie, `?name=${HOME}`);
   expect(dee.welcome.players.map(p => p.name)).toEqual(['Ada', 'Ben', 'Dee']);
   dee.say({ t: 'ask', feature: 'testing', ask: { give: 'branch' } });
   await dee.wait('bag', m => m.bag.branch === 1);
@@ -98,7 +99,7 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
   const again = await join('Ben', cookie);
   expect(again.welcome.objects).toEqual([object]);
   expect(again.welcome.players).toHaveLength(1);
-  const later = await join('Dee', cookie, '?name=prototype');
+  const later = await join('Dee', cookie, `?name=${HOME}`);
   expect(later.welcome.adventure!.bag).toEqual({ branch: 1 });
 
   // A reset empties the world for everyone, also for whoever is in it, and it stays that way after a crash.
@@ -106,13 +107,22 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
   later.say({ t: 'ask', feature: 'testing', ask: { world: RESET_WORD } });
   expect(await out).toEqual([CLOSE.fresh, CLOSE.fresh]);
   const fresh = await join('Dee', cookie);
-  expect(fresh.welcome).toMatchObject({ players: [{ name: 'Dee' }], objects: [], adventure: { bag: {}, recipes: [] } });
+  expect(fresh.welcome).toMatchObject({ players: [{ name: 'Dee' }], objects: [], adventure: { bag: {}, recipes: { length: ada.welcome.adventure!.recipes.length } } });
   await crash();
   await start();
   const still = await join('Ben', cookie);
-  expect(still.welcome).toMatchObject({ players: [{ name: 'Ben' }], objects: [], adventure: { bag: {}, recipes: [] } });
-  still.socket.close();
-});
+  expect(still.welcome).toMatchObject({ players: [{ name: 'Ben' }], objects: [], adventure: { bag: {}, recipes: { length: ada.welcome.adventure!.recipes.length } } });
+
+  // The world from before can come back, on this engine too, and it stays.
+  const gone = new Promise(done => still.socket.on('close', done));
+  still.say({ t: 'ask', feature: 'testing', ask: { world: RETURN_WORD } });
+  expect(await gone).toBe(CLOSE.fresh);
+  await crash();
+  await start();
+  const returned = await join('Dee', cookie);
+  expect(returned.welcome).toMatchObject({ objects: [object], adventure: { bag: { branch: 1 } } });
+  returned.socket.close();
+}, 90_000); // The server starts three more times in here and makes the world's large land each time.
 
 it('stops someone guessing codes', async () => {
   let status = 0;

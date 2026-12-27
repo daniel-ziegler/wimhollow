@@ -1,9 +1,11 @@
 declare const __BUILD__: string;
+/** The newest pull request in this version, if the build found one. */
+declare const __PULL__: { number: number; title: string } | null;
 /** What to use as the page's address when it was built with "npm run try", and otherwise empty. */
 declare const __TRY__: string;
 /** Only where the page is published as a Claude artifact: carries things over when a new version replaces the page. */
-interface Window { claude?: { hot?: { snapshot(keep: () => unknown): void; ready?(start: (kept: unknown) => void): void } } }
+interface Window { claude?: { use?(name: string): Promise<unknown>; hot?: { snapshot(keep: () => unknown): void; ready?(start: (kept: unknown) => void): void } } }
 declare module '*.css';
 declare module '*.webp' { const url: string; export default url; }
 declare module '*.png' { const url: string; export default url; }
-interface ImportMeta { glob(files: string, how: { eager: true; import: 'default' }): Record<string, string> }
+interface ImportMeta { glob(files: string | string[], how: { eager: true; import: 'default'; query?: string }): Record<string, string> }

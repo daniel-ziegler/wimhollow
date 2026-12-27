@@ -13,14 +13,18 @@ export class Fireballs {
   /** When each person last threw one, and which way. */
   readonly casts = new Map<number, { at: number; dir: number }>();
   private readyAt = 0;
+  /** How long the last one took to be ready again. A board can make it quicker. */
+  private every: number = FIREBALL.every;
   private wish: { at: number; to: { x: number; z: number } | null } | null = null;
 
   constructor(private readonly game: Game) {}
 
   get has() { return hasFireball(this.game.worn); }
   /** How far it is on its way to the next one. 1 is ready. */
-  charge(now: number) { return Math.max(0, Math.min(1, 1 - (this.readyAt - now) / FIREBALL.every)); }
+  charge(now: number) { return Math.max(0, Math.min(1, 1 - (this.readyAt - now) / this.every)); }
   welcome() { this.casts.clear(); this.readyAt = 0; this.wish = null; }
+  /** The server says when the next one is ready. */
+  wait(ms: number, now: number) { this.every = ms; this.readyAt = now + ms; }
 
   /** Asks for one. to: where the mouse points, or null to go for whatever is near. */
   want(now: number, to: { x: number; z: number } | null) { if (this.has) this.wish = { at: now, to }; }
@@ -33,7 +37,7 @@ export class Fireballs {
     this.wish = null;
     const { to } = wish, foe = to ? fight.nearest(to.x, to.z, HELP) : fight.nearest(me.x, me.z, FIREBALL.range), at = foe ?? to;
     const dir = at && Math.hypot(at.x - me.x, at.z - me.z) > 0.2 ? Math.atan2(at.x - me.x, at.z - me.z) : fight.looks.get(you) ?? me.facing;
-    this.readyAt = now + FIREBALL.every;
+    this.readyAt = now + this.every;
     this.cast(you, dir, now);
     return { cast: Math.round(dir * 1000) / 1000 };
   }

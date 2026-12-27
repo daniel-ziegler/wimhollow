@@ -1,28 +1,42 @@
-import { ADVENTURES, HOME, isWorldName, WORLDS } from '../rules/lands';
+import { ADVENTURES, HOME, isLandName, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
-import { WAS_RESET } from '../rules/features/testing';
 import { middleOf, PHASES } from '../rules/daytime';
 import { Alone } from './alone';
 import { Connection, type Ending } from './connection';
 import { Game } from './game';
 import { Input } from './input';
 import { Adventuring } from './adventuring';
+import { hiddenSwitch } from './ui/dev-mode';
 import { Door } from './ui/door';
 import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
 import { Mouse } from './mouse';
+import { Hover } from './hover/hover';
 import { Recorder } from './playtest/recorder';
+import type { LookNews } from '../rules/features/look';
+import { lanternOf } from '../rules/features/wim';
+import type { OutfitNews } from '../rules/features/outfits';
+import { Colors, type Kept as KeptLook } from './ui/colors';
 import { Lab } from './ui/lab';
-import { SpeedPanel } from './ui/speed';
+import { device, SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
 import { Meter } from './speed';
-import { fetchPage, liftPicture, reloadBehindPicture, zoomBefore } from './still';
+import { SpeedWatch } from './speed-watch';
+import { fetchPage, leaveForUpdate, liftPicture, reloadAndReturn, reloadBehindPicture, wasUpdated, zoomBefore } from './still';
+import { Loading } from './ui/loading';
+import { showUpdate } from './ui/updated';
+import { Waking } from './ui/waking';
+import { canDraw, Lost } from './ui/lost';
+import { hurry } from './view/ahead';
+import { awaitingPictures, fetchPictures } from './view/pictures';
 import type { ForestSettings } from './view/forest/style';
-import { keepTime } from './view/sky';
+import { keepTime, startTime } from './view/sky';
 import { View } from './view/view';
+import { finish } from './view/wear';
+import { windowed } from './ui/pane';
 
 const REFUSALS: Record<Refusal, string> = {
   far: 'That’s too far away. Walk closer.', taken: 'Something is already there.', water: 'You can’t put that there.',
@@ -35,15 +49,16 @@ const ENDINGS: Record<Exclude<Ending, 'fresh'>, string> = {
   outside: 'The family code has changed. Enter the new one.',
 };
 
-// The one world, unless the address asks for another: ?world=forest. With ?alone it needs no server or code.
+// The world everyone plays in, unless the address asks for another: ?world=forest. Pages made for trying begin in the smaller one, which most of them were made for. With ?alone it needs no server or code.
 const query = new URLSearchParams(__TRY__ || location.search), asked = query.get('world');
-const world = isWorldName(asked) ? asked : HOME, alone = world !== 'main' && query.has('alone');
+const world = isWorldName(asked) ? asked : __TRY__ ? 'prototype' : HOME, alone = world !== 'main' && query.has('alone');
 /** Where to begin in a world that runs alone: &at=140,116. */
 const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
 
 // With ?dev, &time=night keeps that time of day on this screen, and &time=130 the moment that many seconds after dawn begins.
-const time = DEV ? query.get('time') : null, phase = PHASES.find(p => p === time);
+const time = DEV || __TRY__ ? query.get('time') : null, phase = PHASES.find(p => p === time);
 if (phase) keepTime(middleOf(phase)); else if (time && Number.isFinite(Number(time))) keepTime(Number(time) * 1000);
+if (__TRY__ && Number(query.get('from'))) startTime(Number(query.get('from')) * 1000);
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 // Inside another page, such as an artifact, keys only arrive while this one has the focus. The puzzles and the wand stop the presses that would
@@ -56,21 +71,68 @@ const PATIENCE_MS = 2500;
 let complaint = 0;
 /** The page is about to load itself again, right after the next picture. */
 let reloading = false;
-/** How many pictures of the world this page has drawn since you came in, until the one it began with is taken away. */
-let drawn = 0;
 let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: number } | null = null;
 
-const game = new Game(WORLDS[world], message => connection?.send(message) ?? false);
-const view = new View(canvas, document.getElementById('labels')!, game.land);
+// The page opens in this order: the loading screen (with the first screen over it, unless you play alone, where you can walk in once the bar is
+// full), then the screen for your look if you have none yet, then the world. Whatever takes long is made behind the loading screen, in steps, so that nothing stutters once it is gone.
+const loading = new Loading();
+fetchPictures();
+try { sessionStorage.removeItem('script-tries'); } catch { /* private browsing */ }
+/** Whether everything that doesn't depend on who comes in is made, whether the loading screen is gone, and who wants in meanwhile. */
+let prepared = false, loaded = false, waiting: string | null = null;
+/** If a step fails, the page says so. When it could go on after all, the next step's words take the place of these. */
+const failed = () => { if (!prepared) loading.say('Something went wrong while loading. Try loading the page again.'); };
+window.addEventListener('error', failed); window.addEventListener('unhandledrejection', failed);
+const door = alone ? null : new Door(name => { loading.say('Walking in…'); if (prepared) connect(name); else waiting = name; });
+void door?.open();
+
+/** On a tried-out page that a new version replaced: what the old one kept. Asked for at once, because whoever answers may not wait. */
+const hot = window.claude?.hot, keptBefore = new Promise<unknown>(done => { if (alone && hot?.ready) hot.ready(done); else done(null); });
+
+await loading.step('Growing the forest…', 0.3, 1);
+const game = new Game(WORLDS[world], message => connection?.send(message) ?? false, ADVENTURES[world]?.gear);
+await loading.step('Growing the forest…', 0.55, 1.5);
+const lost = new Lost(canvas, alone);
+const view = await (async () => {
+  try { return new View(canvas, document.getElementById('labels')!, game.land); } catch (error) {
+    if (canDraw()) throw error;
+    // The browser gives no 3D right now. The page loads itself again once it does.
+    lost.show();
+    return new Promise<never>(() => {});
+  }
+})();
+await loading.step('Waking the creatures…', 0.65, 0.8);
+let hover: Hover | null = null;
 const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   send: message => { if (online) connection?.send(message); },
   say: text => hud.notice(text),
   dropTool: () => hud.choose(null),
   pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null),
+  pointedAt: () => hover?.person ?? null,
+  pointing: () => hover?.pointing ?? null,
+  under: finger => hover?.under(finger) ?? null,
   restMouse: () => mouse.rest(),
 }) : null;
+hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
+hiddenSwitch(document.getElementById('who')!, DEV, on => {
+  hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
+  // Alone there is no door to walk back in through.
+  if (alone) location.reload(); else reloading = true;
+});
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
+/** The screen for your own look. Pages made for trying only have it with SHOW=colors, and the speed test never, because it starts by itself. */
+const picksLook = adventuring !== null && (__TRY__ ? ['colors', 'waking'].includes(query.get('show') ?? '') : !query.has('speed-test'));
+let colors: Colors | null = null, waking: Waking | null = null;
+/** Shows the beginning again to someone who has a look: ?wake. */
+const wakes = query.has('wake') || query.get('show') === 'waking';
+/** Your look is still to be picked, once the loading screen is gone. */
+let picksFirst = false;
+const pickLook = (kept?: Partial<KeptLook>) => (colors ??= new Colors(game, view, {
+  opened: () => { connection?.send({ t: 'ask', feature: 'look', ask: { open: true } }); },
+  done: picks => { hud.begins(false); connection?.send({ t: 'ask', feature: 'look', ask: { picks } }); },
+  steady: time !== null,
+}, kept));
 /** Only listens, and only while someone has turned a playtest's recording on. */
 const recorder = new Recorder({
   game, alone, world, zoomed: () => view.zoomed, say: text => hud.notice(text),
@@ -86,45 +148,58 @@ const recorder = new Recorder({
 /** Everything that goes to the rules passes the recorder. */
 const heard = (to: { send(message: ClientMessage): boolean }) => ({ send(message: ClientMessage) { recorder.say(message); return to.send(message); } });
 
+for (let done = 0; done < 1;) { done = hurry(40); await loading.step('Waking the creatures…', 0.65 + 0.2 * done); }
+await loading.step('Lighting the fireflies…', 0.92, 2);
+await view.ready(10_000);
+await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
+if (view.forest) view.forest.hurried = true;
+view.blind = prepared = true;
+
 if (alone) {
-  document.getElementById('door')!.hidden = true;
   hud.show(true);
   // When a new version of a tried-out page replaces this one, you stay where you were and keep the sliders you moved.
-  type Kept = { at?: { x: number; z: number }; moved?: Partial<ForestSettings> };
-  const hot = window.claude?.hot, start = (kept: unknown) => {
-    const { at, moved } = (kept ?? {}) as Kept;
+  type Kept = { at?: { x: number; z: number }; moved?: Partial<ForestSettings>; colors?: Partial<KeptLook> };
+  const start = (kept: unknown) => {
+    const { at, moved, colors: picks } = (kept ?? {}) as Kept;
+    if (picksLook) pickLook(picks);
     // A Bellstilt is tall, so trying one begins in a clearing.
-    connection = heard(new Alone(world, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined)));
+    connection = heard(new Alone(world, game.land.map, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined)));
     if (moved) lab?.move(moved);
-    hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {} }));
+    hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {}, ...(colors && { colors: colors.picks }) }));
   };
-  if (hot?.ready) hot.ready(start); else start(null);
+  void keptBefore.then(start);
 } else {
   const zoom = zoomBefore();
   if (zoom) view.zoom(zoom / view.zoomed);
-  const door = new Door(name => {
-    hud.show(true);
-    hud.notice('Walking in…', true);
-    connection = heard(new Connection(world, name, {
-      message: receive,
-      waiting: () => { online = false; recorder.link('lost'); complaint ||= window.setTimeout(() => { liftPicture(); hud.notice('Lost the connection. Trying again…', true); }, PATIENCE_MS); },
-      ended: why => {
-        online = false; connection = null; recorder.link('ended'); calm(); liftPicture();
-        // A new page, so that nothing of the old world is left on it.
-        if (why === 'fresh') { sessionStorage.setItem('was-reset', 'yes'); sessionStorage.setItem('walk-back-in', 'yes'); location.reload(); return; }
-        hud.show(false); void door.open(ENDINGS[why]);
-      },
-    }, () => (game.me ? game.position : null)));
-  });
-  void door.open();
+  loading.fill(1);
+  if (waiting !== null) connect(waiting); else loading.rest();
+  door?.ready();
+}
+
+function connect(name: string) {
+  hud.show(true);
+  if (loaded) hud.notice('Walking in…', true); else loading.say('Walking in…');
+  connection = heard(new Connection(world, name, {
+    message: receive,
+    waiting: () => { online = false; recorder.link('lost'); complaint ||= window.setTimeout(() => { liftPicture(); const text = 'Lost the connection. Trying again…'; hud.notice(text, true); loading.say(text); }, PATIENCE_MS); },
+    ended: (why, said) => {
+      online = false; connection = null; colors?.shut(); recorder.link('ended'); calm(); liftPicture();
+      // A new page, so that nothing of the old world is left on it.
+      if (why === 'fresh') { sessionStorage.setItem('was-reset', said); sessionStorage.setItem('walk-back-in', 'yes'); location.reload(); return; }
+      hud.show(false); if (!loaded) loading.rest(); void door?.open(ENDINGS[why]);
+    },
+  }, () => (game.me ? game.position : null)));
 }
 
 function receive(message: ServerMessage) {
+  // After an update the world can stand on land that this page is too old to know. Nothing works until the new page is here.
+  if (message.t === 'welcome' && message.wild && !isLandName(message.wild.land)) void renew();
+  if (renewing) return;
   recorder.hear(message);
   game.receive(message, performance.now());
   adventuring?.receive(message);
   switch (message.t) {
-    case 'welcome': calm(); if (!alone) void reloadIfUpdated(); online = true; hud.notice(resetNotice()); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
+    case 'welcome': calm(); if (!alone) void reloadIfUpdated(); online = true; hud.notice(loaded ? resetNotice() : ''); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
     case 'joined': hud.notice(`${message.player.name} is here`); listPeople(); break;
     case 'left': listPeople(); break;
     case 'placed': case 'removed': view.objects.update(game.land.objects.values()); view.forest?.furnished(); break;
@@ -133,15 +208,29 @@ function receive(message: ServerMessage) {
     case 'refused': hud.notice(REFUSALS[message.why]); break;
     case 'say': hud.notice(message.text); break;
     case 'thing': case 'thingGone': view.forest?.furnished(); break;
-    case 'tick': case 'bag': case 'learned': case 'news': break;
+    // Those worn as you arrive are worked out before the first picture, when a pause doesn't show.
+    case 'news': if (message.feature === 'outfits' && !loaded) for (const [, outfit] of (message.news as unknown as OutfitNews).wears) if (outfit) finish(outfit);
+      if (message.feature === 'look' && picksLook) meetLook(message.news as unknown as LookNews); break;
+    case 'tick': case 'bag': case 'learned': break;
   }
 }
+/** Your look is asked for once. With ?dev the button to change it is there from the start. */
+function meetLook({ choose }: LookNews) { if (choose || (wakes && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook(); }
+/** How the game begins for someone without a look: Wim calls them first, on land where it lives, and then they pick one. */
+function begin() {
+  if (colors?.isOpen) return; // it began before the connection was lost
+  const calls = lanternOf(game.land.things.values()) && !(__TRY__ && !wakes);
+  waking?.stop(); // Wim may still be talking from the time before
+  hud.begins(true);
+  waking = calls ? new Waking(game, view, () => colors?.wait()) : null;
+  pickLook().open(true, waking);
+}
 function calm() { clearTimeout(complaint); complaint = 0; }
-/** What to say to someone whose world was just reset, once. */
+/** What the server said when it put another world in place of the last one, once. */
 function resetNotice() {
-  if (alone || sessionStorage.getItem('was-reset') === null) return '';
-  sessionStorage.removeItem('was-reset');
-  return WAS_RESET;
+  const said = alone ? null : sessionStorage.getItem('was-reset');
+  if (said) sessionStorage.removeItem('was-reset');
+  return said ?? '';
 }
 /** After an update everyone reconnects, still running the old page. Fetch the new one while they play on, then change to it, once. */
 async function reloadIfUpdated() {
@@ -150,12 +239,59 @@ async function reloadIfUpdated() {
     if (build === __BUILD__ || sessionStorage.getItem('reloaded-for') === build) return;
     for (let tries = 0; tries < 5 && !(await fetchPage(build)); tries++) await new Promise(done => setTimeout(done, 1500));
     sessionStorage.setItem('reloaded-for', build);
+    leaveForUpdate();
     reloading = true;
     // Nothing is drawn while the page is out of sight.
     if (document.hidden) reloadBehindPicture(canvas, view.zoomed);
   } catch { /* offline again: the next connection will check */ }
 }
+let renewing = false;
+/** Changes to the new page as soon as it can be fetched. */
+async function renew() {
+  if (renewing) return;
+  renewing = true; calm();
+  const text = 'The game is just being updated. One moment…';
+  hud.notice(text, true); loading.say(text);
+  for (;;) {
+    try {
+      const { build } = (await (await fetch('/version.json', { cache: 'no-store' })).json()) as { build: string };
+      if (build !== __BUILD__ && await fetchPage(build)) break;
+    } catch { /* offline: try again */ }
+    await new Promise(done => setTimeout(done, 1500));
+  }
+  leaveForUpdate();
+  if (loaded && !document.hidden) reloading = true; else reloadAndReturn();
+}
 function listPeople() { hud.who([...game.people.values()].map(p => p.name)); }
+
+/** How long the world has been drawn behind the loading screen, how many smooth pictures came in a row, and how many since your look's screen opened. */
+let drawnFor = 0, smooth = 0, after = -1;
+/** The longest that the last pictures of the world and a smooth start are waited for, in milliseconds. */
+const LONGEST = { pictures: 12_000, smooth: 1500 };
+/** Call after each picture that is drawn behind the loading screen. It goes when the ground around you is there and the game runs smoothly. */
+function settle(elapsed: number) {
+  // The screen for your look needs two pictures, which show it up close, before anyone may see it.
+  if (after >= 0) { if (++after === 2) reveal(); return; }
+  const done = hurry(30);
+  const growing = done < 1 || !!view.forest?.missing;
+  view.blind = growing;
+  if (growing || (awaitingPictures() && drawnFor < LONGEST.pictures)) { drawnFor += elapsed; smooth = 0; return; }
+  if (!smooth) drawnFor = 0;
+  drawnFor += elapsed; smooth = elapsed < 40 ? smooth + 1 : 1;
+  loading.fill(1);
+  if (smooth < 6 && drawnFor < LONGEST.smooth) return;
+  after = 0;
+  if (picksFirst) begin();
+}
+function reveal() {
+  loaded = true;
+  if (view.forest) view.forest.hurried = false;
+  loading.lift(document.getElementById('still') !== null);
+  liftPicture();
+  const reset = resetNotice();
+  if (reset) hud.notice(reset);
+  if (__TRY__ ? query.get('show') === 'updated' : wasUpdated()) showUpdate();
+}
 
 const input = new Input({
   canvas,
@@ -163,7 +299,7 @@ const input = new Input({
   axes: () => view.axes,
   zoom: factor => view.zoom(factor),
   hover: (x, z) => { pointedAt = { x, z }; pointed = { x: Math.floor(x), z: Math.floor(z) }; },
-  key: code => { if (online && !adventuring?.key(code)) hud.key(code); },
+  key: code => { if (online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.key(code)) hud.key(code); },
   press(x, z) {
     if (!adventuring) return 'walk';
     return online && !hud.tool ? adventuring.press(x, z) : 'tap';
@@ -203,13 +339,29 @@ function preview() {
 
 // F2, or ?stats in the address, shows how fast the game runs here. With ?dev there is also a preset speed test.
 const meter = new Meter(view.renderer.getContext() as WebGL2RenderingContext);
+canvas.addEventListener('webglcontextrestored', () => meter.renew());
+const chip = device(view);
+lost.tell = () => {
+  const { info } = view.renderer, { x, z } = game.position;
+  return [`World ${world}, at ${x.toFixed(0)}, ${z.toFixed(0)}, ${loaded ? 'playing' : 'loading'}, ${game.people.size} people`,
+    `Drawn: ${info.render.calls} calls, ${info.render.triangles} triangles, ${info.memory.geometries} shapes, ${info.memory.textures} pictures, ${info.programs?.length ?? 0} shaders`, ...chip];
+};
 const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone) : null;
+/** Tells the server how smoothly the shared worlds run here. */
+const watch = alone || __TRY__ ? null : new SpeedWatch(view, game, meter, world);
 let last = performance.now();
+/** What lies over the world while it is open. On a phone it fills the screen, so the world isn't drawn. Behind windows it is, but only this often, and not while something is dragged, because both at once are slow. */
+const BEHIND_MS = 100;
+let behind = 0;
+const covers = ['bag', 'bench'].map(id => document.getElementById(id));
 
 view.renderer.setAnimationLoop(() => {
   const now = performance.now(), elapsed = now - last;
   last = now;
+  // Before you are in, the loading screen covers everything.
+  if (!loaded && !game.me) return;
+  if (!lost.shown) lost.drew(elapsed);
   meter.begin(elapsed);
   // You look at the mouse, whichever way you walk. When it rests, and without one, as on a phone, you look where you walk.
   if (!online || !mouse.at || !mouse.follows(now)) game.face = null;
@@ -217,20 +369,29 @@ view.renderer.setAnimationLoop(() => {
     const to = view.ground(mouse.at.x, mouse.at.y), { shown } = game.me ?? { shown: game.position }, dx = to.x - shown.x, dz = to.z - shown.z;
     if (Math.hypot(dx, dz) > 0.3) game.face = Math.atan2(dx, dz);
   }
+  if (loaded) waking?.frame(elapsed);
+  colors?.frame(elapsed);
+  if (game.me) game.me.picking = colors?.isOpen ?? false;
   game.advance(now, elapsed, () => {
-    const move = online && !adventuring?.still ? input.direction(game.position) : null;
+    const move = online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.still ? adventuring?.errand.active ? adventuring.errand.step() : input.direction(game.position) : null;
     return adventuring ? adventuring.pace(move) : move;
   });
   view.objects.preview(preview());
   adventuring?.frame(now, elapsed, online);
+  if (loaded) hover?.frame(now, elapsed);
   if (view.forest) {
     const tree = online && hud.tool === 'chop' && pointedAt ? view.forest.pick(pointedAt) : null, from = game.position;
     view.forest.point(tree && Math.hypot(tree.x - from.x, tree.z - from.z) <= REACH ? tree : null);
   }
-  view.draw(online || game.me ? game : null, now, elapsed, speedTest?.frame(now, online) ?? lab?.frame(now, elapsed));
-  if (online && drawn < 3 && ++drawn === 3) liftPicture();
+  // A picture for a reload needs the world, even then.
+  const over = covers.some(c => c && !c.hidden);
+  view.covered = !reloading && over && (!windowed() || document.body.classList.contains('dragging') || now - behind < BEHIND_MS);
+  if (!view.covered) behind = now;
+  view.draw(online || game.me ? game : null, now, elapsed, speedTest?.frame(now, online && loaded) ?? lab?.frame(now, elapsed));
+  if (!loaded && online) settle(elapsed);
   if (reloading) { reloading = false; reloadBehindPicture(canvas, view.zoomed); }
   meter.end();
   speed.frame(now);
   recorder.frame(now, elapsed, online);
+  watch?.frame(elapsed, performance.now() - now, online && loaded && !lost.shown && !over && !colors?.isOpen);
 });

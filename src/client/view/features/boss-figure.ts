@@ -1,0 +1,97 @@
+// What the figures of the bosses after the Wartlock share: parts that light up when hit, and red where something hides them.
+import * as THREE from 'three';
+import { fuse } from '../fused';
+import { Batch } from '../ink';
+import { tube as bent, v, type P } from '../model';
+import { BOSS_LINE, BossLight } from './lit';
+import { bare, part, put } from '../shapes';
+import { ease } from '../../../rules/numbers';
+
+export { v, type P };
+export const ball = (wide = 20, high = 14) => new THREE.SphereGeometry(1, wide, high);
+export const blob = (at: P, size: P, color: number, turn: P = [0, 0, 0]) => part(put(ball(), at, turn, size), color);
+/** A round bar between two points. */
+export function bar(a: P, b: P, from: number, to: number, color: number, sides = 10) {
+  const way = v(b).sub(v(a)), shape = new THREE.CylinderGeometry(to, from, way.length(), sides);
+  shape.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.clone().normalize()));
+  return part(shape, color, ...v(a).addScaledVector(way, 0.5).toArray());
+}
+/** A tube through points, as thick as `thick` says along the way. */
+export const tube = (points: readonly P[], thick: (t: number) => number, color: number, rows = 24, sides = 10) => part(bent(points, thick, rows, sides), color);
+/** A thin line on a surface, for a mouth. */
+export const stroke = (points: readonly P[], thick: number, color: number) => bare(tube(points, t => thick * Math.sin(Math.PI * (0.08 + 0.84 * t)) ** 0.6, color, 16, 6));
+
+export const lerp = THREE.MathUtils.lerp;
+/** 0 before `from`, 1 after `to`. */
+export const over = (t: number, from: number, to: number) => ease((t - from) / (to - from));
+
+/** Follows a number like something on a spring: late at first, and then a little too far. */
+export class Springy {
+  private speed = 0;
+  constructor(public at = 0, private readonly stiff = 130, private readonly damp = 9) {}
+  to(goal: number, seconds: number) { for (let left = Math.min(seconds, 0.1); left > 0; left -= 0.016) { const s = Math.min(left, 0.016); this.speed += ((goal - this.at) * this.stiff - this.speed * this.damp) * s; this.at += this.speed * s; } return this.at; }
+}
+
+/** Joins one move to the next. When `key` changes, all numbers go on from where they are, as fast as they were going, and meet the new move soon after. */
+export class Joined {
+  private key = ''; private shown: number[] | null = null; private readonly pace: number[] = []; private readonly off: number[] = []; private readonly drift: number[] = [];
+  /** `quick`: how soon they meet, about 3 / quick seconds. `angle`: which number is an angle, for which a whole turn is nothing. */
+  to(key: string, goal: readonly number[], seconds: number, quick: number, angle = -1): number[] {
+    const { off, drift, pace, shown } = this;
+    if (!shown) { this.key = key; for (let i = 0; i < goal.length; i++) off[i] = drift[i] = pace[i] = 0; return this.shown = [...goal]; }
+    if (key !== this.key) {
+      this.key = key;
+      goal.forEach((g, i) => { const d = shown[i]! - g; off[i] = i === angle ? Math.atan2(Math.sin(d), Math.cos(d)) : d; drift[i] = Math.max(-6, Math.min(6, pace[i]!)); });
+    }
+    const fade = Math.exp(-quick * seconds);
+    return this.shown = goal.map((g, i) => {
+      const c = drift[i]! + quick * off[i]!;
+      off[i] = (off[i]! + c * seconds) * fade; drift[i] = (drift[i]! - quick * c * seconds) * fade;
+      const at = g + off[i]!; if (seconds > 0.001) pace[i] = i === angle ? 0 : (at - shown[i]!) / seconds;
+      return at;
+    });
+  }
+}
+
+export abstract class BossFigure {
+  /** Put it where the boss is. */
+  readonly group = new THREE.Group();
+  /** Everything that moves with the body. */
+  protected readonly whole = new THREE.Group();
+  private readonly light = new BossLight();
+  protected readonly joined = new Joined();
+  /** How much a blow still shakes it. */
+  protected jolt = 0; protected time = 0; protected stride = 0; protected going = 0;
+  /** How fast it turns, softened: more than 0 to its left. And how high it is in the air, from 0 to 1 and back, and how much of the way is behind it. */
+  protected turning = 0; protected high = 0; protected flown = 0;
+  private looked = 0;
+  constructor() { this.group.add(this.whole); }
+
+  protected joint(to: THREE.Object3D, at: P = [0, 0, 0]) { const g = new THREE.Group(); g.position.set(...at); to.add(g); return g; }
+  protected add(to: THREE.Object3D, shape: THREE.BufferGeometry, bright = false) {
+    const all = new THREE.Group();
+    if (bright) { const b = new Batch(shape, true, BOSS_LINE); b.place([new THREE.Matrix4()]); all.add(b.group); }
+    else this.light.add(all, shape);
+    to.add(all);
+    return all;
+  }
+  /** Draws all of its parts at once. Call it when they are all there. */
+  fuse() { fuse(this.group); return this; }
+  /** Without any red: asleep, or beaten. */
+  protected calm(on: boolean) { this.light.shows(!on); }
+  /** A blow landed. strong: 1 for most. bright: how white it gets. */
+  hurt(strong: number, bright: number) { this.jolt = strong; this.light.hurt(strong, bright); }
+  /** Goes on while the picture holds still. */
+  shine(ms: number) { this.light.shine(ms); }
+  pose(act: string, age: number, moved: number, seconds: number, more: Record<string, unknown>) {
+    this.time += seconds; this.stride += moved * 2.6;
+    if (seconds > 0) this.going += (Math.min(1, moved / seconds / 1.1) - this.going) * Math.min(1, seconds * 8);
+    this.jolt *= Math.exp(-seconds * 8);
+    const turn = this.group.rotation.y - this.looked; this.looked = this.group.rotation.y;
+    if (seconds > 0) this.turning += (Math.max(-4, Math.min(4, Math.atan2(Math.sin(turn), Math.cos(turn)) / seconds)) - this.turning) * Math.min(1, seconds * 7);
+    const air = more.air as [number, number] | null | undefined;
+    this.flown = air ? Math.min(1, Math.max(0, (age - air[0]) / (air[1] - air[0]))) : 0; this.high = 4 * this.flown * (1 - this.flown);
+    this.move(act, age, seconds, more);
+  }
+  protected abstract move(act: string, age: number, seconds: number, more: Record<string, unknown>): void;
+}

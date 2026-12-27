@@ -4,6 +4,7 @@ import type { Game } from '../game';
 import { CHIP_WARNING, chipKind, chipName, holdsBack, paceOf, type Meter, type Pace, type Picture } from '../speed';
 import { moment } from '../view/sky';
 import type { View } from '../view/view';
+import { lastLoss } from './lost';
 import './speed.css';
 
 /** Browsers leave this one alone. F1, F3, F5 to F7 and F10 to F12 are taken. */
@@ -99,6 +100,6 @@ export class SpeedPanel {
       `Each frame: game code ${ms(pace.code)}, graphics chip ${ms(pace.chip)}`, `Held back by: ${holdsBack(pace)}`,
       `Drawn: ${big(render.calls)} draws, ${big(render.triangles)} triangles`,
       `Place: ${x.toFixed(1)}, ${z.toFixed(1)}${hollow ? ' in the Mushroom Hollow' : ''}, ${phaseAt(moment()).phase}, ${this.game.people.size} here, ${this.game.corrections} corrections`,
-      ...device(this.view)].join('\n');
+      ...device(this.view), ...lastLoss()].join('\n');
   }
 }

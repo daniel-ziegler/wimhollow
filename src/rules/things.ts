@@ -1,6 +1,8 @@
 // Things in the prototype world that remember something: a chest that is open, a plant that has grown.
 // (objects.ts is older and simpler: decorations that people place, with nothing to remember.)
 
+import { ROCK_WIDE } from './mining';
+
 /** Small and flat, because all of it is sent and saved each time it changes. */
 export type ThingState = Record<string, string | number | boolean>;
 /** x and z are anywhere on the land, not only whole tiles. The middle of a tile is at .5. */
@@ -21,6 +23,12 @@ export interface ThingInfo {
   use?(state: ThingState): string | null;
 }
 
+/** How each landmark looks, and how far from its middle it stops people. Saved by name, so never rename one. */
+export const LANDMARK_RADIUS = {
+  tent: 0.95, fire: 0.5, stakes: 0.42, banner: 0.15, thistle: 0.3, thistles: 0.5, honeypot: 0.42, skep: 0.5, caps: 0.55, smallcaps: 0.35, whorl: 0, pinwheel: 0.2, bellflower: 0.25,
+} as const;
+export type LandmarkLook = keyof typeof LANDMARK_RADIUS;
+
 /**
  * To add one: add it here, then give it a shape in its feature's file in src/client/view/features/.
  * A `turn` in the state turns it by that many quarter turns. Never rename a kind, because saves hold it.
@@ -32,13 +40,22 @@ export const THINGS = {
   garden: { name: 'Garden', radius: 0, state: { board: 'thicket', fence: '', solved: false, clues: 0 } },
   /** Part of the hedge along the path to the gardens in the forest. gate is the garden that opens it. shape only changes its looks. See features/grove.ts. */
   bramble: { name: 'Bramble', radius: s => (s.open ? 0 : 0.5), state: { gate: '', open: false, shape: 0, turn: 0 } },
-  /** The cairn puzzle, see features/cairns.ts. moves lists the moves made in this step, and deal says which stones the last step had then. hint is the last move that the crow showed. */
-  cairns: { name: 'Cairns', radius: 0, state: { step: 0, moves: '', solved: false, deal: 0, hint: '' } },
-  cairn_slab: { name: 'Slab', radius: 0.5, state: {} },
+  /** The cairn puzzle, see features/cairns.ts. moves lists the moves made in this step, and deal says which stones the last step had then. hint is the last move that the crow showed. place says which of them it is, see features/puzzle-places.ts. */
+  cairns: { name: 'Cairns', radius: 0, state: { step: 0, moves: '', solved: false, deal: 0, hint: '', place: 'cairns1' } },
+  cairn_slab: { name: 'Slab', radius: 0.5, state: { small: false, place: 'cairns1' } },
   /** Any item lying in the world. While it is gone, until says when it comes back. See features/gathering.ts. */
   pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false, until: 0 }, use: s => (s.gone ? null : 'Take') },
   /** 0 is a planted seed, 1 a sprout, 2 has buds and 3 is ready to pick. until says when the next stage comes. See features/plants.ts. */
   gem_plant: { name: 'Gem plant', radius: 0, state: { stage: 0, until: 0 }, use: s => (Number(s.stage) >= 3 ? 'Pick' : null) },
+  /** crop is what grows in it, by its name in crops.ts, with the same stages. wet says when the soil dries, and days on how many days it was watered. The four planters of a garden plot share a bed. See features/farming.ts. */
+  planter: { name: 'Planter', radius: 0.4, state: { crop: '', stage: 0, until: 0, wet: 0, days: 0, bed: 0, turn: 0 }, use: s => (s.crop ? (Number(s.stage) >= 3 ? 'Pick' : null) : 'Plant') },
+  /** Crops that grow wild, back after a while. See features/wild-crops.ts. */
+  wild_dewberry: { name: 'Dewberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_bellsquash: { name: 'Bellsquash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_moonmorel: { name: 'Moonmorels', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_cloudberry: { name: 'Cloudberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  /** A rock to mine, see features/mining.ts. ore is what it is of, by its name in rules/mining.ts, and shape only changes its looks. While it is gone, until says when it comes back. */
+  ore_rock: { name: 'Rock', radius: s => (s.gone ? 0 : ROCK_WIDE), state: { ore: 'stone', shape: 0, gone: false, until: 0 } },
   workbench: { name: 'Workbench', radius: 0.65, state: {}, use: () => 'Craft' },
   wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
@@ -50,6 +67,14 @@ export const THINGS = {
   /** The old ruin with the tablet, all in one, and the round spots in it that nobody walks through. See features/ruin.ts. */
   ruin: { name: 'Ruin', radius: 0, state: {} },
   ruin_stone: { name: 'Old stone', radius: s => Number(s.wide), state: { wide: 0.4 } },
+  /** The lantern beside the ruin that Wim comes out of. Once lit it stays lit. See features/wim.ts. */
+  wim_lantern: { name: 'Lantern', radius: 0.25, state: { lit: false }, use: s => (s.lit ? null : 'Light') },
+  /** Where people level up, each person once at each, in worlds with gear. name says which it is. Who has used it isn't in here, because that is different for everyone: see features/levels.ts. */
+  shrine: { name: 'Shrine', radius: 0.62, state: { name: '' } },
+  /** What gives an area of the wide land its character: tents, thistles and so on. See features/regions.ts. */
+  landmark: { name: 'Landmark', radius: s => LANDMARK_RADIUS[s.look as LandmarkLook] ?? 0, state: { look: 'tent', turn: 0 } },
+  /** The chest that a camp of imps guards. It fills up again: until says when. */
+  camp_chest: { name: 'Camp chest', radius: 0.45, state: { region: '', open: false, until: 0 }, use: s => (s.open ? null : 'Open') },
   /** The example. See features/testing.ts. */
   test_lamp: { name: 'Test lamp', radius: 0.25, state: { lit: false, until: 0 }, use: s => (s.lit ? 'Put out' : 'Light') },
 } as const satisfies Record<string, ThingInfo>;

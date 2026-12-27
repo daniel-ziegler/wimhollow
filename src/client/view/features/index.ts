@@ -2,32 +2,50 @@
 import type { ThingKind } from '../../../rules/things';
 import { bag } from './bag';
 import { bellstilt } from './bellstilt';
+import { bosses } from './bosses';
+import { buckle } from './buckle';
 import { building } from './building';
 import { cairns } from './cairns';
 import { chest } from './chest';
 import { combat } from './combat';
+import { crags } from './crags';
 import { crafting } from './crafting';
 import { crow } from './crow';
 import { dash } from './dash';
+import { elements } from './elements';
+import { ending } from './ending';
+import { farming } from './farming';
 import { fireball } from './fireball';
+import { folk } from './folk';
 import { gathering } from './gathering';
 import { goals } from './goals';
+import { guard } from './guard';
+import { healing } from './healing';
 import { hogs } from './hogs';
 import { hollow } from './hollow';
 import { honey } from './honey';
+import { levels } from './levels';
+import { mining } from './mining';
 import { mist } from './mist';
 import { placing } from './placing';
 import { plants } from './plants';
 import { puzzle } from './puzzle';
+import { regions } from './regions';
 import { ruin } from './ruin';
+import { bow } from './bow';
+import { greatsword } from './greatsword';
+import { tiers } from './tiers';
+import { offhandIdeas } from './offhand-ideas';
 import type { FeatureViews, ThingShape } from './scene';
 import { storage } from './storage';
 import { testing } from './testing';
 import { toad } from './toad';
 import { waves } from './waves';
+import { wim } from './wim';
 
-export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, ruin, mist, bag, toad, fireball, bellstilt, goals, testing };
+/** Mining comes last, because whoever mines holds a pickaxe and not their weapon. */
+export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, farming, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, regions, ruin, mist, bag, toad, bosses, fireball, elements, bellstilt, crags, ending, goals, wim, folk, guard, healing, levels, testing, buckle, offhandIdeas, bow, greatsword, tiers, mining };
 /** TypeScript complains here if a kind in rules/things.ts has no shape. */
 export const THING_SHAPES: Record<ThingKind, ThingShape> = {
-  ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...ruin.shapes, ...testing.shapes,
+  ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...farming.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...ruin.shapes, ...regions.shapes, ...testing.shapes, ...wim.shapes, ...levels.shapes, ...mining.shapes,
 };

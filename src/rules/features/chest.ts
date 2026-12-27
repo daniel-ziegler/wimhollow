@@ -5,6 +5,7 @@ import type { Adventure, Note } from '../adventure';
 import { isRecipeId } from '../items';
 import type { Thing } from '../things';
 import type { Player } from '../world';
+import { luckyFind } from './drops';
 import type { Feature } from './feature';
 import { DEFENDED } from './waves';
 
@@ -19,10 +20,17 @@ const KEY = 'chest:key';
 
 /** Opens it for good, whatever locked it, and teaches everyone its recipe. */
 export function openChest(adventure: Adventure, chest: Thing) {
-  if (!chest.state.open) adventure.change(chest, { open: true, lock: '' });
+  const wasShut = !chest.state.open;
+  if (wasShut) adventure.change(chest, { open: true, lock: '' });
   // The first chest also brings everyone a workbench, see crafting.ts. Its recipe comes first, and so does its card.
   if (chest.state.recipe === 'builders_wand') adventure.learn('workbench');
   if (isRecipeId(chest.state.recipe)) adventure.learn(chest.state.recipe);
+  // With gear, the puzzles have taught both recipes before. So the chest in the Hollow holds a lucky find for everyone, and the first one a golden acorn.
+  if (adventure.gear && wasShut) for (const player of adventure.players.values()) {
+    const item = (chest.state.recipe === 'thorn_sword' && luckyFind(adventure, player)) || 'golden_acorn';
+    adventure.give(player, { [item]: 1 });
+    adventure.news('bag', { got: item }, player);
+  }
 }
 
 const hasKey = (adventure: Adventure, player: Player) => (adventure.bag(player).chest_key ?? 0) > 0;

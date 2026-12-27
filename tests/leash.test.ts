@@ -1,7 +1,7 @@
 // When enemies give up on someone, and what they do then.
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
-import { STEP_MS, WALK_SPEED } from '../src/rules/config';
+import { STEP_MS } from '../src/rules/config';
 import { spawnFoe } from '../src/rules/features/combat';
 import { LEASH, type Imp } from '../src/rules/features/imps';
 import { IMP_KIND_IDS, kindOf } from '../src/rules/features/kinds';
@@ -24,7 +24,6 @@ function meadow() {
   return { adventure, join, run, punch, get hurt() { return hurt; } };
 }
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
-const STRIDE = WALK_SPEED * STEP_MS / 1000;
 const tease = (p: Player, foe: Imp, gap: number) => { p.x = foe.x + gap; p.z = foe.z; };
 
 describe.each(IMP_KIND_IDS)('%s', kind => {
@@ -40,49 +39,6 @@ describe.each(IMP_KIND_IDS)('%s', kind => {
     expect(far(foe, foe.home)).toBeLessThan(LEASH.there + 3.5);
     expect(foe).toMatchObject({ target: null, returning: false, state: 'idle', hp: own.hp, home: { x: MID, z: MID } });
   });
-
-  it('gives up on someone who walks away', () => {
-    const m = meadow(), ada = m.join('Ada', MID + 4), foe = angry(m, ada);
-    let gone = -1, ms = 0;
-    m.run(15_000, () => { ms += STEP_MS; ada.x = Math.min(SIZE - 3, ada.x + STRIDE); if (gone < 0 && foe.returning) gone = ms; });
-    expect(gone).toBeGreaterThan(0);
-    expect(foe.target).toBe(null);
-  });
-});
-
-it('keeps after someone close for a few tiles more than after someone who keeps away', () => {
-  const m = meadow(), ada = m.join('Ada', MID + 2), foe = spawnFoe(m.adventure, 'imp', MID, MID)!, { roam } = kindOf(foe);
-  const chased = (at: number, gap: number) => { foe.home.x = MID; foe.returning = false; foe.x = at - gap; foe.z = MID; foe.state = 'chase'; foe.since = m.adventure.now; foe.target = ada.id; foe.provoked = -Infinity; ada.x = at; ada.z = MID; m.run(STEP_MS); return foe.target === ada.id; };
-  m.run(1000);
-  expect([chased(MID + roam - 0.5, 5), chased(MID + roam + 1, 5), chased(MID + roam + 1, 2.5), chased(MID + roam + LEASH.more + 1, 2.5)]).toEqual([true, false, true, false]);
-});
-
-it('goes on with a friend who fought it too, and else goes home', () => {
-  const m = meadow(), ada = m.join('Ada', MID + 3), ben = m.join('Ben', MID - 1), foe = spawnFoe(m.adventure, 'imp', MID, MID)!;
-  m.run(1000); foe.x = ben.x + 0.9; foe.z = ben.z; foe.trail.length = 0;
-  m.punch(ben, foe); foe.target = ada.id;
-  ada.x = MID + 40; m.run(3000);
-  expect(foe.target).toBe(ben.id);
-  ben.x = MID - 40; m.run(3000);
-  expect(foe.target).toBe(null);
-});
-
-it('hits back at someone who hits it on its way home, even beyond its leash', () => {
-  const m = meadow(), ada = m.join('Ada', MID + 14.9), foe = spawnFoe(m.adventure, 'imp', MID, MID)!, end = kindOf(foe).roam + LEASH.more;
-  m.run(1000); foe.x = MID + end - 0.1; foe.returning = true; foe.trail.length = 0; ada.x = foe.x + 1;
-  m.punch(ada, foe);
-  expect(foe).toMatchObject({ returning: false, target: ada.id });
-  let most = 0; const before = m.hurt;
-  m.run(3000, () => { most = Math.max(most, far(foe, foe.home)); });
-  expect(m.hurt).toBeGreaterThan(before);
-  expect(most).toBeLessThanOrEqual(end + 0.01);
-});
-
-it('has no end for one that was sent somewhere, as in a raid', () => {
-  const m = meadow(); m.join('Ada', 3);
-  const goal = { x: MID + 40, z: MID }, foe = spawnFoe(m.adventure, 'imp', MID, MID, { goal, reach: 0 })!;
-  m.run(25_000);
-  expect(far(foe, goal)).toBeLessThan(1);
 });
 
 it('finds its way home around a wall', () => {

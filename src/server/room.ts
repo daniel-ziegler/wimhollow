@@ -3,9 +3,10 @@
 import { BEAT_MS, MAX_PLAYERS, WALK_SPEED } from '../rules/config';
 import { Adventure } from '../rules/adventure';
 import type { Cleared } from '../rules/land';
-import { asksReset } from '../rules/features/testing';
+import { asksReset, asksReturn } from '../rules/features/testing';
 import type { WorldMap } from '../rules/map';
 import { CLOSE, nameKey, parseClientMessage, type ClientMessage, type PlayerInfo, type ServerMessage } from '../rules/protocol';
+import type { Think } from '../rules/talks';
 import { World, type Player } from '../rules/world';
 import type { AttemptSave } from './attempt-save';
 import type { AdventureSave } from './adventure-save';
@@ -56,17 +57,17 @@ export class Room {
   private readonly seen = new Set<string>();
 
   constructor(map: WorldMap, private readonly save: Save, private readonly now: () => number, private readonly wild?: WildSave,
-    /** startOver: makes the whole world new, and calls end() here. */
-    private readonly extra?: { save: AdventureSave; testing: boolean; random: () => number; attempts?: AttemptSave; startOver?: () => void }) {
+    /** startOver: makes the whole world new, and calls end() here. bringBack: the same with the world from before the last reset. failed: hears of errors in one feature, which then stop nothing else. */
+    private readonly extra?: { save: AdventureSave; testing: boolean; gear?: boolean; random: () => number; attempts?: AttemptSave; think?: Think; failed?: (what: string, error: unknown) => void; startOver?: () => void; /** Says why, if it can't. */ bringBack?: () => string | null }) {
     this.world = new World(map, save.objects(), save.nextObjectId(), wild?.changes());
     this.adventure = extra ? new Adventure(this.world, extra.save.load(), {
-      now, random: extra.random, keep: extra.save, attempts: extra.attempts,
+      now, random: extra.random, keep: extra.save, attempts: extra.attempts, think: extra.think, failed: extra.failed,
       cleared: chunks => this.shareCleared(chunks),
       tell: (message, to) => {
         if (!to) { this.sendAll(message); return; }
         for (const guest of this.guests) if (guest.player === to) this.send(guest, message);
       },
-    }, extra.testing) : null;
+    }, extra.testing, extra.gear) : null;
     this.lastStep = this.lastBeat = this.lastSave = this.startedAt = now();
   }
 
@@ -172,6 +173,11 @@ export class Room {
       }
       case 'use': case 'useItem': case 'ask':
         if (message.t === 'ask' && asksReset(message.feature, message.ask)) { if (this.extra?.testing) this.extra.startOver?.(); break; }
+        if (message.t === 'ask' && asksReturn(message.feature, message.ask)) {
+          const why = this.extra?.testing ? this.extra.bringBack?.() : null;
+          if (why) this.send(guest, { t: 'say', text: why });
+          break;
+        }
         this.adventure?.receive(player, message);
         break;
       case 'here':
@@ -209,12 +215,12 @@ export class Room {
     this.adventure?.joined(player);
   }
 
-  /** For a world that was reset. Everyone comes back in, to the new one. Saves nothing but the attempts at puzzles, because that would land in the new world. */
-  end() {
+  /** For a world that was reset, or gave way to an earlier one. said: tells people which. Everyone comes back in, to the new one. Saves nothing but the attempts at puzzles, because that would land in the new world. */
+  end(said: string) {
     this.adventure?.attempts.end();
     const guests = [...this.guests];
     this.guests.clear();
-    for (const { connection } of guests) try { connection.close(CLOSE.fresh, 'The world was reset'); } catch { /* already closed */ }
+    for (const { connection } of guests) try { connection.close(CLOSE.fresh, said); } catch { /* already closed */ }
   }
 
   /** Everyone's attempts at the puzzles, with what happened up to now. */

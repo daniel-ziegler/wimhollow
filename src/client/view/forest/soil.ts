@@ -1,7 +1,10 @@
 // The soil that an oak's roots push up around its foot, and the grass on its slope. Each tree turns, stretches and colors it with its trunk.
+import { GATE, onMountain } from '../../../rules/mountain';
+import { heightAt } from '../mountain/ground';
 import * as THREE from 'three';
 import type { Scenery, WorldMap } from '../../../rules/map';
-import { MOST_PEOPLE } from './plants';
+import { deckAt } from '../../../rules/decks';
+import { perchHigh } from '../../../rules/waterfall';
 import { stanceOf, TRUNK_LOOKS, wideAt } from './trunks';
 
 const OUT = 0.6; // how far it reaches past the foot, more or less
@@ -45,6 +48,11 @@ export function growSoil(look: number) {
   return shape;
 }
 
+/** No soil or root of a look reaches further than this from the middle of its tree. */
+const furthest = feet.map((_, look) => Math.max(...Array.from({ length: 720 }, (_, i) => { const a = (i / 360) * Math.PI; return Math.max(reachAt(look, a), wideAt(look, 0, a)); })) + 0.05);
+/** Whether any of a tree's soil or roots can be this close to a spot. */
+const touches = (tree: Scenery, x: number, z: number, around: number) => { const { look, thick } = stanceOf(tree); return Math.hypot(x - tree.x, z - tree.z) - around < furthest[look]! * tree.size * thick; };
+
 /** Every oak, by the tile it stands on. */
 const oaks = new WeakMap<WorldMap, Map<number, Scenery[]>>();
 function oaksNear(map: WorldMap, x: number, z: number): Scenery[] {
@@ -66,7 +74,7 @@ const heapAt = (tree: Scenery, x: number, z: number) => {
 export function soilAt(map: WorldMap, x: number, z: number) {
   let known = heights.get(map);
   if (!known) heights.set(map, known = new Map());
-  const key = `${x},${z}`, high = known.get(key) ?? Math.max(0, ...oaksNear(map, x, z).map(s => heapAt(s, x, z)));
+  const key = `${x},${z}`, high = known.get(key) ?? Math.max(0, ...oaksNear(map, x, z).filter(s => touches(s, x, z, 0)).map(s => heapAt(s, x, z)));
   known.set(key, high);
   return high;
 }
@@ -83,7 +91,12 @@ function rootAt(tree: Scenery, x: number, z: number) {
 const FOOT = 0.14; // how far around their middle someone feels the ground, which evens out small lumps
 /** How high someone stands here, on the soil and roots around an oak. It is only for looks: for the rules all ground is flat. */
 export function footingAt(map: WorldMap, x: number, z: number) {
-  const near = oaksNear(map, x, z);
+  if (map.mountain && onMountain(x, z).v < GATE.v + 2) return heightAt(x, z);
+  const perch = perchHigh(map, x, z);
+  if (perch > 0) return perch;
+  const deck = deckAt(map.wild?.decks, x, z);
+  if (deck > 0) return deck;
+  const near = oaksNear(map, x, z).filter(s => touches(s, x, z, FOOT));
   if (!near.length) return 0;
   let sum = 0;
   for (const [dx, dz] of [[0, 0], [FOOT, 0], [-FOOT, 0], [0, FOOT], [0, -FOOT]] as const) sum += Math.max(0, ...near.map(s => Math.max(heapAt(s, x + dx, z + dz), rootAt(s, x + dx, z + dz))));
@@ -98,7 +111,7 @@ void main() { vec4 w = instanceMatrix*vec4(position, 1.); vAt = w.xz; vSoil = aS
   vec2 out2 = w.xz - instanceMatrix[3].xz; vSunAt = w.xz + out2/max(length(out2), .01)*(aSoil.x > 1.5 ? 0. : aSoil.x*.15);
   vLight = vec4(lightOn(w.xyz), mistOn(w.xyz)); vGround = w.xz + normalize(uUp.xz)*w.y*uUp.y/length(uUp.xz); gl_Position = projectionMatrix*viewMatrix*w; }`;
 export const SOIL_FRAGMENT = /* glsl */`
-in vec2 vSoil, vGround, vSunAt, vAt; in vec3 vWay; in vec4 vLight; flat in float vTree; uniform vec3 uGround[9], uToSun; uniform sampler2D uBlades; uniform float uBladeStrength; uniform vec2 uPeople[${MOST_PEOPLE}];
+in vec2 vSoil, vGround, vSunAt, vAt; in vec3 vWay; in vec4 vLight; flat in float vTree; uniform vec3 uGround[9], uToSun; uniform sampler2D uBlades; uniform float uBladeStrength;
 float tone(float d) { return smoothstep(-.075, .075, d); }
 /** The ground behind this point on the screen, as it is painted there, more or less. */
 vec3 floorAt(vec2 p, vec4 g, float stroke, bool dusk) { vec3 c = turf(p, stroke); if (dusk) c = mix(c, uGround[7], smoothstep(.5, .56, g.b + stroke*.14)*.75); c *= 1. + stroke*uBladeStrength;
@@ -125,5 +138,4 @@ void main() {
     c = mix(c, mix(grass, c, .45), smoothstep(.95, .5, near + clod*.2)*.8); c = mix(mix(grass, c, .5), c, smoothstep(.55, .58, torn)); c = mix(grass, c, smoothstep(.4, .42, torn));
   }
   // The small shadow right under everyone, as on the ground.
-  if (vSoil.x < 1.5) for (int i = 0; i < ${MOST_PEOPLE}; i++) c *= 1. - .22*smoothstep(.29, .25, length(vAt - uPeople[i]));
-  o = shown(inMist(inLight(lit(c, sunny(vSunAt, ground(vSunAt).r)), vLight.rgb), vLight.a), 1.); }`;
+  o = shown(inMist(inLight(lit(c, sunny(vSunAt, ground(vSunAt).r)), vLight.rgb), vLight.a)); }`;

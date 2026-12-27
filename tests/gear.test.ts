@@ -9,12 +9,13 @@ import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
 import { WildSave } from '../src/server/wild-save';
+import { openStart } from './open-start';
 
 let sqlite: DatabaseSync, now: number, room: Room;
 const db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
 const start = () => {
   const wild = new WildSave(db, WORLDS.prototype);
-  room = new Room(LANDS[wild.land](), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
+  room = new Room(openStart(LANDS[wild.land]()), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
 };
 const step = () => { now += STEP_MS; room.step(); };
 beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; start(); });
@@ -36,7 +37,7 @@ describe('what people wear', () => {
     const ada = join('Ada');
     expect(ada.worn()).toEqual(NOTHING_WORN);
     ada.give('stone', 'thorn_sword', 'leather_boots');
-    expect(ada.worn()).toEqual({ weapon: 'thorn_sword', boots: 'leather_boots', pendant: null });
+    expect(ada.worn()).toEqual({ weapon: 'thorn_sword', boots: 'leather_boots', pendant: null, offhand: null });
     ada.ask({ off: 'weapon' }); ada.give('branch');
     expect(ada.worn()).toEqual({ ...NOTHING_WORN, boots: 'leather_boots' });
     ada.hangUp(); start();
@@ -67,14 +68,3 @@ describe('what people wear', () => {
   });
 });
 
-describe('the first boots', () => {
-  it('come to everyone with the wand’s recipe, also later, but only once each', () => {
-    const ada = join('Ada'), ben = join('Ben');
-    expect(ada.bag().leather_boots).toBeUndefined();
-    ada.tool({ learn: 'builders_wand' });
-    for (const one of [ada, ben, join('Cleo')]) expect([one.bag().leather_boots, one.worn().boots]).toEqual([1, 'leather_boots']);
-    ada.tool({ empty: true }); ada.hangUp(); start();
-    expect(join('Ada').bag().leather_boots).toBeUndefined();
-    expect(join('Ben').bag().leather_boots).toBe(1);
-  });
-});

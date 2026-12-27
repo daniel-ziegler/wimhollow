@@ -4,6 +4,7 @@ import { Land, type Body, type Changes, type Cleared, type Move } from './land';
 import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type ObjectKind, type PlacedObject } from './objects';
 import { nearestOn, solidRadius } from './things';
+import { isPerched, landingOn } from './waterfall';
 
 export type Refusal = 'far' | 'taken' | 'water' | 'someone' | 'full' | 'gone';
 
@@ -31,6 +32,8 @@ export interface Player extends Body {
   face: number | null;
   /** How far attacks may still pull them now, in tiles. */
   pull: number;
+  /** The longest step they may take, 1 for a whole one. Their browser slows down by itself, so this only holds back one that doesn't. */
+  stride: number;
 }
 
 const MAX_CREDIT = 10; // half a second of catching up after a network hiccup
@@ -74,9 +77,9 @@ export class World {
     if (map.wild) for (const item of map.scenery) if (item.kind === 'oak' || item.kind === 'hollowtree' || item.kind === 'bush') this.choppable.set(item.id, item);
   }
 
-  join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...this.land.map.spawn, facing: 0 }): Player {
-    const spot = this.land.nearestFree(at.x, at.z);
-    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, charge: Infinity, dash: 0, dodge: 0, dashes: 0, face: null, pull: PULL.most };
+  join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...landingOn(this.land.map), facing: 0 }): Player {
+    const spot = isPerched(this.land.map, at.x, at.z) ? { x: at.x, z: at.z } : this.land.nearestFree(at.x, at.z);
+    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, charge: Infinity, dash: 0, dodge: 0, dashes: 0, face: null, pull: PULL.most, stride: 1 };
     this.players.set(player.id, player);
     return player;
   }
@@ -116,6 +119,8 @@ export class World {
     if (starts) { player.charge--; player.dodge = DASH.dodge; player.dashes++; }
     if (starts || (dash > 1 && dash === player.dash + 1)) { player.dash = dash; return move; }
     player.dash = 0;
+    const long = Math.hypot(dx, dz);
+    if (player.stride < 1 && long > player.stride) return { dx: dx / long * player.stride, dz: dz / long * player.stride, ...(pull && { pull }) };
     const far = pull ? Math.hypot(...pull) : 0;
     if (!pull || dash || far > player.pull) return { dx, dz };
     player.pull -= far;
@@ -131,6 +136,8 @@ export class World {
       if (player.boots) player.charge = Math.min(player.boots.charges, player.charge + elapsedMs / player.boots.recharge);
       player.pull = Math.min(PULL.most, player.pull + elapsedMs / 1000 * PULL.back);
       player.dodge = Math.max(0, player.dodge - 1);
+      // Someone who stands still afterwards sends no step that would end it.
+      if (player.dash >= DASH.steps.length) player.dash = 0;
       // One step per tick looks smooth to everyone else. Take more only to catch up.
       const wanted = player.queue.length > 6 ? 3 : player.queue.length > STEPS_PER_MESSAGE ? 2 : 1;
       let took = 0;

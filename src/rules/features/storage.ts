@@ -4,7 +4,7 @@
 // takeOut() first, or what is inside is lost.
 import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { isItemId, ITEM_IDS, type ItemId, type Items } from '../items';
+import { isItemId, ITEM_IDS, itemInfo, ITEMS, listItems, roomFor, type ItemId, type Items } from '../items';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { hasTaken } from './bag';
@@ -73,27 +73,51 @@ export function putDown(adventure: Adventure, player: Player, item: ItemId, x: n
   adventure.add('loot', spot.x, spot.z, { item, count, placed: true });
   return true;
 }
+const FULL = 'Your bag is full. Put things in a storage chest, or drop some.';
+/** Whether at least one more of an item fits in someone's bag. If not, it tells them. */
+export function hasRoom(adventure: Adventure, player: Player, item: ItemId): boolean {
+  if (roomFor(adventure.bag(player), item) > 0) return true;
+  adventure.say(player, FULL);
+  return false;
+}
+/** Puts what didn't fit in someone's bag on the ground beside them, on a pile of the same that lies there already if there is one. */
+export function leave(adventure: Adventure, player: Player, items: Items) {
+  for (const [item, count] of listItems(items)) {
+    const pile = adventure.thingsOf('loot').find(t => t.state.placed && t.state.item === item && Math.hypot(t.x - player.x, t.z - player.z) <= FARTHEST);
+    if (pile) { adventure.change(pile, { count: Number(pile.state.count) + count }); continue; }
+    const spot = landing(adventure, player, player.x, player.z);
+    adventure.add('loot', spot.x, spot.z, { item, count, placed: true });
+  }
+  adventure.say(player, `Your bag is full. On the ground: ${listItems(items).map(([item, count]) => `${count} × ${ITEMS[item].name}`).join(', ')}.`);
+}
+/** Someone takes as much of a pile as fits, and the rest stays. */
+function takePile(adventure: Adventure, player: Player, pile: Thing, item: ItemId) {
+  const count = Number(pile.state.count), some = Math.min(count, roomFor(adventure.bag(player), item));
+  if (some < count) adventure.change(pile, { count: count - some }); else adventure.remove(pile);
+  adventure.give(player, { [item]: some });
+}
 /** Everyone has their own key, and gets a new one if it is gone, so theirs stay with them. */
-export const canPutDown = (item: ItemId) => item !== 'chest_key';
+export const canPutDown = (item: ItemId) => !itemInfo(item).own;
 
 export const storage: Feature = {
   use: {
     storage_chest: (adventure, player, chest) => adventure.news('storage', { open: chest.id } satisfies StorageNews as unknown as Note, player),
     loot(adventure, player, pile) {
-      const { item, count } = pile.state;
-      if (!isItemId(item)) return;
+      const { item } = pile.state;
+      if (!isItemId(item) || !hasRoom(adventure, player, item)) return;
       hasTaken(adventure, player);
-      adventure.remove(pile);
-      adventure.give(player, { [item]: Number(count) });
+      takePile(adventure, player, pile, item);
     },
   },
 
   step(adventure) {
     for (const loot of adventure.thingsOf('loot')) if (!loot.state.placed) for (const player of adventure.players.values()) {
       if (Math.hypot(player.x - loot.x, player.z - loot.z) > PICK_UP) continue;
-      const { item, count } = loot.state;
-      adventure.remove(loot);
-      if (isItemId(item)) adventure.give(player, { [item]: Number(count) });
+      const { item } = loot.state;
+      if (!isItemId(item)) { adventure.remove(loot); break; }
+      // It lies there for whoever has room.
+      if (roomFor(adventure.bag(player), item) <= 0) continue;
+      takePile(adventure, player, loot, item);
       break;
     }
   },
@@ -105,8 +129,8 @@ export const storage: Feature = {
     if (isItemId(put)) {
       const some = Math.min(count, adventure.bag(player)[put] ?? 0);
       if (some > 0 && adventure.take(player, { [put]: some })) putIn(adventure, chest, put, some);
-    } else if (isItemId(take)) {
-      const some = takeOut(adventure, chest, take, count);
+    } else if (isItemId(take) && hasRoom(adventure, player, take)) {
+      const some = takeOut(adventure, chest, take, Math.min(count, roomFor(adventure.bag(player), take)));
       if (some > 0) adventure.give(player, { [take]: some });
     }
   },

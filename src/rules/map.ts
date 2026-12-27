@@ -2,12 +2,13 @@
 // Placeholder valley. World generation isn't decided yet: anything that returns a WorldMap can replace valley().
 
 import type { Wild } from './forest';
+import type { Places } from './wide-map';
 
 export type Tile = 'grass' | 'path' | 'water' | 'bridge';
-export type SceneryKind = 'pine' | 'oak' | 'rock' | 'well' | 'bush' | 'hollowtree' | 'mushroom' | 'odd' | 'vine' | 'boulder';
+export type SceneryKind = 'pine' | 'oak' | 'rock' | 'well' | 'bush' | 'hollowtree' | 'mushroom' | 'odd' | 'vine' | 'boulder' | 'grand';
 export interface Scenery { id: number; kind: SceneryKind; x: number; z: number; radius: number; size: number; /** Which version, for kinds whose look is chosen here and not by chance. */ look?: number }
 /** A round spot that stops people and isn't drawn. of: the scenery it belongs to, which can be taken away. */
-export interface Solid { x: number; z: number; radius: number; of?: number }
+export interface Solid { x: number; z: number; radius: number; of?: number; /** It stops shots too, like a trunk. */ tall?: true }
 export interface WorldMap {
   size: number;
   tiles: readonly Tile[]; // row by row: tiles[z * size + x]
@@ -21,6 +22,14 @@ export interface WorldMap {
   boss?: { x: number; z: number; radius: number };
   /** More open ground beside it, for the fight. No enemy has its home there, and nothing can be built there either. */
   arena?: { x: number; z: number; radius: number };
+  /** Whether the mountain lies past its first corner, see mountain.ts. */
+  mountain?: true;
+  /** The open ground where the Seamantis hangs in her silk, on land that has a place for her. No enemy lives there and nothing can be built. See features/bosses/. */
+  mantis?: { x: number; z: number; radius: number };
+  /** The same for the Bellwether, up on the mountain. */
+  ram?: { x: number; z: number; radius: number };
+  /** Where the first trail, the puzzles and the areas are, on land that has places of its own for them. See wide-map.ts. */
+  places?: Places;
   /** Only on land that can be felled and cleared. */
   wild?: Wild;
 }

@@ -1,6 +1,8 @@
 // Hearts, the Punch button and the sounds of a fight.
+import { kinOf } from '../../../rules/features/combat';
 import { fightOf } from '../../fight';
 import './combat.css';
+import { ahead } from '../../view/ahead';
 import { FightSounds } from './combat-sounds';
 import { Hearts } from './hearts';
 import { LowHealth } from './low-health';
@@ -9,6 +11,8 @@ import { clickless, DEV, keyAim, side, type StartScreen } from './screen';
 
 /** With an angry imp this close, a tap near you is a punch and not a walk. A peaceful one has to be tapped itself. */
 const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
+/** Whoever still presses after so many milliseconds is holding, and not just clicking. */
+const HOLD = 250;
 
 export const combat: StartScreen = app => {
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
@@ -16,18 +20,26 @@ export const combat: StartScreen = app => {
   const hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), knocked = make('knocked'), punch = make('punch', 'button') as HTMLButtonElement, sound = document.createElement('button');
   knocked.textContent = 'You were knocked out. You still have all your things.';
   punch.type = sound.type = 'button'; punch.textContent = 'Punch';
-  punch.hidden = !matchMedia('(pointer: coarse)').matches;
+  // With gear, slot-waits.css shows it to whoever plays with their fingers.
+  punch.hidden = !app.game.gear && !matchMedia('(pointer: coarse)').matches;
   // On press and not on release, so that it feels quick. Only a keyboard's click has no pointer.
-  punch.addEventListener('pointerdown', e => { e.preventDefault(); press('button', null); });
+  punch.addEventListener('pointerdown', e => { e.preventDefault(); finger = e.pointerId; press('button', null); });
   punch.addEventListener('click', e => { if (e.detail === 0) { press('button', null); held.clear(); } punch.blur(); });
-  for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, () => { held.delete('button'); held.delete('mouse'); });
+  for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, e => { if (e.pointerId === finger) held.delete('button'); if (e.pointerType === 'mouse') held.delete('mouse'); });
+  // While the right button is still down, the left one coming up is no pointerup.
+  window.addEventListener('mouseup', e => { if (e.button === 0) held.delete('mouse'); });
   window.addEventListener('keyup', e => held.delete(e.code));
   window.addEventListener('blur', () => held.clear());
   /** What is held down to punch: keys by their code, the button or the mouse. Holding goes on punching. */
   const held = new Set<string>();
+  /** When the last of them went down, and which pointer is on the button. */
+  let since = 0, finger = -1;
+  /** Where the mouse is on the screen, whose shorter side is 1. */
+  let hand: { x: number; y: number } | null = null;
+  for (const type of ['pointermove', 'pointerdown'] as const) window.addEventListener(type, e => { const side = Math.min(innerWidth, innerHeight) || 1; hand = e.pointerType === 'mouse' ? { x: e.clientX / side, y: e.clientY / side } : null; }, { capture: true, passive: true });
   /** Punches at once if you are free to, and otherwise as soon as you are. */
-  const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at); if (ask) app.ask('combat', ask); };
-  const press = (by: string, at: { x: number; z: number } | null) => { const now = performance.now(); sounds.wake(); held.add(by); using = by; fight.want(now); go(now, at); };
+  const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at, at && (using === 'mouse' || using === 'Period') ? hand : null); if (ask) app.ask('combat', ask); };
+  const press = (by: string, at: { x: number; z: number } | null) => { const now = performance.now(); sounds.wake(); held.add(by); since = now; using = by; fight.want(now); go(now, at); };
   /** What you punched with last, which says where the next punch aims. */
   let using = '';
   const aim = () => (using === 'mouse' ? app.pointer : using === 'Period' ? keyAim(app) : null);
@@ -36,6 +48,15 @@ export const combat: StartScreen = app => {
   label();
   hud.prepend(low.element, hurt, knocked); hud.append(hearts.element, punch); side().append(sound, ...(DEV ? pullSliders(fight) : []));
 
+  ahead(() => sounds.prepare());
+  // The browser prepares the round shade over a slot that waits, and a wide soft glow, only when it first paints one, which can stop the picture for up to 0.3 seconds.
+  // So it paints them now, in colors far too faint to see. A faint `opacity` would not do, because then it paints nothing.
+  ahead(() => {
+    for (const look of ['width: 60px; height: 60px; border-radius: 12px; background: conic-gradient(transparent .3turn, rgb(29 24 48 / .004) 0)', 'inset: 0; box-shadow: inset 0 0 6rem 1rem rgb(196 82 74 / .004)']) {
+      const e = make('', 'i'); e.style.cssText = `position: absolute; z-index: 99; pointer-events: none; ${look}`;
+      document.body.append(e); setTimeout(() => e.remove(), 2000);
+    }
+  });
   // Someone who is hurt before their first punch hears it too.
   for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => sounds.wake(), { once: true });
 
@@ -60,9 +81,14 @@ export const combat: StartScreen = app => {
     },
     frame(now) {
       // Only once you are free, so that letting go doesn't leave one more punch waiting.
-      if (held.size && !fight.busy(app.game.you, now)) fight.want(now);
+      const free = () => !fight.busy(app.game.you, now) && !fight.charging.has(app.game.you);
+      // The off-hand first, if its button is held too: it goes on between two swings.
+      if (free() && !fight.waiting) fight.between?.(now, held.size ? since : null);
+      if (held.size && now - since > HOLD && free()) fight.want(now, true);
+      const to = fight.follow(now, aim()); if (to) app.ask('bow', to);
+      const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);
       go(now, aim());
-      const word = fight.weapon === 'fists' ? 'Punch' : 'Swing';
+      const word = fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? 'Heal' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
       if (punch.textContent !== word) punch.textContent = word;
       for (const h of fight.happened) {
         sounds.play(h, app.game);

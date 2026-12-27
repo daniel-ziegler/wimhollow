@@ -1,44 +1,61 @@
 // Items lying in the world that come back after a while: gem seeds, branches, stones, glowcaps.
 import type { Adventure } from '../adventure';
 import { glowcapSpots } from '../hollow';
-import { FAMILIES_BEYOND } from '../hollow-beyond';
+import { partsOf } from '../hollow-wide';
 import { isItemId, type ItemId } from '../items';
+import type { Land } from '../land';
 import { tileAt, type Scenery } from '../map';
+import { WILD_CROPS, wildCrop } from '../crops';
 import { hasTaken } from './bag';
+import { hasRoom } from './storage';
+import { CAIRNS_REACH } from './cairns';
 import { keyTaken } from './chest';
-import { acornSpots, truffleSpots } from './crow';
+import { acornSpots, behindVine, truffleSpots } from './crow';
 import type { Feature } from './feature';
-import { branchSpots, stoneSpots, type Spot } from './gathering-spots';
+import { amberSpots, branchSpots, inHollow, mossSpots, mountainSpots, reedSpots, stoneSpots, type Spot } from './gathering-spots';
+import { SPREAD } from './area-mix';
+import { isOut, WIDE_LYING } from './gathering-wide';
 import { bramblesOn, toGrove, trailFrom } from './grove';
-import { GARDENS, reachOf } from './puzzle-board';
+import { GARDENS, reachOf, type Garden } from './puzzle-board';
+import { gardensLaid } from './puzzle-places';
 
 /** How long after it was taken an item lies there again. Items that aren't listed are gone for good, like something an enemy dropped. */
-export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: 30_000, branch: 60_000, stone: 60_000, glowcap: 60_000, golden_acorn: 5 * 60_000, rose_truffle: 5 * 60_000 };
+export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: 30_000, branch: 60_000, stone: 60_000, glowcap: 60_000, golden_acorn: 5 * 60_000, rose_truffle: 5 * 60_000, reed: 3 * 60_000, amber: 3 * 60_000, moon_moss: 3 * 60_000, edelweiss: 3 * 60_000, ice_shard: 3 * 60_000 };
 
 /** Low items that tall grass would hide. Seeds are taller, and look better standing in it. */
-const LOW: readonly string[] = ['branch', 'stone', 'glowcap', 'golden_acorn', 'rose_truffle'] satisfies ItemId[];
+const LOW: readonly string[] = ['reed', 'amber', 'moon_moss', 'branch', 'stone', 'glowcap', 'golden_acorn', 'rose_truffle'] satisfies ItemId[];
 
 /** Where each item lies in a new world. An older world gets the items that it never had. */
-const LYING: { readonly [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
+const LYING: { [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
   gem_seed: seedSpots, branch: a => branchSpots(a.land, keepOut(a)), stone: a => stoneSpots(a.land, keepOut(a)),
-  golden_acorn: a => acornSpots(a.land, [...keepOut(a), ...a.thingsOf('ruin').map(({ x, z }) => ({ x, z, radius: 6 }))], hides), rose_truffle: a => truffleSpots(a.land),
+  golden_acorn: a => acornSpots(a.land, [...keepOut(a), ...a.thingsOf('ruin').map(({ x, z }) => ({ x, z, radius: 6 })), ...a.thingsOf('pickup').map(({ x, z }) => ({ x, z, radius: 0.4 }))], hides), rose_truffle: a => truffleSpots(a.land, hides),
   glowcap: ({ land }) => {
-    const { hollowAt, hollowBeyond } = land.map.wild ?? {}, isFree = (x: number, z: number) => land.isFree(x, z, 0.35);
-    return [...(hollowAt ? glowcapSpots(hollowAt, isFree) : []), ...(hollowBeyond ? glowcapSpots(hollowBeyond, isFree, FAMILIES_BEYOND) : [])];
+    const isFree = (x: number, z: number) => land.isFree(x, z, 0.35);
+    return partsOf(land.map.wild).flatMap(({ at, families }) => glowcapSpots(at, isFree, families));
   },
+};
+/** The same for the items that only worlds with gear have. */
+const GEAR_LYING: typeof LYING = {
+  // Some seeds near the first garden too, because it teaches the sword, which takes gem fruit. The others lie behind the brambles.
+  gem_seed: a => [...firstSeeds(a), ...seedSpots(a)],
+  reed: a => reedSpots(a.land, closedWithGear(a), hides), amber: a => amberSpots(a.land, closedWithGear(a), hides), moon_moss: a => mossSpots(a.land, closedWithGear(a), hides),
+  edelweiss: a => mountainSpots(a.land, closedWithGear(a), 'edelweiss'), ice_shard: a => mountainSpots(a.land, closedWithGear(a), 'ice_shard'),
 };
 
 /** Whether a treetop or bush stands between a spot and the camera, which looks at the land turned by 42 degrees. */
 export function hides({ kind, x, z, size }: Scenery, spotX: number, spotZ: number) {
   const dx = x - spotX, dz = z - spotZ, nearer = dx * 0.669 + dz * 0.743, aside = Math.abs(dx * 0.743 - dz * 0.669);
-  return kind === 'oak' ? nearer > -1 && nearer < 6.5 * size && aside < 2.6 * size : nearer > 0 && nearer < 2 * size && aside < 1.3 * size;
+  return kind === 'oak' || kind === 'hollowtree' ? nearer > -1 && nearer < 6.5 * size && aside < 2.6 * size : nearer > 0 && nearer < 2 * size && aside < 1.3 * size;
 }
 
 const SEEDS = 10, SEED_GAP = 1.6;
-/** The gardens, with some room around them. */
-export const KEEP_OUT = GARDENS.map(g => ({ x: g.x, z: g.z, radius: reachOf(g) + 0.7 }));
+/** A garden, with some room around it. */
+const aroundGarden = (g: Garden) => ({ x: g.x, z: g.z, radius: reachOf(g) + 0.7 });
+export const gardensOn = (land: Land) => gardensLaid(land).map(aroundGarden);
 /** Also out of the brambles, and off the path between them. */
-export const keepOut = ({ land }: Pick<Adventure, 'land'>) => [...KEEP_OUT, ...bramblesOn(land).map(b => ({ x: b.x, z: b.z, radius: 0.6 })), ...['first', 'pen'].flatMap(trailFrom).map(({ x, z }) => ({ x, z, radius: 1.5 }))];
+export const keepOut = ({ land }: Pick<Adventure, 'land'>) => [...gardensOn(land), ...bramblesOn(land).map(b => ({ x: b.x, z: b.z, radius: 0.6 })), ...['first', 'pen'].flatMap(gate => trailFrom(land.map, gate)).map(({ x, z }) => ({ x, z, radius: 1.5 }))];
+/** With gear: also away from the cairns, the ruin, the boss, and whatever else lies around. */
+export const closedWithGear = (a: Adventure) => [...keepOut(a), ...[...a.things.values()].flatMap(({ kind, x, z }) => { const radius = kind === 'cairns' ? CAIRNS_REACH : kind === 'ruin' ? 6 : kind === 'bramble' ? 0 : 0.6; return radius ? [{ x, z, radius }] : []; }), ...[a.land.map.boss, a.land.map.arena].flatMap(b => (b ? [{ x: b.x, z: b.z, radius: b.radius + 1 }] : []))];
 const firstChest = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand');
 /** In a world saved before the first chest moved, the seeds still lie round its old place. */
 function seedsLeftBehind(adventure: Adventure) {
@@ -47,27 +64,62 @@ function seedsLeftBehind(adventure: Adventure) {
 }
 /** On open grass around the first chest and along the path to it, nearest first, and never in a garden. */
 function seedSpots(adventure: Adventure): Spot[] {
-  const { land } = adventure, found: Spot[] = [], chest = firstChest(adventure);
+  const { land } = adventure, found: Spot[] = [], chest = firstChest(adventure), gardens = GARDENS.map(aroundGarden);
   if (!chest) return found;
   // A spiral out from the chest, so seeds lie on every side of it that has room.
   for (let i = 0; i < 1300 && found.length < SEEDS; i++) {
     const far = 1.7 + i * 0.02, turn = i * 2.4, x = chest.x + Math.sin(turn) * far, z = chest.z + Math.cos(turn) * far;
-    if (tileAt(land.map, x, z) !== 'grass' || !land.isFree(x, z, 0.6) || toGrove({ x, z }) > -0.9) continue;
-    if (KEEP_OUT.some(g => Math.hypot(g.x - x, g.z - z) < g.radius)) continue;
+    if (tileAt(land.map, x, z) !== 'grass' || !land.isFree(x, z, 0.6) || toGrove(land.map, { x, z }) > -0.9) continue;
+    if (gardens.some(g => Math.hypot(g.x - x, g.z - z) < g.radius)) continue;
     if (land.map.scenery.some(s => hides(s, x, z))) continue;
     if (found.every(s => Math.hypot(s.x - x, s.z - z) >= SEED_GAP)) found.push({ x, z });
   }
   return found;
 }
 
+const FIRST_SEEDS = 4;
+/** On open grass around the first garden, a few steps apart. */
+const firstSeeds = (adventure: Adventure) => nearFirstGarden(adventure, FIRST_SEEDS);
+function nearFirstGarden(adventure: Adventure, most: number): Spot[] {
+  const { land } = adventure, { x: midX, z: midZ } = GARDENS[0]!, closed = closedWithGear(adventure), found: Spot[] = [];
+  for (let i = 0; i < 400 && found.length < most; i++) {
+    const far = reachOf(GARDENS[0]!) + 1.5 + i * 0.02, turn = i * 2.4, x = midX + Math.sin(turn) * far, z = midZ + Math.cos(turn) * far;
+    if (tileAt(land.map, x, z) !== 'grass' || !land.isFree(x, z, 0.6) || closed.some(g => Math.hypot(g.x - x, g.z - z) < g.radius) || land.map.scenery.some(s => hides(s, x, z))) continue;
+    if (found.every(s => Math.hypot(s.x - x, s.z - z) >= SEED_GAP * 2)) found.push({ x, z });
+  }
+  return found;
+}
+
+/** The amounts in area-mix.ts are new to this world: what lies out in the open goes, and everything is laid once more. What is behind the hedge at the start stays. */
+function layAgain(adventure: Adventure, items: readonly string[]) {
+  for (const thing of adventure.thingsOf('pickup')) if (items.includes(String(thing.state.item)) && isOut(adventure.land, thing)) adventure.remove(thing);
+  for (const thing of [...adventure.things.values()]) if (wildCrop(thing)) adventure.remove(thing);
+  for (const item of items) adventure.remember(`gathering:${item}`, false);
+  for (const crop of Object.values(WILD_CROPS)) adventure.remember(`farming:wild:${crop}`, false);
+  adventure.remember('gathering:spread', SPREAD);
+}
+
 export const gathering: Feature = {
   open(adventure) {
-    const left = seedsLeftBehind(adventure);
+    // Glowcaps grow only in the Hollow. Some used to grow around the first puzzles, and saved worlds still have those.
+    for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'glowcap' && inHollow(adventure.land, thing) === 0) adventure.remove(thing);
+    const left = adventure.land.map.places ? [] : seedsLeftBehind(adventure);
     if (left.length) { left.forEach(seed => adventure.remove(seed)); adventure.remember('gathering:gem_seed', false); }
-    for (const [item, spots] of Object.entries(LYING)) {
+    const { places } = adventure.land.map, lying: typeof LYING = { ...LYING, ...(adventure.gear && GEAR_LYING) };
+    if (places && adventure.recall('gathering:spread') !== SPREAD) layAgain(adventure, Object.keys(lying));
+    if (places) for (const [item, spots] of Object.entries(WIDE_LYING)) lying[item as ItemId] = a => spots(a.land, closedWithGear(a), hides);
+    const kept = places ? adventure.thingsOf('pickup') : [];
+    for (const [item, spots] of Object.entries(lying)) {
       const key = `gathering:${item}`;
-      if (adventure.recall(key)) continue;
-      const found = spots(adventure);
+      if (adventure.recall(key) && item !== 'rose_truffle') continue;
+      // Some truffles came later, and one used to lie out of sight. So a world that has its first ones gets those that are missing.
+      const there = adventure.recall(key) ? adventure.thingsOf('pickup').filter(t => t.state.item === item) : [];
+      for (const t of [...there]) if (behindVine(adventure.land, t, hides)) { adventure.remove(t); there.splice(there.indexOf(t), 1); }
+      // Behind the hedge at the start, a saved world only gets as many as it lacks.
+      const beside = (at: { x: number; z: number }) => !isOut(adventure.land, at), lies = kept.filter(t => t.state.item === item && beside(t));
+      const all = adventure.gear ? spots(adventure).filter(s => !adventure.thingsOf('cairns').some(c => Math.hypot(c.x - s.x, c.z - s.z) < CAIRNS_REACH)) : spots(adventure);
+      let inside = all.filter(beside).length - lies.length;
+      const found = all.filter(s => there.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 4) && (!lies.length || !beside(s) || (lies.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 2) && inside-- > 0))).slice(0, Math.max(0, all.length - there.length));
       if (!found.length) continue;
       for (const { x, z } of found) { if (LOW.includes(item)) adventure.clearGround(x, z); adventure.add('pickup', x, z, { item }); }
       adventure.remember(key, true);
@@ -80,7 +132,7 @@ export const gathering: Feature = {
   use: {
     pickup(adventure, player, thing) {
       const { item } = thing.state;
-      if (!isItemId(item)) return;
+      if (!isItemId(item) || !hasRoom(adventure, player, item)) return;
       hasTaken(adventure, player);
       adventure.give(player, { [item]: 1 });
       if (item === 'chest_key') keyTaken(adventure, player);

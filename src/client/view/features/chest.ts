@@ -8,6 +8,7 @@ import { ITEM_SHAPES } from '../items';
 import { COLORS, INK } from '../palette';
 import { bare, block, join, part, put } from '../shapes';
 import type { FeatureView, Scene } from './scene';
+import { clamp } from '../../../rules/numbers';
 
 const { woods, iron, golds, corals } = COLORS;
 /** Half a barrel, with its hinge at 0,0,0 along the back. */
@@ -22,7 +23,7 @@ const keyLock = () => [
   bare(part(new THREE.CylinderGeometry(0.038, 0.038, 0.02, 12).rotateX(Math.PI / 2), iron, 0, 0.36, 0.352)), bare(part(block(0.036, 0.12, 0.02, 0.004), iron, 0, 0.29, 0.352)),
 ];
 
-function draw(look: string) {
+export function chestShape(look: string) {
   const lid = join([half(0.29, 0.84, woods[2]), half(0.31, 0.1, iron, -0.27), half(0.31, 0.1, iron, 0.27)]);
   lid.rotateX(look === 'open' ? -1.75 : 0).translate(0, 0.44, -0.29);
   return {
@@ -37,7 +38,6 @@ function draw(look: string) {
 
 const RATTLE_MS = 600, HINT_MS = 2400, FOUND_MS = 2600;
 const FACING_YOU = 0.733; // the way to the camera
-const clamp = (t: number) => Math.max(0, Math.min(1, t));
 /** From 0 to 1, a little past it and back. */
 const pop = (t: number) => { const k = clamp(t) - 1; return 1 + 2.7 * k ** 3 + 1.7 * k ** 2; };
 /** Grows at the start of its time and shrinks away at the end. */
@@ -66,7 +66,7 @@ function missingKey() {
   }
   // The hole in each lobe, so that it still reads as a key.
   for (const a of [0, 2.094, 4.189]) dashes.push(new THREE.TorusGeometry(0.033, 0.008, 6, 14).translate(Math.sin(a) * 0.075, 0.52 + Math.cos(a) * 0.075, 0.004));
-  const paint = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const paint = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   const inside = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(outline)), paint(INK, 0.4)), edge = new THREE.Mesh(join(dashes.map(d => bare(part(d, PALE)))), paint(PALE, 1)), group = new THREE.Group();
   inside.renderOrder = 1; edge.renderOrder = 2;
   group.add(inside, edge); group.visible = false;
@@ -79,12 +79,15 @@ function live(game: Game): Scene {
     group.add(...made.map(b => b.group));
     return made;
   };
-  const locked = batches(draw('key')), keys = batches(ITEM_SHAPES.chest_key()), missing = missingKey();
+  const locked = batches(chestShape('key')), keys = batches(ITEM_SHAPES.chest_key()), missing = missingKey();
   group.add(missing.group);
   /** When someone last tried a chest, by its number, and when a person got a key. */
   const tried = new Map<number, number>(), found = new Map<number, number>();
+  let hides: number | null = null;
   return {
     group,
+    /** The button is where the outline of the key shows. */
+    get hides() { return hides; },
     welcome() { tried.clear(); found.clear(); },
     news(news) {
       const heard = news as ChestNews, now = performance.now();
@@ -93,13 +96,14 @@ function live(game: Game): Scene {
     },
     frame(now) {
       const boxes: THREE.Matrix4[] = [], ids: number[] = [], floating: THREE.Matrix4[] = [];
-      missing.fade(0);
+      missing.fade(0); hides = null;
       for (const { id, kind, x, z, state } of game.land.things.values()) {
         if (kind !== 'chest' || state.lock !== 'key') continue;
         const t = now - (tried.get(id) ?? -1e9), shake = t < RATTLE_MS ? Math.sin(t / 22) * (1 - t / RATTLE_MS) : 0;
         ids.push(id);
         boxes.push(place(x + shake * 0.035, Math.abs(shake) * 0.03, z, Number(state.turn ?? 0) * Math.PI / 2, 1, shake * 0.05));
         if (t >= HINT_MS) continue;
+        hides = id;
         // It only fades in and out, and shakes with the chest. Nothing rises out of it, or it would look like something you were given.
         const across = shake * 0.07;
         missing.group.position.set(x + Math.cos(FACING_YOU) * across, 0.92, z - Math.sin(FACING_YOU) * across);
@@ -120,6 +124,6 @@ function live(game: Game): Scene {
 
 export const chest = {
   // One that needs the key is drawn below instead, because it rattles.
-  shapes: { chest: { look: s => (s.open ? 'open' : s.lock === 'key' ? null : 'shut'), draw } },
+  shapes: { chest: { look: s => (s.open ? 'open' : s.lock === 'key' ? null : 'shut'), draw: chestShape } },
   live,
 } satisfies FeatureView;

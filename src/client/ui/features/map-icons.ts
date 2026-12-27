@@ -1,0 +1,71 @@
+// The icons of places on the map. Each is drawn around 0, 0 and fits into 24 by 24 points, in the colors of the official art style.
+// `shape` is the whole outline: it gets a cream rim and an ink line, so that the icon shows on grass, on the violet Hollow and on land nobody has seen.
+// `parts` lie on it, one after another: filled with a color, and with a thin ink line if `line` says how thick.
+const INK = '#1d1830', RIM = '#fff3c0';
+
+interface Part { path: Path2D; fill?: string; line?: number }
+interface Icon { shape: Path2D; parts: readonly Part[] }
+const icon = (shape: string, ...parts: readonly (readonly [path: string, fill: string | null, line?: number])[]): Icon =>
+  ({ shape: new Path2D(shape), parts: parts.map(([path, fill, line]) => ({ path: new Path2D(path), ...(fill && { fill }), ...(line && { line }) })) });
+const dot = (x: number, y: number, r: number, tall = r) => `M${x - r} ${y}a${r} ${tall} 0 1 0 ${r * 2} 0a${r} ${tall} 0 1 0 ${-r * 2} 0Z`;
+
+const HAT = 'M-8 -1.5Q-5 -4 -4 -8Q-2.5 -12 3.5 -12.5Q3 -10 4.5 -7Q5.5 -3.5 8 -1.5Z', TOAD = 'M-9 -1.5Q-6.5 -4 -3.5 -1.8H3.5Q6.5 -4 9 -1.5Q11.5 2 10.5 6Q8 10.5 0 10.5Q-8 10.5 -10.5 6Q-11.5 2 -9 -1.5Z';
+const CUSHION = 'M-4.6 -3.5Q-6 -9.5 0 -9.5Q6 -9.5 4.6 -3.5Z', FACE = 'M-9.5 -4Q-7.5 -5.5 0 -5Q7.5 -5.5 9.5 -4Q11 1 6 5.5Q3 8 2 10Q0 11.8 -2 10Q-3 8 -6 5.5Q-11 1 -9.5 -4Z';
+const FEELERS = 'M-6.5 -4.5Q-6 -9 -9 -10.2Q-11 -10.6 -11.5 -8.8Q-14 -11.5 -10.5 -12.8Q-4.5 -13.5 -3.8 -5ZM6.5 -4.5Q6 -9 9 -10.2Q11 -10.6 11.5 -8.8Q14 -11.5 10.5 -12.8Q4.5 -13.5 3.8 -5Z';
+const PICKETS = 'M-8.5 8V-4.5L-6 -8L-3.5 -4.5V8ZM-2.5 8V-4.5L0 -8L2.5 -4.5V8ZM3.5 8V-4.5L6 -8L8.5 -4.5V8Z', RAILS = 'M-10 -2.5H10V0H-10ZM-10 3H10V5.5H-10Z';
+const LOW = 'M-9 5Q-9 1.5 0 1.5Q9 1.5 9 5Q9 8.5 0 8.5Q-9 8.5 -9 5Z', MID = 'M-6.5 -1Q-6.5 -4 0 -4Q6.5 -4 6.5 -1Q6.5 2 0 2Q-6.5 2 -6.5 -1Z', TOP = 'M-4 -6Q-4 -8.7 0 -8.7Q4 -8.7 4 -6Q4 -3.5 0 -3.5Q-4 -3.5 -4 -6Z';
+const CAP = 'M-9.5 1Q-9.5 -8.5 0 -8.5Q9.5 -8.5 9.5 1Q5 2.8 0 2.8Q-5 2.8 -9.5 1Z', STEM = 'M-3 1.5H3Q2.8 5 4 8.5H-4Q-2.8 5 -3 1.5Z';
+const TABLET = 'M-7 8.5V-2Q-7 -8.5 0 -8.5Q7 -8.5 7 -2V8.5Z';
+const FALL = 'M-8 -5.5Q-8 -9 -4.5 -9H4.5Q8 -9 8 -5.5V5H-8Z', FOAM = 'M-9.5 6Q-9.5 2.6 -6 3Q-4 0.6 -1.5 2.4Q1 0.4 3.5 2.4Q6 1 7 3.2Q9.5 3.4 9.5 6Q9.5 8.8 6 8.8H-6Q-9.5 8.8 -9.5 6Z';
+
+const PEAKS = 'M-11 8.5L-4 -4.5L-1.6 -1L2.6 -9L11 8.5Z', SNOW = 'M2.6 -9L6.2 -1.6L3.8 -3L2.4 -0.8L0.6 -2.8L-1 -2.1ZM-4 -4.5L-1.6 -1L-0.9 0.8L-3 -0.4L-4.6 1.4L-6.8 0.7Z';
+// The ring of a shrine, eight stones, and the whirl of light in it.
+const RING = Array.from({ length: 8 }, (_, i) => dot(8 * Math.sin((i + 0.5) * Math.PI / 4), -8 * Math.cos((i + 0.5) * Math.PI / 4), 2.7)).join(''), WHIRL = 'M4.6 0Q4.2 -4.6 -0.6 -4.6Q2 -3 1 -0.6ZM-4.6 0Q-4.2 4.6 0.6 4.6Q-2 3 -1 0.6Z';
+
+const WOOL = 'M-10 0Q-11 -5 -6.5 -6Q-4 -9.6 0 -8.4Q4 -9.6 6.5 -6Q11 -5 10 0Q10.5 4.5 6 5H-6Q-10.5 4.5 -10 0Z', MUZZLE = 'M-4.4 -1.6Q0 -4 4.4 -1.6L3.6 5.6Q0 10 -3.6 5.6Z', HORNS = 'M-4 -2.4Q-9.6 -4.6 -10 1Q-9.6 5.6 -6 4.4M4 -2.4Q9.6 -4.6 10 1Q9.6 5.6 6 4.4';
+
+const WINGS = 'M-1 -1Q-4 -9.5 -9 -8Q-12 -6 -9.5 -1Q-8 1 -5.5 1.2Q-9 3.5 -7 7Q-4 9.5 -1 3ZM1 -1Q4 -9.5 9 -8Q12 -6 9.5 -1Q8 1 5.5 1.2Q9 3.5 7 7Q4 9.5 1 3Z', FUZZ = 'M-2.2 -3Q-2.2 -6 0 -6Q2.2 -6 2.2 -3L1.6 6Q0 8.5 -1.6 6Z';
+const HERON = 'M-8.5 6.5Q-9.5 1 -4 0.5Q0.5 0 0.5 -4Q0.5 -9.5 4.5 -9.5Q7.5 -9.5 7.8 -6.8Q7.5 -4.5 5.5 -3.5Q6 3 3 6.5Q-1 10 -8.5 6.5Z', BEAK = 'M7.4 -8L13 -5.6L7 -5Z';
+
+const TENT = 'M-10 8.5L-1 -7.5H1L10 8.5Z', TUFT = 'M-7 -8L-3.5 -7L-2.4 -10.5L0 -7.6L2.4 -10.5L3.5 -7L7 -8L4 0H-4Z', POT = 'M-6 -5H6Q9.5 0 7.5 5Q6 8.6 3.5 8.6H-3.5Q-6 8.6 -7.5 5Q-9.5 0 -6 -5Z';
+const TOWER = 'M-8.5 3.5Q-8 -1.5 -4.5 -2.4Q-6.5 -2.8 -6 -4Q-4.6 -9.5 0 -9.5Q4.6 -9.5 6 -4Q6.5 -2.8 4.5 -2.4Q8 -1.5 8.5 3.5Z', BELL = 'M0 -9.5Q5.5 -9 6 -2Q6.4 3 9 6H-9Q-6.4 3 -6 -2Q-5.5 -9 0 -9.5Z';
+const ICONS = {
+  wartlock: icon(`${HAT}${TOAD}`,
+    [HAT, '#2f7f83', 1.2], [TOAD, '#8a65a0', 1.2], ['M-10 5.6Q0 9 10 5.6Q8 10.2 0 10.2Q-8 10.2 -10 5.6Z', '#e6d9ba'], [dot(0, -7, 1.7), '#ffdf86'],
+    [dot(-4.6, 1.6, 2.7), '#fff8e4'], [dot(4.6, 1.6, 2.7), '#fff8e4'], [dot(-3.9, 2, 1.5), INK], [dot(3.9, 2, 1.5), INK], ['M-8 -1.6L-2 0.8M8 -1.6L2 0.8', null, 2]),
+  seamantis: icon(`${FEELERS}${CUSHION}${FACE}`,
+    [FEELERS, '#e27fa6', 0.8], [CUSHION, '#f0634a', 1.2], [FACE, '#fbeadb', 1.2], [dot(0, -7, 1.2), '#ffdf86'],
+    ['M-8.6 -2Q-3 -3.2 -2 3Q-7.6 4.2 -8.6 -2Z', INK], ['M8.6 -2Q3 -3.2 2 3Q7.6 4.2 8.6 -2Z', INK], [dot(-6.3, -0.7, 0.75), '#fff8e4'], [dot(5, -0.7, 0.75), '#fff8e4'], ['M-1.3 7.6Q0 8.6 1.3 7.6', null, 1]),
+  bellwether: icon(`${WOOL}${MUZZLE}`, [WOOL, '#9b78b4', 1.2], [HORNS, null, 4.6], [MUZZLE, '#f1dfc4', 1.2], [dot(-1.9, 1.6, 1), INK], [dot(1.9, 1.6, 1), INK], ['M-1.2 5.6Q0 6.4 1.2 5.6', null, 1]),
+  garden: icon(`${PICKETS}${RAILS}`, [RAILS, '#b0714a', 1], [PICKETS, '#dba468', 1]),
+  cairns: icon(`${LOW}${MID}${TOP}`, [LOW, '#a59aa0', 1.2], [MID, '#c9bda6', 1.2], [TOP, '#e6d9ba', 1.2]),
+  mushroom: icon(`${CAP}${STEM}`, [STEM, '#fff3c0', 1.2], [CAP, '#d9618f', 1.2], [dot(-4.5, -2.4, 1.6), '#fff3c0'], [dot(1, -5, 1.7), '#fff3c0'], [dot(5, -1, 1.4), '#fff3c0']),
+  moth: icon(`${WINGS}${FUZZ}`, [WINGS, '#eda0bd', 1.2], [FUZZ, '#f6ead0', 1], [dot(-7.6, -4.6, 1.5), '#ffdf86'], [dot(7.6, -4.6, 1.5), '#ffdf86']),
+  heron: icon(`${HERON}${BEAK}`, [BEAK, '#f2b63d', 1], [HERON, '#dde8ea', 1.2], ['M-8.5 6.5Q-9.5 1 -4 0.5Q0 1.5 1.5 4.5Q-3 8 -8.5 6.5Z', '#54749a', 1], [dot(5, -7, 0.9), INK]),
+  ruin: icon(TABLET, [TABLET, '#c9bda6'], [dot(0, -4.2, 1.8), '#59b3a4', 0.8], ['M-3.8 0.4H3.8M-3.8 3.2H3.8M-3.8 6H1.2', null, 1.3]),
+  waterfall: icon(`${FALL}${FOAM}`, [FALL, '#3e9c9c', 1], ['M-5.6 -7V2H-3.8V-7ZM-1 -8.4V0H0.8V-8.4ZM3.8 -7V2H5.6V-7Z', '#a8e0d4'], [FOAM, '#f2fbf2', 1.2]),
+  mountain: icon(PEAKS, [PEAKS, '#7f8bab', 1], [SNOW, '#ffffff', 0.8]),
+  // The areas of the wide land.
+  camp: icon(TENT, [TENT, '#c4524a', 1.2], ['M-3.4 8L0 -1L3.4 8Z', INK], ['M-2.4 -10.5L0 -6.5L2.4 -10.5', null, 1.6]),
+  thistle: icon(`${TUFT}${dot(0, 1, 4.6)}M-1.2 5H1.2V10H-1.2Z`, [TUFT, '#d9618f', 1.1], ['M-1.2 5H1.2V10H-1.2Z', '#3a8152', 0.8], [dot(0, 1, 4.6), '#3a8152', 1.2]),
+  honey: icon(`${POT}${dot(0, -5.2, 6, 2.2)}`, [POT, '#b0714a', 1.2], ['M-6 -5.2Q-6 -7.4 0 -7.4Q6 -7.4 6 -5.2V-1Q4.6 1 3.2 -1V-3Q1.4 -1.4 0.4 -3V2Q-1.4 4.2 -2.6 2V-3Q-4.4 -1.6 -6 -3Z', '#f2b63d', 0.9]),
+  caps: icon(`${TOWER}M-2 2H2V9H-2Z`, ['M-2 2H2V9H-2Z', '#e6d9ba', 1], [TOWER, '#8a65a0', 1.2]),
+  spin: icon(dot(0, 0, 9), [dot(0, 0, 9), '#59b3a4', 1.2], ['M0.5 0Q3 -2.6 4.6 0.6Q5 5 0 5.4Q-6 5 -5.8 -0.6Q-5 -6.4 1.2 -6.4', null, 1.8]),
+  bell: icon(BELL, [BELL, '#6d63c6', 1.2], [dot(0, 7.6, 1.9), '#ffdf86', 0.8]),
+  shrine: icon(`${dot(0, 0, 8)}${RING}`, [dot(0, 0, 7), '#3fc7b4'], [WHIRL, '#e4fff7'], [RING, '#e6d9ba', 1.2]),
+} satisfies Record<string, Icon>;
+export type IconName = keyof typeof ICONS;
+
+/** Draws one where the pen stands. */
+export function drawIcon(pen: CanvasRenderingContext2D, name: IconName, faded = false) {
+  const { shape, parts }: Icon = ICONS[name];
+  pen.lineJoin = pen.lineCap = 'round';
+  pen.globalAlpha = faded ? 0.55 : 1;
+  pen.strokeStyle = RIM; pen.lineWidth = 6.4; pen.stroke(shape);
+  pen.strokeStyle = INK; pen.lineWidth = 3.4; pen.stroke(shape);
+  for (const { path, fill, line } of parts) {
+    if (fill) { pen.fillStyle = fill; pen.fill(path); }
+    if (line) { pen.lineWidth = line; pen.stroke(path); }
+  }
+  pen.globalAlpha = 1; pen.lineCap = 'butt';
+}

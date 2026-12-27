@@ -6,6 +6,11 @@ import type { Imp, ImpState } from '../imps';
 
 type Spot = { x: number; z: number };
 
+/** One hit. far: with something thrown, such as fire. */
+export interface Hit { readonly damage: number; readonly push: number; readonly far: boolean }
+/** The last blow of a combo, fire, or another enemy that flies into it. */
+export const isHeavy = ({ push, far }: Hit) => far || push >= 2;
+
 /** Where a kind makes its homes, and how many live together in one. */
 export interface Habit {
   /** How common its homes are, next to those of the other kinds there. */
@@ -31,6 +36,7 @@ export interface Kind {
   /** For messages: "imp", "imps" and "An imp". */
   one: string; many: string; some: string;
   /** radius: how much room it takes. target: how wide it is for weapons, which is more, so that a near miss still hits. */
+  /** hp and damage: more for the Hollow's kinds in worlds with gear, see strength.ts. */
   hp: number; radius: number; target: number; speed: number; stroll: number;
   /** How near someone may come before it goes for them by itself. 0: it leaves people alone until one hits it. */
   sight: number;
@@ -64,12 +70,16 @@ export interface Kind {
   forest: Habit | null;
   /** The same for the Mushroom Hollow, wherever the land has one. */
   hollow?: Habit;
+  /** The same for the mountain. Only worlds with gear have anyone living there. */
+  mountain?: Habit;
   /** One whose home is in the Hollow never leaves it, and gives up on people who do. */
   staysInHollow?: boolean;
   /** For one that is made of parts: what it begins with. Its drawing gets this number, and it may change. */
   form?: number;
   /** Its health when nothing has hurt it, for one whose parts can be gone. Otherwise `hp`. */
-  full?(imp: Imp): number;
+  full?(imp: { readonly form: number }): number;
+  /** Whether it is out of reach even for what harms without a blow, such as a burn. */
+  covered?(imp: Imp): boolean;
   /** Whether hits don't stop it just now. */
   steady?(imp: Imp): boolean;
   /**
@@ -79,8 +89,10 @@ export interface Kind {
   think?(imp: Imp, step: KindStep): boolean;
   /** Calls think() while it is hurt too, for one that can do something about being hit again and again. */
   thinksHurt?: boolean;
-  /** Someone hit it, `angle` is the way they hit it, and it lives. Return the state it goes to, true to go on with what it was doing, or null for what every kind does: it is thrown back and goes to `hurt`. */
-  struck?(imp: Imp, angle: number, was: ImpState): ImpState | true | null;
+  /** Someone hit it, `angle` is the way they hit it, and it lives. Return the state it goes to, true to go on with what it was doing, or null for what every kind does: it is thrown back and goes to `hurt`. gear: whether the world has gear. */
+  struck?(imp: Imp, angle: number, was: ImpState, blow: Hit, gear: boolean): ImpState | true | null;
+  /** How much of a hit it feels, for one with something that protects it. 0 when the hit bounces off. The browser asks too, so it may look only at what is in `imp`. */
+  takes?(imp: { readonly state: ImpState; readonly form: number; readonly facing: number }, angle: number, hit: Hit): number;
 }
 
 /** What a kind's think() can see and do. */
@@ -108,7 +120,7 @@ export interface KindStep {
   keeps(player: Player): boolean;
   /** Whether no wall or tree stands between them. */
   sees(at: Spot): boolean;
-  /** Takes health from someone and pushes them away from it. Returns false if they are safe just now. */
+  /** Takes health from someone and pushes them away from it. The Hollow's enemies take more in worlds with gear, see strength.ts. Returns false if they are safe just now. */
   hurt(player: Player, damage: number, push?: number): boolean;
   /** The other living parts of this one, see split(). */
   readonly kin: readonly Imp[];

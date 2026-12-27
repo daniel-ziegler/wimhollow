@@ -1,7 +1,23 @@
+import { execFileSync } from 'node:child_process';
 import { defineConfig, type Plugin } from 'vite';
 
 // Builds the page into dist/. Wrangler, Cloudflare's tool, builds src/server/ by itself.
 const build = process.env.WORKERS_CI_COMMIT_SHA ?? 'local';
+
+/** The newest pull request in this version, which people are told after an update. Commits pushed without one are passed over. Null if there is none, or no history to look in. */
+function newestPull(): { number: number; title: string } | null {
+  let log = '';
+  try { log = execFileSync('git', ['log', '-50', '--first-parent', '--format=%s%x1f%b%x1e'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; }
+  for (const commit of log.split('\x1e')) {
+    const [subject = '', body = ''] = commit.split('\x1f').map(text => text.replace(/\[(skip ci|ci skip)\]/gi, '').trim());
+    // "Its title (#12)" after a squash, and "Merge pull request #12 from …" with the title below it after a merge.
+    const squashed = /^(.+?)\s*\(#(\d+)\)$/.exec(subject), merged = /^Merge pull request #(\d+) from /.exec(subject);
+    if (squashed) return { number: Number(squashed[2]), title: squashed[1]! };
+    if (merged) return { number: Number(merged[1]), title: body.split('\n')[0]!.trim() };
+  }
+  return null;
+}
+const pull = newestPull();
 
 /** The game, and the page that records playtests. */
 const PAGES = ['index.html', 'playtest.html'];
@@ -39,28 +55,46 @@ const stylesInside: Plugin = {
 };
 const versionFile: Plugin = {
   name: 'version-file',
-  generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build }) }); },
+  generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull }) }); },
 };
 
+/** Small pictures go into the script, except the mountain's: it fetches them, and the page's rules (public/_headers) don't allow that for what is in the script. */
+const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false : undefined;
+
 // "npm run try" makes one page that needs no server, for showing a change before it has a pull request.
-// It opens the one world, or the one that WORLD names. SHOW=raid begins with the raid instead of the Wartlock,
+// It opens the smaller world `prototype`, or the one that WORLD names, such as WORLD=wide for the one everyone plays in. SHOW=raid begins with the raid instead of the Wartlock,
 // and SHOW=wartlock leaves it at home in the Hollow. SHOW=pendant does too, and you begin with the Fire Pendant.
 // SHOW=planting begins beside a seed, two plants and a workbench.
+// SHOW=mountain begins in a clearing with the mountain's enemies to choose from.
+// WORLD=gear SHOW=seamantis begins beside the Seamantis in her silk, with a sword, boots and the Golden Thimble. SHOW=bellwether does the same on the mountain. With -ends behind either, one blow beats it.
+// WORLD=gear SHOW=farm begins beside a garden plot and a planter, with a pail and seeds.
+// WORLD=gear SHOW=mining begins between a rock of each kind with a Stone Pickaxe. SHOW=mining-rare and SHOW=mining-epic put something rare in every rock.
+// WORLD=wide SHOW=between begins in her glade in the world everyone plays in, with every patch in the bag, boards to load, levels, and fights to try them in.
+// WORLD=gear SHOW=offhands begins in a meadow with every weapon and damage off-hand to try, with any pendant and patch.
+// WORLD=gear SHOW=board DEV=1 begins at the patchwork board in the bag, with patches on it, and a free pocket.
+// WORLD=gear SHOW=items begins beside a workbench with a full bar, a mixed bag and enough to craft with.
 // SHOW=worn begins with a sword, boots and the wand.
 // SHOW=uses begins with one of everything that E can use.
+// SHOW=shrine with WORLD=gear begins next to a shrine, and DEV=1 adds a button for XP.
 // SHOW=hog begins next to a thistlehog, and SHOW=ending with a Wartlock that is almost beaten.
 // SHOW=hints begins at the last fence garden with plenty to feed the crow, and has buttons to the other puzzles.
-// SHOW=goals sends the tablet's words to the list of goals every time you read it. With AT=56.3,62.4 you begin next to it.
-// SHOW=sparkles begins with the goals and a workbench. With AT=66,51 the first puzzle is close, and with AT=151,133 the Wartlock.
-// AT says where you begin, such as AT=140,116.
+// SHOW=gardens begins at the last fence garden, and has buttons to put any of the spare boards there. Best with TIME=day.
+// SHOW=goals makes the list of goals pop up every time you have read the tablet. With AT=56.3,62.4 you begin next to it.
+// SHOW=sparkles begins with the goals and a workbench. With AT=66,51 the first puzzle is close, and with AT=187,168 the Wartlock.
+// SHOW=colors begins with the screen for your own look, which everyone else sees once, when they first come.
+// SHOW=waking begins as the game does for someone new: Wim calls you, and then comes that screen.
+// WORLD=wide SHOW=trail begins the first trail as someone new does, and SHOW=trail-seed at that step of it (GUIDE_STEPS in guide-steps.ts). SHOW=opened has all its gates open, with a sword and boots, for a look at any place with AT.
+// SHOW=updated begins with the message that people get after an update.
+// AT says where you begin, such as AT=156,132.
 // DEV=1 also shows what ?dev shows in the game.
-// With DEV=1, TIME=night keeps that time of day.
+// SHOW=folk leaves the Wartlock at home, for the moth and the heron by the ponds (AT=59,71 begins by the heron, AT=75.5,91.5 by the moth).
+// TIME=night keeps that time of day. FROM=560 begins that many seconds after dawn and goes on from there.
 // With DEV=1, SHOW=cub, or any other kind of enemy, puts a button there that calls one.
 export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
-    define: { __BUILD__: JSON.stringify(build), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
-    build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : 4096, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
+    define: { __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
+    build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : asFiles, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
     plugins: trying ? [onePage] : [stylesInside, versionFile],
   };
 });

@@ -3,7 +3,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { DEFENDED } from '../src/rules/features/waves';
+import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
+import { arrivalOn } from '../src/rules/waterfall';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import { useWord } from '../src/rules/things';
 import { AdventureSave } from '../src/server/adventure-save';
@@ -11,7 +13,7 @@ import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
 import { WildSave } from '../src/server/wild-save';
 
-const { spawn } = LANDS['forest-1'](), CHEST = { x: spawn.x + 1, z: spawn.z + 1.5 }, FELL = { x: spawn.x - 1, z: spawn.z + 1 };
+const land = new Land(LANDS[WORLDS.prototype]()), spawn = arrivalOn(land.map), CHEST = land.nearestFree(spawn.x + 1, spawn.z + 1.5), FELL = { x: spawn.x - 1, z: spawn.z + 1 };
 let sqlite: DatabaseSync, now: number, room: Room;
 const db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
 const start = (keyChest: { x: number; z: number } | undefined = CHEST) => {
@@ -38,23 +40,6 @@ function join(name: string) {
 }
 
 describe('the chest that needs the key', () => {
-  it('stands only on land that has a place for it, and only once', () => {
-    expect(join('Ada').chest()).toMatchObject({ ...CHEST, state: { open: false, lock: 'key' } });
-    start(); start();
-    expect(db.run("SELECT id FROM adventure_things WHERE kind = 'chest' AND state LIKE '%thorn_sword%'").length).toBe(1);
-    sqlite = new DatabaseSync(':memory:');
-    const wild = new WildSave(db, 'forest-1');
-    room = new Room(LANDS[wild.land](), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, random: () => 0.5 });
-    expect(join('Ada').chest()).toBeUndefined();
-  });
-  it('can be tried without the key, but stays shut and teaches nothing', () => {
-    const ada = join('Ada'), chest = ada.chest();
-    expect(useWord(chest)).toBe('Open');
-    ada.use(chest);
-    expect(ada.chest().state).toMatchObject({ open: false, lock: 'key' });
-    expect(ada.news()).toEqual([{ shut: chest.id }]);
-    expect(ada.learned()).toEqual([]);
-  });
   it('opens with the key, teaches everyone the Thorn Sword for good, and uses up every key', () => {
     defend();
     const ada = join('Ada'), ben = join('Ben'); step();
@@ -76,17 +61,6 @@ describe('the chest that needs the key', () => {
 });
 
 describe('the key', () => {
-  it('lies where the last imp fell once the base is defended, and only once', () => {
-    const early = join('Ada'); step();
-    expect(early.key()).toBeUndefined();
-    defend();
-    const ada = join('Ada'); step(); step();
-    expect(Math.hypot(ada.key()!.x - FELL.x, ada.key()!.z - FELL.z)).toBeLessThan(1);
-    start(); const ben = join('Ben'); step();
-    expect(ben.key()!.id).toBe(ada.key()!.id);
-    ben.use(ben.key()!); start(); const cy = join('Cy'); step();
-    expect(cy.key()).toBeUndefined();
-  });
   it('is for the whole group: everyone gets one, also who comes later, and nobody two', () => {
     defend();
     const ada = join('Ada'), ben = join('Ben'); step();

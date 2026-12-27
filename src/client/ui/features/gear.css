@@ -8,13 +8,13 @@
 #hud #bag .gear .slot { width: calc(136 * var(--p)); height: calc(136 * var(--p)); }
 #bag .gear .slot > :is(img, .no-picture) { left: calc(15 * var(--p)); top: calc(20 * var(--p)); width: calc(102 * var(--p)) !important; height: calc(102 * var(--p)) !important; }
 #bag .gear .slot > svg { position: absolute; left: 25%; top: 30%; width: 50%; color: var(--t3); opacity: .6; }
-#bag .pocket .worn { position: absolute; z-index: 1; left: calc(10 * var(--p)); top: calc(24 * var(--p)); width: max(40 * var(--p), 1.1rem); height: max(40 * var(--p), 1.1rem); display: grid; place-items: center; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 50%; background: var(--gold); color: var(--ink); }
+#bag .pocket .worn { position: absolute; z-index: 1; left: calc(10 * var(--p)); top: calc(24 * var(--p)); width: max(40 * var(--p), 1.1rem); height: max(40 * var(--p), 1.1rem); display: grid; place-items: center; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 50%; background: var(--button); color: var(--ink); }
 #bag .pocket .worn svg { width: 62%; }
 /* Two words fit in one line on a phone. */
 #bag .with-gear .pocket > span:not(.no-picture) { left: 0; right: 0; letter-spacing: -.025em; }
 /* A phone on its side has room for three small ones. */
-@media (max-height: 480px) and (min-aspect-ratio: 1/1) { #bag .gear { gap: calc(6 * var(--p)); margin-top: calc(4 * var(--p)); padding: calc(12 * var(--p)) calc(16 * var(--p)) calc(6 * var(--p)); } #bag .gear > div { gap: 0; } #hud #bag .gear .slot { width: calc(92 * var(--p)); height: calc(92 * var(--p)); } #bag .gear .slot > :is(img, .no-picture) { left: calc(12 * var(--p)); top: calc(18 * var(--p)); width: calc(62 * var(--p)) !important; height: calc(62 * var(--p)) !important; } }
-@media (max-aspect-ratio: 1/1) {
+@container pane (max-height: 480px) and (min-aspect-ratio: 1/1) { #bag .gear { gap: calc(6 * var(--p)); margin-top: calc(4 * var(--p)); padding: calc(12 * var(--p)) calc(16 * var(--p)) calc(6 * var(--p)); } #bag .gear > div { gap: 0; } #hud #bag .gear .slot { width: calc(92 * var(--p)); height: calc(92 * var(--p)); } #bag .gear .slot > :is(img, .no-picture) { left: calc(12 * var(--p)); top: calc(18 * var(--p)); width: calc(62 * var(--p)) !important; height: calc(62 * var(--p)) !important; } }
+@container pane (max-aspect-ratio: 1/1) {
   #bag .with-gear { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); }
   #bag .with-gear .gear { grid-area: 2 / 1; grid-auto-flow: column; justify-content: start; justify-self: start; margin: calc(14 * var(--p)) 0 calc(10 * var(--p)); }
   #bag .with-gear .pockets { grid-area: 3 / 1; }
@@ -38,3 +38,17 @@
 #found b { display: block; font: 600 1.35rem/1.15 Fredoka, sans-serif; }
 @keyframes found { from { transform: scale(.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #found { animation: none; } }
+/* Four slots, in worlds with gear, need to be a little smaller to fit under each other. */
+@media (min-width: 661px) and (min-height: 481px) {
+  #bag .gear:has([data-wear="offhand"]) { gap: calc(5 * var(--p)); padding-block: calc(12 * var(--p)) calc(8 * var(--p)); }
+  #bag .gear:has([data-wear="offhand"]) > div { gap: calc(3 * var(--p)); }
+  #hud #bag .gear:has([data-wear="offhand"]) .slot { width: calc(106 * var(--p)); height: calc(106 * var(--p)); }
+  #bag .gear:has([data-wear="offhand"]) .slot > :is(img, .no-picture) { left: calc(10 * var(--p)); top: calc(12 * var(--p)); width: calc(82 * var(--p)) !important; height: calc(82 * var(--p)) !important; }
+}
+/* On upright screens: where a long name takes two lines, the picture and the number make room for it. */
+@container pane (max-aspect-ratio: 6/5) {
+  #hud .pane .whole-names .pocket:not(.none) { display: grid; grid-template: minmax(0, 1fr) auto / 100%; padding: calc(23 * var(--p)) 0 calc(12 * var(--p)); }
+  #hud .pane .whole-names .pocket > :is(img, .no-picture) { grid-area: 1 / 1; position: relative; inset: auto; translate: none; place-self: center; width: auto; aspect-ratio: 1; height: 100%; max-height: calc(112 * var(--p)); object-fit: contain; }
+  #hud .pane .whole-names .pocket > .count { grid-area: 1 / 1; position: relative; inset: auto; place-self: end; margin-right: calc(12 * var(--p)); line-height: 1; }
+  #hud .pane .whole-names .pocket > span:not(.no-picture) { grid-area: 2 / 1; position: relative; inset: auto; line-height: 1.05; }
+}

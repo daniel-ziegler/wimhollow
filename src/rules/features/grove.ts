@@ -2,31 +2,42 @@
 // Brambles close it off all around. Those across the path draw back once the garden before them is solved.
 import { CLEARING } from '../grove-land';
 import type { Land } from '../land';
+import type { WorldMap } from '../map';
+import type { Hedge } from '../wide-map';
 import { GARDENS, toLand, type Garden } from './puzzle-board';
+import { far } from '../numbers';
 
 export interface Spot { x: number; z: number }
-/** Each stretch begins at the brambles that open, and ends at the next garden. The trees around them are in grove-land.ts. */
-const TRAILS: readonly { from: string; spots: readonly (readonly [x: number, z: number])[] }[] = [
-  { from: 'first', spots: [[74.9, 45.2], [76.7, 44.9], [78.3, 43.9], [79.2, 42.3], [80.3, 41]] },
-  { from: 'pen', spots: [[85.8, 37.2], [87.2, 36.1], [88.6, 34.4], [90, 32.6], [91.6, 31.2]] },
-];
+/** The hedge of every land without places of its own. The trees around it are in grove-land.ts. The last garden there has a clearing of its own, and people may come out of the hedge only where they went in. */
+const TO_GARDENS: Hedge = {
+  /** Raise this when brambles should stand elsewhere, and saved worlds plant them again. */
+  planted: 2,
+  clearings: [{ x: 82.9, z: 39.4, reach: 4.8, stage: 1 }, { ...CLEARING, stage: 2 }],
+  trails: [
+    { from: 'first', stage: 1, spots: [[74.9, 45.2], [76.7, 44.9], [78.3, 43.9], [79.2, 42.3], [80.3, 41]] },
+    { from: 'pen', stage: 2, spots: [[85.8, 37.2], [87.2, 36.1], [88.6, 34.4], [90, 32.6], [91.6, 31.2]] },
+  ],
+  doors: [],
+};
+/** The hedge of a land, see Hedge in wide-map.ts. */
+export const hedgeOf = ({ places }: On): Hedge => places?.hedge ?? TO_GARDENS;
+type On = Pick<WorldMap, 'places'>;
 const WIDE = 1.75; // from the middle of the path to the brambles
-/** How far open ground reaches around the middle of a garden in the forest. */
-const CLEARINGS: { readonly [garden: string]: number } = { pen: 4.8, grove: CLEARING.reach };
 export const BRAMBLE_RADIUS = 0.5;
 const APART = 0.85; // nobody fits between two of these
-/** Raise this when brambles should stand elsewhere, and saved worlds plant them again. */
-export const PLANTED = 2;
 /** The flag hops along the path this long after a garden is solved, and the path opens in front of it. */
 export const FLAG = { wait: 1100, hop: 230, far: 1.1 };
 
-const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
-const gardenOf = (id: string) => GARDENS.find(g => g.id === id)!;
 const toSpot = ([x, z]: readonly [number, number]): Spot => ({ x, z });
-export const trailFrom = (garden: string): readonly Spot[] => TRAILS.find(t => t.from === garden)?.spots.map(toSpot) ?? [];
+export const trailFrom = (map: On, gate: string): readonly Spot[] => hedgeOf(map).trails.find(t => t.from === gate)?.spots.map(toSpot) ?? [];
+/** Where each gate is, and where it leads. */
+export const gatesOf = (map: On): { gate: string; at: Spot; to: Spot }[] => {
+  const { trails, doors } = hedgeOf(map);
+  return [...trails.filter(t => t.from).map(({ from, spots: [at, to] }) => ({ gate: from, at: toSpot(at!), to: toSpot(to!) })), ...doors.map(({ gate, at, to }) => ({ gate, at: toSpot(at), to: toSpot(to) }))];
+};
 /** Everything that a flag passes on its way from the end of one fence to the start of the next. */
-export function flagWay(from: Garden, to: Garden): Spot[] {
-  return [toLand(from, from.board.at[from.board.end]!), ...trailFrom(from.id), toLand(to, to.board.at[to.board.start]!)];
+export function flagWay(map: On, from: Garden, to: Garden): Spot[] {
+  return [toLand(from, from.board.at[from.board.end]!), ...trailFrom(map, from.id), toLand(to, to.board.at[to.board.start]!)];
 }
 /** The spot this far along a line. */
 export function spotAlong(way: readonly Spot[], tiles: number): Spot {
@@ -43,27 +54,58 @@ function toLine(at: Spot, a: Spot, b: Spot) {
   const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((at.x - a.x) * dx + (at.z - a.z) * dz) / (dx * dx + dz * dz)));
   return Math.hypot(a.x + dx * t - at.x, a.z + dz * t - at.z);
 }
-/** Tiles from the edge of the open ground between the brambles. Below 0 is inside. Corners are rounded a little. */
-export function toGrove(at: Spot): number {
-  const parts = Object.entries(CLEARINGS).map(([id, reach]) => far(at, gardenOf(id)) - reach);
-  for (const { spots } of TRAILS) parts.push(Math.min(...spots.slice(1).map((b, i) => toLine(at, toSpot(spots[i]!), toSpot(b)))) - WIDE);
-  return parts.reduce((a, b) => { const k = Math.max(0, 1 - Math.abs(a - b)); return Math.min(a, b) - k * k / 4; });
+/** How far each part of the open ground between the brambles is. */
+const parts = (map: On, at: Spot) => { const { clearings, trails } = hedgeOf(map); return [...clearings.map(c => ({ gap: far(at, c) - c.reach, stage: c.stage })), ...trails.map(({ spots, stage }) => ({ gap: Math.min(...spots.slice(1).map((b, i) => toLine(at, toSpot(spots[i]!), toSpot(b)))) - WIDE, stage }))]; };
+/** The square around all of it, because most of a wide land is nowhere near. */
+const boxes = new WeakMap<Hedge, { x: number; z: number; toX: number; toZ: number }>();
+function toBox(map: On, at: Spot): number {
+  const hedge = hedgeOf(map);
+  let box = boxes.get(hedge);
+  if (!box) {
+    const all = [...hedge.clearings, ...hedge.trails.flatMap(t => t.spots.map(s => ({ ...toSpot(s), reach: WIDE })))];
+    boxes.set(hedge, box = { x: Math.min(...all.map(a => a.x - a.reach)), z: Math.min(...all.map(a => a.z - a.reach)), toX: Math.max(...all.map(a => a.x + a.reach)), toZ: Math.max(...all.map(a => a.z + a.reach)) });
+  }
+  return Math.max(box.x - at.x, at.x - box.toX, box.z - at.z, at.z - box.toZ);
 }
+/** Tiles from the edge of that ground. Below 0 is inside. Corners are rounded a little. Far away it may say too little, but never less than 8. */
+export function toGrove(map: On, at: Spot): number {
+  const off = toBox(map, at);
+  if (off > 8) return off;
+  return parts(map, at).map(p => p.gap).reduce((a, b) => { const k = Math.max(0, 1 - Math.abs(a - b)); return Math.min(a, b) - k * k / 4; });
+}
+/** How many gates have to be open for people to be here, on land with a first trail. */
+export function stageAt(map: On, at: Spot): number {
+  if (toBox(map, at) > 1) return OUTSIDE;
+  const near = parts(map, at).reduce((a, b) => (b.gap < a.gap ? b : a));
+  return near.gap < 0.5 ? near.stage : OUTSIDE;
+}
+/** The stage of everything outside the first trail. */
+export const OUTSIDE = 4;
 /** Whether a spot lies beyond the brambles that open last. */
-const beyond = (at: Spot) => { const [a, b] = trailFrom('pen') as [Spot, Spot]; return (at.x - a.x) * (b.x - a.x) + (at.z - a.z) * (b.z - a.z); };
+const beyond = (at: Spot) => { const [a, b] = trailFrom({}, 'pen') as [Spot, Spot]; return (at.x - a.x) * (b.x - a.x) + (at.z - a.z) * (b.z - a.z); };
 
-/** Where each bramble stands, and which garden opens it, if any. */
+const lined = new WeakMap<WorldMap, (Spot & { gate: string })[]>();
+/** Where each bramble stands, and which gate it belongs to, if any. */
 export function bramblesOn(land: Land): (Spot & { gate: string })[] {
-  const slope = ({ x, z }: Spot) => { const gx = toGrove({ x: x + 0.01, z }) - toGrove({ x: x - 0.01, z }), gz = toGrove({ x, z: z + 0.01 }) - toGrove({ x, z: z - 0.01 }), long = Math.hypot(gx, gz); return { x: gx / long, z: gz / long }; };
-  const settle = (at: Spot) => { for (let i = 0; i < 4; i++) { const s = slope(at), off = toGrove(at); at = { x: at.x - s.x * off, z: at.z - s.z * off }; } return at; };
-  const [mouth, next] = trailFrom('first') as [Spot, Spot], found: (Spot & { gate: string })[] = [];
+  let all = lined.get(land.map);
+  if (!all) lined.set(land.map, all = lineUp(land.map));
+  // A trunk stops people just as well.
+  return all.filter(spot => !land.standing(Math.floor(spot.x), Math.floor(spot.z)).some(s => far(s, spot) < s.radius + 0.15));
+}
+/** The same without a look at the trees. */
+function lineUp(map: WorldMap): (Spot & { gate: string })[] {
+  const { doors, trails } = hedgeOf(map), edge = (at: Spot) => toGrove(map, at);
+  const slope = ({ x, z }: Spot) => { const gx = edge({ x: x + 0.01, z }) - edge({ x: x - 0.01, z }), gz = edge({ x, z: z + 0.01 }) - edge({ x, z: z - 0.01 }), long = Math.hypot(gx, gz); return { x: gx / long, z: gz / long }; };
+  const settle = (at: Spot) => { for (let i = 0; i < 4; i++) { const s = slope(at), off = edge(at); at = { x: at.x - s.x * off, z: at.z - s.z * off }; } return at; };
+  const [mouth, next] = trailFrom(map, 'first') as [Spot, Spot], found: (Spot & { gate: string })[] = [];
   const into = { x: next.x - mouth.x, z: next.z - mouth.z };
+  const gateAt = (at: Spot) => (map.places ? doors.find(d => far(at, toSpot(d.at)) < d.reach)?.gate ?? '' : (at.x - mouth.x) * into.x + (at.z - mouth.z) * into.z < 0 ? 'first' : '');
   // Around the edge in small steps, back to where it began.
-  const start = settle({ x: mouth.x - into.x, z: mouth.z - into.z });
+  const start = settle(map.places ? toSpot(doors[0]!.at) : { x: mouth.x - into.x, z: mouth.z - into.z });
   let at = start, since = APART;
-  for (let steps = 0; steps < 5000; steps++) {
+  for (let steps = 0; steps < 9000; steps++) {
     if (since >= APART - 1e-6 && (!steps || far(at, start) > APART / 2 || steps < 50)) {
-      found.push({ ...at, gate: (at.x - mouth.x) * into.x + (at.z - mouth.z) * into.z < 0 ? 'first' : '' });
+      found.push({ ...at, gate: gateAt(at) });
       since = 0;
     }
     const s = slope(at);
@@ -71,11 +113,13 @@ export function bramblesOn(land: Land): (Spot & { gate: string })[] {
     since += 0.05;
     if (steps > 50 && far(at, start) < 0.05) break;
   }
-  // Across the path on the far side of the second garden.
-  const [a, b] = trailFrom('pen') as [Spot, Spot], long = far(a, b), side = { x: -(b.z - a.z) / long, z: (b.x - a.x) / long };
-  for (let i = -5; i <= 5; i++) { const spot = { x: a.x + side.x * i * 0.75, z: a.z + side.z * i * 0.75 }; if (toGrove(spot) < 0.1) found.push({ ...spot, gate: 'pen' }); }
-  // A trunk stops people just as well.
-  return found.filter(spot => !land.standing(Math.floor(spot.x), Math.floor(spot.z)).some(s => far(s, spot) < s.radius + 0.15));
+  // Across the paths between its parts.
+  for (const { from } of trails) {
+    if (!from || (from === 'first' && !map.places)) continue;
+    const [a, b] = trailFrom(map, from) as [Spot, Spot], long = far(a, b), side = { x: -(b.z - a.z) / long, z: (b.x - a.x) / long };
+    for (let i = -5; i <= 5; i++) { const spot = { x: a.x + side.x * i * 0.75, z: a.z + side.z * i * 0.75 }; if (edge(spot) < 0.1) found.push({ ...spot, gate: from }); }
+  }
+  return found;
 }
 /** Whether someone here is shut in by brambles that haven't opened yet. */
-export const isShutIn = (at: Spot, solved: (garden: string) => boolean) => toGrove(at) < 0 && (!solved('first') || (!solved('pen') && beyond(at) > 0 && far(at, gardenOf('pen')) > 3));
+export const isShutIn = (at: Spot, solved: (garden: string) => boolean) => toGrove({}, at) < 0 && (!solved('first') || (!solved('pen') && beyond(at) > 0 && far(at, GARDENS.find(g => g.id === 'pen')!) > 3));
