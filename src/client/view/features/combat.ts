@@ -357,7 +357,7 @@ const WAYS: { readonly [W in Kin]?: readonly Cut[] } = { thorn_sword: CUTS, grea
 const flat = (yaw: number, elev: number, far: number, roll = 0): Blade => ({ yaw, elev, wrist: 0, roll, far });
 /** Where the blow of the Silver Hammer from above begins, in radians as in SMASH: on the ground behind them. */
 const FLIP = 3.4;
-/** While the Silver Storm Staff is charged, its crystal is behind them and gathers lightning, and its back end points where the bolt will go. It trembles more and more. */
+/** While the Silver Staff is charged, its crystal is behind them and gathers lightning, and its back end points where the bolt will go. It trembles more and more. */
 const CHARGE: Stance = [-0.7, 0.1, 3, 0.9, 0, 0, 0, 0], CHARGE_BLADE = two(-Math.PI, 0.16, [-1.15, -0.5], 1.05);
 /** While the Silver Spear is charged, they crouch behind it with the point ahead, and lean further and further back. */
 const COILED: Stance = [-1.4, -0.04, 3.8, 1, 0, 0, 0, 0], COILED_BLADE = pointed(0.08, 0.04, [-2.3, -0.85], 1);
@@ -427,7 +427,7 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
 /** On test links, the combos with everything that their sliders moved. */
 const MOVED = new Map<WeaponName, readonly Cut[]>();
 const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => MOVED.get(weapon) ?? OWN[weapon] ?? WAYS[kinOf(weapon)];
-/** The same blade, with as few whole turns as it can have on its way to another. The Silver Storm Staff goes around and around. */
+/** The same blade, with as few whole turns as it can have on its way to another. The Silver Staff goes around and around. */
 const unwound = (blade: Blade, to: Blade, onward = false): Blade => {
   const all = Math.PI * 2, whole = (of: number, near: number) => of - Math.round((of - near) / all) * all, yaw = whole(blade.yaw, to.yaw);
   // It only turns on the same way, and never back, but for a little.
@@ -523,7 +523,7 @@ function onTrial(way: Way, move: number, from: Stance, fromBlade: Blade, more: M
   const down = (ms: number) => { const { yaw, elev, roll } = smashing(clamp((ms - cut.from) / cut.for) ** 1.5); return ms < cut.from || ms > cut.from + cut.for ? null : { yaw, elev, roll }; };
   return ms => movedAt(way, { move, cut, at, down: cut.arc ? down : null }, ms, began);
 }
-/** A swing of the Silver Storm Staff. Its first and last slice are cuts like any other, and what is between them is one movement. */
+/** A swing of the Silver Staff. Its first and last slice are cuts like any other, and what is between them is one movement. */
 function stormMoves(move: number, was: Moved, before: { moves: (ms: number) => Moved; ms: number } | null, came: Going): (ms: number) => Moved {
   const from = was.stance, begins = OWN.storm_staff![move]!, turned = wrap(was.spin ?? 0), fromBlade = unwound({ ...was.blade, yaw: was.blade.yaw + turned }, begins.blade[0]);
   return stormDance(move, was, before, ms => { const held = swinging('storm_staff', move, ms, from, fromBlade, came); return move ? { ...held, spin: ms < begins.from + begins.for ? held.spin ?? 0 : begins.spin ?? 0 } : held; });
@@ -602,7 +602,7 @@ function grounded(stance: Stance, blade: Blade, high: number, hop: number): Blad
 export const grownOf = (weapon: WeaponName) => (weapon === 'cloud_staff' ? 1 : WEAPONS[weapon].reach / (tipOf(weapon) + 0.3));
 /** How long the end of a swing is held once it is over, in milliseconds. */
 const lingers = (weapon: WeaponName, move: number) => { const cut = waysOf(weapon)?.[move]; return cut ? cut.holds * 1.5 + 80 : 0; };
-/** How far the Silver Storm Staff's back end is from the hand, in tiles. */
+/** How far the Silver Staff's back end is from the hand, in tiles. */
 const BACK_END = 0.95;
 /** What the trail of its back end goes by, for each swing. */
 const backs = new WeakMap<object, object>();
@@ -632,13 +632,13 @@ class Slash {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly at = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * BANDS.length * 3), 3);
   private readonly spot = new THREE.Vector3(); private readonly inner = new THREE.Vector3();
-  /** Of anything else, of dawnsilver, of the Silver Storm Staff, of the life in the Silver Wand, and while a Firefly makes the combo stronger. */
+  /** Of anything else, of dawnsilver, of the Silver Staff, of the life in the Silver Wand, and while a Firefly makes the combo stronger. */
   private readonly colors = [[0xffffff, 0xfdf3e4, COLORS.plums[3]], [0xffffff, DAWN.light, 0x8fb0de], [0xffffff, 0xbfe8ff, 0x5fb2f2], [0xffffff, LIFE.light, LIFE.body], [0xffffff, 0xdcff78, 0x9fd034]].map(own => {
     const paints = own.map(c => new THREE.Color(c)), all: number[] = [];
     for (let i = 0; i <= STEPS; i++) { const strong = smooth(clamp(i / STEPS * 1.5)); for (const [, color, alpha] of BANDS) { const { r, g, b } = paints[color]!; all.push(r, g, b, alpha * strong); } }
     return new THREE.Float32BufferAttribute(all, 4);
   });
-  /** back: it follows the back end of the Silver Storm Staff. */
+  /** back: it follows the back end of the Silver Staff. */
   constructor(private readonly back = false) {
     const shape = new THREE.BufferGeometry(), index: number[] = [], many = BANDS.length;
     for (let i = 0; i < STEPS; i++) for (let k = 0; k < many; k += 2) { const a = i * many + k; index.push(a, a + 1, a + many + 1, a, a + many + 1, a + many); }
@@ -647,7 +647,7 @@ class Slash {
     this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 2;
   }
   /** The same swing as wind (view/wind/): where the blade is at each moment, and between which of them it cuts. */
-  static wind(key: object, weapon: WeaponName, big: number, { x, z }: { x: number; z: number }, turn: number, move: number, ms: number, from: Stance, fromBlade: Blade, moves: ((ms: number) => Moved) | null, lent: 'stronger' | 'mends' | null, turns: number, element: Element | null, /** Of the back end of the Silver Storm Staff. */ back = false): WindBlade | null {
+  static wind(key: object, weapon: WeaponName, big: number, { x, z }: { x: number; z: number }, turn: number, move: number, ms: number, from: Stance, fromBlade: Blade, moves: ((ms: number) => Moved) | null, lent: 'stronger' | 'mends' | null, turns: number, element: Element | null, /** Of the back end of the Silver Staff. */ back = false): WindBlade | null {
     const cut = waysOf(weapon)![move]!, behind = back ? backTrailOf(move) : null, side = back ? -1 : 1;
     if (cut.thrust || back && !behind) return null;
     const trail = turns ? { from: spinning().from, for: spinning().for + SPIN.ends * 0.45 } : behind ?? (weapon === 'storm_staff' && moves ? trailOf(move) : null), { from: begins, for: goes } = trail ?? cut, grown = grownOf(weapon) * big, long = back ? BACK_END : tipOf(weapon), { wide: widens, strong } = trails.get(weapon) ?? TRAIL, hard = cut.oomph ?? 1, wide = Math.min(long * 0.92, (cut.arc ? 1 : 0.8) * Math.min(1.4, hard) * widens);
@@ -661,7 +661,7 @@ class Slash {
     const trail = turns ? { from: spinning().from, for: spinning().for + SPIN.ends * 0.45 } : weapon === 'storm_staff' && moves ? (this.back ? backTrailOf : trailOf)(move) : null, grown = grownOf(weapon) * big, long = this.back ? BACK_END : tipOf(weapon), side = this.back ? -1 : 1, cut = waysOf(weapon)![move]!, { from: begins, for: goes } = trail ?? cut, end = begins + goes, { wide: widens, tail: TAIL, fade: FADE, strong } = trails.get(weapon) ?? TRAIL;
     this.mesh.visible = !cut.thrust && (!this.back || !!trail) && ms > begins + 8 && ms < end + FADE;
     if (!this.mesh.visible) return;
-    this.mesh.geometry.setAttribute('color', this.colors[lent === 'stronger' ? 4 : lent === 'mends' ? 3 : weapon === 'storm_staff' ? 2 : weapon === 'cloud_staff' ? 3 : OWN[weapon] ? 1 : 0]!);
+    this.mesh.geometry.setAttribute('color', this.colors[lent === 'stronger' ? 4 : lent === 'mends' ? 3 : weapon === 'cloud_staff' ? 3 : OWN[weapon] ? 1 : 0]!);
     const over = clamp((ms - end) / FADE), last = Math.min(ms, end), tail = turns ? TAIL / TRAIL.tail * TWIRLS * spinning().for / turns : trail && move || cut.spin || cut.path || Math.abs(cut.blade[1].yaw - cut.blade[0].yaw) > 4.5 ? TAIL * 1.5 : TAIL, first = mix(Math.max(begins, last - tail), end - 1, 1 - (1 - over) ** 2), wide = Math.min(long * 0.92, (cut.arc ? 1 : 0.8) * Math.min(1.4, cut.oomph ?? 1) * widens) * (1 - 0.7 * over);
     this.mesh.material.opacity = (1 - over ** 3) * strong;
     for (let i = 0; i <= STEPS; i++) {
@@ -1015,7 +1015,6 @@ class CombatScene implements Scene {
       // Dust and grass go around with it. The last turn sends the air out all around. Nothing shakes, because it goes on for so long.
       case 'turn': bits.throw('dust', 4, h.x, h.z, 0, Math.PI, 2.6, DUST); bits.throw('petal', 3, h.x, h.z, 0, Math.PI, 3.4, FRESH); if (h.n >= h.of) { bits.throw('petal', 8, h.x, h.z, 0, Math.PI, 4.2, GLINTS); this.stir.ring(h.x, h.z, 3.2, 1.1, now); } break;
       case 'bolt': if (h.n) { this.star(h.x, 0.7, h.z, 0.5, now, true); if (h.by === this.game.you) this.fight.halt(35); } break;
-      case 'leap': this.star(h.x, 0.6, h.z, 0.36, now, true); break;
       // n: how far it was charged, from 0 to 10.
       case 'blast': { const much = h.n / 10; bits.throw('dust', Math.round(6 + 10 * much), h.x, h.z, 0, Math.PI, 2.4 + 1.6 * much, SOIL); this.star(h.x, 0.7, h.z, 0.6 + 0.5 * much, now); this.stir.ring(h.x, h.z, 1.6 + 2.2 * much, 0.7 + 0.9 * much, now); if (h.by === this.game.you) { this.kicks(h.dir + Math.PI, 0.1 + 0.2 * much, now); this.fight.halt(35 + 60 * much); } break; }
       case 'charged': break;

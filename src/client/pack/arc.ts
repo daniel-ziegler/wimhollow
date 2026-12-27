@@ -1,4 +1,4 @@
-// Lightning that jumps from one enemy to the next, and what it does to whoever it hits. Everything that makes it jump uses these numbers: pendants, patches, boots, the shield and the Silver Storm Staff.
+// Lightning that jumps from one enemy to the next, and what it does to whoever it hits. Everything that makes it jump uses these numbers: pendants, patches, boots, the shield and the Silver Staff.
 // Times are in milliseconds and distances in tiles. Effects.leap and Effects.zap in fx.ts draw it, sting.ts moves the enemy, and `middleOf` in view/features/cores.ts finds the middle of a body.
 import { tuned } from '../tune';
 
