@@ -142,9 +142,10 @@ Each feature has its own files, already connected. Change only your own feature'
 | Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts`, `hive-figure.ts`, `totter.ts`, `whirl-figure.ts`. How they and the bosses are drawn and light up is in `lit.ts` | |
 | The Bellstilt's poison cloud and petals | `bellstilt.ts`, `bellstilt-cloud.ts` | `bellstilt.ts`, `bellstilt-figure.ts` | |
 | Where wild enemies live | `dens.ts` | | |
+| Dangerous nights, and homes with walls and a light where nobody comes in, only in worlds with gear and areas (`/?test=night`) | `night.ts`, `../homes.ts` | | `night.ts`, for what Wim says |
 | Honey that slows people down | `honey.ts` | `honey.ts` | `honey.ts` |
 | Workbench | `crafting.ts` | `crafting.ts` | `crafting.ts` |
-| Building with the wand: walls, floors, doors | `building.ts` | `building.ts` | `building.ts` |
+| Building with the wand: walls, floors, doors. A stone wall in hand builds stone walls and gates in the same way | `building.ts` | `building.ts`, shapes of the stone ones and the lantern in `client/view/yard.ts` | `building.ts` |
 | Storage chests, dropped things | `storage.ts` | `storage.ts` | `storage.ts`, `chest-window.ts` for an open one |
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `view/fire.ts` for its flames, whose base `view/flames.ts` is shared with `pack/field.ts` | `toad.ts` |
@@ -172,6 +173,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Patches between two pieces of gear: what sets off what, only in the world `gear` | `between.ts`, `between-try.ts` to try them, `feel-try.ts` for `?test=feel` | `between.ts`, the light from one piece to the other and on the blade | `between.ts`, `between-try.ts` |
 | Chains of patches that set each other off, only in the world `gear` | `chains.ts` | `between.ts` | `between.ts`, the row of chips in `feel-try.ts` |
 | Ghosts of you that do whatever acts for free (echoes, the Slingshot), only in the world `gear`. Call `strike()` for anything new of that kind | `echoes.ts` | `echoes.ts` | |
+| Tags: what 2, 4 and 8 of Fire, Lightning or Life on the patchwork bring, only in the world `gear` | `tags.ts`, counted in `../patchwork.ts` | | `ui/tags.ts`, and `ui/gains.ts` for all that a patchwork gives |
 | Life Steal, critical hits and finishing blows from patches, only in the world `gear` | `keen.ts` | | |
 | Tank and healer, only in the world `gear`: grudges, taunt, shield, healing weapons | `grudges.ts`, `shield.ts`, `guard.ts`, `healing.ts`, `glow.ts` | `guard.ts`, `healing.ts` | |
 | What an item that left the game was made of, given back | `../gone-items.ts`, `given-back.ts` | | |

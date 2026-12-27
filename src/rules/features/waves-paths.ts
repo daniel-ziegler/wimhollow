@@ -31,6 +31,8 @@ export const STUFF: { readonly [K in ThingKind]?: { hits(thing: Thing): number; 
   // Enough to hold the first wave off a walled-in chest for about 45 seconds, so that people can get there. A door is as strong, or it would be the way in.
   wall: { hits: hits(20), after: 80, worth: 0.2 },
   door: { hits: hits(20), after: 80, worth: 0.2 },
+  stone_wall: { hits: hits(40), after: 80, worth: 0.1 },
+  stone_gate: { hits: hits(20), after: 80, worth: 0.2 },
   floor: { hits: hits(2), after: 80 },
 };
 /** Things this close to its middle belong to the base, and ways are found this far around it, in tiles. */

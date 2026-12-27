@@ -2,7 +2,8 @@
 // What it says is in tips.ts.
 import { isItemId, itemInfo, ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 import { mark } from './kinds';
-import { isPatch, mostOf } from '../../rules/patchwork';
+import { TAG_NAMES } from './tags';
+import { isPatch, mostOf, TAG_IDS, TAGS } from '../../rules/patchwork';
 import { sews, statTable, usesOf } from './stats';
 import { TIPS } from './tips';
 import { explains, onExplain, WORDS, withWords } from './words';
@@ -13,8 +14,8 @@ const coarse = () => matchMedia('(pointer: coarse)').matches;
 
 /** "Main hand · Left click", or "Charm · 1 pocket". */
 export function kindLine(item: ItemId): string {
-  const { wear } = itemInfo(item);
-  return wear ? `${WEAR[wear]}${coarse() ? '' : ` · ${BUTTONS[wear]}`}` : isPatch(item) && !sews() ? 'Patch' : TIPS[item].is ?? '';
+  const { wear } = itemInfo(item), tags = sews() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
+  return `${wear ? `${WEAR[wear]}${coarse() ? '' : ` · ${BUTTONS[wear]}`}` : isPatch(item) && !sews() ? 'Patch' : TIPS[item].is ?? ''}${tags}`;
 }
 /** A patch that someone finds before they have a needle. */
 const EARLY = { does: ['It gives your gear power once it is sewn onto magic cloth. Keep it until you have a needle.'] } as const;

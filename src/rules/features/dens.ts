@@ -16,6 +16,8 @@ import { mistAt } from './mist';
 import { LIVES, peakAt, PEAKS, placeOf } from './area-mix';
 import { ranksFor } from './tier-spread';
 import { far } from '../numbers';
+import { homesOf, isHome } from '../homes';
+import { NIGHT, nightNow } from './night';
 
 interface Spot { x: number; z: number }
 /** Distances are in tiles, times in milliseconds. */
@@ -57,7 +59,7 @@ const MOUNTAIN = {
 } as const;
 /** How far the areas around it reach from their middles. */
 const PEAK = { wide: 26, deep: 20 } as const;
-const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'cooking_fire', 'chopping_table'];
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'cooking_fire', 'chopping_table', 'stone_wall', 'stone_gate', 'lantern'];
 /** Those of them that also stand there by themselves, and could keep the first imps away for good. */
 const WILD: readonly ThingKind[] = ['gem_plant', 'shrine'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
@@ -73,6 +75,8 @@ export interface Den extends Spot {
   readonly kind: ImpKind; readonly inHollow: boolean; readonly onMountain?: true;
   /** How many live there now, or will when people come. */
   left: number;
+  /** The extra ones of a dangerous night: how many of them are left, and which night they came for. */
+  more?: number; night?: number;
   /** When it is full again. */
   due: number;
   /** The area it is in, on land that has some. */
@@ -276,7 +280,7 @@ export class Dens {
   }
 
   /** One of its enemies was beaten. */
-  beaten(den: Den) { den.left = Math.max(0, den.left - 1); den.due = this.adventure.now + DENS.back; }
+  beaten(den: Den, extra = false) { if (extra) { den.more = Math.max(0, (den.more ?? 0) - 1); return; } den.left = Math.max(0, den.left - 1); den.due = this.adventure.now + DENS.back; }
 
   step() {
     if (this.adventure.land.map.empty) return;
@@ -284,15 +288,38 @@ export class Dens {
     const { players, now } = this.adventure, people = [...players.values()], living = new Map<unknown, Imp[]>();
     for (const imp of this.imps.all.values()) if (imp.troupe.band && imp.state !== 'dead') { const list = living.get(imp.troupe.band); if (list) list.push(imp); else living.set(imp.troupe.band, [imp]); }
     const calm = isIntro(this.adventure), waits = calm && !hasReached(this.adventure, 'imps'), glade = calm ? this.adventure.land.map.mantis : undefined;
+    const night = nightNow(this.adventure), homes = homesOf(this.adventure), out = night === null ? [] : people.filter(p => !isHome(homes, p));
     for (const den of this.all) {
       if (den === this.first ? waits : calm && (this.fromStart(den) < WIDE.calm || (glade && far(den, glade) < glade.radius + WIDE.around))) continue;
       const here = living.get(den) ?? [], near = Math.min(Infinity, ...people.map(p => Math.min(far(p, den), ...here.map(imp => far(p, imp)))));
-      if (here.length) { if (near > DENS.sleeps) for (const imp of here) this.imps.all.delete(imp.id); continue; }
+      if (here.length && near > DENS.sleeps) { for (const imp of here) this.imps.all.delete(imp.id); continue; }
+      const extra = here.filter(imp => imp.night);
+      if (night === null) this.leave(extra, people); else if (!extra.length && !(calm && den === this.first)) this.fill(den, night, out);
+      if (here.length > extra.length) continue;
       if (near > DENS.wakes || near < DENS.people) continue;
       if (now >= den.due) den.left = this.size(den); else if (!den.left) continue;
       if (!this.settle(den)) den.due = now + 10_000;
     }
   }
+
+  /** Brings as many again for the night, once for each home, while someone who isn't safe is near. */
+  private fill(den: Den, night: number, out: readonly Spot[]) {
+    const near = Math.min(Infinity, ...out.map(p => far(p, den)));
+    if (near > DENS.wakes || near < DENS.people) return;
+    if (den.night !== night) { den.night = night; den.more = this.size(den); }
+    if (!den.more) return;
+    const { adventure } = this, ranks = ranksFor(adventure, den, this.fromStart(den), den.more), made = this.made();
+    let grown = 0;
+    for (let i = 0; i < 8 * den.more && grown < den.more; i++) {
+      const way = adventure.random() * Math.PI * 2, r = NIGHT.from + adventure.random() * (NIGHT.to - NIGHT.from), at = { x: den.x + Math.sin(way) * r, z: den.z + Math.cos(way) * r };
+      if (!(den.onMountain ? this.isGoodUp(at) : this.isGood(at, den.inHollow)) || !this.isLonely(at, false, made) || out.some(p => far(p, at) < DENS.people)) continue;
+      const imp = this.imps.spawn(at.x, at.z, null, den.kind, ranks[grown]);
+      if (imp) { imp.troupe.band = den; imp.night = true; grown++; }
+    }
+    den.more = grown;
+  }
+  /** After the night they go, but not while anyone looks. */
+  private leave(extra: readonly Imp[], people: readonly Spot[]) { for (const imp of extra) if (imp.target === null && people.every(p => far(p, imp) > NIGHT.leave)) this.imps.all.delete(imp.id); }
 
   private settle(den: Den): boolean {
     const { adventure } = this, { random } = { random: () => adventure.random() };
