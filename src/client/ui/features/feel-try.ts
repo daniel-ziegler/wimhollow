@@ -7,9 +7,11 @@ import { kept } from '../pane';
 import { ELEMENTS } from '../../../rules/features/build';
 import type { BetweenNews } from '../../../rules/features/between';
 import { WEAPONS } from '../../../rules/features/combat';
-import { boardOfFeel, feelOf, HEARD, JOINT_IDS, JOINTS, PATCHES, type Feel, type FeelFoes, type JointId } from '../../../rules/features/feel-try';
+import { boardOfFeel, feelOf, HEARD, JOINT_IDS, JOINTS, PATCHES, SUNS, type Feel, type FeelFoes, type JointId } from '../../../rules/features/feel-try';
 import { CHOICES } from '../../../rules/features/offhands-try';
-import { itemInfo, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
+import { itemInfo, ITEMS, takesBoth, WEAR_SLOTS, type ItemId } from '../../../rules/items';
+import { work } from '../../../rules/patchwork';
+import { percent } from '../stats';
 import { whole } from '../../../rules/numbers';
 import { attachedOn } from '../board-text';
 import { picture } from '../pictures';
@@ -38,10 +40,10 @@ const READY: readonly { name: string; feel: Feel }[] = [
 const RESTS = { buckle: 3000, other: 4000 };
 
 /** "moonsliver,silver_knives,-,leather_boots,finish.buckle" and back. */
-const textOf = (f: Feel) => [f.weapon, f.offhand ?? '-', f.pendant ?? '-', f.boots, ...JOINT_IDS.flatMap(j => (f.joints[j] ? [`${j}.${f.joints[j]}`] : []))].join(',');
+const textOf = (f: Feel) => [f.weapon, f.offhand ?? '-', f.pendant ?? '-', f.boots, ...JOINT_IDS.flatMap(j => (f.joints[j] ? [`${j}.${f.joints[j]}`] : [])), ...(f.suns ?? [])].join(',');
 function readFeel(text: string | null): Feel | null {
   const [weapon, offhand, pendant, boots, ...joints] = (text ?? '').split(','), item = (s?: string) => (s === '-' ? null : s);
-  const feel = feelOf({ weapon, offhand: item(offhand), pendant: item(pendant), boots, joints: Object.fromEntries(joints.map(j => j.split('.'))) });
+  const feel = feelOf({ weapon, offhand: item(offhand), pendant: item(pendant), boots, joints: Object.fromEntries(joints.filter(j => j.includes('.')).map(j => j.split('.'))), suns: joints.filter(j => !j.includes('.')) });
   return feel && boardOfFeel(feel) ? feel : null;
 }
 /** Links from before the sliders of each item say "lightning.size.0.6". */
@@ -75,17 +77,20 @@ export function feelPage(app: App) {
   const wear = (next: Feel, keep: JointId | null = null) => {
     // Somebody who picks an off-hand wants it more than the weapon for both hands.
     wish = takesBoth(next.weapon) && next.offhand && next.offhand !== wish.offhand ? { ...next, weapon: 'thorn_sword' } : next;
-    let to: Feel = takesBoth(wish.weapon) ? { ...wish, offhand: null } : wish;
+    let to: Feel = { ...wish, suns: [], ...(takesBoth(wish.weapon) && { offhand: null }) };
     const lost: JointId[] = [], drop = (j: JointId) => { const { [j]: _, ...joints } = to.joints; to = { ...to, joints }; lost.push(j); };
     // Those that can do nothing there go first, and then, where all of them together find no room, one after another.
     for (const j of JOINT_IDS) if (to.joints[j] && !boardOfFeel({ ...to, joints: { [j]: to.joints[j] } })) drop(j);
     for (const j of [...JOINT_IDS.filter(id => id !== keep).reverse(), ...(keep ? [keep] : [])]) if (to.joints[j] && !boardOfFeel(to)) drop(j);
     if (!boardOfFeel(to)) return;
+    for (const sun of wish.suns ?? []) { const more = { ...to, suns: SUNS.filter(s => s === sun || to.suns?.includes(s)) }; if (boardOfFeel(more)) to = more; }
+    const dark = (feel.suns ?? []).concat(next.suns ?? []).find(s => wish.suns?.includes(s) && !to.suns?.includes(s));
     const had = lost.filter(j => feel.joints[j]);
     feel = to;
     if (about && readFeel(about.feel)?.weapon !== feel.weapon) about = null;
     app.ask('testing', { feel });
     if (had.length) app.say(`Not with this: ${had.map(j => BETWEEN[j].toLowerCase()).join(', ')}`);
+    else if (dark) app.say(`No room for the ${ITEMS[dark].name} with this.`);
     mark(); lay();
   };
   let ally: AllyKind | null = query.has('ally') ? query.get('ally') === 'fights' ? 'fights' : query.get('ally') === 'none' ? null : 'hurt' : about?.ally ?? null;
@@ -145,6 +150,13 @@ export function feelPage(app: App) {
     does.textContent = [...new Set(said.map(a => `${a.text}.`))].join(' '); does.hidden = !said.length;
   });
   box.append(patches.part, does);
+  const suns = row('Efficacy', ...SUNS.map(sun => { const b = button(picture(sun, false, true), () => wear({ ...wish, suns: SUNS.filter(s => (s === sun) !== !!feel.suns?.includes(s)) })); b.title = ITEMS[sun].name; b.setAttribute('aria-label', b.title); b.className = 'pick'; return pressed(b, () => !!feel.suns?.includes(sun)); }));
+  const shines = document.createElement('p'); shines.className = 'does';
+  marks.push(() => {
+    const board = boardOfFeel(feel)!, { cores, much } = work(board), on = WEAR_SLOTS.flatMap(slot => { const core = cores[slot]; return core && core.efficacy !== 1 ? [`${ITEMS[core.item].name} +${percent(core.efficacy - 1)}`] : []; });
+    shines.textContent = [...on, ...[...much].map(([id, n]) => `${ITEMS[board.pieces[id]!.item].name} +${percent(n - 1)}`)].join(', '); shines.hidden = !shines.textContent;
+  });
+  box.append(suns.part, shines);
   const open = button('Open the patchwork', () => app.ask('testing', { sees: true }));
 
   picks('weapon', 'Main hand', CHOICES.weapon);

@@ -75,7 +75,7 @@ export const tiers: Feature = {
           if (on - body > to || on + body < FEATHERS.from || Math.abs(dx * Math.cos(dir) - dz * Math.sin(dir)) > wide + body) continue;
         }
         hit.add(who);
-        if (dir === null) stun(adventure, who, TOLL.stuns);
+        if (dir === null) stun(adventure, who, TOLL.stuns * (buildOf(adventure, by).slots.weapon?.efficacy ?? 1));
         zap(adventure, by, who, dir ?? Math.atan2(dx, dz), { damage, stagger: 6, push: 0, still: true });
       }
       wave.at = to;

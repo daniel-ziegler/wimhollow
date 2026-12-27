@@ -18,6 +18,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'efficacy', name: 'Efficacy patches', line: 'Turn the Sun Button and the Sunflower on and off under Efficacy, and watch the damage numbers. Or open the patchwork and move them.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,answer.firefly,sun_button,sunflower', fight: 'still' },
   { id: 'storm', name: 'Storm Staff overhead spin', line: 'Hold left click: a slice, a slash forward, an overhead spin that hits twice, and that runs into the big last hit.', feel: 'storm_staff,-,-,leather_boots', fight: 'imps' },
   { id: 'bloom', name: 'Bloom Staff beam', line: 'Point at a friend and press once to heal. Press again to stop.', feel: 'bloom_staff,-,-,leather_boots', fight: 'still', ally: 'hurt' },
   { id: 'greatsword', name: 'Silver Greatsword smash', line: 'Keep attacking for the whole combo. The smash is now the last hit.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },

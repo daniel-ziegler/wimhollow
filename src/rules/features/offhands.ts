@@ -115,9 +115,10 @@ const fling: Ability = {
   },
 };
 STRUCK.push((adventure, { player, who, damage }) => {
-  if (buildOf(adventure, player).slots.offhand?.item !== 'silver_knives') return;
+  const { offhand } = buildOf(adventure, player).slots;
+  if (offhand?.item !== 'silver_knives') return;
   const stuck = stateOf(adventure).out.filter(o => o.by === player && o.who === who).length;
-  if (stuck && alive(adventure, who)) harm(adventure, player, who, tenth(damage * KNIVES.each * stuck));
+  if (stuck && alive(adventure, who)) harm(adventure, player, who, tenth(damage * KNIVES.each * offhand.efficacy * stuck));
 });
 
 Object.assign(ABILITIES, { silver_knives: fling });

@@ -14,7 +14,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 | Something on top of a weapon's blow, such as an element or grudge | Add a function to `STRUCK` in `features/combat.ts`. It is called after each blow that landed, only here. `SWUNG` is called once for each swing after that, also for one that hit nobody |
 | What fire, lightning or life does | `features/elements.ts`: the numbers are at the top, `BLOWS` has what each adds to a blow, and `cast` what the pendants throw. `harm`, `stun`, `heal` and `enemiesNear` in `combat.ts` do the rest |
 | How an element looks | Only `client/pack/look.ts`. Its settings are final and shared with the effects playground, so ask before you change them. `client/pack/fx.ts` has the effects, `pack/sting.ts` how enemies react, and `view/features/elements.ts` draws what the server tells |
-| How a charm or the board changes anything | Never look at the board. Ask `buildOf(adventure, player)` in `features/build.ts`: for each slot its `element`, `stronger`, `quicker`, `bigger`, `grudge`, `twice` and `mends`, and `health`, `guards` and `buckled` for the person. |
+| How a charm or the board changes anything | Never look at the board. Ask `buildOf(adventure, player)` in `features/build.ts`: for each slot its `element`, `efficacy`, `stronger` (Efficacy is already in it), `quicker`, `bigger`, `grudge`, `twice` and `mends`, and `health`, `guards` and `buckled` for the person. |
 | Something on top of a heal by a weapon | Add a function to `HEALED` in `features/healing.ts`. `heal` in `combat.ts` only gives health: no grudge, no glow |
 | What a piece lends through the Buckle | `LENT` in `features/buckle.ts`. A new weapon or off-hand needs a line there. When a slot has ended its own move, call `borrow(adventure, player, slot, at, dir)`: weapons, shield and dashes do it already |
 | Taking an item out of the game | Remove it everywhere, and give its id, name and what it was made of a line in `rules/gone-items.ts`. `features/given-back.ts` then gives everyone the materials once, from bags, chests and piles. The save keeps the item, so a revert brings it back. Never use the id again |
@@ -90,10 +90,14 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | `pull` | Quick Feather, Twin Cherry | The front gains, the piece behind pays (`PRICE`): a main hand 25% of its damage, anything else waits 1.5 times as long. One piece pays for one patch at most |
 | `moment` | Queen Bee, Firefly, Balm Leaf | When the piece behind is used, the one in front gets something once. `features/between.ts` runs it, with its numbers in `MOMENT` |
 | `push` | Bramble Thorn | The front gains, and what lies on its left is hurt: gear pays, a patch stops |
-| `area` | Beehive, Hot Coal | Something for everything within `REACH` steps. The Coal stops patches that touch it |
+| `area` | Beehive, Hot Coal, Sunflower | Something for everything within `REACH` steps. The Coal stops patches that touch it. The Sunflower only reaches the patches that touch it |
 | `spread` | Hearts | Health, a quarter less for each other heart within reach |
 
 - **Nothing may run away.** A moment never sets off another moment, each patch rests for `MOMENT.every`, bonuses of one kind add up, and `SOFT` halves what goes over +100% and stops at twice as fast. `tests/between.test.ts` tries boards that point in circles. Keep it so for every new patch.
+- **Efficacy multiplies whatever something does** and never what it costs. All bonuses to one thing add up, `SOFT` halves what goes over +100%, and then it multiplies once.
+  - On gear it is `efficacy` in `buildOf`: damage and healing, Burn and what else an element adds, and how long Stun, Taunt and a glow last. Not range, Speed or cooldowns. `stronger` already includes it, so use `efficacy` by itself only for an effect that `stronger` doesn't touch, and never both.
+  - On a patch it is `much` in `work()`: all it gives, also Speed, range, Grudge, health and what it does on trigger. A new kind of patch must multiply by `muchOf(id)`.
+  - Nothing that only happens or doesn't gets more of it: the Buckle, Twine, Forked Twig, Root Knot and Twin Cherry. Patches that give Efficacy to patches, the Sunflower and the Beehive, never get any, so nothing runs in circles (`scales`).
 - People may lay as many of one patch as they have, except for the Buckle (`mostOf`).
 - Twine, the Forked Twig and the Raindrop pass on or copy these patches too, the Raindrop with their cost.
 - Every cost shows on the board without a tooltip: a red arrow at whatever pays, and a red X on a patch that is stopped.
@@ -124,6 +128,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | On trigger | What a triggered patch does: "On trigger: +60% damage with the next Thistle Sword Combo". Never say what triggers it, because its green arrow shows that. The word itself is explained in `client/ui/words.ts` |
 | on hit | Each time a main hand hits an enemy, or heals |
 | damage, healing | Each with a number or a percentage: "+20% damage and healing" |
+| Efficacy | Everything good that a piece or patch does is stronger, also healing and how long Stun lasts: "+15% Efficacy". Never for damage alone |
 | Speed | Swings are faster and cooldowns shorter: "+20% Speed" |
 | range | How far and how wide: "+30% range" |
 | Grudge | A number that each enemy keeps for each person. It attacks whoever has the most: "+40% Grudge". Never "enemies go for you more" |

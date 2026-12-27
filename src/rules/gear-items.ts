@@ -45,6 +45,8 @@ export const GEAR_ITEMS = {
   balm_leaf: { name: 'Balm Leaf', group: 'weapons' },
   acorn_rattle: { name: 'Acorn Rattle', group: 'weapons' },
   bluebell: { name: 'Bluebell', group: 'weapons' },
+  sun_button: { name: 'Sun Button', group: 'weapons' },
+  sunflower: { name: 'Sunflower', group: 'weapons' },
   beehive: { name: 'Beehive', group: 'weapons' },
   hot_coal: { name: 'Hot Coal', group: 'weapons' },
   cloth_heart: { name: 'Cloth Heart', group: 'weapons' },

@@ -88,10 +88,10 @@ function lend(adventure: Adventure, player: Player, piece: SlotBuild, to: WearSl
   for (const who of found) {
     const way = Math.atan2(who.x - at.x, who.z - at.z);
     // Before the blow, which could throw it out of reach.
-    if (hit.daze) stun(adventure, who, hit.daze);
+    if (hit.daze) stun(adventure, who, hit.daze * piece.efficacy);
     zap(adventure, player, who, way, { damage, stagger: hit.stagger, push: hit.push });
   }
-  if (element && found.length) add(adventure, player, element, found, damage);
+  if (element && found.length) add(adventure, player, element, found, damage, piece.efficacy);
 }
 
 /** The piece in this slot has just ended its own move. at: where, which is the person themselves unless it is a light. */
