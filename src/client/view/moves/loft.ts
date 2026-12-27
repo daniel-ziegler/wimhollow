@@ -16,8 +16,8 @@ const STEPS = 60;
 /** How far on it swings before it comes back, and how high it goes over, in radians. */
 const LOOP = { wide: 0.9, high: 0.5 };
 
-/** from and to: where it begins and arrives. before: where it was one millisecond before that, and after: where it is one millisecond after it arrived. long: how long it takes, in milliseconds. */
-export function loft(from: Points, before: Points, to: Points, after: Points, long: number): (ms: number) => Points {
+/** from and to: where it begins and arrives. before: where it was one millisecond before that, and after: where it is one millisecond after it arrived. long: how long it takes, in milliseconds. hangs: it is drawn back there and slows down all the way, until its weight hangs still. */
+export function loft(from: Points, before: Points, to: Points, after: Points, long: number, hangs = false): (ms: number) => Points {
   const a = pointing(from), b = pointing(to), goes = add(a, pointing(before), -1), lands = add(pointing(after), b, -1), v0 = Math.hypot(...goes), v1 = Math.hypot(...lands);
   const chord = Math.max(0.5, Math.hypot(...add(b, a, -1))), out = v0 > 1e-5 ? unit(goes) : unit(add(b, a, -1)), in_ = unit(lands);
   // To come back the way it came, it goes around in a loop, up and over, and never back on its own way.
@@ -37,8 +37,11 @@ export function loft(from: Points, before: Points, to: Points, after: Points, lo
   const taken = () => v0 * slows * (1 - Math.exp(-long / slows)) + v1 * quick * (1 - Math.exp(-long / quick));
   for (let i = 0; i < 30 && taken() > all * 0.75; i++) { slows *= 0.85; quick *= 0.85; }
   const rest = all - taken(), carried = (t: number) => t * t * (6 - 8 * t + 3 * t * t), gone = (ms: number) => v0 * slows * (1 - Math.exp(-ms / slows)) + v1 * quick * (Math.exp((ms - long) / quick) - Math.exp(-long / quick)) + rest * carried(ms / long);
+  // Slower and slower to nothing, so that it makes no difference where on the way it is taken up again. Only what is much too fast for that is lost right away.
+  const soon = 50, bends = Math.min(2.2, v0 * long / all), left = bends < 2.2 ? all : Math.max(all * 0.5, (all - v0 * soon) / (1 - 2.2 * soon / long));
+  const sinks = (ms: number) => left * (1 - (1 - ms / long) ** bends) + (all - left) * (1 - Math.exp(-ms / soon)) / (1 - Math.exp(-long / soon)), went = hangs && bends >= 1 ? sinks : gone;
   return moment => {
-    const far = gone(Math.max(0, Math.min(long, moment))); let k = 1; while (k < STEPS && way[k]! < far) k++;
+    const far = went(Math.max(0, Math.min(long, moment))); let k = 1; while (k < STEPS && way[k]! < far) k++;
     const t = Math.max(0, Math.min(1, (far - way[k - 1]!) / (way[k]! - way[k - 1]! || 1))), mid = (list: Spot[]): Spot => unit(add(list[k - 1]!, add(list[k]!, list[k - 1]!, -1), t));
     const p = mid(spots), edge = mid(edges), q = (k - 1 + t) / STEPS, more = turns * q * q * (3 - 2 * q), held = add([edge[0] * Math.cos(more), edge[1] * Math.cos(more), edge[2] * Math.cos(more)], cross(p, edge), Math.sin(more));
     const yaw = Math.atan2(p[0], p[2]), elev = Math.asin(Math.max(-1, Math.min(1, p[1]))), [side, above] = sides({ yaw, elev, roll: 0 });

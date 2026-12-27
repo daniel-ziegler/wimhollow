@@ -40,9 +40,11 @@ export const BALM = { heals: 8, wait: 4000, reach: 2 } as const;
 export interface Healed { player: Player; friend: Player; /** How much they really got. */ much: number; /** From 0. */ pulse: number }
 export const HEALED: ((adventure: Adventure, healed: Healed) => void)[] = [];
 
+/** Called for all health that someone gives, themselves included. */
+export const GIVEN: ((adventure: Adventure, player: Player, much: number) => void)[] = [];
 /** Called when someone's staff ends with its last pulse. */
 export const CAST: ((adventure: Adventure, player: Player, dir: number) => void)[] = [];
-type HealFrom = 'staff' | 'sickle' | 'balm' | 'lent' | 'steal' | 'ethereal' | 'pendant' | 'food';
+type HealFrom = 'staff' | 'sickle' | 'balm' | 'lent' | 'steal' | 'ethereal' | 'pendant' | 'food' | 'garden';
 /** What the browser hears. */
 export type HealingNews =
   /** Someone's staff begins, at a person or at an enemy. ms: how long it takes. */
@@ -72,6 +74,7 @@ export function heal(adventure: Adventure, healer: Player, to: Player, much: num
   const got = giveHealth(adventure, to, tidy(much));
   if (!got) return 0;
   tell(adventure, { heal: healer.id, to: to.id, much: tidy(got), from });
+  for (const heard of GIVEN) heard(adventure, healer, got);
   const grudges = grudgesOf(adventure), minds = (foe: number, target: number | null) => [healer.id, to.id].some(id => target === id || grudges.has(foe, id));
   const size = got * GRUDGE.heal * (piece?.grudge ?? 1);
   for (const imp of impsIn(adventure).values()) if (imp.state !== 'dead' && imp.state !== 'sprout' && !imp.returning && minds(imp.id, imp.target)) { grudges.add(healer, imp.id, size); imp.hitBy.add(adventure.key(healer)); }

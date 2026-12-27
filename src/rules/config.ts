@@ -40,3 +40,5 @@ export const MAX_STEPS_PER_MESSAGE = 6;
 export const HEARTBEAT_MS = 20_000;
 /** The server says something at least this often, so the browser can notice a dead connection. */
 export const BEAT_MS = 5_000;
+/** How long whatever people gather takes to be back in the same spot, by day and at night. Becca chose it. A few things take longer: dawnsilver, trees and wild crops. */
+export const GROWS_BACK_MS = 8 * 60_000;

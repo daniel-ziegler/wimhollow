@@ -61,13 +61,22 @@ function spend(adventure: Adventure, player: Player, slot: WearSlot) {
   if (lit && slot !== 'weapon') lit.until = Math.min(lit.until, adventure.now + MOMENT.lasts);
   mendWith(adventure, player, slot);
 }
+const keyOf = (moment: Moment) => `${moment.item}:${moment.back}:${moment.front}:${moment.from}`;
+/** Another patch sets it off, with this much Efficacy more. Returns whether it was ready. */
+export function setOffBy(adventure: Adventure, player: Player, moment: Moment, boost: number): boolean {
+  const { again } = of(player), key = keyOf(moment);
+  if (adventure.now < (again.get(key) ?? 0)) return false;
+  again.set(key, adventure.now + MOMENT.every);
+  setOff(adventure, player, { ...moment, much: moment.much + boost });
+  return true;
+}
 USED.push((adventure, player, slot) => {
   if (isDown(adventure, player)) return;
   const mine = of(player), { moments } = buildOf(adventure, player);
   mine.saved.delete(slot);
   spend(adventure, player, slot);
   for (const moment of moments) {
-    const key = `${moment.item}:${moment.back}:${moment.front}:${moment.from}`;
+    const key = keyOf(moment);
     if (moment.back !== slot || adventure.now < (mine.again.get(key) ?? 0)) continue;
     mine.again.set(key, adventure.now + MOMENT.every);
     setOff(adventure, player, moment);

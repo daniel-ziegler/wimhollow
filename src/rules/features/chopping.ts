@@ -68,7 +68,7 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
 /** Whether a tree can come back: 'wait' while someone stands there, and 'never' once people have built there. */
 function roomFor(adventure: Adventure, tree: Tree): 'yes' | 'wait' | 'never' {
   const x = Math.floor(tree.x), z = Math.floor(tree.z), reach = tree.wide + CLEAR, tiles = Math.ceil(reach);
-  for (let dz = -tiles; dz <= tiles; dz++) for (let dx = -tiles; dx <= tiles; dx++) for (const t of adventure.land.thingsOn(x + dx, z + dz)) if ((solidRadius(t) > 0 || t.kind === 'door' || t.kind === 'gem_plant' || t.kind === 'floor') && far(t, tree) < reach) return 'never';
+  for (let dz = -tiles; dz <= tiles; dz++) for (let dx = -tiles; dx <= tiles; dx++) for (const t of adventure.land.thingsOn(x + dx, z + dz)) if ((solidRadius(t) > 0 || t.kind === 'door' || t.kind === 'stone_gate' || t.kind === 'gem_plant' || t.kind === 'floor') && far(t, tree) < reach) return 'never';
   for (const p of adventure.players.values()) if (far(p, tree) < reach) return 'wait';
   return 'yes';
 }

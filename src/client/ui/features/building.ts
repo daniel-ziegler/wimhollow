@@ -1,17 +1,19 @@
-// The builder's wand: take it in hand with B or its slot, choose a wall, floor or door, and press the ground. There is no text.
+// The builder's wand: take it in hand with B or its slot, choose a wall, floor or door, and press the ground. A stone wall in hand does the same with stone walls and gates. There is no text.
 // A mouse draws a row of walls or floors while you hold it, and its right button takes one back. R goes on to the next piece, and Q leaves, as B and Escape do. On a touch screen each tap is one piece, and holding still walks.
-import { COST, inReach, PIECES, placeFor, planFor } from '../../../rules/features/building-plan';
+import { costOf, inReach, isStone, PIECES, placeFor, planFor, STONE_PIECES } from '../../../rules/features/building-plan';
 import { holds } from '../../../rules/items';
 import { edgeAt, pieceAt, placeOf } from '../../../rules/spots';
 import { nearestOn, thingInfo, type Thing } from '../../../rules/things';
 import { wand, type Aim, type WandTool } from '../../building';
 import './building.css';
-import { PICTURES, TWIGS } from './building-pictures';
+import { PICTURES, STONES, TWIGS } from './building-pictures';
 import type { StartScreen } from './screen';
 
 interface Spot { x: number; z: number }
-const TOOLS: readonly WandTool[] = [...PIECES, 'take'];
-const NAMES: Record<WandTool, string> = { wall: 'Wall', floor: 'Floor', door: 'Door', take: 'Take back' };
+const TOOLS: Record<typeof wand.kit, readonly WandTool[]> = { wand: [...PIECES, 'take'], stone: [...STONE_PIECES, 'take'] };
+/** Those that a mouse draws a row of. */
+const isRow = (tool: WandTool) => tool === 'wall' || tool === 'stone_wall' || tool === 'floor';
+const NAMES: Record<WandTool, string> = { wall: 'Wall', floor: 'Floor', door: 'Door', stone_wall: 'Stone wall', stone_gate: 'Gate', take: 'Take back' };
 /** The view looks down at 40 degrees, so a point this high hides the ground this many tiles behind it. */
 const LEAN = 1 / Math.tan((40 * Math.PI) / 180), WALL_TOP = 1.3;
 const CORNER = 0.42; // how near the mouse must come to a corner for a wall to go there
@@ -27,12 +29,12 @@ export const building: StartScreen = app => {
   };
   const bar = document.createElement('div'), row = document.createElement('div');
   bar.id = 'build'; row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', 'What to build');
-  const buttons = TOOLS.map(tool => { const b = button(NAMES[tool], PICTURES[tool], () => choose(tool)); row.append(b); return b; });
+  const buttons = (Object.keys(NAMES) as WandTool[]).map(tool => { const b = button(NAMES[tool], PICTURES[tool], () => choose(tool)); row.append(b); return { tool, b }; });
   const stop = button('Stop building', '×', () => wand.stop());
   stop.className = 'stop'; row.append(stop);
-  bar.innerHTML = TWIGS; bar.append(row);
+  bar.innerHTML = TWIGS + STONES; bar.append(row);
   hud.append(bar);
-  const next = () => TOOLS[(TOOLS.indexOf(wand.tool) + 1) % TOOLS.length]!;
+  const next = () => { const tools = TOOLS[wand.kit]; return tools[(tools.indexOf(wand.tool) + 1) % tools.length]!; };
 
   /** Where the mouse is on the screen. */
   let mouse: { x: number; y: number } | null = null;
@@ -44,10 +46,15 @@ export const building: StartScreen = app => {
   const show = () => {
     bar.hidden = !wand.out;
     document.body.classList.toggle('building', wand.out);
-    buttons.forEach((b, i) => { b.setAttribute('aria-pressed', String(TOOLS[i] === wand.tool)); b.classList.toggle('next', TOOLS[i] === next()); });
-    const { branch = 0 } = app.game.bag;
-    buttons.forEach((b, i) => { const tool = TOOLS[i]!; b.classList.toggle('poor', tool !== 'take' && !holds(app.game.bag, COST)); });
+    bar.dataset.kit = wand.kit;
+    const { branch = 0, stone_wall = 0 } = app.game.bag;
+    for (const { tool, b } of buttons) {
+      b.hidden = !TOOLS[wand.kit].includes(tool);
+      b.setAttribute('aria-pressed', String(tool === wand.tool)); b.classList.toggle('next', tool === next());
+      b.classList.toggle('poor', tool !== 'take' && !holds(app.game.bag, costOf(tool)));
+    }
     bar.querySelectorAll('#twigs g').forEach((twig, i) => twig.classList.toggle('none', i >= branch));
+    bar.querySelectorAll('#stones g').forEach((stone, i) => stone.classList.toggle('none', i >= stone_wall));
   };
   /** At a fence puzzle the hand draws the fence, so the wand stays away. */
   const busy = () => document.body.classList.contains('at-garden');
@@ -78,11 +85,11 @@ export const building: StartScreen = app => {
   };
   const aimAt = (at: Spot, tool = wand.tool): Aim | null => {
     const { land, position, bag } = app.game;
-    if (tool === 'take') { const thing = pieceUnder(at); return thing && inReach(position, thing) ? { take: thing } : null; }
-    const under = tool === 'door' ? pieceUnder(at) : undefined, { x, z } = under && under.kind !== 'floor' ? under : at, place = placeFor(tool, x, z);
+    if (tool === 'take') { const thing = pieceUnder(at); return thing && inReach(position, thing) && (wand.kit === 'wand' || isStone(thing.kind)) ? { take: thing } : null; }
+    const under = tool === 'door' || tool === 'stone_gate' ? pieceUnder(at) : undefined, { x, z } = under && under.kind !== 'floor' ? under : at, place = placeFor(tool, x, z);
     if (!inReach(position, place)) return null;
     const plan = planFor(land, people(), tool, x, z), done = pieceAt(land, tool === 'floor' ? 'floor' : 'edge', place)?.kind === tool;
-    return { build: tool, plan: plan ?? place, allowed: plan !== null && (plan.instead !== undefined || holds(bag, COST)), done };
+    return { build: tool, plan: plan ?? place, allowed: plan !== null && (plan.instead !== undefined || holds(bag, costOf(tool))), done };
   };
   /** Does it. Returns whether it could. */
   const act = (aim: Aim): boolean => {
@@ -98,7 +105,7 @@ export const building: StartScreen = app => {
   const stepTo = ({ x, z }: Spot, to: Spot): Spot => (Math.abs(to.x - x) > Math.abs(to.z - z) ? { x: x + Math.sign(to.x - x), z } : { x, z: z + Math.sign(to.z - z) });
   /** Goes on with the row as the mouse moves. Floors follow its tiles. Walls follow the corners it comes near, so a shaky hand still draws a straight wall. */
   const drawTo = (now: Spot) => {
-    if (!drag || (wand.tool !== 'wall' && wand.tool !== 'floor')) return;
+    if (!drag || !isRow(wand.tool)) return;
     const { from } = drag, steps = Math.min(200, Math.ceil(Math.hypot(now.x - from.x, now.z - from.z) / 0.2));
     drag.from = now;
     for (let i = 1; i <= steps; i++) {
@@ -157,7 +164,8 @@ export const building: StartScreen = app => {
       return true;
     },
     frame() {
-      const out = app.held === 'builders_wand' && !busy();
+      const kit = app.held === 'stone_wall' ? 'stone' : 'wand', out = (kit === 'stone' || app.held === 'builders_wand') && !busy();
+      if (out && kit !== wand.kit) { wand.kit = kit; choose(TOOLS[kit][0]!); }
       if (out !== wand.out) hold(out);
       wand.aim = wand.out && mouse ? aimAt(app.ground(mouse.x, mouse.y)) : null;
     },

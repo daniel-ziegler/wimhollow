@@ -16,16 +16,15 @@
     #hud#hud .patchwork .told { gap: .35rem; }
     #hud#hud .patchwork .now { font-size: .9rem; line-height: 1.2; }
     #hud#hud .patchwork .does button { min-height: 2.1rem; }
-    /* The cards: the words use the whole width, below the picture too. What the arrows mean comes last. */
+    /* The cards: the words use the whole width, below the picture too. */
     #hud#hud #bag .patchwork .sum section { display: block; padding: .6rem .75rem .65rem; }
     #hud#hud .patchwork .sum section > i { float: left; width: 2.3rem; height: 2.3rem; margin: 0 .55rem .2rem 0; padding: .15rem; border-radius: .65rem; }
     #hud#hud .patchwork .sum h3 { flex-wrap: wrap; column-gap: .5rem; row-gap: .1rem; margin-bottom: .1rem; font-size: 1rem; }
     #hud#hud .patchwork .sum p { font-size: .84rem; line-height: 1.25; }
-    #hud#hud .patchwork .sum section:not(.stitch-key) p { display: block; }
-    #hud#hud .patchwork .sum section:not(.stitch-key) p span { margin-right: .5rem; }
+    #hud#hud .patchwork .sum section p { display: block; }
+    #hud#hud .patchwork .sum section p span { margin-right: .5rem; }
     #hud#hud .patchwork .sum ul { clear: both; gap: .3rem; margin-top: .35rem; padding-top: .4rem; }
     #hud#hud .patchwork .sum li { font-size: .82rem; line-height: 1.2; }
-    #hud#hud .patchwork .sum .stitch-key { order: 1; }
 
     /* ---- the recipes: what one needs and its button always show, and the words above them scroll ---- */
     #hud#hud .windowed .recipes { padding-top: 10px; }

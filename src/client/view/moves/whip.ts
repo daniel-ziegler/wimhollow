@@ -64,6 +64,8 @@ function legOf(p: PartOf, cut: Strike, at: (ms: number) => Body, sweeps: boolean
   return { begins, ends, at: way, a: way(begins), b: way(last), sets: (way(begins + dt) - way(begins)) / dt, leaves: (way(last) - way(last - dt)) / dt };
 }
 
+/** How long that is, in milliseconds. */
+const LIES = 130;
 /** So far an arm is ahead of its blade, which it never leaves behind for more than a wrist can bend. */
 export const ahead = (far: number) => LOOP.most * Math.tanh(far / LOOP.most);
 /** So much earlier, in milliseconds. */
@@ -112,13 +114,16 @@ export function whipped({ cut, at, rests, next, sweeps, own, lofts }: Whipped, w
   // How fast the blade goes is taken over a few milliseconds.
   const spot = (at: (ms: number) => Points, ms: number, to: number): Points => { const a = at(ms), b = at(ms + to); return { yaw: a.yaw + (b.yaw - a.yaw) / Math.abs(to), elev: a.elev + (b.elev - a.elev) / Math.abs(to), roll: a.roll }; };
   const pointsOf = (c: Strike, of: (ms: number) => Body, across: boolean) => { const [yaw, elev, roll] = (['yaw', 'elev', 'roll'] as const).map(p => legOf(p, c, of, across)); return (ms: number): Points => ({ yaw: yaw!.at(ms), elev: elev!.at(ms), roll: roll!.at(ms) }); }, mineAt = pointsOf(cut, at, sweeps);
-  const comes = lofts ? loft(began, { yaw: began.yaw - (sped?.yaw ?? 0), elev: began.elev - (sped?.elev ?? 0), roll: began.roll }, mineAt(cut.from), spot(mineAt, cut.from, 2), cut.from) : null;
+  // To where it hangs it goes further and further back, and comes forward only from there.
+  const deep = (c: Strike, of: (ms: number) => Points): [Points, Points] => { const at = of(c.from), on = spot(of, c.from, 6); return [at, c.tracks ? { yaw: 2 * at.yaw - on.yaw, elev: 2 * at.elev - on.elev, roll: at.roll } : on]; };
+  const comes = lofts ? loft(began, { yaw: began.yaw - (sped?.yaw ?? 0), elev: began.elev - (sped?.elev ?? 0), roll: began.roll }, ...deep(cut, mineAt), cut.from, !!cut.tracks) : null;
   // On the way back over a place of its own it is two curves that go over into each other.
   const past = ({ points, goes }: NonNullable<Strike['via']>, ms: number): Points => ({ yaw: points.yaw + goes.yaw * ms, elev: points.elev + goes.elev * ms, roll: points.roll });
-  const viaTo = (v: NonNullable<Strike['via']>, c: Strike, of: (ms: number) => Points) => loft(v.points, past(v, -1), of(c.from), spot(of, c.from, 2), c.from - v.at);
-  const up = lofts && cut.via ? { to: loft(began, { yaw: began.yaw - (sped?.yaw ?? 0), elev: began.elev - (sped?.elev ?? 0), roll: began.roll }, cut.via.points, past(cut.via, 1), cut.via.at), on: viaTo(cut.via, cut, mineAt), at: cut.via.at } : null;
-  const end = cut.from + cut.for - 0.01, then = next?.lofts ? next : null, long = then ? then.begins - end : 0, thenAt = then && pointsOf(then.cut, then.at, then.sweeps), { via } = then?.cut ?? {}, goes = then && thenAt && (via ? loft(mineAt(end), spot(mineAt, end, -4), via.points, past(via, 1), long + via.at) : loft(mineAt(end), spot(mineAt, end, -4), thenAt(then.cut.from), spot(thenAt, then.cut.from, 2), long + then.cut.from));
-  const blade = (ms: number): Points | null => (up && ms < cut.from ? (ms < up.at ? up.to(ms) : up.on(ms - up.at)) : comes && ms < cut.from ? comes(ms) : goes && ms > end ? goes(ms - end < long ? ms - end : long + 60 * (1 - Math.exp((end + long - ms) / 60))) : null);
+  const viaTo = (v: NonNullable<Strike['via']>, c: Strike, of: (ms: number) => Points) => loft(v.points, past(v, -1), ...deep(c, of), c.from - v.at, true);
+  const up = lofts && cut.via && cut.via.at > 0 ? { to: loft(began, { yaw: began.yaw - (sped?.yaw ?? 0), elev: began.elev - (sped?.elev ?? 0), roll: began.roll }, cut.via.points, past(cut.via, 1), cut.via.at), on: viaTo(cut.via, cut, mineAt), at: cut.via.at } : null;
+  // What came down on the ground lies there with all its weight before it goes up again.
+  const struck = cut.from + cut.for - 0.01, end = struck + (own && lofts ? LIES : 0), then = next?.lofts ? next : null, long = then ? then.begins - end : 0, thenAt = then && pointsOf(then.cut, then.at, then.sweeps), { via } = then?.cut ?? {}, lies = mineAt(struck), left = end > struck ? lies : spot(mineAt, struck, -4), goes = then && thenAt && (via ? loft(lies, left, via.points, past(via, 1), long + via.at) : loft(lies, left, ...deep(then.cut, thenAt), long + then.cut.from, !!then.cut.tracks)), on = then && thenAt && via && viaTo(via, then.cut, thenAt), turns = via ? long + via.at : Infinity;
+  const blade = (ms: number): Points | null => (up && ms < cut.from ? (ms < up.at ? up.to(ms) : up.on(ms - up.at)) : comes && ms < cut.from ? comes(ms) : on && ms - end > turns ? on(Math.min(ms - end - turns, -via!.at)) : goes && ms > end ? goes(ms - end < long ? ms - end : long + 60 * (1 - Math.exp((end + long - ms) / 60))) : goes && ms > struck ? lies : null);
   return ms => { const out = {} as Body; for (const p of PARTS) out[p] = parts[p](ms); const mine = blade(ms); if (mine) { out.yaw = mine.yaw; out.elev = mine.elev; out.roll = mine.roll; } out.glow = at(ms).glow; out.free = mix(began.free, 1, clamp(ms / 70)); return out; };
 }
 

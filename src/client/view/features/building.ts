@@ -1,11 +1,13 @@
 // Floors on the tiles, walls and doors on the lines between them, and what the wand would do.
 import * as THREE from 'three';
 import { pieceAt } from '../../../rules/spots';
-import type { ThingState } from '../../../rules/things';
+import { STONE_SHAPES } from '../../../rules/features/building';
+import type { ThingKind, ThingState } from '../../../rules/things';
 import { wand } from '../../building';
 import type { Game } from '../../game';
 import { Batch, inkGhost } from '../ink';
 import { COLORS } from '../palette';
+import { lanternPost, pillar, stoneWall, yardGate } from '../yard';
 import { bare, block, join, part, put } from '../shapes';
 import type { Beside, FeatureView, Scene } from './scene';
 
@@ -21,12 +23,12 @@ const endOf = (state: ThingState, end: -1 | 1): [number, number] => Number(state
  * Whether a wall draws the post at one of its ends, -1 or 1. Walls that go straight on need none,
  * and where several meet only the first of them draws it.
  */
-function hasPost(state: ThingState, beside: Beside, end: -1 | 1): boolean {
+export function hasPost(state: ThingState, beside: Beside, end: -1 | 1, own: ThingKind = 'wall'): boolean {
   const [x, z] = endOf(state, end);
-  const there = WAYS.map(([dx, dz]) => { const at: [number, number] = [x + dx, z + dz]; return at[0] || at[1] ? beside(...at) : 'wall'; });
+  const there = WAYS.map(([dx, dz]) => { const at: [number, number] = [x + dx, z + dz]; return at[0] || at[1] ? beside(...at) : own; });
   const met = there.filter(Boolean).length, straight = met === 2 && Boolean(there[0]) === Boolean(there[2]);
   const mine = WAYS.findIndex(([dx, dz]) => x + dx === 0 && z + dz === 0);
-  return !straight && there.indexOf('wall') === mine;
+  return !straight && there.indexOf(own) === mine;
 }
 /** Which of the two posts to draw: '', 'l', 'r' or 'lr'. */
 const postsOf = (state: ThingState, beside: Beside) => (hasPost(state, beside, -1) ? 'l' : '') + (hasPost(state, beside, 1) ? 'r' : '');
@@ -71,6 +73,14 @@ const shapes = {
   floor: { draw: () => ({ solid: floorShape() }) },
   // Its beam goes all the way down, so that it doesn't lie across the doorway like a wall.
   door: { look: s => (s.open ? 'open' : 'shut'), sinks: look => (look === 'beam' ? 1.7 : 1.5 - STUB), also: () => [{ look: 'beam' }], draw: look => ({ solid: look === 'beam' ? join([doorBeam()]) : doorShape(look, false) }) },
+  // Low enough to look over, so it never slides down.
+  stone_wall: {
+    look: s => String(Math.abs(Math.floor(Number(s.shape))) % STONE_SHAPES),
+    also: (s, beside) => ([-1, 1] as const).filter(end => hasPost(s, beside, end, 'stone_wall')).map(end => ({ look: end < 0 ? 'l' : 'r' })),
+    draw: look => ({ solid: look === 'l' || look === 'r' ? put(pillar(), [look === 'l' ? -0.5 : 0.5, 0, 0]) : stoneWall(Number(look)) }),
+  },
+  stone_gate: { look: s => (s.open ? 'open' : 'shut'), draw: look => ({ solid: yardGate(look === 'open') }) },
+  lantern: { draw: lanternPost },
 } satisfies FeatureView['shapes'];
 
 // ---- the wand ----
@@ -102,7 +112,7 @@ function live(game: Game): Scene {
       if (aim) {
         const taking = 'take' in aim, kind = taking ? aim.take.kind : aim.build, { x, z } = taking ? aim.take : aim.plan;
         const state: ThingState = taking ? aim.take.state : { turn: aim.plan.turn ?? 0 }, look = kind === 'wall' ? postsOf(state, besides(x, z)) : state.open ? 'open' : 'shut';
-        behind.geometry = ghost.geometry = shapeOf(`${kind}/${look}`, () => (kind === 'wall' ? wallShape(look) : kind === 'door' ? doorShape(look) : floorShape()));
+        behind.geometry = ghost.geometry = shapeOf(`${kind}/${look}`, () => (kind === 'stone_wall' ? stoneWall(0) : kind === 'stone_gate' ? yardGate(look === 'open') : kind === 'wall' ? wallShape(look) : kind === 'door' ? doorShape(look) : floorShape()));
         ghost.position.set(x, 0.01, z); ghost.rotation.y = Number(state.turn ?? 0) * QUARTER;
         ghost.scale.setScalar(taking || aim.plan.instead ? 1.03 : 1);
         tile.position.set(x, 0, z);

@@ -26,7 +26,7 @@ import { TO_FURTHER_HOLLOW, trailTo, withTrail } from './trail';
 import { FURTHER_LEFT, withPondsMoved, withWaterfall } from './waterfall';
 import { withIntroTrail } from './intro-land';
 import { inTheWay, WIDE, WIDE_GAPS, withOpenings, withPlaces } from './wide-land';
-import { HOLLOW_BY, TO_WIDE_HOLLOW, WIDE_DIRT, WIDE_GLADE, WIDE_PONDS } from './wide-map';
+import { HOLLOW_BY, NEAR_GLADE, TO_WIDE_HOLLOW, WIDE_DIRT, WIDE_GLADE, WIDE_PONDS } from './wide-map';
 import { wider, withoutLake } from './wider-land';
 
 const farHollow = () => withHollow(wider(withoutLake(withClearing(forest(20261225)), NEAR), 184), FAR);
@@ -123,6 +123,10 @@ export const LANDS = {
   'wide-8': riverWest,
   /** Only for the world `intro`: the same with a dirt path along the whole longer first trail. See intro-land.ts. */
   'intro-1': () => withIntroTrail(riverWest()),
+  /** The same as `wide-8`, where the Seamantis hangs closer to the stone path, with the trees in between gone. */
+  'wide-9': () => withGlade(riverWest(), NEAR_GLADE),
+  /** And the same as `intro-1`. */
+  'intro-2': () => withGlade(withIntroTrail(riverWest()), NEAR_GLADE),
   /** A small meadow for testing one thing at a time, see docs/guide/test-links.md. */
   'meadow-1': meadow,
   /** The same with a few trees and a pond, for ?test=craft. */
@@ -132,7 +136,7 @@ export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'wide-8', intro: 'intro-1', meadow: 'meadow-1', yard: 'yard-1' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'wide-9', intro: 'intro-2', meadow: 'meadow-1', yard: 'yard-1' } as const satisfies Record<string, LandName>;
 export type WorldName = keyof typeof WORLDS;
 /** The world everyone plays in, at the plain address: the bigger one with the guided start. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. `intro` is the bigger one with the new first 15 minutes, for trying them before they come to `wide`. `meadow` is only for test links (?test) and never on a server. */
 export const HOME = 'wide' satisfies WorldName;

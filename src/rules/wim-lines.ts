@@ -46,13 +46,15 @@ export const WIM_LINES = {
   'go.sew': go('Beside you, once you have your first patch', 'Stitch, stitch! In your bag.'),
 
   revive: { part: ANY, when: 'You lost your last heart, and Wim brings you back', in: ALL, text: 'There you are. You went out like a candle. Please don’t do that again. I only just found you.' },
+  dusk: { part: ANY, when: 'One minute before dusk, once you can build stone walls, on your first three evenings without a safe home. On the first trail, a little after you learn to build', in: GEAR, text: 'Things get spooky when dark. Build home for safety.' },
+  home: { part: ANY, when: 'Your first home with walls all around and a light inside is done', in: GEAR, text: 'Walls! A light! Nothing spooky gets in here.' },
   chest: { part: ANY, when: 'You put your first things into a storage chest. Not said for now, because raids are paused', in: ALL, text: 'Ooh, treasure! Word gets around in this forest, you know.' },
   'make.gather': { part: ANY, when: 'You ask Wim, and still need things to make something. Pictures of them show below', in: ALL, text: 'For the {thing}, I think we need these:', fills: THING },
   'make.bench': { part: ANY, when: 'You ask Wim, and have everything to make it at a workbench', in: ALL, text: 'You have it all! Go on, make the {thing} at a workbench. Can I watch?', fills: THING },
   'make.hand': { part: ANY, when: 'You ask Wim, and have everything to make it without a workbench', in: GEAR, text: 'You have it all! Look for the {thing} under Recipes in your bag.', fills: THING },
   putBench: { part: ANY, when: 'You ask Wim with a workbench in your bag', in: ALL, text: 'Are you carrying a whole workbench? Put it down somewhere nice.' },
 
-  roles: { part: AFTER, when: 'You beat the Seamantis. What you need for the shield comes right after it', in: INTRO, text: 'Two lights still asleep. We might need more than a sword. An Acorn Shield keeps friends safe. A Wooden Staff mends them, with a Life Pendant.' },
+  roles: { part: AFTER, when: 'You beat the Seamantis. What you need for the shield comes right after it', in: INTRO, text: 'We could make something new, you know.' },
   puzzle1: { part: AFTER, when: 'The first puzzle isn’t solved yet', in: GEAR, text: 'There’s something odd at the end of the dirt path. Someone left it unfinished. Rude.' },
   puzzles: { part: AFTER, when: 'Some fence puzzles aren’t solved yet', in: GEAR, text: 'There’s another puzzle, deeper in the forest. It’s been waiting so long.' },
   thimble: { part: AFTER, when: 'You have the Golden Thimble', in: GEAR, text: 'That Golden Thimble belongs to someone. She hangs beside the stone path, on the way to the Mushroom Hollow. She’ll wake for it.' },
@@ -63,7 +65,7 @@ export const WIM_LINES = {
   bell: { part: AFTER, when: 'You have the Sky Bell', in: GEAR, text: 'I know that bell. I think. Somebody up on the mountain has been listening for it.' },
   beatAll: { part: AFTER, when: 'You beat every boss, and puzzles are left', in: GEAR, text: 'All of them! You’re a little frightening, you know. But a few puzzles are still unfinished. Doesn’t that itch?' },
   allDone: { part: AFTER, when: 'Every boss is beaten and every puzzle solved', in: GEAR, text: 'Nothing left to beat, and nothing left to solve. You’ll stay anyway, won’t you?' },
-  shrine: { part: AFTER, when: 'You can level up. One of the next two lines comes after it, and then what to do next', in: GEAR, text: 'You’re brighter than before. A shrine would like that.' },
+  shrine: { part: AFTER, when: 'You can level up. He says it once by himself, and after a minute he leads you to a shrine. If you ask him before that, one of the next two lines comes after it, and then what to do next', in: GEAR, text: 'You’re brighter than before. A shrine would like that.' },
   'shrine.map': { part: AFTER, when: 'After that, if you found a shrine before', in: GEAR, text: 'There’s one on your map.' },
   'shrine.look': { part: AFTER, when: 'After that, if you haven’t found one', in: GEAR, text: 'Look for old stones, standing in a ring.' },
 

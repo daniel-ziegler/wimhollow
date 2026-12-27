@@ -3,7 +3,7 @@
 import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
-import { buildOf, type Element } from './build';
+import { buildOf, type Element, type SlotBuild } from './build';
 import { BLOCKED, enemiesNear, harm, heal, healthOf, isDown, STRUCK, stun, touched, WEAPONS, weaponOf, type Foe, type Struck } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -106,8 +106,12 @@ function jump(adventure: Adventure, player: Player, path: readonly Enemy[], dama
   path.forEach((who, i) => worldOf(adventure).later.push({ at: adventure.now + wait + (i + 1) * LIGHTNING.gap, run: () => harm(adventure, player, who, tenth(damage)) }));
 }
 
+/** Until when each enemy burns. */
+const burning = new WeakMap<Enemy, number>();
+export const isBurning = (adventure: Adventure, who: Enemy) => (burning.get(who) ?? 0) > adventure.now;
 /** A burn goes on for a moment after a blow. */
 function burn(adventure: Adventure, player: Player, who: Enemy, damage: number) {
+  burning.set(who, adventure.now + (FIRE.bites + 1) * FIRE.every);
   for (let i = 1; i <= FIRE.bites; i++) worldOf(adventure).later.push({ at: adventure.now + i * FIRE.every, run: () => harm(adventure, player, who, tenth(damage / FIRE.bites)) });
 }
 /** The friend who is the closest to somebody. */
@@ -162,6 +166,17 @@ export function steal(adventure: Adventure, player: Player, hit: readonly Struck
     const to = [player, friend].filter(o => !!o).filter(o => healWith(adventure, player, o, much, 'steal', piece) > 0);
     if (to.length) tell(adventure, { t: 'steal', by: player.id, to: to.map(o => o.id), big });
   } });
+}
+/** Sets these on fire, each for so much damage in all. */
+export function ignite(adventure: Adventure, player: Player, hit: readonly { who: Enemy; damage: number }[], big = false) {
+  for (const { who, damage } of hit) burn(adventure, player, who, damage);
+  if (hit.length) tell(adventure, { t: 'burn', by: player.id, who: hit.map(o => markOf(o.who)), big });
+}
+/** A bolt from the sky onto one enemy. jumps: it goes on from there, as a blow does. */
+export function callBolt(adventure: Adventure, player: Player, who: Enemy, damage: number, jumps: boolean) {
+  tell(adventure, { t: 'bolt', by: player.id, at: markOf(who) });
+  if (jumps) add(adventure, player, 'lightning', [who], damage);
+  harm(adventure, player, who, tenth(damage));
 }
 /** The small thing that an element does, for hits that aren't a weapon's own: a move that the Buckle lends, or the burst of the Clover Boots. The first is the nearest. */
 export function add(adventure: Adventure, player: Player, element: Element, hit: readonly Enemy[], damage: number, efficacy = 1) {
@@ -269,6 +284,12 @@ const lifePendant: Ability = {
     return true;
   },
 };
+/** Throws lightning or heals without a press, see chains.ts. power: how strong, besides what the piece has. */
+export function castFree(adventure: Adventure, player: Player, dir: number, { item, stronger, bigger }: SlotBuild, power: number) {
+  if (item === 'lightning_pendant') { cast(adventure, player, dir, stronger * power, bigger); return; }
+  const to = item === 'life_pendant' ? patient(adventure, player, null, THROW.range * bigger) : null;
+  if (to) mend(adventure, player, to, stronger * power);
+}
 Object.assign(ABILITIES, { lightning_pendant: lightningPendant, life_pendant: lifePendant });
 
 export const elements: Feature = {

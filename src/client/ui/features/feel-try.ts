@@ -8,16 +8,19 @@ import { askAbout } from '../answered';
 import { ELEMENTS } from '../../../rules/features/build';
 import type { BetweenNews } from '../../../rules/features/between';
 import { FROM_DASH, WEAPONS } from '../../../rules/features/combat';
-import { boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, PATCHES, SEWN_IDS, sewnFeel, sewnName, SUNS, unsewn, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
+import { boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, PATCHES, SEWN_IDS, sewnFeel, sewnName, SUNS, TAG_BOARDS, unsewn, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
 import { IMP_KIND_IDS, IMP_KINDS } from '../../../rules/features/kinds';
 import { rankOf, TIER_IDS, TIERS, TRAIT_IDS, TRAITS, type TierId, type TraitId } from '../../../rules/features/kinds/ranks';
 import { rankKnobs, rankKnobsMoved, rankMoves, rankMoved, readRankMoves } from './rank-knobs';
 import { CHOICES, withQuiver } from '../../../rules/features/offhands-try';
 import { isBow, isItemId, itemInfo, ITEMS, takesBoth, WEAR_SLOTS, type ItemId, type WearSlot } from '../../../rules/items';
-import { work } from '../../../rules/patchwork';
+import type { ChainNews } from '../../../rules/features/chains';
+import { CHAIN, work, type Working } from '../../../rules/patchwork';
 import { percent } from '../stats';
 import { whole } from '../../../rules/numbers';
 import { attachedOn } from '../board-text';
+import { gainsOf } from '../gains';
+import { TAG_COLORS } from '../tags';
 import { picture } from '../pictures';
 import './feel-try.css';
 import { FRESH, onTryFresh, type Fresh } from '../../fresh';
@@ -148,7 +151,8 @@ export function feelPage(app: App) {
   let friends = query.has('ally') ? query.get('ally') === 'none' ? 0 : Math.min(MOST_FRIENDS, Math.max(0, Math.floor(Number(query.get('ally'))) || 2)) : friendsFor(about);
   const befriend = (count: number) => { friends = count; app.ask('testing', { friends }); };
   const meet = (whom: Crowd) => { if (waves.on) waves.quit(); crowd = whom; numbers.clear(); app.ask('testing', { meet: crowdText(crowd) }); mark(); };
-  const tell = (f: Fresh) => { app.say(plain(f.line)); if (f.sews) app.ask('testing', { sees: true }); };
+  // The patchwork doesn't open by itself, because it would cover the bar at the top and stop whoever goes from one entry to the next.
+  const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${matchMedia('(pointer: coarse)').matches ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
   onTryFresh(f => {
     const to = readFeel(f.feel); if (!to) return;
     const mixed = about?.mix; about = null; bare.clear(); wear(to); about = f;
@@ -245,7 +249,10 @@ export function feelPage(app: App) {
     shines.textContent = [...on, ...[...much].map(([id, n]) => `${ITEMS[board.pieces[id]!.item].name} +${percent(n - 1)}`)].join(', '); shines.hidden = !shines.textContent;
   });
   patched.append(suns.part, shines);
-  patched.prepend(row('Whole boards to try', ...SEWN_IDS.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part);
+  patched.prepend(row('Whole boards to try', ...SEWN_IDS.filter(id => !(TAG_BOARDS as readonly string[]).includes(id)).map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part);
+  const bonuses = document.createElement('div'); bonuses.className = 'does';
+  marks.push(() => { bonuses.innerHTML = gainsOf(boardOfFeel(feel)!).tags.map(t => `<p><b>${t.name} ${t.count}</b>${t.next ? `, next at ${t.next}` : ''}${t.steps.filter(s => s.on).map(s => `<br>${s.at}: ${s.text}`).join('')}</p>`).join(''); });
+  patched.prepend(row('Tags: what 2, 4 and 8 of one bring', ...TAG_BOARDS.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part, bonuses);
   const open = button('Open the patchwork', () => app.ask('testing', { sees: true }));
 
   picks('weapon', 'Main hand', CHOICES.weapon);
@@ -302,10 +309,16 @@ export function feelPage(app: App) {
   const speeds = slowButtons(), strip = document.createElement('div'); strip.className = 'feel-strip'; document.getElementById('hud')!.append(strip);
   let pips: HTMLElement[] = [], total: HTMLElement | null = null, move = -1, sum = 0, last = 0, latest: unknown = null;
   /** The chips of the patches, by where they lie, and when each may fire again. */
-  const fired = new Map<JointId, { chip: HTMLElement; until: number }>();
+  const fired = new Map<JointId, { chip: HTMLElement; until: number }>(), links = new Map<string, HTMLElement[]>();
+  const inTurn = ({ chains, moments }: Working): number[] => {
+    if (!chains.length) return [];
+    const out = [...chains.filter(l => l.starts), ...chains.filter(l => l.back === 'boots')].map(l => l.from), rest = [...chains.map(l => l.from), ...moments.map(m => m.from)];
+    for (const id of out) { const link = chains.find(l => l.from === id); if (link) for (const next of [...link.next, ...[...chains, ...moments].filter(o => o.back && link.fronts.includes(o.back)).map(o => o.from)]) if (!out.includes(next)) out.push(next); }
+    return [...new Set([...out, ...rest])];
+  };
   const lay = () => {
     const fists = bare.has('weapon'), { moves } = WEAPONS[fists ? 'fists' : feel.weapon], e = !fists && feel.pendant ? ELEMENTS[feel.pendant] ?? null : null;
-    strip.replaceChildren(); fired.clear(); pips = []; sum = 0;
+    strip.replaceChildren(); fired.clear(); links.clear(); pips = []; sum = 0;
     const chipOf = (j: JointId) => {
       const patch = feel.joints[j], chip = document.createElement('span'), to = feel[JOINTS[j].to];
       if (!patch || bare.has(JOINTS[j].from) || bare.has(JOINTS[j].to)) return null;
@@ -320,15 +333,21 @@ export function feelPage(app: App) {
     const after = document.createElement('div'); after.className = 'after';
     for (const j of ['finish', 'away'] as const) { const chip = chipOf(j); if (chip) after.append(chip); }
     total = document.createElement('div'); total.className = 'total'; total.textContent = 'Damage of a whole combo: –';
-    strip.append(before, combo, after, total, speeds);
+    // The patches of a chain on a whole board, in the order in which they go off.
+    const board = feel.board && !bare.size ? boardOfFeel(feel) : null, chain = document.createElement('div'); chain.className = 'before';
+    if (board) for (const id of inTurn(work(board))) { const { item } = board.pieces[id]!, { chains, moments } = work(board), key = `${item}:${chains.find(l => l.from === id)?.fronts[0] ?? moments.find(m => m.from === id)?.front ?? null}`, chip = document.createElement('span'); chip.className = 'chip'; chip.title = ITEMS[item].name; chip.innerHTML = picture(item, false, true); links.set(key, [...(links.get(key) ?? []), chip]); chain.append(chip); }
+    const tags = document.createElement('div'); tags.className = 'tags';
+    if (!bare.size) tags.innerHTML = gainsOf(boardOfFeel(feel)!).tags.filter(t => t.count > 1).map(t => `<span style="color:${TAG_COLORS[t.tag]}">${t.name} ${t.count}</span>`).join('');
+    strip.append(before, combo, after, ...(tags.childElementCount ? [tags] : []), ...(chain.childElementCount ? [chain] : []), total, speeds);
   };
   const again = (el: HTMLElement, name: string) => { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); };
   const fire = (j: JointId) => { const at = fired.get(j); if (at) { at.until = performance.now() + (feel.joints[j] === 'buckle' ? RESTS.buckle : RESTS.other); again(at.chip, 'fires'); } };
   addEventListener(HEARD, event => {
     const { feature, news } = (event as CustomEvent<{ feature: string; news: unknown }>).detail;
     if (feature === 'between') {
-      const m = news as BetweenNews;
+      const m = news as BetweenNews | ChainNews;
       if ('lit' in m) strip.classList.toggle('charged', m.lit.includes('weapon'));
+      else if ('chain' in m) { const { item, front, full } = m.chain; for (const chip of links.get(`${item}:${front}`) ?? []) { again(chip, 'fires'); chip.dataset.full = full && full < CHAIN.jar ? `${full}` : ''; } }
       else if ('moment' in m) {
         const { back, front, item } = m.moment;
         // A Buckle works both ways.

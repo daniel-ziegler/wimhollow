@@ -2,6 +2,7 @@
 import { TRY } from '../../address';
 import './between.css';
 import type { BetweenNews } from '../../../rules/features/between';
+import type { ChainNews } from '../../../rules/features/chains';
 import { ITEMS, WEAR_SLOTS } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import { craftPage } from './craft-try';
@@ -19,14 +20,16 @@ export const between: StartScreen = app => {
     ...(feel && { welcome: feel.welcome }), ...(craft && { welcome: craft.welcome }),
     changed() { trying?.mark(); craft?.changed(); },
     news(news) {
-      const m = news as BetweenNews;
+      const m = news as BetweenNews | ChainNews;
       if ('lit' in m) { lit = m.lit; return; }
       if ('shield' in m) { fight.shieldAgain = { until: performance.now() + m.shield, every: m.every }; return; }
-      const a = slotAt(m.moment.back)?.getBoundingClientRect(), b = slotAt(m.moment.front)?.getBoundingClientRect();
+      const { back, front, item } = 'chain' in m ? m.chain : m.moment;
+      if (!back || !front) return;
+      const a = slotAt(back)?.getBoundingClientRect(), b = slotAt(front)?.getBoundingClientRect();
       if (!a || !b) return;
       // A light hops from the piece that set it off to the other one.
       const spark = document.createElement('i'), x = (r: DOMRect) => r.left + r.width / 2, y = a.top + a.height * 0.3;
-      spark.className = 'between-spark'; spark.title = ITEMS[m.moment.item].name;
+      spark.className = 'between-spark'; spark.title = ITEMS[item].name;
       document.getElementById('hud')!.append(spark);
       void spark.animate([{ transform: `translate(${x(a)}px, ${y}px)` }, { transform: `translate(${(x(a) + x(b)) / 2}px, ${y - 46}px) scale(1.5)`, offset: 0.5 }, { transform: `translate(${x(b)}px, ${y}px)` }], { duration: 420, easing: 'ease-in-out' }).finished.then(() => spark.remove(), () => spark.remove());
     },

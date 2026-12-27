@@ -22,7 +22,7 @@ export function mayFollow(from: LandName, to: LandName) {
   const [family, number] = from.split('-'), [next, later] = to.split('-');
   return family === next ? Number(later) > Number(number) : BRANCHES[from]?.includes(to) ?? false;
 }
-const BRANCHES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-13': ['gear-1', 'gear-2'], 'wide-8': ['intro-1'] };
+const BRANCHES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-13': ['gear-1', 'gear-2'], 'wide-8': ['intro-1', 'intro-2'], 'wide-9': ['intro-2'] };
 const AROUND = 1.2; // tiles kept free of trees, bushes and rocks around what people built
 
 /** What belongs to the Hollow itself: the cairn puzzle, the chest that needs the key, and glowcaps that grow there. */

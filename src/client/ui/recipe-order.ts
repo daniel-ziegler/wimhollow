@@ -14,7 +14,7 @@ function shelfOf(id: RecipeId): Shelf {
   const item = RECIPES[id].makes, { wear, group, use } = itemInfo(item);
   if (wear) return wear === 'weapon' ? 'weapon' : 'worn';
   if (isPatch(item)) { const piece = pieceOf(item)!; return piece.charm ? 'charm' : piece.health ? 'heart' : 'connector'; }
-  return use && group === 'tools' ? 'place' : group === 'tools' ? 'tool' : 'rest';
+  return (use || item === 'stone_wall') && group === 'tools' ? 'place' : group === 'tools' ? 'tool' : 'rest';
 }
 
 /** How far into the game people first get a material: 0 is the forest at the start, 1 the first tools and the Hollow, 2 an Amber Axe and the first bosses, 3 the mountain. */
