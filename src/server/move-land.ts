@@ -6,6 +6,7 @@ import { partsOf } from '../rules/hollow-wide';
 import { Land } from '../rules/land';
 import { LANDS, type LandName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
+import { GREATS } from '../rules/solid-rocks';
 import { thingInfo, type Thing } from '../rules/things';
 import { ashore } from './ashore';
 import type { AdventureSave } from './adventure-save';
@@ -68,7 +69,7 @@ export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save,
       const old = new Land(before, objects, wild.changes());
       const built = [...objects.map(o => ({ x: o.x + 0.5, z: o.z + 0.5 })), ...things.filter(t => t.kind !== 'pickup' && t.kind !== 'loot' && !ofHollow(t))];
       for (const s of map.scenery)
-        if (!shared.has(s.id) && (s.kind === 'oak' || s.kind === 'hollowtree' || s.kind === 'bush' || s.kind === 'rock') && built.some(b => Math.hypot(b.x - s.x, b.z - s.z) < s.radius + AROUND)) wild.fell(s.id);
+        if (!shared.has(s.id) && (s.kind === 'oak' || s.kind === 'hollowtree' || s.kind === 'bush' || s.kind === 'rock') && built.some(b => Math.hypot(b.x - s.x, b.z - s.z) < (s.shape === undefined ? s.radius : GREATS[s.shape]!.wide * s.size) + AROUND)) wild.fell(s.id);
       const land = new Land(map, objects, wild.changes());
       for (const thing of things)
         // What stood close to a tree already stays there. Only what the new land gets in the way of has to go.

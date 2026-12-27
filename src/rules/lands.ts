@@ -107,6 +107,8 @@ export const LANDS = {
   'wide-5': () => withCoast(wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true))),
   /** The same with an outline like that of a real island, with bays and headlands (`RAGGED` in coast.ts) instead of four straight sides. */
   'wide-6': () => withCoast(wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true)), RAGGED),
+  /** The same, where the boulders of the brook have twelve shapes and many sizes. */
+  'wide-7': () => withCoast(wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true, true)), RAGGED),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
