@@ -146,7 +146,7 @@ export class Situation {
 
   private come(kind: ImpKind, x: number, z: number) {
     const { adventure, player } = this, foe = spawnFoe(adventure, kind, x, z);
-    if (foe && this.still) foe.hp = STANDS; else if (foe) { foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudgesOf(adventure).add(player, foe.id, 1); }
+    if (foe && this.still) { foe.hp = STANDS; foe.rests = true; } else if (foe) { foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudgesOf(adventure).add(player, foe.id, 1); }
     return foe;
   }
 
