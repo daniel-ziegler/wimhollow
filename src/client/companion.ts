@@ -24,7 +24,7 @@ const PACE = {
   /** Where it doesn't lead you, it floats over to a place this near, and waits there until you are this far from it. The same on an upright screen. */
   waits: 9, leaves: 11.5, waitsNarrow: 6, leavesNarrow: 8,
   /** How close you have to come to it, or to the edge of the place where it hovers, until it says something, and how far you can go until it is done talking. */
-  speaks: 4.5, edge: 2.4, hushes: 12.5,
+  speaks: 3.2, edge: 1.5, hushes: 12.5, hushesBrief: 6,
   /** Its short words stay this long, and come again if you are still there after so long, in milliseconds. */
   stays: 5000, again: 30_000,
   /** On the longer first trail: so long it stays beside you before it leads the way to what comes next, in milliseconds, unless you come this close to that yourself, in tiles. Becca asked for half a minute to a minute. */
@@ -92,10 +92,12 @@ export class Companion {
   /** On to the next beat, or done talking. */
   skip() { if (this.isLast) this.hush(); else { this.beat++; this.shown = 0; } }
 
-  /** You talked to it, and it says something. false: only the rules know what, see `ask` in rules/features/wim.ts. */
+  /** You talked to it, and it says something if there is something to say here. false: only the rules know what, see `ask` in rules/features/wim.ts. */
   answers(): boolean {
-    if (!this.leading || !this.next.line) return false;
-    this.chirp(this.next.line);
+    const { leading, next: { stop, line } } = this, me = this.game.me?.shown;
+    if (!leading || !line) return false;
+    // On the way there it stays silent. Becca was told of a game far away from any puzzle.
+    if (!stop || (me && this.isAt(stop, me))) this.chirp(line);
     return true;
   }
   /** Something short, by itself. */
@@ -130,7 +132,7 @@ export class Companion {
       if (quiet) this.said = this.shown = 0; else { this.said += ms; this.shown += ms; }
       if (this.shown > reading(this.beats[this.beat] ?? '') && !this.isLast) this.skip();
       else if (this.brief && this.shown > PACE.stays) this.hush();
-      if (apart(this.at, me) > PACE.hushes) this.hush();
+      if (apart(this.at, me) > (this.brief ? PACE.hushesBrief : PACE.hushes)) this.hush();
     } else if (!quiet && !hides && this.here) this.greets(me);
     this.follow(me, dt, quiet || this.isDanger(me));
     const time = now / 1000;
@@ -144,13 +146,14 @@ export class Companion {
     if (isNew || (!next.stop && had !== this.had)) { this.idle = 0; this.off = false; }
     this.had = had;
   }
+  /** Whether both of you are right at the place that its short thing is about. */
+  private isAt(stop: Stop, me: Spot) { return apart(this.at, this.by(stop)) < 1.2 && (apart(this.at, me) < PACE.speaks || apart(stop, me) - stop.aside < PACE.edge); }
   /** Says its short thing to whoever comes close to where it hovers. */
   private greets(me: Spot) {
     const { next: { stop, line } } = this, now = performance.now();
     if (!line) return;
-    const isThere = !stop ? this.idle > PACE.patience : (this.off || this.waiting) && apart(this.at, this.by(stop)) < 1.2, near = apart(this.at, me) < PACE.speaks || (stop !== null && apart(stop, me) - stop.aside < PACE.edge);
-    if (!near) { if (stop && apart(this.at, me) > PACE.hushes) this.spoke = null; return; }
-    if (isThere && !this.isDanger(me) && (this.spoke !== line || now - this.spokeAt > PACE.again)) this.chirp(line);
+    if (stop && !this.isAt(stop, me)) { if (apart(this.at, me) > PACE.hushes) this.spoke = null; return; }
+    if ((stop ? this.off || this.waiting : this.idle > PACE.patience) && !this.isDanger(me) && (this.spoke !== line || now - this.spokeAt > PACE.again)) this.chirp(line);
   }
 
   /** An enemy that wants to fight is near. The Seamantis asleep in her silk is none. */
