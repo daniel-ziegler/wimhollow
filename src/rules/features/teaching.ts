@@ -47,15 +47,15 @@ function startSewing(adventure: Adventure) {
   adventure.remember(SEWS, true);
   for (const recipe of WITH_NEEDLE) adventure.learn(recipe);
   const owed = Number(adventure.recall(OWED) ?? 0), count = puzzlesLeft(adventure) ? owed : Infinity;
-  for (let i = 0; i < count; i++) { const recipe = pick(adventure); if (!recipe) break; adventure.learn(recipe); }
+  for (let i = 0; i < count; i++) { const recipe = pick(adventure, count === Infinity); if (!recipe) break; adventure.learn(recipe); }
   if (owed) adventure.remember(OWED, 0);
 }
-/** The next recipe: the first of FIRST, and then any that people can gather for by now. One that takes something you craft waits until you know that. */
-function pick(adventure: Adventure): RecipeId | undefined {
+/** The next recipe: the first of FIRST, and then any that people can gather for by now. One that takes something you craft waits until you know that. Those of LATE wait too, unless `all`, for when no puzzle is left to teach them later. */
+function pick(adventure: Adventure, all = false): RecipeId | undefined {
   const left = leftFor(adventure), first = FIRST.find(id => left.includes(id));
   if (first) return first;
   const ready = left.filter(id => listItems(RECIPES[id].needs).every(([item]) => !isRecipeId(item) || adventure.knows(item)));
-  const now = isPathOpen(adventure) ? ready : ready.filter(id => !LATE.includes(id)), from = now.length ? now : ready.length ? ready : left;
+  const now = ready.filter(id => !LATE.includes(id)), from = isPathOpen(adventure) || (all && !now.length) ? (ready.length ? ready : left) : now;
   return from[Math.floor(adventure.random() * from.length)];
 }
 /** Call this when a puzzle is solved, in a world with gear. */
@@ -70,7 +70,7 @@ export function teach(adventure: Adventure, puzzle: string) {
     // One each. Only where a world has fewer puzzles than recipes does one teach more, so that nothing stays out of reach.
     const count = Math.max(1, Math.ceil(leftFor(adventure).length / (others + 1)));
     let learned = 0;
-    for (let i = 0; i < count; i++) { const recipe = pick(adventure); if (recipe && adventure.learn(recipe)) learned++; }
+    for (let i = 0; i < count; i++) { const recipe = pick(adventure, !others); if (recipe && adventure.learn(recipe)) learned++; }
     // Nothing left to learn, or only patches.
     if (!learned && !sews(adventure)) adventure.remember(OWED, Number(adventure.recall(OWED) ?? 0) + 1);
     if (!learned) for (const player of adventure.players.values()) { adventure.give(player, { golden_acorn: 1 }); adventure.news('bag', { got: 'golden_acorn' }, player); }

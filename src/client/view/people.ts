@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { ducking } from '../../rules/hollow';
 import { kinOf } from '../../rules/features/combat';
 import type { ItemId } from '../../rules/items';
+import { gaits } from './moves/gait';
 import type { Blade, More, Person, Pose } from '../game';
 import { shieldOnArm, straps } from './acorn-shield';
 import { bent, Cloth } from './cloth';
@@ -353,6 +354,7 @@ export class PeopleView {
       else for (const mesh of figure.parts.armL.children) (mesh as THREE.Mesh).geometry = swordArm;
       if (figure.held) figure.held.joint.visible = !person.empty;
       this.pose(figure, this.time + person.id * 1.7, person.pose, person.drawn, Math.cos(go), Math.sin(go), person.shield);
+      gaits.get(person.id)?.put(figure, { seconds, walking: person.walking, stride: figure.stride, ahead: Math.cos(go), side: Math.sin(go), calm: 1 - (person.pose?.more?.free.much ?? 0), arms: person.drawn <= 0 && !person.hand && !person.off && !person.shield });
       if (figure.held?.string.length) {
         let at = nocks.get(person.id); if (!at) nocks.set(person.id, at = { nock: new THREE.Vector3(), grip: new THREE.Vector3() });
         const { joint } = figure.held, { position } = figure.group; figure.group.updateMatrixWorld(true);

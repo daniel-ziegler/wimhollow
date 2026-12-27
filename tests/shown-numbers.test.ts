@@ -112,8 +112,7 @@ describe('the numbers shown for everything else', () => {
         else for (const move of WEAPONS[item].moves) { m.adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: m.now(), ...(item === 'bloom_staff' && { at: [X, Z - 1] }) } } as never); m.run(move.time, stay); }
         m.run(5900 - (m.now() - start), stay);
       }, item === 'clover_boots' ? 1 : -1);
-      // The boots' own part of `heals` doesn't need a hit, and what grows does.
-      expect(got()).toBeCloseTo(total(shown.heals) + (item === 'clover_boots' ? shown.grows ?? 0 : 0), 0);
+      expect(got()).toBeCloseTo(total(shown.heals), 0);
     });
   it('life that acorn_maul steals with a Twin Cherry', () => {
     const mine = (pendant: ItemId | null) => {

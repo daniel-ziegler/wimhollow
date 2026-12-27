@@ -15,8 +15,8 @@ export const NOTHING_WORN: Worn = { weapon: null, offhand: null, boots: null, pe
 /** What the ability of a slot belongs to. For a weapon that takes both hands, the off-hand's button is its own. */
 export const heldIn = (worn: Worn, slot: WearSlot): ItemId | null => worn[slot] ?? (slot === 'offhand' && takesBoth(worn.weapon) ? worn.weapon : null);
 export const takesBoth = (item: ItemId | null): boolean => item !== null && itemInfo(item).both === true;
-/** How often someone can dash. recharge: milliseconds until a dash is back. */
-export interface Dashing { charges: number; recharge: number }
+/** How often someone can dash. recharge: milliseconds until a dash is back. pace: 1.05 is walking 5% faster. */
+export interface Dashing { charges: number; recharge: number; pace?: number }
 export interface ItemInfo {
   name: string;
   /** Which page of the bag it is on. */

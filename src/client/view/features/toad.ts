@@ -96,6 +96,7 @@ function live(game: Game): Scene {
   const blow = (m: Extract<ToadNews, { t: 'hit' }>) => {
     const heavy = m.big || fight.isHeavy(m.by), who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 1.45, z = m.z + Math.cos(way) * 1.45;
     fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy);
+    fight.harm('boss', m.by, m.did ?? 0, m, m.far === true, m.extra === true);
     // A blow that its armor stops only knocks off a few pale chips, and it doesn't flinch.
     if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); if (!m.far) slivers.throw(x, 1.05, z, way, 4, 0.6, PALE, 2); return; }
     // Only your own blows light it up fully, or it would be white all the time with several people around it.
