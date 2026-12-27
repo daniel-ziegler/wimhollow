@@ -40,6 +40,7 @@ import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepa
 import { endToad, toadOf, wakeToad } from '../rules/features/toad';
 import { World, type Player } from '../rules/world';
 import { Helpers } from './helpers';
+import { usual } from './pace';
 import { thinkHere } from './think';
 import { moment } from './view/sky';
 
@@ -170,8 +171,11 @@ export class Alone {
   }
 
   private step() {
+    const now = performance.now();
+    // In slow motion a step of the rules comes as much later. A timer is a little early now and then.
+    if (!usual() && now - this.last < STEP_MS - 1) return;
     this.helpers?.step();
-    const now = performance.now(), moved = this.world.step(now - this.last);
+    const moved = this.world.step(now - this.last);
     this.last = now;
     this.adventure?.step();
     this.situation?.step();

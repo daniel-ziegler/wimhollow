@@ -15,6 +15,7 @@ import { clearView, section } from '../sides';
 import { craftKnobs } from './craft-knobs';
 import { feelKnobs, movedText, movedWords, readMoved } from './feel-knobs';
 import { handOver } from './hand-over';
+import { slowButtons } from './slow';
 import type { App } from './screen';
 import './feel-try.css';
 import './craft-try.css';
@@ -108,7 +109,7 @@ export function craftPage(app: App) {
     row('Recipe book', button('Show every dish', () => asks({ dishes: 'all' })), button('Empty it', () => asks({ dishes: 'none' }))).part);
 
   // ---- the place ----
-  const place = inside(
+  const place = inside(row('Slow motion', slowButtons()).part,
     row('', button('Everything grows back now', () => asks({ back: true })), button('Start the place over', () => asks({ again: true }))).part,
     row('How fast things grow', ...SPEEDS.map(s => pressed(button(s === 1 ? 'As usual' : `${s} times`, () => { speed = s; asks({ speed }); mark(); }), () => speed === s))).part,
     row('What falls out of trees and rocks', ...['', ...RARITIES].map(r => pressed(button(FINDS[r]!, () => { find = r; asks({ find: find || null }); mark(); }), () => find === r))).part);
