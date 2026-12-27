@@ -2,10 +2,9 @@
 // ui/colors.ts shows the screen for the look in between. It comes once for each person. ?wake in the address shows it again, and so does SHOW=waking on a page made for trying.
 import './waking.css';
 import { between } from '../../rules/numbers';
-import { lanternOf } from '../../rules/features/wim';
 import type { Game } from '../game';
 import { wimRows } from '../wim-lines';
-import { CALLING, WIM } from '../view/features/wim';
+import { CALLING, CALLS } from '../view/features/companion';
 import type { View } from '../view/view';
 
 /** How long a line stays, in milliseconds: some for each letter and some for itself. */
@@ -20,7 +19,7 @@ export const ASIDE = 1.25;
 export class Waking {
   private readonly box = document.createElement('div');
   private readonly words: HTMLElement;
-  /** calls: Wim whispers. fades: everything goes black. picks: you choose your look. wakes: you walk about, and Wim says where it is. */
+  /** calls: Wim whispers. fades: everything goes black. picks: you choose your look. wakes: you walk about, and Wim says a last word. */
   private part: 'calls' | 'fades' | 'picks' | 'wakes' = 'calls';
   private lines: readonly string[];
   private line = -1;
@@ -86,7 +85,7 @@ export class Waking {
     if (this.part === 'wakes') return;
     this.part = 'wakes'; this.passed = 0; this.box.classList.add('called');
     this.dream = 0; // scripts that take pictures press Continue while Wim still calls
-    this.lines = wimRows(lanternOf(this.game.land.things.values())?.state.lit ? 'wake.lit' : this.game.intro ? 'wake.intro' : 'wake.wide'); this.line = -1; this.say('');
+    this.lines = wimRows('wake.intro'); this.line = -1; this.say('');
   }
   /** Takes it all away at once. */
   stop() {
@@ -107,7 +106,7 @@ export class Waking {
     const { view } = this, { right } = view.axes, at = { x: me.x - right.x * ASIDE, z: me.z - right.z * ASIDE };
     const light = this.calls ? between(PACE.hush, PACE.hush + PACE.light, this.passed) : 0, line = this.lines[this.line], black = between(0, 1, this.black);
     CALLING.at = light > 0 ? at : null; CALLING.grown = light;
-    const wim = view.onScreen({ ...at, y: WIM.high + 0.3 }), tile = (view.onScreen({ x: me.x, y: 0.55, z: me.z }).x - view.onScreen({ ...at, y: 0.55 }).x) / ASIDE;
+    const wim = view.onScreen({ ...at, y: CALLS.high }), tile = (view.onScreen({ x: me.x, y: 0.55, z: me.z }).x - view.onScreen({ ...at, y: 0.55 }).x) / ASIDE;
     const set = (name: string, value: number) => this.box.style.setProperty(name, `${value.toFixed(1)}px`);
     set('--wx', wim.x); set('--wy', wim.y); set('--light', tile * (0.15 + 1.75 * light));
     this.box.style.setProperty('--dark', String(this.dream)); this.box.style.setProperty('--black', black.toFixed(3));

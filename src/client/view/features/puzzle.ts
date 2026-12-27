@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { FLAG, flagWay, lengthOf as tilesOf, spotAlong } from '../../../rules/features/grove';
 import { hogWay, toLand, TUNNEL, type Garden, type Stride } from '../../../rules/features/puzzle-board';
-import { OUT_AFTER } from '../../wim';
 import { along, FENCINGS, furrow, HOG_MS, MICE_MS, type Fencing, type Spot } from '../../fencing';
 import { ball, even, eye, onEgg, piece } from '../face';
 import { Batch, inkFill, inkLine } from '../ink';
@@ -253,14 +252,14 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
     /** Keeps track of when things happened, also while nobody is near, so that nothing is played late. Says whether it may rest: it is far away and no flag is on its way to it. */
     watch(now: number, there: boolean, near: Near | undefined): boolean {
       const { solved, open } = fencing;
-      // The gardens in the forest stay a surprise until the way there opens. The one of the first trail lies there without a flag until Wim is awake.
-      group.visible = (open || garden.lesson === true) && there;
+      // The gardens in the forest stay a surprise until the way there opens.
+      group.visible = open && there;
       if (group.visible) {
         if (solved && wasSolved === false) solvedAt = now;
         else if (solved && wasSolved === null) solvedAt = -1e9;
         wasSolved = solved;
         // The flag comes hopping from the garden before, once that one is solved.
-        if (wasOpen === false) comesAt = now + (garden.lesson ? OUT_AFTER : FLAG.wait);
+        if (wasOpen === false) comesAt = now + FLAG.wait;
       }
       wasOpen = open;
       const rests = near !== undefined && (now - comesAt) / FLAG.hop >= hops && !near(garden.x, garden.z, Math.hypot(garden.wide, garden.deep) / 2 + 3);

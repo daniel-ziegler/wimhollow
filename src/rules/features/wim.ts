@@ -1,6 +1,5 @@
-// Wim, the light blue spirit beside the ruin. It comes out of a lantern when someone lights it, and from then on it floats there for everyone.
-// Talk to it, and it says the first step that you haven't done yet. Only the lantern is saved.
-// client/wim.ts knows how far out of it Wim is, client/view/features/wim.ts draws both, and client/ui/features/wim.ts shows what Wim says.
+// Wim, the light blue spirit, a small spark that is beside each person from the beginning, on every land with a ruin. Nothing of it is saved but what it told people last.
+// Talk to it, and it says the first step that you haven't done yet. client/companion.ts moves it and answers by itself where it can, and client/ui/features/companion.ts shows what it says.
 import { byHand } from './crafting';
 import type { Adventure, Note } from '../adventure';
 import { holds, itemInfo, listItems, RECIPES, type ItemId, type RecipeId } from '../items';
@@ -17,41 +16,15 @@ import { hasSewn } from './patchwork';
 import { guideStep, isGuided, type GuideStep } from './guide-steps';
 import { isMissing } from './puzzle-places';
 import { GARDENS } from './puzzle-board';
-import { fromRuin, ruinOf, type Spot } from './ruin';
-import { lampSpot } from './testing';
+import { ruinOf } from './ruin';
 
 /** A line, and what fills its names in braces. */
 export type SaidLine = readonly [id: WimLineId, fills?: Fills];
 /** What Wim says. `needs`: what you still have to find for it, with how you get each. */
 export interface WimSays { text: string; needs: readonly { item: ItemId; have: number; of: number; how: string; /** The line that `how` comes from. */ hint?: WimLineId }[]; /** The lines that `text` is made of, so that a browser can show what people wrote for them. */ lines?: readonly SaidLine[]; /** What it is about, where the words change along the way. */ about?: string }
 
-/** Where the lantern stands, measured from the ruin's middle: the first of these with room for it. */
-const BESIDE_RUIN = [[3.1, 3.6], [2.3, 4], [3.6, 4.6], [1.2, 4.3], [2.4, 5.2]] as const;
-/** Where Wim floats, measured from the lantern: right of it on the screen. Nobody bumps into it. */
-const BESIDE_LANTERN = { x: 0.86, z: -0.77 } as const;
-/** From how far away it can be talked to, in tiles, with some room for a message that comes late. */
-const NEAR = 8;
-/** The lantern, on a land with a ruin. */
-export const lanternOf = (things: Iterable<Thing>): Thing | undefined => { for (const t of things) if (t.kind === 'wim_lantern') return t; return undefined; };
-/** Where Wim is, once someone has lit its lantern. */
-export function wimIn(things: Iterable<Thing>): Spot | null {
-  const lantern = lanternOf(things);
-  return lantern?.state.lit ? { x: lantern.x + BESIDE_LANTERN.x, z: lantern.z + BESIDE_LANTERN.z } : null;
-}
-
-/** Puts the lantern beside the ruin. When the ruin has moved it goes along, and stays lit. */
-function putLantern(adventure: Adventure) {
-  const ruin = ruinOf(adventure.thingsOf('ruin')), old = lanternOf(adventure.thingsOf('wim_lantern'));
-  if (!ruin) return;
-  const spots = BESIDE_RUIN.map(([x, z]) => fromRuin(ruin, x, z)), far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
-  if (old && spots.some(s => far(s, old) < 0.1)) return;
-  const at = spots.find(s => adventure.spotFor('wim_lantern', s.x, s.z)) ?? spots[0]!;
-  adventure.clearGround(at.x, at.z);
-  adventure.add('wim_lantern', at.x, at.z, { lit: old?.state.lit === true });
-  if (old) adventure.remove(old);
-  // The lamp of the test tools stood close by and looked the same.
-  for (const lamp of adventure.thingsOf('test_lamp')) if (far(lamp, lampSpot(adventure)) < 0.1) adventure.remove(lamp);
-}
+/** Whether Wim lives on this land. */
+export const hasWim = (things: Iterable<Thing>): boolean => ruinOf(things) !== undefined;
 
 /** How you get what a recipe needs: on land with a first trail, where some of each waits in the glade, then where worlds with gear differ, then anywhere. */
 function hintFor(adventure: Adventure, item: ItemId): WimLineId | undefined {
@@ -69,34 +42,12 @@ function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
   return { ...says('make.gather', { thing: name }, listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item, of]) => { const hint = hintFor(adventure, item); return { item, have: bag[item] ?? 0, of, how: hint ? wimLine(hint).text : '', ...(hint && { hint }) }; })), about };
 }
 
-/** Nobody hears these words: the browser says the step's line instead (client/companion.ts). They only tell one step from the next. */
-const plainly = (text: string): WimSays => ({ text, needs: [] });
-/** On the longer first trail. The goals say plainly what to do, and Wim says why. */
+/** On the longer first trail the browser hints at each step itself (client/companion.ts). It only asks here for what is still missing for something to make. */
+const MAKES: { readonly [S in GuideStep]?: RecipeId } = { axe: 'axe_stone', pick: 'pick_stone', planter: 'planter', wand: 'builders_wand', chest: 'storage_chest', sword: 'thorn_sword', boots: 'leather_boots' };
+export const madeAt = (step: GuideStep): RecipeId | null => MAKES[step] ?? null;
 function nextOnIntro(adventure: Adventure, player: Player, step: GuideStep): WimSays | null {
-  const bag = adventure.bag(player);
-  switch (step) {
-    case 'gather': return plainly('Branches lie under the trees, and stones by the water. Pick up a few of each. We’ll need them soon.');
-    case 'puzzle': return plainly('The builders’ old puzzles wake things up. The one with the red flag, down the path, is a good first one.');
-    case 'bench': return plainly('Put your workbench down here by the ruins, and we have a camp.');
-    case 'axe': return make(adventure, player, 'axe_stone');
-    case 'wood': return plainly('The trees here grow back quickly, so don’t be shy. Try your axe on one, and strike when the light is on the gold part.');
-    case 'tablet': return plainly('There’s a tablet in the ruins, with old letters on it. Go up to it and read it.');
-    case 'pick': return make(adventure, player, 'pick_stone');
-    case 'rock': return plainly('There’s a big grey rock beside the path up into the forest. Hold, and let go at the right moment.');
-    case 'garden2': return plainly('Follow the path up through the forest. The next puzzle is a bit harder than the first.');
-    case 'planter': return bag.planter ? plainly('Put your planter down close to the workbench.') : make(adventure, player, 'planter');
-    case 'seed': return plainly('That seed wants to grow. Put it in your planter.');
-    case 'wand': return make(adventure, player, 'builders_wand');
-    case 'build': return plainly('Hold your wand and build two pieces of a wall. Each takes a branch.');
-    case 'chest': return bag.storage_chest ? plainly('Put your storage chest down in our camp, for everything you don’t want to carry.') : make(adventure, player, 'storage_chest');
-    case 'garden3': return plainly('There’s one more puzzle, just along the path. Whatever wakes the next light must be there.');
-    case 'sword': return make(adventure, player, 'thorn_sword');
-    case 'imps': return plainly('Imps live in a clearing beside the stone path, and they wear thistles. Hit them right after they jump.');
-    case 'boots': return make(adventure, player, 'leather_boots');
-    case 'mantis': return plainly('The next old light hangs in the silk beside the stone path. Your Golden Thimble wakes her. When the ground turns red, get out of there.');
-    case 'sew': return plainly('Her light shines again! Open Patchwork in your bag, and put the Bramble Thorn in a pocket next to your sword.');
-    default: return null;
-  }
+  const recipe = madeAt(step);
+  return recipe && make(adventure, player, recipe);
 }
 /** On the first trail: what the group is learning now. */
 function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): WimSays | null {
@@ -108,7 +59,7 @@ function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): Wim
       const next = make(adventure, player, 'workbench');
       return next.needs.length && adventure.knows('thorn_sword') ? { ...next, ...says('wide.sword', undefined, next.needs) } : next;
     }
-    case 'puzzle': return says('wide.puzzle');
+    case 'puzzle': return says('wide.first');
     case 'seed': return says(!bag.gem_seed ? 'wide.sweet' : bag.planter || adventure.thingsOf('planter').length ? 'wide.plant' : 'wide.planter');
     case 'tuft': return says('wide.tuft');
     case 'sword': return make(adventure, player, 'thorn_sword');
@@ -170,22 +121,16 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
 }
 
 const topicOf = ({ about, text }: WimSays) => about ?? text;
-/** What Wim would talk about now. null while it is still in its lantern. */
-export const wimsTopic = (adventure: Adventure, player: Player) => (lanternOf(adventure.thingsOf('wim_lantern'))?.state.lit ? topicOf(nextStep(adventure, player)) : null);
+/** What Wim would talk about now. null where it doesn't live. */
+export const wimsTopic = (adventure: Adventure, player: Player) => (hasWim(adventure.thingsOf('ruin')) ? topicOf(nextStep(adventure, player)) : null);
 const heardNote = (adventure: Adventure, player: Player) => `wim:${adventure.key(player)}`;
 /** What it told this person last. */
 export const heardFromWim = (adventure: Adventure, player: Player) => adventure.recall(heardNote(adventure, player)) ?? null;
 
 export const wim: Feature = {
-  open: putLantern,
-  use: {
-    wim_lantern(adventure, _player, lantern) { if (!lantern.state.lit) adventure.change(lantern, { lit: true }); },
-  },
   /** { talk: true }: they talk to it. */
   ask(adventure, player, { talk }) {
-    const at = wimIn(adventure.things.values());
-    // On the longer first trail it goes along with everyone.
-    if (talk !== true || !at || (!adventure.intro && Math.hypot(player.x - at.x, player.z - at.z) > NEAR)) return;
+    if (talk !== true || !hasWim(adventure.thingsOf('ruin'))) return;
     const next = nextStep(adventure, player), topic = topicOf(next);
     if (heardFromWim(adventure, player) !== topic) adventure.remember(heardNote(adventure, player), topic);
     // Where the goals don't show from the start, they come from Wim. In worlds with gear this note is for the tablet, a step of the longer trail.
