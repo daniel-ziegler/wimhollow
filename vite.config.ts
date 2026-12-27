@@ -58,7 +58,11 @@ const stylesInside: Plugin = {
 };
 const versionFile: Plugin = {
   name: 'version-file',
-  generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made }) }); },
+  async generateBundle() {
+    // What is new on ?test=feel, so that a page from before can say it.
+    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts');
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: FRESH.filter(f => !f.old).map(({ id, name }) => ({ id, name })) }) });
+  },
 };
 
 /** The land everyone plays on, made ahead for the server. Not while `npm run dev` builds again and again, because it takes seconds. */
