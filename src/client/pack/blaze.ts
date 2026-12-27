@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { tuned } from '../tune';
 import type { FlameBox } from '../view/flame-box';
+import { UNDER } from './one-flame';
 import { clamp } from '../../rules/numbers';
 
 /** lasts: how long a spot burns, in milliseconds. slow and fast: how quickly the tip has to move to leave any fire, and all of it, in tiles a second. */
@@ -19,19 +20,21 @@ const FULL = 0.42;
 /** How long the air takes to hold fire back, in milliseconds. */
 const HELD = 90;
 
-const VERTEX = /* glsl */`in vec4 aWay; out vec4 vWay; void main() { vWay = aWay; vec4 v = viewMatrix*vec4(position, 1.); v.z -= .2; gl_Position = projectionMatrix*v; }`;
+const VERTEX = /* glsl */`${UNDER} in vec4 aWay; out vec4 vWay; void main() { vWay = aWay; vec4 v = viewMatrix*vec4(position, 1.); v.z -= .2; gl_Position = projectionMatrix*v; vUnder = under(position.y, -.2); }`;
 /** vWay: tiles along the way of the tip, tiles from the tip toward the hand, how much of its time is over, and how strong it is. */
-const FIRE = /* glsl */`in vec4 vWay; uniform float uLong, uTorn, uLicks, uEmbers, uMany, uFuller, uTaper;
+const FIRE = /* glsl */`in vec4 vWay; in float vUnder; uniform float uLong, uTorn, uLicks, uEmbers, uMany, uFuller, uTaper;
 void main() {
   float s = vWay.x, y = vWay.y, old = clamp(vWay.z, 0., 1.), T = uTime; float strong = vWay.w; if (strong <= .01) discard;
   // Long streaks that lie along the way, with finer ones in them. Each goes out in its own time, so it comes apart into tongues.
   float streak = ns(vec2(s*1.5*uGrain + T*1.1, y*6.5*uGrain + 3.)), fine = ns(vec2(s*4.2*uGrain + T*3.4, y*11.*uGrain + 40.)), n = streak*.68 + fine*.32;
-  float lick = ns(vec2(s*3.2 + T*2.4, 4.)), outer = y + uLicks*lick*(.1 + 1.35*old), inner = uLong*(1. - .8*uTaper*pow(old, .6) + .34*uTorn*(ns(vec2(s*1.3 - T*.5, 8.)) - .5)*smoothstep(0., .4, old)) - y - .05;
+  float lick = ns(vec2(s*3.2 + T*2.4, 4.)), outer = y + uLicks*lick*(.1 + 1.35*old), inner = uLong*(1. - .55*uTaper*pow(old, .6) + .34*uTorn*(ns(vec2(s*1.3 - T*.5, 8.)) - .5)*smoothstep(0., .4, old)) - y - .05;
   float edge = min(outer/.13, inner/.3), h = min(1.05, edge) + uFuller*clamp(edge, 0., 1.) + (n - .5)*1.5*uTorn*(.3 + old) - old*1.12 - (1. - strong)*1.1;
+  // Late, only the longest streaks would be left, as thin lines. So gaps open along the way, and what is thin goes out first.
+  h -= smoothstep(.28, .75, old)*(.16 + 1.3*uTorn*smoothstep(.35, .75, ns(vec2(s*2.6*uGrain, 21.))));
   // What is left of it at the end: a few embers.
   vec3 c = cell(vec2(s*4.6 - T*.4, y*6.)); float big = .3*uEmbers*smoothstep(.3, .55, old)*(1. - smoothstep(.7, 1., old))*step(1. - .38*uMany, c.z), d = big - length((c.xy - vec2(s*4.6 - T*.4, y*6.))*vec2(1., .8));
   if (d > 0. && h <= 0. && y < uLong) h = .27 + 2.*d;
-  heat(h*.95, uSolid);
+  heat(h*.95, uSolid, vUnder);
 }`;
 export const BLAZE_SHADER = { vertex: VERTEX, fragment: FIRE };
 
