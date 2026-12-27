@@ -1,7 +1,6 @@
 // What Wim says, in a bubble over it: by itself when you come close (client/companion.ts), and when you talk to it with a click or tap on it, or with E while nothing else is there to use.
 import type { WimSays } from '../../../rules/features/wim';
 import { companionOf } from '../../companion';
-import { inNewWords } from '../../wim-lines';
 import { fightOf } from '../../fight';
 import { CALLING } from '../../view/features/companion';
 import { showing } from '../showing';
@@ -22,18 +21,18 @@ const DOWN = { x: 0.6691, z: 0.7431 }, UP = 0.8391;
 
 export const wim: StartScreen = (app: App) => {
   const { game } = app, mine = companionOf(game), fight = fightOf(game), bubble = document.createElement('div');
-  let shown: string | null = null, had = '', asked = false, still = 0, was = { x: 0, z: 0 };
+  let shown: string | null = null, had = '', asked = false, again = false, still = 0, was = { x: 0, z: 0 };
   bubble.id = 'companion-says'; bubble.className = 'wim-says'; bubble.hidden = true;
   bubble.setAttribute('role', 'status');
   bubble.addEventListener('click', () => mine.skip());
   document.getElementById('hud')!.append(bubble);
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
   const having = () => JSON.stringify([game.bag, [...game.recipes]]);
-  const ask = () => { had = having(); asked = true; app.ask('wim', { talk: true }); };
+  const ask = () => { again = asked && mine.isAnswer; had = having(); asked = true; app.ask('wim', { talk: true }); };
   const talk = () => {
     if (mine.isNew) return;
     if (mine.words) { mine.skip(); return; }
-    asked = false;
+    asked = again = false;
     if (!mine.answers()) ask();
   };
   const click = (x: number, z: number) => {
@@ -51,8 +50,8 @@ export const wim: StartScreen = (app: App) => {
   return {
     welcome() { mine.forget(); },
     /** What you just did may have been what it told you. */
-    changed() { if (mine.words && asked && having() !== had) ask(); },
-    news(news) { if (asked) mine.say(inNewWords(news as WimSays)); },
+    changed() { if (mine.isAnswer && asked && having() !== had) ask(); },
+    news(news) { if (asked) mine.hears(news as WimSays, again); },
     key(code) { if (!mine.words || code !== 'Escape') return false; mine.hush(); return true; },
     frame(now, elapsedMs) {
       const { x, z } = game.position;
