@@ -1,6 +1,7 @@
 // The goals as they stand for you, and the big places in the world that each one is about.
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
 import type { GoalsNews } from '../rules/features/goals';
+import { openShrine } from './levels';
 import { bestAxe, cuts, treesOf } from '../rules/chopping';
 import { cropOf, isRipe } from '../rules/crops';
 import type { Thing } from '../rules/things';
@@ -69,7 +70,7 @@ function lightsGoal(game: Game, told: GoalsNews): Goal[] {
 /** After it: a first piece for one of the two other roles. */
 function rolesGoal(game: Game): Goal[] {
   const { recipes, bag } = FROM_MANTIS.recipes.every(r => game.recipes.has(r)) ? { recipes: FROM_MANTIS.recipes, bag: game.bag } : { recipes: [], bag: game.bag };
-  return recipes.length ? [{ text: `Craft an ${itemInfo(recipes[0]!).name} to protect, or a ${itemInfo(recipes[1]!).name} with a ${itemInfo('life_pendant').name} to heal`, done: Boolean(bag.acorn_shield || (bag.bloom_staff && bag.life_pendant)), id: 'roles', places: () => [] }] : [];
+  return recipes.length ? [{ text: `Craft an ${itemInfo(recipes[0]!).name}, or a ${itemInfo(recipes[1]!).name} and a ${itemInfo('life_pendant').name}`, done: Boolean(bag.acorn_shield || (bag.bloom_staff && bag.life_pendant)), id: 'roles', places: () => [] }] : [];
 }
 /** And then the next of the lights: the Wartlock's, in the Mushroom Hollow, where the puzzle of stacked stones gives what wakes it. */
 function nextLight(game: Game, told: GoalsNews): Goal[] {
@@ -91,10 +92,13 @@ export function whereNext(game: Game): { x: number; z: number } | null {
 /** Where Wim hovers, and how far from its middle. */
 export interface Stop { x: number; z: number; aside: number }
 /** Where Wim should be, or null for beside you, and what it says to whoever comes close. */
-export interface Next { stop: Stop | null; line: WimLineId | null }
-/** On the longer first trail this is what comes next, and elsewhere the closest place of a goal. now: where it is already, so that it doesn't change between two that are as good. */
+export interface Next { stop: Stop | null; line: WimLineId | null; /** It says its line once, wherever you are, and leads you there after a while. */ leads?: true }
+/** On the longer first trail this is what comes next, and elsewhere a shrine while you can level up, or else the closest place of a goal. now: where it is already, so that it doesn't change between two that are as good. */
 export function nextFor(game: Game, now: Stop | null): Next {
   const told = TOLD.get(game), far = (p: { x: number; z: number }) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
+  // On the first trails XP adds up unseen until their end, so this never takes over there.
+  const shrine = openShrine(game, now);
+  if (shrine) return { stop: { x: shrine.x, z: shrine.z, aside: 1.2 }, line: 'shrine', leads: true };
   if (!told) return { stop: null, line: null };
   if (game.intro && told.guide) {
     const { hover, line = null, places } = onIntro(game, told.guide).at(-1)!, at = hover?.(now) ?? null, place = at ? null : places()[0];
