@@ -1,6 +1,7 @@
 // Draws wild land a chunk at a time, as you come near it.
 import * as THREE from 'three';
 import { grassTints, sunUnder } from '../areas/flora';
+import { Heaps } from '../areas/heaps';
 import { AreaThings, shadesOf } from '../areas/things';
 import { deckAt } from '../../../rules/decks';
 import { CHUNK, chance, noise } from '../../../rules/forest';
@@ -135,6 +136,7 @@ export class ForestView implements LandView {
   private drawnAt = { x: 1e9, z: 1e9, wide: 0, tall: 0 };
   private readonly fine: number;
   private readonly areas: AreaThings | null = null;
+  private readonly heaps: Heaps | null = null;
   private readonly groundShape = new THREE.PlaneGeometry(CHUNK, CHUNK).rotateX(-Math.PI / 2).translate(CHUNK / 2, 0, CHUNK / 2);
   /** What every plant is drawn on, and the same with more corners, for the few places where someone bends them. Both look the same for plants at rest. */
   private readonly card = new THREE.PlaneGeometry(1, 1);
@@ -174,6 +176,7 @@ export class ForestView implements LandView {
     if (this.wild.area) { this.areas = new AreaThings(land.map.scenery, { right: this.right, up: this.up, from: this.lookFrom }); this.group.add(this.areas.group); }
     this.ripples = new Ripples(this.wild.shore, (x, z) => this.above(x, z));
     this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), grassTints(this.wild, start, tiles), { right: this.right, up: this.up, away: this.away });
+    if (this.areas) { this.heaps = new Heaps(land.map.scenery, this.paint.soil); this.group.add(this.heaps.group); }
     this.group.add(feet(this.paint.values.uTime, this.paint.values.uPeople));
     if (this.wild.raised) {
       const { uHigh, uHighFrom, uTime, uPeople } = this.paint.values;
@@ -442,7 +445,7 @@ export class ForestView implements LandView {
     this.ripples.frame(look.people, look.elapsed, v.uRipples.value);
 
     const { x, z } = look.focus;
-    this.hollow?.frame(look); this.areas?.frame(look, this.settings.fade ? this.settings.open : 0); this.waterfall?.frame(look);
+    this.hollow?.frame(look); this.areas?.frame(look, this.settings.fade ? this.settings.open : 0); this.heaps?.frame(look.focus.x, look.focus.z, look.wide, look.tall); this.waterfall?.frame(look);
     this.fireflies.frame(look, [...this.chunks.values()].flatMap(c => c.lamp ?? []));
     this.flapkins.frame(look, this.chunks.values());
     const missing: { cx: number; cz: number; far: number; chunk: Chunk | undefined }[] = [], needed = new Set<number>();
@@ -664,7 +667,7 @@ export class ForestView implements LandView {
     for (const { mesh } of this.stands) { mesh.geometry.dispose(); mesh.dispose(); }
     this.hollow?.dispose(); this.waterfall?.dispose(); this.mountain?.dispose(); this.paint.values.uHigh.value?.dispose(); this.paint.bank.dispose(); this.paint.bankPlants.dispose(); this.bankShape.dispose(); this.unseen.dispose();
     this.fireflies.dispose(); this.flapkins.dispose(); lateShadows(null); this.lateMap.dispose();
-    this.shore?.dispose(); this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uTints.value.dispose(); this.areas?.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
+    this.shore?.dispose(); this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uTints.value.dispose(); this.areas?.dispose(); this.heaps?.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
     for (const band of this.river?.children ?? []) (band as THREE.Mesh).geometry.dispose(); this.paint.river.dispose();
     this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.leaves.dispose(); this.paint.nearby.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose(); this.bendy.dispose();
   }

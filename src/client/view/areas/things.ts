@@ -9,6 +9,7 @@ import { STRUCK, sway, TOUCH, type Swing } from '../forest/hollow-things';
 import { custom, marks, TREE } from '../ink';
 import { breath, decoded } from '../decoded';
 import { ease, openAt } from '../opening';
+import { heapCovers } from './heaps';
 import type { Look } from '../land';
 import { LAMPLIGHT, type Lamp } from '../sky';
 import sheets from './sheets.json';
@@ -18,7 +19,7 @@ const PICTURES = import.meta.glob('./*.webp', { eager: true, query: '?url', impo
 type Card = readonly [x: number, y: number, wide: number, high: number, left: number, bottom: number, right: number, top: number, least: number, most: number];
 const cardsOf = (look: number) => { const { key, area } = GRANDS[look]!; return (sheets[area].cards as unknown as Record<string, readonly Card[]>)[key] ?? []; };
 const RISE = 0.7660444; // how much of a height shows on the screen
-/** The wind moves these: how far, at the top. */
+/** The wind moves these: how far, at the top. The giant trunks have -1 there instead, and earth on their roots. */
 const SWAYS: { readonly [A in AreaId]?: number } = { birches: 0.1, flowers: 0.16 };
 const HIGHEST = 30; // where the giant trunks end, above any picture
 const topOf = (top: number) => (top > 15 ? HIGHEST : top), isTrunk = (s: Scenery) => GRANDS[s.look!]!.key.startsWith('trunk'), isRuin = (s: Scenery) => { const { key } = GRANDS[s.look!]!; return key.includes('ruin') || isDeck(key); };
@@ -32,13 +33,13 @@ const BUMPED = 0.26;
 const yields = ({ look }: Scenery) => { const { foot } = GRANDS[look!]!; return foot > 0 && foot < 2.1; };
 const NUMBERS = 20, SOON = 30, FAR = 90; // tiles around the picture where an area's sheet is fetched, and where it is let go
 
-const VERTEX = /* glsl */`in vec4 aSpot, aFrame, aAt, aNear, aLean; uniform vec3 uRight; uniform vec2 uSheet; uniform float uTime; out vec3 vAt, vPlain; out vec2 vUv, vDepth; flat out vec4 vOwn; flat out float vShown, vOpens, vNearer; out float vUp;
+const VERTEX = /* glsl */`in vec4 aSpot, aFrame, aAt, aNear, aLean; uniform vec3 uRight; uniform vec2 uSheet; uniform float uTime; out vec3 vAt, vPlain; out vec2 vUv, vDepth; flat out vec4 vOwn; flat out float vShown, vOpens, vNearer, vRooted; out float vUp;
 float wave(float t) { return sin(t) + .5*sin(t*1.7 + 1.); }
 void main() { vec2 k = position.xy + .5; vec2 s = mix(aFrame.xy, aFrame.zw, k)*aSpot.z; vUv = vec2(mix(aAt.x + 1., aAt.z - 1., k.x), mix(aAt.w - 1., aAt.y + 1., k.y))/uSheet; vUp = s.y; s.y *= 1. + aLean.y;
-  float lean = max(s.y, 0.)*max(s.y, 0.)*.022*aNear.z*(.4 + wave(uTime*.9 + aSpot.x*.35 + aSpot.y*.2)) + max(s.y, 0.)*aLean.x;
-  vPlain = vec3(aSpot.x, 0., aSpot.y) + uRight*s.x + vec3(0., s.y/${RISE}, 0.); vAt = vPlain; vOwn = vec4(aNear.xy*aSpot.z, aNear.w > 1.5 && aNear.w < 2.5 ? 1. : 0., aSpot.w); vOpens = aLean.z; vNearer = aLean.w; vShown = aNear.w > 1.5 ? 1. : aNear.w;
+  float lean = max(s.y, 0.)*max(s.y, 0.)*.022*max(aNear.z, 0.)*(.4 + wave(uTime*.9 + aSpot.x*.35 + aSpot.y*.2)) + max(s.y, 0.)*aLean.x;
+  vPlain = vec3(aSpot.x, 0., aSpot.y) + uRight*s.x + vec3(0., s.y/${RISE}, 0.); vAt = vPlain; vOwn = vec4(aNear.xy*aSpot.z, aNear.w > 1.5 && aNear.w < 2.5 ? 1. : 0., aSpot.w); vOpens = aLean.z; vNearer = aLean.w; vRooted = step(aNear.z, -.5); vShown = aNear.w > 1.5 ? 1. : aNear.w;
   gl_Position = projectionMatrix*viewMatrix*vec4(vPlain + uRight*lean, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`;
-const FRAGMENT = /* glsl */`in vec3 vAt, vPlain; in vec2 vUv, vDepth; flat in vec4 vOwn; flat in float vShown, vOpens, vNearer; in float vUp; uniform sampler2D uPicture, uNear; uniform vec3 uFrom, uRight, uUp, uMe; uniform float uOpen;
+const FRAGMENT = /* glsl */`in vec3 vAt, vPlain; in vec2 vUv, vDepth; flat in vec4 vOwn; flat in float vShown, vOpens, vNearer, vRooted; in float vUp; uniform sampler2D uPicture, uNear; uniform vec3 uFrom, uRight, uUp, uMe; uniform float uOpen;
 void main() { vec4 c = texture(uPicture, vUv); if (c.a < .5) discard;
   // A giant trunk comes and goes in fine dots.
   if (vShown < .999 && fract(52.9829189*fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) >= vShown) discard;
@@ -47,8 +48,11 @@ void main() { vec4 c = texture(uPicture, vUv); if (c.a < .5) discard;
   if (uOpen*vOpens > 0.) { vec3 d = at - uMe - vec3(0., .5, 0.); if (dot(d, uFrom) > .35) { vec2 q = vec2(dot(d, uRight), dot(d, uUp)); if (length(q) < uOpen*vOpens) discard; } }
   // Whoever walks on it stands in front of it.
   gl_FragDepth = (vDepth.x + (near + vNearer)*vDepth.y)*.5 + .5;
+  // Earth clings to the roots of a giant trunk, up to where its bark begins.
+  c.rgb /= pow(c.a, 2.2);
+  if (vRooted > .5) { float n = sin(at.x*2.3 + at.y*1.7)*sin(at.z*2.9 - at.y)*.22 + sin(at.x*6.1 - at.z*3.)*sin(at.z*5.3 + at.y*7.)*.1, l = dot(c.rgb, vec3(.3, .5, .2)); c.rgb = mix(c.rgb, vec3(.27, .135, .068)*(.45 + 3.2*l), .85*smoothstep(1.35, .35, at.y + n)); }
   vec3 k = lightOn(at); if (vOwn.z > 0.) k = mix(k, vec3(1.02, 1.06, 1.1), uDark*vOwn.z*smoothstep(.15, .6, vUp/vOwn.w));
-  o = vec4(screen(inMist(inLight(c.rgb/pow(c.a, 2.2), k), mistOn(at))), 1.); }`;
+  o = vec4(screen(inMist(inLight(c.rgb, k), mistOn(at))), 1.); }`;
 
 /** Where a sheet is painted and how near, small enough to ask it which points hide you. */
 interface Outline { readonly wide: number; readonly solid: Uint8Array; readonly near: Uint8Array }
@@ -221,7 +225,7 @@ export class AreaThings {
           if (across + r * s.size < -wide / 2 - size || across + l * s.size > wide / 2 + size || high + t * s.size < -tall / 2 - size || high + b * s.size > tall / 2 + size) continue;
           const own = GRANDS[s.look!]!, glows = area === 'glow' && own.foot > 0;
           if (!isRuin(s)) { const last = this.drawn.at(-1); if (last?.s === s) last.cards++; else this.drawn.push({ s, mesh, first: cards.length / NUMBERS, cards: 1 }); }
-          cards.push(s.x, s.z, s.size, t * s.size, l, b, r, t, ax, ay, ax + w, ay + h, least, most, own.foot > 0 ? SWAYS[area] ?? 0 : 0, isRuin(s) ? 3 : glows ? 2 : shown, ...this.leanOf(s), isDeck(own.key) ? -0.06 : 0.1);
+          cards.push(s.x, s.z, s.size, t * s.size, l, b, r, t, ax, ay, ax + w, ay + h, least, most, isTrunk(s) ? -1 : own.foot > 0 ? SWAYS[area] ?? 0 : 0, isRuin(s) ? 3 : glows ? 2 : shown, ...this.leanOf(s), isDeck(own.key) ? -0.06 : 0.1);
         }
       }
       const { geometry: shape } = mesh, count = cards.length / NUMBERS;
@@ -261,7 +265,8 @@ const SHADES = GRANDS.map(({ key, area, foot }, look): readonly Circle[] => {
 });
 /** Where no plants grow around one of them, at size 1. The floors of the larger ruins stay clear too. */
 export function groundOf(look: number): readonly (readonly [x: number, z: number, r: number])[] {
-  const { key, foot, tall } = GRANDS[look]!, own = FEET[key]!;
+  const { key, foot, tall } = GRANDS[look]!, own = FEET[key]!, heap = heapCovers(key);
+  if (heap) return [...own.map(([x, z, r]) => [x, z, r + 0.1] as const), ...heap];
   if (key.startsWith('step')) return [[0, 0, 0.6]];
   if (isDeck(key)) return floorOf(turnOf(key)).map(([x, z]) => [x, z, 1.35]);
   if (key.includes('ruin')) return [...own, ...(PAVED.has(key) ? [[0.2, 0.2, 2.7] as const] : [])];
