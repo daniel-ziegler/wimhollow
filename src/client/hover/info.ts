@@ -6,6 +6,7 @@ import { itemInfo, isItemId, type ItemId } from '../../rules/items';
 import { fullHealth, kindOf, type ImpKind } from '../../rules/features/kinds';
 import { DROPS } from '../../rules/features/drops';
 import { wimIn } from '../../rules/features/wim';
+import { isOre, ORES } from '../../rules/mining';
 import { thingInfo, type ThingKind } from '../../rules/things';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
@@ -45,6 +46,7 @@ const ITEMS_SAY: Partial<Record<ItemId, string>> = {
   glowcap: 'A small mushroom that shines at night.', gem_seed: 'Plant it in the grass, and a gem plant grows.',
 };
 const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: string; what?: string; name?: string }>> = {
+  ore_rock: { tall: 1, wide: 0.7, text: 'Break it with a pickaxe. It grows back.' },
   workbench: { tall: 1.1, wide: 0.75, text: 'Where you craft weapons, tools and gear.' }, chest: { tall: 0.75, wide: 0.5, text: 'Something is waiting in it.' }, storage_chest: { tall: 0.75, wide: 0.5, text: 'Keeps your things. Raiders like full ones.' },
   gem_plant: { tall: 0.95, wide: 0.42, text: 'Grows gem fruit, and sometimes a new seed.', what: 'Plant' }, wim_lantern: { tall: 1.5, wide: 0.35, text: 'Wim lived in here until somebody lit it.', name: 'Wim’s lantern' },
   planter: { tall: 0.6, wide: 0.45, text: 'For growing crops. They like water.' },
@@ -99,7 +101,7 @@ export class Around {
         continue;
       }
       const say = THINGS_SAY[kind];
-      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: { thing: id }, tell: () => ({ name: say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Keep raiders off a full storage chest to get its key.' : say.text, health: null, item: null, has: null }) });
+      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Keep raiders off a full storage chest to get its key.' : say.text, health: null, item: null, has: null }) });
     }
     return out;
   }

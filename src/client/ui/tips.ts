@@ -75,7 +75,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   spool_quiver: { does: [`For the Willow Bow: your arrows stay for ${seconds(QUIVER.lies)}, up to ${QUIVER.most} of them. Call them all back, out of whoever they are stuck in and through every enemy on their way.`, `${QUIVER.stitch} through one enemy stun it. Your next shot then looses all that you caught at once.`] },
   // Boots
   leather_boots: { does: ['For getting away: a quick dash.'] },
-  clover_boots: { does: ['For healing while you move: a dash that ends in a burst for everyone near you.'] },
+  clover_boots: { does: ['For healing while you move: a dash that ends in a burst for everyone near you.', 'They bring luck: rare finds are more likely when you mine.'] },
   // Pendants. What they do to other pieces stands here, and never on those pieces.
   fire_pendant: { does: ['For more damage: throws a ball of fire.', `An attached main hand burns enemies for ${percent(FIRE.part)} more damage. The last hit of its combo deals ${FIRE.third} more and sends fire along the ground.`, hurts()] },
   lightning_pendant: { does: ['For groups: throws lightning that jumps on.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its combo deals ${LIGHTNING.bolt} more and stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
@@ -112,6 +112,9 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   workbench: { is: 'Tool', does: ['Place it and use it to craft everything you have a recipe for.'] },
   builders_wand: { is: 'Tool', does: ['Builds walls, floors, doors and storage chests from branches.', 'Walls and doors keep enemies away from your plants.'] },
   spark: { is: 'Keepsake', does: ['From beating the Wartlock. It does nothing.'] },
+  pick_stone: { is: 'Tool', does: ['Breaks rocks for stone, amber and silver. Hold, and let go when the ring reaches the gold.'] },
+  pick_amber: { is: 'Tool', does: ['Breaks rocks with fewer blows, leaves more time for a perfect one, and finds rare gems more often.'] },
+  pick_silver: { is: 'Tool', does: ['The best pickaxe: the fewest blows, the most time for a perfect one, and the most rare gems.'] },
   // The garden
   planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
   garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
@@ -123,10 +126,12 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   dewberry: from('Grows wild in the forest, and in planters.'), bellsquash: from('Grows wild beside the forest’s paths, and in planters.'),
   moonmorel: from('Grows wild in the Mushroom Hollow, and in planters.'), cloudberry: from('Grows wild on the mountain, and in planters.'),
   // Materials: only where to get more. What people make from them is added by itself, see usesOf in stats.ts.
-  gem_seed: { is: 'Seed', does: ['Grows in the grass or in a planter. It lies in the forest.'] }, glow_gem: from('Plant gem seeds and pick what grows.'), branch: from('Lies under the trees in the forest.'), stone: from('Lies beside water, and here and there in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
+  gem_seed: { is: 'Seed', does: ['Grows in the grass or in a planter. It lies in the forest.'] }, glow_gem: from('Plant gem seeds and pick what grows.'), branch: from('Lies under the trees in the forest.'), stone: from('From rocks, and beside water in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
   thistle_tuft: from('From imps and thistle cubs.'), golden_acorn: from('Rare, in the forest. The crow by the gardens trades a hint for it.'), rose_truffle: from('Rare, in the Mushroom Hollow. The crow by the cairns trades a hint for it.'),
-  reed: from('Grows along the water in the forest.'), amber: from('Lies at the foot of oaks in the forest.'), moon_moss: from('Grows in the Mushroom Hollow.'),
+  reed: from('Grows along the water in the forest.'), amber: from('From amber rocks, and at the foot of oaks in the forest.'), moon_moss: from('Grows in the Mushroom Hollow.'),
   edelweiss: from('Grows on the mountain.'), ice_shard: from('Lies on the mountain.'),
   soft_fur: drops('cub'), beeswax: drops('hive'), wobble_stone: drops('totter'), whirl_feather: drops('whirl'), bell_petal: drops('bellstilt'),
-  cloud_wool: drops('fleecer', ' on the mountain'), horn_chip: drops('oompaw', ' on the mountain'), iron_nugget: drops('moletain', ' on the mountain'),
+  cloud_wool: drops('fleecer', ' on the mountain'), horn_chip: drops('oompaw', ' on the mountain'), dawnsilver: from('From silver rocks on the mountain.'),
+  star_iron: from('Rare, in plain rocks.'), black_opal: from('Extremely rare, in plain rocks.'), blue_amber: from('Rare, in amber rocks.'), sunstone: from('Extremely rare, in amber rocks.'), moonstone: from('Rare, in silver rocks.'), star_sapphire: from('Extremely rare, in silver rocks.'),
+  iron_nugget: drops('moletain', ' on the mountain'),
 };

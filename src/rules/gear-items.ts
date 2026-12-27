@@ -63,6 +63,10 @@ export const GEAR_ITEMS = {
   storm_pearl: { name: 'Storm Pearl', group: 'tools', own: true },
   /** From the Seamantis. With it people have a patchwork board, see features/patchwork.ts. */
   needle: { name: 'Needle', group: 'tools', own: true },
+  // For mining, see features/mining.ts.
+  pick_stone: { name: 'Stone Pickaxe', group: 'tools' },
+  pick_amber: { name: 'Amber Pickaxe', group: 'tools' },
+  pick_silver: { name: 'Silver Pickaxe', group: 'tools' },
   // For the garden, see features/farming.ts.
   planter: { name: 'Planter', group: 'tools', use: 'Place' },
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },
@@ -89,6 +93,14 @@ export const GEAR_ITEMS = {
   cloud_wool: { name: 'Cloud wool', group: 'materials' },
   horn_chip: { name: 'Horn chip', group: 'materials' },
   iron_nugget: { name: 'Iron nugget', group: 'materials' },
+  // Mined out of rocks, see rules/mining.ts. The rare ones are for very strong recipes, which don't exist yet.
+  dawnsilver: { name: 'Silver', group: 'materials' },
+  star_iron: { name: 'Chunk of star iron', group: 'gems' },
+  black_opal: { name: 'Sliver of black opal', group: 'gems' },
+  blue_amber: { name: 'Blue amber chip', group: 'gems' },
+  sunstone: { name: 'Sliver of sunstone', group: 'gems' },
+  moonstone: { name: 'Moonstone chip', group: 'gems' },
+  star_sapphire: { name: 'Sliver of star sapphire', group: 'gems' },
 } as const satisfies Record<string, ItemInfo>;
 export type GearItemId = keyof typeof GEAR_ITEMS;
 
@@ -99,25 +111,28 @@ export const GEAR_RECIPES = {
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
+  pick_stone: { makes: 'pick_stone', needs: { branch: 3, stone: 4 } },
+  pick_amber: { makes: 'pick_amber', needs: { pick_stone: 1, branch: 2, amber: 6 } },
+  pick_silver: { makes: 'pick_silver', needs: { pick_amber: 1, branch: 2, dawnsilver: 6 } },
   leather_boots: { makes: 'leather_boots', needs: { thistle_tuft: 2, reed: 2 } },
   fire_pendant: { makes: 'fire_pendant', needs: { ember: 1, amber: 3, glowcap: 3 } },
   bloom_staff: { makes: 'bloom_staff', needs: { branch: 4, glow_gem: 3, amber: 1 } },
   harvest_sickle: { makes: 'harvest_sickle', needs: { branch: 2, stone: 4, glow_gem: 2 } },
   acorn_maul: { makes: 'acorn_maul', needs: { branch: 6, stone: 6, wobble_stone: 3 } },
-  // Simple ones for now, until there is more to craft with. Each weapon of the second tier is made from the older one that it is held like. All of them should take METAL, and iron nuggets stand in for it until it can be mined.
+  // Simple ones for now, until there is more to craft with. Each weapon of the second tier is made from the older one that it is held like. All of them take METAL, which people mine on the mountain. A rock gives 2.
   greatsword: { makes: 'greatsword', needs: { branch: 6, stone: 6, glow_gem: 4, thistle_tuft: 3 } },
   willow_bow: { makes: 'willow_bow', needs: { branch: 5, reed: 4, thistle_tuft: 2 } },
   spool_quiver: { makes: 'spool_quiver', needs: { branch: 2, reed: 3, soft_fur: 1 } },
   pincushion: { makes: 'pincushion', needs: { thistle_tuft: 4, soft_fur: 2, amber: 1 } },
   swallowtail: { makes: 'swallowtail', needs: { stone: 4, whirl_feather: 2, reed: 2 } },
   fiddlehead: { makes: 'fiddlehead', needs: { reed: 5, moon_moss: 2, glow_gem: 2 } },
-  moonsliver: { makes: 'moonsliver', needs: { thorn_sword: 1, iron_nugget: 3 } },
-  frostfang: { makes: 'frostfang', needs: { greatsword: 1, iron_nugget: 5 } },
-  bellringer: { makes: 'bellringer', needs: { acorn_maul: 1, iron_nugget: 4 } },
-  ramhorn_bow: { makes: 'ramhorn_bow', needs: { willow_bow: 1, iron_nugget: 3 } },
-  cloud_staff: { makes: 'cloud_staff', needs: { bloom_staff: 1, iron_nugget: 3 } },
-  edelweiss_spear: { makes: 'edelweiss_spear', needs: { branch: 6, iron_nugget: 4 } },
-  storm_staff: { makes: 'storm_staff', needs: { bloom_staff: 1, iron_nugget: 3 } },
+  moonsliver: { makes: 'moonsliver', needs: { thorn_sword: 1, dawnsilver: 6 } },
+  frostfang: { makes: 'frostfang', needs: { greatsword: 1, dawnsilver: 10 } },
+  bellringer: { makes: 'bellringer', needs: { acorn_maul: 1, dawnsilver: 8 } },
+  ramhorn_bow: { makes: 'ramhorn_bow', needs: { willow_bow: 1, dawnsilver: 6 } },
+  cloud_staff: { makes: 'cloud_staff', needs: { bloom_staff: 1, dawnsilver: 6 } },
+  edelweiss_spear: { makes: 'edelweiss_spear', needs: { branch: 6, dawnsilver: 8 } },
+  storm_staff: { makes: 'storm_staff', needs: { bloom_staff: 1, dawnsilver: 8 } },
   acorn_shield: { makes: 'acorn_shield', needs: { branch: 4, stone: 2, amber: 1 } },
   glow_lantern: { makes: 'glow_lantern', needs: { glow_gem: 2, reed: 3, amber: 1 } },
   clover_boots: { makes: 'clover_boots', needs: { soft_fur: 3, moon_moss: 2, reed: 3 } },
