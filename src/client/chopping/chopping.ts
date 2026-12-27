@@ -324,7 +324,7 @@ export class Chopping implements Scene {
   /** Whether its treetop hides you, so that it has to open. */
   private covers(t: Tree) { const { x, z } = this.me?.shown ?? this.game.position, back = (t.x - x) * DOWN.x + (t.z - z) * DOWN.z; return t.state === 'stands' && back > 1 && back < 4.4 && Math.abs((x - t.x) * DOWN.z - (z - t.z) * DOWN.x) < 0.9; }
   /** How much higher the light goes when you stand in front of the trunk, where you would hide it. */
-  private get above() { const t = this.mine.tree, { x, z } = this.game.position; return t && (x - t.x) * DOWN.x + (z - t.z) * DOWN.z > 0.5 && Math.abs((x - t.x) * DOWN.z - (z - t.z) * DOWN.x) < 0.75 ? 0.7 : 0; }
+  get above() { const t = this.mine.tree, { x, z } = this.game.position; return t && (x - t.x) * DOWN.x + (z - t.z) * DOWN.z > 0.5 && Math.abs((x - t.x) * DOWN.z - (z - t.z) * DOWN.x) < 0.75 ? 0.7 : 0; }
   /** Cut more than half through, a tree begins to lean. */
   private bends(t: Tree) { return 0.07 * smooth(clamp((t.work - 0.5) / 0.5)); }
   private topple(t: Tree, seconds: number) {
@@ -455,7 +455,8 @@ export class Chopping implements Scene {
         const cut = parted ? t.cut : 0, whole = M().compose(new THREE.Vector3(t.x + Math.sin(t.dir) * off, t.y + cut - slides * (cut - kind.r), t.z + Math.cos(t.dir) * off), turn, new THREE.Vector3(size, size, size)).multiply(M().makeTranslation(0, -cut, 0));
         trunks.push(whole.clone().multiply(M().makeTranslation(0, cut, 0)).scale(tip.set(1, TOP - cut, 1)));
         if (parted) ends.push(whole.clone().multiply(M().makeTranslation(0, cut, 0)));
-        if (!this.covers(t)) hearts.push(whole);
+        // The leaves have a dark middle of their own that opens with them. This one is for what shows as a tree falls.
+        if (parted || !this.forest?.opening || !this.near(t, 7)) hearts.push(whole);
         const leafy = whole.clone(); leafy.elements[3] = t.rustle; kind.leaves.setMatrixAt(count++, leafy);
         if (parted) continue;
         if (t.work > 0) gash({ y: NOTCH.high, tall: 0.09 + NOTCH.tall * Math.min(1, t.work), slant: 0 }, whole);

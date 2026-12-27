@@ -55,7 +55,7 @@ export class Kind {
     this.gash = new Batch(gash(look, false)); this.slit = new Batch(gash(look, true));
     this.wedge = new Batch(join([part(put(new THREE.CylinderGeometry(0.02, r * 0.75, 1, 3), [0, 0, 0], [0, 0, Math.PI / 2], [1, 0.42, 1]), look.wood)]));
     const b = new Builder(), sun = INK_VALUES.uToSun.value, away = TO_CAMERA.clone().negate();
-    crown(b, look.blobs, false, wood === 'birch' ? 84 : 62, look.size, seeded(41 + wood.length), sun, away, undefined, look.leaves, look.leaves[5]);
+    crown(b, look.blobs, true, wood === 'birch' ? 84 : 62, look.size, seeded(41 + wood.length), sun, away, undefined, look.leaves, look.leaves[5]);
     this.leaves = new THREE.InstancedMesh(b.build(), new THREE.MeshBasicMaterial(), most); this.leaves.frustumCulled = false; this.leaves.count = 0;
   }
   get batches() { return [this.foot, this.trunk, this.stumpEnd, this.trunkEnd, this.heart, this.gash, this.slit, this.wedge]; }

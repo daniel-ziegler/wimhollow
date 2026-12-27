@@ -47,7 +47,7 @@ export const chopping: StartScreen = app => {
       const near = trees.closest;
       if (!near || danger()) return null;
       const { tree, far } = near;
-      return { word: 'Chop', name: WOODS[tree.wood].name, far: trees.busy ? 0 : far, at: { x: tree.x, y: 1.75, z: tree.z }, thing: tree.id, ...((trees.busy || trees.cuttable(tree) && good >= LEARNED) && { sign: nothing }), use() { trees.sounds.wake(); if (trees.cuttable(tree)) trees.down(tree); else without(tree.wood); } };
+      return { word: 'Chop', name: WOODS[tree.wood].name, far: trees.busy ? 0 : far, at: { x: tree.x, y: 1.75 + trees.above, z: tree.z }, thing: tree.id, ...((trees.busy || trees.cuttable(tree) && good >= LEARNED) && { sign: nothing }), use() { trees.sounds.wake(); if (trees.cuttable(tree)) trees.down(tree); else without(tree.wood); } };
     },
     steer: move => trees.steer(move),
     frame(now) {

@@ -129,6 +129,8 @@ export class ForestView implements LandView {
   private open = 0;
   /** A treetop that isn't scenery hides you, such as one of a tree to cut. */
   covers = false;
+  /** Whether treetops around you are open, or opening. */
+  get opening() { return this.open > 0; }
   private opened = false;
   private rested = Infinity;
   /** The shapes that also come without what is hidden. */
