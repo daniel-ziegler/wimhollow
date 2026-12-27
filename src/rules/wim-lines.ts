@@ -19,7 +19,7 @@ interface Line {
 
 const INTRO = ['intro'] as const, WIDE = ['wide'] as const, GEAR = ['intro', 'wide'] as const, SMALL = ['small'] as const, ALL = ['intro', 'wide', 'small'] as const;
 const OPENS = 'The opening', TRAIL = 'The first trail, when you talk to him', NEAR = 'When you talk to him near something', ALONG = 'If you do things in another order', ANY = 'At any time', AFTER = 'After the first trail', MAIN = 'Only in the main world', OLD = 'Only in the old, small world', HOW = 'How to find things';
-const THING = { thing: 'Thistle Sword' };
+const THING = { thing: 'Wooden Sword' };
 const TURNS = ' (each row is another thing he says there, in turn)';
 const hint = (when: string, ...rows: string[]) => ({ part: TRAIL, when: when + TURNS, in: INTRO, rows: true, text: rows.join('\n') }) as const;
 const near = (when: string, ...rows: string[]) => ({ part: NEAR, when: when + TURNS, in: ALL, rows: true, text: rows.join('\n') }) as const;
@@ -81,7 +81,7 @@ export const WIM_LINES = {
   'make.hand': { part: ANY, when: 'You ask Wim, and have everything to make it without a workbench', in: GEAR, text: 'You have it all! Look for the {thing} under Recipes in your bag.', fills: THING },
   putBench: { part: ANY, when: 'You ask Wim with a workbench in your bag', in: ALL, text: 'Are you carrying a whole workbench? Put it down somewhere nice.' },
 
-  roles: { part: AFTER, when: 'You beat the Seamantis. What you need for the shield comes right after it', in: INTRO, text: 'Two lights still asleep. We might need more than a sword. An Acorn Shield keeps friends safe. A Bloom Staff mends them.' },
+  roles: { part: AFTER, when: 'You beat the Seamantis. What you need for the shield comes right after it', in: INTRO, text: 'Two lights still asleep. We might need more than a sword. An Acorn Shield keeps friends safe. A Wooden Staff mends them.' },
   puzzle1: { part: AFTER, when: 'The first puzzle isn’t solved yet', in: GEAR, text: 'There’s something odd at the end of the dirt path. Someone left it unfinished. Rude.' },
   puzzles: { part: AFTER, when: 'Some fence puzzles aren’t solved yet', in: GEAR, text: 'There’s another puzzle, deeper in the forest. It’s been waiting so long.' },
   thimble: { part: AFTER, when: 'You have the Golden Thimble', in: GEAR, text: 'That Golden Thimble belongs to someone. She hangs beside the stone path, on the way to the Mushroom Hollow. She’ll wake for it.' },

@@ -59,7 +59,7 @@ export const WEAPONS = {
     { time: 310, contact: 95, damage: 2, stagger: 1, push: 0.9, pull: 0.06 },
     { time: 460, contact: 135, damage: 2, stagger: 1, push: 2, pull: 0.15 },
   ] },
-  /** Players see it as the Thistle Sword. */
+  /** Players see it as the Wooden Sword. */
   // The first slash is over at once, and clicks at a calm pace repeat it, good for hitting something at the right moment. Because of its pause that does only about half as much harm in the same time as the combo.
   thorn_sword: { reach: 1.35, arc: 1.75, most: 8, hearts: 1, from: 3.9, hurry: 150, pause: 495, moves: [
     { time: 250, contact: 105, damage: 5, stagger: 4, push: 1.6, pull: 0.15 },

@@ -41,7 +41,7 @@ function onTrail(game: Game, now: GuideStep): Goal[] {
     seed: () => ({ text: bag.gem_seed || at > 2 ? 'Plant a gem seed in a planter' : 'Find a gem seed at the end of the dirt path', done: at > 2, places: () => (bag.gem_seed ? [] : clearing(1)) }),
     tuft: () => ({ text: 'Beat an imp for its thistle tuft', done: at > 3, places: () => { const imps = map.places?.firstImps; return imps ? [{ x: imps[0], z: imps[1], wide: 6, deep: 4, tall: 0.8, count: 12 }] : []; } }),
     sword: () => ({
-      text: at > 4 ? 'Craft a Thistle Sword' : missing.length ? `For a sword, find ${listed(missing.map(([item, of]) => named(item, of - (bag[item] ?? 0))))}` : 'Craft a Thistle Sword at your workbench', done: at > 4,
+      text: at > 4 ? 'Craft a Wooden Sword' : missing.length ? `For a sword, find ${listed(missing.map(([item, of]) => named(item, of - (bag[item] ?? 0))))}` : 'Craft a Wooden Sword at your workbench', done: at > 4,
       // At the end of the dirt path, unless only branches are missing.
       places: () => (!missing.length ? thing('workbench', 1.8) : missing.some(([item]) => item === 'glow_gem') ? clearing(1) : []),
     }),

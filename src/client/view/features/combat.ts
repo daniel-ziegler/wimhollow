@@ -293,7 +293,7 @@ const CUTS: readonly Cut[] = [
   { body: [[-0.6, -0.42, -1.6, -0.9, 0, 0, 1, 0.35], [0.3, 0.46, 3.6, 1, 0, 0, 0.3, -0.9], [-0.6, 0.16, 2, 0.4, 0, 0, 0.6, -0.2]],
     blade: [smashing(0), smashing(1), { yaw: -1.7, elev: -0.1, wrist: 0, roll: 0, far: 1.1 }], arc: t => smashing(t), from: 342, for: 58, stays: 190, rest: 790, holds: 60 },
 ];
-/** The Thistle Greatsword's third: everything around is mown down, in one turn of the whole body. */
+/** The Wooden Greatsword's third: everything around is mown down, in one turn of the whole body. */
 const SWEEP: Cut = {
   body: [[-0.9, 0.05, 2.2, -0.6, 0, 0, 0.7, 0.2], [0.4, 0.2, 2.6, 0.9, 0, 0, 0.3, -0.6], [0.6, 0.18, 2.2, 0.9, 0, 0, 0.3, -0.6]],
   blade: [{ yaw: -2.2, elev: 0.1, wrist: 0, roll: 0, far: 1.1 }, { yaw: -0.5, elev: -0.12, wrist: 0, roll: 0, far: 1.3 }, { yaw: 0.4, elev: -0.12, wrist: 0, roll: 0, far: 1.15 }],
@@ -318,7 +318,7 @@ const REAP: readonly Cut[] = [
   { ...REAPED, from: 215, for: 150, rest: 385, holds: 40, glows: true, oomph: 1.15 },
   { ...REAPED, body: [REAPED.body[2], REAPED.body[1], REAPED.body[2]], blade: [REAPED.blade[2], REAPED.blade[2], { ...REAPED.blade[2], yaw: -1.3 }], from: 14, for: 162, rest: 500, holds: 80, oomph: 1.4 },
 ];
-/** The Thistle Greatsword goes the same ways, later and longer. Both hands stay in front of the chest, and only the blade goes far around. The fourth is its special. */
+/** The Wooden Greatsword goes the same ways, later and longer. Both hands stay in front of the chest, and only the blade goes far around. The fourth is its special. */
 const two = (yaw: number, elev: number, hands: readonly [number, number], far = 1, roll = 0): Blade => ({ yaw, elev, wrist: 0, roll, far, hands: { yaw: hands[0], elev: hands[1] } });
 const heaving = (t: number): Blade => ({ ...smashing(t), far: mix(1.1, 1.2, t), hands: { yaw: mix(0.35, 0.5, t), elev: mix(1.25, -0.45, t) } });
 /** The Silver Greatsword is held up higher before it comes down, so that its wide blade stays out of the hood. */
