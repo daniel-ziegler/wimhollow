@@ -1,6 +1,7 @@
 // Where wild enemies live. Homes are spread evenly over the whole land, a little by chance, and each kind has its own habits
 // (`forest` and `hollow` in kinds/). Nothing here is saved: after a restart the homes are somewhere else.
 // Only homes near people are lived in. The others wait, so a big land costs no more than a small one.
+import { hasReached, isIntro } from './guide-steps';
 import type { Adventure } from '../adventure';
 import { fromMountain, hasRoom, onMountain } from '../mountain';
 import type { ThingKind } from '../things';
@@ -56,13 +57,15 @@ const MOUNTAIN = {
 /** How far the areas around it reach from their middles. */
 const PEAK = { wide: 26, deep: 20 } as const;
 const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine'];
+/** Those of them that also stand there by themselves, and could keep the first imps away for good. */
+const WILD: readonly ThingKind[] = ['gem_plant', 'shrine'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
 const TRIES = 9000, THICK = 235, MEADOW = 0.35;
 /** On land with areas of their own (rules/wide-map.ts) most enemies live in those, and the ground between them is quieter. */
 const WIDE = {
   apart: 31, inHollow: 35, /** From the edge of an area to the next home outside it. */ off: 12,
   /** Darts for each area, and for the rest of the land. */ tries: 700, rest: 22_000,
-  /** The first imps, close to where the first trail ends. */ first: [0, 1] as readonly number[],
+  /** The first imps, close to where the first trail ends. */ first: [0, 1] as readonly number[], /** On the longer first trail nobody comes this close to the start until the group has made a sword. */ calm: 80, /** Nobody else lives this close to them, or people would meet a bear cub there with their first sword. */ around: 24,
 } as const;
 
 export interface Den extends Spot {
@@ -133,7 +136,7 @@ export class Dens {
   private isLonely(at: Spot, onTrail = false): boolean {
     const { adventure } = this, things = [...adventure.things.values()];
     if (!onTrail && things.some(t => t.kind === 'bramble') && toGrove(adventure.land.map, at) < DENS.grove) return false;
-    return gardenAt(gardensIn(things), at) === null && !things.some(t => (t.kind === 'ruin' && far(t, at) < DENS.ruin) || (BUILT.includes(t.kind) && far(t, at) < DENS.built));
+    return gardenAt(gardensIn(things), at) === null && !things.some(t => (t.kind === 'ruin' && far(t, at) < DENS.ruin) || (BUILT.includes(t.kind) && !(onTrail && WILD.includes(t.kind)) && far(t, at) < DENS.built));
   }
 
   /** How far the Hollow reaches from its middle, however large it is. */
@@ -148,7 +151,7 @@ export class Dens {
     const { adventure } = this, { map } = adventure.land, random = () => adventure.random(), spots: (Spot & { inHollow: boolean })[] = [];
     const { places } = map, apart = places ? WIDE.apart : DENS.apart, apartInHollow = places ? WIDE.inHollow : DENS.inHollow;
     if (places) this.planAreas(places.regions);
-    const offAreas = (at: Spot) => !places?.regions.some(r => far(r, at) < r.radius + WIDE.off);
+    const offAreas = (at: Spot) => !places?.regions.some(r => far(r, at) < r.radius + WIDE.off) && !(this.first && far(this.first, at) < WIDE.around);
     const middle = map.wild?.hollowAt, widest = Math.max(...IMP_KIND_IDS.map(kind => kindOf({ kind }).room ?? 0));
     // Most darts end here, tens of thousands of them, so this does without Math.hypot, which is slow.
     const crowded = (at: Spot, inHollow: boolean) => { for (const s of spots) { const dx = s.x - at.x, dz = s.z - at.z, gap = inHollow && s.inHollow ? apartInHollow : apart; if (dx * dx + dz * dz < gap * gap) return true; } return false; };
@@ -258,7 +261,9 @@ export class Dens {
   step() {
     const { players, now } = this.adventure, people = [...players.values()], living = new Map<unknown, Imp[]>();
     for (const imp of this.imps.all.values()) if (imp.troupe.band && imp.state !== 'dead') { const list = living.get(imp.troupe.band); if (list) list.push(imp); else living.set(imp.troupe.band, [imp]); }
+    const calm = isIntro(this.adventure) && !hasReached(this.adventure, 'garden1');
     for (const den of this.all) {
+      if (calm && this.fromStart(den) < WIDE.calm) continue;
       const here = living.get(den) ?? [], near = Math.min(Infinity, ...people.map(p => Math.min(far(p, den), ...here.map(imp => far(p, imp)))));
       if (here.length) { if (near > DENS.sleeps) for (const imp of here) this.imps.all.delete(imp.id); continue; }
       if (near > DENS.wakes || near < DENS.people) continue;

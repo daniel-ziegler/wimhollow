@@ -5,7 +5,7 @@ import { itemInfo } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import { WIM } from '../../view/features/wim';
 import { FENCINGS } from '../../fencing';
-import { isOut, OUT_AFTER, sinceLit } from '../../wim';
+import { isOut, OUT_AFTER, sinceLesson, sinceLit } from '../../wim';
 import { picture } from '../pictures';
 import type { App, StartScreen } from './screen';
 import './wim.css';
@@ -40,6 +40,7 @@ export const wim: StartScreen = app => {
   const { game } = app, fight = fightOf(game), bubble = document.createElement('div');
   /** Whether you want to hear from it, whether its answer is here, and what you had when you last asked. */
   let showing = false;
+  let greeted = false;
   let asked = false, open = false, had = '';
   bubble.id = 'wim-says'; bubble.className = 'wim-says'; bubble.hidden = true;
   bubble.setAttribute('role', 'status');
@@ -65,7 +66,7 @@ export const wim: StartScreen = app => {
   };
 
   return {
-    welcome: close,
+    welcome() { close(); greeted = false; },
     // What you just did may have been what it told you.
     changed() { if (open && having() !== had) ask(); },
     news(news) {
@@ -82,9 +83,11 @@ export const wim: StartScreen = app => {
     },
     key(code) { if (!open || code !== 'Escape') return false; close(); return true; },
     frame() {
-      const lit = sinceLit(game), garden = lit > SHOWS.from && lit < SHOWS.to && game.land.map.places ? FENCINGS.find(f => f.garden.lesson)?.garden : undefined;
+      const lit = sinceLesson(game), garden = lit > SHOWS.from && lit < SHOWS.to && game.land.map.places ? FENCINGS.find(f => f.garden.lesson)?.garden : undefined;
       const shows = garden !== undefined && !fight.isDown && Math.hypot(garden.x - game.position.x, garden.z - game.position.z) < SHOWS.near;
       if (shows !== showing) { showing = shows; app.look(shows ? { x: garden.x, z: garden.z, wide: 9, deep: 9, pace: 420, opens: true } : null); }
+      // On the longer first trail it speaks first, once, to whoever let it out.
+      if (game.intro && !greeted && isOut(game)) { greeted = true; if (sinceLit(game) < Infinity && away() < LEAVES && !isBusy()) ask(); }
       if (!open) return;
       const at = spot();
       if (!at || away() > LEAVES || fight.isDown) { close(); return; }

@@ -29,6 +29,9 @@ export const levels: StartScreen = app => {
   moment.id = 'level-up'; moment.hidden = true; moment.setAttribute('role', 'status');
   hud.append(bar, card, moment);
 
+  /** On the longer first trail none of it shows yet. */
+  let hides = game.intro;
+  bar.hidden = hides;
   let drawn = '', sum = 0, gotAt = -Infinity, newAt = -Infinity, near: Thing | null = null;
   const say = (element: HTMLElement, words: string) => { if (element.textContent !== words) element.textContent = words; };
 
@@ -53,6 +56,7 @@ export const levels: StartScreen = app => {
   }
   /** The closest shrine that you stand beside, unless you are in a fight. */
   function beside(): Thing | null {
+    if (hides) return null;
     const { x, z } = game.position, fight = fightOf(game);
     let best: Thing | null = null, far = REACH;
     for (const thing of game.land.things.values()) if (thing.kind === 'shrine') { const d = Math.hypot(thing.x - x, thing.z - z); if (d < far) { best = thing; far = d; } }
@@ -77,12 +81,14 @@ export const levels: StartScreen = app => {
         return;
       }
       const { gain } = news as LevelNews;
+      hides = (news as LevelNews).later === true; bar.hidden = hides;
       hearLevels(game, news as LevelNews);
-      if (!gain) return;
+      if (!gain || hides) return;
       const now = performance.now();
       sum = now - gotAt < GOT ? sum + gain : gain; gotAt = now;
     },
     frame(now) {
+      if (hides) { near = null; app.pin(card, null); return; }
       draw();
       // On the line: what you just got, or where to go once it is full.
       say(words, now - gotAt < GOT ? `+${sum} XP` : bar.classList.contains('full') ? hint() : '');

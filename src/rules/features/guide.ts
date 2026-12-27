@@ -1,8 +1,13 @@
 // The first trail, on land that has one (`places.hedge` in rules/wide-map.ts): one thing to learn after the other.
 // Light Wim's lantern, and the flag comes to one easy fence puzzle close by. With that solved the whole hedge goes. Then gather for a workbench, plant a seed, beat an imp and make the sword. The first three gardens of puzzle-board.ts lie just outside, one after the other.
+// Worlds with `intro` have a longer one, INTRO_STEPS in guide-steps.ts, which ends with the Seamantis and the first patch. Nothing there takes amber: people only have stone tools.
 // The group goes through it once, together, and whoever comes later finds everything open.
 import type { Adventure } from '../adventure';
-import { itemInfo, listItems } from '../items';
+import { bestAxe } from '../chopping';
+import { cropOf } from '../crops';
+import { itemInfo, listItems, type Items } from '../items';
+import { bestPick } from '../mining';
+import { FROM_MANTIS } from '../teaches';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { arrivalOn } from '../waterfall';
@@ -11,7 +16,8 @@ import type { Feature } from './feature';
 import { closedWithGear, hides } from './gathering';
 import { open } from './gathering-spots';
 import { FLAG, hedgeOf, OUTSIDE, stageAt, type Spot } from './grove';
-import { GUIDE_NOTE as NOTE, GUIDE_STEPS, guideStep, isLessonDone, type GuideStep } from './guide-steps';
+import { GUIDE_NOTE as NOTE, guideStep, hasReached, isLessonDone, LEARNS, stepsOf, type GuideStep } from './guide-steps';
+import { hasSewn } from './patchwork';
 import { READY } from './plants';
 import { GARDENS, reachOf } from './puzzle-board';
 import { LESSON } from './puzzle-places';
@@ -25,6 +31,10 @@ const GOES = 13;
 const LOOKS_EVERY = 250;
 
 const everyone = (adventure: Adventure) => [...adventure.players.values()];
+const someone = (adventure: Adventure, has: (bag: Readonly<Items>, player: Player) => unknown) => everyone(adventure).some(p => has(adventure.bag(p), p));
+const isSolved = (adventure: Adventure, board: string) => adventure.thingsOf('garden').some(t => t.state.board === board && t.state.solved === true);
+/** Tufts for the boots and the wand, which the first imps drop: people have one left from Wim. */
+export const TUFTS = 3;
 const hasWeapon = (adventure: Adventure, player: Player) => listItems(adventure.bag(player)).some(([item]) => itemInfo(item).wear === 'weapon');
 /** When the lantern was first seen lit, and when the hedge began to go. */
 const litAt = new WeakMap<Adventure, number>(), goesAt = new WeakMap<Adventure, number>();
@@ -37,24 +47,77 @@ const IS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure) => boolean }
   },
   bench: a => a.thingsOf('workbench').length > 0,
   puzzle: isLessonDone,
-  seed: a => a.thingsOf('gem_plant').length > LAID.plants,
+  seed: a => a.thingsOf('gem_plant').length > LAID.plants || a.thingsOf('planter').some(t => cropOf(t) !== null),
   tuft: a => everyone(a).some(p => (a.bag(p).thistle_tuft ?? 0) > 0 || hasWeapon(a, p)),
   sword: a => everyone(a).some(p => hasWeapon(a, p)),
+  axe: a => someone(a, bag => bestAxe(bag)),
+  wood: a => someone(a, bag => bag.birch_wood),
+  planter: a => a.thingsOf('planter').length > 0,
+  garden1: a => isSolved(a, 'first'),
+  imps: a => someone(a, bag => (bag.thistle_tuft ?? 0) >= TUFTS || bag.leather_boots),
+  boots: a => someone(a, bag => bag.leather_boots),
+  pick: a => someone(a, bag => bestPick(bag)),
+  rock: a => a.thingsOf('ore_rock').some(t => t.state.gone),
+  garden2: a => isSolved(a, 'pen'),
+  wand: a => someone(a, bag => bag.builders_wand),
+  chest: a => a.thingsOf('storage_chest').length > 0,
+  mantis: a => someone(a, bag => bag.needle),
+  sew: a => everyone(a).some(p => hasSewn(a, p)),
 };
 
 function openRoses(adventure: Adventure, which: (thing: Thing) => boolean) {
   for (const thing of adventure.thingsOf('bramble')) if (!thing.state.open && which(thing)) adventure.change(thing, { open: true });
 }
 /** Whether they are past this step. */
-const isPast = (adventure: Adventure, step: GuideStep) => GUIDE_STEPS.indexOf(guideStep(adventure)!) > GUIDE_STEPS.indexOf(step);
+const isPast = (adventure: Adventure, step: GuideStep) => hasReached(adventure, step) && guideStep(adventure) !== step;
 /** Opens at once what should be open by now. */
 function openFor(adventure: Adventure) {
   if (isPast(adventure, 'puzzle')) openRoses(adventure, () => true);
 }
+/** On the longer trail: where the group is, for the light and the views on it. */
+export interface GuideNews { step: GuideStep | null }
+const tell = (adventure: Adventure, player?: Player) => { if (adventure.intro) adventure.news('guide', { step: guideStep(adventure) } satisfies GuideNews, player); };
 function finish(adventure: Adventure, step: GuideStep) {
-  adventure.remember(NOTE, GUIDE_STEPS[GUIDE_STEPS.indexOf(step) + 1]!);
+  const steps = stepsOf(adventure.intro), next = steps[steps.indexOf(step) + 1]!;
+  adventure.remember(NOTE, next);
+  tell(adventure);
+  if (adventure.intro) { begin(adventure, next); return; }
   if (step === 'puzzle') goesAt.set(adventure, adventure.now + FLAG.wait);
   if (step === 'sword') for (const p of adventure.players.values()) adventure.say(p, 'You have your first sword! The whole forest lies ahead of you.');
+}
+/** On the longer trail: what Wim calls out as a step begins, for whoever is far from it by then. */
+const CALLS: { readonly [S in GuideStep]?: string } = {
+  puzzle: 'Wim: Look, a red flag! Solve the old puzzle by the dirt path, and the roses may let go.',
+  planter: 'Wim: The roses let go! And you remembered how a sword is made. Take this thistle, it’s the prickly part.',
+  garden1: 'Wim: A sword! It’s been so long. There’s another old puzzle at the end of the dirt path.',
+  imps: 'Wim: Boots that dash! Imps wear the thistles you need. Hit them right after they jump.',
+  pick: 'Wim: Try a dash! Then make a pickaxe. Old rocks hide good stones.',
+  garden2: 'Wim: One more puzzle, up the path from the last one. Something sleeps, and it needs a key.',
+  wand: 'Wim: A Golden Thimble… she sews, you know. Get your things in order before you wake her.',
+  mantis: 'Wim: The next old light hangs in her silk, by the stone path. When the ground turns red, dash out of it.',
+  sew: 'Wim: Her light is awake! And she gave you a Needle. Open Patchwork in your bag.',
+  done: 'Wim: Two lights shine now, and two still sleep. You’re ready for the whole forest.',
+};
+/** A step of the longer trail begins. */
+function begin(adventure: Adventure, step: GuideStep) {
+  if (isPast(adventure, 'puzzle') && !goesAt.has(adventure) && adventure.thingsOf('bramble').some(t => !t.state.open)) goesAt.set(adventure, adventure.now + FLAG.wait);
+  const words = CALLS[step];
+  if (words) for (const p of adventure.players.values()) adventure.say(p, words);
+}
+/** What people know and get by now on the longer trail. Looked at again and again, so whoever comes later gets it too. */
+function keepUp(adventure: Adventure) {
+  for (const step of stepsOf(true)) if (hasReached(adventure, step)) for (const recipe of LEARNS[step] ?? []) adventure.learn(recipe);
+  if (hasReached(adventure, 'sew')) for (const recipe of FROM_MANTIS.recipes) adventure.learn(recipe);
+  // The flag comes to the first puzzle only once people have an axe and have used it.
+  const waits = !hasReached(adventure, 'puzzle');
+  for (const lantern of adventure.thingsOf('wim_lantern')) if ((lantern.state.waits === true) !== waits) adventure.change(lantern, { waits });
+  // Nobody needs luck, or a fight without a weapon, for their first sword.
+  if (hasReached(adventure, 'planter') && !isPast(adventure, 'sword')) for (const p of adventure.players.values()) {
+    const note = `guide:tufts:${adventure.key(p)}`;
+    if (adventure.recall(note)) continue;
+    adventure.remember(note, true);
+    adventure.give(p, { thistle_tuft: 2 });
+  }
 }
 /** The hedge goes bush by bush, those by the puzzle first. */
 function clearHedge(adventure: Adventure) {
@@ -99,7 +162,7 @@ function lay(adventure: Adventure) {
 }
 
 /** How far people can be, see `stageAt`. */
-const opened = (adventure: Adventure, step: GuideStep) => (step === 'lantern' || step === 'puzzle' ? (adventure.thingsOf('bramble').some(t => t.state.gate === TO_GARDENS && t.state.open) ? 1 : 0) : OUTSIDE);
+const opened = (adventure: Adventure, step: GuideStep) => (step === 'puzzle' || !hasReached(adventure, 'puzzle') ? (adventure.thingsOf('bramble').some(t => t.state.gate === TO_GARDENS && t.state.open) ? 1 : 0) : OUTSIDE);
 /** Brings someone back who is behind roses that are still closed. Anywhere outside is fine. */
 function bringBack(adventure: Adventure, player: Player) {
   const step = guideStep(adventure), stage = stageAt(adventure.land.map, player);
@@ -114,6 +177,7 @@ export function openTrail(adventure: Adventure, step: GuideStep = 'done') {
   adventure.remember(NOTE, step);
   if (step !== 'lantern') for (const lantern of adventure.thingsOf('wim_lantern')) if (!lantern.state.lit) adventure.change(lantern, { lit: true });
   openFor(adventure);
+  if (adventure.intro) { keepUp(adventure); tell(adventure); }
 }
 
 const lookedAt = new WeakMap<Adventure, number>();
@@ -122,10 +186,10 @@ export const guide: Feature = {
   open(adventure) {
     if (guideStep(adventure) === null) return;
     // The workbench used to come before the puzzles, and then after the first of them.
-    if (guideStep(adventure) === 'bench' && !isLessonDone(adventure)) adventure.remember(NOTE, 'puzzle');
+    if (!adventure.intro && guideStep(adventure) === 'bench' && !isLessonDone(adventure)) adventure.remember(NOTE, 'puzzle');
     lay(adventure); layStone(adventure); openFor(adventure);
   },
-  joined: bringBack,
+  joined(adventure, player) { bringBack(adventure, player); tell(adventure, player); },
   /** { open: true }: from the test tools. */
   ask(adventure, _player, { open }) { if (adventure.testing && open === true) openTrail(adventure); },
   step(adventure) {
@@ -133,6 +197,7 @@ export const guide: Feature = {
     if (step === null || adventure.now - (lookedAt.get(adventure) ?? -Infinity) < LOOKS_EVERY) return;
     lookedAt.set(adventure, adventure.now);
     clearHedge(adventure);
+    if (adventure.intro) keepUp(adventure);
     if (IS_DONE[step]?.(adventure)) finish(adventure, step);
   },
 };

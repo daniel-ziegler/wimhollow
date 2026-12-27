@@ -3,6 +3,9 @@
 import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
 import { addFoe, freeAt, hurtPlayer, isDown, removeFoe, type Foe } from '../combat';
+import { itemInfo } from '../../items';
+import { FROM_MANTIS } from '../../teaches';
+import { isIntro } from '../guide-steps';
 import { canSew } from '../patchwork';
 import { Boss, HEAVY, LIGHT, steps } from './boss';
 import { ahead, cross, inLane, isIn, turnTo, wayTo, type Spot } from './marks';
@@ -32,11 +35,16 @@ export const MANTIS = {
   /** Beaten, she isn't dead. She drops to her knees, says her line, throws everyone their part, and flies away. */
   farewell: { kneels: 0.4, says: 0.85, quiet: 3.05, gives: 3.6, stands: 3.9, flies: 3.9, lasts: 6.7 },
 } as const;
+/** The first time, on the longer first trail: for one person with their first sword and boots. */
+const GENTLE = { health: 240, hits: 0.55, /** Whoever is beaten and comes back finds her as hurt as she was, but never closer to the end than this. */ keeps: 0.3 } as const;
 interface Thread { a: Player; b: Player | null; button: Spot | null; until: number }
 interface Shade extends Spot { of: Player; facing: number; health: number; age: number; swing: number; free: number; foe: Foe }
 
 export class Seamantis extends Boss {
-  readonly kind = 'seamantis'; readonly name = 'The Seamantis'; readonly alone = MANTIS.health; readonly radius = MANTIS.radius; readonly body = MANTIS.body;
+  readonly kind = 'seamantis'; readonly name = 'The Seamantis'; /** Whether this is somebody's first boss. */
+  private readonly gentle = isIntro(this.adventure);
+  protected override readonly keeps = this.gentle ? GENTLE.keeps : null;
+  readonly alone = this.gentle ? GENTLE.health : MANTIS.health; readonly radius = MANTIS.radius; readonly body = MANTIS.body;
   protected override readonly pace = MANTIS.pace; protected override readonly bar = MANTIS.stagger;
   /** `jammed`: with thread in her scissors. */
   protected override readonly stuns = new Set(['stunned', 'jammed']);
@@ -54,7 +62,10 @@ export class Seamantis extends Boss {
   protected readonly gift = { item: 'living_thread', makes: 'life_pendant', says: 'Her Living Thread makes a Life Pendant at a workbench.' } as const;
   protected override readonly farewell = MANTIS.farewell;
   /** Each person's first time brings the Needle that begins their patchwork. */
-  protected override gifts(p: Player) { const all = super.gifts(p); return canSew(this.adventure, p) ? all : { ...all, items: { ...all.items, needle: 1 } }; }
+  protected override gifts(p: Player) { const all = super.gifts(p); if (canSew(this.adventure, p)) return all;
+    const items = { ...all.items, needle: 1 };
+    return this.gentle ? { items: { ...items, ...FROM_MANTIS.gives }, says: `You can make one of these with her amber: ${FROM_MANTIS.recipes.map(r => itemInfo(r).name).join(' or ')}.` } : { ...all, items };
+  }
   protected override more() {
     const { thread, shade } = this;
     return { low: this.bounces, side: this.side, cut: this.cutFrom, thread: thread && { a: thread.a.id, b: thread.b?.id ?? 0, button: thread.button && [round(thread.button.x), round(thread.button.z)], left: round((thread.until - this.step) / steps(1)) },
@@ -68,7 +79,7 @@ export class Seamantis extends Boss {
     const { swat, snip, sew } = MANTIS, tied = this.thread !== null;
     return {
       swat: away < swat.radius - 0.3 ? 2 : 0, slash: away < 5 && this.isReady('slash') ? 5 : 0, pounce: this.isReady('pounce') ? 4 : 0, snip: away < snip.long - 1 ? (tied ? 9 : 4) : 0, sew: away > 2.6 && away < sew.long - 1 ? 4 : 0,
-      tie: !tied && away < 9 && this.isReady('tie') ? 6 : 0, shade: this.weak && !this.shade && away < 9 && this.isReady('shade') ? 5 : 0,
+      tie: !tied && away < 9 && this.isReady('tie') ? 6 : 0, shade: this.weak && !this.gentle && !this.shade && away < 9 && this.isReady('shade') ? 5 : 0,
     };
   }
   protected override begins(act: string) {
@@ -179,7 +190,7 @@ export class Seamantis extends Boss {
   private untie(why: string) { if (!this.thread) return; const { a, b } = this.thread, at = { x: a.x, z: a.z }; this.adventure.land.tethers.delete(a); if (b) this.adventure.land.tethers.delete(b); this.thread = null; this.did(why, at); }
   /** Tied people feel each other's hits. */
   protected override hurt(p: Player, damage: number, from: Spot, push: number) {
-    const hit = super.hurt(p, damage, from, push), { thread } = this;
+    const hit = super.hurt(p, this.gentle ? Math.round(damage * GENTLE.hits) : damage, from, push), { thread } = this;
     if (hit && thread?.b && (p === thread.a || p === thread.b)) { const other = p === thread.a ? thread.b : thread.a; if (!isDown(this.adventure, other)) hurtPlayer(this.adventure, other, Math.round(damage * MANTIS.tie.shares), wayTo(p, other), 0); }
     return hit;
   }
