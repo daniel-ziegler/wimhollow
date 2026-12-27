@@ -20,7 +20,7 @@ A small list under the button shows each comment to the browser that wrote it, w
 - `npm run notes -- --answer 12 --state ready --commit <the merge> --title "Hammer: quicker third swing" --say "The third swing is 0.1 s quicker."` after the merge. It waits until that commit is online and changes nothing if it isn't, so nobody is told too early. The page then loads the new version as described below and asks **Feels good** or **Not yet** about that comment. Both arrive as notes with `follows`, the number of the comment.
 - `npm run notes -- --answer 12 --state answered --title "…" --say "…"` for a question, or when nothing has to change.
 
-**`--title` is required.** It heads the comment in the game, so that people remember what it was without reading it: first the weapon or part, then what changed, as in "Spear: faster dash". If an entry on `?test=feel` or `?test=craft` is about the same change, say `--entry <its id>` instead. The comment then takes that entry's name and stands only in the list of what to try, and an answer there counts for both.
+**`--title` is required.** It heads the comment in the game, so that people remember what it was without reading it: first the weapon or part, then what changed, as in "Spear: faster dash". If an entry on `?test=feel` or `?test=craft` is about the same change, say `--entry <its id>` instead. The comment then takes that entry's name and stands only in the list of what to try, and an answer there counts for both. Raise that entry's `round` in the same merge, or nobody is asked.
 
 `npm run notes` also says when somebody last had a test page open, and which comments are still open. The list tells people when Claude last looked, so look every minute or two while somebody is testing.
 
