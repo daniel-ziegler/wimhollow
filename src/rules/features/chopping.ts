@@ -1,7 +1,7 @@
-// Every tree of the land can be cut with an axe, in worlds with gear. All of it is timing: strike when the light is on the gold part. The numbers are in rules/chopping.ts.
+// Every tree of the land but the giants can be cut with an axe, in worlds with gear. All of it is timing: strike when the light is on the gold part. The numbers are in rules/chopping.ts.
 // Each blow can shake something rare loose, for whoever made it. Whoever helped gets everything that the tree gives.
 import type { Adventure } from '../adventure';
-import { bestAxe, cuts, DONE, FINDS, givesOf, gradeOf, HELD, isHeld, isPace, oddsOf, reachOf, roll, soonest, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type Rarity, type Tree } from '../chopping';
+import { bestAxe, cuts, DONE, FINDS, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type Rarity, type Tree } from '../chopping';
 import { LUCKY } from '../mining';
 import { far } from '../numbers';
 import { solidRadius } from '../things';
@@ -87,6 +87,9 @@ export const chopping: Feature = {
     for (const old of adventure.thingsOf('wood_tree')) adventure.remove(old);
     // Older code would then plant them again, if it ever has to come back.
     if (adventure.recall('chopping:trees')) adventure.remember('chopping:trees', 0);
+    // For a short time people could fell the giants. Those all stand again.
+    const { land } = adventure, { down } = stateOf(adventure), giants = land.felled.size ? land.map.scenery.filter(s => isGiant(s) && land.felled.has(s.id)).map(s => s.id) : [];
+    if (giants.length) { for (const id of giants) down.delete(id); adventure.regrow(giants); adventure.remember(DOWN, [...down]); }
   },
   joined(adventure, player) { tell(adventure, { work: [...stateOf(adventure).trees].map(([id, t]) => [id, short(t.work)]) }, player); },
   left(adventure, player) { stateOf(adventure).people.delete(player.id); },

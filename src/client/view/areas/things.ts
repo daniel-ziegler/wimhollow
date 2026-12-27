@@ -64,7 +64,7 @@ void main() { vec2 uv = vUv;
   // Whoever walks on it stands in front of it.
   gl_FragDepth = (vDepth.x + (near + vNearer)*vDepth.y)*.5 + .5;
   c.rgb /= pow(c.a, 2.2);
-  if (ring < 1.) { float big = step(1., vCut.y), wave = ring + (lump(vec2(vSide, vUp)*(3./vCut.y)) + .5)*.05, grain = smoothstep(.35, .65, abs(fract(wave*mix(3., 7., big)) - .5)*2.); c.rgb = mix(mix(vec3(.72, .37, .13), vec3(.87, .62, .32), grain), mix(vec3(.55, .13, .07), vec3(.86, .34, .18), grain), big)*(1. - .55*smoothstep(.9, .97, wave)); }
+  if (ring < 1.) { float wave = ring + (lump(vec2(vSide, vUp)*(3./vCut.y)) + .5)*.05, grain = smoothstep(.35, .65, abs(fract(wave*3.) - .5)*2.); c.rgb = mix(vec3(.72, .37, .13), vec3(.87, .62, .32), grain)*(1. - .55*smoothstep(.9, .97, wave)); }
   vec3 k = lightOn(at); if (vOwn.z > 0.) k = mix(k, vec3(1.02, 1.06, 1.1), uDark*vOwn.z*smoothstep(.15, .6, vUp/vOwn.w));
   o = vec4(screen(inMist(inLight(c.rgb, k), mistOn(at))), 1.); }`;
 
@@ -261,7 +261,7 @@ export class AreaThings {
           if (!parted && (across + r * s.size < -wide / 2 - size || across + l * s.size > wide / 2 + size || high + t * s.size < -tall / 2 - size || high + b * s.size > tall / 2 + size)) continue;
           const own = GRANDS[s.look!]!, glows = area === 'glow' && own.foot > 0;
           if (!isRuin(s) && !down) { const last = this.drawn.at(-1); if (last?.s === s) last.cards++; else this.drawn.push({ s, mesh, first: cards.length / NUMBERS, cards: 1 }); }
-          cards.push(s.x, s.z, scale, t * scale, l, b, r, t, ax, ay, ax + w, ay + h, least, most, isTrunk(s) ? -1 : own.foot > 0 ? SWAYS[area] ?? 0 : 0, isRuin(s) ? 3 : glows ? 2 : part === 2 ? shown * pose!.shown : shown, ...this.leanOf(s), isDeck(own.key) ? -0.06 : 0.1, ...this.cutOf(s, part));
+          cards.push(s.x, s.z, scale, t * scale, l, b, r, t, ax, ay, ax + w, ay + h, least, most, isTrunk(s) ? -1 : own.foot > 0 ? SWAYS[area] ?? 0 : 0, isRuin(s) ? 3 : glows ? 2 : shown, ...this.leanOf(s), isDeck(own.key) ? -0.06 : 0.1, ...this.cutOf(s, part));
         }
       }
       const { geometry: shape } = mesh, count = cards.length / NUMBERS;

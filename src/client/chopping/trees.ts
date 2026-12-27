@@ -1,22 +1,20 @@
 // What shows where a tree is cut: the bright notch, the wood inside, and the wedges that split out. The trees themselves are the forest's own, see view/forest/held.ts.
 import * as THREE from 'three';
 import type { Scenery } from '../../rules/map';
-import { GRANDS } from '../../rules/areas-map';
 import { tintOf } from '../view/forest/held';
 import { STYLE } from '../view/forest/style';
 import { Batch } from '../view/ink';
 import { bare, join, part, put } from '../view/shapes';
 
-export type TreeLook = 'green' | 'birch' | 'purple' | 'giant';
+export type TreeLook = 'green' | 'birch' | 'purple';
 interface Look { bark: number; wood: number; ring: number; leaves: readonly number[] }
 export const LOOKS: Record<TreeLook, Look> = {
   green: { bark: 0x785240, wood: 0xf0c890, ring: 0xc88a50, leaves: STYLE.leaves },
   birch: { bark: 0xf3ede2, wood: 0xf0d2a0, ring: 0xdba468, leaves: [0xe6ea86, 0xcfe07c, 0xa3c763, 0x7fb258, 0x4f9552] },
   purple: { bark: 0x5a4076, wood: 0xecc6ee, ring: 0xa678c0, leaves: STYLE.hollow.violet },
-  giant: { bark: 0x7a4438, wood: 0xf0a47c, ring: 0xb8533c, leaves: [0x7fb86a, 0x4f9a62, 0x327a5c, 0x7a4438] },
 };
 export const TREE_LOOKS = Object.keys(LOOKS) as TreeLook[];
-export const lookOf = ({ kind, look }: Scenery): TreeLook => (kind === 'oak' ? 'green' : kind === 'hollowtree' ? 'purple' : GRANDS[look!]!.key.startsWith('birch') ? 'birch' : 'giant');
+export const lookOf = ({ kind }: Scenery): TreeLook => (kind === 'oak' ? 'green' : kind === 'hollowtree' ? 'purple' : 'birch');
 /** The leaves that fly off a tree. */
 export const leavesOf = (item: Scenery): readonly number[] => { const { leaves } = LOOKS[lookOf(item)]; return item.kind === 'hollowtree' && tintOf(item) > 0.5 ? STYLE.hollow.pink.slice(0, 5) : leaves.slice(0, 5); };
 /** A cut around the front of a trunk, one tile high and for one that is a tile thick to each side, and pointed at both sides. Bright wood, darker above where it lies in shade. */

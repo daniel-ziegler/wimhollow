@@ -23,14 +23,12 @@ import { WoodSounds } from './sounds';
 import { aimAt, biting, ready, swinging, type Aim } from './swing';
 import { leavesOf, lookOf, LOOKS, Marks, TREE_LOOKS, type TreeLook } from './trees';
 
-/** Every time in milliseconds. raise: from carrying the axe to ready. fall: how fast it comes down. bites: how long it stays in the wood. lift: until it is ready again. hangs: how long a tree still stands after the last blow. trusts: how long it waits for the server's word that it falls. fades: how long the largest ones take to go. */
-const FEEL = { raise: 170, fall: 45, bites: 110, lift: 190, hangs: 520, trusts: 1500, fades: 700 } as const;
+/** Every time in milliseconds. raise: from carrying the axe to ready. fall: how fast it comes down. bites: how long it stays in the wood. lift: until it is ready again. hangs: how long a tree still stands after the last blow. trusts: how long it waits for the server's word that it falls. */
+const FEEL = { raise: 170, fall: 45, bites: 110, lift: 190, hangs: 520, trusts: 1500 } as const;
 /** How far to each side the light swings, in tiles. */
 const REACH = { quick: 0.78, big: 1.05 } as const;
 /** How steep the cuts from above and below are, in radians on the screen, how tall the notch gets next to its height over the ground, and how high an axe strikes at most. */
 const NOTCH = { slant: 0.5, tall: 0.75, reach: 0.95 };
-/** Trunks wider than this are cut on the side where people stand, and the light is there too. */
-const HUGE = 1;
 /** How each find shows itself, once it has fallen out of the tree. tall: with a pillar of light, while the world steps back. */
 const REVEAL: Record<Rarity, { says: string; light: number; rises: number; stays: number; size: number; rays: number; petals: number; jolt: number; tall: boolean }> = {
   uncommon: { says: 'Uncommon', light: 0xa6ecc4, rises: 300, stays: 900, size: 1.25, rays: 0.8, petals: 6, jolt: 0, tall: false },
@@ -55,7 +53,7 @@ interface Cut { y: number; tall: number; slant: number }
 interface Tree {
   readonly it: Grown; readonly look: TreeLook; readonly leaves: readonly number[]; readonly x: number; readonly z: number; y: number;
   /** How wide the trunk is where it is cut, how high that is, and how long the rest of it is. */ readonly r: number; readonly high: number; readonly long: number;
-  state: 'stands' | 'falls' | 'lies' | 'fades' | 'gone'; since: number; grown: number;
+  state: 'stands' | 'falls' | 'lies' | 'gone'; since: number; grown: number;
   /** How much of the work is done, from 0 to 1, as people see it and as the server last said. */ work: number; truth: number;
   /** The server's word that it falls, and since when your last blow waits for that. */ fell: FellNews | null; waits: number | null;
   /** Which way it falls, how far it has gone and how fast. */ dir: number; lean: number; speed: number; landed: number | null;
@@ -171,7 +169,7 @@ export class Chopping implements Scene {
     this.trees.set(id, made);
     return made;
   }
-  private shows(t: Tree) { return this.inView(t.x, t.z, t.r > HUGE ? 10 : 5); }
+  private shows(t: Tree) { return this.inView(t.x, t.z, 5); }
   /** One that is back, for whoever sees it. */
   private grow(id: number) {
     const old = this.trees.get(id); if (old) this.drop(old);
@@ -261,7 +259,7 @@ export class Chopping implements Scene {
     this.sounds.near(1); this.sounds.swing(1);
   }
   /** Which way the notch of a tree faces, and so where it will fall: to the front, where people see it, and not onto whoever cuts it. */
-  private faceFrom(t: Tree, at: { x: number; z: number }) { if (t.r > HUGE) return Math.atan2(at.x - t.x, at.z - t.z); const p = wrap(Math.atan2(at.x - t.x, at.z - t.z) - FRONT); return FRONT - (p >= 0 ? 1 : -1) * (Math.abs(p) < 0.9 ? 0.95 : Math.abs(p) > 2.2 ? 0.2 : 0.4); }
+  private faceFrom(t: Tree, at: { x: number; z: number }) { const p = wrap(Math.atan2(at.x - t.x, at.z - t.z) - FRONT); return FRONT - (p >= 0 ? 1 : -1) * (Math.abs(p) < 0.9 ? 0.95 : Math.abs(p) > 2.2 ? 0.2 : 0.4); }
   private start(who: Person, c: Cutter, t: Tree, grade: Grade, big: boolean, streak: number, work: number) {
     const { r } = t, at = who.shown, came = t.came > 0 ? -1 : 1, to = Math.atan2(at.x - t.x, at.z - t.z), side = (at.x - t.x) * DOWN.z - (at.z - t.z) * DOWN.x > 0 ? 1 : -1;
     t.face ??= this.faceFrom(t, at);
@@ -308,7 +306,7 @@ export class Chopping implements Scene {
   }
   private spark(at: THREE.Vector3, size: number) { this.flashed = { at: this.now, size }; for (const f of [...this.flash, this.wave]) f.position.copy(at).addScaledVector(TO_CAMERA, 1.2); }
   private slashAt(at: THREE.Vector3, turn: number, size: number, color: number) { this.slashes.push({ at: at.clone().addScaledVector(TO_CAMERA, 1.3), turn, size, color, from: this.now }); if (this.slashes.length > this.cutsShown.length) this.slashes.shift(); }
-  private leavesOff(t: Tree, count: number) { this.bits.throw('leaf', count, t.x, t.z, 0, Math.PI, 1.2, t.leaves, 2.8, t.r > HUGE ? 2.6 : 1.2); }
+  private leavesOff(t: Tree, count: number) { this.bits.throw('leaf', count, t.x, t.z, 0, Math.PI, 1.2, t.leaves, 2.8, 1.2); }
   private jolt(dir: number, tiles: number) { if (!this.calm.matches && tiles) this.kick = { x: Math.sin(dir) * tiles, z: Math.cos(dir) * tiles, at: this.now }; }
 
   // ---- falling ----
@@ -316,20 +314,20 @@ export class Chopping implements Scene {
   private timber(t: Tree) {
     const { helped } = t.fell!, mine = helped.some(([who]) => who === this.game.you), face = this.anchor(t).add(new THREE.Vector3(0, t.high, 0));
     const dir = t.it.item.kind === 'grand' ? this.side(t) : t.face ?? FRONT - 0.4;
-    Object.assign(t, { state: 'falls', since: this.now, dir, speed: t.r > HUGE ? 0.12 : 0.25, lean: this.bends(t), cuts: [] }); this.echo = null;
+    Object.assign(t, { state: 'falls', since: this.now, dir, speed: 0.25, lean: this.bends(t), cuts: [] }); this.echo = null;
     this.on(t); this.sounds.near(mine ? 1 : this.loudness(t));
     this.slashAt(face, 0, 1.7 * Math.max(1, t.r * 0.8), 0xffffff); this.spark(face, 0.9); this.sounds.slash(1); this.sounds.creaks();
     if (mine) { this.slow = { at: this.now, takes: 260 }; this.links?.panel.hit('Timber!', 'perfect', '', this.links.onScreen({ x: t.x, y: 2, z: t.z })); }
   }
   /** How much higher the light goes when you stand in front of the trunk, where you would hide it. */
   get above() { const t = this.mine.tree, { x, z } = this.game.position; if (!t) return 0;
-    const front = (x - t.x) * DOWN.x + (z - t.z) * DOWN.z > 0.5 && (t.r > HUGE || Math.abs((x - t.x) * DOWN.z - (z - t.z) * DOWN.x) < 0.75);
-    return t.r > HUGE ? front ? 0.35 : 0 : front ? 0.95 : 0.25;
+    const front = (x - t.x) * DOWN.x + (z - t.z) * DOWN.z > 0.5 && Math.abs((x - t.x) * DOWN.z - (z - t.z) * DOWN.x) < 0.75;
+    return front ? 0.95 : 0.25;
   }
   /** Where the button for it is. */
   offerAt(it: Grown) { const t = this.trees.get(it.id), at = t ? this.anchor(t) : new THREE.Vector3(it.x, 0, it.z); return { x: at.x, y: 1.75 + this.above, z: at.z }; }
   /** Cut more than half through, a tree begins to lean. */
-  private bends(t: Tree) { return (t.r > HUGE ? 0.015 : 0.05) * smooth(clamp((t.work - 0.5) / 0.5)); }
+  private bends(t: Tree) { return 0.05 * smooth(clamp((t.work - 0.5) / 0.5)); }
   private topple(t: Tree, seconds: number) {
     if (t.landed !== null) { t.lean += t.speed * seconds; t.speed -= 9 * seconds * (t.lean < LIES ? -1 : 1); if (t.lean >= LIES && t.speed > 0) { t.lean = LIES; t.speed *= -0.25; } if (this.now > t.landed + 430) this.split(t); return; }
     if (this.now < t.since + FEEL.hangs) return;
@@ -338,9 +336,9 @@ export class Chopping implements Scene {
     if (Math.random() < seconds * 40) this.bits.throw('leaf', 1, t.x + Math.sin(t.dir) * far * Math.sin(t.lean), t.z + Math.cos(t.dir) * far * Math.sin(t.lean), 0, Math.PI, 0.8, leaves, 0.6 + far * Math.cos(t.lean), 1.2);
     if (t.lean < LIES) return;
     t.lean = LIES; t.speed = -0.9; t.landed = this.now; t.state = 'lies';
-    const x = t.x + Math.sin(t.dir) * far, z = t.z + Math.cos(t.dir) * far, close = this.near(t.it, 4), huge = t.r > HUGE;
-    this.sounds.near(close ? 1 : this.loudness(t)); this.sounds.lands(); if (close) this.jolt(t.dir, huge ? 0.26 : 0.13);
-    for (const part of huge ? [0.5, 0.9, 1.3] : [1]) { const px = t.x + Math.sin(t.dir) * far * part, pz = t.z + Math.cos(t.dir) * far * part; this.bits.throw('dust', huge ? 22 : 18, px, pz, 0, Math.PI, 3, DUST, 0.12, 1.4); this.bits.throw('leaf', huge ? 14 : 40, px, pz, 0, Math.PI, 3.4, leaves, 0.6, 1.4); }
+    const x = t.x + Math.sin(t.dir) * far, z = t.z + Math.cos(t.dir) * far, close = this.near(t.it, 4);
+    this.sounds.near(close ? 1 : this.loudness(t)); this.sounds.lands(); if (close) this.jolt(t.dir, 0.13);
+    this.bits.throw('dust', 18, x, z, 0, Math.PI, 3, DUST, 0.12, 1.4); this.bits.throw('leaf', 40, x, z, 0, Math.PI, 3.4, leaves, 0.6, 1.4);
     this.forest?.gust(x, z, 3, (dx, dz, away) => { const k = 11 * (1 - away / 3) ** 0.7 / Math.max(away, 0.3); return [dx * k, dz * k]; });
   }
   /** On the ground, it comes apart into wood, which flies to you if you helped, and otherwise to whoever felled it. */
@@ -353,7 +351,7 @@ export class Chopping implements Scene {
     });
     for (const far of [0.3, 0.7, 1].map(k => t.r + k * along)) this.bits.throw('leaf', 12, t.x + Math.sin(dir) * far, t.z + Math.cos(dir) * far, 0, Math.PI, 2.2, leaves, 0.5, 0.9);
     this.bits.throw('dust', 10, t.x + Math.sin(dir) * along * 0.6, t.z + Math.cos(dir) * along * 0.6, 0, Math.PI, 1.8, DUST, 0.15, 0.9); this.sounds.falls();
-    if (t.r > HUGE) Object.assign(t, { state: 'fades', since: this.now }); else this.drop(t);
+    this.drop(t);
   }
 
   // ---- what falls out ----
@@ -440,7 +438,6 @@ export class Chopping implements Scene {
     for (let left = seconds; left > 1e-6; left -= 0.008) for (const k of ['x', 'z'] as const) { const step = Math.min(left, 0.008); t.pull[k] -= (t.sway[k] * 230 + t.pull[k] * 7) * step; t.sway[k] += t.pull[k] * step; }
     t.rustle *= Math.exp(-seconds * 4);
     if (t.state === 'falls' || t.state === 'lies') this.topple(t, seconds);
-    if (t.state === 'fades' && this.now - t.since > FEEL.fades) this.drop(t);
     if (t.state === 'gone') return;
     // The forest has it back as soon as nothing of it moves any more.
     const still = t.state === 'stands' && t.work <= 0.5 && this.now - t.grown > 700 && t.rustle < 0.002 && Math.abs(t.sway.x) + Math.abs(t.sway.z) + (Math.abs(t.pull.x) + Math.abs(t.pull.z)) * 0.05 < 0.002;
@@ -453,12 +450,12 @@ export class Chopping implements Scene {
     t.held = true;
     this.forest?.hold(t.it.item, {
       size: up < 1 ? Math.max(0.02, out3(up) + 0.1 * Math.sin(up * Math.PI)) : 1, lean: parted ? t.lean : this.bends(t), dir: parted ? t.dir : t.it.item.kind === 'grand' ? this.side(t) : t.face ?? 0,
-      x: t.sway.x * 0.6, z: t.sway.z * 0.6, rustle: t.rustle, parted, off: this.slid(t), shown: t.state === 'fades' ? 1 - (this.now - t.since) / FEEL.fades : 1,
+      x: t.sway.x * 0.6, z: t.sway.z * 0.6, rustle: t.rustle, parted, off: this.slid(t),
     });
   }
   private slid(t: Tree) { return t.state === 'stands' ? 0 : 0.5 * smooth(clamp((t.lean - 0.75) / 0.6)) + 0.11 * smooth(clamp((this.now - t.since) / FEEL.hangs)); }
   /** Which way the painted ones fall: to one side of the screen, away from whoever cuts them. */
-  private side(t: Tree) { return FRONT + (wrap((t.face ?? FRONT - 0.4) - FRONT) > 0 ? 1 : -1) * Math.PI / 2 * (t.r > HUGE ? -1 : 1); }
+  private side(t: Tree) { return FRONT + (wrap((t.face ?? FRONT - 0.4) - FRONT) > 0 ? 1 : -1) * Math.PI / 2; }
   /** The notch, and the wood inside a trunk that falls. */
   private drawTrees() {
     const tip = new THREE.Vector3(), M = () => new THREE.Matrix4(), lists = Object.fromEntries(TREE_LOOKS.map(l => [l, { gash: [], slit: [], end: [] }])) as unknown as Record<TreeLook, Record<'gash' | 'slit' | 'end', THREE.Matrix4[]>>;
@@ -538,11 +535,8 @@ export class Chopping implements Scene {
   }
 
   // ---- what shows you when ----
-  /** Where the work is: the middle of a trunk, or for the giants the bark beside you. */
-  private anchor(t: Tree) {
-    const at = new THREE.Vector3(t.x, t.y, t.z), { x, z } = this.game.position, long = Math.hypot(x - t.x, z - t.z);
-    return t.r > HUGE && long ? at.add(new THREE.Vector3((x - t.x) / long * t.r, 0, (z - t.z) / long * t.r)) : at;
-  }
+  /** Where the work is: the middle of a trunk. */
+  private anchor(t: Tree) { return new THREE.Vector3(t.x, t.y, t.z); }
   /** A place beside the middle of a trunk, right and up on the screen, in front of everything. */
   private beside(t: Tree, y: number, u: number, v: number) { return this.anchor(t).add(new THREE.Vector3(0, y, 0)).addScaledVector(TO_CAMERA, 1.4).addScaledVector(RIGHT, u).addScaledVector(HIGHER, v); }
   private bar(at: THREE.Vector3, wide: number, tall: number, color: number, opacity = 1, order = 12, spin = 0) { const m = this.bars[this.barsUsed++]; if (!m) return; m.visible = true; m.position.copy(at); m.scale.set(Math.max(0.001, wide), Math.max(0.001, tall), 1); if (spin) m.quaternion.copy(upright(spin)); else m.quaternion.copy(FACING); m.renderOrder = order; paint(m, color, opacity); }

@@ -109,7 +109,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   pick_silver: { is: 'Tool', does: ['The best pickaxe: the fewest blows, the most time for a perfect one, and the most rare gems.'] },
   axe_stone: { is: 'Tool', does: ['Cuts green trees and birches. Press when the light is on the gold.'] },
   axe_amber: { is: 'Tool', does: ['Cuts purple trees too, and all of them with fewer blows. It leaves more time for a perfect one. Each blow shakes something rare loose more often.'] },
-  axe_silver: { is: 'Tool', does: ['Cuts every tree, the giant ones too. A perfect blow strikes twice, and rare finds are most likely.'] },
+  axe_silver: { is: 'Tool', does: ['Cuts the white birches too, and everything else faster. A perfect blow strikes twice, and rare finds are most likely.'] },
   // The garden
   planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
   garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
@@ -129,8 +129,8 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   cloud_wool: drops('fleecer', ' on the mountain'), horn_chip: drops('oompaw', ' on the mountain'), dawnsilver: from('From silver rocks on the mountain.'),
   star_iron: from('Rare, in plain rocks.'), black_opal: from('Extremely rare, in plain rocks.'), blue_amber: from('Rare, in amber rocks.'), sunstone: from('Extremely rare, in amber rocks.'), moonstone: from('Rare, in silver rocks.'), star_sapphire: from('Extremely rare, in silver rocks.'),
   iron_nugget: drops('moletain', ' on the mountain'),
-  birch_wood: from('From green trees and birches. Any axe cuts them.'), oak_wood: from('From the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), redwood: from('From giant trees. It takes a Silver Axe.'),
-  bark_curl: from('Uncommon, out of green trees and birches.'), owl_feather: from('Rare, out of green trees and birches.'), blue_egg: from('Very rare, out of green trees and birches.'), golden_leaf: from('Extremely rare, out of green trees and birches.'),
+  birch_wood: from('From green trees. Any axe cuts them.'), oak_wood: from('From the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), redwood: from('From the white birches of the Birch Grove. It takes a Silver Axe.'),
+  bark_curl: from('Uncommon, out of green trees.'), owl_feather: from('Rare, out of green trees.'), blue_egg: from('Very rare, out of green trees.'), golden_leaf: from('Extremely rare, out of green trees.'),
   big_acorn: from('Uncommon, out of purple trees.'), curly_wood: from('Rare, out of purple trees.'), glow_mushroom: from('Very rare, out of purple trees.'), silver_acorn: from('Extremely rare, out of purple trees.'),
-  red_cone: from('Uncommon, out of giant trees.'), red_resin: from('Rare, out of giant trees.'), ember_feather: from('Very rare, out of giant trees.'), glowing_heartwood: from('Extremely rare, out of giant trees.'),
+  red_cone: from('Uncommon, out of birches.'), red_resin: from('Rare, out of birches.'), ember_feather: from('Very rare, out of birches.'), glowing_heartwood: from('Extremely rare, out of birches.'),
 };
