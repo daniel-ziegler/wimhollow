@@ -9,12 +9,13 @@ import { FIRE, LIFE, LIGHTNING, TWICE } from '../../rules/features/elements';
 import { BALM, staffOf } from '../../rules/features/healing';
 import { LEAP, PINS, VINE } from '../../rules/features/offhand-ideas';
 import { itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
-import { BETWEEN, pieceOf, PRICE, REACH, work, wornIn, wornOn, type Added, type Board, type Working } from '../../rules/patchwork';
+import { cellsOf, pieceOf, type Sewn, PRICE, REACH, WAYS, work, wornIn, wornOn, type Added, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { aroundFriend, LAST, lentBy, numbersOf, plain } from './numbers';
+import type { Tone } from './rows';
 import { percent as part, seconds } from './stats';
 
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
-const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', bellringer: 'Ring', cloud_staff: 'Chime', ramhorn_bow: 'Shoot', edelweiss_spear: 'Stab', acorn_shield: 'Shield', glow_lantern: 'Light', pincushion: 'Pull', swallowtail: 'Leap', fiddlehead: 'Vine', willow_bow: 'Shoot', spool_quiver: 'Call back', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal' };
+const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', bellringer: 'Ring', cloud_staff: 'Wave', ramhorn_bow: 'Shoot', edelweiss_spear: 'Stab', acorn_shield: 'Shield', glow_lantern: 'Light', pincushion: 'Pull', swallowtail: 'Leap', fiddlehead: 'Vine', willow_bow: 'Shoot', spool_quiver: 'Call back', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal' };
 /** "Dash (Space)". On a phone there are no keys. */
 export const abilityOf = (item: ItemId) => `${ABILITY[item] ?? 'Swing'}${matchMedia('(pointer: coarse)').matches ? '' : ` (${BUTTONS[wornIn(item)!]})`}`;
 
@@ -66,12 +67,10 @@ function lentText(other: SlotBuild, to: WearSlot): string {
   const does = [...(deals ? [`does ${deals[0]} damage${jumps ? ` and jumps on for ${jumps[0]}` : ''}`] : []), ...(heals ? [`heals you and a friend for ${heals[0]}`] : []), ...(grows ? [`heals you and a friend for ${grows}${heals ? ' more' : ''} if it hits`] : [])];
   return `ends with a small move of the ${name}, ${often}. It ${does.join(' and ')}`;
 }
-// The draft in rules/features/between.ts: a patch between two pieces.
-/** What a patch is for one of its pieces: a bonus, a penalty or only the trigger. */
-export type Tone = 'gains' | 'pays' | 'sets';
+// Whole sentences for tooltips.
 /** What people do with this piece that starts something: "you finish a combo". */
 const doing = (item: ItemId) => (isWeapon(item) ? 'you finish a combo' : item === 'acorn_shield' ? 'you raise your shield just before a hit' : wornIn(item) === 'boots' ? 'you dash' : `you use your ${ITEMS[item].name}`);
-/** One thing that a patch does to a piece, as a whole sentence for the draft's tooltips. */
+/** One thing that a patch does to a piece, as a whole sentence for a tooltip. */
 function sentenceOf(piece: SlotBuild, added: Added, slots: Build['slots'], brief: string): string {
   const text = sentenceFor(piece, added, slots, brief), name = ITEMS[piece.item].name;
   // Boots are more than one.
@@ -104,10 +103,6 @@ function briefElement({ item }: SlotBuild, element: Element): string | null {
   if (element === 'lightning') return `: jumps to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} damage, last hit +${LAST.lightning} and stuns`;
   return `: heals you for ${part(LIFE.steal.part)} of its damage`;
 }
-/** A whole sentence, with the arrow as on the board. */
-export const sentenceRow = (tone: Tone, text: string) => `<p class="row ${tone}"><i class="${tone}"></i><span>${text}</span></p>`;
-/** One line of a tooltip in the draft: the arrow as on the board, a name, and what happens. */
-export const row = (tone: Tone, name: string, text: string) => `<p class="row ${tone}"><i class="${tone}"></i><span><b>${name}:</b> ${text}</span></p>`;
 const NAMES: Readonly<Record<string, string>> = { damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', grudge: 'Grudge' };
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort]}</dt><dd>${f.changed ? `${f.was ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
@@ -115,7 +110,7 @@ export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl cla
 function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string {
   // Health that a pendant gives bit by bit is always the same much, so nothing raises it. Stolen life goes along with the damage.
   const { item, element } = piece, { change = {}, room, joins } = added, { deals, heals = [], grows = 0 } = numbersOf(piece), said: string[] = [], both = heals.reduce((a, b) => a + b, 0) <= grows ? 'damage' : deals ? 'damage and healing' : 'healing';
-  if (added.element) return (BETWEEN.on && briefElement(piece, ELEMENTS[added.does]!)) || elementOn(piece, ELEMENTS[added.does]!);
+  if (added.element) return briefElement(piece, ELEMENTS[added.does]!) || elementOn(piece, ELEMENTS[added.does]!);
   if (added.pays) return `: ${isWeapon(item) ? `${signed(PRICE.stronger)} ${both}` : `${signed(PRICE.wait - 1)} cooldown`}`;
   if (added.sets) return ': starts it';
   if (added.setBy) return `: ${triggered(added, item)}`;
@@ -136,24 +131,32 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
 }
 
 /** One patch on one piece. from, to: their places in board.pieces. text: a whole sentence without its full stop. after: only what comes after the ability's name. */
-export interface Attached { from: number; to: number; patch: ItemId; item: ItemId; text: string; after: string; /** In the draft: what it is for this piece. */ tone: Tone; /** In the draft: `after` without its capital, and with what sets it off. */ brief: string; /** In the draft: the same as a whole sentence. */ sentence: string }
+export interface Attached { from: number; to: number; patch: ItemId; item: ItemId; text: string; after: string; /** What it is for this piece. */ tone: Tone; /** `after` without its capital, and with what sets it off. */ brief: string; /** The same as a whole sentence. */ sentence: string }
 /** Everything that is attached to something. */
 export function attachedOn(board: Board, does: Working = work(board)): Attached[] {
   const { slots } = buildFrom(board, wornOn(board));
   return WEAR_SLOTS.flatMap(slot => {
     const core = does.cores[slot];
-    return core ? core.added.map(added => { const text = addedTo(slots[slot]!, added, slots), bare = text.replace(/^: /, ''); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, text: `${abilityOf(core.item)}${text.startsWith(':') ? '' : ' '}${text}`, after: bare[0]!.toUpperCase() + bare.slice(1), tone: added.pays ? 'pays' : added.sets ? 'sets' : 'gains', brief: added.setBy ? `${bare} when ${doing(slots[added.setBy]!.item)}` : bare, sentence: BETWEEN.on ? sentenceOf(slots[slot]!, added, slots, bare) : text }; }) : [];
+    return core ? core.added.map(added => { const text = addedTo(slots[slot]!, added, slots), bare = text.replace(/^: /, ''); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, text: `${abilityOf(core.item)}${text.startsWith(':') ? '' : ' '}${text}`, after: bare[0]!.toUpperCase() + bare.slice(1), tone: added.pays ? 'pays' : added.sets ? 'sets' : 'gains', brief: added.setBy ? `${bare} when ${doing(slots[added.setBy]!.item)}` : bare, sentence: sentenceOf(slots[slot]!, added, slots, bare) }; }) : [];
   });
+}
+/** What the patch behind a Raindrop does between pieces, if anything. */
+function copiedBy(board: Board, drop: Placed, seen: readonly Placed[] = []): Sewn | undefined {
+  const [x, y] = cellsOf(drop)[0]!, [dx, dy] = WAYS[(drop.turn + 2) % 4]!, behind = board.pieces.find(p => cellsOf(p).some(c => c[0] === x + dx && c[1] === y + dy)), info = behind && pieceOf(behind.item);
+  if (!behind || !info || seen.includes(behind)) return undefined;
+  return info.copies ? copiedBy(board, behind, [...seen, drop]) : info.charm && info.sewn && !('area' in info.sewn) ? info.sewn : undefined;
 }
 /** Why a patch does nothing. Null if it does something, or if it needs no piece, such as a heart. */
 export function whyNot(board: Board, id: number, does: Working = work(board)): string | null {
   const placed = board.pieces[id], info = placed && pieceOf(placed.item), mine = does.arrows.filter(a => a.from === id);
   const by = does.off.get(id);
-  if (by !== undefined) return `No effect: ${board.pieces[by]!.item === 'waking_coal' ? 'patches that touch a Waking Coal stop working' : 'it lies on the sharp side of a Bramble Thorn'}.`;
-  if (placed && info?.sewn) {
-    if ('spread' in info.sewn) return null;
-    if ('area' in info.sewn) return does.areas.some(a => a.from === id && a.feels.length) ? null : `No effect: no ${info.sewn.area === 'bugs' ? 'bug' : 'gear'} within ${REACH} squares.`;
-    if (mine.some(a => a.state === 'on' && !('push' in info.sewn! && a.back))) return null;
+  if (by !== undefined) return `No effect: ${board.pieces[by]!.item === 'hot_coal' ? 'patches that touch a Hot Coal stop working' : 'it lies on the sharp side of a Bramble Thorn'}.`;
+  // A Raindrop has the reasons of the patch behind it.
+  const sewn = placed && info ? info.sewn ?? (info.copies ? copiedBy(board, placed) : undefined) : undefined;
+  if (placed && sewn) {
+    if ('spread' in sewn) return null;
+    if ('area' in sewn) return does.areas.some(a => a.from === id && a.feels.length) ? null : `No effect: no ${sewn.area === 'bugs' ? 'bug' : 'gear'} within ${REACH} squares.`;
+    if (mine.some(a => a.state === 'on' && !('push' in sewn && a.back))) return null;
     const front = mine.find(a => !a.back), behind = mine.find(a => a.back), nameOf = (to: number) => ITEMS[board.pieces[to]!.item].name;
     if (front?.state === 'full') return `No effect: the ${nameOf(front.to!)} has no room for more patches.`;
     if (!front || front.to === null) return 'No effect: point its yellow arrow at your gear.';
@@ -165,17 +168,15 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
   }
   if (!placed || !info || wornIn(placed.item) || !info.arrows.length || mine.some(a => a.state === 'on')) return null;
   const at = mine.find(a => a.to !== null), name = at ? `the ${ITEMS[board.pieces[at.to!]!.item].name}` : '', full = mine.some(a => a.state === 'full');
-  if (info.joins) return full ? 'Not attached: one of the two takes no more patches.' : 'Not attached: it has to lie between two of your main hand, off-hand and boots.';
-  if (info.passes) return 'Not attached: point a charm at it, and its own arrow at a piece you wear.';
-  if (full) return `Not attached: ${name || 'that piece'} takes no more patches.`;
-  if (!at) return 'Not attached: point its arrow at a piece you wear.';
-  if (info.copies) return `Not attached: it needs a charm behind it that helps ${name}.`;
-  if (placed.item === 'firefly') return `Not attached: first attach a pendant to ${name}.`;
-  if (placed.item !== 'queen_bee' && does.cores.boots?.placed === at.to && !does.cores.boots.element && board.pieces[at.to!]!.item === 'leather_boots') return 'Not attached: the Leather Boots only dash. They have no damage, healing or range.';
-  if (placed.item === 'shy_snail') return 'Not attached: it needs an empty pocket beside it.';
-  if (placed.item === 'queen_bee') return 'Not attached: it needs another bug beside it.';
-  if (placed.item === 'magpie_nest') return 'Not attached: it needs a charm or connector beside it.';
-  return `Not attached: it does nothing for ${name}.`;
+  if (info.joins) return full ? 'No effect: one of the two takes no more patches.' : 'No effect: it has to lie between two of your main hand, off-hand and boots.';
+  if (info.passes) return 'No effect: point a charm at it, and its own arrow at a piece you wear.';
+  if (full) return `No effect: ${name || 'that piece'} takes no more patches.`;
+  if (!at) return 'No effect: point its arrow at a piece you wear.';
+  if (info.copies) return `No effect: it needs a charm behind it that helps ${name}.`;
+  if (does.cores.boots?.placed === at.to && !does.cores.boots.element && board.pieces[at.to!]!.item === 'leather_boots') return 'No effect: the Leather Boots only dash. They have no damage, healing or range.';
+  if (placed.item === 'shy_snail') return 'No effect: it needs an empty pocket beside it.';
+  if (placed.item === 'magpie_nest') return 'No effect: it needs a charm or connector beside it.';
+  return `No effect: it does nothing for ${name}.`;
 }
 
 export interface Sum { slots: { slot: WearSlot; item: ItemId; facts: Fact[] }[]; whole: Fact[] }

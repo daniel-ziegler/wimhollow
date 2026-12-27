@@ -128,3 +128,26 @@
   #bag .patchwork .sum section { padding: .35rem .5rem; }
   #bag .patchwork .sum section > i { width: 2.2rem; height: 2.2rem; }
 }
+
+/* Arrows in words: bonus, penalty, and what to use first. In tooltips too. */
+.between-try .marks, .between-key { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
+.between-try .marks span, .between-key span { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; }
+/* The arrows as on the board: yellow for a bonus, red for a penalty, and teal, pointing back at the patch, for a trigger. */
+:is(.marks, .between-key, .row) i { display: inline-block; flex: none; border: .42rem solid transparent; }
+:is(.marks, .between-key, .row) i.gains { border-left: .7rem solid #ffc93d; border-right: 0; }
+:is(.marks, .between-key, .row) i.pays { border-left: .7rem solid #e5322d; border-right: 0; }
+:is(.marks, .between-key, .row) i.sets { border-right: .7rem solid #4fc4b0; border-left: 0; }
+#hud .row { display: flex; align-items: flex-start; gap: .45rem; margin: .3rem 0 0; text-align: left; }
+#hud .row i { margin-top: .22rem; filter: drop-shadow(0 0 .5px #1d1830) drop-shadow(0 0 .5px #1d1830); }
+#hud .tip-text .row.pays { color: #c2261f; }
+#hud .tip-text .none { color: #7a5130; }
+#hud .tip-text .stats small { font-weight: 700; }
+#hud .worse { color: #c2261f; }
+/* The numbers of the gear come before what the stitches mean. */
+.patchwork .sum .stitch-key:not(:has(.between-key)) { order: 1; }
+/* What a patch reaches: faint always, clear while it is pointed at. */
+.patchwork .area { opacity: .4; pointer-events: none; transition: opacity .12s; fill-opacity: .14; stroke-width: 2.5; stroke-dasharray: 7 6; }
+.patchwork .area.quiet { opacity: 0; }
+.patchwork .area.on { opacity: 1; fill-opacity: .3; }
+.patchwork .stopped { pointer-events: none; }
+#hud .tip-text .about { margin: .25rem 0 .4rem; line-height: 1.35; }

@@ -28,4 +28,6 @@ Use a merge commit, not a squash, so that the next time only shows what is new. 
 
 Daniel decided that Alpha 1.0 begins in a new world, so the save of the playthrough doesn't move. The switch is one word, `HOME` in `rules/lands.ts`: from `'prototype'` to `'gear'`, or to `'wide'`, which has all of Alpha 1.0 too on the bigger land with the guided start. The plain address then opens that world, which nobody has played on the live game, so it begins new there. The branch `prototype` has `'wide'` since 27 December 2026, because Becca chose it for the prototype's address. The old playthrough stays as it was at `/?world=prototype`, and changing the word back brings it back to the plain address.
 
+Tried on 27 December 2026 with a world made by the code of `main` and then opened by the code of `prototype`: as long as `WORLDS` keeps `prototype` on the land it has on `main` (`forest-12`), the old code opens that save again afterwards, with everything in it. Once someone has opened it on newer land, the old code can't open it any more ("can't make the land"). So keep that land in the big merge, and move it only when nobody wants to go back.
+
 Do it only when the person you work for asks for it, in a pull request by itself after the big merge. `npx vitest run tests/server.test.ts` tries the real server with whatever `HOME` says.

@@ -1,12 +1,12 @@
-// The weapons of the second tier. All of them are made of one metal, see dawnsilver.ts, on plum wood with cream thread, and carry a small rising sun, so that they look like one family. They stand along y like the others.
+// The weapons of the second tier. All of them are made of one metal, see dawnsilver.ts, on dark shafts with pale thread, and most carry a small golden sun, so that they look like one family. They stand along y like the others.
 import * as THREE from 'three';
 import type { Shape } from '../items';
 import { half } from '../thorn-sword';
-import { DAWN } from './dawnsilver';
+import { DAWN, LIFE } from './dawnsilver';
 import { ball, bare, flank, join, lathe, O, piece, rod, TAU, wound, type Flat } from './pieces';
 import type { Three } from '../soft';
 
-const { shade, body, light, edge } = DAWN, WOOD = 0x5f4672, CREAM = 0xfff0d4, SUN = 0xffd27a, SPARK = 0x86c4f8;
+const { shade, body, light, edge } = DAWN, WOOD = 0x46506b, CREAM = 0xe9eef4, SUN = 0xffd27a, SPARK = 0x86c4f8;
 /** A half sun with its rays, which looks both ways. */
 const sun = (at: Three, size: number, rays = 5, turn = 0) => [
   piece(ball(), SUN, at, O, [size, size, size * 0.6]),
@@ -69,15 +69,22 @@ export function ramhornBow(string = true): Shape {
   ]) };
 }
 
-/** Silver Staff: the sun comes up out of a bowl of metal at its end. */
+/** Silver Staff: a hoop of silver, open at the top like a young moon, around a drop of life that glows green. Silver leaves open below it, and a green shoot climbs up the shaft. */
 export function cloudStaff(): Shape {
-  const y = 1.04;
+  const y = 1.12, open = 0.62, hoop = Array.from({ length: 13 }, (_, i) => { const a = open + (TAU - 2 * open) * i / 12; return [Math.sin(a) * 0.27, y + Math.cos(a) * 0.3, 0] as const; });
+  const leaf = (at: Three, turn: Three, size: number, color: number) => piece(ball(), color, at, turn, [size * 0.42, size, size * 0.16]);
+  const climbs = Array.from({ length: 19 }, (_, i) => { const t = i / 18, a = t * TAU * 2.2; return [Math.sin(a) * 0.056, 0.26 + t * 0.52, Math.cos(a) * 0.056] as const; });
   return { solid: join([
-    rod([[0, -0.3, 0], [0.012, 0.2, 0], [-0.012, 0.55, 0], [0, 0.84, 0]], t => 0.045 - 0.006 * t, WOOD, 16), piece(ball(), body, [0, -0.31, 0], O, [0.058, 0.05, 0.058]),
-    ...wound(0.09, 5, 0.047, CREAM), ...wound(0.62, 3, 0.044, light, 0.034),
-    lathe([[0, -0.2], [0.09, -0.19], [0.2, -0.12], [0.27, -0.01], [0.285, 0.03], [0.25, 0.03], [0.17, -0.06], [0, -0.1]], body, [0, y, 0], O, 1, 26), piece(new THREE.TorusGeometry(0.268, 0.022, 7, 28), edge, [0, y + 0.03, 0], [Math.PI / 2, 0, 0]),
-    ...[1, -1].map(s => rod([[s * 0.24, y - 0.02, 0], [s * 0.36, y + 0.1, 0], [s * 0.33, y + 0.27, 0]], t => 0.036 * (1 - t * 0.75), shade, 10)),
-    ...sun([0, y + 0.08, 0], 0.17, 7),
+    rod([[0, -0.36, 0], [0, 0.2, 0], [0, 0.55, 0], [0, 0.8, 0]], t => 0.042 - 0.004 * t, shade, 16), ...wound(0.08, 5, 0.046, CREAM),
+    piece(new THREE.ConeGeometry(0.05, 0.16, 8), light, [0, -0.42, 0], [Math.PI, 0, 0]), piece(ball(), body, [0, -0.33, 0], O, [0.058, 0.04, 0.058]),
+    rod(climbs, t => 0.017 * (1 - t * 0.4), LIFE.body, 36, 6), ...[4, 9, 14].map((k, i) => leaf([climbs[k]![0] * 2.1, climbs[k]![1] + 0.03, climbs[k]![2] * 2.1], [0, 0, i % 2 ? 0.8 : -0.8], 0.075, i % 2 ? LIFE.light : LIFE.body)),
+    piece(ball(), body, [0, 0.82, 0], O, [0.066, 0.05, 0.066]),
+    // The hoop is thick below and ends in two points.
+    rod(hoop, t => 0.012 + 0.034 * Math.sin(Math.PI * t), light, 40, 8),
+    ...[1, -1].flatMap(s => [leaf([s * 0.17, 0.83, 0], [0, 0, -s * 1.05], 0.17, body), leaf([s * 0.12, 0.76, 0], [0, 0, -s * 1.75], 0.11, shade), bare(piece(new THREE.BoxGeometry(0.012, 0.24, 0.012), edge, [s * 0.17, 0.83, 0.026], [0, 0, -s * 1.05]))]),
+    // The drop hangs free in the hoop.
+    piece(ball(), LIFE.body, [0, y - 0.03, 0], O, [0.13, 0.13, 0.11]), piece(new THREE.ConeGeometry(0.108, 0.19, 12), LIFE.body, [0, y + 0.12, 0], O, [1, 1, 0.85]),
+    bare(piece(ball(), LIFE.light, [0, y - 0.04, 0.045], O, [0.085, 0.09, 0.075])), bare(piece(ball(), LIFE.heart, [-0.03, y - 0.005, 0.09], O, [0.03, 0.042, 0.035])),
   ]) };
 }
 

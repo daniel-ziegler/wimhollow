@@ -105,6 +105,9 @@ const painted = (blue: boolean) => custom('out vec3 vAt; out vec2 vUv; void main
   'in vec3 vAt; in vec2 vUv; uniform sampler2D uPicture; uniform float uBlue; void main() { vec4 c = texture(uPicture, vUv - vec2(0., uBlue)); if (c.a < .5) discard; o = vec4(screen(inMist(inLight(c.rgb/pow(c.a, 2.2), lightOn(vAt)), mistOn(vAt))), 1.); }',
   { uPicture: PICTURE, uBlue: { value: blue ? 0.5 : 0 } }, marks(SOLID));
 
+/** Like a ring's shape, which has no normals: with them it would be another shader. */
+const sampleShape = () => new THREE.PlaneGeometry(1, 1).deleteAttribute('normal');
+
 function live(game: Game): Scene {
   const group = new THREE.Group();
   if (!game.gear) return { group };
@@ -126,7 +129,7 @@ function live(game: Game): Scene {
   let ups: { who: number; shrine: number; at: number }[] = [];
   return {
     group, early: true,
-    first: () => paints.map(paint => new THREE.Mesh(new THREE.PlaneGeometry(1, 1), paint)),
+    first: () => paints.map(paint => new THREE.Mesh(sampleShape(), paint)),
     welcome() { ups = []; },
     news(news) {
       if ('up' in (news as object)) { const { up, shrine } = news as LevelUpNews; ups.push({ who: up, shrine, at: performance.now() }); } else hearLevels(game, news as LevelNews);

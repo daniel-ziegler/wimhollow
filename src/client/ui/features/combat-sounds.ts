@@ -65,12 +65,12 @@ export class FightSounds {
     switch (h.t) {
       case 'swing':
         if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
-        // A chime rings when it flies off, see 'chime'. The sunrise swells, with one more note for each pulse.
-        else if (h.weapon === 'cloud_staff') { if (h.move < 2) hiss(t + 0.14, 0.12, 1400 * p, 3200 * p, 0.2, 0.05); else { hiss(t + 0.1, 1.6, 900, 3400, 0.16, 0.7); [392, 494, 587, 784].forEach((f, i) => tone(t + 0.42 + i * 0.28, 0.6, f, f * 1.003, 0.1, 'triangle')); } }
+        // The waves of light have a sound of their own, see 'wave'. Before the large one it draws in the air.
+        else if (h.weapon === 'cloud_staff') { if (!h.move) hiss(t + 0.08, 0.16, 700 * p, 2600 * p, 0.26, 0.05); else { hiss(t + 0.06, 0.46, 300, 2200, 0.2, 0.38); hiss(t + 0.46, 0.2, 600, 2800, 0.34, 0.06); } }
         // It hums through the air, and the lightning in it crackles. The bolts have their own sound.
         else if (h.weapon === 'storm_staff') {
           if (h.move < 2) hiss(t + (h.move ? 0.05 : 0.11), 0.14, 500 * p, 2300 * p, 0.55, 0.05);
-          else if (h.move === 2) [0.08, 0.17, 0.25, 0.34].forEach((after, i) => hiss(t + after, 0.1, (600 + i * 130) * p, (1900 + i * 250) * p, 0.45, 0.04));
+          else if (h.move === 2) [0.05, 0.13].forEach((after, i) => hiss(t + after, 0.1, (600 + i * 130) * p, (1900 + i * 250) * p, 0.45, 0.04));
           else if (h.move === 3) { hiss(t + 0.2, 0.3, 380 * p, 2600 * p, 0.8, 0.14); tone(t + 0.22, 0.26, 95, 48, 0.4); }
           else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);
         }
@@ -81,7 +81,7 @@ export class FightSounds {
         else if (kinOf(h.weapon) === 'willow_bow') { const long = h.weapon === 'ramhorn_bow' ? 0.58 : 0.38; if (h.move === 2) { tone(t + 0.03, long - 0.04, 150 * p, 330 * p, 0.05, 'sawtooth'); hiss(t + 0.02, long, 380, 1500, 0.14, long - 0.06); } else hiss(t, 0.08, 600 * p, 1500 * p, 0.12, 0.06); }
         // It scrapes over the ground, comes around with a deep hum, and falls back to the ground. The last one hangs in the air and comes down with all its weight.
         else if (h.weapon === 'bellringer') {
-          if (h.move < 2) { const at = h.move ? 0.045 : 0.04; hiss(t + 0.02, 0.3 + at, 160, 420, 0.22, 0.2); hiss(t + 0.29 + at, 0.3, 170 * p, 1300 * p, 0.85, 0.17); tone(t + 0.29 + at, 0.34, 62 * p, 150 * p, 0.5, 'triangle'); hiss(t + 0.68 + at, 0.14, 420, 120, 0.3, 0.01); }
+          if (h.move < 2) { const at = h.move ? 0.115 : 0.11; hiss(t + 0.02, 0.3 + at, 160, 420, 0.22, 0.2); hiss(t + 0.29 + at, 0.3, 170 * p, 1300 * p, 0.85, 0.17); tone(t + 0.29 + at, 0.34, 62 * p, 150 * p, 0.5, 'triangle'); hiss(t + 0.68 + at, 0.14, 420, 120, 0.3, 0.01); }
           else { tone(t + 0.1, 0.5, 120, 260, 0.16, 'triangle'); hiss(t + 0.74, 0.17, 220 * p, 1800 * p, 0.9, 0.13); tone(t + 0.88, 0.55, 98, 24, 1.5); tone(t + 0.88, 0.16, 190, 60, 0.8, 'triangle'); hiss(t + 0.88, 0.3, 900, 110, 0.9, 0.004); }
         }
         else if (h.weapon === 'frostfang') {
@@ -131,8 +131,7 @@ export class FightSounds {
       // One tick higher for each enemy more that it will jump on to.
       case 'charged': { const f = 330 * 1.1892 ** (h.n - 1); tone(t, 0.16, f, f * 1.02, 0.2, 'triangle'); hiss(t, 0.05, 5200, 2600, 0.2, 0.002); if (h.n === 6) { tone(t + 0.05, 0.4, f * 1.5, f * 1.5, 0.2, 'triangle'); tone(t + 0.05, 0.4, f * 2, f * 2, 0.14, 'triangle'); } break; }
       case 'blast': { const much = h.n / 10; hiss(t, 0.07, 9000, 1500, 1 + 0.4 * much, 0.001); tone(t, 0.25 + 0.4 * much, 150, 28, 0.7 + 0.8 * much); hiss(t + 0.03, 0.3 + 0.5 * much, 1800, 110, 0.4 + 0.5 * much, 0.01); tone(t, 0.14, 1700, 120, 0.35, 'sawtooth'); break; }
-      case 'chime': [1047, 1568].forEach((f, i) => tone(t + i * 0.02, 0.45, f * p, f * p * 0.998, 0.13, 'triangle')); break;
-      case 'chimed': tone(t, 0.5, 1319 * p, 1316 * p, 0.12, 'triangle'); break;
+      case 'wave': if (h.n) { hiss(t, 0.7, 2400, 400, 0.34, 0.03); tone(t, 0.35, 150, 55, 0.6); } else hiss(t, 0.34, 2600 * p, 900 * p, 0.2, 0.03); (h.n ? [392, 587, 784, 1175, 1568] : [659, 988, 1319]).forEach((f, i) => tone(t + i * 0.035, h.n ? 0.85 : 0.42, f, f * 1.004, 0.1, 'triangle')); break;
       // It hums around and around until it is back in the hand.
       case 'hurl': tone(t, 0.3, 988, 984, 0.12, 'triangle'); for (let i = 0; i < 6; i++) hiss(t + i * 0.13, 0.12, 500 * p, 1500 * p, 0.34, 0.05); break;
       case 'caught': tone(t, 0.1, 230 * p, 110, 0.5, 'triangle'); tone(t, 0.4, 1175, 1170, 0.14, 'triangle'); hiss(t, 0.05, 2600, 900, 0.4, 0.002); break;

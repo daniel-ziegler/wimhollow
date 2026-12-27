@@ -25,8 +25,9 @@ import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
 import { Meter } from './speed';
 import { SpeedWatch } from './speed-watch';
-import { fetchPage, liftPicture, reloadAndReturn, reloadBehindPicture, zoomBefore } from './still';
+import { fetchPage, leaveForUpdate, liftPicture, reloadAndReturn, reloadBehindPicture, wasUpdated, zoomBefore } from './still';
 import { Loading } from './ui/loading';
+import { showUpdate } from './ui/updated';
 import { Waking } from './ui/waking';
 import { canDraw, Lost } from './ui/lost';
 import { hurry } from './view/ahead';
@@ -107,6 +108,8 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   dropTool: () => hud.choose(null),
   pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null),
   pointedAt: () => hover?.person ?? null,
+  pointing: () => hover?.pointing ?? null,
+  under: finger => hover?.under(finger) ?? null,
   restMouse: () => mouse.rest(),
 }) : null;
 hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
@@ -147,7 +150,7 @@ const heard = (to: { send(message: ClientMessage): boolean }) => ({ send(message
 for (let done = 0; done < 1;) { done = hurry(40); await loading.step('Waking the creatures…', 0.65 + 0.2 * done); }
 await loading.step('Lighting the fireflies…', 0.92, 2);
 await view.ready(10_000);
-adventuring?.warm();
+await adventuring?.warm(done => loading.step('Lighting the fireflies…', 0.92 + 0.07 * done, 0.1), 15_000);
 if (view.forest) view.forest.hurried = true;
 view.blind = prepared = true;
 
@@ -234,6 +237,7 @@ async function reloadIfUpdated() {
     if (build === __BUILD__ || sessionStorage.getItem('reloaded-for') === build) return;
     for (let tries = 0; tries < 5 && !(await fetchPage(build)); tries++) await new Promise(done => setTimeout(done, 1500));
     sessionStorage.setItem('reloaded-for', build);
+    leaveForUpdate();
     reloading = true;
     // Nothing is drawn while the page is out of sight.
     if (document.hidden) reloadBehindPicture(canvas, view.zoomed);
@@ -253,6 +257,7 @@ async function renew() {
     } catch { /* offline: try again */ }
     await new Promise(done => setTimeout(done, 1500));
   }
+  leaveForUpdate();
   if (loaded && !document.hidden) reloading = true; else reloadAndReturn();
 }
 function listPeople() { hud.who([...game.people.values()].map(p => p.name)); }
@@ -283,6 +288,7 @@ function reveal() {
   liftPicture();
   const reset = resetNotice();
   if (reset) hud.notice(reset);
+  if (__TRY__ ? query.get('show') === 'updated' : wasUpdated()) showUpdate();
 }
 
 const input = new Input({
@@ -363,7 +369,7 @@ view.renderer.setAnimationLoop(() => {
   colors?.frame(elapsed);
   if (game.me) game.me.picking = colors?.isOpen ?? false;
   game.advance(now, elapsed, () => {
-    const move = online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.still ? input.direction(game.position) : null;
+    const move = online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.still ? adventuring?.errand.active ? adventuring.errand.step() : input.direction(game.position) : null;
     return adventuring ? adventuring.pace(move) : move;
   });
   view.objects.preview(preview());

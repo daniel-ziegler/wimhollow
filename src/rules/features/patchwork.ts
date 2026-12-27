@@ -3,7 +3,7 @@
 // The browser sends the whole board after each change. Whatever in it can't be goes back in the bag, so nothing here has to be believed.
 import type { Adventure } from '../adventure';
 import { WEAR_SLOTS, type Items, type Worn } from '../items';
-import { BETWEEN, isPatch, MOST_POCKETS, NEW_BOARD, pack, sameBoard, settle, unpack, wornOn, type Board, type Packed } from '../patchwork';
+import { isPatch, MOST_POCKETS, NEW_BOARD, pack, sameBoard, settle, unpack, wornOn, type Board, type Packed } from '../patchwork';
 import type { Player } from '../world';
 import { healsAt, HERO } from './combat';
 import type { Feature } from './feature';
@@ -26,17 +26,18 @@ export const hasSewn = (adventure: Adventure, player: Player): boolean => boardO
 
 const noteOf = (adventure: Adventure, player: Player) => `patchwork:board:${adventure.key(player)}`;
 /** Each person's board, and what it was made from. */
-const known = new WeakMap<Player, { bag: Readonly<Items>; worn: Worn; pockets: number; version: number; board: Board }>();
+const known = new WeakMap<Player, { bag: Readonly<Items>; worn: Worn; pockets: number; board: Board }>();
 /** More pockets than the level gives, for trying things. Kept until the world restarts. */
 const lifted = new WeakMap<Adventure, Map<string, number>>();
 const fights = new WeakSet<Player>();
 
 /** When each person's last fight is over. While they heal, the next bit of health is never further away than HERO.heal. */
 const until = new WeakMap<Player, number>();
+/** Where a page made for trying lets everything change at any time. */
+export const freely = new WeakSet<Adventure>();
 /** Nobody changes their gear while they fight, so that a swap in the middle of one is no trick. */
 export function inFight(adventure: Adventure, player: Player): boolean {
-  // Where drafts are tried, everything can change at any time.
-  if (BETWEEN.version) return false;
+  if (freely.has(adventure)) return false;
   const heals = healsAt(adventure, player);
   if (heals - adventure.now > HERO.heal) until.set(player, heals);
   return (until.get(player) ?? 0) > adventure.now;
@@ -50,18 +51,18 @@ const tell = (adventure: Adventure, player: Player, { board, pockets }: { board:
 export function boardOf(adventure: Adventure, player: Player): Board {
   if (!canSew(adventure, player)) return NEW_BOARD;
   const bag = adventure.bag(player), worn = wornBy(adventure, player), pockets = room(adventure, player), last = known.get(player);
-  if (last && last.bag === bag && last.worn === worn && last.pockets === pockets && last.version === BETWEEN.version) return last.board;
+  if (last && last.bag === bag && last.worn === worn && last.pockets === pockets) return last.board;
   const kept = last?.board ?? unpack(adventure.recall(noteOf(adventure, player))) ?? NEW_BOARD, settled = settle(kept, bag, worn, pockets);
   if (sameBoard(kept, settled)) {
-    const now = { bag, worn, pockets, version: BETWEEN.version, board: kept };
+    const now = { bag, worn, pockets, board: kept };
     known.set(player, now);
-    if (last && (last.pockets !== pockets || last.version !== BETWEEN.version)) tell(adventure, player, now);
+    if (last && last.pockets !== pockets) tell(adventure, player, now);
     return kept;
   }
   return keep(adventure, player, settled, worn, pockets);
 }
 function keep(adventure: Adventure, player: Player, board: Board, worn: Worn, pockets: number): Board {
-  const now = { bag: adventure.bag(player), worn, pockets, version: BETWEEN.version, board };
+  const now = { bag: adventure.bag(player), worn, pockets, board };
   known.set(player, now);
   adventure.remember(noteOf(adventure, player), pack(board));
   tell(adventure, player, now);

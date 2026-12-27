@@ -107,12 +107,12 @@ export const WEAPONS = {
     { time: 820, contact: 420, damage: 25, stagger: 20, push: 2, pull: 0.45, reach: 2.8, line: 0.75, charges: true },
     { time: 590, contact: 265, damage: 16, stagger: 12, push: 2.8, pull: 0.3, charges: true },
     { time: 610, contact: 285, damage: 16, stagger: 12, push: 2.8, pull: 0.3, charges: true },
-    { time: 1060, contact: 450, damage: 27, stagger: 26, push: 6.5, pull: 0.3, reach: 2.6, arc: 2.55, charges: true },
+    { time: 960, contact: 420, damage: 27, stagger: 26, push: 6.5, pull: 0.3, reach: 2.6, arc: 2.55, charges: true },
   ], special: { time: 1330, contact: 300, damage: 18, stagger: 14, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
   /** They drag it around from one side and then from the other, and bring it down far ahead. */
   bellringer: { reach: 2.1, arc: 2.1, most: 12, hearts: 0, from: 5.2, leaps: 0.4, moves: [
-    { time: 960, contact: 510, damage: 23, stagger: 18, push: 4.5, pull: 0.2, charges: true },
-    { time: 960, contact: 515, damage: 23, stagger: 18, push: 4.5, pull: 0.2, charges: true },
+    { time: 1040, contact: 580, damage: 25, stagger: 18, push: 4.5, pull: 0.2, charges: true },
+    { time: 1040, contact: 585, damage: 25, stagger: 18, push: 4.5, pull: 0.2, charges: true },
     { time: 1600, contact: 880, damage: 44, stagger: 40, push: 4, pull: 0.4, reach: 1.9, ahead: 1.5, charges: true },
   ] },
   /** See bow.ts. One arrow, two side by side, and then a slow one that goes through everybody. The numbers are for each arrow. */
@@ -121,11 +121,10 @@ export const WEAPONS = {
     { time: 430, contact: 120, damage: 8, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 1040, contact: 600, damage: 23, stagger: 16, push: 0, pull: 0, reach: 9.5, charges: true },
   ] },
-  /** It heals, see cloud-staff.ts. Two chimes that jump from one to the next, and then a small sunrise. */
-  cloud_staff: { reach: 6, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 620, contact: 230, damage: 6, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 620, contact: 230, damage: 6, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 1800, contact: 450, damage: 2, stagger: 1, push: 0, pull: 0, charges: true },
+  /** It heals friends and hurts enemies, see cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
+  cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, moves: [
+    { time: 520, contact: 190, damage: 8, stagger: 5, push: 0, pull: 0, charges: true },
+    { time: 1120, contact: 560, damage: 15, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
   ] },
   /** A leap at whoever is far away, another stab, two quick ones, and after a breath three in rapid fire that grow and step forward. You walk almost as fast as ever. */
   edelweiss_spear: { reach: 2.75, arc: 1.7, most: 8, hearts: 0, from: 6.8, leaps: 3, line: 0.4, tip: { from: 0.6, harder: 1.5 }, walks: 0.88, moves: [
@@ -133,16 +132,16 @@ export const WEAPONS = {
     { time: 320, contact: 125, damage: 8, stagger: 6, push: 0.8, pull: 0.5 },
     { time: 155, contact: 70, damage: 6, stagger: 4, push: 0.4, pull: 0.3 },
     { time: 290, contact: 74, damage: 6, stagger: 4, push: 0.8, pull: 0.3 },
-    { time: 480, contact: 400, damage: 9, stagger: 8, push: 0.8, pull: 0.45, reach: 3.1, steps: true, charges: true },
-    { time: 105, contact: 55, damage: 10, stagger: 9, push: 0.8, pull: 0.5, reach: 3.4, steps: true },
-    { time: 640, contact: 62, damage: 15, stagger: 20, push: 5, pull: 0.8, reach: 3.8, line: 0.5, steps: true, charges: true },
+    { time: 490, contact: 400, damage: 9, stagger: 8, push: 0.8, pull: 0.45, reach: 3.1, steps: true, charges: true },
+    { time: 132, contact: 62, damage: 10, stagger: 9, push: 0.8, pull: 0.5, reach: 3.4, steps: true },
+    { time: 640, contact: 66, damage: 15, stagger: 20, push: 5, pull: 0.8, reach: 3.8, line: 0.5, steps: true, charges: true },
   ] },
   /** It takes both hands. One end swings, then the other, it twirls over the head, and then goes all around with the whole body. The lightning in it and its special are in storm-staff.ts. */
   storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
     { time: 390, contact: 185, damage: 8, stagger: 7, push: 1.4, pull: 0.3, charges: true },
     { time: 340, contact: 120, damage: 8, stagger: 7, push: 1.4, pull: 0.3, charges: true },
-    { time: 600, contact: 240, damage: 9, stagger: 9, push: 0.6, pull: 0.3, arc: Math.PI, charges: true },
-    { time: 860, contact: 375, damage: 18, stagger: 20, push: 4, pull: 0.5, reach: 2.3, arc: Math.PI, charges: true },
+    { time: 330, contact: 150, damage: 7, stagger: 9, push: 0.6, pull: 0.3, arc: Math.PI, charges: true },
+    { time: 940, contact: 395, damage: 23, stagger: 24, push: 4.5, pull: 0.5, reach: 2.4, arc: Math.PI, charges: true },
   ], special: { time: 520, contact: 95, damage: 12, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
 /** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */
@@ -409,6 +408,14 @@ class Fight {
     }
   }
 
+  /** They turned further toward an enemy while they drew back, and the blow goes there. */
+  turnTo(player: Player, dir: number) {
+    const hero = this.hero(player);
+    if (!hero.blow || hero.blow.run) return;
+    hero.blow.dir = dir; if (hero.look) hero.look.dir = dir;
+    this.adventure.news('combat', { aimed: player.id, dir: round(dir) });
+  }
+
   /** The special of what they hold. It breaks off a swing. run: what happens when it lands. Returns false while they can't. */
   special(player: Player, dir: number, run: () => void): boolean {
     const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(wornBy(adventure, player)), weapon: Weapon = WEAPONS[name], move = weapon.special;
@@ -652,7 +659,8 @@ function wakesAt(adventure: Adventure, player: Player): { x: number; z: number }
 export const combat: Feature = {
   step(adventure) { fightIn(adventure).step(); },
   joined(adventure, player) { fightIn(adventure).joined(player); },
-  ask(adventure, player, { punch, seen, pull, at, first }) {
+  ask(adventure, player, { punch, seen, pull, at, first, aim: turned }) {
+    if (typeof turned === 'number' && Number.isFinite(turned)) { fightIn(adventure).turnTo(player, wrap(turned)); return; }
     if (typeof punch !== 'number' || !Number.isFinite(punch) || typeof seen !== 'number' || !Number.isFinite(seen)) return;
     const far = Array.isArray(pull) && pull.length === 2 && pull.every(n => typeof n === 'number' && Number.isFinite(n)) ? [pull[0] as number, pull[1] as number] as const : undefined;
     const aim = Array.isArray(at) && at.length === 2 && at.every(n => typeof n === 'number' && Number.isFinite(n)) ? { x: at[0] as number, z: at[1] as number } : null;

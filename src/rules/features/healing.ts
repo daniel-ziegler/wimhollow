@@ -21,13 +21,16 @@ export const STAFF = {
   /** Tiles. A beam that has begun holds a little further, and a mouse picks a friend this near to where it points. */
   reach: WEAPONS.bloom_staff.reach, holds: 9, aim: 3,
 } as const;
-/** The Silver Staff's sunrise: the same pulses for everyone in its light, see cloud-staff.ts. wide: from its middle to its edge. */
-export const CLOUD = { pulses: STAFF.pulses, damage: STAFF.damage, self: STAFF.self, reach: WEAPONS.cloud_staff.reach, wide: 1.8 } as const;
-/** Its chime, before that: it flies to a friend or an enemy and jumps on to the next, `most` in all and `hop` tiles at the furthest, and does something for each of them. aim: a mouse picks whoever is this near to where it points. */
-export const CHIME = { heals: 6, damage: 6, most: 4, hop: 4.5, speed: 13, aim: 1.5 } as const;
+/** The Silver Staff's two waves of light, see cloud-staff.ts. In tiles. wide: to each side, when it leaves and at the end. back: what its holder gets for a wave that hits an enemy. */
+export const WAVES_OF_LIGHT = [
+  { heals: 6, damage: WEAPONS.cloud_staff.moves[0].damage, back: 2, reach: WEAPONS.cloud_staff.reach, wide: [0.75, 1.6] },
+  { heals: 14, damage: WEAPONS.cloud_staff.moves[1].damage, back: 5, reach: WEAPONS.cloud_staff.moves[1].reach, wide: [1.3, 2.9] },
+] as const;
+/** How fast they go, in tiles each second, and how far ahead of the staff they begin. */
+export const LIGHT_GOES = { speed: 10, from: 0.4 } as const;
 /** What a staff that heals does, pulse by pulse over its whole combo. Null for any other item. */
-const SUNRISE = [CHIME, CHIME, ...CLOUD.pulses.map(({ heals }) => ({ heals, damage: CLOUD.damage }))], BEAM = STAFF.pulses.map(({ heals }) => ({ heals, damage: STAFF.damage }));
-export const staffOf = (item: string | undefined): { readonly pulses: readonly { heals: number; damage: number }[] } | null => (item === 'bloom_staff' ? { pulses: BEAM } : item === 'cloud_staff' ? { pulses: SUNRISE } : null);
+const BEAM = STAFF.pulses.map(({ heals }) => ({ heals, damage: STAFF.damage }));
+export const staffOf = (item: string | undefined): { readonly pulses: readonly { heals: number; damage: number }[] } | null => (item === 'bloom_staff' ? { pulses: BEAM } : item === 'cloud_staff' ? { pulses: WAVES_OF_LIGHT } : null);
 /** For you and for the friend within `reach` tiles who needs it most, once for each sweep that hits. */
 export const SICKLE = { heals: 2.5, reach: 5 } as const;
 export const LANTERN = {

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Scenery } from '../../../rules/map';
 import { fromMountain, onMountain } from '../../../rules/mountain';
 import { custom } from '../ink';
+import { ease, openAt } from '../opening';
 import { BREEZE_GLSL } from './breeze';
 import { COS, FIRST, SIN, type Seen, type Sheet } from './picture';
 
@@ -19,6 +20,8 @@ const MOST_STRUCK = 4, PUSH = 0.5, STIFF = 170, SLOWS = 5;
 const FOOT = 0.32, TOUCH = 0.09, BUMP = 0.42;
 /** How far around you what hides you opens, in tiles. */
 const OPEN = 0.95;
+/** How many tiles before a tree hides you it begins to open. */
+const SOON = 1.1;
 const BEND = /* glsl */`in vec4 aRoot, aCut, aCard; in float aDown; ${BREEZE_GLSL}
 uniform vec3 uStruck[${MOST_STRUCK}]; out vec2 vUv, vAt; out vec3 vWorld; out float vDown;
 const vec3 RIGHT = vec3(.7431, 0., -.6691), UPS = vec3(${n(-0.6691 * SIN)}, ${n(COS)}, ${n(-0.7431 * SIN)});
@@ -120,14 +123,17 @@ ${sheet !== FIRST ? '' : /* glsl */`
   }
 
   near(x: number, z: number, far: number): Scenery[] { return this.firs.filter(s => Math.hypot(s.x - x, s.z - z) - s.radius < far); }
-  /** Opens the trees in front of you while one hides you. at: where you stand, in the mountain's tiles, and how high. */
+  /** Opens the trees in front of you, the more the closer one is to hiding you. at: where you stand, in the mountain's tiles, and how high. */
   open(at: { u: number; v: number; y: number } | null, elapsed: number) {
     const { value } = this.me, high = at ? at.v - (at.y + 0.5) * COS / SIN : 0;
-    const hidden = at !== null && this.pages.some(page => page.ready && page.plants.some(([u, v, y, , , w, h]) => {
-      const up = (v - high) * SIN - y! * COS, tall = h! / this.px;
-      return v + w! / this.px * 0.42 * (1 - up / tall) > at.v + 0.1 && up > -0.6 && up < tall && Math.abs(u - at.u) < w! / this.px / 2 * (1 - up / tall) * 0.9;
-    }));
-    value.w = Math.max(0, Math.min(OPEN, value.w + (hidden ? elapsed : -elapsed) * OPEN / 0.25));
+    let gap = Infinity;
+    // How far you are beside the cone of a tree, above or below it, and in front of it.
+    if (at) for (const page of this.pages) if (page.ready) for (const [u, v, y, , , w, h] of page.plants) {
+      if (Math.abs(u - at.u) > 12 || Math.abs(v - at.v) > 24) continue;
+      const up = (v - high) * SIN - y * COS, tall = h / this.px, half = w / this.px / 2, narrow = 1 - up / tall;
+      gap = Math.min(gap, Math.max(Math.abs(u - at.u) - half * narrow * 0.9, -0.6 - up, up - tall, at.v + 0.1 - v - half * 0.84 * narrow));
+    }
+    value.w = OPEN * ease(value.w / OPEN, openAt(gap, SOON), elapsed);
     if (at) value.set(at.u, high, at.v + 0.1, value.w);
   }
   has(fir: Scenery) { return this.firs.includes(fir); }

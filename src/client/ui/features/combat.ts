@@ -23,15 +23,17 @@ export const combat: StartScreen = app => {
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
   punch.hidden = !app.game.gear && !matchMedia('(pointer: coarse)').matches;
   // On press and not on release, so that it feels quick. Only a keyboard's click has no pointer.
-  punch.addEventListener('pointerdown', e => { e.preventDefault(); press('button', null); });
+  punch.addEventListener('pointerdown', e => { e.preventDefault(); finger = e.pointerId; press('button', null); });
   punch.addEventListener('click', e => { if (e.detail === 0) { press('button', null); held.clear(); } punch.blur(); });
-  for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, () => { held.delete('button'); held.delete('mouse'); });
+  for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, e => { if (e.pointerId === finger) held.delete('button'); if (e.pointerType === 'mouse') held.delete('mouse'); });
+  // While the right button is still down, the left one coming up is no pointerup.
+  window.addEventListener('mouseup', e => { if (e.button === 0) held.delete('mouse'); });
   window.addEventListener('keyup', e => held.delete(e.code));
   window.addEventListener('blur', () => held.clear());
   /** What is held down to punch: keys by their code, the button or the mouse. Holding goes on punching. */
   const held = new Set<string>();
-  /** When the last of them went down. */
-  let since = 0;
+  /** When the last of them went down, and which pointer is on the button. */
+  let since = 0, finger = -1;
   /** Where the mouse is on the screen, whose shorter side is 1. */
   let hand: { x: number; y: number } | null = null;
   for (const type of ['pointermove', 'pointerdown'] as const) window.addEventListener(type, e => { const side = Math.min(innerWidth, innerHeight) || 1; hand = e.pointerType === 'mouse' ? { x: e.clientX / side, y: e.clientY / side } : null; }, { capture: true, passive: true });
@@ -79,8 +81,12 @@ export const combat: StartScreen = app => {
     },
     frame(now) {
       // Only once you are free, so that letting go doesn't leave one more punch waiting.
-      if (held.size && now - since > HOLD && !fight.busy(app.game.you, now)) fight.want(now, true);
+      const free = () => !fight.busy(app.game.you, now) && !fight.charging.has(app.game.you);
+      // The off-hand first, if its button is held too: it goes on between two swings.
+      if (free() && !fight.waiting) fight.between?.(now, held.size ? since : null);
+      if (held.size && now - since > HOLD && free()) fight.want(now, true);
       const to = fight.follow(now, aim()); if (to) app.ask('bow', to);
+      const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);
       go(now, aim());
       const word = fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? 'Heal' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
       if (punch.textContent !== word) punch.textContent = word;

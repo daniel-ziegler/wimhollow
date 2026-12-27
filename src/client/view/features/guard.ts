@@ -26,6 +26,7 @@ const FLASH = 380, REACHES = 140;
 /** The shield on one person's arm. struck: when it last stopped a whole blow. */
 interface Held { shell: Shell; lift: number; open: number; struck: number; hit: number; dir: number; time: number; /** Since when it is up, or 0. */ since: number }
 interface Drawn { to: number; sure: boolean; since: number; line: Ribbon }
+const shellOf = () => new Shell(PICKED.kind, ENERGY, { grain: PICKED.grain, thick: PICKED.thick, core: PICKED.coreSize, solid: PICKED.opacity });
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), shields = new Map<number, Held>(), lines = new Map<number, Drawn>();
@@ -39,6 +40,7 @@ function live(game: Game): Scene {
   const drop = (foe: number) => { const d = lines.get(foe); if (d) { group.remove(d.line.mesh); d.line.dispose(); lines.delete(foe); } };
   return {
     group, early: true,
+    first: () => [shellOf().mesh],
     welcome() { for (const foe of [...lines.keys()]) drop(foe); },
     news(news) {
       const m = news as GuardNews, now = performance.now();
@@ -75,7 +77,7 @@ function live(game: Game): Scene {
         person.off = item === 'acorn_shield' ? null : item;
         if (item !== 'acorn_shield') { person.shield = null; continue; }
         let s = shields.get(person.id);
-        if (!s) { shields.set(person.id, s = { shell: new Shell(PICKED.kind, ENERGY, { grain: PICKED.grain, thick: PICKED.thick, core: PICKED.coreSize, solid: PICKED.opacity }), lift: 0, open: 0, struck: -1e9, hit: -1e9, dir: 0, time: 0, since: 0 }); group.add(s.shell.mesh); }
+        if (!s) { shields.set(person.id, s = { shell: shellOf(), lift: 0, open: 0, struck: -1e9, hit: -1e9, dir: 0, time: 0, since: 0 }); group.add(s.shell.mesh); }
         // In front while it is raised, aside while they swing, and else at their side. people.ts straps it to the arm.
         const up = fight.isUp(person.id), swings = fight.busy(person.id, now);
         s.lift += ((up ? (swings ? ASIDE : 1) : 0) - s.lift) * k;

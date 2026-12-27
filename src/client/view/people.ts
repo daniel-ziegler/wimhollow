@@ -4,7 +4,7 @@ import { kinOf } from '../../rules/features/combat';
 import type { ItemId } from '../../rules/items';
 import type { Blade, Person, Pose } from '../game';
 import { shieldOnArm, straps } from './acorn-shield';
-import { Cloth } from './cloth';
+import { bent, Cloth } from './cloth';
 import { ahead } from './ahead';
 import { cutFor, Dress } from './dress';
 import { HOOD_IDS } from './hoods';
@@ -98,8 +98,8 @@ function reach({ yaw, elev, wrist, roll, far, straight = 0, hands }: Blade, body
   thing.quaternion.copy(aim).multiply(fold.setFromEuler(angles.set(-wrist, 0, roll, 'XYZ'))).multiply(UPRIGHT);
 }
 /** Reaches with the other arm for a point beside the body. much: how far it has got there, from 0 to 1. */
-function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number, most = 1.75) {
-  arm.position.lerp(fold3.set(-SHOULDER[0], SHOULDER[1], SHOULDER[2]), much); to.sub(arm.position);
+function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number, folds: number, most = 1.75) {
+  arm.position.lerp(bent(fold3.set(-SHOULDER[0], SHOULDER[1], SHOULDER[2]), folds), much); to.sub(arm.position);
   const long = Math.min(most, Math.max(0.7, to.length() / 9.1));
   arm.scale.lerp(fold3.set(1.08, long, 1.08), much);
   arm.quaternion.slerp(aim.setFromUnitVectors(fold3.set(0.43, -8.4 * long, 3.67).normalize(), to.normalize()), much);
@@ -133,8 +133,8 @@ const calmArm = new THREE.Quaternion(), fold3 = new THREE.Vector3(), body = new 
 body.add(sword);
 /** Where a point on someone's blade is, `along` tiles from the hand and `side` tiles beside it, for a pose. For the streak behind it. */
 export function onBlade(at: { x: number; z: number }, pose: Pose, along: number, out: THREE.Vector3, side = 0): THREE.Vector3 {
-  const { turn = 0, twist = 0, lean = 0, drop = 0, blade = CARRY } = pose;
-  body.position.set(0, -drop, 0); body.rotation.set(lean, twist, 0); arm.position.set(...SHOULDER);
+  const { turn = 0, twist = 0, lean = 0, drop = 0, bend: folds = 0, hop = 0, blade = CARRY } = pose;
+  body.position.set(0, hop - drop, 0); body.rotation.set(lean, twist, 0); bent(arm.position.set(...SHOULDER), folds);
   reach(blade, body.quaternion, arm, sword);
   body.updateMatrixWorld(true);
   out.set(side / SIZE, along / SIZE, 0).applyMatrix4(sword.matrixWorld).multiplyScalar(SIZE).applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
@@ -206,7 +206,7 @@ export class PeopleView {
     }
   }
   /** The light over a blade, which is made with the first weapon in a hand. */
-  first() { this.cover ??= fitted(sheath()); return [shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)].map(paint => new THREE.Mesh(this.cover!, paint)); }
+  first(): THREE.Object3D[] { this.cover ??= fitted(sheath()); return [...[shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)].map(paint => new THREE.Mesh(this.cover!, paint)), new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.glow)]; }
   /** Puts a weapon on someone's back, or takes it away. */
   private hold(figure: Figure, item: ItemId | null, ethereal: boolean) {
     if ((figure.held?.item ?? null) === item && (!item || figure.held?.ethereal === ethereal)) return;
@@ -347,7 +347,7 @@ export class PeopleView {
       }
       this.at.set(x, 1.5 + ground, z).project(camera);
       // Clothes move only on people in the picture, or so near its edge that their shadow could be.
-      if (Math.abs(this.at.x) < 1.4 && Math.abs(this.at.y) < 1.4) figure.cloth.move(figure.group, { seconds, stride: figure.stride, sway: figure.sway, ahead: Math.cos(go), side: Math.sin(go), turn });
+      if (Math.abs(this.at.x) < 1.4 && Math.abs(this.at.y) < 1.4) figure.cloth.move(figure.group, { seconds, stride: figure.stride, sway: figure.sway, ahead: Math.cos(go), side: Math.sin(go), turn, bend: person.pose?.bend });
       else figure.cloth.rest();
       figure.joined?.follow();
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
@@ -361,27 +361,29 @@ export class PeopleView {
   }
   /** Steps while walking. ahead and side: which way they go, seen from the way they look: 1, 0 is straight ahead and -1, 0 backwards. Standing still, they breathe and look around. Arms are put up for a fight. */
   private pose({ up, parts, stride, sway, duck, held: thing, carried, shield }: Figure, time: number, held: Pose | null, drawn: number, ahead: number, side: number, guard: Person['shield']) {
-    const { lean = 0, twist = 0, drop = 0, stride: stance = 0, arms = [REST, REST] } = held ?? {}, set = stance * 4.5 * (1 - sway);
+    const { lean = 0, twist = 0, drop = 0, bend: folds = 0, hop = 0, stride: stance = 0, arms = [REST, REST] } = held ?? {}, set = stance * 4.5 * (1 - sway);
     const swing = Math.sin(stride) * sway, lift = Math.cos(stride) * sway;
     // Sideways the feet close and open instead of passing each other, and they point a little that way.
-    parts.left.position.set(-3.2 + swing * side * 2, Math.max(0, -lift) * 2.6, swing * ahead * 4.4 + set);
-    parts.right.position.set(3.2 - swing * side * 2, Math.max(0, lift) * 2.6, -swing * ahead * 4.4 - set);
+    parts.left.position.set(-3.2 + swing * side * 2, Math.max(0, -lift) * 2.6 + hop, swing * ahead * 4.4 + set);
+    parts.right.position.set(3.2 - swing * side * 2, Math.max(0, lift) * 2.6 + hop, -swing * ahead * 4.4 - set);
     parts.left.rotation.y = parts.right.rotation.y = side * (ahead < -0.2 ? -0.6 : 0.6) * sway;
-    up.position.y = -drop + Math.abs(swing) * 1.6 + (1 - sway) * Math.sin(time * 2) * 0.35;
+    // In the air the toes hang down.
+    parts.left.rotation.x = parts.right.rotation.x = 0.6 * Math.min(1, hop / 5);
+    up.position.y = hop - drop + Math.abs(swing) * 1.6 + (1 - sway) * Math.sin(time * 2) * 0.35;
     up.scale.y = 1 - duck * 0.2;
     up.rotation.set(0.07 * sway * ahead + lean + duck * 0.45, twist, swing * 0.05 - 0.07 * sway * side);
     arms.forEach(({ up: raised, out }, i) => {
       const side = i ? 1 : -1, arm = i ? parts.armR : parts.armL, far = Math.max(0, out), back = Math.max(0, -out);
       // The arm always starts at the shoulder. It stretches to throw a fist, which goes straight ahead however far the body has turned, and swings down and back to draw one.
       arm.rotation.set(side * swing * ahead * 0.4 * (1 - raised) - (1.75 - far * 0.25) * (1 - back * 1.1) * raised, side * -0.35 * raised * (1 - far) - twist * Math.min(1, far), 0, 'YXZ');
-      arm.position.set(side * (7 - raised * 1.4), 21, 1.5 - raised * 0.7);
+      bent(arm.position.set(side * (7 - raised * 1.4), 21, 1.5 - raised * 0.7), folds);
       arm.scale.set(1 + far * 0.2, 1 + far * 0.4, 1 + far * 0.2);
     });
     if (shield && guard) {
       // Raised, the forearm lies across the chest, whichever way the body has turned. A blow pushes it back toward them.
       const arm = parts.armR, k = guard.up * guard.up * (3 - 2 * guard.up);
       aim.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, -twist).multiply(SHIELD.raised);
-      arm.quaternion.slerp(aim, k); arm.position.lerp(away.copy(SHIELD.shoulder), k); arm.position.z -= guard.hit * 2.2;
+      arm.quaternion.slerp(aim, k); arm.position.lerp(bent(away.copy(SHIELD.shoulder), folds), k); arm.position.z -= guard.hit * 2.2;
       arm.scale.lerp(away.set(1, 1, 1), k);
       // The shield and its straps are fixed to the arm. Only the straps' hold turns a little, so that the tip stays up.
       aim.copy(arm.quaternion).multiply(HANGS);
@@ -402,7 +404,7 @@ export class PeopleView {
     if (thing && drawn <= 0) { thing.joint.position.copy(worn!.at); thing.joint.quaternion.copy(worn!.turn); thing.shine.visible = false; }
     if (thing && drawn > 0) {
       const usual = calmArm.copy(parts.armL.quaternion), { yaw, elev, wrist, roll, far, straight, hands, fingers = 0, loose: calm = 0 } = held?.blade ?? CARRY;
-      parts.armL.position.set(...SHOULDER);
+      bent(parts.armL.position.set(...SHOULDER), folds);
       reach({ yaw, elev: elev + Math.sin(time * 2) * 0.02 * calm, wrist: wrist + lift * 0.05 * calm, roll, far, straight, hands }, up.quaternion, parts.armL, thing.joint);
       if (calm > 0) {
         // The arm swings as in any walk, and the wrist takes up part of it.
@@ -424,15 +426,19 @@ export class PeopleView {
       if (kinOf(thing.item) === 'greatsword' && drawn >= 1) {
         // The other hand holds on to the grip too, wherever the blade goes. Over the head both hands meet at the middle of the staff, or the arms would cross while it twirls.
         const over = thing.item === 'storm_staff' ? Math.min(1, Math.max(0, ((hands?.elev ?? 0) - 0.2) / 0.7)) : 0;
-        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? APART * (1 - 0.85 * over) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1, 1.75 + 0.8 * over);
+        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? APART * (1 - 0.85 * over) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1, folds, 1.75 + 0.8 * over);
       }
       // The hand goes to the string itself, so that it is always drawn straight back.
-      if (thing.string.length && drawn >= 1 && fingers > 0) holdOn(parts.armR, away.copy(mid).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), fingers);
+      if (thing.string.length && drawn >= 1 && fingers > 0) holdOn(parts.armR, away.copy(mid).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), fingers, folds);
       const glow = held?.blade?.glow ?? 0;
       thing.shine.visible = glow > 0.01;
       if (glow > 0.01) for (const paint of thing.paints) paint.color.set(held?.blade?.light ?? 0xffffff);
       thing.paints[0].opacity = glow * 0.85; thing.paints[1].opacity = glow * 0.4;
     }
-    parts.head.rotation.set(-0.12 - lean * 0.5 - duck * 0.2, -twist * 0.75 + (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);
+    // What hangs on the back goes along with it, and the head stays up a little, to see where they strike.
+    for (const [part, at] of [[parts.head, JOINTS.head], [parts.tail, JOINTS.tail]] as const) bent(part.position.set(...at), folds);
+    parts.tail.rotation.x = folds;
+    if (thing) { bent(thing.back.position.copy(worn!.at), folds); thing.back.quaternion.copy(worn!.turn).premultiply(fold.setFromAxisAngle(SIDEWAYS, folds)); }
+    parts.head.rotation.set(folds * 0.55 - 0.12 - lean * 0.5 - duck * 0.2, -twist * 0.75 + (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);
   }
 }

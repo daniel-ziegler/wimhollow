@@ -22,6 +22,8 @@ export const isPendantKey = (code: string) => code === 'ShiftLeft' || code === '
 const HELP = 1, REACH = 9;
 /** Milliseconds: a swing shorter than this doesn't show in the slot, which would only flicker. */
 const SLOW_SWING = 600;
+/** Milliseconds: after so long a press counts as holding, and while held it is tried again this often, because not every try does something. */
+const HOLD = 250, AGAIN = 500;
 
 export const abilities: StartScreen = app => {
   const { game } = app;
@@ -51,7 +53,7 @@ export const abilities: StartScreen = app => {
   const made = (slot: PressSlot) => {
     const button = document.createElement('button');
     button.type = 'button'; button.id = slot; button.className = 'ability'; button.hidden = true;
-    button.addEventListener('pointerdown', e => { e.preventDefault(); use(slot, null, e.pointerType === 'mouse' ? 'button' : 'finger'); });
+    button.addEventListener('pointerdown', e => { e.preventDefault(); finger = e.pointerId; use(slot, null, 'button'); });
     button.addEventListener('click', e => { if (e.detail === 0) use(slot, null, 'button'); letGo('button'); button.blur(); });
     button.addEventListener('contextmenu', e => e.preventDefault());
     hud.append(button);
@@ -61,11 +63,24 @@ export const abilities: StartScreen = app => {
   /** When each thing is ready again, and how long its whole wait is. By item, as on the server, so that changing it and back doesn't hide a wait. */
   const waits = new Map<ItemId, { until: number; every: number }>();
   const waitOf = (item: ItemId | null, now: number) => { const wait = item && waits.get(item); return wait ? { left: Math.max(0, wait.until - now), every: wait.every } : { left: 0, every: 0 }; };
-  /** The Storm Staff goes off when the button is let go. down: which button holds it now. off: until when it still tries to go off, for whoever lets go in the middle of a dash. */
-  const holding = { down: null as string | null, off: 0 };
+  /** Which pointer is on one of the round buttons. */
+  let finger = -1;
+  /** The Storm Staff goes off when the button is let go. Everything else but the shield is used again and again while it is held.
+   * down: which button holds it now. at: since when. fresh: it was pressed just now, and doesn't wait for a swing to end. asked: when it was last used. off: until when it still tries to go off, for whoever lets go in the middle of a dash. */
+  const holding = { down: null as string | null, at: 0, fresh: false, asked: 0, off: 0 };
   const staff = () => heldIn(game.worn, 'offhand') === 'storm_staff';
-  const giveUp = () => { holding.down = null; holding.off = 0; if (fight.charging.delete(game.you)) app.ask('storm', { hold: false }); };
-  const begin = (button: string) => { if (!holding.down) holding.down = button; };
+  const drop = () => { holding.off = 0; holding.fresh = false; if (fight.charging.delete(game.you)) app.ask('storm', { hold: false }); };
+  const giveUp = () => { holding.down = null; drop(); };
+  const begin = (button: string) => { if (!holding.down) Object.assign(holding, { down: button, at: performance.now(), fresh: true, asked: performance.now() }); };
+  const charge = (now: number) => { holding.fresh = false; const cut = fight.breakOff(now); fight.charging.set(game.you, now); app.ask('storm', { hold: true, ...(cut && { cut }) }); };
+  // The newest press wins. Whichever button is still held then goes on between two swings.
+  fight.dropCharge = drop;
+  fight.between = (now, left) => {
+    const item = heldIn(game.worn, 'offhand');
+    if (!holding.down || !item || fight.isDown || dash.active || clickless() || waitOf(item, now).left > 0) return;
+    if (staff()) { if (left === null || holding.at > left) charge(now); }
+    else if (item !== 'acorn_shield' && now - holding.at > HOLD && now - holding.asked > AGAIN) { holding.asked = now; press('offhand', holding.down === 'button' ? null : keyAim(app)); }
+  };
   const letGo = (button: string) => {
     if (holding.down !== button) return;
     holding.down = null; if (fight.charging.has(game.you)) holding.off = performance.now() + 400;
@@ -73,14 +88,14 @@ export const abilities: StartScreen = app => {
   const goOff = () => { const now = performance.now(), since = fight.charging.get(game.you); fight.charging.delete(game.you); if (dash.active || !press('offhand', keyAim(app), since)) { if (now < holding.off && since !== undefined) fight.charging.set(game.you, since); else giveUp(); } else holding.off = 0; };
   window.addEventListener('mouseup', e => { if (e.button === 2) letGo('mouse'); });
   window.addEventListener('keyup', e => { if (e.code === 'Comma') letGo('key'); });
-  for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, e => { if (e.pointerType !== 'mouse') letGo('finger'); });
+  for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, e => { if (e.pointerId === finger) letGo('button'); });
   window.addEventListener('blur', giveUp);
   /** Uses it, or begins to charge it. */
-  const use = (slot: PressSlot, to: { x: number; z: number } | null, button: string) => { if (slot === 'offhand' && staff()) begin(button); else press(slot, to); };
+  const use = (slot: PressSlot, to: { x: number; z: number } | null, button: string) => { if (slot === 'offhand') begin(button); if (slot !== 'offhand' || !staff()) press(slot, to); };
   const has = (slot: PressSlot) => slots[slot].item !== null;
 
   return {
-    welcome() { waits.clear(); holding.down = null; holding.off = 0; },
+    welcome() { waits.clear(); holding.down = null; holding.off = 0; holding.fresh = false; },
     changed() {
       for (const [slot, s] of Object.entries(slots) as [PressSlot, typeof slots.offhand][]) {
         const worn = heldIn(game.worn, slot), item = worn === 'fire_pendant' ? null : worn;
@@ -102,9 +117,9 @@ export const abilities: StartScreen = app => {
     second(x, z) { if (!has('offhand')) return false; use('offhand', { x, z }, 'mouse'); return true; },
     frame(now) {
       if (holding.down || holding.off || fight.charging.has(game.you)) {
-        if (!staff() || fight.isDown) giveUp();
+        if (fight.isDown || (!staff() && (holding.off || fight.charging.has(game.you)))) giveUp();
         else if (holding.off) goOff();
-        else if (holding.down && !fight.charging.has(game.you) && waitOf('storm_staff', now).left <= 0) { fight.charging.set(game.you, now); app.ask('storm', { hold: true }); }
+        else if (holding.fresh) { holding.fresh = false; if (staff() && !dash.active && waitOf('storm_staff', now).left <= 0) charge(now); }
       }
       const charged = fight.charging.get(game.you);
       const { offhand, pendant } = game.worn, shield = offhand === 'acorn_shield', up = shield && fight.isUp(game.you), { boots } = dash, swing = fight.swingLeft(now);

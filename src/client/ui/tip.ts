@@ -2,9 +2,9 @@
 // What it says is in tips.ts.
 import { isItemId, itemInfo, ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 import { mark } from './kinds';
-import { BETWEEN, isPatch, mostOf } from '../../rules/patchwork';
+import { isPatch, mostOf } from '../../rules/patchwork';
 import { sews, statTable, usesOf } from './stats';
-import { TIPS, type TipText } from './tips';
+import { TIPS } from './tips';
 import './tip.css';
 
 const BUTTONS: Record<WearSlot, string> = { weapon: 'Left click', offhand: 'Right click', boots: 'Space', pendant: 'Shift' };
@@ -13,24 +13,18 @@ const coarse = () => matchMedia('(pointer: coarse)').matches;
 /** "Main hand · Left click", or "Charm · 1 pocket". */
 export function kindLine(item: ItemId): string {
   const { wear } = itemInfo(item);
-  return wear ? `${WEAR[wear]}${coarse() ? '' : ` · ${BUTTONS[wear]}`}` : isPatch(item) && !sews() ? 'Patch' : (drafts()[item] ?? TIPS[item]).is ?? '';
+  return wear ? `${WEAR[wear]}${coarse() ? '' : ` · ${BUTTONS[wear]}`}` : isPatch(item) && !sews() ? 'Patch' : TIPS[item].is ?? '';
 }
 /** A patch that someone finds before they have a needle. */
 const EARLY = { does: ['It gives your gear power once it is sewn onto magic cloth. Keep it until you have a needle.'] } as const;
-/** Tooltips in place of the usual ones, while a draft is tried. Each of `does` is a line in HTML. */
-let drafts: () => { readonly [I in ItemId]?: TipText } = () => ({});
-export const draftTips = (of: typeof drafts) => { drafts = of; };
-/** What a patch does, in a sentence or two, while a draft is tried: with its general text, and on the board before what it does there. */
-let about: (item: ItemId) => string | undefined = () => undefined;
-export const draftWords = (of: typeof about) => { about = of; };
-export const aboutOf = (item: ItemId): string => { const text = sews() && about(item); return text ? `<p class="about">${text}</p>` : ''; };
+/** What a patch does, in a sentence or two. */
+export const aboutOf = (item: ItemId): string => { const text = sews() && TIPS[item].about; return text ? `<p class="about">${text}</p>` : ''; };
 /** Whether a second one is of no use, because only one fits on the patchwork. */
 export const onlyOne = (item: ItemId) => isPatch(item) && mostOf(item) === 1;
 /** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
 export function tipBody(item: ItemId, kind = true): string {
-  const draft = drafts()[item];
-  if (draft && sews()) return `${kind ? `<p class="kind"><span>${mark(item)}${draft.is}</span></p>` : ''}${aboutOf(item)}${draft.does.join('')}`;
-  if (BETWEEN.on && itemInfo(item).wear) return `${kind ? `<p class="kind"><span>${mark(item)}${kindLine(item)}</span></p>` : ''}<p>${TIPS[item].does[0] ?? ''}</p>${statTable(item)}`;
+  // A patch's lines are whole paragraphs already, with their arrows (rows.ts).
+  if (sews() && isPatch(item)) { const uses = usesOf(item); return `${kind ? `<p class="kind"><span>${mark(item)}${kindLine(item)}</span></p>` : ''}${aboutOf(item)}${TIPS[item].does.join('')}${uses ? `<p>${uses}</p>` : ''}`; }
   const { does: [first, ...others] } = sews() || !isPatch(item) ? TIPS[item] : EARLY, rest = others.filter(text => sews() || !/attached/i.test(text)), uses = usesOf(item), line = (text: string) => `<p>${text}</p>`;
   return `${kind ? `<p class="kind"><span>${mark(item)}${kindLine(item)}</span></p>` : ''}${first ? line(first) : ''}${statTable(item)}${rest.map(line).join('')}${onlyOne(item) ? `<p class="only">Only one fits on ${sews() ? 'your patchwork' : 'the cloth'}.</p>` : ''}${uses ? line(uses) : ''}`;
 }
@@ -40,12 +34,9 @@ export const tipText = (item: ItemId): string => `<div class="tip-text"><h2>${IT
 /** Tooltips for what isn't an item, by the word in its data-tip. */
 export const MORE_TIPS = new Map<string, () => string>();
 
-/** What else to say about an item because of where it is now, such as on the board. Null for nothing. */
-export const NOW: ((item: ItemId) => string | null)[] = [];
 /** The whole tooltip in place of the usual one, for something that is on the board. Null for the usual one. */
 export const INSTEAD: ((item: ItemId) => string | null)[] = [];
 const insteadOf = (item: ItemId) => INSTEAD.map(say => say(item)).find(text => text !== null);
-const nowText = (item: ItemId) => NOW.map(say => say(item) ?? '').join('');
 
 const GAP = 12, WIDE = 300;
 export class Tip {
@@ -73,7 +64,7 @@ export class Tip {
     this.on = on;
     this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || isItemId(item));
     if (this.card.hidden || !on) return;
-    this.card.innerHTML = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
+    this.card.innerHTML = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? tipText(item as ItemId);
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
     // Beside it. Above it where the screen is narrow, so that a finger doesn't cover it, and above something long.
     const right = at.right + GAP + wide < innerWidth - 8, left = at.left - GAP - wide > 8, beside = !coarse() && at.width < WIDE && (right || left);
