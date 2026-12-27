@@ -22,14 +22,14 @@ const HELD = 90;
 /** How much of someone's own way the fire goes along with. The blow gives it its shape, and walking or a dash only bends it: at 0 they would draw it out into lines. */
 const RIDES = 0.65;
 
-const VERTEX = /* glsl */`${UNDER} in vec4 aWay; out vec4 vWay; void main() { vWay = aWay; vec4 v = viewMatrix*vec4(position, 1.); v.z -= .2; gl_Position = projectionMatrix*v; vUnder = under(position.y, -.2); }`;
+const VERTEX = /* glsl */`${UNDER} in vec4 aWay; in float aEnd; out vec4 vWay; out float vEnd; void main() { vWay = aWay; vEnd = aEnd; vec4 v = viewMatrix*vec4(position, 1.); v.z -= .2; gl_Position = projectionMatrix*v; vUnder = under(position.y, -.2); }`;
 /** vWay: tiles along the way of the tip, tiles from the tip toward the hand, how much of its time is over, and how strong it is. */
-const FIRE = /* glsl */`in vec4 vWay; in float vUnder; uniform float uLong, uTorn, uLicks, uEmbers, uMany, uFuller, uTaper;
+const FIRE = /* glsl */`in vec4 vWay; in float vUnder, vEnd; uniform float uLong, uTorn, uLicks, uEmbers, uMany, uFuller, uTaper;
 void main() {
   float s = vWay.x, y = vWay.y, old = clamp(vWay.z, 0., 1.), T = uTime; float strong = vWay.w; if (strong <= .01) discard;
   // Long streaks that lie along the way, with finer ones in them. Each goes out in its own time, so it comes apart into tongues.
   float streak = ns(vec2(s*1.5*uGrain + T*1.1, y*6.5*uGrain + 3.)), fine = ns(vec2(s*4.2*uGrain + T*3.4, y*11.*uGrain + 40.)), n = streak*.68 + fine*.32;
-  float lick = ns(vec2(s*3.2 + T*2.4, 4.)), outer = y + uLicks*lick*(.1 + 1.35*old), inner = uLong*(1. - .55*uTaper*pow(old, .6) + .34*uTorn*(ns(vec2(s*1.3 - T*.5, 8.)) - .5)*smoothstep(0., .4, old)) - y - .05;
+  float lick = ns(vec2(s*3.2 + T*2.4, 4.)), outer = y + uLicks*lick*(.1 + 1.35*old), inner = uLong*(1. - .55*uTaper*pow(old, .6) + .34*uTorn*(ns(vec2(s*1.3 - T*.5, 8.)) - .5)*smoothstep(0., .4, old)) - y - .05; inner = min(inner, vEnd - y - .02); // It ends by itself before the shape that it is drawn on does.
   float edge = min(outer/.13, inner/.3), h = min(1.05, edge) + uFuller*clamp(edge, 0., 1.) + (n - .5)*1.5*uTorn*(.3 + old) - old*1.12 - (1. - strong)*1.1;
   // Late, only the longest streaks would be left, as thin lines. So gaps open along the way, and what is thin goes out first.
   h -= smoothstep(.28, .75, old)*(.16 + 1.3*uTorn*smoothstep(.35, .75, ns(vec2(s*2.6*uGrain, 21.))));
@@ -53,11 +53,12 @@ function around(from: THREE.Vector3, to: THREE.Vector3, t: number, out: THREE.Ve
 export class Blaze {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly at = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * 6), 3); private readonly way = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * 8), 4);
+  private readonly end = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * 2), 1);
   private all: Moment[] = [];
   constructor(paint: THREE.ShaderMaterial) {
     const shape = new THREE.BufferGeometry(), index: number[] = []; for (let i = 0; i < STEPS; i++) index.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2);
-    this.at.setUsage(THREE.DynamicDrawUsage); this.way.setUsage(THREE.DynamicDrawUsage);
-    shape.setAttribute('position', this.at); shape.setAttribute('aWay', this.way); shape.setIndex(index);
+    this.at.setUsage(THREE.DynamicDrawUsage); this.way.setUsage(THREE.DynamicDrawUsage); this.end.setUsage(THREE.DynamicDrawUsage);
+    shape.setAttribute('position', this.at); shape.setAttribute('aWay', this.way); shape.setAttribute('aEnd', this.end); shape.setIndex(index);
     this.mesh = new THREE.Mesh(shape, paint); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 8;
   }
   /** Which part of the picture it needs. */
@@ -93,7 +94,7 @@ export class Blaze {
       const own = Math.max(0.05, low.distanceTo(tip)), up = 0.3 * how.rises * old ** 1.5, k0 = i * 2;
       a.copy(tip).addScaledVector(b.subVectors(tip, low), lick / own).add(pivot);
       this.at.setXYZ(k0, a.x, Math.max(0.03, a.y + up), a.z); low.add(pivot); this.at.setXYZ(k0 + 1, low.x, Math.max(0.03, low.y + up), low.z);
-      this.way.setXYZW(k0, along, -lick, old, strong); this.way.setXYZW(k0 + 1, along, own, old, strong);
+      this.way.setXYZW(k0, along, -lick, old, strong); this.way.setXYZW(k0 + 1, along, own, old, strong); this.end.setX(k0, own); this.end.setX(k0 + 1, own);
     }
     // Where the blade goes straight at the eye or away from it, or along itself, its way is only a thin line in the picture. No fire is better there than a spike.
     const { at, way } = this; let was1 = 1;
@@ -104,7 +105,7 @@ export class Blaze {
       if (size > 1e-6) { const flat = clamp((Math.abs(b.dot(eye)) / size - 0.2) / 0.3), way1 = Math.sqrt(Math.max(1e-12, a.lengthSq() - a.dot(eye) ** 2)), own = Math.hypot(at.getX(j) - at.getX(j + 1), at.getY(j) - at.getY(j + 1), at.getZ(j) - at.getZ(j + 1)); const seen = Math.abs(b.dot(eye)) / way1; was1 = flat * clamp((seen / Math.max(own, 0.05) - 0.18) / 0.27) * clamp((seen - 0.14) / 0.2); }
       way.setW(j, way.getW(j) * was1); way.setW(j + 1, way.getW(j + 1) * was1);
     }
-    this.at.needsUpdate = this.way.needsUpdate = true;
+    this.at.needsUpdate = this.way.needsUpdate = this.end.needsUpdate = true;
     const u = this.mesh.material.uniforms; u.uLong!.value = long * wide; u.uTorn!.value = BLAZE.torn * how.torn; u.uLicks!.value = licks; u.uEmbers!.value = BLAZE.embers * how.embers; u.uMany!.value = how.many; u.uTaper!.value = 1 / Math.max(1, how.wide); u.uFuller!.value = Math.log2(how.thick) * 0.3;
     return newest.strong;
   }

@@ -118,6 +118,8 @@ export function feelKnobs(changed: () => void) {
       shown = items.length && fresh ? fresh : shown && now.includes(shown) ? shown : now[0] ?? null;
       items = now; remember(); draw();
     },
+    /** The sliders of this one, if it is worn. */
+    show(item: ItemId) { if (items.includes(item)) { shown = item; draw(); } },
     /** Other numbers are shown now. */
     again: draw,
     /** The part of the hit that is happening is lit. */

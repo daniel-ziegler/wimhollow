@@ -85,6 +85,10 @@ export const THINGS = {
   wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
   door: { name: 'Door', radius: s => (s.open ? 0 : 0.08), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
+  /** Low walls for around a yard, and the gate in them. shape only changes how the stones lie. With a lantern inside, nothing bothers people in there at night, see homes.ts. */
+  stone_wall: { name: 'Stone wall', radius: 0.13, grid: 'edge', state: { turn: 0, shape: 0 } },
+  stone_gate: { name: 'Gate', radius: s => (s.open ? 0 : 0.1), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
+  lantern: { name: 'Lantern', radius: 0.18, state: {} },
   /** For keeping things in. Its state also holds how many there are of each item, see features/storage.ts. */
   storage_chest: { name: 'Storage chest', radius: 0.45, state: {}, use: () => 'Open' },
   /** What a thief dropped, which walking there picks up. With `placed`, someone dropped it out of their bar, and it waits for Use. See features/storage.ts. */

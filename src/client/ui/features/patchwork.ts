@@ -6,20 +6,22 @@ import { MOMENT } from '../../../rules/features/between';
 import { ITEMS, listItems, type ItemId } from '../../../rules/items';
 import { cellsOf, coveredBy, FIELD, fits, isPatch, keyOf, mostOf, NEW_BOARD, pack, PATCH, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, unpack, WAYS, within, work, wornIn, wornOn, type Board, type Cell, type Placed, type Shown, type Spot } from '../../../rules/patchwork';
 import { percent } from '../stats';
-import { abilityOf, attachedOn, chainOn, changes, shinesOn, shoneOn, sumOf, whyNot, numbersTable, type Attached } from '../board-text';
-import { SLOT_COLORS as FRAMES } from '../kinds';
-import { clothUrl, picture, pictureUrl } from '../pictures';
-import { aside, onTrigger, row, TRIGGER, type Tone } from '../rows';
+import { attachedOn, chainOn, changes, shinesOn, shoneOn, sumOf, whyNot, numbersTable, type Attached } from '../board-text';
+import { clothUrl, pictureUrl } from '../pictures';
+import { aside, onTrigger, row, type Tone } from '../rows';
+import { gainsOf } from '../gains';
 import { shapedArt } from '../shaped-art';
 import { stripAt } from '../sideways';
 import { pageWears } from '../quick-gear';
 import { statsWith } from '../stats';
+import { chainRow, chainsOn } from '../chain-text';
 import { aboutOf, INSTEAD, kindLine, tipBody, tipText } from '../tip';
 import { wheelTurns } from '../wheel';
 import { underlined } from '../words';
 import { hearSewn } from '../../sewing';
 import './patchwork.css';
-import { appears, auras, back, GROUND, halo, keyOf as stitchKey, LINE, linen, MOTES, seam, veil, type Helps } from './patchwork-cloth';
+import { appears, auras, back, GROUND, halo, LINE, linen, MOTES, seam, veil, type Helps } from './patchwork-cloth';
+import { sumCards } from './patchwork-sum';
 import type { StartScreen } from './screen';
 
 /** One square of the board in its drawing. */
@@ -66,15 +68,14 @@ function art(placed: Placed): string {
   return `<text x="${cx}" y="${cy}" font-size="${font}" ${upright ? `transform="rotate(-90 ${cx} ${cy})"` : ''}>${words.map((w, i) => `<tspan x="${cx}" y="${cy + (i - (words.length - 1) / 2) * font * 1.05 + font * 0.34}">${w}</tspan>`).join('')}</text>`;
 }
 /** Red for a penalty, and teal for the piece that triggers it. */
-const ARROW_KEY = '<section class="stitch-key"><div><h3>Arrows</h3><p class="between-key"><span><i class="gains"></i>Bonus</span><span><i class="pays"></i>Penalty</span><span><i class="sets"></i>' + TRIGGER + '</span></p></div></section>';
 const BACK = { pays: '#e5322d', sets: '#4fc4b0' } as const;
-function arrow({ x, y, way, state, element, back }: Pick<Shown, 'x' | 'y' | 'way' | 'state' | 'element' | 'back'>, color: string): string {
+function arrow({ x, y, way, state, element, back, from }: Pick<Shown, 'x' | 'y' | 'way' | 'state' | 'element' | 'back'> & { from?: number }, color: string): string {
   if (back) {
     const [bx, by] = WAYS[way]!, fill = state === 'on' ? BACK[back] : '#a9a493';
-    return `<g transform="translate(${(x + 0.5 + bx * 0.45) * Q} ${(y + 0.5 + by * 0.45) * Q}) rotate(${way * 90})" class="arrow ${state}"><path d="${back === 'pays' ? 'M-8 -13 L12 0 L-8 13 Z' : 'M9 -11 L-8 0 L9 11 Z'}" fill="${fill}" stroke="${LINE}" stroke-width="2.6" stroke-linejoin="round"/></g>`;
+    return `<g transform="translate(${(x + 0.5 + bx * 0.45) * Q} ${(y + 0.5 + by * 0.45) * Q}) rotate(${way * 90})" ${from === undefined ? '' : `data-arrow="${from}"`} class="arrow ${state}"><path d="${back === 'pays' ? 'M-8 -13 L12 0 L-8 13 Z' : 'M9 -11 L-8 0 L9 11 Z'}" fill="${fill}" stroke="${LINE}" stroke-width="2.6" stroke-linejoin="round"/></g>`;
   }
   const [dx, dy] = WAYS[way]!, cx = (x + 0.5 + dx * 0.44) * Q, cy = (y + 0.5 + dy * 0.44) * Q, fill = state === 'on' ? (element ? color : '#ffc93d') : state === 'full' ? '#d9604c' : '#a9a493';
-  return `<g transform="translate(${cx} ${cy}) rotate(${way * 90})" class="arrow ${state}"><path d="M-7 -11 L10 0 L-7 11 Z" fill="${fill}" stroke="${LINE}" stroke-width="2.6" stroke-linejoin="round"/>${state === 'full' ? `<path d="M-15 -8 L-15 8" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` : ''}</g>`;
+  return `<g transform="translate(${cx} ${cy}) rotate(${way * 90})" ${from === undefined ? '' : `data-arrow="${from}"`} class="arrow ${state}"><path d="M-7 -11 L10 0 L-7 11 Z" fill="${fill}" stroke="${LINE}" stroke-width="2.6" stroke-linejoin="round"/>${state === 'full' ? `<path d="M-15 -8 L-15 8" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` : ''}</g>`;
 }
 /** To the middle of the seam that an arrow crosses, with the piece it points at to the right. */
 const over = ({ x, y, way }: Shown) => { const [dx, dy] = WAYS[way]!; return `translate(${(x + 0.5 + dx * 0.5) * Q} ${(y + 0.5 + dy * 0.5) * Q}) rotate(${way * 90})`; };
@@ -185,9 +186,9 @@ export const patchwork: StartScreen = app => {
     const placed = board.pieces[id];
     if (placed?.item !== item) return null;
     const all = attachedOn(board), slot = wornIn(item), why = whyNot(board, id), head = `<h2>${ITEMS[item].name}</h2><p class="kind"><span><b>${kindLine(item)}</b></span></p>`;
-    if (slot) return `<div class="tip-text">${head}${numbersTable(sumOf(board).slots.find(s => s.slot === slot)?.facts ?? [])}${all.filter(a => a.to === id && a.tone !== 'sets').map(a => row(a.tone, nameOn(a), a.bare)).join('')}</div>`;
+    if (slot) return `<div class="tip-text">${head}${numbersTable(sumOf(board).slots.find(s => s.slot === slot)?.facts ?? [])}${all.filter(a => a.to === id && a.tone !== 'sets' && !a.quiet).map(a => row(a.tone, nameOn(a), a.bare)).join('')}${chainsOn(board).filter(c => c.by === slot).map(chainRow).join('')}</div>`;
     // What it does right here. The general text is for patches that do nothing yet, or that have an area.
-    const does = work(board), chain = chainOn(board, id, does), lines = pieceOf(item)!.chain && !why ? [tipBody(item, false), ...(chain ? [chain] : [])] : doesHere(all.filter(a => a.from === id));
+    const does = work(board), chain = chainOn(board, id, does), starts = pieceOf(item)!.chain?.starts && chainsOn(board, does).find(c => c.from.includes(id)), lines = pieceOf(item)!.chain && !why ? starts ? [chainRow(starts)] : [tipBody(item, false), ...(chain ? [chain] : [])] : doesHere(all.filter(a => a.from === id));
     const area = does.areas.find(a => a.from === id), sewn = pieceOf(item)!.sewn;
     if (area && sewn && 'spread' in sewn) lines.push(row('gains', 'You', `+${Math.round(Math.max(sewn.least, sewn.spread - sewn.near * area.feels.length) * (does.much.get(id) ?? 1))} health`), ...(area.feels.length ? [row('pays', area.feels.length === 1 ? 'Another heart is close' : `${area.feels.length} hearts are close`, `−${Math.min(sewn.spread - sewn.least, sewn.near * area.feels.length)} health`)] : []));
     lines.push(...shinesOn(board, id, does));
@@ -268,20 +269,28 @@ export const patchwork: StartScreen = app => {
   // ---- drawing ----
   /** The line below the field. While nothing is in hand, it says what F does to the patch that the mouse is on. */
   function tell() {
-    const line = flips && !held && !fights && !sorry ? `F turns the ${ITEMS[flips].name} over.` : said;
+    const line = about?.line && !held && !fights ? about.line : flips && !held && !fights && !sorry ? `F turns the ${ITEMS[flips].name} over.` : said;
     if (now.innerHTML !== line) now.innerHTML = line;
   }
   let linked: [number, number][] = [];
   /** What the mouse points at in the list, if some of it is on the board: that shines there. */
   let finds: ItemId | null = null;
+  /** What a line beside the board is about, while the mouse is on it. */
+  let about: { on: number[]; line: string } | null = null;
+  /** What each patch does to its pieces, for the color of their light: a penalty is red, and what sets something off is teal, as their arrows. */
+  let tones: Attached[] = [];
   function light() {
-    const id = pointed, found = finds && !held ? board.pieces.flatMap((p, i) => (p.item === finds ? [i] : [])) : [], on = new Set(found.length ? found : id === null ? [] : linked.filter(l => l.includes(id)).flat()), one = on.size > 1 || !!found.length;
+    const id = pointed, found = about ? about.on : finds && !held ? board.pieces.flatMap((p, i) => (p.item === finds ? [i] : [])) : [], on = new Set(found.length ? found : id === null ? [] : linked.filter(l => l.includes(id)).flat()), one = on.size > 1 || !!found.length;
+    const toneOf = (other: number) => { const all = found.length || id === null ? [] : tones.filter(a => (a.from === id && a.to === other) || (a.to === id && a.from === other)).map(a => a.tone); return all.includes('gains') || !all.length ? '' : all[0]!; };
     svg.classList.toggle('links', one);
     svg.querySelectorAll<HTMLElement>('.area').forEach(a => a.classList.toggle('on', Number(a.dataset.area) === id));
-    svg.querySelectorAll<HTMLElement>('.piece').forEach(p => p.classList.toggle('linked', one && on.has(Number(p.dataset.piece))));
+    svg.querySelectorAll<HTMLElement>('.piece').forEach(p => { const n = Number(p.dataset.piece), tone = one && on.has(n) ? toneOf(n) : ''; p.classList.toggle('linked', one && on.has(n)); p.classList.toggle('pays', tone === 'pays'); p.classList.toggle('sets', tone === 'sets'); });
+    // The arrows of the patch that is pointed at move, so that it shows what each of them reaches.
+    svg.querySelectorAll<HTMLElement>('.arrow').forEach(a => a.classList.toggle('goes', !found.length && Number(a.dataset.arrow) === id));
     // A seam steps back with its pieces.
     svg.querySelectorAll<HTMLElement>('.seam').forEach(s => s.classList.toggle('back', one && !s.dataset.seam!.split(' ').every(n => on.has(Number(n)))));
-    sum.querySelectorAll<HTMLElement>('li').forEach(li => li.classList.toggle('linked', one && (Number(li.dataset.from) === id || Number(li.dataset.to) === id)));
+    const lists = (e: HTMLElement) => id !== null && !about && (e.dataset.from?.split(' ').includes(String(id)) || e.dataset.to === String(id));
+    sum.querySelectorAll<HTMLElement>('[data-from]').forEach(e => e.classList.toggle('linked', lists(e)));
   }
   /** How tall each card on the right was when the drag began. */
   let tallest: number[] = [];
@@ -305,6 +314,8 @@ export const patchwork: StartScreen = app => {
   }
   let drawnTray = '', drawnCloths = '', drawnLights = '', drawnSum = '', waited = 0;
   function draw() {
+    // What it was about may lie somewhere else now.
+    if (held) about = null;
     hearSewn(game, board.pieces.some(p => isPatch(p.item)));
     if (waiting() !== waited) { waited = waiting(); page?.heard(); }
     if (!open) return;
@@ -333,10 +344,11 @@ export const patchwork: StartScreen = app => {
 
     const before = sumOf(board), after = sumOf(shown), all = attachedOn(shown, does_), fresh = waiting();
     linked = [...all.map((a): [number, number] => [a.from, a.to]), ...does_.shines.map((s): [number, number] => [s.from, s.to]), ...does_.areas.flatMap(a => a.feels.map((f): [number, number] => [a.from, f])), ...[...does_.off].map(([o, by]): [number, number] => [by, o]), ...does_.arrows.flatMap((a): [number, number][] => (a.state === 'on' && a.to !== null && (pieceOf(shown.pieces[a.from]!.item)!.passes || pieceOf(shown.pieces[a.from]!.item)!.chain) ? [[a.from, a.to]] : []))];
+    tones = all;
     const inHand = preview?.placed && preview.ok ? shown.pieces.findIndex(p => p.item === preview.placed!.item && p.x === preview.placed!.x && p.y === preview.placed!.y) : h?.what === 'piece' && h.from >= 0 && !preview ? h.from : -1;
     if (h) pointed = inHand < 0 ? null : inHand;
     /** What letting go would do: what the patch does for the piece it gets to, and every number that changes. */
-    const comes = () => { const mine = all.filter(a => a.from === inHand), shines = shinesOn(shown, inHand, does_); if (shines.length) return [...shines, ...changes(before, after)].join('<br>'); if (mine.length && !wornIn(mine[0]!.patch) && !does_.off.size) return doesHere(mine).join(''); const why = whyNot(shown, inHand, does_), lines = [...all.filter(a => a.from === inHand).map(a => `<b>${a.text}.</b>`), ...changes(before, after)]; return why ? [why, ...lines].join('<br>') : lines.join('<br>') || 'Nothing changes.'; };
+    const comes = () => { const mine = all.filter(a => a.from === inHand), shines = shinesOn(shown, inHand, does_); const others = changes(before, after), more = touch ? others : []; if (shines.length) return [...shines, ...more].join('<br>'); if (mine.length && !wornIn(mine[0]!.patch) && !does_.off.size) return doesHere(mine).join(''); const why = whyNot(shown, inHand, does_), lines = [...all.filter(a => a.from === inHand).map(a => `<b>${a.text}.</b>`), ...more]; return why ? [why, ...lines].join('<br>') : lines.join('<br>') || (others.length ? '' : 'Nothing changes.'); };
     const loose = shown.pieces.flatMap((p, id) => { const why = whyNot(shown, id, does_); return why ? [`<b>${ITEMS[p.item].name}</b><br>${why}`] : []; });
     const line = fights ? 'You can change your patchwork 6 seconds after a fight.' : sorry ? sorry
       : preview ? preview.ok ? comes() : no ? h!.what === 'piece' ? !pieceOf(h!.item)!.free ? 'This needs free pockets.' : preview.cells.some(c => pocketsIn(board).has(keyOf(...c))) ? 'This lies beside pockets, not in them.' : 'Something is in the way.' : 'A pocket needs a free square.' : ''
@@ -350,11 +362,10 @@ export const patchwork: StartScreen = app => {
     const show = (what: string, on: boolean) => { does.querySelector<HTMLElement>(`[data-does="${what}"]`)!.hidden = !on; };
     show('turn', !!h && (h.what === 'patch' || (h.what === 'piece' && h.from >= 0))); show('over', h?.what === 'piece' && !!pieceOf(h.item)!.over); show('off', h?.what === 'piece' && h.from >= 0);
 
-    const cards = `${after.slots.map(({ slot, item, facts }) => { const core = does_.cores[slot]; return `<section><i style="background:${FRAMES[slot]}">${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core ? `<small>${core.used} of ${core.links} attached</small>` : ''}</h3><p><span>${abilityOf(item)}</span>${facts.map(f => {
-      const was = before.slots.find(s => s.slot === slot && s.item === item)?.facts.find(b => b.sort === f.sort), moves = preview?.ok && was?.value !== f.value;
-      return `<span class="${f.changed ? f.worse ? 'less' : 'more' : ''} ${moves ? 'moves' : ''}"><b>${f.value}</b> ${underlined(f.word)}</span>`;
-    }).join('')}</p>${core?.added.some(a => !a.sets) ? `<ul>${all.filter(a => a.to === core.placed && a.tone !== 'sets').map(a => `<li class="${a.tone}" data-from="${a.from}" data-to="${a.to}"><i>${picture(a.patch, false, true)}</i><span><b>${underlined(nameOn(a))}:</b> ${underlined(a.bare)}</span></li>`).join('')}</ul>` : ''}</div></section>`; }).join('')}${after.whole.length ? `<section class="whole"><div><h3>You</h3><p>${after.whole.map(f => `<span class="more ${preview?.ok && before.whole.find(b => b.sort === f.sort)?.value !== f.value ? 'moves' : ''}"><b>${f.value}</b> ${f.word}</span>`).join('')}</p></div></section>` : ''}${ARROW_KEY}${stitchKey()}`;
-    if (cards !== drawnSum) { sum.innerHTML = drawnSum = cards; if (moving) sum.querySelectorAll<HTMLElement>('section').forEach((s, i) => { if (tallest[i]) s.style.minHeight = `${tallest[i]}px`; }); }
+    // Something that is dragged off the patchwork shows what goes with it.
+    const gone = !preview && moving && h?.what === 'piece' && h.from >= 0 ? settled(without(h)) : null, would = gone ?? shown;
+    const gained = gainsOf(would), cards = sumCards(preview || gone ? gainsOf(board) : gained, gained, gone ? work(gone) : does_, !!(preview?.ok || gone));
+    if (cards !== drawnSum) { sum.innerHTML = drawnSum = cards; if (moving) sum.querySelectorAll<HTMLElement>('section:not(.gained)').forEach((s, i) => { if (tallest[i]) s.style.minHeight = `${tallest[i]}px`; }); }
 
     light();
 
@@ -480,15 +491,24 @@ export const patchwork: StartScreen = app => {
     element.setPointerCapture(e.pointerId);
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moving: false, click: found?.h ?? null, again: !!found && same(held, found.h) };
   });
+  /** Every line beside the board lights up the patches that it comes from. */
+  function lineAt(target: Element): typeof about {
+    const line = target.closest<HTMLElement>('.sum [data-from]'), places = line ? `${line.dataset.from} ${line.dataset.to ?? ''}`.split(' ').filter(Boolean).map(Number) : [];
+    return line && places.length ? { on: places, line: line.dataset.parts ? `From ${line.dataset.parts}` : target.closest('.tag > span')?.textContent ?? '' } : null;
+  }
+  // A finger can't point, so it taps the line, and once more to let go of it.
+  sum.addEventListener('click', e => { if (!touch || held || (e.target as Element).closest('u')) return; const on = lineAt(e.target as Element); about = on && JSON.stringify(on) !== JSON.stringify(about) ? on : null; light(); tell(); });
   // Pointing at a patch shows which piece it is attached to, and the other way round. A line beside the board does the same.
   element.addEventListener('pointerover', e => {
     if (e.pointerType !== 'mouse' || held || drag) return;
-    const on = (e.target as Element).closest<HTMLElement>('.piece, li[data-from]'), id = on ? Number(on.dataset.piece ?? on.dataset.from) : null, of = (e.target as Element).closest<HTMLElement>('.tray button')?.dataset, find = (of?.used ?? of?.spare ?? null) as ItemId | null;
-    if (id !== pointed || find !== finds) { pointed = id; finds = find; light(); }
+    const on = (e.target as Element).closest<HTMLElement>('.piece'), id = on ? Number(on.dataset.piece) : null, was = about, of = (e.target as Element).closest<HTMLElement>('.tray button')?.dataset, find = (of?.used ?? of?.spare ?? null) as ItemId | null;
+    about = lineAt(e.target as Element);
+    if (was?.line !== about?.line) tell();
+    if (id !== pointed || find !== finds || was || about) { pointed = id; finds = find; light(); }
     const found = under(e), item = found?.h.what === 'piece' && pieceOf(found.h.item)!.over ? found.h.item : null;
     if (item !== flips) { flips = item; tell(); }
   });
-  element.addEventListener('pointerleave', () => { if (finds) { finds = null; light(); } if (flips) { flips = null; tell(); } });
+  element.addEventListener('pointerleave', () => { if (finds || about) { finds = about = null; light(); tell(); } if (flips) { flips = null; tell(); } });
   let grabbed = 0, begun = false;
   element.addEventListener('pointerdown', e => { grabbed = under(e)?.square ?? 0; }, true);
   addEventListener('pointermove', e => {
@@ -501,7 +521,7 @@ export const patchwork: StartScreen = app => {
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < DRAG || !drag.click || fights) return;
       take(drag.click, grabbed); drag.moving = true; begun = true;
       // While something is dragged, no card gets smaller, so that those below it stay where they are.
-      tallest = [...sum.querySelectorAll<HTMLElement>('section')].map(s => s.offsetHeight);
+      tallest = [...sum.querySelectorAll<HTMLElement>('section:not(.gained)')].map(s => s.offsetHeight);
       const size = svg.getBoundingClientRect().width / (FIELD * Q + 12) * Q;
       ghost.innerHTML = held!.what === 'piece' ? alone(held!.item, turn, held!.over) : `<svg viewBox="-36 -36 136 136">${linen([[0, 0]])}</svg>`;
       ghost.style.setProperty('--wide', `${size * 2}px`);

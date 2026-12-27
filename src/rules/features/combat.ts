@@ -143,8 +143,8 @@ export const WEAPONS = {
     { time: 340, contact: 200, damage: 9, stagger: 7, push: 1.4, pull: 0.35, charges: true },
     { time: 300, contact: 225, damage: 11, stagger: 9, push: 1.2, pull: 0.18, arc: Math.PI, charges: true },
     { time: 290, contact: 190, damage: 13, stagger: 10, push: 1.4, pull: 0.18, arc: Math.PI, charges: true },
-    { time: 340, contact: 250, damage: 10, stagger: 7, push: 0.8, pull: 0.4, reach: 2.4, arc: Math.PI, charges: true },
-    { time: 640, contact: 185, damage: 18, stagger: 20, push: 5, pull: 0.25, reach: 2.4, arc: Math.PI, charges: true },
+    { time: 340, contact: 250, damage: 12, stagger: 9, push: 1.6, pull: 0.35, reach: 2.5, arc: Math.PI, charges: true },
+    { time: 740, contact: 270, damage: 20, stagger: 22, push: 6, pull: 0.5, reach: 2.8, arc: Math.PI, charges: true },
   ], special: { time: 520, contact: 95, damage: 30, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
 /** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */
@@ -238,7 +238,7 @@ export const CASTS: { [W in WeaponName]?: (adventure: Adventure, player: Player,
 export const SWUNG: ((adventure: Adventure, swing: Omit<Struck, 'who'>) => void)[] = [];
 
 /** Called for everyone who hit an enemy that is beaten now, and for whoever a blow just hurt, in worlds with gear. */
-export const KILLED: ((adventure: Adventure, player: Player) => void)[] = [], HURT: ((adventure: Adventure, player: Player) => void)[] = [];
+export const KILLED: ((adventure: Adventure, player: Player, imp: Imp) => void)[] = [], HURT: ((adventure: Adventure, player: Player) => void)[] = [];
 /** Called when a shield stopped a whole blow of this enemy. dir: which way the blow went. */
 export const BLOCKED: ((adventure: Adventure, player: Player, foe: number, dir: number) => void)[] = [];
 
@@ -603,14 +603,14 @@ class Fight {
     const { adventure } = this;
     // One in parts is beaten with its last part.
     const den = this.dens.all.find(d => d === imp.troupe.band);
-    if (den && !this.imps.kin(imp).length) this.dens.beaten(den);
+    if (den && !this.imps.kin(imp).length) this.dens.beaten(den, imp.night);
     // Its other parts keep in mind who helped, because the drops come with the last one.
     const parts = adventure.gear ? this.imps.kin(imp) : [];
     for (const part of parts) for (const key of imp.hitBy) part.hitBy.add(key);
     for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) {
       this.reward(p, imp);
       if (adventure.gear && !parts.length) for (const item of dropsFor(adventure, p, imp.kind, imp.rank)) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); }
-      if (adventure.gear && !parts.length) for (const heard of KILLED) heard(adventure, p);
+      if (adventure.gear && !parts.length) for (const heard of KILLED) heard(adventure, p, imp);
     }
     imp.orders?.died?.(imp);
   }

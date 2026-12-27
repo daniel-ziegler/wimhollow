@@ -7,6 +7,7 @@ import { lacksQuiver, type ItemId, type WearSlot } from '../items';
 import type { Player } from '../world';
 import { buildOf, type Element, type SlotBuild } from './build';
 import { BLOCKED, enemiesNear, isDown, stun, SWUNG, WEAPONS, weaponOf, zap } from './combat';
+import { strike } from './echoes';
 import { add } from './elements';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -64,25 +65,31 @@ function leap(adventure: Adventure, player: Player) {
   adventure.moveTo(player, body.x, body.z);
 }
 
-/** A small move of this piece, for free. to: whose move it ends. */
+/** A small move of this piece, for free, which a ghost of them does. to: whose move it ends. */
 export function lend(adventure: Adventure, player: Player, piece: SlotBuild, to: WearSlot, at: { x: number; z: number }, dir: number) {
-  const { item, element, stronger, bigger, twice } = piece, power = stronger * (twice ? 1.5 : 1);
   if (piece === buildOf(adventure, player).slots.boots) {
     if (to === 'weapon') leap(adventure, player);
     else { player.charge = player.boots?.charges ?? player.charge; adventure.news('dash', { ready: true }, player); }
     return;
   }
-  const own = LENDS[item];
-  if (own && at === player) { own(adventure, player, piece, dir); return; }
+  const slot = (Object.entries(buildOf(adventure, player).slots) as [WearSlot, SlotBuild | null | undefined][]).find(([, worn]) => worn?.item === piece.item)?.[0] ?? 'weapon', near = at === player;
+  // It goes on from where they stand now, also if they walk on.
+  const from = { x: at.x, z: at.z }, [first] = enemiesNear(adventure, from, LENT.sees).filter(who => near ? Math.abs(wrap(Math.atan2(who.x - from.x, who.z - from.z) - dir)) < 1.2 : true);
+  strike(adventure, player, { item: piece.item, slot, element: piece.element, dir, to: first ? { x: first.x, z: first.z } : near ? null : from }, () => { land(adventure, player, piece, from, near, dir); });
+}
+/** near: it began at the person themselves. */
+function land(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: number; z: number }, near: boolean, dir: number) {
+  const { item, element, stronger, bigger, twice } = piece, power = stronger * (twice ? 1.5 : 1), own = LENDS[item];
+  if (own && near) { own(adventure, player, piece, dir); return; }
   const hit = LENT.hits[item], heals = mendsWith(piece) ? LENT.heals[item] : undefined;
   if (heals) {
     heal(adventure, player, player, heals * power, 'lent', piece);
     const friend = neediest(adventure, player, LENT.near, [player]);
     if (friend) heal(adventure, player, friend, heals * power, 'lent', piece);
   }
-  const reach = (hit?.reach ?? 1.4) * bigger, arc = at === player ? hit?.arc ?? Math.PI : Math.PI;
-  showSweep(adventure, { by: player.id, x: at.x, z: at.z, dir, reach, arc, element, heals: !hit });
-  if (!hit) return;
+  const reach = (hit?.reach ?? 1.4) * bigger, arc = near ? hit?.arc ?? Math.PI : Math.PI;
+  // The ghost shows a blow by itself.
+  if (!hit) { showSweep(adventure, { by: player.id, x: at.x, z: at.z, dir, reach, arc, element, heals: true }); return; }
   const found = enemiesNear(adventure, at, reach + 1.5).filter(who => {
     const dx = who.x - at.x, dz = who.z - at.z, gap = Math.hypot(dx, dz) - ('radius' in who ? who.radius : 0.3);
     return gap <= reach && (gap < 0.2 || Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc);

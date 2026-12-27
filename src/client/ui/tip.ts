@@ -2,7 +2,8 @@
 // What it says is in tips.ts.
 import { isItemId, itemInfo, ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 import { mark } from './kinds';
-import { isPatch, mostOf } from '../../rules/patchwork';
+import { TAG_NAMES } from './tags';
+import { isPatch, mostOf, TAG_IDS, TAGS } from '../../rules/patchwork';
 import { sews, statTable, usesOf } from './stats';
 import { TIPS } from './tips';
 import { explains, onExplain, WORDS, withWords } from './words';
@@ -13,8 +14,8 @@ const coarse = () => matchMedia('(pointer: coarse)').matches;
 
 /** "Main hand · Left click", or "Charm · 1 pocket". */
 export function kindLine(item: ItemId): string {
-  const { wear } = itemInfo(item);
-  return wear ? `${WEAR[wear]}${coarse() ? '' : ` · ${BUTTONS[wear]}`}` : isPatch(item) && !sews() ? 'Patch' : TIPS[item].is ?? '';
+  const { wear } = itemInfo(item), tags = sews() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
+  return `${wear ? `${WEAR[wear]}${coarse() ? '' : ` · ${BUTTONS[wear]}`}` : isPatch(item) && !sews() ? 'Patch' : TIPS[item].is ?? ''}${tags}`;
 }
 /** A patch that someone finds before they have a needle. */
 const EARLY = { does: ['It gives your gear power once it is sewn onto magic cloth. Keep it until you have a needle.'] } as const;
@@ -144,7 +145,8 @@ export class Tip {
     if (deed) this.card.insertAdjacentHTML('beforeend', `<button type="button" class="tip-do" tabindex="-1">${deed.text}<kbd>${deed.key}</kbd></button>`);
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
     // Beside it. Above it in the bar, where it would cover the other slots, where the screen is narrow, so that a finger doesn't cover it, and above something long.
-    const right = at.right + GAP + wide < innerWidth - 8, left = at.left - GAP - wide > 8, beside = !coarse() && !on.closest('#hotbar, #worn') && at.width < WIDE && (right || left);
+    // On the patchwork it goes to the left, because what a patch changes lights up at the right.
+    const left = at.left - GAP - wide > 8, right = at.right + GAP + wide < innerWidth - 8 && !(left && on.closest('.cloths')), beside = !coarse() && !on.closest('#hotbar, #worn') && at.width < WIDE && (right || left);
     this.card.style.left = `${beside ? (right ? at.right + GAP : at.left - GAP - wide) : keep(at.left + at.width / 2 - wide / 2, innerWidth - wide)}px`;
     this.card.style.top = `${beside ? keep(at.top, innerHeight - tall) : at.top - GAP - tall > 8 ? at.top - GAP - tall : keep(at.bottom + GAP, innerHeight - tall)}px`;
   }

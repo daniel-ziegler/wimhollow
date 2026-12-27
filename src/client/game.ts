@@ -34,6 +34,8 @@ type Foot = readonly [x: number, y: number, z: number, turn: number];
 export interface Blade { yaw: number; elev: number; wrist: number; roll: number; far: number; glow?: number; light?: string; /** How much the arm swings along with the steps, from 0 to 1. */ loose?: number;
   /** For a sword that both hands hold: which way the arms point. Then yaw and elev are only the blade's. */
   hands?: { yaw: number; elev: number };
+  /** For the Silver Staff: how far the hands have slid down from its middle to its end, in tiles. */
+  slide?: number;
   /** For an axe or a pickaxe: how far up its handle the other hand holds it, in tiles from the first one, and how firmly, from 0 to 1. */
   second?: { at: number; firm: number };
   /** For a bow. straight: how far it points the way the person faces, wherever the arm goes, from 0 to 1. pull: how far the string is back, up to 1, and below 0 it swings through. fingers: how firmly the other hand holds the string, from 0 to 1. */
