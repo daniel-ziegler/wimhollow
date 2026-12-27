@@ -123,7 +123,7 @@ describe('mining', () => {
 
 describe('cutting wood', () => {
   // An oak, and a purple tree, which takes a better axe.
-  const GROVE: WorldMap = { ...OPEN, scenery: [{ kind: 'oak', id: 1, look: 0, x: X + 1.2, z: Z, size: 1, turn: 0, radius: 0.4 }, { kind: 'hollowtree', id: 2, look: 0, x: X - 1.2, z: Z, size: 1, turn: 0, radius: 0.4 }] };
+  const GROVE: WorldMap = { ...OPEN, scenery: [{ kind: 'oak', id: 1, look: 0, x: X + 1.2, z: Z, size: 1, radius: 0.4 }, { kind: 'hollowtree', id: 2, look: 0, x: X - 1.2, z: Z, size: 1, radius: 0.4 }] };
   const wood = (m: ReturnType<typeof meadow>, who: Player) => m.adventure.bag(who).birch_wood ?? 0, MINUTES = 60_000;
 
   it('gives a tree once, to those who helped, and it grows back', () => {
