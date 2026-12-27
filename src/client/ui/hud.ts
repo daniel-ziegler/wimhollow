@@ -2,6 +2,8 @@ import { OBJECT_KINDS, OBJECTS, type ObjectKind } from '../../rules/objects';
 
 export type Tool = ObjectKind | 'remove' | 'chop' | null;
 const get = (id: string) => document.getElementById(id)!;
+/** How long a message stays for each letter, in milliseconds, so that long ones can be read. */
+const READS = 60;
 const touch = matchMedia('(pointer: coarse)').matches;
 
 /** The buttons and messages on top of the world. */
@@ -9,6 +11,8 @@ export class Hud {
   tool: Tool = null;
   private timer = 0;
   private hintTimer = 0;
+  /** The hint on how to walk waits while the game begins. */
+  private early = false;
   private readonly buttons = new Map<Tool, HTMLButtonElement>();
 
   /** chopping: start with the Chop tool in hand. fights: a click punches, and only touch walks by pointing. */
@@ -26,10 +30,13 @@ export class Hud {
 
   show(visible: boolean) { get('hud').hidden = !visible; if (visible) this.choose(this.chopping ? 'chop' : null); }
 
+  /** Whether you can't walk yet, because the game is still beginning for you. The hint on how to walk comes right after that. */
+  begins(early: boolean) { this.early = early; this.choose(this.tool); }
+
   choose(tool: Tool) {
     this.tool = tool;
     clearTimeout(this.hintTimer);
-    get('hint').hidden = false;
+    get('hint').hidden = this.early;
     if (!tool) this.hintTimer = window.setTimeout(() => { get('hint').hidden = true; }, 12_000);
     for (const [t, button] of this.buttons) button.setAttribute('aria-pressed', String(t === tool));
     get('hint').textContent =
@@ -54,6 +61,6 @@ export class Hud {
     clearTimeout(this.timer);
     get('notice').textContent = text;
     get('notice').hidden = !text;
-    if (text && !stay) this.timer = window.setTimeout(() => { get('notice').hidden = true; }, 2600);
+    if (text && !stay) this.timer = window.setTimeout(() => { get('notice').hidden = true; }, Math.max(2600, text.length * READS));
   }
 }
