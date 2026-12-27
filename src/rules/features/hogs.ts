@@ -4,6 +4,8 @@ import type { Adventure } from '../adventure';
 import { PLAYER_RADIUS, STEP_MS, USE_SLACK, WALK_SPEED } from '../config';
 import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
+import { fromMountain } from '../mountain';
+import { placeOf } from './area-mix';
 import { densOf, isDown } from './combat';
 import type { Feature } from './feature';
 import { easeOut } from './kinds/roomy';
@@ -51,6 +53,9 @@ export interface Hog {
 }
 
 const STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP, SEE = 30, SHARE_EVERY = 2;
+
+/** On the wide land two rest at the hot springs, on the mountain's own tiles, and two live by the brook. */
+const SPRINGS = [[71.8, 18.6], [59, 32.4]] as const;
 
 class Hogs {
   readonly all: Hog[] = [];
@@ -105,6 +110,10 @@ class Hogs {
     const { adventure } = this, dens = densOf(adventure);
     let homes: { x: number; z: number }[] = [];
     for (let apart: number = HOG.widest; homes.length < HOG.others && apart >= HOG.between; apart -= 10) homes = dens.quiet(HOG.others, HOG.fromStart, apart, HOG.peace);
+    if (adventure.land.map.places) homes = [
+      ...homes.slice(0, 1), ...dens.quiet(2, HOG.fromStart, HOG.between, HOG.peace, at => placeOf(adventure.land, at) === 'brook'),
+      ...SPRINGS.map(([u, v]) => fromMountain(u, v)).filter(at => this.may(at)),
+    ];
     for (const home of homes) this.begin(home, adventure.random() * Math.PI * 2);
   }
 
