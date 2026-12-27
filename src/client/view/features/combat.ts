@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOW_READY, BOW_READY_BLADE, drawing, each, looseAt, slungOf } from './bow-pose';
 import { windOf, wrap } from '../../../rules/features/imps';
-import { fullHealth, IMP_KINDS, kindOf } from '../../../rules/features/kinds';
-import { rankedName } from '../../../rules/features/kinds/ranks';
+import { fullHealth, kindOf } from '../../../rules/features/kinds';
 import { HERO, kinOf, moveIn, WEAPONS, type Kin, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { STAFF } from '../../../rules/features/healing';
 import { rushCharge } from '../../../rules/features/spear';
@@ -44,9 +43,11 @@ import { dressFor, postureOf } from './rank-looks';
 import { reactsOf } from '../../../rules/features/reacts';
 import { slower } from './reacts';
 import { HealthBar } from './health-bar';
-import { nameLine } from './name-line';
+import { coatFor } from './coats';
+import { starsOf } from './rank-stars';
+import { rankWays, waysText } from './rank-ways';
 import { HIT_LOOKS, hitLook, hitsOf } from './hit-looks';
-import type { Element } from '../../pack/look';
+import { hex, LOOK, type Element } from '../../pack/look';
 import { looseOnly } from '../../makings/mix';
 import { TINTS, tintOf, wind } from '../wind/looks';
 import { airOf, type Blade as WindBlade, type Wind } from '../wind/wind';
@@ -118,13 +119,14 @@ class Marks {
   readonly group = new THREE.Group();
   private readonly bang = new THREE.Mesh(BANGS.now, BANG);
   private readonly health = new HealthBar(); private readonly bar = this.health.mesh;
-  /** What it is, for one with a tier or traits. */
-  private readonly name: THREE.Mesh | null;
+  /** For one with a tier. */
+  private readonly stars: THREE.Mesh | null;
   private was: SeenImp['state'] = 'idle'; private came = false; private since = 0;
   constructor(private readonly kind: SeenImp['kind'], rank: number) {
     this.group.add(this.bar);
-    this.name = rank ? nameLine(rankedName(IMP_KINDS[kind].one, rank)) : null;
-    if (this.name) this.group.add(this.name);
+    const stars = rankWays.tier === 'body' ? null : starsOf(rank, rankWays.trait !== 'details');
+    this.stars = stars && new THREE.Mesh(stars, BANG);
+    if (this.stars) { this.stars.renderOrder = 6; this.group.add(this.stars); }
     this.bang.renderOrder = 6;
     this.group.add(this.bang);
   }
@@ -144,8 +146,9 @@ class Marks {
     const age = now - this.since, pop = 1.35 * (1 + 0.7 * Math.exp(-age / 90)) * clamp(age / 50 + 0.3);
     this.bang.visible = imp.warns = ready || coming;
     this.bang.geometry = ready ? BANGS.ready : BANGS.now;
-    if (this.name) { this.name.visible = this.bar.visible; this.name.position.y = 0.23; }
-    this.bang.position.y = this.bar.visible ? this.name ? 0.48 : 0.22 : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
+    const over = this.bar.visible ? 0.22 : 0.1;
+    if (this.stars) this.stars.position.y = over + 0.04;
+    this.bang.position.y = this.stars ? over + 0.24 : this.bar.visible ? 0.22 : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
   }
   dispose() { this.health.dispose(); }
 }
@@ -163,11 +166,12 @@ class Foe {
   private readonly tilt = { x: 0, z: 0, flat: 0 }; private readonly speed = { x: 0, z: 0, flat: 0 };
   /** How a look of hits presses it together: which way, how far, and since when. */
   private readonly squeeze = { way: 0, much: 0, at: -1e9 };
+  readonly shows = waysText();
   /** How far it leans forward by its traits. */
   private leant = 0;
   private readonly figure: Figure; private readonly lane; private readonly marks;
   constructor({ kind, rank }: SeenImp, private readonly game: Game) {
-    this.figure = FIGURES[kind].make(); dressFor(kind, rank, this.figure.spots); fuse(this.figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind, rank);
+    this.figure = FIGURES[kind].make(); if (rankWays.trait !== 'details') coatFor(kind, rank, this.figure); dressFor(kind, rank, this.figure.spots); fuse(this.figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind, rank);
     this.leans.matrixAutoUpdate = false; this.leans.add(this.figure.group);
     this.group.add(this.lane.mesh, this.leans, this.marks.group);
     this.sting = game.gear ? new Sting(this.figure) : null;
@@ -701,7 +705,7 @@ class Slash {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly at = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * BANDS.length * 3), 3);
   private readonly spot = new THREE.Vector3(); private readonly inner = new THREE.Vector3();
-  /** Of anything else, of dawnsilver, of the Silver Staff, of the life in the Silver Wand, and while a Firefly makes the combo stronger. */
+  /** Of anything else, of dawnsilver, of the Silver Staff, of life, and while a Firefly makes the combo stronger. */
   private readonly colors = [[0xffffff, 0xfdf3e4, COLORS.plums[3]], [0xffffff, DAWN.light, 0x8fb0de], [0xffffff, 0xbfe8ff, 0x5fb2f2], [0xffffff, LIFE.light, LIFE.body], [0xffffff, 0xdcff78, 0x9fd034]].map(own => {
     const paints = own.map(c => new THREE.Color(c)), all: number[] = [];
     for (let i = 0; i <= STEPS; i++) { const strong = smooth(clamp(i / STEPS * 1.5)); for (const [, color, alpha] of BANDS) { const { r, g, b } = paints[color]!; all.push(r, g, b, alpha * strong); } }
@@ -730,7 +734,7 @@ class Slash {
     const trail = turns ? { from: spinning().from, for: spinning().for + SPIN.ends * 0.45 } : weapon === 'storm_staff' && moves ? (this.back ? backTrailOf : trailOf)(move) : null, grown = grownOf(weapon) * big, long = this.back ? BACK_END : tipOf(weapon), side = this.back ? -1 : 1, cut = waysOf(weapon)![move]!, { from: begins, for: goes } = trail ?? cut, end = begins + goes, { wide: widens, tail: TAIL, fade: FADE, strong } = trails.get(weapon) ?? TRAIL;
     this.mesh.visible = !cut.thrust && (!this.back || !!trail) && ms > begins + 8 && ms < end + FADE;
     if (!this.mesh.visible) return;
-    this.mesh.geometry.setAttribute('color', this.colors[lent === 'stronger' ? 4 : lent === 'mends' ? 3 : weapon === 'cloud_staff' ? 3 : OWN[weapon] ? 1 : 0]!);
+    this.mesh.geometry.setAttribute('color', this.colors[lent === 'stronger' ? 4 : lent === 'mends' ? 3 : OWN[weapon] || weapon === 'cloud_staff' ? 1 : 0]!);
     const over = clamp((ms - end) / FADE), last = Math.min(ms, end), tail = turns ? TAIL / TRAIL.tail * TWIRLS * spinning().for / turns : trail && move || cut.spin || cut.path || Math.abs(cut.blade[1].yaw - cut.blade[0].yaw) > 4.5 ? TAIL * 1.5 : TAIL, first = mix(Math.max(begins, last - tail), end - 1, 1 - (1 - over) ** 2), wide = Math.min(long * 0.92, (cut.arc ? 1 : 0.8) * Math.min(1.4, cut.oomph ?? 1) * widens) * (1 - 0.7 * over);
     this.mesh.material.opacity = (1 - over ** 3) * strong;
     for (let i = 0; i <= STEPS; i++) {
@@ -779,8 +783,8 @@ function star(): THREE.Group {
   return group;
 }
 
-/** Leaves and petals of light from the Silver Wand. */
-const LEAVES = [LIFE.body, LIFE.light, LIFE.light, 0xffffff];
+/** What flies along with the light of the Silver Wand: glints of silver, or petals of its element. */
+const petalsOf = (element: Element | undefined) => (element === 'life' ? [LIFE.body, LIFE.light, LIFE.light, 0xffffff] : element ? [LOOK[element].middle, LOOK[element].bright, LOOK[element].core].map(hex) : GLINTS);
 const SOIL = [0x8a5f48, 0x74503f, 0xa07355];
 const DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c763, 0xcfe07c, 0x8fd8c4];
 
@@ -838,6 +842,8 @@ class CombatScene implements Scene {
     for (const h of fight.happened) if (h.t === 'hit') { const imp = fight.imps.get(h.imp); if (imp) this.foes.get(h.imp)?.struck(imp, h.dir, h.far ? 0 : acrossOf(h.weapon, fight.swings.get(h.by)?.move ?? 0), h.weapon); }
     for (const imp of fight.imps.values()) {
       let foe = this.foes.get(imp.id);
+      // The combat page changes how tiers and traits show while they stand there.
+      if (foe && imp.rank && foe.shows !== waysText()) { this.group.remove(foe.group); foe.dispose(); foe = undefined; }
       if (!foe) { this.foes.set(imp.id, foe = new Foe(imp, this.game)); this.group.add(foe.group); }
       foe.frame(imp, now, seconds);
     }
@@ -1095,7 +1101,7 @@ class CombatScene implements Scene {
       case 'blast': { const much = h.n / 10; bits.throw('dust', Math.round(6 + 10 * much), h.x, h.z, 0, Math.PI, 2.4 + 1.6 * much, SOIL); this.star(h.x, 0.7, h.z, 0.6 + 0.5 * much, now); this.stir.ring(h.x, h.z, 1.6 + 2.2 * much, 0.7 + 0.9 * much, now); if (h.by === this.game.you) { this.kicks(h.dir + Math.PI, 0.1 + 0.2 * much, now); this.fight.halt(35 + 60 * much); } break; }
       case 'charged': break;
       // n: 0, or 1 for the large one.
-      case 'wave': bits.throw('petal', 7 + 13 * h.n, h.x + Math.sin(h.dir) * 0.8, h.z + Math.cos(h.dir) * 0.8, h.dir, 0.55 + 0.35 * h.n, 6 + 2 * h.n, LEAVES, 0.5); if (h.n) { this.stir.ring(h.x, h.z, 2.6, 0.9, now); bits.throw('dust', 7, h.x, h.z, h.dir + Math.PI, 0.9, 2.4, DUST); } break;
+      case 'wave': bits.throw('petal', 7 + 13 * h.n, h.x + Math.sin(h.dir) * 0.8, h.z + Math.cos(h.dir) * 0.8, h.dir, 0.55 + 0.35 * h.n, 6 + 2 * h.n, petalsOf(elementsOf(this.game).edges.get(h.by)), 0.5); if (h.n) { this.stir.ring(h.x, h.z, 2.6, 0.9, now); bits.throw('dust', 7, h.x, h.z, h.dir + Math.PI, 0.9, 2.4, DUST); } break;
       case 'bow': {
         const back = h.dir + Math.PI;
         if (h.does === 'pierce') {
