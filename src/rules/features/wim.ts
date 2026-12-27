@@ -9,7 +9,8 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { hasWon } from './ending';
 import type { Feature } from './feature';
-import { canLevelUp } from './levels';
+import { canLevelUp, hasUsed } from './levels';
+import { hasSeen } from './map';
 import { hasSewn } from './patchwork';
 import { guideStep, isGuided, solvedOf, type GuideStep } from './guide-steps';
 import { GARDENS } from './puzzle-board';
@@ -98,7 +99,7 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   if (!row[0]?.state.solved) return says('There’s an old puzzle at the end of the dirt path. Solve it.');
   if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('Put your workbench down somewhere nice.') : make(adventure, player, 'workbench');
   if (!armed) return make(adventure, player, 'thorn_sword');
-  if (bag.golden_thimble && !bag.needle) return says('Your Golden Thimble wakes the Seamantis. Your map shows where she hangs. Beat her, and she gives you a needle for magic cloth. Patches on it give your gear power.');
+  if (bag.golden_thimble && !bag.needle) return says('Your Golden Thimble wakes the Seamantis. She hangs beside the stone path, on the way to the Mushroom Hollow. Beat her, and she gives you a needle for magic cloth. Patches on it give your gear power.');
   if (bag.needle && !hasSewn(adventure, player)) {
     if (listItems(bag).some(([item]) => isPatch(item))) return says('You have a Needle! Open Patchwork in your bag. The magic cloth copies what you wear. Put a patch in a pocket to give it power.');
     if (adventure.knows('bramble_thorn')) return make(adventure, player, 'bramble_thorn');
@@ -106,7 +107,7 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   if (hasWon(adventure, player)) {
     const rest = [...adventure.thingsOf('garden'), ...adventure.thingsOf('cairns')].some(t => t.state.solved !== true);
     if (bag.storm_pearl || bag.lightning_pendant) return rest ? says('You beat them all! But there are still puzzles that nobody has solved.') : says('You beat them all and solved every puzzle! Stay and play as long as you like.');
-    if (bag.sky_bell) return says('Your Sky Bell wakes the Bellwether. It sleeps on the mountain, where your map shows it.');
+    if (bag.sky_bell) return says('Your Sky Bell wakes the Bellwether. It sleeps up on the mountain.');
     return says('You beat the Wartlock! Follow the new dirt path to the mountain, and solve the puzzle there.');
   }
   if (!row.every(g => g?.state.solved)) return says('There’s another puzzle, further into the forest. Solve that one, too.');
@@ -119,7 +120,7 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
   if (adventure.gear) {
     const next = nextWithGear(adventure, player);
     // Shrines can be far away, so what comes next is said along with it.
-    return canLevelUp(adventure, player) && !isGuided(adventure) ? { ...next, about: next.about ?? next.text, text: `You can level up at a shrine! Your map shows the closest one. ${next.text}` } : next;
+    return canLevelUp(adventure, player) && !isGuided(adventure) ? { ...next, about: next.about ?? next.text, text: `You can level up at a shrine! ${adventure.thingsOf('shrine').some(s => !hasUsed(adventure, player, s) && hasSeen(player, s)) ? 'Your map shows the closest one you have found.' : 'Look for a ring of old stones.'} ${next.text}` } : next;
   }
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon');
   if (hasWon(adventure, player)) return says('You did it all! The forest is safe. Stay and play as long as you like.');

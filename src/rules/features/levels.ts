@@ -74,6 +74,8 @@ export function canLevelUp(adventure: Adventure, player: Player): boolean {
   const { xp, used } = mineOf(adventure, adventure.key(player)), level = levelWith(used);
   return level < MOST_LEVEL && xp >= xpUpTo(level + 1) && adventure.thingsOf('shrine').some(s => !used.includes(nameOf(s)));
 }
+/** Whether someone has leveled up at this shrine. */
+export const hasUsed = (adventure: Adventure, player: Player, shrine: Thing): boolean => mineOf(adventure, adventure.key(player)).used.includes(nameOf(shrine));
 /** Call this wherever someone earns XP. Without gear it does nothing. */
 export function gainXp(adventure: Adventure, player: Player, amount: number, _why: XpFor): void {
   if (!adventure.gear || !(amount > 0)) return;

@@ -2,9 +2,10 @@
 // Both zoom with + and −, the scroll wheel and two fingers. Zoomed in, the big one can be dragged.
 import { ahead } from '../../view/ahead';
 import type { PathNews } from '../../../rules/features/ending';
-import { middleOfSquare, type MapNews, SQUARE, squareAt } from '../../../rules/features/map';
+import { middleOfSquare, type MapNews, SQUARE } from '../../../rules/features/map';
 import type { WorldMap } from '../../../rules/map';
 import type { Thing, ThingKind } from '../../../rules/things';
+import { exploredOf, hearExplored, isExplored } from '../../explored';
 import type { Person } from '../../game';
 import { groundReady } from '../../view/mountain/ground';
 import { COLORS } from '../../view/palette';
@@ -89,14 +90,14 @@ export const map: StartScreen = app => {
   let picture: MapPicture | null = null, pathed = false, big = false, smallZoom = 1, bigZoom = 1, wanted = 1, bigMost = 1, drawnAt = 0, stale = true, bases: Spot[] = [], floors = new Path2D(), walls = new Path2D();
   /** Where on the map a zoom stays still, the middle of the big map once it was moved, and what the map showed last. */
   let from: { x: number; y: number } | null = null, middleAt: Spot | null = null, view: (Spot & { k: number }) | null = null;
-  const seen = new Set<number>(), arrows = new Map<number, HTMLElement>();
+  const arrows = new Map<number, HTMLElement>();
 
   /** Painting the land takes a moment, so it is done behind the loading screen. */
   function prepare(land: WorldMap) {
     const done = () => picture?.map === land && picture.pathed === pathed;
     if (done()) return;
     if (picture?.map !== land) picture = null;
-    const paint = () => ahead(() => { if (game.land.map !== land || done()) return; picture = new MapPicture(land, pathed); picture.reveal([...seen]); drawnAt = 0; });
+    const paint = () => ahead(() => { if (game.land.map !== land || done()) return; picture = new MapPicture(land, pathed); picture.reveal([...exploredOf(game)]); drawnAt = 0; });
     if (land.mountain) void groundReady().then(paint); else paint();
   }
   function grow(to: boolean) {
@@ -160,13 +161,14 @@ export const map: StartScreen = app => {
   });
   for (const end of ['pointerup', 'pointercancel'] as const) addEventListener(end, e => { fingers.delete(e.pointerId); });
 
-  const isSeen = ({ x, z }: Spot) => seen.has(squareAt(x, z));
+  /** Nothing is on the map before you have seen where it is, except your friends. */
+  const isSeen = (at: Spot) => isExplored(game, at);
   function look() {
     stale = false;
-    const { things } = game.land;
-    bases = basesIn(things.values());
+    const things = [...game.land.things.values()].filter(isSeen);
+    bases = basesIn(things);
     floors = new Path2D(); walls = new Path2D();
-    for (const { kind, x, z, state } of things.values()) {
+    for (const { kind, x, z, state } of things) {
       if (kind === 'floor') floors.rect(x - 0.5, z - 0.5, 1, 1);
       else if (kind === 'wall' || kind === 'door') { const along = Number(state.turn) % 2; walls.moveTo(x - (along ? 0 : 0.5), z - (along ? 0.5 : 0)); walls.lineTo(x + (along ? 0 : 0.5), z + (along ? 0.5 : 0)); }
     }
@@ -187,10 +189,10 @@ export const map: StartScreen = app => {
     });
   }
 
-  /** What the big map shows: all that you have seen and every place, seen from the side of the camera. */
-  function whole(me: Spot, places: readonly Spot[], wide: number, high: number) {
+  /** What the big map shows: all that you have seen, from the side of the camera. */
+  function whole(me: Spot, wide: number, high: number) {
     let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
-    for (const { x, z } of [me, ...places, ...[...seen].map(middleOfSquare)]) {
+    for (const { x, z } of [me, ...[...exploredOf(game)].map(middleOfSquare)]) {
       const a = x * RIGHT.x + z * RIGHT.z, b = x * DOWN.x + z * DOWN.z;
       left = Math.min(left, a); right = Math.max(right, a); top = Math.min(top, b); bottom = Math.max(bottom, b);
     }
@@ -208,7 +210,7 @@ export const map: StartScreen = app => {
     if (!me || !wide) return;
     if (stale) look();
     if (canvas.width !== Math.round(wide * sharp) || canvas.height !== Math.round(high * sharp)) { canvas.width = Math.round(wide * sharp); canvas.height = Math.round(high * sharp); }
-    const places = placesOn(game).filter(place => !place.found || place.wanted || isSeen(place)), middle = big ? whole(me.shown, places, wide, high) : { ...me.shown, scale: (wide / ACROSS) * smallZoom }, k = middle.scale;
+    const places = placesOn(game).filter(isSeen), middle = big ? whole(me.shown, wide, high) : { ...me.shown, scale: (wide / ACROSS) * smallZoom }, k = middle.scale;
     view = { x: middle.x, z: middle.z, k };
     closer.disabled = wanted >= (big ? bigMost : MOST); further.disabled = wanted <= (big ? 1 : LEAST);
     const spot = ({ x, z }: Spot) => { const dx = x - middle.x, dz = z - middle.z; return { x: (dx * RIGHT.x + dz * RIGHT.z) * k, y: (dx * DOWN.x + dz * DOWN.z) * k }; };
@@ -257,8 +259,8 @@ export const map: StartScreen = app => {
     });
     for (const thing of game.land.things.values()) {
       // One that was opened has nothing left in it, unless it is for keeping things in.
-      const { kind } = thing, found = kind === 'chest' && !thing.state.open && isSeen(thing);
-      if (!found && kind !== 'storage_chest') continue;
+      const { kind } = thing, found = kind === 'chest' && !thing.state.open;
+      if ((!found && kind !== 'storage_chest') || !isSeen(thing)) continue;
       const p = spot(thing);
       if (inside(p, 4).out) continue;
       // Where the sign of a house would lie under it, it stands beside the house.
@@ -316,8 +318,8 @@ export const map: StartScreen = app => {
     news(news) {
       if ('t' in (news as MapNews | PathNews)) { pathed = (news as PathNews).open; prepare(game.land.map); return; }
       const m = news as MapNews;
-      if (m.all) { seen.clear(); picture?.forget(); }
-      for (const square of m.seen) seen.add(square);
+      hearExplored(game, m); stale = true;
+      if (m.all) picture?.forget();
       picture?.reveal(m.seen);
     },
     key(code) {
