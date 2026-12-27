@@ -99,37 +99,48 @@
 :is(#bag, #bench) .recipes .pocket.chosen { background: var(--strap); box-shadow: inset 0 calc(15 * var(--p)) 0 var(--button), inset 0 calc(18 * var(--p)) 0 var(--ink), 0 0 0 max(7 * var(--p), 3px) var(--button-top); }
 :is(#bag, #bench) .recipes .pocket.chosen::after { border-color: var(--button-top); opacity: 1; }
 :is(#bag, #bench) em { position: absolute; z-index: 2; right: calc(-10 * var(--p)); top: calc(-20 * var(--p)); padding: calc(5 * var(--p)) calc(15 * var(--p)); border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--button-top); color: var(--ink); font: 600 max(23 * var(--p), .72rem)/1.2 Fredoka, sans-serif; }
-#bag aside { position: fixed; z-index: 3; width: max(404 * var(--p), 15.5rem); padding: max(20 * var(--p), .8rem) max(24 * var(--p), .9rem); border: max(4 * var(--p), 2px) solid var(--ink); border-radius: max(32 * var(--p), 1.1rem); background: var(--paper); color: var(--ink); box-shadow: 0 calc(9 * var(--p)) 0 rgb(29 24 48 / .38); pointer-events: none; }
-/* With the numbers of what it makes. */
-#bag aside:has(.tip-text) { width: max(470 * var(--p), min(18.5rem, 100vw - 24px)); }
-#bag aside h2 { font-size: max(33 * var(--p), 1.15rem); margin-bottom: calc(6 * var(--p)); }
-#bag aside li { display: flex; align-items: center; gap: max(14 * var(--p), .5rem); height: max(64 * var(--p), 2.2rem); font-size: max(26 * var(--p), .9rem); }
-#bag aside li + li { border-top: 2px dashed #dcc9a0; }
-#bag aside li :is(img, .no-picture) { width: max(56 * var(--p), 1.9rem); height: max(56 * var(--p), 1.9rem); }
-#bag aside li span:not(.no-picture) { flex: 1; }
-#bag aside li b { font: 600 max(31 * var(--p), 1.05rem)/1 Fredoka, sans-serif; color: #b8392f; }
-#bag aside li i { width: max(30 * var(--p), 1rem); height: max(30 * var(--p), 1rem); }
-#bag aside li.enough :is(b, i) { color: #2f6b3c; }
-#bag aside p { margin-top: calc(12 * var(--p)); font-size: max(21 * var(--p), .78rem); color: #7a5130; }
+/* What a recipe makes, beside the list. In rem, so that it stays readable where the pockets get small. */
+#hud #bag .recipes { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 19.5rem; column-gap: 14px; }
+#hud #bag .recipes > h2 { grid-column: 1; }
+#bag .makes { grid-area: 1 / 2 / 3 / 3; position: relative; align-self: start; box-sizing: border-box; display: flex; flex-direction: column; max-height: 100%; padding: .8rem 1rem .9rem; border: max(4 * var(--p), 2px) solid var(--ink); border-radius: 1.2rem; background: var(--paper); color: var(--ink); }
+/* What there is to read scrolls, and the buttons below it stay. */
+#bag .makes .tells { flex: 0 1 auto; min-height: 0; overflow: hidden auto; margin-right: -.6rem; padding-right: .6rem; scrollbar-width: thin; scrollbar-color: #dcc9a0 transparent; /* A shadow at the bottom while there is more to read. */ background: linear-gradient(var(--paper), var(--paper)) bottom / 100% 1.6rem no-repeat local, linear-gradient(transparent, rgb(122 81 48 / .38)) bottom / 100% 1.1rem no-repeat scroll; }
+#bag .makes > :not(.tells) { flex: none; }
+#bag .makes.none { align-self: center; border: 2px dashed var(--t2); background: none; color: var(--t3); font-size: 1rem; text-align: center; }
+#bag .makes header { display: flex; align-items: center; gap: .8rem; padding-right: 1.8rem; }
+#bag .makes header > :is(img, .no-picture) { flex: none; width: 5.2rem; height: 5.2rem; object-fit: contain; }
+#hud #bag .recipes .makes header h3 { margin: 0; color: var(--ink); font: 600 1.35rem/1.1 Fredoka, sans-serif; }
+#bag .makes header p { margin: .25rem 0 0; font: 700 .85rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; }
+#bag .makes ul { margin: .6rem 0 0; padding: .3rem 0 0; border-top: 2px dashed #dcc9a0; list-style: none; }
+#bag .makes li { display: flex; align-items: center; gap: .5rem; min-height: 2.1rem; font-size: .95rem; }
+#hud #bag .makes li small { font-size: .78rem; }
+#bag .makes li:has(small) { padding: .2rem 0; }
+#bag .makes li :is(img, .no-picture) { flex: none; width: 1.9rem; height: 1.9rem; }
+#bag .makes li span:not(.no-picture) { flex: 1; }
+#bag .makes li b { font: 600 1.05rem/1 Fredoka, sans-serif; color: #b8392f; }
+#bag .makes li i { width: 1rem; height: 1rem; }
+#bag .makes li.enough :is(b, i) { color: #2f6b3c; }
+#bag .makes .where { margin: .6rem 0 0; font-weight: 700; font-size: .9rem; }
+#bag .makes > button:not(.back) { width: 100%; min-height: 2.75rem; margin-top: .6rem; padding: .3rem .8rem; border: 2px solid var(--ink); border-radius: 1.4rem; background: var(--button); color: var(--ink); font: 600 1.05rem/1.1 Fredoka, sans-serif; cursor: pointer; }
+#bag .makes > button:disabled { background: #dcc9a0; color: #7a5130; font-size: .85rem; opacity: 1; cursor: default; }
+#bag .makes .back { position: absolute; right: .6rem; top: .6rem; width: 2rem; height: 2rem; display: grid; place-items: center; padding: 0; border: 2px solid var(--ink); border-radius: 50%; background: var(--tan); color: var(--ink); cursor: pointer; }
+#bag .makes .back svg { width: 50%; }
+#bag .items:not(.windowed) .makes { margin-right: 14px; }
+/* A phone on its side: too low for buttons that stay, so all of it scrolls. */
+@container pane (max-height: 500px) {
+  #bag .makes { display: block; overflow: hidden auto; scrollbar-width: thin; }
+  #bag .makes .tells { overflow: visible; background: none; }
+}
+/* Not wide enough for both: it covers the list until you go back. */
+@container pane (max-width: 640px) {
+  #hud #bag .recipes { grid-template-columns: minmax(0, 1fr); column-gap: 0; }
+  #bag .makes { z-index: 3; grid-area: 2 / 1 / 3 / 2; align-self: stretch; }
+  #bag .makes.none { display: none; }
+  #bag .recipes.opened .pockets { grid-area: 2 / 1; visibility: hidden; }
+  #bag .makes .back { width: 2.75rem; height: 2.75rem; }
+  #bag .makes header { padding-right: 2.6rem; }
+}
 #bag li small { display: block; margin-top: .1rem; font: 700 max(20 * var(--p), .76rem)/1.2 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; }
-#bag :is(aside, .by-hand) li:has(small) { height: auto; padding: .3rem 0; }
-#bag aside p.where { font-weight: 700; color: var(--ink); }
-/* What you make in the bag itself: its card, and beside it what it needs and the button. */
-#bag .by-hand { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: stretch; gap: calc(26 * var(--p)); }
-#bag .by-hand h4 { margin: 0; font: 600 1.2rem/1.2 Fredoka, sans-serif; }
-#bag .by-hand > div { flex: 1; min-width: 12rem; max-width: 26rem; display: flex; flex-direction: column; justify-content: center; gap: .5rem; padding: .7rem .9rem; border: max(4 * var(--p), 2px) solid var(--ink); border-radius: 1.1rem; background: var(--paper); color: var(--ink); }
-#bag .by-hand p { margin: 0; font-size: .85rem; }
-#bag .by-hand ul { margin: 0; padding: 0; list-style: none; }
-#bag .by-hand li { display: flex; align-items: center; gap: .5rem; height: 2.1rem; font-size: .95rem; }
-#bag .by-hand li :is(img, .no-picture) { width: 1.9rem; height: 1.9rem; }
-#bag .by-hand li span:not(.no-picture) { flex: 1; }
-#bag .by-hand li b { font: 600 1.05rem/1 Fredoka, sans-serif; color: #b8392f; }
-#bag .by-hand li i { width: 1rem; height: 1rem; }
-#bag .by-hand li.enough :is(b, i) { color: #2f6b3c; }
-#bag .by-hand div button { min-height: 2.75rem; padding: .3rem .8rem; border: 2px solid var(--ink); border-radius: 1.4rem; background: var(--button); color: var(--ink); font: 600 1.05rem/1.1 Fredoka, sans-serif; cursor: pointer; }
-#bag .by-hand div .gather { min-height: 2.2rem; background: none; border-color: #dcc9a0; font-size: .9rem; }
-#bag .by-hand div button:disabled { background: #dcc9a0; color: #7a5130; font-size: .85rem; opacity: 1; cursor: default; }
-#bag aside button { width: 100%; margin-top: .6rem; min-height: 2.75rem; border: 2px solid var(--ink); border-radius: 1.4rem; background: var(--button); font: 600 1rem/1 Fredoka, sans-serif; pointer-events: auto; }
 /* Drops the item that was tapped. */
 #bag .hint button { margin-left: .7rem; padding: .3rem 1rem; border: 2px solid var(--ink); border-radius: 1.2rem; background: var(--button); color: var(--ink); font: 600 1rem/1.2 Fredoka, sans-serif; }
 
