@@ -17,6 +17,7 @@ import { whole } from '../../../rules/numbers';
 import { attachedOn } from '../board-text';
 import { picture } from '../pictures';
 import './feel-try.css';
+import { onTryFresh } from '../../fresh';
 import { FRESH, type AllyKind, type Fresh } from '../../fresh';
 import { HOW } from './weapons-try';
 import { hitNumbers } from './hit-numbers';
@@ -120,6 +121,7 @@ export function feelPage(app: App) {
     return both;
   }));
   marks.push(() => { hideSection('new', isNew.every(gone)); });
+  onTryFresh(id => { (news.picks.children[isNew.findIndex(f => f.id === id)]?.firstElementChild as HTMLElement).click(); });
   // The comments ask how the chosen one feels. Whatever was answered goes from the list.
   marks.push(() => askAbout(about && { id: about.id, says: about.name })); onAnswered(mark);
   fights.append(row('Enemies', ...(Object.keys(FIGHTS) as FeelFoes[]).map(f => pressed(button(FIGHTS[f], () => meet(f)), () => foes === f))).part);
