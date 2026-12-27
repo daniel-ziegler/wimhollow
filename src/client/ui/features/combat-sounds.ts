@@ -82,7 +82,9 @@ export class FightSounds {
           // The twirl is one rush of air for each end, just before that strikes, and the second is higher.
           else if (h.move < 4) { const lands = h.move === 2 ? 0.225 : 0.19; hiss(t + lands - 0.08, 0.14, (400 + h.move * 80) * p, (2100 + h.move * 400) * p, 0.9, 0.07); tone(t + lands - 0.12, 0.2, 60 + h.move * 40, 110 + h.move * 60, 0.12, 'triangle'); }
           // It hums higher still until it is let go.
-          else if (h.move === 4) { tone(t, 0.16, 250, 460, 0.13, 'triangle'); hiss(t, 0.14, 1200, 3800, 0.13, 0.11); hiss(t + 0.11, 0.3, 380 * p, 2800 * p, 0.95, 0.12); tone(t + 0.13, 0.32, 95, 40, 0.7); }
+          else if (h.move === 4) { tone(t, 0.16, 250, 460, 0.13, 'triangle'); hiss(t, 0.14, 1200, 3800, 0.13, 0.11); hiss(t + 0.15, 0.2, 400 * p, 2500 * p, 0.75, 0.09); }
+          // The last one draws in the air, and then everything goes at once.
+          else if (h.move === 5) { hiss(t, 0.13, 900, 3400, 0.16, 0.1); hiss(t + 0.09, 0.26, 340 * p, 3100 * p, 1.05, 0.09); tone(t + 0.13, 0.36, 100, 36, 0.85); }
           else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);
         }
         // Each pulse of the Wooden Staff has its own sound, see 'pulse'.
