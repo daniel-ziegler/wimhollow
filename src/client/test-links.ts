@@ -9,7 +9,7 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   wartlock: 'wear=moonsliver,silver_knives,leather_boots&foes=wartlock',
   feel: 'show=feel&foes=cub,imp*3,hive',
   numbers: 'show=numbers&foes=imp*4&still&space=1.5',
-  storm: 'wear=storm_staff,leather_boots&foes=imp*5&hearts=10&say=Hold left click for the whole combo. PRESS sends a bolt.',
+  storm: 'show=feel&foes=cub,imp*3,hive&feel=storm_staff,-,-,leather_boots&fight=imps',
   mining: 'world=gear&show=mining',
   farm: 'world=gear&show=farm',
   mountain: 'world=gear&show=mountain',
