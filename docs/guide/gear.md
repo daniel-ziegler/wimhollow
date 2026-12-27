@@ -6,6 +6,8 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 
 **Four buttons:** main hand (left click or period), off-hand (right click or comma), boots (Space), pendant (Shift or F). Waits only, no energy. The slots left of the bar show each ability and how long it waits (`client/ui/slot-waits.ts`, told by `ui/features/abilities.ts`): a shade that uncovers the picture, the seconds, and a short glow when it is ready. An empty main hand shows the fist. The round buttons on the right are only there for whoever plays with their fingers, and never show a wait.
 
+**Both buttons at once:** the newest press of left and right click wins at once, and whichever is still held goes on between two swings (`between` in `client/ui/features/abilities.ts`, asked by `combat.ts` beside it). A held off-hand is used again whenever it is ready, except the shield, which stays up or down. A left click drops the Storm Staff's charge without a bolt. While one mouse button is down, browsers send no `pointerdown` or `pointerup` for the other, so listen to `mousedown` and `mouseup` too.
+
 | To add | Do this |
 | --- | --- |
 | What an off-hand piece or a pendant does | Put `{ wait, use }` into `ABILITIES` in `features/abilities.ts`. The press, the wait and what the slot shows are done. Import only types from there in a file that it imports. The Fire Pendant keeps its own way in `fireball.ts` |
