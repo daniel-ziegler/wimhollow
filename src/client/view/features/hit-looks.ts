@@ -118,7 +118,7 @@ export class HitMarks {
   show(b: Blow, facing: THREE.Quaternion, now: number) {
     const look = hitLook.now; if (look === 'star') return;
     const l = HIT_LOOKS[look], way = wayOf(b.weapon, b.across), last = b.move === WEAPONS[b.weapon].moves.length - 1 && moveIn(b.weapon, b.move).stagger >= 9;
-    const size = l.size * (way === BLUNT ? 0.82 : 1) * (1 + (b.hard - 1) * l.heavy) * (last ? l.finish : 1) / (1 + l.crowd * (b.among - 1));
+    const size = l.size * (way === BLUNT ? 0.82 : way === LIGHT ? 0.75 : 1) * (1 + (b.hard - 1) * l.heavy) * (last ? l.finish : 1) / (1 + l.crowd * (b.among - 1));
     right.set(1, 0, 0).applyQuaternion(facing); up.set(0, 1, 0).applyQuaternion(facing);
     // A cut to the side runs a little downhill, as an arm does.
     if (b.across === null) to.set(0, -1, 0); else if (b.across) to.set(Math.cos(b.dir) * b.across, -0.25, -Math.sin(b.dir) * b.across); else to.set(Math.sin(b.dir), 0, Math.cos(b.dir));
