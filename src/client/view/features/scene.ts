@@ -27,7 +27,7 @@ export interface Scene {
   readonly grounded?: boolean;
   /** Gets it ready soon after the page opens, so that no picture waits when it first shows. For shaders of its own. */
   readonly early?: boolean;
-  /** Samples of what you make only later, such as the mark of an enemy. They are drawn once, tiny, behind the loading screen, so that no picture waits when the first real one shows. Never dispose their materials: a shader goes away with the last one that uses it. */
+  /** Samples of what you make only later, such as the mark of an enemy. They are drawn once, tiny, behind the loading screen, so that no picture waits when the first real one shows. Give them the same kind of shape too, because normals, colors or colors for each instance make it another shader (view/shaders.ts). */
   first?(): readonly THREE.Object3D[];
   /** Ground of your own, such as a mound. It gets the paint of the land, so that no edge shows. Add it to the group too. */
   readonly earth?: THREE.Mesh;

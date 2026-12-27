@@ -142,20 +142,24 @@ function live(game: Game): Scene {
 
   // What a bite of the Fleecer can reach: a wedge of ground in front of it, in the colors of the strips that others leap along. It fills up, and the wolf bites when it is full.
   const jaws = new Map<number, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>();
-  function jaw(imp: SeenImp) {
-    const { bite } = FLEECE; let m = jaws.get(imp.id);
-    if (!m) {
-      m = new THREE.Mesh(new THREE.PlaneGeometry(bite.shows * 2 + 0.2, bite.shows + 0.2).rotateX(-Math.PI / 2).translate(0, 0, bite.shows / 2), new THREE.ShaderMaterial({
-        transparent: true, ...ON_GROUND, side: THREE.DoubleSide, uniforms: { uFill: { value: 0 }, uShow: { value: 0 } },
-        vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
-        fragmentShader: `varying vec2 vP; uniform float uFill, uShow;
+  function wedge() {
+    const { bite } = FLEECE, m = new THREE.Mesh(new THREE.PlaneGeometry(bite.shows * 2 + 0.2, bite.shows + 0.2).rotateX(-Math.PI / 2).translate(0, 0, bite.shows / 2), new THREE.ShaderMaterial({
+      transparent: true, ...ON_GROUND, side: THREE.DoubleSide, uniforms: { uFill: { value: 0 }, uShow: { value: 0 } },
+      vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+      fragmentShader: `varying vec2 vP; uniform float uFill, uShow;
 void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, vP.y)), d = min(${bite.shows.toFixed(3)} - r, r*sin(clamp(a, -1.57, 1.57))), w = fwidth(r);
   float inside = smoothstep(-w, w, d), edge = inside*(1. - smoothstep(.05 - w, .05 + w, d)), full = step(r, uFill*${bite.shows.toFixed(3)});
   gl_FragColor = vec4(mix(vec3(.87, .12, .07), vec3(.35, .03, .06), edge), inside*uShow*max(edge*.9, mix(.3, .62, full)));
   #include <colorspace_fragment>
 }`,
-      }));
-      m.renderOrder = 3; m.frustumCulled = false; group.add(m); jaws.set(imp.id, m);
+    }));
+    m.renderOrder = 3; m.frustumCulled = false;
+    return m;
+  }
+  function jaw(imp: SeenImp) {
+    const { bite } = FLEECE; let m = jaws.get(imp.id);
+    if (!m) {
+      m = wedge(); group.add(m); jaws.set(imp.id, m);
     }
     const n = biteOf(imp), warns = bite.warns[n]!, winds = imp.state === 'snarl', u = m.material.uniforms;
     // It stays where it was when the wolf stopped turning.
@@ -278,7 +282,7 @@ void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, 
   const hitBy = (by: number, at: { x: number; z: number }) => { const who = game.people.get(by)?.shown ?? game.position; fight.struck(by, at.x, at.z, Math.atan2(at.x - who.x, at.z - who.z), false, fight.isHeavy(by)); };
 
   return {
-    group,
+    group, first: () => [wedge()],
     welcome() { stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); bits = []; crumbs = []; heals = []; cracks = []; scars = []; tunnels.clear(); },
     news(message) {
       const m = message as CragNews, now = performance.now();

@@ -2,7 +2,6 @@
 // it reaches, as one light: it opens from the side where the beam comes in, and flows on the same way.
 import * as THREE from 'three';
 import { linear, NOISE } from './field';
-import { release } from './kept';
 import { LOOK, type Stuff } from './look';
 
 /** `uNear`: how far toward the camera it is drawn, so that a body covers it or doesn't. */
@@ -87,5 +86,5 @@ export class MoonBeam {
       set(m, e, { uTime: time, uWide: wide, uOpen: open, uLeft: left, uBeat: Math.max((0.5 + 0.5 * Math.cos(6.28318 * (full * 0.55 * l.grain - time * 2.1))) ** 3, wave != null && wave > 0.85 ? 1 : 0) });
     }
   }
-  dispose() { for (const m of [this.beam, ...this.around]) { m.geometry.dispose(); release(m.material); } }
+  dispose() { for (const m of [this.beam, ...this.around]) { m.geometry.dispose(); m.material.dispose(); } }
 }

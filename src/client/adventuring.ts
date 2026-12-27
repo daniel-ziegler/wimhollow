@@ -17,7 +17,6 @@ import type { App, Offer, Screen } from './ui/features/screen';
 import { hint, rest } from './ui/hints';
 import { label, overButton, useOf } from './ui/use';
 import { ahead } from './view/ahead';
-import { keepFor } from './pack/kept';
 import { FEATURE_VIEWS } from './view/features';
 import { CREATURES } from './view/features/figures';
 import type { Near, Scene } from './view/features/scene';
@@ -44,7 +43,6 @@ export class Adventuring implements App {
 
   constructor(readonly game: Game, private readonly view: View, private readonly links: Links) {
     this.button.classList.add('now');
-    if (game.gear) keepFor(view.renderer);
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
       const scene = live?.(game);
       if (!scene) continue;
@@ -70,7 +68,7 @@ export class Adventuring implements App {
   /** One of each creature, and samples of everything else that comes later, until `warm`. */
   private figures: Group[] = [];
   /** Call once, behind the loading screen, when everything is prepared: the first creature that anyone meets is then no surprise for the graphics chip. */
-  warm() { this.view.glimpse(this.figures); this.figures = []; }
+  async warm(pause: (share: number) => Promise<unknown>, most: number) { await this.view.glimpse(this.figures, pause, most); this.figures = []; }
 
   sceneOf(name: FeatureName): Scene | undefined { return this.scenes.find(([n]) => n === name)?.[1]; }
 
