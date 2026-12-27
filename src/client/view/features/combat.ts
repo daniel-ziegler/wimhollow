@@ -1093,6 +1093,14 @@ class CombatScene implements Scene {
       case 'bolt': if (h.n) { this.star(h.x, 0.7, h.z, 0.5, now, true); if (h.by === this.game.you) this.fight.halt(35); } break;
       // n: how far it was charged, from 0 to 10.
       case 'blast': { const much = h.n / 10; bits.throw('dust', Math.round(6 + 10 * much), h.x, h.z, 0, Math.PI, 2.4 + 1.6 * much, SOIL); this.star(h.x, 0.7, h.z, 0.6 + 0.5 * much, now); this.stir.ring(h.x, h.z, 1.6 + 2.2 * much, 0.7 + 0.9 * much, now); if (h.by === this.game.you) { this.kicks(h.dir + Math.PI, 0.1 + 0.2 * much, now); this.fight.halt(35 + 60 * much); } break; }
+      // n: 0 if it hit nobody, and otherwise 1 more than how far it was charged, from 0 to 10.
+      case 'jab': {
+        if (!h.n) break;
+        const much = (h.n - 1) / 10, back = 0.5; bits.throw('petal', Math.round(5 + 8 * much), h.x, h.z, h.dir, 0.45, 6 + 3 * much, GLINTS, 0.5); this.star(h.x - Math.sin(h.dir) * back, 0.7, h.z - Math.cos(h.dir) * back, 0.7 + 0.6 * much, now);
+        if (much) { bits.throw('dust', Math.round(5 + 9 * much), h.x, h.z, h.dir, 0.8, 2.6 + 1.6 * much, SOIL); this.stir.ring(h.x, h.z, 1.2 + 1.6 * much, 0.5 + 0.8 * much, now); }
+        if (h.by === this.game.you) { this.kicks(h.dir, 0.14 + 0.2 * much, now); this.fight.halt(55 + 70 * much); }
+        break;
+      }
       case 'charged': break;
       // n: 0, or 1 for the large one.
       case 'wave': bits.throw('petal', 7 + 13 * h.n, h.x + Math.sin(h.dir) * 0.8, h.z + Math.cos(h.dir) * 0.8, h.dir, 0.55 + 0.35 * h.n, 6 + 2 * h.n, petalsOf(elementsOf(this.game).edges.get(h.by)), 0.5); if (h.n) { this.stir.ring(h.x, h.z, 2.6, 0.9, now); bits.throw('dust', 7, h.x, h.z, h.dir + Math.PI, 0.9, 2.4, DUST); } break;

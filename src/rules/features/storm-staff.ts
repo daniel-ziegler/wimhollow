@@ -1,5 +1,6 @@
-// The Silver Staff is a battle staff for both hands. It is swung and twirled, and the right mouse button sends a ray of light out of its back end. The longer that is held, the harder it hits and the more enemies it glances on to.
-// It is of the second tier, see tiers.ts. Its blows are in WEAPONS in combat.ts. Like every weapon it has no element of its own: a pendant gives it one, and then the ray is made of that. It was the Silver Storm Staff once, so it is still `storm_staff` in saves and in the code.
+// The Silver Staff is a battle staff for both hands. It is swung and twirled, and the right mouse button jabs with the sharp point at its back end. With a pendant attached, a ray of that element leaves the point instead.
+// The longer the button is held, the harder either hits. The jab also gets further, and the ray goes on to more enemies.
+// It is of the second tier, see tiers.ts. Its blows are in WEAPONS in combat.ts. Like every weapon it has no element of its own: a pendant gives it one, and only then there is a ray. It was the Silver Storm Staff once, so it is still `storm_staff` in saves and in the code.
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';
 import { clamp, far as gap, round } from '../numbers';
@@ -19,6 +20,8 @@ import { tellTier } from './tier-news';
 export const STORM = {
   wait: 1500, quick: 30, held: 300, full: 3000, damage: [30, 50], jumps: 5, reach: 9.5, hop: 3.6, part: 0.7, aim: 1.2, line: [0.6, 1.1], wide: 0.45, body: 0.4, stagger: [8, 45],
 } as const;
+/** The jab, from a quick press to a full charge: how far its point gets, how far to each side of its way it hits, and how far it throws whoever it hits. It goes through everyone there, and does the damage of the ray. */
+export const JAB = { reach: [2.3, 3.1], wide: 0.45, push: [2.2, 6] } as const;
 /** How far it is charged after so many milliseconds, from 0 to 1. */
 export const chargeOf = (ms: number) => (ms < STORM.held ? 0 : clamp((ms - STORM.held) / (STORM.full - STORM.held)));
 /** To how many more enemies it jumps then. */
@@ -53,6 +56,17 @@ const blast: Ability = {
     return special(adventure, player, dir, () => {
       const reach = STORM.reach * piece.bigger, sees = (who: { x: number; z: number }) => !covered(adventure, player, who);
       const damage = round((charge ? STORM.damage[0] + (STORM.damage[1] - STORM.damage[0]) * charge : STORM.quick) * might(adventure, player, piece)), stagger = STORM.stagger[0] + (STORM.stagger[1] - STORM.stagger[0]) * charge;
+      if (!piece.element) {
+        const far = (JAB.reach[0] + (JAB.reach[1] - JAB.reach[0]) * charge) * piece.bigger;
+        const met = enemiesNear(adventure, player, far + 1.5).filter(who => { const { on, off } = alongLine(who.x - player.x, who.z - player.z, dir), body = 'radius' in who ? who.radius : 0.3; return on > -body && on - body <= far && off <= JAB.wide + body && sees(who); });
+        tellTier(adventure, { t: 'jab', by: player.id, x: round(player.x), z: round(player.z), dir: round(dir), far: round(far), power: round(charge), hits: met.length });
+        for (const who of met) {
+          zap(adventure, player, who, dir, { damage, stagger, push: JAB.push[0] + (JAB.push[1] - JAB.push[0]) * charge });
+          for (const heard of STRUCK) heard(adventure, { player, who, damage, dir, move: LAST });
+        }
+        for (const heard of SWUNG) heard(adventure, { player, damage, dir, move: SPECIAL });
+        return;
+      }
       const line = STORM.line[0] + (STORM.line[1] - STORM.line[0]) * charge;
       // Whoever the mouse is on, or else the nearest on the way there, and beyond.
       const inLine = () => enemiesNear(adventure, player, reach).find(who => { const { on, off } = alongLine(who.x - player.x, who.z - player.z, dir); return on > 0 && off < (at ? line : Math.max(line, on * STORM.wide)) && sees(who); });
