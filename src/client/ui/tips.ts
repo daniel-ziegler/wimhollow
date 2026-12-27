@@ -115,6 +115,9 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   pick_stone: { is: 'Tool', does: ['Breaks rocks for stone, amber and silver. Hold, and let go when the ring reaches the gold.'] },
   pick_amber: { is: 'Tool', does: ['Breaks rocks with fewer blows, leaves more time for a perfect one, and finds rare gems more often.'] },
   pick_silver: { is: 'Tool', does: ['The best pickaxe: the fewest blows, the most time for a perfect one, and the most rare gems.'] },
+  axe_stone: { is: 'Tool', does: ['Cuts birches. Press when the light is on the gold.'] },
+  axe_amber: { is: 'Tool', does: ['Cuts birches and oaks with fewer blows, and leaves more time for a perfect one. Each blow shakes something rare loose more often.'] },
+  axe_silver: { is: 'Tool', does: ['Cuts every tree, redwoods too. A perfect blow strikes twice, and rare finds are most likely.'] },
   // The garden
   planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
   garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
@@ -126,7 +129,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   dewberry: from('Grows wild in the forest, and in planters.'), bellsquash: from('Grows wild beside the forest’s paths, and in planters.'),
   moonmorel: from('Grows wild in the Mushroom Hollow, and in planters.'), cloudberry: from('Grows wild on the mountain, and in planters.'),
   // Materials: only where to get more. What people make from them is added by itself, see usesOf in stats.ts.
-  gem_seed: { is: 'Seed', does: ['Grows in the grass or in a planter. It lies in the forest.'] }, glow_gem: from('Plant gem seeds and pick what grows.'), branch: from('Lies under the trees in the forest.'), stone: from('From rocks, and beside water in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
+  gem_seed: { is: 'Seed', does: ['Grows in the grass or in a planter. It lies in the forest.'] }, glow_gem: from('Plant gem seeds and pick what grows.'), branch: from('Lies under the trees in the forest, and comes from every tree you cut.'), stone: from('From rocks, and beside water in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
   thistle_tuft: from('From imps and thistle cubs.'), golden_acorn: from('Rare, in the forest. The crow by the gardens trades a hint for it.'), rose_truffle: from('Rare, in the Mushroom Hollow. The crow by the cairns trades a hint for it.'),
   reed: from('Grows along the water in the forest.'), amber: from('From amber rocks, and at the foot of oaks in the forest.'), moon_moss: from('Grows in the Mushroom Hollow.'),
   edelweiss: from('Grows on the mountain.'), ice_shard: from('Lies on the mountain.'),
@@ -134,4 +137,8 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   cloud_wool: drops('fleecer', ' on the mountain'), horn_chip: drops('oompaw', ' on the mountain'), dawnsilver: from('From silver rocks on the mountain.'),
   star_iron: from('Rare, in plain rocks.'), black_opal: from('Extremely rare, in plain rocks.'), blue_amber: from('Rare, in amber rocks.'), sunstone: from('Extremely rare, in amber rocks.'), moonstone: from('Rare, in silver rocks.'), star_sapphire: from('Extremely rare, in silver rocks.'),
   iron_nugget: drops('moletain', ' on the mountain'),
+  birch_wood: from('From birches. Any axe cuts them.'), oak_wood: from('From oaks. It takes an Amber Axe.'), redwood: from('From redwoods. It takes a Silver Axe.'),
+  bark_curl: from('Uncommon, out of birches.'), owl_feather: from('Rare, out of birches.'), blue_egg: from('Very rare, out of birches.'), golden_leaf: from('Extremely rare, out of birches.'),
+  big_acorn: from('Uncommon, out of oaks.'), curly_wood: from('Rare, out of oaks.'), glow_mushroom: from('Very rare, out of oaks.'), silver_acorn: from('Extremely rare, out of oaks.'),
+  red_cone: from('Uncommon, out of redwoods.'), red_resin: from('Rare, out of redwoods.'), ember_feather: from('Very rare, out of redwoods.'), glowing_heartwood: from('Extremely rare, out of redwoods.'),
 };

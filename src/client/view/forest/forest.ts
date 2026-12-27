@@ -127,6 +127,10 @@ export class ForestView implements LandView {
   private readonly unseen: Unseen;
   /** How far the treetops are open around you, from 0 to 1, whether the trees there can open, and for how long none had to. */
   private open = 0;
+  /** A treetop that isn't scenery hides you, such as one of a tree to cut. */
+  covers = false;
+  /** Whether treetops around you are open, or opening. */
+  get opening() { return this.open > 0; }
   private opened = false;
   private rested = Infinity;
   /** The shapes that also come without what is hidden. */
@@ -485,7 +489,7 @@ export class ForestView implements LandView {
         if (chunk) { this.shade(a, b); this.plant(chunk); }
       }
     }
-    const gap = this.settings.fade && me ? this.gap(me) : Infinity;
+    const gap = this.settings.fade && me ? this.covers ? FULL : this.gap(me) : Infinity;
     this.open = ease(this.open, openAt(gap, SOON, FULL), look.elapsed);
     v.uOpen.value = this.settings.open * this.open;
     this.rested = this.open > 0 || gap < READY ? 0 : this.rested + look.elapsed;

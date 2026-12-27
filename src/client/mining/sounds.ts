@@ -1,9 +1,9 @@
 // Every sound of mining, made in code like those of a fight. A blow on stone is a thump, a click and a ring that dies at once. Good blows add a note, one higher each time.
-const NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
+export const NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
 
 export class MiningSounds {
-  private audio: AudioContext | null = null;
-  private out!: GainNode; private noise!: AudioBuffer;
+  protected audio: AudioContext | null = null;
+  protected out!: GainNode; protected noise!: AudioBuffer;
   private hum: { tones: OscillatorNode[]; loud: GainNode } | null = null;
 
   /** How loud everything is from now on: less for what someone else does. */
@@ -19,20 +19,20 @@ export class MiningSounds {
     }
     if (this.audio.state === 'suspended') void this.audio.resume();
   }
-  private get time() { return this.audio ? this.audio.currentTime + 0.001 : null; }
-  private hiss(when: number, long: number, from: number, to: number, loud: number, attack = 0.002, sharp = 1) {
+  protected get time() { return this.audio ? this.audio.currentTime + 0.001 : null; }
+  protected hiss(when: number, long: number, from: number, to: number, loud: number, attack = 0.002, sharp = 1) {
     const a = this.audio!, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
     s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = sharp; f.frequency.setValueAtTime(from, when); f.frequency.exponentialRampToValueAtTime(to, when + long);
     g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(loud, when + attack); g.gain.exponentialRampToValueAtTime(0.0001, when + long);
     s.connect(f).connect(g).connect(this.out); s.start(when, Math.random() * 0.6, long + 0.05);
   }
-  private tone(when: number, long: number, from: number, to: number, loud: number, type: OscillatorType = 'sine') {
+  protected tone(when: number, long: number, from: number, to: number, loud: number, type: OscillatorType = 'sine') {
     const a = this.audio!, o = a.createOscillator(), g = a.createGain();
     o.type = type; o.frequency.setValueAtTime(from, when); o.frequency.exponentialRampToValueAtTime(to, when + long);
     g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(loud, when + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, when + long);
     o.connect(g).connect(this.out); o.start(when); o.stop(when + long + 0.02);
   }
-  private bell(when: number, note: number, loud: number, long = 0.7) { for (const [k, v, l] of [[1, 1, 1], [2.01, 0.32, 0.6], [3.9, 0.12, 0.25]] as const) this.tone(when, long * l, note * k, note * k, loud * v, k === 1 ? 'triangle' : 'sine'); }
+  protected bell(when: number, note: number, loud: number, long = 0.7) { for (const [k, v, l] of [[1, 1, 1], [2.01, 0.32, 0.6], [3.9, 0.12, 0.25]] as const) this.tone(when, long * l, note * k, note * k, loud * v, k === 1 ? 'triangle' : 'sine'); }
 
   swing(heavy: number) { const t = this.time; if (t !== null) this.hiss(t, 0.12, 420 / heavy, 1700 / heavy, 0.24, 0.05); }
   /** hard: 0 for a plain blow, 1 for a good one. step: how many good ones in a row. */
@@ -49,7 +49,7 @@ export class MiningSounds {
   /** On top of a good blow: a bright bell, its fifth and its octave, and a shimmer. */
   perfect(step: number) { const t = this.time; if (t === null) return; const f = NOTES[Math.min(Math.max(step, 0), 7)]!; [2, 3, 4].forEach((k, i) => this.bell(t + 0.02 + i * 0.045, f * k, 0.15 - i * 0.03, 1.1)); this.hiss(t + 0.02, 0.35, 6500, 9000, 0.07, 0.02, 2); }
   /** Small stones that land. */
-  private patter(t: number, count: number, over: number, loud: number) { for (let i = 0; i < count; i++) { const f = 900 + Math.random() * 1900, w = t + over * (i + Math.random()); this.hiss(w, 0.03, f, f * 0.7, loud * (0.5 + Math.random()), 0.001, 4); } }
+  protected patter(t: number, count: number, over: number, loud: number) { for (let i = 0; i < count; i++) { const f = 900 + Math.random() * 1900, w = t + over * (i + Math.random()); this.hiss(w, 0.03, f, f * 0.7, loud * (0.5 + Math.random()), 0.001, 4); } }
   /** A crack that runs on for this long, in seconds. */
   runs(long: number) { const t = this.time; if (t === null) return; for (let d = 0, i = 0; d < long; d += 0.018 + Math.random() * 0.03, i++) { this.hiss(t + d, 0.022, 2400 + 1500 * d / long, 1500, 0.32, 0.001, 3); if (i % 3 === 0) this.tone(t + d, 0.03, 240 + 160 * d / long, 110, 0.18, 'square'); } }
   falls() { const t = this.time; if (t === null) return; this.tone(t + 0.24, 0.1, 190, 80, 0.35); this.hiss(t + 0.24, 0.07, 900, 350, 0.3); this.patter(t + 0.28, 3, 0.05, 0.12); }

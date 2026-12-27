@@ -1,6 +1,7 @@
 // Alpha 1.0: whom enemies go for, the shield, healing and the glow, what pendants add, the board, levels, and what puzzles teach.
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
+import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
 import { STEP_MS } from '../src/rules/config';
 import { laidBoard } from '../src/rules/features/build';
 import { harm, spawnFoe } from '../src/rules/features/combat';
@@ -117,5 +118,34 @@ describe('mining', () => {
     const m = meadow(), bare = m.join('Ada'), away = m.join('Bo', X + 6, Z, 'pick_stone'), odd = m.join('Cy', X, Z + 0.5, 'pick_stone'), rock = rockIn(m);
     for (let i = 0; i < 12; i++) { m.run(1000); m.ask(bare, 'mining', { rock: rock.id, off: 0 }); m.ask(away, 'mining', { rock: rock.id, off: 0 }); for (const off of [NaN, 'x', null, {}]) m.ask(odd, 'mining', { rock: rock.id, off }); m.ask(odd, 'mining', { rock: 'x', off: 0 }); }
     expect(m.news('mining').some(n => 'blow' in n)).toBe(false);
+  });
+});
+
+describe('cutting wood', () => {
+  const treeIn = (m: ReturnType<typeof meadow>, wood = 'birch') => m.adventure.add('wood_tree', X + 1.2, Z, { wood });
+  const has = (m: ReturnType<typeof meadow>, who: Player, item: 'birch_wood' | 'oak_wood') => m.adventure.bag(who)[item] ?? 0;
+
+  it('gives a tree once, to those who helped, however many messages come', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'axe_stone'), bo = m.join('Bo', X + 1.2, Z + 1.2, 'axe_stone'), idle = m.join('Cy', X + 1, Z - 1.2, 'axe_stone'), tree = treeIn(m), blow = { tree: tree.id, off: 0, long: 500 };
+    // All at once, as nobody can swing.
+    for (let i = 0; i < 50; i++) m.ask(ada, 'chopping', { ...blow, long: 1000 });
+    expect(tree.state.gone).toBeFalsy();
+    for (let i = 0; i < 20 && !tree.state.gone; i++) { m.run(900); m.ask(ada, 'chopping', blow); m.ask(bo, 'chopping', blow); }
+    expect(tree.state.gone).toBe(true);
+    const had = [has(m, ada, 'birch_wood'), has(m, bo, 'birch_wood')];
+    expect(had[0]).toBeGreaterThan(0); expect(had[1]).toBeGreaterThan(0); expect(has(m, idle, 'birch_wood')).toBe(0);
+    m.run(900); m.ask(ada, 'chopping', blow); m.ask(bo, 'chopping', blow);
+    expect([has(m, ada, 'birch_wood'), has(m, bo, 'birch_wood')]).toEqual(had);
+  });
+  it('needs a good enough axe, a tree in reach and a possible blow', () => {
+    const m = meadow(), bare = m.join('Ada'), away = m.join('Bo', X + 6, Z, 'axe_silver'), weak = m.join('Cy', X, Z + 0.5, 'axe_stone'), odd = m.join('Di', X, Z - 0.5, 'axe_silver'), tree = treeIn(m, 'oak'), blow = { tree: tree.id, off: 0, long: 500 };
+    for (let i = 0; i < 6; i++) { m.run(1500); for (const who of [bare, away, weak]) m.ask(who, 'chopping', blow); for (const wrong of [{ off: NaN }, { off: 'x' }, { long: 1e9 }, { long: 0 }, { long: null }, { tree: 'x' }]) m.ask(odd, 'chopping', { ...blow, ...wrong }); }
+    expect(m.news('chopping').some(n => 'blow' in n)).toBe(false);
+  });
+  it('finds more than twice as much with an axe that needs half the blows', () => {
+    for (const [weak, strong] of [['axe_stone', 'axe_amber'], ['axe_stone', 'axe_silver'], ['axe_amber', 'axe_silver']] as const) for (const rarity of RARITIES) {
+      const [a, b] = [weak, strong].map(axe => { const work = workOf('perfect', 600, 0, 'oak', axe as AxeId); return { work, odds: oddsOf(work, 'perfect', 'oak', axe as AxeId, false)[rarity] }; }) as [{ work: number; odds: number }, { work: number; odds: number }];
+      expect(b.odds / a.odds).toBeGreaterThan(b.work / a.work);
+    }
   });
 });
