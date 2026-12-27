@@ -1,9 +1,8 @@
-// What every combat effect is made from: what things are made of, what an element does to such things, and how a blow lands. Only descriptions and numbers, each said once.
+// What every combat effect is made from: what things are made of, what an element does to such things, and what each weapon is. Only descriptions and numbers, each said once.
 // mix.ts puts them together by rules, so no pair of them is designed by hand. A new material, element, weapon or enemy needs one line here, and docs/guide/makings.md says how.
 import type { Element } from '../pack/look';
 import type { WeaponName } from '../../rules/features/combat';
 import type { ImpKind } from '../../rules/features/kinds';
-import type { ItemId } from '../../rules/items';
 
 export type Range = readonly [least: number, most: number];
 /** A small thing that flies off. many: for a plain cut. fast: how fast it sets off, where 1 is as fast as the blow sends it. up: how fast it rises at first. falls: how fast it is pulled down, and below 0 it floats up. drag: how soon it slows.
@@ -88,20 +87,11 @@ export const POWERS: Readonly<Record<Element, Power>> = {
 };
 
 export type Way = 'cut' | 'stab' | 'blunt' | 'arrow' | 'magic';
-/** How a blow sends pieces off. spread: how wide, in radians to each side. fast: how fast, in tiles a second. much: how many. aside: how far it takes them along with the blade, for one that goes from side to side. splits: how much of the weapon itself flies too. */
-export const WAYS: Readonly<Record<Way, { name: string; spread: number; fast: number; much: number; aside: number; splits: number }>> = {
-  cut: { name: 'Cut', spread: 0.55, fast: 5.4, much: 1, aside: 0.8, splits: 1 }, stab: { name: 'Stab', spread: 0.5, fast: 5, much: 0.8, aside: 0, splits: 0.7 }, blunt: { name: 'Blunt', spread: Math.PI, fast: 3.4, much: 1.35, aside: 0.8, splits: 0.6 },
-  arrow: { name: 'Arrow', spread: 0.35, fast: 5, much: 0.8, aside: 0, splits: 0.5 }, magic: { name: 'Magic', spread: 0.9, fast: 3.6, much: 0.8, aside: 0, splits: 1.1 },
+/** What somebody strikes with. own: the element that lives in it even without a pendant. How heavy each of its blows is stands with its swing (`oomph` in view/features/combat.ts). */
+export interface Making { way: Way; material: Material; own?: Element }
+/** Every weapon needs its line, or nothing builds. */
+export const MAKINGS: Readonly<Record<WeaponName, Making>> = {
+  fists: { way: 'blunt', material: 'skin' },
+  thorn_sword: { way: 'cut', material: 'thistle' }, greatsword: { way: 'cut', material: 'thistle' }, harvest_sickle: { way: 'cut', material: 'thistle' }, acorn_maul: { way: 'blunt', material: 'thistle' }, willow_bow: { way: 'arrow', material: 'thistle' }, bloom_staff: { way: 'magic', material: 'thistle', own: 'life' },
+  moonsliver: { way: 'cut', material: 'silver' }, frostfang: { way: 'cut', material: 'silver' }, edelweiss_spear: { way: 'stab', material: 'silver' }, bellringer: { way: 'blunt', material: 'silver' }, ramhorn_bow: { way: 'arrow', material: 'silver' }, cloud_staff: { way: 'magic', material: 'silver', own: 'life' }, storm_staff: { way: 'blunt', material: 'silver', own: 'lightning' },
 };
-/** What somebody strikes with. weight: 0 is a feather and 1 the heaviest hammer. own: the element that it has even without a pendant. */
-export interface Making { way: Way; material: Material; weight: number; own?: Element }
-export const MAKINGS = {
-  fists: { way: 'blunt', material: 'skin', weight: 0.1 },
-  thorn_sword: { way: 'cut', material: 'thistle', weight: 0.35 }, moonsliver: { way: 'cut', material: 'silver', weight: 0.35 }, harvest_sickle: { way: 'cut', material: 'thistle', weight: 0.3 },
-  greatsword: { way: 'cut', material: 'thistle', weight: 0.75 }, frostfang: { way: 'cut', material: 'silver', weight: 0.75 }, edelweiss_spear: { way: 'stab', material: 'silver', weight: 0.45 },
-  acorn_maul: { way: 'blunt', material: 'thistle', weight: 0.9 }, bellringer: { way: 'blunt', material: 'silver', weight: 1 }, storm_staff: { way: 'blunt', material: 'silver', weight: 0.5, own: 'lightning' },
-  willow_bow: { way: 'arrow', material: 'thistle', weight: 0.2 }, ramhorn_bow: { way: 'arrow', material: 'silver', weight: 0.25 },
-  bloom_staff: { way: 'magic', material: 'thistle', weight: 0.1, own: 'life' }, cloud_staff: { way: 'magic', material: 'silver', weight: 0.15, own: 'life' },
-  silver_knives: { way: 'arrow', material: 'silver', weight: 0.15 }, acorn_shield: { way: 'blunt', material: 'wood', weight: 0.6 },
-} as const satisfies { readonly [_ in WeaponName]: Making } & { readonly [_ in ItemId]?: Making };
-export type Striker = keyof typeof MAKINGS;

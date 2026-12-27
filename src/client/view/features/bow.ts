@@ -2,7 +2,9 @@
 import { kinOf, moveIn, WEAPONS } from '../../../rules/features/combat';
 import * as THREE from 'three';
 import { BOW, type BowNews } from '../../../rules/features/bow';
-import type { Element } from '../../../rules/features/build';
+import { TEST } from '../../address';
+import { fourOf, swapped } from '../../makings/mix';
+import type { Element } from '../../pack/look';
 import { clamp } from '../../../rules/numbers';
 import { bowOf, type SeenArrow } from '../../bow';
 import { elementsOf } from '../../elements';
@@ -18,10 +20,12 @@ import { bossCore, coresOf, Stuck } from './cores';
 import type { FeatureView, Scene } from './scene';
 
 type Look = Element | 'none' | 'dawn';
-const LOOKS: readonly Look[] = ['none', 'dawn', 'fire', 'lightning', 'life'];
+/** Those that no pendant gives yet can only be tried (client/makings/). */
+const LATER = ['frost', 'wind', 'shadow', 'radiance'] as const, LOOKS: readonly Look[] = ['none', 'dawn', 'fire', 'lightning', 'life', ...(TEST === null ? [] : LATER)];
+const byRule = <T,>(make: (four: ReturnType<typeof fourOf>) => T) => Object.fromEntries(LATER.map(e => [e, make(fourOf(e))])) as Record<(typeof LATER)[number], T>;
 /** What flies behind an arrow, from the edge in. */
-const TRAILS: Record<Look, readonly string[]> = { none: ['#3a7f86', '#9be0d2', '#f7fff4'], dawn: ['#a05a9c', '#ff9fae', '#fff3dc'], fire: ['#8f2b1c', '#ff8a3c', '#ffe28a'], lightning: ['#27407f', '#86c4f8', '#f4fbff'], life: ['#22624c', '#83ea3e', '#f3ffc9'] };
-const GLOWS: Record<Look, number> = { none: 0xf7fff4, dawn: 0xffd9c8, fire: 0xff9a4a, lightning: 0xb4dcff, life: 0xb6f27a };
+const TRAILS: Record<Look, readonly string[]> = { none: ['#3a7f86', '#9be0d2', '#f7fff4'], dawn: ['#a05a9c', '#ff9fae', '#fff3dc'], fire: ['#8f2b1c', '#ff8a3c', '#ffe28a'], lightning: ['#27407f', '#86c4f8', '#f4fbff'], life: ['#22624c', '#83ea3e', '#f3ffc9'], ...byRule(([deep, middle, , core]) => [deep, middle, core].map(c => `#${c.toString(16).padStart(6, '0')}`)) };
+const GLOWS: Record<Look, number> = { none: 0xf7fff4, dawn: 0xffd9c8, fire: 0xff9a4a, lightning: 0xb4dcff, life: 0xb6f27a, ...byRule(([, middle]) => middle) };
 /** From the camera into the world. */
 const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ'))), UP = new THREE.Vector3(0, 1, 0);
 /** How long an arrow is, how high it leaves, how much it rises for each tile, and how deep it goes into the ground. */
@@ -59,7 +63,7 @@ function live(game: Game): Scene {
     line.busy = true; return line;
   };
   const mark = (look: Look, at: number, ms: number, show: Mark['show']) => { const line = lineOf(look); if (line) marks.push({ at, ms, show, line }); };
-  const lookOf = (a: SeenArrow): Look => a.element ?? (a.ray ? 'dawn' : 'none');
+  const lookOf = (a: SeenArrow): Look => (a.by === game.you ? swapped.element : null) ?? a.element ?? (a.ray ? 'dawn' : 'none');
   const paceOf = (by: number) => (fight.weaponOf(by) === 'ramhorn_bow' ? ARROWS.ramhorn_bow : ARROWS.willow_bow);
   const flown = (a: SeenArrow, now: number) => Math.max(0, Math.min(a.meets?.far ?? a.far, (now - a.at) / 1000 * BOW.speed));
   /** The tip of an arrow this far along. It flies in one curve, as thrown things do. A tree or a wall may stop it before the curve is over, and then it stays up there. */

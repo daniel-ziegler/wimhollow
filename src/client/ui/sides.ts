@@ -21,7 +21,7 @@ const CRAFT = TRY.includes('show=craft');
 export const sidesOn = () => CRAFT || TRY.includes('show=feel');
 /** Where everything stands at first. What isn't named here comes last on its side. */
 const HOME: Layout = CRAFT ? { left: ['comments', 'place', 'sliders'], right: ['recipes', 'cooking', 'tools', 'materials', 'equipment'], closed: ['sliders', 'equipment'] }
-  : { left: ['comments', 'sliders'], right: ['fight', 'reacts', 'wind', 'gear', 'patches'], closed: [] };
+  : { left: ['comments', 'sliders'], right: ['mix', 'fight', 'reacts', 'wind', 'gear', 'patches'], closed: [] };
 /** Each page remembers its own. */
 const PAGE = CRAFT ? 'craft' : 'feel', LAYOUT = `${PAGE}-layout`, OPEN: Record<SideName, string> = CRAFT ? { left: 'craft-left', right: 'craft-right' } : { left: 'feel-sliders', right: 'feel-gear' }, BOTH: readonly SideName[] = ['left', 'right'];
 /** So far a heading has to be moved before it counts as dragging, in pixels. */

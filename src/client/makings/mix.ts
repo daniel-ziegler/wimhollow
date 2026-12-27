@@ -1,8 +1,9 @@
 // The rules that put the descriptions in matter.ts together. Whoever draws an effect asks `mixOf` and draws what it says, without knowing which weapon, material, element or enemy it was.
 import { clamp } from '../../rules/numbers';
+import type { WeaponName } from '../../rules/features/combat';
 import type { ImpKind } from '../../rules/features/kinds';
 import { hex, LOOK, type Element } from '../pack/look';
-import { BODIES, MAKINGS, MATERIALS, PIECES, POWERS, WAYS, type Change, type Four, type Making, type Matter, type Piece, type Sort, type Stuff, type Striker, type Trait, type Traits } from './matter';
+import { BODIES, MAKINGS, MATERIALS, PIECES, POWERS, type Change, type Four, type Making, type Material, type Matter, type Piece, type Sort, type Stuff, type Trait, type Traits } from './matter';
 
 /** Pieces as they fly, with the colors that each of them picks from. */
 export interface Flying extends Piece { colors: readonly number[] }
@@ -10,11 +11,11 @@ export interface Flying extends Piece { colors: readonly number[] }
 export interface Breaking extends Sort { embers: number; jumps: number; floats: number; blooms: boolean }
 /** Some matter with an element in it: its colors, and what comes off an enemy (`pieces`) or a weapon (`sorts`). */
 export interface Changed { colors: Four; pieces: Flying[]; sorts: Breaking[]; /** How far it has become the element, from 0 to 1. */ tint: number; /** How much it shines by itself: above 0 is brighter than daylight, below is dark. */ bright: number }
-export interface Mix { making: Making; element: Element | null; /** The weapon's half and the enemy's. */ item: Changed; body: Changed; way: (typeof WAYS)[Making['way']]; /** How much the weight adds to size and amount: 1 for a sword. */ hard: number; /** How long the element goes on in this enemy. 1 is as long as in an imp. */ stays: number }
+export interface Mix { making: Making; element: Element | null; /** The weapon's half and the enemy's. */ item: Changed; body: Changed; /** How long the element goes on in this enemy. 1 is as long as in an imp. */ stays: number }
 
-/** Only for trying: how strongly the parts speak, and what somebody put in place of the real ones. 1 is the game's own. */
-export const PARTS = { element: 1, material: 1, enemy: 1, weight: 1 };
-export const swapped: { making: Partial<Making> | null } = { making: null };
+/** Only for trying (the section "Mix anything" of ?test=feel): how much each part does, where 1 is the game's own, and what somebody put in place of the real material and element. */
+export const PARTS = { element: 1, material: 1, enemy: 1 };
+export const swapped: { material: Material | null; element: Element | null } = { material: null, element: null };
 
 const TRAITS = ['hard', 'shines', 'glows', 'burns', 'leads', 'lives', 'wet'] as const satisfies readonly Trait[];
 export const lerpColor = (a: number, b: number, t: number): number => {
@@ -48,14 +49,14 @@ export function changed(m: Matter | Stuff, e: Element | null): Changed {
 const known = new Map<string, Mix>();
 /** Forget what was worked out, after a number has changed. */
 export const mixAgain = () => known.clear();
-export const makingOf = (striker: string): Making => ({ ...(MAKINGS[striker as Striker] ?? MAKINGS.fists), ...swapped.making });
-/** What happens when this strikes that. element: what a pendant puts in, and otherwise it is the item's own. body: null for something that isn't an enemy, such as the air or the ground. */
-export function mixOf(striker: string, element: Element | null | undefined, enemy: ImpKind | null): Mix {
-  const making = makingOf(striker), e = element ?? making.own ?? null, key = `${making.way} ${making.material} ${making.weight} ${e} ${enemy}`, had = known.get(key);
+export const makingOf = (weapon: WeaponName): Making => (swapped.material ? { ...MAKINGS[weapon], material: swapped.material } : MAKINGS[weapon]);
+/** What happens when this strikes that. element: what a pendant puts in, and otherwise it is the weapon's own. body: null for something that isn't an enemy, such as the air or the ground. */
+export function mixOf(weapon: WeaponName, element: Element | null | undefined, enemy: ImpKind | null): Mix {
+  const making = makingOf(weapon), e = element ?? making.own ?? null, key = `${making.material} ${e} ${enemy} ${weapon}`, had = known.get(key);
   if (had) return had;
   const body: Matter = enemy ? BODIES[enemy] : { ...MATERIALS.stone, gives: [] }, power = e ? POWERS[e] : null;
   const more = (all: Changed, much: number): Changed => ({ ...all, pieces: all.pieces.map(p => ({ ...p, many: p.many * much })), sorts: all.sorts.map(s => ({ ...s, part: s.part * much })) });
   const stays = power ? Math.max(0.25, 1 + TRAITS.reduce((sum, t) => sum + (power.stays[t] ?? 0) * (body[t] - BODIES.imp[t]), 0)) : 0;
-  const mix: Mix = { making, element: e, item: more(changed(MATERIALS[making.material], e), PARTS.material), body: more(changed(body, e), PARTS.enemy), way: WAYS[making.way], hard: 1 + (making.weight - 0.35) * 0.9 * PARTS.weight, stays };
+  const mix: Mix = { making, element: e, item: more(changed(MATERIALS[making.material], e), PARTS.material), body: more(changed(body, e), PARTS.enemy), stays };
   known.set(key, mix); return mix;
 }

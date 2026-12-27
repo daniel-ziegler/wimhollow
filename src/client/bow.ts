@@ -1,6 +1,6 @@
 // What this browser knows about the Thistle Bow: which arrows are where. view/features/bow.ts fills it in.
 import type { Vector3 } from 'three';
-import type { Element } from '../rules/features/build';
+import type { Element } from './pack/look';
 import type { Game } from './game';
 import type { Stuck } from './view/features/cores';
 
