@@ -101,6 +101,8 @@ export class Wind {
   blade(who: number, { key, from, to, ms, x, z, at, tint, hard, strong }: Blade, now: number) {
     if (wind.trail === 'today') return;
     let t = this.latest.get(who);
+    // A swing whose trail begins before itself goes on with that of the last one, if the blade never stopped.
+    if (t && t.key !== key && from < 0 && ms > 0 && ms <= to && t.spots.length && now - t.spots.at(-1)!.at < 60) Object.assign(t, { key, ms: ms - (now - t.spots.at(-1)!.at), over: false, tint, strong, hard });
     if (t?.key !== key) { if (ms <= from || ms > to + 60) return; t = { look: wind.trail, key, spots: [], ms: from, step: 2, share: 0, over: false, tint, strong, hard, seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x, z } }; this.latest.set(who, t); this.trails.push(t); }
     const last = Math.min(ms, to), first = t.ms, back = t.hand;
     if (!t.over && last > first) {
