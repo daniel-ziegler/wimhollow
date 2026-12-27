@@ -22,8 +22,8 @@ import { gardensLaid } from './puzzle-places';
 /** How long after it was taken an item lies there again. Items that aren't listed are gone for good, like something an enemy dropped. */
 export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: 30_000, branch: 60_000, stone: 60_000, glowcap: 60_000, golden_acorn: 5 * 60_000, rose_truffle: 5 * 60_000, reed: 3 * 60_000, amber: 3 * 60_000, moon_moss: 3 * 60_000, edelweiss: 3 * 60_000, ice_shard: 3 * 60_000 };
 
-/** Low items that tall grass would hide. Seeds are taller, and look better standing in it. */
-const LOW: readonly string[] = ['reed', 'amber', 'moon_moss', 'branch', 'stone', 'glowcap', 'golden_acorn', 'rose_truffle'] satisfies ItemId[];
+/** Low items that tall grass would hide. Seeds and reeds are taller, and look better standing in it. */
+const LOW: readonly string[] = ['amber', 'moon_moss', 'branch', 'stone', 'glowcap', 'golden_acorn', 'rose_truffle'] satisfies ItemId[];
 
 /** Where each item lies in a new world. An older world gets the items that it never had. */
 const LYING: { [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
