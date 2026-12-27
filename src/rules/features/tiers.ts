@@ -1,5 +1,5 @@
 // What the weapons of the second tier do on top of their blows. The last stab of the Silver Sword sends three feathers of light ahead, and the last blow of the Silver Hammer rings twice.
-// The Silver Greatsword flies in hurl.ts, the Silver Bow's arrows are in bow.ts, the Silver Staff is in cloud-staff.ts, the Silver Storm Staff in storm-staff.ts, and the Silver Spear's line and tip are in combat.ts. Their blows are in WEAPONS in combat.ts.
+// The Silver Greatsword flies in hurl.ts, the Silver Bow's arrows are in bow.ts, the Silver Wand is in cloud-staff.ts, the Silver Storm Staff in storm-staff.ts, and the Silver Spear's line and tip are in combat.ts. Their blows are in WEAPONS in combat.ts.
 // In the code they have the names that they began with, because those are saved: moonsliver, frostfang, bellringer, ramhorn_bow, cloud_staff and edelweiss_spear. The Silver Storm Staff came later.
 import type { Adventure } from '../adventure';
 import { round } from '../numbers';
