@@ -113,8 +113,8 @@ export class Panel {
     struck.replaceChildren(word, ...(more ? [el('small', '', more)] : [])); struck.className = `struck ${look}`; void struck.offsetWidth; struck.classList.add('shows');
     struck.style.left = `${Math.min(innerWidth - 70, Math.max(70, at.x))}px`; struck.style.top = `${at.y}px`; this.struckAt = performance.now();
   }
-  tell(text: string, more: string, look: string, at: { x: number; y: number }, stays: number) {
-    this.found.replaceChildren(...(more ? [el('small', '', more)] : []), text); this.found.className = `found ${look}`; void this.found.offsetWidth; this.found.classList.add('shows');
+  tell(text: string, more: string, look: string, at: { x: number; y: number }, stays: number, also = '') {
+    this.found.replaceChildren(...(more ? [el('small', '', more)] : []), text, ...(also ? [el('small', 'also', also)] : [])); this.found.className = `found ${look}`; void this.found.offsetWidth; this.found.classList.add('shows');
     const half = this.found.offsetWidth / 2 + 8; this.found.style.left = `${Math.min(innerWidth - half, Math.max(half, at.x))}px`; this.found.style.top = `${Math.max(190, at.y)}px`;
     this.told = performance.now() + stays;
   }

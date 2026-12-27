@@ -35,6 +35,7 @@
 #mining .found.rare, #mining .found.epic { text-align: center; line-height: 1.15; font-size: 22px; padding: 7px 16px 8px; }
 #mining .found.rare { background: #2f6fae; color: #fff; } #mining .found.epic { background: #ffd45f; color: #1d1830; font-size: 28px; font-weight: 800; }
 #mining .found.epic small { font-size: 15px; }
+#mining .found small.also { font-size: 17px; margin-top: 2px; }
 /* The world steps back for something extremely rare. */
 #mining .dim { position: fixed; inset: 0; opacity: 0; transition: opacity .7s; background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), transparent 90px, #1d1830b0 330px); }
 #mining .dim.shows { opacity: 1; }

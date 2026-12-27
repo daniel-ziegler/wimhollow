@@ -418,9 +418,11 @@ export class Mining {
     if (good) this.bits.throw('petal', 9, rock.x, rock.z, 0, Math.PI, 3, [ORES[kind.ore].main, ORES[kind.ore].pale], 0.6, 0.2);
     this.view.forest?.gust(rock.x, rock.z, 3, (dx, dz, away) => { const k = 13 * (1 - away / 3) ** 0.7 / Math.max(away, 0.3); return [dx * k, dz * k]; });
     this.jolt(dir, 0.1); this.slow = this.now; this.sounds.breaks(good, PICKS[this.pick].heavy); if (kind.ore === 'dawnsilver') this.sounds.dawn();
+    // Beside something rare, the usual things lie around in full sight, and go into the bag after it.
+    const times = rock.find && REVEAL[rock.find], later = times ? (times.rises + times.stays + 450) / 1000 : 0;
     const hop = (item: Find, size: number, high = 0) => {
-      const a = Math.random() * Math.PI * 2, far = 0.5 + Math.random() * 0.6;
-      this.drops.push({ item, size, at: new THREE.Vector3(rock.x, 0.4 + high * 0.1, rock.z), speed: new THREE.Vector3(Math.sin(a) * far, 3.1 + Math.random() * 0.9 + high, Math.cos(a) * far), age: 0, waits: 0.72 + this.drops.length * 0.075 + high * 0.12, landed: false, turn: Math.random() * 6 });
+      const a = Math.random() * Math.PI * 2, far = (0.5 + Math.random() * 0.6) * (times ? 1.6 : 1);
+      this.drops.push({ item, size, at: new THREE.Vector3(rock.x, 0.4 + high * 0.1, rock.z), speed: new THREE.Vector3(Math.sin(a) * far, 3.1 + Math.random() * 0.9 + high, Math.cos(a) * far), age: 0, waits: 0.72 + later + this.drops.length * (times ? 0.13 : 0.075) + high * 0.12, landed: false, turn: Math.random() * 6 });
     };
     for (let i = 0; i < 3; i++) hop('stone', 0.8);
     if (kind.ore === 'stone') { if (good) for (let i = 0; i < 2; i++) hop('stone', 0.95, 0.4); }
@@ -439,7 +441,7 @@ export class Mining {
     for (const m of this.rays) (m.material as THREE.MeshBasicMaterial).color.set(light);
     this.bits.throw('petal', epic ? 30 : 12, rock.x, rock.z, 0, Math.PI, epic ? 4.6 : 3.4, [light, CREAM], 0.7, 0.2);
     this.jolt(0, epic ? 0.2 : 0.12);
-    this.panel.tell(name, `${epic ? 'Extremely rare!' : 'Rare!'} And ${this.yields(rock)}`, rarity, this.view.onScreen({ x: rock.x, y: epic ? 2.85 : 2.55, z: rock.z }), times.rises + times.stays);
+    this.panel.tell(name, epic ? 'Extremely rare!' : 'Rare!', rarity, this.view.onScreen({ x: rock.x, y: epic ? 2.85 : 2.55, z: rock.z }), times.rises + times.stays, `+ ${ore === 'stone' ? '' : `${rock.clean ? 2 : 1} ${ORES[ore].name} + `}${ore === 'stone' && rock.clean ? 5 : 3} stones`);
     if (epic) this.sounds.epic(); else this.sounds.star();
   }
   /** What is still up there goes into the bag. */
