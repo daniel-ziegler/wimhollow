@@ -505,6 +505,30 @@ export class Effects {
       if (!there && head === 1) { there = true; lands(); }
     }, () => { for (const o of bolts) { this.group.remove(o.mesh); o.dispose(); } });
   }
+  /** One bolt through several bodies, as thick at the last as at the first. It runs from one to the next, all of it stays until it has reached the last, and it goes at once.
+   * body: false for a spot in the air, where it runs out to a point. thick: 1 is as thick as LOOK.lightning says. gap: how long it takes to each next one. forks: how many small ones branch off between two. */
+  chain(e: Element, from: () => End, to: readonly { at: () => End; front: number; body: boolean; lands: () => void }[], { thick, jagged, corners, gap, lasts, forks }: { thick: number; jagged: number; corners: number; gap: number; lasts: number; forks: number }) {
+    const l = LOOK[e], { eye } = this, wide = 0.068 * l.thick * thick, made: Bolt[] = [];
+    const bolt = (size: number, front: number) => { const o = aside(() => new Bolt([l.deep, l.bright, l.core], Array.from({ length: 146 }, Math.random), wide * size, jagged * (0.5 + 0.5 * size), corners * (size < 1 ? 1.6 : 1), false, ARC.bright, true)); o.even = true; this.toFront(o.mesh, front); o.mesh.visible = false; this.group.add(o.mesh); made.push(o); return o; };
+    const parts = to.map((end, i) => ({ end, from: i ? to[i - 1]!.at : from, there: false, bolt: bolt(1, Math.max(end.front, i ? to[i - 1]!.front : 0)), forks: Array.from({ length: Math.round(forks) }, () => ({ bolt: bolt(0.5, end.front), on: 0, side: 0, far: 0 })) }));
+    const life = gap * to.length + lasts; let beat = -1;
+    this.add(life, (_, age) => {
+      const now = Math.floor(age / ARC.beat), fat = clamp((life - age) / 90) ** 0.7, fresh = now !== beat; beat = now;
+      parts.forEach((part, i) => {
+        const head = clamp((age - i * gap) / gap + 0.15); if (age < i * gap) return;
+        const a = part.from(), b = part.end.at(), far = Math.hypot(b.x - a.x, b.z - a.z), way = Math.atan2(b.x - a.x, b.z - a.z);
+        if (fresh) part.bolt.roll();
+        part.bolt.show(a, b, 0, 0, head, eye, Math.max(0.02, fat), [false, !part.end.body || head < 1]);
+        for (const f of part.forks) {
+          if (fresh) { f.bolt.roll(); f.on = 0.15 + 0.7 * Math.random(); f.side = (Math.random() < 0.5 ? -1 : 1) * (0.45 + 0.5 * Math.random()); f.far = Math.min(1.1, 0.35 + far * 0.3) * (0.6 + 0.6 * Math.random()); }
+          const p = part.bolt.on(f.on);
+          if (p) f.bolt.show(p, { x: p.x + Math.sin(way + f.side) * f.far, y: Math.max(0.08, p.y - 0.25 * f.far), z: p.z + Math.cos(way + f.side) * f.far }, 0, 0, 1, eye, Math.max(0.02, fat), [false, true]);
+        }
+        for (const f of [0.2, 0.5, 0.8]) if (f < head) this.field.glow({ x: a.x + (b.x - a.x) * f, y: 0.05, z: a.z + (b.z - a.z) * f }, 0.5 * fat);
+        if (!part.there && head === 1) { part.there = true; this.land?.pass(e, a, b, 0.45, 0.5); part.end.lands(); }
+      });
+    }, () => { for (const o of made) { this.group.remove(o.mesh); o.dispose(); } });
+  }
   /** What a body does with lightning that hits it: spikes of light shoot out of its middle to all sides, as you see it. */
   zap(e: Element, at: () => End, size = 1, front = 0) {
     const turn = Math.random() * 6.283, { right, up } = this, n = Math.max(0, Math.round(ZAP.spikes));

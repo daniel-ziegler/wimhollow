@@ -16,10 +16,10 @@ import { tellTier } from './tier-news';
 /** Distances in tiles, times in milliseconds.
  * leaps: by move of the combo, how many small bolts leap from it, how far, and what each does.
  * quick: the damage of a press that isn't held. held: from so long on it counts as held. Its damage grows from the first number to the second in `full`, and it jumps on to one more enemy with every part of that, up to `jumps`.
- * hop: how far it jumps, and part: what everyone after the first gets. aim: the mouse picks whoever is this near to where it points. line: or it hits whoever is this close to its way, more the longer it was charged, and without a mouse `wide` more for each tile ahead. */
+ * hop: how far it jumps, and part: what everyone after the first gets. aim: the mouse picks whoever is this near to where it points. line: or it hits whoever is this close to its way, more the longer it was charged, and without a mouse `wide` more for each tile ahead. body: how wide enemies are, because it never goes through one on its way to another. */
 export const STORM = {
   leaps: { 3: { most: 2, far: 4, damage: 6 }, 4: { most: 5, far: 4.8, damage: 8 } } as { readonly [move: number]: { most: number; far: number; damage: number } },
-  wait: 1500, quick: 12, held: 300, full: 3000, damage: [20, 85], jumps: 6, reach: 9.5, hop: 3.6, part: 0.7, aim: 1.2, line: [0.6, 1.1], wide: 0.45, stagger: [8, 45],
+  wait: 1500, quick: 12, held: 300, full: 3000, damage: [20, 85], jumps: 6, reach: 9.5, hop: 3.6, part: 0.7, aim: 1.2, line: [0.6, 1.1], wide: 0.45, body: 0.4, stagger: [8, 45],
 } as const;
 /** How far it is charged after so many milliseconds, from 0 to 1. */
 export const chargeOf = (ms: number) => (ms < STORM.held ? 0 : clamp((ms - STORM.held) / (STORM.full - STORM.held)));
@@ -40,6 +40,11 @@ function covered({ land }: Adventure, from: { x: number; z: number }, to: { x: n
   for (let on = 0.4; on < all - 0.4; on += 0.15) if (land.stopsShot(from.x + (to.x - from.x) * on / all, from.z + (to.z - from.z) * on / all, 0.06)) return true;
   return false;
 }
+/** Whether someone stands on the straight way between two spots. */
+function inWay(who: Enemy, from: { x: number; z: number }, to: { x: number; z: number }) {
+  const { on, off } = alongLine(who.x - from.x, who.z - from.z, Math.atan2(to.x - from.x, to.z - from.z));
+  return on > 0 && on < gap(from, to) && off < ('radius' in who ? who.radius : STORM.body);
+}
 const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
 
 const blast: Ability = {
@@ -53,8 +58,15 @@ const blast: Ability = {
       const line = STORM.line[0] + (STORM.line[1] - STORM.line[0]) * charge;
       // Whoever the mouse is on, or else the nearest on the way there, and beyond.
       const inLine = () => enemiesNear(adventure, player, reach).find(who => { const { on, off } = alongLine(who.x - player.x, who.z - player.z, dir); return on > 0 && off < (at ? line : Math.max(line, on * STORM.wide)) && sees(who); });
-      const first = at && gap(player, at) <= reach && enemiesNear(adventure, at, STORM.aim).find(sees) || inLine() || null, met: Enemy[] = first ? [first] : [], jumps = jumpsOf(charge);
-      while (met.length && met.length <= jumps) { const next = enemiesNear(adventure, met.at(-1)!, STORM.hop).find(o => !met.includes(o)); if (!next) break; met.push(next); }
+      const meant = at && gap(player, at) <= reach && enemiesNear(adventure, at, STORM.aim).find(sees) || inLine() || null;
+      // Whoever stands in front of that one is hit first.
+      const first = meant && (enemiesNear(adventure, player, reach).find(who => who !== meant && inWay(who, player, meant) && sees(who)) ?? meant), met: Enemy[] = first ? [first] : [], jumps = jumpsOf(charge);
+      while (met.length && met.length <= jumps) {
+        // To the nearest, and rather not back through one that it hit already.
+        const last = met.at(-1)!, all = enemiesNear(adventure, last, STORM.hop).filter(o => !met.includes(o)), next = all.find(o => !met.some(m => m !== last && inWay(m, last, o))) ?? all[0];
+        if (!next) break;
+        met.push(next);
+      }
       // Into thin air it goes as far as it can.
       let far = 0.4;
       if (!first) while (far < reach && !adventure.land.stopsShot(player.x + Math.sin(dir) * (far + 0.1), player.z + Math.cos(dir) * (far + 0.1), 0.06)) far += 0.1;
