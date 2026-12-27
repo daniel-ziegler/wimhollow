@@ -6,7 +6,7 @@ import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import type { FeatureView, Scene } from './scene';
-import { clamp } from '../../../rules/numbers';
+import { clamp, whole } from '../../../rules/numbers';
 
 /** In milliseconds: how long a number stays, and how long a new heal still adds to the last one. */
 const COUNTS = 1100, ADDS = 250;
@@ -61,9 +61,9 @@ function live(game: Game): Scene {
   /** Small heals that come together make one number. */
   const count = (who: number, much: number, now: number) => {
     const at = game.people.get(who)?.shown, had = counts.find(c => c.who === who && now - c.at < ADDS);
-    if (had) { had.much += much; had.sprite.material = written(`+${Math.max(1, Math.round(had.much))}`); return; }
+    if (had) { had.much += much; had.sprite.material = written(`+${Math.max(1, whole(had.much))}`); return; }
     if (!at) return;
-    const sprite = new THREE.Sprite(written(`+${Math.max(1, Math.round(much))}`)); sprite.renderOrder = 7; group.add(sprite);
+    const sprite = new THREE.Sprite(written(`+${Math.max(1, whole(much))}`)); sprite.renderOrder = 7; group.add(sprite);
     counts.push({ who, much, at: now, x: at.x, z: at.z, sprite });
   };
   return {

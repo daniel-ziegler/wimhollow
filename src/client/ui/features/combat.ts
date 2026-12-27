@@ -4,8 +4,11 @@ import { fightOf } from '../../fight';
 import { healthShown, isReviving, revivedFor } from '../../revive';
 import { REVIVE } from '../../../rules/features/revive';
 import './combat.css';
+import { TRY } from '../../address';
 import { ahead } from '../../view/ahead';
 import { FightSounds } from './combat-sounds';
+import { DamageNumbers } from './damage';
+import { damagePage } from './damage-try';
 import { Hearts } from './hearts';
 import { LowHealth } from './low-health';
 import { pullSliders } from './pull-sliders';
@@ -19,7 +22,7 @@ const HOLD = 250;
 export const combat: StartScreen = app => {
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
-  const hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement, sound = document.createElement('button');
+  const damage = new DamageNumbers(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement, sound = document.createElement('button');
   punch.type = sound.type = 'button'; punch.textContent = 'Punch';
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
   punch.hidden = !app.game.gear && !matchMedia('(pointer: coarse)').matches;
@@ -65,6 +68,7 @@ export const combat: StartScreen = app => {
 
   let last = 0;
   return {
+    welcome() { damage.clear(); trying?.welcome(); },
     still: () => fight.isDown,
     pace: () => fight.pace,
     key(code) {
@@ -100,6 +104,8 @@ export const combat: StartScreen = app => {
         if (h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }], 600);
       }
       if (chimes && revivedFor(fight, app.game.you, now) > REVIVE.rise) { chimes = false; sounds.play({ t: 'woke', who: app.game.you }, app.game); }
+      damage.frame(now);
+      trying?.frame();
       const health = healthShown(fight, app.game.you, now);
       hearts.frame(health, fight.most, now, Math.min(100, now - last));
       low.frame(fight.isDown || isReviving(fight, app.game.you, now) ? 0 : fight.health, fight.most, now);
