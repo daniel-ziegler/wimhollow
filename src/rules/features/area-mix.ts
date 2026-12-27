@@ -24,6 +24,7 @@ export const AMOUNTS = {
   gem_seed: { meadow: 14, flowers: 4, birches: 2, 'region-down2': 1 },
   amber: { meadow: 6, giants: 20, 'region-honey': 6 },
   golden_acorn: { meadow: 2, giants: 9, 'region-camp2': 1 },
+  // Beside these, every pond has at least two, wherever it is: `reedsAtPonds` in gathering-wide.ts.
   reed: { meadow: 14, brook: 22 },
   glowcap: { hollow: 24, caps: 4, glow: 14, shelves: 4, puffs: 4, 'region-caps': 3, 'region-bells': 5 },
   // Beside those of the first part of the Hollow, which `truffleSpots` in crow.ts picks.
@@ -34,7 +35,7 @@ export const AMOUNTS = {
   wild_moonmorel: { hollow: 2, glow: 2, puffs: 8 },
 } as const satisfies { readonly [thing: string]: Amounts };
 /** Saved with a world, as the note `gathering:spread`: which round of the amounts it has. */
-export const SPREAD = 3;
+export const SPREAD = 4;
 
 /** Takes as many of the spots in each place as belong there, as far from each other as that many can be. */
 export function share(land: Land, spots: readonly Spot[], amounts: Amounts, salt: number, clear: (spot: Spot) => boolean, widest = 32): Spot[] {
