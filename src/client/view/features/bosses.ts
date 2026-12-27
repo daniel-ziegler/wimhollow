@@ -20,7 +20,10 @@ import { bar, over, type BossFigure } from './boss-figure';
 import { BossLightning, TOWARD } from './boss-lightning';
 import { flat, Marks } from './boss-marks';
 import { coresOf } from './cores';
-import { acrossOf, drivenBy } from './hit-marks';
+import { elementsOf } from '../../elements';
+import { hitLook, hitsOf } from './hit-looks';
+import { drivenBy } from './hit-marks';
+import { acrossOf } from '../../makings/ways';
 import type { FeatureView, Scene } from './scene';
 import { button, needle, SeamantisFigure } from './seamantis-figure';
 import { scrap, SilkFigure } from './seamantis-silk';
@@ -169,7 +172,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     figure?.hurt(heavy ? 1.6 : 1, calm.matches ? 0.2 : mine ? 1 : 0.25); const driven = m.far ? way + Math.PI : drivenBy(way + Math.PI, acrossOf(fight.weaponOf(m.by), fight.swings.get(m.by)?.move ?? 0)); shove = { x: Math.sin(driven), z: Math.cos(driven), size: heavy ? 0.45 : 0.28 };
     if (figure instanceof BellwetherFigure) figure.strike(heavy ? 0.5 : 0.25);
     burst(kind === 'seamantis' ? 'petal' : 'dust', x, high, z, heavy ? 10 : 5, 3, 1.1); burst('ember', x, high, z, heavy ? 8 : 4, 3.4, 1);
-    if (!m.far) sparks.throw(x, high, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT);
+    if (hitLook.now === 'star') { if (!m.far) sparks.throw(x, high, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT); }
+    else hitsOf(game).onBoss(fight, m, { x, y: high, z }, way + Math.PI, heavy, elementsOf(game).edges.get(m.by), who);
   };
 
   /** Where its horns are, about. */

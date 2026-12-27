@@ -6,8 +6,10 @@ import { BODIES, MAKINGS, MATERIALS, PIECES, POWERS, WAYS, type Change, type Fou
 
 /** Pieces as they fly, with the colors that each of them picks from. */
 export interface Flying extends Piece { colors: readonly number[] }
+/** What a weapon breaks into, with what the element makes of it, see Change. */
+export interface Breaking extends Sort { embers: number; jumps: number; floats: number; blooms: boolean }
 /** Some matter with an element in it: its colors, and what comes off an enemy (`pieces`) or a weapon (`sorts`). */
-export interface Changed { colors: Four; pieces: Flying[]; sorts: Sort[]; /** How far it has become the element, from 0 to 1. */ tint: number; /** How much it shines by itself: above 0 is brighter than daylight, below is dark. */ bright: number }
+export interface Changed { colors: Four; pieces: Flying[]; sorts: Breaking[]; /** How far it has become the element, from 0 to 1. */ tint: number; /** How much it shines by itself: above 0 is brighter than daylight, below is dark. */ bright: number }
 export interface Mix { making: Making; element: Element | null; /** The weapon's half and the enemy's. */ item: Changed; body: Changed; way: (typeof WAYS)[Making['way']]; /** How much the weight adds to size and amount: 1 for a sword. */ hard: number; /** How long the element goes on in this enemy. 1 is as long as in an imp. */ stays: number }
 
 /** Only for trying: how strongly the parts speak, and what somebody put in place of the real ones. 1 is the game's own. */
@@ -22,7 +24,7 @@ export const fourOf = (e: Element): Four => { const l = LOOK[e]; return [hex(l.d
 
 /** Everything that an element does to matter like this, as one change. What multiplies is raised to how much of the trait there is, so that half as much of it does half as much. */
 function changeOf(like: Traits, e: Element | null): Required<Change> {
-  const all: Required<Change> = { tint: 0, bright: 0, xMany: 1, xSize: 1, xLong: 1, xFast: 1, xLife: 1, falls: 0, drag: 0, sways: 0, up: 0 };
+  const all: Required<Change> = { tint: 0, bright: 0, xMany: 1, xSize: 1, xLong: 1, xFast: 1, xLife: 1, xFalls: 1, falls: 0, drag: 0, sways: 0, up: 0, embers: 0, jumps: 0, floats: 0, blooms: 0 };
   if (!e) return all;
   const add = (c: Change, much: number) => { for (const key of Object.keys(c) as (keyof Change)[]) if (key[0] === 'x') all[key] *= c[key]! ** much; else all[key] += c[key]! * much; };
   const { always, on } = POWERS[e]; add(always, PARTS.element); for (const t of TRAITS) if (on[t]) add(on[t], like[t] * PARTS.element);
@@ -36,10 +38,10 @@ export function changed(m: Matter | Stuff, e: Element | null): Changed {
   const c = changeOf(m, e), own = e ? fourOf(e) : m.colors, tinted = (color: number, i: number) => lerpColor(color, own[Math.min(3, i)]!, c.tint);
   // The hottest part goes first, and the shade keeps more of what it was made of.
   const colors = m.colors.map((color, i) => tinted(color, i)) as unknown as Four;
-  const sorts = 'sorts' in m ? m.sorts.map(s => ({ ...s, part: s.part * c.xMany, long: s.long * c.xSize * c.xLong, wide: s.wide * c.xSize, fast: s.fast * c.xFast, falls: s.falls + c.falls, drag: Math.max(0.2, s.drag + c.drag), life: s.life * c.xLife })) : [];
+  const sorts = 'sorts' in m ? m.sorts.map(s => ({ ...s, part: s.part * c.xMany, long: s.long * c.xSize * c.xLong, wide: s.wide * c.xSize, fast: s.fast * c.xFast, falls: s.falls * c.xFalls + c.falls, drag: Math.max(0.2, s.drag + c.drag), life: s.life * c.xLife, embers: clamp(c.embers), jumps: clamp(c.jumps), floats: clamp(c.floats), blooms: c.blooms > 0.5 })) : [];
   return { colors, sorts, tint: c.tint, bright: c.bright, pieces: m.gives.map(([sort, many, kept = m.colors]) => {
     const p: Piece = PIECES[sort];
-    return { ...p, many: many * c.xMany, fast: p.fast * c.xFast, up: times(p.up, 1, c.up), falls: p.falls + c.falls, drag: Math.max(0.2, p.drag + c.drag), sways: Math.max(0, p.sways + c.sways), life: times(p.life, c.xLife), size: times(p.size, c.xSize), shape: [p.shape[0], p.shape[1], p.shape[2] * c.xLong] as const, colors: e ? [...kept.map((color, i) => tinted(color, Math.min(3, i))), ...(c.bright > 0.3 ? [own[3]] : [])] : kept };
+    return { ...p, many: many * c.xMany, fast: p.fast * c.xFast, up: times(p.up, 1, c.up), falls: p.falls * c.xFalls + c.falls, drag: Math.max(0.2, p.drag + c.drag), sways: Math.max(0, p.sways + c.sways), life: times(p.life, c.xLife), size: times(p.size, c.xSize), shape: [p.shape[0], p.shape[1], p.shape[2] * c.xLong] as const, colors: e ? [...kept.map((color, i) => tinted(color, Math.min(3, i))), ...(c.bright > 0.3 ? [own[3]] : [])] : kept };
   }) };
 }
 

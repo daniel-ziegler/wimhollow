@@ -8,7 +8,10 @@ import { Batch, ON_GROUND } from '../ink';
 import { COLORS } from '../palette';
 import { BlowSparks, HOT, PALE } from './blow-sparks';
 import { FlatBall, shed, slivers as pieces, Sparks } from './fireball-looks';
-import { acrossOf, drivenBy } from './hit-marks';
+import { elementsOf } from '../../elements';
+import { hitLook, hitsOf } from './hit-looks';
+import { drivenBy } from './hit-marks';
+import { acrossOf } from '../../makings/ways';
 import { coresOf } from './cores';
 import type { FeatureView, Scene } from './scene';
 import { PLOPS, shard } from './toad-fall';
@@ -106,7 +109,8 @@ function live(game: Game): Scene {
     burst('ember', x, 1.1, z, heavy ? 12 : 6, 3.6, 1.1); burst('dust', x, 0.8, z, heavy ? 10 : 5, 3, 1.1);
     const mine = m.by === game.you;
     // A fireball brings its own sparks.
-    if (!m.far) slivers.throw(x, 1.1, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT);
+    if (hitLook.now === 'star') { if (!m.far) slivers.throw(x, 1.1, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT); }
+    else hitsOf(game).onBoss(fight, m, { x, y: 1.1, z }, way + Math.PI, heavy, elementsOf(game).edges.get(m.by), who);
   };
   /** What it mumbles in its shell, written in the air above it. */
   const words = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false }));

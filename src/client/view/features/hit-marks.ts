@@ -1,25 +1,14 @@
 // What a hit on an enemy looks like. It answers to both sides: the weapon says which way things fly and which mark it leaves, and what the enemy is made of says what flies.
 import * as THREE from 'three';
-import { kinOf, type WeaponName } from '../../../rules/features/combat';
+import { kinOf } from '../../../rules/features/combat';
 import { mixOf } from '../../makings/mix';
+import { acrossOf } from '../../makings/ways';
 import type { Element } from '../../pack/look';
 import type { Happening } from '../../fight';
 import { COLORS } from '../palette';
 import type { Bits } from './bits';
 
 const DUST = [0xe6d9ba];
-
-/** The second tier, whose combos go their own ways. The last of the two-handed one is thrown. */
-const ACROSS: { readonly [W in WeaponName]?: readonly (1 | -1 | 0 | null)[] } = { moonsliver: [0, -1, 1, -1, 0], frostfang: [-1, 1, -1, null, 1], bellringer: [1, -1, null], edelweiss_spear: [0, 0, 0, 0, 0, 0, 0], storm_staff: [1, 1, 1, 1, 1, 0], cloud_staff: [1, -1] };
-/** Which way a blow goes across whoever it hits: 1 and -1 for a cut from side to side, 0 for one that goes straight in, and null for one that comes down from above. */
-export function acrossOf(weapon: WeaponName, move: number): 1 | -1 | 0 | null {
-  const own = ACROSS[weapon]; if (own) return own[move] ?? 0;
-  if (kinOf(weapon) === 'acorn_maul') return null;
-  if (kinOf(weapon) === 'thorn_sword') return move === 2 ? null : move ? -1 : 1;
-  if (kinOf(weapon) === 'greatsword') return move >= 3 ? null : move === 1 ? -1 : 1;
-  if (weapon === 'harvest_sickle') return move === 1 || move > 2 ? -1 : 1;
-  return 0;
-}
 
 /** Where such a blow drives whoever it hits: along with the blade, for a cut from side to side. */
 export const drivenBy = (dir: number, across: ReturnType<typeof acrossOf>) => dir + (across ?? 0) * 1.05;
