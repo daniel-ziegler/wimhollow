@@ -1,6 +1,6 @@
 // Where people bump into rocks: circles that fill the outline of each rock as it is drawn, up to about the height of a person. src/rules/solid-rocks.ts puts them on the land.
 // "node scripts/rocks/paint.mjs feet" works them out again. Do that only together with a new land name, because saved worlds hold what stands there now.
-import { CLUMPS, cut, reach, wideOf } from '../../src/client/view/forest/rocks';
+import { CLUMPS, cut, GREATS, reach, wideOf } from '../../src/client/view/forest/rocks';
 import { fallsRocks } from './falls.js';
 import { V } from './rock.js';
 
@@ -10,14 +10,14 @@ const WAYS = 72, LOWEST = 0.1, HIGHEST = 1.2; // tiles above the ground
 const LOW = 0.18; // people step over stones that are lower than this
 const STEP = 0.04, LEFT = 0.07; // how finely it is filled, and how far a circle may stay from the outline
 /** How far a rock reaches in each direction at the height of someone who walks by. */
-function outline(rock) {
+function outline(rock, lowest = LOWEST, highest = HIGHEST) {
   const shape = cut(rock), sharp = 34 / wideOf(rock), y0 = rock.y ?? 0, way = V(0, 0, 0);
   return Array.from({ length: WAYS }, (_, i) => {
     const a = i / WAYS * 6.2832; let far = 0;
     for (let tilt = -0.6; tilt < 1.4; tilt += 0.05) {
       way.set(Math.cos(a) * Math.cos(tilt), Math.sin(tilt), Math.sin(a) * Math.cos(tilt));
       const t = reach(shape, way, sharp), y = way.y * t + y0;
-      if (y >= LOWEST && y <= HIGHEST) far = Math.max(far, Math.cos(tilt) * t);
+      if (y >= lowest && y <= highest) far = Math.max(far, Math.cos(tilt) * t);
     }
     return [(rock.x ?? 0) + Math.cos(a) * far, (rock.z ?? 0) + Math.sin(a) * far];
   });
@@ -45,3 +45,5 @@ export const feet = () => {
   const falls = list => list.map(({ rock, sill }) => (sill ? [] : fill([outline(rock)], WIDEST, [rock.x, rock.z])));
   return { clumps: CLUMPS.map(rocks => fill(rocks.filter(r => r.size[1] >= LOW).map(outline), WIDEST / LARGEST)), falls: falls(fallsRocks().falls), spring: falls(fallsRocks().spring) };
 };
+/** The same for the great boulders, which are drawn up to six times as large: people walk by their lowest part, and solid-rocks.ts fills circles that are too wide with smaller ones. */
+export const boulders = () => GREATS.map(rocks => fill(rocks.filter(r => r.size[1] >= LOW).map(r => outline(r, 0.02, 0.4)), 1));

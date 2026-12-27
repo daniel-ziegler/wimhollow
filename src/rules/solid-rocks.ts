@@ -1,5 +1,6 @@
 // Rocks that stop people wherever they are drawn. A piece of scenery is one circle, which is smaller than its rock, so people could walk into its sides,
 // and the largest rocks of the waterfall stopped nobody where they reach past the bank. Here every rock gets the circles that fill its outline.
+import boulders from './boulder-feet.json';
 import feet from './rock-feet.json';
 import { chance } from './forest';
 import type { Scenery, Solid, WorldMap } from './map';
@@ -32,12 +33,21 @@ export function disc(x: number, z: number, radius: number, of: number): Solid[] 
 }
 /** Rocks larger than this are the great boulders of the brook. */
 const GREAT = 2.2;
+/** The great boulders that each have a shape of their own, in the order of GREATS in client/view/forest/rocks.ts: how far one reaches from its middle at size 1, and the largest size it comes in, so that the tall ones don't hide too much. */
+export const GREATS: readonly { readonly wide: number; readonly most: number }[] = [
+  { wide: 0.86, most: 5.4 }, { wide: 0.72, most: 3.9 }, { wide: 0.92, most: 5.6 }, { wide: 0.84, most: 4.6 }, { wide: 0.84, most: 4.8 }, { wide: 0.84, most: 5 },
+  { wide: 0.7, most: 4.6 }, { wide: 0.72, most: 4.2 }, { wide: 0.74, most: 4.8 }, { wide: 0.82, most: 4.8 }, { wide: 0.84, most: 5.2 }, { wide: 0.86, most: 5.6 },
+];
 
 /** The same land, where nobody walks into the sides of a rock. All scenery keeps its place and number. */
 export function withSolidRocks(land: WorldMap, gaps = GAPS): WorldMap {
   const solids: Solid[] = [...land.solids ?? []], by = land.wild?.falls ?? { x: 0, z: 0 };
   for (const s of land.scenery) {
     if (s.kind !== 'rock') continue;
+    if (s.shape !== undefined) {
+      for (const [x, z, r] of boulders[s.shape]!) { const at = { x: s.x + x! * s.size, z: s.z + z! * s.size }, radius = r! * s.size; solids.push(...(radius > WIDEST ? disc(at.x, at.z, radius, s.id) : [{ ...at, radius, of: s.id, ...(radius > 0.45 && { tall: true as const }) }])); }
+      continue;
+    }
     const inHollow = s.look !== undefined, which = clumpOf(s, inHollow);
     for (const [x, z, r] of feet.clumps[inHollow ? HOLLOW_CLUMPS[which]! : which]!) if (s.size > GREAT && r! * s.size > WIDEST) solids.push(...disc(s.x + x! * s.size, s.z + z! * s.size, r! * s.size, s.id)); else solids.push({ x: s.x + x! * s.size, z: s.z + z! * s.size, radius: r! * s.size, of: s.id });
   }
