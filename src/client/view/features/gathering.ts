@@ -8,6 +8,7 @@ import { isItemId, type ItemId } from '../../../rules/items';
 import type { Game } from '../../game';
 import { pieceAt } from '../../../rules/spots';
 import { Batch } from '../ink';
+import { heightAt } from '../mountain/ground';
 import { soilAt } from '../forest/soil';
 import { ITEM_SHAPES } from '../items';
 import { COLORS } from '../palette';
@@ -86,7 +87,7 @@ function live(game: Game): Scene {
   };
 
   return {
-    group,
+    group, grounded: true, // they stay in place, also while you walk up or down on the mountain
     welcome() { seen = new Map(); piles = null; taken = []; turns = new Map(); },
     frame(now, _elapsed, near) {
       const lying = new Map<ItemId, THREE.Matrix4[]>(), ids = new Map<ItemId, number[]>(), shining: THREE.Matrix4[] = [], still = new Map<number, { gone: boolean; since: number }>(), lie = new Map<number, Pile>();
@@ -108,12 +109,12 @@ function live(game: Game): Scene {
         }
         if (pile && state.placed && t < HOP_MS) { places.push(hop(game, x, z, 1 - t / HOP_MS, turn, size, lies)); continue; }
         const wave = bright ? Math.sin(now / 520 + id) : 0;
-        const floor = pieceAt(game.land, 'floor', { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }) ? 0.05 : soilAt(game.land.map, x, z);
-        places.push(place(x, floor + (bright ? 0.07 + wave * 0.045 : 0), z, turn + (bright ? Math.sin(now / 1400 + id) * 0.35 : 0), size * (pile && state.placed ? 1 : pop(t / GROW_MS)), lies));
+        const floor = pieceAt(game.land, 'floor', { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }) ? 0.05 : soilAt(game.land.map, x, z), high = heightAt(x, z);
+        places.push(place(x, high + floor + (bright ? 0.07 + wave * 0.045 : 0), z, turn + (bright ? Math.sin(now / 1400 + id) * 0.35 : 0), size * (pile && state.placed ? 1 : pop(t / GROW_MS)), lies));
         if (!(bright || SPARKLING.includes(state.item)) || t < GROW_MS) continue;
         for (let i = 0; i < SPARKLES; i++) {
           const clock = now / SPARKLE_MS + i / SPARKLES + id * 0.37, round = Math.floor(clock), k = clock - round, a = (round * 2.4 + i * 2.1 + id) % 6.283;
-          shining.push(place(x + Math.sin(a) * 0.36 * size, 0.2 + k * 0.62 * size, z + Math.cos(a) * 0.36 * size, now / 900, Math.sin(k * Math.PI) * 0.95));
+          shining.push(place(x + Math.sin(a) * 0.36 * size, high + 0.2 + k * 0.62 * size, z + Math.cos(a) * 0.36 * size, now / 900, Math.sin(k * Math.PI) * 0.95));
         }
       }
       seen = still;
@@ -131,7 +132,8 @@ interface Pile { id: number; item: ItemId; x: number; z: number }
 /** On its way from where it lies, at 0, to whoever stands closest, at 1. */
 function hop(game: Game, x: number, z: number, s: number, turn: number, size: number, lies?: readonly [number, number]) {
   const to = closest(game, x, z);
-  return place(x + (to.x - x) * s * s, Math.sin(s * Math.PI * 0.75) * 0.95, z + (to.z - z) * s * s, turn + s * 5, size * (1 - s * s * 0.7), lies);
+  const from = heightAt(x, z), high = from + (heightAt(to.x, to.z) - from) * s * s;
+  return place(x + (to.x - x) * s * s, high + Math.sin(s * Math.PI * 0.75) * 0.95, z + (to.z - z) * s * s, turn + s * 5, size * (1 - s * s * 0.7), lies);
 }
 function closest(game: Game, x: number, z: number) {
   let best = { x, z }, near = 4;

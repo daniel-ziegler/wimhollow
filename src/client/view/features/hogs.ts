@@ -217,6 +217,8 @@ const WIDE = 0.4;
 
 class HogScene implements Scene {
   readonly group = new THREE.Group();
+  /** footingAt has the height of the mountain in it. */
+  readonly grounded = true;
   private readonly figures = new Map<number, HogFigure>();
   private readonly hearts = new Hearts();
   /** How far each person has bent down, from 0 to 1, and which way. */
