@@ -87,6 +87,9 @@ export const holds = (bag: Items, wanted: Items) => listItems(wanted).every(([id
 
 /** A bag has this many spaces, each for one stack of a small find (isLoose). Equipment, tools and keys take none, and neither does a stack in a slot of the bar: that lies there. */
 export const SPACES = 12, STACK = 10;
+/** How many more there are with the Deeper Backpack, and how many a bag has in all. */
+export const DEEPER = 9;
+export const spacesIn = (bag: Readonly<Items>) => SPACES + (bag.deeper_backpack ? DEEPER : 0);
 /** Tobias wanted more of these in a stack. */
 const LARGER: Items = { branch: 20, stone: 20 };
 /** How many of an item make a full stack. What takes no space is always one stack. */
@@ -104,7 +107,7 @@ export function roomFor(bag: Items, item: ItemId, bar: InBar): number {
   const has = bag[item] ?? 0, stacks = listItems(bag).reduce((sum, [id, count]) => sum + (isLoose(id) ? stacksOf(id, count) : 0), 0);
   // Tools and the like in the bar leave no room there.
   const slots = bar.filter(other => !other || !bag[other] || isLoose(other)).length;
-  return (has ? stacksOf(item, has) * stackOf(item) - has : 0) + Math.max(!has && freeSlot(bag, bar) >= 0 ? 1 : 0, SPACES + slots - stacks) * stackOf(item);
+  return (has ? stacksOf(item, has) * stackOf(item) - has : 0) + Math.max(!has && freeSlot(bag, bar) >= 0 ? 1 : 0, spacesIn(bag) + slots - stacks) * stackOf(item);
 }
 
 export interface Recipe { makes: ItemId; needs: Items }

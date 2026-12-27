@@ -1,0 +1,94 @@
+// Bags, rolls and other things that Ondalo carries, in the softer look of soft.ts. Also the two items it trades.
+import * as THREE from 'three';
+import { ball } from './face';
+import { bare, join, put } from './shapes';
+import { blend, board, cut, soft, surface, tube, turned, type Corner, type Three, type Tones } from './soft';
+
+type Point = { x: number; y: number; z: number };
+export type Field = (p: Point) => number;
+type Paint = (corner: Corner) => void;
+export const FLAT: Three = [0, 0, 0], SIDES = [-1, 1] as const;
+
+export const CLOTHS = {
+  canvas: [0x9a7a5c, 0xdcbf92, 0xf0dcb4], leather: [0x5e3d33, 0x99654a, 0xbd8861], dark: [0x452e30, 0x6d4a40, 0x8d6551], teal: [0x2c5a63, 0x4f8f8d, 0x80b9ab], rust: [0x7d3c37, 0xbb6650, 0xd98d6c],
+  brass: [0x946130, 0xd9aa55, 0xf3d68c], cream: [0xb7a08c, 0xf0dfc2, 0xfff3dd], wood: [0x6b4634, 0xb98a58, 0xd9ae78], blue: [0x3b5478, 0x6d8db3, 0x9db9d2], navy: [0x274a5c, 0x477a88, 0x74a6a8],
+  dusk: [0x6a3f4c, 0xa0626c, 0xc48a88], mustard: [0x8a6330, 0xc79a4e, 0xe6c47e], moon: [0x33485f, 0x5c7f98, 0x8bb0bf], pale: [0xb59c9c, 0xeedccb, 0xfff2e2],
+} as const satisfies Record<string, Tones>;
+
+const known = new Map<number, THREE.Color>();
+const color = (hex: number) => { let c = known.get(hex); if (!c) known.set(hex, c = new THREE.Color(hex)); return c; };
+/** Brings a corner this far toward other tones. */
+export const tint = (c: Corner, [deep, main, pale]: Tones, share: number) => { c.deep.lerp(color(deep), share); c.main.lerp(color(main), share); c.pale.lerp(color(pale), share); };
+export const step = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** Tones with clean steps, for large round parts: see SOFT in ink.ts. */
+export function soften(shape: THREE.BufferGeometry, tones: Tones, paint?: Paint) {
+  const out = soft(shape, tones, paint), pale = out.getAttribute('aPale').array as Float32Array;
+  for (let i = 0; i < pale.length; i += 3) pale[i]! += 4;
+  return out;
+}
+export const skin = (field: Field, min: Three, max: Three, fine: number, tones: Tones, paint?: Paint) => soften(surface(field, min, max, fine), tones, paint);
+export const place = (shape: THREE.BufferGeometry, tones: Tones, at: Three = FLAT, turn: Three = FLAT, size: Three = [1, 1, 1], paint?: Paint) => put(soften(shape, tones, paint), at, turn, size);
+export const rope = (points: readonly Three[], thick: number, tones: Tones) => soften(tube(points, () => thick, 12, 7), tones);
+
+/** An egg, a rod that may get thinner, and several of those that flow into each other. */
+export function egg([x, y, z]: Three, [a, b, c]: Three, turn: Three = FLAT): Field {
+  const back = new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)).invert(), v = new THREE.Vector3();
+  return p => {
+    v.set(p.x - x, p.y - y, p.z - z).applyQuaternion(back);
+    const far = Math.hypot(v.x / a, v.y / b, v.z / c), slope = Math.hypot(v.x / a ** 2, v.y / b ** 2, v.z / c ** 2);
+    return slope < 1e-6 ? -Math.min(a, b, c) : far * (far - 1) / slope;
+  };
+}
+export const rod = (a: Three, b: Three, from: number, to: number): Field => p => {
+  const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], px = p.x - a[0], py = p.y - a[1], pz = p.z - a[2], along = Math.max(0, Math.min(1, (px * x + py * y + pz * z) / (x * x + y * y + z * z)));
+  return Math.hypot(px - x * along, py - y * along, pz - z * along) - from - (to - from) * along;
+};
+export const merged = (soft: number, first: Field, ...others: Field[]): Field => p => others.reduce((d, f) => blend(d, f(p), soft), first(p));
+const box = ([x, y, z]: Three, [w, t, d]: Three, round: number, bulge = 0): Field => p => {
+  const up = p.y - y, more = bulge * (1 - Math.min(1, (up / t) ** 2)), a = Math.abs(p.x - x) - w - more + round, b = Math.abs(up) - t + round, c = Math.abs(p.z - z) - d - more + round;
+  return Math.hypot(Math.max(0, a), Math.max(0, b), Math.max(0, c)) + Math.min(0, Math.max(a, b, c)) - round;
+};
+
+const buckle = ([x, y, z]: Three, size = 1) => place(new THREE.TorusGeometry(0.03 * size, 0.0085 * size, 5, 4), CLOTHS.brass, [x, y, z], [0, 0, Math.PI / 4]);
+function pocket([x, y, z]: Three, [w, t, d]: Three, body: Tones, flap: Tones) {
+  const f = box([x, y, z], [w, t, d], 0.05, 0.02), low: Three = [x - w - 0.07, y - t - 0.07, z - d - 0.07], high: Three = [x + w + 0.07, y + t + 0.07, z + d + 0.07];
+  return [skin(f, low, high, 0.026, body), skin(p => cut(f(p) - 0.014, y + t * 0.25 - p.y, 0.03), low, high, 0.022, flap), buckle([x, y + t * 0.22, z + (z < 0 ? -d - 0.03 : d + 0.03)], 0.8)];
+}
+interface Sack { /** Two pockets on its back, and one on each side. */ pockets?: boolean; sides?: boolean; /** How far down its flap comes. */ flap?: number }
+/** A soft rucksack from its middle and half its size. The side with pockets looks to -z. Each part is made only when it is asked for. */
+export function sack([x, y, z]: Three, [w, t, d]: Three, body: Tones, over: Tones, { pockets = true, sides = true, flap = 0.3 }: Sack = {}): (() => THREE.BufferGeometry[])[] {
+  const plain = box([x, y, z], [w, t, d], Math.min(w, d) * 0.8, w * 0.15), bag: Field = p => plain(p) + Math.sin(p.x * 11 + p.y * 5) * Math.sin(p.y * 9 + p.z * 7) * 0.008, fine = Math.max(0.02, w / 14);
+  const low: Three = [x - w * 1.12 - 0.12, y - t * 1.12 - 0.12, z - d * 1.12 - 0.12], high: Three = [x + w * 1.12 + 0.12, y + t * 1.12 + 0.12, z + d * 1.12 + 0.12], back = z - d - w * 0.07, from = y + t * (1 - flap * 2);
+  return [
+    () => [skin(bag, low, high, fine, body, c => tint(c, [body[0], body[0], body[1]], step(y - t * 0.55, y - t, c.p.y) * 0.55))],
+    // The flap lies over the top, a little thicker, with a wavy lower edge.
+    () => [skin(p => cut(bag(p) - 0.024, from - Math.cos((p.x - x) / w * 3.1) * 0.03 + t * flap * 0.9 * step(z - d * 0.5, z + d * 0.7, p.z) - p.y, 0.035), [low[0], from - 0.12, low[2]], high, Math.min(fine, 0.024), over)],
+    ...(pockets ? SIDES.map(s => () => [...pocket([x + s * w * 0.47, y - t * 0.48, back - 0.02], [w * 0.38, t * 0.3, 0.07], body, over), place(board(0.05, t * 0.95, 0.018, 0.008), CLOTHS.dark, [x + s * w * 0.47, y + t * 0.22, back - 0.028]), buckle([x + s * w * 0.47, y - t * 0.03, back - 0.045])]) : []),
+    ...(sides ? SIDES.map(s => () => pocket([x + s * (w * 1.1 + 0.03), y - t * 0.42, z], [w * 0.3, t * 0.33, 0.08], body, over)) : []),
+  ];
+}
+/** A rolled blanket with two straps around it. */
+export const roll = (long: number, r: number, tones: Tones, at: Three) => [
+  place(turned([[0, -long / 2], [r * 0.8, -long / 2], [r, -long / 2 + 0.03], [r, -long / 4], [r, 0], [r, long / 4], [r, long / 2 - 0.03], [r * 0.8, long / 2], [0, long / 2]], 18, 18), tones, FLAT, [0, 0, Math.PI / 2]),
+  ...SIDES.flatMap(s => [...[0.68, 0.34].map(k => bare(place(new THREE.TorusGeometry(r * k, r * 0.07, 5, 18), [tones[0], tones[0], tones[1]], [s * (long / 2 + 0.002), 0, 0], [0, Math.PI / 2, 0]))),
+    place(new THREE.TorusGeometry(r * 1.03, 0.022, 6, 20), CLOTHS.dark, [s * long * 0.27, 0, 0], [0, Math.PI / 2, 0], [1, 1, 1.6])]),
+].map(p => put(p, at));
+export const scroll = (long: number, r: number, at: Three, turn: Three) => [
+  place(new THREE.CylinderGeometry(r, r, long, 18, 1).translate(0, long / 2, 0), CLOTHS.cream, at, turn), put(bare(place(new THREE.CylinderGeometry(r * 0.6, r * 0.6, 0.004, 14), CLOTHS.leather, [0, long + 0.001, 0])), at, turn),
+  put(place(new THREE.TorusGeometry(r * 1.03, 0.011, 5, 14), CLOTHS.rust, [0, long * 0.45, 0], [Math.PI / 2, 0, 0]), at, turn),
+];
+export const pot = (at: Three, r: number) => place(turned([[0, 0], [r * 0.7, 0], [r, r * 0.45], [r * 0.98, r * 1.1], [r * 1.08, r * 1.2], [r * 0.9, r * 1.2], [0, r * 0.95]], 16, 18), CLOTHS.blue, at);
+
+/** A wooden coat button, sewn with a glowing thread in the shape of a little house. It stands up and faces +z. */
+export function homewardButton() {
+  const plate = place(turned([[0, -0.05], [0.2, -0.05], [0.27, -0.03], [0.29, 0.01], [0.27, 0.055], [0.23, 0.06], [0.2, 0.03], [0.1, 0.025], [0, 0.025]], 22, 32), CLOTHS.wood, [0, 0.3, 0], [Math.PI / 2, 0, 0]);
+  const corners: Three[] = [[-0.085, -0.09, 0], [0.085, -0.09, 0], [0.085, 0.035, 0], [0, 0.125, 0], [-0.085, 0.035, 0]], on = ([x, y]: Three): Three => [x, 0.29 + y, 0.045];
+  const thread = [...corners.map((c, i) => [c, corners[(i + 1) % corners.length]!] as const), [corners[4]!, corners[2]!] as const].map(([a, b]) => soften(tube([on(a), on([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0]), on(b)], () => 0.013, 4, 7), [0x7fd6bd, 0xb4f0d6, 0xeafff2]));
+  return { solid: join([plate, ...corners.map(c => { const [x, y] = on(c); return bare(place(ball(12, 8), [0x33232a, 0x43302f, 0x54403c], [x, y, 0.03], FLAT, [0.027, 0.027, 0.012])); })]), glow: join(thread) };
+}
+/** A rucksack with a second one sewn on below its flap. */
+export const deeperBackpack = () => ({ solid: join([
+  ...sack([0, 0.3, 0], [0.23, 0.27, 0.14], CLOTHS.canvas, CLOTHS.leather, { flap: 0.22, pockets: false }).flatMap(part => part()), ...roll(0.5, 0.075, CLOTHS.teal, [0, 0.645, 0]),
+  ...pocket([0, 0.2, 0.17], [0.14, 0.11, 0.05], CLOTHS.canvas, CLOTHS.leather), ...SIDES.flatMap(s => [place(board(0.034, 0.27, 0.018, 0.008), CLOTHS.dark, [s * 0.13, 0.41, 0.18]), buckle([s * 0.13, 0.33, 0.2], 0.9)]),
+]) });

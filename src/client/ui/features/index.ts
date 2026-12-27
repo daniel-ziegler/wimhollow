@@ -39,8 +39,9 @@ import type { StartScreen } from './screen';
 import { storage } from './storage';
 import { testing } from './testing';
 import { toad } from './toad';
+import { trader } from './trader';
 import { waves } from './waves';
 import { wim } from './wim';
 
 /** In this order they hear of a press. The mist comes first, because someone asleep does nothing. The board comes before the bag, which gives it a place. The puzzle comes before building, so that the wand is quiet at a garden, and the cairns before the bag, because both use the number keys. The ruin, Wim and the hogs come before combat, so that a click can read the tablet, talk or pet one. */
-export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { mist, guide, revive, canoe, cairns, patchwork, bag, crafting, puzzle, crow, ruin, wim, folk, building, placing, farming, hogs, mining, chopping, combat, fireball, dash, abilities, tiers: weaponsTry, bow: movesTry, between, storage, waves, honey, toad, bosses, ending, bellstilt, crags, gathering, gear, goals, map, levels, testing };
+export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { mist, guide, revive, canoe, cairns, patchwork, bag, crafting, puzzle, crow, ruin, wim, folk, trader, building, placing, farming, hogs, mining, chopping, combat, fireball, dash, abilities, tiers: weaponsTry, bow: movesTry, between, storage, waves, honey, toad, bosses, ending, bellstilt, crags, gathering, gear, goals, map, levels, testing };
