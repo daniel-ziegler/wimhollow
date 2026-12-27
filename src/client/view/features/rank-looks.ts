@@ -9,6 +9,7 @@ import { ball, Model, tube, type P } from '../model';
 import { COLORS } from '../palette';
 import { boulder, join, put } from '../shapes';
 import { litPart } from './lit';
+import { rankWays } from './rank-ways';
 
 /** A place on a figure: the part it moves with, and where that is in the part's own units. */
 interface Spot { on: THREE.Object3D; at: P }
@@ -135,7 +136,8 @@ export const LOOKS: Readonly<Record<TierId | TraitId, Look>> = {
 const made = new Map<string, THREE.BufferGeometry[]>();
 /** Grows what belongs to this rank onto a figure that was just made. Do it before `fuse`, and it costs nothing more to draw. */
 export function dressFor(kind: ImpKind, rank: number, all: readonly Spots[]) {
-  if (rank) all.forEach((spots, n) => { for (const id of [tierOf(rank), ...traitsOf(rank)]) grow(kind, id, spots, n); });
+  const grown = [...(rankWays.tier === 'stars' ? [] : [tierOf(rank)]), ...(rankWays.trait === 'color' ? [] : traitsOf(rank))];
+  if (rank) all.forEach((spots, n) => { for (const id of grown) grow(kind, id, spots, n); });
 }
 function grow(kind: ImpKind, id: TierId | TraitId, spots: Spots, n: number) {
   const { grows } = LOOKS[id], key = `${kind}.${id}.${n}`, had = made.get(key);
@@ -154,7 +156,7 @@ export interface Posture { wide: number; tall: number; lean: number; hop: number
 /** How it holds itself now: its shape by its size and traits, and how it leans and twitches while it is on its feet. */
 export function postureOf(imp: SeenImp, now: number): Posture {
   const { size } = powerOf(imp.rank), out: Posture = { wide: size, tall: size, lean: 0, hop: 0 }, stands = imp.state === 'idle' || imp.state === 'chase', time = now / 1000 + imp.id * 1.7;
-  for (const id of traitsOf(imp.rank)) {
+  if (rankWays.trait !== 'color') for (const id of traitsOf(imp.rank)) {
     const { wide = 1, tall = 1, lean = 0, twitch = 0, hop = 0 } = LOOKS[id];
     out.wide *= wide; out.tall *= tall; out.lean += stands ? lean : lean * 0.3;
     // A short jerk now and then, never in time with the others.

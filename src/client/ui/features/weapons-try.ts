@@ -22,7 +22,7 @@ export const HOW: Record<string, string> = {
   frostfang: 'It takes both hands. Hold left click: a cut up from one side and from the other, a cut nearly all around, and a smash. PRESS to spin with it and cut everyone around you. You can walk meanwhile, and the quicker your weapon, the more turns there are.',
   bellringer: 'Hold left click: a heavy swing from one side, a heavy swing from the other, then it comes down far ahead and sends out one big ring.',
   ramhorn_bow: 'Hold left click: one arrow, two side by side, then a long draw for one that goes through everybody.',
-  cloud_staff: 'Hold left click: a wave of light, then a longer breath and a much larger wave. The light hurts enemies and heals friends. Press “A friend” to have someone to heal.',
+  cloud_staff: 'Hold left click: a wave of light, then a longer breath and a much larger wave. The light hurts every enemy in its way. With a Life Pendant it heals friends too: press “A friend” to have someone to heal.',
   edelweiss_spear: 'It takes both hands. Hold left click: two stabs, one with a step forward, and a bigger one. PRESS and hold to charge, and let go to dash into an enemy: the first stab ends the dash, and two more follow at once. Let go early for a shorter dash with one or two. Whoever the tip reaches takes half as much damage again.',
   storm_staff: 'It takes both hands. Hold left click: a slice, a slash forward, a twirl overhead that hits with both ends, and one big turn. PRESS for a quick ray of light, or keep holding for up to 3 seconds: the longer, the stronger, and the more enemies it glances on to. A pendant gives all of it its element.',
   acorn_shield: 'PRESS and hold to keep your shield up, and let go to lower it. Raised just before a blow, it stops all of it.',

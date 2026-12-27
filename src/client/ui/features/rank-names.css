@@ -1,4 +1,0 @@
-.rank-name { position: absolute; top: 0; left: 0; pointer-events: none; }
-.rank-name span { display: block; transform: translate(-50%, -100%); color: #fff3c0; font: 800 .74rem/1 Nunito, sans-serif; white-space: nowrap; text-shadow: 0 0 3px #1d1830, 0 0 3px #1d1830, 0 1px 2px #1d1830; }
-.rank-name.elite span { color: #8ff5df; }
-.rank-name.champion span { color: #ffc93d; }
