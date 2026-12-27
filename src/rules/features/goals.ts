@@ -1,4 +1,4 @@
-// The three goals on the ruin's tablet, which stay on the screen of whoever has read it.
+// The goals, which stay on the screen. Without gear they come once you have talked to Wim or read the ruin's tablet.
 // The browser sees for itself whether the puzzles are solved and whether you have a weapon. See client/ui/features/goals.ts.
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';

@@ -15,7 +15,7 @@ Read this before you change how a person moves, or when you want to see a moveme
 
 All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, now also the weight over the feet, each foot, the head and the free arm. When a blow lands is up to the rules, never to the drawing.
 
-**In the game already:** the Silver Storm Staff's combo is one curve through the keys in `moves/storm-dance.ts`, over all four swings, so that nothing stops between them. Its clock is the `time`s in `WEAPONS` added up (`BEGINS`): change both together. The first and last slice are cuts in `features/combat.ts`. Each swing takes over the place and the speed of the one before, its trail reaches back into that, and whoever stops lets it run out. `GOES_ON` in `client/fight.ts` keeps a hit from stopping the turns.
+**In the game already:** the Silver Storm Staff's combo is one curve through the keys in `moves/storm-dance.ts`, over all five swings (slice, slash forward, two hits from one whirl over the head, big turn), so that nothing stops between them. Its clock is the `time`s in `WEAPONS` added up (`BEGINS`): change both together. The first and last slice are cuts in `features/combat.ts`. Each swing takes over the place and the speed of the one before, its trail reaches back into that, and whoever stops lets it run out. `GOES_ON` in `client/fight.ts` keeps a hit from stopping the whirl.
 
 **To see it:** `npm run film` puts pictures from exact moments side by side, one row for each way, in `/tmp/film/`. It takes about 40 seconds.
 

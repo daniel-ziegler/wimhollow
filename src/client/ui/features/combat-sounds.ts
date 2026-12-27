@@ -72,10 +72,11 @@ export class FightSounds {
         // It hums through the air, and the lightning in it crackles. The bolts have their own sound.
         else if (h.weapon === 'storm_staff') {
           if (!h.move) hiss(t + 0.11, 0.14, 500 * p, 2300 * p, 0.55, 0.05);
-          // The two turns are one long rush of air that swells with each blow, and gets higher.
-          else if (h.move < 3) hiss(t + 0.02, 0.36, (360 + h.move * 90) * p, (1900 + h.move * 350) * p, 0.5, 0.17);
-          // It hums higher and higher while it charges, and then it is let go.
-          else if (h.move === 3) { tone(t + 0.06, 0.34, 120, 420, 0.13, 'triangle'); hiss(t + 0.04, 0.35, 900, 3600, 0.12, 0.31); hiss(t + 0.36, 0.3, 380 * p, 2800 * p, 0.85, 0.11); tone(t + 0.38, 0.28, 95, 46, 0.45); }
+          else if (h.move === 1) hiss(t + 0.08, 0.2, 460 * p, 2500 * p, 0.6, 0.11);
+          // Over the head it is one rush of air after the other, each higher, and a hum climbs through both.
+          else if (h.move < 4) { hiss(t + 0.02, 0.27, (300 + h.move * 90) * p, (1500 + h.move * 400) * p, 0.45, 0.15); tone(t + 0.02, 0.3, 40 + h.move * 40, 70 + h.move * 60, 0.09, 'triangle'); }
+          // It hums higher still until it is let go.
+          else if (h.move === 4) { tone(t, 0.2, 250, 460, 0.13, 'triangle'); hiss(t, 0.18, 1200, 3800, 0.13, 0.15); hiss(t + 0.16, 0.3, 380 * p, 2800 * p, 0.85, 0.11); tone(t + 0.18, 0.28, 95, 46, 0.45); }
           else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);
         }
         // Each pulse of the Bloom Staff has its own sound, see 'pulse'.
