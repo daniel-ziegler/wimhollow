@@ -19,6 +19,8 @@ export interface Fresh {
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
   { id: 'spear', name: 'Spear dash of light', line: 'PRESS and hold, then let go: you shoot forward as a streak of light. Let go early for a shorter dash.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
+  { id: 'hits', name: 'Hit effects', line: 'Pick a hit effect at the top right and hit the enemies. Try other weapons and fire too.', feel: 'moonsliver,-,-,leather_boots', fight: 'still' },
+  { id: 'buckle', name: 'Buckle: sword and knives', line: 'Finish a combo: three free knives fly out and stick. PRESS to throw a knife: your sword also cuts where it hits.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle', fight: 'imps' },
   { id: 'twirl', name: 'Silver Greatsword spin', line: 'PRESS to spin. Walk through them while you turn.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },
   { id: 'lightning', name: 'Lightning jumps', line: 'Hit one enemy. The lightning jumps on to the others.', feel: 'moonsliver,-,lightning_pendant,leather_boots', fight: 'apart' },
   { id: 'storm', name: 'Storm Staff overhead spin', line: 'Hold left click: a slice, a slash forward, an overhead spin that hits twice, and that runs into the big last hit.', feel: 'storm_staff,-,-,leather_boots', fight: 'imps' },

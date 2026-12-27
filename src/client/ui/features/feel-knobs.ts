@@ -1,8 +1,9 @@
 // The left side of ?test=feel: whatever is selected, a slider for each number that its animations and effects read. They come from client/tune.ts, and those of an element from pack/look.ts.
 import { LOOK, ORIGINAL, type Element, type Paint } from '../../pack/look';
 import { ELEMENTS } from '../../../rules/features/build';
-import { ITEMS, type ItemId } from '../../../rules/items';
+import { itemInfo, ITEMS, type ItemId } from '../../../rules/items';
 import { knobsOf, type Knob } from '../../tune';
+import { hitKnobs } from '../../view/features/hit-looks';
 import { picture } from '../pictures';
 
 /** All numbers of an element's look that do something in the game, in the order they are shown. */
@@ -68,7 +69,8 @@ export function feelKnobs(changed: () => void) {
     for (const item of items) { const b = button(picture(item, false, true), () => { shown = item; draw(); }); b.className = 'pick'; b.title = ITEMS[item].name; b.setAttribute('aria-label', `Sliders of ${ITEMS[item].name}`); b.setAttribute('aria-pressed', String(item === shown)); tabs.append(b); }
     element.replaceChildren(tabs, title);
     if (!shown) return;
-    const all = allOf(shown), item = shown, reset = button('All as in the game', () => { for (const k of all) k.set(k.was); draw(); changed(); });
+    // How a hit looks is the same for all weapons, and stands in the address by itself.
+    const item = shown, all = [...allOf(shown), ...(itemInfo(shown).wear === 'weapon' ? hitKnobs().map(k => ({ ...k, item })) : [])], reset = button('All as in the game', () => { for (const k of all) k.set(k.was); draw(); changed(); });
     title.textContent = ITEMS[item].name;
     if (!all.length) { const none = document.createElement('p'); none.textContent = 'No sliders for this one yet.'; element.append(none); return; }
     const parts = [...new Set(all.map(k => k.part))], told = () => { reset.hidden = !all.some(isMoved); changed(); };
@@ -89,6 +91,8 @@ export function feelKnobs(changed: () => void) {
       shown = items.length && fresh ? fresh : shown && now.includes(shown) ? shown : now[0] ?? null;
       items = now; draw();
     },
+    /** Other numbers are shown now. */
+    again: draw,
     /** The part of the hit that is happening is lit. */
     hit(move: number) { for (const fold of element.querySelectorAll('details')) fold.classList.toggle('now', fold.firstElementChild!.textContent === `Hit ${move + 1}`); },
   };
