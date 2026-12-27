@@ -133,10 +133,12 @@ function lines(bushes: readonly Bush[], trunks: readonly (Spot & { r: number })[
     if (list.length < 2) return list;
     const curve = new THREE.CatmullRomCurve3(list.map(({ x, z }) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
     let line: Spot[] = curve.getSpacedPoints(Math.max(2, Math.round(curve.getLength() / 0.3)));
-    // Nothing grows through a trunk, so the line bends around it.
+    // Nothing grows through a trunk, so the line bends around it. It never moves as far as three tiles.
+    const xs = line.map(p => p.x), zs = line.map(p => p.z), west = Math.min(...xs) - 3, east = Math.max(...xs) + 3, north = Math.min(...zs) - 3, south = Math.max(...zs) + 3;
+    const beside = trunks.filter(t => t.x > west && t.x < east && t.z > north && t.z < south);
     for (let round = 0; round < 30; round++) {
       line = line.map((p, i) => { const a = line[i - 1], b = line[i + 1]; return a && b ? { x: p.x * 0.7 + (a.x + b.x) * 0.15, z: p.z * 0.7 + (a.z + b.z) * 0.15 } : p; });
-      for (const p of line) for (const t of trunks) { const d = far(p, t) || 0.01, need = t.r + 0.45; if (d < need) { p.x += (p.x - t.x) / d * (need - d); p.z += (p.z - t.z) / d * (need - d); } }
+      for (const p of line) for (const t of beside) { const d = far(p, t) || 0.01, need = t.r + 0.45; if (d < need) { p.x += (p.x - t.x) / d * (need - d); p.z += (p.z - t.z) / d * (need - d); } }
     }
     return line;
   });
