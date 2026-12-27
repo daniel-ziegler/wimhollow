@@ -492,7 +492,7 @@ export class Effects {
   /** Lightning from the middle of one body to the middle of the next, where it can be seen in front of both. ARC has its numbers. lands: once it is there. */
   leap(e: Element, a: () => End, b: () => End, { size = 1, wait = 0, front = 0, lands = () => {} }: { size?: number; wait?: number; front?: number; lands?: () => void } = {}) {
     const l = LOOK[e], { run, lasts } = ARC, eye = this.eye;
-    const bolts = [0, 1, 2, 3].map(() => { const dice = Array.from({ length: 146 }, () => Math.random()), o = aside(() => new Bolt([l.deep, l.bright, l.core], dice, 0.068 * l.thick * l.jump * ARC.thick * size, ARC.jagged, ARC.corners, false, ARC.bright)); this.toFront(o.mesh, front); o.mesh.visible = false; this.group.add(o.mesh); return o; });
+    const bolts = [0, 1, 2, 3].map(() => { const dice = Array.from({ length: 146 }, () => Math.random()), o = aside(() => new Bolt([l.deep, l.bright, l.core], dice, 0.068 * l.thick * l.jump * ARC.thick * size, ARC.jagged, ARC.corners, false, ARC.bright, true)); this.toFront(o.mesh, front); o.mesh.visible = false; this.group.add(o.mesh); return o; });
     let gone = false, there = false;
     this.add(wait + lasts, (_, all) => {
       const age = all - wait; if (age < 0) return;
