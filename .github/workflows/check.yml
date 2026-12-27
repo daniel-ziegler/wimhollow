@@ -27,3 +27,20 @@ jobs:
       - run: npm install -g playwright@1 && playwright install --with-deps --only-shell chromium
       - run: npm run build
       - run: npm run load-speed
+  # Every slider of the pages for trying things works at both of its ends, see docs/guide/tuning.md.
+  sliders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { share: [1/4, 2/4, 3/4, 4/4] }
+    # Merges come often. Only the newest is worth it.
+    concurrency: { group: 'sliders-${{ github.ref }}-${{ matrix.share }}', cancel-in-progress: true }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - run: npm install -g playwright@1 && playwright install --with-deps --only-shell chromium
+      - run: npm run build
+      - run: npm run sliders -- --share ${{ matrix.share }}
