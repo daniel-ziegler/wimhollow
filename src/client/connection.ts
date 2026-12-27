@@ -1,5 +1,6 @@
 import { BEAT_MS, HEARTBEAT_MS } from '../rules/config';
 import type { WorldName } from '../rules/lands';
+import { Drops } from './drops';
 import { CLOSE, type ClientMessage, type ServerMessage } from '../rules/protocol';
 
 export type Ending = 'elsewhere' | 'idle' | 'full' | 'outside' | 'fresh';
@@ -23,6 +24,8 @@ export class Connection {
   private lastSent = 0;
   private lastCheck = 0;
   private stopped = false;
+  private openedAt: number | null = null;
+  private readonly drops = new Drops();
   private readonly watch: number;
 
   constructor(private readonly world: WorldName, private readonly name: string, private readonly events: Events,
@@ -65,20 +68,20 @@ export class Connection {
     const starting = this.socket.readyState === WebSocket.CONNECTING;
     // While the page was busy making the land it couldn't hear anything either. What came meanwhile is heard right after this. A longer pause is a page that was put away.
     if (pause > BEAT_MS / 2 && pause < 30_000 && !starting) this.lastHeard = Math.max(this.lastHeard, now - BEAT_MS);
-    if (now - this.lastHeard > (starting ? START_MS : BEAT_MS * 2.5)) { this.lost(); return; }
+    if (now - this.lastHeard > (starting ? START_MS : BEAT_MS * 2.5)) { this.lost(0, starting ? 'The world did not start' : 'Heard nothing'); return; }
     if (now - this.lastSent > HEARTBEAT_MS) this.send({ t: 'here' });
   }
 
   private open() {
-    this.lastHeard = performance.now();
+    this.lastHeard = performance.now(); this.openedAt = null;
     const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/world?name=${this.world}`);
     this.socket = socket;
-    socket.onopen = () => { this.lastHeard = performance.now(); const at = this.at(); this.send({ t: 'hello', name: this.name, ...(at && { at: { x: at.x, z: at.z } }) }); };
+    socket.onopen = () => { this.lastHeard = this.openedAt = performance.now(); const at = this.at(); this.send({ t: 'hello', name: this.name, ...(at && { at: { x: at.x, z: at.z } }) }); };
     socket.onmessage = event => {
       if (this.socket !== socket) return;
       this.lastHeard = performance.now();
       const message = JSON.parse(event.data) as ServerMessage;
-      if (message.t === 'welcome') this.failures = 0;
+      if (message.t === 'welcome') { this.failures = 0; this.drops.back(); }
       this.events.message(message);
     };
     socket.onclose = event => {
@@ -87,13 +90,14 @@ export class Connection {
       else if (event.code === CLOSE.idle) this.end('idle');
       else if (event.code === CLOSE.full) this.end('full');
       else if (event.code === CLOSE.fresh) this.end('fresh', event.reason);
-      else this.lost();
+      else this.lost(event.code, event.reason);
     };
   }
 
   private end(why: Ending, said = '') { this.stop(); this.events.ended(why, said); }
 
-  private lost() {
+  private lost(code: number, said: string) {
+    this.drops.broke(code, said, this.openedAt === null ? null : performance.now() - this.openedAt);
     const old = this.socket;
     this.socket = null;
     old?.close();

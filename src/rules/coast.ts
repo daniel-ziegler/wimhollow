@@ -61,14 +61,17 @@ const NET = 3, PAST = 72;
 /** Tiles from anywhere to an outline, below 0 outside it. */
 function insideOf({ corners }: Outline, size: number) {
   const wide = (size + 2 * PAST) / NET + 2, far = new Float64Array(wide * wide);
+  const sides = corners.map(([ax, az], k) => { const [bx, bz] = corners[(k + 1) % corners.length]!, dx = bx - ax, dz = bz - az; return { ax, az, bz, dx, dz, long: dx * dx + dz * dz, west: Math.min(ax, bx), east: Math.max(ax, bx), north: Math.min(az, bz), south: Math.max(az, bz) }; });
   for (let j = 0; j < wide; j++) for (let i = 0; i < wide; i++) {
     const x = i * NET - PAST, z = j * NET - PAST;
     let near = 1e9, inside = false;
-    for (let k = 0; k < corners.length; k++) {
-      const [ax, az] = corners[k]!, [bx, bz] = corners[(k + 1) % corners.length]!, dx = bx - ax, dz = bz - az;
-      const on = held(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)), ox = ax + dx * on - x, oz = az + dz * on - z;
-      near = Math.min(near, ox * ox + oz * oz);
+    for (const { ax, az, bz, dx, dz, long, west, east, north, south } of sides) {
       if (az > z !== bz > z && x < ax + (z - az) / dz * dx) inside = !inside;
+      // Most sides are further away than the nearest so far, whatever part of them it is. A little to spare, so that rounding changes nothing.
+      const offX = x < west ? west - x : x > east ? x - east : 0, offZ = z < north ? north - z : z > south ? z - south : 0;
+      if (offX * offX + offZ * offZ > near + 1e-3) continue;
+      const on = held(((x - ax) * dx + (z - az) * dz) / long), ox = ax + dx * on - x, oz = az + dz * on - z;
+      near = Math.min(near, ox * ox + oz * oz);
     }
     far[j * wide + i] = Math.sqrt(near) * (inside ? 1 : -1);
   }

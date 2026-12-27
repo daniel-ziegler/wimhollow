@@ -32,12 +32,14 @@ export function along(points: readonly (readonly [x: number, z: number])[], piec
 export function trailTo(points: typeof TO_HOLLOW) {
   const line = along(points), [endX, endZ] = points.at(-1)!;
   const west = Math.min(...line.map(p => p[0])) - 4, east = Math.max(...line.map(p => p[0])) + 4, north = Math.min(...line.map(p => p[1])) - 4, south = Math.max(...line.map(p => p[1])) + 4;
+  // Each piece with a box around it. Nobody asks how far one is that is more than 5 tiles away.
+  const parts = line.slice(1).map(([bx, bz], i) => { const [ax, az] = line[i]!, dx = bx - ax, dz = bz - az; return { ax, az, dx, dz, long: dx * dx + dz * dz, west: Math.min(ax, bx) - 5.01, east: Math.max(ax, bx) + 5.01, north: Math.min(az, bz) - 5.01, south: Math.max(az, bz) + 5.01 }; });
   return (x: number, z: number) => {
     if (x < west || x > east || z < north || z > south) return 99;
     let near = 99;
-    for (let i = 1; i < line.length; i++) {
-      const [ax, az] = line[i - 1]!, [bx, bz] = line[i]!, dx = bx - ax, dz = bz - az;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    for (const { ax, az, dx, dz, long, west, east, north, south } of parts) {
+      if (x < west || x > east || z < north || z > south) continue;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / long));
       near = Math.min(near, length(ax + dx * t - x, az + dz * t - z));
     }
     if (near > 5) return 99;
