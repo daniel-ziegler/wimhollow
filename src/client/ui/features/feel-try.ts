@@ -81,7 +81,7 @@ export function feelPage(app: App) {
   const touch = matchMedia('(pointer: coarse)').matches, press = touch ? 'Press the round off-hand button' : 'Right click';
   /** Within a sentence it begins with a small letter. */
   const plain = (text: string) => text.replace(/(, |: |then )?PRESS/g, (_, before = '') => before + (before ? press.replace(/^./, c => c.toLowerCase()) : press)).replace(/old left click/g, touch ? 'old Swing' : 'old left click');
-  readLooks(query.get('look')); readHit(query.get('hit')); readWind(query.get('wind'), WIND); readMix(query.get('mix'));
+  readLooks(query.get('look')); readHit(query.get('hit')); readWind(query.get('wind'), WIND); readMix(query.get('mix') ?? about?.mix ?? null);
   // A slider that froze the page must not do it again right away.
   const froze = frozeBefore() && ['tune', 'foe', 'slow'].some(name => query.has(name)) ? location.href : null;
   if (!froze) { readMoved(query.get('tune')); readReacts(query.get('foe')); }
@@ -129,7 +129,8 @@ export function feelPage(app: App) {
   const tell = (f: Fresh) => { app.say(plain(f.line)); if (f.sews) app.ask('testing', { sees: true }); };
   onTryFresh(f => {
     const to = readFeel(f.feel); if (!to) return;
-    about = null; wear(to); about = f;
+    const mixed = about?.mix; about = null; wear(to); about = f;
+    if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
     if (friends !== friendsFor(f)) befriend(friendsFor(f));
     meet(crowdFor(f)); tell(f); clearView();
   });
@@ -213,7 +214,7 @@ export function feelPage(app: App) {
   const how = document.createElement('p'); marks.push(() => { const text = HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
   picks('offhand', 'Off-hand', CHOICES.offhand); picks('pendant', 'Pendant on your weapon', CHOICES.pendant); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === 1 ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${walks ? '' : '&walk=today'}${reactText() ? `&foe=${reactText()}` : ''}${mixText() ? `&mix=${encodeURIComponent(mixText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === 1 ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${walks ? '' : '&walk=today'}${reactText() ? `&foe=${reactText()}` : ''}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0;
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.on ? WHIP.much : 'today', walk: walks ? 'new' : 'today', reacts: reactText() || 'as in the game', mix: mixText() || 'as in the game' }));
   const remember = () => { clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
