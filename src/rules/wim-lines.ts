@@ -46,7 +46,7 @@ export const WIM_LINES = {
   'go.sew': go('Beside you, once you have your first patch', 'Stitch, stitch! In your bag.'),
 
   revive: { part: ANY, when: 'You lost your last heart, and Wim brings you back', in: ALL, text: 'There you are. You went out like a candle. Please don’t do that again. I only just found you.' },
-  chest: { part: ANY, when: 'You put your first things into a storage chest', in: ALL, text: 'Ooh, treasure! Word gets around in this forest, you know.' },
+  chest: { part: ANY, when: 'You put your first things into a storage chest. Not said for now, because raids are paused', in: ALL, text: 'Ooh, treasure! Word gets around in this forest, you know.' },
   'make.gather': { part: ANY, when: 'You ask Wim, and still need things to make something. Pictures of them show below', in: ALL, text: 'For the {thing}, I think we need these:', fills: THING },
   'make.bench': { part: ANY, when: 'You ask Wim, and have everything to make it at a workbench', in: ALL, text: 'You have it all! Go on, make the {thing} at a workbench. Can I watch?', fills: THING },
   'make.hand': { part: ANY, when: 'You ask Wim, and have everything to make it without a workbench', in: GEAR, text: 'You have it all! Look for the {thing} under Recipes in your bag.', fills: THING },

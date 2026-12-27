@@ -13,7 +13,7 @@ import { isDown } from './combat';
 import type { WimLineId } from '../wim-lines';
 import type { Feature } from './feature';
 import { hides } from './gathering';
-import { DEFENDED, RAID_AT } from './waves';
+import { DEFENDED, RAID_AT, RAIDS } from './waves';
 import { ruinOf } from './ruin';
 
 /** What the browser hears when you press Use on a chest, or what Wim says about it. */
@@ -114,7 +114,7 @@ export const matching = (chest: Pick<Thing, 'state'>, bag: Readonly<Items>, bar:
 /** Wim warns each person once, as they put their first things into a chest, for as long as raiders can still come. One vague line that doesn't name them: the rest is theirs to find out. */
 function warn(adventure: Adventure, player: Player, before: number) {
   const note = `storage:warned:${adventure.key(player)}`;
-  if (before >= RAID_AT || adventure.recall(note) || adventure.recall(DEFENDED) || !ruinOf(adventure.thingsOf('ruin'))) return;
+  if (!RAIDS.on || before >= RAID_AT || adventure.recall(note) || adventure.recall(DEFENDED) || !ruinOf(adventure.thingsOf('ruin'))) return;
   adventure.remember(note, true);
   adventure.news('storage', { says: 'chest' } satisfies StorageNews, player);
 }
