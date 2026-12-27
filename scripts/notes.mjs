@@ -1,5 +1,6 @@
 // "npm run notes" reads what people wrote with N while they played (docs/notes.md). It needs the key, in the file that NOTES_KEY names, and the address in NOTES_AT.
 // --tests lists what the game shows to try. --test '{"id":"mining","title":"…","line":"…","checked":false,"who":""}' puts one there or changes it, and '{"id":"mining","gone":true}' takes it away.
+// --said spear "Feels good" marks a thing on the test pages as answered, for what somebody said elsewhere. --round 1 for one that has a round.
 // --answer 12 --state working --say "…" tells whoever wrote note 12 what becomes of it: seen, working, ready or answered. ready needs --commit too, and waits until that is online.
 // Prints the notes after --after 12, or all of them, and saves their pictures in /tmp/notes.
 import { spawnSync } from 'node:child_process';
@@ -20,6 +21,7 @@ if (test > 0) { console.log(ask('', '', '/tests', process.argv[test + 1])); proc
 if (process.argv.includes('--tests')) { for (const t of JSON.parse(ask('', '', '/tests'))) console.log(JSON.stringify(t)); process.exit(); }
 /** What follows a word on the command line. */
 const said = name => { const i = process.argv.indexOf(name); return i < 0 ? '' : process.argv[i + 1] ?? ''; };
+if (said('--said')) { const id = said('--said'), words = process.argv[process.argv.indexOf('--said') + 2] ?? ''; console.log(ask('', '', '/tests', JSON.stringify({ id: `said-${id}`, title: said('--round') || '0', line: words, checked: true, who: '' }))); process.exit(); }
 const settle = (id, state, answer = '', made = 0) => ask('', '', '/answers', JSON.stringify({ id, state, answer, made }));
 /** The version that is online, once it has this commit in it. */
 async function live(commit) {
