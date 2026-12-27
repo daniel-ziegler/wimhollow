@@ -2,6 +2,7 @@
 // Each line is a link too: /?test=spear opens the page with it chosen. Add a line here instead of making a page of your own (docs/guide/test-links.md).
 import type { FeelFoes } from '../rules/features/feel-try';
 import type { ImpKind } from '../rules/features/kinds';
+import type { ItemId } from '../rules/items';
 
 export interface Fresh {
   /** Also the id for answers and comments about it (docs/notes.md). */
@@ -16,6 +17,8 @@ export interface Fresh {
   waves?: true;
   /** Opens the patchwork too. */
   sews?: true;
+  /** Whose sliders are shown first, in place of the weapon's. */
+  sliders?: ItemId;
   /** Raise it by one when the feel really changed, and it is asked about again. A small improvement needs nothing: it is found by itself (scripts/merged.ts). */
   round?: number;
   /** How far its own tests are. Without it nothing is said. */
@@ -29,6 +32,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'echo-ghosts', name: 'Echoes: a ghost of you does the free strikes', line: 'Hold left click. Every 4th hit, see-through ghosts of you step out and do the free strikes and throws with your own moves. For a real crowd, move “For trying: ghosts for each strike” up at the left, under “Ghosts: when they strike”.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,board.echoes', fight: 'still', sliders: 'echo_shell', tests: 'running' },
   { id: 'dash-chain', name: 'Patchwork: chains, a dash that does it all', line: 'Press Space to dash. The first Slingshot throws your pendant’s fireball for free, that sets off the Firecracker around you, and the second Slingshot strikes with your sword. Nine new patches make chains like this.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,board.dash', fight: 'still', sews: true, tests: 'done' },
   { id: 'hit-chain', name: 'Patchwork: every 4th hit sets off five patches', line: 'Hold left click. Every 4th hit wakes the Woodpecker, and the Domino passes it on to all its sides: a stronger combo, a free knife, a fireball and a burst. The row at the bottom shows what goes off.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,board.hits', fight: 'still', sews: true, tests: 'done' },
   { id: 'kill-chain', name: 'Patchwork: one defeated enemy hits the next', line: 'Defeat an enemy with others close by. The Crow Feather begins the chain, the Snowball makes the rest 50% stronger, then come the Firecracker and free lightning, which may defeat the next one.', feel: 'moonsliver,silver_knives,lightning_pendant,leather_boots,board.kills', fight: 'imps', sews: true, tests: 'done' },

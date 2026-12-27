@@ -71,6 +71,8 @@ export class FightSounds {
         // Only a staff with life in it sings.
         if (elementsOf(game).edges.get(h.who) !== 'life') { const big = h.n === 2; tone(t, big ? 0.2 : 0.12, big ? 420 : 520, big ? 150 : 230, big ? 0.16 : 0.1, 'triangle'); hiss(t, big ? 0.2 : 0.12, 2600, 700, big ? 0.2 : 0.12, 0.004); if (shocks(h.who)) hiss(t, 0.09, 6000, 2400, 0.16, 0.002); break; }
         const f = [523, 659, 784][h.n]!; tone(t, 0.3, f, f * 1.01, 0.09, 'triangle'); break; }
+      // A strike from far away: air, and a high soft tone that answers it.
+      case 'echo': hiss(t, 0.16, 900 * p, 3200 * p, 0.2 + 0.15 * h.heavy, 0.05); tone(t + 0.03, 0.26, 1175 * p, 880 * p, 0.05, 'sine'); if (h.heavy > 0.5) tone(t + 0.02, 0.2, 120, 55, 0.3); break;
       case 'swing':
         if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
         // The waves of light have a sound of their own, see 'wave'. Before the large one it draws in the air.

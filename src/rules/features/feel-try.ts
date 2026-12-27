@@ -76,6 +76,7 @@ const SEWN = {
   kills: { name: 'Defeated enemies', pieces: [['moonsliver', 0, 3, 1], ['silver_knives', 4, 3, 0], ['lightning_pendant', 4, 1, 1], ['leather_boots', 0, 5, 0], ['crow_feather', 0, 1, 0], ['snowball', 1, 1, 0], ['firecracker', 2, 1, 0], ['slingshot', 3, 1, 0]] },
   jar: { name: 'Jam Jar and echo', pieces: [['moonsliver', 0, 3, 1], ['silver_knives', 4, 3, 0], ['fire_pendant', 5, 1, 1], ['leather_boots', 0, 5, 0], ['woodpecker', 0, 1, 0], ['echo_shell', 1, 1, 0], ['jam_jar', 2, 1, 0], ['slingshot', 4, 1, 0]] },
   hurt: { name: 'Hedgehog', pieces: [['moonsliver', 3, 0, 0], ['acorn_shield', 1, 4, 0], ['life_pendant', 3, 4, 1], ['leather_boots', 5, 5, 0], ['hedgehog', 0, 1, 0], ['domino', 1, 1, 0], ['balm_leaf', 2, 1, 0], ['firecracker', 2, 2, 0], ['queen_bee', 1, 3, 1]] },
+  echoes: { name: 'Many ghosts', pieces: [['moonsliver', 5, 0, 2], ['silver_knives', 3, 2, 1], ['fire_pendant', 1, 3, 3], ['leather_boots', 4, 2, 3], ['woodpecker', 1, 5, 2], ['domino', 0, 4, 0], ['echo_shell', 1, 4, 3], ['echo_shell', 1, 2, 3], ['slingshot', 2, 3, 0], ['slingshot', 0, 3, 0]] },
 } as const satisfies Record<string, { name: string; pieces: readonly Row[] }>;
 export type SewnId = keyof typeof SEWN;
 export const SEWN_IDS = Object.keys(SEWN) as SewnId[];

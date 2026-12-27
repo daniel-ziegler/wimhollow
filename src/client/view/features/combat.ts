@@ -595,12 +595,17 @@ function whipping(weapon: WeaponName, move: number, from: Stance, fromBlade: Bla
     return { ...held, hop, ...(spin !== undefined && { spin }), ...(weapon === 'frostfang' && { blade: skimming(held.stance, held.blade, hop, cut, ms) }) };
   };
 }
+/** A swing as it goes on from how somebody stood, and from the swing before it if that is still going. */
+function movesAfter(weapon: WeaponName, move: number, held: Moved, before: { moves: (ms: number) => Moved; ms: number } | null, speed: Going): (ms: number) => Moved {
+  const from = held.stance, blade = weapon === 'bellringer' ? unwound(held.blade, waysOf(weapon)![move]!.blade[0]) : held.blade, sped = before && speedOf(before.moves, before.ms);
+  return whips(weapon, move) ? whipping(weapon, move, from, blade, held.more ?? null, sped) : weapon === 'storm_staff' ? stormMoves(move, held, before, speed) : weapon === 'edelweiss_spear' ? springing(weapon, move, from, blade, held.more ?? null, sped) : (ms: number): Moved => swinging(weapon, move, ms, from, blade, speed);
+}
 /** For scripts that draw where the tip of a weapon goes: its whole combo without a pause, as [ms, move, body and blade]. */
 export function comboOf(weapon: WeaponName, step = 2): { ms: number; move: number; pose: Pose; into: number }[] {
   const all: ReturnType<typeof comboOf> = [], own = HELD(weapon);
   let held: Moved = { stance: own.stance, blade: own.ready, hop: 0, more: null }, before: ((ms: number) => Moved) | null = null, ends = 0, came = STILL, clock = 0;
   WEAPONS[weapon].moves.forEach((_, move) => {
-    const from = held.stance, blade = weapon === 'bellringer' ? unwound(held.blade, waysOf(weapon)![move]!.blade[0]) : held.blade, speed = came, moves = whips(weapon, move) ? whipping(weapon, move, from, blade, held.more ?? null, before && speedOf(before, ends)) : weapon === 'storm_staff' ? stormMoves(move, held, before && { moves: before, ms: ends }, speed) : weapon === 'edelweiss_spear' ? springing(weapon, move, from, blade, held.more ?? null, before && speedOf(before, ends)) : (ms: number): Moved => swinging(weapon, move, ms, from, blade, speed), { time } = moveIn(weapon, move), long = move === WEAPONS[weapon].moves.length - 1 ? time + 300 : time;
+    const speed = came, moves = movesAfter(weapon, move, held, before && { moves: before, ms: ends }, speed), { time } = moveIn(weapon, move), long = move === WEAPONS[weapon].moves.length - 1 ? time + 300 : time;
     for (let ms = 0; ms < long; ms += step) { const next = moves(ms); came = goingFrom(held, next, step); held = next; all.push({ ms: clock + ms, move, into: ms, pose: poseOf(held.stance, held.blade, held.spin ?? 0, 0, held.hop, held.more) }); }
     before = whips(weapon, move) || weapon === 'storm_staff' || weapon === 'edelweiss_spear' ? moves : null; ends = time; clock += time;
   });
@@ -775,6 +780,26 @@ class Slash {
 }
 export const poseOf = ([twist, lean, drop, stride, upL, outL, upR, outR, bend = 0]: Stance, blade: Blade | null, turn: number | null, lie = 0, hop = 0, more: More | null = null): Pose =>
   ({ ...(more && { more }), ...(turn !== null && { turn }), lie, twist, lean, drop, bend, hop, stride, arms: [{ up: upL, out: outL }, { up: upR, out: outR }], ...(blade && { blade }) });
+
+/** One move of a weapon by itself, as somebody does it in the middle of their combo, for a ghost of them (features/echoes.ts). It is always the swing that the game has now. */
+export interface Solo { /** When it lands, in milliseconds. */ contact: number; /** It goes straight ahead and leaves no trail around them. */ straight: boolean; pose(ms: number, turn: number): Pose; /** Its trail, as in `Slash.wind`. */ wind(key: object, at: { x: number; z: number }, turn: number, ms: number, big: number, element: Element | null): WindBlade | null }
+export function soloOf(weapon: WeaponName, which: number): Solo {
+  const own = HELD(weapon), kin = kinOf(weapon), { length } = WEAPONS[weapon].moves, move = which % length, { contact } = moveIn(weapon, move);
+  let held: Moved = { stance: own.stance, blade: own.ready, hop: 0, more: null }, before: { moves: (ms: number) => Moved; ms: number } | null = null, came = STILL, moves: (ms: number) => Moved;
+  if (weapon === 'fists') { moves = ms => ({ ...held, stance: punching(move, ms, GUARD) }); return { contact, straight: true, pose: (ms, turn) => poseOf(moves(ms).stance, null, turn), wind: () => null }; }
+  if (kin === 'willow_bow' || kin === 'bloom_staff') { const { stance, blade } = held; moves = ms => ({ ...(kin === 'bloom_staff' ? casting(ms, stance, blade) : drawing(weapon, move, ms, stance, blade)), hop: 0 }); return { contact, straight: true, pose: (ms, turn) => { const h = moves(ms); return poseOf(h.stance, h.blade, turn); }, wind: () => null }; }
+  // Through the swings before it, but only where they end.
+  for (let n = 0; ; n++) {
+    moves = movesAfter(weapon, n, held, before, came);
+    if (n === move) break;
+    const { time } = moveIn(weapon, n), next = moves(time);
+    came = goingFrom(moves(time - 2), next, 2); held = next; before = whips(weapon, n) || weapon === 'storm_staff' || weapon === 'edelweiss_spear' ? { moves, ms: time } : null;
+  }
+  const { stance, blade } = held;
+  return { contact, straight: !!waysOf(weapon)![move]!.thrust,
+    pose(ms, turn) { const h = moves(ms), b = weapon === 'bellringer' ? grounded(h.stance, h.blade, move === 2 && ms >= CAST ? 0.2 : 0.33, h.hop) : h.blade; return poseOf(h.stance, b, turn + (h.spin ?? 0), 0, h.hop, h.more); },
+    wind: (key, at, turn, ms, big, element) => Slash.wind(key, weapon, big, at, turn, move, ms, stance, blade, moves, null, 0, element) };
+}
 
 /** The streak a fist leaves in the air, thin at the shoulder and wide at the knuckles. */
 class Streak {
@@ -1151,7 +1176,7 @@ class CombatScene implements Scene {
         } else if (h.does === 'quick' || h.does === 'twin') this.stir.loosed(h, h.dir, 1);
         break;
       }
-      case 'cast': case 'taunt': case 'healed': case 'swing': case 'struck': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'toot': case 'plug': case 'dizzy': case 'crag': break;
+      case 'cast': case 'taunt': case 'healed': case 'swing': case 'echo': case 'struck': case 'wind': case 'peek': case 'slash': case 'swell': case 'stunned': case 'snarl': case 'brace': case 'toot': case 'plug': case 'dizzy': case 'crag': break;
       case 'snap': case 'crouch': case 'spring': bits.throw('dust', 5, h.x, h.z, 0, Math.PI, 1.8, DUST); break;
       case 'peel': bits.throw('petal', 22, h.x, h.z, 0, Math.PI, 3.2, FIGURES[h.kind].fluff); break;
       case 'blow': case 'topple': bits.throw('dust', 8, h.x, h.z, 0, Math.PI, 2, DUST); break;

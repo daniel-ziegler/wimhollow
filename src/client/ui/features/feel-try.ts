@@ -8,7 +8,7 @@ import { askAbout } from '../answered';
 import { ELEMENTS } from '../../../rules/features/build';
 import type { BetweenNews } from '../../../rules/features/between';
 import { FROM_DASH, WEAPONS } from '../../../rules/features/combat';
-import { boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, PATCHES, SEWN_IDS, sewnFeel, sewnName, SUNS, unsewn, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
+import { boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, PATCHES, SEWN_IDS, sewnBoard, sewnFeel, sewnName, SUNS, unsewn, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
 import { IMP_KIND_IDS, IMP_KINDS } from '../../../rules/features/kinds';
 import { rankOf, TIER_IDS, TIERS, TRAIT_IDS, TRAITS, type TierId, type TraitId } from '../../../rules/features/kinds/ranks';
 import { rankKnobs, rankKnobsMoved, rankMoves, rankMoved, readRankMoves } from './rank-knobs';
@@ -27,6 +27,7 @@ import { hitNumbers } from './hit-numbers';
 import { feelKnobs, inWords, isMoved, movedKnobs, movedText, movedWords, readMoved, sliderLine, type Slider } from './feel-knobs';
 import { handOver } from './hand-over';
 import { slowButtons } from './slow';
+import { knobsOf } from '../../tune';
 import { reactKnobs, reactMoved, reactText, reactWords, readReacts } from './react-knobs';
 import type { App } from './screen';
 import { clearView, foot, section } from '../sides';
@@ -268,7 +269,10 @@ export function feelPage(app: App) {
     surprise: () => { bare.delete('weapon'); wear({ ...wish, weapon: any(CHOICES.weapon) }); meet({ ...crowd, foes: Array(3).fill({ kind: any(IMP_KIND_IDS), rank: 0 }), still: true, boss: false }); },
   });
   marks.push(() => mixes.wears(feel.weapon, feel.pendant ? ELEMENTS[feel.pendant] ?? null : null, crowd.foes[0]?.kind ?? null));
-  marks.push(() => { knobs.wears([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...new Set(JOINT_IDS.map(j => feel.joints[j] ?? null))].filter(item => item !== null)); remember(); });
+  /** Patches on a whole board, if they have sliders. */
+  const sewn = (): ItemId[] => (feel.board ? [...new Set(sewnBoard(feel.board).pieces.map(p => p.item))].filter(item => !itemInfo(item).wear && knobsOf(item).length) : []);
+  let slid: Fresh | null = null;
+  marks.push(() => { knobs.wears([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...new Set([...JOINT_IDS.map(j => feel.joints[j] ?? null), ...sewn()])].filter(item => item !== null)); if (about?.sliders && about !== slid) knobs.show(about.sliders); slid = about; remember(); });
   /** For every weapon at once. Each hit has its own below. */
   const slow: Slider = { part: '', key: 'slow', name: 'Slowdown on hits, all weapons', min: 0, max: 2, step: 0.05, was: 1, get: () => slowdown.now, set: value => { slowdown.now = value; } };
   const leap: Slider = { part: '', key: 'leap', name: 'Attack out of a dash, times as fast', min: 1, max: 3, step: 0.05, was: FROM_DASH.quick, get: () => FROM_DASH.quick, set: value => { FROM_DASH.quick = value; } };
