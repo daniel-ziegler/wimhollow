@@ -37,6 +37,8 @@ export class Situation {
   private readonly boss: boolean;
   /** They only stand there and take it, for looking at your own blows. */
   private still = false;
+  /** How much further apart than usual they begin. */
+  private readonly space: number;
   /** Names in the address that the game doesn't know. */
   readonly unknown: string[] = [];
 
@@ -44,6 +46,7 @@ export class Situation {
   constructor(private readonly adventure: Adventure, private readonly player: Player, private readonly asked: { get(key: string): string | null }, private readonly apart: boolean) {
     const foes = listOf(asked.get('foes'));
     this.still = asked.get('still') !== null;
+    this.space = Math.max(0.5, Math.min(3, Number(asked.get('space')) || 1));
     this.boss = foes.some(([name]) => name === 'wartlock');
     for (const [name, count] of foes) {
       const kind = IMP_KIND_IDS.find(id => id === name);
@@ -133,7 +136,7 @@ export class Situation {
     const { x, z } = player, grudges = grudgesOf(adventure), { kinds } = this;
     this.mow();
     this.foes = kinds.map((kind, i) => {
-      const way = -2.356 + (i - (kinds.length - 1) / 2) * Math.min(0.42, 5 / kinds.length), far = this.still ? 2.2 + (i % 2) * 1.2 : 4.8 + (i % 2);
+      const way = -2.356 + (i - (kinds.length - 1) / 2) * Math.min(0.42, 5 / kinds.length) * this.space, far = this.still ? 2.2 + (i % 2) * 1.2 : 4.8 + (i % 2);
       const foe = spawnFoe(adventure, kind, x + Math.sin(way) * far, z + Math.cos(way) * far);
       if (foe && this.still) foe.hp = STANDS; else if (foe) { foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudges.add(player, foe.id, 1); }
       return foe;

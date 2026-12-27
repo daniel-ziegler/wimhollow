@@ -8,5 +8,5 @@
 .damage-name { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .damage-name span { position: absolute; transform: translate(-50%, 0); white-space: nowrap; padding: .15rem .5rem; border-radius: 1rem; background: #1d1830d0; color: #fff3c0; font: 800 .8rem Nunito, sans-serif; }
 .trying-numbers #goals { display: none; }
-@media (max-width: 740px) { #side .damage-try { top: auto; bottom: 11rem; max-height: calc(100dvh - 18rem); } }
+@media (max-width: 740px) { #side .damage-try { top: auto; bottom: 11rem; max-height: calc(100dvh - 30rem); } }
 @media (max-height: 500px) { #side .damage-try { right: auto; left: 8.8rem; top: .5rem; width: 21rem; max-height: calc(100dvh - 1rem); } }
