@@ -2,7 +2,7 @@
 // Your own blow shows at once, judged by the same rules as on the server (rules/chopping.ts). A tree falls, and something shakes loose, only when the server says so.
 // ui/features/chopping.ts brings what you press, and view/features/chopping.ts draws all of this.
 import * as THREE from 'three';
-import { AXES, bestAxe, cuts, DONE, FINDS, givesOf, gradeOf, HELD, isBig, isGood, isHeld, newPace, PACE, reachOf, treesOf, windowsOf, woodOf, workOf, type AxeId, type Grade, type Rarity, type Tree as Grown } from '../../rules/chopping';
+import { AXES, bestAxe, cuts, DONE, givesOf, gradeOf, HELD, isBig, isGood, isHeld, newPace, PACE, reachOf, treesOf, windowsOf, woodOf, workOf, type AxeId, type Grade, type Rarity, type Tree as Grown } from '../../rules/chopping';
 import type { BlowNews, ChoppingNews, FellNews } from '../../rules/features/chopping';
 import { wrap } from '../../rules/features/imps';
 import { itemInfo, type ItemId } from '../../rules/items';
@@ -136,7 +136,7 @@ export class Chopping implements Scene {
     if ('work' in news && Array.isArray(news.work)) { for (const [id, work] of news.work) { const tree = this.treeOf(id); if (tree) { tree.truth = tree.work = work; if (!work) Object.assign(tree, { cuts: [], came: 0, face: null }); } } return; }
     if ('blow' in news) this.hears(news); else if ('fell' in news) this.falls(news);
   }
-  private hears({ blow: id, by, axe, grade, long, streak, work, find }: BlowNews) {
+  private hears({ blow: id, by, axe, grade, long, streak, work, find, item }: BlowNews) {
     const tree = this.treeOf(id), person = this.game.people.get(by), own = by === this.game.you;
     if (!tree) return;
     // The server does the blows in order, and leaves out any that it doesn't believe.
@@ -151,7 +151,7 @@ export class Chopping implements Scene {
       c.axe = axe; this.start(person, c, tree, grade, isBig(long), streak, work);
       this.settles(tree);
     }
-    if (find && (own || seen)) this.shakes(tree, FINDS[tree.it.wood][find], find, by);
+    if (find && item && (own || seen)) this.shakes(tree, item, find, by);
   }
   /** How far along a tree is, with the blows of yours that the server hasn't answered yet. */
   private expects(t: Tree) { return this.sent.reduce((sum, s) => (s.tree === t ? Math.min(1, sum + s.adds) : sum), t.truth); }

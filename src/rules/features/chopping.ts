@@ -1,8 +1,9 @@
 // Every tree of the land but the giants can be cut with an axe, in worlds with gear. All of it is timing: strike when the light is on the gold part. The numbers are in rules/chopping.ts.
 // Each blow can shake something rare loose, for whoever made it. Whoever helped gets everything that the tree gives.
 import type { Adventure } from '../adventure';
-import { bestAxe, cuts, DONE, FINDS, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type Rarity, type Tree } from '../chopping';
+import { bestAxe, cuts, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type Rarity, type Tree } from '../chopping';
 import { LUCKY } from '../mining';
+import type { ItemId } from '../items';
 import { far } from '../numbers';
 import { solidRadius } from '../things';
 import type { Player } from '../world';
@@ -12,7 +13,7 @@ import { wornBy } from './gear';
 import { gainXp, XP } from './levels';
 
 /** work: how far along the tree is, from 0 to 1. long: the speed of the light. streak: how many perfect blows in a row. find: what fell out. */
-export interface BlowNews { blow: number; by: number; axe: AxeId; grade: Grade; long: number; streak: number; work: number; find: Rarity | null }
+export interface BlowNews { blow: number; by: number; axe: AxeId; grade: Grade; long: number; streak: number; work: number; /** How rare a find is, and what it is. */ find: Rarity | null; item: ItemId | null }
 /** A tree fell. helped: who gets something, and whether they cut it well. */
 export interface FellNews { fell: number; by: number; helped: [player: number, well: boolean][] }
 /** How far along trees are, for someone who arrives, and 0 for one that nobody went on with. */
@@ -52,9 +53,10 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
   part.blows++; part.work += work; if (grade === 'perfect') part.perfects++;
   tree.work += work; tree.at = now;
   const find = wish.find ?? roll(oddsOf(work, grade, wood, axe, wornBy(adventure, player).boots === LUCKY), adventure.random());
+  const item = find && findOf(wood, find, adventure.random());
   // The news comes first, so that screens know of a find before it is in the bag.
-  tell(adventure, { blow: id, by: player.id, axe, grade, long, streak, work: short(tree.work), find });
-  if (find) adventure.give(player, { [FINDS[wood][find]]: 1 });
+  tell(adventure, { blow: id, by: player.id, axe, grade, long, streak, work: short(tree.work), find, item });
+  if (item) adventure.give(player, { [item]: 1 });
   if (tree.work < DONE) return;
   trees.delete(id);
   const helped = [...adventure.players.values()].flatMap(who => { const did = tree.parts.get(adventure.key(who)); return did && (who === player || did.work >= HELPED) ? [{ who, well: did.perfects / did.blows >= WELL }] : []; });
