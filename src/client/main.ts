@@ -214,7 +214,7 @@ function take(sent: ServerMessage) {
   game.receive(message, performance.now());
   adventuring?.receive(message);
   switch (message.t) {
-    case 'welcome': calm(); online = true; hud.notice(loaded ? resetNotice() : ''); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
+    case 'welcome': if (complaint) loading.say('Walking in…'); calm(); online = true; hud.notice(loaded ? resetNotice() : ''); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
     case 'joined': hud.notice(`${message.player.name} is here`); listPeople(); break;
     case 'left': listPeople(); break;
     case 'placed': case 'removed': view.objects.update(game.land.objects.values()); view.forest?.furnished(); break;

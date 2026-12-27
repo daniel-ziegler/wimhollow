@@ -20,6 +20,8 @@ export const GEAR_ITEMS = {
   harvest_sickle: { name: 'Thistle Sickle', group: 'weapons', wear: 'weapon' },
   acorn_maul: { name: 'Thistle Hammer', group: 'weapons', wear: 'weapon' },
   acorn_shield: { name: 'Acorn Shield', group: 'weapons', wear: 'offhand' },
+  // For doing damage, see features/offhands.ts.
+  silver_knives: { name: 'Silver Throwing Knives', group: 'weapons', wear: 'offhand' },
   willow_bow: { name: 'Thistle Bow', group: 'weapons', wear: 'weapon' },
   clover_boots: { name: 'Clover Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 5000 } },
   lightning_pendant: { name: 'Lightning Pendant', group: 'weapons', wear: 'pendant' },
@@ -150,6 +152,7 @@ export const GEAR_RECIPES = {
   edelweiss_spear: { makes: 'edelweiss_spear', needs: { redwood: 3, dawnsilver: 8 } },
   storm_staff: { makes: 'storm_staff', needs: { bloom_staff: 1, redwood: 3, dawnsilver: 8 } },
   acorn_shield: { makes: 'acorn_shield', needs: { branch: 4, stone: 2, amber: 1 } },
+  silver_knives: { makes: 'silver_knives', needs: { dawnsilver: 5, soft_fur: 2 } },
   clover_boots: { makes: 'clover_boots', needs: { soft_fur: 3, moon_moss: 2, reed: 3 } },
   lightning_pendant: { makes: 'lightning_pendant', needs: { storm_pearl: 1, ice_shard: 3, horn_chip: 1 } },
   life_pendant: { makes: 'life_pendant', needs: { living_thread: 1, glow_gem: 3, reed: 2 } },

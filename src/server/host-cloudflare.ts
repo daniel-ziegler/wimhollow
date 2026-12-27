@@ -4,13 +4,16 @@ import { DurableObject } from 'cloudflare:workers';
 import { STEP_MS } from '../rules/config';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { WAS_RESET, WAS_RETURNED } from '../rules/features/testing';
-import { ADVENTURES, isWorldName, LANDS, WORLDS, type WorldName } from '../rules/lands';
+import { ADVENTURES, isWorldName, LANDS, WORLDS, type LandName, type WorldName } from '../rules/lands';
 import { openAttempts } from './attempt-save';
 import { SaveError } from '../rules/adventure';
+import type { WorldMap } from '../rules/map';
 import type { Think } from '../rules/talks';
 import { AdventureSave } from './adventure-save';
 import { thinkWith } from './claude';
+import { Health, HEALTH_PATH } from './health';
 import type { Env } from './index';
+import { landFile, readLand } from './land-file';
 import { moveLand } from './move-land';
 import { Room } from './room';
 import { Save, type Database, type Row } from './save';
@@ -18,8 +21,15 @@ import { bringBack, startOver } from './start-over';
 import { WildSave } from './wild-save';
 
 export class WorldHost extends DurableObject<Env> {
-  private room: Room;
+  /** Undefined until someone comes, so that a start that takes long counts as part of a visit. Cloudflare gives a world only 30 seconds before that. */
+  private opened: Room | undefined;
+  private readonly health: Health;
+  /** Something went wrong, and it is about to restart from the save. */
+  private over = false;
   private readonly world: WorldName;
+  private readonly db: Database;
+  /** Making a land takes seconds, so the last one is kept for a reset. Nothing changes it. */
+  private land: { readonly name: LandName; readonly map: WorldMap } | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -33,15 +43,39 @@ export class WorldHost extends DurableObject<Env> {
     const name = ctx.id.name ?? Object.keys(WORLDS).find(known => env.WORLD.idFromName(known).equals(ctx.id));
     if (!isWorldName(name)) throw new Error('No such world');
     this.world = name;
-    this.room = this.open(name, db);
+    this.health = new Health(storage.kv, () => Date.now());
+    this.health.started();
+    this.db = db;
+    // Everything else waits until this is over.
+    void ctx.blockConcurrencyWhile(() => this.fetchLand(WORLDS[name]));
+  }
+
+  private get room(): Room {
+    if (!this.opened) try { this.opened = this.open(this.world, this.db); } catch (error) { this.health.failed('It could not start', error); throw error; }
+    return this.opened;
+  }
+
+  /** The land that the build made ahead (land-file.ts). Without it the world makes its land by itself, which takes several seconds. */
+  private async fetchLand(name: LandName) {
+    try {
+      const file = await this.env.ASSETS.fetch(`https://assets${landFile(name)}`, { signal: AbortSignal.timeout(5000) });
+      if (file.status === 404) { await file.body?.cancel(); return; }
+      if (!file.ok || !file.body) throw new Error(`Status ${file.status}`);
+      const bytes = await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      this.land = { name, map: readLand(name, new Uint8Array(bytes)) };
+    } catch (error) { this.health.failed('The land made ahead was no use, so the world makes it again', error); }
+  }
+  private landOf(name: LandName): WorldMap {
+    if (this.land?.name !== name) this.land = { name, map: LANDS[name]() };
+    return this.land.map;
   }
 
   private open(name: WorldName, db: Database): Room {
     const wild = name === 'main' ? undefined : new WildSave(db, WORLDS[name]);
-    const adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), think: ADVENTURES[name].gear ? this.think() : undefined, failed: (what: string, error: unknown) => console.error(`Error in ${what}. The rest of the world goes on`, error), startOver: () => this.startOver(name, db), bringBack: () => this.bringBack(name, db) };
+    const adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), think: ADVENTURES[name].gear ? this.think() : undefined, failed: (what: string, error: unknown) => { console.error(`Error in ${what}. The rest of the world goes on`, error); this.health.failed(what, error); }, startOver: () => this.startOver(name, db), bringBack: () => this.bringBack(name, db) };
     const save = new Save(db);
-    const moved = wild && moveLand(db, WORLDS[name], wild, save, adventure?.save);
-    return new Room(moved ?? LANDS[wild?.land ?? WORLDS[name]](), save, () => Date.now(), wild, adventure);
+    const moved = wild && moveLand(db, WORLDS[name], wild, save, adventure?.save, land => this.landOf(land));
+    return new Room(moved ?? this.landOf(wild?.land ?? WORLDS[name]), save, () => Date.now(), wild, adventure);
   }
 
   /** An answer comes back later. If the world was reset meanwhile, nobody waits for it, and it must not reach the new save. */
@@ -65,13 +99,14 @@ export class WorldHost extends DurableObject<Env> {
   }
   private openAgain(name: WorldName, db: Database, said: string) {
     const old = this.room;
-    this.room = this.open(name, db);
+    this.opened = this.open(name, db);
     old.end(said);
   }
 
   /** index.ts has already checked the pass. Nothing else can reach this. */
   override async fetch(request: Request): Promise<Response> {
     if (new URL(request.url).pathname === ATTEMPTS_PATH) return Response.json(this.room.attempts(this.world), { headers: { 'Cache-Control': 'no-store' } });
+    if (new URL(request.url).pathname === HEALTH_PATH) return Response.json({ world: this.world, resting: this.room.empty, ...this.health.report() });
     const { 0: browser, 1: server } = new WebSocketPair();
     // Plain accept(), not Cloudflare's hibernating sockets: the timer keeps this object awake while anyone plays,
     // and with nobody connected it goes to sleep by itself.
@@ -86,15 +121,20 @@ export class WorldHost extends DurableObject<Env> {
   }
 
   private runTimer() {
-    if (this.room.empty) { if (this.timer !== undefined) clearInterval(this.timer); this.timer = undefined; }
-    else this.timer ??= setInterval(() => this.safely(() => { this.room.step(); this.runTimer(); }), STEP_MS);
+    if (this.room.empty) { if (this.timer !== undefined) clearInterval(this.timer); this.timer = undefined; this.health.rests(); }
+    else this.timer ??= setInterval(() => this.safely(() => { this.health.stepped(); this.room.step(); this.runTimer(); }), STEP_MS);
   }
 
   /** An error inside one feature never gets here, unless the save failed (`guarded` in rules/adventure.ts). After any other, memory and save may differ. Restart from the save, and browsers reconnect. */
   private safely(work: () => void) {
+    if (this.over) return;
     try { work(); } catch (error) {
       console.error('World error, restarting from the save', error);
-      this.ctx.abort('World error');
+      this.over = true;
+      this.health.failed('World error, restarting from the save', error);
+      // Not before that is written down.
+      const restart = () => this.ctx.abort('World error');
+      this.ctx.storage.sync().then(restart, restart);
     }
   }
 }

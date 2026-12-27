@@ -1,6 +1,7 @@
 #side .offhand-try { display: grid; gap: .55rem; width: 19rem; max-width: calc(100vw - 2rem); position: fixed; right: max(.8rem, env(safe-area-inset-right)); top: 6.2rem; z-index: 4; max-height: calc(100vh - 13rem); max-height: calc(100dvh - 13rem); overflow-y: auto; box-sizing: border-box; padding: .8rem; border-radius: 14px; background: #1d1830e0; color: #fff3c0; pointer-events: auto; }
 #side .offhand-try[hidden] { display: none; }
 .offhand-try strong { display: block; font-size: .85rem; margin-bottom: .25rem; }
+#side .offhand-try .row { display: block; }
 .offhand-try p { margin: 0; font-size: .85rem; line-height: 1.35; text-align: left; }
 .offhand-try .does { color: #8fd8c4; }
 .offhand-try .does[hidden] { display: none; }

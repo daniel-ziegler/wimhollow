@@ -4,10 +4,11 @@ import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { isHeld, treesOf } from '../src/rules/chopping';
 import { USE_REACH } from '../src/rules/config';
 import type { Land } from '../src/rules/land';
-import { LANDS, WORLDS, type LandName } from '../src/rules/lands';
-import type { WorldMap } from '../src/rules/map';
+import { HOME, LANDS, WORLDS, type LandName } from '../src/rules/lands';
+import { seeded, type WorldMap } from '../src/rules/map';
 import { arrivalOn } from '../src/rules/waterfall';
 import { World } from '../src/rules/world';
+import { readLand, writeLand } from '../src/server/land-file';
 
 // If one of these fails, put that land back as it was and add the new one under a new name in lands.ts. A new name gets a line here.
 const SUMS: Record<LandName, number> = {
@@ -69,3 +70,18 @@ it('no closed place opens when people cut every tree that they can', () => {
   const after = new Set(shut()), opened = before.filter(t => !after.has(t));
   expect(opened).toEqual([]);
 });
+
+it('starts the server on the same land from the file that the build makes', () => {
+  const name = WORLDS[HOME], whole = LANDS[name](), quick = readLand(name, writeLand(name));
+  for (const part of ['size', 'spawn', 'tiles', 'scenery', 'solids', 'boss', 'arena', 'places'] as const) expect(JSON.stringify((quick as WorldMap)[part]), part).toBe(JSON.stringify((whole as WorldMap)[part]));
+  const random = seeded(1), spots = Array.from({ length: 20_000 }, () => [random() * 800 - 40, random() * 800 - 40] as const);
+  const same = (a: object, b: object, path: string) => {
+    for (const [key, one] of Object.entries(a)) {
+      const other = (b as Record<string, unknown>)[key], here = `${path}.${key}`;
+      if (here === 'wild.scenery') continue; // only drawing asks for it
+      if (typeof one === 'function') expect(spots.find(([x, z]) => !Object.is(one(x, z), (other as typeof one)(x, z))), here).toBeUndefined();
+      else if (one && typeof one === 'object') same(one, other as object, here); else expect(other, here).toBe(one);
+    }
+  };
+  same(whole.wild!, quick.wild!, 'wild');
+}, 60_000);

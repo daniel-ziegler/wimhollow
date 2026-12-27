@@ -6,6 +6,7 @@ import type { Element, SlotBuild } from '../../rules/features/build';
 import { isWeapon, WEAPONS } from '../../rules/features/combat';
 import { FIRE, LIFE, LIGHTNING, STRENGTH, THROW, TWICE } from '../../rules/features/elements';
 import { BALM, SICKLE, staffOf } from '../../rules/features/healing';
+import { KNIVES } from '../../rules/features/offhands';
 import { GUARD } from '../../rules/features/shield';
 import { itemInfo, type ItemId } from '../../rules/items';
 
@@ -45,6 +46,8 @@ function steals(hits: readonly number[], gaps: readonly number[]): number[] {
   let room: number = most;
   return hits.map((damage, i) => { const much = Math.min(room, damage * part); room = Math.min(most, room - much + gaps[i]! / 1000 * most); return much; });
 }
+/** The Silver Bow's second shot is two arrows, and both hit whoever stands there. */
+const arrowsIn = (item: ItemId, move: number) => (item === 'ramhorn_bow' && move === 1 ? 2 : 1);
 /** Things that happen twice with a Twin Cherry, the second time weaker. */
 const again = (n: number, twice: boolean) => (twice ? [tenth(n), tenth(n * TWICE.part)] : [tenth(n)]);
 /** A main hand and a shield don't act twice with it: they are this much stronger. */
@@ -56,11 +59,11 @@ export function numbersOf(piece: SlotBuild): Numbers {
   const { item, element, stronger, quicker, bigger, twice, mends } = piece, power = powerOf(piece), wait = itemInfo(item).dash?.recharge ?? 0;
   const all = { bigger, ...(mends && { balm: BALM.heals }) }, dash = { wait: wait / quicker, charges: (itemInfo(item).dash?.charges ?? 0) + (twice ? 1 : 0) };
   if (isWeapon(item)) {
-    const staff = staffOf(item), { moves } = WEAPONS[item], hits = (staff ? staff.pulses.map(p => p.damage) : moves.map(m => m.damage)).map(n => tenth(n * power)), end = hits.length - 1, stolen = element === 'life' && !staff ? steals(hits, moves.map(m => m.time / quicker)) : [];
+    const staff = staffOf(item), { moves } = WEAPONS[item], hits = (staff ? staff.pulses.map(p => p.damage) : moves.map(m => m.damage)).map(n => tenth(n * power)), end = hits.length - 1, stolen = element === 'life' && !staff ? steals(hits.map((n, i) => n * arrowsIn(item, i)), moves.map(m => m.time / quicker)) : [];
     const heals = hits.map((_, i) => tenth((staff ? staff.pulses[i]!.heals * power : item === 'harvest_sickle' && i === end ? SICKLE.heals * power : 0) + (stolen[i] ?? 0) + (staff && element === 'life' && i === end ? LIFE.health : 0)));
     return {
       ...all, time: moves.reduce((sum, m) => sum + m.time, 0) / quicker,
-      deals: hits.map((n, i) => tenth(n + (element === 'fire' ? burns(n) : 0) + (element && element !== 'life' && i === end ? LAST[element] : 0))),
+      deals: hits.map((n, i) => tenth((n + (element === 'fire' ? burns(n) : 0)) * arrowsIn(item, i) + (element && element !== 'life' && i === end ? LAST[element] : 0))),
       ...(element === 'lightning' && { jumps: hits.map(jumps) }), ...(heals[end] && { heals }), ...(staff && element === 'life' && { grows: LIFE.health }), ...(stolen.length && { stolen: stolen.reduce((a, b) => a + b, 0) }),
     };
   }
@@ -69,6 +72,7 @@ export function numbersOf(piece: SlotBuild): Numbers {
       const extra = STRENGTH * power;
       return { ...all, wait: GUARD.wait / quicker, deals: [tenth(tenth(GUARD.damage * power) + (element === 'fire' ? burns(extra) : 0))], ...(element === 'lightning' && { jumps: [jumps(extra)] }), ...(element === 'life' && { heals: [LIFE.health], grows: LIFE.health }) };
     }
+    case 'silver_knives': return { ...all, wait: KNIVES.wait / quicker, ...withElement(tenth(KNIVES.damage * power), element) };
     case 'leather_boots': return { ...all, ...dash, ...(element && { deals: [tenth(TRAIL.damage * stronger)] }) };
     case 'clover_boots': return { ...all, ...dash, heals: [tenth(CLOVER.heals * stronger)], ...(element && withElement(tenth(CLOVER.damage * stronger), element)), ...(element === 'life' && { grows: LIFE.health }) };
     case 'life_pendant': { const [first = 0, ...more] = again(LIFE.heals * stronger, twice); return { ...all, wait: THROW.every / quicker, heals: [tenth(first + LIFE.health), ...more], grows: LIFE.health }; }

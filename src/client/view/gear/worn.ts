@@ -35,7 +35,7 @@ function thistle(size: number, around = 11): THREE.BufferGeometry[] {
   return [lathe([[0, 0], [size * 0.5, size * 0.06], [size * 0.92, size * 0.45], [size, size * 0.9], [size * 0.8, size * 1.35], [0, size * 1.45]], leaves[1]), ...cup, ...petals];
 }
 /** Turned and moved, with the ink lines that its corners remember turned along. */
-const placed = (parts: THREE.BufferGeometry[], at: Three, turn: Three) => parts.map(g => put(g, at, turn));
+export const placed = (parts: THREE.BufferGeometry[], at: Three, turn: Three) => parts.map(g => put(g, at, turn));
 /** A thorn that points along `a`, in radians from straight up toward +x. */
 const thorn = (x: number, y: number, a: number, long = 0.13, wide = 0.034) => piece(new THREE.ConeGeometry(wide, long, 6).translate(0, long * 0.35, 0), THORN, [x, y, 0], [0, 0, -a]);
 

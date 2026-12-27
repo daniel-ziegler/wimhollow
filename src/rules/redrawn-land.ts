@@ -1,6 +1,7 @@
 // The forest with its water, dirt paths and openings where somebody drew them on a map of the world.
 //
 // Like forest.ts, this may only use + - * / and square roots, because every browser and the server must grow the same.
+import { filled } from './ahead';
 import { CHUNK, noise, type Wild } from './forest';
 import type { Scenery, Tile, WorldMap } from './map';
 import { along, TO_HOLLOW, trailTo } from './trail';
@@ -75,21 +76,23 @@ export function stretches(lines: readonly (readonly Point[])[]): Stretch[] {
 /** How far it is to the water's edge. Below 0 is water. */
 function waterOf(ponds: Layout['ponds'], size: number): Grid {
   const water = new Grid(-PAST, size + PAST, FINE, FAR), { values, across } = water, wet = new Uint8Array(values.length);
-  values.fill(FAR * FAR);
-  for (const points of ponds) {
-    const ring = along(points, PIECES, true);
-    ring.forEach((a, n) => {
-      const b = ring[(n + 1) % ring.length]!, straight = piece(a, b);
-      water.near(Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), FAR, (i, x, z) => { const far = apart(straight, x, z); if (far < values[i]!) values[i] = far; });
-      // Each piece turns around everything to the right of it. What was turned an odd number of times is inside.
-      const [top, low] = a[1] < b[1] ? [a, b] : [b, a];
-      for (let j = Math.max(0, Math.ceil((top[1] + PAST) / FINE)); j < across && j * FINE - PAST < low[1]; j++) {
-        const x = top[0] + ((j * FINE - PAST - top[1]) / (low[1] - top[1])) * (low[0] - top[0]);
-        for (let i = Math.max(0, Math.ceil((x + PAST) / FINE)); i < across; i++) wet[j * across + i]! ^= 1;
-      }
-    });
-  }
-  for (let i = 0; i < values.length; i++) values[i] = Math.sqrt(values[i]!) * (wet[i] ? -1 : 1);
+  filled([values], () => {
+    values.fill(FAR * FAR);
+    for (const points of ponds) {
+      const ring = along(points, PIECES, true);
+      ring.forEach((a, n) => {
+        const b = ring[(n + 1) % ring.length]!, straight = piece(a, b);
+        water.near(Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), FAR, (i, x, z) => { const far = apart(straight, x, z); if (far < values[i]!) values[i] = far; });
+        // Each piece turns around everything to the right of it. What was turned an odd number of times is inside.
+        const [top, low] = a[1] < b[1] ? [a, b] : [b, a];
+        for (let j = Math.max(0, Math.ceil((top[1] + PAST) / FINE)); j < across && j * FINE - PAST < low[1]; j++) {
+          const x = top[0] + ((j * FINE - PAST - top[1]) / (low[1] - top[1])) * (low[0] - top[0]);
+          for (let i = Math.max(0, Math.ceil((x + PAST) / FINE)); i < across; i++) wet[j * across + i]! ^= 1;
+        }
+      });
+    }
+    for (let i = 0; i < values.length; i++) values[i] = Math.sqrt(values[i]!) * (wet[i] ? -1 : 1);
+  });
   return water;
 }
 
@@ -124,12 +127,15 @@ export function withLayout(land: WorldMap, layout: Layout, stonesAlong = TO_HOLL
     const k = Math.max(0, 1 - ((gx - x) * (gx - x) + (gz - z) * (gz - z)) / (REACH * REACH));
     grid.values[i]! += trees * k * k;
   });
-  for (const s of land.scenery) if (isTree(s)) { count(were, s.x, s.z); if (!gone.has(s.id)) count(are, s.x, s.z); }
-  for (const s of oaks) { count(are, s.x, s.z); count(more, s.x, s.z); }
-  const tiles = land.tiles.map((was, i): Tile => {
-    const x = (i % size) + 0.5, z = Math.floor(i / size) + 0.5, is = shore(x, z) < -0.1 ? 'water' : path(x, z) < 1 ? 'path' : 'grass';
-    if (is === 'grass' && was !== 'grass') count(were, x, z, 1 / 16); // about as many trees as woods would have there
-    return is;
+  let tiles: Tile[] = [];
+  filled([were.values, are.values, more.values], () => {
+    for (const s of land.scenery) if (isTree(s)) { count(were, s.x, s.z); if (!gone.has(s.id)) count(are, s.x, s.z); }
+    for (const s of oaks) { count(are, s.x, s.z); count(more, s.x, s.z); }
+    tiles = land.tiles.map((was, i): Tile => {
+      const x = (i % size) + 0.5, z = Math.floor(i / size) + 0.5, is = shore(x, z) < -0.1 ? 'water' : path(x, z) < 1 ? 'path' : 'grass';
+      if (is === 'grass' && was !== 'grass') count(were, x, z, 1 / 16); // about as many trees as woods would have there
+      return is;
+    });
   });
   const woods = (x: number, z: number) => Math.min(1, old.woods(x, z) * Math.min(1, (are.at(x, z) + 0.2) / (were.at(x, z) + 0.2)) + more.at(x, z) * 0.6);
 

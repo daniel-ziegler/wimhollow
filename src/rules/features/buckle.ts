@@ -32,6 +32,7 @@ export const LENT = {
     harvest_sickle: { damage: 5, reach: 2, arc: Math.PI, push: 1.6, stagger: 4 },
     willow_bow: { damage: 6, reach: 4, arc: 0.3, push: 1.4, stagger: 4 },
     acorn_shield: { damage: 6, reach: 1.8, arc: 1.2, push: 8, stagger: 6, daze: 500 },
+    silver_knives: { damage: 7, reach: 4, arc: 0.3, push: 1, stagger: 4 },
   } as { readonly [I in ItemId]?: Hit },
   /** For the person and for the friend within `near` who needs it most. */
   heals: { bloom_staff: 4, cloud_staff: 5, harvest_sickle: 2 } as { readonly [I in ItemId]?: number }, near: 7,

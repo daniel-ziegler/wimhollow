@@ -1,0 +1,69 @@
+// What the off-hands for doing damage look like when they are used. See rules/features/offhands.ts.
+import * as THREE from 'three';
+import { KNIVES, type OffhandNews } from '../../../rules/features/offhands';
+import { clamp } from '../../../rules/numbers';
+import { fightOf } from '../../fight';
+import { fireballsOf } from '../../fireball';
+import type { Game } from '../../game';
+import { Ribbon } from '../../pack/vine';
+import { knifeShape } from '../gear/offhands';
+import { Batch } from '../ink';
+import { freeFist } from '../people';
+import { join } from '../shapes';
+import type { FeatureView, Scene } from './scene';
+
+/** From the camera into the world. */
+const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ'))), UP = new THREE.Vector3(0, 1, 0);
+const SILVER = ['#5d6a86', '#a9c2e4', '#fbfeff'];
+/** How long a knife takes to come back, in milliseconds. */
+const BACK = 260;
+/** How many knives you have. */
+let left: number = KNIVES.most;
+export const knivesLeft = () => left;
+
+/** Coming back, they spin and rise in an arc. */
+interface Thrown { from: THREE.Vector3; to: () => THREE.Vector3; at: number; ms: number; back: boolean }
+interface Trail { ribbon: Ribbon; of: Thrown }
+
+function live(game: Game): Scene {
+  const group = new THREE.Group(), fight = fightOf(game), knives = new Batch(join(knifeShape([0, -0.28, 0])));
+  group.add(knives.group);
+  let thrown: Thrown[] = [], trails: Trail[] = [];
+  const hand = (id: number) => { const p = game.people.get(id), at = p && freeFist(p.shown, p.pose); return at ? new THREE.Vector3(at.x, at.y, at.z) : null; };
+  const drop = ({ ribbon }: Trail) => { group.remove(ribbon.mesh); ribbon.dispose(); };
+  const where = (f: Thrown, k: number) => f.from.clone().lerp(f.to(), k).addScaledVector(UP, f.back ? Math.sin(k * Math.PI) * 0.7 : 0);
+  const send = (f: Thrown) => { const ribbon = new Ribbon(SILVER); ribbon.mesh.visible = false; group.add(ribbon.mesh); thrown.push(f); trails.push({ ribbon, of: f }); };
+
+  return {
+    group, early: true,
+    welcome() { trails.forEach(drop); trails = []; thrown = []; },
+    news(news) {
+      const m = news as OffhandNews, now = performance.now();
+      if (m.t === 'knives') { left = m.left; return; }
+      const from = hand(m.by);
+      if (!from) return;
+      if (m.t === 'knife') {
+        fireballsOf(game).cast(m.by, m.dir, now);
+        const to = new THREE.Vector3(from.x + Math.sin(m.dir) * m.far, 0.6, from.z + Math.cos(m.dir) * m.far);
+        send({ from, to: () => to, at: now, ms: Math.max(60, m.ms), back: false });
+        fight.note({ t: 'swing', who: m.by, move: 0, weapon: 'fists' });
+      } else for (let i = 0; i < m.count; i++) { let last = from; send({ from: new THREE.Vector3(m.x, 0.7, m.z), to: () => (last = hand(m.by) ?? last), at: now + i * 80, ms: BACK, back: true }); }
+    },
+    frame(now) {
+      thrown = thrown.filter(f => now < f.at + f.ms);
+      knives.place(thrown.filter(f => now >= f.at).map(f => {
+        const q = clamp((now - f.at) / f.ms), way = f.to().sub(f.from), turn = new THREE.Quaternion().setFromUnitVectors(UP, way.lengthSq() ? way.normalize() : UP);
+        if (f.back) turn.premultiply(new THREE.Quaternion().setFromAxisAngle(EYE, now * 0.03));
+        return new THREE.Matrix4().compose(where(f, q), turn, new THREE.Vector3(1.2, 1.2, 1.2));
+      }));
+      trails = trails.filter(t => {
+        const { of, ribbon } = t, q = (now - of.at) / of.ms;
+        if (now > of.at + of.ms + 120) { drop(t); return false; }
+        if (q >= 0) ribbon.show(k => where(of, k), clamp(q - 0.45), clamp(q), () => 0.05, EYE);
+        return true;
+      });
+    },
+  };
+}
+
+export const offhands = { live: game => (game.gear ? live(game) : { group: new THREE.Group() }) } satisfies FeatureView;

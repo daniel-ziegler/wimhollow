@@ -10,7 +10,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 
 | To add | Do this |
 | --- | --- |
-| What an off-hand piece or a pendant does | Put `{ wait, use }` into `ABILITIES` in `features/abilities.ts`. The press, the wait and what the slot shows are done. Import only types from there in a file that it imports. The Fire Pendant keeps its own way in `fireball.ts` |
+| What an off-hand piece or a pendant does | Put `{ wait, use }` into `ABILITIES` in `features/abilities.ts`. The press, the wait and what the slot shows are done. Import only types from there in a file that it imports. The Fire Pendant keeps its own way in `fireball.ts`. An off-hand that lives off the main hand's hits listens to `STRUCK` in `combat.ts`, and `offhands.ts` shows how one swing counts once. Harm it with `harm`, which never sets off `STRUCK`, so nothing runs in circles |
 | Something on top of a weapon's blow, such as an element or grudge | Add a function to `STRUCK` in `features/combat.ts`. It is called after each blow that landed, only here. `SWUNG` is called once for each swing after that, also for one that hit nobody |
 | What fire, lightning or life does | `features/elements.ts`: the numbers are at the top, `BLOWS` has what each adds to a blow, and `cast` what the pendants throw. `harm`, `stun`, `heal` and `enemiesNear` in `combat.ts` do the rest |
 | How an element looks | Only `client/pack/look.ts`. Its settings are final and shared with the effects playground, so ask before you change them. `client/pack/fx.ts` has the effects, `pack/sting.ts` how enemies react, and `view/features/elements.ts` draws what the server tells |
