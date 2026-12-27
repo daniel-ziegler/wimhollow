@@ -115,7 +115,7 @@ export const WIDE_GARDENS: { readonly [board: string]: Point } = {
   // On the first trail, between the start and the ruin. The first three gardens lie just outside it, 31 to 64 tiles from the start.
   dawn: [59, 74.5],
   // Up to 120 tiles: small ones that show something new, and two of middling size.
-  'even-1': [96, 108], 'hogs-small': [64, 128], 'mole-small': [160, 48], 'even-2': [30, 186],
+  'even-1': [96, 108], 'hogs-small': [64, 128], 'mole-first': [160, 48], 'even-2': [30, 186],
   // Up to 220: middling ones with thistlehogs or a tunnel.
   'hogs-mid': [140, 196], 'mole-mid': [144, 231],
   // Up to 320: the hard ones begin, the easier of them first.
