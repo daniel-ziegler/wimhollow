@@ -238,7 +238,7 @@ function live(game: Game): Scene {
       // What lies on the string. The string itself is drawn with the bow, see people.ts. The next arrow is there again as soon as the hand is, and stays there between two shots.
       for (const person of game.people.values()) {
         const swing = fight.swings.get(person.id), bow = !!person.holds && kinOf(person.holds) === 'willow_bow' && person.drawn >= 1, busy = !!swing && fight.busy(person.id, now), ms = swing ? (now - swing.at) * swing.quick : 1e9, goes = swing ? looseAt(swing.weapon, swing.move) : 0, draws = busy && ms < goes && !loosed.has(swing);
-        const next = draws || !!swing && ms > goes + (moveIn(swing.weapon, swing.move).time - goes) * 0.55 && (person.pose?.blade?.loose ?? 0) < 0.3, was = ready.get(person.id) ?? 0, much = clamp(was + (next ? 1 : -1) * seconds / 0.08);
+        const next = draws || !!swing && ms > goes + (moveIn(swing.weapon, swing.move).time - goes) * 0.85 && (person.pose?.blade?.loose ?? 0) < 0.3, was = ready.get(person.id) ?? 0, much = clamp(was + (next ? 1 : -1) * seconds / 0.08);
         if (!bow) { ready.delete(person.id); continue; }
         ready.set(person.id, much);
         if (much < 0.05) continue;
