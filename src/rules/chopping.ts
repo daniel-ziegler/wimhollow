@@ -7,7 +7,7 @@ import type { Land } from './land';
 import type { Scenery } from './map';
 import { mix } from './numbers';
 
-/** From the first to the last level: the green trees of the forest and the white birches, the purple trees of the Hollow, and the giants. The words are older than that, and saved worlds hold them in the names of items. */
+/** From the first to the last level: the green trees of the forest, the purple trees of the Hollow, and the white birches. The words are older than that, and saved worlds hold them in the names of items: 'birch' is a green tree, and 'redwood' a birch. */
 export type Wood = 'birch' | 'oak' | 'redwood';
 export interface WoodInfo {
   many: string; /** The axe that it takes at least, from 1 to 3. */ level: number;
@@ -18,23 +18,23 @@ export interface WoodInfo {
 export const WOODS: Readonly<Record<Wood, WoodInfo>> = {
   birch: { many: 'green trees', level: 1, gives: { birch_wood: 3, branch: 3 }, wood: 'birch_wood', well: 1, tough: 0.7, eases: 1.15, hides: 0.7, back: 10 * 60_000 },
   oak: { many: 'the purple trees', level: 2, gives: { oak_wood: 3, branch: 4 }, wood: 'oak_wood', well: 1, tough: 1.2, eases: 1, hides: 1, back: 15 * 60_000 },
-  redwood: { many: 'the giant trees', level: 3, gives: { redwood: 5, branch: 4 }, wood: 'redwood', well: 2, tough: 2.2, eases: 0.85, hides: 1.8, back: 20 * 60_000 },
+  redwood: { many: 'the white birches', level: 3, gives: { redwood: 3, branch: 4 }, wood: 'redwood', well: 1, tough: 1.7, eases: 0.85, hides: 1.5, back: 20 * 60_000 },
 };
 export const WOOD_IDS = Object.keys(WOODS) as Wood[];
 
 // ---- which trees ----
 /** Every tree that grows in the world, by its number in the land. */
 export interface Tree { readonly id: number; readonly x: number; readonly z: number; readonly wood: Wood; readonly item: Scenery; /** How wide its trunk is for walking. */ readonly wide: number }
-/** What a tree gives, or null for anything that isn't a tree. */
+/** What a tree gives, or null for anything that nobody can cut. The giant trees are among those. */
 export function woodOf({ kind, look }: Scenery): Wood | null {
   if (kind === 'oak') return 'birch';
   if (kind === 'hollowtree') return 'oak';
-  const key = kind === 'grand' ? GRANDS[look!]!.key : '';
-  return key.startsWith('birch') ? 'birch' : key.startsWith('trunk') ? 'redwood' : null;
+  return kind === 'grand' && GRANDS[look!]!.key.startsWith('birch') ? 'redwood' : null;
 }
-export const nameOf = ({ item, wood }: Tree) => (item.kind === 'oak' ? 'Tree' : item.kind === 'hollowtree' ? 'Purple tree' : wood === 'birch' ? 'Birch' : 'Giant tree');
+export const isGiant = ({ kind, look }: Scenery) => kind === 'grand' && GRANDS[look!]!.key.startsWith('trunk');
+export const nameOf = ({ wood }: Tree) => ({ birch: 'Tree', oak: 'Purple tree', redwood: 'Birch' })[wood];
 const known = new WeakMap<Land['map'], ReadonlyMap<number, Tree>>();
-/** All trees of a land, standing or not. */
+/** All trees of a land that can be cut, standing or not. */
 export function treesOf({ map }: Pick<Land, 'map'>): ReadonlyMap<number, Tree> {
   let all = known.get(map);
   if (!all) {
@@ -120,7 +120,7 @@ export const FINDS = {
 /** How many of each fall out of one whole tree, with the first axe, no luck, and only good blows. */
 const ODDS: Record<Rarity, number> = { uncommon: 1 / 15, rare: 1 / 300, superb: 1 / 2500, epic: 1 / 15_000 };
 /** How many times as likely each gets with an axe, with luck, and with a perfect blow. */
-const BETTER: Record<Rarity, { axe: Record<AxeId, number>; lucky: number; perfect: number }> = {
+export const BETTER: Record<Rarity, { axe: Record<AxeId, number>; lucky: number; perfect: number }> = {
   uncommon: { axe: { axe_stone: 1, axe_amber: 1.25, axe_silver: 1.6 }, lucky: 1.5, perfect: 2 }, rare: { axe: { axe_stone: 1, axe_amber: 1.4, axe_silver: 2 }, lucky: 2.5, perfect: 2.4 },
   superb: { axe: { axe_stone: 1, axe_amber: 1.7, axe_silver: 3 }, lucky: 3.2, perfect: 2.8 }, epic: { axe: { axe_stone: 1, axe_amber: 2, axe_silver: 4 }, lucky: 4, perfect: 3.125 },
 };

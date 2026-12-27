@@ -1,5 +1,5 @@
 // SHOW=chopping on a page made for trying begins beside green trees with a Stone Axe and what the better ones take, and SHOW=chopping-silver with the best axe. SHOW=chopping-uncommon, -rare, -superb and -epic shake that loose with every blow.
-// AT=505,88 begins among birches, AT=240,250 among the purple trees and AT=80,470 beside a giant one, all in the world `wide`.
+// AT=240,250 begins among the purple trees and AT=505,88 among birches, both in the world `wide`.
 import type { Adventure } from '../adventure';
 import type { Rarity } from '../chopping';
 import type { Player } from '../world';

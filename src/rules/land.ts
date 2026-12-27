@@ -1,4 +1,3 @@
-import { woodOf } from './chopping';
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK, oakFoot } from './forest';
 import { hasRoom, isBeyond, keepClear } from './mountain';
@@ -49,8 +48,6 @@ export class Land {
   readonly puddles = new Map<number, { x: number; z: number; radius: number; deep?: boolean }>();
 
   readonly felled = new Set<number>();
-  /** The giant trees. Their stumps are as wide as a house, so nobody walks through one where such a tree was felled. */
-  private readonly giants = new Set<number>();
   /** By chunk. */
   readonly cleared = new Map<number, Cleared>();
 
@@ -59,7 +56,6 @@ export class Land {
       const item = map.wild && grown.kind === 'oak' ? { ...grown, radius: oakFoot(grown) } : grown;
       const key = this.key(Math.floor(item.x), Math.floor(item.z));
       this.sceneryByTile.set(key, [...(this.sceneryByTile.get(key) ?? []), item]);
-      if (woodOf(item) === 'redwood') this.giants.add(item.id);
     }
     for (const solid of map.solids ?? []) {
       const key = this.key(Math.floor(solid.x), Math.floor(solid.z)), there = this.solidsByTile.get(key);
@@ -139,16 +135,13 @@ export class Land {
     return [...changed];
   }
 
-  /** Whether something that was felled left its place open. */
-  private isGone(id: number) { return this.felled.has(id) && !this.giants.has(id); }
-
   /** Solid round things near a point. A wall counts as a small circle at its nearest point. */
   private *solidsNear(x: number, z: number, walls = true): Generator<Circle> {
     const cx = Math.floor(x), cz = Math.floor(z);
     for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
       if (!this.known(tx, tz)) continue;
-      for (const item of this.sceneryByTile.get(this.key(tx, tz)) ?? []) if (!this.isGone(item.id)) yield item;
-      for (const solid of this.solidsByTile.get(this.key(tx, tz)) ?? []) if (solid.of === undefined || !this.isGone(solid.of)) yield solid;
+      for (const item of this.sceneryByTile.get(this.key(tx, tz)) ?? []) if (!this.felled.has(item.id)) yield item;
+      for (const solid of this.solidsByTile.get(this.key(tx, tz)) ?? []) if (solid.of === undefined || !this.felled.has(solid.of)) yield solid;
       const object = this.objectAt(tx, tz);
       if (object) yield { x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius };
       for (const thing of this.thingsByTile.get(this.key(tx, tz)) ?? []) {
@@ -201,8 +194,8 @@ export class Land {
     for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
       if (!this.known(tx, tz)) continue;
       const key = this.key(tx, tz), scenery = this.sceneryByTile.get(key), solids = this.solidsByTile.get(key), object = this.byTile.get(key), things = this.thingsByTile.get(key);
-      if (scenery) for (const s of scenery) if (hits(s) && !this.isGone(s.id)) return false;
-      if (solids) for (const s of solids) if (hits(s) && (s.of === undefined || !this.isGone(s.of))) return false;
+      if (scenery) for (const s of scenery) if (hits(s) && !this.felled.has(s.id)) return false;
+      if (solids) for (const s of solids) if (hits(s) && (s.of === undefined || !this.felled.has(s.of))) return false;
       if (object && hits({ x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius })) return false;
       if (things) for (const thing of things) {
         const wide = solidRadius(thing);
