@@ -1,9 +1,10 @@
-// What the second tier of weapons does on top of its blows: the Silver Sword's feathers of light, the two rings of the Silver Hammer, the Silver Greatsword on its way and back, the waves of light from the Silver Staff, the lightning of the Silver Storm Staff, and the streak of a stab. See rules/features/tiers.ts.
+// What the second tier of weapons does on top of its blows: the Silver Sword's feathers of light, the two rings of the Silver Hammer, the Silver Greatsword on its way and back, the waves of light from the Silver Wand, the lightning of the Silver Storm Staff, the light on the Silver Spear while it is charged, and the streak of a stab. See rules/features/tiers.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { clamp } from '../../../rules/numbers';
+import { rushCharge, stabsAfter } from '../../../rules/features/spear';
 import { chargeOf, jumpsOf } from '../../../rules/features/storm-staff';
-import { WEAPONS, type Weapon } from '../../../rules/features/combat';
+import { moveIn, WEAPONS, type Weapon } from '../../../rules/features/combat';
 import { bladeAt, HURL } from '../../../rules/features/hurl';
 import type { TierNews } from '../../../rules/features/tier-news';
 import { wideAt } from '../../../rules/features/cloud-staff';
@@ -15,8 +16,9 @@ import type { Game, Person } from '../../game';
 import { DAWN, DAWNLIGHT, LIFE } from '../gear/dawnsilver';
 import { frostfang } from '../gear/second-tier';
 import { Batch } from '../ink';
+import { windingUp } from '../moves/storm-dance';
 import { onBlade, tipOf } from '../people';
-import { cutOf } from './combat';
+import { cutOf, FACING } from './combat';
 import type { FeatureView, Scene } from './scene';
 
 /** The outer and the inner color of each, by element. */
@@ -35,7 +37,7 @@ function feather(thin: number) {
 interface Wave { x: number; z: number; /** Null for a ring. */ dir: number | null; far: number; wide: number; soft: number; at: number; ends: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
 
 const LIGHT_FADES = 240, shapes = new Map<string, THREE.BufferGeometry>();
-/** The light of the Silver Staff: a white edge in front, green behind it that runs out on the ground, and a low curtain that stands up from the edge and fades. It goes toward +z and reaches one tile to each side. */
+/** The light of the Silver Wand: a white edge in front, green behind it that runs out on the ground, and a low curtain that stands up from the edge and fades. It goes toward +z and reaches one tile to each side. */
 function lightShape(name: Element | 'silver'): THREE.BufferGeometry {
   const had = shapes.get(name);
   if (had) return had;
@@ -68,6 +70,12 @@ function streakShape() {
   return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2).scale(1, 1, -1);
 }
 const STREAK = 150;
+/** The light on the point of the Silver Spear while it is charged: a star with four thin rays. */
+function glintShape() {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 0.2 : 1; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
+  return new THREE.ShapeGeometry(s);
+}
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), feathers = [feather(1), feather(0.5)], rings = [new THREE.RingGeometry(0.8, 1, 56).rotateX(-Math.PI / 2), new THREE.RingGeometry(0.9, 0.97, 56).rotateX(-Math.PI / 2)];
@@ -96,12 +104,18 @@ function live(game: Game): Scene {
     storm.spark(() => ({ x, y, z }), () => ({ x: x + Math.sin(a) * wide, y: Math.max(0.05, y + up), z: z + Math.cos(a) * wide }), size, 110, 0.3);
   };
   const streaks = new Map<number, { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial; /** The stab it belongs to, how far its point got, and where the point and the hand were then, from the feet. */ of: object | null; far: number; tip: THREE.Vector3; end: THREE.Vector3 }>(), streak = streakShape(), low = new THREE.Vector3();
+  const glint = glintShape(), glints = new Map<number, { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial }>();
+  const glintOf = (who: number) => {
+    let own = glints.get(who);
+    if (!own) { const paint = new THREE.MeshBasicMaterial({ color: DAWN.edge, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide }); own = { paint, mesh: new THREE.Mesh(glint, paint) }; own.mesh.renderOrder = 5; group.add(own.mesh); glints.set(who, own); }
+    return own;
+  };
   const lit = () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const stabbing = () => new THREE.MeshBasicMaterial({ color: DAWN.edge, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const end = (w: Wave) => drop(w.group, w.paints);
   return {
     group, first: () => [new THREE.Mesh(streak, stabbing()), new THREE.Mesh(lightShape('silver'), lit())],
-    welcome() { storm.clear(); waves.forEach(end); waves = []; lightsOut.forEach(l => group.remove(l.mesh)); lightsOut = []; thrown.forEach(endThrown); thrown = []; for (const s of streaks.values()) { group.remove(s.mesh); s.paint.dispose(); } streaks.clear(); },
+    welcome() { storm.clear(); for (const g of glints.values()) drop(g.mesh, [g.paint]); glints.clear(); waves.forEach(end); waves = []; lightsOut.forEach(l => group.remove(l.mesh)); lightsOut = []; thrown.forEach(endThrown); thrown = []; for (const s of streaks.values()) { group.remove(s.mesh); s.paint.dispose(); } streaks.clear(); },
     news(data) {
       const news = data as unknown as TierNews, now = performance.now(), { by, x, z } = news;
       switch (news.t) {
@@ -150,13 +164,28 @@ function live(game: Game): Scene {
       // Sparks fly off both ends of the Silver Storm Staff while it whirls.
       for (const [who, s] of fight.swings) {
         const ms = (now - s.at) * s.quick, person = game.people.get(who);
-        if (s.weapon !== 'storm_staff' || (s.move !== 2 && s.move !== 3) || !person?.pose || now < (crackled.get(who) ?? 0)) continue;
+        if (s.weapon !== 'storm_staff' || !s.move || s.move > 3 || !person?.pose) continue;
+        // They gather in the crystal while it winds up for the last slice, faster and bigger until it lets go.
+        const wound = s.move === 3 ? windingUp(ms) : 0;
+        if (wound) storm.gleam(onBlade(person.shown, person.pose, 0.62, spot), 0.25 + 1.1 * wound ** 2);
+        if (now < (crackled.get(who) ?? 0)) continue;
+        if (wound) { crackled.set(who, now + 75 - 50 * wound); sparkAt(person, 1, 0.2 + 0.5 * wound, 0.6 + 0.9 * wound); continue; }
         const { from, for: goes } = cutOf('storm_staff', s.move); if (ms < from || ms > from + goes) continue;
         crackled.set(who, now + 45); sparkAt(person, Math.random() < 0.5 ? 1 : -1, 0.65, 1.1);
       }
+      for (const { mesh } of glints.values()) mesh.visible = false;
       // They gather in its crystal while it is charged, more and more, and for each enemy more that it will jump on to it ticks once.
       for (const [who, since] of fight.charging) {
         const person = game.people.get(who), much = chargeOf(now - since); if (!person) { fight.charging.delete(who); continue; }
+        if (person.holds === 'edelweiss_spear' && person.pose) {
+          // For each stab more it ticks, and a spark flies off the point. More and more light gathers there.
+          const ms = now - since, level = stabsAfter(ms), had = levels.get(who), full = rushCharge(ms), tip = () => { const { x, y, z } = onBlade(person.shown, { ...person.pose!, turn: person.pose!.turn ?? person.shown.facing }, tipOf('edelweiss_spear') - 0.1, spot); return { x, y, z }; };
+          if (had?.since !== since) levels.set(who, { since, level: 1 });
+          else if (level > had.level) { had.level = level; const at = tip(); send('ring', null, { x: at.x, z: at.z, dir: null, far: level === 3 ? 0.75 : 0.45, wide: 0, soft: 0.9, at: now, ends: now + 150 }); fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === 3 ? 6 : 3 }); }
+          const { mesh, paint } = glintOf(who), at = tip();
+          mesh.visible = true; mesh.position.set(at.x, at.y, at.z); mesh.quaternion.copy(FACING); mesh.rotateZ(now / 260); mesh.scale.setScalar((0.08 + 0.06 * level + 0.08 * full) * (1 + 0.12 * Math.sin(now / 45))); paint.opacity = 0.35 + 0.6 * full;
+          continue;
+        }
         if (person.holds !== 'storm_staff' || !person.pose) continue;
         const level = jumpsOf(much), had = levels.get(who); if (had?.since !== since) levels.set(who, { since, level: 0 }); else if (level > had.level) { had.level = level; fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level }); }
         if (now < (crackled.get(who) ?? 0)) continue;
@@ -199,7 +228,7 @@ function live(game: Game): Scene {
       for (const [who, s] of fight.swings) {
         const stabs = s.weapon === 'edelweiss_spear' || s.weapon === 'moonsliver';
         if (!stabs && !streaks.has(who)) continue;
-        const own: Weapon = WEAPONS[s.weapon], move = own.moves[s.move], at = who === game.you ? game.position : game.people.get(who)?.shown;
+        const own: Weapon = WEAPONS[s.weapon], move = moveIn(s.weapon, s.move), at = who === game.you ? game.position : game.people.get(who)?.shown;
         // Cuts have a trail of their own instead.
         const age = stabs && move && (move.line ?? own.line) ? now - s.at - move.contact / s.quick + 45 : -1, q = age / STREAK, seen = stabs && at !== undefined && q > 0 && q < 1;
         let line = streaks.get(who);
@@ -218,7 +247,7 @@ function live(game: Game): Scene {
         }
         if (!line.far) { line.mesh.visible = false; continue; }
         // Its back end follows the point, and the point shoots on a little in the same direction, so that it is long at first and then runs out at the front.
-        const back = clamp((q - 0.15) / 0.85) * 0.8, wide = (s.move === own.moves.length - 1 ? 0.95 : s.weapon === 'moonsliver' ? 0.6 : move.steps ? 0.6 + (s.move - 4) * 0.12 : 0.5) * (1 - q * 0.65);
+        const back = clamp((q - 0.15) / 0.85) * 0.8, wide = (s.move === own.moves.length - 1 || s.move === own.moves.length + (own.then?.length ?? 0) ? 0.95 : s.weapon === 'moonsliver' ? 0.6 : move.steps ? 0.7 : 0.55) * (1 - q * 0.65);
         const { x: atX, z: atZ } = person?.shown ?? at, front = spot.copy(line.tip).sub(line.end).multiplyScalar(0.06 + 0.22 * q).add(line.tip), tail = low.lerpVectors(line.end, front, back), long = Math.max(0.05, tail.distanceTo(front));
         line.mesh.position.set(atX + (tail.x + front.x) / 2, (tail.y + front.y) / 2 + 0.07, atZ + (tail.z + front.z) / 2); line.mesh.scale.set(wide, 1, long);
         line.mesh.lookAt(atX + front.x, front.y + 0.07, atZ + front.z);

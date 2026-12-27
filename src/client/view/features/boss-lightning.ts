@@ -42,6 +42,8 @@ export class BossLightning {
     while (this.arms.length < ends.length) this.arms.push(new Held(this.group, 1.8));
     ends.forEach(([a, b], i) => { this.arms[i]!.show(a, b, this.calm() ? 0 : Math.floor(now / BEAT) + i); this.fx.gleam({ x: (a.x + b.x) / 2, y: 0.1, z: (a.z + b.z) / 2 }, 0.45); });
   }
+  /** Light on whatever is around a place, for this picture. */
+  gleam(at: End, power: number) { this.fx.gleam({ x: at.x, y: at.y, z: at.z }, power); }
   frame(ms: number) { this.fx.frame(ms); }
   clear() { this.hold([], 0); this.fx.clear(); }
 }
