@@ -40,6 +40,10 @@ it('gives whoever begins with the last puzzle all that a sword takes', () => {
   expect(w.adventure.bag(w.ada)).toMatchObject({ workbench: 1, golden_thimble: 1, thistle_tuft: 2 });
   w.adventure.add('planter', w.ada.x + 1, w.ada.z + 1, {}); w.wait(600);
   expect(w.adventure.bag(w.ada).gem_seed).toBe(1);
+  // Two wands use up both tufts, and no imps come before the sword.
+  w.adventure.take(w.ada, { thistle_tuft: 2 }); w.wait(600);
+  expect(w.adventure.bag(w.ada).thistle_tuft).toBe(1);
+  w.adventure.give(w.ada, { thistle_tuft: 1 });
   // Whoever has a sword needs none of what they left out. They have the tufts already that the imps would drop.
   w.adventure.give(w.ada, { thorn_sword: 1 }); w.wait(600);
   expect(w.step()).toBe('boots');
@@ -54,6 +58,9 @@ it('goes on after the first puzzle, and in worlds that stood at the lantern', ()
   expect([w.step(), w.adventure.bag(w.ada).workbench]).toEqual(['bench', 1]);
   w.solve('pen');
   expect(w.step()).toBe('planter');
+  // One off the trail brings something too, once.
+  w.solve('even-1');
+  expect(w.adventure.bag(w.ada).glow_gem).toBe(3);
   w.adventure.remember(GUIDE_NOTE, 'lantern');
   expect(w.step()).toBe('bench');
 }, 60_000);

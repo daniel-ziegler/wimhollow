@@ -47,6 +47,9 @@ export function changed(m: Matter | Stuff, e: Element | null): Changed {
   }) };
 }
 
+/** Whether everything of this element around a weapon is loose, so that nothing is drawn on the blade or along its way. */
+export const looseOnly = (e: Element) => { const { wears } = POWERS[e]; return !!wears && !wears.coat; };
+
 /** Moved air is nearly white on its lit side and takes the color of the material, or of the element, in its shade. */
 function airOf(m: Stuff, e: Element | null): Air {
   const [light, shade] = m.air ?? [lerpColor(PLAIN[0], m.colors[3], 0.6), lerpColor(PLAIN[1], m.colors[1], 0.6)]; if (!e) return [light, shade];

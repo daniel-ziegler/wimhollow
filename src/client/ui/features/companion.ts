@@ -1,4 +1,4 @@
-// Talking to Wim: a click or tap on it, or E while nothing else is there to use. It is quiet until then, and shows a sign over it while it has something new. What it says is in a bubble over it.
+// What Wim says, in a bubble over it: by itself when you come close (client/companion.ts), and when you talk to it with a click or tap on it, or with E while nothing else is there to use.
 import type { WimSays } from '../../../rules/features/wim';
 import { companionOf } from '../../companion';
 import { inNewWords } from '../../wim-lines';
@@ -13,8 +13,6 @@ import { fillBubble, overWim } from './wim-bubble';
 const REACH = 10, ON_IT = 0.75, ANGRY = 5;
 /** The tip of the bubble over it. */
 const OVER = 0.5;
-/** How far over it the sign is that it wants to chat. While the button that says Talk is there, the sign moves above it. */
-const SIGN = 0.5;
 /** It says that E talks to it once you stood still for this long, in milliseconds. E does so while you walk too, where it does nothing else (`spare`). */
 const STILL = 500;
 /** A thing that E could use is always closer than this. */
@@ -28,11 +26,7 @@ export const wim: StartScreen = (app: App) => {
   bubble.id = 'companion-says'; bubble.className = 'wim-says'; bubble.hidden = true;
   bubble.setAttribute('role', 'status');
   bubble.addEventListener('click', () => mine.skip());
-  // The sign that it wants to chat. Swap it for another one here and in wim.css.
-  const sign = document.createElement('div');
-  sign.className = 'wim-wants'; sign.hidden = true; sign.setAttribute('role', 'img'); sign.setAttribute('aria-label', 'Wim has something to say'); sign.innerHTML = '<i></i><i></i><i></i>';
-  sign.addEventListener('click', () => talk());
-  document.getElementById('hud')!.append(bubble, sign);
+  document.getElementById('hud')!.append(bubble);
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
   const having = () => JSON.stringify([game.bag, [...game.recipes]]);
   const ask = () => { had = having(); asked = true; app.ask('wim', { talk: true }); };
@@ -52,8 +46,8 @@ export const wim: StartScreen = (app: App) => {
   /** Something covers the screen that has to be read or solved first. */
   const isQuiet = () => { const { classList } = document.body, card = document.getElementById('unlocked'); return classList.contains('at-cairns') || classList.contains('reading') || showing.waits || [card, document.getElementById('gift')].some(e => e && !e.hidden) || document.getElementById('waking') !== null || isVictory(); };
   const away = () => Math.hypot(mine.at.x - game.position.x, mine.at.z - game.position.z);
-  /** Whether E talks to it. It says so at once while it has something new. */
-  const canTalk = () => mine.here && (still > STILL || mine.isAsking) && !isBusy() && !isQuiet() && away() < REACH;
+  /** Whether it says that E talks to it. Where it leads you it speaks by itself, so there E only makes it say its short thing again. */
+  const canTalk = () => mine.here && !mine.leading && still > STILL && !isBusy() && !isQuiet() && away() < REACH;
   return {
     welcome() { mine.forget(); },
     /** What you just did may have been what it told you. */
@@ -68,11 +62,6 @@ export const wim: StartScreen = (app: App) => {
       const words = quiet || !mine.here ? null : mine.line, key = words ? JSON.stringify(words) : null;
       if (key !== shown) { shown = key; if (words) fillBubble(bubble, words); else app.pin(bubble, null); }
       if (words) overWim(app, bubble, { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z });
-      // The sign is a button too. Beside a puzzle, where the view is close and has no others, it always shows.
-      const asks = mine.here && !quiet && !isBusy() && (mine.isAsking || (document.body.classList.contains('at-garden') && !mine.words));
-      app.pin(sign, asks ? { x: mine.at.x, y: mine.at.y + SIGN, z: mine.at.z } : null);
-      const { using } = app;
-      sign.classList.toggle('above', using !== null && 'name' in using && using.name === 'Wim');
     },
     offer: () => (canTalk() ? { word: 'Talk', name: 'Wim', far: LAST, at: { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),
     spare() { if (mine.here && !isBusy() && !isQuiet() && away() < REACH) talk(); },

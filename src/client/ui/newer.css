@@ -31,7 +31,15 @@
 #newer.shines > .line:not(.news, [hidden]) { animation: newer-shines .9s ease-out 3; }
 @keyframes newer-shines { 40% { box-shadow: 0 0 0 .45rem #8ff5df; } }
 @media (max-width: 1500px) { #newer > .line:not(.news) { max-width: calc(100vw - 42rem); } }
-@media (max-width: 1100px) { #newer > .line:not(.news) { max-width: calc(100vw - 1.2rem); top: max(6rem, calc(env(safe-area-inset-top) + 5.6rem)); } #newer > .line:not(.news, .asks, [hidden]) ~ .asks { top: 9rem; } }
+/* Smaller windows have the name beside it already. First the question goes into the gap of the top row, then between the two sides. */
+@media (max-width: 1400px) { #newer .how span { display: none; } #newer .how::first-letter { text-transform: uppercase; } #newer > .line:not(.news) { left: 22.4rem; transform: none; max-width: calc(100vw - 33.5rem); } }
+@media (max-width: 1040px) {
+  #newer > .line:not(.news) { flex-wrap: wrap; justify-content: center; box-sizing: border-box; width: 18rem; max-width: none; top: 6.8rem; left: 50%; transform: translateX(-50%); border-radius: 1rem; padding: .4rem .5rem; }
+  #newer > .line:not(.news) p { flex-basis: 100%; text-align: center; }
+  #newer > .line:not(.news) button { padding: .1rem .55rem; font-size: .78rem; }
+  #newer > .line:not(.news, .asks, [hidden]) ~ .asks { top: 12.2rem; }
+  #newer:has(.list:not([hidden])) > .line:not(.news) { display: none; }
+}
 @media (max-width: 740px) {
   #newer { width: calc(100vw - 11.4rem); font-size: .78rem; }
   #newer .news { width: 100%; gap: .3rem; padding: .15rem .2rem .15rem .7rem; }
@@ -43,7 +51,6 @@
   #newer > .line:not(.news) { flex-wrap: wrap; width: 13rem; top: max(8.8rem, calc(env(safe-area-inset-top) + 8.4rem)); left: auto; right: .6rem; transform: none; border-radius: 1rem; padding: .35rem .5rem; }
   #newer > .line:not(.news) p { flex-basis: 100%; white-space: normal; }
   #newer > .line:not(.news, .asks, [hidden]) ~ .asks { top: 15rem; }
-  #newer:has(.list:not([hidden])) > .line:not(.news) { display: none; }
   /* An open side takes most of a phone. */
   body:has(#side .feel-side:not([hidden], .empty)) #newer > .line:not(.news) { display: none; }
 }
