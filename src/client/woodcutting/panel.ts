@@ -3,7 +3,7 @@ import '../mining/mining.css';
 import './woodcutting.css';
 import { RARITIES, TIERS, TOOLS, type Luck, type Rarity, type ToolName } from './tools';
 
-const SAYS = 'Hold and swipe through the trunk with the light.', MORE = 'It keeps its speed until you hit. A slow, golden light is a big blow.';
+const SAYS = 'Press when the light is on the gold part. Click, tap or use E.', MORE = 'The light stops where you struck, and gets a new speed after a hit.';
 const COUNTS = [['birch', 'Birch wood'], ['oak', 'Oak wood'], ['redwood', 'Redwood'], ...TIERS.map(r => [r, RARITIES[r].name] as const)] as const;
 interface Calls { tool(tool: ToolName): void; luck(luck: Luck): void; next(rarity: Rarity | null): void; sound(on: boolean): void; wake(): void }
 interface Spot { x: number; y: number }
