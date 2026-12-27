@@ -92,8 +92,12 @@ it('lets people leave the start right away, and keeps the roses around the garde
   expect(rows.map(walkable(w, 70).has)).toEqual([true, true, true]);
 }, 60_000);
 
-it('opens the first trail with one puzzle, and then the three outside one after the other', () => {
+it('opens the first trail with one puzzle, once Wim is awake, and then the three outside one after the other', () => {
   const w = world(), line = w.join(), lesson = byId(LESSON), [first, pen, glen] = GARDENS.map(g => byId(g.id)) as [Garden, Garden, Garden];
+  w.draw(line, lesson);
+  expect(solved(w)).toEqual([]);
+  w.adventure.change(w.adventure.thingsOf('wim_lantern')[0]!, { lit: true });
+  w.wait(6000);
   expect(guideStep(w.adventure)).toBe('puzzle');
   expect(w.adventure.thingsOf('bramble').every(t => !t.state.open)).toBe(true);
   w.draw(line, lesson);

@@ -5,13 +5,13 @@ import { GARDENS } from './puzzle-board';
 import { LESSON } from './puzzle-places';
 
 /** In this order. Saved by name, so never rename one. */
-export const GUIDE_STEPS = ['puzzle', 'bench', 'seed', 'tuft', 'sword', 'done'] as const;
+export const GUIDE_STEPS = ['lantern', 'puzzle', 'bench', 'seed', 'tuft', 'sword', 'done'] as const;
 /**
  * The longer trail of worlds with `intro`: about 15 minutes, up to the Seamantis and the first patch. It goes along one path (rules/intro-land.ts) and never doubles back:
- * solve the easy puzzle, make a camp beside the ruin with the first tools, then up through the forest to two more puzzles, and on to the first fights.
+ * pick a few things up, solve the easy puzzle and wake Wim, make a camp beside the ruin with the first tools, then up through the forest to two more puzzles, and on to the first fights.
  * A puzzle or a place teaches something, people make and use it, and only then comes the next puzzle. Tobias asked for that.
  */
-export const INTRO_STEPS = ['puzzle', 'bench', 'axe', 'wood', 'tablet', 'pick', 'rock', 'garden2', 'planter', 'seed', 'wand', 'build', 'chest', 'garden3', 'sword', 'imps', 'boots', 'mantis', 'sew', 'done'] as const;
+export const INTRO_STEPS = ['gather', 'puzzle', 'lantern', 'bench', 'axe', 'wood', 'tablet', 'pick', 'rock', 'garden2', 'planter', 'seed', 'wand', 'build', 'chest', 'garden3', 'sword', 'imps', 'boots', 'mantis', 'sew', 'done'] as const;
 export type GuideStep = (typeof GUIDE_STEPS)[number] | (typeof INTRO_STEPS)[number];
 /** The steps of this world, in their order. */
 export const stepsOf = (intro: boolean): readonly GuideStep[] => (intro ? INTRO_STEPS : GUIDE_STEPS);
@@ -24,8 +24,6 @@ export function guideStep(adventure: Adventure): GuideStep | null {
   const saved = adventure.recall(GUIDE_NOTE);
   // Cutting a way out through the roses used to come last.
   if (saved === 'briar') return 'done';
-  // Wim used to sit in a lantern, which people lit before the workbench here. Elsewhere that came first of all.
-  if (saved === 'lantern' && adventure.intro) return 'bench';
   const steps = stepsOf(adventure.intro);
   return steps.find(s => s === saved) ?? steps[0]!;
 }

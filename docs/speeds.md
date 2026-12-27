@@ -11,15 +11,13 @@ For each person and device it says: the graphics chip, browser and screen, how m
 
 - **page busy** close to the whole time: something other than drawing held the page up, such as a message from the server, unpacking a picture, or the browser clearing its memory. Only Chrome and Edge tell this, and only pieces of 50 ms or more count.
 - **page busy** 0 ms: the page itself was free, so the graphics chip, its driver, the browser or another program was slow.
-- **first drawn** with it: the driver was probably building a shader for something that nobody had seen yet. `client/view/shaders.ts` draws everything once behind the loading screen to prevent that, so find out what was missing there and add it to the `first` of its feature. What is drawn into a picture of its own needs other shaders than on the page: the backdrop (`behindFirst` in `forest.ts`), and the portraits and lines of `client/hover/` (`warm`). Anything new of that kind asks `Shaders.missing` before it draws, and waits.
+- **first drawn** with it: the driver was probably building a shader for something that nobody had seen yet. `client/view/shaders.ts` draws everything once behind the loading screen to prevent that, so find out what was missing there and add it to the `first` of its feature.
 - **waiting**: things that were left out of that picture because their shader wasn't built yet.
 - **longest**: the parts of the game's code that took longest for it (`client/laps.ts`), such as `drawing`, `backdrop` or a feature's name, and messages that came in before the next one. `drawing` or `sending pictures` can also mean that the browser waited for the graphics chip.
 - **timer stood still**: the longest that the page's own timer didn't run after the code was done. If that is close to the whole picture and the page wasn't busy, the whole browser or computer stood still. If it is short, only the graphics did.
 - **another window in front**: the person was looking at something else, for which browsers and computers may slow a game down.
 
 Reports from before these were added have none of them.
-
-`land` was long mostly when the server sent the world anew after an update, or a tree fell. Chunks that have to grow again now take turns (`again` in `forest.ts`), so never grow many of them in one picture.
 
 Pictures larger than about 1000 points across hold up the game when they are sent to the graphics chip whole. Load one with `decoded` and wait for `onChip` before anything shows it (`client/view/decoded.ts`).
 

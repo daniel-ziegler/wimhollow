@@ -72,7 +72,7 @@ export class View {
   figureOf(who: number): THREE.Object3D | null { return this.people.figureOf(who); }
   private readonly people: PeopleView;
   private readonly scene = new THREE.Scene();
-  readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, DISTANCE * 2);
+  private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, DISTANCE * 2);
   private readonly sun = new THREE.DirectionalLight(COLORS.sun, 2.7);
   private readonly focus = new THREE.Vector3();
   private readonly ray = new THREE.Raycaster();
@@ -167,7 +167,7 @@ export class View {
   /** Done once the graphics chip is ready to draw everything there is so far, or after `most` milliseconds. Browsers prepare that beside the page, so it goes on moving. */
   async ready(most: number) {
     this.prepare(this.scene);
-    if (this.forest) this.preparing.push(this.backdrop.prepare(this.shaders, this.forest.behindFirst(), this.camera));
+    if (this.forest) this.preparing.push(this.backdrop.prepare(this.renderer, this.forest.backdrop, this.camera));
     await Promise.race([Promise.allSettled(this.preparing), new Promise(done => setTimeout(done, most))]);
     this.preparing = [];
   }
@@ -182,10 +182,8 @@ export class View {
     this.renderer.setViewport(0, 0, 32, 32);
     this.renderer.render(this.scene, this.camera);
     this.renderer.setViewport(0, 0, size.x, size.y);
-    const until = performance.now() + most;
-    await this.shaders.rehearse(this.scene, this.camera, pause, until);
+    await this.shaders.rehearse(this.scene, this.camera, pause, performance.now() + most);
     this.scene.remove(all);
-    if (this.forest) await this.backdrop.rehearse(this.shaders, this.forest.behindFirst(), this.camera, until);
   }
 
   private resize() {
@@ -330,7 +328,7 @@ export class View {
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (this.known !== hasGround()) { this.known = hasGround(); this.things.stale = true; }
-    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle, me ? me.shown : null, this.axes.down, elapsedMs); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
+    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
     if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
     this.people.group.visible = !this.look?.alone;
     lap('people and things');
@@ -353,7 +351,7 @@ export class View {
       const { info } = this.renderer; info.autoReset = false; info.reset(); // F2 counts the backdrop too
       this.forest?.send(this.renderer);
       lap('sending pictures');
-      if (this.forest) this.backdrop.frame(this.renderer, this.shaders, this.camera, this.forest.backdrop, this.forest.clock, elapsedMs);
+      if (this.forest) this.backdrop.frame(this.renderer, this.camera, this.forest.backdrop, this.forest.clock, elapsedMs);
       lap('backdrop');
       this.shaders.wait(this.scene, this.camera, now);
       lap('shaders');

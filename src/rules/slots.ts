@@ -35,12 +35,12 @@ type Cell = { item: ItemId; started: boolean } | null;
 const lift = (bag: Bag, slots: Slots): Cell[] => slots.bar.map((item, i) => item && { item, started: startedIn(bag, slots, item) === i });
 const lay = (cells: readonly Cell[]): Slots => ({ bar: cells.map(cell => cell?.item ?? null), part: cells.flatMap((cell, i) => (cell?.started ? [i] : [])) });
 
-/** Empties the slots of stacks that were used up, and leaves everything else where it is. */
+/** Empties the slots of stacks that were used up. The last slot of an item stays its own, also when none are left. */
 export function tidy(bag: Bag, slots: Slots): Slots {
   let { bar, part } = slots;
   for (const item of new Set(bar)) {
     if (!item) continue;
-    for (let at = slotsWith(bar, item); at.length > stacksOf(item, count(bag, item)); at = slotsWith(bar, item)) {
+    for (let at = slotsWith(bar, item); at.length > Math.max(1, stacksOf(item, count(bag, item))); at = slotsWith(bar, item)) {
       const gone = at.find(i => part.includes(i)) ?? at.at(-1)!;
       bar = bar.map((other, i) => (i === gone ? null : other)); part = part.filter(i => i !== gone);
     }

@@ -1,7 +1,7 @@
 // The numbers over an enemy that say how much health you took from it. Only your own hits show: what friends do is in the enemy's health bar. Health that you lose shows in your hearts, and healing in green, in view/features/healing.ts.
 // They are always whole and rounded up (`whole`), and never change what a hit really does.
 import './damage.css';
-import { LOOK, type Element } from '../../pack/look';
+import type { Element } from '../../../rules/features/build';
 import { whole } from '../../../rules/numbers';
 import { elementsOf } from '../../elements';
 import { fightOf, type Harm } from '../../fight';
@@ -28,7 +28,7 @@ export const LOOKS = {
 } as const satisfies Record<string, NumberLook>;
 
 const CREAM = '#fff3c0', GOLD = '#ffc93d';
-const TINTS: Partial<Record<Element, readonly [usual: string, strong: string]>> = { fire: ['#ffb27a', '#ff7a2e'], lightning: ['#b8f4ff', '#5fe3ff'], life: ['#d3f7b0', '#8fe06a'] };
+const TINTS: Record<Element, readonly [usual: string, strong: string]> = { fire: ['#ffb27a', '#ff7a2e'], lightning: ['#b8f4ff', '#5fe3ff'], life: ['#d3f7b0', '#8fe06a'] };
 /** From here on a hit takes a lot. A strong number is so much bigger. */
 const MUCH = 15, BIGGER = 1.62;
 /** What comes on top of a blow, such as a burn, is smaller. */
@@ -103,7 +103,7 @@ export class DamageNumbers {
   private write(n: Live) {
     const { look, word } = n;
     if (!n.extra && look.strong !== 'none' && n.much >= MUCH) n.strong = true;
-    const element = look.colors === 'element' ? elementsOf(this.app.game).edges.get(this.app.game.you) : undefined, [usual, strong] = element ? TINTS[element] ?? [LOOK[element].numbers, LOOK[element].middle] : [CREAM, GOLD];
+    const element = look.colors === 'element' ? elementsOf(this.app.game).edges.get(this.app.game.you) : undefined, [usual, strong] = element ? TINTS[element] : [CREAM, GOLD];
     n.px = 16.8 * look.size * (n.extra ? SMALLER : n.strong ? BIGGER : 1);
     word.className = n.strong ? `${look.letters} strong` : look.letters;
     word.textContent = String(whole(n.much)); word.style.fontSize = `${n.px / 16}rem`; word.style.color = n.strong ? strong : usual;

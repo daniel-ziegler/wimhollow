@@ -7,6 +7,15 @@
 .wim-says li img, .wim-says li .no-picture { flex: none; width: 1.6rem; height: 1.6rem; object-fit: contain; }
 .wim-says li i { font-style: normal; color: #2f78b8; }
 .wim-says .how { margin-top: .15rem; font-size: .8rem; font-weight: 500; }
-body.reading .wim-says, body.at-cairns .wim-says { display: none; }
+body.reading .wim-says, body.at-garden .wim-says { display: none; }
 @media (max-width: 600px), (max-height: 460px) { .wim-says { max-width: 11.5rem; padding: .3rem .6rem; font-size: .84rem; } }
 .wim-says:has(ul) { max-width: min(14.5rem, calc(100vw - 1.6rem)); }
+/* Three dots over Wim while it wants to chat. */
+.wim-wants { position: absolute; left: 0; top: 0; display: flex; gap: .22rem; padding: .38rem .5rem; border: 2px solid rgb(95 159 216 / .8); border-radius: 1rem; background: rgb(244 251 255 / .92); pointer-events: none; }
+.wim-wants[hidden], body.reading .wim-wants, body.at-garden .wim-wants { display: none; }
+.wim-wants.above { margin-top: -3.1rem; }
+.wim-wants i { width: .36rem; height: .36rem; border-radius: 50%; background: #2f78b8; animation: wim-wants 1.3s ease-in-out infinite; }
+.wim-wants i:nth-child(2) { animation-delay: .16s; }
+.wim-wants i:nth-child(3) { animation-delay: .32s; }
+@keyframes wim-wants { 30% { transform: translateY(-.22rem); } 60% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .wim-wants i { animation: none; } }

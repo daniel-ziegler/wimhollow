@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { contents, stored } from '../src/rules/features/storage';
-import { DEFENDED, RAID_AT, RAIDS } from '../src/rules/features/waves';
+import { DEFENDED, RAID_AT } from '../src/rules/features/waves';
 import type { WorldMap } from '../src/rules/map';
 import { World } from '../src/rules/world';
 
@@ -59,12 +59,11 @@ describe('storage chests', () => {
     expect(chests()).toHaveLength(1); expect(adventure.bag(ada)).toEqual({ storage_chest: 1 });
   });
   it('has Wim warn each person once, while raiders can still come', () => {
-    RAIDS.on = true;
-    const { adventure, said, ada, chest, ask } = room(), warnings = () => said.filter(m => JSON.stringify(m).includes('"says":"chest"')).length;
+    const { adventure, said, ada, chest, ask } = room(), warnings = () => said.filter(m => JSON.stringify(m).includes('Oh, careful!')).length;
     adventure.give(ada, { branch: 9 });
     ask({ chest: chest.id, put: 'branch', count: 1 });
-    expect(warnings()).toBe(0); // Wim doesn't live where there is no ruin.
-    adventure.add('ruin', 13, 13, {}); adventure.remember(DEFENDED, true); ask({ chest: chest.id, put: 'branch', count: 1 });
+    expect(warnings()).toBe(0); // Wim still sleeps in its lantern.
+    adventure.add('wim_lantern', 13, 13, { lit: true }); adventure.remember(DEFENDED, true); ask({ chest: chest.id, put: 'branch', count: 1 });
     expect(warnings()).toBe(0);
     adventure.remember(DEFENDED, null);
     for (let i = 0; i < 3; i++) ask({ chest: chest.id, put: 'branch', count: 1 });

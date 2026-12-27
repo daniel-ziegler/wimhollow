@@ -11,7 +11,7 @@ import { noFirstBench } from './crafting';
 import { wornBy } from './gear';
 import { grudgesOf } from './grudges';
 import type { Imp } from './imps';
-import { comerOf, type Comer } from './feel-try';
+import { IMP_KIND_IDS, type ImpKind } from './kinds';
 import { boardFor, provoke, type Choice } from './offhands-try';
 import { freely, lay, liftPockets } from './patchwork';
 import { endToad, toadOf, wakeToad } from './toad';
@@ -22,7 +22,7 @@ const MOST = 30;
 /** The health of someone who only stands there: more than any combo takes. */
 const STANDS = 600;
 
-/** Reads "imp*5,cub.veteran" as pairs of a name and how many. */
+/** Reads "imp*5,cub" as pairs of a name and how many. */
 const listOf = (text: string | null): [name: string, count: number][] => (text ?? '').split(',').filter(Boolean).map(part => {
   const [name = '', count = '1'] = part.split('*');
   return [name.trim(), Math.min(999, Math.max(1, Math.floor(Number(count)) || 1))];
@@ -33,7 +33,7 @@ export class Situation {
   private readonly hurt = new WeakMap<Imp, { hp: number; at: number }>();
   private down = false;
   private clearAt: number | null = null;
-  private readonly comers: Comer[] = [];
+  private readonly kinds: ImpKind[] = [];
   private boss: boolean;
   /** They only stand there and take it, for looking at your own blows. */
   private still = false;
@@ -49,8 +49,8 @@ export class Situation {
     this.space = Math.max(0.5, Math.min(3, Number(asked.get('space')) || 1));
     this.boss = foes.some(([name]) => name === 'wartlock');
     for (const [name, count] of foes) {
-      const comer = comerOf(name);
-      if (comer) for (let i = 0; i < count && this.comers.length < MOST; i++) this.comers.push(comer); else if (name !== 'wartlock') this.unknown.push(name);
+      const kind = IMP_KIND_IDS.find(id => id === name);
+      if (kind) for (let i = 0; i < count && this.kinds.length < MOST; i++) this.kinds.push(kind); else if (name !== 'wartlock') this.unknown.push(name);
     }
   }
 
@@ -104,7 +104,8 @@ export class Situation {
       const way = Math.PI * 1.25 + (i - (all.length - 1) / 2) * 0.7, far = (all.length > 1 ? 2.6 : 1.7) + Math.floor(i / 9) * 1.6, spot = adventure.spotFor(name, player.x + Math.sin(way) * far, player.z + Math.cos(way) * far);
       if (!spot) return;
       adventure.clearGround(spot.x, spot.z);
-      adventure.add(name, spot.x, spot.z, spot.turn === undefined ? {} : { turn: spot.turn });
+      // Wim is out of its lantern there, so that it can speak.
+      adventure.add(name, spot.x, spot.z, { ...(spot.turn !== undefined && { turn: spot.turn }), ...(name === 'wim_lantern' && { lit: true }) });
     });
     // Down the screen from you, so that it isn't in the way of what stands there.
     listOf(this.asked.get('lies')).forEach(([item, count], i, all) => {
@@ -117,46 +118,31 @@ export class Situation {
   }
 
   /** Others from now on. still: they stand there, never hit back and never fall. */
-  meet(comers: readonly Comer[], still: boolean, boss = false, space = 1) {
-    this.comers.splice(0, Infinity, ...comers); this.still = still; this.boss = boss; this.space = space;
+  meet(kinds: readonly ImpKind[], still: boolean, boss = false, space = 1) {
+    this.kinds.splice(0, Infinity, ...kinds); this.still = still; this.boss = boss; this.space = space;
     this.fight();
   }
 
-  get fights() { return this.boss || this.comers.length > 0; }
+  get fights() { return this.boss || this.kinds.length > 0; }
 
   /** Everyone comes anew, up the screen from you. */
   fight() {
     const { adventure, player } = this;
-    for (const foe of this.foes) if (foe) removeImp(adventure, foe);
-    this.foes = [];
-    endToad(adventure);
     if (!this.fights) return;
+    for (const foe of this.foes) if (foe) removeImp(adventure, foe);
+    endToad(adventure);
     this.clearAt = null; this.down = false;
     const { health, most } = healthOf(adventure, player);
     if (health < most) heal(adventure, player, most - health);
-    const { x, z } = player, { comers } = this;
+    const { x, z } = player, grudges = grudgesOf(adventure), { kinds } = this;
     this.mow();
-    this.foes = comers.map((comer, i) => {
-      const way = -2.356 + (i - (comers.length - 1) / 2) * Math.min(0.42, 5 / comers.length) * this.space, far = this.still ? 2.2 + (i % 2) * 1.2 : 4.8 + (i % 2);
-      return this.come(comer, x + Math.sin(way) * far, z + Math.cos(way) * far);
+    this.foes = kinds.map((kind, i) => {
+      const way = -2.356 + (i - (kinds.length - 1) / 2) * Math.min(0.42, 5 / kinds.length) * this.space, far = this.still ? 2.2 + (i % 2) * 1.2 : 4.8 + (i % 2);
+      const foe = spawnFoe(adventure, kind, x + Math.sin(way) * far, z + Math.cos(way) * far);
+      if (foe && this.still) foe.hp = STANDS; else if (foe) { foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudges.add(player, foe.id, 1); }
+      return foe;
     });
     if (this.boss) wakeToad(adventure, { x: x - 4, z: z - 4 }, true);
-  }
-
-  private come({ kind, rank }: Comer, x: number, z: number) {
-    const { adventure, player } = this, foe = spawnFoe(adventure, kind, x, z, null, rank);
-    if (foe && this.still) { foe.hp = STANDS; foe.rests = true; } else if (foe) { foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudgesOf(adventure).add(player, foe.id, 1); }
-    return foe;
-  }
-
-  /** One more, while the others go on. */
-  add(comer: Comer) {
-    if (this.comers.length >= MOST) return;
-    const { x, z } = this.player, i = this.comers.length, way = -2.356 + (i % 2 ? 1 : -1) * Math.ceil((i % 9) / 2) * 0.5, far = (this.still ? 3 : 4.8) + Math.floor(i / 9) * 1.1;
-    if (!this.fights) this.mow();
-    this.comers.push(comer);
-    // While everyone is down, it comes with the others.
-    if (this.clearAt === null || i === 0) { this.clearAt = null; this.foes.push(this.come(comer, x + Math.sin(way) * far, z + Math.cos(way) * far)); }
   }
 
   /** It walks back to its spot after a blow, and is whole again as soon as you let it be. */

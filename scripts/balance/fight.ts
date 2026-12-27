@@ -98,7 +98,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
       if (shield) {
         // Up just before a blow, and down again.
         const wants = comes && notices(`a${attack}`);
-        if (wants !== isRaised(adventure, p)) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir, up: wants });
+        if (wants !== isRaised(adventure, p)) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir });
       } else if (comes && notices(`a${attack}`)) { away(toad?.act === 'smash' ? toad.aim : boss, 2); hurry = true; }
       const wanted = staff ? 5 : toad ? 3.2 : 2.8;
       if (!flees) { if (gap > wanted + 0.1) { dx = boss.x - p.x; dz = boss.z - p.z; } else if (staff && gap < 4.2) away(boss, 1); }

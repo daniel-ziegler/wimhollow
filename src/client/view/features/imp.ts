@@ -1,10 +1,7 @@
 // The thistle imp: a plum bud with a big pink thistle for hair and small cross brows. It moves as in the combat prototype.
 import * as THREE from 'three';
 import type { Core } from './cores';
-import type { Spots } from './rank-looks';
 import { IMP, windOf } from '../../../rules/features/imps';
-import { reactsOf } from '../../../rules/features/reacts';
-import { springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { ball, even, eye, onEgg, petal, piece, softBrow, spot } from '../face';
 import { dark } from '../ink';
@@ -103,16 +100,10 @@ export class ImpFigure {
   get bare() { return [this.calm, this.angry, this.ouch]; }
   dispose() { this.flash.dispose(); }
 
-  /** Where its tier and traits show. */
-  get spots(): Spots[] {
-    const { flash, body } = this;
-    return [{ flash, unit: 1 / UNIT, head: { on: this.hair, at: [0, 6.5, 1.5], wide: 0.27, tip: 0.12 }, brow: { on: body, at: [5, 15.4, 9.4], turn: 0.5 }, neck: { on: body, at: [0, 8.5, 0], wide: 0.3 }, back: { on: body, at: [0, 17, -7], wide: 0.3 },
-      hands: this.arms.map((on, i) => ({ on, at: [i ? -8.5 : 8.5, 0, 0], way: [i ? -1 : 1, 0, 0.5] })) }];
-  }
   get core(): Core { return { on: this.body, at: [0, 12.5, 0], wide: 0.29 }; }
   /** The poses follow the prototype, state by state. Heights are in the model's units. */
   pose(imp: SeenImp, now: number, seconds: number) {
-    const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = Math.min(1, imp.speed / IMP.speed);
+    const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, sp = Math.min(1, imp.speed / IMP.speed);
     // Your own punch shows at once, and the server's answer follows.
     const state = sinceHit < 0.25 && imp.state !== 'dead' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
     let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0;
@@ -133,14 +124,14 @@ export class ImpFigure {
       }
       case 'pounce': { const q = clamp(imp.t / IMP.pounce); y = Math.sin(q * Math.PI) * 13; tall = 1.1; pitch = 0.75 - 0.4 * q; arms = 1.3; armX = -1.1; flare = -0.35; hot = 0.2; break; }
       case 'tired': { const q = clamp(imp.t / IMP.tired); tall = 1 - 0.26 * Math.exp(-t * 7) + Math.sin(time * 11) * 0.03; roll = Math.sin(t * 9) * 0.12 * (1 - q); turn = Math.sin(t * 7) * 0.25 * (1 - q); flare = -0.3 * (1 - q); arms = -0.3; break; }
-      case 'hurt': { const q = clamp(Math.min(imp.state === 'hurt' ? imp.t / IMP.hurt : 0, sinceHit / 0.5) || sinceHit / 0.5), e = reacts.bend * (1 - smooth(q)); y = Math.sin(Math.min(1, q * 1.5) * Math.PI) * 5 * reacts.bend; pitch = -0.5 * e; arms = 1.2 * e; flare = 0.5 * e; break; }
-      case 'dead': { const q = clamp(imp.t / 220); y = Math.sin(q * 1.6) * 14 * reacts.fling; pitch = -0.9 * q; spin = q * 5 * reacts.fling; tall = 1 + q * 0.15; arms = 1.4; flare = 0.8; break; }
+      case 'hurt': { const q = clamp(Math.min(imp.state === 'hurt' ? imp.t / IMP.hurt : 0, sinceHit / 0.5) || sinceHit / 0.5), e = 1 - smooth(q); y = Math.sin(Math.min(1, q * 1.5) * Math.PI) * 5; pitch = -0.5 * e; arms = 1.2 * e; flare = 0.5 * e; break; }
+      case 'dead': { const q = clamp(imp.t / 220); y = Math.sin(q * 1.6) * 14; pitch = -0.9 * q; spin = q * 5; tall = 1 + q * 0.15; arms = 1.4; flare = 0.8; break; }
       case 'sprout': { const q = clamp(imp.t / IMP.sprout), u = (q - 0.45) / 0.55 - 1, e = q < 0.45 ? 0.32 * out3(q / 0.45) : 0.32 + 0.68 * (1 + 2.4 * u ** 3 + 1.4 * u ** 2); y = -30 * (1 - e); roll = q < 0.55 ? Math.sin(time * 40) * 0.05 : 0; flare = q < 0.5 ? -0.35 : 0.3 * (1 - q); arms = 1 - q; break; }
     }
     // A hit squashes it for a moment, and nudges it before the server's push arrives.
-    const squash = springOf(imp.kind, sinceHit, 0.42), nudge = 0.24 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
+    const squash = sinceHit < 0.4 ? -0.42 * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 26) : 0, nudge = 0.24 * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
     // It trembles while the hit holds the picture.
-    const shiver = sinceHit < 0.1 ? Math.sin(now * 0.11) * 0.05 * reacts.jerk : 0;
+    const shiver = sinceHit < 0.1 ? Math.sin(now * 0.11) * 0.05 : 0;
     tall *= 1 + squash;
     const wide = 1 / Math.sqrt(Math.max(0.4, tall));
     this.group.visible = !(imp.state === 'dead' && imp.t > 220);
@@ -155,7 +146,7 @@ export class ImpFigure {
     const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25 || !!imp.wince;
     const angry = !sore && (state === 'wind' || state === 'pounce');
     this.ouch.visible = sore; this.angry.visible = angry; this.calm.visible = !sore && !angry;
-    const blink = whiteAt(imp.kind, sinceHit);
+    const blink = 1.6 - sinceHit * 11;
     this.flash.color.set(blink > hot ? COLORS.golds[3] : COLORS.corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
     this.flash.visible = this.flash.opacity > 0.01;
   }

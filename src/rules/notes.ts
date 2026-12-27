@@ -56,11 +56,7 @@ export const isMine = (text: unknown): text is string => typeof text === 'string
 export const STATES = ['sent', 'seen', 'working', 'ready', 'answered'] as const;
 export type NoteState = (typeof STATES)[number];
 /** made: when the version with the change was built, so that a page knows whether it has it. 0 if any version will do. */
-export interface NoteAnswer {
-  id: number; state: NoteState; answer: string; made: number;
-  /** What it is about, such as “Spear: faster dash”. Empty leaves what was there. */ title: string;
-  /** The entry of the list of what to try that shows it too, so that it stands in one place only. Empty if there is none. */ entry: string;
-}
+export interface NoteAnswer { id: number; state: NoteState; answer: string; made: number }
 export interface Followed extends NoteAnswer { came: number; text: string }
 /** looked: when Claude last looked for notes, or 0. */
 export interface MyNotes { looked: number; notes: Followed[] }
@@ -70,8 +66,7 @@ export interface Waiting { testing: { at: number; what: string } | null; notes: 
 export function readAnswer(body: string): NoteAnswer | null {
   let sent: Record<string, unknown>;
   try { const all: unknown = JSON.parse(body.slice(0, 5000)); if (typeof all !== 'object' || all === null) return null; sent = all as Record<string, unknown>; } catch { return null; }
-  const { id, state, answer, made, title = '', entry = '' } = sent, known = STATES.find(s => s === state);
+  const { id, state, answer, made } = sent, known = STATES.find(s => s === state);
   if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1 || !known || typeof answer !== 'string' || answer.length > 400 || typeof made !== 'number' || !(made >= 0)) return null;
-  if (typeof title !== 'string' || title.length > 80 || typeof entry !== 'string' || !/^[\w-]{0,40}$/.test(entry)) return null;
-  return { id, state: known, answer, made, title: title.trim(), entry };
+  return { id, state: known, answer, made };
 }

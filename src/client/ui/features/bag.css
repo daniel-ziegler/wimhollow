@@ -204,7 +204,7 @@ body.at-garden :is(#hotbar, #worn, #satchel, #tracks) { opacity: 0; pointer-even
 /* Windows that are taller than wide: bigger pockets, and the strap across the whole width. */
 @media (max-aspect-ratio: 6/5) { .pane:not(.windowed) { --p: clamp(.3px, min(100vw / 850, (100dvh - 175px) / 790), 1.1px); --pocket: max(var(--p) * .93, .4px); } }
 @container pane (max-aspect-ratio: 6/5) {
-  :is(#bag, #bench) .strap { --p: min((100cqw - 64px) / 1235, 1px); margin-top: calc(56px + 20 * var(--p)); }
+  :is(#bag, #bench) .strap { --p: min((100vw - 64px) / 1235, 1px); margin-top: calc(56px + 20 * var(--p)); }
   :is(#bag, #bench) .lining { background: linear-gradient(var(--deep) 130px, var(--t0) 0); }
   :is(#bag, #bench) .tabs { left: calc(44 * var(--p)); translate: none; }
   :is(#bag, #bench) .tabs button { height: 52px; }

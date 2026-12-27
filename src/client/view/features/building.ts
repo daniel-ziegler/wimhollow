@@ -15,14 +15,12 @@ const QUARTER = Math.PI / 2, TALL = 1.34;
 // ---- how walls meet ----
 /** The four ways out of a corner, along the ground. */
 const WAYS = [[0.5, 0], [0, -0.5], [-0.5, 0], [0, 0.5]] as const;
-/** Where one end of a wall is from its middle, turned as the shape is. */
-const endOf = (state: ThingState, end: -1 | 1): [number, number] => Number(state.turn) % 2 ? [0, -end / 2] : [end / 2, 0];
 /**
  * Whether a wall draws the post at one of its ends, -1 or 1. Walls that go straight on need none,
  * and where several meet only the first of them draws it.
  */
 function hasPost(state: ThingState, beside: Beside, end: -1 | 1): boolean {
-  const [x, z] = endOf(state, end);
+  const [x, z] = Number(state.turn) % 2 ? [0, -end / 2] : [end / 2, 0]; // turned as the shape is
   const there = WAYS.map(([dx, dz]) => { const at: [number, number] = [x + dx, z + dz]; return at[0] || at[1] ? beside(...at) : 'wall'; });
   const met = there.filter(Boolean).length, straight = met === 2 && Boolean(there[0]) === Boolean(there[2]);
   const mine = WAYS.findIndex(([dx, dz]) => x + dx === 0 && z + dz === 0);
@@ -32,25 +30,23 @@ function hasPost(state: ThingState, beside: Beside, end: -1 | 1): boolean {
 const postsOf = (state: ThingState, beside: Beside) => (hasPost(state, beside, -1) ? 'l' : '') + (hasPost(state, beside, 1) ? 'r' : '');
 
 // ---- shapes ----
-const postShape = (posts: string) => (['l', 'r'] as const).filter(end => posts.includes(end)).flatMap(end => {
-  const x = end === 'l' ? -0.5 : 0.5;
-  return [part(block(0.22, TALL + 0.08, 0.22), woods[1], x, TALL / 2 + 0.04), part(block(0.29, 0.09, 0.29), woods[0], x, TALL + 0.08)];
-});
 /** Rough stones below, as under the cottage, then boards, with a beam on top. */
 const wallShape = (posts: string) => join([
   ...[[-0.35, 0.3, 2], [-0.03, 0.34, 3], [0.32, 0.36, 1]].map(([x, wide, i]) => part(block(wide!, 0.19, 0.2), stones[i!]!, x, 0.095)),
   ...[[-0.41, 0.18, 1], [-0.12, 0.4, 2], [0.29, 0.42, 3]].map(([x, wide, i]) => part(block(wide!, 0.18, 0.2), stones[i!]!, x, 0.28)),
   ...[-0.375, -0.125, 0.125, 0.375].map((x, i) => part(block(0.25, 0.92, 0.12, 0.015), woods[i % 2 ? 2 : 3], x, 0.82)),
   part(block(1, 0.09, 0.17), woods[0], 0, 0.41), part(block(1, 0.12, 0.22), woods[0], 0, TALL - 0.06),
-  ...postShape(posts),
+  ...(['l', 'r'] as const).filter(end => posts.includes(end)).flatMap(end => {
+    const x = end === 'l' ? -0.5 : 0.5;
+    return [part(block(0.22, TALL + 0.08, 0.22), woods[1], x, TALL / 2 + 0.04), part(block(0.29, 0.09, 0.29), woods[0], x, TALL + 0.08)];
+  }),
 ]);
-const doorBeam = () => part(block(1.02, 0.14, 0.28), woods[0], 0, 1.5);
-const doorShape = (look: string, beam = true) => {
+const doorShape = (look: string) => {
   // Moved to its hinge before it turns, so that its ink lines turn with it.
   const on = look === 'open', leaf = (shape: THREE.BufferGeometry, color: number, x: number, y: number, z = 0) =>
     on ? part(shape.translate(x + 0.38, y, z), color, -0.38, 0, 0.05, -QUARTER) : part(shape, color, x, y, z);
   return join([
-    ...[-0.44, 0.44].map(x => part(block(0.13, 1.5, 0.24), woods[1], x, 0.75)), ...(beam ? [doorBeam()] : []), part(block(0.76, 0.06, 0.24), stones[2], 0, 0.03),
+    ...[-0.44, 0.44].map(x => part(block(0.13, 1.5, 0.24), woods[1], x, 0.75)), part(block(1.02, 0.14, 0.28), woods[0], 0, 1.5), part(block(0.76, 0.06, 0.24), stones[2], 0, 0.03),
     ...[-0.25, 0, 0.25].map((x, i) => leaf(block(0.245, 1.34, 0.08, 0.015), teals[i === 1 ? 2 : 1], x, 0.75)), ...[0.36, 1.12].map(y => leaf(block(0.72, 0.09, 0.12, 0.015), iron, 0, y)),
     ...[-0.07, 0.07].map(z => leaf(new THREE.SphereGeometry(0.045, 10, 8), golds[1], 0.27, 0.74, z)),
   ]);
@@ -59,18 +55,10 @@ const floorShape = () => join([-0.375, -0.125, 0.125, 0.375].flatMap((x, i) => [
   part(new THREE.BoxGeometry(0.245, 0.05, i % 2 ? 0.58 : 0.4), woods[i % 2 ? 2 : 3], x, 0.025, i % 2 ? -0.205 : -0.295), part(new THREE.BoxGeometry(0.245, 0.05, i % 2 ? 0.4 : 0.58), woods[i % 2 ? 3 : 2], x, 0.025, i % 2 ? 0.295 : 0.205),
   ...[-0.45, 0.45].map(z => bare(part(new THREE.CylinderGeometry(0.016, 0.016, 0.056, 6), woods[0], x, 0.026, z)))]));
 
-/** How much of a wall still shows once it has slid down: enough to see where it is. */
-const STUB = 0.34;
 const shapes = {
-  // Each post is drawn by itself, because it stays up beside a wall that does.
-  wall: {
-    look: () => 'boards', sinks: () => TALL - STUB,
-    also: (s, beside) => ([-1, 1] as const).filter(end => hasPost(s, beside, end)).map(end => ({ look: end < 0 ? 'l' : 'r', corner: endOf(s, end) })),
-    draw: look => ({ solid: look === 'boards' ? wallShape('') : join(postShape(look)) }),
-  },
+  wall: { look: postsOf, draw: look => ({ solid: wallShape(look) }) },
   floor: { draw: () => ({ solid: floorShape() }) },
-  // Its beam goes all the way down, so that it doesn't lie across the doorway like a wall.
-  door: { look: s => (s.open ? 'open' : 'shut'), sinks: look => (look === 'beam' ? 1.7 : 1.5 - STUB), also: () => [{ look: 'beam' }], draw: look => ({ solid: look === 'beam' ? join([doorBeam()]) : doorShape(look, false) }) },
+  door: { look: s => (s.open ? 'open' : 'shut'), draw: look => ({ solid: doorShape(look) }) },
 } satisfies FeatureView['shapes'];
 
 // ---- the wand ----

@@ -12,7 +12,7 @@ import { wrap } from './imps';
 
 export type PressSlot = 'offhand' | 'pendant';
 /** dir: which way. at: the spot that the mouse points at, or the enemy that a key or a tap went for. Null when there is neither. who: whom they point at, themselves included, or null. */
-export interface Aim { dir: number; /** False for whoever lets go of the button. Only the shield is told. */ up: boolean; at: { x: number; z: number } | null; who: Player | null }
+export interface Aim { dir: number; at: { x: number; z: number } | null; who: Player | null }
 export interface Ability {
   /** Milliseconds until it is ready again. The board can make it shorter. 0 for something without a wait, such as a toggle. */
   wait: number;
@@ -51,16 +51,15 @@ export function sooner(adventure: Adventure, player: Player, slot: PressSlot, ms
 
 export const abilities: Feature = {
   gear: true,
-  ask(adventure, player, { press, dir, x, z, who, up }) {
+  ask(adventure, player, { press, dir, x, z, who }) {
     if ((press !== 'offhand' && press !== 'pendant') || !number(dir) || isDown(adventure, player)) return;
     const build = buildOf(adventure, player), { weapon } = build.slots, piece = build.slots[press] ?? (press === 'offhand' && weapon && takesBoth(weapon.item) ? weapon : null);
     if (!piece) return;
-    if (up === false && piece.item !== 'acorn_shield') return;
     const ability = ABILITIES[piece.item], { now } = adventure, all = waitsIn(adventure), key = `${adventure.key(player)}:${piece.item}`, ready = all.get(key) ?? 0;
     if (!ability) { adventure.say(player, `The ${itemInfo(piece.item).name} does nothing yet.`); return; }
     if (now < ready - EARLY) return;
     const at = number(x) && number(z) && Math.hypot(x - player.x, z - player.z) < FAR ? { x, z } : null;
-    if (!ability.use(adventure, player, { dir: wrap(dir), up: up !== false, at, who: (number(who) && adventure.players.get(who)) || null }, piece, build) || !ability.wait) return;
+    if (!ability.use(adventure, player, { dir: wrap(dir), at, who: (number(who) && adventure.players.get(who)) || null }, piece, build) || !ability.wait) return;
     // The shield has no wait: it does this when it blocks, see guard.ts.
     if (piece.mends) balm(adventure, player);
     const every = ability.wait / piece.quicker;

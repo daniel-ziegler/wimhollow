@@ -108,7 +108,7 @@ describe('things and Use', () => {
     expect(cy.last('thing')!.thing.state.lit).toBe(false);
   });
   it('ignores Use from too far away, and items you do not have', () => {
-    const ada = join('Ada'), { players, adventure } = ada.last('welcome')!, me = players[0]!, lamp = adventure!.things.find(t => t.kind === 'ruin')!;
+    const ada = join('Ada'), { players, adventure } = ada.last('welcome')!, me = players[0]!, lamp = adventure!.things.find(t => t.kind === 'wim_lantern')!;
     expect(Math.hypot(lamp.x - me.x, lamp.z - me.z)).toBeGreaterThan(USE_REACH);
     ada.say({ t: 'use', id: 999 }); ada.say({ t: 'useItem', item: 'gem_seed', x: me.x, z: me.z });
     expect(ada.last('thing')).toBeUndefined();

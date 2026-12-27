@@ -13,14 +13,16 @@ import { glowOf } from './glow';
 import type { Imp } from './imps';
 import { kindOf } from './kinds';
 
-/** Distances in tiles, times in milliseconds. fast: in tiles a second, and freeFast for one from a Buckle, which flies beside the light of the Silver Sword (tiers.ts). each: how much more the main hand of whoever threw them does to an enemy, for each knife in it. lies: how long one stays in an enemy or on the ground. near: how close you have to walk to pick it up. */
-export const KNIVES = { most: 4, damage: 8, reach: 7, wide: 0.35, fast: 18, freeFast: 28, wait: 300, each: 0.05, lies: 8000, near: 0.9, /** How far away an enemy lets go of them. */ lost: 25 } as const;
+/** Distances in tiles, times in milliseconds. fast: in tiles a second. each: how much more the main hand of whoever threw them does to an enemy, for each knife in it. lies: how long one stays in an enemy or on the ground. near: how close you have to walk to pick it up. */
+export const KNIVES = { most: 4, damage: 8, reach: 7, wide: 0.35, fast: 18, wait: 300, each: 0.05, lies: 8000, near: 0.9, /** How far away an enemy lets go of them. */ lost: 25,
+  /** What a Buckle lets fly at the end of a combo: so many, this far apart (as an angle), each with the damage in LENT.hits. They stick and count like the others, but none of them comes back to the hand. */
+  fan: { knives: 3, apart: 0.2 } } as const;
 
-type Enemy = Imp | Foe;
+export type Enemy = Imp | Foe;
 export type OffhandNews =
   | { t: 'knife'; by: number; dir: number; far: number; ms: number; free?: true }
   /** One is in an enemy now. who: as in the news about fights, 0 for a boss, and -1 for anything else, which is drawn where it was hit. */
-  | { t: 'stuck'; id: number; by: number; who: number; x: number; z: number; dir: number; free?: true }
+  | { t: 'stuck'; id: number; by: number; who: number; x: number; z: number; dir: number }
   | { t: 'lies'; id: number; by: number; x: number; z: number; dir: number }
   /** They fly back from here. */
   | { t: 'back'; by: number; ids: readonly number[]; x: number; z: number }
@@ -41,17 +43,17 @@ interface State {
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { knives: new Map(), out: [], next: 1, later: [] }).get(adventure)!;
 const tell = (adventure: Adventure, news: OffhandNews, to?: Player) => adventure.news('offhands', news as unknown as Note, to);
-const tenth = (n: number) => Math.round(n * 10) / 10;
-const wideOf = (who: Enemy) => ('kind' in who ? kindOf(who).target : who.radius);
-const alive = (adventure: Adventure, who: Enemy) => ('kind' in who ? who.hp > 0 && who.state !== 'dead' && impsIn(adventure).has(who.id) : foesIn(adventure).has(who));
+export const tenth = (n: number) => Math.round(n * 10) / 10;
+export const wideOf = (who: Enemy) => ('kind' in who ? kindOf(who).target : who.radius);
+export const alive = (adventure: Adventure, who: Enemy) => ('kind' in who ? who.hp > 0 && who.state !== 'dead' && impsIn(adventure).has(who.id) : foesIn(adventure).has(who));
 /** How much stronger its own damage is. A Twin Cherry makes it half as strong again, as with a main hand. */
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+export const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
 
 /** Harm by an off-hand, with what its pendant does on top. */
-function deal(adventure: Adventure, player: Player, who: Enemy, damage: number, piece: SlotBuild) {
+export function deal(adventure: Adventure, player: Player, who: Enemy, damage: number, piece: SlotBuild) {
   if (!alive(adventure, who)) return;
   harm(adventure, player, who, tenth(damage), piece);
-  if (piece.element && (piece.element === 'life' || alive(adventure, who))) add(adventure, player, piece.element, [who], damage, piece.efficacy);
+  if (piece.element && (piece.element === 'life' || alive(adventure, who))) add(adventure, player, piece.element, [who], damage);
 }
 
 /** 0 for a boss, and -1 for what else can be hit, such as a boss's lamb. */
@@ -68,7 +70,7 @@ function toss(adventure: Adventure, player: Player, piece: SlotBuild, dir: numbe
   let long = 0;
   while (long < reach && !adventure.land.stopsShot(player.x + Math.sin(dir) * (long + 0.2), player.z + Math.cos(dir) * (long + 0.2), 0.05)) long += 0.2;
   const first = enemiesNear(adventure, player, reach + 1.5).map(who => ({ who, ...alongLine(who.x - player.x, who.z - player.z, dir) })).filter(o => o.on > 0 && o.on - wideOf(o.who) <= long && o.off <= KNIVES.wide + wideOf(o.who)).sort((a, b) => a.on - b.on)[0];
-  const flies = first ? Math.max(0.3, first.on - wideOf(first.who) * 0.5) : long, ms = flies / (free ? KNIVES.freeFast : KNIVES.fast) * 1000;
+  const flies = first ? Math.max(0.3, first.on - wideOf(first.who) * 0.5) : long, ms = flies / KNIVES.fast * 1000;
   tell(adventure, { t: 'knife', by: player.id, dir: round(dir), far: round(flies), ms: Math.round(ms), ...(free && { free }) });
   const state = stateOf(adventure), end = { x: player.x + Math.sin(dir) * flies, z: player.z + Math.cos(dir) * flies };
   if (first || sort === 'own') state.later.push({ at: adventure.now + ms, run: () => {
@@ -86,7 +88,7 @@ function toss(adventure: Adventure, player: Player, piece: SlotBuild, dir: numbe
     tell(adventure, where(knife));
   } });
 }
-const where = ({ id, by, who, x, z, dir, free }: Out): OffhandNews => (who ? { t: 'stuck', id, by: by.id, who: idOf(who), x: round(x), z: round(z), dir: round(dir), ...(free && { free }) } : { t: 'lies', id, by: by.id, x: round(x), z: round(z), dir: round(dir) });
+const where = ({ id, by, who, x, z, dir }: Out): OffhandNews => (who ? { t: 'stuck', id, by: by.id, who: idOf(who), x: round(x), z: round(z), dir: round(dir) } : { t: 'lies', id, by: by.id, x: round(x), z: round(z), dir: round(dir) });
 /** Those that come back do so at once, all from one enemy together. */
 function comeBack(adventure: Adventure) {
   const state = stateOf(adventure), { now } = adventure, gone: number[] = [], back = new Map<Player, Map<Enemy | number, Out[]>>();
@@ -125,15 +127,13 @@ const fling: Ability = {
   },
 };
 STRUCK.push((adventure, { player, who, damage }) => {
-  const { offhand } = buildOf(adventure, player).slots;
-  if (offhand?.item !== 'silver_knives') return;
+  if (buildOf(adventure, player).slots.offhand?.item !== 'silver_knives') return;
   const stuck = stateOf(adventure).out.filter(o => o.by === player && o.who === who).length;
-  if (stuck && alive(adventure, who)) harm(adventure, player, who, tenth(damage * KNIVES.each * offhand.efficacy * stuck));
+  if (stuck && alive(adventure, who)) harm(adventure, player, who, tenth(damage * KNIVES.each * stuck));
 });
 
 Object.assign(ABILITIES, { silver_knives: fling });
-// One that goes where the blow went. It has the damage in LENT.hits.
-LENDS.silver_knives = (adventure, player, piece, dir) => { toss(adventure, player, piece, dir, 'free'); };
+LENDS.silver_knives = (adventure, player, piece, dir) => { for (let i = 0; i < KNIVES.fan.knives; i++) toss(adventure, player, piece, dir + (i - (KNIVES.fan.knives - 1) / 2) * KNIVES.fan.apart, 'free'); };
 
 export const offhands: Feature = {
   gear: true,

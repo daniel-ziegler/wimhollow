@@ -3,11 +3,8 @@
 // the bell stays inside BELL, and shins and feet outside it.
 import * as THREE from 'three';
 import type { Core } from './cores';
-import type { Spots } from './rank-looks';
 import { BELLSTILT } from '../../../rules/features/bellstilt-cloud';
 import { wrap } from '../../../rules/features/imps';
-import { reactsOf } from '../../../rules/features/reacts';
-import { whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { ball, softBrow, eye, MARK, onEgg, petal, piece, spot, type Egg } from '../face';
 import { tube as bent } from '../model';
@@ -152,16 +149,10 @@ export class BellstiltFigure implements Figure {
   /** For the test that measures the gaps between them. */
   get parts() { return { bell: [...this.bell.children], legs: this.legs }; }
 
-  /** Where its tier and traits show. */
-  get spots(): Spots[] {
-    const { flash, bell } = this;
-    return [{ flash, size: 1.35, head: { on: bell, at: [0, 0.03, 0], wide: 0.27 }, brow: { on: bell, at: [0.2, -0.33, 0.47], turn: 0.35 }, neck: { on: bell, at: [0, -0.12, 0], wide: 0.38 }, back: { on: bell, at: [0, -0.12, -0.36], wide: 0.3 },
-      hands: this.legs.map(l => ({ on: l.foot, at: [0, 0.08, 0.03], way: [0, 0.6, 1] })) }];
-  }
   get core(): Core { return { on: this.bell, at: [0, -0.4, 0], wide: 0.36 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
     this.id = imp.id;
-    const time = now / 1000 + imp.id * 1.7, t = imp.t, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind);
+    const time = now / 1000 + imp.id * 1.7, t = imp.t, sinceHit = (now - imp.hitAt) / 1000;
     // Your own blow shows at once, and the server's answer follows.
     const state = sinceHit < 0.25 && imp.state !== 'dead' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
     let size = 1, high = HIGH, pitch = -0.1, roll = 0, tall = 1, wide = 1, hot = 0, mood: Mood = 'calm';
@@ -175,7 +166,7 @@ export class BellstiltFigure implements Figure {
       // The hop does the rest.
       case 'wind': case 'pounce': pitch = 0; mood = 'angry'; break;
       case 'tired': { const q = clamp(t / BELLSTILT.tired); high += Math.sin(time * 5) * 0.015; roll = Math.sin(t / 150) * 0.04 * Math.sin(Math.PI * q); break; }
-      case 'hurt': { const e = reacts.bend * (1 - smooth(clamp(sinceHit / 0.4))); high -= 0.1 * e; roll = Math.sin(sinceHit * 40) * 0.06 * e; tall = 1 - 0.1 * e * reacts.squash; mood = 'sore'; break; }
+      case 'hurt': { const e = 1 - smooth(clamp(sinceHit / 0.4)); high -= 0.1 * e; roll = Math.sin(sinceHit * 40) * 0.06 * e; tall = 1 - 0.1 * e; mood = 'sore'; break; }
       case 'dead': size = 1 - smooth(clamp(t / 320)); high -= 0.3 * clamp(t / 320); mood = 'sore'; break;
       case 'sprout': size = out3(t / 900); high -= 0.35 * (1 - smooth(clamp(t / 900))); break;
     }
@@ -192,7 +183,7 @@ export class BellstiltFigure implements Figure {
     ({ pitch, roll, tall, wide } = at); this.high = at.high + this.hop.up;
     // What it loses in height it gains in width.
     roll += this.hop.lean; tall += this.hop.tall; wide -= this.hop.tall * 0.55; hot = Math.max(at.hot, this.hop.hot);
-    const shiver = sinceHit < 0.1 ? Math.sin(now * 0.11) * 0.03 * reacts.jerk : 0, x = imp.x + Math.cos(imp.hitDir) * shiver, z = imp.z - Math.sin(imp.hitDir) * shiver;
+    const shiver = sinceHit < 0.1 ? Math.sin(now * 0.11) * 0.03 : 0, x = imp.x + Math.cos(imp.hitDir) * shiver, z = imp.z - Math.sin(imp.hitDir) * shiver;
     this.group.visible = size > 0.02;
     this.group.position.set(x, 0, z); this.group.scale.setScalar(Math.max(0.02, size));
     this.frame.position.y = this.high;
@@ -200,7 +191,7 @@ export class BellstiltFigure implements Figure {
     for (const [name, mesh] of Object.entries(this.moods)) mesh.visible = name === mood;
     this.clapper.visible = mood !== 'angry'; this.clapper.rotation.set(Math.sin(time * 3.1) * 0.05, 0, Math.sin(time * 2.7) * 0.05);
     this.walk(imp, seconds);
-    const blink = whiteAt(imp.kind, sinceHit);
+    const blink = 1.6 - sinceHit * 11;
     this.flash.color.set(blink > hot ? golds[3] : this.hop.purple && this.hop.hot >= at.hot ? POISON : state === 'wind' || state === 'pounce' || state === 'chase' || state === 'tired' ? ACID : corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
     const purple = this.hop.purple > 0 && blink <= hot && this.hop.hot >= at.hot;
     // The poison only tints it, so that its petals, veins and face still show.

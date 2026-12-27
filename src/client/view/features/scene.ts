@@ -13,10 +13,6 @@ export type Beside = (dx: number, dz: number) => ThingKind | undefined;
 export interface ThingShape {
   /** A word for how it looks in this state, like 'open'. null hides it. Leave it out if it always looks the same. */
   look?(state: ThingState, beside: Beside): string | null;
-  /** For walls and doors: how far this look slides into the ground while you are in the room behind it, in tiles. See view/inside.ts. */
-  sinks?(look: string): number;
-  /** More looks to draw with it. `corner` says where it meets others, from its middle: such a part slides down only when all that meet there do. */
-  also?(state: ThingState, beside: Beside): readonly { look: string; corner?: readonly [number, number] }[];
   /** Its shape for each look, standing at 0,0 and facing +z. Runs once for each look. `glow` is drawn bright, also in the dark. */
   draw(look: string): { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry };
 }

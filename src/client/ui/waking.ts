@@ -1,12 +1,31 @@
-// How the game begins for someone new: Wim calls them out of the dark, all of it fades out, and it fades in again at dawn, where they pick their look and wake up.
+// How the game begins for someone new: Wim calls them out of the dark, all of it fades out, and it fades in again on a bright day, where they pick their look and wake up.
 // ui/colors.ts shows the screen for the look in between. It comes once for each person. ?wake in the address shows it again, and so does SHOW=waking on a page made for trying.
 import './waking.css';
 import { between } from '../../rules/numbers';
+import { lanternOf } from '../../rules/features/wim';
 import type { Game } from '../game';
-import { wimRows } from '../wim-lines';
-import { CALLING, CALLS } from '../view/features/companion';
+import { CALLING, WIM } from '../view/features/wim';
 import type { View } from '../view/view';
 
+/** What Wim whispers before you have a shape. Who built the ruins, and what became of them, stays open. */
+const CALLS = [
+  '…is someone there?',
+  'Oh! It’s been so long since there was another sentient spirit in this Hollow.',
+  'There were so many, once. They built with stone, all through these woods. Now there are only ruins.',
+  'I can’t remember what happened to them. It grew quiet… and then the Hollow began to fall asleep.',
+  'It sleeps a little deeper every day. I can’t wake it alone.',
+  'Come closer. Let me see you.',
+] as const;
+/** And while you wake up. The last one depends on whether someone has let it out of its lantern. */
+const WAKES = ['There you are.', 'My light is caught in a lantern, by the ruins.', 'Find me, and we’ll find out what happened here.'] as const, WAKES_LIT = [WAKES[0], 'Find me by the ruins, and we’ll find out what happened here.'] as const;
+
+/** The same on the longer first trail, where the old lights are what people go out for. Once they are awake, Wim waits until they talk to it. */
+const INTRO_CALLS = [
+  '…is someone there?',
+  'Oh! It’s been so long since there was another sentient spirit in this Hollow.',
+  'Four old lights kept it awake. They went out, one after the other, and it fell asleep.',
+  'I can’t wake them alone. Come closer. Let me see you.',
+] as const, INTRO_WAKES = [WAKES[0]] as const;
 /** How long a line stays, in milliseconds: some for each letter and some for itself. */
 const stays = (line: string) => 1900 + line.length * 48;
 /** In milliseconds: dark and silent at first, how long Wim's light takes to come, how long a line takes to go, how long everything takes to fade out, stays black and takes to fade in with you there, and how long the view moves out before Wim speaks again. */
@@ -19,7 +38,7 @@ export const ASIDE = 1.25;
 export class Waking {
   private readonly box = document.createElement('div');
   private readonly words: HTMLElement;
-  /** calls: Wim whispers. fades: everything goes black. picks: you choose your look. wakes: you walk about, and Wim says a last word. */
+  /** calls: Wim whispers. fades: everything goes black. picks: you choose your look. wakes: you walk about, and Wim says where it is. */
   private part: 'calls' | 'fades' | 'picks' | 'wakes' = 'calls';
   private lines: readonly string[];
   private line = -1;
@@ -29,13 +48,13 @@ export class Waking {
   private over = false;
   /** How black everything is, the screen for your look too: from 0 to 1. */
   private black = 0;
-  /** 1 while it is the night that Wim calls in, 0 once it is dawn. It changes while all is black, so nobody sees it. */
+  /** 1 while it is the night that Wim calls in, 0 once it is day. It changes while all is black, so nobody sees it. */
   dream = 1;
 
   /** ready: Wim has called, and it is time to pick a look. */
   constructor(private readonly game: Game, private readonly view: View, private readonly ready: () => void) {
     const { box } = this;
-    this.lines = this.whispers();
+    this.lines = game.intro ? INTRO_CALLS : CALLS;
     box.id = 'waking';
     box.innerHTML = '<div class="dark"></div><div class="black"></div><p role="status"></p><button type="button">Skip</button>';
     this.words = box.querySelector('p')!;
@@ -57,12 +76,8 @@ export class Waking {
 
   /** Lets the line go now. */
   private hurry() { const line = this.lines[this.line]; if (this.part === 'calls' && line) this.said = Math.max(this.said, stays(line) - PACE.line); }
-  /** What Wim says before you have a shape (rules/wim-lines.ts). */
-  private whispers() { return wimRows(this.game.intro ? 'open.intro' : 'open.wide'); }
   /** The next line, or what comes after the last one. */
   private next() {
-    // The newest words may have come only after this was made.
-    if (this.line < 0 && this.part === 'calls') this.lines = this.whispers();
     if (++this.line < this.lines.length) { this.say(this.lines[this.line]!); return; }
     if (this.calls) this.call(); else this.say('');
   }
@@ -75,7 +90,7 @@ export class Waking {
     if (this.part !== 'calls') return;
     this.part = 'fades'; this.box.classList.add('fades');
   }
-  /** All is black. Behind it, night becomes dawn and you are there. */
+  /** All is black. Behind it, night becomes day and you are there. */
   private arrive() {
     this.part = 'picks'; this.passed = 0; this.dream = 0; this.say(''); this.box.classList.add('called');
     this.ready();
@@ -85,7 +100,7 @@ export class Waking {
     if (this.part === 'wakes') return;
     this.part = 'wakes'; this.passed = 0; this.box.classList.add('called');
     this.dream = 0; // scripts that take pictures press Continue while Wim still calls
-    this.lines = wimRows('wake.intro'); this.line = -1; this.say('');
+    this.lines = lanternOf(this.game.land.things.values())?.state.lit ? WAKES_LIT : this.game.intro ? INTRO_WAKES : WAKES; this.line = -1; this.say('');
   }
   /** Takes it all away at once. */
   stop() {
@@ -106,7 +121,7 @@ export class Waking {
     const { view } = this, { right } = view.axes, at = { x: me.x - right.x * ASIDE, z: me.z - right.z * ASIDE };
     const light = this.calls ? between(PACE.hush, PACE.hush + PACE.light, this.passed) : 0, line = this.lines[this.line], black = between(0, 1, this.black);
     CALLING.at = light > 0 ? at : null; CALLING.grown = light;
-    const wim = view.onScreen({ ...at, y: CALLS.high }), tile = (view.onScreen({ x: me.x, y: 0.55, z: me.z }).x - view.onScreen({ ...at, y: 0.55 }).x) / ASIDE;
+    const wim = view.onScreen({ ...at, y: WIM.high + 0.3 }), tile = (view.onScreen({ x: me.x, y: 0.55, z: me.z }).x - view.onScreen({ ...at, y: 0.55 }).x) / ASIDE;
     const set = (name: string, value: number) => this.box.style.setProperty(name, `${value.toFixed(1)}px`);
     set('--wx', wim.x); set('--wy', wim.y); set('--light', tile * (0.15 + 1.75 * light));
     this.box.style.setProperty('--dark', String(this.dream)); this.box.style.setProperty('--black', black.toFixed(3));

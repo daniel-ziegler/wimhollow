@@ -3,7 +3,6 @@
 import type { Adventure } from '../adventure';
 import { GRANDS } from '../areas-map';
 import type { Spot } from '../hollow';
-import type { Land } from '../land';
 import type { Scenery } from '../map';
 import { beside, fromMiddle } from './cairns';
 import type { Feature } from './feature';
@@ -37,15 +36,6 @@ function covers({ from, to, wide }: Cover, size: number, foot: Spot, spot: Spot)
   const { across, down } = fromMiddle(spot, foot.x, foot.z);
   // The top of a crown is narrower.
   return down > from * size && down < to * size && Math.abs(across) < wide * size * (down > to * size * 0.85 ? 0.7 : 1);
-}
-/** Whether a treetop or a bush hides something here, this high above the ground, from the camera. */
-export function isHidden({ map, felled }: Land, { x, z }: Spot, high = 0): boolean {
-  const spot = beside({ x, z }, 0, -high * BEHIND);
-  return map.scenery.some(s => {
-    if (Math.abs(s.x - x) > MOST || Math.abs(s.z - z) > MOST || felled.has(s.id)) return false;
-    const cover = coverOf(s);
-    return cover !== undefined && covers(cover, s.size, s, spot);
-  });
 }
 /** Everything that still stands in front of a puzzle, except for trees of a hedge, which would leave a gap in it. */
 export function inFrontOf(adventure: Adventure, { middle, spots }: { middle: Spot; spots: readonly Spot[] }): Scenery[] {

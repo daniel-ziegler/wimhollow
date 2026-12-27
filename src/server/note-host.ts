@@ -3,33 +3,23 @@ import { DurableObject } from 'cloudflare:workers';
 import { ANSWERS_PATH, MINE, TESTS_PATH } from '../rules/notes';
 import type { Env } from './index';
 import { NoteSave } from './note-save';
-import type { Database, Row } from './save';
-import { WimSave } from './wim-save';
-import { WIM_PATH } from '../rules/wim-lines';
+import type { Row } from './save';
 
 export class NoteHost extends DurableObject<Env> {
   private readonly save: NoteSave;
-  private readonly db: Database;
-  /** Only in the one that is named `wim`, which has no notes. */
-  private wim: WimSave | undefined;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     const { storage } = ctx;
-    this.db = {
+    this.save = new NoteSave({
       run: (sql, ...values) => storage.sql.exec(sql, ...values).toArray() as Row[],
       together: work => storage.transactionSync(work),
-    };
-    this.save = new NoteSave(this.db, () => Date.now());
+    }, () => Date.now());
   }
 
   /** index.ts has already checked who may do what, and how long it is. */
   override async fetch(request: Request): Promise<Response> {
     const headers = { 'Cache-Control': 'no-store' }, { pathname, searchParams: query } = new URL(request.url);
-    if (pathname === WIM_PATH) {
-      const wim = this.wim ??= new WimSave(this.db, () => Date.now()), kept = request.method === 'GET' || wim.write(await request.text());
-      return Response.json(kept ? wim.all() : { state: 'not-kept' }, { status: kept ? 200 : 400, headers });
-    }
     if (pathname === TESTS_PATH) {
       if (request.method === 'GET') return Response.json(this.save.tests(), { headers });
       const kept = this.save.test(await request.text());

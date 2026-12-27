@@ -61,9 +61,9 @@ export type BellstiltNews =
   /** Someone is poisoned for this many milliseconds more. 0: no longer. */
   | { t: 'sick'; who: number; left: number };
 
-export interface Cloud { readonly id: number; /** Who dropped it. */ readonly by: Imp | null; x: number; z: number; readonly opens: number; readonly ends: number; readonly damage: number }
-export interface Petal { readonly id: number; readonly by: number; x: number; z: number; readonly dir: number; left: number; /** What it takes in all. */ readonly damage: number }
-interface Clouds { all: Cloud[]; petals: Petal[]; /** Who is poisoned: how many parts are still to come, and when the next one does. */ readonly sick: Map<Player, { parts: number; at: number; damage: number }>; next: number; /** When poison may hurt each person again. */ readonly again: WeakMap<Player, number> }
+export interface Cloud { readonly id: number; /** Who dropped it. */ readonly by: Imp | null; x: number; z: number; readonly opens: number; readonly ends: number }
+export interface Petal { readonly id: number; readonly by: number; x: number; z: number; readonly dir: number; left: number }
+interface Clouds { all: Cloud[]; petals: Petal[]; /** Who is poisoned: how many parts are still to come, and when the next one does. */ readonly sick: Map<Player, { parts: number; at: number }>; next: number; /** When poison may hurt each person again. */ readonly again: WeakMap<Player, number> }
 const clouds = new WeakMap<Adventure, Clouds>();
 export function cloudsIn(adventure: Adventure): Clouds {
   let found = clouds.get(adventure);
@@ -74,9 +74,9 @@ export const tell = (adventure: Adventure, news: BellstiltNews, to?: Player) => 
 export const share = (adventure: Adventure, { id, by, x, z, opens, ends }: Cloud, to?: Player) => tell(adventure, { t: 'cloud', id, by: by?.id ?? 0, x: tidy(x), z: tidy(z), opens: opens - adventure.now, ends: ends - adventure.now }, to);
 
 /** The warning starts now, and the poison follows. */
-export function dropCloud(adventure: Adventure, x: number, z: number, by: Imp | null = null, warns: number = BELLSTILT.cloud.warns, damage: number = BELLSTILT.cloud.damage): Cloud {
+export function dropCloud(adventure: Adventure, x: number, z: number, by: Imp | null = null, warns: number = BELLSTILT.cloud.warns): Cloud {
   const { lasts } = BELLSTILT.cloud, here = cloudsIn(adventure), opens = adventure.now + warns;
-  const cloud = { id: here.next++, by, x, z, opens, ends: opens + lasts, damage };
+  const cloud = { id: here.next++, by, x, z, opens, ends: opens + lasts };
   here.all.push(cloud);
   share(adventure, cloud);
   return cloud;
@@ -97,9 +97,9 @@ export function stopCloud(adventure: Adventure, cloud: Cloud) {
 }
 
 /** It leaves from outside the stilts, straight at that spot. */
-export function shootPetal(adventure: Adventure, by: Imp, at: { x: number; z: number }, damage: number = BELLSTILT.poison.damage) {
+export function shootPetal(adventure: Adventure, by: Imp, at: { x: number; z: number }) {
   const here = cloudsIn(adventure), { from, flies } = BELLSTILT.petal, dir = Math.atan2(at.x - by.x, at.z - by.z);
-  const petal = { id: here.next++, by: by.id, x: by.x + Math.sin(dir) * from, z: by.z + Math.cos(dir) * from, dir, left: flies, damage };
+  const petal = { id: here.next++, by: by.id, x: by.x + Math.sin(dir) * from, z: by.z + Math.cos(dir) * from, dir, left: flies };
   here.petals.push(petal);
   tell(adventure, { t: 'petal', id: petal.id, by: by.id, x: tidy(petal.x), z: tidy(petal.z), dir: Math.round(dir * 1000) / 1000 });
 }

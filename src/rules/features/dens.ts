@@ -14,7 +14,6 @@ import type { Habit } from './kinds/kind';
 import { roomAt } from './kinds/roomy';
 import { mistAt } from './mist';
 import { LIVES, peakAt, PEAKS, placeOf } from './area-mix';
-import { ranksFor } from './tier-spread';
 import { far } from '../numbers';
 
 interface Spot { x: number; z: number }
@@ -57,7 +56,7 @@ const MOUNTAIN = {
 } as const;
 /** How far the areas around it reach from their middles. */
 const PEAK = { wide: 26, deep: 20 } as const;
-const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'cooking_fire', 'chopping_table'];
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine'];
 /** Those of them that also stand there by themselves, and could keep the first imps away for good. */
 const WILD: readonly ThingKind[] = ['gem_plant', 'shrine'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
@@ -303,12 +302,11 @@ export class Dens {
       at = i < 11 ? { x: den.x + Math.sin(angle) * r, z: den.z + Math.cos(angle) * r } : null;
     }
     if (!at) return false;
-    // The first imps that people ever meet are always plain ones.
-    const turn = random() * Math.PI * 2, r = den.left > 1 ? DENS.beside : 0, ranks = den === this.first ? [] : ranksFor(adventure, den, this.fromStart(den), den.left);
+    const turn = random() * Math.PI * 2, r = den.left > 1 ? DENS.beside : 0;
     let grown = 0;
     for (let i = 0; i < den.left; i++) {
       const angle = turn + (i / den.left) * Math.PI * 2, x = at.x + Math.sin(angle) * r, z = at.z + Math.cos(angle) * r;
-      const imp = this.imps.spawn(x, z, null, den.kind, ranks[i]) ?? this.imps.spawn(at.x, at.z, null, den.kind, ranks[i]);
+      const imp = this.imps.spawn(x, z, null, den.kind) ?? this.imps.spawn(at.x, at.z, null, den.kind);
       if (imp) { imp.troupe.band = den; grown++; }
     }
     den.left = grown; den.used = true;

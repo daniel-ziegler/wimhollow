@@ -20,9 +20,9 @@ export const CRAGS = {
   },
 } as const;
 
-export interface Stone { readonly id: number; readonly x: number; readonly z: number; /** When it comes up, and when it crumbles. */ readonly rises: number; readonly ends: number; hp: number; /** Who hit it last. */ hitBy: number; up: boolean; foe: Foe | null; /** What it takes from whoever stands there as it comes up. */ readonly damage: number }
+export interface Stone { readonly id: number; readonly x: number; readonly z: number; /** When it comes up, and when it crumbles. */ readonly rises: number; readonly ends: number; hp: number; /** Who hit it last. */ hitBy: number; up: boolean; foe: Foe | null }
 /** A blast from the horn of `by` that is on its way. `gone`: how far it has come. */
-export interface Blast { readonly by: Imp; readonly way: Way; gone: number; readonly hit: Set<Player>; /** What it takes, from what it usually does. */ readonly blow: (damage: number) => number }
+export interface Blast { readonly by: Imp; readonly way: Way; gone: number; readonly hit: Set<Player> }
 
 /** What the browser hears. `in` and `left` are milliseconds from now. */
 export type CragNews =
@@ -57,13 +57,13 @@ export function takeTurn(adventure: Adventure, who: Player, by: Imp, ms: number)
 /** Whether a stone can come up there. */
 const fits = (adventure: Adventure, at: { x: number; z: number }) => adventure.land.isFree(at.x, at.z, 0.3) && !cragsIn(adventure).stones.some(s => far(s, at) < 0.7);
 /** Stones come up one after another along these places, the first after `warns`. Returns how many there will be. */
-export function raise(adventure: Adventure, by: Imp, places: readonly { x: number; z: number }[], warns: number, apart: number, damage: number = CRAGS.stone.damage): number {
+export function raise(adventure: Adventure, by: Imp, places: readonly { x: number; z: number }[], warns: number, apart: number): number {
   const here = cragsIn(adventure), { now } = adventure, { lasts, hp, most } = CRAGS.stone, path = [by.x, by.z];
   let i = 0;
   for (const { x, z } of places) {
     path.push(x, z);
     if (!fits(adventure, { x, z })) continue;
-    const wait = warns + apart * i++, stone: Stone = { id: here.next++, x: round(x), z: round(z), rises: now + wait, ends: now + wait + lasts, hp, hitBy: 0, up: false, foe: null, damage };
+    const wait = warns + apart * i++, stone: Stone = { id: here.next++, x: round(x), z: round(z), rises: now + wait, ends: now + wait + lasts, hp, hitBy: 0, up: false, foe: null };
     here.stones.push(stone);
     tell(adventure, { t: 'stone', id: stone.id, x: stone.x, z: stone.z, in: wait, left: wait + lasts });
   }
@@ -76,8 +76,8 @@ export function raise(adventure: Adventure, by: Imp, places: readonly { x: numbe
 export const stoneAt = (adventure: Adventure, at: { x: number; z: number }, reach: number): Stone | undefined => cragsIn(adventure).stones.find(s => s.up && far(s, at) < CRAGS.stone.radius + reach);
 
 /** An Oompaw has made up its mind, or blows. */
-export function blow(adventure: Adventure, by: Imp, way: Way, now: boolean, hits: (damage: number) => number = damage => damage) {
-  if (now) cragsIn(adventure).blasts.push({ by, way, gone: 0, hit: new Set(), blow: hits });
+export function blow(adventure: Adventure, by: Imp, way: Way, now: boolean) {
+  if (now) cragsIn(adventure).blasts.push({ by, way, gone: 0, hit: new Set() });
   tell(adventure, { t: now ? 'blast' : 'aim', by: by.id, way: way.flatMap(({ x, z }) => [round(x), round(z)]) });
 }
 

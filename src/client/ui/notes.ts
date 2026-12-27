@@ -13,9 +13,7 @@ import type { View } from '../view/view';
 import { Comments, mine } from './comments';
 import { boardNow } from './features/patchwork';
 import { side } from './features/screen';
-import { Newer } from './newer';
-import { onSendSetup, setupNow } from './setup';
-import { hideSection, section, sidesOn } from './sides';
+import { setupNow } from './setup';
 import { ToTestPanel } from './to-test';
 import './notes.css';
 
@@ -42,14 +40,11 @@ export class Notes {
   /** What the note is about, if it began at the panel. */
   private test: OpenTest | null = null;
   private comments: Comments | null = null;
-  private newer: Newer | null = null;
   /** The earlier comment that this one goes on from. */
   private follows: Followed | null = null;
   private about: Record<string, unknown> = {};
   private jpeg = '';
   private wasAt = '';
-  /** The button that opened the box, because the family code was missing, and the draft that was in it before. */
-  private pressed = ''; private before = '';
   private sending = false;
   private hearing: Listener | null = null;
   private readonly errors: string[] = [];
@@ -94,53 +89,22 @@ export class Notes {
   offer() {
     if (!this.on) return;
     const b = document.createElement('button');
-    b.type = 'button'; b.id = 'write-note'; b.title = 'Comment (N): tell Claude what’s wrong or good. It gets a picture and your setup by itself.'; b.setAttribute('aria-label', 'Comment');
-    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 4v-4H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/></svg>${matchMedia('(pointer: coarse)').matches ? '' : '<kbd>N</kbd>'}`;
+    b.type = 'button'; b.id = 'write-note'; b.textContent = matchMedia('(pointer: coarse)').matches ? 'Comment' : 'Comment (N)'; b.title = 'Tell Claude what’s wrong or good. It gets a picture and your setup by itself.';
+    b.classList.toggle('testing', TEST !== null);
     b.addEventListener('click', () => { b.blur(); if (this.around()?.ready()) this.open(); });
-    document.getElementById('hud')!.append(b);
-    const feedback = document.createElement('div'); feedback.id = 'feedback';
-    if (sidesOn()) {
-      // One section there, out of sight while it has nothing to say.
-      const look = () => hideSection('comments', [...feedback.children].every(c => (c as HTMLElement).hidden));
-      section({ id: 'comments', name: 'Comments', side: 'left', element: feedback });
-      new MutationObserver(look).observe(feedback, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); look();
-    } else side().append(feedback);
-    if (TEST !== null) {
-      const { game } = this.around()!;
-      this.newer = new Newer({
-        at: () => game.position, name: () => this.playing(), answers: made => this.comments?.readyIn(made) ?? [], settled: entry => this.comments?.settled(entry),
-        work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)),
-      });
-    }
-    if (TEST !== null) onSendSetup(words => this.settings(words));
-    // Pages with a list of their own ask there.
-    if (!sidesOn()) this.panel = new ToTestPanel(feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)) });
-    this.comments = new Comments(feedback, {
+    side().append(b);
+    this.panel = new ToTestPanel(() => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words) });
+    this.comments = new Comments({
       say: words => this.around()?.say(words),
-      good: note => this.quick({ follows: note.id, was: note.text }, 'Feels good', () => this.open(null, note)),
+      good: note => this.quick({ follows: note.id, was: note.text }, 'Feels good'),
       work: note => { if (this.around()?.ready()) this.open(null, note); },
     });
   }
 
-  /** For "Send to Claude" beside the sliders: a comment like any other, without opening the box unless the family code is missing. */
-  private async settings(words: string): Promise<boolean> {
-    if (this.sending || !this.around()?.ready()) return false;
-    this.sending = true;
-    const text = words.slice(0, MOST.text), said = await this.deliver({ name: this.playing(), text, about: { ...this.now(), settings: true }, picture: '', mine: mine() });
-    this.sending = false;
-    if (typeof said === 'number') { this.comments?.sent(said, text, this.link()); return true; }
-    if (!this.code.hidden) { const had = kept.read(); this.open(); this.text.value = [text, had].filter(Boolean).join('\n\n'); this.code.hidden = false; this.code.focus(); this.say(said); } else this.around()?.say(said.replace(' Your note is still here, so', ' Please'));
-    return false;
-  }
-
   private playing() { const around = this.around(); return around?.alone ? ownName() : around?.game.me?.name || ownName(); }
   /** A button's answer goes out by itself, and the panel hears whether it arrived. */
-  private async quick(what: Record<string, unknown>, words: string, box: () => void): Promise<boolean> {
-    const said = await this.deliver({ name: this.playing(), text: words, about: { ...this.now(), ...what, quick: true }, picture: '', mine: mine() });
-    // It is an answer itself, so nothing is left to follow.
-    if (typeof said === 'number') this.comments?.done(said);
-    // Without the code there is nowhere to type it but in the box, so that opens with the answer in it.
-    if (typeof said === 'string' && !this.code.hidden && this.around()?.ready()) { const had = kept.read(); box(); this.text.value = words; this.pressed = words; this.before = had; this.code.hidden = false; this.code.focus(); this.say(said); return false; }
+  private async quick(what: Record<string, unknown>, words: string): Promise<boolean> {
+    const said = await this.deliver({ name: this.playing(), text: words, about: { ...this.now(), ...what }, picture: '', mine: '' });
     this.around()?.say(typeof said === 'number' ? `“${words}” is saved for Claude.` : said.replace(' Your note is still here, so', ' Please'));
     return typeof said === 'number';
   }
@@ -153,17 +117,16 @@ export class Notes {
     this.about = this.now(); this.wasAt = this.link(); this.jpeg = ''; this.picture.removeAttribute('src'); this.wants = true;
     this.text.value = kept.read(); this.code.hidden = true;
     this.say(follows ? `Still not right: “${follows.text.slice(0, 60)}”. What’s missing?` : test ? `About “${test.title}”. Enter sends it.` : Listening ? 'Enter sends it. The world goes on meanwhile.' : 'Enter sends it. Your own dictation works here too.');
-    this.box.hidden = false; this.pressed = this.before = ''; this.text.focus();
+    this.box.hidden = false; this.text.focus();
   }
   private close() {
     this.hearing?.stop(); this.hearing = null; this.wants = false;
-    kept.write(this.pressed && this.text.value === this.pressed ? this.before : this.text.value); this.box.hidden = true; this.text.blur();
+    kept.write(this.text.value); this.box.hidden = true; this.text.blur();
   }
   private say(text: string) { this.note.textContent = text; }
 
   /** Call right after drawing, because the canvas is empty later. */
-  take(canvas: HTMLCanvasElement, zoom: number) {
-    this.newer?.drawn(canvas, zoom);
+  take(canvas: HTMLCanvasElement) {
     if (!this.wants) return;
     this.wants = false;
     this.draw(canvas, canvas.width, canvas.height);
@@ -223,9 +186,9 @@ export class Notes {
     const { text, code } = this, words = text.value.trim();
     if (!words || this.sending) { text.focus(); return; }
     this.hearing?.stop(); this.sending = this.send.disabled = true; this.say('Sending…');
-    const { test, follows } = this, button = words === this.pressed, answer = button ? words : 'Not yet', about = { ...this.about, ...(button && { quick: true }), ...(test && { test, answer }), ...(follows && { follows: follows.id, was: follows.text, answer }) }, said = await this.deliver({ name: this.playing(), text: words, about, picture: this.jpeg, mine: mine() });
+    const { test, follows } = this, about = { ...this.about, ...(test && { test, answer: 'Needs work' }), ...(follows && { follows: follows.id, was: follows.text, answer: 'Needs work' }) }, said = await this.deliver({ name: this.playing(), text: words, about, picture: this.jpeg, mine: mine() });
     this.sending = this.send.disabled = false;
-    if (typeof said === 'number') { code.value = ''; if (!button) text.value = ''; this.close(); if (test) { this.panel?.answered(test); this.newer?.answered(test, words); } if (follows) this.comments?.done(follows.id); if (button) { this.comments?.done(said); this.around()?.say(`“${words}” is saved for Claude.`); } else { this.comments?.sent(said, words, this.wasAt); this.around()?.say('Sent. The list shows what becomes of it.'); } return; }
+    if (typeof said === 'number') { text.value = code.value = ''; this.close(); if (test) this.panel?.answered(test); if (follows) this.comments?.done(follows.id); this.comments?.sent(said, words, this.wasAt); this.around()?.say('Sent. The list at the left shows what becomes of it.'); return; }
     this.say(said); kept.write(text.value);
   }
   /** The note's number, or what went wrong. Nothing written is lost then. */

@@ -49,8 +49,6 @@ const MARGIN = 4; // chunks grown past the edge of the world, so you never see i
 const SPARE = 1; // chunks kept ready just off the screen
 /** Chunks just off the picture that grow with each picture: as you walk, and behind the loading screen. */
 const GROW = { walking: 1, hurried: 8 };
-/** How long a picture may spend on chunks that grow again, in milliseconds. */
-const AGAIN_MS = 3;
 const FALL_SECONDS = 0.9;
 const TREE_HEIGHT = 9.5; // a tall tree, for finding what can be seen
 const UP = new THREE.Vector3(0, 1, 0);
@@ -200,7 +198,7 @@ export class ForestView implements LandView {
     if (this.hollow) this.group.add(this.hollow.group);
     if (this.wild.area) { this.areas = new AreaThings(land.map.scenery, id => this.land.felled.has(id), { right: this.right, up: this.up, from: this.lookFrom }); this.group.add(this.areas.group); }
     this.ripples = new Ripples((x, z) => this.inWater(x, z));
-    this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), grassTints(this.wild, start, tiles), { right: this.right, up: this.up, away: this.away }, this.wild.plain && !this.wild.trees ? PLAIN : undefined);
+    this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), grassTints(this.wild, start, tiles), { right: this.right, up: this.up, away: this.away }, this.wild.plain && PLAIN);
     if (this.areas) { this.heaps = new Heaps(land.map.scenery, this.paint.soil); this.group.add(this.heaps.group); }
     this.group.add(feet(this.paint.values.uTime, this.paint.values.uPeople));
     if (this.wild.raised) {
@@ -210,7 +208,7 @@ export class ForestView implements LandView {
     if (this.wild.decks) this.group.add(this.river = riverBand(land.map, this.paint.river));
     if (coast) { this.shore = new CoastView(this.wild, coast, land.map.size, this.paint, this.right, this.up); this.group.add(this.shore.group); }
     if (land.map.mountain) { this.mountain = new Mountain(this.tread); this.group.add(this.mountain.group); }
-    ({ shapes: this.shapes, crowns: this.crowns } = this.wild.plain && !this.wild.trees ? NO_SHAPES : growShapes(this.sun, this.away, this.wild.hollow !== undefined));
+    ({ shapes: this.shapes, crowns: this.crowns } = this.wild.plain ? NO_SHAPES : growShapes(this.sun, this.away, this.wild.hollow !== undefined));
     const masks = new Masks(this.paint.values.uStamps.value.image as HTMLCanvasElement);
     for (const shape of Object.keys(this.shapes) as Shape[]) this.shapes[shape].forEach((g, version) => {
       const stand = (form: THREE.BufferGeometry, whole: boolean) => {
@@ -263,36 +261,7 @@ export class ForestView implements LandView {
   }
 
   // ---- changes ----
-  /** The same land, as the server tells it anew after a lost connection or an update. All that grows stays, except around what changed meanwhile, because growing all of it again stopped the picture for up to half a second. */
-  reset(land: Land) {
-    const { felled } = this.land, changed = new Set<number>(this.falling.keys());
-    for (const [id, how] of this.held) if (how.parted) changed.add(id);
-    for (const [one, other] of [[felled, land.felled], [land.felled, felled]] as const) for (const id of one) if (!other.has(id)) changed.add(id);
-    this.land = land; this.falling.clear(); this.held.clear(); this.moved.clear();
-    for (const chunk of this.chunks.values()) {
-      const now = clearedAround(chunk.cx, chunk.cz, this.isCleared), bare = now.some((b, i) => b !== chunk.cleared[i]);
-      chunk.cleared = now;
-      if (bare || (changed.size && [-1, 0, 1].some(b => [-1, 0, 1].some(a => this.wild.scenery(chunk.cx + a, chunk.cz + b).some(s => changed.has(s.id)))))) this.again(chunk);
-    }
-    this.stale = this.furnishing = true; this.areas?.changed();
-  }
-  /** Chunks whose light, ground and plants have to be worked out again, the most urgent first. A felled tree changes nine of them, so they take turns (`regrow`). */
-  private readonly due = new Set<Chunk>();
-  /** Whether people may have put something down or taken it away since the plants last made room. */
-  private furnishing = false;
-  private again(chunk: Chunk) { this.due.add(chunk); }
-  /** Does as many of those as fit into a picture, but always one. */
-  private regrow() {
-    if (this.furnishing) {
-      this.furnishing = false;
-      for (const chunk of this.chunks.values()) if (chunk.planted && !this.due.has(chunk) && JSON.stringify(this.placedIn(chunk.cx, chunk.cz)) !== chunk.placed) this.due.add(chunk);
-    }
-    const until = performance.now() + (this.hurried ? 100 : AGAIN_MS);
-    for (const chunk of this.due) {
-      this.due.delete(chunk); this.shade(chunk.cx, chunk.cz); this.plant(chunk);
-      if (performance.now() >= until) break;
-    }
-  }
+  reset(land: Land) { this.land = land; this.falling.clear(); this.held.clear(); this.moved.clear(); this.forget(); }
   private forget() { for (const chunk of this.chunks.values()) this.drop(chunk); this.stale = true; }
 
   felled(id: number) {
@@ -310,9 +279,8 @@ export class ForestView implements LandView {
   }
   /** Ground and plants around a tree that came or went. */
   private around({ x, z }: { x: number; z: number }) {
-    const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK), own = this.chunks.get(this.key(cx, cz));
-    if (own) this.again(own);
-    for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) { const chunk = this.chunks.get(this.key(a, b)); if (chunk) this.again(chunk); }
+    const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
+    for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) { const chunk = this.chunks.get(this.key(a, b)); if (chunk) { this.shade(a, b); this.plant(chunk); } }
   }
   /** A tree that people are cutting stands like this now. null: it is over, and the tree stands or lies as the land says. */
   hold(item: Scenery, how: Held | null) {
@@ -333,7 +301,8 @@ export class ForestView implements LandView {
       const now = clearedAround(chunk.cx, chunk.cz, this.isCleared);
       if (now.every((bare, i) => bare === chunk.cleared[i])) continue;
       chunk.cleared = now;
-      this.again(chunk);
+      this.shade(chunk.cx, chunk.cz);
+      this.plant(chunk);
     }
   }
 
@@ -350,12 +319,6 @@ export class ForestView implements LandView {
   /** Sends it a little more of the pictures that are on their way. Call once for each picture, also while nothing is drawn. */
   sendMore(renderer: THREE.WebGLRenderer) { this.areas?.send(renderer); }
 
-  /** One of everything that the backdrop ever draws, so that its paints are ready before you walk there. */
-  behindFirst(): THREE.Object3D[] {
-    const { paint } = this, blades = new THREE.InstancedBufferGeometry();
-    blades.index = this.card.index; blades.setAttribute('position', this.card.getAttribute('position')); blades.setAttribute('aPlant', new THREE.InstancedBufferAttribute(new Uint16Array(NUMBERS), NUMBERS)); blades.instanceCount = 1;
-    return [...[paint.ground, paint.bank].map(p => new THREE.Mesh(p === paint.bank ? this.bankShape : this.groundShape, p)), ...[paint.plants, paint.bankPlants].map(p => new THREE.Mesh(blades, p)), ...this.stands.map(s => s.mesh)];
-  }
   /** Samples of what comes near only later, see `Scene.first`. */
   first() { return this.shore?.first() ?? []; }
 
@@ -372,7 +335,7 @@ export class ForestView implements LandView {
       if (chunk) chunks.add(chunk);
     }
     this.place.needsUpdate = true;
-    for (const chunk of chunks) this.again(chunk);
+    for (const chunk of chunks) { this.shade(chunk.cx, chunk.cz); this.plant(chunk); }
   }
 
   /** Oaks that are only drawn, on top of those that grow here. */
@@ -409,7 +372,7 @@ export class ForestView implements LandView {
   private cut(cx: number, cz: number) { const { beyond } = this.wild, x = cx * CHUNK, z = cz * CHUNK; return beyond?.(x - 1, z - 1) ? cutGround(x, z, CHUNK) : null; }
   private drop(chunk: Chunk) {
     if (chunk.ground.geometry !== this.groundShape && chunk.ground.geometry !== this.bankShape) chunk.ground.geometry.dispose();
-    this.release(chunk.plants.geometry); this.due.delete(chunk);
+    this.release(chunk.plants.geometry);
     this.chunks.delete(this.key(chunk.cx, chunk.cz));
     this.stale = true;
   }
@@ -436,7 +399,9 @@ export class ForestView implements LandView {
     return found;
   }
   /** Call this when something was put down or taken away. Only the plants around it grow again. */
-  furnished() { this.furnishing = true; }
+  furnished() {
+    for (const chunk of this.chunks.values()) if (chunk.planted && JSON.stringify(this.placedIn(chunk.cx, chunk.cz)) !== chunk.placed) this.plant(chunk);
+  }
 
   /** Where the ground is bare: what people cleared, and what the land wears bare by itself. */
   private bareness(cx: number, cz: number, cleared: Uint8Array) {
@@ -544,7 +509,6 @@ export class ForestView implements LandView {
     this.hollow?.frame(look); if (this.areas) this.areas.hurried = this.hurried; this.areas?.frame(look, this.settings.fade ? this.settings.open : 0); this.heaps?.frame(look.focus.x, look.focus.z, look.wide, look.tall); this.waterfall?.frame(look);
     this.fireflies.frame(look, [...this.chunks.values()].flatMap(c => c.lamp ?? []));
     this.flapkins.frame(look, this.chunks.values());
-    this.regrow();
     const missing: { cx: number; cz: number; far: number; chunk: Chunk | undefined }[] = [], needed = new Set<number>();
     const reach = Math.ceil((look.wide + look.tall * 2) / 2 / CHUNK) + 2, mx = Math.floor(x / CHUNK), mz = Math.floor(z / CHUNK);
     for (let cz = mz - reach; cz <= mz + reach; cz++) for (let cx = mx - reach; cx <= mx + reach; cx++) {
@@ -559,7 +523,7 @@ export class ForestView implements LandView {
     missing.sort((a, b) => a.far - b.far);
     this.mountain?.frame(look, this.hurried);
     this.shore?.frame(look, this.hurried);
-    this.missing = missing.length + this.due.size + (this.mountain?.missing ?? 0) + (this.shore?.missing ?? 0);
+    this.missing = missing.length + (this.mountain?.missing ?? 0) + (this.shore?.missing ?? 0);
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
     missing.forEach(({ cx, cz, far, chunk }, i) => { if (far > 0 && i >= (this.hurried ? GROW.hurried : GROW.walking)) return; if (chunk) this.plant(chunk); else this.grow(cx, cz, far <= 0); });
     if (this.chunks.size > needed.size + 60) for (const [key, chunk] of this.chunks) if (!needed.has(key)) this.drop(chunk);

@@ -4,11 +4,11 @@ import type { ItemId } from '../../src/rules/items';
 import { INK_VALUES, inkFill, inkGlow, inkLine } from '../../src/client/view/ink';
 import { ITEM_SHAPES } from '../../src/client/view/items';
 import { handLantern } from '../../src/client/view/furniture';
-import { pail } from '../../src/client/view/planter';
 import { POSES } from './poses';
 
 /** What has a picture in the bag's style although it is no item. */
 const OTHERS: Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }> = { 'lent-lantern': () => handLantern(true) };
+const shapeOf = (item: ItemId) => (OTHERS[item] ?? ITEM_SHAPES[item])();
 
 const SIZE = 256, BIG = 4, ROOM = 0.93;
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true, premultipliedAlpha: true });
@@ -16,10 +16,6 @@ renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // The shaders have alre
 renderer.setSize(SIZE * BIG, SIZE * BIG, false); renderer.setClearColor(0, 0);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50), fill = inkFill(), glow = inkGlow(), line = inkLine(), clear = new THREE.MeshBasicMaterial({ colorWrite: false }), chalk = inkLine();
 chalk.fragmentShader = chalk.fragmentShader.replace(/void main\(\) \{[^]*$/, 'void main() { o = vec4(1.); }');
-
-/** Pictures of an item that looks different at times, by the name of their file. */
-const MORE: Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }> = { 'pail-full': () => ({ solid: pail(1) }) };
-const shapeOf = (item: ItemId) => (OTHERS[item] ?? MORE[item] ?? ITEM_SHAPES[item])();
 
 /** `outlined`: only white lines, for a recipe that nobody has made yet. */
 function draw(item: ItemId, outlined: boolean): string {

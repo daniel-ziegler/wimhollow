@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { linesOf, type Bend } from '../view/fused';
 import { INK_VALUES, type Batch } from '../view/ink';
-import type { Shaders } from '../view/shaders';
 import type { Side } from './info';
 
 /** What to draw it around: a thing by its number, a figure, or a few soft shapes with paint of their own, such as Wim's flame. */
@@ -62,7 +61,7 @@ export class Lines {
   private readonly eye = new THREE.OrthographicCamera();
   private readonly found = new Map<number, { shape: THREE.BufferGeometry; place: THREE.Matrix4 }[]>();
 
-  constructor(private readonly shaders: Shaders) { this.parts.matrixWorldAutoUpdate = false; this.sheet.frustumCulled = false; this.page.add(this.sheet); this.eye.matrixWorldAutoUpdate = this.eye.matrixAutoUpdate = false; }
+  constructor() { this.parts.matrixWorldAutoUpdate = false; this.sheet.frustumCulled = false; this.page.add(this.sheet); this.eye.matrixWorldAutoUpdate = this.eye.matrixAutoUpdate = false; }
 
   /** Call at the start of each picture. */
   begin() { this.found.clear(); }
@@ -75,15 +74,6 @@ export class Lines {
   }
   /** What shape a thing has, once it was drawn while it was picked. */
   shapeOf(thing: number) { return this.found.get(thing) ?? null; }
-
-  /** Draws a line once around nothing much, while something covers the picture, so that the first real one has all its paints ready. */
-  warm(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera) {
-    const { all } = this, speck = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), this.solid), size = renderer.getSize(new THREE.Vector2());
-    speck.position.set(0, 0, -10); speck.position.applyMatrix4(camera.matrixWorld); speck.updateMatrixWorld();
-    this.all = [{ shape: { soft: [speck] }, side: 'item', since: 0, stays: 0.01 }];
-    this.draw(renderer, camera, size.x, size.y, 1e4);
-    this.all = all; speck.geometry.dispose();
-  }
 
   private put(shape: Shape): THREE.Mesh[] {
     const used: THREE.Mesh[] = [];
@@ -113,7 +103,7 @@ export class Lines {
 
   private around(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera, wide: number, tall: number, px: number, now: number, one: Lined) {
     const used = this.put(one.shape);
-    if (!used.length || this.shaders.missing('line', used, this.eye, this.parts, this.mask).size) return;
+    if (!used.length) return;
     // The box on the screen that all its parts are in.
     const at = new THREE.Vector3(), perTile = tall / (camera.top - camera.bottom); let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
     for (const { geometry, matrixWorld } of used) {

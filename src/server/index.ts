@@ -4,7 +4,6 @@ import { ATTEMPTS_PATH } from '../rules/attempts';
 import { HOME, isSharedWorld } from '../rules/lands';
 import { ANSWERS_PATH, isMine, MINE, MOST, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
 import { PLAYTEST_PATH } from '../rules/playtest';
-import { WIM_PATH } from '../rules/wim-lines';
 import { SPEEDS_PATH } from '../rules/speeds';
 import { HEALTH_PATH } from './health';
 import type { WorldHost } from './host-cloudflare';
@@ -94,19 +93,10 @@ export default {
       return env.NOTES.getByName('all').fetch(request);
     }
 
-    // What people wrote for Wim on the page /wim. The live game has only its own words.
-    if (url.pathname === WIM_PATH && request.method === 'GET' && takesNotes(url.hostname)) return (await inside()) ? env.NOTES.getByName('wim').fetch(request) : answer(401, { state: 'outside' });
-
     // Everything below changes something, so it must come from our own page and not another website.
     if (request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });
 
     if (url.pathname === SPEEDS_PATH && request.method === 'POST') return (await inside()) ? env.SPEEDS.getByName('all').fetch(request) : answer(401, { state: 'outside' });
-
-    if (url.pathname === WIM_PATH && request.method === 'POST' && takesNotes(url.hostname)) {
-      if (!(await inside())) return answer(401, { state: 'outside' });
-      if (Number(request.headers.get('Content-Length') ?? Infinity) > 200_000) return answer(413, { state: 'too-long' });
-      return env.NOTES.getByName('wim').fetch(request);
-    }
 
     if (url.pathname === NOTES_PATH && request.method === 'POST' && takesNotes(url.hostname)) {
       if (!(await inside())) return answer(401, { state: 'outside' });

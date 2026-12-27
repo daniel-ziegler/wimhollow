@@ -1,7 +1,6 @@
 // "npm run notes" reads what people wrote with N while they played (docs/notes.md). It needs the key, in the file that NOTES_KEY names, and the address in NOTES_AT.
 // --tests lists what the game shows to try. --test '{"id":"mining","title":"…","line":"…","checked":false,"who":""}' puts one there or changes it, and '{"id":"mining","gone":true}' takes it away.
-// --said spear "Feels good" marks a thing on the test pages as answered, for what somebody said elsewhere. --round 1 for one that has a round.
-// --answer 12 --state working --title "Spear: faster dash" --say "…" tells whoever wrote note 12 what becomes of it: seen, working, ready or answered. ready needs --commit too, and waits until that is online.
+// --answer 12 --state working --say "…" tells whoever wrote note 12 what becomes of it: seen, working, ready or answered. ready needs --commit too, and waits until that is online.
 // Prints the notes after --after 12, or all of them, and saves their pictures in /tmp/notes.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -21,10 +20,7 @@ if (test > 0) { console.log(ask('', '', '/tests', process.argv[test + 1])); proc
 if (process.argv.includes('--tests')) { for (const t of JSON.parse(ask('', '', '/tests'))) console.log(JSON.stringify(t)); process.exit(); }
 /** What follows a word on the command line. */
 const said = name => { const i = process.argv.indexOf(name); return i < 0 ? '' : process.argv[i + 1] ?? ''; };
-if (said('--said')) { const id = said('--said'), words = process.argv[process.argv.indexOf('--said') + 2] ?? ''; console.log(ask('', '', '/tests', JSON.stringify({ id: `said-${id}`, title: said('--round') || '0', line: words, checked: true, who: '' }))); process.exit(); }
-const settle = (id, state, answer = '', made = 0, title = '', entry = '') => ask('', '', '/answers', JSON.stringify({ id, state, answer, made, title, entry }));
-/** The name of an entry on the test pages, so that one thing has one title everywhere. */
-const named = entry => ['fresh', 'fresh-craft'].map(f => new RegExp(`id: '${entry}',[^\n]*? name: '((?:[^'\\\\]|\\\\.)+)'`).exec(readFileSync(new URL(`../src/client/${f}.ts`, import.meta.url), 'utf8'))?.[1]).find(Boolean);
+const settle = (id, state, answer = '', made = 0) => ask('', '', '/answers', JSON.stringify({ id, state, answer, made }));
 /** The version that is online, once it has this commit in it. */
 async function live(commit) {
   for (let tries = 0; tries < 20; tries++) {
@@ -41,10 +37,8 @@ async function live(commit) {
 if (said('--answer')) {
   const state = said('--state'), commit = said('--commit');
   if (state === 'ready' && !commit) { console.log('--state ready needs --commit, the merge that has the change.'); process.exit(2); }
-  const entry = said('--entry'), title = (entry && named(entry)) || said('--title');
-  if (!title || title.length > 80) { console.log('Say what it is about, in up to 80 letters: --title "Spear: faster dash", or --entry spear for one that stands in fresh.ts here.'); process.exit(2); }
   const version = commit ? await live(commit) : null;
-  console.log(settle(Number(said('--answer')), state, said('--say'), version?.made ?? 0, title, entry)); process.exit();
+  console.log(settle(Number(said('--answer')), state, said('--say'), version?.made ?? 0)); process.exit();
 }
 mkdirSync(out, { recursive: true });
 let after = at < 0 ? 0 : Number(process.argv[at + 1]) || 0, found = 0;
@@ -55,7 +49,7 @@ for (;;) {
     after = id; found++;
     if (picture) ask(`picture=${id}`, `${out}/${id}.jpg`);
     console.log(`\n--- Note ${id} (${state}) from ${name}${device ? `, browser ${device}` : ''}, ${new Date(came).toISOString()}${picture ? `, picture ${out}/${id}.jpg` : ''}\n${text}\n${JSON.stringify(about)}`);
-    if (state === 'sent') settle(id, about.quick ? 'answered' : 'seen');
+    if (state === 'sent') settle(id, 'seen');
   }
 }
 console.log(`\n${found} notes. The last number is ${after}.`);

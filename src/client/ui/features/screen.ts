@@ -41,8 +41,6 @@ export interface App {
   readonly looking: Look | null;
   /** Keeps an element of yours over a point of the world, y tiles above the ground, and hides it when that is off the screen. null hides it. Its place is set with `transform`, so put it at 0, 0. */
   pin(element: HTMLElement, at: Pin | null): void;
-  /** Whether something keeps you from walking: you sleep or lie on the ground, or a window is open. */
-  readonly still: boolean;
   /** What E would do right now: a thing, an offer, or nothing. */
   readonly using: Thing | Offer | null;
   /** Where a point of the world is on the screen, in points from the top left. It may be outside it. */

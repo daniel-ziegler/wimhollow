@@ -1,5 +1,5 @@
-// The Wooden Bow, for damage from afar: two quick shots, then a longer draw that looses three in a fan. Each arrow stops in the first enemy it meets and stays there for a moment, or in the ground. None of them pushes anybody.
-// The Birch Bow, the bow of the second tier, shoots one arrow, then two side by side, and then a slow one that goes through everybody.
+// The Thistle Bow, for damage from afar: two quick shots, then a longer draw that looses three in a fan. Each arrow stops in the first enemy it meets and stays there for a moment, or in the ground. None of them pushes anybody.
+// The Silver Bow, the bow of the second tier, shoots one arrow, then two side by side, and then a slow one that goes through everybody.
 import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { buildOf, type Element, type SlotBuild } from './build';
@@ -12,12 +12,12 @@ import { round } from '../numbers';
 
 /** Distances in tiles, times in milliseconds, speeds in tiles for each second. */
 export const BOW = {
-  reach: 8.8, speed: 41.6, wide: 0.3,
+  reach: 6.8, speed: 32, wide: 0.3,
   /** Which way the three of the long draw go, in radians. */
   fan: [-0.2, 0, 0.2],
   /** What each further arrow of the same shot does to the same enemy. */
   again: 0.4,
-  /** The two of the Birch Bow fly this far apart. */
+  /** The two of the Silver Bow fly this far apart. */
   beside: 0.34,
   /** They are gone this long after they came down. */
   fades: 1500,

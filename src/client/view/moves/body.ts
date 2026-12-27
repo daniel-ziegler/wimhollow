@@ -46,7 +46,7 @@ export function calmer(more: More, t: number): More | null {
   return { side: to0(more.side), x: to0(more.x), z: to0(more.z), give: to0(more.give), head: more.head.map(to0) as unknown as More['head'], free: { ...more.free, much: to0(more.free.much) }, feet: [foot(more.feet[0]), foot(more.feet[1])] };
 }
 
-export const TURNS: readonly PartOf[] = ['yaw', 'armYaw', 'freeYaw'];
+const TURNS: readonly PartOf[] = ['yaw', 'armYaw', 'freeYaw'];
 /** So that a turn goes the short way: `from` with its angles as near as they can be to those of `to`. An arm that wasn't used comes from where it is needed. */
 export function near(from: Body, to: Body): Body {
   const out = { ...from };

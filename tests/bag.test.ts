@@ -51,16 +51,6 @@ describe('the bar in the world', () => {
     start();
     expect([...join('Ada').packed()!.bar].sort()).toEqual([...bar('stone', 'branch')].sort());
   });
-  it('empties the slots of what ran out in a bar saved before that, and moves nothing else', () => {
-    db.run("INSERT INTO adventure_bags (player, item, count) VALUES ('ada', 'builders_wand', 1), ('ada', 'stone', 2)");
-    db.run("INSERT INTO adventure_notes (key, value) VALUES ('bag:ada', ?)", JSON.stringify({ bar: bar('workbench', 'builders_wand', 'glow_gem', 'stone'), part: [3], old: [], fresh: null }));
-    start();
-    const ada = join('Ada');
-    expect(ada.packed()!.bar).toEqual(bar(null, 'builders_wand', null, 'stone'));
-    ada.give('glow_gem');
-    expect(ada.packed()!.bar).toEqual(bar('glow_gem', 'builders_wand', null, 'stone'));
-    expect(ada.bag()).toEqual({ builders_wand: 1, stone: 2, glow_gem: 1 });
-  });
 });
 
 describe('with gear', () => {
@@ -116,7 +106,6 @@ describe('a full bag', () => {
           now = next;
         }
         expect(spacesUsed(bag, now.bar)).toBeLessThanOrEqual(SPACES);
-        for (const id of now.bar) if (id) expect(bag[id]).toBeGreaterThan(0);
         for (const [id, all] of listItems(bag)) {
           const each = counts(bag, now, id);
           expect(each.reduce((sum, n) => sum + n, 0)).toBe(all); expect(Math.max(...each)).toBeLessThanOrEqual(stackOf(id));

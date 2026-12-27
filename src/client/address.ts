@@ -1,5 +1,4 @@
 // What the address asks for. A page made with "npm run try" has it built in, and ?test=knives stands for a whole situation from test-links.ts.
-import { isLone } from '../rules/lone-worlds';
 import { TEST_LINKS } from './test-links';
 
 const given = new URLSearchParams(__TRY__ || location.search);
@@ -16,6 +15,6 @@ function whole(): URLSearchParams {
 }
 export const query = whole();
 /** Whether this is a world with nothing in it but what the link names. Then the page also leaves out what takes long and can't come up there. */
-export const APART = TEST !== null && isLone(query.get('world'));
+export const APART = TEST !== null && query.get('world') === 'meadow';
 /** The same as text, for pages that show one thing: `show=mining` and so on. Empty in the ordinary game. */
 export const TRY = __TRY__ || (TEST === null ? '' : `?${decodeURIComponent(query.toString())}`);

@@ -1,8 +1,0 @@
-.hand-over { display: grid; gap: .4rem; margin: 0; padding: .5rem .3rem 0; border-top: 2px solid #8fd8c4; }
-.hand-over .top { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
-.hand-over strong { font-size: .9rem; color: #8fd8c4; }
-.hand-over .row { display: flex; gap: .4rem; }
-#side .hand-over button { min-height: 1.9rem; padding: .2rem .7rem; font-size: .88rem; }
-#side .hand-over .send { flex: 1; background: #8fd8c4; color: #1d1830; }
-#side .hand-over .small { min-height: 1.5rem; padding: 0 .3rem; background: none; box-shadow: none; color: #fff3c0; font-size: .78rem; text-decoration: underline; }
-#side .hand-over input { box-sizing: border-box; width: 100%; min-width: 0; height: 1.9rem; min-height: 0; margin: 0; padding: 0 .6rem; border: 0; border-radius: .6rem; background: #fff3c0; color: #1d1830; font: 700 .85rem Nunito, sans-serif; }
