@@ -68,8 +68,13 @@ export const keepTime = (moment: number | null) => { kept = moment; };
 let ahead = 0;
 /** Begins at this many milliseconds after dawn, and goes on from there. */
 export const startTime = (from: number) => { kept = null; ahead = from - Date.now() % ROUND_MS; };
+/** The light of a story, which waits for people instead of following the clock, see client/story-light.ts. null follows the clock. */
+let told: number | null = null;
+export const tellTime = (moment: number | null) => { told = moment; };
+/** The clock that everyone shares, on this browser. */
+export const clock = () => Date.now() + ahead;
 /** The moment that this browser shows. */
-export const moment = () => kept ?? Date.now() + ahead;
+export const moment = () => kept ?? told ?? clock();
 
 function blend(a: Light, b: Light, t: number): Light {
   if (t <= 0 || a === b) return a;

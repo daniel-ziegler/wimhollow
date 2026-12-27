@@ -15,7 +15,7 @@ import { far } from '../numbers';
 import type { Feature } from './feature';
 import { closedWithGear, hides } from './gathering';
 import { open } from './gathering-spots';
-import { FLAG, hedgeOf, OUTSIDE, stageAt, toGrove, type Spot } from './grove';
+import { FLAG, hedgeOf, OUTSIDE, stageAt, type Spot } from './grove';
 import { GUIDE_NOTE as NOTE, guideStep, hasReached, isLessonDone, LEARNS, stepsOf, type GuideStep } from './guide-steps';
 import { roomAround } from './mining-spots';
 import { hasSewn } from './patchwork';
@@ -75,9 +75,13 @@ const isPast = (adventure: Adventure, step: GuideStep) => hasReached(adventure, 
 function openFor(adventure: Adventure) {
   if (isPast(adventure, 'puzzle')) openRoses(adventure, () => true);
 }
+/** On the longer trail: where the group is, for the light and the views on it. */
+export interface GuideNews { step: GuideStep | null }
+const tell = (adventure: Adventure, player?: Player) => { if (adventure.intro) adventure.news('guide', { step: guideStep(adventure) } satisfies GuideNews, player); };
 function finish(adventure: Adventure, step: GuideStep) {
   const steps = stepsOf(adventure.intro), next = steps[steps.indexOf(step) + 1]!;
   adventure.remember(NOTE, next);
+  tell(adventure);
   if (adventure.intro) { begin(adventure, next); return; }
   if (step === 'puzzle') goesAt.set(adventure, adventure.now + FLAG.wait);
   if (step === 'sword') for (const p of adventure.players.values()) adventure.say(p, 'You have your first sword! The whole forest lies ahead of you.');
@@ -116,14 +120,14 @@ function keepUp(adventure: Adventure) {
     adventure.give(p, { thistle_tuft: 2 });
   }
 }
-/** A birch inside the hedge, close to Wim, for the first axe. */
+/** A birch close to Wim, for the first axe. */
 function layBirch(adventure: Adventure) {
   const { land } = adventure, lantern = adventure.thingsOf('wim_lantern')[0];
   if (!lantern || adventure.recall('guide:birch')) return;
   const free = open(land, closedWithGear(adventure), hides), spots: Spot[] = [];
   for (let i = 0; i < 1500; i++) {
-    const r = 3.5 + i * 0.015, at = { x: lantern.x + Math.sin(i * 2.4) * r, z: lantern.z + Math.cos(i * 2.4) * r };
-    if (stageAt(land.map, at) === 0 && toGrove(land.map, at) < -1.4 && (land.map.wild?.path(at.x, at.z) ?? 9) > 1.6 && roomAround(land, at) && free(at)) { spots.push(at); break; }
+    const r = 5 + i * 0.012, at = { x: lantern.x + Math.sin(i * 2.4) * r, z: lantern.z + Math.cos(i * 2.4) * r };
+    if ((land.map.wild?.path(at.x, at.z) ?? 9) > 1.6 && roomAround(land, at) && free(at)) { spots.push(at); break; }
   }
   const [at] = spots;
   if (!at) return;
@@ -190,7 +194,7 @@ export function openTrail(adventure: Adventure, step: GuideStep = 'done') {
   adventure.remember(NOTE, step);
   if (step !== 'lantern') for (const lantern of adventure.thingsOf('wim_lantern')) if (!lantern.state.lit) adventure.change(lantern, { lit: true });
   openFor(adventure);
-  if (adventure.intro) keepUp(adventure);
+  if (adventure.intro) { keepUp(adventure); tell(adventure); }
 }
 
 const lookedAt = new WeakMap<Adventure, number>();
@@ -203,7 +207,7 @@ export const guide: Feature = {
     lay(adventure); layStone(adventure); openFor(adventure);
     if (adventure.intro) layBirch(adventure);
   },
-  joined: bringBack,
+  joined(adventure, player) { bringBack(adventure, player); tell(adventure, player); },
   /** { open: true }: from the test tools. */
   ask(adventure, _player, { open }) { if (adventure.testing && open === true) openTrail(adventure); },
   step(adventure) {

@@ -35,6 +35,17 @@ const SHADY: readonly Flowers[] = [['iris', 1, 0.35], ['foxglove', 1, 0.3], ['da
 const HOLLOW: readonly Flowers[] = [['duskfern', 0, 0.45], ['duskfern', 0, 0.45], ['dusktuft', 0, 0.3], ['spire', 0, 0.45], ['spire', 1, 0.45], ['snowbell', 0, 0.4], ['snowbell', 1, 0.4]];
 const DRIFT = 3.6; // tiles between the middles of neighboring drifts
 
+/** A ring of flowers around a clearing, denser toward its edge, on top of what grows there anyway. Some in every chunk of it shine at night. main.ts sets it for the Seamantis's glade on the longer first trail, before anything grows. */
+export const ringed: { around: { x: number; z: number; radius: number } | null } = { around: null };
+/** How far through the ring a spot is, from 0 at its inner edge to 1 where the trees begin, or null outside it. The middle stays clear for the fight. */
+export function inRing(x: number, z: number): number | null {
+  const { around } = ringed;
+  if (!around) return null;
+  const share = (Math.hypot(x - around.x, z - around.z) / around.radius - 0.55) / 0.6;
+  return share < 0 || share > 1 ? null : share;
+}
+const RING: readonly Flowers[] = [['foxglove', 0, 0.55], ['wild', 0, 0.7], ['lupin', 1, 0.6], ['daisy', 0, 0.75], ['iris', 0, 0.5], ['lupin', 0, 0.6]];
+
 /** Flowers grow in drifts, each of one kind and color. This is the drift at a spot, if there is one. */
 function driftAt(x: number, z: number, woods: number, path: number, hollow: boolean): Flowers | null {
   const wx = x + (noise(x * 0.6, z * 0.6, 21) - 0.5) * 2.4, wz = z + (noise(x * 0.6, z * 0.6, 22) - 0.5) * 2.4, i = Math.floor(wx / DRIFT), j = Math.floor(wz / DRIFT);
@@ -45,6 +56,8 @@ function driftAt(x: number, z: number, woods: number, path: number, hollow: bool
   }
   // Meadows come and go. Paths are lined with flowers nearly all the way.
   const often = hollow ? 0.3 : woods > 0.6 ? 0.25 : path < 3 ? 0.85 : 0.35 + 0.8 * noise(x * 0.09, z * 0.09, 55);
+  const ring = hollow ? null : inRing(x, z);
+  if (near <= 1 && ring !== null && chance(a, b, 26) < 0.35 + ring) return RING[Math.floor(chance(a, b, 27) * RING.length)]!;
   if (near > 1 || chance(a, b, 26) > often) return null;
   const list = hollow ? HOLLOW : woods > 0.6 ? SHADY : MEADOW;
   return list[Math.floor(chance(a, b, 27) * list.length)]!;
@@ -136,7 +149,8 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
   for (let layer = 0; layer < layers; layer++) {
     for (const t of tiles) {
       const { dx, dz, roll, size } = spotOf(t.x, t.z, layer);
-      if (bareness(t.x + dx, t.z + dz) > 0.5 || (t.path < 2.2 && !byPath(wild, t.x + dx, t.z + dz, layer))) continue;
+      const worn = bareness(t.x + dx, t.z + dz) > 0.5, ring = worn && layer < LEADING ? inRing(t.x + dx, t.z + dz) : null;
+      if ((worn && ring === null) || (t.path < 2.2 && !byPath(wild, t.x + dx, t.z + dz, layer))) continue;
       // Nothing grows on sand, or hangs over the rim of a cliff.
       if (wild.coast && (wild.coast.land(t.x + dx, t.z + dz) < 0.35 || wild.coast.sand(t.x + dx, t.z + dz) > -0.4)) continue;
       const shore = t.shore < 2 ? wild.shore(t.x + dx, t.z + dz) : t.shore, wet = shore < 0.2;
@@ -158,6 +172,8 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
         else if ((t.woods > 0.3 || t.shore < 2.4) && t.ferny > 0.46 && noise(t.x * 0.8, t.z * 0.8, 32) > 0.42 && roll < 0.24) { kind = t.which > 0.42 ? 'fern' : 'broad'; }
         else if (roll > 0.992) kind = 'daisy';
       }
+      // On the worn ground of the ring only its flowers grow, and some grass toward the trees.
+      if (ring !== null && kind === 'grass' && roll > ring * 0.5) continue;
       if (!fits(kind, t.x + dx, t.z + dz, size)) {
         if (wet || kind === 'grass' || !fits('grass', t.x + dx, t.z + dz, size)) continue;
         kind = 'grass'; color = 0;

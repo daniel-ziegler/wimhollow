@@ -33,6 +33,13 @@ Read this before you change anything in the world `wide`, which everyone plays i
 - What Wim and the goals say is in `HOW_ON_TRAIL` (`wim.ts`) and `client/goals.ts`.
 - A page made for trying: `WORLD=wide SHOW=trail`, `SHOW=trail-seed` for one step, `SHOW=opened AT=183,90` for any place outside. In the test tools, "Open the first trail" does it.
 
+**The world `intro`** (`/?world=intro`, or `/?world=intro&alone` for a fresh start every time) has the same land with a longer first trail, about 15 minutes, to be tried before it takes the place of the one above. `intro: true` in `ADVENTURES` turns it on, and nothing of it changes other worlds:
+- Its steps are `INTRO_STEPS` in `guide-steps.ts`, what each asks for is in `guide.ts`, the goals are `onIntro` in `client/goals.ts`, and what Wim says is `nextOnIntro` in `wim.ts`. It ends with the Seamantis, who is gentler there (`GENTLE` in `seamantis.ts`) and teaches the Acorn Shield and the Bloom Staff, and with the first patch. No step takes amber that people have to mine.
+- **The light follows the story, not the clock** (`client/story-light.ts`): dawn at the waterfall, day, the last sun for the Seamantis, night after her, and then back to everyone's clock.
+- **The view opens up** for a few seconds at the best places (`MOMENTS` in `client/ui/features/guide.ts`). A ring of flowers stands around the Seamantis's glade (`ringed` in `client/view/forest/plants.ts`), with the middle clear for the fight.
+- Nobody dangerous comes near the start until the group has made a sword (`WIDE.calm` in `dens.ts`).
+- To try one step: `WORLD=intro SHOW=trail-mantis npm run try`, with any name from `INTRO_STEPS`.
+
 **Puzzles get harder with the distance from the start.** Tobias asked for rings, and for nothing really hard until pretty far out. Where each lies is `WIDE_GARDENS` and `WIDE_CAIRNS` in `rules/wide-map.ts`, in tiles from where people arrive:
 
 | Tiles | Fence gardens | Cairns |

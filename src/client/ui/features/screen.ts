@@ -37,6 +37,8 @@ export interface App {
   ground(clientX: number, clientY: number, high?: number): { x: number; z: number };
   /** Moves the view to one place, close enough to fit it, until you call it with null. */
   look(at: Look | null): void;
+  /** What `look` was last given. */
+  readonly looking: Look | null;
   /** Keeps an element of yours over a point of the world, y tiles above the ground, and hides it when that is off the screen. null hides it. Its place is set with `transform`, so put it at 0, 0. */
   pin(element: HTMLElement, at: { x: number; y: number; z: number } | null): void;
   /** What E would do right now: a thing, an offer, or nothing. */
