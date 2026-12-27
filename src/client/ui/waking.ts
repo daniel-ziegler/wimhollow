@@ -17,7 +17,7 @@ const CALLS = [
   'Come closer. Let me see you.',
 ] as const;
 /** And while you wake up. The last one depends on whether someone has let it out of its lantern. */
-const WAKES = ['There you are.', 'My light is caught in a lantern, by the ruins. Find me, and we’ll find out what happened here.'] as const, WAKES_LIT = [WAKES[0], 'Find me by the ruins. Maybe together we’ll find out what happened here.'] as const;
+const WAKES = ['There you are.', 'My light is caught in a lantern, by the ruins.', 'Find me, and we’ll find out what happened here.'] as const, WAKES_LIT = [WAKES[0], 'Find me by the ruins, and we’ll find out what happened here.'] as const;
 
 /** The same on the longer first trail, where the old lights are what people go out for. */
 const INTRO_CALLS = [
@@ -25,7 +25,7 @@ const INTRO_CALLS = [
   'Oh! It’s been so long since there was another sentient spirit in this Hollow.',
   'Four old lights kept it awake. They went out, one after the other, and it fell asleep.',
   'I can’t wake them alone. Come closer. Let me see you.',
-] as const, INTRO_WAKES = [WAKES[0], 'My light is caught in a lantern, by the ruins. But one little spark of me got out. Follow it!'] as const;
+] as const, INTRO_WAKES = [WAKES[0], 'My light is caught in a lantern, by the ruins.', 'But one little spark got out. Follow it!'] as const;
 /** How long a line stays, in milliseconds: some for each letter and some for itself. */
 const stays = (line: string) => 1900 + line.length * 48;
 /** In milliseconds: dark and silent at first, how long Wim's light takes to come, how long a line takes to go, how long everything takes to fade out, stays black and takes to fade in with you there, and how long the view moves out before Wim speaks again. */

@@ -7,6 +7,7 @@ import { CALLS } from '../rules/features/guide';
 import { INTRO_STEPS, type GuideStep } from '../rules/features/guide-steps';
 import type { Thing } from '../rules/things';
 import { REVIVE } from '../rules/features/revive';
+import { beatsOf, reading } from './beats';
 import { fightOf } from './fight';
 import type { Game } from './game';
 import { leadOf, type Lead } from './goals';
@@ -46,18 +47,16 @@ const PACE = {
 const TURN: { readonly [board: string]: typeof INTRO_STEPS[number] } = { dawn: 'puzzle', pen: 'garden2', glen: 'garden3' };
 const BIG: ReadonlySet<GuideStep> = new Set<GuideStep>(['gather', 'bench', 'garden2', 'sword', 'sew', 'done']);
 const WOKE = 'You woke me! ';
-const EARLY = `${WOKE}And before I could even call you! Now try the puzzle with the red flag, up the path. It has something for us.`;
+const EARLY = `${WOKE}So soon! Now try the puzzle with the red flag.`;
 /** Someone solved a puzzle whose turn comes later. */
-const AHEAD = 'You solved that one already! It will help us later.';
-const BACK = ['This way!', 'Over here! We’ll look around there later.', 'Come, follow me!'] as const;
+const AHEAD = 'You solved that one already!';
+const BACK = ['This way!', 'Over here! Not that I care.', 'Hello? I’m over here!'] as const;
 /** In milliseconds: it waits so long after a step began or a card was closed before it talks, so that one thing comes after the other. */
 const PAUSE = 700;
 /** It says again what comes next once nothing happened for so long, in milliseconds. */
 const REMINDS = 50_000;
 /** How long the way shines after you asked, in milliseconds. */
 const LIGHTS = 9000;
-/** In milliseconds: how long it takes to read this. */
-const reading = (text: string) => 3600 + text.length * 75;
 
 export class Companion {
   /** Where it is, and how high. */
@@ -71,6 +70,8 @@ export class Companion {
   private step: GuideStep | null = null;
   private waits: Words[] = [];
   private said = 0;
+  /** What it says, one beat at a time, which of them shows, and for how long already. */
+  private beats: readonly string[] = []; private beat = 0; private shown = 0;
   /** It just came out of its lantern and waits this many seconds longer for its first words. */
   private greets = 0;
   /** Someone lit the lantern before the puzzle, so it has said already that it is awake. */
@@ -101,8 +102,13 @@ export class Companion {
     this.words = null;
   }
   /** Says this now, over anything else. */
-  say(words: Words) { this.words = words; this.said = 0; if (!this.change) this.stand = null; }
+  say(words: Words) { this.words = words; this.said = this.beat = this.shown = 0; this.beats = beatsOf(words.text); if (!this.change) this.stand = null; }
   hush() { this.words = null; }
+  /** The beat that shows now. What you still need comes with the last one. */
+  get line(): WimSays | null { return this.words && { text: this.beats[this.beat] ?? '', needs: this.isLast ? this.words.needs : [] }; }
+  private get isLast() { return this.beat >= this.beats.length - 1; }
+  /** On to the next beat, or done talking. */
+  skip() { if (this.isLast) this.hush(); else { this.beat++; this.shown = 0; } }
   /** You talked to it on the trail: it says again what to do now, and lights the way there. */
   again() {
     if (!this.step) return;
@@ -156,13 +162,13 @@ export class Companion {
     if (hides && !entering) { this.words = null; this.change = 0; }
 
     // Whatever covers its words has to go first, and then they get all of their time.
-    if (quiet || hides) { this.pause = PAUSE; if (this.words) this.said = 0; } else this.pause = Math.max(0, this.pause - ms);
+    if (quiet || hides) { this.pause = PAUSE; if (this.words) this.said = this.shown = 0; } else this.pause = Math.max(0, this.pause - ms);
     this.sees(things);
     this.silent = this.words || quiet || hides ? 0 : this.silent + ms;
     this.notes(me, now, quiet || hides || this.pause > 0);
-    if (this.words && !quiet) this.said += ms;
+    if (this.words && !quiet) { this.said += ms; this.shown += ms; }
     const { words } = this;
-    if (words && !words.asked && this.said > reading(words.text)) this.hush();
+    if (words && !(words.asked && this.isLast) && this.shown > reading(this.beats[this.beat] ?? '')) this.skip();
     if (words?.asked && Math.hypot(this.at.x - me.x, this.at.z - me.z) > PACE.leaves && this.change >= SWIRL) this.hush();
     if (this.words) this.greets = 0;
     const big = this.words?.big === true || (this.greets -= dt) > 0;
@@ -194,7 +200,7 @@ export class Companion {
       if (far > PACE.off) this.warned = 0;
       else if (near > this.warned && !(this.words?.big && this.said < 2500)) {
         this.warned = near;
-        this.say({ text: `${near === 2 ? 'She won’t wake for us yet.' : 'Shh! The Seamantis sleeps in that silk, and we’re not ready for her.'} ${next ? `First: ${next.charAt(0).toLowerCase()}${next.slice(1)}. ` : ''}Come, I’ll show you!`, needs: [], big: true });
+        this.say({ text: `${near === 2 ? 'She won’t wake for us yet.' : 'Shh! The Seamantis sleeps there, and we’re not ready.'}${next ? ` First: ${next.charAt(0).toLowerCase()}${next.slice(1)}.` : ''}`, needs: [], big: true });
         return;
       }
     }
