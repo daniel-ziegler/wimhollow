@@ -42,7 +42,7 @@ void main() { vec2 k = position.xy + .5; vec2 s = mix(aFrame.xy, aFrame.zw, k)*a
   if (aCut.w > 1.5) { vec2 q = s - vec2(0., aCut.y); float c = cos(aCut.x), n = sin(aCut.x); s = vec2(q.x*c + q.y*n, q.y*c - q.x*n) + vec2(0., aCut.y); lean = 0.; }
   vPlain = vec3(aSpot.x, 0., aSpot.y) + uRight*s.x + vec3(0., s.y/${RISE}, 0.); vAt = vPlain; vOwn = vec4(aNear.xy*aSpot.z, aNear.w > 1.5 && aNear.w < 2.5 ? 1. : 0., aSpot.w); vOpens = aLean.z; vNearer = aLean.w; vRooted = step(aNear.z, -.5); vPart = vec4(aAt.xy + 1., aAt.zw - 1.)/uSheet.xyxy; vTile = (aAt.zw - aAt.xy)/((aFrame.zw - aFrame.xy)*aSpot.z)/uSheet; vShown = aNear.w > 1.5 ? 1. : aNear.w;
   gl_Position = projectionMatrix*viewMatrix*vec4(vPlain + uRight*lean, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`;
-const FRAGMENT = /* glsl */`in vec3 vAt, vPlain; in vec2 vUv, vDepth; flat in vec4 vOwn; flat in float vShown, vOpens, vNearer, vRooted; flat in vec4 vPart; flat in vec2 vTile; in float vUp; flat in vec3 vCut; in float vSide; uniform sampler2D uPicture, uNear; uniform vec3 uFrom, uRight, uUp, uMe; uniform float uOpen;
+const FRAGMENT = /* glsl */`in vec3 vAt, vPlain; in vec2 vUv, vDepth; flat in vec4 vOwn; flat in float vShown, vOpens, vNearer, vRooted; flat in vec4 vPart; flat in vec2 vTile; in float vUp; flat in vec3 vCut; in float vSide; uniform sampler2D uPicture, uNear, uBare, uLeaves; uniform vec2 uSheet; uniform vec3 uFrom, uRight, uUp, uMe; uniform float uOpen, uLeafy;
 float dot2(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 float lump(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(dot2(i), dot2(i + vec2(1, 0)), f.x), mix(dot2(i + vec2(0, 1)), dot2(i + 1.), f.x), f.y) - .5; }
 void main() { vec2 uv = vUv;
@@ -60,7 +60,14 @@ void main() { vec2 uv = vUv;
   // Soil covers its lowest edge, here more and there less. The heap in heaps.ts lies right behind it.
   if (vRooted > .5 && vCut.z < 1.5 && at.y < .3 + lump(at.xz*1.5)*.62 + lump(at.xz*4.3)*.26) discard;
   // What hides you opens around you in a plain circle, which Becca asked for, and nothing beside it does. A ruin never does: a hole in it looks like a gap between two broken halves.
-  if (uOpen*vOpens > 0.) { vec3 d = at - uMe - vec3(0., .5, 0.); if (dot(d, uFrom) > .35) { vec2 q = vec2(dot(d, uRight), dot(d, uUp)); if (length(q) < uOpen*vOpens) discard; } }
+  if (uOpen*vOpens > 0.) { vec3 d = at - uMe - vec3(0., .5, 0.); if (dot(d, uFrom) > .35) { vec2 q = vec2(dot(d, uRight), dot(d, uUp)); float wide = uOpen*vOpens;
+    if (uLeafy < .5) { if (length(q) < wide) discard; }
+    // A tree loses whole leaves, each at its own distance as in the forest, down to its trunk and branches. scripts/areas/leaves.py painted which point belongs to which leaf.
+    else if (length(q) < wide*1.2 + .5) { vec3 leaf = floor(texelFetch(uLeaves, ivec2(uv*uSheet), 0).rgb*255. + .5);
+      if (leaf.r > .5) { vec2 off = (leaf.rg - 128.)*.5/uSheet/vTile*vec2(1., -1.), middle = q + off, on = vec2(dot(at, uRight), dot(at, uUp)) + off; bool heart = leaf.r == 128. && leaf.g == 128.;
+        float edge = wide*(heart ? 1.12 : .84 + .36*(lump(on*2.5) + .5)), gone = smoothstep(edge, edge*.8, length(middle));
+        if (heart ? gone > .5 : length(off) > .42*(1. - gone)) { c = texture(uBare, uv*uSheet/vec2(textureSize(uBare, 0))); if (c.a < .5) discard;
+          near = mix(vOwn.x, vOwn.y, leaf.b/255.); at = vPlain + uFrom*near; } } } } }
   // Whoever walks on it stands in front of it.
   gl_FragDepth = (vDepth.x + (near + vNearer)*vDepth.y)*.5 + .5;
   c.rgb /= pow(c.a, 2.2);
@@ -70,6 +77,8 @@ void main() { vec2 uv = vUv;
 
 /** Where a sheet is painted and how near, small enough to ask it which points hide you. */
 interface Outline { readonly wide: number; readonly solid: Uint8Array; readonly near: Uint8Array }
+/** What lets a tree lose its leaves one by one: how it looks without them, and which point belongs to which leaf. */
+const LEAFY: readonly AreaId[] = ['birches'];
 async function outlineOf(color: THREE.Texture, near: THREE.Texture, [w, h]: readonly number[]): Promise<Outline> {
   const wide = Math.ceil(w! / COARSE), high = Math.ceil(h! / COARSE), canvas = document.createElement('canvas');
   canvas.width = wide; canvas.height = high;
@@ -83,11 +92,16 @@ async function outlineOf(color: THREE.Texture, near: THREE.Texture, [w, h]: read
   return { wide, solid, near: read(near, 0) };
 }
 interface Sheet { readonly area: AreaId; readonly all: Scenery[]; mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null; asked: boolean; outline: Outline | null; readonly box: readonly [west: number, east: number, north: number, south: number] }
-const load = async (area: string) => {
+/** Its colors and how near they are, and for trees with leaves also the tree without them and whose leaf is where. */
+type Painted = readonly [color: THREE.Texture, near: THREE.Texture, bare?: THREE.Texture, leaves?: THREE.Texture];
+const load = async (area: AreaId): Promise<Painted> => {
   const [color, near] = await Promise.all([`./${area}.webp`, `./${area}-near.webp`].map((name, i) => decoded(PICTURES[name]!, !i)));
   color!.colorSpace = THREE.SRGBColorSpace; color!.anisotropy = 2;
   near!.generateMipmaps = false; near!.minFilter = THREE.LinearFilter;
-  return { color: color!, near: near! };
+  if (!LEAFY.includes(area)) return [color!, near!];
+  const [bare, leaves] = await Promise.all([decoded(PICTURES[`./${area}-bare.webp`]!, true), decoded(PICTURES[`./${area}-leaves.webp`]!, false)]);
+  bare.colorSpace = THREE.SRGBColorSpace; leaves.generateMipmaps = false; leaves.minFilter = leaves.magFilter = THREE.NearestFilter;
+  return [color!, near!, bare, leaves];
 };
 
 export class AreaThings {
@@ -120,7 +134,7 @@ export class AreaThings {
     this.sheets = [...byArea].map(([area, all]) => ({ area, all, mesh: null, asked: false, outline: null, box: [Math.min(...all.map(s => s.x)), Math.max(...all.map(s => s.x)), Math.min(...all.map(s => s.z)), Math.max(...all.map(s => s.z))] }));
     this.shared = { uRight: { value: axes.right }, uUp: { value: axes.up }, uFrom: { value: axes.from }, uTime: { value: 0 }, uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 } };
     // Never seen: it gets the shader ready behind the loading screen, for when the first area comes near.
-    const spare = this.meshOf([1, 1], null, null); spare.visible = false; this.group.add(spare);
+    const spare = this.meshOf([1, 1], []); spare.visible = false; this.group.add(spare);
     this.lamps = (byArea.get('glow') ?? []).flatMap((s): Lamp[] => {
       const { key, tall, foot } = GRANDS[s.look!]!, color = key.startsWith('mint') || key === 'shine1' ? LAMPLIGHT.mint : key.startsWith('blue') || key === 'shine2' ? LAMPLIGHT.blue : LAMPLIGHT.violet;
       return foot > 0 ? [{ x: s.x, y: Math.min(1.6, tall * 0.4), z: s.z, wide: tall > 2 ? 2.6 + tall * 0.42 : 1.7, color }] : [];
@@ -129,19 +143,19 @@ export class AreaThings {
 
   private async make(sheet: Sheet) {
     sheet.asked = true;
-    const { area } = sheet, { color, near } = await load(area).catch(error => { sheet.asked = false; throw error; }), { size } = sheets[area];
+    const { area } = sheet, painted = await load(area).catch(error => { sheet.asked = false; throw error; }), { size } = sheets[area], [color, near] = painted, pictures = painted.filter(p => p !== undefined);
     if (!this.gone) sheet.outline = await outlineOf(color, near, size);
     await breath();
-    if (this.gone) { color.dispose(); near.dispose(); return; }
-    const mesh = this.meshOf(size, color, near), show = () => { this.group.add(sheet.mesh = mesh); this.drawnAt.x = 1e9; };
-    this.coming.add([color, near], show, () => { color.dispose(); near.dispose(); mesh.material.dispose(); });
+    if (this.gone) { for (const p of pictures) p.dispose(); return; }
+    const mesh = this.meshOf(size, painted), show = () => { this.group.add(sheet.mesh = mesh); this.drawnAt.x = 1e9; };
+    this.coming.add(pictures, show, () => { for (const p of pictures) p.dispose(); mesh.material.dispose(); });
   }
   /** Sends the graphics chip a little more of the sheets that are coming, and all of them behind the loading screen, where nobody sees a picture that takes longer. Call once for each picture, also while nothing is drawn. */
   send(renderer: THREE.WebGLRenderer) { this.coming.send(renderer, this.hurried); }
   renew() { this.coming.renew(); }
-  private meshOf(size: readonly number[], color: THREE.Texture | null, near: THREE.Texture | null): NonNullable<Sheet['mesh']> {
-    const shape = new THREE.InstancedBufferGeometry(), paint = custom(VERTEX, FRAGMENT, { ...this.shared, uSheet: { value: new THREE.Vector2(size[0], size[1]) }, uPicture: { value: color }, uNear: { value: near } }, marks(TREE));
-    if (color && near) color.flipY = near.flipY = false;
+  private meshOf(size: readonly number[], painted: Painted | readonly []): NonNullable<Sheet['mesh']> {
+    const shape = new THREE.InstancedBufferGeometry(), paint = custom(VERTEX, FRAGMENT, { ...this.shared, uSheet: { value: new THREE.Vector2(size[0], size[1]) }, uPicture: { value: painted[0] ?? null }, uNear: { value: painted[1] ?? null }, uBare: { value: painted[2] ?? null }, uLeaves: { value: painted[3] ?? null }, uLeafy: { value: painted[3] ? 1 : 0 } }, marks(TREE));
+    for (const p of painted) if (p) p.flipY = false;
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position')); shape.instanceCount = 0;
     const mesh = new THREE.Mesh(shape, paint);
     mesh.frustumCulled = false; mesh.renderOrder = -2; mesh.matrixAutoUpdate = false;
@@ -151,7 +165,7 @@ export class AreaThings {
     const { mesh } = sheet;
     if (!mesh) return;
     this.group.remove(mesh); mesh.geometry.deleteAttribute('position'); mesh.geometry.index = null; mesh.geometry.dispose();
-    for (const name of ['uPicture', 'uNear']) (mesh.material.uniforms[name]!.value as THREE.Texture).dispose();
+    for (const name of ['uPicture', 'uNear', 'uBare', 'uLeaves']) (mesh.material.uniforms[name]!.value as THREE.Texture | null)?.dispose();
     mesh.material.dispose(); sheet.mesh = sheet.outline = null; sheet.asked = false;
   }
 
