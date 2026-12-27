@@ -93,10 +93,6 @@
 .patchwork .sum li.linked { background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
 .patchwork .sum .moves { border-radius: .4rem; background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
 
-/* Only on the page for trying things: how the unused spaces look. */
-#hud #bag .patchwork .space-looks button { min-height: 2rem; padding: .2rem .7rem; border: 2px solid var(--ink); border-radius: 1rem; background: transparent; color: var(--ink); font: 700 .85rem/1 Nunito, ui-rounded, system-ui, sans-serif; }
-#hud #bag .patchwork .space-looks button[aria-pressed=true] { background: var(--button); }
-
 /* What stitches and colors mean. */
 .patchwork .stitch-key { order: -1; }
 .patchwork .stitch-key h3:not(:first-child) { margin-top: .6rem; }
