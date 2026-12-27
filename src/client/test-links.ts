@@ -3,6 +3,7 @@
 export const TEST_LINKS: Readonly<Record<string, string>> = {
   knives: 'wear=moonsliver,silver_knives,leather_boots&foes=imp*5&say=PRESS throws a knife. It sticks in the enemy until the enemy dies.',
   wand: 'wear=cloud_staff,silver_knives,leather_boots&foes=imp*5&friends=1&say=Hold left click for both waves of the Silver Wand. PRESS throws a knife.',
+  bloom: 'wear=bloom_staff,leather_boots&friends=2&hurt&say=Point at a friend and press once to heal. Press again to stop.',
   wartlock: 'wear=moonsliver,silver_knives,leather_boots&foes=wartlock',
   feel: 'show=feel&foes=cub,imp*3,hive',
   numbers: 'show=numbers&foes=imp*4&still',

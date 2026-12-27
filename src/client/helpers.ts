@@ -36,7 +36,7 @@ export class Helpers {
       this.tell({ t: 'left', id: player.id });
     }
     while (this.all.length < count) {
-      const n = this.all.length + 1, { x, z } = this.leader, player = this.world.join(`Helper ${n}`, n * 3, { x: x + (n % 2 ? 1.5 : -1.5), z: z + 0.5, facing: 0 });
+      const n = this.all.length + 1, { x, z } = this.leader, beside = this.practice ? 3 : 1.5, player = this.world.join(`Helper ${n}`, n * 3, { x: x + (n % 2 ? beside : -beside), z: z + 0.5, facing: 0 });
       this.all.push({ player, seq: 0, freeAt: 0, blows: 0 });
       this.tell({ t: 'joined', player: { id: player.id, name: player.name, look: player.look, x: player.x, z: player.z, facing: 0 } });
       this.adventure.joined(player);

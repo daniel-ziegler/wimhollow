@@ -380,10 +380,10 @@ const unwound = (blade: Blade, to: Blade, onward = false): Blade => {
   // It only turns on the same way, and never back, but for a little.
   return { ...blade, yaw: onward && yaw > to.yaw + 0.4 ? yaw - all : yaw, elev: whole(blade.elev, to.elev) };
 };
-/** The staff points ahead while its beam flows, and dips a little with each pulse. */
+/** The staff points ahead while its beam flows, and dips a little with each pulse. It stays up at the end, because the beam mostly goes on. */
 const CASTING: Stance = [0.25, 0.1, 1, 0.6, 0, 0, 0.55, 0.1], CASTING_BLADE: Blade = { yaw: 0.05, elev: 0.1, wrist: 0.85, roll: 0, far: 1.1 };
 function casting(ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
-  const { time } = WEAPONS.bloom_staff.moves[0], t = smooth(clamp(ms / 260)) * (1 - 0.5 * smooth(clamp((ms - time + 180) / 180))), beat = STAFF.pulses.reduce((sum, { at }) => sum + Math.exp(-(((ms - at) / 90) ** 2)), 0);
+  const t = smooth(clamp(ms / 260)), beat = STAFF.pulses.reduce((sum, { at }) => sum + Math.exp(-(((ms - at) / 90) ** 2)), 0);
   const blade = blend(fromBlade, CASTING_BLADE, t);
   return { stance: each(from, CASTING, t), blade: { ...blade, elev: blade.elev - 0.14 * beat, far: blade.far + 0.1 * beat, glow: 0.35 * Math.min(1, beat) } };
 }
