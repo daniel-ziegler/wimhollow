@@ -14,7 +14,7 @@ import { fightOf } from '../../fight';
 import { BossLightning } from './boss-lightning';
 import type { Game, Person } from '../../game';
 import { DAWN, DAWNLIGHT, LIFE } from '../gear/dawnsilver';
-import { TINT_OF, TINTS, wind } from '../wind/looks';
+import { tintOf, wind } from '../wind/looks';
 import { airOf } from '../wind/wind';
 import { windingUp } from '../moves/storm-dance';
 import { onBlade, tipOf } from '../people';
@@ -92,7 +92,7 @@ function live(game: Game): Scene {
 
   const send = (shape: 'feather' | 'ring', element: Element | null, more: Omit<Wave, 'group' | 'paints'>) => {
     // The rings of blows can be wind (view/wind/). The small ones that count how far something is charged stay marks of light.
-    if (shape === 'ring' && wind.ring !== 'today' && more.far > 0.8) { const { x, z, far, at, ends, bell } = more; airOf(game).ring({ x, z, far, at, ends, early: bell ? BELL.early : 1.6, tint: element ? TINT_OF[element] : TINTS.silver }); return; }
+    if (shape === 'ring' && wind.ring !== 'today' && more.far > 0.8) { const { x, z, far, at, ends, bell } = more; airOf(game).ring({ x, z, far, at, ends, early: bell ? BELL.early : 1.6, tint: tintOf('bellringer', element) }); return; }
     const own = new THREE.Group(), paints = colorsOf(element).map((color, i) => { const paint = flat(color, 1), mesh = new THREE.Mesh((shape === 'feather' ? feathers : rings)[i], paint); mesh.renderOrder = 3 + i; mesh.position.y = i * 0.02; own.add(mesh); return paint; });
     group.add(own); waves.push({ ...more, group: own, paints });
   };
@@ -250,7 +250,7 @@ function live(game: Game): Scene {
           line.mesh.visible = false;
           if (q < 0.3 || line.blown === s) continue;
           line.blown = s; const { x: ox, z: oz } = person?.shown ?? at, hand = line.end.clone(), point = line.tip.clone().addScaledVector(line.tip.clone().sub(line.end), 0.25); hand.x += ox; hand.z += oz; point.x += ox; point.z += oz;
-          airOf(game).stab(hand, point, 0.13 * look.wide, TINTS.silver, now); continue;
+          airOf(game).stab(hand, point, 0.13 * look.wide, tintOf(s.weapon, null), now); continue;
         }
         // Its back end follows the point, and the point shoots on a little in the same direction, so that it is long at first and then runs out at the front.
         const back = clamp((q - 0.15) / 0.85) * 0.8, wide = (s.move === own.moves.length - 1 || s.move === own.moves.length + (own.then?.length ?? 0) ? 0.95 : s.weapon === 'moonsliver' ? 0.6 : move.steps ? 0.7 : 0.55) * (1 - q * 0.65) * look.wide;
