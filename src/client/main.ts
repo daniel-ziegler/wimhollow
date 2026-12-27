@@ -148,7 +148,8 @@ const wakes = query.has('wake') || query.get('show') === 'waking';
 let picksFirst = false;
 const pickLook = (kept?: Partial<KeptLook>) => (colors ??= new Colors(game, view, {
   opened: () => { connection?.send({ t: 'ask', feature: 'look', ask: { open: true } }); },
-  done: picks => { hud.begins(false); connection?.send({ t: 'ask', feature: 'look', ask: { picks } }); },
+  // Alone, the world has a clock of its own, and it begins at dawn too. Others share theirs.
+  done: picks => { if (alone && picksFirst && time === null && !query.has('from')) startTime(middleOf('dawn')); picksFirst = false; hud.begins(false); connection?.send({ t: 'ask', feature: 'look', ask: { picks } }); },
   steady: time !== null,
 }, kept));
 /** Only listens, and only while someone has turned a playtest's recording on. */
