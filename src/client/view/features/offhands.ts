@@ -23,12 +23,15 @@ export const knivesLeft = () => left;
 
 /** Coming back, they spin and rise in an arc. to: read it, and never change what it gives. */
 interface Thrown { from: THREE.Vector3; to: () => THREE.Vector3; at: number; ms: number; back: boolean }
+/** In an enemy, or on the ground. turned: the way of the enemy when it was hit, so that the knife turns with it. */
+interface Rests { who: number | null; x: number; z: number; dir: number; turned: number; at: number }
 interface Trail { ribbon: Ribbon; of: Thrown }
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), knives = new Batch(join(knifeShape([0, -0.28, 0])));
   group.add(knives.group);
   let thrown: Thrown[] = [], trails: Trail[] = [];
+  const rests = new Map<number, Rests>();
   const hand = (id: number) => { const p = game.people.get(id), at = p && freeFist(p.shown, p.pose); return at ? new THREE.Vector3(at.x, at.y, at.z) : null; };
   const drop = ({ ribbon }: Trail) => { group.remove(ribbon.mesh); ribbon.dispose(); };
   const where = (f: Thrown, k: number) => f.from.clone().lerp(f.to(), k).addScaledVector(UP, f.back ? Math.sin(k * Math.PI) * 0.7 : 0);
@@ -36,10 +39,13 @@ function live(game: Game): Scene {
 
   return {
     group, early: true,
-    welcome() { trails.forEach(drop); trails = []; thrown = []; },
+    welcome() { trails.forEach(drop); trails = []; thrown = []; rests.clear(); },
     news(news) {
       const m = news as OffhandNews, now = performance.now();
       if (m.t === 'knives') { left = m.left; return; }
+      if (m.t === 'stuck') { rests.set(m.id, { who: m.who, x: 0, z: 0, dir: m.dir, turned: fight.imps.get(m.who)?.facing ?? 0, at: now }); return; }
+      if (m.t === 'lies') { rests.set(m.id, { who: null, x: m.x, z: m.z, dir: m.dir, turned: 0, at: now }); return; }
+      if (m.t === 'back') for (const id of m.ids) rests.delete(id);
       const from = hand(m.by);
       if (!from) return;
       if (m.t === 'knife') {
@@ -47,15 +53,25 @@ function live(game: Game): Scene {
         const to = new THREE.Vector3(from.x + Math.sin(m.dir) * m.far, 0.6, from.z + Math.cos(m.dir) * m.far);
         send({ from, to: () => to, at: now, ms: Math.max(60, m.ms), back: false });
         fight.note({ t: 'swing', who: m.by, move: 0, weapon: 'fists' });
-      } else for (let i = 0; i < m.count; i++) { let last = from; send({ from: new THREE.Vector3(m.x, 0.7, m.z), to: () => (last = hand(m.by) ?? last), at: now + i * 80, ms: BACK, back: true }); }
+      } else for (let i = 0; i < m.ids.length; i++) { let last = from; send({ from: new THREE.Vector3(m.x, 0.7, m.z), to: () => (last = hand(m.by) ?? last), at: now + i * 80, ms: BACK, back: true }); }
     },
     frame(now) {
       thrown = thrown.filter(f => now < f.at + f.ms);
-      knives.place(thrown.filter(f => now >= f.at).map(f => {
+      const still = [...rests].flatMap(([id, o]) => {
+        const size = new THREE.Vector3(1.2, 1.2, 1.2), shakes = Math.max(0, 1 - (now - o.at) / 250) * Math.sin(now * 0.06) * 0.25;
+        // Tilted out of the ground, so that they are easy to see.
+        if (o.who === null) return [new THREE.Matrix4().compose(new THREE.Vector3(o.x, 0.3, o.z), new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(Math.sin(o.dir) * 0.6 + shakes, -1, Math.cos(o.dir) * 0.6).normalize()), size.multiplyScalar(1.15))];
+        const imp = o.who ? fight.imps.get(o.who) : undefined, at = imp ?? (o.who ? null : fight.boss);
+        if (!at) return [];
+        // Each a little beside the last one, and higher or lower.
+        const dir = o.dir + (imp ? imp.facing - o.turned : 0) + (id % 4 - 1.5) * 0.45, deep = ('radius' in at ? at.radius : 0.3) + 0.12, way = new THREE.Vector3(Math.sin(dir), -0.25 + shakes, Math.cos(dir)).normalize();
+        return [new THREE.Matrix4().compose(new THREE.Vector3(at.x - Math.sin(dir) * deep, 0.5 + (id * 7 % 4) * 0.12, at.z - Math.cos(dir) * deep), new THREE.Quaternion().setFromUnitVectors(UP, way), size)];
+      });
+      knives.place([...still, ...thrown.filter(f => now >= f.at).map(f => {
         const q = clamp((now - f.at) / f.ms), way = new THREE.Vector3().subVectors(f.to(), f.from), turn = new THREE.Quaternion().setFromUnitVectors(UP, way.lengthSq() ? way.normalize() : UP);
         if (f.back) turn.premultiply(new THREE.Quaternion().setFromAxisAngle(EYE, now * 0.03));
         return new THREE.Matrix4().compose(where(f, q), turn, new THREE.Vector3(1.2, 1.2, 1.2));
-      }));
+      })]);
       trails = trails.filter(t => {
         const { of, ribbon } = t, q = (now - of.at) / of.ms;
         if (now > of.at + of.ms + 120) { drop(t); return false; }
