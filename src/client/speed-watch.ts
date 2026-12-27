@@ -2,6 +2,7 @@
 // It must never be noticed: it only counts, and after any error it stops for good.
 import { shareOf, SPEEDS_PATH, SQUARE, stepOf, STUTTER_MS, type SlowPicture, type SpeedDevice, type SpeedPart, type SpeedReport } from '../rules/speeds';
 import type { Game } from './game';
+import { before } from './laps';
 import { chipName, type Meter, type Picture } from './speed';
 import type { View } from './view/view';
 
@@ -12,6 +13,8 @@ const PAUSE_MS = 10_000;
 const WORST = 6, SLOW_MS = 25;
 /** The graphics chip is timed for the first second of every fifteen only, because timing it costs a little too. */
 const CHIP_EVERY = 15_000, CHIP_FOR = 1000;
+/** How often the page's own timer runs, to tell whether only the graphics stood still or everything. */
+const BEAT_MS = 20;
 const MOST_WAITING = 10, MOST_TASKS = 300;
 
 interface Place { x: number; z: number; ms: number; pictures: number; stutters: number }
@@ -32,6 +35,8 @@ export class SpeedWatch {
   /** When each of the slowest began, and what kept the page busy for long, whoever did it: [from, to]. Null where the browser doesn't tell. */
   private readonly began = new WeakMap<SlowPicture, number>();
   private tasks: [number, number][] | null = null;
+  /** When the timer last ran, and the longest that it was late since the last picture's code was done. */
+  private beat = 0; private stood = 0;
   private readonly run = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
   private part = 0;
   private waiting: string[] = [];
@@ -48,6 +53,7 @@ export class SpeedWatch {
       this.tasks = [];
       new PerformanceObserver(list => { for (const { startTime, duration } of list.getEntries()) this.tasks!.push([startTime, startTime + duration]); this.tasks!.splice(0, this.tasks!.length - MOST_TASKS); }).observe({ type: 'longtask' });
     }
+    const beat = setInterval(() => { if (this.stopped) { clearInterval(beat); return; } const now = performance.now(); this.stood = Math.max(this.stood, now - this.beat - BEAT_MS); this.beat = now; }, BEAT_MS);
     const hidden = () => { this.last.counts = false; if (document.hidden) this.safely(() => { this.pack(); this.leave(); }); };
     document.addEventListener('visibilitychange', hidden);
     window.addEventListener('pagehide', () => this.safely(() => { this.pack(); this.leave(); }));
@@ -57,7 +63,10 @@ export class SpeedWatch {
   frame(gap: number, code: number, counts: boolean) {
     this.safely(() => {
       const { last, view, game } = this, { render, memory, programs } = view.renderer.info;
-      if (last.counts && counts && gap < PAUSE_MS) this.count(gap, performance.now() - code - gap);
+      const now = performance.now();
+      this.stood = Math.max(this.stood, now - code - this.beat - BEAT_MS);
+      if (last.counts && counts && gap < PAUSE_MS) this.count(gap, now - code - gap);
+      this.stood = 0; this.beat = now;
       const { x, z } = game.position, shaders = programs?.reduce((most, p) => Math.max(most, p.id + 1), 0) ?? 0, { firsts, late } = view.shaders; // by their number, because some may be gone again
       last.newShaders = shaders - last.shaders; last.newShapes = memory.geometries - last.shapes; last.newTextures = memory.textures - last.textures; last.newFirsts = firsts - last.firsts;
       last.shaders = shaders; last.shapes = memory.geometries; last.textures = memory.textures; last.firsts = firsts; last.late = late;
@@ -81,7 +90,7 @@ export class SpeedWatch {
     if (gap < SLOW_MS || (worst.length === WORST && gap <= worst.at(-1)!.ms)) return;
     if (worst.length === WORST) worst.pop();
     const slow: SlowPicture = { ms: tenth(gap), x: tenth(last.x), z: tenth(last.z), code: tenth(last.code), after: tenth(this.played / 1000), people: last.people, creatures: last.creatures, draws: last.draws, triangles: last.triangles,
-      shaders: Math.max(0, last.newShaders), shapes: Math.max(0, last.newShapes), textures: Math.max(0, last.newTextures), firsts: last.newFirsts, late: last.late, busy: null };
+      shaders: Math.max(0, last.newShaders), shapes: Math.max(0, last.newShapes), textures: Math.max(0, last.newTextures), firsts: last.newFirsts, late: last.late, busy: null, parts: before, stood: tenth(Math.max(0, this.stood)), away: !document.hasFocus() };
     this.began.set(slow, began); worst.push(slow);
     worst.sort((a, b) => b.ms - a.ms);
   }

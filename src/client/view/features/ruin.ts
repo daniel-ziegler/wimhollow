@@ -7,8 +7,8 @@ import { FRAMES, RIGHT, ruinPictures, UP } from '../ruin/picture';
 import { buildRuin, leafShape, type RuinShapes } from '../ruin/ruin';
 import type { FeatureView, Scene } from './scene';
 
-/** How much of the time goes into building it until it stands: a share of each frame, and at least this many milliseconds. */
-const SHARE = 0.3, WORK_MS = 6;
+/** How much of the time goes into building it until it stands: a share of each frame, but at least and at most this many milliseconds, so that one slow picture isn't followed by another. */
+const SHARE = 0.3, WORK_MS = 6, MOST_MS = 12;
 const FADE_MS = 350;
 /** Whether you read the tablet right now. Until then its text is only scribbles. ui/features/ruin.ts sets it. figure: the stone, once it stands. */
 export const tablet: { read: boolean; figure: THREE.Object3D | null } = { read: false, figure: null };
@@ -40,6 +40,10 @@ function live(game: Game): Scene {
   };
   return {
     group, earth,
+    first() {
+      const bare = () => new THREE.PlaneGeometry(1, 1).deleteAttribute('normal'), samples: [THREE.BufferGeometry, THREE.Material][] = [[bare(), inkPicture({ right: RIGHT, up: UP, middle: group.position, frame: FRAMES.floor.frame }, marks(SOLID))], [bare(), shadow], [new THREE.PlaneGeometry(1, 1), inkFadePicture()], [new THREE.PlaneGeometry(1, 1), inkFade()]];
+      return samples.map(([shape, paint]) => new THREE.Mesh(shape, paint));
+    },
     frame() {
       const ruin = ruinOf(game.land.things.values());
       group.visible = ruin !== undefined && ready;
@@ -50,7 +54,7 @@ function live(game: Game): Scene {
       words.uniforms.uShow!.value = shown; scribbles.uniforms.uShow!.value = 1 - shown;
       if (!ready) {
         if (!work) { work = buildRuin(); void ruinPictures().then(all => { pictures = all; }); }
-        const long = Math.max(WORK_MS, passed * SHARE);
+        const long = Math.min(MOST_MS, Math.max(WORK_MS, passed * SHARE));
         while (!shapes && performance.now() - began < long) { const { done, value } = work.next(); if (done) shapes = value; }
         if (shapes && pictures) show(shapes, pictures);
       }
