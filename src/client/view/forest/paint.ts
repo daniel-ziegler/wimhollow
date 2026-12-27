@@ -82,7 +82,7 @@ vec3 softly(vec3 c, float leafy) { float much = max(leafy, petals);
 const UNMARKED = { ...marks(TREE), stencilRef: 0 };
 
 /** place says where the Mushroom Hollow is, and where the path of stones runs, each from 0 to 1, and how far the dirt paths are. It covers the same ground as the map. */
-export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread, mapBox: THREE.Vector4, tints: THREE.Texture, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }) {
+export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread, mapBox: THREE.Vector4, tints: THREE.Texture, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }, /** The only drawings of plants that this land needs. */ only?: ReadonlySet<Stamp>) {
   const kinds = PLANTS.map(k => STYLE.plants[k]), w = STYLE.water, h = STYLE.hollow;
   const u = {
     ...SKY,
@@ -99,9 +99,9 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
     uBeds: { value: Array.from({ length: MOST_BEDS }, () => new THREE.Vector3(0, 0, 0)) },
     /** Rings on the water: where, and how old in seconds. */
     uRipples: { value: Array.from({ length: MOST_RIPPLES }, () => new THREE.Vector3(0, 0, -1)) },
-    ...rockPictures(), ...slabPictures(),
+    ...rockPictures(only !== undefined), ...slabPictures(only !== undefined),
     uPick: { value: new THREE.Vector2(1e6, 1e6) },
-    uStamps: { value: sheet(drawStamps()) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uTreeLine: { value: triple(STYLE.treeLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
+    uStamps: { value: sheet(drawStamps(only)) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uTreeLine: { value: triple(STYLE.treeLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
     uBlades: { value: sheet(drawBlades()) },
     uHigh: { value: null as THREE.Texture | null }, uHighFrom: { value: new THREE.Vector2() },
     uTrunk: { value: STYLE.trunk.map(vec) }, uDusk: { value: STYLE.hollow.trunk.map(vec) }, uBark: { value: STYLE.barkTints.map(triple) },

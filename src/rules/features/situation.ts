@@ -44,9 +44,13 @@ export class Situation {
     }
   }
 
+  /** Tall grass would hide enemies. Clearing it takes a moment, so it is done before anybody looks. */
+  private mow() { const { x, z } = this.player; for (let dz = -9; dz <= 9; dz += 3) for (let dx = -9; dx <= 9; dx += 3) this.adventure.clearGround(x + dx, z + dz); }
+
   /** Before anybody looks, so that nothing is announced. */
   prepare() {
     const { adventure, player, asked } = this;
+    if (this.fights) this.mow();
     if (this.apart) for (const thing of [...adventure.things.values()]) adventure.remove(thing);
     const has: Items = {}, worn: ItemId[] = [];
     for (const key of ['wear', 'bag']) for (const [name, count] of listOf(asked.get(key))) {
@@ -54,9 +58,10 @@ export class Situation {
       has[name] = (has[name] ?? 0) + count;
       if (key === 'wear') worn.push(name);
     }
-    noFirstBench(adventure, player);
+    const quiet = this.apart || asked.get('quiet') !== null;
+    if (quiet || worn.length) noFirstBench(adventure, player);
     // Now, so that no scroll with new recipes comes up later.
-    for (const recipe of this.apart ? recipesOf(adventure.gear) : adventure.gear ? [...WITH_NEEDLE, ...FIRST] : []) adventure.learn(recipe);
+    for (const recipe of quiet ? recipesOf(adventure.gear) : adventure.gear && worn.length ? [...WITH_NEEDLE, ...FIRST] : []) adventure.learn(recipe);
     for (const [name] of listOf(asked.get('learn'))) if (isRecipeId(name)) adventure.learn(name); else this.unknown.push(name);
     if (adventure.gear && worn.length) has.needle = 1;
     adventure.give(player, has);
@@ -105,7 +110,7 @@ export class Situation {
     const { health, most } = healthOf(adventure, player);
     if (health < most) heal(adventure, player, most - health);
     const { x, z } = player, grudges = grudgesOf(adventure), { kinds } = this;
-    for (let dz = -8; dz <= 8; dz += 2) for (let dx = -8; dx <= 8; dx += 2) adventure.clearGround(x + dx, z + dz);
+    this.mow();
     this.foes = kinds.map((kind, i) => {
       const way = -2.356 + (i - (kinds.length - 1) / 2) * Math.min(0.42, 5 / kinds.length), far = 4.8 + (i % 2);
       const foe = spawnFoe(adventure, kind, x + Math.sin(way) * far, z + Math.cos(way) * far);

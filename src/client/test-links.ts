@@ -8,9 +8,9 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   mountain: 'world=gear&show=mountain',
   seamantis: 'world=gear&show=seamantis',
   bellwether: 'world=gear&show=bellwether',
-  chopping: 'world=wide&show=chopping',
-  canoe: 'world=wide&show=canoe',
-  patchwork: 'world=wide&show=between',
+  chopping: 'world=wide&show=chopping&quiet',
+  canoe: 'world=wide&show=canoe&quiet',
+  patchwork: 'show=between',
+  offhands: 'show=offhands',
   slot: 'bag=branch*60,stone*20&put=workbench&lies=glowcap*3,thistle_tuft*4,glow_gem*2&say=Pick something up, and craft at the workbench.',
-  offhands: 'world=gear&show=offhands',
 };

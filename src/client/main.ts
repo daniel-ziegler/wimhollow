@@ -300,7 +300,7 @@ function listPeople() { hud.who([...game.people.values()].map(p => p.name)); }
 /** How long the world has been drawn behind the loading screen, how many smooth pictures came in a row, and how many since your look's screen opened. */
 let drawnFor = 0, smooth = 0, after = -1;
 /** The longest that the last pictures of the world and a smooth start are waited for, in milliseconds. */
-const LONGEST = { pictures: 12_000, smooth: 1500 };
+const LONGEST = { pictures: 12_000, smooth: APART ? 0 : 1500 };
 /** Call after each picture that is drawn behind the loading screen. It goes when the ground around you is there and the game runs smoothly. */
 function settle(elapsed: number) {
   // The screen for your look needs two pictures, which show it up close, before anyone may see it.
@@ -319,7 +319,7 @@ function settle(elapsed: number) {
 function reveal() {
   loaded = true;
   if (view.forest) view.forest.hurried = false;
-  loading.lift(document.getElementById('still') !== null);
+  loading.lift(document.getElementById('still') !== null || APART);
   liftPicture();
   const reset = resetNotice();
   if (reset) hud.notice(reset);
