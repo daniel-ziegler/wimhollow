@@ -10,6 +10,8 @@ export type TierNews = { by: number; x: number; z: number } & (
   | { t: 'wave'; element: Element | null; dir: number; far: number; big: number; nth: number }
   /** A ray from the Silver Staff through everyone on the path, or into thin air. power: how far it was charged, from 0 to 1. */
   | { t: 'bolt'; path: readonly (readonly [x: number, z: number, /** Of an enemy, and 0 for a boss or nobody. */ id: number])[]; hits: boolean; power: number }
+  /** The point at the back end of the Silver Staff comes out as far as this, through so many enemies. */
+  | { t: 'jab'; dir: number; far: number; power: number; hits: number }
   /** Someone begins to charge the Silver Staff or the Silver Spear, or gives it up. */
   | { t: 'charge'; on: boolean }
   /** The tip of a spear met somebody here. */
