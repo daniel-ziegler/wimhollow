@@ -63,6 +63,8 @@ export interface Hedge {
   readonly trails: readonly { readonly from: string; readonly stage: number; readonly spots: readonly Point[] }[];
   /** Pieces of the hedge itself that open: around a spot, on the way `to` another. */
   readonly doors: readonly { readonly gate: string; readonly at: Point; readonly to: Point; readonly reach: number }[];
+  /** Bushes stand only around ground of this stage and later. Without it, around all of it. */
+  readonly from?: number;
 }
 /** The first trail as it was when this land was made. Trees made room for these ways, so it is part of the land and never changes. The hedge that stands now is `HEDGE`. */
 export const FIRST_TRAIL: Hedge = {
@@ -92,13 +94,14 @@ export const FIRST_TRAIL: Hedge = {
 
 /** Where the ruin stands: off the dirt path, out of sight from where people wake up, so that they have to look for it. */
 const RUIN: Point = [81, 80];
-/** The hedge of the first trail. It holds the start, the ruin and the first three puzzles, one behind the other. */
+/** The hedge of the first trail. Roses grow only around the first three gardens, one behind the other. The start and the ruin (stage 0) are open on all sides, because Becca wants people to be free to leave. */
 export const HEDGE: Hedge = {
-  planted: 102,
+  planted: 103,
+  from: 1,
   clearings: [...FIRST_TRAIL.clearings, { x: 79.8, z: 81, reach: 8.4, stage: 0 }],
   // Along the dirt path to the ruin.
   trails: [...FIRST_TRAIL.trails.slice(0, -1), { from: '', stage: 0, spots: [[58, 65], [63.6, 67.2], [67.6, 72], [71.4, 78.6], [76, 82]] }],
-  doors: FIRST_TRAIL.doors.map(door => (door.gate === 'home' ? { ...door, at: [84.2, 88.3], to: [85.6, 89] } : door)),
+  doors: FIRST_TRAIL.doors.filter(door => door.gate === 'briar'),
 };
 
 /** Where trees made room for puzzles when this land was made: gardens, and then cairns. Part of the land, so it never changes. Which puzzle lies where is WIDE_GARDENS and WIDE_CAIRNS. */
