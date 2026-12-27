@@ -65,7 +65,7 @@ function live(game: Game): Scene {
           const back = clamp(ms / WHIP.back), out = clamp((ms - WHIP.back) / WHIP.lash) ** 1.4, home = clamp((ms - hits - SNAP) / (CRACK - hits - SNAP));
           const length = long * (1 - home * 0.85), bend = out * length;
           const at = (k: number) => {
-            const u = k * length, over = Math.max(0, u - bend), folded = bend - (u - bend) * 0.55 * back, round = 0.6 * back * (1 - out), ahead = (u + folded - Math.hypot(u - folded, round)) / 2;
+            const u = k * length, over = Math.max(0, u - bend), ahead = over ? bend - over * 0.55 * back : u;
             const up = over ? Math.sin(Math.min(1, over / length * 1.3) * Math.PI * 0.8) * 1.5 * back : 0, sag = Math.sin(k * Math.PI) * home * 0.5, side = Math.sin(k * 9 - ms * 0.03) * 0.22 * k * home + over * 0.18 * back;
             return new THREE.Vector3(start.x + sin * ahead + cos * side, Math.max(0.12, start.y + up - sag), start.z + cos * ahead - sin * side);
           };
@@ -107,7 +107,7 @@ function live(game: Game): Scene {
         b.path.push(b.at.clone()); if (b.path.length > 12) b.path.shift();
         const { path } = b;
         if (path.length > 2) b.ribbon.show(k => { const i = Math.min(path.length - 1.001, k * (path.length - 1)), j = Math.floor(i); return path[j]!.clone().lerp(path[j + 1]!, i - j); }, 0, 1, k => 0.03 + k * (0.09 + b.bats * 0.04), EYE);
-        // It sparks and is larger for as long as a swing sends it off again.
+        // It turns gold and larger for as long as a swing sends it off again.
         const close = b.home && !b.lent && b.bats < BOOMERANG.bats && near <= BOOMERANG.near;
         if (close && !b.close && b.by === game.you) star(b.at.x, b.at.z, 6, 0.7, GOLD, now);
         b.close = close;
