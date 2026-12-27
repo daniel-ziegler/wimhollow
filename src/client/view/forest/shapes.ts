@@ -4,7 +4,7 @@ import { seeded } from '../../../rules/map';
 import { shareCorners } from '../shapes';
 import { seenIndex, type Heart, type Masks } from './hidden';
 import { ACROSS, DOWN, STAMPS, type Stamp } from './stamps';
-import { CLUMPS, HOLLOW_CLUMPS, onSheet, rockShape, type Rock } from './rocks';
+import { CLUMPS, GREATS, GREATS_FROM, HOLLOW_CLUMPS, onSheet, rockShape, type Rock } from './rocks';
 import { STYLE } from './style';
 import { growHollowTrees } from './hollow-trees';
 import type { Wood } from './hollow-wood';
@@ -180,7 +180,7 @@ export function growShapes(sun: THREE.Vector3, away: THREE.Vector3): { shapes: R
       crown(b, blobs, true, 22, 0.7, random, sun, away);
     }, true),
     bush: make(5, (b, i) => crown(b, bushBlobs(), false, 28, 0.55, random, sun, away, i > 1 ? new THREE.Color(STYLE.blossoms[i - 2]) : undefined), true),
-    rock: make(CLUMPS.length, (b, i) => clump(b, CLUMPS[i]!, i)), trunk: Array.from({ length: TRUNK_LOOKS }, (_, i) => { const b = new Builder(); b.bark(growWood(i, CROWN)); return withoutTop(b.build()); }), soil: Array.from({ length: TRUNK_LOOKS }, (_, i) => growSoil(i)),
+    rock: [...make(CLUMPS.length, (b, i) => clump(b, CLUMPS[i]!, i)), ...make(GREATS.length, (b, i) => clump(b, GREATS[i]!, GREATS_FROM + i))], trunk: Array.from({ length: TRUNK_LOOKS }, (_, i) => { const b = new Builder(); b.bark(growWood(i, CROWN)); return withoutTop(b.build()); }), soil: Array.from({ length: TRUNK_LOOKS }, (_, i) => growSoil(i)),
     stump: make(TRUNK_LOOKS, (b, i) => { const { cut, inner } = growCut(i), rim = new THREE.Color(STYLE.cutRim), middle = new THREE.Color(STYLE.cut); b.bark(growFoot(i)); b.solid(cut, CORE, () => rim); b.solid(inner, CORE, () => middle); }),
     hollowtree: hollow.shapes, hollowrock: make(HOLLOW_CLUMPS.length, (b, i) => clump(b, CLUMPS[HOLLOW_CLUMPS[i]!]!, CLUMPS.length + i)), hollowstump: make(1, cutTrunk(duskWood, STYLE.hollow.cut)),
     hollowbush: make(STYLE.hollow.bushes.length, (b, i) => { const shades = STYLE.hollow.bushes[i]!; crown(b, bushBlobs(), false, 28, 0.55, random, sun, away, undefined, shades, shades[5]); }, true),

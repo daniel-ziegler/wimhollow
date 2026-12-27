@@ -1,6 +1,6 @@
 // What lies on the beaches: driftwood, starfish and shells.
 import * as THREE from 'three';
-import { BEACHES, type Coast, type Driftwood } from '../../../rules/coast';
+import { type Coast, type Driftwood } from '../../../rules/coast';
 import { chance } from '../../../rules/forest';
 import { fill, inkLine, marks, shadow, SOLID } from '../ink';
 import { fine, join, part } from '../shapes';
@@ -23,7 +23,7 @@ const shell = (x: number, z: number, size: number, turn: number, color: number) 
 
 export function onTheSand(coast: Coast, logs: readonly Driftwood[]) {
   const group = new THREE.Group(), line = inkLine(marks(SOLID));
-  BEACHES.forEach((beach, n) => {
+  coast.beaches.forEach((beach, n) => {
     const parts = log(logs[n]!);
     for (let i = 0, found = 0; i < 60 && found < 7; i++) {
       const x = beach.x + (chance(i, n, 961) - 0.5) * 2 * beach.wide, z = beach.z + (chance(i, n, 962) - 0.5) * 2 * beach.wide, edge = coast.land(x, z), own = chance(i, n, 963);

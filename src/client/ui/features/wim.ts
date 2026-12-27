@@ -7,7 +7,7 @@ import { WIM } from '../../view/features/wim';
 import { gatesOf } from '../../../rules/features/grove';
 import { isOut, OUT_AFTER, sinceLit } from '../../wim';
 import { picture } from '../pictures';
-import type { StartScreen } from './screen';
+import type { App, StartScreen } from './screen';
 import './wim.css';
 
 /** In tiles: how close you can talk to it, and how far you can go until the bubble closes. */
@@ -27,12 +27,21 @@ const SHOWS = { from: OUT_AFTER - 700, to: OUT_AFTER + 3200, near: 40 } as const
 /** Down the screen, along the ground. */
 const DOWN = { x: 0.6691, z: 0.7431 };
 
+/** Puts what Wim says over it. On a small screen it moves in from the edges, and its tip stays over Wim. */
+export function overWim(app: App, bubble: HTMLElement, over: { x: number; y: number; z: number }) {
+  const { x, y } = app.onScreen(over), half = bubble.offsetWidth / 2;
+  app.pin(bubble, over);
+  const aside = Math.max(0, EDGE + half - x) - Math.max(0, x + half + EDGE - innerWidth);
+  bubble.style.marginTop = `${Math.max(0, EDGE + bubble.offsetHeight - y).toFixed(1)}px`;
+  bubble.style.marginLeft = `${aside.toFixed(1)}px`; bubble.style.setProperty('--tip', `${(-aside).toFixed(1)}px`);
+}
+
 export const wim: StartScreen = app => {
   const { game } = app, fight = fightOf(game), bubble = document.createElement('div');
   /** Whether you want to hear from it, whether its answer is here, and what you had when you last asked. */
   let showing = false;
   let asked = false, open = false, had = '';
-  bubble.id = 'wim-says'; bubble.hidden = true;
+  bubble.id = 'wim-says'; bubble.className = 'wim-says'; bubble.hidden = true;
   bubble.setAttribute('role', 'status');
   bubble.addEventListener('click', close);
   document.getElementById('hud')!.append(bubble);
@@ -79,12 +88,7 @@ export const wim: StartScreen = app => {
       if (!open) return;
       const at = spot();
       if (!at || away() > LEAVES || fight.isDown) { close(); return; }
-      const over = { x: at.x, y: OVER, z: at.z }, { x, y } = app.onScreen(over), half = bubble.offsetWidth / 2;
-      app.pin(bubble, over);
-      // On a small screen it moves in from the edges, and its tip stays over Wim.
-      const aside = Math.max(0, EDGE + half - x) - Math.max(0, x + half + EDGE - innerWidth);
-      bubble.style.marginTop = `${Math.max(0, EDGE + bubble.offsetHeight - y).toFixed(1)}px`;
-      bubble.style.marginLeft = `${aside.toFixed(1)}px`; bubble.style.setProperty('--tip', `${(-aside).toFixed(1)}px`);
+      overWim(app, bubble, { x: at.x, y: OVER, z: at.z });
     },
     offer() {
       const at = spot(), far = away();

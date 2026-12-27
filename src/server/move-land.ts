@@ -6,7 +6,9 @@ import { partsOf } from '../rules/hollow-wide';
 import { Land } from '../rules/land';
 import { LANDS, type LandName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
+import { GREATS } from '../rules/solid-rocks';
 import { thingInfo, type Thing } from '../rules/things';
+import { ashore } from './ashore';
 import type { AdventureSave } from './adventure-save';
 import type { Database, Save } from './save';
 import type { WildSave } from './wild-save';
@@ -45,7 +47,7 @@ function moveHollow({ wild: was }: WorldMap, map: WorldMap, shared: ReadonlySet<
 }
 
 /**
- * Nothing that people made is lost. What they built stays where it is, and new trees, bushes and rocks in its way are taken away.
+ * Nothing that people made is lost. What they built stays where it is, or goes ashore in one piece where the land now ends before it, and new trees, bushes and rocks in its way are taken away.
  * Loose things that would end up in water or inside something solid go to the nearest free spot.
  */
 export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save, adventure?: AdventureSave) {
@@ -62,11 +64,12 @@ export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save,
         for (const { id, kind, state, x, z } of adventure.load().things) if (kind === 'pickup' && state.item === 'glowcap' && before.wild.hollow(x, z) > 0) adventure.thingGone(id);
         adventure.note('gathering:glowcap', false);
       }
-      const things = adventure?.load().things ?? [];
+      const stood = adventure?.load().things ?? [], things = ashore(stood, map);
+      things.forEach((thing, i) => { if (thing !== stood[i]) adventure!.thing(thing); });
       const old = new Land(before, objects, wild.changes());
       const built = [...objects.map(o => ({ x: o.x + 0.5, z: o.z + 0.5 })), ...things.filter(t => t.kind !== 'pickup' && t.kind !== 'loot' && !ofHollow(t))];
       for (const s of map.scenery)
-        if (!shared.has(s.id) && (s.kind === 'oak' || s.kind === 'hollowtree' || s.kind === 'bush' || s.kind === 'rock') && built.some(b => Math.hypot(b.x - s.x, b.z - s.z) < s.radius + AROUND)) wild.fell(s.id);
+        if (!shared.has(s.id) && (s.kind === 'oak' || s.kind === 'hollowtree' || s.kind === 'bush' || s.kind === 'rock') && built.some(b => Math.hypot(b.x - s.x, b.z - s.z) < (s.shape === undefined ? s.radius : GREATS[s.shape]!.wide * s.size) + AROUND)) wild.fell(s.id);
       const land = new Land(map, objects, wild.changes());
       for (const thing of things)
         // What stood close to a tree already stays there. Only what the new land gets in the way of has to go.
