@@ -20,6 +20,10 @@ Read this before you change an enemy, the Wartlock, weapons, health, the dash or
 
 **The pull of an attack:** a blow moves you up to `pull` tiles toward the enemy you aim at, if one is within the weapon's `from` (`WEAPONS`). With no enemy there, nobody moves. It is part of walking: a `Move` with `pull`, limited by `PULL` in `rules/config.ts`. "Attack pull" (`?dev`) has sliders for it.
 
+**Turning to an enemy:** while someone attacks, `steer` in `client/fight.ts` keeps turning them to the enemy they fight: in the wind-up, after the blow and between two swings, but not while it lands. The body follows like a soft spring, whose strength is in `TURNING`. The last direction goes to the server shortly before the blow (`aim`), only if it changed.
+
+**One swing into the next:** a wind-up begins with the speed that the blade and the body still have (`flowing` in `view/features/combat.ts`), so nothing stops between two swings. End a cut near where the next one begins. Heavy ones say what the body does from moment to moment (`acts`), when it strains (`strains`) and when it jumps (`leaps`).
+
 **The dash** is part of walking: a `Move` with `dash: 1` to `4`, whose lengths are `DASH` in `rules/config.ts`. How many charges and how fast they come back is up to the boots. `Land.walk` takes it in small pieces, so it stops at anything solid. The server counts the charges. It doesn't protect anyone from harm: `player.dodge` is above 0 while nothing may hurt someone, but `DASH.dodge` is 0 until that comes as an upgrade.
 
 **The Wartlock's home:** it lives at `boss` in the Hollow, on any land whose map names one: nothing can be built on that ground, and it is back 5 minutes after it was beaten (`home` in `TOAD`). Once it fights, it chases people up to 26 tiles from there and then walks home and heals (`chase`). `wayAround` in `rules/features/way.ts` finds its way around trees and walls. `SHOW=wartlock AT=103,95 npm run try` begins near it.

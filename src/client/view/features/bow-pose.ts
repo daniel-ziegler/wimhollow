@@ -20,7 +20,8 @@ const DRAWN: readonly { stance: Stance; blade: Blade }[] = [
 /** After the string has gone: the hand flies back and the bow tips forward. */
 const GONE: Stance = [1.5, -0.05, 1.2, 1, 0, 0, 0.9, -0.95];
 const smooth = (t: number) => t * t * (3 - 2 * t), out = (t: number) => 1 - (1 - t) ** 3, mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const each = (a: Stance, b: Stance, t: number) => a.map((v, i) => mix(v, b[i]!, t)) as Stance;
+/** From one stance to another. Not all of them say how far the body bends, and then it is straight. */
+export const each = (a: Stance, b: Stance, t: number) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => mix(a[i] ?? 0, b[i] ?? 0, t)) as Stance;
 const blend = (a: Blade, b: Blade, t: number): Blade => ({ yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t), loose: mix(a.loose ?? 0, b.loose ?? 0, t), straight: mix(a.straight ?? 0, b.straight ?? 0, t), pull: mix(a.pull ?? 0, b.pull ?? 0, t), fingers: mix(a.fingers ?? 0, b.fingers ?? 0, t) });
 
 export const looseAt = (weapon: WeaponName, move: number, many: number) => (many ? QUIVER.volley.contact : moveIn(weapon, move).contact);
