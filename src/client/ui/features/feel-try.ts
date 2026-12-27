@@ -63,8 +63,8 @@ function readHit(text: string | null) {
   for (const one of moved) { const [key, ...rest] = one.split('.'), value = Number(rest.join('.')), knob = hitKnobs().find(k => k.key === key); if (knob && rest.length && Number.isFinite(value)) knob.set(Math.min(knob.max, Math.max(knob.min, value))); }
 }
 
-/** The look of the wind that this page begins with. The game itself still has `today`. */
-const WIND: WindLook = 'brush', WINDS = Object.keys(WIND_NAMES) as WindLook[];
+/** The look of the wind that this page begins with: the game's own. */
+const WIND = wind.trail, WINDS = Object.keys(WIND_NAMES) as WindLook[];
 
 export function feelPage(app: App) {
   const fight = fightOf(app.game);
