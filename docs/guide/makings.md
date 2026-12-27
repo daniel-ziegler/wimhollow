@@ -27,6 +27,6 @@ const { item, body, stays } = mixOf(weapon, element, imp.kind); // element: what
 
 **To see many at once:** `npm run mixes` takes a picture of each mix at the moment of a hit and puts them side by side, in about 3 seconds each:
 
-`npm run mixes -- --weapons "Silver Sword,Silver Hammer" --materials "As made,Wood" --elements "Fire,Frost" --foes "Imp,Hive"`
+`npm run mixes -- --weapons "Silver Sword,Silver Hammer" --materials "As made,Wood" --elements "Fire,Frost" --foes "Imp,Grumblehive"`
 
-`--at 60,120,200` takes several moments of each, and `--link "&hit=edge"` adds anything to the address.
+The names are those on the buttons of the page. `--at 60,120,200` takes several moments of each, and `--link "&hit=edge"` adds anything to the address.
