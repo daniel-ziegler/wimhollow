@@ -9,7 +9,7 @@
 // - An item says only what it does by itself. What another item does to it stands on that other item: "with a pendant" is never on a weapon.
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
 import { SHELTER, WEAPONS } from '../../rules/features/combat';
-import { BOMB, BURRS, CHAIN, CUT, FLYING, KNIVES } from '../../rules/features/offhands';
+import { KNIVES } from '../../rules/features/offhands';
 import { RIFT } from '../../rules/features/greatsword';
 import { STORM } from '../../rules/features/storm-staff';
 import { FEATHERS, TOLL } from '../../rules/features/tiers';
@@ -64,6 +64,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   thorn_sword: 'Fast, for fighting one or two enemies up close.', greatsword: 'Slow and strong, for groups. Leaves no hand for a shield.', harvest_sickle: 'Healing friends while you fight beside them.', acorn_maul: 'Slow, for hitting many enemies at once.', willow_bow: 'Damage from a safe distance.', bloom_staff: 'Healing one friend from afar. Weak on your own.',
   moonsliver: 'Fast, and its last stab also reaches enemies further away.', frostfang: 'Very strong hits up close, and a throw for enemies far away.', bellringer: 'Slow, for hitting and stunning whole groups.', ramhorn_bow: 'Damage from far away, best when enemies stand in a line.', cloud_staff: 'Healing several friends and damaging enemies with the same wave.', edelweiss_spear: 'Keeping enemies at the tip, two steps away from you.', storm_staff: 'Groups up close, and charged bolts from afar.',
   acorn_shield: 'Protecting friends: enemies attack you, and you block.',
+  silver_knives: 'Damage from a few steps away, in turns with your main hand.',
   leather_boots: 'Getting out of the way.', clover_boots: 'Healing on the move, and luck for mining and woodcutting.',
   fire_pendant: 'More damage to one enemy.', lightning_pendant: 'Damage to groups.', life_pendant: 'Healing yourself or a friend in a fight.',
   buckle: 'Getting two moves out of one button.', forked_twig: 'Sharing one strong patch between two pieces of gear.', root_knot: 'Gear that has no room left for patches.', raindrop: 'Using a strong charm twice.', twine: 'Reaching gear that a patch doesn’t touch.',
@@ -92,12 +93,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   storm_staff: { does: [`Takes both hands. Combo of 4: two swings, then two hits all around you. Lightning jumps from the third to ${STORM.leaps[2]!.most} enemies for ${STORM.leaps[2]!.damage} damage, and from the fourth to ${STORM.leaps[3]!.most} for ${STORM.leaps[3]!.damage}.`, `Right click: a bolt for ${STORM.quick} damage. Held for up to ${seconds(STORM.full)}, it deals up to ${STORM.damage[1]} and jumps to up to ${STORM.jumps} more enemies for ${percent(STORM.part)}.`] },
   // Off-hand
   acorn_shield: { does: ['Right click raises and lowers it. Raising it Taunts.', `Raised less than ${seconds(GUARD.clean)} before a hit, it makes a Perfect Block.`] },
-  thistle_dagger: { does: [`Stab in front of you for ${CUT.damage} damage. For ${seconds(CUT.lasts)}, enemies you stabbed take ${percent(CUT.more)} more damage from your main hand.`] },
-  thistle_burrs: { does: [`Throw burrs at up to ${BURRS.most} enemies in front of you: ${BURRS.damage} damage, and ${BURRS.each} burrs stick to each for ${seconds(BURRS.lasts)}.`, `Each hit of your main hand pops one burr, which deals that hit's damage again.`] },
-  thistle_bomb: { does: [`Put a bomb in front of you. It bursts after ${seconds(BOMB.lasts)} for ${BOMB.damage} damage to every enemy within ${BOMB.wide} tiles.`, `Hit it with your main hand and it flies up to ${BOMB.flies} tiles, bursts at the first enemy, and deals ${percent(BOMB.part)} of your hit's damage on top.`] },
-  silver_knives: { does: [`Throw a knife for ${KNIVES.damage} damage. You have ${KNIVES.most}.`, `For every ${KNIVES.refill} damage your main hand deals, you get one back. Only the first enemy of each swing counts.`] },
-  silver_flying_dagger: { does: [`A dagger flies beside you for ${seconds(FLYING.lasts)}. Each time a swing of your main hand hits, it stabs that enemy for ${percent(FLYING.part)} of the hit's damage.`] },
-  silver_chain: { does: [`Chain up to ${CHAIN.most} enemies together for ${seconds(CHAIN.lasts)}. When your main hand hits one, the others take ${percent(CHAIN.part)} of the damage.`, `An enemy chained alone takes ${percent(CHAIN.alone)} more damage from your main hand.`] },
+  silver_knives: { does: [`Throws a knife: ${KNIVES.damage} damage to the first enemy it hits. You carry ${KNIVES.most}.`, `One comes back for every ${KNIVES.refill} damage your main hand deals. If a swing hits several enemies, only the damage to the first one counts.`] },
   willow_bow: { does: ['Combo of 3: two quick shots, then three arrows in a fan.', 'You walk at less than half your pace while you shoot. An arrow stops at the first enemy it hits.'] },
   // Boots
   leather_boots: { does: ['A dash.'] },
