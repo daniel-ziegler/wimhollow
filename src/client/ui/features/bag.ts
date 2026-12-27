@@ -589,14 +589,14 @@ export const bag: StartScreen = app => {
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
     else if (data.back !== undefined) { const id = shown; shown = null; draw(); main.querySelector<HTMLElement>(`[data-recipe="${id}"]`)?.focus({ preventScroll: true }); return; }
     else if (isRecipeId(data.recipe)) { shown = data.recipe; draw(); main.querySelector(`[data-recipe="${shown}"]`)?.scrollIntoView({ block: 'nearest' }); return; }
-    else if (isItemId(data.item) && slotFor(data.item) && wearsAtOnce(app, data.item)) picked = null;
+    else if (isItemId(data.item) && slotFor(data.item) && !chest() && wearsAtOnce(app, data.item)) picked = null;
     else if (isItemId(data.item)) { const nth = Number(data.nth) || 0; picked = picked?.item === data.item && picked.nth === nth ? null : { item: data.item, from: null, nth, stack: stacksOf(data.item)[nth] }; }
     else if (data.wear) {
       if (picked) wear(picked.item, data.wear); else if (pageWears({ off: data.wear as keyof typeof game.worn })) { /* The page did it. */ } else if (Object.values(game.worn).some(item => item && slotFor(item) === data.wear)) { const off = game.worn[data.wear as keyof typeof game.worn]; if (off) comesOff(off, data.wear); app.ask('gear', { off: data.wear }); }
       picked = null;
     } else if (data.slot) {
       const slot = Number(data.slot), item = inSlot(slot);
-      if (picked) { move(picked.item, slot, picked.from !== null, picked.stack); picked = null; } else if (item && slotFor(item) && wearsAtOnce(app, item)) picked = null; else if (item) picked = { item, from: slot, stack: stackIn(slot) };
+      if (picked) { move(picked.item, slot, picked.from !== null, picked.stack); picked = null; } else if (item && slotFor(item) && !chest() && wearsAtOnce(app, item)) picked = null; else if (item) picked = { item, from: slot, stack: stackIn(slot) };
     } else picked = null;
     draw();
   }
