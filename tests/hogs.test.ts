@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { FEATURES } from '../src/rules/features';
+import { densOf } from '../src/rules/features/combat';
 import { allHogs, HOG, type HogNews } from '../src/rules/features/hogs';
 import { gardenAt, gardensIn } from '../src/rules/features/imps';
 import { LANDS } from '../src/rules/lands';
@@ -19,6 +20,8 @@ function woods(seed = 1) {
   }, false);
   const { spawn } = world.land.map, ada = world.join('Ada', 0, { ...spawn, facing: 0 });
   adventure.joined(ada);
+  // Only the hogs run here, and the others among them wait until all enemies have their homes.
+  densOf(adventure);
   const run = (ms: number, each?: () => void) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; FEATURES.hogs.step!(adventure); each?.(); } };
   const news = () => told.flatMap(({ message: m }) => (m.t === 'news' && m.feature === 'hogs' ? [m.news as unknown as HogNews] : []));
   return { adventure, world, ada, run, news };
