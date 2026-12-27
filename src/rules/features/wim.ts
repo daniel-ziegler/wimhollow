@@ -60,7 +60,7 @@ const HOW_WITH_GEAR: { readonly [I in ItemId]?: string } = {
   glow_gem: 'Plant gem seeds in a planter and pick what grows', thistle_tuft: 'Fight imps and thistle cubs until one drops it',
   birch_wood: 'Cut green trees with an axe', oak_wood: 'Cut the purple trees of the Mushroom Hollow with an Amber Axe', redwood: 'Cut the white birches of the Birch Grove with a Silver Axe', dawnsilver: 'Break silver rocks on the mountain with a pickaxe',
   bark_curl: 'Sometimes falls out of green trees while you cut them', owl_feather: 'Rarely falls out of green trees while you cut them',
-  big_acorn: 'Sometimes falls out of the purple trees of the Mushroom Hollow while you cut them', curly_wood: 'Rarely falls out of the purple trees of the Mushroom Hollow while you cut them',
+  big_acorn: 'Sometimes falls out of the purple trees of the Mushroom Hollow while you cut them', curly_wood: 'Rarely falls out of the purple trees of the Mushroom Hollow while you cut them', clover: 'Rarely falls out of the purple trees of the Mushroom Hollow while you cut them',
   red_cone: 'Sometimes falls out of the white birches of the Birch Grove while you cut them', red_resin: 'Rarely falls out of the white birches of the Birch Grove while you cut them',
   star_iron: 'Rarely lies in plain rocks that you break', blue_amber: 'Rarely lies in amber rocks that you break', moonstone: 'Rarely lies in silver rocks that you break, on the mountain',
 };

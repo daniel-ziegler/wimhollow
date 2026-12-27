@@ -7,3 +7,4 @@
 #side .moves-try[hidden], .trying-moves #goals { display: none; }
 @media (max-width: 740px) { #side .moves-try { top: auto; bottom: 21rem; } }
 @media (max-height: 500px) { #side .moves-try { top: .5rem; right: 11rem; width: 21rem; max-height: calc(100dvh - 6.5rem); overflow-y: auto; } }
+.moves-try [hidden] { display: none; }

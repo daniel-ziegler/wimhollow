@@ -40,7 +40,7 @@ const LOOK = 'look-alone';
 const BOSS = BOSS_KINDS.find(kind => TRY.includes(`show=${kind}`));
 /** SHOW=seamantis-ends: one blow beats it. */
 const ENDS = BOSS !== undefined && TRY.includes(`show=${BOSS}-ends`);
-const MOUNTAIN = TRY.includes('show=mountain'), OFFHANDS = TRY.includes('show=offhands'), BETWEEN = TRY.includes('show=between'), FEEL = TRY.includes('show=feel');
+const MOUNTAIN = TRY.includes('show=mountain'), OFFHANDS = TRY.includes('show=offhands'), BETWEEN = TRY.includes('show=between'), NUMBERS = TRY.includes('show=numbers'), FEEL = NUMBERS || TRY.includes('show=feel');
 /** SHOW=canoe: beside the river with a canoe, a good way above the sea. */
 const CANOE = TRY.includes('show=canoe');
 type Notes = SavedAdventure['notes'];

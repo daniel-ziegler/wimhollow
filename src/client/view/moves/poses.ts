@@ -39,7 +39,7 @@ export const SWINGS: readonly (readonly Key[])[] = [
   ],
 ];
 
-interface Point { at: number; v: number; stops: boolean }
+export interface Point { at: number; v: number; stops: boolean }
 const ways = new WeakMap<readonly Key[], Map<PartOf, Point[]>>();
 /** The poses that say something about a part. The others leave it out, and it goes on its way. */
 function pointsOf(keys: readonly Key[], part: PartOf): Point[] {
@@ -51,7 +51,7 @@ function pointsOf(keys: readonly Key[], part: PartOf): Point[] {
 }
 /** Forget the curves, after a pose was changed. */
 export const reshape = (keys: readonly Key[]) => { ways.delete(keys); };
-function curve(points: readonly Point[], first: number, ms: number): number {
+export function curve(points: readonly Point[], first: number, ms: number): number {
   const all = [{ at: 0, v: first, stops: true }, ...points], n = all.findIndex(p => p.at > ms);
   if (n < 0) return all[all.length - 1]!.v;
   if (!n) return first;

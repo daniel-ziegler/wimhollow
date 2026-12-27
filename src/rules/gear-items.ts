@@ -23,7 +23,7 @@ export const GEAR_ITEMS = {
   // For doing damage, see features/offhands.ts.
   silver_knives: { name: 'Silver Throwing Knives', group: 'weapons', wear: 'offhand' },
   willow_bow: { name: 'Thistle Bow', group: 'weapons', wear: 'weapon' },
-  clover_boots: { name: 'Clover Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 5000 } },
+  clover_boots: { name: 'Clover Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 3000, pace: 1.05 } },
   lightning_pendant: { name: 'Lightning Pendant', group: 'weapons', wear: 'pendant' },
   life_pendant: { name: 'Life Pendant', group: 'weapons', wear: 'pendant' },
   // What goes on the patchwork board.
@@ -113,6 +113,7 @@ export const GEAR_ITEMS = {
   golden_leaf: { name: 'Golden leaf', group: 'materials' },
   big_acorn: { name: 'Purple acorn', group: 'materials' },
   curly_wood: { name: 'Curly purple wood', group: 'materials' },
+  clover: { name: 'Four-leaf clover', group: 'materials' },
   glow_mushroom: { name: 'Glowing mushroom', group: 'materials' },
   silver_acorn: { name: 'Silver acorn', group: 'materials' },
   red_cone: { name: 'Birch catkin', group: 'materials' },
@@ -154,7 +155,7 @@ export const GEAR_RECIPES = {
   storm_staff: { makes: 'storm_staff', needs: { bloom_staff: 1, redwood: 3, dawnsilver: 8, moonstone: 1, blue_amber: 1, red_resin: 1 } },
   acorn_shield: { makes: 'acorn_shield', needs: { branch: 4, stone: 2, amber: 1 } },
   silver_knives: { makes: 'silver_knives', needs: { dawnsilver: 5, soft_fur: 2, star_iron: 1 } },
-  clover_boots: { makes: 'clover_boots', needs: { soft_fur: 3, moon_moss: 2, reed: 3, owl_feather: 1 } },
+  clover_boots: { makes: 'clover_boots', needs: { leather_boots: 1, soft_fur: 3, moon_moss: 2, reed: 3, owl_feather: 1, clover: 1 } },
   lightning_pendant: { makes: 'lightning_pendant', needs: { storm_pearl: 1, ice_shard: 3, horn_chip: 1, blue_amber: 1 } },
   life_pendant: { makes: 'life_pendant', needs: { living_thread: 1, glow_gem: 3, reed: 2 } },
   buckle: { makes: 'buckle', needs: { stone: 4, wobble_stone: 2, beeswax: 1 } },
