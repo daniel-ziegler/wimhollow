@@ -47,9 +47,9 @@ const ENDINGS: Record<Exclude<Ending, 'fresh'>, string> = {
   outside: 'The family code has changed. Enter the new one.',
 };
 
-// The one world, unless the address asks for another: ?world=forest. With ?alone it needs no server or code.
+// The world everyone plays in, unless the address asks for another: ?world=forest. Pages made for trying begin in the smaller one, which most of them were made for. With ?alone it needs no server or code.
 const query = new URLSearchParams(__TRY__ || location.search), asked = query.get('world');
-const world = isWorldName(asked) ? asked : HOME, alone = world !== 'main' && query.has('alone');
+const world = isWorldName(asked) ? asked : __TRY__ ? 'prototype' : HOME, alone = world !== 'main' && query.has('alone');
 /** Where to begin in a world that runs alone: &at=140,116. */
 const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
 

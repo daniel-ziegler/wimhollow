@@ -46,7 +46,7 @@ const versionFile: Plugin = {
 const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false : undefined;
 
 // "npm run try" makes one page that needs no server, for showing a change before it has a pull request.
-// It opens the one world, or the one that WORLD names. SHOW=raid begins with the raid instead of the Wartlock,
+// It opens the smaller world `prototype`, or the one that WORLD names, such as WORLD=wide for the one everyone plays in. SHOW=raid begins with the raid instead of the Wartlock,
 // and SHOW=wartlock leaves it at home in the Hollow. SHOW=pendant does too, and you begin with the Fire Pendant.
 // SHOW=planting begins beside a seed, two plants and a workbench.
 // SHOW=mountain begins in a clearing with the mountain's enemies to choose from.
