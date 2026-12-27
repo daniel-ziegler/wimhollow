@@ -24,7 +24,7 @@ export const chopping: StartScreen = app => {
     told = performance.now(); const axe = axeFor(wood), best = AXES[axe].level === 3;
     app.say(cuts(trees.axe, wood) ? 'The brambles hold this tree. Open the way first.' : `You need ${best ? 'a' : 'an'} ${itemInfo(axe).name}${best ? '' : ' or a better one'} to cut ${WOODS[wood].many}.`);
   };
-  /** Stands for the button over a tree while you are at work on it, because it would hide the light. */
+  /** Stands for the button over a tree while the light swings there, because it would hide the light. */
   const nothing = document.createElement('i');
 
   const hit = panel.hit.bind(panel);
@@ -49,12 +49,12 @@ export const chopping: StartScreen = app => {
       const near = trees.closest;
       if (!near || danger()) return null;
       const { tree, far } = near, at = trees.offerAt(tree);
-      return { word: 'Chop', name: nameOf(tree), far: trees.busy ? 0 : far, at, ...((trees.busy || good >= LEARNED) && { sign: nothing }), use() { trees.sounds.wake(); trees.down(tree); } };
+      return { word: 'Chop', name: nameOf(tree), far: trees.busy ? 0 : far, at, ...((trees.busy || trees.swings) && { sign: nothing }), use() { trees.sounds.wake(); trees.down(tree); } };
     },
     steer: move => trees.steer(move),
     frame(now) {
       panel.frame(now);
-      const near = good < LEARNED && !danger() ? trees.closest : null;
+      const near = good < LEARNED && !danger() && trees.swings;
       panel.explain(near ? 'Press when the light is on the gold.' : null);
     },
   };
