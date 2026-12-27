@@ -16,6 +16,7 @@ What can be asked for, also together. Names are the ids in the code, `*5` is how
 | `foes=imp*5,cub` | These come at once, up the screen from you, and again 2.5 seconds after the last one fell or you did. The ids are in `rules/features/kinds/index.ts`. `foes=wartlock` calls the Wartlock |
 | `put=workbench,storage_chest` | Things that stand around you, from `rules/things.ts` |
 | `learn=canoe` | Recipes. In the meadow you know them all |
+| `quiet` | The same outside the meadow, so that no scroll with a new recipe comes up over what you want to show |
 | `hearts=5` | That many more hearts |
 | `friends=2` | Helpers that fight beside you |
 | `say=PRESS throws it.` | One line on the screen at the start. PRESS becomes "Right click", or the round button on a phone |
@@ -24,7 +25,11 @@ What can be asked for, also together. Names are the ids in the code, `*5` is how
 | `show=mining` | Any of the scenes that `SHOW=` has in `vite.config.ts`, with the `world` it needs |
 | `dev` | The test tools too |
 
-Without `world` you are in the **meadow** (`rules/meadow.ts`), a tiny land with nothing else in it. It loads in about a third of the time of the big land, because the page leaves out what can't come up there. Use another world only when the place itself matters.
+Without `world` you are in the **meadow** (`rules/meadow.ts`), open grass with nothing on it. It loads in about a seventh of the time of the big land, because the page leaves out what can't come up there: trees, rocks, other flowers, creatures that the link doesn't name (`APART` in `client/address.ts`). Use another world only when the place itself matters.
+
+**It has to stay fast.** Don't put anything into the meadow for everyone: let a link ask for it. `npm run load-speed` compares the link with the whole game after a build. GitHub runs it after each merge and fails if the link got slow.
+
+**It is always the newest game,** because it is the same page with the same code and not a copy. So don't make a page of its own with a copy of the game for people to try. Each merge to `prototype` is in the links there about a minute later. For work that isn't merged yet, push your branch: its test copy has the same links, and `?test` needs no code there. What changes on `main` arrives once it is merged into `prototype`, see `live-game.md`.
 
 Whatever the game doesn't know, it says on the screen. Open your link once before you hand it over: `npm run look -- --on desk --url "https://<address>/?test=knives" --commit <commit>`.
 

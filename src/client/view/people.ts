@@ -1,3 +1,4 @@
+import { APART as TESTING_ONE } from '../address';
 import * as THREE from 'three';
 import { ducking } from '../../rules/hollow';
 import { kinOf } from '../../rules/features/combat';
@@ -199,7 +200,7 @@ export class PeopleView {
   /** `studio`: light of its own, for drawing people on a screen instead of in the world. */
   constructor(private readonly labels: HTMLElement, private readonly studio: Record<string, THREE.IUniform> | null = null) {
     this.formed = inkFill(marks(PERSON | SOLID)); this.formed.fragmentShader = formed(this.formed.fragmentShader);
-    if (!studio) for (const hood of HOOD_IDS) ahead(() => { cutFor(hood); });
+    if (!studio && !TESTING_ONE) for (const hood of HOOD_IDS) ahead(() => { cutFor(hood); });
     if (studio) for (const paint of [this.fill, this.formed, this.line, this.glow]) paint.uniforms = { ...paint.uniforms, ...studio };
   }
 
