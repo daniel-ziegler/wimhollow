@@ -113,7 +113,7 @@ export const WEAPONS = {
   bellringer: { reach: 2.1, arc: 2.1, most: 12, hearts: 0, from: 5.2, moves: [
     { time: 1040, contact: 580, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
     { time: 1040, contact: 585, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
-    { time: 1600, contact: 880, damage: 44, stagger: 40, push: 4, pull: 0.6, reach: 1.9, ahead: 1.5, charges: true },
+    { time: 1600, contact: 880, damage: 57, stagger: 40, push: 4, pull: 0.6, reach: 1.9, ahead: 1.5, charges: true },
   ] },
   /** See bow.ts. One arrow, two side by side, and then a slow one that goes through everybody. The numbers are for each arrow. */
   ramhorn_bow: { reach: 7.2, arc: 0, most: 1, hearts: 0, from: 0, moves: [
@@ -136,14 +136,14 @@ export const WEAPONS = {
     { time: 160, contact: 100, damage: 14, stagger: 12, push: 1.8, pull: 0, reach: 3.3, line: 0.8, behind: 0.6, steps: true, charges: true },
     { time: 680, contact: 110, damage: 24, stagger: 24, push: 6, pull: 0, reach: 4, line: 0.95, behind: 0.6, steps: true, charges: true },
   ] },
-  /** It takes both hands. A slice, two turns of the whole body that run into each other, and after a charge one more all around. How it moves is one curve over all four, with these times in it (client/view/moves/storm-dance.ts), so change both together. The lightning in it and its special are in storm-staff.ts. */
+  /** It takes both hands. A slice, two turns of the whole body that run into each other, and after a charge one more all around. How it moves is one curve over all four, with these times in it (client/view/moves/storm-dance.ts), so change both together. Its special is in storm-staff.ts. */
   storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
-    { time: 320, contact: 185, damage: 8, stagger: 7, push: 1.4, pull: 0.25, charges: true },
-    { time: 340, contact: 200, damage: 8, stagger: 7, push: 1.4, pull: 0.35, charges: true },
-    { time: 300, contact: 225, damage: 8, stagger: 9, push: 1.2, pull: 0.18, arc: Math.PI, charges: true },
-    { time: 290, contact: 190, damage: 9, stagger: 10, push: 1.4, pull: 0.18, arc: Math.PI, charges: true },
-    { time: 900, contact: 250, damage: 21, stagger: 24, push: 4.5, pull: 0.5, reach: 2.4, arc: Math.PI, charges: true },
-  ], special: { time: 520, contact: 95, damage: 12, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
+    { time: 320, contact: 185, damage: 9, stagger: 7, push: 1.4, pull: 0.25, charges: true },
+    { time: 340, contact: 200, damage: 9, stagger: 7, push: 1.4, pull: 0.35, charges: true },
+    { time: 300, contact: 225, damage: 11, stagger: 9, push: 1.2, pull: 0.18, arc: Math.PI, charges: true },
+    { time: 290, contact: 190, damage: 13, stagger: 10, push: 1.4, pull: 0.18, arc: Math.PI, charges: true },
+    { time: 900, contact: 250, damage: 26, stagger: 24, push: 4.5, pull: 0.5, reach: 2.4, arc: Math.PI, charges: true },
+  ], special: { time: 520, contact: 95, damage: 30, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
 /** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */
 const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', cloud_staff: 'bloom_staff', storm_staff: 'greatsword' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };

@@ -23,6 +23,7 @@ import { HOW } from './weapons-try';
 import { hitNumbers } from './hit-numbers';
 import { feelKnobs, inWords, movedText, movedWords, readMoved, sliderLine, type Slider } from './feel-knobs';
 import { handOver } from './hand-over';
+import { slowButtons } from './slow';
 import { reactKnobs, reactText, reactWords, readReacts } from './react-knobs';
 import type { App } from './screen';
 import { clearView, section } from '../sides';
@@ -252,7 +253,7 @@ export function feelPage(app: App) {
   section({ id: 'patches', name: 'Patches', side: 'right', element: patched });
 
   // ---- which patch fires on which hit ----
-  const strip = document.createElement('div'); strip.className = 'feel-strip'; document.getElementById('hud')!.append(strip);
+  const speeds = slowButtons(), strip = document.createElement('div'); strip.className = 'feel-strip'; document.getElementById('hud')!.append(strip);
   let pips: HTMLElement[] = [], total: HTMLElement | null = null, move = -1, sum = 0, last = 0, latest: unknown = null;
   /** The chips of the patches, by where they lie, and when each may fire again. */
   const fired = new Map<JointId, { chip: HTMLElement; until: number }>();
@@ -273,7 +274,7 @@ export function feelPage(app: App) {
     const after = document.createElement('div'); after.className = 'after';
     for (const j of ['finish', 'away'] as const) { const chip = chipOf(j); if (chip) after.append(chip); }
     total = document.createElement('div'); total.className = 'total'; total.textContent = 'Damage of a whole combo: –';
-    strip.append(before, combo, after, total);
+    strip.append(before, combo, after, total, speeds);
   };
   const again = (el: HTMLElement, name: string) => { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); };
   const fire = (j: JointId) => { const at = fired.get(j); if (at) { at.until = performance.now() + (feel.joints[j] === 'buckle' ? RESTS.buckle : RESTS.other); again(at.chip, 'fires'); } };
