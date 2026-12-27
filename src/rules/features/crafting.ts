@@ -11,6 +11,7 @@ import type { Player } from '../world';
 import { hasPlaced, justMade } from './bag';
 import { CAIRNS_REACH } from './cairns';
 import type { Feature } from './feature';
+import { hasReached } from './guide-steps';
 import { madeFirst } from './levels';
 import { hides, keepOut } from './gathering';
 
@@ -90,7 +91,8 @@ export const crafting: Feature = {
   },
   step(adventure) {
     // With gear everyone knows the workbench from the start, and gets theirs along with the first thing to make at it.
-    if (adventure.knows(adventure.gear ? 'thorn_sword' : 'workbench')) for (const player of adventure.players.values()) firstBench(adventure, player);
+    // On the longer first trail Wim has kept one for them.
+    if (adventure.intro ? hasReached(adventure, 'bench') : adventure.knows(adventure.gear ? 'thorn_sword' : 'workbench')) for (const player of adventure.players.values()) firstBench(adventure, player);
   },
   useItem: {
     workbench(adventure, player, { x, z }) {

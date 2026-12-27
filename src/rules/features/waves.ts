@@ -13,6 +13,7 @@ import { isItemId, ITEMS, listItems, type ItemId } from '../items';
 import { solidRadius, type Thing } from '../things';
 import { removeImp, spawnFoe } from './combat';
 import type { Feature } from './feature';
+import { isIntro } from './guide-steps';
 import type { Imp, ImpOrders } from './imps';
 import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from './kinds';
 import { chopPlant } from './plants';
@@ -157,9 +158,11 @@ function arrive(adventure: Adventure, attack: Attack) {
 
 /**
  * What has to be defended: a chest that is full enough, or after a restart whatever stands nearest to where the raid was.
+ * Never on the longer first trail, where people have just built their first chest.
  * Only a chest brings raiders, so after a restart they don't come back for walls and floors alone.
  */
 function target(adventure: Adventure): Thing | null {
+  if (isIntro(adventure)) return null;
   const chest = adventure.thingsOf('storage_chest').find(c => stored(c) >= RAID_AT), was = adventure.recall(COMING) as unknown as Spot | null | undefined;
   if (!was) return chest ?? null;
   const far = (t: Thing) => Math.hypot(t.x - was.x, t.z - was.z);

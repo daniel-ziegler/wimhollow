@@ -19,7 +19,7 @@ body.at-garden #level, #hud:has(#unlocked:not([hidden])) #level { opacity: 0; po
 
 /* The words over a shrine, on the same paper as the tooltips. */
 #shrine { position: absolute; left: 0; top: 0; box-sizing: border-box; width: max-content; max-width: min(19rem, calc(100vw - 16px)); display: grid; justify-items: center; gap: .3rem; padding: .6rem 1rem .75rem; border: 3px solid #1d1830; border-radius: 1.1rem; background: #fbf3dc; color: #1d1830; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38); text-align: center; }
-#shrine[hidden] { display: none; }
+#level[hidden], #shrine[hidden] { display: none; }
 #shrine h2 { margin: 0; font: 600 1.2rem/1.2 Fredoka, sans-serif; }
 #shrine p { margin: 0; text-wrap: balance; font: 700 .95rem/1.35 Nunito, ui-rounded, system-ui, sans-serif; }
 #shrine button { margin-top: .25rem; pointer-events: auto; }
