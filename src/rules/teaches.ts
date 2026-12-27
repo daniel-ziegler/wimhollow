@@ -9,14 +9,14 @@ export const KNOWN: readonly RecipeId[] = ['workbench', 'planter', 'pail', 'gard
 export const FIRST: readonly RecipeId[] = ['thorn_sword', 'leather_boots', 'acorn_shield', 'bloom_staff'];
 /** Patches are of no use without a needle. So the first Needle that anyone in the group gets brings these, and puzzles teach patches only after that. */
 export const WITH_NEEDLE: readonly RecipeId[] = ['bramble_thorn', 'cloth_heart'];
-/** Whoever first has one of these teaches the group what is made of it: a pendant from what a boss drops, a pickaxe from the first amber, a pickaxe, a sword and throwing knives from the first silver, and each better axe from the wood that the one before it cuts. */
-export const FROM_PARTS: { readonly [I in ItemId]?: readonly RecipeId[] } = { living_thread: ['life_pendant'], ember: ['fire_pendant', 'canoe'], storm_pearl: ['lightning_pendant'], amber: ['pick_amber'], dawnsilver: ['pick_silver', 'moonsliver', 'silver_knives'], birch_wood: ['axe_amber'], oak_wood: ['axe_silver'] };
+/** Whoever first has one of these teaches the group what is made of it: a pendant from what a boss drops, a pickaxe from the first amber, a pickaxe, a sword and throwing knives from the first silver, and each better axe from the wood that the one before it cuts. A storage chest brings raiders, so it comes with the first sword. The wand built chests before, so whoever has one knows them too. */
+export const FROM_PARTS: { readonly [I in ItemId]?: readonly RecipeId[] } = { thorn_sword: ['storage_chest'], builders_wand: ['storage_chest'], living_thread: ['life_pendant'], ember: ['fire_pendant', 'canoe'], storm_pearl: ['lightning_pendant'], amber: ['pick_amber'], dawnsilver: ['pick_silver', 'moonsliver', 'silver_knives'], birch_wood: ['axe_amber'], oak_wood: ['axe_silver'] };
 /** These come once the way to the mountain is open: they take something that only the mountain has, and the Clover Boots are too good to have before. */
 export const LATE: readonly RecipeId[] = ['clover_boots', 'magpie_nest', 'queen_bee', 'gem_heart', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'edelweiss_spear', 'storm_staff'];
 
 export interface Teaches { /** Always this one, whenever it is solved. */ recipe?: RecipeId; /** For each person, once: what opens a boss. */ gives?: ItemId }
 /** What the longer first trail keeps for one of its steps or for the Seamantis, so no puzzle teaches it. */
-export const INTRO_KEEPS: readonly RecipeId[] = ['axe_stone', 'planter', 'pick_stone', 'builders_wand', 'leather_boots', 'pail', 'garden_plot', 'acorn_shield', 'bloom_staff'];
+export const INTRO_KEEPS: readonly RecipeId[] = ['axe_stone', 'planter', 'pick_stone', 'builders_wand', 'storage_chest', 'leather_boots', 'pail', 'garden_plot', 'acorn_shield', 'bloom_staff'];
 /** What the Seamantis teaches there, for the two other roles. She also drops the part of them that nobody has by then, enough for both. */
 export const FROM_MANTIS = { recipes: ['acorn_shield', 'bloom_staff'], gives: { amber: 2, bramble_thorn: 1 } } as const;
 /** The puzzles that bring something of their own. */

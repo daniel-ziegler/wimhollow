@@ -142,7 +142,7 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
     garden3: () => ({ text: 'Solve the last puzzle on the path', places: () => garden('glen') }),
     wand: () => craft('wand', 'builders_wand', 'a'),
     build: () => ({ text: 'Build walls with your wand', count: `${Math.min(BUILDS, builtOf(things))}/${BUILDS}`, places: () => near('planter', 1.2) }),
-    chest: () => ({ text: 'Make a storage chest', places: () => [] }),
+    chest: () => (bag.storage_chest ? { text: 'Put your storage chest down', places: () => near('workbench', 1.8) } : craft('chest', 'storage_chest', 'a')),
     mantis: () => { const at = map.mantis; return { text: 'Wake the Seamantis with your Golden Thimble, and beat her', places: () => (at && fightOf(game).boss?.resting !== false ? [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []) }; },
     sew: () => ({ text: 'Open Patchwork in your bag, and put the Bramble Thorn in a pocket', places: () => [] }),
   };

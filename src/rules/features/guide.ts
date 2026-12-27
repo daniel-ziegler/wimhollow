@@ -117,7 +117,7 @@ export const CALLS: { readonly [S in GuideStep]?: string } = {
   seed: 'I’ve kept this gem seed for a very long time. Put it in your planter.',
   wand: 'It’s growing already! And I remember now: they had a wand that builds! Its gem fruit is nearly ripe. Get the branches and stones, and take these thistles from me.',
   build: 'Now try it! Build two pieces of a wall beside your planter. Walls keep hungry imps out.',
-  chest: 'That will hold! Now make a storage chest, for everything you don’t want to carry.',
+  chest: 'That will hold! And our camp could use a storage chest. Make one at the workbench.',
   garden3: 'It looks like a home already! There’s one more puzzle, just along the path. The key to the next light must be there.',
   sword: 'A Golden Thimble! It wakes the Seamantis. She has the next light, and she won’t just give it back. You’ll want a sword.',
   imps: 'Look at you! Now down the stone path. The imps there wear thistles, and those make good boots. Hit them right after they jump.',
