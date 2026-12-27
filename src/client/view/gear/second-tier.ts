@@ -69,22 +69,22 @@ export function ramhornBow(string = true): Shape {
   ]) };
 }
 
-/** Silver Staff: a hoop of silver, open at the top like a young moon, around a drop of life that glows green. Silver leaves open below it, and a green shoot climbs up the shaft. */
+/** Silver Wand, for one hand: a hoop of silver, open at the top like a young moon, around a drop of life that glows green. Silver leaves open below it, and a green shoot climbs up the short shaft. It ends right below the hand, so that nothing of it goes through whoever swings it. */
 export function cloudStaff(): Shape {
-  const y = 1.12, open = 0.62, hoop = Array.from({ length: 13 }, (_, i) => { const a = open + (TAU - 2 * open) * i / 12; return [Math.sin(a) * 0.27, y + Math.cos(a) * 0.3, 0] as const; });
+  const y = 0.88, open = 0.62, hoop = Array.from({ length: 13 }, (_, i) => { const a = open + (TAU - 2 * open) * i / 12; return [Math.sin(a) * 0.235, y + Math.cos(a) * 0.262, 0] as const; });
   const leaf = (at: Three, turn: Three, size: number, color: number) => piece(ball(), color, at, turn, [size * 0.42, size, size * 0.16]);
-  const climbs = Array.from({ length: 19 }, (_, i) => { const t = i / 18, a = t * TAU * 2.2; return [Math.sin(a) * 0.056, 0.26 + t * 0.52, Math.cos(a) * 0.056] as const; });
+  const climbs = Array.from({ length: 15 }, (_, i) => { const t = i / 14, a = t * TAU * 1.4; return [Math.sin(a) * 0.053, 0.3 + t * 0.27, Math.cos(a) * 0.053] as const; });
   return { solid: join([
-    rod([[0, -0.36, 0], [0, 0.2, 0], [0, 0.55, 0], [0, 0.8, 0]], t => 0.042 - 0.004 * t, shade, 16), ...wound(0.08, 5, 0.046, CREAM),
-    piece(new THREE.ConeGeometry(0.05, 0.16, 8), light, [0, -0.42, 0], [Math.PI, 0, 0]), piece(ball(), body, [0, -0.33, 0], O, [0.058, 0.04, 0.058]),
-    rod(climbs, t => 0.017 * (1 - t * 0.4), LIFE.body, 36, 6), ...[4, 9, 14].map((k, i) => leaf([climbs[k]![0] * 2.1, climbs[k]![1] + 0.03, climbs[k]![2] * 2.1], [0, 0, i % 2 ? 0.8 : -0.8], 0.075, i % 2 ? LIFE.light : LIFE.body)),
-    piece(ball(), body, [0, 0.82, 0], O, [0.066, 0.05, 0.066]),
+    rod([[0, -0.02, 0], [0, 0.3, 0], [0, 0.62, 0]], t => 0.042 - 0.004 * t, shade, 12), ...wound(0.08, 5, 0.046, CREAM),
+    piece(new THREE.ConeGeometry(0.046, 0.1, 8), light, [0, -0.075, 0], [Math.PI, 0, 0]), piece(ball(), body, [0, -0.02, 0], O, [0.056, 0.038, 0.056]),
+    rod(climbs, t => 0.016 * (1 - t * 0.4), LIFE.body, 28, 6), ...[4, 9].map((k, i) => leaf([climbs[k]![0] * 2.1, climbs[k]![1] + 0.03, climbs[k]![2] * 2.1], [0, 0, i % 2 ? 0.8 : -0.8], 0.068, i % 2 ? LIFE.light : LIFE.body)),
+    piece(ball(), body, [0, 0.625, 0], O, [0.062, 0.047, 0.062]),
     // The hoop is thick below and ends in two points.
-    rod(hoop, t => 0.012 + 0.034 * Math.sin(Math.PI * t), light, 40, 8),
-    ...[1, -1].flatMap(s => [leaf([s * 0.17, 0.83, 0], [0, 0, -s * 1.05], 0.17, body), leaf([s * 0.12, 0.76, 0], [0, 0, -s * 1.75], 0.11, shade), bare(piece(new THREE.BoxGeometry(0.012, 0.24, 0.012), edge, [s * 0.17, 0.83, 0.026], [0, 0, -s * 1.05]))]),
+    rod(hoop, t => 0.012 + 0.03 * Math.sin(Math.PI * t), light, 40, 8),
+    ...[1, -1].flatMap(s => [leaf([s * 0.148, 0.63, 0], [0, 0, -s * 1.05], 0.148, body), leaf([s * 0.105, 0.57, 0], [0, 0, -s * 1.75], 0.095, shade), bare(piece(new THREE.BoxGeometry(0.011, 0.21, 0.011), edge, [s * 0.148, 0.63, 0.023], [0, 0, -s * 1.05]))]),
     // The drop hangs free in the hoop.
-    piece(ball(), LIFE.body, [0, y - 0.03, 0], O, [0.13, 0.13, 0.11]), piece(new THREE.ConeGeometry(0.108, 0.19, 12), LIFE.body, [0, y + 0.12, 0], O, [1, 1, 0.85]),
-    bare(piece(ball(), LIFE.light, [0, y - 0.04, 0.045], O, [0.085, 0.09, 0.075])), bare(piece(ball(), LIFE.heart, [-0.03, y - 0.005, 0.09], O, [0.03, 0.042, 0.035])),
+    piece(ball(), LIFE.body, [0, y - 0.026, 0], O, [0.115, 0.115, 0.097]), piece(new THREE.ConeGeometry(0.095, 0.167, 12), LIFE.body, [0, y + 0.105, 0], O, [1, 1, 0.85]),
+    bare(piece(ball(), LIFE.light, [0, y - 0.035, 0.04], O, [0.075, 0.08, 0.066])), bare(piece(ball(), LIFE.heart, [-0.026, y - 0.004, 0.08], O, [0.027, 0.037, 0.031])),
   ]) };
 }
 
