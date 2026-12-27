@@ -10,7 +10,9 @@ export type Words = string | readonly [name: string, min: number, max: number];
 export interface Knob { item: ItemId; part: string; key: string; name: string; min: number; max: number; step: number; /** The game's own value. */ was: number; get(): number; set(value: number): void }
 
 const all: Knob[] = [];
-export const knobsOf = (item: ItemId): readonly Knob[] => all.filter(k => k.item === item);
+/** These look the same as another one, and show its sliders. */
+const SAME: { readonly [I in ItemId]?: ItemId } = { clover_boots: 'leather_boots', queen_bee: 'firefly', balm_leaf: 'firefly', buckle: 'firefly' };
+export const knobsOf = (item: ItemId): readonly Knob[] => all.filter(k => k.item === (SAME[item] ?? item));
 
 const nice = (much: number) => { const ten = 10 ** Math.floor(Math.log10(much)), n = much / ten; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * ten; };
 /** The usual ends of a slider, and steps that are fine enough to see no jump. */

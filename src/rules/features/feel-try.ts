@@ -31,7 +31,7 @@ type Patch = (typeof PATCHES)[number];
 export const SUNS = ['sun_button', 'sunflower'] as const satisfies readonly ItemId[];
 export type Sun = (typeof SUNS)[number];
 /** Those who stand still are imps, because the others think for themselves too much for that. */
-export const FOES = { still: ['imp', 'imp', 'imp', 'imp'], imps: ['imp', 'imp', 'imp', 'imp', 'imp'], mixed: ['cub', 'imp', 'hive', 'imp'], many: Array<'imp'>(30).fill('imp'), wartlock: [] } as const satisfies Record<string, readonly ImpKind[]>;
+export const FOES = { still: ['imp', 'imp', 'imp', 'imp'], imps: ['imp', 'imp', 'imp', 'imp', 'imp'], mixed: ['cub', 'imp', 'hive', 'imp'], many: Array<'imp'>(30).fill('imp'), apart: ['imp', 'cub', 'hive', 'totter'], wartlock: [] } as const satisfies Record<string, readonly ImpKind[]>;
 export type FeelFoes = keyof typeof FOES;
 
 export interface Feel {

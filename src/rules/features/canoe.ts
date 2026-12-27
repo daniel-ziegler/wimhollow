@@ -34,6 +34,7 @@ export type RideNews = [who: number, canoe: number, from: number, off: number, x
 interface Under extends Ride { readonly canoe: Thing; readonly began: number }
 const rides = new WeakMap<Adventure, Map<Player, Under>>();
 const ridesIn = (adventure: Adventure) => { let all = rides.get(adventure); if (!all) rides.set(adventure, all = new Map()); return all; };
+export const isRiding = (adventure: Adventure, player: Player) => ridesIn(adventure).has(player);
 const tell = (adventure: Adventure, to?: Player) => adventure.news('canoe', { rides: [...ridesIn(adventure)].map(([{ id }, { canoe, from, off, x, z, began }]): RideNews => [id, canoe.id, from, off, x, z, adventure.now - began]) }, to);
 
 /** The canoe lies where the ride is now, on the water or on the sand. */

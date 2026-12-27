@@ -101,16 +101,16 @@ function finish(adventure: Adventure, step: GuideStep) {
   if (step === 'puzzle') goesAt.set(adventure, adventure.now + FLAG.wait);
   if (step === 'sword') for (const p of adventure.players.values()) adventure.say(p, 'You have your first sword! The whole forest lies ahead of you.');
 }
-/** On the longer trail: what Wim says as a step begins, in one or two short beats, because the goals at the top right already say what to do. The browser shows it over the Wim that goes along with each person (client/companion.ts). */
+/** On the longer trail: what Wim says during a step once people talk to it, in one or two short beats, because the goals at the top right already say what to do. The browser shows it over the Wim that goes along with each person (client/companion.ts). */
 export const CALLS: { readonly [S in GuideStep]?: string } = {
-  gather: 'Branches and stones, look! Pick up a few. I would, but I have no hands.',
+  gather: 'I’m stuck in a lantern. Only this spark got out. Pick up some branches and stones. I would, but I have no hands.',
   puzzle: 'Fine, I’ll show you around. There’s a puzzle down this path.',
   lantern: 'Huh, you solved it! My lantern is getting warm. This way, to the old ruins!',
   bench: 'You woke me! Not that I was waiting. Put this old workbench down, right here.',
   axe: 'A camp! Not bad, I guess. Now make that axe.',
   wood: 'Try it on a tree! Strike when the light is on the gold part.',
   tablet: 'Nice swing, I suppose. Now go and read the old tablet.',
-  pick: 'A feast? Huh. I don’t remember that. Anyway! Make a pickaxe like theirs.',
+  pick: 'A feast? Huh. I don’t remember that. Nice stonework, though. Let’s make a pickaxe like theirs.',
   rock: 'I know a big grey rock. Old rocks hide good things!',
   garden2: 'Up this path! The next puzzle is harder. Don’t say I didn’t warn you.',
   planter: 'So that’s how they grew things! Make us a planter.',

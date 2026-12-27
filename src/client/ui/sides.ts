@@ -1,0 +1,150 @@
+// The two sides of the combat page (/?test=feel). Each is a stack of sections: drag one by its heading to another place or to the other side, or press the heading to fold it.
+// A whole side folds away into a small tab. This browser remembers all of it. A phone has room for one side at a time, and begins with none.
+import { TRY } from '../address';
+import { side as corner } from './features/screen';
+import { kept } from './pane';
+import './sides.css';
+
+export type SideName = 'left' | 'right';
+export interface Section {
+  id: string; name: string;
+  /** Where it stands until somebody moves it. */
+  side: SideName;
+  /** What is in it, without a heading or a box of its own. */
+  element: HTMLElement;
+}
+interface Made extends Section { box: HTMLElement; head: HTMLElement; hidden: boolean }
+interface Layout { left: string[]; right: string[]; /** Sections that are folded. */ closed: string[] }
+
+/** Whether this page has them at all. */
+export const sidesOn = () => TRY.includes('show=feel');
+/** Where everything stands at first. What isn't named here comes last on its side. */
+const HOME: Layout = { left: ['comments', 'sliders'], right: ['new', 'fight', 'gear', 'patches'], closed: [] };
+const LAYOUT = 'feel-layout', OPEN: Record<SideName, string> = { left: 'feel-sliders', right: 'feel-gear' }, BOTH: readonly SideName[] = ['left', 'right'];
+/** So far a heading has to be moved before it counts as dragging, in pixels. */
+const MOVES = 6;
+
+const small = matchMedia('(max-width: 740px), (max-height: 500px)');
+const fresh = (): Layout => ({ left: [...HOME.left], right: [...HOME.right], closed: [...HOME.closed] });
+function readLayout(): Layout {
+  const had = kept.read<Partial<Layout>>(LAYOUT), names = (list: unknown) => (Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : []);
+  if (!had) return fresh();
+  const left = [...new Set(names(had.left))], all = { left, right: [...new Set(names(had.right))].filter(id => !left.includes(id)), closed: names(had.closed) };
+  // A section that came later than what was saved.
+  for (const at of BOTH) HOME[at].forEach((id, i) => { if (!all.left.includes(id) && !all.right.includes(id)) all[at].splice(i, 0, id); });
+  return all;
+}
+
+const sections = new Map<string, Made>();
+let layout = fresh(), page: { [S in SideName]: { panel: HTMLElement; stack: HTMLElement; tab: HTMLButtonElement; reset: HTMLButtonElement } } | null = null, arranging = false;
+const press = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
+
+function build() {
+  if (page) return page;
+  layout = readLayout();
+  const make = (at: SideName) => {
+    const panel = document.createElement('div'), head = document.createElement('header'), stack = document.createElement('div'), tab = press('', () => openSide(at, !!panel.hidden)), reset = press('Reset layout', () => { layout = fresh(); kept.write(LAYOUT, null); show(); });
+    const fold = press('−', () => openSide(at, false));
+    panel.className = `feel-side ${at}`; stack.className = 'stack'; head.className = 'side-head'; reset.className = 'reset'; tab.className = `feel-tab ${at}`;
+    fold.title = `Fold the ${at} side away`; fold.setAttribute('aria-label', fold.title);
+    head.append(reset, fold); panel.append(head, stack);
+    panel.hidden = small.matches || kept.read(OPEN[at]) === false;
+    return { panel, stack, tab, reset };
+  };
+  page = { left: make('left'), right: make('right') };
+  corner().append(page.right.tab, page.left.tab, page.left.panel, page.right.panel);
+  return page;
+}
+
+/** Puts everything where the layout says. */
+function show() {
+  const p = build(), moved = JSON.stringify(layout) !== JSON.stringify(readHome());
+  for (const at of BOTH) {
+    const { panel, stack, tab, reset } = p[at], here = layout[at].map(id => sections.get(id)).filter(s => s !== undefined), seen = here.filter(s => !s.hidden);
+    // Only what is out of place moves, so that nobody loses what they are typing or how far they scrolled.
+    here.forEach((s, i) => { if (stack.children[i] !== s.box) stack.insertBefore(s.box, stack.children[i] ?? null); });
+    for (const s of here) { const closed = layout.closed.includes(s.id); s.box.hidden = s.hidden; s.box.classList.toggle('closed', closed); s.head.setAttribute('aria-expanded', String(!closed)); }
+    tab.textContent = seen.slice(0, 2).map(s => s.name).join(', ') + (seen.length > 2 ? ' …' : '');
+    panel.classList.toggle('empty', !seen.length);
+    tab.hidden = !seen.length || (!panel.hidden && !small.matches); tab.setAttribute('aria-expanded', String(!panel.hidden));
+    reset.hidden = !moved;
+  }
+}
+/** The first layout, with those that aren't named in it. */
+function readHome(): Layout { const home = fresh(); for (const s of sections.values()) if (!home.left.includes(s.id) && !home.right.includes(s.id)) home[s.side].push(s.id); return home; }
+const keep = () => { kept.write(LAYOUT, layout); show(); };
+
+function openSide(at: SideName, open: boolean) {
+  const p = build();
+  p[at].panel.hidden = !open;
+  if (small.matches) { if (open) p[at === 'left' ? 'right' : 'left'].panel.hidden = true; } else kept.write(OPEN[at], open);
+  show();
+}
+/** On a phone the fight begins with nothing in front of it. */
+export function clearView() { if (small.matches && page) { for (const at of BOTH) page[at].panel.hidden = true; show(); } }
+
+function dragging(made: Made) {
+  const { head, box, id } = made;
+  let dragged = false;
+  head.addEventListener('click', () => {
+    head.blur();
+    if (dragged) { dragged = false; return; }
+    layout.closed = layout.closed.includes(id) ? layout.closed.filter(c => c !== id) : [...layout.closed, id]; keep();
+  });
+  head.addEventListener('pointerdown', down => {
+    dragged = false;
+    // A finger on the heading scrolls. The dots at its left are for dragging.
+    if (down.button || arranging || (down.pointerType !== 'mouse' && !(down.target as Element).closest('.grip'))) return;
+    const p = build(), was = { left: p.left.panel.hidden, right: p.right.panel.hidden };
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== down.pointerId) return;
+      if (!arranging) {
+        if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < MOVES) return;
+        // Everything folds to its heading meanwhile, and both sides show.
+        arranging = dragged = true; document.body.classList.add('arranging'); box.classList.add('moving');
+        for (const at of BOTH) { p[at].panel.hidden = false; p[at].tab.hidden = true; }
+      }
+      const away = (at: SideName) => { const r = p[at].panel.getBoundingClientRect(); return Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)); };
+      const at = away('left') < away('right') ? 'left' : 'right', { stack } = p[at];
+      const next = [...stack.children].find(other => { if (other === box || (other as HTMLElement).hidden) return false; const r = other.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; }) ?? null;
+      if (box.parentElement !== stack || box.nextElementSibling !== next) stack.insertBefore(box, next);
+    };
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== down.pointerId) return;
+      removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+      if (!arranging) return;
+      arranging = false; document.body.classList.remove('arranging'); box.classList.remove('moving');
+      const to: SideName = box.parentElement === p.left.stack ? 'left' : 'right', next = [...sections.values()].find(s => s.box === box.nextElementSibling);
+      for (const at of BOTH) { layout[at] = layout[at].filter(other => other !== id); p[at].panel.hidden = was[at]; }
+      const i = next ? layout[to].indexOf(next.id) : -1;
+      layout[to].splice(i < 0 ? layout[to].length : i, 0, id);
+      kept.write(LAYOUT, layout); openSide(to, true);
+      // The click that comes with letting go is over by then.
+      setTimeout(() => { dragged = false; }, 0);
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  });
+}
+
+/** Adds a section, or puts something else into the one with this id. */
+export function section(o: Section) {
+  build();
+  const old = sections.get(o.id);
+  if (old) { old.element.replaceWith(o.element); old.element = o.element; return; }
+  const box = document.createElement('section'), head = document.createElement('button');
+  head.type = 'button'; head.className = 'heading'; head.innerHTML = '<span class="grip" aria-hidden="true">⠿</span><strong></strong><i aria-hidden="true"></i>'; head.querySelector('strong')!.textContent = o.name;
+  head.title = 'Drag to move it. Press to fold it.';
+  box.className = 'part'; box.dataset.section = o.id; o.element.classList.add('inside'); box.append(head, o.element);
+  const made: Made = { ...o, box, head, hidden: false };
+  sections.set(o.id, made); dragging(made);
+  if (!layout.left.includes(o.id) && !layout.right.includes(o.id)) layout[o.side].push(o.id);
+  show();
+}
+/** Takes a section out of sight while there is nothing in it. */
+export function hideSection(id: string, hidden: boolean) { const s = sections.get(id); if (s && s.hidden !== hidden) { s.hidden = hidden; show(); } }
+/** Unfolds it and its side, for something that wants to be seen. */
+export function openSection(id: string) {
+  if (!sections.has(id)) return;
+  layout.closed = layout.closed.filter(c => c !== id); keep();
+  openSide(layout.left.includes(id) ? 'left' : 'right', true);
+}

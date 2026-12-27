@@ -21,14 +21,18 @@ const SHADOW_STEP = 0.05;
 /** The same for the shapes themselves. */
 const STEP = 0.045;
 
-type Add = (shape: THREE.BufferGeometry, place: THREE.Matrix4) => void;
+type Add = (shape: THREE.BufferGeometry, place: THREE.Matrix4, bend?: Bend) => void;
+/** Makes another paint move a shape as its own paint does. */
+export type Bend = (paint: THREE.ShaderMaterial) => THREE.ShaderMaterial;
+/** For the ink line of a figure whose paint moves it, such as Ondalo. */
+export const bends = new WeakMap<THREE.Object3D, Bend>();
 /** For a mesh that draws the ink lines of many parts at once: hands over each part that shows and is no longer in the scene by itself. */
 export const partsOf = new WeakMap<THREE.Object3D, (add: Add) => void>();
 /** Every part of a figure that has an ink line and shows, for whoever draws a line around all of it. */
 export function linesOf(figure: THREE.Object3D, add: Add) {
   figure.traverseVisible(o => {
     if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh || o.material.side !== THREE.BackSide) return;
-    if (partsOf.has(o)) partsOf.get(o)!(add); else if (!o.geometry.hasAttribute('aPart')) add(o.geometry, o.matrixWorld);
+    if (partsOf.has(o)) partsOf.get(o)!(add); else if (!o.geometry.hasAttribute('aPart')) add(o.geometry, o.matrixWorld, bends.get(o));
   });
 }
 

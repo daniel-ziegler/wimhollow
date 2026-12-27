@@ -13,7 +13,7 @@ import { glowOf } from './glow';
 import type { Imp } from './imps';
 import { kindOf } from './kinds';
 
-/** Distances in tiles, times in milliseconds. fast: in tiles a second. each: how much more the main hand of whoever threw them does to an enemy, for each knife in it. lies: how long one that missed stays on the ground. near: how close you have to walk to pick it up. */
+/** Distances in tiles, times in milliseconds. fast: in tiles a second. each: how much more the main hand of whoever threw them does to an enemy, for each knife in it. lies: how long one stays in an enemy or on the ground. near: how close you have to walk to pick it up. */
 export const KNIVES = { most: 4, damage: 8, reach: 7, wide: 0.35, fast: 18, wait: 300, each: 0.05, lies: 8000, near: 0.9, /** How far away an enemy lets go of them. */ lost: 25 } as const;
 
 type Enemy = Imp | Foe;
@@ -27,7 +27,7 @@ export type OffhandNews =
   /** Only for whoever has them. */
   | { t: 'knives'; left: number };
 
-/** A knife that isn't in the hand. who: the enemy that it is in. until: when one on the ground comes back by itself. x, z: where it is, or its enemy last was. */
+/** A knife that isn't in the hand. who: the enemy that it is in. until: when it comes back by itself. x, z: where it is, or its enemy last was. */
 interface Out { id: number; by: Player; who: Enemy | null; x: number; z: number; dir: number; until: number }
 interface State {
   /** How many knives everyone has in their hand. spare: one more throw, for a knife that doesn't stay. */
@@ -55,7 +55,7 @@ function deal(adventure: Adventure, player: Player, who: Enemy, damage: number, 
 /** 0 for a boss, and -1 for what else can be hit, such as a boss's lamb. */
 const idOf = (who: Enemy) => ('kind' in who ? who.id : who.mind ? 0 : -1);
 
-// ---- Silver Throwing Knives: they stay in an enemy until it falls, and your main hand hits it harder for each ----
+// ---- Silver Throwing Knives: they stay in an enemy for a while, and your main hand hits it harder for each ----
 
 const knivesOf = (adventure: Adventure, player: Player) => { const { knives } = stateOf(adventure); return knives.get(player) ?? knives.set(player, { left: KNIVES.most, spare: false }).get(player)!; };
 const count = (adventure: Adventure, player: Player) => { const { left, spare } = knivesOf(adventure, player); tell(adventure, { t: 'knives', left: left + (spare ? 1 : 0) }, player); };
@@ -85,7 +85,7 @@ function comeBack(adventure: Adventure) {
     const { by, who } = knife;
     if (who && alive(adventure, who)) { knife.x = who.x; knife.z = who.z; }
     // An enemy that is far away is out of the fight, and nobody should have to look for it.
-    const stays = who ? alive(adventure, who) && far(knife, by) < KNIVES.lost : now < knife.until && (isDown(adventure, by) || far(knife, by) > KNIVES.near);
+    const stays = now < knife.until && (who ? alive(adventure, who) && far(knife, by) < KNIVES.lost : isDown(adventure, by) || far(knife, by) > KNIVES.near);
     if (!stays) { const mine = back.get(by) ?? back.set(by, new Map()).get(by)!, from = who ?? knife.id; mine.set(from, [...(mine.get(from) ?? []), knife]); }
     return stays;
   });

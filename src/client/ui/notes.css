@@ -7,6 +7,7 @@
 #note button { min-height: 2.75rem; font-size: .9rem; }
 #note button.quiet { background: rgb(255 248 228 / .14); color: inherit; }
 #note button[aria-pressed="true"] { background: #f0634a; color: #fff; }
+#note .lock { display: contents; }
 #note input { font-size: .9rem; }
 #side #write-note { min-height: 2.2rem; padding: .15rem .8rem; border-radius: 1.2rem; font-size: .82rem; }
 @media (max-width: 480px), (max-height: 480px) { #note { bottom: auto; top: max(.6rem, env(safe-area-inset-top)); } #note img { width: 5rem; } #note .answers p { flex-basis: 100%; } }
@@ -43,6 +44,6 @@
 /* The sliders of ?test=feel take the place below the buttons at the left, so there the button goes beside the others and the list beside the sliders. */
 @media (min-width: 741px) and (min-height: 501px) {
   body.trying-feel #side #write-note { position: fixed; top: max(3.2rem, calc(env(safe-area-inset-top) + 2.8rem)); left: 13.2rem; z-index: 4; }
-  body.trying-feel:has(.feel-left:not([hidden])) #comments { position: fixed; top: 6.4rem; left: 18.6rem; z-index: 4; }
+  body.trying-feel:has(.feel-side.left:not([hidden])) #comments { position: fixed; top: 6.4rem; left: 19.6rem; z-index: 4; }
   body.trying-feel.in-bag #comments { visibility: hidden; }
 }
