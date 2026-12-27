@@ -11,8 +11,8 @@ export const FIRST: readonly RecipeId[] = ['thorn_sword', 'leather_boots', 'acor
 export const WITH_NEEDLE: readonly RecipeId[] = ['bramble_thorn', 'cloth_heart'];
 /** Whoever first has one of these teaches the group what is made of it: a pendant from what a boss drops, a pickaxe from the first amber, a pickaxe, a sword and throwing knives from the first silver, and each better axe from the wood that the one before it cuts. */
 export const FROM_PARTS: { readonly [I in ItemId]?: readonly RecipeId[] } = { living_thread: ['life_pendant'], ember: ['fire_pendant', 'canoe'], storm_pearl: ['lightning_pendant'], amber: ['pick_amber'], dawnsilver: ['pick_silver', 'moonsliver', 'silver_knives'], birch_wood: ['axe_amber'], oak_wood: ['axe_silver'] };
-/** These take something that only the mountain has, so they come once the way there is open. */
-export const LATE: readonly RecipeId[] = ['magpie_nest', 'queen_bee', 'gem_heart', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'edelweiss_spear', 'storm_staff'];
+/** These come once the way to the mountain is open: they take something that only the mountain has, and the Clover Boots are too good to have before. */
+export const LATE: readonly RecipeId[] = ['clover_boots', 'magpie_nest', 'queen_bee', 'gem_heart', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'edelweiss_spear', 'storm_staff'];
 
 export interface Teaches { /** Always this one, whenever it is solved. */ recipe?: RecipeId; /** For each person, once: what opens a boss. */ gives?: ItemId }
 /** What the longer first trail keeps for one of its steps or for the Seamantis, so no puzzle teaches it. */
