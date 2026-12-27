@@ -130,7 +130,7 @@ const wakes = query.has('wake') || query.get('show') === 'waking';
 let picksFirst = false;
 const pickLook = (kept?: Partial<KeptLook>) => (colors ??= new Colors(game, view, {
   opened: () => { connection?.send({ t: 'ask', feature: 'look', ask: { open: true } }); },
-  done: picks => { connection?.send({ t: 'ask', feature: 'look', ask: { picks } }); },
+  done: picks => { hud.begins(false); connection?.send({ t: 'ask', feature: 'look', ask: { picks } }); },
   steady: time !== null,
 }, kept));
 /** Only listens, and only while someone has turned a playtest's recording on. */
@@ -221,6 +221,7 @@ function begin() {
   if (colors?.isOpen) return; // it began before the connection was lost
   const calls = lanternOf(game.land.things.values()) && !(__TRY__ && !wakes);
   waking?.stop(); // Wim may still be talking from the time before
+  hud.begins(true);
   waking = calls ? new Waking(game, view, () => colors?.wait()) : null;
   pickLook().open(true, waking);
 }

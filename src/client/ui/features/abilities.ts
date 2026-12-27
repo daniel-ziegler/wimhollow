@@ -127,7 +127,8 @@ export const abilities: StartScreen = app => {
       signs.show('weapon', swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
       // One dot for two arrows, or they wouldn't fit.
       const lying = offhand === 'spool_quiver' ? bowOf(game).arrows.filter(a => a.by === game.you && a.down && !a.called).length : 0;
-      signs.show('offhand', { ...waitOf(heldIn(game.worn, 'offhand'), now), on: up, ...(offhand === 'spool_quiver' && { charges: [Math.ceil(lying / 2), QUIVER.most / 2] as const }), ...(charged !== undefined && { on: true, charges: [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }), taunts: shield && now >= fight.tauntAt });
+      const { shieldAgain } = fight;
+      signs.show('offhand', { ...(shield && shieldAgain ? { left: Math.max(0, shieldAgain.until - now), every: shieldAgain.every } : waitOf(heldIn(game.worn, 'offhand'), now)), on: up, ...(offhand === 'spool_quiver' && { charges: [Math.ceil(lying / 2), QUIVER.most / 2] as const }), ...(charged !== undefined && { on: true, charges: [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }), taunts: shield && now >= fight.tauntAt });
       signs.show('boots', boots ? { left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.floor(Math.min(boots.charges, dash.charge) + 1e-6), boots.charges] } : { left: 0, every: 0 });
       signs.show('pendant', pendant === 'fire_pendant' ? { left: (1 - fire.charge(now)) * FIREBALL.every, every: FIREBALL.every } : waitOf(pendant, now));
     },

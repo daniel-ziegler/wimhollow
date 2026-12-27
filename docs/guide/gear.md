@@ -79,8 +79,23 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 - Nobody changes their board or their gear until 6 seconds after their last blow (`inFight` in `features/patchwork.ts`).
 - `buildOf` gives the same object until something changes, so it is fine to ask at every step.
 
+- **Patches lie between pieces.** Most charms join the piece behind them with the piece in front (`sewn` in `PIECES`), and most have a cost, so that where something lies is a choice:
+
+| Kind | Which | What it does |
+| --- | --- | --- |
+| `pull` | Quick Feather, Twin Cherry | The front gains, the piece behind pays (`PRICE`): a main hand 25% of its damage, anything else waits 1.5 times as long. One piece pays for one patch at most |
+| `moment` | Queen Bee, Firefly, Balm Leaf | When the piece behind is used, the one in front gets something once. `features/between.ts` runs it, with its numbers in `MOMENT` |
+| `push` | Bramble Thorn | The front gains, and what lies on its left is hurt: gear pays, a patch stops |
+| `area` | Beehive, Hot Coal | Something for everything within `REACH` steps. The Coal stops patches that touch it |
+| `spread` | Hearts | Health, a quarter less for each other heart within reach |
+
+- **Nothing may run away.** A moment never sets off another moment, each patch rests for `MOMENT.every`, bonuses of one kind add up, and `SOFT` halves what goes over +100% and stops at twice as fast. `tests/between.test.ts` tries boards that point in circles. Keep it so for every new patch.
+- People may lay as many of one patch as they have, except for the Buckle (`mostOf`).
+- Twine, the Forked Twig and the Raindrop pass on or copy these patches too, the Raindrop with their cost.
+- Every cost shows on the board without a tooltip: a red arrow at whatever pays, and a red X on a patch that is stopped.
+- When a patch changes its shape or its rules, boards that people have stay as they are where that still fits. The rest goes back in the bag by itself (`settle`), so nothing is ever lost.
+- `WORLD=wide SHOW=between npm run try` begins with boards and fights to try (`features/between-try.ts`).
 - A charm that would do nothing for a piece isn't attached to it: its arrow stays gray and takes none of the piece's arrows. `helps` in `rules/patchwork.ts` decides that, for example for the Leather Boots, which have no damage without a pendant.
-- A Balm Leaf heals each time its piece is used: a dash, a pendant, a light, a blow that the shield stops whole. On a main hand it heals on a hit, every 4 s at most.
 
 **What it is:** magic cloth that copies what you wear. The real thing is in its slot, its sewn copy appears on the cloth by itself (`settle`, and `greet` shows it), and patches around the copy give the real one power. So everywhere else items look real, and only patches, which are for nothing but this, are cloth in the bag too. All words about it tell this story.
 
@@ -109,8 +124,8 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | grudge | How much enemies go for you |
 | You: | For the person and not for one piece: "You: +20% grudge" |
 
-- **A patch's own text** says its one effect in these words, with number, target, and range or wait only if they matter: "Attached ability: heals you and friends within 2 tiles for 8 on use." It never lists what it does with certain pieces.
-- **What it does to one piece** is said only once it is attached, by `client/ui/board-text.ts`, with that piece's button and the real numbers: "Dash (Space) heals you and friends within 2 tiles for 8 on use." For what is in the piece's own numbers already, it says how much of them comes from this patch: "The last hit does 5 more." That shows beside the board, in the tooltips of both pieces, and before you let go of a patch.
+- **A patch's own text** (`about` in `tips.ts`) says what it does in whole sentences, with its cost: "When the gear behind it is used, …". Never "trigger", which people didn't understand.
+- **What it does right now** is said once it is attached, by `client/ui/board-text.ts`, in whole sentences with the names of the gear and the real numbers: "When you dash, your Lightning Pendant is ready again 1 second sooner." Bonuses are green and costs red. That shows beside the board, in the tooltips of both pieces, and before you let go of a patch.
 
 **To try things** (`?dev`): "Patchwork: Tank" and so on lay a whole board for level 4 and give you its pieces. "Patchwork: every piece, 11 pockets" gives everything there is. The extra pockets last until the world restarts.
 
@@ -123,7 +138,7 @@ Simple, easy to read, and nothing more than people need. All texts are in `clien
 3. **What it is for,** in one sentence.
 4. **Its numbers,** as a table, for what people wear and for seeds. `client/ui/stats.ts` reads them from the rules, always in the same order and with the same names, and shows how much better or worse each is than what you wear in that slot. The workbench and the bag's recipes show the same. For something that people wear, these are the real numbers with everything attached to it: the last hit of a combo shows its whole damage, burn and pendant included, and what changed is green, or red if it got worse. `client/ui/numbers.ts` works them out, also for the board, and `tests/shown-numbers.test.ts` compares some of them with what the game does. When a pendant or patch does something else than before, change it there.
 5. **What else it does:** at most two more short sentences.
-6. **"Only one fits on your patchwork"** for every patch but hearts, by itself from `mostOf` in `rules/patchwork.ts`. The workbench says it too where people choose how many, and the patchwork page lists extras as still in the bag.
+6. **"Only one fits on your patchwork"** for whatever has a `most` in `rules/patchwork.ts`, by itself. That is only the Buckle now.
 7. **What people make from it,** which `usesOf` adds by itself.
 
 - **An item says only what it does by itself.** What another item does to it stands on that other item. The pendant says that an attached sword burns enemies, and the sword says nothing about pendants. Otherwise every tooltip gets long.

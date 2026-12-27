@@ -3,7 +3,7 @@ import type { Adventure } from '../adventure';
 import { STEP_MS } from '../config';
 import type { Worn } from '../items';
 import type { Player } from '../world';
-import { buildOf } from './build';
+import { buildOf, used } from './build';
 import { blast, isDown, touched } from './combat';
 import { scorch, TWICE } from './elements';
 import type { Feature } from './feature';
@@ -66,6 +66,12 @@ function send(adventure: Adventure, player: Player, way: number, bigger: number,
   if (fly(adventure, ball, START)) spells.balls.push(ball);
 }
 
+/** Makes the next one ready this much sooner, in milliseconds. */
+export function fireballSooner(adventure: Adventure, player: Player, ms: number) {
+  const { ready } = spellsIn(adventure), key = adventure.key(player), left = Math.max(0, (ready.get(key) ?? 0) - adventure.now - ms);
+  ready.set(key, adventure.now + left); tell(adventure, { t: 'ready', ms: left }, player);
+}
+
 export const fireball: Feature = {
   step(adventure) {
     const spells = spellsIn(adventure), due = spells.later.filter(o => o.at <= adventure.now);
@@ -82,5 +88,6 @@ export const fireball: Feature = {
     send(adventure, player, way, bigger, 1);
     if (twice) spells.later.push({ at: now + TWICE.after, run: () => { if (adventure.players.has(player.id) && !isDown(adventure, player)) send(adventure, player, way, bigger, TWICE.part); } });
     if (mends) balm(adventure, player);
+    if (piece) used(adventure, player, 'pendant');
   },
 };

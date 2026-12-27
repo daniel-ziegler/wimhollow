@@ -27,6 +27,8 @@ import { ember } from './toad-figure';
 import { far } from '../../../rules/numbers';
 
 const { golds, stones } = COLORS;
+/** How long after the Seamantis has stopped turning she also looks still here, in seconds. */
+const SETTLES = 0.1;
 type Boss = Extract<BossNews, { t: 'boss' }>;
 type Hit = Extract<BossNews, { t: 'hit' }>;
 interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; kind: 'ember' | 'dust' | 'chunk' | 'silk' | 'petal' }
@@ -142,8 +144,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     const a = personAt(thread.a), b = thread.b ? personAt(thread.b) : thread.button;
     return a && b ? [new THREE.Vector3(a.x, 0.52, a.z), new THREE.Vector3(b.x, thread.b ? 0.52 : 0.26, b.z)] : null;
   };
-  /** Whether her scissors will cut it where it is now. */
-  const caught = (a: Spot, b: Spot) => [...marks.all.values()].some(m => m.look === 'stitch' && m.off < 0 && m.mark.shape === 'lane' && cross(a, b, at, ahead(at, at.facing + m.mark.way, m.mark.long)));
+  /** Whether her scissors will cut it where it is now. Not while she still turns, because then they may land somewhere else. */
+  const caught = (a: Spot, b: Spot) => [...marks.all.values()].some(m => m.look === 'stitch' && m.off < 0 && m.age > MANTIS.snip.aims + SETTLES && m.mark.shape === 'lane' && cross(a, b, at, ahead(at, at.facing + m.mark.way, m.mark.long)));
 
   const clear = () => {
     if (figure) group.remove(figure.group);

@@ -24,4 +24,6 @@ const COPIES = import.meta.glob('./items/cloth/*.webp', { eager: true, import: '
 export const clothUrl = (item: ItemId): string | undefined => (COPIES[`./items/cloth/${item}.webp`] as string | undefined) ?? file(item);
 /** Where it is, for a drawing of your own. Undefined if there is none yet. */
 export const pictureUrl = (item: ItemId): string | undefined => file(item);
+/** The lantern that is only lent, which is no item. */
+export const LANTERN = file('lent-lantern')!;
 export const SATCHEL = file('satchel')!;

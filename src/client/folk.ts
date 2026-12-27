@@ -17,6 +17,9 @@ export class Talk {
   with: FolkName | null = null;
   /** The sister has followed you all the way home, as drawn here. */
   together = false;
+  /** Where the sister is drawn, while people can see her, and whether she follows you. */
+  sister: (Place & { figure: Object3D }) | null = null;
+  follows = false;
   trouble = '';
   private state: FolkNews = { stage: 'before', canPlan: false, busy: [], moth: { level: 0, says: CAST.moth.hello }, heron: { level: 0, says: CAST.heron.hello } };
   private sent: number | null = null;

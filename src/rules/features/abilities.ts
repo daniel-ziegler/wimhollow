@@ -3,7 +3,7 @@
 import type { Adventure, Note } from '../adventure';
 import { itemInfo, takesBoth, type ItemId } from '../items';
 import type { Player } from '../world';
-import { buildOf, type Build, type SlotBuild } from './build';
+import { buildOf, used, type Build, type SlotBuild } from './build';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { raiseShield } from './guard';
@@ -41,6 +41,14 @@ export function readyAgain(adventure: Adventure, player: Player, slot: PressSlot
   adventure.news('abilities', { slot, ready: 0, every: 0 } satisfies AbilityNews as Note, player);
 }
 
+/** Makes it ready this much sooner, in milliseconds. */
+export function sooner(adventure: Adventure, player: Player, slot: PressSlot, ms: number) {
+  const piece = buildOf(adventure, player).slots[slot], ability = piece && ABILITIES[piece.item], all = waitsIn(adventure), key = `${adventure.key(player)}:${piece?.item}`, left = Math.max(0, (all.get(key) ?? 0) - adventure.now - ms);
+  if (!piece || !ability?.wait) return;
+  all.set(key, adventure.now + left);
+  adventure.news('abilities', { slot, ready: left, every: ability.wait / piece.quicker } satisfies AbilityNews as Note, player);
+}
+
 export const abilities: Feature = {
   gear: true,
   ask(adventure, player, { press, dir, x, z, who }) {
@@ -57,5 +65,6 @@ export const abilities: Feature = {
     const every = ability.wait / piece.quicker;
     all.set(key, Math.max(now, ready) + every);
     adventure.news('abilities', { slot: press, ready: every, every } satisfies AbilityNews as Note, player);
+    used(adventure, player, press);
   },
 };

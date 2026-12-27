@@ -4,7 +4,7 @@ import type { Adventure } from '../adventure';
 import { itemInfo, type Dashing } from '../items';
 import type { Player } from '../world';
 import { borrow, showSweep } from './buckle';
-import { buildOf, type Element, type SlotBuild } from './build';
+import { buildOf, used, type Element, type SlotBuild } from './build';
 import { enemiesNear, harm, isDown } from './combat';
 import { add, showTrail } from './elements';
 import type { Feature } from './feature';
@@ -45,6 +45,7 @@ function landed(adventure: Adventure, player: Player, from: { x: number; z: numb
   }
   if (piece.mends) balm(adventure, player);
   borrow(adventure, player, 'boots', player, dir);
+  used(adventure, player, 'boots');
 }
 
 /** Each enemy is hurt once by a trail. */
