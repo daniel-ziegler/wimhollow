@@ -100,6 +100,8 @@ function paint(map: WorldMap, pathed: boolean): HTMLCanvasElement {
   if (pathed) spots(pen, COLORS.path, MOUNTAIN_PATH.map(([x, z]) => [x, z, 1.15]));
   spots(pen, COLORS.shore, tiles(['water'], 1.3));
   spots(pen, COLORS.water, tiles(['water'], 0.8));
+  // An area that reaches past the land's own tiles, beside the sea.
+  if (wild?.coast && map.mountain) { pen.clearRect(-PAST, -PAST, PAST + size, PAST); pen.clearRect(-PAST, 0, PAST, size); }
   if (wild?.coast) paintSea(pen, map, wild.coast);
   // The light comes from the left of the screen, which is this way on the land.
   for (const layer of [0, 1] as const) for (const [kind, top] of Object.entries(TOPS))
