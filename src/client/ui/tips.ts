@@ -39,6 +39,7 @@ export interface TipText { is?: string; about?: string; does: readonly string[] 
 const pockets = (n: number) => (n ? `${n} ${n === 1 ? 'pocket' : 'pockets'}` : 'no pocket');
 const patch = (is: string) => (item: ItemId, about: string, ...does: string[]): TipText => ({ is: `${is} · ${pockets(roomOf(item))}`, about, does });
 const charm = patch('Charm'), starter = patch('Chain starter'), chained = patch('Chain'), bug = patch('Bug'), area = patch('Area'), joins = patch('Connector');
+const turner = (item: ItemId, into: string, hits: string): TipText => ({ is: `Element · ${pockets(roomOf(item))}`, does: [row('gains', 'In front', `turns into ${into}`), hits] });
 const signed = (n: number) => `${n > 0 ? '+' : '−'}${percent(Math.abs(n))}`, BOTH = 'damage and healing';
 /** What one patch changes, from the rules. */
 const sewn = (item: ItemId): Partial<{ pull: Change; free: Change; push: Change; spread: number; near: number; least: number; change: Change }> => (PIECES[item]!.sewn ?? {}) as object;
@@ -70,6 +71,7 @@ const axe = (id: 'axe_amber' | 'axe_silver') => `Each blow cuts ${percent(AXES[i
 
 /** What something that people craft is good for, or how it plays, in one plain line. For where someone picks what to craft. The tooltips leave it out, so that they stay short. */
 export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
+  fire_patch: 'Damage that goes on after the hit.', lightning_patch: 'Groups that stand close together.', life_patch: 'Staying alive while you attack.',
   thorn_sword: 'Fast, for fighting one or two enemies up close.', greatsword: 'Slow and strong, for groups. Leaves no hand for a shield.', harvest_sickle: 'Enemies all around you, or healing friends beside you with a Life Pendant.', acorn_maul: 'Slow, for hitting many enemies at once.', willow_bow: 'Damage from a safe distance.', bloom_staff: 'One enemy from a safe distance, or healing one friend with a Life Pendant.',
   moonsliver: 'Fast, and its last stab also reaches enemies further away.', frostfang: 'Very strong hits up close, and a spin for when they are all around you.', bellringer: 'Slow, for hitting and stunning whole groups.', ramhorn_bow: 'Damage from far away, best when enemies stand in a line.', cloud_staff: 'Many enemies in a line, or healing friends with the same wave with a Life Pendant.', edelweiss_spear: 'Keeping enemies at the tip, two steps away from you, and dashing through groups.', storm_staff: 'Groups up close, and a charged jab, or a ray from afar with a pendant.',
   acorn_shield: 'Protecting friends: enemies attack you, and you block.',
@@ -115,6 +117,10 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   fire_pendant: { does: ['Throws a ball of fire.', `An attached main hand Burns enemies for ${percent(FIRE.part)} more damage. The last hit of its Combo deals ${FIRE.third} more.`, hurts()] },
   lightning_pendant: { does: ['Throws lightning that jumps on to more enemies.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its Combo deals ${LIGHTNING.bolt} more and Stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
   life_pendant: { does: ['Heals the friend you point at, or whoever in range has the least health left. That may be you.', `An attached main hand has Life Steal: ${percent(LIFE.steal.part)} of its damage. Attached to a Wooden Staff, Silver Wand or Wooden Sickle, it lets them heal friends.`, `Attached boots deal ${TRAIL.damage} damage.`] },
+  // One for each element. They say what every hit with it does, so that the same goes for a weapon, a dash and a burst.
+  fire_patch: turner('fire_patch', 'Fire', `Hits Burn for ${percent(FIRE.part)} more damage.`),
+  lightning_patch: turner('lightning_patch', 'Lightning', `Hits jump to ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage.`),
+  life_patch: turner('life_patch', 'Life', `Hits of a main hand give back ${percent(LIFE.steal.part)} of their damage as health. Everything else heals you and a friend for ${LIFE.health}.`),
   // Connectors
   buckle: joins('buckle', 'Lies between two of your main hand, off-hand and boots.', row('gains', 'Both', `finishing a move with one uses the other for free, where it hit. At most once every ${seconds(BORROW)}`)),
   forked_twig: joins('forked_twig', 'Passes the patch that points at it on to 2 pieces of gear, at full strength for each.'),

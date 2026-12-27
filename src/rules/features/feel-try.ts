@@ -77,6 +77,8 @@ const SEWN = {
   jar: { name: 'Jam Jar and echo', pieces: [['moonsliver', 0, 3, 1], ['silver_knives', 4, 3, 0], ['fire_pendant', 5, 1, 1], ['leather_boots', 0, 5, 0], ['woodpecker', 0, 1, 0], ['echo_shell', 1, 1, 0], ['jam_jar', 2, 1, 0], ['slingshot', 4, 1, 0]] },
   hurt: { name: 'Hedgehog', pieces: [['moonsliver', 3, 0, 0], ['acorn_shield', 1, 4, 0], ['life_pendant', 3, 4, 1], ['leather_boots', 5, 5, 0], ['hedgehog', 0, 1, 0], ['domino', 1, 1, 0], ['balm_leaf', 2, 1, 0], ['firecracker', 2, 2, 0], ['queen_bee', 1, 3, 1]] },
   echoes: { name: 'Many ghosts', pieces: [['moonsliver', 5, 0, 2], ['silver_knives', 3, 2, 1], ['fire_pendant', 1, 3, 3], ['leather_boots', 4, 2, 3], ['woodpecker', 1, 5, 2], ['domino', 0, 4, 0], ['echo_shell', 1, 4, 3], ['echo_shell', 1, 2, 3], ['slingshot', 2, 3, 0], ['slingshot', 0, 3, 0]] },
+  // Fire and Lightning on the weapon, Life on the boots, and Lightning on a Firecracker.
+  turned: { name: 'Element patches', pieces: [['moonsliver', 6, 3, 2], ['silver_knives', 2, 0, 2], ['leather_boots', 5, 1, 2], ['fire_patch', 6, 6, 3], ['lightning_patch', 5, 4, 0], ['life_patch', 6, 2, 3], ['firecracker', 2, 6, 0], ['woodpecker', 3, 6, 2], ['lightning_patch', 2, 5, 1]] },
   // For the tags: 2, 4 and 8 of each, and 4 of two at once.
   fire2: { name: '2 Fire', pieces: [['moonsliver', 2, 1, 0], ['silver_knives', 3, 1, 0], ['fire_pendant', 1, 2, 0], ['leather_boots', 5, 2, 0]] },
   fire4: { name: '4 Fire', pieces: [['moonsliver', 3, 4, 1], ['silver_knives', 4, 6, 2], ['fire_pendant', 6, 4, 2], ['leather_boots', 5, 3, 2], ['candle', 6, 5, 3], ['firefly', 5, 5, 3]] },

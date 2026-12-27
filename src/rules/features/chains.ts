@@ -3,15 +3,15 @@
 // Nothing goes on forever: one chain reaches each patch once, those that do something rest afterwards, and nothing here counts as using a piece or as a blow of a main hand.
 import type { Adventure, Note } from '../adventure';
 import { lacksQuiver, type ItemId, type WearSlot } from '../items';
-import { CHAIN, type Link } from '../patchwork';
+import { CHAIN, type Element, type Link } from '../patchwork';
 import { round } from '../numbers';
 import type { Player } from '../world';
 import { setOffBy } from './between';
-import { lend, showSweep } from './buckle';
+import { lend, showSweeps } from './buckle';
 import { buildOf, USED } from './build';
 import { enemiesNear, harm, HURT, isDown, KILLED, STRUCK, type Foe, type Struck } from './combat';
 import { strike } from './echoes';
-import { add, castFree } from './elements';
+import { addAll, castFree } from './elements';
 import type { Feature } from './feature';
 import { send } from './fireball';
 import { wornBy } from './gear';
@@ -35,8 +35,8 @@ function aim(adventure: Adventure, player: Player): number {
   return to ? Math.atan2(to.x - player.x, to.z - player.z) : player.facing;
 }
 /** Uses a piece once for free. It never calls used(), so it sets off nothing by itself. */
-function useFree(adventure: Adventure, player: Player, slot: WearSlot, power: number) {
-  const piece = buildOf(adventure, player).slots[slot];
+function useFree(adventure: Adventure, player: Player, slot: WearSlot, power: number, own: readonly Element[]) {
+  const has = buildOf(adventure, player).slots[slot], elements = has && own.length ? [...new Set([...has.elements, ...own])] : null, piece = has && elements ? { ...has, elements, element: elements[0]! } : has;
   if (!piece || (slot === 'weapon' && lacksQuiver(wornBy(adventure, player)))) return;
   if (slot === 'boots') {
     const { boots } = player;
@@ -52,22 +52,26 @@ function useFree(adventure: Adventure, player: Player, slot: WearSlot, power: nu
   });
   else lend(adventure, player, { ...piece, stronger: piece.stronger * power, efficacy: piece.efficacy * power }, 'pendant', player, dir);
 }
-/** The Firecracker: a burst around someone, with their pendant's element. */
-function burst(adventure: Adventure, player: Player, power: number) {
-  const { pendant } = buildOf(adventure, player).slots, element = pendant?.element ?? null, damage = round(CHAIN.burst.damage * power * glowOf(adventure, player));
-  showSweep(adventure, { by: player.id, x: player.x, z: player.z, dir: player.facing, reach: CHAIN.burst.reach, arc: Math.PI, element, heals: false });
+/** The Firecracker: a burst around someone, with the element of their pendant and those of the patches that point at it. */
+function burst(adventure: Adventure, player: Player, power: number, own: readonly Element[]) {
+  const { pendant } = buildOf(adventure, player).slots, elements = [...new Set([...(pendant?.elements ?? []), ...own])], damage = round(CHAIN.burst.damage * power * glowOf(adventure, player));
+  showSweeps(adventure, { by: player.id, x: player.x, z: player.z, dir: player.facing, reach: CHAIN.burst.reach, arc: Math.PI, heals: false }, elements);
   const found = enemiesNear(adventure, player, CHAIN.burst.reach);
   for (const who of found) harm(adventure, player, who, damage);
-  if (element && found.length) add(adventure, player, element, found, damage, power);
+  addAll(adventure, player, elements, found, damage, power);
 }
 /** The Echo Shell: the last hit of their main hand once more, on whoever felt it. */
-function echo(adventure: Adventure, player: Player, power: number) {
+function echo(adventure: Adventure, player: Player, power: number, own: readonly Element[]) {
   const { last } = mineOf(adventure, player);
   if (!last || adventure.now - last.at > CHAIN.echo.lasts) return;
   const near = (who: Imp | Foe) => enemiesNear(adventure, who, 0.5).includes(who), [first] = last.hit;
   if (!last.hit.some(h => near(h.who))) return;
-  const { weapon } = buildOf(adventure, player).slots, hit = [...last.hit], strikes = () => { for (const { who, damage } of hit) if (near(who)) harm(adventure, player, who, round(damage * CHAIN.echo.part * power)); };
-  if (weapon) strike(adventure, player, { item: weapon.item, slot: 'weapon', move: first!.move, element: weapon.element, dir: last.dir, to: { x: first!.who.x, z: first!.who.z } }, strikes); else strikes();
+  const { weapon } = buildOf(adventure, player).slots, hit = [...last.hit], strikes = () => {
+    const found = hit.filter(({ who }) => near(who)), part = CHAIN.echo.part * power;
+    for (const { who, damage } of found) harm(adventure, player, who, round(damage * part));
+    if (found[0]) addAll(adventure, player, own, found.map(h => h.who), found[0].damage * part, power);
+  };
+  if (weapon) strike(adventure, player, { item: weapon.item, slot: 'weapon', move: first!.move, element: own[0] ?? weapon.element, dir: last.dir, to: { x: first!.who.x, z: first!.who.z } }, strikes); else strikes();
 }
 
 /** One patch does its part, and hands on what it got. */
@@ -93,13 +97,13 @@ function go(adventure: Adventure, { player, id, boost, met, links, back }: Spark
   tell(item, fronts[0] ?? null);
   if (does === 'uses') {
     for (const slot of fronts) {
-      useFree(adventure, player, slot, power);
+      useFree(adventure, player, slot, power, link.elements);
       // Whatever has this piece at its back goes on.
       on([...links.filter(l => l.back === slot), ...moments.filter(m => m.back === slot)].map(o => o.from), boost);
     }
     return;
   }
-  if (does === 'bursts') burst(adventure, player, power); else if (does === 'echoes') echo(adventure, player, power);
+  if (does === 'bursts') burst(adventure, player, power, link.elements); else if (does === 'echoes') echo(adventure, player, power, link.elements);
   on(next, boost + (does === 'grows' ? CHAIN.grows * much : does === 'bursts' || does === 'echoes' ? 0 : much - 1));
 }
 /** Begins a chain at each patch that this fits. It runs in the next step, because whatever happened may still be going on. */
