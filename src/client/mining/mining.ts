@@ -142,8 +142,8 @@ export class Mining {
   /** The button or key that is down: since when, whether the pickaxe is going up, and how long that takes. */
   private press: { at: number; started: boolean; sweet: number } | null = null;
   private touched = -1e9; private kick = { x: 0, z: 0, at: -1e9 }; private slow = -1e9; private strikes = 0; private picked = { step: 0, at: -1e9 };
-  /** How much the ring on the mouse snaps to the glint, from 0 to 1, and how far it is pulled right now. */
-  private snap = 0.5; private readonly pull = new THREE.Vector3();
+  /** How much the ring on the mouse snaps to the glint, from 0 to 1, and how loose it is right now. Null before it shows. */
+  private snap = 0.5; private slack: number | null = null;
   private started = false; private isDown = false; private keyed = false; private cleared = false; private mouse: { x: number; y: number } | null = null; private readonly keys = new Set<string>(); private now = 0;
 
   constructor(private readonly game: Game, private readonly view: View, private readonly canvas: HTMLCanvasElement, /** Takes the tall plants off the ground there. */ private readonly clear: (x: number, z: number) => void) {
@@ -251,18 +251,21 @@ export class Mining {
     if (this.way === 'timing') return glint && { point: this.world(rock, glint.corner), on: true };
     const hit = this.mouse && this.under(this.mouse.x, this.mouse.y), mine = hit?.rock === rock ? hit.point : null;
     if (this.keyed && !mine) return glint && { point: this.world(rock, glint.corner), on: true };
-    const on = !!this.mouse && this.onGlint(rock, this.way === 'mouse' ? this.drawn(rock) : this.pointed(this.mouse));
+    const on = !!this.mouse && this.onGlint(rock, this.way === 'mouse' && glint ? this.ringAt(rock, this.loose(rock)) : this.pointed(this.mouse));
     return on ? { point: this.world(rock, glint!.corner), on } : mine && { point: mine, on };
   }
-  /** Where the ring on the mouse goes: toward the glint, the more the closer it is. With full snapping it goes all the way as soon as people point at the rock. */
-  private drawn(rock: Rock): THREE.Vector3 {
-    const at = this.pointed(this.mouse!);
-    if (!rock.glint || this.snap === 0) return at;
-    const to = this.world(rock, rock.glint.corner), off = at.clone().sub(to); off.addScaledVector(TO_CAMERA, -off.dot(TO_CAMERA));
-    const far = off.length(), reach = this.under(this.mouse!.x, this.mouse!.y)?.rock === rock ? 0.5 + 1.3 * this.snap : 0.5;
-    if (far >= reach || far < 1e-4) return at;
-    return to.addScaledVector(off, this.snap === 1 ? 0 : (far / reach) ** (this.snap / (1 - this.snap)));
+  /** How much of the way from the glint to the mouse the ring on the mouse keeps: 0 when it snaps to the glint, 1 when it is right at the mouse. More snapping reaches further, and all of it takes the whole rock. */
+  private loose(rock: Rock) {
+    if (this.snap === 0) return 1;
+    if (this.snap === 1 && this.under(this.mouse!.x, this.mouse!.y)?.rock === rock) return 0;
+    const far = this.fromGlint(rock).length(), snaps = 0.22 + 0.9 * this.snap;
+    // Around the place where it snaps, it comes along with the mouse again little by little.
+    return clamp((far - snaps) / 0.3);
   }
+  /** The way from the glint to the mouse, as it looks on the screen. */
+  private fromGlint(rock: Rock) { const off = this.pointed(this.mouse!).sub(this.world(rock, rock.glint!.corner)); return off.addScaledVector(TO_CAMERA, -off.dot(TO_CAMERA)); }
+  /** Where the ring on the mouse is, with this much of the way left. */
+  private ringAt(rock: Rock, loose: number) { return this.world(rock, rock.glint!.corner).addScaledVector(this.fromGlint(rock), loose); }
   /** A point of the ground that lies under this one of the screen. Only good for comparing on the screen, with `apart`. */
   private pointed(at: { x: number; y: number }) { const g = this.view.ground(at.x, at.y); return new THREE.Vector3(g.x, 0, g.z); }
   /** Whether a press was on the glint. */
@@ -649,13 +652,13 @@ export class Mining {
     const led = charging !== null && this.way === 'mouse' && !!this.mouse && !(this.keyed && this.under(this.mouse.x, this.mouse.y)?.rock !== rock);
     for (const m of [...this.band, ...this.closing]) m.visible = charging !== null;
     for (const m of this.dot) m.visible = led;
-    // It glides there instead of jumping.
-    if (led) this.pull.lerp(this.drawn(rock!).sub(this.pointed(this.mouse!)), 1 - Math.exp(-seconds * 28)); else this.pull.set(0, 0, 0);
+    // It glides there instead of jumping. Once there, it holds still while the mouse moves on.
+    if (led) { const to = this.loose(rock!); this.slack = this.slack === null ? to : to + (this.slack - to) * Math.exp(-seconds * 35); } else this.slack = null;
     this.canvas.style.cursor = led ? 'none' : '';
     if (charging !== null && rock) {
       const at = this.world(rock, rock.glint!.corner).addScaledVector(TO_CAMERA, 0.5), { right, perfect } = this.timeFor(rock), late = charging > right, inside = Math.abs(charging) <= right, best = Math.abs(charging) <= perfect, on = !!this.aim(rock)?.on, size = Math.max(0.03, MID - charging * PACE), seen = (on ? 1 : 0.4) * clamp((now - press!.at) / 90);
       const [under, band, middle] = this.band as unknown as [THREE.Mesh, THREE.Mesh, THREE.Mesh], [dark, light] = this.closing as unknown as [THREE.Mesh, THREE.Mesh], paint = (m: THREE.Mesh, color: number, opacity: number) => { const to = m.material as THREE.MeshBasicMaterial; to.color.set(color); to.opacity = opacity; };
-      const lead = led ? this.pointed(this.mouse!).add(this.pull).addScaledVector(TO_CAMERA, 0.5) : at, bright = led ? clamp((now - press!.at) / 90) : seen;
+      const lead = led ? this.ringAt(rock, this.slack!).addScaledVector(TO_CAMERA, 0.5) : at, bright = led ? clamp((now - press!.at) / 90) : seen;
       for (const m of this.band) m.position.copy(at);
       for (const m of [...this.closing, ...this.dot]) m.position.copy(lead);
       paint(under, 0x2b2440, 0.75 * seen); paint(band, late ? 0x8f6f86 : inside ? CREAM : 0xb9a9d6, (inside ? 0.85 : 0.6) * seen); paint(middle, late ? 0xa88874 : GOLD, seen);
