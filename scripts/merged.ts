@@ -12,7 +12,7 @@ export interface Merged {
 }
 /** People go by the name they have in the project where that is in this repository anyway, and otherwise by the one on GitHub. */
 const NAMES: Readonly<Record<string, string>> = { tziegler7: 'Tobias', 'rziegler-star': 'Becca', 'Daniel Ziegler': 'Daniel' };
-const LOOKS_BACK = 45, /** So many of its files have to be about a page, or it only brushed past. */ SHARE = 0.34, LISTS: Record<TryPage, string> = { feel: 'src/client/fresh.ts', craft: 'src/client/fresh-craft.ts' };
+const LOOKS_BACK = 45, DEEPER = 60, /** So many of its files have to be about a page, or it only brushed past. */ SHARE = 0.34, LISTS: Record<TryPage, string> = { feel: 'src/client/fresh.ts', craft: 'src/client/fresh-craft.ts' };
 /** Files by which a change belongs to a page. What only tests, guides or the pages for trying do is nothing that a player can notice. */
 const ABOUT: Record<TryPage, RegExp> = {
   feel: /^src\/(client\/(pack|fight|swing|view\/(wind|moves|gear|flames|fire|figures))|(rules|client\/view|client\/ui)\/features\/(combat|spear|bow|greatsword|storm|cloud|twirl|tiers|between|elements|offhands|shield|guard|healing|fireball|kinds|bosses|toad|imps?\b|cub|hive|totter|whirl|swing|grudges|glow|patchwork|damage|abilities|figures|hit)|rules\/(patchwork|combat))/,
@@ -26,6 +26,8 @@ const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8',
 /** The newest first. Empty where there is no history to look in. */
 export function mergedLately(): Merged[] {
   let log = '';
+  // Cloudflare copies only the last commit. Without the rest the list just has fewer lines, so nothing here may stop a build.
+  try { if (git('rev-parse', '--is-shallow-repository').trim() === 'true') execFileSync('git', ['fetch', '-q', '--no-tags', `--deepen=${DEEPER}`, 'origin', git('rev-parse', 'HEAD').trim()], { stdio: 'ignore', timeout: 40_000 }); } catch { /* fewer lines */ }
   try { log = git('log', `-${LOOKS_BACK}`, '--first-parent', '--format=%H%x1f%an%x1f%ct%x1f%s%x1f%b%x1e'); } catch { return []; }
   const found: Merged[] = [], /** What each Claude, by its session, brought last. */ last = new Map<string, string>();
   for (const commit of log.split('\x1e').map(c => c.trim()).filter(Boolean).reverse()) {
