@@ -2,11 +2,12 @@
 const NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
 
 export class MiningSounds {
-  on = true;
   private audio: AudioContext | null = null;
   private out!: GainNode; private noise!: AudioBuffer;
   private hum: { tones: OscillatorNode[]; loud: GainNode } | null = null;
 
+  /** How loud everything is from now on: less for what someone else does. */
+  near(share: number) { if (this.audio) this.out.gain.value = 0.42 * share; }
   /** Call for any press, because browsers play nothing before one. */
   wake() {
     if (!this.audio) {
@@ -18,7 +19,7 @@ export class MiningSounds {
     }
     if (this.audio.state === 'suspended') void this.audio.resume();
   }
-  private get time() { return this.audio && this.on ? this.audio.currentTime + 0.001 : null; }
+  private get time() { return this.audio ? this.audio.currentTime + 0.001 : null; }
   private hiss(when: number, long: number, from: number, to: number, loud: number, attack = 0.002, sharp = 1) {
     const a = this.audio!, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
     s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = sharp; f.frequency.setValueAtTime(from, when); f.frequency.exponentialRampToValueAtTime(to, when + long);
@@ -82,21 +83,14 @@ export class MiningSounds {
   /** It goes into the bag. */
   kept(epic: boolean) { const t = this.time; if (t !== null) [2, 5, 7].forEach((n, i) => this.bell(t + i * 0.06, NOTES[n]! * (epic ? 2 : 1), 0.13, 0.9)); }
   grows() { const t = this.time; if (t === null) return; this.tone(t, 0.2, 90, 55, 0.22); this.hiss(t, 0.22, 380, 200, 0.16, 0.05); }
-  ready() { const t = this.time; if (t !== null) this.bell(t, 1568, 0.06, 0.25); }
-  /** Off the wrong spot: a dull clank that sinks, and the handle humming in the hands. */
-  clank(heavy: number) {
-    const t = this.time; if (t === null) return;
-    for (const [f, v, l] of [[610, 0.26, 0.3], [887, 0.18, 0.24], [1423, 0.12, 0.16]] as const) this.tone(t, l, f / heavy, f / heavy * 0.9, v, 'triangle');
-    for (let i = 0; i < 5; i++) this.tone(t + 0.07 + i * 0.045, 0.05, 150, 120, 0.2 * 0.72 ** i, 'triangle');
-  }
-  /** A stone along the edge, twice. */
-  sharpen() { const t = this.time; if (t !== null) for (const d of [0, 0.22]) this.hiss(t + d, 0.17, 2600, 5600, 0.3, 0.05, 3); }
+  /** The ring locks into the gold: a short, dry click with a bright edge. */
+  lock() { const t = this.time; if (t === null) return; this.hiss(t, 0.018, 5200, 3600, 0.5, 0.001, 3); this.tone(t, 0.03, 1900, 1500, 0.22, 'square'); this.bell(t, 2093, 0.07, 0.16); }
   /** Out of breath: two soft puffs. */
   tired() { const t = this.time; if (t !== null) for (const d of [0.3, 0.95]) { this.hiss(t + d, 0.32, 700, 420, 0.14, 0.12); this.hiss(t + d + 0.34, 0.26, 460, 300, 0.08, 0.08); } }
   /** The strain of a raised pickaxe. share: how far along, from 0 to 1, or null when it is over. */
   strain(share: number | null) {
     const a = this.audio;
-    if (share === null || !a || !this.on) { if (this.hum && a) { const { tones, loud } = this.hum; loud.gain.setTargetAtTime(0.0001, a.currentTime, 0.02); for (const o of tones) o.stop(a.currentTime + 0.15); } this.hum = null; return; }
+    if (share === null || !a) { if (this.hum && a) { const { tones, loud } = this.hum; loud.gain.setTargetAtTime(0.0001, a.currentTime, 0.02); for (const o of tones) o.stop(a.currentTime + 0.15); } this.hum = null; return; }
     if (!this.hum) {
       const loud = a.createGain(); loud.gain.value = 0.0001; loud.connect(this.out);
       this.hum = { loud, tones: [1, 1.5].map(() => { const o = a.createOscillator(); o.type = 'triangle'; o.connect(loud); o.start(); return o; }) };

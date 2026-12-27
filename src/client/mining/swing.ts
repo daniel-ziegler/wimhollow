@@ -4,7 +4,7 @@ import type { Blade, Pose } from '../game';
 import { CARRY, onBlade } from '../view/people';
 import { poseOf, type Stance } from '../view/features/combat';
 import { clamp, mix, out3, smooth } from '../../rules/numbers';
-import { HEAD, POINT } from './picks';
+import { HEAD, POINT } from '../view/gear/picks';
 
 const CALM: Stance = [0, 0, 0, 0, 0, 0, 0, 0];
 /** Ready with the pickaxe up, strained further back, and bent over the rock. */
@@ -21,7 +21,7 @@ function arc(angle: number, far: number): Blade {
   side.set(Math.cos(yaw), 0, -Math.sin(yaw)); above.crossVectors(point, side);
   return { yaw, elev: Math.asin(clamp((point.y + 1) / 2) * 2 - 1), wrist: 0, roll: Math.atan2(going.dot(above), going.dot(side)), far };
 }
-const each = (a: Stance, b: Stance, t: number) => a.map((v, i) => mix(v, b[i]!, t)) as Stance;
+const each = (a: Stance, b: Stance, t: number) => a.map((v, i) => mix(v ?? 0, b[i] ?? 0, t)) as unknown as Stance;
 const blend = (a: Blade, b: Blade, t: number): Blade => ({ yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t), loose: mix(a.loose ?? 0, b.loose ?? 0, t) });
 
 /** Where a blow ends: which way they face, how far down the arm goes, and how far they lean over to get there. */

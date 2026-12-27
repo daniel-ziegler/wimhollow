@@ -96,3 +96,26 @@ it('nothing of this is in a world without gear', () => {
   giveGlow(plain, ada); harm(plain, ada, imp, 1);
   expect([levelOf(plain, ada), plain.bag(ada), glowOf(plain, ada)]).toEqual([1, {}, 1]);
 });
+
+describe('mining', () => {
+  const rockIn = (m: ReturnType<typeof meadow>) => m.adventure.add('ore_rock', X + 1.2, Z, { ore: 'stone', shape: 0 });
+  const stones = (m: ReturnType<typeof meadow>, who: Player) => m.adventure.bag(who).stone ?? 0;
+
+  it('gives a rock once, to those who helped, however many messages come', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'pick_stone'), bo = m.join('Bo', X + 1.2, Z + 1.2, 'pick_stone'), idle = m.join('Cy', X + 1, Z - 1.2, 'pick_stone'), rock = rockIn(m);
+    // All at once, as nobody can swing.
+    for (let i = 0; i < 50; i++) m.ask(ada, 'mining', { rock: rock.id, off: 0 });
+    expect(rock.state.gone).toBeFalsy();
+    for (let i = 0; i < 12 && !rock.state.gone; i++) { m.run(1000); m.ask(ada, 'mining', { rock: rock.id, off: 0 }); m.ask(bo, 'mining', { rock: rock.id, off: 0 }); }
+    expect(rock.state.gone).toBe(true);
+    const had = [stones(m, ada), stones(m, bo)];
+    expect(had[0]).toBeGreaterThan(0); expect(had[1]).toBeGreaterThan(0); expect(stones(m, idle)).toBe(0);
+    m.run(1000); m.ask(ada, 'mining', { rock: rock.id, off: 0 }); m.ask(bo, 'mining', { rock: rock.id, off: 0 });
+    expect([stones(m, ada), stones(m, bo)]).toEqual(had);
+  });
+  it('needs a pickaxe, a rock in reach and a number', () => {
+    const m = meadow(), bare = m.join('Ada'), away = m.join('Bo', X + 6, Z, 'pick_stone'), odd = m.join('Cy', X, Z + 0.5, 'pick_stone'), rock = rockIn(m);
+    for (let i = 0; i < 12; i++) { m.run(1000); m.ask(bare, 'mining', { rock: rock.id, off: 0 }); m.ask(away, 'mining', { rock: rock.id, off: 0 }); for (const off of [NaN, 'x', null, {}]) m.ask(odd, 'mining', { rock: rock.id, off }); m.ask(odd, 'mining', { rock: 'x', off: 0 }); }
+    expect(m.news('mining').some(n => 'blow' in n)).toBe(false);
+  });
+});

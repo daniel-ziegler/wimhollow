@@ -1,5 +1,6 @@
 // A small line for whatever comes into your bag, such as "+2 Gem fruit", at the lower left above what you wear.
 import { ITEM_IDS, ITEMS, type ItemId, type Items } from '../../../rules/items';
+import { arriving } from '../../arriving';
 import { kindWord } from '../kinds';
 import { picture } from '../pictures';
 import './gathering.css';
@@ -16,6 +17,8 @@ export const gathering: StartScreen = ({ game }) => {
   document.getElementById('hud')!.append(list);
   const lines = new Map<ItemId, { element: HTMLElement; count: number; until: number }>();
   let before: Items = game.bag;
+  /** What came already, but is still on its way on the screen. */
+  const later = new Map<ItemId, number>();
 
   function got(item: ItemId, count: number) {
     let line = lines.get(item);
@@ -27,18 +30,20 @@ export const gathering: StartScreen = ({ game }) => {
     } else line.element.querySelector('b')!.animate([{ transform: 'scale(1.45)' }, { transform: 'none' }], 220);
     line.count += count; line.until = performance.now() + STAYS;
     line.element.querySelector('b')!.textContent = `+${line.count}`;
+    const oldest = [...lines].sort(([, a], [, b]) => a.until - b.until);
+    for (const [item, { element }] of oldest.slice(0, Math.max(0, lines.size - MOST))) { element.remove(); lines.delete(item); }
   }
   return {
     // What you had already is no news.
-    welcome() { before = game.bag; lines.clear(); list.replaceChildren(); },
+    welcome() { before = game.bag; lines.clear(); later.clear(); arriving.clear(); list.replaceChildren(); },
     changed() {
       if (game.bag === before) return;
-      for (const item of ITEM_IDS) { const more = (game.bag[item] ?? 0) - (before[item] ?? 0); if (more > 0) got(item, more); }
+      for (const item of ITEM_IDS) { const more = (game.bag[item] ?? 0) - (before[item] ?? 0); if (more > 0) { if (arriving.has(item)) later.set(item, (later.get(item) ?? 0) + more); else got(item, more); } }
       before = game.bag;
-      const oldest = [...lines].sort(([, a], [, b]) => a.until - b.until);
-      for (const [item, { element }] of oldest.slice(0, Math.max(0, lines.size - MOST))) { element.remove(); lines.delete(item); }
     },
     frame(now) {
+      for (const [item, until] of arriving) if (now > until) arriving.delete(item);
+      for (const [item, count] of later) if (!arriving.has(item)) { later.delete(item); got(item, count); }
       for (const [item, { element, until }] of lines) {
         element.classList.toggle('going', now > until);
         if (now > until + GOES) { element.remove(); lines.delete(item); }
