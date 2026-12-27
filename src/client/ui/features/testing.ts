@@ -9,6 +9,7 @@ import { BOARDS, type BoardId } from '../../../rules/features/build';
 import { RESET_WORD, RETURN_WORD } from '../../../rules/features/testing';
 import { attemptsList } from './attempts';
 import { speedsList } from './speeds';
+import { NO_FILL } from '../no-fill';
 import { DEV, side, type App, type StartScreen } from './screen';
 import './testing.css';
 
@@ -30,7 +31,7 @@ function worldQuestion(app: App, { title, text, word, stay, go }: Question) {
   box.innerHTML = `<form method="dialog">
     <h2>${title}</h2>
     <p>${text}</p>
-    <label>Type ${word} to go ahead<input autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <label>Type ${word} to go ahead<input name="reset-word" ${NO_FILL} autocapitalize="characters" spellcheck="false"></label>
     <div class="answers"><button type="button">${stay}</button><button class="erase" disabled>${go}</button></div>
   </form>`;
   const input = box.querySelector('input')!, [keep, erase] = box.querySelectorAll('button') as unknown as [HTMLButtonElement, HTMLButtonElement];
