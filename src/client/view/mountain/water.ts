@@ -31,7 +31,7 @@ vec3 flowing(vec3 painted, vec4 mask, vec2 at) {
     ${falls.map(([u, v, y, wide, tu, tv, ou, ov]) => `{ vec2 r = at - vec2(${n(u!)}, ${n(v! - y! * RISE)}); float a = dot(r, vec2(${n(tu!)}, ${n(tv!)})), b = dot(r, vec2(${n(ou!)}, ${n(ov!)})), e = length(vec2(max(0., abs(a) - ${n(wide! * 0.4)}), b)); if (e < 2.2) { float wave = sin(e*11. - t*4.2 + ns(at*2.)*2.); c = mix(c, vec3(.90, .99, .965), smoothstep(.1, 1., wave)*exp(-e*2.1)*.62); c = mix(c, vec3(1.), (1. - smoothstep(.05, .34, e + (ns(at*7. + vec2(0., t*1.6)) - .5)*.3))*.8); } }`).join('\n    ')}
     painted = mix(painted, c*shade, flat_);
   }
-  if (fall > 0. && z > .0) { float s = ns(vec2(at.x*9., z*1.5 - t*2.5))*.55 + ns(vec2(at.x*21. + 7., z*2.2 - t*3.3))*.45; vec3 c = mix(vec3(.46, .80, .815), vec3(.70, .915, .895), smoothstep(.2, .55, s)); c = mix(c, vec3(.93, 1., .985), smoothstep(.55, .85, s)*.75); painted = mix(painted, c*shade, fall*smoothstep(.0, .12, z)*.9); }
+  if (fall > 0. && z > .0) { float s = ns(vec2(at.x*9., z*1.5 - t*2.5))*.55 + ns(vec2(at.x*21. + 7., z*2.2 - t*3.3))*.45; vec3 c = mix(vec3(.46, .80, .815), vec3(.70, .915, .895), smoothstep(.2, .55, s)); c = mix(c, vec3(.93, 1., .985), smoothstep(.55, .85, s)*.75*smoothstep(.1, .6, z)); c = mix(vec3(.485, .835, .800), c, smoothstep(.12, .5, z)); painted = mix(painted, c*shade, fall*smoothstep(.06, .1, z)*.94); }
   return painted; }`;
 }
 
