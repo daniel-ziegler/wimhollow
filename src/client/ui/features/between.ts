@@ -4,7 +4,7 @@ import './between.css';
 import { MOMENT, RULES, setRules, type Asked, type BetweenNews, type Rules, type WayName } from '../../../rules/features/between';
 import type { FoesName } from '../../../rules/features/offhands-try';
 import { ITEMS, WEAR_SLOTS, type ItemId } from '../../../rules/items';
-import { BETWEEN } from '../../../rules/patchwork';
+import { BETWEEN, REACH } from '../../../rules/patchwork';
 import { fightOf } from '../../fight';
 import { row } from '../board-text';
 import { draftTips } from '../tip';
@@ -14,38 +14,43 @@ import { side, type App, type StartScreen } from './screen';
 
 const TRYING = __TRY__.includes('show=between');
 const WAYS: Record<WayName, { name: string; tank: boolean; how: string }> = {
-  blocks: { name: 'Blocks well', tank: false, how: 'Raise the shield just before a hit. Full combos shorten its cooldown, and your whole blocks heal you.' },
-  dodges: { name: 'Dodges well', tank: false, how: 'You can dash twice in a row. Penalties: less sword damage, and longer cooldowns on shield and pendant.' },
-  behind: { name: 'Behind a tank', tank: true, how: 'A friend takes the hits, so you can go for damage. Penalties: longer cooldowns on shield, boots and pendant.' },
+  bugs: { name: 'Swarm of bugs', tank: false, how: 'New: the Beehive doubles every bug near it. Block, dash and swing in turn, so that each triggers the next.' },
+  coal: { name: 'Hot coal', tank: false, how: 'New: the Waking Coal strengthens sword and pendant, but patches that touch it stop working. Penalties: longer cooldowns on shield and boots.' },
+  blocks: { name: 'Blocks well', tank: false, how: 'Raise the shield just before a hit. Full combos and dashes shorten its cooldown, and your next combo heals you.' },
+  dodges: { name: 'Dodges well', tank: false, how: 'You can dash twice in a row, and a full combo makes the next dash heal you. Penalty: a longer cooldown on the shield.' },
+  behind: { name: 'Behind a tank', tank: true, how: 'A friend takes the hits, so you can go for damage. Penalties: longer cooldowns on shield and boots.' },
   today: { name: 'Today’s best five', tank: false, how: 'The patches and rules as they are in the game now, to compare.' },
 };
 const FIGHTS: Record<FoesName, string> = { imps: '30 imps', mixed: 'Mixed group', wartlock: 'The Wartlock' };
 const SWITCHES: { key: keyof Omit<Rules, 'between'>; name: string; off: string; on: string }[] = [
   { key: 'prices', name: 'Penalties', on: 'On', off: 'Off, as today' },
   { key: 'copies', name: 'Several of the same', on: 'Allowed', off: 'One of each, as today' },
-  { key: 'oneHeart', name: 'Hearts', on: 'Only one, +25 per gear it touches', off: 'Several, +40 each, as today' },
+  { key: 'hearts', name: 'Hearts', on: '+30 each, less when close together', off: '+40 each, as today' },
 ];
 
 /** What the tooltips of the draft's patches say. */
 function tips(): { readonly [I in ItemId]?: TipText } {
   if (!BETWEEN.on) return {};
-  const { prices, oneHeart } = RULES, limit = `once every ${MOMENT.every / 1000} s`, both = 'damage and healing', front = (text: string) => row('gains', 'Bonus', text), trigger = row('sets', 'Trigger', 'using the gear at the back'), penalty = row('pays', 'Penalty', 'main hand −25% damage, other gear +50% cooldown'), alone = (text: string) => `<p class="none">Nothing at the back: ${text}</p>`;
+  const { prices, hearts } = RULES, limit = `once every ${MOMENT.every / 1000} s`, both = 'damage and healing', front = (text: string) => row('gains', 'Bonus', text), trigger = row('sets', 'Trigger', 'using the gear at the back'), penalty = row('pays', 'Penalty', 'main hand −25% damage, other gear +50% cooldown'), alone = (text: string) => `<p class="none">Nothing at the back: ${text}</p>`;
   const charm = (pockets: number, ...does: string[]): TipText => ({ is: `Charm · ${pockets} ${pockets === 1 ? 'pocket' : 'pockets'}`, does });
+  const bug = (...does: string[]): TipText => ({ is: 'Bug · 1 pocket', does });
   return {
-    bramble_thorn: prices ? charm(1, front(`+40% ${both}`), penalty, alone('+15%, no penalty')) : charm(1, front(`+20% ${both}`)),
+    bramble_thorn: prices ? charm(1, front(`+40% ${both}`), row('pays', 'Sharp left side', 'main hand −25% damage, other gear +50% cooldown, and a patch stops working')) : charm(1, front(`+20% ${both}`)),
     quick_feather: prices ? charm(1, front('+35% speed'), penalty, alone('+12%, no penalty')) : charm(1, front('+20% speed')),
     twin_cherry: prices ? charm(2, front('happens twice, the second at half strength'), penalty, alone('no effect')) : charm(2, front('happens twice, the second at half strength')),
-    firefly: charm(1, trigger, front(`next use +60%, ${limit}`)),
-    queen_bee: charm(1, trigger, front(`ready ${MOMENT.sooner / 1000} s sooner, ${limit}`)),
+    firefly: bug(trigger, front(`next use +60%, ${limit}`)),
+    queen_bee: bug(trigger, front(`ready ${MOMENT.sooner / 1000} s sooner, ${limit}`)),
     balm_leaf: charm(1, trigger, front(`next use also heals 8, ${limit}`)),
-    ladybird: charm(1, front(`+10% ${both}, front and back`)),
-    ...(oneHeart && { quilted_heart: { is: 'Heart · 1 pocket', does: [front('+25 health per piece of gear it touches')] } }),
+    ladybird: bug(front(`+10% ${both}, front and back`)),
+    beeswax: { is: 'Area · 3 pockets', does: [row('gains', `Bugs within ${REACH} steps`, 'bonus doubled')] },
+    waking_coal: { is: 'Area · 3 pockets', does: [row('gains', `Gear within ${REACH} steps`, `+30% ${both}`), ...(prices ? [row('pays', 'Patches that touch it', 'stop working')] : [])] },
+    ...(hearts && { quilted_heart: { is: 'Heart · 1 pocket', does: [row('gains', 'You', '+30 health'), row('pays', `Each heart within ${REACH} steps`, '−10 health')] } }),
   };
 }
 
 function page(app: App) {
   const small = matchMedia('(max-width: 740px), (max-height: 500px)').matches;
-  let way: WayName = 'blocks', foes: FoesName | null = null, last: FoesName = 'imps', tank = false;
+  let way: WayName = 'bugs', foes: FoesName | null = null, last: FoesName = 'imps', tank = false;
   document.body.classList.add('trying-between');
   draftTips(tips);
   const box = document.createElement('div'); box.className = 'between-try';

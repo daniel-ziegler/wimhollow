@@ -41,3 +41,8 @@
 .trying-between #hud .worse { color: #c2261f; }
 /* The numbers of the gear come before what the stitches mean. */
 .trying-between .patchwork .sum .stitch-key:not(:has(.between-key)) { order: 1; }
+/* What a patch reaches: faint always, clear while it is pointed at. */
+.trying-between .patchwork .area { opacity: .4; pointer-events: none; transition: opacity .12s; fill-opacity: .14; stroke-width: 2.5; stroke-dasharray: 7 6; }
+.trying-between .patchwork .area.quiet { opacity: 0; }
+.trying-between .patchwork .area.on { opacity: 1; fill-opacity: .3; }
+.trying-between .patchwork .stopped { pointer-events: none; }
