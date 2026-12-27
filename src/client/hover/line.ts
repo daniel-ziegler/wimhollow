@@ -1,7 +1,7 @@
 // The outline around whatever the mouse points at. It is drawn over the finished picture, so it shows through whatever stands in front:
 // first the target alone as a mask, then how far each point is from it, then a line at a given distance.
 import * as THREE from 'three';
-import { linesOf } from '../view/fused';
+import { linesOf, type Bend } from '../view/fused';
 import { INK_VALUES, type Batch } from '../view/ink';
 import type { Side } from './info';
 
@@ -46,11 +46,14 @@ const quad = new THREE.PlaneGeometry(2, 2), flat = new THREE.OrthographicCamera(
 const paint = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, blending: THREE.Blending = THREE.NoBlending) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: QUAD, fragmentShader, uniforms, depthTest: false, depthWrite: false, transparent: true, blending });
 const target = () => new THREE.WebGLRenderTarget(64, 64, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
 
+/** Covers a part of the target in the mask. */
+const covers = () => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: MASK_VERTEX, fragmentShader: 'precision highp float; out vec4 o; void main() { o = vec4(1.); }', uniforms: { ...INK_VALUES }, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
+
 export class Lines {
   /** What to draw around now. */
   all: Lined[] = [];
   private readonly mask = target(); private readonly half = target();
-  private readonly solid = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: MASK_VERTEX, fragmentShader: 'precision highp float; out vec4 o; void main() { o = vec4(1.); }', uniforms: { ...INK_VALUES }, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
+  private readonly solid = covers(); private readonly bent = new Map<Bend, THREE.ShaderMaterial>();
   private readonly across = paint(ACROSS, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uMost: { value: 1 }, uSoft: { value: 0 } });
   private readonly line = paint(LINE, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uMost: { value: 1 }, uPx: { value: 1 }, uCome: { value: 0 }, uGo: { value: 1 }, uDark: INK_VALUES.uDark ?? { value: 0 }, uLight: { value: new THREE.Color() }, uPale: { value: new THREE.Color() } }, THREE.NormalBlending);
   private readonly parts = new THREE.Scene(); private readonly pool: THREE.Mesh[] = [];
@@ -81,7 +84,10 @@ export class Lines {
     };
     if ('thing' in shape) for (const p of this.found.get(shape.thing) ?? []) add(p.shape, p.place);
     else if ('soft' in shape) for (const m of shape.soft) add(m.geometry, m.matrixWorld, m.material as THREE.Material);
-    else linesOf(shape.figure, add);
+    else linesOf(shape.figure, (part, place, bend) => {
+      if (bend && !this.bent.has(bend)) this.bent.set(bend, bend(covers()));
+      add(part, place, bend && this.bent.get(bend));
+    });
     this.pool.forEach((mesh, i) => { mesh.visible = i < used.length; });
     return used;
   }

@@ -73,6 +73,9 @@ export const GEAR_ITEMS = {
   pail: { name: 'Pail', group: 'tools' },
   /** For the river, see features/canoe.ts. */
   canoe: { name: 'Canoe', group: 'tools', use: 'Place' },
+  /** What Ondalo trades, see features/trader.ts. The backpack makes room in the bag for as long as someone has it (spacesIn in items.ts). */
+  homeward_button: { name: 'Homeward Button', group: 'tools', own: true },
+  deeper_backpack: { name: 'Deeper Backpack', group: 'tools', own: true },
   dewberry_seed: { name: 'Dewberry seed', group: 'plants', use: 'Plant' },
   bellsquash_seed: { name: 'Bellsquash seed', group: 'plants', use: 'Plant' },
   moonmorel_seed: { name: 'Moonmorel spore', group: 'plants', use: 'Plant' },
