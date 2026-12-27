@@ -7,7 +7,7 @@ import { clamp } from '../../rules/numbers';
 
 /** lasts: how long a spot burns, in milliseconds. slow and fast: how quickly the tip has to move to leave any fire, and all of it, in tiles a second. */
 export const BLAZE = tuned('fire_pendant', 'Fire behind a swing', { lasts: 270, wide: 0.72, torn: 1, licks: 0.16, embers: 1, slow: 7, fast: 20 }, {
-  lasts: ['How long it burns, ms', 40, 900], wide: ['How much of the blade leaves fire', 0.1, 1], torn: ['How torn it is', 0, 2.5], licks: ['Tongues past the tip', 0, 0.6], embers: ['Embers', 0, 2], slow: ['Slowest swing that leaves fire', 0, 30], fast: ['Swing that leaves all of it', 5, 60],
+  lasts: ['How long it burns, ms', 40, 900], wide: ['How much of the blade leaves fire', 0.1, 1], torn: ['How torn it is', 0, 2.5], licks: ['Tongues past the tip', 0, 0.6], embers: ['Embers', 0, 2], slow: ['Slowest swing that leaves fire', 0, 80], fast: ['Swing that leaves all of it', 5, 150],
 });
 
 /** What the weapon and the look of its element make of it, each as a part of the game's own value, so 1 everywhere is as in the game.
