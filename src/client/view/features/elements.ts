@@ -231,7 +231,7 @@ class ElementScene implements Scene {
   private edge(person: Person, e: Element, now: number, ms: number, seconds: number) {
     const blade = this.bladeOf(person.id), busy = this.fight.busy(person.id, now), { shown, pose } = person, stopped = this.fight.frozen && person.id === this.game.you;
     blade.roused += (Number(busy) - blade.roused) * (1 - Math.exp(-seconds * (busy ? 32 : 5)));
-    const on = blade.coat.frame(e, now, person.id, shown, blade.roused, stopped ? 0 : ms);
+    const on = blade.coat.frame(e, now, person.id, shown, blade.roused, stopped ? 0 : ms, this.fight.swings.get(person.id)?.move);
     if (pose?.blade) pose.blade = { ...pose.blade, glow: Coat.glow(e) * (0.1 + 0.9 * blade.roused), light: Coat.light(e) };
     if (on) { const power = Math.max(0.4 * blade.roused, 0.8 * on.wake); if (power > 0.02) this.use(e, 0).gleam(on, power); }
     for (const { power, ...at } of blade.trails.frame(stopped ? 0 : ms, now, shown, pose?.turn ?? shown.facing)) this.use(e, 0).gleam(at, power);
