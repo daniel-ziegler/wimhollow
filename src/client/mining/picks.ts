@@ -10,16 +10,17 @@ const { woods, golds, teals } = COLORS;
 
 export interface Pick {
   name: string; item: ItemId;
-  /** Blows that a rock takes without any skill, and good blows for each way to mine. */
-  plain: number; crack: number; beat: number; big: number;
+  /** Blows that a rock takes without any skill. */
+  plain: number;
+  /** How much wear it takes until it is blunt. */ lasts: number;
   /** How much heavier than the first one it feels. */
   heavy: number;
 }
 const id = (name: string) => name as ItemId; // only this page knows them, so they are in no bag and no save
 export const PICKS = {
-  stone: { name: 'Stone', item: id('pick_stone'), plain: 6, crack: 3, beat: 4, big: 2, heavy: 1 },
-  amber: { name: 'Amber', item: id('pick_amber'), plain: 5, crack: 3, beat: 3, big: 2, heavy: 1.12 },
-  iron: { name: 'Iron', item: id('pick_iron'), plain: 4, crack: 2, beat: 3, big: 1, heavy: 1.28 },
+  stone: { name: 'Stone', item: id('pick_stone'), plain: 14, lasts: 80, heavy: 1 },
+  amber: { name: 'Amber', item: id('pick_amber'), plain: 10, lasts: 130, heavy: 1.12 },
+  iron: { name: 'Iron', item: id('pick_iron'), plain: 7, lasts: 200, heavy: 1.28 },
 } as const satisfies Record<string, Pick>;
 export type PickName = keyof typeof PICKS;
 

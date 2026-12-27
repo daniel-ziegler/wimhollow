@@ -3,18 +3,17 @@ import './mining.css';
 import type { Find } from './mining';
 import { PICKS, type PickName } from './picks';
 
-export type Way = 'crack' | 'beat' | 'big';
+export type Way = 'both' | 'crack';
 export type Luck = 0 | 2 | 5;
 const coarse = matchMedia('(pointer: coarse)').matches, press = coarse ? 'Tap' : 'Click';
 const WAYS: Record<Way, { name: string; says: string }> = {
-  crack: { name: 'Follow the crack', says: `${press} the glint. The crack runs on.` },
-  beat: { name: 'Keep the beat', says: `${press} each time the ring closes.` },
-  big: { name: 'One big blow', says: 'Hold, then let go as the ring closes.' },
+  both: { name: 'Big blows', says: `Hold on the glint. Let go as the ring closes.` },
+  crack: { name: 'Quick taps', says: `${press} the glint. The crack runs on.` },
 };
-const QUICK: Record<Way, string> = { crack: 'Only want the ore? Hold anywhere on the rock.', beat: 'Only want the ore? Just hold.', big: `Only want the ore? ${press} quickly.` };
+const QUICK = 'Good hits in a row get faster and stronger. A wrong spot throws the pickaxe back and chips the ore.';
 const COUNTS = [['stone', 'Stone'], ['amber', 'Amber'], ['iron_nugget', 'Iron'], ['dawnsilver', 'Dawnsilver'], ['starlit', 'Starlit']] as const;
 
-interface Calls { way(way: Way): void; pick(pick: PickName): void; luck(luck: Luck): void; sound(on: boolean): void; wake(): void }
+interface Calls { way(way: Way): void; pick(pick: PickName): void; luck(luck: Luck): void; tires(on: boolean): void; sharpen(): void; sound(on: boolean): void; wake(): void }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
 export class Panel {
@@ -23,7 +22,7 @@ export class Panel {
   private readonly tabs = new Map<Way, HTMLButtonElement>();
   private readonly says = el('p', 'says'); private readonly quick = el('p', 'quick');
   private readonly found = el('p', 'found');
-  private way: Way = 'crack'; private told = 0;
+  private way: Way = 'both'; private readonly sharpen = el('button', 'sharpen', 'Sharpen'); private readonly picks: HTMLElement[]; private readonly grump = el('div', 'grump'); private readonly breath = el('div', 'breath'); private told = 0;
 
   constructor(private readonly calls: Calls) {
     document.body.classList.add('mining');
@@ -39,12 +38,17 @@ export class Panel {
     const luck = this.choices('Clovers of luck', [['0', '0'], ['2', '2'], ['5', '5']] as const, '0', n => calls.luck(Number(n) as Luck));
     const sound = el('button', 'sound', 'Sound on'); sound.type = 'button'; sound.id = 'mining-sound';
     sound.addEventListener('click', () => { const on = sound.textContent !== 'Sound on'; sound.textContent = on ? 'Sound on' : 'Sound off'; calls.sound(on); sound.blur(); });
-    foot.append(pick, luck, sound);
+    const tires = this.choices('Stamina', [['on', 'On'], ['off', 'Off']] as const, 'on', t => calls.tires(t === 'on'));
+    this.picks = [...pick.querySelectorAll('button')];
+    this.sharpen.type = 'button'; this.sharpen.id = 'sharpen'; this.sharpen.addEventListener('click', () => { calls.sharpen(); this.sharpen.blur(); });
+    pick.lastElementChild!.append(this.sharpen);
+    this.grump.innerHTML = '<svg viewBox="0 0 48 30" width="48" height="30" aria-hidden="true"><path d="M4 20c3-9 10-14 15-9s-3 13-7 9 5-17 14-15 5 16-1 16-3-14 7-16 14 7 10 13"/></svg>';
+    foot.append(pick, tires, luck, sound);
     for (const [id, name] of COUNTS) { const row = el('span', id), value = el('b', '', '0'); row.append(value, name); row.hidden = id !== 'stone'; bag.append(row); this.has.set(id, { count: 0, value, row }); }
     this.found.setAttribute('role', 'status');
     const head = el('div', 'head'); head.append(top, this.says, this.quick);
-    root.append(head, bag, foot, this.found); document.body.append(root);
-    this.choose('crack');
+    root.append(head, bag, foot, this.breath, this.grump, this.found); document.body.append(root);
+    this.choose('both');
   }
   private choices<T extends string>(name: string, all: readonly (readonly [T, string])[], first: T, call: (choice: T) => void) {
     const box = el('div', 'choice'), row = el('div'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', name);
@@ -55,13 +59,27 @@ export class Panel {
   choose(way: Way) {
     this.way = way;
     for (const [w, b] of this.tabs) b.setAttribute('aria-pressed', String(w === way));
-    this.says.textContent = WAYS[way].says; this.quick.textContent = QUICK[way]; this.quick.hidden = this.mines[way].count > 3;
+    this.says.textContent = WAYS[way].says; this.quick.textContent = QUICK; this.quick.hidden = this.mines[way].count > 3;
     this.calls.way(way);
   }
-  mined(way: Way, _ore: Find, _good: boolean, star: boolean) {
-    const m = this.mines[way]; m.count++; m.label.textContent = `${m.count} ${m.count === 1 ? 'rock' : 'rocks'}`;
+  /** took: how long the rock took, in milliseconds. */
+  mined(way: Way, took: number, star: boolean) {
+    const m = this.mines[way]; m.count++; m.label.textContent = `${m.count} ${m.count === 1 ? 'rock' : 'rocks'}, last ${(took / 1000).toFixed(1)} s`;
     if (way === this.way && m.count > 3) this.quick.hidden = true;
     if (star) this.add('starlit');
+  }
+  /** worn: from 0 for sharp to 1 for blunt. */
+  wear(pick: PickName, worn: number) {
+    const b = this.picks[(Object.keys(PICKS) as PickName[]).indexOf(pick)]!;
+    b.style.setProperty('--sharp', `${Math.round((1 - worn) * 100)}%`); b.classList.toggle('worn', worn > 0.01); b.classList.toggle('blunt', worn >= 1);
+    this.sharpen.classList.toggle('needed', worn >= 1);
+  }
+  /** A scribble over the head of someone who is a little unhappy. */
+  grumble(at: { x: number; y: number } | null) { this.grump.classList.toggle('shows', !!at); if (at) this.grump.style.transform = `translate(${at.x - 24}px, ${at.y - 34}px)`; }
+  /** at: beside the player on the screen, or null while nobody needs to know. */
+  stamina(share: number, winded: boolean, at: { x: number; y: number } | null) {
+    this.breath.classList.toggle('shows', !!at); this.breath.classList.toggle('winded', winded);
+    if (at) { this.breath.style.transform = `translate(${at.x - 44}px, ${at.y - 12}px)`; this.breath.style.setProperty('--left', `${Math.round(share * 100)}%`); }
   }
   private add(id: string) { const h = this.has.get(id); if (!h) return; h.count++; h.value.textContent = String(h.count); h.row.hidden = false; h.row.classList.remove('up'); void h.row.offsetWidth; h.row.classList.add('up'); }
   got(item: Find, _star: boolean) { this.add(item); }

@@ -8,11 +8,11 @@
 #mining button:focus-visible { outline: 3px solid #fff8e4; outline-offset: 2px; }
 #mining p { margin: 0; }
 #mining .head { display: grid; justify-items: center; gap: 6px; text-align: center; text-shadow: 0 1px 3px #1d1830, 0 0 10px #1d183099; }
-#mining .ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 5px; border-radius: 17px; background: #1d1830d9; width: min(100%, 540px); text-shadow: none; }
+#mining .ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 5px; border-radius: 17px; background: #1d1830d9; width: min(100%, 420px); text-shadow: none; }
 #mining .ways button { display: grid; align-content: center; padding: 6px 8px; line-height: 1.15; }
 #mining small { font-size: 13px; font-weight: 500; opacity: .75; }
 #mining .says { font-size: 17px; font-weight: 700; margin-top: 4px; }
-#mining .quick { font-size: 14px; }
+#mining .quick { font-size: 14px; max-width: 420px; text-wrap: balance; }
 #mining .bag { position: absolute; right: 12px; top: 50%; display: grid; gap: 4px; justify-items: end; }
 #mining .bag span { background: #1d1830cc; border-radius: 10px; padding: 4px 10px; font-size: 14px; }
 #mining .bag span[hidden] { display: none; }
@@ -28,7 +28,21 @@
 #mining .sound { padding: 0 14px; }
 #mining .found { position: absolute; transform: translate(-50%, -60%) scale(.8); opacity: 0; font-weight: 700; font-size: 17px; white-space: nowrap; background: #1d1830e0; color: #fff8e4; border-radius: 12px; padding: 5px 12px; transition: opacity .25s, transform .25s; }
 #mining .found.good { background: #f5e9d2; color: #1d1830; } #mining .found.star { background: #6d63c6; color: #fff; font-size: 21px; }
+#mining .found.row { background: #f5e9d2; color: #1d1830; }
+/* How sharp a pickaxe still is: a line along its button. */
+#mining .choice button.worn { box-shadow: inset 0 -4px 0 #00000026; background-image: linear-gradient(90deg, #5a9c4a var(--sharp), transparent 0); background-size: 100% 4px; background-position: bottom; background-repeat: no-repeat; }
+#mining .choice button.blunt { box-shadow: inset 0 -4px 0 #d2553f; }
+#mining .choice button.sharpen.needed { background: #d2553f; color: #fff; }
+#mining .grump { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .12s; }
+#mining .grump.shows { opacity: 1; filter: drop-shadow(0 0 1px #fff8e4) drop-shadow(0 0 1px #fff8e4); }
+#mining .grump path { fill: none; stroke: #1d1830; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 150; }
+#mining .grump.shows path { animation: scribble .3s ease-out; }
+@keyframes scribble { from { stroke-dashoffset: 150; } }
+/* Stamina: a ring beside the head that empties. */
+#mining .breath { position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; border: 3px solid #1d1830; opacity: 0; transition: opacity .3s; background: radial-gradient(circle, #1d1830 0 35%, transparent 37%), conic-gradient(#9ed36a var(--left), #1d183099 0); }
+#mining .breath.shows { opacity: 1; }
+#mining .breath.winded { background: radial-gradient(circle, #1d1830 0 35%, transparent 37%), conic-gradient(#f0876a var(--left), #1d183099 0); }
 #mining .found.shows { opacity: 1; transform: translate(-50%, -100%) scale(1); transition: opacity .1s, transform .16s cubic-bezier(.3, 1.6, .6, 1); }
 @media (max-width: 480px) { #mining .ways button { font-size: 14px; padding: 6px 4px; } #mining .choice button { padding: 0 9px; } #mining .foot { gap: 6px; } #mining .says { font-size: 15px; } #mining .sound { order: 3; } }
 @media (max-height: 460px) { #mining .quick { display: none; } }
-@media (prefers-reduced-motion: reduce) { #mining .up { animation: none; } #mining .found { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #mining .up, #mining .grump path { animation: none !important; } #mining .found { transition: none; } }

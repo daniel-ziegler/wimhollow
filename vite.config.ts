@@ -19,7 +19,7 @@ const onePage: Plugin = {
       else if (name.endsWith('.css')) html = html.replace(tag, () => `<style>${file.source}</style>`);
       if (file !== page) delete bundle[name];
     }
-    page.source = html.replace('<script src="/still.js"></script>', '').replace(/<link rel="icon"[^>]*>/, `<meta name="claude:search" content="${process.env.SHOW === 'mining' ? 'Three ways to mine a rock, to try side by side: follow the crack, keep the beat, or one big blow. Rocks with amber, iron and Dawnsilver crack and break in a 3D forest clearing, with a choice of pickaxe and luck and a count of rocks for each way.' : 'A version of the game Wimhollow to try before it goes online. Walk through isometric 3D woods and try what is new.'}">`)
+    page.source = html.replace('<script src="/still.js"></script>', '').replace(/<link rel="icon"[^>]*>/, `<meta name="claude:search" content="${process.env.SHOW === 'mining' ? 'Two ways to mine a rock by following its crack, to try side by side: big blows let go at the right moment, or quick taps. Good hits in a row get faster, and bad ones cost stamina and wear. Rocks with amber, iron and Dawnsilver crack and break in a 3D forest clearing, with a choice of pickaxe and luck and a count of rocks for each way.' : 'A version of the game Wimhollow to try before it goes online. Walk through isometric 3D woods and try what is new.'}">`)
       .replace(/<title>[^<]*<\/title>/, title => (process.env.SHOW === 'mining' ? '<title>Mining tryout</title>' : title));
   },
 };

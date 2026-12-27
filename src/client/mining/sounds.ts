@@ -62,6 +62,16 @@ export class MiningSounds {
   star() { const t = this.time; if (t !== null) [0, 2, 4, 5, 7].forEach((n, i) => this.bell(t + i * 0.075, NOTES[n]! * 2, 0.11, 1.1)); }
   grows() { const t = this.time; if (t === null) return; this.tone(t, 0.2, 90, 55, 0.22); this.hiss(t, 0.22, 380, 200, 0.16, 0.05); }
   ready() { const t = this.time; if (t !== null) this.bell(t, 1568, 0.06, 0.25); }
+  /** Off the wrong spot: a dull clank that sinks, and the handle humming in the hands. */
+  clank(heavy: number) {
+    const t = this.time; if (t === null) return;
+    for (const [f, v, l] of [[610, 0.26, 0.3], [887, 0.18, 0.24], [1423, 0.12, 0.16]] as const) this.tone(t, l, f / heavy, f / heavy * 0.9, v, 'triangle');
+    for (let i = 0; i < 5; i++) this.tone(t + 0.07 + i * 0.045, 0.05, 150, 120, 0.2 * 0.72 ** i, 'triangle');
+  }
+  /** A stone along the edge, twice. */
+  sharpen() { const t = this.time; if (t !== null) for (const d of [0, 0.22]) this.hiss(t + d, 0.17, 2600, 5600, 0.3, 0.05, 3); }
+  /** Out of breath: two soft puffs. */
+  tired() { const t = this.time; if (t !== null) for (const d of [0.3, 0.95]) { this.hiss(t + d, 0.32, 700, 420, 0.14, 0.12); this.hiss(t + d + 0.34, 0.26, 460, 300, 0.08, 0.08); } }
   /** The strain of a raised pickaxe. share: how far along, from 0 to 1, or null when it is over. */
   strain(share: number | null) {
     const a = this.audio;
