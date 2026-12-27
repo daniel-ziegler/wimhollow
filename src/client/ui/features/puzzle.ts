@@ -86,7 +86,7 @@ export const puzzle: StartScreen = app => {
       const thing = thingOf(garden);
       fencing.sync(thing?.state);
       if (garden.alone) { fencing.open = thing !== undefined && (!garden.lesson || app.game.intro || isLessonOpen(app.game.land.things.values())); continue; }
-      fencing.open = open || app.game.intro; open &&= fencing.solved;
+      fencing.open = (open || app.game.intro) && thing !== undefined; open &&= fencing.solved;
     }
   };
 

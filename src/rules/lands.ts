@@ -21,6 +21,7 @@ import { BY_THE_WATER } from './shore-rocks-map';
 import { GAPS_FURTHER, withSolidRocks } from './solid-rocks';
 import { TO_FURTHER_HOLLOW, trailTo, withTrail } from './trail';
 import { FURTHER_LEFT, withPondsMoved, withWaterfall } from './waterfall';
+import { withIntroTrail } from './intro-land';
 import { inTheWay, WIDE, WIDE_GAPS, withOpenings, withPlaces } from './wide-land';
 import { HOLLOW_BY, TO_WIDE_HOLLOW, WIDE_DIRT, WIDE_GLADE, WIDE_PONDS } from './wide-map';
 import { wider, withoutLake } from './wider-land';
@@ -60,6 +61,8 @@ const wide = (more = (land: WorldMap) => land, dry?: (points: Layout['ponds'][nu
 
 /** Whether a pond would run into the river that flows west, or nearly. */
 const byTheRiver = (points: Layout['ponds'][number]) => points.some(([x, z]) => WESTWARD.course.some(p => Math.abs(p[0] - x) < 11 && Math.abs(p[1] - z) < 11));
+
+const riverWest = () => withCoast(wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true, true, true), byTheRiver), RIVER_WEST);
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {
@@ -114,13 +117,15 @@ export const LANDS = {
   /** The same, where the boulders of the brook have twelve shapes and many sizes. */
   'wide-7': () => withCoast(wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true, true)), RAGGED),
   /** The same, where the river of the Boulder Brook runs west into the sea, with high bridges over it, and no pond lies close to it. See `WESTWARD` in brook.ts. */
-  'wide-8': () => withCoast(wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true, true, true), byTheRiver), RIVER_WEST),
+  'wide-8': riverWest,
+  /** Only for the world `intro`: the same with a dirt path along the whole longer first trail. See intro-land.ts. */
+  'intro-1': () => withIntroTrail(riverWest()),
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'wide-8', intro: 'wide-8' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'wide-8', intro: 'intro-1' } as const satisfies Record<string, LandName>;
 export type WorldName = keyof typeof WORLDS;
 /** The world everyone plays in, at the plain address: the bigger one with the guided start. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. `intro` is the bigger one with the new first 15 minutes, for trying them before they come to `wide`. */
 export const HOME = 'wide' satisfies WorldName;

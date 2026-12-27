@@ -6,6 +6,7 @@ import { tileAt } from '../map';
 import { revivedOn } from '../waterfall';
 import type { Player } from '../world';
 import type { Feature } from './feature';
+import { GARDENS } from './puzzle-board';
 
 /** From the last heart until they lie beside the waterfall, in milliseconds. By then their screen is all dark. */
 export const FALLS = 2600;
@@ -23,8 +24,8 @@ const BEFORE = 24;
 function onTheWay(adventure: Adventure): { x: number; z: number } | null {
   const { mantis, places } = adventure.land.map;
   if (!isIntro(adventure) || !hasReached(adventure, 'imps') || !mantis || !places) return null;
-  const [x, z] = places.firstImps, imps = { x, z }, glade = places.hedge.clearings.find(c => c.stage === 1);
-  const [fight, from] = hasReached(adventure, 'mantis') || !glade ? [mantis, imps] : [imps, glade], share = BEFORE / Math.hypot(from.x - fight.x, from.z - fight.z);
+  const [x, z] = places.firstImps, imps = { x, z }, puzzle = GARDENS.find(g => g.chest);
+  const [fight, from] = hasReached(adventure, 'mantis') || !puzzle ? [mantis, imps] : [imps, puzzle], share = BEFORE / Math.hypot(from.x - fight.x, from.z - fight.z);
   const near = { x: fight.x + (from.x - fight.x) * share, z: fight.z + (from.z - fight.z) * share };
   // On a path, where no tree hides them.
   for (let r = 0; r < BEFORE; r += 0.5) for (let turn = 0; turn < 6.28; turn += 0.5 / Math.max(r, 0.5)) {

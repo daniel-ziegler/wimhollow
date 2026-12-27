@@ -11,6 +11,7 @@ import { hasRoom } from './storage';
 import { CAIRNS_REACH } from './cairns';
 import { keyTaken } from './chest';
 import { acornSpots, behindVine, truffleSpots } from './crow';
+import { isIntro } from './guide-steps';
 import type { Feature } from './feature';
 import { branchSpots, inHollow, mossSpots, mountainSpots, reedSpots, stoneSpots, type Spot } from './gathering-spots';
 import { SPREAD } from './area-mix';
@@ -99,6 +100,8 @@ function layAgain(adventure: Adventure, items: readonly string[]) {
   adventure.remember('gathering:spread', SPREAD);
 }
 
+/** Worlds where something waits for the end of the longer first trail. */
+const waiting = new WeakSet<Adventure>();
 export const gathering: Feature = {
   open(adventure) {
     // Glowcaps grow only in the Hollow. Some used to grow around the first puzzles, and saved worlds still have those.
@@ -110,6 +113,8 @@ export const gathering: Feature = {
     const { places } = adventure.land.map, lying: typeof LYING = { ...LYING, ...(adventure.gear && GEAR_LYING) };
     if (places && adventure.recall('gathering:spread') !== SPREAD) layAgain(adventure, Object.keys(lying));
     if (places) for (const [item, spots] of Object.entries(WIDE_LYING)) lying[item as ItemId] = a => spots(a.land, closedWithGear(a), hides);
+    // Gem seeds come later on the longer first trail.
+    if (isIntro(adventure)) { waiting.add(adventure); delete lying.gem_seed; for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'gem_seed') adventure.remove(thing); adventure.remember('gathering:gem_seed', false); }
     const kept = places ? adventure.thingsOf('pickup') : [];
     for (const [item, spots] of Object.entries(lying)) {
       const key = `gathering:${item}`;
@@ -128,6 +133,7 @@ export const gathering: Feature = {
     }
   },
   step(adventure) {
+    if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); gathering.open!(adventure); }
     for (const thing of adventure.things.values())
       if (thing.kind === 'pickup' && thing.state.gone && adventure.now >= Number(thing.state.until)) adventure.change(thing, { gone: false, until: 0 });
   },
