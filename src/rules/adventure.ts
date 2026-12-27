@@ -10,7 +10,7 @@ import type { Cleared, Land } from './land';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
 import { spotFor, type Place } from './spots';
 import type { Think } from './talks';
-import { thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
+import { farFrom, thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
 import type { Player, World } from './world';
 
 export type Note = string | number | boolean | null | Note[] | { [key: string]: Note };
@@ -234,7 +234,7 @@ export class Adventure {
       case 'use': {
         const thing = this.things.get(message.id);
         // Someone else may have been quicker, or it is just out of reach here. Neither needs a message.
-        if (!thing || useWord(thing) === null || Math.hypot(thing.x - player.x, thing.z - player.z) > USE_REACH + USE_SLACK) return;
+        if (!thing || useWord(thing) === null || farFrom(thing, player) > USE_REACH + USE_SLACK) return;
         const users = this.features.filter(f => f.use?.[thing.kind]);
         for (const feature of users) this.guarded(feature, `use ${thing.kind}`, () => feature.use![thing.kind]!(this, player, thing));
         if (!users.length) this.say(player, 'This does nothing yet.');

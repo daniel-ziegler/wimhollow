@@ -1,7 +1,7 @@
 // Walking to something you clicked or pointed at with E, and gathering it there. Any other key, click or touch ends it.
 import { STEP_MS, USE_REACH } from '../rules/config';
 import type { Move } from '../rules/land';
-import { solidRadius, useWord, type Thing } from '../rules/things';
+import { farFrom, solidRadius, useWord, type Thing } from '../rules/things';
 import { wayAround } from '../rules/features/way';
 import type { Game } from './game';
 
@@ -61,7 +61,7 @@ export class Errand {
   }
 
   private arrive(thing: Thing) { this.stop(); if (useWord(thing)) this.use(thing); return null; }
-  private far({ x, z }: Thing) { const { position } = this.game; return Math.hypot(x - position.x, z - position.z); }
+  private far(thing: Thing) { return farFrom(thing, this.game.position); }
   /** Nobody can stand in a planter, so the way there ends beside it. */
   private beside(thing: Thing) {
     const far = this.far(thing), { position } = this.game;

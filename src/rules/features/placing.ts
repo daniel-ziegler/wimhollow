@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
 import type { Items } from '../items';
-import type { Thing } from '../things';
+import { farFrom, type Thing } from '../things';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { planterWord, takeBack } from './farming';
@@ -20,7 +20,7 @@ export const placing: Feature = {
   /** { remove } takes back the plant or workbench with that number. */
   ask(adventure: Adventure, player, { remove }) {
     const thing = typeof remove === 'number' ? adventure.things.get(remove) : undefined;
-    if (!thing || removeWord(thing) === null || isDown(adventure, player) || Math.hypot(thing.x - player.x, thing.z - player.z) > USE_REACH + USE_SLACK) return;
+    if (!thing || removeWord(thing) === null || isDown(adventure, player) || farFrom(thing, player) > USE_REACH + USE_SLACK) return;
     if (thing.kind === 'planter') { takeBack(adventure, player, thing); return; }
     adventure.remove(thing);
     adventure.give(player, givesBack(thing));

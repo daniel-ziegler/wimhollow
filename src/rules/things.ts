@@ -88,11 +88,17 @@ export type ThingKind = keyof typeof THINGS;
 export const isThingKind = (value: unknown): value is ThingKind => typeof value === 'string' && Object.hasOwn(THINGS, value);
 export const thingInfo = (kind: ThingKind): ThingInfo => THINGS[kind];
 export const solidRadius = ({ kind, state }: Thing) => { const { radius } = thingInfo(kind); return typeof radius === 'number' ? radius : radius(state); };
-/** The point of a thing that is nearest to a spot: its middle, or for a wall or door anywhere along it. */
+/** The point of a thing that is nearest to a spot: its middle, or anywhere along a wall, a door or a canoe. */
 export function nearestOn({ kind, x, z, state }: Thing, to: { x: number; z: number }): { x: number; z: number } {
+  if (kind === 'canoe') {
+    const way = Number(state.turn) * Math.PI / 2, dx = Math.sin(way), dz = Math.cos(way), on = Math.max(-1.3, Math.min(1.3, (to.x - x) * dx + (to.z - z) * dz));
+    return { x: x + dx * on, z: z + dz * on };
+  }
   if (thingInfo(kind).grid !== 'edge') return { x, z };
   const along = (middle: number, at: number) => Math.max(middle - 0.5, Math.min(middle + 0.5, at));
   return Number(state.turn) % 2 ? { x, z: along(z, to.z) } : { x: along(x, to.x), z };
 }
+/** How far someone is from a thing, as far as reaching it goes. */
+export const farFrom = (thing: Thing, from: { x: number; z: number }) => { const at = nearestOn(thing, from); return Math.hypot(at.x - from.x, at.z - from.z); };
 /** The word for using it now, or null. */
 export const useWord = ({ kind, state }: Thing) => thingInfo(kind).use?.(state) ?? null;

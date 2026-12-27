@@ -3,7 +3,7 @@
 import { USE_REACH } from '../../../rules/config';
 import { removeWord } from '../../../rules/features/placing';
 import { itemInfo, type ItemId } from '../../../rules/items';
-import type { Thing } from '../../../rules/things';
+import { farFrom, type Thing } from '../../../rules/things';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
 import { ghostAhead, ghostAt, placing as hand, type Ghost } from '../../placing';
@@ -53,7 +53,7 @@ export const placing: StartScreen = app => {
     if (app.aimed || wand.out || fight.isDown || fight.nearest(x, z, ANGRY, true)) return null;
     let best: Thing | null = null, reach = USE_REACH;
     for (const thing of game.land.things.values()) {
-      const far = Math.hypot(thing.x - x, thing.z - z);
+      const far = farFrom(thing, { x, z });
       if (far < reach && removeWord(thing)) { best = thing; reach = far; }
     }
     return best;
