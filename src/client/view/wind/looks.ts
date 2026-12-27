@@ -2,7 +2,8 @@
 // Every number of the looks is in WIND_LOOKS, and each of them is a slider there. How they are drawn is in wind.ts and paint.ts beside this.
 import * as THREE from 'three';
 import type { WeaponName } from '../../../rules/features/combat';
-import { mixOf, type Mix } from '../../makings/mix';
+import { airOfBody, mixOf, type Mix } from '../../makings/mix';
+import type { Foe } from '../../makings/matter';
 import type { Element } from '../../pack/look';
 import type { Knob } from '../../tune';
 
@@ -48,3 +49,6 @@ export const TINTS = { life: tint(0xf3ffd2, 0x8fd672), firefly: tint(0xf8ffc4, 0
 const tints = new WeakMap<Mix, Tint>();
 /** The air that this weapon moves with this element in it (client/makings/). A burning blade has a trail of its own flames instead (view/features/elements.ts), and only its rings are wind. */
 export function tintOf(weapon: WeaponName, element: Element | null | undefined): Tint { const m = mixOf(weapon, element, null); let own = tints.get(m); if (!own) tints.set(m, own = tint(...m.air)); return own; }
+const bodies = new Map<string, Tint>();
+/** The air that an enemy or a boss moves, in the color of what it is made of. */
+export function tintOfBody(enemy: Foe, element: Element | null = null): Tint { const key = `${enemy} ${element}`; let own = bodies.get(key); if (!own) bodies.set(key, own = tint(...airOfBody(enemy, element))); return own; }
