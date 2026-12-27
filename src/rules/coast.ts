@@ -9,17 +9,36 @@ const length = (x: number, z: number) => Math.sqrt(x * x + z * z);
 const held = (n: number) => Math.min(1, Math.max(0, n)), smooth = (n: number) => { const t = held(n); return t * t * (3 - 2 * t); };
 
 /** The short beaches: beside the sea west of the start, at the mouth of the Boulder Brook, and below the Giant Flowers. `wide` is how far the sand reaches from there. */
-export const BEACHES = [{ x: 6, z: 206, wide: 13 }, { x: 281, z: 711, wide: 15 }, { x: 712, z: 252, wide: 12 }] as const;
+export interface Beach { readonly x: number; readonly z: number; readonly wide: number }
+export const BEACHES: readonly Beach[] = [{ x: 6, z: 206, wide: 13 }, { x: 281, z: 711, wide: 15 }, { x: 712, z: 252, wide: 12 }];
+/** An island with a shape of its own: its outline, corner by corner, clockwise from the mountain, and its beaches. Bays and headlands are drawn here, and `coastOf` roughens what lies between two corners. Once people play there, never change it: a newer one needs a new list and a new name in lands.ts. */
+export interface Outline { readonly corners: readonly (readonly [x: number, z: number])[]; readonly beaches: readonly Beach[] }
+export const RAGGED: Outline = {
+  corners: [
+    // Under the mist beside the mountain, and past the edge of the map there.
+    [-60, 96], [-60, -60], [120, -60],
+    // Up the screen and to the right: a narrow inlet before Honeywood, a point, a wide bay, and the long cape of the birches.
+    [154, 4], [172, 20], [196, 26], [222, 44], [238, 70], [248, 86], [257, 70], [256, 46], [270, 26], [296, 16], [318, 24], [334, 40], [336, 62], [352, 84], [376, 94], [398, 80], [404, 58], [418, 48], [424, 26], [442, 6], [458, 12], [466, 34], [482, 48], [504, 46], [516, 60], [536, 62], [548, 44], [572, 38], [590, 52], [596, 72], [618, 86], [640, 92], [652, 112], [648, 132], [664, 150],
+    // Down along the flowers, a gulf with a spit in it, and the puffballs.
+    [688, 158], [698, 176], [688, 196], [700, 224], [712, 240], [706, 253], [711, 268], [698, 284], [680, 290], [668, 312], [640, 318], [626, 338], [632, 362], [656, 372], [694, 378], [700, 392], [676, 400], [650, 402], [634, 420], [642, 444], [668, 458], [690, 456], [708, 482], [706, 520], [690, 540], [694, 566], [688, 588], [672, 602], [650, 606], [646, 620], [662, 636], [650, 652],
+    // Under the Hollow and the mouth of the brook.
+    [622, 668], [592, 678], [572, 666], [560, 680], [554, 704], [536, 711], [518, 694], [494, 690], [482, 672], [456, 664], [436, 672], [420, 694], [400, 690], [388, 668], [364, 648], [342, 646], [330, 664], [326, 690], [306, 706], [281, 712], [254, 702], [246, 676], [232, 646], [222, 612], [212, 604], [208, 622], [212, 654], [204, 690], [186, 706], [164, 700], [152, 676], [128, 668], [112, 648], [90, 640],
+    // Back up along the giant trees.
+    [72, 616], [70, 586], [52, 570], [34, 574], [20, 558], [22, 530], [40, 508], [34, 486], [44, 466], [42, 446], [20, 432], [6, 408], [12, 386], [30, 374], [26, 356], [44, 340], [46, 322], [30, 312], [24, 290], [34, 270], [30, 248], [14, 232], [6, 218], [9, 206], [6, 194], [8, 182], [6, 164], [18, 150], [38, 140], [36, 120], [10, 106],
+  ],
+  beaches: [{ x: 9, z: 206, wide: 15 }, { x: 281, z: 711, wide: 15 }, { x: 706, z: 253, wide: 14 }],
+};
 /** How high the sea lies along the cliffs and at a beach. The ground is at 0. */
 export const SEA = { low: -4.6, beach: -0.09 } as const;
 /** How close to the rim of a cliff people can walk, in tiles, and where the first tree stands. */
 const RIM = 0.6, TREES = 2.4, REST = 1.2;
-/** The corners of the island are round. */
+/** The corners of the first island are round. */
 const ROUND = 46;
-/** Further inside than this, nothing here matters. */
+/** Further inside than this, in tiles from the edge of the land, nothing here matters. */
 export const INLAND = 40;
 
 export interface Coast {
+  readonly beaches: readonly Beach[];
   /** Tiles from here to the edge of the land. Below 0 is the sea. It is right near the edge, and 99 far inside. */
   land(x: number, z: number): number;
   /** How much mist there is instead of the sea, from 0 to 1. */
@@ -35,10 +54,45 @@ export interface Coast {
 /** 1 beside the mountain, and 0 where the island ends in the sea. */
 const misty = (x: number, z: number) => held(Math.min((170 - x) / 60, (100 - z) / 60));
 
-export function coastOf(size: number): Coast {
+/** How far apart the places are at which the way to an outline is worked out ahead, and how far past the map they reach. */
+const NET = 3, PAST = 72;
+/** Tiles from anywhere to an outline, below 0 outside it. */
+function insideOf({ corners }: Outline, size: number) {
+  const wide = (size + 2 * PAST) / NET + 2, far = new Float64Array(wide * wide);
+  for (let j = 0; j < wide; j++) for (let i = 0; i < wide; i++) {
+    const x = i * NET - PAST, z = j * NET - PAST;
+    let near = 1e9, inside = false;
+    for (let k = 0; k < corners.length; k++) {
+      const [ax, az] = corners[k]!, [bx, bz] = corners[(k + 1) % corners.length]!, dx = bx - ax, dz = bz - az;
+      const on = held(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)), ox = ax + dx * on - x, oz = az + dz * on - z;
+      near = Math.min(near, ox * ox + oz * oz);
+      if (az > z !== bz > z && x < ax + (z - az) / dz * dx) inside = !inside;
+    }
+    far[j * wide + i] = Math.sqrt(near) * (inside ? 1 : -1);
+  }
+  return (x: number, z: number) => {
+    const u = Math.min(wide - 1.001, Math.max(0, (x + PAST) / NET)), v = Math.min(wide - 1.001, Math.max(0, (z + PAST) / NET)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, n = j * wide + i;
+    // Further out than that it goes on as it was.
+    const past = length(Math.max(-PAST - x, x - size - PAST, 0), Math.max(-PAST - z, z - size - PAST, 0));
+    return (far[n]! * (1 - a) + far[n + 1]! * a) * (1 - b) + (far[n + wide]! * (1 - a) + far[n + wide + 1]! * a) * b - past;
+  };
+}
+
+export function coastOf(size: number, outline?: Outline): Coast {
+  const beaches = outline?.beaches ?? BEACHES, drawn = outline && insideOf(outline, size);
   const half = size / 2;
-  const nearBeach = (x: number, z: number) => { let near = 99; for (const b of BEACHES) near = Math.min(near, length(x - b.x, z - b.z) - b.wide); return near; };
+  const nearBeach = (x: number, z: number) => { let near = 99; for (const b of beaches) near = Math.min(near, length(x - b.x, z - b.z) - b.wide); return near; };
   const land = (x: number, z: number) => {
+    if (drawn) {
+      const rough = drawn(x, z);
+      if (rough > INLAND + 14) return 99;
+      if (rough < -INLAND && misty(x, z) <= 0.4) return rough;
+      // Pushed to and fro, more in some places than in others, so that no stretch of it is straight.
+      const cove = smooth(1 - (nearBeach(x, z) + 9) / 12), much = 1 - cove;
+      const by = (seed: number) => (24 * (noise(x / 44 + 60, z / 44 + 60, seed) - 0.5) + 11 * (noise(x / 17 + 60, z / 17 + 60, seed + 1) - 0.5)) * much;
+      const near = drawn(x + by(874), z + by(876)) - 2 * noise(x / 7 + 60, z / 7 + 60, 878) * much - cove * 2.5 + Math.max(0, misty(x, z) - 0.4) * 150;
+      return near > INLAND ? 99 : near;
+    }
     const qx = Math.abs(x - half) - half + ROUND, qz = Math.abs(z - half) - half + ROUND, a = Math.max(0, qx), b = Math.max(0, qz);
     const inside = ROUND - length(a, b) - Math.min(0, Math.max(qx, qz));
     if (inside > INLAND) return 99;
@@ -50,7 +104,7 @@ export function coastOf(size: number): Coast {
     return out < -4 ? -9 : Math.min(out * 0.8, 8.5 - land(x, z)) + (noise(x / 3.2 + 60, z / 3.2 + 60, 873) - 0.5) * 2.6;
   };
   return {
-    land, misty, sand,
+    beaches, land, misty, sand,
     wading: (x, z) => { const near = land(x, z); if (near > 1) return 0; const k = held(-nearBeach(x, z) / 3); return held((RIM * (1 - k) - near) / (0.05 + (WADE - 0.05) * k)); },
     level: (x, z) => SEA.low + (SEA.beach - SEA.low) * smooth(1 - (nearBeach(x, z) + 1) / 15),
   };
@@ -60,7 +114,7 @@ export function coastOf(size: number): Coast {
 export interface Driftwood { readonly x: number; readonly z: number; readonly dx: number; readonly dz: number; readonly long: number }
 const LYING = [[0.93, -0.3676], [0.9, 0.4359], [0.42, -0.9075]] as const;
 export function driftwood(coast: Coast, size: number): Driftwood[] {
-  return BEACHES.map((beach, i) => {
+  return coast.beaches.map((beach, i) => {
     // Up the sand from the water, and a little to one side.
     const alongX = Math.min(beach.z, size - beach.z) < Math.min(beach.x, size - beach.x), up = (alongX ? beach.z : beach.x) < size / 2 ? 1 : -1, side = i === 0 ? -3.5 : 4;
     let x = alongX ? beach.x + side : beach.x, z = alongX ? beach.z : beach.z + side;
@@ -72,8 +126,8 @@ export function driftwood(coast: Coast, size: number): Driftwood[] {
 /** Which way something is drawn that is this far up the screen. */
 const UP = { x: 0.669, z: 0.743 };
 /** The same land as an island. Everything that lies further inside stays as it is. */
-export function withCoast(land: WorldMap): WorldMap {
-  const old = land.wild!, { size } = land, coast = coastOf(size), brook = BEACHES[1];
+export function withCoast(land: WorldMap, outline?: Outline): WorldMap {
+  const old = land.wild!, { size } = land, coast = coastOf(size, outline), brook = coast.beaches[1]!;
   // Ponds end before the edge, so that nothing runs over it. Only the brook reaches the sea.
   const shore = (x: number, z: number) => {
     const near = old.shore(x, z);

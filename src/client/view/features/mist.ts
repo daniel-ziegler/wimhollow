@@ -63,6 +63,8 @@ export class MistScene implements Scene {
         }
         // An island ends in the sea, so the mist lies only beside the mountain there, and its bank breaks up along the shore.
         if (uIsland > 0.) { float near = clamp(min((170. - vAt.x)/60., (100. - vAt.z)/60.), 0., 1.) + (ns(vAt.xz*.12 + uTime*.05) - .5)*.1; deep = mix(-1., deep, smoothstep(${TO_SEA.to.toFixed(2)}, ${TO_SEA.from.toFixed(2)}, near)); }
+        // Its edge comes and goes over the land beside the mountain, so that it is no straight line.
+        if (uIsland > 0. && deep > -.9) deep += (ns(vAt.xz*.055) - .55)*1.1;
         float c = deep + (billow(vAt.xz + high*17.) - .62)*.7 - high*1.7, e = fwidth(c) + 1e-4, a = smoothstep(-e, e, c);
         if (a < .01) discard;
         // A bright rim, then the body in two flat steps.

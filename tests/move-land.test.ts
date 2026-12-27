@@ -156,3 +156,14 @@ it.each(PLAYED.filter(from => mayFollow(from, newest(from))))('a world on %s mov
   const land = new Land(LANDS[newest(from)](), [], after.wild.changes());
   for (const name of ['Ada', 'Ben']) { const { you, players } = welcome(after.room, name), me = players.find(p => p.id === you)!; expect(land.isFree(me.x, me.z), name).toBe(true); }
 });
+
+it('brings a base ashore in one piece where the land ends in the sea now, and leaves the others', () => {
+  const { adventure } = start('wide-5'), put = (id: number, kind: ThingKind, x: number, z: number, state: ThingState = {}) => adventure.thing({ id, kind, x, z, state });
+  put(9001, 'floor', 350.5, 40.5); put(9002, 'wall', 350, 40.5, { turn: 1 }); put(9003, 'storage_chest', 351.5, 40.5); put(9004, 'floor', 480.5, 90.5); put(9005, 'workbench', 354, 60);
+  const next = start('wide-6'), at = (id: number) => next.adventure.load().things.find(t => t.id === id)!, { land } = LANDS['wide-6']().wild!.coast!;
+  expect(land(350.5, 40.5)).toBeLessThan(0);
+  const by = { x: at(9001).x - 350.5, z: at(9001).z - 40.5 };
+  expect(at(9002)).toMatchObject({ x: 350 + by.x, z: 40.5 + by.z }); expect(at(9003)).toMatchObject({ x: 351.5 + by.x, z: 40.5 + by.z });
+  expect(at(9004)).toMatchObject({ x: 480.5, z: 90.5 });
+  for (const { x, z, kind } of next.adventure.load().things) if (x > 0 && z > 0) expect(land(x, z), kind).toBeGreaterThan(0);
+}, 60_000);
