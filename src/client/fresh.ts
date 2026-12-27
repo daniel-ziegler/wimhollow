@@ -24,6 +24,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'arrow-hits', name: 'Every arrow shows its hit', line: 'Keep shooting at one enemy. The second quick arrow used to land without petals or an effect. Now each one shows its own, in the wood of the bow.', feel: 'willow_bow,-,-,leather_boots', fight: 'still' },
   { id: 'one-flame', name: 'One flame around the weapon', line: 'Attack, and PRESS to spin. Blade and trail are one fire with one outline, which the swing drags along. Try the spear, the hammer and a sword too.', feel: 'frostfang,-,fire_pendant,leather_boots', fight: 'still', tests: 'running' },
   { id: 'send', name: 'Send your sliders to Claude', line: 'Move any slider, then press “Send to Claude” under the sliders on the left. No screenshot or copying needed.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'apart' },
   { id: 'mix', name: 'Mixes with trails and materials', line: 'On the right, pick a material and an element, or press Surprise me. The weapon, its trail, the hit and what goes on in the enemy all change with it. Frost, wind, shadow and radiance are only drawn so far.', feel: 'moonsliver,-,-,leather_boots', fight: 'apart', round: 1 },
