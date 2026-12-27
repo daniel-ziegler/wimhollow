@@ -29,7 +29,7 @@ import { slowButtons } from './slow';
 import { reactKnobs, reactText, reactWords, readReacts } from './react-knobs';
 import type { App } from './screen';
 import { clearView, section } from '../sides';
-import { rankNames } from './rank-names';
+import { TIER_WAYS, TRAIT_WAYS, USUAL, rankWays, waysText, type TierWay, type TraitWay } from '../../view/features/rank-ways';
 import { endlessWaves } from './endless';
 import { onQuickGear } from '../quick-gear';
 import { HIT_LOOKS, hitKnobs, hitLook, type HitLook } from '../../view/features/hit-looks';
@@ -154,7 +154,6 @@ export function feelPage(app: App) {
     gear: () => ({ key: [textOf(feel), ...bare, mixText()].join(' '), items: [bare.has('weapon') ? null : feel.weapon, feel.offhand, feel.pendant, bare.has('boots') ? null : feel.boots, ...JOINT_IDS.map(j => feel.joints[j]), ...(feel.suns ?? [])].filter(item => item != null) }),
     back: () => { befriend(friends); meet(crowd); },
   });
-  const names = rankNames(app);
   const upper = (text: string) => text.replace(/^./, c => c.toUpperCase());
   /** One more with each press. It says how many there are. */
   const spawns = (name: string, count: () => number, act: () => void) => {
@@ -168,6 +167,8 @@ export function feelPage(app: App) {
   fights.append(row('Tier', ...TIER_IDS.map(id => pressed(button(TIERS[id].name, () => { tier = id; mark(); }), () => tier === id))).part,
     row('Traits, as many as you like', ...TRAIT_IDS.map(id => { const b = button(TRAITS[id].name, () => { if (!traits.delete(id)) traits.add(id); mark(); }); b.title = TRAITS[id].says; return pressed(b, () => traits.has(id)); })).part);
   const says = document.createElement('p'); fights.append(says);
+  fights.append(row('How a tier shows', ...(Object.keys(TIER_WAYS) as TierWay[]).map(way => pressed(button(TIER_WAYS[way], () => { rankWays.tier = way; mark(); }), () => rankWays.tier === way))).part,
+    row('How traits show', ...(Object.keys(TRAIT_WAYS) as TraitWay[]).map(way => pressed(button(TRAIT_WAYS[way], () => { rankWays.trait = way; mark(); }), () => rankWays.trait === way))).part);
   marks.push(() => { says.textContent = traits.size ? [...traits].map(id => `${TRAITS[id].name}: ${TRAITS[id].says.replace(/^./, c => c.toLowerCase())}.`).join(' ') : ''; says.hidden = !traits.size; });
   fights.append(row('Click to add one',
     ...IMP_KIND_IDS.map(kind => spawns(upper(IMP_KINDS[kind].one), () => crowd.foes.filter(f => f.kind === kind).length, () => {
@@ -242,9 +243,9 @@ export function feelPage(app: App) {
   const how = document.createElement('p'); marks.push(() => { const text = bare.has('weapon') ? null : HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
   picks('offhand', 'Off-hand', CHOICES.offhand); picks('pendant', 'Pendant on your weapon', CHOICES.pendant); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === 1 ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${walks ? '' : '&walk=today'}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === 1 ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${walks ? '' : '&walk=today'}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0;
-  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.on ? WHIP.much : 'today', walk: walks ? 'new' : 'today', reacts: reactText() || 'as in the game', tiers: rankMoves() || 'as in the game', mix: mixText() || 'as in the game' }));
+  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.on ? WHIP.much : 'today', walk: walks ? 'new' : 'today', reacts: reactText() || 'as in the game', tiers: rankMoves() || 'as in the game', shows: waysText(), mix: mixText() || 'as in the game' }));
   const remember = () => { clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
   const knobs = feelKnobs(remember), reacts = reactKnobs(remember);
   const ranks = rankKnobs(remember); fights.append(ranks.element);
@@ -331,7 +332,7 @@ export function feelPage(app: App) {
     frame(now: number) {
       for (const id of app.game.people.keys()) if (!walks) gaits.delete(id); else if (!gaits.has(id)) gaits.set(id, new Gait());
       document.body.classList.toggle('in-bag', !!document.querySelector('#bag:not([hidden])'));
-      numbers.frame(now); mixes.frame(); waves.frame(); names(); watched.hits += fight.happened.filter(h => h.t === 'hit').length;
+      numbers.frame(now); mixes.frame(); waves.frame(); watched.hits += fight.happened.filter(h => h.t === 'hit').length;
       const swing = fight.swings.get(app.game.you), at = swing ? swing.move : -1;
       if (swing && swing !== latest) { latest = swing; if (at === 0) sum = 0; }
       if (at !== move && (at >= 0 || now - last > 900)) { move = at; knobs.hit(at); pips.forEach((pip, i) => { pip.classList.toggle('now', i === at); pip.classList.toggle('done', i < at); }); }

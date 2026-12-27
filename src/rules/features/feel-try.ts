@@ -12,6 +12,7 @@ import { boardWith } from './build';
 import { IMP_KIND_IDS, type ImpKind } from './kinds';
 import { rankText, readRank } from './kinds/ranks';
 import { CHOICES } from './offhands-try';
+import { forgetLast } from './gear';
 import { lay, liftPockets } from './patchwork';
 import { cleanSooner } from './shield';
 
@@ -218,10 +219,13 @@ export function prepareFeel(adventure: Adventure, player: Player) {
   bag.ask!(adventure, player, { old: [...recipesOf(true)] });
 }
 /** Puts all of it on, but for the slots that someone emptied. Nothing that was still waiting from before goes on. */
+const begun = new WeakSet<Player>();
 export function wearFeel(adventure: Adventure, player: Player, feel: Feel, bare: readonly WearSlot[] = []) {
   const board = boardOfFeel(feel);
   if (!board) return;
   lay(adventure, player, { ...board, pieces: board.pieces.filter(p => !bare.some(slot => slot === wornIn(p.item))) });
+  // The first setup takes the place of gear that nobody chose.
+  if (!begun.has(player)) { begun.add(player); forgetLast(adventure, player); }
   calmDown(player);
   for (const slot of ['offhand', 'pendant'] as const) readyAgain(adventure, player, slot);
   cleanSooner(adventure, player, Infinity); shieldNews(adventure, player);
