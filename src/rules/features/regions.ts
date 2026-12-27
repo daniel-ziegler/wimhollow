@@ -1,5 +1,5 @@
 // The areas of a wide land (REGIONS in rules/wide-map.ts), each with one kind of enemy: what stands in them, and the chests that the imps in the camps guard.
-// Who lives there is in dens.ts, and client/ui/features/regions.ts says an area's name as you walk in.
+// Who lives there is in dens.ts.
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';
 import { far } from '../numbers';

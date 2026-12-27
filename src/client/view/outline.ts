@@ -32,6 +32,9 @@ const paint = (wide: number, show: { value: number }, strength: number, atNight:
   uniforms: { ...INK_VALUES, uWide: { value: wide / INK_LINE }, uShow: show, uStrength: { value: strength }, uAtNight: { value: atNight } },
   side: THREE.DoubleSide, transparent: true, depthWrite: false, stencilWrite: true, stencilWriteMask: COVERED, ...extra });
 
+/** What a part has until it follows something. With normals, as things have them, because without them it would be another shader. */
+const ANY = new THREE.PlaneGeometry(1, 1);
+
 export class Outline {
   readonly group = new THREE.Group();
   /** How tall the thing is, once it was drawn. */
@@ -82,7 +85,7 @@ export class Outline {
 
   private part(i: number): THREE.Mesh[] {
     return this.parts[i] ??= this.paints.map((paint, k) => {
-      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), paint);
+      const mesh = new THREE.Mesh(ANY, paint);
       mesh.frustumCulled = mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = mesh.visible = false;
       mesh.renderOrder = 4 + k / 100; // after everything solid, and each ring around all parts before the next one
       this.group.add(mesh);

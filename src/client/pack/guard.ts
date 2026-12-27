@@ -1,6 +1,5 @@
 // The energy shield, and the grudge that a blocked enemy holds. Nothing here knows about builds or the playground: every value comes in from outside.
 import * as THREE from 'three';
-import { release } from './kept';
 import { linear, NOISE } from './field';
 
 /** How the shield is drawn. */
@@ -50,7 +49,7 @@ export class Shell {
     const u = this.mesh.material.uniforms, hit = wave > 0 ? Math.exp(-wave * 16) * Math.cos(wave * 34) : 0;
     u.uAt!.value.set(x, 0.7, z); u.uDir!.value = dir; u.uOpen!.value = open; u.uWave!.value = wave; u.uGone!.value = gone; u.uTime!.value = time; u.uDent!.value = hit; u.uBig!.value = size * (1 + 0.55 * gone * (2 - gone)); this.mesh.visible = open > 0.03 && gone < 1;
   }
-  dispose() { this.mesh.geometry.dispose(); release(this.mesh.material); }
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }
 
 const SIGN_V = /* glsl */`uniform vec3 uAt, uA, uB; uniform float uNear; out vec2 vP; void main() { vP = position.xy; vec4 v = viewMatrix*vec4(uAt + uA*vP.x + uB*vP.y, 1.); v.z += uNear; gl_Position = projectionMatrix*v; }`;
@@ -76,5 +75,5 @@ export class Sign {
   }
   /** `a` and `b`: which way its x and its y go, as long as it is big. `part`: how much of the ring is left. */
   show(at: THREE.Vector3Like, a: THREE.Vector3Like, b: THREE.Vector3Like, { turn = 0, part = 1, solid = 1 } = {}) { const u = this.mesh.material.uniforms; u.uAt!.value.copy(at); u.uA!.value.copy(a); u.uB!.value.copy(b); u.uTurn!.value = turn; u.uPart!.value = part; u.uSolid!.value = solid; }
-  dispose() { this.mesh.geometry.dispose(); release(this.mesh.material); }
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }

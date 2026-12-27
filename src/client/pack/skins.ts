@@ -2,7 +2,6 @@
 // no line around them, four clean colors that get brighter toward the heart, and everything streams away from the heart and tears toward the end.
 import * as THREE from 'three';
 import { linear, NOISE } from './field';
-import { release } from './kept';
 import { LOOK } from './look';
 import type { Stuff } from './look';
 
@@ -443,5 +442,5 @@ export class Skin {
   box(x0: number, x1: number, y0: number, y1: number) { this.mesh.material.uniforms.uBox!.value.set(x0, x1, y0, y1); }
   /** Where it is, and which way its x and its y go. Their length is its size. */
   lay(at: Three, a: Three, b: Three) { const u = this.mesh.material.uniforms; u.uAt!.value.copy(at); u.uA!.value.copy(a); u.uB!.value.copy(b); }
-  dispose() { release(this.mesh.material); }
+  dispose() { this.mesh.material.dispose(); }
 }

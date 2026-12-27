@@ -206,7 +206,7 @@ export class PeopleView {
     }
   }
   /** The light over a blade, which is made with the first weapon in a hand. */
-  first() { this.cover ??= fitted(sheath()); return [shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)].map(paint => new THREE.Mesh(this.cover!, paint)); }
+  first(): THREE.Object3D[] { this.cover ??= fitted(sheath()); return [...[shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)].map(paint => new THREE.Mesh(this.cover!, paint)), new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.glow)]; }
   /** Puts a weapon on someone's back, or takes it away. */
   private hold(figure: Figure, item: ItemId | null, ethereal: boolean) {
     if ((figure.held?.item ?? null) === item && (!item || figure.held?.ethereal === ethereal)) return;

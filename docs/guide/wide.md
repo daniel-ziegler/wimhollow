@@ -8,7 +8,7 @@ Read this before you change anything in the world `wide`, which everyone plays i
 - **Where they lie** is in `rules/areas-map.ts`: each area is a list of overlapping `spots`, with uneven edges, and the new paths, the river, its fords and the old gates are beside it. `rules/areas.ts` makes the land from it. Both are part of the land, so a change needs a new one.
 - **What stands there** is one kind of scenery, `grand`, whose `look` is its number in `GRANDS`. Each was painted ahead with a picture of how near its points are, and is drawn as one flat card (`client/view/areas/things.ts`). An area's pictures load when somebody comes close. They are painted with `scripts/areas/paint` (`README.md` there) and cut by `scripts/areas/pack.py`.
 - **Nobody walks into any of it, and what grows leans a little when bumped.** Becca asked for both in every new biome or area. `rules/area-solids.json` has the circles that stop people, up to a person's height, down to the roots. `scripts/areas/solids.py` works them out from the painted pictures, so run it for anything new and use it in a new land (`wide-3` is `wide-2` with these). Leaning needs nothing: everything in `GRANDS` with a `foot` does it, except trunks and stumps (`yields` in `things.ts`).
-- **What hides you opens around you.** The painted things of the areas open in a plain circle. Treetops keep an edge of whole leaves, which Tobias and Daniel asked for. Ruins never open, because a hole looks like a gap between broken halves. You show through them as a pale shape.
+- **What hides you opens around you**, a little before it does, and wider the closer it is to hiding you. The painted things of the areas open in a plain circle, each by itself. Treetops keep an edge of whole leaves, which Tobias and Daniel asked for. Ruins never open, because a hole looks like a gap between broken halves. You show through them as a pale shape.
 - **Dirt paths turn dusky plum in the Hollow** (`hollow.earth` in `style.ts`).
 - **Plants, light and grass** of each area are in `client/view/areas/flora.ts`. The Glowing Deeps are dark by day too (`DEEPS` in `client/view/sky.ts`).
 - **A giant trunk shows only once its foot is in the picture**, because one that stands lower would hide everything else.
@@ -30,6 +30,11 @@ Read this before you change anything in the world `wide`, which everyone plays i
 - What a step needs lies inside the hedge from the start (`lay` in `guide.ts`, `WIDE_LYING` in `gathering-wide.ts`), so nobody is stuck for want of luck. Keep it so.
 - What Wim and the goals say is in `HOW_ON_TRAIL` (`wim.ts`) and `client/goals.ts`.
 - A page made for trying: `WORLD=wide SHOW=trail`, `SHOW=trail-seed` for one step, `SHOW=opened AT=183,90` for any place outside. In the test tools, "Open the first trail" does it.
+
+**What each area has of its own** is in `features/area-mix.ts`, as Becca chose it: `AMOUNTS` is how many of each thing lie in each area, `LIVES` which enemies live there, `ON_WIDE_MOUNTAIN` the spots on the mountain, picked by hand, and `PEAKS` who lives in its six areas.
+- Raise `SPREAD` there after changing where things lie, and worlds that people already play in are laid again as they open. Enemies need nothing, because their homes are new at every start.
+- Gem seeds lie close to the start, and no farther out in the plain forest than `SEEDS_NEAR` (`gathering-wide.ts`).
+- Nothing says an area's name as you walk in, because Becca didn't like it. The map still does.
 
 **The areas with one kind of enemy** (`REGIONS`): the Imp Camp (183,86), Thistle Down (106,200), Honeywood (247,126), the Far Camp (356,128), the South Down (160,358), the Cap Stacks (304,188), the Spinning Floor (228,262) and the Bell Marsh (318,268). Each has one kind of enemy, close together, and other enemies keep off (`planAreas` in `dens.ts`).
 - What stands in one, and the chests of the two camps, is in `features/regions.ts`, its shapes in `client/view/features/regions.ts`. A camp's chest opens once no imp is near, and fills again after ten minutes.

@@ -1,7 +1,8 @@
-// The hand that moves the cairn puzzle's stones. Come close and the view moves in. Then drag, or tap a stone and tap a slab. There is no text.
+// The hand that moves the cairn puzzle's stones. Come close and the view moves in, unless you are in a fight. Then drag, or tap a stone and tap a slab. There is no text.
 import { beside, CAIRNS, cairnsIn, COME, fromMiddle, GO, slabAcross } from '../../../rules/features/cairns';
 import { liftable } from '../../../rules/features/cairn-stones';
 import { CAIRN_PLACE_IDS, puzzleOfStep } from '../../../rules/features/puzzle-places';
+import { fightOf } from '../../fight';
 import { goTo, stacking, STACKINGS, type Lifted } from '../../stacking';
 import { heights, touched } from '../../view/features/cairns';
 import { heightAt } from '../../view/mountain/ground';
@@ -131,8 +132,9 @@ export const cairns: StartScreen = app => {
         lastStep = Number(cairns.state.step);
       }
       document.body.classList.toggle('between-stones', now > cardFrom && now < cardFrom + CARD_MS);
-      const was = stacking.near;
-      stacking.near = app.game.me !== undefined && far < (was ? GO : COME) && (!stacking.solved || now < leaveAt);
+      const was = stacking.near, fighting = fightOf(app.game).fighting(now);
+      if (fighting && was) { finger = null; canvas.style.cursor = ''; if (stacking.held) stacking.lift(null); }
+      stacking.near = app.game.me !== undefined && !fighting && far < (was ? GO : COME) && (!stacking.solved || now < leaveAt);
       for (const place of CAIRN_PLACE_IDS) STACKINGS[place].frame(now);
       if (stacking.near !== was) for (const name of ['at-garden', 'at-cairns']) document.body.classList.toggle(name, stacking.near);
       if (stacking.near && cairns) {

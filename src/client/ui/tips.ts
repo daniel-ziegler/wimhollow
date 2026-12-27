@@ -53,7 +53,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   frostfang: { does: ['For fighting: it takes both hands. A smash, a cut up from each side, and a wide cut that hits nearly all around.', `Right click throws it ${HURL.far} tiles ahead. It deals ${WEAPONS.frostfang.special.damage} damage on the way out and again on the way back, every ${seconds(HURL.wait)}.`] },
   bellringer: { does: ['For groups: slow and heavy. A wide swing from each side, then you bring it down far ahead.', `The blow rings twice, ${TOLL.far} tiles around. The first ring deals ${percent(TOLL.part)} of its damage to everyone it didn’t reach and stops them for ${seconds(TOLL.stuns)}, the second deals ${percent(TOLL.echo)} to all.`] },
   ramhorn_bow: { does: ['For fighting from afar: one arrow, then two side by side, then a long draw.', 'The third arrow flies further and goes through everyone. You walk much slower while you shoot.'] },
-  cloud_staff: { does: ['For healing and fighting at once. Two sweeps send out waves of light, which go through everyone: friends are healed, enemies hurt.', 'Then you plant it, and three rings of light do the same all around you. The last one also raises your friends’ damage.'] },
+  cloud_staff: { does: ['For healing and fighting at once. A sweep sends out a wave of light, which goes through everyone: friends are healed, enemies hurt.', 'Then you draw it far back and send a much larger one. That one also raises your friends’ damage.'] },
   edelweiss_spear: { does: ['For fighting from two steps away: quick stabs, then three in rapid fire that grow and carry you forward. The first leaps at an enemy far away.', `Its tip hurts most: whoever a stab only just reaches takes ${percent(WEAPONS.edelweiss_spear.tip.harder - 1)} more damage.`] },
   storm_staff: { does: ['For fighting: it takes both hands. A swing with each end, a twirl over your head, and a turn. The last two hit all around. Lightning leaps from them.', `Right click sends a bolt out of its back end for ${STORM.quick} damage. Hold it for up to ${seconds(STORM.full)} and it does up to ${STORM.damage[1]}, and jumps on to up to ${STORM.jumps} more enemies.`] },
   // Off-hand
@@ -106,10 +106,10 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
   garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
   pail: { is: 'For the garden', does: [`Fill it at any water. It holds ${PAIL.pours} pours.`, `A watered plant grows ${percent(WATER.quicker)} faster for ${Math.round(WATER.lasts / 60_000)} min. Each watering adds as much again, up to ${1 + WATER.quicker * WATER.most} times as fast.`] },
-  dewberry_seed: { is: 'Seed', does: ['Grows in a planter.'] },
-  bellsquash_seed: { is: 'Seed', does: ['Grows in a planter.'] },
-  moonmorel_seed: { is: 'Seed', does: ['Grows in a planter.'] },
-  cloudberry_seed: { is: 'Seed', does: ['Grows in a planter.'] },
+  dewberry_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
+  bellsquash_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
+  moonmorel_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
+  cloudberry_seed: { is: 'Seed', does: ['Grows in a planter, which you craft at a workbench.'] },
   dewberry: from('Grows wild in the forest, and in planters.'), bellsquash: from('Grows wild beside the forest’s paths, and in planters.'),
   moonmorel: from('Grows wild in the Mushroom Hollow, and in planters.'), cloudberry: from('Grows wild on the mountain, and in planters.'),
   // Materials: only where to get more. What people make from them is added by itself, see usesOf in stats.ts.

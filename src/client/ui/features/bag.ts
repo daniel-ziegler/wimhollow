@@ -12,6 +12,8 @@ import { isPatch, kindOf } from '../kinds';
 import { picture, SATCHEL, showKinds } from '../pictures';
 import { RecipeCard, sign, spray } from '../recipe-card';
 import { gearSlots, slotFor } from './gear';
+import { fightOf } from '../../fight';
+import { hasPlaceFor, needsPlanter } from '../../placing';
 import { canSew } from '../../sewing';
 import { kept, onRoom, Pane, room, windowed } from '../pane';
 import { boardPage as anyBoard } from './patchwork';
@@ -50,6 +52,8 @@ const plain = (text: string) => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0
 const RECIPE_POCKETS = 10;
 /** After you arrive, nothing counts as new for this long. How long something takes to fly to its place, and how long that place is lit, in milliseconds. */
 const SETTLES_MS = 3000, FLIES_MS = 520, LIT_MS = 2600;
+/** How near an angry enemy hides the sign over something to put down, in tiles, and how often to look whether it should show, in milliseconds. */
+const ANGRY = 12, LOOKS_EVERY = 250;
 /** How far a press moves before it is a drag, in pixels. */
 const DRAG = 7;
 /** How long a chest gets to open before the card of its recipe comes up, and how long after closing something else, in milliseconds. */
@@ -175,10 +179,13 @@ export const bag: StartScreen = app => {
     if (pockets) pockets.scrollTop = scroll;
   };
   const count = (item: ItemId) => game.bag[item] ?? 0;
-  /** The slot of something for the ground that you never put there yet, with a sign over it until you take it in hand. */
-  const calling = () => (open || hand !== null || !placed ? -1 : [...bar, made].findIndex(item => item && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item)));
-  const call = (item: ItemId, i: number) => `<span class="call" style="--at: ${i === FRESH ? 88 : 8 + i * 10.5}%"><kbd>${(i + 1) % 10}</kbd>${itemInfo(item).use} your ${ITEMS[item].name.toLowerCase()}!</span>`;
-  const slots = () => { const calls = calling(); return `<div class="strap">${bar.map((kept, i) => {
+  /** The slot of something for the ground that you never put there yet, with a sign over it until you take it in hand. Not in a fight, not while there is nowhere to put it, and for seeds only until you planted any. */
+  const calling = () => (open || hand !== null || !placed || inFight() ? -1 : [...bar, made].findIndex(item => item && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item) && !(isSeed(item) && placed!.some(isSeed)) && hasPlaceFor(game, item)));
+  const isSeed = (item: ItemId) => itemInfo(item).use === 'Plant';
+  const inFight = () => { const { x, z } = game.position; return fightOf(game).nearest(x, z, ANGRY, true) !== null; };
+  let calls = -1, lookedAt = 0;
+  const call = (item: ItemId, i: number) => `<span class="call" style="--at: ${i === FRESH ? 88 : 8 + i * 10.5}%"><kbd>${(i + 1) % 10}</kbd>${itemInfo(item).use} your ${ITEMS[item].name.toLowerCase()}${needsPlanter(item) ? ' in a planter' : ''}!</span>`;
+  const slots = () => { calls = calling(); return `<div class="strap">${bar.map((kept, i) => {
     const item = kept && comes(kept) ? null : kept, is = [!open && hand === i && 'on', item && !count(item) && 'out', picked && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed', calls === i && 'calls'].filter(Boolean).join(' ');
     return `<button type="button" class="slot ${is}" data-at="slot-${i}" data-slot="${i}" aria-label="${i + 1}: ${item ? `${ITEMS[item].name}, ${count(item)}` : 'empty'}" ${open ? '' : `aria-pressed="${hand === i}"`}><kbd>${i + 1}</kbd>${item ? `${picture(item)}<b class="count">${count(item)}</b>` : ''}${item && calls === i ? call(item, i) : ''}</button>`;
   }).join('')}</div>`; };
@@ -601,6 +608,7 @@ export const bag: StartScreen = app => {
       const seconds = Math.min(0.05, elapsed / 1000);
       if (leaving && now > leaving.until) leaving = null;
       if (leaving && !Object.values(game.worn).includes(leaving.item)) { const { item, from } = leaving; leaving = null; goesHome(item, from); }
+      if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && calling() !== calls) draw(); }
       if ((gifts.length || cards.length) && !card.open && gift.item === null) {
         if (busy() || isVictory()) cardAt = Math.max(cardAt, now + CARD_NEXT_MS);
         else if (now >= cardAt) { if (gifts.length) gift.show(gifts.shift()!); else card.show(cards.splice(0, game.gear ? 6 : 1)); }

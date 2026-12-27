@@ -147,6 +147,12 @@ class Paints {
   of(e: Element) { const key = `${e} ${e === 'life' ? LOOK[e].kind : 0}`; let m = this.all.get(key); if (!m) this.all.set(key, m = aside(() => paints(e, this.vertex, this.fragment, this.front))); return m; }
 }
 
+/** One of each, to make them ready before anybody swings. */
+export function edges(): THREE.Object3D[] {
+  const square = new THREE.PlaneGeometry(1, 1), strip = new THREE.PlaneGeometry(1, 1); strip.setAttribute('aWay', strip.getAttribute('uv')); strip.deleteAttribute('uv'); strip.deleteAttribute('normal');
+  return (['fire', 'lightning', 'life'] as const).flatMap(e => [new THREE.Mesh(strip, paints(e, TRAIL_VERTEX, TRAIL)), ...[0, 1].map(front => new THREE.Mesh(square, paints(e, COAT_VERTEX, COAT, front)))]);
+}
+
 const STEPS = 44, OUT = 0.5, IN = 1.02;
 class Trail {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; e: Element = 'fire';
