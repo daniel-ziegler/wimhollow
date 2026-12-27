@@ -1,5 +1,5 @@
-// Wim, the light blue spirit, a small spark that is beside each person from the beginning, on every land with a ruin. Nothing of it is saved but what it told people last.
-// Talk to it, and it says the first step that you haven't done yet. client/companion.ts moves it and answers by itself where it can, and client/ui/features/companion.ts shows what it says.
+// Wim, the light blue spirit, a small spark that is beside each person from the beginning, on every land with a ruin. Nothing of it is saved.
+// Talk to it, and it says the first step that you haven't done yet. On the longer first trail it says a short thing by itself when you come close (client/companion.ts). That file moves it, and client/ui/features/companion.ts shows what it says.
 import { byHand } from './crafting';
 import type { Adventure, Note } from '../adventure';
 import { holds, itemInfo, listItems, RECIPES, type ItemId, type RecipeId } from '../items';
@@ -21,7 +21,7 @@ import { ruinOf } from './ruin';
 /** A line, and what fills its names in braces. */
 export type SaidLine = readonly [id: WimLineId, fills?: Fills];
 /** What Wim says. `needs`: what you still have to find for it, with how you get each. */
-export interface WimSays { text: string; needs: readonly { item: ItemId; have: number; of: number; how: string; /** The line that `how` comes from. */ hint?: WimLineId }[]; /** The lines that `text` is made of, so that a browser can show what people wrote for them. */ lines?: readonly SaidLine[]; /** What it is about, where the words change along the way. */ about?: string }
+export interface WimSays { text: string; needs: readonly { item: ItemId; have: number; of: number; how: string; /** The line that `how` comes from. */ hint?: WimLineId }[]; /** The lines that `text` is made of, so that a browser can show what people wrote for them. */ lines?: readonly SaidLine[]; }
 
 /** Whether Wim lives on this land. */
 export const hasWim = (things: Iterable<Thing>): boolean => ruinOf(things) !== undefined;
@@ -36,13 +36,13 @@ const says = (id: WimLineId, fills?: Fills, needs: WimSays['needs'] = []): WimSa
 const before = (ids: readonly WimLineId[], next: WimSays): WimSays => ({ ...next, text: [...ids.map(id => wimLine(id).text), next.text].join(' '), ...(next.lines && { lines: [...ids.map((id): SaidLine => [id]), ...next.lines] }) });
 /** To gather for a recipe, or to make it once you have everything. */
 function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
-  const bag = adventure.bag(player), { needs, makes } = RECIPES[recipe], { name } = itemInfo(makes), about = `make ${recipe}`;
-  if (byHand(adventure.gear, recipe) && holds(bag, needs)) return { ...says('make.hand', { thing: name }), about };
-  if (holds(bag, needs)) return { ...says('make.bench', { thing: name }), about };
-  return { ...says('make.gather', { thing: name }, listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item, of]) => { const hint = hintFor(adventure, item); return { item, have: bag[item] ?? 0, of, how: hint ? wimLine(hint).text : '', ...(hint && { hint }) }; })), about };
+  const bag = adventure.bag(player), { needs, makes } = RECIPES[recipe], { name } = itemInfo(makes);
+  if (byHand(adventure.gear, recipe) && holds(bag, needs)) return says('make.hand', { thing: name });
+  if (holds(bag, needs)) return says('make.bench', { thing: name });
+  return says('make.gather', { thing: name }, listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item, of]) => { const hint = hintFor(adventure, item); return { item, have: bag[item] ?? 0, of, how: hint ? wimLine(hint).text : '', ...(hint && { hint }) }; }));
 }
 
-/** On the longer first trail the browser hints at each step itself (client/companion.ts). It only asks here for what is still missing for something to make. */
+/** What a step of the longer first trail makes. */
 const MAKES: { readonly [S in GuideStep]?: RecipeId } = { axe: 'axe_stone', pick: 'pick_stone', planter: 'planter', wand: 'builders_wand', chest: 'storage_chest', sword: 'thorn_sword', boots: 'leather_boots' };
 export const madeAt = (step: GuideStep): RecipeId | null => MAKES[step] ?? null;
 function nextOnIntro(adventure: Adventure, player: Player, step: GuideStep): WimSays | null {
@@ -100,7 +100,7 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
   if (adventure.gear) {
     const next = nextWithGear(adventure, player);
     // Shrines can be far away, so what comes next is said along with it.
-    return canLevelUp(adventure, player) && !isGuided(adventure) ? { ...before(['shrine', adventure.thingsOf('shrine').some(s => !hasUsed(adventure, player, s) && hasSeen(player, s)) ? 'shrine.map' : 'shrine.look'], next), about: next.about ?? next.text } : next;
+    return canLevelUp(adventure, player) && !isGuided(adventure) ? before(['shrine', adventure.thingsOf('shrine').some(s => !hasUsed(adventure, player, s) && hasSeen(player, s)) ? 'shrine.map' : 'shrine.look'], next) : next;
   }
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon');
   if (hasWon(adventure, player)) return says('small.done');
@@ -120,19 +120,11 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
   return says('small.armed');
 }
 
-const topicOf = ({ about, text }: WimSays) => about ?? text;
-/** What Wim would talk about now. null where it doesn't live. */
-export const wimsTopic = (adventure: Adventure, player: Player) => (hasWim(adventure.thingsOf('ruin')) ? topicOf(nextStep(adventure, player)) : null);
-const heardNote = (adventure: Adventure, player: Player) => `wim:${adventure.key(player)}`;
-/** What it told this person last. */
-export const heardFromWim = (adventure: Adventure, player: Player) => adventure.recall(heardNote(adventure, player)) ?? null;
-
 export const wim: Feature = {
   /** { talk: true }: they talk to it. */
   ask(adventure, player, { talk }) {
     if (talk !== true || !hasWim(adventure.thingsOf('ruin'))) return;
-    const next = nextStep(adventure, player), topic = topicOf(next);
-    if (heardFromWim(adventure, player) !== topic) adventure.remember(heardNote(adventure, player), topic);
+    const next = nextStep(adventure, player);
     // Where the goals don't show from the start, they come from Wim. In worlds with gear this note is for the tablet, a step of the longer trail.
     if (!adventure.gear && !hasGoals(adventure, player)) adventure.remember(goalsNote(adventure, player), true);
     adventure.news('wim', next as unknown as Note, player);
