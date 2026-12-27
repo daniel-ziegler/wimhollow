@@ -4,12 +4,13 @@ import type { Find } from './mining';
 import type { Rarity } from './finds';
 import { PICKS, type PickName } from './picks';
 
-export type Way = 'timing' | 'easy' | 'exact';
+export type Way = 'timing' | 'easy' | 'exact' | 'mouse';
 export type Luck = 0 | 2 | 5;
 const WAYS: Record<Way, { name: string; says: string }> = {
   timing: { name: 'Timing only', says: 'Hold anywhere by the rock. Let go while the ring is in the band.' },
   easy: { name: 'Easy aim', says: 'Hold near the glint. Let go while the ring is in the band.' },
   exact: { name: 'Exact aim', says: 'Hold on the glint. Let go while the ring is in the band.' },
+  mouse: { name: 'Ring on mouse', says: 'Put the ring over the band. Let go when they meet.' },
 };
 const QUICK = 'Gold is perfect. Good hits in a row get faster and stronger.', WRONG = ' A wrong spot throws the pickaxe back and chips the ore.';
 const COUNTS = [['stone', 'Stone'], ['amber', 'Amber'], ['dawnsilver', 'Silver'], ['rare', 'Rare'], ['epic', 'Extremely rare']] as const;

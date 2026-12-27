@@ -44,7 +44,7 @@ const POWER = [1, 1.35, 1.8, 2.4, 3], RESTS = 6000;
 /** What a good blow does, next to a plain one: held for as long as it takes, or only a press in the right place. */
 const GOOD = 3;
 /** How far from the glint people may point, in tiles on the screen: with a mouse, and with a finger. With timing only, it doesn't matter. */
-const AIMS = { timing: [Infinity, Infinity], easy: [0.62, 0.7], exact: [0.27, 0.36] } as const;
+const AIMS = { timing: [Infinity, Infinity], easy: [0.62, 0.7], exact: [0.27, 0.36], mouse: [0.27, 0.36] } as const;
 /** Stamina, from 0 to 1: what a blow at the wrong time takes and one on the wrong spot, what a good one gives back, and how much comes back each second when nobody strikes. */
 const STAMINA = { late: 0.05, wrong: 0.17, good: 0.08, rests: 0.22, after: 800, /** How long people catch their breath once it is all gone, and what they have after it. */ winded: 1700, back: 0.6 };
 /** A perfect blow hits this much harder than a good one. */
@@ -114,6 +114,7 @@ export class Mining {
   private readonly band = [0x2b2440, 0xb9a9d6, GOLD].map((c, i) => flat(new THREE.RingGeometry(1, 2, 64, 1), c, 9 + i));
   /** The ring that closes, light over dark. */
   private readonly closing = [new THREE.Color(0x2b2440), new THREE.Color(0xffffff)].map((c, i) => { const m = flat(new THREE.RingGeometry(1, 2, 72, 1), c.getHex(), 12 + i); return m; });
+  private readonly dot = [[0.05, 0x2b2440], [0.03, 0xffffff]].map(([size, c], i) => flat(new THREE.CircleGeometry(size, 20), c!, 14 + i));
   private readonly flash = [flat(starShape(0.34), GOLD, 13), flat(starShape(0.3), CREAM, 14)];
   private flashed = { at: -1e9, size: 1, perfect: false };
   /** A ring that a perfect blow sends out. */
@@ -143,7 +144,7 @@ export class Mining {
   private touched = -1e9; private kick = { x: 0, z: 0, at: -1e9 }; private slow = -1e9; private strikes = 0; private picked = { step: 0, at: -1e9 };
   private started = false; private isDown = false; private keyed = false; private cleared = false; private mouse: { x: number; y: number } | null = null; private readonly keys = new Set<string>(); private now = 0;
 
-  constructor(private readonly game: Game, private readonly view: View, canvas: HTMLCanvasElement, /** Takes the tall plants off the ground there. */ private readonly clear: (x: number, z: number) => void) {
+  constructor(private readonly game: Game, private readonly view: View, private readonly canvas: HTMLCanvasElement, /** Takes the tall plants off the ground there. */ private readonly clear: (x: number, z: number) => void) {
     makePicks(); makeTreasures();
     this.kinds = KINDS.map(([ore, size], i) => new RockKind(711 + i * 17, ore, size));
     const { right, down } = view.axes;
@@ -154,7 +155,7 @@ export class Mining {
     });
     for (const { bodies, shells } of this.kinds) this.group.add(...bodies.flatMap(b => [b.solid.group, b.glow.group]), ...shells.map(s => s.batch.group));
     for (const item of ['stone', 'amber', 'dawnsilver', ...Object.values(TREASURES).flatMap(t => [t.rare.item, t.epic.item])] as const) { const { solid, glow } = (ITEM_SHAPES as Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }>)[item]!(), made = [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])]; this.items.set(item, made); this.group.add(...made.map(b => b.group)); }
-    this.group.add(this.bits.mesh, this.sparks.mesh, ...this.stars, ...this.glints.flat(), ...this.band, ...this.closing, ...this.flash, ...this.ripple, ...this.rays);
+    this.group.add(this.bits.mesh, this.sparks.mesh, ...this.stars, ...this.glints.flat(), ...this.band, ...this.closing, ...this.dot, ...this.flash, ...this.ripple, ...this.rays);
     view.things.group.add(this.group); view.prepare(this.group);
     this.panel = new Panel({
       way: way => { this.way = way; this.sounds.strain(null); for (const r of this.rocks) { r.glint = null; r.from = null; } this.streak = 0; this.press = null; },
@@ -183,7 +184,7 @@ export class Mining {
     window.addEventListener('blur', () => { this.keys.clear(); this.isDown = false; this.press = null; this.sounds.strain(null); });
     window.addEventListener('keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (/^Digit[123]$/.test(e.code)) { e.stopImmediatePropagation(); this.panel.choose((['timing', 'easy', 'exact'] as const)[Number(e.code[5]) - 1]!); return; }
+      if (/^Digit[1234]$/.test(e.code)) { e.stopImmediatePropagation(); this.panel.choose((['timing', 'easy', 'exact', 'mouse'] as const)[Number(e.code[5]) - 1]!); return; }
       if (e.code !== 'KeyE' && e.code !== 'Space') return;
       e.stopImmediatePropagation(); e.preventDefault();
       if (e.repeat || this.keys.size) return;
@@ -633,14 +634,20 @@ export class Mining {
       halo.scale.setScalar(mine * (0.1 + 0.22 * out3(q))); (halo.material as THREE.MeshBasicMaterial).opacity = 0.75 * mine * (1 - q) * clamp(age / 200);
     });
     const charging = rock?.glint && press?.started && !this.blow ? now - press.at - press.sweet : null;
+    // In one of the ways the ring closes around the mouse, which has to bring it to the band. A dot stands for the mouse meanwhile.
+    const led = charging !== null && this.way === 'mouse' && !!this.mouse && !(this.keyed && this.under(this.mouse.x, this.mouse.y)?.rock !== rock);
     for (const m of [...this.band, ...this.closing]) m.visible = charging !== null;
+    for (const m of this.dot) m.visible = led;
+    this.canvas.style.cursor = led ? 'none' : '';
     if (charging !== null && rock) {
       const at = this.world(rock, rock.glint!.corner).addScaledVector(TO_CAMERA, 0.5), { right, perfect } = this.timeFor(rock), late = charging > right, inside = Math.abs(charging) <= right, best = Math.abs(charging) <= perfect, on = !!this.aim(rock)?.on, size = Math.max(0.03, MID - charging * PACE), seen = (on ? 1 : 0.4) * clamp((now - press!.at) / 90);
       const [under, band, middle] = this.band as unknown as [THREE.Mesh, THREE.Mesh, THREE.Mesh], [dark, light] = this.closing as unknown as [THREE.Mesh, THREE.Mesh], paint = (m: THREE.Mesh, color: number, opacity: number) => { const to = m.material as THREE.MeshBasicMaterial; to.color.set(color); to.opacity = opacity; };
-      for (const m of [...this.band, ...this.closing]) m.position.copy(at);
+      const lead = led ? this.pointed(this.mouse!).addScaledVector(TO_CAMERA, 0.5) : at, bright = led ? clamp((now - press!.at) / 90) : seen;
+      for (const m of this.band) m.position.copy(at);
+      for (const m of [...this.closing, ...this.dot]) m.position.copy(lead);
       paint(under, 0x2b2440, 0.75 * seen); paint(band, late ? 0x8f6f86 : inside ? CREAM : 0xb9a9d6, (inside ? 0.85 : 0.6) * seen); paint(middle, late ? 0xa88874 : GOLD, seen);
       ringOf(under, MID - right * PACE - 0.02, MID + right * PACE + 0.02); ringOf(band, MID - right * PACE, MID + right * PACE); ringOf(middle, MID - perfect * PACE, MID + perfect * PACE); middle.scale.setScalar(best ? 1.06 : 1);
-      ringOf(dark, size - 0.032, size + 0.032); ringOf(light, size - 0.017, size + 0.017); paint(dark, 0x2b2440, seen); paint(light, late ? 0xf0876a : 0xffffff, seen);
+      ringOf(dark, size - 0.032, size + 0.032); ringOf(light, size - 0.017, size + 0.017); paint(dark, 0x2b2440, bright); paint(light, late ? 0xf0876a : 0xffffff, bright);
     }
     const { perfect } = this.flashed, w = perfect ? (now - this.flashed.at) / 380 : 1;
     for (const m of this.ripple) { m.visible = w < 1; m.scale.setScalar(0.15 + 0.95 * out3(clamp(w))); (m.material as THREE.MeshBasicMaterial).opacity = 1 - clamp(w) ** 2; }

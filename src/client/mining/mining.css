@@ -8,7 +8,7 @@
 #mining button:focus-visible { outline: 3px solid #fff8e4; outline-offset: 2px; }
 #mining p { margin: 0; }
 #mining .head { display: grid; justify-items: center; gap: 6px; text-align: center; text-shadow: 0 1px 3px #1d1830, 0 0 10px #1d183099; }
-#mining .ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 5px; border-radius: 17px; background: #1d1830d9; width: min(100%, 500px); text-shadow: none; }
+#mining .ways { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 5px; border-radius: 17px; background: #1d1830d9; width: min(100%, 620px); text-shadow: none; }
 #mining .ways button { display: grid; align-content: center; padding: 6px 8px; line-height: 1.15; }
 #mining small { font-size: 13px; font-weight: 500; opacity: .75; }
 #mining .says { font-size: 17px; font-weight: 700; margin-top: 4px; }
@@ -59,6 +59,6 @@
 #mining .breath.shows { opacity: 1; }
 #mining .breath.winded { background: radial-gradient(circle, #1d1830 0 35%, transparent 37%), conic-gradient(#f0876a var(--left), #1d183099 0); }
 #mining .found.shows { opacity: 1; transform: translate(-50%, -100%) scale(1); transition: opacity .1s, transform .16s cubic-bezier(.3, 1.6, .6, 1); }
-@media (max-width: 480px) { #mining .bag { position: static; margin: auto 0 6px; display: flex; flex-wrap: wrap; justify-content: center; } #mining .bag span { font-size: 13px; padding: 3px 8px; } #mining .bag b { font-size: 15px; margin-right: 4px; } #mining .bag small { font-size: 12px; margin-left: 5px; } #mining .ways button { font-size: 14px; padding: 6px 4px; } #mining .choice button { padding: 0 9px; } #mining .foot { gap: 6px; } #mining .says { font-size: 15px; } #mining .sound { order: 3; } }
+@media (max-width: 480px) { #mining .bag { position: static; margin: auto 0 6px; display: flex; flex-wrap: wrap; justify-content: center; } #mining .bag span { font-size: 13px; padding: 3px 8px; } #mining .bag b { font-size: 15px; margin-right: 4px; } #mining .bag small { font-size: 12px; margin-left: 5px; } #mining .ways { grid-template-columns: repeat(2, minmax(0, 1fr)); } #mining .ways button { font-size: 14px; padding: 6px 4px; } #mining .choice button { padding: 0 9px; } #mining .foot { gap: 6px; } #mining .says { font-size: 15px; } #mining .sound { order: 3; } }
 @media (max-height: 460px) { #mining .quick { display: none; } }
 @media (prefers-reduced-motion: reduce) { #mining .up, 
