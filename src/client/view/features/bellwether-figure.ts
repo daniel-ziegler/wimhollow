@@ -1,5 +1,6 @@
 // The Bellwether: a huge ram whose fleece is a storm cloud, with a bell around its neck. In tiles, looking along +z.
 import * as THREE from 'three';
+import type { Core } from './cores';
 import { BOSS } from '../../../rules/features/bosses';
 import { RAM } from '../../../rules/features/bosses/bellwether';
 import { even, eye, MARK, onEgg, piece, softBrow, spot, type Egg } from '../face';
@@ -73,6 +74,8 @@ export class BellwetherFigure extends BossFigure {
   private readonly legs: THREE.Group[]; private readonly lids: THREE.Object3D; private readonly pale: THREE.Object3D[]; private readonly dark: THREE.Object3D[];
   private readonly bob = new Springy(0, 110, 7); private readonly nod = new Springy(0, 90, 6.5); private readonly sway = new Springy(0, 90, 6.5);
   private storm = 0; private ring = 0; private swing = 0; private speed = 0;
+  /** High in the fleece, because the head hides what is lower. */
+  get core(): Core { return { on: this.wool, at: [0, 0.75, 0], wide: 1.05, long: 1.35 }; }
   constructor() {
     super();
     const s = make();

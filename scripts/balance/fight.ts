@@ -103,9 +103,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
       const wanted = staff ? 5 : toad ? 3.2 : 2.8;
       if (!flees) { if (gap > wanted + 0.1) { dx = boss.x - p.x; dz = boss.z - p.z; } else if (staff && gap < 4.2) away(boss, 1); }
       const long = Math.hypot(dx, dz);
-      // Clover Boots are also for healing.
-      const hurt = bots.some(o => !isDown(adventure, o.p) && healthOf(adventure, o.p).health < healthOf(adventure, o.p).most * 0.7);
-      if (!b.dash && p.charge >= 1 && now > b.dashAt && (hurry || slots.boots?.item === 'clover_boots' && hurt && !comes)) { b.dash = 1; b.dashAt = now + 1000; }
+      if (!b.dash && p.charge >= 1 && now > b.dashAt && hurry) { b.dash = 1; b.dashAt = now + 1000; }
       const face = dir, dash = b.dash;
       if (dash) { b.dash = dash < 4 ? dash + 1 : 0; if (long < 0.05) { dx = Math.cos(dir); dz = -Math.sin(dir); } }
       const l = Math.hypot(dx, dz);

@@ -5,6 +5,7 @@ import type { WimSays } from '../rules/features/wim';
 import { lanternOf, wimIn } from '../rules/features/wim';
 import { CALLS } from '../rules/features/guide';
 import { INTRO_STEPS, type GuideStep } from '../rules/features/guide-steps';
+import type { Thing } from '../rules/things';
 import { REVIVE } from '../rules/features/revive';
 import { fightOf } from './fight';
 import type { Game } from './game';
@@ -41,14 +42,22 @@ const PACE = {
   early: 15, close: 4.5, off: 30,
 } as const;
 /** Steps that are worth the large Wim. */
-const BIG: ReadonlySet<GuideStep> = new Set<GuideStep>(['bench', 'sword', 'sew', 'done']);
+/** Whose turn each puzzle is on the trail. */
+const TURN: { readonly [board: string]: typeof INTRO_STEPS[number] } = { dawn: 'puzzle', pen: 'garden2', glen: 'garden3' };
+const BIG: ReadonlySet<GuideStep> = new Set<GuideStep>(['gather', 'bench', 'garden2', 'sword', 'sew', 'done']);
 const WOKE = 'You woke me! ';
-const EARLY = `${WOKE}And before I could even call you. Now try the puzzle with the red flag, beside the pond. It has something for us.`;
+const EARLY = `${WOKE}And before I could even call you! Now try the puzzle with the red flag, up the path. It has something for us.`;
+/** Someone solved a puzzle whose turn comes later. */
+const AHEAD = 'You solved that one already! It will help us later.';
 const BACK = ['This way!', 'Over here! We’ll look around there later.', 'Come, follow me!'] as const;
-/** When several steps are done at once, because someone did them before, only the last one gets its words: what began less than this many milliseconds ago gives way. */
-const JUST = 1800;
+/** In milliseconds: it waits so long after a step began or a card was closed before it talks, so that one thing comes after the other. */
+const PAUSE = 700;
+/** It says again what comes next once nothing happened for so long, in milliseconds. */
+const REMINDS = 50_000;
+/** How long the way shines after you asked, in milliseconds. */
+const LIGHTS = 9000;
 /** In milliseconds: how long it takes to read this. */
-const reading = (text: string) => 2400 + text.length * 58;
+const reading = (text: string) => 3600 + text.length * 75;
 
 export class Companion {
   /** Where it is, and how high. */
@@ -71,6 +80,10 @@ export class Companion {
   private nearest = Infinity; private called = -Infinity; private calls = 0;
   private out: boolean | null = null; /** How close to the Seamantis it has warned you: 0 not yet, 1 near her glade, 2 right beside her. */
   private warned = 0;
+  /** How long it has to wait before it talks, and how long nothing new was said, in milliseconds. */
+  private pause = 0; private silent = 0;
+  /** The puzzles that are solved, as far as it knows. */
+  private solved: Set<string> | null = null;
   private heading = 0; private last = { x: 0, z: 0 };
 
   constructor(private readonly game: Game) {}
@@ -79,20 +92,40 @@ export class Companion {
   begins(step: GuideStep) {
     if (step === this.step) return;
     const first = this.step === null;
-    this.step = step; this.lead = null; this.looked = 0; this.nearest = Infinity;
+    this.step = step; this.pause = Math.max(this.pause, PAUSE); this.silent = 0; this.lead = null; this.looked = 0; this.nearest = Infinity;
     let text = CALLS[step];
     if (!text || (first && step === 'done')) return;
     if (step === 'bench' && (first || this.early)) text = text.replace(WOKE, '');
-    // What it wanted to say about the step before is over.
+    // What it said or wanted to say about the step before is over.
     this.waits = [{ text, needs: [], big: BIG.has(step) && !first }];
-    if (this.words && (!this.words.big || this.said < JUST)) this.words = null;
+    this.words = null;
   }
   /** Says this now, over anything else. */
   say(words: Words) { this.words = words; this.said = 0; if (!this.change) this.stand = null; }
   hush() { this.words = null; }
+  /** You talked to it on the trail: it says again what to do now, and lights the way there. */
+  again() {
+    if (!this.step) return;
+    this.say({ text: (CALLS[this.step] ?? this.next()).replace(WOKE, ''), needs: [], big: true, asked: true });
+    this.waits = []; this.lights = LIGHTS; this.shows = []; this.looked = 0;
+  }
+  /** How long the way still shines, in milliseconds, and where: from you to what your goal is about. */
+  private lights = 0; private shows: readonly Spot[] = [];
+  get way(): readonly Spot[] { return this.lights > 0 ? this.shows : []; }
+  /** The first part of the way that it leads you, and the place itself. */
+  private light(me: Spot, ms: number, dt: number) {
+    if ((this.lights -= ms) <= 0 || !this.lead) return;
+    this.ahead(me, this.lead, dt);
+    const { lead, route } = this, near = Math.hypot(lead.x - me.x, lead.z - me.z) < PACE.ahead + 0.6;
+    if (near) { this.shows = [lead]; return; }
+    if (!route?.found || this.shows.length) return;
+    this.shows = [...route.steps.slice(this.along + 2, this.along + 22).filter((_, i) => i % 2 === 0), lead];
+  }
   /** It has only just begun, so a click was meant for something else. */
   get fresh() { return this.words !== null && this.said < 700; }
-  forget() { this.step = null; this.waits = []; this.hush(); this.out = null; this.lead = null; this.route = null; this.clear = 0; }
+  forget() { this.solved = null; this.step = null; this.waits = []; this.hush(); this.out = null; this.lead = null; this.route = null; this.clear = 0; }
+  /** Whether the trail still goes on. */
+  get leading() { return this.step !== null && this.step !== 'done'; }
   /** Whether you can see it and talk to it. */
   get here() { return this.clear > 0.5; }
   /** Where the lead is right now, for whoever plays by script. */
@@ -112,8 +145,8 @@ export class Companion {
     if (out && this.out === false && home) {
       // The large Wim that just came out of the lantern, in the same place.
       this.place(home); this.change = SWIRL; this.clear = 1;
-      this.early = this.step === 'puzzle';
-      if (this.early) this.waits = [{ text: EARLY, needs: [], big: true }];
+      this.early = this.step === 'puzzle' || this.step === 'gather';
+      if (this.early) { this.waits = [{ text: EARLY, needs: [], big: true }]; this.words = null; }
       this.greets = 3; this.stand = { ...home };
     }
     this.out = out;
@@ -122,7 +155,11 @@ export class Companion {
     this.clear = Math.max(0, Math.min(1, this.clear + (hides ? -dt * (entering ? 1.6 : 3) : dt * 1.2)));
     if (hides && !entering) { this.words = null; this.change = 0; }
 
-    this.notes(me, now, quiet || hides);
+    // Whatever covers its words has to go first, and then they get all of their time.
+    if (quiet || hides) { this.pause = PAUSE; if (this.words) this.said = 0; } else this.pause = Math.max(0, this.pause - ms);
+    this.sees(things);
+    this.silent = this.words || quiet || hides ? 0 : this.silent + ms;
+    this.notes(me, now, quiet || hides || this.pause > 0);
     if (this.words && !quiet) this.said += ms;
     const { words } = this;
     if (words && !words.asked && this.said > reading(words.text)) this.hush();
@@ -131,11 +168,22 @@ export class Companion {
     const big = this.words?.big === true || (this.greets -= dt) > 0;
     this.change = big ? Math.min(SWIRL, this.change + dt) : Math.max(0, this.change - dt * FASTER);
 
+    if (this.lights > 0) this.light(me, ms, dt);
     this.follow(me, now, dt, entering && lantern ? lantern : null, quiet || this.isDanger(me));
     const time = now / 1000, up = this.change / SWIRL, high = entering ? 0.55 : 1.15 + 0.09 * Math.sin(time * 2.3) + 0.03 * Math.sin(time * 5.1 + 1);
     this.at.y += (high * (1 - up) + (WIM.high + 0.06 * Math.sin(time * 2.1)) * up - this.at.y) * (1 - Math.exp(-dt * 7));
   }
 
+  /** Notices puzzles that people solve before their turn, so that it never falls silent over them. */
+  private sees(things: Iterable<Thing>) {
+    const solved = new Set<string>();
+    for (const t of things) if (t.kind === 'garden' && t.state.solved === true) solved.add(String(t.state.board));
+    const before = this.solved; this.solved = solved;
+    if (!before || !this.step || this.step === 'done') return;
+    for (const board of solved) if (!before.has(board) && TURN[board] !== this.step && INTRO_STEPS.indexOf(TURN[board] ?? 'done') > INTRO_STEPS.indexOf(this.step as typeof INTRO_STEPS[number])) { this.waits = [{ text: `${AHEAD} ${this.next()}`, needs: [], big: true }]; this.pause = PAUSE; this.words = null; }
+  }
+  /** What comes next, as a sentence. */
+  private next(): string { const { text } = leadOf(this.game); return text ? `Now ${text.charAt(0).toLowerCase()}${text.slice(1)}.` : ''; }
   /** Whether something new is to be said. */
   private notes(me: Spot, now: number, quiet: boolean) {
     const { game } = this, mantis = game.land.map.mantis, at = this.step ? INTRO_STEPS.indexOf(this.step as typeof INTRO_STEPS[number]) : -1;
@@ -151,6 +199,7 @@ export class Companion {
       }
     }
     if (!this.words && this.waits.length) { this.say(this.waits.shift()!); return; }
+    if (this.silent > REMINDS && this.step !== 'done' && !this.isDanger(me)) { this.silent = 0; const text = this.next(); if (text) this.say({ text, needs: [], big: false }); return; }
     // Someone who goes somewhere else instead.
     if (!this.lead) return;
     const far = Math.hypot(this.lead.x - me.x, this.lead.z - me.z);

@@ -1,0 +1,111 @@
+// What a patch between two pieces of gear sets off, where it happens: a light leaves the piece that set it off and goes into the one that gets something.
+// While a combo is stronger because of it, that light stays on the blade, and each of its hits throws sparks in the patch's color. Only you see your own.
+import * as THREE from 'three';
+import type { BetweenNews } from '../../../rules/features/between';
+import { WEAPONS } from '../../../rules/features/combat';
+import type { ItemId, WearSlot } from '../../../rules/items';
+import { fightOf } from '../../fight';
+import type { Game } from '../../game';
+import { freeFist, onBlade, tipOf } from '../people';
+import { BlowSparks } from './blow-sparks';
+import { FACING } from './combat';
+import type { FeatureView, Scene } from './scene';
+
+/** From the bright middle to the edge, as the patches themselves look. */
+const COLORS: { readonly [I in ItemId]?: readonly string[] } = { firefly: ['#fffff0', '#dcff78', '#b4e04a', '#8fbf2e'], queen_bee: ['#fff7c3', '#ffc93d', '#f2a531', '#d98a1c'], balm_leaf: ['#f3ffd8', '#8fe07a', '#5fc77a', '#3f9c52'], buckle: ['#f4fffc', '#a6f3e8', '#3dbcc4', '#17697c'] };
+const PLAIN = COLORS.firefly!;
+/** In milliseconds: how long a light is on its way, how many it leaves behind itself, and how long a blow still counts after the server says that the strength is used up, because it shows a moment later. */
+const FLIES = 300, TAIL = 6, GRACE = 380;
+/** A light on the blade comes this often, in milliseconds, and glows for so long. */
+const EVERY = 55, GLOWS = 380;
+/** The ring of the last hit: how far, in tiles, and how long. */
+const RING = { far: 1.5, lasts: 300 } as const;
+const MOST = 180;
+
+interface Dot { x: number; y: number; z: number; size: number; at: number; lasts: number; rises: number; colors: readonly THREE.Color[] }
+interface Light { from: WearSlot; to: WearSlot; at: number; start: THREE.Vector3; colors: readonly THREE.Color[]; left: number }
+
+function live(game: Game): Scene {
+  const group = new THREE.Group(), fight = fightOf(game), sparks = new BlowSparks(), spot = new THREE.Vector3(), end = new THREE.Vector3();
+  const made = new Map<string, readonly THREE.Color[]>(), colorsOf = (item: ItemId | null) => { const key = item && COLORS[item] ? item : 'firefly'; return made.get(key) ?? made.set(key, (COLORS[key as ItemId] ?? PLAIN).map(c => new THREE.Color(c))).get(key)!; };
+  const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14), new THREE.MeshBasicMaterial({ depthTest: false, depthWrite: false, transparent: true }), MOST * 2);
+  dots.setColorAt(0, new THREE.Color(PLAIN[0])); dots.count = 0; dots.frustumCulled = false; dots.renderOrder = 5;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
+  ring.visible = false; ring.renderOrder = 3; ring.position.y = 0.1;
+  group.add(dots, sparks.mesh, ring);
+  let all: Dot[] = [], lights: Light[] = [], charged: { item: ItemId; until: number } | null = null, next = 0, ringAt = -1e9;
+  /** Which patch last gave the main hand something. */
+  let gave: ItemId = 'firefly';
+
+  /** Where a piece of your gear is right now. */
+  const place = (slot: WearSlot, out: THREE.Vector3, along = 0.75): THREE.Vector3 | null => {
+    const person = game.people.get(game.you);
+    if (!person) return null;
+    const { shown, pose } = person;
+    if (slot === 'weapon' && pose) return onBlade(shown, pose, tipOf(fight.weapon) * along, out);
+    if (slot === 'offhand') { const { x, y, z } = freeFist(shown, pose); return out.set(x, y, z); }
+    return out.set(shown.x, slot === 'boots' ? 0.12 : 0.62, shown.z);
+  };
+  const dot = (at: THREE.Vector3, size: number, now: number, lasts: number, rises: number, colors: readonly THREE.Color[]) => { if (all.length < MOST) all.push({ x: at.x, y: at.y, z: at.z, size, at: now, lasts, rises, colors }); };
+  const matrix = new THREE.Matrix4(), scale = new THREE.Vector3(), middle = new THREE.Vector3();
+
+  return {
+    group, early: true,
+    welcome() { all = []; lights = []; charged = null; ring.visible = false; },
+    news(news) {
+      const m = news as BetweenNews, now = performance.now();
+      if ('lit' in m) {
+        if (m.lit.includes('weapon')) charged = { item: gave, until: Infinity }; else if (charged) charged.until = Math.min(charged.until, now + GRACE);
+        return;
+      }
+      if (!('moment' in m)) return;
+      const { back, front, item } = m.moment, start = place(back, new THREE.Vector3());
+      if (front === 'weapon' && item !== 'buckle') gave = item;
+      if (start) lights.push({ from: back, to: front, at: now, start, colors: colorsOf(item), left: 0 });
+    },
+    frame(now, elapsed) {
+      lights = lights.filter(l => {
+        const t = Math.min(1, (now - l.at) / FLIES), to = place(l.to, end);
+        if (!to) return false;
+        // Quicker and quicker, so that it goes in with a jolt. Each picture leaves lights along the way it came.
+        for (let i = 0; i < TAIL; i++) {
+          const k = l.left + (t - l.left) * (i + 1) / TAIL, eased = k * k * (1.6 - 0.6 * k);
+          spot.copy(l.start).lerp(to, eased); spot.y += Math.sin(eased * Math.PI) * 0.55;
+          dot(spot, i === TAIL - 1 ? 0.2 : 0.13, now, i === TAIL - 1 ? 60 : 190, 0, l.colors);
+        }
+        l.left = t;
+        if (t < 1) return true;
+        sparks.throw(to.x, to.y, to.z, Math.random() * 6.28, 12, 0.8, l.colors, 6);
+        return false;
+      });
+      if (charged && now > charged.until) charged = null;
+      fight.lent = !charged ? null : charged.item === 'balm_leaf' ? 'mends' : 'stronger';
+      const colors = charged && colorsOf(charged.item);
+      if (charged?.until === Infinity && now >= next && place('weapon', spot, 0.35 + Math.random() * 0.65)) { next = now + EVERY; dot(spot, 0.07 + Math.random() * 0.07, now, GLOWS, 0.5, colors!); }
+      let near = Infinity;
+      if (colors) for (const h of fight.happened) {
+        if (h.t !== 'hit' || h.by !== game.you || h.far) continue;
+        sparks.throw(h.x, 0.6, h.z, h.dir, 14, 1.4, colors, 0);
+        // One ring for a whole blow, around whoever is closest.
+        const gap = Math.hypot(h.x - game.position.x, h.z - game.position.z);
+        if (gap < near && (fight.swings.get(game.you)?.move ?? -1) === WEAPONS[fight.weapon].moves.length - 1) { near = gap; ringAt = now; ring.position.x = h.x; ring.position.z = h.z; ring.material.color.copy(colors[1]!); }
+      }
+      const t = (now - ringAt) / RING.lasts;
+      ring.visible = t < 1;
+      if (ring.visible) { ring.scale.setScalar(0.3 + (RING.far - 0.3) * (1 - (1 - t) ** 3)); ring.material.opacity = 0.95 * (1 - t * t); }
+
+      // Two flat circles each: the color, and the bright middle on top. All the outer ones come first.
+      all = all.filter(d => now - d.at < d.lasts);
+      all.forEach((d, i) => {
+        const age = (now - d.at) / d.lasts, size = d.size * (1 - age * age);
+        middle.set(d.x, d.y + d.rises * (now - d.at) / 1000, d.z);
+        dots.setMatrixAt(i, matrix.compose(middle, FACING, scale.setScalar(size))); dots.setColorAt(i, d.colors[1]!);
+        dots.setMatrixAt(i + all.length, matrix.compose(middle, FACING, scale.setScalar(size * 0.5))); dots.setColorAt(i + all.length, d.colors[0]!);
+      });
+      dots.count = all.length * 2; dots.instanceMatrix.needsUpdate = true; if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
+      sparks.frame(elapsed / 1000);
+    },
+  };
+}
+
+export const between = { live: game => (game.gear ? live(game) : { group: new THREE.Group() }) } satisfies FeatureView;

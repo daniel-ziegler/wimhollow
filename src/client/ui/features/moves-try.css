@@ -1,0 +1,10 @@
+#side .moves-try { display: grid; gap: .5rem; width: 17rem; max-width: calc(100vw - 1.6rem); position: fixed; right: max(.8rem, env(safe-area-inset-right)); top: 6.2rem; z-index: 4; box-sizing: border-box; padding: .75rem; border-radius: 14px; background: #1d1830e0; color: #fff3c0; pointer-events: auto; }
+.moves-try strong { display: block; font-size: .85rem; margin-bottom: .25rem; }
+.moves-try p { margin: 0; font-size: .85rem; line-height: 1.35; text-align: left; }
+.moves-try .picks { display: flex; flex-wrap: wrap; gap: .3rem; }
+#side .moves-try button { min-height: 0; padding: .4rem .6rem; font-size: .85rem; }
+#side .moves-try button[aria-pressed='true'] { outline: 3px solid #8fd8c4; outline-offset: -1px; }
+#side .moves-try[hidden], .trying-moves #goals { display: none; }
+@media (max-width: 740px) { #side .moves-try { top: auto; bottom: 21rem; } }
+@media (max-height: 500px) { #side .moves-try { top: .5rem; right: 11rem; width: 21rem; max-height: calc(100dvh - 6.5rem); overflow-y: auto; } }
+.moves-try [hidden] { display: none; }

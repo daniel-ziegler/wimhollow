@@ -2,7 +2,7 @@
 import { layGardens } from './fencing';
 import { STEP_MS, STEPS_PER_MESSAGE } from '../rules/config';
 import { Land, type Body, type Move } from '../rules/land';
-import { NOTHING_WORN, type ItemId, type Items, type RecipeId, type Worn } from '../rules/items';
+import { itemInfo, NOTHING_WORN, type ItemId, type Items, type RecipeId, type Worn } from '../rules/items';
 import type { Packed } from '../rules/features/bag';
 import { EMPTY_BAR, type Bar } from '../rules/slots';
 import type { GearNews } from '../rules/features/gear';
@@ -23,8 +23,12 @@ export interface Person { id: number; name: string; look: number; /** What they 
  * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
  * blade: where a held thing points, see Blade. It takes over the first arm.
  * arms: the left and the right one. up: 1 holds the hand in front of them. out: 1 throws it forward, and less than 0 draws it back. */
-export interface Pose { /** Their eyes are closed. */ asleep?: boolean; turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; /** How far they fold forward at the waist, and less than 0 arches the back, in radians. */ bend?: number; /** How high both feet are off the ground, in the figure's own units. */ hop?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade; /** How high they float, in tiles. */ lift?: number; /** They are in a boat or on their way in or out: `lift` is then how high their feet are over the water, whatever ground or bridge is there. */ afloat?: boolean; /** How much they glow in Wim's light blue, from 0 to 1. */ glow?: number }
+export interface Pose { /** Their eyes are closed. */ asleep?: boolean; turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; /** How far they fold forward at the waist, and less than 0 arches the back, in radians. */ bend?: number; /** How high both feet are off the ground, in the figure's own units. */ hop?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade; more?: More; /** How high they float, in tiles. */ lift?: number; /** They are in a boat or on their way in or out: `lift` is then how high their feet are over the water, whatever ground or bridge is there. */ afloat?: boolean; /** How much they glow in Wim's light blue, from 0 to 1. */ glow?: number }
 export interface Arm { up: number; out: number }
+/** What the ways of moving on trial add to a pose (view/moves/). side: tipped to the side. x, z: how far the body is beside and ahead of the feet. give: how far it is pressed together, or stretched below 0. head: turned, leaning and tipped on top of the body.
+ * free: where the other arm points, as for a blade, and how much it does. feet: the left and the right one, from where they usually stand: beside, up, ahead and turned. Lengths are in the figure's own units. */
+export interface More { side: number; x: number; z: number; give: number; head: readonly [number, number, number]; free: { yaw: number; elev: number; far: number; much: number }; feet: readonly [Foot, Foot] }
+type Foot = readonly [x: number, y: number, z: number, turn: number];
 /** The arm with a sword, seen from the way the person faces, however far the body has turned. yaw: to the side, and less than 0 is the sword's own side.
  * elev: up from level. wrist: how far the blade is folded up from the arm. roll: turned about its own length. far: how much the arm stretches, 1 is not at all. glow: how much it shines, up to 1, and light: in which color. */
 export interface Blade { yaw: number; elev: number; wrist: number; roll: number; far: number; glow?: number; light?: string; /** How much the arm swings along with the steps, from 0 to 1. */ loose?: number;
@@ -164,12 +168,15 @@ export class Game {
 
   private tickNow(now: number) { return (this.clock ?? 0) + now / STEP_MS; }
 
+  /** How much faster your boots make you. The server asks them too, see World. */
+  private get quick() { const { boots } = this.worn; return boots ? itemInfo(boots).dash?.pace : 1; }
+
   /** The server says where you were after step `ack`. Start from there and replay the steps it hasn't seen. */
   private correct(x: number, z: number, ack: number) {
     this.pending = this.pending.filter(p => p.seq > ack);
     const old = { ...this.body };
     this.body.x = x; this.body.z = z;
-    for (const p of this.pending) this.land.stride(this.body, p.move);
+    for (const p of this.pending) this.land.stride(this.body, p.move, this.quick);
     this.body.facing = old.facing;
     const dx = old.x - this.body.x, dz = old.z - this.body.z, gap = Math.hypot(dx, dz);
     if (gap < 1e-4) return;
@@ -191,7 +198,7 @@ export class Game {
       if (way?.dash) this.pulls = [];
       const move: Move | null = pulled ? { ...(way ?? { dx: 0, dz: 0 }), pull } : way;
       if (move) {
-        this.land.stride(this.body, move);
+        this.land.stride(this.body, move, this.quick);
         this.pending.push({ seq: ++this.seq, move });
         this.outbox.push(move);
       }

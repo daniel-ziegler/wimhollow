@@ -516,11 +516,11 @@ class Fight {
     imp.hitBy.add(adventure.key(player));
     if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far);
     imp.target = this.mind(player, imp, had, far);
-    adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), ...(far && { far }) });
+    adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), did: round(had - imp.hp), ...(far && { far }) });
     if (imp.hp === 0) this.ended(imp);
   }
-  private beaten(player: Player, imp: Imp) {
-    this.adventure.news('combat', { hit: imp.id, by: player.id, hp: 0, dir: round(imp.facing + Math.PI), far: true });
+  private beaten(player: Player, imp: Imp, did: number) {
+    this.adventure.news('combat', { hit: imp.id, by: player.id, hp: 0, dir: round(imp.facing + Math.PI), did, far: true, extra: true });
     this.ended(imp);
   }
   /** It is beaten. */
@@ -546,7 +546,8 @@ class Fight {
     const hero = this.hero(player), had = imp.hp; hero.healAt = Math.max(hero.healAt, this.adventure.now + HERO.rest);
     const over = this.imps.sting(imp, damage), minds = this.mind(player, imp, had, true);
     if (this.adventure.gear) imp.target = minds; else imp.target ??= player.id;
-    if (over) this.beaten(player, imp);
+    const did = round(had - imp.hp);
+    if (over) this.beaten(player, imp, did); else if (did) this.adventure.news('combat', { stung: imp.id, by: player.id, did }, player);
   }
   /** Gives health back, and returns how much of it was missing. */
   heal(player: Player, amount: number): number {
@@ -635,6 +636,8 @@ export const keepSafe = (adventure: Adventure, player: Player, ms: number) => { 
 /** Gives someone more hearts, or better ones once they have ten. Fewer than 0 takes them away, down to the first five. */
 export const growHealth = (adventure: Adventure, player: Player, hearts = 1) => { fightIn(adventure).grow(player, hearts); };
 /** Whether someone is knocked out, so that enemies leave them alone. */
+/** Whether enemies go for them: not while they are down, or for a moment after waking up. */
+export const canFight = (adventure: Adventure, player: Player): boolean => fightIn(adventure).canFight(player);
 export const isDown = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hero(player).downUntil > 0;
 /** When someone starts to heal. Every blow, given or taken, puts it off by HERO.rest. */
 export const healsAt = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).healAt;

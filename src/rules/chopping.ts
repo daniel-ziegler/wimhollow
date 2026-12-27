@@ -117,6 +117,10 @@ export const FINDS = {
   oak: { uncommon: 'big_acorn', rare: 'curly_wood', superb: 'glow_mushroom', epic: 'silver_acorn' },
   redwood: { uncommon: 'red_cone', rare: 'red_resin', superb: 'ember_feather', epic: 'glowing_heartwood' },
 } as const satisfies Record<Wood, Record<Rarity, ItemId>>;
+/** A second rare find, as likely as the first. */
+const SECOND: { readonly [W in Wood]?: ItemId } = { oak: 'clover' };
+/** What fell out. chance: from 0 to 1, and only matters where there are two rare finds. */
+export const findOf = (wood: Wood, rarity: Rarity, chance: number): ItemId => (rarity === 'rare' && chance < 0.5 && SECOND[wood]) || FINDS[wood][rarity];
 /** How many of each fall out of one whole tree, with the first axe, no luck, and only good blows. */
 const ODDS: Record<Rarity, number> = { uncommon: 1 / 8, rare: 1 / 40, superb: 1 / 2500, epic: 1 / 15_000 };
 /** How many times as likely each gets with an axe, with luck, and with a perfect blow. */
@@ -132,7 +136,7 @@ const MISSED = 0.3;
  */
 export function oddsOf(work: number, grade: Grade, wood: Wood, axe: AxeId, lucky: boolean): Record<Rarity, number> {
   const of = (r: Rarity) => Math.min(0.5, work * ODDS[r] * WOODS[wood].hides * BETTER[r].axe[axe] * (lucky ? BETTER[r].lucky : 1) * (grade === 'perfect' ? BETTER[r].perfect : grade === 'good' ? 1 : MISSED));
-  return { uncommon: of('uncommon'), rare: of('rare'), superb: of('superb'), epic: of('epic') };
+  return { uncommon: of('uncommon'), rare: of('rare') * (SECOND[wood] ? 2 : 1), superb: of('superb'), epic: of('epic') };
 }
 /** chance: from 0 to 1. */
 export function roll(odds: Record<Rarity, number>, chance: number): Rarity | null { for (const r of [...RARITIES].reverse()) { if (chance < odds[r]) return r; chance -= odds[r]; } return null; }

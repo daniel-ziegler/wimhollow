@@ -6,6 +6,8 @@ import type { Land } from '../land';
 import { fromMountain } from '../mountain';
 import type { Thing } from '../things';
 import type { Player } from '../world';
+import { isIntro } from './guide-steps';
+import { justFound } from './bag';
 import type { Feature } from './feature';
 import { closedWithGear, hides } from './gathering';
 import { AMOUNTS, share } from './area-mix';
@@ -50,15 +52,25 @@ function pick(adventure: Adventure, player: Player, plant: Thing) {
   const crop = wildCrop(plant)!, { fruit, seed } = CROPS[crop], note = `farming:found:${crop}:${adventure.key(player)}`, first = !adventure.recall(note);
   adventure.change(plant, { gone: true, until: adventure.now + WILD.back });
   adventure.give(player, { [fruit]: WILD.fruit, ...((first || adventure.random() < WILD.seed) && { [seed]: 1 }) });
+  justFound(adventure, player, fruit);
   gainXp(adventure, player, XP.gather, 'gather');
   if (!first) return;
   adventure.remember(note, true);
   adventure.news('bag', { got: seed }, player);
 }
 
+/** Worlds where they wait for the end of the longer first trail. */
+const waiting = new WeakSet<Adventure>();
 export const wildCrops: Feature = {
   gear: true,
   open(adventure) {
+    // They come later on the longer first trail.
+    if (isIntro(adventure)) {
+      waiting.add(adventure);
+      for (const thing of [...adventure.things.values()]) if (wildCrop(thing)) adventure.remove(thing);
+      for (const crop of Object.values(WILD_CROPS)) adventure.remember(`farming:wild:${crop}`, false);
+      return;
+    }
     for (const kind of WILD_KINDS) {
       const note = `farming:wild:${WILD_CROPS[kind]}`;
       if (adventure.recall(note)) continue;
@@ -69,6 +81,7 @@ export const wildCrops: Feature = {
     }
   },
   step(adventure) {
+    if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); wildCrops.open!(adventure); }
     for (const thing of adventure.things.values()) if (thing.state.gone && wildCrop(thing) && adventure.now >= Number(thing.state.until)) adventure.change(thing, { gone: false, until: 0 });
   },
   use: { wild_dewberry: pick, wild_bellsquash: pick, wild_moonmorel: pick, wild_cloudberry: pick },

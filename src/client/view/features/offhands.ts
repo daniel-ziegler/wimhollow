@@ -10,6 +10,7 @@ import { knifeShape } from '../gear/offhands';
 import { Batch } from '../ink';
 import { freeFist } from '../people';
 import { join } from '../shapes';
+import { bossCore, coresOf, Stuck } from './cores';
 import type { FeatureView, Scene } from './scene';
 
 /** From the camera into the world. */
@@ -17,14 +18,18 @@ const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().s
 const SILVER = ['#5d6a86', '#a9c2e4', '#fbfeff'];
 /** How long a knife takes to come back, in milliseconds. */
 const BACK = 260;
+/** Each from a slightly different side, and beside or above the last one. */
+const stuckIn = (id: number, dir: number) => new Stuck(dir + (id % 4 - 1.5) * 0.4, -0.2, [(id % 4 - 1.5) * 0.05, (id * 7 % 4 - 1.5) * 0.06]);
 /** How many knives you have. */
 let left: number = KNIVES.most;
 export const knivesLeft = () => left;
 
 /** Coming back, they spin and rise in an arc. to: read it, and never change what it gives. */
 interface Thrown { from: THREE.Vector3; to: () => THREE.Vector3; at: number; ms: number; back: boolean }
-/** In an enemy, or on the ground. turned: the way of the enemy when it was hit, so that the knife turns with it. */
-interface Rests { who: number | null; x: number; z: number; dir: number; turned: number; at: number }
+/** In an enemy, or on the ground. */
+interface Rests { who: number | null; x: number; z: number; dir: number; in: Stuck; at: number }
+/** How much of a knife shows outside the body: its handle and a little of the blade. SIZE: how big it is drawn. KNIFE_END: from its middle to the ring at its end. */
+const SHOWS = 0.36, SIZE = 1.2, KNIFE_END = 0.36;
 interface Trail { ribbon: Ribbon; of: Thrown }
 
 function live(game: Game): Scene {
@@ -43,8 +48,8 @@ function live(game: Game): Scene {
     news(news) {
       const m = news as OffhandNews, now = performance.now();
       if (m.t === 'knives') { left = m.left; return; }
-      if (m.t === 'stuck') { rests.set(m.id, { who: m.who, x: m.x, z: m.z, dir: m.dir, turned: fight.imps.get(m.who)?.facing ?? 0, at: now }); return; }
-      if (m.t === 'lies') { rests.set(m.id, { who: null, x: m.x, z: m.z, dir: m.dir, turned: 0, at: now }); return; }
+      if (m.t === 'stuck') { rests.set(m.id, { who: m.who, x: m.x, z: m.z, dir: m.dir, in: stuckIn(m.id, m.dir), at: now }); return; }
+      if (m.t === 'lies') { rests.set(m.id, { who: null, x: m.x, z: m.z, dir: m.dir, in: stuckIn(m.id, m.dir), at: now }); return; }
       if (m.t === 'back') for (const id of m.ids) rests.delete(id);
       const from = hand(m.by);
       if (!from) return;
@@ -57,20 +62,21 @@ function live(game: Game): Scene {
     },
     frame(now) {
       thrown = thrown.filter(f => now < f.at + f.ms);
-      const still = [...rests].flatMap(([id, o]) => {
-        const size = new THREE.Vector3(1.2, 1.2, 1.2), shakes = Math.max(0, 1 - (now - o.at) / 250) * Math.sin(now * 0.06) * 0.25;
+      const still = [...rests.values()].flatMap(o => {
+        const size = new THREE.Vector3(SIZE, SIZE, SIZE), shakes = Math.max(0, 1 - (now - o.at) / 250) * Math.sin(now * 0.06) * 0.25;
         // Tilted out of the ground, so that they are easy to see.
         if (o.who === null) return [new THREE.Matrix4().compose(new THREE.Vector3(o.x, 0.3, o.z), new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(Math.sin(o.dir) * 0.6 + shakes, -1, Math.cos(o.dir) * 0.6).normalize()), size.multiplyScalar(1.15))];
-        const imp = fight.imps.get(o.who), at = imp ?? (o.who === 0 ? fight.boss : o.who < 0 ? o : null);
-        if (!at) return [];
-        // Each a little beside the last one, and higher or lower.
-        const dir = o.dir + (imp ? imp.facing - o.turned : 0) + (id % 4 - 1.5) * 0.45, big = 'radius' in at ? at.radius : 0, deep = big ? big * 0.45 : 0.42, way = new THREE.Vector3(Math.sin(dir), -0.25 + shakes, Math.cos(dir)).normalize();
-        return [new THREE.Matrix4().compose(new THREE.Vector3(at.x - Math.sin(dir) * deep, (big ? 0.9 : 0.5) + (id * 7 % 4) * (big ? 0.22 : 0.12), at.z - Math.cos(dir) * deep), new THREE.Quaternion().setFromUnitVectors(UP, way), size)];
+        const core = o.who > 0 ? coresOf(game).foe(o.who) : o.who === 0 ? bossCore(game) : null;
+        // Something else that can be hit, such as a lamb, has no figure of its own to hold on to.
+        const { at, way, wide } = core ? o.in.in(core, group) : { at: new THREE.Vector3(o.x, 0.45, o.z), way: new THREE.Vector3(Math.sin(o.dir), -0.2, Math.cos(o.dir)).normalize(), wide: 0.3 };
+        if (!core && o.who >= 0) return [];
+        const out = wide + SHOWS - KNIFE_END;
+        return [new THREE.Matrix4().compose(at.addScaledVector(way, -out), new THREE.Quaternion().setFromUnitVectors(UP, way.setY(way.y + shakes).normalize()), size)];
       });
       knives.place([...still, ...thrown.filter(f => now >= f.at).map(f => {
         const q = clamp((now - f.at) / f.ms), way = new THREE.Vector3().subVectors(f.to(), f.from), turn = new THREE.Quaternion().setFromUnitVectors(UP, way.lengthSq() ? way.normalize() : UP);
         if (f.back) turn.premultiply(new THREE.Quaternion().setFromAxisAngle(EYE, now * 0.03));
-        return new THREE.Matrix4().compose(where(f, q), turn, new THREE.Vector3(1.2, 1.2, 1.2));
+        return new THREE.Matrix4().compose(where(f, q), turn, new THREE.Vector3(SIZE, SIZE, SIZE));
       })]);
       trails = trails.filter(t => {
         const { of, ribbon } = t, q = (now - of.at) / of.ms;

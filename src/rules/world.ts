@@ -152,7 +152,7 @@ export class World {
       let took = 0;
       while (took < wanted && player.queue.length && player.credit >= 1) {
         const move = this.allowed(player, player.queue.shift()!);
-        this.land.stride(player, move);
+        this.land.stride(player, move, player.boots?.pace);
         if (player.face !== null && !move.dash) player.facing = player.face;
         player.credit--;
         took++;

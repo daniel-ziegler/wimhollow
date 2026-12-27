@@ -269,11 +269,11 @@ export class Land {
   /** Who is tied to what, by the body that walks. They can go `long` tiles from there at most. Whoever ties them keeps this up to date, on both sides. */
   readonly tethers = new Map<object, { readonly x: number; readonly z: number; readonly long: number }>();
 
-  /** One step of a person, who honey slows down and who big creatures and threads stop. Enemies use walk() and mind none of them. */
-  stride(body: Body, move: Move) {
+  /** One step of a person, who honey slows down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
+  stride(body: Body, move: Move, quick = 1) {
     const keeps = move.dash ? 1 : this.pace(body), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
-    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true);
+    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, quick);
     this.keepOut(body);
     const tie = this.tethers.get(body);
     if (tie) this.holdBack(body, tie, Math.max(tie.long, Math.hypot(x - tie.x, z - tie.z)), { x, z });
@@ -303,7 +303,7 @@ export class Land {
   }
 
   /** One step of walking. Changes the body. person: enemies and animals stay on their side of the bridge to the mountain. */
-  walk(body: Body, move: Move, person = false) {
+  walk(body: Body, move: Move, person = false, quick = 1) {
     if (move.pull) {
       // Also in pieces. It never turns anyone.
       const [x, z] = move.pull, { facing } = body, far = Math.hypot(x, z) / (WALK_SPEED * STEP_MS / 1000), pieces = Math.ceil(far);
@@ -318,7 +318,7 @@ export class Land {
       for (let i = 0; i < pieces; i++) this.walk(body, { dx: move.dx * share, dz: move.dz * share }, person);
       return;
     }
-    const scale = (WALK_SPEED * STEP_MS) / 1000 / Math.max(1, length) * (1 - WADE_SLOW * this.wading(body.x, body.z));
+    const scale = (WALK_SPEED * STEP_MS) / 1000 / Math.max(1, length) * quick * (1 - WADE_SLOW * this.wading(body.x, body.z));
     body.facing = Math.atan2(move.dx, move.dz);
     let x = body.x + move.dx * scale, z = body.z + move.dz * scale;
     // On the rock where newcomers begin, its own circles don't count until they step off.

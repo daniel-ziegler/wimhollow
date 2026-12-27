@@ -5,10 +5,10 @@ import { buildFrom, ELEMENTS } from '../../../rules/features/build';
 import { MOMENT } from '../../../rules/features/between';
 import { ITEMS, listItems, type ItemId } from '../../../rules/items';
 import { cellsOf, coveredBy, FIELD, fits, isPatch, keyOf, mostOf, NEW_BOARD, pack, PATCH, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, unpack, WAYS, within, work, wornIn, wornOn, type Board, type Cell, type Placed, type Shown, type Spot } from '../../../rules/patchwork';
-import { abilityOf, attachedOn, changes, sumOf, triggerOf, whyNot, numbersTable, type Attached } from '../board-text';
+import { abilityOf, attachedOn, changes, sumOf, whyNot, numbersTable, type Attached } from '../board-text';
 import { SLOT_COLORS as FRAMES } from '../kinds';
 import { clothUrl, picture, pictureUrl } from '../pictures';
-import { aside, row, TRIGGER, type Tone } from '../rows';
+import { aside, onTrigger, row, TRIGGER, type Tone } from '../rows';
 import { shapedArt } from '../shaped-art';
 import { statsWith } from '../stats';
 import { aboutOf, INSTEAD, kindLine, tipText } from '../tip';
@@ -126,9 +126,11 @@ function sewOn(field: HTMLElement) {
 /** How far to turn the needle's picture so that its point leads, in degrees. */
 const POINTS = 236;
 
-/** What a patch does where it is: what triggers it, the bonus, and then the penalty. */
-const ORDER: readonly Tone[] = ['sets', 'gains', 'pays'];
-const doesHere = (all: readonly Attached[]) => [...new Set([...all].sort((a, b) => ORDER.indexOf(a.tone) - ORDER.indexOf(b.tone)).map(a => (a.tone === 'sets' ? row('sets', TRIGGER, triggerOf(a.item)) : row(a.tone, ITEMS[a.item].name, a.bare)))), ...(all.some(a => a.tone === 'sets') ? [LIMIT] : [])];
+/** What a patch does where it is: the bonus, and then the penalty. What triggers it is left to its green arrow. */
+const ORDER: readonly Tone[] = ['gains', 'pays'];
+const doesHere = (all: readonly Attached[]) => [...new Set(all.filter(a => a.tone !== 'sets').sort((a, b) => ORDER.indexOf(a.tone) - ORDER.indexOf(b.tone)).map(a => (a.onTrigger ? onTrigger(a.onTrigger) : row(a.tone, ITEMS[a.item].name, a.bare)))), ...(all.some(a => a.onTrigger) ? [LIMIT] : [])];
+/** What a patch is called in the text of the gear that it helps. */
+const nameOn = (a: Attached) => `${ITEMS[a.patch].name}${a.onTrigger ? ', on trigger' : ''}`;
 const LIMIT = aside(`At most once every ${MOMENT.every / 1000} s.`);
 export const patchwork: StartScreen = app => {
   const { game } = app;
@@ -173,7 +175,7 @@ export const patchwork: StartScreen = app => {
     const placed = board.pieces[id];
     if (placed?.item !== item) return null;
     const all = attachedOn(board), slot = wornIn(item), why = whyNot(board, id), head = `<h2>${ITEMS[item].name}</h2><p class="kind"><span><b>${kindLine(item)}</b></span></p>`;
-    if (slot) return `<div class="tip-text">${head}${numbersTable(sumOf(board).slots.find(s => s.slot === slot)?.facts ?? [])}${all.filter(a => a.to === id && a.tone !== 'sets').map(a => row(a.tone, ITEMS[a.patch].name, a.brief)).join('')}</div>`;
+    if (slot) return `<div class="tip-text">${head}${numbersTable(sumOf(board).slots.find(s => s.slot === slot)?.facts ?? [])}${all.filter(a => a.to === id && a.tone !== 'sets').map(a => row(a.tone, nameOn(a), a.bare)).join('')}</div>`;
     // What it does right here. The general text is for patches that do nothing yet, or that have an area.
     const lines = doesHere(all.filter(a => a.from === id));
     const does = work(board), area = does.areas.find(a => a.from === id), sewn = pieceOf(item)!.sewn;
@@ -335,7 +337,7 @@ export const patchwork: StartScreen = app => {
     const cards = `${after.slots.map(({ slot, item, facts }) => { const core = does_.cores[slot]; return `<section><i style="background:${FRAMES[slot]}">${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core ? `<small>${core.used} of ${core.links} attached</small>` : ''}</h3><p><span>${abilityOf(item)}</span>${facts.map(f => {
       const was = before.slots.find(s => s.slot === slot && s.item === item)?.facts.find(b => b.sort === f.sort), moves = preview?.ok && was?.value !== f.value;
       return `<span class="${f.changed ? f.worse ? 'less' : 'more' : ''} ${moves ? 'moves' : ''}"><b>${f.value}</b> ${underlined(f.word)}</span>`;
-    }).join('')}</p>${core?.added.some(a => !a.sets) ? `<ul>${all.filter(a => a.to === core.placed && a.tone !== 'sets').map(a => `<li class="${a.tone}" data-from="${a.from}" data-to="${a.to}"><i>${picture(a.patch, false, true)}</i><span><b>${ITEMS[a.patch].name}:</b> ${underlined(a.brief)}</span></li>`).join('')}</ul>` : ''}</div></section>`; }).join('')}${after.whole.length ? `<section class="whole"><div><h3>You</h3><p>${after.whole.map(f => `<span class="more ${preview?.ok && before.whole.find(b => b.sort === f.sort)?.value !== f.value ? 'moves' : ''}"><b>${f.value}</b> ${f.word}</span>`).join('')}</p></div></section>` : ''}${ARROW_KEY}${stitchKey()}`;
+    }).join('')}</p>${core?.added.some(a => !a.sets) ? `<ul>${all.filter(a => a.to === core.placed && a.tone !== 'sets').map(a => `<li class="${a.tone}" data-from="${a.from}" data-to="${a.to}"><i>${picture(a.patch, false, true)}</i><span><b>${underlined(nameOn(a))}:</b> ${underlined(a.bare)}</span></li>`).join('')}</ul>` : ''}</div></section>`; }).join('')}${after.whole.length ? `<section class="whole"><div><h3>You</h3><p>${after.whole.map(f => `<span class="more ${preview?.ok && before.whole.find(b => b.sort === f.sort)?.value !== f.value ? 'moves' : ''}"><b>${f.value}</b> ${f.word}</span>`).join('')}</p></div></section>` : ''}${ARROW_KEY}${stitchKey()}`;
     if (cards !== drawnSum) { sum.innerHTML = drawnSum = cards; if (moving) sum.querySelectorAll<HTMLElement>('section').forEach((s, i) => { if (tallest[i]) s.style.minHeight = `${tallest[i]}px`; }); }
 
     light();

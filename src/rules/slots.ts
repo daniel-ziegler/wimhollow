@@ -65,10 +65,12 @@ function fromBag(bag: Bag, slots: Slots, item: ItemId, started = false): Cell {
   return { item, started: startedIn(bag, slots, item) < 0 && (started || left <= 1) };
 }
 const putIn = (bag: Bag, slots: Slots, item: ItemId, slot: number): Slots => { const cells = lift(bag, slots); cells[slot] = fromBag(bag, slots, item); return lay(cells); };
-/** Gives an item without a slot the first empty one, if there is one. */
+/** Gives every stack of an item that has no slot yet an empty one, as long as there are any. */
 export function place(bag: Bag, slots: Slots, item: ItemId): Slots {
-  const slot = slots.bar.indexOf(null);
-  return slot < 0 || slots.bar.includes(item) ? slots : putIn(bag, slots, item, slot);
+  if (slots.bar.includes(item)) return slots;
+  let next = slots;
+  for (let some = stacksOf(item, count(bag, item)); some > 0 && next.bar.includes(null); some--) next = putIn(bag, next, item, next.bar.indexOf(null));
+  return next;
 }
 
 /**
