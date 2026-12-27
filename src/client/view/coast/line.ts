@@ -1,58 +1,70 @@
 // The line where the land ends, all around the island, in pieces that are worked out as somebody comes near.
 import type { Coast } from '../../../rules/coast';
 
-/** Tiles inside the edge of the map from which the line is looked for, and how round it goes around the corners there. */
-const INSET = 26, ROUND = 20, CORNER = (Math.PI / 2) * 36;
 /** Tiles of coast in one piece. */
 export const PIECE = 16;
 /** Out here it is lost in the mist beside the mountain. */
 export const LOST = 0.7;
+/** Tiles between two points of the line as it is followed around the island, and along the squares in which the nearest one is looked up. */
+const STEP = 0.5, CELL = 12;
 
 export interface Rim { /** How far around the island it is, in tiles. */ readonly s: number; readonly x: number; readonly z: number; /** Out to sea. */ readonly nx: number; readonly nz: number }
 
 export class CoastLine {
   readonly pieces: number;
-  private readonly straight: number;
-  private readonly around: number;
-  /** Makes the pieces fit exactly once around the island. */
-  private readonly scale: number;
-  constructor(private readonly coast: Coast, private readonly size: number) {
-    this.straight = size - 2 * (INSET + ROUND); this.around = 4 * (this.straight + CORNER); this.pieces = Math.round(this.around / PIECE); this.scale = this.around / (this.pieces * PIECE);
+  /** Points along the whole line, x and z in turn. */
+  private readonly points: number[] = [];
+  /** Makes the pieces fit exactly once around the island: tiles of `s` from one point to the next. */
+  private readonly each: number;
+  private readonly cells = new Map<string, number[]>();
+
+  constructor(private readonly coast: Coast, size: number) {
+    const slope = (x: number, z: number) => { const gx = coast.land(x + 0.2, z) - coast.land(x - 0.2, z), gz = coast.land(x, z + 0.2) - coast.land(x, z - 0.2), long = Math.hypot(gx, gz) || 1; return { gx: gx / long, gz: gz / long, steep: long / 0.4 }; };
+    // In from the right until there is land, and then along its edge until the way comes round.
+    let x = size + 70, z = size / 2;
+    while (x > 0 && coast.land(x, z) < 0) x -= STEP;
+    const { points } = this, set = () => { for (let k = 0; k < 3; k++) { const { gx, gz, steep } = slope(x, z), off = Math.max(-1, Math.min(1, coast.land(x, z) / Math.max(0.4, steep))); x -= gx * off; z -= gz * off; } };
+    set(); points.push(x, z);
+    for (let i = 0; i < 40_000; i++) {
+      const { gx, gz } = slope(x, z);
+      x += gz * STEP; z -= gx * STEP; set();
+      if (i > 60 && Math.hypot(x - points[0]!, z - points[1]!) < STEP * 0.8) break;
+      points.push(x, z);
+    }
+    const count = points.length / 2;
+    let long = 0;
+    for (let i = 0; i < count; i++) { const n = (i + 1) % count * 2; long += Math.hypot(points[n]! - points[i * 2]!, points[n + 1]! - points[i * 2 + 1]!); }
+    this.pieces = Math.max(1, Math.round(long / PIECE)); this.each = this.pieces * PIECE / count;
+    for (let i = 0; i < count; i++) { const key = `${Math.floor(points[i * 2]! / CELL)} ${Math.floor(points[i * 2 + 1]! / CELL)}`, list = this.cells.get(key); if (list) list.push(i); else this.cells.set(key, [i]); }
   }
-  /** A place on the even line inside, and the way out from there. */
-  private inside(s: number) {
-    s *= this.scale; s = ((s % this.around) + this.around) % this.around;
-    const side = Math.floor(s / (this.straight + CORNER)), on = s - side * (this.straight + CORNER), half = this.size / 2, flat = half - INSET;
-    let x: number, z: number, nx = 0, nz = 1; // the side down the screen, from its left end
-    if (on < this.straight) { x = on - this.straight / 2; z = flat; }
-    else { const a = (on - this.straight) / CORNER * Math.PI / 2; nx = Math.sin(a); nz = Math.cos(a); x = this.straight / 2 + nx * ROUND; z = this.straight / 2 + nz * ROUND; }
-    for (let i = 0; i < side; i++) { [x, z] = [z, -x]; [nx, nz] = [nz, -nx]; }
-    return { x: x + half, z: z + half, nx, nz };
+  private point(i: number) { const count = this.points.length / 2, n = ((i % count) + count) % count * 2; return { x: this.points[n]!, z: this.points[n + 1]! }; }
+  /** A place on the line, and the way out from there. */
+  private at(s: number) {
+    const on = s / this.each, i = Math.floor(on), t = on - i, a = this.point(i), b = this.point(i + 1), before = this.point(i - 2), after = this.point(i + 3), dx = after.x - before.x, dz = after.z - before.z, long = Math.hypot(dx, dz) || 1;
+    return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, nx: dz / long, nz: -dx / long };
   }
-  /** How far around the island the nearest part of that line is. */
+
+  /** How far around the island the nearest part of the line is. */
   near(x: number, z: number) {
-    const half = this.size / 2, end = this.straight / 2;
-    let a = x - half, b = z - half, side = 0;
-    // Turned until it lies on the first side or the corner after it.
-    while (side < 3 && !(b > 0 && a > -end && (b >= a || (a > end && b > end)))) { [a, b] = [-b, a]; side++; }
-    const on = a <= end ? a + end : this.straight + Math.atan2(a - end, Math.max(1e-6, b - end)) / (Math.PI / 2) * CORNER;
-    return (side * (this.straight + CORNER) + Math.max(0, on)) / this.scale;
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    let best = 0, least = Infinity;
+    for (let ring = 0; ring < 80 && (ring - 1) * CELL < least; ring++) for (let b = -ring; b <= ring; b++) for (let a = -ring; a <= ring; a += Math.abs(b) === ring ? 1 : Math.max(1, ring * 2))
+      for (const i of this.cells.get(`${cx + a} ${cz + b}`) ?? []) { const d = Math.hypot(this.points[i * 2]! - x, this.points[i * 2 + 1]! - z); if (d < least) { least = d; best = i; } }
+    const a = this.point(best - 1), b = this.point(best + 1), dx = b.x - a.x, dz = b.z - a.z, on = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+    const s = (best - 1 + on * 2) * this.each, all = this.pieces * PIECE;
+    return ((s % all) + all) % all;
   }
-  /** The middle of a piece, about where the land ends. */
-  middle(piece: number) { const { x, z, nx, nz } = this.inside((piece + 0.5) * PIECE); return { x: x + nx * 15, z: z + nz * 15 }; }
+  /** The middle of a piece. */
+  middle(piece: number) { const { x, z } = this.at((piece + 0.5) * PIECE); return { x, z }; }
 
   /** The rim from one place to another, every `each` tiles. It goes round the island once and starts again. */
   between(from: number, count: number, each: number): Rim[] {
-    const { coast } = this, spots: { x: number; z: number; s: number; nx: number; nz: number }[] = [];
-    let last = -1;
+    const spots: { x: number; z: number; s: number; nx: number; nz: number }[] = [];
     for (let i = -4; i < count + 4; i++) {
-      const s = from + i * each, at = this.inside(s), land = (far: number) => coast.land(at.x + at.nx * far, at.z + at.nz * far);
-      let far = last < 0 ? 0 : Math.max(0, last - 1);
-      while (far > 0 && land(far) < 0) far = Math.max(0, far - 1);
-      while (far < 80 && land(far) > 0) far += 0.5;
-      let low = far - 0.5, high = far;
-      for (let k = 0; k < 6; k++) { const mid = (low + high) / 2; if (land(mid) > 0) low = mid; else high = mid; }
-      last = low; spots.push({ s, x: at.x + at.nx * low, z: at.z + at.nz * low, nx: at.nx, nz: at.nz });
+      const s = from + i * each, at = this.at(s), land = (far: number) => this.coast.land(at.x + at.nx * far, at.z + at.nz * far);
+      let low = -0.4, high = 0.4;
+      for (let k = 0; k < 7; k++) { const mid = (low + high) / 2; if (land(mid) > 0) low = mid; else high = mid; }
+      spots.push({ s, x: at.x + at.nx * low, z: at.z + at.nz * low, nx: at.nx, nz: at.nz });
     }
     return Array.from({ length: count }, (_, i) => {
       const a = spots[i]!, b = spots[i + 8]!, here = spots[i + 4]!, dx = b.x - a.x, dz = b.z - a.z, long = Math.hypot(dx, dz) || 1, turn = dz * here.nx - dx * here.nz > 0 ? 1 : -1;
