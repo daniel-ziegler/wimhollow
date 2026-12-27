@@ -4,7 +4,7 @@ import { ANSWERS_PATH, isMine, MINE, type Followed, type MyNotes, type NoteState
 import { query, TEST } from '../address';
 import { fetchPage, reloadAndReturn } from '../still';
 import { kept } from './pane';
-import { heard, LIST, stateOf } from './to-try';
+import { heard, LIST } from './to-try';
 import { openSection, sidesOn } from './sides';
 
 const TICK_MS = 5000, OFTEN_MS = 20_000, SELDOM_MS = 60_000, STAYS_MS = 4 * 24 * 3600_000, REMEMBERS = 60;
@@ -67,8 +67,8 @@ export class Comments {
   /** What was answered in the list of what to try is answered here too. */
   settled(entry: string) { for (const n of this.all) if (n.entry === entry && n.state === 'ready' && n.made <= __MADE__) this.done(n.id); }
 
-  /** Its entry in the list of what to try shows it already. */
-  private inList(n: Followed) { const entry = sidesOn() && n.entry && n.state === 'ready' && n.made <= __MADE__ && LIST.find(f => f.id === n.entry); return !!entry && stateOf(entry) !== 'done'; }
+  /** Its entry in the list of what to try shows it already, or was answered there. */
+  private inList(n: Followed) { return sidesOn() && n.state === 'ready' && n.made <= __MADE__ && LIST.some(f => f.id === n.entry); }
   private shown() {
     const done = kept.read<number[]>(DONE) ?? [], first = (n: Followed) => (n.id === this.trying ? 0 : n.state === 'ready' ? 1 : n.state === 'answered' ? 2 : 3);
     return this.all.filter(n => !done.includes(n.id) && !this.inList(n) && (n.state === 'ready' || n.state === 'answered' || Date.now() - n.came < STAYS_MS)).sort((a, b) => first(a) - first(b) || b.id - a.id);
