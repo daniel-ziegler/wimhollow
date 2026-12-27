@@ -13,6 +13,6 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   canoe: 'world=wide&show=canoe&quiet',
   patchwork: 'show=between',
   offhands: 'show=offhands',
-  slot: 'bag=branch*60,stone*20&put=workbench&lies=glowcap*3,thistle_tuft*4,glow_gem*2&say=Pick something up, and craft at the workbench.',
+  slot: 'bag=branch*60,stone*20,builders_wand&put=workbench&lies=glowcap*3,thistle_tuft*4,glow_gem*2&say=Pick something up, and craft at the workbench.',
   moves: 'wear=thorn_sword&show=moves',
 };
