@@ -98,7 +98,7 @@ export const CALLS: { readonly [S in GuideStep]?: string } = {
   seed: 'There are gem seeds in this glade. Put one in your planter.',
   garden1: 'It’s growing already! There’s another puzzle right beside us. The builders hid what they knew in these.',
   wand: 'A wand that builds! Pick the gem fruit in the glade, and take these thistles from me.',
-  chest: 'Now build something with it. Our camp could use a storage chest.',
+  chest: 'That wand can build us walls and doors! But first, our camp could use a storage chest. Make one at your workbench.',
   pick: 'It looks like a home already. Now a pickaxe, because old rocks hide good things.',
   rock: 'Come, I know where a big grey rock is!',
   garden2: 'One more puzzle, just up the path. The next light sleeps deep in the forest, and its key must be there.',

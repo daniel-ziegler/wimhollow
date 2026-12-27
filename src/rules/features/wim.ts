@@ -89,7 +89,7 @@ function nextOnIntro(adventure: Adventure, player: Player, step: GuideStep): Wim
     case 'seed': return says(bag.gem_seed ? 'That seed wants to grow. Put it in your planter.' : 'Gem plants grow in the glade. Take their fruit, and find a seed for your planter.');
     case 'garden1': return says('There’s an old puzzle right here in the glade. Whoever built it could build almost anything.');
     case 'wand': return make(adventure, player, 'builders_wand');
-    case 'chest': return says('Your wand can build! Make a storage chest for everything you don’t want to carry.');
+    case 'chest': return bag.storage_chest ? says('Put your storage chest down in our camp, for everything you don’t want to carry.') : make(adventure, player, 'storage_chest');
     case 'pick': return make(adventure, player, 'pick_stone');
     case 'rock': return says('Find a big grey rock and try your pickaxe. Hold, and let go at the right moment.');
     case 'garden2': return says('There’s one more puzzle, just up the path. Whatever wakes the next light must be there.');

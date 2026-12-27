@@ -15,7 +15,7 @@ export type GuideStep = (typeof GUIDE_STEPS)[number] | (typeof INTRO_STEPS)[numb
 /** The steps of this world, in their order. */
 export const stepsOf = (intro: boolean): readonly GuideStep[] => (intro ? INTRO_STEPS : GUIDE_STEPS);
 /** On the longer trail, what the group learns as a step begins. The puzzles on it teach the rest, see INTRO_TEACHES in rules/teaches.ts. */
-export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], planter: ['planter'], pick: ['pick_stone'], boots: ['leather_boots'], done: ['pail', 'garden_plot'] };
+export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], planter: ['planter'], chest: ['storage_chest'], pick: ['pick_stone'], boots: ['leather_boots'], done: ['pail', 'garden_plot'] };
 export const GUIDE_NOTE = 'guide:step';
 /** What the group is learning now. null on land without a first trail. */
 export function guideStep(adventure: Adventure): GuideStep | null {

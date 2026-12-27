@@ -100,7 +100,8 @@ export class Situation {
       const way = Math.PI * 1.25 + (i - (all.length - 1) / 2) * 0.7, far = (all.length > 1 ? 2.6 : 1.7) + Math.floor(i / 9) * 1.6, spot = adventure.spotFor(name, player.x + Math.sin(way) * far, player.z + Math.cos(way) * far);
       if (!spot) return;
       adventure.clearGround(spot.x, spot.z);
-      adventure.add(name, spot.x, spot.z, spot.turn === undefined ? {} : { turn: spot.turn });
+      // Wim is out of its lantern there, so that it can speak.
+      adventure.add(name, spot.x, spot.z, { ...(spot.turn !== undefined && { turn: spot.turn }), ...(name === 'wim_lantern' && { lit: true }) });
     });
     // Down the screen from you, so that it isn't in the way of what stands there.
     listOf(this.asked.get('lies')).forEach(([item, count], i, all) => {

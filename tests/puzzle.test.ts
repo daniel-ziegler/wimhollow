@@ -129,12 +129,12 @@ describe('playing them together', () => {
     const ada = join('Ada'), ben = join('Ben');
     ben.draw(good[0]!);
     expect(ada.heard.filter(m => m.t === 'thing').map(m => m.thing.state)).toMatchObject([{ board: 'glen', fence: fenceText(good[0]!), solved: true }, { open: true, lock: '', recipe: 'builders_wand' }]);
-    expect(ada.heard.filter(m => m.t === 'learned')).toEqual([{ t: 'learned', recipe: 'workbench' }, { t: 'learned', recipe: 'builders_wand' }]);
+    expect(ada.heard.filter(m => m.t === 'learned')).toEqual([{ t: 'learned', recipe: 'workbench' }, { t: 'learned', recipe: 'storage_chest' }, { t: 'learned', recipe: 'builders_wand' }]);
     ada.draw(bad); ada.draw(good[0]!);
-    expect(ada.heard.filter(m => m.t === 'thing' || m.t === 'learned').length).toBe(4);
+    expect(ada.heard.filter(m => m.t === 'thing' || m.t === 'learned').length).toBe(5);
     ada.hangUp(); ben.hangUp(); start();
     const { things, recipes } = join('Cy').last('welcome')!.adventure!;
-    expect(recipes).toEqual(['builders_wand', 'workbench']);
+    expect(recipes).toEqual(['builders_wand', 'storage_chest', 'workbench']);
     expect(things.filter(t => t.kind === 'garden' || isOurs(t.kind, t.state)).map(t => t.state.solved ?? t.state.open)).toEqual([true, true, true, true]);
   });
   it('ignores people far away, and frees the fence when its hand leaves', () => {
