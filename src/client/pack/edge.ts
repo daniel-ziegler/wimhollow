@@ -3,13 +3,13 @@
 import * as THREE from 'three';
 import { onBlade, SIZE, tipOf, wielded } from '../view/people';
 import type { Blade } from '../game';
-import { cutOf, cutting, grownOf, poseOf } from '../view/features/combat';
+import { cutOf, cutting, grownOf, poseOf, trailNow } from '../view/features/combat';
 import { isWeapon, type WeaponName } from '../../rules/features/combat';
 import { tuned } from '../tune';
-import { Blaze, BLAZE_SHADER } from './blaze';
+import { Blaze, BLAZE_SHADER, type Swung } from './blaze';
 import { linear, NOISE } from './field';
 import { aside } from './fx';
-import { LOOK, type Element } from './look';
+import { LOOK, ORIGINAL, type Element, type Paint } from './look';
 import { FURTHEST, silhouetteOf, type Silhouette } from './silhouette';
 import { TOKEN } from './skins';
 import { clamp } from '../../rules/numbers';
@@ -22,6 +22,12 @@ export const FLAME = tuned('fire_pendant', 'Flames on the weapon', { rest: 0.09,
 });
 /** Elements whose trail is what the weapon on its way leaves behind (blaze.ts). The others still draw an arc of their own. */
 const WAKES: { readonly [E in Element]?: { readonly vertex: string; readonly fragment: string } } = { fire: BLAZE_SHADER };
+export const hasWake = (e: Element) => !!WAKES[e];
+/** What the sliders of a weapon and of an element make of the fire behind a swing. */
+function swung(e: Element, weapon: WeaponName, move: number): Swung {
+  const by = (key: 'size' | 'slash' | 'thick' | 'last' | 'rough' | 'rise' | 'tall' | 'embers' | 'amount' & keyof Paint) => LOOK[e][key] / (ORIGINAL[e][key] || 1), { wide, tail, fade, strong } = trailNow(weapon, move), size = by('size');
+  return { wide: wide * size * by('slash'), full: tail * by('last'), out: fade * by('last'), strong, licks: size * by('tall'), thick: by('thick'), torn: by('rough'), rises: by('rise'), embers: Math.sqrt(by('embers')), many: by('amount') };
+}
 /** For each element: how long its trail is and how long it takes to go, in milliseconds, how much the blade itself shines, and which color it shines in. */
 const EDGE: Record<Element, { tail: number; fade: number; glow: number; light: 'deep' | 'middle' | 'bright' | 'core' }> = {
   fire: { tail: 210, fade: 230, glow: 0.6, light: 'bright' }, lightning: { tail: 170, fade: 130, glow: 0.6, light: 'core' }, frost: { tail: 240, fade: 300, glow: 0.75, light: 'bright' },
@@ -98,29 +104,32 @@ void main() {
 /** How much room the picture has around the weapon, for tongues that stand out from it. */
 const AIR = 0.5;
 /** It stands exactly where the weapon does, because it is placed by the same matrix, and turns around it to face the eye. */
-const COAT_VERTEX = /* glsl */`uniform vec4 uBox; uniform float uThick, uNear; uniform vec3 uGoes; out vec2 vAt; flat out float vAcross; flat out vec2 vDrift;
+const COAT_VERTEX = /* glsl */`uniform vec4 uBox; uniform float uThick, uNear; uniform vec3 uGoes; out vec2 vAt; flat out float vAcross, vShort; flat out vec2 vDrift;
 void main() {
   mat3 own = mat3(modelMatrix)/${SIZE}; vec3 X = own[0], Y = own[1], Z = own[2], eye = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]), side = cross(Y, eye); float seen = length(side); side = seen > .01 ? side/seen : normalize(X);
   // A flat blade is narrower from its edge, and mirrored from behind.
   float a = dot(side, X); vAcross = (a < 0. ? -1. : 1.)*max(abs(a), uThick);
   // Flames go up and toward the tip, and stay behind when it moves.
-  vec3 along = normalize(Y - eye*dot(Y, eye) + eye*1e-4), up = vec3(0., 1., 0.) - uGoes; vDrift = vec2(dot(side, up)*.8, dot(along, up)*.8 + .45);
-  float far = max(abs(uBox.x), abs(uBox.y))*abs(vAcross) + ${AIR.toFixed(2)}; vAt = vec2(mix(-far, far, uv.x), mix(uBox.z - ${AIR.toFixed(2)}, uBox.w + ${AIR.toFixed(2)}, uv.y));
-  vec4 v = viewMatrix*vec4(modelMatrix[3].xyz + Y*vAt.y + side*vAt.x, 1.); v.z += uNear; gl_Position = projectionMatrix*v;
+  vec3 along = normalize(Y - eye*dot(Y, eye) + eye*1e-4), up = vec3(0., 1., 0.) - uGoes; 
+  // A weapon that points at the eye is short in the picture. Everything is measured as it is seen, so that its flames aren't squeezed together with it.
+  vShort = max(seen, .06); vDrift = vec2(dot(side, up)*.8, dot(along, up)*.8 + .45*vShort);
+  float far = max(abs(uBox.x), abs(uBox.y))*abs(vAcross) + ${AIR.toFixed(2)}; float end = uv.y < .5 ? uBox.z : uBox.w, air = uv.y < .5 ? -${AIR.toFixed(2)} : ${AIR.toFixed(2)}; vAt = vec2(mix(-far, far, uv.x), end*vShort + air);
+  vec4 v = viewMatrix*vec4(modelMatrix[3].xyz + Y*end + along*air + side*vAt.x, 1.); v.z += uNear; gl_Position = projectionMatrix*v;
 }`;
 /** x runs across the blade and y along it, in tiles. What strikes goes from .2 to L, whatever the weapon is, and x is 0 in its middle and as wide as on a sword. FRONT is what lies over it, and the rest burns behind it. */
-const COAT = /* glsl */`in vec2 vAt; flat in float vAcross; flat in vec2 vDrift; uniform sampler2D uMap; uniform vec4 uBox; uniform vec2 uEnds; uniform float uThin, uTongue, uOver;
-/** How far outside the weapon a point is, in tiles. */
-float outside(vec2 p) { vec2 at = vec2(p.x/vAcross, p.y), in1 = clamp(at, uBox.xz + .013, uBox.yw - .013); float d = (texture(uMap, (in1 - uBox.xz)/(uBox.yw - uBox.xz)).r - .5)*${(FURTHEST * 2).toFixed(2)}; return d*mix(abs(vAcross), 1., .5) + length((at - in1)*vec2(abs(vAcross), 1.)); }
+const COAT = /* glsl */`in vec2 vAt; flat in float vAcross, vShort; flat in vec2 vDrift; uniform sampler2D uMap; uniform vec4 uBox; uniform vec2 uEnds; uniform float uThin, uTongue, uOver;
+/** How far outside the weapon a point is, in tiles as they are seen. */
+float outside(vec2 p) { vec2 at = vec2(p.x/vAcross, p.y/vShort), in1 = clamp(at, uBox.xz + .013, uBox.yw - .013); float d = (texture(uMap, (in1 - uBox.xz)/(uBox.yw - uBox.xz)).r - .5)*${(FURTHEST * 2).toFixed(2)}; return d*mix(min(abs(vAcross), vShort), 1., .5) + length((at - in1)*vec2(abs(vAcross), vShort)); }
 void main() {
-  vec3 row = texture(uMap, vec2(.5, (clamp(vAt.y, uBox.z, uBox.w) - uBox.z)/(uBox.w - uBox.z))).rgb; float across = uBox.y - uBox.x;
-  float A = uLeft, x = (vAt.x - (uBox.x + row.g*across)*vAcross)/clamp(row.b*across*abs(vAcross)/.12, .8, 2.2), y = vAt.y - uEnds.x + .2, T = uTime, L = uEnds.y - uEnds.x + .2, in1 = clamp((y - .16)/.12, 0., 1.), W = .75 + .25*uWide; vec2 r = vec2(-1., 0.);
+  float up = vAt.y/vShort; vec3 row = texture(uMap, vec2(.5, (clamp(up, uBox.z, uBox.w) - uBox.z)/(uBox.w - uBox.z))).rgb; float across = uBox.y - uBox.x;
+  float A = uLeft, x = (vAt.x - (uBox.x + row.g*across)*vAcross)/clamp(row.b*across*abs(vAcross)/.12, .8, 2.2), y = up - uEnds.x + .2, T = uTime, L = uEnds.y - uEnds.x + .2, in1 = clamp((y - .16)/.12, 0., 1.), W = .75 + .25*uWide; vec2 r = vec2(-1., 0.);
 #if ELEMENT == 0 || ELEMENT == 4
   // The weapon's own outline burns. Each point looks back against the way the flames go: whatever it finds there reaches up to here, the less the further it is. Noise that streams along tears that into tongues.
-  vec2 p = vAt, way = normalize(vDrift), over1 = vec2(way.y, -way.x); float reach = uTongue*clamp(length(vDrift), .5, 2.2)*uLit, pull = ELEMENT == 4 ? 3. : 5.;
-  float n = ns(vec2(dot(p, over1)*8.5, dot(p, way)*3.6 - T*pull)), n2 = ns(vec2(dot(p, over1)*17. + 9., dot(p, way)*7. - T*pull*1.7)), tear = (n*.72 + n2*.28 - .42)*uRough;
+  vec2 p = vAt, way = normalize(vDrift), over1 = vec2(way.y, -way.x); float full = smoothstep(.15, .75, vShort), fine = mix(.5, 1., full), reach = uTongue*clamp(length(vDrift), .5, mix(1.1, 2.2, full))*uLit, thin = uThin + .05*(1. - full), pull = ELEMENT == 4 ? 3. : 5.;
+  // Seen from its tip there is little room, so it has fewer and rounder tongues.
+  float n = ns(vec2(dot(p, over1)*8.5*fine, dot(p, way)*3.6*fine - T*pull)), n2 = ns(vec2(dot(p, over1)*17.*fine + 9., dot(p, way)*7.*fine - T*pull*1.7)), tear = (mix(n, n*.72 + n2*.28, full) - .42)*uRough*mix(.55, 1., full);
 #if !FRONT
-  float h = -1.; for (int k = 0; k < 7; k++) { float t = float(k)/6.; h = max(h, uThin*uLit*(1. - .8*t) - outside(p - way*reach*t) - .5*uThin*t); }
+  float h = -1.; for (int k = 0; k < 7; k++) { float t = float(k)/6.; h = max(h, thin*uLit*(1. - .8*t) - outside(p - way*reach*t) - .5*thin*t); }
   float d = outside(p); h += tear*(.09 + 1.*clamp(d, 0., .34))*step(-.16, h); r = vec2(h, .08 + h/(uThin + .03)*.8);
 #else
   // Some of them lick across it.
@@ -157,7 +166,7 @@ void main() {
   o.a *= uLit;
 #endif
 }`;
-const names = ['uTime', 'uLeft', 'uWide', 'uRough', 'uGrain', 'uCore', 'uSolid', 'uStep', 'uFrom', 'uTo', 'uNear', 'uLit', 'uThick', 'uThin', 'uTongue', 'uOver', 'uLong', 'uTorn', 'uLicks', 'uEmbers'] as const;
+const names = ['uTime', 'uLeft', 'uWide', 'uRough', 'uGrain', 'uCore', 'uSolid', 'uStep', 'uFrom', 'uTo', 'uNear', 'uLit', 'uThick', 'uThin', 'uTongue', 'uOver', 'uLong', 'uTorn', 'uLicks', 'uEmbers', 'uMany', 'uFuller'] as const;
 function paints(e: Element, vertexShader: string, fragment: string, front = 0) {
   const kind = LOOK[e].kind === 47 ? 43 : LOOK[e].kind; // A moonbeam's sword has the fireflies' edge.
   return new THREE.ShaderMaterial({
@@ -234,7 +243,7 @@ export class Coat {
   readonly group = new THREE.Group();
   private readonly parts = [0, 1].map(front => { const paint = new Paints(COAT_VERTEX, COAT, front), mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), paint.of('fire')); mesh.frustumCulled = false; mesh.renderOrder = front ? 7 : 1; mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false; return { paint, mesh, front }; });
   /** One for each part of the weapon that burns, such as both ends of a staff. */
-  private wakes: { all: Blaze[] } | null = null;
+  private wakes: { all: Blaze[] } | null = null; private how!: Swung; private move = 0;
   private who = -1; private e: Element | null = null; private ms = 0; private now = 0; private fresh = false; private much = 0; private sure = false; private traced: Silhouette | null = null;
   private readonly body = new THREE.Vector3(); private readonly low = new THREE.Vector3(); private readonly tip = new THREE.Vector3(); private readonly was = new THREE.Vector3(); private readonly goes = new THREE.Vector3();
   constructor() {
@@ -244,14 +253,14 @@ export class Coat {
   }
   static light(e: Element) { return LOOK[e][EDGE[e].light]; }
   static glow(e: Element) { return EDGE[e].glow; }
-  /** e: null for nothing. ms: since the last picture, and 0 while a blow stands still. Returns where its light is. */
-  frame(e: Element | null, now: number, who: number, me: Spot, roused: number, ms: number) {
+  /** e: null for nothing. ms: since the last picture, and 0 while a blow stands still. move: which hit they are doing, if any. Returns where its light is. */
+  frame(e: Element | null, now: number, who: number, me: Spot, roused: number, ms: number, move?: number) {
     const held = e ? wielded.get(who) : undefined, weapon = held && isWeapon(held.item) ? held.item : null;
     this.group.visible = !!held && !!weapon;
     if (!e || !held || !weapon) { if (this.e) { this.e = null; this.sure = false; for (const w of this.wakes?.all ?? []) w.clear(); } return null; }
     const shape = silhouetteOf(weapon, held.shape), { box, map, thick, parts } = shape;
     if (shape !== this.traced || e !== this.e) { this.traced = shape; this.sure = false; this.wake(e, parts.length); }
-    this.who = who; this.e = e; this.ms += ms; this.now += Math.max(ms, 0); this.fresh = true; this.body.set(me.x, 0.7, me.z);
+    this.who = who; this.e = e; this.move = move ?? this.move; this.how = swung(e, weapon, this.move); this.ms += ms; this.now += Math.max(ms, 0); this.fresh = true; this.body.set(me.x, 0.7, me.z);
     // It catches fire on the way from the back to the hand.
     const lit = clamp((held.drawn - 0.35) / 0.65); this.much = held.drawn >= 1 ? 1 : 0;
     for (const { paint, mesh, front } of this.parts) {
@@ -278,7 +287,7 @@ export class Coat {
     parts.forEach(([from, to], i) => {
       // The lower end of a staff points the other way.
       const [near, far] = to <= 0 ? [to, from] : [from, to]; this.low.set(0, near / SIZE, 0).applyMatrix4(matrixWorld); this.tip.set(0, far / SIZE, 0).applyMatrix4(matrixWorld);
-      const wake = this.wakes?.all[i]; if (wake) this.trail = Math.max(this.trail, wake.frame(this.ms, this.body, this.low, this.tip, this.much));
+      const wake = this.wakes?.all[i]; if (wake) this.trail = Math.max(this.trail, wake.frame(this.ms, this.body, this.low, this.tip, this.much, this.how));
     });
     // How it moves, in tiles a second, evened out a little.
     const seconds = this.now / 1000; this.now = 0;
