@@ -5,7 +5,7 @@ import { fetchPage, reloadBehindPicture } from '../still';
 import { onAnswered, onOpened, openEntry } from './answered';
 import { setupNow } from './setup';
 import { sidesOn } from './sides';
-import { attempt, CRAFT, keepSaid, LIST, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
+import { attempt, CRAFT, heard, keepSaid, LIST, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
 import './newer.css';
 
 const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, SAYS_MS = 15_000, CAME = 'came-with', NAMES = 2;
@@ -15,7 +15,7 @@ interface Offered { id: string; name: string; round?: number }
 interface Version { build: string; made: number; pull: { title: string } | null; fresh?: Offered[]; craft?: Offered[]; merged?: (typeof __MERGED__)[number][] }
 interface Around {
   at(): { x: number; z: number }; name(): string;
-  /** What somebody commented on and what this version may answer. */ answers(made: number): string[];
+  /** What somebody commented on and what this version may answer. */ answers(made: number): { title: string; entry: string }[]; /** An entry was answered, so a comment about it is too. */ settled(entry: string): void;
   /** Opens the box to write what is missing. */ work(test: OpenTest): void; /** Whether it arrived. */ answer(test: OpenTest, words: string): Promise<boolean>;
 }
 const asTest = (f: ToTry): OpenTest => ({ id: f.id, title: f.name, line: '', checked: f.tests === 'done', who: '', changed: f.round });
@@ -78,7 +78,7 @@ export class Newer {
     const f = LIST.find(l => l.id === test.id);
     if (!f) return;
     const before = saidOf(f);
-    keepSaid(f, said);
+    keepSaid(f, said); this.around.settled(f.id);
     this.after = { f, said, before }; this.now = waiting()[0] ?? f; this.show(); this.shine();
   }
 
@@ -116,7 +116,7 @@ export class Newer {
     const state = stateOf(f), row = make('article', state), what = make('div', 'what'), buttons = make('div', 'buttons'), said = saidOf(f), unfolded = this.more === f.id;
     // Nearly everything here is made with Tobias, so only others are named.
     const facts = [state === 'done' ? (said === ALREADY ? said : said ? `“${said}”` : 'Feedback given') : STATES[state], f.by !== HOST && f.by && `by ${f.by}`, f.tests && TESTS[f.tests]].filter(Boolean).join(' · ');
-    const rest = [state === 'changed' && said ? `You said: “${said}”` : '', f.line.replaceAll('PRESS', matchMedia('(pointer: coarse)').matches ? 'Press the round off-hand button' : 'Right click'), f.better ? `Better since: ${f.better}` : ''].filter(Boolean);
+    const comment = heard.get(f.id), rest = [comment ? `You said: “${comment.text}”` : state === 'changed' && said ? `You said: “${said}”` : '', comment?.answer ? `Claude: ${comment.answer}` : '', f.line.replaceAll('PRESS', matchMedia('(pointer: coarse)').matches ? 'Press the round off-hand button' : 'Right click'), f.better ? `Better since: ${f.better}` : ''].filter(Boolean);
     const name = this.press(f.name, unfolded ? 'Show less' : 'Show more', () => { this.more = unfolded ? '' : f.id; this.show(); }, 'name');
     name.setAttribute('aria-expanded', String(unfolded)); name.append(make('i'));
     what.append(name, make('small', 'state', facts), ...(unfolded ? rest.map(t => make('small', '', t)) : []));
@@ -144,7 +144,7 @@ export class Newer {
       this.version = version; if (this.open) this.show();
       const known = new Set(__MERGED__.map(m => m.n)), merged = (version.merged ?? []).filter(m => !known.has(m.n) && (known.size > 0 || m.at > __MADE__) && (!sidesOn() || showsHere(m)));
       const fresh = sidesOn() ? ((CRAFT ? version.craft : version.fresh) ?? []).filter(f => !LIST.some(l => l.id === f.id && l.round >= (f.round ?? 0))) : [];
-      const what = [...this.around.answers(version.made).map(t => `your comment “${t}”`), ...fresh.map(f => f.name), ...merged.filter(m => !m.brings.some(id => fresh.some(f => f.id === id))).map(m => m.title)];
+      const what = [...this.around.answers(version.made).filter(a => !fresh.some(f => f.id === a.entry)).map(a => a.title), ...fresh.map(f => f.name), ...merged.filter(m => !m.brings.some(id => fresh.some(f => f.id === id))).map(m => m.title)];
       // Something that can't be noticed here only waits in the list. Without a history nobody can tell.
       if (!what.length && version.merged?.length) return;
       this.text.textContent = what.length ? `Ready: ${what.slice(0, NAMES).join(', ')}${what.length > NAMES ? ` and ${what.length - NAMES} more` : ''}` : `Ready: ${version.pull?.title ?? 'small changes'}`;
