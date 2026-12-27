@@ -21,13 +21,14 @@ import './feel-try.css';
 import { FRESH, onTryFresh, type Fresh } from '../../fresh';
 import { HOW } from './weapons-try';
 import { hitNumbers } from './hit-numbers';
-import { feelKnobs, movedText, readMoved, sliderLine } from './feel-knobs';
-import { reactKnobs, reactText, readReacts } from './react-knobs';
+import { feelKnobs, inWords, movedText, movedWords, readMoved, sliderLine, type Slider } from './feel-knobs';
+import { handOver } from './hand-over';
+import { reactKnobs, reactText, reactWords, readReacts } from './react-knobs';
 import type { App } from './screen';
 import { clearView, section } from '../sides';
 import { onQuickGear } from '../quick-gear';
 import { HIT_LOOKS, hitKnobs, hitLook, type HitLook } from '../../view/features/hit-looks';
-import { readWind, wind, WIND_NAMES, windText, type WindLook } from '../../view/wind/looks';
+import { readWind, wind, windKnobs, WIND_NAMES, windText, type WindLook } from '../../view/wind/looks';
 import { describeSetup } from '../setup';
 import { elementsOf } from '../../elements';
 import { mixer, mixText, readMix } from './mixer';
@@ -218,15 +219,12 @@ export function feelPage(app: App) {
   });
   marks.push(() => mixes.wears(feel.weapon, feel.pendant ? ELEMENTS[feel.pendant] ?? null : null, crowd.kinds[0] ?? null));
   marks.push(() => { knobs.wears([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...new Set(JOINT_IDS.map(j => feel.joints[j] ?? null))].filter(item => item !== null)); remember(); });
-  const copy = button('Copy this setup', () => {
-    const text = `${location.origin}${linkOf()}`, by = () => { prompt('Copy this link', text); };
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => { copy.textContent = 'Copied. Paste it to Claude.'; setTimeout(() => { copy.textContent = 'Copy this setup'; }, 2500); }, by); else by();
-  });
+  /** For every weapon at once. Each hit has its own below. */
+  const slow: Slider = { part: '', key: 'slow', name: 'Slowdown on hits, all weapons', min: 0, max: 2, step: 0.05, was: 1, get: () => slowdown.now, set: value => { slowdown.now = value; } };
+  const copy = handOver(linkOf, () => [...inWords('', [slow]), ...movedWords(), ...reactWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs())]);
   patched.append(open);
-  copy.className = 'copy';
-  // For every weapon at once. Each hit has its own below.
   const slows = document.createElement('div'); slows.className = 'feel-knobs';
-  slows.append(sliderLine({ part: '', key: 'slow', name: 'Slowdown on hits, all weapons', min: 0, max: 2, step: 0.05, was: 1, get: () => slowdown.now, set: value => { slowdown.now = value; } }, remember));
+  slows.append(sliderLine(slow, remember));
   const back = froze === null ? null : button('Put my sliders back', () => { location.href = froze; });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...(back ? [back] : []), slows, knobs.element, copy) });
   section({ id: 'wind', name: 'Wind of swings and slams', side: 'right', element: inside(winds[0]!.part, mixed) });

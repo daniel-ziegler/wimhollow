@@ -16,6 +16,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'send', name: 'Send your sliders to Claude', line: 'Move any slider, then press “Send to Claude” under the sliders on the left. No screenshot or copying needed.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'apart' },
   { id: 'patch-list', name: 'Patchwork: light spaces', line: 'Unused spaces are one plain light cloth with a stitch around it. Put patches on it: each has its own edge, so you see which take one space and which two.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle,answer.firefly', fight: 'still', sews: true },
   { id: 'mix', name: 'Mix anything', line: 'On the right, pick any material and element, or press Surprise me, and hit the enemies. Four elements are only drawn so far.', feel: 'moonsliver,-,-,leather_boots', fight: 'apart' },
   { id: 'storm', name: 'Storm Staff twirl', line: 'Hold left click: a slice, a slash forward, one overhead twirl that hits with both ends, and that winds up into the big last hit.', feel: 'storm_staff,-,-,leather_boots', fight: 'still' },

@@ -23,7 +23,10 @@ if (!url) {
 
 /** Runs in the page before the game does. Whatever goes to the graphics chip without being a number was worked out wrongly somewhere. */
 function watch() {
-  const seen = window.__sliders = { wrong: 0, errors: [] }, gl = WebGL2RenderingContext.prototype;
+  const seen = window.__sliders = { wrong: 0, errors: [], all: () => [...document.querySelectorAll('.feel-side input[type=range]')].map(input => {
+    const part = input.closest('.part')?.querySelector('.heading strong')?.textContent ?? '', whose = part === 'Sliders' ? input.closest('.feel-knobs')?.querySelector(':scope > strong')?.textContent ?? '' : '';
+    return { input, key: [part, whose, input.closest('details')?.querySelector('summary')?.textContent ?? '', input.getAttribute('aria-label')].filter(Boolean).join(' · ') };
+  }) }, gl = WebGL2RenderingContext.prototype;
   const bad = list => { for (let i = 0; i < list.length; i++) if (!Number.isFinite(list[i])) return true; return false; };
   for (const name of ['uniformMatrix4fv', 'uniformMatrix3fv', 'uniform1f', 'uniform2f', 'uniform3f', 'uniform4f', 'uniform1fv', 'uniform2fv', 'uniform3fv', 'uniform4fv']) {
     const send = gl[name], matrix = name.startsWith('uniformMatrix'), list = name.endsWith('fv');
@@ -33,13 +36,16 @@ function watch() {
   addEventListener('error', e => seen.errors.push(e.message));
   addEventListener('unhandledrejection', e => seen.errors.push(String(e.reason)));
 }
-/** Every slider there is right now, by a name that stays the same. */
+/** Runs in the page. Every slider there is right now, by a name that stays the same: sections are drawn again now and then. */
 function sliders() {
-  return [...document.querySelectorAll('.feel-side input[type=range]')].map((input, i) => {
-    const part = input.closest('.part')?.querySelector('.heading strong')?.textContent ?? '', whose = part === 'Sliders' ? input.closest('.feel-knobs')?.querySelector(':scope > strong')?.textContent ?? '' : '';
-    return { i, key: [part, whose, input.closest('details')?.querySelector('summary')?.textContent ?? '', input.getAttribute('aria-label')].filter(Boolean).join(' · '), low: input.min, high: input.max };
-  });
+  return window.__sliders.all().map(({ input, key }) => ({ key, low: input.min, high: input.max }));
 }
+/** Runs in the page. Returns what it was, or null if the slider is gone. */
+function move([key, value]) {
+  const input = window.__sliders.all().find(s => s.key === key)?.input; if (!input) return null;
+  const was = input.value; input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); return was;
+}
+
 
 const failed = [], known = new Set();
 let count = 0, it = null, nothing = 0;
@@ -61,11 +67,11 @@ async function visit(link, press, acts) {
       const name = `${s.key}, ${end} (${value})`;
       let what = '';
       try {
-        const was = await it.page.evaluate(([i, value]) => { const input = document.querySelectorAll('.feel-side input[type=range]')[i], was = input.value; input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); return was; }, [s.i, value]);
+        const was = await it.page.evaluate(move, [s.key, value]);
         await soon(acts(it));
         const saw = await soon(it.page.evaluate(() => { const { wrong, errors } = window.__sliders, saw = { wrong, errors: [...new Set(errors)] }; window.__sliders.wrong = 0; errors.length = 0; return saw; }));
         what = saw.errors.length ? saw.errors.join('; ') : saw.wrong ? `${saw.wrong} times something that isn't a number was drawn` : '';
-        await it.page.evaluate(([i, was]) => { const input = document.querySelectorAll('.feel-side input[type=range]')[i]; input.value = was; input.dispatchEvent(new Event('input', { bubbles: true })); }, [s.i, was]);
+        await it.page.evaluate(move, [s.key, was]);
         // What went wrong may stay wrong, so the next one begins afresh.
         if (what) { await it.close(); await open(); }
       } catch (error) { what = error.message === 'froze' ? 'the page FROZE' : error.message.split('\n')[0]; await it.close().catch(() => {}); await open(); }
@@ -76,12 +82,12 @@ async function visit(link, press, acts) {
   await it.close();
 }
 
-/** Attacks for a while, with the off-hand in between. */
+/** Attacks for a while, with the off-hand in between. Nothing is painted, which would take most of the time: what goes to the graphics chip is looked at all the same. */
 const fights = async ({ page, tick }) => {
   const foe = await page.evaluate(() => window.feelWatch?.foe() ?? null); await page.mouse.move(foe?.x ?? 700, foe?.y ?? 330); await page.mouse.down();
-  await tick(each * 0.7, true); await page.mouse.down({ button: 'right' }); await tick(each * 0.15); await page.mouse.up({ button: 'right' }); await tick(each * 0.15, true); await page.mouse.up(); await page.keyboard.press('Space'); await tick(150);
+  await tick(each * 0.7); await page.mouse.down({ button: 'right' }); await tick(each * 0.15); await page.mouse.up({ button: 'right' }); await tick(each * 0.15); await page.mouse.up(); await page.keyboard.press('Space'); await tick(150);
 };
-const gathers = async ({ page, tick }) => { for (let i = 0; i < 2; i++) { await page.mouse.down(); await tick(each * 0.35, true); await page.mouse.up(); await tick(each * 0.15); } };
+const gathers = async ({ page, tick }) => { for (let i = 0; i < 2; i++) { await page.mouse.down(); await tick(each * 0.35); await page.mouse.up(); await tick(each * 0.15); } };
 
 const FOES = '&time=day&fight=imp*3,cub*2,hive,totter,whirl';
 /** The names of the buttons in one section of the side. */
@@ -93,7 +99,7 @@ if (pages.includes('feel')) {
   for (const wind of await buttonsOf(link, 'wind')) await visit(link, [wind], fights);
   for (const look of await buttonsOf(link, 'reacts', 'Splinters')) await visit(link, [look], fights);
 }
-if (pages.includes('craft')) for (const about of ['chopping', 'mining']) await visit(`/?test=craft&about=${about}&time=day`, [], gathers);
+if (pages.includes('craft')) { await visit('/?test=craft&about=chopping&time=day', [], gathers); await visit('/?test=craft&about=mining&time=day', ['Silver Pickaxe'], gathers); }
 
 server?.close();
 console.log(failed.length ? `${failed.length} ends of sliders break something:\n${failed.join('\n')}` : `All ${count} sliders work at both ends.`);

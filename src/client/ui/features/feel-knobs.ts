@@ -31,6 +31,10 @@ const round = (value: number) => `${Number(value.toFixed(3))}`;
 
 /** What was moved, for the address: "moonsliver~Hit 1~wind~120" for each. */
 export const movedText = (): string => (Object.keys(ITEMS) as ItemId[]).flatMap(item => allOf(item).filter(k => k.item === item && isMoved(k)).map(k => [item, k.part, k.key, round(k.get())].join('~'))).join(';');
+/** The same in words, for people. */
+export const movedWords = (): string[] => (Object.keys(ITEMS) as ItemId[]).flatMap(item => inWords(ITEMS[item].name, allOf(item).filter(k => k.item === item)));
+/** "Silver Sword, Hit 1: Slowdown 40 (was 53)" for each that was moved. */
+export const inWords = (whose: string, all: readonly Omit<Knob, 'item'>[]): string[] => all.filter(isMoved).map(k => `${[whose, k.part].filter(Boolean).join(', ')}${whose || k.part ? ': ' : ''}${k.name} ${round(k.get())} (was ${round(k.was)})`);
 /** Whatever this version of the game doesn't know is left out, and nothing goes past the ends of its slider. */
 export function readMoved(text: string | null) {
   for (const one of (text ?? '').split(';')) {
