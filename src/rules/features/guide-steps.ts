@@ -6,13 +6,16 @@ import { LESSON } from './puzzle-places';
 
 /** In this order. Saved by name, so never rename one. */
 export const GUIDE_STEPS = ['lantern', 'puzzle', 'bench', 'seed', 'tuft', 'sword', 'done'] as const;
-/** The longer trail of worlds with `intro`: about 15 minutes, up to the Seamantis and the first patch. The first eight of them need no fight. */
-export const INTRO_STEPS = ['lantern', 'bench', 'axe', 'wood', 'puzzle', 'planter', 'seed', 'sword', 'garden1', 'imps', 'boots', 'pick', 'rock', 'garden2', 'wand', 'chest', 'mantis', 'sew', 'done'] as const;
+/**
+ * The longer trail of worlds with `intro`: about 15 minutes, up to the Seamantis and the first patch. It goes along one line and never doubles back:
+ * wake Wim (the puzzle beside the start, then the ruin), make a camp in the glade and learn everything peaceful there, then get ready and fight, on along the stone path.
+ */
+export const INTRO_STEPS = ['puzzle', 'lantern', 'bench', 'axe', 'wood', 'planter', 'seed', 'garden1', 'wand', 'chest', 'pick', 'rock', 'garden2', 'sword', 'imps', 'boots', 'mantis', 'sew', 'done'] as const;
 export type GuideStep = (typeof GUIDE_STEPS)[number] | (typeof INTRO_STEPS)[number];
 /** The steps of this world, in their order. */
 export const stepsOf = (intro: boolean): readonly GuideStep[] => (intro ? INTRO_STEPS : GUIDE_STEPS);
 /** On the longer trail, what the group learns as a step begins. The puzzles on it teach the rest, see INTRO_TEACHES in rules/teaches.ts. */
-export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], planter: ['planter'], pick: ['pick_stone'], done: ['pail', 'garden_plot'] };
+export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], planter: ['planter'], pick: ['pick_stone'], imps: ['leather_boots'], done: ['pail', 'garden_plot'] };
 export const GUIDE_NOTE = 'guide:step';
 /** What the group is learning now. null on land without a first trail. */
 export function guideStep(adventure: Adventure): GuideStep | null {

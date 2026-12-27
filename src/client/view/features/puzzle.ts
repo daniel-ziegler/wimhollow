@@ -219,7 +219,7 @@ function family(garden: Garden, fencing: Fencing, middle: (bed: number) => THREE
 /** Where the flag of the first trail's garden comes into view: on the dirt path, from the ruin. */
 const FROM_WIM = { x: 67.6, z: 72 };
 /** One garden. `before` is the one that the flag comes from. */
-function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<typeof shared>, /** Whether the flag of the first trail comes some steps after Wim did. */ waited: () => boolean) {
+function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<typeof shared>) {
   const { garden } = fencing, { board } = garden, here = hereIn(garden), place = placeIn(garden), middle = (bed: number) => here([...board.beds[bed]!.middle]);
   const group = new THREE.Group(), base = fixtures(garden), still = new THREE.Group();
   // Not marked as solid, so the shadows of the fence and the mice fall on it.
@@ -260,7 +260,7 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
         else if (solved && wasSolved === null) solvedAt = -1e9;
         wasSolved = solved;
         // The flag comes hopping from the garden before, once that one is solved.
-        if (wasOpen === false) comesAt = now + (garden.lesson && !waited() ? OUT_AFTER : FLAG.wait);
+        if (wasOpen === false) comesAt = now + (garden.lesson ? OUT_AFTER : FLAG.wait);
       }
       wasOpen = open;
       const rests = near !== undefined && (now - comesAt) / FLAG.hop >= hops && !near(garden.x, garden.z, Math.hypot(garden.wide, garden.deep) / 2 + 3);
@@ -344,7 +344,7 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
 }
 
 function live(game: Things): Scene {
-  const shapes = shared(), group = new THREE.Group(), make = (i: number) => ({ i, board: FENCINGS[i]!.garden.board, scene: plot(game.land.map, FENCINGS[i]!, FENCINGS[i]!.garden.alone ? undefined : FENCINGS[i - 1], shapes, () => [...game.land.things.values()].some(t => t.kind === 'wim_lantern' && t.state.waits !== undefined)) }), plots = FENCINGS.flatMap((f, i) => (f.garden.alone ? [] : [make(i)])), hedge = gates(game);
+  const shapes = shared(), group = new THREE.Group(), make = (i: number) => ({ i, board: FENCINGS[i]!.garden.board, scene: plot(game.land.map, FENCINGS[i]!, FENCINGS[i]!.garden.alone ? undefined : FENCINGS[i - 1], shapes) }), plots = FENCINGS.flatMap((f, i) => (f.garden.alone ? [] : [make(i)])), hedge = gates(game);
   let land: ForestView | null = null;
   group.add(...plots.map(p => p.scene.group), hedge.group);
   return {

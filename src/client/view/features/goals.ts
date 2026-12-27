@@ -21,7 +21,7 @@ interface Firefly { x: number; y: number; z: number; age: number; life: number; 
 const between = ([low, high]: readonly [number, number]) => low + Math.random() * (high - low);
 
 /** Round lights on cards that face the camera: a pale heart, a rim of deeper blue that keeps it clear by day, when light alone washes out, and a soft glow. */
-class Lights {
+export class Lights {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private readonly spots = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
   private readonly shown = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1);

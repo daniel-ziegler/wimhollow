@@ -21,7 +21,11 @@ export interface Goal {
   text: string; done: boolean; count?: string; /** On the first trail, where a goal moves up the list once it is done. */ step?: GuideStep; /** Tells it apart from the others where its words change or it comes and goes. */ id?: string;
   /** The big things to go to for it now. Never small ones, such as a single item to pick up. */
   places(): Place[];
+  /** On the longer first trail: exactly where Wim leads you for it, small things too. Without it, that is the first of `places`. */
+  lead?(): Lead | null;
 }
+/** key: what it is there for. still: whether it is still there. */
+export interface Lead { x: number; z: number; key: string; still(): boolean }
 
 const STARS = { deep: 1, tall: 1.1, count: 5 };
 /** On the first trail: only what comes next, and before it the one that was just done. */
@@ -78,6 +82,16 @@ export function whereNext(game: Game): { x: number; z: number } | null {
   return goalsOf(game, told).filter(goal => !goal.done).flatMap(goal => goal.places()).sort((a, b) => far(a) - far(b))[0] ?? null;
 }
 
+/** On the longer first trail: where Wim leads you now, and the words of that goal. */
+export function leadOf(game: Game): { text: string | null; lead: Lead | null } {
+  const told = TOLD.get(game), goal = told?.guide && told.guide !== 'done' && game.intro ? onIntro(game, told.guide).at(-1) : undefined;
+  if (!goal) return { text: null, lead: null };
+  const place = goal.places()[0];
+  return { text: goal.text, lead: goal.lead ? goal.lead() : place ? { x: place.x, z: place.z, key: `${goal.step}`, still: () => true } : null };
+}
+
+/** How far down from the middle of the glade the camp goes, in tiles. */
+const CAMP = 4.5;
 /** The longer first trail: only what comes next, and before it the one that was just done. */
 function onIntro(game: Game, now: GuideStep): Goal[] {
   const things = [...game.land.things.values()], { bag, position, land: { map } } = game, steps: readonly GuideStep[] = INTRO_STEPS, at = steps.indexOf(now);
@@ -88,24 +102,31 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
   const clearing = (): Place[] => { const c = map.places?.hedge.clearings.find(c => c.stage === 1); return c ? [{ x: c.x, z: c.z, wide: c.reach * 1.4, deep: c.reach, tall: 0.8, count: 12 }] : []; };
   const imps = (): Place[] => { const i = map.places?.firstImps; return i ? [{ x: i[0], z: i[1], wide: 6, deep: 4, tall: 0.8, count: 12 }] : []; };
   const garden = (board: string): Place[] => { const g = FENCINGS.find(f => f.garden.id === board)?.garden; return g ? [{ x: g.x, z: g.z, wide: g.wide, deep: g.deep, tall: 1.2, count: Math.round(g.wide * 2.5) }] : []; };
+  /** The closest one of an item that lies or grows somewhere. */
+  const leadTo = (item: ItemId): Lead | null => {
+    const has = (t: { kind: string; state: Record<string, unknown> }) => (item === 'glow_gem' ? t.kind === 'gem_plant' && t.state.stage === 3 : (t.kind === 'pickup' || t.kind === 'loot') && t.state.item === item && !t.state.gone);
+    const t = things.filter(has).sort((a, b) => far(a) - far(b))[0], place = t ?? (item === 'thistle_tuft' ? imps() : item === 'glow_gem' ? clearing() : [])[0];
+    return place ? { x: place.x, z: place.z, key: item, still: () => { const now = t && game.land.things.get(t.id); return now !== undefined && has(now); } } : null;
+  };
   /** To gather for something, with how far along that is, and then to craft it. */
   const craft = (step: GuideStep, recipe: RecipeId, a: string): Omit<Goal, 'done'> => {
     const needs = listItems(RECIPES[recipe].needs), missing = needs.filter(([item, of]) => (bag[item] ?? 0) < of), { name } = itemInfo(RECIPES[recipe].makes), all = needs.reduce((sum, [, of]) => sum + of, 0), have = needs.reduce((sum, [item, of]) => sum + Math.min(of, bag[item] ?? 0), 0);
-    if (step !== now || !missing.length) return { text: `Craft ${a} ${name} at your workbench`, places: () => near('workbench', 1.8) };
-    return { text: `For ${a} ${name}, find ${listed(missing.map(([item, of]) => named(item, of - (bag[item] ?? 0))))}`, count: `${have}/${all}`, places: () => (missing.some(([item]) => item === 'glow_gem') ? clearing() : missing.some(([item]) => item === 'thistle_tuft') ? imps() : []) };
+    if (step !== now || !missing.length) return { text: `Craft ${a} ${name} at ${recipe === 'leather_boots' ? 'the' : 'your'} workbench`, places: () => near('workbench', 1.8) };
+    return { lead: () => leadTo(missing[0]![0]), text: `For ${a} ${name}, find ${listed(missing.map(([item, of]) => named(item, of - (bag[item] ?? 0))))}`, count: `${have}/${all}`, places: () => (missing.some(([item]) => item === 'glow_gem') ? clearing() : missing.some(([item]) => item === 'thistle_tuft') ? imps() : []) };
   };
   const all: { readonly [S in GuideStep]?: () => Omit<Goal, 'done'> } = {
     lantern: () => ({ text: 'Find Wim’s lantern among the old ruins', places: () => near('wim_lantern', 1.2) }),
-    bench: () => ({ text: 'Put your workbench down', places: () => [] }),
+    // Wim knows a good place for it, but any other is as good.
+    bench: () => ({ text: 'Put your workbench down in the glade', places: () => [], lead: () => { const c = map.places?.hedge.clearings.find(c => c.stage === 1); return c ? { x: c.x, z: c.z + CAMP, key: 'camp', still: () => true } : null; } }),
     axe: () => craft('axe', 'axe_stone', 'a'),
     wood: () => ({ text: 'Cut a tree with your axe', places: tree }),
     puzzle: () => ({ text: 'Solve the fence puzzle with the red flag', places: () => garden(LESSON) }),
-    planter: () => (bag.planter ? { text: 'Put your planter down', places: () => [] } : craft('planter', 'planter', 'a')),
-    seed: () => ({ text: bag.gem_seed ? 'Plant the gem seed in your planter' : 'Find a gem seed at the end of the dirt path', places: () => (bag.gem_seed ? near('planter', 1.2) : clearing()) }),
+    planter: () => (bag.planter ? { text: 'Put your planter down', places: () => near('workbench', 1.8) } : craft('planter', 'planter', 'a')),
+    seed: () => ({ text: bag.gem_seed ? 'Plant the gem seed in your planter' : 'Find a gem seed in the glade', places: () => (bag.gem_seed ? near('planter', 1.2) : clearing()), ...(!bag.gem_seed && { lead: () => leadTo('gem_seed') }) }),
     sword: () => craft('sword', 'thorn_sword', 'a'),
-    garden1: () => ({ text: 'Solve the puzzle at the end of the dirt path', places: () => garden('first') }),
+    garden1: () => ({ text: 'Solve the puzzle in the glade', places: () => garden('first') }),
     imps: () => ({ text: 'Beat the imps for their thistles', count: `${Math.min(TUFTS, bag.thistle_tuft ?? 0)}/${TUFTS}`, places: imps }),
-    boots: () => { const goal = craft('boots', 'leather_boots', 'the'); return !goal.count || bag.reed && bag.reed >= RECIPES.leather_boots.needs.reed! ? goal : { ...goal, text: `${goal.text} by the water`, places: () => near('pickup', 1.2, s => s.item === 'reed' && !s.gone) }; },
+    boots: () => { const goal = craft('boots', 'leather_boots', 'the'); return !goal.count || bag.reed && bag.reed >= RECIPES.leather_boots.needs.reed! ? goal : { ...goal, places: () => near('pickup', 1.2, s => s.item === 'reed' && !s.gone) }; },
     pick: () => craft('pick', 'pick_stone', 'a'),
     rock: () => ({ text: 'Break a big rock with your pickaxe', places: () => near('ore_rock', 1.8, s => s.ore === 'stone' && !s.gone) }),
     garden2: () => ({ text: 'Solve the next puzzle, up the path', places: () => garden('pen') }),

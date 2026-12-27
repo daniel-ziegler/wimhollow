@@ -231,7 +231,9 @@ function take(sent: ServerMessage) {
   }
 }
 /** Your look is asked for once. With ?dev the button to change it is there from the start. */
-function meetLook({ choose }: LookNews) { if (choose || (wakes && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook(); }
+function meetLook({ choose }: LookNews) { if (choose || ((wakes || callsAgain()) && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook(); }
+/** The longer first trail begins with Wim's call, also for people who have a look from another world, until someone has lit the lantern. */
+const callsAgain = () => { const lantern = lanternOf(game.land.things.values()); return game.intro && lantern !== undefined && !lantern.state.lit; };
 /** How the game begins for someone without a look: Wim calls them first, on land where it lives, and then they pick one. */
 function begin() {
   if (colors?.isOpen) return; // it began before the connection was lost

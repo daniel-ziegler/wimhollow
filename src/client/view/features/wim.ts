@@ -196,8 +196,10 @@ function live(game: Game): Scene {
       wisps.count.value = setWisps(lit, wisps.pos, wisps.form); wisps.mesh.visible = wisps.count.value > 0;
 
       const grown = smooth(...GROWS, lit), thin = 1 - smooth(GROWS[0] + 0.3, GROWS[1] + 0.4, lit), open = smooth(...OPENS, lit), gone = smooth(...GOES, lit);
-      if (!calls) { shineAt(WIM_LIGHT.lantern, 0.5 * burning); shineAt(WIM_LIGHT.wim, grown); }
-      group.visible = grown > 0;
+      // On the longer first trail it goes along with you from here on (companion.ts).
+      const left = !calls && game.intro && lit * 1000 >= OUT_AFTER;
+      if (!calls) { shineAt(WIM_LIGHT.lantern, 0.5 * burning); shineAt(WIM_LIGHT.wim, left ? 0 : grown); }
+      group.visible = grown > 0 && !left;
       group.position.set(at.x, 0, at.z); pool.scale.setScalar(0.01 + 1.3 * gone);
       // From over the lantern to its place, in a low arc along the screen.
       const back = 1 - gone, rest = WIM.high * UP.y + (at.x - from.x) * UP.x + (at.z - from.z) * UP.z, aside = (at.x - from.x) * RIGHT.x + (at.z - from.z) * RIGHT.z;

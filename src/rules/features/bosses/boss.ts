@@ -205,7 +205,9 @@ export abstract class Boss {
     this.adventure.land.setBodies(bodiesOf(this.kind), []);
     this.tell({ t: 'gone' });
   }
-  private opens(p: Player) { return (this.adventure.bag(p)[this.key] ?? 0) > 0; }
+  /** Whether it can be woken at all by now. */
+  protected canWake(): boolean { return true; }
+  private opens(p: Player) { return this.canWake() && (this.adventure.bag(p)[this.key] ?? 0) > 0; }
   /** What someone gets, and what they are told: a part of their own, or gem fruit once they have one or made it into something. Add to `items` for more. */
   protected gifts(p: Player): { items: Items; says: string } {
     const { item, makes, says } = this.gift, bag = this.adventure.bag(p);

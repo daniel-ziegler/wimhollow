@@ -3,7 +3,8 @@
 import type { GuideNews } from '../../../rules/features/guide';
 import type { GuideStep } from '../../../rules/features/guide-steps';
 import { hedgeOf } from '../../../rules/features/grove';
-import { landingOn } from '../../../rules/waterfall';
+import { companionOf } from '../../companion';
+import { FENCINGS } from '../../fencing';
 import { fightOf } from '../../fight';
 import { StoryLight } from '../../story-light';
 import type { Look } from '../../view/view';
@@ -21,12 +22,12 @@ const lantern = ({ game }: App) => [...game.land.things.values()].find(t => t.ki
 const mantis = ({ game }: App) => game.land.map.mantis;
 /** The places worth stopping for, in the order that people come to them. */
 const MOMENTS: readonly Moment[] = [
-  // You wake up beside the waterfall.
-  { steps: ['lantern'], near: 9, at: ({ game }) => landingOn(game.land.map), wide: 27, deep: 17, lasts: 3800, pace: 700 },
+  // You wake up beside the waterfall, and the first puzzle lies on the other side of the pond.
+  { steps: ['puzzle'], near: 16, at: () => FENCINGS.find(f => f.garden.lesson)?.garden, wide: 27, deep: 18, between: true, lasts: 4600, pace: 700 },
   // The old ruin, with something glowing in it.
-  { steps: ['lantern'], near: 11, at: lantern, wide: 21, deep: 15, between: true, lasts: 2600, pace: 600 },
-  // The gem plants at the end of the dirt path. A little up the screen, because treetops stand below them.
-  { steps: ['seed', 'sword', 'garden1'], near: 7, at: ({ game }) => { const c = hedgeOf(game.land.map).clearings.find(c => c.stage === 1); return c && { x: c.x - 2.4, z: c.z - 2.7 }; }, wide: 21, deep: 15, lasts: 2600, pace: 600 },
+  { steps: ['puzzle', 'lantern'], near: 11, at: lantern, wide: 21, deep: 15, between: true, lasts: 2600, pace: 600 },
+  // The glade at the end of the dirt path, where the camp goes. A little up the screen, because treetops stand below them.
+  { steps: ['bench', 'axe'], near: 7, at: ({ game }) => { const c = hedgeOf(game.land.map).clearings.find(c => c.stage === 1); return c && { x: c.x - 2.4, z: c.z - 2.7 }; }, wide: 21, deep: 15, lasts: 2600, pace: 600 },
   // Silk between the trees, in the last sun.
   { steps: ['mantis'], near: 16, at: mantis, wide: 27, deep: 18, between: true, lasts: 3600, pace: 700 },
   // Her light is awake, and night falls around it.
@@ -43,7 +44,7 @@ export const guide: StartScreen = app => {
   const end = () => { if (mine && app.looking === mine) app.look(null); mine = null; };
   return {
     welcome() { end(); },
-    news(news) { ({ step } = news as GuideNews); },
+    news(news) { ({ step } = news as GuideNews); if (game.intro && step) companionOf(game).begins(step); },
     frame(now, elapsedMs) {
       if (!game.intro) return;
       const me = game.position;

@@ -122,8 +122,13 @@ function watchPuzzles(adventure: Adventure) {
   }
 }
 
-/** Once for each world and biome. */
+/** Once for each world and biome. On the longer first trail only at its end, because nobody could use one before. */
 function placeShrines(adventure: Adventure) {
+  if (isIntro(adventure)) {
+    for (const old of adventure.thingsOf('shrine')) adventure.remove(old);
+    for (const { id } of BIOMES) if (adventure.recall(`levels:placed:${id}`)) adventure.remember(`levels:placed:${id}`, false);
+    return;
+  }
   for (const biome of BIOMES) {
     const note = `levels:placed:${biome.id}`;
     if (adventure.recall(note) || !biome.has(adventure.land)) continue;
@@ -145,6 +150,7 @@ export const levels: Feature = {
     if (now - all.lookedAt < 250) return;
     all.lookedAt = now;
     const later = isIntro(adventure);
+    if (all.later && !later) placeShrines(adventure);
     if (all.later && !later) for (const player of adventure.players.values()) tell(adventure, player, mineOf(adventure, adventure.key(player)));
     all.later = later;
     watchPuzzles(adventure);
