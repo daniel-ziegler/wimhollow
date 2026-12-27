@@ -42,7 +42,7 @@ function putLantern(adventure: Adventure) {
   if (old && spots.some(s => far(s, old) < 0.1)) return;
   const at = spots.find(s => adventure.spotFor('wim_lantern', s.x, s.z)) ?? spots[0]!;
   adventure.clearGround(at.x, at.z);
-  adventure.add('wim_lantern', at.x, at.z, { lit: old?.state.lit === true, ...(old?.state.waits !== undefined && { waits: old.state.waits }) });
+  adventure.add('wim_lantern', at.x, at.z, { lit: old?.state.lit === true });
   if (old) adventure.remove(old);
   // The lamp of the test tools stood close by and looked the same.
   for (const lamp of adventure.thingsOf('test_lamp')) if (far(lamp, lampSpot(adventure)) < 0.1) adventure.remove(lamp);
@@ -74,21 +74,21 @@ function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
 function nextOnIntro(adventure: Adventure, player: Player, step: GuideStep): WimSays | null {
   const bag = adventure.bag(player);
   switch (step) {
-    case 'bench': return says('You woke my light! There are three more in this Hollow, and they all sleep. We’ll need tools to reach them. I kept this old workbench. Put it down somewhere you like.');
+    case 'puzzle': return says('The builders’ old puzzles wake things up. The one with the red flag is a good first one, beside the pond.');
+    case 'bench': return says('Put your workbench down in the glade, and we have a camp.');
     case 'axe': return make(adventure, player, 'axe_stone');
     case 'wood': return says('The trees here grow back quickly, so don’t be shy. Try your axe on one, and strike when the light is on the gold part.');
-    case 'puzzle': return says('Look, a red flag! There’s an old puzzle beside the dirt path, on the way back to the waterfall. Solve it, and the roses may let go.');
     case 'planter': return bag.planter ? says('Put your planter down close to the workbench.') : make(adventure, player, 'planter');
-    case 'seed': return says(bag.gem_seed ? 'That seed wants to grow. Put it in your planter.' : 'Something sweet grows at the end of the old dirt path. Take the fruit, and bring a seed back for your planter.');
-    case 'sword': return make(adventure, player, 'thorn_sword');
-    case 'garden1': return says('There’s an old puzzle at the end of the dirt path. Whoever built it knew how to make good boots.');
-    case 'imps': return says('Imps live in a clearing beside the stone path, and they wear thistles. Hit them right after they jump.');
-    case 'boots': return make(adventure, player, 'leather_boots');
-    case 'pick': return make(adventure, player, 'pick_stone');
-    case 'rock': return says('Find a big grey rock and try your pickaxe. Hold, and let go at the right moment.');
-    case 'garden2': return says('There’s one more puzzle, a little further than the last one. Whatever wakes the next light must be there.');
+    case 'seed': return says(bag.gem_seed ? 'That seed wants to grow. Put it in your planter.' : 'Gem plants grow in the glade. Take their fruit, and find a seed for your planter.');
+    case 'garden1': return says('There’s an old puzzle right here in the glade. Whoever built it could build almost anything.');
     case 'wand': return make(adventure, player, 'builders_wand');
     case 'chest': return says('Your wand can build! Make a storage chest for everything you don’t want to carry.');
+    case 'pick': return make(adventure, player, 'pick_stone');
+    case 'rock': return says('Find a big grey rock and try your pickaxe. Hold, and let go at the right moment.');
+    case 'garden2': return says('There’s one more puzzle, just up the path. Whatever wakes the next light must be there.');
+    case 'sword': return make(adventure, player, 'thorn_sword');
+    case 'imps': return says('Imps live in a clearing beside the stone path, and they wear thistles. Hit them right after they jump.');
+    case 'boots': return make(adventure, player, 'leather_boots');
     case 'mantis': return says('The next old light hangs in the silk beside the stone path. Your Golden Thimble wakes her. When the ground turns red, get out of there.');
     case 'sew': return says('Her light shines again! Open Patchwork in your bag, and put the Bramble Thorn in a pocket next to your sword.');
     default: return null;
@@ -181,7 +181,8 @@ export const wim: Feature = {
   /** { talk: true }: they talk to it. */
   ask(adventure, player, { talk }) {
     const at = wimIn(adventure.things.values());
-    if (talk !== true || !at || Math.hypot(player.x - at.x, player.z - at.z) > NEAR) return;
+    // On the longer first trail it goes along with everyone.
+    if (talk !== true || !at || (!adventure.intro && Math.hypot(player.x - at.x, player.z - at.z) > NEAR)) return;
     const next = nextStep(adventure, player), topic = topicOf(next);
     if (heardFromWim(adventure, player) !== topic) adventure.remember(heardNote(adventure, player), topic);
     adventure.news('wim', next as unknown as Note, player);

@@ -5,7 +5,7 @@ import { WALK_SPEED } from '../../config';
 import { addFoe, freeAt, hurtPlayer, isDown, removeFoe, type Foe } from '../combat';
 import { itemInfo } from '../../items';
 import { FROM_MANTIS } from '../../teaches';
-import { isIntro } from '../guide-steps';
+import { hasReached, isIntro } from '../guide-steps';
 import { canSew } from '../patchwork';
 import { Boss, HEAVY, LIGHT, steps } from './boss';
 import { ahead, cross, inLane, isIn, turnTo, wayTo, type Spot } from './marks';
@@ -58,13 +58,15 @@ export class Seamantis extends Boss {
   private seams: { way: number; from: Spot; at: number; met: Set<number> }[] = [];
 
   protected readonly key = 'golden_thimble';
-  protected readonly locked = 'Nothing gets through this silk. A Golden Thimble would wake what’s inside.';
+  protected get locked() { return this.canWake() ? 'Nothing gets through this silk. A Golden Thimble would wake what’s inside.' : 'She sleeps on. It’s not time to wake her yet.'; }
+  /** On the longer first trail she is the end of it, so she sleeps until everything before her is done. */
+  protected override canWake() { return !this.gentle || hasReached(this.adventure, 'mantis'); }
   protected readonly gift = { item: 'living_thread', makes: 'life_pendant', says: 'Her Living Thread makes a Life Pendant at a workbench.' } as const;
   protected override readonly farewell = MANTIS.farewell;
   /** Each person's first time brings the Needle that begins their patchwork. */
   protected override gifts(p: Player) { const all = super.gifts(p); if (canSew(this.adventure, p)) return all;
     const items = { ...all.items, needle: 1 };
-    return this.gentle ? { items: { ...items, ...FROM_MANTIS.gives }, says: `You can make one of these with her amber: ${FROM_MANTIS.recipes.map(r => itemInfo(r).name).join(' or ')}.` } : { ...all, items };
+    return this.gentle ? { items: { ...items, ...FROM_MANTIS.gives }, says: `Her amber is enough for two new things: ${FROM_MANTIS.recipes.map(r => itemInfo(r).name).join(' and ')}.` } : { ...all, items };
   }
   protected override more() {
     const { thread, shade } = this;

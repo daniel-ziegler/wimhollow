@@ -51,7 +51,8 @@ const thingOf = (adventure: Adventure, { id }: Garden): Thing | undefined => adv
 const chestOf = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.lock === 'garden');
 /** Whether every garden before this one is solved. */
 const gardensIn = (adventure: Adventure) => gardensOf(adventure.land.map, adventure.gear);
-const isOpen = (adventure: Adventure, garden: Garden) => (garden.lesson ? isLessonOpen(adventure.thingsOf('wim_lantern')) : garden.alone === true) || (!garden.alone && GARDENS.slice(0, GARDENS.indexOf(garden)).every(g => thingOf(adventure, g)?.state.solved));
+/** On the longer first trail no garden waits for another, so that nothing people pass looks as if it could be used and then can't. */
+const isOpen = (adventure: Adventure, garden: Garden) => (adventure.intro && !(garden.alone && !garden.lesson)) || (garden.lesson ? isLessonOpen(adventure.thingsOf('wim_lantern')) : garden.alone === true) || (!garden.alone && GARDENS.slice(0, GARDENS.indexOf(garden)).every(g => thingOf(adventure, g)?.state.solved));
 
 /** Whether solving it opens the brambles on the way to the next. */
 const leadsOn = (garden: Garden) => !garden.chest && !garden.alone;
@@ -156,7 +157,9 @@ export const puzzle: Feature = {
       const waited = thing ? undefined : endWaiting(adventure, garden.id);
       lay(adventure, garden, thing, solved.has(garden.id), waited);
     }
-    if (adventure.recall('puzzle:brambles') !== hedgeOf(adventure.land.map).planted) plant(adventure);
+    // The longer first trail has no hedges at all: Wim leads the way there instead.
+    if (adventure.intro) for (const old of adventure.thingsOf('bramble')) adventure.remove(old);
+    else if (adventure.recall('puzzle:brambles') !== hedgeOf(adventure.land.map).planted) plant(adventure);
     const opening = new Map<string, { began: number; tiles: number }>();
     allOpening.set(adventure, opening);
     for (const garden of gardensIn(adventure)) if (leadsOn(garden) && thingOf(adventure, garden)?.state.solved) { openPath(adventure, garden, 0, Infinity); opening.set(garden.id, { began: 0, tiles: Infinity }); }

@@ -15,6 +15,7 @@ import { TIPS } from '../ui/tips';
 import type { Adventuring } from '../adventuring';
 import { FIGURES } from '../view/features/figures';
 import type { View } from '../view/view';
+import { companionOf } from '../companion';
 import { crows } from '../view/features/crow';
 import { talkIn } from '../folk';
 import type { BossKind } from '../../rules/features/bosses';
@@ -85,8 +86,8 @@ export class Around {
         return { name: person.name, what: 'Friend', text: down ? 'Knocked out. They get up again soon.' : person.well < 0.4 ? 'Badly hurt, and could use some healing.' : hurt ? 'A little hurt.' : 'In good health.', health: person.well, item: null, has: holds || null };
       } });
     }
-    const wim = wimIn(game.land.things.values());
-    if (wim && near(wim)) out.push({ key: 'folk wim', side: 'folk', id: 0, ...wim, tall: 1.25, wide: 0.4, low: 0.3, shape: this.soft(), tell: () => ({ name: 'Wim', what: 'Spirit', text: 'Came out of the lantern. Knows what to do next.', health: null, item: null, has: null }) });
+    const goes = game.intro ? companionOf(game) : null, wim = goes ? (goes.here ? goes.at : null) : wimIn(game.land.things.values());
+    if (wim && near(wim)) out.push({ key: 'folk wim', side: 'folk', id: 0, x: wim.x, z: wim.z, tall: 1.25, wide: 0.4, low: 0.3, shape: this.soft(), tell: () => ({ name: 'Wim', what: 'Spirit', text: goes ? 'Goes ahead to what comes next. Click it to talk.' : 'Came out of the lantern. Knows what to do next.', health: null, item: null, has: null }) });
     for (const hog of pettingIn(game).hogs.values()) if (near(hog)) out.push({ key: `folk hog ${hog.id}`, side: 'folk', id: hog.id, x: hog.x, z: hog.z, tall: 0.62, wide: 0.42, low: 0, shape: figured(hog.figure), tell: () => ({ name: 'Thistlehog', what: 'Animal', text: 'Friendly, and likes to be petted.', health: null, item: null, has: null }) });
     const talk = talkIn(game);
     if (talk.figures) for (const [who, name, text] of [['moth', 'Moth', 'Lives by the pond. You can talk to her.'], ['heron', 'Heron', 'Lives by the pond. You can talk to him.']] as const) if (near(talk.at[who])) out.push({ key: `folk ${who}`, side: 'folk', id: 0, x: talk.at[who].x, z: talk.at[who].z, tall: who === 'moth' ? 1.25 : 1.35, wide: 0.4, low: who === 'moth' ? 0.5 : 0, shape: { figure: talk.figures[who] }, tell: () => ({ name, what: '', text, health: null, item: null, has: null }) });
