@@ -1,4 +1,5 @@
 // Tells this browser where the mountain's stones stand, because it walks you by the same rules as the server, and has the buttons of the page for trying its enemies (SHOW=mountain).
+import { TRY } from '../../address';
 import './crags.css';
 import { bodiesOf } from '../../../rules/features/crags';
 import type { CragNews } from '../../../rules/features/crag-stones';
@@ -6,7 +7,7 @@ import type { FightName } from '../../../rules/features/crags-try';
 import { fightOf } from '../../fight';
 import { side, type App, type StartScreen } from './screen';
 
-const TRYING = __TRY__.includes('show=mountain');
+const TRYING = TRY.includes('show=mountain');
 const NAMES: Record<FightName, string> = { fleecer: 'Fleecer', oompaw: 'Oompaw', moletain: 'Moletain', all: 'All three' };
 const HINTS: Record<FightName, string> = {
   fleecer: 'It leaps where you are heading, so turn when it leaps. The third, heavy swing takes its coat off, and then it gets wild.',

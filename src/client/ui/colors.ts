@@ -1,5 +1,6 @@
 // The screen where a player picks a hood and the colors of their skin, cloak, rim and scarf, right in the world and up close.
 // The rules open it for whoever hasn't picked yet (rules/features/look.ts), and main.ts connects it. With ?dev a button opens it again.
+import { TRY } from '../address';
 import './colors.css';
 import { middleOf, ROUND_MS } from '../../rules/daytime';
 import type { Choice, Picks } from '../../rules/features/look';
@@ -67,7 +68,7 @@ export class Colors {
         <footer><button type="button" class="mix">Surprise me</button><button type="submit" class="go">Continue</button></footer></form></section>`;
     this.panel = box.querySelector('.panel-box')!; this.turner = box.querySelector('.turn')!;
     document.body.append(box);
-    if (DEV || __TRY__.includes('show=colors')) {
+    if (DEV || TRY.includes('show=colors')) {
       const again = document.createElement('button');
       again.id = 'recolor'; again.type = 'button'; again.textContent = 'Change look';
       again.addEventListener('click', () => this.open());

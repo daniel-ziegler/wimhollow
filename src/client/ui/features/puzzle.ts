@@ -1,4 +1,5 @@
 // The hand that draws the fence. Come close and the view moves in, unless you are in a fight. Then drag the red flag. In the last garden's clearing you can drag it before that too. There is no text.
+import { TRY } from '../../address';
 import { drawsFrom, nearEnough, toBoard, toLand, type Garden } from '../../../rules/features/puzzle-board';
 import { isLessonOpen } from '../../../rules/features/wim-lantern';
 import { fightOf } from '../../fight';
@@ -33,7 +34,7 @@ export const puzzle: StartScreen = app => {
   const row = all.filter(one => !one.garden.alone);
   /** The clearing with the last garden of the row. Where the land has them elsewhere, they aren't a row, and there is no such clearing. */
   const last = row.at(-1)!, before = row.at(-2), grove = before ? clearing(app, last.garden, before.garden) : null;
-  if (__TRY__.includes('show=gardens')) gardenButtons(app);
+  if (TRY.includes('show=gardens')) gardenButtons(app);
   let looking = false; // whether the view is at one of the gardens now
   /** The garden you can draw in, and the one that the view has moved in on. In the clearing the first comes before the second. */
   let here: Fencing | null = null, closer: (typeof all)[number] | null = null, finger: number | null = null, sent = '', sentAt = 0;

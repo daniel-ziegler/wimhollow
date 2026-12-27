@@ -48,9 +48,12 @@ export function benchSpot(land: Land, people: Iterable<Spot>, x: number, z: numb
   return null;
 }
 
+const benchNote = (adventure: Adventure, player: Player) => `crafting:bench:${adventure.key(player)}`;
+/** Where someone tests one thing alone, no workbench comes up over it. */
+export const noFirstBench = (adventure: Adventure, player: Player) => adventure.remember(benchNote(adventure, player), true);
 /** Everyone gets one workbench of their own once the group knows how to make them, also those who come later. */
 function firstBench(adventure: Adventure, player: Player) {
-  const note = `crafting:bench:${adventure.key(player)}`;
+  const note = benchNote(adventure, player);
   if (adventure.recall(note)) return;
   adventure.remember(note, true);
   adventure.give(player, { workbench: 1 });

@@ -210,7 +210,7 @@ export const bringHog = (adventure: Adventure, { x, z }: { x: number; z: number 
 };
 
 export const hogs: Feature = {
-  step(adventure) { hogsIn(adventure).step(); },
+  step(adventure) { if (!adventure.land.map.empty) hogsIn(adventure).step(); },
   joined(adventure, player) { hogsIn(adventure).joined(player); },
   ask(adventure, player, { pet }) { if (typeof pet === 'number') hogsIn(adventure).pet(player, pet); },
 };
