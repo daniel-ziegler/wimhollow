@@ -171,14 +171,17 @@ Rocks (`ore_rock`) that people break with a pickaxe, only in worlds with gear. T
 
 ## Cutting wood
 
-Trees (`wood_tree`) that people fell with an axe, only in worlds with gear. Tobias tried several ways and chose this one: a light swings past the trunk like a pendulum, and one press is one blow.
+Every tree of the land can be felled with an axe, only in worlds with gear. Tobias tried several ways and chose this one: a light swings past the trunk like a pendulum, and one press is one blow.
 
 - **The light** keeps its speed until a blow lands and then gets a new one by chance, so there is no pattern to learn. About three in ten are slow and golden, and those blows count more. It stops the moment you press, exactly where the last picture showed it. The gold part of its track is exactly how far a blow is perfect. Bad timing only costs time.
 - **The numbers** are in `rules/chopping.ts`: trees (`WOODS`), axes (`AXES`), how much a blow cuts (`workOf`) and the chances. `rules/features/chopping.ts` decides everything, and also that nobody strikes faster than the light swings.
-- **Three levels:** birch needs any axe, oak the Amber Axe and redwood the Silver Axe. Each axe is made from the wood of the level before. The best axe in the bag is used by itself.
+- **Three levels by kind:** green trees and white birches need any axe, the purple trees of the Hollow the Amber Axe, and the giants the Silver Axe. The ids `birch`, `oak` and `redwood` in the code are older than that and are saved with the items. Each axe is made from the wood of the level before. The best axe in the bag is used by itself.
 - **Finds fall out of the tree with each blow,** on top of the wood (`FINDS`, four kinds for each tree, from uncommon to extremely rare). `ODDS` is for a whole tree cut with ordinary blows and `oddsOf` shares it out by how much a blow cut. A stronger axe and a perfect blow add more than that share, so that fewer, harder blows are never worse. They are meant for recipes that don't exist yet.
 - **You strike from wherever you stand** in reach, and nobody is walked around the tree. The tree always falls away from where you stand.
 - **Everyone who helped** gets all the wood.
-- **Where trees stand** is `rules/features/chopping-spots.ts`. How they look and sound is in `client/chopping/`.
+- **Only felled trees cost anything.** `treesOf(land)` finds the trees that the land has anyway, so there are no things for them. The felled ones are in the land's own list and, with the time when they come back, in the note `chopping:down`. What is felled for another reason (`features/views.ts`, a base) isn't in the note and stays away. A tree waits while someone stands there, and never comes back where people built.
+- **Trees that can't be cut:** those within 2 tiles of closed brambles (`isHeld`), because they are part of that hedge, and the firs of the mountain, which the rules don't know one by one. `tests/lands.test.ts` cuts every other tree and looks whether a closed place opened. A giant leaves a stump that nobody walks through.
+- **How it looks and sounds** is in `client/chopping/`. While a tree is cut, the forest itself draws it leaning, parted or as a stump (`hold` in `view/forest/forest.ts` and `view/areas/things.ts`, `held.ts`), and `trees.ts` adds the cut and the leaves.
+- **Axes and pickaxes** lie over the shoulder on the way (`SHOULDERED` in `view/people.ts`), and both hands hold them in a swing (`second` in `Blade`).
 
-`WORLD=gear SHOW=chopping npm run try` begins beside one tree of each kind with a Stone Axe. `chopping-silver` has the Silver Axe, and `chopping-uncommon`, `-rare`, `-superb` and `-epic` shake out such a find with every blow.
+`WORLD=wide SHOW=chopping npm run try` begins beside a green tree with a Stone Axe. `AT=503.4,88.1` is beside a birch, `AT=233,249.6` a purple tree and `AT=73.7,468.2` a giant. `chopping-silver` has the Silver Axe, and `chopping-uncommon`, `-rare`, `-superb` and `-epic` shake out such a find with every blow.

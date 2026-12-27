@@ -18,4 +18,5 @@
 #chopping .dim.shows { opacity: 1; }
 #chopping .how { position: absolute; left: 50%; bottom: 25%; transform: translateX(-50%); margin: 0; width: max-content; max-width: min(88vw, 420px); padding: 7px 14px; border-radius: 12px; background: #1d1830d9; color: #fff8e4; font-size: 16px; font-weight: 600; text-align: center; text-wrap: balance; }
 #chopping .how[hidden] { display: none; }
+@media (max-width: 560px) { #chopping .how { bottom: 40%; } }
 @media (prefers-reduced-motion: reduce) { #chopping .struck, #chopping .struck.shows, #chopping .found, #chopping .found.shows { transition: opacity .1s; } }
