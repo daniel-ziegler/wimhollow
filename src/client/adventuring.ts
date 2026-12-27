@@ -1,6 +1,7 @@
 // The browser's side of the prototype's features: passes news to each feature's own files, and knows what E would use.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
 import { Group } from 'three';
+import { APART } from './address';
 import { USE_REACH } from '../rules/config';
 import type { Scenery } from '../rules/map';
 import type { Move } from '../rules/land';
@@ -31,6 +32,9 @@ const OVER = 0.25, FIGHTING = 5, IN_REACH = 1.8;
 /** In tiles: with an angry enemy this close, a click on something to gather is still a blow. In milliseconds: also for a moment after the last one fell, because people go on clicking. */
 const IN_A_FIGHT = 8, CALMS = 700;
 
+/** Characters and places that a test link's empty land can't have, so it doesn't spend time on them. */
+const ELSEWHERE: ReadonlySet<string> = new Set<FeatureName>(['folk', 'crow', 'regions', 'hollow']);
+
 interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; pointedAt(): number | null; pointing(): { target: Target; meant: boolean } | null; under(finger: boolean): Target | null; restMouse(): void; say(text: string): void; dropTool(): void }
 
 export class Adventuring implements App {
@@ -55,6 +59,7 @@ export class Adventuring implements App {
     this.errand = new Errand(game, thing => this.links.send({ t: 'use', id: thing.id }), text => this.say(text));
     this.button.classList.add('now');
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
+      if (APART && ELSEWHERE.has(name)) continue;
       const scene = live?.(game);
       if (!scene) continue;
       this.scenes.push([name as FeatureName, scene]);

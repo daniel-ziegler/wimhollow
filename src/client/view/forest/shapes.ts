@@ -158,6 +158,8 @@ export function crown(b: Builder, blobs: readonly Blob[], opens: boolean, perAre
 
 /** An oak is its treetop. The trunk is a shape of its own, so that any trunk can stand under any treetop, and so is the soil around it. */
 export type Shape = 'oak' | 'trunk' | 'soil' | 'bush' | 'rock' | 'stump' | 'hollowtree' | 'hollowbush' | 'hollowrock' | 'hollowstump';
+/** For land where nothing stands. */
+export const NO_SHAPES: ReturnType<typeof growShapes> = { shapes: { oak: [], trunk: [], soil: [], bush: [], rock: [], stump: [], hollowtree: [], hollowbush: [], hollowrock: [], hollowstump: [] }, crowns: { oak: [], hollowtree: [] } };
 /** A few versions of each shape, so neighbors differ. */
 export function growShapes(sun: THREE.Vector3, away: THREE.Vector3, /** Whether the land has a Mushroom Hollow. Its trees take a while to make. */ hasHollow = true): { shapes: Record<Shape, THREE.BufferGeometry[]>; /** The round parts of each version's treetop. */ crowns: { oak: Blob[][]; hollowtree: Blob[][] } } {
   const random = seeded(12), wobble = (n: number) => (random() - 0.5) * n;
