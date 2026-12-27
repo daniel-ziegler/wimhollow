@@ -1,4 +1,4 @@
-// The goals from the ruin's tablet, at the top right above the recipes you gather for. They come once you have read it, and stay.
+// The goals, at the top right above the recipes you gather for. They come once you have talked to Wim or read the ruin's tablet, and stay.
 // In worlds with gear they are there from the start, because the first of them is how to get a workbench.
 // The first time, the box pops up in its place once the view is back out.
 import { TRY } from '../../address';

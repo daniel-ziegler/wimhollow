@@ -454,7 +454,7 @@ export class PeopleView {
       if (drawn < 1) {
         // On its way between the back and the hand: over the shoulder, with the arm reaching for the grip. A bow goes further around, because it is wide.
         const { position: at, quaternion: way } = thing.joint;
-        at.lerpVectors(worn!.at, away.copy(at), drawn); at.y += Math.sin(drawn * Math.PI) * 9; at.x -= Math.sin(drawn * Math.PI) * (thing.string.length ? 13 : 4);
+        at.lerpVectors(worn!.at, away.copy(at), drawn); at.y += Math.sin(drawn * Math.PI) * 9; at.x -= Math.sin(drawn * Math.PI) * (thing.string.length ? 13 : 9);
         way.slerpQuaternions(worn!.turn, fold.copy(way), drawn);
         const to = away.copy(at).sub(parts.armL.position), long = Math.min(1.7, Math.max(0.8, to.length() / 9.1));
         parts.armL.scale.set(1.08, long, 1.08);
@@ -464,7 +464,7 @@ export class PeopleView {
       if (kinOf(thing.item) === 'greatsword' && drawn >= 1) {
         // The other hand holds on to the grip too, wherever the blade goes. Over the head both hands meet at the middle of the staff, or the arms would cross while it twirls.
         const over = thing.item === 'storm_staff' ? Math.min(1, Math.max(0, ((hands?.elev ?? 0) - 0.2) / 0.7)) : 0;
-        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? APART * (1 - 0.85 * over) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1, folds, 1.75 + 0.8 * over);
+        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? APART * (1 - 0.85 * over) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1, folds, 1.75 + 1.2 * over);
       }
       if (thing.item === 'edelweiss_spear' && drawn >= 1) {
         const shaft = away.set(0, 1, 0).applyQuaternion(thing.joint.quaternion), up = Math.min(SLIDES.to, Math.max(SLIDES.from, fold3.copy(SLIDES.front).sub(thing.joint.position).dot(shaft) * SIZE)) / SIZE;
