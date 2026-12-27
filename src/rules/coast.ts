@@ -30,8 +30,8 @@ export const RAGGED: Outline = {
 };
 /** How high the sea lies along the cliffs and at a beach. The ground is at 0. */
 export const SEA = { low: -4.6, beach: -0.09 } as const;
-/** How close to the rim of a cliff people can walk, in tiles, and where the first tree stands. */
-const RIM = 0.6, TREES = 2.4, REST = 1.2;
+/** How close to the rim of a cliff people can walk, in tiles, and where the first tree stands. The grass goes on a little further than the rim. */
+const RIM = 0, TREES = 2.4, REST = 1.2;
 /** The corners of the first island are round. */
 const ROUND = 46;
 /** Further inside than this, in tiles from the edge of the land, nothing here matters. */
@@ -47,6 +47,8 @@ export interface Coast {
   sand(x: number, z: number): number;
   /** From 0 on dry ground to 1 as far as anyone can walk. */
   wading(x: number, z: number): number;
+  /** The same as the tiles were laid by, which never changes, because saved worlds stand on them. */
+  laid(x: number, z: number): number;
   /** How high the sea lies. */
   level(x: number, z: number): number;
 }
@@ -103,10 +105,18 @@ export function coastOf(size: number, outline?: Outline): Coast {
     const out = -nearBeach(x, z);
     return out < -4 ? -9 : Math.min(out * 0.8, 8.5 - land(x, z)) + (noise(x / 3.2 + 60, z / 3.2 + 60, 873) - 0.5) * 2.6;
   };
+  const wet = (x: number, z: number, near: number, rim: number) => { const k = held(-nearBeach(x, z) / 3); return held((rim * (1 - k) - near) / (0.05 + (WADE - 0.05) * k)); };
   return {
     beaches, land, misty, sand,
-    wading: (x, z) => { const near = land(x, z); if (near > 1) return 0; const k = held(-nearBeach(x, z) / 3); return held((RIM * (1 - k) - near) / (0.05 + (WADE - 0.05) * k)); },
-    level: (x, z) => SEA.low + (SEA.beach - SEA.low) * smooth(1 - (nearBeach(x, z) + 1) / 15),
+    wading: (x, z) => {
+      const deep = land(x, z);
+      if (deep > 1) return 0;
+      // `land` is stretched in some places, so this looks at how fast it changes here. Otherwise people are stopped far from the edge there.
+      const ax = land(x + 0.2, z) - land(x - 0.2, z), az = land(x, z + 0.2) - land(x, z - 0.2);
+      return wet(x, z, deep * 0.4 / Math.max(0.1, length(ax, az)), RIM);
+    },
+    laid: (x, z) => { const deep = land(x, z); return deep > 1 ? 0 : wet(x, z, deep, 0.6); },
+    level: (x, z) => SEA.low + (SEA.beach - SEA.low) * smooth(1 - (nearBeach(x, z) - 2) / 13), // as far as any sand reaches it is that of the beach
   };
 }
 
@@ -158,8 +168,8 @@ export function withCoast(land: WorldMap, outline?: Outline): WorldMap {
   const tiles = land.tiles.map((tile, i): Tile => {
     const x = (i % size) + 0.5, z = Math.floor(i / size) + 0.5, edge = coast.land(x, z);
     if (edge > INLAND) return tile;
-    // Half a tile more than people can walk, so that nothing is put on the rim.
-    if (coast.wading(x, z) > 0.1 || (edge < 1.4 && coast.sand(x, z) < 0)) return 'water';
+    // More than a tile further in than people can walk, so that nothing is put on the rim.
+    if (coast.laid(x, z) > 0.1 || (edge < 1.4 && coast.sand(x, z) < 0)) return 'water';
     return tile === 'water' && shore(x, z) >= -0.1 ? 'grass' : tile;
   });
   const wood = driftwood(coast, size).flatMap(({ x, z, dx, dz, long }) => [-2, -1, 0, 1, 2].map(k => ({ x: x + dx * k * long / 5, z: z + dz * k * long / 5, radius: 0.3 })));

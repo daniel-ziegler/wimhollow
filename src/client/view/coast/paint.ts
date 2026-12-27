@@ -30,7 +30,10 @@ void main() {
       vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1.; vec3 c = turf(p, stroke)*(1. + stroke*uBladeStrength);
       c *= mix(.62, 1., max(smoothstep(-hang + .02, -hang + .08, vAt.y), step(-.03, vAt.y)))*mix(.82, 1., smoothstep(-.14, -.06, vAt.y));
       o = shown(inMist(inLight(lit(c, s), k), mist)); return; } }
-  vec3 c = violet ? mix(${color('#6f6390')}, ${color('#a08fa9')}, vLook.x) : vLook.x < .5 ? mix(${color('#857b88')}, ${color('#a8998b')}, vLook.x*2.) : mix(${color('#a8998b')}, ${color('#c2b097')}, vLook.x*2. - 1.);
+  vec3 stone = vLook.x < .5 ? mix(${color('#857b88')}, ${color('#a8998b')}, vLook.x*2.) : mix(${color('#a8998b')}, ${color('#c2b097')}, vLook.x*2. - 1.);
+  // Near the Hollow the brown rock slowly takes on its violet.
+  float tinge = column ? 1. : smoothstep(.12, .72, hollowness(p) + (fbm(vAt*.9 + 2.) - .5)*.3);
+  vec3 c = mix(stone, mix(${color('#6f6390')}, ${color('#a08fa9')}, vLook.x), tinge);
   float rough = fbm(vAt*1.7) - .5, light = t + rough*(column ? .2 : .42) - vLook.z*.45;
   vec3 deep = c*vec3(.46, .44, .60), dim = c*vec3(.68, .66, .78), mid = c*vec3(.9, .9, .94), high = min(c*vec3(1.12, 1.09, 1.02) + .01, vec3(1.));
   c = mix(deep, dim, smoothstep(-.17, -.11, light)); c = mix(c, mid, smoothstep(.1, .15, light)); c = mix(c, high, smoothstep(.5, .56, light));
@@ -47,7 +50,8 @@ const tones = (name: string, list: readonly string[]) => list.map((c, i) => `vec
 export const SEA_FRAGMENT = /* glsl */`in vec3 vAt; in vec2 vSea; uniform sampler2D uContact; uniform vec3 uSquare;
 void main() {
   vec2 p = vAt.xz, q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); float edge = coast(p), beach = smoothstep(.6, .95, vSea.x), hollow = smoothstep(.35, .65, vSea.y);
-  if (beach > .5 && edge > .12) discard;
+  // It goes on a little way under land that is higher above it, so that no gap shows in between.
+  if (beach > .5 && edge > .2 + max(0., -.1 - vAt.y)*4.) discard;
   float w = max(0., -edge), rock = texture(uContact, (p - uSquare.xy)/uSquare.z).r*4.;
   float wobble = (ns(q*vec2(.55, .8) + 4.) - .5)*1.5 + (ns(q*vec2(1.5, 2.3) + uTime*vec2(.05, .03)) - .5)*.35, near = min(w, rock + .1), d = near + wobble*smoothstep(.1, 1.4, near);
   ${tones('a', ['#86cbb6', '#52aea8', '#30909b', '#226f88', '#1a5877'])} ${tones('b', ['#8cc4cc', '#5e9fba', '#457da6', '#38618f', '#2d4a78'])}
