@@ -1,7 +1,7 @@
 // The bar of nine items and the slot for what you just crafted, the bag's window with its recipes, the patchwork's own window beside it, and the list of what you still gather for the recipes you chose.
 import { TIPS } from '../tips';
 import { byHand } from '../../../rules/features/crafting';
-import { arrange, EMPTY_BAR, FRESH, MOST_CHOSEN, type Bar, type Packed } from '../../../rules/features/bag';
+import { EMPTY_BAR, FRESH, MOST_CHOSEN, NO_ROOM, rearrange, type Bar, type Packed } from '../../../rules/features/bag';
 import { healthOf, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown } from '../../../rules/features/storage';
 import { GROUPS, holds, isItemId, isLoose, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, SPACES, spacesUsed, STACK, type Group, type ItemId, type RecipeId } from '../../../rules/items';
@@ -223,7 +223,7 @@ export const bag: StartScreen = app => {
   /** Whether the search leaves this item in the list. */
   const listed = (item: ItemId) => ITEMS[item].name.toLowerCase().includes(search.trim().toLowerCase());
   function items() {
-    const all = listItems(game.bag), mine = all.filter(([item]) => listed(item)).sort(([a], [b]) => Number(wanted(b)) - Number(wanted(a)) || ORDERS[sort](a, b)), whole = !search.trim(), used = spacesUsed(game.bag);
+    const all = listItems(game.bag), mine = all.filter(([item]) => listed(item)).sort(([a], [b]) => Number(wanted(b)) - Number(wanted(a)) || ORDERS[sort](a, b)), whole = !search.trim(), used = spacesUsed(game.bag, bar);
     // One pocket for each space that an item takes.
     const stacks = mine.flatMap(([item, n]) => (isLoose(item) ? Array.from({ length: Math.ceil(n / STACK) }, (_, i) => [item, Math.min(STACK, n - i * STACK), i] as const) : [[item, n, 0] as const]));
     const name = tabs().find(tab => tab.id === group)?.name, rest = group === null ? -1 : stacks.findIndex(([item]) => !wanted(item)), none = '<p class="nothing">' + (search.trim() ? `Nothing here is called “${plain(search.trim())}”.` : `You have no ${name?.toLowerCase()} right now.`) + '</p>';
@@ -231,7 +231,7 @@ export const bag: StartScreen = app => {
       const n = id === 'all' ? all.length : all.filter(([item]) => tabOf(item) === id).length, on = id === (group ?? 'all'), lit = home && home.item && !listed(home.item) && tabOf(home.item) === id;
       return `<button type="button" class="${n ? '' : 'nothing'} ${lit ? 'lit' : ''}" data-at="group-${id}" data-group="${id}" aria-label="${name}: ${n}" title="${name}" aria-pressed="${on}">${icon}${n && id !== 'all' ? `<b>${n}</b>` : ''}</button>`;
     }).join('')}</nav>
-      <section class="with-gear whole-names"><header><h2>${name ?? 'Everything'}</h2><small class="spaces ${used >= SPACES ? 'full' : ''}">${used} of ${SPACES} spaces full</small>
+      <section class="with-gear whole-names"><header><h2>${name ?? 'Everything'}</h2><small class="spaces ${used >= SPACES ? 'full' : ''}" title="What is in your bar takes no space here">${used} of ${SPACES} spaces full</small>
         <label class="search">${LENS}<input type="text" data-at="search" value="${plain(search)}" placeholder="Search" aria-label="Search your items" autocomplete="off" spellcheck="false" maxlength="30"></label>
         <div class="sorts" role="group" aria-label="Sort by">${Object.entries(SORTS).map(([id, name]) => `<button type="button" data-at="sort-${id}" data-sort="${id}" aria-pressed="${id === sort}">${name}</button>`).join('')}</div></header>
         ${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear)}<div class="pockets">${(group !== null && rest === 0) || (!whole && !stacks.length) ? none : ''}${stacks.map(([item, n, nth], i) => {
@@ -386,8 +386,10 @@ export const bag: StartScreen = app => {
     const there = inSlot(slot), from = slotBox(slot);
     if (item !== null && slot === FRESH) { note = 'This slot is only for what you just crafted.'; return; }
     if (item !== null && there === item) return;
-    const held = inSlot(hand);
-    if (slot === FRESH) made = null; else bar = arrange(bar, item, slot, swap && bar.includes(item!));
+    const held = inSlot(hand), next = slot === FRESH ? bar : rearrange(game.bag, bar, item, slot, swap);
+    if (!next) { if (open) note = NO_ROOM; else app.say(NO_ROOM); return; }
+    if (slot === FRESH) made = null;
+    bar = next;
     // What you just crafted stays in your hand when it gets a place in the bar.
     if (item !== null && item === made) { made = null; if (hand === FRESH) hand = slot; }
     if (hand !== null && inSlot(hand) !== held) take(null);

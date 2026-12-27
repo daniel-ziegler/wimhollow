@@ -3,6 +3,7 @@
 import { Attempts, type AttemptKeep } from './attempts';
 import { USE_REACH, USE_SLACK } from './config';
 import { FEATURES, type Feature, type FeatureName } from './features';
+import { barOf, settle } from './features/bag';
 import { leave } from './features/storage';
 import { holds, listItems, roomFor, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
@@ -102,9 +103,10 @@ export class Adventure {
   /** With take(), the only way that a bag changes. What doesn't fit lands on the ground beside them, so nothing is lost. */
   give(player: Player, items: Items) {
     const fits: Items = {}, rest: Items = {}, bag = { ...this.bag(player) };
+    let bar = barOf(this, player);
     for (const [item, count] of listItems(items)) {
-      const some = Math.min(count, roomFor(bag, item));
-      if (some > 0) { fits[item] = some; bag[item] = (bag[item] ?? 0) + some; }
+      const some = Math.min(count, roomFor(bag, item, bar));
+      if (some > 0) { const added = bag[item] ? [] : [item]; fits[item] = some; bag[item] = (bag[item] ?? 0) + some; bar = settle(bag, bar, added); }
       if (some < count) rest[item] = count - some;
     }
     this.changeBag(player, fits, 1);

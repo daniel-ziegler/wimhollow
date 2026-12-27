@@ -3,6 +3,7 @@ import { layGardens } from './fencing';
 import { STEP_MS, STEPS_PER_MESSAGE } from '../rules/config';
 import { Land, type Body, type Move } from '../rules/land';
 import { NOTHING_WORN, type ItemId, type Items, type RecipeId, type Worn } from '../rules/items';
+import { EMPTY_BAR, type Bar, type Packed } from '../rules/features/bag';
 import type { GearNews } from '../rules/features/gear';
 import type { LookNews, Picks } from '../rules/features/look';
 import type { OutfitId, OutfitNews } from '../rules/features/outfits';
@@ -47,6 +48,8 @@ export class Game {
   you = 0;
   /** Yours. Only in worlds with the prototype's features, like the recipes that the group knows. */
   bag: Readonly<Items> = {};
+  /** What is in the slots of the bar, as the rules last said. */
+  bar: Bar = EMPTY_BAR;
   /** What you wear, as the rules last said. */
   worn: Worn = NOTHING_WORN;
   /** The outfits that you have. */
@@ -95,7 +98,7 @@ export class Game {
         if (m.wild && m.wild.land !== this.landName) { this.landName = m.wild.land; this.map = LANDS[m.wild.land](); layGardens(this.map); }
         this.land = new Land(this.map, m.objects, m.wild);
         for (const thing of m.adventure?.things ?? []) this.land.putThing(thing);
-        this.bag = m.adventure?.bag ?? {};
+        this.bag = m.adventure?.bag ?? {}; this.bar = EMPTY_BAR;
         this.worn = NOTHING_WORN;
         this.outfits = [];
         this.recipes.clear();
@@ -136,7 +139,9 @@ export class Game {
       case 'thingGone': this.land.deleteThing(m.id); break;
       case 'bag': this.bag = m.bag; break;
       case 'learned': this.recipes.add(m.recipe); break;
-      case 'news': if (m.feature === 'gear') { const news = m.news as unknown as GearNews; if ('worn' in news) this.worn = news.worn; }
+      case 'news':
+        if (m.feature === 'bag' && 'bar' in (m.news as object)) this.bar = (m.news as unknown as Packed).bar;
+        if (m.feature === 'gear') { const news = m.news as unknown as GearNews; if ('worn' in news) this.worn = news.worn; }
         if (m.feature === 'look') for (const [id, picks] of (m.news as unknown as LookNews).looks) { const person = this.people.get(id); if (person) { person.picks = picks; person.outfit = outfitFrom(picks); } }
         if (m.feature === 'outfits') {
           const { wears, has } = m.news as unknown as OutfitNews;

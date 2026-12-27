@@ -76,15 +76,20 @@ export const listItems = (items: Items) => (Object.entries(items) as [ItemId, nu
 /** Whether a bag holds at least all of these. */
 export const holds = (bag: Items, wanted: Items) => listItems(wanted).every(([id, count]) => (bag[id] ?? 0) >= count);
 
-/** A bag has this many spaces, each for up to STACK of one small find (isLoose). Equipment, tools and keys take none. */
+/** A bag has this many spaces, each for up to STACK of one small find (isLoose). Equipment, tools and keys take none, and neither does the first stack of what is in the bar: that lies there. */
 export const SPACES = 12, STACK = 10;
+type InBar = readonly (ItemId | null)[];
 /** How many spaces are taken. It can be more than there are, in bags from before there was a limit. */
-export const spacesUsed = (bag: Items) => listItems(bag).reduce((sum, [id, count]) => sum + (isLoose(id) ? Math.ceil(count / STACK) : 0), 0);
-/** How many more of an item fit in a bag. */
-export function roomFor(bag: Items, item: ItemId): number {
+export const spacesUsed = (bag: Items, bar: InBar) => listItems(bag).reduce((sum, [id, count]) => sum + (isLoose(id) ? Math.ceil(count / STACK) - (bar.includes(id) ? 1 : 0) : 0), 0);
+/** A slot of the bar that something new can have: an empty one, or else one whose item ran out. -1 for none. */
+export const freeSlot = (bag: Items, bar: InBar) => { const empty = bar.indexOf(null); return empty >= 0 ? empty : bar.findIndex(item => !bag[item!]); };
+/** How many more of an item fit in a bag and its bar. When the bag is full, what has no slot yet moves into the free ones (settle in features/bag.ts), so something new fits for as long as one is free. */
+export function roomFor(bag: Items, item: ItemId, bar: InBar): number {
   if (!isLoose(item)) return Infinity;
-  const has = bag[item] ?? 0;
-  return Math.ceil(has / STACK) * STACK - has + Math.max(0, SPACES - spacesUsed(bag)) * STACK;
+  const has = bag[item] ?? 0, kept = bar.includes(item), free = bar.filter(other => other === null || (other !== item && !bag[other])).length;
+  const others = listItems(bag).filter(([id]) => id !== item && isLoose(id) && !bar.includes(id)).length, moves = Math.min(free, others + (kept ? 0 : 1)) + (kept && !has ? 1 : 0);
+  const spaces = Math.max(!has && (kept || free) ? 1 : 0, SPACES - spacesUsed(bag, bar) + moves);
+  return Math.ceil(has / STACK) * STACK - has + spaces * STACK;
 }
 
 export interface Recipe { makes: ItemId; needs: Items }

@@ -1,6 +1,6 @@
 // The nine items in each person's bar, and the recipes they gather for. What is in the bag itself is in adventure.ts.
 import type { Adventure } from '../adventure';
-import { RECIPES, holds, isItemId, isLoose, isRecipeId, itemInfo, listItems, RECIPE_IDS, type ItemId, type Items, type RecipeId } from '../items';
+import { freeSlot, RECIPES, holds, isItemId, isLoose, isRecipeId, itemInfo, listItems, RECIPE_IDS, roomFor, SPACES, spacesUsed, type ItemId, type Items, type RecipeId } from '../items';
 import { isPatch } from '../patchwork';
 import { KNOWN } from '../teaches';
 import type { Player } from '../world';
@@ -8,6 +8,7 @@ import { isDown } from './combat';
 import type { Feature } from './feature';
 import { canPutDown, putDown } from './storage';
 
+export const NO_ROOM = 'Your bag is full, so this stays in the bar.';
 export const SLOTS = 9, MOST_CHOSEN = 3;
 /** The slot after those, for what you just crafted. Key 0. */
 export const FRESH = SLOTS;
@@ -37,6 +38,14 @@ export function arrange(bar: Bar, item: ItemId | null, slot: number, swap = fals
   if (from >= 0) next[from] = swap ? bar[slot]! : null;
   next[slot] = item;
   return next;
+}
+
+/** The same for someone's own bag. What leaves the bar needs room in the bag, so in a full one it gets another free slot, and null means that there is none. */
+export function rearrange(bag: Readonly<Items>, bar: Bar, item: ItemId | null, slot: number, swap = false): Bar | null {
+  const next = arrange(bar, item, slot, swap), left = bar[slot] ?? null, used = spacesUsed(bag, next);
+  if (used <= SPACES || used <= spacesUsed(bag, bar)) return next;
+  const free = item === null || !left ? -1 : freeSlot(bag, next);
+  return free < 0 ? null : arrange(next, left, free);
 }
 
 const noteOf = (adventure: Adventure, player: Player) => `bag:${adventure.key(player)}`;
@@ -72,6 +81,20 @@ function fill(bar: Bar, items: readonly ItemId[]): Bar {
   }
   return bar;
 }
+
+/** The bar once these new items are in the bag. What no longer fits into the bag goes into free slots, too. */
+export function settle(bag: Readonly<Items>, bar: Bar, added: readonly ItemId[]): Bar {
+  bar = fill(bar, added);
+  while (spacesUsed(bag, bar) > SPACES) {
+    const slot = freeSlot(bag, bar), loose = listItems(bag).map(([item]) => item).filter(item => isLoose(item) && !bar.includes(item)), item = loose.at(-1);
+    if (slot < 0 || !item) break;
+    bar = arrange(bar, item, slot);
+  }
+  return bar;
+}
+export const barOf = (adventure: Adventure, player: Player): Bar => read(adventure, player)?.bar ?? EMPTY_BAR;
+/** How many more of an item someone can carry. */
+export const roomOf = (adventure: Adventure, player: Player, item: ItemId) => roomFor(adventure.bag(player), item, barOf(adventure, player));
 
 /** What each person's bag held when it was last looked at. */
 const seen = new WeakMap<Player, Readonly<Items>>();
@@ -114,7 +137,7 @@ export const bag: Feature = {
       const held = hands.get(player);
       if (held && !items[held]) hold(adventure, player, null);
       const added = listItems(items).map(([item]) => item).filter(item => !before[item]);
-      const kept = read(adventure, player) ?? NOTHING_YET(adventure), bar = fill(kept.bar, added.filter(item => item !== kept.fresh));
+      const kept = read(adventure, player) ?? NOTHING_YET(adventure), bar = settle(items, kept.bar, added.filter(item => item !== kept.fresh));
       if (bar !== kept.bar || (kept.fresh && !items[kept.fresh])) write(adventure, player, { ...kept, bar });
       // Until they plant one, a seed they pick up is shown big, with what to do with it.
       if (added.includes('gem_seed') && !kept.placed.includes('gem_seed')) adventure.news('bag', { got: 'gem_seed', soon: true }, player);
@@ -125,7 +148,9 @@ export const bag: Feature = {
     const kept = read(adventure, player) ?? NOTHING_YET(adventure);
     if (typeof slot === 'number' && Number.isInteger(slot) && slot >= 0 && slot < SLOTS && (item === null || isItemId(item))) {
       if (item !== null && !kept.bar.includes(item) && !holds(adventure.bag(player), { [item]: 1 })) return;
-      write(adventure, player, { ...kept, bar: arrange(kept.bar, item, slot, swap === true), fresh: item !== null && item === kept.fresh ? null : kept.fresh });
+      const bar = rearrange(adventure.bag(player), kept.bar, item, slot, swap === true);
+      if (!bar) adventure.say(player, NO_ROOM);
+      write(adventure, player, { ...kept, bar: bar ?? kept.bar, fresh: bar && item !== null && item === kept.fresh ? null : kept.fresh });
     } else if (slot === FRESH && item === null) {
       write(adventure, player, { ...kept, fresh: null });
     }
