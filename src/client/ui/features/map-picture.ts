@@ -53,14 +53,27 @@ function paintMountain(pen: CanvasRenderingContext2D, size: number) {
 
 /** The sea around an island, deeper further out, with its beaches, and the mist where the mountain begins. */
 function paintSea(pen: CanvasRenderingContext2D, map: WorldMap, coast: Coast) {
-  const { size } = map, fine = 1 / FINE, depths = [0.8, 3, 7];
-  for (let z = 0; z < size; z += fine) for (let x = 0; x < size; x += fine) {
-    const land = coast.land(x, z);
-    if (land > INLAND) { x += 6; continue; }
-    const deep = depths.findIndex(d => -land < d);
-    if (land > 0 && coast.sand(x, z) <= 0) continue;
-    pen.fillStyle = land > 0 ? COLORS.sand : COLORS.sea[deep < 0 ? 3 : deep]!;
-    pen.fillRect(x, z, fine * 1.4, fine * 1.4);
+  const { size } = map, fine = 1 / FINE, depths = [0.8, 3, 7], more = fine * 0.4;
+  for (let tz = 0; tz < size; tz++) for (let tx = 0; tx < size; tx++) {
+    // Most tiles are all land or all deep sea, and only those near the edge are looked at point by point.
+    const middle = coast.land(tx + 0.5, tz + 0.5);
+    if (middle > INLAND) { tx += 6; continue; }
+    if (middle > 13 || (middle > 5 && coast.sand(tx + 0.5, tz + 0.5) < -4)) continue;
+    if (middle < -12) { pen.fillStyle = COLORS.sea[3]; pen.fillRect(tx, tz, 1 + more, 1 + more); continue; }
+    for (let b = 0; b < FINE; b++) {
+      // Points beside each other in the same color are drawn as one.
+      let color: string | null = null, from = 0;
+      for (let a = 0; a <= FINE; a++) {
+        let here: string | null = null;
+        if (a < FINE) {
+          const x = tx + a * fine, z = tz + b * fine, land = coast.land(x, z);
+          if (land <= 0) { const deep = depths.findIndex(d => -land < d); here = COLORS.sea[deep < 0 ? 3 : deep]!; } else if (coast.sand(x, z) > 0) here = COLORS.sand;
+          if (here === color) continue;
+        }
+        if (color) { pen.fillStyle = color; pen.fillRect(tx + from * fine, tz + b * fine, (a - from) * fine + more, fine + more); }
+        color = here; from = a;
+      }
+    }
   }
 }
 /** Mist lies over everything that is under it. */
@@ -90,11 +103,11 @@ function paint(map: WorldMap, pathed: boolean): HTMLCanvasElement {
     spots(pen, COLORS.hollow, violet);
   }
   // The areas with a look of their own.
-  if (wild?.area) AREAS.forEach(({ id }, n) => {
-    const here: [number, number, number][] = [];
-    for (let z = 1; z < size; z += 2) for (let x = 1; x < size; x += 2) if (wild.area!(x, z) === n) here.push([x, z, 1.7]);
-    spots(pen, GROUNDS[id], here);
-  });
+  if (wild?.area) {
+    const here = AREAS.map((): [number, number, number][] => []);
+    for (let z = 1; z < size; z += 2) for (let x = 1; x < size; x += 2) here[wild.area(x, z)]?.push([x, z, 1.7]);
+    AREAS.forEach(({ id }, n) => spots(pen, GROUNDS[id], here[n]!));
+  }
   const tiles = (wanted: readonly Tile[], radius: number) => map.tiles.flatMap((tile, i) => (wanted.includes(tile) && !(tile === 'water' && wild?.coast && wild.coast.land(i % size + 0.5, Math.floor(i / size) + 0.5) < 1.6) ? [[i % size + 0.5, Math.floor(i / size) + 0.5, radius] as const] : []));
   spots(pen, COLORS.path, tiles(['path', 'bridge'], 0.95));
   if (pathed) spots(pen, COLORS.path, MOUNTAIN_PATH.map(([x, z]) => [x, z, 1.15]));
