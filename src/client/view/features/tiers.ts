@@ -1,4 +1,4 @@
-// What the second tier of weapons does on top of its blows: the Silver Sword's feathers of light, the two rings of the Silver Hammer, the waves of light from the Silver Wand, the lightning of the Silver Storm Staff, the light on the Silver Spear while it is charged, and the streak of a stab. See rules/features/tiers.ts.
+// What the second tier of weapons does on top of its blows: the Silver Sword's feathers of light, the ring of the Silver Hammer, the waves of light from the Silver Wand, the lightning of the Silver Storm Staff, the light on the Silver Spear while it is charged, and the streak of a stab. See rules/features/tiers.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { clamp } from '../../../rules/numbers';
@@ -28,7 +28,7 @@ const colorsOf = (element: Element | null) => (element ? COLOR[element] : DAWNLI
 /** How long each takes to go at the end, in milliseconds. */
 const RING_FADES = 220;
 const PLUMES = tuned('moonsliver', 'Feathers of light', { size: 1, strong: 0.95, fades: 130, high: 0.5 }, { size: ['Size', 0.3, 3], strong: ['Strength', 0, 1], fades: ['Time to fade, ms', 20, 800], high: ['Height', 0.05, 1.5] });
-const BELL = tuned('bellringer', 'Ring of the bell', { strong: 0.85, echo: 0.6, fades: RING_FADES, early: 1.6 }, { strong: ['Strength', 0, 1], echo: ['Strength of the second ring', 0, 1], fades: ['Time to fade, ms', 40, 1000], early: ['Fast at first', 1, 4] });
+const BELL = tuned('bellringer', 'Ring of the bell', { strong: 0.85, fades: RING_FADES, early: 1.6 }, { strong: ['Strength', 0, 1], fades: ['Time to fade, ms', 40, 1000], early: ['Fast at first', 1, 4] });
 const WAND = tuned('cloud_staff', 'Waves of light', { wide: 1, deep: 1, tall: 1, big: 1.5, strong: 1, echo: 0.38, fades: 240 }, { wide: ['Width', 0.3, 3], deep: ['Thickness', 0.2, 3], tall: ['Height', 0, 4], big: ['Second wave: how much thicker', 0.5, 4], strong: ['Strength', 0, 1], echo: ['Softer wave behind', 0, 1], fades: ['Time to fade, ms', 40, 1000] });
 const BOLT = tuned('storm_staff', 'Bolt', { thick: 1.8, charged: 3.4, lasts: 230, wild: 0.4 }, { thick: ['Thickness', 0.3, 6], charged: ['Thicker when charged', 0, 10], lasts: ['How long you see it, ms', 60, 800], wild: ['How jagged', 0, 1.5] });
 const CRACKLE = tuned('storm_staff', 'Sparks on the staff', { every: 45, far: 0.65, size: 1.1 }, { every: ['Time between sparks, ms', 15, 300], far: ['How far they leap', 0.1, 2], size: ['Thickness', 0.2, 4] });
@@ -43,7 +43,7 @@ function feather(thin: number) {
   s.lineTo(-w * 0.26, -0.5); s.lineTo(-w * 0.72, -0.62); s.lineTo(-w * 0.5, -0.24); s.lineTo(-w, -0.3); s.quadraticCurveTo(-w * 1.3, 0.35, 0, 1);
   return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2).scale(1, 1, -1);
 }
-interface Wave { x: number; z: number; /** Null for a ring. */ dir: number | null; far: number; wide: number; soft: number; /** The Silver Hammer's own. echo: it is the second one. */ bell?: { echo: boolean }; at: number; ends: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
+interface Wave { x: number; z: number; /** Null for a ring. */ dir: number | null; far: number; wide: number; soft: number; /** The Silver Hammer's own. */ bell?: true; at: number; ends: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
 
 const shapes = new Map<string, THREE.BufferGeometry>();
 /** The light of the Silver Wand: a white edge in front, green behind it that runs out on the ground, and a low curtain that stands up from the edge and fades. It goes toward +z and reaches one tile to each side. */
@@ -127,7 +127,8 @@ function live(game: Game): Scene {
           fars.forEach((far, i) => send('feather', element, { x, z, dir: dir + FEATHERS.fan[i]!, far, wide, soft: 1, at: now, ends: now + (far - FEATHERS.from) / FEATHERS.speed * 1000 }));
           fight.note({ t: 'feathers', by, x: x + Math.sin(dir) * FEATHERS.from, z: z + Math.cos(dir) * FEATHERS.from, dir, n: 0 }); break;
         }
-        case 'toll': send('ring', news.element, { x, z, dir: null, far: news.far, wide: 0, soft: 1, bell: { echo: !!news.echo }, at: now, ends: now + news.far / TOLL.speed * 1000 }); fight.note({ t: news.echo ? 'echo' : 'toll', by, x, z, dir: 0, n: 0 }); break;
+        // One big ring. The second hit of the rules has none of its own, because Tobias found several too many.
+        case 'toll': if (!news.echo) send('ring', news.element, { x, z, dir: null, far: news.far, wide: 0, soft: 1, bell: true, at: now, ends: now + news.far / TOLL.speed * 1000 }); fight.note({ t: news.echo ? 'echo' : 'toll', by, x, z, dir: 0, n: 0 }); break;
         case 'bolt': {
           const { path, hits, power, leaps } = news, [first] = path, dir = Math.atan2(first![0] - x, first![1] - z);
           if (!leaps) fight.charging.delete(by);
@@ -205,7 +206,7 @@ function live(game: Game): Scene {
           // It starts fast and slows down, and never lags behind what it hits.
           const left = 1 - clamp((now - at - (ends - at) * 0.55) / ((ends - at) * 0.45 + (bell ? BELL.fades : RING_FADES))), size = Math.max(0.01, far * (1 - (1 - q) ** (bell ? BELL.early : 1.6)));
           own.position.set(x, 0.12, z); own.scale.set(size, 1, size);
-          for (const paint of paints) paint.opacity = (bell ? BELL.strong * (bell.echo ? BELL.echo : 1) : 0.85) * left * soft;
+          for (const paint of paints) paint.opacity = (bell ? BELL.strong : 0.85) * left * soft;
         }
       }
       lightsOut = lightsOut.filter(l => { const done = now > l.at + (l.news.far / LIGHT_GOES.speed) * 1000 + WAND.fades; if (done) { group.remove(l.mesh); l.mesh.material.dispose(); } return !done; });

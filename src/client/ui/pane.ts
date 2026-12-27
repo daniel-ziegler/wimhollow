@@ -14,6 +14,12 @@ export const kept = {
   write(name: string, value: unknown) { try { localStorage.setItem(`wimhollow-${name}`, JSON.stringify(value)); } catch { /* Then it starts in its usual place again. */ } },
 };
 
+/** Kept until this tab closes, so that a page which loads its newer version looks as it did. */
+export const keptHere = {
+  read<T>(name: string): T | null { try { return JSON.parse(sessionStorage.getItem(`wimhollow-${name}`) ?? 'null') as T | null; } catch { return null; } },
+  write(name: string, value: unknown) { try { sessionStorage.setItem(`wimhollow-${name}`, JSON.stringify(value)); } catch { /* Then it starts as usual. */ } },
+};
+
 const EDGES = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'], GAP = 8;
 /** The part of the screen that windows may cover: the bar below them always shows. */
 export function room(): Box {

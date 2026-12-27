@@ -64,7 +64,12 @@
 #hud #bag .patchwork .tray button:hover { background: var(--scrap-lit); }
 #hud #bag .patchwork .tray button.on { outline: 3px solid var(--button-top); background: var(--scrap-lit); }
 .patchwork .tray svg { flex: none; width: 4.2rem; height: 4.2rem; pointer-events: none; }
-.patchwork .tray .count { top: .2rem; bottom: auto; right: .5rem; }
+.patchwork .tray .count { top: .2rem; bottom: auto; right: .4rem; font-size: .82rem; }
+/* All of these are on the board already, or as many as fit. */
+#hud #bag .patchwork .tray .used { background: #37335c; color: #b9b2d8; cursor: default; }
+#hud #bag .patchwork .tray .used:hover { background: #3f3a68; }
+.patchwork .tray .used svg { filter: grayscale(1); opacity: .45; }
+.patchwork .tray .used .count { color: #d5cfe8; }
 #hud #bag .patchwork .tray .new { background: var(--strap); animation: new-pocket 1.1s ease-in-out infinite alternate; }
 @keyframes new-pocket { to { box-shadow: 0 0 0 4px var(--button-top); } }
 @media (prefers-reduced-motion: reduce) { #hud #bag .patchwork .tray .new { animation: none; } }

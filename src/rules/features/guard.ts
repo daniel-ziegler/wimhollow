@@ -35,7 +35,7 @@ function taunt(adventure: Adventure, player: Player) {
   for (const boss of mindsIn(adventure)) if (near(boss)) foes.push(boss.mind.id);
   if (!foes.length) return;
   all.set(key, now + TAUNT.wait);
-  grudgesOf(adventure).taunt(player, foes);
+  grudgesOf(adventure).taunt(player, foes, TAUNT.lasts * (buildOf(adventure, player).slots.offhand?.efficacy ?? 1));
   adventure.news('guard', { taunt: player.id, x: player.x, z: player.z } satisfies GuardNews as Note);
 }
 
