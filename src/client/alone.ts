@@ -7,7 +7,7 @@ import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
 import { BOSS_KINDS, bossesOf, homeOf, hurryBoss } from '../rules/features/bosses';
 import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-try';
 import { clearingOf, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } from '../rules/features/offhands-try';
-import { feelOf, FOES as FEEL_FOES, HEARD, prepareFeel, wearFeel, type FeelFoes } from '../rules/features/feel-try';
+import { crowdOf, feelOf, HEARD, isImpKind, MOST_FRIENDS, prepareFeel, wearFeel } from '../rules/features/feel-try';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
 import { tryBoard } from '../rules/features/board-try';
@@ -204,9 +204,10 @@ export class Alone {
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.level === 'number') { if (this.adventure) beLevel(this.adventure, you, m.ask.level); }
         else if ((BETWEEN || FEEL) && m.t === 'ask' && m.feature === 'testing' && m.ask.sees === true) this.adventure?.news('bag', { opens: 'board' }, you);
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && 'between' in m.ask) { const asked = askedOf(m.ask.between); if (this.adventure && this.helpers && asked) { this.helpers.set(asked.tank && asked.fight ? 1 : 0); fightBetween(this.adventure, you, asked); } }
-        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'ally' in m.ask) { const { ally } = m.ask; if (this.helpers) { this.helpers.set(0); this.helpers.practice = ally === 'hurt'; this.helpers.set(ally === 'hurt' ? 2 : ally === 'fights' ? 1 : 0); } }
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel); }
-        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.meet === 'string' && Object.hasOwn(FEEL_FOES, m.ask.meet)) this.situation?.meet(FEEL_FOES[m.ask.meet as FeelFoes], m.ask.meet === 'still' || m.ask.meet === 'apart', m.ask.meet === 'wartlock', m.ask.meet === 'apart' ? 1.9 : 1);
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.situation?.meet(crowd.kinds, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1); }
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && isImpKind(m.ask.spawn)) this.situation?.add(m.ask.spawn);
         else if (OFFHANDS && m.t === 'ask' && m.feature === 'testing' && 'offhands' in m.ask) { const trial = trialOf(m.ask.offhands); if (this.adventure && trial) tryOffhand(this.adventure, you, trial); }
         else if (TRY.includes('show=gardens') && m.t === 'ask' && m.feature === 'testing' && isMoreGarden(m.ask.garden)) { if (this.adventure) tryGarden(this.adventure, you, m.ask.garden); }
         else if (m.t === 'ask' && m.feature === 'testing' && m.ask.raid === true) { if (this.adventure) tryRaid(this.adventure, you); }
