@@ -6,6 +6,7 @@ import { swapped } from '../makings/mix';
 import { remade } from './gear/remade';
 import { PAIL } from '../../rules/crops';
 import { ducking } from '../../rules/hollow';
+import { clamp } from '../../rules/numbers';
 import { BLOOM_BEAM } from './bloom-beam';
 import { kinOf } from '../../rules/features/combat';
 import type { ItemId } from '../../rules/items';
@@ -124,13 +125,25 @@ function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number, folds: num
   arm.scale.lerp(fold3.set(1.08, long, 1.08), much);
   arm.quaternion.slerp(aim.setFromUnitVectors(fold3.set(0.43, -8.4 * long, 3.67).normalize(), to.normalize()), much);
 }
+/** What is wide goes between the back and the hand in one curve, up and around the shoulder. The hand takes it by its upper end, the nearest part of it, and slides to the grip on the way. */
+const OVER = { up: [-5, 13, -9], out: [-11, 12, 1], from: 13 } as const, ends = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
+function overShoulder(thing: THREE.Object3D, worn: { at: THREE.Vector3; turn: THREE.Quaternion }, arm: THREE.Object3D, calm: THREE.Quaternion, drawn: number) {
+  const t = drawn * drawn * (3 - 2 * drawn), u = 1 - t, [a, b, c, d] = ends;
+  a.copy(worn.at); d.copy(thing.position); b.set(...OVER.up).add(a); c.set(...OVER.out).add(d);
+  thing.position.copy(a).multiplyScalar(u * u * u).addScaledVector(b, 3 * u * u * t).addScaledVector(c, 3 * u * t * t).addScaledVector(d, t * t * t);
+  thing.quaternion.slerpQuaternions(worn.turn, fold.copy(thing.quaternion), t);
+  const to = away.set(0, OVER.from * u, 0).applyQuaternion(thing.quaternion).add(thing.position).sub(arm.position), long = Math.min(1.75, Math.max(0.8, to.length() / 9.1));
+  aim.setFromUnitVectors(fold3.set(-0.43, -8.4 * long, 3.67).normalize(), to.normalize());
+  const much = clamp(drawn * 3.5), firm = much * much * (3 - 2 * much);
+  arm.scale.lerp(fold3.set(1.08, long, 1.08), firm); arm.quaternion.copy(calm).slerp(aim, firm);
+}
 /** An item as big as the figure is before it is shrunk, held at the middle. */
 const fitted = (shape: THREE.BufferGeometry) => shape.translate(0, -GRIP, 0).scale(1 / SIZE, 1 / SIZE, 1 / SIZE);
 const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : item === 'ramhorn_bow' ? ramhornBow(false) : ITEM_SHAPES[item](); return solid ? fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -longGrip(item), 0) : solid) : null; };
 /** The Thistle Bow's string, in tiles from the hand: how far up and down it is tied, how far behind the hand it rests, and how far it is drawn. */
 const STRING = { up: 0.58, back: 0.17, pull: 0.32, wide: 0.011 };
-/** How a bow lies on the back: slanted, with the string outside. */
-const SLUNG = { at: new THREE.Vector3(0.5, 19, -10.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, -Math.PI / 2, 0, 'XYZ')).premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.75))) };
+/** How a bow lies on the back: slanted and flat against it, its upper end over the shoulder of the hand that takes it, and the string toward the neck. */
+const SLUNG = { at: new THREE.Vector3(-1.5, 18.2, -10), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, 0, 0.68, 'XYZ')).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)) };
 const wornAt = (item: ItemId) => (kinOf(item) === 'willow_bow' ? SLUNG : item === 'edelweiss_spear' || item === 'storm_staff' ? WORN_SPEAR : kinOf(item) === 'greatsword' ? WORN_LONG : WORN);
 /** Where someone's string is held and where an arrow on it crosses the bow, from where they stand, as they were last drawn. */
 export const nocks = new Map<number, { nock: THREE.Vector3; grip: THREE.Vector3 }>();
@@ -493,8 +506,10 @@ export class PeopleView {
       joint.quaternion.identity().slerp(quaternion, WRIST).multiply(LEAN).multiply(turn);
     }
     const worn = thing && wornAt(thing.item);
-    if (thing?.string.length) bend(thing.string, thing.limbs, drawn < 1 ? 0 : held?.blade?.pull ?? 0);
-    if (thing && drawn <= 0) { thing.joint.position.copy(worn!.at); thing.joint.quaternion.copy(worn!.turn); thing.shine.visible = false; }
+    // The string can be taken a moment before the bow is all the way in front.
+    const taken = clamp((drawn - 0.6) / 0.4);
+    if (thing?.string.length) bend(thing.string, thing.limbs, (held?.blade?.pull ?? 0) * taken);
+    if (thing && drawn <= 0) { bent(thing.joint.position.copy(worn!.at), folds); thing.joint.quaternion.copy(worn!.turn).premultiply(fold.setFromAxisAngle(SIDEWAYS, folds)); thing.shine.visible = false; }
     if (thing && drawn > 0) {
       const usual = calmArm.copy(parts.armL.quaternion), { yaw, elev, wrist, roll, far, straight, hands, second, fingers = 0, loose: calm = 0 } = held?.blade ?? CARRY;
       bent(parts.armL.position.set(...SHOULDER), folds);
@@ -506,10 +521,11 @@ export class PeopleView {
         thing.joint.position.sub(parts.armL.position).applyQuaternion(fold).add(parts.armL.position);
         thing.joint.quaternion.premultiply(aim.identity().slerp(fold, WRIST));
       }
-      if (drawn < 1) {
-        // On its way between the back and the hand: over the shoulder, with the arm reaching for the grip. A bow goes further around, because it is wide.
+      if (drawn < 1 && thing.string.length) overShoulder(thing.joint, worn!, parts.armL, usual, drawn);
+      else if (drawn < 1) {
+        // On its way between the back and the hand: over the shoulder, with the arm reaching for the grip.
         const { position: at, quaternion: way } = thing.joint;
-        at.lerpVectors(worn!.at, away.copy(at), drawn); at.y += Math.sin(drawn * Math.PI) * 9; at.x -= Math.sin(drawn * Math.PI) * (thing.string.length ? 13 : 9);
+        at.lerpVectors(worn!.at, away.copy(at), drawn); at.y += Math.sin(drawn * Math.PI) * 9; at.x -= Math.sin(drawn * Math.PI) * 9;
         way.slerpQuaternions(worn!.turn, fold.copy(way), drawn);
         const to = away.copy(at).sub(parts.armL.position), long = Math.min(1.7, Math.max(0.8, to.length() / 9.1));
         parts.armL.scale.set(1.08, long, 1.08);
@@ -528,7 +544,7 @@ export class PeopleView {
       }
       if (second && drawn >= 1) holdOn(parts.armR, away.set(0, second.at / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), second.firm, folds);
       // The hand goes to the string itself, so that it is always drawn straight back.
-      if (thing.string.length && drawn >= 1 && fingers > 0) holdOn(parts.armR, away.copy(mid).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), fingers, folds);
+      if (thing.string.length && fingers * taken > 0) holdOn(parts.armR, away.copy(mid).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), fingers * taken, folds);
       const glow = held?.blade?.glow ?? 0;
       thing.shine.visible = glow > 0.01;
       if (glow > 0.01) for (const paint of thing.paints) paint.color.set(held?.blade?.light ?? 0xffffff);

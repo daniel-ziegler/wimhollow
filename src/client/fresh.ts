@@ -26,6 +26,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'bow-back', name: 'Bow: ready or on the back', line: 'Shoot once, then wait: the bow stays ready for a moment and goes over the shoulder onto the back. Shoot again, and it comes to the front with the first arrow. Walk and dash with it on the back too.', feel: 'willow_bow,-,-,leather_boots', fight: 'apart', tests: 'running' },
   { id: 'mix', name: 'Mixes, with a new wind', line: 'You have the Silver Greatsword in wind. Stand still, walk, then swing: leaves and petals circle the blade, trail behind it and fly off. Other materials and elements are on the right.', feel: 'frostfang,-,-,leather_boots', fight: 'apart', mix: '-,wind', tests: 'running', round: 2, said: 'Wind on weapons should go in a very different, much more organic direction' },
   { id: 'whip', name: 'Whippy Silver Sword', line: 'Hold left click for the whole combo. The body goes first and the blade whips through last, and each strike loops into the next. Walk, stop and dash are new too. On the right, under Moves, you can switch back to compare.', feel: 'moonsliver,-,-,leather_boots', fight: 'still', tests: 'running' },
   { id: 'arrow-hits', name: 'Every arrow shows its hit', line: 'Keep shooting at one enemy. The second quick arrow used to land without petals or an effect. Now each one shows its own, in the wood of the bow.', feel: 'willow_bow,-,-,leather_boots', fight: 'still' },
