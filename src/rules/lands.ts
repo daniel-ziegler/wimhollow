@@ -114,7 +114,7 @@ export const isLandName = (value: unknown): value is LandName => typeof value ==
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
 export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'wide-5' } as const satisfies Record<string, LandName>;
 export type WorldName = keyof typeof WORLDS;
-/** The world everyone plays in, at the plain address: the bigger one with the guided start. The smaller one that was here before keeps its save at ?world=prototype. The live game on the branch `main` still opens that one, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. */
+/** The world everyone plays in, at the plain address: the bigger one with the guided start. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. */
 export const HOME = 'wide' satisfies WorldName;
 /** Worlds with the game's features: bags, Use, crafting and so on. `testing` adds the tools that hand out any item. `gear` is the switch for Alpha 1.0: roles through gear, the patchwork board, levels. Everything new asks for it, as `adventure.gear` or `game.gear`, so the other worlds stay as they are. */
 export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true } } = { prototype: { testing: true }, hollow: { testing: true }, gear: { testing: true, gear: true }, wide: { testing: true, gear: true } };
