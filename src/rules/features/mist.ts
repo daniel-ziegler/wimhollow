@@ -26,11 +26,14 @@ export const MIST = {
 
 /** What there is instead of mist where the way to the mountain is open. */
 const PARTED = -4;
+/** Where an island ends in the sea there is no mist, only beside the mountain. The land goes on under it there. */
+export const TO_SEA = { from: 0.46, to: 0.3 } as const;
+const seaAt = (misty: number) => Math.min(1, Math.max(0, (TO_SEA.from - misty) / (TO_SEA.from - TO_SEA.to)));
 /** How thick the mist is: 0 or less is clear, and from 1 nobody stays awake in it. It keeps growing past the edge, but not over the mountain and the way there. Corners are round. */
-export function mistAt({ size, mountain }: Pick<WorldMap, 'size' | 'mountain'>, x: number, z: number): number {
+export function mistAt({ size, mountain, wild }: Pick<WorldMap, 'size' | 'mountain' | 'wild'>, x: number, z: number): number {
   const wide = size / 2 - MIST.begins, dx = Math.abs(x - size / 2) - wide, dz = Math.abs(z - size / 2) - wide;
   const out = dx > 0 && dz > 0 ? Math.sqrt(dx * dx + dz * dz) : Math.max(dx, dz);
-  const mist = out / (MIST.begins - MIST.turns), open = mountain ? clearing(x, z) : 0;
+  const mist = out / (MIST.begins - MIST.turns), open = Math.max(mountain ? clearing(x, z) : 0, wild?.coast ? seaAt(wild.coast.misty(x, z)) : 0);
   return mist * (1 - open) + PARTED * open;
 }
 
