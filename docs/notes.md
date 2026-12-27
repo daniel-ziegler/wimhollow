@@ -26,6 +26,8 @@ A small list under the button shows each comment to the browser that wrote it, w
 
 A page with settings of its own hands them over with `describeSetup` (`client/ui/setup.ts`), as `?test=feel` does with its gear, enemies and sliders. They then come with each comment as `setup`, and its `link` opens the same again.
 
+A page with a list of new things of its own calls `askAbout({ id, says })` when one is opened (`client/ui/answered.ts`). The panel then asks how it feels, and `answered(id)` says whether this browser has answered. An entry that changes needs a new id.
+
 ## Something to try
 
 A small panel at the left of the game names one thing to try and says whether it is still being checked. **Feels good** and **Finish the checks, I'll come back** arrive as a note with those words, and **Needs work** opens the box. All have `test` in what comes with them. The panel shows only to the player named in `who`, or to everyone if that is empty, and asks for news once a minute. After an answer it stays away on that device until the test changes.

@@ -3,7 +3,6 @@
 import { ANSWERS_PATH, isMine, MINE, type Followed, type MyNotes, type NoteState } from '../../rules/notes';
 import { query, TEST } from '../address';
 import { fetchPage, reloadAndReturn } from '../still';
-import { side } from './features/screen';
 import { kept } from './pane';
 
 const TICK_MS = 5000, OFTEN_MS = 20_000, SELDOM_MS = 60_000, STAYS_MS = 4 * 24 * 3600_000, REMEMBERS = 60;
@@ -39,14 +38,14 @@ export class Comments {
   /** The comment whose change this page was loaded for. */
   private readonly trying = Number(sessionStorage.getItem(TRIES)) || 0;
 
-  constructor(private readonly o: Answers) {
+  constructor(into: HTMLElement, private readonly o: Answers) {
     const { box, title, fold, looked, list } = this, head = document.createElement('header');
     sessionStorage.removeItem(TRIES);
     if (this.trying) this.small = false;
     box.id = 'comments'; box.hidden = true; box.setAttribute('aria-label', 'Your comments');
     fold.type = 'button'; fold.addEventListener('click', () => { fold.blur(); this.small = !this.small; kept.write(SMALL, this.small); this.show(); });
     list.className = 'list'; looked.className = 'looked';
-    head.append(title, fold); box.append(head, list, looked); side().append(box);
+    head.append(title, fold); box.append(head, list, looked); into.append(box);
     for (const type of ['pointerdown', 'wheel'] as const) box.addEventListener(type, e => e.stopPropagation());
     window.setInterval(() => { if (!document.hidden && performance.now() - this.asked > (this.shown().length ? OFTEN_MS : SELDOM_MS)) void this.ask(); }, TICK_MS);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) void this.ask(); });

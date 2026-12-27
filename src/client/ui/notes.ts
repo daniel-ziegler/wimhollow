@@ -91,8 +91,9 @@ export class Notes {
     b.classList.toggle('testing', TEST !== null);
     b.addEventListener('click', () => { b.blur(); if (this.around()?.ready()) this.open(); });
     side().append(b);
-    this.panel = new ToTestPanel(() => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words) });
-    this.comments = new Comments({
+    const feedback = document.createElement('div'); feedback.id = 'feedback'; side().append(feedback);
+    this.panel = new ToTestPanel(feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words) });
+    this.comments = new Comments(feedback, {
       say: words => this.around()?.say(words),
       good: note => this.quick({ follows: note.id, was: note.text }, 'Feels good'),
       work: note => { if (this.around()?.ready()) this.open(null, note); },
@@ -102,7 +103,9 @@ export class Notes {
   private playing() { const around = this.around(); return around?.alone ? ownName() : around?.game.me?.name || ownName(); }
   /** A button's answer goes out by itself, and the panel hears whether it arrived. */
   private async quick(what: Record<string, unknown>, words: string): Promise<boolean> {
-    const said = await this.deliver({ name: this.playing(), text: words, about: { ...this.now(), ...what }, picture: '', mine: '' });
+    const said = await this.deliver({ name: this.playing(), text: words, about: { ...this.now(), ...what, quick: true }, picture: '', mine: mine() });
+    // It is an answer itself, so nothing is left to follow.
+    if (typeof said === 'number') this.comments?.done(said);
     this.around()?.say(typeof said === 'number' ? `“${words}” is saved for Claude.` : said.replace(' Your note is still here, so', ' Please'));
     return typeof said === 'number';
   }

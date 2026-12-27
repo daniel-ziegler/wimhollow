@@ -40,9 +40,11 @@
 #comments.small > :not(header) { display: none; }
 #comments.news { animation: comment-news 1.2s ease-out 2; }
 @keyframes comment-news { 30% { box-shadow: 0 0 0 .3rem #8ff5df; } }
+#feedback { display: grid; gap: .5rem; }
+#feedback:not(:has(> :not([hidden]))) { display: none; }
 /* The sliders of ?test=feel take the place below the buttons at the left, so there the button goes beside the others and the list beside the sliders. */
 @media (min-width: 741px) and (min-height: 501px) {
   body.trying-feel #side #write-note { position: fixed; top: max(3.2rem, calc(env(safe-area-inset-top) + 2.8rem)); left: 13.2rem; z-index: 4; }
-  body.trying-feel:has(.feel-left:not([hidden])) #comments { position: fixed; top: 6.4rem; left: 18.6rem; z-index: 4; }
-  body.trying-feel.in-bag #comments { visibility: hidden; }
+  body.trying-feel:has(.feel-left:not([hidden])) #feedback { position: fixed; top: 6.4rem; left: 18.6rem; z-index: 4; }
+  body.trying-feel.in-bag #feedback { visibility: hidden; }
 }
