@@ -11,6 +11,14 @@ export interface Fresh {
   feel: string; fight: FeelFoes; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
   /** Opens the patchwork too. */
   sews?: true;
+  /** Raise it by one when the feel really changed, and it is asked about again. A small improvement needs nothing: it is found by itself (scripts/merged.ts). */
+  round?: number;
+  /** How far its own tests are. Without it nothing is said. */
+  tests?: 'running' | 'done';
+  /** Who made it, if that isn't whoever merged this line. */
+  by?: string;
+  /** What was said about it, if it was answered somewhere else than in the game. */
+  said?: string;
   /** Not offered any more, because it was answered or was never new. Its link goes on working. */
   old?: true;
 }
@@ -18,15 +26,16 @@ export interface Fresh {
 export const FRESH: readonly Fresh[] = [
   { id: 'bolt', name: 'Storm Staff bolt', line: 'PRESS for a quick bolt, then hold it for up to 3 seconds and let go. One bolt of the same thickness runs from the staff through every enemy it reaches.', feel: 'storm_staff,-,-,leather_boots', fight: 'still' },
   { id: 'patch-list', name: 'Patchwork: light spaces', line: 'Unused spaces are one plain light cloth with a stitch around it. Put patches on it: each has its own edge, so you see which take one space and which two.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle,answer.firefly', fight: 'still', sews: true },
+  { id: 'windows', name: 'Small windows', line: 'Make the browser window small, then open the bag and the Patchwork.', feel: 'moonsliver,silver_knives,-,leather_boots,finish.buckle', fight: 'still', sews: true },
   { id: 'mix', name: 'Mix anything', line: 'On the right, pick any material and element, or press Surprise me, and hit the enemies. Four elements are only drawn so far.', feel: 'moonsliver,-,-,leather_boots', fight: 'apart' },
   { id: 'storm', name: 'Storm Staff twirl', line: 'Hold left click: a slice, a slash forward, one overhead twirl that hits with both ends, and that winds up into the big last hit.', feel: 'storm_staff,-,-,leather_boots', fight: 'still' },
-  { id: 'smash', name: 'Silver Greatsword smash wind-up', line: 'Keep attacking and watch the fourth hit. The sword goes over the shoulder and far down behind the back before it comes down.', feel: 'frostfang,-,-,leather_boots', fight: 'still', old: true },
+  { id: 'smash', name: 'Silver Greatsword smash wind-up', line: 'Keep attacking and watch the fourth hit. The sword goes over the shoulder and far down behind the back before it comes down.', feel: 'frostfang,-,-,leather_boots', fight: 'still', old: true, said: 'Feels good' },
   { id: 'reacts', name: 'Enemy settings', line: 'Hit the enemies, and change how they respond on the right, under Enemy settings.', feel: 'moonsliver,-,-,leather_boots', fight: 'apart' },
-  { id: 'wind', name: 'Wind of swings and slams', line: 'Pick a wind at the top right, then hold left click for the whole combo. Its last hit sends out the ring.', feel: 'bellringer,-,-,leather_boots', fight: 'still', old: true },
+  { id: 'wind', name: 'Wind of swings and slams', line: 'Pick a wind at the top right, then hold left click for the whole combo. Its last hit sends out the ring.', feel: 'bellringer,-,-,leather_boots', fight: 'still', old: true, said: 'Feels good, with Torn gust' },
   { id: 'spear', name: 'Faster spear dash', line: 'PRESS and hold, aim near an enemy, let go. The dash bends to it and ends with the first of three quick stabs.', feel: 'edelweiss_spear,-,-,leather_boots', fight: 'imps' },
   { id: 'fire', name: 'Burning weapons', line: 'Stand still, walk, attack, and PRESS to spin. The flames stay on the blade, and a swing leaves its fire in the air. Try other weapons too.', feel: 'frostfang,-,fire_pendant,leather_boots', fight: 'still' },
-  { id: 'side-slashes', name: 'Silver Greatsword side slashes', line: 'Keep attacking. The first two hits sweep low through the enemy and curl up at the end.', feel: 'frostfang,-,-,leather_boots', fight: 'still', old: true },
-  { id: 'pull', name: 'Swings pull you along', line: 'Attack with no dash before the swing: the weapon pulls you as it comes around. Then try the other weapons.', feel: 'frostfang,-,-,leather_boots', fight: 'imps', old: true },
+  { id: 'side-slashes', name: 'Silver Greatsword side slashes', line: 'Keep attacking. The first two hits sweep low through the enemy and curl up at the end.', feel: 'frostfang,-,-,leather_boots', fight: 'still', old: true, said: 'Feels good' },
+  { id: 'pull', name: 'Swings pull you along', line: 'Attack with no dash before the swing: the weapon pulls you as it comes around. Then try the other weapons.', feel: 'frostfang,-,-,leather_boots', fight: 'imps', old: true, said: 'Feels good' },
   { id: 'efficacy', name: 'Efficacy patches', line: 'Attack and watch the damage. On the right, under Patches, turn the Sun Button and the Sunflower on and off.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,answer.firefly,sun_button,sunflower', fight: 'still' },
   { id: 'bow', name: 'Bow release', line: 'Hold left click: two quick shots, then a long draw. Watch the bow arm as you let go, and the arrows all the way.', feel: 'willow_bow,-,-,leather_boots', fight: 'apart' },
   { id: 'hits', name: 'Hit effects', line: 'Pick a hit effect on the right, under Enemy settings, and hit the enemies. It is made from your weapon and its pendant, so change both.', feel: 'moonsliver,-,-,leather_boots', fight: 'still' },
@@ -35,7 +44,7 @@ export const FRESH: readonly Fresh[] = [
   { id: 'lightning', name: 'Lightning jumps', line: 'Hit one enemy. The lightning jumps on to the others.', feel: 'moonsliver,-,lightning_pendant,leather_boots', fight: 'apart' },
   { id: 'bloom', name: 'Bloom Staff beam', line: 'Point at a friend and press once to heal. Press again to stop.', feel: 'bloom_staff,-,-,leather_boots', fight: 'still', ally: 'hurt' },
   { id: 'wand', name: 'Silver Wand', line: 'Hold left click for both waves. They hurt enemies and heal friends.', feel: 'cloud_staff,silver_knives,-,leather_boots', fight: 'imps', ally: 'hurt' },
-  { id: 'numbers', name: 'Damage numbers', line: 'Orange for fire, blue for lightning, green for life. Change the pendant to see each.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots', fight: 'still' },
+  { id: 'numbers', name: 'Damage numbers', line: 'Orange for fire, blue for lightning, green for life. Change the pendant to see each.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots', fight: 'still', old: true, said: 'The colors of the elements' },
   { id: 'knives', name: 'Throwing knives', line: 'PRESS to throw a knife. It sticks in the enemy, and comes back after 8 seconds or when the enemy dies.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'imps' },
   { id: 'offhands', name: 'Off-hands', line: 'PRESS to use your off-hand.', feel: 'moonsliver,acorn_shield,-,leather_boots', fight: 'imps', old: true },
   { id: 'wartlock', name: 'The Wartlock', line: 'Fight the boss with any gear.', feel: 'moonsliver,silver_knives,-,leather_boots', fight: 'wartlock', old: true },

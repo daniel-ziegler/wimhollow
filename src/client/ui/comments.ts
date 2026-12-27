@@ -107,10 +107,11 @@ export class Comments {
     row.append(state, text);
     if (n.answer) { const answer = document.createElement('p'); answer.textContent = `Claude: ${n.answer}`; row.append(answer); }
     // This page may be older than the change.
-    if (n.state === 'ready' && __MADE__ < n.made) { const b = press('Load it', () => void this.load(n, b)); }
+    if (n.state === 'ready' && __MADE__ < n.made && TEST !== null) state.textContent = 'Ready. Press “Load the latest” at the top';
+    else if (n.state === 'ready' && __MADE__ < n.made) { const b = press('Load it', () => void this.load(n, b)); }
     else if (n.state === 'ready') {
       state.textContent = 'It’s in. How does it feel?';
-      press('Feels good', () => void this.good(n)); press('Needs work', () => this.o.work(n));
+      press('Feels good', () => void this.good(n)); press('Not yet', () => this.o.work(n)); press('Already answered', () => this.done(n.id));
     } else if (n.state === 'answered') { press('OK', () => this.done(n.id)); press('Reply', () => this.o.work(n)); }
     if (buttons.childElementCount) row.append(buttons);
     return row;

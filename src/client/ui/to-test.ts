@@ -3,10 +3,9 @@
 import { TESTS_PATH, type OpenTest } from '../../rules/notes';
 import { doneTests, keepAnswered, onOpened, openEntry } from './answered';
 import { kept } from './pane';
-import { sidesOn } from './sides';
 
 const ASKS_MS = 60_000, SMALL = 'tests-small';
-const GOOD = 'Feels good', WORK = 'Needs work', FINISH = 'Finish the checks, I’ll come back';
+const GOOD = 'Feels good', WORK = 'Not yet', FINISH = 'Finish the checks, I’ll come back';
 interface Answers { work(test: OpenTest): void; /** Whether it arrived. */ answer(test: OpenTest, words: string): Promise<boolean> }
 
 export class ToTestPanel {
@@ -41,8 +40,8 @@ export class ToTestPanel {
   }
   private show() {
     const done = doneTests(), entry = openEntry(), me = this.name().toLowerCase(), address = new URLSearchParams(location.search), asked = address.get('about') || address.get('test');
-    // A link that opens one thing asks about that one only. The combat page has a list of its own.
-    const open = sidesOn() ? [] : this.all.filter(t => (asked ? t.id === asked : address.has('test') ? false : !t.who || t.who.toLowerCase() === me) && !done.includes(mark(t)));
+    // A link that opens one thing asks about that one only.
+    const open = this.all.filter(t => !t.id.startsWith('said-') && (asked ? t.id === asked : address.has('test') ? false : !t.who || t.who.toLowerCase() === me) && !done.includes(mark(t)));
     // What the page itself has open goes first.
     if (entry) open.unshift(...[{ id: entry.id, title: entry.says, line: '', checked: false, who: '', changed: 0 }].filter(t => !done.includes(mark(t))));
     this.test = open[0] ?? null;

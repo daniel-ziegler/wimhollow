@@ -1,7 +1,7 @@
 // For pages with a list of new things of their own, such as ?test=feel: which of them this browser has answered, and the panel that asks about the open one (to-test.ts).
 import { kept } from './pane';
 
-const DONE = 'tests-answered', REMEMBERS = 60;
+const DONE = 'tests-answered', REMEMBERS = 200;
 /** An entry that changes after an answer needs a new id, so that it shows again. */
 export interface Entry { id: string; says: string }
 

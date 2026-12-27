@@ -107,18 +107,19 @@ export class Notes {
     } else side().append(feedback);
     if (TEST !== null) {
       const { game } = this.around()!;
-      this.newer = new Newer({ fight: fightOf(game), you: () => game.you, at: () => game.position, free: () => this.free, answers: made => this.comments?.readyIn(made) ?? [] });
+      this.newer = new Newer({
+        at: () => game.position, name: () => this.playing(), answers: made => this.comments?.readyIn(made) ?? [],
+        work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)),
+      });
     }
-    this.panel = new ToTestPanel(sidesOn() && this.newer ? this.newer.asks : feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)) });
+    // Pages with a list of their own ask there.
+    if (!sidesOn()) this.panel = new ToTestPanel(feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)) });
     this.comments = new Comments(feedback, {
       say: words => this.around()?.say(words),
       good: note => this.quick({ follows: note.id, was: note.text }, 'Feels good', () => this.open(null, note)),
       work: note => { if (this.around()?.ready()) this.open(null, note); },
     });
   }
-
-  /** Whether a reload would take nothing away. */
-  private get free() { return this.box.hidden && !this.sending && !document.querySelector('dialog[open], #bag:not([hidden]), #bench:not([hidden])') && this.around()?.ready() === true; }
 
   private playing() { const around = this.around(); return around?.alone ? ownName() : around?.game.me?.name || ownName(); }
   /** A button's answer goes out by itself, and the panel hears whether it arrived. */
@@ -210,9 +211,9 @@ export class Notes {
     const { text, code } = this, words = text.value.trim();
     if (!words || this.sending) { text.focus(); return; }
     this.hearing?.stop(); this.sending = this.send.disabled = true; this.say('Sending…');
-    const { test, follows } = this, button = words === this.pressed, answer = button ? words : 'Needs work', about = { ...this.about, ...(button && { quick: true }), ...(test && { test, answer }), ...(follows && { follows: follows.id, was: follows.text, answer }) }, said = await this.deliver({ name: this.playing(), text: words, about, picture: this.jpeg, mine: mine() });
+    const { test, follows } = this, button = words === this.pressed, answer = button ? words : 'Not yet', about = { ...this.about, ...(button && { quick: true }), ...(test && { test, answer }), ...(follows && { follows: follows.id, was: follows.text, answer }) }, said = await this.deliver({ name: this.playing(), text: words, about, picture: this.jpeg, mine: mine() });
     this.sending = this.send.disabled = false;
-    if (typeof said === 'number') { code.value = ''; if (!button) text.value = ''; this.close(); if (test) this.panel?.answered(test); if (follows) this.comments?.done(follows.id); if (button) { this.comments?.done(said); this.around()?.say(`“${words}” is saved for Claude.`); } else { this.comments?.sent(said, words, this.wasAt); this.around()?.say('Sent. The list shows what becomes of it.'); } return; }
+    if (typeof said === 'number') { code.value = ''; if (!button) text.value = ''; this.close(); if (test) { this.panel?.answered(test); this.newer?.answered(test, words); } if (follows) this.comments?.done(follows.id); if (button) { this.comments?.done(said); this.around()?.say(`“${words}” is saved for Claude.`); } else { this.comments?.sent(said, words, this.wasAt); this.around()?.say('Sent. The list shows what becomes of it.'); } return; }
     this.say(said); kept.write(text.value);
   }
   /** The note's number, or what went wrong. Nothing written is lost then. */
