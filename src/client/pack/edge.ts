@@ -11,15 +11,17 @@ import { Blaze, BLAZE_SHADER, type Swung } from './blaze';
 import { linear, NOISE } from './field';
 import { aside } from './fx';
 import { LOOK, ORIGINAL, type Element, type Paint } from './look';
+import { BOX_VERTEX, HEAT, HEATS, ONE_FLAME, OneFlame } from './one-flame';
 import { FURTHEST, silhouetteOf, type Silhouette } from './silhouette';
 import { TOKEN } from './skins';
+import type { FlameBox } from '../view/flame-box';
 import { clamp } from '../../rules/numbers';
 
 type Stance = Parameters<typeof cutting>[3];
 type Moves = Elements['cuts'][number]['moves'];
 interface Spot { x: number; z: number }
 /** The flames on a weapon. rest and swing: how far they stand out from it, in tiles, while it is still and while it strikes. */
-export const FLAME = tuned('fire_pendant', 'Flames on the weapon', { rest: 0.09, swing: 0.11, long: 0.46, torn: 1, over: 0.55, lean: 0.035, clear: 0.94 }, {
+export const FLAME = tuned('fire_pendant', 'Flames on the weapon', { rest: 0.1, swing: 0.15, long: 0.46, torn: 1, over: 0.62, lean: 0.035, clear: 0.94 }, {
   rest: ['Thickness at rest', 0, 0.3], swing: ['Thickness in a swing', 0, 0.3], long: ['Length of the tongues', 0, 0.8], torn: ['How torn they are', 0, 2.5], over: ['Flames across the blade', 0, 1], lean: ['Lag behind when it moves', 0, 0.15], clear: ['How solid at rest', 0.2, 1],
 });
 /** Elements whose trail is what the weapon on its way leaves behind (blaze.ts). The others still draw an arc of their own. */
@@ -50,6 +52,7 @@ float kite(vec2 p, float w, float h) { float m = h*.4; return min(w*(p.y < m ? m
 float star(vec2 p, float r) { p = abs(p)/r; return 1. - pow(p.x, .5) - pow(p.y, .5); }
 vec2 leaf(vec2 p) { p.y -= .12*sin(p.x*2.); float d = .4*(1. - p.x*p.x) - abs(p.y); return vec2(d, abs(p.y) < .05 ? .1 : p.y > 0. ? .75 : .4); }
 void paint(float x) { x = clamp(x, 0., 1.); vec3 c = x < .3 ? uColors[0] : x < .56 ? uColors[1] : x < 1. - .16*uCore ? uColors[2] : uColors[3]; o = vec4(screen(c), uSolid); }
+${HEAT}
 `;
 const TRAIL_VERTEX = /* glsl */`in vec2 aWay; out vec2 vAt; void main() { vAt = aWay; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`;
 /** x runs along the way of the tip in tiles, y from the tip toward the hand. */
@@ -163,17 +166,21 @@ void main() {
   for (int k = 0; k < 6; k++) { float K = float(k), a = h1(vec2(K, 3.)), side = mod(K, 2.) < 1. ? 1. : -1., big = ((KIND == 43 || KIND == 46) ? .05 + .025*a : KIND == 42 ? .07 : .105 + .025*a); vec2 at = vec2(side*((KIND == 43 || KIND == 46) ? .14 + .06*sin(T*2. + K) : .13), .36 + .14*K*L + ((KIND == 43 || KIND == 46) || KIND == 42 ? .05*sin(T*2.6 + K*2.) : 0.)); vec2 p = vec2(x, y) - at; p = rot(KIND == 45 ? side*.5 : KIND == 42 || (KIND == 43 || KIND == 46) ? 0. : side > 0. ? -.75 : -2.4)*p; big *= k < 2 ? .7 + .3*A : A; if (big < .01) continue; vec2 v = token(p/big); r = over(r, v); }
 #endif
 #endif
+#if ELEMENT == 0 && !FRONT
+  heat(r.y - .08, uSolid); return;
+#endif
   if (r.x <= 0.) discard; paint(r.y);
 #if ELEMENT != 0 && ELEMENT != 4
   o.a *= uLit;
 #endif
 }`;
-const names = ['uTime', 'uLeft', 'uWide', 'uRough', 'uGrain', 'uCore', 'uSolid', 'uStep', 'uFrom', 'uTo', 'uNear', 'uLit', 'uThick', 'uThin', 'uTongue', 'uOver', 'uLong', 'uTorn', 'uLicks', 'uEmbers', 'uMany', 'uFuller'] as const;
+const names = ['uTime', 'uLeft', 'uWide', 'uRough', 'uGrain', 'uCore', 'uSolid', 'uStep', 'uFrom', 'uTo', 'uNear', 'uLit', 'uThick', 'uThin', 'uTongue', 'uOver', 'uLong', 'uTorn', 'uLicks', 'uEmbers', 'uMany', 'uFuller', 'uTaper'] as const;
 function paints(e: Element, vertexShader: string, fragment: string, front = 0) {
+  const hot = !!WAKES[e] && !front && fragment !== TRAIL && fragment !== ONE_FLAME;
   const kind = LOOK[e].kind === 47 ? 43 : LOOK[e].kind; // A moonbeam's sword has the fireflies' edge.
   return new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, defines: { ELEMENT: ORDER[e], KIND: e === 'life' ? kind : 0, FRONT: front }, vertexShader, fragmentShader: HEAD + fragment, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { ...Object.fromEntries(names.map(n => [n, { value: 0 }])), uColors: { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) }, uMap: { value: null }, uBox: { value: new THREE.Vector4(-1, 1, 0, 1) }, uEnds: { value: new THREE.Vector2(0.2, 1) }, uGoes: { value: new THREE.Vector3() } },
+    glslVersion: THREE.GLSL3, defines: { ELEMENT: ORDER[e], KIND: e === 'life' ? kind : 0, FRONT: front }, vertexShader, fragmentShader: HEAD + fragment, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...(hot && HEATS),
+    uniforms: { ...Object.fromEntries(names.map(n => [n, { value: 0 }])), uColors: { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) }, uMap: { value: null }, uHeat: { value: null }, uBox: { value: new THREE.Vector4(-1, 1, 0, 1) }, uEnds: { value: new THREE.Vector2(0.2, 1) }, uGoes: { value: new THREE.Vector3() } },
   });
 }
 /** The sliders, and the clock. Lightning jumps a few times a second, and the rest flows. */
@@ -188,10 +195,15 @@ class Paints {
   of(e: Element) { const key = `${e} ${e === 'life' ? LOOK[e].kind : 0}`; let m = this.all.get(key); if (!m) this.all.set(key, m = aside(() => paints(e, this.vertex, this.fragment, this.front))); return m; }
 }
 
+/** The one fire of all weapons. Call `frame` in each picture, after the weapons. */
+export function oneFlame() {
+  const fire = aside(() => new OneFlame(paints('fire', BOX_VERTEX, ONE_FLAME)));
+  return Object.assign(fire, { frame(now: number) { fire.mesh.visible = fire.burning.size > 0; if (fire.mesh.visible) tune(fire.mesh.material, 'fire', now); } });
+}
 /** One of each, to make them ready before anybody swings. */
 export function edges(): THREE.Object3D[] {
   const square = new THREE.PlaneGeometry(1, 1), strip = new THREE.PlaneGeometry(1, 1); strip.setAttribute('aWay', strip.getAttribute('uv')); strip.deleteAttribute('uv'); strip.deleteAttribute('normal');
-  return (['fire', 'lightning', 'life'] as const).flatMap(e => [new THREE.Mesh(strip, paints(e, TRAIL_VERTEX, TRAIL)), ...[0, 1].map(front => new THREE.Mesh(square, paints(e, COAT_VERTEX, COAT, front)))]).concat(Object.entries(WAKES).map(([e, { vertex, fragment }]) => { const g = new THREE.PlaneGeometry(1, 1); g.setAttribute('aWay', new THREE.BufferAttribute(new Float32Array(16), 4)); g.deleteAttribute('uv'); g.deleteAttribute('normal'); return new THREE.Mesh(g, paints(e as Element, vertex, fragment)); }));
+  return (['fire', 'lightning', 'life'] as const).flatMap(e => [new THREE.Mesh(strip, paints(e, TRAIL_VERTEX, TRAIL)), ...[0, 1].map(front => new THREE.Mesh(square, paints(e, COAT_VERTEX, COAT, front)))]).concat(Object.entries(WAKES).map(([e, { vertex, fragment }]) => { const g = new THREE.PlaneGeometry(1, 1); g.setAttribute('aWay', new THREE.BufferAttribute(new Float32Array(16), 4)); g.deleteAttribute('uv'); g.deleteAttribute('normal'); return new THREE.Mesh(g, paints(e as Element, vertex, fragment)); }), [new THREE.Mesh(square, paints('fire', BOX_VERTEX, ONE_FLAME))]);
 }
 
 const STEPS = 44, OUT = 0.5, IN = 1.02;
@@ -248,20 +260,28 @@ export class Coat {
   private wakes: { all: Blaze[] } | null = null; private how!: Swung; private move = 0;
   private who = -1; private e: Element | null = null; private ms = 0; private now = 0; private fresh = false; private much = 0; private sure = false; private traced: Silhouette | null = null;
   private readonly body = new THREE.Vector3(); private readonly low = new THREE.Vector3(); private readonly tip = new THREE.Vector3(); private readonly was = new THREE.Vector3(); private readonly goes = new THREE.Vector3();
-  constructor() {
+  /** What is hot goes there, to become one fire with everything else that burns. */
+  private readonly hot = new THREE.Group();
+  private readonly bound = (box: FlameBox) => { box.add(this.low.x, this.low.y, this.low.z, 0.9); box.add(this.tip.x, this.tip.y, this.tip.z, 0.9); if (this.ends) for (const p of this.ends) box.add(p.x, p.y, p.z, 0.9); for (const w of this.wakes?.all ?? []) w.bound(box); };
+  private ends: THREE.Vector3[] | null = null;
+  constructor(private readonly fire: OneFlame) {
     // The weapon gets its place only after everyone is posed, which is after `frame`. This is asked for its own place later than that, so nothing here is ever a picture behind.
     const follower = new THREE.Object3D(); follower.updateMatrixWorld = () => this.follow();
     this.group.add(follower, ...this.parts.map(p => p.mesh)); this.group.visible = false;
   }
+  /** Takes it out of the fire that everyone shares. */
+  end() { this.fire.burning.delete(this.bound); this.fire.scene.remove(this.hot); }
   static light(e: Element) { return LOOK[e][EDGE[e].light]; }
   static glow(e: Element) { return EDGE[e].glow; }
   /** e: null for nothing. ms: since the last picture, and 0 while a blow stands still. move: which hit they are doing, if any. Returns where its light is. */
   frame(e: Element | null, now: number, who: number, me: Spot, roused: number, ms: number, move?: number) {
     const held = e ? wielded.get(who) : undefined, weapon = held && isWeapon(held.item) ? held.item : null;
     this.group.visible = !!held && !!weapon;
+    const hot = this.group.visible && !!WAKES[e!]; if (hot !== this.fire.burning.has(this.bound)) { if (hot) { this.fire.burning.add(this.bound); this.fire.scene.add(this.hot); } else this.end(); }
     if (!e || !held || !weapon) { if (this.e) { this.e = null; this.sure = false; for (const w of this.wakes?.all ?? []) w.clear(); } return null; }
     const shape = silhouetteOf(weapon, held.shape), { box, map, thick, parts } = shape;
     if (shape !== this.traced || e !== this.e) { this.traced = shape; this.sure = false; this.wake(e, parts.length); }
+    const back = this.parts[0]!.mesh, home = hot ? this.hot : this.group; if (back.parent !== home) home.add(back);
     this.who = who; this.e = e; this.move = move ?? this.move; this.how = swung(e, weapon, this.move); this.ms += ms; this.now += Math.max(ms, 0); this.fresh = true; this.body.set(me.x, 0.7, me.z);
     // It catches fire on the way from the back to the hand.
     const lit = clamp((held.drawn - 0.35) / 0.65); this.much = held.drawn >= 1 ? 1 : 0;
@@ -277,19 +297,19 @@ export class Coat {
   /** How strong the fire is that it leaves in the air now. */
   private trail = 0;
   private wake(e: Element, many: number) {
-    for (const w of this.wakes?.all ?? []) { this.group.remove(w.mesh); w.mesh.geometry.dispose(); w.mesh.material.dispose(); }
+    for (const w of this.wakes?.all ?? []) { this.hot.remove(w.mesh); w.mesh.geometry.dispose(); w.mesh.material.dispose(); }
     const way = WAKES[e]; this.wakes = way ? { all: Array.from({ length: many }, () => aside(() => new Blaze(paints(e, way.vertex, way.fragment)))) } : null;
-    for (const w of this.wakes?.all ?? []) this.group.add(w.mesh);
+    for (const w of this.wakes?.all ?? []) this.hot.add(w.mesh);
   }
   private follow() {
     const held = this.e && this.fresh ? wielded.get(this.who) : undefined; if (!held || !this.traced) return;
     this.fresh = false; held.joint.updateWorldMatrix(true, false);
     const { matrixWorld } = held.joint, { parts } = this.traced; for (const { mesh } of this.parts) mesh.matrixWorld.copy(matrixWorld);
-    this.trail = 0;
+    this.trail = 0; this.ends = parts.length > 1 ? parts.flatMap(p => p.map(y => new THREE.Vector3(0, y / SIZE, 0).applyMatrix4(matrixWorld))) : null;
     parts.forEach(([from, to], i) => {
       // The lower end of a staff points the other way.
       const [near, far] = to <= 0 ? [to, from] : [from, to]; this.low.set(0, near / SIZE, 0).applyMatrix4(matrixWorld); this.tip.set(0, far / SIZE, 0).applyMatrix4(matrixWorld);
-      const wake = this.wakes?.all[i]; if (wake) this.trail = Math.max(this.trail, wake.frame(this.ms, this.body, this.low, this.tip, this.much, this.how));
+      const wake = this.wakes?.all[i]; if (wake) this.trail = Math.max(this.trail, wake.frame(this.ms, this.body, this.low, this.tip, this.much, this.how, this.fire.eye));
     });
     // How it moves, in tiles a second, evened out a little.
     const seconds = this.now / 1000; this.now = 0;
