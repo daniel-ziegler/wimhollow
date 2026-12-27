@@ -79,10 +79,12 @@ export class Adventuring implements App {
       all.add(...part.first!()); all.traverse(o => { o.frustumCulled = false; });
       this.figures.push(all); view.prepare(all);
     });
-    for (const make of CREATURES) ahead(() => { const { group } = make(); this.figures.push(group); view.prepare(group); });
+    for (const make of CREATURES) ahead(() => { const { group } = make(); this.figures.push(group); this.creatures.push(group); view.prepare(group); });
   }
   /** One of each creature, and samples of everything else that comes later, until `warm`. */
   private figures: Group[] = [];
+  /** Only the creatures of those. */
+  readonly creatures: Group[] = [];
   /** Call once, behind the loading screen, when everything is prepared: the first creature that anyone meets is then no surprise for the graphics chip. */
   async warm(pause: (share: number) => Promise<unknown>, most: number) { await this.view.glimpse(this.figures, pause, most); this.figures = []; }
 
