@@ -436,8 +436,8 @@ const WAYS: { readonly [W in Kin]?: readonly Cut[] } = { thorn_sword: CUTS, grea
 const flat = (yaw: number, elev: number, far: number, roll = 0): Blade => ({ yaw, elev, wrist: 0, roll, far });
 /** Where the blow of the Silver Hammer from above begins, in radians as in SMASH: on the ground behind them. */
 const FLIP = 3.4;
-/** While the Silver Hammer waits for its jump, they are in their knees already with the hammer far behind them, and sink a little deeper. The jump begins right there (its first pose in OWN). */
-const CROUCHED: readonly [Stance, Stance] = [[-0.7, -0.3, 4.2, -1, 0, 0, 1, 0.4, -0.4], [-0.85, -0.42, 6, -1.3, 0, 0, 1, 0.5, -0.5]];
+/** While the Silver Hammer waits for its jump, they stand upright with one foot a little behind, and only the back arches as the hammer hangs far behind them. `lean` tips the whole body with its legs, so it stays near 0 here. The jump begins right there (its first pose in OWN), with a short dip into the knees. */
+const CROUCHED: readonly [Stance, Stance] = [[-0.6, -0.02, 0.8, -0.6, 0, 0, 1, 0.45, -0.22], [-0.8, -0.05, 1.4, -0.85, 0, 0, 1, 0.55, -0.42]];
 /** While the Silver Staff is charged, its crystal is behind them and gathers lightning, and its back end points where the bolt will go. It trembles more and more. */
 const CHARGE: Stance = [-0.7, 0.1, 3, 0.9, 0, 0, 0, 0], CHARGE_BLADE = two(-Math.PI, 0.16, [-1.15, -0.5], 1.05);
 /** While the Silver Spear is charged, they crouch behind it with the point ahead, and lean further and further back. */
@@ -507,9 +507,9 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
       [230, [-0.95, 0.3, 6.4, -1.2, 0, 0, 0.9, 0.3, 0.5]], [520, [-0.7, -0.2, 2.2, -1.2, 0, 0, 1, 0.45, -0.35]], [700, [-0.6, -0.26, 4.4, -1, 0, 0, 1, 0.5, -0.55]], [790, [-0.2, -0.05, 0.6, -0.4, 0, 0, 1, 0.2, -0.5]],
       [890, [0.35, 0.42, 6, 1.6, 0, 0, 0.2, -1.1, 0.95]], [980, [0.4, 0.46, 7, 1.7, 0, 0, 0.2, -1.1, 1.05]], [1200, [0.38, 0.42, 6.4, 1.7, 0, 0, 0.2, -1, 0.95]], [1590, [-0.4, 0.3, 5, 1.2, 0, 0, 0.4, -0.6, 0.45]],
     ], strains: [420, 720], leaps: { high: 7.5, from: 700, to: 885 }, blade: [{ ...smashing(0, FLIP), far: 1.45 }, { ...smashing(1), far: 1.6 }, flat(-1.1, -0.5, 1.5)], arc: t => ({ ...smashing(t, FLIP), far: 1.45 + 0.15 * t + 0.35 * Math.sin(Math.PI * t) }), gathers: 2.1, lifts: 430, from: 730, for: 160, stays: 300, rest: 1590, holds: 200, oomph: 2.9 },
-    // The right click. They sink deep into their knees while the hammer goes far back, spring off, hang in the air with an arched back, and fold together over it as both come down.
+    // The right click. They dip into their knees while the hammer goes far back, spring off, hang in the air with an arched back, and fold together over it as both come down.
     { drags: true, body: ACTED, acts: [
-      [110, [-0.8, -0.38, 5.4, -1.2, 0, 0, 1, 0.45, -0.45]], [190, [-0.55, -0.1, 0.4, -0.9, 0, 0, 1, 0.5, -0.55]], [345, [-0.75, -0.34, 0.6, -1.2, 0, 0, 1, 0.55, -0.65]], [410, [-0.25, -0.05, 0.6, -0.4, 0, 0, 1, 0.2, -0.5]],
+      [110, [-0.8, -0.08, 3.4, -0.9, 0, 0, 1, 0.5, -0.45]], [190, [-0.55, -0.1, 0.4, -0.9, 0, 0, 1, 0.5, -0.55]], [345, [-0.75, -0.34, 0.6, -1.2, 0, 0, 1, 0.55, -0.65]], [410, [-0.25, -0.05, 0.6, -0.4, 0, 0, 1, 0.2, -0.5]],
       [490, [0.35, 0.42, 6, 1.6, 0, 0, 0.2, -1.1, 0.95]], [575, [0.4, 0.46, 7, 1.7, 0, 0, 0.2, -1.1, 1.05]], [760, [0.38, 0.42, 6.4, 1.7, 0, 0, 0.2, -1, 0.95]], [1000, [-0.4, 0.3, 5, 1.2, 0, 0, 0.4, -0.6, 0.45]],
     ], leaps: { high: 36, from: 130, to: 478 }, blade: [{ ...smashing(0, FLIP), far: 1.45 }, { ...smashing(1), far: 1.6 }, flat(-1.1, -0.5, 1.5)], arc: t => ({ ...smashing(t, FLIP), far: 1.45 + 0.15 * t + 0.35 * Math.sin(Math.PI * t) }), gathers: 2.1, lifts: 110, from: 335, for: 145, stays: 220, rest: 1000, holds: 200, oomph: 2.9 },
   ],
