@@ -139,6 +139,7 @@ export class Alone {
       if (at) adventure.moveTo(this.you, at.x, at.z);
       this.behind = 0;
     }
+    if (__TRY__) Object.assign(globalThis, { goTo: (x: number, z: number) => this.adventure?.moveTo(this.you, x, z) }); // for trying it from a script
     const { id, look, x, z, facing } = this.you;
     tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [...this.world.land.felled], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });

@@ -44,7 +44,7 @@ function spots(pen: CanvasRenderingContext2D, color: string, all: readonly (read
 /** Snow, meadows, cliffs and the clouds below, from what the mountain's ground is like. */
 function paintMountain(pen: CanvasRenderingContext2D, map: WorldMap) {
   const fine = 0.5, { size } = map, shape = mountainOf(map), PAST = pastOf(map.mountain);
-  for (let z = -PAST; z < 40; z += fine) for (let x = -PAST; x < size; x += fine) {
+  for (let z = -PAST; z < 120; z += fine) for (let x = -PAST; x < size; x += fine) {
     if (!shape.isBeyond(x, z)) continue;
     const { u, v } = onMountain(x, z), high = highIn(u, v);
     pen.fillStyle = COLORS[high < -1.5 ? 'cloud' : shape.roomIn(u, v) <= 0 ? (waterIn(map, u, v) ? 'water' : 'cliff') : snowIn(u, v) ? 'snow' : 'meadow'];

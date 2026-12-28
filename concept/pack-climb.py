@@ -81,3 +81,33 @@ text = ''.join(chr(97 + k) + (str(n) if n > 1 else '') for k, n in ((k, len(list
 json.dump({'left': L, 'back': B, 'each': E * 2, 'wide': W // 2, 'deep': H // 2, 'step': step, 'room': text}, open(f'{here}/../src/rules/climb-room.json', 'w'))
 Image.fromarray(np.where(seen, 255, np.where(ok, 120, 0)).astype(np.uint8)).save(f'{D}/room.png')
 print('ground', len(text))
+
+# Where something can stand: level ground that people get to, with nothing in front of it. In each area so many that lie apart, the first ones all over it, and the widest open places. Last in each is 1 in the snow.
+far = distance_transform_edt(np.pad(free, 1))[1:-1, 1:-1][::2, ::2] * E; hs = high[::2, ::2]; white = snow[::2, ::2] > 128; F = E * 2
+from scipy.ndimage import maximum_filter, minimum_filter
+hidden = np.zeros(hs.shape, bool)
+for n in range(1, 30): hidden[:-n] |= hs[n:] - hs[:-n] > n * F * .84
+for name in AREAS:
+    trees = lists[name].get('trees')
+    for u, v, y, k in (trees or {'plants': []})['plants']:
+        wide, tall = trees['kinds'][k][2] / trees['px'] / 2, trees['kinds'][k][3] / trees['px'] / .643
+        j0, j1, i0, i1 = (round(n) for n in ((v - tall * .85 - B) / F, (v + .3 - B) / F, (u - wide * .8 - L) / F, (u + wide * .8 - L) / F)); hidden[max(0, j0):j1 + 1, max(0, i0):i1 + 1] = True
+good = seen & (far > 1.4) & ~hidden & (maximum_filter(hs, 7) - minimum_filter(hs, 7) < .2); spots = {}; pick = np.random.default_rng(7)
+for name, a in AREAS.items():
+    if name == 'crossing': continue
+    mine = np.zeros(good.shape, bool); hw, hd = a['right'] - 11, -a['back'] - 14; j, i = (round(n) for n in ((a['v'] - hd - 6 - B) / F, (a['u'] - hw - 6 - L) / F)); mine[max(0, j):j + round((hd * 2 + 12) / F), max(0, i):i + round((hw * 2 + 12) / F)] = True
+    # Where two areas overlap, a place belongs to the one whose ground lies this high.
+    mine &= (hs > a['y'] - 1.5)
+    if name == 'larch': mine &= hs < 7.5
+    J, I = np.nonzero(good & mine); at = [(round(float(L + (i + .5) * F), 1), round(float(B + (j + .5) * F), 1), int(white[j, i])) for j, i in zip(J, I)]; out = []
+    for apart in (22, 15, 10, 7):
+        for n in pick.permutation(len(at)):
+            if len(out) >= 90: break
+            if all((at[n][0] - o[0]) ** 2 + (at[n][1] - o[1]) ** 2 > apart * apart for o in out): out.append(at[n])
+    open_ = []; J, I = np.nonzero(seen & mine & (far > 4.5) & (maximum_filter(hs, 21) - minimum_filter(hs, 21) < .35))
+    for n in np.argsort(-far[J, I], kind='stable'):
+        u, v = round(float(L + (I[n] + .5) * F), 1), round(float(B + (J[n] + .5) * F), 1)
+        if all((u - o[0]) ** 2 + (v - o[1]) ** 2 > 300 for o in open_): open_.append((u, v, round(float(far[J[n], I[n]]), 1)))
+        if len(open_) >= 8: break
+    spots[name] = {'spots': out, 'open': open_}; print(name, len(out), 'spots, snow', sum(o[2] for o in out), 'open', open_)
+json.dump(spots, open(f'{here}/../src/rules/climb-spots.json', 'w'), separators=(',', ':'))
