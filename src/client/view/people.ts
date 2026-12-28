@@ -5,7 +5,7 @@ import type { WeaponName } from '../../rules/features/combat';
 import { MAKINGS, MATERIALS, type Material } from '../makings/matter';
 import { swapped } from '../makings/mix';
 import { remade } from './gear/remade';
-import { PAIL } from '../../rules/crops';
+import { PAILS } from '../../rules/crops';
 import { ducking } from '../../rules/hollow';
 import { clamp } from '../../rules/numbers';
 import { BLOOM_BEAM } from './bloom-beam';
@@ -30,7 +30,7 @@ import { COLORS } from './palette';
 import { birchBow } from './gear/second-tier';
 import { willowBow } from './gear/worn';
 import { formed } from './outfits/shade';
-import { pail } from './planter';
+import { lilyPail, pail } from './planter';
 import { clothes, isReady } from './wear';
 
 const REST = { up: 0, out: 0 };
@@ -529,7 +529,7 @@ export class PeopleView {
     const { at, turn = [0, 0, 0], size = 1 } = gripOf(item), scale = IN_HAND * size / SIZE, key = `${item} ${water}`;
     let shapes = this.carried.get(key);
     if (!shapes) {
-      const { solid, glow } = water ? { solid: pail(water / PAIL.pours), glow: undefined } : ITEM_SHAPES[item]();
+      const { solid, glow } = water ? { solid: item === 'pail_lily' ? lilyPail(water / PAILS.pail_lily) : pail(water / PAILS.pail), glow: undefined } : ITEM_SHAPES[item]();
       shapes = [solid && { shape: solid, bright: false }, glow && { shape: glow, bright: true }].filter(s => !!s);
       for (const { shape } of shapes) shape.translate(-at[0], -at[1], -at[2]).scale(scale, scale, scale);
       this.carried.set(key, shapes);
@@ -655,7 +655,7 @@ export class PeopleView {
       figure.lids.visible = person.pose?.asleep ?? false;
       this.hold(figure, person.holds, !!person.ethereal);
       const carries = person.shows ?? (person.hand && person.hand !== person.holds ? person.hand : person.off);
-      this.carry(figure, carries, carries === 'pail' ? person.water ?? 0 : 0);
+      this.carry(figure, carries, carries === 'pail' || carries === 'pail_lily' ? person.water ?? 0 : 0);
       this.sling(figure, person.quiver);
       this.strap(figure, person.shield !== null);
       // With both hands full, a weapon waits on their back.
