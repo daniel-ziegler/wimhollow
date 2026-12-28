@@ -1,3 +1,4 @@
+import './old-link';
 import './pace';
 import './ui/unchanged';
 import './ui/sideways';
