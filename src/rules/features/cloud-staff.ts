@@ -27,9 +27,9 @@ function ahead(adventure: Adventure, player: Player, reach: number): number {
   const friend = mendsWith(buildOf(adventure, player).slots.weapon) ? neediest(adventure, player, reach, [player]) : undefined, needs = friend && healthOf(adventure, friend), to = needs && needs.health < needs.most ? friend : enemiesNear(adventure, player, reach)[0] ?? friend;
   return to && gap(to, player) > 0.05 ? Math.atan2(to.x - player.x, to.z - player.z) : player.facing;
 }
-CASTS.cloud_staff = (adventure, player, at, quick, _dir, move) => {
+CASTS.cloud_staff = (adventure, player, at, quick, _dir, move, into) => {
   const { bigger = 1, element = null } = buildOf(adventure, player).slots.weapon ?? {}, grand = grandOf(adventure, player), big = bigger * grand.reach, power = might(adventure, player) * grand.power, later = (ms: number, run: () => void) => waitingIn(adventure).push({ by: player, at: adventure.now + ms / quick, run });
-  later(moveIn('cloud_staff', move, grand.finale).contact, () => {
+  later(moveIn('cloud_staff', move, grand.finale).contact - into, () => {
     const { x, z } = player, own = WAVES_OF_LIGHT[move]!, far = own.reach * big, dir = at && gap(at, player) > 0.2 ? Math.atan2(at.x - x, at.z - z) : ahead(adventure, player, far);
     lightsIn(adventure).push({ by: player, x, z, dir, at: 0, far, big, nth: move, heals: own.heals * power, damage: own.damage * power, met: new Set([player]) });
     tellTier(adventure, { t: 'wave', by: player.id, x: round(x), z: round(z), dir: round(dir), far: round(far), big: round(big), element, nth: move });
