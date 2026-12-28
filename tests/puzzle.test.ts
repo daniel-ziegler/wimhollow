@@ -130,6 +130,10 @@ describe('playing them together', () => {
     ben.draw(good[0]!);
     expect(ada.heard.filter(m => m.t === 'thing').map(m => m.thing.state)).toMatchObject([{ board: 'glen', fence: fenceText(good[0]!), solved: true }, { open: true, lock: '', recipe: 'builders_wand' }]);
     expect(ada.heard.filter(m => m.t === 'learned')).toEqual([{ t: 'learned', recipe: 'workbench' }, { t: 'learned', recipe: 'storage_chest' }, { t: 'learned', recipe: 'builders_wand' }]);
+    // Only so does everyone's screen know who solved it: whoever didn't gets no big card over their game.
+    const said = ada.heard.findIndex(m => m.t === 'news' && 'solved' in (m.news as object));
+    expect(ada.heard[said]).toEqual({ t: 'news', feature: 'bag', news: { solved: ben.last('welcome')!.you } });
+    expect(said).toBeLessThan(ada.heard.findIndex(m => m.t === 'learned'));
     ada.draw(bad); ada.draw(good[0]!);
     expect(ada.heard.filter(m => m.t === 'thing' || m.t === 'learned').length).toBe(5);
     ada.hangUp(); ben.hangUp(); start();
