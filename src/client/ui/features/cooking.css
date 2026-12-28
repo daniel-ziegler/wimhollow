@@ -1,5 +1,5 @@
 /* The cooking panel, the recipe book and the card for a finished dish. They use the bag's colors and its pockets. --p is one pixel of Becca's concept art. */
-:is(#cook, #cookbook, #cooked, #chop, #chopped, #station-steps, #grow) {
+:is(#cook, #cook-parts, #cookbook, #cooked, #chop, #chopped, #station-steps, #grow) {
   --ink: #1d1830; --deep: #184557; --t0: #1f5768; --t1: #2f7f83; --t2: #59b3a4; --t3: #8fd8c4; --cream: #fff3c0; --paper: #fbf3dc; --strap: #8f6a45; --stitch: #dcb27a; --tan1: #b98a58;
   font: 800 1rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); outline: none; user-select: none; -webkit-user-select: none; pointer-events: auto;
 }
@@ -153,3 +153,23 @@
 :is(#cooked, #chopped) .kept { font-weight: 900; }
 :is(#cooked, #chopped) .rose { padding: .3rem .8rem; border: 2px solid var(--ink); border-radius: .8rem; background: #a5a4f2; text-align: center; font-size: .95rem; }
 @media (max-height: 520px) { #cook .cook-level { display: none; } }
+
+/* ---- the pot, pan, board and oven: a sign at each, and what can be made there ---- */
+#hud #cook-parts { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+#cook-parts[hidden], #cook-parts [hidden] { display: none; }
+#cook-parts button { position: absolute; left: 0; top: 0; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: auto; cursor: pointer; }
+/* What it belongs to can be clicked as well. */
+#cook-parts button::before { content: ""; position: absolute; left: 50%; bottom: 0; translate: -50% 0; width: clamp(5rem, 11vw, 9rem); height: clamp(5rem, 11vw, 8.5rem); }
+#cook-parts :is([data-how=pot], [data-how=oven])::before { bottom: auto; top: 0; }
+#cook-parts span { position: relative; display: block; padding: .3rem .85rem .35rem; border: 3px solid var(--ink); border-radius: 1rem; background: var(--button); color: var(--ink); font: 600 1.05rem/1.1 Fredoka, sans-serif; }
+#cook-parts button:hover span { background: var(--button-lit); }
+#cook-parts button[aria-pressed=true] span { background: #a5a4f2; }
+#cook .makes-here { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .45rem; font: 600 1.05rem/1 Fredoka, sans-serif; color: var(--paper); }
+#cook .makes-here b { margin-right: .3rem; font-weight: 600; }
+#hud #cook .makes-here button { position: relative; width: 2.9rem; height: 2.9rem; padding: .2rem; border: 2px solid var(--ink); border-radius: .8rem; background: #cdb58c; }
+#hud #cook .makes-here .ready { background: var(--paper); }
+#hud #cook .makes-here button:hover { outline: 3px solid var(--t3); }
+#cook .makes-here button:not(.ready) img { opacity: .65; }
+#cook .makes-here .unknown img { filter: brightness(0); opacity: .22; }
+#cook .makes-here em { position: absolute; inset: 0; display: grid; place-items: center; font: 600 1.2rem/1 Fredoka, sans-serif; color: var(--ink); }
+#cook.cooks .makes-here { opacity: .55; pointer-events: none; }

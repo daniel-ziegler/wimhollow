@@ -66,6 +66,12 @@ function giveBook(adventure: Adventure, player: Player): boolean {
   adventure.remember(hasOf(adventure, player), true);
   return true;
 }
+/** The recipes that come with a step of the station, so that there is something to make in each new part of it right away. */
+export const TEACHES_NEW: Readonly<Partial<Record<number, readonly DishId[]>>> = { 2: ['roasted_squash', 'star_salad'], 4: ['stuffed_squash', 'three_berry_pie'] };
+function teachNew(adventure: Adventure, step: number) {
+  const book = bookOf(adventure), more = Object.entries(TEACHES_NEW).flatMap(([from, dishes]) => (step >= Number(from) ? dishes! : [])).filter(id => !book.made.includes(id) && !book.pages.includes(id));
+  if (more.length) writeBook(adventure, { ...book, pages: [...book.pages, ...more] });
+}
 /** Puts the book beside the ruin, also in worlds from before there was one. */
 function layBook(adventure: Adventure) {
   const ruin = ruinOf(adventure.thingsOf('ruin'));
@@ -173,6 +179,7 @@ function grow(adventure: Adventure, player: Player, fire: Thing) {
   if (isDown(adventure, player) || !near(fire, player) || whyNotGrow(adventure.land, fire, adventure.bag(player), bookOf(adventure).made.length) || !adventure.take(player, STATION[step - 1]!.needs)) return;
   adventure.change(fire, { step });
   settle(adventure, fire);
+  teachNew(adventure, step);
   adventure.news('cooking', { grown: { fire: fire.id, step } });
 }
 
@@ -196,6 +203,8 @@ export const cooking: Feature = {
   // A pot that was on the fire when the world stopped goes out. Its cook gets everything back below.
   open(adventure) {
     layBook(adventure);
+    // Also for stations that grew before their recipes came with them.
+    for (const fire of adventure.thingsOf('cooking_fire')) teachNew(adventure, stepOf(fire));
     for (const fire of adventure.thingsOf('cooking_fire')) if (fire.state.mix) adventure.change(fire, { mix: '', dish: '', until: 0 });
   },
   joined(adventure, player) {
