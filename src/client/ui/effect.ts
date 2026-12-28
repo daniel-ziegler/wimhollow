@@ -4,12 +4,12 @@
 import { ELEMENTALS } from '../../rules/elementals';
 import type { Element, Kind, Tag } from '../../rules/patchwork';
 import { BORROW } from '../../rules/features/buckle';
-import type { WearSlot } from '../../rules/items';
+import { ITEMS, type ItemId, type WearSlot } from '../../rules/items';
 
 /** What sets an effect off. A number: every so many hits. healed: every so much health that you healed. */
 export type When = keyof typeof WHENS | { readonly nth: number } | { readonly healed: number } | { readonly stacks: number };
 export const WHENS = {
-  hit: 'On Hit', finisher: 'Finisher', trigger: 'On Trigger', dash: 'On Dash', shift: 'On Shift', right: 'Right Click', block: 'On Perfect Block', raise: 'While Blocking', kill: 'On Kill', hurt: 'When Hurt', fight: 'In Combat', right_next: 'Next Right Click', rush: 'On Kill during Rush', surge: 'On Surge', burning_kill: 'On Kill of a Burning enemy', dash_hit: 'Dash through an enemy',
+  hit: 'On Hit', finisher: 'Finisher', trigger: 'On Trigger', dash: 'On Dash', shift: 'On Shift', right: 'Right Click', block: 'On Perfect Block', raise: 'While Blocking', kill: 'On Kill', hurt: 'When Hurt', fight: 'In Combat', right_next: 'Next Right Click', rush: 'On Kill during Rush', surge: 'On Surge', burning_kill: 'On Kill of a Burning enemy', dash_hit: 'Dash through an enemy', dash_end: 'End of the dash', use: 'On Use',
   no_red: 'No gear at red arrow', over: 'Turned over', tap: 'Right Click, tapped', hold: 'Right Click, held',
 } as const;
 /** Which piece a patch does something to. The arrow in front of the line has the same color. */
@@ -48,19 +48,20 @@ export type Does =
   | { readonly k: 'push' | 'pull' } | { readonly k: 'move'; readonly far: number }
   | { readonly k: 'triggers'; readonly at: 'front' | 'each' } | { readonly k: 'uses' } | { readonly k: 'again'; readonly part: number } | { readonly k: 'extra'; readonly many: number; readonly by: number }
   | { readonly k: 'first' } | { readonly k: 'ghost'; readonly part: number } | { readonly k: 'repeat'; readonly part: number }
-  | { readonly k: 'sooner'; readonly ms: number } | { readonly k: 'gain'; readonly much: number }
+  | { readonly k: 'sooner'; readonly ms: number; readonly of?: 'right' | 'dash' } | { readonly k: 'gain'; readonly much: number }
   | { readonly k: 'turns'; readonly into: Element } | { readonly k: 'elements'; readonly many: number } | { readonly k: 'chain'; readonly by: number; readonly every?: number }
   | { readonly k: 'stops' } | { readonly k: 'passes'; readonly many: number } | { readonly k: 'copies' } | { readonly k: 'conducts' } | { readonly k: 'uses_up' } | { readonly k: 'refresh'; readonly state: Element } | { readonly k: 'upto'; readonly state: Element; readonly most: number; readonly ms: number }
   | { readonly k: 'pays'; readonly health: number; readonly least: number } | { readonly k: 'longer'; readonly ms: number; readonly most: number }
   | { readonly k: 'tags' } | { readonly k: 'charge'; readonly ms: number; readonly to: number } | { readonly k: 'ends' } | { readonly k: 'least'; readonly much: number } | { readonly k: 'negates' }
   /** Gust makes the other elements stronger, see MIXES. */ | { readonly k: 'mixes' } | { readonly k: 'ramp'; readonly by: number; readonly most: number } | { readonly k: 'after'; readonly hits: number }
-  | { readonly k: 'joins' } | { readonly k: 'nothing' } | { readonly k: 'sooner_right'; readonly ms: number } | { readonly k: 'cap'; readonly stat: Stat; readonly by: number } | { readonly k: 'replaces'; readonly state: Element }
+  | { readonly k: 'joins' } | { readonly k: 'nothing' } | { readonly k: 'cap'; readonly stat: Stat; readonly by: number } | { readonly k: 'replaces'; readonly state: Element }
   /** What each kind of gear gets, where that isn't the same. */ | { readonly k: 'by'; readonly of: readonly (readonly [WearSlot, Does])[] }
-  /** The gear there sets this patch off. */ | { readonly k: 'sets'; readonly by?: keyof typeof WHENS } | { readonly k: 'swing' };
+  /** The gear there sets this patch off. */ | { readonly k: 'sets'; readonly by?: keyof typeof WHENS } | { readonly k: 'swing' } | { readonly k: 'leap' };
 
 export interface Effect {
   readonly when?: When;
   readonly at?: At; readonly what?: What;
+  /** The very piece, where it is known: its name stands in place of `at`. */ readonly gear?: ItemId;
   /** In place of `at`: patches or gear in its area. */ readonly place?: Place; readonly of?: Kind | 'gear' | 'patch' | 'any';
   readonly does: Does;
   readonly to?: Who; readonly within?: number;
@@ -115,7 +116,7 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'first': return 'the first hit after a dash is a Finisher';
     case 'ghost': return `a ghost repeats each hit for ${pct(does.part)} of its damage`;
     case 'repeat': return `repeats your last hit for ${pct(does.part)} of its damage`;
-    case 'sooner': return `${n(`−${round(does.ms / 1000)} s`)} on the current cooldown`;
+    case 'sooner': return `${n(`−${round(does.ms / 1000)} s`)} ${does.of === 'right' ? 'right click ' : does.of === 'dash' ? 'dash ' : ''}cooldown`;
     case 'gain': return `gives you ${n(round(does.much))} Energy`;
     case 'turns': return `gains ${ELEMENTALS[does.into].name}`;
     case 'elements': return `can have ${n(does.many)} elements`;
@@ -138,12 +139,12 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'after': return `reaches full strength after ${n(does.hits)} hits in a row on the same enemy`;
     case 'joins': return `using one uses the other for free, at most every ${time(BORROW)}`;
     case 'nothing': return 'no effect';
-    case 'sooner_right': return `right click ${n(`−${round(does.ms / 1000)} s`)}`;
     case 'cap': return `${signed(does.by)} ${STATS[does.stat]} at most in total`;
     case 'replaces': return `${ELEMENTALS[does.state].stack} loses its usual effect`;
     case 'by': return does.of.map(([slot, what]) => `${deed(what, who, per)} (${WHATS[slot].toLowerCase()})`).join(', ');
     case 'sets': return `triggers this patch with its ${does.by ? WHENS[does.by] : 'Finisher (main hand), dash (boots) or Shift (pendant)'}`;
     case 'swing': return 'one free attack';
+    case 'leap': return 'leaps at an enemy';
     case 'negates': return `negates the next hit on ${who}`;
   }
 }
@@ -156,16 +157,16 @@ export function labelOf({ when, at, what = 'gear', place, of = 'gear' }: Effect)
 }
 /** What happens, without the label. */
 export function textOf(e: Effect): string {
-  const { when, at, what = 'gear', place, does, to, within, per, where, times, every, lasts, next, if: cond, once, rests, from, over, nth: nths, state } = e;
+  const { when, at, what = 'gear', gear, place, does, to, within, per, where, times, every, lasts, next, if: cond, once, rests, from, over, nth: nths, state } = e;
   const who = to === undefined ? '' : `${typeof to === 'object' ? `${n(to.more)} more enemies` : WHOS[to]}${within === undefined || to === 'you' ? '' : ` within ${n(round(within))} tiles`}`;
   // A piece of the patchwork that something sets off: "gear at yellow arrow: +60% damage and healing".
-  const there = when && at ? `${what === 'gear' ? 'gear' : WHATS[what]} at ${ATS[at]}` : '', piece = next ? `next ${next === 'combo' ? 'Combo (main hand) or use' : next}${there && ` of ${there}`}: ` : there && `${there}: `;
+  const there = gear ? `the ${ITEMS[gear].name}` : when && at ? `${what === 'gear' ? 'gear' : WHATS[what]} at ${ATS[at]}` : '', piece = next ? `next ${next === 'combo' ? gear ? 'Combo' : 'Combo (main hand) or use' : next}${there && ` of ${there}`}: ` : there && `${there}: `;
   const each = `${per ? ` ${perOf(per)}` : ''}${state && per === 'stack' ? ` of ${ELEMENTALS[state].stack}` : ''}${where ? ` ${placeOf(where)}` : ''}`, said = deed(does, who, each, !!place), left = said.includes(each) ? '' : each;
   return [piece, every && `every ${time(every)}, `, said, times && `, ${n(times)} times`, left, lasts && ` for ${time(lasts)}`, over && ` over ${time(over)}`, nths && `, every ${n(nth(nths))} time`,
     cond && ` ${does.k === 'stat' && typeof cond === 'object' && 'below' in cond ? `against enemies ${ifOf(cond)}` : ifOf(cond)}`, once && ', once per swing', rests && `, at most every ${time(rests)}`,
     from && ` <small>(${pct(from.part)} of ${from.of === 'second' ? 'your damage per second' : 'the hit’s damage'})</small>`].filter(Boolean).join('');
 }
-const upper = (text: string) => text.replace(/^(<[^>]*>)?([a-z])/, (_, tag: string | undefined, c: string) => `${tag ?? ''}${c.toUpperCase()}`);
+export const upper = (text: string) => text.replace(/^(<[^>]*>)?([a-z])/, (_, tag: string | undefined, c: string) => `${tag ?? ''}${c.toUpperCase()}`);
 /** Whether it is good, a price, or what sets a patch off. */
 export const toneOf = (e: Effect): 'gains' | 'pays' | 'sets' => (e.at === 'starts' || (e.does.k === 'triggers' && !!e.when) ? 'sets' : e.bad || e.at === 'back' || e.does.k === 'stops' ? 'pays' : 'gains');
 /** Without HTML tags around it: "<b>On Hit:</b> applies 1 Burn". */

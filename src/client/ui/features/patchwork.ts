@@ -2,14 +2,14 @@
 // Drag a piece with the mouse or a finger, or tap it and then a spot. It shows what would change before you let go. bag.ts gives the page its place.
 import type { PatchworkNews } from '../../../rules/features/patchwork';
 import { buildFrom } from '../../../rules/features/build';
-import { MOMENT } from '../../../rules/features/between';
 import { energyIn, ITEMS, listItems, type ItemId } from '../../../rules/items';
 import { cellsOf, coveredBy, drawOf, FIELD, fits, isDry, isPatch, keyOf, mostOf, NEW_BOARD, pack, PATCH, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, squaresOf, unpack, WAYS, within, work, wornIn, wornOn, zoneOf, type Area, type Board, type Cell, type Element as Kind, type Placed, type Shown, type Spot, type Working } from '../../../rules/patchwork';
 import { percent } from '../stats';
 import { attachedOn, chainOn, changes, shinesOn, shoneOn, sumOf, whyNot, numbersTable, type Attached, drawsOn } from '../board-text';
 import { clothUrl, pictureUrl } from '../pictures';
 import { colorOfKind, nameOfKind, whereIn } from '../kind-text';
-import { aside, onTrigger, row, type Tone } from '../rows';
+import { plainOf } from '../effect';
+import { aside, row, type Tone } from '../rows';
 import { gainsOf } from '../gains';
 import { shapedArt } from '../shaped-art';
 import { stripAt } from '../sideways';
@@ -190,10 +190,7 @@ const POINTS = 236;
 
 /** What a patch does where it is: the bonus, and then the penalty. What triggers it is left to its green arrow. */
 const ORDER: readonly Tone[] = ['gains', 'pays'];
-const doesHere = (all: readonly Attached[]) => [...new Set(all.filter(a => a.tone !== 'sets').sort((a, b) => ORDER.indexOf(a.tone) - ORDER.indexOf(b.tone)).map(a => (a.onTrigger ? onTrigger(a.onTrigger) : row(a.tone, ITEMS[a.item].name, a.bare)))), ...(all.some(a => a.onTrigger) ? [LIMIT] : [])];
-/** What a patch is called in the text of the gear that it helps. */
-const nameOn = (a: Attached) => `${ITEMS[a.patch].name}${a.onTrigger ? ', on trigger' : ''}`;
-const LIMIT = aside(`At most once every ${MOMENT.every / 1000} s.`);
+const doesHere = (all: readonly Attached[]) => [...new Set(all.filter(a => a.tone !== 'sets').sort((a, b) => ORDER.indexOf(a.tone) - ORDER.indexOf(b.tone)).map(a => row(a.tone, ITEMS[a.item].name, a.bare)))];
 const CURL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10L9 15M4.5 10H14.5A5 5 0 0 1 14.5 20H10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 /** Takes hold of a whole cloth with all that lies on it: arrows in all four directions on a button at its corner. */
 const handle = (cloth: readonly Cell[], [x, y]: readonly [number, number], i: number) => `<g class="handle" data-handle="${i}"><g class="edge">${halo(cloth).replace('class="halo"', '')}</g><g transform="translate(${x * Q} ${y * Q})"><circle r="26" fill="transparent"/><g class="grip"><circle class="knob" r="16" fill="#ffc93d" stroke="${LINE}" stroke-width="3"/><path d="M0 -9V9M-9 0H9M-3 -6.5L0 -9.5L3 -6.5M-3 6.5L0 9.5L3 6.5M-6.5 -3L-9.5 0L-6.5 3M6.5 -3L9.5 0L6.5 3" fill="none" stroke="#5a3410" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g></g></g>`;
@@ -250,7 +247,7 @@ export const patchwork: StartScreen = app => {
     const placed = board.pieces[id];
     if (placed?.item !== item) return null;
     const all = attachedOn(board), slot = wornIn(item), why = whyNot(board, id), head = `<h2>${ITEMS[item].name}</h2><p class="kind"><span><b>${kindLine(item)}</b></span></p>`;
-    if (slot) return `<div class="tip-text">${head}${numbersTable(sumOf(board).slots.find(s => s.slot === slot)?.facts ?? [])}${all.filter(a => a.to === id && a.tone !== 'sets' && !a.quiet).map(a => row(a.tone, nameOn(a), a.bare)).join('')}${chainsOn(board).filter(c => c.by === slot).map(chainRow).join('')}</div>`;
+    if (slot) return `<div class="tip-text">${head}${numbersTable(sumOf(board).slots.find(s => s.slot === slot)?.facts ?? [])}${all.filter(a => a.to === id && a.tone !== 'sets' && !a.quiet).map(a => row(a.tone, ITEMS[a.patch].name, a.bare)).join('')}${chainsOn(board).filter(c => c.by === slot).map(chainRow).join('')}</div>`;
     // What it does right here. The general text is for patches that do nothing yet, or that have an area.
     const does = work(board), chain = chainOn(board, id, does), starts = pieceOf(item)!.chain?.starts && chainsOn(board, does).find(c => c.from.includes(id)), lines = pieceOf(item)!.chain && !why ? starts ? [chainRow(starts)] : [tipBody(item, false), ...(chain ? [chain] : [])] : doesHere(all.filter(a => a.from === id));
     const area = does.areas.find(a => a.from === id), sewn = pieceOf(item)!.sewn;
@@ -427,7 +424,7 @@ export const patchwork: StartScreen = app => {
   function tellsNow(id: number | null): string {
     if (id === null || !lying.pieces[id]) return '';
     const on = new Map<number, Told[]>(), tell = (to: number, tone: Tone, text: string) => { const told = on.get(to) ?? []; if (!told.some(t => t.text === text)) on.set(to, [...told, { tone, text }]); };
-    for (const a of tones) if (a.from === id || a.to === id) tell(a.from === id ? a.to : a.from, a.tone, a.tone === 'sets' ? a.from === id ? 'triggers it' : 'next' : a.onTrigger ? 'on trigger' : a.bare);
+    for (const a of tones) if (a.from === id || a.to === id) tell(a.from === id ? a.to : a.from, a.tone, a.tone === 'sets' ? a.from === id ? 'triggers it' : 'next' : plainOf(a.bare));
     const does = work(lying);
     // Where a chain goes on.
     if (pieceOf(lying.pieces[id]!.item)!.chain) for (const a of does.arrows) if (a.from === id && !a.back && a.state === 'on' && a.to !== null && !on.has(a.to)) tell(a.to, 'sets', wornIn(lying.pieces[a.to]!.item) ? 'gets used' : 'next');
