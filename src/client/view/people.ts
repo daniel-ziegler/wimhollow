@@ -31,6 +31,8 @@ import { pail } from './planter';
 import { clothes, isReady } from './wear';
 
 const REST = { up: 0, out: 0 };
+/** How far a pose holds up each arm, so that walking doesn't take a punch away. */
+function raisedIn(pose: Pose | null): readonly [number, number] { const { arms = [REST, REST], more } = pose ?? {}; return [clamp(arms[0].up), Math.max(clamp(arms[1].up), more?.free.much ?? 0)]; }
 /** Where an arm that holds something is joined on: a little further forward, so that it can reach across the chest. */
 const SHOULDER = [-6.2, 21, 2] as const;
 export const SIZE = 0.03; // makes the explorer 1.26 tall
@@ -550,7 +552,7 @@ export class PeopleView {
       else for (const mesh of figure.parts.armL.children) (mesh as THREE.Mesh).geometry = swordArm;
       if (figure.held) { figure.held.joint.visible = !person.empty; figure.held.joint.scale.setScalar(1 + (person.giant ?? 0) * (kinOf(figure.held.item) === 'willow_bow' ? GIANT.bow : 1)); }
       this.pose(figure, this.time + person.id * 1.7, person.pose, drawn, Math.cos(go), Math.sin(go), person.shield);
-      gaits.get(person.id)?.put(figure, { seconds, walking: person.walking, stride: figure.stride, ahead: Math.cos(go), side: Math.sin(go), calm: 1 - (person.pose?.more?.free.much ?? 0), still: figure.held?.string.length ? drawn : 0, hop: person.pose?.hop ?? 0, arms: drawn <= 0 && !person.pose?.both && !person.hand && !person.off && !person.shield });
+      gaits.get(person.id)?.put(figure, { seconds, walking: person.walking, stride: figure.stride, ahead: Math.cos(go), side: Math.sin(go), calm: 1 - (person.pose?.more?.free.much ?? 0), still: figure.held?.string.length ? drawn : 0, hop: person.pose?.hop ?? 0, arms: drawn <= 0 && !person.pose?.both && !person.hand && !person.off && !person.shield, raised: raisedIn(person.pose), step: drawn <= 0 ? (person.pose?.stride ?? 0) * 4.5 * (1 - figure.sway) : 0 });
       if (figure.held && drawn > 0 && !person.empty) { const { item, joint, shape } = figure.held; wielded.set(person.id, { item, joint, shape, drawn }); } else wielded.delete(person.id);
       if (figure.held && !person.empty) carriedOn.set(person.id, figure.held); else carriedOn.delete(person.id);
       if (figure.held?.string.length) {

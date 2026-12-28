@@ -33,6 +33,7 @@ const DASH_WAYS = Object.fromEntries(DASH_PARTS.map(part => [part, DASH_KEYS.map
 const LATE: Partial<Record<DashPart, number>> = { arms: 22, head: 14 };
 const OVER = DASH_KEYS.at(-1)!.at + 30;
 
+const NONE = [0, 0] as const;
 export class Gait {
   private readonly lean: Spring = { at: 0, v: 0 };
   private readonly give: Spring = { at: 0, v: 0 };
@@ -47,8 +48,8 @@ export class Gait {
   /** The dash turns into a strike: the body goes on into that, and nobody has to land first. */
   strikes() { if (this.dashing < OVER && this.struck === Infinity) this.struck = 0; }
 
-  /** After the usual pose. ahead and side: the way they go, seen from the way they look. calm: how much of it a fight leaves to walking, from 0 to 1. still: how far the body keeps out of it, as an archer's does while they shoot. hop: how high a jump of their swing has them, which the feet go along with. arms: whether both hands are free. */
-  put({ up, parts }: { up: THREE.Group; parts: Record<Part, THREE.Group> }, { seconds, walking, stride, ahead, side, calm, still = 0, hop = 0, arms }: { seconds: number; walking: boolean; stride: number; ahead: number; side: number; calm: number; still?: number; hop?: number; arms: boolean }) {
+  /** After the usual pose. ahead and side: the way they go, seen from the way they look. calm: how much of it a fight leaves to walking, from 0 to 1. still: how far the body keeps out of it, as an archer's does while they shoot. hop: how high a jump of their swing has them, which the feet go along with. arms: whether both hands are free. raised: how far a punch or anything else holds up the left and the right arm, from 0 to 1, which walking then leaves alone. step: how far a punch sets the left foot ahead and the right one back. */
+  put({ up, parts }: { up: THREE.Group; parts: Record<Part, THREE.Group> }, { seconds, walking, stride, ahead, side, calm, still = 0, hop = 0, arms, raised = NONE, step = 0 }: { seconds: number; walking: boolean; stride: number; ahead: number; side: number; calm: number; still?: number; hop?: number; arms: boolean; raised?: readonly [number, number]; step?: number }) {
     calm *= 1 - still;
     this.dashing += seconds * 1000; this.struck += seconds * 1000;
     const gone = this.struck < 1e6 ? Math.min(1, this.struck / 110) : 0, stays = 1 - gone * gone * (3 - 2 * gone);
@@ -63,7 +64,7 @@ export class Gait {
       const way = i ? -1 : 1, reach = d(i ? 'far' : 'near'), high = Math.max(0, lift * way);
       foot.position.x = (i ? 3.2 : -3.2) + swing * way * side * STEP.side + reach * side;
       foot.position.y = high * STEP.lift + air + hop;
-      foot.position.z = swing * way * ahead * STEP.ahead + reach * ahead;
+      foot.position.z = swing * way * ahead * STEP.ahead + reach * ahead + step * way;
       // The heel comes up behind and the toes come up in front.
       foot.rotation.x = -swing * way * ahead * STEP.toes * (0.4 + high) + air * 0.22 + 0.6 * Math.min(1, hop / 5);
     });
@@ -73,11 +74,11 @@ export class Gait {
     up.rotation.x += over * ahead - 0.07 * much * ahead; up.rotation.z += -over * side - lift * WALK.tip * calm;
     up.rotation.y += -swing * WALK.twist * ahead * calm;
     const wide = 1 / Math.sqrt(1 - give); up.scale.x *= wide; up.scale.y *= 1 - give; up.scale.z *= wide;
-    if (arms) for (const [arm, way] of [[parts.armL, 1], [parts.armR, -1]] as const) {
+    if (arms) for (const [arm, way, held] of [[parts.armL, 1, raised[0]], [parts.armR, -1, raised[1]]] as const) {
       // Against the legs, a little behind them, and out to the sides as they catch themselves.
       const back = d('arms'), late = Math.sin(stride - 0.5) * much;
-      arm.rotation.x = late * way * ahead * WALK.arms + back - press * 0.8;
-      arm.rotation.z = -way * (0.1 * much + Math.max(0, -back) * 0.5 + Math.abs(press) * 1.4);
+      arm.rotation.x += (late * way * ahead * WALK.arms + back - press * 0.8 - arm.rotation.x) * (1 - held);
+      arm.rotation.z += (-way * (0.1 * much + Math.max(0, -back) * 0.5 + Math.abs(press) * 1.4) - arm.rotation.z) * (1 - held);
     }
     parts.head.rotation.x += -over * 0.45 + d('head') - press * 0.7; parts.head.rotation.y += swing * WALK.twist * ahead * calm * 0.8; parts.head.rotation.z += lift * WALK.tip * 0.7 * calm;
   }
