@@ -261,6 +261,26 @@
 .patchwork .ways { animation: patch-shows .14s var(--wait) ease-out both; }
 .patchwork .flies { pointer-events: none; }
 .patchwork path.lands { pointer-events: none; }
+/* On phones nothing pops up beside a finger, so what a patch does stands below the patches. There it can be as long as it needs to, and nothing jumps. All of it scrolls. */
+@media (pointer: coarse) {
+  @container pane (max-aspect-ratio: 6/5) {
+    .pane:not(.windowed) .patchwork { grid-template: repeat(5, max-content) / minmax(0, 1fr); grid-template-areas: "field" "does" "tray" "now" "sum"; gap: .45rem; box-sizing: border-box; height: calc(100% + 12px); margin: -6px; padding: 6px; overflow: hidden auto; scrollbar-width: none; }
+    .pane:not(.windowed) .patchwork .sum { container: none; overflow: visible; }
+    .pane:not(.windowed) .patchwork .told { display: contents; }
+    .pane:not(.windowed) .patchwork .now { grid-area: now; min-height: 2.6em; overflow: visible; padding: 0; text-align: center; }
+    #hud .pane:not(.windowed) .patchwork .now .tip-text { box-sizing: border-box; width: 100%; max-width: none; padding-inline: .75rem; }
+    .pane:not(.windowed) .patchwork .does { grid-area: does; justify-self: center; }
+    .pane:not(.windowed) .patchwork .steps-back { grid-area: does; align-self: center; min-height: 2.75rem; align-items: center; margin: 0; }
+  }
+}
+/* A phone on its side has no room for it below the board: while a patch is picked, what it does stands where the panel is. */
+@media (pointer: coarse) { @container pane (max-height: 500px) and (min-aspect-ratio: 6/5) {
+  .patchwork:has(.now .tip-text) { grid-template-areas: "field tray told" "field back told"; }
+  .patchwork:has(.now .tip-text) .sum { display: none; }
+  .patchwork:has(.now .tip-text) .steps-back { grid-area: back; }
+  .patchwork .now:has(.tip-text) { display: flex; flex: 0 1 auto; box-sizing: border-box; width: 100%; padding: 0; }
+  #hud .patchwork .now .tip-text { box-sizing: border-box; width: 100%; max-width: none; padding-inline: .75rem; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #dcc9a0 transparent; /* A shadow at the bottom while there is more to read. */ background: linear-gradient(var(--paper), var(--paper)) bottom / 100% 1.6rem no-repeat local, linear-gradient(transparent, rgb(122 81 48 / .38)) bottom / 100% 1.1rem no-repeat scroll, var(--paper); }
+} }
 @keyframes patch-lift { from { transform: none; } to { transform: translateY(-8px) scale(var(--lift)); } }
 @keyframes patch-waits { from { opacity: 0; } to { opacity: .45; } }
 @keyframes patch-runs { to { stroke-dashoffset: -16; } }

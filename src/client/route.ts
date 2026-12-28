@@ -9,6 +9,9 @@ interface Step extends Spot { from: Step | null; cost: number; left: number }
 const EACH = 60, MOST = 24_000, GRASS = 1.4, CLOSE = 1.6;
 const BESIDE = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
+const paths = new Map<string, boolean>();
+function isPath(tile: string): boolean { let is = paths.get(tile); if (is === undefined) paths.set(tile, is = /path|bridge/.test(tile)); return is; }
+
 export class Route {
   /** About one step for each tile. Empty until it is found. */
   steps: readonly Spot[] = [];
@@ -34,8 +37,13 @@ export class Route {
       // Where nobody can get there, it ends as near as one can.
       if (!at || this.best.left < CLOSE || ++this.looked > MOST) { this.finish(); return; }
       for (const [dx, dz] of BESIDE) {
-        const x = Math.floor(at.x) + dx + 0.5, z = Math.floor(at.z) + dz + 0.5, key = Math.floor(x) * 4096 + Math.floor(z), cost = at.cost + Math.hypot(dx, dz) * (/path|bridge/.test(tileAt(land.map, Math.floor(x), Math.floor(z)) ?? '') ? 1 : GRASS);
-        if ((seen.get(key) ?? Infinity) <= cost + 1e-6 || !land.isFree(x, z) || !straight(land, at, { x, z })) continue;
+        const x = Math.floor(at.x) + dx + 0.5, z = Math.floor(at.z) + dz + 0.5, key = Math.floor(x) * 4096 + Math.floor(z), known = seen.get(key) ?? Infinity, long = dx && dz ? Math.SQRT2 : 1;
+        // What costs the least comes first: most tiles beside this one were reached before, for less than even a path would take.
+        if (known <= at.cost + long + 1e-6) continue;
+        const cost = at.cost + long * (isPath(tileAt(land.map, Math.floor(x), Math.floor(z)) ?? '') ? 1 : GRASS);
+        if (known <= cost + 1e-6) continue;
+        if (known === Infinity && !land.isFree(x, z)) { seen.set(key, -1); continue; } // nobody stands there, so it is never asked again
+        if (!straight(land, at, { x, z })) continue;
         seen.set(key, cost);
         this.push({ x, z, from: at, cost, left: this.far({ x, z }) });
       }
