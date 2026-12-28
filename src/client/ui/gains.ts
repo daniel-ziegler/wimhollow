@@ -69,7 +69,6 @@ export function gainsOf(board: Board): Gains {
     add('bigger', NAMES.range, core.bigger - 1, signed(core.bigger - 1), slot, of('bigger'));
     add('steals', NAMES.steals, core.steals, `+${percent(core.steals)}`, slot, [...of('steals'), ...bonus('life', 2, signed(BONUS.life.steals * tags.life.much))], false, core.steals - (stepOf(tags.life.count) ? BONUS.life.steals * tags.life.much : 0), n => `+${percent(n)}`);
     add('crits', NAMES.crits, core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
-    add('kinder', NAMES.kinder, core.kinder, signed(core.kinder), slot, of('kinder'));
     add('brims', `${upper(both)} ${PLENTY}`, core.brims, signed(core.brims), slot, of('brims'));
     add('finishes', NAMES.finishes, core.finishes, `+${percent(core.finishes)}`, slot, of('finishes'));
     add('grudge', NAMES.grudge, core.grudge - 1, signed(core.grudge - 1), slot, of('grudge'));

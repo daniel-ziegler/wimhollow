@@ -17,8 +17,8 @@ export const WHENS = {
 export type At = keyof typeof ATS;
 export const ATS = { front: 'yellow arrow', either: 'yellow arrows', back: 'red arrow', starts: 'green arrow' } as const;
 /** What lies there. */
-export type What = 'gear' | 'special' | 'patch' | 'any' | 'helper' | WearSlot | 'yellow_pendant' | 'blue_pendant';
-const WHATS: Record<What, string> = { gear: 'Gear', special: 'Special', patch: 'Patch', any: 'Gear or patch', weapon: 'Main hand', helper: 'Main hand that targets Friends or Both', offhand: 'Off-hand', boots: 'Boots', pendant: 'Pendant', yellow_pendant: 'Yellow Pendant', blue_pendant: 'Blue Pendant' };
+export type What = 'gear' | 'special' | 'patch' | 'any' | WearSlot | 'yellow_pendant' | 'blue_pendant';
+const WHATS: Record<What, string> = { gear: 'Gear', special: 'Special', patch: 'Patch', any: 'Gear or patch', weapon: 'Main hand', offhand: 'Off-hand', boots: 'Boots', pendant: 'Pendant', yellow_pendant: 'Yellow Pendant', blue_pendant: 'Blue Pendant' };
 
 /** Who gets it. */
 export type Who = keyof typeof WHOS | { readonly more: number };
@@ -30,7 +30,7 @@ export const TARGETS: Record<Target, string> = { enemies: 'Enemies', friends: 'F
 /** Numbers that something adds to. */
 export type Stat = keyof typeof STATS;
 export const STATS = {
-  both: 'damage and healing', damage: 'damage', healing: 'healing', help: 'healing and protection for friends', efficacy: 'Efficacy', speed: 'Speed', attack: 'attack speed', range: 'range', grudge: 'Grudge', steal: 'Life Steal', crit: 'Critical Hit chance', health: 'health', armor: 'Armor', taken: 'damage taken', hits: 'damage taken from hits', cooldown: 'cooldown', charge: 'dash charge', cooldowns: 'cooldown for boots, pendant and right click',
+  both: 'damage and healing', damage: 'damage', healing: 'healing', efficacy: 'Efficacy', speed: 'Speed', attack: 'attack speed', range: 'range', grudge: 'Grudge', steal: 'Life Steal', crit: 'Critical Hit chance', health: 'health', armor: 'Armor', taken: 'damage taken', hits: 'damage taken from hits', cooldown: 'cooldown', charge: 'dash charge', cooldowns: 'cooldown for boots, pendant and right click',
   chase: 'chase distance', knocked: 'knockback taken', dazed: 'time stopped by a hit', rest: 'time between attacks', scale: 'size', burst: 'size of its explosion', xp: 'XP',
   blows: 'blows per rock', bite: 'cut per blow', window: 'time for a perfect blow', growth: 'growth speed',
   energy: 'Energy', holds: 'maximum Energy', flow: 'Energy per second', size: 'weapon size', walk: 'movement speed',
@@ -257,7 +257,7 @@ export function priceLine(price: Price): string {
 export const bullet = (html: string) => `<p class="fx"><i class="dot"></i><span>${html}</span></p>`;
 /** What a patch can lack where it lies. */
 const LACKS = {
-  gear: 'gear', patch: 'a patch', any: 'gear or a patch', weapon: 'your main hand', helper: 'your main hand, if that targets Friends or Both', offhand: 'your off-hand', boots: 'your boots', pendant: 'your pendant', pocket: 'an empty pocket', helped: 'gear or a patch that Efficacy helps', helped_patch: 'a patch that Efficacy helps', element: 'your main hand, your boots or a patch that can have an element', worn: 'your main hand, off-hand or boots',
+  gear: 'gear', patch: 'a patch', any: 'gear or a patch', weapon: 'your main hand', offhand: 'your off-hand', boots: 'your boots', pendant: 'your pendant', pocket: 'an empty pocket', helped: 'gear or a patch that Efficacy helps', helped_patch: 'a patch that Efficacy helps', element: 'your main hand, your boots or a patch that can have an element', worn: 'your main hand, off-hand or boots',
   energy: 'a pendant with Energy', connected: `your pendant or a connected ${ITEMS.glass_bead.name}`, draws: 'a patch that uses Energy', trigger: 'gear or a patch that triggers it', triggered: 'a patch that can be triggered', other: `different gear than its ${ATS.starts}`, points: 'a patch that points at it', behind: `a patch behind it that helps what is at its ${ATS.front}`,
 } as const;
 export interface Lack { readonly what: keyof typeof LACKS | { readonly kind: Kind } | { readonly tag: Tag }; readonly at?: At; readonly place?: Place }

@@ -45,7 +45,6 @@ const isUsed = ({ own, any }: Mine, id: StepId) => (own[id] ?? 0) >= STEPPING.fi
 const OPENS: Record<Exclude<StepId, 'first'>, { after: StepId; when?(adventure: Adventure, player: Player, mine: Mine): boolean }> = {
   tricks: { after: 'first' },
   // Beside the others: whoever plays alone misses nothing, and it comes once somebody joins.
-  friends: { after: 'tricks', when: a => [...a.players.values()].filter(p => !isOnOwn(a, p)).length > 1 },
   elements: { after: 'tricks', when: (a, p) => levelOf(a, p) >= LEVEL.elements },
   price: { after: 'elements', when: (a, p) => levelOf(a, p) >= LEVEL.price },
   energy: { after: 'price', when: (_a, _p, mine) => mine.pendants.length > 0 },

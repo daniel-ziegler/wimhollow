@@ -16,7 +16,6 @@ export interface PatchStep {
 export const PATCH_STEPS = [
   { id: 'first', name: 'Your first patch', first: ['ladybird', 'cloth_heart'], others: [] },
   { id: 'tricks', name: 'Each has a trick of its own', first: ['mosquito', 'puffcap'], others: ['lucky_penny', 'dragonfly', 'stag_beetle', 'pocket_watch', 'grasshopper', 'spinning_top', 'hand_mirror', 'quilted_heart', 'gem_heart', 'bluebell'] },
-  { id: 'friends', name: 'Help your friends', first: ['helping_hand'], others: [] },
   { id: 'elements', name: 'Elements', first: ['fire_patch'], others: ['lightning_patch', 'life_patch'] },
   { id: 'price', name: 'Strong, but with a price', first: ['grumpy_stone'], others: ['prize_pumpkin', 'quick_feather', 'bramble_thorn', 'twin_cherry', 'acorn_rattle'] },
   { id: 'energy', name: 'Energy', first: ['full_moon'], others: ['swallow', 'rain_barrel'] },
