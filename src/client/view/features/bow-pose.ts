@@ -12,29 +12,26 @@ const HALF = Math.PI / 2;
 const TURNED = { ready: 0.85, reach: 0.75, full: 1.4, on: 1.18 } as const, FULL_SIDE = 1.35;
 const stands = (twist: number, arched = 0): Stance => [twist, 0, 0.9, 0.9, 0, 0, 0.6, -0.1, arched];
 /** How much higher the arm with the bow points than the arrow, in radians. The hand on the string goes up with it. The Birch Bow is longer, and its lower end would be in the ground. */
-const RAISED = { willow_bow: 0.24, ramhorn_bow: 0.3 } as const;
-/** How much further from the chest the arrow is than the arm alone would have it, or the string would go through the coat. */
-const BESIDE = 5;
+const RAISED = { willow_bow: 0.34, ramhorn_bow: 0.39 } as const;
 /** The arm that holds the bow, on a body that is turned by `twist`: the grip stays on the line past the chest to the target, or it would swing to the side as the body turns. */
 export function holding(weapon: WeaponName, twist: number, elev: number, far: number): Blade {
   const at = (turn: number) => [-6.2 * Math.cos(turn) + 2 * Math.sin(turn), 6.2 * Math.sin(turn) + 2 * Math.cos(turn)] as const, long = 9.1 * far;
-  const [sx, sz] = at(FULL_SIDE), [x, z] = at(twist), dx = sx + Math.sin(0.72) * long + BESIDE - x, dz = sz + Math.cos(0.72) * long - z;
+  const [sx, sz] = at(FULL_SIDE), [x, z] = at(twist), dx = sx + Math.sin(0.72) * long + feelOf(weapon).draw.beside - x, dz = sz + Math.cos(0.72) * long - z;
   const yaw = Math.atan2(dx, dz);
   return { yaw, elev, hands: { yaw, elev: elev + RAISED[weapon === 'ramhorn_bow' ? 'ramhorn_bow' : 'willow_bow'] }, wrist: HALF, roll: -HALF, far: Math.hypot(dx, dz) / 9.1, straight: 1, fingers: 1 };
 }
 /** Between two shots the bow stays pointed at the target, a little lower, and the hand is on the string. When they stop shooting it goes on the back: there is no other way of holding it. */
-export const BOW_READY = stands(TURNED.ready), BOW_READY_BLADE: Blade = { ...holding('willow_bow', TURNED.ready, -0.04, 1.02), elbow: [0, 0.35] };
-/** Ram's bow is longer and held higher, or its lower end would be in the ground. */
-const RAMHORN_READY: Blade = { ...holding('ramhorn_bow', TURNED.ready, 0.18, 1.02), elbow: [0, 0.35] };
-export const bowReady = (weapon: WeaponName) => (weapon === 'ramhorn_bow' ? RAMHORN_READY : BOW_READY_BLADE);
+export const BOW_READY = stands(TURNED.ready);
+/** The Birch Bow is longer and held higher, or its lower end would be in the ground. */
+export const bowReady = (weapon: WeaponName): Blade => ({ ...holding(weapon, TURNED.ready, weapon === 'ramhorn_bow' ? 0.18 : -0.04, 1.02), elbow: [0, 0.35] });
 /** Each move drawn all the way: how high the arm with the bow is, and how far out it pushes. */
 const DRAWN = [[0.03, 1.34], [0, 1.34], [0.05, 1.42], [0.04, 1.42]] as const;
 /** The Birch Bow's right click goes up into the sky. */
-const UP = [0.8, 1.4] as const;
+const UP = [0.71, 1.4] as const;
 export const drawnAt = (weapon: WeaponName, move: number) => (weapon === 'ramhorn_bow' && move === 3 ? UP : DRAWN[move]!);
-/** What a shot feels like. Each bow has numbers of its own, and ?test=feel has a slider for each. */
-const feels = (item: 'willow_bow' | 'ramhorn_bow', { over, ...own }: { pop: number; settle: number; over: number }) => ({
-  draw: tuned(item, 'Drawing', { over, turn: 1, lead: 0.16, high: 1.12, pull: 1, creep: 0.3, tremble: 0.005, stretch: 1, head: 1 }, { over: ['Bow leans over', 0, 1.2], stretch: ['Chest opens', 0, 2], head: ['Head moves along', 0, 2], turn: ['How much the body turns', 0, 1.6], lead: ['Elbow goes ahead of the hand', 0, 0.4], high: ['How high the elbow is', 0, 1.6], pull: ['How far the string goes back', 0.4, 1.5], creep: ['Goes on straining when held', 0, 0.6], tremble: ['Trembles when held', 0, 0.05] }),
+/** What a shot feels like. beside: how much further from the chest the arrow is than the arm alone would have it, or the string would go through the coat. Each bow has numbers of its own, and ?test=feel has a slider for each. */
+const feels = (item: 'willow_bow' | 'ramhorn_bow', { over, beside, ...own }: { pop: number; settle: number; over: number; beside: number }) => ({
+  draw: tuned(item, 'Drawing', { beside, over, turn: 1, lead: 0.16, high: 1.12, pull: 1, creep: 0.3, tremble: 0.005, stretch: 1, head: 1 }, { beside: ['Bow arm (left: closer to the chest)', -2, 10], over: ['Bow turned (left: counterclockwise from the front)', -0.4, 1.2], stretch: ['Chest opens', 0, 2], head: ['Head moves along', 0, 2], turn: ['How much the body turns', 0, 1.6], lead: ['Elbow goes ahead of the hand', 0, 0.4], high: ['How high the elbow is', 0, 1.6], pull: ['How far the string goes back', 0.4, 1.5], creep: ['Goes on straining when held', 0, 0.6], tremble: ['Trembles when held', 0, 0.05] }),
   release: tuned(item, 'Letting go', { ...own, tilt: 0.28, bob: 0.03, hand: 0.2, snap: 0.6, long: 1.4 }, {
     hand: ['Hand shoots back', 0, 0.8], snap: ['String and bow spring through', 0, 1.5], pop: ['Bow kicks forward', 0, 1], tilt: ['Bow tips forward', 0, 1.2], bob: ['Body bobs forward', 0, 0.3], settle: ['How long it settles, ms', 20, 250], long: ['How much stronger the last shot is', 1, 3] }),
 });
@@ -42,7 +39,7 @@ const feels = (item: 'willow_bow' | 'ramhorn_bow', { over, ...own }: { pop: numb
 const slung = (item: 'willow_bow' | 'ramhorn_bow') => tuned(item, 'On the back', { out: 70, stays: 1750, away: 460 }, { out: ['Time to bring it to the front, ms', 30, 90], stays: ['How long it stays ready after a shot, ms', 200, 5000], away: ['Time to put it on the back, ms', 100, 1200] });
 const SLUNG = { willow_bow: slung('willow_bow'), ramhorn_bow: slung('ramhorn_bow') };
 export const slungOf = (weapon: WeaponName) => (weapon === 'ramhorn_bow' ? SLUNG.ramhorn_bow : weapon === 'willow_bow' ? SLUNG.willow_bow : null);
-const FEELS = { willow_bow: feels('willow_bow', { pop: 0.2, settle: 75, over: 0.5 }), ramhorn_bow: feels('ramhorn_bow', { pop: 0.22, settle: 85, over: 0.72 }) };
+const FEELS = { willow_bow: feels('willow_bow', { pop: 0.2, settle: 75, over: 0.2, beside: 3 }), ramhorn_bow: feels('ramhorn_bow', { pop: 0.22, settle: 85, over: 0.5, beside: 3.5 }) };
 const feelOf = (weapon: WeaponName) => FEELS[weapon === 'ramhorn_bow' ? 'ramhorn_bow' : 'willow_bow'];
 /** How far a bow leans over in the hand, in radians, as many archers hold theirs. It is longer than the hand is high, and upright its lower end would be in the ground. It turns around the line of the arrow, so string, hand and arrow stay on their way. */
 export const leansOf = (weapon: WeaponName) => feelOf(weapon).draw.over;
