@@ -5,9 +5,9 @@ import { WALK_SPEED } from '../../config';
 import { addFoe, freeAt, hurtPlayer, isDown, removeFoe, type Foe } from '../combat';
 import { itemInfo } from '../../items';
 import { FROM_MANTIS } from '../../teaches';
-import { hasReached, isIntro } from '../guide-steps';
+import { hasOwnReached, isIntro, isOnOwn, waitsFor } from '../guide-steps';
 import { canSew } from '../patchwork';
-import { Boss, HEAVY, LIGHT, steps } from './boss';
+import { Boss, BOSS, HEAVY, LIGHT, steps } from './boss';
 import { ahead, cross, inLane, isIn, turnTo, wayTo, type Spot } from './marks';
 import { far, round } from '../../numbers';
 
@@ -48,6 +48,8 @@ export const THREAD = { strands: 3, holds: 11, every: 0.25, /** A swing has to g
 export const THROW = { throws: 0.95, still: 0.25, speed: 15, wide: 0.45, long: 10, /** From when it has landed to the next thing she does, in seconds. */ ends: 0.25 };
 /** The first time, on the longer first trail: for one person with their first sword and boots. */
 const GENTLE = { health: 240, hits: 0.55, /** Whoever is beaten and comes back finds her as hurt as she was, but never closer to the end than this. */ keeps: 0.3 } as const;
+/** What someone hears who gets to her before their friends, this close to her, in tiles. */
+const WAITS = { behind: 'Your friends need to get this far too before you can fight her.', apart: 'She only wakes once you are all here together.' } as const, TELLS = 9;
 /** This close to the middle of a path, in tiles. */
 const ON_PATH = 1.8;
 interface Thread { a: Player; b: Player | null; button: Spot | null; until: number; /** What is left of it, and of how many. */ strands: number; of: number; foes: Foe[]; /** When each person's last hit on it counted. */ hits: Map<number, number> }
@@ -55,9 +57,10 @@ interface Shade extends Spot { of: Player; facing: number; health: number; age: 
 
 export class Seamantis extends Boss {
   readonly kind = 'seamantis'; readonly name = 'The Seamantis'; /** Whether this is somebody's first boss. */
-  private readonly gentle = isIntro(this.adventure);
-  protected override readonly keeps = this.gentle ? GENTLE.keeps : null;
-  readonly alone = this.gentle ? GENTLE.health : MANTIS.health; readonly radius = MANTIS.radius; readonly body = MANTIS.body;
+  private gentle = isIntro(this.adventure);
+  protected override get keeps() { return this.gentle ? GENTLE.keeps : null; }
+  get alone() { return this.gentle ? GENTLE.health : MANTIS.health; }
+  readonly radius = MANTIS.radius; readonly body = MANTIS.body;
   protected override readonly pace = MANTIS.pace; protected override readonly bar = MANTIS.stagger;
   /** `jammed`: with thread in her scissors. */
   protected override readonly stuns = new Set(['stunned', 'jammed']);
@@ -73,17 +76,35 @@ export class Seamantis extends Boss {
   private seams: { way: number; from: Spot; at: number; met: Set<number> }[] = [];
 
   protected readonly key = 'golden_thimble';
-  protected get locked() { return this.canWake() ? 'Nothing gets through this silk. A Golden Thimble would wake what’s inside.' : 'She sleeps on. Something sharp would help.'; }
+  protected lockedFor(p: Player) {
+    const waits = waitsFor(this.adventure, p);
+    return waits ? WAITS[waits.why] : this.counts(p) ? 'Nothing gets through this silk. A Golden Thimble would wake what’s inside.' : 'She sleeps on. There is more to learn before you can fight her.';
+  }
   /** Her glade lies beside the stone path. Whoever is on it and hasn't hit her isn't part of the fight. */
-  protected override passes(p: Player) { return !this.hitBy.has(p.id) && (this.adventure.land.map.wild?.path(p.x, p.z) ?? 99) < ON_PATH; }
-  /** On the longer first trail she is the end of it, so she sleeps until somebody has a sword. */
-  protected override canWake() { return !this.gentle || hasReached(this.adventure, 'imps'); }
+  protected override passes(p: Player) { return !this.counts(p) || (!this.hitBy.has(p.id) && (this.adventure.land.map.wild?.path(p.x, p.z) ?? 99) < ON_PATH); }
+  /** On the longer first trail she is the end of it: whoever isn't that far can't fight her. */
+  protected override counts(p: Player) { return !isOnOwn(this.adventure, p) || hasOwnReached(this.adventure, p, 'mantis'); }
+  /** And she sleeps until everyone who still goes along it has come that far, and is with her. Whoever has beaten her before can wake her any time. */
+  protected override canWake(p: Player) { return this.counts(p) && waitsFor(this.adventure, p) === null; }
+  /** She is gentle to whoever meets her for the first time, also when the others have beaten her long ago. */
+  protected override wakes() { this.gentle = isIntro(this.adventure) || [...this.adventure.players.values()].some(p => isOnOwn(this.adventure, p) && this.counts(p) && far(p, this) < BOSS.sees); }
+  /** Who has heard that they have to wait for their friends, and why. */
+  private readonly told = new Map<number, string>();
+  override tick() {
+    super.tick();
+    if (this.act !== 'home' || this.step % steps(0.5)) return;
+    for (const p of this.adventure.players.values()) {
+      const waits = far(p, this) < TELLS && waitsFor(this.adventure, p);
+      if (waits && this.told.get(p.id) !== waits.why) { this.told.set(p.id, waits.why); this.adventure.say(p, WAITS[waits.why]); }
+      else if (far(p, this) > TELLS * 2) this.told.delete(p.id);
+    }
+  }
   protected readonly gift = { item: 'living_thread', makes: 'healing_patch', says: 'Keep her Living Thread. Once you have a pendant, it makes Healing Light, a patch, at a workbench.' } as const;
   protected override readonly farewell = MANTIS.farewell;
   /** Each person's first time brings the Needle that begins their patchwork. */
   protected override gifts(p: Player) { const all = super.gifts(p); if (canSew(this.adventure, p)) return all;
     const items = { ...all.items, needle: 1 };
-    return this.gentle ? { items: { ...items, ...FROM_MANTIS.gives }, says: `Her amber is enough for two new things: ${FROM_MANTIS.recipes.map(r => itemInfo(r).name).join(' and ')}.` } : { ...all, items };
+    return isOnOwn(this.adventure, p) ? { items: { ...items, ...FROM_MANTIS.gives }, says: `Her amber is enough for two new things: ${FROM_MANTIS.recipes.map(r => itemInfo(r).name).join(' and ')}.` } : { ...all, items };
   }
   protected override more() {
     const { thread, shade } = this;
