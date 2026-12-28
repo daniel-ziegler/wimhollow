@@ -1,0 +1,6 @@
+#log-in { position: fixed; z-index: 21; left: 50%; top: calc(max(.6rem, env(safe-area-inset-top)) + 3.6rem); transform: translateX(-50%); width: min(27rem, calc(100vw - 1.2rem)); display: flex; flex-wrap: wrap; gap: .5rem; padding: .8rem .9rem; border-radius: 1rem; background: rgb(24 28 52 / .96); box-shadow: 0 0 0 .2rem #ffdf86, 0 .4rem 1.6rem rgb(0 0 0 / .35); }
+#log-in[hidden] { display: none; }
+#log-in p { flex: 1 1 100%; margin: 0; font-size: .92rem; }
+#log-in input { flex: 1 1 9rem; min-width: 0; font-size: .95rem; }
+#log-in button { min-height: 2.75rem; font-size: .9rem; }
+#log-in button.quiet { background: rgb(255 248 228 / .14); color: inherit; }

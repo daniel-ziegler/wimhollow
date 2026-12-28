@@ -1,7 +1,7 @@
 // The pages for trying things (/?test=…). One bar at the top has the one thing that is being tried, with its answers, or else the next one. At its end are how many are left, which opens the list (to-try.ts), and "Load the latest" as soon as something newer is online that shows here. An answer goes straight on to the next one. Nothing loads by itself, and everything that was set comes back.
 // Everything has a place of its own: the bar at the top, the list where the left side stands otherwise, the sides (sides.ts), and the fight at the bottom. H hides all of it. What is being tried stands first in the list until it is answered, and the rest never changes its order.
 import { TESTS_PATH, type OpenTest } from '../../rules/notes';
-import { fetchPage, reloadBehindPicture } from '../still';
+import { VERSION, fetchPage, reloadBehindPicture } from '../still';
 import { onAnswered, onOpened, openEntry } from './answered';
 import { setupNow } from './setup';
 import { sidesOn } from './sides';
@@ -192,7 +192,7 @@ export class Newer {
   private async ask() {
     if (!setupNow() && sidesOn()) return;
     try {
-      const version = await (await fetch('/version.json', { cache: 'no-store' })).json() as Version;
+      const version = await (await fetch(VERSION, { cache: 'no-store' })).json() as Version;
       if (!(version.made > __MADE__) || version.build === __BUILD__ || version.build === this.version?.build || this.loading) return;
       this.version = version;
       const known = new Set(__MERGED__.map(m => m.n)), merged = (version.merged ?? []).filter(m => !known.has(m.n) && (known.size > 0 || m.at > __MADE__) && (!sidesOn() || showsHere(m)));
@@ -212,7 +212,7 @@ export class Newer {
     // The newest one there is by now, which may be newer than what the line says.
     for (let tries = 0; tries < 5 && !there; tries++) {
       if (tries) await new Promise(done => setTimeout(done, 1500));
-      try { there = await fetchPage((await (await fetch('/version.json', { cache: 'no-store' })).json() as Version).build); } catch { /* tried again */ }
+      try { there = await fetchPage((await (await fetch(VERSION, { cache: 'no-store' })).json() as Version).build); } catch { /* tried again */ }
     }
     if (there) { this.go = true; if (document.hidden) this.leave(() => location.reload()); return; }
     this.loading = false; this.button.textContent = 'Not there yet. Try again';
