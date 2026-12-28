@@ -106,32 +106,30 @@ export const isFood = (item: unknown): item is FoodId => typeof item === 'string
 /** All the health that it gives. */
 export const healsInAll = (id: FoodId): number => { const { heals: h } = FOODS[id]; return h ? h.much * h.times : 0; };
 
-/** Something that somebody ate whose buffs still work. does: those of its buffs that count, because the same one from two foods doesn't add up. until: by the clock of whoever keeps it. */
+/** Something that somebody ate whose buffs still work. does: what is left of its buffs, also those that a stronger one from another food covers for now. until: by the clock of whoever keeps it. */
 export interface Eaten { food: FoodId; until: number; lasts: number; does: Buffs }
-/** How many buffs from food work at once. */
-export const MOST_BUFFS = 3;
+/** How many foods work at once, however many buffs each has. Those that only heal don't count. */
+export const MOST_FOODS = 3;
 const idsIn = (does: Buffs) => Object.keys(does) as BuffId[];
-export const countOf = (eaten: readonly Eaten[]) => eaten.reduce((sum, { does }) => sum + idsIn(does).length, 0);
-const without = (eaten: Eaten, buff: BuffId): Eaten => { const { [buff]: _, ...does } = eaten.does; return { ...eaten, does }; };
 /** A buff can be renewed once less than this part of it is left, so that nobody eats twice by accident. */
 const RENEWS = 0.5;
+/** Whether another food has each of these buffs at least as strong, and until then. */
+const covered = (does: Buffs, until: number, by: readonly Eaten[]) => idsIn(does).every(buff => by.some(e => (e.does[buff] ?? 0) >= does[buff]! && e.until >= until));
 
-/** longer: so many times as long as usual, from a spice. What works after someone eats this too, or null if it would bring them nothing. A weaker buff than the one they have doesn't count. When there are more than MOST_BUFFS, the ones that end the soonest make room. */
+/** longer: so many times as long as usual, from a spice. What works after someone eats this too, or null if it would bring them nothing. The same buff from two foods doesn't add up: the stronger counts, and the weaker takes over when that one ends. When there are more than MOST_FOODS, the one that ends the soonest makes room. */
 export function afterEating(eaten: readonly Eaten[], food: FoodId, now: number, longer = 1): Eaten[] | null {
-  const { does = {} } = FOODS[food], lasts = FOODS[food].lasts * longer;
-  let old = eaten.filter(e => e.until > now), brings: Buffs = {};
-  for (const buff of idsIn(does)) {
-    const has = old.find(e => e.does[buff] !== undefined), power = does[buff]!;
-    if (has && (has.does[buff]! > power || (has.does[buff] === power && has.until - now > lasts * RENEWS))) continue;
-    if (has) old = old.map(e => (e === has ? without(e, buff) : e));
-    brings = { ...brings, [buff]: power };
-  }
-  if (!idsIn(brings).length) return null;
-  old = old.filter(e => idsIn(e.does).length).sort((a, b) => a.until - b.until);
-  while (old.length && countOf(old) + idsIn(brings).length > MOST_BUFFS) { old[0] = without(old[0]!, idsIn(old[0]!.does)[0]!); if (!idsIn(old[0].does).length) old.shift(); }
-  return [...old, { food, until: now + lasts, lasts, does: brings }];
+  const { does = {} } = FOODS[food], lasts = FOODS[food].lasts * longer, old = eaten.filter(e => e.until > now);
+  if (covered(does, now + lasts * RENEWS, old)) return null;
+  const next: Eaten = { food, until: now + lasts, lasts, does };
+  // Whatever would never count again doesn't keep its place.
+  const stay = old.filter(e => e.food !== food && !covered(e.does, e.until, [next])).sort((a, b) => a.until - b.until);
+  return [...stay.slice(Math.max(0, stay.length + 1 - MOST_FOODS)), next];
 }
 /** Whether someone would eat this now. healing: the food whose health is still coming back to them. */
 export const canEat = (eaten: readonly Eaten[], healing: FoodId | null, food: FoodId, now: number) => (FOODS[food].does ? afterEating(eaten, food, now) !== null : healing !== food);
 /** Everything that works for them right now. */
-export const buffsNow = (eaten: readonly Eaten[], now: number): Buffs => Object.assign({}, ...eaten.filter(e => e.until > now).map(e => e.does));
+export const buffsNow = (eaten: readonly Eaten[], now: number): Buffs => {
+  const all: { [B in BuffId]?: number } = {};
+  for (const { does, until } of eaten) if (until > now) for (const buff of idsIn(does)) all[buff] = Math.max(all[buff] ?? 0, does[buff]!);
+  return all;
+};
