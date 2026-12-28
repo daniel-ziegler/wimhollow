@@ -41,6 +41,12 @@ const SIGNS: Record<BuffId | 'heals', string> = {
   stars: shape('M24 4l5.500 13.500L44 18.500 33 28l3.500 14.500L24 34.500 11.500 42.500 15 28 4 18.500l14.500-1Z', '#ffd23f') + line('M17 22l5-7', '#fffbe0', 3.4),
   // A bee.
   bee: shape('M20 19c-8-12-17-8-13 0 2 4 8 5 13 3ZM26 19c8-12 17-8 13 0-2 4-8 5-13 3Z', '#e6f6ff') + shape('M23 17c9 0 14 5 14 12s-5 12-14 12S9 36 9 29s5-12 14-12Z', '#ffc93d') + line('M18 18c-2 7-2 15 0 22M26 18c2 7 2 15 0 22', '#4a2f2a', 4),
+  // A sausage that smells good.
+  lures: line('M17 13c-4-4 3-5 0-10M27 12c-4-4 3-5 0-10', '#ffd9a8', 3.2) + shape('M7 25c-4-6 4-11 9-6 6 6 14 8 21 5 7-2 9 6 3 10-11 7-26 2-33-9Z', '#e2714a') + line('M15 25l4-4M22 30l3-5M30 31l1-5', '#8f2f2c', 3),
+  // An egg in a whirl.
+  whirls: cord('M9 36C-2 20 12 4 27 6c13 2 18 15 12 25-5 8-17 9-21 2', '#fff8e4', 4) + shape('M24 13c5 0 9 6 9 11a9 8 0 0 1-18 0c0-5 4-11 9-11Z', '#ffcf3f') + line('M20 21c1-2 2-3 4-3', '#fffbe0', 3),
+  // A shield of wool.
+  softens: shape('M13 38c-8 0-11-9-5-13-3-7 5-13 11-9 4-8 16-6 17 2 8 0 10 11 3 14 0 6-8 9-12 5-3 4-10 5-14 1Z', '#f3efff') + line('M18 27c1-4 7-4 7 0 0 3-4 3-4 1M29 30c1-3 6-3 6 0', '#b3aadb', 3),
   steady: shape('M3 41 18 11l7 11 5-7 15 26Z', '#9aa6c4') + shape('M18 11l7 11-4 3-4-4-4 3-2-1Z', '#fffdf4'),
 };
 export const buffSign = (id: BuffId | 'heals') => `<svg viewBox="0 0 48 48" aria-hidden="true">${SIGNS[id]}</svg>`;
@@ -48,5 +54,5 @@ export const buffSign = (id: BuffId | 'heals') => `<svg viewBox="0 0 48 48" aria
 /** What a buff is called, in two words at most. */
 export const BUFF_NAMES: Record<BuffId | 'heals', string> = {
   heals: 'Healing', mends: 'Better healing', shows: 'Finder’s eye', armor: 'Tough skin', crits: 'Lucky strikes', hearts: 'More hearts', leads: 'Guiding light', glows: 'Glow', luck: 'Luck',
-  flow: 'Quick spirit', hides: 'Stealth', saves: 'Second chance', rages: 'Rage', quick: 'Quick hands', dash: 'Quick feet', steady: 'Sure footing', stars: 'Little stars', bee: 'Busy bee',
+  flow: 'Quick spirit', hides: 'Stealth', saves: 'Second chance', rages: 'Rage', quick: 'Quick hands', dash: 'Quick feet', steady: 'Sure footing', stars: 'Little stars', bee: 'Busy bee', lures: 'Tasty smell', whirls: 'Whirly hits', softens: 'Soft wool',
 };
