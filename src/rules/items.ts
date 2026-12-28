@@ -143,7 +143,7 @@ export function roomFor(bag: Items, item: ItemId, bar: InBar): number {
   return (has ? stacksOf(item, has) * stackOf(item) - has : 0) + Math.max(!has && freeSlot(bag, bar) >= 0 ? 1 : 0, spacesIn(bag) + slots - stacks) * stackOf(item);
 }
 
-export interface Recipe { makes: ItemId; needs: Items }
+export interface Recipe { makes: ItemId; needs: Items; /** How many it makes, if that isn't one. */ gives?: number }
 /** The whole group learns recipes together. Never rename an id, because saves hold it. */
 export const RECIPES = {
   builders_wand: { makes: 'builders_wand', needs: { glow_gem: 3, thistle_tuft: 1, branch: 4, stone: 2 } },
@@ -155,6 +155,8 @@ export const RECIPES = {
 
 export type RecipeId = keyof typeof RECIPES;
 export const RECIPE_IDS = Object.keys(RECIPES) as RecipeId[];
+/** How many of its item one craft of a recipe makes. */
+export const givesFor = (id: RecipeId): number => (RECIPES[id] as Recipe).gives ?? 1;
 export const isRecipeId = (value: unknown): value is RecipeId => typeof value === 'string' && Object.hasOwn(RECIPES, value);
 /** The recipes that a world can teach. */
 export const recipesOf = (gear: boolean) => RECIPE_IDS.filter(id => (gear ? !isPast(id) : !Object.hasOwn(GEAR_RECIPES, id)));

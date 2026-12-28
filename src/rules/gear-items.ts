@@ -230,6 +230,8 @@ export type GearItemId = keyof typeof GEAR_ITEMS;
  * Never rename an id, because saves hold it. The Forked Twig, Acorn Rattle and Bluebell have no recipe: people win those.
  */
 export const GEAR_RECIPES = {
+  // For whoever has cut trees and is short of branches: in the playtest somebody had logs and couldn't make their first sword.
+  branch: { makes: 'branch', needs: { birch_wood: 1 }, gives: 3 },
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
