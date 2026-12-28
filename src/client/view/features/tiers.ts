@@ -18,6 +18,7 @@ import { LOOK, type Element as Any } from '../../pack/look';
 import { DAWN, DAWNLIGHT, GLINTS, LIFE } from '../gear/dawnsilver';
 import { tintOf, wind, type Tint } from '../wind/looks';
 import { lance, type LanceOf } from '../wind/lance';
+import { thrust } from '../wind/thrust';
 import { airOf } from '../wind/wind';
 import { windingUp } from '../moves/storm-dance';
 import { onBlade, tipOf } from '../people';
@@ -48,7 +49,9 @@ const jumpy = (element: Any | null) => mixOf('storm_staff', element, null).item.
 /** What its glints shine in. */
 const glintIn = (element: Any | null) => (element ? LOOK[element].bright : DAWN.edge);
 const rayOf = (element: Any) => ({ ...BOLT, colors: [LOOK[element].deep, LOOK[element].bright, LOOK[element].core] as const });
-const streakOf = (item: 'moonsliver' | 'edelweiss_spear') => tuned(item, 'Streak of a stab', { wide: 1, shoots: 0.22, lasts: 150, strong: 0.9 }, { wide: ['Width', 0, 4], shoots: ['Shoots on past the tip', 0, 1.5], lasts: ['How long you see it, ms', 50, 700], strong: ['Strength', 0, 1] });
+const streakOf = (item: 'moonsliver' | 'edelweiss_spear') => tuned(item, 'Streak of a stab', { wide: 1, shoots: 0.8, lasts: 190, strong: 0.95 }, { wide: ['Width', 0, 4], shoots: ['Shoots on past the tip at most, tiles', 0, 1.5], lasts: ['How long you see it, ms', 50, 700], strong: ['Strength', 0, 1] });
+/** How long before it lands a stab's line shoots out, in milliseconds. */
+const SHOOTS = 45;
 const STREAKS = { moonsliver: streakOf('moonsliver'), edelweiss_spear: streakOf('edelweiss_spear') };
 const GLINT = tuned('edelweiss_spear', 'Light on the tip, charging', { size: 1, spin: 1 }, { size: ['Size', 0, 4], spin: ['Spin', 0, 5] });
 
@@ -89,12 +92,6 @@ function haloShape() {
   for (let i = 0; i < parts; i++) { const j = (i + 1) % parts; index.push(0, 1 + i, 1 + j); for (let k = 0; k < rings.length - 1; k++) { const p = 1 + k * parts, q = p + parts; index.push(p + i, q + i, q + j, p + i, q + j, p + j); } }
   const shape = new THREE.BufferGeometry(); shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4)); shape.setIndex(index);
   return shape;
-}
-/** A stab leaves a thin streak, one tile long here. */
-function streakShape() {
-  const s = new THREE.Shape();
-  s.moveTo(0, 0.5); s.lineTo(0.5, 0.12); s.lineTo(0.18, -0.5); s.lineTo(-0.18, -0.5); s.lineTo(-0.5, 0.12);
-  return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2).scale(1, 1, -1);
 }
 /** The light on the point of the Silver Spear while it is charged: a star with four thin rays. */
 function glintShape() {
@@ -146,7 +143,6 @@ function live(game: Game): Scene {
     const { x, y, z } = onBlade(shown, pose!, end * (end > 0 ? 0.62 : 0.95), spot), a = Math.random() * 6.28, up = (Math.random() - 0.35) * wide;
     storm.spark(() => ({ x, y, z }), () => ({ x: x + Math.sin(a) * wide, y: Math.max(0.05, y + up), z: z + Math.cos(a) * wide }), size, 110, 0.3);
   };
-  const streaks = new Map<number, { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial; /** The stab it belongs to, how far its point got, and where the point and the hand were then, from the feet. */ of: object | null; /** The stab whose wind was sent off. */ blown?: object; far: number; tip: THREE.Vector3; end: THREE.Vector3 }>(), streak = streakShape(), low = new THREE.Vector3();
   const glint = glintShape(), glints = new Map<number, { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial }>();
   const glintOf = (who: number) => {
     let own = glints.get(who);
@@ -171,11 +167,10 @@ function live(game: Game): Scene {
   const magicOf = (who: number) => { const [, middle, bright, core] = mixOf('cloud_staff', elementIn(who), null).item.colors; return [bright, core, elementIn(who) ? middle : 0xffffff, 0xffffff] as const; };
   const bolts = new MagicBolts(game, group, halo, twinkle, () => calm.matches);
   const lit = () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-  const stabbing = () => new THREE.MeshBasicMaterial({ color: DAWN.edge, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const end = (w: Wave) => drop(w.group, w.paints);
   return {
-    group, first: () => [bolts.sample(), new THREE.Mesh(round, glowing()), new THREE.Mesh(streak, stabbing()), new THREE.Mesh(lightShape('silver'), lit())],
-    welcome() { storm.clear(); bolts.clear(); for (const f of flashes) drop(f.mesh, [f.paint]); flashes = []; for (const g of glints.values()) drop(g.mesh, [g.paint]); glints.clear(); waves.forEach(end); waves = []; feathers = []; lightsOut.forEach(l => group.remove(l.mesh)); lightsOut = []; sparkles.fill(null); for (const s of streaks.values()) { group.remove(s.mesh); s.paint.dispose(); } streaks.clear(); },
+    group, first: () => [bolts.sample(), new THREE.Mesh(round, glowing()), new THREE.Mesh(lightShape('silver'), lit())],
+    welcome() { storm.clear(); bolts.clear(); for (const f of flashes) drop(f.mesh, [f.paint]); flashes = []; for (const g of glints.values()) drop(g.mesh, [g.paint]); glints.clear(); waves.forEach(end); waves = []; feathers = []; lightsOut.forEach(l => group.remove(l.mesh)); lightsOut = []; sparkles.fill(null); },
     news(data) {
       const news = data as unknown as TierNews, now = performance.now(), { by, x, z } = news;
       switch (news.t) {
@@ -337,42 +332,19 @@ function live(game: Game): Scene {
         puppet.updateMatrix(); stars.setMatrixAt(i, puppet.matrix);
       }
       stars.instanceMatrix.needsUpdate = true;
+      // The white line of a stab lies along the weapon as it is drawn right now, and its front stays as far out as the stab reaches while the weapon goes back.
       for (const [who, s] of fight.swings) {
-        const stabs = s.weapon === 'edelweiss_spear' || s.weapon === 'moonsliver';
-        if (!stabs && !streaks.has(who)) continue;
-        const own: Weapon = WEAPONS[s.weapon], look = STREAKS[s.weapon === 'moonsliver' ? 'moonsliver' : 'edelweiss_spear'], move = moveIn(s.weapon, s.move), at = who === game.you ? game.position : game.people.get(who)?.shown;
+        if (s.weapon !== 'edelweiss_spear' && s.weapon !== 'moonsliver') continue;
+        const own: Weapon = WEAPONS[s.weapon], look = STREAKS[s.weapon], move = moveIn(s.weapon, s.move), person = game.people.get(who);
         // Cuts have a trail of their own instead.
-        const age = stabs && move && (move.line ?? own.line) ? now - whenOf(s, move.contact) + 45 : -1, q = age / look.lasts, seen = stabs && at !== undefined && q > 0 && q < 1;
-        let line = streaks.get(who);
-        if (!line) {
-          if (!seen) continue;
-          const paint = stabbing(); line = { paint, mesh: new THREE.Mesh(streak, paint), of: null, far: 0, tip: new THREE.Vector3(), end: new THREE.Vector3() }; line.mesh.renderOrder = 4; group.add(line.mesh); streaks.set(who, line);
-        }
-        line.mesh.visible = seen;
-        if (!seen || !move) continue;
-        // It lies on the shaft where that is drawn, and stays where the point got furthest while the spear goes back.
-        const person = game.people.get(who);
-        if (line.of !== s) { line.of = s; line.far = 0; }
-        if (person?.pose) {
-          const tip = onBlade(person.shown, person.pose, tipOf(s.weapon) + 0.12, spot).sub(low.set(person.shown.x, 0, person.shown.z)), far = tip.x * Math.sin(s.dir) + tip.z * Math.cos(s.dir);
-          if (far > line.far) { line.far = far; line.tip.copy(tip); onBlade(person.shown, person.pose, 0, line.end).sub(low); }
-        }
-        if (!line.far) { line.mesh.visible = false; continue; }
-        // As wind, it is left in the air once, when the point is about as far out as it gets. What an element does to a stab stays as it is.
-        if (wind.trail !== 'today' && !elementsOf(game).edges.get(who)) {
-          line.mesh.visible = false;
-          if (q < 0.3 || line.blown === s) continue;
-          line.blown = s; const { x: ox, z: oz } = person?.shown ?? at, hand = line.end.clone(), point = line.tip.clone().addScaledVector(line.tip.clone().sub(line.end), 0.25); hand.x += ox; hand.z += oz; point.x += ox; point.z += oz;
-          airOf(game).stab(hand, point, 0.13 * look.wide, tintOf(s.weapon, null), now); continue;
-        }
-        // Its back end follows the point, and the point shoots on a little in the same direction, so that it is long at first and then runs out at the front.
-        const back = clamp((q - 0.15) / 0.85) * 0.8, wide = (s.move === own.moves.length - 1 || s.move === own.moves.length + (own.then?.length ?? 0) ? 0.95 : s.weapon === 'moonsliver' ? 0.6 : move.steps ? 0.7 : 0.55) * (1 - q * 0.65) * look.wide;
-        const { x: atX, z: atZ } = person?.shown ?? at, front = spot.copy(line.tip).sub(line.end).multiplyScalar(0.06 + look.shoots * q).add(line.tip), tail = low.lerpVectors(line.end, front, back), long = Math.max(0.05, tail.distanceTo(front));
-        line.mesh.position.set(atX + (tail.x + front.x) / 2, (tail.y + front.y) / 2 + 0.07, atZ + (tail.z + front.z) / 2); line.mesh.scale.set(wide, 1, long);
-        line.mesh.lookAt(atX + front.x, front.y + 0.07, atZ + front.z);
-        line.paint.opacity = look.strong * (1 - q) ** 0.7;
+        if (!person?.pose || !move || !(move.line ?? own.line)) continue;
+        const q = (now - whenOf(s, move.contact) + SHOOTS) / look.lasts;
+        if (q <= 0 || q >= 1) continue;
+        const { shown, pose } = person, end = tipOf(s.weapon), far = Math.hypot(onBlade(shown, pose, end, spot).x - shown.x, spot.z - shown.z), out = 1 - (1 - clamp(q * look.lasts / SHOOTS)) ** 2, leaves = clamp((q - 0.4) / 0.6);
+        const to = end + Math.min(look.shoots, Math.max(0.12, (move.reach ?? own.reach) - far)) * out, back = 0.35 + (to - 0.35) * 0.75 * leaves ** 1.5;
+        const big = s.move === own.moves.length - 1 || s.move === own.moves.length + (own.then?.length ?? 0) ? 1.5 : s.move === own.moves.length - 2 ? 1.2 : 1;
+        thrust(airOf(game), { at: shown, pose, from: back, to, wide: 0.17 * look.wide * big, strong: look.strong, over: leaves, seed: s.move * 0.37 + 0.2, tint: tintOf(s.weapon, null) });
       }
-      for (const [who, s] of streaks) if (!fight.swings.has(who)) { group.remove(s.mesh); s.paint.dispose(); streaks.delete(who); }
     },
   };
 }

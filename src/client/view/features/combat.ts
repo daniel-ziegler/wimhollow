@@ -520,9 +520,9 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { thrust: true, body: [[-0.95, 0.1, 2.3, 1, 0, 0, 0, 0], [-0.4, 0.18, 2.6, 1.2, 0, 0, 0, 0], [-0.65, 0.15, 2.4, 1.1, 0, 0, 0, 0]], blade: [pointed(0.06, 0.12, [-1.9, -0.95], 1), pointed(0, 0.06, [0.34, -0.3], 1.45), pointed(0.04, 0.06, [-0.3, -0.8], 1.1)], from: 74, for: 58, rest: 300, holds: 110, oomph: 1.2 },
     { thrust: true, body: [[-1.1, 0.07, 2.6, 0.7, 0, 0, 0, 0], [-0.35, 0.22, 2.9, 1.4, 0, 0, 0, 0], [-0.55, 0.18, 2.7, 1.3, 0, 0, 0, 0]], blade: [pointed(0.06, 0.06, [-2.2, -0.85], 1), pointed(0, 0, [0.34, -0.36], 1.6), pointed(0.03, 0.02, [-0.2, -0.75], 1.15)], from: 160, for: 66, stays: 40, rest: 430, holds: 110, oomph: 1.4 },
     { thrust: true, glows: true, body: [[-1.25, 0.03, 3.1, 0.4, 0, 0, 0, 0], [-0.25, 0.32, 3.8, 1.7, 0, 0, 0, 0], [-0.35, 0.28, 3.6, 1.6, 0, 0, 0, 0]], blade: [pointed(0.06, 0.08, [-2.4, -0.8], 1.05), pointed(0, -0.02, [0.34, -0.34], 1.8), pointed(0, 0, [0.28, -0.45], 1.45)], from: 274, for: 72, stays: 110, rest: 740, holds: 150, oomph: 1.9 },
-    { thrust: true, body: [[-1.1, 0.26, 4, 1, 0, 0, 0, 0], [-0.3, 0.42, 3.8, 1.6, 0, 0, 0, 0], [-0.6, 0.38, 3.8, 1.3, 0, 0, 0, 0]], blade: [pointed(0.04, 0.04, [-1.8, -0.9], 1), pointed(0, 0, [0.34, -0.36], 1.4), pointed(0.03, 0.02, [-0.6, -0.8], 1.05)], from: 45, for: 46, rest: 140, holds: 20, oomph: 1.35, glows: true },
-    { thrust: true, body: [[-1.5, -0.1, 4.6, -1.2, 0, 0, 0, 0], [0.1, 0.6, 5, 2.4, 0, 0, 0, 0], [-0.3, 0.46, 4.6, 1.6, 0, 0, 0, 0]], blade: [pointed(0.05, 0.1, [-2.3, -0.8], 1.05), pointed(0, 0, [0.34, -0.32], 1.85), pointed(0.03, 0.02, [-0.4, -0.7], 1.3)], from: 58, for: 42, rest: 160, holds: 20, oomph: 2.1, glows: true },
-    { thrust: true, body: [[-1.75, -0.18, 5, -1.4, 0, 0, 0, 0], [0.25, 0.72, 6, 3.2, 0, 0, 0, 0], [0.1, 0.6, 5.6, 2.8, 0, 0, 0, 0]], blade: [pointed(0.05, 0.1, [-2.5, -0.75], 1.05), pointed(0, -0.02, [0.34, -0.3], 2.15), pointed(0, 0, [0.3, -0.42], 1.8)], from: 64, for: 46, stays: 130, rest: 640, holds: 170, oomph: 3, glows: true },
+    { thrust: true, body: [[-1.1, 0.26, 4, 1, 0, 0, 0, 0], [-0.3, 0.33, 3.4, 1.7, 0, 0, 0, 0], [-0.6, 0.3, 3.4, 1.4, 0, 0, 0, 0]], blade: [pointed(0.04, 0.04, [-1.8, -0.9], 1), pointed(0, 0, [0.34, -0.36], 1.4), pointed(0.03, 0.02, [-0.6, -0.8], 1.05)], from: 45, for: 46, rest: 140, holds: 20, oomph: 1.35, glows: true },
+    { thrust: true, body: [[-1.5, -0.1, 4.6, -1.2, 0, 0, 0, 0], [0.1, 0.42, 4.2, 2.5, 0, 0, 0, 0], [-0.3, 0.36, 4, 1.8, 0, 0, 0, 0]], blade: [pointed(0.05, 0.1, [-2.3, -0.8], 1.05), pointed(0, 0, [0.34, -0.32], 1.85), pointed(0.03, 0.02, [-0.4, -0.7], 1.3)], from: 58, for: 42, rest: 160, holds: 20, oomph: 2.1, glows: true },
+    { thrust: true, body: [[-1.75, -0.18, 5, -1.4, 0, 0, 0, 0], [0.25, 0.48, 5, 3.3, 0, 0, 0, 0], [0.1, 0.42, 4.8, 2.9, 0, 0, 0, 0]], blade: [pointed(0.05, 0.1, [-2.5, -0.75], 1.05), pointed(0, -0.02, [0.34, -0.3], 2.15), pointed(0, 0, [0.3, -0.42], 1.8)], from: 64, for: 46, stays: 130, rest: 640, holds: 170, oomph: 3, glows: true },
   ],
 };
 /** On test links, the combos with everything that their sliders moved. */
@@ -638,7 +638,7 @@ interface Moved { stance: Stance; blade: Blade; spin?: number; hop: number; more
 function springing(weapon: WeaponName, move: number, from: Stance, fromBlade: Blade, more: More | null, sped: Body | null): (ms: number) => Moved {
   const began = bodyOf({ stance: from, blade: fromBlade, more }), target = (ms: number) => bodyOf({ ...swung(weapon, move, ms, from, fromBlade, STILL), more: null });
   // Between two quick stabs the body hardly moves: the arm does the stabbing. The lunges of the right click throw all of it.
-  return ms => heldOf(springAt(ms, began, target, sped, move < WEAPONS[weapon].moves.length));
+  return ms => heldOf(springAt(ms, began, target, sped, move < WEAPONS[weapon].moves.length ? 'quick' : 'lunge'));
 }
 const whips = (weapon: WeaponName, move: number) => WHIP.on && WHIPPED.has(weapon) && !!waysOf(weapon)?.[move];
 /** How far around a moment a swing is evened out, in milliseconds. The longest blades show the most of a corner. */
