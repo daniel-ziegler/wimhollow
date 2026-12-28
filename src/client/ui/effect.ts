@@ -2,7 +2,7 @@
 // always with the same words in the same order. Nobody writes a sentence for an item: effects.ts derives the data from the rules, and tests/effects.test.ts fails if a text gets in.
 // docs/guide/texts.md says how to add something. Every word that a tooltip can use is in one of the lists here.
 import { ELEMENTALS } from '../../rules/elementals';
-import type { Element, Kind, Tag } from '../../rules/patchwork';
+import { takesOf, type Element, type Kind, type Tag } from '../../rules/patchwork';
 import { BORROW } from '../../rules/features/buckle';
 import { TRINKETS } from '../../rules/planters';
 import { ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
@@ -21,14 +21,14 @@ const WHATS: Record<What, string> = { gear: 'Gear', special: 'Special', patch: '
 
 /** Who gets it. */
 export type Who = keyof typeof WHOS | { readonly more: number };
-const WHOS = { enemy: 'the enemy', hit: 'every enemy hit', all: 'all enemies', others: 'all other enemies', missed: 'all enemies the hit missed', line: 'all enemies in a line', way: 'all enemies in its way', first: 'the first enemy in its way', random: '1 random enemy', nearest: 'the nearest enemy', you: 'you', friend: 'the friend you aim at', friends: 'friends', same: 'the same person', group: 'you and friends', weakest: 'the friend with the least health', both: 'you and the friend with the least health', needy: 'whoever has the least health, you or a friend,', tied: 'all other enemies with Shadow, split between them,' } as const;
+const WHOS = { enemy: 'the enemy', hit: 'every enemy hit', all: 'all enemies', others: 'all other enemies', missed: 'all enemies the hit missed', line: 'all enemies in a line', way: 'all enemies in its way', cone: 'all enemies in a cone ahead', first: 'the first enemy in its way', random: '1 random enemy', nearest: 'the nearest enemy', you: 'you', friend: 'the friend you aim at', friends: 'friends', same: 'the same person', group: 'you and friends', weakest: 'the friend with the least health', both: 'you and the friend with the least health', needy: 'whoever has the least health, you or a friend,', tied: 'all other enemies with Shadow, split between them,' } as const;
 
 /** Numbers that something adds to. */
 export type Stat = keyof typeof STATS;
 export const STATS = {
   both: 'damage and healing', damage: 'damage', healing: 'healing', mended: 'healing you get', efficacy: 'Efficacy', speed: 'Speed', attack: 'attack speed', range: 'range', grudge: 'Grudge', steal: 'Life Steal', crit: 'Critical Hit chance', health: 'health', armor: 'Armor', taken: 'damage taken', cooldown: 'cooldown', charge: 'dash charge', dash: 'dash cooldown', cooldowns: 'cooldown for boots, pendant and right click',
-  chase: 'chase distance', knocked: 'knockback taken', dazed: 'time stopped by a hit', rest: 'time between attacks', scale: 'size', xp: 'XP',
-  blows: 'blows per rock', bite: 'cut per blow', window: 'time for a perfect blow', growth: 'growth speed', starlit: 'chance of a Starlit Fruit', giant: `chance that a harvest counts ×${TRINKETS.giant_melon.more}`, stays: 'chance that the plant stays', seed: 'chance of an extra seed', crops: 'yield per plant',
+  chase: 'chase distance', knocked: 'knockback taken', dazed: 'time stopped by a hit', rest: 'time between attacks', scale: 'size', burst: 'size of its explosion', xp: 'XP',
+  blows: 'blows per rock', bite: 'cut per blow', window: 'time for a perfect blow', growth: 'growth speed', starlit: 'chance of a Starlit Fruit', giant: `chance that a harvest counts ×${TRINKETS.giant_melon.more}`, stays: 'chance that the plant stays', seed: 'chance of an extra seed', crops: 'yield per plant', imbued: 'strength of its elements',
   energy: 'Energy', holds: 'maximum Energy', flow: 'Energy per second', size: 'weapon size', walk: 'movement speed',
   burn: 'Burn damage', shadow: 'Shadow damage', glow: 'Glow damage', shines: 'Glow range', gust: 'Gust bonus to other elements', rare: 'chance of rare finds',
 } as const;
@@ -45,7 +45,7 @@ export const SHAPES = { front: 'all enemies in front of you', around: 'all enemi
 /** What something is for that isn't about fighting. n: `many`, and item or names: what it is about. */
 const USES = {
   crafts: () => 'place it, then craft your recipes there', stores: () => 'place it, then store any number of items', shared: () => 'shared by all players', builds: (_: string, what: string) => `builds ${what}`, opens: (_: string, what: string) => `opens ${what}`, wakes: (_: string, what: string) => `starts the fight against ${what}`, kept: () => 'not used up',
-  sews: () => 'sews patches onto your patchwork (key P)', sewable: () => 'needs a Needle to sew it on', bolt: () => 'its element changes the bolt', marks: () => 'your map shows the place once you have found it', hint: () => 'a crow trades a hint for it', ring: () => 'let go when the ring reaches the gold', light: () => 'press when the light is on the gold',
+  sews: () => 'sews patches onto your patchwork (key P)', sewable: () => 'needs a Needle to sew it on', bolt: () => 'its first element changes the bolt', marks: () => 'your map shows the place once you have found it', hint: () => 'a crow trades a hint for it', ring: () => 'let go when the ring reaches the gold', light: () => 'press when the light is on the gold',
   bench: () => 'crafted at a workbench', both: () => 'needs both hands', empty: () => 'nothing in this slot', pendant: () => 'needs a pendant', levels: () => 'level up at a shrine when the ring is full', pocket: (n: string) => `+${n} pocket per level`, shrines: () => 'every shrine is used', quiver: () => 'your bow needs a quiver in this slot', home: () => 'teleports you to the waterfall', spaces: (n: string) => `+${n} bag slots`, fits: () => 'fits into something bigger', river: () => 'place it on the river, then ride it to the sea', holds: (n: string) => `place it, then grow ${n} ${n.includes('>1<') ? 'plant' : 'plants'} in it`, safe: () => 'enemies ignore it', shades: () => 'place it over a planter, then mushrooms and truffles grow there day and night', framed: () => 'put it on a planter, or two of them on a garden plot', loves: (n: string, what: string) => `${what} grow ${n} faster in it`, corners: (n: string) => `holds ${n} ${n.includes('>1<') ? 'trinket' : 'trinkets'}`, atop: (_: string, what: string) => `goes on top of a ${what}, and a garden plot takes two`,
   woven: () => 'trinkets hang from it', hangs: () => 'hang it on a planter or garden plot with a frame', butterfly: () => 'each harvest also brings fruit from another kind of plant beside it', scares: () => 'raiders leave the plants there alone', golden: () => 'plant it beside a growing plant, which then stays forever', only: (_: string, what: string) => `grows only in a planter with a ${what}`, sunless: () => 'nothing else grows under it', dark: (_: string, what: string) => `grows only at night without a ${what}`, waters: (n: string) => `waters ${n} times per fill`, fills: () => 'fills at any water', shines: () => 'place it for light at night', sharpens: (_: string, what: string) => `sharpens ${what}`,
   cooks: (n: string) => `place it, then cook ${n} crops into a dish`, breaks: (_: string, what: string) => `breaks ${what}`, cuts: (_: string, what: string) => `cuts ${what}`, grows: (_: string, what: string) => `grows into ${what} in a planter or garden plot`, nothing: () => 'no effect', arrows: () => 'needed to shoot a bow', all_tags: () => 'counts as every Tag',
@@ -76,7 +76,7 @@ export type Does =
   /** Whom a hit reaches, see SHAPES. */ | { readonly k: 'area'; readonly shape: Shape; readonly far?: number }
   /** Several blows, one after another. */ | { readonly k: 'blows'; readonly each: readonly number[]; readonly heals?: true }
   | { readonly k: 'arrows'; readonly many: number } | { readonly k: 'fewer'; readonly part: number } | { readonly k: 'back'; readonly part: number } | { readonly k: 'away' } | { readonly k: 'restarts' } | { readonly k: 'notices'; readonly far: number } | { readonly k: 'slips' } | { readonly k: 'strikes'; readonly sooner: number } | { readonly k: 'tip'; readonly from: number; readonly by: number } | { readonly k: 'answers' }
-  | { readonly k: 'knife'; readonly much: number } | { readonly k: 'sticks'; readonly by: number } | { readonly k: 'returns'; readonly ms: number } | { readonly k: 'spins' } | { readonly k: 'jumps'; readonly many: number } | { readonly k: 'splits'; readonly many: number; readonly part: number } | { readonly k: 'seeks' }
+  | { readonly k: 'knife'; readonly much: number } | { readonly k: 'sticks'; readonly by: number } | { readonly k: 'returns'; readonly ms: number } | { readonly k: 'spins' } | { readonly k: 'jumps'; readonly many: number } | { readonly k: 'rays'; readonly many: number; readonly part: number } | { readonly k: 'seeks' | 'draws' | 'carries' }
   /** What an item is for, see USES. */ | { readonly k: 'use'; readonly use: keyof typeof USES; readonly many?: number; /** In place of many: a part. */ readonly percent?: number; readonly item?: ItemId; readonly names?: readonly string[] }
   /** Where to get it. */ | { readonly k: 'source'; readonly from: keyof typeof SOURCES | { readonly name: string }; readonly rarity?: keyof typeof RARITIES; readonly needs?: ItemId } | { readonly k: 'leap' }
   /** What only food does. */ | { readonly k: 'shows'; readonly far: number; readonly rare: boolean } | { readonly k: 'leads'; readonly many: number } | { readonly k: 'lights'; readonly far: number } | { readonly k: 'hides'; readonly longer: boolean } | { readonly k: 'saves'; readonly part: number } | { readonly k: 'stars'; readonly many: number; readonly damage: number; readonly back: number } | { readonly k: 'firm' } | { readonly k: 'sure' }
@@ -190,7 +190,9 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'returns': return `each knife returns after ${time(does.ms)}, or when the enemy dies`;
     case 'spins': return 'spins while you can walk';
     case 'jumps': return `jumps to up to ${n(does.many)} more enemies`;
-    case 'splits': return `splits into up to ${n(does.many)} bolts that deal ${pct(does.part)} of its damage`;
+    case 'rays': return `shoots up to ${n(does.many)} rays at ${who}, together ${pct(does.part)} of the hit’s damage`;
+    case 'draws': return `pulls ${who} into its middle`;
+    case 'carries': return `takes ${who} along`;
     case 'seeks': return 'follows the nearest enemy ahead';
     case 'use': return USES[does.use](does.percent !== undefined ? pct(does.percent) : does.many === undefined ? '' : n(does.many), does.names?.join(', ') ?? (does.item ? ITEMS[does.item].name : ''));
     case 'source': return `${typeof does.from === 'string' ? SOURCES[does.from] : does.from.name}${does.rarity ? ` (${RARITIES[does.rarity]})` : ''}${does.needs ? `, needs ${ITEMS[does.needs].name}` : ''}`;
@@ -283,7 +285,7 @@ function reason(why: Why): string {
   switch (why.k) {
     case 'full': return `no room for more patches on the ${name}`;
     case 'penalty': return `already a penalty on the ${name}`;
-    case 'elements': return `needs 2 different elements on the ${name}`;
+    case 'elements': return `needs ${takesOf(why.item) + 1} different elements on the ${name}`;
     case 'useless': return `nothing to improve on the ${name}`;
     case 'touches': return `touches a ${name}`;
     case 'another': return `touches another ${name}`;

@@ -30,7 +30,7 @@ export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on &
 /** A part of a tooltip with a heading of its own, such as the right click. */
 const part = (name: string, effects: readonly Effect[], price: Price) => (effects.length ? `<h3 class="part">${name}</h3>${effectLines(effects)}${priceLine(price)}` : '');
 /** The right click of a main hand. elements: what each element would do to it too. */
-export const rightPart = (item: ItemId, elements: 'all' | 'own' = 'own'): string => part('Right Click', rightEffects(item, pieceNow(item) ?? undefined, elements), rightPriceOf(item));
+export const rightPart = (item: ItemId, elements: 'all' | 'own' = 'own'): string => part('Right Click', rightEffects(item, pieceNow(item) ?? undefined, elements), rightPriceOf(item, elements === 'own' ? pieceNow(item)?.element : null));
 /** What Shift does with a pendant. */
 export function shiftPart(item: ItemId): string { const shift = SPIRIT.on ? shiftOf(item) : null; return shift ? part(`Shift: ${shift.name}`, shift.effects, shift.price) : ''; }
 /** The parts below the main one: the right click and Shift. */
