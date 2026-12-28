@@ -1,6 +1,7 @@
 // Storage chests: what goes in, what comes out, and nothing gets made or lost.
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
+import { slotsOf } from '../src/rules/features/bag';
 import { contents, stored } from '../src/rules/features/storage';
 import { DEFENDED, RAID_AT, RAIDS } from '../src/rules/features/waves';
 import type { WorldMap } from '../src/rules/map';
@@ -45,6 +46,9 @@ describe('storage chests', () => {
     adventure.give(ada, { chest_key: 1 }); adventure.change(chest, { chest_key: 1 });
     ask({ chest: chest.id, put: 'chest_key', count: 1 }); ask({ chest: chest.id, match: true });
     expect(contents(chest)).toEqual({ chest_key: 1 }); expect(adventure.bag(ada)).toEqual({ chest_key: 1 });
+    // It takes no slot of the bar, not even in a bar saved when it did.
+    adventure.remember(`bag:${adventure.key(ada)}`, { bar: ['chest_key', 'branch'], part: [] });
+    expect(slotsOf(adventure, ada).bar.slice(0, 2)).toEqual([null, 'branch']);
   });
   it('is put down from the bag, and packed up only while it is empty', () => {
     const { adventure, ada } = room(), chests = () => adventure.thingsOf('storage_chest');
