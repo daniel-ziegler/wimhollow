@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { DASH, STEP_MS } from '../../../rules/config';
 import type { Game } from '../../game';
 import { fightOf } from '../../fight';
-import { gaits } from '../moves/gait';
+import { gaits, walkAll } from '../moves/gait';
 import { COLORS } from '../palette';
 import { tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
@@ -42,6 +42,7 @@ class DashScene implements Scene {
 
   frame(now: number) {
     const { you, people } = this.game;
+    walkAll(people);
     for (const h of fightOf(this.game).happened) if (h.t === 'dash') this.begin(h.who, h.who === you ? now : now + LATER);
     for (const [id, run] of this.runs) {
       const person = people.get(id), ms = now - run.at, over = Math.max(0, ms - LASTS) / LOOKS.fade;

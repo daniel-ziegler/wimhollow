@@ -436,8 +436,8 @@ const WAYS: { readonly [W in Kin]?: readonly Cut[] } = { thorn_sword: CUTS, grea
 const flat = (yaw: number, elev: number, far: number, roll = 0): Blade => ({ yaw, elev, wrist: 0, roll, far });
 /** Where the blow of the Silver Hammer from above begins, in radians as in SMASH: on the ground behind them. */
 const FLIP = 3.4;
-/** While the Silver Hammer waits for its jump, they are in their knees already with the hammer far behind them, and sink a little deeper. The jump begins right there (its first pose in OWN). */
-const CROUCHED: readonly [Stance, Stance] = [[-0.7, -0.3, 4.2, -1, 0, 0, 1, 0.4, -0.4], [-0.85, -0.42, 6, -1.3, 0, 0, 1, 0.5, -0.5]];
+/** While the Silver Hammer waits for its jump, they stand upright with one foot a little behind, and only the back arches as the hammer hangs far behind them. `lean` tips the whole body with its legs, so it stays near 0 here. The jump begins right there (its first pose in OWN), with a short dip into the knees. */
+const CROUCHED: readonly [Stance, Stance] = [[-0.6, -0.02, 0.8, -0.6, 0, 0, 1, 0.45, -0.22], [-0.8, -0.05, 1.4, -0.85, 0, 0, 1, 0.55, -0.42]];
 /** While the Silver Staff is charged, its crystal is behind them and gathers lightning, and its back end points where the bolt will go. It trembles more and more. */
 const CHARGE: Stance = [-0.7, 0.1, 3, 0.9, 0, 0, 0, 0], CHARGE_BLADE = two(-Math.PI, 0.16, [-1.15, -0.5], 1.05);
 /** While the Silver Spear is charged, they crouch behind it with the point ahead, and lean further and further back. */
@@ -474,7 +474,7 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   // Two slashes with the rim. Then the shield turns upright far behind the shoulder, the whole body goes after it, and all of its face lands at once.
   acorn_shield: [
     ...RIMS,
-    { thrust: true, body: [[-1.45, -0.26, 3.6, -1.3, 0, 0, 1, 0.35], [0.95, 0.5, 4.4, 1.9, 0, 0, 0.1, -1.1], [-0.4, 0.02, 2.8, 0.3, 0, 0, 0.6, -0.1]], blade: [facing(-0.75, [-2, -0.35], 1.05, -0.1), facing(0, [0.05, -0.1], 1.62, 0.12), facing(-0.3, [-0.95, -0.4], 0.95, 0.05)], from: 262, for: 82, rest: 520, holds: 60, oomph: 1.6 },
+    { thrust: true, body: [[-1.45, -0.26, 3.6, -1.3, 0, 0, 1, 0.35], [0.95, 0.5, 4.4, 1.9, 0, 0, 0.1, -1.1], [-0.4, 0.02, 2.8, 0.3, 0, 0, 0.6, -0.1]], blade: [facing(-0.75, [-2, -0.35], 1.05, -0.1), facing(0, [0.05, -0.1], 1.62, 0.12), facing(-0.3, [-0.95, -0.4], 0.95, 0.05)], from: 282, for: 60, stays: 70, rest: 610, holds: 60, oomph: 1.6 },
   ],
   // The same two, and then it is drawn as far back as it goes and let go straight ahead, as a disc is thrown. The empty arm swings on.
   silver_shield: [
@@ -507,9 +507,9 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
       [230, [-0.95, 0.3, 6.4, -1.2, 0, 0, 0.9, 0.3, 0.5]], [520, [-0.7, -0.2, 2.2, -1.2, 0, 0, 1, 0.45, -0.35]], [700, [-0.6, -0.26, 4.4, -1, 0, 0, 1, 0.5, -0.55]], [790, [-0.2, -0.05, 0.6, -0.4, 0, 0, 1, 0.2, -0.5]],
       [890, [0.35, 0.42, 6, 1.6, 0, 0, 0.2, -1.1, 0.95]], [980, [0.4, 0.46, 7, 1.7, 0, 0, 0.2, -1.1, 1.05]], [1200, [0.38, 0.42, 6.4, 1.7, 0, 0, 0.2, -1, 0.95]], [1590, [-0.4, 0.3, 5, 1.2, 0, 0, 0.4, -0.6, 0.45]],
     ], strains: [420, 720], leaps: { high: 7.5, from: 700, to: 885 }, blade: [{ ...smashing(0, FLIP), far: 1.45 }, { ...smashing(1), far: 1.6 }, flat(-1.1, -0.5, 1.5)], arc: t => ({ ...smashing(t, FLIP), far: 1.45 + 0.15 * t + 0.35 * Math.sin(Math.PI * t) }), gathers: 2.1, lifts: 430, from: 730, for: 160, stays: 300, rest: 1590, holds: 200, oomph: 2.9 },
-    // The right click. They sink deep into their knees while the hammer goes far back, spring off, hang in the air with an arched back, and fold together over it as both come down.
+    // The right click. They dip into their knees while the hammer goes far back, spring off, hang in the air with an arched back, and fold together over it as both come down.
     { drags: true, body: ACTED, acts: [
-      [110, [-0.8, -0.38, 5.4, -1.2, 0, 0, 1, 0.45, -0.45]], [190, [-0.55, -0.1, 0.4, -0.9, 0, 0, 1, 0.5, -0.55]], [345, [-0.75, -0.34, 0.6, -1.2, 0, 0, 1, 0.55, -0.65]], [410, [-0.25, -0.05, 0.6, -0.4, 0, 0, 1, 0.2, -0.5]],
+      [110, [-0.8, -0.08, 3.4, -0.9, 0, 0, 1, 0.5, -0.45]], [190, [-0.55, -0.1, 0.4, -0.9, 0, 0, 1, 0.5, -0.55]], [345, [-0.75, -0.34, 0.6, -1.2, 0, 0, 1, 0.55, -0.65]], [410, [-0.25, -0.05, 0.6, -0.4, 0, 0, 1, 0.2, -0.5]],
       [490, [0.35, 0.42, 6, 1.6, 0, 0, 0.2, -1.1, 0.95]], [575, [0.4, 0.46, 7, 1.7, 0, 0, 0.2, -1.1, 1.05]], [760, [0.38, 0.42, 6.4, 1.7, 0, 0, 0.2, -1, 0.95]], [1000, [-0.4, 0.3, 5, 1.2, 0, 0, 0.4, -0.6, 0.45]],
     ], leaps: { high: 36, from: 130, to: 478 }, blade: [{ ...smashing(0, FLIP), far: 1.45 }, { ...smashing(1), far: 1.6 }, flat(-1.1, -0.5, 1.5)], arc: t => ({ ...smashing(t, FLIP), far: 1.45 + 0.15 * t + 0.35 * Math.sin(Math.PI * t) }), gathers: 2.1, lifts: 110, from: 335, for: 145, stays: 220, rest: 1000, holds: 200, oomph: 2.9 },
   ],
@@ -526,12 +526,17 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
 };
 /** On test links, the combos with everything that their sliders moved. */
 const MOVED = new Map<WeaponName, readonly Cut[]>();
-/** Which of the two smashes the Wooden Sword has where the new moves are on: the first one, or that with a longer way back and the flow of the newer swings. */
-export const SMASHES = { best: true };
-/** How far back it goes, and how far it leans over to the side, as in SMASH. */
-const FURTHER = 3.06, TILTS = 0.3;
-/** The first smash with what the newer swings have: the second slash carries the blade on, up and over the shoulder, further back than before, the hips and the chest go ahead of it, and they land with all their weight. It lands at the same moment. */
-const BEST: readonly Cut[] = [CUTS[0]!, CUTS[1]!, { ...CUTS[2]!, hangs: true, lofts: true, body: [[-0.7, -0.46, -1.6, -1.1, 0, 0, 1, 0.35, -0.2], [0.35, 0.5, 4.6, 1.3, 0, 0, 0.3, -0.9, 0.3], CUTS[2]!.body[2]], arc: t => smashing(t, FURTHER, TILTS), blade: [smashing(0, FURTHER, TILTS), smashing(1, FURTHER, TILTS), CUTS[2]!.blade[2]], leaps: { high: 1.8, from: 235, to: 398 }, oomph: 1.3 }, ...CUTS.slice(3)];
+/** Which of the two smashes the Wooden Sword has: the first one, which the game has, or on ?test=feel that with a longer way back and the flow of the newer swings. */
+export const SMASHES = { best: false };
+/** How far back the blade goes and how far the arm does, and how far both lean over to the side, as in SMASH. The arm is ahead of the blade until they land. */
+const FURTHER = { blade: 3.85, arm: 2.45, tip: 0.3 };
+const reaching = (t: number): Blade => {
+  const blade = smashing(t, FURTHER.blade, FURTHER.tip), arm = smashing(1 - (1 - t) ** 1.5, FURTHER.arm, FURTHER.tip);
+  // Behind them it passes the place where left turns into right, and it has to come from the right.
+  return { ...blade, yaw: blade.yaw > 2 ? blade.yaw - Math.PI * 2 : blade.yaw, hands: { yaw: arm.yaw, elev: arm.elev } };
+};
+/** The first smash with what the newer swings have: the second slash carries the blade on, up and over the shoulder. The legs stay under them, only the chest arches back a little, and the sword goes far behind the back. The hips and the chest go ahead of it, and it lands at the same moment. */
+const BEST: readonly Cut[] = [CUTS[0]!, CUTS[1]!, { ...CUTS[2]!, hangs: true, lofts: true, body: [[-0.6, -0.06, 0.5, -0.7, 0, 0, 1, 0.35, -0.22], [0.35, 0.36, 3.8, 1.2, 0, 0, 0.3, -0.9, 0.35], CUTS[2]!.body[2]], arc: reaching, blade: [reaching(0), reaching(1), CUTS[2]!.blade[2]], leaps: { high: 1.2, from: 250, to: 398 }, oomph: 1.3 }, ...CUTS.slice(3)];
 const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => MOVED.get(weapon) ?? (weapon === 'thorn_sword' && WHIP.on && SMASHES.best ? BEST : undefined) ?? OWN[weapon] ?? WAYS[kinOf(weapon)];
 /** The same blade, with as few whole turns as it can have on its way to another. The Silver Staff goes around and around. */
 const unwound = (blade: Blade, to: Blade, onward = false): Blade => {
