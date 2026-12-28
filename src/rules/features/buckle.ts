@@ -45,8 +45,8 @@ export const LENT = {
   leap: 2, sees: 5, room: 0.7,
 } as const;
 
-/** What the browser hears, to draw it: a sweep of this shape around a spot. arc: to each side of dir. */
-export interface BuckleNews { by: number; x: number; z: number; dir: number; reach: number; arc: number; element: Element | null; heals: boolean }
+/** What the browser hears, to draw it: a burst of this shape around a spot. arc: to each side of dir. pops: it goes off as many small bangs, like a firecracker. */
+export interface BuckleNews { by: number; x: number; z: number; dir: number; reach: number; arc: number; element: Element | null; heals: boolean; pops?: true }
 export const showSweep = (adventure: Adventure, news: BuckleNews) => adventure.news('buckle', { ...news, x: tidy(news.x), z: tidy(news.z), dir: tidy(news.dir), reach: tidy(news.reach), arc: tidy(news.arc) } satisfies BuckleNews as unknown as Note);
 /** The same with everything that something is made of, one over the other. */
 export const showSweeps = (adventure: Adventure, news: Omit<BuckleNews, 'element'>, elements: readonly Element[]) => { for (const element of elements.length ? elements : [null]) showSweep(adventure, { ...news, element }); };
