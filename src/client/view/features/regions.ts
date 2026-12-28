@@ -7,6 +7,9 @@ import { Batch } from '../ink';
 import { COLORS, INK } from '../palette';
 import { bare, block, boulder, fine, join, leaf, part, put } from '../shapes';
 import { chestShape } from './chest';
+import { fightOf } from '../../fight';
+import { guardsIt } from '../../../rules/features/regions';
+import { clamp } from '../../../rules/numbers';
 import type { FeatureView, Scene } from './scene';
 
 const { woods, stones, corals, golds, plums, violets, pinks, leaves, teals, iron } = COLORS;
@@ -118,13 +121,40 @@ const DRAWN: { readonly [L in LandmarkLook]: () => { solid: Shape[]; glow?: Shap
 /** One flame of the campfire, which the picture below stretches and sways. */
 const flame = (r: number, tall: number, color: number) => part(new THREE.LatheGeometry([[0, 0], [r * 0.7, tall * 0.08], [r, tall * 0.28], [r * 0.7, tall * 0.55], [r * 0.25, tall * 0.85], [0, tall]].map(([x, y]) => new THREE.Vector2(x, y)), 12), color);
 const TONGUES = [[0, 0, 1], [-0.17, 0.08, 0.72], [0.16, 0.05, 0.64], [0.02, -0.16, 0.8]] as const;
+/** The padlock on a guarded chest: its body and the bow that goes into it. */
+const padlock = () => join([part(block(0.3, 0.24, 0.1), golds[1]), part(new THREE.TorusGeometry(0.095, 0.032, 8, 18, Math.PI), stones[3], 0, 0.12)]);
+const keyhole = () => join([bare(part(new THREE.CircleGeometry(0.036, 14), INK, 0, 0.02, 0.058)), bare(part(new THREE.PlaneGeometry(0.03, 0.08), INK, 0, -0.03, 0.058))]);
+/** It hangs on the front, toward the camera, because the button (E) shows above the chest. `near`: from this close people see it, because from there they know of every imp around it. `shake` and `opens` are how long it rattles when someone tries the chest and takes to spring off, in milliseconds. */
+const LOCK = { high: 0.44, out: 0.58, size: 1.5, near: 16, shake: 600, opens: 700, facing: 0.733 } as const;
 function live(game: Game): Scene {
   const group = new THREE.Group(), burns = [new Batch(join([bare(flame(0.2, 0.85, corals[2]))]), true), new Batch(join([bare(flame(0.13, 0.56, golds[1]))]), true), new Batch(join([bare(flame(0.07, 0.32, golds[3]))]), true)];
   group.add(...burns.map(b => b.group));
   let drawn = false;
+  const lock = [new Batch(padlock()), new Batch(keyhole(), true)], /** By chest: whether it was guarded, and when it last changed or was tried. */ kept = new Map<number, { guarded: boolean; freed: number; tried: number }>();
+  group.add(...lock.map(b => b.group));
+  /** A lock hangs on every camp's chest while an imp guards it, and springs off with the last one. */
+  function locks(now: number) {
+    const places: THREE.Matrix4[] = [], you = game.position;
+    for (const { id, kind, x, z, state } of game.land.things.values()) {
+      if (kind !== 'camp_chest' || state.open || Math.hypot(x - you.x, z - you.z) > LOCK.near) { if (kind === 'camp_chest') kept.delete(id); continue; }
+      let one = kept.get(id);
+      if (!one) kept.set(id, one = { guarded: false, freed: -1e9, tried: -1e9 });
+      const guarded = [...fightOf(game).imps.values()].some(imp => imp.hp > 0 && guardsIt(imp, { x, z }));
+      if (one.guarded && !guarded) one.freed = now;
+      one.guarded = guarded;
+      const off = guarded ? 0 : clamp((now - one.freed) / LOCK.opens), t = now - one.tried, shake = t < LOCK.shake ? Math.sin(t / 22) * (1 - t / LOCK.shake) : 0;
+      if (off >= 1) continue;
+      places.push(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, LOCK.facing + off * 5, shake * 0.35 + off * 0.8, 'YXZ')).scale(V(1, 1, 1).multiplyScalar(LOCK.size * (1 + Math.abs(shake) * 0.25) * (1 - off ** 3)))
+        .setPosition(x + Math.sin(LOCK.facing) * LOCK.out + Math.cos(LOCK.facing) * shake * 0.08, heightAt(x, z) + LOCK.high + off * 0.9, z + Math.cos(LOCK.facing) * LOCK.out - Math.sin(LOCK.facing) * shake * 0.08));
+    }
+    for (const b of lock) b.place(places);
+  }
   return {
     group, grounded: true,
+    welcome() { kept.clear(); },
+    news(news) { const one = kept.get(Number((news as { shut?: number }).shut)); if (one) one.tried = performance.now(); },
     frame(now, _elapsed, near) {
+      locks(now);
       const fires = [...game.land.things.values()].filter(t => t.kind === 'landmark' && t.state.look === 'fire' && (!near || near(t.x, t.z, 2)));
       if (!fires.length && !drawn) return;
       drawn = fires.length > 0;

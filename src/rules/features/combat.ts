@@ -785,6 +785,11 @@ export const densOf = (adventure: Adventure): Dens => fightIn(adventure).dens.fi
 export const areDensPlanned = (adventure: Adventure) => fightIn(adventure).dens.planned;
 /** Every enemy that is an imp or like one, by its number. */
 export const impsIn = (adventure: Adventure): ReadonlyMap<number, Imp> => fightIn(adventure).imps.all;
+/** Someone did what these don't like, such as touching what they guard: all that may go for them do, and are startled first. */
+export function rouse(adventure: Adventure, who: Iterable<Imp>, player: Player) {
+  const startled = [...who].filter(imp => fightIn(adventure).imps.rouse(imp, player)).map(imp => imp.id);
+  if (startled.length) adventure.news('combat', { startled });
+}
 /** Everything else that can be hit. */
 export const foesIn = (adventure: Adventure): ReadonlySet<Foe> => fightIn(adventure).foes;
 /** Every boss that holds grudges and fights now, and where it is. */
