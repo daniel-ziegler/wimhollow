@@ -275,7 +275,7 @@ export function scorch(adventure: Adventure, player: Player, at: { x: number; z:
   for (const who of others) strike(adventure, player, who, THROW.near * much, dir);
   const all = first ? [first, ...others] : others;
   if (all.length) tell(adventure, { t: 'burn', by: player.id, who: all.map(markOf), big: false });
-  addAll(adventure, player, own.filter(e => e !== 'fire'), all, THROW.near * much);
+  addAll(adventure, player, SPIRIT.on ? [...new Set<Element>([...own, 'fire'])] : own.filter(e => e !== 'fire'), all, THROW.near * much);
 }
 /** The second time of a piece that does everything twice. */
 const again = (adventure: Adventure, player: Player, run: () => void) => { worldOf(adventure).later.push({ at: adventure.now + TWICE.after, run: () => { if (adventure.players.has(player.id) && !isDown(adventure, player)) run(); } }); };
