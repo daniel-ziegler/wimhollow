@@ -1,6 +1,8 @@
 # Notes from inside the game
 
-On the prototype and on test copies, **N** (or the small button at the bottom left) opens a small box. People write or dictate what is wrong, press Enter and play on. The live game's address never shows it, and its server refuses notes (`takesNotes` in `rules/notes.ts`).
+On the prototype and on test copies, **N** (or the small button at the bottom left) opens a small box. People say or type what is wrong, press Enter and play on. The live game's address never shows it, and its server refuses notes (`takesNotes` in `rules/notes.ts`).
+
+**N listens at once** on the pages for trying things. Elsewhere it does so only if the browser already allows the microphone, so that no player is asked by surprise. The first Enter stops listening, the next one sends, and Escape drops the note. Typing ends the dictation and keeps the words. The browser does the listening (`client/ui/note-dictation.ts`): Chrome and Edge send the sound to their makers for it, and Firefox can't.
 
 ## What comes with a note
 

@@ -9,7 +9,7 @@
 | `client/ui/effects.ts` | What states, patches, chains, Shift and Tags do, read from the rules |
 | `client/ui/item-effects.ts` | The same for weapons, right clicks, boots, food, tools, where materials come from, and traits of enemies |
 | `client/ui/item-class.ts` | The line below the name: "Bug · 1 pocket" |
-| `client/ui/words.ts` | The defined words. Every tooltip underlines them, and pointing at one explains it |
+| `client/ui/words.ts` | The defined words. Every tooltip underlines them, and pointing at one explains it. Holding C explains those that say what this item does, and no others |
 | `client/ui/stats.ts`, `numbers.ts` | The table of numbers and the strip with the hits of a combo, with everything attached |
 
 ## How a line is built
