@@ -19,7 +19,7 @@ import { FIRST_HEALTH, nextHealth } from './health';
 import { IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
 import { blowOf, IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import { powerOf } from './kinds/ranks';
-import { dropShield, GUARD, isAway, isRaised, stops } from './shield';
+import { dropShield, givenBy, GUARD, isAway, isRaised, lessBy, stops } from './shield';
 import { round } from '../numbers';
 
 /** Whether blows with it neither push nor stop anyone. client/elements.ts says the same. */
@@ -159,7 +159,7 @@ export const WEAPONS = {
     { time: 300, contact: 225, damage: 11, stagger: 9, push: 1.2, pull: 0.18, arc: Math.PI, charges: true },
     { time: 250, contact: 150, damage: 12, stagger: 10, push: 1.4, pull: 0.18, arc: Math.PI, charges: true },
     { time: 210, contact: 120, damage: 10, stagger: 9, push: 1.6, pull: 0.35, reach: 2.5, arc: Math.PI, charges: true },
-    { time: 740, contact: 270, damage: 18, stagger: 22, push: 6, pull: 0.5, reach: 2.8, arc: Math.PI, charges: true },
+    { time: 640, contact: 270, damage: 18, stagger: 22, push: 6, pull: 0.5, reach: 2.8, arc: Math.PI, charges: true },
   ], special: { time: 520, contact: 95, damage: 30, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
 /** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */
@@ -315,7 +315,7 @@ class Fight {
   private own(player: Player): number { return Number(this.adventure.recall(`combat:health:${this.adventure.key(player)}`) ?? HERO.health); }
   /** With what their weapon and their outfit add. */
   private most(player: Player): number {
-    const { adventure } = this, worn = wornBy(adventure, player), gear = adventure.gear ? buildOf(adventure, player).health + (shieldSlot(worn) ? GUARD.health : 0) : 0;
+    const { adventure } = this, worn = wornBy(adventure, player), gear = adventure.gear ? buildOf(adventure, player).health + givenBy(worn).health : 0;
     return nextHealth(this.own(player), WEAPONS[weaponOf(worn)].hearts + outfitHearts(adventure, player)) + gear;
   }
   /** Sees whether their greatest health has changed. A new heart is full, and one that goes takes only what no longer fits. */
@@ -418,6 +418,8 @@ class Fight {
     }
     if (foe !== undefined && adventure.gear && WARDS.some(ward => ward(adventure, player))) { hero.safeUntil = now + HERO.safe; return false; }
     damage = this.sheltered(player, damage);
+    // Armor is only for hits. What drains health, such as poison, goes past it.
+    if (adventure.gear) damage = round(damage * (1 - lessBy(givenBy(wornBy(adventure, player)).armor)));
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
     if (!hero.health) hero.downUntil = now + HERO.down;
     else {
