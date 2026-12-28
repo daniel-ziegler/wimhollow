@@ -78,7 +78,7 @@ function ahead(F: Hunt, imp: Imp, who: Player, wait: number) {
   for (let i = 0; i < 2; i++) { const s = wait / 1000 + Math.hypot(x - imp.x, z - imp.z) / F.leap.speed; x = who.x + vx * s; z = who.z + vz * s; }
   return { x, z };
 }
-function watch(imp: Imp, who: Player) {
+export function watch(imp: Imp, who: Player) {
   const { memory } = imp;
   if (memory.of === who.id) {
     // Steps are 50 ms apart. More than a dash can do is somebody who was moved.

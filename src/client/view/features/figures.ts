@@ -17,6 +17,8 @@ import { FleecerFigure, leapStrip } from './fleecer-figure';
 import { HogFigure } from './hogs';
 import { HiveFigure } from './hive-figure';
 import { ImpFigure } from './imp';
+import { chargeStrip, GrumpeakFigure } from './grumpeak-figure';
+import { BlarebellFigure } from './blarebell-figure';
 import { MoletainFigure } from './moletain-figure';
 import { OompawFigure } from './oompaw-figure';
 import { slamStrip, tallOfTotter, TotterFigure } from './totter';
@@ -55,8 +57,8 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
   whirl: { make: () => new WhirlFigure(), wide: 0.4, tall: 1.15, lane: false, fluff: BODIES.whirl.colors },
   bellstilt: { make: () => new BellstiltFigure(), wide: 0.1, tall: 3.3, lane: false, fluff: BODIES.bellstilt.colors },
   fleecer: { make: () => (REMADE.on ? new WoolgatherFigure() : new FleecerFigure()), wide: 0.5, tall: 1.95, lane: leapStrip, laneLong: 5, fluff: BODIES.fleecer.colors },
-  oompaw: { make: () => new OompawFigure(), wide: 0.54, tall: 1.95, lane: false, fluff: BODIES.oompaw.colors },
-  moletain: { make: () => new MoletainFigure(), wide: 0.85, tall: 2.35, lane: false, fluff: BODIES.moletain.colors },
+  oompaw: { make: () => (REMADE.on ? new BlarebellFigure() : new OompawFigure()), wide: 0.54, tall: 1.95, lane: false, fluff: BODIES.oompaw.colors },
+  moletain: { make: () => (REMADE.on ? new GrumpeakFigure() : new MoletainFigure()), wide: 0.85, tall: 2.35, lane: chargeStrip, laneLong: 8, fluff: BODIES.moletain.colors },
 };
 
 /** Whether this enemy can come up at all. A test link names those that do, unless it shows a page where people choose them. */

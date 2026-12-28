@@ -7,7 +7,8 @@ import { BLAST, blastWay, longOf, type Way } from '../../../rules/features/horn-
 import { huntNow } from '../../../rules/features/kinds/woolgather';
 import { kindOf, paceOf } from '../../../rules/features/kinds';
 import { isUnder } from '../../../rules/features/kinds/moletain';
-import { HORN, hornOf } from '../../../rules/features/kinds/oompaw';
+import { hornNow } from '../../../rules/features/kinds/blarebell';
+import { hornOf } from '../../../rules/features/kinds/oompaw';
 import { fightOf, type Happening, type SeenImp } from '../../fight';
 import type { Game } from '../../game';
 import { Effects } from '../../pack/fx';
@@ -189,7 +190,7 @@ void main() { float r = length(vP), a = uArc - abs(atan(vP.x, vP.y)), d = min(uF
     return made;
   }
   function showStave(imp: SeenImp, now: number) {
-    const s = staves.get(imp.id) ?? stave(imp.id), { warns, lock } = HORN.blast, wind = imp.state === 'wind';
+    const s = staves.get(imp.id) ?? stave(imp.id), { warns, lock } = hornNow().blast, wind = imp.state === 'wind';
     if (wind && imp.t < warns - lock - 150) s.way = null;
     // Until the server says which way it is, it goes where the horn points now.
     const way = s.way ?? blastWay(game.land, [...stones.values()].filter(o => now >= o.rises), hornOf(imp), imp.facing), long = longOf(way);
@@ -218,7 +219,7 @@ void main() { float r = length(vP), a = uArc - abs(atan(vP.x, vP.y)), d = min(uF
   const charging = new Map<number, number>();
   function charge(imp: SeenImp, now: number) {
     if (!effects) return;
-    const q = clamp(imp.t / HORN.blast.warns), next = charging.get(imp.id) ?? 0, at = hornOf(imp);
+    const q = clamp(imp.t / hornNow().blast.warns), next = charging.get(imp.id) ?? 0, at = hornOf(imp);
     lift(imp); effects.gleam({ x: at.x, y: 0.5, z: at.z }, 1.5 * q ** 1.5);
     glowing.push({ x: at.x, z: at.z, dir: imp.facing, size: 0.3 * smooth(q) * (1 + 0.13 * Math.sin(now * 0.05) * q) });
     if (now < next || q < 0.12) return;
@@ -255,7 +256,7 @@ void main() { float r = length(vP), a = uArc - abs(atan(vP.x, vP.y)), d = min(uF
   const air = airOf(game), puffing = new Map<number, 'toot' | 'brace'>();
   function gust(imp: SeenImp, state: 'toot' | 'brace', now: number) {
     if (puffing.get(imp.id) === state) return;
-    puffing.set(imp.id, state); const { toot } = HORN, pace = paceOf(imp), at = now - imp.t / pace, { x, z } = imp;
+    puffing.set(imp.id, state); const { toot } = hornNow(), pace = paceOf(imp), at = now - imp.t / pace, { x, z } = imp;
     if (state === 'toot') air.burst({ element: 'wind', x, z, from: 0.5, far: toot.reach * (kindOf(imp).power?.reach ?? 1) + 0.7, at, ends: at + toot.blows });
     else air.burst({ element: 'wind', x, z, from: 0.35, far: 3, at, ends: at + toot.breath / pace, by: imp, inward: true, air: 0.8, things: 0.8 });
   }

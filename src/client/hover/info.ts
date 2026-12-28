@@ -1,5 +1,6 @@
 // What people can point at with the mouse, where it is, and what the card at the top says about it.
 // To add something new, give it a line in FOES or THINGS_SAY, or a target of its own in `targets`.
+import { REMADE } from '../../rules/features/kinds/remade';
 import type { Object3D } from 'three';
 import * as THREE from 'three';
 import { itemInfo, isItemId, type ItemId } from '../../rules/items';
@@ -40,6 +41,10 @@ const FOES: Readonly<Record<ImpKind, string>> = {
   whirl: 'It never sits still.',
   bellstilt: 'So tall, and so quiet. What a strange smell.',
   fleecer: 'A very fluffy sheep. Probably.', oompaw: 'You can hear it practicing from far away.', moletain: 'Half mole, half mountain.',
+};
+/** The same for the new versions that are being tried in the combat lab. */
+const NEW_FOES: Partial<Record<ImpKind, string>> = {
+  cub: 'Was that flower there before?', fleecer: 'A bit of wool that lost its sheep. Probably.', oompaw: 'A bulb with a very loud flower.', moletain: 'A small mountain. It got up on the wrong side.',
 };
 const ITEMS_SAY: Partial<Record<ItemId, string>> = {
   branch: 'Good dry wood, for a workbench and for walls.', stone: 'Smooth and heavy. You need some for a workbench.',
@@ -89,7 +94,7 @@ export class Around {
       const f = FIGURES[imp.kind];
       out.push({ key: `foe ${imp.id}`, side: 'foe', id: imp.id, x: imp.x, z: imp.z, tall: ((f.tallNow?.(imp) ?? f.tall) - 0.2) * (kindOf(imp).power?.size ?? 1), wide: Math.max(0.36, f.wide * (kindOf(imp).power?.size ?? 1)), low: 0, shape: figured(combat?.figureOf(imp.id)), tell: () => {
         const after = imp.state === 'idle' ? undefined : imp.after === game.you ? 'you' : game.people.get(imp.after)?.name;
-        return { name: upper(kindOf(imp).one), what: after ? `After ${after}` : 'Enemy', text: FOES[imp.kind], health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null };
+        return { name: upper(kindOf(imp).one), what: after ? `After ${after}` : 'Enemy', text: ((REMADE.on && NEW_FOES[imp.kind]) || FOES[imp.kind]), health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null };
       } });
     }
     const { boss } = fight, toad = boss && links.sceneOf(boss.name === 'wartlock' ? 'toad' : 'bosses');
