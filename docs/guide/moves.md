@@ -32,6 +32,8 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 - The numbers are in the figure's own units, which is 42 tall, and the time is counted from the start of that act. Under 3 nobody sees it. The short stop of a heavy weapon as it hits shows up as a jump and is meant.
 - `--acts "swings,walking"` plays only those, and `--again` reads the last recordings again. They are in `/tmp/shakes/`, one list of places for each picture.
 
+- **"IN THE GROUND"**: how long and how deep something held or worn was below the grass. In `resting`, `walking` and `turning` that should be nothing, apart from the blow that `resting` begins with. `clears` in `people.ts` tips everything up just as far as it needs, except in a blow (`strikes` in the pose) and except a bow in the hand, so a new weapon needs nothing of its own. If one is tipped a lot, give it a better place in `wornAt` or `HELD`.
+
 What caused it before, so that it doesn't come back: something eased with `x += (to - x) * share`, which starts at full speed (`turning` in `game.ts` speeds up first), an angle worked out from a direction that passes through 0, a part that hangs on another but was moved as if that one stood still (the scarf, `cloth.ts`), and a turn that picks its shorter side anew in every picture (`turnedOn` in `people.ts`).
 
 ## Swings that whip
