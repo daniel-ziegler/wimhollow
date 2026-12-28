@@ -10,7 +10,7 @@ import { tagsShown } from '../tags-shown';
 import { TAG_NAMES } from './tags';
 import { drawOf, isPatch, mostOf, PIECES, TAG_IDS, TAGS } from '../../rules/patchwork';
 import { classOf } from './item-class';
-import { itemEffects, rightEffects, rightPriceOf, shiftOf } from './item-effects';
+import { itemEffects, rightEffects, rightPriceOf, shiftOf, withPiece } from './item-effects';
 import { plain } from './numbers';
 import { rightKnown } from './right-known';
 import { pieceNow, sews, statTable, stripOf, usesOf } from './stats';
@@ -31,9 +31,9 @@ export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on &
 /** A part of a tooltip with a heading of its own, such as the right click. */
 const part = (name: string, effects: readonly Effect[], price: Price) => (effects.length ? `<h3 class="part">${name}</h3>${effectLines(effects)}${priceLine(price)}` : '');
 /** The right click of a main hand. elements: what each element would do to it too. */
-export const rightPart = (item: ItemId, elements: 'all' | 'own' = 'own'): string => part('Right Click', rightEffects(item, pieceNow(item) ?? undefined, elements), rightPriceOf(item, elements === 'own' ? pieceNow(item)?.element : null));
+export const rightPart = (item: ItemId, elements: 'all' | 'own' = 'own'): string => part('Right Click', rightEffects(item, pieceNow(item) ?? undefined, elements), withPiece(rightPriceOf(item, elements === 'own' ? pieceNow(item)?.element : null), pieceNow(item), rightPriceOf(item).wait));
 /** What Shift does with a pendant. */
-export function shiftPart(item: ItemId): string { const shift = SPIRIT.on ? shiftOf(item) : null; return shift ? part(`Shift: ${shift.name}`, shift.effects, shift.price) : ''; }
+export function shiftPart(item: ItemId): string { const shift = SPIRIT.on ? shiftOf(item) : null; return shift ? part(`Shift: ${shift.name}`, shift.effects, withPiece(shift.price, pieceNow(item))) : ''; }
 /** The parts below the main one: the right click and Shift. */
 export const partsOf = (item: ItemId): string => `${SPIRIT.on && rightKnown() ? rightPart(item) : ''}${shiftPart(item)}`;
 /** Everything that something does by itself, from the rules (item-effects.ts). */
@@ -256,11 +256,14 @@ export class Tip {
     const onList = TIPS.at === 'across' && beside && free >= 230 && on.closest('.field') !== null;
     if (!inGains && !onList) this.tells(page);
     // Below the board it can't move up, and what it is about in the gains stays free.
-    const around = on.getBoundingClientRect(), first = beside ? 8 : Math.max(8, board.bottom + 4), wide = onList ? free : Math.min(place.width, 440);
+    const around = on.getBoundingClientRect(), first = beside ? 8 : Math.max(8, board.bottom + 4), column = gains.firstElementChild?.getBoundingClientRect().width || place.width, wide = onList ? free : Math.min(inGains ? place.width : column, 440);
+    // In a narrow window the gains are further down, maybe out of sight. There it stands right below the board, or below the list for what is in that.
+    const begins = beside ? place.top : Math.min(place.top, (on.closest('.tray') ?? page.querySelector('.told') ?? gains).getBoundingClientRect().bottom + 4);
     // It grows downward from where it always begins, and moves up only if even smaller words don't fit there.
-    const { tall } = (!inGains && this.sizes(wide, innerHeight - 8 - Math.max(first, place.top), true)) || this.sizes(wide, innerHeight - 8 - first)!;
-    const top = !inGains ? place.top : around.bottom + GAP + tall <= innerHeight - 8 || around.top - GAP - tall < first ? around.bottom + GAP : around.top - GAP - tall;
+    const { tall } = (!inGains && this.sizes(wide, innerHeight - 8 - Math.max(first, begins), true)) || this.sizes(wide, innerHeight - 8 - first)!;
+    const top = !inGains ? begins : around.bottom + GAP + tall <= innerHeight - 8 || around.top - GAP - tall < first ? around.bottom + GAP : around.top - GAP - tall;
     card.style.left = `${onList ? board.left - GAP - free : place.left}px`; card.style.top = `${Math.max(first, Math.min(top, innerHeight - 8 - tall))}px`;
+    if (this.told) this.fadesBelow(gains);
     return true;
   }
   /** The bag has such a place too, beside its pockets, for all that can be moved while it is open: no pocket is ever covered. */
@@ -276,6 +279,11 @@ export class Tip {
   }
   /** The page whose gains make way for it. */
   private told: Element | null = null;
+  /** Only the columns that it stands in make way, so that in a wide window the bonuses stay in view beside it. */
+  private fadesBelow(gains: Element) {
+    const { left, right } = this.card.getBoundingClientRect();
+    for (const part of gains.children) { const r = part.getBoundingClientRect(); part.classList.toggle('covered', r.left < right && r.right > left); }
+  }
   private tells(page: Element | null) { if (this.told !== page) this.told?.classList.remove('tells'); page?.classList.add('tells'); this.told = page; }
   /** Makes it this wide and no higher than `room`: smaller first, and at last it scrolls. What words mean stands below the text, in the same card, and there is always room for the longest of them, so that the text stays where it is while someone points at one.
    * tall: its height, with that room. all: how high it is with every word explained. */
@@ -357,7 +365,7 @@ export class Tip {
     // On the pages for trying things it goes beside the whole side, so that the other pictures there stay free.
     const side = coarse() ? null : on.closest('.feel-side')?.getBoundingClientRect();
     if (side) { this.card.style.left = `${side.left - GAP - wide > 8 ? side.left - GAP - wide : keep(side.right + GAP, innerWidth - wide)}px`; this.card.style.top = `${keep(at.top, innerHeight - tall)}px`; return; }
-    const left = at.left - GAP - wide > 8, right = at.right + GAP + wide < innerWidth - 8, beside = !coarse() && !on.closest('#hotbar, #worn') && at.width < WIDE && (right || left);
+    const left = at.left - GAP - wide > 8, right = at.right + GAP + wide < innerWidth - 8, beside = !coarse() && !on.closest('#hotbar, #worn, #patch-plan') && at.width < WIDE && (right || left);
     this.card.style.left = `${beside ? (right ? at.right + GAP : at.left - GAP - wide) : keep(at.left + at.width / 2 - wide / 2, innerWidth - wide)}px`;
     this.card.style.top = `${beside ? keep(at.top, innerHeight - tall) : at.top - GAP - tall > 8 ? at.top - GAP - tall : keep(at.bottom + GAP, innerHeight - tall)}px`;
   }

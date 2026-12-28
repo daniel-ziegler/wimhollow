@@ -13,7 +13,7 @@ import { wearAll } from '../src/rules/features/gear';
 import { boardOf, lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId, WearSlot } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
-import { cellsOf, pack, pieceOf, settle, thornNow, unpack, work, wornIn, wornOn } from '../src/rules/patchwork';
+import { cellsOf, pack, pieceOf, settle, thornNow, unpack, waitWith, work, wornIn, wornOn } from '../src/rules/patchwork';
 import { SPIRIT } from '../src/rules/spirit';
 import { World } from '../src/rules/world';
 
@@ -132,7 +132,9 @@ it('a board from before the new rules keeps its gear, and what no longer fits is
 it('Life Steal, Speed and shorter cooldowns have a limit, however many patches there are', () => {
   const cooled = (watches: number) => work(boardWith(Array.from({ length: watches }, (_, i): Row => ['pocket_watch', (i % 5) * 2, Math.floor(i / 5) * 2, 0]))).cools;
   expect(cooled(1)).toBe(0.25);
-  expect(cooled(10)).toBeLessThanOrEqual(0.6);
+  // Each takes its part off what the others left, so four of them never add up to nothing.
+  expect(cooled(4)).toBeCloseTo(1 - 0.75 ** 4, 2);
+  expect(waitWith(8000, { quicker: 2, cools: cooled(10) })).toBeGreaterThanOrEqual(2000);
   // Whatever helps a dash, people must stand still between two.
   const dash = work(boardWith([['leather_boots', 3, 2, 0], ...[0, 1, 2, 3, 4, 5, 6].flatMap((y): Row[] => [['hourglass', 2, y, 0], ['hourglass', 5, y, 2]]), ['pocket_watch', 0, 0, 0], ['pocket_watch', 0, 3, 0]])).cores.boots!;
   expect(dash.hastens).toBeGreaterThan(0.25);

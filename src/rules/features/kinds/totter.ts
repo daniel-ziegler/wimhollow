@@ -18,8 +18,8 @@ const BY_HEIGHT = {
   /** How long it takes for everything it does in a slam, next to a full tower. */
   pace: [1, 0.75, 0.87, 1],
 } as const;
-/** What its new version changes, see remade.ts. wind, bounce: how long it draws back for the first slam and the second. turns: for how long at the start of each slam it still turns to where people are, never ahead of them, and not at all after that. damage: how much a slam does, next to today's. late: how often the second slam comes late, from 0 to 1, and `waits` is how long the tower holds back then. It shows that by throwing up the cap on top. */
-export const STACK = { wind: 490, bounce: 370, turns: 100, damage: 0.67, late: 0.5, waits: 950, tired: 1500 };
+/** What its new version changes, see remade.ts. wind, bounce: how long it draws back for the first slam and the second. turns: for how long at the start of each slam it still turns to where people are, never ahead of them, and not at all after that. size: how long and wide a slam is, next to today's. damage: how much it does, next to today's. late: how often the second slam comes late, from 0 to 1, and `waits` is how long the tower holds back then. It shows that by throwing up the cap on top. */
+export const STACK = { wind: 440, bounce: 333, size: 1.1, turns: 100, damage: 0.67, late: 0.5, waits: 950, tired: 1500 };
 const heightOf = (form: number) => mushroomsIn(form).length as 0 | 1 | 2 | 3;
 export const TOTTER_EACH = 15;
 export const SLAM = {
@@ -41,6 +41,7 @@ export const SLAM = {
 /** size: how big this one is and how much further it reaches, see ranks.ts. */
 export function slamOf(form: number, gear = false, size = 1) {
   const n = heightOf(form), pace = BY_HEIGHT.pace[n];
+  if (REMADE.on) size *= STACK.size;
   return { long: (gear ? BY_HEIGHT.longWithGear : BY_HEIGHT.long)[n] * size, wide: (gear ? SLAM.wideWithGear : SLAM.wide) * size, damage: BY_HEIGHT.damage[n] * (REMADE.on ? STACK.damage : 1), speed: BY_HEIGHT.speed[n], wind: (REMADE.on ? STACK.wind : SLAM.wind) * pace, bounce: (REMADE.on ? STACK.bounce : SLAM.bounce) * pace, late: STACK.waits * pace, tired: (REMADE.on ? STACK.tired : SLAM.tired) * pace };
 }
 export const TROUPE = {

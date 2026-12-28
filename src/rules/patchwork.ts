@@ -128,8 +128,8 @@ export const CHAIN = {
 } as const;
 /** How many steps most areas reach. */
 export const REACH = 2;
-/** Bonuses of one kind add up, and what goes over +100% counts half. Nothing gets more than twice as fast, and patches for cooldowns take off no more than `cools` of one. Together with Speed they never leave less than `shortest` of it, nor less than `dash` milliseconds for a dash, or people would never stop dashing. */
-export const SOFT = { from: 1, part: 0.5, quickest: 2, least: 0.25, cools: 0.6, shortest: 0.25, dash: 1000 } as const;
+/** Bonuses of one kind add up, and what goes over +100% counts half. Nothing gets more than twice as fast. What shortens a cooldown multiplies instead, so each takes its part off what the others left, and Speed is one of them. Together they never leave less than `shortest` of it, nor less than `dash` milliseconds for a dash, or people would never stop dashing. */
+export const SOFT = { from: 1, part: 0.5, quickest: 2, least: 0.25, shortest: 0.25, dash: 1000 } as const;
 /** The shortest that a cooldown gets, whatever shortens it. alone: what it is without a board. */
 export const shortestOf = (alone: number, slot: WearSlot) => Math.max(alone * SOFT.shortest, slot === 'boots' ? SOFT.dash : 0);
 /** The cooldown of a right click or of Shift, with a board. */
@@ -173,7 +173,7 @@ export const cupNow = (way: CupWay) => { (PIECES as { [I in ItemId]?: PieceInfo 
 
 /** Everything that can lie on the board. When a number changes here, change it in client/ui/tips.ts too. */
 /** Two ways for the Bramble Thorn, until one is chosen. arrow: as it is in the game, it hurts what lies on its left, which costs nothing while that side is empty. hits: enemies hit you harder instead, wherever it lies. The combat page (?test=feel) begins with the second. */
-export const THORN = { pricks: 0.05 };
+export const THORN = { pricks: 0.07 };
 const THORNS = { arrow: between(one, { push: { stronger: 0.35 } }), hits: charm(one, [[0, R]], () => ({ stronger: 0.35, pricks: THORN.pricks })) };
 export const thornNow = (way: keyof typeof THORNS) => { (PIECES as { bramble_thorn: PieceInfo }).bramble_thorn = THORNS[way]; };
 export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
@@ -629,7 +629,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     core.efficacy += change.efficacy ?? 0; core.stronger += change.stronger ?? 0; core.quicker += change.quicker ?? 0; core.bigger += change.bigger ?? 0;
     core.grudge += (change.grudge ?? 0) * (pieces[by!]!.over ? -1 : 1);
     core.steals += change.steals ?? 0; core.crits += change.crits ?? 0; core.finishes += change.finishes ?? 0; core.finales += change.finales ?? 0; core.grander += change.grander ?? 0; core.opens ||= !!change.opens; core.mirrors += change.mirrors ?? 0; core.giant += change.giant ?? 0;
-    core.holds += change.holds ?? 0; core.drums += change.drums ?? 0; core.drinks += change.drinks ?? 0; core.brims += change.brims ?? 0; core.bleeds ||= !!change.bleeds; core.hastens += change.hastens ?? 0; core.ticks += change.ticks ?? 0;
+    core.holds += change.holds ?? 0; core.drums += change.drums ?? 0; core.drinks += change.drinks ?? 0; core.brims += change.brims ?? 0; core.bleeds ||= !!change.bleeds; core.hastens = 1 - (1 - core.hastens) * (1 - (change.hastens ?? 0)); core.ticks += change.ticks ?? 0;
     core.twice ||= !!change.twice; core.mends ||= !!change.mends;
     core.added.push({ from, does: pieces[by!]!.item, change: { ...change, ...(change.grudge && { grudge: change.grudge * (pieces[by!]!.over ? -1 : 1) }) }, ...(much > 1 && { much }) });
     return true;
@@ -718,11 +718,11 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     if (works && !copy && behind) carry(behind, null);
   }
   for (const id of off.keys()) if (!infos[id]!.passes) infos[id]!.arrows.forEach((a, nth) => { const p = pointsAt(id, a); show({ from: id, nth, x: p.x, y: p.y, way: p.way, to: p.to, via: [] }, 'off', null); });
-  const cools = Math.min(SOFT.cools, all.reduce((n, id) => n + (off.has(id) ? 0 : (infos[id]!.cools ?? 0) * muchOf(id)), 0));
+  const cools = 1 - all.reduce((left, id) => left * (off.has(id) ? 1 : Math.max(0, 1 - (infos[id]!.cools ?? 0) * muchOf(id))), 1);
   if (stepOf(counts.lightning)) for (const core of cores.values()) core.quicker += BONUS.lightning.quicker * tags.lightning.much;
   if (stepOf(counts.life)) for (const core of cores.values()) if (slotOf(core.placed) === 'weapon') core.steals = tidy(core.steals + BONUS.life.steals * tags.life.much);
   for (const core of cores.values()) { core.efficacy = soft(core.efficacy); core.grudge = Math.max(SOFT.least, core.grudge); core.stronger = Math.max(SOFT.least, soft(core.stronger)); core.quicker = Math.min(SOFT.quickest, Math.max(SOFT.least, core.quicker) / (waits.get(core) ?? 1));
-    const less = Math.min(SOFT.cools, cools + core.hastens), dash = itemInfo(core.item).dash?.recharge;
+    const less = 1 - (1 - cools) * (1 - core.hastens), dash = itemInfo(core.item).dash?.recharge;
     // The Speed of a weapon is about its swings, and that of a pendant about its energy, so what shortens their cooldowns stays apart. Boots do nothing but wait.
     if (slotOf(core.placed) === 'weapon' || energyIn(core.item)) core.cools = tidy(less);
     else core.quicker = dash ? Math.min(dash / shortestOf(dash, 'boots'), core.quicker / (1 - less)) : Math.min(SOFT.quickest, core.quicker / (1 - less)); }

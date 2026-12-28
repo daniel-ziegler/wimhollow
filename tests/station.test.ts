@@ -1,0 +1,71 @@
+// The cooking station: it grows only for its price, keeps its step in the bag, and never loses or doubles what goes into it.
+import { expect, it } from 'vitest';
+import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
+import { TEACHES } from '../src/rules/cooks';
+import { COOK_MS, DISH_IDS } from '../src/rules/dishes';
+import '../src/rules/features';
+import { hasRoom, skillOf, writeBook } from '../src/rules/features/cooking';
+import { givenBack } from '../src/rules/features/given-back';
+import type { Items } from '../src/rules/items';
+import { Land } from '../src/rules/land';
+import { LANDS, WORLDS } from '../src/rules/lands';
+import { beside, STATION } from '../src/rules/station';
+import { World } from '../src/rules/world';
+
+const map = LANDS[WORLDS.gear](), land = new Land(map);
+/** Free ground for the biggest one, and for someone in front of it. */
+const SPOT = Array.from({ length: 40 * 24 }, (_, i) => { const far = 3 + Math.floor(i / 24) * 0.5, a = i / 24 * Math.PI * 2; return { x: map.spawn.x + Math.sin(a) * far, z: map.spawn.z + Math.cos(a) * far }; }).find(p => { const front = beside(p, 0, 1.4); return hasRoom(land, p, 4) && land.isFree(front.x, front.z, 0.6); })!;
+function at(step: number, bag: Items, dishes = 13) {
+  const keep = () => {}, world = new World(map), time = { now: 1e12, luck: 0.99 };
+  const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => time.now, random: () => time.luck, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, false, true);
+  const front = beside(SPOT, 0, 1.4), ada = world.join('Ada', 0, { ...front, facing: 0 });
+  adventure.joined(ada); adventure.take(ada, adventure.bag(ada)); adventure.give(ada, bag);
+  adventure.add('cooking_fire', SPOT.x, SPOT.z, { step });
+  writeBook(adventure, { made: DISH_IDS.slice(0, dishes), pages: [], tried: [] });
+  const fire = () => [...adventure.thingsOf('cooking_fire')][0]!, send = (feature: 'cooking' | 'placing', ask: Record<string, unknown>) => adventure.receive(ada, { t: 'ask', feature, ask: ask as never });
+  return { adventure, ada, time, fire, send, bag: () => adventure.bag(ada), cook: (mix: string[], season?: string) => send('cooking', { fire: fire().id, mix, ...(season && { season }) }), done: () => { time.now += COOK_MS + 1; adventure.step(); } };
+}
+
+it('grows a step at a time, once for each price, and only after enough dishes', () => {
+  const needs = STATION[1]!.needs, few = at(1, needs, STATION[1]!.dishes - 1);
+  few.send('cooking', { grow: few.fire().id }); expect([few.fire().state.step, few.bag()]).toEqual([1, needs]);
+  const s = at(1, { ...needs, amber: 1 });
+  for (let i = 0; i < 3; i++) s.send('cooking', { grow: s.fire().id });
+  expect([s.fire().state.step, s.bag()]).toEqual([2, { amber: 1 }]);
+});
+it('keeps its step when somebody packs it up and puts it down', () => {
+  const s = at(4, {}); s.send('placing', { remove: s.fire().id });
+  expect([[...s.adventure.thingsOf('cooking_fire')].length, s.bag()]).toEqual([0, { cooking_fire: 1 }]);
+  s.adventure.give(s.ada, { cooking_fire: 1 });
+  s.adventure.receive(s.ada, { t: 'useItem', item: 'cooking_fire', ...SPOT } as never);
+  expect([s.fire()?.state.step, s.bag()]).toEqual([4, { cooking_fire: 1 }]);
+});
+it('gives everything back for a mix that gives nothing, the spice too, and when the cook leaves', () => {
+  const bag = { dewberry: 1, glowcap: 1, starberry: 1, bellsquash: 1 }, s = at(3, bag);
+  s.cook(['dewberry', 'glowcap', 'starberry'], 'bellsquash'); expect(s.bag()).toEqual({}); s.done(); expect(s.bag()).toEqual(bag);
+  s.cook(['dewberry', 'glowcap', 'starberry'], 'bellsquash'); s.adventure.left(s.ada); expect(s.bag()).toEqual(bag);
+});
+it('takes nothing for what this step can’t make: no spice, no pan, no oven, no whole dish in the pot', () => {
+  const bag = { bellsquash: 4, dewberry: 3, cloudberry: 4, dewberry_compote: 1 };
+  const one = at(1, bag); one.cook(['bellsquash', 'bellsquash', 'bellsquash']); one.cook(['dewberry', 'dewberry', 'dewberry'], 'bellsquash');
+  const three = at(3, bag); three.cook(['cloudberry', 'cloudberry', 'cloudberry']); three.cook(['dewberry_compote', 'dewberry', 'dewberry']); three.cook(['dewberry', 'toString', 'dewberry']);
+  for (const s of [one, three]) { s.done(); expect(s.bag()).toEqual(bag); }
+});
+it('bakes two from a finished dish, and now and then a boosted one that lasts longer', () => {
+  const s = at(4, { dewberry_compote: 1, starberry: 2, cloudberry: 2, dewberry: 1 });
+  s.cook(['dewberry_compote', 'starberry', 'cloudberry']); s.done(); expect(s.bag()).toEqual({ three_berry_pie: 2, starberry: 1, cloudberry: 1, dewberry: 1 });
+  s.time.luck = 0; s.cook(['dewberry', 'starberry', 'cloudberry']); s.done(); expect(s.bag()).toEqual({ three_berry_pie: 2, shining_three_berry_pie: 1 });
+});
+it('teaches each cook, a dish that is new to them the most, and keeps it', () => {
+  const s = at(1, { glowcap: 9 }), broth = ['glowcap', 'glowcap', 'glowcap'], learned = () => skillOf(s.adventure, s.ada).learned;
+  s.cook(broth); s.done(); expect(learned()).toBe(TEACHES.first);
+  s.cook(broth); s.done(); expect(learned()).toBe(TEACHES.first + TEACHES.again);
+  // By itself a fire of the first step never makes a boosted dish. A better cook does.
+  s.time.luck = 0.01; s.cook(broth); s.done(); expect(s.bag()).toEqual({ glowcap_broth: 2, shining_glowcap_broth: 1 });
+});
+it('turns the chopping tables of before into their wood and stone, once', () => {
+  const s = at(1, {}); s.adventure.add('chopping_table', SPOT.x + 3, SPOT.z);
+  const lies = () => [...s.adventure.thingsOf('loot')].map(t => [t.state.item, t.state.count]);
+  givenBack.open!(s.adventure); givenBack.open!(s.adventure);
+  expect([[...s.adventure.thingsOf('chopping_table')].length, lies()]).toEqual([0, [['branch', 6], ['stone', 2]]]);
+});
