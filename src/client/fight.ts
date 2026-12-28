@@ -18,6 +18,7 @@ import { PLAYER_RADIUS, PULL, STEP_MS } from '../rules/config';
 import type { ItemId } from '../rules/items';
 import { bladeWay, DRAWN, passes, SPIN, turnsOf } from '../rules/features/twirl';
 import { roam } from '../rules/features/kinds/roomy';
+import { snapsTo } from '../rules/features/healing';
 import { elementsOf } from './elements';
 import { dashOf } from './dash';
 import type { Game } from './game';
@@ -208,7 +209,7 @@ export class Fight {
 
   constructor(private readonly game: Game) {}
 
-  /** Whether you keep up the beam of your Wooden Staff. One press begins it and the next ends it. ui/features/combat.ts asks for one cast after the other meanwhile. */
+  /** Whether you keep up the beam of your Wooden Staff. It is on while the button is held. ui/features/combat.ts asks for one cast after the other meanwhile. */
   channel = false;
   /** Whether a press starts and stops what you hold, instead of one swing. */
   get channels() { return this.weapon === 'bloom_staff'; }
@@ -804,14 +805,20 @@ export class Fight {
   turned = -Infinity;
   /** Whom your beam is on, as it is drawn (view/features/healing.ts). */
   beam: { to: number | null; foe: number | null } | null = null;
-  /** Your beam goes over to whoever the mouse is on, at once. On nobody, it stays where it is. friend: whom it can heal there. Returns where they are, for the server. */
-  turnBeam(friend: number | null): { turn: readonly [number, number] } | null {
-    const { beam, over, boss } = this, { people, position } = this.game;
-    if (!beam || (over === null ? friend === null || friend === beam.to || this.down.has(friend) : over === beam.foe || (over === 0 && beam.foe !== null && beam.foe <= 0))) return null;
-    const imp = over ? this.imps.get(over) : undefined, at = over === null ? people.get(friend!)?.shown : over ? imp : boss, radius = over === null ? PLAYER_RADIUS : imp ? kindOf(imp).target : boss?.radius ?? 0;
-    if (!at || (imp && !this.standing(imp)) || Math.hypot(at.x - position.x, at.z - position.z) - radius > WEAPONS.bloom_staff.reach) return null;
-    beam.to = over === null ? friend : null; beam.foe = over; this.turned = performance.now();
-    return { turn: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] };
+  /** Your beam goes over to whoever the mouse is on, at once. On nobody, it stays on a friend, and from an enemy it goes to the one nearest the mouse. friend: whom it can heal there. mouse: where it points, if it counts. Returns where they are, for the server. */
+  turnBeam(friend: number | null, mouse: { x: number; z: number } | null): { turn: readonly [number, number]; foe?: number } | null {
+    const { beam, over, boss } = this, { people, position, you } = this.game, now = performance.now();
+    if (!beam) return null;
+    const big = this.bigOf(you), on = beam.foe === null ? null : Math.max(beam.foe, 0), foes = [...this.imps.values()].filter(imp => this.standing(imp)).map(imp => ({ who: imp.id, x: imp.x, z: imp.z, radius: kindOf(imp).target }));
+    if (boss) foes.push({ who: 0, x: boss.x, z: boss.z, radius: boss.radius });
+    const reaches = (o: { x: number; z: number; radius: number } | undefined) => !!o && Math.hypot(o.x - position.x, o.z - position.z) - o.radius <= WEAPONS.bloom_staff.reach * big;
+    const pal = over === null && friend !== null && !this.down.has(friend) ? people.get(friend)?.shown : undefined, healed = pal && reaches({ x: pal.x, z: pal.z, radius: PLAYER_RADIUS }) ? pal : null;
+    const pointed = over !== null && reaches(foes.find(f => f.who === over));
+    // By itself it changes over only so often, because every time is a message.
+    const foe = healed ? null : pointed ? over : mouse && on !== null && now - this.turned > 120 ? snapsTo(foes, position, mouse, on, big) : null, at = healed ?? foes.find(f => f.who === foe);
+    if (!at || (healed ? friend === beam.to : foe === on)) return null;
+    beam.to = healed ? friend : null; beam.foe = foe; this.turned = now;
+    return { turn: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100], ...(foe && { foe }) };
   }
   /** Whether you turn to an enemy just now. */
   private turns = false;
