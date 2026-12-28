@@ -24,6 +24,7 @@ import { windingUp } from '../moves/storm-dance';
 import { onBlade, tipOf } from '../people';
 import { cutOf, FACING } from './combat';
 import { middleOf } from './cores';
+import { ChargeMarks } from './charge-marks';
 import { MagicBolts } from './magic-bolts';
 import { knobsFor, tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
@@ -166,11 +167,12 @@ function live(game: Game): Scene {
   /** Light, bright light and white: silver, or silver with an element in it, by the shared rules. */
   const magicOf = (who: number) => { const [, middle, bright, core] = mixOf('cloud_staff', elementIn(who), null).item.colors; return [bright, core, elementIn(who) ? middle : 0xffffff, 0xffffff] as const; };
   const bolts = new MagicBolts(game, group, halo, twinkle, () => calm.matches);
+  const marks = new ChargeMarks(group, () => calm.matches);
   const lit = () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const end = (w: Wave) => drop(w.group, w.paints);
   return {
     group, first: () => [bolts.sample(), new THREE.Mesh(round, glowing()), new THREE.Mesh(lightShape('silver'), lit())],
-    welcome() { storm.clear(); bolts.clear(); for (const f of flashes) drop(f.mesh, [f.paint]); flashes = []; for (const g of glints.values()) drop(g.mesh, [g.paint]); glints.clear(); waves.forEach(end); waves = []; feathers = []; lightsOut.forEach(l => group.remove(l.mesh)); lightsOut = []; sparkles.fill(null); },
+    welcome() { storm.clear(); bolts.clear(); marks.clear(); for (const f of flashes) drop(f.mesh, [f.paint]); flashes = []; for (const g of glints.values()) drop(g.mesh, [g.paint]); glints.clear(); waves.forEach(end); waves = []; feathers = []; lightsOut.forEach(l => group.remove(l.mesh)); lightsOut = []; sparkles.fill(null); },
     news(data) {
       const news = data as unknown as TierNews, now = performance.now(), { by, x, z } = news;
       switch (news.t) {
@@ -271,14 +273,16 @@ function live(game: Game): Scene {
           continue;
         }
         if (person.holds !== 'storm_staff' || !person.pose) continue;
-        // Only the one that jumps gets more enemies with each tick. Any other bolt grows at the back end, where it leaves, and ticks once, when it is full.
-        const element = elementIn(who), level = jumpy(element) ? jumpsOf(much) : much >= 1 ? STORM.jumps : 0, had = levels.get(who); if (had?.since !== since) levels.set(who, { since, level: 0 }); else if (level > had.level) { had.level = level; fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === STORM.jumps ? 6 : level }); }
+        // Any bolt grows in five steps. With each it ticks, and light flashes at the back end, where it leaves. The one that jumps gets one more enemy with each.
+        const element = elementIn(who), level = jumpsOf(much), had = levels.get(who); if (had?.since !== since) levels.set(who, { since, level: 0 }); else if (level > had.level) { had.level = level; flashAt(backOfStaff(who, person.shown.facing, person.shown.x, person.shown.z), 0.7 + 0.16 * level + (level === STORM.jumps ? 0.7 : 0), element, now); fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === STORM.jumps ? 6 : level }); }
+        marks.show(person, now - since, element);
         if (!jumpy(element)) { if (now - since > STORM.held * 0.5) { gather(person, much, now, -1); bolts.grows(onBlade(person.shown, person.pose, -0.95, spot), person.pose.turn ?? person.shown.facing, element, much, now); } continue; }
         if (now < (crackled.get(who) ?? 0)) continue;
         crackled.set(who, now + 95 - 55 * much); sparkAt(person, 1, 0.25 + 0.4 * much, 0.6 + 0.7 * much);
         // Once it is full, it wants to get out at the other end.
         if (much > 0.5 && Math.random() < much * 0.6) sparkAt(person, -1, 0.2 + 0.15 * much, 0.5 + 0.4 * much);
       }
+      marks.frame();
       flashes = flashes.filter(f => { const done = now - f.at > 170; if (done) drop(f.mesh, [f.paint]); return !done; });
       for (const { mesh, paint, at, size, follow } of flashes) { const q = clamp((now - at) / 170), { x, y, z } = follow(); mesh.visible = true; mesh.position.set(x, y, z); mesh.quaternion.copy(FACING); mesh.rotateZ(0.4 + q * 0.5); mesh.scale.setScalar(Math.max(0.01, GLEAM.hits * size * (0.6 + 0.4 * Math.min(1, q * 4)) * (1 - q ** 2))); paint.opacity = GLEAM.strong * (1 - q ** 3); }
       storm.frame(Math.min(100, now - was)); was = now;
