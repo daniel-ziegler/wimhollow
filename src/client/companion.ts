@@ -14,7 +14,8 @@ import type { Game } from './game';
 import { nextFor, type Next, type Stop } from './goals';
 import { revivedFor } from './revive';
 import { Route } from './route';
-import { RIGHT } from './view/ruin/picture';
+import { keepClear } from './keep-clear';
+import { RIGHT, UP } from './view/ruin/picture';
 import { inNewWords, wimRows } from './wim-lines';
 
 interface Spot { x: number; z: number }
@@ -48,6 +49,8 @@ const PACE = {
   returns: 13,
   /** It looks where to go next this often, in milliseconds. */
   looks: 400,
+  /** It stays this far from the light that you time your blows by, in tiles. */
+  apart: 0.6,
   /** With an angry enemy this near it keeps behind you. */
   angry: 6,
 } as const;
@@ -177,7 +180,7 @@ export class Companion {
   /** Whether you are walking toward this spot already. */
   private isHeading(me: Spot, to: Spot) { const { pace } = this, speed = Math.hypot(pace.x, pace.z), far = apart(me, to); return speed > PACE.moves && far > 0.5 && ((to.x - me.x) * pace.x + (to.z - me.z) * pace.z) / far / speed > PACE.toward; }
   /** Whether both of you are right at the place that its short thing is about. */
-  private isAt(stop: Stop, me: Spot) { return apart(this.at, this.by(stop)) < 1.2 && (apart(this.at, me) < PACE.speaks || apart(stop, me) - stop.aside < PACE.edge); }
+  private isAt(stop: Stop, me: Spot) { return apart(this.at, this.clearOf(this.by(stop), me)) < 1.2 && (apart(this.at, me) < PACE.speaks || apart(stop, me) - stop.aside < PACE.edge); }
   /** Says its short thing to whoever comes close to where it hovers. */
   private greets(me: Spot) {
     const { next: { stop, line, leads } } = this;
@@ -204,7 +207,7 @@ export class Companion {
     // You would rather do something else than go to the shrine, so it comes back and leaves you alone for a while again.
     if (stop && isShrine && this.off && apart(at, me) > PACE.hushes && apart(me, stop) > apart(at, stop) - 2) { this.off = false; this.idle = 0; }
     if (guides) this.waiting = false;
-    const leads = guides && stop !== null && this.off && !(isShrine && stays), to = leads ? this.lead(me, stop, narrow, dt) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me);
+    const leads = guides && stop !== null && this.off && !(isShrine && stays), to = leads ? this.lead(me, stop, narrow, dt) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me), goes = this.clearOf(to, me);
     if (!leads) {
       this.route = null;
       // It comes back to you, and you see it come.
@@ -214,10 +217,19 @@ export class Companion {
     // A spring that never swings past.
     const w = PACE.pull;
     for (const axis of ['x', 'z'] as const) {
-      going[axis] += ((to[axis] - at[axis]) * w * w - 2 * w * going[axis]) * dt;
+      going[axis] += ((goes[axis] - at[axis]) * w * w - 2 * w * going[axis]) * dt;
       going[axis] = Math.max(-PACE.fastest, Math.min(PACE.fastest, going[axis]));
       at[axis] += going[axis] * dt;
     }
+  }
+  /** The same spot, or one beside what you time your blows by, if Wim would cover that from there. It goes to the side where you aren't. */
+  private clearOf(spot: Spot, me: Spot): Spot {
+    const clear = keepClear(this.game); if (!clear) return spot;
+    const { at, half, low, high } = clear, across = (s: Spot) => (s.x - at.x) * RIGHT.x + (s.z - at.z) * RIGHT.z;
+    const u = across(spot), v = (spot.x - at.x) * UP.x + (1.15 - at.y) * UP.y + (spot.z - at.z) * UP.z, wide = half + PACE.apart;
+    if (Math.abs(u) >= wide || v < low - PACE.apart || v > high + PACE.apart) return spot;
+    const mine = across(me), side = Math.abs(mine) > 0.3 ? -Math.sign(mine) : Math.sign(across(this.at)) || 1, by = side * wide - u;
+    return { x: spot.x + RIGHT.x * by, z: spot.z + RIGHT.z * by };
   }
   /** To your right on the screen, or on the left where something is in the way. */
   private standBy(me: Spot): Spot {
