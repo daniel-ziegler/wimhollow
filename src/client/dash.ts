@@ -18,15 +18,19 @@ export class Dash {
 
   /** What the board makes of the boots, in worlds with gear, from the server. */
   given: Dashing | null = null;
+  /** Whether you ever dashed, from the server. Null until it has said so. */
+  known: boolean | null = null;
 
   constructor(private readonly game: Pick<Game, 'worn'>) {}
 
   /** What your boots let you do, or null without any. */
   get boots(): Dashing | null { const { boots } = this.game.worn; return boots ? this.given ?? itemInfo(boots).dash ?? null : null; }
+  /** You have boots and never dashed: a sign over them says how, see bag.ts. */
+  get calls() { return this.known === false && this.boots !== null; }
   get active() { return this.next > 0; }
   /** You asked for one, and it begins with your next step. */
   comes(now: number) { return !this.next && this.boots !== null && now - this.wish <= EARLY && this.charge >= 1 - 1e-6; }
-  welcome() { this.charge = Infinity; this.given = null; this.next = 0; this.wish = -1e9; }
+  welcome() { this.charge = Infinity; this.given = null; this.known = null; this.next = 0; this.wish = -1e9; }
   want(now: number) { this.wish = now; }
   frame(elapsedMs: number) { const { boots } = this; if (boots) this.charge = Math.min(boots.charges, this.charge + elapsedMs / boots.recharge); }
 
@@ -34,6 +38,7 @@ export class Dash {
   start(now: number, move: Move | null, facing: number): boolean {
     const { boots } = this;
     if (!boots || this.next || now - this.wish > EARLY || this.charge < 1 - 1e-6) return false;
+    this.known = true;
     this.wish = -1e9; this.charge = Math.min(boots.charges, this.charge) - 1; this.next = 1; this.began = now; this.ends = now + DASH.steps.length * STEP_MS;
     const dir = move && Math.hypot(move.dx, move.dz) > 0.01 ? Math.atan2(move.dx, move.dz) : facing;
     this.way = { dx: Math.round(Math.sin(dir) * 1000) / 1000, dz: Math.round(Math.cos(dir) * 1000) / 1000 };

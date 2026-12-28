@@ -18,6 +18,7 @@ import { isArriving } from '../../arriving';
 import { chestPage, chestWindow, shelvesOf } from './chest-window';
 import { offAtOnce, QUICK, wearsAtOnce } from '../quick-gear';
 import { backIn, gearSlots, slotFor, toolSlots } from './gear';
+import { dashOf } from '../../dash';
 import { fightOf } from '../../fight';
 import { hasPlaceFor, needsPlanter } from '../../placing';
 import { wand } from '../../building';
@@ -63,6 +64,8 @@ const plain = (text: string) => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0
 const RECIPE_POCKETS = 10;
 /** After you arrive, nothing counts as new for this long. How long something takes to fly to its place, and how long that place is lit, in milliseconds. */
 const SETTLES_MS = 3000, FLIES_MS = 520, LIT_MS = 2600;
+/** The sign over someone's first boots. Fingers have a round Dash button instead of a key. */
+const DASH_CALL = '<span class="call dash-call"><span class="keys">Hold <kbd>Space</kbd> to Dash</span><span class="fingers">Tap Dash to dash</span></span>';
 /** How near an angry enemy hides the sign over something to put down, in tiles, and how often to look whether it should show, in milliseconds. */
 const ANGRY = 12, LOOKS_EVERY = 250;
 /** How long the tooltip of what you take in hand stays, and in a fight, in milliseconds. */
@@ -236,7 +239,10 @@ export const bag: StartScreen = app => {
   const inFight = () => { const { x, z } = game.position; return fightOf(game).nearest(x, z, ANGRY, true) !== null; };
   /** How many there are. One that shows something else about itself, such as its water, only says so from two up. */
   const many = (item: ItemId, n: number) => `${overlay(item)}${overlay(item) && n < 2 ? '' : `<b class="count">${n}</b>`}`;
-  let calls = -1, lookedAt = 0;
+  const dash = dashOf(game);
+  let calls = -1, lookedAt = 0, dashCalls = false;
+  /** Over the boots until you dash for the first time. One sign at a time beside the bar, so it waits for the wand's. */
+  const dashCalling = () => !open && calls !== WAND && dash.calls;
   const call = (item: ItemId, i: number) => `<span class="call" style="--at: ${i === FRESH ? 88 : 8 + i * 10.5}%"><kbd>${(i + 1) % 10}</kbd>${itemInfo(item).use} your ${ITEMS[item].name.toLowerCase()}${needsPlanter(item, game.gear) ? ' in a planter' : ''}!</span>`;
   const slots = () => { calls = calling(); return `<div class="strap">${bar.map((kept, i) => {
     const n = stackIn(i)?.count ?? 0, item = kept && n && !comes(kept) ? kept : null, is = [!open && hand === i && 'on', picked && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed', calls === i && 'calls'].filter(Boolean).join(' ');
@@ -352,7 +358,8 @@ export const bag: StartScreen = app => {
     const windows = windowed(), covered = open && !windows;
     hud.classList.toggle('with-windows', open && windows);
     put(hotbar, covered ? '' : slots() + freshSlot());
-    put(worn, covered ? '' : (game.gear ? toolSlots(game.bag, !open && hand === WAND, calls === WAND ? '<span class="call" style="--at: 14%"><kbd>B</kbd>Build with your wand!</span>' : '') : '') + gearSlots(game.worn, open ? picked?.item ?? null : null, open ? undefined : 'Press to open the bag', game.gear, game.gear, slot => backIn(game, slot)));
+    dashCalls = dashCalling();
+    put(worn, covered ? '' : (game.gear ? toolSlots(game.bag, !open && hand === WAND, calls === WAND ? '<span class="call" style="--at: 14%"><kbd>B</kbd>Build with your wand!</span>' : '') : '') + gearSlots(game.worn, open ? picked?.item ?? null : null, open ? undefined : 'Press to open the bag', game.gear, game.gear, slot => backIn(game, slot), dashCalls ? DASH_CALL : ''));
     const isNew = fresh().length;
     satchel.classList.toggle('has-new', isNew > 0);
     satchel.setAttribute('aria-label', isNew ? `Open the bag. New recipes: ${isNew}` : 'Open the bag');
@@ -795,7 +802,7 @@ export const bag: StartScreen = app => {
       const at = chest();
       if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > USE_REACH + 0.4)) show(false);
       if (leaving && !Object.values(game.worn).includes(leaving.item)) { const { item, from } = leaving; leaving = null; goesHome(item, from); }
-      if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && calling() !== calls) draw(); }
+      if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && (calling() !== calls || dashCalling() !== dashCalls)) draw(); }
       showing.waits = gifts.length > 0 || cards.length > 0;
       if ((gifts.length || cards.length) && !card.open && gift.item === null) {
         // On the longer first trail no card covers someone's first fight.

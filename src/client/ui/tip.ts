@@ -2,11 +2,12 @@
 // What it says is in tips.ts.
 import { rightOf } from '../../rules/clicks';
 import { aside } from './rows';
-import { COSTS, SPIRIT } from '../../rules/spirit';
+import { SPIRIT } from '../../rules/spirit';
+import { CONNECTS } from './board-text';
 import { isItemId, ITEMS, WEAR, wearOf, type ItemId, type WearSlot } from '../../rules/items';
 import { mark } from './kinds';
 import { TAG_NAMES } from './tags';
-import { isPatch, mostOf, PIECES, TAG_IDS, TAGS } from '../../rules/patchwork';
+import { drawOf, isPatch, mostOf, PIECES, TAG_IDS, TAGS } from '../../rules/patchwork';
 import { sews, statTable, usesOf } from './stats';
 import { TIPS } from './tips';
 import { explains, onExplain, WORDS, withWords } from './words';
@@ -22,8 +23,8 @@ export function kindLine(item: ItemId): string {
 }
 /** What a patch costs each time, with the newer kind of gear. */
 function costOf(item: ItemId): string {
-  const { chain, sewn } = PIECES[item] ?? {}, does = chain?.does, costs = !SPIRIT.on ? 0 : sewn && 'moment' in sewn ? COSTS.moment : does && does in COSTS ? COSTS[does as keyof typeof COSTS] : 0;
-  return costs ? aside(`Costs ${costs} spirit energy each time.`) : '';
+  const draws = drawOf(item);
+  return draws ? aside(`Draws ${draws} spirit energy each time. ${CONNECTS}`) : '';
 }
 /** What a main hand's tooltip says with the newer kind of gear: every one has a right click with a cooldown, and none needs both hands or a quiver. */
 function newer(item: ItemId, texts: readonly string[]): readonly string[] {
