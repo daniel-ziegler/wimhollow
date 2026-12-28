@@ -1,4 +1,4 @@
-// What people can cook, in worlds with gear: what goes in the pot, which mixes of three work, and what each dish is for. How cooking runs is in features/cooking.ts.
+// What people can cook, in worlds with gear: what goes in the pot, and which mixes of three work. What each dish does follows from its mix, see food.ts. How cooking runs is in features/cooking.ts.
 import { DISH_ITEMS } from './gear-items';
 
 export type DishId = keyof typeof DISH_ITEMS;
@@ -19,8 +19,6 @@ export const isPageFrom = (value: unknown): value is PageFrom => typeof value ==
 
 export interface Dish {
   mix: readonly [Ingredient, Ingredient, Ingredient];
-  /** What it should do besides healing, in one short line. An idea so far: nothing does it yet. Healing is in food.ts, and works. */
-  idea?: string;
   page?: PageFrom;
   /** It is chopped at a chopping table and never sees the pot, see features/slicing.ts. */
   chopped?: true;
@@ -28,19 +26,19 @@ export interface Dish {
 export const DISHES: Readonly<Record<DishId, Dish>> = {
   // Three of a kind: the same as eating one, but stronger.
   star_salad: { mix: ['starberry', 'starberry', 'starberry'], chopped: true },
-  dewberry_compote: { mix: ['dewberry', 'dewberry', 'dewberry'], idea: 'All healing in a fight is much stronger.' },
-  cloudberry_crumble: { mix: ['cloudberry', 'cloudberry', 'cloudberry'], idea: 'Every enemy you help beat gives health.' },
-  roasted_squash: { mix: ['bellsquash', 'bellsquash', 'bellsquash'], idea: '2 more hearts.' },
-  morel_skewers: { mix: ['moonmorel', 'moonmorel', 'moonmorel'], idea: 'Much more luck with rare finds.' },
-  glowcap_broth: { mix: ['glowcap', 'glowcap', 'glowcap'], idea: 'You glow brightly in the dark.' },
+  dewberry_compote: { mix: ['dewberry', 'dewberry', 'dewberry'] },
+  cloudberry_crumble: { mix: ['cloudberry', 'cloudberry', 'cloudberry'] },
+  roasted_squash: { mix: ['bellsquash', 'bellsquash', 'bellsquash'] },
+  morel_skewers: { mix: ['moonmorel', 'moonmorel', 'moonmorel'] },
+  glowcap_broth: { mix: ['glowcap', 'glowcap', 'glowcap'] },
   // Mixes: a little of each.
-  three_berry_pie: { mix: ['starberry', 'dewberry', 'cloudberry'], idea: 'Healing in a fight is a little stronger.' },
-  stuffed_squash: { mix: ['bellsquash', 'moonmorel', 'dewberry'], idea: '1 more heart, and a little luck.' },
+  three_berry_pie: { mix: ['starberry', 'dewberry', 'cloudberry'] },
+  stuffed_squash: { mix: ['bellsquash', 'moonmorel', 'dewberry'] },
   meadow_tart: { mix: ['starberry', 'starberry', 'dewberry'], page: 'forest' },
-  lantern_soup: { mix: ['bellsquash', 'glowcap', 'glowcap'], idea: '1 more heart, and you glow in the dark.', page: 'hollow' },
-  wartlock_stew: { mix: ['moonmorel', 'moonmorel', 'glowcap'], idea: 'Luck, and poison hurts you less.', page: 'wartlock' },
-  silk_soup: { mix: ['bellsquash', 'bellsquash', 'starberry'], idea: '1 more heart.', page: 'seamantis' },
-  cloud_pudding: { mix: ['cloudberry', 'cloudberry', 'starberry'], idea: 'A quicker dash.', page: 'bellwether' },
+  lantern_soup: { mix: ['bellsquash', 'glowcap', 'glowcap'], page: 'hollow' },
+  wartlock_stew: { mix: ['moonmorel', 'moonmorel', 'glowcap'], page: 'wartlock' },
+  silk_soup: { mix: ['bellsquash', 'bellsquash', 'starberry'], page: 'seamantis' },
+  cloud_pudding: { mix: ['cloudberry', 'cloudberry', 'starberry'], page: 'bellwether' },
 };
 
 /** The same mix always reads the same, whatever went in first. */

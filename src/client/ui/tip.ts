@@ -108,7 +108,7 @@ export class Tip {
   /** within: what it listens to. home: where the card goes. */
   constructor(private readonly within: HTMLElement, home = within) {
     this.card.id = 'tip'; this.card.hidden = true; this.card.setAttribute('role', 'tooltip');
-    home.append(this.card);
+    home.append(this.card); Tip.all.add(this);
     // On the whole page, because the world lies outside of `within`, and going there has to take it away.
     document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !e.buttons) { this.mouse = { x: e.clientX, y: e.clientY }; this.over(e.target, true); } });
     document.addEventListener('pointermove', e => {
@@ -132,6 +132,9 @@ export class Tip {
   }
 
   hide() { this.show(null); }
+  private static readonly all = new Set<Tip>();
+  /** Takes every card away, for something that is said in its place. */
+  static hideAll() { for (const tip of Tip.all) tip.hide(); }
   /** Shows it for a moment, such as when a key takes something in hand. Pointing at it keeps it. */
   peek(on: HTMLElement | null, ms: number) {
     if (!on || getComputedStyle(on).visibility === 'hidden') return;

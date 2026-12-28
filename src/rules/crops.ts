@@ -25,16 +25,12 @@ export const CROPS = {
   /** As fast and as good as in the grass, see features/plants.ts. */
   gem: { seed: 'gem_seed', fruit: 'glow_gem', grows: 120_000, again: 80_000, gives: [2, 2], back: 0.25 },
   elderberry: { seed: 'elderberry_seed', fruit: 'elderberry', grows: 6 * DAY, again: 3 * DAY, gives: [2, 4], back: 0.1 },
-  bell_oats: { seed: 'bell_oats_seed', fruit: 'bell_oats', grows: 3 * DAY, gives: [3, 5], back: 1 },
-  crook_barley: { seed: 'crook_barley_seed', fruit: 'crook_barley', grows: 4 * DAY, gives: [3, 5], back: 1 },
   lantern_gourd: { seed: 'lantern_gourd_seed', fruit: 'lantern_gourd', grows: 7 * DAY, gives: [2, 4], back: 1 },
   acorn_squash: { seed: 'acorn_squash_seed', fruit: 'acorn_squash', grows: 5 * DAY, gives: [2, 4], back: 1 },
   unicorn_carrot: { seed: 'unicorn_carrot_seed', fruit: 'unicorn_carrot', grows: 3 * DAY, gives: [3, 5], back: 1 },
   bilberry: { seed: 'bilberry_seed', fruit: 'bilberry', grows: 5 * DAY, again: 2 * DAY, gives: [2, 4], back: 0.1 },
   buckwheat: { seed: 'buckwheat_seed', fruit: 'buckwheat', grows: 3 * DAY, gives: [3, 5], back: 1 },
-  braided_rye: { seed: 'braided_rye_seed', fruit: 'braided_rye', grows: 5 * DAY, gives: [3, 5], back: 1 },
   button_squash: { seed: 'button_squash_seed', fruit: 'button_squash', grows: 4 * DAY, gives: [2, 4], back: 1 },
-  dusk_gourd: { seed: 'dusk_gourd_seed', fruit: 'dusk_gourd', grows: 8 * DAY, gives: [2, 4], back: 1 },
   heartbeet: { seed: 'heartbeet_seed', fruit: 'heartbeet', grows: 4 * DAY, gives: [3, 5], back: 1 },
   moon_truffle: { seed: 'moon_truffle_seed', fruit: 'moon_truffle', grows: 9 * DAY, gives: [2, 3], back: 1 },
   // These two lie in the Hollow anyway. Taking one there gives a spore the first time, and then now and again, see features/gathering.ts.
@@ -54,8 +50,8 @@ export const cropFrom = (seed: ItemId): CropId | null => CROP_IDS.find(id => CRO
 export const WILD = { fruit: 2, seed: 0.25, back: ROUND_MS } as const;
 export const WILD_CROPS = {
   wild_dewberry: 'dewberry', wild_bellsquash: 'bellsquash', wild_moonmorel: 'moonmorel', wild_cloudberry: 'cloudberry', wild_starberry: 'starberry',
-  wild_elderberry: 'elderberry', wild_bell_oats: 'bell_oats', wild_crook_barley: 'crook_barley', wild_lantern_gourd: 'lantern_gourd', wild_acorn_squash: 'acorn_squash', wild_unicorn_carrot: 'unicorn_carrot',
-  wild_bilberry: 'bilberry', wild_buckwheat: 'buckwheat', wild_braided_rye: 'braided_rye', wild_button_squash: 'button_squash', wild_dusk_gourd: 'dusk_gourd', wild_heartbeet: 'heartbeet', wild_moon_truffle: 'moon_truffle',
+  wild_elderberry: 'elderberry', wild_lantern_gourd: 'lantern_gourd', wild_acorn_squash: 'acorn_squash', wild_unicorn_carrot: 'unicorn_carrot',
+  wild_bilberry: 'bilberry', wild_buckwheat: 'buckwheat', wild_button_squash: 'button_squash', wild_heartbeet: 'heartbeet', wild_moon_truffle: 'moon_truffle',
 } as const satisfies Partial<Record<ThingKind, CropId>>;
 export type WildKind = keyof typeof WILD_CROPS;
 export const WILD_KINDS = Object.keys(WILD_CROPS) as WildKind[];
