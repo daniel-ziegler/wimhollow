@@ -430,8 +430,10 @@ const STABS: readonly Cut[] = [
   { thrust: true, body: [[-0.8, 0, 2, 0.4, 0, 0, 0.6, 0], [0.85, 0.3, 2.6, 1.3, 0, 0, 0.3, -0.9], [0.9, 0.3, 2.6, 1.3, 0, 0, 0.3, -0.9]], blade: [pointed(-0.04, 0.12, [-1.55, -0.5], 0.85), pointed(0, 0.03, [0.04, 0], 1.5), pointed(0, 0.03, [0.04, 0], 1.42)], from: 118, for: 56, rest: 300, holds: 130 },
   { thrust: true, body: [[-1.3, -0.22, 3, -1.1, 0, 0, 1, 0.3], [1.05, 0.5, 4.2, 1.7, 0, 0, 0.1, -1.1], [1.1, 0.48, 4.2, 1.7, 0, 0, 0.1, -1.1]], blade: [pointed(0, 0.08, [-2.1, -0.5], 1), pointed(0, -0.08, [0, -0.1], 1.75), pointed(0, -0.08, [0, -0.1], 1.65)], from: 340, for: 66, rest: 740, holds: 60 },
 ];
-/** The Silver Spear is held as a real one: side-on, with the back hand low at the hip and the other one ahead of the belly, so that the shaft runs along their side. calm: the same with nothing near. */
-const SPEAR_READY: Stance = [-1.05, 0.06, 1.8, 0.9, 0, 0, 0, 0], SPEAR_CALM: Stance = [-0.65, 0, 0, 0, 0, 0, 0, 0], SPEAR_READY_BLADE = pointed(0.12, 0.12, [-0.9, -1.1], 1), SPEAR_CARRY = pointed(0.16, 0.5, [-1.2, -1.3], 1.05);
+/** The Silver Spear is held low and across the body: the back hand by the pocket, the other one ahead of the belly with its elbow in, and the point ahead of the other side. calm: the same with nothing near. */
+const SPEAR_HOLD = tuned('edelweiss_spear', 'Between stabs', { across: 0.8, up: 0.42, near: 0.4, low: 1.12, turned: -0.3 }, { across: ['Points across the body', 0, 1.5], up: ['Points up', -0.1, 1], near: ['Across the body with enemies near', 0, 1.5], low: ['Back hand low', 0.8, 1.4], turned: ['Body turned to the side', -1.1, 0.4] });
+const spearReady = (): Stance => [SPEAR_HOLD.turned - 0.4, 0.06, 1.8, 0.9, 0, 0, 0, 0], spearCalm = (): Stance => [SPEAR_HOLD.turned, 0, 0, 0, 0, 0, 0, 0];
+const spearNear = () => pointed(SPEAR_HOLD.near, 0.16, [-1.1, -1.2], SPEAR_HOLD.low), spearCarried = () => pointed(SPEAR_HOLD.across, SPEAR_HOLD.up, [-1.3, -1.3], SPEAR_HOLD.low);
 /** The Silver Staff is longer below the hands than they are high, so they slide down to its end: across the body when somebody is near, and otherwise steeper. */
 const STAFF_READY: Blade = { ...two(-0.5, 0.5, [0.3, -0.3]), slide: 0.35 }, STAFF_CARRY: Blade = { ...two(-0.9, 0.85, [0.3, -0.35]), slide: 0.55 };
 /** A shield that is the weapon hangs beside them, and is held a little ahead once somebody is near. */
@@ -446,7 +448,7 @@ const WAITING: Stance = [0.3, 0.12, 1.4, 0.9, 0, 0, 0.6, 0.2], WAITING_BLADE = {
 const flatter = (cut: Cut): Cut => ({ ...cut, blade: cut.blade.map(b => ({ ...b, roll: Math.PI })) as unknown as Cut['blade'] });
 const RIMS: readonly [Cut, Cut] = [{ ...flatter(CLEAR[0]), from: 74, for: 88, rest: 270, holds: 90, oomph: 1.05 }, { ...flatter(CLEAR[1]), from: 76, for: 90, rest: 280, holds: 90, oomph: 1.05 }];
 /** How each weapon is held between two swings: ready for the next, and once nothing is near. */
-const HELD = (weapon: WeaponName): { stance: Stance; calm?: Stance; ready: Blade; carry: Blade } => kinOf(weapon) === 'willow_bow' ? { stance: BOW_READY, ready: bowReady(weapon), carry: bowReady(weapon) } : weapon === 'storm_staff' ? { stance: GREAT_READY, ready: STAFF_READY, carry: STAFF_CARRY } : kinOf(weapon) === 'greatsword' ? { stance: GREAT_READY, ready: GREAT_READY_BLADE, carry: GREAT_CARRY } : weapon === 'edelweiss_spear' ? { stance: SPEAR_READY, calm: SPEAR_CALM, ready: SPEAR_READY_BLADE, carry: SPEAR_CARRY } : kinOf(weapon) === 'acorn_shield' ? { stance: SHIELD_READY, ready: SHIELD_READY_BLADE, carry: CARRY } : isSword(weapon) ? { stance: READY, ready: swordHeld(), carry: swordHeld() } : { stance: READY, ready: READY_BLADE, carry: CARRY };
+const HELD = (weapon: WeaponName): { stance: Stance; calm?: Stance; ready: Blade; carry: Blade } => kinOf(weapon) === 'willow_bow' ? { stance: BOW_READY, ready: bowReady(weapon), carry: bowReady(weapon) } : weapon === 'storm_staff' ? { stance: GREAT_READY, ready: STAFF_READY, carry: STAFF_CARRY } : kinOf(weapon) === 'greatsword' ? { stance: GREAT_READY, ready: GREAT_READY_BLADE, carry: GREAT_CARRY } : weapon === 'edelweiss_spear' ? { stance: spearReady(), calm: spearCalm(), ready: spearNear(), carry: spearCarried() } : kinOf(weapon) === 'acorn_shield' ? { stance: SHIELD_READY, ready: SHIELD_READY_BLADE, carry: CARRY } : isSword(weapon) ? { stance: READY, ready: swordHeld(), carry: swordHeld() } : { stance: READY, ready: READY_BLADE, carry: CARRY };
 /** The maul's right click: it comes down further ahead, bites, and they throw their weight back to haul everything in. */
 const HOOKED: Cut = { ...STAMP, tracks: slams(330, 0.8), leaps: { high: 2.5, from: 235, to: 325 }, body: [STAMP.body[0], [0.45, 0.4, 4.8, 1.8, 0, 0, 0.2, -1, 0.7], [-0.85, -0.38, 3.6, -1.3, 0, 0, 0.9, 0.3, -0.35]], blade: [smashing(0), { ...smashing(1), far: 1.55 }, { ...smashing(1), far: 0.95 }], stays: 40, from: 225, for: 105, rest: 620, holds: 160, oomph: 1.5 };
 const WAYS: { readonly [W in Kin]?: readonly Cut[] } = { thorn_sword: CUTS, greatsword: GREAT, harvest_sickle: REAP, acorn_maul: [STAMP, STAMP, HOOKED] };
@@ -1106,8 +1108,8 @@ class CombatScene implements Scene {
         held.moves = null;
         const much = rushCharge(now - fight.charging.get(person.id)!), shake = this.calm.matches ? 0 : Math.sin(now / 11) * 0.016 * much ** 2, t = ease(13);
         person.drawn = Math.min(1, person.drawn + seconds / 0.075);
-        held.stance = each(held.stance, each(SPEAR_READY, COILED, 0.45 + 0.55 * much), t);
-        const blade = blend(held.blade, blend(SPEAR_READY_BLADE, COILED_BLADE, 0.45 + 0.55 * much), t); held.blade = { ...blade, yaw: blade.yaw + shake, glow: 0.9 * much };
+        held.stance = each(held.stance, each(spearReady(), COILED, 0.45 + 0.55 * much), t);
+        const blade = blend(held.blade, blend(spearNear(), COILED_BLADE, 0.45 + 0.55 * much), t); held.blade = { ...blade, yaw: blade.yaw + shake, glow: 0.9 * much };
         if (held.more) held.more = calmer(held.more, t);
       } else if (!down && isHeld(weapon) && fight.charging.has(person.id)) {
         held.moves = null; held.fought = now;

@@ -20,8 +20,6 @@ const WHY: Record<string, string> = {
 
 export type Dictating = 'off' | 'waiting' | 'listening' | 'ending';
 export const canDictate = !!Listening;
-/** Whether the browser already lets this page use the microphone, so that nobody is asked by surprise. */
-export async function microphoneAllowed(): Promise<boolean> { try { return (await navigator.permissions.query({ name: 'microphone' as PermissionName })).state === 'granted'; } catch { return false; } }
 
 export class Dictation {
   state: Dictating = 'off';
