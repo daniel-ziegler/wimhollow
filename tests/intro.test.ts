@@ -9,7 +9,7 @@ import { CAIRN_PLACE_IDS, gardensOf, puzzlesAt } from '../src/rules/features/puz
 import { teach } from '../src/rules/features/teaching';
 import { RECIPES, recipesOf } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
-import { isPatch } from '../src/rules/patchwork';
+import { isPatch, needsPendant } from '../src/rules/patchwork';
 import { FROM_PARTS, LATE } from '../src/rules/teaches';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
@@ -77,14 +77,16 @@ it('goes on after the first puzzle, and in worlds that stood at the lantern', ()
 
 it('teaches every patch after the trail', () => {
   const w = world();
-  w.adventure.give(w.ada, { needle: 1, thorn_sword: 1, bramble_thorn: 1 }); w.adventure.learn('blue_pendant'); w.adventure.remember(GUIDE_NOTE, 'done'); w.wait(1000);
-  // These come with the first pendant.
-  expect(knows(w, 'woodpecker', 'firecracker')).toEqual([]);
+  w.adventure.give(w.ada, { needle: 1, thorn_sword: 1, bramble_thorn: 1 }); w.adventure.remember(GUIDE_NOTE, 'done'); w.wait(1000);
   // Every puzzle there is brings all of them.
   for (const { id } of gardens) w.solve(id);
   for (const place of w.adventure.thingsOf('cairns')) w.adventure.change(place, { solved: true });
   for (const place of CAIRN_PLACE_IDS) for (const puzzle of puzzlesAt(place)) teach(w.adventure, puzzle);
-  expect(recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && !w.adventure.knows(id) && ![...Object.values(FROM_PARTS).flat(), ...LATE].includes(id))).toEqual([]);
+  const left = () => recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && !w.adventure.knows(id) && ![...Object.values(FROM_PARTS).flat(), ...LATE].includes(id));
+  // Those that need energy come with the first pendant, also when no puzzle is left.
+  expect(left().filter(id => !needsPendant(RECIPES[id].makes))).toEqual([]); expect(left()).toContain('firecracker');
+  w.adventure.give(w.ada, { ember: 1 }); w.wait(1000);
+  expect(left()).toEqual([]);
 }, 120_000);
 
 it('takes out the workbenches that used to stand ready, and never one that somebody put down', () => {
