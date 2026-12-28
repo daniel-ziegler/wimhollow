@@ -22,8 +22,8 @@ export type StorageNews = { open: number } | { says: WimLineId }
 
 /** How close you have to be to pick up what a thief dropped, in tiles. */
 const PICK_UP = 0.9;
-/** How far from someone their things land, and how much room each has from others that lie there, in tiles. */
-const NEAREST = 0.7, FARTHEST = 2.4, APART = 0.55;
+/** How far from someone their things land, and how much room each has from others that lie there, in tiles. Within USE_REACH, so that E takes it back from where they stand. */
+const NEAREST = 0.7, FARTHEST = USE_REACH - 0.1, APART = 0.55;
 /** Counts treetops as this much bigger, so that no part of an item is under their leaves. */
 const CROWN = 1.3;
 /** Which ways to try, from where someone aims, in radians. */

@@ -3,6 +3,7 @@ import { ITEM_IDS, ITEMS, type ItemId, type Items } from '../../../rules/items';
 import { arriving } from '../../arriving';
 import { canSew } from '../../sewing';
 import { isPatch, kindWord } from '../kinds';
+import { moments } from '../moments';
 import { picture } from '../pictures';
 import './gathering.css';
 import type { StartScreen } from './screen';
@@ -14,7 +15,7 @@ const MOST = 4;
 
 export const gathering: StartScreen = ({ game }) => {
   const list = document.createElement('div');
-  list.id = 'gathered'; list.setAttribute('role', 'status');
+  list.id = 'gathered'; list.setAttribute('role', 'status'); list.append(moments.element);
   document.getElementById('hud')!.append(list);
   const lines = new Map<ItemId, { element: HTMLElement; count: number; until: number }>();
   let before: Items = game.bag;
@@ -36,7 +37,7 @@ export const gathering: StartScreen = ({ game }) => {
   }
   return {
     // What you had already is no news.
-    welcome() { before = game.bag; lines.clear(); later.clear(); arriving.clear(); list.replaceChildren(); },
+    welcome() { before = game.bag; lines.clear(); later.clear(); arriving.clear(); list.replaceChildren(moments.element); },
     changed() {
       if (game.bag === before) return;
       for (const item of ITEM_IDS) { const more = (game.bag[item] ?? 0) - (before[item] ?? 0); if (more > 0) { if (arriving.has(item)) later.set(item, (later.get(item) ?? 0) + more); else got(item, more); } }
