@@ -223,6 +223,17 @@ describe("the Wooden Staff's beam", () => {
     m.run(100); m.adventure.take(ada, { bloom_staff: 1 }); m.adventure.give(ada, { greatsword: 1 }); m.run(1900);
     const before = swings(); m.punch(ada, 0); m.ask(ada, 'healing', { stop: true }); m.punch(ada, 0); expect(swings()).toBe(before + 1);
   });
+  it('ends with a dash, and goes on right out of it for whoever still holds the button', () => {
+    // The next cast is asked for during the dash, or a moment before its first step is here.
+    for (const early of [false, true]) {
+      const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff', 'leather_boots'), foe = m.imp(X + 3, Z), hits = () => m.news('combat').filter(n => n.hit === foe.id).length;
+      const dash = () => m.world.receive(ada, ada.received + DASH.steps.length, DASH.steps.map((_, i) => ({ dx: 0, dz: 1, dash: i + 1 }))), again = () => m.ask(ada, 'combat', { punch: 0, seen: 0, leaps: true, at: [foe.x, foe.z] });
+      m.run(300); m.ask(ada, 'combat', { punch: 0, seen: 0, at: [foe.x, foe.z] }); m.run(600); expect(hits()).toBe(1);
+      dash(); if (!early) { m.run(STEP_MS); expect(m.news('healing').at(-1)).toEqual({ ends: ada.id }); }
+      again(); m.run(500);
+      expect(m.news('healing').at(-1), `${early}`).toMatchObject({ beam: ada.id, foe: foe.id }); expect(hits()).toBe(2);
+    }
+  });
 });
 
 describe('healing', () => {

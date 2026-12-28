@@ -8,4 +8,5 @@
 #hud dl.words dt::after { content: ": "; }
 #hud dl.words dd { display: inline; margin: 0; }
 /* On a phone the words of a tooltip can be tapped. The rest of it lets a finger through. */
+#tip.points u[data-tip] { pointer-events: auto; padding: .15rem 0; cursor: help; }
 @media (pointer: coarse) { #tip u { pointer-events: auto; padding: .35rem .1rem; } }
