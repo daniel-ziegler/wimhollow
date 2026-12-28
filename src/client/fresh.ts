@@ -36,6 +36,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'net-imp', name: 'New enemy: the Snare imp throws nets', line: 'The one with the net over its head stays away and throws where you stand. Step or dash out of the circle. In a net, swing three times to tear it, or let a friend hit you free. If the net misses you, it can catch the other imps. Walk up to it and it runs until it is out of breath. Its sliders are under Enemies.', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'netter,imp*3', remade: 'netter', tests: 'done' },
   // The new versions of enemies, one after the other. /?test=new-enemies begins with the first.
   { id: 'new-cub', name: 'Enemy 1 of 10: Thistlurk, was the Thistle cub', line: 'It creeps up while you look away. Turn around in time and it gets a fright, which is your chance. After a few hits it closes up. Its buttons and sliders are under Enemies, and so is the old version.', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'cub*2', remade: 'cub', tests: 'done' },
   { id: 'new-fleecer', name: 'Enemy 2 of 10: Woolgather, was the Fleecer', line: 'It makes two quick stitches and then a long one. After the long one its needles are stuck in the ground, so that is when to hit it. Its buttons and sliders are under Enemies, and so is the old version.', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'fleecer', remade: 'fleecer', tests: 'done' },

@@ -28,6 +28,8 @@ const CREWS: { readonly [K in ImpKind]: { readonly forest?: Crews; readonly holl
   oompaw: { mountain: [['oompaw', 'imp', 'imp', 'imp', 'imp'], ['oompaw', 'moletain', 'imp', 'imp', 'imp']] },
   moletain: { mountain: [['moletain', 'oompaw', 'imp', 'imp', 'imp'], ['moletain', 'imp', 'imp', 'imp', 'imp']] },
   fleecer: { mountain: [['fleecer', 'imp', 'imp', 'fleecer', 'imp'], ['fleecer', 'oompaw', 'imp', 'imp', 'imp']] },
+  // It leads nobody.
+  netter: {},
 };
 
 /** Who lives in this home, or null for a pack of its own kind. way: tiles from the start. room: how much there is around it, as `roomAt` says. */
