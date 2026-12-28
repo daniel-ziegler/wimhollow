@@ -51,6 +51,8 @@ describe('the pull of an attack', () => {
       expect([b.game.position.x, b.game.position.z], `${weapon} ${i}`).toEqual([x, z]);
       b.run(time - contact + pullShape(weapon, i).before + STEP_MS);
       expect(Math.abs(b.fight.boss.x - b.game.position.x) - 0.5).toBeGreaterThan(0.5);
+      // The last small step may still wait to be sent.
+      b.game.hurry();
       for (const m of b.sent.slice(read)) if (m.t === 'walk') { const r = parseClientMessage(JSON.stringify(m)); if (r?.t === 'walk') world.receive(ada, r.seq, r.moves); }
       read = b.sent.length;
       for (let n = 0; n < 40; n++) world.step(STEP_MS);
