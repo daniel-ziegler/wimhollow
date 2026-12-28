@@ -152,7 +152,7 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'pla
       if (!things.some(t => t.kind === 'cooking_fire')) return make('cooking_fire', 'cooking fire', 'to cook on');
       // The easy dishes of the book are three of a kind.
       const kinds = [...new Set(BASICS.map(id => DISHES[id].mix[0]))], have = Math.max(...kinds.map(one => bag[one] ?? 0));
-      return have >= 3 ? { text: 'Cook three of a kind at your cooking fire', places: fire } : { text: `Gather three of a kind to cook: ${kinds.map(one => itemInfo(one).name).join(' or ')}`, count: `${have}/3`, places: near(t => { const crop = wildCrop(t); return crop !== null && (kinds as readonly string[]).includes(crop) && !t.state.gone; }) };
+      return have >= 3 || things.some(t => t.kind === 'cooking_fire' && t.state.mix) ? { text: 'Cook three of a kind at your cooking fire', places: fire } : { text: `Gather three of a kind to cook: ${kinds.map(one => itemInfo(one).name).join(' or ')}`, count: `${have}/3`, places: near(t => { const crop = wildCrop(t); return crop !== null && (kinds as readonly string[]).includes(crop) && !t.state.gone; }) };
     }
     case 'grow': {
       const { dishes } = STATION[1]!, made = cookbook.book.made.length;
