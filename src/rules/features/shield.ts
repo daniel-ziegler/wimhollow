@@ -23,6 +23,8 @@ export const GUARD = {
   out: 1.35, calm: 250,
   /** So long after a clean block, in milliseconds, the next strike is the last one of the combo. */
   answers: 1200,
+  /** Raising it ends a strike. The next one can begin so long after the blow has landed, and no sooner than `least` after that strike began, or at once if the blow never landed. In milliseconds. */
+  soon: 60, least: 260,
 } as const;
 /** What each shield gives whoever wears it, all the time and without holding it up. */
 export interface Gives { health: number; /** See `lessBy`. */ armor: number }
@@ -32,8 +34,11 @@ export const givesOf = (item: ItemId): Readonly<Gives> => (SHIELDS as { [I in It
 export function givenBy(worn: Worn): Readonly<Gives> { const slot = shieldSlot(worn), item = slot && worn[slot]; return item ? givesOf(item) : NOTHING; }
 /** What part of each hit armor takes off. Every point makes health last 1% longer against hits, so more of it is always worth the same and nobody ever becomes invulnerable. */
 export const lessBy = (armor: number) => armor / (100 + armor);
-/** A shield that is thrown and comes back. far and wide: in tiles. fast and home: in tiles a second, on the way out and on the way back. hangs: how long it stays where it turns, in milliseconds. back: this part of its damage on the way back. near: so close to the hand it is caught. */
-export const THROW = { far: 5.5, wide: 0.5, fast: 17, home: 19, hangs: 70, back: 0.5, near: 0.55 };
+/** A shield that is thrown and comes back. far and wide: in tiles. fast and home: in tiles a second, on the way out and on the way back. pull: the same, once whoever threw it wants to block and pulls it back. hangs: how long it stays where it turns, in milliseconds. back: this part of its damage on the way back. near: so close to the hand it is caught. */
+export const THROW = { far: 5.5, wide: 0.5, fast: 17, home: 19, pull: 50, hangs: 70, back: 0.5, near: 0.55 };
+
+/** When the next strike can begin after raising a shield ended one that began at 0. Both sides ask this. */
+export const freeAfter = (contact: number, quick: number) => Math.max(contact / quick + GUARD.soon, GUARD.least);
 
 /** What it does to a blow: `clean` stops it, `held` halves it. */
 export type Stops = 'clean' | 'held' | null;
