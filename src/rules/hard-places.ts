@@ -11,6 +11,8 @@ export const HARD = {
   // The large ones, whose edge the old stones mark. Whoever passes those is warned every time, until they have beaten the Seamantis. Becca asked for that.
   hollow: { line: 'warn.hollow' }, giants: { line: 'warn.giants' }, brook: { line: 'warn.brook' }, birches: { line: 'warn.birches' }, flowers: { line: 'warn.flowers' },
   caps: { line: 'warn.caps' }, shelves: { line: 'warn.shelves' }, puffs: { line: 'warn.puffs' }, glow: { line: 'warn.glow' },
+  // Everything past the bridges from the start, on land where a deep river runs around that.
+  woods: { line: 'warn.woods' },
   // The small ones with one kind of enemy, see REGIONS in wide-map.ts. They have no stones, so he says something once, before they walk in.
   'region-camp': { level: 3, line: 'warn.camp' }, 'region-camp2': { level: 4, line: 'warn.camp' }, 'region-down': { level: 3, line: 'warn.down' }, 'region-down2': { level: 4, line: 'warn.down' },
   'region-honey': { level: 3, line: 'warn.honey' }, 'region-bells': { level: 4, line: 'warn.glow' }, 'region-spin': { level: 4, line: 'warn.puffs' }, 'region-caps': { level: 4, line: 'warn.caps' },
@@ -24,9 +26,19 @@ export const isHardId = (id: unknown): id is HardId => typeof id === 'string' &&
 export function hardGround({ map }: Pick<Land, 'map'>, x: number, z: number): HardId | null {
   const { wild } = map;
   if (!wild?.area) return null;
-  const id = AREAS[wild.area(x, z)]?.id ?? ((wild.hollow?.(x, z) ?? 0) > 0.5 ? 'hollow' : null);
+  const id = AREAS[wild.area(x, z)]?.id ?? ((wild.hollow?.(x, z) ?? 0) > 0.5 ? 'hollow' : wild.start && !wild.start(x, z) ? 'woods' : null);
   return isHardId(id) ? id : null;
 }
+/** How hard it is there on such land: the levels that Becca gave the areas. */
+const LEVELS: { readonly [place in HardId]?: number } = { woods: 2.5, hollow: 3, giants: 4, birches: 4, brook: 4, flowers: 5, caps: 5, shelves: 5, puffs: 5, glow: 6 };
+/** Only on land with a start of its own, and past it. Elsewhere it is the distance that counts, see features/tier-spread.ts. */
+export function levelThere(land: Pick<Land, 'map'>, x: number, z: number): number | null {
+  if (!land.map.wild?.start) return null;
+  const id = hardGround(land, x, z);
+  return (id && LEVELS[id]) ?? 1;
+}
+/** Whether a place counts as beside a harder one: from open land into an area, or out of the start. */
+export const hardness = (id: HardId | null) => (id === null ? 0 : id === 'woods' ? 1 : 2);
 /** Which one a spot is in, the small ones first. */
 export function hardAt(land: Pick<Land, 'map'>, x: number, z: number): HardId | null {
   const region = land.map.places?.regions.find(r => far(r, { x, z }) < r.radius), id = region && `region-${region.id}`;

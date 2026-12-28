@@ -7,7 +7,8 @@ import { query, TEST } from '../address';
 import { draft, isSuggested, keepDraft, linkTo } from './patch-kept';
 import { picture } from './pictures';
 import { canSend, copiesInstead, describeSetup, onCopyInstead, sendSetup } from './setup';
-import { patchLines } from './tip';
+import { MORE_TIPS, patchLines, Tip } from './tip';
+import { hands } from '../hands';
 import './patch-plan.css';
 
 const nameOf = (item: ItemId) => ITEMS[item].name, few = (items: readonly ItemId[], last: string) => items.length > 3 ? `${items.slice(0, 2).map(nameOf).join(', ')} and ${items.length - 2} more` : items.map(nameOf).join(', ').replace(/, ([^,]*)$/, ` ${last} $1`);
@@ -28,7 +29,7 @@ const options = <T extends string>(ids: readonly T[], says: (id: T) => string, n
 
 export function patchPlan() {
   if (TEST !== 'patches' || query.get('step') !== null) return;
-  const mine = draft(), box = document.createElement('section'), menu = document.createElement('div');
+  const mine = draft(), box = document.createElement('section'), menu = document.createElement('div'), tips = document.createElement('div');
   let sure = false, busy = false, said = '', picked: ItemId | null = null, dragged: ItemId | null = null;
   box.id = 'patch-plan'; box.setAttribute('aria-label', 'The order of the patches'); menu.className = 'menu'; menu.hidden = true; menu.setAttribute('role', 'dialog');
   const steps = () => mine.plan.steps, stepOf = (id: string | undefined) => steps().find(s => s.id === id)!, homeOf = (patch: ItemId) => steps().find(s => s.patches.includes(patch)) ?? null;
@@ -53,7 +54,7 @@ export function patchPlan() {
   }
   function shift(step: PlanStep, to: number) { const all = steps(), from = all.indexOf(step); if (to < 0 || to >= all.length || to === from) return; all.splice(from, 1); all.splice(to, 0, step); changed(...all.slice(Math.min(from, to), Math.max(from, to) + 1)); }
 
-  const chip = (item: ItemId, opens: boolean, still = false) => `<button type="button" class="chip${opens ? ' opens' : ''}" data-patch="${item}"${still ? '' : ' draggable="true"'}>${picture(item)}<span>${nameOf(item)}</span></button>`;
+  const chip = (item: ItemId, opens: boolean, still = false) => `<button type="button" class="chip${opens ? ' opens' : ''}" data-patch="${item}"${hands.touch ? '' : ` data-tip="plan-${item}"`}${still ? '' : ' draggable="true"'}>${picture(item)}<span>${nameOf(item)}</span></button>`;
   function row(step: PlanStep, at: number, problems: readonly string[]): string {
     const { id } = step, done = mine.approved.has(id), note = mine.comments[id] ?? '', first = step.patches.slice(0, step.first), rest = step.patches.slice(step.first);
     const head = `<header><b class="nr">${at + 1}</b><div><h2>${nameOfStep(id)}</h2><p>${IDEAS[id]}</p></div>${done ? '' : `<span class="moves"><button type="button" data-do="up" aria-label="Move this step up"${at ? '' : ' disabled'}>↑</button><button type="button" data-do="down" aria-label="Move this step down"${at < steps().length - 1 ? '' : ' disabled'}>↓</button></span>`}</header>`;
@@ -65,9 +66,9 @@ export function patchPlan() {
   }
   function draw() {
     const problems = problemsOf(mine.plan), down = box.scrollTop, done = mine.approved.size, all = steps().length, wrongs = steps().map((_, i) => warnings(problems.filter(p => p.step === i))), bad = wrongs.filter(w => w.length).length;
-    box.innerHTML = `<div class="top"><div><h1>The order of the patches</h1><p>${done} of ${all} steps approved.${bad ? ` ${bad === 1 ? '1 step has' : `${bad} steps have`} a warning.` : ''} Press a patch to read and move it, or drag it.</p></div><div class="acts">${isSuggested(mine.plan) ? '' : `<button type="button" data-do="reset">${sure ? 'Press again to lose your changes' : 'Back to the suggestion'}</button>`}<button type="button" class="send" data-do="send"${busy ? ' disabled' : ''}>${busy ? 'Sending' : copiesInstead() ? 'Copy for Claude' : 'Send to Claude'}</button></div><p class="said" role="status">${said}</p></div>`
+    box.innerHTML = `<div class="top"><div><h1>The order of the patches</h1><p>${done} of ${all} steps approved.${bad ? ` ${bad === 1 ? '1 step has' : `${bad} steps have`} a warning.` : ''} ${hands.touch ? 'Press a patch to read and move it.' : 'Point at a patch to read it. Click it to move it, or drag it.'}</p></div><div class="acts">${isSuggested(mine.plan) ? '' : `<button type="button" data-do="reset">${sure ? 'Press again to lose your changes' : 'Back to the suggestion'}</button>`}<button type="button" class="send" data-do="send"${busy ? ' disabled' : ''}>${busy ? 'Sending' : copiesInstead() ? 'Copy for Claude' : 'Send to Claude'}</button></div><p class="said" role="status">${said}</p></div>`
       + `<ol>${steps().map((s, i) => row(s, i, wrongs[i]!)).join('')}</ol><section class="aside" data-aside><h2>Set aside</h2><p>${mine.plan.aside.length ? 'Nobody gets these.' : 'Drag a patch here if it shouldn’t come at all.'}</p><div class="chips">${mine.plan.aside.map(p => chip(p, false)).join('')}</div></section>`;
-    box.append(menu); box.scrollTop = down;
+    box.append(menu, tips); box.scrollTop = down;
   }
   function openMenu(patch: ItemId | null) {
     picked = patch; menu.hidden = !patch;
@@ -121,5 +122,8 @@ export function patchPlan() {
   describeSetup(() => ({ link: linkTo(mine.plan), plan: planText(mine.plan), approved: [...mine.approved], comments: mine.comments }));
   onCopyInstead(draw);
   document.body.append(box);
+  // What the patch does, as in the menu. The game's own tooltip would only say that nobody here has a Needle.
+  for (const item of [...steps().flatMap(s => s.patches), ...mine.plan.aside]) MORE_TIPS.set(`plan-${item}`, () => `<div class="tip-text"><h2>${nameOf(item)}</h2>${patchLines(item)}</div>`);
+  new Tip(box, tips);
   draw();
 }
