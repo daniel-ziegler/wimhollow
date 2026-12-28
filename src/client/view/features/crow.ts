@@ -12,7 +12,7 @@ import { Batch } from '../ink';
 import { shapeOfItem } from '../items';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
-import { bare, join, part, put } from '../shapes';
+import { bare, join, part } from '../shapes';
 import { heights } from './cairns';
 import { Crow, PERCH, type Pose } from './crow-figure';
 import type { FeatureView, Scene } from './scene';
@@ -23,10 +23,9 @@ const FLY_MS = 620, PECK_MS = 520, FOOD_MS = 460, GULP_MS = 420, NO_MS = 900, GR
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2);
 
-/** Two coral twigs laid across each other: no fence here. */
+/** Two plain coral sticks laid across each other: no fence here. */
 const twigs = () => join([0.78, -0.72].flatMap((turn, i) => [
   part(new THREE.CylinderGeometry(0.028, 0.036, 0.5, 7).rotateX(Math.PI / 2).rotateY(turn), corals[1], 0, 0.035 + i * 0.045),
-  part(put(new THREE.CylinderGeometry(0.016, 0.022, 0.13, 6), [Math.sin(turn) * 0.12 + 0.03, 0.075 + i * 0.045, Math.cos(turn) * 0.12], [0.5, turn, 0.7]), corals[1]),
   bare(part(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 7).rotateX(Math.PI / 2).translate(0, 0, 0.25).rotateY(turn), corals[3], 0, 0.035 + i * 0.045)),
 ]));
 /** Small pegs along a furrow with teal string between them: the fence goes here. */

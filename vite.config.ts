@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { defineConfig, runnerImport, type Plugin } from 'vite';
 import { mergedLately } from './scripts/merged';
@@ -20,6 +22,8 @@ function newestPull(): { number: number; title: string } | null {
   return null;
 }
 const pull = newestPull();
+/** The branch that Cloudflare builds, or empty on this computer. */
+const branch = process.env.WORKERS_CI_BRANCH ?? '';
 /** When this version was made. A page with a later one has everything that an earlier one had. */
 const made = Date.now();
 /** What was merged lately, for the lists on the pages for trying things. */
@@ -69,6 +73,17 @@ const versionFile: Plugin = {
   },
 };
 
+/** A test copy sends its comments to the prototype (client/ui/note-pass-on.ts). Everywhere else the page may only talk to its own address. */
+const copyMayTell: Plugin = {
+  name: 'copy-may-tell',
+  writeBundle({ dir }) {
+    if (!dir || ['', 'main', 'prototype'].includes(branch)) return;
+    const file = join(dir, '_headers'), had = readFileSync(file, 'utf8'), now = had.replace("connect-src 'self'", "connect-src 'self' https://*.workers.dev");
+    if (now === had) throw new Error('public/_headers has no connect-src to widen');
+    writeFileSync(file, now);
+  },
+};
+
 /** The land everyone plays on, made ahead for the server. Not while `npm run dev` builds again and again, because it takes seconds. */
 const landAhead: Plugin = {
   name: 'land-ahead',
@@ -96,7 +111,7 @@ const asFiles = (path: string) => /\/(mountain|market)\/pictures\//.test(path) ?
 // WORLD=wide SHOW=between begins in her glade in the world everyone plays in, with every patch in the bag, boards to load, levels, and fights to try them in.
 // WORLD=gear SHOW=offhands begins in a meadow with every weapon and damage off-hand to try, with any pendant and patch.
 // WORLD=gear SHOW=farm begins beside a garden plot and a planter, with a pail and seeds.
-// WORLD=gear SHOW=cooking begins beside a cooking fire, with plenty to put in the pot.
+// WORLD=gear SHOW=station AT=53.2,67.6 begins beside a cooking station, with all that it takes to cook and to upgrade it.
 // WORLD=gear SHOW=board DEV=1 begins at the patchwork board in the bag, with patches on it, and a free pocket.
 // WORLD=gear SHOW=items begins beside a workbench with a full bar, a mixed bag and enough to craft with.
 // SHOW=worn begins with a sword, boots and the wand.
@@ -128,6 +143,6 @@ export default defineConfig(({ mode }) => {
   return {
     define: { __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __MADE__: String(made), __MERGED__: JSON.stringify(merged), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
     build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : asFiles, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
-    plugins: trying ? [onePage] : [stylesInside, versionFile, landAhead],
+    plugins: trying ? [onePage] : [stylesInside, versionFile, landAhead, copyMayTell],
   };
 });

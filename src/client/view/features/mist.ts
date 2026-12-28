@@ -10,6 +10,7 @@ import { COLORS } from '../palette';
 import { join, part, put } from '../shapes';
 import { SKY } from '../sky';
 import { ClosingMist, MIST_GLSL } from './mist-close';
+import { TempleLight } from './temple-light';
 import { Veil } from './veil';
 import type { FeatureView, Scene } from './scene';
 import { between as smooth } from '../../../rules/numbers';
@@ -75,11 +76,12 @@ export class MistScene implements Scene {
   private readonly close = new ClosingMist();
   private readonly veil = new Veil();
   readonly lamps = this.veil.lamps;
+  private readonly found = new TempleLight();
 
   constructor(private readonly game: Game) {
     this.sheets.renderOrder = LAST;
     this.sheets.frustumCulled = false;
-    this.group.add(this.sheets, this.veil.group, this.snores.group, this.questions.group);
+    this.group.add(this.sheets, this.veil.group, this.found.mesh, this.snores.group, this.questions.group);
   }
 
   /** Four strips around the world for each sheet, from the lowest to the highest, with nothing over the clear middle. */
@@ -124,14 +126,14 @@ export class MistScene implements Scene {
     return PARTS.narrow + (PARTS.wide - PARTS.narrow) * (1 - smooth(PARTS.open, PARTS.from, far));
   }
 
-  frame(now: number, elapsed: number) {
+  frame(now: number) {
     const { size } = this.game.land.map, mine = mistOf(this.game);
     if (size !== this.size) this.lay(size);
     mine.frame(now);
     this.values.uTime.value = now / 1000 % 5000;
     this.values.uGap.value = this.gap(); this.values.uIsland.value = this.game.land.map.wild?.coast ? 1 : 0;
     const at = this.game.me?.shown; this.values.uUp.value = at && this.game.land.beyond(at.x, at.z) && !this.game.land.inMarket(at.x, at.z) ? 1 : 0;
-    this.veil.frame(this.game, mine, now, elapsed);
+    this.veil.frame(this.game, mine, now); this.found.frame(this.game, mine, now, this.lamps);
     this.close.frame(this.values.uTime.value, mine.cover);
     const snores: THREE.Matrix4[] = [], questions: THREE.Matrix4[] = [];
     for (const [id, at] of mine.asleep) { const person = this.game.people.get(id); if (!person || !this.sleeper(person, now - at, snores, questions)) mine.asleep.delete(id); }

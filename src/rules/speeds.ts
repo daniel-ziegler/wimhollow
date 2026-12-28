@@ -2,8 +2,19 @@
 // Browsers measure in client/speed-watch.ts, server/speed-save.ts keeps it. The game itself never reads any of it.
 import { cleanName } from './protocol';
 
-/** Where the server takes these and hands them out, to whoever has the family code. With ?all it hands out everything, otherwise the words of `Speeds`. */
+/** Where the server takes these and hands them out, to whoever has the family code or a key. With ?all it hands out every report, otherwise the words of `Speeds`. ?after and ?before pick a time, see `readPeriod`. */
 export const SPEEDS_PATH = '/api/speed';
+/** Fingerprints (SHA-256) of keys that read frame rates and nothing else, one for each person whose Claude reads them (docs/speeds.md). `READER` in notes.ts reads them too. The keys themselves are never in the repository. */
+export const SPEED_READERS: readonly string[] = [
+  '16e88d8e98dff30ca84760d2a7e3d5360557aef93000c3f34da91b57fa9d2cb5',
+];
+/** From when to when reports came, in milliseconds: the first moment counts, the last one doesn't. */
+export interface Period { from: number; to: number }
+/** Both are times such as 2026-12-28T06:11Z and can be left out. Null if one is no time. */
+export function readPeriod(after: string | null, before: string | null): Period | null {
+  const from = after === null ? 0 : Date.parse(after), to = before === null ? Number.MAX_SAFE_INTEGER : Date.parse(before);
+  return Number.isNaN(from) || Number.isNaN(to) ? null : { from, to };
+}
 /** The most letters in one report. */
 export const MOST_IN_REPORT = 12_000;
 /** A picture that takes longer than this is a stutter that people see. */

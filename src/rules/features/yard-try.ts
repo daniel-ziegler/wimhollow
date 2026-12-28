@@ -3,28 +3,29 @@
 import type { Adventure } from '../adventure';
 import { RARITIES as IN_TREES } from '../chopping';
 import { onYard } from '../craft-yard';
-import { CROP_IDS, RIPE, WILD_KINDS } from '../crops';
+import { CROP_IDS, lovesShade, RIPE, WILD_KINDS } from '../crops';
 import { isItemId, isRecipeId, itemInfo, itemsOf, listItems, recipesOf, TOOLS, toolSlotOf, type ItemId, type Items } from '../items';
 import { ORES, type Ore } from '../mining';
 import type { ThingKind } from '../things';
 import type { Player } from '../world';
+import { COOKS } from '../cooks';
 import { DISH_IDS, EMPTY_BOOK } from '../dishes';
 import { emptyBar, hasPlaced } from './bag';
 import { hastenTrees, wish as fromTrees } from './chopping';
-import { writeBook } from './cooking';
+import { setSkill, skillOf, writeBook } from './cooking';
 import { farming } from './farming';
 import { BACK_AFTER_MS } from './gathering';
 import { wish as fromRocks } from './mining';
 
 /** What people use, and where it stands: so many tiles to the right of the middle, and so many up the screen. */
-const STATIONS: readonly (readonly [kind: ThingKind, right: number, up: number])[] = [['workbench', 0, 3.2], ['storage_chest', 2.4, 3], ['cooking_fire', -2.6, 2.2], ['chopping_table', -4.4, 0.4]];
+const STATIONS: readonly (readonly [kind: ThingKind, right: number, up: number, state?: { step: number }])[] = [['workbench', 0, 3.2], ['storage_chest', 2.4, 3], ['cooking_fire', -2.6, 2.2, { step: 4 }]];
 /** Kinds that change by themselves after a while, and so can be hurried. */
 const GROWS: readonly ThingKind[] = ['planter', 'pickup', 'ore_rock', 'gem_plant', ...WILD_KINDS];
 
 /** How much faster than usual things grow, and come back. */
 export const SPEEDS = [1, 10, 100] as const;
-/** What the page can ask for. dishes: which the recipe book shows. knows: only these recipes. find: this falls out of every rock and tree, and null is as usual. tool: this one, and none of the others of its kind. */
-export type YardAsk = { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'none' };
+/** What the page can ask for. dishes: which the recipe book shows. cook: your cooking level, from 1. knows: only these recipes. find: this falls out of every rock and tree, and null is as usual. tool: this one, and none of the others of its kind. */
+export type YardAsk = { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'none' } | { cook: number };
 
 interface State { speed: number; at: number; told: boolean }
 const states = new WeakMap<Adventure, State>();
@@ -36,7 +37,7 @@ export function layYard(adventure: Adventure) {
   hastenTrees(adventure, Infinity);
   adventure.regrow([...adventure.land.felled]);
   const put = (kind: ThingKind, { x, z }: { x: number; z: number }, state = {}) => { for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) adventure.clearGround(x + dx, z + dz); return adventure.add(kind, x, z, state); };
-  for (const [kind, right, up] of STATIONS) put(kind, onYard(right, up));
+  for (const [kind, right, up, state] of STATIONS) put(kind, onYard(right, up), state);
   // Two of each rock, the easy ones closest.
   (Object.keys(ORES) as Ore[]).forEach((ore, i) => { for (const row of [0, 1]) put('ore_rock', onYard(4 + row * 1.7, 0.2 + i * 1.9), { ore, shape: (i + row) % 3 }); });
   // What lies around, two of each, down the screen at the left.
@@ -46,7 +47,7 @@ export function layYard(adventure: Adventure) {
   const { x, z } = onYard(2.6, -3.4), bedX = Math.round(x), bedZ = Math.round(z);
   let bed = 0;
   ([[-0.5, -0.5], [-0.5, 0.5], [0.5, 0.5], [0.5, -0.5]] as const).forEach(([dx, dz], turn) => { const made = put('planter', { x: bedX + dx, z: bedZ + dz }, { turn, bed }); if (!bed) { bed = made.id; adventure.change(made, { bed }); } });
-  CROP_IDS.forEach((crop, i) => put('planter', onYard(-2 + (i % 5) * 1.5, -6.2 - Math.floor(i / 5) * 1.8), { crop, stage: RIPE }));
+  CROP_IDS.forEach((crop, i) => put('planter', onYard(-2 + (i % 5) * 1.5, -6.2 - Math.floor(i / 5) * 1.8), { crop, stage: RIPE, cover: lovesShade(crop) ? 1 : 0 }));
 }
 
 /** As if so much more time had gone by for whatever grows or comes back. */
@@ -98,6 +99,7 @@ export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
     for (const id of known) if (all.includes(id)) adventure.learn(id);
   }
   if ('dishes' in ask) writeBook(adventure, ask.dishes === 'all' ? { ...EMPTY_BOOK, made: [...DISH_IDS] } : EMPTY_BOOK);
+  if ('cook' in ask && COOKS[ask.cook - 1]) setSkill(adventure, player, { learned: COOKS[ask.cook - 1]!.from, made: skillOf(adventure, player).made });
   if ('tool' in ask && isItemId(ask.tool)) hold(adventure, player, ask.tool);
   if ('give' in ask) { const items = amounts(ask.give); if (listItems(items).length) adventure.give(player, items); }
 }

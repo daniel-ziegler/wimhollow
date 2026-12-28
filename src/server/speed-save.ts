@@ -1,7 +1,8 @@
 // Where everyone's frame rates are kept (rules/speeds.ts), apart from every world. When they grow too big, the oldest go.
-import { readReport, Speeds, type SpeedReport } from '../rules/speeds';
+import { readReport, Speeds, type Period, type SpeedReport } from '../rules/speeds';
 import type { Database } from './save';
 
+const ALWAYS: Period = { from: 0, to: Number.MAX_SAFE_INTEGER };
 const MOST_LETTERS = 8_000_000; // well over a hundred hours of play
 
 export class SpeedSave {
@@ -27,21 +28,21 @@ export class SpeedSave {
     return true;
   }
 
-  private *rows(): Generator<{ came: number; content: string }> {
+  private *rows({ from, to }: Period): Generator<{ came: number; content: string }> {
     for (let last = 0; ;) {
-      const rows = this.db.run('SELECT id, came, content FROM speeds WHERE id > ? ORDER BY id LIMIT 200', last);
+      const rows = this.db.run('SELECT id, came, content FROM speeds WHERE id > ? AND came >= ? AND came < ? ORDER BY id LIMIT 200', last, from, to);
       if (!rows.length) return;
       for (const row of rows) { last = Number(row.id); yield { came: Number(row.came), content: String(row.content) }; }
     }
   }
   /** In words, short enough to paste somewhere. */
-  words(): string {
+  words(period = ALWAYS): string {
     const speeds = new Speeds();
-    for (const { came, content } of this.rows()) speeds.add(JSON.parse(content) as SpeedReport, came);
+    for (const { came, content } of this.rows(period)) speeds.add(JSON.parse(content) as SpeedReport, came);
     return speeds.words(this.now());
   }
   /** Every report, one on each line, after the time when it came. */
-  *all(): Generator<string> {
-    for (const { came, content } of this.rows()) yield `{"came":"${new Date(came).toISOString()}",${content.slice(1)}\n`;
+  *all(period = ALWAYS): Generator<string> {
+    for (const { came, content } of this.rows(period)) yield `{"came":"${new Date(came).toISOString()}",${content.slice(1)}\n`;
   }
 }

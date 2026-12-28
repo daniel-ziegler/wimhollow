@@ -26,6 +26,12 @@ q=json.load(open(D+'walks.json'))
 outer=np.fromfile(D+'outer.bin',np.float32).reshape(NZ,NX) if __import__('os').path.exists(D+'outer.bin') else None
 zone=(outer>-.55)|((rock<0)&(u<74.4)); zone[(u>75.1)]=False; zone[(u>74.4)&(np.abs(r-24)<1.7)]=False
 zone=zone.reshape(H,2,W,2).mean((1,3))>.5
+# worlds stand on this land, so on the island and close to its shore the zone stays as it was. Over the sea it may grow
+def full(t):
+  import re; return np.concatenate([np.full(int(n or 1),ord(c)-97) for c,n in re.findall(r'([a-z])(\d*)',t)]).reshape(H,W)>0
+was=full(json.load(open('src/rules/market-room.json'))['zone']); land=np.fromfile(D+'land.bin',np.float32).reshape(640,540)
+coast=land[((U[::2]+.05+62)/.25).round().astype(int).clip(0,639)][:,((R[::2]+.05+67)/.25).round().astype(int).clip(0,539)]
+zone=was|(zone&(coast<-4)); print('walks outside the zone',((lv>0)&~zone).sum())
 def runs(a):
   a=a.ravel(); out=[]; i=np.flatnonzero(np.diff(a))+1; i=np.r_[0,i,len(a)]
   return ''.join(chr(97+int(a[s]))+(str(e-s) if e-s>1 else '') for s,e in zip(i[:-1],i[1:]))

@@ -46,7 +46,7 @@ const soon = work => { let late; return Promise.race([work, new Promise((_, no) 
 async function visit(link, press, acts) {
   const open = async () => {
     it = await film(`${url}${link}`, { warm: 60, before: watch }); await it.tick(1500);
-    for (const text of press) await it.page.evaluate(t => { const b = [...document.querySelectorAll('.feel-side button')].find(b => (b.title || b.textContent).trim() === t); if (!b) throw new Error(`No button "${t}"`); b.click(); }, text);
+    for (const text of press) await it.page.evaluate(t => { const b = [...document.querySelectorAll('.feel-side button')].find(b => (b.title || b.textContent.trim() || b.getAttribute('aria-label') || '').trim() === t); if (!b) throw new Error(`No button "${t}"`); b.click(); }, text);
     await it.tick(900); await it.page.evaluate(() => { window.__sliders.wrong = 0; window.__sliders.errors.length = 0; });
   };
   await open();
@@ -95,7 +95,7 @@ const gathers = async ({ page, tick }) => { for (let i = 0; i < 2; i++) { await 
 
 const FOES = '&time=day&fight=imp*3,cub*2,hive,totter,whirl';
 /** The names of the buttons in one section of the side. */
-const buttonsOf = async (link, section, from = '') => { const it = await film(`${url}${link}`, { warm: 60 }); await it.tick(600); const all = await it.page.evaluate(([s, from]) => { const all = [...document.querySelectorAll(`.part[data-section="${s}"] .inside button`)].map(b => (b.title || b.textContent).trim()); return [...new Set(all.slice(Math.max(0, all.indexOf(from))))]; }, [section, from]); await it.close(); return all.filter(t => t && t !== 'None' && !t.startsWith('Back to') && t !== 'All as in the game'); };
+const buttonsOf = async (link, section, from = '') => { const it = await film(`${url}${link}`, { warm: 60 }); await it.tick(600); const all = await it.page.evaluate(([s, from]) => { const all = [...document.querySelectorAll(`.part[data-section="${s}"] .inside button`)].map(b => (b.title || b.textContent.trim() || b.getAttribute('aria-label') || '').trim()); return [...new Set(all.slice(Math.max(0, all.indexOf(from))))]; }, [section, from]); await it.close(); return all.filter(t => t && t !== 'None' && !t.startsWith('Back to') && t !== 'All as in the game'); };
 if (pages.includes('feel')) {
   const link = `/?test=feel${FOES}`;
   await visit(link, [], fights);

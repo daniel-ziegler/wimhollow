@@ -17,7 +17,8 @@ const HOLD = 320, RUNS = 220;
 const BLOW = 600;
 
 const countFor = (most: number) => Math.min(MOST, Math.ceil(most / EACH));
-const wideFor = (most: number) => Math.min(countFor(most) * MARK, WIDEST, SNUG + GROWS * Math.max(0, Math.sqrt(most) - Math.sqrt(SNUG_AT)));
+/** How wide the bar of someone with this much health is, in tiles. */
+export const wideFor = (most: number) => Math.min(countFor(most) * MARK, WIDEST, SNUG + GROWS * Math.max(0, Math.sqrt(most) - Math.sqrt(SNUG_AT)));
 
 const SHAPE = new THREE.PlaneGeometry(1, 1), color = (hex: number) => ({ value: new THREE.Color(hex) });
 const COLOR = { uInk: color(INK), uFull: color(COLORS.corals[2]), uLost: color(COLORS.golds[3]), uEmpty: color(0x6a4a5e) };

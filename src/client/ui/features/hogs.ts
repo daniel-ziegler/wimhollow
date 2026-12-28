@@ -1,5 +1,7 @@
 // Petting a thistlehog: a click or tap on one, or E next to it. An enemy that is close comes first.
+import { USE_REACH } from '../../../rules/config';
 import { wrap } from '../../../rules/features/imps';
+import { farFrom } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { pettingIn, type SeenHog } from '../../petting';
 import type { StartScreen } from './screen';
@@ -20,6 +22,8 @@ export const hogs: StartScreen = app => {
   /** Stay put until then, so that the walk there is over. */
   let stay = 0;
   const danger = () => { const { x, z } = app.game.position; return fight.isDown || fight.nearest(x, z, ANGRY, true) !== null || fight.nearest(x, z, IN_REACH) !== null; };
+  /** Beside a cooking station E cooks, however close a hog comes to look. A click on the hog still pets it. */
+  const cooks = () => { for (const thing of app.game.land.things.values()) if (thing.kind === 'cooking_fire' && farFrom(thing, app.game.position) <= USE_REACH) return true; return false; };
   const pet = (hog: SeenHog) => { going = null; petting.begin(hog, performance.now()); app.ask('hogs', { pet: hog.id }); };
   /** The hog that a click here would pet. */
   const meant = (x: number, z: number): SeenHog | null => {
@@ -33,7 +37,7 @@ export const hogs: StartScreen = app => {
     welcome() { going = null; },
     offer() {
       const hog = petting.inReach;
-      return hog && !danger() ? { word: 'Pet', name: 'Thistlehog', optional: true, far: petting.far(hog), at: { x: hog.x, y: OVER, z: hog.z }, figure: hog.figure, use: () => pet(hog) } : null;
+      return hog && !danger() && !cooks() ? { word: 'Pet', name: 'Thistlehog', optional: true, far: petting.far(hog), at: { x: hog.x, y: OVER, z: hog.z }, figure: hog.figure, use: () => pet(hog) } : null;
     },
     press: click,
     tap(x, z) {

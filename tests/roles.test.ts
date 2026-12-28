@@ -5,7 +5,9 @@ import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
 import { DASH, STEP_MS } from '../src/rules/config';
 import { BLADE_WAYS, ONE_BY_ONE, sweepTime, touches } from '../src/rules/features/blade-way';
 import { laidBoard } from '../src/rules/features/build';
-import { harm, healthOf, hurtPlayer, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
+import { drainPlayer, harm, healthOf, hurtPlayer, isDown, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
+import { fedOf } from '../src/rules/features/fed';
+import { snapsTo } from '../src/rules/features/healing';
 import { strike as ghost } from '../src/rules/features/echoes';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
@@ -74,7 +76,7 @@ describe('a wide swing that hits one after the other', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'greatsword'), done: string[] = [];
     m.run(4000);
     // The third blow goes all around.
-    m.punch(ada, 0); m.run(550); m.punch(ada, 0); m.run(550);
+    m.punch(ada, 0); m.run(620); m.punch(ada, 0); m.run(620);
     const imps = [-1.7, 0, 1.7, 3.1].map(way => m.imp(X + Math.sin(way) * 1.5, Z + Math.cos(way) * 1.5)), at: number[] = [];
     const struck = () => { done.push('struck'); }, swung = () => { done.push('swung'); };
     STRUCK.push(struck); SWUNG.push(swung); m.punch(ada, 0);
@@ -90,7 +92,7 @@ describe('a wide swing that hits one after the other', () => {
     expect(done).toEqual(['struck', 'struck', 'struck', 'struck', 'swung']);
   });
   it('leaves out whoever the blade had not come to when they dashed away', () => {
-    const { done, lost } = tried(() => around(400));
+    const { done, lost } = tried(() => around(450));
     expect(lost[0]).toBeGreaterThan(0); expect(lost[3]).toBe(0);
     expect(done.filter(d => d === 'swung')).toHaveLength(1); expect(done).toHaveLength(lost.filter(much => much > 0).length + 1);
   });
@@ -223,6 +225,23 @@ describe("the Wooden Staff's beam", () => {
     m.run(100); m.adventure.take(ada, { bloom_staff: 1 }); m.adventure.give(ada, { greatsword: 1 }); m.run(1900);
     const before = swings(); m.punch(ada, 0); m.ask(ada, 'healing', { stop: true }); m.punch(ada, 0); expect(swings()).toBe(before + 1);
   });
+  it('always finds the enemy nearest the mouse, wherever the mouse is, and doesn’t flicker between two', () => {
+    for (const life of [false, true]) {
+      const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff', ...(life ? ['needle', 'life_pendant'] as const : [])), on = () => m.news('healing').filter(n => 'beam' in n || 'turns' in n).at(-1)!.foe, press = (x: number, z: number) => m.ask(ada, 'combat', { punch: 0, seen: 0, at: [x, z] });
+      // Held before anybody is near: it goes to the first who is, in the same cast.
+      m.run(300); press(X - 6, Z); m.run(200); expect(on()).toBe(null);
+      const a = m.imp(X + 3, Z); m.run(100); expect(on(), `life: ${life}`).toBe(a.id);
+      m.ask(ada, 'healing', { stop: true }); press(X - 20, Z - 20); expect(on()).toBe(a.id);
+      const b = m.imp(X - 3, Z); Object.assign(a, { x: X + 3, z: Z }); Object.assign(b, { x: X - 3, z: Z });
+      // Only a little nearer to the other one isn't enough, clearly nearer is.
+      m.run(1); m.ask(ada, 'healing', { stop: true }); press(X + 1, Z); expect(on()).toBe(a.id);
+      m.ask(ada, 'healing', { turn: [b.x, b.z], foe: b.id }); expect(on()).toBe(b.id);
+      m.ask(ada, 'healing', { turn: [b.x, b.z], foe: 99999 }); m.ask(ada, 'healing', { turn: [b.x, b.z], foe: 'x' }); expect(on()).toBe(b.id);
+    }
+    const spots = [{ who: 1, x: 3, z: 0, radius: 0.4 }, { who: 2, x: -3, z: 0, radius: 0.4 }], me = { x: 0, z: 0 };
+    expect([0.3, -0.3, -0.5, -9].map(x => snapsTo(spots, me, { x, z: 5 }, 1))).toEqual([1, 1, 1, 2]);
+    expect(snapsTo(spots, { x: 20, z: 0 }, me, null)).toBe(null);
+  });
   it('ends with a dash, and goes on right out of it for whoever still holds the button', () => {
     // The next cast is asked for during the dash, or a moment before its first step is here.
     for (const early of [false, true]) {
@@ -233,6 +252,18 @@ describe("the Wooden Staff's beam", () => {
       again(); m.run(500);
       expect(m.news('healing').at(-1), `${early}`).toMatchObject({ beam: ada.id, foe: foe.id }); expect(hits()).toBe(2);
     }
+  });
+});
+
+describe('a combo', () => {
+  it('goes on after a dash only when the browser says so, and only from where it was', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'moonsliver', 'leather_boots'), hit = (more = {}) => { m.ask(ada, 'combat', { punch: 0, seen: 0, ...more }); m.run(500); return m.news('combat').filter(n => 'swing' in n).at(-1)!.move; };
+    const dash = () => { ada.charge = 1; m.world.receive(ada, ada.received + DASH.steps.length, DASH.steps.map((_, i) => ({ dx: 0, dz: 1, dash: i + 1 }))); m.run(DASH.steps.length * STEP_MS); };
+    m.run(300);
+    expect([hit(), hit()]).toEqual([0, 1]); dash(); expect(hit({ leaps: true, on: true })).toBe(2);
+    dash(); expect(hit({ leaps: true })).toBe(0);
+    // Without a combo before it there is nothing to go on with.
+    m.run(4000); dash(); expect(hit({ leaps: true, on: true })).toBe(0);
   });
 });
 
@@ -294,7 +325,7 @@ it('nothing of this is in a world without gear', () => {
 
 describe('food', () => {
   const hurtTo = (m: ReturnType<typeof meadow>, who: Player, health: number) => { (healthOf(m.adventure, who) as { health: number }).health = health; };
-  it('gives a star berry’s health back bit by bit, also in a fight, and only one berry at a time', () => {
+  it('gives a star berry’s health back bit by bit, also when it is eaten in a fight, and only one berry at a time', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'starberry', 'starberry', 'starberry');
     // Somebody is after Ada the whole time, so nothing else gives any health.
     const imp = m.imp(X + 3, Z), after = () => { imp.target = ada.id; imp.state = 'hurt'; };
@@ -308,6 +339,39 @@ describe('food', () => {
     expect(healthOf(m.adventure, ada).health).toBe(60);
     m.ask(ada, 'food', { eat: 'starberry' });
     expect(m.adventure.bag(ada).starberry).toBe(1);
+  });
+
+  it('keeps at most three buffs, gives nothing for nothing, and takes hearts back when they end', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'bellsquash', 'bellsquash', 'acorn_squash', 'buckwheat', 'dewberry'), most = healthOf(m.adventure, ada).most, eat = (food: string) => { m.ask(ada, 'food', { eat: food }); m.run(1000); };
+    eat('bellsquash'); eat('bellsquash');
+    expect([m.adventure.bag(ada).bellsquash, healthOf(m.adventure, ada).most]).toEqual([1, most + 20]);
+    eat('acorn_squash'); eat('buckwheat');
+    expect(Object.keys(fedOf(ada)).sort()).toEqual(['armor', 'hearts', 'quick']);
+    // The first one ends the soonest, so it makes room.
+    eat('dewberry');
+    expect([Object.keys(fedOf(ada)).sort(), healthOf(m.adventure, ada).most]).toEqual([['armor', 'mends', 'quick'], most]);
+    m.run(4 * 60_000);
+    expect(fedOf(ada)).toEqual({});
+  });
+
+  it('counts a dish once however much it does, and lets a weaker buff take over when the stronger ends', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'stuffed_squash', 'roasted_squash', 'lantern_soup', 'dewberry'), eat = (food: string) => { m.ask(ada, 'food', { eat: food }); m.run(60_000); }, hearts = () => fedOf(ada).hearts;
+    eat('roasted_squash'); const strong = hearts();
+    eat('stuffed_squash'); eat('lantern_soup');
+    expect(Object.keys(fedOf(ada)).sort()).toEqual(['glows', 'hearts', 'luck', 'mends']);
+    expect(hearts()).toBe(strong);
+    m.run(3.5 * 60_000);
+    expect(hearts()).toBeLessThan(strong!);
+    expect(fedOf(ada).luck).toBeGreaterThan(0);
+  });
+
+  it('lets a moon truffle keep someone on their feet once', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'moon_truffle');
+    m.ask(ada, 'food', { eat: 'moon_truffle' }); m.run(100);
+    drainPlayer(m.adventure, ada, 9999);
+    expect(isDown(m.adventure, ada)).toBe(false);
+    drainPlayer(m.adventure, ada, 9999);
+    expect(isDown(m.adventure, ada)).toBe(true);
   });
 });
 
