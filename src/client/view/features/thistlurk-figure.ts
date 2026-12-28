@@ -97,7 +97,7 @@ export class ThistlurkFigure extends Beast {
 }
 /** The way that it whirls along. */
 export function whirlStrip(imp: SeenImp): Strip | null {
-  const reach = kindOf(imp).power?.reach ?? 1, strip = { long: LURK.leap * reach, wide: LURK.wide * reach };
+  const reach = kindOf(imp).power?.reach ?? 1, strip = { long: LURK.leap * reach, wide: LURK.wide * reach, look: 'whirl' as const };
   if (imp.state === 'peek') return { ...strip, fill: clamp(imp.t / (LURK.wind - 60)), show: clamp(imp.t / 110), aims: true };
   return imp.state === 'slash' ? { ...strip, fill: 1, show: 1 - clamp(imp.t / LURK.whirl), aims: false } : null;
 }

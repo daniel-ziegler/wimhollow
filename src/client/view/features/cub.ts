@@ -246,7 +246,7 @@ export class CubFigure {
 }
 /** Where its slash hits. */
 export function pawStrip(imp: SeenImp): Strip | null {
-  const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, strip = pawOf(size * reach), { state, t } = imp;
+  const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, strip = { ...pawOf(size * reach), look: 'paw' as const }, { state, t } = imp;
   if (state === 'peek') return { ...strip, fill: clamp(t / CHASE.wind), show: clamp(t / 80), aims: true };
   return state === 'slash' ? { ...strip, fill: 1, show: 1 - clamp(t / 200), aims: false } : null;
 }

@@ -1,15 +1,22 @@
-// The pendant is a battery, and every patch that gives it energy is one more cell of it: the same cloth, one shell around all of them, and bars of charge inside.
+// The pendant is a battery, and every patch that gives it energy is one more cell of it: a cloth in the color of its energy, one shell around all of them, and nothing else, so that the pictures stay easy to see.
 // Which patches these are comes from what they change, never from a list. What only uses energy hangs on the light that runs out of it (`currents` in patchwork.ts).
 import { energyIn, type ItemId } from '../../../rules/items';
 import { cellsOf, FIELD, pieceOf, WAYS, type Cell, type Change, type Placed, type Working } from '../../../rules/patchwork';
 import { SPIRIT, type Energy } from '../../../rules/spirit';
 import { around } from '../kinds';
+import { back, cellCloth, clothFor, PENDANT_CLOTH, tintedCloth } from './patchwork-cloth';
 
 const Q = 64, INK = '#1d1830';
 /** The colors of the energy bar at the top right: its shell, its light and its shade. */
 const CHARGE: Record<Energy, { color: string; lit: string; deep: string }> = {
   yellow: { color: '#ffd23f', lit: '#fff3b8', deep: '#d98a1f' }, blue: { color: '#4aa8ff', lit: '#d6efff', deep: '#2468bd' },
 };
+/** What cells are made of: light cloth in the color of the energy, the cloth of any other patch, or that of the pendant. Still being tried (/?test=patch-battery). */
+export type CellLook = 'tint' | 'cream' | 'pink';
+export const CELLS: { look: CellLook } = { look: 'tint' };
+/** The cloth of a cell. sewn: with a line of thread, where no shell runs around it. */
+export const cellBack = (cells: readonly Cell[], kind: Energy, sewn: boolean) => (CELLS.look === 'pink' ? back('blue_pendant', cells) : cellCloth(cells, clothOf(kind), sewn ? CHARGE[kind].deep : null));
+const clothOf = (kind: Energy) => (CELLS.look === 'pink' ? PENDANT_CLOTH() : CELLS.look === 'cream' ? clothFor('pendant') : tintedCloth(CHARGE[kind].color));
 const keyOf = ([x, y]: Cell) => y * FIELD + x;
 
 /** Whether a change gives the pendant energy: it holds more, fills faster, or gets some from somewhere else. */
@@ -29,8 +36,6 @@ export function batteryOf(pieces: readonly Placed[], { cores }: Pick<Working, 'c
   return { kind, pieces: [core.placed, ...fed], apart, empty: pieces.flatMap((p, id) => (isCell(p.item) && !fed.includes(id) && !apart.includes(id) ? [id] : [])) };
 }
 
-/** Bars of charge on each square that the patches add, below the picture. The pendant has none, so that it stays easy to see. */
-export const bars = (cells: readonly Cell[], kind: Energy, full = true) => cells.map(([x, y]) => [0, 1, 2].map(i => `<rect x="${x * Q + 14 + i * 13}" y="${y * Q + 14}" width="10" height="36" rx="3.5" ${full ? `fill="${CHARGE[kind].color}" stroke="${CHARGE[kind].deep}" stroke-width="1.4"` : 'fill="none" stroke="#8d8398" stroke-width="2"'}/>`).join('')).join('');
 /** The shell around squares. */
 const shell = (cells: readonly Cell[], kind: Energy) => { const d = around(cells, Q, 6.5, 13), { color, lit } = CHARGE[kind]; return `<path d="${d}" stroke="${INK}" stroke-width="10.5"/><path d="${d}" stroke="${color}" stroke-width="6.4"/><path d="${around(cells, Q, 5.2, 14)}" stroke="${lit}" stroke-width="1.6"/>`; };
 /** The cap at the end of the battery, on the free side that is farthest from the pendant. */
@@ -42,11 +47,14 @@ function cap(battery: readonly Cell[], from: Cell, taken: ReadonlySet<number>, k
   const { color, lit } = CHARGE[kind];
   return `<g transform="translate(${(end.x + 0.5 + end.dx * 0.5) * Q} ${(end.y + 0.5 + end.dy * 0.5) * Q}) rotate(${end.way * 90})"><rect x="-4" y="-13" width="13" height="26" rx="4" fill="${color}" stroke="${INK}" stroke-width="2.4"/><path d="M5 -8V8" stroke="${lit}" stroke-width="2.4" stroke-linecap="round"/></g>`;
 }
-/** Over the pieces: where two of them meet their edges go away, and one shell runs around all. `cloth` is what the pendant is made of. */
-export function batteryOver(pieces: readonly Placed[], { kind, pieces: ids, apart, empty }: Battery, cloth: string): string {
+/** Over the pieces: where two of them meet their edges go away, and one shell runs around all. The pendant keeps its own edge, so that it stays a piece of gear. */
+export function batteryOver(pieces: readonly Placed[], { kind, pieces: ids, apart }: Battery): string {
   const owner = new Map(ids.flatMap(id => cellsOf(pieces[id]!).map(c => [keyOf(c), id] as const))), cells = ids.flatMap(id => cellsOf(pieces[id]!)), taken = new Set(pieces.flatMap(p => cellsOf(p).map(keyOf)));
-  const meets = cells.flatMap(([x, y]) => ([[1, 0, 0], [0, 1, 90]] as const).flatMap(([dx, dy, turn]) => { const to: Cell = [x + dx, y + dy], one = owner.get(keyOf([x, y])), other = to[0] < FIELD && to[1] < FIELD ? owner.get(keyOf(to)) : undefined; return other === undefined || other === one ? [] : [{ x, y, dx, dy, turn }]; }));
-  const joints = meets.map(({ x, y, dx, dy, turn }) => `<g transform="translate(${(x + 0.5 + dx * 0.5) * Q} ${(y + 0.5 + dy * 0.5) * Q}) rotate(${turn})"><rect x="-14" y="-26" width="28" height="52" fill="${cloth}"/><path d="M0 -20V20" stroke="${CHARGE[kind].deep}" stroke-width="2.6" stroke-dasharray="5 5" stroke-linecap="round"/></g>`).join('');
-  const alone = apart.map(id => shell(cellsOf(pieces[id]!), kind)).join(''), without = empty.map(id => `<path d="${around(cellsOf(pieces[id]!), Q, 6.5, 13)}" stroke="${CHARGE[kind].color}" stroke-width="4" stroke-dasharray="11 9" stroke-linecap="round"/>`).join('');
-  return `<g class="battery" pointer-events="none" fill="none" stroke-linejoin="round">${joints}${cap(cells, cellsOf(pieces[ids[0]!]!)[0]!, taken, kind)}${shell(cells, kind)}${alone}${without}</g>`;
+  const joints = cells.flatMap(([x, y]) => ([[1, 0, 0], [0, 1, 90]] as const).flatMap(([dx, dy, turn]) => {
+    const to: Cell = [x + dx, y + dy], one = owner.get(keyOf([x, y])), other = to[0] < FIELD && to[1] < FIELD ? owner.get(keyOf(to)) : undefined;
+    if (other === undefined || other === one) return [];
+    const [left, right] = CELLS.look === 'pink' ? [14, 14] : [one === ids[0] ? 3 : 9, other === ids[0] ? 3 : 9];
+    return [`<g transform="translate(${(x + 0.5 + dx * 0.5) * Q} ${(y + 0.5 + dy * 0.5) * Q}) rotate(${turn})"><rect x="${-left}" y="-26" width="${left + right}" height="52" fill="${clothOf(kind)}"/></g>`];
+  })).join('');
+  return `<g class="battery" pointer-events="none" fill="none" stroke-linejoin="round">${joints}${cap(cells, cellsOf(pieces[ids[0]!]!)[0]!, taken, kind)}${shell(cells, kind)}${apart.map(id => shell(cellsOf(pieces[id]!), kind)).join('')}</g>`;
 }

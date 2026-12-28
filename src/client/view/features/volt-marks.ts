@@ -11,7 +11,7 @@ float h1(float n) { return fract(sin(n*127.1)*43758.5); }
 // A line that jumps to one side and the other, 0 where it begins. It takes another shape at every beat.
 float jag(float s, float step, float seed) { float i = floor(s/step), f = fract(s/step); return mix(h1(i + seed), h1(i + 1. + seed), f)*2. - 1.; }
 void main() {
-  float beat = floor(uTime*9.), d = 1e3, bolt = 0., full = 0., px = fwidth(vP.x) + fwidth(vP.y);
+  float beat = floor(uTime*9.), d = 1e3, bolt = 0., halo = 0., full = 0., px = fwidth(vP.x) + fwidth(vP.y);
   for (int i = 0; i < ${MOST}; i++) {
     if (i >= uMany) break;
     vec4 w = uWay[i]; float seed = float(i)*17. + mod(beat, 3.)*31., s, a, r = uWide[i];
@@ -20,7 +20,7 @@ void main() {
       float e = length(vec2(a, s - clamp(s, 0., w.w))) - r + .07*abs(jag(s + sign(a)*40., .34, seed));
       d = min(d, e);
       float on = step(s, uGrow*w.w)*step(uFrom, s), off = abs(a - .55*r*jag(s, .42, seed)*smoothstep(uFrom, uFrom + .4, s)), thin = mix(1., .25, s/w.w);
-      bolt = max(bolt, on*(1. - smoothstep(.075*thin, .075*thin + px, off)));
+      bolt = max(bolt, on*(1. - smoothstep(.075*thin, .075*thin + px, off))); halo = max(halo, on*(1. - smoothstep(.15*thin + .02, .15*thin + .02 + px, off)));
       full = max(full, step(s, uFill*(w.w + r))*step(e, 0.));
     } else {
       vec2 p = vP - w.xy; float l = length(p), t = atan(p.x, p.y);
@@ -28,13 +28,15 @@ void main() {
       // Cracks run in from the edge to the middle, where it will strike.
       float n = 5., k = floor(t/6.2832*n + .5), q = t - k/n*6.2832; s = l*cos(q); a = l*sin(q);
       float on = step(r*(1. - uGrow), l)*step(l, r*.9), off = abs(a - .16*r*jag(s, .3, seed + k*7.));
-      bolt = max(bolt, on*(1. - smoothstep(.06, .06 + px, off)));
+      bolt = max(bolt, on*(1. - smoothstep(.06, .06 + px, off))); halo = max(halo, on*(1. - smoothstep(.13, .13 + px, off)));
       full = max(full, step(l, uFill*r)*step(l, r));
     }
   }
   float inside = 1. - smoothstep(-px, 0., d), edge = inside*smoothstep(-.09 - px, -.09, d);
-  vec3 c = mix(vec3(.87, .12, .16), vec3(.42, .74, 1.), edge); c = mix(c, vec3(.88, .97, 1.), bolt);
-  gl_FragColor = vec4(c, uShow*inside*max(max(edge*.95, bolt), mix(.46, .72, full)));
+  // Blue all over, never a warm color: a dark line around it so that it shows on light ground too, a bright one inside that, and a glow that fades to the middle.
+  float ink = inside*smoothstep(-.045 - px, -.045, d), glow = inside*exp(d*5.);
+  vec3 c = mix(vec3(.1, .2, 1.), vec3(.5, .84, 1.), edge); c = mix(c, vec3(.06, .2, .9), max(ink, halo)); c = mix(c, vec3(.93, .99, 1.), bolt);
+  gl_FragColor = vec4(c, uShow*inside*max(max(edge, max(bolt, halo)), mix(.3, .42, full) + .25*glow));
   #include <colorspace_fragment>
 }`;
 /** Strips that it runs along, strike after strike. The second volley is a shape of its own. */

@@ -16,6 +16,7 @@ import { drivenBy } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
 import { coresOf } from './cores';
 import { fillMark, isLand, LAND, landMark, type LandLook } from './land-marks';
+import { stretch, stripMesh } from './strip';
 import type { FeatureView, Scene } from './scene';
 import { PLOPS, shard } from './toad-fall';
 import { ToadFigure } from './toad-figure';
@@ -68,6 +69,7 @@ function live(game: Game): Scene {
   const outer = under(new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2), flat(corals[3], 0.16), -5), outerEdge = under(new THREE.RingGeometry(0.98, 1.005, 64).rotateX(-Math.PI / 2), flat(golds[3], 0.6), -4);
   const sweep = under(wedge(0.1, 1), both(flat(corals[2], 0.28)), -3), sweepFull = under(wedge(0.1, 1), both(flat(corals[2], 0.4)), -2), sweepEdge = under(wedge(0.965, 1.01), both(flat(golds[3], 0.95)), -1);
 
+  const claw = stripMesh(); claw.renderOrder = -3; group.add(claw);
   // Where a fireball will come down, and what it leaves. The edge is ragged like a scorch mark, but keeps to the size that burns.
   const disc = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), rim = new THREE.RingGeometry(0.94, 1.02, 56).rotateX(-Math.PI / 2), scorch = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
   { const p = scorch.getAttribute('position'); for (let i = 1; i < p.count; i++) { const a = ((i - 1) / 40) * 6.283, k = 1.04 + 0.05 * Math.sin(a * 5) + 0.04 * Math.sin(a * 9 + 1); p.setXYZ(i, p.getX(i) * k, 0, p.getZ(i) * k); } }
@@ -203,7 +205,7 @@ function live(game: Game): Scene {
         case 'out': dropRain(); for (const id of [...balls.keys()]) dropBall(id); for (const b of burns.values()) b.age = Math.max(b.age, b.lasts - 0.4); for (const s of shocks) lift(s.marks); shocks.length = 0; break;
         case 'land':
           if (actName(m.act) === 'smash') { gust(m.x, m.z, TOAD.smash.radius); burst('dust', m.x, 0.15, m.z, 22, 3.4, 1.7); shocks.push({ x: m.x, z: m.z, radius: TOAD.smash.radius, marks: mark('front', m.x, m.z, TOAD.smash.radius, [[front, golds[3], 0.95, TOAD.smash.radius], [trail, corals[3], 0.5, TOAD.smash.radius]]) }); }
-          else air.sweep({ x: m.x, z: m.z, y: 0.7, dir: at.facing, arc: TOAD.slash.arc, far: TOAD.slash.radius, deep: 0.5, tint: tintOfBody('wartlock', 'fire') }, performance.now());
+          else air.sweep({ x: m.x, z: m.z, y: 0.7, dir: at.facing, arc: TOAD.slash.arc, far: TOAD.slash.radius, deep: 0.5, back: !(news !== null && actName(news.act) === 'double' && news.age > (TOAD.double.lands[0] + TOAD.double.lands[1]) / 2), tint: tintOfBody('wartlock', 'fire') }, performance.now());
           break;
         // It shows when the fist or blade gets there, which is a moment after the server decided.
         case 'hit': blows.push({ m, at: performance.now() + fight.untilContact(m.by, performance.now()) }); break;
@@ -213,7 +215,7 @@ function live(game: Game): Scene {
     },
     frame(now, elapsed) {
       const seconds = Math.min(elapsed, 100) / 1000;
-      for (const m of [spot, full, edge, outer, outerEdge, sweep, sweepFull, sweepEdge]) m.visible = false;
+      for (const m of [spot, full, edge, outer, outerEdge, sweep, sweepFull, sweepEdge, claw]) m.visible = false;
       // It lives in one place, so most of the time nobody sees it.
       const seen = toad !== null && news !== null && Math.hypot(news.x - game.position.x, news.z - game.position.z) < SEEN;
       if (toad) toad.group.visible = seen;
@@ -273,8 +275,10 @@ function live(game: Game): Scene {
         }
         if (act === 'dash' && age > TOAD.dash.aims) { if (Math.random() < seconds * 45) burst('dust', at.x, 0.15, at.z, 2, 1.6, 1.5); }
         // How far the sweep that is coming has got, from 0 to 1. The second of two starts as soon as the first is over.
-        const [one, two] = TOAD.double.lands, coming = act === 'slash' ? age / TOAD.slash.lands : act !== 'double' ? 1 : age < one ? age / one : age < one + 0.1 ? 1 : (age - one - 0.1) / (two - one - 0.1);
-        if (coming < 1) {
+        const [one, two] = TOAD.double.lands, second = act === 'double' && age >= one + 0.1, coming = act === 'slash' ? age / TOAD.slash.lands : act !== 'double' ? 1 : age < one ? age / one : age < one + 0.1 ? 1 : (age - one - 0.1) / (two - one - 0.1);
+        claw.visible = false;
+        if (coming < 1 && LAND.on) { claw.visible = coming > 0.02; claw.position.set(at.x, 0.03, at.z); claw.rotation.y = at.facing; stretch(claw, TOAD.slash.radius, 0, coming, Math.min(1, coming * 5), { look: 'claw', arc: TOAD.slash.arc, side: second ? 1 : -1 }); }
+        else if (coming < 1) {
           const { radius } = TOAD.slash, grown = Math.min(1, coming * 4) * radius;
           for (const [mesh, size] of [[sweep, grown], [sweepFull, radius * coming], [sweepEdge, grown]] as const) { mesh.visible = coming > 0.05; mesh.position.set(at.x, 0.06, at.z); mesh.rotation.y = at.facing; mesh.scale.setScalar(size); }
         }

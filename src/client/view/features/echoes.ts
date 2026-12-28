@@ -86,7 +86,7 @@ class Double {
   dispose() { for (const { all } of this.shapes) all.dispose(); }
 }
 
-interface Ghost { news: EchoNews; at: number; place: number; solo: Pick<Solo, 'contact' | 'pose'> & Partial<Solo>; from: { x: number; z: number } | null; struck: boolean; /** When it begins to dissolve, and how long that takes. */ ends: number; fades: number; joins: number; key: object; mesh: Mesh }
+interface Ghost { news: EchoNews; at: number; place: number; /** How many were there before it. */ others: number; solo: Pick<Solo, 'contact' | 'pose'> & Partial<Solo>; from: { x: number; z: number } | null; struck: boolean; /** When it begins to dissolve, and how long that takes. */ ends: number; fades: number; joins: number; key: object; mesh: Mesh }
 /** What one of them is drawn with. */
 class Mesh {
   readonly group = new THREE.Group(); readonly places = new Float32Array(MOST_PARTS * 16);
@@ -109,8 +109,10 @@ function live(game: Game): Scene {
   const leave = (g: Ghost) => { g.mesh.used = false; g.mesh.group.visible = false; };
   const colorsOf = (e: EchoNews['element']) => (e ? { body: LOOK[e].middle, light: LOOK[e].core } : null);
   /** Where it stands as it strikes, and which way it looks. */
-  const standing = ({ news: { to, item, slot, dir, beside }, place, solo }: Ghost, { x, z }: { x: number; z: number }) => {
+  const standing = ({ news: { to, item, slot, dir, beside, stays }, place, solo, others }: Ghost, { x, z }: { x: number; z: number }) => {
     const weapon = slot === 'weapon' && isWeapon(item) ? item : null, afar = !weapon || (solo.straight === true && kinOf(weapon) !== 'edelweiss_spear') || weapon === 'cloud_staff', side = place * COUNT.apart;
+    // Left behind, and only aside of any others that are there.
+    if (stays) { const way = dir + Math.sign(place) * Math.PI / 2, far = Math.min(4, others) * 0.4, at = { x: x + Math.sin(way) * far, z: z + Math.cos(way) * far }; return { ...at, dir: to ? Math.atan2(to.x - at.x, to.z - at.z) : dir }; }
     // Shoulder to shoulder with you, half a step back, on one side and then the other.
     if (beside) { const way = dir + Math.sign(place) * 1.85, far = COUNT.beside + 0.35 * (Math.abs(place) - 1); return { x: x + Math.sin(way) * far, z: z + Math.cos(way) * far, dir }; }
     if (afar || !to) {
@@ -146,7 +148,7 @@ function live(game: Game): Scene {
       const taken = new Set(all.map(g => g.place)), free = PLACES.filter(p => !taken.has(p)), next = free[0] ?? 1;
       // The first of them comes from the left and from the right in turn.
       const place = all.length ? next : next * (turn++ % 2 ? -1 : 1);
-      ghosts.push({ news, at, place, solo: news.slot === 'weapon' && isWeapon(news.item) ? soloOf(news.item, news.move) : throws, from: null, struck: false, ends: hits + COUNT.holds, fades: Math.max(1, COUNT.fades), joins: 0, key: {}, mesh: meshFor() });
+      ghosts.push({ news, at, place, others: all.length, solo: news.slot === 'weapon' && isWeapon(news.item) ? soloOf(news.item, news.move) : throws, from: null, struck: false, ends: hits + COUNT.holds, fades: Math.max(1, COUNT.fades), joins: 0, key: {}, mesh: meshFor() });
     },
     frame(now, elapsed) {
       cuts = cuts.filter(c => { if (now < c.at) return true; cut(c.news, now); return false; });
@@ -157,7 +159,7 @@ function live(game: Game): Scene {
         if (!owner || gone >= 1) { leave(g); return false; }
         mesh.group.visible = t >= 0;
         if (t < 0) return true;
-        g.from ??= { x: owner.shown.x, z: owner.shown.z };
+        g.from ??= news.stays ? { x: news.x, z: news.z } : { x: owner.shown.x, z: owner.shown.z };
         const goal = standing(g, g.from), k = out3(clamp(t / (news.lead * 0.55))), x = mix(g.from.x, goal.x, k), z = mix(g.from.z, goal.z, k), weapon = news.slot === 'weapon' && isWeapon(news.item) ? news.item : null;
         // After the strike it moves on slowly, so that the eye has time for it.
         // Before it, a quick swing takes longer than yours and a long one less, so that all of it is seen.

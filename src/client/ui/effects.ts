@@ -12,7 +12,7 @@ import { BORROW } from '../../rules/features/buckle';
 import type { Build, SlotBuild } from '../../rules/features/build';
 import { CLOVER, TRAIL } from '../../rules/features/boots';
 import { energyIn, isShield, wearOf, type ItemId, type WearSlot } from '../../rules/items';
-import { BONUS, CHAIN, ELEMENT_IDS, KIND_IDS, kindles, pieceOf, PRICE, TAG_IDS, type Added, type Around, type Change, type Element, type Kind, type PieceInfo, type Tag, type Zone } from '../../rules/patchwork';
+import { BONUS, CHAIN, ELEMENT_IDS, KIND_IDS, kindles, pieceOf, PRICE, TAG_IDS, TICK, type Added, type Around, type Change, type Element, type Kind, type PieceInfo, type Tag, type Zone } from '../../rules/patchwork';
 import { ENERGY_PATCHES, GIVES, RELEASES, SPIRIT, type Energy } from '../../rules/spirit';
 import type { At, Does, Effect, Place, Stat, WHENS, What } from './effect';
 import { lentBy, numbersOf } from './numbers';
@@ -87,7 +87,9 @@ const ALL_TAGS = Object.fromEntries(TAG_IDS.map(tag => [tag, 0])) as Record<Tag,
 export const isKind = (of: Tag | Kind): of is Kind => (KIND_IDS as readonly string[]).includes(of);
 export const placeIn = ({ shape, size }: Zone): Place => (shape === 'line' ? 'line' : shape === 'circle' ? 'around' : shape === 'outline' ? 'ring' : { squares: size });
 /** Which gear a change is only for. Null for any. */
-const ONLY: { readonly [K in keyof Change]?: WearSlot } = { steals: 'weapon', crits: 'weapon', finishes: 'weapon', finales: 'weapon', opens: 'weapon', mirrors: 'weapon', giant: 'weapon', brims: 'weapon', drinks: 'boots', holds: 'pendant', drums: 'pendant', bleeds: 'pendant' };
+const ONLY: { readonly [K in keyof Change]?: WearSlot } = { steals: 'weapon', crits: 'weapon', finishes: 'weapon', finales: 'weapon', opens: 'weapon', mirrors: 'weapon', giant: 'weapon', brims: 'weapon', ticks: 'weapon', drinks: 'boots', holds: 'pendant', drums: 'pendant', bleeds: 'pendant' };
+/** Which cooldown the Hourglass shortens. */
+export const HASTENED = { weapon: 'right', offhand: 'cooldown', boots: 'dash', pendant: 'shift' } as const satisfies Record<WearSlot, string>;
 const onlyFor = (change: Change): WearSlot | null => (Object.keys(change) as (keyof Change)[]).map(key => ONLY[key]).find(slot => !!slot) ?? null;
 
 /** What a patch would add with so much around it, without a board. */
@@ -97,8 +99,8 @@ export function wants(item: ItemId): WearSlot | 'gear' | 'any' { const { change 
 
 /** What a change does, to whatever `on` says: the gear at an arrow, or in an area. slot: the piece it is on, once that is known. */
 export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlot | null = onlyFor(change)): Effect[] {
-  const { efficacy, stronger, quicker, bigger, grudge, twice, mends, steals, crits, finishes, finales, grander = finales, opens, mirrors, holds, drums, drinks, brims, bleeds, pricks } = change, all: Effect[] = [];
-  const add = (does: Does, more: Partial<Effect> = {}) => { all.push({ ...on, does, ...(does.k === 'stat' && does.by < 0 && !['grudge', 'cooldown', 'taken'].includes(does.stat) && { bad: true as const }), ...more }); };
+  const { efficacy, stronger, quicker, bigger, grudge, twice, mends, steals, crits, finishes, finales, grander = finales, opens, mirrors, holds, drums, drinks, brims, bleeds, pricks, hastens, ticks } = change, all: Effect[] = [];
+  const add = (does: Does, more: Partial<Effect> = {}) => { all.push({ ...on, does, ...(does.k === 'stat' && does.by < 0 && !['grudge', 'cooldown', 'taken', 'dash', 'right', 'shift', 'press'].includes(does.stat) && { bad: true as const }), ...more }); };
   if (efficacy) add(stat('efficacy', efficacy));
   if (stronger) add(stat('both', stronger));
   if (pricks) all.push({ does: stat('hits', pricks), bad: true });
@@ -115,6 +117,8 @@ export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlo
   if (brims) add(stat('both', brims), { if: { energy: ENERGY_PATCHES.plenty } });
   if (drinks) add({ k: 'gain', much: drinks }, { when: 'dash_hit' });
   if (bleeds) add({ k: 'pays', health: ENERGY_PATCHES.health, least: ENERGY_PATCHES.spares });
+  if (hastens) add(stat(slot ? HASTENED[slot] : 'press', -hastens));
+  if (ticks) add({ k: 'sooner', ms: TICK.sooner * ticks, of: 'both' }, { when: 'finisher', rests: TICK.every });
   if (twice) { if (slot) add(slot === 'boots' ? stat('charge', 1, true) : stat('both', TWICE.part)); else add({ k: 'by', of: [['weapon', stat('both', TWICE.part)], ['boots', stat('charge', 1, true)]] }); }
   if (mends) add({ k: 'heal', much: BALM.heals }, { to: 'group', within: BALM.reach });
   if (drums) {

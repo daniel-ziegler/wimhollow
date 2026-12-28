@@ -29,6 +29,7 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 
 - **"jumps"**: a part went much further in one picture than in those around it. Something was switched and not carried over: an angle that took the other way around, a direction that flipped, an easing that starts at full speed.
 - **"shakes"**: it went back and forth within a few pictures.
+- **"IN THE FACE"**: a drawn bow or its string went into the face or the hood.
 - The numbers are in the figure's own units, which is 42 tall, and the time is counted from the start of that act. Under 3 nobody sees it. The short stop of a heavy weapon as it hits shows up as a jump and is meant.
 - `--acts "swings,walking"` plays only those, and `--again` reads the last recordings again. They are in `/tmp/shakes/`, one list of places for each picture.
 
@@ -47,6 +48,8 @@ What caused it before, so that it doesn't come back: something eased with `x += 
 - **Snappy:** the strike itself is the cut from `combat.ts`, at the same times, so hits land as before.
 
 **How quick a cut is:** `SNAPS` in `view/features/combat.ts` makes the cut of a blow shorter without changing when it lands or when the next begins, so attack speed and damage stay. The windup and the recovery get the time. Measure `BLADE_WAYS` again after changing it.
+
+**How calm an attack is:** `CALMER` beside it says for how much longer each blow is drawn back and rests, on top of the cut as it was drawn. `contact` and `time` in `WEAPONS` already hold that time, so change both together. Two sliders on `/?test=feel`, Windup and Wait, move it for all swinging weapons at once (`RHYTHM` in `swing-knobs.ts`), and the time of a combo with what is worn stands below them. Patches make it quicker.
 
 `npm run paths -- --weapons moonsliver,frostfang` draws the way of the tip through the whole combo, before and after, into `/tmp/paths/paths.png`: slow is blue and fast is red, and the red ring is the hit. Below are the speed of the tip (red), the body (green), the arm (blue) and the blade (black). A good strike is one clean arc with one peak. A corner between two strikes is a kink, unless it is dark blue and tiny.
 

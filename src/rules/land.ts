@@ -277,10 +277,14 @@ export class Land {
   }
 
   isSticky(at: { x: number; z: number }) { return this.pace(at) < 1; }
-  /** How much of their speed people keep here because of honey: 1 without any. */
+  /** Nets that missed and lie on the ground, by number, and how much of their speed people keep in one. Both sides know them: see features/nets.ts. */
+  readonly snags = new Map<number, { x: number; z: number; radius: number; pace: number }>();
+
+  /** How much of their speed people keep here because of honey or a net on the ground: 1 without any. */
   private pace(at: { x: number; z: number }) {
     let pace = 1;
     for (const p of this.puddles.values()) if (Math.hypot(p.x - at.x, p.z - at.z) < p.radius) pace = Math.min(pace, p.deep ? VERY_STICKY : STICKY);
+    for (const s of this.snags.values()) if (Math.hypot(s.x - at.x, s.z - at.z) < s.radius) pace = Math.min(pace, s.pace);
     return pace;
   }
 
@@ -296,9 +300,12 @@ export class Land {
   /** Who is in a net, by the body that walks, and how much of their speed that leaves them, also in a dash. features/nets.ts keeps this up to date, on both sides. */
   readonly nets = new Map<object, number>();
 
+  /** Whom honey doesn't slow down, by the body that walks. features/food.ts keeps this up to date, on both sides. */
+  readonly sure = new Set<object>();
+
   /** One step of a person, who honey and nets slow down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
   stride(body: Body, move: Move, quick = 1) {
-    const keeps = Math.min(move.dash ? 1 : this.pace(body), this.nets.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
+    const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
     this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, quick);
     this.keepOut(body);

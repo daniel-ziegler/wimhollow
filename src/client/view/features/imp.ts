@@ -273,7 +273,7 @@ export class ImpFigure {
 }
 /** Where its next slash hits. In a raid it jumps, which lands about there too. */
 export function slashStrip(imp: SeenImp): Strip | null {
-  const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, strip = cutOf(size * reach), { state, t } = imp;
-  if (state === 'wind' || state === 'peek') return { ...strip, fill: t / (state === 'wind' ? windOf(imp) : IMPS.again), show: clamp(t / 110), aims: true };
+  const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, strip = { ...cutOf(size * reach), look: 'cut' as const }, { state, t } = imp;
+  if (state === 'wind' || state === 'peek') return { ...strip, fill: t / (state === 'wind' ? windOf(imp) : IMPS.again), show: clamp(t / 110), aims: true, side: state === 'wind' ? 1 : -1 };
   return state === 'slash' ? { ...strip, fill: 1, show: 1 - clamp(t / IMPS.cut), aims: false } : null;
 }

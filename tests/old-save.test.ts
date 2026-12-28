@@ -56,6 +56,9 @@ it('exchanges gear from before the pendants held energy, once, and loses nothing
   save.note('gear:ada', { weapon: 'moonsliver', offhand: 'silver_knives', boots: 'leather_boots', pendant: 'fire_pendant' });
   save.note('patchwork:board:ada', { patch: [3, 2, 0], spaces: [], pieces: [['moonsliver', 2, 1, 0], ['silver_knives', 3, 1, 0], ['leather_boots', 5, 2, 0], ['fire_pendant', 1, 2, 0], ['ladybird', 4, 2, 0], ['buckle', 2, 0, 0]] });
   bagOf('ben', { acorn_shield: 1, thorn_sword: 1 });
+  // Plants that are no longer in the game, also one that still grows.
+  bagOf('ben', { bell_oats: 4, dusk_gourd_seed: 2 } as Items);
+  const planter = first.add('planter', 64.5, 60.5, { crop: 'bell_oats' }).id;
   save.note('gear:ben', { weapon: null, offhand: 'acorn_shield', boots: null, pendant: null });
   // Her only pocket beside the sword is taken, so the sword loses its lightning, and she hears why.
   bagOf('cleo', { needle: 1, moonsliver: 1, lightning_pendant: 1, ladybird: 1 });
@@ -74,6 +77,8 @@ it('exchanges gear from before the pendants held energy, once, and loses nothing
     expect(buildOf(adventure, ada).slots.weapon?.elements).toEqual(['fire']);
     expect(boardOf(adventure, ada).pieces.map(p => p.item)).toEqual(expect.arrayContaining(['ladybird', 'fire_patch', 'yellow_pendant']));
     expect(wornBy(adventure, ben).weapon).toBe('acorn_shield');
+    expect(adventure.bag(ben)).toMatchObject({ buckwheat: 4, button_squash_seed: 2 });
+    expect(adventure.things.get(planter)!.state.crop).toBe('buckwheat');
     expect(contents(adventure.things.get(id)!)).toEqual({ fire_patch: 3, fireball_patch: 2, branch: 3 });
     expect(adventure.thingsOf('loot').map(t => t.state.item).sort()).toEqual(['beeswax', 'stone', 'wobble_stone']);
     expect(adventure.knows('lightning_pendant')).toBe(false);

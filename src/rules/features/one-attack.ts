@@ -22,7 +22,7 @@ const soon = (imp: Imp, key: string, at: number) => { imp.memory[key] = Math.min
 export const ATTACKS = {
   imp: { pounce: { get name() { return REMADE.on ? 'Slashes twice' : 'Pounce'; } } },
   netter: {
-    net: { name: 'Throws a net', tip: 'Stand still for it, then swing to tear it.', holds: imp => { imp.memory.rock = NEVER; } },
+    net: { name: 'Throws a net', tip: 'Stand still for it, then swing: every hit frees you sooner.', holds: imp => { imp.memory.rock = NEVER; } },
     rock: { name: 'Throws rocks', holds: imp => { imp.memory.ready = NEVER; } },
   },
   cub: { rush: { name: 'Runs after you and slashes' } },
