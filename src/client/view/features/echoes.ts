@@ -19,12 +19,13 @@ import { BlowSparks } from './blow-sparks';
 import { FACING, poseOf, soloOf, type Solo, type Stance } from './combat';
 import type { FeatureView, Scene } from './scene';
 
-const LIGHT = tuned('echo_shell', 'Ghosts: how they look', { solid: 0.84, edge: 0.8, own: 0.22, trail: 0.8, thin: 0.07 }, { solid: ['How solid they are', 0, 1], edge: ['How bright the edge is', 0, 1], own: ['Colors of your own clothes', 0, 1], trail: ['Trail of the weapon', 0, 1.5], thin: ['How much fainter with each one more', 0, 0.6] });
-const COUNT = tuned('echo_shell', 'Ghosts: how many and where', { most: 6, apart: 0.85, out: 2.4, holds: 110, fades: 300 }, { most: ['Most at once, for each person', 1, 12], apart: ['How far apart they stand', 0, 1.6], out: ['How far they step away from you', 0.3, 5], holds: ['How long they stay after the strike, ms', 0, 500], fades: ['Time to dissolve, ms', 40, 900] });
+const LIGHT = tuned('echo_shell', 'Ghosts: how they look', { solid: 0.95, edge: 1, own: 0.08, element: 0, trail: 0.8, thin: 0.05 }, { solid: ['How solid they are', 0, 1], edge: ['How bright the edge is', 0, 1], own: ['Colors of your own clothes', 0, 1], element: ['Color of the element, beyond the edge', 0, 1], trail: ['Trail of the weapon', 0, 1.5], thin: ['How much fainter with each one more', 0, 0.6] });
+const COUNT = tuned('echo_shell', 'Ghosts: how many and where', { most: 6, apart: 1.15, out: 2.4, holds: 380, fades: 420, slows: 0.4 }, { most: ['Most at once, for each person', 1, 12], apart: ['How far apart they stand', 0, 1.6], out: ['How far they step away from you', 0.3, 5], holds: ['How long they stay after the strike, ms', 0, 1000], fades: ['Time to dissolve, ms', 40, 900], slows: ['How fast they move on after the strike', 0.1, 1] });
 knobsFor('echo_shell', 'Ghosts: when they strike', ECHO, { lead: ['Time until they strike, ms', 80, 600], gap: ['Time between two of them, ms', 0, 300], most: ['Longest wait, ms', 0, 1500], shows: ['For trying: ghosts for each strike', 1, 20] });
 
-/** Of no element: moonlight. */
+/** All are moonlight, whatever the element, or fire is lost on a path and life on grass. The element is in the edge, the trail and the sparks. */
 const PALE = { body: new THREE.Color('#78b4ff'), light: new THREE.Color('#eef8ff'), sparks: ['#ffffff', '#dcebff', '#a9c9f5', '#86a8dc'].map(c => new THREE.Color(c)) };
+const BODY = new THREE.Color();
 /** Where they stand around whom they strike, one after the other, as turns of COUNT.apart. Never in line with you, where you would hide them. */
 const PLACES = [1, -1, 2, -2, 3, -3, 1.5, -1.5, 2.5, -2.5, 0.5, -0.5];
 /** An off-hand or a pendant is thrown with the free hand: drawn back, and out. */
@@ -75,7 +76,7 @@ class Double {
   dispose() { for (const { all } of this.shapes) all.dispose(); }
 }
 
-interface Ghost { news: EchoNews; at: number; place: number; solo: Pick<Solo, 'contact' | 'pose'> & Partial<Solo>; from: { x: number; z: number } | null; struck: boolean; joins: number; key: object; mesh: Mesh }
+interface Ghost { news: EchoNews; at: number; place: number; solo: Pick<Solo, 'contact' | 'pose'> & Partial<Solo>; from: { x: number; z: number } | null; struck: boolean; /** When it begins to dissolve, and how long that takes. */ ends: number; fades: number; joins: number; key: object; mesh: Mesh }
 /** What one of them is drawn with. */
 class Mesh {
   readonly group = new THREE.Group(); readonly places = new Float32Array(MOST_PARTS * 16);
@@ -117,7 +118,10 @@ function live(game: Game): Scene {
     first: () => [near(), light()].map(paint => { paint.uniforms.uParts!.value = new Float32Array(MOST_PARTS * 16); const shape = new THREE.PlaneGeometry(1, 1); shape.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12), 3)); shape.setAttribute('aPart', new THREE.Float32BufferAttribute(new Float32Array(4), 1)); return new THREE.Mesh(shape, paint); }),
     welcome() { ghosts.forEach(leave); ghosts = []; cuts = []; },
     news(heard) {
-      const news = heard as EchoNews, at = performance.now() + news.wait, all = ghosts.filter(g => g.news.by === news.by), hits = at + news.lead;
+      const news = heard as EchoNews, at = performance.now() + news.wait, hits = at + news.lead, mine = ghosts.filter(g => g.news.by === news.by), soon = performance.now();
+      // Whoever has struck makes room for the next one.
+      if (mine.filter(g => g.ends > soon).length >= Math.round(COUNT.most)) { const done = mine.find(g => g.ends > soon && soon > g.at + g.news.lead + 100); if (done) { done.ends = soon; done.fades = Math.min(done.fades, 160); } }
+      const all = mine.filter(g => g.ends > soon);
       // Those that throw take half of the places at most, so that there is room for those with the weapon.
       const throwers = news.slot === 'weapon' ? 0 : all.filter(g => g.news.slot !== 'weapon').length;
       if (all.length >= Math.round(COUNT.most) || throwers >= Math.ceil(COUNT.most / 2)) {
@@ -128,25 +132,26 @@ function live(game: Game): Scene {
       const taken = new Set(all.map(g => g.place)), free = PLACES.filter(p => !taken.has(p)), next = free[0] ?? 1;
       // The first of them comes from the left and from the right in turn.
       const place = all.length ? next : next * (turn++ % 2 ? -1 : 1);
-      ghosts.push({ news, at, place, solo: news.slot === 'weapon' && isWeapon(news.item) ? soloOf(news.item, news.move) : throws, from: null, struck: false, joins: 0, key: {}, mesh: meshFor() });
+      ghosts.push({ news, at, place, solo: news.slot === 'weapon' && isWeapon(news.item) ? soloOf(news.item, news.move) : throws, from: null, struck: false, ends: hits + COUNT.holds, fades: Math.max(1, COUNT.fades), joins: 0, key: {}, mesh: meshFor() });
     },
     frame(now, elapsed) {
       cuts = cuts.filter(c => { if (now < c.at) return true; cut(c.news, now); return false; });
       const much = new Map<number, number>(); for (const g of ghosts) if (now >= g.at) much.set(g.news.by, (much.get(g.news.by) ?? 0) + 1);
       eye.set(0, 0, 1).applyQuaternion(FACING);
       ghosts = ghosts.filter(g => {
-        const { news, mesh, solo } = g, owner = game.people.get(news.by), t = now - g.at, after = t - news.lead - COUNT.holds, gone = clamp(after / Math.max(1, COUNT.fades));
+        const { news, mesh, solo } = g, owner = game.people.get(news.by), t = now - g.at, gone = clamp((now - g.ends) / g.fades);
         if (!owner || gone >= 1) { leave(g); return false; }
         mesh.group.visible = t >= 0;
         if (t < 0) return true;
         g.from ??= { x: owner.shown.x, z: owner.shown.z };
         const goal = standing(g, g.from), k = out3(clamp(t / (news.lead * 0.8))), x = mix(g.from.x, goal.x, k), z = mix(g.from.z, goal.z, k), weapon = news.slot === 'weapon' && isWeapon(news.item) ? news.item : null;
-        const ms = Math.max(0, solo.contact - news.lead + t), pose = solo.pose(ms, goal.dir), { pieces, all } = doubleOf(news.by).shape(owner, weapon, pose, news.item === 'acorn_shield');
+        // After the strike it moves on slowly, so that the eye has time for it.
+        const past = t - news.lead, ms = Math.max(0, solo.contact + (past < 50 ? past : 50 + (past - 50) * COUNT.slows)), pose = solo.pose(ms, goal.dir), { pieces, all } = doubleOf(news.by).shape(owner, weapon, pose, news.item === 'acorn_shield');
         const high = aboveYou(x, z) + 0.1 * gone;
         pieces.slice(0, MOST_PARTS).forEach(({ joint }, i) => { const { elements } = joint.matrixWorld, at = i * 16; mesh.places.set(elements, at); mesh.places[at + 12]! += x; mesh.places[at + 13]! += high; mesh.places[at + 14]! += z; });
         mesh.show(all);
         const crowd = 1 / (1 + LIGHT.thin * ((much.get(news.by) ?? 1) - 1)), since = t - news.lead, flash = since < 0 ? 0 : Math.exp(-since / 45) * Math.min(1, 0.35 + 0.15 * g.joins), own = colorsOf(news.element), u = mesh.light.uniforms;
-        (u.uBody!.value as THREE.Color).copy(PALE.body); (u.uLight!.value as THREE.Color).copy(PALE.light); if (own) { (u.uBody!.value as THREE.Color).set(own.body); (u.uLight!.value as THREE.Color).set(own.light); }
+        (u.uBody!.value as THREE.Color).copy(PALE.body); (u.uLight!.value as THREE.Color).copy(PALE.light); if (own) { (u.uBody!.value as THREE.Color).lerp(BODY.set(own.body), LIGHT.element); (u.uLight!.value as THREE.Color).set(own.light); }
         u.uShow!.value = smooth(clamp(t / 90)) * crowd * (1 - gone * 0.4); u.uSolid!.value = LIGHT.solid; u.uEdge!.value = LIGHT.edge; u.uOwn!.value = LIGHT.own; u.uFlash!.value = flash; (u.uEye!.value as THREE.Vector3).copy(eye);
         u.uGone!.value = mesh.near.uniforms.uGone!.value = gone;
         const trail = weapon && solo.wind?.(g.key, { x, z }, goal.dir, ms, fight.bigOf(news.by), news.element);
