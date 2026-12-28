@@ -1,6 +1,6 @@
 // The six elements as they work from patches: what their stacks do while they are on an enemy, and how two elements on one enemy strengthen each other. Only descriptions and numbers.
 // features/stacks.ts has the one set of rules for all of them. Every number here can be changed by a patch, see Bend: how many stacks, how long, what they do, to whom, and how strongly two elements mix.
-// Nothing uses stacks up yet. A cash-out is meant to be something that people build on their patchwork: it would be one more kind of Bend, and take the stacks off in stacks.ts.
+// Lightning is the only one that uses its stacks up: at the most there can be, they go off all at once. The others stay, and a cash-out for them is meant to be something that people build on their patchwork, by a Bend that gives them `bursts` too.
 import { BONUS, stepOf, type Element, type Tag, type Tagged } from './patchwork';
 
 /** What stacks do. Each can be there or not, and a stack can do several. `part` is always for each stack, and of what a hit does, so slow and quick weapons are alike. Times in milliseconds, distances in tiles. */
@@ -9,8 +9,8 @@ export interface Hold {
   burns?: { part: number };
   /** Slower by this much. */
   slows?: { part: number };
-  /** The more stacks, the more often a hit also shocks: `often` is how much of a shock each hit adds, for each stack. A shock does `part` of the hit, stuns, and jumps on to so many others. */
-  shocks?: { often: number; part: number; stuns: number; jumps: number; reach: number };
+  /** Once there are as many as there can be, they are used up in one strike. It does `part` for each stack of all the damage of the hits that put them on, so more stacks make it much stronger. It stuns, unless the last stun was over less than `rests` ago, and fills `staggers` of a boss's stagger bar. It jumps on to so many others with `jumped` of its damage. */
+  bursts?: { part: number; stuns: number; rests: number; staggers: number; jumps: number; jumped: number; reach: number };
   /** Hits give health to whoever hits, and `friends` as much of it to friends so close to them. */
   heals?: { part: number; friends: number; reach: number };
   /** Hits light up, and harm everyone so close by, the enemy too. */
@@ -30,7 +30,7 @@ export const SHADOWS = {
 
 export const ELEMENTALS: Record<Element, Elemental> = {
   fire: { name: 'Fire', stack: 'Burn', most: 5, lasts: 6000, hold: { burns: { part: 0.07 } } },
-  lightning: { name: 'Lightning', stack: 'Charge', most: 5, lasts: 6000, hold: { shocks: { often: 0.05, part: 1.5, stuns: 500, jumps: 0, reach: 3.5 } } },
+  lightning: { name: 'Lightning', stack: 'Charge', most: 5, lasts: 6000, hold: { bursts: { part: 0.1, stuns: 1000, rests: 1500, staggers: 0.08, jumps: 0, jumped: 0.5, reach: 3.5 } } },
   life: { name: 'Life', stack: 'Life Spirit', most: 5, lasts: 6000, hold: { heals: { part: 0.03, friends: 0, reach: 6 } } },
   wind: { name: 'Wind', stack: 'Gust', most: 5, lasts: 6000, hold: { slows: { part: 0.07 } } },
   shadow: { name: 'Shadow', stack: 'Shadow', most: 5, lasts: 6000, hold: SHADOWS.threads.hold },
@@ -43,7 +43,7 @@ export type Numbers = Readonly<Record<string, number>>;
 export interface Mix { readonly by: Element; readonly on: Element; readonly name: string; readonly says: string; readonly more: Record<string, number>; readonly plus: Record<string, number> }
 export const MIXES: readonly Mix[] = [
   { by: 'wind', on: 'fire', name: 'Stoked', says: 'Burns faster', more: { 'burns.part': 1.6 }, plus: {} },
-  { by: 'wind', on: 'lightning', name: 'Storm', says: 'Shocks jump to others', more: {}, plus: { 'shocks.jumps': 3 } },
+  { by: 'wind', on: 'lightning', name: 'Storm', says: 'Bursts jump to others', more: {}, plus: { 'bursts.jumps': 3 } },
   { by: 'wind', on: 'life', name: 'Fresh air', says: 'Heals more', more: { 'heals.part': 0.8 }, plus: {} },
   { by: 'wind', on: 'shadow', name: 'Deep night', says: 'Grows faster', more: { 'ties.grows': 1.5, 'ties.reach': 0.4, 'deepens.part': 0.5 }, plus: {} },
   { by: 'wind', on: 'radiance', name: 'Clear sky', says: 'Shines further', more: { 'shines.reach': 0.5, 'shines.part': 0.3 }, plus: {} },

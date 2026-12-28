@@ -1,7 +1,7 @@
 // Moves a saved world on to the newer kind of gear (rules/spirit.ts): whatever has no place there is exchanged for what does the same now (rules/older-gear.ts).
 // From people's bags when they join, and from chests and the ground when the world opens. Nothing is lost: a note keeps what was there before, so that it can be brought back.
 import type { Adventure, Note } from '../adventure';
-import { energyIn, isItemId, listItems, wearOf, type ItemId, type Items } from '../items';
+import { ITEMS, energyIn, isItemId, listItems, wearOf, type ItemId, type Items } from '../items';
 import { OLDER, OLDER_IDS, isOlder, type Older, type OlderId } from '../older-gear';
 import { ELEMENT_IDS, FIELD, fits, pack, unpack, work, type Board, type Element } from '../patchwork';
 import { SPIRIT } from '../spirit';
@@ -36,7 +36,7 @@ function spotOf(board: Board, element: Element): Board | null {
 }
 
 function exchange(adventure: Adventure, player: Player) {
-  const key = adventure.key(player), bag = adventure.bag(player), has = olderIn(bag);
+  const key = adventure.key(player), bag = adventure.bag(player), was = { ...bag }, has = olderIn(bag);
   const gearNote = `gear:${key}`, boardNote = `patchwork:board:${key}`, gear = adventure.recall(gearNote) as Record<string, unknown> | undefined, board = adventure.recall(boardNote), some = Object.keys(has).length > 0;
   if (!some && !gear?.offhand) return;
   keep(adventure, key, { bag: { ...bag }, gear: gear ?? null, board: board ?? null } as Note);
@@ -53,7 +53,21 @@ function exchange(adventure: Adventure, player: Player) {
   // Their weapon keeps the element that it had, where there is room for the patch.
   const element = ELEMENT_IDS.find(e => wore === `${e}_pendant`), next = element && adventure.bag(player).needle ? spotOf(boardOf(adventure, player), element) : null;
   if (next) lay(adventure, player, next);
-  adventure.say(player, 'Gear is new! Pendants hold energy now (Shift), and elements are patches. Your old pieces were exchanged, and are in your bag.');
+  const said = 'Gear is new! Pendants hold energy now (Shift), and elements are patches. Your old pieces were exchanged, and are in your bag.', lost = lostElement(adventure, player);
+  adventure.say(player, lost ? `${said} ${lost}` : said);
+  // Last, so that it stops nothing: a world's errors stand in /api/health, which is how anyone hears of a save that this got wrong.
+  const now = adventure.bag(player), ground = (item: ItemId) => adventure.thingsOf('loot').reduce((sum, t) => sum + (t.state.item === item ? Number(t.state.count) : 0), 0);
+  const short = listItems({ ...was, ...gives }).filter(([item]) => !isOlder(item) && (now[item] ?? 0) + ground(item) < (was[item] ?? 0) + (gives[item] ?? 0)).map(([item]) => item);
+  if (short.length) throw new Error(`The exchange came up short: ${short.join(', ')}`);
+}
+
+/** What to tell someone whose main hand had an element before the exchange and has none now, because no pocket beside it was free for the patch. */
+function lostElement(adventure: Adventure, player: Player): string | null {
+  const was = adventure.recall(before(adventure.key(player))) as { gear?: { pendant?: unknown } | null } | undefined, element = ELEMENT_IDS.find(e => was?.gear?.pendant === `${e}_pendant`);
+  if (!element || !adventure.bag(player).needle) return null;
+  const patch = `${element}_patch` as ItemId, board = boardOf(adventure, player), weapon = board.pieces.find(p => wearOf(p.item) === 'weapon')?.item;
+  if (!weapon || !adventure.bag(player)[patch] || board.pieces.some(p => p.item === patch) || work(board).cores.weapon?.elements.length) return null;
+  return `Your ${ITEMS[weapon].name} has no element, because every pocket beside it is full. Your ${ITEMS[patch].name} is in your bag: free a pocket on your Patchwork and point the patch at the ${ITEMS[weapon].name}.`;
 }
 
 export const olderGear: Feature = {
@@ -76,5 +90,12 @@ export const olderGear: Feature = {
       adventure.remove(pile);
     }
   },
-  joined(adventure, player) { if (SPIRIT.on) exchange(adventure, player); },
+  joined(adventure, player) {
+    if (!SPIRIT.on) return;
+    const already = adventure.recall(before(adventure.key(player))) !== undefined;
+    exchange(adventure, player);
+    // Whoever missed it hears it once more, the next time they come.
+    const told = `olderGear:told:${adventure.key(player)}`, lost = already && !adventure.recall(told) ? lostElement(adventure, player) : null;
+    if (lost) { adventure.remember(told, true); adventure.say(player, lost); }
+  },
 };

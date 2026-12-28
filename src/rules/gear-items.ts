@@ -281,6 +281,10 @@ export const GEAR_RECIPES = {
   fireball_patch: { makes: 'fireball_patch', needs: { ember: 1, amber: 2, glowcap: 3 } },
   bolt_patch: { makes: 'bolt_patch', needs: { storm_pearl: 1, amber: 2, whirl_feather: 2 } },
   knife_patch: { makes: 'knife_patch', needs: { dawnsilver: 4, soft_fur: 1 } },
+  // Connectors, cheap because they only pass energy on.
+  glass_bead: { makes: 'glass_bead', needs: { glow_gem: 1, stone: 1 } },
+  bead_string: { makes: 'bead_string', needs: { glow_gem: 1, stone: 2, reed: 2 } },
+  bead_corner: { makes: 'bead_corner', needs: { glow_gem: 1, stone: 2, reed: 2 } },
   // What changes elements, and what counts them.
   acorn_cup: { makes: 'acorn_cup', needs: { birch_wood: 2, bark_curl: 1, reed: 1 } },
   honey_drop: { makes: 'honey_drop', needs: { beeswax: 3, glow_gem: 1 } },
@@ -319,6 +323,11 @@ export const GEAR_RECIPES = {
   garden_gnome: { makes: 'garden_gnome', needs: { stone: 4, bellsquash: 2 } },
   bird_bath: { makes: 'bird_bath', needs: { stone: 5, whirl_feather: 1 } },
   candle: { makes: 'candle', needs: { beeswax: 3, glowcap: 1 } },
+  rain_barrel: { makes: 'rain_barrel', needs: { birch_wood: 4, stone: 2, reed: 1 } },
+  swallow: { makes: 'swallow', needs: { whirl_feather: 2, reed: 2 } },
+  full_moon: { makes: 'full_moon', needs: { moon_moss: 3, amber: 2 } },
+  blood_thistle: { makes: 'blood_thistle', needs: { thistle_tuft: 4, dewberry: 3 } },
+  kettle_drum: { makes: 'kettle_drum', needs: { birch_wood: 3, amber: 2, reed: 2 } },
   storm_kite: { makes: 'storm_kite', needs: { whirl_feather: 2, reed: 2, amber: 1 } },
   seedling: { makes: 'seedling', needs: { glow_gem: 1, dewberry: 3 } },
   rainbow_ribbon: { makes: 'rainbow_ribbon', needs: { reed: 4, glow_gem: 2, amber: 2, glowcap: 2 } },
