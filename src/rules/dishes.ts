@@ -7,10 +7,15 @@ export type DishId = keyof typeof DISH_ITEMS;
 export const DISH_IDS = Object.keys(DISH_ITEMS) as DishId[];
 export const isDishId = (value: unknown): value is DishId => typeof value === 'string' && Object.hasOwn(DISH_ITEMS, value);
 
-/** What the pot takes: every plant that people can eat. Each has at least a dish of three of its kind, except the starlit fruit, which is for special dishes. */
-export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'lantern_gourd', 'bilberry', 'button_squash', 'moon_truffle', 'heartbeet', 'buckwheat', 'edelweiss', 'starlit_fruit'] as const;
+/** What enemies drop for cooking, see INGREDIENTS_OF in features/drops.ts. Each goes into one special dish. */
+export const FROM_ENEMIES = ['grumble_honey'] as const;
+/** What the pot takes: every plant that people can eat. Each has at least a dish of three of its kind, except the starlit fruit, which is for special dishes, as is what enemies drop. */
+export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'lantern_gourd', 'bilberry', 'button_squash', 'moon_truffle', 'heartbeet', 'buckwheat', 'edelweiss', 'starlit_fruit', ...FROM_ENEMIES] as const;
 export type Ingredient = (typeof INGREDIENTS)[number];
 export const isIngredient = (value: unknown): value is Ingredient => INGREDIENTS.includes(value as Ingredient);
+export const isFromEnemies = (id: Ingredient): id is (typeof FROM_ENEMIES)[number] => FROM_ENEMIES.some(one => one === id);
+/** What nobody has at first, so it isn't shown to them before they have found one. */
+export const isRareIngredient = (id: Ingredient) => id === 'starlit_fruit' || isFromEnemies(id);
 /** How many go in at once. */
 export const POT = 3;
 
@@ -67,6 +72,8 @@ export const DISHES: Readonly<Record<DishId, Dish>> = {
   tiptoe_fritters: { mix: ['button_squash', 'button_squash', 'cloudberry'], how: 'pan' },
   // With a starlit fruit.
   shooting_star_pie: { mix: ['dewberry', 'cloudberry', 'starlit_fruit'], how: 'oven', special: { stars: 3 } },
+  // With something from an enemy, and two of a plant.
+  honey_carrots: { mix: ['grumble_honey', 'unicorn_carrot', 'unicorn_carrot'], how: 'pan', special: { bee: 1 } },
 };
 
 /** The same mix always reads the same, whatever went in first. */
@@ -74,13 +81,17 @@ export const mixKey = (mix: readonly Ingredient[]) => [...mix].sort().join();
 const BY_MIX = new Map(DISH_IDS.map(id => [mixKey(DISHES[id].mix), id]));
 export const dishOf = (mix: readonly Ingredient[]): DishId | null => BY_MIX.get(mixKey(mix)) ?? null;
 export const isPlatter = (id: DishId) => new Set(DISHES[id].mix).size === 1;
-/** Two of these three that go together in a mix that nobody has made yet, or null. Three of a kind doesn't count: two of the same say nothing new. */
-export function pairOf(mix: readonly Ingredient[], made: readonly DishId[]): [Ingredient, Ingredient] | null {
-  for (const id of DISH_IDS) if (!made.includes(id) && !isPlatter(id)) for (const skip of [0, 1, 2]) {
-    const two = mix.filter((_, i) => i !== skip) as [Ingredient, Ingredient], left: Ingredient[] = [...DISHES[id].mix];
-    if (two.every(one => { const at = left.indexOf(one); if (at >= 0) left.splice(at, 1); return at >= 0; })) return two;
+/** The mix that nobody has made yet which these two belong to, and what it needs besides them, or null. Three of a kind doesn't count: two of the same say nothing new. */
+export function missingFrom(two: readonly Ingredient[], made: readonly DishId[]): { dish: DishId; third: Ingredient } | null {
+  for (const dish of DISH_IDS) if (!made.includes(dish) && !isPlatter(dish)) {
+    const left: Ingredient[] = [...DISHES[dish].mix];
+    if (two.every(one => { const at = left.indexOf(one); if (at >= 0) left.splice(at, 1); return at >= 0; })) return { dish, third: left[0]! };
   }
   return null;
+}
+/** Two of these three that go together in a mix that nobody has made yet, or null. */
+export function pairOf(mix: readonly Ingredient[], made: readonly DishId[]): [Ingredient, Ingredient] | null {
+  return [0, 1, 2].map(skip => mix.filter((_, i) => i !== skip) as [Ingredient, Ingredient]).find(two => missingFrom(two, made)) ?? null;
 }
 
 /** A finished dish of three of a kind can go into the oven in place of that ingredient, and then two dishes come out. */

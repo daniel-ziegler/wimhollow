@@ -111,7 +111,7 @@ export class FightSounds {
         else if (h.weapon === 'bloom_staff') { if (!h.move) break; hiss(t, 0.26, 2600 * p, 300 * p, 1.1, 0.012); tone(t, 0.22, 170, 48, 0.8); [659, 784, 988, 1319].forEach((f, i) => tone(t + 0.06 + i * 0.05, 0.32, f, f, 0.08, 'triangle')); }
         // Two broad swishes. The bash creaks back and pushes a wall of air ahead, and the throw winds up with a whistle.
         else if (kinOf(h.weapon) === 'acorn_shield') {
-          if (h.move < 2) { hiss(t + 0.05, 0.16, 420 * p, (h.weapon === 'silver_shield' ? 2900 : 2000) * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
+          if (h.move < (h.weapon === 'silver_shield' ? 4 : 2)) { hiss(t + 0.05, 0.16, 420 * p, (h.weapon === 'silver_shield' ? 2900 : 2000) * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
           else if (h.weapon === 'acorn_shield') { tone(t + 0.04, 0.2, 130, 190, 0.12, 'triangle'); hiss(t + 0.24, 0.17, 220 * p, 1100 * p, 0.9, 0.09); tone(t + 0.26, 0.2, 95, 45, 0.6); }
           else { hiss(t + 0.05, 0.2, 500, 1500, 0.2, 0.15); hiss(t + 0.23, 0.18, 700 * p, 3600 * p, 0.85, 0.11); }
         }

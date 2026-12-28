@@ -8,7 +8,8 @@ import { isFood } from '../../../rules/food';
 import { OUTFIT_HEALTH, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown, canStore, contents } from '../../../rules/features/storage';
 import { USE_REACH } from '../../../rules/config';
-import { GROUPS, holds, isItemId, isKeepsake, isRecipeId, isSeed, itemInfo, ITEMS, listItems, RECIPES, recipesOf, SEED_POCKETS, spacesIn, spacesUsed, takesSpace, bestTool, toolSlotOf, heldIn, type Group, type ItemId, type RecipeId, type WearSlot } from '../../../rules/items';
+import { GROUPS, holds, isItemId, isKeepsake, isLoose, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, spacesIn, spacesUsed, bestTool, toolSlotOf, heldIn, type Group, type ItemId, type RecipeId, type WearSlot } from '../../../rules/items';
+import { isSeed, SEED_POCKETS } from '../../../rules/items';
 import { Gift } from '../gift';
 import { cookbook, cookingPage, sortClick } from '../cooking-page';
 import { levelRow } from '../level-row';
@@ -370,7 +371,7 @@ export const bag: StartScreen = app => {
   /** The parts of the list. Only the first is counted, so that nothing looks as if it took a space that doesn't. The free spaces come last, so that nobody has to scroll past them. */
   type Part = 'spaces' | 'bar' | 'seeds' | 'free' | 'yours';
   const PARTS: Record<Part, string> = { spaces: '', bar: 'In your bar', seeds: 'Seed bag', free: 'Takes no space', yours: 'Always with you' };
-  const partOf = (item: ItemId, slot: number | null): Part => (!canPutDown(item) ? 'yours' : tabOf(item) === 'seeds' ? 'seeds' : slot !== null ? 'bar' : takesSpace(item) ? 'spaces' : 'free');
+  const partOf = (item: ItemId, slot: number | null): Part => (!canPutDown(item) ? 'yours' : tabOf(item) === 'seeds' ? 'seeds' : slot !== null ? 'bar' : isLoose(item) && !isSeed(item) ? 'spaces' : 'free');
   /** Whether the tab beside the list is about this item, or none is chosen. The others are gray and come after it. */
   const wanted = (item: ItemId) => group === null || tabOf(item) === group;
   /** Whether the search leaves this item in the list. */
