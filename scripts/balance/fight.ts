@@ -6,6 +6,7 @@ import { FEATURES } from '../../src/rules/features';
 import { buildOf, type Build } from '../../src/rules/features/build';
 import { healthOf, isDown } from '../../src/rules/features/combat';
 import { liftPockets, lay } from '../../src/rules/features/patchwork';
+import { rightOf } from '../../src/rules/clicks';
 import { isRaised } from '../../src/rules/features/shield';
 import { FIRST } from '../../src/rules/features/bosses/alike';
 import { Bellwether } from '../../src/rules/features/bosses/bellwether';
@@ -23,6 +24,8 @@ import { World, type Player } from '../../src/rules/world';
 useRemade(process.env.NEW !== 'off');
 // "FIRST=on" gives the Wartlock and the Bellwether the health of a gentle first meeting.
 FIRST.on = process.env.FIRST === 'on';
+
+const HOLDS = new Set<string>(['storm_staff', 'silver_shield']);
 
 export type BossName = 'seamantis' | 'wartlock' | 'bellwether';
 export type Pieces = readonly (readonly (string | number)[])[];
@@ -49,7 +52,7 @@ export function equip(adventure: Adventure, player: Player, pieces: Pieces): str
 }
 
 /** skill: how likely someone sees an attack coming in time, and how much of the time that they could hit they do. */
-export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as BossName, health = 0, skill = 0.4, seed = 1, most = 300 } = {}): Result & { builds: Build[] } {
+export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as BossName, health = 0, skill = 0.4, seed = 1, most = 300, rights = false } = {}): Result & { builds: Build[] } {
   let now = 1e12;
   const luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, { spawn } = OPEN;
   const world = new World(OPEN as never), result: Result = { won: false, seconds: most, downs: 0, stuns: 0, blocks: 0, taken: roles.map(() => 0), healed: roles.map(() => 0), aimed: roles.map(() => 0), dealt: 0, acts: {} };
@@ -98,7 +101,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
       let dx = 0, dz = 0, flees = false, hurry = false;
       const away = (at: { x: number; z: number }, much: number) => { const d = Math.hypot(p.x - at.x, p.z - at.z) || 0.01; dx += (p.x - at.x) / d * much; dz += (p.z - at.z) / d * much; flees = true; };
       for (const d of dangers) if (now >= d.seen && Math.hypot(p.x - d.x, p.z - d.z) < d.r + 0.25 && notices(`d${d.id}`)) away(d, 2);
-      const gap = Math.hypot(p.x - boss.x, p.z - boss.z), dir = Math.atan2(boss.x - p.x, boss.z - p.z), shield = slots.offhand?.item === 'acorn_shield', staff = slots.weapon?.item === 'bloom_staff';
+      const gap = Math.hypot(p.x - boss.x, p.z - boss.z), dir = Math.atan2(boss.x - p.x, boss.z - p.z), shield = slots.offhand?.item === 'acorn_shield', staff = slots.weapon?.item === 'bloom_staff' || slots.weapon?.item === 'cloud_staff', bow = slots.weapon?.item === 'willow_bow' || slots.weapon?.item === 'ramhorn_bow';
       const comes = toad ? toad.act === 'smash' && age > 0.3 && age < TOAD.smash.lands && Math.hypot(p.x - toad.aim.x, p.z - toad.aim.z) < TOAD.smash.radius + 0.3
         || (toad.act === 'slash' && age > 0.2 && age < TOAD.slash.lands || toad.act === 'double' && age < 0.95) && gap < TOAD.slash.radius + 0.2
         : marks.some(m => m.since > 0.3 && isIn(m.mark, p));
@@ -107,8 +110,8 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
         const wants = comes && notices(`a${attack}`);
         if (wants !== isRaised(adventure, p)) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir, up: wants });
       } else if (comes && notices(`a${attack}`)) { away(toad?.act === 'smash' ? toad.aim : boss, 2); hurry = true; }
-      const wanted = staff ? 5 : toad ? 3.2 : 2.8;
-      if (!flees) { if (gap > wanted + 0.1) { dx = boss.x - p.x; dz = boss.z - p.z; } else if (staff && gap < 4.2) away(boss, 1); }
+      const wanted = bow ? 5.5 : staff ? 5 : toad ? 3.2 : 2.8;
+      if (!flees) { if (gap > wanted + 0.1) { dx = boss.x - p.x; dz = boss.z - p.z; } else if ((staff || bow) && gap < 4.2) away(boss, 1); }
       const long = Math.hypot(dx, dz);
       if (!b.dash && p.charge >= 1 && now > b.dashAt && hurry) { b.dash = 1; b.dashAt = now + 1000; }
       const face = dir, dash = b.dash;
@@ -121,7 +124,11 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
       const others = bots.map(o => o.p).filter(o => o !== p && !isDown(adventure, o) && Math.hypot(o.x - p.x, o.z - p.z) < 7), share = (o: Player) => { const h = healthOf(adventure, o); return h.health / h.most; };
       const weak = [...others].sort((a, c) => share(a) - share(c))[0];
       if (staff) FEATURES.combat.ask!(adventure, p, { punch: dir, seen: now, at: weak && share(weak) > share(p) + 0.25 ? [p.x + 5 * Math.cos(dir), p.z - 5 * Math.sin(dir)] : weak ? [weak.x, weak.z] : null } as never);
-      else if (gap < 3.7) FEATURES.combat.ask!(adventure, p, { punch: dir, seen: now });
+      else if (gap < (bow ? 8 : 3.7)) {
+        // A right click whenever one is ready, but not the kinds that people hold, which begin another way.
+        if (rights && !shield && slots.pendant && rightOf(slots.weapon!.item) && !HOLDS.has(slots.weapon!.item)) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir, x: boss.x, z: boss.z });
+        FEATURES.combat.ask!(adventure, p, { punch: dir, seen: now });
+      }
       if (gap < 8 && slots.pendant) { if (slots.pendant.item === 'fire_pendant') FEATURES.fireball.ask!(adventure, p, { cast: dir }); else FEATURES.abilities.ask!(adventure, p, { press: 'pendant', dir }); }
     }
     world.step(STEP_MS); adventure.step(); other?.tick();
