@@ -2,7 +2,7 @@
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 
-/** Every number of the Acorn Shield. Its taunt is TAUNT in grudges.ts. */
+/** Every number of holding up a shield, whichever it is. Its taunt is TAUNT in grudges.ts. */
 export const GUARD = {
   /** Health while it is worn. */
   health: 40,
@@ -20,15 +20,21 @@ export const GUARD = {
   reach: 1.6, damage: 4, push: 10.4,
   /** What part of the Wartlock's stun bar a clean block fills, however many people fight. */
   stagger: 0.2,
+  /** For a shield that is the weapon. The first strike out of the block is so many times as fast, if the last swing was over this long before, in milliseconds. */
+  out: 1.35, calm: 250,
+  /** So long after a clean block, in milliseconds, the next strike is the last one of the combo. */
+  answers: 1200,
 } as const;
+/** A shield that is thrown and comes back. far and wide: in tiles. fast and home: in tiles a second, on the way out and on the way back. hangs: how long it stays where it turns, in milliseconds. back: this part of its damage on the way back. near: so close to the hand it is caught. */
+export const THROW = { far: 5.5, wide: 0.5, fast: 17, home: 19, hangs: 70, back: 0.5, near: 0.55 };
 
 /** What it does to a blow: `clean` stops it, `held` halves it. */
 export type Stops = 'clean' | 'held' | null;
-interface Shield { at: number; /** When the next clean block can happen. */ ready: number; up: boolean; /** Whether they hold its button. */ held: boolean }
+interface Shield { at: number; /** When the next clean block can happen. */ ready: number; up: boolean; /** Whether they hold its button. */ held: boolean; /** It was thrown, and nothing can be blocked until it is back. */ away: boolean }
 const all = new WeakMap<Adventure, Map<string, Shield>>();
 const of = (adventure: Adventure, player: Player): Shield => {
   const shields = all.get(adventure) ?? all.set(adventure, new Map()).get(adventure)!, key = adventure.key(player);
-  return shields.get(key) ?? shields.set(key, { at: 0, ready: 0, up: false, held: false }).get(key)!;
+  return shields.get(key) ?? shields.set(key, { at: 0, ready: 0, up: false, held: false, away: false }).get(key)!;
 };
 export const isRaised = (adventure: Adventure, player: Player): boolean => adventure.gear && of(adventure, player).up;
 export const raisedAt = (adventure: Adventure, player: Player): number => of(adventure, player).at;
@@ -39,11 +45,13 @@ export function dropShield(adventure: Adventure, player: Player) { const shield 
 /** Up while its button is held, and down in a dash, after which it comes back by itself. Returns whether it has just gone up. */
 export function moveShield(adventure: Adventure, player: Player): boolean {
   const shield = of(adventure, player), { now } = adventure;
-  if (player.dash) shield.up = false;
+  if (player.dash || shield.away) shield.up = false;
   else if (shield.held && !shield.up) { shield.up = true; shield.at = now; return true; }
   else if (!shield.held && now - shield.at >= GUARD.tap) shield.up = false;
   return false;
 }
+export const isAway = (adventure: Adventure, player: Player): boolean => of(adventure, player).away;
+export function setAway(adventure: Adventure, player: Player, away: boolean) { const shield = of(adventure, player); shield.away = away; if (away) shield.up = false; }
 /** A blow goes `dir`, and they look `looks`. quicker: from the board, for the wait between clean blocks. */
 export function stops(adventure: Adventure, player: Player, looks: number, dir: number, quicker: number): Stops {
   const shield = of(adventure, player), { now } = adventure, off = looks - dir - Math.PI;

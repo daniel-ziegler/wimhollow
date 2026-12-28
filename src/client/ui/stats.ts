@@ -13,7 +13,7 @@ import { HEART_KINDS } from '../../rules/features/health';
 import { KNIVES } from '../../rules/features/offhands';
 import { GUARD } from '../../rules/features/shield';
 import { ENERGIES } from '../../rules/spirit';
-import { energyIn, isQuiver, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
+import { energyIn, isQuiver, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
 import { numbersOf, plain } from './numbers';
 
 /** One line of the table. much: for comparing. less: the smaller one is better. */
@@ -53,13 +53,14 @@ function gear(piece: SlotBuild): Stat[] {
       ...(n.heals ? [combo(HEALING, once ? `${list(heals.slice(-1), was.heals?.slice(-1))} with the last hit` : list(heals, was.heals), healed, a(sum(was.heals ?? []), was.time))] : []), ...balm(`every ${seconds(BALM.wait)}`),
       { name: REACH, value: reaches }, ...(piece.quicker === 1 ? [] : [{ name: 'Speed', value: mark(`${piece.quicker > 1 ? '+' : '−'}${percent(Math.abs(piece.quicker - 1))}`, piece.quicker, 1) }]),
       ...(mendsWith(piece) ? [glow] : []), ...(hearts ? [health(hearts * HEART_KINDS[0].adds)] : []),
+      ...(isShield(item) ? [health(GUARD.health), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, { name: 'Perfect Block’s cooldown', value: seconds(GUARD.wait / piece.quicker) }] : []),
     ];
   }
   const { pace = 1 } = itemInfo(item).dash ?? {};
   const dash = (): Stat[] => [{ name: 'Dash', value: `${tiles(sum(DASH.steps))}${n.charges! > was.charges! ? `, <b class="better">${n.charges} in a row</b>` : ''}` }, cooldown(), ...(pace > 1 ? [{ name: 'Movement speed', value: `+${percent(pace - 1)}`, much: pace }] : [])];
   const energy = energyIn(item);
   if (energy) { const { most, fights, calm } = ENERGIES[energy], flow = (much: number) => `${mark(`${round(much * piece.quicker)}`, piece.quicker, 1)} a second`; return [{ name: 'Energy', value: `${most}`, much: most }, { name: 'In a fight', value: `+${flow(fights)}`, much: fights * piece.quicker }, { name: 'Out of one', value: `+${flow(calm)}`, much: calm * piece.quicker }]; }
-  switch (item) {
+  switch (item as ItemId) {
     case 'acorn_shield': return [health(GUARD.health), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, cooldown('Perfect Block’s cooldown'),
       { name: 'Perfect Block hits', value: `${list(n.deals!, was.deals)}, within ${long(GUARD.reach)}` }, ...jumps, ...healing(' each, on a Perfect Block'), ...balm(`${n.heals ? 'around you' : 'around you, on a Perfect Block'}`),
       { name: 'Taunts', value: `${tiles(TAUNT.reach)} around, for ${seconds(TAUNT.lasts * piece.efficacy)}` }, { name: 'Taunt’s cooldown', value: seconds(TAUNT.wait) }, { name: 'Grudge', value: `+${percent(GRUDGE.shielded - 1)} from your attacks` }];

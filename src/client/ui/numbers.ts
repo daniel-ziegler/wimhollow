@@ -67,7 +67,7 @@ export function numbersOf(piece: SlotBuild): Numbers {
       ...(lightning && { jumps: hits.map(jumps) }), ...(heals[end] && { heals }), ...(staff && life && { grows: grown }), ...(stolen.length && { stolen: stolen.reduce((a, b) => a + b, 0) }),
     };
   }
-  switch (item) {
+  switch (item as ItemId) {
     case 'acorn_shield': {
       const extra = STRENGTH * power;
       return { ...all, wait: GUARD.wait / quicker, deals: [tenth(tenth(GUARD.damage * power) + (fire ? burns(extra) : 0))], ...(lightning && { jumps: [jumps(extra)] }), ...(life && { heals: [grown], grows: grown }) };

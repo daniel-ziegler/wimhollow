@@ -18,6 +18,8 @@ export const CLICKS: { readonly [I in ItemId]?: Clicks } = {
   bloom_staff: { left: 'Pulses in front of you.', right: null },
   cloud_staff: { left: 'Pulses in front of you.', right: null },
   edelweiss_spear: { left: 'Combo of stabs.', right: { costs: 15, says: 'Hold to charge, then dash forward with up to three stabs.' } },
+  acorn_shield: { left: 'Two slashes with its rim, then a bash.', right: { costs: 0, says: 'Hold to block.' } },
+  silver_shield: { left: 'Two slashes with its rim, then a throw that comes back.', right: { costs: 0, says: 'Hold to block.' } },
   storm_staff: { left: 'Combo of turns.', right: { costs: 20, says: 'Hold to charge, then let go of a bolt.' } },
 };
 export const rightOf = (item: ItemId | null): RightClick | null => (item && CLICKS[item]?.right) || null;

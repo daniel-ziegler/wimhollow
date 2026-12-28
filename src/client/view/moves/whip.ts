@@ -8,7 +8,7 @@ import { near, PARTS, TURNS, type Body, type PartOf } from './body';
 /** On by itself only where it is tried (?test=feel). much: how far apart the parts of the body are in time, how far the arm drags the blade, and how high the loops go. 1 is the usual, 0 has none of it. */
 export const WHIP = { on: false, much: 1, /** How long the weapon hangs back behind the body and the arm, as a share of the usual. */ lag: 1 };
 /** Who has it so far. The others follow one by one. */
-export const WHIPPED: ReadonlySet<WeaponName> = new Set(['moonsliver', 'frostfang', 'harvest_sickle', 'thorn_sword', 'greatsword', 'cloud_staff', 'acorn_maul', 'bellringer']);
+export const WHIPPED: ReadonlySet<WeaponName> = new Set(['moonsliver', 'frostfang', 'harvest_sickle', 'thorn_sword', 'greatsword', 'cloud_staff', 'acorn_maul', 'bellringer', 'acorn_shield', 'silver_shield']);
 
 /** When a strike sets off, how long it is on its way, how long it stays where it ended, and when it comes to rest, in milliseconds. */
 interface Strike { from: number; for: number; stays?: number; rest: number; tracks?: Tracks; /** Where a blade that comes down from above is on its way back, when, and which way and how fast it goes there (for each millisecond). */ via?: { at: number; points: Points; goes: { yaw: number; elev: number } } }
