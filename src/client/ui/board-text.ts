@@ -10,7 +10,7 @@ import { energyIn, isShield, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot
 import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit';
 import { isDry, cellsOf, pieceOf, type Sewn, WAYS, work, wornIn, wornOn, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { numbersOf, plain } from './numbers';
-import { linesOf, lower, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why } from './effect';
+import { linesOf, lower, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why, WHOS } from './effect';
 import { attachedEffects, bothOf, isKind, patchEffects, placeIn, wants } from './effects';
 import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
@@ -69,7 +69,7 @@ function factsOf(piece: SlotBuild): Fact[] {
 export const NAMES = {
   health: upper(STATS.health), armor: STATS.armor, damage: upper(STATS.damage), jumps: 'Lightning jumps', healing: upper(STATS.healing), wait: upper(STATS.cooldown), speed: STATS.speed, range: upper(STATS.range), efficacy: STATS.efficacy, grudge: STATS.grudge, steals: STATS.steal, crits: STATS.crit, taken: upper(STATS.taken),
   finales: `Extra ${WHENS.finisher}s`, opens: 'First hit after a dash', mirrors: 'Ghost that repeats each hit', finishes: `${upper(STATS.damage)} below ${part(KEEN.low)} health`,
-  pricks: upper(STATS.hits), energy: upper(STATS.holds), gains: STATS.flow, bleeds: `Health per missing ${STATS.energy}`, brims: upper(PLENTY), drinks: `${STATS.energy} per ${lower(WHENS.dash_hit)}`,
+  pricks: upper(STATS.hits), helps: `Helps ${WHOS.friends}`, heals: `Heals ${WHOS.friends}`, energy: upper(STATS.holds), gains: STATS.flow, bleeds: `Health per missing ${STATS.energy}`, brims: upper(PLENTY), drinks: `${STATS.energy} per ${lower(WHENS.dash_hit)}`,
 } as const;
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort as keyof typeof NAMES]}</dt><dd>${f.changed ? `${f.was ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
