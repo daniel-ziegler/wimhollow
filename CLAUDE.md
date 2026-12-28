@@ -141,7 +141,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Damage numbers over enemies | | | `damage.ts`, `damage-try.ts` to try looks |
 | Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts`, `hive-figure.ts`, `totter.ts`, `whirl-figure.ts`. How they and the bosses are drawn and light up is in `lit.ts` | |
 | The Bellstilt's poison cloud and petals | `bellstilt.ts`, `bellstilt-cloud.ts` | `bellstilt.ts`, `bellstilt-figure.ts` | |
-| Where wild enemies live | `dens.ts` | | |
+| Where wild enemies live, and which kinds live together in a camp | `dens.ts`, `camps.ts` | | |
 | Dangerous nights, off for now (`NIGHTS` in `night.ts`), and homes with walls and a light where nobody comes in, only in worlds with gear and areas (`/?test=night`) | `night.ts`, `../homes.ts` | | `night.ts`, for what Wim says |
 | Honey that slows people down | `honey.ts` | `honey.ts` | `honey.ts` |
 | Workbench | `crafting.ts` | `crafting.ts` | `crafting.ts` |

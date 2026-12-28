@@ -18,7 +18,7 @@ export const DISH_ITEMS = {
   lantern_soup: { name: 'Lantern Soup', group: 'plants' },
   wartlock_stew: { name: 'Wartlock Stew', group: 'plants' },
   silk_soup: { name: 'Silk Swirl Soup', group: 'plants' },
-  cloud_pudding: { name: 'Bellwether Pudding', group: 'plants' },
+  cloud_pudding: { name: 'Tollstorm Pudding', group: 'plants' },
 } as const satisfies Record<string, ItemInfo>;
 
 /** Never rename an id, because saved bags hold it. */

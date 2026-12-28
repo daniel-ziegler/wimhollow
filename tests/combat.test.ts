@@ -84,7 +84,8 @@ describe('punches', () => {
         was = foe.state;
       });
       expect(attacks.length, `${kind}, ${count} people`).toBeGreaterThanOrEqual(4);
-      expect(Math.max(...attacks.slice(1).map((at, i) => at - attacks[i]!))).toBeLessThan(3000);
+      // The Thistlurk closes up for a while in between.
+      expect(Math.max(...attacks.slice(1).map((at, i) => at - attacks[i]!))).toBeLessThan(kind === 'cub' ? 5000 : 3000);
     }
   });
 });
