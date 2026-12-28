@@ -47,7 +47,8 @@ export const MATERIALS = {
   /** Green spines that shoot out straight, and purple down that hangs in the air after them. */
   thistle: stuff('Thistle', [0x2f5a3c, 0x5f9a4e, 0xb583d6, 0xf0d3f5], true, [{ shape: 'spine', part: 0.55, long: 0.15, wide: 0.036, fast: 7, falls: 10, drag: 3.6, life: 0.4 }, { shape: 'fluff', part: 0.45, long: 0.13, wide: 0.13, fast: 4.4, falls: 0.8, drag: 4.6, life: 0.8 }], { hard: 0.25, burns: 1, leads: 0.35, lives: 1, wet: 0.15 }, PLAIN),
   /** Bark outside and pale where it is carved, as in view/thorn-sword.ts: flat chips that tumble, and long splinters. It tears along its grain, so it isn't rough. */
-  wood: stuff('Wood', [0x8a5240, 0xb0714a, 0xe3b478, 0xfae0b0], false, [{ shape: 'chip', part: 0.6, long: 0.14, wide: 0.075, fast: 6, falls: 13, drag: 2, life: 0.55 }, { shape: 'spine', part: 0.5, long: 0.21, wide: 0.05, fast: 7.2, falls: 11, drag: 3, life: 0.45 }], { hard: 0.45, burns: 0.9, leads: 0.1, lives: 0.7 }, PLAIN),
+  // Two or three small splinters that are soon gone: Tobias found chips far too much, and a tiny one too little.
+  wood: stuff('Wood', [0x8a5240, 0xb0714a, 0xe3b478, 0xfae0b0], false, [{ shape: 'spine', part: 1.9, long: 0.155, wide: 0.044, fast: 7, falls: 8, drag: 3.2, life: 0.3 }], { hard: 0.45, burns: 0.9, leads: 0.1, lives: 0.7 }, PLAIN),
   /** The petals of a large pink flower. */
   blossom: stuff('Blossom', [0xb9507c, 0xee86a8, 0xfbc4d4, 0xfff1e4], false, [{ shape: 'petal', part: 1, long: 0.12, wide: 0.07, fast: 4.6, falls: 2, drag: 4, life: 0.75 }], { burns: 1, leads: 0.35, lives: 1, wet: 0.2 }, PLAIN),
   stone: stuff('Stone', [0x5a547a, 0x7d748f, 0xc9bda6, 0xf4ead0], false, [{ shape: 'shard', part: 0.6, long: 0.09, wide: 0.07, fast: 5.6, falls: 15, drag: 1.4, life: 0.5 }, { shape: 'dot', part: 0.4, long: 0.07, wide: 0.07, fast: 3, falls: 0.5, drag: 5, life: 0.45 }], { hard: 1, shines: 0.1, glows: 0.35 }),

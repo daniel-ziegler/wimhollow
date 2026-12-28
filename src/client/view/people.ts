@@ -687,12 +687,13 @@ export class PeopleView {
     if (quiver) { bent(quiver.joint.position.copy(QUIVER.at), folds); quiver.joint.quaternion.copy(QUIVER.turn).premultiply(fold.setFromAxisAngle(SIDEWAYS, folds)); }
     if (thing) { bent(thing.back.position.copy(worn!.at), folds); thing.back.quaternion.copy(worn!.turn).premultiply(fold.setFromAxisAngle(SIDEWAYS, folds)); }
     parts.head.rotation.set(folds * 0.55 - 0.12 - lean * 0.5 - duck * 0.2, -twist * 0.75 + (1 - sway) * Math.sin(time * 0.8) * 0.25, 0);
-    if (more) { const { head } = parts, [yaw, over, tipped] = more.head, much = more.free.much; head.rotation.set(head.rotation.x * (1 - much) + over, head.rotation.y * (1 - much) + yaw, tipped); }
+    const bow = !!thing?.string.length;
+    if (more && !bow) { const { head } = parts, [yaw, over, tipped] = more.head, much = more.free.much; head.rotation.set(head.rotation.x * (1 - much) + over, head.rotation.y * (1 - much) + yaw, tipped); }
     if (held && !held.lie) {
       const at = parts.head.rotation, looks = (1 - sway) * Math.sin(time * 0.8) * 0.25 * (1 - (more?.free.much ?? 0));
       at.set(at.x + steadies(up.rotation.x + folds, at.x + 0.12) * 0.8, at.y + steadies(twist, at.y - looks) + spotting(held.spin ?? 0), at.z + steadies(up.rotation.z, at.z));
       // Whoever aims a bow looks along the arrow, over the shoulder, however far the body is turned.
-      if (thing?.string.length) at.y += (Math.max(-1.45, Math.min(1.45, -twist)) - at.y) * drawn;
+      if (bow) { const [yaw, nods, tips] = more?.head ?? [0, 0, 0]; parts.head.quaternion.slerp(aim.setFromEuler(angles.set(at.x + nods, Math.max(-1.45, Math.min(1.45, yaw - twist)), tips, 'YXZ')), drawn); }
     }
   }
 }

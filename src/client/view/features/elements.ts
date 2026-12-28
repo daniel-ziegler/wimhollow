@@ -20,6 +20,7 @@ import { Field } from '../../pack/field';
 import { Effects } from '../../pack/fx';
 import { Ripples } from '../../pack/ripples';
 import { sample } from '../../pack/sting';
+import { samples } from '../../pack/worn';
 import { isWeapon } from '../../../rules/features/combat';
 import { tileAt } from '../../../rules/map';
 import { COLORS } from '../palette';
@@ -88,7 +89,7 @@ class ElementScene implements Scene {
       const spare = Effects.all(e).group; spare.visible = false; this.group.add(spare);
     }
     const spare = new THREE.Group(), coat = sample(), under = () => ({ x: 0, y: BELOW, z: 0 }), bolts = this.fx.get('lightning')!.effects, life = this.fx.get('life')!.effects;
-    spare.visible = false; spare.add(coat); this.group.add(spare);
+    spare.visible = false; spare.add(coat, ...samples()); this.group.add(spare);
     bolts.arcTo('lightning', under, under, 1e6); life.strand('life', under, under, { stay: 1e6 }); life.coil('life', under, 1e6); life.bloom('life', under, 0.1, 1e6, true);
   }
   /** The picture of heat that every flame starts as, and what is on blades. */

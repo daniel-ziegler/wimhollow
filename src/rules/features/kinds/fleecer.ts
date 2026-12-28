@@ -142,7 +142,7 @@ function think(imp: Imp, step: KindStep): boolean {
         return true;
       }
       imp.vx = Math.sin(imp.dir) * leap.speed; imp.vz = Math.cos(imp.dir) * leap.speed; imp.facing = imp.dir;
-      for (const p of adventure.players.values()) if (memory.leapt !== memory.leaps! * 100 + p.id && far(p) < leap.hits && step.may(p) && sees(p)) { memory.leapt = memory.leaps! * 100 + p.id; imp.bitten = true; step.hurt(p, leap.damage, leap.push); }
+      for (const p of adventure.players.values()) if (memory.leapt !== memory.leaps! * 100 + p.id && far(p) < leap.hits * step.reach && step.may(p) && sees(p)) { memory.leapt = memory.leaps! * 100 + p.id; imp.bitten = true; step.hurt(p, leap.damage, leap.push); }
       return true;
     }
     case 'snarl': {
@@ -155,7 +155,7 @@ function think(imp: Imp, step: KindStep): boolean {
     case 'snap': {
       const hard = memory.bites === 2;
       if (t < 130 && who && far(who) > 0.8) { imp.vx = Math.sin(imp.dir) * bite.lunges; imp.vz = Math.cos(imp.dir) * bite.lunges; } else slow(12);
-      if (!imp.bitten && t >= bite.bites && t < bite.until) for (const p of adventure.players.values()) if (far(p) < bite.reach && Math.abs(wrap(to(p) - imp.dir)) < bite.arc && step.may(p) && sees(p)) { imp.bitten = true; step.hurt(p, hard ? bite.hard : bite.damage, hard ? bite.hardPush : bite.push); }
+      if (!imp.bitten && t >= bite.bites && t < bite.until) for (const p of adventure.players.values()) if (far(p) < bite.reach * step.reach && Math.abs(wrap(to(p) - imp.dir)) < bite.arc && step.may(p) && sees(p)) { imp.bitten = true; step.hurt(p, hard ? bite.hard : bite.damage, hard ? bite.hardPush : bite.push); }
       if (t >= bite.snaps) {
         memory.bites = (memory.bites ?? 0) + 1;
         if (memory.bites < 3 && who && far(who) < 3.6) set('snarl');

@@ -61,6 +61,49 @@
     #hud#hud .pane:not(.windowed) .whole-names .pocket > .count { grid-area: 1 / 1; position: relative; inset: auto; place-self: end; margin-right: calc(12 * var(--p)); line-height: 1; }
     #hud#hud .pane:not(.windowed) .whole-names .pocket > span:not(.no-picture) { grid-area: 2 / 1; position: relative; inset: auto; line-height: 1.05; }
   }
+  /* A really tiny window: every pane uses it up to a narrow edge, and each part of the patchwork has room of its own. */
+  @container pane (max-width: 859px) or (max-height: 439px) {
+    #hud#hud :is(#bag .pane, #bench):not(.windowed) .lining { inset: 6px; border-radius: 1rem; }
+    #hud#hud .items:not(.windowed) .hint:not(:has(button)) { display: none; }
+    #hud#hud .items:not(.windowed) .page { padding-bottom: 0; }
+    /* The pockets share what is left of a row, so that nothing stays empty beside them. */
+    #hud#hud .items:not(.windowed) section:not(.outfits) .pockets { grid-template-columns: repeat(auto-fill, minmax(calc(184 * var(--p)), 1fr)); padding-right: calc(28 * var(--p)); }
+    #hud#hud .items:not(.windowed) .patchwork .tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.7rem, 1fr)); align-content: start; gap: .35rem; overflow: hidden auto; scrollbar-width: thin; }
+    #hud#hud .items:not(.windowed) .patchwork .tray button { width: auto; min-width: 0; gap: 0; padding: .25rem .1rem .3rem; font-size: .68rem; line-height: 1.05; touch-action: pan-y; }
+    #hud#hud .items:not(.windowed) .patchwork .tray svg { width: 2.7rem; height: 2.7rem; }
+    #hud#hud .items:not(.windowed) .patchwork .tray > p { max-width: none; font-size: .8rem; }
+    #hud#hud .items:not(.windowed) .patchwork .field { width: var(--field); height: auto; align-self: start; }
+    #hud#hud .items:not(.windowed) .patchwork .told { height: auto; gap: .3rem; }
+    #hud#hud .items:not(.windowed) .patchwork .now { font-size: .82rem; line-height: 1.2; }
+    #hud#hud .items:not(.windowed) .patchwork .does button { min-height: 1.9rem; padding-block: .1rem; }
+    /* The cards: the words use the whole width, below the picture too. */
+    #hud#hud .items:not(.windowed) .patchwork .sum { gap: .4rem; }
+    #hud#hud #bag .items:not(.windowed) .patchwork .sum section { display: block; padding: .5rem .6rem .55rem; }
+    #hud#hud .items:not(.windowed) .patchwork .sum section > i { float: left; width: 1.9rem; height: 1.9rem; margin: 0 .45rem .15rem 0; padding: .1rem; border-radius: .55rem; }
+    #hud#hud .items:not(.windowed) .patchwork .sum h3 { flex-wrap: wrap; gap: .1rem .4rem; margin-bottom: .1rem; font-size: .92rem; }
+    #hud#hud .items:not(.windowed) .patchwork .sum :is(p, li) { font-size: .78rem; line-height: 1.22; }
+    #hud#hud .items:not(.windowed) .patchwork .sum ul { clear: both; }
+  }
+  /* Wider than tall: the patches, the board and what it gives stand beside each other over the whole height. */
+  @container pane ((max-width: 859px) or (max-height: 439px)) and (min-aspect-ratio: 1/1) {
+    #hud#hud .items:not(.windowed) .has-board .page { padding: 46px 10px 8px; }
+    #hud#hud .items:not(.windowed) .patchwork { --field: min(100cqh - 132px, 60cqw - 5.5rem); grid-template: auto minmax(0, 1fr) / minmax(4.3rem, 1fr) auto minmax(0, 2.3fr); grid-template-areas: "tray field sum" "tray told sum"; gap: .4rem .7rem; }
+    #hud#hud .items:not(.windowed) nav { gap: 5px; padding-top: 6px; }
+    #hud#hud .items:not(.windowed) nav button { height: clamp(22px, (100cqh - 170px) / 7, 44px); }
+    #hud#hud .items:not(.windowed) .with-gear .spaces { display: none; }
+    #hud#hud .items:not(.windowed) .tabs [data-page=board] { width: 6.4rem; }
+    #hud#hud #bench:not(.windowed) .tabs button { width: 7rem; }
+    #hud#hud #bench:not(.windowed) .page { gap: 8px; padding-right: 10px; padding-bottom: 8px; }
+    #hud#hud #bench:not(.windowed) :is(article, article.with-about) { grid-template-columns: minmax(0, 1fr) 6.7rem; column-gap: .7rem; width: 50cqw; padding-inline: .8rem; }
+    #hud#hud #bench:not(.windowed) li b { font-size: 1.05rem; }
+    #hud#hud #bench:not(.windowed) .go { padding-inline: 0; font-size: 1.1rem; }
+  }
+  /* Taller than wide: the board with the patches beside it, and what it gives below, over the whole width. */
+  @container pane (max-width: 859px) and (max-aspect-ratio: 1/1) {
+    #hud#hud .items:not(.windowed) .has-board .page { padding: 66px 12px 10px; }
+    #hud#hud .items:not(.windowed) .patchwork { --field: min(100cqw - 7.5rem, 50cqh); grid-template: var(--field) minmax(4.6rem, auto) minmax(0, 1fr) / auto minmax(0, 1fr); grid-template-areas: "field tray" "told told" "sum sum"; gap: .4rem .7rem; }
+    #hud#hud .items:not(.windowed) .patchwork .steps-back { grid-area: told; align-self: start; margin: 0; }
+  }
   /* N still writes a comment. The button would cover the open pane. */
   body:has(:is(#bag, #bench):not([hidden])) #write-note { visibility: hidden; }
 }
