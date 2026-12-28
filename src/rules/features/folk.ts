@@ -8,6 +8,7 @@ import type { WorldMap } from '../map';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 import { gainXp, XP } from './levels';
+import { isPatchTime } from './patch-steps';
 
 export interface Place { x: number; z: number }
 export type FolkName = 'moth' | 'heron';
@@ -84,8 +85,8 @@ export function mothGoal(now: number, home: Place): Place {
   return { x: home.x + Math.sin(t * 0.41) * 1.7 + Math.sin(t * 0.93) * 0.35 - out, z: home.z + Math.cos(t * 0.33) * 1.6 + Math.sin(t * 1.1) * 0.3 };
 }
 
-/** What you win for bringing the two together, once. It belongs on the patchwork board. */
-export const PRIZE = 'forked_twig';
+/** What you win for bringing the two together, once: a patch, or something else for whoever isn't at its step yet (rules/patch-order.ts). They learn to make that patch once they are. */
+export const PRIZE = 'forked_twig', EARLY_PRIZE = 'golden_acorn';
 /** From how far away the rules still believe that someone is with the moth, the heron (around his pond) and the sister. In tiles, with room for how far they stroll. */
 const NEAR = { moth: 11, heron: 13, sister: 7 } as const;
 const isNear = ({ land }: Adventure, player: Player, who: keyof typeof NEAR) => { const { homes, pond } = folkPlaces(land.map), at = who === 'heron' ? pond : homes[who]; return Math.hypot(player.x - at.x, player.z - at.z) < NEAR[who]; };
@@ -112,9 +113,10 @@ export const folk: Feature = {
       const key = adventure.key(player), kept = keptOf(adventure, key);
       if (kept.stage !== 'lent' || !kept.found || !isNear(adventure, player, 'moth') || !isDarkIn(adventure)) return;
       keep(adventure, key, { ...kept, stage: 'home' });
-      adventure.give(player, { [PRIZE]: 1 });
+      const prize = isPatchTime(adventure, player, PRIZE) ? PRIZE : EARLY_PRIZE;
+      adventure.give(player, { [prize]: 1 });
       gainXp(adventure, player, XP.solved, 'puzzle');
-      tellState(adventure, key, true);
+      tellState(adventure, key, prize);
     } else tellState(adventure, adventure.key(player));
   },
 };

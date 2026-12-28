@@ -1,10 +1,11 @@
-// The hiding places out in the wild: a huge bud between the giant flowers, a hollow log in the woods and a toppled cap in the Hollow. Each looks different once somebody has looked inside. See rules/features/finds.ts.
+// The hiding places out in the wild: a huge bud between the giant flowers, a hollow log in the woods and a toppled cap in the Hollow. Those of one area each are in hideaway-shapes.ts. Each looks different once somebody has looked inside. See rules/features/finds.ts.
 import * as THREE from 'three';
 import { noise } from '../../../rules/forest';
 import { clamp } from '../../../rules/numbers';
 import type { HideawayLook } from '../../../rules/hideaways';
 import { join, put } from '../shapes';
 import { petal, rings, soft, toward, tube, turned, type Tones } from '../soft';
+import { OWN_LOOKS, settled } from './hideaway-shapes';
 import type { FeatureView } from './scene';
 
 type Shape = THREE.BufferGeometry;
@@ -71,7 +72,7 @@ function cap(open: boolean): Shape[] {
   ].map(s => put(s, [0, 0, 0], [0, FRONT, 0])), ...tufts];
 }
 
-const DRAWN: Record<HideawayLook, (open: boolean) => Shape[]> = { bud, log, cap };
+const DRAWN = { bud, log, cap, ...Object.fromEntries(OWN_LOOKS.map(look => [look, (open: boolean) => settled(look, open).map(s => put(s, [0, 0, 0], [0, FRONT, 0]))])) } as Record<HideawayLook, (open: boolean) => Shape[]>;
 export const finds = {
   shapes: {
     hideaway: { look: ({ look, open }) => (Object.hasOwn(DRAWN, String(look)) ? `${String(look)}${open ? ' open' : ''}` : null), draw: look => { const [kind, open] = look.split(' '); return { solid: join(DRAWN[kind as HideawayLook](open === 'open')).scale(BIG, BIG, BIG) }; } },

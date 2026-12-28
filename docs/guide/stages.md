@@ -4,6 +4,8 @@
 
 Every other world of the prototype has the same menu, folded up. Picking a stage there leaves that world as it is, and **Leave** goes back to it. The live game and the pages for trying one thing (`?test=`) don't have it.
 
+**Go to a subbiome**, the button under it (`client/ui/go-to.ts`), jumps to the middle of any subbiome of the world you are in, because Becca wants to look places over without walking there. It is in every world of the prototype and in the stages, and never on the live game. The spots are worked out from the land (`client/subbiomes.ts`), so new land needs nothing. A new island of the mountain needs its name in `ISLANDS` there. In a world that people share it moves you for real, but changes nothing else.
+
 **When you add a mission, a boss or an area, add its stage.** It is one entry in `STAGES` in `src/rules/features/stages.ts`, at its place in the order. The menu needs nothing else.
 
 ```ts
