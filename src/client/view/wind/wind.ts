@@ -23,7 +23,8 @@ class Strips {
   constructor(name: PaintName, private readonly room: number, order: number) {
     const shape = new THREE.BufferGeometry(), add = (called: string, size: number) => { const list = new THREE.BufferAttribute(new Float32Array(room * size), size); list.setUsage(THREE.DynamicDrawUsage); shape.setAttribute(called, list); return list; };
     this.lists = [add('position', 3), add('aUv', 2), add('aHow', 4), add('aLight', 3), add('aShade', 3)];
-    this.index = new THREE.BufferAttribute(new Uint16Array(room * 3), 1); this.index.setUsage(THREE.DynamicDrawUsage); shape.setIndex(this.index);
+    // A row of three points in `weave` takes twelve, the most for each point of all of them. With less room the picture stops when many swing at once.
+    this.index = new THREE.BufferAttribute(new Uint16Array(room * 4), 1); this.index.setUsage(THREE.DynamicDrawUsage); shape.setIndex(this.index);
     this.mesh = new THREE.Mesh(shape, PAINTS[name]()); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = order;
   }
   /** Whether so many more points still fit. */
