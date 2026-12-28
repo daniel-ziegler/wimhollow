@@ -2,10 +2,11 @@
 // view/features/combat.ts draws it, and ui/features/combat.ts has the hearts and buttons.
 import { isItemId, isShield, lacksQuiver } from '../rules/items';
 import { alongLine, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, FROM_DASH, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
-import { FINALE, finaleReach, nextFinale, whirlOf, WINDS } from '../rules/features/finale';
+import { FINALE, finaleReach, nextFinale, whirlOf, whirls, WINDS } from '../rules/features/finale';
 import { pullAlong, pulled, pullShape } from '../rules/features/swing-pull';
 import { GUARD, THROW } from '../rules/features/shield';
 import { ShieldFlight } from './shield-flight';
+import { SLAM } from '../rules/features/right-clicks';
 import { LEAP } from '../rules/features/right-clicks-more';
 import { carriesOn, carrySteps, LUNGE, lungeHolds, lungeOf, lungeSteps, stabLasts } from '../rules/features/spear';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
@@ -78,20 +79,20 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   /** Whether the "!" is over it, which nothing should hide. */ warns?: boolean;
 }
 /** Someone's punch. `at` is when it began, by this browser's clock. */
-export interface Swing { weapon: WeaponName; dir: number; move: number; at: number; checked: boolean; /** 1.2 is 20% quicker than the weapon usually is. */ quick: number; /** Which finale it is, see rules/features/finale.ts. */ finale?: number; /** The server has heard where the arrow goes. */ aimed?: boolean; /** The shield has left the hand. */ thrown?: boolean; /** Which way it went as it began, as the server knows it. */ told?: number; /** Of the Silver Greatsword's spin: how many turns there are, and how far the blade was around in the last picture. */ turns?: number; way?: number; /** For how many milliseconds more a dash holds it back, just before it lands. Only the first blow of a special has it. */ holds?: number }
+export interface Swing { weapon: WeaponName; dir: number; move: number; at: number; checked: boolean; /** 1.2 is 20% quicker than the weapon usually is. */ quick: number; /** Which finale it is, see rules/features/finale.ts. */ finale?: number; /** Another one can follow it. */ flows?: boolean; /** The server has heard where the arrow goes. */ aimed?: boolean; /** The shield has left the hand. */ thrown?: boolean; /** Which way it went as it began, as the server knows it. */ told?: number; /** Of the Silver Greatsword's spin: how many turns there are, and how far the blade was around in the last picture. */ turns?: number; way?: number; /** For how many milliseconds more a dash holds it back, just before it lands. Only the first blow of a special has it. */ holds?: number }
 /** How far a swing is along the movement of its weapon, in milliseconds. A finale draws the wind-up out for its whirl, and strikes as quickly as always. Whatever follows a swing asks this and not the clock. */
 export function msOf({ weapon, move, at, quick, finale }: Swing, now: number): number {
-  const ms = (now - at) * quick, whirl = finale ? whirlOf(weapon) : 0;
+  const ms = (now - at) * quick, winds = moveIn(weapon, move).contact * WINDS, whirl = whirlOf(weapon, winds, finale ?? 0), all = winds + whirl;
   if (!whirl) return ms;
-  const winds = moveIn(weapon, move).contact * WINDS, all = winds + whirl;
   return ms < all ? winds * ms / all : ms - whirl;
 }
 /** When a swing gets there, the other way around: for moments that come after the whirl. */
-export const whenOf = ({ weapon, at, quick, finale }: Swing, ms: number) => at + (ms + (finale ? whirlOf(weapon) : 0)) / quick;
+export const whenOf = ({ weapon, move, at, quick, finale }: Swing, ms: number) => at + (ms + whirlOf(weapon, moveIn(weapon, move).contact * WINDS, finale ?? 0)) / quick;
 /** How far somebody is through the whirl of a finale, from 0 to 1, or null when they aren't in one. */
 export function whirling({ weapon, move, at, quick, finale }: Swing, now: number): number | null {
-  const whirl = finale ? whirlOf(weapon) : 0, q = whirl && (now - at) * quick / (moveIn(weapon, move).contact * WINDS + whirl);
-  return whirl && q >= 0 && q < 1 ? q : null;
+  if (!finale || !whirls(weapon)) return null;
+  const winds = moveIn(weapon, move).contact * WINDS, q = (now - at) * quick / (winds + whirlOf(weapon, winds, finale));
+  return q >= 0 && q < 1 ? q : null;
 }
 /** What things that stand around are made of. */
 export type Matter = 'wood' | 'leaves' | 'stone' | 'mushroom';
@@ -245,7 +246,7 @@ export class Fight {
   /** What someone holds. Yours changes with your bag at once. */
   weaponOf(who: number): WeaponName { return who === this.game.you ? this.weapon : this.armed.get(who) ?? 'fists'; }
   private moveOf(swing: Swing) {
-    const move = moveIn(swing.weapon, swing.move, swing.finale), { quick } = swing;
+    const move = moveIn(swing.weapon, swing.move, swing.finale, swing.flows), { quick } = swing;
     return quick === 1 ? move : { ...move, time: move.time / quick, contact: move.contact / quick };
   }
   /** How much further than usual their weapon reaches. */
@@ -312,7 +313,7 @@ export class Fight {
       if (m.swing === you) return;
       const who = num(m.swing), weapon = weaponIn(m), dir = num(m.dir), move = num(m.move);
       this.charging.delete(who);
-      this.looks.set(who, dir); this.swings.set(who, { weapon, dir, move, at: now, checked: true, quick: num(m.quick) || 1, ...(num(m.turns) && { turns: num(m.turns) }), ...(m.holds !== undefined && { holds: num(m.holds) }), ...(num(m.finale) && { finale: num(m.finale) }) });
+      this.looks.set(who, dir); this.swings.set(who, { weapon, dir, move, at: now, checked: true, quick: num(m.quick) || 1, ...(num(m.turns) && { turns: num(m.turns) }), ...(m.holds !== undefined && { holds: num(m.holds) }), ...(num(m.finale) && { finale: num(m.finale), flows: num(m.finale) < (this.built.get(who)?.finales ?? 0) }) });
       this.news_.push({ t: 'swing', who, move, weapon });
     }
     else if ('aimed' in m) {
@@ -412,7 +413,7 @@ export class Fight {
         for (const answer of answers) this.receive(answer, now);
       }
       if (move.throws && !swing.thrown && now - swing.at >= move.contact) { swing.thrown = true; this.throws(who, swing); }
-      if (now - swing.at > move.time + 500) this.swings.delete(who);
+      if (now - swing.at > move.time + 500 + (swing.flows ? FINALE.waits : 0)) this.swings.delete(who);
     }
     for (const [who, swing] of this.swings) if (swing.turns) this.turn(who, swing, swing.turns, now);
     if (!this.stop) for (const [who, flight] of this.flights) this.flies(who, flight, elapsedMs * this.tempo, now);
@@ -612,7 +613,7 @@ export class Fight {
     this.wish = null;
     if (moves) { this.flurry = { dir, moves: [...moves] }; this.game.pullAlong(dir, lungeSteps(far)); this.stab(now, dir, moves[0]!, far); return true; }
     this.game.stopPull(); this.looks.set(you, dir); this.began = { ...this.game.position };
-    if (far) this.game.pullAlong(dir, LEAP.steps.map(part => part * far));
+    if (far) this.game.pullAlong(dir, (weapon === 'bellringer' ? SLAM : LEAP).steps.map(part => part * far));
     const quick = this.built.get(you)?.quick ?? 1, { moves: { length }, special: own } = WEAPONS[weapon] as Weapon;
     this.swings.set(you, own!.steady ? { weapon, dir, move: length, at: now, checked: true, quick: 1, turns: turnsOf(quick).many } : { weapon, dir, move: length, at: now, checked: false, quick });
     this.news_.push({ t: 'swing', who: you, move: WEAPONS[weapon].moves.length, weapon });
@@ -777,7 +778,7 @@ export class Fight {
     if (now < over) return null;
     // What isn't in your hand can't strike.
     if (this.isAway(you)) return null;
-    const own: Weapon = WEAPONS[this.weapon], answers = this.answering(now), goesOn = last && !answers && !opens && last.weapon === this.weapon && last.move < own.moves.length && this.goesOn && now <= over + HERO.chain, finale = goesOn ? nextFinale(last.move === own.moves.length - 1, last.finale ?? 0, this.built.get(you)?.finales ?? 0) : 0, move = answers || opens ? own.moves.length - 1 : finale ? last!.move : goesOn ? (last.move + 1) % own.moves.length : 0;
+    const own: Weapon = WEAPONS[this.weapon], answers = this.answering(now), goesOn = last && !answers && !opens && last.weapon === this.weapon && last.move < own.moves.length && this.goesOn && now <= over + HERO.chain + (last.flows ? FINALE.waits : 0), finale = goesOn ? nextFinale(last.move === own.moves.length - 1, last.finale ?? 0, this.built.get(you)?.finales ?? 0) : 0, move = answers || opens ? own.moves.length - 1 : finale ? last!.move : goesOn ? (last.move + 1) % own.moves.length : 0;
     if (!move && !finale && now < this.again) return null;
     this.wish = null;
     // By where you are drawn, because after a leap the picture is still on its way, and the mouse with it.
@@ -789,10 +790,10 @@ export class Fight {
     }
     const mark = bow ? this.shotAt(at) : null;
     if (mark && Math.hypot(mark.x - position.x, mark.z - position.z) > 0.05) dir = Math.atan2(mark.x - position.x, mark.z - position.z);
-    const quick = this.quickness(leaps, now); this.leaps = false; this.answerUntil = -1e9;
-    this.again = now + Math.max(moveIn(this.weapon, move, finale).time, own.pause ?? 0) / quick;
+    const quick = this.quickness(leaps, now), flows = finale < (this.built.get(you)?.finales ?? 0); this.leaps = false; this.answerUntil = -1e9;
+    this.again = now + Math.max(moveIn(this.weapon, move, finale, flows).time, own.pause ?? 0) / quick;
     this.looks.set(you, dir);
-    this.swings.set(you, { weapon: this.weapon, dir, told: dir, move, at: now, checked: false, quick, ...(finale && { finale }) });
+    this.swings.set(you, { weapon: this.weapon, dir, told: dir, move, at: now, checked: false, quick, ...(finale && { finale, flows }) });
     this.news_.push({ t: 'swing', who: you, move, weapon: this.weapon });
     // Its weight pulls you along while the blade is on its way, see swing-pull.ts, but never into an enemy.
     const { pull, contact } = own.moves[move]!, much = pull * this.pull[this.weapon === 'fists' ? 'fists' : 'thorn_sword'], edge = foe ? Math.hypot(foe.x - position.x, foe.z - position.z) - foe.radius : Infinity;

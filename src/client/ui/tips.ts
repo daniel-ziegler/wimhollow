@@ -197,7 +197,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   lucky_penny: charm('lucky_penny', '', row('gains', 'Main hand in front', `${percent(keen('lucky_penny').crits!)} chance of a Critical Hit`)),
   spinning_top: charm('spinning_top', '', row('gains', 'Main hand in front', `one more hit at the end of its combo: its last hit again, with ${signed(FINALE.power)} damage and healing and ${signed(FINALE.reach - 1)} range`), aside('A second Spinning Top adds another hit, stronger still.')),
   grasshopper: charm('grasshopper', '', row('gains', 'Main hand in front', 'your first hit out of a dash is the last hit of its combo')),
-  hand_mirror: charm('hand_mirror', '', row('gains', 'Main hand in front', `with each hit, a ghost of you also strikes behind you for ${percent(keen('hand_mirror').mirrors!)} of its damage`)),
+  hand_mirror: charm('hand_mirror', '', row('gains', 'Main hand in front', `with each hit, a ghost beside you strikes the same way for ${percent(keen('hand_mirror').mirrors!)} of its damage`)),
   prize_pumpkin: charm('prize_pumpkin', '', row('gains', 'Main hand in front', `it becomes a giant: ${by('prize_pumpkin', 'bigger')} range and ${by('prize_pumpkin', 'stronger')} damage and healing`), row('pays', 'Main hand in front', `${by('prize_pumpkin', 'quicker')} Speed`)),
   dragonfly: charm('dragonfly', '', row('gains', 'Gear at both ends', `${by('dragonfly', 'quicker')} Speed`)),
   pocket_watch: charm('pocket_watch', '', row('gains', 'You', `all cooldowns ${percent(PIECES.pocket_watch!.cools!)} shorter`)),

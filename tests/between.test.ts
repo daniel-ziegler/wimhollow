@@ -8,7 +8,7 @@ import { ABILITIES } from '../src/rules/features/abilities';
 import { buildOf, USED } from '../src/rules/features/build';
 import { chains } from '../src/rules/features/chains';
 import { boardOfFeel, SEWN_IDS, sewnBoard, sewnFeel } from '../src/rules/features/feel-try';
-import { spawnFoe } from '../src/rules/features/combat';
+import { spawnFoe, SWUNG } from '../src/rules/features/combat';
 import { lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId, WearSlot } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
@@ -193,7 +193,7 @@ it('bonuses of eight tags do their part in a fight, and stop once it is over', (
   }
 });
 
-it('a ghost behind you hits once for each of your hits, half as hard, and never sets off another one', () => {
+it('a ghost beside you hits once for each of your hits, for its part of the damage, and never sets off another one', () => {
   const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
   let now = 1e12, ghosts = 0, swings = 0;
   const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, {
@@ -204,8 +204,9 @@ it('a ghost behind you hits once for each of your hits, half as hard, and never 
   prepareBetween(adventure, you); adventure.joined(you); liftPockets(adventure, you, 14);
   adventure.give(you, { moonsliver: 1, hand_mirror: 1 });
   lay(adventure, you, boardOfFeel({ weapon: 'moonsliver', offhand: null, pendant: null, boots: 'leather_boots', joints: {}, ways: ['hand_mirror'] })!);
-  expect(buildOf(adventure, you).slots.weapon?.mirrors).toBe(0.5);
-  const front = spawnFoe(adventure, 'cub', you.x, you.z + 1)!, behind = spawnFoe(adventure, 'cub', you.x, you.z - 1)!, lost = [0, 0];
+  expect(buildOf(adventure, you).slots.weapon?.mirrors).toBeGreaterThan(0);
+  const front = spawnFoe(adventure, 'cub', you.x, you.z + 1)!, behind = spawnFoe(adventure, 'cub', you.x, you.z - 1)!, lost = [0, 0]; let own = 0;
+  SWUNG.push((_, swing) => { if (swing.player === you) own += swing.damage; });
   for (let t = 0; t < 6000; t += STEP_MS) {
     now += STEP_MS;
     [front, behind].forEach((foe, i) => { Object.assign(foe, { hp: 1e6, state: 'hurt', x: you.x, z: you.z + (i ? -1 : 1) }); });
@@ -214,5 +215,6 @@ it('a ghost behind you hits once for each of your hits, half as hard, and never 
     [front, behind].forEach((foe, i) => { lost[i]! += 1e6 - foe.hp; });
   }
   expect(swings).toBeGreaterThan(4); expect(ghosts).toBe(swings);
-  expect(lost[1]! / lost[0]!).toBeCloseTo(0.5, 1);
+  const part = buildOf(adventure, you).slots.weapon!.mirrors!;
+  expect(lost[1]).toBe(0); expect(lost[0]! / own).toBeCloseTo(1 + part, 1);
 });
