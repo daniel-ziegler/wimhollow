@@ -1,5 +1,5 @@
-// The newer kind of gear, while it is being tried: a main hand, a pendant and boots, and no off-hands. The pendant holds spirit energy, and elements come from patches.
-// Only the page for trying fights turns it on (/?test=feel), where browser and rules run together. A server never does, so nobody's saved world knows of it.
+// The newer kind of gear: a main hand, a pendant and boots, and no off-hands. The pendant holds spirit energy, and elements come from patches.
+// It is on in every world with gear, in the browser (client/address.ts) and on the server (enter() in server/room.ts), except on a few pages for trying the older kind.
 export const SPIRIT = { on: false };
 
 export type Energy = 'yellow' | 'blue';
