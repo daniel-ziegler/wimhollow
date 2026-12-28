@@ -23,7 +23,8 @@ export const dash: StartScreen = app => {
       return mine.active ? mine.step() : move;
     },
     news(news) {
-      const { dash: who, ready: full, boots, sooner } = news as { dash?: unknown; ready?: true; sooner?: number; boots?: Dashing | null };
+      const { dash: who, ready: full, boots, sooner, known } = news as { known?: boolean; dash?: unknown; ready?: true; sooner?: number; boots?: Dashing | null };
+      if (known !== undefined) mine.known = known;
       if (boots !== undefined) mine.given = boots;
       if (full && mine.boots) mine.charge = mine.boots.charges;
       if (sooner && mine.boots) mine.charge = Math.min(mine.boots.charges, mine.charge + sooner / mine.boots.recharge);
