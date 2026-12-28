@@ -4,19 +4,16 @@ import { energyIn, type ItemId } from '../../../rules/items';
 import { cellsOf, FIELD, pieceOf, WAYS, type Cell, type Change, type Placed, type Working } from '../../../rules/patchwork';
 import { SPIRIT, type Energy } from '../../../rules/spirit';
 import { around } from '../kinds';
-import { back, cellCloth, clothFor, PENDANT_CLOTH, tintedCloth } from './patchwork-cloth';
+import { cellCloth, tintedCloth } from './patchwork-cloth';
 
 const Q = 64, INK = '#1d1830';
 /** The colors of the energy bar at the top right: its shell, its light and its shade. */
 const CHARGE: Record<Energy, { color: string; lit: string; deep: string }> = {
   yellow: { color: '#ffd23f', lit: '#fff3b8', deep: '#d98a1f' }, blue: { color: '#4aa8ff', lit: '#d6efff', deep: '#2468bd' },
 };
-/** What cells are made of: light cloth in the color of the energy, the cloth of any other patch, or that of the pendant. Still being tried (/?test=patch-battery). */
-export type CellLook = 'tint' | 'cream' | 'pink';
-export const CELLS: { look: CellLook } = { look: 'tint' };
-/** The cloth of a cell. sewn: with a line of thread, where no shell runs around it. */
-export const cellBack = (cells: readonly Cell[], kind: Energy, sewn: boolean) => (CELLS.look === 'pink' ? back('blue_pendant', cells) : cellCloth(cells, clothOf(kind), sewn ? CHARGE[kind].deep : null));
-const clothOf = (kind: Energy) => (CELLS.look === 'pink' ? PENDANT_CLOTH() : CELLS.look === 'cream' ? clothFor('pendant') : tintedCloth(CHARGE[kind].color));
+/** The cloth of a cell, light and in the color of its energy. sewn: with a line of thread, where no shell runs around it. */
+export const cellBack = (cells: readonly Cell[], kind: Energy, sewn: boolean) => cellCloth(cells, clothOf(kind), sewn ? CHARGE[kind].deep : null);
+const clothOf = (kind: Energy) => tintedCloth(CHARGE[kind].color);
 const keyOf = ([x, y]: Cell) => y * FIELD + x;
 
 /** Whether a change gives the pendant energy: it holds more, fills faster, or gets some from somewhere else. */
@@ -53,7 +50,7 @@ export function batteryOver(pieces: readonly Placed[], { kind, pieces: ids, apar
   const joints = cells.flatMap(([x, y]) => ([[1, 0, 0], [0, 1, 90]] as const).flatMap(([dx, dy, turn]) => {
     const to: Cell = [x + dx, y + dy], one = owner.get(keyOf([x, y])), other = to[0] < FIELD && to[1] < FIELD ? owner.get(keyOf(to)) : undefined;
     if (other === undefined || other === one) return [];
-    const [left, right] = CELLS.look === 'pink' ? [14, 14] : [one === ids[0] ? 3 : 9, other === ids[0] ? 3 : 9];
+    const [left, right] = [one === ids[0] ? 3 : 9, other === ids[0] ? 3 : 9];
     return [`<g transform="translate(${(x + 0.5 + dx * 0.5) * Q} ${(y + 0.5 + dy * 0.5) * Q}) rotate(${turn})"><rect x="${-left}" y="-26" width="${left + right}" height="52" fill="${clothOf(kind)}"/></g>`];
   })).join('');
   return `<g class="battery" pointer-events="none" fill="none" stroke-linejoin="round">${joints}${cap(cells, cellsOf(pieces[ids[0]!]!)[0]!, taken, kind)}${shell(cells, kind)}${apart.map(id => shell(cellsOf(pieces[id]!), kind)).join('')}</g>`;
