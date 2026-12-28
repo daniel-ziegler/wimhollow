@@ -149,8 +149,11 @@ function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number, folds: num
 const OPENS = { chest: 0.16, deep: 0.05, shoulders: 0.3, back: 3.4 } as const;
 /** How the arm that draws a bow bends: from the hand to the elbow, in the figure's own units, and how long the upper arm may be. */
 const ELBOW = { long: 8.2, upper: [4.5, 14] } as const, pole = new THREE.Vector3(), EASY = [0, 0.55] as const, pullsBack = new THREE.Vector3(), upward = new THREE.Vector3(), elbowAt = new THREE.Vector3(), handAt = new THREE.Vector3(), foreArm = new THREE.Quaternion();
+/** Which way an elbow points, seen from the body, and when that was, in seconds. */
+interface Bends { way: THREE.Vector3; at: number }
+const bending = new WeakMap<THREE.Object3D, Bends>();
 /** Moves an elbow to where both halves of the arm reach it: the upper arm only gets so long, and then the elbow folds instead, toward the same side. */
-function meet(shoulder: THREE.Vector3, hand: THREE.Vector3, elbow: THREE.Vector3) {
+function meet(shoulder: THREE.Vector3, hand: THREE.Vector3, elbow: THREE.Vector3, bends: Bends, time: number) {
   const axis = away.copy(hand).sub(shoulder), d = Math.max(0.01, axis.length()), wish = pole.copy(elbow).sub(shoulder);
   let upper = Math.min(ELBOW.upper[1], Math.max(ELBOW.upper[0], wish.length())), fore = elbow.distanceTo(hand);
   const reach = d / (upper + fore); if (reach > 1) { upper *= reach; fore *= reach; }
@@ -158,15 +161,20 @@ function meet(shoulder: THREE.Vector3, hand: THREE.Vector3, elbow: THREE.Vector3
   axis.divideScalar(d);
   const along = (upper * upper - fore * fore + d * d) / (2 * d), aside = Math.sqrt(Math.max(0, upper * upper - along * along));
   wish.addScaledVector(axis, -wish.dot(axis)); if (wish.lengthSq() < 0.01) wish.set(0, -1, 0); wish.normalize();
+  // When the arm is nearly straight or folded, a tiny move of the hand turns the elbow far around. It goes there softly.
+  const gone = time - bends.at; bends.at = time;
+  if (gone >= 0 && gone < 0.15) { wish.lerp(bends.way, Math.exp(-gone / 0.03)); wish.addScaledVector(axis, -wish.dot(axis)); if (wish.lengthSq() < 0.01) wish.set(0, -1, 0); wish.normalize(); }
+  bends.way.copy(wish);
   elbow.copy(shoulder).addScaledVector(axis, along).addScaledVector(wish, aside);
 }
 /** Draws a bow: the hand is at `to`, and the elbow behind it in line with the arrow, or ahead of it on the way back. `back` points from the target to the archer. The arm itself becomes the forearm, and `upper` goes from the shoulder to the elbow. */
-function drawWith(arm: THREE.Object3D, upper: THREE.Object3D, to: THREE.Vector3, back: THREE.Vector3, up: THREE.Vector3, [ahead, high, behind = 0]: readonly [ahead: number, high: number, behind?: number], much: number, folds: number, open: number) {
+function drawWith(arm: THREE.Object3D, upper: THREE.Object3D, to: THREE.Vector3, back: THREE.Vector3, up: THREE.Vector3, [ahead, high, behind = 0]: readonly [ahead: number, high: number, behind?: number], much: number, folds: number, open: number, time: number) {
+  let bends = bending.get(upper); if (!bends) bending.set(upper, bends = { way: new THREE.Vector3(), at: -1 });
   const shoulder = bent(fold3.set(-SHOULDER[0] * (1 + OPENS.shoulders * open), SHOULDER[1], SHOULDER[2] - OPENS.back * open), folds);
   handAt.copy(to); arm.position.lerp(shoulder, much); upper.position.copy(arm.position);
   // Low it hangs under the hand, and high it is a little above the arrow.
   elbowAt.copy(back).addScaledVector(up, -0.75 + 1.02 * high).normalize().multiplyScalar(ELBOW.long).addScaledVector(back, ahead / SIZE).add(handAt); elbowAt.z -= behind * ELBOW.long;
-  meet(shoulder, handAt, elbowAt);
+  meet(shoulder, handAt, elbowAt, bends, time);
   arm.position.lerp(elbowAt, much);
   for (const [part, from, end] of [[arm, elbowAt, handAt], [upper, upper.position, arm.position]] as const) {
     // Each half is exactly as long as its way, or the arm would come apart.
@@ -721,7 +729,7 @@ export class PeopleView {
       // The hand goes to the string itself, so that it is always drawn straight back. Once it has let go it has a way of its own.
       if (upper && fore && thing.string.length && fingers * taken > 0) {
         const { quaternion: way } = thing.joint, much = fingers * taken;
-        drawWith(parts.armR, upper, (free ? away.set(-free[0], free[1], free[2]).divideScalar(SIZE) : away.copy(mid)).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), pullsBack.set(-1, 0, 0).applyQuaternion(way), upward.set(0, 1, 0).applyQuaternion(way), held?.blade?.elbow ?? EASY, much, folds, open);
+        drawWith(parts.armR, upper, (free ? away.set(-free[0], free[1], free[2]).divideScalar(SIZE) : away.copy(mid)).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), pullsBack.set(-1, 0, 0).applyQuaternion(way), upward.set(0, 1, 0).applyQuaternion(way), held?.blade?.elbow ?? EASY, much, folds, open, time);
         if (much > 0.15) { upper.visible = fore.visible = true; parts.armR.visible = false; fore.position.copy(parts.armR.position); fore.quaternion.copy(parts.armR.quaternion); fore.scale.copy(parts.armR.scale); }
       }
       const glow = held?.blade?.glow ?? 0;

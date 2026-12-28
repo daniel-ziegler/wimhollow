@@ -1092,14 +1092,16 @@ class CombatScene implements Scene {
         if (weapon === 'edelweiss_spear') held.moves = null;
         if (weapon === 'storm_staff') held.blade = unwound(held.blade, HELD(weapon).ready);
         const bob = Math.sin(now / 170) * held.ready, own = HELD(weapon), rest = (sword ? own.stance : GUARD).map((v, i) => mix((sword && own.calm?.[i]) || 0, v ?? 0, held.ready) + (i === 2 ? bob * 0.35 : i === 5 || i === 7 ? bob * 0.04 : 0));
-        held.stance = each(held.stance, rest as Stance, ease(sword ? 7 : 18));
-        held.blade = blend(held.blade, blend(own.carry, own.ready, held.ready), ease(7));
+        // An archer stays as they are for a moment: the next shot often begins a picture or two later, and until then they would jerk toward this and back.
+        const leaves = slung ? smooth(clamp((now - held.fought - 60) / 240)) : 1;
+        held.stance = each(held.stance, rest as Stance, ease(sword ? 7 * leaves : 18));
+        held.blade = blend(held.blade, blend(own.carry, own.ready, held.ready), ease(7 * leaves));
         if (held.coasts) {
           const { goes: { blade: [yaw = 0, elev = 0], stance: [twist = 0] }, at } = held.coasts, left = Math.exp((at - now) / COASTS), most = (v: number) => Math.max(-0.012, Math.min(0.012, v)) * left * seconds * 1000;
           held.blade = { ...held.blade, yaw: held.blade.yaw + most(yaw), elev: held.blade.elev + most(elev) * 0.5, ...(held.blade.hands && { hands: { yaw: held.blade.hands.yaw + most(yaw), elev: held.blade.hands.elev + most(elev) * 0.5 } }) };
           held.stance = held.stance.map((v, i) => (i ? v : v! + most(twist))) as Stance; if (left < 0.03) held.coasts = null;
         }
-        if (held.more) held.more = calmer(held.more, ease(8));
+        if (held.more) held.more = calmer(held.more, ease(8 * leaves));
       }
       // Whoever stops in the middle of a turn goes the short way back.
       if (!busy && !(held.flows && swing && lingering)) { held.flows = false; held.spin = Math.abs(wrap(held.spin)) < 0.02 ? 0 : wrap(held.spin) * (1 - ease(14)); }
