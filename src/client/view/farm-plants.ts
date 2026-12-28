@@ -1,7 +1,7 @@
 // More crops for the farm, each with a small twist that real ones don't have. They grow in planters and in the wild, like those in crops.ts, which adds their seeds.
 // FARM_PLANTS has their looks after the seed: the sprout, what it is before it is ripe, and ripe.
 import * as THREE from 'three';
-import type { Shape } from './features/plants';
+import type { Shape } from './gem-plant';
 import { glowcaps } from './gathered';
 import { fine, join, put } from './shapes';
 import { mark, petal, rings, soft, times, TONES, toward, tube, turned, veined, type Corner, type Three, type Tones } from './soft';

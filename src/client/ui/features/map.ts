@@ -19,6 +19,7 @@ import { FINE, MapPicture } from './map-picture';
 import { drawIcon } from './map-icons';
 import { placesOn, type MapPlace } from './map-places';
 import './map.css';
+import { sizeOf } from '../size';
 import { MORE_TIPS, Tip } from '../tip';
 import { side, type StartScreen } from './screen';
 
@@ -218,8 +219,9 @@ export const map: StartScreen = app => {
     return { x: c * RIGHT.x + d * DOWN.x, z: c * RIGHT.z + d * DOWN.z, scale };
   }
 
+  const size = sizeOf(canvas, () => draw());
   function draw() {
-    const me = game.me, wide = canvas.clientWidth, high = canvas.clientHeight, sharp = Math.min(2, devicePixelRatio);
+    const me = game.me, { wide, high } = size, sharp = Math.min(2, devicePixelRatio);
     if (!me || !wide) return;
     if (stale) look();
     if (canvas.width !== Math.round(wide * sharp) || canvas.height !== Math.round(high * sharp)) { canvas.width = Math.round(wide * sharp); canvas.height = Math.round(high * sharp); }

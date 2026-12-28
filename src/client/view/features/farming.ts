@@ -5,7 +5,6 @@ import { cropOf, isWet, RIPE, WILD_KINDS, wildCrop, type CropId, type WildKind }
 import type { FarmingNews } from '../../../rules/features/farming';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
-import { CROP_STAGES } from '../crops';
 import { Batch } from '../ink';
 import { aboveYou } from '../mountain/ground';
 import { Moonshine } from '../moonshine';
@@ -32,7 +31,7 @@ function toWater(game: Game, { x, z, facing }: { x: number; z: number; facing: n
 const DROPS = 9, FALL_MS = 420, POUR_MS = 1100;
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), rattle = rattleOf(game), plants = growing<CropId>(group, crop => CROP_STAGES[crop], rattle);
+  const group = new THREE.Group(), rattle = rattleOf(game), plants = growing<CropId>(group, rattle);
   const soils = new Map([[false, true], [false, false], [true, true], [true, false]].map(([wet, whole]) => { const batch = new Batch(earth(wet!, whole!)); group.add(batch.group); return [`${wet}/${whole}`, batch]; }));
   const drops = new Batch(bare(part(new THREE.SphereGeometry(0.035, 7, 6).scale(1, 1.7, 1), 0xa8e4ee)), true);
   /** When each planter's soil dries, and when someone poured. */

@@ -1,5 +1,6 @@
 // What the bosses after the Wartlock have in common: health that grows with the players near, a stagger bar, walking, and pauses between attacks.
 // The numbers here are the Wartlock's, as they ended up after many rounds of playing: see TOAD in ../toad.ts.
+import { RARER, TROPHIES } from '../drops';
 import type { Adventure, Note } from '../../adventure';
 import type { Player } from '../../world';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, type Foe } from '../combat';
@@ -220,7 +221,7 @@ export abstract class Boss {
   /** What someone gets, and what they are told: a part of their own, or gem fruit once they have one or made it into something. Add to `items` for more. */
   protected gifts(p: Player): { items: Items; says: string } {
     const { item, makes, says, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = lacks ? { [lacks]: 1 } : {}, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
-    return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}.` } : { items: { ...more, [item]: 1 }, says: hangs + says };
+    return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems, ...(RARER.on && { [TROPHIES[this.kind]]: 1 }) }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}${RARER.on ? ` and a ${ITEMS[TROPHIES[this.kind]].name}` : ''}.` } : { items: { ...more, [item]: 1 }, says: hangs + says };
   }
   private reward(p: Player) {
     if (!this.owed.delete(p)) return;
