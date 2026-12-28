@@ -46,7 +46,7 @@ export const abilities: StartScreen = app => {
   /** With the newer kind of gear a right click costs energy. False, and the bar shows it, if there is too little of it now. again: it was tried by itself, because the button is held. */
   const spirit = spiritOf(game), canPay = (again = false) => { const right = SPIRIT.on ? rightOf(heldIn(game.worn, 'offhand')) : null, enough = !right || spirit.has(right.costs); if (!enough && !again) spirit.short(); return enough; };
   /** What is held to charge it, and the feature that hears of it. */
-  const CHARGED: { readonly [I in ItemId]?: 'storm' | 'spear' } = { storm_staff: 'storm', edelweiss_spear: 'spear' };
+  const CHARGED: { readonly [I in ItemId]?: 'storm' | 'spear' | 'rightClicks' } = { storm_staff: 'storm', edelweiss_spear: 'spear', bellringer: 'rightClicks', willow_bow: 'rightClicks' };
   /** since: when they began to charge it, if they did. */
   const press = (slot: PressSlot, to: { x: number; z: number } | null, since?: number) => {
     const item = heldIn(game.worn, slot);
@@ -76,12 +76,12 @@ export const abilities: StartScreen = app => {
   const waitOf = (item: ItemId | null, now: number) => { const wait = item && waits.get(item); return wait ? { left: Math.max(0, wait.until - now), every: wait.every } : { left: 0, every: 0 }; };
   /** Which pointer is on one of the round buttons. */
   let finger = -1;
-  /** The Silver Staff and the Silver Spear go off when the button is let go. Everything else but the shield is used again and again while it is held.
+  /** The Silver Staff, the Silver Spear, the Silver Hammer and the Wooden Bow go off when the button is let go. Everything else but the shield is used again and again while it is held.
    * down: which button holds it now. at: since when. fresh: it was pressed just now, and doesn't wait for a swing to end. asked: when it was last used. off: until when it still tries to go off, for whoever lets go in the middle of a dash. */
   const holding = { down: null as string | null, at: 0, fresh: false, asked: 0, off: 0 };
   /** Whether what they hold has to be charged, and by which name its feature goes. */
   const charges = () => { const item = heldIn(game.worn, 'offhand'); return item ? CHARGED[item] ?? null : null; };
-  const drop = () => { holding.off = 0; holding.fresh = false; if (fight.charging.delete(game.you)) for (const feature of Object.values(CHARGED)) app.ask(feature, { hold: false }); };
+  const drop = () => { holding.off = 0; holding.fresh = false; if (fight.charging.delete(game.you)) for (const feature of new Set(Object.values(CHARGED))) app.ask(feature, { hold: false }); };
   /** Whether you hold the shield up. It is up for as long as its button is held, whichever that is. */
   let guards = false;
   const shielded = () => heldIn(game.worn, 'offhand') === 'acorn_shield';
@@ -167,7 +167,7 @@ export const abilities: StartScreen = app => {
       // A beam has nothing to wait for. Its slot is lit for as long as it is on.
       signs.show('weapon', fight.channels ? { left: 0, every: 0, on: fight.channel } : swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
       const { shieldAgain } = fight;
-      signs.show('offhand', { ...(shield && shieldAgain ? { left: Math.max(0, shieldAgain.until - now), every: shieldAgain.every } : waitOf(heldIn(game.worn, 'offhand'), now)), on: up, ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }), taunts: shield && now >= fight.tauntAt });
+      signs.show('offhand', { ...(shield && shieldAgain ? { left: Math.max(0, shieldAgain.until - now), every: shieldAgain.every } : waitOf(heldIn(game.worn, 'offhand'), now)), on: up, ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }), taunts: shield && now >= fight.tauntAt });
       signs.show('boots', boots ? { left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.floor(Math.min(boots.charges, dash.charge) + 1e-6), boots.charges] } : { left: 0, every: 0 });
       signs.show('pendant', pendant === 'fire_pendant' ? { left: (1 - fire.charge(now)) * FIREBALL.every, every: FIREBALL.every } : waitOf(pendant, now));
     },
