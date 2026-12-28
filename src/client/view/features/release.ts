@@ -56,7 +56,7 @@ function live(game: Game): Scene {
       drop(by);
       const { light, rim } = COLORS[kind], ring = flat(0.86, light), halo = flat(0.8, rim), all = new THREE.Group(), on = stuck(by);
       const bits = Array.from({ length: kind === 'blue' ? SURGE.many : RUSH.many }, (_, i) => { const m = new THREE.Mesh(bit, paints[kind][i % 2]); m.frustumCulled = false; (kind === 'blue' ? on : all).add(m); return m; });
-      const shells = kind === 'blue' ? [true, false].map(back => { const m = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(bit, shine(back ? '#4aa8ff' : light, back)); m.frustumCulled = false; on.add(m); return m; }) : [];
+      const shells = kind === 'blue' ? [true, false].map(back => { const m = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(bit, shine(back ? '#3f9fff' : '#56b0ff', back)); m.frustumCulled = false; on.add(m); return m; }) : [];
       halo.visible = kind === 'yellow'; all.add(ring, halo, on); group.add(all);
       auras.set(by, { kind, at: now, ends: ms === null ? Infinity : now + ms, rang: now, group: all, bits, ring, halo, on, shells });
     },

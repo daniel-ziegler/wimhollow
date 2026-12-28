@@ -63,17 +63,17 @@ const wayTo = (from: { x: number; z: number }, to: { x: number; z: number }) => 
 /** The steps come from the browser, which stops in front of an enemy, and the server lends that many tiles for them. */
 const leap: Ability = {
   wait: 500,
-  use(adventure, player, { dir }) {
+  use(adventure, player, { dir, power }) {
     const { leaps } = stateOf(adventure), far = Math.min(LEAP.far, leaps.get(player) ?? LEAP.far);
     leaps.delete(player);
-    if (!flurry(adventure, player, dir, [lastOf('thorn_sword') + 1], () => 0, () => 1)) return false;
+    if (!flurry(adventure, player, dir, [lastOf('thorn_sword') + 1], () => 0, () => 1, power)) return false;
     adventure.lunge(player, far + 0.1, 20);
     return true;
   },
 };
 const knife: Ability = {
   wait: 300,
-  use: (adventure, player, { dir }, piece) => special(adventure, player, dir, () => { const { damage, stagger, reach } = WEAPONS.moonsliver.special; throwKnife(adventure, player, piece, dir, { damage, stagger, push: 0, still: true }, reach); }),
+  use: (adventure, player, { dir, power }, piece) => special(adventure, player, dir, () => { const { damage, stagger, reach } = WEAPONS.moonsliver.special; throwKnife(adventure, player, piece, dir, { damage: damage * power, stagger, push: 0, still: true }, reach); }),
 };
 const hook: Ability = {
   wait: 700,
