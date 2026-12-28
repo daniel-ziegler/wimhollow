@@ -22,6 +22,8 @@ const DOWN = { x: 0.6691, z: 0.7431 }, UP = 0.8391;
 
 export const wim: StartScreen = (app: App) => {
   const { game } = app, mine = companionOf(game), fight = fightOf(game), bubble = document.createElement('div');
+  /** Whether it has said that you can go on without it, as the rules keep it. null: they haven't said. */
+  let parted: boolean | null = null;
   let shown: string | null = null, had = '', asked = false, again = false, still = 0, was = { x: 0, z: 0 };
   bubble.id = 'companion-says'; bubble.className = 'wim-says'; bubble.hidden = true;
   bubble.setAttribute('role', 'status');
@@ -52,19 +54,21 @@ export const wim: StartScreen = (app: App) => {
     welcome() { mine.forget(); },
     /** What you just did may have been what it told you. */
     changed() { if (mine.isAnswer && asked && having() !== had) ask(); },
-    news(news) { if (asked) mine.hears(news as WimSays, again); },
+    news(news) { const told = news as WimSays | { parted: boolean }; if ('parted' in told) parted = told.parted; else if (asked) mine.hears(told, again); },
     key(code) { if (!mine.words || code !== 'Escape') return false; mine.hush(); return true; },
     frame(now, elapsedMs) {
       const { x, z } = game.position;
       still = Math.hypot(x - was.x, z - was.z) > 0.01 ? 0 : still + elapsedMs; was = { x, z };
       const quiet = isQuiet();
       mine.frame(now, elapsedMs, CALLING.at !== null || document.body.classList.contains('picking') || document.querySelector('#waking:not(.called)') !== null, quiet);
+      if (parted === false && mine.parts(elapsedMs, quiet)) { parted = true; app.ask('wim', { parted: true }); }
       const words = quiet || !mine.here ? null : mine.line, key = words ? JSON.stringify(words) : null;
       if (key !== shown) { shown = key; if (words) fillBubble(bubble, words); else app.pin(bubble, null); }
       if (words) overWim(app, bubble, { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, keepClear(game));
     },
     offer: () => (canTalk() ? { word: 'Talk', name: 'Wim', far: LAST, at: { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),
-    spare() { if (mine.here && !isBusy() && !isQuiet() && away() < REACH) talk(); },
+    // Once it is only company, it takes more than a stray E to make it talk.
+    spare() { if (mine.here && !mine.free && !isBusy() && !isQuiet() && away() < REACH) talk(); },
     press: click,
     tap: click,
   };
