@@ -10,7 +10,7 @@ import { energyIn, isShield, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot
 import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit';
 import { isDry, cellsOf, pieceOf, type Sewn, WAYS, work, wornIn, wornOn, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { numbersOf, plain } from './numbers';
-import { linesOf, lower, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why, WHOS } from './effect';
+import { linesOf, lower, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why } from './effect';
 import { attachedEffects, bothOf, isKind, patchEffects, placeIn, wants } from './effects';
 import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
@@ -20,7 +20,7 @@ import { TAG_NAMES } from './tags';
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
 /** Spells and throws have a name of their own. */
 const CASTS: { readonly [I in ItemId]?: string } = { silver_knives: 'Knife', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal' };
-/** What the numbers beside it are of. For a main hand these are the hits of its Combo, whatever it looks like: the Wooden Staff hurts enemies with every hit, and heals only with Life. */
+/** What the numbers beside it are of. For a main hand these are the hits of its Combo, whatever it looks like: the Wooden Staff hurts enemies with every hit, and helps friends besides. */
 function moveOf(item: ItemId): string {
   const slot = wornIn(item), energy = energyIn(item);
   return slot === 'weapon' ? 'Combo' : slot === 'boots' ? 'Dash' : energy ? RELEASES[energy].name : isShield(item) ? 'Block' : CASTS[item] ?? ITEMS[item].name;
@@ -56,6 +56,7 @@ function factsOf(piece: SlotBuild): Fact[] {
   if (piece.crits) add('crits', part(Math.min(KEEN.most, piece.crits)), '', STATS.crit);
   if (piece.finales) add('finales', `+${piece.finales}`, '', `extra ${WHENS.finisher}${piece.finales > 1 ? 's' : ''}`);
   if (piece.opens) add('opens', WHENS.finisher, '', `as the ${lower(NAMES.opens)}`);
+  if (piece.kinder) add('kinder', `+${part(piece.kinder - 1)}`, '', STATS.help);
   if (piece.mirrors) add('mirrors', part(piece.mirrors), '', `${STATS.damage} from a ${lower(NAMES.mirrors)}`);
   if (piece.brims) add('brims', signed(piece.brims), '', `${STATS[bothOf(piece)]} ${PLENTY}`);
   if (piece.drinks) add('drinks', `+${tenth(piece.drinks)}`, '', NAMES.drinks);
@@ -69,7 +70,7 @@ function factsOf(piece: SlotBuild): Fact[] {
 export const NAMES = {
   health: upper(STATS.health), armor: STATS.armor, damage: upper(STATS.damage), jumps: 'Lightning jumps', healing: upper(STATS.healing), wait: upper(STATS.cooldown), speed: STATS.speed, range: upper(STATS.range), efficacy: STATS.efficacy, grudge: STATS.grudge, steals: STATS.steal, crits: STATS.crit, taken: upper(STATS.taken),
   finales: `Extra ${WHENS.finisher}s`, opens: 'First hit after a dash', mirrors: 'Ghost that repeats each hit', finishes: `${upper(STATS.damage)} below ${part(KEEN.low)} health`,
-  pricks: upper(STATS.hits), helps: `Helps ${WHOS.friends}`, heals: `Heals ${WHOS.friends}`, energy: upper(STATS.holds), gains: STATS.flow, bleeds: `Health per missing ${STATS.energy}`, brims: upper(PLENTY), drinks: `${STATS.energy} per ${lower(WHENS.dash_hit)}`,
+  pricks: upper(STATS.hits), kinder: 'Help for friends', energy: upper(STATS.holds), gains: STATS.flow, bleeds: `Health per missing ${STATS.energy}`, brims: upper(PLENTY), drinks: `${STATS.energy} per ${lower(WHENS.dash_hit)}`,
 } as const;
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort as keyof typeof NAMES]}</dt><dd>${f.changed ? `${f.was ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');

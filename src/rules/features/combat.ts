@@ -1,10 +1,10 @@
 // Fighting, health and drops. The server decides every hit. How imps behave is in imps.ts.
 import type { Adventure } from '../adventure';
+import { guardedBy } from './aid';
 import { CALM, FALLS, REVIVE, wakesAt } from './revive';
 import { STEP_MS, WALK_SPEED } from '../config';
 import { isShield, lacksQuiver, shieldSlot, wearOf, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
-import { aidOf } from './aid';
 import { Dens } from './dens';
 import { buildOf, type SlotBuild } from './build';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
@@ -468,14 +468,14 @@ class Fight {
     if (adventure.gear) for (const heard of HURT) heard(adventure, player);
   }
 
-  /** What is left of some damage beside people with Bluebells, and of that after a friend's sword with a Helping Hand. */
+  /** What is left of some damage beside people with Bluebells. */
   private sheltered(player: Player, damage: number): number {
     const { adventure } = this;
     if (!adventure.gear) return damage;
     let guards = 0;
     for (const p of adventure.players.values()) if (p === player || (!this.hero(p).downUntil && Math.hypot(p.x - player.x, p.z - player.z) <= SHELTER.reach)) guards += buildOf(adventure, p).guards;
-    const aid = aidOf(adventure, player, 'guard');
-    return guards || aid ? round(damage * (1 - Math.min(SHELTER.most, guards)) * (1 - aid)) : damage;
+    const guarded = guardedBy(adventure, player);
+    return guards || guarded ? round(damage * (1 - Math.min(SHELTER.most, guards)) * (1 - guarded)) : damage;
   }
 
   /** Takes health without a blow, like poison: it pushes nobody, stops no swing, and being hurt a moment ago is no help. */
