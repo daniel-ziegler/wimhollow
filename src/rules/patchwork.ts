@@ -88,6 +88,8 @@ export interface PieceInfo {
   braids?: true;
   /** Changes what the elements of whoever has it on their board do, wherever it lies. */
   bends?: Bend;
+  /** Its Bend is only for the element of the element patch at its arrow, and only while that patch does something. */
+  binds?: true;
   /** Passes on whatever points at it. in: only at this one of its squares. */
   passes?: { in?: number };
   /** The Buckle. */
@@ -153,6 +155,11 @@ const corner: readonly Cell[] = [[0, 0], [1, 0], [0, 1]], near: Zone = { shape: 
 /** Does something for whatever is in its area, without an arrow. */
 const area = (cells: readonly Cell[], zone: Zone, to: 'gear' | 'patch' | 'all' | Kind, change: Change, more: { once?: true; smothers?: true; loner?: true } = {}): PieceInfo => { const { loner, ...rest } = more; return { cells, arrows: [], charm: true, sewn: { area: zone, to, change, ...rest }, ...(loner && { loner }) }; };
 
+/** Two ways for the Acorn Cup. The game has `anywhere`: more stacks of every element, wherever it lies. The combat page tries `joined`: it has to point at an element patch, and only that element gets them. */
+export const CUPS = { anywhere: bending({ most: 3 }, { most: 1 }), joined: bending({ most: 3 }, { most: 1, arrows: [[0, R]], binds: true }) } as const satisfies Record<string, PieceInfo>;
+export type CupWay = keyof typeof CUPS;
+export const cupNow = (way: CupWay) => { (PIECES as { [I in ItemId]?: PieceInfo }).acorn_cup = CUPS[way]; };
+
 /** Everything that can lie on the board. When a number changes here, change it in client/ui/tips.ts too. */
 /** Two ways for the Bramble Thorn, until one is chosen. arrow: as it is in the game, it hurts what lies on its left, which costs nothing while that side is empty. hits: enemies hit you harder instead, wherever it lies. The combat page (?test=feel) begins with the second. */
 export const THORN = { pricks: 0.35 };
@@ -170,7 +177,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   yellow_pendant: wear(one, 3), blue_pendant: wear(one, 3),
   fire_patch: elemental('fire'), lightning_patch: elemental('lightning'), life_patch: elemental('life'), wind_patch: elemental('wind'), shadow_patch: elemental('shadow'), radiance_patch: elemental('radiance'),
   friendship_braid: { cells: one, arrows: [[0, R]], charm: true, braids: true, most: 1 },
-  acorn_cup: bending({ most: 3 }, { most: 1 }), honey_drop: bending({ on: 'life', plus: { 'heals.friends': 1 } }), night_owl: bending({ on: 'shadow', hold: SHADOWS.hunt.hold }), tinderbox: bending({ on: 'fire', hold: { deepens: { part: 0.1, hits: 1 } } }),
+  acorn_cup: CUPS.anywhere, honey_drop: bending({ on: 'life', plus: { 'heals.friends': 1 } }), night_owl: bending({ on: 'shadow', hold: SHADOWS.hunt.hold }), tinderbox: bending({ on: 'fire', hold: { deepens: { part: 0.1, hits: 1 } } }),
 
   buckle: { cells: one, arrows: [[0, L], [0, R]], joins: true, free: true, most: 1 },
   forked_twig: { cells: [[0, 0], [1, 0], [2, 0], [1, 1]], arrows: [[0, L], [2, R]], passes: { in: 3 } },
@@ -365,7 +372,7 @@ export interface Moment { from: number; item: ItemId; gives: 'stronger' | 'soone
 /** A patch with an area, and which pieces in it feel it. */
 export interface Area { from: number; cells: Cell[]; feels: number[] }
 export interface Core { placed: number; item: ItemId; links: number; used: number; /** Whether it has any. */ element: boolean; elements: Element[]; efficacy: number; stronger: number; quicker: number; bigger: number; grudge: number; twice: boolean; mends: boolean; steals: number; crits: number; finishes: number; finales: number; grander: number; opens: boolean; mirrors: number; giant: number; holds: number; drums: number; drinks: number; brims: number; bleeds: boolean; added: Added[] }
-export interface Working { /** Element patches that do nothing because what they point at has its elements already, and which those are. */ crowded: ReadonlyMap<number, readonly Element[]>; cores: { readonly [S in WearSlot]?: Core }; arrows: Shown[]; health: number; /** How much harder enemies hit you. */ pricks: number; /** Which patches the health comes from. */ healths: ReadonlyMap<number, number>; /** See PieceInfo.guards. */ guards: number; /** The part that all cooldowns are shorter. */ cools: number; /** What patches change about elements. */ bends: readonly Bend[]; buckled: readonly [WearSlot, WearSlot] | null; moments: readonly Moment[]; /** Only those that something can set off. */ chains: readonly Link[]; /** off: patches that something stops, and what does. */ areas: readonly Area[]; off: ReadonlyMap<number, number>; /** How many times as much each patch does, with its Efficacy. Those that aren't in it do as much as always. */ much: ReadonlyMap<number, number>; /** How many of each tag are active, and what they come from. */ tags: Readonly<Record<Tag, Tagged>>; /** Where spirit energy goes, from the pendant outwards. */ flows: readonly Flow[]; /** What gives a patch its Efficacy: from which piece to which patch, and how much. What gear gets is in its core. */ shines: readonly Shine[] }
+export interface Working { /** Element patches that do nothing because what they point at has its elements already, and which those are. */ crowded: ReadonlyMap<number, readonly Element[]>; cores: { readonly [S in WearSlot]?: Core }; arrows: Shown[]; health: number; /** How much harder enemies hit you. */ pricks: number; /** Which patches the health comes from. */ healths: ReadonlyMap<number, number>; /** See PieceInfo.guards. */ guards: number; /** The part that all cooldowns are shorter. */ cools: number; /** What patches change about elements. */ bends: readonly Bend[]; /** The same for those that are bound to one element, by the patch it comes from. */ bound: ReadonlyMap<number, Bend>; buckled: readonly [WearSlot, WearSlot] | null; moments: readonly Moment[]; /** Only those that something can set off. */ chains: readonly Link[]; /** off: patches that something stops, and what does. */ areas: readonly Area[]; off: ReadonlyMap<number, number>; /** How many times as much each patch does, with its Efficacy. Those that aren't in it do as much as always. */ much: ReadonlyMap<number, number>; /** How many of each tag are active, and what they come from. */ tags: Readonly<Record<Tag, Tagged>>; /** Where spirit energy goes, from the pendant outwards. */ flows: readonly Flow[]; /** What gives a patch its Efficacy: from which piece to which patch, and how much. What gear gets is in its core. */ shines: readonly Shine[] }
 /** Spirit energy goes from one piece into the one beside it. x, y: the square of `from` where it leaves, and which way. draws: what `to` uses each time, or 0 if it only passes energy on. */
 export interface Flow { from: number; to: number; x: number; y: number; way: number; draws: number }
 /** A patch without a connection to the pendant is in `off` as stopped by itself. */
@@ -551,6 +558,18 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     show(r, !ok ? 'off' : taken(r) ? 'full' : 'on', null);
     if (ok && !taken(r)) { carry(r, null); cores.get(r.to!)?.added.push({ from: r.from, does: pieces[r.from]!.item, braids: true }); }
   }
+  // An Acorn Cup needs an element patch that does something. Two for the same element wouldn't add up, so a Raindrop is no second one.
+  const bound = new Map<number, Bend>();
+  for (const id of all) {
+    const by = off.has(id) ? null : does(id), info = by === null ? undefined : infos[by]!;
+    if (info?.binds) for (const r of info.arrows.flatMap((a, nth) => follow(pointsAt(id, a), id, nth, [], true))) {
+      if (r.to === null || r.to === id || cores.has(r.to)) continue;
+      const element = turnsOf(r.to), ok = !!element && [...shown.values()].some(s => s.from === r.to && s.state === 'on') && ![...bound.values()].some(b => b.on === element);
+      beams.add(`${r.from}:${r.nth}`);
+      show(r, !ok ? 'off' : taken(r) ? 'full' : 'on', element);
+      if (ok && !taken(r)) { bound.set(id, { ...info.bends, on: element }); carry(r, element); }
+    }
+  }
   // Every patch that does something counts for its tags, and whatever an element was put into counts for that too. A Raindrop has the tags of what it copies.
   const tagged = (tag: Tag): Tagged => {
     const from = all.filter(id => { const by = off.has(id) || idle.has(id) ? null : does(id); return by !== null && (TAGS[pieces[by]!.item]?.includes(tag) || cores.get(id)?.elements.includes(tag) || imbued.get(id)?.includes(tag)); });
@@ -682,7 +701,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
   const out: { [S in WearSlot]?: Core } = {};
   for (const core of cores.values()) out[wornIn(core.item)!] = { ...core, efficacy: tidy(core.efficacy), stronger: tidy(core.stronger), quicker: tidy(core.quicker), bigger: tidy(core.bigger), grudge: tidy(core.grudge) };
   const pricks = tidy([...cores.values()].reduce((n, core) => n + core.added.reduce((m, a) => m + (a.change?.pricks ?? 0), 0), 0));
-  return { crowded, cores: out, arrows: [...shown.values()], health, pricks, guards: tidy(guards), cools: tidy(cools), buckled, moments, chains, areas, off, healths, much: efficacy, tags, shines, flows, bends: all.flatMap(id => { const by = off.has(id) ? null : does(id), bend = by === null ? undefined : infos[by]!.bends; return bend ? [bend] : []; }) };
+  return { crowded, cores: out, arrows: [...shown.values()], health, pricks, guards: tidy(guards), cools: tidy(cools), buckled, moments, chains, areas, off, healths, much: efficacy, tags, shines, flows, bound, bends: all.flatMap(id => { const by = off.has(id) ? null : does(id), info = by === null ? undefined : infos[by]!, bend = info?.binds ? bound.get(id) : info?.bends; return bend ? [bend] : []; }) };
 }
 
 // ---- as a message and in the save ----
