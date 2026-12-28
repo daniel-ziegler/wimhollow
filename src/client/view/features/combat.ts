@@ -9,6 +9,7 @@ import { fullHealth, kindOf } from '../../../rules/features/kinds';
 import { HERO, kinOf, moveIn, WEAPONS, type Kin, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { STAFF } from '../../../rules/features/healing';
 import { heldFor, isHeld } from '../../../rules/features/right-clicks';
+import { ARC, arcFar } from '../../../rules/features/right-clicks-more';
 import { rushCharge } from '../../../rules/features/spear';
 import { bladeWay, DRAWN, SPIN, spinning } from '../../../rules/features/twirl';
 import { chargeOf } from '../../../rules/features/storm-staff';
@@ -18,7 +19,7 @@ import type { Element as Stuff } from '../../pack/look';
 import { WHIRL, whirled } from './finale';
 import { Pivot } from '../moves/pivot';
 import { dashOf } from '../../dash';
-import { beganAt, fightOf, msOf, whirling, ownStops, PIVOT, TURNING, type Happening, type SeenImp, type Swing } from '../../fight';
+import { beganAt, fightOf, msOf, whirling, ownStops, sends, PIVOT, TURNING, type Happening, type SeenImp, type Swing } from '../../fight';
 import type { Blade, Game, More, Person, Pose } from '../../game';
 import { DROPS } from '../../../rules/features/drops';
 import { isShield, type ItemId } from '../../../rules/items';
@@ -56,7 +57,7 @@ import { starsOf } from './rank-stars';
 import { rankWays, waysText } from './rank-ways';
 import { HIT_LOOKS, hitLook, hitsOf } from './hit-looks';
 import { hex, LOOK, type Element } from '../../pack/look';
-import { looseOnly } from '../../makings/mix';
+import { fourOf, looseOnly } from '../../makings/mix';
 import { TINTS, tintOf, wind } from '../wind/looks';
 import { airOf, type Blade as WindBlade, type Wind } from '../wind/wind';
 import { drivenBy, Gashes, throwOff } from './hit-marks';
@@ -478,8 +479,8 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { ...STABS[2]!, body: [STABS[2]!.body[0], STABS[2]!.body[1], CUTS[1]!.body[0]], blade: [STABS[2]!.blade[0], STABS[2]!.blade[1], CLEAR[1].blade[0]], from: 84, for: 46, stays: 80, rest: 370, holds: 60, oomph: 1.25 },
     { ...CLEAR[1], from: 40, for: 74, rest: 195 }, { ...CLEAR[0], from: 44, for: 74, rest: 195 }, { ...CLEAR[1], from: 40, for: 74, rest: 200 },
     { ...STABS[2]!, body: [[-1.5, -0.3, 3.4, -1.3, 0, 0, 1, 0.4], [1.15, 0.56, 4.4, 1.9, 0, 0, 0, -1.2], [1.2, 0.54, 4.4, 1.9, 0, 0, 0, -1.2]], from: 320, for: 52, rest: 640, holds: 90, oomph: 1.7, glows: true },
-    // The right click: out of a crouch, from low beside the right foot to high over the left shoulder. The tip runs over the grass first and drags a line of air up with it, which flies off in the middle of the slash. The whip lifts where a cut begins, so it is drawn back lower here than it ends up.
-    { ...CLEAR[0], body: [[-1.35, 0.3, 5.2, -1.2, 0, 0, 0.6, 0.3, 0.42], [1, -0.08, 0.4, 1.5, 0, 0, 0.5, -0.9, -0.24], [1.15, -0.06, 0.8, 1.4, 0, 0, 0.5, -0.9, -0.18]], blade: [two(-1.7, -1.15, [-1, -1.05], 1.1), two(1.25, 1, [0.85, 0.75], 1.35), two(1.5, 0.95, [1, 0.6], 1.2)], sinks: true, from: 100, for: 92, rest: 360, holds: 90, oomph: 1.4, glows: true },
+    // The right click: the body winds up into a crouch, with the blade low behind the right hip, and then whips up to high over the left shoulder. The slash that the blade draws leaves it and flies off (`slashOf`). The whip lifts where a cut begins, so it is drawn back lower here than it ends up.
+    { ...CLEAR[0], body: [[-1.75, 0.34, 6, -1.7, 0, 0, 0.7, 0.4, 0.5], [1.05, -0.12, 0, 1.7, 0, 0, 0.5, -1, -0.3], [1.25, -0.08, 0.6, 1.6, 0, 0, 0.5, -1, -0.2]], blade: [two(-2.35, -0.95, [-1.35, -0.95], 1.1), two(1.2, 1.1, [0.85, 0.8], 1.4), two(1.55, 1, [1, 0.65], 1.2)], sinks: true, from: 190, for: 70, rest: 440, holds: 100, oomph: 1.5, glows: true },
   ],
   // Up from one side, up from the other, and then it is drawn far back and goes nearly all around, from behind one shoulder to behind the other. There it is heaved up over the head and comes down, and slowly goes over to the side where the first begins. The last is the spin, see `twirling`: drawn back, held out as they turn, and at rest.
   frostfang: [
@@ -829,6 +830,14 @@ export function trailNow(weapon: WeaponName, move: number): TrailLook {
   return { wide: wide / TRAIL.wide * hard(waysOf(weapon)) / hard(OWN[weapon] ?? WAYS[kinOf(weapon)]), tail: tail / TRAIL.tail, fade: fade / TRAIL.fade, strong: strong / TRAIL.strong };
 }
 /** Whether an element on this weapon draws the trail, and there is no wind. One that is air itself leaves the trail to the wind. */
+/** That slash: made of the wind of the blade, or of the element on it, as strong in color as the element is elsewhere. It leaves as the blow lands. */
+function slashOf(game: Game, swing: Swing, { x, z }: { x: number; z: number }, now: number, big: number, element: Element | null): Pick<WindBlade, 'tint' | 'flies'> {
+  const { contact, reach } = WEAPONS.moonsliver.special, late = msOf(swing, now) - contact, colors = element && element !== 'frost' ? fourOf(element).map(c => new THREE.Color(c)) : null;
+  // Its front is already as far away as the blade is long.
+  return { tint: colors ? [colors[2]!, colors[1]!] : tintOf('moonsliver', element), flies: late < 0 ? null : { at: now - late, dir: swing.dir, far: Math.max(0.3, arcFar(game.land, x, z, swing.dir, reach * big) - tipOf('moonsliver') * big), speed: ARC.speed, thick: SLASH.thick } };
+}
+/** How much wider it is than the trail of another swing. */
+export const SLASH = { thick: 1.35 };
 export const ownTrail = (weapon: WeaponName, e: Stuff | null | undefined) => e === 'fire' || (!!e && !looseOnly(e) && kinOf(weapon) === 'thorn_sword');
 /** The bands of a trail, from its edge inward: how far in, as part of its width, which color, and how strong. Each two make one. */
 const BANDS: readonly (readonly [inside: number, color: 0 | 1 | 2, alpha: number])[] = [[0, 0, 1], [0.13, 0, 1], [0.13, 1, 0.95], [0.42, 1, 0.8], [0.42, 2, 0.62], [1, 2, 0]];
@@ -1040,7 +1049,7 @@ class CombatScene implements Scene {
     const sees = ({ id, shown }: Person) => id === game.you || near(shown.x, shown.z, 2);
     for (const [id, held] of this.held) if (!game.people.has(id) || !sees(game.people.get(id)!)) { this.group.remove(held.streak.mesh, held.slash.mesh); held.slash.mesh.geometry.dispose(); this.held.delete(id); }
     for (const person of game.people.values()) {
-      const { shown } = person, swing = fight.swings.get(person.id), down = fight.down.has(person.id), busy = !down && swing !== undefined && fight.busy(person.id, now), weapon = fight.weaponOf(person.id), sword = weapon !== 'fists', element = elements.made.get(person.id)?.find(e => ownTrail(weapon, e));
+      const { shown } = person, swing = fight.swings.get(person.id), down = fight.down.has(person.id), busy = !down && swing !== undefined && fight.busy(person.id, now), weapon = fight.weaponOf(person.id), sword = weapon !== 'fists', element = swing && sends(swing) ? undefined : elements.made.get(person.id)?.find(e => ownTrail(weapon, e));
       let hop = 0;
       person.holds = weapon === 'fists' ? null : weapon; person.ethereal = elements.ethereal.has(person.id); person.empty = fight.isAway(person.id); person.giant = fight.giantOf(person.id);
       // Whoever is far away only keeps what they hold. They begin again from standing before they come into sight.
@@ -1155,7 +1164,7 @@ class CombatScene implements Scene {
       }
       if (swing && waysOf(swing.weapon) && !down && !element) {
         const how = [swing.weapon, fight.bigOf(person.id), shown, held.turn ?? shown.facing, swing.move, msOf(swing, now), held.from, held.fromBlade, held.moves, person.id === this.game.you ? fight.lent : null, swing.turns ?? 0] as const;
-        if (wind.trail === 'today') held.slash.frame(...how); else { const blade = Slash.wind(swing, ...how, elementsOf(this.game).edges.get(person.id) ?? null); if (blade) this.wind.blade(person.id, blade, now); }
+        if (wind.trail === 'today') held.slash.frame(...how); else { const blade = Slash.wind(swing, ...how, elementsOf(this.game).edges.get(person.id) ?? null); if (blade) this.wind.blade(person.id, { ...blade, ...(sends(swing) && slashOf(this.game, swing, shown, now, fight.bigOf(person.id), elementsOf(this.game).edges.get(person.id) ?? null)) }, now); }
       }
       // A finale begins with a turn of the whole body, over whatever the weapon does meanwhile.
       const q = busy ? whirling(swing, now) : null, whirl = q === null ? null : whirled(q, wayOf(swing!.weapon, swing!.move), swing!.finale! > 1), spin = held.spin + (whirl?.spin ?? 0);

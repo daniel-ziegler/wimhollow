@@ -52,7 +52,7 @@ interface Spot { tip: THREE.Vector3; inner: THREE.Vector3; at: number; gone: num
 /** One line of a strand, with the moment the wind got to each point of it. */
 interface Strand { from: number; long: number; deep: number; wide: number; seed: number; /** Whether it rolls up at its end. With all of them it looks like handwriting. */ curls: boolean; points: { at: number; p: THREE.Vector3 }[]; done: boolean }
 interface Puff { p: THREE.Vector3; v: THREE.Vector3; at: number; last: number; size: number; seed: number; tint: Tint }
-interface Trail { look: WindLook; key: object; spots: Spot[]; ms: number; /** How long until the next spot, in milliseconds. */ step: number; share: number; over: boolean; tint: Tint; strong: number; hard: number; seed: number; strands: Strand[]; next: number; shed: number; hand: { x: number; z: number } }
+interface Trail { look: WindLook; key: object; spots: Spot[]; ms: number; /** How long until the next spot, in milliseconds. */ step: number; share: number; over: boolean; tint: Tint; strong: number; hard: number; seed: number; strands: Strand[]; next: number; shed: number; hand: { x: number; z: number }; flies?: Flight | null }
 /** What a swing tells about itself in one picture. */
 export interface Blade {
   /** The swing it belongs to: a new one begins a new trail. */ key: object;
@@ -60,7 +60,18 @@ export interface Blade {
   /** Where whoever swings stands. */ x: number; z: number;
   /** Puts the tip and the inner end of its wind at a moment into these two, seen from where they stand now. */ at(ms: number, tip: THREE.Vector3, inner: THREE.Vector3): void;
   tint: Tint; /** 1 for most, more for a heavy one. */ hard: number; strong: number;
+  /** The blade lets go of all of its wind, which flies on by itself from then on. */ flies?: Flight | null;
 }
+/** The slash that leaves the blade and flies on (the right click of the Silver Sword). at: when it lets go, on the clock of `now`. dir: which way it flies, far: how many tiles, and speed: in tiles a second. thick: how much wider than another trail. */
+export interface Flight { at: number; dir: number; far: number; speed: number; thick: number }
+/** From which part of its way on a slash that flies fades, and how long it still moves after its way is over, slower and slower, in milliseconds. */
+const FADES = 0.5, DRIFTS = 170;
+/** How much of its height it loses where it would be seen from its edge, and how high its lowest part is, in tiles. */
+const LIES = 0.8, LOW = 0.1;
+/** From anywhere to the camera, along the ground. */
+const TO_CAMERA = { x: Math.sin(0.733), z: Math.cos(0.733) };
+/** How far it has come so long after it left, in tiles. */
+function flown({ far, speed }: Flight, ms: number) { const goes = far / speed * 1000, late = clamp((ms - goes) / DRIFTS); return Math.min(goes, Math.max(0, ms)) / 1000 * speed + DRIFTS / 1000 * speed * 0.4 * late * (2 - late); }
 export interface SweepOf { x: number; z: number; /** Above the ground. */ y: number; dir: number; arc: number; far: number; deep?: number; ms?: number; back?: boolean; tint: Tint; hard?: number }
 /** A ring from here, which is `far` tiles wide at the moment `ends`. early: how much faster it is at first. */
 export interface RingOf { x: number; z: number; far: number; at: number; ends: number; early?: number; from?: number; tint: Tint; strong?: number }
@@ -99,12 +110,13 @@ export class Wind {
   clear() { this.trails = []; this.rings = []; this.puffs = []; this.ribbons = []; this.latest.clear(); this.bursts.clear(); }
 
   /** Call for each picture of a swing that leaves a trail. */
-  blade(who: number, { key, from, to, ms, x, z, at, tint, hard, strong }: Blade, now: number) {
+  blade(who: number, { key, from, to, ms, x, z, at, tint, hard, strong, flies }: Blade, now: number) {
     if (wind.trail === 'today') return;
     let t = this.latest.get(who);
     // A swing whose trail begins before itself goes on with that of the last one, if the blade never stopped.
     if (t && t.key !== key && from < 0 && ms > 0 && ms <= to && t.spots.length && now - t.spots.at(-1)!.at < 60) Object.assign(t, { key, ms: ms - (now - t.spots.at(-1)!.at), over: false, tint, strong, hard });
     if (t?.key !== key) { if (ms <= from || ms > to + 60) return; t = { look: wind.trail, key, spots: [], ms: from, step: 2, share: 0, over: false, tint, strong, hard, seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x, z } }; this.latest.set(who, t); this.trails.push(t); }
+    if (flies) t.flies ??= flies;
     const last = Math.min(ms, to), first = t.ms, back = t.hand;
     if (!t.over && last > first) {
       const least = (last - first) / 40; let when = first, step = Math.max(least, t.step);
@@ -183,19 +195,26 @@ export class Wind {
   private sheet(t: Trail, now: number) {
     const look = t.look as 'brush' | 'shimmer' | 'gust', l = WIND_LOOKS[look], { spots, tint } = t, name = look === 'gust' ? 'ground' : look, strip = this.strips[name], stays = l.stays;
     const rows: { edge: THREE.Vector3; ridge: THREE.Vector3; inner: THREE.Vector3; out: THREE.Vector3; looks: number; gone: number; age: number; strong: number; body: number; joins: boolean }[] = [];
+    // Each part of a slash that flies leaves the blade as soon as it is there, so it stays one with the blade until the swing is over. It goes all at once, and not from its first end on.
+    const { flies } = t, since = flies ? now - flies.at : 0, goes = flies ? flies.far / flies.speed * 1000 : 0, over = flies ? clamp((since - goes * FADES) / (goes * (1 - FADES) + DRIFTS)) : 0;
+    if (flies && over >= 1) return;
+    // Flying to the left or down in the picture, it would be seen from its edge, as a thin line. So it lies down there as it leaves.
+    const lies = flies ? LIES * clamp(1.4 * (Math.cos(flies.dir) * TO_CAMERA.x - Math.sin(flies.dir) * TO_CAMERA.z)) : 0;
     let open = false; bulge.set(0, 1, 0);
     const begin = spots[0]!, end = spots.at(-1)!; let drawn = -1;
     // How far it has come by now. A stab or a claw knows its whole way ahead.
     let front = 0; for (const s of spots) if (s.at <= now) front = Math.max(front, s.gone);
     for (const spot of spots) {
-      const { tip, inner, at, gone } = spot, age = (now - at) / stays;
+      const { tip, inner, at, gone } = spot, age = flies ? (now < at ? -1 : 0.12 + 0.88 * over) : (now - at) / stays;
       // A slow blade leaves more spots than the eye needs.
       if (open && spot !== end && gone - drawn < APART * 0.6) continue;
       if (age >= 1 || age < 0) { open = false; continue; }
       if (!strip.fits(rows.length * 6 + 12)) break;
       // Pointed where it begins, and thin right behind the blade once that has stopped.
-      const starts = smooth(clamp((gone - begin.gone) / 0.7)), wide = l.wide * (0.25 + 0.75 * starts) * (look === 'gust' ? 1 : 0.4 + 0.6 * smooth(clamp(age * 5))) * (0.2 + 0.8 * smooth(spot.fast ?? 1)), drift = l.drift * age * 0.3, body = clamp(starts * 1.4) * (t.over ? 0.55 + 0.45 * clamp((end.gone - gone) / 0.5) : 1);
-      a.copy(tip); b.copy(inner); c.subVectors(a, b); c.y = 0; if (c.lengthSq() > 1e-6) c.normalize();
+      const starts = smooth(clamp((gone - begin.gone) / 0.7)), wide = l.wide * (flies?.thick ?? 1) * (0.25 + 0.75 * starts) * (look === 'gust' ? 1 : 0.4 + 0.6 * smooth(clamp(age * 5))) * (0.2 + 0.8 * smooth(spot.fast ?? 1)), drift = l.drift * age * 0.3, body = clamp(starts * 1.4) * (t.over ? 0.55 + 0.45 * clamp((end.gone - gone) / 0.5) : 1);
+      a.copy(tip); b.copy(inner);
+      if (flies) { const on = flown(flies, since) - flown(flies, at - flies.at), x = Math.sin(flies.dir) * on, z = Math.cos(flies.dir) * on, up = aboveYou(a.x + x, a.z + z) - aboveYou(a.x, a.z), flat = 1 - lies * smooth(clamp((now - at) / 50)); for (const p of [a, b]) p.y = LOW + (p.y - LOW) * flat; a.x += x; a.z += z; a.y += up; b.x += x; b.z += z; b.y += up; }
+      c.subVectors(a, b); c.y = 0; if (c.lengthSq() > 1e-6) c.normalize();
       b.lerpVectors(a, b, Math.min(1.25, wide * (1 - 0.35 * age))).addScaledVector(c, drift * 0.6); a.addScaledVector(c, drift);
       if (look === 'gust') {
         a.addScaledVector(c, 0.12); b.addScaledVector(c, -0.15); a.y = aboveYou(a.x, a.z) + 0.04; b.y = aboveYou(b.x, b.z) + 0.04;

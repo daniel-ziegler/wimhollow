@@ -1,8 +1,8 @@
-// The mist over the first island of the mountain, which hides the far half of the bridge and leaves only an outline of what comes after it, and the light of the Wartlock that clears it.
+// The mist over the first island of the mountain, which hides the far half of the bridge and leaves only an outline of what comes after it, and the light of the Wartlock that makes a clear spot in it around whoever has one.
+// The mist itself always stays. Becca asked for that: the light only lets people through.
 // Where it stops people is `veilAt` in rules/mountain.ts, and who has a light is in client/mist.ts.
 import * as THREE from 'three';
-import { LIGHT } from '../../../rules/features/mist';
-import { fromMountain, GATE, onMountain } from '../../../rules/mountain';
+import { fromMountain, onMountain } from '../../../rules/mountain';
 import { between as smooth } from '../../../rules/numbers';
 import type { Game } from '../../game';
 import type { MistAround } from '../../mist';
@@ -16,10 +16,12 @@ import { MIST_GLSL } from './mist-close';
 const SHEETS = { many: 7, low: 0.3, high: 6.4 } as const;
 /** What they cover, in the mountain's own tiles. */
 const OVER = { left: -52, right: 24, back: 8, front: 44 } as const;
-/** The middle of the first island. For whoever has a light all of it goes away from this far off, and is gone from there, in tiles. */
-const ISLAND = { u: -8, v: 31 }, GOES = { from: 34, gone: 17 } as const;
-/** How fast it goes and comes back: most of the way in this many milliseconds. */
-const SLOW = 700;
+/** The middle of the first island. */
+const ISLAND = { u: -8, v: 31 } as const;
+/** The clear spot around a light: how far it is wide open, and how soft its edge is, in tiles. */
+const SPOT = { open: 3.8, soft: 3.4 } as const;
+/** Toward the camera along the ground for each tile of height, so that the spot is around the person in the picture for every sheet, also those above them. */
+const SLANT = { x: 0.669 * 1.19, z: 0.743 * 1.19 } as const;
 /** At most this many lights of other people make a hole in it. */
 const HOLES = 6;
 /** The light floats beside whoever has it this near to the island, in tiles. */
@@ -30,9 +32,7 @@ export class Veil {
   readonly group = new THREE.Group();
   readonly lamps: Lamp[] = [];
   private readonly lights = new Lights();
-  /** How much of it is there for you. */
-  private much = 1; private began = false;
-  private readonly values = { uTime: { value: 0 }, uTint: SKY.uTint, uPale: { value: COLORS.mist.map(c => new THREE.Color(c)) }, uMuch: { value: 1 }, uHoles: { value: Array.from({ length: HOLES }, () => new THREE.Vector3()) } };
+  private readonly values = { uTime: { value: 0 }, uTint: SKY.uTint, uPale: { value: COLORS.mist.map(c => new THREE.Color(c)) }, uHoles: { value: Array.from({ length: HOLES }, () => new THREE.Vector3()) } };
   private readonly sheets: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
   constructor() {
@@ -47,13 +47,13 @@ export class Veil {
     this.sheets = new THREE.Mesh(shape, new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, uniforms: this.values, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: /* glsl */`out vec3 vAt; out vec2 vOn; void main() { vAt = position; vOn = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }`,
-      fragmentShader: /* glsl */`${MIST_GLSL} uniform float uMuch; uniform vec3 uHoles[${HOLES}]; in vec3 vAt; in vec2 vOn; out vec4 o;
+      fragmentShader: /* glsl */`${MIST_GLSL} uniform vec3 uHoles[${HOLES}]; in vec3 vAt; in vec2 vOn; out vec4 o;
         void main() {
           float high = (vAt.y - ${SHEETS.low})/${(SHEETS.high - SHEETS.low).toFixed(2)}, wave = (ns(vOn*vec2(.16, .3) + uTime*.04) - .5)*3.;
           // From the middle of the bridge on, and thinner again toward the next island.
           float v = vOn.y - (vAt.y - .3)*.95, deep = min(min((39.2 - v + wave)/3.6, (v - 13. + wave)/9.), min((vOn.x + 46. + wave*2.)/14., (14. - vOn.x + wave*2.)/14.));
-          for (int i = 0; i < ${HOLES}; i++) if (uHoles[i].z > 0.) deep = min(deep, mix(1.3, (distance(vAt.xz, uHoles[i].xy) - uHoles[i].z*3.6)/3., uHoles[i].z));
-          deep = min(deep, 1.35) - (1. - uMuch)*2.6;
+          for (int i = 0; i < ${HOLES}; i++) if (uHoles[i].z > 0.) deep = min(deep, mix(1.3, (distance(vAt.xz - vAt.y*vec2(${SLANT.x.toFixed(3)}, ${SLANT.z.toFixed(3)}), uHoles[i].xy) - ${SPOT.open.toFixed(2)})/${SPOT.soft.toFixed(2)}, uHoles[i].z));
+          deep = min(deep, 1.35);
           float c = deep + (billow(vAt.xz*.8 + high*17.) - .62)*.8 - high*.3, e = fwidth(c) + 1e-4, a = smoothstep(-e, e, c);
           if (a < .01) discard;
           vec3 color = mix(uPale[0], uPale[1], smoothstep(.12 - e, .12 + e, high + (.2 - c)*.35)); color = mix(uPale[2], color, smoothstep(.05 - e, .05 + e, c));
@@ -66,25 +66,22 @@ export class Veil {
     this.group.add(this.sheets, this.lights.mesh);
   }
 
-  frame(game: Game, mist: MistAround, now: number, elapsed: number) {
+  frame(game: Game, mist: MistAround, now: number) {
     const me = game.me?.shown, { mountain } = game.land.map;
     this.lamps.length = 0; this.group.visible = Boolean(mountain && me);
     if (!mountain || !me) return;
-    const mine = onMountain(me.x, me.z), far = Math.hypot(mine.u - ISLAND.u, mine.v - ISLAND.v), lit = mist.light.has(game.you);
+    const mine = onMountain(me.x, me.z), far = Math.hypot(mine.u - ISLAND.u, mine.v - ISLAND.v);
     this.sheets.visible = far < 75;
     // The whole scene is lifted to where you stand, but the mist stays where it is.
     this.sheets.position.y = -heightAt(me.x, me.z);
-    const wants = lit ? smooth(GOES.gone, GOES.from, far) : 1;
-    this.much = this.began ? this.much + (wants - this.much) * (1 - Math.exp(-elapsed / SLOW)) : wants; this.began = true;
-    this.sheets.visible &&= this.much > 0.01;
-    const { uTime, uMuch, uHoles } = this.values;
-    uTime.value = now / 1000 % 5000; uMuch.value = this.much;
+    const { uTime, uHoles } = this.values;
+    uTime.value = now / 1000 % 5000;
     for (const hole of uHoles.value) hole.z = 0;
     let n = 0, holes = 0;
     for (const at of far < 90 ? mist.lights : []) {
       const on = onMountain(at.x, at.z), shows = smooth(SHOWS.from, SHOWS.whole, Math.hypot(on.u - ISLAND.u, on.v - ISLAND.v));
       if (shows <= 0) continue;
-      if (holes < HOLES) uHoles.value[holes++]!.set(at.x, at.z, on.v < GATE.v + LIGHT.far ? 1 : 0);
+      if (holes < HOLES) { const y = heightAt(at.x, at.z); uHoles.value[holes++]!.set(at.x - y * SLANT.x, at.z - y * SLANT.z, shows); }
       // It circles slowly over their head, with a few sparks around it.
       const t = now / 1000, turn = t * 0.7 + holes * 2, x = at.x + Math.cos(turn) * 0.55, z = at.z + Math.sin(turn) * 0.55, y = 2.35 + 0.09 * Math.sin(t * 1.9), high = heightAt(at.x, at.z) - heightAt(me.x, me.z);
       this.lights.put(n++, x, y + high, z, 0.62 * (1 + 0.05 * Math.sin(t * 5.3)), shows);

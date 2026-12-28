@@ -328,8 +328,8 @@ export class Coat {
   end() { this.fire.burning.delete(this.bound); this.fire.scene.remove(this.hot); }
   static light(e: Element) { return LOOK[e][EDGE[e].light]; }
   static glow(e: Element) { return EDGE[e].glow; }
-  /** e: null for nothing. ms: since the last picture, and 0 while a blow stands still. move: which hit they are doing, if any. Returns where its light is. */
-  frame(e: Element | null, now: number, who: number, me: Spot, roused: number, ms: number, move?: number) {
+  /** e: null for nothing. ms: since the last picture, and 0 while a blow stands still. move: which hit they are doing, if any. trails: whether a blow leaves fire in the air. Returns where its light is. */
+  frame(e: Element | null, now: number, who: number, me: Spot, roused: number, ms: number, move?: number, trails = true) {
     const held = e ? wielded.get(who) : undefined, weapon = held && isWeapon(held.item) ? held.item : null;
     this.group.visible = !!held && !!weapon;
     const hot = this.group.visible && !!WAKES[e!]; if (hot !== this.fire.burning.has(this.bound)) { if (hot) { this.fire.burning.add(this.bound); this.fire.scene.add(this.hot); } else this.end(); }
@@ -340,7 +340,7 @@ export class Coat {
     this.who = who; this.e = e; this.move = move ?? this.move; this.how = swung(e, weapon, this.move); this.ms += ms; this.now += Math.max(ms, 0); this.fresh = true; this.body.set(me.x, 0.7, me.z);
     // It catches fire on the way from the back to the hand.
     const lit = clamp((held.drawn - 0.35) / 0.65); // Only a blow leaves fire in the air. Someone who turns around or walks only bends the flames.
-    this.much = held.drawn >= 1 ? clamp(roused * 1.6 - 0.15) : 0;
+    this.much = trails && held.drawn >= 1 ? clamp(roused * 1.6 - 0.15) : 0;
     for (const { paint, mesh, front } of this.parts) {
       mesh.material = paint.of(e); tune(mesh.material, e, now, roused); const u = mesh.material.uniforms, burns = e === 'fire';
       u.uSolid!.value = burns ? Math.min(1, u.uSolid!.value * (FLAME.clear + (1 - FLAME.clear) * roused)) : u.uSolid!.value * (0.35 + 0.65 * roused); u.uNear!.value = front ? 0.16 : -0.06; u.uLit!.value = lit; if (burns) u.uRough!.value *= FLAME.torn;

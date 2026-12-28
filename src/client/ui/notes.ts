@@ -14,6 +14,7 @@ import { Comments } from './comments';
 import { mine } from './mine';
 import { boardNow } from './features/patchwork';
 import { side } from './features/screen';
+import { watchLogin } from './log-in';
 import { Newer } from './newer';
 import { noteWords, rememberCopied } from './note-copy';
 import { canDictate, Dictation, type Dictating } from './note-dictation';
@@ -141,6 +142,7 @@ export class Notes {
         work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)),
       });
     }
+    watchLogin(() => this.outbox.again());
     if (TEST !== null) onSendSetup(words => this.settings(words));
     // Pages with a list of their own ask there.
     if (!sidesOn()) this.panel = new ToTestPanel(feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)) });
