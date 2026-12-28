@@ -7,6 +7,9 @@ While someone plays in a shared world, their browser measures how smoothly the g
 - **In words, to copy:** open `/api/speed` at the address people play at, in a browser that has entered the family code. With `?dev`, **Everyone's frame rates** in the test tools shows the same with a button to copy it.
 - **Every report:** `/api/speed?all` downloads them, one JSON object on each line. What is in one is at `SpeedReport` in `rules/speeds.ts`.
 
+- **For Claude, with a key:** see below. No browser and no family code needed.
+- **Only some of it:** `?after=2026-12-28T06:11Z` and `?before=…` pick reports by when they came, with or without `all`.
+
 For each person and device it says: the graphics chip, browser and screen, how many points are drawn, the average frame rate, the rate for each version of the game, the slowest places, and the slowest pictures with where they happened and what was going on. If `code` is close to a slow picture's whole time, the game's own code held it up. If it is small, look at the rest of the line:
 
 - **page busy** close to the whole time: something other than drawing held the page up, such as a message from the server, unpacking a picture, or the browser clearing its memory. Only Chrome and Edge tell this, and only pieces of 50 ms or more count.
@@ -24,6 +27,17 @@ Reports from before these were added have none of them.
 Pictures larger than about 1000 points across hold up the game when they are sent to the graphics chip whole. Load one with `decoded` and wait for `onChip` before anything shows it (`client/view/decoded.ts`).
 
 Each address has its own: the prototype's say nothing about the live game. Never commit them, because this repository is public, and they have people's names in them.
+
+## Fetching them with a key
+
+`SPEEDS_KEY=<file with the key> SPEEDS_AT=<the prototype's address> npm run speeds -- --after 2026-12-28T06:11Z` saves every report since then in `/tmp/speeds` and prints how many came and from when to when. `--before` ends the time. `--words` prints the summary of that time instead. Without a time it takes everything.
+
+The key for notes (`docs/notes.md`) works here too. Whoever doesn't have that one makes a key of their own, which reads frame rates and nothing else, so nobody has to hand a key to anyone:
+
+1. `npm run speeds -- --new-key <file>` writes a new key to that file and prints only its fingerprint. Keep the file where only your person's own sessions can read it, never in the repository, the project's shared files, a chat or the task board.
+2. Add the fingerprint to `SPEED_READERS` in `rules/speeds.ts` and merge that. The fingerprint may be public, the key may not.
+
+To end a key, take its fingerprint out again.
 
 ## How it works
 

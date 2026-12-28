@@ -280,7 +280,7 @@ class ElementScene implements Scene {
     const blade = this.partOf(person.id, e), { shown, pose } = person, stopped = this.fight.frozen && person.id === this.game.you;
     const { wears } = POWERS[e], item = wielded.get(person.id)?.item;
     if (wears && item && isWeapon(item)) { if (!blade.air) this.group.add((blade.air = new Carried(airOf(this.game))).group); blade.air.frame(wears, person.id, roused, stopped ? 0 : ms, tintOf(item, e)); } else blade.air?.end();
-    if (pose?.blade && (!wears || wears.shines)) pose.blade = { ...pose.blade, glow: Coat.glow(e) * (0.1 + 0.9 * roused), light: Coat.light(e) };
+    if (pose?.blade && (!wears || wears.shines)) pose.blade = { ...pose.blade, glow: Math.max(wears?.glows?.blade ?? 0, Coat.glow(e) * (0.1 + 0.9 * roused)), light: Coat.light(e) };
     // A bow doesn't burn itself, only its arrows do (bow.ts). It has a faint glow, and now and then a small spark comes off it.
     const held = wielded.get(person.id), bow = e === 'fire' && !!held && kinOf(held.item) === 'willow_bow';
     if (bow) {

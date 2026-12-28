@@ -1,5 +1,5 @@
 // The front door. Pages and scripts are served by Cloudflare before this runs, so only /api/ requests get here.
-import { codeIsSet, codeMatches, hasPass, makePassCookie, readsNotes } from './door';
+import { codeIsSet, codeMatches, hasPass, makePassCookie, readsNotes, readsSpeeds } from './door';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { HOME, isSharedWorld } from '../rules/lands';
 import { ANSWERS_PATH, isMine, MINE, MOST, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
@@ -69,8 +69,8 @@ export default {
 
     if (url.pathname.startsWith(`${PLAYTEST_PATH}/`)) return playtest(request, env, url, await inside());
 
-    // Everyone's frame rates. Reading them works by opening the address too.
-    if (url.pathname === SPEEDS_PATH && request.method === 'GET') return (await inside()) ? env.SPEEDS.getByName('all').fetch(request) : answer(401, { state: 'outside' });
+    // Everyone's frame rates. Reading them works by opening the address too, and for Claude with a key.
+    if (url.pathname === SPEEDS_PATH && request.method === 'GET') return (await inside()) || (await readsSpeeds(request.headers.get('Authorization'))) ? env.SPEEDS.getByName('all').fetch(request) : answer(401, { state: 'outside' });
 
     // Notes from inside the game. Only Claude's key reads them, because they can be about what somebody made.
     if (url.pathname === NOTES_PATH && request.method === 'GET') {
