@@ -5,6 +5,7 @@ import './toad.css';
 import './bosses.css';
 import { bodiesOf, BOSS, BOSS_KINDS, type BossKind, type BossNews } from '../../../rules/features/bosses';
 import { RAM } from '../../../rules/features/bosses/bellwether';
+import { REMADE } from '../../../rules/features/kinds/remade';
 import { MANTIS } from '../../../rules/features/bosses/seamantis';
 import { showVictory } from '../victory';
 import { side, type StartScreen } from './screen';
@@ -13,9 +14,11 @@ import { side, type StartScreen } from './screen';
 const TRYING = BOSS_KINDS.some(kind => TRY.includes(`show=${kind}`));
 /** Its health shows for whoever is this near, in tiles. */
 const NEAR = 14;
-const NAMES: Record<BossKind, string> = { seamantis: 'The Seamantis', bellwether: 'The Bellwether' };
+const NAMES: Record<BossKind, string> = { seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; } };
 /** Each time the Seamantis ties you, until you have jammed her scissors once. */
-const TIED = 'You’re tied! Lay the red thread across her dashed lines. Once it turns gold, it will jam her.', JAMMED = 'jammed-her';
+const TIED = 'You’re tied! Hit the red bow to break free. Or lay the thread across her dashed lines to jam her.', JAMMED = 'jammed-her';
+/** The first times that she cuts your shadow loose. */
+const SHADOW = 'That’s your own shadow! It swings whenever you swing. Hit it until it’s gone.', SHADOWS = 'met-shadow';
 
 /** What the Seamantis says when she gives up, and how high over the ground the tip of its bubble is. */
 const LINE = 'Fine, you got me… for now! Next time I’ll sew tighter.', OVER = 3.75, /** Room beside it, in points. */ EDGE = 10;
@@ -36,7 +39,7 @@ export const bosses: StartScreen = app => {
   const storm = document.createElement('div'); storm.id = 'boss-storm'; hud.before(storm);
   const [fill, stagger] = bar.querySelectorAll('i') as unknown as [HTMLElement, HTMLElement], name = bar.querySelector('strong')!, lost = bar.querySelector('b')!;
   /** Whether you are tied right now. */
-  let bound = false;
+  let bound = false, shadowed = false;
   /** Whose health the bar shows. */
   let shown: BossKind | null = null, rising = false, named = 0, before = 0, calming = false, since = 0;
   const hide = (kind: BossKind) => { if (shown !== kind) return; shown = null; bar.hidden = true; storm.classList.remove('on'); calm(); };
@@ -70,6 +73,7 @@ export const bosses: StartScreen = app => {
         const rocks = ((m.more.boulders ?? []) as [number, number, number][]).map(([, x, z]) => ({ x, z, radius: RAM.boulders.radius }));
         app.game.land.setBodies(bodiesOf(kind), [...rocks, ...((m.act === 'beaten' && !(kind === 'seamantis' && m.age < MANTIS.farewell.stands)) || m.more.runs === true || m.more.air ? [] : [{ x: m.x, z: m.z, radius: (kind === 'bellwether' ? RAM : MANTIS).body }])]);
         if (kind === 'seamantis' && m.act === 'beaten') yields ??= { x: m.x, z: m.z, at: performance.now() - m.age * 1000 };
+        if (kind === 'seamantis') { const mine = (m.more.shade as { of: number } | null | undefined)?.of === app.game.you, met = kept.read<number>(SHADOWS) ?? 0; if (mine && !shadowed && met < 3) { kept.write(SHADOWS, met + 1); app.say(SHADOW); } shadowed = mine; }
         if (kind === 'seamantis') tied(m.more.thread as Tie | null | undefined);
         const near = Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < NEAR;
         if (!near) { hide(kind); return; }

@@ -12,6 +12,7 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { after, allowed, isWon, move as moved, readMoves, STEPS, type Move, type Stones } from './cairn-stones';
 import { beside, boardOf, cairnsIn, cairnsSpot } from './cairns';
+import { changeGarden, gardenFor, hasSolved, sharing } from './own-puzzles';
 import type { Feature } from './feature';
 import type { Spot } from './gathering-spots';
 import { GARDENS, lineBetween, reachOf, toLand, type Garden } from './puzzle-board';
@@ -74,14 +75,15 @@ const isMove = (value: unknown): value is Move => Array.isArray(value) && value.
 function feedAtGarden(adventure: Adventure, player: Player, garden: Garden, clues: unknown) {
   const things = adventure.thingsOf('garden'), thing = things.find(t => t.state.board === garden.id);
   // Two people can feed it at once. The second one's acorn is not for the hint that both saw missing.
-  if (!thing || clues !== thing.state.clues || far(player, garden) > reachOf(garden) + REACH) return;
-  const given = Number(thing.state.clues);
-  if (!waitsAt(garden, id => things.find(t => t.state.board === id)?.state.solved === true) || given >= CLUES[garden.id]!.order.length) return;
+  const state = thing && gardenFor(adventure, player, thing);
+  if (!thing || !state || clues !== state.clues || far(player, garden) > reachOf(garden) + REACH) return;
+  const given = Number(state.clues);
+  if (!waitsAt(garden, id => hasSolved(adventure, player, id)) || given >= CLUES[garden.id]!.order.length) return;
   if (!adventure.take(player, { [FOOD.garden]: 1 })) return;
   // How people did without hints and with ten of them says different things about a puzzle, so each is written down.
   adventure.attempts.hint(player, 'fence', garden.id, { ...cluesIn(garden, given + 1).at(-1)! });
-  adventure.news('crow', { at: garden.id, fed: player.id });
-  adventure.change(thing, { clues: given + 1 });
+  for (const p of sharing(adventure, player)) adventure.news('crow', { at: garden.id, fed: player.id }, p);
+  changeGarden(adventure, player, thing, { clues: given + 1 });
 }
 /** The browser looks for the way, because that takes too long for the server. `way` is every move until it's won, and playing it through is quick. */
 function feedAtCairns(adventure: Adventure, player: Player, thing: Thing, made: unknown, way: unknown) {

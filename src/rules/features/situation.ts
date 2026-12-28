@@ -79,9 +79,9 @@ export class Situation {
     if (quiet || worn.length) noFirstBench(adventure, player);
     // Now, so that no scroll with new recipes comes up later.
     const knows = asked.get('knows');
-    if (knows !== null) { for (const [name] of listOf(knows)) if (isRecipeId(name)) adventure.learn(name); else this.unknown.push(name); }
-    else for (const recipe of quiet ? recipesOf(adventure.gear) : adventure.gear && worn.length ? [...WITH_NEEDLE, ...FIRST] : []) adventure.learn(recipe);
-    for (const [name] of listOf(asked.get('learn'))) if (isRecipeId(name)) adventure.learn(name); else this.unknown.push(name);
+    if (knows !== null) { for (const [name] of listOf(knows)) if (isRecipeId(name)) adventure.learnAll(name); else this.unknown.push(name); }
+    else for (const recipe of quiet ? recipesOf(adventure.gear) : adventure.gear && worn.length ? [...WITH_NEEDLE, ...FIRST] : []) adventure.learnAll(recipe);
+    for (const [name] of listOf(asked.get('learn'))) if (isRecipeId(name)) adventure.learnAll(name); else this.unknown.push(name);
     if (adventure.gear && worn.length) has.needle = 1;
     adventure.give(player, has);
     freely.add(adventure);
