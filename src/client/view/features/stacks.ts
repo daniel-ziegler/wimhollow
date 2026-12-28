@@ -40,6 +40,7 @@ class StackScene implements Scene {
   private now = performance.now(); /** When the next ring of light may come. */ private rings = 0;
   constructor(private readonly game: Game) {
     this.elements = elementsOf(game); this.fight = fightOf(game);
+    this.elements.stacks = this.on;
     this.group.add(...this.threads);
   }
   welcome() { this.on.clear(); this.elements.wears.clear(); this.ties = []; this.runs.clear(); this.later.length = 0; }

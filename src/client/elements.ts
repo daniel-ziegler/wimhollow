@@ -21,6 +21,8 @@ export class Elements {
   readonly ails = new Map<number, Ail>();
   /** What the stacks on each enemy look like on its body, by its id, or 0 for a boss. view/features/stacks.ts keeps it up to date. */
   readonly wears = new Map<number, Wears>();
+  /** How many stacks of what each enemy has, by its id, or 0 for a boss. until: when they are gone, by this browser's clock. */
+  stacks: ReadonlyMap<number, { readonly has: readonly { readonly element: Element; readonly many: number; readonly until: number }[] }> = new Map();
   /** The cuts that began since the last picture, and the stance that each began in. */
   cuts: { who: number; weapon: WeaponName; move: number; from: Stance; fromBlade: Blade; /** Its own way of moving, if it has one. */ moves: ((ms: number) => { stance: Stance; blade: Blade; spin?: number; hop: number; more?: More | null }) | null }[] = [];
 

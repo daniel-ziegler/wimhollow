@@ -17,8 +17,8 @@ export const WHENS = {
 export type At = keyof typeof ATS;
 export const ATS = { front: 'yellow arrow', either: 'yellow arrows', back: 'red arrow', starts: 'green arrow' } as const;
 /** What lies there. */
-export type What = 'gear' | 'patch' | 'any' | WearSlot | 'yellow_pendant' | 'blue_pendant' | HelperId;
-const WHATS: Record<What, string> = { staff: 'Staff', sickle: 'Sickle', sword: 'Sword', shield: 'Shield', hammer: 'Hammer', spear: 'Spear', bow: 'Bow', gear: 'Gear', patch: 'Patch', any: 'Gear or patch', weapon: 'Main hand', offhand: 'Off-hand', boots: 'Boots', pendant: 'Pendant', yellow_pendant: 'Yellow Pendant', blue_pendant: 'Blue Pendant' };
+export type What = 'gear' | 'special' | 'patch' | 'any' | WearSlot | 'yellow_pendant' | 'blue_pendant' | HelperId;
+const WHATS: Record<What, string> = { staff: 'Staff', sickle: 'Sickle', sword: 'Sword', shield: 'Shield', hammer: 'Hammer', spear: 'Spear', bow: 'Bow', gear: 'Gear', special: 'Special', patch: 'Patch', any: 'Gear or patch', weapon: 'Main hand', offhand: 'Off-hand', boots: 'Boots', pendant: 'Pendant', yellow_pendant: 'Yellow Pendant', blue_pendant: 'Blue Pendant' };
 
 /** Who gets it. */
 export type Who = keyof typeof WHOS | { readonly more: number };
@@ -72,7 +72,7 @@ export type Does =
   /** Gust makes the other elements stronger, see MIXES. */ | { readonly k: 'mixes' } | { readonly k: 'ramp'; readonly by: number; readonly most: number } | { readonly k: 'after'; readonly hits: number }
   | { readonly k: 'joins' } | { readonly k: 'nothing'; /** Not even its price. */ readonly free?: true } /** By how much is up to the weapon. */ | { readonly k: 'mends' } /** Between a quick press and a full charge. */ | { readonly k: 'charged'; readonly least: number; readonly most: number } /** Whoever holds it gets this part of what a friend would. */ | { readonly k: 'share'; readonly part: number } | { readonly k: 'cap'; readonly stat: Stat; readonly by: number } | { readonly k: 'replaces'; readonly state: Element }
   /** What each kind of gear gets, where that isn't the same. */ | { readonly k: 'by'; readonly of: readonly (readonly [WearSlot, Does])[] }
-  /** The gear there sets this patch off. */ | { readonly k: 'sets'; readonly by?: keyof typeof WHENS } | { readonly k: 'swing' }
+  /** The gear there sets this patch off, by its Special (WORDS in words.ts). by: what that is, once the gear is known. */ | { readonly k: 'sets'; readonly by?: keyof typeof WHENS; /** Not its right click. */ readonly alone?: true } /** It is a right click that triggers nothing. */ | { readonly k: 'no_special' } | { readonly k: 'swing' }
   /** Whom a hit reaches, see SHAPES. */ | { readonly k: 'area'; readonly shape: Shape; readonly far?: number }
   /** Several blows, one after another. */ | { readonly k: 'blows'; readonly each: readonly number[]; readonly heals?: true }
   | { readonly k: 'arrows'; readonly many: number } | { readonly k: 'fewer'; readonly part: number } | { readonly k: 'back'; readonly part: number } | { readonly k: 'away' } | { readonly k: 'restarts' } | { readonly k: 'notices'; readonly far: number } | { readonly k: 'slips' } | { readonly k: 'strikes'; readonly sooner: number } | { readonly k: 'tip'; readonly from: number; readonly by: number } | { readonly k: 'answers' }
@@ -171,7 +171,8 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'cap': return `${signed(does.by)} ${STATS[does.stat]} at most in total`;
     case 'replaces': return `${ELEMENTALS[does.state].stack} loses its usual effect`;
     case 'by': return does.of.map(([slot, what]) => `${deed(what, who, per)} (${WHATS[slot].toLowerCase()})`).join(', ');
-    case 'sets': return `${does.by === 'finisher' ? `${WHENS.finisher} or ${WHENS.right}` : does.by ? WHENS[does.by] : 'Finisher or Right Click (main hand), Dash (boots) or Shift (pendant)'} triggers this patch`;
+    case 'sets': return `${does.by === 'finisher' && !does.alone ? `${WHENS.finisher} or ${WHENS.right} ` : does.by ? `${WHENS[does.by]} ` : ''}triggers this patch`;
+    case 'no_special': return 'does not trigger patches';
     case 'area': return `hits ${SHAPES[does.shape]}${does.far === undefined ? '' : `, up to ${n(round(does.far))} tiles`}`;
     case 'blows': return `${does.heals ? `heals ${who || 'you'} for` : 'deals'} ${does.each.map(much => n(round(much))).join(' · ')} ${does.heals ? 'health' : `damage${to}`}`;
     case 'arrows': return `shoots ${n(does.many)} arrows`;

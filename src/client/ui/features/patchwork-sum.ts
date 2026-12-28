@@ -40,7 +40,7 @@ const isNumber = (does: Working, to: number, from: number) => { const added = Ob
 /** A second line for what costs Energy: its button, the cost and how long the cooldown is. */
 const buttonText = (name: string, price: Price) => `<p class="right"><span>${name}</span>${pricesOf(price).map(p => `<span>${p}</span>`).join('')}</p>`;
 /** The right click of a main hand, with the newer kind of gear. */
-const rightText = (item: ItemId) => { const right = SPIRIT.on && rightKnown() ? rightOf(item) : null; return right ? buttonText(matchMedia('(pointer: coarse)').matches ? 'Special' : WHENS.right, { energy: right.costs, wait: right.wait, ...(!right.wait && { each: 'block' as const }) }) : ''; };
+const rightText = (item: ItemId) => { const right = SPIRIT.on && rightKnown() ? rightOf(item) : null; return right ? buttonText(WHENS.right, { energy: right.costs, wait: right.wait, ...(!right.wait && { each: 'block' as const }) }) : ''; };
 const slotSign = (slot: WearSlot) => `<svg class="for" viewBox="0 0 48 48" style="background:${SLOT_COLORS[slot]}" role="img" aria-label="${slot}"><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${SLOT_ICONS[slot]}</g></svg>`;
 const fromOf = (all: Iterable<number | null>) => [...new Set(all)].filter(n => n !== null).join(' ');
 /** Pointing at its start lights up the whole chain, and at a step what does that. */

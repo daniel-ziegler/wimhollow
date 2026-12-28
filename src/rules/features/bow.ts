@@ -66,10 +66,10 @@ const LAST = WEAPONS.willow_bow.moves.length - 1;
 /** The Wooden Bow's right click: one arrow through everybody, which throws them back. It counts as the end of a combo. */
 export const shootHeavy = (adventure: Adventure, player: Player, dir: number, { damage, push, reach, element }: { damage: number; push: number; reach: number; element: Element | null }) =>
   loose(adventure, player, [dir], { damage, again: 1, reach, move: LAST, kind: 'ray', element, through: 99, push, heavy: true });
-CASTS.willow_bow = CASTS.ramhorn_bow = (adventure, player, _at, quick, dir, move) => {
+CASTS.willow_bow = CASTS.ramhorn_bow = (adventure, player, _at, quick, dir, move, into) => {
   const state = stateOf(adventure), name = weaponOf(wornBy(adventure, player)), grand = grandOf(adventure, player), { contact } = moveIn(name, move, grand.finale);
   // It is loosed also when someone dashes meanwhile. Only a fall ends it.
-  state.later.push({ at: adventure.now + contact / quick, by: player, run: (aimed = dir) => {
+  state.later.push({ at: adventure.now + (contact - into) / quick, by: player, run: (aimed = dir) => {
     const dir = aimed, { weapon } = buildOf(adventure, player).slots, power = might(adventure, player, weapon) * grand.power, { damage, reach: own = WEAPONS[name].reach } = moveIn(name, move), reach = own * (weapon?.bigger ?? 1) * grand.reach, element = weapon?.element ?? null;
     if (weaponOf(wornBy(adventure, player)) !== name) return;
     if (name === 'ramhorn_bow' && move) {
