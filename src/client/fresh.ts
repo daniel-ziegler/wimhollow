@@ -36,6 +36,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'net-imp', name: 'New enemy: the Snare imp throws nets', line: 'The one with the net over its head stays away and throws where you stand. Step or dash out of the circle. In a net, swing three times to tear it, or let a friend hit you free. If the net misses you, it can catch the other imps. Walk up to it and it runs until it is out of breath. Its sliders are under Enemies.', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'netter,imp*3', remade: 'netter', tests: 'done' },
   { id: 'bow-ways', name: 'Bow: three new ways to draw it', line: 'Hold left click for the two quick shots and the long draw. Switch under Gear, at “How the bow is drawn”: Big bow, Strong poses, Hands only, or As before. The arms are in one piece now, so nothing comes apart. The sliders “How heavy the draw is” and “Power of the release” are under “New ways of the bow”. T is slow motion.', feel: 'willow_bow,-,yellow_pendant,leather_boots', fight: 'apart', tests: 'running' },
   { id: 'dash-flows', name: 'Swings flow out of a dash', line: 'Dash and hold left click while you still dash. The body goes from the dive right into the swing and no longer stands up in between. Try it to the side and away from the mouse too, then dash in the middle of a combo.', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'still', tests: 'done' },
   // The new versions of enemies, one after the other. /?test=new-enemies begins with the first.

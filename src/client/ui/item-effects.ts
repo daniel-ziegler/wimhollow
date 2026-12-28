@@ -51,13 +51,15 @@ function shapeOf(name: WeaponName, move: number): Shape {
   return (own.arc ?? weapon.arc) >= Math.PI ? 'around' : 'front';
 }
 /** The hits of a combo by whom they reach, the usual ones first. */
-export function reachesOf(name: WeaponName, bigger = 1): { shape: Shape; far: number; hits: number[] }[] {
-  const all: { shape: Shape; far: number; hits: number[] }[] = [], weapon: Weapon = WEAPONS[name];
-  weapon.moves.forEach((move, i) => {
-    const shape = shapeOf(name, i), far = (move.throws ? FLIES.far : (move.reach ?? weapon.reach) + (shape === 'circle' ? move.ahead ?? weapon.ahead ?? 0 : 0)) * bigger, same = all.find(o => o.shape === shape);
-    if (same) { same.hits.push(i + 1); same.far = Math.max(same.far, far); } else all.push({ shape, far, hits: [i + 1] });
-  });
+export function reachesOf(name: WeaponName): { shape: Shape; hits: number[] }[] {
+  const all: { shape: Shape; hits: number[] }[] = [];
+  WEAPONS[name].moves.forEach((_, i) => { const shape = shapeOf(name, i), same = all.find(o => o.shape === shape); if (same) same.hits.push(i + 1); else all.push({ shape, hits: [i + 1] }); });
   return all;
+}
+/** How far each hit of a combo reaches, in tiles. */
+export function rangesOf(name: WeaponName, bigger = 1): number[] {
+  const weapon: Weapon = WEAPONS[name];
+  return weapon.moves.map((move, i) => (move.throws ? FLIES.far : (move.reach ?? weapon.reach) + (shapeOf(name, i) === 'circle' ? move.ahead ?? weapon.ahead ?? 0 : 0)) * bigger);
 }
 /** What the combo of a weapon does besides its damage. */
 export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as ItemId)): Effect[] {
