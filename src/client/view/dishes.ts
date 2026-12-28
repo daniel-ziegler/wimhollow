@@ -33,7 +33,7 @@ const pool = (wide: number, y: number, tones: Tones) => soft(new THREE.CylinderG
 const sprig = (at: Three, turn: Three, long = 0.2, tones: Tones = TONES.leaf) => soft(put(petal({ long, wide: long * 0.55, thick: 0.014, bend: 0.4, cup: 0.15, rows: 7, sides: 8 }), at, turn), tones, veined);
 
 const CREAM: Tones = [0xb79c93, 0xf6e6cf, 0xfffaf0], CLAY: Tones = [0x7d3f3c, 0xc87555, 0xeba67c], CRUST: Tones = [0x9c5c30, 0xe3a654, 0xffd894], POT: Tones = [0x2e2a4c, 0x5b5684, 0x9690bf];
-const MILK: Tones = [0xd8c7d6, 0xfff3ea, 0xffffff], AMBER: Tones = [0xc9682a, 0xf8a63e, 0xffdc8a], RED: Tones = [0x8f1d3c, 0xd8384a, 0xff8570], PLUM: Tones = [0x3c2d7a, 0x6d5cc0, 0xa99bea], GOURD: Tones = [0xb85a34, 0xf2964a, 0xffc987];
+const MILK: Tones = [0xd8c7d6, 0xfff3ea, 0xffffff], AMBER: Tones = [0xc9682a, 0xf8a63e, 0xffdc8a], RED: Tones = [0x8f1d3c, 0xd8384a, 0xff8570], PLUM: Tones = [0x5c1f6a, 0xa94cb4, 0xe3a0e6], GOURD: Tones = [0xb85a34, 0xf2964a, 0xffc987];
 
 /** A wooden platter with a raised rim and rings in its grain. */
 const platter = (wide = 0.4) => soft(turned([[0, 0], [wide * 0.62, 0], [wide * 0.94, 0.035], [wide, 0.065], [wide * 0.95, 0.075], [wide * 0.85, 0.05], [0, 0.045]], 26, 40), TONES.wood, c => { const r = Math.hypot(c.p.x * 1.1, c.p.z); times(c, r < wide * 0.84 ? 0.95 + 0.06 * Math.sin(r * 85) : 1.02); });
