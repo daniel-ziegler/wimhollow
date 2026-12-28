@@ -1,7 +1,8 @@
 // The one answer to what somebody's patchwork board does. Everything about fighting and healing asks buildOf() and never looks at the board itself.
 import type { Adventure } from '../adventure';
 import { isQuiver, type ItemId, type WearSlot, type Worn } from '../items';
-import { cellsOf, coveredBy, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, pieceOf, PIECES, work, wornIn, type Board, type Element, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
+import { cellsOf, coveredBy, inField, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, pieceOf, PIECES, work, wornIn, type Board, type Cell, type Element, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
+import { tagBends, type Bend } from '../elementals';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 import { FINALE } from './finale';
@@ -52,6 +53,8 @@ export interface Build {
   readonly moments: readonly Moment[];
   /** Patches that set each other off, see chains.ts. It stays the same object until the board changes. */
   readonly chains: readonly Link[];
+  /** What their patches and tags change about elements, see rulesFor in elementals.ts. */
+  readonly bends: readonly Bend[];
   /** How many of each tag are active, see tags.ts. */
   readonly tags: Readonly<Record<Tag, Tagged>>;
 }
@@ -79,7 +82,11 @@ const isBoardId = (value: unknown): value is BoardId => typeof value === 'string
 export function boardWith(rows: readonly Row[]): Board {
   const pieces = rows.map(([item, x, y, turn]): Placed => ({ item, x, y, turn })), under = pieces.filter(p => !pieceOf(p.item)!.free).flatMap(cellsOf), keys = new Set(under.map(c => keyOf(...c)));
   let { patch } = NEW_BOARD;
-  for (const [x, y] of under) for (const turn of [0, 1]) if (coveredBy(PATCH, { x, y, turn }).every(c => keys.has(keyOf(...c)))) patch = { x, y, turn };
+  const worn = new Set(pieces.filter(p => pieceOf(p.item)!.free).flatMap(cellsOf).map(c => keyOf(...c)));
+  // The first pockets go under patches, or where too few lie side by side, under one and an empty square beside it. They can't lie under gear.
+  const spots = [...under, ...under.flatMap(([x, y]): Cell[] => [[x - 1, y], [x, y - 1]])].flatMap(([x, y]) => [0, 1].map(turn => ({ x, y, turn })));
+  const open = (c: Cell) => inField(c) && !worn.has(keyOf(...c));
+  patch = spots.filter(s => coveredBy(PATCH, s).every(c => keys.has(keyOf(...c)))).at(-1) ?? spots.find(s => coveredBy(PATCH, s).every(open)) ?? patch;
   const first = new Set(coveredBy(PATCH, patch).map(c => keyOf(...c)));
   return { patch, spaces: under.filter(c => !first.has(keyOf(...c))), pieces };
 }
@@ -88,7 +95,7 @@ export const laidBoard = (id: BoardId): Board => boardWith(LAID[id].pieces);
 const PLAIN = {  efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
 /** What a board comes to with this on. */
 export function buildFrom(board: Board, worn: Worn): Build {
-  const { cores, health, guards, buckled, moments, chains, tags } = work(board);
+  const { cores, health, guards, buckled, moments, chains, tags, bends } = work(board);
   const slot = (id: WearSlot): SlotBuild | null => {
     const item = worn[id], core = cores[id];
     // A quiver does nothing by itself, so there is nothing to build up.
@@ -97,7 +104,7 @@ export function buildFrom(board: Board, worn: Worn): Build {
     const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander } = core;
     return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }) };
   };
-  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, guards, buckled, moments, chains, tags };
+  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, guards, buckled, moments, chains, tags, bends: [...bends, ...tagBends(tags)] };
 }
 /** Whose Life Pendant is melded into their main hand, to try that. */
 const melded = new WeakSet<Player>();

@@ -60,6 +60,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 - **Taunt** (`TAUNT`, same file): for 4 seconds nothing else counts. The latest one wins.
 - **The red line** flashes from an enemy to whoever has nearly caught up, and is solid for the second before it turns. Nothing else shows who is after whom.
 - **Shield** (`GUARD` in `features/shield.ts`, the rest in `guard.ts`): it is up while right click, comma or its round button is held (`guards` in `client/ui/features/abilities.ts`), and a tap keeps it up for `GUARD.tap`. The browser says when it goes down and when it is let go (`up: false`), and the server keeps that (`held`), so it comes back by itself after a dash. Falling, sleeping, an open window or puzzle, and other gear lower it until the next press. Raised less than a second before a blow, it stops all of it, after that half. To balance it, change only `GUARD`.
+- **A shield as the weapon** (only with `SPIRIT.on`): `isShield` in `rules/items.ts` says what is one, and `shieldSlot` where it is worn, so blocking is the same in either hand. Left click slashes twice with the rim. The last move bashes with the Acorn Shield and throws the Silver Shield (`throws` in its move, `features/shield-throw.ts`, `THROW` in `shield.ts`). Browser and server reckon the same flight, so nothing is sent for it (`client/shield-flight.ts`). It can't block until it is back. The first strike out of a block is quicker, and after a Perfect Block it is the last move at once (`GUARD.out`, `GUARD.answers`).
 - **Blows that a shield can stop** go through `hurtPlayer(…, foe)` with the enemy's id. Without the last argument nothing stops them, which is right for poison and fire on the ground.
 - **Life steal:** a Life Pendant attached to a main hand gives back part of the damage of its blows, with a limit for each second (`LIFE.steal` in `features/elements.ts`). A Mosquito patch does the same without a pendant, and both share that limit (`steal`). Nobody casts it, so it shows only a firefly or two on whoever is healed. The beam is for heals that someone casts. A combination should join what both things are for, as here, and not add a second effect beside the first.
 - **The Life Pendant's spell** only heals (`lifePendant` in `features/elements.ts`). It goes to whoever someone points at, friend or themselves, if they are hurt and in range, and otherwise to whoever has the least of their health left. An enemy under the mouse counts as nobody. If nobody is hurt, it stays ready. `app.pointedAt` is the friend with the line around them, also one that a finger tapped a moment ago.
@@ -226,3 +227,12 @@ Every tree of the land but the giants can be felled with an axe, only in worlds 
 - **Axes and pickaxes** lie over the shoulder on the way (`SHOULDERED` in `view/people.ts`), and both hands hold them in a swing (`second` in `Blade`).
 
 `WORLD=wide SHOW=chopping npm run try` begins beside a green tree with a Stone Axe. `AT=503.4,88.1` is beside a birch and `AT=233,249.6` a purple tree. `chopping-silver` has the Silver Axe, and `chopping-uncommon`, `-rare`, `-superb` and `-epic` shake out such a find with every blow.
+
+## What elements do on enemies
+
+With the newer gear (`SPIRIT.on`), every hit puts a stack of each of its elements on the enemy. Nothing uses stacks up: they do something as long as they are there, and go once nobody has hit that enemy for a while.
+
+- **`rules/elementals.ts` only describes:** how many stacks, how long, and what they do (`Hold`: burns, slows, shocks, heals, shines, ties, deepens). `MIXES` says how one element strengthens another, and grows with the stacks of both. Shadow has two versions to compare, `SHADOWS`.
+- **`rules/features/stacks.ts` runs them** and never asks which element it is. Anything that hits calls `addAll` of `elements.ts`, or `soak`.
+- **A patch changes them with a `Bend`** (`bending()` in `rules/patchwork.ts`): more stacks, longer, other numbers, or something else entirely. A cash-out that people build themselves would be one more kind of it.
+- **To see and to tune:** `/?test=stoked`, and the section Elements there. `&stacks=` in the address keeps what was moved.

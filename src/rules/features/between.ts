@@ -1,7 +1,7 @@
 // The moments between two pieces of gear: when someone uses the piece at the back of a patch, the one in front of it is stronger, ready sooner or heals the next time.
 // Which patches do that, and what the others do, is in work() in patchwork.ts. Only what people do themselves sets anything off, and each patch once every MOMENT.every, so nothing goes round in circles.
 import type { Adventure, Note } from '../adventure';
-import { itemInfo, type ItemId, type WearSlot } from '../items';
+import { isShield, itemInfo, shieldSlot, type ItemId, type WearSlot } from '../items';
 import type { Moment } from '../patchwork';
 import type { Player } from '../world';
 import { ABILITIES, sooner } from './abilities';
@@ -24,10 +24,10 @@ interface Waits { /** Whose next use is stronger. blows: how many are left of a 
 const all = new WeakMap<Player, Waits>();
 const of = (player: Player): Waits => all.get(player) ?? all.set(player, { stronger: new Map(), mends: new Map(), again: new Map(), saved: new Map(), told: '' }).get(player)!;
 const tell = (adventure: Adventure, player: Player, news: BetweenNews) => adventure.news('between', news as unknown as Note, player);
-export const shieldNews = (adventure: Adventure, player: Player) => { const { offhand } = buildOf(adventure, player).slots; if (offhand?.item === 'acorn_shield') tell(adventure, player, { shield: cleanIn(adventure, player), every: GUARD.wait / offhand.quicker }); };
+export const shieldNews = (adventure: Adventure, player: Player) => { const slot = shieldSlot(wornBy(adventure, player)), piece = slot && buildOf(adventure, player).slots[slot]; if (piece) tell(adventure, player, { shield: cleanIn(adventure, player), every: GUARD.wait / piece.quicker }); };
 
 /** How long a piece waits between two uses by itself. */
-export const aloneWait = (item: ItemId): number | undefined => itemInfo(item).dash?.recharge ?? (item === 'acorn_shield' ? GUARD.wait : item === 'fire_pendant' ? FIREBALL.every : ABILITIES[item]?.wait);
+export const aloneWait = (item: ItemId): number | undefined => itemInfo(item).dash?.recharge ?? (isShield(item) ? GUARD.wait : item === 'fire_pendant' ? FIREBALL.every : ABILITIES[item]?.wait);
 /** The same, and with its board. Null for a main hand. */
 function waitOf(player: Player, slot: WearSlot, { item, quicker }: { item: ItemId; quicker: number }): { alone: number; now: number } | null {
   const alone = aloneWait(item);
@@ -51,7 +51,7 @@ function setOff(adventure: Adventure, player: Player, { gives, front, much }: Mo
   const ms = soonerBy(mine, waitOf(player, front, piece), front, MOMENT.sooner * much);
   if (!ms) return;
   if (front === 'boots') { const { boots } = player; if (boots) { player.charge = Math.min(boots.charges, player.charge + ms / boots.recharge); adventure.news('dash', { sooner: ms }, player); } }
-  else if (piece.item === 'acorn_shield') { cleanSooner(adventure, player, ms); shieldNews(adventure, player); }
+  else if (front === 'offhand' && isShield(piece.item)) { cleanSooner(adventure, player, ms); shieldNews(adventure, player); }
   else if (piece.item === 'fire_pendant') fireballSooner(adventure, player, ms);
   else if (front !== 'weapon') sooner(adventure, player, front, ms);
 }
@@ -98,7 +98,7 @@ CAST.push((adventure, player) => {
   of(player).stronger.delete('weapon');
   used(adventure, player, 'weapon');
 });
-BLOCKED.push((adventure, player) => { shieldNews(adventure, player); used(adventure, player, 'offhand'); });
+BLOCKED.push((adventure, player) => { shieldNews(adventure, player); used(adventure, player, shieldSlot(wornBy(adventure, player)) ?? 'offhand'); });
 
 /** Boards as they are while something in them is stronger, so that each is made only once. */
 const lits = new WeakMap<Build, Map<string, Build>>();

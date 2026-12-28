@@ -23,6 +23,8 @@ export class Elements {
 
   /** What others want drawn with the effects of life, such as a healer's beam. It ends by itself. */
   life: ((effects: Effects) => void)[] = [];
+  /** The same with the effects of any element, which go on being drawn for `ms`. */
+  drawn: { element: Element; ms: number; draw: (effects: Effects) => void }[] = [];
 
   /** Whether this person's blows neither push nor stop an enemy. The rules say the same in combat.ts. */
   calm(who: number) { const all = this.made.get(who); return !!all?.includes('fire') || !!all?.includes('lightning') || this.ethereal.has(who); }
@@ -31,7 +33,7 @@ export class Elements {
   ail(id: number): Ail { return this.ails.get(id) ?? this.ails.set(id, { twitch: -1e9, burn: -1e9, burnt: -1e9 }).get(id)!; }
   /** From now on someone's weapon is made of these. */
   turn(who: number, elements: readonly Element[]) { const [first] = elements; if (first) { this.made.set(who, elements); this.edges.set(who, first); } else { this.made.delete(who); this.edges.delete(who); } }
-  clear() { this.edges.clear(); this.made.clear(); this.ethereal.clear(); this.ails.clear(); this.cuts = []; this.life = []; }
+  clear() { this.edges.clear(); this.made.clear(); this.ethereal.clear(); this.ails.clear(); this.cuts = []; this.life = []; this.drawn = []; }
 }
 
 const all = new WeakMap<Game, Elements>();

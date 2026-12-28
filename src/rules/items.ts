@@ -29,6 +29,9 @@ export const isBow = (item: ItemId | null): boolean => item !== null && itemInfo
 export const isQuiver = (item: ItemId | null): boolean => item !== null && itemInfo(item).arrows === true;
 /** Whether they hold a bow without a quiver, so that it doesn't shoot. Tobias asked for that. */
 export const lacksQuiver = ({ weapon, offhand }: Worn): boolean => !SPIRIT.on && isBow(weapon) && !isQuiver(offhand);
+export const isShield = (item: ItemId | null): boolean => item !== null && itemInfo(item).shield === true;
+/** Where someone has their shield, if they have one: with the newer kind of gear it is a weapon. */
+export const shieldSlot = ({ weapon, offhand }: Worn): 'weapon' | 'offhand' | null => (isShield(weapon) ? 'weapon' : isShield(offhand) ? 'offhand' : null);
 /** How often someone can dash. recharge: milliseconds until a dash is back. pace: 1.05 is walking 5% faster. */
 export interface Dashing { charges: number; recharge: number; pace?: number }
 export interface ItemInfo {
@@ -45,7 +48,7 @@ export interface ItemInfo {
   bow?: true;
   /** For an off-hand that a bow takes its arrows from. It has no ability of its own. */
   arrows?: true;
-  /** For a shield, which one hand holds up. */
+  /** For a shield, whose right click holds it up. */
   shield?: true;
   /** For a pendant: the kind of spirit energy it holds. */
   energy?: Energy;
