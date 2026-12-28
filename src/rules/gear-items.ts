@@ -120,7 +120,9 @@ export const GEAR_ITEMS = {
   axe_stone: { name: 'Stone Axe', group: 'tools' },
   axe_amber: { name: 'Amber Axe', group: 'tools' },
   axe_silver: { name: 'Silver Axe', group: 'tools' },
-  // For the garden, see features/farming.ts.
+  // For the garden, see features/farming.ts. The whetstones sharpen the sickle for harvests, see SICKLES in crops.ts.
+  whet_amber: { name: 'Amber Whetstone', group: 'tools', own: true },
+  whet_silver: { name: 'Silver Whetstone', group: 'tools', own: true },
   planter: { name: 'Planter', group: 'tools', use: 'Place' },
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },
   cooking_fire: { name: 'Cooking Fire', group: 'tools', use: 'Place' },
@@ -250,6 +252,8 @@ export const GEAR_RECIPES = {
   fire_pendant: { makes: 'fire_pendant', needs: { ember: 1, amber: 3, glowcap: 3, star_iron: 1 } },
   bloom_staff: { makes: 'bloom_staff', needs: { branch: 6, glow_gem: 3, reed: 1 } },
   harvest_sickle: { makes: 'harvest_sickle', needs: { branch: 6, reed: 2, glow_gem: 2 } },
+  whet_amber: { makes: 'whet_amber', needs: { stone: 4, amber: 4, reed: 2 } },
+  whet_silver: { makes: 'whet_silver', needs: { whet_amber: 1, dawnsilver: 4, star_iron: 1 } },
   acorn_maul: { makes: 'acorn_maul', needs: { thistle_tuft: 5, birch_wood: 3, stone: 4, bark_curl: 1 } },
   // Strong gear also takes rare finds from trees and rocks, and what takes both hands takes several. A tool never takes a find that only itself or a better one brings.
   // The thistle ones take what lies around, what imps drop, or what a Stone Axe cuts: never amber, nor oak, which takes an Amber Axe. Each weapon of the second tier is made from the older one that it is held like. All of them take METAL, which people mine on the mountain. A rock gives 2.

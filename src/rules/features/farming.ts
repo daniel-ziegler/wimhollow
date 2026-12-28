@@ -2,7 +2,7 @@
 // A garden plot is four planters with the same `bed`: one pour waters all of it, and one pick takes everything that is ready.
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { bedOf, CROPS, cropFrom, cropInfo, cropOf, fasterOf, grownAt, grownIn, isRipe, isWet, PAIL, PLANTER_SEEDS, RIPE, seedsIn, WATER, wetOf } from '../crops';
+import { bedOf, bestSickle, CROPS, CUT_TO, cropFrom, cropInfo, cropOf, fasterOf, grownAt, grownIn, isRipe, isWet, PAIL, PLANTER_SEEDS, RIPE, seedsIn, SICKLES, type SickleId, WATER, wetOf } from '../crops';
 import { isItemId, listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
 import { spotFor, type Spot } from '../spots';
@@ -19,6 +19,10 @@ import { gainHarvestXp } from './levels';
 
 /** To everyone, because they see it in someone's hand: how many waterings are in whose pail, and whether they fill it right now. */
 export interface FarmingNews { who: number; water: number; fills?: true }
+/** To everyone: someone cut something with this sickle, at this spot. */
+export interface ReapNews { reaps: SickleId; who: number; x: number; z: number }
+export const isReap = (news: unknown): news is ReapNews => typeof (news as Partial<ReapNews>).reaps === 'string';
+export const tellReap = (adventure: Adventure, player: Player, reaps: SickleId, { x, z }: Spot) => adventure.news('farming', { reaps, who: player.id, x, z } satisfies ReapNews);
 /** To someone who has several kinds of seeds and wants to plant: they choose one for this empty planter, and send `{ plant, seed }`. */
 export interface ChooseNews { choose: number }
 export const isChoose = (news: unknown): news is ChooseNews => typeof (news as Partial<ChooseNews>).choose === 'number';
@@ -74,22 +78,26 @@ export function sow(adventure: Adventure, player: Player, planter: Thing, seed: 
   hasPlaced(adventure, player, seed);
   return true;
 }
-function harvestOf(adventure: Adventure, player: Player, planter: Thing): Items {
-  if (cropOf(planter) === 'gem' && isTrail(adventure, player)) return { glow_gem: ON_TRAIL.fruit };
-  const { fruit, seed, gives: [few, many], back } = cropInfo(cropOf(planter)!);
-  return { [fruit]: few + Math.floor(adventure.random() * (many - few + 1)), ...(adventure.random() < back && { [seed]: 1 }) };
+/** What a ripe plant gives, and whether it stays, which `again` always does. One that stays keeps its own seed. */
+function harvestOf(adventure: Adventure, player: Player, planter: Thing, sickle: SickleId | null): { got: Items; stays: boolean } {
+  const { fruit, seed, gives: [few, many], back, again } = cropInfo(cropOf(planter)!);
+  if (cropOf(planter) === 'gem' && isTrail(adventure, player)) return { got: { glow_gem: ON_TRAIL.fruit }, stays: true };
+  const { stays: odds, seed: extra, more } = sickle ? SICKLES[sickle] : { stays: 0, seed: 0, more: 0 }, stays = !!again || adventure.random() < odds;
+  const count = few + more + Math.floor(adventure.random() * (many - few + 1)), seeds = Number((again || !stays) && adventure.random() < back) + Number(adventure.random() < extra);
+  return { got: { [fruit]: count, ...(seeds && { [seed]: seeds }) }, stays };
 }
 const EMPTY = { crop: '', stage: 0, until: 0, days: 0, faster: 1 } as const;
 function pick(adventure: Adventure, player: Player, planter: Thing) {
-  const got: Items = {}, { now } = adventure;
+  const got: Items = {}, { now } = adventure, sickle = bestSickle(adventure.bag(player));
   for (const one of around(adventure, planter)) {
     if (!isRipe(one)) continue;
-    const { again } = cropInfo(cropOf(one)!), faster = paceOf(adventure, player, cropOf(one)!);
-    for (const [item, count] of listItems(harvestOf(adventure, player, one))) got[item] = (got[item] ?? 0) + count;
-    adventure.change(one, again ? { stage: RIPE - 1, faster, until: grownAt(now, again / faster, wetOf(one)) } : EMPTY);
+    const { again, grows } = cropInfo(cropOf(one)!), faster = paceOf(adventure, player, cropOf(one)!), { got: from, stays } = harvestOf(adventure, player, one, sickle);
+    for (const [item, count] of listItems(from)) got[item] = (got[item] ?? 0) + count;
+    adventure.change(one, again ? { stage: RIPE - 1, faster, until: grownAt(now, again / faster, wetOf(one)) } : stays ? { stage: CUT_TO, faster, until: grownAt(now, grows / RIPE / faster, wetOf(one)) } : EMPTY);
     gainHarvestXp(adventure, player, one.id);
   }
   adventure.give(player, got);
+  if (sickle) tellReap(adventure, player, sickle, planter);
 }
 
 /** The word for taking back a planter or what is in it. */
