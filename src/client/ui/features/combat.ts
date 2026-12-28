@@ -1,15 +1,21 @@
 // Hearts, the Punch button and the sounds of a fight.
+import { elementsOf } from '../../elements';
+import { WEAPONS } from '../../../rules/features/combat';
 import { kinOf } from '../../../rules/features/combat';
+import { isQuiver, listItems } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import { healthShown, isReviving, revivedFor } from '../../revive';
 import { REVIVE } from '../../../rules/features/revive';
 import './combat.css';
+import { TRY } from '../../address';
 import { ahead } from '../../view/ahead';
 import { FightSounds } from './combat-sounds';
+import { DamageNumbers } from './damage';
+import { damagePage } from './damage-try';
 import { Hearts } from './hearts';
 import { LowHealth } from './low-health';
 import { pullSliders } from './pull-sliders';
-import { clickless, DEV, keyAim, side, type StartScreen } from './screen';
+import { aimed, clickless, DEV, keyAim, side, type StartScreen } from './screen';
 
 /** With an angry imp this close, a tap near you is a punch and not a walk. A peaceful one has to be tapped itself. */
 const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
@@ -19,7 +25,7 @@ const HOLD = 250;
 export const combat: StartScreen = app => {
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
-  const hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement, sound = document.createElement('button');
+  const damage = new DamageNumbers(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement, sound = document.createElement('button');
   punch.type = sound.type = 'button'; punch.textContent = 'Punch';
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
   punch.hidden = !app.game.gear && !matchMedia('(pointer: coarse)').matches;
@@ -41,11 +47,25 @@ export const combat: StartScreen = app => {
   let hand: { x: number; y: number } | null = null;
   for (const type of ['pointermove', 'pointerdown'] as const) window.addEventListener(type, e => { const side = Math.min(innerWidth, innerHeight) || 1; hand = e.pointerType === 'mouse' ? { x: e.clientX / side, y: e.clientY / side } : null; }, { capture: true, passive: true });
   /** Punches at once if you are free to, and otherwise as soon as you are. */
-  const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at, at && (using === 'mouse' || using === 'Period') ? hand : null); if (ask) app.ask('combat', ask); };
-  const press = (by: string, at: { x: number; z: number } | null) => { const now = performance.now(); sounds.wake(); held.add(by); since = now; using = by; fight.want(now); go(now, at); };
+  const go = (now: number, at: { x: number; z: number } | null) => { const ask = fight.punch(now, at, at && (using === 'mouse' || using === 'Period') ? hand : null); if (ask?.leaps) app.game.hurry(); if (ask) app.ask('combat', ask); };
+  const press = (by: string, at: { x: number; z: number } | null) => {
+    const now = performance.now(); sounds.wake(); using = by;
+    held.add(by); since = now;
+    // The Wooden Staff is on for as long as it is held, see `frame`.
+    if (fight.channels) { begin(now, at); return; } fight.want(now); go(now, at);
+  };
+  /** Until when a beam stays on although nothing is held: a tap on the land brings one cast. */
+  let stays = 0;
+  const begin = (now: number, at: { x: number; z: number } | null) => { fight.channel = true; if (!fight.isUp(app.game.you)) { fight.want(now); go(now, at); } };
+  /** Your beam ends at once, and there is nothing to wait for before the next one. */
+  const stop = () => { fight.channel = false; fight.letGo(app.game.you); app.ask('healing', { stop: true }); };
   /** What you punched with last, which says where the next punch aims. */
   let using = '';
-  const aim = () => (using === 'mouse' ? app.pointer : using === 'Period' ? keyAim(app) : null);
+  const aim = () => (using === 'mouse' ? aimed(app) : using === 'Period' ? keyAim(app) : null);
+  fight.points = () => {
+    fight.over = using === 'mouse' || (using === 'Period' && app.game.face !== null) ? app.foe?.id ?? null : null;
+    const onto = fight.channel ? fight.turnBeam(elementsOf(app.game).edges.get(app.game.you) === 'life' && app.pointedAt !== app.game.you ? app.pointedAt : null) : null; if (onto) app.ask('healing', onto);
+  };
   const label = () => { sound.textContent = sounds.on ? 'Sound: on' : 'Sound: off'; };
   sound.addEventListener('click', () => { sounds.toggle(); label(); sound.blur(); });
   label();
@@ -65,6 +85,7 @@ export const combat: StartScreen = app => {
 
   let last = 0;
   return {
+    welcome() { damage.clear(); trying?.welcome(); },
     still: () => fight.isDown,
     pace: () => fight.pace,
     key(code) {
@@ -75,11 +96,14 @@ export const combat: StartScreen = app => {
       press(code, null);
       return true;
     },
-    press(x, z) { press('mouse', { x, z }); return true; },
+    press(x, z) { press('mouse', aimed(app, { x, z })); return true; },
     tap(x, z) {
       const me = app.game.position, dx = x - me.x, dz = z - me.z;
       if (Math.hypot(dx, dz) > NEAR || !(fight.nearest(me.x, me.z, FIGHTING, true) || fight.nearest(x, z, ON_IT))) return false;
-      using = ''; sounds.wake(); fight.want(performance.now()); go(performance.now(), { x, z });
+      // A tap beside you begins a beam, and that ends by itself after one cast. The button keeps it on.
+      if (fight.channels && fight.channel) return false;
+      using = ''; sounds.wake();
+      if (fight.channels) { stays = performance.now() + WEAPONS.bloom_staff.moves[0].time; begin(performance.now(), { x, z }); } else { fight.want(performance.now()); go(performance.now(), { x, z }); }
       return true;
     },
     frame(now) {
@@ -87,19 +111,32 @@ export const combat: StartScreen = app => {
       const free = () => !fight.busy(app.game.you, now) && !fight.charging.has(app.game.you);
       // The off-hand first, if its button is held too: it goes on between two swings.
       if (free() && !fight.waiting) fight.between?.(now, held.size ? since : null);
-      if (held.size && now - since > HOLD && free()) fight.want(now, true);
+      if (held.size && now - since > HOLD && free() && !fight.channels) fight.want(now, true);
+      // It ends at once as the button is let go, and is back for whoever still holds it when they stand up again.
+      if (fight.channels && held.size && !fight.channel && !fight.isDown && !clickless() && free()) begin(now, aim());
+      // It ends with the last heart, at a puzzle, and with another weapon in hand. A dash or a raised shield only breaks it off for a moment.
+      if (fight.channel && ((!held.size && now > stays) || !fight.channels || fight.isDown || clickless())) stop();
+      if (fight.channel && free() && !fight.isUp(app.game.you)) fight.want(now, true);
+      fight.points?.();
       const to = fight.follow(now, aim()); if (to) app.ask('bow', to);
       const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);
       go(now, aim());
-      const word = fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? 'Heal' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
+      const word = fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? elementsOf(app.game).edges.get(app.game.you) === 'life' ? 'Heal' : 'Shoot' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
       if (punch.textContent !== word) punch.textContent = word;
       for (const h of fight.happened) {
         // You hear yourself wake up only once Wim's light lifts you.
         if (h.t === 'woke' && h.who === app.game.you) { chimes = true; continue; }
+        if (h.t === 'no-arrows') {
+          app.say(listItems(app.game.bag).some(([item]) => isQuiver(item)) ? 'Put on your quiver to shoot.' : 'You need a quiver to shoot.');
+          for (const slot of document.querySelectorAll('.gear [data-wear="offhand"]')) slot.animate([{ scale: 1, opacity: 1 }, { scale: 1.22, opacity: 1, offset: 0.3 }, { scale: 1, opacity: 1 }], { duration: 420, iterations: 2, easing: 'ease-out' });
+          continue;
+        }
         sounds.play(h, app.game);
         if (h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }], 600);
       }
       if (chimes && revivedFor(fight, app.game.you, now) > REVIVE.rise) { chimes = false; sounds.play({ t: 'woke', who: app.game.you }, app.game); }
+      damage.frame(now);
+      trying?.frame();
       const health = healthShown(fight, app.game.you, now);
       hearts.frame(health, fight.most, now, Math.min(100, now - last));
       low.frame(fight.isDown || isReviving(fight, app.game.you, now) ? 0 : fight.health, fight.most, now);

@@ -1,5 +1,6 @@
 // What the Seamantis waits in: a bundle of her own silk, tied up with red thread, which hangs between two big sewing needles. In tiles, looking along +z.
 import * as THREE from 'three';
+import type { Core } from './cores';
 import { bare, join, part, put } from '../shapes';
 import { petal } from '../soft';
 import { bar, blob, BossFigure, over, Springy, tube, type P } from './boss-figure';
@@ -39,10 +40,10 @@ const frame = () => join([
 ]);
 const cord = () => bar([0, 0, 0], [0, -DROP, 0], 0.03, 0.03, THREAD, 8);
 /** A loose piece of silk that flies off. */
-export const scrap = () => part(new THREE.SphereGeometry(0.13, 8, 6).scale(1.5, 0.25, 0.8), SILK);
 
 export class SilkFigure extends BossFigure {
   private readonly hangs = this.joint(this.whole, [0, CROSS, 0]); private readonly swing = new Springy(0, 26, 1.6); private readonly side = new Springy(0, 22, 1.4);
+  get core(): Core { return { on: this.whole, at: [0, 1, 0], wide: 0.6 }; }
   constructor() {
     super();
     this.add(this.whole, frame()); this.add(this.hangs, cord()); this.add(this.joint(this.hangs, [0, -DROP, 0]), bundle());

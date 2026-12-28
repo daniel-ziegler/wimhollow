@@ -3,8 +3,10 @@ import { floraAt } from '../areas/flora';
 import { groundOf } from '../areas/things';
 import { chance, CHUNK, noise, type Wild } from '../../../rules/forest';
 import type { Scenery } from '../../../rules/map';
+import type { Stamp } from './stamps';
 import type { PlantKind } from './style';
 
+/** No reeds grow by themselves: every one that people see can be picked, see gathering.ts. */
 export const PLANTS = ['grass', 'fern', 'broad', 'lupin', 'foxglove', 'daisy', 'wild', 'reed', 'poppy', 'iris', 'duskfern', 'dusktuft', 'spire', 'snowbell', 'lily', 'boulder', 'pad'] as const satisfies readonly PlantKind[];
 /** Usual width and height of the whole drawing, in tiles. */
 export const SIZES: Record<PlantKind, [number, number]> = {
@@ -24,6 +26,8 @@ const LEADING = 7;
 /** How a kind and one of its colors are written in a plant's numbers. */
 export const plantCode = (kind: PlantKind, color: number) => INDEX[kind] * 4 + color;
 const LYING = 1; // how many at the end of the list lie flat on the water
+/** The drawings that land with only grass and daisies needs. */
+export const PLAIN: ReadonlySet<Stamp> = new Set<Stamp>(['grass', 'daisy', 'leaves', 'solid', 'foot', 'widefoot', 'mound']);
 export const FIRST_LYING = PLANTS.length - LYING;
 
 export interface Bed { data: Uint16Array<ArrayBuffer>; /** How many to draw for 0, 1, 2... plants on each tile. */ upTo: number[] }
@@ -33,6 +37,17 @@ const MEADOW: readonly Flowers[] = [['lupin', 0, 0.6], ['lupin', 1, 0.6], ['foxg
 const SHADY: readonly Flowers[] = [['iris', 1, 0.35], ['foxglove', 1, 0.3], ['daisy', 0, 0.3], ['wild', 0, 0.3]];
 const HOLLOW: readonly Flowers[] = [['duskfern', 0, 0.45], ['duskfern', 0, 0.45], ['dusktuft', 0, 0.3], ['spire', 0, 0.45], ['spire', 1, 0.45], ['snowbell', 0, 0.4], ['snowbell', 1, 0.4]];
 const DRIFT = 3.6; // tiles between the middles of neighboring drifts
+
+/** A ring of flowers around a clearing, denser toward its edge, on top of what grows there anyway. Some in every chunk of it shine at night. main.ts sets it for the Seamantis's glade on the longer first trail, before anything grows. */
+export const ringed: { around: { x: number; z: number; radius: number } | null } = { around: null };
+/** How far through the ring a spot is, from 0 at its inner edge to 1 where the trees begin, or null outside it. The middle stays clear for the fight. */
+export function inRing(x: number, z: number): number | null {
+  const { around } = ringed;
+  if (!around) return null;
+  const share = (Math.hypot(x - around.x, z - around.z) / around.radius - 0.55) / 0.6;
+  return share < 0 || share > 1 ? null : share;
+}
+const RING: readonly Flowers[] = [['foxglove', 0, 0.55], ['wild', 0, 0.7], ['lupin', 1, 0.6], ['daisy', 0, 0.75], ['iris', 0, 0.5], ['lupin', 0, 0.6]];
 
 /** Flowers grow in drifts, each of one kind and color. This is the drift at a spot, if there is one. */
 function driftAt(x: number, z: number, woods: number, path: number, hollow: boolean): Flowers | null {
@@ -44,6 +59,8 @@ function driftAt(x: number, z: number, woods: number, path: number, hollow: bool
   }
   // Meadows come and go. Paths are lined with flowers nearly all the way.
   const often = hollow ? 0.3 : woods > 0.6 ? 0.25 : path < 3 ? 0.85 : 0.35 + 0.8 * noise(x * 0.09, z * 0.09, 55);
+  const ring = hollow ? null : inRing(x, z);
+  if (near <= 1 && ring !== null && chance(a, b, 26) < 0.35 + ring) return RING[Math.floor(chance(a, b, 27) * RING.length)]!;
   if (near > 1 || chance(a, b, 26) > often) return null;
   const list = hollow ? HOLLOW : woods > 0.6 ? SHADY : MEADOW;
   return list[Math.floor(chance(a, b, 27) * list.length)]!;
@@ -115,27 +132,32 @@ function shoreStones(wild: Wild, cx: number, cz: number): Stone[] {
 /** Flowers keep off paths. Beside dirt ones grass comes closer, and paint.ts thins it out there. */
 const byPath = (wild: Wild, x: number, z: number, layer: number) => { const path = wild.path(x, z), dirt = (wild.earthen ?? wild.path)(x, z); return path >= (dirt > path ? 1.1 : layer < LEADING ? 1.45 : 0.35); };
 
-/** Grows one chunk. Nothing takes root in or right beside what is solid. They come in layers, one plant a tile each time, so drawing fewer thins them evenly. */
-export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number, z: number) => number, around: readonly Solid[], layers: number): Bed {
+/** Grows one chunk. Nothing takes root in or right beside what is solid. They come in layers, one plant a tile each time, so drawing fewer thins them evenly.
+ * gone: where stumps were that people took away. Only grass comes up there, and what grows around it stays as it was. */
+export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number, z: number) => number, around: readonly Solid[], layers: number, gone: readonly Solid[] = []): Bed {
   // Only what reaches into this chunk matters, and looking through the rest for every plant takes long. No plant keeps further off than a tile.
-  const solids = around.filter(({ x, z, r }) => x + r > cx * CHUNK - 1 && z + r > cz * CHUNK - 1 && x - r < (cx + 1) * CHUNK + 1 && z - r < (cz + 1) * CHUNK + 1);
+  const reaches = ({ x, z, r }: Solid) => x + r > cx * CHUNK - 1 && z + r > cz * CHUNK - 1 && x - r < (cx + 1) * CHUNK + 1 && z - r < (cz + 1) * CHUNK + 1;
+  const solids = around.filter(reaches), plain = gone.filter(reaches);
   const data = new Uint16Array(CHUNK * CHUNK * layers * NUMBERS), upTo = [0];
+  // Lilies stay on still water. A fast river has none.
+  const stream = wild.river?.ride ? wild.river.course.filter(p => p[0] > cx * CHUNK - 6 && p[0] < (cx + 1) * CHUNK + 6 && p[1] > cz * CHUNK - 6 && p[1] < (cz + 1) * CHUNK + 6) : [];
   const tiles = Array.from({ length: CHUNK * CHUNK }, (_, i) => {
     const x = cx * CHUNK + (i % CHUNK), z = cz * CHUNK + Math.floor(i / CHUNK);
     return { x, z, hollow: inHollow(wild, x + 0.5, z + 0.5), woods: wild.woods(x + 0.5, z + 0.5), path: wild.path(x + 0.5, z + 0.5), shore: wild.shore(x + 0.5, z + 0.5),
-      rocky: rockyAt(x, z), ferny: noise(x * 0.21, z * 0.21, 31), which: noise(x * 0.12, z * 0.12, 55) };
+      rocky: rockyAt(x, z), ferny: noise(x * 0.21, z * 0.21, 31), which: noise(x * 0.12, z * 0.12, 55), flows: stream.some(p => Math.hypot(p[0] - x, p[1] - z) < 5) };
   });
   const stones = shoreStones(wild, cx, cz), isStone = (x: number, z: number, layer: number) => stones.some(s => s.layer === layer && s.x === x && s.z === z);
   /** Wide plants keep further off, so that their leaves don't cut into a stone beside them. */
   const fits = (kind: PlantKind, x: number, z: number, size: number) => {
     const wide = kind === 'boulder' ? stoneWide(size) * 0.8 : SIZES[kind][0] * (kind === 'grass' ? 0.15 : 0.4), free = (s: Solid) => (s.x - x) ** 2 + (s.z - z) ** 2 > (s.r + wide) ** 2;
-    return solids.every(free) && (kind === 'boulder' || stones.every(free));
+    return solids.every(free) && (kind === 'grass' || plain.every(free)) && (kind === 'boulder' || stones.every(free));
   };
   let n = 0;
   for (let layer = 0; layer < layers; layer++) {
     for (const t of tiles) {
       const { dx, dz, roll, size } = spotOf(t.x, t.z, layer);
-      if (bareness(t.x + dx, t.z + dz) > 0.5 || (t.path < 2.2 && !byPath(wild, t.x + dx, t.z + dz, layer))) continue;
+      const worn = bareness(t.x + dx, t.z + dz) > 0.5, ring = worn && layer < LEADING ? inRing(t.x + dx, t.z + dz) : null;
+      if ((worn && ring === null) || (t.path < 2.2 && !byPath(wild, t.x + dx, t.z + dz, layer))) continue;
       // Nothing grows on sand, or hangs over the rim of a cliff.
       if (wild.coast && (wild.coast.land(t.x + dx, t.z + dz) < 0.35 || wild.coast.sand(t.x + dx, t.z + dz) > -0.4)) continue;
       const shore = t.shore < 2 ? wild.shore(t.x + dx, t.z + dz) : t.shore, wet = shore < 0.2;
@@ -146,18 +168,20 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
         if (layer >= LEADING) continue;
         if (t.hollow) { if (layer > 3 || shore > -0.75 || roll > 0.22) continue; kind = roll < 0.07 ? 'lily' : 'pad'; }
         else if (stones.length && isStone(t.x + dx, t.z + dz, layer)) kind = 'boulder';
-        else if (shore < -0.7 && t.rocky > 0.5 && roll < 0.36) { kind = roll < 0.12 ? 'lily' : 'pad'; if (layer > 3) continue; }
+        else if (shore < -0.7 && !t.flows && t.rocky > 0.5 && roll < 0.36) { kind = roll < 0.12 ? 'lily' : 'pad'; if (layer > 3) continue; }
         else continue;
       } else if (layer < LEADING) {
-        const own = shore > 0.35 ? floraAt(wild, t.x + dx, t.z + dz, roll, shore) : undefined;
+        const own = wild.plain ? null : shore > 0.35 ? floraAt(wild, t.x + dx, t.z + dz, roll, shore) : undefined;
         const drift = own === undefined && shore > 0.6 ? driftAt(t.x + dx, t.z + dz, t.woods, t.path, t.hollow) : null;
-        if (own !== undefined) { if (own && t.path > 1.2) [kind, color] = own; }
+        if (wild.plain) { if (roll > 0.985) kind = 'daisy'; }
+        else if (own !== undefined) { if (own && t.path > 1.2) [kind, color] = own; }
         else if (t.hollow) { if (drift && shore > 1.2) { if (roll < drift[2]) [kind, color] = drift; } else if (roll > 0.994) kind = 'dusktuft'; }
-        else if (t.shore < 1.3 && t.rocky < 0.6 && roll < 0.2) kind = 'reed';
         else if (drift) { if (roll < drift[2]) [kind, color] = drift; }
         else if ((t.woods > 0.3 || t.shore < 2.4) && t.ferny > 0.46 && noise(t.x * 0.8, t.z * 0.8, 32) > 0.42 && roll < 0.24) { kind = t.which > 0.42 ? 'fern' : 'broad'; }
         else if (roll > 0.992) kind = 'daisy';
       }
+      // On the worn ground of the ring only its flowers grow, and some grass toward the trees.
+      if (ring !== null && kind === 'grass' && roll > ring * 0.5) continue;
       if (!fits(kind, t.x + dx, t.z + dz, size)) {
         if (wet || kind === 'grass' || !fits('grass', t.x + dx, t.z + dz, size)) continue;
         kind = 'grass'; color = 0;

@@ -1,7 +1,8 @@
 // Storage chests: what goes in, what comes out, and nothing gets made or lost.
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
-import { contents } from '../src/rules/features/storage';
+import { contents, stored } from '../src/rules/features/storage';
+import { DEFENDED, RAID_AT, RAIDS } from '../src/rules/features/waves';
 import type { WorldMap } from '../src/rules/map';
 import { World } from '../src/rules/world';
 
@@ -30,6 +31,44 @@ describe('storage chests', () => {
     ask({ chest: other.id, put: 'branch', count: 1 }); ask({ chest: chest.id, put: 'open', count: 1 }); ask({ chest: 'x', put: 'branch', count: 1 });
     ada.x = 25; ask({ chest: chest.id, put: 'branch', count: 1 });
     expect(contents(chest)).toEqual({}); expect(adventure.bag(ada)).toEqual({ branch: 5 });
+  });
+  it('makes and loses nothing when two people move the same things, whole kinds or everything', () => {
+    const { adventure, world, ada, chest, ask } = room(), ben = world.join('Ben', 0, { x: 16, z: 15.5, facing: 0 });
+    const bens = (a: Record<string, unknown>) => adventure.receive(ben, { t: 'ask', feature: 'storage', ask: { chest: chest.id, ...a } as Record<string, Note> });
+    const all = () => ['branch', 'stone', 'reed'].map(item => [adventure.bag(ada), adventure.bag(ben), contents(chest)].reduce((sum, items) => sum + ((items as Record<string, number>)[item] ?? 0), 0));
+    adventure.give(ada, { branch: 50, reed: 3 }); adventure.give(ben, { branch: 7, stone: 260 }); adventure.step();
+    ask({ chest: chest.id, put: 'branch', count: 20, from: 0 }); bens({ put: 'stone', count: 250 }); adventure.step();
+    for (const a of [{ take: 'branch', count: 20 }, { match: true }, { all: true }, { put: 'branch', count: 9, from: 3 }]) { ask({ chest: chest.id, ...a }); bens(a); expect(all()).toEqual([57, 260, 3]); adventure.step(); expect(all()).toEqual([57, 260, 3]); }
+  });
+  it('keeps what everyone has their own of, which people would get anew', () => {
+    const { adventure, ada, chest, ask } = room();
+    adventure.give(ada, { chest_key: 1 }); adventure.change(chest, { chest_key: 1 });
+    ask({ chest: chest.id, put: 'chest_key', count: 1 }); ask({ chest: chest.id, match: true });
+    expect(contents(chest)).toEqual({ chest_key: 1 }); expect(adventure.bag(ada)).toEqual({ chest_key: 1 });
+  });
+  it('is put down from the bag, and packed up only while it is empty', () => {
+    const { adventure, ada } = room(), chests = () => adventure.thingsOf('storage_chest');
+    const pack = (id: number) => adventure.receive(ada, { t: 'ask', feature: 'placing', ask: { remove: id } });
+    adventure.give(ada, { storage_chest: 1 });
+    for (let i = 0; i < 2; i++) adventure.receive(ada, { t: 'useItem', item: 'storage_chest', x: 13.4, z: 15.4 });
+    expect(chests()).toHaveLength(2); expect(adventure.bag(ada)).toEqual({});
+    const mine = chests()[1]!;
+    adventure.change(mine, { branch: 1 }); pack(mine.id);
+    expect(chests()).toHaveLength(2);
+    adventure.change(mine, { branch: 0 }); pack(mine.id); pack(mine.id);
+    expect(chests()).toHaveLength(1); expect(adventure.bag(ada)).toEqual({ storage_chest: 1 });
+  });
+  it('has Wim warn each person once, while raiders can still come', () => {
+    RAIDS.on = true;
+    const { adventure, said, ada, chest, ask } = room(), warnings = () => said.filter(m => JSON.stringify(m).includes('"says":"chest"')).length;
+    adventure.give(ada, { branch: 9 });
+    ask({ chest: chest.id, put: 'branch', count: 1 });
+    expect(warnings()).toBe(0); // Wim doesn't live where there is no ruin.
+    adventure.add('ruin', 13, 13, {}); adventure.remember(DEFENDED, true); ask({ chest: chest.id, put: 'branch', count: 1 });
+    expect(warnings()).toBe(0);
+    adventure.remember(DEFENDED, null);
+    for (let i = 0; i < 3; i++) ask({ chest: chest.id, put: 'branch', count: 1 });
+    expect(warnings()).toBe(1); expect(stored(chest)).toBe(RAID_AT);
   });
 });
 

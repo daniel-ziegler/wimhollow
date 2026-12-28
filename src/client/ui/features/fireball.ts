@@ -1,11 +1,12 @@
 // The Fireball button, which fills up again after each one. The right mouse button and the comma key do the same.
+import { TRY } from '../../address';
 import { fireballsOf } from '../../fireball';
 import './fireball.css';
 import { isPendantKey } from './abilities';
 import { clickless, keyAim, side, type StartScreen } from './screen';
 
 /** On a page made for trying the pendant. */
-const TRYING = __TRY__.includes('show=pendant');
+const TRYING = TRY.includes('show=pendant');
 
 export const fireball: StartScreen = app => {
   const mine = fireballsOf(app.game), button = document.createElement('button');

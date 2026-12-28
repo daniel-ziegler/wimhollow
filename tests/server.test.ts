@@ -57,10 +57,28 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
   expect((await enter(CODE, 'https://elsewhere.example')).status).toBe(403);
   expect(await refusedWith(connect(''))).toBe(401);
 
+  expect((await fetch(`${SITE}/api/notes/tests`)).status).toBe(401);
+  for (const method of ['GET', 'POST']) expect((await fetch(`${SITE}/api/wim`, { method, headers: { Origin: SITE }, ...(method === 'POST' && { body: '{}' }) })).status).toBe(401);
+  // Notes: nobody writes one without the code, and not even the code reads them.
+  const note = (cookie = '') => fetch(`${SITE}/api/notes`, { method: 'POST', headers: { Origin: SITE, Cookie: cookie }, body: JSON.stringify({ name: 'Ada', text: 'It stuttered', about: {}, picture: '' }) });
+  expect((await note()).status).toBe(401);
   const entered = await enter(CODE);
   expect(entered.status).toBe(200);
   const cookie = entered.headers.get('Set-Cookie')!.split(';')[0]!;
   expect(entered.headers.get('Set-Cookie')).toMatch(/HttpOnly; SameSite=Strict/);
+  expect(await (await note(cookie)).json()).toEqual({ id: 1 });
+  expect((await fetch(`${SITE}/api/notes`, { headers: { Cookie: cookie } })).status).toBe(404);
+  expect((await fetch(`${SITE}/api/notes/tests`, { method: 'POST', headers: { Origin: SITE, Cookie: cookie }, body: JSON.stringify({ id: 'x', title: 'X', line: '', checked: true, who: '' }) })).status).toBe(401);
+  expect((await fetch(`${SITE}/api/notes`, { headers: { Cookie: cookie, Authorization: `Bearer ${'0'.repeat(64)}` } })).status).toBe(404);
+  // What became of a note shows only to the browser that wrote it, and only the key changes it.
+  const answers = (headers: Record<string, string>, body?: string) => fetch(`${SITE}/api/notes/answers`, { method: body ? 'POST' : 'GET', headers: { Origin: SITE, Cookie: cookie, ...headers }, ...(body && { body }) });
+  const [hers, his] = ['a'.repeat(32), 'b'.repeat(32)];
+  await fetch(`${SITE}/api/notes`, { method: 'POST', headers: { Origin: SITE, Cookie: cookie }, body: JSON.stringify({ name: 'Ada', text: 'Too slow', about: {}, picture: '', mine: hers }) });
+  expect(await (await answers({ 'X-Notes-Of': hers })).json()).toMatchObject({ notes: [{ id: 2, text: 'Too slow', state: 'sent' }] });
+  expect(await (await answers({ 'X-Notes-Of': his })).json()).toMatchObject({ notes: [] });
+  expect((await answers({ 'X-Notes-Of': hers, Cookie: '' })).status).toBe(401);
+  expect((await answers({})).status).toBe(401);
+  expect((await answers({ 'X-Notes-Of': hers }, JSON.stringify({ id: 2, state: 'ready', answer: '', made: 0 }))).status).toBe(401);
   expect(await refusedWith(connect(cookie, 'https://elsewhere.example'))).toBe(403);
 
   const [ada, ben] = [await join('Ada', cookie), await join('Ben', cookie)];

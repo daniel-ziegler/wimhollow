@@ -42,7 +42,7 @@ export const BELLSTILT_KIND: Kind = {
           if (memory.aims) {
             const spot = { x: memory.aimX!, z: memory.aimZ! };
             slow(12); turn(to(spot), 9);
-            if (now >= memory.shot) { memory.aims = 0; memory.shot = now + petal.every; shootPetal(adventure, imp, spot); }
+            if (now >= memory.shot) { memory.aims = 0; memory.shot = now + petal.every / step.haste; shootPetal(adventure, imp, spot, step.blow(BELLSTILT.poison.damage)); }
             return true;
           }
         } else { delete memory.shot; memory.aims = 0; }
@@ -58,7 +58,7 @@ export const BELLSTILT_KIND: Kind = {
           // Too many hits in a row bring it here by itself. Without a cloud ready it only gets away.
           if (now < (memory.next ?? 0)) { imp.row = 0; imp.mad = false; set('chase'); return true; }
           const at = who ?? goal, close = at !== null && far(at) < cloud.near;
-          memory.dropped = imp.since; memory.began = now; memory.opens = dropCloud(adventure, imp.x, imp.z, imp, close ? cloud.rushed : cloud.warns).opens; memory.next = now + again;
+          memory.dropped = imp.since; memory.began = now; memory.opens = dropCloud(adventure, imp.x, imp.z, imp, (close ? cloud.rushed : cloud.warns) / step.haste, step.blow(cloud.damage), step.reach).opens; memory.next = now + again;
         }
         // Only a blow right at the start stops it.
         if (now >= memory.began! + (memory.opens! - memory.began!) * cloud.stops) imp.mad = true;

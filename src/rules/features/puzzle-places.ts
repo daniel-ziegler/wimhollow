@@ -6,8 +6,8 @@ import type { Spot } from '../hollow';
 import type { Land } from '../land';
 import type { WorldMap } from '../map';
 import type { Places } from '../wide-map';
-import type { ThingKind } from '../things';
-import { CAIRN_POOL, CAIRN_WARMUPS } from './cairn-pool';
+import type { Thing, ThingKind } from '../things';
+import { CAIRN_EASY, CAIRN_POOL, CAIRN_WARMUPS } from './cairn-pool';
 import { STEPS, type Step } from './cairn-stones';
 import { MORE_GARDENS } from './more-gardens';
 import { GARDENS, type Garden } from './puzzle-board';
@@ -15,16 +15,16 @@ import { GARDENS, type Garden } from './puzzle-board';
 /** A puzzle's name, which is saved once it has taught something. Never rename one. */
 export type PuzzlePlace = string;
 
-const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter'];
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'chopping_table', 'stone_wall', 'stone_gate', 'lantern'];
 /** The gardens that every world has. */
-const FIRST_THREE: { readonly [id: string]: PuzzlePlace } = { first: 'garden1', pen: 'garden2', grove: 'garden3' };
+const FIRST_THREE: { readonly [id: string]: PuzzlePlace } = { first: 'garden1', pen: 'garden2', glen: 'garden3' };
 
-/** Gardens of their own in the forest, open from the start. `board` is an id in more-gardens.json, which has one answer for each. */
-const EXTRA: readonly { place: PuzzlePlace; board: string; x: number; z: number; size: number }[] = [
+/** Gardens of their own in the forest, open from the start. `board` is an id in more-gardens.json, which has one answer for each. `x` and `z` are for the world `gear`. Where they lie in `wide` is in rules/wide-map.ts. */
+const EXTRA: readonly { place: PuzzlePlace; board: string; x?: number; z?: number; size: number }[] = [
   // The plain rules, past the Seamantis's glade on the way to the Mushroom Hollow.
   { place: 'garden4', board: 'more-2', x: 88.5, z: 116.5, size: 7 },
   // A small one that shows what a tunnel does, before the bigger one on the mountain.
-  { place: 'garden5', board: 'mole-small', x: 114.5, z: 57.5, size: 5 },
+  { place: 'garden5', board: 'mole-first', x: 114.5, z: 57.5, size: 4.4 },
   // On the mountain, in the meadow past the bridge. What stands up there needs level ground with nothing in front of it, see docs/guide/land.md.
   { place: 'garden6', board: 'mole-1', x: -9.5, z: -11.4, size: 7 },
   // Thistlehogs, first in a small one close to the start.
@@ -39,24 +39,38 @@ const EXTRA: readonly { place: PuzzlePlace; board: string; x: number; z: number;
   { place: 'garden13', board: 'hogs-3', x: 225.5, z: 100.5, size: 7 },
   { place: 'garden14', board: 'both-1', x: 113.5, z: 225.5, size: 7 },
   { place: 'garden15', board: 'both-2', x: 228.1, z: 156.1, size: 7 },
+  // Only in the world `wide`, so they come last. The one that everybody begins with, and then those that lead up to the hard ones.
+  { place: 'garden16', board: 'dawn', size: 4 },
+  { place: 'garden17', board: 'even-1', size: 5.6 },
+  { place: 'garden18', board: 'even-2', size: 6 },
+  { place: 'garden19', board: 'hogs-mid', size: 6 },
+  { place: 'garden20', board: 'mole-mid', size: 6.4 },
+  { place: 'garden21', board: 'more-3', size: 7 },
 ];
-export const GEAR_GARDENS: readonly Garden[] = EXTRA.map(({ board: id, x, z, size }) => ({ id, board: MORE_GARDENS.find(g => g.id === id)!.board, x, z, wide: size, deep: size, chest: false, alone: true }));
+/** Those of the world `gear`. */
+const IN_GEAR = GARDENS.length + EXTRA.filter(e => e.x !== undefined).length;
+/** The board of the first trail, see features/guide.ts. */
+export const LESSON = 'dawn';
+export const GEAR_GARDENS: readonly Garden[] = EXTRA.map(({ board: id, x = 0, z = 0, size }) => ({ id, board: MORE_GARDENS.find(g => g.id === id)!.board, x, z, wide: size, deep: size, chest: false, alone: true, ...(id === LESSON && { lesson: true }) }));
 /** Those of worlds with gear too. A garden of theirs has no thing in any other world. */
 export const ALL_GARDENS: readonly Garden[] = [...GARDENS, ...GEAR_GARDENS];
+const IN_GEAR_WORLD = ALL_GARDENS.slice(0, IN_GEAR);
 const moved = new WeakMap<Places, readonly Garden[]>();
 /** Every garden of a land, in the order they are solved. On land with places of its own, all but the first three lie elsewhere and are open from the start. */
 export function gardensOf({ places }: Pick<WorldMap, 'places'>, gear: boolean): readonly Garden[] {
   if (!gear) return GARDENS;
-  if (!places) return ALL_GARDENS;
+  if (!places) return IN_GEAR_WORLD;
   let gardens = moved.get(places);
   if (!gardens) moved.set(places, gardens = ALL_GARDENS.map(garden => { const at = places.gardens[garden.id]; return at ? { ...garden, x: at[0], z: at[1], alone: true } : garden; }));
   return gardens;
 }
 export const placeOfGarden = (id: string): PuzzlePlace | undefined => FIRST_THREE[id] ?? EXTRA.find(e => e.board === id)?.place;
+/** Whether this land has no such garden. */
+export const isMissing = ({ places }: Pick<WorldMap, 'places'>, board: unknown): boolean => places?.without?.includes(String(board)) === true;
 /** Those that lie on this land, besides GARDENS, which it has at any rate. */
 export const gardensLaid = ({ map, things }: Pick<Land, 'map' | 'things'>) => {
   const boards = new Set([...things.values()].flatMap(t => (t.kind === 'garden' ? [t.state.board] : [])));
-  return gardensOf(map, map.places !== undefined || boards.size > GARDENS.length).filter(g => boards.has(g.id) || GARDENS.some(o => o.id === g.id));
+  return gardensOf(map, map.places !== undefined || boards.size > GARDENS.length).filter(g => boards.has(g.id) || (GARDENS.some(o => o.id === g.id) && !isMissing(map, g.id)));
 };
 
 /** `at`: the middle of the piles. The first lies where the Hollow has room for it, see cairnsSpot. */
@@ -69,6 +83,8 @@ export const CAIRN_PLACES = {
   cairns4: { steps: [CAIRN_POOL[9]!], at: { x: -10.8, z: -48.7 } },
   // The plain rules once more, in the forest. No twist, so nothing to show first.
   cairns5: { steps: CAIRN_POOL.slice(0, 3), at: { x: 105.5, z: 142.5 } },
+  // Easier ones, for whoever comes by before the Hollow. Only in the world `wide`, see WIDE_CAIRNS.
+  cairns6: { steps: CAIRN_EASY, at: null },
 } as const satisfies { readonly [place: string]: { steps: readonly Step[]; at: Spot | null } };
 export type CairnPlace = keyof typeof CAIRN_PLACES;
 export const CAIRN_PLACE_IDS = Object.keys(CAIRN_PLACES) as CairnPlace[];
@@ -87,6 +103,15 @@ export const puzzlesAt = (place: CairnPlace): PuzzlePlace[] => stepsAt(place).fl
 /** Whether people built something where a new puzzle would go. It then waits until that is gone, and the other puzzles teach its recipe. */
 export const isBuiltOn = (adventure: Adventure, at: Spot, radius: number) =>
   [...adventure.things.values()].some(t => BUILT.includes(t.kind) && Math.hypot(t.x - at.x, t.z - at.z) < radius);
+/** Keeps the state of a puzzle that has to wait because something is built where it goes now, so that a solved one is still solved once there is room. */
+export const keepWaiting = (adventure: Adventure, puzzle: string, state: Thing['state']) => adventure.remember(`puzzle:waits:${puzzle}`, state);
+/** The state that such a puzzle had, if it waited. From then on nothing is kept. */
+export function endWaiting(adventure: Adventure, puzzle: string): Thing['state'] | undefined {
+  const key = `puzzle:waits:${puzzle}`, state = adventure.recall(key);
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return undefined;
+  adventure.remember(key, null);
+  return state as Thing['state'];
+}
 /** Takes away what lies or grows wild where a new puzzle goes, in a world that people have played in. */
 export function clearFinds(adventure: Adventure, at: Spot, radius: number) {
   for (const thing of [...adventure.things.values()]) if ((thing.kind === 'pickup' || wildCrop(thing)) && Math.hypot(thing.x - at.x, thing.z - at.z) < radius) adventure.remove(thing);

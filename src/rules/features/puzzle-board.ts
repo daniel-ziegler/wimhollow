@@ -86,79 +86,55 @@ export const SECOND: Board = {
   start: 10, end: 12, seeds: [4,6], mice: [1,3,0],
 };
 
-/** The last one, with the chest. A search found it: only one fence works, and it can be reasoned out by ruling out one stretch at a time. tests/puzzle.test.ts checks that it has exactly one answer. */
-export const GROVE: Board = {
-  at: [[949,608],[872,803],[738,768],[785,587],[670,496],[470,418],[445,272],[535,219],[676,308],[65,521],[75,295],[233,299],[294,392],[212,508],[527,694],[407,568],[310,60],[520,22],[318,190],[312,808],[232,714],[276,600],[757,123],[677,948],[539,933],[932,358],[304,932],[88,784]],
+/** The last one, with the chest: a step up from the second, and no more. Only one fence works. tests/puzzle.test.ts checks that. The harder one that lay here before is `more-3` in more-gardens.json. */
+export const GLEN: Board = {
+  at: [[599,497],[638,624],[496,740],[323,738],[293,512],[962,575],[963,435],[624,303],[932,324],[568,963],[219,873],[36,546],[476,248],[456,35],[726,92],[143,199],[311,330],[783,872]],
   lines: [
-    { a: 0, b: 1, via: [[924,717]], sides: [0,-1] },
-    { a: 1, b: 2, via: [[813,772]], sides: [0,18] },
-    { a: 2, b: 3, via: [[747,675]], sides: [0,12] },
-    { a: 0, b: 3, via: [[863,604]], sides: [0,15] },
-    { a: 4, b: 5, via: [[575,432]], sides: [1,3] },
-    { a: 5, b: 6, via: [[477,343]], sides: [1,17] },
-    { a: 6, b: 7, via: [[494,248]], sides: [1,4] },
-    { a: 7, b: 8, via: [[605,257]], sides: [1,6] },
-    { a: 4, b: 8, via: [[699,406]], sides: [1,8] },
-    { a: 9, b: 10, via: [[73,469],[75,386]], sides: [2,-1] },
-    { a: 10, b: 11, via: [[155,307]], sides: [2,10] },
-    { a: 11, b: 12, via: [[259,349]], sides: [2,17] },
-    { a: 12, b: 13, via: [[254,447]], sides: [2,13] },
-    { a: 9, b: 13, via: [[142,504]], sides: [2,11] },
-    { a: 4, b: 14, via: [[573,577]], sides: [3,12] },
-    { a: 14, b: 15, via: [[473,620]], sides: [3,5] },
-    { a: 5, b: 15, via: [[431,492]], sides: [3,13] },
-    { a: 16, b: 17, via: [[430,29]], sides: [4,-1] },
-    { a: 7, b: 17, via: [[501,121]], sides: [4,6] },
-    { a: 6, b: 18, via: [[380,230]], sides: [4,17] },
-    { a: 16, b: 18, via: [[323,123]], sides: [4,10] },
-    { a: 14, b: 19, via: [[427,767]], sides: [5,16] },
-    { a: 19, b: 20, via: [[279,756]], sides: [5,9] },
-    { a: 20, b: 21, via: [[250,655]], sides: [5,11] },
-    { a: 15, b: 21, via: [[341,587]], sides: [5,13] },
-    { a: 17, b: 22, via: [[632,57],[700,93]], sides: [6,-1] },
-    { a: 8, b: 22, via: [[683,207]], sides: [6,14] },
-    { a: 23, b: 24, via: [[622,947]], sides: [7,-1] },
-    { a: 14, b: 24, via: [[520,813]], sides: [7,16] },
-    { a: 2, b: 14, via: [[635,717]], sides: [7,12] },
-    { a: 2, b: 23, via: [[697,858]], sides: [7,18] },
-    { a: 3, b: 4, via: [[716,562]], sides: [8,12] },
-    { a: 8, b: 25, via: [[804,334]], sides: [8,14] },
-    { a: 3, b: 25, via: [[890,481]], sides: [8,15] },
-    { a: 26, b: 27, via: [[204,898],[154,870],[117,836]], sides: [9,-1] },
-    { a: 20, b: 27, via: [[158,738]], sides: [9,11] },
-    { a: 19, b: 26, via: [[291,870]], sides: [9,16] },
-    { a: 10, b: 16, via: [[84,251],[115,192],[161,139],[216,96]], sides: [10,-1] },
-    { a: 11, b: 18, via: [[274,245]], sides: [10,17] },
-    { a: 9, b: 27, via: [[51,588],[53,670],[70,737]], sides: [11,-1] },
-    { a: 13, b: 21, via: [[252,545]], sides: [11,13] },
-    { a: 5, b: 12, via: [[386,391]], sides: [13,17] },
-    { a: 22, b: 25, via: [[805,152],[846,189],[885,237],[926,295]], sides: [14,-1] },
-    { a: 0, b: 25, via: [[959,565],[981,446]], sides: [15,-1] },
-    { a: 24, b: 26, via: [[422,937]], sides: [16,-1] },
-    { a: 1, b: 23, via: [[798,883],[745,924]], sides: [18,-1] },
+    { a: 0, b: 1, via: [[608,564]], sides: [0,1] },
+    { a: 1, b: 2, via: [[576,693]], sides: [0,11] },
+    { a: 2, b: 3, via: [[410,732]], sides: [0,3] },
+    { a: 3, b: 4, via: [[296,627]], sides: [0,4] },
+    { a: 0, b: 4, via: [[447,521]], sides: [0,10] },
+    { a: 1, b: 5, via: [[802,615]], sides: [1,7] },
+    { a: 0, b: 6, via: [[777,444]], sides: [1,2] },
+    { a: 5, b: 6, via: [[968,500]], sides: [1,-1] },
+    { a: 7, b: 8, via: [[779,297]], sides: [2,9] },
+    { a: 6, b: 8, via: [[945,355]], sides: [2,-1] },
+    { a: 0, b: 7, via: [[600,398]], sides: [2,10] },
+    { a: 9, b: 10, via: [[500,968],[427,962],[355,945],[288,917]], sides: [3,-1] },
+    { a: 3, b: 10, via: [[285,816]], sides: [3,4] },
+    { a: 2, b: 9, via: [[543,848]], sides: [3,11] },
+    { a: 10, b: 11, via: [[169,831],[121,775],[83,712],[55,645]], sides: [4,-1] },
+    { a: 4, b: 11, via: [[161,505]], sides: [4,6] },
+    { a: 12, b: 13, via: [[446,143]], sides: [5,8] },
+    { a: 13, b: 14, via: [[500,32],[573,38],[645,55]], sides: [5,-1] },
+    { a: 7, b: 14, via: [[681,200]], sides: [5,9] },
+    { a: 7, b: 12, via: [[548,280]], sides: [5,10] },
+    { a: 11, b: 15, via: [[32,500],[38,427],[55,355],[83,288],[121,225]], sides: [6,-1] },
+    { a: 15, b: 16, via: [[216,278]], sides: [6,8] },
+    { a: 4, b: 16, via: [[306,421]], sides: [6,10] },
+    { a: 5, b: 17, via: [[945,645],[917,712],[879,775],[831,831]], sides: [7,-1] },
+    { a: 1, b: 17, via: [[734,734]], sides: [7,11] },
+    { a: 13, b: 15, via: [[355,55],[288,83],[225,121],[169,169]], sides: [8,-1] },
+    { a: 12, b: 16, via: [[397,295]], sides: [8,10] },
+    { a: 8, b: 14, via: [[917,288],[879,225],[831,169],[775,121]], sides: [9,-1] },
+    { a: 9, b: 17, via: [[645,945],[712,917]], sides: [11,-1] },
   ],
   beds: [
-    { loop: [0,1,2,3], middle: [834, 691] },
-    { loop: [4,5,6,7,8], middle: [565, 339] },
-    { loop: [9,10,11,12,13], middle: [169, 399] },
-    { loop: [5,4,14,15], middle: [519, 514] },
-    { loop: [16,17,7,6,18], middle: [414, 142] },
-    { loop: [15,14,19,20,21], middle: [352, 688] },
-    { loop: [17,22,8,7], middle: [613, 150] },
-    { loop: [23,24,14,2], middle: [616, 814] },
-    { loop: [3,4,8,25], middle: [790, 444] },
-    { loop: [26,27,20,19], middle: [216, 810] },
-    { loop: [10,16,18,11], middle: [195, 220] },
-    { loop: [27,9,13,21,20], middle: [155, 608] },
-    { loop: [14,4,3,2], middle: [663, 632] },
-    { loop: [13,12,5,15,21], middle: [332, 495] },
-    { loop: [22,25,8], middle: [780, 243] },
-    { loop: [0,3,25], middle: [905, 550] },
-    { loop: [24,26,19,14], middle: [435, 854] },
-    { loop: [18,6,5,12,11], middle: [337, 302] },
-    { loop: [1,23,2], middle: [773, 824] },
+    { loop: [0,1,2,3,4], middle: [418, 620] },
+    { loop: [5,1,0,6], middle: [772, 526] },
+    { loop: [7,8,6,0], middle: [760, 373] },
+    { loop: [9,10,3,2], middle: [416, 858] },
+    { loop: [10,11,4,3], middle: [183, 679] },
+    { loop: [12,13,14,7], middle: [591, 154] },
+    { loop: [11,15,16,4], middle: [171, 401] },
+    { loop: [5,17,1], middle: [812, 701] },
+    { loop: [15,13,12,16], middle: [346, 177] },
+    { loop: [14,8,7], middle: [779, 232] },
+    { loop: [0,4,16,12,7], middle: [454, 395] },
+    { loop: [17,9,2,1], middle: [631, 789] },
   ],
-  start: 26, end: 0, seeds: [3,8,9,10,13], mice: [0,12,14,16],
+  start: 11, end: 6, seeds: [6,7,2], mice: [3,4,1],
 };
 
 // ---- where they lie ----
@@ -172,15 +148,17 @@ export interface Garden {
   chest: boolean;
   /** Open from the start, whatever else is solved. */
   alone?: true;
+  /** The one garden of the first trail: its flag is there once Wim's lantern is lit. */
+  lesson?: true;
 }
 /** In the order they are solved. The first lies by the road, and the way from each to the next is in grove.ts. The flag that you draw with stands in the first unsolved one, and hops on to the next. */
 export const GARDENS: readonly Garden[] = [
   { id: 'first', board: FIRST, x: 71.8, z: 48, wide: 3.6, deep: 3.8, chest: false },
   { id: 'pen', board: SECOND, x: 82.9, z: 39.4, wide: 5, deep: 5, chest: false },
-  { id: 'grove', board: GROVE, x: CLEARING.x, z: CLEARING.z, wide: 7.8, deep: 7.8, chest: true },
+  { id: 'glen', board: GLEN, x: CLEARING.x, z: CLEARING.z, wide: 6.6, deep: 6.6, chest: true },
 ];
-/** Gardens of earlier versions that some saved worlds still have, and what lies there now. */
-export const REPLACED: { readonly [id: string]: string } = { second: 'pen', thicket: 'grove' };
+/** Gardens of earlier versions that some saved worlds still have, and what lies there now. Whoever solved the old one has solved the new one. */
+export const REPLACED: { readonly [id: string]: string } = { second: 'pen', thicket: 'glen', grove: 'glen' };
 /** How far the garden reaches from its middle. */
 export const reachOf = ({ wide, deep }: Garden) => Math.max(wide, deep) / 2;
 /** How near someone has to come before the view moves in, and to stay to keep it there. You see the last garden from far out until you are beside it. */

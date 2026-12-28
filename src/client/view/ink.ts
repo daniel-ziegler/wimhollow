@@ -1,6 +1,7 @@
 // The official look for anything solid: flat color in clean steps, a thin ink line around each part, and a crisp shadow.
 // Colors and light follow the style guide. Plants and treetops are flat drawings instead, see forest/paint.ts.
 import * as THREE from 'three';
+import { sendShown } from './copies';
 import { HEIGHTS, HEIGHTS_GLSL } from './mountain/ground';
 import { INK, LIGHT } from './palette';
 import { GRAIN_GLSL, SKY, SKY_GLSL } from './sky';
@@ -37,6 +38,8 @@ export const TREE = 16;
 /** The soil heaped up around a trunk. Shadows leave it out: they lie flat and can't climb a trunk, so they would come out below it as a dark step. */
 export const HEAP = 128;
 const SHADED = 2;
+/** For what shows only where something hides it, but not on people and creatures. */
+export const BEHIND = { depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilWriteMask: 0, stencilRef: PERSON, stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc } as const;
 /** `forceSinglePass` belongs to every see-through paint in one color with two sides: without it Three.js draws each side by itself, and looks up its shader twice in every picture. */
 export const marks = (what: number) => ({ stencilWrite: true, stencilRef: what, stencilWriteMask: what, stencilZPass: THREE.ReplaceStencilOp }) as const;
 /** For flat marks that lie on the ground: over the grass, but never over people, trees or anything else solid. Draw them after those. */
@@ -101,13 +104,16 @@ void main() { mat4 place = PLACE; vColor = color; vDeep = aDeep; vPale = aPale; 
 const per = (a: readonly number[], day: readonly number[]) => `vec3(${a.map((n, i) => (n / day[i]!).toFixed(5)).join(', ')})`;
 // The Hollow's plants add 2 to the red of their light tone (hollow-things.ts). Then they keep their form in the shade, and trees throw shade across them.
 // 4 also gives them cleaner steps, for large round parts: Becca found those too realistic when they were smooth.
+// 2 on top of the green of their light tone is for what stands right at a lamp, see `calm` in soft.ts.
 /** For parts from soft.ts, whose own tones blend into each other. A part without them has zeros there, also where its shape doesn't have the attribute at all. */
 const SOFT = /* glsl */`in vec3 vDeep, vPale;
-vec3 toned(float t) { if (vPale.r > 3.5) return mix(mix(mix(vDeep, vColor, .3), vColor, smoothstep(-.05, .1, t)), vPale - vec3(4., 0., 0.), smoothstep(.55, .68, t)); return mix(mix(mix(vDeep, mix(vDeep, vColor, .42), smoothstep(-.5, -.1, t)), vColor, smoothstep(-.06, .3, t)), vPale - vec3(vPale.r > 1.5 ? 2. : 0., 0., 0.), smoothstep(.55, .9, t)); }`;
+#define PALE (vPale - vec3(vPale.r > 3.5 ? 4. : vPale.r > 1.5 ? 2. : 0., vPale.g > 1.5 ? 2. : 0., 0.))
+vec3 toned(float t) { if (vPale.r > 3.5) return mix(mix(mix(vDeep, vColor, .3), vColor, smoothstep(-.05, .1, t)), PALE, smoothstep(.55, .68, t)); return mix(mix(mix(vDeep, mix(vDeep, vColor, .42), smoothstep(-.5, -.1, t)), vColor, smoothstep(-.06, .3, t)), PALE, smoothstep(.55, .9, t)); }`;
 /** Two clean steps of light: turned to the sun, and facing it. */
 const STEPS = /* glsl */`in vec3 vColor, vNormal, vAt; in float vSun; ${SOFT}
 vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min(t, vPale.r > 1.5 ? .62*t - .02 : .12*t - .08), t, vSun);
-    return inLight(toned(t)*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(-.2, .4, t)), lightOn(vAt)); }
+    vec3 k = lightOn(vAt); if (vPale.g > 1.5) k *= min(1., 1.12/max(k.r, max(k.g, k.b)));
+    return inLight(toned(t)*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(-.2, .4, t)), k); }
   float d = dot(n, uToSun), b = (.12 + .55*smoothstep(-.02, .06, d) + .33*smoothstep(.5, .6, d))*vSun;
   return inLight(vColor*mix(uShade*${per([0.46, 0.5, 0.68], LIGHT.shade)}*(.85 + .35*n.y), uSun*${per([1.2, 1.1, 0.92], LIGHT.sun)}, b), lightOn(vAt)); }`;
 export const inkFill = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`${STEPS}
@@ -190,7 +196,7 @@ export const inkFlash = (color: number) => {
 };
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.
  * It also falls on grass that stands in it, but not on other solid things, trunks and rocks included. */
-const pressed = (onto = SOLID) => make(/* glsl */`${HEIGHTS_GLSL} ${onto === SOLID ? '' : 'uniform float uHigh;'} out vec2 vAt;
+export const pressed = (onto = SOLID) => make(/* glsl */`${HEIGHTS_GLSL} ${onto === SOLID ? '' : 'uniform float uHigh;'} out vec2 vAt;
 void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); float low = standsOn(place[3].xz)${onto === SOLID ? '' : ' + uHigh'}; ${onto === SOLID ? '' : 'if (length(w.xz - uToSun.xz/uToSun.y*max(w.y - low, 0.) - uPerch.xy) > .62) low = 0.;'} w.xz -= uToSun.xz/uToSun.y*max(w.y - low, 0.); w.y = low + .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
 /* glsl */`in vec2 vAt; void main() { o = vec4(mix(vec3(1.), pow(uShade/uSun, vec3(.4545)), sunAt(vAt)), 1.); }`, {
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
@@ -297,5 +303,7 @@ const PLACE = new THREE.Matrix4(), OWN = new THREE.Matrix4(), SPOT = new THREE.V
 export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera, each: (batch: Batch) => void) {
   const { x, y, z } = SKY.uToSun.value;
   const frame: Frame = { toScreen: TO_SCREEN.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), across: (camera.right - camera.left) / 2, up: (camera.top - camera.bottom) / 2, shadeX: x / y, shadeZ: z / y };
-  scene.traverseVisible(o => { if (o instanceof Copies) { o.batch.cull(frame); each(o.batch); } });
+  const many: THREE.InstancedMesh[] = [];
+  scene.traverseVisible(o => { if (o instanceof Copies) { o.batch.cull(frame); each(o.batch); } else if (o instanceof THREE.InstancedMesh) many.push(o); });
+  sendShown(many);
 }

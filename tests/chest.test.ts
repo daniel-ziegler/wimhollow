@@ -40,7 +40,7 @@ function join(name: string) {
 }
 
 describe('the chest that needs the key', () => {
-  it('opens with the key, teaches everyone the Thorn Sword for good, and uses up every key', () => {
+  it('opens with the key, teaches everyone the Wooden Sword for good, and uses up every key', () => {
     defend();
     const ada = join('Ada'), ben = join('Ben'); step();
     ada.use(ada.key()!);

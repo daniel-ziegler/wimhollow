@@ -1,0 +1,102 @@
+// The longer first trail of the world `intro`: people may do things in any order, and must never get stuck.
+import { DatabaseSync } from 'node:sqlite';
+import { expect, it } from 'vitest';
+import { STEP_MS } from '../src/rules/config';
+import { guide } from '../src/rules/features/guide';
+import { GUIDE_NOTE, guideStep } from '../src/rules/features/guide-steps';
+import { allFences, holds } from '../src/rules/features/puzzle-board';
+import { CAIRN_PLACE_IDS, gardensOf, puzzlesAt } from '../src/rules/features/puzzle-places';
+import { teach } from '../src/rules/features/teaching';
+import { RECIPES, recipesOf } from '../src/rules/items';
+import { LANDS, WORLDS } from '../src/rules/lands';
+import { isPatch, needsPendant } from '../src/rules/patchwork';
+import { FROM_PARTS, LATE } from '../src/rules/teaches';
+import { AdventureSave } from '../src/server/adventure-save';
+import { Room } from '../src/server/room';
+import { Save, type Database, type Row } from '../src/server/save';
+import { WildSave } from '../src/server/wild-save';
+
+const map = LANDS[WORLDS.intro](), gardens = gardensOf(map, true);
+function world() {
+  const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
+  let now = 1e12;
+  const room = new Room(map, new Save(db), () => now, new WildSave(db, WORLDS.intro), { save: new AdventureSave(db), testing: true, gear: true, intro: true, random: () => 0.5 }), line = room.connect({ send: () => {}, close: () => {} });
+  line.message(JSON.stringify({ t: 'hello', name: 'Ada' }));
+  const adventure = room['adventure']!, ada = [...adventure.players.values()][0]!;
+  return {
+    adventure, ada, step: () => guideStep(adventure),
+    wait(ms: number) { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; room.step(); } },
+    solve(id: string) {
+      const garden = gardens.find(g => g.id === id)!;
+      adventure.moveTo(ada, garden.x + 3, garden.z + 3);
+      line.message(JSON.stringify({ t: 'ask', feature: 'puzzle', ask: { garden: id, fence: [...allFences(garden.board)].find(f => holds(garden.board, f)), done: true } }));
+      this.wait(3000);
+    },
+  };
+}
+const knows = (w: ReturnType<typeof world>, ...recipes: Parameters<typeof w.adventure.knows>[0][]) => recipes.filter(r => !w.adventure.knows(r));
+
+it('gives whoever begins with the last puzzle all that a sword takes', () => {
+  const w = world();
+  expect(w.step()).toBe('puzzle');
+  w.solve('glen');
+  expect(w.step()).toBe('planter');
+  expect(knows(w, 'thorn_sword', 'planter', 'axe_stone', 'pick_stone')).toEqual([]);
+  expect(w.adventure.bag(w.ada)).toMatchObject({ workbench: 1, thistle_tuft: 2 });
+  expect(w.adventure.bag(w.ada).golden_thimble).toBeUndefined();
+  w.adventure.add('planter', w.ada.x + 1, w.ada.z + 1, {}); w.wait(600);
+  expect(w.adventure.bag(w.ada).gem_seed).toBe(1);
+  // Two wands use up both tufts, and no imps come before the sword.
+  w.adventure.take(w.ada, { thistle_tuft: 2 }); w.wait(600);
+  expect(w.adventure.bag(w.ada).thistle_tuft).toBe(1);
+  w.adventure.give(w.ada, { thistle_tuft: 1 });
+  // Whoever has a sword needs none of what they left out. They have the tufts already that the imps would drop.
+  w.adventure.give(w.ada, { thorn_sword: 1 }); w.wait(600);
+  expect(w.step()).toBe('boots');
+  expect(knows(w, 'builders_wand', 'storage_chest')).toEqual([]);
+  // What wakes the Seamantis comes only when she is next.
+  expect(w.adventure.bag(w.ada).golden_thimble).toBeUndefined();
+  w.adventure.give(w.ada, { leather_boots: 1 }); w.wait(600);
+  expect([w.step(), w.adventure.bag(w.ada).golden_thimble]).toEqual(['mantis', 1]);
+  w.adventure.give(w.ada, { needle: 1 }); w.wait(600);
+  expect(w.step()).toBe('sew');
+}, 60_000);
+
+it('goes on after the first puzzle, and in worlds that stood at the lantern', () => {
+  const w = world();
+  w.solve('dawn');
+  expect([w.step(), w.adventure.bag(w.ada).workbench]).toEqual(['bench', 1]);
+  w.solve('pen');
+  expect(w.step()).toBe('planter');
+  // One off the trail brings something too, once.
+  w.solve('even-1');
+  expect(w.adventure.bag(w.ada).glow_gem).toBe(3);
+  w.adventure.remember(GUIDE_NOTE, 'lantern');
+  expect(w.step()).toBe('bench');
+}, 60_000);
+
+it('teaches every patch after the trail', () => {
+  const w = world();
+  w.adventure.give(w.ada, { needle: 1, thorn_sword: 1, bramble_thorn: 1 }); w.adventure.remember(GUIDE_NOTE, 'done'); w.wait(1000);
+  // Every puzzle there is brings all of them.
+  for (const { id } of gardens) w.solve(id);
+  for (const place of w.adventure.thingsOf('cairns')) w.adventure.change(place, { solved: true });
+  for (const place of CAIRN_PLACE_IDS) for (const puzzle of puzzlesAt(place)) teach(w.adventure, puzzle);
+  const left = () => recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && !w.adventure.knows(id) && ![...Object.values(FROM_PARTS).flat(), ...LATE].includes(id));
+  // Those that need energy come with the first pendant, also when no puzzle is left.
+  expect(left().filter(id => !needsPendant(RECIPES[id].makes))).toEqual([]); expect(left()).toContain('firecracker');
+  w.adventure.give(w.ada, { ember: 1 }); w.wait(1000);
+  expect(left()).toEqual([]);
+}, 120_000);
+
+it('takes out the workbenches that used to stand ready, and never one that somebody put down', () => {
+  const w = world();
+  w.adventure.remember(GUIDE_NOTE, 'imps'); w.wait(1000);
+  expect(w.adventure.thingsOf('workbench')).toEqual([]);
+  // Where they stood in worlds from before, and one of somebody's beside each.
+  const old = [[79.2, 45.4], [103.4, 29.4], [120.6, 55.800000000000004]] as const;
+  for (const [x, z] of old) { w.adventure.add('workbench', x, z); w.adventure.add('workbench', x + 1.5, z + 0.2); }
+  w.adventure.remember('guide:no-benches', false);
+  guide.open!(w.adventure);
+  expect(w.adventure.thingsOf('workbench').map(t => t.x)).toEqual(old.map(([x]) => x + 1.5));
+}, 60_000);

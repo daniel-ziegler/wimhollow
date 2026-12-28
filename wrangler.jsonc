@@ -5,13 +5,13 @@
   "compatibility_date": "2026-12-17",
   "workers_dev": true,
   "preview_urls": true,
-  "assets": { "directory": "dist", "not_found_handling": "404-page", "run_worker_first": ["/api/*"] },
+  "assets": { "directory": "dist", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*"] },
 
   // The world. Never delete or rename WorldHost here without reading docs/deploy.md: its saves go with it.
-  // PlaytestHost holds only recordings of playtests (docs/playtests.md), apart from the worlds, and SpeedHost only everyone's frame rates (docs/speeds.md).
-  "exports": { "WorldHost": { "type": "durable-object", "storage": "sqlite" }, "PlaytestHost": { "type": "durable-object", "storage": "sqlite" }, "SpeedHost": { "type": "durable-object", "storage": "sqlite" } },
+  // PlaytestHost holds only recordings of playtests (docs/playtests.md), apart from the worlds, and SpeedHost only everyone's frame rates (docs/speeds.md), and NoteHost only notes from inside the game (docs/notes.md).
+  "exports": { "WorldHost": { "type": "durable-object", "storage": "sqlite" }, "PlaytestHost": { "type": "durable-object", "storage": "sqlite" }, "SpeedHost": { "type": "durable-object", "storage": "sqlite" }, "NoteHost": { "type": "durable-object", "storage": "sqlite" } },
   "durable_objects": {
-    "bindings": [{ "name": "WORLD", "class_name": "WorldHost" }, { "name": "PLAYTESTS", "class_name": "PlaytestHost" }, { "name": "SPEEDS", "class_name": "SpeedHost" }],
+    "bindings": [{ "name": "WORLD", "class_name": "WorldHost" }, { "name": "PLAYTESTS", "class_name": "PlaytestHost" }, { "name": "SPEEDS", "class_name": "SpeedHost" }, { "name": "NOTES", "class_name": "NoteHost" }],
     // After a merge, everyone reconnects to the new version at once instead of up to 5 minutes later.
     "code_update_strategy": { "mode": "immediate" }
   },
@@ -20,7 +20,7 @@
 
   // Test copies made from pull requests. Each gets a world of its own, so the real one is safe.
   "previews": {
-    "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "WorldHost" }, { "name": "PLAYTESTS", "class_name": "PlaytestHost" }, { "name": "SPEEDS", "class_name": "SpeedHost" }] },
+    "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "WorldHost" }, { "name": "PLAYTESTS", "class_name": "PlaytestHost" }, { "name": "SPEEDS", "class_name": "SpeedHost" }, { "name": "NOTES", "class_name": "NoteHost" }] },
     "ratelimits": [{ "name": "GUESSES", "namespace_id": "4002", "simple": { "limit": 20, "period": 60 } }]
   }
 }

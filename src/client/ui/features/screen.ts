@@ -5,7 +5,7 @@ import type { Move } from '../../../rules/land';
 import type { Scenery } from '../../../rules/map';
 import type { Thing } from '../../../rules/things';
 import type { Game } from '../../game';
-import type { Look } from '../../view/view';
+import type { Look, Pin } from '../../view/view';
 import { startsInDev } from '../dev-mode';
 import type { Use } from '../use';
 
@@ -29,6 +29,8 @@ export interface App {
   dropTool(): void;
   /** Where the mouse points on the ground right now. null on a touch screen, and when the mouse is elsewhere. */
   readonly pointer: { x: number; z: number } | null;
+  /** The enemy that the mouse is on, with the line around it, and where it stands. 0 is a boss. */
+  readonly foe: { readonly id: number; readonly x: number; readonly z: number } | null;
   /** The friend that the mouse or a tap is on, who has a line around them, or yourself. null for anything else. */
   readonly pointedAt: number | null;
   /** Lets go of the mouse, such as after a puzzle: people look where they walk until they use it again. */
@@ -37,8 +39,12 @@ export interface App {
   ground(clientX: number, clientY: number, high?: number): { x: number; z: number };
   /** Moves the view to one place, close enough to fit it, until you call it with null. */
   look(at: Look | null): void;
+  /** What `look` was last given. */
+  readonly looking: Look | null;
   /** Keeps an element of yours over a point of the world, y tiles above the ground, and hides it when that is off the screen. null hides it. Its place is set with `transform`, so put it at 0, 0. */
-  pin(element: HTMLElement, at: { x: number; y: number; z: number } | null): void;
+  pin(element: HTMLElement, at: Pin | null): void;
+  /** Whether something keeps you from walking: you sleep or lie on the ground, or a window is open. */
+  readonly still: boolean;
   /** What E would do right now: a thing, an offer, or nothing. */
   readonly using: Thing | Offer | null;
   /** Where a point of the world is on the screen, in points from the top left. It may be outside it. */
@@ -65,6 +71,8 @@ export interface Screen {
   frame?(now: number, elapsedMs: number): void;
   /** A key was pressed. Return true if you used it. The letters W, A, S, D and E are taken. */
   key?(code: string): boolean;
+  /** E was pressed, and nothing here offers anything. */
+  spare?(): void;
   /** What E would do here right now. The closest offer or thing wins. */
   offer?(): Offer | null;
   /** Return true to keep the person from walking, such as while they are knocked out. */
@@ -86,7 +94,9 @@ export type StartScreen = (app: App) => Screen;
 /** For keys that do what a mouse button does: whether something is open that a click wouldn't get past, a puzzle or the big map. */
 export const clickless = (): boolean => document.body.classList.contains('at-garden') || document.querySelector('#map.big') !== null;
 /** Where such a key aims: at the mouse while you look at it, and otherwise null, for whatever is near. */
-export const keyAim = (app: App) => (app.game.face === null ? null : app.pointer);
+export const keyAim = (app: App) => (app.game.face === null ? null : aimed(app));
+/** Where an attack with the mouse goes: to the enemy with the line around it, also when the mouse is on its head, or else to that place on the ground. */
+export const aimed = (app: App, at = app.pointer) => (at && app.foe ? { x: app.foe.x, z: app.foe.z } : at);
 
 /** Dev mode, for the people who make the game: add ?dev to the address, or turn it on in the game (ui/dev-mode.ts). It only decides what is shown here, not what the rules allow. */
 export const DEV = startsInDev();

@@ -1,46 +1,41 @@
-// The shield on someone's arm with its light, a taunt, and the red line from an enemy to whoever it turns to.
+// The shield on someone's arm, and the red line from an enemy to whoever it turns to. Raising it shows nothing but the shield itself: only a Perfect Block has a ring.
 import * as THREE from 'three';
 import { BOSS_IDS, TAUNT } from '../../../rules/features/grudges';
 import type { GuardNews } from '../../../rules/features/guard';
+import { isQuiver, isShield } from '../../../rules/items';
 import { GUARD } from '../../../rules/features/shield';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
-import { Shell } from '../../pack/guard';
-import { LOOK } from '../../pack/look';
+import { hex, LOOK } from '../../pack/look';
 import { Ribbon } from '../../pack/vine';
+import { tuned } from '../../tune';
+import { tinted } from '../wind/burst';
+import { airOf } from '../wind/wind';
 import type { FeatureView, Scene } from './scene';
 import { clamp } from '../../../rules/numbers';
 
 /** The line, from its edge in. */
 const RED = ['#1d1830', '#e8322b', '#ff8069'];
 /** The shield that was picked in the effects playground. */
-const PICKED = LOOK.shield, ENERGY = [PICKED.deep, PICKED.middle, PICKED.bright, PICKED.core], ANGER = ['#f0634a', '#ffe28a'];
+const PICKED = LOOK.shield, ENERGY = [PICKED.deep, PICKED.middle, PICKED.bright, PICKED.core];
 /** From the camera into the world. */
 const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ')));
-/** In milliseconds: the light rises, and after a clean block it holds and bursts. */
-const RISE = 130, HOLD = 85, BURST = 300;
+const RINGS = tuned('acorn_shield', 'Ring on the ground', { block: 320, blockStrong: 0.9 }, { block: ['Perfect Block: time, ms', 100, 1200], blockStrong: ['Perfect Block: strength', 0, 1] });
 /** How far up the shield stays while its arm makes room for a swing. */
 const ASIDE = 0.12;
 /** The line in milliseconds: one flash, and how long it takes to get there. */
 const FLASH = 380, REACHES = 140;
-/** The shield on one person's arm. struck: when it last stopped a whole blow. */
-interface Held { shell: Shell; lift: number; open: number; struck: number; hit: number; dir: number; time: number; /** Since when it is up, or 0. */ since: number }
+/** The shield on one person's arm. lift: how far up it is. hit: when it last stopped something. */
+interface Held { lift: number; hit: number }
 interface Drawn { to: number; sure: boolean; since: number; line: Ribbon }
-const shellOf = () => new Shell(PICKED.kind, ENERGY, { grain: PICKED.grain, thick: PICKED.thick, core: PICKED.coreSize, solid: PICKED.opacity });
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), shields = new Map<number, Held>(), lines = new Map<number, Drawn>();
-  const ring = (inner: number, color: string) => {
-    const mesh = new THREE.Mesh(new THREE.RingGeometry(inner, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }));
-    mesh.visible = false; mesh.renderOrder = 3; group.add(mesh); return mesh;
-  };
-  /** A clean block runs out from the shield, and a taunt as far as it reaches. */
-  const wave = ring(0.82, ENERGY[2]!), shouts = [ring(0.94, ANGER[1]!), ring(0.9, ANGER[0]!)];
-  let waved = -1e9, shouted = -1e9;
+  // A Perfect Block runs out from the shield: a ring of the same torn air as a slam's (view/wind/).
+  const air = airOf(game), ring = (x: number, z: number, far: number, lasts: number, strong: number, colors: readonly [string, string]) => { const at = performance.now(); air.ring({ x, z, far, at, ends: at + lasts, from: 0.3 / far, early: 2, strong, tint: tinted([hex(colors[0]), hex(colors[1])]) }); };
   const drop = (foe: number) => { const d = lines.get(foe); if (d) { group.remove(d.line.mesh); d.line.dispose(); lines.delete(foe); } };
   return {
     group, early: true,
-    first: () => [shellOf().mesh],
     welcome() { for (const foe of [...lines.keys()]) drop(foe); },
     news(news) {
       const m = news as GuardNews, now = performance.now();
@@ -49,12 +44,12 @@ function live(game: Game): Scene {
         if (!at) return;
         const x = at.x - Math.sin(m.dir) * 0.8, z = at.z - Math.cos(m.dir) * 0.8;
         if (held) held.hit = now;
+        if (m.clean && m.block === game.you) fight.answerUntil = now + GUARD.answers;
         fight.note({ t: m.clean ? 'block' : 'clink', by: m.block, x, z, dir: m.dir, weapon: 'fists', heavy: false });
         if (!m.clean) return;
-        waved = now; wave.position.set(at.x, 0.35, at.z);
-        if (held) { held.struck = now; held.dir = m.dir + Math.PI; held.open = 1; }
+        ring(at.x, at.z, GUARD.reach, RINGS.block, RINGS.blockStrong, [ENERGY[3]!, ENERGY[1]!]);
+      } else if ('pulls' in m) { if (m.pulls !== game.you) fight.pulls(m.pulls);
       } else if ('taunt' in m) {
-        shouted = now; for (const s of shouts) s.position.set(m.x, 0.08, m.z);
         fight.note({ t: 'taunt', who: m.taunt });
         if (m.taunt === game.you) fight.tauntAt = now + TAUNT.wait;
       } else {
@@ -71,34 +66,21 @@ function live(game: Game): Scene {
     },
     frame(now, elapsed) {
       const k = 1 - Math.exp(-elapsed / 70);
-      for (const [who, held] of shields) if (!game.people.has(who) || fight.offhandOf(who) !== 'acorn_shield') { group.remove(held.shell.mesh); held.shell.dispose(); shields.delete(who); }
+      for (const who of shields.keys()) if (!game.people.has(who) || !fight.shieldOf(who)) shields.delete(who);
       for (const person of game.people.values()) {
         const item = fight.offhandOf(person.id);
-        person.off = item === 'acorn_shield' ? null : item;
-        if (item !== 'acorn_shield') { person.shield = null; continue; }
+        // A quiver hangs on the back and leaves the hand free.
+        person.quiver = isQuiver(item) ? item : null;
+        person.off = isShield(item) || person.quiver ? null : item;
+        if (!isShield(item)) person.shield = null;
+        if (!fight.shieldOf(person.id)) continue;
         let s = shields.get(person.id);
-        if (!s) { shields.set(person.id, s = { shell: shellOf(), lift: 0, open: 0, struck: -1e9, hit: -1e9, dir: 0, time: 0, since: 0 }); group.add(s.shell.mesh); }
+        if (!s) shields.set(person.id, s = { lift: 0, hit: -1e9 });
         // In front while it is raised, aside while they swing, and else at their side. people.ts straps it to the arm.
         const up = fight.isUp(person.id), swings = fight.busy(person.id, now);
         s.lift += ((up ? (swings ? ASIDE : 1) : 0) - s.lift) * k;
-        person.shield = { up: s.lift, hit: Math.max(0, 1 - (now - s.hit) / 260) };
-        const { x, z, facing } = person.shown;
-        // Its light shows for as long as it can stop a whole blow, and bursts when it does. After that only the shield is there.
-        s.since = up ? s.since || now : 0;
-        const since = now - s.struck, bursting = since < HOLD + BURST, clean = up && !swings && now - s.since < GUARD.clean && (person.id === game.you && fight.shieldAgain ? now >= fight.shieldAgain.until : now - s.struck > GUARD.wait);
-        s.time += elapsed / 1000;
-        if (!bursting) { s.open = clamp(s.open + (clean ? elapsed : -elapsed) / RISE); s.dir = person.pose?.turn ?? facing; }
-        const open = 1 - (1 - s.open) ** 3 + 0.12 * Math.sin(s.open * Math.PI);
-        s.shell.show({ x, z, dir: s.dir, open: bursting ? 1 : open, wave: bursting ? since / 1000 + 0.001 : -1, gone: bursting ? clamp((since - HOLD) / BURST) : 0, time: s.time });
-        if (bursting && since + elapsed >= HOLD + BURST) s.open = 0;
-      }
-      const t = (now - waved) / 320;
-      wave.visible = t >= 0 && t < 1;
-      if (wave.visible) { wave.scale.setScalar(0.3 + (GUARD.reach - 0.3) * (1 - (1 - t) ** 2)); wave.material.opacity = 0.9 * (1 - t); }
-      for (const [i, mesh] of shouts.entries()) {
-        const at = (now - shouted) / 420 - i * 0.12;
-        mesh.visible = at >= 0 && at < 1;
-        if (mesh.visible) { mesh.scale.setScalar(0.4 + (TAUNT.reach - 0.4) * (1 - (1 - at) ** 2)); mesh.material.opacity = 0.85 * (1 - at); }
+        // As a weapon it is in the other hand, and combat.ts moves it.
+        if (isShield(item)) person.shield = { up: s.lift, hit: Math.max(0, 1 - (now - s.hit) / 260) };
       }
       // It flashes toward whoever an enemy may turn to next, stays while it turns, and is gone until the next time.
       for (const [foe, { to, sure, since, line }] of lines) {

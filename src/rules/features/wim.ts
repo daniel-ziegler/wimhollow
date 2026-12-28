@@ -1,91 +1,67 @@
-// Wim, the light blue spirit beside the ruin. It comes out of a lantern when someone lights it, and from then on it floats there for everyone.
-// Talk to it, and it says the first step that you haven't done yet. Only the lantern is saved.
-// client/wim.ts knows how far out of it Wim is, client/view/features/wim.ts draws both, and client/ui/features/wim.ts shows what Wim says.
+// Wim, the light blue spirit, a small spark that is beside each person from the beginning, on every land with a ruin. All that is saved is whom it has told that they can go on without it, after the Seamantis.
+// Talk to it, and it says the first step that you haven't done yet. On the longer first trail it says a short thing by itself when you come close (client/companion.ts). That file moves it, and client/ui/features/companion.ts shows what it says.
 import { byHand } from './crafting';
 import type { Adventure, Note } from '../adventure';
 import { holds, itemInfo, listItems, RECIPES, type ItemId, type RecipeId } from '../items';
 import { isPatch } from '../patchwork';
 import type { Thing } from '../things';
 import type { Player } from '../world';
+import { filled, isWimLine, wimLine, type Fills, type WimLineId } from '../wim-lines';
 import { hasWon } from './ending';
+import { goalsNote, hasGoals } from './has-goals';
 import type { Feature } from './feature';
 import { canLevelUp, hasUsed } from './levels';
 import { hasSeen } from './map';
 import { hasSewn } from './patchwork';
-import { guideStep, isGuided, solvedOf, type GuideStep } from './guide-steps';
+import { guideStep, isGuided, type GuideStep } from './guide-steps';
+import { isMissing } from './puzzle-places';
 import { GARDENS } from './puzzle-board';
-import { fromRuin, ruinOf, type Spot } from './ruin';
-import { lampSpot } from './testing';
+import { ruinOf } from './ruin';
 
+/** A line, and what fills its names in braces. */
+export type SaidLine = readonly [id: WimLineId, fills?: Fills];
 /** What Wim says. `needs`: what you still have to find for it, with how you get each. */
-export interface WimSays { text: string; needs: readonly { item: ItemId; have: number; of: number; how: string }[]; /** What it is about, where the words change along the way. */ about?: string }
+export interface WimSays { text: string; needs: readonly { item: ItemId; have: number; of: number; how: string; /** The line that `how` comes from. */ hint?: WimLineId }[]; /** The lines that `text` is made of, so that a browser can show what people wrote for them. */ lines?: readonly SaidLine[]; }
 
-/** Where the lantern stands, measured from the ruin's middle: the first of these with room for it. */
-const BESIDE_RUIN = [[3.1, 3.6], [2.3, 4], [3.6, 4.6], [1.2, 4.3], [2.4, 5.2]] as const;
-/** Where Wim floats, measured from the lantern: right of it on the screen. Nobody bumps into it. */
-const BESIDE_LANTERN = { x: 0.86, z: -0.77 } as const;
-/** From how far away it can be talked to, in tiles, with some room for a message that comes late. */
-const NEAR = 8;
-/** The lantern, on a land with a ruin. */
-export const lanternOf = (things: Iterable<Thing>): Thing | undefined => { for (const t of things) if (t.kind === 'wim_lantern') return t; return undefined; };
-/** Where Wim is, once someone has lit its lantern. */
-export function wimIn(things: Iterable<Thing>): Spot | null {
-  const lantern = lanternOf(things);
-  return lantern?.state.lit ? { x: lantern.x + BESIDE_LANTERN.x, z: lantern.z + BESIDE_LANTERN.z } : null;
+/** Whether Wim lives on this land. */
+export const hasWim = (things: Iterable<Thing>): boolean => ruinOf(things) !== undefined;
+
+/** How you get what a recipe needs: on land with a first trail, where some of each waits in the glade, then where worlds with gear differ, then anywhere. */
+function hintFor(adventure: Adventure, item: ItemId): WimLineId | undefined {
+  return [adventure.land.map.places && `how.trail.${item}`, adventure.gear && `how.gear.${item}`, `how.${item}`].find((id): id is WimLineId => typeof id === 'string' && isWimLine(id));
 }
 
-/** Puts the lantern beside the ruin. When the ruin has moved it goes along, and stays lit. */
-function putLantern(adventure: Adventure) {
-  const ruin = ruinOf(adventure.thingsOf('ruin')), old = lanternOf(adventure.thingsOf('wim_lantern'));
-  if (!ruin) return;
-  const spots = BESIDE_RUIN.map(([x, z]) => fromRuin(ruin, x, z)), far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
-  if (old && spots.some(s => far(s, old) < 0.1)) return;
-  const at = spots.find(s => adventure.spotFor('wim_lantern', s.x, s.z)) ?? spots[0]!;
-  adventure.clearGround(at.x, at.z);
-  adventure.add('wim_lantern', at.x, at.z, { lit: old?.state.lit === true });
-  if (old) adventure.remove(old);
-  // The lamp of the test tools stood close by and looked the same.
-  for (const lamp of adventure.thingsOf('test_lamp')) if (far(lamp, lampSpot(adventure)) < 0.1) adventure.remove(lamp);
-}
-
-/** How you get what the recipes need. */
-const HOW: { readonly [I in ItemId]?: string } = {
-  branch: 'Pick them up in the forest', stone: 'Pick them up in the forest',
-  glow_gem: 'Plant gem seeds and pick what grows', thistle_tuft: 'Fight enemies until one drops it', glowcap: 'Pick one in the Mushroom Hollow',
-  reed: 'Pick it along the water in the forest', amber: 'Look at the foot of oaks', moon_moss: 'Pick it in the Mushroom Hollow',
-};
-/** Where that is different or can be said better in worlds with gear. */
-const HOW_WITH_GEAR: { readonly [I in ItemId]?: string } = { thistle_tuft: 'Fight imps and thistle cubs until one drops it' };
-
-/** On land with a first trail, where some of each waits in the glade. */
-const HOW_ON_TRAIL: { readonly [I in ItemId]?: string } = { glow_gem: 'Pick it from the gem plants around the third fence puzzle, or plant seeds', thistle_tuft: 'Beat an imp. Each one drops it', branch: 'Pick them up under trees', stone: 'Pick them up beside water' };
-
-const says = (text: string, needs: WimSays['needs'] = []): WimSays => ({ text, needs });
+const says = (id: WimLineId, fills?: Fills, needs: WimSays['needs'] = []): WimSays => ({ text: filled(wimLine(id).text, fills), needs, lines: [[id, fills]] });
+/** Says these lines, and then the rest. */
+const before = (ids: readonly WimLineId[], next: WimSays): WimSays => ({ ...next, text: [...ids.map(id => wimLine(id).text), next.text].join(' '), ...(next.lines && { lines: [...ids.map((id): SaidLine => [id]), ...next.lines] }) });
 /** To gather for a recipe, or to make it once you have everything. */
 function make(adventure: Adventure, player: Player, recipe: RecipeId): WimSays {
-  const how = (item: ItemId) => (adventure.land.map.places ? HOW_ON_TRAIL[item] : undefined) ?? (adventure.gear ? HOW_WITH_GEAR[item] : undefined) ?? HOW[item] ?? '';
-  const bag = adventure.bag(player), { needs, makes } = RECIPES[recipe], { name } = itemInfo(makes), about = `make ${recipe}`;
-  if (byHand(adventure.gear, recipe) && holds(bag, needs)) return { ...says(`You have all you need! Open your bag and craft the ${name} under Recipes.`), about };
-  if (holds(bag, needs)) return { ...says(`You have all you need! Go to a workbench and craft the ${name}.`), about };
-  return { ...says(`Gather this for the ${name}:`, listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item, of]) => ({ item, have: bag[item] ?? 0, of, how: how(item) }))), about };
+  const bag = adventure.bag(player), { needs, makes } = RECIPES[recipe], { name } = itemInfo(makes);
+  if (byHand(adventure.gear, recipe) && holds(bag, needs)) return says('make.hand', { thing: name });
+  if (holds(bag, needs)) return says('make.bench', { thing: name });
+  return says('make.gather', { thing: name }, listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item, of]) => { const hint = hintFor(adventure, item); return { item, have: bag[item] ?? 0, of, how: hint ? wimLine(hint).text : '', ...(hint && { hint }) }; }));
 }
 
+/** What a step of the longer first trail makes. */
+const MAKES: { readonly [S in GuideStep]?: RecipeId } = { axe: 'axe_stone', pick: 'pick_stone', planter: 'planter', wand: 'builders_wand', chest: 'storage_chest', sword: 'thorn_sword', boots: 'leather_boots' };
+export const madeAt = (step: GuideStep): RecipeId | null => MAKES[step] ?? null;
+function nextOnIntro(adventure: Adventure, player: Player, step: GuideStep): WimSays | null {
+  const recipe = madeAt(step);
+  return recipe && make(adventure, player, recipe);
+}
 /** On the first trail: what the group is learning now. */
 function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): WimSays | null {
+  if (adventure.intro) return nextOnIntro(adventure, player, step);
   const bag = adventure.bag(player);
   switch (step) {
     case 'bench': {
-      if (bag.workbench) return says('A workbench! Put it down somewhere you like.');
+      if (bag.workbench) return says('wide.bench');
       const next = make(adventure, player, 'workbench');
-      return next.needs.length && adventure.knows('thorn_sword') ? { ...next, text: 'A sword… it’s been so long since I saw one. You’ll need a workbench first:' } : next;
+      return next.needs.length && adventure.knows('thorn_sword') ? { ...next, ...says('wide.sword', undefined, next.needs) } : next;
     }
-    case 'puzzle': {
-      const solved = solvedOf(adventure);
-      if (!solved) return says('You woke me! Look, the roses are letting go of the old dirt path, not far from the waterfall. There’s a puzzle behind them. Solve it.');
-      return says('You solved it! The roses are opening again. There’s another puzzle behind them. Solve that one, too.');
-    }
-    case 'seed': return says(bag.gem_seed ? 'That seed wants to grow. Try the grass.' : 'Something sweet grows around the last puzzle. Its seeds like the grass.');
-    case 'tuft': return says('Something prickly lives in a clearing beside the stone path. Watch out when it jumps!');
+    case 'puzzle': return says('wide.first');
+    case 'seed': return says(!bag.gem_seed ? 'wide.sweet' : bag.planter || adventure.thingsOf('planter').length ? 'wide.plant' : 'wide.planter');
+    case 'tuft': return says('wide.tuft');
     case 'sword': return make(adventure, player, 'thorn_sword');
     default: return null;
   }
@@ -95,24 +71,24 @@ function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): Wim
 function nextWithGear(adventure: Adventure, player: Player): WimSays {
   const step = guideStep(adventure), trail = step && nextOnTrail(adventure, player, step);
   if (trail) return trail;
-  const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon'), row = GARDENS.map(g => adventure.thingsOf('garden').find(t => t.state.board === g.id));
-  if (!row[0]?.state.solved) return says('There’s an old puzzle at the end of the dirt path. Solve it.');
-  if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('Put your workbench down somewhere nice.') : make(adventure, player, 'workbench');
+  const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon'), row = GARDENS.filter(g => !isMissing(adventure.land.map, g.id)).map(g => adventure.thingsOf('garden').find(t => t.state.board === g.id));
+  if (!row[0]?.state.solved) return says('puzzle1');
+  if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('putBench') : make(adventure, player, 'workbench');
   if (!armed) return make(adventure, player, 'thorn_sword');
-  if (bag.golden_thimble && !bag.needle) return says('Your Golden Thimble wakes the Seamantis. She hangs beside the stone path, on the way to the Mushroom Hollow. Beat her, and she gives you a needle for magic cloth. Patches on it give your gear power.');
+  if (bag.golden_thimble && !bag.needle) return says('thimble');
   if (bag.needle && !hasSewn(adventure, player)) {
-    if (listItems(bag).some(([item]) => isPatch(item))) return says('You have a Needle! Open Patchwork in your bag. The magic cloth copies what you wear. Put a patch in a pocket to give it power.');
+    if (listItems(bag).some(([item]) => isPatch(item))) return says('needle');
     if (adventure.knows('bramble_thorn')) return make(adventure, player, 'bramble_thorn');
   }
   if (hasWon(adventure, player)) {
     const rest = [...adventure.thingsOf('garden'), ...adventure.thingsOf('cairns')].some(t => t.state.solved !== true);
-    if (bag.storm_pearl || bag.lightning_pendant) return rest ? says('You beat them all! But there are still puzzles that nobody has solved.') : says('You beat them all and solved every puzzle! Stay and play as long as you like.');
-    if (bag.sky_bell) return says('Your Sky Bell wakes the Bellwether. It sleeps up on the mountain.');
-    return says('You beat the Wartlock! Follow the new dirt path to the mountain, and solve the puzzle there.');
+    if (bag.storm_pearl || bag.bolt_patch) return rest ? says('beatAll') : says('allDone');
+    if (bag.sky_bell) return says('bell');
+    return says('mountain');
   }
-  if (!row.every(g => g?.state.solved)) return says('There’s another puzzle, further into the forest. Solve that one, too.');
-  if (!bag.waking_coal) return says('Follow the stone path to the Mushroom Hollow. Solve the puzzle of stacked stones there.');
-  return says('Your Waking Coal wakes the Wartlock. Craft better gear first, then go to its shell in the Mushroom Hollow.');
+  if (!row.every(g => g?.state.solved)) return says('puzzles');
+  if (!bag.waking_coal) return says('stones');
+  return says('coal');
 }
 
 /** The first step that this person hasn't done. The group shares its puzzles, recipes and workbenches, and the rest is their own. How to solve a puzzle is never said here. */
@@ -120,44 +96,37 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
   if (adventure.gear) {
     const next = nextWithGear(adventure, player);
     // Shrines can be far away, so what comes next is said along with it.
-    return canLevelUp(adventure, player) && !isGuided(adventure) ? { ...next, about: next.about ?? next.text, text: `You can level up at a shrine! ${adventure.thingsOf('shrine').some(s => !hasUsed(adventure, player, s) && hasSeen(player, s)) ? 'Your map shows the closest one you have found.' : 'Look for a ring of old stones.'} ${next.text}` } : next;
+    return canLevelUp(adventure, player) && !isGuided(adventure) ? before(['shrine', adventure.thingsOf('shrine').some(s => !hasUsed(adventure, player, s) && hasSeen(player, s)) ? 'shrine.map' : 'shrine.look'], next) : next;
   }
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon');
-  if (hasWon(adventure, player)) return says('You did it all! The forest is safe. Stay and play as long as you like.');
+  if (hasWon(adventure, player)) return says('small.done');
   if (!adventure.knows('builders_wand')) {
     const gardens = adventure.thingsOf('garden'), solved = gardens.filter(g => g.state.solved === true).length;
-    if (!solved) return says('Solve the fence puzzles. The dirt path leads to the first one.');
-    if (solved < gardens.length) return says(`Solve the fence puzzles. You have ${solved} of ${gardens.length}! The next one is further into the forest.`);
-    return says('The fence puzzles are solved! Open the chest behind the last one.');
+    if (!solved) return says('small.start');
+    if (solved < gardens.length) return says('small.some', { solved, all: gardens.length });
+    return says('small.chest');
   }
   if (!armed && !bag.builders_wand) {
-    if (!adventure.thingsOf('workbench').length) return bag.workbench ? says('Put your workbench down somewhere nice.') : make(adventure, player, 'workbench');
+    if (!adventure.thingsOf('workbench').length) return bag.workbench ? says('putBench') : make(adventure, player, 'workbench');
     return make(adventure, player, 'builders_wand');
   }
   if (!armed && !adventure.knows('thorn_sword'))
-    return bag.chest_key ? says('Your key opens the chest in the Mushroom Hollow. Follow the stone path there.') : says('Follow the stone path to the Mushroom Hollow. Solve the puzzle of stacked stones there.');
+    return bag.chest_key ? says('small.key') : says('small.stones');
   if (!armed) return make(adventure, player, 'thorn_sword');
-  return says('You have a weapon! Follow the stone path to the Mushroom Hollow and defeat the crusty one.');
+  return says('small.armed');
 }
 
-const topicOf = ({ about, text }: WimSays) => about ?? text;
-/** What Wim would talk about now. null while it is still in its lantern. */
-export const wimsTopic = (adventure: Adventure, player: Player) => (lanternOf(adventure.thingsOf('wim_lantern'))?.state.lit ? topicOf(nextStep(adventure, player)) : null);
-const heardNote = (adventure: Adventure, player: Player) => `wim:${adventure.key(player)}`;
-/** What it told this person last. */
-export const heardFromWim = (adventure: Adventure, player: Player) => adventure.recall(heardNote(adventure, player)) ?? null;
+const partedNote = (adventure: Adventure, player: Player) => `wim:parted:${adventure.key(player)}`;
 
 export const wim: Feature = {
-  open: putLantern,
-  use: {
-    wim_lantern(adventure, _player, lantern) { if (!lantern.state.lit) adventure.change(lantern, { lit: true }); },
-  },
-  /** { talk: true }: they talk to it. */
-  ask(adventure, player, { talk }) {
-    const at = wimIn(adventure.things.values());
-    if (talk !== true || !at || Math.hypot(player.x - at.x, player.z - at.z) > NEAR) return;
-    const next = nextStep(adventure, player), topic = topicOf(next);
-    if (heardFromWim(adventure, player) !== topic) adventure.remember(heardNote(adventure, player), topic);
+  joined(adventure, player) { if (adventure.gear && hasWim(adventure.thingsOf('ruin'))) adventure.news('wim', { parted: adventure.recall(partedNote(adventure, player)) === true }, player); },
+  /** { talk: true }: they talk to it. { parted: true }: it has told them that they can go on without it. */
+  ask(adventure, player, { talk, parted }) {
+    if (parted === true && adventure.gear) adventure.remember(partedNote(adventure, player), true);
+    if (talk !== true || !hasWim(adventure.thingsOf('ruin'))) return;
+    const next = nextStep(adventure, player);
+    // Where the goals don't show from the start, they come from Wim. In worlds with gear this note is for the tablet, a step of the longer trail.
+    if (!adventure.gear && !hasGoals(adventure, player)) adventure.remember(goalsNote(adventure, player), true);
     adventure.news('wim', next as unknown as Note, player);
   },
 };

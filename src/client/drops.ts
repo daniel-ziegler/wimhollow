@@ -11,6 +11,9 @@ export interface Drop {
 function drops(): Drop[] { try { const kept: unknown = JSON.parse(localStorage.getItem(KEPT) ?? '[]'); return Array.isArray(kept) ? kept as Drop[] : []; } catch { return []; } }
 function keep(all: Drop[]) { try { localStorage.setItem(KEPT, JSON.stringify(all.slice(-LAST))); } catch { /* private browsing */ } }
 
+/** The front door gave no answer when somebody wanted to come in. */
+export function noAnswer(said: string) { keep([...drops(), { at: Date.now(), build: __BUILD__.slice(0, 7), code: 0, said, open: null, online: navigator.onLine, seen: !document.hidden }]); }
+
 /** Follows one connection from break to break. */
 export class Drops {
   private since: { at: number; tries: number } | null = null;

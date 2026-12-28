@@ -1,7 +1,11 @@
 // How the Whirligill looks and moves: a little chanterelle that hops on its one point and spins like a top. From the concept art.
 import * as THREE from 'three';
+import type { Core } from './cores';
+import type { Spots } from './rank-looks';
 import { WHIRL, WHIRLIGILL } from '../../../rules/features/kinds/whirl';
 import { softBrow, even, eye, MARK, onEgg, piece, spot, type Egg } from '../face';
+import { reactsOf } from '../../../rules/features/reacts';
+import { springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { flashOf, litPart } from './lit';
 import { COLORS } from '../palette';
@@ -92,8 +96,15 @@ export class WhirlFigure {
   get bare() { return Object.values(this.faces); }
   dispose() { this.flash.dispose(); }
 
+  /** Where its tier and traits show. */
+  get spots(): Spots[] {
+    const { flash, body } = this;
+    return [{ flash, size: 0.8, head: { on: body, at: [0, 0.56, 0], wide: 0.2 }, brow: { on: body, at: [0.1, 0.38, 0.215], turn: 0.4 }, neck: { on: body, at: [0, 0.13, 0], wide: 0.13 }, back: { on: body, at: [0, 0.42, -0.2], wide: 0.17 },
+      hands: this.arms.map((on, i) => ({ on, at: [i ? 0.16 : -0.16, -0.09, 0.08], way: [i ? 0.6 : -0.6, 0, 1] })) }];
+  }
+  get core(): Core { return { on: this.body, at: [0, 0.34, 0], wide: 0.27 }; }
   pose(top: SeenImp, now: number, seconds: number) {
-    const { state, t } = top, time = now / 1000 + top.id * 1.7, sinceHit = (now - top.hitAt) / 1000, walk = clamp(top.speed / WHIRLIGILL.speed), spins = state === 'rush' || state === 'slash';
+    const { state, t } = top, time = now / 1000 + top.id * 1.7, sinceHit = (now - top.hitAt) / 1000, reacts = reactsOf(top.kind), walk = clamp(top.speed / WHIRLIGILL.speed), spins = state === 'rush' || state === 'slash';
     // It hops along on its point, and never stands quite still.
     this.hop += seconds * (3.2 + 9 * walk);
     const jump = Math.abs(Math.sin(this.hop));
@@ -107,8 +118,8 @@ export class WhirlFigure {
         const q = clamp(t / WHIRLIGILL.tired), wide = 0.42 * (1 - smooth(clamp((q - 0.6) / 0.4))); y = 0; whir = 0;
         pitch = UP * (1 - wide) + Math.sin(time * 7) * wide; roll = Math.cos(time * 7) * wide; extra = (1 - q) ** 2 * 7; arms = 0.9 * (1 - q); break;
       }
-      case 'hurt': { const e = 1 - smooth(clamp(t / WHIRLIGILL.hurt)); pitch = UP - 0.5 * e; roll = Math.sin(t / 40) * 0.2 * e; arms = 1.2 * e; break; }
-      case 'dead': { const q = clamp(t / 280); y = Math.sin(q * Math.PI) * 0.5; pitch = UP - 1.2 * q; extra = q * 9; size = 1 - q * 0.3; arms = 1.3; break; }
+      case 'hurt': { const e = reacts.bend * (1 - smooth(clamp(t / WHIRLIGILL.hurt))); pitch = UP - 0.5 * e; roll = Math.sin(t / 40) * 0.2 * e; arms = 1.2 * e; break; }
+      case 'dead': { const q = clamp(t / 280); y = Math.sin(q * Math.PI) * 0.5 * reacts.fling; pitch = UP - 1.2 * q; extra = q * 9 * reacts.fling; size = 1 - q * 0.3; arms = 1.3; break; }
       case 'sprout': { const e = out3(clamp(t / WHIRLIGILL.sprout)); y = -0.8 * (1 - e); extra = (1 - e) * 9; break; }
     }
     this.whir += (whir - this.whir) * Math.min(1, seconds * 14);
@@ -116,7 +127,7 @@ export class WhirlFigure {
     const shape = Math.round(this.blades * (OPEN.length - 1));
     this.rims.forEach((r, i) => { r.visible = i === shape; });
     if (spins) this.turned += TURNS * seconds; else this.turned = 0;
-    const squash = sinceHit < 0.4 ? -0.24 * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 26) : 0;
+    const squash = springOf(top.kind, sinceHit, 0.24);
     tall *= 1 + squash;
     const wide = 1 / Math.sqrt(tall);
     this.group.visible = !(state === 'dead' && t > 300);
@@ -129,7 +140,7 @@ export class WhirlFigure {
     this.streaks.visible = this.whir > 0.05; this.streaks.rotation.y = this.turned * 1.35; this.streaks.scale.setScalar(0.6 + 0.4 * this.whir);
     const dizzy = state === 'hurt' || state === 'dead' || state === 'slash' || (state === 'tired' && t < WHIRLIGILL.tired * 0.85) || sinceHit < 0.2 || !!top.wince, angry = !dizzy && (state === 'wind' || state === 'rush');
     this.faces.dizzy.visible = dizzy; this.faces.angry.visible = angry; this.faces.calm.visible = !dizzy && !angry;
-    const white = 1.6 - sinceHit * 11;
+    const white = whiteAt(top.kind, sinceHit);
     this.flash.color.set(COLORS.golds[3]); this.flash.opacity = clamp(white); this.flash.visible = white > 0.01;
   }
 }

@@ -2,6 +2,7 @@
 // (objects.ts is older and simpler: decorations that people place, with nothing to remember.)
 
 import { ROCK_WIDE } from './mining';
+import { nearestOnWall } from './wall-forms';
 
 /** Small and flat, because all of it is sent and saved each time it changes. */
 export type ThingState = Record<string, string | number | boolean>;
@@ -15,6 +16,7 @@ export interface ThingInfo {
   /**
    * Set this to keep it on the grid. A 'floor' fills a tile. An 'edge' is a wall or door on the line between two tiles,
    * one tile long: along x, or along z when its `turn` is 1. Its radius is half its thickness.
+   * With a `form`, a wall slants or bends through a tile instead, see wall-forms.ts.
    */
   grid?: 'floor' | 'edge';
   /** What a new one starts with. Older saved things also get any field added here later. */
@@ -48,18 +50,47 @@ export const THINGS = {
   /** 0 is a planted seed, 1 a sprout, 2 has buds and 3 is ready to pick. until says when the next stage comes. See features/plants.ts. */
   gem_plant: { name: 'Gem plant', radius: 0, state: { stage: 0, until: 0 }, use: s => (Number(s.stage) >= 3 ? 'Pick' : null) },
   /** crop is what grows in it, by its name in crops.ts, with the same stages. wet says when the soil dries, and days on how many days it was watered. The four planters of a garden plot share a bed. See features/farming.ts. */
-  planter: { name: 'Planter', radius: 0.4, state: { crop: '', stage: 0, until: 0, wet: 0, days: 0, bed: 0, turn: 0 }, use: s => (s.crop ? (Number(s.stage) >= 3 ? 'Pick' : null) : 'Plant') },
+  planter: { name: 'Planter', radius: 0.4, state: { crop: '', stage: 0, until: 0, wet: 0, days: 0, bed: 0, turn: 0, faster: 1 }, use: s => (s.crop ? (Number(s.stage) >= 3 ? 'Pick' : null) : 'Plant') },
   /** Crops that grow wild, back after a while. See features/wild-crops.ts. */
   wild_dewberry: { name: 'Dewberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_bellsquash: { name: 'Bellsquash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_moonmorel: { name: 'Moonmorels', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_cloudberry: { name: 'Cloudberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_starberry: { name: 'Star berries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   /** A rock to mine, see features/mining.ts. ore is what it is of, by its name in rules/mining.ts, and shape only changes its looks. While it is gone, until says when it comes back. */
   ore_rock: { name: 'Rock', radius: s => (s.gone ? 0 : ROCK_WIDE), state: { ore: 'stone', shape: 0, gone: false, until: 0 } },
+  /** A tree to cut with an axe, see features/chopping.ts. wood is which, by its name in rules/chopping.ts. While it is gone, until says when it comes back. */
+  /** Worlds from before every tree could be cut had these. features/chopping.ts takes them away. */
+  wood_tree: { name: 'Tree', radius: 0, state: { wood: 'birch', gone: false, until: 0 } },
+  /** Lies on the river, or on the sand once somebody rode it down. ridden: someone is in it, and then it is drawn where they are. See features/canoe.ts. */
+  canoe: { name: 'Canoe', radius: 0, state: { turn: 0, afloat: true, ridden: false }, use: s => (s.ridden ? null : s.afloat ? 'Get in' : 'Take') },
+  /** The trader at the end of the river. It never leaves its place, see features/trader.ts. */
+  trader: { name: 'Ondalo', radius: 0.68, state: {} },
+  wild_elderberry: { name: 'Moonlit elderberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_bell_oats: { name: 'Bell oats', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_crook_barley: { name: 'Crook barley', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_lantern_gourd: { name: 'Lantern gourds', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_acorn_squash: { name: 'Acorn squash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_unicorn_carrot: { name: 'Unicorn carrots', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_bilberry: { name: 'Starry bilberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_buckwheat: { name: 'Gilded buckwheat', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_braided_rye: { name: 'Braided rye', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_button_squash: { name: 'Button squash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_dusk_gourd: { name: 'Dusk gourds', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_heartbeet: { name: 'Heartbeets', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_moon_truffle: { name: 'Moon truffles', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   workbench: { name: 'Workbench', radius: 0.65, state: {}, use: () => 'Craft' },
-  wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0 } },
+  /** A fire with a pot. While something cooks, mix lists what is in it, dish says what comes out, and until says when, and by is who cooks. See features/cooking.ts. */
+  cooking_fire: { name: 'Cooking fire', radius: 0.62, state: { mix: '', dish: '', until: 0, by: 0 }, use: s => (s.mix ? null : 'Cook') },
+  /** Where salads are chopped. See features/chopping.ts. */
+  chopping_table: { name: 'Chopping table', radius: 1, state: {}, use: () => 'Chop' },
+  wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0, form: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
   door: { name: 'Door', radius: s => (s.open ? 0 : 0.08), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
+  /** Low walls for around a yard, and the gate in them. shape only changes how the stones lie. With a lantern inside, nothing bothers people in there while nights are dangerous, see homes.ts. */
+  stone_wall: { name: 'Stone wall', radius: 0.13, grid: 'edge', state: { turn: 0, shape: 0, form: 0 } },
+  stone_gate: { name: 'Gate', radius: s => (s.open ? 0 : 0.1), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
+  lantern: { name: 'Lantern', radius: 0.3, state: {} },
   /** For keeping things in. Its state also holds how many there are of each item, see features/storage.ts. */
   storage_chest: { name: 'Storage chest', radius: 0.45, state: {}, use: () => 'Open' },
   /** What a thief dropped, which walking there picks up. With `placed`, someone dropped it out of their bar, and it waits for Use. See features/storage.ts. */
@@ -67,8 +98,6 @@ export const THINGS = {
   /** The old ruin with the tablet, all in one, and the round spots in it that nobody walks through. See features/ruin.ts. */
   ruin: { name: 'Ruin', radius: 0, state: {} },
   ruin_stone: { name: 'Old stone', radius: s => Number(s.wide), state: { wide: 0.4 } },
-  /** The lantern beside the ruin that Wim comes out of. Once lit it stays lit. See features/wim.ts. */
-  wim_lantern: { name: 'Lantern', radius: 0.25, state: { lit: false }, use: s => (s.lit ? null : 'Light') },
   /** Where people level up, each person once at each, in worlds with gear. name says which it is. Who has used it isn't in here, because that is different for everyone: see features/levels.ts. */
   shrine: { name: 'Shrine', radius: 0.62, state: { name: '' } },
   /** What gives an area of the wide land its character: tents, thistles and so on. See features/regions.ts. */
@@ -83,11 +112,16 @@ export type ThingKind = keyof typeof THINGS;
 export const isThingKind = (value: unknown): value is ThingKind => typeof value === 'string' && Object.hasOwn(THINGS, value);
 export const thingInfo = (kind: ThingKind): ThingInfo => THINGS[kind];
 export const solidRadius = ({ kind, state }: Thing) => { const { radius } = thingInfo(kind); return typeof radius === 'number' ? radius : radius(state); };
-/** The point of a thing that is nearest to a spot: its middle, or for a wall or door anywhere along it. */
-export function nearestOn({ kind, x, z, state }: Thing, to: { x: number; z: number }): { x: number; z: number } {
-  if (thingInfo(kind).grid !== 'edge') return { x, z };
-  const along = (middle: number, at: number) => Math.max(middle - 0.5, Math.min(middle + 0.5, at));
-  return Number(state.turn) % 2 ? { x, z: along(z, to.z) } : { x: along(x, to.x), z };
+/** The point of a thing that is nearest to a spot: its middle, or anywhere along a wall, a door or a canoe. */
+export function nearestOn(thing: Thing, to: { x: number; z: number }): { x: number; z: number } {
+  const { kind, x, z, state } = thing;
+  if (kind === 'canoe') {
+    const way = Number(state.turn) * Math.PI / 2, dx = Math.sin(way), dz = Math.cos(way), on = Math.max(-1.3, Math.min(1.3, (to.x - x) * dx + (to.z - z) * dz));
+    return { x: x + dx * on, z: z + dz * on };
+  }
+  return thingInfo(kind).grid === 'edge' ? nearestOnWall(thing, to) : { x, z };
 }
+/** How far someone is from a thing, as far as reaching it goes. */
+export const farFrom = (thing: Thing, from: { x: number; z: number }) => { const at = nearestOn(thing, from); return Math.hypot(at.x - from.x, at.z - from.z); };
 /** The word for using it now, or null. */
 export const useWord = ({ kind, state }: Thing) => thingInfo(kind).use?.(state) ?? null;

@@ -1,19 +1,25 @@
-// The builder's wand: hold it from the bar, choose a wall, floor, door or storage chest, and press the ground. There is no text.
-// A mouse draws a row of walls or floors while you hold it, and its right button takes one back. On a touch screen each tap is one piece, and holding still walks.
-import { costOf, inReach, PIECES, placeFor, planFor } from '../../../rules/features/building-plan';
+// The builder's wand: take it in hand with B or its slot, choose a wall, floor or door, and press the ground. A stone wall in hand does the same with stone walls and gates. There is no text.
+// Above them, while a wall is chosen, is how it stands: straight, slanting, or curved, small or large. T turns it, and so does the button for it on a touch screen.
+// A mouse draws a row of walls or floors while you hold it, and its right button takes one back. R goes on to the next piece, and Q leaves, as B and Escape do. On a touch screen each tap is one piece, and holding still walks.
+import { costOf, inReach, isStone, isWall, PIECES, placeFor, planFor, STONE_PIECES } from '../../../rules/features/building-plan';
 import { holds } from '../../../rules/items';
 import { edgeAt, pieceAt, placeOf } from '../../../rules/spots';
 import { nearestOn, thingInfo, type Thing } from '../../../rules/things';
+import { floorParts } from '../../../rules/floor-parts';
+import { CURVE, DIAGONAL, formOf, LARGE_CURVE, pathOf, STRAIGHT, TURNS, type Form } from '../../../rules/wall-forms';
 import { wand, type Aim, type WandTool } from '../../building';
 import './building.css';
-import { PICTURES, TWIGS } from './building-pictures';
+import { formPicture, PICTURES, STONES, TURN, TWIGS } from './building-pictures';
 import type { StartScreen } from './screen';
 
 interface Spot { x: number; z: number }
-const TOOLS: readonly WandTool[] = [...PIECES, 'take'];
-const NAMES: Record<WandTool, string> = { wall: 'Wall', floor: 'Floor', door: 'Door', storage_chest: 'Storage chest', take: 'Take back' };
+const TOOLS: Record<typeof wand.kit, readonly WandTool[]> = { wand: [...PIECES, 'take'], stone: [...STONE_PIECES, 'take'] };
+/** Those that a mouse draws a row of. */
+const isRow = (tool: WandTool) => tool === 'wall' || tool === 'stone_wall' || tool === 'floor';
+const NAMES: Record<WandTool, string> = { wall: 'Wall', floor: 'Floor', door: 'Door', stone_wall: 'Stone wall', stone_gate: 'Gate', take: 'Take back' };
 /** The view looks down at 40 degrees, so a point this high hides the ground this many tiles behind it. */
 const LEAN = 1 / Math.tan((40 * Math.PI) / 180), WALL_TOP = 1.3;
+const FORMS: readonly { form: Form; name: string }[] = [{ form: STRAIGHT, name: 'Straight' }, { form: DIAGONAL, name: 'Diagonal' }, { form: CURVE, name: 'Small curve' }, { form: LARGE_CURVE, name: 'Large curve' }];
 const CORNER = 0.42; // how near the mouse must come to a corner for a wall to go there
 const FORGET_MS = 900; // how long to wait for the server before asking for the same tile again
 
@@ -27,10 +33,30 @@ export const building: StartScreen = app => {
   };
   const bar = document.createElement('div'), row = document.createElement('div');
   bar.id = 'build'; row.setAttribute('role', 'toolbar'); row.setAttribute('aria-label', 'What to build');
-  const buttons = TOOLS.map(tool => { const b = button(NAMES[tool], PICTURES[tool], () => choose(tool)); row.append(b); return b; });
-  bar.innerHTML = TWIGS; bar.append(row);
+  const buttons = (Object.keys(NAMES) as WandTool[]).map(tool => { const b = button(NAMES[tool], PICTURES[tool], () => choose(tool)); row.append(b); return { tool, b }; });
+  const stop = button('Stop building', '×', () => wand.stop());
+  stop.className = 'stop'; row.append(stop);
+  const how = document.createElement('div');
+  how.className = 'how'; how.setAttribute('role', 'toolbar'); how.setAttribute('aria-label', 'How the wall stands');
+  const forms = FORMS.map(({ form, name }) => { const b = button(name, '', () => { wand.form = form; wand.turn = 0; show(); }); how.append(b); return { form, b }; });
+  const turner = button('Turn', TURN, () => turnOn()); turner.className = 'turn'; how.append(turner);
+  bar.innerHTML = TWIGS + STONES; bar.append(how, row);
   hud.append(bar);
-  const next = () => TOOLS[(TOOLS.indexOf(wand.tool) + 1) % TOOLS.length]!;
+  const next = () => { const tools = TOOLS[wand.kit]; return tools[(tools.indexOf(wand.tool) + 1) % tools.length]!; };
+
+  /** The next way to stand. A straight wall goes on to both diagonals, and they back to it. */
+  const turnOn = () => {
+    if (wand.form >= CURVE) wand.turn = (wand.turn + 1) % TURNS[wand.form];
+    else if (wand.form === STRAIGHT) { wand.form = DIAGONAL; wand.turn = 0; } else if (wand.turn === 0) wand.turn = 1; else { wand.form = STRAIGHT; wand.turn = 0; }
+    show();
+  };
+  /** A wall as it lies on the screen, for its button. */
+  const pictureOf = (form: Form) => {
+    const o = app.ground(0, 0), a = app.ground(100, 0), b = app.ground(0, 100), ax = (a.x - o.x) / 100, az = (a.z - o.z) / 100, bx = (b.x - o.x) / 100, bz = (b.z - o.z) / 100, whole = ax * bz - az * bx || 1;
+    const turn = form === wand.form ? wand.turn : 0;
+    return formPicture(pathOf({ x: 0, z: 0, state: { form, turn } }, form >= CURVE ? 8 : 1).map(({ x, z }) => ({ x: (x * bz - z * bx) / whole, y: (z * ax - x * az) / whole })), wand.kit === 'stone', form === CURVE ? 19 : 32);
+  };
+  const drawn = new Map<Element, string>();
 
   /** Where the mouse is on the screen. */
   let mouse: { x: number; y: number } | null = null;
@@ -42,10 +68,22 @@ export const building: StartScreen = app => {
   const show = () => {
     bar.hidden = !wand.out;
     document.body.classList.toggle('building', wand.out);
-    buttons.forEach((b, i) => { b.setAttribute('aria-pressed', String(TOOLS[i] === wand.tool)); b.classList.toggle('next', TOOLS[i] === next()); });
-    const { branch = 0 } = app.game.bag;
-    buttons.forEach((b, i) => { const tool = TOOLS[i]!; b.classList.toggle('poor', tool !== 'take' && !holds(app.game.bag, costOf(tool))); });
+    bar.dataset.kit = wand.kit;
+    const { branch = 0, stone_wall = 0 } = app.game.bag;
+    how.hidden = !isWall(wand.tool);
+    if (wand.out && !how.hidden) for (const { form, b } of forms) {
+      b.setAttribute('aria-pressed', String(form === wand.form));
+      b.classList.toggle('poor', isWall(wand.tool) && !holds(app.game.bag, costOf(wand.tool, form)));
+      const picture = pictureOf(form);
+      if (drawn.get(b) !== picture) { drawn.set(b, picture); b.innerHTML = picture; }
+    }
+    for (const { tool, b } of buttons) {
+      b.hidden = !TOOLS[wand.kit].includes(tool);
+      b.setAttribute('aria-pressed', String(tool === wand.tool)); b.classList.toggle('next', tool === next());
+      b.classList.toggle('poor', tool !== 'take' && !holds(app.game.bag, costOf(tool)));
+    }
     bar.querySelectorAll('#twigs g').forEach((twig, i) => twig.classList.toggle('none', i >= branch));
+    bar.querySelectorAll('#stones g').forEach((stone, i) => stone.classList.toggle('none', i >= stone_wall));
   };
   /** At a fence puzzle the hand draws the fence, so the wand stays away. */
   const busy = () => document.body.classList.contains('at-garden');
@@ -65,8 +103,6 @@ export const building: StartScreen = app => {
     }
     return undefined;
   };
-  /** The chest that is drawn at a point. It is about half a tile high. */
-  const chestNear = (at: Spot): Thing | undefined => [...app.game.land.things.values()].find(t => t.kind === 'storage_chest' && Math.hypot(t.x - at.x, t.z - at.z) < 0.6);
   /** The piece that is drawn at a point of the screen, if `at` is the ground under that point. Walls stand in front of the ground behind them. */
   const pieceUnder = (at: Spot): Thing | undefined => {
     const a = app.ground(0, 0), b = app.ground(0, 10), long = Math.hypot(b.x - a.x, b.z - a.z) || 1;
@@ -74,23 +110,25 @@ export const building: StartScreen = app => {
       const back = (up * LEAN) / long, wall = wallNear({ x: at.x + (b.x - a.x) * back, z: at.z + (b.z - a.z) * back }, 0.13);
       if (wall) return wall;
     }
-    return wallNear(at, 0.25) ?? chestNear(at) ?? pieceAt(app.game.land, 'floor', placeOf('floor', at.x, at.z));
+    return wallNear(at, 0.25) ?? pieceAt(app.game.land, 'floor', placeOf('floor', at.x, at.z));
   };
   const aimAt = (at: Spot, tool = wand.tool): Aim | null => {
     const { land, position, bag } = app.game;
-    if (tool === 'take') { const thing = pieceUnder(at); return thing && inReach(position, thing) ? { take: thing } : null; }
-    const under = tool === 'door' ? pieceUnder(at) : undefined, { x, z } = under && under.kind !== 'floor' ? under : at, place = placeFor(tool, x, z);
+    if (tool === 'take') { const thing = pieceUnder(at); return thing && inReach(position, thing) && (wand.kit === 'wand' || isStone(thing.kind)) ? { take: thing } : null; }
+    const under = tool === 'door' || tool === 'stone_gate' ? pieceUnder(at) : undefined, { x, z } = under && under.kind !== 'floor' ? under : at, place = placeFor(tool, x, z, wand.form, wand.turn);
     if (!inReach(position, place)) return null;
-    const plan = planFor(land, people(), tool, x, z), done = tool === 'storage_chest' ? chestNear(place) !== undefined : pieceAt(land, tool === 'floor' ? 'floor' : 'edge', place)?.kind === tool;
-    return { build: tool, plan: plan ?? place, allowed: plan !== null && (plan.instead !== undefined || holds(bag, costOf(tool))), done };
+    const plan = planFor(land, people(), tool, x, z, wand.form, wand.turn), there = pieceAt(land, tool === 'floor' ? 'floor' : 'edge', place), filled = tool === 'floor' && !there && land.cutOn(Math.floor(place.x), Math.floor(place.z)) !== undefined && floorParts(land.things.values()).some(p => p.x === place.x - 0.5 && p.z === place.z - 0.5);
+    // A floor beside a slanting or curved wall has filled the tile up to it already.
+    const done = filled || there?.kind === tool && (!place.form || (formOf(there.state) === place.form && Number(there.state.turn) === place.turn));
+    return { build: tool, plan: plan ?? place, allowed: plan !== null && (plan.instead !== undefined || holds(bag, costOf(tool, place.form))), done };
   };
   /** Does it. Returns whether it could. */
   const act = (aim: Aim): boolean => {
     if ('build' in aim && (aim.done || !aim.allowed)) return aim.done;
-    const { x, z } = 'take' in aim ? aim.take : aim.plan, key = `${'take' in aim ? 'take' : aim.build} ${x} ${z}`, now = performance.now();
+    const { x, z } = 'take' in aim ? aim.take : aim.plan, key = `${'take' in aim ? 'take' : `${aim.build}${aim.plan.form ?? 0}${aim.plan.turn ?? 0}`} ${x} ${z}`, now = performance.now();
     if (now - (asked.get(key) ?? -Infinity) < FORGET_MS) return true;
     asked.set(key, now);
-    app.ask('building', 'take' in aim ? { take: aim.take.id } : { build: aim.build, x, z });
+    app.ask('building', 'take' in aim ? { take: aim.take.id } : { build: aim.build, x, z, ...(aim.plan.form && { form: aim.plan.form, turn: aim.plan.turn }) });
     return true;
   };
   const buildAt = (at: Spot) => { const aim = aimAt(at); if (aim) act(aim); };
@@ -98,7 +136,14 @@ export const building: StartScreen = app => {
   const stepTo = ({ x, z }: Spot, to: Spot): Spot => (Math.abs(to.x - x) > Math.abs(to.z - z) ? { x: x + Math.sign(to.x - x), z } : { x, z: z + Math.sign(to.z - z) });
   /** Goes on with the row as the mouse moves. Floors follow its tiles. Walls follow the corners it comes near, so a shaky hand still draws a straight wall. */
   const drawTo = (now: Spot) => {
-    if (!drag || (wand.tool !== 'wall' && wand.tool !== 'floor')) return;
+    if (!drag || !isRow(wand.tool)) return;
+    if (isWall(wand.tool) && wand.form) {
+      // A diagonal goes on from corner to corner in its own direction. Curves are put one at a time.
+      if (wand.form !== DIAGONAL) return;
+      const way = wand.turn ? 1 : -1, { at } = drag, on = Math.round(((now.x - at.x) + (now.z - at.z) * way) / 2);
+      for (let i = 0; i < Math.min(200, Math.abs(on)); i++) { const { x, z } = drag.at; buildAt(drag.at = { x: x + Math.sign(on), z: z + Math.sign(on) * way }); }
+      return;
+    }
     const { from } = drag, steps = Math.min(200, Math.ceil(Math.hypot(now.x - from.x, now.z - from.z) / 0.2));
     drag.from = now;
     for (let i = 1; i <= steps; i++) {
@@ -118,7 +163,7 @@ export const building: StartScreen = app => {
     }
   };
   const startAt = (at: Spot): Spot => {
-    if (wand.tool === 'floor') return placeOf('floor', at.x, at.z);
+    if (wand.tool === 'floor' || wand.form) return placeOf('floor', at.x, at.z);
     // The end of the first wall that is nearer to the hand.
     const { x, z, turn } = edgeAt(at.x, at.z);
     return turn ? { x, z: Math.round(at.z) } : { x: Math.round(at.x), z };
@@ -145,9 +190,11 @@ export const building: StartScreen = app => {
     welcome() { asked.clear(); hold(false); },
     changed() { show(); },
     key(code) {
-      if (code !== 'KeyQ' || !wand.out) return false;
-      choose(next());
-      return true;
+      if (!wand.out) return false;
+      if (code === 'KeyR') { choose(next()); return true; }
+      if (code === 'KeyT' && isWall(wand.tool)) { turnOn(); return true; }
+      if (code === 'KeyQ') { wand.stop(); return true; }
+      return false;
     },
     tap(x, z) {
       const aim = wand.out ? aimAt({ x, z }) : null;
@@ -156,7 +203,8 @@ export const building: StartScreen = app => {
       return true;
     },
     frame() {
-      const out = app.held === 'builders_wand' && !busy();
+      const kit = app.held === 'stone_wall' ? 'stone' : 'wand', out = (kit === 'stone' || app.held === 'builders_wand') && !busy();
+      if (out && kit !== wand.kit) { wand.kit = kit; choose(TOOLS[kit][0]!); }
       if (out !== wand.out) hold(out);
       wand.aim = wand.out && mouse ? aimAt(app.ground(mouse.x, mouse.y)) : null;
     },

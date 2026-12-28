@@ -1,7 +1,7 @@
 // Walking to something you clicked or pointed at with E, and gathering it there. Any other key, click or touch ends it.
 import { STEP_MS, USE_REACH } from '../rules/config';
 import type { Move } from '../rules/land';
-import { solidRadius, useWord, type Thing } from '../rules/things';
+import { farFrom, solidRadius, useWord, type Thing } from '../rules/things';
 import { wayAround } from '../rules/features/way';
 import type { Game } from './game';
 
@@ -24,8 +24,8 @@ export class Errand {
   private steps = 0; private stuck = 0; private planned = 0;
 
   constructor(private readonly game: Game, private readonly use: (thing: Thing) => void, private readonly say: (text: string) => void) {
-    // First of all listeners, so that whatever was pressed can begin a new one.
-    window.addEventListener('keydown', e => { if (!e.repeat) this.stop(); }, true);
+    // First of all listeners, so that whatever was pressed can begin a new one. Control and C only explain words, see ui/words.ts.
+    window.addEventListener('keydown', e => { if (!e.repeat && e.key !== 'Control' && e.code !== 'KeyC') this.stop(); }, true);
     window.addEventListener('pointerdown', () => this.stop(), true);
     window.addEventListener('blur', () => this.stop());
   }
@@ -61,7 +61,7 @@ export class Errand {
   }
 
   private arrive(thing: Thing) { this.stop(); if (useWord(thing)) this.use(thing); return null; }
-  private far({ x, z }: Thing) { const { position } = this.game; return Math.hypot(x - position.x, z - position.z); }
+  private far(thing: Thing) { return farFrom(thing, this.game.position); }
   /** Nobody can stand in a planter, so the way there ends beside it. */
   private beside(thing: Thing) {
     const far = this.far(thing), { position } = this.game;

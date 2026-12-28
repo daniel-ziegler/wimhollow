@@ -1,0 +1,31 @@
+// Links that open the game right in the thing to test: ?test=knives. Each is a name for what could also stand in the address.
+// docs/guide/test-links.md says what can be asked for. Add a line here when a link is used more than once.
+import { FRESH } from './fresh';
+import { FIRST_BAG, FRESH_CRAFT } from './fresh-craft';
+
+const COMBAT = 'show=feel&foes=cub,imp*3,hive', CRAFT = 'world=yard&show=craft';
+export const TEST_LINKS: Readonly<Record<string, string>> = {
+  // Everything about combat is on this one page. Its lines, such as ?test=spear, are in fresh.ts.
+  ...Object.fromEntries(FRESH.map(({ id }) => [id, `${COMBAT}&about=${id}`])),
+  feel: COMBAT,
+  // Everything about gathering and crafting is on this one. Its lines, such as ?test=chest, are in fresh-craft.ts.
+  ...Object.fromEntries(FRESH_CRAFT.map(({ id, bag }) => [id, `${CRAFT}&about=${id}&bag=${bag}`])),
+  craft: `${CRAFT}&bag=${FIRST_BAG}`,
+  farm: 'world=gear&show=farm',
+  cooking: 'world=gear&show=cooking&at=55.4,65.9',
+  crops: 'world=gear&show=crops',
+  mountain: 'world=gear&show=mountain',
+  seamantis: 'world=gear&show=seamantis',
+  bellwether: 'world=gear&show=bellwether',
+  canoe: 'world=wide&show=canoe&quiet',
+  trader: 'world=wide&show=trader&quiet',
+  house: 'show=house&quiet',
+  walls: 'world=wide&show=walls&quiet&time=day&at=232,258',
+  // Both 70 seconds before dusk, so that Wim's warning comes first: the first dangerous night, and a later one in a yard.
+  night: 'world=wide&show=night&quiet&at=291,168&from=530',
+  yard: 'world=wide&show=night-yard&quiet&at=291,168&from=530',
+  // These were pages of their own. There is only one place for combat, so they open it too. What they had besides is still there as show=numbers, show=between and show=moves.
+  'number-looks': `${COMBAT}&about=numbers`, boards: `${COMBAT}&about=patchwork`, moves: `${COMBAT}&about=whip`,
+  // For links to what was about off-hands, which are gone.
+  ...Object.fromEntries(['quiver', 'buckle', 'offhands', 'knives'].map(id => [id, COMBAT])),
+};

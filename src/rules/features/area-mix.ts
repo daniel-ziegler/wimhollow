@@ -22,8 +22,8 @@ export const AMOUNTS = {
   stone: { meadow: 22, giants: 3, birches: 3, flowers: 3, brook: 14, 'region-down': 2 },
   // Most of them close to the start, where people need them first.
   gem_seed: { meadow: 14, flowers: 4, birches: 2, 'region-down2': 1 },
-  amber: { meadow: 6, giants: 20, 'region-honey': 6 },
   golden_acorn: { meadow: 2, giants: 9, 'region-camp2': 1 },
+  // Those beside ponds don't count: each pond has none, one or two by its size, see `reedsAtPonds` in gathering-wide.ts.
   reed: { meadow: 14, brook: 22 },
   glowcap: { hollow: 24, caps: 4, glow: 14, shelves: 4, puffs: 4, 'region-caps': 3, 'region-bells': 5 },
   // Beside those of the first part of the Hollow, which `truffleSpots` in crow.ts picks.
@@ -31,10 +31,25 @@ export const AMOUNTS = {
   moon_moss: { hollow: 6, caps: 2, shelves: 12, 'region-bells': 1 },
   wild_dewberry: { meadow: 4, birches: 8 },
   wild_bellsquash: { meadow: 4, flowers: 8 },
+  wild_starberry: { meadow: 6, birches: 4 },
   wild_moonmorel: { hollow: 2, glow: 2, puffs: 8 },
+  wild_elderberry: { meadow: 3, giants: 5 },
+  wild_bell_oats: { meadow: 3, flowers: 5 },
+  wild_crook_barley: { meadow: 3, birches: 5 },
+  wild_unicorn_carrot: { meadow: 4, flowers: 4 },
+  wild_lantern_gourd: { meadow: 3, brook: 5 },
+  wild_acorn_squash: { meadow: 4, giants: 4 },
+  wild_bilberry: { hollow: 3, caps: 5 },
+  wild_buckwheat: { hollow: 3, puffs: 5 },
+  wild_braided_rye: { hollow: 3, shelves: 5 },
+  wild_button_squash: { hollow: 4, caps: 4 },
+  wild_dusk_gourd: { hollow: 3, glow: 5 },
+  wild_heartbeet: { hollow: 3, shelves: 5 },
+  // The rarest one.
+  wild_moon_truffle: { hollow: 1, glow: 3 },
 } as const satisfies { readonly [thing: string]: Amounts };
 /** Saved with a world, as the note `gathering:spread`: which round of the amounts it has. */
-export const SPREAD = 3;
+export const SPREAD = 7;
 
 /** Takes as many of the spots in each place as belong there, as far from each other as that many can be. */
 export function share(land: Land, spots: readonly Spot[], amounts: Amounts, salt: number, clear: (spot: Spot) => boolean, widest = 32): Spot[] {
@@ -79,12 +94,9 @@ export const ON_WIDE_MOUNTAIN: { readonly [thing: string]: readonly (readonly [u
     [56.3,-0.7], [68.3,-2.2], [52.2,-12.0], [40.7,2.2], [42.3,13.8], [47.2,-4.2], // larch
     [94.8,-8.2], [83.8,-2.7], [108.8,-1.2], [93.5,1.2], [97.8,-17.0], [115.3,-11.5], // firs
   ],
-  amber: [
-    [66.0,-1.0], [46.3,2.2], [60.0,6.2], [43.0,10.8], // larch
-  ],
   reed: [
     [67.8,29.7], [55.3,25.2], [70.0,20.8], [80.3,28.3], [61.7,30.8], [74.8,21.5], // springs
-    [153.5,-6.8], [149.0,3.5], [131.2,-1.8], [131.2,-12.2], [148.8,-13.0], [157.3,1.0], // lake
+    [153.5,-6.8], [131.2,-1.8], // lake
   ],
 };
 

@@ -22,7 +22,7 @@ const LAID = {
   coal: [['thorn_sword', 0, 3, 3], ['acorn_shield', 2, 6, 2], ['leather_boots', 0, 5, 0], ['lightning_pendant', 3, 3, 2], ['hot_coal', 1, 1, 2], ['twin_cherry', 3, 4, 3], ['bramble_thorn', 4, 3, 2], ['quick_feather', 1, 4, 3], ['quilted_heart', 2, 4, 3], ['firefly', 0, 4, 3]],
   blocks: [['thorn_sword', 2, 2, 3], ['acorn_shield', 2, 4, 2], ['leather_boots', 3, 6, 0], ['lightning_pendant', 6, 2, 0], ['queen_bee', 3, 5, 3], ['queen_bee', 3, 3, 1], ['balm_leaf', 2, 3, 3], ['firefly', 5, 2, 2], ['bramble_thorn', 4, 1, 1], ['quick_feather', 6, 1, 1], ['quilted_heart', 4, 0, 2], ['quilted_heart', 5, 6, 2], ['ladybird', 6, 3, 3]],
   dodges: [['thorn_sword', 2, 3, 3], ['acorn_shield', 6, 1, 3], ['leather_boots', 3, 0, 3], ['lightning_pendant', 4, 5, 1], ['twin_cherry', 4, 1, 2], ['balm_leaf', 3, 2, 3], ['quick_feather', 3, 5, 0], ['bramble_thorn', 1, 3, 0], ['bramble_thorn', 4, 2, 1], ['ladybird', 5, 5, 0], ['quilted_heart', 1, 4, 0], ['firefly', 4, 4, 3]],
-  behind: [['thorn_sword', 2, 1, 0], ['acorn_shield', 5, 1, 0], ['leather_boots', 4, 2, 1], ['lightning_pendant', 5, 3, 0], ['bramble_thorn', 1, 2, 0], ['bramble_thorn', 1, 1, 0], ['quick_feather', 5, 4, 3], ['twin_cherry', 3, 1, 2], ['ladybird', 5, 2, 1], ['quick_feather', 3, 2, 2], ['firefly', 3, 3, 2], ['root_knot', 1, 3, 0]],
+  behind: [['thorn_sword', 2, 1, 0], ['acorn_shield', 5, 1, 0], ['leather_boots', 4, 2, 1], ['lightning_pendant', 5, 3, 0], ['bramble_thorn', 1, 2, 0], ['bramble_thorn', 1, 1, 0], ['quick_feather', 5, 4, 3], ['twin_cherry', 3, 1, 2], ['ladybird', 5, 2, 1]],
   /** As in the game: what you wear, and the first two pockets. */
   own: [],
 } as const satisfies Record<string, readonly Row[]>;
@@ -38,8 +38,8 @@ export const liesWell = (board: Board): boolean => board.pieces.every(p => fits(
 /** Everything to try is in the bag before anybody looks. */
 export function prepareBetween(adventure: Adventure, player: Player) {
   for (const recipe of WITH_NEEDLE) adventure.learn(recipe);
-  const gear = [...new Set<ItemId | null>(['needle', 'acorn_shield', 'glow_lantern', 'leather_boots', 'clover_boots', ...CHOICES.weapon, ...CHOICES.offhand, ...CHOICES.pendant])].filter(item => item !== null);
-  adventure.give(player, Object.fromEntries([...gear.map(item => [item, 1]), ...PATCHES.map(item => [item, item === 'buckle' ? 1 : (['root_knot', 'beehive', 'hot_coal', 'magpie_nest'] as ItemId[]).includes(item) ? 2 : 6])]));
+  const gear = [...new Set<ItemId | null>(['needle', 'acorn_shield', 'leather_boots', 'clover_boots', ...CHOICES.weapon, ...CHOICES.offhand, ...CHOICES.pendant])].filter(item => item !== null);
+  adventure.give(player, Object.fromEntries([...gear.map(item => [item, 1]), ...PATCHES.map(item => [item, item === 'buckle' ? 1 : (['beehive', 'hot_coal', 'magpie_nest'] as ItemId[]).includes(item) ? 2 : 6])]));
   adventure.remember(backAt('seamantis'), adventure.now + 1e10);
   for (const shrine of adventure.thingsOf('shrine')) if (far(shrine, clearingOf(adventure.land.map)) < 14) adventure.remove(shrine);
   // Looked at already, so that the bag opens at the patchwork.

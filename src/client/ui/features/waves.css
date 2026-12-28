@@ -8,5 +8,5 @@
 #hud:has(:is(#toad-bar, #boss-bar):not([hidden])) #waves { margin-top: 3.9rem; }
 /* Room for the banner above short messages. */
 #hud:has(#waves:not([hidden])) #notice { top: max(6.4rem, calc(env(safe-area-inset-top) + 6rem)); }
-/* Below the hearts. */
+/* Below your health. */
 @media (max-width: 640px) { #waves { top: calc(max(.6rem, env(safe-area-inset-top)) + 5.1rem); left: auto; right: max(.8rem, env(safe-area-inset-right)); transform: none; min-width: 10.5rem; max-width: 12.5rem; } #hud:has(#waves:not([hidden])) #notice { top: calc(max(.6rem, env(safe-area-inset-top)) + 12.4rem); } }

@@ -6,7 +6,7 @@ import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
 import { fromMountain } from '../mountain';
 import { placeOf } from './area-mix';
-import { densOf, isDown } from './combat';
+import { areDensPlanned, densOf, isDown } from './combat';
 import type { Feature } from './feature';
 import { easeOut } from './kinds/roomy';
 import { gardenAt, gardensIn, wrap, type GardenSpot } from './imps';
@@ -70,7 +70,7 @@ class Hogs {
 
   step() {
     this.gardens = gardensIn(this.adventure.things.values());
-    if (!this.all.length) this.settle(); else if (!this.spread) this.spreadOut();
+    if (!this.all.length) this.settle(); else if (!this.spread && areDensPlanned(this.adventure)) this.spreadOut();
     for (const hog of this.all) this.live(hog);
     if (++this.steps % SHARE_EVERY === 0) this.share();
   }
@@ -210,7 +210,7 @@ export const bringHog = (adventure: Adventure, { x, z }: { x: number; z: number 
 };
 
 export const hogs: Feature = {
-  step(adventure) { hogsIn(adventure).step(); },
+  step(adventure) { if (!adventure.land.map.empty) hogsIn(adventure).step(); },
   joined(adventure, player) { hogsIn(adventure).joined(player); },
   ask(adventure, player, { pet }) { if (typeof pet === 'number') hogsIn(adventure).pet(player, pet); },
 };

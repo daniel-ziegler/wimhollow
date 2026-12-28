@@ -215,6 +215,8 @@ function family(garden: Garden, fencing: Fencing, middle: (bed: number) => THREE
   };
 }
 
+/** Where the flag of the first trail's garden comes into view: on the dirt path, from the ruin. */
+const FROM_WIM = { x: 67.6, z: 72 };
 /** One garden. `before` is the one that the flag comes from. */
 function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<typeof shared>) {
   const { garden } = fencing, { board } = garden, here = hereIn(garden), place = placeIn(garden), middle = (bed: number) => here([...board.beds[bed]!.middle]);
@@ -227,8 +229,8 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
   group.position.y = GARDEN_HEIGHT;
   const woven = new Map<string, Batch>(), homes = board.mice.map(middle), beds = board.seeds.map(middle);
   const facing = homes.map((_, i) => FACING_YOU + [-0.45, 0.35, 0.6][i % 3]!);
-  // The flag comes from the last post of the garden before, along the path.
-  const way = before ? flagWay(map, before.garden, garden) : [], hops = Math.ceil(tilesOf(way) / FLAG.far);
+  // The flag comes from the last post of the garden before, along the path, and that of the first trail from where Wim is.
+  const way = before ? flagWay(map, before.garden, garden) : garden.lesson ? [FROM_WIM, toLand(garden, board.at[board.start]!)] : [], hops = Math.ceil(tilesOf(way) / FLAG.far);
   let floor: ReturnType<ForestView['plot']> | null = null;
   let solvedAt = 0, wasSolved: boolean | null = null, comesAt = -1e9, wasOpen: boolean | null = null, tip = here([...board.at[board.start]!]), rested = false;
 
@@ -350,10 +352,10 @@ function live(game: Things): Scene {
     frame(now, elapsed, near) {
       // Only a page for trying other boards changes one.
       plots.forEach((p, n) => { if (p.board !== FENCINGS[p.i]!.garden.board) { group.remove(p.scene.group); p.scene.dispose(); plots[n] = make(p.i); if (land) plots[n]!.scene.onLand(land); group.add(plots[n]!.scene.group); } });
-      // Those that stand alone are only made in a world that has them.
-      FENCINGS.forEach((f, i) => { if (f.garden.alone && f.open && !plots.some(p => p.i === i)) { const plot = make(i); if (land) plot.scene.onLand(land); plots.push(plot); group.add(plot.scene.group); } });
       const there = new Set<unknown>();
       for (const { kind, state } of game.land.things.values()) if (kind === 'garden') there.add(state.board);
+      // Those that stand alone are only made in a world that has them.
+      FENCINGS.forEach((f, i) => { if (f.garden.alone && (f.open || f.garden.lesson) && there.has(f.garden.id) && !plots.some(p => p.i === i)) { const plot = make(i); if (land) plot.scene.onLand(land); plots.push(plot); group.add(plot.scene.group); } });
       for (const { scene, i } of plots) {
         // One that rests isn't even in the picture's list, because Three.js walks through everything there for every picture.
         if (scene.watch(now, there.has(FENCINGS[i]!.garden.id), near)) { if (scene.group.parent) group.remove(scene.group); continue; }

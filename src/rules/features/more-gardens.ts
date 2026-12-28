@@ -1,6 +1,6 @@
-// More boards for the fence puzzle, which stand nowhere in the world yet: a pool for gardens that will open more recipes.
-// To use one, give it a line in GARDENS, with this id. Each has exactly one answer, also for someone who thinks that
-// the thistlehogs fit through the tunnel. The crow has no clues for them yet: CLUES in crow.ts needs a list for each one that is used.
+// The boards of every fence garden but the first three. puzzle-places.ts gives each a place.
+// Each has exactly one answer, also for someone who thinks that
+// the thistlehogs fit through the tunnel. Only `dawn`, the very first one, has several. The crow has no clues for them yet: CLUES in crow.ts needs a list for each.
 import boards from './more-gardens.json';
 import type { Board } from './puzzle-board';
 

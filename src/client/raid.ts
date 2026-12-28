@@ -1,5 +1,2 @@
-// What this browser knows of the raid outside of its banner (ui/features/waves.ts sets it), for the chest that sets it off.
-export const raid = {
-  /** Whether a chest that gets full brings the raid: not once it was beaten, and not while it is on. */
-  watching: false,
-};
+// Where raiders are right now, for the small map (ui/features/map.ts). ui/features/waves.ts sets it once they have arrived, and never before.
+export const raid: { /** The middle of the base they came to. */ at: { readonly x: number; readonly z: number } | null; /** When this browser first heard of them. */ since: number } = { at: null, since: 0 };

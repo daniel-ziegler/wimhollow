@@ -55,7 +55,7 @@ describe('moving a saved world to the land with the Hollow', () => {
     expect(wild.land).toBe('forest-2');
     for (const table of ['players', 'objects'] as const) expect(after[table]).toEqual(before[table]);
     // Whoever knows the wand gets to know the workbench too.
-    expect(after.adventure_recipes).toEqual([...before.adventure_recipes!, { recipe: 'workbench' }]);
+    expect(after.adventure_recipes).toEqual([...before.adventure_recipes!, { recipe: 'storage_chest' }, { recipe: 'workbench' }]);
     // Glowcaps clear a little more ground around themselves.
     for (const { chunk, low, high } of before.wild_cleared!) { const now = after.wild_cleared!.find(r => r.chunk === chunk)!; expect([Number(now.low) & Number(low), Number(now.high) & Number(high)]).toEqual([Number(low) | 0, Number(high) | 0]); }
     expect(after.adventure_bags).toEqual(before.adventure_bags);

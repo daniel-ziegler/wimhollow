@@ -10,6 +10,7 @@ import { wornBy } from './gear';
 import { finish } from './ending';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, weaponOf, type Foe } from './combat';
 import { grudgesOf, TOAD_ID, type Mind } from './grudges';
+import { findPage } from './cooking';
 import type { Feature } from './feature';
 import { gainXp, XP } from './levels';
 import { crowdAt as countAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
@@ -101,7 +102,7 @@ export type ToadNews =
   | { t: 'out' }
   | { t: 'land'; act: number; x: number; z: number }
   /** `blocked` is when its armor stopped at least half of the blow, and `far` when it was something thrown. */
-  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far?: boolean }
+  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far?: boolean; /** How much health it took, and whether that came on top of a blow, such as a burn. */ did?: number; extra?: boolean }
   /** `by` is everyone who hit it. */
   | { t: 'beaten'; x: number; z: number; by: number[] };
 /** What people can't walk into while it is there. */
@@ -177,7 +178,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), alone, crowd, fewer: 0, health: healthOf(alone, crowd), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(11), dashAt: steps(3), claws: 0, began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
   const { boss } = fight;
   const mind: Mind = { id: TOAD_ID, get fights() { return isFighting(boss.act); }, get target() { return boss.target; }, hitBy: boss.hitBy, shake: part => shakeToad(adventure, part) };
-  fight.foe = { ...(adventure.gear && { mind }), get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage, stagger, far); } };
+  fight.foe = { ...(adventure.gear && { mind }), get left() { return boss.health / fullHealth(boss); }, get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage, stagger, far); } };
   addFoe(adventure, fight.foe);
   share(adventure, boss);
   return true;
@@ -284,7 +285,7 @@ const wakesFor = (adventure: Adventure, player: Player) => (adventure.gear ? (ad
 function prizeFor(adventure: Adventure, player: Player): ItemId | null {
   const bag = adventure.bag(player);
   if (!adventure.gear) return bag.fire_pendant ? null : 'fire_pendant';
-  return bag.ember || bag.fire_pendant ? null : 'ember';
+  return bag.ember || bag.fireball_patch ? null : 'ember';
 }
 function grumble(b: Boss) { begin(b, 'grumble'); b.grumbleAt = steps(TOAD.grumble.again); }
 /** The fight begins. */
@@ -315,7 +316,7 @@ function rest(adventure: Adventure, b: Boss) {
   b.stagger = Math.max(0, b.stagger - fullStagger(b) / steps(heals));
   b.health = Math.min(fullHealth(b), round(b.health + fullHealth(b) / steps(heals)));
   // Rested, it is ready for whoever comes next.
-  if (b.health === fullHealth(b) && (b.crowd > 1 || b.hitBy.size)) { b.crowd = 1; b.fewer = 0; b.health = b.alone; b.stagger = 0; b.hitBy.clear(); }
+  if (b.health === fullHealth(b) && (b.crowd > 1 || b.hitBy.size)) { b.crowd = 1; b.fewer = 0; b.health = b.alone; b.stagger = 0; b.hitBy.clear(); lost.delete(b); }
 }
 
 function act(adventure: Adventure, fight: Fight, b: Boss) {
@@ -499,7 +500,7 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
   const fight = fightOf(adventure), b = fight.boss;
   if (!b || b.act === 'beaten') return false;
   if (isTucked(b.act) || b.act === 'rise') {
-    if (b.act === 'shell' && !wakesFor(adventure, player)) { grumble(b); adventure.say(player, adventure.gear ? 'Only a Waking Coal wakes what’s in this shell. The stacked stones in the Mushroom Hollow give you one.' : 'That does nothing to this shell. A sword might wake what’s inside.'); }
+    if (b.act === 'shell' && !wakesFor(adventure, player)) { grumble(b); adventure.say(player, adventure.gear ? 'Only a Waking Coal wakes what’s in this shell.' : 'That does nothing to this shell. A sword might wake what’s inside.'); }
     else if (b.act !== 'rise' && wakesFor(adventure, player)) rise(adventure, b);
     tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: false, blocked: true, ...(far && { far }) });
     share(adventure, b);
@@ -507,23 +508,26 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
   }
   const stunned = b.act === 'dizzy', small = adventure.gear && stagger === 0, stopped = small ? 0 : Math.min(damage, stunned ? TOAD.stunnedArmor : TOAD.armor);
   const lost = adventure.gear && stunned ? damage * TOAD.gear.stunned : damage - stopped;
+  const had = b.health;
   b.health = Math.max(0, round(b.health - lost));
   if (adventure.gear) resent(adventure, player, TOAD_ID, lost, far);
   if (!stunned) b.stagger = Math.min(fullStagger(b), b.stagger + stagger);
   b.hitBy.add(player.id); b.quiet = 0; b.angry = true;
-  tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: stunned, blocked: stopped * 2 >= damage, ...(far && { far }) });
+  tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: stunned, blocked: stopped * 2 >= damage, did: round(had - b.health), ...(far && { far }), ...(far && !stagger && { extra: true }) });
   if (b.health === 0) {
     begin(b, 'beaten');
     fight.balls = []; fight.burns = []; fight.drops = []; fight.shocks = [];
     tell(adventure, { t: 'out' });
     if (b.home) adventure.remember(BACK, adventure.now + TOAD.home.returns * 60_000);
     tell(adventure, { t: 'beaten', x: round(b.x), z: round(b.z), by: [...b.hitBy] });
+    if (adventure.gear) findPage(adventure, 'wartlock');
     // Everyone who hit it gets their own prize, and once they have them all, gems.
     for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) {
-      const prize = prizeFor(adventure, p);
-      adventure.give(p, prize ? { [prize]: 1 } : { glow_gem: TOAD.gems });
-      if (prize) adventure.news('gear', { found: prize }, p);
-      adventure.say(p, !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? 'You beat the Wartlock! Its Ember makes a Fire Pendant at a workbench.' : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
+      // With gear also their first pendant, which spirit energy begins with.
+      const prize = prizeFor(adventure, p), pendant = adventure.gear && !adventure.bag(p).blue_pendant;
+      adventure.give(p, { ...(prize ? { [prize]: 1 } : { glow_gem: TOAD.gems }), ...(pendant && { blue_pendant: 1 }) });
+      if (prize || pendant) adventure.news('gear', { found: pendant ? 'blue_pendant' : prize! }, p);
+      adventure.say(p, pendant ? `You beat the Wartlock! It guarded a ${ITEMS.blue_pendant.name}, which is yours now.${prize ? ' Its Ember makes a Fireball, a patch, at a workbench.' : ''}` : !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? 'You beat the Wartlock! Its Ember makes a Fireball, a patch, at a workbench.' : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
       finish(adventure, p);
       gainXp(adventure, p, XP.boss, 'fight');
     }
@@ -532,9 +536,19 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
   return true;
 }
 
+/** Who hit it and then left, by their key. Whoever loses the connection comes back with a new id, and should still get their prize. */
+const lost = new WeakMap<Boss, Set<string>>();
+
 export const toad: Feature = {
+  left(adventure, player) {
+    const { boss } = fightOf(adventure);
+    if (!boss?.hitBy.has(player.id)) return;
+    if (!lost.has(boss)) lost.set(boss, new Set());
+    lost.get(boss)!.add(adventure.key(player));
+  },
   joined(adventure, player) {
     const { boss, burns } = fightOf(adventure);
+    if (boss && lost.get(boss)?.has(adventure.key(player))) boss.hitBy.add(player.id);
     if (boss) share(adventure, boss, player);
     // The small fires of the rain are out before anyone has arrived.
     for (const b of burns) if (b.id) tell(adventure, { t: 'burn', id: b.id, x: round(b.x), z: round(b.z), left: round(seconds(b.left)) }, player);

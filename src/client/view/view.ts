@@ -1,14 +1,17 @@
 // Draws what Game believes. Nothing in view/ changes the world.
 import * as THREE from 'three';
+import { lap } from '../laps';
 import { Backdrop } from './backdrop';
 import { Edges } from './edges';
 import { PLAYER_RADIUS } from '../../rules/config';
 import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
 import { isPerched, landingOn, perchHigh } from '../../rules/waterfall';
+import { companionOf } from '../companion';
 import type { Game } from '../game';
 import { footingAt } from './forest/soil';
 import { hasGround, heightAt, yours } from './mountain/ground';
+import { renewComing, sendComing } from './decoded';
 import { ForestView } from './forest/forest';
 import { type Batch, cullBatches, lightFrom, setLine, showLines, INK_VALUES } from './ink';
 import { ValleyView, type LandView, type Walker } from './land';
@@ -41,6 +44,8 @@ export type Part = 'plants' | 'trees' | 'ground' | 'things' | 'lines' | 'sharpne
 
 /** How far down the screen a pin stays, in points, so that it never leaves at the top. */
 const PIN_ROOM = 84;
+/** A point of the world that an element stays over. free: also at the very top of the screen, where others keep their distance. Whoever gives one may move it. */
+export interface Pin { x: number; y: number; z: number; free?: boolean }
 
 export class View {
   look: Look | null = null;
@@ -61,14 +66,14 @@ export class View {
   /** Leafy shapes that features add, painted like the treetops. */
   readonly leafy: THREE.Mesh[] = [];
   /** Elements that stay over a point of the world, see `App.pin`. */
-  readonly pins = new Map<HTMLElement, { x: number; y: number; z: number }>();
+  readonly pins = new Map<HTMLElement, Pin>();
   /** The line around what the mouse points at (client/hover/): hears of every batch, and draws over the finished picture before its edges are smoothed. */
   over: { see(batch: Batch): void; draw(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera, width: number, height: number): void } | null = null;
   /** How someone is drawn right now. */
   figureOf(who: number): THREE.Object3D | null { return this.people.figureOf(who); }
   private readonly people: PeopleView;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, DISTANCE * 2);
+  readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, DISTANCE * 2);
   private readonly sun = new THREE.DirectionalLight(COLORS.sun, 2.7);
   private readonly focus = new THREE.Vector3();
   private readonly ray = new THREE.Raycaster();
@@ -105,7 +110,7 @@ export class View {
     this.focus.set(start.x, 0, start.z);
     // Set here too, not only in the style sheet. Without a fixed size, each resize would make the canvas bigger, which calls for the next one.
     Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%' });
-    canvas.addEventListener('webglcontextlost', () => this.forest?.renew());
+    canvas.addEventListener('webglcontextlost', () => { this.forest?.renew(); renewComing(); });
     canvas.addEventListener('webglcontextrestored', () => { this.backdrop.renew(); this.shaders.renew(); });
     canvas.addEventListener('draw-whole', () => this.backdrop.renew()); // from scripts/look.mjs, which leaves out the pictures that the backdrop is drawn in
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -163,12 +168,12 @@ export class View {
   /** Done once the graphics chip is ready to draw everything there is so far, or after `most` milliseconds. Browsers prepare that beside the page, so it goes on moving. */
   async ready(most: number) {
     this.prepare(this.scene);
-    if (this.forest) this.preparing.push(this.backdrop.prepare(this.renderer, this.forest.backdrop, this.camera));
+    if (this.forest) this.preparing.push(this.backdrop.prepare(this.shaders, this.forest.behindFirst(), this.camera));
     await Promise.race([Promise.allSettled(this.preparing), new Promise(done => setTimeout(done, most))]);
     this.preparing = [];
   }
   /** Samples of what people get only later, see `Scene.first`. */
-  first() { return this.people.first(); }
+  first() { return [...this.people.first(), ...(this.land.first?.() ?? [])]; }
   /** Draws these and one of everything else once, tiny, while something covers the picture, so that the graphics chip has done it all before it is first seen. pause: lets the loading screen go on, and hears how much is done, from 0 to 1. */
   async glimpse(groups: readonly THREE.Object3D[], pause: (share: number) => Promise<unknown>, most: number) {
     const all = new THREE.Group(), size = this.renderer.getSize(new THREE.Vector2());
@@ -178,8 +183,10 @@ export class View {
     this.renderer.setViewport(0, 0, 32, 32);
     this.renderer.render(this.scene, this.camera);
     this.renderer.setViewport(0, 0, size.x, size.y);
-    await this.shaders.rehearse(this.scene, this.camera, pause, performance.now() + most);
+    const until = performance.now() + most;
+    await this.shaders.rehearse(this.scene, this.camera, pause, until);
     this.scene.remove(all);
+    if (this.forest) await this.backdrop.rehearse(this.shaders, this.forest.behindFirst(), this.camera, until);
   }
 
   private resize() {
@@ -222,11 +229,18 @@ export class View {
 
   /** Puts the pins where their points are in this picture. */
   private movePins() {
-    for (const [pin, { x, y, z }] of this.pins) {
+    for (const [pin, { x, y, z, free }] of this.pins) {
       const at = new THREE.Vector3(x, y + heightAt(x, z), z).project(this.camera);
       pin.hidden = Math.abs(at.x) > 1 || Math.abs(at.y) > 1.1;
-      if (!pin.hidden) pin.style.transform = `translate(${((at.x + 1) / 2 * this.width).toFixed(1)}px, ${Math.max(PIN_ROOM, (1 - at.y) / 2 * this.height).toFixed(1)}px) translate(-50%, -100%)`;
+      if (!pin.hidden) pin.style.transform = `translate(${((at.x + 1) / 2 * this.width).toFixed(1)}px, ${Math.max(free ? 0 : PIN_ROOM, (1 - at.y) / 2 * this.height).toFixed(1)}px) translate(-50%, -100%)`;
     }
+  }
+
+  /** The middle of Wim, if it is there, and tells it whether it is on the screen. */
+  private wimIn(game: Game) {
+    const wim = companionOf(game), at = { x: wim.at.x, y: wim.at.y + this.lift, z: wim.at.z }, on = new THREE.Vector3(at.x, at.y, at.z).project(this.camera);
+    wim.inView = this.look !== null || this.portrait !== null || (Math.abs(on.x) < 0.95 && Math.abs(on.y) < 0.93);
+    return wim.here ? at : null;
   }
 
   /** Where a point of the world is on the screen, in points from the top left. */
@@ -324,9 +338,10 @@ export class View {
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (this.known !== hasGround()) { this.known = hasGround(); this.things.stale = true; }
-    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
+    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle, me ? me.shown : null, this.axes.down, elapsedMs); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
     if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
     this.people.group.visible = !this.look?.alone;
+    lap('people and things');
     this.movePins();
     const others = [...(game?.people.values() ?? [])].map(p => p.shown);
     const beds = [...(game?.people.values() ?? [])].flatMap(({ shown: { x, z, facing }, pose }) => {
@@ -335,18 +350,29 @@ export class View {
     });
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
-    this.land.frame({ focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : me?.shown ?? null, people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    this.land.frame({ focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : me?.shown ?? null, wim: tour || !game ? null : this.wimIn(game), people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    lap('land');
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);
     cullBatches(this.scene, this.camera, batch => { this.outline.see(batch); this.over?.see(batch); });
+    lap('sorting');
+    this.forest?.sendMore(this.renderer); sendComing(this.renderer, this.forest?.hurried ?? false);
     if (!this.blind && !this.covered) {
       const { info } = this.renderer; info.autoReset = false; info.reset(); // F2 counts the backdrop too
-      if (this.forest) this.backdrop.frame(this.renderer, this.camera, this.forest.backdrop, this.forest.clock, elapsedMs);
+      this.forest?.send(this.renderer);
+      lap('sending pictures');
+      if (this.forest) this.backdrop.frame(this.renderer, this.shaders, this.camera, this.forest.backdrop, this.forest.clock, elapsedMs);
+      lap('backdrop');
       this.shaders.wait(this.scene, this.camera, now);
+      lap('shaders');
       this.renderer.render(this.scene, this.camera);
+      // For scripts/cut-off.mjs, which draws each effect once more by itself and looks at its edges.
+      (window as { drawnFor?: (all: object) => void }).drawnFor?.({ renderer: this.renderer, scene: this.scene, camera: this.camera, ShaderMaterial: THREE.ShaderMaterial, WebGLRenderTarget: THREE.WebGLRenderTarget });
       this.shaders.show();
+      lap('drawing');
       this.over?.draw(this.renderer, this.camera, this.width, this.height); info.autoReset = false;
       this.edges.smooth(this.renderer);
+      lap('edges');
     }
     this.tall = tall;
     this.focus.copy(usual);

@@ -1,7 +1,9 @@
 // Where a seed or workbench in hand would go. The screen (ui/features/placing.ts) works it out for each picture,
 // the drawing (view/features/placing.ts) shows it there, and adventuring.ts puts it there on a click or tap.
 import { USE_REACH } from '../rules/config';
-import { cropOf } from '../rules/crops';
+import { cropOf, PLANTER_SEEDS } from '../rules/crops';
+import { canoeSpot } from '../rules/features/canoe';
+import { chestSpot } from '../rules/features/building-plan';
 import { benchSpot } from '../rules/features/crafting';
 import { emptyPlanterAt, planterSpot, plotSpot } from '../rules/features/farming';
 import { whyNotPlant } from '../rules/features/plants';
@@ -9,49 +11,75 @@ import type { ItemId } from '../rules/items';
 import type { Spot } from '../rules/spots';
 import type { Game } from './game';
 
-export interface Ghost extends Spot { item: ItemId; allowed: boolean }
+export interface Ghost extends Spot { item: ItemId; allowed: boolean; /** How it is turned, in radians, if the place says so. */ way?: number; /** Where the mouse asked for it. */ wish?: Spot; /** How far to the side of where you look it is, in radians, when no mouse asks. */ aside?: number }
 /** One item is in hand, so there is one of these. */
-export const placing: { ghost: Ghost | null } = { ghost: null };
+export const placing: { ghost: Ghost | null; /** Where it is drawn, see `glide`. */ shown: Spot | null; /** Puts the drawing there. The screens come after the drawings in each picture, so it would be a picture late if it looked by itself. */ moved?: (to: Spot) => void } = { ghost: null, shown: null };
 
-/** Seeds that grow only in a planter. */
-const IN_PLANTERS = ['dewberry_seed', 'bellsquash_seed', 'moonmorel_seed', 'cloudberry_seed'] as const;
+/** How quickly it catches up after a hop to another spot, in milliseconds. */
+const FOLLOWS = 90;
+let before: { ghost: Ghost; me: Spot } | null = null;
+/** Brings the see-through thing to its place for this picture. It goes along exactly with the mouse or whoever carries it, and stands still where its place does. Only what is left, such as a hop around a bush, is evened out. */
+export function glide(game: Game, elapsed: number) {
+  const { ghost, shown } = placing, me = { ...at(game) };
+  if (!ghost) { placing.shown = before = null; return; }
+  if (!shown || before?.ghost.item !== ghost.item) placing.shown = { x: ghost.x, z: ghost.z };
+  else {
+    const since = (to: Spot, from: Spot) => ({ x: to.x - from.x, z: to.z - from.z }), went = since(ghost, before.ghost), off = (a: Spot) => Math.hypot(went.x - a.x, went.z - a.z);
+    const ways = [{ x: 0, z: 0 }, since(me, before.me), ...(ghost.wish && before.ghost.wish ? [since(ghost.wish, before.ghost.wish)] : [])];
+    const along = ways.reduce((best, way) => (off(way) < off(best) ? way : best)), left = Math.exp(-elapsed / FOLLOWS);
+    placing.shown = { x: ghost.x + (shown.x + along.x - ghost.x) * left, z: ghost.z + (shown.z + along.z - ghost.z) * left };
+  }
+  before = { ghost, me };
+  placing.moved?.(placing.shown!);
+}
+/** Where you are drawn. `position` moves on only with each step, 20 times a second, and what you carry would shake. */
+const at = (game: Game): Spot => game.me?.shown ?? game.position;
+
 /** An empty planter this close is near enough to ask for a seed, in tiles. */
 const PLANTER_NEAR = 12;
-export const needsPlanter = (item: ItemId) => (IN_PLANTERS as readonly ItemId[]).includes(item);
+/** Gem seeds too, in worlds that have planters. */
+export const needsPlanter = (item: ItemId, gear: boolean) => (PLANTER_SEEDS as readonly ItemId[]).includes(item) || (gear && item === 'gem_seed');
 /** Whether there is somewhere for it: a seed that needs a planter has to wait until an empty one is near. */
-export const hasPlaceFor = ({ land, position }: Game, item: ItemId): boolean => !needsPlanter(item)
+export const hasPlaceFor = ({ land, position, gear }: Game, item: ItemId): boolean => !needsPlanter(item, gear)
   || [...land.things.values()].some(t => t.kind === 'planter' && cropOf(t) === null && Math.hypot(t.x - position.x, t.z - position.z) < PLANTER_NEAR);
 
-const peopleIn = (game: Game) => [...game.people.values()].map(p => (p.id === game.you ? game.position : p.shown));
+const peopleIn = (game: Game) => [...game.people.values()].map(p => (p.id === game.you ? at(game) : p.shown));
 /** Where each item may go near a spot, by the same rules as on the server, or null. */
-const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number) => Spot | null } = {
-  gem_seed: ({ land }, x, z) => { const planter = emptyPlanterAt(land, x, z); return planter ? { x: planter.x, z: planter.z } : whyNotPlant(land, x, z) ? null : { x, z }; },
-  ...Object.fromEntries(IN_PLANTERS.map(seed => [seed, ({ land }: Game, x: number, z: number) => emptyPlanterAt(land, x, z)])),
-  workbench: (game, x, z) => benchSpot(game.land, peopleIn(game), x, z),
+const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number, last: Spot | null) => (Spot & { way?: number }) | null } = {
+  canoe: ({ land }, x, z) => canoeSpot(land, x, z),
+  gem_seed: ({ land, gear }, x, z) => { const planter = emptyPlanterAt(land, x, z); return planter ? { x: planter.x, z: planter.z } : gear || whyNotPlant(land, x, z) ? null : { x, z }; },
+  ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, ({ land }: Game, x: number, z: number) => emptyPlanterAt(land, x, z)])),
+  workbench: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'workbench', last),
+  cooking_fire: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'cooking_fire', last),
+  chopping_table: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'chopping_table', last),
+  lantern: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'lantern', last),
+  storage_chest: (game, x, z) => chestSpot(game.land, peopleIn(game), x, z),
   planter: (game, x, z) => planterSpot(game.land, peopleIn(game), x, z),
   garden_plot: (game, x, z) => plotSpot(game.land, peopleIn(game), x, z),
 };
 /** How far in front of you it goes when no mouse points anywhere, in tiles. */
-const AHEAD: { readonly [I in ItemId]?: number } = { gem_seed: 1.15, workbench: 1.5, planter: 1.3, garden_plot: 1.9 };
+const AHEAD: { readonly [I in ItemId]?: number } = { gem_seed: 1.15, workbench: 1.5, storage_chest: 1.4, planter: 1.3, garden_plot: 1.9, cooking_fire: 1.5, chopping_table: 1.9, lantern: 1.1, canoe: 1.9 };
 /** Which ways to try then, from where you look, in radians. */
-const ASIDE = [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI];
+const ASIDE = [0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI];
 /** A little less than the reach, so that you can still take a step before the server hears of it. */
 const REACH = USE_REACH - 0.05;
 
 /** Toward a point on the ground, but never further than you reach. */
 export function ghostAt(game: Game, item: ItemId, { x, z }: Spot): Ghost {
-  const me = game.position, far = Math.hypot(x - me.x, z - me.z), k = far > REACH ? REACH / far : 1, at = { x: me.x + (x - me.x) * k, z: me.z + (z - me.z) * k };
-  const spot = PLACES[item]?.(game, at.x, at.z);
-  return { item, ...(spot ?? at), allowed: Boolean(spot) };
+  const me = at(game), far = Math.hypot(x - me.x, z - me.z), k = far > REACH ? REACH / far : 1, to = { x: me.x + (x - me.x) * k, z: me.z + (z - me.z) * k };
+  const { ghost } = placing, last = ghost?.item === item && ghost.allowed && Math.hypot(ghost.x - me.x, ghost.z - me.z) < USE_REACH + 0.3 ? ghost : null, spot = PLACES[item]?.(game, to.x, to.z, last);
+  return { item, ...(spot ?? to), allowed: Boolean(spot), wish: to };
 }
 /** In front of you, or beside you when there is no room. */
 export function ghostAhead(game: Game, item: ItemId): Ghost {
-  const { x, z, facing } = game.position, far = AHEAD[item] ?? 1.2;
-  let first: Ghost | null = null;
-  for (const aside of ASIDE) {
-    const ghost = ghostAt(game, item, { x: x + Math.sin(facing + aside) * far, z: z + Math.cos(facing + aside) * far });
+  const { facing } = game.position, { x, z } = at(game), far = AHEAD[item] ?? 1.2;
+  const beside = (aside: number): Ghost => ({ ...ghostAt(game, item, { x: x + Math.sin(facing + aside) * far, z: z + Math.cos(facing + aside) * far }), wish: undefined, aside });
+  const ahead = beside(0), was = placing.ghost?.item === item && placing.ghost.allowed ? placing.ghost.aside ?? 0 : 0;
+  if (ahead.allowed) return ahead;
+  // Rather on the side where it was, or it would swing around you as you walk.
+  for (const aside of ASIDE.toSorted((a, b) => Math.abs(a - was) - Math.abs(b - was) || Math.abs(a) - Math.abs(b))) {
+    const ghost = beside(aside);
     if (ghost.allowed) return ghost;
-    first ??= ghost;
   }
-  return first!;
+  return ahead;
 }

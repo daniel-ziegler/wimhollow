@@ -1,0 +1,58 @@
+// Ondalo, the trader on the beach where the river ends. It gives useful things for what people find, each of them once to each person.
+// The Deeper Backpack does its work by being in the bag (spacesIn in items.ts). The Homeward Button takes whoever presses it home.
+import type { Adventure } from '../adventure';
+import type { ItemId, Items } from '../items';
+import type { WorldMap } from '../map';
+import type { Spot } from '../spots';
+import type { Player } from '../world';
+import { isRiding } from './canoe';
+import { isDown } from './combat';
+import type { Feature } from './feature';
+import { wakesAt } from './revive';
+
+/** What it has, and what it wants for each. */
+export const WARES = {
+  homeward_button: { glow_gem: 3, glowcap: 5 },
+  deeper_backpack: { reed: 8, branch: 12, glow_gem: 4 },
+} as const satisfies { readonly [I in ItemId]?: Items };
+export type Ware = keyof typeof WARES;
+export const isWare = (value: unknown): value is Ware => typeof value === 'string' && Object.hasOwn(WARES, value);
+
+/** From how far away people can trade, in tiles, with some room for a message that comes late. */
+const NEAR = 6;
+/** Where it stands, measured from where people step out of a canoe: to their left on the screen, clear of the canoes that lie there. */
+const ASIDE = { x: -3.1, z: 3 } as const;
+/** Null on lands whose river doesn't end at a beach. */
+export function traderSpot({ wild }: Pick<WorldMap, 'wild'>): Spot | null {
+  const out = wild?.river?.ride?.out;
+  return out ? { x: out[0] + ASIDE.x, z: out[1] + ASIDE.z } : null;
+}
+
+function trade(adventure: Adventure, player: Player, ware: Ware) {
+  const [stands] = adventure.thingsOf('trader');
+  if (!stands || Math.hypot(stands.x - player.x, stands.z - player.z) > NEAR || adventure.bag(player)[ware]) return;
+  if (adventure.take(player, WARES[ware])) adventure.give(player, { [ware]: 1 });
+}
+function goHome(adventure: Adventure, player: Player) {
+  if (!adventure.bag(player).homeward_button || isRiding(adventure, player)) return;
+  const { x, z } = wakesAt(adventure, player);
+  adventure.moveTo(player, x, z);
+  adventure.news('trader', { home: true }, player);
+}
+
+export const trader: Feature = {
+  gear: true,
+  open(adventure) {
+    const at = traderSpot(adventure.land.map), there = adventure.thingsOf('trader');
+    if (at && there.length === 1 && Math.hypot(there[0]!.x - at.x, there[0]!.z - at.z) < 0.1) return;
+    for (const old of there) adventure.remove(old);
+    if (!at) return;
+    adventure.clearGround(at.x, at.z);
+    adventure.add('trader', at.x, at.z);
+  },
+  ask(adventure, player, { trade: ware, home }) {
+    if (isDown(adventure, player)) return;
+    if (isWare(ware)) trade(adventure, player, ware);
+    else if (home === true) goHome(adventure, player);
+  },
+};

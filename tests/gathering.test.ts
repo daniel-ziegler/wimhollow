@@ -54,7 +54,7 @@ describe('gem seeds', () => {
       for (const g of ada.things.filter(t => t.kind === 'garden')) expect(Math.hypot(g.x - s.x, g.z - s.z)).toBeGreaterThan(reachOf(GARDENS.find(({ id }) => id === g.state.board)!) + 0.5);
     }
   });
-  it('go into the bag of whoever is first, are gone for everyone, and come back after 30 seconds, also after a restart', () => {
+  it('go into the bag of whoever is first, are gone for everyone, and come back after a while, also after a restart', () => {
     const [seed] = join('Zoe').lying('gem_seed'), ada = joinBeside('Ada', seed!), ben = join('Ben'), use = { t: 'use', id: seed!.id } as const;
     ada.say(use); ada.say(use);
     expect(ada.last('bag')!.bag).toEqual({ gem_seed: 1 });

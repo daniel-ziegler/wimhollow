@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { chance, CHUNK, type Wild } from '../../../rules/forest';
 import { BANK, besideStream, fallsAt, fromFalls, SPRING } from '../../../rules/waterfall';
 import type { PlantKind } from '../forest/style';
+import { pictureAt } from '../decoded';
 import { NUMBERS, PLANTS, type Bed } from '../forest/plants';
 import { inkPicture, marks, SOLID } from '../ink';
 import type { Look } from '../land';
@@ -22,7 +23,7 @@ const PADS_APART = 0.72;
 /** Plants that always stand there. */
 const PLANTED: readonly (readonly [kind: PlantKind, u: number, v: number, color?: number])[] = [
   ['fern', -4.7, -1.3], ['fern', 5.9, -1.5], ['fern', 4.25, -1.9], ['broad', -3.4, -4.1], ['fern', 3.9, -4.1], ['fern', -2.1, -4.9], ['broad', 4.4, -3.7], ['fern', 2.6, -5.6], ['fern', -4.6, -5.8], ['broad', -2.2, -6.9], ['fern', 5.6, -6.3], ['fern', -5.7, -5], ['broad', 3.4, -7.8],
-  ['iris', ...spring_(-3.9, 1), 1], ['iris', ...spring_(-3.7, 1.6), 0], ['iris', ...spring_(4.2, 0.4), 1], ['fern', ...spring_(-2.6, -3.1)], ['fern', ...spring_(2.6, -2.9)], ['broad', ...spring_(0.2, -2.9)], ['reed', ...spring_(2.4, 2.3)], ['reed', ...spring_(2.7, 2)],
+  ['iris', ...spring_(-3.9, 1), 1], ['iris', ...spring_(-3.7, 1.6), 0], ['iris', ...spring_(4.2, 0.4), 1], ['fern', ...spring_(-2.6, -3.1)], ['fern', ...spring_(2.6, -2.9)], ['broad', ...spring_(0.2, -2.9)],
   ['pad', ...spring_(-1.75, -0.6)], ['pad', ...spring_(-1.2, -0.85)], ['pad', ...spring_(1.75, 0.95)],
   // Tufts at the foot of the two rocks on the crest and of those before the bank.
   ...[1.45, 1.7, 1.95, 2.2, 2.45, 2.65, -1.7, -1.45].flatMap((u, n) => [['grass', u, -3.42 + (n % 3) * 0.07], ['grass', u + 0.12, -3.34]] as const),
@@ -44,7 +45,7 @@ export class Waterfall {
   private at(u: number, v: number) { const { x, z } = fallsAt(u, v); return { x: x + this.by.x, z: z + this.by.z }; }
 
   private async rocks(which: keyof typeof FRAMES, picture: string, depth: string) {
-    const { frame } = FRAMES[which], middle = FRAMES[which].middle.clone().add(new THREE.Vector3(this.by.x, 0, this.by.z)), [left, low, right, high] = frame, load = new THREE.TextureLoader(), [seen, near] = await Promise.all([load.loadAsync(picture), load.loadAsync(depth)]);
+    const { frame } = FRAMES[which], middle = FRAMES[which].middle.clone().add(new THREE.Vector3(this.by.x, 0, this.by.z)), [left, low, right, high] = frame, [seen, near] = await Promise.all([pictureAt(picture), pictureAt(depth)]);
     seen!.colorSpace = THREE.SRGBColorSpace; seen!.anisotropy = 4; seen!.premultiplyAlpha = true; near!.generateMipmaps = false; near!.minFilter = THREE.LinearFilter;
     const paint = inkPicture({ right: RIGHT, up: UP, middle, frame }, { ...marks(SOLID), defines: { NEAR: REACH } }), card = new THREE.BufferGeometry();
     Object.assign(paint.uniforms, { uNear: { value: near }, uFrom: { value: LOOK_FROM } }); paint.uniforms.uPicture!.value = seen;
@@ -65,7 +66,7 @@ export class Waterfall {
       const steep = Math.hypot(high(x + 0.15, z) - high(x - 0.15, z), high(x, z + 0.15) - high(x, z - 0.15)) / 0.3, up = high(x, z) > 0.03, close = v < 1 && beside < 1.6;
       if ((v < 0 && beside < 0.12) || steep > 1.35 || (kind === 'boulder' && (close || u > BANK.left && u < BANK.right && v < 4))) { drop(i); continue; }
       // Few flowers, so that the water stands clear.
-      if (kind !== 'grass' && kind !== 'pad' && kind !== 'lily' && (up || (close && kind !== 'fern' && kind !== 'broad' && kind !== 'reed'))) data[i + 2] = index('grass');
+      if (kind !== 'grass' && kind !== 'pad' && kind !== 'lily' && (up || (close && kind !== 'fern' && kind !== 'broad'))) data[i + 2] = index('grass');
       if (data[i + 2]! >> 2 === 0) free.push(i);
     }
     // The list keeps its length, so what is gone lies exactly on a tuft that stays, where nobody sees it.

@@ -1,0 +1,22 @@
+/* Cutting wood: words over a blow, and what falls out of a tree. It lets every press through. */
+#chopping { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#chopping small { display: block; font-size: 15px; font-weight: 700; }
+/* What a blow was like. Only a perfect one is big and gold. */
+#chopping .struck { position: absolute; transform: translate(-50%, -70%) scale(.7); opacity: 0; display: grid; justify-items: center; white-space: nowrap; font-weight: 800; font-size: 15px; line-height: 1.1; color: #fff8e4; text-shadow: 0 0 3px #1d1830, 0 0 3px #1d1830, 0 2px 0 #1d1830; transition: opacity .25s, transform .25s; }
+#chopping .struck.miss { font-size: 18px; color: #ff9c86; }
+#chopping .struck.good { font-size: 18px; }
+#chopping .struck.perfect { font-size: 30px; color: #ffd45f; -webkit-text-stroke: 6px #1d1830; paint-order: stroke fill; text-shadow: none; }
+#chopping .struck.perfect small { color: #fff8e4; -webkit-text-stroke: 4px #1d1830; paint-order: stroke fill; }
+#chopping .struck.shows { opacity: 1; transform: translate(-50%, -110%) scale(1); transition: opacity .06s, transform .18s cubic-bezier(.3, 1.8, .6, 1); }
+#chopping .found { position: absolute; transform: translate(-50%, -60%) scale(.8); opacity: 0; font-weight: 700; font-size: 22px; line-height: 1.15; text-align: center; white-space: nowrap; background: #2f6fae; color: #fff; border-radius: 12px; padding: 7px 16px 8px; transition: opacity .25s, transform .25s; }
+#chopping .found.uncommon { background: #a6ecc4; color: #1d1830; font-size: 18px; padding: 5px 13px 6px; }
+#chopping .found.superb { background: #6b48b8; font-size: 25px; font-weight: 800; }
+#chopping .found.epic { background: #ffd45f; color: #1d1830; font-size: 28px; font-weight: 800; }
+#chopping .found .also { font-size: 16px; margin-top: 2px; }
+#chopping .found.shows { opacity: 1; transform: translate(-50%, -100%) scale(1); transition: opacity .1s, transform .16s cubic-bezier(.3, 1.6, .6, 1); }
+#chopping .dim { position: absolute; inset: 0; opacity: 0; transition: opacity .7s; background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), transparent 90px, #1d1830b0 330px); }
+#chopping .dim.shows { opacity: 1; }
+#chopping .how { position: absolute; left: 50%; bottom: 25%; transform: translateX(-50%); margin: 0; width: max-content; max-width: min(88vw, 420px); padding: 7px 14px; border-radius: 12px; background: #1d1830d9; color: #fff8e4; font-size: 16px; font-weight: 600; text-align: center; text-wrap: balance; }
+#chopping .how[hidden] { display: none; }
+@media (max-width: 560px) { #chopping .how { bottom: 40%; } }
+@media (prefers-reduced-motion: reduce) { #chopping .struck, #chopping .struck.shows, #chopping .found, #chopping .found.shows { transition: opacity .1s; } }

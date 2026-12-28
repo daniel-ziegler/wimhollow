@@ -10,12 +10,12 @@ import { TIPS } from './tips';
 export { isPatch };
 
 export type Kind = 'gear' | 'charm' | 'connector' | 'heart' | 'boss' | 'tool' | 'material';
+/** What Ondalo trades is everyone's own too, but no boss gave it. */
+const TRADED: readonly ItemId[] = ['homeward_button', 'deeper_backpack'];
 export function kindOf(item: ItemId): Kind {
   const { wear, own, group } = itemInfo(item), piece = pieceOf(item);
-  return wear ? 'gear' : piece ? piece.charm ? 'charm' : piece.health ? 'heart' : 'connector' : own ? 'boss' : group === 'tools' ? 'tool' : 'material';
+  return wear ? 'gear' : piece ? piece.charm ? 'charm' : piece.health ? 'heart' : 'connector' : own && !TRADED.includes(item) ? 'boss' : group === 'tools' ? 'tool' : 'material';
 }
-/** The headings of a list of recipes, in their order. */
-export const KIND_NAMES: Record<Kind, string> = { gear: 'Gear', charm: 'Patches: charms', connector: 'Patches: connectors', heart: 'Patches: hearts', tool: 'Tools', boss: 'Bosses', material: 'Materials' };
 /** The word for one of them: "Charm", or "Main hand". Nothing for materials, which are most of what people find. */
 export function kindWord(item: ItemId): string {
   const { wear } = itemInfo(item);
@@ -31,26 +31,35 @@ export const SLOT_COLORS: Record<WearSlot, string> = { weapon: '#d9604c', offhan
 const CLOTH = { charm: ['#fbf3dc', '#d08a4e'], connector: ['#dba869', '#7a4a2b'], heart: ['#f6bcb5', '#b8475a'] } as const;
 const clothOf = (item: ItemId): readonly [color: string, thread: string] => CLOTH[kindOf(item) as keyof typeof CLOTH] ?? CLOTH.charm;
 
-/** One line around squares that touch, as an SVG path. gap: how far inside their edge. round: how round its corners are. */
+/** One line around squares that touch, as an SVG path, and one more around every hole and every group of its own. gap: how far inside their edge. round: how round its corners are. */
 export function around(cells: readonly Cell[], size: number, gap: number, round: number): string {
-  const has = (x: number, y: number) => cells.some(c => c[0] === x && c[1] === y), edges = new Map<string, [Cell, Cell]>();
-  const edge = (a: Cell, b: Cell) => edges.set(a.join(), [a, b]);
+  const has = (x: number, y: number) => cells.some(c => c[0] === x && c[1] === y), edges: [Cell, Cell][] = [];
+  const edge = (a: Cell, b: Cell) => edges.push([a, b]);
   for (const [x, y] of cells) {
     if (!has(x, y - 1)) edge([x, y], [x + 1, y]);
     if (!has(x + 1, y)) edge([x + 1, y], [x + 1, y + 1]);
     if (!has(x, y + 1)) edge([x + 1, y + 1], [x, y + 1]);
     if (!has(x - 1, y)) edge([x, y + 1], [x, y]);
   }
-  const line: [Cell, Cell][] = [];
-  for (let now = [...edges.values()][0]!; line.length < edges.size; now = edges.get(now[1].join())!) line.push(now);
   const way = ([a, b]: [Cell, Cell]): Cell => [b[0] - a[0], b[1] - a[1]];
-  const corners = line.flatMap((e, i) => {
-    const [px, py] = way(line.at(i - 1)!), [nx, ny] = way(e);
-    if (px === nx && py === ny) return [];
-    const x = e[0][0] * size + (-py - ny) * gap, y = e[0][1] * size + (px + nx) * gap;
-    return [`${x - px * round} ${y - py * round}Q${x} ${y} ${x + nx * round} ${y + ny * round}`];
-  });
-  return `M${corners.join('L')}Z`;
+  let path = '';
+  while (edges.length) {
+    const line = [edges.shift()!];
+    for (;;) {
+      const [, end] = line.at(-1)!, [px, py] = way(line.at(-1)!), next = edges.flatMap((e, i) => (e[0][0] === end[0] && e[0][1] === end[1] ? [i] : []));
+      if (end[0] === line[0]![0][0] && end[1] === line[0]![0][1] || !next.length) break;
+      // Where two squares only touch at a corner, it stays with its own.
+      line.push(...edges.splice(next.find(i => { const [nx, ny] = way(edges[i]!); return nx === -py && ny === px; }) ?? next[0]!, 1));
+    }
+    const corners = line.flatMap((e, i) => {
+      const [px, py] = way(line.at(i - 1)!), [nx, ny] = way(e);
+      if (px === nx && py === ny) return [];
+      const x = e[0][0] * size + (-py - ny) * gap, y = e[0][1] * size + (px + nx) * gap;
+      return [`${x - px * round} ${y - py * round}Q${x} ${y} ${x + nx * round} ${y + ny * round}`];
+    });
+    path += `M${corners.join('L')}Z`;
+  }
+  return path;
 }
 
 /** A patch of cloth in the middle of 100 by 100. Outlined, it is only its thread, for a recipe that nobody made yet. */

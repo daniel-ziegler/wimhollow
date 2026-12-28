@@ -10,7 +10,7 @@ export const DASH = {
   dodge: 0,
 } as const;
 /** What the server allows of the pull that comes with an attack: tiles in one step, tiles saved up, and tiles back per second. How far each attack pulls is in WEAPONS. */
-export const PULL = { step: 1.8, most: 4, back: 3 } as const;
+export const PULL = { step: 3.3, most: 4, back: 3 } as const;
 /** How much of their speed people keep in a puddle of honey. A dash goes right through. */
 export const STICKY = 0.5;
 /** The same for the deep honey that a Grumblehive drops under itself. */
@@ -40,3 +40,5 @@ export const MAX_STEPS_PER_MESSAGE = 6;
 export const HEARTBEAT_MS = 20_000;
 /** The server says something at least this often, so the browser can notice a dead connection. */
 export const BEAT_MS = 5_000;
+/** How long whatever people gather takes to be back in the same spot, by day and at night. Becca chose it. A few things take longer: dawnsilver, trees and wild crops. */
+export const GROWS_BACK_MS = 8 * 60_000;

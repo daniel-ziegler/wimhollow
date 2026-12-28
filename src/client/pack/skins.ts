@@ -1,6 +1,7 @@
 // Flat shapes that an element fills: slashes, rings, balls, bolts, standing marks, beams and pools. They follow the game's own fireball (view/features/fireball-looks.ts):
 // no line around them, four clean colors that get brighter toward the heart, and everything streams away from the heart and tears toward the end.
 import * as THREE from 'three';
+import { ROOM } from '../view/room';
 import { linear, NOISE } from './field';
 import { LOOK } from './look';
 import type { Stuff } from './look';
@@ -28,6 +29,7 @@ vec2 token(vec2 p) {
 `;
 const FRAGMENT = /* glsl */`precision highp float; in vec2 vAt; out vec4 o; ${NOISE}
 uniform float uMelt, uTime, uSeed, uR, uHalf, uWide, uCount, uQ, uRough, uGrain, uCore, uFlat, uSolid, uLong; uniform vec3 uColors[4];
+uniform vec4 uBox; ${ROOM}
 const float TAU = 6.28318;
 /** Noise that comes round again after \`per\`, for rings. */
 float nsp(vec2 p, float per) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); float a = mod(i.x, per), b = mod(i.x + 1., per); return mix(mix(h1(vec2(a, i.y)), h1(vec2(b, i.y)), f.x), mix(h1(vec2(a, i.y + 1.)), h1(vec2(b, i.y + 1.)), f.x), f.y); }
@@ -415,7 +417,7 @@ void main() {
   if (SHAPE == 5) a *= mix(.28, .95, smoothstep(.1, .8, x));
   if (KIND == 14 && SHAPE != 3) a *= x > .8 ? 1. : x > .3 ? .6 : .34;
   if ((KIND == 2 || KIND == 11) && uMelt > 0.) a *= 1. - .35*uMelt;
-  a *= uSolid; o = vec4(screen(mix(soft, flat1, smoothstep(0., .8, uFlat))), a);
+  a *= uSolid*room((vAt - .5*(uBox.xz + uBox.yw))/(.5*(uBox.yw - uBox.xz))); o = vec4(screen(mix(soft, flat1, smoothstep(0., .8, uFlat))), a);
 }`;
 /** Two that are made of others: a gale is clear blades of air that carry leaves, and sunlit halos are halos with beams. */
 const drawnAs = (kind: number, shape: keyof typeof SHAPES) => kind === 22 ? (shape === 'bit' ? 13 : 14) : kind === 21 ? 19 : kind === 47 ? 43 : kind;
