@@ -6,7 +6,8 @@ import { ON_GROUND } from '../ink';
 import { COLORS } from '../palette';
 import { fillMark, LAND, landMark } from './land-marks';
 import { isStorm, stretch, stripMesh, type StripLook, type StripMesh } from './strip';
-import { isVolt, VoltMarks } from './volt-marks';
+import { GroundLightning } from './ground-lightning';
+import { isVolt, isZaps, VoltMarks } from './volt-marks';
 
 const { corals, golds } = COLORS, STITCH = 0xfff3dc, THREAD = 0xe23a42;
 type Point = readonly [x: number, z: number];
@@ -58,10 +59,16 @@ export class Marks {
   /** Those that are drawn as what lands there (land-marks.ts). */
   private readonly lands = new Map<number, { mesh: ReturnType<typeof landMark>; age: number; lands: number; off: number }>();
   private readonly volts = new VoltMarks();
-  /** sweep: how long the zaps run along a strip of lightning. */
-  constructor(private readonly sweep = 0.5) { this.group.add(this.volts.group); }
+  /** The bolts in the areas of the two big slams. */
+  private readonly storms = new Map<number, { bolts: GroundLightning; age: number; lands: number; off: number }>();
+  /** sweep: how long the zaps run along a strip of lightning. calm: for people who asked for less movement. */
+  constructor(private readonly sweep = 0.5, private readonly calm: () => boolean = () => false) { this.group.add(this.volts.group); }
 
   add(id: number, mark: Mark, lands: number, turns: boolean, look: string, side: 1 | -1 = 1) {
+    if (mark.shape === 'ring' || mark.shape === 'spot' && look === 'stomp' || mark.shape === 'lane' && isZaps(look)) {
+      const bolts = new GroundLightning(mark.x, mark.z, way => (mark.shape === 'ring' ? reachOf(mark, way, mark.radius, mark.rocks) : mark.shape === 'spot' ? mark.radius : 0), this.calm, mark.shape === 'lane' ? mark : null);
+      this.group.add(bolts.group); this.storms.set(id, { bolts, age: 0, lands, off: -1 });
+    }
     if (isVolt(look)) { this.volts.add(id, mark, lands, look); return; }
     if (mark.shape === 'ring' || LAND.on && look === 'rip') {
       const mesh = mark.shape === 'ring' ? landMark('bell', mark.x, mark.z, mark.radius, { reach: way => reachOf(mark, way, mark.radius, mark.rocks) }) : landMark('rip', mark.x, mark.z, mark.shape === 'spot' ? mark.radius : 1);
@@ -89,14 +96,19 @@ export class Marks {
     this.group.add(group);
     this.all.set(id, { mark, group, fill, meshes, age: 0, lands, turns, off: -1, look });
   }
-  off(ids: readonly number[]) { this.volts.off(ids); for (const id of ids) { const l = this.lands.get(id); if (l && l.off < 0) l.off = 0; const m = this.all.get(id); if (m && m.off < 0) m.off = 0; } }
-  clear() { this.volts.clear(); for (const id of [...this.lands.keys()]) this.lift(id); for (const id of [...this.all.keys()]) this.drop(id); }
+  off(ids: readonly number[]) { this.volts.off(ids); for (const id of ids) { const s = this.storms.get(id); if (s && s.off < 0) s.off = 0; const l = this.lands.get(id); if (l && l.off < 0) l.off = 0; const m = this.all.get(id); if (m && m.off < 0) m.off = 0; } }
+  clear() { this.volts.clear(); for (const id of [...this.storms.keys()]) this.calmDown(id); for (const id of [...this.lands.keys()]) this.lift(id); for (const id of [...this.all.keys()]) this.drop(id); }
+  private calmDown(id: number) { const { bolts } = this.storms.get(id)!; this.group.remove(bolts.group); bolts.dispose(); this.storms.delete(id); }
   private lift(id: number) { const { mesh } = this.lands.get(id)!; this.group.remove(mesh); mesh.material.dispose(); this.lands.delete(id); }
   private drop(id: number) { const m = this.all.get(id)!; this.group.remove(m.group); if (m.way) { m.way.mesh.geometry.dispose(); m.way.mesh.material.dispose(); } for (const { mesh } of m.meshes) { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); } this.all.delete(id); }
 
   /** boss: where it is drawn, for the marks that turn with it. */
   frame(seconds: number, boss: { x: number; z: number; facing: number } | null) {
     this.volts.frame(seconds, this.sweep);
+    for (const [id, s] of this.storms) {
+      s.age += seconds; if (s.off >= 0) s.off += seconds; else if (s.age >= s.lands) s.off = 0;
+      if (s.off > FADES) this.calmDown(id); else s.bolts.frame(seconds, Math.min(1, s.age / s.lands), s.off < 0);
+    }
     for (const [id, l] of this.lands) {
       l.age += seconds; if (l.off >= 0) l.off += seconds; else if (l.age >= l.lands) l.off = 0;
       if (l.off > FADES) { this.lift(id); continue; }

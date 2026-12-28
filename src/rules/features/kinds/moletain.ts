@@ -30,6 +30,8 @@ export const DIG = {
 export type Dig = Loose<typeof DIG> & {
   /** How fast it digs, and for how long it goes around a stone of its own before it charges anyway. */
   digs?: number; detours?: number;
+  /** So far to each side of the line in front of it its hands and its stones hurt people. Left out: its hands hit a wedge, and the stones as far as CRAGS says. */
+  lane?: number;
   /** What a stone that comes up takes. */
   stone?: number;
   /**
@@ -57,6 +59,8 @@ export const MOLETAIN: Kind = {
   think: digger(DIG),
 };
 
+/** How far the stones stray from a straight line. */
+const STRAYS = 0.14;
 function slap(D: Dig, imp: Imp, { adventure, who, sees, full, blow, reach, haste }: KindStep) {
   const { memory } = imp, { row, fence } = D, { now } = adventure, damage = blow(D.stone ?? CRAGS.stone.damage);
   if (who && imp.hp < full * fence.below && now >= (memory.fence ?? 0)) {
@@ -68,12 +72,14 @@ function slap(D: Dig, imp: Imp, { adventure, who, sees, full, blow, reach, haste
   memory.up = D.up;
   const places = Array.from({ length: row.count }, (_, i) => {
     // Not quite in a straight line.
-    const d = row.first + i * row.apart * reach, side = (i % 2 ? 1 : -1) * 0.14;
+    const d = row.first + i * row.apart * reach, side = (i % 2 ? 1 : -1) * STRAYS;
     return { x: imp.x + Math.sin(imp.dir) * d + Math.cos(imp.dir) * side, z: imp.z + Math.cos(imp.dir) * d - Math.sin(imp.dir) * side };
   }), end = places.findIndex(at => !sees(at));
   // It ends at the edge of a cliff or a wall.
-  raise(adventure, imp, end < 0 ? places : places.slice(0, end), row.warns / haste, row.each, damage);
+  raise(adventure, imp, end < 0 ? places : places.slice(0, end), row.warns / haste, row.each, damage, D.lane && D.lane - STRAYS);
 }
+
+const isInFront = ({ lane, slam }: Dig, off: number, gap: number) => (lane ? Math.cos(off) > 0 && Math.abs(Math.sin(off)) * gap < lane : Math.abs(off) < slam.arc);
 
 /** How one with these numbers behaves. */
 export function digger(D: Dig) { return (imp: Imp, step: KindStep): boolean => {
@@ -124,7 +130,7 @@ export function digger(D: Dig) { return (imp: Imp, step: KindStep): boolean => {
       return true;
     case 'slap':
       slow(14);
-      if (!memory.slammed && t >= D.slam.after) { memory.slammed = 1; for (const p of adventure.players.values()) if (far(p) < D.slam.reach * step.reach && Math.abs(wrap(to(p) - imp.dir)) < D.slam.arc && step.may(p) && sees(p)) step.hurt(p, D.slam.damage, D.slam.push); }
+      if (!memory.slammed && t >= D.slam.after) { memory.slammed = 1; for (const p of adventure.players.values()) if (far(p) < D.slam.reach * step.reach && isInFront(D, wrap(to(p) - imp.dir), far(p)) && step.may(p) && sees(p)) step.hurt(p, D.slam.damage, D.slam.push); }
       if (t >= D.slaps) set('tired');
       return true;
     // It turns to you, but slowly.

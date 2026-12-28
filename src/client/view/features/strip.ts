@@ -7,11 +7,11 @@ import { LAND } from './land-marks';
 
 export type StripMesh = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 /** Strips: cut, a blade across it. paw, three claws. whirl, a spinning body. slam, a tower of caps that falls over. charge, furrows that tear open. shears, scissors that close.
- * seam, stitches one after another. thread, a needle that pulls its thread along. leap, the prints of paws.
+ * crack, the ground that splits. seam, stitches one after another. thread, a needle that pulls its thread along. leap, the prints of paws.
  * Wedges: slash, a blade that goes around from one side to the other. claw, one with teeth. knit, crosses of wool. horns, lightning along the swing.
  * horns and bolt, a charge with lightning around it, are the Tollstorm's: blue, and never plain, also where the others are. */
-export type StripLook = 'plain' | 'cut' | 'paw' | 'whirl' | 'slam' | 'charge' | 'shears' | 'seam' | 'thread' | 'leap' | 'slash' | 'claw' | 'knit' | 'horns' | 'bolt';
-const LOOKS: readonly StripLook[] = ['plain', 'cut', 'paw', 'whirl', 'slam', 'charge', 'shears', 'seam', 'thread', 'leap', 'slash', 'claw', 'knit', 'horns', 'bolt'];
+export type StripLook = 'plain' | 'cut' | 'paw' | 'whirl' | 'slam' | 'charge' | 'shears' | 'seam' | 'thread' | 'leap' | 'slash' | 'claw' | 'knit' | 'horns' | 'bolt' | 'crack';
+const LOOKS: readonly StripLook[] = ['plain', 'cut', 'paw', 'whirl', 'slam', 'charge', 'shears', 'seam', 'thread', 'leap', 'slash', 'claw', 'knit', 'horns', 'bolt', 'crack'];
 /** The Tollstorm's own. */
 export const isStorm = (look: StripLook | undefined) => look === 'horns' || look === 'bolt';
 
@@ -93,6 +93,13 @@ void main() {
       float n = max(2., floor(all/.62)), g = all/n, i = floor((s - from)/g), f = (fract((s - from)/g) - .5)*g, x = a - (mod(i, 2.) - .5)*W*.72, near = step((i + .6)/n, uFill);
       float pad = length(vec2(x, (f + .05)*1.15)) - .125; for (int j = -1; j < 2; j++) pad = min(pad, length(vec2(x - float(j)*.115, f - .13 + .035*abs(float(j)))) - .05);
       ink = near*(1. - smoothstep(0., px, pad));
+    } else if (uLook == 15) {
+      // Splits open from its hands on, with smaller cracks to both sides.
+      float r = .2*jag(s, .55, 3.) + .07*jag(s, .19, 8.), thin = clamp((uFill*all - (s - from))*.6, 0., 1.);
+      ink = on*line(a - r, .17*thin, px);
+      float g = .8, i = floor(s/g), to = h1(i + 5.) > .5 ? 1. : -1., b = (a - r)*to, far = W*(.45 + .4*h1(i + 9.));
+      ink = max(ink, on*step(0., b)*step(b, far)*line((fract(s/g) - .3)*g - b*.55 - .08*jag(b, .2, i), .075*(1. - b/far)*thin + .01, px));
+      d += .07*abs(jag(s + sign(a)*40., .33, 6.));
     } else if (uLook == 14) {
       float beat = mod(floor(uAge*12.), 5.)*13., q1 = abs(a) - W*.68 - .16*W*jag(s + sign(a)*50., .42, beat);
       d += .08*abs(jag(s + sign(a)*50., .26, beat));
@@ -101,7 +108,7 @@ void main() {
       float row = 1.5, k = (s - uAge*3.)/row, f = (fract(k) - .5)*row, arrow = smoothstep(.1, .5, s)*smoothstep(L + .1, L - .5, s)*step(abs(a), W*.36); glow = max(glow, arrow*line((f + abs(a)*.8 - .18)*.78, .07, px));
     }
   }
-  if (uLook > 12) { base = vec3(.1, .2, 1.); inkOf = vec3(.06, .2, .9); glowOf = vec3(.93, .99, 1.); rim = vec3(.5, .84, 1.); weak = .32; strong = .5; wide = .09; }
+  if (uLook == 13 || uLook == 14) { base = vec3(.1, .2, 1.); inkOf = vec3(.06, .2, .9); glowOf = vec3(.93, .99, 1.); rim = vec3(.5, .84, 1.); weak = .32; strong = .5; wide = .09; }
   float inside = 1. - smoothstep(-px, 0., d), edge = inside*smoothstep(-wide - px, -wide, d);
   if (uLook == 0) { gl_FragColor = vec4(mix(vec3(.87, .12, .07), vec3(.35, .03, .06), edge), inside*uShow*max(edge*.9, mix(.3, .62, full))); }
   else { vec3 c = mix(mix(mix(base, inkOf, ink), glowOf, glow), rim, edge); gl_FragColor = vec4(c, uShow*inside*max(max(edge*.95, mix(weak, strong, full)), max(ink*.85, glow*.95))); }
