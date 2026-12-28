@@ -8,6 +8,7 @@
 // - The game's own words are in words.ts, with a capital letter. They are underlined and explained by themselves, so don't explain them here.
 // - An item says only what it does by itself. What another item does to it stands on that other item: "with a pendant" is never on a weapon.
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
+import { ENERGIES, type Energy } from '../../rules/spirit';
 import { foodSays } from '../../rules/food';
 import { moveIn, SHELTER, WEAPONS } from '../../rules/features/combat';
 import { KNIVES } from '../../rules/features/offhands';
@@ -45,6 +46,7 @@ const charm = patch('Charm'), starter = patch('Chain starter'), chained = patch(
 /** hits: what it does without the newer gear, where only three of them are. */
 const turner = (e: Element, hits?: string): TipText => ({ is: `Element · ${pockets(roomOf(`${e}_patch`))}`, get does() { return [row('gains', 'In front', `turns into ${ELEMENTALS[e].name}`), ...(hits && !SPIRIT.on ? [hits] : elementText(e))]; } });
 const bender = (item: ItemId, ...does: string[]): TipText => ({ is: `Charm · ${pockets(roomOf(item))}`, does });
+const holds = (kind: Energy, how: string): TipText => { return { does: [`Holds ${ENERGIES[kind].name}, for right clicks and patches that need it.`, how] }; };
 const signed = (n: number) => `${n > 0 ? '+' : '−'}${percent(Math.abs(n))}`, BOTH = 'damage and healing';
 /** What one patch changes, from the rules. */
 const sewn = (item: ItemId): Partial<{ pull: Change; free: Change; push: Change; spread: number; near: number; least: number; change: Change }> => (PIECES[item]!.sewn ?? {}) as object;
@@ -78,6 +80,7 @@ const axe = (id: 'axe_amber' | 'axe_silver') => `Each blow cuts ${percent(AXES[i
 export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   fire_patch: 'Damage that goes on after the hit.', lightning_patch: 'Groups that stand close together.', life_patch: 'Staying alive while you attack.', wind_patch: 'Making other elements stronger.', shadow_patch: 'Groups, the longer a fight lasts.', radiance_patch: 'Big groups.',
   acorn_cup: 'Long fights with strong enemies.', honey_drop: 'Healing friends while you attack.', tinderbox: 'Fast hits on one enemy.',
+  yellow_pendant: 'Using small things again and again.', blue_pendant: 'Using big things one right after another.',
   thorn_sword: 'Fast, for fighting one or two enemies up close.', greatsword: 'Slow and strong, for groups. Leaves no hand for a shield.', harvest_sickle: 'Enemies all around you, or healing friends beside you with a Life Pendant.', acorn_maul: 'Slow, for hitting many enemies at once.', willow_bow: 'Damage from a safe distance.', bloom_staff: 'One enemy from a safe distance, or healing one friend with a Life Pendant.',
   moonsliver: 'Fast, and its last stab also reaches enemies further away.', frostfang: 'Very strong hits up close, and a spin for when they are all around you.', bellringer: 'Slow, for hitting and stunning whole groups.', ramhorn_bow: 'Damage from far away, best when enemies stand in a line.', cloud_staff: 'Many enemies in a line, or healing friends with the same wave with a Life Pendant.', edelweiss_spear: 'Keeping enemies at the tip, two steps away from you, and dashing through groups.', storm_staff: 'Groups up close, and a charged jab, or a ray from afar with a pendant.',
   acorn_shield: 'Protecting friends: enemies attack you, and you block.',
@@ -123,6 +126,9 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   fire_pendant: { does: ['Throws a ball of fire.', `An attached main hand Burns enemies for ${percent(FIRE.part)} more damage. The last hit of its Combo deals ${FIRE.third} more.`, hurts()] },
   lightning_pendant: { does: ['Throws lightning that jumps on to more enemies.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its Combo deals ${LIGHTNING.bolt} more and Stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
   life_pendant: { does: ['Heals the friend you point at, or whoever in range has the least health left. That may be you.', `An attached main hand has Life Steal: ${percent(LIFE.steal.part)} of its damage. Attached to a Wooden Staff, Silver Wand or Wooden Sickle, it lets them heal friends.`, `Attached boots deal ${TRAIL.damage} damage.`] },
+  // Spirit energy. The numbers are in rules/spirit.ts.
+  yellow_pendant: holds('yellow', 'Little of it, and it comes back fast, also in a fight.'),
+  blue_pendant: holds('blue', 'A lot of it, but in a fight it comes back slowly.'),
   // One for each element. They say what every hit with it does, so that the same goes for a weapon, a dash and a burst.
   fire_patch: turner('fire', `Hits Burn for ${percent(FIRE.part)} more damage.`),
   lightning_patch: turner('lightning', `Hits jump to ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage.`),

@@ -1,5 +1,5 @@
 // "node scripts/items/elements.mjs" draws the pictures of the element patches: a round button of felt in the element's color, with a face, and its sign on top.
-// Without names it draws all of them. A new element needs a line in LOOKS. It needs Playwright with Chromium, which cloud sessions have.
+// It also draws the two pendants with spirit energy. With names, such as fire_patch, it draws only those. A new element needs a line in LOOKS. It needs Playwright with Chromium, which cloud sessions have.
 import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,9 +12,11 @@ const LOOKS = {
   lightning: { felt: '#8d7bd0', rim: '#6d5fb4', sign: `<path d="M146 8L92 66h30l-14 44l58-62h-32Z" fill="#ffc93f"/>` },
   life: { felt: '#6fbb5a', rim: '#4b9a45', sign: `<path d="M128 100C70 100 50 62 52 30c44-2 76 22 76 70Z" fill="#a6dc7e"/><path d="M128 100c58 0 78-38 76-70c-44-2-76 22-76 70Z" fill="#8bcf68"/><path d="M118 86C104 66 88 52 70 44M138 86c14-20 30-34 48-42" fill="none" stroke="${THREAD}" stroke-width="4" stroke-dasharray="9 7" stroke-linecap="round"/>` },
   wind: { felt: '#6cc7bd', rim: '#3f9a94', sign: `<path d="M48 78h104c26 0 30-38 4-40c-14-1-20 12-13 20" fill="none" stroke-width="30"/><path d="M48 78h104c26 0 30-38 4-40c-14-1-20 12-13 20" fill="none" stroke="#f2fffa" stroke-width="16"/><path d="M96 44h22" stroke-width="26"/><path d="M96 44h22" stroke="#f2fffa" stroke-width="12"/>` },
-  shadow: { felt: '#5b3788', rim: '#3a2159', sign: `<path d="M152 14a46 46 0 1 0 22 66a38 38 0 1 1-22-66Z" fill="#a65fe0"/>` },
+  shadow: { felt: '#5b3788', rim: '#3a2159', sign: `<path d="M148 6a38 38 0 1 0 18 62a31 31 0 1 1-18-62Z" fill="#a65fe0"/>` },
   radiance: { felt: '#f6c343', rim: '#d9992b', sign: `<path d="M128 6l11 22 23-11-4 25 25 3-18 17 14 20H77l14-20-18-17 25-3-4-25 23 11Z" fill="#ffe27a"/><circle cx="128" cy="58" r="20" fill="#fff6cf"/>` },
-  // Those that change what elements do: more stacks, friends, and another way to burn.
+};
+/** Those that change what elements do: more stacks, friends, and another way to burn. */
+const PLAIN = {
   acorn_cup: { felt: '#c98a5a', rim: '#96603f', sign: `<path d="M74 40c4 40 26 56 54 56s50-16 54-56Z" fill="#a0683c"/><path d="M90 58h76M100 76h56" stroke="${THREAD}" stroke-width="4" stroke-dasharray="9 7"/><path d="M70 40h116" stroke-width="16" stroke="${INK}"/><path d="M72 40h112" stroke="#c99a63" stroke-width="7"/>` },
   honey_drop: { felt: '#f0a530', rim: '#c9781c', sign: `<path d="M128 8c16 28 34 42 34 62a34 34 0 0 1-68 0c0-20 18-34 34-62Z" fill="#ffc23d"/><path d="M112 72c0 10 5 16 13 18" fill="none" stroke="#fff3c0" stroke-width="6"/>` },
   tinderbox: { felt: '#9a8272', rim: '#6d594d', sign: `<path d="M84 92L160 34M172 92L96 34" stroke-width="28"/><path d="M84 92L160 34M172 92L96 34" stroke="#c98a5a" stroke-width="14"/><path d="M128 8c8 16 22 24 20 42c-1 12-10 19-20 19s-19-7-20-19c-1-16 14-24 20-42Z" fill="#ff9a3c"/>` },
@@ -26,15 +28,26 @@ const svg = ({ felt, rim, sign }) => `<svg xmlns="http://www.w3.org/2000/svg" wi
 ${[-1, 1].map(s => `<ellipse cx="${128 + s * 44}" cy="182" rx="12" ry="9" fill="#ff9db0" opacity=".85"/><circle cx="${128 + s * 27}" cy="162" r="11" fill="#2a1c2e"/><circle cx="${128 + s * 27 + 3.5}" cy="158" r="4" fill="#fff"/><circle cx="${128 + s * 27 - 3.5}" cy="166.5" r="2" fill="#fff"/>`).join('')}
 <path d="M115 178q13 14 26 0" fill="none" stroke="#2a1c2e" stroke-width="5" stroke-linecap="round"/></svg>`;
 
+/** The pendants with spirit energy, in the style of the other pendants: a cord, a drop of gold, and what shines inside. */
+const pendant = (dark, sign) => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><g stroke="#4a2a30" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+<path d="M65 16C60 92 196 92 191 16" fill="none" stroke-width="22"/><path d="M65 16C60 92 196 92 191 16" fill="none" stroke="#97573f" stroke-width="13"/><circle cx="128" cy="80" r="15" fill="#f2ae37"/><circle cx="128" cy="78" r="5" fill="#6d3b2b"/>
+<path d="M128 92C102 126 66 146 66 186a62 62 0 0 0 124 0C190 146 154 126 128 92Z" fill="#f2ae37"/><path d="M128 126c-17 22-42 36-42 61a42 42 0 0 0 84 0c0-25-25-39-42-61Z" fill="${dark}"/></g>
+<path d="M80 172c4-13 14-23 26-36" fill="none" stroke="#ffe49a" stroke-width="7" stroke-linecap="round"/>${sign}</svg>`;
+const PENDANTS = {
+  yellow_pendant: pendant('#6b4312', `<path d="M128 146c5 21 11 29 32 38c-21 9-27 17-32 38c-5-21-11-29-32-38c21-9 27-17 32-38Z" fill="#ffd23f" stroke="#fff3b8" stroke-width="4" stroke-linejoin="round"/><path d="M128 166c3 10 7 14 17 18c-10 4-14 8-17 18c-3-10-7-14-17-18c10-4 14-8 17-18Z" fill="#fff9dc"/>`),
+  blue_pendant: pendant('#17346e', `<path d="M128 141c-12 18-31 29-31 48a31 31 0 0 0 62 0c0-19-19-30-31-48Z" fill="#3f9cf5" stroke="#bfe3ff" stroke-width="4" stroke-linejoin="round"/><path d="M99 190c10-8 19 7 29 0s19-7 29 0c0 18-13 28-29 28s-29-10-29-28Z" fill="#2272d6"/><path d="M111 184c1-8 6-13 11-20" fill="none" stroke="#eaf7ff" stroke-width="6" stroke-linecap="round"/>`),
+};
+
 const root = fileURLToPath(new URL('../../', import.meta.url)), find = createRequire(import.meta.url);
 let playwright;
 try { playwright = find('playwright'); } catch { playwright = find(`${execSync('npm root -g', { encoding: 'utf8' }).trim()}/playwright`); }
 const browser = await playwright.chromium.launch(), page = await browser.newPage();
-for (const e of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(LOOKS)) {
+const all = { ...Object.fromEntries([...Object.entries(LOOKS).map(([e, look]) => [`${e}_patch`, svg(look)]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS };
+for (const item of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(all)) {
   const url = await page.evaluate(async src => {
     const image = new Image(); image.src = `data:image/svg+xml,${encodeURIComponent(src)}`; await image.decode();
     const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }); canvas.getContext('2d').drawImage(image, 0, 0); return canvas.toDataURL('image/webp', 0.9);
-  }, svg(LOOKS[e]));
-  writeFileSync(`${root}src/client/ui/items/${/_|tinderbox/.test(e) ? e : `${e}_patch`}.webp`, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')); console.log(e);
+  }, all[item]);
+  writeFileSync(`${root}src/client/ui/items/${item}.webp`, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')); console.log(item);
 }
 await browser.close();

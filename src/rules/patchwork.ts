@@ -2,7 +2,7 @@
 // Nothing here changes anything, so the browser and the server always agree. features/patchwork.ts keeps everyone's board, and features/build.ts
 // turns what lies on it into numbers for the fight.
 import type { Bend } from './elementals';
-import { isItemId, itemInfo, takesBoth, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from './items';
+import { isItemId, takesBoth, wearOf, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from './items';
 
 /** The field is this many squares wide and tall. */
 export const FIELD = 7;
@@ -131,6 +131,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   wooden_quiver: wear(two, 0),
   leather_boots: wear(two, 2), clover_boots: wear(two, 2),
   fire_pendant: { ...wear(one, 3, [[0, R]]), turns: 'fire' }, lightning_pendant: { ...wear(one, 3, [[0, R], [0, L]]), turns: 'lightning' }, life_pendant: { ...wear(one, 3, [[0, R], [0, U]]), turns: 'life' },
+  yellow_pendant: wear(one, 3), blue_pendant: wear(one, 3),
   fire_patch: elemental('fire'), lightning_patch: elemental('lightning'), life_patch: elemental('life'), wind_patch: elemental('wind'), shadow_patch: elemental('shadow'), radiance_patch: elemental('radiance'),
   acorn_cup: bending({ most: 3 }), honey_drop: bending({ on: 'life', plus: { 'heals.friends': 1 } }), tinderbox: bending({ on: 'fire', hold: { deepens: { part: 0.1, hits: 1 } } }),
 
@@ -190,7 +191,7 @@ export const mostOf = (item: ItemId) => PIECES[item]?.most ?? Infinity;
 export const PRICE = { stronger: -0.25, wait: 1.5 } as const;
 /** How many pockets it takes. */
 export const roomOf = (item: ItemId) => { const piece = PIECES[item]; return !piece || piece.free ? 0 : piece.cells.length; };
-export const wornIn = (item: ItemId): WearSlot | null => itemInfo(item).wear ?? null;
+export const wornIn = (item: ItemId): WearSlot | null => wearOf(item) ?? null;
 
 export interface Spot { x: number; y: number; /** Quarter turns, clockwise. */ turn: number }
 export interface Placed extends Spot { item: ItemId; /** Turned over. */ over?: true }
@@ -278,7 +279,7 @@ export function settle(board: Board, bag: Readonly<Items>, worn: Worn, pockets: 
 // ---- what the arrows do ----
 
 /** Whatever people sew on: a charm, a connector or a heart, and not what they wear. */
-export const isPatch = (item: ItemId): boolean => !!pieceOf(item) && !wornIn(item);
+export const isPatch = (item: ItemId): boolean => !!pieceOf(item) && !pieceOf(item)!.free;
 
 /** on: it works. full: what it points at takes no more, or the Twine or Forked Twig carries something else already. off: it touches nothing it could help. */
 export type ArrowState = 'on' | 'full' | 'off';
@@ -297,8 +298,8 @@ interface Reach { from: number; nth: number; x: number; y: number; way: number; 
 
 /** Whether a charm does anything for this piece. If not, it isn't attached. Boots only dash: without a pendant they have no damage, no healing and no reach. */
 function helps({ item, element }: Core, { efficacy = 0, stronger = 0, quicker = 0, bigger = 0, grudge = 0, twice, mends, steals, crits, finishes }: Change): boolean {
-  if (steals || crits || finishes) return itemInfo(item).wear === 'weapon';
-  return quicker > 0 || !!twice || !!mends || ((itemInfo(item).wear !== 'boots' || element) && (efficacy > 0 || stronger > 0 || bigger > 0 || grudge !== 0));
+  if (steals || crits || finishes) return wearOf(item) === 'weapon';
+  return quicker > 0 || !!twice || !!mends || ((wearOf(item) !== 'boots' || element) && (efficacy > 0 || stronger > 0 || bigger > 0 || grudge !== 0));
 }
 /** Everything that the pieces on a board do for each other. */
 export function work(board: Board): Working {

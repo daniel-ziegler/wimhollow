@@ -6,7 +6,7 @@ import { FIRST_BAG, FRESH_CRAFT } from './fresh-craft';
 const COMBAT = 'show=feel&foes=cub,imp*3,hive', CRAFT = 'world=yard&show=craft';
 export const TEST_LINKS: Readonly<Record<string, string>> = {
   // Everything about combat is on this one page. Its lines, such as ?test=spear, are in fresh.ts.
-  ...Object.fromEntries(FRESH.map(({ id }) => [id, `${COMBAT}&about=${id}`])),
+  ...Object.fromEntries(FRESH.map(({ id, gear }) => [id, `${COMBAT}&about=${id}${gear ? `&gear=${gear}` : ''}`])),
   feel: COMBAT,
   // Everything about gathering and crafting is on this one. Its lines, such as ?test=chest, are in fresh-craft.ts.
   ...Object.fromEntries(FRESH_CRAFT.map(({ id, bag }) => [id, `${CRAFT}&about=${id}&bag=${bag}`])),
