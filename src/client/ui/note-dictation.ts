@@ -11,11 +11,11 @@ const QUIET_MS = 120_000, SHORT_MS = 1000, SHORT_ENDS = 3;
 /** How long the last words may take after stopping. A window can only be opened a few seconds after a key, so it can't be long. */
 const LAST_MS = 1500;
 const WHY: Record<string, string> = {
-  'not-allowed': 'The microphone is blocked here. Allow it beside the address, or just type.',
-  'service-not-allowed': 'This browser doesn’t allow dictation here. Just type.',
-  'audio-capture': 'No microphone found. Just type.',
-  'network': 'The browser’s speech service doesn’t answer. Just type, or try again.',
-  'language-not-supported': 'The browser can’t dictate in your language. Just type.',
+  'not-allowed': 'The microphone is blocked here. Allow it beside the address.',
+  'service-not-allowed': 'This browser doesn’t allow dictation here.',
+  'audio-capture': 'No microphone found.',
+  'network': 'The browser’s speech service doesn’t answer.',
+  'language-not-supported': 'The browser can’t dictate in your language.',
 };
 
 export type Dictating = 'off' | 'waiting' | 'listening' | 'ending';
@@ -73,10 +73,10 @@ export class Dictation {
     hearing.onend = () => {
       if (this.state === 'ending') { this.drop(); return; }
       this.shortEnds = Date.now() - this.began < SHORT_MS ? this.shortEnds + 1 : 0;
-      if (this.shortEnds >= SHORT_ENDS) this.drop('The browser couldn’t listen. Just type, or try again.');
+      if (this.shortEnds >= SHORT_ENDS) this.drop('The browser couldn’t listen.');
       else if (Date.now() - this.lastWord > QUIET_MS) this.drop('Stopped listening, because it was quiet for a while.');
       else this.listen();
     };
-    try { hearing.start(); } catch { this.drop('The browser couldn’t listen. Just type, or try again.'); }
+    try { hearing.start(); } catch { this.drop('The browser couldn’t listen.'); }
   }
 }

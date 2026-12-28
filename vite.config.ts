@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { defineConfig, runnerImport, type Plugin } from 'vite';
 import { mergedLately } from './scripts/merged';
@@ -20,6 +22,8 @@ function newestPull(): { number: number; title: string } | null {
   return null;
 }
 const pull = newestPull();
+/** The branch that Cloudflare builds, or empty on this computer. */
+const branch = process.env.WORKERS_CI_BRANCH ?? '';
 /** When this version was made. A page with a later one has everything that an earlier one had. */
 const made = Date.now();
 /** What was merged lately, for the lists on the pages for trying things. */
@@ -66,6 +70,17 @@ const versionFile: Plugin = {
     const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts');
     const names = (list: readonly { id: string; name: string; old?: true; round?: number }[]) => list.filter(f => !f.old).map(({ id, name, round }) => ({ id, name, round }));
     this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: names(FRESH), craft: names(FRESH_CRAFT), merged }) });
+  },
+};
+
+/** A test copy sends its comments to the prototype (client/ui/note-pass-on.ts). Everywhere else the page may only talk to its own address. */
+const copyMayTell: Plugin = {
+  name: 'copy-may-tell',
+  writeBundle({ dir }) {
+    if (!dir || ['', 'main', 'prototype'].includes(branch)) return;
+    const file = join(dir, '_headers'), had = readFileSync(file, 'utf8'), now = had.replace("connect-src 'self'", "connect-src 'self' https://*.workers.dev");
+    if (now === had) throw new Error('public/_headers has no connect-src to widen');
+    writeFileSync(file, now);
   },
 };
 
@@ -128,6 +143,6 @@ export default defineConfig(({ mode }) => {
   return {
     define: { __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __MADE__: String(made), __MERGED__: JSON.stringify(merged), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
     build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : asFiles, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
-    plugins: trying ? [onePage] : [stylesInside, versionFile, landAhead],
+    plugins: trying ? [onePage] : [stylesInside, versionFile, landAhead, copyMayTell],
   };
 });
