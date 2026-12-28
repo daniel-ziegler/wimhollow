@@ -157,6 +157,11 @@ export function isFree(game: Game): boolean {
   if (!canSew(game)) return false;
   return !game.intro || ['sew', 'done'].includes(ownStep(game, told.guide ?? 'done'));
 }
+/** Whether you still go along the longer first trail by yourself, as the rules see it (`isOnOwn` in rules/features/guide-steps.ts): your puzzles, recipes and rewards are your own. */
+export function isOnOwn(game: Game): boolean {
+  const step = TOLD.get(game)?.guide, steps: readonly GuideStep[] = INTRO_STEPS;
+  return game.intro && step !== undefined && steps.indexOf(step) < steps.indexOf('sew');
+}
 /** The goals that you still have, for Wim to talk about. */
 export const goalsLeft = (game: Game): Goal[] => { const told = TOLD.get(game); return told ? goalsOf(game, told).filter(goal => !goal.done) : []; };
 /** The longer first trail: only what comes next, and before it the one that was just done. The words are short and plain, because Becca wants a new player to understand each of them. Wim is the playful one. What a recipe takes stands with the recipe. */
