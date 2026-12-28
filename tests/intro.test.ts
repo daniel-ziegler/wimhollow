@@ -77,7 +77,7 @@ it('goes on after the first puzzle, and in worlds that stood at the lantern', ()
 
 it('teaches every patch after the trail', () => {
   const w = world();
-  w.adventure.give(w.ada, { needle: 1, thorn_sword: 1, bramble_thorn: 1, blue_pendant: 1 }); w.adventure.remember(GUIDE_NOTE, 'done'); w.wait(1000);
+  w.adventure.give(w.ada, { needle: 1, thorn_sword: 1, bramble_thorn: 1 }); w.adventure.learn('blue_pendant'); w.adventure.remember(GUIDE_NOTE, 'done'); w.wait(1000);
   // These come with the first pendant.
   expect(knows(w, 'woodpecker', 'firecracker')).toEqual([]);
   // Every puzzle there is brings all of them.
