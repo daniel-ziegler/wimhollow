@@ -45,7 +45,8 @@ void show(float d, float away, float fold, float gone) {
   float line = smoothstep(-uLine*1.5 - px, -uLine*.6 + px, d); c = mix(c, uB*mix(vec3(1.), uB, .7)*.9, line*.8*(1. - .15*smoothstep(.5, 1.2, away))*(1. - .3*uDark));
   float a = inside*gone*mix(.95, .86, smoothstep(.25, 1.05, away)); o = vec4(c*a, a);
 #ifdef FAINT
-  o *= .9;
+  // One pale color without any shading, as people have behind trees, only clearer because it is so small.
+  o = vec4(mix(uA, uB, .45), 1.)*inside*gone*.55;
 #endif
 }`;
 /** Pieces and nothing else. */

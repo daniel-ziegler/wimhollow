@@ -280,6 +280,10 @@ export const GEAR_RECIPES = {
   fireball_patch: { makes: 'fireball_patch', needs: { ember: 1, amber: 2, glowcap: 3 } },
   bolt_patch: { makes: 'bolt_patch', needs: { storm_pearl: 1, amber: 2, whirl_feather: 2 } },
   knife_patch: { makes: 'knife_patch', needs: { dawnsilver: 4, soft_fur: 1 } },
+  // Connectors, cheap because they only pass energy on.
+  glass_bead: { makes: 'glass_bead', needs: { glow_gem: 1, stone: 1 } },
+  bead_string: { makes: 'bead_string', needs: { glow_gem: 1, stone: 2, reed: 2 } },
+  bead_corner: { makes: 'bead_corner', needs: { glow_gem: 1, stone: 2, reed: 2 } },
   // What changes elements, and what counts them.
   acorn_cup: { makes: 'acorn_cup', needs: { birch_wood: 2, bark_curl: 1, reed: 1 } },
   honey_drop: { makes: 'honey_drop', needs: { beeswax: 3, glow_gem: 1 } },

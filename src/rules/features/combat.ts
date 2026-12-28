@@ -8,7 +8,7 @@ import { Dens } from './dens';
 import { buildOf, type SlotBuild } from './build';
 import { dropsFor } from './drops';
 import type { Feature } from './feature';
-import { FINALE, finalePower, finaleReach, nextFinale, whirlOf } from './finale';
+import { FINALE, finalePower, finaleReach, nextFinale, whirlOf, whirls, WINDS } from './finale';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { GRUDGE, grudgesOf, type Mind } from './grudges';
@@ -92,7 +92,7 @@ export const WEAPONS = {
     { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 820, contact: 380, damage: 9, stagger: 6, push: 0, pull: 0, charges: true },
-  ], special: { time: 560, contact: 110, damage: 26, stagger: 16, push: 0, pull: 0, reach: 12, charges: true } },
+  ], special: { time: 560, contact: 110, damage: 26, stagger: 16, push: 0, pull: 0, reach: 17, charges: true } },
   acorn_maul: { reach: 1.5, arc: Math.PI, most: 12, hearts: 0, from: 4.8, ahead: 0.8, moves: [
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.35, charges: true },
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.35, charges: true },
@@ -118,7 +118,7 @@ export const WEAPONS = {
     { time: 1040, contact: 580, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
     { time: 1040, contact: 585, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
     { time: 1600, contact: 880, damage: 57, stagger: 40, push: 4, pull: 0.6, reach: 1.9, ahead: 1.5, charges: true },
-  ], special: { time: 840, contact: 270, damage: 40, stagger: 34, push: 5, pull: 0, reach: 1.9, ahead: 1.4, charges: true } },
+  ], special: { time: 1000, contact: 480, damage: 45, stagger: 40, push: 5, pull: 0, reach: 1.9, ahead: 1.4, charges: true } },
   /** See bow.ts. One arrow, two side by side, and then a slow one that goes through everybody. The numbers are for each arrow. */
   ramhorn_bow: { reach: 9.4, arc: 0, most: 1, hearts: 0, from: 0, moves: [
     { time: 380, contact: 95, damage: 11, stagger: 5, push: 0, pull: 0, charges: true },
@@ -172,10 +172,10 @@ export function kinOf(name: string): string { return (KIN as Record<string, stri
 /** A blade melded with a Life Pendant passes through enemies: this part of its damage, and no push. Friends it touches get `heals` of what a blow would do, up to `wide` tiles beyond its reach. */
 export const ETHEREAL = { damage: 0.2, heals: 0.4, wide: 0.4 } as const;
 export type WeaponName = keyof typeof WEAPONS;
-/** One move of a weapon. The one after its combo is its special, and then come the other blows of that. */
-export const moveIn = (name: WeaponName, move: number, finale = 0): Weapon['moves'][number] => {
-  const { moves, special, then }: Weapon = WEAPONS[name], own = moves[move] ?? then?.[move - moves.length - 1] ?? special ?? moves[0]!, whirl = finale ? whirlOf(name) : 0;
-  return finale ? { ...own, finale, contact: own.contact + whirl, time: own.time + whirl + (whirl && FINALE.rest), push: own.push * FINALE.push, stagger: own.stagger * FINALE.push, charges: true } : own;
+/** One move of a weapon. The one after its combo is its special, and then come the other blows of that. flows: whether another finale can follow this one. */
+export const moveIn = (name: WeaponName, move: number, finale = 0, flows = false): Weapon['moves'][number] => {
+  const { moves, special, then }: Weapon = WEAPONS[name], own = moves[move] ?? then?.[move - moves.length - 1] ?? special ?? moves[0]!, whirl = whirlOf(name, own.contact * WINDS, finale);
+  return finale ? { ...own, finale, contact: own.contact + whirl, time: own.contact + whirl + (own.time - own.contact) * (whirls(name) && flows ? FINALE.follow : 1) + (whirls(name) && !flows ? FINALE.rest : 0), push: own.push * FINALE.push, stagger: own.stagger * FINALE.push, charges: true } : own;
 };
 /** What someone fights with. */
 export const isWeapon = (name: unknown): name is WeaponName => typeof name === 'string' && Object.hasOwn(WEAPONS, name) && (name === 'fists' || wearOf(name as ItemId) === 'weapon');
@@ -475,13 +475,13 @@ class Fight {
     if (hero.downUntil || now < hero.free - 120 || lacksQuiver(wornBy(adventure, player)) || EMPTY_HANDED.has(player) || (isAway(adventure, player) && !CATCHES.now(adventure, player))) return;
     // Out of the block it goes at once, and after a clean one straight to the last blow.
     const slot = shieldSlot(wornBy(adventure, player)), raised = isRaised(adventure, player), answer = answers && slot === 'weapon' && now < hero.answers;
-    const last = weapon.moves.length - 1, opens = out && hero.opens && !answer, goesOn = !answer && !opens && !(first && weapon.hurry) && now <= hero.free + HERO.chain, finale = goesOn ? nextFinale(hero.move === last, hero.finale, hero.finales) : 0;
+    const last = weapon.moves.length - 1, opens = out && hero.opens && !answer, goesOn = !answer && !opens && !(first && weapon.hurry) && now <= hero.free + HERO.chain + (hero.finale && hero.finale < hero.finales ? FINALE.waits : 0), finale = goesOn ? nextFinale(hero.move === last, hero.finale, hero.finales) : 0;
     const next = answer || opens ? last : finale ? hero.move : goesOn ? (hero.move + 1) % weapon.moves.length : 0;
     if (!next && !finale && now < hero.again - 120) return;
     if (answer) hero.answers = 0;
     const guards = !raised ? 1 : slot !== 'weapon' ? GUARD.swings : answer || now > hero.free + GUARD.calm - 100 ? GUARD.out : 1;
     hero.move = next; hero.finale = finale;
-    const move = moveIn(name, next, finale), quick = hero.quick * guards * (out ? FROM_DASH.quick : 1), begins = Math.max(now, hero.free, next || finale ? 0 : hero.again);
+    const move = moveIn(name, next, finale, finale < hero.finales), quick = hero.quick * guards * (out ? FROM_DASH.quick : 1), begins = Math.max(now, hero.free, next || finale ? 0 : hero.again);
     hero.leaps = 0;
     hero.free = begins + move.time / quick; hero.again = begins + Math.max(move.time, weapon.pause ?? 0) / quick; hero.cut = false;
     hero.look = { dir, x: player.x, z: player.z };
