@@ -12,6 +12,7 @@ import { enemiesNear, foesIn, harm, impsIn, isDown, STRUCK, stun, type Foe, type
 import type { Feature } from './feature';
 import { heal } from './healing';
 import type { Imp } from './imps';
+import { powerOf } from './kinds/ranks';
 
 type Enemy = Imp | Foe;
 /** An enemy as the browser knows it: its id, or 0 for a boss, and where it was. */
@@ -21,8 +22,8 @@ export type Seen = readonly [element: Element, many: number, ms: number, most: n
 export type StacksNews =
   /** All that is on enemies now, and which of them are tied together and how strongly, from 0 to 1. Only when something changed. */
   | { t: 'on'; on: { at: Mark; has: Seen[] }[]; ties: [a: number, b: number, strong: number][] }
-  /** A hit shocked the first, and it jumped on to the others. */
-  | { t: 'shock'; by: number; path: Mark[] }
+  /** All stacks of these were used up in one strike. It jumped on to the others from there. */
+  | { t: 'burst'; by: number; at: { path: Mark[]; many: number }[] }
   /** Hits lit these up, so far around, with so many stacks. */
   | { t: 'shine'; by: number; at: { at: Mark; reach: number; many: number }[] }
   /** A hit on the first went along the threads to the others. */
@@ -32,8 +33,8 @@ export type StacksNews =
   /** Health went over from the enemy to these people. */
   | { t: 'heal'; by: number; at: Mark; to: number[] };
 
-/** by: who put on the last one. power: how much damage people do to it in a second, for what burns. charge: how far the next shock is, from 0 to 1. row: hits in a row. tied: for how many seconds it has been tied. */
-interface Stack { many: number; until: number; by: Player; power: number; hit: number; bite: number; charge: number; row: number; tied: number }
+/** by: who put on the last one. power: how much damage people do to it in a second, for what burns. built: the damage of all hits since the first one. row: hits in a row. tied: for how many seconds it has been tied. */
+interface Stack { many: number; until: number; by: Player; power: number; hit: number; bite: number; built: number; row: number; tied: number }
 interface World { on: Map<Enemy, Map<Element, Stack>>; told: string }
 const worlds = new WeakMap<Adventure, World>();
 const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { on: new Map(), told: '' }).get(adventure)!;
@@ -61,9 +62,9 @@ function holdOn(adventure: Adventure, all: ReadonlyMap<Element, Stack>, element:
   }
   return hold;
 }
-const doesOn = (adventure: Adventure, who: Enemy): { s: Stack; most: number; hold: Hold }[] => {
+const doesOn = (adventure: Adventure, who: Enemy): { element: Element; s: Stack; most: number; hold: Hold }[] => {
   const all = worldOf(adventure).on.get(who);
-  return all ? [...all].map(([element, s]) => { const rules = rulesFor(element, bendsOf(adventure, s.by)); return { s, most: rules.most, hold: holdOn(adventure, all, element, rules) }; }) : [];
+  return all ? [...all].map(([element, s]) => { const rules = rulesFor(element, bendsOf(adventure, s.by)); return { element, s, most: rules.most, hold: holdOn(adventure, all, element, rules) }; }) : [];
 };
 function hurt(adventure: Adventure, player: Player, who: Enemy, damage: number) { if (damage >= 0.05 && !isGone(adventure, who)) harm(adventure, player, who, tenth(damage)); }
 
@@ -82,30 +83,29 @@ const tiedTo = (adventure: Adventure, who: Enemy, reach: number): Enemy[] => [..
 /** What a hit with these elements does to everyone it hit. For a weapon this happens by itself. Anything else that hits, such as a dash, a burst or a throw, calls it. */
 export function soak(adventure: Adventure, player: Player, elements: readonly Element[], hits: readonly { who: Enemy; damage: number }[]) {
   if (!elements.length) return;
-  const { on } = worldOf(adventure), { now } = adventure, bends = bendsOf(adventure, player), lit: { at: Mark; reach: number; many: number }[] = [], struck = new Set(hits.map(h => h.who));
+  const { on } = worldOf(adventure), { now } = adventure, bends = bendsOf(adventure, player), lit: { at: Mark; reach: number; many: number }[] = [], strikes: { path: Enemy[]; many: number; damage: number; burst: NonNullable<Hold['bursts']> }[] = [], struck = new Set(hits.map(h => h.who));
   // Whoever they turn away from isn't hit in a row any more. Only for these elements, so that a Fireball doesn't end a hunt.
   for (const [who, all] of on) if (!struck.has(who)) for (const element of elements) { const s = all.get(element); if (s?.by === player) s.row = 0; }
   for (const { who, damage } of hits) {
     if (isGone(adventure, who)) continue;
     const all = on.get(who) ?? on.set(who, new Map()).get(who)!;
     for (const element of elements) {
-      const { most, lasts } = rulesFor(element, bends), s = all.get(element) ?? { many: 0, until: 0, by: player, power: damage / 0.7, hit: now - 700, bite: now + BITE, charge: 0, row: 0, tied: 0 };
+      const { most, lasts } = rulesFor(element, bends), s = all.get(element) ?? { many: 0, until: 0, by: player, power: damage / 0.7, hit: now - 700, bite: now + BITE, built: 0, row: 0, tied: 0 };
       all.set(element, s);
       // How hard they hit in all, whether that is with few heavy blows or many light ones.
       const gap = Math.min(2000, Math.max(200, now - s.hit)) / 1000;
       s.power += (damage / gap - s.power) * Math.min(1, gap); s.hit = now;
-      s.many = Math.max(s.many, Math.min(most, s.many + 1)); s.until = now + lasts; s.by = player; s.row++;
+      s.many = Math.max(s.many, Math.min(most, s.many + 1)); s.until = now + lasts; s.by = player; s.row++; s.built += damage;
     }
   }
   // Only once everyone has their stacks, so that it doesn't matter who was hit first.
-  for (const { who, damage } of hits) for (const { s, hold } of doesOn(adventure, who)) {
-    const { shocks, heals, shines, ties, deepens } = hold;
-    if (shocks && (s.charge += shocks.often * s.many) >= 1) {
-      s.charge = 0;
+  for (const { who, damage } of hits) for (const { element, s, most, hold } of doesOn(adventure, who)) {
+    const { bursts, heals, shines, ties, deepens } = hold;
+    if (bursts && s.many >= most && elements.includes(element)) {
+      on.get(who)!.delete(element);
       const path: Enemy[] = [who];
-      while (path.length <= Math.floor(shocks.jumps + 0.01)) { const next = enemiesNear(adventure, path.at(-1)!, shocks.reach).find(o => !path.includes(o)); if (!next) break; path.push(next); }
-      tell(adventure, { t: 'shock', by: player.id, path: path.map(markOf) });
-      for (const o of path) { if (shocks.stuns && !isGone(adventure, o)) stun(adventure, o, shocks.stuns); hurt(adventure, player, o, damage * shocks.part); }
+      while (path.length <= Math.floor(bursts.jumps + 0.01)) { const next = enemiesNear(adventure, path.at(-1)!, bursts.reach).find(o => !path.includes(o)); if (!next) break; path.push(next); }
+      strikes.push({ path, many: s.many, damage: s.built * bursts.part * s.many, burst: bursts });
     }
     if (heals) {
       const much = damage * heals.part * s.many, to = [...adventure.players.values()].filter(p => !isDown(adventure, p) && (p === player || (heals.friends > 0 && far(p, player) <= heals.reach))).filter(p => mend(adventure, player, p, p === player ? much : much * heals.friends));
@@ -118,6 +118,13 @@ export function soak(adventure: Adventure, player: Player, elements: readonly El
     }
     if (deepens) { const part = Math.min(1, s.row / Math.max(1, deepens.hits)); tell(adventure, { t: 'deep', by: player.id, at: markOf(who), part: Math.round(part * 100) / 100 }); hurt(adventure, player, who, damage * deepens.part * s.many * part); }
   }
+  // After everything else that these hits do, so that each of them still counts all stacks that were there.
+  if (strikes.length) tell(adventure, { t: 'burst', by: player.id, at: strikes.map(({ path, many }) => ({ path: path.map(markOf), many })) });
+  for (const { path, damage, burst } of strikes) path.forEach((who, i) => {
+    if (isGone(adventure, who)) return;
+    if (!('kind' in who)) who.mind?.shake(burst.staggers); else if (burst.stuns) stun(adventure, who, burst.stuns * powerOf(who.rank).dazed, burst.rests);
+    hurt(adventure, player, who, damage * (i ? burst.jumped : 1));
+  });
   if (lit.length) tell(adventure, { t: 'shine', by: player.id, at: lit });
 }
 

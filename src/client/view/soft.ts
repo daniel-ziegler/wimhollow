@@ -35,6 +35,9 @@ export function soft(shape: THREE.BufferGeometry, [deep, main, pale]: Tones, pai
   return shape;
 }
 
+/** For what stands right at a lamp: its light never makes this so bright that the colors turn white. Call it on a finished shape. */
+export function calm(shape: THREE.BufferGeometry): THREE.BufferGeometry { const pale = shape.getAttribute('aPale'); for (let i = 0; i < pale.count; i++) pale.setY(i, pale.getY(i) + 2); return shape; }
+
 /** Rings of points, closed into a smooth shape. */
 export function rings(rows: number, sides: number, point: Place, local: Place = point): THREE.BufferGeometry {
   const at: number[] = [], own: number[] = [], index: number[] = [], middle = V(0, 0, 0);
