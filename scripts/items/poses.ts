@@ -20,7 +20,7 @@ export const POSES: { readonly [I in ItemId]?: { turn?: readonly [number, number
   meadow_tart: { from: 0.65 }, three_berry_pie: { turn: [0, 0.5, 0], from: 0.65 }, stuffed_squash: { from: 0.5 }, lantern_soup: { from: 0.55 }, wartlock_stew: { from: 0.45 }, silk_soup: { from: 0.65 }, cloud_pudding: { from: 0.4 }, shooting_star_pie: { from: 0.75 },
   cooking_fire: { turn: [0, 0.1, 0], from: 0.45 }, stone_wall: { turn: [0, 0.45, 0], from: 0.4 }, lantern: { turn: [0, -0.85, 0], from: 0.35 },
   unicorn_carrot: { turn: [0, 0, -0.65], from: 0.15 },
-  planter: { turn: [0, 0.75, 0], from: 0.6 }, garden_plot: { turn: [0, 0.75, 0], from: 0.7 }, shade_cover: { turn: [0, -0.7, 0], from: 0.5 },
+  planter: { turn: [0, 0.75, 0], from: 0.6 }, garden_plot: { turn: [0, 0.75, 0], from: 0.7 }, shade_cover: { turn: [0, -0.75, 0], from: 0.55 },
   forest_frame: { turn: [0, 0.75, 0], from: 0.6 }, hollow_frame: { turn: [0, 0.75, 0], from: 0.6 }, mountain_frame: { turn: [0, 0.75, 0], from: 0.6 }, forest_arch: { turn: [0, -0.95, 0], from: 0.2 }, hollow_arch: { turn: [0, -0.95, 0], from: 0.2 }, mountain_arch: { turn: [0, -0.95, 0], from: 0.2 },
   reed_cloth: { turn: [0, 0.5, 0], from: 0.75 }, starlit_fruit: { from: 0.2 }, heirloom_seed: { from: 0.1 }, sun_catcher: { from: 0.05 }, moonlight: { from: 0.05 }, butterfly: { from: 0.05 }, falling_star: { from: 0.05 }, tortoise: { from: 0.05 }, scarecrow: { from: 0.05 }, giant_melon: { from: 0.05 },
 };
