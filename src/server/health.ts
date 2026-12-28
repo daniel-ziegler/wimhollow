@@ -16,10 +16,13 @@ export class Health {
   /** The longest pauses between two steps since this start, in milliseconds. */
   private pauses: number[] = [];
   private steps = 0;
+  /** The land that the world stands on, and the newest one if it can't go there. */
+  private land: { stands: string; newest?: string } | undefined;
 
   constructor(private readonly store: Store, private readonly now: () => number) {
     try { const was = store.get(KEY) as Kept | undefined; if (was) this.kept = { starts: [...was.starts], errors: [...was.errors] }; } catch (error) { this.broken = String(error); }
   }
+  standsOn(land: string, newest: string) { this.land = { stands: land, ...(land !== newest && { newest }) }; }
   started() { this.kept.starts = [...this.kept.starts, this.now()].slice(-KEPT); this.keep(); }
   /** The same error again and again is written once. */
   failed(what: string, error: unknown) {
@@ -37,7 +40,7 @@ export class Health {
   rests() { this.lastStep = 0; }
   report() {
     const now = this.now(), ago = (at: number) => Math.round((now - at) / 1000);
-    return { startsSecondsAgo: this.kept.starts.map(ago), errors: this.kept.errors.map(({ at, what }) => ({ secondsAgo: ago(at), what })), steps: this.steps, longestPauses: this.pauses, broken: this.broken };
+    return { land: this.land, startsSecondsAgo: this.kept.starts.map(ago), errors: this.kept.errors.map(({ at, what }) => ({ secondsAgo: ago(at), what })), steps: this.steps, longestPauses: this.pauses, broken: this.broken };
   }
   private keep() { try { this.store.put(KEY, this.kept); this.broken = ''; } catch (error) { this.broken = String(error); } }
 }
