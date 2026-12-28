@@ -49,6 +49,8 @@ export function gainsOf(board: Board): Gains {
     add('steals', 'Life Steal', core.steals, `+${percent(core.steals)}`, slot, [...of('steals'), ...bonus('life', 2, signed(BONUS.life.steals * tags.life.much))]);
     add('crits', 'Critical Hits', core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
     add('finales', 'Extra finishers', core.finales, `+${Math.min(FINALE.most, core.finales)}`, slot, core.added.flatMap(({ from, change }) => (change?.finales ? [{ from, name: nameOf(from), value: `+${change.finales}` }] : [])));
+    if (core.opens) add('opens', 'First hit out of a dash', 1, 'finisher', slot, core.added.flatMap(({ from, change }) => (change?.opens ? [{ from, name: nameOf(from), value: '' }] : [])));
+    add('mirrors', 'Ghost behind you', core.mirrors, `${percent(core.mirrors)} damage`, slot, of('mirrors'));
     add('finishes', `Damage below ${percent(KEEN.low)} health`, core.finishes, `+${percent(core.finishes)}`, slot, of('finishes'));
     add('grudge', 'Grudge', core.grudge - 1, signed(core.grudge - 1), slot, of('grudge'));
   }
