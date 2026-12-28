@@ -2,6 +2,7 @@
 // so the code itself isn't kept in the browser. Changing the code cancels every pass.
 
 import { READER } from '../rules/notes';
+import { SPEED_READERS } from '../rules/speeds';
 
 export const MIN_CODE_LENGTH = 12;
 const PASS_DAYS = 180;
@@ -42,7 +43,12 @@ export async function hasPass(code: string, cookies: string | null, now: number)
 }
 
 /** Whether a request brings the key that reads notes: "Authorization: Bearer <key>". */
-export async function readsNotes(header: string | null): Promise<boolean> {
+export const readsNotes = (header: string | null) => bringsKey(header, [READER]);
+/** Whether it brings a key that reads everyone's frame rates. The one for notes does that too. */
+export const readsSpeeds = (header: string | null) => bringsKey(header, [READER, ...SPEED_READERS]);
+async function bringsKey(header: string | null, fingerprints: readonly string[]): Promise<boolean> {
   const key = /^Bearer ([0-9a-f]{64})$/.exec(header ?? '')?.[1];
-  return key !== undefined && same(text.encode(hex(new Uint8Array(await crypto.subtle.digest('SHA-256', text.encode(key))))), text.encode(READER));
+  if (key === undefined) return false;
+  const print = text.encode(hex(new Uint8Array(await crypto.subtle.digest('SHA-256', text.encode(key)))));
+  return fingerprints.some(known => same(print, text.encode(known)));
 }
