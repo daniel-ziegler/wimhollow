@@ -191,8 +191,9 @@ export const bag: StartScreen = app => {
   if (tip) tip.deedOf = ({ dataset: { slot, tool, wear } }) => (wear ? wornDeed(wear as WearSlot) : tool === 'wand' && count('builders_wand') ? { text: 'Start building', key: 'B', run: build }
     : slot && hotbar.childElementCount ? { text: Number(slot) === FRESH ? 'Put in your bag' : 'Remove from hotbar', key: 'Z', run: () => remove(Number(slot)) } : null);
   onExplain(() => { if (open && shown) draw(); });
-  /** Shows for a moment what you just took in hand. */
-  const peek = () => { if (!open && hand !== null && !busy()) tip?.peek(hotbar.querySelector(`[data-slot="${hand}"]`), inFight() ? TIP_IN_FIGHT_MS : TIP_MS); };
+  /** Shows for a moment what you just took in hand, the first time you do. */
+  const peeked = new Set<ItemId>();
+  const peek = () => { const item = inSlot(hand); if (!item || peeked.has(item)) return; if (!open && hand !== null && !busy()) { peeked.add(item); tip?.peek(hotbar.querySelector(`[data-slot="${hand}"]`), inFight() ? TIP_IN_FIGHT_MS : TIP_MS); } };
   /** Not the ones whose card is still to come. */
   const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id) && !cards.includes(id)) : []);
   /** Whether something else fills the screen. */

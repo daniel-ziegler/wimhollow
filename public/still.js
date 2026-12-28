@@ -22,3 +22,9 @@ addEventListener('error', event => {
   say('The game is just being updated. One moment…');
   setTimeout(() => location.reload(), 2500);
 }, true);
+// How large this person wants everything that lies over the world (src/client/ui/menu.ts), before any of it shows.
+try {
+  const size = Number(localStorage.getItem('wimhollow-size'));
+  const most = Math.max(100, Math.floor(Math.min(innerWidth * 0.046, innerHeight * 0.024) / 1.6) * 10);
+  if (size >= 70 && size <= 130) document.documentElement.style.setProperty('--ui', String(Math.min(size, most) / 100));
+} catch { /* private browsing */ }

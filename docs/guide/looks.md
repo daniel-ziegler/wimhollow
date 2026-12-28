@@ -65,3 +65,7 @@ The air that a weapon moves is in `client/view/wind/`: `looks.ts` has the looks 
 ## Your health, energy and XP
 
 All of it is at the top right, as Tobias chose: your face with the XP as a ring around it and your level below (`ui/features/you.ts`), and your health (`hearts.ts`) and spirit energy (`spirit.ts`) as bars that come out from behind it. The look is in `combat.css`. It is never higher than 5rem, because the goals and the boss bars below it count on that. The heart in front shows the best kind you have. `Studio.portrait` draws the picture of you, only when you look different.
+
+## The size of the interface
+
+People choose it in the menu behind Escape, from 70% to 130% (`client/ui/menu.ts`). It is `--ui` on the page: 1rem grows with it, and so does `--bar`. So give everything over the world its size in rem or in `--bar`, and try it at 70% and 130% too: `localStorage.setItem('wimhollow-size', 70)` before the page loads. Small screens stop earlier. While the bag or the workbench is open, 1rem is never more than 16 pixels, because their words wouldn't fit.
