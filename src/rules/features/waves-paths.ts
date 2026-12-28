@@ -7,6 +7,7 @@ import { OBJECTS } from '../objects';
 import { listItems } from '../items';
 import { edgeAt, type Spot } from '../spots';
 import { nearestOn, solidRadius, thingInfo, type Thing, type ThingKind } from '../things';
+import { formOf, tilesThrough } from '../wall-forms';
 import { gardenAt, gardensIn, type GardenSpot } from './imps';
 import { contents } from './storage';
 
@@ -80,7 +81,8 @@ export class Paths {
     for (const goal of goals) {
       const thing = 'kind' in goal ? goal : null;
       if (thing && onEdge(thing)) {
-        // It can be broken from both sides.
+        // It can be broken from both sides. Nobody walks through the tile of a slanting or curved one, so from beside it there.
+        if (formOf(thing.state)) { for (const { x, z } of tilesThrough(thing)) for (const [dx, dz] of AROUND.slice(0, 4)) if (this.fits(x + dx!, z + dz!)) start((z + dz!) * this.size + x + dx!, thing); continue; }
         const [dx, dz] = edgeAt(thing.x, thing.z).turn ? [0.5, 0] : [0, 0.5];
         for (const side of [-1, 1]) { const x = Math.floor(thing.x + dx * side), z = Math.floor(thing.z + dz * side); if (this.fits(x, z)) start(z * this.size + x, thing); }
       } else { const key = this.key(goal.x, goal.z); this.open.set(key, true); start(key, thing); }
@@ -105,7 +107,7 @@ export class Paths {
     if (known !== undefined) return known;
     const x = tx + 0.5, z = tz + 0.5, close = (s: Spot, radius: number) => Math.hypot(s.x - x, s.z - z) < radius + PLAYER_RADIUS;
     const ground = tileAt(land.map, x, z), object = land.objectAt(tx, tz);
-    let fits = ground !== undefined && ground !== 'water' && this.garden(tx, tz) !== 'in' && !(object && OBJECTS[object.kind].radius > 0) && !this.solid.some(t => close(t, solidRadius(t)));
+    let fits = !land.cutOn(tx, tz) && ground !== undefined && ground !== 'water' && this.garden(tx, tz) !== 'in' && !(object && OBJECTS[object.kind].radius > 0) && !this.solid.some(t => close(t, solidRadius(t)));
     for (let nz = tz - 1; fits && nz <= tz + 1; nz++) for (let nx = tx - 1; nx <= tx + 1; nx++)
       if (land.standing(nx, nz).some(s => close(s, s.radius))) fits = false;
     this.open.set(key, fits);

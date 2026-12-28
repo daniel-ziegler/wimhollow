@@ -106,6 +106,7 @@ const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false :
 // WORLD=wide SHOW=trader begins beside Ondalo at the end of the river, with enough to trade.
 // WORLD=wide SHOW=night AT=204,242 FROM=530 begins shortly before the first dangerous night, with what a lantern needs, and FROM=725 when it is dark. SHOW=night-yard is a later night, in a yard that only needs its lantern.
 // SHOW=house begins in front of a house with two rooms, to see its walls slide down, with the wand to change it.
+// WORLD=wide SHOW=walls AT=232,258 has a round house and a yard with slanting and round corners, and plenty to build more.
 // SHOW=hog begins next to a thistlehog, and SHOW=ending with a Wartlock that is almost beaten.
 // SHOW=hints begins at the last fence garden with plenty to feed the crow, and has buttons to the other puzzles.
 // SHOW=gardens begins at the last fence garden, and has buttons to put any of the spare boards there. Best with TIME=day.

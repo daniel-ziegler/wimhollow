@@ -2,8 +2,9 @@
 import type { Adventure } from '../adventure';
 import { USE_SLACK } from '../config';
 import { hasPlaced } from './bag';
-import { costOf, doorwayClear, inReach, isPiece, isStone, planFor } from './building-plan';
+import { costOf, doorwayClear, inReach, isPiece, isStone, isWall, planFor } from './building-plan';
 import type { Thing } from '../things';
+import { formOf, isForm, STRAIGHT } from '../wall-forms';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 
@@ -29,23 +30,24 @@ function swing(adventure: Adventure, _player: Player, door: Thing) {
 }
 
 export const building: Feature = {
-  /** { build, x, z } puts up a piece on that tile or its nearest edge, and { take } takes back the piece with that number. The browser shows what is allowed, so a no needs no words. */
-  ask(adventure, player, { build, x, z, take }) {
+  /** `form` and `turn` say how a wall stands, see wall-forms.ts. { build, x, z } puts up a piece on that tile or its nearest edge, and { take } takes back the piece with that number. The browser shows what is allowed, so a no needs no words. */
+  ask(adventure, player, { build, x, z, take, form, turn }) {
     const wand = Boolean(adventure.bag(player).builders_wand);
     if (isPiece(build) && (wand || isStone(build)) && Number.isFinite(x) && Number.isFinite(z)) {
+      const how = isWall(build) && isForm(form) ? form : STRAIGHT, way = Number.isInteger(turn) ? Math.abs(Number(turn)) % 4 : 0;
       const at = { x: Number(x), z: Number(z) };
-      const plan = Math.hypot(at.x, at.z) < 1e5 ? planFor(adventure.land, adventure.players.values(), build, at.x, at.z) : null;
+      const plan = Math.hypot(at.x, at.z) < 1e5 ? planFor(adventure.land, adventure.players.values(), build, at.x, at.z, how, way) : null;
       if (!plan || !inReach(player, plan, USE_SLACK)) return;
       if (plan.instead) adventure.remove(plan.instead);
-      else if (adventure.things.size >= MOST_PIECES || !adventure.take(player, costOf(build))) return;
-      adventure.add(build, plan.x, plan.z, plan.turn === undefined ? {} : { turn: plan.turn, ...(build === 'stone_wall' && { shape: Math.floor(adventure.random() * STONE_SHAPES) }) });
+      else if (adventure.things.size >= MOST_PIECES || !adventure.take(player, costOf(build, plan.form))) return;
+      adventure.add(build, plan.x, plan.z, plan.turn === undefined ? {} : { turn: plan.turn, ...(plan.form && { form: plan.form }), ...(build === 'stone_wall' && { shape: Math.floor(adventure.random() * STONE_SHAPES) }) });
       hasPlaced(adventure, player, isStone(build) ? 'stone_wall' : 'builders_wand');
       tell(adventure, { x: plan.x, z: plan.z, gone: false });
     } else if (typeof take === 'number') {
       const thing = adventure.things.get(take);
       if (!thing || !isPiece(thing.kind) || !(wand || isStone(thing.kind)) || !inReach(player, thing, USE_SLACK)) return;
       adventure.remove(thing);
-      adventure.give(player, costOf(thing.kind));
+      adventure.give(player, costOf(thing.kind, formOf(thing.state)));
       tell(adventure, { x: thing.x, z: thing.z, gone: true });
     }
   },

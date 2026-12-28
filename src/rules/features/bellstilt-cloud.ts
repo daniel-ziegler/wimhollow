@@ -1,5 +1,6 @@
 // The Bellstilt's numbers, its poison clouds and its petals. Both go on by themselves, also when the Bellstilt is beaten.
 // Apart from bellstilt.ts, because the list of enemies needs this, and combat.ts needs that list.
+import { meets } from '../wall-forms';
 import type { Adventure, Note } from '../adventure';
 import type { Land } from '../land';
 import { solidRadius, thingInfo } from '../things';
@@ -114,10 +115,7 @@ export function spread(land: Land, from: { x: number; z: number }, way: number, 
   let far = most;
   for (let tz = Math.floor(from.z - far); tz <= from.z + far; tz++) for (let tx = Math.floor(from.x - far); tx <= from.x + far; tx++) for (const t of land.thingsOn(tx, tz)) {
     if (thingInfo(t.kind).grid !== 'edge' || solidRadius(t) === 0) continue;
-    // It runs along z when its turn is 1, and along x when it is 0.
-    const alongZ = Number(t.state.turn) % 2 === 1, toward = alongZ ? dx : dz, away = (alongZ ? t.x - from.x : t.z - from.z) / toward;
-    if (toward === 0 || away < 0 || away >= far) continue;
-    if (Math.abs(alongZ ? from.z + dz * away - t.z : from.x + dx * away - t.x) <= 0.5 + 1e-6) far = away;
+    far = Math.min(far, meets(t, from, dx, dz) ?? far);
   }
   return far;
 }

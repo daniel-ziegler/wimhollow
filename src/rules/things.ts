@@ -2,6 +2,7 @@
 // (objects.ts is older and simpler: decorations that people place, with nothing to remember.)
 
 import { ROCK_WIDE } from './mining';
+import { nearestOnWall } from './wall-forms';
 
 /** Small and flat, because all of it is sent and saved each time it changes. */
 export type ThingState = Record<string, string | number | boolean>;
@@ -15,6 +16,7 @@ export interface ThingInfo {
   /**
    * Set this to keep it on the grid. A 'floor' fills a tile. An 'edge' is a wall or door on the line between two tiles,
    * one tile long: along x, or along z when its `turn` is 1. Its radius is half its thickness.
+   * With a `form`, a wall slants or bends through a tile instead, see wall-forms.ts.
    */
   grid?: 'floor' | 'edge';
   /** What a new one starts with. Older saved things also get any field added here later. */
@@ -82,11 +84,11 @@ export const THINGS = {
   cooking_fire: { name: 'Cooking fire', radius: 0.62, state: { mix: '', dish: '', until: 0, by: 0 }, use: s => (s.mix ? null : 'Cook') },
   /** Where salads are chopped. See features/chopping.ts. */
   chopping_table: { name: 'Chopping table', radius: 1, state: {}, use: () => 'Chop' },
-  wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0 } },
+  wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0, form: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
   door: { name: 'Door', radius: s => (s.open ? 0 : 0.08), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
   /** Low walls for around a yard, and the gate in them. shape only changes how the stones lie. With a lantern inside, nothing bothers people in there at night, see homes.ts. */
-  stone_wall: { name: 'Stone wall', radius: 0.13, grid: 'edge', state: { turn: 0, shape: 0 } },
+  stone_wall: { name: 'Stone wall', radius: 0.13, grid: 'edge', state: { turn: 0, shape: 0, form: 0 } },
   stone_gate: { name: 'Gate', radius: s => (s.open ? 0 : 0.1), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
   lantern: { name: 'Lantern', radius: 0.18, state: {} },
   /** For keeping things in. Its state also holds how many there are of each item, see features/storage.ts. */
@@ -111,14 +113,13 @@ export const isThingKind = (value: unknown): value is ThingKind => typeof value 
 export const thingInfo = (kind: ThingKind): ThingInfo => THINGS[kind];
 export const solidRadius = ({ kind, state }: Thing) => { const { radius } = thingInfo(kind); return typeof radius === 'number' ? radius : radius(state); };
 /** The point of a thing that is nearest to a spot: its middle, or anywhere along a wall, a door or a canoe. */
-export function nearestOn({ kind, x, z, state }: Thing, to: { x: number; z: number }): { x: number; z: number } {
+export function nearestOn(thing: Thing, to: { x: number; z: number }): { x: number; z: number } {
+  const { kind, x, z, state } = thing;
   if (kind === 'canoe') {
     const way = Number(state.turn) * Math.PI / 2, dx = Math.sin(way), dz = Math.cos(way), on = Math.max(-1.3, Math.min(1.3, (to.x - x) * dx + (to.z - z) * dz));
     return { x: x + dx * on, z: z + dz * on };
   }
-  if (thingInfo(kind).grid !== 'edge') return { x, z };
-  const along = (middle: number, at: number) => Math.max(middle - 0.5, Math.min(middle + 0.5, at));
-  return Number(state.turn) % 2 ? { x, z: along(z, to.z) } : { x: along(x, to.x), z };
+  return thingInfo(kind).grid === 'edge' ? nearestOnWall(thing, to) : { x, z };
 }
 /** How far someone is from a thing, as far as reaching it goes. */
 export const farFrom = (thing: Thing, from: { x: number; z: number }) => { const at = nearestOn(thing, from); return Math.hypot(at.x - from.x, at.z - from.z); };
