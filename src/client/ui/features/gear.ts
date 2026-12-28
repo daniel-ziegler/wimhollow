@@ -1,7 +1,7 @@
 // The slots for what you wear, beside the pockets of the bag and left of the bar. bag.ts puts them there and hears the presses.
 // And a small sign for the first boots and the Wartlock's pendant.
 import type { GearNews } from '../../../rules/features/gear';
-import { bestTool, heldIn, isQuiver, itemInfo, ITEMS, lacksQuiver, slotsOf, takesBoth, TOOL_SLOTS, WEAR, WEAR_SLOTS, type Items, type ToolSlot, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
+import { bestTool, heldIn, isQuiver, itemInfo, wearOf, ITEMS, lacksQuiver, slotsOf, takesBoth, TOOL_SLOTS, WEAR, WEAR_SLOTS, type Items, type ToolSlot, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
 import type { Game } from '../../game';
 import { SLOT_ICONS } from '../kinds';
 import { slotSigns } from '../slot-waits';
@@ -15,7 +15,7 @@ const line = (paths: string) => `<svg viewBox="0 0 48 48" aria-hidden="true" fil
 const ICONS = Object.fromEntries(Object.entries(SLOT_ICONS).map(([slot, paths]) => [slot, line(paths)])) as Record<WearSlot, string>;
 const FIST = line('<path d="M10 24v-7a3.6 3.6 0 0 1 7-1.5a3.6 3.6 0 0 1 7-1a3.6 3.6 0 0 1 7 1a3.6 3.6 0 0 1 7 2.5v12c0 7-5 11-11 11h-6c-7 0-11-5-11-11v-3a4 4 0 0 1 4-4h9.5a3.8 3.8 0 0 1 0 7.6H18"/><path d="M17 16v6.5M24 15v7.5M31 16v8"/>');
 /** Which slot an item is worn in, if any. */
-export const slotFor = (item: ItemId): WearSlot | undefined => itemInfo(item).wear;
+export const slotFor = (item: ItemId): WearSlot | undefined => wearOf(item);
 
 /** What a right click brings back into an empty slot: the last thing in it that they still have. After a weapon for both hands that is the weapon, if the off-hand never held anything of its own. */
 export function backIn({ worn, lastWorn, bag }: Game, slot: WearSlot): ItemId | null {

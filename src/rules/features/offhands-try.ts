@@ -1,6 +1,7 @@
 // A clearing for trying weapons and off-hands alone, with any main hand, pendant and patch. A server never calls this.
 import type { Adventure } from '../adventure';
-import { isBow, isQuiver, takesBoth, type ItemId } from '../items';
+import { isBow, isQuiver, itemInfo, takesBoth, wearOf, type ItemId } from '../items';
+import { SPIRIT } from '../spirit';
 import type { WorldMap } from '../map';
 import type { Board, Placed } from '../patchwork';
 import { far } from '../numbers';
@@ -25,12 +26,15 @@ export const CHOICES = {
   offhand: [null, 'acorn_shield', 'silver_knives', 'wooden_quiver'],
   // The first tier, and then the second.
   weapon: ['thorn_sword', 'greatsword', 'acorn_maul', 'willow_bow', 'harvest_sickle', 'bloom_staff', 'moonsliver', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'edelweiss_spear', 'storm_staff'],
-  pendant: [null, 'fire_pendant', 'lightning_pendant', 'life_pendant'],
+  pendant: [null, 'fire_pendant', 'lightning_pendant', 'life_pendant', 'yellow_pendant', 'blue_pendant'],
   patch: [null, 'bramble_thorn', 'quick_feather', 'puffcap', 'twin_cherry', 'balm_leaf', 'buckle', 'queen_bee', 'firefly'],
 } as const satisfies Record<string, readonly (ItemId | null)[]>;
+/** Those that fit the kind of gear that is on (rules/spirit.ts). */
+export const choicesNow = <K extends keyof typeof CHOICES>(key: K) => (CHOICES[key] as readonly (typeof CHOICES)[K][number][]).filter(item => !item || key === 'patch' || (key === 'pendant' ? SPIRIT.on === !!itemInfo(item).energy : wearOf(item) === key));
 export type Choice = { -readonly [K in keyof typeof CHOICES]: (typeof CHOICES)[K][number] };
 /** Whoever tries a bow gets a quiver with it, and with the next weapon their off-hand from before. `shelved` keeps that. An off-hand that they pick themselves stays, to see that a bow doesn't shoot then. */
 export function withQuiver<T extends Pick<Choice, 'weapon' | 'offhand'>>(next: T, was: Pick<Choice, 'weapon' | 'offhand'>, shelved: { offhand: Choice['offhand'] }): T {
+  if (SPIRIT.on) return next;
   if (isBow(next.weapon) && !isBow(was.weapon) && !isQuiver(next.offhand)) { shelved.offhand = next.offhand; return { ...next, offhand: 'wooden_quiver' }; }
   return isBow(was.weapon) && !isBow(next.weapon) && isQuiver(next.offhand) ? { ...next, offhand: shelved.offhand } : next;
 }

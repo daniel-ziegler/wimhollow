@@ -1,0 +1,11 @@
+/* Spirit energy: a bar over the slots of what you wear, of the same make. --p is the bar's own unit there. */
+#spirit { --c: #ffd23f; --c2: #f0a63c; position: absolute; z-index: 4; right: 0; bottom: calc(100% + 14 * var(--p)); width: calc(470 * var(--p)); min-width: 9.5rem; box-sizing: border-box; display: flex; align-items: center; gap: .3rem; pointer-events: none; }
+#spirit[hidden] { display: none; }
+#spirit[data-kind="blue"] { --c: #63b6ff; --c2: #2f7fe0; }
+#spirit .sign { flex: none; width: max(62 * var(--p), 1.9rem); margin-right: -.95rem; z-index: 1; }
+#spirit .energy-sign { display: block; width: 100%; }
+#spirit .tube { position: relative; flex: 1; height: max(34 * var(--p), 1rem); box-sizing: border-box; border: max(3 * var(--p), 2px) solid var(--ink, #1d1830); border-radius: 2rem; background: #1d1830cc; overflow: hidden; box-shadow: 0 calc(6 * var(--p)) 0 rgb(29 24 48 / .42); }
+#spirit .fill { position: absolute; inset: 0; background: linear-gradient(#fff8 0 28%, transparent 0), linear-gradient(var(--c), var(--c2)); transform-origin: left; transform: scaleX(var(--full, 0)); }
+#spirit .marks i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #1d183099; }
+#spirit.low .fill { opacity: .55; }
+#spirit b { flex: none; min-width: 1.9rem; text-align: right; color: #fff8e4; font: 600 max(30 * var(--p), .95rem)/1 Fredoka, sans-serif; font-variant-numeric: tabular-nums; -webkit-text-stroke: .22rem #1d1830; paint-order: stroke fill; }
