@@ -11,6 +11,7 @@ import { STARS } from '../../rules/features/stars';
 import type { SlotBuild } from '../../rules/features/build';
 import { isWeapon, moveIn, WEAPONS, type Weapon, type WeaponName } from '../../rules/features/combat';
 import { BEE } from '../../rules/features/bee';
+import { SOFTENS, WHIRLS } from '../../rules/features/larder';
 import { DROPS, INGREDIENTS_OF, RARE_DROPS, TROPHIES } from '../../rules/features/drops';
 import { LIFE, LIGHTNING, THROW as CAST } from '../../rules/features/elements';
 import { GLOW } from '../../rules/features/glow';
@@ -270,6 +271,9 @@ export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[]
       case 'dash': return [{ does: stat('dash', -power) }];
       case 'stars': return [{ does: { k: 'stars', many: power, damage: STARS.damage, back: STARS.back } }];
       case 'bee': return [{ does: { k: 'bee', part: BEE.ahead } }];
+      case 'lures': return [{ does: { k: 'lures' } }];
+      case 'whirls': return [{ does: { k: 'whirls', hits: WHIRLS.hits, damage: WHIRLS.damage } }];
+      case 'softens': return [{ does: { k: 'softens', hits: SOFTENS.hits, part: 1 - SOFTENS.keeps } }];
       case 'steady': return [{ does: { k: 'firm' } }, ...(power > 1 ? [{ does: { k: 'sure' } } satisfies Effect] : [])];
     }
   };
