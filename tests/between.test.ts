@@ -12,7 +12,7 @@ import { spawnFoe } from '../src/rules/features/combat';
 import { lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId, WearSlot } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
-import { cellsOf, pack, settle, unpack, work, wornIn, wornOn } from '../src/rules/patchwork';
+import { cellsOf, pack, pieceOf, settle, unpack, work, wornIn, wornOn } from '../src/rules/patchwork';
 import { World } from '../src/rules/world';
 
 type Row = readonly [item: ItemId, x: number, y: number, turn: number];
@@ -143,7 +143,7 @@ it('every whole board to try has room for its pieces, and all of its patches wor
     const board = sewnBoard(id), { arrows, areas, chains: links, cools, guards, healths, tags } = work(board);
     expect(liesWell(board), id).toBe(true);
     expect(boardOfFeel(sewnFeel(id)), id).not.toBeNull();
-    board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || (p.item === 'pocket_watch' && cools > 0) || healths.has(n) || (p.item === 'rainbow_ribbon' && tags.fire.from.includes(n)) || (p.item === 'bluebell' && guards > 0), `${id}: ${p.item}`).toBe(true); });
+    board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || (p.item === 'pocket_watch' && cools > 0) || healths.has(n) || (p.item === 'rainbow_ribbon' && tags.fire.from.includes(n)) || (p.item === 'bluebell' && guards > 0) || !!pieceOf(p.item)!.bends, `${id}: ${p.item}`).toBe(true); });
   }
 });
 
