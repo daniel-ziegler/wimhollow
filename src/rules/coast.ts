@@ -13,7 +13,10 @@ const held = (n: number) => Math.min(1, Math.max(0, n)), smooth = (n: number) =>
 export interface Beach { readonly x: number; readonly z: number; readonly wide: number }
 export const BEACHES: readonly Beach[] = [{ x: 6, z: 206, wide: 13 }, { x: 281, z: 711, wide: 15 }, { x: 712, z: 252, wide: 12 }];
 /** An island with a shape of its own: its outline, corner by corner, clockwise from the mountain, and its beaches. Bays and headlands are drawn here, and `coastOf` roughens what lies between two corners. Once people play there, never change it: a newer one needs a new list and a new name in lands.ts. */
-export interface Outline { readonly corners: readonly (readonly [x: number, z: number])[]; readonly beaches: readonly Beach[]; /** Where a river runs out into the sea, if not at the second beach. */ readonly mouth?: { readonly x: number; readonly z: number }; /** How far to one side of the first beach's middle its driftwood lies. */ readonly wood?: number }
+export interface Outline { readonly corners: readonly (readonly [x: number, z: number])[]; readonly beaches: readonly Beach[]; /** Where a river runs out into the sea, if not at the second beach. */ readonly mouth?: { readonly x: number; readonly z: number }; /** How far to one side of the first beach's middle its driftwood lies. */ readonly wood?: number;
+  /** More sand, without driftwood. `inland`: how many tiles it reaches from the water. */ readonly sands?: readonly (Beach & { readonly inland?: number })[];
+  /** Tiles to an arm of the sea that cuts through the land, below 0 in it. */ readonly gorge?: (x: number, z: number) => number;
+  /** Where more rivers run out into the sea. */ readonly mouths?: readonly { readonly x: number; readonly z: number }[] }
 export const RAGGED: Outline = {
   corners: [
     // Under the mist beside the mountain, and past the edge of the map there.
@@ -39,6 +42,8 @@ const RIM = 0, TREES = 2.4, REST = 1.2;
 const ROUND = 46;
 /** Further inside than this, in tiles from the edge of the land, nothing here matters. */
 export const INLAND = 40;
+/** Over how many tiles an arm of the sea grows wider where it runs out. */
+const WIDENS = 16;
 
 export interface Coast {
   readonly beaches: readonly Beach[];
@@ -56,6 +61,8 @@ export interface Coast {
   level(x: number, z: number): number;
   /** As in the outline it is made from. */
   readonly wood?: number;
+  /** Whether an arm of it cuts the land in two. */
+  readonly parted?: true;
 }
 
 /** 1 beside the mountain, and 0 where the island ends in the sea. */
@@ -65,7 +72,7 @@ const misty = (x: number, z: number) => held(Math.min((170 - x) / 60, (100 - z) 
 const NET = 3, PAST = 72;
 /** Tiles from anywhere to an outline, below 0 outside it. */
 function insideOf({ corners }: Outline, size: number) {
-  const wide = (size + 2 * PAST) / NET + 2, far = new Float64Array(wide * wide);
+  const wide = Math.ceil((size + 2 * PAST) / NET) + 2, far = new Float64Array(wide * wide);
   const sides = corners.map(([ax, az], k) => { const [bx, bz] = corners[(k + 1) % corners.length]!, dx = bx - ax, dz = bz - az; return { ax, az, bz, dx, dz, long: dx * dx + dz * dz, west: Math.min(ax, bx), east: Math.max(ax, bx), north: Math.min(az, bz), south: Math.max(az, bz) }; });
   filled([far], () => {
     for (let j = 0; j < wide; j++) for (let i = 0; i < wide; i++) {
@@ -92,9 +99,18 @@ function insideOf({ corners }: Outline, size: number) {
 
 export function coastOf(size: number, outline?: Outline): Coast {
   const beaches = outline?.beaches ?? BEACHES, drawn = outline && insideOf(outline, size);
-  const half = size / 2;
-  const nearBeach = (x: number, z: number) => { let near = 99; for (const b of beaches) near = Math.min(near, length(x - b.x, z - b.z) - b.wide); return near; };
+  const half = size / 2, sands = outline?.sands ?? [], gorge = outline?.gorge;
+  const nearBeach = (x: number, z: number) => { let near = 99; for (const b of beaches) near = Math.min(near, length(x - b.x, z - b.z) - b.wide); for (const b of sands) near = Math.min(near, length(x - b.x, z - b.z) - b.wide); return near; };
+  /** The land with such an arm of the sea. Where that runs out, the corners of the land are round. */
   const land = (x: number, z: number) => {
+    const near = whole(x, z);
+    if (!gorge) return near;
+    const cut = gorge(x, z);
+    if (cut > INLAND) return near;
+    const both = Math.max(0, WIDENS - Math.abs(near - cut)) / WIDENS;
+    return Math.min(near, cut) - both * both * WIDENS * 0.25;
+  };
+  const whole = (x: number, z: number) => {
     if (drawn) {
       const rough = drawn(x, z);
       if (rough > INLAND + 14) return 99;
@@ -113,11 +129,14 @@ export function coastOf(size: number, outline?: Outline): Coast {
   };
   const sand = (x: number, z: number) => {
     const out = -nearBeach(x, z);
-    return out < -4 ? -9 : Math.min(out * 0.8, 8.5 - land(x, z)) + (noise(x / 3.2 + 60, z / 3.2 + 60, 873) - 0.5) * 2.6;
+    if (out < -4) return -9;
+    let inland = 8.5;
+    for (const b of sands) if (b.inland && length(x - b.x, z - b.z) < b.wide + 3) inland = Math.max(inland, b.inland * Math.min(1, (b.wide + 3 - length(x - b.x, z - b.z)) / 6));
+    return Math.min(out * 0.8, inland - land(x, z)) + (noise(x / 3.2 + 60, z / 3.2 + 60, 873) - 0.5) * 2.6;
   };
   const wet = (x: number, z: number, near: number, rim: number) => { const k = held(-nearBeach(x, z) / 3); return held((rim * (1 - k) - near) / (0.05 + (WADE - 0.05) * k)); };
   return {
-    beaches, land, misty, sand, ...(outline?.wood !== undefined && { wood: outline.wood }),
+    beaches, land, misty, sand, ...(outline?.wood !== undefined && { wood: outline.wood }), ...(gorge && { parted: true as const }),
     wading: (x, z) => {
       const deep = land(x, z);
       if (deep > 1) return 0;
@@ -154,10 +173,12 @@ export function withCoast(land: WorldMap, outline?: Outline): WorldMap {
     if (near > 6) return near;
     // No pond lies on the beach where the river ends.
     if (length(x - brook.x, z - brook.z) < 30) return outline?.mouth ? Math.max(near, Math.min(1, old.river!.course.reduce((least, p) => Math.min(least, length(p[0] - x, p[1] - z)), 99) - 3.9)) : near;
+    if (outline?.mouths?.some(m => length(x - m.x, z - m.z) < 26)) return Math.max(near, Math.min(1, [...old.also ?? []].reduce((least, r) => r.course.reduce((far, p) => Math.min(far, length(p[0] - x, p[1] - z)), least), 99) - 3.5));
     const edge = coast.land(x, z);
     return edge > 12 || coast.misty(x, z) > 0.4 ? near : Math.max(near, (9 - edge) * 0.8);
   };
   const stays = (s: Scenery) => {
+    if (coast.parted && s.kind === 'grand' && s.radius < 0) return true; // a bridge over an arm of the sea
     const edge = coast.land(s.x, s.z), tree = s.kind === 'oak' || s.kind === 'hollowtree';
     if (edge > INLAND) return true;
     if (edge < (tree ? TREES : s.kind === 'grand' ? 3.2 : REST) || coast.sand(s.x, s.z) > (tree ? -2 : -0.6)) return false;
