@@ -112,7 +112,7 @@ const HIGHER = 0.2, LOWER = 0.23;
 /** The Silver Staff is held around its middle. */
 const MIDDLE = 0.45, APART = 0.36;
 /** The Silver Spear slides through the hand in front, which holds it somewhere between these two places up the shaft from the other hand, in tiles. It stays near `front`: ahead of the belly, in the figure's own units, whichever way the body has turned, and up to `across` further over when the shaft points to the other side. */
-const SLIDES = { from: 0.13, to: 0.62, front: new THREE.Vector3(-5, 15, 11), across: 8 } as const;
+const SLIDES = { from: 0.13, to: 0.62, front: new THREE.Vector3(-3, 14, 14), across: 9 } as const;
 const longGrip = (item: ItemId) => (item === 'storm_staff' ? MIDDLE : HIGHER);
 /** How far above the ground anything worn or held stays, in the figure's own units, and how far it may be tipped for that. Blows into the ground go where they go. */
 const CLEAR = { high: 1.5, most: 2 } as const;
