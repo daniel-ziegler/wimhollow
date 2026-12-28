@@ -203,7 +203,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   mosquito: charm('mosquito', '', row('gains', 'Main hand in front', `+${percent(keen('mosquito').steals!)} Life Steal`)),
   stag_beetle: charm('stag_beetle', '', row('gains', 'Main hand in front', `+${percent(keen('stag_beetle').finishes!)} damage to enemies below ${percent(KEEN.low)} health`)),
   lucky_penny: charm('lucky_penny', '', row('gains', 'Main hand in front', `${percent(keen('lucky_penny').crits!)} chance of a Critical Hit`)),
-  spinning_top: charm('spinning_top', '', row('gains', 'Main hand in front', `one more hit at the end of its combo: its last hit again, with ${signed(FINALE.power)} damage and healing and ${signed(FINALE.reach - 1)} range`), aside('A second Spinning Top adds another hit, stronger still.')),
+  spinning_top: charm('spinning_top', '', row('gains', 'Main hand in front', `one more hit at the end of its combo: its last hit again, with ${signed(FINALE.power)} damage and healing and ${signed(FINALE.reach - 1)} range`), aside('A second Spinning Top adds another hit, just as strong, right out of the first.')),
   grasshopper: charm('grasshopper', '', row('gains', 'Main hand in front', 'your first hit out of a dash is the last hit of its combo')),
   hand_mirror: charm('hand_mirror', '', row('gains', 'Main hand in front', `with each hit, a ghost beside you strikes the same way for ${percent(keen('hand_mirror').mirrors!)} of its damage`)),
   prize_pumpkin: charm('prize_pumpkin', '', row('gains', 'Main hand in front', `it becomes a giant: ${by('prize_pumpkin', 'bigger')} range and ${by('prize_pumpkin', 'stronger')} damage and healing`), row('pays', 'Main hand in front', `${by('prize_pumpkin', 'quicker')} Speed`)),
