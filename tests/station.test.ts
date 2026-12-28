@@ -21,7 +21,7 @@ function at(step: number, bag: Items, dishes = 13) {
   adventure.joined(ada); adventure.take(ada, adventure.bag(ada)); adventure.give(ada, bag);
   adventure.add('cooking_fire', SPOT.x, SPOT.z, { step });
   writeBook(adventure, { made: DISH_IDS.slice(0, dishes), pages: [], tried: [] });
-  const fire = () => [...adventure.thingsOf('cooking_fire')][0]!, send = (feature: string, ask: Record<string, unknown>) => adventure.receive(ada, { t: 'ask', feature, ask: ask as never });
+  const fire = () => [...adventure.thingsOf('cooking_fire')][0]!, send = (feature: 'cooking' | 'placing', ask: Record<string, unknown>) => adventure.receive(ada, { t: 'ask', feature, ask: ask as never });
   return { adventure, ada, time, fire, send, bag: () => adventure.bag(ada), cook: (mix: string[], season?: string) => send('cooking', { fire: fire().id, mix, ...(season && { season }) }), done: () => { time.now += COOK_MS + 1; adventure.step(); } };
 }
 
