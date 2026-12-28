@@ -11,7 +11,7 @@ import type { GuideStep } from '../rules/features/guide-steps';
 import { REVIVE } from '../rules/features/revive';
 import { beatsOf, reading } from './beats';
 import { fightOf } from './fight';
-import { HARD, hardAt } from '../rules/hard-places';
+import { AT_STONES, HARD, hardAt, hardGround, type HardId, type HardPlace } from '../rules/hard-places';
 import { veilAt } from '../rules/mountain';
 import { mistOf } from './mist';
 import type { Game } from './game';
@@ -60,6 +60,8 @@ const PACE = {
   looks: 400,
   /** So far ahead of you it looks for places that are too hard for you, in tiles, and how fast you have to walk there, in tiles a second. */
   warns: [4, 7], strolls: 1,
+  /** At the old stones it warns you every time you pass them, but not while you step back and forth over the edge: you have to be out of there for so long first. Where something else comes first, the warning waits for at most so long. In milliseconds. */
+  outside: 20_000, late: 10_000,
   /** It stays this far from the light that you time your blows by, in tiles. */
   apart: 0.6,
   /** How far it goes until it looks up the trees around it again, in tiles. */
@@ -181,15 +183,39 @@ export class Companion {
 
   /** What it has said before a hard place already, as the rules keep it. null: they haven't said. */
   warned: Set<string> | null = null; private warnedAt = -Infinity;
+  /** When you were last in each area with stones, and the one that you have just walked into. */
+  private readonly wasIn = new Map<HardId, number>(); private entered: { place: HardId; at: number } | null = null; private stood = false; private stones = 0; private readonly met = new Set<HardId>();
+  /** Warns you once you pass the old stones into a hard area, every time until the Seamantis is beaten. */
+  private warnsAtStones(now: number, me: Spot, quiet: boolean) {
+    const place = hardGround(this.game.land, me.x, me.z);
+    if (!place) this.entered = null;
+    else {
+      // Whoever begins in there has passed none.
+      if (this.stood && now - (this.wasIn.get(place) ?? -Infinity) > PACE.outside) this.entered = { place, at: now };
+      this.wasIn.set(place, now);
+    }
+    this.stood = true;
+    const { entered } = this;
+    if (!entered || this.free) return;
+    if (now - entered.at > PACE.late) { this.entered = null; return; }
+    if (quiet || !this.here || (this.words && !this.brief)) return;
+    const first = !this.met.has(entered.place);
+    this.met.add(entered.place); this.entered = null;
+    let line: WimLineId = HARD[entered.place].line;
+    if (!first) do line = AT_STONES[this.stones++ % AT_STONES.length]!; while (line === this.warnedWith);
+    this.warnedWith = line; this.murmur(wimText(line));
+  }
+  private warnedWith: WimLineId | null = null; private lookedAt = -Infinity;
   /** Call for each picture. Says something before you walk into a place that is too hard for you, once for each, and gives that line then. */
   warns(now: number, quiet: boolean): WimLineId | null {
     const { game, warned } = this, me = game.me?.shown;
+    if (me && now - this.lookedAt >= PACE.looks) { this.lookedAt = now; this.warnsAtStones(now, me, quiet); }
     if (!warned || !me || quiet || this.words || !this.here || now - this.warnedAt < PACE.looks || Math.hypot(this.pace.x, this.pace.z) < PACE.strolls || this.isDanger(me)) return null;
     this.warnedAt = now;
     const { level } = standingOf(game), here = hardAt(game.land, me.x, me.z), speed = Math.hypot(this.pace.x, this.pace.z);
     for (const far of PACE.warns) {
       const x = me.x + this.pace.x / speed * far, z = me.z + this.pace.z / speed * far, place = hardAt(game.land, x, z);
-      const line: WimLineId | null = game.land.map.mountain && veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && HARD[place].level > level ? HARD[place].line : null;
+      const line: WimLineId | null = game.land.map.mountain && veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && !this.free && ((HARD[place] as HardPlace).level ?? 0) > level ? HARD[place].line : null;
       if (!line || warned.has(line)) continue;
       warned.add(line); this.murmur(wimText(line));
       return line;
