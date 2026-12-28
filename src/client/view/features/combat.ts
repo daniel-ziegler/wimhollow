@@ -431,8 +431,6 @@ const WAYS: { readonly [W in Kin]?: readonly Cut[] } = { thorn_sword: CUTS, grea
 const flat = (yaw: number, elev: number, far: number, roll = 0): Blade => ({ yaw, elev, wrist: 0, roll, far });
 /** Where the blow of the Silver Hammer from above begins, in radians as in SMASH: on the ground behind them. */
 const FLIP = 3.4;
-/** Where the Silver Hammer hangs while it is charged, in radians as in SMASH, and how they stand: arched back under its weight, more and more. */
-const LIFT = 2.35, RAISED: readonly [Stance, Stance] = [[-0.55, -0.1, 1.6, -0.9, 0, 0, 0.9, 0.3, -0.2], [-0.85, -0.3, 4.2, -1.3, 0, 0, 1, 0.5, -0.6]];
 /** While the Silver Staff is charged, its crystal is behind them and gathers lightning, and its back end points where the bolt will go. It trembles more and more. */
 const CHARGE: Stance = [-0.7, 0.1, 3, 0.9, 0, 0, 0, 0], CHARGE_BLADE = two(-Math.PI, 0.16, [-1.15, -0.5], 1.05);
 /** While the Silver Spear is charged, they crouch behind it with the point ahead, and lean further and further back. */
@@ -469,7 +467,7 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   // Two slashes with the rim. Then the shield turns upright far behind the shoulder, the whole body goes after it, and all of its face lands at once.
   acorn_shield: [
     ...RIMS,
-    { thrust: true, body: [[-1.45, -0.26, 3.6, -1.3, 0, 0, 1, 0.35], [0.95, 0.5, 4.4, 1.9, 0, 0, 0.1, -1.1], [1, 0.46, 4.2, 1.8, 0, 0, 0.1, -1.1]], blade: [facing(-0.75, [-2, -0.35], 1.05, -0.1), facing(0, [0.05, -0.1], 1.62, 0.12), facing(0, [0.05, -0.14], 1.5, 0.1)], from: 262, for: 82, stays: 110, rest: 720, holds: 130, oomph: 1.6 },
+    { thrust: true, body: [[-1.45, -0.26, 3.6, -1.3, 0, 0, 1, 0.35], [0.95, 0.5, 4.4, 1.9, 0, 0, 0.1, -1.1], [-0.4, 0.02, 2.8, 0.3, 0, 0, 0.6, -0.1]], blade: [facing(-0.75, [-2, -0.35], 1.05, -0.1), facing(0, [0.05, -0.1], 1.62, 0.12), facing(-0.3, [-0.95, -0.4], 0.95, 0.05)], from: 262, for: 82, rest: 520, holds: 60, oomph: 1.6 },
   ],
   // The same two, and then it is drawn as far back as it goes and let go straight ahead, as a disc is thrown. The empty arm swings on.
   silver_shield: [
@@ -481,8 +479,8 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     // All others are in moves/storm-dance.ts. Here is only when they go.
     { flows: true, body: ACTED, blade: [two(2.9, 0, [0.7, -0.1]), two(2.9 + Math.PI * 2, 0, [0.5, 0]), two(2.9 + Math.PI * 2, 0, [0.5, 0])], from: 0, for: 340, rest: 700, holds: 230, oomph: 1.9 },
     { flows: true, body: ACTED, blade: [two(2.6, 0, [0.5, 1]), two(2.6 + Math.PI * 2, 0, [0.4, 1]), two(2.6 + Math.PI * 2, 0, [0.4, 1])], from: 0, for: 300, rest: 700, holds: 230, rings: true, oomph: 2.2 },
-    { flows: true, body: ACTED, blade: [two(1.9, 0, [0.5, 1]), two(1.9 + Math.PI * 2, 0, [0.4, 1]), two(1.9 + Math.PI * 2, 0, [0.4, 1])], from: 0, for: 290, rest: 700, holds: 230, rings: true, oomph: 2.4 },
-    { flows: true, glows: true, body: ACTED, blade: [two(WOUND.yaw, 0, [0.5, 0]), two(WOUND.yaw + Math.PI * 2, 0, [0.4, 0]), two(WOUND.yaw + Math.PI * 2, 0, [0.4, 0])], from: 125, for: 215, rest: 700, holds: 110, oomph: 1.9 },
+    { flows: true, body: ACTED, blade: [two(1.9, 0, [0.5, 1]), two(1.9 + Math.PI * 2, 0, [0.4, 1]), two(1.9 + Math.PI * 2, 0, [0.4, 1])], from: 0, for: 250, rest: 700, holds: 230, rings: true, oomph: 2.4 },
+    { flows: true, glows: true, body: ACTED, blade: [two(WOUND.yaw, 0, [0.5, 0]), two(WOUND.yaw + Math.PI * 2, 0, [0.4, 0]), two(WOUND.yaw + Math.PI * 2, 0, [0.4, 0])], from: 25, for: 185, rest: 700, holds: 110, oomph: 1.9 },
     { flows: true, glows: true, body: ACTED, blade: [two(-2.4, 0, [0.5, 0]), two(-2.4 + Math.PI * 2, 0, [0.4, 0]), two(-2.4 + Math.PI * 2, 0, [0.4, 0])], from: 0, for: 430, rest: 740, holds: 360, rings: true, oomph: 3.4 },
     { thrust: true, body: [CHARGE, [0.75, 0.34, 3.4, 1.6, 0, 0, 0, 0], [0.5, 0.2, 2.6, 1.2, 0, 0, 0, 0]], blade: [CHARGE_BLADE, two(-Math.PI, 0.04, [-0.3, -0.2], 1.6), two(-Math.PI, 0.12, [-0.45, -0.25], 1.35)], from: 50, for: 45, rest: 330, holds: 60, oomph: 1.3 },
   ],
@@ -502,10 +500,11 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
       [230, [-0.95, 0.3, 6.4, -1.2, 0, 0, 0.9, 0.3, 0.5]], [520, [-0.7, -0.2, 2.2, -1.2, 0, 0, 1, 0.45, -0.35]], [700, [-0.6, -0.26, 4.4, -1, 0, 0, 1, 0.5, -0.55]], [790, [-0.2, -0.05, 0.6, -0.4, 0, 0, 1, 0.2, -0.5]],
       [890, [0.35, 0.42, 6, 1.6, 0, 0, 0.2, -1.1, 0.95]], [980, [0.4, 0.46, 7, 1.7, 0, 0, 0.2, -1.1, 1.05]], [1200, [0.38, 0.42, 6.4, 1.7, 0, 0, 0.2, -1, 0.95]], [1590, [-0.4, 0.3, 5, 1.2, 0, 0, 0.4, -0.6, 0.45]],
     ], strains: [420, 720], leaps: { high: 7.5, from: 700, to: 885 }, blade: [{ ...smashing(0, FLIP), far: 1.45 }, { ...smashing(1), far: 1.6 }, flat(-1.1, -0.5, 1.5)], arc: t => ({ ...smashing(t, FLIP), far: 1.45 + 0.15 * t + 0.35 * Math.sin(Math.PI * t) }), gathers: 2.1, lifts: 430, from: 730, for: 160, stays: 300, rest: 1590, holds: 200, oomph: 2.9 },
-    // The right click. It hangs behind them already (`RAISED`), so it goes back only a little more, and then all of them comes down with it.
+    // The right click. They sink deep into their knees while the hammer goes far back, spring off, hang in the air with an arched back, and fold together over it as both come down.
     { drags: true, body: ACTED, acts: [
-      [90, [-0.75, -0.34, 3.2, -1.2, 0, 0, 1, 0.5, -0.6]], [165, [-0.3, -0.1, 0.4, -0.5, 0, 0, 1, 0.2, -0.5]], [275, [0.35, 0.42, 6, 1.6, 0, 0, 0.2, -1.1, 0.95]], [360, [0.4, 0.46, 7, 1.7, 0, 0, 0.2, -1.1, 1.05]], [560, [0.38, 0.42, 6.4, 1.7, 0, 0, 0.2, -1, 0.95]], [840, [-0.4, 0.3, 5, 1.2, 0, 0, 0.4, -0.6, 0.45]],
-    ], leaps: { high: 6, from: 110, to: 265 }, blade: [{ ...smashing(0, LIFT + 0.35), far: 1.45 }, { ...smashing(1), far: 1.6 }, flat(-1.1, -0.5, 1.5)], arc: t => ({ ...smashing(t, LIFT + 0.35), far: 1.45 + 0.15 * t + 0.35 * Math.sin(Math.PI * t) }), gathers: 2.1, lifts: 130, from: 135, for: 135, stays: 170, rest: 840, holds: 200, oomph: 2.6 },
+      [110, [-0.8, -0.38, 5.4, -1.2, 0, 0, 1, 0.45, -0.45]], [190, [-0.55, -0.1, 0.4, -0.9, 0, 0, 1, 0.5, -0.55]], [345, [-0.75, -0.34, 0.6, -1.2, 0, 0, 1, 0.55, -0.65]], [410, [-0.25, -0.05, 0.6, -0.4, 0, 0, 1, 0.2, -0.5]],
+      [490, [0.35, 0.42, 6, 1.6, 0, 0, 0.2, -1.1, 0.95]], [575, [0.4, 0.46, 7, 1.7, 0, 0, 0.2, -1.1, 1.05]], [760, [0.38, 0.42, 6.4, 1.7, 0, 0, 0.2, -1, 0.95]], [1000, [-0.4, 0.3, 5, 1.2, 0, 0, 0.4, -0.6, 0.45]],
+    ], leaps: { high: 30, from: 130, to: 478 }, blade: [{ ...smashing(0, FLIP), far: 1.45 }, { ...smashing(1), far: 1.6 }, flat(-1.1, -0.5, 1.5)], arc: t => ({ ...smashing(t, FLIP), far: 1.45 + 0.15 * t + 0.35 * Math.sin(Math.PI * t) }), gathers: 2.1, lifts: 110, from: 335, for: 145, stays: 220, rest: 1000, holds: 200, oomph: 2.9 },
   ],
   // A leap with the whole body behind the point, another stab, one that a long step carries, and a deep one with everything behind it. The last three are the dash: two that hardly draw back, and one that ends it.
   edelweiss_spear: [
@@ -1081,11 +1080,7 @@ class CombatScene implements Scene {
         held.moves = null; held.fought = now;
         const ms = now - fight.charging.get(person.id)!, much = heldFor(weapon, ms), shake = this.calm.matches ? 0 : Math.sin(now / 11) * 0.03 * much ** 2;
         person.drawn = Math.min(1, person.drawn + seconds / 0.075);
-        if (weapon === 'willow_bow') { const { stance, blade } = straining(ms, much, held.stance, held.blade, ease(18)); held.stance = stance; held.blade = { ...blade, elev: blade.elev + shake * 0.4 }; } else {
-          const t = ease(12), to: Blade = { ...smashing(0, LIFT + 0.35 * smooth(much)), far: 1.45 };
-          held.stance = each(held.stance, each(RAISED[0], RAISED[1], smooth(much)), t);
-          const blade = blend(unwound(held.blade, to), to, t); held.blade = { ...blade, yaw: blade.yaw + shake, glow: 0.9 * much };
-        }
+        const { stance, blade } = straining(ms, much, held.stance, held.blade, ease(18)); held.stance = stance; held.blade = { ...blade, elev: blade.elev + shake * 0.4 };
         if (held.more) held.more = calmer(held.more, ease(12));
       } else {
         if (weapon === 'edelweiss_spear') held.moves = null;

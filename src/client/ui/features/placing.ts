@@ -6,7 +6,7 @@ import { itemInfo, type ItemId } from '../../../rules/items';
 import { farFrom, type Thing } from '../../../rules/things';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
-import { ghostAhead, ghostAt, placing as hand, type Ghost } from '../../placing';
+import { ghostAhead, ghostAt, glide, placing as hand, type Ghost } from '../../placing';
 import { label, overButton, type Use } from '../use';
 import './placing.css';
 import type { StartScreen } from './screen';
@@ -37,7 +37,7 @@ export const placing: StartScreen = app => {
   let key = '', looked = 0;
   const place = () => { const { ghost } = hand; if (ghost) app.useItem(ghost.item, ghost); };
   function aim(now: number) {
-    const item = app.aimed, { x, z, facing } = game.position, { pointer } = app;
+    const item = app.aimed, { facing } = game.position, { x, z } = game.me?.shown ?? game.position, { pointer } = app;
     if (!item || fight.isDown) { hand.ghost = null; key = ''; return; }
     const from = [item, x.toFixed(2), z.toFixed(2), ...(pointer ? [pointer.x.toFixed(2), pointer.z.toFixed(2)] : [facing.toFixed(1)])].join();
     if (from === key && now - looked < AGAIN_MS) return;
@@ -82,10 +82,10 @@ export const placing: StartScreen = app => {
   return {
     welcome() { hand.ghost = null; key = ''; near = null; stop(); },
     changed() { key = ''; },
-    frame(now) {
-      aim(now); takeBack(now);
+    frame(now, elapsed) {
+      aim(now); glide(game, elapsed); takeBack(now);
       const { ghost } = hand;
-      app.pin(sign, ghost?.allowed ? above(ghost) : null);
+      app.pin(sign, ghost?.allowed ? above({ ...ghost, ...hand.shown }) : null);
     },
     offer() {
       const { ghost } = hand, { x, z } = game.position;

@@ -9,7 +9,7 @@ import type { Scenery } from '../../../rules/map';
 import { STRUCK, sway, TOUCH, type Swing } from '../forest/hollow-things';
 import { custom, marks, TREE } from '../ink';
 import { breath, Coming, decoded } from '../decoded';
-import { ease, openAt } from '../opening';
+import { openAt, Opening } from '../opening';
 import { heapCovers } from './heaps';
 import type { Look } from '../land';
 import { LAMPLIGHT, type Lamp } from '../sky';
@@ -132,7 +132,7 @@ export class AreaThings {
   /** What someone bumped into, until it stands still again, and what is drawn now, with the numbers of its cards. */
   private readonly swings = new Map<Scenery, Swing>();
   /** How far those are open that hide you, from 0 to 1, and those that hide Wim. */
-  private readonly open = [new Map<Scenery, number>(), new Map<Scenery, number>()] as const;
+  private readonly open = [new Map<Scenery, Opening>(), new Map<Scenery, Opening>()] as const;
   private drawn: { s: Scenery; mesh: NonNullable<Sheet['mesh']>; first: number; cards: number }[] = [];
   private readonly there = new Set<Scenery>();
   /** Trees that people are cutting, see held.ts, and whether everything has to be put in its place again. */
@@ -217,7 +217,7 @@ export class AreaThings {
   /** How it leans on the screen, to the right and up, and how far it is open around you and Wim, both in one number: steps of 1/255 for you, and what is behind the point for Wim. */
   private leanOf(s: Scenery): readonly [number, number, number] {
     const swing = this.swings.get(s), { right, up } = this.axes;
-    const [mine, wims] = this.open, opens = Math.floor((mine.get(s) ?? 0) * 255) + (wims.get(s) ?? 0) * 0.99, held = this.held.get(s.id);
+    const [mine, wims] = this.open, opens = Math.floor((mine.get(s)?.now ?? 0) * 255) + (wims.get(s)?.now ?? 0) * 0.99, held = this.held.get(s.id);
     if (held && !held.parted) return [held.x * right.x + held.z * right.z + Math.sin(held.lean) * (Math.sin(held.dir) * right.x + Math.cos(held.dir) * right.z), 0, opens];
     return swing ? [swing.leanX * right.x + swing.leanZ * right.z, (swing.leanX * up.x + swing.leanZ * up.z) / RISE, opens] : [0, 0, opens];
   }
@@ -246,11 +246,13 @@ export class AreaThings {
   private openUp(who: 0 | 1, me: { x: number; y: number; z: number } | null, elapsed: number) {
     const open = this.open[who];
     for (const { all, mesh, outline } of this.sheets) if (mesh && outline) for (const s of all) {
-      const was = open.get(s) ?? 0, close = me !== null && Math.abs(s.x - me.x) + Math.abs(s.z - me.z) < 40 && !isRuin(s) && !this.isFelled(s.id) && (!isTrunk(s) || this.there.has(s));
-      if (!was && !close) continue;
-      const now = ease(was, close ? openAt(-this.covers(s, outline, me, who ? SPARK : BODY), -BEGINS, -ALL_OPEN) : 0, elapsed);
+      const own = open.get(s), was = own?.now ?? 0, close = me !== null && Math.abs(s.x - me.x) + Math.abs(s.z - me.z) < 40 && !isRuin(s) && !this.isFelled(s.id) && (!isTrunk(s) || this.there.has(s));
+      if (!own && !close) continue;
+      const goal = close ? openAt(-this.covers(s, outline, me, who ? SPARK : BODY), -BEGINS, -ALL_OPEN) : 0;
+      if (!own && !goal) continue;
+      const opening = own ?? new Opening(), now = opening.frame(goal, elapsed);
+      if (now) open.set(s, opening); else open.delete(s);
       if (now === was) continue;
-      if (now) open.set(s, now); else open.delete(s);
       const drawn = this.drawn.find(d => d.s === s);
       if (drawn) this.tell(drawn.mesh, s, drawn.first, drawn.cards);
     }

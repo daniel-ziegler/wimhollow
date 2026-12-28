@@ -82,9 +82,9 @@ export class FightSounds {
           if (!h.move) hiss(t + 0.11, 0.14, 500 * p, 2300 * p, 0.55, 0.05);
           else if (h.move === 1) hiss(t + 0.12, 0.14, 460 * p, 2700 * p, 0.8, 0.07);
           // The twirl is one rush of air for each end, just before that strikes, and the second is higher.
-          else if (h.move < 4) { const lands = h.move === 2 ? 0.225 : 0.19; hiss(t + lands - 0.08, 0.14, (400 + h.move * 80) * p, (2100 + h.move * 400) * p, 0.9, 0.07); tone(t + lands - 0.12, 0.2, 60 + h.move * 40, 110 + h.move * 60, 0.12, 'triangle'); }
+          else if (h.move < 4) { const lands = h.move === 2 ? 0.225 : 0.15; hiss(t + lands - 0.08, 0.14, (400 + h.move * 80) * p, (2100 + h.move * 400) * p, 0.9, 0.07); tone(t + lands - 0.12, 0.2, 60 + h.move * 40, 110 + h.move * 60, 0.12, 'triangle'); }
           // It hums higher still until it is let go.
-          else if (h.move === 4) { tone(t, 0.16, 250, 460, 0.13, 'triangle'); hiss(t, 0.14, 1200, 3800, 0.13, 0.11); hiss(t + 0.15, 0.2, 400 * p, 2500 * p, 0.75, 0.09); }
+          else if (h.move === 4) { tone(t, 0.16, 250, 460, 0.13, 'triangle'); hiss(t, 0.14, 1200, 3800, 0.13, 0.11); hiss(t + 0.03, 0.2, 400 * p, 2500 * p, 0.75, 0.09); }
           // The last one draws in the air, and then everything goes at once.
           else if (h.move === 5) { hiss(t + 0.04, 0.17, 900, 3400, 0.16, 0.13); hiss(t + 0.17, 0.27, 340 * p, 3100 * p, 1.05, 0.09); tone(t + 0.22, 0.36, 100, 36, 0.85); }
           else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);
@@ -104,7 +104,8 @@ export class FightSounds {
         // It scrapes over the ground, comes around with a deep hum, and falls back to the ground. The last one hangs in the air and comes down with all its weight.
         else if (h.weapon === 'bellringer') {
           if (h.move < 2) { const at = h.move ? 0.115 : 0.11; hiss(t + 0.02, 0.3 + at, 160, 420, 0.22, 0.2); hiss(t + 0.29 + at, 0.3, 170 * p, 1300 * p, 0.85, 0.17); tone(t + 0.29 + at, 0.34, 62 * p, 150 * p, 0.5, 'triangle'); hiss(t + 0.68 + at, 0.14, 420, 120, 0.3, 0.01); }
-          else { tone(t + 0.1, 0.5, 120, 260, 0.16, 'triangle'); hiss(t + 0.74, 0.17, 220 * p, 1800 * p, 0.9, 0.13); tone(t + 0.88, 0.55, 98, 24, 1.5); tone(t + 0.88, 0.16, 190, 60, 0.8, 'triangle'); hiss(t + 0.88, 0.3, 900, 110, 0.9, 0.004); }
+          // The jump of the right click lands sooner.
+          else { const at = h.move > 2 ? t - 0.4 : t; if (h.move > 2) hiss(t + 0.1, 0.2, 260 * p, 900 * p, 0.45, 0.06); else tone(t + 0.1, 0.5, 120, 260, 0.16, 'triangle'); hiss(at + 0.74, 0.17, 220 * p, 1800 * p, 0.9, 0.13); tone(at + 0.88, 0.55, 98, 24, 1.5); tone(at + 0.88, 0.16, 190, 60, 0.8, 'triangle'); hiss(at + 0.88, 0.3, 900, 110, 0.9, 0.004); }
         }
         else if (h.weapon === 'frostfang') {
           const [after, long, low] = ([[0.215, 0.2, 480], [0.16, 0.2, 540], [0.29, 0.3, 300], [0.39, 0.17, 280], [0.04, 0.24, 200]] as const)[h.move]!;

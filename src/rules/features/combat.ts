@@ -118,7 +118,7 @@ export const WEAPONS = {
     { time: 1040, contact: 580, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
     { time: 1040, contact: 585, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
     { time: 1600, contact: 880, damage: 57, stagger: 40, push: 4, pull: 0.6, reach: 1.9, ahead: 1.5, charges: true },
-  ], special: { time: 840, contact: 270, damage: 40, stagger: 34, push: 5, pull: 0, reach: 1.9, ahead: 1.4, charges: true } },
+  ], special: { time: 1000, contact: 480, damage: 45, stagger: 40, push: 5, pull: 0, reach: 1.9, ahead: 1.4, charges: true } },
   /** See bow.ts. One arrow, two side by side, and then a slow one that goes through everybody. The numbers are for each arrow. */
   ramhorn_bow: { reach: 9.4, arc: 0, most: 1, hearts: 0, from: 0, moves: [
     { time: 380, contact: 95, damage: 11, stagger: 5, push: 0, pull: 0, charges: true },
@@ -144,7 +144,7 @@ export const WEAPONS = {
   acorn_shield: { reach: 1.25, arc: 1.6, most: 6, hearts: 0, from: 3.8, moves: [
     { time: 340, contact: 145, damage: 5, stagger: 6, push: 2, pull: 0.15 },
     { time: 340, contact: 150, damage: 5, stagger: 6, push: 2, pull: 0.15 },
-    { time: 780, contact: 340, damage: 12, stagger: 30, push: 8, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
+    { time: 620, contact: 340, damage: 12, stagger: 30, push: 8, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
   ] },
   /** The same two slashes, and then it flies out, comes back, and hits both ways. How it flies is THROW in shield.ts, and the next strike waits until it is caught. */
   silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, moves: [
@@ -157,9 +157,9 @@ export const WEAPONS = {
     { time: 320, contact: 185, damage: 9, stagger: 7, push: 1.4, pull: 0.25, charges: true },
     { time: 340, contact: 200, damage: 9, stagger: 7, push: 1.4, pull: 0.35, charges: true },
     { time: 300, contact: 225, damage: 11, stagger: 9, push: 1.2, pull: 0.18, arc: Math.PI, charges: true },
-    { time: 290, contact: 190, damage: 13, stagger: 10, push: 1.4, pull: 0.18, arc: Math.PI, charges: true },
-    { time: 340, contact: 250, damage: 12, stagger: 9, push: 1.6, pull: 0.35, reach: 2.5, arc: Math.PI, charges: true },
-    { time: 740, contact: 270, damage: 20, stagger: 22, push: 6, pull: 0.5, reach: 2.8, arc: Math.PI, charges: true },
+    { time: 250, contact: 150, damage: 12, stagger: 10, push: 1.4, pull: 0.18, arc: Math.PI, charges: true },
+    { time: 210, contact: 120, damage: 10, stagger: 9, push: 1.6, pull: 0.35, reach: 2.5, arc: Math.PI, charges: true },
+    { time: 740, contact: 270, damage: 18, stagger: 22, push: 6, pull: 0.5, reach: 2.8, arc: Math.PI, charges: true },
   ], special: { time: 520, contact: 95, damage: 30, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
 /** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */

@@ -15,8 +15,8 @@ const PATHS: readonly (readonly Point[])[] = [
   // From the ruin in a curve up through the forest, below both puzzles, to the stone path.
   [[87.4, 88.9], [91.4, 83.4], [92.8, 76], [90.6, 69], [86.2, 62.6], [82.8, 56], [81.6, 49.8], [83.8, 44.6], [88.4, 40], [94.2, 35.4], [100.6, 33.4], [106.6, 35.8]],
 ];
-/** Where the things of the trail go: your first camp beside the ruin, a big rock on the way up, and the old workbenches below the two puzzles. */
-export const INTRO_SPOTS = { camp: [86.2, 84.4], rock: [95.4, 77.4], benches: [[79.2, 45.4], [103.4, 29.4]] } as const satisfies Record<string, Point | readonly Point[]>;
+/** Where the things of the trail go: your first camp beside the ruin and a big rock on the way up. */
+export const INTRO_SPOTS = { camp: [86.2, 84.4], rock: [95.4, 77.4] } as const satisfies Record<string, Point>;
 /** The easy puzzle lies further down the path, so that nobody has it on the screen as they wake up. The small one at the end of the old dirt path isn't there, because the easy one shows the same. */
 const INTRO_PLACES: Places = { ...WIDE_PLACES, gardens: { ...WIDE_GARDENS, dawn: [73.2, 70.6] }, without: ['first'] };
 
