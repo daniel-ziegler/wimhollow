@@ -7,6 +7,8 @@ const COMBAT = 'show=feel&foes=cub,imp*3,hive', CRAFT = 'world=yard&show=craft';
 export const TEST_LINKS: Readonly<Record<string, string>> = {
   // Everything about combat is on this one page. Its lines, such as ?test=spear, are in fresh.ts.
   ...Object.fromEntries(FRESH.map(({ id }) => [id, `${COMBAT}&about=${id}`])),
+  // The new versions of enemies one after the other, and links from when they came in batches.
+  ...Object.fromEntries([['new-enemies', 'cub'], ['remade', 'cub'], ['remade-2', 'moletain'], ['remade-3', 'imp'], ['remade-4', 'bellwether']].map(([id, kind]) => [id, `${COMBAT}&about=new-${kind}`])),
   feel: COMBAT,
   // Everything about gathering and crafting is on this one. Its lines, such as ?test=chest, are in fresh-craft.ts.
   ...Object.fromEntries(FRESH_CRAFT.map(({ id, bag }) => [id, `${CRAFT}&about=${id}&bag=${bag}`])),
@@ -17,6 +19,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   mountain: 'world=gear&show=mountain',
   seamantis: 'world=gear&show=seamantis',
   bellwether: 'world=gear&show=bellwether',
+  // The very first patch, as people have it after the Seamantis.
+  'first-patch': 'first&wear=thorn_sword,leather_boots&bag=ladybird&say=Open the Patchwork (P) and put your first patch on.',
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
   house: 'show=house&quiet',

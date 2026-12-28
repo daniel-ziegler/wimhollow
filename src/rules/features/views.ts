@@ -1,4 +1,5 @@
 // Nothing tall stands between a puzzle and the camera. Each time a world starts, this fells the trees and bushes that would hide part of a fence garden or of the cairns.
+// What grows in a puzzle or right beside it goes without leaving a stump, in chopping.ts, which asks here what that is.
 // So a puzzle can go wherever its ground is free, and nobody has to look for a gap in the treetops first. What is painted ahead (`grand`) can't be felled: tests/rings.test.ts finds a puzzle behind one.
 import type { Adventure } from '../adventure';
 import { GRANDS } from '../areas-map';
@@ -18,6 +19,8 @@ const COVERS: { readonly [K in Scenery['kind']]?: Cover } = {
 };
 const coverOf = ({ kind, look = 0 }: Scenery): Cover | undefined => (kind === 'grand' && GRANDS[look] ? { from: 0, to: GRANDS[look].tall * BEHIND, wide: GRANDS[look].room * 0.6 } : COVERS[kind]);
 const IN_HEDGE = 1.8; // tiles from a bramble
+/** Nothing grows this close to a puzzle in worlds with gear, in tiles from the edge of a trunk or rock. */
+const APART = 1;
 const MOST = 34; // tiles. Nothing hides anything farther away than this
 
 /** Spots all over every puzzle that lies in this world, half a tile apart. */
@@ -62,15 +65,18 @@ export function trunksOver(scenery: readonly Scenery[], felled: Land['felled'], 
     return trunk ? [{ across: fromMiddle(s, spot.x, spot.z).across, wide: trunk.wide * s.size }] : [];
   });
 }
-/** Everything that still stands in front of a puzzle, except for trees of a hedge, which would leave a gap in it. */
-export function inFrontOf(adventure: Adventure, { middle, spots }: { middle: Spot; spots: readonly Spot[] }): Scenery[] {
-  const { map, felled } = adventure.land, hedge = adventure.thingsOf('bramble').filter(b => Math.hypot(b.x - middle.x, b.z - middle.z) < MOST);
-  return map.scenery.filter(s => {
-    if (Math.abs(s.x - middle.x) > MOST || Math.abs(s.z - middle.z) > MOST || felled.has(s.id)) return false;
-    const cover = coverOf(s);
-    return cover !== undefined && spots.some(spot => covers(cover, s.size, s, spot)) && !hedge.some(b => Math.hypot(b.x - s.x, b.z - s.z) < IN_HEDGE);
-  });
-}
+type Puzzle = ReturnType<typeof puzzleGround>[number];
+const isFar = ({ middle }: Puzzle, s: Spot) => Math.abs(s.x - middle.x) > MOST || Math.abs(s.z - middle.z) > MOST;
+/** Trees of a hedge stay, because without them there would be a gap in it. */
+const inHedge = (adventure: Adventure, s: Spot) => adventure.thingsOf('bramble').some(b => Math.hypot(b.x - s.x, b.z - s.z) < IN_HEDGE);
+function isInFront({ spots }: Puzzle, s: Scenery): boolean { const cover = coverOf(s); return cover !== undefined && spots.some(spot => covers(cover, s.size, s, spot)); }
+const isInside = ({ spots }: Puzzle, s: Scenery, apart = APART) => { const room = (s.kind === 'grand' ? (GRANDS[s.look ?? -1]?.foot ?? 0) * s.size : s.radius) + apart; return spots.some(spot => Math.hypot(spot.x - s.x, spot.z - s.z) < room); };
+/** Everything that still stands in front of a puzzle, except for trees of a hedge. */
+export const inFrontOf = (adventure: Adventure, puzzle: Puzzle): Scenery[] => adventure.land.map.scenery.filter(s => !isFar(puzzle, s) && !adventure.land.felled.has(s.id) && isInFront(puzzle, s) && !inHedge(adventure, s));
+/** Everything that grows or lies in a puzzle or right beside it, also what was felled and may have left a stump. Not the trees of a hedge. */
+export const insideOf = (adventure: Adventure, puzzle: Puzzle, apart = APART): Scenery[] => adventure.land.map.scenery.filter(s => !isFar(puzzle, s) && isInside(puzzle, s, apart) && !inHedge(adventure, s));
+/** Whether something that was felled would be in a puzzle or hide one if it grew back. */
+export const wouldBlock = (adventure: Adventure, s: Scenery): boolean => puzzleGround(adventure).some(puzzle => !isFar(puzzle, s) && (isInside(puzzle, s) || isInFront(puzzle, s)));
 
 export const views: Feature = {
   open(adventure) {

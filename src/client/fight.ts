@@ -77,6 +77,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   /** That blow neither pushed it nor stopped it, as with fire and lightning. */ gentle?: boolean;
   /** It looks hurt, whatever it does. */ wince?: boolean;
   /** Whether this world has gear, where some kinds are stronger. */ gear?: boolean;
+  /** When something other than a blow set it on someone. */ startledAt?: number;
   /** Whether the "!" is over it, which nothing should hide. */ warns?: boolean;
 }
 /** Someone's punch. `at` is when it began, by this browser's clock. */
@@ -231,7 +232,7 @@ export class Fight {
   dropCharge: (() => void) | null = null;
   between: ((now: number, left: number | null) => void) | null = null;
   /** Whom you fight with the mouse. hand and aim: where it was on the screen when it last counted, and which way that was. dir: which way the last attack went. */
-  private held: { hand: { x: number; y: number }; aim: number; dir: number; who: SeenImp | 'boss' | null; until: number } | null = null;
+  private held: { hand: { x: number; y: number }; aim: number; dir: number; who: SeenImp | 'boss' | 'knot' | null; until: number } | null = null;
   /** The blows of your special that are still to come, one right after another. */
   private flurry: { dir: number; moves: number[] } | null = null;
   /** Where the last of those began. */
@@ -239,6 +240,8 @@ export class Fight {
   /** How much pull the server still allows you, in tiles, as of `at`. */
   private spring: { left: number; at: number } = { left: PULL.most, at: 0 };
 
+  /** What else can be hit and has no health of its own: where the thread of the Seamantis can be broken. Its drawing keeps this up to date. */
+  readonly knots: { x: number; z: number; radius: number }[] = [];
   /** The boss, while there is one. Its own drawing keeps this up to date. */
   boss: { name: 'wartlock' | BossKind; x: number; z: number; radius: number; /** Whether it sits in its shell, before the fight. */ resting: boolean } | null = null;
 
@@ -339,6 +342,8 @@ export class Fight {
       if (m.by !== you || now - imp.hitAt > (arrow ? 60 : mine?.turns ? Math.max(200, 0.7 * moveIn(mine.weapon, mine.move).time / mine.turns) : 500)) this.mark(imp, num(m.dir), num(m.by), now, m.far === true);
       if (!imp.hp && m.by === you && (m.far === true ? kinOf(this.weapon) === 'willow_bow' || this.isAway(you) : this.busy(you, now)) && !mine?.turns && !this.hunted(you, this.game.position.x, this.game.position.z) && !this.nearest(this.game.position.x, this.game.position.z, LAST.alone, true)) this.slowed = LAST.long;
       if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir: num(m.dir), weapon: this.weaponOf(num(m.by)) });
+    } else if (Array.isArray(m.startled)) {
+      for (const id of m.startled) { const imp = this.imps.get(num(id)); if (imp) imp.startledAt = now; }
     } else if ('stung' in m) {
       const imp = this.imps.get(num(m.stung));
       if (imp) this.harm(imp.id, num(m.by), num(m.did), imp, true, true);
@@ -531,19 +536,24 @@ export class Fight {
     }
   }
 
+  /** Whether the mouse is on the thread. It has more room once they are hitting it, because it moves about under a mouse that rests. */
+  private onKnot(at: { x: number; z: number }) { const room = this.held?.who === 'knot' ? 1.1 : 0.45; return this.knots.some(knot => Math.hypot(knot.x - at.x, knot.z - at.z) < knot.radius + room); }
   /** Whoever an attack goes for: the closest, counting both how far they are and how far off the aim. off: how many tiles further away a whole radian counts, and wide: how far off the aim they may be. at: where the mouse is, if that counts. */
-  private quarry(dir: number, within: number, off: number, wide: (gap: number, boss: boolean) => number, at: { x: number; z: number } | null, stays: SeenImp | 'boss' | null): { who: SeenImp | 'boss'; x: number; z: number; radius: number } | null {
+  private quarry(dir: number, within: number, off: number, wide: (gap: number, boss: boolean) => number, at: { x: number; z: number } | null, stays: SeenImp | 'boss' | 'knot' | null): { who: SeenImp | 'boss' | 'knot'; x: number; z: number; radius: number } | null {
     const { x, z } = this.stand;
     let best = null, least = Infinity;
-    const look = (who: SeenImp | 'boss', foe: { x: number; z: number }, radius: number, far: number) => {
+    const look = (who: SeenImp | 'boss' | 'knot', foe: { x: number; z: number }, radius: number, far: number) => {
       const gap = Math.hypot(foe.x - x, foe.z - z) - radius, turn = Math.abs(wrap(Math.atan2(foe.x - x, foe.z - z) - dir));
       if (gap > far || turn > wide(gap, who === 'boss')) return;
-      const score = gap + turn * off - (who === stays ? 1.5 : 0) - (at && Math.hypot(foe.x - at.x, foe.z - at.z) < radius + HAND.on ? 3 : 0);
+      const score = gap + turn * off - (who === stays ? 1.5 : 0) - (who === 'knot' || (at && Math.hypot(foe.x - at.x, foe.z - at.z) < radius + HAND.on) ? 3 : 0);
       if (score < least) { least = score; best = { who, x: foe.x, z: foe.z, radius }; }
     };
     // Whoever lies in wait isn't given away from afar.
     for (const imp of this.imps.values()) if (this.standing(imp)) { const { radius } = kindOf(imp); look(imp, imp, radius, imp.state === 'lurk' ? Math.min(within, HELP - radius) : within); }
     if (this.boss) look('boss', this.boss, this.boss.radius, within);
+    // The thread only when the mouse is on it. Without one, when they look at it or nobody else is in reach.
+    const alone = !best;
+    for (const knot of this.knots) if (at ? this.onKnot(at) : alone || Math.abs(wrap(Math.atan2(knot.x - x, knot.z - z) - dir)) < 0.6) look('knot', knot, knot.radius, within);
     return best;
   }
 
@@ -717,11 +727,15 @@ export class Fight {
 
   /** When they last heard that their bow needs a quiver. */
   private told = -1e9;
+  /** Whether the punch you wait for is only one because you hold the button. */
+  private wishes = false;
+  /** You let go of it, so that one is off. A press of its own still counts. */
+  unwant() { if (this.wishes) this.wish = null; }
   /** Asks for a punch. held: you didn't press again, but hold the button. A press that still waits goes first. */
   want(now: number, held = false) {
     if (held && this.wish !== null) return;
     this.goesOn = held || now - this.pressedAt <= ((WEAPONS[this.weapon] as Weapon).hurry ?? Infinity);
-    this.wish = now; this.slowed = 0;
+    this.wish = now; this.wishes = held; this.slowed = 0;
     if (!held) { this.pressedAt = now; this.dropCharge?.(); }
   }
 
@@ -765,9 +779,10 @@ export class Fight {
     let dir = points ? Math.atan2(at.x - seen.x, at.z - seen.z) : this.looks.get(you) ?? position.facing, foe: ReturnType<Fight['quarry']>;
     const within = Math.max(HELP - 0.4, own.from * this.pull.from), goesOn = at && hand && held && now < held.until, moved = goesOn ? Math.hypot(hand.x - held.hand.x, hand.y - held.hand.y) : Infinity;
     // Whoever the mouse went to in the meantime is meant, however little it moved.
-    const { over } = this, next = goesOn && over !== null && moved > HAND.moves && over !== (held.who === 'boss' ? 0 : held.who?.id) ? (over ? this.imps.get(over) : this.boss) : null;
+    const { over } = this, next = goesOn && over !== null && moved > HAND.moves && over !== (held.who === 'boss' ? 0 : held.who === 'knot' ? null : held.who?.id) ? (over ? this.imps.get(over) : this.boss) : null;
     const changes = !!next && Math.hypot(next.x - position.x, next.z - position.z) - ('kind' in next ? kindOf(next).radius : next.radius) < within;
-    if (goesOn && !changes && moved < HAND.clear && !(moved > HAND.clear / 2 && Math.abs(wrap(dir - held.aim)) > HAND.turned)) {
+    // With the mouse on the thread they mean the thread, also when it rests there and she is closer.
+    if (goesOn && !changes && !this.onKnot(at) && moved < HAND.clear && !(moved > HAND.clear / 2 && Math.abs(wrap(dir - held.aim)) > HAND.turned)) {
       // They go on with the same one, or with whoever is next to it, all around.
       foe = this.quarry(held.dir, within, 0.7, () => 4, null, held.who);
     } else {

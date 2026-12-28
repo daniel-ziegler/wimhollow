@@ -7,7 +7,8 @@ import { CRAGS, cragsIn, stoneAt, tell, type Blast, type Stone } from './crag-st
 import type { Feature } from './feature';
 import { BLAST, besideLine } from './horn-blast';
 import { kindOf } from './kinds';
-import { DIG, isUnder } from './kinds/moletain';
+import { digNow } from './kinds/grumpeak';
+import { isUnder } from './kinds/moletain';
 import { HORN, hornOf, hornOpen } from './kinds/oompaw';
 import { far, round as tidy } from '../numbers';
 
@@ -24,7 +25,7 @@ function rise(adventure: Adventure, stone: Stone) {
   for (const p of adventure.players.values()) if (far(p, stone) < STONE.hits && canBeHurt(adventure, p)) hurtPlayer(adventure, p, stone.damage, far(p, stone) > 0.05 ? Math.atan2(p.x - stone.x, p.z - stone.z) : 0, STONE.push);
 }
 /** People broke it. A Moletain next to it flinches. */
-function shake(adventure: Adventure, stone: Stone) { for (const o of impsIn(adventure).values()) if (o.kind === 'moletain' && o.state !== 'dead' && o.state !== 'sprout' && far(o, stone) < DIG.flinch) o.memory.shaken = 1; }
+function shake(adventure: Adventure, stone: Stone) { for (const o of impsIn(adventure).values()) if (o.kind === 'moletain' && o.state !== 'dead' && o.state !== 'sprout' && far(o, stone) < digNow().flinch) o.memory.shaken = 1; }
 
 /** Moves a blast on, and returns whether it is still under way. */
 function fly(adventure: Adventure, blast: Blast): boolean {

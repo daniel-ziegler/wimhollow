@@ -2,8 +2,8 @@
 import { TRY } from '../../address';
 import type { EndingNews, PathNews } from '../../../rules/features/ending';
 import { REWARD } from '../../../rules/features/outfits';
-import { fightOf } from '../../fight';
 import { isReady } from '../../view/wear';
+import { moments } from '../moments';
 import { VICTORY } from '../victory';
 import { Reward } from './reward';
 import { side, type StartScreen } from './screen';
@@ -15,8 +15,8 @@ export const ending: StartScreen = app => {
   const reward = new Reward(app, document.getElementById('hud')!);
   /** When it may come up, in the clock of frame. */
   let due: number | null = null;
-  /** Whether you are looking at something else that fills the screen, or lie knocked out. */
-  const busy = () => fightOf(app.game).isDown || document.body.classList.contains('at-garden') || document.body.classList.contains('picking') || document.querySelector('#bag:not([hidden]), #bench:not([hidden]), #unlocked:not([hidden])') !== null;
+  /** Whether you are looking at something else that fills the screen, or are in another fight already. */
+  const busy = () => moments.inFight(app.game, performance.now()) || document.body.classList.contains('at-garden') || document.body.classList.contains('picking') || document.querySelector('#bag:not([hidden]), #bench:not([hidden]), #unlocked:not([hidden])') !== null;
 
   // On a page made for trying it: a Wartlock that two hits beat.
   const trying = TRY.includes('show=ending'), fight = () => app.ask('testing', { boss: 'weak' });
