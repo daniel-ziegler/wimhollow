@@ -92,7 +92,7 @@ export const cooking: StartScreen = app => {
     const upgrade = get<HTMLButtonElement>('.grow');
     upgrade.hidden = !next; upgrade.classList.toggle('ready', ready);
     const spice = season ? spiceText(season) : pointed && spicy ? spiceText(pointed) : '';
-    hint.textContent = cooks ? { pot: 'Bubble, bubble…', pan: 'Sizzle, sizzle…', oven: 'It smells like pie…', board: '' }[how] : said ? words : dud ? 'You tried this one already. Swap something.'
+    hint.textContent = cooks ? { pot: 'Bubble, bubble…', pan: 'Sizzle, sizzle…', oven: 'Something smells good…', board: '' }[how] : said ? words : dud ? 'You tried this one already. Swap something.'
       : odd ? 'A whole dish only goes into something you bake.' : waits ? `${known(dish!) ? `${ITEMS[dish!].name} is` : 'These want to be'} made ${MADE[how]}. Your station needs the ${bringer(dish!)} for that.`
       : how === 'board' ? known(dish!) ? `Chop these to make ${ITEMS[dish!].name}.` : 'These want to be chopped!'
       : spice ? spice : dish && known(dish) ? `This makes ${ITEMS[dish].name}.${step() >= SEASONS_FROM ? ' Add a spice, if you like.' : ''}` : mix.length === POT ? 'A new mix! What could it be?' : mix.length ? `Add ${POT - mix.length} more.` : step() > 1 ? `Pick three things. The right place is chosen for you: ${can(step(), 'oven') ? 'pot, pan, board or oven' : 'pot, pan or board'}.` : 'Pick three things to cook.';
