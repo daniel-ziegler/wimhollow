@@ -42,7 +42,7 @@ import { hitNumbers } from './hit-numbers';
 import { feelKnobs, inWords, isMoved, movedKnobs, movedText, movedWords, readMoved, sliderLine, type Slider } from './feel-knobs';
 import { handOver } from './hand-over';
 import { slowButtons } from './slow';
-import { onWearBoard } from './patchwork-sum-try';
+import { panelTry } from './patchwork-sum-try';
 import { afterFreeze, button, inside, marking, none, pick, row } from './try-parts';
 import { knobsOf } from '../../tune';
 import { HELPING } from '../../../rules/helping';
@@ -54,7 +54,7 @@ import { readStacks, stackKnobs, stackMoved, stackText, stackWords } from './sta
 import { reactKnobs, reactMoved, reactText, reactWords, readReacts } from './react-knobs';
 import type { App } from './screen';
 import { clearView, foot, section, unfoldNamed } from '../sides';
-import { USUAL, waysText } from '../../view/features/rank-ways';
+import { rankWays, USUAL, waysText } from '../../view/features/rank-ways';
 import { endlessWaves } from './endless';
 import { onQuickGear } from '../quick-gear';
 import { HIT_LOOKS, hitKnobs, hitLook, type HitLook } from '../../view/features/hit-looks';
@@ -114,6 +114,9 @@ const THORN_PRICKS = THORN.pricks;
 /** The look of the wind that this page begins with: the game's own. */
 const WIND = wind.trail;
 
+/** The most stacks of each element in the game. */
+const MOST_STACKS = Object.fromEntries(ELEMENT_IDS.map(e => [e, ELEMENTALS[e].most])) as Record<GearElement, number>;
+
 export function feelPage(app: App) {
   const fight = fightOf(app.game);
   /** What is being tried of what is new. */
@@ -159,7 +162,9 @@ export function feelPage(app: App) {
     next = unsewn(withQuiver(next, wish, shelved));
     if (next.board) {
       feel = wish = next; bare.clear();
-      if (about && readFeel(about.feel)?.board !== feel.board) about = null;
+      const theirs = about && readFeel(about.feel)?.board, few = (id: string | null | undefined) => (PANEL_BOARDS as readonly unknown[]).includes(id);
+      // The buttons for few and many patches stay with their entry.
+      if (about && theirs !== feel.board && !(few(theirs) && few(feel.board))) about = null;
       app.ask('testing', { feel, bare: [] }); mark(); lay();
       return;
     }
@@ -193,12 +198,21 @@ export function feelPage(app: App) {
   const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${hands.touch ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
   // The rarer drops are tried here first.
   useRarer(true);
+  /** Back to how the game is now, with every choice between now and before. They were made for another entry, and would hide what the next one is about. Sliders stay as they were moved. */
+  const asNow = () => {
+    LAND.on = PIVOT.on = GAITS.on = WHIP.on = true; FIRST.on = false; HELPING.bare = 1; BOW_SOUND.heavy = false; counted = null;
+    hitLook.now = 'splinters'; wind.trail = wind.ring = WIND; rankWays.tier = rankWays.trait = 'both';
+    for (const e of ELEMENT_IDS) ELEMENTALS[e].most = MOST_STACKS[e];
+  };
   onTryFresh(f => {
     const to = readFeel(f.feel); if (!to) return;
+    asNow();
     const mixed = about?.mix; about = null; bare.clear(); wear(to); about = f;
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
     if (friends !== friendsFor(f)) befriend(friendsFor(f));
     useRemade(true);
+    // The old Thorn and the old Cup need another page, which begins with this entry.
+    if (thornArrow() || cupAnywhere) { const now = new URL(linkOf(), location.href); for (const old of ['thorn', 'cup', 'fight', 'ally']) now.searchParams.delete(old); location.href = now.href; return; }
     meet(crowdFor(f)); tell(f); clearView(); unfoldNamed(f.line); unfoldNew(f); if (f.waves) waves.start();
   });
   marks.push(() => askAbout(about && { id: about.id, says: about.name }));
@@ -317,7 +331,8 @@ export function feelPage(app: App) {
   const bonuses = document.createElement('div'); bonuses.className = 'does';
   marks.push(() => { bonuses.innerHTML = gainsOf(boardOfFeel(feel)!).tags.map(t => `<p><b>${t.name} ${t.count}</b>${t.next ? `, next at ${t.next}` : ''}${t.steps.filter(s => s.on).map(s => `<br>${s.at}: ${s.lines.join('<br>')}`).join('')}</p>`).join(''); });
   const boards = (name: string, ids: readonly Parameters<typeof sewnFeel>[0][]) => row(name, ...ids.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part, elsewhere: readonly string[] = [...TAG_BOARDS, ...PANEL_BOARDS, ...AREA_BOARDS, ...ELEMENT_BOARDS.flat()];
-  onWearBoard({ put: id => wear(sewnFeel(id)), now: () => feel.board });
+  const panel = panelTry({ put: id => wear(sewnFeel(id)), now: () => feel.board, mark });
+  marks.push(panel.again);
   const open = button('Open the patchwork', () => app.ask('testing', { sees: true }));
 
   picks('weapon', 'Main hand', choicesNow('weapon'));
@@ -334,12 +349,12 @@ export function feelPage(app: App) {
   const thornArrow = () => !!pieceOf('bramble_thorn')?.sewn;
   const pricks: Slider = { part: 'Bramble Thorn', key: 'pricks', name: 'Enemies hit you harder by, each Thorn', min: 0, max: 1, step: 0.05, was: THORN_PRICKS, get: () => THORN.pricks, set: value => { THORN.pricks = value; if (started) wear({ ...wish }); } };
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${BOW_SOUND.heavy ? '&bow-sound=heavy' : ''}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${PIVOT.on ? '' : '&pivot=today'}${cupAnywhere ? '&cup=anywhere' : ''}${thornArrow() ? '&thorn=arrow' : ''}${isMoved(pricks) ? `&pricks=${pricks.get()}` : ''}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}${counted === null ? '' : `&counts=${counted ? 'symbols' : 'none'}`}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${BOW_SOUND.heavy ? '&bow-sound=heavy' : ''}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${PIVOT.on ? '' : '&pivot=today'}${cupAnywhere ? '&cup=anywhere' : ''}${thornArrow() ? '&thorn=arrow' : ''}${isMoved(pricks) ? `&pricks=${pricks.get()}` : ''}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}${counted && about?.id !== 'stoked' ? '&counts=symbols' : ''}`; };
   let later = 0, told: (() => void) | null = null;
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.much, reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', counts: countsNow() ? 'symbols' : 'none', tiers: rankMoves() || 'as in the game', newEnemies: remadeText(), shows: waysText(), mix: mixText() || 'as in the game' }));
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
-  // How many stacks an enemy has, over its head. Only the entry about it begins with them, until the game has them.
-  const counts = new StackMarks(app), asked = query.get('counts'); let counted = asked ? asked !== 'none' : null;
+  // How many stacks an enemy has, over its head. Only the entry about it begins with them, until the game has them. An address or a link never takes them away from it, or whoever opens it looks for them in vain.
+  const counts = new StackMarks(app), asked = query.get('counts'); let counted = asked && asked !== 'none' ? true : null;
   const countsNow = () => counted ?? about?.id === 'stoked';
   const countRow = row('Stacks over their heads', ...[true, false].map(on => pressed(button(on ? 'Symbols that fill up' : 'None, as before', () => { counted = on; mark(); remember(); }), () => countsNow() === on))).part;
   // As patches would raise it, but for all elements at once.
@@ -470,6 +485,7 @@ export function feelPage(app: App) {
       const inBag = !!document.querySelector('#bag:not([hidden])'); document.body.classList.toggle('in-bag', inBag);
       // The bag lets nothing behind it be used, and these sliders stand beside it.
       if (inBag && about?.sliders === 'ladybird') { const side = document.querySelector<HTMLElement>('#side')!; if (side.inert) side.inert = false; }
+      panel.show(inBag && about?.id === 'patch-panel');
       counts.on = countsNow(); counts.frame(now);
       numbers.frame(now); mixes.frame(); waves.frame(); watched.hits += fight.happened.filter(h => h.t === 'hit').length;
       const swing = fight.swings.get(app.game.you), at = swing ? swing.move + (swing.finale ?? 0) : -1;

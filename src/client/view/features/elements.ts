@@ -15,7 +15,7 @@ import { LOOK } from '../../pack/look';
 import { burningArrows } from '../../pack/arrow-fire';
 import type { FlameBox } from '../flame-box';
 import { kinOf } from '../../../rules/features/combat';
-import { arrowFire, Coat, edges, oneFlame, Trails } from '../../pack/edge';
+import { arrowFire, Coat, edges, flyingSlashes, oneFlame, Trails } from '../../pack/edge';
 import { Field } from '../../pack/field';
 import { Effects } from '../../pack/fx';
 import { Ripples } from '../../pack/ripples';
@@ -64,6 +64,7 @@ class ElementScene implements Scene {
   private readonly blades = new Map<number, { /** From 0, a blade at rest, to 1, a blade that strikes. */ roused: number; parts: Map<Element, Part> }>();
   /** All weapons that burn are one fire. */
   private readonly fire = oneFlame();
+  private readonly slashes = flyingSlashes(this.fire);
   private readonly later: { at: number; run: () => void }[] = [];
   /** Until when each person gets health back. */
   private readonly growing = new Map<number, number>();
@@ -76,7 +77,8 @@ class ElementScene implements Scene {
   private readonly ripples: Ripples;
 
   constructor(private readonly game: Game) {
-    this.group.add(this.fire.mesh);
+    this.group.add(this.fire.mesh, this.slashes.group); airOf(game).slashes = this.slashes;
+    this.slashes.leaves = (e, at, dir) => this.leaves(e, at, dir);
     this.fight = fightOf(game); this.elements = elementsOf(game); this.casts = fireballsOf(game);
     this.stars.frustumCulled = false; this.stars.count = 0; this.group.add(this.stars);
     const { map } = game.land;
@@ -93,10 +95,10 @@ class ElementScene implements Scene {
     bolts.arcTo('lightning', under, under, 1e6); life.strand('life', under, under, { stay: 1e6 }); life.coil('life', under, 1e6); life.bloom('life', under, 0.1, 1e6, true);
   }
   /** The picture of heat that every flame starts as, and what is on blades. */
-  first() { const field = new Field(); field.wink({ x: 0, y: 0.5, z: 0 }); field.update(0.016); field.settle(); return [field.mesh, ...edges()]; }
+  first() { const field = new Field(); field.wink({ x: 0, y: 0.5, z: 0 }); field.update(0.016); field.settle(); return [field.mesh, ...edges(), ...this.slashes.ready()]; }
   onLand(land: ForestView) { this.ripples.view = land; }
   welcome() {
-    this.ripples.clear();
+    this.ripples.clear(); this.slashes.clear();
     this.elements.clear(); this.growing.clear(); this.later.length = 0;
     for (const id of [...this.blades.keys()]) this.drop(id);
   }
@@ -161,6 +163,13 @@ class ElementScene implements Scene {
     this.use('life', long).bloom('life', at, 0.6, long, true);
     const tick = () => { if ((this.growing.get(id) ?? 0) < this.now) return; this.use('life', 700).lift('life', at, 1, 700); this.in(LIFE.every, tick); };
     this.in(LIFE.every, tick);
+  }
+  /** What a slash that flies loses on its way. Drops of fire, stars and sprouts are drawn there by themselves (pack/flying-slash.ts). */
+  private leaves(e: Element, { x, y, z }: End, dir: number) {
+    const sin = Math.sin(dir), cos = Math.cos(dir), fx = this.use(e, 1200); this.ripples.pass(e, { x: x - sin * 0.5, z: z - cos * 0.5 }, { x, z }, 1, 0.9);
+    if (e === 'lightning') fx.arcTo(e, () => ({ x, y, z }), () => ({ x: x + sin * 0.5, y: 0.03, z: z + cos * 0.5 }), 190, 0.55, 0.05);
+    else if (e === 'wind') fx.drift(e, x, z, dir, 1.6, 6, 800, 0.4, 0.13);
+    else if (e === 'shadow') fx.mark(e, x, 0, z, 0.5, 700);
   }
   /** A beam goes over to somebody and heals. */
   private reach(from: () => End, id: number, stay = 380) { this.use('life', 800).strand('life', from, this.person(id, 0.75), { run: 150, stay, bow: 0.16, many: 2 }); this.in(150, () => this.mend(id)); }
@@ -264,7 +273,7 @@ class ElementScene implements Scene {
     }
     const lit = !!burningArrows.get(game)?.length; if (lit !== this.fire.burning.has(this.tips)) { if (lit) { this.fire.burning.add(this.tips); this.fire.scene.add(this.arrows.mesh); } else { this.fire.burning.delete(this.tips); this.fire.scene.remove(this.arrows.mesh); } }
     if (lit) this.arrows.frame(now);
-    this.fire.frame(now);
+    this.slashes.frame(now, ms / 1000); this.fire.frame(now);
   }
   private bladeOf(id: number) {
     let b = this.blades.get(id);

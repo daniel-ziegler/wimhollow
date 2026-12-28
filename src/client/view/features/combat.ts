@@ -44,6 +44,7 @@ import { tip } from '../rattle';
 import { Bits } from './bits';
 import { BlowSparks, PALE } from './blow-sparks';
 import { coresOf } from './cores';
+import { handsOf } from './throws';
 import { LATER } from './dash';
 import { gaits } from '../moves/gait';
 import { FIGURES, type Figure } from './figures';
@@ -216,6 +217,7 @@ class Foe {
   get steps() { return this.figure.steps; }
   get body() { return this.figure.group; }
   get core() { return this.figure.core; }
+  get hand() { return this.figure.hand; }
   dispose() { this.sting?.dispose(); this.worn?.dispose(); this.figure.dispose(); this.lane.mesh.material.dispose(); this.marks.dispose(); }
 }
 
@@ -414,9 +416,9 @@ const STABS: readonly Cut[] = [
   { thrust: true, body: [[-1.3, -0.22, 3, -1.1, 0, 0, 1, 0.3], [1.05, 0.5, 4.2, 1.7, 0, 0, 0.1, -1.1], [1.1, 0.48, 4.2, 1.7, 0, 0, 0.1, -1.1]], blade: [pointed(0, 0.08, [-2.1, -0.5], 1), pointed(0, -0.08, [0, -0.1], 1.75), pointed(0, -0.08, [0, -0.1], 1.65)], from: 340, for: 66, rest: 740, holds: 60 },
 ];
 /** The Silver Spear is held low and across the body: the back hand by the pocket, the other one ahead of the belly with its elbow in, and the point ahead of the other side. calm: the same with nothing near. */
-const SPEAR_HOLD = tuned('edelweiss_spear', 'Between stabs', { across: 0.8, up: 0.42, near: 0.4, low: 1.12, turned: -0.3 }, { across: ['Points across the body', 0, 1.5], up: ['Points up', -0.1, 1], near: ['Across the body with enemies near', 0, 1.5], low: ['Back hand low', 0.8, 1.4], turned: ['Body turned to the side', -1.1, 0.4] });
+const SPEAR_HOLD = tuned('edelweiss_spear', 'Between stabs', { across: 0.68, up: 0.33, near: 0.38, low: 1.14, turned: -0.3 }, { across: ['Points across the body', 0, 1.5], up: ['Points up', -0.1, 1], near: ['Across the body with enemies near', 0, 1.5], low: ['Back hand low', 0.8, 1.4], turned: ['Body turned to the side', -1.1, 0.4] });
 const spearReady = (): Stance => [SPEAR_HOLD.turned - 0.4, 0.06, 1.8, 0.9, 0, 0, 0, 0], spearCalm = (): Stance => [SPEAR_HOLD.turned, 0, 0, 0, 0, 0, 0, 0];
-const spearNear = () => pointed(SPEAR_HOLD.near, 0.16, [-1.1, -1.2], SPEAR_HOLD.low), spearCarried = () => pointed(SPEAR_HOLD.across, SPEAR_HOLD.up, [-1.3, -1.3], SPEAR_HOLD.low);
+const spearNear = () => pointed(SPEAR_HOLD.near, 0.14, [-0.8, -1.25], SPEAR_HOLD.low), spearCarried = () => pointed(SPEAR_HOLD.across, SPEAR_HOLD.up, [-0.8, -1.3], SPEAR_HOLD.low);
 /** The Silver Staff is longer below the hands than they are high, so they slide down to its end: across the body when somebody is near, and otherwise steeper. It lies far enough across that its lower end passes beside the robe and not through it. */
 const STAFF_READY: Blade = { ...two(-1.15, 0.5, [0.3, -0.3], 1.25), slide: 0.35 }, STAFF_CARRY: Blade = { ...two(-1.25, 0.8, [0.3, -0.3], 1.25), slide: 0.55 };
 /** A shield that is the weapon hangs beside them, and is held a little ahead once somebody is near. */
@@ -468,9 +470,9 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   ],
   // Up from one side, up from the other, and then it is drawn far back and goes nearly all around, from behind one shoulder to behind the other. There it is heaved up over the head and comes down, and slowly goes over to the side where the first begins. The last is the spin, see `twirling`: drawn back, held out as they turn, and at rest.
   frostfang: [
-    { body: [[1.25, 0.24, 5, 1.2, 0, 0, 0, 0, 0.5], [-1.05, 0.06, 1.2, -1.2, 0, 0, 0, 0, -0.12], [-1.2, 0.2, 4.2, -1.2, 0, 0, 0, 0, 0.4]], ...curls(two(1.95, -0.2, [1.4, -0.75], 1.05), two(-2.2, 0.85, [-0.55, 0.1], 1.45, -0.5), two(-1.98, -0.12, [-0.5, -0.65], 1.06)), sinks: true, from: 252, for: 150, stays: 90, rest: 640, holds: 150, oomph: 1.45 },
-    { body: [[-1.25, 0.24, 5, -1.2, 0, 0, 0, 0, 0.5], [1.05, 0.06, 1.2, 1.2, 0, 0, 0, 0, -0.12], [1.45, 0.02, 3, 1, 0, 0, 0, 0, 0]], ...curls(two(-1.95, -0.2, [-0.5, -0.75], 1.05), two(2.2, 0.85, [1.6, 0.1], 1.45, 0.5), two(2.5, 0.36, [1.75, -0.05], 1.12)), from: 217, for: 150, stays: 90, rest: 620, holds: 150, oomph: 1.45 },
-    { body: [[1.55, 0.02, 3.6, 0.9, 0, 0, 0, 0], [-1.15, 0.3, 3.8, -1.3, 0, 0, 0, 0], [-1.4, 0.28, 3.4, -1.3, 0, 0, 0, 0]], blade: [two(2.55, 0.3, [1.8, -0.1], 1.1), two(-2.3, -0.06, [-0.6, -0.3], 1.35), two(-2.65, 0, [-0.7, -0.3], 1.2)], pace: [0.25, 0.5], from: 325, for: 128, rest: 700, holds: 170, oomph: 1.7 },
+    { body: [[1.45, 0.24, 5, 1.2, 0, 0, 0, 0, 0.5], [-1.05, 0.06, 1.2, -1.2, 0, 0, 0, 0, -0.12], [-1.2, 0.2, 4.2, -1.2, 0, 0, 0, 0, 0.4]], ...curls(two(2.35, -0.2, [1.6, -0.75], 1.05), two(-2.2, 0.85, [-0.55, 0.1], 1.45, -0.5), two(-1.98, -0.12, [-0.5, -0.65], 1.06)), sinks: true, from: 252, for: 150, stays: 90, rest: 640, holds: 150, oomph: 1.45 },
+    { body: [[-1.45, 0.24, 5, -1.2, 0, 0, 0, 0, 0.5], [1.05, 0.06, 1.2, 1.2, 0, 0, 0, 0, -0.12], [1.45, 0.02, 3, 1, 0, 0, 0, 0, 0]], ...curls(two(-2.35, -0.2, [-0.7, -0.75], 1.05), two(2.2, 0.85, [1.6, 0.1], 1.45, 0.5), two(2.5, 0.36, [1.75, -0.05], 1.12)), from: 217, for: 150, stays: 90, rest: 620, holds: 150, oomph: 1.45 },
+    { body: [[1.7, 0.02, 3.6, 0.9, 0, 0, 0, 0], [-1.15, 0.3, 3.8, -1.3, 0, 0, 0, 0], [-1.4, 0.28, 3.4, -1.3, 0, 0, 0, 0]], blade: [two(2.9, 0.3, [1.95, -0.1], 1.1), two(-2.3, -0.06, [-0.6, -0.3], 1.35), two(-2.65, 0, [-0.7, -0.3], 1.2)], pace: [0.25, 0.5], from: 325, for: 128, rest: 700, holds: 170, oomph: 1.7 },
     { tracks: SLAMS, via: { at: -110, points: { yaw: -2.85, elev: 1.05, roll: 0 }, goes: { yaw: -0.011, elev: -0.005 } }, leaps: { high: 6.5, from: 335, to: 478 }, body: [[-0.4, -0.22, -0.6, -1.1, 0, 0, 0, 0, -0.5], [0.1, 0.36, 5.2, 1.4, 0, 0, 0, 0, 0.75], [1.05, 0.24, 4.6, 1.2, 0, 0, 0, 0, 0.45]], blade: [cleaving(0), cleaving(1), two(1.75, -0.2, [1.35, -0.75], 1.05)], arc: cleaving, lofts: true, over: HEAVE.over, bites: 0.16, from: 330, for: 150, stays: 240, rest: 990, holds: 170, oomph: 2.4 },
     { body: [[-1.25, 0.14, 4.8, -1.1, 0, 0, 0, 0, 0.3], [-0.2, 0.1, 3, 0.9, 0, 0, 0, 0, 0.1], [0.6, 0.18, 3.2, 1, 0, 0, 0, 0, 0.15]], blade: [two(DRAWN, -0.04, [-0.7, -0.45], 1.1), two(-0.35, -0.08, [-0.15, -0.25], 1.5), two(0.95, -0.06, [0.75, -0.4], 1.2)], sinks: true, from: spinning().from, for: spinning().for, rest: WEAPONS.frostfang.special.time, holds: 120, oomph: 1.25 },
   ],
@@ -538,7 +540,23 @@ const reaching = (t: number): Blade => {
 };
 /** The Wooden Sword's own: CUTS with a smash that has what the newer swings have: the second slash carries the blade on, up and over the shoulder. The legs stay under them, only the chest arches back a little, and the sword goes far behind the back. The hips and the chest go ahead of it, and it lands at the same moment. */
 const BEST: readonly Cut[] = [CUTS[0]!, CUTS[1]!, { ...CUTS[2]!, hangs: true, lofts: true, body: [[-0.6, -0.06, 0.5, -0.7, 0, 0, 1, 0.35, -0.22], [0.35, 0.36, 3.8, 1.2, 0, 0, 0.3, -0.9, 0.35], CUTS[2]!.body[2]], arc: reaching, blade: [reaching(0), reaching(1), CUTS[2]!.blade[2]], leaps: { high: 1.2, from: 250, to: 398 }, oomph: 1.3 }, ...CUTS.slice(3)];
-const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => MOVED.get(weapon) ?? (weapon === 'thorn_sword' && WHIP.on ? BEST : undefined) ?? OWN[weapon] ?? WAYS[kinOf(weapon)];
+/** How much quicker each blow goes from fully drawn to where it ends, as a part of the time that its cut has above. It lands at the same moment: it is drawn back for longer instead, and has longer until the next one, so a combo takes as long as before. The further and the lighter a weapon swings, the more. Stabs, whole turns and what already falls within 60 ms stay as they are. Whoever changes these measures BLADE_WAYS again (rules/features/blade-way.ts). */
+const SNAPS: { readonly [W in WeaponName]?: readonly number[] } = {
+  thorn_sword: [0.2, 0.2], moonsliver: [0, 0.25, 0.25, 0.25], greatsword: [0.2, 0.2, 0.2], frostfang: [0.3, 0.3, 0.27], harvest_sickle: [0.2, 0.25, 0.25], bellringer: [0.2, 0.2, 0.15],
+  cloud_staff: [0.2, 0.15], acorn_shield: [0.12, 0.12], silver_shield: [0.12, 0.12, 0.15],
+};
+const snappier = (weapon: WeaponName, cuts: readonly Cut[]): readonly Cut[] => cuts.map((cut, i) => {
+  const less = SNAPS[weapon]?.[i] ?? 0; if (!less) return cut;
+  const lands = clamp((moveIn(weapon, i).contact - cut.from) / cut.for), quick = cut.for * (1 - less);
+  return { ...cut, from: cut.from + cut.for * less * lands, for: quick, ...(cut.stays && { stays: cut.stays + cut.for * less * (1 - lands) }) };
+});
+const SNAPPED = new Map<WeaponName, readonly Cut[]>();
+const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => {
+  const moved = MOVED.get(weapon) ?? SNAPPED.get(weapon); if (moved && WHIP.on) return moved;
+  const cuts = MOVED.get(weapon) ?? (weapon === 'thorn_sword' && WHIP.on ? BEST : undefined) ?? OWN[weapon] ?? WAYS[kinOf(weapon)];
+  if (!WHIP.on || !cuts || !SNAPS[weapon]) return cuts;
+  const snapped = snappier(weapon, cuts); SNAPPED.set(weapon, snapped); return snapped;
+};
 /** The same blade, with as few whole turns as it can have on its way to another. The Silver Staff goes around and around. */
 const unwound = (blade: Blade, to: Blade, onward = false): Blade => {
   const all = Math.PI * 2, whole = (of: number, near: number) => of - Math.round((of - near) / all) * all, yaw = whole(blade.yaw, to.yaw);
@@ -813,15 +831,15 @@ export function trailNow(weapon: WeaponName, move: number): TrailLook {
   const { wide, tail, fade, strong } = trails.get(weapon) ?? TRAIL, hard = (cuts?: readonly Cut[]) => cuts?.[move]?.oomph ?? 1;
   return { wide: wide / TRAIL.wide * hard(waysOf(weapon)) / hard(OWN[weapon] ?? WAYS[kinOf(weapon)]), tail: tail / TRAIL.tail, fade: fade / TRAIL.fade, strong: strong / TRAIL.strong };
 }
-/** Whether an element on this weapon draws the trail, and there is no wind. One that is air itself leaves the trail to the wind. */
-/** That slash: made of the wind of the blade, or of the element on it, as strong in color as the element is elsewhere. It leaves as the blow lands. */
-function slashOf(game: Game, swing: Swing, { x, z }: { x: number; z: number }, now: number, big: number, element: Element | null): Pick<WindBlade, 'tint' | 'flies'> {
-  const { contact, reach } = WEAPONS.moonsliver.special, late = msOf(swing, now) - contact, colors = element && element !== 'frost' ? fourOf(element).map(c => new THREE.Color(c)) : null;
+/** The slash that flies: made of the wind of the blade, or of the element on it (pack/flying-slash.ts). It leaves as the blow lands. */
+function slashOf(game: Game, swing: Swing, { x, z }: { x: number; z: number }, now: number, big: number, made: readonly Element[]): Pick<WindBlade, 'tint' | 'flies'> {
+  const { contact, reach } = WEAPONS.moonsliver.special, late = msOf(swing, now) - contact, element = made.includes('fire') ? 'fire' : made[0] ?? null, colors = element && element !== 'frost' ? fourOf(element).map(c => new THREE.Color(c)) : null;
   // Its front is already as far away as the blade is long.
-  return { tint: colors ? [colors[2]!, colors[1]!] : tintOf('moonsliver', element), flies: late < 0 ? null : { at: now - late, dir: swing.dir, far: Math.max(0.3, arcFar(game.land, x, z, swing.dir, reach * big) - tipOf('moonsliver') * big), speed: ARC.speed, thick: SLASH.thick } };
+  return { tint: colors ? [colors[2]!, colors[1]!] : tintOf('moonsliver', element), flies: late < 0 ? null : { at: now - late, dir: swing.dir, far: Math.max(0.3, arcFar(game.land, x, z, swing.dir, reach * big) - tipOf('moonsliver') * big), speed: ARC.speed, thick: SLASH.thick, element, also: made.filter(e => e !== element) } };
 }
 /** How much wider it is than the trail of another swing. */
 export const SLASH = { thick: 1.35 };
+/** Whether an element on this weapon draws the trail, and there is no wind. One that is air itself leaves the trail to the wind. */
 export const ownTrail = (weapon: WeaponName, e: Stuff | null | undefined) => e === 'fire' || (!!e && !looseOnly(e) && kinOf(weapon) === 'thorn_sword');
 /** The bands of a trail, from its edge inward: how far in, as part of its width, which color, and how strong. Each two make one. */
 const BANDS: readonly (readonly [inside: number, color: 0 | 1 | 2, alpha: number])[] = [[0, 0, 1], [0.13, 0, 1], [0.13, 1, 0.95], [0.42, 1, 0.8], [0.42, 2, 0.62], [1, 2, 0]];
@@ -970,6 +988,7 @@ class CombatScene implements Scene {
   constructor(private readonly game: Game) {
     soonShown(['thistle_tuft', ...Object.values(DROPS)]);
     coresOf(game).foe = id => this.foes.get(id)?.core ?? null;
+    handsOf(game).foe = id => this.foes.get(id)?.hand ?? null;
     this.fight = fightOf(game); this.marks = hitsOf(game); this.marks.bits = this.bits; this.wind = airOf(game); this.wind.bits = this.bits;
     this.stir = new Stir(game, this.fight, this.bits, this.sparks, (dir, tiles, now) => this.kicks(dir, tiles, now));
     this.bits.mesh.onBeforeRender = (_renderer, _scene, camera) => { FACING.copy(camera.quaternion); };
@@ -1157,7 +1176,7 @@ class CombatScene implements Scene {
       }
       if (swing && waysOf(swing.weapon) && !down && !element) {
         const how = [swing.weapon, fight.bigOf(person.id), shown, held.turn ?? shown.facing, swing.move, msOf(swing, now), held.from, held.fromBlade, held.moves, person.id === this.game.you ? fight.lent : null, swing.turns ?? 0] as const;
-        if (wind.trail === 'today') held.slash.frame(...how); else { const blade = Slash.wind(swing, ...how, elementsOf(this.game).edges.get(person.id) ?? null); if (blade) this.wind.blade(person.id, { ...blade, ...(sends(swing) && slashOf(this.game, swing, shown, now, fight.bigOf(person.id), elementsOf(this.game).edges.get(person.id) ?? null)) }, now); }
+        if (wind.trail === 'today') held.slash.frame(...how); else { const blade = Slash.wind(swing, ...how, elementsOf(this.game).edges.get(person.id) ?? null); if (blade) this.wind.blade(person.id, { ...blade, ...(sends(swing) && slashOf(this.game, swing, shown, now, fight.bigOf(person.id), elementsOf(this.game).made.get(person.id) ?? [])) }, now); }
       }
       // A finale begins with a turn of the whole body, over whatever the weapon does meanwhile.
       const q = busy ? whirling(swing, now) : null, whirl = q === null ? null : whirled(q, wayOf(swing!.weapon, swing!.move), swing!.finale! > 1), spin = held.spin + (whirl?.spin ?? 0);

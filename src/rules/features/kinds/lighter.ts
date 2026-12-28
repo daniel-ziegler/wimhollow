@@ -12,7 +12,7 @@ export const feelsAll: Kind['takes'] = (_imp, _angle, { damage }) => damage;
 /** The imp, the plain enemy with a weapon: it runs up to someone with its thorn blade raised, slashes, draws back and slashes once more.
  * wind: how long it shows the first slash, running up meanwhile until `near`. again: how long it shows the second, coming after you. It stands still and doesn't turn for the last `lock` of both.
  * cut: how long a slash takes, which lands at `lands` and carries it `steps` forward. long, wide: where it hits, a strip from its middle with round ends. */
-export const IMPS = { hp: 27, damage: 10, speed: 3.2, wind: 680, again: 460, lock: 180, near: 1.2, runs: 3.6, cut: 230, lands: 70, steps: 0.35, long: 1.1, wide: 0.7, rest: 1000 };
+export const IMPS = { hp: 27, damage: 10, speed: 3.2, wind: 545, again: 370, lock: 160, near: 1.2, runs: 3.8, cut: 185, lands: 55, steps: 0.35, long: 1.1, wide: 0.7, rest: 1000 };
 /** `form` while it goes for its second slash. */
 export const SECOND = 1;
 export const NEW_IMP: Kind = Object.defineProperties({

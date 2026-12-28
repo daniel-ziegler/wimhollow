@@ -104,10 +104,10 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const lambs = new Map<number, LambSeen>();
   /** So that her claws come from one side and then from the other. */
   let slices = 0;
-  let forked = 0, armsWay = 0, armsOn = false, armsHeard = 0, sparked = 0;
+  let forked = 0, armsWay = 0, armsOn = false, armsHeard = 0, sparked = 0, dragged = 0;
   // Made once there is a Bellwether, because it takes a while.
   let storm: BossLightning | null = null;
-  const lightning = () => { if (!storm) { storm = new BossLightning(() => calm.matches); group.add(storm.group); } return storm; };
+  const lightning = () => { if (!storm) { storm = new BossLightning(() => calm.matches, REMADE.on); group.add(storm.group); } return storm; };
   // Its shadow on the ground while it is up in the air.
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), flat(0x3a2c4a, 0.35)); shadow.visible = false; shadow.renderOrder = -1; group.add(shadow);
 
@@ -224,7 +224,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'fork': { const e = ahead({ x, z }, way, long); lightning().run({ x, y: 0.12, z }, { x: e.x, y: 0.12, z: e.z }); if (performance.now() - forked > 100) { forked = performance.now(); note('crackle'); shake(0.16); const h = horns(); burst('dust', h.x, 0.15, h.z, 14, 2.8, 1.5); } break; }
       // One of the strikes that run outward after it landed. Those of all lines come together, and make one sound.
       case 'zap': {
-        lightning().strike(x, z, 0.75); burst('ember', x, 0.2, z, 3, 2.6, 0.8);
+        const e = ahead({ x, z }, way, long); lightning().travel({ x, y: 0.14, z }, { x: e.x, y: 0.14, z: e.z }, RAM.leap.runs / RAM.leap.zaps * 1000, RAM.leap.wide); burst('dust', e.x, 0.12, e.z, 4, 2.6, 1.1);
         if (performance.now() - forked > 60) { forked = performance.now(); note('zap'); shake(0.09); }
         break;
       }
@@ -381,6 +381,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         if (act === 'charge') {
           const front = ahead(at, at.facing, runs ? -0.6 : 0.9);
           if (Math.random() < seconds * (runs ? 60 : 14)) burst('dust', front.x + (Math.random() - 0.5) * 1.4, 0.12, front.z + (Math.random() - 0.5) * 1.4, 2, 1.7, runs ? 1.7 : 1.1);
+          // Lightning is torn out of the ground behind it.
+          if (runs && REMADE.on && (dragged -= seconds) < 0) { dragged = 0.035; const side = (Math.random() - 0.5) * 2.2, x = at.x + Math.cos(at.facing) * side, z = at.z - Math.sin(at.facing) * side, end = ahead({ x, z }, at.facing, -2.2 - Math.random() * 1.6); lightning().spark(() => ({ x, y: 0.5, z }), () => ({ x: end.x, y: 0.08, z: end.z }), 1.7, 260, 0.1); }
         }
       }
       marks.frame(seconds, figure ? at : null);
@@ -398,8 +400,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       }
       place('boulder', boulderShape, stand);
 
+      const haste = Number(news?.more.haste ?? 1);
       for (let i = rings.length - 1; i >= 0; i--) {
-        const r = rings[i]!, gone = (r.radius += RAM.toll.speed * seconds) - RAM.toll.reach;
+        const r = rings[i]!, gone = (r.radius += RAM.toll.speed * haste * seconds) - RAM.toll.reach;
         if (gone > 0.6) { dropRing(r); rings.splice(i, 1); continue; }
         for (const m of [r.mesh, r.wake]) m.position.set(r.x, 0.07, r.z);
         bandOf(r.mesh, r, r.radius - 0.24, r.radius + 0.06); bandOf(r.wake, r, r.radius - 0.75, r.radius - 0.42);
@@ -409,7 +412,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       // The arms that go around. Between two messages they keep turning by themselves.
       const wheel = news?.more.wheel as { way: number; side: number; on: boolean } | null | undefined;
       if (armsOn && wheel && news) {
-        const { arms: count, long, turns } = RAM.wheel, goal = wheel.way + wheel.side * turns * Math.min(0.3, (now - armsHeard) / 1000), rocks = [...boulders.values()].filter(b => b.broke < 0).map(b => ({ x: b.x, z: b.z, radius: RAM.boulders.radius }));
+        const { arms: count, long } = RAM.wheel, turns = RAM.wheel.turns * haste, goal = wheel.way + wheel.side * turns * Math.min(0.3, (now - armsHeard) / 1000), rocks = [...boulders.values()].filter(b => b.broke < 0).map(b => ({ x: b.x, z: b.z, radius: RAM.boulders.radius }));
         armsWay += wheel.side * turns * seconds; armsWay += Math.atan2(Math.sin(goal - armsWay), Math.cos(goal - armsWay)) * Math.min(1, seconds * 8);
         lightning().hold(Array.from({ length: count }, (_, i) => {
           const way = armsWay + i / count * Math.PI * 2, reach = reachOf(at, way, long, rocks), from = ahead(at, way, Math.min(1.1, reach)), tip = ahead(at, way, reach);

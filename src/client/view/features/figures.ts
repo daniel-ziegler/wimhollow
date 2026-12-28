@@ -17,6 +17,7 @@ import { FleecerFigure, leapStrip } from './fleecer-figure';
 import { HogFigure } from './hogs';
 import { HiveFigure } from './hive-figure';
 import { ImpFigure, slashStrip } from './imp';
+import type { Hand } from './throws';
 import { chargeStrip, GrumpeakFigure } from './grumpeak-figure';
 import { BlarebellFigure } from './blarebell-figure';
 import { MoletainFigure } from './moletain-figure';
@@ -39,6 +40,8 @@ export interface Figure {
   readonly spots: readonly Spots[];
   /** Where arrows and knives stick. */
   readonly core: Core;
+  /** What it is about to throw. */
+  readonly hand?: Hand | null;
   dispose(): void;
 }
 /** The strip of ground that an attack will hit, from the middle of the enemy. fill: how close the attack is, from 0 to 1. aims: whether it still turns. */

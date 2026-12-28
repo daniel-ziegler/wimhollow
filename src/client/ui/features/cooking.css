@@ -93,3 +93,42 @@
   #cookbook .hero { width: 7rem; height: 7rem; }
 }
 @media (max-height: 520px) { #cook { --p: min(.62px, (100vw - 1.6rem) / 760); left: auto; right: .8rem; translate: none; } :is(#cooked, #chopped) .hero { width: 6rem; height: 6rem; } }
+
+/* ---- the kitchen on trial (rules/buffs.ts): finer ingredients, spices, what will come out, the cooking level and the upgrades ---- */
+:is(#cook, #cookbook, #cooked) .kind { display: inline-block; padding: .05rem .5rem .1rem; border: 2px solid var(--ink); border-radius: 1rem; background: #f5a093; color: var(--ink); font: 600 .82em/1.25 Fredoka, sans-serif; }
+:is(#cook, #cookbook, #cooked) .kind.movement { background: #8fe0cf; } :is(#cook, #cookbook, #cooked) .kind.defense { background: #b3c8ff; }
+#cook .shelf em, #cook .slots em { position: absolute; left: calc(9 * var(--p)); top: calc(6 * var(--p)); font: 700 max(18 * var(--p), .66rem)/1 Nunito, sans-serif; color: #ffd84a; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
+#cook .shelf.fine { flex-wrap: wrap; justify-content: center; } #cook .shelf.fine[hidden], #cook [hidden] { display: none; }
+#hud #cook .shelf.fine .slot { width: calc(84 * var(--p)); height: calc(84 * var(--p)); }
+#cook .shelf.fine .slot > img { left: calc(10 * var(--p)); top: calc(12 * var(--p)); width: calc(61 * var(--p)) !important; height: calc(61 * var(--p)) !important; }
+#cook .season { position: relative; display: flex; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: calc(8 * var(--p)); width: 100%; }
+#cook .season .label { flex: 1 0 100%; text-align: center; color: var(--paper); font-size: max(20 * var(--p), .8rem); }
+#hud #cook .spice { flex: 1 1 0; min-width: 0; display: grid; grid-template: auto auto / auto minmax(0, 1fr); align-content: center; gap: 0 .4rem; padding: .3rem .5rem; border: 3px solid var(--ink); border-radius: .9rem; background: #f3e4bd; text-align: left; font-size: max(18 * var(--p), .74rem); line-height: 1.12; }
+#cook .spice img { grid-row: 1 / 3; align-self: center; width: calc(46 * var(--p)); height: calc(46 * var(--p)); }
+#cook .spice small { font-size: .92em; color: #7a5130; } #cook .spice .risky { color: #c2261f; }
+#hud #cook .spice.on { background: var(--button-top); outline: 3px solid var(--t3); }
+#hud #cook .spice:disabled { opacity: .5; }
+#cook .fate { position: relative; box-sizing: border-box; width: 100%; padding: .4rem .8rem .45rem; border: 3px solid var(--ink); border-radius: .9rem; background: var(--paper); text-align: center; font-size: max(21 * var(--p), .86rem); text-wrap: balance; }
+#cook .fate .risk { display: block; color: #c2261f; }
+#cook .kitchen { position: absolute; right: calc(90 * var(--p)); bottom: calc(100% - 3px); height: 2.7rem; padding: 0 .9rem; border: 3px solid var(--ink); border-bottom: 0; border-radius: 1rem 1rem 0 0; background: #b3e6d6; font-size: .95rem; }
+#cook.cooks :is(.season, .kitchen) { opacity: .55; pointer-events: none; }
+#cooked .new.bad { background: #f5a093; }
+#kitchen { --ink: #1d1830; --paper: #fbf3dc; --t2: #59b3a4; position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgb(18 48 58 / .55); font: 800 1rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); outline: none; pointer-events: auto; user-select: none; }
+#kitchen[hidden] { display: none; }
+#kitchen .card { position: relative; box-sizing: border-box; width: min(46rem, 100vw - 2rem); max-height: calc(100dvh - 2rem); overflow: auto; padding: 1.3rem 1.5rem; border: 4px solid var(--ink); border-radius: 1.4rem; background: var(--paper); }
+#kitchen :is(h2, h3, p, ol) { margin: 0; padding: 0; } #kitchen h2 { padding-right: 2.6rem; font: 600 1.5rem/1.15 Fredoka, sans-serif; } #kitchen h3 { font: 600 1.15rem/1.2 Fredoka, sans-serif; }
+#hud #kitchen .shut { position: absolute; right: .8rem; top: .8rem; width: 2.4rem; height: 2.4rem; min-height: 0; padding: .55rem; border: 3px solid var(--ink); border-radius: 50%; background: var(--button); color: var(--ink); }
+#kitchen .bar { position: relative; height: 1.5rem; margin: .6rem 0 .5rem; border: 3px solid var(--ink); border-radius: 1rem; background: #ead9b0; overflow: hidden; }
+#kitchen .bar i { position: absolute; inset: 0 auto 0 0; background: var(--t2); } #kitchen .bar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: .85rem; }
+#kitchen .soft { color: #7a5130; font-size: .9rem; }
+#kitchen .tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin: .9rem 0; }
+#kitchen section { display: grid; align-content: start; gap: .5rem; padding: .8rem; border: 3px solid #cbb286; border-radius: 1rem; }
+#kitchen ol { display: grid; gap: .35rem; list-style: none; }
+#kitchen li { display: grid; padding: .3rem .6rem; border-radius: .7rem; color: #8a7a68; font-size: .92rem; } #kitchen li span { font-weight: 700; }
+#kitchen li.had { opacity: .55; } #kitchen li.now { background: #d9f2e8; color: var(--ink); outline: 2px solid var(--t2); }
+#kitchen .takes { display: flex; flex-wrap: wrap; gap: .3rem .8rem; } #kitchen .takes span { display: flex; align-items: center; gap: .25rem; } #kitchen .takes .lacks { color: #c2261f; }
+#kitchen .takes img { width: 1.7rem; height: 1.7rem; object-fit: contain; }
+#hud #kitchen .use { min-height: 0; padding: .55rem .9rem .5rem; border: 3px solid var(--ink); border-radius: 1rem; background: var(--button); color: var(--ink); font: 600 1rem/1.1 Fredoka, sans-serif; } #hud #kitchen .use:disabled { background: #ece4d3; color: #7c7185; }
+/* The wider panel has room for four spices beside each other. */
+@media (max-width: 660px) { #cook .season { display: grid; grid-template-columns: 1fr 1fr; } #cook .season .label { grid-column: 1 / -1; text-align: center; } #cook .kitchen { right: calc(110 * var(--p)); padding: 0 .6rem; font-size: .8rem; } #cook .book { font-size: .8rem; } #kitchen .card { padding: 1rem; } }
+@media (max-height: 520px) { #cook .season .spice span { display: none; } }

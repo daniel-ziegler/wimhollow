@@ -10,8 +10,12 @@ import type { ThingKind } from '../things';
 import type { Player } from '../world';
 import { DISH_IDS, EMPTY_BOOK } from '../dishes';
 import { emptyBar, hasPlaced } from './bag';
+import { drainPlayer, healthOf } from './combat';
 import { hastenTrees, wish as fromTrees } from './chopping';
-import { writeBook } from './cooking';
+import { FINE_IDS, FIRST_KITCHEN, LEVELS, SPICE_IDS, TRACKS, type Kitchen } from '../buffs';
+import { endBuffs } from './buffs';
+import { writeBook, writeKitchen, writeSkill } from './cooking';
+import { wearAtOnce } from './quick-gear';
 import { farming } from './farming';
 import { BACK_AFTER_MS } from './gathering';
 import { wish as fromRocks } from './mining';
@@ -24,7 +28,9 @@ const GROWS: readonly ThingKind[] = ['planter', 'pickup', 'ore_rock', 'gem_plant
 /** How much faster than usual things grow, and come back. */
 export const SPEEDS = [1, 10, 100] as const;
 /** What the page can ask for. dishes: which the recipe book shows. knows: only these recipes. find: this falls out of every rock and tree, and null is as usual. tool: this one, and none of the others of its kind. */
-export type YardAsk = { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'none' };
+export type YardAsk = { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'none' }
+  /** The kitchen that stands there, somebody's cooking level, everything that seasons a dish, no more buffs, and half of the health gone, to see something heal. */
+  | { kitchen: Kitchen } | { level: number } | { season: true } | { hungry: true } | { hurt: true };
 
 interface State { speed: number; at: number; told: boolean }
 const states = new WeakMap<Adventure, State>();
@@ -98,13 +104,24 @@ export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
     for (const id of known) if (all.includes(id)) adventure.learn(id);
   }
   if ('dishes' in ask) writeBook(adventure, ask.dishes === 'all' ? { ...EMPTY_BOOK, made: [...DISH_IDS] } : EMPTY_BOOK);
+  if ('kitchen' in ask) writeKitchen(adventure, { station: Math.min(TRACKS.station.length - 1, Math.max(0, Number(ask.kitchen.station) || 0)), tools: Math.min(TRACKS.tools.length - 1, Math.max(0, Number(ask.kitchen.tools) || 0)) });
+  if ('level' in ask) writeSkill(adventure, player, LEVELS[Math.min(LEVELS.length, Math.max(1, Number(ask.level) || 1)) - 1]!);
+  if ('season' in ask) adventure.give(player, Object.fromEntries([...SPICE_IDS, ...FINE_IDS].map(item => [item, 5])));
+  if ('hungry' in ask) endBuffs(adventure, player);
+  if ('hurt' in ask) drainPlayer(adventure, player, Math.floor(healthOf(adventure, player).health / 2));
   if ('tool' in ask && isItemId(ask.tool)) hold(adventure, player, ask.tool);
   if ('give' in ask) { const items = amounts(ask.give); if (listItems(items).length) adventure.give(player, items); }
 }
 
+/** Whoever fights there has a sword, boots and a pendant on. */
+export function armYard(adventure: Adventure, player: Player) {
+  for (const item of ['moonsliver', 'leather_boots', 'yellow_pendant'] as const) { if (!adventure.bag(player)[item]) adventure.give(player, { [item]: 1 }); wearAtOnce(adventure, player, item); }
+}
 /** Before anybody looks. The pail is full. */
 export function prepareYard(adventure: Adventure, player: Player) {
   layYard(adventure);
+  // A little way in, so that spices can be tried at once.
+  writeKitchen(adventure, { ...FIRST_KITCHEN, station: 1 }); writeSkill(adventure, player, LEVELS[1]);
   adventure.remember(`farming:water:${adventure.key(player)}`, 5);
   farming.joined!(adventure, player);
 }

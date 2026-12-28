@@ -2,6 +2,8 @@
 // "Copy this setup" makes a link that opens the same again. For a new kind of thing to try, such as cooking, add a section at the end.
 import { RARITIES } from '../../../rules/chopping';
 import { DISH_IDS, DISHES, FINE_SALAD, INGREDIENTS } from '../../../rules/dishes';
+import { FINE_IDS, LEVELS, SPICE_IDS, TRACKS } from '../../../rules/buffs';
+import { home } from './buffs';
 import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
 import { isLoose, isRecipeId, itemInfo, wearOf, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
 import { isPatch } from '../../../rules/patchwork';
@@ -58,6 +60,8 @@ export function craftPage(app: App) {
 
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
   onTryCraft(f => {
+    // The old costs and other prices were picked for another entry.
+    price = 1; before = false; rarer = true; pay();
     about = f; chosen = isRecipeId(f.recipe) ? f.recipe : null;
     asks({ empty: true }); asks({ give: readBag(f.bag) }); know(f.stage ?? 3); app.say(f.line); clearView(); mark(); opens(f);
   });
@@ -129,6 +133,10 @@ export function craftPage(app: App) {
 
   // ---- cooking ----
   const cooking = inside(
+    row('Try your buffs', button('Fight 4 imps', () => app.ask('testing', { meet: 'imp*4' })), button('A strong camp', () => app.ask('testing', { meet: 'totter.elite,imp*3' })), button('No enemies', () => app.ask('testing', { meet: 'none' })), button('Lose half your health', () => asks({ hurt: true })), button('End all buffs', () => asks({ hungry: true }))).part,
+    row('Your cooking level', ...LEVELS.map((_, i) => pressed(button(`${i + 1}`, () => asks({ level: i + 1 })), () => home.level === i + 1))).part,
+    row('Station', ...TRACKS.station.map((step, i) => pressed(button(step.name, () => asks({ kitchen: { ...home.kitchen, station: i } })), () => home.kitchen.station === i))).part,
+    row('Tools', ...TRACKS.tools.map((step, i) => pressed(button(step.name, () => asks({ kitchen: { ...home.kitchen, tools: i } })), () => home.kitchen.tools === i))).part,
     row('Click a dish to get what goes in', ...DISH_IDS.map(id => {
       const needs: Items = {}, where = DISHES[id].chopped ? 'At the chopping table' : 'In the pot';
       for (const one of DISHES[id].mix) needs[one] = (needs[one] ?? 0) + 1;
@@ -137,6 +145,7 @@ export function craftPage(app: App) {
       return b;
     })).part,
     loose(`Ingredients, ${SOME} for each click`, INGREDIENTS), loose('Ready to eat', ready, 1),
+    row('Spices and finer ingredients', button('5 of each', () => asks({ season: true })), ...[...SPICE_IDS, ...FINE_IDS].map(id => pick(id, () => give(id, SOME)))).part,
     row('Recipe book', button('Show every dish', () => asks({ dishes: 'all' })), button('Empty it', () => asks({ dishes: 'none' }))).part);
 
   // ---- the place ----

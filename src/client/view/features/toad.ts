@@ -18,16 +18,15 @@ import { coresOf } from './cores';
 import { fillMark, isLand, LAND, landMark, type LandLook } from './land-marks';
 import type { FeatureView, Scene } from './scene';
 import { PLOPS, shard } from './toad-fall';
-import { stretch, stripMesh } from './strip';
 import { ToadFigure } from './toad-figure';
 
 const { corals, golds, woods } = COLORS;
 interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; }
-interface Ball { x: number; y: number; z: number; way: number; age: number; /** How far away it comes down. */ far: number; marks: THREE.Mesh[]; flat: FlatBall }
+interface Ball { x: number; y: number; z: number; way: number; age: number; /** How far away it comes down. */ far: number; /** From its path to the staff that it left, and how long it takes to get onto its path. */ off: THREE.Vector3; marks: THREE.Mesh[]; flat: FlatBall }
 /** Burning ground, with the black patch under it. */
 interface Burn { x: number; z: number; age: number; lasts: number; radius: number; marks: THREE.Mesh[] }
 /** How much bigger its fireballs are than the ones that people throw, and those of the rain. */
-const BIG = 2.7, SMALL = 1.5, STAFF = 0.72;
+const BIG = 2, SMALL = 1.5, STAFF = 0.72;
 /** The ring that a smash sends out along the ground. */
 interface Shock { x: number; z: number; radius: number; marks: THREE.Mesh[] }
 interface Drop { x: number; y: number; z: number; from: { x: number; y: number; z: number }; to: [number, number]; age: number; marks: THREE.Mesh[]; flat: FlatBall }
@@ -70,30 +69,6 @@ function live(game: Game): Scene {
   const sweep = under(wedge(0.1, 1), both(flat(corals[2], 0.28)), -3), sweepFull = under(wedge(0.1, 1), both(flat(corals[2], 0.4)), -2), sweepEdge = under(wedge(0.965, 1.01), both(flat(golds[3], 0.95)), -1);
 
   // Where a fireball will come down, and what it leaves. The edge is ragged like a scorch mark, but keeps to the size that burns.
-  // Where its next fireballs will fly, while it charges, and the ball that grows over its staff.
-  const ways = [0, 1, 2].map(() => { const m = stripMesh(); m.renderOrder = -1; group.add(m); return m; });
-  let growing: FlatBall | null = null;
-  /** age: how far its charge is, or null once the ball is on its way. three: whether it throws three. */
-  const charge = (age: number | null, three: boolean) => {
-    if (age === null) { if (growing) { douse(growing); growing = null; } return; }
-    const { aims, lands, spread, radius } = TOAD.fire;
-    growing ??= throwOne(staffAt.x, staffAt.y, staffAt.z, at.facing, 0.1);
-    // It swells in jolts, and sits still for the moment before it flies.
-    const q = Math.min(1, Math.max(0, age - 0.12) / (aims - 0.12)), jolts = q < 1 ? 0.1 * Math.sin(age * 38) * q : 0.04 * Math.sin(age * 90);
-    growing.grow(BIG * 1.2 * (0.12 + 0.88 * q * (2 - q) + jolts));
-    growing.show(staffAt.x, staffAt.y + 0.35 * q, staffAt.z, 0.4 + age, { x: 0, y: 1, z: 0 });
-    growing.tail(0.4);
-    fire.glow({ x: staffAt.x, y: staffAt.y, z: staffAt.z }, 1.2 + 1.6 * q);
-    // The way to whoever stands there, as far as the ball will fly.
-    const spots: { x: number; z: number }[] = [game.position, ...[...game.people.values()].map(p => p.shown)];
-    const ahead = spots.map(p => { const off = Math.atan2(p.x - at.x, p.z - at.z) - at.facing; return { far: Math.hypot(p.x - at.x, p.z - at.z), off: Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) }; }).filter(p => p.off < 0.5).sort((a, b) => a.off - b.off)[0];
-    const far = Math.min(TOAD.fire.range, Math.max(3, (ahead?.far ?? 7) + 0.2));
-    for (const i of three ? [0, 1, 2] : [1]) {
-      const way = at.facing + (i - 1) * spread, m = ways[i]!;
-      m.visible = true; m.position.set(at.x + Math.sin(way) * TOAD.radius, 0, at.z + Math.cos(way) * TOAD.radius); m.rotation.y = way;
-      stretch(m, Math.max(0.5, far - TOAD.radius), radius, age / lands, Math.min(1, age / 0.15));
-    }
-  };
   const disc = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), rim = new THREE.RingGeometry(0.94, 1.02, 56).rotateX(-Math.PI / 2), scorch = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
   { const p = scorch.getAttribute('position'); for (let i = 1; i < p.count; i++) { const a = ((i - 1) / 40) * 6.283, k = 1.04 + 0.05 * Math.sin(a * 5) + 0.04 * Math.sin(a * 9 + 1); p.setXYZ(i, p.getX(i) * k, 0, p.getZ(i) * k); } }
   const front = new THREE.RingGeometry(0.93, 1, 64).rotateX(-Math.PI / 2), trail = new THREE.RingGeometry(0.76, 0.94, 64).rotateX(-Math.PI / 2);
@@ -109,6 +84,47 @@ function live(game: Game): Scene {
   let smash: { x: number; z: number; marks: ReturnType<typeof landMark>[] } | null = null;
   const endSmash = () => { if (smash) lift(smash.marks); smash = null; };
   const lift = (marks: THREE.Mesh[]) => { for (const m of marks) { group.remove(m); (m.material as THREE.Material).dispose(); } };
+  const PLAIN: Parameters<typeof lay>[2] = [[disc, corals[2], 0.3, TOAD.fire.blast], [rim, golds[3], 0.95, TOAD.fire.blast]];
+  // The ball that grows on its staff, and the ground around you that it aims at. Both are handed on to the ball that flies.
+  let growing: FlatBall | null = null, aimed: THREE.Mesh[] = [], spent = false;
+  const tipWas = new THREE.Vector3(), tipWay = new THREE.Vector3(), spotOf = new THREE.Vector3();
+  /** How close it is to coming down, from 0 to 1. age: since it began to charge. */
+  const dueAt = (age: number, far: number) => age / (TOAD.fire.lands + far / TOAD.fire.speed);
+  /** age: how far its charge is, or null when it doesn't throw. three: whether it throws three. */
+  const charge = (age: number | null, three: boolean, seconds: number) => {
+    const { aims, lands, spread, blast } = TOAD.fire;
+    if (age === null || age < lands - 0.3) spent = false;
+    if (age === null || spent || !toad || !news) { if (growing) { douse(growing); growing = null; } lift(aimed); aimed = []; return; }
+    if (!growing) { growing = throwOne(staffAt.x, staffAt.y, staffAt.z, at.facing, 0.1); tipWas.copy(staffAt); }
+    // It swells in jolts, and sits still for the moment before it flies. Its flames trail behind the swing.
+    const q = Math.min(1, Math.max(0, age - toad.charges) / (aims - 0.15 - toad.charges)), jolts = q < 1 ? 0.1 * Math.sin(age * 38) * q : 0.03 * Math.sin(age * 90);
+    growing.grow(BIG * (0.12 + 0.88 * q * (2 - q) + jolts));
+    tipWay.lerp(tipWas.subVectors(staffAt, tipWas).multiplyScalar(0.25 / Math.max(seconds, 0.004)).add({ x: 0, y: 1, z: 0 }), 1 - Math.exp(-seconds * 25)); tipWas.copy(staffAt);
+    growing.show(staffAt.x, staffAt.y, staffAt.z, 0.4 + age, spotOf.copy(tipWay).normalize());
+    growing.tail(Math.min(1, 0.3 + tipWay.length() * 0.12));
+    fire.glow({ x: staffAt.x, y: staffAt.y, z: staffAt.z }, 1.2 + 1.6 * q);
+    const dx = news.aim[0] - at.x, dz = news.aim[1] - at.z, far = Math.hypot(dx, dz), sides = three ? [-1, 0, 1] : [0];
+    // Its first news come before it has looked at anybody.
+    if (far < 2) return;
+    const fresh = !aimed.length;
+    if (fresh) aimed = sides.flatMap(() => mark('scorch', at.x, at.z, blast, PLAIN));
+    const each = aimed.length / sides.length;
+    aimed.forEach((m, i) => {
+      const a = Math.atan2(dx, dz) + sides[Math.floor(i / each)]! * spread, share = fresh ? 1 : 1 - Math.exp(-seconds * 20);
+      m.position.x += (at.x + Math.sin(a) * far - m.position.x) * share; m.position.z += (at.z + Math.cos(a) * far - m.position.z) * share;
+      if (isLand(m)) fillMark(m, dueAt(age, far), Math.min(1, (age - toad!.charges) / 0.2), age);
+    });
+  };
+  /** One that flies takes over the ball on the staff and one of the marks on the ground, so that it all stays one thing. */
+  const launch = (m: Extract<ToadNews, { t: 'ball' }>) => {
+    toad?.flameAt(staffAt);
+    const start = toad ? staffAt : spotOf.set(m.x, FLIES + 1, m.z), flat = growing ?? throwOne(start.x, start.y, start.z, m.way, BIG);
+    growing = null; flat.grow(BIG);
+    const each = LAND.on ? 1 : PLAIN.length, marks = aimed.length ? aimed.splice(0, each) : mark('scorch', ...m.to, TOAD.fire.blast, PLAIN);
+    for (const one of marks) { one.position.x = m.to[0]; one.position.z = m.to[1]; }
+    balls.set(m.id, { x: m.x, y: start.y, z: m.z, way: m.way, age: 0, flat, far: Math.max(0.1, Math.hypot(m.to[0] - m.x, m.to[1] - m.z)), off: new THREE.Vector3(start.x - m.x, start.y - FLIES, start.z - m.z), marks });
+    spent = !aimed.length;
+  };
   const dropBall = (id: number) => { lift(balls.get(id)?.marks ?? []); douse(balls.get(id)?.flat); balls.delete(id); };
   const dropRain = () => { for (const d of drops) { lift(d.marks); douse(d.flat); } drops.length = 0; };
   /** The small fires of the rain, which count down so that they never share a number with a big one. */
@@ -158,7 +174,7 @@ function live(game: Game): Scene {
   const MUMBLES = ['Grrmbl…', 'Hrrmpf!', 'Mrrrgh…'];
   /** The last of its acts that was shown, and whether it has burst out of its shell. */
   let shown = '', mumbled = 0, burstOut = false;
-  const leave = () => { nudge.x = nudge.z = 0; thump = 9; if (toad) group.remove(toad.group); toad = null; news = null; endSmash(); fight.boss = null; shown = ''; words.visible = false; blows.length = 0; };
+  const leave = () => { charge(null, false, 0); nudge.x = nudge.z = 0; thump = 9; if (toad) group.remove(toad.group); toad = null; news = null; endSmash(); fight.boss = null; shown = ''; words.visible = false; blows.length = 0; };
   const place = (batch: Batch, list: THREE.Matrix4[]) => { if (!batch.group.parent) group.add(batch.group); batch.place(list); };
   const matrix = (x: number, y: number, z: number, way: number, size: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), way), new THREE.Vector3().setScalar(size));
 
@@ -174,7 +190,7 @@ function live(game: Game): Scene {
           news = m; heard = performance.now();
           break;
         case 'gone': if (news && actName(news.act) !== 'beaten') { burst('dust', news.x, 0.5, news.z, 26, 3, 2); burst('ember', news.x, 0.8, news.z, 14, 2.4); } leave(); break;
-        case 'ball': balls.set(m.id, { x: m.x, y: FLIES + 1, z: m.z, way: m.way, age: 0, flat: throwOne(m.x, FLIES + 1, m.z, m.way, BIG), far: Math.max(0.1, Math.hypot(m.to[0] - m.x, m.to[1] - m.z)), marks: mark('scorch', ...m.to, TOAD.fire.blast, [[disc, corals[2], 0.3, TOAD.fire.blast], [rim, golds[3], 0.95, TOAD.fire.blast]]) }); break;
+        case 'ball': launch(m); break;
         case 'burst': splinters.burst(m.x, 0.7, m.z, balls.get(m.id)?.way ?? 0, BIG); dropBall(m.id); light(m.id, m.x, m.z, 0); fire.wink({ x: m.x, y: 0.6, z: m.z }, 2.2); burst('dust', m.x, 0.2, m.z, 12, 3.6, 1.5);
           if (m.hit) fire.wrap(() => game.people.get(m.hit)?.shown ?? null);
           break;
@@ -197,7 +213,7 @@ function live(game: Game): Scene {
     },
     frame(now, elapsed) {
       const seconds = Math.min(elapsed, 100) / 1000;
-      for (const m of [spot, full, edge, outer, outerEdge, sweep, sweepFull, sweepEdge, ...ways]) m.visible = false;
+      for (const m of [spot, full, edge, outer, outerEdge, sweep, sweepFull, sweepEdge]) m.visible = false;
       // It lives in one place, so most of the time nobody sees it.
       const seen = toad !== null && news !== null && Math.hypot(news.x - game.position.x, news.z - game.position.z) < SEEN;
       if (toad) toad.group.visible = seen;
@@ -263,7 +279,8 @@ function live(game: Game): Scene {
           for (const [mesh, size] of [[sweep, grown], [sweepFull, radius * coming], [sweepEdge, grown]] as const) { mesh.visible = coming > 0.05; mesh.position.set(at.x, 0.06, at.z); mesh.rotation.y = at.facing; mesh.scale.setScalar(size); }
         }
         fire.hold(toad.flameAt(staffAt), seconds, STAFF * toad.fire);
-        charge(act === 'fire' && age < TOAD.fire.lands ? age : null, news.health * 2 <= news.full);
+        // The news of a ball can be a little late, and until then it stays on the staff.
+        charge(act === 'fire' && age < TOAD.fire.lands + 0.25 ? age : null, news.health * 2 <= news.full, seconds);
         if (act === 'fire' && age < TOAD.fire.lands + 0.3 && Math.random() < seconds * 26) { const p = toad.flameAt(new THREE.Vector3()), a = Math.random() * 6.28; air.bits?.scatter('fire', p.x + Math.sin(a) * 0.7, p.y, p.z + Math.cos(a) * 0.7, 1, 1.2, 0.8); }
       }
 
@@ -273,10 +290,11 @@ function live(game: Game): Scene {
         ball.x += Math.sin(ball.way) * TOAD.fire.speed * seconds; ball.z += Math.cos(ball.way) * TOAD.fire.speed * seconds;
         if (ball.age > 3) { dropBall(id); continue; }
         // It leaves the staff up high and comes down to where people are.
-        ball.y = FLIES + Math.max(0, 1 - ball.age * 2.4) ** 2;
-        if (isLand(ball.marks[0])) fillMark(ball.marks[0], ball.age * TOAD.fire.speed / ball.far, Math.min(1, ball.age / 0.1), ball.age);
+        const { off } = ball, still = Math.max(0, 1 - ball.age / 0.22) ** 2, x = ball.x + off.x * still, z = ball.z + off.z * still;
+        ball.y = FLIES + off.y * still;
+        if (isLand(ball.marks[0])) fillMark(ball.marks[0], dueAt(TOAD.fire.lands + ball.age, ball.far), 1, TOAD.fire.lands + ball.age);
         const dir = new THREE.Vector3(ball.x - from.x, ball.y - from.y, ball.z - from.z).normalize();
-        ball.flat.show(ball.x, ball.y, ball.z, ball.age, dir.lengthSq() ? dir : undefined); fire.glow(ball, 1.8); shed(fire, ball, dir, TOAD.fire.speed, seconds, BIG);
+        ball.flat.show(x, ball.y, z, 0.4 + ball.age, dir.lengthSq() ? dir : undefined); fire.glow({ x, y: ball.y, z }, 1.8); shed(fire, { x, y: ball.y, z }, dir, TOAD.fire.speed, seconds, BIG);
       }
       for (let i = drops.length - 1; i >= 0; i--) {
         const d = drops[i]!, t = (d.age += seconds) / TOAD.rain.falls, was = { x: d.x, y: d.y, z: d.z };

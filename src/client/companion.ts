@@ -9,9 +9,9 @@ import { hasWim, type WimSays } from '../rules/features/wim';
 import type { WimLineId } from '../rules/wim-lines';
 import type { GuideStep } from '../rules/features/guide-steps';
 import { REVIVE } from '../rules/features/revive';
-import { beatsOf, reading } from './beats';
+import { beatsOf, breathsOf, reading } from './beats';
 import { fightOf } from './fight';
-import { HARD, hardAt } from '../rules/hard-places';
+import { AT_STONES, HARD, hardAt, hardGround, type HardId, type HardPlace } from '../rules/hard-places';
 import { veilAt } from '../rules/mountain';
 import { mistOf } from './mist';
 import type { Game } from './game';
@@ -60,6 +60,8 @@ const PACE = {
   looks: 400,
   /** So far ahead of you it looks for places that are too hard for you, in tiles, and how fast you have to walk there, in tiles a second. */
   warns: [4, 7], strolls: 1,
+  /** At the old stones it warns you every time you pass them, but not while you step back and forth over the edge: you have to be out of there for so long first. Where something else comes first, the warning waits for at most so long. In milliseconds. */
+  outside: 20_000, late: 10_000,
   /** It stays this far from the light that you time your blows by, in tiles. */
   apart: 0.6,
   /** How far it goes until it looks up the trees around it again, in tiles. */
@@ -93,7 +95,7 @@ export class Companion {
   private level = 0;
   private said = 0;
   /** What it says, one beat at a time, which of them shows, for how long already, and whether it goes away by itself. */
-  private beats: readonly string[] = []; private beat = 0; private shown = 0; private brief = false;
+  private beats: readonly string[] = []; private beat = 0; private shown = 0; private brief = false; private brisk = false;
   private next: Next = { stop: null, line: null }; private looked = -Infinity; private waiting = false;
   /** How long it has been beside you since something new came next, whether it has gone there, and what you had when it last looked. */
   private idle = 0; private off = false; private peace = 0; private spokeOf = 0; private had = '';
@@ -113,7 +115,11 @@ export class Companion {
     if (this.brief) this.words = null;
   }
   /** Says this now, over anything else. */
-  say(words: WimSays) { this.words = words; this.said = this.beat = this.shown = 0; this.beats = beatsOf(words.text); this.brief = false; }
+  say(words: WimSays) { this.words = words; this.said = this.beat = this.shown = 0; this.beats = beatsOf(words.text); this.brief = this.brisk = false; }
+  /** Says this now too, and it goes away again by itself, also when Wim flies on with it. */
+  remarks(words: WimSays) { this.say(words); this.brief = true; }
+  /** The same, one short sentence closely after the other. */
+  gasps(words: WimSays) { this.remarks(words); this.beats = breathsOf(words.text); this.brisk = true; }
   /** What the rules answered. again: you didn't ask again, but what you have changed while it talked. Then it goes on with the same words instead of starting over. */
   hears(says: WimSays, again: boolean) {
     // What it says before the next step comes only once.
@@ -181,15 +187,39 @@ export class Companion {
 
   /** What it has said before a hard place already, as the rules keep it. null: they haven't said. */
   warned: Set<string> | null = null; private warnedAt = -Infinity;
+  /** When you were last in each area with stones, and the one that you have just walked into. */
+  private readonly wasIn = new Map<HardId, number>(); private entered: { place: HardId; at: number } | null = null; private stood = false; private stones = 0; private readonly met = new Set<HardId>();
+  /** Warns you once you pass the old stones into a hard area, every time until the Seamantis is beaten. */
+  private warnsAtStones(now: number, me: Spot, quiet: boolean) {
+    const place = hardGround(this.game.land, me.x, me.z);
+    if (!place) this.entered = null;
+    else {
+      // Whoever begins in there has passed none.
+      if (this.stood && now - (this.wasIn.get(place) ?? -Infinity) > PACE.outside) this.entered = { place, at: now };
+      this.wasIn.set(place, now);
+    }
+    this.stood = true;
+    const { entered } = this;
+    if (!entered || this.free) return;
+    if (now - entered.at > PACE.late) { this.entered = null; return; }
+    if (quiet || !this.here || (this.words && !this.brief)) return;
+    const first = !this.met.has(entered.place);
+    this.met.add(entered.place); this.entered = null;
+    let line: WimLineId = HARD[entered.place].line;
+    if (!first) do line = AT_STONES[this.stones++ % AT_STONES.length]!; while (line === this.warnedWith);
+    this.warnedWith = line; this.murmur(wimText(line));
+  }
+  private warnedWith: WimLineId | null = null; private lookedAt = -Infinity;
   /** Call for each picture. Says something before you walk into a place that is too hard for you, once for each, and gives that line then. */
   warns(now: number, quiet: boolean): WimLineId | null {
     const { game, warned } = this, me = game.me?.shown;
+    if (me && now - this.lookedAt >= PACE.looks) { this.lookedAt = now; this.warnsAtStones(now, me, quiet); }
     if (!warned || !me || quiet || this.words || !this.here || now - this.warnedAt < PACE.looks || Math.hypot(this.pace.x, this.pace.z) < PACE.strolls || this.isDanger(me)) return null;
     this.warnedAt = now;
     const { level } = standingOf(game), here = hardAt(game.land, me.x, me.z), speed = Math.hypot(this.pace.x, this.pace.z);
     for (const far of PACE.warns) {
       const x = me.x + this.pace.x / speed * far, z = me.z + this.pace.z / speed * far, place = hardAt(game.land, x, z);
-      const line: WimLineId | null = game.land.map.mountain && veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && HARD[place].level > level ? HARD[place].line : null;
+      const line: WimLineId | null = game.land.map.mountain && veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && mistOf(game).clearedAt === null && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && !this.free && ((HARD[place] as HardPlace).level ?? 0) > level ? HARD[place].line : null;
       if (!line || warned.has(line)) continue;
       warned.add(line); this.murmur(wimText(line));
       return line;
@@ -204,7 +234,7 @@ export class Companion {
   get free() { return isFree(this.game); }
   /** Whether it leads you along the longer first trail. */
   get leading() { return this.toMarket || (this.step !== null && !this.free); }
-  /** Whether it leads you to the ruined market. Then it sets off at once. */
+  /** Whether it leads you to the ruined market. Then it sets off at once, with the last of its words about it. */
   get toMarket() { return toMarket(this.game) !== null; }
   /** Whether you can see it and talk to it. */
   get here() { return this.clear > 0.5; }
@@ -223,8 +253,9 @@ export class Companion {
     if (this.words) {
       // Whatever covers its words has to go first, and then they get all of their time.
       if (quiet) this.said = this.shown = 0; else { this.said += ms; this.shown += ms; }
-      if (this.shown > reading(this.beats[this.beat] ?? '') && !this.isLast) this.skip();
-      else if (this.brief && this.shown > PACE.stays) this.hush();
+      const read = reading(this.beats[this.beat] ?? '', this.brisk);
+      if (this.shown > read && !this.isLast) this.skip();
+      else if (this.brief && this.shown > (this.brisk ? read : PACE.stays)) this.hush();
       if (apart(this.at, me) > (this.brief ? PACE.hushesBrief : PACE.hushes)) this.hush();
     } else if (!quiet && !hides && this.here) this.greets(me);
     this.follow(me, dt, quiet || this.isDanger(me));
@@ -268,7 +299,7 @@ export class Companion {
     const { next: { stop }, at, going } = this, far = stop ? Math.max(0, apart(stop, me) - stop.aside) : Infinity;
     this.waiting = far < (narrow ? (this.waiting ? PACE.leavesNarrow : PACE.waitsNarrow) : this.waiting ? PACE.leaves : PACE.waits);
     const { leading } = this;
-    if (stop && leading && (far < PACE.joins || this.idle > PACE.patience || (this.toMarket && !this.words))) this.off = true;
+    if (stop && leading && (far < PACE.joins || this.idle > PACE.patience || (this.toMarket && (!this.words || this.isLast)))) this.off = true;
     if (leading) this.waiting = false;
     const wants = leading && stop !== null && this.off;
     this.unseen = wants && !this.inView ? this.unseen + dt : 0;
