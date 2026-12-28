@@ -1,5 +1,5 @@
 // Test tools: any item, recipe or thing. Shown in dev mode only (?dev). The rules answer them where ADVENTURES says testing.
-// Only "Reset world" is for everyone, on the prototype and test copies.
+// Only "Reset world" is for everyone, on the live game too.
 import { query, TRY } from '../../address';
 import { ITEMS, itemsOf, RECIPES, recipesOf } from '../../../rules/items';
 import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from '../../../rules/features/kinds';
@@ -8,7 +8,6 @@ import { middleOf, PHASES } from '../../../rules/daytime';
 import { keepTime } from '../../view/sky';
 import { BOARDS, type BoardId } from '../../../rules/features/build';
 import { RESET_WORD, RETURN_WORD } from '../../../rules/features/testing';
-import { takesNotes } from '../../../rules/notes';
 import { attemptsList } from './attempts';
 import { speedsList } from './speeds';
 import { NO_FILL } from '../no-fill';
@@ -16,8 +15,8 @@ import { DEV, side, type App, type StartScreen } from './screen';
 import './testing.css';
 
 const ALONE = query.has('alone');
-/** Never on the live game, whichever branch this code is on: that address is the only one without notes. A page for trying one thing starts over when it is loaded again. */
-const FOR_EVERYONE = !__TRY__ && !query.has('test') && takesNotes(location.hostname);
+/** Whether everyone gets "Reset world", without dev mode. A page for trying one thing starts over when it is loaded again. */
+const FOR_EVERYONE = !__TRY__ && !query.has('test');
 interface Question { title: string; text: string; word: string; /** A press is enough, because it is nobody else's. */ easy?: boolean; stay: string; go: string }
 const RESET: Question = {
   title: 'Reset the whole world?', word: RESET_WORD, easy: ALONE, stay: 'Keep the world', go: ALONE ? 'Start over' : 'Erase it for everyone',
