@@ -43,7 +43,12 @@ const DEEP = 0.24; // how far the water comes up at its deepest
 
 interface Figure { /** All of their own shape at once, or null for those who are drawn part by part. */ joined: Joined | null; /** Their usual arm and the one that holds a sword, of which one shows. */ arms: readonly THREE.Object3D[]; group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; /** Whether they stand on the rock by the waterfall. */ perched: boolean; /** What part of their health the label shows. */ well: number; stride: number; sway: number; /** Where they were, and which way they go, smoothed. */ was: { x: number; z: number }; way: { x: number; z: number }; /** How far they duck, from 0 to 1. */ duck: number; held: Held | null; carried: Carried | null; quiver: Slung | null; shield: Strapped | null; flash: THREE.ShaderMaterial; flashes: THREE.Mesh[]; lids: THREE.Mesh; /** Only of someone who chose their own colors. */ dress: Dress | null; /** The outfit they wear in place of their own clothes, with the color of their skin. */ wears: string; cloth: Cloth; /** The arm of the sword while it hangs down, and with a sword in hand. */ swordArms: readonly [THREE.BufferGeometry, THREE.BufferGeometry]; /** The other arm, and the upper half of its sleeve while it draws a bow, see `drawWith`. */ freeArm: THREE.BufferGeometry; upper: THREE.Group | null; /** And the lower half, which takes the whole arm's place then. */ fore: THREE.Group | null; /** With the new ways of the bow: the drawing arm in one piece that curves, and both hands without arms. */ sleeve: { group: THREE.Group; bends: Sleeve; hands: readonly [THREE.Group, THREE.Group] } | null }
 /** A weapon with its sheath. The two shining copies show only while it charges. */
-interface Held { item: ItemId; /** What it is made of instead, for trying. */ of: Material | null; ethereal: boolean; shape: THREE.BufferGeometry; joint: THREE.Group; back: THREE.Group; shine: THREE.Group; paints: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial]; /** The two halves of a bow's string. */ string: THREE.Mesh[]; /** What bends of a bow. */ limbs: Limbs | null; /** Which way a bow leans over: to its archer's right at 1 and to their left at 0. */ over: number }
+interface Held { item: ItemId; /** What it is made of instead, for trying. */ of: Material | null; ethereal: boolean; shape: THREE.BufferGeometry; joint: THREE.Group; back: THREE.Group; shine: THREE.Group; paints: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial]; /** The two halves of a bow's string. */ string: THREE.Mesh[]; /** What bends of a bow. */ limbs: Limbs | null; /** Which way a bow leans over: to its archer's right at 1 and to their left at 0. */ over: number; /** It was drawn on the right, so its other end is up when it leans to the left. */ turned: boolean }
+/** How far a bow leans over just now. It changes sides by lying down flat and coming up with its other end, because standing upright it would dig into the ground. Today's way can stand upright, so it takes the short way. */
+function leaning(leans: number, { over, turned }: Held): number {
+  const s = over * over * (3 - 2 * over);
+  return wayNow() ? (turned ? Math.PI : 0) - leans - s * (Math.PI - 2 * leans) : leans * (2 * s - 1);
+}
 
 /** Anything else from the item bar, in the other fist. turn: how it lies in the hand. */
 interface Carried { item: ItemId; /** How many waterings are in it. */ water: number; joint: THREE.Group; turn: THREE.Quaternion }
@@ -485,7 +490,7 @@ export class PeopleView {
     const string = bends ? [0, 1].map(() => new THREE.Mesh(this.thread, this.twine)) : [];
     if (string.length) { joint.add(...string); bend(string, limbs, 0); }
     figure.up.add(joint, back);
-    figure.held = { item, of, ethereal, shape, joint, back, shine, paints, string, limbs, over: 1 };
+    figure.held = { item, of, ethereal, shape, joint, back, shine, paints, string, limbs, over: 1, turned: true };
     if (bends && !figure.upper) {
       const sleeve = figure.wears ? inLight(figure.freeArm) : figure.freeArm, [upper, fore] = [upperOf(sleeve), foreOf(sleeve)].map(half => {
         const part = new THREE.Group(), over = new THREE.Mesh(half, figure.flash);
@@ -641,7 +646,7 @@ export class PeopleView {
       if (figure.joined) figure.arms.forEach((arm, i) => { arm.visible = fights === (i === 1); });
       else for (const mesh of figure.parts.armL.children) (mesh as THREE.Mesh).geometry = swordArm;
       if (figure.held) { figure.held.joint.visible = !person.empty; figure.held.joint.scale.setScalar(1 + (person.giant ?? 0) * (kinOf(figure.held.item) === 'willow_bow' ? GIANT.bow : 1)); if (figure.held.string.length && drawn > 0) figure.held.joint.scale.multiplyScalar(1 + (bowLooks(figure.held.item as WeaponName, person.pose?.blade?.pull ?? 0).size - 1) * drawn * drawn * (3 - 2 * drawn)); }
-      if (figure.held?.string.length) this.leansAway(figure.held, turn, camera, drawn > 0 && camera !== ASIDE ? seconds : 1);
+      if (figure.held?.string.length) this.leansAway(figure.held, turn, camera, drawn > 0 && camera !== ASIDE ? seconds : null);
       this.pose(figure, this.time + person.id * 1.7, person.pose, drawn, ahead, side, person.shield);
       gaits.get(person.id)?.put(figure, { seconds, walking: person.walking, stride: figure.stride, ahead, side, calm: 1 - (person.pose?.more?.free.much ?? 0), still: figure.held?.string.length ? drawn : 0, hop: person.pose?.hop ?? 0, arms: drawn <= 0 && !person.pose?.both && !person.hand && !person.off && !person.shield, raised: raisedIn(person.pose), step: drawn <= 0 ? (person.pose?.stride ?? 0) * 4.5 * (1 - figure.sway) : 0 });
       this.overGround(figure, person.pose, drawn, 1 - Math.exp(-seconds * 35));
@@ -672,8 +677,9 @@ export class PeopleView {
     }
   }
   /** The top of a bow leans away from the camera, so that you see all of its curve. Leaning toward it, it would be a thin line. It changes sides only when they clearly face the other way. */
-  private leansAway(held: Held, turn: number, camera: THREE.Camera, seconds: number) {
+  private leansAway(held: Held, turn: number, camera: THREE.Camera, seconds: number | null) {
     const e = camera.matrixWorld.elements, faces = Math.sin(turn) * e[0]! + Math.cos(turn) * e[2]!, right = faces > 0.3 ? false : faces < -0.3 ? true : held.over > 0.5;
+    if (seconds === null) { held.over = right ? 1 : 0; held.turned = right; return; }
     held.over = clamp(held.over + (right ? seconds : -seconds) / 0.28);
   }
   /** What hangs on the back comes up a little too where tipping isn't enough, as in a dash close to the ground. */
@@ -802,7 +808,7 @@ export class PeopleView {
       const usual = calmArm.copy(parts.armL.quaternion), { yaw, elev, wrist, roll, far, straight, hands, slide = 0, second, fingers = 0, hand: free, loose: calm = 0 } = held?.blade ?? CARRY;
       bent(parts.armL.position.set(SHOULDER[0] * (1 + OPENS.shoulders * open), SHOULDER[1], SHOULDER[2]), folds);
       reach({ yaw, elev: elev + Math.sin(time * 2) * 0.02 * calm, wrist: wrist + lift * 0.05 * calm, roll, far, straight, hands, slide }, up.quaternion, parts.armL, thing.joint);
-      const leans = bow ? leansOf(thing.item as WeaponName) * (2 * thing.over * thing.over * (3 - 2 * thing.over) - 1) : 0; if (bow) thing.joint.quaternion.multiply(fold.setFromAxisAngle(SIDEWAYS, leans));
+      const leans = bow ? leaning(leansOf(thing.item as WeaponName), thing) : 0; if (bow) thing.joint.quaternion.multiply(fold.setFromAxisAngle(SIDEWAYS, leans));
       if (calm > 0) {
         // The arm swings as in any walk, and the wrist takes up part of it.
         fold.setFromAxisAngle(SIDEWAYS, -swing * ahead * swings * calm);

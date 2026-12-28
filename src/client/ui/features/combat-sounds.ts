@@ -4,6 +4,8 @@ import { spinning } from '../../../rules/features/twirl';
 import { kinOf } from '../../../rules/features/combat';
 import type { Happening } from '../../fight';
 import type { Game } from '../../game';
+import { looseAt } from '../../view/features/bow-pose';
+import { BOW_WAY, HEAVES } from '../../view/features/bow-ways';
 import { BOSS_SOUNDS } from './boss-sounds';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 
@@ -64,6 +66,16 @@ export class FightSounds {
       g.gain.setValueAtTime(volume * loud, when); g.gain.exponentialRampToValueAtTime(0.0001, when + length);
       o.connect(g).connect(this.out); o.start(when); o.stop(when + length + 0.02);
     };
+    /** The new ways to draw a bow sound as heavy as they look. The wood cracks with every bit that it gives, and groans louder until the arrow leaves. */
+    const draws = (goes: number) => {
+      const crack = (when: number, much: number) => { hiss(when, 0.022, 1500 * p, 420, 0.5 * much, 0.001); tone(when, 0.04, 250 * p, 120, 0.3 * much, 'triangle'); };
+      if (goes < 0.2) { hiss(t, goes, 260, 900 * p, 0.3, goes * 0.8); crack(t + goes * 0.35, 0.5); crack(t + goes * 0.75, 0.7); return; }
+      const { gathered, first, stuck, second } = HEAVES;
+      hiss(t + goes * gathered, goes * (1 - gathered), 170 * p, 520 * p, 0.55, goes * (0.97 - gathered));
+      for (const [from, to, count, much] of [[gathered, first, 5, 0.45], [stuck, second, 6, 0.6], [second, 0.97, 5, 0.4]] as const) for (let i = 0; i < count; i++) crack(t + goes * (from + (to - from) * (i + Math.random() * 0.5) / count), much * (0.7 + 0.3 * Math.random()));
+    };
+    /** What a shot gets on top in the new ways: a deep push that you feel, and the string that hums on. */
+    const looses = (much: number) => { tone(t, 0.14 + 0.16 * much, 105, 34, 0.9 + 0.6 * much); [0.997, 1.006].forEach(f => tone(t + 0.01, 0.2 + 0.25 * much, 147 * p * f, 139 * p * f, 0.14 + 0.1 * much, 'sawtooth')); };
     /** Whether lightning is in what they strike with. */
     const shocks = (who: number) => elementsOf(game).edges.get(who) === 'lightning';
     switch (h.t) {
@@ -100,6 +112,7 @@ export class FightSounds {
         // One straight push through the air.
         else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.06, 0.13, 0.55], [0.06, 0.13, 0.55], [0.14, 0.13, 0.65], [0.24, 0.18, 0.85], [0.03, 0.1, 0.65], [0.03, 0.1, 0.75], [0.05, 0.18, 0.95]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }
         // Wood that creaks a little while the string goes back. The shot itself is under 'bow'.
+        else if (kinOf(h.weapon) === 'willow_bow' && BOW_WAY.now !== 'today') draws(looseAt(h.weapon, h.move) / 1000);
         else if (kinOf(h.weapon) === 'willow_bow') { const long = h.weapon === 'ramhorn_bow' ? 0.58 : 0.38; if (h.move === 2) { tone(t + 0.03, long - 0.04, 150 * p, 330 * p, 0.05, 'sawtooth'); hiss(t + 0.02, long, 380, 1500, 0.14, long - 0.06); } else hiss(t, 0.08, 600 * p, 1500 * p, 0.12, 0.06); }
         // It scrapes over the ground, comes around with a deep hum, and falls back to the ground. The last one hangs in the air and comes down with all its weight.
         else if (h.weapon === 'bellringer') {
@@ -126,6 +139,7 @@ export class FightSounds {
       case 'cast': hiss(t, 0.26, 300 * p, 1500 * p, 0.28, 0.05); tone(t, 0.18, 240 * p, 560 * p, 0.09, 'triangle'); break;
       case 'boom': tone(t, 0.26, 130 * p, 44, 0.5); hiss(t, 0.26, 1000, 200, 0.36, 0.01); break;
       case 'bow': {
+        if (BOW_WAY.now !== 'today' && h.does !== 'pierce' && h.does !== 'stick') looses(h.does === 'quick' ? 0 : h.does === 'ray' ? 1.3 : 1);
         const step = (n: number) => 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(9, n - 1)]! / 12);
         switch (h.does) {
           // The wood gives a dry knock as the bow springs forward, the string hums on, and the air rushes after the arrow.

@@ -46,7 +46,7 @@ const CARRIED = 0.5;
 /** After letting go: when the hand goes for the next arrow, when it has it, both in parts of the time that is left. */
 const FETCH = 0.3, HAS = 0.62;
 /** The long draw: they gather, heave, get stuck, heave once more, and strain. Each goes on where the last one stopped. */
-const HEAVES = { gathered: 0.17, first: 0.4, stuck: 0.5, second: 0.72 } as const;
+export const HEAVES = { gathered: 0.17, first: 0.4, stuck: 0.5, second: 0.72 } as const;
 
 /** Everything of a shot that the string decides, from 0 to 1 or a little more. effort: how hard the body works. */
 interface Moment { pull: number; effort: number; gathers: number; strains: number; since: number; left: number; long: boolean }
@@ -79,8 +79,10 @@ function posed(weapon: WeaponName, twist: number, elev: number, far: number, { e
     blade: { ...aims, wrist: aims.wrist - lifts, fingers: 1, elbow: [0, 0.35] },
   };
 }
+/** Any higher, and the lower end of the drawn bow would come back into the ground. */
+const HIGHEST = 0.62;
 export function wayDrawing(weapon: WeaponName, move: number, ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade; more: More } {
-  const m = momentOf(weapon, move, ms, clamp(fromBlade.pull ?? 0)), goes = looseAt(weapon, move), way = wayNow()!, { power } = knobOf(weapon), [elev, far] = drawnAt(weapon, move), hard = m.long ? 1.35 : 0.8;
+  const m = momentOf(weapon, move, ms, clamp(fromBlade.pull ?? 0)), goes = looseAt(weapon, move), way = wayNow()!, { power } = knobOf(weapon), [high, far] = drawnAt(weapon, move), elev = Math.min(HIGHEST, high), hard = m.long ? 1.35 : 0.8;
   if (m.since < 0) {
     const comes = part(ms, 0, Math.min(goes * 0.9, 130)), all = posed(weapon, mix(from[0], TURN.full, comes), elev, far, m, 0, ms), blade = all.blade, lerp = (a: number, b: number) => mix(a, b, comes);
     return { ...all, blade: { ...blade, yaw: lerp(fromBlade.yaw, blade.yaw), elev: lerp(fromBlade.elev, blade.elev), far: lerp(fromBlade.far, blade.far), wrist: lerp(fromBlade.wrist, blade.wrist), roll: lerp(fromBlade.roll, blade.roll), pull: m.pull, fingers: Math.max(fromBlade.fingers ?? 0, part(ms, 0, Math.min(90, goes * 0.7))), glow: 0.22 * m.strains } };
