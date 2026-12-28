@@ -1,5 +1,6 @@
 // How much stronger an enemy is than the numbers in its own file: the Mushroom Hollow's in Alpha 1.0, where people have gear, and
 // any of a higher tier or with traits (ranks.ts). Bosses aren't in this.
+import { REMADE } from './remade';
 import type { Kind } from './kind';
 
 /** Health and damage of every kind that lives in the Hollow, next to the numbers in its own file. */
@@ -17,7 +18,7 @@ const tougher = (kind: Kind, gear: boolean) => { const { health } = place(kind, 
 export const fullHealth = (kind: Kind, imp: { readonly form: number }, gear: boolean): number => Math.round((kind.full?.(imp) ?? kind.hp) * tougher(kind, gear) * 10) / 10;
 /** What a blow takes that does this much by the numbers of its kind. gear: whether the world has gear. */
 export function blowOf(kind: Kind, damage: number, gear: boolean): number {
-  const plain = damage * place(kind, gear).damage;
+  const plain = Math.round(damage * place(kind, gear).damage * (REMADE.on ? REMADE.mean : 1) * 10) / 10;
   if (!kind.power) return plain;
   // Those that hit hard already get less on top, as with health.
   const more = (kind.power.damage - 1) * (0.5 + 0.5 * shareOf(kind.hp * place(kind, gear).health));

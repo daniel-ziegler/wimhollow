@@ -12,6 +12,10 @@ import { COLORS } from './palette';
 const TAKES = 90, FEWEST_SHARES = 4, MOST_SHARES = 6;
 /** How much it shows past the picture's edge, in tiles, so that it still covers the picture after a few steps. Each is drawn and then shown for about 0.3 seconds in all where the game is slow. */
 const SPARE = 1.4;
+/** The same where pictures are slow, and people walk further before the next one is done. With too little, all of it had to be drawn at once in every second or third picture. */
+const SPARE_SLOW = 3.2;
+/** Pictures count as slow from so many milliseconds on, and until they are this quick again. */
+const SLOW = { from: 45, until: 30 };
 
 /** A place where something moves faster than leaves in the wind: how far around it, and how high, in tiles. */
 export interface Stirred { x: number; y: number; z: number; reach: number; tall: number }
@@ -21,7 +25,7 @@ export interface Behind { trees: readonly THREE.Object3D[]; plants: readonly THR
 export type Holes = readonly [THREE.Vector4, THREE.Vector4];
 export const noHoles = (): Holes => [new THREE.Vector4(), new THREE.Vector4()];
 export const copyHoles = (to: Holes, from: Holes) => to.forEach((hole, i) => hole.copy(from[i]!));
-interface Drawn { holes: Holes; camera: THREE.OrthographicCamera; seconds: number; target: THREE.WebGLRenderTarget; at: THREE.Vector3; tall: number; near: number; wide: number; high: number }
+interface Drawn { holes: Holes; camera: THREE.OrthographicCamera; seconds: number; target: THREE.WebGLRenderTarget; at: THREE.Vector3; tall: number; near: number; wide: number; high: number; /** Tiles past the picture's edge. */ spare: number }
 
 export class Backdrop {
   /** Lie behind everything: one has its colors and hides what is behind trees or below the ground, and one marks where trees are. */
@@ -32,10 +36,14 @@ export class Backdrop {
   private shares: THREE.Object3D[][] = [];
   /** How many shares still have trees in them, and where trees stood for the first. */
   private trees = 0; private arranged = 0;
+  /** Whether some trees are in the next one already and others are still to come. */
+  get halfway() { return this.shares.length > 0 && !this.fresh && this.trees > 0; }
   /** How many of its points there are for each point of the page, at most 1. Where that is less, all that is drawn on top stays sharper than the land. */
   fine = 1;
   private fresh = false;
   private pace = 16;
+  /** How many tiles past the edge the next one shows. */
+  spare = SPARE;
   private readonly was = new THREE.Color();
   private readonly stage = new THREE.Scene();
   private readonly sight = new THREE.OrthographicCamera();
@@ -57,7 +65,7 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDep
   }
   private empty(): Drawn {
     const target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
-    return { holes: noHoles(), camera: new THREE.OrthographicCamera(), seconds: 0, target, at: new THREE.Vector3(1e9, 0, 0), tall: 0, near: 0, wide: 0, high: 0 };
+    return { holes: noHoles(), camera: new THREE.OrthographicCamera(), seconds: 0, target, at: new THREE.Vector3(1e9, 0, 0), tall: 0, near: 0, wide: 0, high: 0, spare: SPARE };
   }
   /** Makes its shaders ready. They differ a little from those that draw to the page. */
   prepare(shaders: Shaders, samples: readonly THREE.Object3D[], camera: THREE.Camera) { return shaders.whenReady('backdrop', samples, camera, this.stage, this.next.target); }
@@ -74,7 +82,7 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDep
   /** Where in a finished one the picture's corner is now, in its points, or null where it doesn't cover the picture any more. */
   private moved(of: Drawn, camera: THREE.OrthographicCamera, wide: number, high: number, tall: number) {
     if (of.tall !== tall || of.near !== camera.near || of.wide !== wide || of.high !== high) return null;
-    const { step, fine } = this, points = high / tall, spare = Math.ceil(SPARE * points), { width, height } = of.target;
+    const { step, fine } = this, points = high / tall, spare = Math.ceil(of.spare * points), { width, height } = of.target;
     step.copy(camera.position).sub(of.at);
     const x = step.dot(this.right) * points, y = step.dot(this.up) * points;
     return Math.abs(x) <= spare && Math.abs(y) <= spare ? { x: width / 2 + (x - wide / 2) * fine, y: height / 2 + (y - high / 2) * fine, closer: -step.dot(this.away) / (camera.far - camera.near) } : null;
@@ -88,6 +96,7 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDep
     this.late = shaders.missing('backdrop', [...land.trees, ...land.plants, ...land.ground], camera, this.stage, this.next.target);
     camera.matrixWorld.extractBasis(this.right, this.up, this.away); this.away.negate();
     this.pace += (Math.min(100, Math.max(4, elapsedMs)) - this.pace) * 0.05;
+    if (this.pace > SLOW.from) this.spare = SPARE_SLOW; else if (this.pace < SLOW.until) this.spare = SPARE;
     const { width: wide, height: high } = renderer.domElement, tall = camera.top - camera.bottom;
     const paint = (to: Drawn, what: THREE.Object3D[], fresh: boolean) => {
       const now = time.value, clear = renderer.autoClear;
@@ -150,9 +159,9 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDep
   private readonly shows = (o: THREE.Object3D) => o.visible && !this.late.has(o) && (!o.frustumCulled || this.frustum.intersectsObject(o));
 
   private begin(camera: THREE.OrthographicCamera, { trees, plants, ground, arranged, holes }: Behind, seconds: number, wide: number, high: number, tall: number, parts: number) {
-    const { next } = this, points = high / tall * this.fine, spare = Math.ceil(SPARE * points) + 1, w = Math.ceil(wide * this.fine) + spare * 2, h = Math.ceil(high * this.fine) + spare * 2;
+    const { next } = this, points = high / tall * this.fine, spare = Math.ceil(this.spare * points) + 1, w = Math.ceil(wide * this.fine) + spare * 2, h = Math.ceil(high * this.fine) + spare * 2;
     if (next.target.width !== w || next.target.height !== h) next.target.setSize(w, h);
-    Object.assign(next, { tall, near: camera.near, wide, high }); next.at.copy(camera.position); copyHoles(next.holes, holes); next.seconds = seconds;
+    Object.assign(next, { tall, near: camera.near, wide, high, spare: this.spare }); next.at.copy(camera.position); copyHoles(next.holes, holes); next.seconds = seconds;
     // Its points always lie on the same places of the land, or edges would shiver with each new one while you walk.
     for (const way of [this.right, this.up]) { const at = next.at.dot(way) * points; next.at.addScaledVector(way, (Math.round(at) - at) / points); }
     next.camera.copy(camera, false); next.camera.position.copy(next.at); next.camera.updateMatrixWorld();
