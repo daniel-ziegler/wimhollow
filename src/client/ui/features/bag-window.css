@@ -42,7 +42,6 @@
 #bag .with-gear > header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .8rem; padding-right: .9rem; }
 /* As wide for every kind, so that nothing moves when you choose another one. */
 #bag .with-gear > header h2 { min-width: 6.8rem; }
-#bag header .spaces { margin: 0; font-size: .85rem; }
 #bag .search { flex: 1 1 6.5rem; display: flex; align-items: center; gap: .35rem; max-width: 13rem; margin-left: auto; padding: 0 .6rem; height: 2rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--deep); color: var(--t3); }
 #bag .search:focus-within { border-color: var(--button-top); }
 #bag .search svg { flex: none; width: 1rem; }
@@ -62,6 +61,12 @@
 #hud .with-gear .pockets > h3::after { content: ""; flex: 1; border-top: 1px dashed var(--t2); }
 #bag .pocket.other:not(.home, .picked, :hover, :focus-visible) { background: #2b4f5c; box-shadow: inset 0 calc(15 * var(--p)) 0 #3d6470, inset 0 calc(18 * var(--p)) 0 var(--ink); }
 #bag .pocket.other:not(.home, .picked, :hover, :focus-visible) > * { opacity: .5; filter: grayscale(1); }
+#bag .with-gear .pockets > h3.full { color: var(--gold2); }
+#bag .with-gear .pockets > :is(button, .none) + h3 { margin-top: .5rem; }
+/* What an open chest doesn't take. */
+#bag .pocket.stays:not(.home, .picked) { background: #2b4f5c; box-shadow: inset 0 calc(15 * var(--p)) 0 #3d6470, inset 0 calc(18 * var(--p)) 0 var(--ink); }
+#bag .pocket.stays:not(.home, .picked) > * { opacity: .5; filter: grayscale(1); }
+#bag .hint .refused { color: var(--gold2); font-weight: 800; }
 #bag .pockets > .nothing { grid-column: 1 / -1; color: var(--t3); font-size: 1rem; }
 .flying { position: fixed; z-index: 29; left: 0; top: 0; pointer-events: none; filter: drop-shadow(0 6px 0 rgb(29 24 48 / .35)); }
 .flying > * { display: block; width: 100%; height: 100%; object-fit: contain; }

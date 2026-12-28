@@ -1,7 +1,8 @@
 // A small line for whatever comes into your bag, such as "+2 Gem fruit", at the lower left above what you wear.
 import { ITEM_IDS, ITEMS, replacedBy, type ItemId, type Items } from '../../../rules/items';
 import { arriving } from '../../arriving';
-import { kindWord } from '../kinds';
+import { canSew } from '../../sewing';
+import { isPatch, kindWord } from '../kinds';
 import { moments } from '../moments';
 import { picture } from '../pictures';
 import './gathering.css';
@@ -26,7 +27,7 @@ export const gathering: StartScreen = ({ game }) => {
   function got(item: ItemId, count: number) {
     let line = lines.get(item);
     if (!line) {
-      const element = document.createElement('p'), old = game.gear ? replacedBy(tools, item) : null, tag = old ? `replaces ${ITEMS[old].name}` : game.gear ? kindWord(item) : '';
+      const element = document.createElement('p'), old = game.gear ? replacedBy(tools, item) : null, tag = isPatch(item) && canSew(game) ? 'Patchwork' : old ? `replaces ${ITEMS[old].name}` : game.gear ? kindWord(item) : '';
       element.innerHTML = `${picture(item)}<b></b><span>${ITEMS[item].name}</span>${tag ? `<small>${tag}</small>` : ''}`;
       list.append(element);
       lines.set(item, line = { element, count: 0, until: 0 });

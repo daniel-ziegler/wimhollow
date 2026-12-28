@@ -92,6 +92,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 - There is no page "Patchwork" and no tab for patches, and tooltips leave out every sentence with "attached". What people wear works as it is, through the slots.
 - Puzzles teach no patches. The first Needle in the group brings `WITH_NEEDLE` (`rules/teaches.ts`), and one patch more for each puzzle that had nothing left to teach. If all puzzles are solved, it brings all the rest. Patches that need energy wait for the first pendant, which does the same for them (`WITH_PENDANT`).
 - Patches that people win early wait in the bag, and pockets from levels are saved up.
+- `FIRST_PATCH` in `rules/teaches.ts` is the very first patch, the Ladybird: more damage, no drawback, and it works in the first pocket without being turned. Keep it that plain.
 - Whoever had beaten her or used their board before there was a Needle gets one when they join (`makeUp`).
 
 The ready-made boards of the test tools give a Needle too, and "+1 Needle" gives only that.
@@ -204,7 +205,7 @@ Simple, easy to read, and nothing more than people need. All texts are in `clien
 - **An item says only what it does by itself.** What another item does to it stands on that other item. The pendant says that an attached sword burns enemies, and the sword says nothing about pendants. Otherwise every tooltip gets long.
 - Every item needs a text: the type checker asks for it.
 - Always the same words: health, damage, healing, speed, range, cooldown, Grudge, attached. What each means is under "The words for patches". Seconds as "4 s".
-- **The game's own words** (Grudge, Taunt, Perfect Block, Stun and so on) are explained in one place, `WORDS` in `client/ui/words.ts`. Every tooltip underlines them by itself, and holding Control or C, or tapping one on a phone, explains them. A panel of its own calls `withWords(html)`, or `underlined(html)` where there is no room for the explanations. A new word like these needs a line there. Everyone walks with W, and Ctrl+W closes the tab, which no page can stop: the browser is made to ask first.
+- **The game's own words** (Grudge, Taunt, Perfect Block, Stun and so on) are explained in one place, `WORDS` in `client/ui/words.ts`. Every tooltip underlines them by itself, and pointing at one with the mouse, holding Control or C, or tapping one on a phone, explains them. Only the words of a tooltip catch the mouse, never the rest of it, and it waits a moment while the mouse is on its way to one (`REACHES_MS` in `tip.ts`). A panel of its own calls `withWords(html)`, or `underlined(html)` where there is no room for the explanations. A new word like these needs a line there. Everyone walks with W, and Ctrl+W closes the tab, which no page can stop: the browser is made to ask first.
 - Say what happens, not how it works inside. No story, no "allows you to".
 - Leave out what people see anyway, or learn by using it once, such as that the shield slows them down.
 - If three sentences aren't enough, make the item simpler, not the text longer.
