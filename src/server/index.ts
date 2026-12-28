@@ -1,5 +1,5 @@
-// The front door. Cloudflare serves scripts and pictures before this runs, so only /api/ requests get here, and the page itself (lab.ts).
-import { codeIsSet, codeMatches, hasNotePass, hasPass, isAging, makeNotePass, makePassCookie, readsNotes, readsSpeeds } from './door';
+// The front door. Pages and scripts are served by Cloudflare before this runs, so only /api/ requests get here.
+import { codeIsSet, codeMatches, hasNotePass, hasPass, makeNotePass, makePassCookie, readsNotes, readsSpeeds } from './door';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { HOME, isSharedWorld } from '../rules/lands';
 import { ANSWERS_PATH, copyFrom, isMine, MINE, MOST, NOTE_PASS_PATH, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
@@ -8,7 +8,6 @@ import { WIM_PATH } from '../rules/wim-lines';
 import { SPEEDS_PATH } from '../rules/speeds';
 import { HEALTH_PATH } from './health';
 import type { WorldHost } from './host-cloudflare';
-import { page } from './lab';
 import type { NoteHost } from './note-host';
 import { INSIDE, type PlaytestHost } from './playtest-host';
 import type { SpeedHost } from './speed-host';
@@ -44,16 +43,12 @@ const network = (ip: string) => ip.includes(':') ? ip.split(':').slice(0, 4).joi
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith('/api/')) return page(request, env.ASSETS);
     const code = env.FAMILY_CODE;
     if (!codeIsSet(code)) return answer(503, { state: 'not-set-up' });
     const inside = () => hasPass(code, request.headers.get('Cookie'), Date.now());
 
-    if (url.pathname === '/api/status' && request.method === 'GET') {
-      if (!(await inside())) return answer(200, { state: 'outside' });
-      // Whoever comes back now and then never has to log in again.
-      return answer(200, { state: 'inside' }, isAging(request.headers.get('Cookie'), Date.now()) ? { 'Set-Cookie': await makePassCookie(code, Date.now(), url.protocol === 'https:') } : {});
-    }
+    if (url.pathname === '/api/status' && request.method === 'GET')
+      return answer(200, { state: (await inside()) ? 'inside' : 'outside' });
 
     // How the world is doing, without a pass, because whoever repairs it may have none. It starts the world if nobody plays, so not too often.
     if (url.pathname === HEALTH_PATH && request.method === 'GET') {

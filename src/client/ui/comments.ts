@@ -2,7 +2,7 @@
 // Once a change is online, one click loads it in the same spot with the same gear, and then asks about exactly that comment.
 import { ANSWERS_PATH, MINE, type Followed, type MyNotes, type NoteState } from '../../rules/notes';
 import { query, TEST } from '../address';
-import { VERSION, fetchPage, reloadAndReturn } from '../still';
+import { fetchPage, reloadAndReturn } from '../still';
 import { kept } from './pane';
 import { mine } from './mine';
 import { heard, LIST } from './to-try';
@@ -118,7 +118,7 @@ export class Comments {
   /** The new page is fetched first, so that the old one never comes back by mistake. */
   private async load(n: Followed, button: HTMLButtonElement) {
     this.busy = true; button.textContent = 'Loading…';
-    try { const { build } = await (await fetch(VERSION, { cache: 'no-store' })).json() as { build: string }; for (let tries = 0; tries < 5 && !(await fetchPage(build)); tries++) await new Promise(done => setTimeout(done, 1500)); } catch { this.busy = false; button.textContent = 'No connection. Try again'; return; }
+    try { const { build } = await (await fetch('/version.json', { cache: 'no-store' })).json() as { build: string }; for (let tries = 0; tries < 5 && !(await fetchPage(build)); tries++) await new Promise(done => setTimeout(done, 1500)); } catch { this.busy = false; button.textContent = 'No connection. Try again'; return; }
     sessionStorage.setItem(TRIES, `${n.id}`);
     const link = (kept.read<Record<string, string>>(BACK) ?? {})[n.id];
     if (link) location.assign(link); else reloadAndReturn();

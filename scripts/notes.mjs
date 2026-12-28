@@ -1,7 +1,7 @@
 // "npm run notes" reads what people wrote with N while they played (docs/notes.md). It needs the key, in the file that NOTES_KEY names, and the address in NOTES_AT.
 // --tests lists what the game shows to try. --test '{"id":"mining","title":"…","line":"…","checked":false,"who":""}' puts one there or changes it, and '{"id":"mining","gone":true}' takes it away.
 // --said spear "Feels good" marks a thing on the test pages as answered, for what somebody said elsewhere. --round 1 for one that has a round.
-// --answer 12 --state working --title "Spear: faster dash" --say "…" tells whoever wrote note 12 what becomes of it: seen, working, ready or answered. ready needs --commit too, and waits until that is online on the test pages, or with --game in the prototype's normal game.
+// --answer 12 --state working --title "Spear: faster dash" --say "…" tells whoever wrote note 12 what becomes of it: seen, working, ready or answered. ready needs --commit too, and waits until that is online.
 // Prints the notes after --after 12, or all of them, and saves their pictures in /tmp/notes.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -25,17 +25,15 @@ if (said('--said')) { const id = said('--said'), words = process.argv[process.ar
 const settle = (id, state, answer = '', made = 0, title = '', entry = '') => ask('', '', '/answers', JSON.stringify({ id, state, answer, made, title, entry }));
 /** The name of an entry on the test pages, so that one thing has one title everywhere. */
 const named = entry => ['fresh', 'fresh-craft'].map(f => new RegExp(`id: '${entry}',[^\n]*? name: '((?:[^'\\\\]|\\\\.)+)'`).exec(readFileSync(new URL(`../src/client/${f}.ts`, import.meta.url), 'utf8'))?.[1]).find(Boolean);
-/** The branch that the test pages show (rules/lab.ts). */
-const LAB = /LAB = '([^']+)'/.exec(readFileSync(new URL('../src/rules/lab.ts', import.meta.url), 'utf8'))[1], game = process.argv.includes('--game');
 /** The version that is online, once it has this commit in it. */
 async function live(commit) {
   for (let tries = 0; tries < 20; tries++) {
-    const version = JSON.parse(spawnSync('curl', ['-sS', '-m', '20', `${NOTES_AT.replace(/\/$/, '')}/version.json${game ? '' : '?test'}`], { encoding: 'utf8' }).stdout || '{}');
+    const version = JSON.parse(spawnSync('curl', ['-sS', '-m', '20', `${NOTES_AT.replace(/\/$/, '')}/version.json`], { encoding: 'utf8' }).stdout || '{}');
     if (version.build && version.made) {
-      spawnSync('git', ['fetch', '-q', 'origin', 'prototype', LAB]);
+      spawnSync('git', ['fetch', '-q', 'origin', 'prototype']);
       if (spawnSync('git', ['merge-base', '--is-ancestor', commit, version.build]).status === 0) return version;
     }
-    if (!tries) console.log(`${commit} isn’t in the version of ${game ? 'the game' : 'the test pages'} yet. Waiting up to three minutes.`);
+    if (!tries) console.log(`${commit} isn’t online yet. Waiting up to three minutes.`);
     await new Promise(done => setTimeout(done, 9000));
   }
   console.log('Still not online, so nothing was changed.'); process.exit(1);

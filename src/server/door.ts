@@ -5,7 +5,7 @@ import { READER } from '../rules/notes';
 import { SPEED_READERS } from '../rules/speeds';
 
 export const MIN_CODE_LENGTH = 12;
-const PASS_DAYS = 180, RENEW_DAYS = 7;
+const PASS_DAYS = 180;
 const COOKIE = 'wimhollow_pass';
 const text = new TextEncoder();
 
@@ -41,9 +41,6 @@ export async function hasPass(code: string, cookies: string | null, now: number)
   if (!match || Number(match[1]) * 1000 < now) return false;
   return same(text.encode(hex(await sign(code, `pass:${match[1]}`))), text.encode(match[2]!));
 }
-
-/** Whether a pass is more than a few days old, so that it is worth a new one. Ask only about one that hasPass took. */
-export const isAging = (cookies: string | null, now: number) => Number(new RegExp(`(?:^|;\\s*)${COOKIE}=(\\d{1,12})\\.`).exec(cookies ?? '')?.[1] ?? 0) * 1000 < now + (PASS_DAYS - RENEW_DAYS) * 86400_000;
 
 const NOTE_PASS_DAYS = 60;
 /** Lets one test copy write comments here, and nothing else. Only whoever is inside gets one, and a new family code cancels it like every pass. */
