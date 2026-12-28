@@ -104,13 +104,17 @@ void main() { mat4 place = PLACE; vColor = color; vDeep = aDeep; vPale = aPale; 
 const per = (a: readonly number[], day: readonly number[]) => `vec3(${a.map((n, i) => (n / day[i]!).toFixed(5)).join(', ')})`;
 // The Hollow's plants add 2 to the red of their light tone (hollow-things.ts). Then they keep their form in the shade, and trees throw shade across them.
 // 4 also gives them cleaner steps, for large round parts: Becca found those too realistic when they were smooth.
+// 6 gives them the uneven steps of light that boulders have, and 10 on top of the blue then marks what is part of the ground, as a bank of sand, which throws no shadow: `settled` in hideaway-shapes.ts.
 // 2 on top of the green of their light tone is for what stands right at a lamp, see `calm` in soft.ts.
 /** For parts from soft.ts, whose own tones blend into each other. A part without them has zeros there, also where its shape doesn't have the attribute at all. */
-const SOFT = /* glsl */`in vec3 vDeep, vPale;
-#define PALE (vPale - vec3(vPale.r > 3.5 ? 4. : vPale.r > 1.5 ? 2. : 0., vPale.g > 1.5 ? 2. : 0., 0.))
-vec3 toned(float t) { if (vPale.r > 3.5) return mix(mix(mix(vDeep, vColor, .3), vColor, smoothstep(-.05, .1, t)), PALE, smoothstep(.55, .68, t)); return mix(mix(mix(vDeep, mix(vDeep, vColor, .42), smoothstep(-.5, -.1, t)), vColor, smoothstep(-.06, .3, t)), PALE, smoothstep(.55, .9, t)); }`;
+const SOFT = /* glsl */`in vec3 vDeep, vPale, vAt;
+float cut(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719)))*43758.5453); }
+float cuts(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(mix(cut(i), cut(i + vec3(1,0,0)), f.x), mix(cut(i + vec3(0,1,0)), cut(i + vec3(1,1,0)), f.x), f.y), mix(mix(cut(i + vec3(0,0,1)), cut(i + vec3(1,0,1)), f.x), mix(cut(i + vec3(0,1,1)), cut(i + vec3(1,1,1)), f.x), f.y), f.z); }
+#define PALE (vPale - vec3(vPale.r > 5.5 ? 6. : vPale.r > 3.5 ? 4. : vPale.r > 1.5 ? 2. : 0., vPale.g > 1.5 ? 2. : 0., 0.))
+vec3 toned(float t) { if (vPale.r > 5.5) { vec3 q = mod(vAt, 64.); if (vPale.b > 9.) return mix(vDeep, vColor, smoothstep(-.34, -.26, t - uToSun.y + .12*cuts(q*3.1)))*(1. - .035*smoothstep(.5, .56, cuts(q*vec3(1.6, 1., 3.)))); float a = cuts(q*3.1), b = cuts(q*8.3 + 5.); t += (a*.65 + b*.35 - .5)*.62; vec3 k = mix(mix(mix(vDeep, vColor, .22), vColor, smoothstep(.0, .07, t)), PALE, smoothstep(.62, .7, t)*.85); return k*(1. - .09*smoothstep(.56, .61, cuts(q*4.7 + 17.))); }
+  if (vPale.r > 3.5) return mix(mix(mix(vDeep, vColor, .3), vColor, smoothstep(-.05, .1, t)), PALE, smoothstep(.55, .68, t)); return mix(mix(mix(vDeep, mix(vDeep, vColor, .42), smoothstep(-.5, -.1, t)), vColor, smoothstep(-.06, .3, t)), PALE, smoothstep(.55, .9, t)); }`;
 /** Two clean steps of light: turned to the sun, and facing it. */
-const STEPS = /* glsl */`in vec3 vColor, vNormal, vAt; in float vSun; ${SOFT}
+const STEPS = /* glsl */`in vec3 vColor, vNormal; in float vSun; ${SOFT}
 vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min(t, vPale.r > 1.5 ? .62*t - .02 : .12*t - .08), t, vSun);
     vec3 k = lightOn(vAt); if (vPale.g > 1.5) k *= min(1., 1.12/max(k.r, max(k.g, k.b)));
     return inLight(toned(t)*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(-.2, .4, t)), k); }
@@ -196,8 +200,8 @@ export const inkFlash = (color: number) => {
 };
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.
  * It also falls on grass that stands in it, but not on other solid things, trunks and rocks included. */
-export const pressed = (onto = SOLID) => make(/* glsl */`${HEIGHTS_GLSL} ${onto === SOLID ? '' : 'uniform float uHigh;'} out vec2 vAt;
-void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); float low = standsOn(place[3].xz)${onto === SOLID ? '' : ' + uHigh'}; ${onto === SOLID ? '' : 'if (length(w.xz - uToSun.xz/uToSun.y*max(w.y - low, 0.) - uPerch.xy) > .62) low = 0.;'} w.xz -= uToSun.xz/uToSun.y*max(w.y - low, 0.); w.y = low + .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
+export const pressed = (onto = SOLID) => make(/* glsl */`${HEIGHTS_GLSL} ${onto === SOLID ? '' : 'uniform float uHigh;'} in vec3 aPale; out vec2 vAt;
+void main() { if (aPale.b > 9.) { gl_Position = vec4(2., 2., 2., 1.); return; } mat4 place = PLACE; vec4 w = place*vec4(position, 1.); float low = standsOn(place[3].xz)${onto === SOLID ? '' : ' + uHigh'}; ${onto === SOLID ? '' : 'if (length(w.xz - uToSun.xz/uToSun.y*max(w.y - low, 0.) - uPerch.xy) > .62) low = 0.;'} w.xz -= uToSun.xz/uToSun.y*max(w.y - low, 0.); w.y = low + .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
 /* glsl */`in vec2 vAt; void main() { o = vec4(mix(vec3(1.), pow(uShade/uSun, vec3(.4545)), sunAt(vAt)), 1.); }`, {
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   stencilWrite: true, stencilRef: 0, stencilFuncMask: onto | SHADED | TREE | HEAP, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });

@@ -19,7 +19,7 @@ import { Door } from './ui/door';
 import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
 import { menu } from './ui/menu';
-import { music } from './music';
+import { music, regionAt } from './music';
 import { Mouse } from './mouse';
 import { askWimLines } from './wim-lines';
 import { Hover } from './hover/hover';
@@ -47,6 +47,7 @@ import { awaitingPictures, fetchPictures } from './view/pictures';
 import type { ForestSettings } from './view/forest/style';
 import { ringed } from './view/forest/plants';
 import { keepTime, startTime } from './view/sky';
+import { goToMenu } from './ui/go-to';
 import { stagesMenu } from './ui/stages';
 import { takesNotes } from '../rules/notes';
 import { BEGINS, WAKES } from './intro';
@@ -175,6 +176,7 @@ const recorder = new Recorder({
 const usingNow = () => { const target = adventuring?.using; if (!target) return null; const { word, name } = 'word' in target ? target : useOf(target); return `${word}: ${name}`; };
 // In every world of the prototype, but not on the live game or a page for trying one thing.
 if (STAGE !== null || (!TRY && takesNotes(location.hostname))) stagesMenu(STAGE === null ? null : game.land.map);
+if (adventuring && takesNotes(location.hostname) && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
 if (adventuring) {
   noted = { game, view, world, alone, using: usingNow, say: text => hud.notice(text), pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null), ready: () => loaded && !lost.shown && !colors?.isOpen && game.me !== undefined };
   notes.offer();
@@ -348,8 +350,8 @@ function reveal() {
   if (view.forest) view.forest.hurried = false;
   loading.lift(document.getElementById('still') !== null || APART);
   liftPicture();
-  // A page made for trying is one file, without the song.
-  if (!TRY) music.begin();
+  // A page made for trying is one file, without the songs.
+  if (!TRY) { music.where = now => (game.me ? regionAt(game.land, game.position.x, game.position.z, now) : now ?? 'meadow'); music.begin(); }
   const reset = resetNotice();
   if (reset) hud.notice(reset);
   if (TRY ? query.get('show') === 'updated' : wasUpdated()) showUpdate();

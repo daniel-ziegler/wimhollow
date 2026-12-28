@@ -16,7 +16,7 @@ export function stagesMenu(map: WorldMap | null) {
   try { kept = { ...kept, ...(JSON.parse(sessionStorage.getItem(KEPT) ?? '{}') as Partial<Kept>) }; } catch { /* Nothing kept, or nothing may be. */ }
   if (!map) kept = { open: false, down: 0, back: location.pathname + location.search };
   const box = document.createElement('section'), fold = document.createElement('button'), list = document.createElement('ol');
-  box.id = 'stages'; fold.type = 'button'; fold.className = 'fold';
+  box.id = 'stages'; box.className = 'jumps'; fold.type = 'button'; fold.className = 'fold';
   fold.innerHTML = '<span></span><i></i>'; fold.setAttribute('aria-controls', 'stage-list'); list.id = 'stage-list';
   const keep = () => { try { sessionStorage.setItem(KEPT, JSON.stringify({ ...kept, open: !list.hidden, down: list.scrollTop })); } catch { /* It opens as usual next time. */ } };
   const show = (open: boolean) => { list.hidden = !open; fold.firstElementChild!.textContent = open || !now ? 'Skip to a stage' : `Stage: ${STAGES.find(s => s.id === now)!.name}`; fold.ariaExpanded = String(open); };

@@ -26,7 +26,7 @@ export function tryFarm(adventure: Adventure, player: Player) {
   // With the first thing in it raiders come, because the plants count too.
   adventure.add('storage_chest', x + 0.5, z + 0.5);
   // A sword that teaches no recipe, whose card would lie over the garden.
-  adventure.give(player, { moonsliver: 1, pail: 1, pail_lily: 1, starberry: 5, planter: 1, garden_plot: 1, shade_cover: 2, ...Object.fromEntries(CROP_IDS.map(id => [CROPS[id].seed, 4])) });
+  adventure.give(player, { moonsliver: 1, pail: 1, pail_lily: 1, starberry: 5, planter: 1, garden_plot: 1, rain_chain: 1, shade_cover: 2, ...Object.fromEntries(CROP_IDS.map(id => [CROPS[id].seed, 4])) });
   farming.joined!(adventure, player);
   // A little hurt, so that a star berry shows what it does.
   hurtPlayer(adventure, player, 60, 0, 0);
