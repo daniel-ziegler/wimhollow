@@ -52,6 +52,7 @@ const ACTS = {
   'right click': async ({ page, tick }) => { for (const hold of [60, 900]) { await page.mouse.down({ button: 'right' }); await tick(hold); await page.mouse.up({ button: 'right' }); await tick(1300); } },
   walking: async ({ page, tick }) => { for (const key of ['d', 'a', 'd']) { await page.keyboard.down(key); await tick(900); await page.keyboard.up(key); } await tick(700); },
   turning: async ({ page, tick }, me) => { for (let i = 0; i <= 90; i++) { const a = i / 90 * Math.PI * 4; await page.mouse.move(me.x + Math.cos(a) * 180, me.y + Math.sin(a) * 180); await tick(1000 / 60); } await tick(500); },
+  'swings while turning': async ({ page, tick }, me) => { await page.mouse.down(); for (let i = 0; i <= 90; i++) { const a = i / 90 * Math.PI * 4; await page.mouse.move(me.x + Math.cos(a) * 180, me.y + Math.sin(a) * 180); await tick(50); } await page.mouse.up(); await tick(700); },
   dashing: async ({ page, tick }) => { for (const key of ['d', 'a']) { await page.keyboard.down(key); await tick(250); await page.keyboard.press('Space'); await tick(700); await page.keyboard.up(key); await tick(400); } },
   'swings while walking': async ({ page, tick }) => { await page.mouse.down(); for (const key of ['d', 'a']) { await page.keyboard.down(key); await tick(1300); await page.keyboard.up(key); } await page.mouse.up(); await tick(700); },
   'middle click': async ({ page, tick }) => { for (const hold of [60, 900]) { await page.mouse.down({ button: 'middle' }); await tick(hold); await page.mouse.up({ button: 'middle' }); await tick(1300); } },
