@@ -33,7 +33,7 @@ export const STATS = {
   both: 'damage and healing', damage: 'damage', healing: 'healing', efficacy: 'Efficacy', speed: 'Speed', attack: 'attack speed', range: 'range', grudge: 'Grudge', steal: 'Life Steal', crit: 'Critical Hit chance', health: 'health', armor: 'Armor', taken: 'damage taken', hits: 'damage taken from hits', cooldown: 'cooldown', charge: 'dash charge', cooldowns: 'cooldown for boots, pendant and right click',
   chase: 'chase distance', knocked: 'knockback taken', dazed: 'time stopped by a hit', rest: 'time between attacks', scale: 'size', burst: 'size of its explosion', xp: 'XP',
   blows: 'blows per rock', bite: 'cut per blow', window: 'time for a perfect blow', growth: 'growth speed',
-  energy: 'Energy', holds: 'maximum Energy', flow: 'Energy per second', size: 'weapon size', walk: 'movement speed', dash: 'dash cooldown',
+  energy: 'Energy', holds: 'maximum Energy', flow: 'Energy per second', size: 'weapon size', walk: 'movement speed', dash: 'dash cooldown', right: 'right click cooldown', shift: 'Shift cooldown', press: 'cooldown of its dash, right click or Shift',
   burn: 'Burn damage', shadow: 'Shadow damage', glow: 'Glow damage', shines: 'Glow range', gust: 'Gust bonus to other elements', rare: 'chance of rare finds',
 } as const;
 /** For how much of something a number counts. */
@@ -68,7 +68,7 @@ export type Does =
   | { readonly k: 'push' | 'pull' } | { readonly k: 'move'; readonly far: number }
   | { readonly k: 'triggers'; readonly at: 'front' | 'each' } | { readonly k: 'uses' } | { readonly k: 'again'; readonly part: number } | { readonly k: 'extra'; readonly many: number; readonly by: number }
   | { readonly k: 'first' } | { readonly k: 'ghost'; readonly part: number } | { readonly k: 'repeat'; readonly part: number }
-  | { readonly k: 'sooner'; readonly ms: number; readonly of?: 'right' | 'dash' } | { readonly k: 'gain'; readonly much: number }
+  | { readonly k: 'sooner'; readonly ms: number; readonly of?: 'right' | 'dash' | 'both' } | { readonly k: 'gain'; readonly much: number }
   | { readonly k: 'turns'; readonly into: Element } | { readonly k: 'elements'; readonly many: number } | { readonly k: 'chain'; readonly by: number; readonly every?: number }
   | { readonly k: 'stops' } | { readonly k: 'passes'; readonly many: number } | { readonly k: 'copies' } | { readonly k: 'conducts' } | { readonly k: 'uses_up' } | { readonly k: 'refresh'; readonly state: Element } | { readonly k: 'stays'; readonly state: Element; readonly ms: number } /** What the line before comes to with as many stacks as there can be. */ | { readonly k: 'max'; readonly does: Does }
   | { readonly k: 'pays'; readonly health: number; readonly least: number } | { readonly k: 'longer'; readonly ms: number; readonly most: number }
@@ -148,7 +148,7 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'first': return 'the first hit after a dash is a Finisher';
     case 'ghost': return `a ghost repeats each hit for ${pct(does.part)} of its damage`;
     case 'repeat': return `repeats your last hit for ${pct(does.part)} of its damage`;
-    case 'sooner': return `${n(`−${round(does.ms / 1000)} s`)} ${does.of === 'right' ? 'right click ' : does.of === 'dash' ? 'dash ' : ''}cooldown`;
+    case 'sooner': return `${n(`−${round(does.ms / 1000)} s`)} ${does.of === 'right' ? 'right click ' : does.of === 'dash' ? 'dash ' : does.of === 'both' ? 'dash and right click ' : ''}cooldown`;
     case 'gain': return `gives you ${n(round(does.much))} Energy`;
     case 'turns': return `gains ${ELEMENTALS[does.into].name}`;
     case 'elements': return `can have ${n(does.many)} elements`;

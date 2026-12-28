@@ -51,6 +51,8 @@ export const BEFORE: { readonly [R in RecipeId]?: Items } = {
   stag_beetle: { birch_wood: 2, amber: 1, bark_curl: 1 },
   lucky_penny: { amber: 3, stone: 2 },
   dragonfly: { reed: 4, whirl_feather: 1, amber: 1 },
+  hourglass: { amber: 2, wobble_stone: 1 },
+  cuckoo_clock: { birch_wood: 3, whirl_feather: 2, amber: 1 },
   pocket_watch: { amber: 4, wobble_stone: 2, star_iron: 1 },
   spinning_top: { birch_wood: 4, whirl_feather: 2, bark_curl: 2 },
   grasshopper: { reed: 3, thistle_tuft: 2 },

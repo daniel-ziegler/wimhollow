@@ -10,7 +10,7 @@ import { BONUS, pieceOf, PRICE, stepOf, TAG_IDS, TAG_STEPS, work, wornOn, type B
 import { attachedOn, NAMES, PLENTY, signed, sumOf, type Fact } from './board-text';
 import { chainsOn, type Chain } from './chain-text';
 import { linesOf, STATS, upper, type Effect } from './effect';
-import { bothOf, patchEffects } from './effects';
+import { HASTENED, bothOf, patchEffects } from './effects';
 import { percent } from './stats';
 import { tagsShown } from '../tags-shown';
 import { bonusLines, bonusText, TAG_NAMES } from './tags';
@@ -54,6 +54,7 @@ export function gainsOf(board: Board): Gains {
     const core = cores[slot], piece = slots[slot];
     if (!core || !piece) continue;
     const of = (key: keyof Change): Part[] => core.added.flatMap(({ from, change }) => { const n = change?.[key]; return typeof n === 'number' && n ? [{ from, name: nameOf(from), value: signed(n) }] : []; });
+    const faster = core.added.flatMap(({ from, change }): Part[] => (change?.hastens ? [{ from, name: nameOf(from), value: signed(-change.hastens) }] : []));
     const pays = core.added.filter(a => a.pays), both = STATS[bothOf(piece)];
     const strong = core.stronger * (core.twice && slot !== 'boots' ? 1 + TWICE.part : 1) - 1;
     add('stronger', upper(both), strong, signed(strong), slot, [...of('stronger'), ...(slot === 'boots' ? [] : core.added.flatMap(({ from, change }): Part[] => (change?.twice ? [{ from, name: nameOf(from), value: signed(TWICE.part) }] : []))), ...(slot === 'weapon' ? pays.map(a => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.stronger) })) : [])]);
@@ -65,7 +66,9 @@ export function gainsOf(board: Board): Gains {
     // A pendant with energy fills faster.
     else if (energyIn(core.item)) { add('holds', NAMES.energy, core.holds, signed(core.holds), slot, of('holds')); add('energy', NAMES.gains, core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...storm, ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.wait - 1) }))], false, alone - 1); }
     // Everything else waits, so more Speed is a shorter cooldown.
-    else add('wait', NAMES.wait, 1 / core.quicker - 1, signed(1 / core.quicker - 1), slot, [...[...of('quicker'), ...storm].map((p): Part => ({ ...p, value: `${p.value} ${STATS.speed}` })), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.wait - 1) })), ...cools], true, 1 / alone - 1);
+    else add('wait', NAMES.wait, 1 / core.quicker - 1, signed(1 / core.quicker - 1), slot, [...[...of('quicker'), ...storm].map((p): Part => ({ ...p, value: `${p.value} ${STATS.speed}` })), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.wait - 1) })), ...cools, ...faster], true, 1 / alone - 1);
+    // The part that is only for this one. A Pocket Watch is for all, and stands among the bonuses.
+    if (slot === 'weapon' || energyIn(core.item)) add('hastens', upper(STATS[HASTENED[slot]]), -core.hastens, signed(-core.hastens), slot, faster, true);
     add('bigger', NAMES.range, core.bigger - 1, signed(core.bigger - 1), slot, of('bigger'));
     add('steals', NAMES.steals, core.steals, `+${percent(core.steals)}`, slot, [...of('steals'), ...bonus('life', 2, signed(BONUS.life.steals * tags.life.much))], false, core.steals - (stepOf(tags.life.count) ? BONUS.life.steals * tags.life.much : 0), n => `+${percent(n)}`);
     add('crits', NAMES.crits, core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));

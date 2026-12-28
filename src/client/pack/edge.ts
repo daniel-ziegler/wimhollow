@@ -10,7 +10,7 @@ import { tuned } from '../tune';
 import { Blaze, BLAZE_SHADER, type Swung } from './blaze';
 import { ARROW_FIRE, ARROW_VERTEX, ArrowFire } from './arrow-fire';
 import { BALL_FIRE, BALL_VERTEX, BallFire } from './ball-fire';
-import { DROP_FIRE, DROP_VERTEX, FLYING_FIRE, FLYING_VERTEX, FlyingSlashes, SPROUT, STAR_LIGHT } from './flying-slash';
+import { DROP_FIRE, DROP_VERTEX, FLYING_FIRE, FLYING_VERTEX, FlyingSlashes, SPROUT, STAR_LIGHT, WAKE_FIRE, WAKE_VERTEX } from './flying-slash';
 import { linear, NOISE } from './field';
 import { aside } from './fx';
 import { LOOK, ORIGINAL, type Element, type Paint } from './look';
@@ -61,11 +61,13 @@ ${HEAT}
 `;
 const TRAIL_VERTEX = /* glsl */`in vec2 aWay; out vec2 vAt; void main() { vAt = aWay; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`;
 /** x runs along the way of the tip in tiles, y from the tip toward the hand. */
-const TRAIL = /* glsl */`in vec2 vAt; uniform float uFrom, uTo;
+const TRAIL = /* glsl */`in vec2 vAt; uniform float uFrom, uTo, uCame;
+/** How much each part of a slash that flies flares up on its way: it runs through noise that lies still in the world, so it is never a picture that is moved along. */
+float flare(float i) { return FLIES == 1 ? .45 + 1.1*ns(vec2(i*3.7 + 2., uCame*.9)) : 1.; }
 void main() {
 #if FLIES
   // A slash that flies is pointed at both ends, and fullest in its middle.
-  float s = vAt.x, y = vAt.y, u = .86*smoothstep(0., 1., min(s - uFrom, uTo - s)/1.2), W = uWide, T = uTime, end = min(1., (1. - u)*14.); vec2 r = vec2(-1., 0.);
+  float s = vAt.x, y = vAt.y + .34*(ns(vec2(s*1.7, uCame*.7 + 5.)) - .5) + .12*(ns(vec2(s*5., uCame*1.5)) - .5), u = .86*smoothstep(0., 1., min(s - uFrom, uTo - s)/1.2), W = uWide, T = uTime, end = min(1., (1. - u)*14.); vec2 r = vec2(-1., 0.);
 #else
   float s = vAt.x, y = vAt.y, u = clamp((s - uFrom)/max(.01, uTo - uFrom), 0., 1.), W = uWide, T = uTime, end = min(1., (1. - u)*14.); vec2 r = vec2(-1., 0.);
 #endif
@@ -75,7 +77,7 @@ void main() {
   float h = min(y - outer, (inner - y)*.8)/(.3*W), n = ns(vec2(s*4.2 + T*4., y*3.6 + 3.)); h = h*.95 + (n - .5)*.5*uRough + (u - .55)*.35 - (1. - uLeft)*1.1; h *= end; r = vec2(h - .06, h);
 #elif ELEMENT == 1
   // A bolt that jumps along the edge, a thinner one that crosses it, and a few sparks that jump off.
-  for (int k = 0; k < 2; k++) { float K = float(k), c = (k == 0 ? .03 : .3*W) + jag(s*4.6 + uStep*7.3, K*9. + uStep)*(k == 0 ? .3 : .62)*uRough, half_ = (k == 0 ? .062 : .036)*(.35 + .65*u)*uLeft*end, d = half_ - abs(y - c)*.8; r = over(r, vec2(d, d > half_*.42 ? 1. : .1)); }
+  for (int k = 0; k < 2; k++) { float K = float(k), c = (k == 0 ? .03 : .3*W) + jag(s*4.6 + uStep*7.3, K*9. + uStep)*(k == 0 ? .3 : .62)*uRough, half_ = (k == 0 ? .062 : .036)*(.35 + .65*u)*uLeft*end*flare(s*.5 + K*7.), d = half_ - abs(y - c)*.8; r = over(r, vec2(d, d > half_*.42 ? 1. : .1)); }
   float i = floor(s/.55), f = s - (i + .5)*.55; if (h1(vec2(i, uStep + 3.)) > .5) { float far = clamp(-y/.4, 0., 1.), d = .026*(1. - far)*uLeft - abs(f + y*.7 + jag(y*9., i + uStep)*.16)*.8; if (y < .03 && y > -.4) r = over(r, vec2(d, d > .009 ? 1. : .1)); }
 #elif ELEMENT == 2
   // Ice stands out of the way of the blade, one splinter after the other, and breaks off from the oldest.
@@ -88,12 +90,12 @@ void main() {
   for (int k = 0; k < 3; k++) { float K = float(k); vec2 p = vec2(s - mix(uFrom, uTo, .3 + .24*K), y - (.02 + .24*K*W)); vec2 v = leaf(rot(K*1.7 + T*5.)*p/.115); r = over(r, vec2(v.x*uLeft - (1. - uLeft)*.2, v.y*.5)); }
 #elif ELEMENT == 4
   // Three dark claws that lag behind the blade and come apart into wisps.
-  for (int k = 0; k < 3; k++) { float K = float(k), t = clamp((u - .1*K)/(1. - .1*K), 0., 1.), c = (.0 + .3*K)*W + .13*(1. - t)*sin(s*3.2 + K*2. - T*2.4) + .1*(1. - t), n = ns(vec2(s*4.4 + T*2.6, y*5. + K*7.)), half_ = .15*W*(1. - .16*K)*pow(t, .7)*min(1., (1. - u)*4. + .1), d = half_ - abs(y - c) - (n - .3)*.2*uRough*(1. - .75*t) - (1. - uLeft)*.17; r = over(r, vec2(d, .12 + d/(.15*W)*1.05)); }
+  for (int k = 0; k < 3; k++) { float K = float(k), t = clamp((u - .1*K)/(1. - .1*K), 0., 1.), c = (.0 + .3*K)*W + .13*(1. - t)*sin(s*3.2 + K*2. - T*2.4) + .1*(1. - t), n = ns(vec2(s*4.4 + T*2.6, y*5. + K*7.)), half_ = .15*W*(1. - .16*K)*pow(t, .7)*flare(s*.45 + K*5.)*min(1., (1. - u)*4. + .1), d = half_ - abs(y - c) - (n - .3)*.2*uRough*(1. - .75*t) - (1. - uLeft)*.17; r = over(r, vec2(d, .12 + d/(.15*W)*1.05)); }
 #elif ELEMENT == 5
   // A clean arc of light with a second one inside it, rays that point outward, and a few glints.
   float half_ = .15*sqrt(W)*pow(u, .9)*uLeft*min(1., (1. - u)*7.), d = half_ - abs(y - .07); r = vec2(d, d > half_*.35 ? 1. : .6);
   float thin = .02*uLeft*smoothstep(0., .3, u) - abs(y - .36*W); r = over(r, vec2(thin, .7));
-  float D = .2/uGrain, i = floor(s/D), f = s - (i + .5)*D, tall = (mod(i, 2.) < 1. ? .42 : .2)*u*uLeft, up = -y + .02; if (up > 0. && up < tall) r = over(r, vec2(D*.27*(1. - up/tall) - abs(f), .72));
+  float D = .2/uGrain, i = floor(s/D), f = s - (i + .5)*D, tall = (mod(i, 2.) < 1. ? .42 : .2)*u*uLeft*flare(i), up = -y + .02; if (up > 0. && up < tall) r = over(r, vec2(D*.27*(1. - up/tall) - abs(f), .72));
   float j = floor(s/.6), a = h1(vec2(j, 6.)); vec2 p = vec2(s - (j + .5)*.6, y - (.5 + .22*a)*W); float g = star(p, .17*uLeft*(.6 + .4*sin(T*6. + a*9.)) + .001); r = over(r, vec2(g, 1.));
 #else
   float live = uLeft*smoothstep(0., .25, u)*min(1., (1. - u)*8. + .25);
@@ -110,7 +112,7 @@ void main() {
 #else
   float thin = (KIND == 41 ? .05 : KIND == 43 ? .012 : KIND == 40 ? 0. : .018)*live - abs(y - .16*W - (KIND == 41 ? .07*sin(s*5.) : 0.)); if (thin > 0.) r = vec2(thin, KIND == 41 ? (thin < .016 ? .1 : .4) : .5);
   float D = KIND == 41 ? .24 : KIND == 43 || KIND == 45 ? .3 : .21; for (int row = 0; row < 2; row++) for (int k = -1; k <= 1; k++) { float R = float(row); if (FLIES == 1 && R > .5) continue; float i = floor(s/D + R*.5) + float(k), a = h1(vec2(i, R + 2.)), at = (i + .5 - R*.5)*D; if (at > uTo || at < uFrom) continue;
-    float big = (KIND == 43 ? .055 + .05*a : .12 + .05*a)*live*(KIND == 41 ? 1.15 : 1.), side = R*2. - 1.; if (big < .01) continue; float turn = KIND == 45 ? 3.1416 + (a - .5)*.6 : KIND == 41 ? side*.9 : KIND == 43 ? 0. : (a - .5)*1.6 + T*(a - .5)*5.;
+    float big = (KIND == 43 ? .055 + .05*a : .12 + .05*a)*live*(KIND == 41 ? 1.15 : 1.)*flare(i), side = R*2. - 1.; if (big < .01) continue; float turn = KIND == 45 ? 3.1416 + (a - .5)*.6 : KIND == 41 ? side*.9 : KIND == 43 ? 0. : (a - .5)*1.6 + T*(a - .5)*5.;
     vec2 v = token(rot(turn)*vec2(s - at, y - W*(.16 + side*(KIND == 41 ? .13 : .1 + .16*a)))/big); r = over(r, v); }
 #endif
 #endif
@@ -226,7 +228,7 @@ void main() {
   o.a *= uLit;
 #endif
 }`;
-const names = ['uTime', 'uLeft', 'uWide', 'uRough', 'uGrain', 'uCore', 'uSolid', 'uStep', 'uFrom', 'uTo', 'uNear', 'uLit', 'uThick', 'uThin', 'uTongue', 'uOver', 'uLong', 'uTorn', 'uLicks', 'uEmbers', 'uMany', 'uFuller', 'uTaper', 'uLift', 'uSource', 'uThins'] as const;
+const names = ['uTime', 'uLeft', 'uWide', 'uRough', 'uGrain', 'uCore', 'uSolid', 'uStep', 'uFrom', 'uTo', 'uNear', 'uLit', 'uThick', 'uThin', 'uTongue', 'uCame', 'uOver', 'uLong', 'uTorn', 'uLicks', 'uEmbers', 'uMany', 'uFuller', 'uTaper', 'uLift', 'uSource', 'uThins'] as const;
 function paints(e: Element, vertexShader: string, fragment: string, front = 0, flies = false) {
   const hot = !!WAKES[e] && !front && fragment !== TRAIL && fragment !== ONE_FLAME;
   const kind = LOOK[e].kind === 47 ? 43 : LOOK[e].kind; // A moonbeam's sword has the fireflies' edge.
@@ -260,7 +262,7 @@ export function ballFire() {
   return Object.assign(all, { frame(now: number, seconds: number) { all.step(seconds); tune(paint, 'fire', now); paint.uniforms.uSolid!.value = 1; fire.frame(now); } });
 }
 /** The slashes that fly, with what their elements make of them. Fire goes into `fire`, the one of all weapons. Call `frame` in each picture. */
-export const flyingSlashes = (fire: OneFlame) => new FlyingSlashes(fire, e => aside(() => (e === 'fire' ? paints(e, FLYING_VERTEX, FLYING_FIRE) : paints(e, TRAIL_VERTEX, TRAIL, 0, true))), aside(() => ({ fire: paints('fire', DROP_VERTEX, DROP_FIRE), radiance: paints('radiance', DROP_VERTEX, STAR_LIGHT), life: paints('life', DROP_VERTEX, SPROUT) })), tune);
+export const flyingSlashes = (fire: OneFlame) => new FlyingSlashes(fire, e => aside(() => (e === 'fire' ? paints(e, FLYING_VERTEX, FLYING_FIRE) : paints(e, TRAIL_VERTEX, TRAIL, 0, true))), aside(() => paints('fire', WAKE_VERTEX, WAKE_FIRE)), aside(() => ({ fire: paints('fire', DROP_VERTEX, DROP_FIRE), radiance: paints('radiance', DROP_VERTEX, STAR_LIGHT), life: paints('life', DROP_VERTEX, SPROUT) })), tune);
 /** One of each, to make them ready before anybody swings. */
 export function edges(): THREE.Object3D[] {
   const square = new THREE.PlaneGeometry(1, 1), strip = new THREE.PlaneGeometry(1, 1); strip.setAttribute('aWay', strip.getAttribute('uv')); strip.deleteAttribute('uv'); strip.deleteAttribute('normal');

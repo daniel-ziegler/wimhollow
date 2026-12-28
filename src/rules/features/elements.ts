@@ -47,7 +47,7 @@ export const THROW = { every: 4000, range: 9, radius: 0.3, damage: 14, near: 8, 
 /** What a pendant does for a shield's clean block is as strong as for a blow with this much damage. */
 export const STRENGTH = 12;
 /** Whether this is the last move of their weapon's combo, which sets off the big thing. */
-const isLast = (adventure: Adventure, player: Player, move: number) => { const name = weaponOf(wornBy(adventure, player)); return move === (staffOf(name)?.pulses.length ?? WEAPONS[name].moves.length) - 1; };
+export const isLast = (adventure: Adventure, player: Player, move: number) => { const name = weaponOf(wornBy(adventure, player)); return move === (staffOf(name)?.pulses.length ?? WEAPONS[name].moves.length) - 1; };
 /** The second throw of a piece that does everything twice: how much later, and how strong. */
 export const TWICE = { after: 260, part: 0.5 } as const;
 
