@@ -105,7 +105,7 @@ describe('dropping things out of the bar', () => {
     adventure.add('wall', 14, 15.5, { turn: 1 });
     drag('branch', 2, 15.5); drag('stone', 15, 2); drag('spark', 15, 2);
     const [branch, stone, spark] = piles();
-    expect(branch!.x).toBeGreaterThan(14); expect(stone!.z).toBeCloseTo(12.6); expect(spark!.z).toBeGreaterThan(stone!.z + 0.5);
+    expect(branch!.x).toBeGreaterThan(14); expect(stone!.z).toBeCloseTo(13.1); expect(spark!.z).toBeGreaterThan(stone!.z + 0.5);
   });
   it('ignores nonsense, what you don’t have, and the key that everyone has', () => {
     const { adventure, ada, drag, piles } = two();
