@@ -13,9 +13,10 @@ A recording that nobody stops ends after 8 hours. **Delete** removes one from th
 
 ## Reading it
 
-`npm run playtest -- recording.txt --audio talk.m4a --words words.json` needs `ffmpeg` and writes two files to `test-output/playtest/`:
+`npm run playtest -- recording.txt --audio talk.m4a --words words.json` needs `ffmpeg` for the audio and writes these files to `test-output/playtest/`:
 
 - `comments.md`: everything that was said, each with where every player was, what was around them, what their screen showed, what E would have done and what happened just before and after.
+- `intro.md`: when the group did each step of the first trail and how long it took, what each player got for the first time, and every stretch of 90 seconds or more in which they got nothing new, with where they walked, what they pressed and what Wim said. It can't tell being stuck from looking around, so compare it with what was said.
 - `timeline.txt`: everything that happened, with the second of the audio, the time and the place.
 
 `--words` takes a transcript with times: `.srt`, `.vtt`, or JSON with `segments` or `words`. `--at 12.5=15:04:10` says that second 12.5 of the audio was that time, in place of looking for the sound. `--zone America/New_York` gives the times in that time zone, which `--at` needs too. `/?alone&at=x,z` opens the game at any place in the timeline. Never commit recordings, audio or transcripts: this repository is public.
