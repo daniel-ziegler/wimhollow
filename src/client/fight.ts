@@ -724,11 +724,15 @@ export class Fight {
 
   /** When they last heard that their bow needs a quiver. */
   private told = -1e9;
+  /** Whether the punch you wait for is only one because you hold the button. */
+  private wishes = false;
+  /** You let go of it, so that one is off. A press of its own still counts. */
+  unwant() { if (this.wishes) this.wish = null; }
   /** Asks for a punch. held: you didn't press again, but hold the button. A press that still waits goes first. */
   want(now: number, held = false) {
     if (held && this.wish !== null) return;
     this.goesOn = held || now - this.pressedAt <= ((WEAPONS[this.weapon] as Weapon).hurry ?? Infinity);
-    this.wish = now; this.slowed = 0;
+    this.wish = now; this.wishes = held; this.slowed = 0;
     if (!held) { this.pressedAt = now; this.dropCharge?.(); }
   }
 
