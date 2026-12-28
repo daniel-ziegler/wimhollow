@@ -86,7 +86,7 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   }
   if (hasWon(adventure, player)) {
     const rest = [...adventure.thingsOf('garden'), ...adventure.thingsOf('cairns')].some(t => t.state.solved !== true);
-    if (bag.storm_pearl || bag.lightning_pendant) return rest ? says('beatAll') : says('allDone');
+    if (bag.storm_pearl || bag.bolt_patch) return rest ? says('beatAll') : says('allDone');
     if (bag.sky_bell) return says('bell');
     return says('mountain');
   }

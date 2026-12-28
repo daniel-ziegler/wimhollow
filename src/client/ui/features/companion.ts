@@ -1,6 +1,7 @@
 // What Wim says, in a bubble over it: by itself when you come close (client/companion.ts), and when you talk to it with a click or tap on it, or with E while nothing else is there to use.
 import type { WimSays } from '../../../rules/features/wim';
 import { companionOf } from '../../companion';
+import { keepClear } from '../../keep-clear';
 import { fightOf } from '../../fight';
 import { CALLING } from '../../view/features/companion';
 import { showing } from '../showing';
@@ -60,7 +61,7 @@ export const wim: StartScreen = (app: App) => {
       mine.frame(now, elapsedMs, CALLING.at !== null || document.body.classList.contains('picking') || document.querySelector('#waking:not(.called)') !== null, quiet);
       const words = quiet || !mine.here ? null : mine.line, key = words ? JSON.stringify(words) : null;
       if (key !== shown) { shown = key; if (words) fillBubble(bubble, words); else app.pin(bubble, null); }
-      if (words) overWim(app, bubble, { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z });
+      if (words) overWim(app, bubble, { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, keepClear(game));
     },
     offer: () => (canTalk() ? { word: 'Talk', name: 'Wim', far: LAST, at: { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),
     spare() { if (mine.here && !isBusy() && !isQuiet() && away() < REACH) talk(); },

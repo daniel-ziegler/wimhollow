@@ -87,7 +87,7 @@ export const THINGS = {
   wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0, form: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
   door: { name: 'Door', radius: s => (s.open ? 0 : 0.08), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
-  /** Low walls for around a yard, and the gate in them. shape only changes how the stones lie. With a lantern inside, nothing bothers people in there at night, see homes.ts. */
+  /** Low walls for around a yard, and the gate in them. shape only changes how the stones lie. With a lantern inside, nothing bothers people in there while nights are dangerous, see homes.ts. */
   stone_wall: { name: 'Stone wall', radius: 0.13, grid: 'edge', state: { turn: 0, shape: 0, form: 0 } },
   stone_gate: { name: 'Gate', radius: s => (s.open ? 0 : 0.1), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
   lantern: { name: 'Lantern', radius: 0.18, state: {} },

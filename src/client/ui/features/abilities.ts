@@ -4,7 +4,7 @@
 import { KNIVES } from '../../../rules/features/offhands';
 import { knivesLeft } from '../../view/features/offhands';
 import type { AbilityNews, PressSlot } from '../../../rules/features/abilities';
-import { heldIn, isQuiver, isShield, itemInfo, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
+import { heldIn, isQuiver, isShield, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
 import { FIREBALL } from '../../../rules/features/fireball';
 import { WEAPONS } from '../../../rules/features/combat';
 import { RUSH, stabsAfter, stabsOf } from '../../../rules/features/spear';
@@ -13,16 +13,14 @@ import { chargeOf, jumpsOf, STORM } from '../../../rules/features/storm-staff';
 import { dashOf } from '../../dash';
 import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
-import { picture } from '../pictures';
-import { SlotWaits } from '../slot-waits';
+import { buttonSigns, hasRight, SlotWaits } from '../slot-waits';
 import { MORE_TIPS } from '../tip';
+import { spiritOf } from '../../spirit';
 import './abilities.css';
-import { rightOf } from '../../../rules/clicks';
-import { SPIRIT } from '../../../rules/spirit';
+import { CLICKS } from '../../../rules/clicks';
+import { RELEASES, SPIRIT } from '../../../rules/spirit';
 import { clickless, keyAim, type StartScreen } from './screen';
 
-/** Whether there is anything to press for it: a shield is held up for free. */
-const hasRight = (item: ItemId | null) => rightOf(item) !== null || (item !== null && itemInfo(item).shield === true);
 export const isPendantKey = (code: string) => code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyF';
 /** In tiles: how near to the mouse an enemy has to be to aim at it, and how far away one is still aimed at without a mouse. */
 const HELP = 1, REACH = 9;
@@ -37,6 +35,7 @@ export const abilities: StartScreen = app => {
   const fight = fightOf(game), hud = document.getElementById('hud')!;
   hud.classList.add('with-abilities');
   MORE_TIPS.set('fists', () => `<div class="tip-text"><h2>Fists</h2><p class="kind"><span>Main hand${matchMedia('(pointer: coarse)').matches ? '' : ' · Left click'}</span></p><p>Each punch deals ${WEAPONS.fists.moves[0].damage} damage.</p></div>`);
+  for (const [id, { right }] of Object.entries(CLICKS)) if (right) MORE_TIPS.set(`right-${id}`, () => `<div class="tip-text"><h2>Right click</h2><p class="kind"><span>${ITEMS[id as ItemId].name}</span></p><p>${right.says}</p>${right.wait ? `<p>Cooldown: ${right.wait / 1000} s.</p>` : ''}</div>`);
   const signs = new SlotWaits(hud), fire = fireballsOf(game), dash = dashOf(game);
   // By what someone really uses, because many computers have a touch screen too.
   const touch = (is: boolean) => hud.classList.toggle('by-touch', is);
@@ -133,7 +132,7 @@ export const abilities: StartScreen = app => {
         const worn = SPIRIT.on && slot === 'offhand' && !hasRight(heldIn(game.worn, slot)) ? null : heldIn(game.worn, slot), item = worn === 'fire_pendant' || isQuiver(worn) ? null : worn;
         if (item === s.item) continue;
         s.item = item; s.button.hidden = !item;
-        if (item) { s.button.innerHTML = picture(item, false, true); s.button.setAttribute('aria-label', ITEMS[item].name); }
+        if (item) { s.button.innerHTML = buttonSigns(item, slot); s.button.setAttribute('aria-label', SPIRIT.on && slot === 'offhand' ? `Right click of the ${ITEMS[item].name}` : ITEMS[item].name); }
       }
     },
     news(news) {
@@ -163,13 +162,16 @@ export const abilities: StartScreen = app => {
       const { offhand, pendant } = game.worn, shield = shielded(), up = shield && fight.isUp(game.you), { boots } = dash, swing = fight.swingLeft(now);
       slots.offhand.button.classList.toggle('up', up);
       // A beam has nothing to wait for. Its slot is lit for as long as it is on.
-      const right = SPIRIT.on && !shield ? waitOf(heldIn(game.worn, 'offhand'), now) : null;
-      // With the newer kind of gear both clicks share one slot, and the wait of the right one is what matters there.
-      signs.show('weapon', right && right.left > 0 ? right : fight.channels ? { left: 0, every: 0, on: fight.channel } : swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
+      // With the newer kind of gear the weapon's slot never dims, not even for a slow swing, because the only wait there is belongs to the right click.
+      signs.show('weapon', fight.channels ? { left: 0, every: 0, on: fight.channel } : SPIRIT.on || swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
       const { shieldAgain } = fight;
-      signs.show('offhand', { ...(shield && shieldAgain ? { left: Math.max(0, shieldAgain.until - now), every: shieldAgain.every } : waitOf(heldIn(game.worn, 'offhand'), now)), on: up, ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }), taunts: shield && now >= fight.tauntAt });
+      const second = { ...(shield && shieldAgain ? { left: Math.max(0, shieldAgain.until - now), every: shieldAgain.every } : waitOf(heldIn(game.worn, 'offhand'), now)), on: up, ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }), taunts: shield && now >= fight.tauntAt };
+      // With the newer kind of gear the right click has a sign of its own, so that the weapon never looks as if all of it had to wait.
+      if (SPIRIT.on) { signs.show('right', second); if (has('offhand')) signs.show(slots.offhand.button, second); } else signs.show('offhand', second);
       signs.show('boots', boots ? { left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.floor(Math.min(boots.charges, dash.charge) + 1e-6), boots.charges] } : { left: 0, every: 0 });
-      signs.show('pendant', pendant === 'fire_pendant' ? { left: (1 - fire.charge(now)) * FIREBALL.every, every: FIREBALL.every } : waitOf(pendant, now));
+      const third = pendant === 'fire_pendant' ? { left: (1 - fire.charge(now)) * FIREBALL.every, every: FIREBALL.every } : { ...waitOf(pendant, now), short: SPIRIT.on && pendant === 'blue_pendant' && !spiritOf(game).has(RELEASES.blue.costs, now) };
+      signs.show('pendant', third);
+      if (SPIRIT.on && has('pendant')) signs.show(slots.pendant.button, third);
     },
   };
 };

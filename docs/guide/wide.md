@@ -51,7 +51,6 @@ Read this before you change anything in the world `wide`, which everyone plays i
 - **No hedges**, and every puzzle can be solved from the start.
 - **Whoever goes to the Seamantis too early** without a sword in the group can't wake or hurt her (`canWake`), and the text at her silk hints at it.
 - The first imps come only once the group has a sword (`WIDE.calm` in `dens.ts`), and bite half as hard (`FIRST_BITES` in `combat.ts`). Whoever loses to them or to the Seamantis wakes up on the path close by (`onTheWay` in `revive.ts`).
-- **The newer patches are only here** (`ON_TRIAL` in `rules/teaches.ts`): two that work together, the Woodpecker and the Firecracker, come as the trail ends, and later puzzles teach the others.
 - Recipe cards wait until a fight is over (`bag.ts`).
 - To try one step: `WORLD=intro SHOW=trail-mantis npm run try`, with any name from `INTRO_STEPS`.
 

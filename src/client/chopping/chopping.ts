@@ -10,6 +10,7 @@ import type { Move } from '../../rules/land';
 import { clamp, out3, smooth } from '../../rules/numbers';
 import { arriving } from '../arriving';
 import type { Game, Person } from '../game';
+import type { Clear } from '../keep-clear';
 import { TO_CAMERA } from '../mining/rock';
 import { Bits } from '../view/features/bits';
 import type { Near, Scene } from '../view/features/scene';
@@ -392,9 +393,16 @@ export class Chopping implements Scene {
     if (mine) { this.slow = { at: this.now, takes: 260 }; this.links?.panel.hit('Timber!', 'perfect', '', this.links.onScreen({ x: t.x, y: 2, z: t.z })); }
   }
   /** How much higher the light goes when you stand in front of the trunk, where you would hide it. */
-  get above() { const t = this.mine.tree, { x, z } = this.game.position; if (!t) return 0;
+  get above() { const t = this.mine.tree; return t ? this.rises(t) : 0; }
+  private rises(t: { x: number; z: number }) { const { x, z } = this.game.position;
     const front = (x - t.x) * DOWN.x + (z - t.z) * DOWN.z > 0.5 && Math.abs((x - t.x) * DOWN.z - (z - t.z) * DOWN.x) < 0.75;
     return front ? 0.95 : 0.25;
+  }
+  /** Around the track of the light and the word over a blow. Wim keeps clear of it (keep-clear.ts), and already once you could strike, so that it is out of the way before the light comes. */
+  get clear(): Clear | null {
+    const it = this.closest?.tree; if (!it) return null;
+    const t = this.trees.get(it.id) ?? this.made(it), up = this.rises(t);
+    return { at: this.beside(t, Math.min(t.high, NOTCH.reach) - t.y, 0, 0), half: REACH.big + 0.1, low: up - 0.25, high: up + 0.85 };
   }
   /** Where the button for it is. */
   offerAt(it: Grown) { const t = this.trees.get(it.id), at = t ? this.anchor(t) : new THREE.Vector3(it.x, 0, it.z); return { x: at.x, y: 1.75 + this.above, z: at.z }; }
