@@ -1,6 +1,7 @@
 // What the two mouse buttons do with each main hand, in one list for the rules, the texts and the slots. Only with the newer kind of gear (spirit.ts).
 // The hits of the left click are in WEAPONS (features/combat.ts), and what the right click does is its line in ABILITIES (features/abilities.ts).
 import type { ItemId } from './items';
+import { SPIRIT } from './spirit';
 
 /** wait: milliseconds until it is ready again, short for a small one and long for a strong one, and less for those that are charged, because holding takes time already. 0 for something held up, such as a shield. It costs no spirit energy. says: a sentence for people. */
 export interface RightClick { wait: number; readonly says: string }
@@ -22,4 +23,6 @@ export const CLICKS: { readonly [I in ItemId]?: Clicks } = {
   silver_shield: { left: 'Two slashes with its rim, then a throw that comes back.', right: { wait: 0, says: 'Hold to block.' } },
   storm_staff: { left: 'Combo of turns.', right: { wait: 1500, says: 'Hold to charge, then let go of a bolt.' } },
 };
+/** How long the right click of a weapon waits, in milliseconds. 0 without one, or with the older kind of gear. */
+export const rightWait = (item: ItemId): number => (SPIRIT.on && rightOf(item)?.wait) || 0;
 export const rightOf = (item: ItemId | null): RightClick | null => (item && CLICKS[item]?.right) || null;
