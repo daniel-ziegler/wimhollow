@@ -143,6 +143,7 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
   if (change.brims) said.push(`${signed(change.brims)} ${both} while you have at least ${part(ENERGY_PATCHES.plenty)} of your energy`);
   if (change.drinks) said.push(`through an enemy, it gives you ${tenth(change.drinks)} energy`);
   if (change.drums) said.push(energyIn(item) === 'blue' ? `a Surge also hits everyone around you for ${Math.round(ENERGY_PATCHES.ring.damage * change.drums)} damage` : `a Rush goes on ${tenth(ENERGY_PATCHES.longer * change.drums / 1000)} s longer for each enemy you knock out in it`);
+  if (change.pricks) said.push(`enemies hit you ${part(change.pricks)} harder`);
   if (change.finishes) said.push(`+${part(change.finishes)} damage to enemies below ${part(KEEN.low)} health`);
   if (change.grudge && all) said.push(`${signed(change.grudge)} Grudge`);
   return `: ${said.join(', ')}`;
@@ -263,8 +264,9 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
 export interface Sum { slots: { slot: WearSlot; item: ItemId; facts: Fact[] }[]; whole: Fact[] }
 /** The numbers of everything on a board. */
 export function sumOf(board: Board): Sum {
-  const { slots, health, guards } = buildFrom(board, wornOn(board)), { cools } = work(board), whole: Fact[] = [];
+  const { slots, health, pricks, guards } = buildFrom(board, wornOn(board)), { cools } = work(board), whole: Fact[] = [];
   if (health) whole.push({ sort: 'health', value: `+${health}`, word: 'health', changed: true });
+  if (pricks) whole.push({ sort: 'pricks', value: signed(pricks), word: 'damage taken from hits', changed: true, worse: true });
   if (guards) whole.push({ sort: 'guards', value: signed(-Math.min(SHELTER.most, guards)), word: `damage taken by you and friends within ${SHELTER.reach} tiles`, changed: true });
   if (cools) whole.push({ sort: 'cools', value: `−${part(cools)}`, word: 'on all cooldowns', changed: true });
   return { slots: WEAR_SLOTS.flatMap(slot => { const piece = slots[slot]; return piece ? [{ slot, item: piece.item, facts: factsOf(piece) }] : []; }), whole };

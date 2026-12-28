@@ -163,7 +163,12 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   raindrop: joins('raindrop', 'Copies the charm behind it for the gear in front, with its penalty.'),
   glass_bead: joins('glass_bead', BEADS), bead_string: joins('bead_string', BEADS), bead_corner: joins('bead_corner', BEADS),
   // Charms, bugs and areas. What one does to a certain piece is said by board-text.ts, once it is on the patchwork.
-  bramble_thorn: charm('bramble_thorn', '', front(`${signed(sewn('bramble_thorn').push!.stronger!)} ${BOTH}`), row('pays', 'Gear on its left', COST), row('pays', 'Patch on its left', 'stops working')),
+  get bramble_thorn() {
+    const { push } = sewn('bramble_thorn');
+    if (push) return charm('bramble_thorn', '', front(`${signed(push.stronger!)} ${BOTH}`), row('pays', 'Gear on its left', COST), row('pays', 'Patch on its left', 'stops working'));
+    const { stronger, pricks } = keen('bramble_thorn');
+    return charm('bramble_thorn', '', front(`${signed(stronger!)} ${BOTH}`), row('pays', 'You', `enemies hit you ${percent(pricks!)} harder`));
+  },
   quick_feather: charm('quick_feather', '', front(`${signed(sewn('quick_feather').pull!.quicker!)} Speed`), back(COST), aside(`With no gear at its back: ${signed(sewn('quick_feather').free!.quicker!)} Speed, no penalty.`)),
   puffcap: charm('puffcap', '', row('gains', 'Gear at both arrows', `${by('puffcap', 'bigger')} range`)),
   twin_cherry: charm('twin_cherry', '', front(`works twice, the second time at ${percent(TWICE.part)} strength`), back(COST), aside('With no gear at its back: no effect.')),

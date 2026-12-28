@@ -139,6 +139,7 @@ const SEWN = {
   bend_tinder: { name: 'Fire that makes hits stronger', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['tinderbox', 0, 0, 0]] },
   bend_honey: { name: 'Life for friends too', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['life_patch', 2, 2, 0], ['honey_drop', 0, 0, 0]] },
   // Patches whose area has another shape, one by one and all together.
+  thorns: { name: 'Three Bramble Thorns', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 5, 5, 0], ['leather_boots', 1, 5, 0], ['bramble_thorn', 2, 2, 0], ['bramble_thorn', 2, 3, 0], ['bramble_thorn', 4, 3, 2]] },
   area_all: { name: 'All five shapes', pieces: [['moonsliver', 3, 3, 0], ['yellow_pendant', 6, 4, 1], ['leather_boots', 4, 6, 2], ['frog', 2, 3, 0], ['mosquito', 4, 3, 2], ['dragonfly', 6, 2, 1], ['pinwheel', 0, 4, 0], ['fairy_ring', 5, 4, 3], ['garden_gnome', 3, 1, 0], ['bramble_thorn', 3, 2, 1], ['sunflower', 2, 2, 3], ['bird_bath', 4, 5, 1], ['quick_feather', 3, 6, 0]] },
   area_frog: { name: 'Line: Frog', pieces: [['moonsliver', 2, 1, 0], ['yellow_pendant', 6, 4, 1], ['leather_boots', 4, 3, 1], ['frog', 1, 2, 0], ['mosquito', 3, 2, 2], ['dragonfly', 6, 2, 3], ['stag_beetle', 2, 0, 1]] },
   area_pinwheel: { name: 'Line: Pinwheel', pieces: [['moonsliver', 3, 2, 3], ['yellow_pendant', 4, 1, 1], ['leather_boots', 3, 3, 2], ['pinwheel', 4, 4, 3], ['fire_patch', 3, 1, 1], ['mosquito', 2, 2, 0]] },

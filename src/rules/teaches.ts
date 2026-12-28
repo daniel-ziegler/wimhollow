@@ -7,8 +7,10 @@ import type { ItemId, RecipeId } from './items';
 export const KNOWN: readonly RecipeId[] = ['workbench', 'planter', 'pail', 'garden_plot', 'pick_stone', 'axe_stone'];
 /** A sword and a dash, a shield for whoever protects the others, and a staff for whoever heals them. The two elements come right after the first Needle, because so much else is about elements. */
 export const FIRST: readonly RecipeId[] = ['thorn_sword', 'leather_boots', 'acorn_shield', 'bloom_staff', 'lightning_patch', 'wind_patch'];
+/** The very first patch: more damage and nothing else, whichever way it lies beside a weapon. Keep it that plain. */
+export const FIRST_PATCH = 'ladybird' satisfies RecipeId;
 /** Patches are of no use without a needle. So the first Needle that anyone in the group gets brings these, and puzzles teach patches only after that. */
-export const WITH_NEEDLE: readonly RecipeId[] = ['fire_patch', 'bramble_thorn', 'cloth_heart'];
+export const WITH_NEEDLE: readonly RecipeId[] = [FIRST_PATCH, 'fire_patch', 'cloth_heart'];
 /** Energy begins with a pendant, and those come from bosses: the blue one from the Wartlock and the yellow one from the Bellwether. Whatever is of no use without one (`needsPendant` in patchwork.ts) waits until the group knows either of them. These come right then: connectors, and two patches that make a first chain. */
 export const PENDANTS: readonly RecipeId[] = ['blue_pendant', 'yellow_pendant'];
 export const WITH_PENDANT: readonly RecipeId[] = ['glass_bead', 'bead_string', 'bead_corner', 'woodpecker', 'firecracker'];
@@ -26,7 +28,7 @@ export interface Teaches { /** Always this one, whenever it is solved. */ recipe
 /** What the longer first trail keeps for one of its steps or for the Seamantis, so no puzzle teaches it. */
 export const INTRO_KEEPS: readonly RecipeId[] = ['axe_stone', 'planter', 'pick_stone', 'builders_wand', 'storage_chest', 'leather_boots', 'pail', 'garden_plot', 'acorn_shield', 'bloom_staff'];
 /** What the Seamantis teaches there, for the two other roles. She also drops the part of them that nobody has by then, enough for both. */
-export const FROM_MANTIS = { recipes: ['acorn_shield', 'bloom_staff'], gives: { amber: 2, bramble_thorn: 1 } } as const;
+export const FROM_MANTIS = { recipes: ['acorn_shield', 'bloom_staff'], gives: { amber: 2, [FIRST_PATCH]: 1 } } as const;
 /** The puzzles that bring something of their own. */
 export const TEACHES: { readonly [puzzle: string]: Teaches } = {
   garden2: { gives: 'golden_thimble' },
