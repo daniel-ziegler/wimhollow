@@ -255,12 +255,13 @@ export class Companion {
       at[axis] += going[axis] * dt;
     }
   }
-  /** The trees around here, looked up again only after some tiles, because there are thousands. */
-  private trees: { x: number; z: number; map: unknown; near: Scenery[] } | null = null;
+  /** The trees around the last few places it was asked about, because there are thousands: around Wim, and around where it leads, which is far away. Each is looked up again only after some tiles. */
+  private trees: { x: number; z: number; map: unknown; near: Scenery[] }[] = [];
   private trunksAt(spot: Spot) {
     const { map, felled } = this.game.land;
-    if (!this.trees || this.trees.map !== map || apart(this.trees, spot) > PACE.trees) this.trees = { x: spot.x, z: spot.z, map, near: map.scenery.filter(s => apart(s, spot) < PACE.trees * 2 + 12) };
-    return trunksOver(this.trees.near, felled, spot, 1.15);
+    let here = this.trees.find(t => t.map === map && apart(t, spot) <= PACE.trees);
+    if (!here) { here = { x: spot.x, z: spot.z, map, near: map.scenery.filter(s => apart(s, spot) < PACE.trees * 2 + 12) }; this.trees = [here, ...this.trees.slice(0, 5)]; }
+    return trunksOver(here.near, felled, spot, 1.15);
   }
   /** The same spot, or one to the side of the trunk that would hide Wim there. It takes the side where it is already. Becca doesn't want it to stop behind one. */
   private besideTrunks(spot: Spot): Spot {
