@@ -138,6 +138,10 @@ export const bag: StartScreen = app => {
   let hand: number | null = null, told = '';
   /** Whether crafting put it in your hand, so that reaching for it doesn't put it away. */
   let handed = false;
+  /** What a weapon took the place of in your hand. It comes back once the weapon is on your back again and the fight is over. */
+  let waits: { item: ItemId; slot: number } | null = null;
+  /** Your last swing, and how far the weapon was out in the last picture. */
+  let swung: unknown, out = 0;
   /** Tells everyone what you hold. */
   const tell = () => { const item = inSlot(hand), now = item ? `${item} ${hand}` : ''; if (now !== told) { told = now; app.ask('bag', { hand: item, at: hand }); } app.hold(item); };
   let open = false, page: 'items' | 'board' | 'recipes' | 'outfits' = 'items', group: Group | null = null, shown: RecipeId | null = null, note = '';
@@ -307,7 +311,7 @@ export const bag: StartScreen = app => {
   function toolOf(item: ItemId) { return game.gear ? toolSlotOf(item) : undefined; }
   /** The slot of something for the ground that you never put there yet, with a sign over it until you take it in hand. Not in a fight, not while there is nowhere to put it, and for seeds only until you planted any. */
   const callOf = (item: ItemId) => (isSeed(item) ? 'seed' : item);
-  const calling = () => { if (open || hand !== null || !placed || inFight()) return -1; const i = [...bar, made].findIndex(item => item && !called.has(callOf(item)) && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item) && !(isSeed(item) && placed!.some(isSeed)) && hasPlaceFor(game, item)); return i < 0 && inSlot(WAND) && count('branch') && !placed.includes('builders_wand') && !called.has('builders_wand') ? WAND : i; };
+  const calling = () => { if (open || hand !== null || waits || !placed || inFight()) return -1; const i = [...bar, made].findIndex(item => item && !called.has(callOf(item)) && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item) && !(isSeed(item) && placed!.some(isSeed)) && hasPlaceFor(game, item)); return i < 0 && inSlot(WAND) && count('branch') && !placed.includes('builders_wand') && !called.has('builders_wand') ? WAND : i; };
   /** The signs that this person has seen, all seeds as one, and how long the others have shown so far. */
   const called = new Set(kept.read<string[]>('called') ?? []), callSeen = new Map<string, number>();
   const isSeed = (item: ItemId) => itemInfo(item).use === 'Plant';
@@ -648,11 +652,21 @@ export const bag: StartScreen = app => {
   function take(slot: number | null) {
     const item = inSlot(slot), was = hand;
     hand = item && (slot !== hand || handed) && count(item) ? slot : null;
-    handed = false;
+    handed = false; waits = null;
     if (was === FRESH) clears();
     tell();
     app.aim(hand !== null && item && itemInfo(item).use ? item : null); // This also draws.
     peek();
+  }
+  /** Nobody holds a weapon and something of the bar at once. Whoever takes something in hand between two swings puts the weapon away (view/features/combat.ts), until the next one. */
+  function makeWay(now: number) {
+    const fight = fightOf(game), drawn = game.me?.holds ? game.me.drawn : 0, swing = fight.swings.get(game.you), item = inSlot(hand);
+    const comes = drawn > out || (swing !== swung && swing !== undefined && swing.weapon !== 'fists') || fight.isUp(game.you);
+    out = drawn; swung = swing;
+    if (comes && item && hand !== null) { const slot = hand; take(null); waits = { item, slot }; }
+    if (!waits || drawn > 0 || open || busy() || moments.inFight(game, now)) return;
+    const slot = inSlot(waits.slot) === waits.item ? waits.slot : bar.indexOf(waits.item);
+    if (slot < 0) waits = null; else take(slot);
   }
   /** What you crafted more of and have in the bar anyway gives up the slot for new things once you put it away. */
   function clears() { if (hand !== FRESH && made && bar.includes(made)) { made = null; app.ask('bag', { item: null, slot: FRESH }); } }
@@ -872,7 +886,7 @@ export const bag: StartScreen = app => {
 
   return {
     still: () => open,
-    welcome() { lay(NO_SLOTS); made = null; before = null; arrived.clear(); unseen.clear(); arrivals = 0; settled = performance.now() + SETTLES_MS; chosen = []; placed = null; hand = null; told = ''; handed = false; old = null; known = new Set(game.recipes); news = []; solved = null; gifts = []; cards = []; gift.hide(); card.hide(); moments.clear(); drop(); landed = null; app.hold(null); show(false); },
+    welcome() { lay(NO_SLOTS); made = null; before = null; arrived.clear(); unseen.clear(); arrivals = 0; settled = performance.now() + SETTLES_MS; chosen = []; placed = null; hand = null; waits = null; told = ''; handed = false; old = null; known = new Set(game.recipes); news = []; solved = null; gifts = []; cards = []; gift.hide(); card.hide(); moments.clear(); drop(); landed = null; app.hold(null); show(false); },
     changed() {
       for (const id of game.recipes) if (!known.has(id)) { known.add(id); hear({ recipe: id }, SAID_AFTER_MS); }
       for (const [id, n] of listItems(game.bag)) if (n > (before?.[id] ?? 0)) { arrived.set(id, ++arrivals); if (before && !before[id] && performance.now() > settled) unseen.add(id); if (before && isPatch(id) && performance.now() > settled && !newPatches.has(id)) { newPatches.add(id); kept.write('new-patches', [...newPatches]); } }
@@ -927,6 +941,7 @@ export const bag: StartScreen = app => {
       if (looks !== lookedLike) { lookedLike = looks; draw(); }
       const seconds = Math.min(0.05, elapsed / 1000);
       countCall(elapsed);
+      makeWay(now);
       if (leaving && now > leaving.until) leaving = null;
       const at = chest();
       if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > USE_REACH + 0.4)) show(false);
