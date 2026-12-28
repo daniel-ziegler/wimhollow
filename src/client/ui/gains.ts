@@ -90,6 +90,7 @@ export function gainsOf(board: Board): Gains {
   if (hotter) add('burn', NAMES.burn, (1 + hotter) * (1 + tagged) - 1, signed((1 + hotter) * (1 + tagged) - 1), null, [...[...does.kindles].map(([from, { by }]): Part => ({ from, name: nameOf(from), value: signed(by) })), ...Object.values(cores).flatMap((core): Part[] => { const by = core.elements.includes('fire') && pieceOf(core.item)?.imbues; return by ? [{ from: core.placed, name: ITEMS[core.item].name, value: signed(by) }] : []; }), ...bonus('fire', 2, signed(tagged))], false, hotter);
   const guards = Math.min(SHELTER.most, does.guards);
   add('guards', NAMES.taken, -guards, signed(-guards), null, on.flatMap(({ id, info, much }) => (info.guards ? [{ from: id, name: nameOf(id), value: signed(-info.guards * much) }] : [])), true);
+  add('pricks', NAMES.pricks, does.pricks, signed(does.pricks), null, [...Object.values(cores).flatMap(core => core.added.map(({ from, change }) => ({ from, pricks: change?.pricks }))), ...[...does.kindles].map(([from, { pricks }]) => ({ from, pricks }))].flatMap(({ from, pricks }) => (pricks ? [{ from, name: nameOf(from), value: signed(pricks) }] : [])), true);
 
   /** Whether this is a number that stands among the stats of that piece already. */
   const counted = (slot: WearSlot, from: number, { does, when, next }: Effect) => does.k === 'stat' && !when && !next && stats.some(s => s.to === slot && s.own && s.parts.some(p => p.from === from));

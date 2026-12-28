@@ -17,8 +17,8 @@ const PACKS: readonly string[] = ['down', 'down2', 'spin', 'caps'];
 /** Who joins whom, in the order they come, the leader first. A smaller camp has only the first of them. */
 type Crews = readonly (readonly ImpKind[])[];
 const CREWS: { readonly [K in ImpKind]: { readonly forest?: Crews; readonly hollow?: Crews; readonly mountain?: Crews } } = {
-  // Honey holds people where the imps pounce, and cubs run down whoever backs away from a Thistlurk.
-  imp: { forest: [['imp', 'hive', 'imp', 'imp', 'imp'], ['imp', 'cub', 'imp', 'imp', 'thistlurk']], hollow: [['imp', 'totter', 'imp', 'imp', 'imp']] },
+  // Honey holds people where the imps slash, and cubs run down whoever backs away from a Thistlurk. Never more than one Snare imp, or its nets are all there is.
+  imp: { forest: [['imp', 'hive', 'imp', 'imp', 'imp'], ['imp', 'cub', 'imp', 'imp', 'thistlurk'], ['imp', 'imp', 'netter', 'imp', 'imp']], hollow: [['imp', 'totter', 'imp', 'imp', 'imp'], ['imp', 'imp', 'netter', 'imp', 'totter']] },
   cub: { forest: [['cub', 'imp', 'imp', 'cub', 'imp'], ['cub', 'hive', 'cub', 'thistlurk', 'hive']] },
   thistlurk: { forest: [['thistlurk', 'imp', 'imp', 'cub', 'imp'], ['thistlurk', 'hive', 'cub', 'thistlurk', 'hive']] },
   hive: { forest: [['hive', 'imp', 'imp', 'hive', 'imp'], ['hive', 'cub', 'thistlurk', 'imp', 'hive']] },

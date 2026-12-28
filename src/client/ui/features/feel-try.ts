@@ -43,7 +43,6 @@ import { feelKnobs, inWords, isMoved, movedKnobs, movedText, movedWords, readMov
 import { handOver } from './hand-over';
 import { slowButtons } from './slow';
 import { patchTry } from './patchwork-sum-try';
-import { LOOK as SUM_LOOK } from './patchwork-sum';
 import { afterFreeze, button, inside, marking, none, pick, row } from './try-parts';
 import { knobsOf } from '../../tune';
 import { HELPING } from '../../../rules/helping';
@@ -206,7 +205,6 @@ export function feelPage(app: App) {
   const asNow = () => {
     LAND.on = PIVOT.on = GAITS.on = WHIP.on = true; FIRST.on = false; HELPING.bare = 1; BOW_SOUND.heavy = false; swordSound.picked = { ...TODAY }; chargeLook.now = 'bar';
     hitLook.now = 'splinters'; wind.trail = wind.ring = WIND; rankWays.tier = rankWays.trait = 'both';
-    SUM_LOOK.full = false;
     for (const e of ELEMENT_IDS) ELEMENTALS[e].most = MOST_STACKS[e];
   };
   onTryFresh(f => {
@@ -283,7 +281,8 @@ export function feelPage(app: App) {
   fights.append(more('One attack at a time', shown, ...IMP_KIND_IDS.map(kind => shows(kind, upper(plainOf(kind).one))), ...GIANT_IDS.map(id => shows(id, GIANT_NAMES[id]))));
   const picks = <K extends 'weapon' | 'offhand' | 'pendant' | 'boots'>(key: K, title: string, all: readonly Feel[K][]) => {
     const { part, head } = row(title, ...all.map(item => {
-      const act = () => { bare.delete(key); wear({ ...wish, [key]: item }); };
+      // Its sliders too, also when it was already worn.
+      const act = () => { bare.delete(key); wear({ ...wish, [key]: item }); if (item) knobs.show(item); };
       return pressed(item ? pick(item, act) : none(act), () => feel[key] === item && !bare.has(key));
     }));
     marks.push(() => { const item = bare.has(key) ? null : feel[key]; head.textContent = `${title}: ${item ? ITEMS[item].name : 'None'}`; });
@@ -334,7 +333,7 @@ export function feelPage(app: App) {
   const bonuses = document.createElement('div'); bonuses.className = 'does';
   marks.push(() => { bonuses.innerHTML = gainsOf(boardOfFeel(feel)!).tags.map(t => `<p><b>${t.name} ${t.count}</b>${t.next ? `, next at ${t.next}` : ''}${t.steps.filter(s => s.on).map(s => `<br>${s.at}: ${s.lines.join('<br>')}`).join('')}</p>`).join(''); });
   const boards = (name: string, ids: readonly Parameters<typeof sewnFeel>[0][]) => row(name, ...ids.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part, elsewhere: readonly string[] = [...TAG_BOARDS, ...PANEL_BOARDS, ...AREA_BOARDS, ...ELEMENT_BOARDS.flat()];
-  const panel = patchTry({ put: id => wear(sewnFeel(id)), now: () => feel.board, mark });
+  const panel = patchTry({ put: id => wear(sewnFeel(id)), now: () => feel.board });
   marks.push(panel.again);
   const open = button('Open the patchwork', () => app.ask('testing', { sees: true }));
 
