@@ -59,7 +59,7 @@ const SOURCES = { forest: 'forest', hollow: 'Mushroom Hollow', mountain: 'mounta
 /** One thing that happens. */
 export type Does =
   | { readonly k: 'stat'; readonly stat: Stat; readonly by: number; /** Whole numbers, not a part. */ readonly flat?: true }
-  | { readonly k: 'damage'; /** A number, or a part of what `of` does. */ readonly much?: number; readonly part?: number; readonly of?: 'hit' | 'second' | 'stacked' | 'taken' }
+  | { readonly k: 'damage'; /** A number, or a part of what `of` does. */ readonly much?: number; readonly part?: number; readonly of?: 'hit' | 'stacked' | 'taken' }
   | { readonly k: 'stack'; readonly state: Element; readonly many: number }
   | { readonly k: 'most'; readonly state: Element | 'each' | 'its'; readonly by: number }
   | { readonly k: 'heal'; readonly much?: number; readonly part?: number; /** Of what the line before says. */ readonly of?: 'that' }
@@ -97,7 +97,6 @@ export interface Effect {
   readonly every?: number; readonly lasts?: number; /** Bit by bit. */ readonly over?: number;
   /** Only every so many times. */ readonly nth?: number; /** Hits on an enemy with stacks of this. */ readonly state?: Element;
   /** It happens at most once in this time. */ readonly rests?: number;
-  /** Where `much` comes from: a part of something. */ readonly from?: { readonly part: number; readonly of: 'second' | 'hit' };
   /** Until the piece was used once. */ readonly next?: 'use' | 'combo' | 'hit' | /** Whatever the gear is. */ 'either';
   readonly if?: If;
   /** Once for each swing, however many it hits. */ readonly once?: true;
@@ -127,7 +126,7 @@ function deed(does: Does, who: string, per = '', many = false): string {
   switch (does.k) {
     case 'stat': return `${signed(does.by, does.flat)} ${STATS[does.stat]}${per}${who && ` for ${who}`}`;
     case 'damage': {
-      const own = does.much === undefined ? '' : `${n(round(does.much))} damage`, of = does.of === 'second' ? 'of your damage per second' : does.of === 'stacked' ? 'of the damage of all hits that applied the stacks' : does.of === 'taken' ? 'of the damage it stopped' : 'of the hit’s damage';
+      const own = does.much === undefined ? '' : `${n(round(does.much))} damage`, of = does.of === 'stacked' ? 'of the damage of all hits that applied the stacks' : does.of === 'taken' ? 'of the damage it stopped' : 'of the hit’s damage';
       return `deals ${own || `${pct(does.part!)} ${of}`}${per}${to}`;
     }
     case 'stack': return `applies ${n(does.many)} ${ELEMENTALS[does.state].stack}${to}`;
@@ -218,14 +217,14 @@ function ownLabel({ does, when, at, what, items, place, of = 'gear' }: Effect): 
 }
 /** What happens, without the label. */
 export function textOf(e: Effect): string {
-  const { when, at, what = 'gear', items, gear, place, does, to, within, per, where, times, every, lasts, next, if: cond, once, rests, from, over, nth: nths, state } = e;
+  const { when, at, what = 'gear', items, gear, place, does, to, within, per, where, times, every, lasts, next, if: cond, once, rests, over, nth: nths, state } = e;
   const who = to === undefined ? '' : `${typeof to === 'object' ? `${n(to.more)} more enemies` : WHOS[to]}${within === undefined || to === 'you' ? '' : ` within ${n(round(within))} tiles`}`;
   // A piece of the patchwork that something sets off: "gear at yellow arrow: +60% damage and healing".
   const there = gear ? `the ${ITEMS[gear].name}` : when && at ? `${what === 'gear' && !items ? 'gear' : whatOf({ what, items })} at ${ATS[at]}` : '', use = next === 'combo' ? 'Combo' : next === 'either' ? 'Combo (main hand) or use' : next, later = next && does.k === 'stat', piece = later ? there && `${there} gets ` : next ? `next ${use}${there && ` of ${there}`} ` : there && `${there}: `;
   const each = `${per ? ` ${perOf(per)}` : ''}${state && per === 'stack' ? ` of ${ELEMENTALS[state].stack}` : ''}${where ? ` ${placeOf(where)}` : ''}`, said = deed(does, who, each, !!place), left = said.includes(each) ? '' : each;
   return [piece, every && `every ${time(every)}, `, said, times && `, ${n(times)} times`, left, later && ` for ${there ? 'its' : 'the'} next ${use}`, lasts && ` for ${time(lasts)}`, over && ` over ${time(over)}`, nths && `, every ${n(nth(nths))} time`,
     cond && ` ${does.k === 'stat' && typeof cond === 'object' && 'below' in cond ? `against enemies ${ifOf(cond)}` : ifOf(cond)}`, once && ', once per swing', rests && `, at most every ${time(rests)}`,
-    from && ` <small>(${pct(from.part)} of ${from.of === 'second' ? 'your damage per second' : 'the hit’s damage'})</small>`].filter(Boolean).join('');
+  ].filter(Boolean).join('');
 }
 export const upper = (text: string) => text.replace(/^(<[^>]*>)?([a-z])/, (_, tag: string | undefined, c: string) => `${tag ?? ''}${c.toUpperCase()}`);
 /** The same for a word that stands in the middle of a line: "in Combat". */

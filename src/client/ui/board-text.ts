@@ -11,7 +11,7 @@ import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit'
 import { isDry, cellsOf, pieceOf, type Sewn, WAYS, work, wornIn, wornOn, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { numbersOf, plain } from './numbers';
 import { linesOf, lower, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why } from './effect';
-import { attachedEffects, bendEffects, bothOf, isKind, patchEffects, placeIn, wants } from './effects';
+import { attachedEffects, bendEffects, kindledEffect, bothOf, isKind, patchEffects, placeIn, wants } from './effects';
 import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
 import { SPIRIT } from '../../rules/spirit';
@@ -92,6 +92,8 @@ export const shinesOn = (board: Board, from: number, does: Working): string[] =>
   if (turned?.length) return turned;
   const bend = does.bound.get(from), at = bend && does.arrows.find(a => a.from === from && a.state === 'on')?.to;
   if (bend && at != null) return [row('gains', ITEMS[board.pieces[at]!.item].name, linesOf(bendEffects(bend)).map(l => l.html).join(', '))];
+  const kindled = does.kindles.get(from), patch = kindled && does.arrows.find(a => a.from === from && a.state === 'on' && a.to !== null && !wornIn(board.pieces[a.to]!.item))?.to;
+  if (kindled && patch != null) return [row('gains', ITEMS[board.pieces[patch]!.item].name, linesOf([kindledEffect(kindled.by)]).map(l => l.html).join(', '))];
   return [...to].map(([line, n]) => { const [name, adds] = line.split('|'); return row('gains', `${name}${n > 1 ? ` ×${n}` : ''}`, `${adds} Efficacy`); });
 };
 /** "Firefly, 2 Slingshots and Firecracker". */

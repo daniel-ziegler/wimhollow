@@ -20,7 +20,7 @@ interface Word { name: string; /** Only with a capital letter, because it is a u
 /** Every patch of a kind by its name. */
 const allOf = (kind: Kind) => (Object.keys(KINDS) as ItemId[]).filter(item => KINDS[item] === kind).map(item => ITEMS[item].name).join(', ');
 /** What the stacks of an element do, for whoever reads it. */
-const state = (e: Element, find: string, capital = false): Word => ({ name: ELEMENTALS[e].stack, find, ...(capital && { capital: true as const }), get means() { return effectLines(stateEffects(e, RATE.bends(), RATE.of())); } });
+const state = (e: Element, find: string, capital = false): Word => ({ name: ELEMENTALS[e].stack, find, ...(capital && { capital: true as const }), get means() { return effectLines(stateEffects(e, RATE.bends())); } });
 const lines = (...all: Effect[]) => effectLines(all);
 const rule = (...all: string[]) => all.map(bullet).join('');
 const pct = (part: number) => `<span class="num">${Math.round(part * 100)}%</span>`, num = (n: number | string) => `<span class="num">${n}</span>`;
