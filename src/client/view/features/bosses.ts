@@ -322,7 +322,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           if (act === 'burst') fight.note({ t: 'boss', sound: 'storm', x: at.x, z: at.z });
           shown = act;
         }
-        figure.shine(elapsed);
+        figure.shine(elapsed); figure.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
         if (!fight.frozen) figure.pose(act, age, Math.hypot(at.x - was.x, at.z - was.z), seconds, news.more);
         if (silk && !open) {
           // It shakes while she wakes up in it, and then she cuts her way out.

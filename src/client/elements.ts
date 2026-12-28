@@ -4,6 +4,7 @@ import type { Blade, Game, More } from './game';
 import type { Element } from './pack/look';
 import type { WeaponName } from '../rules/features/combat';
 import type { Effects } from './pack/fx';
+import type { Wears } from './pack/worn';
 import type { Stance } from './view/features/combat';
 
 /** What an enemy goes through because of an element, by this browser's clock. A stun is a state of its own. */
@@ -18,6 +19,8 @@ export class Elements {
   readonly ethereal = new Set<number>();
   /** By the id of the enemy. */
   readonly ails = new Map<number, Ail>();
+  /** What the stacks on each enemy look like on its body, by its id, or 0 for a boss. view/features/stacks.ts keeps it up to date. */
+  readonly wears = new Map<number, Wears>();
   /** The cuts that began since the last picture, and the stance that each began in. */
   cuts: { who: number; weapon: WeaponName; move: number; from: Stance; fromBlade: Blade; /** Its own way of moving, if it has one. */ moves: ((ms: number) => { stance: Stance; blade: Blade; spin?: number; hop: number; more?: More | null }) | null }[] = [];
 
@@ -35,7 +38,7 @@ export class Elements {
   turn(who: number, elements: readonly Element[]) { const [first] = elements; if (first) { this.made.set(who, elements); this.edges.set(who, first); } else { this.made.delete(who); this.edges.delete(who); } }
   /** One of all that their weapon is made of, in turns, for hits: what it breaks into shows one and the pieces that fly off the next, so that two of them are both there each time. */
   nth(who: number, n: number): Element | undefined { const all = this.made.get(who); return all?.[n % all.length]; }
-  clear() { this.edges.clear(); this.made.clear(); this.ethereal.clear(); this.ails.clear(); this.cuts = []; this.life = []; this.drawn = []; }
+  clear() { this.edges.clear(); this.made.clear(); this.ethereal.clear(); this.ails.clear(); this.wears.clear(); this.cuts = []; this.life = []; this.drawn = []; }
 }
 
 const all = new WeakMap<Game, Elements>();

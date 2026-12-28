@@ -8,6 +8,7 @@ import type { Player } from '../world';
 import type { Ability } from './abilities';
 import { foesIn, harm, impsIn, isDown, PARRIES, STRUCK } from './combat';
 import type { Feature } from './feature';
+import { hasUsed } from './first-energy';
 import { wornBy } from './gear';
 import { refill, spend } from './spirit';
 
@@ -31,6 +32,7 @@ export const release = (kind: Energy): Ability => ({
     const lasts = kind === 'yellow' ? RELEASES.yellow.lasts : null;
     on.set(player, { kind, at: adventure.now, until: adventure.now + (lasts ?? Infinity), swing: 0 });
     tell(adventure, { by: player.id, kind, ms: lasts });
+    if (kind === 'yellow') hasUsed(adventure, player, kind);
     for (const heard of LET_GO) heard(adventure, player, kind);
     return true;
   },
@@ -50,7 +52,7 @@ export function prolong(adventure: Adventure, player: Player, ms: number, longes
 /** How many times as strong their next right click is. */
 export const surgeOf = (adventure: Adventure, player: Player): number => (SPIRIT.on && isOn(adventure, player, 'blue') ? RELEASES.blue.stronger : 1);
 /** That right click took the Surge. */
-export function surged(adventure: Adventure, player: Player) { on.delete(player); tell(adventure, { by: player.id, kind: 'blue', ms: 0 }); }
+export function surged(adventure: Adventure, player: Player) { on.delete(player); hasUsed(adventure, player, 'blue'); tell(adventure, { by: player.id, kind: 'blue', ms: 0 }); }
 // The right click of a shield is a block. So the Surge waits for the next blow that it meets, stops it whole and sends it back.
 PARRIES.push((adventure, player, foe, damage) => {
   const power = surgeOf(adventure, player), who = impsIn(adventure).get(foe) ?? [...foesIn(adventure)].find(({ mind }) => mind?.id === foe);

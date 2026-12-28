@@ -9,7 +9,7 @@ import { MADE_OF } from '../view/features/stir';
 import type { ForestView } from '../view/forest/forest';
 import { STYLE } from '../view/forest/style';
 import { COLORS } from '../view/palette';
-import { LOOK, type Stuff } from './look';
+import { few, LOOK, type Stuff } from './look';
 
 interface Spot { x: number; z: number }
 /** One sort of small things that fly off: how many, how fast, and in which colors. */
@@ -100,15 +100,15 @@ export class Ripples {
   private strike(e: Stuff | null, s: Scenery, from: Spot, power: number) {
     const m = MANNERS[e ?? 'air'], hard = m.hard * power * this.power; if (hard < 0.08 || this.now < (this.struck.get(s.id) ?? -1)) return;
     this.struck.set(s.id, this.now + 0.45); this.air = 1.8;
-    const what = MADE_OF[s.kind], { bits } = this, to = Math.atan2(s.x - from.x, s.z - from.z), way = m.out < 0 ? to + Math.PI : to, x = s.x - Math.sin(to) * s.radius, z = s.z - Math.cos(to) * s.radius, n = (count: number) => Math.round(count * Math.min(1.4, 0.4 + hard) + Math.random() * 0.5);
+    const what = MADE_OF[s.kind], { bits } = this, to = Math.atan2(s.x - from.x, s.z - from.z), way = m.out < 0 ? to + Math.PI : to, x = s.x - Math.sin(to) * s.radius, z = s.z - Math.cos(to) * s.radius, n = (count: number) => Math.round(count * Math.min(1.4, 0.4 + hard) + Math.random() * 0.5), loose = (count: number) => few(e === 'shield' ? null : e, n(count));
     this.view?.strike(s, way + (Math.random() - 0.5) * m.wild * 2, hard);
-    if (what === 'stone') { for (const [sort, count, speed, colors] of m.stone) bits.throw(sort, n(count), x, z, to + Math.PI, 1.2, speed, colors, 0.35, 0.2); if (m.sparks) this.sparks.throw(x, 0.45, z, to + Math.PI, n(4), 0.85, m.sparks); return; }
-    if (what === 'mushroom') { bits.throw('spore', n(9), s.x + 0.5 * s.size, s.z + 0.55 * s.size, way, 1.6, 1.2, SPORES, 0.95 * s.size, 0.55 * s.size); for (const [sort, count, speed, colors] of m.green) bits.throw(sort, n(count), x, z, way, 1.6, speed, colors, 0.6, 0.3); return; }
+    if (what === 'stone') { for (const [sort, count, speed, colors] of m.stone) bits.throw(sort, loose(count), x, z, to + Math.PI, 1.2, speed, colors, 0.35, 0.2); if (m.sparks) this.sparks.throw(x, 0.45, z, to + Math.PI, n(4), 0.85, m.sparks); return; }
+    if (what === 'mushroom') { bits.throw('spore', n(9), s.x + 0.5 * s.size, s.z + 0.55 * s.size, way, 1.6, 1.2, SPORES, 0.95 * s.size, 0.55 * s.size); for (const [sort, count, speed, colors] of m.green) bits.throw(sort, loose(count), x, z, way, 1.6, speed, colors, 0.6, 0.3); return; }
     const tree = what === 'wood', wide = (tree ? 1.3 : 0.4) * s.size, high = (tree ? 2.2 : 0.75) * s.size, off = tree ? 1.2 * s.size : 0;
     const own = s.kind === 'hollowtree' ? [...hollow.pink.slice(0, 3), ...hollow.violet.slice(0, 2)] : s.kind === 'bush' && s.look !== undefined ? hollow.bushes[s.look % hollow.bushes.length]!.slice(0, 3) : FRESH;
     // Off the edge of a crown on the viewer's side, because the rest of it hides those further in.
     if (s.kind === 'pine') bits.throw('wool', n(8 * m.leaves), s.x + 0.45, s.z + 0.5, 0, Math.PI, 0.9, [0xffffff, 0xe4ecf8], 1.5, 0.7); else bits.throw('leaf', n(9 * m.leaves), s.x + off, s.z + off, way, tree ? Math.PI : 1.2, tree ? 0.8 : 2.4, own, high, wide);
-    for (const [sort, count, speed, colors] of m.green) bits.throw(sort, n(count), s.x + off, s.z + off, way, Math.PI, speed, colors, high, wide);
+    for (const [sort, count, speed, colors] of m.green) bits.throw(sort, loose(count), s.x + off, s.z + off, way, Math.PI, speed, colors, high, wide);
     if (tree && m.sparks) this.sparks.throw(x, 0.6, z, to + Math.PI, n(2), 0.75, m.sparks);
   }
 

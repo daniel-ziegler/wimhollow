@@ -210,7 +210,7 @@ function live(game: Game): Scene {
         }
         words.visible = act === 'grumble' && age < TOAD.grumble.lasts;
         if (words.visible) { const t = age / TOAD.grumble.lasts, paint = words.material as THREE.MeshBasicMaterial; words.position.set(at.x, 2.5 + t * 0.5, at.z); words.scale.setScalar(Math.min(1, 0.5 + t * 4)); paint.opacity = Math.min(1, (1 - t) * 4); }
-        toad.shine(elapsed);
+        toad.shine(elapsed); toad.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
         if (!fight.frozen) toad.pose(act, age, act === 'walk' || act === 'dash' || act === 'double' ? Math.hypot(at.x - was.x, at.z - was.z) : 0, seconds);
         if (act === 'smash' && age < TOAD.smash.lands) {
           const { radius } = TOAD.smash, [x, z] = news.aim, grown = Math.min(1, age / 0.15) * radius;

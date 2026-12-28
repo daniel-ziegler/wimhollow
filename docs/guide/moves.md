@@ -32,3 +32,5 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 - **Snappy:** the strike itself is the cut from `combat.ts`, at the same times, so hits land as before.
 
 `npm run paths -- --weapons moonsliver,frostfang` draws the way of the tip through the whole combo, before and after, into `/tmp/paths/paths.png`: slow is blue and fast is red, and the red ring is the hit. Below are the speed of the tip (red), the body (green), the arm (blue) and the blade (black). A good strike is one clean arc with one peak. A corner between two strikes is a kink, unless it is dark blue and tiny.
+
+**A light weapon that comes down from above** isn't given the timing of a heavy one (`slams()`, for the Silver Greatsword and the Thistle Hammer): the Wooden Sword got worse with it. It has `hangs` instead (`BEST` in `features/combat.ts`): the blade flows out of the slash before, is drawn back until it hangs still, and falls on its own arc, with its own timing. How far that arc leans to the side (`TILTS`) also decides whether the camera sees its trail from the edge.

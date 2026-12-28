@@ -2,6 +2,7 @@
 // The energy's picture is at its left. Marks show how often the right click fits in, and it shakes when something needs more than there is.
 import '../../address';
 import { CLICKS, type Clicks } from '../../../rules/clicks';
+import type { FirstEnergy } from '../../../rules/features/first-energy';
 import type { SpiritNews } from '../../../rules/features/spirit';
 import type { ItemId } from '../../../rules/items';
 import { COSTS, ENERGIES, ENERGY_PATCHES, RELEASES, SPIRIT, type Energy } from '../../../rules/spirit';
@@ -45,7 +46,11 @@ export const spirit: StartScreen = ({ game }) => {
   plenty.style.left = `${ENERGY_PATCHES.plenty * 100}%`;
   let drawn = '', number = '', shook = -Infinity;
   return {
-    news(news) { state.hear(news as SpiritNews, performance.now()); },
+    welcome() { state.first = null; },
+    news(news) {
+      const { first } = news as { first?: FirstEnergy };
+      if (first) state.first = first; else state.hear(news as SpiritNews, performance.now());
+    },
     frame(now) {
       const { kind, most } = state;
       bar.hidden = !kind;
