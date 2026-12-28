@@ -1,4 +1,4 @@
-// Your spirit energy, as a bar right beneath your hearts and on the same plate (hearts.ts). Only with the newer kind of gear (rules/spirit.ts).
+// Your spirit energy, as a bar right beneath your health (hearts.ts). Only with the newer kind of gear (rules/spirit.ts).
 // The energy's picture is at its left. Marks show how often the right click fits in, and it shakes when something needs more than there is.
 import '../../address';
 import { CLICKS, type Clicks } from '../../../rules/clicks';
@@ -19,7 +19,7 @@ export const ENERGY_LOOKS: Record<Energy, { sign: string }> = {
 };
 export const energySign = (kind: Energy) => `<svg class="energy-sign" viewBox="0 0 48 48" aria-hidden="true">${ENERGY_LOOKS[kind].sign}</svg>`;
 
-/** Sliders on the page for trying fights. The cooldown of a right click is with its weapon. */
+/** Sliders on the page for trying fights. What a right click costs and its cooldown are with its weapon. */
 if (SPIRIT.on) {
   for (const kind of Object.keys(ENERGIES) as Energy[]) {
     const item = `${kind}_pendant` as const;
@@ -33,7 +33,7 @@ if (SPIRIT.on) {
   knobsFor('blood_thistle', 'Blood Thistle', ENERGY_PATCHES, { health: ['Health for each missing energy', 0, 3], spares: ['Never goes below this part of your health', 0, 1] });
   knobsFor('kettle_drum', 'Kettle Drum', ENERGY_PATCHES, { longer: ['Longer Rush for each enemy, ms', 0, 5000], longest: ['Longest Rush, ms', 4000, 12000] });
   knobsFor('kettle_drum', 'Kettle Drum: the ring of a Surge', ENERGY_PATCHES.ring, { damage: ['Damage', 0, 100], reach: ['Reach, tiles', 1, 6], push: ['Pushes away, tiles', 0, 4] });
-  for (const [item, { right }] of Object.entries(CLICKS) as [ItemId, Clicks][]) if (right?.wait) knobsFor(item, 'Right click', right, { wait: ['Cooldown, ms', 0, 20000] });
+  for (const [item, { right }] of Object.entries(CLICKS) as [ItemId, Clicks][]) if (right) knobsFor(item, 'Right click', right, { costs: [right.wait ? 'Energy it costs' : 'Energy for each blocked hit', 0, 60], ...(right.wait && { wait: ['Cooldown, ms', 0, 20000] }) });
 }
 
 export const spirit: StartScreen = ({ game }) => {

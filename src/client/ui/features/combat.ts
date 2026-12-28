@@ -62,6 +62,10 @@ export const combat: StartScreen = app => {
   /** What you punched with last, which says where the next punch aims. */
   let using = '';
   const aim = () => (using === 'mouse' ? aimed(app) : using === 'Period' ? keyAim(app) : null);
+  fight.points = () => {
+    fight.over = using === 'mouse' || (using === 'Period' && app.game.face !== null) ? app.foe?.id ?? null : null;
+    const onto = fight.channel ? fight.turnBeam(elementsOf(app.game).edges.get(app.game.you) === 'life' && app.pointedAt !== app.game.you ? app.pointedAt : null) : null; if (onto) app.ask('healing', onto);
+  };
   const label = () => { sound.textContent = sounds.on ? 'Sound: on' : 'Sound: off'; };
   sound.addEventListener('click', () => { sounds.toggle(); label(); sound.blur(); });
   label();
@@ -113,8 +117,7 @@ export const combat: StartScreen = app => {
       // It ends with the last heart, at a puzzle, and with another weapon in hand. A dash or a raised shield only breaks it off for a moment.
       if (fight.channel && ((!held.size && now > stays) || !fight.channels || fight.isDown || clickless())) stop();
       if (fight.channel && free() && !fight.isUp(app.game.you)) fight.want(now, true);
-      fight.over = using === 'mouse' || (using === 'Period' && app.game.face !== null) ? app.foe?.id ?? null : null;
-      const onto = fight.channel ? fight.turnBeam(elementsOf(app.game).edges.get(app.game.you) === 'life' && app.pointedAt !== app.game.you ? app.pointedAt : null) : null; if (onto) app.ask('healing', onto);
+      fight.points?.();
       const to = fight.follow(now, aim()); if (to) app.ask('bow', to);
       const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);
       go(now, aim());

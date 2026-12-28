@@ -1,14 +1,13 @@
-// What the right clicks in rules/features/right-clicks-more.ts look like: the Thistle Hammer's roots, the Birch Bow's rain, the Wooden Staff's petals and the Silver Wand's burst of light.
-// How people stand and swing for them is in combat.ts and bow-pose.ts, and the Silver Sword's knives are in offhands.ts.
+// What the right clicks in rules/features/right-clicks-more.ts look like: the Silver Sword's arc of wind, the Thistle Hammer's roots, the Birch Bow's rain, the Wooden Staff's petals and the Silver Wand's burst of light.
+// How people stand and swing for them is in combat.ts and bow-pose.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { WEAPONS, type Weapon } from '../../../rules/features/combat';
-import { BURST, HOOK, LEAP, PETALS, RAIN, type MoreRightNews } from '../../../rules/features/right-clicks-more';
-import { KNIVES } from '../../../rules/features/offhands';
+import { ARC, arcFar, BURST, HOOK, LEAP, PETALS, RAIN, type MoreRightNews } from '../../../rules/features/right-clicks-more';
 import type { ItemId } from '../../../rules/items';
 import { clamp } from '../../../rules/numbers';
 import { elementsOf } from '../../elements';
-import { fightOf } from '../../fight';
+import { fightOf, whenOf } from '../../fight';
 import type { Game } from '../../game';
 import { fourOf } from '../../makings/mix';
 import { Ribbon } from '../../pack/vine';
@@ -16,6 +15,7 @@ import { tuned } from '../../tune';
 import { willowArrow } from '../gear/worn';
 import { tintOf } from '../wind/looks';
 import { airOf } from '../wind/wind';
+import { flyingArc, type ArcOf } from '../wind/arc';
 import { MagicPetals, type Circle } from '../magic-petals';
 import { GLOWS } from './bow';
 import { FACING } from './combat';
@@ -28,8 +28,8 @@ function sliders<K extends string>(item: ItemId, part: string, own: Record<K, nu
 }
 const specialOf = (weapon: keyof typeof WEAPONS) => (WEAPONS[weapon] as { special: { damage: number; reach: number; ahead: number; push: number } } & Pick<Weapon, 'reach'>).special;
 sliders('thorn_sword', 'Leap', { far: LEAP.far, stops: LEAP.stops }, { far: ['How far, in tiles', 0.5, 7], stops: ['Room to the enemy, in tiles', 0.4, 2] }, ({ far, stops }) => { Object.assign(LEAP, { far, stops }); });
-sliders('moonsliver', 'Thrown knife', { damage: specialOf('moonsliver').damage, range: specialOf('moonsliver').reach, each: KNIVES.each * 100, lies: KNIVES.lies / 1000 }, { damage: ['Damage', 0, 40], range: ['Range, in tiles', 2, 14], each: ['More damage for each knife, %', 0, 30], lies: ['How long it stays, s', 1, 20] },
-  ({ damage, range, each, lies }) => { Object.assign(specialOf('moonsliver'), { damage, reach: range }); Object.assign(KNIVES, { each: each / 100, lies: lies * 1000 }); });
+const ARCS = sliders('moonsliver', 'Arc of wind', { damage: specialOf('moonsliver').damage, range: specialOf('moonsliver').reach, speed: ARC.speed, wide: ARC.wide, thick: 0.38, bends: 0.8 }, { damage: ['Damage', 0, 40], range: ['How far it flies, in tiles', 2, 12], speed: ['Speed, in tiles a second', 5, 40], wide: ['Width to each side, in tiles', 0.3, 3], thick: ['How thick it looks', 0.1, 1.2], bends: ['How much it bends', 0, 2] },
+  ({ damage, range, speed, wide }) => { Object.assign(specialOf('moonsliver'), { damage, reach: range }); Object.assign(ARC, { speed, wide }); });
 sliders('acorn_maul', 'Hook', { wide: HOOK.wide, ahead: specialOf('acorn_maul').ahead, to: HOOK.to }, { wide: ['How wide it grabs, in tiles', 0.5, 7], ahead: ['How far ahead it hooks in', 0.5, 6], to: ['How far in front of you they end up', 0.5, 3] }, ({ wide, ahead, to }) => { Object.assign(HOOK, { wide, to }); specialOf('acorn_maul').ahead = ahead; });
 const RAINS = sliders('ramhorn_bow', 'Rain of arrows', { wide: RAIN.wide, damage: specialOf('ramhorn_bow').damage, hits: RAIN.hits, every: RAIN.every, falls: RAIN.falls, many: 9, size: 0.85, clear: 0.7 }, {
   wide: ['How wide, in tiles', 0.5, 5], damage: ['Damage of each hit', 0, 30], hits: ['How many hits', 1, 15], every: ['Time between two hits, ms', 100, 1000], falls: ['Until the first come down, ms', 100, 1500], many: ['Arrows for each hit', 2, 30], size: ['Size of an arrow, 1 is as when you shoot', 0.3, 2], clear: ['How solid an arrow is', 0.1, 1],
@@ -45,6 +45,14 @@ const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().s
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 /** From the edge in: roots of the hammer's own wood and leaves, or of the element on it. */
 const rootsOf = (element: Element | null) => (element ? (([deep, middle, , core]) => [deep, middle, core].map(hex))(fourOf(element)) : ['#4a3322', '#7f9a4a', '#cfe08a']);
+/** The element on your own weapon. */
+const edgeOf = (game: Game): Element | null => { const edge = elementsOf(game).edges.get(game.you) ?? null; return edge === 'frost' ? null : edge; };
+/** The arc is made of the wind of the blade, or of the element on it, as strong in color as the element is elsewhere. */
+function airOfArc(element: Element | null): Pick<ArcOf, 'tint' | 'rim'> {
+  if (!element) return { tint: tintOf('moonsliver', null), rim: null };
+  const [deep, middle, light] = fourOf(element).map(c => new THREE.Color(c));
+  return { tint: [light!, middle!], rim: [middle!, deep!] };
+}
 /** How long the roots take to grab, to pull, and to go, in milliseconds. */
 const GRABS = 70, PULLS = 330, GOES = 170;
 /** In milliseconds: how long an arrow falls, stands in the ground, and takes to go. SKY: from how high, in tiles. LONG: how long one is. */
@@ -63,9 +71,11 @@ interface Drop { at: number; x: number; z: number; way: THREE.Vector3; look: Ele
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), roots: Root[] = [], worn = new Map<number, Circle>(), petals = new MagicPetals(PETAL);
   let drops: Drop[] = [];
+  /** guessed: your own, until the server has told how far it flies. */
+  let arcs: (ArcOf & { guessed?: boolean })[] = [];
   const tint = new THREE.Color(); group.add(petals.group);
   /** When your own blast was last drawn, which doesn't wait for the server. */
-  let blew = 0;
+  let blew = 0, slashed = 0;
   const blast = (x: number, z: number, far: number, element: Element | null, now: number) => {
     const air = airOf(game), tint = tintOf('bloom_staff', element);
     air.burst({ x, z, far: far * 1.15, from: 0.35, at: now, ends: now + 230, element: element ?? 'wind', high: 0.6 });
@@ -77,10 +87,14 @@ function live(game: Game): Scene {
   const drop = (r: Root) => { group.remove(r.ribbon.mesh); r.ribbon.dispose(); };
   return {
     group, early: true,
-    welcome() { roots.splice(0).forEach(drop); drops = []; worn.clear(); petals.clear(); },
+    welcome() { roots.splice(0).forEach(drop); drops = []; arcs = []; worn.clear(); petals.clear(); },
     news(news) {
       const m = news as MoreRightNews, now = performance.now(), air = airOf(game);
-      if (m.t === 'hook') {
+      if (m.t === 'arc') {
+        const flies = m.by === game.you ? arcs.find(a => a.guessed) : undefined, { x, z, dir, far, wide } = m;
+        if (flies) Object.assign(flies, { dir, far, wide, guessed: false });
+        else arcs.push({ x, z, dir, far, wide, at: now, seed: Math.random(), ...airOfArc(m.element) });
+      } else if (m.t === 'hook') {
         const to = new THREE.Vector3(m.to[0], 0.12, m.to[1]), tint = tintOf('acorn_maul', m.element);
         const root = (who: number | null, x: number, z: number, i: number) => { const ribbon = new Ribbon(rootsOf(m.element)); ribbon.mesh.visible = false; group.add(ribbon.mesh); roots.push({ ribbon, at: now, from: to, who, end: new THREE.Vector3(x, 0.25, z), bends: (i % 2 ? 1 : -1) * (0.25 + (i * 0.37 % 1) * 0.3) }); };
         for (const [i, id] of m.who.entries()) { const imp = fight.imps.get(id); if (imp) root(id, imp.x, imp.z, i); }
@@ -143,7 +157,13 @@ function live(game: Game): Scene {
       for (const mesh of [arrows, tails]) { mesh.count = shot; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true; }
       arrows.material.opacity = RAINS.clear;
       const mine = fight.swings.get(game.you), me = game.people.get(game.you);
-      if (mine?.weapon === 'bloom_staff' && mine.move && me && mine.at > blew) { const edge = elementsOf(game).edges.get(game.you) ?? null; blew = mine.at; blast(me.shown.x, me.shown.z, specialOf('bloom_staff').reach, edge === 'frost' ? null : edge, now); }
+      if (mine?.weapon === 'bloom_staff' && mine.move && me && mine.at > blew) { blew = mine.at; blast(me.shown.x, me.shown.z, specialOf('bloom_staff').reach, edgeOf(game), now); }
+      // Your own doesn't wait for the server either. It leaves the blade in the middle of the slash.
+      if (mine?.weapon === 'moonsliver' && mine.move === WEAPONS.moonsliver.moves.length && me && mine.at > slashed && now >= whenOf(mine, WEAPONS.moonsliver.special.contact)) {
+        const { x, z } = me.shown, { dir } = mine; slashed = mine.at;
+        arcs.push({ x, z, dir, far: arcFar(game.land, x, z, dir, specialOf('moonsliver').reach), wide: ARC.wide, at: now, seed: Math.random(), ...airOfArc(edgeOf(game)), guessed: true });
+      }
+      arcs = arcs.filter(a => flyingArc(airOf(game), a, ARC, ARCS, now));
       for (const [who, w] of worn) if (now > w.until + 200 || !game.people.has(who)) worn.delete(who);
       petals.frame(now, passed, [...worn].map(([who, w]) => [w, game.people.get(who)!.shown] as const), airOf(game), FACING);
     },

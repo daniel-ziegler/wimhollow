@@ -27,7 +27,7 @@ export const food: StartScreen = app => {
       if (left <= 0) { stop(); return; }
       const at = performance.now();
       meal = { food: item, ends: at + left };
-      // Below the hearts, over the goals.
+      // Below your health, over the goals.
       document.getElementById('tracks')?.prepend(sign);
       sign.innerHTML = `<i>${picture(item, false, true)}</i><span></span>`; sign.title = foodSays(item); sign.hidden = false;
       if (!now) return;

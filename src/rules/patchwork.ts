@@ -383,6 +383,12 @@ export function drawOf(item: ItemId): number {
   const does = PIECES[item]?.chain?.does;
   return SPIRIT.on && does && does in COSTS ? COSTS[does as keyof typeof COSTS] : 0;
 }
+/** Whether a patch can do nothing at all without a pendant: a chain is paid for with its energy, and connectors and some charms are only about it. */
+export function needsPendant(item: ItemId): boolean {
+  const info = PIECES[item];
+  return !!info && (!!info.chain || !!info.conducts || ABOUT_ENERGY.has(item));
+}
+const ABOUT_ENERGY: ReadonlySet<ItemId> = new Set<ItemId>(['rain_barrel', 'swallow', 'full_moon', 'blood_thistle', 'kettle_drum']);
 /** Whether a patch does nothing where it is, although it could: it points at nothing, or nobody is in its area. */
 function idles(board: Board, id: number, { arrows, areas, chains, off }: Working): boolean {
   const { item } = board.pieces[id]!, info = PIECES[item]!;
