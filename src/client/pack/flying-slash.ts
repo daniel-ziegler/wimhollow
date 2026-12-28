@@ -1,5 +1,5 @@
 // What an element makes of a slash that leaves the blade and flies on (the right click of the Silver Sword, `Flight` in view/wind/wind.ts), and what that leaves on its way.
-// Fire is the slash itself, out of the same living fire as on the blade (one-flame.ts). Only its front flies. Each spot that the front passed goes on burning there for a moment, rises and is torn into tongues, as behind a swing (blaze.ts). So nothing in it is a picture that is moved along. It throws sparks and drips flames. The others are drawn over its air with the drawing that their swings have (TRAIL in edge.ts).
+// Fire is the slash itself, out of the same living fire as on the blade (one-flame.ts). Only its front flies. Each spot that the front passed goes on burning there for a moment and rises, as behind a swing (blaze.ts). Both have the same grain, long streaks along the slash, so that it reads as one cut. So nothing in it is a picture that is moved along. It throws sparks and drips flames. The others are drawn over its air with the drawing that their swings have (TRAIL in edge.ts).
 import * as THREE from 'three';
 import { clamp, mix, smooth } from '../../rules/numbers';
 import { tuned } from '../tune';
@@ -10,8 +10,9 @@ import type { Element } from './look';
 import type { OneFlame } from './one-flame';
 import { UNDER } from './one-flame';
 
-export const FLOWN = tuned('moonsliver', 'The element on the slash that flies', { wake: 120, sparks: 1, drips: 1, burns: 700, stays: 2600, others: 1 }, {
+export const FLOWN = tuned('moonsliver', 'The element on the slash that flies', { wake: 120, sparks: 0.5, drips: 1, burns: 700, stays: 2600, others: 1, across: 0, inner: 0 }, {
   wake: ['How long the air burns behind the slash, ms', 30, 400], sparks: ['How many sparks fly off', 0, 3], drips: ['How much it leaves on its way', 0, 3], burns: ['How long most flames burn on the ground, ms', 100, 2000], stays: ['How long a few of them burn, ms', 300, 5000], others: ['How strong the other elements are on it', 0, 1.5],
+  across: ['Grain of the fire: 0 along the slash, 1 across it', 0, 1], inner: ['Brightest: 0 at the front, 1 on the inside', 0, 1],
 });
 /** Every so many tiles of its way a spark flies off its fire, and every so many flames on the ground one burns on for longer. */
 const SPARKS = 0.17, STAYS = 4;
@@ -23,28 +24,35 @@ const AIR: { readonly [E in Element]?: number } = { lightning: 0.45, life: 0.5, 
 const ROWS = 160, ACROSS = 4, AHEAD = 0.22;
 /** vAt: tiles along the slash, tiles from its front edge backward, and how broad its body is there. */
 export const FLYING_VERTEX = /* glsl */`${UNDER} in vec3 aWay; out vec3 vAt; void main() { vAt = aWay; vec4 v = viewMatrix*vec4(position, 1.); gl_Position = projectionMatrix*v; vUnder = under(position.y, 0.); }`;
+/** The grain of its fire, the same in the front and in the air behind it, so that both are one piece. Long streaks lie along the slash, as they do behind a swing, and it gets darker from the front toward the inside. s: tiles along it. d: tiles behind the front. w: where that is on its way. inside: from 0 at the front to 1 where it ends. */
+const GRAIN = /* glsl */`float grained(float h, float s, float d, float w, float inside) {
+  if (h <= 0.) return h; float T = uTime;
+  float along = ns(vec2(s*.8 + T*1.4, d*4.6 - T*5.))*.7 + ns(vec2(s*2. - T*2., d*9. - T*8. + 40.))*.3, across = ns(vec2(s*8.5 + 4., w*1.5 - T*3.));
+  float n = (mix(along, across, uAcross) - .5)*1.5, light = .06 - .5*mix(inside, 1. - inside, uInner) + .55*uInner*inside;
+  return max(min(h, .07), h + (n + light)*smoothstep(.05, .45, h));
+}`;
 /** The front. What tears it lies still in the world, and the front runs through it: uCame is how far it has come. So its flames are others in every moment. */
-export const FLYING_FIRE = /* glsl */`in vec3 vAt; in float vUnder; uniform float uFrom, uTo, uCame;
+export const FLYING_FIRE = /* glsl */`in vec3 vAt; in float vUnder; uniform float uFrom, uTo, uCame, uAcross, uInner;
+${GRAIN}
 void main() {
-  float s = vAt.x, y = vAt.y, B = vAt.z, T = uTime, gone = 1. - uLeft, w = uCame - y, ends = clamp(min(s - uFrom, uTo - s)/1.1, 0., 1.), full = ends*(2. - ends);
-  float lick = ns(vec2(s*2.7 + T*.8, w*.8 + 4.)), small = ns(vec2(s*6.2 - T*1.7, w*1.7 + 30.)), tongue = lick*.65 + small*.35;
-  float far = B*(.2 + full*(.12 + 1.*smoothstep(.2, .8, tongue))), front = y + .2*(ns(vec2(s*3.7 - T*2., w*1.3 + T*3.)) - .25)*full;
-  float h = min(min(front/.13, (far - y)/(.2 + .3*B)), 1.) - .16 - (1. - full)*.6 - gone*(.5 + .9*small);
-  // Hotter and colder streaks go through it along its way, as they do on the blade.
-  float streak = ns(vec2(s*8.5 + 4., w*1.5 - T*3.)); if (h > 0.) h = max(min(h, .07), h + (streak - .55)*1.35*smoothstep(.08, .5, h) - .25*smoothstep(0., 1., y/max(.1, B)));
+  float s = vAt.x, y = vAt.y, B = vAt.z, T = uTime, gone = 1. - uLeft, ends = clamp(min(s - uFrom, uTo - s)/1.5, 0., 1.), full = ends*(2. - ends);
+  float far = B*(.1 + full*(.75 + .4*ns(vec2(s*1.1 + T*1.2, 4.)))), front = y + .07*ns(vec2(s*1.6 - T*2., T*1.5))*full;
+  float h = min(min(front/.13, (far - y)/(.2 + .4*B)), 1.) - .1 - (1. - full)*.5 - gone*(.5 + .7*ns(vec2(s*1.3, 30.)));
+  h = grained(h, s, y, uCame - y, clamp(y/max(.1, B)*.5, 0., 1.));
   // It ends by itself before the shape that it is drawn on does.
   h = min(h, min(min(y + ${AHEAD.toFixed(2)}, B*1.2 - y), min(s - uFrom, uTo - s) + .02)/.08 - .1);
   heat(h, uSolid, vUnder);
 }`;
 /** aWay: tiles along the slash, how far the front had come when it was here, and how much of its time is over since then. */
 export const WAKE_VERTEX = /* glsl */`${UNDER} in vec3 aWay; out vec3 vAt; void main() { vAt = aWay; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); vUnder = under(position.y, 0.); }`;
-export const WAKE_FIRE = /* glsl */`in vec3 vAt; in float vUnder; uniform float uFrom, uTo, uCame;
+export const WAKE_FIRE = /* glsl */`in vec3 vAt; in float vUnder; uniform float uFrom, uTo, uCame, uAcross, uInner;
+${GRAIN}
 void main() {
   float s = vAt.x, w = vAt.y, old = vAt.z, T = uTime; if (old >= 1. || w < 0.) discard;
-  // It wavers more and more in its place, and some rows of it go out long before others. That makes the tongues.
-  float x = s + (ns(vec2(w*1.6 - T*2.2, s*.8 + 9.)) - .5)*.7*old, ends = clamp(min(s - uFrom, uTo - s)/1.2, 0., 1.), row = ns(vec2(x*2.7 + 5., w*.32 + T*.7)), small = ns(vec2(x*6.5, w*.9 - T*1.8));
-  float lasts = (.05 + 1.1*smoothstep(.34, .8, row*.72 + small*.28))*ends, h = .34 + .2*row - 2.6*max(0., old - lasts*.6) - .3*old;
-  float streak = ns(vec2(x*8.5 + 4., w*1.5 - T*2.)); if (h > 0.) h = max(min(h, .07), h + (streak - .52)*1.2*smoothstep(.05, .4, h));
+  // It goes out from the back, a little sooner in some places than in others, so its inner side ends in a few broad tongues. It never opens a gap.
+  float ends = pow(sin(3.1416*clamp((s - uFrom)/max(.01, uTo - uFrom), 0., 1.)), .9), lasts = (.2 + .24*smoothstep(.15, .85, ns(vec2(s*1.05 + 5., w*.12 + T*.8))))*ends;
+  float h = min(.75, (lasts - old)*4.);
+  h = grained(h, s, uCame - w, w, clamp(old/max(.05, lasts), 0., 1.));
   h = min(h, min(min(s - uFrom, uTo - s), min(w, (1. - old)*1.5))/.12 - .1);
   heat(h, uSolid, vUnder);
 }`;
@@ -136,7 +144,7 @@ export class FlyingSlashes {
     }
     place.needsUpdate = to.needsUpdate = true; mesh.geometry.setDrawRange(0, (n - 1) * (ACROSS - 1) * 6); mesh.visible = s.shown = true;
     this.tune(mesh.material, e, now, 1 - over); u.uFrom!.value = rows[0]!.gone; u.uTo!.value = rows.at(-1)!.gone;
-    if (burns) { u.uCame!.value = came; u.uSolid!.value = 1; this.passes(key, rows, came, now); } else { u.uCame!.value = came; u.uWide!.value = broadest; u.uSolid!.value = Math.min(1, u.uSolid!.value * FLOWN.others * Math.min(1, 2 * (1 - over))); }
+    if (burns) { u.uCame!.value = came; u.uSolid!.value = 1; u.uAcross!.value = FLOWN.across; u.uInner!.value = FLOWN.inner; this.passes(key, rows, came, now); } else { u.uCame!.value = came; u.uWide!.value = broadest; u.uSolid!.value = Math.min(1, u.uSolid!.value * FLOWN.others * Math.min(1, 2 * (1 - over))); }
     // What it loses comes from anywhere along it but its very ends.
     const each = EACH[e] / Math.max(0.01, FLOWN.drips);
     for (; s.came + each < came; s.came += each) {
@@ -173,7 +181,7 @@ export class FlyingSlashes {
         const s = mix(newest.from, newest.to, i / (COLS - 1)), n = j * COLS + i; of(p, s, at).lerp(of(q, s, side), u); place.setXYZ(n, at.x, Math.max(aboveYou(at.x, at.z) + 0.03, at.y) + 0.4 * old ** 1.4, at.z); to.setXYZ(n, s, came, old);
       }
     }
-    place.needsUpdate = to.needsUpdate = true; const u = mesh.material.uniforms; this.tune(mesh.material, 'fire', now, 1); u.uFrom!.value = newest.from; u.uTo!.value = newest.to; u.uSolid!.value = 1;
+    place.needsUpdate = to.needsUpdate = true; const u = mesh.material.uniforms; this.tune(mesh.material, 'fire', now, 1); u.uFrom!.value = newest.from; u.uTo!.value = newest.to; u.uSolid!.value = 1; u.uCame!.value = newest.came; u.uAcross!.value = FLOWN.across; u.uInner!.value = FLOWN.inner;
     return true;
   }
   private sparks({ x, y, z }: THREE.Vector3, dir: number) {
