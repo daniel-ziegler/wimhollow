@@ -97,7 +97,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
   - Lucky finds keep to the steps too (`isPatchTime`). Tags are hidden until step `collections`, but count all the time (`client/tags-shown.ts`).
   - **Nobody may ever need the Patchwork to get on.** No goal, boss, puzzle or recipe asks for a patch. The two larger hearts are made of the smaller one, which are all patches.
   - A new patch needs a place in `PATCH_STEPS`, and in `PATCH_PARTS` if a boss or rock has to bring something first.
-  - `/?test=patches` goes through the steps with what a player has by then (`features/patch-tour.ts`), and `step=4` begins at one.
+  - `/?test=patches` has all steps on one screen (`client/ui/patch-plan.ts`), to change, approve and send to Claude as a comment. `step=4` plays from one with what a player probably has by then (`features/patch-tour.ts`, `client/ui/patch-tour.ts`). What an order can say, the suggestion and the warnings are in `rules/patch-plan.ts`. Nothing there changes the game: an approved order is put into `PATCH_STEPS` and `OPENS` by hand. Choosing 1 of 2 is only there so far.
   - Whoever played in a world where people sewed before there were steps keeps all that the group knew, and still sees Tags (`shareOut`, `beganEarlier`).
 - Patches that people win early wait in the bag, and pockets from levels are saved up.
 - `FIRST_PATCH` in `rules/teaches.ts` is the very first patch, the Ladybird: more damage, no drawback, and it works in the first pocket without being turned. Keep it that plain.

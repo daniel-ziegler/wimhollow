@@ -1,31 +1,27 @@
-// Only for trying: how the Patchwork stands when each step of rules/patch-order.ts opens (/?test=patches, and &step=4 behind it). The gear, the pockets and every patch that people can know by then.
+// Only for trying: playing an order of the patches (rules/patch-plan.ts) from any of its steps, at /?test=patches&step=4. The gear, the pockets and the patches that people have by then, and then the step opens.
+// Nothing of this runs on a server, because only a page of its own is ever prepared.
 import type { Adventure } from '../adventure';
-import type { ItemId } from '../items';
+import { isItemId, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
 import { cellsOf, FIELD, isPatch, pocketsIn, wornIn, type Board, type Cell } from '../patchwork';
-import { PATCH_STEPS, patchesOf, type StepId } from '../patch-order';
+import { PATCH_STEPS } from '../patch-order';
+import { pocketsAt, readPlan, standAt, suggestion, type Plan } from '../patch-plan';
 import type { Player } from '../world';
 import { wearAll } from './gear';
-import { boardOf, lay, liftPockets } from './patchwork';
+import { lift } from './levels';
+import { boardOf, lay } from './patchwork';
 
-interface Stop { wear: readonly ItemId[]; level: number; /** When it opens in the game, and what to try. */ when: string; line: string }
-const EARLY = ['thorn_sword', 'leather_boots'] as const, LATER = ['moonsliver', 'leather_boots', 'blue_pendant'] as const;
-export const TOUR: Record<StepId, Stop> = {
-  first: { wear: EARLY, level: 1, when: 'Right after the Seamantis', line: 'Only the Ladybird and the Cloth Heart. Put one on: does it need any explaining?' },
-  tricks: { wear: EARLY, level: 1, when: 'The next puzzle, once you have beaten 5 enemies with a patch on', line: 'The Mosquito and the Puffcap come together, so that there is something to choose. Each of the others comes with a puzzle of its own.' },
-  elements: { wear: EARLY, level: 2, when: 'Your first shrine, which gives you a 3rd pocket', line: 'The Fire Patch first, and then Lightning and Life.' },
-  price: { wear: EARLY, level: 4, when: 'Level 4, with 5 pockets', line: 'The Grumpy Stone: more of one thing for less of another. The others with a price follow.' },
-  energy: { wear: ['thorn_sword', 'leather_boots', 'blue_pendant'], level: 5, when: 'The Wartlock brings the blue pendant, and the next puzzle the first patch about energy', line: 'The Full Moon first. Before this, no patch says anything about energy.' },
-  chains: { wear: LATER, level: 5, when: 'Once you have used Shift 5 times', line: 'The Woodpecker and the Firecracker come together, because a chain takes two. Then a Glass Bead, then the rest, one at a time.' },
-  neighbours: { wear: LATER, level: 6, when: 'Level 6, with 7 pockets', line: 'The Sunflower first: now it matters what lies beside what.' },
-  collections: { wear: ['moonsliver', 'leather_boots', 'yellow_pendant'], level: 8, when: 'The Bellwether brings the yellow pendant', line: 'The Candle first. Tags and their bonuses show from here on, and not before.' },
-  benders: { wear: ['moonsliver', 'leather_boots', 'yellow_pendant'], level: 10, when: 'Once you have used a patch of the step before', line: 'The Wind Patch first. These change how others work, so they come last.' },
-};
-/** The step that an address asks for, by its number or its name. */
-export const stopOf = (text: string | null): StepId | null => (text === null ? null : PATCH_STEPS[Number(text) - 1]?.id ?? PATCH_STEPS.find(s => s.id === text)?.id ?? null);
-/** Every patch up to this step, the newest first, as the tray shows them. */
-export function patchesBy(id: StepId): ItemId[] {
-  return PATCH_STEPS.slice(0, PATCH_STEPS.findIndex(s => s.id === id) + 1).reverse().flatMap(s => patchesOf(s.id)).filter(isPatch);
+export interface Playing { plan: Plan; at: number }
+/** The step that an address asks for, by its number or its name, in the order that it brings along or else in the suggested one. */
+export function playingOf(asked: { get(key: string): string | null }): Playing | null {
+  const text = asked.get('step');
+  if (text === null) return null;
+  const plan = readPlan(asked.get('plan')) ?? suggestion(), at = PATCH_STEPS.some(s => s.id === text) ? plan.steps.findIndex(s => s.id === text) : Number(text) - 1;
+  return plan.steps[at] ? { plan, at } : null;
 }
+/** Pages that play an order. Only these hear what the bar asks for. */
+const touring = new WeakSet<Adventure>();
+/** Whom the bar has just called, for the page's Situation. An empty text sends them away. */
+export const called = new WeakMap<Adventure, string>();
 
 /** All pockets on the cloth, close together and beside the gear, and nothing on them yet. */
 function withPockets(board: Board, pockets: number): Board {
@@ -38,14 +34,43 @@ function withPockets(board: Board, pockets: number): Board {
   }
   return { ...board, spaces };
 }
-/** Before anybody looks. The recipes are known in a world for trying. */
-export function prepareTour(adventure: Adventure, player: Player, id: StepId) {
-  const { wear, level } = TOUR[id];
-  adventure.give(player, { needle: 1, ...Object.fromEntries([...wear, ...patchesBy(id)].map(item => [item, id !== 'first' && patchesOf('first').includes(item) ? 2 : 1])) });
-  liftPockets(adventure, player, 1 + level);
+const recipeOf = (patch: ItemId) => recipesOf(true).find(id => RECIPES[id].makes === patch);
+/** The recipes that people know when this step opens: all but the patches that come with it or later. */
+export const knownAt = ({ plan, at }: Playing): RecipeId[] => { const { likely } = standAt(plan, at); return recipesOf(true).filter(id => !isPatch(RECIPES[id].makes) || likely.includes(RECIPES[id].makes)); };
+/** Before anybody looks. */
+export function prepareTour(adventure: Adventure, player: Player, { plan, at }: Playing) {
+  const { wear, level, likely } = standAt(plan, at);
+  touring.add(adventure);
+  adventure.give(player, { needle: 1, ...Object.fromEntries([...wear, ...likely].map(item => [item, 1])) });
+  lift(adventure, player, level);
   wearAll(adventure, player, Object.fromEntries(wear.map(item => [wornIn(item), item])));
-  if (id === 'first') return;
+  if (!at) return;
+  const board = withPockets(boardOf(adventure, player), pocketsAt(level));
   // By now they have a Ladybird on.
-  const board = withPockets(boardOf(adventure, player), 1 + level);
-  lay(adventure, player, { ...board, pieces: [...board.pieces, { item: 'ladybird', x: board.patch.x, y: board.patch.y, turn: 0 }] });
+  lay(adventure, player, { ...board, pieces: [...board.pieces, ...(likely.includes('ladybird') ? [{ item: 'ladybird' as const, x: board.patch.x, y: board.patch.y, turn: 0 }] : [])] });
+}
+/** They learn it as in the game, and get one right away, because nobody wants to gather for it here. */
+function bring(adventure: Adventure, player: Player, patches: readonly ItemId[]) {
+  for (const patch of patches) {
+    const recipe = recipeOf(patch);
+    if (recipe) adventure.learnFor(player, recipe);
+    if (!adventure.bag(player)[patch]) adventure.give(player, { [patch]: 1 });
+  }
+}
+/** The step opens, once they look. */
+export const openTour = (adventure: Adventure, player: Player, { plan, at }: Playing) => { bring(adventure, player, standAt(plan, at).first); };
+/** What the bar asks for. open: the next step, with what it brings in gear and pockets. teach: one more patch. all: every patch of the steps before. foes: whom to fight. */
+export function hearTour(adventure: Adventure, player: Player, { open, plan, teach, all, foes }: Record<string, unknown>) {
+  if (!touring.has(adventure)) return;
+  if (typeof foes === 'string') called.set(adventure, foes);
+  if (typeof teach === 'string' && isItemId(teach) && isPatch(teach)) bring(adventure, player, [teach]);
+  const order = readPlan(plan);
+  if (!order) return;
+  if (typeof all === 'number' && order.steps[all]) for (const patch of standAt(order, all).before) if (!adventure.bag(player)[patch]) adventure.give(player, { [patch]: 1 });
+  if (typeof open !== 'number' || !order.steps[open]) return;
+  const { wear, level, first } = standAt(order, open), fresh = wear.filter(item => !adventure.bag(player)[item]);
+  lift(adventure, player, level);
+  for (const item of fresh) { adventure.give(player, { [item]: 1 }); adventure.news('bag', { got: item }, player); }
+  if (fresh.length) wearAll(adventure, player, Object.fromEntries(wear.map(item => [wornIn(item), item])));
+  bring(adventure, player, first);
 }
