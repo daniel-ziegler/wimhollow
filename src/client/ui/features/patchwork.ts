@@ -29,7 +29,7 @@ import './patchwork.css';
 import { appears, auras, back, bridge, edgeLit, GROUND, halo, LINE, linen, MOTES, seam, veil, type Helps } from './patchwork-cloth';
 import { allOf, clothAt, clothsOf, clusterAt, framed, handleOf, inGroup, joined, placeGroup, toggled } from './patchwork-group';
 import { mostLogical, OTHERWISE, SNAP, type Spot as Near } from './patchwork-snap';
-import { backAgain, between, fliers, SWAPS, play, swapMark, swapped, swapWays, type Swap } from './patchwork-swap';
+import { backAgain, between, fliers, SWAPS, play, showWay, swapMark, swapped, swapWays, type Swap } from './patchwork-swap';
 import { besideIt, isFirst, roomForPiece, roomForPockets, ShowsHow, tints, verdict, wasFirst, whyNoRoom } from './patchwork-place';
 import { sumCards } from './patchwork-sum';
 import type { StartScreen } from './screen';
@@ -358,7 +358,11 @@ export const patchwork: StartScreen = app => {
     return regears.tried;
   }
   /** What the swap does, in words. */
-  const swapText = ({ moves, bags }: Swap, h: Held) => { const names = (all: readonly ItemId[]) => all.map(item => ITEMS[item].name).join(' and '); return [...(moves.length ? [`${'from' in h && h.from < 0 ? 'Moves aside:' : 'Swaps with'} ${names(moves.map(m => m.from.item))}`] : []), ...(bags.length ? [`${names(bags.map(p => p.item))} ${bags.length > 1 ? 'go' : 'goes'} back to your patches`] : [])].join('. '); };
+  const swapText = ({ moves, bags }: Swap, h: Held) => {
+    const names = (all: readonly Placed[]) => all.map(p => ITEMS[p.item].name).join(' and '), away = bags.length ? `${names(bags)} ${bags.length > 1 ? 'go' : 'goes'} back to your patches` : '';
+    if (!moves.length) return `Let go: ${away}`;
+    return `Let go ${'from' in h && h.from < 0 ? `to move ${names(moves.map(m => m.from))} over` : `to swap with ${names(moves.map(m => m.from))}`}${away && `. ${away}`}`;
+  };
   /** What comes of letting go there: where there is no room, it changes places with what is in the way. */
   function best(h: Held, at: Cell): Try {
     const other = regear(h, at);
@@ -544,6 +548,7 @@ export const patchwork: StartScreen = app => {
     const find = (p: Placed) => { const id = shown.pieces.findIndex(o => o.item === p.item && o.x === p.x && o.y === p.y); return id < 0 ? null : svg.querySelector<SVGGElement>(`[data-piece="${id}"]`); };
     if (dropped) { const { swap, placed } = dropped; dropped = null; play(svg, swap, placed && find(placed), find, asItLies); }
     else if (made && !makesRoom && news) backAgain(made, find);
+    showWay(svg, makesRoom);
     made = makesRoom;
     if (lights_ !== drawnLights) glows.innerHTML = drawnLights = lights_;
     greet(); element.classList.toggle('fights', fights); element.classList.toggle('moving', moving);
