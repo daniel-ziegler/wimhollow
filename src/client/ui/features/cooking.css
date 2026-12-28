@@ -264,6 +264,8 @@
 #cook .row:has(.times:not([hidden])) { gap: calc(14 * var(--p)); }
 #cook .go.batch { white-space: nowrap; }
 @media (min-width: 600px) {
+  /* The label stays clear of the button, which is closer here. */
+  #cook .slots:has(+ .does .times:not([hidden])) .pinch em { translate: -66% 0; }
   #cook .slots:has(+ .does .times:not([hidden])) { gap: calc(3 * var(--p)); }
   #cook .does:has(.times:not([hidden])) .go { width: calc(200 * var(--p)); min-width: 0; padding: 0 calc(8 * var(--p)); }
 }
@@ -276,3 +278,10 @@
   #cook .does:has(.times:not([hidden])) .go { width: calc(165 * var(--p)); }
   #cook .does .go.batch img { display: none; }
 }
+
+/* The flip of the pan: a ring closes around it, and the moment is when the two meet. */
+#hud #cook-flip { position: fixed; left: 0; top: 0; z-index: 3; width: 7.5rem; height: 7.5rem; min-height: 0; padding: 0; border: 4px solid #1d1830; border-radius: 50%; outline: 4px solid #fff3c0; outline-offset: -8px; background: none; box-shadow: none; pointer-events: auto; cursor: pointer; touch-action: none; }
+#hud #cook-flip[hidden] { display: none; }
+#cook-flip i { position: absolute; inset: -4px; border: 5px solid #fff3c0; border-radius: 50%; scale: var(--ring, 1); filter: drop-shadow(0 0 2px #1d1830) drop-shadow(0 0 1px #1d1830); }
+#cook-flip span { position: absolute; left: 50%; top: calc(100% + .4rem); translate: -50% 0; padding: .3rem .9rem .35rem; border: 3px solid #1d1830; border-radius: 1rem; background: var(--button); color: #1d1830; font: 600 1.15rem/1.1 Fredoka, sans-serif; }
+#hud #cook-flip.now { outline-color: #8fd8c4; } #cook-flip.now i { border-color: #8fd8c4; } #cook-flip.now span { background: #8fd8c4; }
