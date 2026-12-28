@@ -30,8 +30,8 @@ const SHOTS = tuned('willow_bow', 'Heavy shot', { full: HEAVY.full, tap: HEAVY.d
 
 /** Its middle, which it spins around: the top of the blade and the end of the grip are just as far from there, so that both run along one circle. BLADE and GRIP: where on it they are. */
 const MIDDLE = [0.12, 0.55] as const, REACH = 0.66, BLADE = 1.48, GRIP = -1.72;
-/** It spins in one flat plane that leans a little toward the camera, so that its circle looks round. A plane that turned along would wobble. */
-const FLAT = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0).lerp(new THREE.Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ'))), 0.45).normalize());
+/** It spins parallel to the ground, like everything that lies flat here, so its circle looks wider than high. */
+const FLAT = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0));
 /** It is drawn a little behind where it is, by so many milliseconds, which rounds off its way. */
 const SOFT = 28;
 interface Flight { by: number; element: Element | null; dir: number; at: THREE.Vector3; /** Where it is drawn. */ shown: THREE.Vector3; since: number; /** When it turned around. */ home: number | null; left: number }
