@@ -39,9 +39,8 @@
 #patch-plan .menu[hidden] { display: none; }
 #patch-plan .card { display: grid; gap: .8rem; width: min(22rem, 100%); box-sizing: border-box; padding: 1rem; border: 3px solid #1d1830; border-radius: 1.2rem; background: #fff6df; }
 #patch-plan .card header { display: flex; align-items: center; gap: .7rem; }
-#patch-plan .card header h2 { flex: 1; }
 #patch-plan .card header img { width: 3rem; height: 3rem; object-fit: contain; }
-#patch-plan .card header button { min-width: 2.75rem; padding: 0; }
+#patch-plan .card header button { margin-left: auto; min-width: 2.75rem; padding: 0; }
 @media (max-width: 740px) {
   #patch-plan .top { position: static; }
   #patch-plan label, #patch-plan select { width: 100%; }

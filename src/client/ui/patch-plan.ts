@@ -1,4 +1,5 @@
 // The order of the patches on one screen, only at /?test=patches: move patches and steps, choose what opens each, read what can't work, play from any step, approve, and send it all to Claude.
+// Only the order and the notes on it belong to this page. Everything about a patch is what the game itself shows: ITEMS, picture() and tipText(). Never write a name, a number or a text of a patch here.
 // Nothing here changes the game. What an order may say, and what is wrong with one, is in rules/patch-plan.ts.
 import type { ItemId } from '../../rules/items';
 import { ITEMS } from '../../rules/items';
@@ -7,7 +8,10 @@ import { query, TEST } from '../address';
 import { draft, isSuggested, keepDraft, linkTo } from './patch-kept';
 import { picture } from './pictures';
 import { canSend, copiesInstead, describeSetup, onCopyInstead, sendSetup } from './setup';
-import { MORE_TIPS, patchLines, Tip } from './tip';
+import { SEWS } from './stats';
+import { fetchPage, VERSION } from '../still';
+import { keptHere } from './pane';
+import { Tip, tipText } from './tip';
 import { hands } from '../hands';
 import './patch-plan.css';
 
@@ -27,8 +31,12 @@ export function warnings(all: readonly Problem[]): string[] {
 }
 const options = <T extends string>(ids: readonly T[], says: (id: T) => string, now: T) => ids.map(id => `<option value="${id}"${id === now ? ' selected' : ''}>${says(id)}</option>`).join('');
 
-export function patchPlan() {
-  if (TEST !== 'patches' || query.get('step') !== null) return;
+/** The page asks so often whether there is a newer build. */
+const ASKS_MS = 30_000, PLACE = 'patch-plan-at';
+/** Says whether it is open. */
+export function patchPlan(): boolean {
+  if (TEST !== 'patches' || query.get('step') !== null) return false;
+  SEWS.always = true;
   const mine = draft(), box = document.createElement('section'), menu = document.createElement('div'), tips = document.createElement('div');
   let sure = false, busy = false, said = '', picked: ItemId | null = null, dragged: ItemId | null = null;
   box.id = 'patch-plan'; box.setAttribute('aria-label', 'The order of the patches'); menu.className = 'menu'; menu.hidden = true; menu.setAttribute('role', 'dialog');
@@ -54,7 +62,7 @@ export function patchPlan() {
   }
   function shift(step: PlanStep, to: number) { const all = steps(), from = all.indexOf(step); if (to < 0 || to >= all.length || to === from) return; all.splice(from, 1); all.splice(to, 0, step); changed(...all.slice(Math.min(from, to), Math.max(from, to) + 1)); }
 
-  const chip = (item: ItemId, opens: boolean, still = false) => `<button type="button" class="chip${opens ? ' opens' : ''}" data-patch="${item}"${hands.touch ? '' : ` data-tip="plan-${item}"`}${still ? '' : ' draggable="true"'}>${picture(item)}<span>${nameOf(item)}</span></button>`;
+  const chip = (item: ItemId, opens: boolean, still = false) => `<button type="button" class="chip${opens ? ' opens' : ''}" data-patch="${item}"${hands.touch ? '' : ` data-tip="${item}"`}${still ? '' : ' draggable="true"'}>${picture(item)}<span>${nameOf(item)}</span></button>`;
   function row(step: PlanStep, at: number, problems: readonly string[]): string {
     const { id } = step, done = mine.approved.has(id), note = mine.comments[id] ?? '', first = step.patches.slice(0, step.first), rest = step.patches.slice(step.first);
     const head = `<header><b class="nr">${at + 1}</b><div><h2>${nameOfStep(id)}</h2><p>${IDEAS[id]}</p></div>${done ? '' : `<span class="moves"><button type="button" data-do="up" aria-label="Move this step up"${at ? '' : ' disabled'}>↑</button><button type="button" data-do="down" aria-label="Move this step down"${at < steps().length - 1 ? '' : ' disabled'}>↓</button></span>`}</header>`;
@@ -74,7 +82,7 @@ export function patchPlan() {
     picked = patch; menu.hidden = !patch;
     if (!patch) return;
     const home = homeOf(patch), i = home ? home.patches.indexOf(patch) : -1, opens = home !== null && i < home.first, settled = home !== null && mine.approved.has(home.id);
-    menu.innerHTML = `<div class="card"><header>${picture(patch)}<h2>${nameOf(patch)}</h2><button type="button" data-menu="close" aria-label="Close">✕</button></header><div class="tip-text">${patchLines(patch)}</div>`
+    menu.innerHTML = `<div class="card"><header>${picture(patch)}<button type="button" data-menu="close" aria-label="Close">✕</button></header>${tipText(patch)}`
       + `<label>Step<select data-to>${steps().map((s, n) => `<option value="${s.id}"${s === home ? ' selected' : ''}>${n + 1}. ${nameOfStep(s.id)}</option>`).join('')}<option value=""${home ? '' : ' selected'}>Set aside</option></select></label>`
       + `${home ? `<button type="button" data-menu="first">${opens ? 'Let it come later' : 'Open the step with it'}</button>` : ''}${settled ? '<p>Changing it takes back your approval of this step.</p>' : ''}</div>`;
     menu.querySelector<HTMLElement>('select')!.focus();
@@ -122,8 +130,21 @@ export function patchPlan() {
   describeSetup(() => ({ link: linkTo(mine.plan), plan: planText(mine.plan), approved: [...mine.approved], comments: mine.comments }));
   onCopyInstead(draw);
   document.body.append(box);
-  // What the patch does, as in the menu. The game's own tooltip would only say that nobody here has a Needle.
-  for (const item of [...steps().flatMap(s => s.patches), ...mine.plan.aside]) MORE_TIPS.set(`plan-${item}`, () => `<div class="tip-text"><h2>${nameOf(item)}</h2>${patchLines(item)}</div>`);
   new Tip(box, tips);
+  if (mine.fresh.length) { keepDraft(mine); said = `New in the game since you were here: ${mine.fresh.map(nameOf).join(', ')}.`; }
   draw();
+  box.scrollTop = keptHere.read<number>(PLACE) ?? 0; keptHere.write(PLACE, null);
+  // An open page changes to a newer build by itself, because the game's own line about it lies behind this screen. The order is kept in the browser.
+  let asked = performance.now(), loading = false;
+  const renew = async () => {
+    if (loading || document.hidden || busy || picked || dragged || box.contains(document.activeElement) && document.activeElement!.matches('input, select')) return;
+    asked = performance.now(); loading = true;
+    try {
+      const { build, made } = await (await fetch(VERSION, { cache: 'no-store' })).json() as { build: string; made: number };
+      if (made > __MADE__ && build !== __BUILD__ && await fetchPage(build) && !busy && !picked && !dragged) { keptHere.write(PLACE, box.scrollTop); location.reload(); }
+    } catch { /* the next time */ } finally { loading = false; }
+  };
+  setInterval(() => { if (performance.now() - asked > ASKS_MS) void renew(); }, 5000);
+  document.addEventListener('visibilitychange', () => { void renew(); });
+  return true;
 }

@@ -103,7 +103,9 @@ RATE.bends = () => made()?.bends ?? [];
 export const pieceNow = (item: ItemId): SlotBuild | null => { const { wear } = itemInfo(item), piece = wear ? made()?.slots[wear] : null; return piece?.item === item ? piece : null; };
 const changed = (piece: SlotBuild | null) => !!piece && JSON.stringify(numbersOf(piece)) !== JSON.stringify(numbersOf(plain(piece.item)));
 /** Whether you have a needle. Without one, nothing says a word about the board. */
-export const sews = () => (who()?.bag.needle ?? 0) > 0;
+export const sews = () => SEWS.always || (who()?.bag.needle ?? 0) > 0;
+/** For a page about patches where nobody has a bag. */
+export const SEWS = { always: false };
 
 const ORDER = [DAMAGE, JUMPS, HEALING, '', REACH, 'Speed', GLOWS, HEALTH];
 /** The table as HTML. Beside a number: how much more or less than what is worn in the same place. */

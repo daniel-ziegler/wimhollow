@@ -162,16 +162,9 @@ const corner: readonly Cell[] = [[0, 0], [1, 0], [0, 1]], near: Zone = { shape: 
 /** Does something for whatever is in its area, without an arrow. */
 const area = (cells: readonly Cell[], zone: Zone, to: 'gear' | 'patch' | 'all' | Kind, change: Change, more: { once?: true; smothers?: true; loner?: true } = {}): PieceInfo => { const { loner, ...rest } = more; return { cells, arrows: [], charm: true, sewn: { area: zone, to, change, ...rest }, ...(loner && { loner }) }; };
 
-/** Two ways for the Acorn Cup. The game has `anywhere`: more stacks of every element, wherever it lies. The combat page tries `joined`: it has to point at an element patch, and only that element gets them. */
-export const CUPS = { anywhere: bending({ most: 3 }, { most: 1 }), joined: bending({ most: 3 }, { most: 1, arrows: [[0, R]], binds: true }) } as const satisfies Record<string, PieceInfo>;
-export type CupWay = keyof typeof CUPS;
-export const cupNow = (way: CupWay) => { (PIECES as { [I in ItemId]?: PieceInfo }).acorn_cup = CUPS[way]; };
-
 /** Everything that can lie on the board. When a number changes here, change it in client/ui/tips.ts too. */
-/** Two ways for the Bramble Thorn, until one is chosen. arrow: as it is in the game, it hurts what lies on its left, which costs nothing while that side is empty. hits: enemies hit you harder instead, wherever it lies. The combat page (?test=feel) begins with the second. */
+/** pricks: how much harder enemies hit whoever has a Bramble Thorn on, each one. */
 export const THORN = { pricks: 0.07 };
-const THORNS = { arrow: between(one, { push: { stronger: 0.35 } }), hits: charm(one, [[0, R]], () => ({ stronger: 0.35, pricks: THORN.pricks })) };
-export const thornNow = (way: keyof typeof THORNS) => { (PIECES as { bramble_thorn: PieceInfo }).bramble_thorn = THORNS[way]; };
 export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   // It takes as many squares as a main hand and an off-hand together, and as many arrows.
   greatsword: wear(both, 6), frostfang: wear(both, 6), storm_staff: wear(both, 6), edelweiss_spear: wear(both, 6),
@@ -184,13 +177,13 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   yellow_pendant: wear(one, 3), blue_pendant: wear(one, 3),
   fire_patch: elemental('fire'), lightning_patch: elemental('lightning'), life_patch: elemental('life'), wind_patch: elemental('wind'), shadow_patch: elemental('shadow'), radiance_patch: elemental('radiance'),
   friendship_braid: { cells: one, arrows: [[0, R]], charm: true, braids: true, most: 1 },
-  acorn_cup: CUPS.anywhere, honey_drop: bending({ on: 'life', plus: { 'heals.friends': 1 } }), night_owl: bending({ on: 'shadow', hold: SHADOWS.hunt.hold }), tinderbox: bending({ on: 'fire', hold: { deepens: { part: 0.1, hits: 1 } } }),
+  acorn_cup: bending({ most: 3 }, { most: 1, arrows: [[0, R]], binds: true }), honey_drop: bending({ on: 'life', plus: { 'heals.friends': 1 } }), night_owl: bending({ on: 'shadow', hold: SHADOWS.hunt.hold }), tinderbox: bending({ on: 'fire', hold: { deepens: { part: 0.1, hits: 1 } } }),
 
   buckle: { cells: one, arrows: [[0, L], [0, R]], joins: true, free: true, most: 1 },
   forked_twig: { cells: [[0, 0], [1, 0], [2, 0], [1, 1]], arrows: [[0, L], [2, R]], passes: { in: 3 } },
   raindrop: { cells: one, arrows: [[0, R]], copies: true },
 
-  bramble_thorn: THORNS.arrow,
+  bramble_thorn: charm(one, [[0, R]], () => ({ stronger: 0.35, pricks: THORN.pricks })),
   quick_feather: between(one, { pull: { quicker: 0.35 }, free: { quicker: 0.12 } }),
   puffcap: charm(two, [[0, D], [1, R]], () => ({ bigger: 0.3 })),
   twin_cherry: between(two, { pull: { twice: true }, free: null }),

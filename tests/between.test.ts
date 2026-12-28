@@ -13,7 +13,7 @@ import { wearAll } from '../src/rules/features/gear';
 import { boardOf, lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId, WearSlot } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
-import { cellsOf, pack, pieceOf, settle, thornNow, unpack, waitWith, work, wornIn, wornOn } from '../src/rules/patchwork';
+import { cellsOf, pack, pieceOf, settle, unpack, waitWith, work, wornIn, wornOn } from '../src/rules/patchwork';
 import { SPIRIT } from '../src/rules/spirit';
 import { World } from '../src/rules/world';
 
@@ -145,8 +145,6 @@ it('Life Steal, Speed and shorter cooldowns have a limit, however many patches t
 
 it('every whole board to try has room for its pieces, and all of its patches work', () => {
   SPIRIT.on = true;
-  // As on the page where people try them.
-  thornNow('hits');
   try {
     for (const id of SEWN_IDS) {
       const board = sewnBoard(id), { arrows, areas, chains: links, cools, guards, healths, tags } = work(board);
@@ -154,7 +152,7 @@ it('every whole board to try has room for its pieces, and all of its patches wor
       expect(boardOfFeel(sewnFeel(id)), id).not.toBeNull();
       board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || (p.item === 'pocket_watch' && cools > 0) || healths.has(n) || (p.item === 'rainbow_ribbon' && tags.fire.from.includes(n)) || (p.item === 'bluebell' && guards > 0) || !!pieceOf(p.item)!.bends || !!pieceOf(p.item)!.conducts, `${id}: ${p.item}`).toBe(true); });
     }
-  } finally { SPIRIT.on = false; thornNow('arrow'); }
+  } finally { SPIRIT.on = false; }
 });
 
 it('a chain that points in a circle ends, and what it uses for free never begins another one', () => {
