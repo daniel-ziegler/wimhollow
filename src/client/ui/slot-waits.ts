@@ -11,7 +11,7 @@ import './slot-waits.css';
 const mouse = (button: string) => `<svg viewBox="0 0 20 26" aria-hidden="true"><path d="${button}" fill="#f0634a"/><path d="M10 2a7 7 0 0 1 7 7v8a7 7 0 0 1-14 0V9a7 7 0 0 1 7-7ZM10 2v9M3 11h14" fill="none" stroke="#1d1830" stroke-width="2.4"/></svg>`;
 const KEYS: Record<WearSlot, string> = { weapon: mouse('M10 2v9H3V9a7 7 0 0 1 7-7Z'), offhand: mouse('M10 2v9h7V9a7 7 0 0 0-7-7Z'), boots: 'Space', pendant: 'Shift' };
 /** What lies over the picture of a slot. With the newer kind of gear a main hand has both mouse buttons. An empty slot has no key, because there is nothing to press. */
-export const slotSigns = (slot: WearSlot, empty: boolean) => `${SIGNS}${empty ? '' : `<kbd aria-hidden="true">${KEYS[slot]}</kbd>`}`;
+export const slotSigns = (slot: WearSlot, empty: boolean) => `${SIGNS}${slot === 'weapon' ? `<span class="hand" role="img">${picture('helping_hand', false, true)}</span>` : ''}${empty ? '' : `<kbd aria-hidden="true">${KEYS[slot]}</kbd>`}`;
 const LOCK = '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="#1d1830" stroke-width="5.4"/><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="#fff8e4" stroke-width="2.2"/><rect x="4" y="10.5" width="16" height="11.5" rx="2.5" fill="#f3c64f" stroke="#1d1830" stroke-width="2.2"/><path d="M12 14.5v3.5" stroke="#1d1830" stroke-width="2.6" stroke-linecap="round"/></svg>';
 const SIGNS = '<i class="wait"></i><b class="left" aria-hidden="true"></b><i class="charges"></i>';
 /** Whether there is anything to press the right button for. A shield is held up. */
@@ -25,6 +25,7 @@ export interface SlotState {
   /** Milliseconds until it is ready, and how long the whole wait is. */
   left: number; every: number;
   /** It is in use right now, such as a raised shield. */ on?: boolean;
+  /** A Helping Hand is on it: it helps friends for less damage, or does full damage because nobody is near. */ hand?: 'none' | 'helps' | 'alone';
   /** There isn't enough spirit energy for it. */ short?: boolean;
   /** There is no right click before there is a pendant, whose energy it needs. */ locked?: boolean;
   /** The red dot: raising the shield will taunt. */ taunts?: boolean;
@@ -46,14 +47,15 @@ export class SlotWaits {
       if (!found) return;
       this.shown.set(slot, old = { slot: found, text: '', waits: old?.waits ?? false });
     }
-    const { on = false, short = false, locked = false, taunts = false, charges } = state, waits = state.left > 0, long = state.every >= LONG;
+    const { on = false, short = false, locked = false, taunts = false, hand = 'none', charges } = state, waits = state.left > 0, long = state.every >= LONG;
     const full = waits ? Math.round((1 - Math.min(1, state.left / state.every)) * 100) / 100 : 1, seconds = waits && long ? Math.ceil(state.left / 1000) : '';
-    const text = [full, seconds, on, short, locked, taunts, charges].join();
+    const text = [full, seconds, on, short, locked, taunts, hand, charges].join();
     if (text !== old.text) {
       old.text = text;
       const { slot: at } = old;
       at.style.setProperty('--full', String(full));
-      at.classList.toggle('waiting', waits); at.classList.toggle('up', on); at.classList.toggle('short', short); at.classList.toggle('locked', locked); at.classList.toggle('taunts', taunts);
+      at.classList.toggle('waiting', waits); at.classList.toggle('up', on); at.classList.toggle('short', short); at.classList.toggle('locked', locked); at.classList.toggle('taunts', taunts); at.classList.toggle('helps', hand !== 'none'); at.classList.toggle('alone', hand === 'alone');
+      at.querySelector('.hand')?.setAttribute('aria-label', hand === 'alone' ? 'Helping Hand: no friend near, full damage' : 'Helping Hand: helps friends, less damage');
       at.querySelector('.left')!.textContent = String(seconds);
       at.querySelector('.charges')!.innerHTML = charges && charges[1] > 1 ? Array.from({ length: charges[1] }, (_, i) => `<i class="${i < charges[0] ? 'has' : ''}"></i>`).join('') : '';
     }

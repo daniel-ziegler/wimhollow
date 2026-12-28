@@ -3,9 +3,10 @@
 import type { ItemId } from './items';
 
 /** weaker: this part less damage to enemies. alone: with no friend within `near` tiles, whoever holds it gets this part of the healing, once for each combo that hits.
+ * lifts: 1 and whoever has no friend near does full damage and gets nothing for themselves, 0 and they keep the cost and get `alone`. waits: a friend has to be there or gone for so long, in milliseconds, before that changes.
  * life: how many times as much a staff heals that has Life too and so could heal anyway. wide: how much further a blow or a bolt reaches for a friend, in tiles.
  * aims: a beam goes to a friend who is hurt unless an enemy is nearer to the pointer by more than this. twirl: what the last hit of the Silver Staff heals. bolt: what its bolt heals, for a quick press and for a full charge. */
-export const HELPING = { weaker: 0.35, alone: 0.25, near: 8, life: 1.5, wide: 0.7, aims: 1, twirl: 18, bolt: [6, 14] as [number, number] };
+export const HELPING = { weaker: 0.35, alone: 0.25, near: 8, lifts: 1, waits: 3000, life: 1.5, wide: 0.7, aims: 1, twirl: 18, bolt: [6, 14] as [number, number] };
 export const AID_IDS = ['guard', 'strong', 'quick'] as const;
 export type AidId = (typeof AID_IDS)[number];
 /** What friends get for a while. much: this part less damage taken, more damage, or more Speed. lasts: in milliseconds, long enough that whoever goes on fighting keeps it up. */

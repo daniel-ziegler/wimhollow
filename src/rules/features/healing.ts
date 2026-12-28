@@ -62,6 +62,8 @@ export type HealingNews =
   /** Someone's Balm Leaf did its work for these people, also for those who had full health. */
   | { balm: number; to: number[] }
   | { glow: number; ms: number }
+  /** Only to whoever it is about: whether their weapon has a Helping Hand, and whether it does full damage because no friend is near. */
+  | { hand: 'none' | 'helps' | 'alone' }
   /** Someone's weapon with a Helping Hand gave this person something for a while, see aid.ts. */
   | { aid: number; kind: AidId; ms: number }
   /** The garden of 8 Life tags did its work around someone, for these people. */

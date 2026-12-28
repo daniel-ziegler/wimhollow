@@ -207,6 +207,8 @@ export class Fight {
 
   /** Whether you keep up the beam of your Wooden Staff. One press begins it and the next ends it. ui/features/combat.ts asks for one cast after the other meanwhile. */
   channel = false;
+  /** Whether your weapon has a Helping Hand, and whether it does full damage because no friend is near. */
+  hand: 'none' | 'helps' | 'alone' = 'none';
   /** Whether a press starts and stops what you hold, instead of one swing. */
   get channels() { return this.weapon === 'bloom_staff'; }
   /** The swing of someone's beam ends at once, and yours may begin again. */
