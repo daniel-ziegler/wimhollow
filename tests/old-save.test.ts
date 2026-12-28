@@ -42,9 +42,10 @@ it('exchanges gear from before the pendants held energy, once, and loses nothing
   const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
   const map = LANDS[WORLDS.gear]();
   let now = 1e12;
+  const heard: string[] = [];
   const open = (...names: string[]) => {
     const room = new Room(map, new Save(db), () => now, undefined, { save: new AdventureSave(db), testing: true, gear: true, random: () => 0.5 });
-    for (const name of names) room.connect({ send: () => {}, close: () => {} }).message(JSON.stringify({ t: 'hello', name }));
+    for (const name of names) room.connect({ send: m => { heard.push(m); }, close: () => {} }).message(JSON.stringify({ t: 'hello', name }));
     const adventure = room['adventure']!, step = () => { for (let i = 0; i < 20; i++) { now += 50; room.step(); } };
     step();
     return { adventure, step, who: (name: string) => [...adventure.players.values()].find(p => p.name === name)! };
@@ -56,6 +57,10 @@ it('exchanges gear from before the pendants held energy, once, and loses nothing
   save.note('patchwork:board:ada', { patch: [3, 2, 0], spaces: [], pieces: [['moonsliver', 2, 1, 0], ['silver_knives', 3, 1, 0], ['leather_boots', 5, 2, 0], ['fire_pendant', 1, 2, 0], ['ladybird', 4, 2, 0], ['buckle', 2, 0, 0]] });
   bagOf('ben', { acorn_shield: 1, thorn_sword: 1 });
   save.note('gear:ben', { weapon: null, offhand: 'acorn_shield', boots: null, pendant: null });
+  // Her only pocket beside the sword is taken, so the sword loses its lightning, and she hears why.
+  bagOf('cleo', { needle: 1, moonsliver: 1, lightning_pendant: 1, ladybird: 1 });
+  save.note('gear:cleo', { weapon: 'moonsliver', offhand: null, boots: null, pendant: 'lightning_pendant' });
+  save.note('patchwork:board:cleo', { patch: [3, 2, 0], spaces: [], pieces: [['moonsliver', 2, 1, 0], ['lightning_pendant', 1, 2, 0], ['ladybird', 3, 2, 0]] });
   save.recipe('lightning_pendant');
   const { id } = first.add('storage_chest', 60.5, 60.5, { fire_pendant: 2, fire_patch: 1, branch: 3 });
   first.add('loot', 62.5, 60.5, { item: 'buckle', count: 1 });
@@ -73,6 +78,8 @@ it('exchanges gear from before the pendants held energy, once, and loses nothing
     expect(adventure.thingsOf('loot').map(t => t.state.item).sort()).toEqual(['beeswax', 'stone', 'wobble_stone']);
     expect(adventure.knows('lightning_pendant')).toBe(false);
     expect(adventure.knows('bolt_patch')).toBe(true);
+    expect(adventure.bag(who('Cleo'))).toMatchObject({ lightning_patch: 1, bolt_patch: 1, yellow_pendant: 1, ladybird: 1 });
+    expect(heard.filter(m => m.includes('Your Silver Sword has no element')).length).toBe(times + 1);
     const was = adventure.recall('olderGear:before:ada') as unknown as { bag: Items; gear: unknown; board: unknown };
     expect(was.bag).toMatchObject({ fire_pendant: 1, buckle: 1 });
     expect(unpack(was.board)?.pieces.length).toBe(6);
