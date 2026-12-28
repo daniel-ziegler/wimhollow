@@ -1,8 +1,9 @@
-// The small menu that Escape opens once nothing else is left to close: sound, how close the world is, and how large the interface is. Phones have a small round button for it below the map.
+// The small menu that Escape opens once nothing else is left to close: sound, how close the world is, how large the interface is, and how finely the picture is drawn. Phones have a small round button for it below the map.
 // It holds nothing else on purpose. The world goes on behind it, and you can still walk.
 import { DEV, side } from './features/screen';
 import { hiddenSwitch } from './dev-mode';
 import { kept } from './pane';
+import type { Pick } from '../quality';
 import './menu.css';
 
 /** What it turns on and off, and what it moves. Whoever has the sounds and the view gives them. */
@@ -10,6 +11,7 @@ interface Ways {
   sound: { readonly on: boolean; toggle(): void } | null;
   /** at: how close now, where 1 is as the game begins. by: above 1 for closer. */
   zoom: { at(): number; by(factor: number): void } | null;
+  quality: { pick: Pick } | null;
 }
 const STEP = 1.15, KEPT = 'zoom';
 /** The size of everything that lies over the world, in percent. public/still.js sets it before the page shows. */
@@ -26,7 +28,7 @@ function resize(to: number) {
 const COG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>';
 
 export class Menu {
-  readonly ways: Ways = { sound: null, zoom: null };
+  readonly ways: Ways = { sound: null, zoom: null, quality: null };
   private readonly box = document.createElement('div');
   private readonly way = document.createElement('button');
   private readonly draws: (() => void)[] = [];
@@ -41,7 +43,7 @@ export class Menu {
     shut.type = way.type = 'button'; shut.className = 'shut'; shut.textContent = '×'; shut.setAttribute('aria-label', 'Close the menu');
     shut.addEventListener('click', () => this.show(false));
     card.append(title, shut);
-    const { sound, zoom } = this.ways;
+    const { sound, zoom, quality } = this.ways;
     if (sound) this.row(card, 'Sound', [['Off', () => { if (sound.on) sound.toggle(); }, () => !sound.on], ['On', () => { if (!sound.on) sound.toggle(); }, () => sound.on]]);
     if (zoom) {
       const by = (factor: number) => { zoom.by(factor); kept.write(KEPT, zoom.at()); };
@@ -49,6 +51,7 @@ export class Menu {
       box.addEventListener('wheel', e => { by(Math.exp(-e.deltaY * 0.0012)); this.draw(); }, { passive: true });
     }
     this.steps(card, 'Interface size', () => `${sizeNow()}%`, ['Smaller', 'Larger'], way => resize(sizeNow() + way * SIZE.step));
+    if (quality) this.row(card, 'Picture', ([['Low', 'low'], ['Normal', 'normal'], ['Auto', 'auto']] as const).map(([text, pick]) => [text, () => { quality.pick = pick; }, () => quality.pick === pick]));
     box.append(card);
     box.addEventListener('click', e => { if (e.target === box) this.show(false); });
     way.id = 'menu-way'; way.innerHTML = COG; way.setAttribute('aria-label', 'Menu');

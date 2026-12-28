@@ -30,7 +30,7 @@ import { ahead } from '../ahead';
 import { openAt, Opening } from '../opening';
 import { Masks } from './hidden';
 import { clumpOf } from '../../../rules/solid-rocks';
-import { CROWN, growShapes, NO_SHAPES, type Blob, type Shape } from './shapes';
+import { CROWN, growShapes, isLeafy, NO_SHAPES, type Blob, type Shape } from './shapes';
 import { CUT, soilCovers, stanceOf } from './trunks';
 import { Unseen } from './unseen';
 import { cornerOf, heights, onBank } from '../waterfall/bank';
@@ -85,6 +85,10 @@ const isTree = (s: Scenery) => s.kind === 'oak' || s.kind === 'hollowtree';
 /** stub: only its stump. */
 interface Copy { item: Scenery; tilt: number; stub: boolean }
 interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh<THREE.InstancedBufferGeometry>; bed: Bed; scenery: Scenery[]; cleared: Uint8Array; /** What people put there, when its plants last grew. */ placed: string; /** Whether its plants have grown. Chunks off the picture get them one picture later than their ground. */ planted: boolean; /** Its flowers that shine at night, if it has some. */ lamp: Lamp | null }
+/** How far outside a chunk, in tiles, something still keeps its plants away. */
+const NEAR = 2;
+/** For how many pictures at most the trees wait until the backdrop has drawn all of them, and how many tiles you can go meanwhile. */
+const WAITS = 4, WAITS_WITHIN = 2.5;
 
 export class ForestView implements LandView {
   readonly group = new THREE.Group();
@@ -110,6 +114,11 @@ export class ForestView implements LandView {
   /** Called with the holes of the backdrop that shows now, whose treetops are then drawn on top of it. */
   private readonly left = (holes: Holes) => { copyHoles(this.paint.nearby.uniforms.uHole!.value as Holes, holes); for (const { mesh, near } of this.stands) if (near) { near.visible = holes.some(hole => hole.w > 0) && mesh.visible; near.count = mesh.count; } };
   private arranged = 0;
+  /** Whether the backdrop has drawn some of the trees but not all of them. If they were put in other places now, it would have to begin again, and where pictures are slow that happened with nearly every one. So they wait. */
+  halfway = false;
+  /** How many tiles past the edge of the picture the backdrop shows. */
+  beyond = 1.4;
+  private waited = 0;
   readonly lookFrom = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(42)); // 40 degrees down and turned 42, as the style guide says
   readonly shadows = false; // the ground map has them
   readonly settings: ForestSettings = usualSettings();
@@ -225,7 +234,7 @@ export class ForestView implements LandView {
     const masks = new Masks(this.paint.values.uStamps.value.image as HTMLCanvasElement);
     for (const shape of Object.keys(this.shapes) as Shape[]) this.shapes[shape].forEach((g, version) => {
       const stand = (form: THREE.BufferGeometry, whole: boolean) => {
-        const mesh = new THREE.InstancedMesh(form, shape === 'soil' ? this.paint.soil : this.paint.trees, 256);
+        const mesh = new THREE.InstancedMesh(form, shape === 'soil' ? this.paint.soil : isLeafy(form) ? this.paint.tops : this.paint.trees, 256);
         mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = -2; // first, so what they hide can be skipped
         const near = shape === 'oak' || shape === 'hollowtree' ? new THREE.InstancedMesh(form, this.paint.nearby, 0) : null;
         if (near) { near.instanceMatrix = mesh.instanceMatrix; near.frustumCulled = near.visible = false; near.renderOrder = -98; this.group.add(near); }
@@ -296,7 +305,8 @@ export class ForestView implements LandView {
   private regrow() {
     if (this.furnishing) {
       this.furnishing = false;
-      for (const chunk of this.chunks.values()) if (chunk.planted && !this.due.has(chunk) && JSON.stringify(this.placedIn(chunk.cx, chunk.cz)) !== chunk.placed) this.due.add(chunk);
+      const placed = this.placedByChunk();
+      for (const chunk of this.chunks.values()) if (chunk.planted && !this.due.has(chunk) && JSON.stringify(placed.get(this.key(chunk.cx, chunk.cz)) ?? []) !== chunk.placed) this.due.add(chunk);
     }
     const until = performance.now() + (this.hurried ? 100 : AGAIN_MS);
     for (const chunk of this.due) {
@@ -436,19 +446,29 @@ export class ForestView implements LandView {
   /** Frees one chunk's own memory, but not the card that all chunks share. */
   private release(shape: THREE.InstancedBufferGeometry) { shape.deleteAttribute('position'); shape.index = null; shape.dispose(); }
 
-  /** Everything solid that people put in or near a chunk. */
-  private placedIn(cx: number, cz: number): Solid[] {
-    const found: Solid[] = [], add = (x: number, z: number, r: number) => {
-      if (x > cx * CHUNK - 2 && z > cz * CHUNK - 2 && x < (cx + 1) * CHUNK + 2 && z < (cz + 1) * CHUNK + 2) found.push({ x, z, r });
-    };
-    for (const { kind, x, z } of this.land.objects.values()) add(x + 0.5, z + 0.5, OBJECTS[kind].radius + 0.1);
+  /** Everything solid that people put anywhere. */
+  private *placed(): Generator<Solid> {
+    for (const { kind, x, z } of this.land.objects.values()) yield { x: x + 0.5, z: z + 0.5, r: OBJECTS[kind].radius + 0.1 };
     for (const thing of this.land.things.values()) {
       // A whole tile, also under an open door. Items keep their spot while they are gone, so that plants don't come and go with them.
-      if (thingInfo(thing.kind).grid === 'edge' && formOf(thing.state)) { for (const { x, z } of pathOf(thing, 4)) add(x, z, 0.6); continue; }
+      if (thingInfo(thing.kind).grid === 'edge' && formOf(thing.state)) { for (const { x, z } of pathOf(thing, 4)) yield { x, z, r: 0.6 }; continue; }
       const radius = thingInfo(thing.kind).grid ? 0.6 : thing.kind === 'pickup' ? 0.35 : thing.kind === 'loot' ? 0.6 : solidRadius(thing);
-      if (radius > 0) add(thing.x, thing.z, radius + 0.1);
+      if (radius > 0) yield { x: thing.x, z: thing.z, r: radius + 0.1 };
     }
-    return found;
+  }
+  /** Those in or near one chunk. */
+  private placedIn(cx: number, cz: number): Solid[] {
+    return [...this.placed()].filter(({ x, z }) => x > cx * CHUNK - NEAR && z > cz * CHUNK - NEAR && x < (cx + 1) * CHUNK + NEAR && z < (cz + 1) * CHUNK + NEAR);
+  }
+  /** The same for all chunks at once, by their `key`. Going through every thing again for each chunk took longer than drawing a picture, whenever anyone anywhere picked something up. */
+  private placedByChunk(): Map<number, Solid[]> {
+    const all = new Map<number, Solid[]>(), first = (at: number) => Math.floor((at - NEAR) / CHUNK), last = (at: number) => Math.ceil((at + NEAR) / CHUNK) - 1;
+    for (const solid of this.placed()) for (let cz = first(solid.z); cz <= last(solid.z); cz++) for (let cx = first(solid.x); cx <= last(solid.x); cx++) {
+      if (!this.inside(cx, cz)) continue;
+      const key = this.key(cx, cz), there = all.get(key);
+      if (there) there.push(solid); else all.set(key, [solid]);
+    }
+    return all;
   }
   /** What something that flies low in a chunk has to go around. */
   private inTheWay(cx: number, cz: number): Solid[] {
@@ -482,9 +502,12 @@ export class ForestView implements LandView {
     chunk.lamp = flowerLamp(chunk.bed, chunk.cx, chunk.cz);
     this.thin(chunk);
   }
+  /** The most plants on each tile that are drawn. They all stay where they are, so that nothing has to grow again when it changes. */
+  private most = Infinity;
+  draws(most: number) { if (most === this.most) return; this.most = most; for (const chunk of this.chunks.values()) if (chunk.planted) this.thin(chunk); }
   private thin(chunk: Chunk) {
     const { upTo } = chunk.bed;
-    chunk.plants.geometry.instanceCount = upTo[Math.min(upTo.length - 1, Math.round(this.settings.plants))]!;
+    chunk.plants.geometry.instanceCount = upTo[Math.min(upTo.length - 1, Math.round(this.settings.plants), this.most)]!;
     chunk.plants.visible = chunk.plants.geometry.instanceCount > 0;
   }
 
@@ -605,7 +628,10 @@ export class ForestView implements LandView {
     if (wim.opened !== wim.rested < RESTS) { wim.opened = !wim.opened; this.stale = true; }
     if (wim.opened && look.wim && Math.hypot(look.wim.x - wim.x, look.wim.z - wim.z) > WIM.moves) { wim.x = look.wim.x; wim.z = look.wim.z; this.stale = true; }
     const d = this.drawnAt;
-    if (this.stale || Math.abs(d.x - x) + Math.abs(d.z - z) > 1 || d.wide !== look.wide || d.tall !== look.tall) this.arrange(look);
+    const far = Math.abs(d.x - x) + Math.abs(d.z - z), resized = d.wide !== look.wide || d.tall !== look.tall;
+    if (!this.stale && far <= 1 && !resized) return;
+    if (this.halfway && this.waited < WAITS && far < WAITS_WITHIN && !resized && !this.falling.size && !this.held.size && !this.moved.size) this.waited++;
+    else { this.waited = 0; this.arrange(look); }
   }
 
   private version(item: Scenery, shape: Shape) { if (shape === 'trunk' || shape === 'soil' || shape === 'stump') return stanceOf(item).look; if (shape === 'rock' || shape === 'hollowrock') return item.shape !== undefined ? CLUMPS.length + item.shape : clumpOf(item, shape === 'hollowrock'); return item.look !== undefined ? item.look % this.shapes[shape].length : Math.floor(chance(item.id, 3, 8) * this.shapes[shape].length); }
@@ -751,7 +777,7 @@ export class ForestView implements LandView {
       if (list) list.push({ item, tilt, stub }); else lists.set(key, [{ item, tilt, stub }]);
     };
     for (const chunk of this.chunks.values()) for (const item of chunk.scenery) {
-      if (this.onScreen(item.x, item.z, 3.5, look) > 1) continue;
+      if (this.onScreen(item.x, item.z, 3.5, look) > this.beyond) continue;
       const kind = shapeOf(item), fall = this.falling.get(item.id);
       if (!kind || this.isBare(chunk.cx, chunk.cz, item)) continue;
       if (kind === 'oak') add('soil', item); // it stays when the tree is felled
@@ -762,7 +788,7 @@ export class ForestView implements LandView {
       if (isTree(item)) add(kind === 'oak' ? 'stump' : 'hollowstump', item);
       if (kind === 'hollowtree') add(kind, item, 0, true);
     }
-    for (const tree of this.canopy) if (this.onScreen(tree.x, tree.z, 3.5, look) <= 1) add('oak', tree);
+    for (const tree of this.canopy) if (this.onScreen(tree.x, tree.z, 3.5, look) <= this.beyond) add('oak', tree);
     for (const stand of this.stands) {
       const { shape, version, whole, mesh } = stand, list = lists.get(shape + version + whole) ?? [];
       // Nearest first, for the same reason as the leaves.
@@ -780,7 +806,7 @@ export class ForestView implements LandView {
   }
 
   /** Leaves out one of the big parts of the picture, for the speed test. */
-  show(part: 'ground' | 'plants' | 'trees', shown: boolean) { this.paint[part].visible = shown; if (part === 'ground') this.paint.bank.visible = shown; if (part === 'plants') this.paint.bankPlants.visible = shown; }
+  show(part: 'ground' | 'plants' | 'trees', shown: boolean) { this.paint[part].visible = shown; if (part === 'trees') this.paint.tops.visible = shown; if (part === 'ground') this.paint.bank.visible = shown; if (part === 'plants') this.paint.bankPlants.visible = shown; }
 
   apply(change: Partial<ForestSettings>) { Object.assign(this.settings, change); this.stale = true; for (const chunk of this.chunks.values()) { if (chunk.bed.upTo.length <= Math.round(this.settings.plants)) this.plant(chunk); else this.thin(chunk); } }
 
@@ -815,7 +841,7 @@ export class ForestView implements LandView {
     this.fireflies.dispose(); this.flapkins.dispose(); lateShadows(null); this.lateMap.dispose();
     this.shore?.dispose(); this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uTints.value.dispose(); this.areas?.dispose(); this.heaps?.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
     for (const band of this.river?.children ?? []) (band as THREE.Mesh).geometry.dispose(); this.paint.river.dispose();
-    this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.leaves.dispose(); this.paint.nearby.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose(); this.bendy.dispose();
+    this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.tops.dispose(); this.paint.leaves.dispose(); this.paint.nearby.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose(); this.bendy.dispose();
   }
 }
 
