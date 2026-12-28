@@ -7,3 +7,6 @@
 #spirit .tube { position: relative; flex: 1; height: max(34 * var(--p), 1rem); box-sizing: border-box; border: max(3 * var(--p), 2px) solid var(--ink, #1d1830); border-radius: 2rem; background: #1d1830cc; overflow: hidden; box-shadow: 0 calc(6 * var(--p)) 0 rgb(29 24 48 / .42); }
 #spirit .fill { position: absolute; inset: 0; background: linear-gradient(#fff8 0 28%, transparent 0), linear-gradient(var(--c), var(--c2)); transform-origin: left; transform: scaleX(var(--full, 0)); }
 #spirit b { flex: none; min-width: 1.9rem; text-align: right; color: #fff8e4; font: 600 max(30 * var(--p), .95rem)/1 Fredoka, sans-serif; font-variant-numeric: tabular-nums; -webkit-text-stroke: .22rem #1d1830; paint-order: stroke fill; }
+#spirit .plenty { position: absolute; top: 0; bottom: 0; width: max(3 * var(--p), 2px); margin-left: calc(max(3 * var(--p), 2px) / -2); background: #fff3c4; }
+#spirit .plenty[hidden] { display: none; }
+#spirit.brims .tube { box-shadow: 0 0 .5rem .1rem #fff3c4; }

@@ -24,7 +24,8 @@ const RIGHT_ART: { readonly [I in ItemId]?: string } = {
   harvest_sickle: put(shape('M-13 7C-15-9-2-18 13-13 3-11-5-4-6 7Z', STEEL) + shape('M-13 7H-6V19H-13Z', WOOD), 29, 21, 14) + dashes('M5 14C1 28 9 42 26 43M12 8 9 10'),
   // Two roots that close around something.
   acorn_maul: dashes('M4 41C2 23 9 10 20 12M44 41C46 23 39 10 28 12', INK).replaceAll('3.2', '9.5') + dashes('M4 41C2 23 9 10 20 12M44 41C46 23 39 10 28 12', WOOD).replaceAll('3.2', '4.6') + `<circle cx="24" cy="29" r="7.5" fill="#8d62b8" stroke="${INK}" stroke-width="3"/>`,
-  bellringer: put(shape('M-3-20H3V-6H-3Z', WOOD, 2.6) + shape('M-14-7H14V8H-14Z', STEEL) + shape('M-14-7H-9V8H-14ZM9-7H14V8H9Z', GOLD, 2.6), 23, 20, 14) + dashes('M14 35C19 38 29 38 34 35M8 39C17 46 31 46 40 39'),
+  // A high arc forward, and the hammer coming down at its end.
+  bellringer: dashes('M4 38C5 20 12 9 21 8') + put(shape('M-3-20H3V-6H-3Z', WOOD, 2.6) + shape('M-13-7H13V7H-13Z', STEEL) + shape('M-13-7H-8V7H-13ZM8-7H13V7H8Z', GOLD, 2.6), 30, 25, 24, 0.95) + dashes('M15 43H42M9 34 13 37M44 34 41 37'),
   // The big arrow inside the broad light that flies along with it.
   willow_bow: put(shape('M0-27C7-19 9-8 7 4L2.5 31H-2.5L-7 4C-9-8-7-19 0-27Z', '#4fb0ae') + `<path d="M0-21C4-15 5.5-7 4 4L0 27-4 4C-5.5-7-4-15 0-21Z" fill="#f7fff4"/>` + shape('M-1.4-8H1.4V11H-1.4Z', WOOD, 2) + shape('M0-19 5-8H-5Z', STEEL, 2) + shape('M-5 15V8L0 4 5 8V15L0 11Z', RED, 2), 26, 22, 45, 0.98),
   ramhorn_bow: put(arrow(), 10, 17, 180, 0.8) + put(arrow(), 24, 27, 180, 0.8) + put(arrow(), 38, 19, 180, 0.8) + dashes('M4 44H16M31 44H44'),

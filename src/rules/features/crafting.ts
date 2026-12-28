@@ -27,28 +27,38 @@ export const needsFor = (recipe: RecipeId, count: number): Items =>
 
 /** Until the first chest gave everyone a workbench, one stood this close to where people arrive. */
 const START = 7.5, START_GONE = 'crafting:start-gone';
-/** Where a workbench may stand if there is no room right where someone tapped: round about it, nearest first. */
-const AROUND = [0, 0.4, 0.8].flatMap(far => (far ? Array.from({ length: 8 }, (_, i) => [Math.sin(i * Math.PI / 4) * far, Math.cos(i * Math.PI / 4) * far] as const) : [[0, 0] as const]));
+/** Where a workbench may stand if there is no room right where someone tapped: round about it, nearest first. Close together, so that the see-through one slides around what is in its way instead of hopping. */
+const AROUND = Array.from({ length: 8 }, (_, ring) => Array.from({ length: 16 }, (_, i) => [Math.sin(i * Math.PI / 8) * (ring + 1) / 10, Math.cos(i * Math.PI / 8) * (ring + 1) / 10] as const)).flat();
+/** How much a spot near the last one counts against one near where someone points, and how far away the last one still does. Otherwise the see-through one would flicker while someone walks. */
+const STAYS = { near: 0.35, far: 1.3 } as const;
 /** Room round a workbench or what people cook with, beside other things, and where people arrive. */
-const ROOM = { workbench: 0.7, cooking_fire: 0.75, chopping_table: 1.05, lantern: 0.3 } as const, THING_GAP = 1.1, LANTERN_GAP = 0.8, SPAWN_ROOM = 2;
+const ROOM = { workbench: 0.7, cooking_fire: 0.75, chopping_table: 1.05, lantern: 0.36 } as const, THING_GAP = 1.1, LANTERN_GAP = 0.8, SPAWN_ROOM = 2;
 /** The ground around the old ruin is heaped up to this far from its middle, and would cover the stones of a low fire. */
 const HEAPED = 4.8;
 export type Stand = keyof typeof ROOM;
 
-/** A spot for a workbench, a cooking fire, a chopping table or a lantern near this one that is in nobody's way, or null. The browser asks too, to show where it would go. */
-export function benchSpot(land: Land, people: Iterable<Spot>, x: number, z: number, kind: Stand = 'workbench'): Spot | null {
-  const near = (a: { x: number; z: number }, b: { x: number; z: number }, gap: number) => Math.hypot(a.x - b.x, a.z - b.z) < gap;
-  const things = [...land.things.values()], closed = keepOut({ land }), cairns = things.filter(t => t.kind === 'cairns'), ruins = kind === 'workbench' ? [] : things.filter(t => t.kind === 'ruin'), all = [...people], room = ROOM[kind];
-  for (const [dx, dz] of AROUND) {
-    const spot = spotFor(land, all, kind, x + dx, z + dz);
-    if (!spot || !land.isFree(spot.x, spot.z, room) || near(spot, arrivalOn(land.map), SPAWN_ROOM)) continue;
-    if (closed.some(c => near(c, spot, c.radius + room)) || cairns.some(c => near(c, spot, CAIRNS_REACH)) || ruins.some(r => near(r, spot, HEAPED))) continue;
-    if (things.some(t => thingInfo(t.kind).grid === undefined && near(t, spot, kind === 'lantern' ? LANTERN_GAP : THING_GAP))) continue;
+/** A spot for a workbench, a cooking fire, a chopping table or a lantern near this one that is in nobody's way, or null. The browser asks too, to show where it would go, and says where it showed it last. */
+export function benchSpot(land: Land, people: Iterable<Spot>, x: number, z: number, kind: Stand = 'workbench', last?: Spot | null): Spot | null {
+  const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z), near = (a: Spot, b: Spot, gap: number) => far(a, b) < gap, around = { x, z };
+  const things = [...land.things.values()].filter(t => near(t, around, 8)), closed = keepOut({ land }).filter(c => near(c, around, c.radius + 3)), cairns = things.filter(t => t.kind === 'cairns'), ruins = kind === 'workbench' ? [] : things.filter(t => t.kind === 'ruin'), all = [...people], room = ROOM[kind], arrival = arrivalOn(land.map);
+  const fits = (atX: number, atZ: number): Spot | null => {
+    const spot = spotFor(land, all, kind, atX, atZ);
+    if (!spot || !land.isFree(spot.x, spot.z, room) || near(spot, arrival, SPAWN_ROOM)) return null;
+    if (closed.some(c => near(c, spot, c.radius + room)) || cairns.some(c => near(c, spot, CAIRNS_REACH)) || ruins.some(r => near(r, spot, HEAPED))) return null;
+    if (things.some(t => thingInfo(t.kind).grid === undefined && near(t, spot, kind === 'lantern' ? LANTERN_GAP : THING_GAP))) return null;
     // Under a treetop nobody would find it again.
-    if (hidden(land, spot.x, spot.z)) continue;
-    return spot;
+    return hidden(land, spot.x, spot.z) ? null : spot;
+  };
+  const exact = fits(x, z), held = last && far(last, around) < STAYS.far ? last : null;
+  if (exact) return exact;
+  const cost = (spot: Spot) => far(spot, around) + (held ? far(spot, held) * STAYS.near : 0);
+  let best = held && fits(held.x, held.z), least = best ? cost(best) : Infinity;
+  for (const [dx, dz] of AROUND) {
+    if (Math.hypot(dx, dz) >= least) break;
+    const worth = cost({ x: x + dx, z: z + dz }), spot = worth < least ? fits(x + dx, z + dz) : null;
+    if (spot) { best = spot; least = worth; }
   }
-  return null;
+  return best;
 }
 
 /** Puts one down near where someone pointed, out of their bag. */

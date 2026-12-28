@@ -16,7 +16,7 @@ import { fightOf } from './fight';
 import type { Game } from './game';
 import type { Target } from './hover/info';
 import { lap } from './laps';
-import { ghostAt } from './placing';
+import { ghostAt, placing } from './placing';
 import { FEATURE_SCREENS } from './ui/features';
 import type { App, Offer, Screen } from './ui/features/screen';
 import { hint, rest } from './ui/hints';
@@ -244,7 +244,7 @@ export class Adventuring implements App {
   tap(x: number, z: number): boolean {
     if (this.aimed) {
       // A finger out of reach walks there. A mouse puts it where the see-through one stands.
-      const { position } = this.game, at = ghostAt(this.game, this.aimed, { x, z });
+      const { position } = this.game, at = this.pointer && placing.ghost?.item === this.aimed ? placing.ghost : ghostAt(this.game, this.aimed, { x, z });
       if (!this.pointer && Math.hypot(x - position.x, z - position.z) > USE_REACH) return false;
       this.useItem(this.aimed, at);
       return true;

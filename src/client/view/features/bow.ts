@@ -5,6 +5,7 @@ import { BOW, type BowNews } from '../../../rules/features/bow';
 import { heavyReach } from '../../../rules/features/right-clicks';
 import { TEST } from '../../address';
 import { fourOf, swapped } from '../../makings/mix';
+import { burningArrows, type Burning } from '../../pack/arrow-fire';
 import type { Element } from '../../pack/look';
 import { clamp } from '../../../rules/numbers';
 import { bowOf, type SeenArrow } from '../../bow';
@@ -213,9 +214,9 @@ function live(game: Game): Scene {
     },
     frame(now) {
       for (const l of lines) { l.busy = marks.some(o => o.line === l); if (!l.busy) l.ribbon.mesh.visible = false; }
-      const still: THREE.Matrix4[] = [], bright = new Map<Look, THREE.Matrix4[]>(LOOKS.map(l => [l, []])), turn = new THREE.Quaternion(), one = new THREE.Vector3(), seconds = Math.min(0.1, (now - last) / 1000); last = now;
+      const still: THREE.Matrix4[] = [], burns: Burning[] = [], bright = new Map<Look, THREE.Matrix4[]>(LOOKS.map(l => [l, []])), turn = new THREE.Quaternion(), one = new THREE.Vector3(), seconds = Math.min(0.1, (now - last) / 1000); last = now;
       /** An arrow with its tip here, pointing this way. An arrow looks the same on the string, on its way and in whoever it hits, so that you can follow it. */
-      const put = (look: Look, at: THREE.Vector3, way: THREE.Vector3, long = 1, thick = long) => (look === 'none' ? still : bright.get(look)!).push(new THREE.Matrix4().compose(at.clone().addScaledVector(way, -LONG * long), turn.setFromUnitVectors(UP, way), one.set(thick, long, thick)));
+      const put = (look: Look, at: THREE.Vector3, way: THREE.Vector3, long = 1, thick = long, flies = 0) => { const place = new THREE.Matrix4().compose(at.clone().addScaledVector(way, -LONG * long), turn.setFromUnitVectors(UP, way), one.set(thick, long, thick)); (look === 'none' ? still : bright.get(look)!).push(place); if (look === 'fire') burns.push({ place, flies }); };
 
       for (const [who, swing] of fight.swings) if (!loosed.has(swing) && kinOf(swing.weapon) === 'willow_bow' && fight.busy(who, now) && !fight.down.has(who) && msOf(swing, now) >= looseAt(swing.weapon, swing.move)) { loosed.add(swing); ready.set(who, 0); loose(who, swing); }
       for (const w of [...waiting]) if (now - w.at > ALONE) waiting.splice(waiting.indexOf(w), 1);
@@ -244,7 +245,7 @@ function live(game: Game): Scene {
         if (a.heavy) { flies(a, look, far, now, own); continue; }
         const at = rests(a, now), gone = a.until ? clamp((a.until - now) / GOES) : 1;
         // On the string it is as thin as it is there, and grows a little as it gets going.
-        if (!a.down) { const k = clamp(far / 1.2); put(look, at, along(a, far), 1 + (size - 1) * k, 1 + (thick - 1) * k); }
+        if (!a.down) { const k = clamp(far / 1.2); put(look, at, along(a, far), 1 + (size - 1) * k, 1 + (thick - 1) * k, k); }
         // The trail catches up with it once it came down.
         const since = a.down ? (now - a.down) / 150 : 0, long = a.ray ? own.bigLong : own.long;
         if (since < 1 && far > 0.05) { const line = lineOf(look), start = Math.max(0, far - long * (1 - since)), wide = a.ray ? own.bigWide : own.wide; line?.ribbon.show(k => tip(a, start + (far - start) * k), 0, 1, k => wide * k * (1 - since * 0.6), EYE); }
@@ -272,7 +273,7 @@ function live(game: Game): Scene {
       for (const who of ready.keys()) if (!game.people.has(who)) ready.delete(who);
       for (const m of [...marks]) { const q = (now - m.at) / m.ms; if (q >= 1) { marks.splice(marks.indexOf(m), 1); m.line.ribbon.mesh.visible = false; } else if (q >= 0) m.show(q, m.line.ribbon); }
       for (let i = seen; i < ghosts.length; i++) ghosts[i]!.visible = false;
-      solid.place(still); for (const [look, b] of hot) b.place(bright.get(look)!);
+      burningArrows.set(game, burns); solid.place(still); for (const [look, b] of hot) b.place(bright.get(look)!);
     },
   };
 }

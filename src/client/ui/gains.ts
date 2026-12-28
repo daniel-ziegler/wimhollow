@@ -5,6 +5,7 @@ import { FINALE } from '../../rules/features/finale';
 import { KEEN } from '../../rules/features/keen';
 import { SHELTER } from '../../rules/features/combat';
 import { energyIn, ITEMS, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
+import { ENERGY_PATCHES } from '../../rules/spirit';
 import { BONUS, pieceOf, PRICE, stepOf, TAG_IDS, TAG_STEPS, work, wornOn, type Board, type Change, type Tag } from '../../rules/patchwork';
 import { attachedOn, bothOf, signed, sumOf, type Fact } from './board-text';
 import { chainsOn, type Chain } from './chain-text';
@@ -46,7 +47,7 @@ export function gainsOf(board: Board): Gains {
     const storm = bonus('lightning', 2, signed(BONUS.lightning.quicker * tags.lightning.much));
     if (slot === 'weapon') add('quicker', 'Speed', core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...storm]);
     // A pendant with energy fills faster.
-    else if (energyIn(core.item)) add('energy', 'Energy each second', core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...storm]);
+    else if (energyIn(core.item)) { add('holds', 'Energy it holds', core.holds, signed(core.holds), slot, of('holds')); add('energy', 'Energy each second', core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...storm]); }
     // Everything else waits, so more Speed is a shorter cooldown.
     else add('wait', 'Cooldown', 1 / core.quicker - 1, signed(1 / core.quicker - 1), slot, [...[...of('quicker'), ...storm].map((p): Part => ({ ...p, value: `${p.value} Speed` })), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.wait - 1) })), ...cools], true);
     add('bigger', 'Range', core.bigger - 1, signed(core.bigger - 1), slot, of('bigger'));
@@ -54,7 +55,8 @@ export function gainsOf(board: Board): Gains {
     add('crits', 'Critical Hits', core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
     add('finales', 'Extra finishers', core.finales, `+${Math.min(FINALE.most, core.finales)}`, slot, core.added.flatMap(({ from, change }) => (change?.finales ? [{ from, name: nameOf(from), value: `+${change.finales}` }] : [])));
     if (core.opens) add('opens', 'First hit out of a dash', 1, 'finisher', slot, core.added.flatMap(({ from, change }) => (change?.opens ? [{ from, name: nameOf(from), value: '' }] : [])));
-    add('mirrors', 'Ghost behind you', core.mirrors, `${percent(core.mirrors)} damage`, slot, of('mirrors'));
+    add('mirrors', 'Ghost beside you', core.mirrors, `${percent(core.mirrors)} damage`, slot, of('mirrors'));
+    add('brims', `${both.replace(/^./, c => c.toUpperCase())} at ${percent(ENERGY_PATCHES.plenty)} energy`, core.brims, signed(core.brims), slot, of('brims'));
     add('finishes', `Damage below ${percent(KEEN.low)} health`, core.finishes, `+${percent(core.finishes)}`, slot, of('finishes'));
     add('grudge', 'Grudge', core.grudge - 1, signed(core.grudge - 1), slot, of('grudge'));
   }
