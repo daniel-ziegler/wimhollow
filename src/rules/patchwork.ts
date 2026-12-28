@@ -355,8 +355,21 @@ function helps({ item, element }: Core, { efficacy = 0, stronger = 0, quicker = 
   if (steals || crits || finishes || finales || opens || mirrors || giant) return wearOf(item) === 'weapon';
   return quicker > 0 || !!twice || !!mends || ((wearOf(item) !== 'boots' || element) && (efficacy > 0 || stronger > 0 || bigger > 0 || grudge !== 0));
 }
-/** Everything that the pieces on a board do for each other. */
+/** Whether a patch does nothing where it is, although it could: it points at nothing, or nobody is in its area. */
+function idles(board: Board, id: number, { arrows, areas, chains, off }: Working): boolean {
+  const { item } = board.pieces[id]!, info = PIECES[item]!;
+  if (wearOf(item) || info.free) return false;
+  if (off.has(id)) return true;
+  if (info.chain) return !chains.some(l => l.from === id);
+  if (info.sewn && 'area' in info.sewn || info.counts && !info.arrows.length) return !areas.some(a => a.from === id && a.feels.length);
+  return info.arrows.length > 0 && !arrows.some(a => a.from === id && a.state === 'on' && !(a.back && info.sewn && 'push' in info.sewn));
+}
+/** Everything that the pieces on a board do for each other. Only patches that do something count for their tags, and which do is known once everything is worked out. So it is done twice if some don't. */
 export function work(board: Board): Working {
+  const first = workWith(board, new Set()), idle = new Set(board.pieces.flatMap((_, id) => (idles(board, id, first) ? [id] : [])));
+  return idle.size ? workWith(board, idle) : first;
+}
+function workWith(board: Board, idle: ReadonlySet<number>): Working {
   const { pieces } = board, infos = pieces.map(p => PIECES[p.item]!), cells = pieces.map(cellsOf), pockets = pocketsIn(board), owner = new Map<number, number>();
   cells.forEach((all, id) => { for (const c of all) owner.set(keyOf(...c), id); });
   const pointsAt = (id: number, [cell, way]: Arrow) => {
@@ -469,9 +482,9 @@ export function work(board: Board): Working {
       if (ok && !taken(r)) { imbued.set(r.to, [...has, element]); carry(r, element); }
     }
   }
-  // Everything on the board counts for its tags, as long as nothing stops it, and whatever an element was put into counts for that too. A Raindrop has the tags of what it copies.
+  // Every patch that does something counts for its tags, and whatever an element was put into counts for that too. A Raindrop has the tags of what it copies.
   const tagged = (tag: Tag): Tagged => {
-    const from = all.filter(id => { const by = off.has(id) ? null : does(id); return by !== null && (TAGS[pieces[by]!.item]?.includes(tag) || cores.get(id)?.elements.includes(tag) || imbued.get(id)?.includes(tag)); });
+    const from = all.filter(id => { const by = off.has(id) || idle.has(id) ? null : does(id); return by !== null && (TAGS[pieces[by]!.item]?.includes(tag) || cores.get(id)?.elements.includes(tag) || imbued.get(id)?.includes(tag)); });
     return { count: from.length, from, much: from.length ? tidy(from.reduce((n, id) => n + muchOf(id), 0) / from.length) : 1 };
   };
   const tags = Object.fromEntries(TAG_IDS.map(tag => [tag, tagged(tag)])) as Record<Tag, Tagged>, counts = Object.fromEntries(TAG_IDS.map(tag => [tag, tags[tag].count])) as Record<Tag, number>;

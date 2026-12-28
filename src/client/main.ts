@@ -2,7 +2,7 @@ import './pace';
 import './ui/unchanged';
 import './ui/sideways';
 import { APART, query, TRY, WORLD } from './address';
-import { ADVENTURES, HOME, isLandName, isSharedWorld, isWorldName, WORLDS } from '../rules/lands';
+import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';

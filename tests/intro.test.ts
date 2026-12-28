@@ -5,6 +5,7 @@ import { STEP_MS } from '../src/rules/config';
 import { GUIDE_NOTE, guideStep } from '../src/rules/features/guide-steps';
 import { allFences, holds } from '../src/rules/features/puzzle-board';
 import { gardensOf } from '../src/rules/features/puzzle-places';
+import { teach } from '../src/rules/features/teaching';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
@@ -69,3 +70,14 @@ it('goes on after the first puzzle, and in worlds that stood at the lantern', ()
   w.adventure.remember(GUIDE_NOTE, 'lantern');
   expect(w.step()).toBe('bench');
 }, 60_000);
+
+it('teaches the newer patches after the trail, and only puts them into this world', () => {
+  const w = world();
+  w.adventure.give(w.ada, { needle: 1, thorn_sword: 1, bramble_thorn: 1 }); w.adventure.remember(GUIDE_NOTE, 'done'); w.wait(1000);
+  expect(knows(w, 'woodpecker', 'firecracker')).toEqual([]);
+  // Every puzzle there is brings all of them.
+  for (const { id } of gardens) w.solve(id);
+  for (const place of w.adventure.thingsOf('cairns')) w.adventure.change(place, { solved: true });
+  for (const puzzle of ['cairns1', 'cairns2', 'cairns3', 'cairns4', 'cairns5', 'cairns6']) teach(w.adventure, puzzle);
+  expect(knows(w, ...ON_TRIAL)).toEqual([]);
+}, 120_000);
