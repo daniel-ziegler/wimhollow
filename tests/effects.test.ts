@@ -1,7 +1,7 @@
 // Tooltips are written from data (client/ui/effects.ts). Here the data is held against a fight, and nothing in it may be a text of its own.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // First, because it and elementals.ts need each other.
-import { pieceOf, TAG_IDS, wornIn, type Element } from '../src/rules/patchwork';
+import { isPatch, TAG_IDS, type Element } from '../src/rules/patchwork';
 import type { Does, Effect } from '../src/client/ui/effect';
 import { patchEffects, stateEffects, tagEffects } from '../src/client/ui/effects';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
@@ -59,5 +59,5 @@ it('effects have no text of their own', () => {
   expect(texts(all).filter(t => /\s/.test(t))).toEqual([]);
 });
 it('every patch says what it does', () => {
-  expect((Object.keys(ITEMS) as ItemId[]).filter(item => pieceOf(item) && !wornIn(item) && !patchEffects(item).length)).toEqual([]);
+  expect((Object.keys(ITEMS) as ItemId[]).filter(item => isPatch(item) && !patchEffects(item).length)).toEqual([]);
 });
