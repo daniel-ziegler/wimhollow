@@ -10,6 +10,7 @@ import { WILD_CROPS, wildCrop } from '../crops';
 import type { Thing } from '../things';
 import { hasTaken, justFound } from './bag';
 import { hasRoom } from './storage';
+import { GRANDS } from '../areas-map';
 import { CAIRNS_REACH } from './cairns';
 import { keyTaken } from './chest';
 import { acornSpots, behindVine, truffleSpots } from './crow';
@@ -50,6 +51,14 @@ const GEAR_LYING: typeof LYING = {
 export function hides({ kind, x, z, size }: Scenery, spotX: number, spotZ: number) {
   const dx = x - spotX, dz = z - spotZ, nearer = dx * 0.669 + dz * 0.743, aside = Math.abs(dx * 0.743 - dz * 0.669);
   return kind === 'oak' || kind === 'hollowtree' ? nearer > -1 && nearer < 6.5 * size && aside < 2.6 * size : nearer > 0 && nearer < 2 * size && aside < 1.3 * size;
+}
+
+/** The same for the painted things of the large areas, such as giant flowers and stumps, which stand far higher. */
+const grands = new WeakMap<Land['map'], readonly { x: number; z: number; deep: number; wide: number }[]>();
+export function behindGrand({ map }: Land): (spot: Spot) => boolean {
+  const tall = grands.get(map) ?? map.scenery.filter(s => s.kind === 'grand').map(({ x, z, look }) => ({ x, z, deep: GRANDS[look!]!.tall * 0.95, wide: Math.max(GRANDS[look!]!.room * 0.75, 0.8) }));
+  grands.set(map, tall);
+  return ({ x, z }) => tall.some(s => { const dx = s.x - x, dz = s.z - z, nearer = dx * 0.669 + dz * 0.743; return nearer > 0 && nearer < s.deep && Math.abs(dx * 0.743 - dz * 0.669) < s.wide; });
 }
 
 /** How many tiles wide the squares are by which `hidden` finds what stands near. */
