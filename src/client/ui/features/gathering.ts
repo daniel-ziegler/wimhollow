@@ -1,5 +1,5 @@
 // A small line for whatever comes into your bag, such as "+2 Gem fruit", at the lower left above what you wear.
-import { ITEM_IDS, ITEMS, type ItemId, type Items } from '../../../rules/items';
+import { ITEM_IDS, ITEMS, replacedBy, type ItemId, type Items } from '../../../rules/items';
 import { arriving } from '../../arriving';
 import { kindWord } from '../kinds';
 import { moments } from '../moments';
@@ -18,14 +18,16 @@ export const gathering: StartScreen = ({ game }) => {
   document.getElementById('hud')!.append(list);
   const lines = new Map<ItemId, { element: HTMLElement; count: number; until: number }>();
   let before: Items = game.bag;
+  /** Every tool you had since you came, because a better one is made from the old one, which is gone by then. */
+  let tools: Items = game.bag;
   /** What came already, but is still on its way on the screen. */
   const later = new Map<ItemId, number>();
 
   function got(item: ItemId, count: number) {
     let line = lines.get(item);
     if (!line) {
-      const element = document.createElement('p');
-      element.innerHTML = `${picture(item)}<b></b><span>${ITEMS[item].name}</span>${game.gear && kindWord(item) ? `<small>${kindWord(item)}</small>` : ''}`;
+      const element = document.createElement('p'), old = game.gear ? replacedBy(tools, item) : null, tag = old ? `replaces ${ITEMS[old].name}` : game.gear ? kindWord(item) : '';
+      element.innerHTML = `${picture(item)}<b></b><span>${ITEMS[item].name}</span>${tag ? `<small>${tag}</small>` : ''}`;
       list.append(element);
       lines.set(item, line = { element, count: 0, until: 0 });
     } else line.element.querySelector('b')!.animate([{ transform: 'scale(1.45)' }, { transform: 'none' }], 220);
@@ -36,11 +38,11 @@ export const gathering: StartScreen = ({ game }) => {
   }
   return {
     // What you had already is no news.
-    welcome() { before = game.bag; lines.clear(); later.clear(); arriving.clear(); list.replaceChildren(moments.element); },
+    welcome() { before = tools = game.bag; lines.clear(); later.clear(); arriving.clear(); list.replaceChildren(moments.element); },
     changed() {
       if (game.bag === before) return;
       for (const item of ITEM_IDS) { const more = (game.bag[item] ?? 0) - (before[item] ?? 0); if (more > 0) { if (arriving.has(item)) later.set(item, (later.get(item) ?? 0) + more); else got(item, more); } }
-      before = game.bag;
+      before = game.bag; tools = { ...tools, ...before };
     },
     frame(now) {
       for (const [item, until] of arriving) if (now > until) arriving.delete(item);

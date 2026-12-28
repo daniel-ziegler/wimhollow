@@ -11,7 +11,7 @@ import { drawOf, isPatch, mostOf, PIECES, TAG_IDS, TAGS } from '../../rules/patc
 import { aboutRight, rightKnown } from './right-known';
 import { sews, statTable, usesOf } from './stats';
 import { TIPS } from './tips';
-import { explains, onExplain, WORDS, withWords } from './words';
+import { explains, learned, onExplain, WORDS, withWords, type WordId } from './words';
 import './tip.css';
 
 const BUTTONS: Record<WearSlot, string> = { weapon: 'Left click', offhand: 'Right click', boots: 'Space', pendant: 'Shift' };
@@ -72,6 +72,8 @@ const POUCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 8.5C8.5
 const GAP = 12, WIDE = 300;
 /** How long it takes to fade, in milliseconds, as in tip.css. */
 const FADES_MS = 300;
+/** How long the mouse has to get from something to a word in its tooltip, over whatever lies between and below, in milliseconds. */
+const REACHES_MS = 350;
 export class Tip {
   private readonly card = document.createElement('div');
   /** What it is about, and the panel around that. */
@@ -81,6 +83,11 @@ export class Tip {
   private timer = 0;
   /** Someone tapped a word in it, so it explains them all until it goes away. */
   private tapped = false;
+  /** The word in it that the mouse points at, or last did. */
+  private word: WordId | null = null;
+  /** Runs while the mouse may be on its way to a word. */
+  private reaching = 0;
+  private mouse = { x: 0, y: 0 };
 
   /** What can be done with something, for a button at the end of its tooltip. */
   deedOf: (on: HTMLElement) => Deed | null = () => null;
@@ -90,7 +97,12 @@ export class Tip {
     this.card.id = 'tip'; this.card.hidden = true; this.card.setAttribute('role', 'tooltip');
     home.append(this.card);
     // On the whole page, because the world lies outside of `within`, and going there has to take it away.
-    document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !e.buttons) this.over(e.target); });
+    document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !e.buttons) { this.mouse = { x: e.clientX, y: e.clientY }; this.over(e.target, true); } });
+    document.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse' || !this.word && !this.reaching) return;
+      this.mouse = { x: e.clientX, y: e.clientY };
+      if (!this.isNear(GAP + 4)) this.settle();
+    });
     within.addEventListener('focusin', e => { if ((e.target as Element).matches(':focus-visible')) this.over(e.target); });
     // A tap shows it until the next one. The press itself may draw everything again, so this waits for that.
     within.addEventListener('click', e => {
@@ -135,8 +147,27 @@ export class Tip {
   /** Whether it shows a button with this key right now. */
   offers(key: string): boolean { return !this.card.hidden && this.card.querySelector('.tip-do kbd')?.textContent === key; }
   private pointed() { return matchMedia('(hover: hover)').matches && this.on?.matches(':hover') === true; }
-  private over(target: EventTarget | null) {
-    if (target instanceof Node && this.card.contains(target)) return;
+  /** Whether the mouse is on the card, or this close to it. Only its words catch the mouse, so that it hides nothing below it. */
+  private isNear(slack: number): boolean {
+    const { left, right, top, bottom } = this.card.getBoundingClientRect(), { x, y } = this.mouse;
+    return !this.card.hidden && x > left - slack && x < right + slack && y > top - slack && y < bottom + slack;
+  }
+  /** The mouse didn't go to a word, or is done with it: on to whatever it is over now. */
+  private settle() {
+    clearTimeout(this.reaching); this.reaching = 0; this.word = null;
+    this.over(document.elementFromPoint(this.mouse.x, this.mouse.y));
+  }
+  /** mouse: it only just got there, so it may be on its way to a word. */
+  private over(target: EventTarget | null, mouse = false) {
+    if (target instanceof Node && this.card.contains(target)) {
+      const id = mouse && (target as Element).closest?.<HTMLElement>('u[data-tip]')?.dataset.tip?.slice('word-'.length) as WordId | undefined;
+      if (id && id !== this.word) { clearTimeout(this.reaching); this.reaching = 0; this.word = id; learned(); this.fill(); }
+      return;
+    }
+    if (mouse && this.card.classList.contains('points') && !(target instanceof Node && this.on?.contains(target)) && this.isNear(GAP + 4)) {
+      if (!this.word && !this.reaching) this.reaching = window.setTimeout(() => this.settle(), REACHES_MS);
+      return;
+    }
     const on = target instanceof Element && this.within.contains(target) ? target.closest<HTMLElement>('[data-tip]') : null;
     // The mouse on its way over the world doesn't end a short look.
     if (on ? on !== this.on || this.card.classList.contains('fades') : !this.timer) this.show(on);
@@ -149,9 +180,9 @@ export class Tip {
     if (now?.dataset.tip) { this.on = now; this.fill(); } else this.show(null);
   }
   private show(on: HTMLElement | null) {
-    clearTimeout(this.timer); this.timer = 0;
+    clearTimeout(this.timer); this.timer = 0; clearTimeout(this.reaching); this.reaching = 0;
     this.card.classList.remove('fades');
-    this.on = on; this.tapped = false; this.panel = on?.closest('[id]') ?? null;
+    this.on = on; this.tapped = false; this.word = null; this.panel = on?.closest('[id]') ?? null;
     this.fill();
   }
   private fill() {
@@ -160,7 +191,9 @@ export class Tip {
     if (this.card.hidden || !on) return;
     this.card.classList.toggle('small', on.closest('#hotbar, #worn') !== null);
     const text = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
-    this.card.innerHTML = item!.startsWith('word-') ? text : withWords(text, this.tapped);
+    this.card.innerHTML = item!.startsWith('word-') ? text : withWords(text, this.tapped || (this.word ?? false));
+    // Not in a short look, where a word would catch a blow.
+    this.card.classList.toggle('points', !this.timer && !coarse() && this.card.querySelector('u[data-tip]') !== null);
     // What only holds for this one, such as how many of a patch are free.
     if (on.dataset.note) this.card.querySelector('.tip-text')?.insertAdjacentHTML('beforeend', `<p class="only">${on.dataset.note}</p>`);
     // Not in a short look that a key brought up, where a blow could land on it.

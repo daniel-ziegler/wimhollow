@@ -68,7 +68,7 @@ function hold(now: boolean) {
   if (now === held) return;
   held = now;
   for (const then of heard) then();
-  if (now && shows()) try { localStorage.setItem(KNOWN, 'yes'); } catch { /* private browsing */ }
+  if (now && shows()) learned();
   if (down.has('Control') && shows()) addEventListener('beforeunload', ask); else removeEventListener('beforeunload', ask);
 }
 addEventListener('keydown', e => {
@@ -82,11 +82,14 @@ addEventListener('blur', () => { down.clear(); hold(false); });
 // Control and the wheel would make the whole page bigger or smaller.
 addEventListener('wheel', e => { if (e.ctrlKey && held && shows()) e.preventDefault(); }, { passive: false, capture: true });
 
-/** A whole tooltip with its words underlined, and below it what they mean, or how to see that. open: someone tapped one. */
-export function withWords(html: string, open = false): string {
+/** Someone found out how, so no tooltip says it any more. */
+export function learned() { try { localStorage.setItem(KNOWN, 'yes'); } catch { /* private browsing */ } }
+/** A whole tooltip with its words underlined, and below it what they mean, or how to see that. open: someone tapped one, which explains them all. A single word: the mouse points at that one. */
+export function withWords(html: string, open: boolean | WordId = false): string {
   const found = new Set<WordId>(), text = underlined(html, found);
   if (!found.size) return text;
-  if (!open && !held) return known() && !matchMedia('(pointer: coarse)').matches ? text : `${text}<p class="words">${matchMedia('(pointer: coarse)').matches ? 'Tap an <u>underlined</u> word to see what it means.' : 'Hold <kbd>Ctrl</kbd> or <kbd>C</kbd> to explain the <u>underlined</u> words.'}</p>`;
+  if (!open && !held) return known() && !matchMedia('(pointer: coarse)').matches ? text : `${text}<p class="words">${matchMedia('(pointer: coarse)').matches ? 'Tap an <u>underlined</u> word to see what it means.' : 'Point at an <u>underlined</u> word to see what it means, or hold <kbd>C</kbd> for all of them.'}</p>`;
+  if (typeof open === 'string' && !held) return `${text}<dl class="words"><div><dt>${WORDS[open].name}</dt><dd>${WORDS[open].means}</dd></div></dl>`;
   // An explanation may use another of these words.
   for (const id of found) underlined(WORDS[id].means, found);
   return `${text}<dl class="words">${[...found].map(id => `<div><dt>${WORDS[id].name}</dt><dd>${WORDS[id].means}</dd></div>`).join('')}</dl>`;

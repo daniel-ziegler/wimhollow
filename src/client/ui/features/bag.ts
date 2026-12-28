@@ -250,9 +250,9 @@ export const bag: StartScreen = app => {
   if (tip) tip.deedOf = ({ dataset: { slot, tool, wear } }) => (wear ? wornDeed(wear as WearSlot) : tool === 'wand' && count('builders_wand') ? { text: 'Start building', key: 'B', run: build }
     : slot && hotbar.childElementCount ? { text: Number(slot) === FRESH ? 'Put in your bag' : 'Remove from hotbar', key: 'Z', run: () => remove(Number(slot)) } : null);
   onExplain(() => { if (open && shown) draw(); });
-  /** Shows for a moment what you just took in hand, the first time you do. */
-  const peeked = new Set<ItemId>();
-  const peek = () => { const item = inSlot(hand); if (!item || peeked.has(item)) return; if (!open && hand !== null && !busy()) { peeked.add(item); tip?.peek(hotbar.querySelector(`[data-slot="${hand}"]`), inFight() ? TIP_IN_FIGHT_MS : TIP_MS); } };
+  /** Shows for a moment what you just took in hand, only the very first time you do, also after the page was loaded again. */
+  const peeked = new Set<ItemId>(kept.read<ItemId[]>('peeked') ?? []);
+  const peek = () => { const item = inSlot(hand); if (!item || peeked.has(item)) return; if (!open && hand !== null && !busy()) { peeked.add(item); kept.write('peeked', [...peeked]); tip?.peek(hotbar.querySelector(`[data-slot="${hand}"]`), inFight() ? TIP_IN_FIGHT_MS : TIP_MS); } };
   const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id)) : []);
   /** Whether something else fills the screen. */
   const busy = () => open || document.body.matches('.at-garden:not(.between-stones), .reading') || document.querySelector('#bench:not([hidden]), #reward:not([hidden])') !== null;
@@ -862,9 +862,9 @@ export const bag: StartScreen = app => {
       const { got, soon, made: byHands, solved: by } = said as { got?: unknown; soon?: boolean; made?: boolean; solved?: unknown };
       // Whoever stood at it too, solved it too.
       if (typeof by === 'number') { solved = { by, mine: by === game.you || document.body.matches('.at-garden'), until: performance.now() + FROM_PUZZLE_MS }; return; }
+      // Made in the bag: back to the world, where it goes.
+      if (byHands) show(false);
       if (isItemId(got)) {
-        // Made in the bag: back to the world, where it goes.
-        if (byHands) show(false);
         if (got === 'needle') { begins = true; anyBoard()?.begin(); }
         hear({ item: got }, soon ? 0 : SAID_AFTER_MS); draw(); return; }
       // A page made for trying that begins at the board.

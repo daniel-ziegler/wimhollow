@@ -1,7 +1,7 @@
 // The workbench screen. It looks like the bag's recipes and uses the same styles, from bag.css.
 import { enoughFor, needsFor, type CraftingNews } from '../../../rules/features/crafting';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
-import { itemInfo, ITEMS, listItems, RECIPES, toolSlotOf, type ItemId, type RecipeId } from '../../../rules/items';
+import { itemInfo, ITEMS, listItems, RECIPES, replacedBy, toolSlotOf, type ItemId, type RecipeId } from '../../../rules/items';
 import { inOrder, onShelves } from '../recipe-order';
 import { kindLine, onlyOne, tipBody } from '../tip';
 import { underlined } from '../words';
@@ -216,8 +216,8 @@ export const crafting: StartScreen = app => {
       waiting = 0;
       if (!said.made) { draw(); return; }
       const { makes } = RECIPES[said.made];
-      const tool = game.gear ? toolSlotOf(makes) : undefined, now = tool === 'wand' ? 'Build now' : itemInfo(makes).use ? `${itemInfo(makes).use} it now` : '';
-      tell(`${picture(makes)}${said.count > 1 ? `${said.count} × ` : ''}${ITEMS[makes].name} ${tool ? 'is with your tools' : 'added to your bag'}${now ? `<button type="button">${now}${matchMedia('(pointer: coarse)').matches ? '' : ' <kbd>P</kbd>'}</button>` : ''}`, !!now);
+      const tool = game.gear ? toolSlotOf(makes) : undefined, old = tool ? replacedBy(RECIPES[said.made].needs, makes) : null, now = tool === 'wand' ? 'Build now' : itemInfo(makes).use ? `${itemInfo(makes).use} it now` : '';
+      tell(`${picture(makes)}${said.count > 1 ? `${said.count} × ` : ''}${ITEMS[makes].name} ${old ? `replaces your ${ITEMS[old].name}` : tool ? 'is with your tools' : 'added to your bag'}${now ? `<button type="button">${now}${matchMedia('(pointer: coarse)').matches ? '' : ' <kbd>P</kbd>'}</button>` : ''}`, !!now);
       ready = now ? makes : null;
       const from = card.querySelector('header > :is(img, .no-picture)')?.getBoundingClientRect();
       if (from && windowed()) handOver.made(makes, from);
