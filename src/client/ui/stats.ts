@@ -17,7 +17,7 @@ import { energyIn, isPast, isQuiver, isShield, itemInfo, ITEMS, listItems, RECIP
 import { numbersOf, plain } from './numbers';
 import { aboutRight, rightKnown } from './right-known';
 import { RATE } from './rate';
-import { reachesOf } from './item-effects';
+import { rangesOf } from './item-effects';
 import { comboStrip } from './effect';
 
 /** One line of the table. much: for comparing. less: the smaller one is better. */
@@ -48,16 +48,17 @@ function gear(piece: SlotBuild): Stat[] {
   /** The Balm Leaf works in its own moments, so it has a line of its own. */
   const balm = (when: string): Stat[] => (n.balm ? [{ name: n.heals ? '' : HEALING, value: `<b class="better">${n.balm}</b> ${when}` }] : []);
   if (isWeapon(item)) {
-    const { hearts, moves }: Weapon = WEAPONS[item], heals = n.heals ?? [], a = (much: number, ms = n.time!) => much / ms * 1000;
+    const { hearts }: Weapon = WEAPONS[item], heals = n.heals ?? [], a = (much: number, ms = n.time!) => much / ms * 1000;
     /** A combo's hits, and what they come to in a second, which is what is compared. */
     const combo = (name: string, value: string, much: number, before: number): Stat => ({ name, value: `${value} <small>(${mark(`${Math.round(much)} per second`, much, before)})</small>`, much: Math.round(much) });
     // What comes bit by bit doesn't add up from one combo to the next, and stolen life has its limit.
     const healed = a(sum(heals) - (n.grows ?? 0) - (n.stolen ?? 0)) + (n.grows ? Math.min(a(n.grows), 1000 / LIFE.every) : 0) + (n.stolen ? Math.min(a(n.stolen), LIFE.steal.most * piece.efficacy) : 0), once = heals.slice(0, -1).every(h => !h);
-    const reaches = reachesOf(item, bigger);
+    // How far each hit goes, with the Finisher by itself where it goes further or less far than all the others.
+    const far = rangesOf(item, bigger).map(round), others = far.length > 1 ? far.slice(0, -1) : far, end = far.at(-1)!, tiles = (much: number) => mark(String(much), bigger, 1), least = Math.min(...others), most = Math.max(...others);
     return [
       { name: DAMAGE, value: `${mark(String(Math.round(a(sum(n.deals!)))), a(sum(n.deals!)), a(sum(was.deals!), was.time))} per second`, much: Math.round(a(sum(n.deals!))) }, ...jumps,
       ...(n.heals ? [combo(HEALING, once ? `${list(heals.slice(-1), was.heals?.slice(-1))} on the Finisher` : list(heals, was.heals), healed, a(sum(was.heals ?? []), was.time))] : []), ...balm(`every ${seconds(BALM.wait)}`),
-      { name: REACH, value: `${reaches.map(({ hits, far }) => `${reaches.length > 1 && hits.length === 1 && hits[0] === moves.length ? 'Finisher ' : ''}${mark(String(round(far)), bigger, 1)}`).filter((text, i, all) => all.indexOf(text) === i).join(', ')} tiles` }, ...(piece.quicker === 1 ? [] : [{ name: 'Speed', value: mark(`${piece.quicker > 1 ? '+' : '−'}${percent(Math.abs(piece.quicker - 1))}`, piece.quicker, 1) }]),
+      { name: REACH, value: `${least === most ? tiles(most) : `${tiles(least)} to ${tiles(most)}`}${others.includes(end) ? '' : `, Finisher ${tiles(end)}`} tiles` }, ...(piece.quicker === 1 ? [] : [{ name: 'Speed', value: mark(`${piece.quicker > 1 ? '+' : '−'}${percent(Math.abs(piece.quicker - 1))}`, piece.quicker, 1) }]),
       ...(mendsWith(piece) ? [glow] : []), ...(hearts ? [health(hearts * HEART_KINDS[0].adds)] : []),
       ...(isShield(item) ? [...worn(item), { name: 'Perfect Block’s cooldown', value: seconds(GUARD.wait / piece.quicker) }] : []),
     ];
