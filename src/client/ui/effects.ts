@@ -12,7 +12,7 @@ import { BORROW } from '../../rules/features/buckle';
 import type { Build, SlotBuild } from '../../rules/features/build';
 import { CLOVER, TRAIL } from '../../rules/features/boots';
 import { energyIn, isShield, wearOf, type ItemId, type WearSlot } from '../../rules/items';
-import { BONUS, CHAIN, ELEMENT_IDS, KIND_IDS, kindles, pieceOf, PRICE, TAG_IDS, TICK, type Added, type Around, type Change, type Element, type Kind, type PieceInfo, type Tag, type Zone } from '../../rules/patchwork';
+import { BONUS, CHAIN, ELEMENT_IDS, KIND_IDS, kindles, pieceOf, PRICE, takesOf, TAG_IDS, TICK, type Added, type Around, type Change, type Element, type Kind, type PieceInfo, type Tag, type Zone } from '../../rules/patchwork';
 import { ENERGY_PATCHES, GIVES, RELEASES, SPIRIT, type Energy } from '../../rules/spirit';
 import type { At, Does, Effect, Place, Stat, WHENS, What } from './effect';
 import { lentBy, numbersOf } from './numbers';
@@ -262,7 +262,7 @@ export function givesTo({ does, much = 1 }: Pick<Added, 'does' | 'much'>, piece:
 export function attachedEffects(piece: SlotBuild, added: Added, slots: Build['slots']): Effect[] {
   const { item, elements } = piece, slot = wearOf(item)!, { change = {} } = added, both = bothOf(piece), own = (does: Does): Does => (does.k === 'stat' && does.stat === 'both' ? { ...does, stat: both } : does);
   if (added.element) return elementOn(piece, pieceOf(added.does)!.turns!);
-  if (added.braids) return [{ does: { k: 'elements', many: 2 } }];
+  if (added.braids) return [{ does: { k: 'elements', many: takesOf(item) + 1 } }];
   if (added.pays) return [{ does: own(priceEffect(slot)), bad: true }];
   if (added.uses) return [{ when: 'trigger', does: slot === 'boots' ? stat('charge', 1, true) : { k: 'swing' } }];
   if (added.sets || added.starts) return [{ does: { k: 'sets', by: usedBy(item), ...(!rightTriggers(item) && { alone: true as const }) } }];

@@ -43,8 +43,8 @@ export class ChargeMarks {
     const made = (color: number, order: number) => { const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(this.shapes.bar[0], new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide })); mesh.renderOrder = order; mesh.quaternion.copy(FACING); this.group.add(mesh); return mesh; };
     row = { marks: Array.from({ length: STEPS }, () => ({ back: made(DARK, 7), light: made(0xffffff, 8) })), seen: true }; this.rows.set(who, row); return row;
   }
-  /** Call it in each picture for whoever is charging. ms: for how long. element: the one on the staff. */
-  show(person: Person, ms: number, element: string | null) {
+  /** Call it in each picture for whoever is charging. ms: for how long. elements: those on the staff, which take turns. */
+  show(person: Person, ms: number, elements: readonly string[]) {
     const look = chargeLook.now, there = clamp((ms - SHOWS.from) / SHOWS.takes); if (look === 'none' || !there) return;
     const row = this.row(person.id), much = chargeOf(ms) * STEPS, lit = jumpsOf(chargeOf(ms)), ago = stepAgo(ms), { x, z } = person.shown, bar = look === 'bar', full = lit === STEPS; row.seen = true;
     row.marks.forEach(({ back, light }, i) => {
@@ -61,7 +61,7 @@ export class ChargeMarks {
       if (fills) { light.scale.x = size * fills; light.position.addScaledVector(this.aside, -0.0925 * size * (1 - fills)); }
       light.visible = on || fills > 0.02; back.visible = bar || on || look === 'orbit';
       back.material.opacity = (on || bar ? 0.85 : 0.35) * there; light.material.opacity = (on ? 1 : 0.55) * there;
-      light.material.color.copy(this.tint.set(TINTS[element ?? ''] ?? PLAIN)).lerp(WHITE, Math.max(flash, full && !this.calm() ? 0.25 + 0.25 * Math.sin(ms / 70) : 0));
+      light.material.color.copy(this.tint.set(TINTS[elements[i % elements.length] ?? ''] ?? PLAIN)).lerp(WHITE, Math.max(flash, full && !this.calm() ? 0.25 + 0.25 * Math.sin(ms / 70) : 0));
     });
   }
   /** Call it after all of them. Whoever doesn't charge any more loses theirs. */

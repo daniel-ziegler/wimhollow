@@ -92,12 +92,12 @@ export function shoot(adventure: Adventure, by: Player, piece: SlotBuild, way: B
   send(adventure, press, way, { x: by.x + Math.sin(dir) * start, z: by.z + Math.cos(dir) * start }, dir, way.stays && to !== null ? Math.max(0.1, Math.min(far, to - start)) : far, grown(way.size, charge) * piece.bigger, way.part);
 }
 const coneOf = ({ far, half }: NonNullable<BoltWay['pours']>, piece: SlotBuild, charge: number) => ({ far: round(grown(far, charge) * piece.bigger), half: round(grown(half, charge)) });
-/** soft: it neither pushes nor stops them. stacks: how many hits of a press leave a stack of its element. Only the first hit of a press on somebody counts as one of the staff, or a cone of flames would set off everything seven times. */
+/** soft: it neither pushes nor stops them. stacks: how many hits of a press leave a stack of its element. Any other element on the staff leaves one, with the first. Only the first hit of a press on somebody counts as one of the staff, or a cone of flames would set off everything seven times. */
 function strike(adventure: Adventure, press: Press, who: Enemy, dir: number, part: number, push: number, { drag = false, soft = false, stacks = Infinity } = {}) {
   const { by: player, heard, piece } = press, damage = round(press.damage * part), move = heard.size ? 0 : LAST;
   if (soft) harm(adventure, player, who, damage); else zap(adventure, player, who, dir, { damage, stagger: press.stagger * part, push, ...(!push && { still: true }), ...(drag && push > 0 && { drag }) });
   const has = press.stacks.get(who) ?? 0; press.stacks.set(who, has + 1);
-  if (heard.has(who)) { if (SPIRIT.on && has < stacks) soak(adventure, player, piece.elements, [{ who, damage }]); return; }
+  if (heard.has(who)) { if (SPIRIT.on && has < stacks) soak(adventure, player, piece.elements.slice(0, 1), [{ who, damage }]); return; }
   heard.add(who);
   for (const hears of STRUCK) hears(adventure, { player, who, damage, dir, move });
 }

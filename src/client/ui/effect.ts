@@ -3,7 +3,7 @@
 // docs/guide/texts.md says how to add something. Every word that a tooltip can use is in one of the lists here.
 import { ELEMENTALS } from '../../rules/elementals';
 import type { Target } from '../../rules/clicks';
-import type { Element, Kind, Tag } from '../../rules/patchwork';
+import { takesOf, type Element, type Kind, type Tag } from '../../rules/patchwork';
 import { BORROW } from '../../rules/features/buckle';
 import { ITEMS, type ItemId, type WearSlot } from '../../rules/items';
 
@@ -32,7 +32,7 @@ export type Stat = keyof typeof STATS;
 export const STATS = {
   both: 'damage and healing', damage: 'damage', healing: 'healing', mended: 'healing you get', efficacy: 'Efficacy', speed: 'Speed', attack: 'attack speed', range: 'range', grudge: 'Grudge', steal: 'Life Steal', crit: 'Critical Hit chance', health: 'health', armor: 'Armor', taken: 'damage taken', hits: 'damage taken from hits', cooldown: 'cooldown', charge: 'dash charge', cooldowns: 'cooldown for boots, pendant and right click',
   chase: 'chase distance', knocked: 'knockback taken', dazed: 'time stopped by a hit', rest: 'time between attacks', scale: 'size', burst: 'size of its explosion', xp: 'XP',
-  blows: 'blows per rock', bite: 'cut per blow', window: 'time for a perfect blow', growth: 'growth speed',
+  blows: 'blows per rock', bite: 'cut per blow', window: 'time for a perfect blow', growth: 'growth speed', imbued: 'strength of its elements',
   energy: 'Energy', holds: 'maximum Energy', flow: 'Energy per second', size: 'weapon size', walk: 'movement speed', dash: 'dash cooldown', right: 'right click cooldown', shift: 'Shift cooldown', press: 'cooldown of its dash, right click or Shift',
   burn: 'Burn damage', shadow: 'Shadow damage', glow: 'Glow damage', shines: 'Glow range', gust: 'Gust bonus to other elements', rare: 'chance of rare finds',
 } as const;
@@ -49,7 +49,7 @@ export const SHAPES = { front: 'all enemies in front of you', around: 'all enemi
 /** What something is for that isn't about fighting. n: `many`, and item or names: what it is about. */
 const USES = {
   crafts: () => 'place it, then craft your recipes there', stores: () => 'place it, then store any number of items', shared: () => 'shared by all players', builds: (_: string, what: string) => `builds ${what}`, opens: (_: string, what: string) => `opens ${what}`, wakes: (_: string, what: string) => `starts the fight against ${what}`, kept: () => 'not used up',
-  sews: () => 'sews patches onto your patchwork (key P)', sewable: () => 'needs a Needle to sew it on', bolt: () => 'its element changes the bolt', marks: () => 'your map shows the place once you have found it', hint: () => 'a crow trades a hint for it', ring: () => 'let go when the ring reaches the gold', light: () => 'press when the light is on the gold',
+  sews: () => 'sews patches onto your patchwork (key P)', sewable: () => 'needs a Needle to sew it on', bolt: () => 'its first element changes the bolt', marks: () => 'your map shows the place once you have found it', hint: () => 'a crow trades a hint for it', ring: () => 'let go when the ring reaches the gold', light: () => 'press when the light is on the gold',
   bench: () => 'crafted at a workbench', both: () => 'needs both hands', empty: () => 'nothing in this slot', pendant: () => 'needs a pendant', levels: () => 'level up at a shrine when the ring is full', pocket: (n: string) => `+${n} pocket per level`, shrines: () => 'every shrine is used', quiver: () => 'your bow needs a quiver in this slot', home: () => 'teleports you to the waterfall', spaces: (n: string) => `+${n} bag slots`, fits: () => 'fits into something bigger', river: () => 'place it on the river, then ride it to the sea', holds: (n: string) => `place it, then grow ${n} ${n.includes('>1<') ? 'plant' : 'plants'} in it`, safe: () => 'enemies ignore it', waters: (n: string) => `waters ${n} times per fill`, fills: () => 'fills at any water', shines: () => 'place it for light at night',
   cooks: (n: string) => `place it, then cook ${n} crops into a dish`, chops: (n: string, what: string) => `place it, then chop ${n} star berries into ${what}`, even: (_: string, what: string) => `an even beat makes ${what}`, breaks: (_: string, what: string) => `breaks ${what}`, cuts: (_: string, what: string) => `cuts ${what}`, grows: (_: string, what: string) => `grows into ${what} in a planter or garden plot`, nothing: () => 'no effect', arrows: () => 'needed to shoot a bow', all_tags: () => 'counts as every Tag',
 } satisfies Record<string, (n: string, what: string) => string>;
@@ -292,7 +292,7 @@ function reason(why: Why): string {
   switch (why.k) {
     case 'full': return `no room for more patches on the ${name}`;
     case 'penalty': return `already a penalty on the ${name}`;
-    case 'elements': return `needs 2 different elements on the ${name}`;
+    case 'elements': return `needs ${takesOf(why.item) + 1} different elements on the ${name}`;
     case 'useless': return `nothing to improve on the ${name}`;
     case 'idle': return `the ${name} at its ${ATS.front} has no effect either`;
     case 'touches': return `touches a ${name}`;

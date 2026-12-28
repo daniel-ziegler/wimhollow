@@ -2,7 +2,7 @@
 // People choose what sets off what, and the board that does it is found here, so nobody has to sew one first.
 import type { Adventure } from '../adventure';
 import { energyIn, recipesOf, takesBoth, type ItemId, type WearSlot } from '../items';
-import { linksOf, keyOf, pocketsIn, cellsOf, coveredBy, FIELD, fits, isPatch, MOST_POCKETS, PATCH, pieceOf, ELEMENT_IDS, PIECES, WAYS, work, wornIn, type Board, type Cell, type Element, type Placed, type Spot } from '../patchwork';
+import { linksOf, keyOf, pocketsIn, cellsOf, coveredBy, FIELD, fits, isPatch, MOST_POCKETS, PATCH, pieceOf, ELEMENT_IDS, PIECES, takesOf, WAYS, work, wornIn, type Board, type Cell, type Element, type Placed, type Spot } from '../patchwork';
 import { WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { readyAgain } from './abilities';
@@ -227,7 +227,7 @@ export function feelOf(value: unknown): Feel | null {
   }
   if (!among(CHOICES.weapon, weapon) || !among(CHOICES.offhand, offhand) || !among(CHOICES.pendant, pendant) || !among(BOOTS, boots) || typeof joints !== 'object' || joints === null || !Array.isArray(suns) || !suns.every(s => among(SUNS, s)) || !among([0, 1, 2], tops) || !Array.isArray(ways) || !ways.every(w => among(WAYS_TO, w)) || (board !== undefined && !among(SEWN_IDS, board))) return null;
   const all = Object.entries(joints).filter(([, patch]) => patch !== undefined);
-  return all.every(([joint, patch]) => Object.hasOwn(JOINTS, joint) && among(PATCHES, patch)) ? { weapon, offhand, pendant, boots, joints: Object.fromEntries(all), suns: SUNS.filter(s => (suns as unknown[]).includes(s)), ...((turns as unknown[]).length && { turns: TURNS.filter(t => (turns as unknown[]).includes(t)) }), ...(tops && { tops }), ...((ways as unknown[]).length && { ways: WAYS_TO.filter(w => (ways as unknown[]).includes(w)) }), ...(board !== undefined && { board }) } : null;
+  return all.every(([joint, patch]) => Object.hasOwn(JOINTS, joint) && among(PATCHES, patch)) ? { weapon, offhand, pendant, boots, joints: Object.fromEntries(all), suns: SUNS.filter(s => (suns as unknown[]).includes(s)), ...((turns as unknown[]).length && { turns: [...new Set(turns as Turn[])] }), ...(tops && { tops }), ...((ways as unknown[]).length && { ways: WAYS_TO.filter(w => (ways as unknown[]).includes(w)) }), ...(board !== undefined && { board }) } : null;
 }
 
 interface Want { patch: Patch; from: WearSlot; to: WearSlot }
@@ -337,9 +337,9 @@ function turned(board: Board, turn: Turn): Board | null {
     const next = boardOfPieces([...board.pieces, patch]);
     if (work(next, true).cores[to]?.elements.includes(e) && doing(next, last) === was) return next;
   }
-  return SPIRIT.on && at && !board.pieces.some(p => p.item === 'friendship_braid') && work(board).cores[to]?.elements.length === 1 ? braided(board, turn, at) : null;
+  return SPIRIT.on && at && !board.pieces.some(p => p.item === 'friendship_braid') && work(board).cores[to]?.elements.length === takesOf(at.item) ? braided(board, turn, at) : null;
 }
-/** A second element needs a Friendship Braid too, of which there is one. */
+/** An element more than something takes by itself needs a Friendship Braid too, of which there is one. */
 function braided(board: Board, turn: Turn, at: Placed): Board | null {
   const last = board.pieces.length;
   for (const braid of onto('friendship_braid', beside(at))) {

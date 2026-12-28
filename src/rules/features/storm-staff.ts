@@ -1,5 +1,5 @@
 // The Silver Staff is a battle staff for both hands. It is swung and twirled, and the right mouse button shoots a magic bolt from its back end.
-// The longer the button is held, the stronger the bolt. What it does besides that depends on the element on the staff, see BOLTS in magic-bolt.ts. With lightning it is there at once, jumps on from enemy to enemy and leaves Charges on them, which is here.
+// The longer the button is held, the stronger the bolt. What it does besides that depends on the element on the staff, see BOLTS in magic-bolt.ts. It takes two elements by itself (`takes` in patchwork.ts): the one that was laid first makes the bolt what it is, and all others come along with its hits. With lightning it is there at once, jumps on from enemy to enemy and leaves Charges on them, which is here.
 // It is of the second tier, see tiers.ts. Its blows are in WEAPONS in combat.ts. Like every weapon it has no element of its own. It was the Silver Storm Staff once, so it is still `storm_staff` in saves and in the code.
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';
@@ -22,7 +22,7 @@ import { tellTier } from './tier-news';
  * quick: the damage of a press that isn't held. held: from so long on it counts as held. Its damage grows from the first number to the second in `full`, and it jumps on to one more enemy with every part of that, up to `jumps`.
  * hop: how far it jumps, and part: what everyone after the first gets. aim: the mouse picks whoever is this near to where it points. line: or it hits whoever is this close to its way, more the longer it was charged, and without a mouse `wide` more for each tile ahead. body: how wide enemies are, because it never goes through one on its way to another. */
 export const STORM = {
-  wait: 1500, quick: 30, held: 300, full: 3000, damage: [30, 50], jumps: 5, reach: 9.5, hop: 3.6, part: 0.7, aim: 1.2, line: [0.6, 1.1], wide: 0.45, body: 0.4, stagger: [8, 45],
+  wait: 1500, quick: 27, held: 300, full: 3000, damage: [27, 45], jumps: 5, reach: 9.5, hop: 3.6, part: 0.7, aim: 1.2, line: [0.6, 1.1], wide: 0.45, body: 0.4, stagger: [8, 45],
 } as const;
 /** How far it is charged after so many milliseconds, from 0 to 1. */
 export const chargeOf = (ms: number) => (ms < STORM.held ? 0 : clamp((ms - STORM.held) / (STORM.full - STORM.held)));
@@ -78,7 +78,7 @@ const blast: Ability = {
         for (const heard of STRUCK) heard(adventure, { player, who, damage: each, dir: way, move: i ? 0 : LAST });
       });
       // The longer it was charged, the more Charges it leaves. The one of the hit itself comes last, at the end of this step.
-      if (SPIRIT.on) for (let more = Math.floor(charge * SPARKS.more + 1e-6); more > 0; more--) soak(adventure, player, piece.elements, met.map(who => ({ who, damage: 0 })));
+      if (SPIRIT.on) for (let more = Math.floor(charge * SPARKS.more + 1e-6); more > 0; more--) soak(adventure, player, ['lightning'], met.map(who => ({ who, damage: 0 })));
       for (const heard of SWUNG) heard(adventure, { player, damage, dir, move: SPECIAL });
     });
   },
