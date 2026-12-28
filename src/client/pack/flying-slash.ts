@@ -10,13 +10,13 @@ import type { Element } from './look';
 import type { OneFlame } from './one-flame';
 import { UNDER } from './one-flame';
 
-export const FLOWN = tuned('moonsliver', 'The element on the slash that flies', { wake: 120, sparks: 1, drips: 1, burns: 520, stays: 1900, others: 1 }, {
+export const FLOWN = tuned('moonsliver', 'The element on the slash that flies', { wake: 120, sparks: 1, drips: 1, burns: 700, stays: 2600, others: 1 }, {
   wake: ['How long the air burns behind the slash, ms', 30, 400], sparks: ['How many sparks fly off', 0, 3], drips: ['How much it leaves on its way', 0, 3], burns: ['How long most flames burn on the ground, ms', 100, 2000], stays: ['How long a few of them burn, ms', 300, 5000], others: ['How strong the other elements are on it', 0, 1.5],
 });
 /** Every so many tiles of its way a spark flies off its fire, and every so many flames on the ground one burns on for longer. */
-const SPARKS = 0.17, STAYS = 5;
+const SPARKS = 0.17, STAYS = 4;
 /** Every so many tiles of its way something comes off it. */
-const EACH: Record<Element, number> = { fire: 0.3, lightning: 0.85, frost: 0.6, wind: 0.5, shadow: 0.45, radiance: 0.5, life: 0.45 };
+const EACH: Record<Element, number> = { fire: 0.22, lightning: 0.85, frost: 0.6, wind: 0.5, shadow: 0.45, radiance: 0.5, life: 0.45 };
 
 const AIR: { readonly [E in Element]?: number } = { lightning: 0.45, life: 0.5, wind: 0.7, radiance: 0.8 };
 
