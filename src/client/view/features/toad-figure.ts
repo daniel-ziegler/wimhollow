@@ -1,5 +1,6 @@
 // The Wartlock: a toad living like a hermit crab in a shell that is also its wizard hat. It leans on its staff to stand.
 import * as THREE from 'three';
+import type { Wears } from '../../pack/worn';
 import type { Core } from './cores';
 import { TOAD, type ToadAct } from '../../../rules/features/toad';
 import { even, MARK } from '../face';
@@ -209,6 +210,8 @@ export class ToadFigure {
   hurt(strong: number, bright: number) { this.jolt = strong; this.light.hurt(strong, bright); }
   /** Goes on while the picture holds still: it is white for a moment, and so is its outline, which shows behind trees. */
   shine(ms: number) { this.light.shine(ms); }
+  /** What elements leave on it. */
+  wears(what: Wears | undefined, now: number) { this.light.worn.frame(what, this.group.rotation.y, now); }
   /** Where the staff's flame is in the world. */
   flameAt(to: THREE.Vector3) { return this.flame.getWorldPosition(to); }
 
