@@ -37,8 +37,7 @@ import { allOf, clothAt, clothsOf, clusterAt, framed, handleOf, inGroup, joined,
 import { mostLogical, OTHERWISE, SNAP, type Spot as Near } from './patchwork-snap';
 import { backAgain, between, fliers, SWAPS, play, showWay, swapMark, swapped, swapWays, type Swap } from './patchwork-swap';
 import { dusk, roomForPiece, roomForPockets, ShowsHow, TINT, tints, verdict, whyNoRoom } from './patchwork-place';
-import { LOOK, stepsTip, sumCards } from './patchwork-sum';
-import { onLook } from './patchwork-sum-try';
+import { stepsTip, sumCards } from './patchwork-sum';
 import type { StartScreen } from './screen';
 
 /** One square of the board in its drawing. */
@@ -490,7 +489,7 @@ export const patchwork: StartScreen = app => {
     const all = cards(false), key = `${widths.key()} ${all}`;
     if (!rests || !sum.clientHeight || key === fitted) return;
     fitted = key;
-    widths.settle(short => { brief = short; const html = short ? cards(true) : all; if (html !== drawnSum) sum.innerHTML = drawnSum = html; }, LOOK.full, board.pieces.length);
+    widths.settle(short => { brief = short; const html = short ? cards(true) : all; if (html !== drawnSum) sum.innerHTML = drawnSum = html; }, board.pieces.length);
   }
   const widths = widthsOf(element, () => { if (open) draw(); }, () => open && !held);
   /** What is looked for in the list. */
@@ -817,7 +816,6 @@ export const patchwork: StartScreen = app => {
     const line = target.closest<HTMLElement>('.sum [data-from]'), places = line ? `${line.dataset.from} ${line.dataset.to ?? ''}`.split(' ').filter(Boolean).map(Number) : [];
     return line && places.length ? { on: places, line: line.dataset.parts ? `From ${line.dataset.parts}` : '' } : null;
   }
-  onLook(() => { fitted = ''; draw(); });
   // A finger can't point, so it taps the line, and once more to let go of it.
   sum.addEventListener('click', e => { if (!touch || held || (e.target as Element).closest('u')) return; const on = lineAt(e.target as Element); about = on && JSON.stringify(on) !== JSON.stringify(about) ? on : null; light(); tell(); });
   // Pointing at a patch shows which piece it is attached to, and the other way round. A line beside the board does the same.

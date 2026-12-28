@@ -58,9 +58,6 @@ function elementText(t: Tag, was: Tag | undefined, board: Board, moving: boolean
   return `<div class="element ${t.steps[0]!.on ? '' : 'waits'}" data-tip="steps-${t.tag}" data-at="steps-${t.tag}" style="--tag:${TAG_COLORS[t.tag]}" data-from="${fromOf(t.from)}"><h4><span class="${count}">${t.count} ${t.name}</span><span class="who">${who}</span>${later.length ? `<span class="next">${later.map(s => `<b>${s.at}</b>`).join('')}</span>` : ''}</h4>${seen.length ? stepRows(t, seen, s => (moving && had(s.at) !== s.on ? `moves ${s.on ? 'better' : 'worse'}` : '')) : ''}</div>`;
 }
 
-/** full: every next step is spelled out, also where the panel then has to scroll. Otherwise only where there is room (patchwork.ts). Still being tried (/?test=patch-panel). */
-export const LOOK = { full: false };
-
 /** The name of a number in the middle of a line. Defined words keep their capital. */
 const inLine = (name: string) => ((Object.values(STATS) as string[]).includes(name) ? name : lower(name));
 /** Without what the elements add, which their own blocks say. */

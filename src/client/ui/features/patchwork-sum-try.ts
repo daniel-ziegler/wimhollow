@@ -1,24 +1,17 @@
-// Only for trying the patchwork: a box of the test page, below the game's window. /?test=patch-panel has few and many patches and two ways to show next steps.
-// The second goes away, with LOOK in patchwork-sum.ts, once one is chosen.
+// Only for trying the patchwork: a box of the test page, below the game's window. /?test=patch-panel has few and many patches.
 import { PANEL_BOARDS, sewnName, type SewnId } from '../../../rules/features/feel-try';
-import { LOOK } from './patchwork-sum';
 import { side } from './screen';
 import { button, row } from './try-parts';
 import './patchwork-sum-try.css';
 
-let changed = () => {};
-/** The patchwork draws itself again when another way is picked. */
-export const onLook = (draw: () => void) => { changed = draw; };
-
-/** put: puts a whole board on. mark: brings every button of the page up to date. */
-export function patchTry({ put, now, mark }: { put: (id: SewnId) => void; now: () => SewnId | undefined; mark: () => void }) {
+/** put: puts a whole board on. */
+export function patchTry({ put, now }: { put: (id: SewnId) => void; now: () => SewnId | undefined }) {
   const box = document.createElement('div'), title = document.createElement('p'), on: [HTMLElement, () => boolean][] = [];
   let shown: string | null = null;
   const add = (name: string, act: () => void, is: () => boolean) => { const b = button(name, act); on.push([b, is]); return b; };
   title.textContent = 'Test page, not part of the game';
   box.className = 'panel-try'; box.hidden = true;
-  const rows: Readonly<Record<string, readonly HTMLElement[]>> = { 'patch-panel': [row('', ...PANEL_BOARDS.map(id => add(sewnName(id), () => put(id), () => now() === id))).part,
-    row('', ...([[false, 'Next steps if they fit'], [true, 'Always']] as const).map(([full, name]) => add(name, () => { LOOK.full = full; changed(); mark(); }, () => LOOK.full === full))).part] };
+  const rows: Readonly<Record<string, readonly HTMLElement[]>> = { 'patch-panel': [row('', ...PANEL_BOARDS.map(id => add(sewnName(id), () => put(id), () => now() === id))).part] };
   box.append(title, ...Object.values(rows).flat());
   side().append(box);
   return {
