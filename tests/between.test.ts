@@ -195,3 +195,27 @@ it('bonuses of eight tags do their part in a fight, and stop once it is over', (
     expect(lost.join(), id).toBe(quiet);
   }
 });
+
+it('a ghost behind you hits once for each of your hits, half as hard, and never sets off another one', () => {
+  const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
+  let now = 1e12, ghosts = 0, swings = 0;
+  const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, {
+    now: () => now, random: () => 0.5, cleared() {}, keep: { thing() {}, thingGone() {}, bag() {}, recipe() {}, note() {} },
+    tell: message => { if (message.t === 'news' && message.feature === 'echoes') ghosts++; if (message.t === 'news' && message.feature === 'combat' && 'swing' in (message.news as object)) swings++; },
+  }, true, true);
+  const you = world.join('Ada', 0, { x: 87.5, z: 93.5, facing: 0 });
+  prepareBetween(adventure, you); adventure.joined(you); liftPockets(adventure, you, 14);
+  adventure.give(you, { moonsliver: 1, hand_mirror: 1 });
+  lay(adventure, you, boardOfFeel({ weapon: 'moonsliver', offhand: null, pendant: null, boots: 'leather_boots', joints: {}, ways: ['hand_mirror'] })!);
+  expect(buildOf(adventure, you).slots.weapon?.mirrors).toBe(0.5);
+  const front = spawnFoe(adventure, 'cub', you.x, you.z + 1)!, behind = spawnFoe(adventure, 'cub', you.x, you.z - 1)!, lost = [0, 0];
+  for (let t = 0; t < 6000; t += STEP_MS) {
+    now += STEP_MS;
+    [front, behind].forEach((foe, i) => { Object.assign(foe, { hp: 1e6, state: 'hurt', x: you.x, z: you.z + (i ? -1 : 1) }); });
+    if (t < 4000) adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now } });
+    world.step(STEP_MS); adventure.step();
+    [front, behind].forEach((foe, i) => { lost[i]! += 1e6 - foe.hp; });
+  }
+  expect(swings).toBeGreaterThan(4); expect(ghosts).toBe(swings);
+  expect(lost[1]! / lost[0]!).toBeCloseTo(0.5, 1);
+});
