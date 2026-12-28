@@ -14,8 +14,8 @@ export const HOMEWARD = Math.PI / 4;
 
 /** How many players are near a point, also those who are knocked out. */
 export const crowdAt = (players: Iterable<Player>, at: Spot, within: number) => [...players].filter(p => far(p, at) < within).length;
-/** Being tried in the combat lab: the Wartlock and the Bellwether begin with only this part of their `health` for people who meet them for the first time, as the Seamantis does with GENTLE.
- * on: every fight there counts as the first then. The game itself doesn't ask yet who has met them. */
+/** Whoever meets the Wartlock at home for the first time finds it with only this part of its `health` (`meets` in toad.ts), as the Seamantis is gentle with GENTLE.
+ * on: every fight with it or the Bellwether counts as the first. Only the combat lab has a switch for that. The game doesn't ask yet who has met the Bellwether. */
 export const FIRST = { on: false, health: 0.6 };
 export const gently = (health: number) => (FIRST.on ? Math.round(health * FIRST.health) : health);
 /** Its health for so many people. */

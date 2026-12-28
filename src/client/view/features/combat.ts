@@ -16,7 +16,6 @@ import { BOLTS } from '../../../rules/features/magic-bolt';
 import { chargeOf } from '../../../rules/features/storm-staff';
 import { TEST } from '../../address';
 import { elementsOf } from '../../elements';
-import { MADE } from '../../pack/flying-slash';
 import type { Element as Stuff } from '../../pack/look';
 import { WHIRL, whirled } from './finale';
 import { Pivot } from '../moves/pivot';
@@ -47,6 +46,7 @@ import { tip } from '../rattle';
 import { Bits } from './bits';
 import { BlowSparks, PALE } from './blow-sparks';
 import { coresOf } from './cores';
+import { handsOf } from './throws';
 import { LATER } from './dash';
 import { gaits } from '../moves/gait';
 import { FIGURES, type Figure } from './figures';
@@ -55,7 +55,6 @@ import { reactsOf } from '../../../rules/features/reacts';
 import { slower } from './reacts';
 import { HealthBar } from './health-bar';
 import { coatFor } from './coats';
-import { REMADE } from '../../../rules/features/kinds/remade';
 import { starsOf } from './rank-stars';
 import { rankWays, waysText } from './rank-ways';
 import { HIT_LOOKS, hitLook, hitsOf } from './hit-looks';
@@ -67,6 +66,7 @@ import { drivenBy, Gashes, throwOff } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
 import type { FeatureView, Near, Scene } from './scene';
 import { Stir } from './stir';
+import { stretch, stripMesh, type StripMesh } from './strip';
 import { tuneSpin, tuneSwings, type TrailLook } from './swing-knobs';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
@@ -76,42 +76,24 @@ export const FACING = new THREE.Quaternion().setFromEuler(new THREE.Euler(-THREE
 /** Marks on top of everything, such as an imp's health. */
 const mark = (color: number, order: number) => new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, name: `mark ${order}` });
 
-/** Room on the ground for a strip that is a little longer and wider than the kind's own jump, in tiles. */
-const SPARE = 1.3;
-/** The strip where a pounce will land. It fills up, and is drawn on the ground, never over people or trees. */
+/** The strip where a pounce will land. */
 class Lane {
-  readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  constructor(private readonly kind: SeenImp['kind']) {
-    const leap = FIGURES[kind].laneLong ?? kindOf({ kind }).leap, long = leap + 1 + SPARE;
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.06 + SPARE + (REMADE.on ? 1.4 : 0), long).rotateX(-Math.PI / 2).translate(0, 0.03, leap / 2), new THREE.ShaderMaterial({
-      transparent: true, ...ON_GROUND, side: THREE.DoubleSide,
-      uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: leap }, uWide: { value: 0.5 } },
-      vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
-      fragmentShader: `varying vec2 vP; uniform float uFill, uShow, uLong, uWide;
-void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - uWide, w = fwidth(d);
-  float inside = 1. - smoothstep(-w, w, d), edge = inside*smoothstep(-.05 - w, -.05 + w, d), full = step(vP.y, uFill*(uLong + 2.*uWide) - uWide);
-  gl_FragColor = vec4(mix(vec3(.87, .12, .07), vec3(.35, .03, .06), edge), inside*uShow*max(edge*.9, mix(.3, .62, full)));
-  #include <colorspace_fragment>
-}`,
-    }));
-    this.mesh.renderOrder = 3; this.mesh.frustumCulled = false; this.mesh.visible = false;
-  }
+  readonly mesh: StripMesh;
+  constructor(private readonly kind: SeenImp['kind']) { this.mesh = stripMesh(kindOf({ kind }).leap); }
   show(imp: SeenImp) {
-    const jump = imp.state === 'pounce', wind = imp.state === 'wind', u = this.mesh.material.uniforms, { lane } = FIGURES[this.kind];
+    const jump = imp.state === 'pounce', wind = imp.state === 'wind', { lane } = FIGURES[this.kind];
     if (typeof lane === 'function') {
       const strip = lane(imp);
       this.mesh.visible = strip !== null;
       if (!strip) return;
       if (strip.aims) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
-      u.uLong!.value = strip.long; u.uWide!.value = strip.wide; u.uFill!.value = strip.fill; u.uShow!.value = strip.show;
+      stretch(this.mesh, strip.long, strip.wide, strip.fill, strip.show, { look: strip.look, age: imp.t / 1000, side: strip.side });
       return;
     }
     this.mesh.visible = lane && (wind || jump);
     if (wind) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
     const { leap, power } = kindOf(imp);
-    u.uWide!.value = 0.5 * (power ? power.size * power.reach : 1); u.uLong!.value = leap;
-    u.uFill!.value = jump ? 1 : imp.t / windOf(imp);
-    u.uShow!.value = jump ? 1 - clamp(imp.t / kindOf(imp).pounce) : clamp(imp.t / 110);
+    stretch(this.mesh, leap, 0.5 * (power ? power.size * power.reach : 1), jump ? 1 : imp.t / windOf(imp), jump ? 1 - clamp(imp.t / kindOf(imp).pounce) : clamp(imp.t / 110), { look: 'leap' });
   }
 }
 
@@ -146,7 +128,7 @@ class Marks {
     this.group.add(this.bang);
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || (REMADE.on && imp.kind === 'cub')), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || imp.kind === 'thistlurk'), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
     const { tall: usual, tallNow } = FIGURES[this.kind], tall = (tallNow?.(imp) ?? usual) * (kindOf(imp).power?.size ?? 1), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
     this.health.show(imp.hp, hp, imp.hitAt, now);
     this.bar.visible = imp.barred = imp.hp < hp || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad));
@@ -237,6 +219,7 @@ class Foe {
   get steps() { return this.figure.steps; }
   get body() { return this.figure.group; }
   get core() { return this.figure.core; }
+  get hand() { return this.figure.hand; }
   dispose() { this.sting?.dispose(); this.worn?.dispose(); this.figure.dispose(); this.lane.mesh.material.dispose(); this.marks.dispose(); }
 }
 
@@ -449,6 +432,8 @@ const WAITING: Stance = [0.3, 0.12, 1.4, 0.9, 0, 0, 0.6, 0.2], WAITING_BLADE = {
 /** The two slashes with its rim, flat as a plate and its face up. */
 const flatter = (cut: Cut): Cut => ({ ...cut, blade: cut.blade.map(b => ({ ...b, roll: Math.PI })) as unknown as Cut['blade'] });
 const RIMS: readonly [Cut, Cut] = [{ ...flatter(CLEAR[0]), from: 74, for: 88, rest: 270, holds: 90, oomph: 1.05 }, { ...flatter(CLEAR[1]), from: 76, for: 90, rest: 280, holds: 90, oomph: 1.05 }];
+/** The same as a pair: the second is drawn back only as far as it takes to turn around, so that they are one quick to and fro. */
+const PAIR: readonly [Cut, Cut] = [{ ...RIMS[0], from: 60, for: 76, rest: 170, holds: 40 }, { ...RIMS[1], from: 40, for: 78, rest: 360 }];
 /** How each weapon is held between two swings: ready for the next, and once nothing is near. */
 const HELD = (weapon: WeaponName): { stance: Stance; calm?: Stance; ready: Blade; carry: Blade } => kinOf(weapon) === 'willow_bow' ? { stance: BOW_READY, ready: bowReady(weapon), carry: bowReady(weapon) } : weapon === 'storm_staff' ? { stance: GREAT_READY, ready: STAFF_READY, carry: STAFF_CARRY } : kinOf(weapon) === 'greatsword' ? { stance: GREAT_READY, ready: GREAT_READY_BLADE, carry: GREAT_CARRY } : weapon === 'edelweiss_spear' ? { stance: SPEAR_READY, calm: SPEAR_CALM, ready: SPEAR_HELD, carry: SPEAR_HELD } : kinOf(weapon) === 'acorn_shield' ? { stance: SHIELD_READY, ready: SHIELD_READY_BLADE, carry: CARRY } : isSword(weapon) ? { stance: READY, ready: swordHeld(), carry: swordHeld() } : { stance: READY, ready: READY_BLADE, carry: CARRY };
 /** The maul's right click: it comes down further ahead, bites, and they throw their weight back to haul everything in. */
@@ -499,9 +484,9 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     ...RIMS,
     { thrust: true, body: [[-1.45, -0.26, 3.6, -1.3, 0, 0, 1, 0.35], [0.95, 0.5, 4.4, 1.9, 0, 0, 0.1, -1.1], [-0.4, 0.02, 2.8, 0.3, 0, 0, 0.6, -0.1]], blade: [facing(-0.75, [-2, -0.35], 1.05, -0.1), facing(0, [0.05, -0.1], 1.62, 0.12), facing(-0.3, [-0.95, -0.4], 0.95, 0.05)], from: 282, for: 60, stays: 90, rest: 740, holds: 60, oomph: 1.6 },
   ],
-  // The same two, and then it is drawn as far back as it goes and let go straight ahead, as a disc is thrown. The empty arm swings on.
+  // The same two much faster, a pause, the two once more, and then it is drawn as far back as it goes and let go straight ahead, as a disc is thrown. The empty arm swings on.
   silver_shield: [
-    ...RIMS,
+    PAIR[0], { ...PAIR[1], rest: 590 }, ...PAIR,
     { body: [[-1.7, -0.1, 3.8, -1.4, 0, 0, 1, 0.3], [0.65, 0.34, 3.4, 1.7, 0, 0, 0.2, -1], [1.15, 0.36, 3.2, 1.7, 0, 0, 0.2, -1]], blade: [{ yaw: -2.85, elev: 0.02, wrist: 0, roll: Math.PI, far: 1.1 }, { yaw: 0.05, elev: 0.04, wrist: 0, roll: Math.PI, far: 1.5 }, { yaw: 0.95, elev: 0.2, wrist: 0, roll: Math.PI, far: 1.3 }], from: 238, for: 114, rest: 640, holds: 40, oomph: 1.35 },
   ],
   storm_staff: [
@@ -560,7 +545,7 @@ const BEST: readonly Cut[] = [CUTS[0]!, CUTS[1]!, { ...CUTS[2]!, hangs: true, lo
 /** How much quicker each blow goes from fully drawn to where it ends, as a part of the time that its cut has above. It lands at the same moment: it is drawn back for longer instead, and has longer until the next one, so a combo takes as long as before. The further and the lighter a weapon swings, the more. Stabs, whole turns and what already falls within 60 ms stay as they are. Whoever changes these measures BLADE_WAYS again (rules/features/blade-way.ts). */
 const SNAPS: { readonly [W in WeaponName]?: readonly number[] } = {
   thorn_sword: [0.2, 0.2], moonsliver: [0, 0.25, 0.25, 0.25], greatsword: [0.2, 0.2, 0.2], frostfang: [0.3, 0.3, 0.27], harvest_sickle: [0.2, 0.25, 0.25], bellringer: [0.2, 0.2, 0.15],
-  cloud_staff: [0.2, 0.15], acorn_shield: [0.12, 0.12], silver_shield: [0.12, 0.12, 0.15],
+  cloud_staff: [0.2, 0.15], acorn_shield: [0.12, 0.12], silver_shield: [0, 0, 0, 0, 0.15],
 };
 /** For how much longer each blow is drawn back, and rests before the next one, in milliseconds. The cuts above are without it, and `contact` and `time` in WEAPONS with it, so change both together. */
 const CALMER: { readonly [W in WeaponName]?: readonly (readonly [winds: number, waits: number])[] } = {
@@ -859,7 +844,7 @@ export function trailNow(weapon: WeaponName, move: number): TrailLook {
 function slashOf(game: Game, swing: Swing, { x, z }: { x: number; z: number }, now: number, big: number, made: readonly Element[]): Pick<WindBlade, 'tint' | 'flies'> {
   const { contact, reach } = WEAPONS.moonsliver.special, late = msOf(swing, now) - contact, element = made.includes('fire') ? 'fire' : made[0] ?? null, colors = element && element !== 'frost' ? fourOf(element).map(c => new THREE.Color(c)) : null;
   // Its front is already as far away as the blade is long.
-  return { tint: colors ? [colors[2]!, colors[1]!] : tintOf('moonsliver', element), flies: late < 0 ? null : { at: now - late, dir: swing.dir, far: Math.max(0.3, arcFar(game.land, x, z, swing.dir, reach * big) - tipOf('moonsliver') * big), speed: ARC.speed, thick: SLASH.thick, ...(MADE && { element, also: made.filter(e => e !== element) }) } };
+  return { tint: colors ? [colors[2]!, colors[1]!] : tintOf('moonsliver', element), flies: late < 0 ? null : { at: now - late, dir: swing.dir, far: Math.max(0.3, arcFar(game.land, x, z, swing.dir, reach * big) - tipOf('moonsliver') * big), speed: ARC.speed, thick: SLASH.thick, element, also: made.filter(e => e !== element) } };
 }
 /** How much wider it is than the trail of another swing. */
 export const SLASH = { thick: 1.35 };
@@ -1012,6 +997,7 @@ class CombatScene implements Scene {
   constructor(private readonly game: Game) {
     soonShown(['thistle_tuft', ...Object.values(DROPS)]);
     coresOf(game).foe = id => this.foes.get(id)?.core ?? null;
+    handsOf(game).foe = id => this.foes.get(id)?.hand ?? null;
     this.fight = fightOf(game); this.marks = hitsOf(game); this.marks.bits = this.bits; this.wind = airOf(game); this.wind.bits = this.bits;
     this.stir = new Stir(game, this.fight, this.bits, this.sparks, (dir, tiles, now) => this.kicks(dir, tiles, now));
     this.bits.mesh.onBeforeRender = (_renderer, _scene, camera) => { FACING.copy(camera.quaternion); };
