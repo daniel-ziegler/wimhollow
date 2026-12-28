@@ -381,7 +381,7 @@ export function feelPage(app: App) {
   const hangs: Slider = { part: '', key: 'hangs', name: 'How far back the greatsword goes', min: 2, max: 4.2, step: 0.05, was: HANGS.back, get: () => HANGS.back, set: value => { HANGS.back = value; } };
   const sends = handOver({
     linkOf, changed: () => remember(),
-    moved: () => [...[slow, whip, lag, hangs, leap, head, ...hitKnobs(), ...windKnobs()].filter(isMoved), ...[pricks].filter(isMoved), ...movedKnobs(), ...reactMoved(), ...stackMoved(), ...rankKnobsMoved(), ...spreadMoved(), ...threadMoved(), ...remadeMoved(), ...mixMoved()],
+    moved: () => [...[slow, whip, lag, hangs, leap, head, ...hitKnobs(), ...windKnobs(), pricks].filter(isMoved), ...movedKnobs(), ...reactMoved(), ...stackMoved(), ...rankKnobsMoved(), ...spreadMoved(), ...threadMoved(), ...remadeMoved(), ...mixMoved()],
     words: () => [...inWords('', [slow, whip, lag, hangs, leap, head, pricks]), ...(thornArrow() ? ['Bramble Thorn: with its red arrow'] : []), ...movedWords(), ...reactWords(), ...stackWords(), ...rankMoved(), ...spreadWords(), ...threadWords(), ...remadeWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
   });
   patched.append(more('Ready-made patchworks', boards('Chains and more', sewnNow().filter(id => !elsewhere.includes(id))), boards('Areas of different shapes', AREA_BOARDS), boards('Tags: 2, 4 and 8 of one', TAG_BOARDS), boards('Few and many patches', PANEL_BOARDS)));

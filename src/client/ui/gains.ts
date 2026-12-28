@@ -51,7 +51,7 @@ export function gainsOf(board: Board): Gains {
     const core = cores[slot], piece = slots[slot];
     if (!core || !piece) continue;
     const of = (key: keyof Change): Part[] => core.added.flatMap(({ from, change }) => { const n = change?.[key]; return typeof n === 'number' && n ? [{ from, name: nameOf(from), value: signed(n) }] : []; });
-    const pays = core.added.filter(a => a.pays), both = piece.friends ? 'damage' : STATS[bothOf(piece)];
+    const pays = core.added.filter(a => a.pays), both = STATS[piece.friends ? 'damage' : STATS[bothOf(piece)];
     if (core.friends) add('friends', aidFrom(core.item) ? 'Helps friends' : 'Heals friends', 1, 'yes', slot, core.added.flatMap(({ from, change }) => (change?.friends ? [{ from, name: nameOf(from), value: '' }] : [])));
     add('stronger', both.replace(/^./, c => c.toUpperCase()), core.stronger - 1, signed(core.stronger - 1), slot, [...of('stronger'), ...(slot === 'weapon' ? pays.map(a => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.stronger) })) : [])]);
     add('efficacy', 'Efficacy', core.efficacy - 1, signed(core.efficacy - 1), slot, of('efficacy'));

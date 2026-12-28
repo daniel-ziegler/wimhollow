@@ -3,25 +3,26 @@
 // docs/guide/texts.md says how to add something. Every word that a tooltip can use is in one of the lists here.
 import { ELEMENTALS } from '../../rules/elementals';
 import type { Element, Kind, Tag } from '../../rules/patchwork';
+import type { HelperId } from '../../rules/helping';
 import { BORROW } from '../../rules/features/buckle';
 import { ITEMS, type ItemId, type WearSlot } from '../../rules/items';
 
 /** What sets an effect off. A number: every so many hits. healed: every so much health that you healed. */
-export type When = keyof typeof WHENS | { readonly nth: number } | { readonly healed: number } | { readonly stacks: number } /** Which hits of a combo, from 1. */ | { readonly hits: readonly number[] } /** The button was held for so many milliseconds. */ | { readonly held: number };
+export type When = keyof typeof WHENS | { readonly nth: number } | { readonly healed: number } | { readonly stacks: number } /** Which hits of a combo, from 1. */ | { readonly hits: readonly number[] } /** The button was held for so many milliseconds. */ | { readonly held: number } /** No friend is within so many tiles. */ | { readonly alone: number };
 export const WHENS = {
   hit: 'On Hit', finisher: 'Finisher', trigger: 'On Trigger', dash: 'On Dash', shift: 'On Shift', right: 'Right Click', block: 'On Perfect Block', raise: 'While Blocking', kill: 'On Kill', hurt: 'When Hurt', heal: 'On Heal', fight: 'In Combat', right_next: 'Next Right Click', block_next: 'Next blocked hit (shield)', rush: 'On Kill during Rush', surge: 'On Surge', burning_kill: 'On Kill of a Burning enemy', dash_hit: 'Dash through an enemy', dash_end: 'End of the dash', use: 'On Use',
-  no_red: 'No gear at red arrow', over: 'Turned over', tap: 'Tapped', was_hit: 'When hit', nobody: 'No friend aimed at', stopped: 'When it stops a hit', perfect: 'Perfect blow', combo: 'During a Combo', shift_hit: 'On Hit during Rush',
+  no_red: 'No gear at red arrow', over: 'Turned over', tap: 'Tapped', was_hit: 'When hit', nobody: 'No friend aimed at', stopped: 'When it stops a hit', perfect: 'Perfect blow', combo: 'During a Combo', shift_hit: 'On Hit during Rush', passes: 'When an arrow passes a friend',
 } as const;
 /** Which piece a patch does something to. The arrow in front of the line has the same color. */
 export type At = keyof typeof ATS;
 export const ATS = { front: 'yellow arrow', either: 'yellow arrows', back: 'red arrow', starts: 'green arrow' } as const;
 /** What lies there. */
-export type What = 'gear' | 'patch' | 'any' | WearSlot | 'yellow_pendant' | 'blue_pendant' /** Which main hands help friends in the same way. */ | 'healer' | 'guard' | 'strong' | 'quick';
-const WHATS: Record<What, string> = { gear: 'Gear', patch: 'Patch', any: 'Gear or patch', weapon: 'Main hand', offhand: 'Off-hand', boots: 'Boots', pendant: 'Pendant', yellow_pendant: 'Yellow Pendant', blue_pendant: 'Blue Pendant', healer: 'Staff or sickle', guard: 'Sword or shield', strong: 'Hammer', quick: 'Bow or spear' };
+export type What = 'gear' | 'patch' | 'any' | WearSlot | 'yellow_pendant' | 'blue_pendant' /** Which main hands help friends in the same way. */ | 'healer' | 'guard' | 'strong' | 'quick' | HelperId;
+const WHATS: Record<What, string> = { staff: 'Staff', sickle: 'Sickle', sword: 'Sword', shield: 'Shield', hammer: 'Hammer', spear: 'Spear', bow: 'Bow', gear: 'Gear', patch: 'Patch', any: 'Gear or patch', weapon: 'Main hand', offhand: 'Off-hand', boots: 'Boots', pendant: 'Pendant', yellow_pendant: 'Yellow Pendant', blue_pendant: 'Blue Pendant', healer: 'Staff or sickle', guard: 'Sword or shield', strong: 'Hammer', quick: 'Bow or spear' };
 
 /** Who gets it. */
 export type Who = keyof typeof WHOS | { readonly more: number };
-const WHOS = { enemy: 'the enemy', hit: 'every enemy hit', all: 'all enemies', others: 'all other enemies', missed: 'all enemies the hit missed', line: 'all enemies in a line', way: 'all enemies in its way', first: 'the first enemy in its way', random: '1 random enemy', nearest: 'the nearest enemy', you: 'you', friend: 'the friend you aim at', friends: 'friends', same: 'the same person', group: 'you and friends', weakest: 'the friend with the least health', both: 'you and the friend with the least health', needy: 'whoever has the least health, you or a friend,', tied: 'all other enemies with Shadow, split between them,' } as const;
+const WHOS = { enemy: 'the enemy', hit: 'every enemy hit', all: 'all enemies', others: 'all other enemies', missed: 'all enemies the hit missed', line: 'all enemies in a line', way: 'all enemies in its way', first: 'the first enemy in its way', random: '1 random enemy', nearest: 'the nearest enemy', you: 'you', friend: 'the friend you aim at', passed: 'that friend', friends: 'friends', same: 'the same person', group: 'you and friends', weakest: 'the friend with the least health', both: 'you and the friend with the least health', needy: 'whoever has the least health, you or a friend,', tied: 'all other enemies with Shadow, split between them,' } as const;
 
 /** Numbers that something adds to. */
 export type Stat = keyof typeof STATS;
@@ -69,7 +70,7 @@ export type Does =
   | { readonly k: 'pays'; readonly health: number; readonly least: number } | { readonly k: 'longer'; readonly ms: number; readonly most: number }
   | { readonly k: 'tags' } | { readonly k: 'charge'; readonly ms: number; readonly to: number } | { readonly k: 'ends' } | { readonly k: 'least'; readonly much: number } | { readonly k: 'negates' } /** A weapon that hits enemies does this for friends too. */ | { readonly k: 'mends' }
   /** Gust makes the other elements stronger, see MIXES. */ | { readonly k: 'mixes' } | { readonly k: 'ramp'; readonly by: number; readonly most: number } | { readonly k: 'after'; readonly hits: number }
-  | { readonly k: 'joins' } | { readonly k: 'nothing' } | { readonly k: 'cap'; readonly stat: Stat; readonly by: number } | { readonly k: 'replaces'; readonly state: Element }
+  | { readonly k: 'joins' } | { readonly k: 'nothing'; /** Not even its price. */ readonly free?: true } /** By how much is up to the weapon. */ | { readonly k: 'mends' } /** Whoever holds it gets this part of what a friend would. */ | { readonly k: 'share'; readonly part: number } | { readonly k: 'cap'; readonly stat: Stat; readonly by: number } | { readonly k: 'replaces'; readonly state: Element }
   /** What each kind of gear gets, where that isn't the same. */ | { readonly k: 'by'; readonly of: readonly (readonly [WearSlot, Does])[] }
   /** The gear there sets this patch off. */ | { readonly k: 'sets'; readonly by?: keyof typeof WHENS } | { readonly k: 'swing' }
   /** Whom a hit reaches, see SHAPES. */ | { readonly k: 'area'; readonly shape: Shape; readonly far?: number }
@@ -81,7 +82,7 @@ export type Does =
 
 export interface Effect {
   readonly when?: When;
-  readonly at?: At; readonly what?: What;
+  readonly at?: At; /** Several: any of them. */ readonly what?: What | readonly What[]; /** Certain items there, by name. */ readonly items?: readonly ItemId[];
   /** The very piece, where it is known: its name stands in place of `at`. */ readonly gear?: ItemId;
   /** In place of `at`: patches or gear in its area. */ readonly place?: Place; readonly of?: Kind | 'gear' | 'patch' | 'any';
   readonly does: Does;
@@ -107,6 +108,9 @@ const n = (text: string | number) => `<span class="num">${text}</span>`;
 const pct = (part: number) => n(`${Math.round(part * 1000) / 10 % 1 && part < 0.1 ? Math.round(part * 1000) / 10 : Math.round(part * 100)}%`);
 export const time = (ms: number) => n(ms >= 120_000 ? `${round(ms / 60_000)} min` : `${round(ms / 1000)} s`);
 const signed = (by: number, flat = false) => n(`${by < 0 ? '−' : '+'}${flat ? round(Math.abs(by)) : `${Math.round(Math.abs(by) * 100)}%`}`);
+const oneOf = (names: readonly string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)!}` : names[0] ?? '');
+/** What lies at an arrow. */
+const whatOf = ({ what = 'gear', items }: Pick<Effect, 'what' | 'items'>): string => (items ? oneOf(items.map(item => ITEMS[item].name)) : typeof what === 'string' ? WHATS[what] : oneOf(what.map((w, i) => (i ? WHATS[w].toLowerCase() : WHATS[w]))));
 const KINDS: Record<Kind, string> = { bug: 'Bug', plant: 'Plant', bird: 'Bird' };
 const placeOf = (place: Place) => (typeof place === 'object' ? (place.squares === 1 ? 'beside it' : `within ${n(place.squares)} squares`) : place === 'touching' ? 'touching it' : place === 'line' ? 'in the line it points along' : place === 'ring' ? `exactly ${n(2)} squares away` : `in the ${n(8)} squares around it`);
 const perOf = (per: Per): string => (Array.isArray(per) ? (per as readonly (keyof typeof PERS)[]).map(p => PERS[p]).join(' ') : typeof per === 'object' ? `per ${'tag' in per ? `active ${ELEMENTALS[per.tag].name} Tag` : KINDS[(per as { kind: Kind }).kind]}` : PERS[per as keyof typeof PERS]);
@@ -160,7 +164,9 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'ramp': return `${signed(does.by)} of that ${PERS.second} of being tied, up to ${signed(does.most)}`;
     case 'after': return `reaches full strength after ${n(does.hits)} hits in a row on the same enemy`;
     case 'joins': return `using one uses the other for free, at most every ${time(BORROW)}`;
-    case 'nothing': return 'no effect';
+    case 'nothing': return does.free ? 'no effect and no penalty' : 'no effect';
+    case 'mends': return `also heals ${who}`;
+    case 'share': return `gives you ${pct(does.part)} of what a friend would get`;
     case 'cap': return `${signed(does.by)} ${STATS[does.stat]} at most in total`;
     case 'replaces': return `${ELEMENTALS[does.state].stack} loses its usual effect`;
     case 'by': return does.of.map(([slot, what]) => `${deed(what, who, per)} (${WHATS[slot].toLowerCase()})`).join(', ');
@@ -196,19 +202,19 @@ function deed(does: Does, who: string, per = '', many = false): string {
 }
 /** The bold word in front: what sets it off, or which piece it is about. */
 export function labelOf(e: Effect): string { const own = ownLabel(e); return e.with ? `With ${ELEMENTALS[e.with].name}${own && `, ${own}`}` : own; }
-function ownLabel({ does, when, at, what = 'gear', place, of = 'gear' }: Effect): string {
-  if (when) return typeof when === 'string' ? WHENS[when] : 'nth' in when ? `Every ${nth(when.nth)} Hit` : 'hits' in when ? `Hit ${when.hits.join(', ')}` : 'held' in when ? `Held ${plainOf(time(when.held))}` : 'stacks' in when ? `At ${when.stacks} stacks` : `Every ${when.healed} health healed`;
+function ownLabel({ does, when, at, what, items, place, of = 'gear' }: Effect): string {
+  if (when) return typeof when === 'string' ? WHENS[when] : 'nth' in when ? `Every ${nth(when.nth)} Hit` : 'hits' in when ? `Hit ${when.hits.join(', ')}` : 'held' in when ? `Held ${plainOf(time(when.held))}` : 'alone' in when ? `No friend within ${when.alone} tiles` : 'stacks' in when ? `At ${when.stacks} stacks` : `Every ${when.healed} health healed`;
   if (does.k === 'source') return 'Source';
-  if (at) return `${WHATS[what]} at ${ATS[at]}`;
+  if (at) return `${whatOf({ what, items })} at ${ATS[at]}`;
   if (place) return `${of === 'gear' ? 'Gear' : of === 'patch' ? 'Patches' : of === 'any' ? 'Gear and patches' : `${KINDS[of]}s`} ${placeOf(place)}`;
   return '';
 }
 /** What happens, without the label. */
 export function textOf(e: Effect): string {
-  const { when, at, what = 'gear', gear, place, does, to, within, per, where, times, every, lasts, next, if: cond, once, rests, from, over, nth: nths, state } = e;
+  const { when, at, what = 'gear', items, gear, place, does, to, within, per, where, times, every, lasts, next, if: cond, once, rests, from, over, nth: nths, state } = e;
   const who = to === undefined ? '' : `${typeof to === 'object' ? `${n(to.more)} more enemies` : WHOS[to]}${within === undefined || to === 'you' ? '' : ` within ${n(round(within))} tiles`}`;
   // A piece of the patchwork that something sets off: "gear at yellow arrow: +60% damage and healing".
-  const there = gear ? `the ${ITEMS[gear].name}` : when && at ? `${what === 'gear' ? 'gear' : WHATS[what]} at ${ATS[at]}` : '', use = next === 'combo' ? 'Combo' : next === 'either' ? 'Combo (main hand) or use' : next, later = next && does.k === 'stat', piece = later ? there && `${there} gets ` : next ? `next ${use}${there && ` of ${there}`} ` : there && `${there}: `;
+  const there = gear ? `the ${ITEMS[gear].name}` : when && at ? `${what === 'gear' && !items ? 'gear' : whatOf({ what, items })} at ${ATS[at]}` : '', use = next === 'combo' ? 'Combo' : next === 'either' ? 'Combo (main hand) or use' : next, later = next && does.k === 'stat', piece = later ? there && `${there} gets ` : next ? `next ${use}${there && ` of ${there}`} ` : there && `${there}: `;
   const each = `${per ? ` ${perOf(per)}` : ''}${state && per === 'stack' ? ` of ${ELEMENTALS[state].stack}` : ''}${where ? ` ${placeOf(where)}` : ''}`, said = deed(does, who, each, !!place), left = said.includes(each) ? '' : each;
   return [piece, every && `every ${time(every)}, `, said, times && `, ${n(times)} times`, left, later && ` for ${there ? 'its' : 'the'} next ${use}`, lasts && ` for ${time(lasts)}`, over && ` over ${time(over)}`, nths && `, every ${n(nth(nths))} time`,
     cond && ` ${does.k === 'stat' && typeof cond === 'object' && 'below' in cond ? `against enemies ${ifOf(cond)}` : ifOf(cond)}`, once && ', once per swing', rests && `, at most every ${time(rests)}`,
@@ -221,7 +227,7 @@ export const toneOf = (e: Effect): 'gains' | 'pays' | 'sets' => (e.at === 'start
 export const lineOf = (e: Effect): string => { const label = labelOf(e), text = textOf(e); return label ? `<b class="when">${label}:</b> ${text}` : upper(text); };
 /** One line for each, but numbers for the same piece stand in one: "Gear at yellow arrow: +25% damage and healing, +50% range". */
 export function linesOf(all: readonly Effect[]): { first: Effect; html: string }[] {
-  const lines: { first: Effect; html: string }[] = [], alike = (a: Effect, b: Effect) => a.does.k === 'source' && b.does.k === 'source' || (a.when === 'tap' || typeof a.when === 'object' && ('stacks' in a.when || 'held' in a.when)) && labelOf(a) === labelOf(b) || a.does.k === 'stat' && b.does.k === 'stat' && !!labelOf(a) && toneOf(a) === toneOf(b) && [labelOf, (e: Effect) => JSON.stringify([e.per, e.where, e.if, e.next, e.to])].every(of => of(a) === of(b));
+  const lines: { first: Effect; html: string }[] = [], alike = (a: Effect, b: Effect) => a.does.k === 'source' && b.does.k === 'source' || (a.when === 'tap' || typeof a.when === 'object' && ('stacks' in a.when || 'held' in a.when)) && labelOf(a) === labelOf(b) || a.does.k === 'stat' && b.does.k === 'stat' && !!labelOf(a) && toneOf(a) === toneOf(b) && [labelOf, (e: Effect) => JSON.stringify([e.per, e.where, e.if, e.next, e.to, e.what])].every(of => of(a) === of(b));
   all.forEach((e, i) => { const last = lines.at(-1); if (last && alike(all[i - 1]!, e)) last.html = `${last.html}, ${textOf(e)}`; else lines.push({ first: e, html: lineOf(e) }); });
   return lines;
 }
