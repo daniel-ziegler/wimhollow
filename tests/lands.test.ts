@@ -3,8 +3,9 @@ import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { isHeld, treesOf } from '../src/rules/chopping';
 import { USE_REACH } from '../src/rules/config';
-import type { Land } from '../src/rules/land';
+import { Land as Playing, type Land } from '../src/rules/land';
 import { HOME, LANDS, WORLDS, type LandName } from '../src/rules/lands';
+import { fromMountain, GATE, isBeyond } from '../src/rules/mountain';
 import { seeded, type WorldMap } from '../src/rules/map';
 import { arrivalOn } from '../src/rules/waterfall';
 import { World } from '../src/rules/world';
@@ -86,3 +87,17 @@ it('starts the server on the same land from the file that the build makes', () =
   };
   same(whole.wild!, quick.wild!, 'wild');
 }, 60_000);
+
+it('lets nobody shake at the cliffs of the mountain, and people slide along them onto the bridge', () => {
+  const land = new Playing(LANDS[WORLDS[HOME]]());
+  // Up the screen, against the cliff beside the bridge, from places a little apart: the shaking depended on where a step ended.
+  for (let i = 0; i < 40; i++) {
+    const at = fromMountain(GATE.u - 5 + i * 0.05, GATE.v + 1 + i * 0.013), body = { ...at, facing: 0 };
+    for (let step = 0; step < 40; step++) land.stride(body, { dx: -0.707, dz: -0.707 });
+    const { x, z } = body;
+    for (let step = 0; step < 10; step++) { land.stride(body, { dx: -0.707, dz: -0.707 }); expect(Math.hypot(body.x - x, body.z - z)).toBeLessThan(0.02 * (step + 1)); }
+  }
+  const body = { ...fromMountain(GATE.u - 2.5, GATE.v + 1), facing: 0 };
+  for (let step = 0; step < 40; step++) land.stride(body, { dx: 0, dz: -1 });
+  expect(isBeyond(body.x, body.z)).toBe(true);
+});
