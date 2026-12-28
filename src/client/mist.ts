@@ -24,8 +24,8 @@ export class MistAround {
   constructor(private readonly game: Game) {}
 
   fell(who: number, now: number) { this.asleep.set(who, who === this.game.you ? now : now + LATER); if (who === this.game.you) this.shut = null; }
-  /** Where everyone with a light stands, as you see them. */
-  get lights() { const { people, you, position } = this.game; return [...this.light].flatMap(id => { const at = id === you ? position : people.get(id)?.shown; return at ? [at] : []; }); }
+  /** Where everyone with a light stands, as you see them. You too: `game.position` goes in steps, so a light drawn there would shake. */
+  get lights() { const { people } = this.game; return [...this.light].flatMap(id => { const at = people.get(id)?.shown; return at ? [at] : []; }); }
   clear() { this.asleep.clear(); this.shut = null; }
   /** Whether there is nothing to see but white. */
   get white() { return this.cover >= 1; }
