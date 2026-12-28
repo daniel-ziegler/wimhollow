@@ -322,7 +322,6 @@ export function feelPage(app: App) {
   const tops = row('Finisher, a bigger last blow', ...([0, 1, 2] as const).map(n => pressed(button(n ? `${n} Spinning Top${n > 1 ? 's' : ''}` : 'None', () => wear({ ...wish, tops: n })), () => (feel.tops ?? 0) === n)));
   const WAY: Record<Way, string> = { grasshopper: 'Finisher right after a dash', hand_mirror: 'A ghost strikes with you', prize_pumpkin: 'Giant weapon', helping_hand: 'Your weapon helps friends too' };
   const ways = row('How you fight', ...([...WAYS_TO].reverse()).map(w => pressed(button(WAY[w], () => wear({ ...wish, ways: WAYS_TO.filter(o => (o === w) !== !!wish.ways?.includes(o)) })), () => !!feel.ways?.includes(w))));
-  const pivots = row('Attacking the other way out of a dash', ...([true, false] as const).map(on => pressed(button(on ? 'New turn' : 'As before', () => { PIVOT.on = on; mark(); }), () => PIVOT.on === on)));
   const alone = row('Helping Hand, no friend near', ...([1, 0] as const).map(lifts => pressed(button(lifts ? 'Full damage' : 'Less damage, a little help for you', () => { HELPING.lifts = lifts; mark(); }), () => HELPING.lifts === lifts)), pressed(button('Send friends away', () => { befriend(friends ? 0 : 2); mark(); }), () => !friends));
   const raised = row('Helping Hand on the sickle, spear and shields', ...([1, 0] as const).map(on => pressed(button(on ? 'Stronger help' : 'Earlier numbers', () => { HELPING.raised = on; mark(); }), () => HELPING.raised === on)));
   marks.push(() => { alone.part.hidden = raised.part.hidden = !feel.ways?.includes('helping_hand'); });
