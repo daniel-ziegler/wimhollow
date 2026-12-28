@@ -31,7 +31,13 @@ export class MistAround {
   fell(who: number, now: number) { this.asleep.set(who, who === this.game.you ? now : now + LATER); if (who === this.game.you) this.shut = null; }
   /** Where everyone with a light stands, as you see them. You too: `game.position` goes in steps, so a light drawn there would shake. */
   get lights() { const { people } = this.game; return [...this.light].flatMap(id => { const at = people.get(id)?.shown; return at ? [at] : []; }); }
-  clear() { this.asleep.clear(); this.shut = null; }
+  /** Whether you carry the light, and the mist is still there to be cleared with it. */
+  get carries() { return this.clearedAt === null && this.light.has(this.game.you); }
+  /** Whether the light still floats in the temple of the ruined market for you. */
+  get waits() { const { market, mountain } = this.game.land.map; return Boolean(market && mountain && this.told) && this.clearedAt === null && !this.light.has(this.game.you); }
+  /** Whether the rules have said who has it. */
+  told = false;
+  clear() { this.told = false; this.asleep.clear(); this.shut = null; }
   /** Whether there is nothing to see but white. */
   get white() { return this.cover >= 1; }
   /** Whether you sleep, or are not quite up yet. It begins the moment everything is white, so nobody turns around in there. */

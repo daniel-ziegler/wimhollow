@@ -24,8 +24,8 @@ import { COSTS } from '../spirit';
 /** What the browser hears for each patch that a chain gets to. back: the gear that began it. front: the gear that it used or helped. full: a Jam Jar that isn't full yet has this many of CHAIN.jar in it. */
 export interface ChainNews { chain: { from: number; item: ItemId; back: WearSlot | null; front: WearSlot | null; full?: number } }
 
-/** One chain on its way. boost: Efficacy that it picked up. met: the patches that it has been to. */
-interface Spark { at: number; player: Player; id: number; boost: number; met: Set<number>; links: readonly Link[]; back: WearSlot | null }
+/** One chain on its way. boost: Efficacy that it picked up. met: the patches that it has been to. left: where the dash that began it set out. */
+interface Spark { at: number; player: Player; id: number; boost: number; met: Set<number>; links: readonly Link[]; back: WearSlot | null; left: { x: number; z: number } | undefined }
 interface Mine { /** When each patch may work again. */ rests: Map<number, number>; jars: Map<number, number>; hits: number; hitAt: number; last: { at: number; dir: number; hit: Struck[] } | null }
 interface World { sparks: Spark[]; people: Map<Player, Mine> }
 const worlds = new WeakMap<Adventure, World>();
@@ -38,7 +38,7 @@ function aim(adventure: Adventure, player: Player): number {
   return to ? Math.atan2(to.x - player.x, to.z - player.z) : player.facing;
 }
 /** Uses a piece once for free. It never calls used(), so it sets off nothing by itself. */
-function useFree(adventure: Adventure, player: Player, slot: WearSlot, power: number, own: readonly Element[]) {
+function useFree(adventure: Adventure, player: Player, slot: WearSlot, power: number, own: readonly Element[], left?: { x: number; z: number }) {
   const has = buildOf(adventure, player).slots[slot], elements = has && own.length ? [...new Set([...has.elements, ...own])] : null, piece = has && elements ? { ...has, elements, element: elements[0]! } : has;
   if (!piece || (slot === 'weapon' && lacksQuiver(wornBy(adventure, player)))) return;
   if (slot === 'boots') {
@@ -53,7 +53,7 @@ function useFree(adventure: Adventure, player: Player, slot: WearSlot, power: nu
     const now = aim(adventure, player);
     if (piece.item === 'fire_pendant') send(adventure, player, now, piece.bigger, power); else castFree(adventure, player, now, piece, power);
   });
-  else lend(adventure, player, { ...piece, stronger: piece.stronger * power, efficacy: piece.efficacy * power }, 'pendant', player, dir);
+  else lend(adventure, player, { ...piece, stronger: piece.stronger * power, efficacy: piece.efficacy * power }, 'pendant', player, dir, left);
 }
 /** The Firecracker: a burst around someone, with the element of their pendant and those of the patches that point at it. */
 function burst(adventure: Adventure, player: Player, power: number, own: readonly Element[]) {
@@ -78,13 +78,13 @@ function echo(adventure: Adventure, player: Player, power: number, own: readonly
 }
 
 /** One patch does its part, and hands on what it got. */
-function go(adventure: Adventure, { player, id, boost, met, links, back }: Spark) {
+function go(adventure: Adventure, { player, id, boost, met, links, back, left }: Spark) {
   const { chains, moments } = buildOf(adventure, player), mine = mineOf(adventure, player);
   // Whoever changes their patchwork ends what was on its way.
   if (chains !== links || !adventure.players.has(player.id) || isDown(adventure, player) || met.has(id)) return;
   met.add(id);
   const tell = (item: ItemId, front: WearSlot | null, full?: number) => adventure.news('between', { chain: { from: id, item, back, front, ...(full !== undefined && { full }) } } satisfies ChainNews as unknown as Note, player);
-  const on = (to: readonly number[], more: number) => { for (const next of to) if (!met.has(next)) worldOf(adventure).sparks.push({ at: adventure.now + CHAIN.step, player, id: next, boost: Math.min(CHAIN.most, more), met, links, back: null }); };
+  const on = (to: readonly number[], more: number) => { for (const next of to) if (!met.has(next)) worldOf(adventure).sparks.push({ at: adventure.now + CHAIN.step, player, id: next, boost: Math.min(CHAIN.most, more), met, links, back: null, left }); };
   const moment = moments.find(m => m.from === id), link = links.find(l => l.from === id);
   if (moment) { if (setOffBy(adventure, player, moment, boost)) tell(moment.item, moment.front); return; }
   if (!link) return;
@@ -104,7 +104,7 @@ function go(adventure: Adventure, { player, id, boost, met, links, back }: Spark
   tell(item, fronts[0] ?? null);
   if (does === 'uses') {
     for (const slot of fronts) {
-      useFree(adventure, player, slot, power, link.elements);
+      useFree(adventure, player, slot, power, link.elements, left);
       // Whatever has this piece at its back goes on.
       on([...links.filter(l => l.back === slot), ...moments.filter(m => m.back === slot)].map(o => o.from), boost);
     }
@@ -115,13 +115,13 @@ function go(adventure: Adventure, { player, id, boost, met, links, back }: Spark
   on(next, boost + (does === 'grows' ? CHAIN.grows * much : does === 'bursts' || does === 'echoes' || does === 'casts' ? 0 : much - 1));
 }
 /** Begins a chain at each patch that this fits. It runs in the next step, because whatever happened may still be going on. */
-function begin(adventure: Adventure, player: Player, which: (link: Link) => boolean, back: WearSlot | null = null) {
+function begin(adventure: Adventure, player: Player, which: (link: Link) => boolean, back: WearSlot | null = null, left?: { x: number; z: number }) {
   const { chains } = buildOf(adventure, player);
   if (!chains.length || isDown(adventure, player)) return;
-  for (const link of chains) if (which(link)) worldOf(adventure).sparks.push({ at: adventure.now, player, id: link.from, boost: 0, met: new Set(), links: chains, back });
+  for (const link of chains) if (which(link)) worldOf(adventure).sparks.push({ at: adventure.now, player, id: link.from, boost: 0, met: new Set(), links: chains, back, left });
 }
 
-USED.push((adventure, player, slot) => { begin(adventure, player, l => l.back === slot, slot); });
+USED.push((adventure, player, slot, left) => { begin(adventure, player, l => l.back === slot, slot, left); });
 KILLED.push((adventure, player) => { begin(adventure, player, l => l.starts === 'kills'); });
 HURT.push((adventure, player) => { begin(adventure, player, l => l.starts === 'hurt'); });
 STRUCK.push((adventure, struck) => {
