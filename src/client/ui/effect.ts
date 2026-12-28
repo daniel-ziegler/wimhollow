@@ -251,7 +251,7 @@ export interface Lack { readonly what: keyof typeof LACKS | { readonly kind: Kin
 /** Why a patch does nothing where it lies. item: the piece at its arrow, or the patch that stops it. */
 export type Why =
   | { readonly k: 'needs'; readonly all: readonly Lack[] } | { readonly k: 'full' | 'penalty' | 'elements' | 'useless'; readonly item: ItemId }
-  | { readonly k: 'touches' | 'another' | 'pointed' | 'twice'; readonly item: ItemId } | { readonly k: 'has'; readonly item: ItemId; readonly elements: readonly Element[]; /** Another element could fit with a Friendship Braid. */ readonly crowded?: true } | { readonly k: 'lacks'; readonly item: ItemId; readonly stats: readonly Stat[] };
+  | { readonly k: 'touches' | 'another' | 'pointed' | 'twice'; readonly item: ItemId } | { readonly k: 'has'; readonly item: ItemId; readonly elements: readonly Element[]; /** Another element could fit with a Friendship Braid. */ readonly crowded?: true; /** The patches that brought them. */ readonly by?: readonly ItemId[] } | { readonly k: 'lacks'; readonly item: ItemId; readonly stats: readonly Stat[] };
 const lackOf = ({ what, at, place }: Lack) => `${at ? `its ${ATS[at]} ${at === 'either' ? 'need' : 'needs'}` : 'needs'} ${typeof what === 'string' ? LACKS[what] : 'kind' in what ? `a ${KINDS[what.kind]}` : `an active ${ELEMENTALS[what.tag].name} Tag`}${place ? ` ${placeOf(place)}` : ''}`;
 function reason(why: Why): string {
   if (why.k === 'needs') return why.all.map(lackOf).join(', and ');
@@ -265,11 +265,25 @@ function reason(why: Why): string {
     case 'another': return `touches another ${name}`;
     case 'pointed': return `at the ${ATS.back} of a ${name}`;
     case 'twice': return `another ${name} already does this here`;
-    case 'has': return `already ${why.elements.map(e => ELEMENTALS[e].name).join(' and ')} on the ${name}${why.crowded ? `, at most ${why.elements.length > 1 ? 2 : `1 without a ${ITEMS.friendship_braid.name}`}` : ''}`;
+    case 'has': return `already ${why.elements.map(e => ELEMENTALS[e].name).join(' and ')} on the ${name}`;
     case 'lacks': return `no ${why.stats.map(s => STATS[s]).join(', ').replace(/, (?=[^,]*$)/, ' or ')} on the ${name}`;
   }
 }
 /** "No effect: its yellow arrow needs gear." Without HTML. */
-export const whyText = (why: Why) => plainOf(`${upper(USES.nothing())}: ${reason(why)}.`);
+export const whyText = (why: Why) => { const fix = remedy(why); return plainOf(`${upper(USES.nothing())}: ${reason(why)}.${fix ? ` ${fix}.` : ''}`); };
+/** What to do so that it works. Null where the reason says that already. */
+function remedy(why: Why): string | null {
+  switch (why.k) {
+    case 'full': return `Take a patch off the ${ITEMS[why.item].name}, or point it at other gear`;
+    case 'penalty': case 'useless': case 'lacks': return 'Point it at other gear';
+    case 'touches': case 'another': case 'pointed': case 'twice': return `Move it away from the ${why.k === 'twice' ? 'other one' : ITEMS[why.item].name}`;
+    case 'has': {
+      const off = why.by?.length ? `Take the ${why.by.map(item => ITEMS[item].name).join(' or the ')} off to use this one` : null;
+      if (!why.crowded) return 'Point it at other gear';
+      return why.elements.length > 1 ? off : off ? `${off}, or add a ${ITEMS.friendship_braid.name} to use both` : `Add a ${ITEMS.friendship_braid.name} to use both`;
+    }
+    default: return null;
+  }
+}
 /** Plain words, for a title or a label that no HTML fits in. */
 export const plainOf = (html: string) => html.replace(/<[^>]*>/g, '');

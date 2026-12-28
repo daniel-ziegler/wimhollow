@@ -13,7 +13,7 @@ import { itemEffects, rightEffects, rightPriceOf, shiftOf } from './item-effects
 import { plain } from './numbers';
 import { rightKnown } from './right-known';
 import { pieceNow, sews, statTable, stripOf, usesOf } from './stats';
-import { explains, learned, onExplain, WORDS, withWords, type WordId } from './words';
+import { explains, learned, onExplain, WORDS, withWords, wordsIn, wordText, type WordId } from './words';
 import './tip.css';
 
 const BUTTONS: Record<WearSlot, string> = { weapon: 'Left click', offhand: 'Right click', boots: 'Space', pendant: 'Shift' };
@@ -81,10 +81,14 @@ const FADES_MS = 300;
 const REACHES_MS = 350;
 /** The defined word that this is on, if it is one. */
 const wordAt = (target: EventTarget | null) => ((target instanceof Element && target.closest<HTMLElement>('u[data-tip]')?.dataset.tip?.slice('word-'.length)) || null) as WordId | null;
+/** The buttons of a page for trying things, which leave what is picked in the game as it is. */
+export const isAside = (target: EventTarget | null) => target instanceof Element && target.closest('.feel-side, .panel-try') !== null;
 /** Makes a long text smaller, in a small window, until it fits. */
-function shrink(text: HTMLElement, fits: () => boolean, by: 'zoom' | 'fontSize' = 'zoom') {
-  for (let size = 0.95; size > 0.69 && !fits(); size -= 0.05) text.style[by] = by === 'zoom' ? `${size}` : `${(size * 0.74).toFixed(3)}rem`;
+function shrink(text: HTMLElement, fits: () => boolean, by: 'zoom' | 'fontSize' = 'zoom', least = 0.7) {
+  for (let size = 0.95; size > least - 0.01 && !fits(); size -= 0.05) text.style[by] = by === 'zoom' ? `${size}` : `${(size * 0.74).toFixed(3)}rem`;
 }
+/** What stays open because somebody clicked it, so that the mouse can go to a word in its tooltip. of: that, or null. changed: call it when it may be something else, or was drawn again. */
+export const PINS = { of: (): HTMLElement | null => null, changed: () => {} };
 export class Tip {
   private readonly card = document.createElement('div');
   /** What it is about, and the panel around that. */
@@ -101,6 +105,8 @@ export class Tip {
   /** Runs while the mouse may be on its way to a word. */
   private reaching = 0;
   private mouse = { x: 0, y: 0 };
+  /** What somebody clicked, see PINS. It stays, whatever the mouse is on. */
+  private pin: HTMLElement | null = null;
 
   /** What can be done with something, for a button at the end of its tooltip. */
   deedOf: (on: HTMLElement) => Deed | null = () => null;
@@ -112,7 +118,7 @@ export class Tip {
     // On the whole page, because the world lies outside of `within`, and going there has to take it away.
     document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !e.buttons) { this.mouse = { x: e.clientX, y: e.clientY }; this.over(e.target, true); } });
     document.addEventListener('pointermove', e => {
-      if (e.pointerType !== 'mouse' || !this.word && !this.reaching) return;
+      if (e.pointerType !== 'mouse' || this.pin || !this.word && !this.reaching) return;
       this.mouse = { x: e.clientX, y: e.clientY };
       if (!this.isNear(GAP + 4)) this.settle();
     });
@@ -120,21 +126,32 @@ export class Tip {
     // A tap shows it until the next one. The press itself may draw everything again, so this waits for that.
     within.addEventListener('click', e => {
       if ((e.target as Element).closest('#tip .tip-do')) { this.act(); return; }
-      if (this.card.contains(e.target as Node)) { clearTimeout(this.timer); this.timer = 0; this.card.classList.remove('fades'); this.tapped = !this.tapped; this.tappedWord = this.tapped ? wordAt(e.target) : null; this.fill(); return; }
+      if (this.card.contains(e.target as Node)) { if (this.pin) return; clearTimeout(this.timer); this.timer = 0; this.card.classList.remove('fades'); this.tapped = !this.tapped; this.tappedWord = this.tapped ? wordAt(e.target) : null; this.fill(); return; }
       // Not for what a press only brought up under the finger, and not over the buttons of a page for trying things.
       if ((e as PointerEvent).pointerType === 'mouse' || !(e.target as Element).closest('[data-tip]') || (e.target as Element).closest('.feel-side')) return; const { x, y } = e as PointerEvent; setTimeout(() => this.over(document.elementFromPoint(x, y)));
     });
+    // Where even that isn't enough room, the wheel scrolls it while C is held.
+    addEventListener('wheel', e => { if (this.on && explains() && !e.ctrlKey && this.card.classList.contains('long')) { e.preventDefault(); e.stopPropagation(); this.card.scrollTop += e.deltaY; } }, { passive: false, capture: true });
     onExplain(() => { if (this.on) { this.card.classList.remove('fades'); this.fill(); } });
     // Away while something is dragged, and when what it is about has gone.
-    addEventListener('pointerdown', e => { if (!this.card.contains(e.target as Node)) this.show(null); }, true);
-    document.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') this.show(null); }); // A finger leaves after each tap.
+    addEventListener('pointerdown', e => { if (!this.card.contains(e.target as Node) && !(this.pin && isAside(e.target))) { this.pin = null; this.show(null); } }, true);
+    document.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !this.pin) this.show(null); }); // A finger leaves after each tap.
     new MutationObserver(() => { if (this.on && !this.on.isConnected) this.again(); }).observe(within, { childList: true, subtree: true });
+    const others = PINS.changed;
+    PINS.changed = () => { others(); this.pins(); };
+  }
+  /** Something was clicked, let go or drawn again. */
+  private pins() {
+    const now = PINS.of(), mine = now && this.within.contains(now) ? now : null, was = this.pin;
+    this.pin = mine;
+    if (mine && was?.dataset.tip === mine.dataset.tip) { this.on = mine; this.fill(); } else if (mine) this.show(mine);
+    else if (was) { this.show(null); this.settle(); }
   }
 
   hide() { this.show(null); }
   /** Shows it for a moment, such as when a key takes something in hand. Pointing at it keeps it. */
   peek(on: HTMLElement | null, ms: number) {
-    if (!on || getComputedStyle(on).visibility === 'hidden') return;
+    if (!on || this.pin || getComputedStyle(on).visibility === 'hidden') return;
     this.show(on);
     if (this.card.hidden) return;
     const ends = () => {
@@ -172,6 +189,13 @@ export class Tip {
   }
   /** mouse: it only just got there, so it may be on its way to a word. */
   private over(target: EventTarget | null, mouse = false) {
+    if (this.pin) {
+      // A word stays explained until the mouse is on another one, or off the card.
+      const inside = target instanceof Node && this.card.contains(target), id = inside ? wordAt(target) ?? this.word : null;
+      if (id && id !== this.word) learned();
+      if (id !== this.word) { this.word = id; this.fill(); }
+      return;
+    }
     if (target instanceof Node && this.card.contains(target)) {
       const id = mouse && wordAt(target);
       if (id && id !== this.word) { clearTimeout(this.reaching); this.reaching = 0; this.word = id; learned(); this.fill(); }
@@ -189,103 +213,104 @@ export class Tip {
   }
   /** The bar and the bag draw themselves again whenever something changes, also under a mouse that rests. What stands in the same place now goes on. */
   private again() {
+    // Whoever drew it again says so right after that.
+    if (this.pin) return;
     const { at } = this.on!.dataset, now = at && this.panel?.isConnected ? this.panel.querySelector<HTMLElement>(`[data-at="${at}"]`) : null;
     if (now?.dataset.tip) { this.on = now; this.fill(); } else this.show(null);
   }
   private show(on: HTMLElement | null) {
     clearTimeout(this.timer); this.timer = 0; clearTimeout(this.reaching); this.reaching = 0;
     this.card.classList.remove('fades');
-    this.on = on; this.tapped = false; this.tappedWord = null; this.word = null; this.panel = on?.closest('[id]') ?? null;
+    this.on = on; this.tapped = false; this.tappedWord = null; this.word = null; this.near = null; this.panel = on?.closest('[id]') ?? null;
     this.fill();
   }
   /** On the patchwork no tooltip ever lies on something that is sewn on. Where it stands instead is TIPS. Returns whether this is there. */
   private docks(on: HTMLElement): boolean {
     const { card } = this, page = coarse() ? null : on.closest('.patchwork'), gains = page?.querySelector('.sum'), board = page?.querySelector('.field')?.getBoundingClientRect();
-    card.classList.remove('tight', 'docked'); card.style.width = card.style.maxWidth = '';
+    card.classList.remove('tight', 'docked', 'long'); card.style.width = card.style.maxWidth = card.style.maxHeight = '';
     this.tells(null);
     if (!page || !gains || !board) return false;
     card.classList.add('docked');
     const place = gains.getBoundingClientRect(), inGains = gains.contains(on), beside = place.left >= board.right - 1, free = Math.min(400, board.left - GAP - 8);
-    const words = card.querySelector<HTMLElement>('dl.words');
-    const left = { left: board.left - GAP - free, width: free }, right = { left: place.left, width: Math.min(place.width, 440) };
-    if (TIPS.at === 'near' && !inGains) {
-      // What a word means stands on a card of its own, so that this one stays where it is under the mouse.
-      if (words && beside) words.classList.add('beside');
-      this.goesNear(on, page, place);
-      if (words && beside) {
-        const at = card.getBoundingClientRect(), hides = (p: typeof left) => p.left < at.right && p.left + p.width > at.left;
-        this.setWords(words, free >= 200 && (!hides(left) || hides(right)) ? left : right, place.top);
-      }
-      return true;
-    }
+    if (TIPS.at === 'near' && !inGains) { this.goesNear(on, page, place); return true; }
     // Over the list, which nobody needs while they look at the board, so that what lights up in the gains can be read too.
-    const onList = TIPS.at === 'across' && beside && free >= 230 && on.closest('.field') !== null, at = onList ? left : right;
+    const onList = TIPS.at === 'across' && beside && free >= 230 && on.closest('.field') !== null;
     if (!inGains && !onList) this.tells(page);
-    card.style.width = card.style.maxWidth = `${at.width}px`; card.style.left = `${at.left}px`;
-    // All the explained words are long. They get a card of their own at the other side of the board.
-    if (words && beside && (explains() || this.tapped) && free >= 120) this.setWords(words, onList ? right : left, place.top);
     // Below the board it can't move up, and what it is about in the gains stays free.
-    const around = on.getBoundingClientRect(), first = beside ? 8 : Math.max(8, board.bottom + 4);
-    this.fitsIn(innerHeight - 8 - first);
-    const tall = card.offsetHeight, most = innerHeight - 8 - tall;
+    const around = on.getBoundingClientRect(), first = beside ? 8 : Math.max(8, board.bottom + 4), wide = onList ? free : Math.min(place.width, 440);
+    // It grows downward from where it always begins, and moves up only if even smaller words don't fit there.
+    const { tall } = (!inGains && this.sizes(wide, innerHeight - 8 - Math.max(first, place.top), true)) || this.sizes(wide, innerHeight - 8 - first)!;
     const top = !inGains ? place.top : around.bottom + GAP + tall <= innerHeight - 8 || around.top - GAP - tall < first ? around.bottom + GAP : around.top - GAP - tall;
-    card.style.top = `${Math.max(first, Math.min(top, most))}px`;
+    card.style.left = `${onList ? board.left - GAP - free : place.left}px`; card.style.top = `${Math.max(first, Math.min(top, innerHeight - 8 - tall))}px`;
     return true;
   }
   /** The page whose gains make way for it. */
   private told: Element | null = null;
   private tells(page: Element | null) { if (this.told !== page) this.told?.classList.remove('tells'); page?.classList.add('tells'); this.told = page; }
-  /** Smaller, until it is no higher than this. */
-  private fitsIn(room: number) {
-    const { card } = this, fits = () => card.offsetHeight <= room, text = card.querySelector<HTMLElement>('.tip-text');
-    if (!fits()) card.classList.add('tight');
-    if (text && !fits()) shrink(text, fits);
-  }
-  /** The explained words, on a card of their own. */
-  private setWords(words: HTMLElement, { left, width }: { left: number; width: number }, top: number) {
-    words.classList.add('beside'); Object.assign(words.style, { left: `${left}px`, width: `${width}px`, top: `${top}px` });
-    const fits = () => words.offsetHeight <= innerHeight - 16;
-    if (!fits()) words.classList.add('tight');
-    if (!fits()) shrink(words, fits, 'fontSize');
-    words.style.top = `${Math.max(8, Math.min(top, innerHeight - 8 - words.offsetHeight))}px`;
+  /** Makes it this wide and no higher than `room`: smaller first, and at last it scrolls. What words mean stands below the text, in the same card, and there is always room for the longest of them, so that the text stays where it is while someone points at one.
+   * tall: its height, with that room. all: how high it is with every word explained. */
+  private sizes(wide: number, room: number): { tall: number; all: number };
+  /** easily: only if it doesn't have to be much smaller for that. Null otherwise. */
+  private sizes(wide: number, room: number, easily: true): { tall: number; all: number } | null;
+  private sizes(wide: number, room: number, easily = false): { tall: number; all: number } | null {
+    const { card } = this, text = card.querySelector<HTMLElement>('.tip-text'), shown = card.querySelector<HTMLElement>('dl.words, p.words'), high = () => card.offsetHeight;
+    card.classList.remove('tight', 'long'); card.style.maxHeight = ''; if (text) text.style.zoom = ''; if (shown) shown.style.fontSize = '';
+    card.style.width = card.style.maxWidth = `${wide}px`;
+    const words = document.createElement('dl'), means = this.words.map(id => { const div = document.createElement('div'); div.innerHTML = wordText(id); return div; });
+    words.className = 'words'; words.append(...means);
+    if (shown) shown.replaceWith(words); else if (means.length) text?.after(words);
+    const longest = means.reduce<HTMLElement | null>((a, b) => (!a || b.offsetHeight > a.offsetHeight ? b : a), null);
+    if (longest) words.replaceChildren(longest);
+    if (high() > room) card.classList.add('tight');
+    if (easily && high() > room) return null;
+    if (text && high() > room) shrink(text, () => high() <= room);
+    const least = high();
+    if (longest) words.replaceChildren(...means);
+    const all = high();
+    if (shown) words.replaceWith(shown); else words.remove();
+    if (shown && high() > room) shrink(shown, () => high() <= room, 'fontSize', 0.85);
+    if (easily && high() > room) return null;
+    if (text && high() > room) shrink(text, () => high() <= room);
+    if (shown && high() > room) shrink(shown, () => high() <= room, 'fontSize');
+    if (high() > room) { card.classList.add('long'); card.style.maxHeight = `${room}px`; }
+    return { tall: Math.max(least, high()), all };
   }
   /** As close to what it is about as it gets, without lying on that or on anything else that is sewn on. */
   private goesNear(on: HTMLElement, page: Element, gains: DOMRect) {
-    const { card } = this, own = on.getBoundingClientRect(), list = page.querySelector('.tray')!.getBoundingClientRect(), inList = list.left <= own.left && list.right >= own.right;
+    const { card } = this, own = on.getBoundingClientRect(), list = page.querySelector('.tray')!.getBoundingClientRect(), inList = list.left <= own.left && list.right >= own.right, lies = [own.left, own.top, own.width, own.height].map(Math.round).join();
     const sewn = [...page.querySelectorAll('.field .piece[data-piece]')].filter(p => p !== on).map(p => p.getBoundingClientRect()), taken = [own, ...sewn, ...(inList ? [list] : [])];
-    const over = (r: DOMRect, x: number, y: number, w: number, h: number) => x < r.right && x + w > r.left && y < r.bottom && y + h > r.top;
+    const over = (r: DOMRect, x: number, y: number, w: number, h: number) => x < r.right && x + w > r.left && y < r.bottom && y + h > r.top, covers = (x: number, y: number, w: number, h: number) => y + h > innerHeight - 8 || taken.some(r => over(r, x, y, w, h));
+    // While someone reads it, it stays where it is, as long as all of it has room there.
+    const was = this.near?.lies === lies ? this.near : null;
+    if (was) { const { tall } = this.sizes(was.wide, innerHeight - 16); if (this.word || !covers(was.x, was.y, was.wide, tall)) { this.sizes(was.wide, innerHeight - 8 - was.y); return; } }
     let best = { far: Infinity, x: 8, y: 8, wide: WIDE };
     for (const wide of [300, 360, 260]) {
-      this.setWide(wide);
-      const tall = card.offsetHeight, mostX = innerWidth - 8 - wide, mostY = innerHeight - 8 - tall;
+      const { tall, all } = this.sizes(wide, innerHeight - 16), mostX = innerWidth - 8 - wide, mostY = innerHeight - 8 - tall;
       const xs = new Set([8, mostX, own.left + own.width / 2 - wide / 2, ...taken.flatMap(r => [r.left - NEAR - wide, r.right + NEAR, r.left, r.right - wide])].map(x => Math.round(Math.max(8, Math.min(x, mostX)))));
       const ys = new Set([8, mostY, own.top + own.height / 2 - tall / 2, ...taken.flatMap(r => [r.top - NEAR - tall, r.bottom + NEAR, r.top, r.bottom - tall])].map(y => Math.round(Math.max(8, Math.min(y, mostY)))));
       for (const x of xs) for (const y of ys) {
         const gap = Math.hypot(Math.max(0, own.left - x - wide, x - own.right), Math.max(0, own.top - y - tall, y - own.bottom));
         // Of two that are as close, the one that leaves the list and the gains free, and then the one that stands more beside it.
         const far = gap + (over(list, x, y, wide, tall) ? 40 : 0) + (over(gains, x, y, wide, tall) ? 25 : 0) + Math.hypot(x + wide / 2 - own.left - own.width / 2, y + tall / 2 - own.top - own.height / 2) * 0.05;
-        if (far < best.far && !taken.some(r => over(r, x, y, wide, tall))) best = { far, x, y, wide };
+        // A little farther is fine if every word then has room below it.
+        if (far < best.far && !covers(x, y, wide, tall)) { const much = far + (all > tall && covers(x, y, wide, all) ? 30 : 0); if (much < best.far) best = { far: much, x, y, wide }; }
       }
     }
-    // While a word in it is read, it stays where it is.
-    if (this.near && this.word) best = this.near;
-    else if (best.far === Infinity) best = { far: 0, x: gains.left, y: gains.top, wide: Math.min(gains.width, 440) };
-    this.near = best;
-    this.setWide(best.wide); card.style.left = `${best.x}px`; card.style.top = `${best.y}px`;
+    if (best.far === Infinity) best = { far: 0, x: gains.left, y: gains.top, wide: Math.min(gains.width, 440) };
+    this.near = { ...best, lies };
+    this.sizes(best.wide, innerHeight - 8 - best.y); card.style.left = `${best.x}px`; card.style.top = `${best.y}px`;
   }
-  private setWide(wide: number) {
-    const { card } = this, text = card.querySelector<HTMLElement>('.tip-text');
-    card.classList.remove('tight'); if (text) text.style.zoom = '';
-    card.style.width = card.style.maxWidth = `${wide}px`;
-    this.fitsIn(innerHeight - 16);
-  }
-  private near: { far: number; x: number; y: number; wide: number } | null = null;
+  private near: { x: number; y: number; wide: number; lies: string } | null = null;
+  /** The words that it can explain. */
+  private words: WordId[] = [];
   private fill() {
     const { on } = this, item = on?.dataset.tip;
     this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || isItemId(item));
     if (this.card.hidden || !on) { this.tells(null); return; }
     this.card.classList.toggle('small', on.closest('#hotbar, #worn') !== null);
     const text = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
+    this.words = item!.startsWith('word-') ? [] : wordsIn(text);
+    this.card.classList.toggle('pinned', this.pin !== null);
     this.card.innerHTML = item!.startsWith('word-') ? text : withWords(text, this.tapped || (this.word ?? false), this.tappedWord);
     // Not in a short look, where a word would catch a blow.
     this.card.classList.toggle('points', !this.timer && !coarse() && this.card.querySelector('u[data-tip]') !== null);

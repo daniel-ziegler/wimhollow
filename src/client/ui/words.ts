@@ -106,6 +106,10 @@ addEventListener('wheel', e => { if (e.ctrlKey && held && shows()) e.preventDefa
 /** Someone found out how, so no tooltip says it any more. */
 export function learned() { try { localStorage.setItem(KNOWN, 'yes'); } catch { /* private browsing */ } }
 /** The line below the name, such as "Charm · 2 pockets · Unique". It says what sort of thing it is, not what it does. */
+/** One word and what it means. */
+export const wordText = (id: WordId) => `<dt>${WORDS[id].name}</dt><dd>${WORDS[id].means}</dd>`;
+/** The words that a whole tooltip can explain. */
+export const wordsIn = (html: string): WordId[] => { const found = new Set<WordId>(); underlined(html, found); return [...found]; };
 const KIND = /(<p class="kind">[\s\S]*?<\/p>)/;
 /** A whole tooltip with its words underlined, and below it what they mean, or how to see that. open: someone tapped it, which explains them all. A single word: the mouse points at that one. tapped: the word under the finger, if there was one.
  * All of them are those that say what it does. Words of an explanation aren't explained too, and those in the line below the name only when someone points at one or taps it. */
@@ -113,7 +117,7 @@ export function withWords(html: string, open: boolean | WordId = false, tapped: 
   const found = new Set<WordId>(), beside = new Set<WordId>(), text = html.split(KIND).map((part, i) => underlined(part, i % 2 ? beside : found)).join('');
   if (!found.size && !beside.size) return text;
   const wanted = held || open === true ? [...new Set([...found, ...(tapped ? [tapped] : [])])] : open ? [open] : [];
-  if (wanted.length) return `${text}<dl class="words">${wanted.map(id => `<div><dt>${WORDS[id].name}</dt><dd>${WORDS[id].means}</dd></div>`).join('')}</dl>`;
+  if (wanted.length) return `${text}<dl class="words">${wanted.map(id => `<div>${wordText(id)}</div>`).join('')}</dl>`;
   const touch = matchMedia('(pointer: coarse)').matches;
   return known() && !touch ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size ? ', or hold <kbd>C</kbd> for all of them' : ''}.`}</p>`;
 }

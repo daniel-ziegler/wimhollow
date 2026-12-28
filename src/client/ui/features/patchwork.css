@@ -57,6 +57,14 @@
 .patchwork .veil { display: none; }
 .patchwork .links .piece:not(.linked, .held) .veil { display: inline; }
 .patchwork .seam.back { opacity: .3; }
+/* Why a patch that was just put on does nothing: a thread to what is in its way. */
+.patchwork .accuses { position: absolute; inset: 0; pointer-events: none; animation: accuses 2.2s ease-in-out both; }
+.patchwork .accuses svg { display: block; width: 100%; height: 100%; }
+.patchwork .accuses .thread { fill: none; stroke: #ff6a5c; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 2 13; }
+.patchwork .accuses .ring { fill: none; stroke: #ff6a5c; stroke-width: 7; animation: accused .55s ease-in-out 4 alternate; }
+@keyframes accuses { 0%, 100% { opacity: 0; } 12%, 80% { opacity: 1; } }
+@keyframes accused { to { stroke-width: 13; } }
+@media (prefers-reduced-motion: reduce) { .patchwork .accuses, .patchwork .accuses .ring { animation: none; } }
 .patchwork .linen { cursor: grab; }
 .patchwork .over { pointer-events: none; }
 .patchwork.fights .field { opacity: .6; }
