@@ -37,9 +37,13 @@ function world(at: number, fresh = false, seed = 3) {
 }
 const homeOf = (w: ReturnType<typeof world>) => densOf(w.adventure).finish().all.filter(d => d.kind === 'imp' && !d.region && !d.onMountain && !isKept(w.adventure.land, d)).at(-1)!;
 
-it('three times as many are there at night, and the extra ones wander off one by one around dawn', () => {
+// Apart from the next one, because each world plans its dens anew, which took both together over the time limit on GitHub.
+it('by day none of the extra ones of the night are there', () => {
   const day = world(4 * 60_000), dayHome = homeOf(day); day.move(dayHome, 20); day.run(2000);
   expect([...impsIn(day.adventure).values()].some(i => i.night)).toBe(false);
+});
+
+it('three times as many are there at night, and the extra ones wander off one by one around dawn', () => {
   const w = world(ROUND_MS - 90_000); densOf(w.adventure).finish(); w.move({ x: 204, z: 242 }); w.run(2000);
   const all = () => [...impsIn(w.adventure).values()].filter(i => i.state !== 'dead'), extra = () => all().filter(i => i.night).length;
   const first = extra(), usual = all().length - first; expect(first).toBeGreaterThan(usual);
