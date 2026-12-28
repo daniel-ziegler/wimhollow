@@ -51,9 +51,9 @@ const canHaveHelper = (adventure: Adventure, player: Player) => HELPERS.some(ite
 /** Which step comes before each, and what else has to have happened. The first one is opened by someone's Needle (teaching.ts). */
 const OPENS: Record<Exclude<StepId, 'first'>, { after: StepId; when?(adventure: Adventure, player: Player, mine: Mine): boolean }> = {
   tricks: { after: 'first' },
-  // Beside the others: whoever plays alone misses nothing, and it comes once somebody joins, and never before they can have a weapon that helps friends.
-  friends: { after: 'tricks', when: (a, p) => [...a.players.values()].filter(o => !isOnOwn(a, o)).length > 1 && canHaveHelper(a, p) },
   elements: { after: 'tricks', when: (a, p) => levelOf(a, p) >= LEVEL.elements },
+  // Beside the others: whoever plays alone misses nothing, and it comes once somebody joins, and never before they can have a weapon that helps friends.
+  friends: { after: 'elements', when: (a, p) => [...a.players.values()].filter(o => !isOnOwn(a, o)).length > 1 && canHaveHelper(a, p) },
   price: { after: 'elements', when: (a, p) => levelOf(a, p) >= LEVEL.price },
   energy: { after: 'price', when: (_a, _p, mine) => mine.pendants.length > 0 },
   chains: { after: 'energy', when: (_a, _p, mine) => mine.shifts >= STEPPING.shifts },
