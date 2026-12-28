@@ -289,6 +289,17 @@ function reason(why: Why): string {
   }
 }
 /** "No effect: its yellow arrow needs gear." Without HTML. */
-export const whyText = (why: Why) => plainOf(`${upper(USES.nothing())}: ${reason(why)}.`);
+export const whyText = (why: Why) => { const fix = remedy(why); return plainOf(`${upper(USES.nothing())}: ${reason(why)}.${fix ? ` ${fix}.` : ''}`); };
+/** What to do so that it works. Null where the reason says that already. */
+function remedy(why: Why): string | null {
+  switch (why.k) {
+    case 'full': return `Take a patch off the ${ITEMS[why.item].name}, or point it at other gear`;
+    case 'penalty': case 'useless': case 'lacks': return 'Point it at other gear';
+    case 'touches': case 'another': case 'pointed': case 'twice': return `Move it away from the ${why.k === 'twice' ? 'other one' : ITEMS[why.item].name}`;
+    // Which element patch has to go stands in the reason itself.
+    case 'has': return why.takenBy ? null : 'Point it at other gear';
+    default: return null;
+  }
+}
 /** Plain words, for a title or a label that no HTML fits in. */
 export const plainOf = (html: string) => html.replace(/<[^>]*>/g, '');

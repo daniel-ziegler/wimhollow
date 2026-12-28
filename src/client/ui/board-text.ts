@@ -127,6 +127,19 @@ export function drawsOn(id: number, does: Working): string | null {
 export function whyNot(board: Board, id: number, does: Working = work(board)): string | null { const why = whyOf(board, id, does); return why && whyText(why); }
 const needs = (...all: Lack[]): Why => ({ k: 'needs', all });
 /** The same as data. effect.ts has the words. */
+/** Which other pieces keep a patch from working, so that the board can point at them: the elements that are there already, whatever it touches, or the gear that has no room. */
+export function stoppedBy(board: Board, id: number, does: Working = work(board)): number[] {
+  const by = does.off.get(id);
+  if (by !== undefined) return by === id ? [] : [by];
+  const why = whyOf(board, id, does), to = does.arrows.find(a => a.from === id && a.to !== null)?.to;
+  if (!why || to == null) return [];
+  if (why.k === 'full') return [to];
+  if (why.k !== 'has') return [];
+  const from = elementsAt(board, to, does).filter(o => o !== id);
+  return from.length ? from : [to];
+}
+/** The patches that give an element to something. */
+const elementsAt = (board: Board, to: number, does: Working) => [...new Set([...Object.values(does.cores).flatMap(c => (c.placed === to ? c.added.filter(a => a.element).map(a => a.from) : [])), ...does.arrows.filter(a => a.to === to && a.state === 'on' && pieceOf(board.pieces[a.from]!.item)!.turns).map(a => a.from)])];
 function whyOf(board: Board, id: number, does: Working): Why | null {
   const placed = board.pieces[id], info = placed && pieceOf(placed.item), mine = does.arrows.filter(a => a.from === id), itemAt = (to: number) => board.pieces[to]!.item, dry = needs({ what: 'connected', place: 'touching' });
   if (!placed || !info) return null;
