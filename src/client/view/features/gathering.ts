@@ -34,21 +34,24 @@ const slant = (turn: number) => { const a = turn + 0.585 - FACING_YOU; return Ma
 const NEAR = 14, TRIES = 16, STEEP = 0.56;
 /** Turns each branch so that it slants differently from those near it. Each looks only at those with a lower number, which are always there, so everyone sees the same, every time. */
 export function turnBranches(things: Iterable<{ id: number; x: number; z: number }>, turns = new Map<number, number>()): Map<number, number> {
-  const done: { x: number; z: number; way: number }[] = [];
+  // In squares as wide as they look, because there are thousands of them.
+  const done = new Map<string, { x: number; z: number; way: number }[]>(), square = (v: number) => Math.floor(v / NEAR);
   for (const { id, x, z } of [...things].sort((a, b) => a.id - b.id)) {
     let turn = turns.get(id);
     if (turn === undefined) {
       let best = -1;
       turn = 0;
+      const near = [-1, 0, 1].flatMap(a => [-1, 0, 1].flatMap(b => done.get(`${square(x) + a},${square(z) + b}`) ?? [])).map(o => ({ way: o.way, far: Math.hypot(o.x - x, o.z - z) })).filter(o => o.far < NEAR);
       for (let i = 0; i < TRIES; i++) {
         const to = chance(id, i, 23) * Math.PI * 2, way = slant(to);
         let apart = Math.PI;
-        for (const o of done) { const far = Math.hypot(o.x - x, o.z - z); if (far < NEAR) apart = Math.min(apart, Math.abs(Math.asin(Math.sin(way - o.way))) * (1 + far / NEAR)); }
+        for (const o of near) apart = Math.min(apart, Math.abs(Math.asin(Math.sin(way - o.way))) * (1 + o.far / NEAR));
         if (apart > best) { best = apart; turn = to; }
       }
       turns.set(id, turn);
     }
-    done.push({ x, z, way: slant(turn) });
+    const key = `${square(x)},${square(z)}`, there = done.get(key), it = { x, z, way: slant(turn) };
+    if (there) there.push(it); else done.set(key, [it]);
   }
   return turns;
 }

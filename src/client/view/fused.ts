@@ -23,9 +23,13 @@ export function recolor(from: THREE.BufferGeometry, key: string, paint: (color: 
       const own = from.getAttribute(name) as THREE.BufferAttribute | undefined;
       if (!own) continue;
       const out = own.clone(), done = new Map<string, readonly [number, number, number]>();
+      let to: readonly [number, number, number] | undefined, x = NaN, y = NaN, z = NaN;
       for (let i = 0; i < own.count; i++) {
-        const was = `${own.getX(i)} ${own.getY(i)} ${own.getZ(i)}`;
-        let to = done.get(was);
+        // Corners beside each other mostly have the same color.
+        if (own.getX(i) === x && own.getY(i) === y && own.getZ(i) === z) { out.setXYZ(i, ...to!); continue; }
+        x = own.getX(i); y = own.getY(i); z = own.getZ(i);
+        const was = `${x} ${y} ${z}`;
+        to = done.get(was);
         // A part without soft tones has zeros or less there.
         if (!to) { c.fromBufferAttribute(own, i); if (name === 'color' || c.r + c.g + c.b > 0) paint(c); done.set(was, to = [c.r, c.g, c.b]); }
         out.setXYZ(i, ...to);
