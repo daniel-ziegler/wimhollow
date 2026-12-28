@@ -151,11 +151,13 @@ export const WEAPONS = {
     { time: 340, contact: 150, damage: 5, stagger: 6, push: 2, pull: 0.15 },
     { time: 800, contact: 340, damage: 14, stagger: 30, push: 8, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
   ] },
-  /** The same two slashes, and then it flies out, comes back, and hits both ways. How it flies is THROW in shield.ts, and the next strike waits until it is caught. */
+  /** Two quick slashes, a breath, two more, and then it flies out, comes back, and hits both ways. How it flies is THROW in shield.ts, and the next strike waits until it is caught. */
   silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, moves: [
-    { time: 350, contact: 150, damage: 8, stagger: 8, push: 2, pull: 0.15 },
-    { time: 350, contact: 155, damage: 8, stagger: 8, push: 2, pull: 0.15 },
-    { time: 820, contact: 350, damage: 14, stagger: 16, push: 3, pull: 0.2, charges: true, throws: true },
+    { time: 370, contact: 170, damage: 8, stagger: 8, push: 1.2, pull: 0.15 },
+    { time: 450, contact: 175, damage: 8, stagger: 8, push: 1.2, pull: 0.15 },
+    { time: 370, contact: 170, damage: 8, stagger: 8, push: 1.2, pull: 0.15 },
+    { time: 450, contact: 175, damage: 8, stagger: 8, push: 2, pull: 0.15 },
+    { time: 820, contact: 350, damage: 18, stagger: 20, push: 3, pull: 0.2, charges: true, throws: true },
   ] },
   /** It takes both hands. Three slashes to and fro, the third the biggest, and two hits from a whole turn of the body. How it moves is one curve over all five, with these times in it (client/view/moves/storm-dance.ts), so change both together. Its special is in storm-staff.ts. */
   storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
