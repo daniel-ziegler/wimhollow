@@ -68,7 +68,7 @@ const { mantis, ram, boss } = { mantis: (a: Adventure) => a.land.map.mantis!, ra
 export const STAGES: readonly Stage[] = [
   { id: 'waking', part: 'The first trail', name: 'Waking up', about: 'Wim calls you, and the first puzzle waits', step: 'puzzle' },
   { id: 'camp', name: 'First camp', about: 'Put down your workbench and make an axe', step: 'bench', at: atCamp, solves: ['dawn'], bag: { branch: 6, stone: 6 }, gets: { workbench: 1 } },
-  { id: 'ruins', name: 'The old ruins', about: 'Read the tablet, then make a pickaxe', step: 'tablet', at: a => below(fromRuin(ruinOf(a.things.values())!, AT_TABLET.x, AT_TABLET.z), 5), gone: ['workbench'], gets: { axe_stone: 1 }, bag: { birch_wood: 3, branch: 5, stone: 5 } },
+  { id: 'ruins', name: 'The old ruins', about: 'Read the tablet, then make a pickaxe', step: 'tablet', at: a => below(fromRuin(ruinOf(a.things.values())!, AT_TABLET.x, AT_TABLET.z), 5, -4), gone: ['workbench'], gets: { axe_stone: 1 }, bag: { birch_wood: 3, branch: 5, stone: 5 } },
   { id: 'forest-path', name: 'Forest path puzzle', about: 'The second fence puzzle', step: 'garden2', at: () => ({ x: 81.6, z: 49.8 }), gets: { pick_stone: 1 }, bag: { birch_wood: 3, branch: 8, stone: 8 } },
   { id: 'planting', name: 'Planting and building', about: 'A planter, your wand and a chest', step: 'planter', at: atCamp, solves: ['pen'], bag: { birch_wood: 3, branch: 16, stone: 10, glow_gem: 3 } },
   { id: 'third-puzzle', name: 'Third puzzle', about: 'It teaches your first sword', step: 'garden3', at: () => ({ x: 94.2, z: 35.4 }), gets: { builders_wand: 1 }, bag: { birch_wood: 3, branch: 8, stone: 6, glow_gem: 3 } },
