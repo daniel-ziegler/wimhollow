@@ -20,7 +20,7 @@ import { TAG_NAMES } from './tags';
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
 /** Spells and throws have a name of their own. */
 const CASTS: { readonly [I in ItemId]?: string } = { silver_knives: 'Knife', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal' };
-/** What the numbers beside it are of. For a main hand these are the hits of its Combo, whatever it looks like: the Wooden Staff hurts enemies with every hit, and heals only with Life. */
+/** What the numbers beside it are of. For a main hand these are the hits of its Combo, whatever it looks like: the Wooden Staff hurts enemies with every hit, and helps friends besides. */
 function moveOf(item: ItemId): string {
   const slot = wornIn(item), energy = energyIn(item);
   return slot === 'weapon' ? 'Combo' : slot === 'boots' ? 'Dash' : energy ? RELEASES[energy].name : isShield(item) ? 'Block' : CASTS[item] ?? ITEMS[item].name;
