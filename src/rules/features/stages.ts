@@ -9,6 +9,8 @@ import type { Placed } from '../patchwork';
 import { NEW_BOARD, type Cell } from '../patchwork';
 import type { ThingKind, ThingState } from '../things';
 import type { Player } from '../world';
+import { ARRIVES, DOOR, fromMarket } from '../market';
+import type { WorldMap } from '../map';
 import { fillBar, hasLookedAt, hasPlaced } from './bag';
 import { backAt, type BossKind } from './bosses/boss';
 import { cairnsIn } from './cairns';
@@ -18,6 +20,7 @@ import { finish } from './ending';
 import { wearAll } from './gear';
 import { giveGoals } from './goals';
 import { openTrail } from './guide';
+import type { MarketStage } from './market';
 import { INTRO_STEPS, type GuideStep } from './guide-steps';
 import { solvedBefore, xpUpTo } from './levels';
 import { outfits } from './outfits';
@@ -56,6 +59,8 @@ export interface Stage {
   readonly solves?: readonly string[]; readonly stacks?: readonly CairnPlace[];
   /** `just`: right after it, so it isn't back yet. */
   readonly beats?: Win; readonly just?: true;
+  /** How far on the way to the ruined market. Only on land that has it. */
+  readonly market?: MarketStage;
   /** xp: on top of what the level takes. */
   readonly level?: number; readonly xp?: number;
 }
@@ -102,26 +107,34 @@ export const STAGES: readonly Stage[] = [
   { id: 'trader', name: 'The trader', about: 'Ondalo on the beach, with enough to trade', at: a => { const spot = traderSpot(a.land.map)!; return { x: spot.x + 1.7, z: spot.z - 1.1 }; } },
 
   {
+    id: 'moon-door', name: 'The moon door', about: 'Place the moon piece that the trader gave you', at: () => fromMarket(DOOR.r, DOOR.u + 6), market: 'go', gets: { homeward_button: 1, deeper_backpack: 1, moon_piece: 1 },
+    bag: { birch_wood: 10, branch: 6, stone: 14, reed: 2, thistle_tuft: 8, glow_gem: 3, amber: 5, glowcap: 4, beeswax: 3, bark_curl: 2, starberry: 5 },
+  },
+  { id: 'market', name: 'The ruined market', about: 'What is left of it, behind the door', at: () => fromMarket(ARRIVES.r, ARRIVES.u + 5), market: 'seen', gone: ['moon_piece'] },
+
+  {
     id: 'mountain', part: 'The mountain', name: 'Up the mountain', about: 'Over the bridge to the puzzle up there', at: () => ({ x: 25.4, z: 32 }), level: 6, xp: 120, solves: ['more-2'], learns: ['quilted_heart', 'crow_feather', 'domino'],
-    gets: { homeward_button: 1, deeper_backpack: 1, axe_amber: 1 }, gone: ['axe_stone'],
+    gets: { axe_amber: 1 }, gone: ['axe_stone'],
     bag: { birch_wood: 10, branch: 14, stone: 14, reed: 6, thistle_tuft: 8, glow_gem: 8, amber: 6, glowcap: 6, beeswax: 3, bark_curl: 2, starberry: 6 },
   },
   {
-    id: 'bellwether', name: 'The Bellwether', about: 'The boss on the mountain', at: a => below(ram(a), 13), level: 7, xp: 120, solves: ['mole-1'], learns: ['edelweiss_spear', 'clover_boots'],
+    id: 'bellwether', name: 'The Tollstorm', about: 'The boss on the mountain', at: a => below(ram(a), 13), level: 7, xp: 120, solves: ['mole-1'], learns: ['edelweiss_spear', 'clover_boots'],
     gets: { sky_bell: 1, moonsliver: 1, pick_silver: 1 }, gone: ['thorn_sword', 'pick_amber'], wears: { weapon: 'moonsliver' },
     bag: { birch_wood: 10, branch: 14, stone: 16, reed: 6, thistle_tuft: 8, glow_gem: 10, amber: 6, glowcap: 6, soft_fur: 4, cloud_wool: 3, dawnsilver: 8, ice_shard: 3, whirl_feather: 3, starberry: 6 },
   },
   { id: 'after-bellwether', name: 'All bosses beaten', about: 'Explore, craft and solve the puzzles left', at: a => below(ram(a), 10), beats: 'bellwether', just: true, xp: 220, gets: { storm_pearl: 1, yellow_pendant: 1 } },
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
+/** The stages that a land has a place for. */
+export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => !s.market || map.market);
 export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
 /** Everything someone has at a stage, from it and all before it. */
 export function upTo(id: string) {
-  const all = { step: 'puzzle' as GuideStep, bag: {} as Items, own: {} as Items, wears: {} as NonNullable<Stage['wears']>, sewn: null as Stage['sewn'] | null, learns: [] as RecipeId[], solves: [] as string[], stacks: [] as CairnPlace[], beaten: [] as Win[], level: 1, xp: 0 };
+  const all = { step: 'puzzle' as GuideStep, bag: {} as Items, own: {} as Items, wears: {} as NonNullable<Stage['wears']>, sewn: null as Stage['sewn'] | null, learns: [] as RecipeId[], solves: [] as string[], stacks: [] as CairnPlace[], beaten: [] as Win[], market: null as MarketStage | null, level: 1, xp: 0 };
   for (const stage of STAGES.slice(0, STAGES.findIndex(s => s.id === id) + 1)) {
-    all.step = stage.step ?? all.step; all.bag = stage.bag ?? all.bag; all.level = stage.level ?? all.level; all.xp = stage.xp ?? all.xp; all.sewn = stage.sewn ?? all.sewn;
+    all.step = stage.step ?? all.step; all.bag = stage.bag ?? all.bag; all.level = stage.level ?? all.level; all.xp = stage.xp ?? all.xp; all.sewn = stage.sewn ?? all.sewn; all.market = stage.market ?? all.market;
     Object.assign(all.own, stage.gets); Object.assign(all.wears, stage.wears);
     for (const item of stage.gone ?? []) delete all.own[item];
     all.learns.push(...(stage.learns ?? [])); all.solves.push(...(stage.solves ?? [])); all.stacks.push(...(stage.stacks ?? []));
@@ -184,7 +197,17 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
 
   for (const [item, before] of [['workbench', 'bench'], ['planter', 'planter'], ['gem_seed', 'seed'], ['storage_chest', 'chest']] as const) if (at(all.step) > at(before)) hasPlaced(adventure, player, item);
   buildCamp(adventure, all.step);
-  if (won('wartlock')) { finish(adventure, player); if (!stage.just || stage.beats !== 'wartlock') outfits.ask!(adventure, player, { choose: 'forest_warden' }); }
+  if (won('wartlock')) {
+    const now = stage.just === true && stage.beats === 'wartlock';
+    // Won long ago, so that nobody is shown the light for the mist again.
+    if (!now) adventure.remember(`ending:${key}`, 'seen');
+    finish(adventure, player);
+    if (!now) outfits.ask!(adventure, player, { choose: 'forest_warden' });
+  }
+  if (all.market && land.map.market) {
+    adventure.remember(`market:${key}`, all.market);
+    if (all.market === 'seen') for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
+  }
   for (const recipe of all.learns) adventure.learn(recipe);
   const has: Items = { ...all.bag, ...all.own };
   adventure.give(player, has);

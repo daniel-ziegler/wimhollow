@@ -52,10 +52,8 @@
 #hud .fx > i.gains { border-left: .7rem solid #ffc93d; border-right: 0; }
 #hud .fx > i.pays { border-left: .7rem solid #e5322d; border-right: 0; }
 #hud .fx > i.sets { border-right: .7rem solid #4fc4b0; border-left: 0; }
-/* On phones and in the bag these lines stand inside #bag, where an em is otherwise the count in the corner of a square. */
-#hud :is(.fx, .price, .row) em { position: static; padding: 0; border: 0; background: none; font: inherit; font-style: normal; font-weight: 800; color: #2f6b3c; }
-#hud .row em { color: inherit; }
-#hud .fx.pays, #hud .fx.pays em { color: #c2261f; }
+#hud .fx .num, #hud .price .num { font-weight: 800; color: #2f6b3c; }
+#hud .fx.pays, #hud .fx.pays .num { color: #c2261f; }
 #hud .when { font-weight: 800; color: #8a4a12; }
 #hud .fx.pays .when { color: inherit; }
 #hud .fx small { font: inherit; font-size: .86em; color: #7a5130; }
@@ -72,3 +70,15 @@
 #hud .tip-text .shape ~ .fx > i { position: absolute; left: 0; top: .1rem; }
 #hud .tip-text .shape ~ .fx > i.dot { left: .2rem; top: 0; }
 #hud dl.words .fx { font-size: 1em; margin-top: .15rem; }
+/* A main hand's combo: each hit with its damage, and the Finisher at the end in gold. */
+#hud .tip-text .combo { display: flex; align-items: flex-end; gap: .3rem; margin: .1rem 0 .3rem; }
+#hud .combo span { display: grid; justify-items: center; gap: .1rem; min-width: 1.9rem; padding: .2rem .35rem .15rem; border-radius: .5rem; background: #efe0ba; line-height: 1.15; }
+#hud .combo i { width: .5rem; height: .5rem; border: 1.5px solid #1d1830; border-radius: 50%; background: #d9604c; }
+#hud .combo small { font: 700 .7rem/1.1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; }
+#hud .combo b { font-weight: 800; }
+#hud .combo .last { background: #ffe08a; box-shadow: inset 0 0 0 1.5px #c98a1d; }
+#hud .combo .last i { border-radius: .1rem; rotate: 45deg; background: #ffc93d; }
+#hud .combo .last small { color: #6b4300; }
+/* The right click and Shift have a part of their own. */
+#hud .tip-text .part { margin: .55rem 0 0; padding-top: .4rem; border-top: 2px dashed #dcc9a0; font: 600 1rem/1.2 Fredoka, sans-serif; color: #1d1830; }
+#hud .tip-text .makes-of { margin-top: .45rem; font-size: .85em; color: #7a5130; }

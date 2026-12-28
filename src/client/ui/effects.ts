@@ -141,7 +141,7 @@ function helpsWith(piece: SlotBuild): Effect[] {
   const { item, efficacy } = piece, aid = aidFrom(item), { heals = [] } = numbersOf(piece), last = heals.at(-1) ?? 0;
   if (!helpOf(item)) return [];
   if (aid) return [aidEffect(item, aid, efficacy)];
-  return [item === 'harvest_sickle' ? { when: 'finisher', does: { k: 'heal', much: last }, to: 'needs', within: SICKLE.reach } : item === 'storm_staff' ? { when: 'finisher', does: { k: 'heal', much: last }, to: 'friends' } : { does: { k: 'blows', each: heals, heals: true }, to: item === 'bloom_staff' ? 'friend' : 'friends' }];
+  return [item === 'harvest_sickle' ? { when: 'finisher', does: { k: 'heal', much: last }, to: 'weakest', within: SICKLE.reach } : item === 'storm_staff' ? { when: 'finisher', does: { k: 'heal', much: last }, to: 'friends' } : { does: { k: 'blows', each: heals, heals: true }, to: item === 'bloom_staff' ? 'friend' : 'friends' }];
 }
 /** What gear pays that lies where a patch has its red arrow. */
 export const priceEffect = (slot: WearSlot): Does => (slot === 'weapon' ? stat('both', PRICE.stronger) : slot === 'pendant' && SPIRIT.on ? stat('flow', 1 / PRICE.wait - 1) : stat('cooldown', PRICE.wait - 1));
@@ -202,7 +202,7 @@ export function patchEffects(item: ItemId, rate: number | null = null): Effect[]
     if ('push' in sewn) all.push(...changeEffects(sewn.push, { at: 'front' }), PAYS, { at: 'back', what: 'patch', does: { k: 'stops' } });
     if ('moment' in sewn) {
       const weapon = momentDoes(sewn.moment, 'weapon'), pendant = momentDoes(sewn.moment, 'pendant'), on: Partial<Effect> = { when: 'trigger', at: 'front', rests: MOMENT.every };
-      if (sewn.moment === 'sooner') all.push({ ...on, does: { k: 'by', of: [['weapon', { k: 'sooner', ms: MOMENT.sooner, of: 'right' }], ['boots', momentDoes(sewn.moment, 'boots').does], ['pendant', pendant.does]] } }); else all.push({ ...on, ...weapon, ...(sewn.moment === 'mends' && { next: 'use' as const }) });
+      if (sewn.moment === 'sooner') all.push({ ...on, does: { k: 'by', of: [['weapon', { k: 'sooner', ms: MOMENT.sooner, of: 'right' }], ['boots', momentDoes(sewn.moment, 'boots').does], ['pendant', pendant.does]] } }); else all.push({ ...on, ...weapon, next: sewn.moment === 'mends' ? 'use' : 'either' });
       all.unshift(SETS);
     }
     if ('area' in sewn) {

@@ -1,6 +1,6 @@
 # The stages of the game, to begin at any of them
 
-`/?stages` opens the whole game for one person alone, with a menu at the side of every stage from waking up to the last boss. A press begins there, with what somebody would usually have by then: bag, gear, patches, recipes, level, solved puzzles and beaten bosses. `/?stage=canoe` begins at one right away. It is the real game in every other way, so playing on from there works. Nothing is saved, and nobody sees the menu without that address.
+`/?stages` opens the whole game for one person alone, with a menu at the side of every stage from waking up to the last boss. A press begins there, with what somebody would usually have by then: bag, gear, patches, recipes, level, solved puzzles and beaten bosses. `/?stage=canoe` begins at one right away. With `&at=491.6,279.6` it begins at that place instead of the stage's own. It is the real game in every other way, so playing on from there works. Nothing is saved, and nobody sees the menu without that address.
 
 **When you add a mission, a boss or an area, add its stage.** It is one entry in `STAGES` in `src/rules/features/stages.ts`, at its place in the order. The menu needs nothing else.
 
@@ -12,6 +12,7 @@
 - Every entry goes on from the one before it. `gets`, `learns`, `solves`, `stacks`, `wears` and `beats` add to what is there, and `gone` takes away what was made into something else. `bag`, `sewn`, `level` and `xp` replace what was there. What you leave out stays.
 - What people get **in** your mission belongs in `gets` of the **next** stage.
 - `at` is where it begins: in sight of what there is to do, but not so close that a boss wakes (6 tiles). `below(spot, 5)` is 5 tiles down the screen from somewhere.
+- `market` is how far someone is on the way to the ruined market. Such a stage only shows where the land has one.
 - Recipes that come with a material, a step or a boss come by themselves. Only what puzzles teach needs `learns`.
 - Anything else that has to be remembered for your mission goes into `beginStage`, before its last `wait`. It runs before the player is told anything, so nothing is announced.
 - The bag has 12 spaces for loose things, and 9 more with the Deeper Backpack. What doesn't fit falls on the ground, and `npx vitest run tests/stages.test.ts` finds that for some of the stages.
