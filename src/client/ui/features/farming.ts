@@ -1,7 +1,7 @@
-// The pail: E fills it at the water and waters a planter. And a sign over a plant that still grows, with how long it takes.
+// The wheel for choosing a seed is in seed-wheel.ts. The pail: E fills it at the water and waters a planter. And a sign over a plant that still grows, with how long it takes.
 import { USE_REACH } from '../../../rules/config';
 import { bedOf, cropInfo, cropOf, isRipe, isWet, PAIL, ripeAt } from '../../../rules/crops';
-import { byWater, isThirsty, type FarmingNews } from '../../../rules/features/farming';
+import { byWater, isChoose, isThirsty, type FarmingNews } from '../../../rules/features/farming';
 import { ITEMS } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
@@ -9,6 +9,7 @@ import { SCOOP } from '../../view/features/farming';
 import { NOW_LOOKS } from '../pictures';
 import { NOW } from '../tip';
 import type { Offer, StartScreen } from './screen';
+import { seedWheel } from './seed-wheel';
 import './farming.css';
 
 /** How close you are for the sign, how near an angry enemy hides it all, and how high things float over a planter. */
@@ -25,7 +26,7 @@ export function wait(ms: number): string {
 const left = (water: number) => (water ? `${water} of ${PAIL.pours} waterings left` : 'Empty. Fill it at any water.');
 
 export const farming: StartScreen = app => {
-  const { game } = app, fight = fightOf(game), sign = document.createElement('div');
+  const { game } = app, fight = fightOf(game), wheel = seedWheel(app), sign = document.createElement('div');
   sign.id = 'crop-sign'; sign.hidden = true;
   document.getElementById('hud')!.prepend(sign);
   /** water: as the rules say. fills: until when a scoop with the pail takes. */
@@ -52,11 +53,15 @@ export const farming: StartScreen = app => {
     return null;
   }
   return {
-    news(news) { const { who, water: now, fills: scoops } = news as FarmingNews; if (who !== game.you) return; water = now; if (scoops) fills = performance.now() + SCOOP; },
+    news(news) { if (isChoose(news)) { wheel.open(news.choose); return; } const { who, water: now, fills: scoops } = news as FarmingNews; if (who !== game.you) return; water = now; if (scoops) fills = performance.now() + SCOOP; },
     offer,
+    welcome: wheel.shut,
+    changed: wheel.changed,
+    still: () => wheel.isOpen,
     frame() {
       if (!game.gear) return;
-      const plant = busy() ? null : nearest(SIGN, p => cropOf(p) !== null && !isRipe(p));
+      wheel.frame();
+      const plant = wheel.isOpen || busy() ? null : nearest(SIGN, p => cropOf(p) !== null && !isRipe(p));
       app.pin(sign, plant && { x: plant.x, y: SIGN_OVER, z: plant.z });
       if (!plant) return;
       const now = Date.now(), text = `${isWet(plant, now) ? DROP : ''}<span>${ITEMS[cropInfo(cropOf(plant)!).fruit].name}: ${wait(ripeAt(plant) - now)}</span>`;

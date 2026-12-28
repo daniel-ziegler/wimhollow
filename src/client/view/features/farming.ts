@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp } from '../../../rules/numbers';
 import { cropOf, isWet, RIPE, WILD_KINDS, wildCrop, type CropId, type WildKind } from '../../../rules/crops';
-import type { FarmingNews } from '../../../rules/features/farming';
+import { isChoose, type FarmingNews } from '../../../rules/features/farming';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { Batch } from '../ink';
@@ -67,6 +67,7 @@ function live(game: Game): Scene {
   return {
     group,
     news(news) {
+      if (isChoose(news)) return;
       const { who, water: now, fills } = news as FarmingNews, person = game.people.get(who);
       if (fills && person) scoops.set(who, { at: performance.now(), ...toWater(game, person.shown), had: water.get(who) ?? 0 });
       water.set(who, now);
