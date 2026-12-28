@@ -3,7 +3,7 @@ import { BLADE_WAYS } from '../../../rules/features/blade-way';
 import { WEAPONS, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { PULL_SHAPES, type PullShape } from '../../../rules/features/swing-pull';
 import { SPIN, spinning } from '../../../rules/features/twirl';
-import { tuned, type Words } from '../../tune';
+import { knobsFor, tuned, type Words } from '../../tune';
 import type { Blade } from '../../game';
 import { WHIPPED } from '../moves/whip';
 import type { Cut, Stance } from './combat';
@@ -51,6 +51,8 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
   const first = own.moves.findIndex(move => move.leads), pairs = first < 0 ? null : { within: rules[first]!.time, between: rules[first + 1]!.time };
   const beat = pairs && tuned(weapon, 'Rhythm of the pairs', { ...pairs }, { within: ['From the first slash to the second, ms', 150, 450], between: ['Pause between the pairs, ms', 200, 1200] }, () => apply());
   const longer = (i: number) => (!pairs || !beat ? 0 : own.moves[i]?.leads ? beat.within - pairs.within : own.moves[i + 1]?.leads ? beat.between - pairs.between : 0);
+  // It only says whether a tap goes on with the combo, and never makes a blow come sooner.
+  if (own.hurry) knobsFor(weapon, 'Tapping', own, { hurry: ['Taps this close together go on with the combo, ms', 100, 900] });
   const pause = own.pause, paced = WHIPPED.has(weapon) && !clocked;
   const apply = () => { const next = base.map((cut, i) => {
     const { was, is: set } = hits[i]!, paces = paced && i < own.moves.length ? RHYTHM : { wind: 1, wait: 1 }, is = { ...set, wind: set.wind * paces.wind, after: set.after * paces.wait + longer(i) }, rule = rules[i]!, by = <K extends keyof typeof was>(key: K) => is[key] - was[key], end = cut.from + cut.for;
