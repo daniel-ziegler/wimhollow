@@ -47,6 +47,10 @@ export const BUFFS = {
   shell: { raw: 1, twice: 1, strong: 1, baked: 1 },
   /** A magpie comes along and brings small finds, see features/magpie.ts. */
   magpie: { raw: 1, twice: 1, strong: 1, baked: 1 },
+  /** Small enemies go for them before anybody else, every few hits strike all around them, and every few hits they take are softer, see features/larder.ts. No plant has these. */
+  lures: { raw: 1, twice: 1, strong: 1, baked: 1 },
+  whirls: { raw: 1, twice: 1, strong: 1, baked: 1 },
+  softens: { raw: 1, twice: 1, strong: 1, baked: 1 },
 } as const satisfies Record<string, { raw: number; twice: number; strong: number; baked: number }>;
 export type BuffId = keyof typeof BUFFS;
 export const BUFF_IDS = Object.keys(BUFFS) as BuffId[];
@@ -134,7 +138,11 @@ const LIST = {
   nutshell_pie: dish('nutshell_pie'),
   magpie_pie: dish('magpie_pie'),
   shooting_star_pie: dish('shooting_star_pie'),
+  hog_biscuits: dish('hog_biscuits'),
   honey_carrots: dish('honey_carrots'),
+  picnic_skillet: dish('picnic_skillet'),
+  whirly_omelet: dish('whirly_omelet'),
+  cloud_fondue: dish('cloud_fondue'),
 } satisfies { readonly [I in ItemId]?: Food };
 /** A boosted dish does the same for longer. One that only heals goes on healing for as long. */
 const boosted = (food: Food): Food => (food.does ? { ...food, lasts: food.lasts * LONGER } : only({ ...food.heals!, times: food.heals!.times * LONGER }));

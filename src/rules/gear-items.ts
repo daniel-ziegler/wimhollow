@@ -43,6 +43,10 @@ export const DISH_ITEMS = {
   magpie_pie: { name: 'Magpie Pie', group: 'plants' },
   shooting_star_pie: { name: 'Shooting Star Pie', group: 'plants' },
   honey_carrots: { name: 'Honey-Glazed Carrots', group: 'plants' },
+  hog_biscuits: { name: 'Hog Biscuits', group: 'plants' },
+  picnic_skillet: { name: 'Picnic Skillet', group: 'plants' },
+  whirly_omelet: { name: 'Whirly Omelet', group: 'plants' },
+  cloud_fondue: { name: 'Cloud Fondue', group: 'plants' },
 } as const satisfies Record<string, ItemInfo>;
 
 type Dishes = typeof DISH_ITEMS & { fine_star_salad: ItemInfo };
@@ -232,7 +236,10 @@ export const GEAR_ITEMS = {
   reed_cloth: { name: 'Reed cloth', group: 'materials' },
   beeswax: { name: 'Beeswax', group: 'materials' },
   /** Only for cooking, see INGREDIENTS_OF in features/drops.ts. */
+  pilfered_sausage: { name: 'Pilfered sausage', group: 'materials' },
   grumble_honey: { name: 'Grumble honey', group: 'materials' },
+  scrambled_egg: { name: 'Scrambled egg', group: 'materials' },
+  cloud_cheese: { name: 'Cloud cheese', group: 'materials' },
   wobble_stone: { name: 'Wobble stone', group: 'materials' },
   whirl_feather: { name: 'Whirl feather', group: 'materials' },
   cloud_wool: { name: 'Cloud wool', group: 'materials' },
