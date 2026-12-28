@@ -9,5 +9,5 @@
   #patch-tour { left: 50%; top: 7.5rem; transform: translateX(-50%); grid-template-columns: auto 1fr auto; align-items: center; width: calc(100vw - 1.5rem); font-size: .78rem; }
   #patch-tour > div { grid-area: 1 / 2; }
   /* The patchwork takes the whole screen there. */
-  body:has(#pack:not([hidden])) #patch-tour { display: none; }
+  body:has(#bag:not([hidden])) #patch-tour { display: none; }
 }
