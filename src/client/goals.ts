@@ -64,19 +64,19 @@ const LIGHTS = false;
 /** What the longer first trail is about, and what stays afterwards: the light that each of the three bosses holds. */
 function lightsGoal(game: Game, told: GoalsNews): Goal[] {
   if (!LIGHTS) return [];
-  const { bag } = game, lit = [bag.living_thread || bag.life_pendant, told.won, bag.storm_pearl || bag.lightning_pendant].filter(Boolean).length;
+  const { bag } = game, lit = [bag.living_thread || bag.healing_patch, told.won, bag.storm_pearl || bag.bolt_patch].filter(Boolean).length;
   return [{ text: 'Wake the three old lights', done: lit === 3, count: `${lit}/3`, id: 'lights', places: () => [] }];
 }
 /** After it: a first piece for one of the two other roles. */
 function rolesGoal(game: Game): Goal[] {
   const { recipes, bag } = FROM_MANTIS.recipes.every(r => game.recipes.has(r)) ? { recipes: FROM_MANTIS.recipes, bag: game.bag } : { recipes: [], bag: game.bag };
-  return recipes.length ? [{ text: `Craft an ${itemInfo(recipes[0]!).name}, or a ${itemInfo(recipes[1]!).name} and a ${itemInfo('life_pendant').name}`, done: Boolean(bag.acorn_shield || (bag.bloom_staff && bag.life_pendant)), id: 'roles', places: () => [] }] : [];
+  return recipes.length ? [{ text: `Craft an ${itemInfo(recipes[0]!).name}, or a ${itemInfo(recipes[1]!).name} and a ${itemInfo('life_patch').name}`, done: Boolean(bag.acorn_shield || (bag.bloom_staff && bag.life_patch)), id: 'roles', places: () => [] }] : [];
 }
 /** And then the next of the lights: the Wartlock's, in the Mushroom Hollow, where the puzzle of stacked stones gives what wakes it. */
 function nextLight(game: Game, told: GoalsNews): Goal[] {
   const { land: { map: { wild, boss } }, bag } = game, at = bag.waking_coal ? boss : wild?.hollowAt;
   if (told.won || !at) return [];
-  return [{ text: bag.waking_coal ? 'Wake the crusty one with your Waking Coal, and beat it' : 'Something crusty sleeps in the Mushroom Hollow', done: false, id: 'hollow', places: () => (bag.waking_coal && fightOf(game).boss?.resting === false ? [] : [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }]) }];
+  return [{ text: bag.waking_coal ? 'Wake the Crusty One with your Waking Coal, and beat it' : 'Solve the stacked stones puzzle in the Mushroom Hollow', done: false, id: 'hollow', places: () => (bag.waking_coal && fightOf(game).boss?.resting === false ? [] : [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }]) }];
 }
 /** What each game was told last, for the map. */
 const TOLD = new WeakMap<Game, GoalsNews>();
@@ -115,7 +115,7 @@ function ownStep({ bag }: Game, group: GuideStep): GuideStep {
   if (!wears('weapon')) return 'sword';
   return group === 'mantis' && !wears('boots') ? ((bag.thistle_tuft ?? 0) < TUFTS ? 'imps' : 'boots') : group;
 }
-/** The longer first trail: only what comes next, and before it the one that was just done. The words are loose on purpose, because Becca wants people to find their own way. What a recipe takes stands with the recipe. */
+/** The longer first trail: only what comes next, and before it the one that was just done. The words are short and plain, because Becca wants a new player to understand each of them. Wim is the playful one. What a recipe takes stands with the recipe. */
 function onIntro(game: Game, group: GuideStep): Goal[] {
   const now = ownStep(game, group);
   const things = [...game.land.things.values()], { bag, position, land: { map } } = game, steps: readonly GuideStep[] = INTRO_STEPS, at = steps.indexOf(now);
@@ -145,27 +145,27 @@ function onIntro(game: Game, group: GuideStep): Goal[] {
   };
   const camp = () => ({ x: INTRO_SPOTS.camp[0], z: INTRO_SPOTS.camp[1] });
   const all: { readonly [S in GuideStep]?: () => Omit<Goal, 'done'> } = {
-    puzzle: () => ({ text: 'Something odd down the path', places: () => garden(LESSON), line: 'go.puzzle' }),
+    puzzle: () => ({ text: 'Solve the puzzle down the path', places: () => garden(LESSON), line: 'go.puzzle' }),
     // Wim knows a good place for it, but any other is as good.
-    bench: () => ({ text: 'A nice spot for a workbench', places: () => [], hover: camp, line: 'go.put' }),
-    axe: () => craft('An axe would be handy', 'axe_stone'),
+    bench: () => ({ text: 'Put down your workbench', places: () => [], hover: camp, line: 'go.put' }),
+    axe: () => craft('Craft an axe at your workbench', 'axe_stone'),
     // Any tree will do.
-    wood: () => ({ text: 'Trees, and an axe', places: () => [], hover: tree, line: 'go.wood' }),
-    tablet: () => { const ruin = ruinOf(things), at = ruin && fromRuin(ruin, AT_TABLET.x, AT_TABLET.z + 1.2); return { text: 'Old words in the ruins', places: () => (at ? [{ ...at, wide: 1.6, ...STARS }] : []), line: 'go.tablet' }; },
-    pick: () => craft('A pickaxe, maybe', 'pick_stone'),
-    rock: () => ({ text: 'That big gray rock', places: () => near('ore_rock', 1.8, s => s.ore === 'stone' && !s.gone), line: 'go.rock' }),
-    garden2: () => ({ text: 'Up the forest path', places: () => garden('pen'), line: 'go.puzzle' }),
-    planter: () => (bag.planter ? { text: 'A nice spot for a planter', places: () => near('workbench', 1.8), line: 'go.put' } : craft('A little box for growing things', 'planter')),
-    seed: () => ({ text: 'A restless seed', places: () => near('planter', 1.2, s => !s.crop), line: 'go.seed' }),
-    wand: () => craft('A wand that builds', 'builders_wand'),
-    build: () => ({ text: 'A wall or two', places: () => near('planter', 1.2), line: 'go.wall' }),
-    chest: () => (bag.storage_chest ? { text: 'A nice spot for a chest', places: () => near('workbench', 1.8), line: 'go.put' } : craft('Somewhere to keep things', 'storage_chest')),
-    garden3: () => ({ text: 'Farther along the path', places: () => garden('glen'), line: 'go.puzzle' }),
-    sword: () => craft('Something sharp', 'thorn_sword'),
-    imps: () => ({ text: 'Little thistle imps, up ahead', count: `${Math.min(TUFTS, bag.thistle_tuft ?? 0)}/${TUFTS}`, places: imps, line: 'go.imps' }),
-    boots: () => craft('Boots, for quick feet', 'leather_boots'),
-    mantis: () => { const at = map.mantis; return { text: 'The glow up in the silk', places: () => (at && fightOf(game).boss?.resting !== false ? [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []), line: 'go.mantis' }; },
-    sew: () => ({ text: 'A patch, looking for a pocket', places: () => [], line: 'go.sew' }),
+    wood: () => ({ text: 'Cut down a tree with your axe', places: () => [], hover: tree, line: 'go.wood' }),
+    tablet: () => { const ruin = ruinOf(things), at = ruin && fromRuin(ruin, AT_TABLET.x, AT_TABLET.z + 1.2); return { text: 'Read the tablet in the ruins', places: () => (at ? [{ ...at, wide: 1.6, ...STARS }] : []), line: 'go.tablet' }; },
+    pick: () => craft('Craft a pickaxe', 'pick_stone'),
+    rock: () => ({ text: 'Break a big gray rock with your pickaxe', places: () => near('ore_rock', 1.8, s => s.ore === 'stone' && !s.gone), line: 'go.rock' }),
+    garden2: () => ({ text: 'Solve the puzzle up the forest path', places: () => garden('pen'), line: 'go.puzzle' }),
+    planter: () => (bag.planter ? { text: 'Put down your planter', places: () => near('workbench', 1.8), line: 'go.put' } : craft('Craft a planter to grow things in', 'planter')),
+    seed: () => ({ text: 'Plant your gem seed in the planter', places: () => near('planter', 1.2, s => !s.crop), line: 'go.seed' }),
+    wand: () => craft('Craft a Builder’s Wand', 'builders_wand'),
+    build: () => ({ text: 'Build walls with your wand', places: () => near('planter', 1.2), line: 'go.wall' }),
+    chest: () => (bag.storage_chest ? { text: 'Put down your storage chest', places: () => near('workbench', 1.8), line: 'go.put' } : craft('Craft a storage chest', 'storage_chest')),
+    garden3: () => ({ text: 'Solve the puzzle farther along the path', places: () => garden('glen'), line: 'go.puzzle' }),
+    sword: () => craft('Craft a Wooden Sword', 'thorn_sword'),
+    imps: () => ({ text: 'Beat thistle imps and collect their tufts', count: `${Math.min(TUFTS, bag.thistle_tuft ?? 0)}/${TUFTS}`, places: imps, line: 'go.imps' }),
+    boots: () => craft('Craft Leather Boots', 'leather_boots'),
+    mantis: () => { const at = map.mantis; return { text: now !== 'mantis' || fightOf(game).boss?.resting !== false ? 'Find the Seamantis' : 'Beat the Seamantis', places: () => (at && fightOf(game).boss?.resting !== false ? [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []), line: 'go.mantis' }; },
+    sew: () => ({ text: 'Sew your patch on, under Patchwork in your bag', places: () => [], line: 'go.sew' }),
   };
   // Whoever left a puzzle out on the way hasn't done it.
   const isLeft = (step?: GuideStep) => step === 'garden2' && things.some(t => t.kind === 'garden' && t.state.board === 'pen' && t.state.solved !== true);
@@ -213,13 +213,13 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
         return bench ? [{ x: bench.x, z: bench.z, wide: 1.8, deep: 1, tall: 1.1, count: 4, front: 0.8 }] : [];
       },
     },
-    ...boss('seamantis', 'Defeat the silky one', 'golden_thimble', 'living_thread', 'life_pendant'),
+    ...boss('seamantis', 'Defeat the silky one', 'golden_thimble', 'living_thread', 'healing_patch'),
     ...(game.gear && canSew(game) ? [{ text: 'Sew a patch into your patchwork', done: hasSewn(game), places: () => [] }] : []),
     {
       text: 'Defeat the crusty one', done: told.won,
       // Not in a fight, where people have to see what it does.
       places() { const { boss } = fightOf(game); return boss?.resting && boss.name === 'wartlock' ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; },
     },
-    ...boss('bellwether', 'Defeat the woolly one', 'sky_bell', 'storm_pearl', 'lightning_pendant'),
+    ...boss('bellwether', 'Defeat the woolly one', 'sky_bell', 'storm_pearl', 'bolt_patch'),
   ];
 }

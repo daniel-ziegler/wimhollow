@@ -4,6 +4,7 @@ import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import type { Game } from '../../game';
 import { goalsOf, type Place } from '../../goals';
 import { heightAt } from '../mountain/ground';
+import { BEHIND } from '../ink';
 import { LOOK_FROM, RIGHT, UP } from '../ruin/picture';
 import type { FeatureView, Scene } from './scene';
 import { BLUE, GLOW, PAINT, PALE, rgb } from './wim';
@@ -26,7 +27,8 @@ export class Lights {
   private readonly spots = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
   private readonly shown = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1);
 
-  constructor() {
+  /** hidden: only what something hides shows, on top of that. */
+  constructor(hidden = false) {
     const flat = new THREE.PlaneGeometry(2, 2), shape = new THREE.InstancedBufferGeometry();
     shape.index = flat.index; shape.setAttribute('position', flat.getAttribute('position')); shape.setAttribute('aSpot', this.spots); shape.setAttribute('aShown', this.shown); shape.instanceCount = 0;
     this.mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({
@@ -38,6 +40,7 @@ export class Lights {
           float heart = smoothstep(.3 + px, .3 - px, d), rim = smoothstep(.46, .28, d)*.85, far = 1. - max(d - .3, 0.)/.7, glow = far*far*.9;
           vec4 c = vec4(mix(mix(uPale, vec3(1.), .5), uBlue, smoothstep(.12, .32, d)), 1.)*heart;
           c += vec4(uBlue*uBlue, 1.)*rim*(1. - c.a); c += vec4(uGlow, .7)*glow*(1. - c.a); o = c*vShown; }`,
+      ...(hidden && BEHIND),
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.visible = false;
   }

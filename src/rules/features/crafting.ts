@@ -32,7 +32,7 @@ const AROUND = Array.from({ length: 8 }, (_, ring) => Array.from({ length: 16 },
 /** How much a spot near the last one counts against one near where someone points, and how far away the last one still does. Otherwise the see-through one would flicker while someone walks. */
 const STAYS = { near: 0.35, far: 1.3 } as const;
 /** Room round a workbench or what people cook with, beside other things, and where people arrive. */
-const ROOM = { workbench: 0.7, cooking_fire: 0.75, chopping_table: 1.05, lantern: 0.3 } as const, THING_GAP = 1.1, LANTERN_GAP = 0.8, SPAWN_ROOM = 2;
+const ROOM = { workbench: 0.7, cooking_fire: 0.75, chopping_table: 1.05, lantern: 0.36 } as const, THING_GAP = 1.1, LANTERN_GAP = 0.8, SPAWN_ROOM = 2;
 /** The ground around the old ruin is heaped up to this far from its middle, and would cover the stones of a low fire. */
 const HEAPED = 4.8;
 export type Stand = keyof typeof ROOM;

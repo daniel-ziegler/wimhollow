@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import { isRecipeId, itemInfo, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
 import { isPatch } from '../patchwork';
-import { COMES_WITH, FIRST, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, ON_TRIAL, TEACHES, WITH_NEEDLE } from '../teaches';
+import { COMES_WITH, FIRST, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, TEACHES, WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { isPathOpen } from './ending';
 import type { Feature } from './feature';
@@ -34,7 +34,7 @@ function handOut(adventure: Adventure, player: Player) {
 }
 /** The recipes that are left for puzzles, without those that one certain puzzle or an item teaches. */
 const leftFor = (adventure: Adventure): RecipeId[] => {
-  const own: (RecipeId | undefined)[] = [...Object.values(ownOf(adventure)).map(t => t.recipe), ...Object.values(FROM_PARTS).flat(), ...Object.values(COMES_WITH).flat(), ...(adventure.intro ? INTRO_KEEPS : ON_TRIAL)];
+  const own: (RecipeId | undefined)[] = [...Object.values(ownOf(adventure)).map(t => t.recipe), ...Object.values(FROM_PARTS).flat(), ...Object.values(COMES_WITH).flat(), ...(adventure.intro ? INTRO_KEEPS : [])];
   return recipesOf(true).filter(id => !adventure.knows(id) && !own.includes(id) && (sews(adventure) || !isPatch(RECIPES[id].makes)));
 };
 /** Whether anyone in the group has ever had a needle. Before that, puzzles teach no patches. */
@@ -87,10 +87,12 @@ export function teach(adventure: Adventure, puzzle: string) {
   for (const player of adventure.players.values()) handOut(adventure, player);
 }
 
-/** Worlds whose puzzles were all solved before some recipe was there learn it now, because nothing else would teach it. */
+/** Saved worlds that are past the moment that teaches a recipe learn it now, because nothing else would. */
 const caughtUp = new WeakSet<Adventure>();
 function catchUp(adventure: Adventure) {
   caughtUp.add(adventure);
+  // Whoever had a needle before these came with it. Patches that use energy need the pendant.
+  if (sews(adventure)) for (const recipe of [...WITH_NEEDLE, 'yellow_pendant'] as const) adventure.learn(recipe);
   if (puzzlesIn(adventure).length && !puzzlesLeft(adventure)) for (const recipe of leftFor(adventure)) adventure.learn(recipe);
 }
 
@@ -121,8 +123,8 @@ export const teaching: Feature = {
     if (!sews(adventure) && [...adventure.players.values()].some(p => adventure.bag(p).needle)) startSewing(adventure);
     // On the longer trail that waits until its end.
     if (!isIntro(adventure)) for (const [part, recipe] of PARTS) {
-      // Whoever knows the Fire Pendant had an ember, even if it is used up by now.
-      if (!adventure.knows(recipe) && (recipe === 'canoe' && adventure.knows('fire_pendant') || [...adventure.players.values()].some(p => adventure.bag(p)[part]))) adventure.learn(recipe);
+      // Whoever knows the Fireball had an ember, even if it is used up by now.
+      if (!adventure.knows(recipe) && (recipe === 'canoe' && adventure.knows('fireball_patch') || [...adventure.players.values()].some(p => adventure.bag(p)[part]))) adventure.learn(recipe);
     }
   },
 };

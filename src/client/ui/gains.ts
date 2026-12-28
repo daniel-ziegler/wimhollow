@@ -18,6 +18,8 @@ export interface Part { from: number | null; name: string; value: string }
 export interface Stat { sort: string; name: string; value: string; much: number; less?: true; to: WearSlot | null; parts: Part[] }
 export interface Gains {
   gear: { slot: WearSlot; item: ItemId; /** Null if it isn't on the board. */ from: number | null; facts: Fact[]; lines: { from: number; patch: ItemId; text: string; tone: Tone }[] }[];
+  /** What draws spirit energy from the pendant, and how much each time. */
+  draws: { from: number; name: string; costs: number }[];
   stats: Stat[];
   /** Each by what starts it. Those with `by` belong on that gear's card, the others are for you. */
   chains: Chain[];
@@ -52,7 +54,7 @@ export function gainsOf(board: Board): Gains {
     add('crits', 'Critical Hits', core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
     add('finales', 'Extra finishers', core.finales, `+${Math.min(FINALE.most, core.finales)}`, slot, core.added.flatMap(({ from, change }) => (change?.finales ? [{ from, name: nameOf(from), value: `+${change.finales}` }] : [])));
     if (core.opens) add('opens', 'First hit out of a dash', 1, 'finisher', slot, core.added.flatMap(({ from, change }) => (change?.opens ? [{ from, name: nameOf(from), value: '' }] : [])));
-    add('mirrors', 'Ghost behind you', core.mirrors, `${percent(core.mirrors)} damage`, slot, of('mirrors'));
+    add('mirrors', 'Ghost beside you', core.mirrors, `${percent(core.mirrors)} damage`, slot, of('mirrors'));
     add('finishes', `Damage below ${percent(KEEN.low)} health`, core.finishes, `+${percent(core.finishes)}`, slot, of('finishes'));
     add('grudge', 'Grudge', core.grudge - 1, signed(core.grudge - 1), slot, of('grudge'));
   }
@@ -62,6 +64,7 @@ export function gainsOf(board: Board): Gains {
 
   return {
     gear: sum.slots.map(({ slot, item, facts }) => { const from = cores[slot]?.item === item ? cores[slot].placed : null; return { slot, item, from, facts, lines: attached.filter(a => a.to === from && !a.quiet).map(a => ({ from: a.from, patch: a.patch, text: a.after, tone: a.tone })) }; }),
+    draws: does.flows.flatMap(f => (f.draws ? [{ from: f.to, name: nameOf(f.to), costs: f.draws }] : [])),
     stats,
     chains: chainsOn(board, does),
     tags: TAG_IDS.filter(tag => tags[tag].count).map(tag => { const { count, from, much } = tags[tag]; return { tag, name: TAG_NAMES[tag], count, next: TAG_STEPS.find(s => s > count) ?? null, from: [...from], steps: TAG_STEPS.map(at => ({ at, on: count >= at, text: bonusText(tag, at, much) })) }; }),

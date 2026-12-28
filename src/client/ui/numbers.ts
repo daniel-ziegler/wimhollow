@@ -63,7 +63,7 @@ export function numbersOf(piece: SlotBuild): Numbers {
     const staff = staffOf(item), { moves } = WEAPONS[item], own = staff ? staff.pulses.map(p => p.damage) : moves.map(m => m.damage), combo = own.map((damage, i) => ({ damage, of: i, power }));
     // Each finale is the last hit again, or a whole beam, see finale.ts.
     for (let nth = 1; nth <= finales; nth++) combo.push(...(staff ? own : own.slice(-1)).map((damage, i) => ({ damage, of: staff ? i : own.length - 1, power: power * finalePower(nth, grander) })));
-    const hits = combo.map(h => tenth(h.damage * h.power)), ends = (i: number) => combo[i]!.of === own.length - 1, times = [...moves.map((_, i) => moveIn(item, i)), ...Array.from({ length: finales }, (_, i) => moveIn(item, moves.length - 1, i + 1))].map(m => m.time / quicker), stolen = life && !staff ? steals(hits.map((n, i) => n * arrowsIn(item, combo[i]!.of)), times, efficacy) : [];
+    const hits = combo.map(h => tenth(h.damage * h.power)), ends = (i: number) => combo[i]!.of === own.length - 1, times = [...moves.map((_, i) => moveIn(item, i)), ...Array.from({ length: finales }, (_, i) => moveIn(item, moves.length - 1, i + 1, i + 1 < finales))].map(m => m.time / quicker), stolen = life && !staff ? steals(hits.map((n, i) => n * arrowsIn(item, combo[i]!.of)), times, efficacy) : [];
     const mends = mendsWith(piece), heals = hits.map((_, i) => tenth((mends && staff ? staff.pulses[combo[i]!.of]!.heals * combo[i]!.power : mends && item === 'harvest_sickle' && ends(i) ? SICKLE.heals * power : 0) + (stolen[i] ?? 0) + (staff && life && ends(i) ? grown : 0)));
     return {
       ...all, time: times.reduce((sum, t) => sum + t, 0),

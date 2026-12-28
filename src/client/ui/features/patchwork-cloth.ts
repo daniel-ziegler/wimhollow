@@ -122,6 +122,10 @@ export const linen = (cells: readonly Cell[]) => `${lie(around(cells, Q, -6, 16)
 export const auras = (pieces: readonly Placed[]) => pieces.map(p => { const slot = wornIn(p.item), color = slot && light(SLOT_COLORS[slot], 0.3); return color ? `<path d="${around(cellsOf(p), Q, 3, 17)}" fill="${color}" stroke="${color}" stroke-width="14"/>` : ''; }).join('');
 /** A line of light around a piece, for what is pointed at or in hand. */
 export const halo = (cells: readonly Cell[]) => `<g class="halo" fill="none" stroke="#ffe08a" stroke-linejoin="round">${[[16, 0.22], [10, 0.4], [5, 1]].map(([wide, bright]) => `<path d="${around(cells, Q, 3, 14)}" stroke-width="${wide}" stroke-opacity="${bright}"/>`).join('')}</g>`;
+/** The edge of a piece that has spirit energy. patchwork.css gives it its color and lets it run. */
+export const edgeLit = (cells: readonly Cell[]) => { const d = around(cells, Q, 5, 13); return `<path class="glow" d="${d}"/><path class="line" d="${d}"/><path class="run" pathLength="${cells.length * 40}" d="${d}"/>`; };
+/** Where it goes over to the piece beside it, drawn around the middle of their seam, from left to right. */
+export const bridge = ['glow', 'line', 'run'].map(c => `<path class="${c}" d="M-9 -24H9M-9 24H9"/>`).join('');
 /** Dusk over a piece that steps back, so that nothing below it shows through. */
 export const veil = (cells: readonly Cell[]) => `<path class="veil" d="${around(cells, Q, 2.5, 14)}" fill="#3b3776" fill-opacity=".66"/>`;
 /** A copy that just appeared: light sews once around it. */

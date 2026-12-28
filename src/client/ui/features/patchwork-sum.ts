@@ -35,6 +35,8 @@ function factText(f: Fact, was: Fact | undefined, moving: boolean): string {
 const isNumber = (does: Working, to: number, from: number) => { const added = Object.values(does.cores).find(c => c.placed === to)?.added.filter(a => a.from === from) ?? []; return added.length > 0 && added.every(a => a.change && !a.change.twice && !a.change.mends && !a.pays && !a.setBy && !a.element); };
 /** What the right click does and how long its cooldown is, with the newer kind of gear. */
 const rightText = (item: ItemId) => { const right = SPIRIT.on ? rightOf(item) : null; return right ? `<p class="right"><span>${matchMedia('(pointer: coarse)').matches ? 'Special' : 'Right click'}</span>${right.wait ? `<span><b>${right.wait / 1000}</b> s cooldown</span>` : ''}</p>` : ''; };
+/** Which patches are connected to the pendant, and what each draws from it. */
+const drawText = ({ draws }: Gains) => (draws.length ? `<ul class="draws">${draws.map(d => `<li data-from="${d.from}"><b>${d.name}:</b> draws ${d.costs} energy each time</li>`).join('')}</ul>` : '');
 const slotSign = (slot: WearSlot) => `<svg class="for" viewBox="0 0 48 48" style="background:${SLOT_COLORS[slot]}" role="img" aria-label="${slot}"><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${SLOT_ICONS[slot]}</g></svg>`;
 const fromOf = (all: readonly (number | null)[]) => all.filter(n => n !== null).join(' ');
 /** Pointing at its start lights up the whole chain, and at a step what does that. */
@@ -47,7 +49,7 @@ export function sumCards(before: Gains, after: Gains, does: Working, moving: boo
     const core = does.cores[slot], was = before.gear.find(g => g.slot === slot && g.item === item), said = lines.filter(l => l.tone !== 'sets' && from !== null && !isNumber(does, from, l.from));
     const shown = facts.filter(f => RESULTS.includes(f.sort) || !after.stats.some(s => s.sort === (SAME[f.sort] ?? f.sort) && s.to === slot));
     return `<section data-to="${from}"><i style="background:${SLOT_COLORS[slot]}">${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core ? `<small>${core.used} of ${core.links} attached</small>` : ''}</h3>
-      <p><span>${abilityOf(item)}</span>${shown.map(f => factText(f, was?.facts.find(b => b.sort === f.sort), moving && !!was)).join('')}</p>${rightText(item)}${said.length ? `<ul>${said.map(l => `<li class="${l.tone}" data-from="${l.from}" data-to="${from}"><i>${picture(l.patch, false, true)}</i><span><b>${underlined(nameOf(l.patch, l.tone !== 'pays' && !!pieceOf(l.patch)?.sewn && 'moment' in pieceOf(l.patch)!.sewn!))}:</b> ${underlined(l.text.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase()))}</span></li>`).join('')}</ul>` : ''}${after.chains.filter(c => c.by === slot).map(chainText).join('')}</div></section>`;
+      <p><span>${abilityOf(item)}</span>${shown.map(f => factText(f, was?.facts.find(b => b.sort === f.sort), moving && !!was)).join('')}</p>${rightText(item)}${slot === 'pendant' ? drawText(after) : ''}${said.length ? `<ul>${said.map(l => `<li class="${l.tone}" data-from="${l.from}" data-to="${from}"><i>${picture(l.patch, false, true)}</i><span><b>${underlined(nameOf(l.patch, l.tone !== 'pays' && !!pieceOf(l.patch)?.sewn && 'moment' in pieceOf(l.patch)!.sewn!))}:</b> ${underlined(l.text.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase()))}</span></li>`).join('')}</ul>` : ''}${after.chains.filter(c => c.by === slot).map(chainText).join('')}</div></section>`;
   }).join('');
 
   const key = (s: Stat) => `${s.name} ${s.to}`, gone = moving ? before.stats.filter(b => !after.stats.some(a => key(a) === key(b))) : [], names = [...new Set([...after.stats, ...gone].map(s => s.name))];
@@ -58,10 +60,14 @@ export function sumCards(before: Gains, after: Gains, does: Working, moving: boo
   };
   const stats = names.map(name => `<div><dt>${underlined(name)}</dt><dd>${[...after.stats.filter(s => s.name === name).map(s => chip(s, false)), ...gone.filter(s => s.name === name).map(s => chip(s, true))].join('')}</dd></div>`).join('');
   const chains = after.chains.filter(c => !c.by).map(chainText).join('');
-  const tags = after.tags.map(t => {
-    const was = before.tags.find(b => b.tag === t.tag)?.count ?? 0, on = t.steps.filter(s => s.on), next = t.steps.find(s => !s.on), full = t.next ?? t.count;
-    return `<li class="tag" style="--tag:${TAGS[t.tag] ?? '#7a5130'}" data-from="${fromOf(t.from)}"><p><b>${t.name}</b><i class="pips">${Array.from({ length: full }, (_, i) => `<i class="${i < t.count ? 'on' : ''}"></i>`).join('')}</i><small class="${moving && was !== t.count ? `moves ${t.count > was ? 'better' : 'worse'}` : ''}">${t.next ? `${t.count} of ${t.next}` : t.count}</small></p>${on.map(s => `<span>${underlined(s.text)}</span>`).join('')}${next ? `<span class="next">With ${next.at}: ${underlined(next.text)}</span>` : ''}</li>`;
-  }).join('');
-  return gear + (stats || chains || tags ? `<section class="gained"><div><h3>From your Patchwork</h3>${stats ? `<dl>${stats}</dl>` : ''}${tags ? `<ul>${tags}</ul>` : ''}${chains}</div></section>` : '');
+  const tagOf = (t: Gains['tags'][number], tag: 'span' | 'p') => {
+    const was = before.tags.find(b => b.tag === t.tag)?.count ?? 0, next = t.steps.find(s => !s.on), says = next ? `With ${next.at}: ${next.text}` : t.steps.at(-1)!.text;
+    return `<${tag} class="tag" style="--tag:${TAGS[t.tag] ?? '#7a5130'}" data-from="${fromOf(t.from)}" data-says="${says.replace(/"/g, '&quot;')}"><b>${t.name}</b><i class="pips">${Array.from({ length: t.next ?? t.count }, (_, i) => `<i class="${i < t.count ? 'on' : ''}"></i>`).join('')}</i><small class="${moving && was !== t.count ? `moves ${t.count > was ? 'better' : 'worse'}` : ''}">${t.next ? `${t.count} of ${t.next}` : t.count}</small></${tag}>`;
+  };
+  const counts = after.tags.map(t => tagOf(t, 'span')).join('');
+  // What the tags bring in words, at the end of the list. The summary below it has only numbers, so it is always short enough to show whole.
+  const bonuses = after.tags.map(t => { const next = t.steps.find(s => !s.on); return `<li data-from="${fromOf(t.from)}">${tagOf(t, 'p')}${t.steps.filter(s => s.on).map(s => `<span>${underlined(s.text)}</span>`).join('')}${next ? `<span class="next">With ${next.at}: ${underlined(next.text)}</span>` : ''}</li>`; }).join('');
+  return gear + (bonuses || chains ? `<section class="bonuses"><div>${bonuses ? `<h3>Tags</h3><ul>${bonuses}</ul>` : ''}${chains}</div></section>` : '')
+    + (stats || counts ? `<section class="gained"><div><h3>From your Patchwork</h3>${stats ? `<dl>${stats}</dl>` : ''}${counts ? `<p>${counts}</p>` : ''}</div></section>` : '');
 }
 const nameOf = (patch: ItemId, triggers: boolean) => `${ITEMS[patch].name}${triggers ? ', on trigger' : ''}`;

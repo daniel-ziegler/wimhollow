@@ -9,7 +9,7 @@ import type { Scenery } from '../../../rules/map';
 import { STRUCK, sway, TOUCH, type Swing } from '../forest/hollow-things';
 import { custom, marks, TREE } from '../ink';
 import { breath, Coming, decoded } from '../decoded';
-import { ease, openAt } from '../opening';
+import { openAt, Opening } from '../opening';
 import { heapCovers } from './heaps';
 import type { Look } from '../land';
 import { LAMPLIGHT, type Lamp } from '../sky';
@@ -28,21 +28,23 @@ const topOf = (top: number) => (top > 15 ? HIGHEST : top), isTrunk = (s: Scenery
 const turnOf = (key: string) => (Number(key.at(-1)) - 1) as Bridge;
 /** Points of your body on the screen, in tiles from your feet, and how many of them are covered when it begins to open and when it is all open. A mere sliver doesn't count, because the hole would show beside someone in full view. */
 const BODY = [0.1, 0.28, 0.46, 0.64, 0.82, 1].flatMap(y => [-0.22, -0.11, 0, 0.11, 0.22].map(x => [x, y] as const)), BEGINS = 4, ALL_OPEN = 18;
+/** The same for Wim, from its middle, and how large the opening is around you and around Wim, next to that in the treetops. */
+const SPARK = [-0.2, -0.1, 0, 0.1, 0.2].flatMap(y => [-0.2, -0.1, 0, 0.1, 0.2].map(x => [x, y] as const)), WIDE = [0.62, 0.36] as const;
 const COARSE = 8; // points of a sheet for each one of its outline
 /** Everything here that grows leans away from whoever bumps into it, by default: how far its top goes, in tiles. Only what is as heavy as a house or made of stone stands still. */
 const BUMPED = 0.26;
 const yields = ({ look }: Scenery) => { const { foot } = GRANDS[look!]!; return foot > 0 && foot < 2.1; };
 const NUMBERS = 24, SOON = 30, FAR = 90; // tiles around the picture where an area's sheet is fetched, and where it is let go
 
-const VERTEX = /* glsl */`in vec4 aSpot, aFrame, aAt, aNear, aLean, aCut; uniform vec3 uRight; uniform vec2 uSheet; uniform float uTime; out vec3 vAt, vPlain; out vec2 vUv, vDepth; flat out vec4 vOwn; flat out float vShown, vOpens, vNearer, vRooted; flat out vec4 vPart; flat out vec2 vTile; out float vUp; flat out vec3 vCut; out float vSide;
+const VERTEX = /* glsl */`in vec4 aSpot, aFrame, aAt, aNear, aLean, aCut; uniform vec3 uRight; uniform vec2 uSheet; uniform float uTime; out vec3 vAt, vPlain; out vec2 vUv, vDepth; flat out vec4 vOwn; flat out float vShown, vNearer, vRooted; flat out vec2 vOpens; flat out vec4 vPart; flat out vec2 vTile; out float vUp; flat out vec3 vCut; out float vSide;
 float wave(float t) { return sin(t) + .5*sin(t*1.7 + 1.); }
 void main() { vec2 k = position.xy + .5; vec2 s = mix(aFrame.xy, aFrame.zw, k)*aSpot.z; vUv = vec2(mix(aAt.x + 1., aAt.z - 1., k.x), mix(aAt.w - 1., aAt.y + 1., k.y))/uSheet; vUp = s.y; vSide = s.x; vCut = aCut.yzw; s.y *= 1. + aLean.y;
   float lean = max(s.y, 0.)*max(s.y, 0.)*.022*max(aNear.z, 0.)*(.4 + wave(uTime*.9 + aSpot.x*.35 + aSpot.y*.2)) + max(s.y, 0.)*aLean.x;
   // It falls over around the place where it was cut through.
   if (aCut.w > 1.5) { vec2 q = s - vec2(0., aCut.y); float c = cos(aCut.x), n = sin(aCut.x); s = vec2(q.x*c + q.y*n, q.y*c - q.x*n) + vec2(0., aCut.y); lean = 0.; }
-  vPlain = vec3(aSpot.x, 0., aSpot.y) + uRight*s.x + vec3(0., s.y/${RISE}, 0.); vAt = vPlain; vOwn = vec4(aNear.xy*aSpot.z, aNear.w > 1.5 && aNear.w < 2.5 ? 1. : 0., aSpot.w); vOpens = aLean.z; vNearer = aLean.w; vRooted = step(aNear.z, -.5); vPart = vec4(aAt.xy + 1., aAt.zw - 1.)/uSheet.xyxy; vTile = (aAt.zw - aAt.xy)/((aFrame.zw - aFrame.xy)*aSpot.z)/uSheet; vShown = aNear.w > 1.5 ? 1. : aNear.w;
+  vPlain = vec3(aSpot.x, 0., aSpot.y) + uRight*s.x + vec3(0., s.y/${RISE}, 0.); vAt = vPlain; vOwn = vec4(aNear.xy*aSpot.z, aNear.w > 1.5 && aNear.w < 2.5 ? 1. : 0., aSpot.w); vOpens = vec2(floor(aLean.z)/255., fract(aLean.z)/.99); vNearer = aLean.w; vRooted = step(aNear.z, -.5); vPart = vec4(aAt.xy + 1., aAt.zw - 1.)/uSheet.xyxy; vTile = (aAt.zw - aAt.xy)/((aFrame.zw - aFrame.xy)*aSpot.z)/uSheet; vShown = aNear.w > 1.5 ? 1. : aNear.w;
   gl_Position = projectionMatrix*viewMatrix*vec4(vPlain + uRight*lean, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`;
-const FRAGMENT = /* glsl */`in vec3 vAt, vPlain; in vec2 vUv, vDepth; flat in vec4 vOwn; flat in float vShown, vOpens, vNearer, vRooted; flat in vec4 vPart; flat in vec2 vTile; in float vUp; flat in vec3 vCut; in float vSide; uniform sampler2D uPicture, uNear, uBare, uLeaves; uniform vec2 uSheet; uniform vec3 uFrom, uRight, uUp, uMe; uniform float uOpen, uLeafy;
+const FRAGMENT = /* glsl */`in vec3 vAt, vPlain; in vec2 vUv, vDepth; flat in vec4 vOwn; flat in float vShown, vNearer, vRooted; flat in vec2 vOpens; flat in vec4 vPart; flat in vec2 vTile; in float vUp; flat in vec3 vCut; in float vSide; uniform sampler2D uPicture, uNear, uBare, uLeaves; uniform vec2 uSheet; uniform vec3 uFrom, uRight, uUp, uMe[2]; uniform vec2 uOpen; uniform float uLeafy;
 float dot2(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 float lump(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(dot2(i), dot2(i + vec2(1, 0)), f.x), mix(dot2(i + vec2(0, 1)), dot2(i + 1.), f.x), f.y) - .5; }
 /** Whether it is open here. q: from the middle of your body on the screen, in tiles, on: the same place on the land, wide: the opening, and paint: the color, which the pieces at the edge change a little.
@@ -74,8 +76,8 @@ void main() { vec2 uv = vUv;
   float near = mix(vOwn.x, vOwn.y, texture(uNear, uv).r); if (vCut.z > 1.5) near += vCut.y*.7; vec3 at = vPlain + uFrom*near;
   // Soil covers its lowest edge, here more and there less. The heap in heaps.ts lies right behind it.
   if (vRooted > .5 && vCut.z < 1.5 && at.y < .3 + lump(at.xz*1.5)*.62 + lump(at.xz*4.3)*.26) discard;
-  // What hides you opens around you, and nothing beside it does, which Becca asked for. A ruin never does: a hole in it looks like a gap between two broken halves.
-  if (uOpen*vOpens > 0.) { vec3 d = at - uMe - vec3(0., .5, 0.); if (dot(d, uFrom) > .35) { vec2 q = vec2(dot(d, uRight), dot(d, uUp)); float wide = uOpen*vOpens;
+  // What hides you or Wim opens around you, and nothing beside it does, which Becca asked for. A ruin never does: a hole in it looks like a gap between two broken halves.
+  for (int i = 0; i < 2; i++) if (uOpen[i]*vOpens[i] > 0.) { vec3 d = at - uMe[i]; if (dot(d, uFrom) > .35) { vec2 q = vec2(dot(d, uRight), dot(d, uUp)); float wide = uOpen[i]*vOpens[i];
     if (uLeafy < .5) { if (opened(q, vec2(dot(at, uRight), dot(at, uUp)), wide, c.rgb)) discard; }
     // A tree loses whole leaves, each at its own distance as in the forest, down to its trunk and branches. scripts/areas/leaves.py painted which point belongs to which leaf.
     else if (length(q) < wide*1.2 + .5) { vec3 leaf = floor(texelFetch(uLeaves, ivec2(uv*uSheet), 0).rgb*255. + .5);
@@ -129,8 +131,8 @@ export class AreaThings {
   private readonly card = new THREE.PlaneGeometry(1, 1);
   /** What someone bumped into, until it stands still again, and what is drawn now, with the numbers of its cards. */
   private readonly swings = new Map<Scenery, Swing>();
-  /** How far those are open that hide you, from 0 to 1. */
-  private readonly open = new Map<Scenery, number>();
+  /** How far those are open that hide you, from 0 to 1, and those that hide Wim. */
+  private readonly open = [new Map<Scenery, Opening>(), new Map<Scenery, Opening>()] as const;
   private drawn: { s: Scenery; mesh: NonNullable<Sheet['mesh']>; first: number; cards: number }[] = [];
   private readonly there = new Set<Scenery>();
   /** Trees that people are cutting, see held.ts, and whether everything has to be put in its place again. */
@@ -147,7 +149,7 @@ export class AreaThings {
     const byArea = new Map<AreaId, Scenery[]>();
     for (const s of scenery) if (s.kind === 'grand') { const { area } = GRANDS[s.look!]!, list = byArea.get(area); if (list) list.push(s); else byArea.set(area, [s]); }
     this.sheets = [...byArea].map(([area, all]) => ({ area, all, mesh: null, asked: false, outline: null, box: [Math.min(...all.map(s => s.x)), Math.max(...all.map(s => s.x)), Math.min(...all.map(s => s.z)), Math.max(...all.map(s => s.z))] }));
-    this.shared = { uRight: { value: axes.right }, uUp: { value: axes.up }, uFrom: { value: axes.from }, uTime: { value: 0 }, uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 } };
+    this.shared = { uRight: { value: axes.right }, uUp: { value: axes.up }, uFrom: { value: axes.from }, uTime: { value: 0 }, uMe: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uOpen: { value: new THREE.Vector2() } };
     // Never seen: it gets the shader ready behind the loading screen, for when the first area comes near.
     const spare = this.meshOf([1, 1], []); spare.visible = false; this.group.add(spare);
     this.lamps = (byArea.get('glow') ?? []).flatMap((s): Lamp[] => {
@@ -212,10 +214,10 @@ export class AreaThings {
     for (let i = first; i < first + cards; i++) (held.array as Float32Array).set(lean, i * NUMBERS + 16);
     held.needsUpdate = true;
   }
-  /** How it leans on the screen, to the right and up, and how far it is open around you. */
+  /** How it leans on the screen, to the right and up, and how far it is open around you and Wim, both in one number: steps of 1/255 for you, and what is behind the point for Wim. */
   private leanOf(s: Scenery): readonly [number, number, number] {
     const swing = this.swings.get(s), { right, up } = this.axes;
-    const opens = this.open.get(s) ?? 0, held = this.held.get(s.id);
+    const [mine, wims] = this.open, opens = Math.floor((mine.get(s)?.now ?? 0) * 255) + (wims.get(s)?.now ?? 0) * 0.99, held = this.held.get(s.id);
     if (held && !held.parted) return [held.x * right.x + held.z * right.z + Math.sin(held.lean) * (Math.sin(held.dir) * right.x + Math.cos(held.dir) * right.z), 0, opens];
     return swing ? [swing.leanX * right.x + swing.leanZ * right.z, (swing.leanX * up.x + swing.leanZ * up.z) / RISE, opens] : [0, 0, opens];
   }
@@ -227,38 +229,41 @@ export class AreaThings {
     this.swings.set(s, swing);
   }
 
-  /** How many points of your body this covers: what is painted there on it is nearer to the camera than you. */
-  private covers(s: Scenery, { wide, solid, near }: Outline, me: { x: number; z: number }) {
+  /** How many of these points of a body this covers: what is painted there on it is nearer to the camera than they are. The points are counted from me.y above the ground. */
+  private covers(s: Scenery, { wide, solid, near }: Outline, me: { x: number; y: number; z: number }, body: typeof BODY) {
     const { right, up, from } = this.axes, dx = s.x - me.x, dz = s.z - me.z, size = s.size;
-    const across = -(dx * right.x + dz * right.z), high = -(dx * up.x + dz * up.z), nearer = dx * from.x + dz * from.z + high / RISE * from.y;
-    const cards = cardsOf(s.look!).filter(([, , , , l, b, r, top]) => across + 0.3 > l * size && across - 0.3 < r * size && high + 1.1 > b * size && high < topOf(top) * size);
+    const across = -(dx * right.x + dz * right.z), high = me.y * RISE - (dx * up.x + dz * up.z), nearer = dx * from.x + dz * from.z + (high / RISE - me.y) * from.y;
+    const cards = cardsOf(s.look!).filter(([, , , , l, b, r, top]) => across + 0.3 > l * size && across - 0.3 < r * size && high + 1.1 > b * size && high - 0.3 < topOf(top) * size);
     if (!cards.length) return 0;
-    return BODY.filter(([bx, by]) => cards.some(([ax, ay, w, h, l, b, r, top, least, most]) => {
+    return body.filter(([bx, by]) => cards.some(([ax, ay, w, h, l, b, r, top, least, most]) => {
       const t = topOf(top), u = ((across + bx) / size - l) / (r - l), v = (t - (high + by) / size) / (t - b);
       if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
       const at = Math.floor((ay + v * h) / COARSE) * wide + Math.floor((ax + u * w) / COARSE);
       return solid[at]! > 127 && nearer + (least + (most - least) * near[at]! / 255) * size > 0.35;
     })).length;
   }
-  /** Opens each thing by itself, by how much of you it covers, so nothing opens beside you, which Becca asked for. Ruins stay whole. */
-  private openUp(me: { x: number; z: number } | null, elapsed: number) {
+  /** Opens each thing by itself, by how much of you or Wim it covers, so nothing opens beside you, which Becca asked for. Ruins stay whole. */
+  private openUp(who: 0 | 1, me: { x: number; y: number; z: number } | null, elapsed: number) {
+    const open = this.open[who];
     for (const { all, mesh, outline } of this.sheets) if (mesh && outline) for (const s of all) {
-      const was = this.open.get(s) ?? 0, close = me !== null && Math.abs(s.x - me.x) + Math.abs(s.z - me.z) < 40 && !isRuin(s) && !this.isFelled(s.id) && (!isTrunk(s) || this.there.has(s));
-      if (!was && !close) continue;
-      const now = ease(was, close ? openAt(-this.covers(s, outline, me), -BEGINS, -ALL_OPEN) : 0, elapsed);
+      const own = open.get(s), was = own?.now ?? 0, close = me !== null && Math.abs(s.x - me.x) + Math.abs(s.z - me.z) < 40 && !isRuin(s) && !this.isFelled(s.id) && (!isTrunk(s) || this.there.has(s));
+      if (!own && !close) continue;
+      const goal = close ? openAt(-this.covers(s, outline, me, who ? SPARK : BODY), -BEGINS, -ALL_OPEN) : 0;
+      if (!own && !goal) continue;
+      const opening = own ?? new Opening(), now = opening.frame(goal, elapsed);
+      if (now) open.set(s, opening); else open.delete(s);
       if (now === was) continue;
-      if (now) this.open.set(s, now); else this.open.delete(s);
       const drawn = this.drawn.find(d => d.s === s);
       if (drawn) this.tell(drawn.mesh, s, drawn.first, drawn.cards);
     }
   }
 
-  frame({ focus, wide, tall, seconds, elapsed, walkers, me }: Look, opens: number) {
+  frame({ focus, wide, tall, seconds, elapsed, walkers, me, wim }: Look, opens: number) {
     const { x, z } = focus, d = this.drawnAt;
     this.shared.uTime.value = seconds % 1000;
-    if (me) this.shared.uMe.value.set(me.x, 0, me.z);
-    this.shared.uOpen.value = opens * 0.62;
-    this.openUp(opens > 0 ? me : null, elapsed);
+    if (me) this.shared.uMe.value[0]!.set(me.x, 0.5, me.z); if (wim) this.shared.uMe.value[1]!.set(wim.x, wim.y, wim.z);
+    this.shared.uOpen.value.set(opens * WIDE[0], opens * WIDE[1]);
+    this.openUp(0, opens > 0 && me ? { x: me.x, y: 0, z: me.z } : null, elapsed); this.openUp(1, opens > 0 ? wim : null, elapsed);
     for (const sheet of this.sheets) {
       const [west, east, north, south] = sheet.box, off = Math.hypot(Math.max(0, west - x, x - east), Math.max(0, north - z, z - south)) - tall;
       if (!sheet.asked && off < SOON) void this.make(sheet).catch(error => console.error(`Couldn't draw the ${sheet.area}`, error)); else if (sheet.mesh && off > FAR) this.drop(sheet);
