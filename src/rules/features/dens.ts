@@ -12,7 +12,7 @@ import { gardenAt, gardensIn, type Imp, type Imps } from './imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import type { Habit } from './kinds/kind';
 import { roomAt } from './kinds/roomy';
-import { CAMPS, campSize, crewFor } from './camps';
+import { CAMPS, campSize, crewFor, evenOut } from './camps';
 import { mistAt } from './mist';
 import { LIVES, peakAt, PEAKS, placeOf } from './area-mix';
 import { dangerOf, ranksFor } from './tier-spread';
@@ -276,9 +276,11 @@ export class Dens {
     return choices.find(c => (roll -= c.share) < 0)?.kind ?? choices.at(-1)?.kind ?? null;
   }
 
+  /** Whether at most one person is anywhere near it. */
+  private isAlone(den: Den) { return [...this.adventure.players.values()].filter(p => far(p, den) < CAMPS.near).length < 2; }
   /** How many live together there this time. With friends around it is the bigger of two rolls. */
   private size(den: Den): number {
-    if (den.crew && !den.group) return campSize(dangerOf(this.adventure, den, this.fromStart(den)), this.adventure.players.size > 1, () => this.adventure.random());
+    if (den.crew && !den.group) return campSize(dangerOf(this.adventure, den, this.fromStart(den)), !this.isAlone(den), () => this.adventure.random());
     const { players } = this.adventure, { few } = this.habit(den), group = den.group ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
     const roll = () => { let left = this.adventure.random() * sum; const i = group.findIndex(share => (left -= share) < 0); return i < 0 ? group.length : i + 1; };
     const many = players.size > 1 ? Math.max(roll(), roll()) : roll();
@@ -307,8 +309,9 @@ export class Dens {
       else if (night !== null && !extra.length && !(calm && den === this.first)) this.fill(den, night, people);
       if (here.length > extra.length) continue;
       if (near > DENS.wakes || near < DENS.people) continue;
-      if (now >= den.due) den.left = this.size(den); else if (!den.left) continue;
-      if (!this.settle(den)) den.due = now + 10_000;
+      const fresh = now >= den.due;
+      if (fresh) den.left = this.size(den); else if (!den.left) continue;
+      if (!this.settle(den, fresh)) den.due = now + 10_000;
     }
   }
 
@@ -337,7 +340,8 @@ export class Dens {
     den.more = grown;
   }
 
-  private settle(den: Den): boolean {
+  /** fresh: whether all of them come, and not only those who were left. */
+  private settle(den: Den, fresh: boolean): boolean {
     const { adventure } = this, { random } = { random: () => adventure.random() };
     let at: Spot | null = den.used ? null : den;
     for (let i = 0; i < 12; i++) {
@@ -347,7 +351,9 @@ export class Dens {
     }
     if (!at) return false;
     // The first imps that people ever meet are always plain ones.
-    const turn = random() * Math.PI * 2, r = den.left > 1 ? den.crew ? CAMPS.beside : DENS.beside : 0, ranks = den === this.first ? [] : ranksFor(adventure, den, this.fromStart(den), den.left);
+    const turn = random() * Math.PI * 2, r = den.left > 1 ? den.crew ? CAMPS.beside : DENS.beside : 0, rolled = den === this.first ? [] : ranksFor(adventure, den, this.fromStart(den), den.left);
+    const ranks = den.crew && fresh ? evenOut(den.crew[0]!, rolled, this.isAlone(den)) : rolled;
+    if (den.crew && fresh) den.left = ranks.length;
     let grown = 0;
     for (let i = 0; i < den.left; i++) {
       const angle = turn + (i / den.left) * Math.PI * 2, x = at.x + Math.sin(angle) * r, z = at.z + Math.cos(angle) * r;

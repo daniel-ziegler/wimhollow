@@ -206,7 +206,11 @@ export class Imps {
 
   /** Whether it has to wait before it begins to attack, because enough others attack the same person. Only while new versions are tried, see remade.ts. */
   private waits(imp: Imp, state: ImpState): boolean {
-    if (!REMADE.on || !BEGINS.has(state) || !FREE.has(imp.state) || imp.target === null) return false;
+    return BEGINS.has(state) && FREE.has(imp.state) && this.isTheirTurn(imp);
+  }
+  /** Whether as many others as may already attack the person it is after. */
+  private isTheirTurn(imp: Imp): boolean {
+    if (!REMADE.on || imp.target === null) return false;
     return [...this.all.values()].filter(o => o !== imp && o.target === imp.target && (ATTACKS.has(o.state) || (o.kind === 'whirl' && o.state === 'rush'))).length >= REMADE.most;
   }
 
@@ -511,7 +515,8 @@ export class Imps {
         const k = slides(reacts.slide); imp.vx *= k; imp.vz *= k;
         if (t < (imp.mad ? SHAKES : own.hurt) * reacts.dazed) break;
         const at = this.target(imp);
-        if (imp.mad && at) { imp.dir = to(at); this.set(imp, own.strikesBack ?? 'wind'); } else { imp.mad = false; this.set(imp, 'chase'); }
+        // One that had enough strikes back, but not while two others are at it already.
+        if (imp.mad && at && !this.isTheirTurn(imp)) { imp.dir = to(at); this.set(imp, own.strikesBack ?? 'wind'); } else { imp.mad = false; this.set(imp, 'chase'); }
         break;
       }
       // It starts afresh: whatever it was up to is forgotten.
