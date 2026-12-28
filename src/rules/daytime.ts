@@ -5,6 +5,8 @@ export const DAY = [['dawn', 2 * MINUTE], ['day', 8 * MINUTE], ['dusk', 2 * MINU
 export type Phase = (typeof DAY)[number][0];
 export const PHASES = DAY.map(([phase]) => phase);
 export const ROUND_MS = DAY.reduce((sum, [, ms]) => sum + ms, 0);
+/** The number of the world's day at a moment. It begins at dawn. */
+export const dayOf = (moment: number) => Math.floor(moment / ROUND_MS);
 /** How long one phase takes to turn into the next: half of it before the change, and half after. */
 export const TURNING_MS = 1.2 * MINUTE;
 

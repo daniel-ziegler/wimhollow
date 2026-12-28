@@ -16,7 +16,7 @@ import { canoe } from './canoe';
 import { moonPiece } from './market/moon-piece';
 import { deeperBackpack, homewardButton } from './luggage';
 import { GARDEN_ITEMS } from './planter-kinds';
-import { gardenPlot, lilyPail, pail, planter, shadeCover } from './planter';
+import { gardenPlot, lilyPail, pail, planter, planterRow, shadeCover } from './planter';
 import { logLantern, stoneWall } from './yard';
 import { bellringer, cloudStaff, edelweissSpear, frostfang, moonsliver, birchBow, silverShield, stormStaff } from './gear/second-tier';
 import { silverKnives } from './gear/offhands';
@@ -40,12 +40,12 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   rain_barrel: () => more.elementPatch('barrel'), swallow: () => more.elementPatch('swallow'), full_moon: () => more.elementPatch('moon'), blood_thistle: () => more.elementPatch('thistle'), kettle_drum: () => more.elementPatch('drum'),
   glass_bead: () => more.elementPatch('bead'), bead_string: () => more.beads([[-0.2, 0.2], [0, 0.2], [0.2, 0.2]]), bead_corner: () => more.beads([[-0.1, 0.32], [0.1, 0.32], [0.1, 0.12]]), frog: () => more.elementPatch('frog'), pinwheel: () => more.elementPatch('pinwheel'), fairy_ring: () => more.elementPatch('ring'), garden_gnome: () => more.elementPatch('gnome'), bird_bath: () => more.elementPatch('bath'),
   woodpecker: more.woodpecker, crow_feather: more.crowFeather, hedgehog: more.hedgehog, slingshot: more.slingshot, firecracker: more.firecracker, domino: more.domino, snowball: more.snowball, jam_jar: more.jamJar, echo_shell: more.echoShell,
-  mosquito: more.mosquito, stag_beetle: more.stagBeetle, lucky_penny: more.luckyPenny, dragonfly: more.dragonfly, spinning_top: more.spinningTop, grasshopper: more.grasshopper, hand_mirror: more.handMirror, prize_pumpkin: more.prizePumpkin, pocket_watch: more.pocketWatch,
+  mosquito: more.mosquito, stag_beetle: more.stagBeetle, lucky_penny: more.luckyPenny, dragonfly: more.dragonfly, spinning_top: more.spinningTop, grasshopper: more.grasshopper, hand_mirror: more.handMirror, prize_pumpkin: more.prizePumpkin, pocket_watch: more.pocketWatch, hourglass: more.hourglass, cuckoo_clock: more.cuckooClock,
   candle: more.candle, storm_kite: more.stormKite, seedling: more.seedling, rainbow_ribbon: more.rainbowRibbon,
   cloth_heart: charms.clothHeart, quilted_heart: charms.quiltedHeart, gem_heart: charms.gemHeart,
   golden_thimble: materials.goldenThimble, waking_coal: materials.wakingCoal, sky_bell: materials.skyBell, living_thread: materials.livingThread, ember: materials.ember, storm_pearl: materials.stormPearl, needle: materials.needle,
   stone_wall: () => ({ solid: stoneWall(0).scale(0.6, 0.6, 0.6) }), lantern: () => { const { solid, glow } = logLantern(); return { solid: solid.scale(0.42, 0.42, 0.42), glow: glow.scale(0.42, 0.42, 0.42) }; },
-  planter: () => ({ solid: planter().scale(0.6, 0.6, 0.6) }), shade_cover: () => ({ solid: shadeCover().translate(0.25, -0.2, 0).scale(0.55, 0.55, 0.55) }), garden_plot: () => ({ solid: gardenPlot().scale(0.34, 0.34, 0.34) }), pail: () => ({ solid: pail() }), pail_lily: () => ({ solid: lilyPail() }), cooking_fire: () => ({ solid: fireShape().scale(0.36, 0.36, 0.36) }), canoe: () => ({ solid: canoe().scale(0.36, 0.36, 0.36).translate(0, 0.03, 0) }),
+  planter: () => ({ solid: planter().scale(0.6, 0.6, 0.6) }), shade_cover: () => ({ solid: shadeCover(1, 1, 0.95).translate(0.05, -0.2, 0.05).scale(0.6, 0.6, 0.6) }), garden_plot: () => ({ solid: gardenPlot().scale(0.34, 0.34, 0.34) }), planter_row: () => ({ solid: planterRow(3).translate(-1, 0, 0).scale(0.3, 0.3, 0.3) }), long_planter: () => ({ solid: planterRow(6).translate(-2.5, 0, 0).scale(0.17, 0.17, 0.17) }), pail: () => ({ solid: pail() }), pail_lily: () => ({ solid: lilyPail() }), cooking_fire: () => ({ solid: fireShape().scale(0.36, 0.36, 0.36) }), canoe: () => ({ solid: canoe().scale(0.36, 0.36, 0.36).translate(0, 0.03, 0) }),
   ...GARDEN_ITEMS,
   moon_piece: moonPiece, homeward_button: homewardButton, deeper_backpack: deeperBackpack,
   whet_amber: amberWhetstone, whet_silver: silverWhetstone,

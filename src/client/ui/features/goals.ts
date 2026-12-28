@@ -55,8 +55,8 @@ export const goals: StartScreen = app => {
   function arrived(all: readonly Goal[], now: number): { goals: Goal[]; written: string | null } {
     const passed = Math.min(100, now - last); last = now;
     if (!came) {
-      // A new game begins with Wim's first words, and everyone else finds their goals as they left them.
-      came = new Set(all.filter(goal => goal.step !== 'puzzle').map(nameOf));
+      // A new game begins with Wim's first words, and everyone else finds their goals as they left them. Farming begins with a word from Wim too, once in each browser, also for people who were past the first trail before it had goals.
+      came = new Set(all.filter(goal => goal.step !== 'puzzle' && !(goal.aside && goal.leads && !kept.read(`led-${goal.leads}`))).map(nameOf));
     }
     const names = all.map(nameOf);
     // One that is gone can come again later.
@@ -70,7 +70,7 @@ export const goals: StartScreen = app => {
       if (coming?.name !== name) coming = { name, free: 0, spoke: null };
       const { classList } = document.body, busy = isCovered() || classList.contains('at-garden') || classList.contains('at-cairns') || classList.contains('picking') || moments.inFight(game, now);
       if (!busy) coming.free += passed;
-      if (next.leads && coming.spoke === null && coming.free > COMES.after && !busy && mine.leadsIn(next.leads)) coming.spoke = now;
+      if (next.leads && coming.spoke === null && coming.free > COMES.after && !busy && mine.leadsIn(next.leads)) { coming.spoke = now; if (next.aside) kept.write(`led-${next.leads}`, true); }
       const isTime = coming.spoke !== null ? now - coming.spoke > COMES.spoken : coming.free > (next.leads ? COMES.most : COMES.after);
       if (isTime && !busy) { came.add(name); written = name; coming = null; }
     }
