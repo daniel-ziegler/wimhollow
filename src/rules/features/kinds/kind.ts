@@ -103,7 +103,7 @@ export interface Kind {
 /** What a kind's think() can see and do. */
 export interface KindStep {
   readonly adventure: Adventure;
-  /** Milliseconds since it entered its state. */
+  /** Milliseconds since it entered its state, a little faster or slower with its tier, see paceOf in index.ts. */
   readonly t: number;
   /** Who it goes for. null: nobody, or they got away. */
   readonly who: Player | null;
@@ -119,6 +119,8 @@ export interface KindStep {
   readonly full: number;
   /** How big it is next to others of its kind, for an attack that reaches further then. */
   readonly size: number;
+  /** How much further its attacks reach and how much faster they come than others of its kind, with its tier. `t` counts the faster wind-up already, so `haste` is only for what has a time of its own. */
+  readonly reach: number; readonly haste: number;
   /** Speeds up towards an angle, or slows down. It is moved after think(). */
   go(speed: number, angle: number): void;
   slow(rate: number): void;

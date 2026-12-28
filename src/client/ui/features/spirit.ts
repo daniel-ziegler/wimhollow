@@ -49,7 +49,7 @@ export const spirit: StartScreen = ({ game }) => {
     welcome() { state.first = null; },
     news(news) {
       const { first } = news as { first?: FirstEnergy };
-      if (first) state.hearFirst(first, performance.now()); else state.hear(news as SpiritNews, performance.now());
+      if (first) state.first = first; else state.hear(news as SpiritNews, performance.now());
     },
     frame(now) {
       const { kind, most } = state;

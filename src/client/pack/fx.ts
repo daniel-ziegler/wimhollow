@@ -652,6 +652,25 @@ export class Effects {
     }, 1.4);
     this.ends = undefined;
   }
+  /** Wisps that rise from the ground around somebody and curl in to them, or with `out` fly from them to all sides and sink. Each finds its own way. big: 1 is the size of other wisps. */
+  wisps(e: Element, who: () => Spot, r: number, count: number, life: number, { big = 1, curl = 1, out = false }: { big?: number; curl?: number; out?: boolean } = {}) {
+    const g = growth(e), l = LOOK[e], from = Math.random() * 6.283;
+    for (let i = 0; i < count; i++) {
+      const s = this.skin('bit', e, 11.5), line = aside(() => new Ribbon([l.deep, l.middle, l.bright])), a0 = from + (i + 0.7 * Math.random()) / count * 6.283, far = r * (0.45 + 0.55 * Math.sqrt(Math.random())), late = Math.random() * life * 0.35, lasts = life * (0.65 + 0.3 * Math.random()), beat = Math.random() * 6.283, way = (Math.random() < 0.8 ? 1 : -1) * (1 + 0.8 * Math.random()) * curl, high = 0.5 + 0.7 * Math.random(), own = (g?.big ?? 0.12) * l.size * big * (0.8 + 0.6 * Math.random()), start = who();
+      s.box(-1.4, 1.4, -1.2, 1.2); s.set({ uNear: 0.35 }); this.group.add(line.mesh);
+      const place = (t: number) => {
+        const k = clamp(t), near = out ? 1 - (1 - k) ** 2.2 : 1 - k * k * (3 - 2 * k), here = who(), held = out ? 0 : k * k, R = 0.22 + (far - 0.22) * near + 0.1 * Math.sin(k * 9 + beat) * Math.sin(k * Math.PI), a = a0 + way * (out ? 0.6 * k : 1.7 * k * k);
+        // It comes up where the ground was, and the nearer it gets the more it goes along with whoever it is for.
+        return new THREE.Vector3(start.x + (here.x - start.x) * held + Math.sin(a) * R, out ? 0.7 + high * Math.sin(k * 2.6) - 0.6 * k * k : 0.1 + 0.65 * k + high * 0.6 * Math.sin(k * Math.PI) + 0.06 * Math.sin(k * 13 + beat), start.z + (here.z - start.z) * held + Math.cos(a) * R);
+      };
+      this.add(late + lasts, (_, age) => {
+        const t = (age - late) / lasts, { right, up } = this; s.mesh.visible = line.mesh.visible = t >= 0; if (t < 0) return;
+        const size = own * Math.min(1, t * 6, (1 - t) * 5) * (1 + 0.15 * Math.sin(age / 90 + beat)), p = place(t), w = 0.18 * Math.sin(age / 160 + beat), c = Math.cos(w) * size, n = Math.sin(w) * size;
+        s.lay(p, right.clone().multiplyScalar(c).addScaledVector(up, n), right.clone().multiplyScalar(-n).addScaledVector(up, c));
+        line.show(v => place(t - 0.17 * (1 - v)), 0, 1, v => size * 0.42 * v, this.eye); this.field.glow(p, 0.3 * big);
+      }, () => { this.drop(s)(); this.group.remove(line.mesh); line.dispose(); });
+    }
+  }
   /** A beam that winds around somebody from the ground up. A loose one opens out at the top. */
   coil(e: Element, who: () => Spot, life: number, { r = 0.45, high = 1.05, loose = 0, turns = 2.4 }: { r?: number; high?: number; loose?: number; turns?: number } = {}) {
     const l = LOOK[e];
