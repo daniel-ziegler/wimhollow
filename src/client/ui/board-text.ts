@@ -126,7 +126,7 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
   if (change.bleeds) said.push('your patches take health when your energy runs out');
   if (change.brims) said.push(`${signed(change.brims)} ${both} while you have at least ${part(ENERGY_PATCHES.plenty)} of your energy`);
   if (change.drinks) said.push(`through an enemy, it gives you ${tenth(change.drinks)} energy`);
-  if (change.drums) said.push(energyIn(item) === 'blue' ? `a Surge also hits everyone around you for ${Math.round(ENERGY_PATCHES.ring.damage * change.drums)} damage` : `${signed(ENERGY_PATCHES.rush * change.drums)} Speed for your main hand during a Rush`);
+  if (change.drums) said.push(energyIn(item) === 'blue' ? `a Surge also hits everyone around you for ${Math.round(ENERGY_PATCHES.ring.damage * change.drums)} damage` : `a Rush goes on ${tenth(ENERGY_PATCHES.longer * change.drums / 1000)} s longer for each enemy you knock out in it`);
   if (change.finishes) said.push(`+${part(change.finishes)} damage to enemies below ${part(KEEN.low)} health`);
   if (change.grudge && all) said.push(`${signed(change.grudge)} Grudge`);
   return `: ${said.join(', ')}`;
