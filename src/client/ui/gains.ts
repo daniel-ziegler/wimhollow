@@ -9,12 +9,14 @@ import { givenBy } from '../../rules/features/shield';
 import { energyIn, ITEMS, shieldSlot, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { ENERGY_PATCHES } from '../../rules/spirit';
 import { BONUS, pieceOf, PRICE, stepOf, TAG_IDS, TAG_STEPS, work, wornOn, type Board, type Change, type Tag } from '../../rules/patchwork';
-import { attachedOn, bothOf, signed, sumOf, type Fact } from './board-text';
+import { attachedOn, signed, sumOf, type Fact } from './board-text';
 import { chainsOn, type Chain } from './chain-text';
+import { STATS } from './effect';
+import { bothOf } from './effects';
 import type { Tone } from './rows';
 import { percent } from './stats';
 import { tagsShown } from '../tags-shown';
-import { bonusText, TAG_NAMES } from './tags';
+import { bonusLines, bonusText, TAG_NAMES } from './tags';
 
 /** from: which patch, or null for the bonus of a tag. */
 export interface Part { from: number | null; name: string; value: string }
@@ -28,7 +30,7 @@ export interface Gains {
   /** Each by what starts it. Those with `by` belong on that gear's card, the others are for you. */
   chains: Chain[];
   /** Only tags of which there is at least one, and none before their time (tags-shown.ts). next: how many it takes for the next bonus, or null after the last. */
-  tags: { tag: Tag; name: string; count: number; next: number | null; from: number[]; steps: { at: (typeof TAG_STEPS)[number]; on: boolean; text: string }[] }[];
+  tags: { tag: Tag; name: string; count: number; next: number | null; from: number[]; steps: { at: (typeof TAG_STEPS)[number]; on: boolean; /** Plain words. */ text: string; /** HTML, one line for each thing that it does. */ lines: string[] }[] }[];
 }
 
 const tidy = (n: number) => Math.round(n * 1000) / 1000;
@@ -44,7 +46,7 @@ export function gainsOf(board: Board): Gains {
     const core = cores[slot], piece = slots[slot];
     if (!core || !piece) continue;
     const of = (key: keyof Change): Part[] => core.added.flatMap(({ from, change }) => { const n = change?.[key]; return typeof n === 'number' && n ? [{ from, name: nameOf(from), value: signed(n) }] : []; });
-    const pays = core.added.filter(a => a.pays), both = piece.friends ? 'damage' : bothOf(piece);
+    const pays = core.added.filter(a => a.pays), both = STATS[piece.friends ? 'damage' : bothOf(piece)];
     if (core.friends) add('friends', aidFrom(core.item) ? 'Helps friends' : 'Heals friends', 1, 'yes', slot, core.added.flatMap(({ from, change }) => (change?.friends ? [{ from, name: nameOf(from), value: '' }] : [])));
     add('stronger', both.replace(/^./, c => c.toUpperCase()), core.stronger - 1, signed(core.stronger - 1), slot, [...of('stronger'), ...(slot === 'weapon' ? pays.map(a => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.stronger) })) : [])]);
     add('efficacy', 'Efficacy', core.efficacy - 1, signed(core.efficacy - 1), slot, of('efficacy'));
@@ -74,10 +76,10 @@ export function gainsOf(board: Board): Gains {
   add('guards', 'Damage taken', -guards, signed(-guards), null, on.flatMap(({ id, info, much }) => (info.guards ? [{ from: id, name: nameOf(id), value: signed(-info.guards * much) }] : [])), true);
 
   return {
-    gear: sum.slots.map(({ slot, item, facts }) => { const from = cores[slot]?.item === item ? cores[slot].placed : null; return { slot, item, from, facts, lines: attached.filter(a => a.to === from && !a.quiet).map(a => ({ from: a.from, patch: a.patch, text: a.after, tone: a.tone })) }; }),
+    gear: sum.slots.map(({ slot, item, facts }) => { const from = cores[slot]?.item === item ? cores[slot].placed : null; return { slot, item, from, facts, lines: attached.filter(a => a.to === from && !a.quiet).map(a => ({ from: a.from, patch: a.patch, text: a.bare, tone: a.tone })) }; }),
     draws: does.flows.flatMap(f => (f.draws ? [{ from: f.to, name: nameOf(f.to), costs: f.draws }] : [])),
     stats,
     chains: chainsOn(board, does),
-    tags: TAG_IDS.filter(tag => tagsShown() && tags[tag].count).map(tag => { const { count, from, much } = tags[tag]; return { tag, name: TAG_NAMES[tag], count, next: TAG_STEPS.find(s => s > count) ?? null, from: [...from], steps: TAG_STEPS.map(at => ({ at, on: count >= at, text: bonusText(tag, at, much) })) }; }),
+    tags: TAG_IDS.filter(tag => tagsShown() && tags[tag].count).map(tag => { const { count, from, much } = tags[tag]; return { tag, name: TAG_NAMES[tag], count, next: TAG_STEPS.find(s => s > count) ?? null, from: [...from], steps: TAG_STEPS.map(at => ({ at, on: count >= at, text: bonusText(tag, at, much), lines: bonusLines(tag, at, much) })) }; }),
   };
 }

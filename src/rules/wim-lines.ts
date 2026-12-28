@@ -54,6 +54,8 @@ export const WIM_LINES = {
   dusk: { part: ANY, when: 'Not said for now, because nights are calm. One minute before dusk, after your first dangerous night, on three evenings without a safe home', in: GEAR, text: 'Things get spooky when dark. Build home for safety.' },
   home: { part: ANY, when: 'Not said for now, because nights are calm. Your first home with walls all around and a light inside is done', in: GEAR, text: 'Walls! A light! Nothing spooky gets in here.' },
   chest: { part: ANY, when: 'You put your first things into a storage chest. Not said for now, because raids are paused', in: ALL, text: 'Ooh, treasure! Word gets around in this forest, you know.' },
+  'new.mole': { part: ANY, when: 'The first time you come close to a fence puzzle with a mole. He says it once', in: GEAR, text: 'That tunnel? Mice run right through it. Rude.' },
+  'new.hogs': { part: ANY, when: 'The first time you come close to a fence puzzle with thistlehogs. He says it once', in: GEAR, text: 'Two hogs. Fence them apart and they’ll cry.' },
   'make.gather': { part: ANY, when: 'You ask Wim, and still need things to make something. Pictures of them show below', in: ALL, text: 'For the {thing}, I think we need these:', fills: THING },
   'make.bench': { part: ANY, when: 'You ask Wim, and have everything to make it at a workbench', in: ALL, text: 'You have it all! Go on, make the {thing} at a workbench. Can I watch?', fills: THING },
   'make.hand': { part: ANY, when: 'You ask Wim, and have everything to make it without a workbench', in: GEAR, text: 'You have it all! Look for the {thing} under Recipes in your bag.', fills: THING },

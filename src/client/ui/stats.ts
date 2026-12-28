@@ -16,6 +16,7 @@ import { ENERGIES, holdsOf } from '../../rules/spirit';
 import { energyIn, isPast, isQuiver, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
 import { numbersOf, plain } from './numbers';
 import { aboutRight, rightKnown } from './right-known';
+import { RATE } from './rate';
 
 /** One line of the table. much: for comparing. less: the smaller one is better. */
 export interface Stat { name: string; value: string; much?: number; less?: true }
@@ -88,6 +89,13 @@ export const statsFor = (person: typeof who) => { who = person; };
 let made: () => Build | null = () => null;
 /** What the board makes of what this person wears. */
 export const statsWith = (build: typeof made) => { made = build; };
+RATE.bends = () => made()?.bends ?? [];
+RATE.of = () => {
+  const weapon = who()?.worn.weapon;
+  if (!weapon) return null;
+  const { deals, time } = numbersOf(pieceNow(weapon) ?? plain(weapon));
+  return deals && time ? sum(deals) / time * 1000 : null;
+};
 /** What they wear in this item's place, with everything attached to it. */
 const pieceNow = (item: ItemId): SlotBuild | null => { const { wear } = itemInfo(item), piece = wear ? made()?.slots[wear] : null; return piece?.item === item ? piece : null; };
 const changed = (piece: SlotBuild | null) => !!piece && JSON.stringify(numbersOf(piece)) !== JSON.stringify(numbersOf(plain(piece.item)));

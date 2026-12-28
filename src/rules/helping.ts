@@ -13,14 +13,20 @@ export type AidId = (typeof AID_IDS)[number];
 export const AIDS: Record<AidId, { much: number; lasts: number }> = { guard: { much: 0.4, lasts: 4000 }, strong: { much: 0.3, lasts: 5000 }, quick: { much: 0.25, lasts: 4000 } };
 /** How far around someone their last hit helps friends, in tiles. */
 export const AID_REACH = { tiles: 4 };
-/** What takes it so far, and what a friend gets from it. */
-const TAKES: { readonly [I in ItemId]?: AidId | 'heals' } = {
-  bloom_staff: 'heals', cloud_staff: 'heals', storm_staff: 'heals',
-  thorn_sword: 'guard', greatsword: 'guard', moonsliver: 'guard', frostfang: 'guard',
-  acorn_maul: 'strong', bellringer: 'strong',
-  willow_bow: 'quick', ramhorn_bow: 'quick', edelweiss_spear: 'quick',
-  harvest_sickle: 'heals', acorn_shield: 'guard', silver_shield: 'guard',
-};
+/** What takes it so far, by the kind of weapon, and what a friend gets from it. passes: from every arrow that passes them, and not from the last hit of a combo. */
+export const HELPERS = {
+  staff: { items: ['bloom_staff', 'cloud_staff', 'storm_staff'], gives: 'heals' },
+  sickle: { items: ['harvest_sickle'], gives: 'heals' },
+  sword: { items: ['thorn_sword', 'greatsword', 'moonsliver', 'frostfang'], gives: 'guard' },
+  shield: { items: ['acorn_shield', 'silver_shield'], gives: 'guard' },
+  hammer: { items: ['acorn_maul', 'bellringer'], gives: 'strong' },
+  spear: { items: ['edelweiss_spear'], gives: 'quick' },
+  bow: { items: ['willow_bow', 'ramhorn_bow'], gives: 'quick', passes: true },
+} as const satisfies { readonly [kind: string]: { readonly items: readonly ItemId[]; readonly gives: AidId | 'heals'; readonly passes?: true } };
+export type HelperId = keyof typeof HELPERS;
+const TAKES: { readonly [I in ItemId]?: AidId | 'heals' } = Object.fromEntries(Object.values(HELPERS).flatMap(({ items, gives }) => items.map(item => [item, gives] as const)));
+/** With Life these heal friends anyway, so they heal `life` times as much with a Helping Hand. */
+export const LIVELY: readonly ItemId[] = ['bloom_staff', 'cloud_staff'];
 export const helpOf = (item: ItemId): AidId | 'heals' | null => TAKES[item] ?? null;
 /** What this weapon gives friends for a while. Null for a staff, which heals. */
 export const aidFrom = (item: ItemId): AidId | null => { const help = helpOf(item); return help === 'heals' ? null : help; };

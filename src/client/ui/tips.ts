@@ -8,7 +8,6 @@
 // - The game's own words are in words.ts, with a capital letter. They are underlined and explained by themselves, so don't explain them here.
 // - An item says only what it does by itself. What another item does to it stands on that other item: "with a pendant" is never on a weapon.
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
-import { AIDS, HELPING } from '../../rules/helping';
 import { ENERGIES, ENERGY_PATCHES, RELEASES, SPIRIT, type Energy } from '../../rules/spirit';
 import { foodSays } from '../../rules/food';
 import { moveIn, SHELTER, WEAPONS } from '../../rules/features/combat';
@@ -164,12 +163,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   raindrop: joins('raindrop', 'Put it between a charm and gear. It repeats what the charm does, penalty included, for the gear it points at.'),
   glass_bead: joins('glass_bead', BEADS), bead_string: joins('bead_string', BEADS), bead_corner: joins('bead_corner', BEADS),
   // Charms, bugs and areas. What one does to a certain piece is said by board-text.ts, once it is on the patchwork.
-  get bramble_thorn() {
-    const { push } = sewn('bramble_thorn');
-    if (push) return charm('bramble_thorn', '', front(`${signed(push.stronger!)} ${BOTH}`), row('pays', 'Gear at its red arrow', COST), row('pays', 'Patch at its red arrow', 'stops working'));
-    const { stronger, pricks } = keen('bramble_thorn');
-    return charm('bramble_thorn', '', front(`${signed(stronger!)} ${BOTH}`), row('pays', 'You', `enemies hit you ${percent(pricks!)} harder`));
-  },
+  bramble_thorn: charm('bramble_thorn', ''),
   quick_feather: charm('quick_feather', '', front(`${signed(sewn('quick_feather').pull!.quicker!)} Speed`), back(COST), aside(`With no gear at its red arrow: ${signed(sewn('quick_feather').free!.quicker!)} Speed, no penalty.`)),
   puffcap: charm('puffcap', '', row('gains', 'Gear at either arrow', `${by('puffcap', 'bigger')} range`)),
   twin_cherry: charm('twin_cherry', '', front(`works twice, the second time at ${percent(TWICE.part)} strength`), back(COST), aside('With no gear at its red arrow: no effect.')),
@@ -184,7 +178,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   rain_barrel: charm('rain_barrel', '', row('gains', 'Point it at your pendant', `holds ${signed(barrel().holds!)} energy`), row('pays', 'Same pendant', `${signed(barrel().quicker!)} energy each second`), row('gains', 'Turned over', `${signed(barrel(true).quicker!)} energy each second, but it holds ${signed(barrel(true).holds!)}`)),
   swallow: charm('swallow', '', row('gains', 'Point it at your boots', `a dash through an enemy gives you ${keen('swallow').drinks} energy, once in each dash`)),
   full_moon: charm('full_moon', '', row('gains', 'Point it at your main hand', `${signed(keen('full_moon').brims!)} ${BOTH} while you have at least ${percent(ENERGY_PATCHES.plenty)} of your energy`)),
-  helping_hand: charm('helping_hand', '', row('gains', 'Point it at a staff or sickle', 'also heals friends'), row('gains', 'Point it at a sword or shield', `last hit protects friends, ${signed(-AIDS.guard.much)} damage taken`), row('gains', 'Point it at a hammer', `last hit makes friends stronger, ${signed(AIDS.strong.much)} damage`), row('gains', 'Point it at a bow or spear', `arrows, or the spear’s last hit, make friends faster, ${signed(AIDS.quick.much)} Speed`), row('pays', 'Same weapon', `${by('helping_hand', 'stronger')} damage`), aside(`With no friend within ${HELPING.near} tiles for a few seconds, it does nothing and your damage is back to full. On a Wooden Staff or Silver Wand with Life, friends get ${signed(HELPING.life - 1)} healing.`)),
+  helping_hand: charm('helping_hand', ''),
   blood_thistle: charm('blood_thistle', '', row('gains', 'Point it at your pendant', 'your patches go on working when your energy runs out'), row('pays', 'You', `1 health for each ${1 / ENERGY_PATCHES.health} energy that is missing. It stops at ${percent(ENERGY_PATCHES.spares)} of your health.`)),
   kettle_drum: charm('kettle_drum', '', row('gains', 'Point it at a yellow pendant', `a Rush goes on ${seconds(ENERGY_PATCHES.longer)} longer for each enemy you knock out in it, up to ${seconds(ENERGY_PATCHES.longest)} in all`), row('gains', 'Point it at a blue pendant', `a Surge also hits everyone within ${ENERGY_PATCHES.ring.reach} tiles for ${ENERGY_PATCHES.ring.damage} damage and pushes them away`)),
   acorn_rattle: charm('acorn_rattle', '', front(`${signed(GRUDGES)} Grudge`), row('gains', 'Turned over', `${signed(-GRUDGES)} Grudge`)),

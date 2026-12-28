@@ -7,6 +7,7 @@ import { kinOf } from '../../../rules/features/combat';
 import { wearOf, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
 import { attachedOn } from '../board-text';
 import { picture } from '../pictures';
+import { plainOf } from '../effect';
 import { TIPS } from '../tips';
 import { hitNumbers } from './hit-numbers';
 import { side, type App, type StartScreen } from './screen';
@@ -46,7 +47,7 @@ function page(app: App) {
     how.textContent = ((HOW[key] ?? `PRESS: ${TIPS[key as ItemId].does.join(' ')}`).replace('Hold left click', touch ? kinOf(choice.weapon) === 'willow_bow' ? 'Hold Shoot' : 'Hold Swing' : 'Hold left click')).replace('PRESS', touch ? 'tap the round off-hand button' : 'right click').replace(/^./, c => c.toUpperCase());
     // What the pendant and the patch do to it, in the words of the board.
     const said = attachedOn(boardFor(choice)).filter(a => a.item === (choice.offhand ?? choice.weapon) || (a.item === choice.weapon && a.patch === choice.patch))
-      .map(a => `${ITEMS[a.patch].name}${choice.offhand && a.item === choice.weapon ? ` on your ${ITEMS[a.item].name}` : ''}: ${a.after}.`);
+      .map(a => `${ITEMS[a.patch].name}${choice.offhand && a.item === choice.weapon ? ` on your ${ITEMS[a.item].name}` : ''}: ${plainOf(a.bare)}.`);
     does.textContent = said.join(' '); does.hidden = !said.length;
     from = performance.now(); over = false; numbers.clear();
     app.ask('testing', { offhands: { foes, choice: { ...choice } } });
