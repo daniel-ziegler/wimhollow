@@ -106,7 +106,7 @@ export interface Effect {
   /** It is a price, and not a gain. */ readonly bad?: true;
 }
 /** What stands small below the effects: what it costs, and how long it waits. */
-export interface Price { readonly energy?: number; readonly wait?: number; readonly each?: 'block' | 'trigger' }
+export interface Price { readonly energy?: number; readonly wait?: number; /** What the board does to that cooldown, which gives it its color. */ readonly tone?: 'better' | 'worse'; readonly each?: 'block' | 'trigger' }
 
 const round = (n: number) => (Math.abs(n) < 10 ? Math.round(n * 10) / 10 : Math.round(n));
 /** Every number in a line has the same color. */
@@ -268,7 +268,7 @@ export function effectLines(all: readonly Effect[], { arrows = false, combo = 0,
 export const pips = (combo: number, last: boolean) => `<span class="hits" aria-hidden="true">${Array.from({ length: combo }, (_, i) => `<i class="${i === combo - 1 ? 'last' : ''} ${!last || i === combo - 1 ? 'on' : ''}"></i>`).join('')}</span>`;
 /** A combo, hit by hit, with the Finisher at its end: what each deals. last: the first Finisher, because a Spinning Top adds more. */
 export const comboStrip = (deals: readonly number[], last = deals.length - 1) => `<p class="combo">${deals.map((much, i) => `<span class="${i >= last ? 'last' : ''}"><i></i><small>${i >= last ? WHENS.finisher : i ? i + 1 : `Hit ${i + 1}`}</small><b>${much}</b></span>`).join('')}</p>`;
-export const pricesOf = ({ energy, wait, each }: Price): string[] => [...(energy ? [`${n(energy)} ${STATS.energy}${each === 'block' ? ` ${PERS.block}` : each === 'trigger' ? ' each time, while connected to your pendant' : ''}`] : []), ...(wait ? [`${time(wait)} ${STATS.cooldown}`] : [])];
+export const pricesOf = ({ energy, wait, tone, each }: Price): string[] => [...(energy ? [`${n(energy)} ${STATS.energy}${each === 'block' ? ` ${PERS.block}` : each === 'trigger' ? ' each time, while connected to your pendant' : ''}`] : []), ...(wait ? [`${tone ? time(wait).replace('class="num"', `class="num ${tone}"`) : time(wait)} ${STATS.cooldown}`] : [])];
 export function priceLine(price: Price): string {
   const all = pricesOf(price);
   return all.length ? `<p class="price">${all.join(' · ')}</p>` : '';

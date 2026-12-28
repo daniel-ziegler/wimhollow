@@ -103,7 +103,7 @@ export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlo
   const add = (does: Does, more: Partial<Effect> = {}) => { all.push({ ...on, does, ...(does.k === 'stat' && does.by < 0 && !['grudge', 'cooldown', 'taken', 'dash', 'right', 'shift', 'press'].includes(does.stat) && { bad: true as const }), ...more }); };
   if (efficacy) add(stat('efficacy', efficacy));
   if (stronger) add(stat('both', stronger));
-  if (pricks) all.push({ does: stat('hits', pricks), bad: true });
+  if (pricks) all.push(pricksEffect(pricks));
   if (bigger) add(stat('range', bigger));
   if (holds) add(stat('holds', holds));
   if (quicker) add(stat(slot === 'pendant' ? 'flow' : 'speed', quicker));
@@ -128,6 +128,8 @@ export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlo
   }
   return all;
 }
+/** Whether it is about a cooldown. Gear shows only how long that really is, and the patch says by how much. */
+export const isWait = ({ does, when, next }: Effect) => does.k === 'stat' && !when && !next && ['cooldown', 'dash', 'right', 'shift', 'press'].includes(does.stat);
 /** What gear pays that lies where a patch has its red arrow. */
 export const priceEffect = (slot: WearSlot): Does => (slot === 'weapon' ? stat('both', PRICE.stronger) : slot === 'pendant' && SPIRIT.on ? stat('flow', 1 / PRICE.wait - 1) : stat('cooldown', PRICE.wait - 1));
 const PAYS: Effect = { at: 'back', does: { k: 'by', of: [['weapon', priceEffect('weapon')], ['boots', priceEffect('boots')], ['pendant', { k: 'stat', stat: 'flow', by: 1 / PRICE.wait - 1 }]] } };
@@ -216,6 +218,8 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
 }
 const hasSome = (change: Change) => Object.values(change).some(n => !!n);
 /** What a patch that strengthens an element does to it. Only fire can be so far, whose word is its burn. */
+/** What a Bramble Thorn costs you, whatever it points at. */
+export const pricksEffect = (by: number): Effect => ({ does: stat('hits', by), bad: true });
 export const kindledEffect = (by: number): Effect => ({ does: stat('burn', by) });
 /** What a patch changes about elements. */
 export function bendEffects({ on, most, hold, plus }: Bend): Effect[] {
