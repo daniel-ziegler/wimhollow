@@ -23,6 +23,7 @@ import { windingUp } from '../moves/storm-dance';
 import { onBlade, tipOf } from '../people';
 import { cutOf, FACING } from './combat';
 import { middleOf } from './cores';
+import { MagicBolts } from './magic-bolts';
 import { knobsFor, tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
 
@@ -42,13 +43,11 @@ const MAGIC = tuned('cloud_staff', 'Magic of the wand', { sparkles: 70, size: 0.
 const BOLT = tuned('storm_staff', 'Bolt', { thick: 0.85, jagged: 0.3, corners: 3.4, gap: 26, lasts: 280, forks: 2 }, { thick: ['Thickness', 0.3, 6], jagged: ['How jagged', 0, 1], corners: ['Corners', 0.5, 6], gap: ['Time from one to the next, ms', 5, 150], lasts: ['How long you see it, ms', 100, 900], forks: ['Small branches', 0, 6] });
 const CRACKLE = tuned('storm_staff', 'Sparks on the staff, with lightning', { every: 45, far: 0.65, size: 1.1 }, { every: ['Time between sparks, ms', 15, 300], far: ['How far they leap', 0.1, 2], size: ['Thickness', 0.2, 4] });
 const GLEAM = tuned('storm_staff', 'Glint of the staff', { hits: 0.55, winds: 0.42, strong: 0.95 }, { hits: ['Size where it hits', 0, 2], winds: ['Size on the crystal', 0, 1.5], strong: ['Strength', 0, 1] });
-/** The ray of the Silver Staff is made of whatever is in it: jagged like a bolt where that jumps, and otherwise straight as light. */
-const SILVER = [DAWN.body, DAWN.light, DAWN.edge].map(c => `#${c.toString(16)}`) as unknown as readonly [string, string, string];
+/** Whether what is in the Silver Staff jumps, as lightning does. Then its bolt is there at once. */
 const jumpy = (element: Any | null) => mixOf('storm_staff', element, null).item.sorts.some(s => s.jumps > 0.5);
-const JABS = tuned('storm_staff', 'Jab, without a pendant', { wide: 0.2, flash: 1.6 }, { wide: ['Width of the tear in the air', 0, 0.6], flash: ['Flash at the point', 0, 4] });
 /** What its glints shine in. */
 const glintIn = (element: Any | null) => (element ? LOOK[element].bright : DAWN.edge);
-const rayOf = (element: Any | null) => ({ ...BOLT, ...(!jumpy(element) && { jagged: 0, forks: 0 }), colors: element ? [LOOK[element].deep, LOOK[element].bright, LOOK[element].core] as const : SILVER });
+const rayOf = (element: Any) => ({ ...BOLT, colors: [LOOK[element].deep, LOOK[element].bright, LOOK[element].core] as const });
 const streakOf = (item: 'moonsliver' | 'edelweiss_spear') => tuned(item, 'Streak of a stab', { wide: 1, shoots: 0.22, lasts: 150, strong: 0.9 }, { wide: ['Width', 0, 4], shoots: ['Shoots on past the tip', 0, 1.5], lasts: ['How long you see it, ms', 50, 700], strong: ['Strength', 0, 1] });
 const STREAKS = { moonsliver: streakOf('moonsliver'), edelweiss_spear: streakOf('edelweiss_spear') };
 const GLINT = tuned('edelweiss_spear', 'Light on the tip, charging', { size: 1, spin: 1 }, { size: ['Size', 0, 4], spin: ['Spin', 0, 5] });
@@ -170,12 +169,13 @@ function live(game: Game): Scene {
   };
   /** Light, bright light and white: silver, or silver with an element in it, by the shared rules. */
   const magicOf = (who: number) => { const [, middle, bright, core] = mixOf('cloud_staff', elementIn(who), null).item.colors; return [bright, core, elementIn(who) ? middle : 0xffffff, 0xffffff] as const; };
+  const bolts = new MagicBolts(game, group, halo, twinkle, () => calm.matches);
   const lit = () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const stabbing = () => new THREE.MeshBasicMaterial({ color: DAWN.edge, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const end = (w: Wave) => drop(w.group, w.paints);
   return {
-    group, first: () => [new THREE.Mesh(round, glowing()), new THREE.Mesh(streak, stabbing()), new THREE.Mesh(lightShape('silver'), lit())],
-    welcome() { storm.clear(); for (const f of flashes) drop(f.mesh, [f.paint]); flashes = []; for (const g of glints.values()) drop(g.mesh, [g.paint]); glints.clear(); waves.forEach(end); waves = []; feathers = []; lightsOut.forEach(l => group.remove(l.mesh)); lightsOut = []; sparkles.fill(null); for (const s of streaks.values()) { group.remove(s.mesh); s.paint.dispose(); } streaks.clear(); },
+    group, first: () => [bolts.sample(), new THREE.Mesh(round, glowing()), new THREE.Mesh(streak, stabbing()), new THREE.Mesh(lightShape('silver'), lit())],
+    welcome() { storm.clear(); bolts.clear(); for (const f of flashes) drop(f.mesh, [f.paint]); flashes = []; for (const g of glints.values()) drop(g.mesh, [g.paint]); glints.clear(); waves.forEach(end); waves = []; feathers = []; lightsOut.forEach(l => group.remove(l.mesh)); lightsOut = []; sparkles.fill(null); for (const s of streaks.values()) { group.remove(s.mesh); s.paint.dispose(); } streaks.clear(); },
     news(data) {
       const news = data as unknown as TierNews, now = performance.now(), { by, x, z } = news;
       switch (news.t) {
@@ -190,23 +190,26 @@ function live(game: Game): Scene {
         // One big ring and nothing after it, because Tobias found several too many.
         case 'toll': send(news.element, { x, z, far: news.far, soft: 1, bell: true, at: now, ends: now + news.far / TOLL.speed * 1000 }); fight.note({ t: 'toll', by, x, z, dir: 0, n: 0 }); break;
         case 'bolt': {
-          const { path, hits, power } = news, element = elementIn(by), jumps = jumpy(element), [first] = path, dir = Math.atan2(first![0] - x, first![1] - z);
+          const { path, hits, power } = news, element = elementIn(by), [first] = path, dir = Math.atan2(first![0] - x, first![1] - z);
           fight.charging.delete(by);
           const ends = path.map(([px, pz, id]) => {
             const body = hits ? middleOf(game, group, id, px, pz) : null, at = body?.at ?? (() => ({ x: px, y: 0.5, z: pz })), front = body?.front ?? 0.6;
-            return { at, front, body: !!body, lands: () => { if (!jumps) { if (body) flashAt(at, 0.7 + 0.5 * power, element, performance.now()); return; } if (body) storm.zap(at, 1 + 0.3 * power, front); if (id) elementsOf(game).ail(id).twitch = performance.now(); } };
+            return { at, front, body: !!body, lands: () => { if (body) storm.zap(at, 1 + 0.3 * power, front); if (id) elementsOf(game).ail(id).twitch = performance.now(); } };
           });
           // One ray from the staff's end to the last enemy, just as thick everywhere and however long it was charged.
-          storm.chain(element, backOfStaff(by, dir, x, z), ends, rayOf(element));
+          storm.chain(element, backOfStaff(by, dir, x, z), ends, rayOf(element ?? 'lightning'));
           fight.note({ t: power ? 'blast' : 'bolt', by, x: first![0], z: first![1], dir, n: power ? Math.round(power * 10) : hits ? path.length : 0 }); break;
         }
-        case 'jab': {
-          // The air tears along its whole way, and light flashes off the point.
-          const { dir, far, power, hits } = news, at = (on: number) => new THREE.Vector3(x + Math.sin(dir) * on, 0.55, z + Math.cos(dir) * on);
-          fight.charging.delete(by);
-          airOf(game).stab(at(0.5), at(far), JABS.wide * (1 + 0.8 * power), tintOf('storm_staff', null), now);
-          flashAt(() => at(far - 0.15), JABS.flash * (1 + 0.8 * power), null, now);
-          fight.note({ t: 'jab', by, x: x + Math.sin(dir) * far, z: z + Math.cos(dir) * far, dir, n: hits ? 1 + Math.round(power * 10) : 0 }); break;
+        case 'orb': {
+          if (!news.small) { fight.charging.delete(by); flashAt(backOfStaff(by, news.dir, x, z), 1 + 0.8 * news.power, news.element, now); fight.note({ t: 'shot', by, x, z, dir: news.dir, n: Math.round(news.power * 10) }); }
+          bolts.leaves(news, news.small ? null : backOfStaff(by, news.dir, x, z), now); break;
+        }
+        case 'bends': bolts.bends(news.id, x, z, news.dir); break;
+        case 'spent': {
+          const { dir, small, power } = bolts.ends(news, now) ?? { dir: 0, small: false, power: 0 };
+          if (news.hits) flashAt(() => ({ x, y: 0.7, z }), small ? 0.7 : 1.4 + 0.8 * power, elementIn(by), now);
+          // n: 0 if it hit nobody, and otherwise 1 more than how far it was charged, from 0 to 10.
+          if (!small || news.hits) fight.note({ t: 'lands', by, x, z, dir, n: news.hits ? 1 + Math.round(power * 10) * (small ? 0 : 1) : 0 }); break;
         }
         case 'charge': if (by !== game.you) { if (news.on) fight.charging.set(by, now); else fight.charging.delete(by); } break;
         case 'wave': {
@@ -271,9 +274,9 @@ function live(game: Game): Scene {
           continue;
         }
         if (person.holds !== 'storm_staff' || !person.pose) continue;
-        // Without an element it is a jab: the light gathers at the point, and it ticks once, when it is full.
-        const element = elementIn(who), level = element ? jumpsOf(much) : much >= 1 ? STORM.jumps : 0, had = levels.get(who); if (had?.since !== since) levels.set(who, { since, level: 0 }); else if (level > had.level) { had.level = level; fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === STORM.jumps ? 6 : level }); }
-        if (!jumpy(element)) { gather(person, much, now, element ? 1 : -1); continue; }
+        // Only the one that jumps gets more enemies with each tick. Any other bolt grows at the back end, where it leaves, and ticks once, when it is full.
+        const element = elementIn(who), level = jumpy(element) ? jumpsOf(much) : much >= 1 ? STORM.jumps : 0, had = levels.get(who); if (had?.since !== since) levels.set(who, { since, level: 0 }); else if (level > had.level) { had.level = level; fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === STORM.jumps ? 6 : level }); }
+        if (!jumpy(element)) { if (now - since > STORM.held * 0.5) { gather(person, much, now, -1); bolts.grows(onBlade(person.shown, person.pose, -0.95, spot), person.pose.turn ?? person.shown.facing, element, much, now); } continue; }
         if (now < (crackled.get(who) ?? 0)) continue;
         crackled.set(who, now + 95 - 55 * much); sparkAt(person, 1, 0.25 + 0.4 * much, 0.6 + 0.7 * much);
         // Once it is full, it wants to get out at the other end.
@@ -325,6 +328,7 @@ function live(game: Game): Scene {
         const dx = Math.sin(a), dy = b * 0.5, dz = Math.cos(a);
         twinkle({ x: x + dx * r, y: y + dy * r, z: z + dz * r, vx: dx * pull, vy: dy * pull, vz: dz * pull, at: now, lasts, size: MAGIC.size * (0.6 + 0.7 * Math.random()) }, colors);
       }
+      bolts.frame(now, passed);
       for (let i = shown; i < halos.length; i++) halos[i]!.visible = false;
       stars.visible = false;
       for (const [i, one] of sparkles.entries()) {
