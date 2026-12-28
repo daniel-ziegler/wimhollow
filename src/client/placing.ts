@@ -5,9 +5,11 @@ import { cropFrom, cropOf, PLANTER_SEEDS } from '../rules/crops';
 import { canoeSpot } from '../rules/features/canoe';
 import { chestSpot } from '../rules/features/building-plan';
 import { benchSpot, whyNotStand } from '../rules/features/crafting';
-import { emptyPlanterAt, planterSpot, plotSpot, shadeSpot, whyNotHere } from '../rules/features/farming';
+import { emptyPlanterAt, fitSpot, goldenSpot, planterSpot, plotSpot, rowSpot, shadeSpot, whyNotHere } from '../rules/features/farming';
 import { whyNotPlant } from '../rules/features/plants';
 import type { ItemId } from '../rules/items';
+import { FITS, ROW_IDS } from '../rules/planters';
+import type { Thing } from '../rules/things';
 import type { Spot } from '../rules/spots';
 import type { Game } from './game';
 
@@ -37,41 +39,48 @@ const at = (game: Game): Spot => game.me?.shown ?? game.position;
 
 /** An empty planter this close is near enough to ask for a seed, in tiles. */
 const PLANTER_NEAR = 12;
+/** What goes onto a planter that stands there, or beside a plant in it. */
+export const goesOver = (item: ItemId) => item === 'shade_cover' || item === 'heirloom_seed' || FITS.includes(item);
 /** Gem seeds too, in worlds that have planters. */
-export const needsPlanter = (item: ItemId, gear: boolean) => item === 'shade_cover' || (PLANTER_SEEDS as readonly ItemId[]).includes(item) || (gear && item === 'gem_seed');
+export const needsPlanter = (item: ItemId, gear: boolean) => goesOver(item) || (PLANTER_SEEDS as readonly ItemId[]).includes(item) || (gear && item === 'gem_seed');
 /** Whether there is somewhere for it: a seed that needs a planter has to wait until an empty one is near. So does a shade cover. */
 export const hasPlaceFor = ({ land, position, gear }: Game, item: ItemId): boolean => !needsPlanter(item, gear)
-  || [...land.things.values()].some(t => t.kind === 'planter' && cropOf(t) === null && Math.hypot(t.x - position.x, t.z - position.z) < PLANTER_NEAR);
+  || [...land.things.values()].some(t => t.kind === 'planter' && (item === 'heirloom_seed' ? cropOf(t) !== null : FITS.includes(item) || cropOf(t) === null) && Math.hypot(t.x - position.x, t.z - position.z) < PLANTER_NEAR);
 
 const peopleIn = (game: Game) => [...game.people.values()].map(p => (p.id === game.you ? at(game) : p.shown));
-/** A shade cover jumps over to a planter this near to where you point, in tiles. */
+/** What goes onto a planter jumps over to one this near to where you point, in tiles. */
 const JUMPS = 1;
-function nearPlanter(game: Game, x: number, z: number): Spot | null {
+type Find = (land: Game['land'], x: number, z: number) => Thing | null;
+function nearPlanter(game: Game, x: number, z: number, find: Find): Spot | null {
   const me = at(game);
   let best: Spot | null = null, reach = JUMPS;
   for (const t of game.land.things.values()) {
     const far = Math.hypot(t.x - x, t.z - z);
-    if (t.kind === 'planter' && far < reach && Math.hypot(t.x - me.x, t.z - me.z) < USE_REACH && shadeSpot(game.land, t.x, t.z) === t) { best = t; reach = far; }
+    if (t.kind === 'planter' && far < reach && Math.hypot(t.x - me.x, t.z - me.z) < USE_REACH && find(game.land, t.x, t.z) === t) { best = t; reach = far; }
   }
   return best;
 }
+const jump = (game: Game, x: number, z: number, find: Find) => find(game.land, x, z) ?? nearPlanter(game, x, z, find);
 /** Where each item may go near a spot, by the same rules as on the server, or null. */
 const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number, last: Spot | null) => (Spot & { way?: number }) | null } = {
   canoe: ({ land }, x, z) => canoeSpot(land, x, z),
   gem_seed: ({ land, gear }, x, z) => { const planter = emptyPlanterAt(land, x, z, 'gem'); return planter ? { x: planter.x, z: planter.z } : gear || whyNotPlant(land, x, z) ? null : { x, z }; },
   ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, ({ land }: Game, x: number, z: number) => emptyPlanterAt(land, x, z, cropFrom(seed))])),
-  shade_cover: (game, x, z) => shadeSpot(game.land, x, z) ?? nearPlanter(game, x, z),
+  shade_cover: (game, x, z) => jump(game, x, z, shadeSpot),
+  heirloom_seed: (game, x, z) => jump(game, x, z, goldenSpot),
+  ...Object.fromEntries(FITS.map(item => [item, (game: Game, x: number, z: number) => jump(game, x, z, (land, x, z) => fitSpot(land, x, z, item))])),
   workbench: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'workbench', last),
   cooking_fire: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'cooking_fire', last),
   lantern: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'lantern', last),
   storage_chest: (game, x, z) => chestSpot(game.land, peopleIn(game), x, z),
   planter: (game, x, z) => planterSpot(game.land, peopleIn(game), x, z),
   garden_plot: (game, x, z) => plotSpot(game.land, peopleIn(game), x, z),
+  ...Object.fromEntries(ROW_IDS.map(item => [item, (game: Game, x: number, z: number) => rowSpot(game.land, peopleIn(game), at(game), x, z, item)])),
 };
 /** What says why it can't go somewhere. Seeds and shade covers only need a planter, and say what is wrong with one. */
-const STANDS: readonly ItemId[] = ['workbench', 'cooking_fire', 'lantern', 'storage_chest', 'planter', 'garden_plot'];
+const STANDS: readonly ItemId[] = ['workbench', 'cooking_fire', 'lantern', 'storage_chest', 'planter', 'garden_plot', ...ROW_IDS];
 /** How far in front of you it goes when no mouse points anywhere, in tiles. */
-const AHEAD: { readonly [I in ItemId]?: number } = { gem_seed: 1.15, workbench: 1.5, storage_chest: 1.4, planter: 1.3, garden_plot: 1.9, cooking_fire: 1.5, lantern: 1.1, canoe: 1.9, shade_cover: 1.15 };
+const AHEAD: { readonly [I in ItemId]?: number } = { gem_seed: 1.15, workbench: 1.5, storage_chest: 1.4, planter: 1.3, planter_row: 1.3, long_planter: 1.3, garden_plot: 1.9, cooking_fire: 1.5, lantern: 1.1, canoe: 1.9, shade_cover: 1.15, heirloom_seed: 1.15, ...Object.fromEntries(FITS.map(item => [item, 1.15])) };
 /** Which ways to try then, from where you look, in radians. */
 const ASIDE = [0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI];
 /** A little less than the reach, so that you can still take a step before the server hears of it. */

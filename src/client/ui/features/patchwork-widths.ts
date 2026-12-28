@@ -63,19 +63,18 @@ export function widthsOf(page: HTMLElement, changed: () => void, rests: () => bo
     /** What the widths go by, to see whether anything changed. */
     key: () => `${page.clientWidth} ${page.clientHeight} ${mine.list} ${mine.board}`,
     /** Goes by what the panel has in it right now, and draws that with write: brief when the next steps of the elements have to be only numbers. many: how many pieces there are. While they change one by one the list only gets narrower, so that the board doesn't move back and forth. */
-    settle(write: (brief: boolean) => void, full: boolean, many: number) {
+    settle(write: (brief: boolean) => void, many: number) {
       if (drag) return;
       if (page.clientWidth !== wasWide || Math.abs(many - had) > 2) tries = 0;
       wasWide = page.clientWidth; had = many;
-      const show = (brief: boolean) => write(brief && !full);
-      show(false);
-      if (!wide()) { set('--list', null); set('--board', null); page.classList.remove('dense'); if (!full && sum.scrollHeight > sum.clientHeight + 2) show(true); return; }
+      write(false);
+      if (!wide()) { set('--list', null); set('--board', null); page.classList.remove('dense'); if (sum.scrollHeight > sum.clientHeight + 2) write(true); return; }
       const before = field.getBoundingClientRect().left;
       // Room that came free is for the words again, but not for the list.
       tries = TRIES.findIndex(t => t.list === TRIES[tries]!.list);
       for (; ; tries++) {
         const { list, brief = false, dense = false, high = 1 } = TRIES[tries]!;
-        if (brief) show(true);
+        if (brief) write(true);
         page.classList.toggle('dense', dense);
         boardAt(mine.board ?? (high < 1 ? high * page.clientHeight : null));
         if (mine.list === null) set('--list', list * rem()); else listAt(mine.list);

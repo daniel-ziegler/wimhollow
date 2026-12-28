@@ -1,13 +1,19 @@
 // The Cooking page of the bag: every dish that you know, with what goes in and how much of it you have, and the shapes of those that you still have to find.
 // It comes with the recipe book, see giveBook in rules/features/cooking.ts. ui/features/cooking.ts hears from the server, and ui/features/bag.ts shows the page.
 import { boostOf, cookLevel, COOKS } from '../../rules/cooks';
-import { DISH_IDS, DISHES, EMPTY_BOOK, isPlatter, PLACES, type Book, type DishId, type Ingredient } from '../../rules/dishes';
-import { isFood } from '../../rules/food';
-import { holds, ITEMS, listItems, type ItemId, type Items } from '../../rules/items';
-import { MADE } from '../../rules/station';
+import { WATER } from '../../rules/crops';
+import { DISH_IDS, DISHES, EMPTY_BOOK, INGREDIENTS, isFromEnemies, isIngredient, isPlatter, PLACES, type Book, type DishId, type Ingredient } from '../../rules/dishes';
+import { BUFF_OF, FOODS, isFood, MOST_FOODS, type BuffId } from '../../rules/food';
+import { holds, ITEMS, listItems, RECIPES, type ItemId, type Items } from '../../rules/items';
+import { HOME_IDS, HOMES } from '../../rules/planters';
+import { LASTS, LONGER, MADE, SEASONS_FROM, STATION } from '../../rules/station';
+import './dish-sorts.css';
 import { linesOfFood } from './item-effects';
+import { asksInShort, clueRow, wantedDish } from './asks';
 import { picture } from './pictures';
 
+/** A drawing of the open recipe book. */
+export const BOOK = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#1d1830" stroke-width="3.5" stroke-linejoin="round"><path d="M24 12C18 7 10 7 4 9v29c6-2 14-2 20 3 6-5 14-5 20-3V9c-6-2-14-2-20 3Z" fill="#fbf3dc"/><path d="M24 12v29" fill="none"/><path d="M10 17c3-.6 6-.2 8 1M10 24c3-.6 6-.2 8 1M30 18c2-1.200 5-1.600 8-1M30 25c2-1.200 5-1.600 8-1" fill="none" stroke="#b98a58" stroke-width="3" stroke-linecap="round"/></svg>';
 /** has: whether you have the book. learned: what you have learned about cooking. rose: the level that you just reached, until a card said so. heard: called when any of this changes. */
 export const cookbook = { book: EMPTY_BOOK as Book, has: false, learned: 0, rose: 0, heard: (): void => {}, /** Opens the bag at this page. */ show: (): void => {} };
 export const knowsDish = (id: DishId) => cookbook.book.made.includes(id) || cookbook.book.pages.includes(id);
@@ -15,15 +21,54 @@ export const knowsDish = (id: DishId) => cookbook.book.made.includes(id) || cook
 export const mixOf = (id: DishId): Items => { const all: { [I in Ingredient]?: number } = {}; for (const one of DISHES[id].mix) all[one] = (all[one] ?? 0) + 1; return all; };
 /** Where to find out about a dish that nobody knows yet. */
 export function whereToFind(id: DishId): string {
-  const { page } = DISHES[id];
+  const { page, mix } = DISHES[id], caught = mix.find(isFromEnemies);
+  if (caught) return `${ITEMS[caught].name} goes in, which an enemy drops, and two of the same plant.`;
+  if (DISHES[id].special) return 'A Starlit Fruit goes in. Try it with two different berries.';
   return isPlatter(id) ? 'Three of the same thing.' : page ? `Its page may turn up ${page === 'forest' || page === 'hollow' ? `while you explore ${PLACES[page]}` : `after you beat ${PLACES[page]}`}. Or guess the mix yourself.` : 'No page tells of this one. Try things out!';
 }
 
+// ---- finding a dish, in the book and in the bag ----
+const EFFECTS: readonly (readonly [string, readonly (BuffId | 'heals')[]])[] = [
+  ['Fighting', ['crits', 'rages', 'quick']], ['Staying alive', ['hearts', 'armor', 'saves', 'steady', 'mends', 'heals']], ['Dash and energy', ['dash', 'flow']], ['Finding and exploring', ['shows', 'leads', 'luck', 'glows', 'hides']],
+];
+const SORTS = { all: 'All', effect: 'Effect', region: 'Region', plant: 'Plant' } as const;
+/** How the dishes are sorted now, everywhere, and for `plant` which one. */
+const sorted: { by: keyof typeof SORTS; plant: Ingredient } = { by: 'effect', plant: 'dewberry' };
+/** What a dish is mostly about: the plant that is in it twice or more, or all of them. */
+const mainOf = (id: DishId): readonly Ingredient[] => { const { mix } = DISHES[id], twice = mix.filter((one, i) => mix.indexOf(one) !== i); return twice.length ? twice : mix; };
+const effectOf = (plant: Ingredient): BuffId | 'heals' | null => (plant === 'starberry' ? 'heals' : plant === 'starlit_fruit' || isFromEnemies(plant) ? null : BUFF_OF[plant]);
+/** The parts of the list, each with its dishes. A dish that is about several things is in each part that it fits. */
+function parts(): readonly (readonly [title: string, dishes: readonly DishId[]])[] {
+  const { by, plant } = sorted, about = (fits: (one: Ingredient) => boolean) => DISH_IDS.filter(id => mainOf(id).some(fits));
+  if (by === 'effect') return [...EFFECTS.map(([title, ids]) => [title, about(one => { const effect = effectOf(one); return effect !== null && ids.includes(effect); })] as const), ['Special', DISH_IDS.filter(id => DISHES[id].special)] as const];
+  if (by === 'region') return HOME_IDS.map(home => [HOMES[home].name, about(one => HOMES[home].loves.some(crop => crop === one))]);
+  // What is in a dish that nobody knows yet stays a riddle.
+  if (by === 'plant') return [['', DISH_IDS.filter(id => knowsDish(id) && DISHES[id].mix.includes(plant))]];
+  return [['', DISH_IDS]];
+}
+export function sortBar(): string {
+  const { by, plant } = sorted;
+  return `<div class="sort-by" role="group" aria-label="Sort dishes">${Object.entries(SORTS).map(([id, title]) => `<button type="button" data-sort="${id}" data-at="sort-${id}" aria-pressed="${id === by}">${title}</button>`).join('')}</div>${by === 'plant' ? `<div class="sort-plants" role="group" aria-label="Choose a plant">${INGREDIENTS.map(id => `<button type="button" data-plant="${id}" data-at="plant-${id}" aria-pressed="${id === plant}" aria-label="${ITEMS[id].name}">${picture(id, false, true)}</button>`).join('')}</div>` : ''}`;
+}
+/** ids: in which order. button: how one of them is drawn. */
+export function sortedDishes(ids: readonly DishId[], button: (id: DishId) => string): string {
+  const { by, plant } = sorted, more = DISH_IDS.filter(id => !knowsDish(id) && DISHES[id].mix.includes(plant)).length;
+  return parts().filter(([, of]) => of.length).map(([title, of]) => `${title ? `<h4 class="sort-title">${title}</h4>` : ''}${ids.filter(id => of.includes(id)).map(button).join('')}`).join('')
+    + (by === 'plant' ? `<p class="sort-more">${more ? `${more} ${more === 1 ? 'dish' : 'dishes'} with ${ITEMS[plant].name} still to find.` : `You know every dish with ${ITEMS[plant].name}.`}</p>` : '');
+}
+/** Whether this click chose how to sort. Then whoever shows the dishes draws them again. */
+export function sortClick(target: Element): boolean {
+  const { sort, plant } = target.closest<HTMLElement>('[data-sort], [data-plant]')?.dataset ?? {};
+  if (sort && Object.hasOwn(SORTS, sort)) { sorted.by = sort as keyof typeof SORTS; return true; }
+  if (isIngredient(plant)) { sorted.plant = plant; return true; }
+  return false;
+}
+
 const percent = (part: number) => Math.round(part * 100);
-/** Your cooking level with a bar that fills up toward the next one, and how often you make a boosted dish. step: at a station of this step, and with what a spice adds, or null for what your level brings anywhere. */
-export function cookSign(step: number | null, more = 1): string {
+/** Your cooking level with a bar that fills up toward the next one, and how often you make a boosted dish. step: at a station of this step, or null for what your level brings anywhere. */
+export function cookSign(step: number | null): string {
   const { learned } = cookbook, level = cookLevel(learned), { name, from, boost } = COOKS[level - 1]!, next = COOKS[level], full = next ? (learned - from) / (next.from - from) : 1;
-  const says = step !== null ? `${percent(boostOf(step, learned, more))} in 100 dishes boosted` : boost ? `${percent(boost)} more in 100 dishes boosted` : 'Every new dish teaches you a lot';
+  const says = step !== null ? `${percent(boostOf(step, learned))} in 100 dishes boosted` : boost ? `${percent(boost)} more in 100 dishes boosted` : 'Every new dish teaches you a lot';
   return `<div class="skill"><b aria-label="Cooking level ${level}">${level}</b><span>${name}</span><i role="img" aria-label="${next ? `${learned} of ${next.from} to the next level` : 'The highest level'}"><u style="width:${percent(full)}%"></u></i><small>${says}</small></div>`;
 }
 /** How long the card of a finished dish stays, in milliseconds, and longer when it tells something new. It has no buttons and lets every click through: the dish is in the bag already. */
@@ -37,18 +82,38 @@ export function roseText(): string {
   return rose ? `You’re a ${COOKS[rose - 1]!.name.toLowerCase()} now! Boosted dishes come out more often.` : '';
 }
 
+const minutes = (ms: number) => `${Math.round(ms / 30_000) / 2}`.replace('.5', '½');
+/** How farming and cooking work, from the first berry to a better kitchen. It is the first page of the recipe book, here and at the station. The numbers come from the rules, so they stay true when those change. */
+export function howToCook(): string {
+  const fire = RECIPES.cooking_fire.needs, part = (item: ItemId, title: string, ...lines: string[]) => `<section>${picture(item, false, true)}<div><h4>${title}</h4>${lines.map(line => `<p>${line}</p>`).join('')}</div></section>`;
+  const lasts = Object.values(LASTS), steps = STATION.map(({ name, brings, dishes }, i) => `<li><b>${name}</b>${i ? ` <small>after ${dishes} different dishes</small>` : ''}<br>${brings.join('. ')}.</li>`).join('');
+  return `<div class="how-to">
+    ${part('dewberry', '1. Pick', 'Berries, squash and mushrooms grow wild beside the paths. The first of each kind that you pick also gives you a seed.')}
+    ${part('planter', '2. Plant', 'Craft a planter at a workbench, put it down and plant the seed in it.', 'Mushrooms and truffles love the dark. They grow at night, or all day under a Shade Cover.')}
+    ${part('pail', '3. Water', `Craft a pail, fill it at a pond and water your plants once a day. After ${WATER.most} days of water they grow ${WATER.quicker * WATER.most === 1 ? 'twice as fast' : `${Math.round(WATER.quicker * WATER.most * 100)}% faster`}.`, 'A dry plant never dies. It only takes longer.')}
+    ${part('cooking_fire', '4. Cook', `Craft a Cooking Fire (${listItems(fire).map(([item, n]) => `${n} ${item === 'branch' ? 'branches' : item === 'stone' ? 'stones' : ITEMS[item].name}`).join(' and ')}), put it down and open it. Put in three ingredients and press the button.`, 'Three of the same plant always make a dish. Then try mixes: with two of the same plant, its buff is the stronger one. If a mix doesn’t work, you get everything back.')}
+    ${part('dewberry_compote', '5. Eat', 'Star berries heal you, and so do dishes with one in them. Every other plant has a buff of its own.', `Take food in hand and eat it at any time. A raw plant helps you for ${minutes(FOODS.dewberry.lasts)} minutes, a dish for ${minutes(Math.min(...lasts))} to ${minutes(Math.max(...lasts))}.`, `Up to ${MOST_FOODS} different foods work at once. Eating the same one again starts its time over.`)}
+    <section class="wide"><h4>Pot, pan, board or oven</h4><p>Click one at your station to see what is made there. Your mix goes to the right place by itself, and the button says which: Cook, Fry, Chop or Bake.</p><p>At first you only have the pot. Press Upgrade at your station to see what the next step needs:</p><ol>${steps}</ol></section>
+    <section class="wide"><h4>If a mix doesn’t work</h4><p>Sometimes you hear that two of your ingredients go well together. Leave those two in and try another plant as the third.</p><p>Recipe pages turn up while you explore and after you beat a boss. You can make a dish before you find its page.</p></section>
+    <section class="wide"><h4>Special dishes</h4><p><b>Spice:</b> from the ${STATION[SEASONS_FROM - 1]!.name} on, you can add a spice after your three ingredients. Each one adds a small trick. You never need one: just press the button without it.</p><p><b>Starlit fruit:</b> a rare find among your harvests, for the most special dishes.</p><p><b>From enemies:</b> some enemies drop something to cook with, such as honey. Each goes into a special dish with two of the same plant.</p><p>Only one special dish works at a time.</p><p><b>Boosted:</b> now and then a dish comes out shining and lasts ${LONGER === 2 ? 'twice' : `${LONGER} times`} as long. This happens more often the better you cook and the further your station has grown. Every dish teaches you, and a new one teaches the most.</p></section>
+  </div>`;
+}
+
 function details(id: DishId, bag: Readonly<Items>, cross: string, tick: string): string {
-  const knows = knowsDish(id), rows = listItems(mixOf(id)).map(([item, wanted]) => { const have = bag[item] ?? 0, enough = have >= wanted; return `<li class="${enough ? 'enough' : ''}" data-tip="${item}">${picture(item)}<span>${ITEMS[item].name}</span><b>${have}/${wanted}</b><i>${enough ? tick : ''}</i></li>`; }).join('');
+  const knows = knowsDish(id), wanted = wantedDish(id), rows = listItems(mixOf(id)).map(([item, wanted]) => { const have = bag[item] ?? 0, enough = have >= wanted; return `<li class="${enough ? 'enough' : ''}" data-tip="${item}">${picture(item)}<span>${ITEMS[item].name}</span><b>${have}/${wanted}</b><i>${enough ? tick : ''}</i></li>`; }).join('');
   return `<article class="makes ${knows ? '' : 'unknown'}" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all dishes">${cross}</button>
-    <header>${picture(id)}<div><h3>${knows ? ITEMS[id].name : '? ? ?'}</h3><p>${knows ? `Made ${MADE[DISHES[id].how]}` : 'Not in your book yet'}</p></div></header>
+    <header>${picture(id)}<div><h3>${knows || wanted ? ITEMS[id].name : '? ? ?'}</h3><p>${knows ? `Made ${MADE[DISHES[id].how]}` : 'Not in your book yet'}</p></div></header>
     ${knows ? `<div class="tells"><div class="tip-text">${isFood(id) ? linesOfFood(id).map(line => `<p>${line}</p>`).join('') : ''}</div><ul>${rows}</ul></div>` : ''}
+    ${wanted ? `<div class="ondalo"><p>Ondalo asks for it: “${wanted.says}”</p>${knows ? '' : clueRow(id)}</div>` : ''}
     <p class="where">${!knows ? whereToFind(id) : holds(bag, mixOf(id)) ? 'You have everything. Make it at a cooking station.' : 'Make it at a cooking station.'}</p></article>`;
 }
-export function cookingPage(bag: Readonly<Items>, shown: DishId | null, cross: string, tick: string): string {
+/** shown: a dish, or 'how' for the page about how it all works, which also shows while nothing is chosen and there is room beside the list, unless Ondalo asks for something: then that does. */
+export function cookingPage(bag: Readonly<Items>, shown: DishId | 'how' | null, cross: string, tick: string): string {
   const ids = [...DISH_IDS].sort((a, b) => Number(knowsDish(b)) - Number(knowsDish(a)));
   const pocket = (id: DishId) => {
     const knows = knowsDish(id);
-    return `<button type="button" class="pocket ${knows ? holds(bag, mixOf(id)) ? 'ready' : '' : 'unknown'} ${shown === id ? 'picked' : ''}" data-at="dish-${id}" data-dish="${id}" aria-pressed="${shown === id}">${picture(id)}<span>${knows ? ITEMS[id].name : '?'}</span></button>`;
+    return `<button type="button" class="pocket ${knows ? holds(bag, mixOf(id)) ? 'ready' : '' : 'unknown'} ${shown === id ? 'picked' : ''}" data-at="dish-${id}" data-dish="${id}" aria-pressed="${shown === id}">${picture(id)}<span>${knows || wantedDish(id) ? ITEMS[id].name : '?'}</span>${wantedDish(id) ? '<em>Wanted</em>' : ''}</button>`;
   };
-  return `<section class="recipes dishes whole-names ${shown ? 'opened' : ''}"><div class="top"><h2>Cooking</h2>${cookSign(null)}</div><div class="pockets">${ids.map(pocket).join('')}</div>${shown ? details(shown, bag, cross, tick) : '<p class="makes none">Click a dish to see what goes in.</p>'}</section>`;
+  const how = `<article class="makes ${shown ? '' : 'beside'}">${shown ? `<button type="button" class="back" data-at="back" data-back aria-label="Back to all dishes">${cross}</button>` : ''}<h3>How to grow and cook</h3><div class="tells">${howToCook()}</div></article>`;
+  return `<section class="recipes dishes whole-names ${shown ? 'opened' : ''}"><div class="top"><h2>Cooking</h2>${cookSign(null)}<div class="sorts">${sortBar()}</div></div><div class="pockets"><button type="button" class="pocket how ${shown === 'how' ? 'picked' : ''}" data-at="dish-how" data-dish="how" aria-pressed="${shown === 'how'}">${BOOK}<span>How to cook</span></button>${sortedDishes(ids, pocket)}</div>${shown && shown !== 'how' ? details(shown, bag, cross, tick) : (!shown && asksInShort(bag)) || how}</section>`;
 }

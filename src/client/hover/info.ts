@@ -52,7 +52,7 @@ const NEW_FOES: Partial<Record<ImpKind, string>> = {
 };
 const ITEMS_SAY: Partial<Record<ItemId, string>> = {
   branch: 'Good dry wood, for a workbench and for walls.', stone: 'Smooth and heavy. You need some for a workbench.',
-  glowcap: 'A small mushroom that shines at night.', gem_seed: 'Plant it in a planter, and a gem plant grows.',
+  glowcap: 'A small mushroom that shines at night.', gem_seed: 'Plant it in a planter, and a gem plant grows.', heirloom_seed: 'A very old seed, all gold.', starlit_fruit: 'Something fell into it one night.', grumble_honey: 'Sweet, and a little cross. It belongs in a dish.',
 };
 const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: string; what?: string; name?: string }>> = {
   ore_rock: { tall: 1, wide: 0.7, text: 'Very hard. Who knows what’s inside?' },
@@ -112,7 +112,7 @@ export class Around {
     }
     const mine = companionOf(game), wim = mine.here ? mine.at : null;
     if (wim && near(wim)) out.push({ key: 'folk wim', side: 'folk', id: 0, x: wim.x, z: wim.z, tall: 1.5, wide: 0.35, low: 0.8, shape: this.soft(), tell: () => ({ name: 'Wim', what: 'Spirit', text: 'Goes where you go, mostly. Click to talk.', health: null, item: null, has: null }) });
-    for (const hog of pettingIn(game).hogs.values()) if (near(hog)) out.push({ key: `folk hog ${hog.id}`, side: 'folk', id: hog.id, x: hog.x, z: hog.z, tall: 0.62, wide: 0.42, low: 0, shape: figured(hog.figure), tell: () => ({ name: 'Thistlehog', what: 'Animal', text: 'Friendly, and likes to be petted.', health: null, item: null, has: null }) });
+    for (const hog of pettingIn(game).hogs.values()) if (near(hog)) out.push({ key: `folk hog ${hog.id}`, side: 'folk', id: hog.id, x: hog.x, z: hog.z, tall: 0.62, wide: 0.42, low: 0, shape: figured(hog.figure), tell: () => ({ name: 'Thistlehog', what: 'Animal', text: game.gear ? 'Friendly. Likes to be petted, and loves unicorn carrots.' : 'Friendly, and likes to be petted.', health: null, item: null, has: null }) });
     const talk = talkIn(game);
     if (talk.figures) for (const [who, name, text] of [['moth', 'Moth', 'Lives by the pond. You can talk to her.'], ['heron', 'Heron', 'Lives by the pond. You can talk to him.']] as const) if (near(talk.at[who])) out.push({ key: `folk ${who}`, side: 'folk', id: 0, x: talk.at[who].x, z: talk.at[who].z, tall: who === 'moth' ? 1.25 : 1.35, wide: 0.4, low: who === 'moth' ? 0.5 : 0, shape: { figure: talk.figures[who] }, tell: () => ({ name, what: '', text, health: null, item: null, has: null }) });
     if (talk.sister && near(talk.sister)) { const { x, z, figure } = talk.sister; out.push({ key: 'folk sister', side: 'folk', id: 0, x, z, tall: 1.2, wide: 0.45, low: 0.45, shape: { figure }, tell: () => ({ name: 'The moth’s sister', what: 'Moth', text: talk.stage === 'home' ? 'Home again.' : 'Follows any light that is close.', health: null, item: null, has: null }) }); }

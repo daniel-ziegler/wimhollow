@@ -7,7 +7,7 @@ import { bridgeAt, highBridges, sidesOf, WESTWARD, type Bridge, type River } fro
 import { GRANDS } from './areas-map';
 import type { Mouth, Outline } from './coast';
 import type { Deck } from './decks';
-import { DEEP_RIVER, FLOWER_RIVER, FLOWER_SPRING, FURTHER_OFF, GROVE_RIM, HOLLOW_WAYS, KEPT_WAY, LOST_WAYS, MORE_SAND, MOVED_GARDENS, NEWER_DIRT, OUT_OF_THE_START, RIDGES, STRETCH, TO_THE_HOLLOW } from './divided-map';
+import { DEEP_RIVER, FLOWER_RIVER, FLOWER_SPRING, FURTHER_OFF, GROVE_RIM, HOLLOW_FROM, HOLLOW_MIDDLE, HOLLOW_TURNS, HOLLOW_WAYS, KEPT_WAY, LOST_WAYS, MORE_SAND, MOVED_GARDENS, NEWER_DIRT, OUT_OF_THE_START, RIDGES, STRETCH, TO_THE_HOLLOW } from './divided-map';
 import { chance, CHUNK, noise, type Wild } from './forest';
 import type { Scenery, Solid, Tile, WorldMap } from './map';
 import { apart, stretches } from './redrawn-land';
@@ -176,7 +176,7 @@ export interface Drop { readonly rim: readonly Point[]; readonly high: number; r
 export interface Stairs { readonly x: number; readonly z: number; /** The way down. */ readonly dx: number; readonly dz: number }
 /** How far down the screen the foot of a rock face is seen from its rim, for each tile that it is high. */
 export const SEEN_DOWN = 1.19;
-const GROVE_HIGH = 2.2, STAIRS_WIDE = 1.9;
+const GROVE_HIGH = 2.2, HOLLOW_HIGH = 2, STAIRS_WIDE = 1.9;
 const evenly = (line: readonly Point[], each: number): [x: number, z: number, dx: number, dz: number][] => {
   const fine = along(line, 10), all: [number, number, number, number][] = [];
   let left = 0;
@@ -186,7 +186,67 @@ const evenly = (line: readonly Point[], each: number): [x: number, z: number, dx
 /** Its rim is as rough as everything else here. */
 const roughly = (line: readonly Point[], salt: number) => along(line, 6).map(([x, z]): Point => [x + 24 * (noise(x / 17 + 60, z / 17 + 60, salt) - 0.5) + 2.6 * (noise(x / 5 + 60, z / 5 + 60, salt + 1) - 0.5), z + 24 * (noise(x / 17 + 60, z / 17 + 60, salt + 2) - 0.5) + 2.6 * (noise(x / 5 + 60, z / 5 + 60, salt + 3) - 0.5)]);
 
-export function withDivides(land: WorldMap): WorldMap {
+/** Whether something is on the stairs of a step or right at their foot, as they are drawn, so that no grass covers them. */
+export function onStairs(drops: readonly Drop[] | undefined, x: number, z: number): boolean {
+  return drops?.some(({ high, stairs }) => stairs.some(s => {
+    const a = x - s.x, b = z - s.z;
+    if (Math.abs(a) > 8 || Math.abs(b) > 8) return false;
+    // Down the stairs, which lead away from the rim and toward the camera, and across them.
+    const dx = s.dx * 1.3 + SIN * high * SEEN_DOWN, dz = s.dz * 1.3 + COS * high * SEEN_DOWN, whole = dx * s.dx + dz * s.dz;
+    if (whole < 0.3) return false;
+    const down = (a * s.dx + b * s.dz) / whole, across = (b - dz * down) * s.dx - (a - dx * down) * s.dz;
+    return down > -0.1 && down < 1.2 && Math.abs(across) < STAIRS_WIDE + 0.4;
+  })) ?? false;
+}
+/** Whether something is in the strip in front of a rim where its rock face is drawn, or right beside it. */
+export const atRockFace = (drops: readonly Drop[] | undefined, x: number, z: number) => drops?.some(({ rim, high }) => {
+  const far = high * SEEN_DOWN;
+  return [0, 0.25, 0.5, 0.75, 1].some(share => rim.some(([a, b]) => length(a + SIN * far * share - x, b + COS * far * share - z) < 2.6));
+}) ?? false;
+/** The lower ground lies on the left of a rim. */
+const sideOf = (dx: number, dz: number) => ({ dx: dz, dz: -dx });
+/** A step down along a rim, with stairs wherever a way crosses it and close to these shares of its length, and what stops people at its rock face. */
+function stepDown(rim: readonly Point[], high: number, shares: readonly number[], path: (x: number, z: number) => number): { drop: Drop; faces: Solid[] } {
+  const line = evenly(rim, 0.5), stairs: Stairs[] = [], crossing = line.map(([x, z]) => path(x, z));
+  const downAt = (i: number) => { const a = line[Math.max(0, i - 6)]!, b = line[Math.min(line.length - 1, i + 6)]!, long = length(b[0] - a[0], b[1] - a[1]); return sideOf((b[0] - a[0]) / long, (b[1] - a[1]) / long); };
+  const add = (i: number, apart: number) => { const [x, z] = line[i]!; if (stairs.every(s => length(s.x - x, s.z - z) > apart)) stairs.push({ x, z, ...downAt(i) }); };
+  for (let i = 0; i < line.length; i++) {
+    if (crossing[i]! > 1.4) continue;
+    let best = i;
+    for (; i < line.length && crossing[i]! <= 1.4; i++) if (crossing[i]! < crossing[best]!) best = i;
+    add(best, 9);
+  }
+  for (const share of shares) {
+    const from = Math.round(line.length * share), seen = (i: number) => { const { dx, dz } = downAt(i); return dx * SIN + dz * COS; };
+    let at = from;
+    // Where its front is turned to the camera most, because the stairs show best there.
+    for (let i = Math.max(6, from - 50); i < Math.min(from + 50, line.length - 7); i++) if (seen(i) > seen(at)) at = i;
+    add(at, 26);
+  }
+  const far = high * SEEN_DOWN, faces: Solid[] = [];
+  for (const [x, z, dx, dz] of line) {
+    const side = sideOf(dx, dz), front = side.dx * SIN + side.dz * COS > 0;
+    for (const share of front ? [0.15, 0.55, 0.95] : [0.1]) {
+      const at = { x: x + SIN * far * share, z: z + COS * far * share };
+      if (stairs.every(s => { const a = at.x - s.x, b = at.z - s.z, aside = Math.abs(a * s.dz - b * s.dx); return aside > STAIRS_WIDE + 0.45 || length(a, b) > 5; })) faces.push({ ...at, radius: 0.5 });
+    }
+  }
+  return { drop: { rim, high, stairs }, faces };
+}
+/** The rim around the wide part of the Mushroom Hollow, from its neck in the east around the north to its neck in the west. */
+function hollowRim({ hollow }: Wild): Point[] {
+  const { x, z } = movedSpot(HOLLOW_MIDDLE), out: number[] = [];
+  // Turned a little further each time, by 1.5 degrees.
+  const ways: Point[] = [];
+  for (let i = 0, dx: number = HOLLOW_FROM[0], dz: number = HOLLOW_FROM[1]; i < HOLLOW_TURNS; i++) { ways.push([dx, dz]); [dx, dz] = [dx * 0.99966 + dz * 0.02618, dz * 0.99966 - dx * 0.02618]; }
+  for (const [dx, dz] of ways) { let far = 12; for (let r = 12; r < 118; r += 0.5) if (hollow!(x + dx * r, z + dz * r) > 0.5) far = r; else if (r - far > 9) break; out.push(far + 1.5); }
+  // Even enough for a rock face, and still as uneven as its edge.
+  const even = out.map((_, i) => { let sum = 0, many = 0; for (let k = Math.max(0, i - 2); k <= Math.min(out.length - 1, i + 2); k++) { sum += out[k]!; many++; } return sum / many; });
+  return ways.map(([dx, dz], i): Point => [x + dx * even[i]!, z + dz * even[i]!]);
+}
+
+/** deeper: also with a step down into the Mushroom Hollow. */
+export function withDivides(land: WorldMap, deeper = false): WorldMap {
   const old = land.wild!, { size } = land, lines = (list: readonly (readonly Point[])[]) => toLines(list.map(movedLine));
   const lost = lines(LOST_WAYS), kept = lines([KEPT_WAY]), stones = toLines([...HOLLOW_WAYS.map(movedLine), TO_THE_HOLLOW]), dirt = lines(NEWER_DIRT), course = movedLine(along(FLOWER_RIVER, 9)), flowing = toLines([course], 1), spring = movedSpot(FLOWER_SPRING);
   const gone = (x: number, z: number) => lost(x, z) < 3.4 && kept(x, z) > 2;
@@ -204,7 +264,8 @@ export function withDivides(land: WorldMap): WorldMap {
     return Math.min(near, pool);
   };
   // Ponds that the new water or a new way would cut are gone.
-  const parted = (x: number, z: number) => Math.min(toGorge(x, z) - 8, flowing(x, z) - 7, laid(x, z) - 3, trodden(x, z) - 3);
+  const basin = deeper ? hollowRim(old) : null, toBasin = basin ? toLines([basin], 1) : () => 99;
+  const parted = (x: number, z: number) => Math.min(toBasin(x, z) - 3.4, toGorge(x, z) - 8, flowing(x, z) - 7, laid(x, z) - 3, trodden(x, z) - 3);
   const dry = pondsGone(old, size, parted, land);
   const shore = (x: number, z: number) => Math.min(dry(x, z) ? Math.max(6, old.shore(x, z)) : old.shore(x, z), fresh(x, z));
   const onLand = (x: number, z: number, far: number) => (far < 9 && shore(x, z) < 0.9 && over.every(b => length(b.x - x, b.z - z) > 7) ? 99 : far);
@@ -212,26 +273,10 @@ export function withDivides(land: WorldMap): WorldMap {
   const soil = (x: number, z: number) => Math.min(gone(x, z) ? 99 : earthen(x, z), onLand(x, z, trodden(x, z)));
   const path = (x: number, z: number) => Math.min(gone(x, z) ? 99 : old.path(x, z), onLand(x, z, Math.min(laid(x, z), trodden(x, z))));
 
-  // ---- steps down to the grove ----
-  const rim = roughly(movedLine(GROVE_RIM), 991), line = evenly(rim, 0.5), stairs: Stairs[] = [];
-  // The lower ground lies on the left: up the screen and to the right.
-  const sideOf = (dx: number, dz: number) => ({ dx: dz, dz: -dx });
-  const crossing = line.map(([x, z]) => path(x, z));
-  for (let i = 0; i < line.length; i++) { if (crossing[i]! > 1.4) continue; let best = i; for (; i < line.length && crossing[i]! <= 1.4; i++) if (crossing[i]! < crossing[best]!) best = i; const [x, z] = line[best]!, a = line[Math.max(0, best - 6)]!, b = line[Math.min(line.length - 1, best + 6)]!, long = length(b[0] - a[0], b[1] - a[1]); if (stairs.every(s => length(s.x - x, s.z - z) > 9)) stairs.push({ x, z, ...sideOf((b[0] - a[0]) / long, (b[1] - a[1]) / long) }); }
-  for (const share of [0.13, 0.42, 0.66, 0.86]) { let at = Math.round(line.length * share);
-    // Where its front is turned to the camera most, because the stairs show best there.
-    const seen = (i: number) => { const a = line[i - 6]!, b = line[i + 6]!, side = sideOf(b[0] - a[0], b[1] - a[1]); return (side.dx * SIN + side.dz * COS) / length(side.dx, side.dz); };
-    for (let i = Math.max(6, at - 50), from = at + 50; i < Math.min(from, line.length - 7); i++) if (seen(i) > seen(at)) at = i;
-    const [x, z] = line[at]!, a = line[at - 6]!, b = line[at + 6]!, long = length(b[0] - a[0], b[1] - a[1]); if (stairs.every(s => length(s.x - x, s.z - z) > 26)) stairs.push({ x, z, ...sideOf((b[0] - a[0]) / long, (b[1] - a[1]) / long) }); }
-  const drop: Drop = { rim, high: GROVE_HIGH, stairs }, seen = GROVE_HIGH * SEEN_DOWN, faces: Solid[] = [];
-  for (const [x, z, dx, dz] of line) {
-    const side = sideOf(dx, dz), front = side.dx * SIN + side.dz * COS > 0;
-    for (const share of front ? [0.15, 0.55, 0.95] : [0.1]) {
-      const at = { x: x + SIN * seen * share, z: z + COS * seen * share };
-      if (stairs.every(s => { const a = at.x - s.x, b = at.z - s.z, aside = Math.abs(a * s.dz - b * s.dx); return aside > STAIRS_WIDE + 0.45 || length(a, b) > 5; })) faces.push({ ...at, radius: 0.5 });
-    }
-  }
-  const toRim = toLines([rim], 1);
+  // ---- steps down to the grove and into the Hollow ----
+  const steps = [stepDown(roughly(movedLine(GROVE_RIM), 991), GROVE_HIGH, [0.13, 0.42, 0.66, 0.86], path)];
+  if (basin) steps.push(stepDown(basin, HOLLOW_HIGH, [0.27, 0.42, 0.58, 0.74, 0.9], path));
+  const drops = steps.map(s => s.drop), faces = steps.flatMap(s => s.faces), stairs = drops.flatMap(d => d.stairs), toRim = toLines(drops.map(d => d.rim), 1);
 
   // ---- rows of rocks ----
   const found: Scenery[] = [], decks: Deck[] = [], solids: Solid[] = [];
@@ -241,7 +286,7 @@ export function withDivides(land: WorldMap): WorldMap {
     for (let k = 0; k < 2; k++) {
       const off = (chance(i, n * 8 + k, 972) - 0.5) * 5, a = x - dz * off + (chance(i, n * 8 + k, 973) - 0.5) * 1.6, b = z + dx * off + (chance(i, n * 8 + k, 974) - 0.5) * 1.6, shape = Math.floor(chance(i, n * 8 + k, 975) * GREATS.length), { wide, most } = GREATS[shape]!;
       const big = Math.min(most, (0.9 + 2.3 * chance(i, n * 8 + k, 976) * chance(i, n * 8 + k, 977)) * (hollow ? 0.9 : 1.15)), reach = big * wide;
-      if (chance(i, n * 8 + k, 978) > 0.72 || a < 4 || b < 4 || a > size - 4 || b > size - 4 || path(a, b) < reach + 2.6 || shore(a, b) < reach + 0.5 || (old.hollow?.(a, b) ?? 0) > 0.5 !== hollow || found.some(s => length(s.x - a, s.z - b) < (s.size * 0.5 + reach) * 0.72)) continue;
+      if (chance(i, n * 8 + k, 978) > 0.72 || a < 4 || b < 4 || a > size - 4 || b > size - 4 || path(a, b) < reach + 2.6 || shore(a, b) < reach + 0.5 || (deeper && toRim(a, b) < reach + 3.5) || (old.hollow?.(a, b) ?? 0) > 0.5 !== hollow || found.some(s => length(s.x - a, s.z - b) < (s.size * 0.5 + reach) * 0.72)) continue;
       const open = [...Object.values(land.places?.gardens ?? {}), ...Object.values(land.places?.cairns ?? {})].every(([p, q]) => length(p - a, q - b) > 9) && [land.boss, land.arena].every(o => !o || length(o.x - a, o.z - b) > o.radius + 5);
       if (open) found.push({ id: FIRST + 80_000 + found.length, kind: 'rock', x: a, z: b, radius: Math.min(0.95, 0.5 * big), size: big, shape });
     }
@@ -274,7 +319,7 @@ export function withDivides(land: WorldMap): WorldMap {
   for (const s of found) { const key = Math.floor(s.z / CHUNK) * 1000 + Math.floor(s.x / CHUNK), list = byChunk.get(key); if (list) list.push(s); else byChunk.set(key, [s]); }
   const removed = new Set<number>(), scenery = (listsKnown() ? [] : land.scenery.filter(s => stays(s) || (removed.add(s.id), false))).concat(found);
   const wild: Wild = {
-    ...old, shore, path, earthen: soil, decks: [...old.decks ?? [], ...decks], drops: [drop], also: [river], start: (x, z) => inTheStart(x, z) && (toGorge(x, z) > 1.6 || toBridge(x, z) > 9), // beside a bridge it ends at the cliff, where the old stones stand
+    ...old, shore, path, earthen: soil, decks: [...old.decks ?? [], ...decks], drops, also: [river], start: (x, z) => inTheStart(x, z) && (toGorge(x, z) > 1.6 || toBridge(x, z) > 9), // beside a bridge it ends at the cliff, where the old stones stand
     stony: (x, z) => { const far = onLand(x, z, laid(x, z)); return Math.max(gone(x, z) ? 0 : stony(x, z), far > 5 ? 0 : Math.min(1, Math.max(0, Math.min(1.5 - far, soil(x, z) - 0.15)))); },
     scenery: (cx, cz) => { const key = (cz + 50) * 1000 + cx; let all = known.get(key); if (!all) known.set(key, all = [...old.scenery(cx, cz).filter(stays), ...byChunk.get(cz * 1000 + cx) ?? []]); return all; },
   };

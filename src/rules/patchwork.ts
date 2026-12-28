@@ -120,10 +120,9 @@ export interface ChainPart { starts?: 'hits' | 'kills' | 'hurt'; does?: 'uses' |
 export type Spell = 'fireball' | 'bolt' | 'heals' | 'knives';
 /** One patch of a chain on a board. next: which patches it sets off, by their places in board.pieces. fronts: the gear that it uses. */
 export interface Link extends ChainPart { from: number; item: ItemId; much: number; back: WearSlot | null; fronts: readonly WearSlot[]; next: readonly number[]; /** From element patches that point at it. */ elements: readonly Element[] }
-/** Milliseconds and tiles. step: from one patch to the next. rests: how long each waits before it does something again. grows, stored: the Efficacy that the rest of a chain gets from a Snowball and a full Jam Jar, and `most` is all it can pick up on its way. */
+/** Milliseconds and tiles. step: from one patch to the next. What a chain costs is all that limits it, see COSTS in spirit.ts. grows, stored: the Efficacy that the rest of a chain gets from a Snowball and a full Jam Jar, and `most` is all it can pick up on its way. */
 export const CHAIN = {
   step: 130, sees: 9, hits: 4, jar: 3, grows: 1, stored: 2, most: 3,
-  rests: { uses: 3000, bursts: 1500, echoes: 1500, casts: 1500, passes: 0, grows: 0, stores: 0, hurt: 1500 },
   burst: { damage: 10, reach: 2.6 }, echo: { part: 0.5, lasts: 3000 },
 } as const;
 /** How many steps most areas reach. */
@@ -181,7 +180,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   yellow_pendant: wear(one, 3), blue_pendant: wear(one, 3),
   fire_patch: elemental('fire'), lightning_patch: elemental('lightning'), life_patch: elemental('life'), wind_patch: elemental('wind'), shadow_patch: elemental('shadow'), radiance_patch: elemental('radiance'),
   friendship_braid: { cells: one, arrows: [[0, R]], charm: true, braids: true, most: 1 },
-  acorn_cup: bending({ most: 3 }, { most: 1, arrows: [[0, R]], binds: true }), honey_drop: bending({ on: 'life', plus: { 'heals.friends': 1 } }), night_owl: bending({ on: 'shadow', hold: SHADOWS.hunt.hold }), tinderbox: bending({ on: 'fire', hold: { deepens: { part: 0.1, hits: 1 } } }),
+  acorn_cup: bending({ most: 3 }, { most: 1, arrows: [[0, R]], binds: true }), honey_drop: bending({ on: 'life', plus: { 'heals.friends': 1 } }), night_owl: bending({ on: 'shadow', hold: SHADOWS.hunt.hold }), tinderbox: bending({ on: 'fire', adds: { flares: { part: 0.5 } } }),
 
   buckle: { cells: one, arrows: [[0, L], [0, R]], joins: true, free: true, most: 1 },
   forked_twig: { cells: [[0, 0], [1, 0], [2, 0], [1, 1]], arrows: [[0, L], [2, R]], passes: { in: 3 } },

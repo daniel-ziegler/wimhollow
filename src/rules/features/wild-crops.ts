@@ -1,4 +1,5 @@
 // Crops that grow wild, in worlds with gear: a few of each in its own part of the world. Picking one gives fruit, and the first of each kind a seed for the farm.
+import { givesMore } from './fed';
 import type { Adventure } from '../adventure';
 import { chance } from '../forest';
 import { bestSickle, CROPS, SICKLES, WILD, WILD_CROPS, WILD_KINDS, wildCrop, type CropId, type WildKind } from '../crops';
@@ -104,11 +105,14 @@ function* forest(a: Adventure, kind: keyof typeof AMOUNTS, salt: number, from: n
   return yield* pickFrom(land, kind, spots, salt + 2, s => land.isFree(s.x, s.z, ROOM) && alone(s) && free(s), most);
 }
 
+const foundNote = (adventure: Adventure, player: Player, crop: CropId) => `farming:found:${crop}:${adventure.key(player)}`;
+/** Whether they have picked this in the wild before. */
+export const hasFound = (adventure: Adventure, player: Player, crop: CropId) => adventure.recall(foundNote(adventure, player, crop)) === true;
 function pick(adventure: Adventure, player: Player, plant: Thing) {
-  const crop = wildCrop(plant)!, { fruit, seed } = CROPS[crop], note = `farming:found:${crop}:${adventure.key(player)}`, first = !adventure.recall(note);
+  const crop = wildCrop(plant)!, { fruit, seed } = CROPS[crop], note = foundNote(adventure, player, crop), first = !adventure.recall(note);
   const sickle = bestSickle(adventure.bag(player)), { seed: extra, more } = sickle ? SICKLES[sickle] : { seed: 0, more: 0 };
   adventure.change(plant, { gone: true, until: adventure.now + WILD.back });
-  adventure.give(player, { [fruit]: WILD.fruit + more, ...((first || adventure.random() < WILD.seed + extra) && { [seed]: 1 }) });
+  adventure.give(player, { [fruit]: WILD.fruit + more + Number(givesMore(adventure, player)), ...((first || adventure.random() < WILD.seed + extra) && { [seed]: 1 }) });
   if (sickle) tellReap(adventure, player, sickle, plant);
   justFound(adventure, player, fruit);
   gainXp(adventure, player, XP.gather, 'gather');
@@ -143,12 +147,12 @@ function plantOn(adventure: Adventure, left: { kinds: WildKind[]; now: { kind: W
   }
   return true;
 }
-/** Glowcaps and rose truffles lie in the Hollow as they always did. Taking one gives a spore for the farm the first time, and then this often. */
-const SPORES: { readonly [I in ItemId]?: CropId } = { glowcap: 'glowcap', rose_truffle: 'rose_truffle' }, SPORE = 0.1;
+/** Glowcaps and rose truffles lie in the Hollow as they always did, and edelweiss on the mountain. Taking one gives a spore for the farm the first time, and then this often. */
+const SPORES: { readonly [I in ItemId]?: CropId } = { glowcap: 'glowcap', rose_truffle: 'rose_truffle', edelweiss: 'edelweiss' }, SPORE = 0.1;
 export function sporeFrom(adventure: Adventure, player: Player, item: ItemId) {
   const crop = SPORES[item];
   if (!crop || !adventure.gear) return;
-  const note = `farming:found:${crop}:${adventure.key(player)}`, first = !adventure.recall(note), { seed } = CROPS[crop];
+  const note = foundNote(adventure, player, crop), first = !adventure.recall(note), { seed } = CROPS[crop];
   if (!first && adventure.random() >= SPORE) return;
   adventure.give(player, { [seed]: 1 });
   if (!first) return;

@@ -15,7 +15,8 @@ import { acornMaul, acornShield, bloomStaff, bluePendant, cloverBoots, harvestSi
 import { canoe } from './canoe';
 import { moonPiece } from './market/moon-piece';
 import { deeperBackpack, homewardButton } from './luggage';
-import { gardenPlot, lilyPail, pail, planter, shadeCover } from './planter';
+import { GARDEN_ITEMS } from './planter-kinds';
+import { gardenPlot, lilyPail, pail, planter, planterRow, shadeCover } from './planter';
 import { logLantern, stoneWall } from './yard';
 import { bellringer, cloudStaff, edelweissSpear, frostfang, moonsliver, birchBow, silverShield, stormStaff } from './gear/second-tier';
 import { silverKnives } from './gear/offhands';
@@ -44,14 +45,15 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   cloth_heart: charms.clothHeart, quilted_heart: charms.quiltedHeart, gem_heart: charms.gemHeart,
   golden_thimble: materials.goldenThimble, waking_coal: materials.wakingCoal, sky_bell: materials.skyBell, living_thread: materials.livingThread, ember: materials.ember, storm_pearl: materials.stormPearl, needle: materials.needle,
   stone_wall: () => ({ solid: stoneWall(0).scale(0.6, 0.6, 0.6) }), lantern: () => { const { solid, glow } = logLantern(); return { solid: solid.scale(0.42, 0.42, 0.42), glow: glow.scale(0.42, 0.42, 0.42) }; },
-  planter: () => ({ solid: planter().scale(0.6, 0.6, 0.6) }), shade_cover: () => ({ solid: shadeCover().translate(0.25, -0.2, 0).scale(0.55, 0.55, 0.55) }), garden_plot: () => ({ solid: gardenPlot().scale(0.34, 0.34, 0.34) }), pail: () => ({ solid: pail() }), pail_lily: () => ({ solid: lilyPail() }), cooking_fire: () => ({ solid: fireShape().scale(0.36, 0.36, 0.36) }), canoe: () => ({ solid: canoe().scale(0.36, 0.36, 0.36).translate(0, 0.03, 0) }),
+  planter: () => ({ solid: planter().scale(0.6, 0.6, 0.6) }), shade_cover: () => ({ solid: shadeCover(1, 1, 0.95).translate(0.05, -0.2, 0.05).scale(0.6, 0.6, 0.6) }), garden_plot: () => ({ solid: gardenPlot().scale(0.34, 0.34, 0.34) }), planter_row: () => ({ solid: planterRow(3).translate(-1, 0, 0).scale(0.3, 0.3, 0.3) }), long_planter: () => ({ solid: planterRow(6).translate(-2.5, 0, 0).scale(0.17, 0.17, 0.17) }), pail: () => ({ solid: pail() }), pail_lily: () => ({ solid: lilyPail() }), cooking_fire: () => ({ solid: fireShape().scale(0.36, 0.36, 0.36) }), canoe: () => ({ solid: canoe().scale(0.36, 0.36, 0.36).translate(0, 0.03, 0) }),
+  ...GARDEN_ITEMS,
   moon_piece: moonPiece, homeward_button: homewardButton, deeper_backpack: deeperBackpack,
   whet_amber: amberWhetstone, whet_silver: silverWhetstone,
   pick_stone: stonePick, pick_amber: amberPick, pick_silver: silverPick, dawnsilver, ...GEM_CHIPS, ...WOOD_ITEMS,
   ...CROP_ITEMS, ...DISH_SHAPES, fine_star_salad: fineSalad, ...SHINING_SHAPES,
   imp_thorn: trophies.impThorn, golden_mane: trophies.goldenMane, royal_honey: trophies.royalHoney, steady_stone: trophies.steadyStone, whirl_eye: trophies.whirlEye, whole_bell: trophies.wholeBell, golden_fleece: trophies.goldenFleece, whole_horn: trophies.wholeHorn, mountain_heart: trophies.mountainHeart, golden_wart: trophies.goldenWart, shear_blade: trophies.shearBlade, golden_clapper: trophies.goldenClapper,
   reed: materials.reed, moon_moss: materials.moonMoss, edelweiss: materials.edelweiss, bell_petal: materials.bellPetal, amber: materials.amber, ice_shard: materials.iceShard,
-  soft_fur: materials.softFur, beeswax: materials.beeswax, wobble_stone: materials.wobbleStone, whirl_feather: materials.whirlFeather, cloud_wool: materials.cloudWool, horn_chip: materials.hornChip, iron_nugget: materials.ironNugget,
+  soft_fur: materials.softFur, beeswax: materials.beeswax, grumble_honey: materials.grumbleHoney, wobble_stone: materials.wobbleStone, whirl_feather: materials.whirlFeather, cloud_wool: materials.cloudWool, horn_chip: materials.hornChip, iron_nugget: materials.ironNugget,
 };
 
 /** Where the fist holds what isn't held by its foot. */

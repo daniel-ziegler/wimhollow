@@ -73,3 +73,6 @@ export const MORE_SAND: readonly (Beach & { readonly inland?: number })[] = [
   // The mouth of the flower river.
   { x: 636, z: 410, wide: 14, inland: 9 },
 ];
+
+/** The middle of the wide part of the Mushroom Hollow, which lies lower than the woods around it. Its rim begins this way from there, at its neck, and goes around in so many turns of 1.5 degrees. */
+export const HOLLOW_MIDDLE = { x: 262, z: 238 } as const, HOLLOW_FROM: Point = [0.992, -0.125], HOLLOW_TURNS = 167;

@@ -2,7 +2,8 @@
 // "Copy this setup" makes a link that opens the same again. For a new kind of thing to try, such as cooking, add a section at the end.
 import { RARITIES } from '../../../rules/chopping';
 import { cookLevel, COOKS } from '../../../rules/cooks';
-import { DISH_IDS, DISHES, FINE_SALAD, INGREDIENTS, isShining } from '../../../rules/dishes';
+import { DISH_IDS, DISHES, FINE_SALAD, isShining } from '../../../rules/dishes';
+import { SPICE_IDS } from '../../../rules/spices';
 import { MADE } from '../../../rules/station';
 import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
 import { isLoose, isRecipeId, itemInfo, wearOf, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
@@ -141,9 +142,10 @@ export function craftPage(app: App) {
       takes(b, needs, where);
       return b;
     })).part,
-    loose(`Ingredients, ${SOME} for each click`, INGREDIENTS), loose('Ready to eat', ready, 1),
+    loose(`Ingredients and spices, ${SOME} for each click`, SPICE_IDS), loose('Ready to eat', ready, 1),
     row('Recipe book', button('Show every dish', () => asks({ dishes: 'all' })), button('Empty it', () => asks({ dishes: 'none' }))).part,
-    row('Your cooking level', ...COOKS.map((_, i) => pressed(button(`${i + 1}`, () => { asks({ cook: i + 1 }); setTimeout(mark, 200); }), () => cookLevel(cookbook.learned) === i + 1))).part);
+    row('Your cooking level', ...COOKS.map((_, i) => pressed(button(`${i + 1}`, () => { asks({ cook: i + 1 }); setTimeout(mark, 200); }), () => cookLevel(cookbook.learned) === i + 1))).part,
+    row('What a dish does in a fight', button('Call an enemy', () => asks({ foe: true }))).part);
 
   // ---- the place ----
   const place = inside(
@@ -178,6 +180,8 @@ export function craftPage(app: App) {
       setTimeout(() => {
         started = true;
         if (stage !== 3) know(stage);
+        // A test link fills the bag before anyone arrives. A page made with `npm run try` does it here.
+        if (__TRY__ && about) asks({ give: readBag(about.bag) });
         if (speed !== 1) asks({ speed });
         if (find) asks({ find });
         if (froze) app.say(frozeSays); else if (about) app.say(about.line);
@@ -185,6 +189,6 @@ export function craftPage(app: App) {
       }, 300);
     },
     changed: mark,
-    frame() { document.body.classList.toggle('in-bag', !!document.querySelector('#bag:not([hidden]), #bench:not([hidden])')); },
+    frame() { document.body.classList.toggle('in-bag', !!document.querySelector('#bag:not([hidden]), #bench:not([hidden]), #wares:not([hidden])')); },
   };
 }

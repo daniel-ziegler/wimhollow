@@ -70,7 +70,7 @@ const byTheRiver = (points: Layout['ponds'][number]) => points.some(([x, z]) => 
 const beforeCoast = (dirt = WIDE_DIRT) => wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true, true, true), byTheRiver, dirt);
 const riverWest = (dirt = WIDE_DIRT) => withCoast(beforeCoast(dirt), RIVER_WEST);
 /** The same land with the start on a plateau of its own, more room behind it, and rivers, rocks and steps between the areas. */
-const divided = () => withBridgesDry(withCoast(withDivides(withMoreRoom(withGlade(withIntroTrail(beforeCoast(CALM_DIRT)), NEAR_GLADE))), dividedOutline(RIVER_WEST)));
+const divided = (deeper = false) => withBridgesDry(withCoast(withDivides(withMoreRoom(withGlade(withIntroTrail(beforeCoast(CALM_DIRT)), NEAR_GLADE)), deeper), dividedOutline(RIVER_WEST)));
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {
@@ -140,6 +140,10 @@ export const LANDS = {
   'intro-4': () => withMarket(withGlade(withIntroTrail(riverWest(CALM_DIRT)), NEAR_GLADE)),
   /** For the world `divided`: as Becca drew it up, with the start on a plateau behind a deep river. See divided-map.ts. */
   'divided-1': () => withMarket(divided()),
+  /** The same with the Mushroom Hollow lower than the woods around it. */
+  'divided-2': () => withMarket(divided(true)),
+  /** The same with the ruined market on a larger, uneven plateau. */
+  'divided-3': () => withMarket(divided(true), 'large'),
   /** A small meadow for testing one thing at a time, see docs/guide/test-links.md. */
   'meadow-1': meadow,
   /** The same with a few trees and a pond, for ?test=craft. */
@@ -149,9 +153,9 @@ export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'divided-1', meadow: 'meadow-1', yard: 'yard-1' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'divided-3', meadow: 'meadow-1', yard: 'yard-1' } as const satisfies Record<string, LandName>;
 /** The lands before those that saves may still stand on. The build makes them ahead too, because a move needs the old land and the new one, and making one of them during the move once took longer than the hosting allows. */
-export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3'];
+export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2'];
 export type WorldName = keyof typeof WORLDS;
 /** The world everyone plays in, at the plain address: the bigger one with the guided start. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. `intro` is the same with a save of its own: the first 15 minutes were tried there before they came to `wide`. `meadow` is only for test links (?test) and never on a server. */
 export const HOME = 'wide' satisfies WorldName;

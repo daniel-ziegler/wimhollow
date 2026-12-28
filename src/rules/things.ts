@@ -53,8 +53,8 @@ export const THINGS = {
   pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false, until: 0 }, use: s => (s.gone ? null : 'Take') },
   /** 0 is a planted seed, 1 a sprout, 2 has buds and 3 is ready to pick. until says when the next stage comes. See features/plants.ts. */
   gem_plant: { name: 'Gem plant', radius: 0, state: { stage: 0, until: 0 }, use: s => (Number(s.stage) >= 3 ? 'Pick' : null) },
-  /** crop is what grows in it, by its name in crops.ts, with the same stages. wet says when the soil dries, and days on how many days it was watered. The four planters of a garden plot share a bed. See features/farming.ts. */
-  planter: { name: 'Planter', radius: 0.4, state: { crop: '', stage: 0, until: 0, wet: 0, days: 0, bed: 0, turn: 0, faster: 1, cover: 0 }, use: s => (s.crop ? (Number(s.stage) >= 3 ? 'Pick' : null) : 'Plant') },
+  /** crop is what grows in it, by its name in crops.ts, with the same stages. wet says when the soil dries, and days on how many days it was watered. The four planters of a garden plot share a bed. home, arch, left and right are the frame, the arch and the trinkets on it (planters.ts), lit says that a starlit fruit hangs on the ripe plant, golden that it came from an heirloom seed, and bee when a bee helps there again (features/bee.ts). See features/farming.ts. */
+  planter: { name: 'Planter', radius: 0.4, state: { crop: '', stage: 0, until: 0, wet: 0, days: 0, bed: 0, turn: 0, faster: 1, cover: 0, home: '', arch: 0, left: '', right: '', lit: 0, golden: 0, bee: 0 }, use: s => (s.crop ? (Number(s.stage) >= 3 ? 'Pick' : null) : 'Plant') },
   /** Crops that grow wild, back after a while. See features/wild-crops.ts. */
   wild_dewberry: { name: 'Dewberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_bellsquash: { name: 'Bellsquash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },

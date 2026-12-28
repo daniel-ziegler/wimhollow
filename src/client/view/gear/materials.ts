@@ -82,6 +82,14 @@ export const beeswax = (): Shape => {
   return { solid: join(cells.map(([x, up], i) => { const frame = hex(0.084); frame.holes.push(new THREE.Path(hex(0.058).getPoints().reverse())); return soft(faceted(slab(frame, 0.1, 0.006)).translate(x * w, y + up * w, 0), i % 2 ? [0xc07a28, 0xf3b944, 0xffe08a] : [0xc98530, 0xf8c551, 0xffe79a]); })),
     glow: join([...cells.map(([x, up], i) => soft(faceted(slab(hex(0.062), 0.05, 0)).translate(x * w, y + up * w, -0.0), i === 0 || i === 3 || i === 6 ? [0xd97a14, 0xf59a20, 0xffc04a] : [0x9c5a24, 0xb96f2a, 0xc98234])), round(tube([[-0.07, 0.13, 0.05], [-0.07, 0.07, 0.062], [-0.07, 0.03, 0.06]], t => 0.022 + 0.014 * t, 8, 10), [0xd97a14, 0xffac2e, 0xffd873])]) };
 };
+/** A small clay pot that runs over with honey, and a wooden dipper in it. */
+export const grumbleHoney = (): Shape => {
+  const HONEY: Tones = [0xd97a14, 0xffac2e, 0xffdc7a], CLAY: Tones = [0x8a4a34, 0xc9805a, 0xeeb083];
+  return { solid: join([round(turned([[0, 0], [0.12, 0], [0.19, 0.06], [0.205, 0.15], [0.17, 0.235], [0.185, 0.265], [0.17, 0.285], [0, 0.27]], 26, 32), CLAY), round(new THREE.TorusGeometry(0.202, 0.012, 7, 30).rotateX(Math.PI / 2), TONES.cream, [0, 0.13, 0]),
+    round(tube([[0.02, 0.27, 0], [0.09, 0.4, 0], [0.16, 0.53, 0]], () => 0.017, 8, 8), TONES.wood)]),
+    glow: join([round(ball(24, 14), HONEY, [0, 0.275, 0], O, [0.165, 0.05, 0.165]), ...([[0.02, 0.19, 0.13], [-0.1, 0.165, 0.09], [0.115, 0.15, 0.075]] as const).map(([x, z, long]) => round(tube([[x, 0.28, z * 0.8], [x * 1.12, 0.25, z * 1.06], [x * 1.16, 0.25 - long, z * 1.1]], t => 0.026 + 0.014 * t, 10, 10), HONEY)),
+      ...[0, 1, 2].map(i => round(ball(16, 8), HONEY, [0.045 + i * 0.022, 0.325 + i * 0.042, 0], [0, 0, -0.48], [0.062 - Math.abs(i - 1) * 0.012, 0.018, 0.062 - Math.abs(i - 1) * 0.012]))]) };
+};
 /** Three round stones that don't quite balance. */
 export const wobbleStone = () => one(...([[0, 0.085, 0.17, 0.085, 0.03, [0x68617c, 0xa59aa8, 0xd8cec8]], [-0.035, 0.235, 0.13, 0.075, -0.14, [0x3f7f7c, 0x74bdaf, 0xb6e4cf]], [0.03, 0.365, 0.09, 0.06, 0.2, [0xb0683c, 0xe9ac66, 0xffd99c]]] as const).map(([x, y, w, h, lean, tones]) => round(ball(22, 16), tones, [x, y, 0], [0, 0, lean], [w, h, w * 0.86], c => times(c, 1 + 0.06 * Math.sin(c.p.x * 30 + y * 40) * Math.sin(c.p.y * 34)))));
 const WHIRL: Flat = [[0.1, 0.0], [0.17, 0.14], [0.14, 0.32], [-0.02, 0.41], [-0.16, 0.33], [-0.16, 0.2], [-0.05, 0.16], [0.0, 0.23]];

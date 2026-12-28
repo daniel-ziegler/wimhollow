@@ -16,6 +16,13 @@ const turnedBy = (parts: THREE.BufferGeometry[], quarter: number) => parts.map(p
 export const planterBox = () => join([0, 1, 2, 3].flatMap(i => turnedBy([...side(-0.42, 0.42), ...post(-0.44, -0.44)], i)));
 /** The corner of a plot toward -x and -z. A `turn` of the thing makes the other three of it. */
 export const plotCorner = () => join([...side(-0.42, 0.5), ...turnedBy(side(-0.5, 0.42), 1), ...post(-0.44, -0.44)]);
+/** One square of a row along x, which begins with `nth` 0. */
+export function rowPart(long: number, nth: number) {
+  const from = nth ? -0.5 : -0.42, to = nth < long - 1 ? 0.5 : 0.42, ends = [...side(-0.42, 0.42), ...post(-0.44, -0.44), ...post(0.44, -0.44)];
+  return join([...side(from, to), ...turnedBy(side(-to, -from), 2), ...(nth ? [] : turnedBy(ends, 1)), ...(nth < long - 1 ? [] : turnedBy(ends, 3)),
+    // The long one has a pair of posts in its middle, too.
+    ...(long > 4 && nth === long / 2 - 1 ? [...post(0.5, -0.44), ...post(0.5, 0.44)] : [])]);
+}
 /** Turned earth, dry or wet. In a plot it reaches over to the next planter. */
 export function earth(wet: boolean, whole: boolean): THREE.BufferGeometry {
   const wide = whole ? 0.86 : 1, rows = 10, shape = new THREE.PlaneGeometry(wide, wide, rows * 2, rows).rotateX(-Math.PI / 2), at = shape.getAttribute('position');
@@ -29,21 +36,54 @@ export function earth(wet: boolean, whole: boolean): THREE.BufferGeometry {
 export const planter = () => join([planterBox(), earth(false, true)]);
 export const gardenPlot = () => join([[-0.5, -0.5], [-0.5, 0.5], [0.5, 0.5], [0.5, -0.5]].flatMap(([x, z], turn) => [put(plotCorner(), [x!, 0, z!], [0, turn * Math.PI / 2, 0]), put(earth(false, false), [x!, 0, z!])]));
 
+export const planterRow = (long: number) => join(Array.from({ length: long }, (_, i) => [put(rowPart(long, i), [i, 0, 0]), put(earth(false, false), [i, 0, 0])]).flat());
+
 const NIGHT: Tones = [0x2c3a78, 0x4f63ae, 0x8a9be0], HEM: Tones = [0xb9a58c, 0xfff0cc, 0xffffff];
-/** A cloth the color of the night sky over the back half of a planter, like the hood of a cradle, on two bent twigs. It stays inside the planter's square and is open toward the camera, so that people see what grows. It stands on the ground beside the soil. */
-export function shadeCover(): THREE.BufferGeometry {
-  const foot = 0.85, over = (r: number, many = 48) => Array.from({ length: many + 1 }, (_, i) => { const a = i / many * Math.PI; return [Math.cos(a) * (0.47 + r), foot + Math.sin(a) ** 0.8 * (0.73 + r)] as const; });
-  const from = -0.5, to = 0, shape = new THREE.Shape([...over(0.012), ...over(-0.012).reverse()].map(([x, y]) => new THREE.Vector2(x, y)));
-  const cloth = put(new THREE.ExtrudeGeometry(shape, { depth: to - from, bevelEnabled: false }), [from, 0, 0], [0, Math.PI / 2, 0]);
-  // The lower edge of the cloth hangs in waves.
-  const at = cloth.getAttribute('position');
-  for (let i = 0; i < at.count; i++) if (at.getY(i) < foot + 0.02) at.setY(i, at.getY(i) - 0.06 - 0.03 * Math.cos((at.getX(i) - from) / (to - from) * Math.PI * 2));
-  cloth.computeVertexNormals();
-  const edge = (x: number) => soft(tube(over(0.004).map(([z, y], i, all) => [x, i % (all.length - 1) ? y : y - 0.09, z] as Three), () => 0.02, 56, 7), HEM);
-  const twig = (x: number) => [-1, 1].map(s => soft(tube([[x, 0.2, s * 0.43], [x + 0.015, 0.5, s * 0.46], [x, foot + 0.12, s * 0.452]], t => 0.03 - 0.008 * t, 6, 7), TONES.bark));
-  const star = (t: number, x: number, r: number) => { const a = t * Math.PI, y = foot + Math.sin(a) ** 0.8 * 0.744, z = Math.cos(a) * 0.484, out = new THREE.Vector3(0, (y - foot) / 0.48, z / 0.23).normalize(), side = new THREE.Vector3(1, 0, 0), up = side.clone().cross(out), mid = new THREE.Vector3(x, y, z).addScaledVector(out, 0.012);
-    return mark(mid.clone().addScaledVector(out, 0.008), Array.from({ length: 10 }, (_, i) => { const b = i * Math.PI / 5, k = i % 2 ? r * 0.45 : r; return mid.clone().addScaledVector(side, Math.sin(b) * k).addScaledVector(up, Math.cos(b) * k); }), out, TONES.gold); };
-  return join([soft(cloth, NIGHT), edge(from + 0.01), edge(to), ...twig(from + 0.03), ...twig(to - 0.02), ...([[0.16, -0.2, 0.05], [0.27, -0.38, 0.035], [0.33, -0.1, 0.04], [0.45, -0.28, 0.055], [0.6, -0.12, 0.035]] as const).map(([t, x, r]) => star(t, x, r))]);
+/** How high the cloth of a shade cover hangs: so high that the camera, which looks down on it, still sees what grows under it. And how tall a plant may be there: a taller one is drawn smaller. */
+const CLOTH = 1.7;
+export const UNDER_CLOTH = 1;
+/** A three-cornered cloth in the color of the night sky, tied to three twigs around a planter. It hangs through in the middle and along its edges, and has soft folds toward its ties. The corner toward the camera is open, so that nothing stands in front of the plant.
+ * wide, deep: how many squares it reaches over along x and z, as for a long planter, whose middle is then at 0. A row has several cloths, which share their twigs. tall: how high it hangs, lower in the hand and the bag. */
+export function shadeCover(wide = 1, deep = 1, tall = CLOTH): THREE.BufferGeometry {
+  // Everything is made along x. A row along z is its mirror image.
+  const flip = deep > wide, long = Math.max(wide, deep), count = long > 1 ? Math.ceil(long / 1.5) : 1, half = long / 2 - 0.05, step = half * 2 / count, side = 0.45, BACK = -0.1;
+  const spot = (x: number, y: number, z: number) => flip ? new THREE.Vector3(z, y, x) : new THREE.Vector3(x, y, z);
+  const twig = (x: number, z: number, up: number): THREE.BufferGeometry => {
+    const at = (k: number, back: number, y: number): Three => { const p = spot(x * k, y, z * k); return [p.x - back, y, p.z - back]; };
+    return soft(tube([at(0.96, BACK, 0.2), at(0.97, BACK * 0.5, tall * 0.53), at(1, 0, up + 0.07)], t => 0.026 - 0.008 * t, 7, 7), TONES.bark);
+  };
+  const FAR = tall + 0.05, NEAR = tall - 0.02;
+  const sail = (nth: number): THREE.BufferGeometry[] => {
+    const from = -half + nth * step, tilt = nth * 2.1;
+    /** Where the cloth is. a, b, c: how near the spot is to the tie at the back left, back right and front left. Together they are 1. */
+    const on = (a: number, b: number, c: number, over = 0) => {
+      const back = a * b * 4 * (1 - c), left = a * c * 4 * (1 - b), front = b * c * 4 * (1 - a);
+      // The edges are cut a little hollow, as on a sail.
+      const x = from + 0.02 + b * (step - 0.04) + 0.05 * left - 0.02 * front, z = -side + c * side * 2 + 0.05 * back - 0.02 * front;
+      const folds = [[a, b - c], [b, c - a], [c, a - b]].reduce((all, [near, across], i) => all + Math.sin(across! / (1.05 - near!) * 7 + i * 2 + tilt) * near! * near! * (1 - near!), 0);
+      return spot(x, FAR * (a + b) + NEAR * c - (0.075 * (back + left) + 0.12 * front) - 2.6 * a * b * c + 0.05 * folds + over, z);
+    };
+    // A square board, drawn together at the first tie.
+    const cloth = new THREE.BoxGeometry(1, 0.02, 1, 14, 1, 14), at = cloth.getAttribute('position');
+    for (let i = 0; i < at.count; i++) { const u = 0.03 + 0.97 * (at.getX(i) + 0.5), v = at.getZ(i) + 0.5, p = on(1 - u, u * (1 - v), u * v, at.getY(i)); at.setXYZ(i, p.x, p.y, p.z); }
+    if (flip) { const index = cloth.getIndex()!; for (let i = 0; i < index.count; i += 3) { const k = index.getX(i); index.setX(i, index.getX(i + 1)); index.setX(i + 1, k); } }
+    cloth.computeVertexNormals();
+    const hem = (way: (t: number) => THREE.Vector3) => soft(tube(Array.from({ length: 11 }, (_, i): Three => { const p = way(i / 10); return [p.x, p.y, p.z]; }), () => 0.015, 24, 6), HEM);
+    const star = (b: number, c: number, r: number, turn: number) => mark(on(1 - b - c, b, c, 0.022), Array.from({ length: 10 }, (_, i) => { const w = i * Math.PI / 5 + turn, k = i % 2 ? r * 0.45 : r, bb = b + Math.sin(w) * k / step, cc = c + Math.cos(w) * k / (side * 2); return on(1 - bb - cc, bb, cc, 0.022); }), new THREE.Vector3(0, 1, 0), TONES.gold);
+    return [soft(cloth, NIGHT), hem(t => on(1 - t, t, 0)), hem(t => on(1 - t, 0, t)), hem(t => on(0, 1 - t, t)),
+      ...([[0.32, 0.33, 0.1], [0.62, 0.14, 0.052], [0.13, 0.62, 0.06], [0.16, 0.14, 0.045]] as const).map(([b, c, r], k) => star(b, c, r, 0.733 + k * 0.5)), twig(from, side, NEAR), ...(nth ? [] : [twig(from, -side, FAR)]), twig(from + step, -side, FAR)];
+  };
+  return join(Array.from({ length: count }, (_, i) => sail(i)).flat()).translate(BACK, 0, BACK);
+}
+/** The same shape as it looks in the shade of a cover: darker and bluer. k: how much of its light is left. */
+export function inShade(shape: THREE.BufferGeometry, k = 1): THREE.BufferGeometry {
+  const dim = shape.clone();
+  for (const name of ['color', 'aDeep', 'aPale']) {
+    const list = dim.getAttribute(name);
+    // The light tone also carries marks for the paint, as whole numbers on top. See ink.ts.
+    if (list) for (let i = 0; i < list.count; i++) [0.5, 0.54, 0.76].forEach((part, c) => { const all = list.getComponent(i, c), over = name === 'aPale' && all > 1.5 ? (all > 3.5 ? 4 : 2) : 0; list.setComponent(i, c, over + (all - over) * part * k); });
+  }
+  return dim;
 }
 
 /** Half as wide as the inside of a pail is at this height. */

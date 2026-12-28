@@ -308,13 +308,15 @@ export class Tip {
   private lit: Element | null = null;
   private readonly thread = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   private readonly ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  /** Marks what it is about, and leads a thread from there to the card. The ring around it lies on top of everything, and the thread runs below all that is sewn on (patchwork.css). */
+  /** Marks what it is about, and leads a thread from there to the card. Both lie on top of all that is sewn on and never catch the mouse (patchwork.css), the ring above the thread. */
   private ties(on: HTMLElement, page: Element) {
     if (this.lit !== on) { this.lit?.classList.remove('asked'); on.classList.add('asked'); this.lit = on; }
-    const field = page.querySelector('.field')!, { left, top } = field.getBoundingClientRect(), list = on.closest('.tray')?.getBoundingClientRect(), own = aroundAll(squaresOf(on)), card = this.card.getBoundingClientRect();
-    // From the middle of it, or from the edge of the list.
+    const field = page.querySelector('.field')!, { left, top } = field.getBoundingClientRect(), list = on.closest('.tray')?.getBoundingClientRect(), squares = squaresOf(on), own = aroundAll(squares), card = this.card.getBoundingClientRect();
+    // From the edge of it that faces the card, so that its own picture stays free, or from the edge of the list.
     const beside = card.left >= own.right - 1, mid = (a: number, b: number) => (a + b) / 2, within = (n: number, least: number, most: number) => Math.max(least, Math.min(n, Math.max(least, most)));
-    const from = beside ? { x: list ? Math.max(own.right, list.right) : mid(own.left, own.right), y: mid(own.top, own.bottom) } : { x: mid(own.left, own.right), y: list ? Math.max(own.bottom, Math.min(list.bottom, card.top)) : mid(own.top, own.bottom) };
+    /** The middle of the squares at that edge. Where they stand apart, as in a U, of one of them. */
+    const along = (at: (s: DOMRect) => boolean, a: 'top' | 'left', b: 'bottom' | 'right') => { const ends = squares.filter(at), all = mid(Math.min(...ends.map(s => s[a])), Math.max(...ends.map(s => s[b]))); return ends.some(s => s[a] - 1 <= all && all <= s[b] + 1) ? all : mid(ends[0]![a], ends[0]![b]); };
+    const from = beside ? { x: list ? Math.max(own.right, list.right) : own.right, y: along(s => s.right > own.right - 2, 'top', 'bottom') } : { x: along(s => s.bottom > own.bottom - 2, 'left', 'right'), y: list ? Math.max(own.bottom, Math.min(list.bottom, card.top)) : own.bottom };
     const to = beside ? { x: card.left, y: within(from.y, card.top + 26, card.bottom - 26) } : { x: within(from.x, card.left + 26, card.right - 26), y: card.top };
     const x = (n: number) => (n - left).toFixed(1), y = (n: number) => (n - top).toFixed(1), half = beside ? mid(from.x, to.x) : mid(from.y, to.y);
     const way = `M${x(from.x)} ${y(from.y)}C${beside ? `${x(half)} ${y(from.y)} ${x(half)} ${y(to.y)}` : `${x(from.x)} ${y(half)} ${x(to.x)} ${y(half)}`} ${x(to.x)} ${y(to.y)}`;
@@ -322,7 +324,7 @@ export class Tip {
     const tab = beside ? `M${x(to.x + 3)} ${y(to.y - 11)}l-13 11l13 11z` : `M${x(to.x - 11)} ${y(to.y + 3)}l11 -13l11 13z`;
     this.thread.setAttribute('class', `thread${this.pin ? ' stays' : ''}`); this.thread.setAttribute('aria-hidden', 'true');
     this.thread.innerHTML = `<path class="under" d="${way}"/><path class="over" d="${way}"/><path class="tab" d="${tab}"/>`;
-    if (this.thread.parentElement !== field) field.querySelector('.magic')!.after(this.thread);
+    if (this.thread.parentElement !== field) field.querySelector('.cloths')!.after(this.thread);
     const edge = on.querySelector('.halo path')?.getAttribute('d'), svg = (on as Partial<SVGElement>).ownerSVGElement;
     if (!edge || !svg) { this.ring.remove(); return; }
     this.ring.setAttribute('class', `ring${this.pin ? ' stays' : ''}`); this.ring.setAttribute('aria-hidden', 'true'); this.ring.setAttribute('viewBox', svg.getAttribute('viewBox')!);
