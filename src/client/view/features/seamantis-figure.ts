@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Core } from './cores';
 import { BOSS } from '../../../rules/features/bosses';
-import { MANTIS } from '../../../rules/features/bosses/seamantis';
+import { MANTIS, THROW } from '../../../rules/features/bosses/seamantis';
 import { even, eye, MARK, spot } from '../face';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
@@ -165,7 +165,7 @@ export class SeamantisFigure extends BossFigure {
       part = String(next); quick = 20; y += Math.sin(over(age, lands - 0.45, lands) * Math.PI) * 0.95 - hit * (1 - rest) * 0.3; tuck = Math.sin(over(age, lands - 0.45, lands) * Math.PI) * 0.5; tall = up * (1 - hit) * 0.08 - hit * (1 - rest) * 0.1; bodyZ = hit * 0.35 * (1 - rest); spread += up * 0.3 * (1 - rest);
       open = 0.05; py += up * 0.75 * (1 - hit) - hit * 0.55 * (1 - rest); rx = 0.32 - up * 0.75 * (1 - hit) + hit * 1 * (1 - rest); pz += hit * 0.15 * (1 - rest); lean = -up * 0.25 * (1 - hit) + hit * 0.48 * (1 - rest); fast = 26;
     } else if (act === 'tie') {
-      const { throws, lasts } = MANTIS.tie, back = over(age, 0, throws - 0.15), cast = over(age, throws - 0.13, throws + 0.08), rest = over(age, throws + 0.2, lasts);
+      const { throws } = THROW, lasts = throws + 0.6, back = over(age, 0, throws - 0.15), cast = over(age, throws - 0.13, throws + 0.08), rest = over(age, throws + 0.2, lasts);
       twist = (0.85 * back * (1 - cast) - 0.9 * cast) * (1 - rest); spin = -over(age, 0.12, throws + 0.05) * Math.PI * 2; y += Math.sin(over(age, 0.12, throws + 0.1) * Math.PI) * 0.45; spread += Math.sin(over(age, 0.12, lasts) * Math.PI) * 0.4; bodyZ = cast * 0.4 * (1 - rest); bank = -twist * 0.2; ry = -twist; rz = twist * 0.6; px = -Math.sin(twist) * 0.9; py += back * 0.3 * (1 - cast); headZ += 0.2 * back * (1 - rest); fast = 18;
     } else if (act === 'shade') {
       // Low along the ground, as if it were cloth.
@@ -218,5 +218,18 @@ export class SeamantisFigure extends BossFigure {
 
 /** A needle that comes up out of the ground, with its eye on top. */
 export const needle = () => join([part(new THREE.CylinderGeometry(0.05, 0.035, 1.15, 10), STEEL, 0, 0.55), part(put(new THREE.TorusGeometry(0.075, 0.03, 7, 16), [0, 1.22, 0], [0, 0, 0], [0.8, 1.6, 1]), STEEL)]);
+const BOW = 0xe23a42, TAILS = 0xb3263a;
+/** The bow in the middle of her thread, which people hit to break it. */
+export const knot = () => join([
+  part(put(new THREE.SphereGeometry(0.17, 16, 12), [0, 0, 0], [0, 0, 0], [1.05, 0.95, 0.9]), BOW),
+  ...[-1, 1].flatMap(s => [
+    part(put(new THREE.TorusGeometry(0.17, 0.062, 9, 24), [s * 0.29, 0.08, 0], [0, 0, s * 0.35], [1.25, 0.85, 1]), BOW),
+    part(put(new THREE.CapsuleGeometry(0.052, 0.26, 5, 10), [s * 0.15, -0.23, 0.03], [0, 0, s * 0.5]), TAILS),
+  ]),
+]);
+/** A piece of thread that has come loose from it, from its middle outward. */
+export const wisp = () => join([part(put(new THREE.CapsuleGeometry(0.028, 0.34, 4, 8), [0, 0.3, 0], [0, 0, 0.12]), TAILS), part(put(new THREE.CapsuleGeometry(0.026, 0.14, 4, 8), [-0.09, 0.53, 0], [0, 0, 0.75]), TAILS)]);
+/** One for each hit that it takes, over the knot: bright while it is still to come. */
+export const bead = (left: boolean) => () => part(new THREE.SphereGeometry(left ? 0.1 : 0.075, 14, 10), left ? 0xff6a5e : 0x4a3340);
 /** The big wooden button that thread hangs on. */
 export const button = () => join([part(new THREE.CylinderGeometry(0.62, 0.66, 0.2, 32), woods[3], 0, 0.1), part(put(new THREE.TorusGeometry(0.56, 0.07, 8, 32), [0, 0.21, 0], [Math.PI / 2, 0, 0]), woods[2]), ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => bare(part(new THREE.CylinderGeometry(0.085, 0.085, 0.02, 12), woods[0], x! * 0.16, 0.205, z! * 0.16)))]);

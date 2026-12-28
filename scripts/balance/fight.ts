@@ -12,10 +12,14 @@ import { isIn } from '../../src/rules/features/bosses/marks';
 import { Seamantis } from '../../src/rules/features/bosses/seamantis';
 import { BOSS_IDS, grudgesOf, TOAD_ID } from '../../src/rules/features/grudges';
 import { TOAD, toadOf, wakeToad } from '../../src/rules/features/toad';
+import { useRemade } from '../../src/rules/features/kinds/remade';
 import type { ItemId } from '../../src/rules/items';
 import { LANDS } from '../../src/rules/lands';
 import { cellsOf, isPatch, MOST_POCKETS, pieceOf, unpack } from '../../src/rules/patchwork';
 import { World, type Player } from '../../src/rules/world';
+
+// "NEW=on npm run balance" fights the new version of a boss, where there is one.
+useRemade(process.env.NEW === 'on');
 
 export type BossName = 'seamantis' | 'wartlock' | 'bellwether';
 export type Pieces = readonly (readonly (string | number)[])[];

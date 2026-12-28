@@ -77,6 +77,8 @@ function through(keys: readonly (readonly [number, number])[]): (ms: number) => 
 }
 
 const held = (v: number, ms: number, cap: number) => Math.max(-cap, Math.min(cap, v * ms));
+/** In so many milliseconds the body can draw back as far as the whole strike goes. */
+const SETTLED = 170;
 /** How far a part may be carried by its speed on its way, so that it doesn't look like another swing. */
 const mostOf = (p: PartOf, way: number) => Math.max(Math.abs(way) * 1.5, p === 'yaw' ? 3 : p === 'elev' ? 1.8 : p === 'armYaw' ? 1.2 : p === 'drop' || p === 'lz' || p === 'rz' ? 3 : 0.8);
 /** How fast it is as a strike sets off, for the whole way there. The longer that takes, the more it gathers first. */
@@ -93,6 +95,9 @@ export function whipped({ cut, at, rests, next, sweeps, own, lofts }: Whipped, w
     if (lofts && own && (p === 'yaw' || p === 'elev')) leg.leaves *= 0.12;
     // From standing the blade first goes up and then back, or it would come out the way it went in.
     const rises = sweeps && p === 'elev' ? 1.3 * much * (1 - clamp(Math.abs(sped?.yaw ?? 0) / 0.002)) : 0;
+    // With hardly any time to draw back, the body only goes part of the way, and the strike takes up the rest. All of it in one or two pictures looked like a jolt.
+    const wants = leg.a - from, most1 = Math.abs(leg.b - leg.a) * leg.begins / SETTLED, short = BLADE.has(p) || leg.begins > 90 ? 0 : Math.sign(wants) * Math.max(0, Math.abs(wants) - most1);
+    if (short) { const { at: whole, begins, ends } = leg, less = (ms: number) => { const t = clamp((ms - begins) / (ends - begins)); return short * (1 - t * t * (3 - 2 * t)); }; leg.at = ms => whole(ms) - less(ms); leg.a -= short; }
     const came = held(fast, leg.begins, most) + rises, sets = arrives(leg, leg.begins, most);
     // A long way back goes quickly at first, and slows down as it gathers.
     const slows = 1 + 0.7 * clamp((leg.begins - 90) / 150), stays = (cut.stays ?? 0) * (next?.turns ? 0.1 : 0.6), rise = stays / 4.5;

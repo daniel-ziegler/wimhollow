@@ -5,7 +5,7 @@ import { reachOf, type Mark } from '../../../rules/features/bosses/marks';
 import { ON_GROUND } from '../ink';
 import { COLORS } from '../palette';
 
-const { corals, golds } = COLORS, STITCH = 0xfff3dc;
+const { corals, golds } = COLORS, STITCH = 0xfff3dc, THREAD = 0xe23a42;
 type Point = readonly [x: number, z: number];
 const around = (n: number, at: (a: number) => Point, from = -Math.PI, to = Math.PI): Point[] => Array.from({ length: n + 1 }, (_, i) => at(from + (to - from) * i / n));
 const out = (a: number, r: number): Point => [Math.sin(a) * r, Math.cos(a) * r];
@@ -60,6 +60,8 @@ export class Marks {
     lay(band(points, 0.07), golds[3], 0.95, -3);
     if (mark.shape === 'lane' && look === 'stitch') lay(band([[0, 0.2], [0, mark.long - 0.2]], 0.13, 0.34), STITCH, 0.95, -2);
     if (mark.shape === 'lane' && look === 'seam') lay(band([[0, 1], [0, mark.long - 0.1]], 0.16, 0.16), STITCH, 0.8, -2);
+    // The red thread that she is about to throw.
+    if (mark.shape === 'lane' && look === 'thread') { lay(band([[0, 0.8], [0, mark.long - 0.6]], 0.17, 0.4), THREAD, 1, -2); lay(band([[-0.3, mark.long - 0.75], [0, mark.long - 0.25], [0.3, mark.long - 0.75]], 0.13), THREAD, 1, -2); }
     // Which way a charge goes.
     if (mark.shape === 'lane' && (look === '' || look === 'trick')) for (let z = 1.6; z < mark.long - 0.5; z += 1.7) lay(band([[-0.42, z], [0, z + 0.42], [0.42, z]], 0.13), look ? golds[2] : golds[3], 0.75, -2);
     const { x, z } = mark; group.position.set(x, 0.05, z);
