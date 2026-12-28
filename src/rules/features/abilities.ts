@@ -10,7 +10,7 @@ import { raiseShield } from './guard';
 import { balm } from './healing';
 import { wrap } from './imps';
 import { release, surged, surgeOf } from './release';
-import { rightOf } from '../clicks';
+import { rightOf, rightWait } from '../clicks';
 import { SPIRIT } from '../spirit';
 
 export type PressSlot = 'offhand' | 'pendant';
@@ -44,19 +44,23 @@ export function readyAgain(adventure: Adventure, player: Player, slot: PressSlot
   adventure.news('abilities', { slot, ready: 0, every: 0 } satisfies AbilityNews as Note, player);
 }
 
+/** What a press uses: a weapon that takes both hands is its own off-hand. */
+const pressed = ({ slots }: Build, press: PressSlot): SlotBuild | null => slots[press] ?? (press === 'offhand' && slots.weapon && takesBoth(slots.weapon.item) ? slots.weapon : null);
+/** How long it waits, with its board. With the newer kind of gear the wait of a right click is in clicks.ts, and a Pocket Watch shortens it here, because a weapon's own speed is about its swings. */
+const everyOf = (build: Build, piece: SlotBuild, ability: Ability): number => { const right = rightWait(piece.item); return right ? (right / piece.quicker) * (1 - build.cools) : ability.wait / piece.quicker; };
 /** Makes it ready this much sooner, in milliseconds. */
 export function sooner(adventure: Adventure, player: Player, slot: PressSlot, ms: number) {
-  const piece = buildOf(adventure, player).slots[slot], ability = piece && ABILITIES[piece.item], all = waitsIn(adventure), key = `${adventure.key(player)}:${piece?.item}`, left = Math.max(0, (all.get(key) ?? 0) - adventure.now - ms);
+  const build = buildOf(adventure, player), piece = pressed(build, slot), ability = piece && ABILITIES[piece.item], all = waitsIn(adventure), key = `${adventure.key(player)}:${piece?.item}`, left = Math.max(0, (all.get(key) ?? 0) - adventure.now - ms);
   if (!piece || !ability?.wait) return;
   all.set(key, adventure.now + left);
-  adventure.news('abilities', { slot, ready: left, every: ability.wait / piece.quicker } satisfies AbilityNews as Note, player);
+  adventure.news('abilities', { slot, ready: left, every: everyOf(build, piece, ability) } satisfies AbilityNews as Note, player);
 }
 
 export const abilities: Feature = {
   gear: true,
   ask(adventure, player, { press, dir, x, z, who, up }) {
     if ((press !== 'offhand' && press !== 'pendant') || !number(dir) || isDown(adventure, player)) return;
-    const build = buildOf(adventure, player), { weapon } = build.slots, piece = build.slots[press] ?? (press === 'offhand' && weapon && takesBoth(weapon.item) ? weapon : null);
+    const build = buildOf(adventure, player), piece = pressed(build, press);
     if (!piece) return;
     if (up === false && !isShield(piece.item)) return;
     const ability = ABILITIES[piece.item], { now } = adventure, all = waitsIn(adventure), key = `${adventure.key(player)}:${piece.item}`, ready = all.get(key) ?? 0;
@@ -72,7 +76,7 @@ export const abilities: Feature = {
     if (!ability.wait) return;
     // The shield has no wait: it does this when it blocks, see guard.ts.
     if (piece.mends) balm(adventure, player);
-    const every = (right?.wait ?? ability.wait) / piece.quicker;
+    const every = everyOf(build, piece, ability);
     all.set(key, Math.max(now, ready) + every);
     adventure.news('abilities', { slot: press, ready: every, every } satisfies AbilityNews as Note, player);
     used(adventure, player, press);

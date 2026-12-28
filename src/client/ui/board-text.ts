@@ -2,6 +2,7 @@
 // ("heals you and friends within 2 tiles for 8 on use"). What the words mean is in docs/guide/gear.md, "The words for patches".
 import { buildFrom, type Build, type Element, type SlotBuild } from '../../rules/features/build';
 import { BORROW } from '../../rules/features/buckle';
+import { rightWait } from '../../rules/clicks';
 import { aloneWait, MOMENT } from '../../rules/features/between';
 import { isWeapon, SHELTER } from '../../rules/features/combat';
 import { FIRE, grows, LIFE, LIGHTNING, TWICE } from '../../rules/features/elements';
@@ -76,7 +77,7 @@ const soonerText = (item: ItemId, much: number) => seconds(Math.min(MOMENT.soone
 /** What a triggered patch gives this piece. What triggers it is never said, because its green arrow shows that. named: with the piece's name, for where that isn't there already. */
 export function triggered({ does, much = 1 }: Pick<Added, 'does' | 'much'>, item: ItemId, both: string, named = false): string {
   const gives = pieceOf(does)!.sewn, what = gives && 'moment' in gives ? gives.moment : null, name = named ? ` ${ITEMS[item].name}` : '', next = `next${name} ${isWeapon(item) ? 'Combo' : 'use'}`;
-  return what === 'sooner' ? item === 'silver_knives' ? `one extra${name} throw, once some knives are gone. That knife doesn’t stick` : `${named ? `${ITEMS[item].name} ready` : 'ready'} ${soonerText(item, much)} sooner` : what === 'mends' ? `${isWeapon(item) ? `next${name} hit` : next} also heals you and friends within ${BALM.reach} tiles for ${tenth(BALM.heals * much)}` : `+${part((MOMENT.stronger - 1) * much)} ${both} with the ${next}`;
+  return what === 'sooner' ? item === 'silver_knives' ? `one extra${name} throw, once some knives are gone. That knife doesn’t stick` : `${isWeapon(item) ? `right click${named ? ` of the ${ITEMS[item].name}` : ''} ready` : named ? `${ITEMS[item].name} ready` : 'ready'} ${soonerText(item, much)} sooner` : what === 'mends' ? `${isWeapon(item) ? `next${name} hit` : next} also heals you and friends within ${BALM.reach} tiles for ${tenth(BALM.heals * much)}` : `+${part((MOMENT.stronger - 1) * much)} ${both} with the ${next}`;
 }
 /** The pendant on a main hand, in a few words. Null where the usual text is short already. */
 function briefElement({ item, efficacy }: SlotBuild, element: Element): string | null {
@@ -192,7 +193,7 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
     if (front?.state === 'full') return `No effect: the ${nameOf(front.to!)} has no room for more patches.`;
     if (!front || front.to === null) return 'No effect: point its yellow arrow at your gear.';
     if (behind && behind.to === null) return `No effect: it also needs gear at its back, ${behind.back === 'pays' ? 'which pays for it' : 'which triggers it'}.`;
-    if (placed.item === 'queen_bee' && wornIn(board.pieces[front.to]!.item) === 'weapon') return 'No effect: a main hand has no cooldown.';
+    if (placed.item === 'queen_bee' && wornIn(board.pieces[front.to]!.item) === 'weapon' && !rightWait(board.pieces[front.to]!.item)) return `No effect: the ${nameOf(front.to)} has no cooldown.`;
     if (behind && does.moments.some(m => m.item === placed.item && m.item !== 'queen_bee' && does.cores[m.front]?.placed === front.to && (m.back ? does.cores[m.back]?.placed : null) === behind.to)) return `No effect: another ${ITEMS[placed.item].name} already does this here.`;
     if (behind && Object.values(does.cores).some(c => c.placed === behind.to && c.added.some(a => a.pays && a.does !== 'bramble_thorn'))) return `No effect: the ${nameOf(behind.to!)} already has a penalty.`;
     return `No effect on the ${nameOf(front.to)}.`;

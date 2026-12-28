@@ -241,7 +241,7 @@ function does(pieces: readonly Placed[], wants: readonly Want[], pendant: boolea
   });
 }
 /** Whether a patch can do anything there at all, known at once: nothing makes a combo ready sooner, and Leather Boots have no strength of their own. */
-const helps = ({ patch, to }: Want, boots: ItemId) => !(patch === 'queen_bee' && to === 'weapon') && !(to === 'boots' && boots === 'leather_boots' && (patch === 'firefly' || patch === 'bramble_thorn'))
+const helps = ({ patch, to }: Want, boots: ItemId) => !(patch === 'queen_bee' && to === 'weapon' && !SPIRIT.on) && !(to === 'boots' && boots === 'leather_boots' && (patch === 'firefly' || patch === 'bramble_thorn'))
   // A pendant has no strength of its own: it can only be filled.
   && !(to === 'pendant' && patch !== 'queen_bee' && patch !== 'quick_feather');
 /** Boards to look at before it gives up. Most are found within a hundred. */

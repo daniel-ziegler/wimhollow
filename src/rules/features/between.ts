@@ -6,6 +6,7 @@ import type { Moment } from '../patchwork';
 import type { Player } from '../world';
 import { ABILITIES, sooner } from './abilities';
 import { refill, spend as pay } from './spirit';
+import { rightWait } from '../clicks';
 import { COSTS, GIVES, SPIRIT } from '../spirit';
 import { buildOf, FOR_NOW, USED, used, type Build } from './build';
 import { BLOCKED, isDown, STRUCK, SWUNG, WEAPONS, weaponOf } from './combat';
@@ -27,11 +28,11 @@ const tell = (adventure: Adventure, player: Player, news: BetweenNews) => advent
 export const shieldNews = (adventure: Adventure, player: Player) => { const slot = shieldSlot(wornBy(adventure, player)), piece = slot && buildOf(adventure, player).slots[slot]; if (piece) tell(adventure, player, { shield: cleanIn(adventure, player), every: GUARD.wait / piece.quicker }); };
 
 /** How long a piece waits between two uses by itself. */
-export const aloneWait = (item: ItemId): number | undefined => itemInfo(item).dash?.recharge ?? (isShield(item) ? GUARD.wait : item === 'fire_pendant' ? FIREBALL.every : ABILITIES[item]?.wait);
-/** The same, and with its board. Null for a main hand. */
-function waitOf(player: Player, slot: WearSlot, { item, quicker }: { item: ItemId; quicker: number }): { alone: number; now: number } | null {
+export const aloneWait = (item: ItemId): number | undefined => rightWait(item) || (itemInfo(item).dash?.recharge ?? (isShield(item) ? GUARD.wait : item === 'fire_pendant' ? FIREBALL.every : ABILITIES[item]?.wait));
+/** The same, and with its board. Null for a main hand without a right click that waits. */
+function waitOf(player: Player, slot: WearSlot, { item, quicker }: { item: ItemId; quicker: number }, cools: number): { alone: number; now: number } | null {
   const alone = aloneWait(item);
-  return alone && slot !== 'weapon' ? { alone, now: slot === 'boots' ? player.boots?.recharge ?? alone : alone / quicker } : null;
+  return alone && (slot !== 'weapon' || rightWait(item)) ? { alone, now: slot === 'boots' ? player.boots?.recharge ?? alone : (alone / quicker) * (slot === 'weapon' ? 1 - cools : 1) } : null;
 }
 /** How much sooner it may still get. Everything together never leaves less than half of what a piece waits by itself, so patches can't run away. */
 function soonerBy(mine: Waits, wait: { alone: number; now: number } | null, slot: WearSlot, ms: number): number {
@@ -42,18 +43,18 @@ function soonerBy(mine: Waits, wait: { alone: number; now: number } | null, slot
 /** What a patch costs in spirit energy. One that gives energy is free. */
 const costOf = ({ gives, front }: Moment) => (gives === 'sooner' && front === 'pendant' ? 0 : COSTS.moment);
 function setOff(adventure: Adventure, player: Player, { gives, front, much }: Moment) {
-  const mine = of(player), piece = buildOf(adventure, player).slots[front];
+  const mine = of(player), build = buildOf(adventure, player), piece = build.slots[front];
   if (!piece) return;
   if (gives === 'mends') { mine.mends.set(front, Math.max(much, mine.mends.get(front) ?? 0)); return; }
   if (gives === 'stronger') { mine.stronger.set(front, { much: Math.max(much, mine.stronger.get(front)?.much ?? 0), blows: front === 'weapon' ? WEAPONS[weaponOf(wornBy(adventure, player))].moves.length : 0, until: Infinity }); return; }
   if (piece.item === 'silver_knives') { spareKnife(adventure, player); return; }
   if (SPIRIT.on && front === 'pendant') { refill(adventure, player, GIVES.bee * much); return; }
-  const ms = soonerBy(mine, waitOf(player, front, piece), front, MOMENT.sooner * much);
+  const ms = soonerBy(mine, waitOf(player, front, piece, build.cools), front, MOMENT.sooner * much);
   if (!ms) return;
   if (front === 'boots') { const { boots } = player; if (boots) { player.charge = Math.min(boots.charges, player.charge + ms / boots.recharge); adventure.news('dash', { sooner: ms }, player); } }
   else if (front === 'offhand' && isShield(piece.item)) { cleanSooner(adventure, player, ms); shieldNews(adventure, player); }
   else if (piece.item === 'fire_pendant') fireballSooner(adventure, player, ms);
-  else if (front !== 'weapon') sooner(adventure, player, front, ms);
+  else sooner(adventure, player, front === 'weapon' ? 'offhand' : front, ms);
 }
 /** The Balm Leaf that waits for this piece heals. */
 function mendWith(adventure: Adventure, player: Player, slot: WearSlot) {
@@ -77,8 +78,9 @@ export function setOffBy(adventure: Adventure, player: Player, moment: Moment, b
 }
 USED.push((adventure, player, slot) => {
   if (isDown(adventure, player)) return;
-  const mine = of(player), { moments } = buildOf(adventure, player);
-  mine.saved.delete(slot);
+  const mine = of(player), { moments, slots } = buildOf(adventure, player);
+  // What a main hand saves up is about its right click, which counts as the off-hand here. A combo doesn't use it up.
+  if (slot !== 'weapon') mine.saved.delete(slot === 'offhand' && !slots.offhand ? 'weapon' : slot);
   spend(adventure, player, slot);
   for (const moment of moments) {
     const key = keyOf(moment);

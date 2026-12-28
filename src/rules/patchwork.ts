@@ -3,6 +3,7 @@
 // turns what lies on it into numbers for the fight.
 import { SHADOWS, type Bend } from './elementals';
 import { SPIRIT } from './spirit';
+import { rightWait } from './clicks';
 import { energyIn, isItemId, takesBoth, wearOf, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from './items';
 
 /** The field is this many squares wide and tall. */
@@ -36,7 +37,7 @@ export const TAG_STEPS = [2, 4, 8] as const;
 /** How the bonuses are in numbers. features/tags.ts does them, but for `quicker` and `steals`, which work() adds. Distances in tiles, times in milliseconds. */
 export const BONUS = {
   /** hotter: with elements as stacks (SPIRIT), the first bonus makes Burn so much stronger, instead of a small burn of its own. */
-  fire: { burns: 0.1, hotter: 0.3, bursts: { damage: 12, reach: 2.2 }, erupts: { part: 0.5, reach: 2 } },
+  fire: { burns: 0.1, hotter: 0.3, bursts: { damage: 8, reach: 2.2 }, erupts: { part: 0.25, reach: 2 } },
   lightning: { quicker: 0.1, bolt: { hits: 4, damage: 12 }, storm: { every: 900, damage: 9, reach: 6 } },
   /** What these change about their element's stacks, see Bend in elementals.ts. */
   wind: { mixes: 0.25, stacks: 2, more: 0.75 }, shadow: { stronger: 0.25, stacks: 2, more: 0.6 }, radiance: { further: 0.2, stacks: 2, more: 0.6 },
@@ -201,7 +202,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   storm_kite: charm(two, [[1, R]], ({ tags }) => ({ quicker: 0.04 * (tags?.lightning ?? 0) }), { most: 1 }),
   seedling: charm(one, [], undefined, { grows: { tag: 'life', health: 4 }, most: 1 }),
   rainbow_ribbon: charm(two, [], undefined),
-  cloth_heart: heart(20), quilted_heart: heart(40), gem_heart: heart(60),
+  cloth_heart: heart(20), quilted_heart: heart(30), gem_heart: heart(45),
 };
 /** Which tags a piece has. Weapons and boots have none by themselves: they get those of the pendant and the element patches that are attached to them. */
 export const TAGS: { readonly [I in ItemId]?: readonly Tag[] } = {
@@ -566,7 +567,7 @@ export function work(board: Board): Working {
     const canPay = !back || !pulls || copy || !paid.has(back.placed);
     let works = false, full = false, pays = false;
     for (const r of ahead) {
-      const front = coreOf(r), useful = !!front && front !== back && canPay && (pulls ? !!change && helps(front, change) : (!!back || fed.has(id)) && helps(front, sewn.moment === 'stronger' ? { stronger: 1 } : sewn.moment === 'sooner' ? (slotOf(front.placed) === 'weapon' ? {} : { quicker: 1 }) : { mends: true }));
+      const front = coreOf(r), useful = !!front && front !== back && canPay && (pulls ? !!change && helps(front, change) : (!!back || fed.has(id)) && helps(front, sewn.moment === 'stronger' ? { stronger: 1 } : sewn.moment === 'sooner' ? (slotOf(front.placed) === 'weapon' && !rightWait(front.item) ? {} : { quicker: 1 }) : { mends: true }));
       // Two that give the same for the same piece wouldn't add up.
       const again = useful && !pulls && sewn.moment !== 'sooner' && moments.some(m => m.gives === sewn.moment && m.front === slotOf(front.placed) && m.back === (back ? slotOf(back.placed) : null));
       if (!useful || again) { show(r, 'off', null); continue; }
