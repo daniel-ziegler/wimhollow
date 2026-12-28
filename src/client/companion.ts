@@ -3,7 +3,8 @@
 // Anywhere else it goes where you go, floats over to a place of your goals once you are near it, and says something when you talk to it.
 // view/features/companion.ts draws it, ui/features/companion.ts shows what it says, and ui/features/map.ts shows where it is.
 import { standingOf } from './levels';
-import { isHidden } from '../rules/features/views';
+import type { Scenery } from '../rules/map';
+import { isHidden, trunksOver } from '../rules/features/views';
 import { hasWim, type WimSays } from '../rules/features/wim';
 import type { WimLineId } from '../rules/wim-lines';
 import type { GuideStep } from '../rules/features/guide-steps';
@@ -53,6 +54,8 @@ const PACE = {
   looks: 400,
   /** It stays this far from the light that you time your blows by, in tiles. */
   apart: 0.6,
+  /** How far it goes until it looks up the trees around it again, in tiles. */
+  trees: 6,
   /** With an angry enemy this near it keeps behind you. */
   angry: 6,
 } as const;
@@ -185,7 +188,7 @@ export class Companion {
   /** Whether you are walking toward this spot already. */
   private isHeading(me: Spot, to: Spot) { const { pace } = this, speed = Math.hypot(pace.x, pace.z), far = apart(me, to); return speed > PACE.moves && far > 0.5 && ((to.x - me.x) * pace.x + (to.z - me.z) * pace.z) / far / speed > PACE.toward; }
   /** Whether both of you are right at the place that its short thing is about. */
-  private isAt(stop: Stop, me: Spot) { return apart(this.at, this.clearOf(this.by(stop), me)) < 1.2 && (apart(this.at, me) < PACE.speaks || apart(stop, me) - stop.aside < PACE.edge); }
+  private isAt(stop: Stop, me: Spot) { return apart(this.at, this.clearOf(this.besideTrunks(this.by(stop)), me)) < 1.2 && (apart(this.at, me) < PACE.speaks || apart(stop, me) - stop.aside < PACE.edge); }
   /** Says its short thing to whoever comes close to where it hovers. */
   private greets(me: Spot) {
     const { next: { stop, line, leads } } = this;
@@ -215,7 +218,7 @@ export class Companion {
     const wants = guides && stop !== null && this.off && !(isShrine && stays);
     this.unseen = wants && !this.inView ? this.unseen + dt : 0;
     this.fetches = wants && (this.unseen > PACE.unseen || (this.fetches && apart(at, me) > PACE.fetched));
-    const leads = wants && !this.fetches, to = leads ? this.lead(me, stop, narrow, dt) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me), goes = this.clearOf(to, me);
+    const leads = wants && !this.fetches, to = leads ? this.lead(me, stop, narrow, dt) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me), goes = this.clearOf(this.besideTrunks(to), me);
     if (!leads) {
       this.route = null;
       // It comes back to you, and you see it come.
@@ -229,6 +232,26 @@ export class Companion {
       going[axis] = Math.max(-PACE.fastest, Math.min(PACE.fastest, going[axis]));
       at[axis] += going[axis] * dt;
     }
+  }
+  /** The trees around here, looked up again only after some tiles, because there are thousands. */
+  private trees: { x: number; z: number; map: unknown; near: Scenery[] } | null = null;
+  private trunksAt(spot: Spot) {
+    const { map, felled } = this.game.land;
+    if (!this.trees || this.trees.map !== map || apart(this.trees, spot) > PACE.trees) this.trees = { x: spot.x, z: spot.z, map, near: map.scenery.filter(s => apart(s, spot) < PACE.trees * 2 + 12) };
+    return trunksOver(this.trees.near, felled, spot, 1.15);
+  }
+  /** The same spot, or one to the side of the trunk that would hide Wim there. It takes the side where it is already. Becca doesn't want it to stop behind one. */
+  private besideTrunks(spot: Spot): Spot {
+    let at = spot, side = 0;
+    for (let tries = 0; tries < 3; tries++) {
+      const [trunk] = this.trunksAt(at);
+      if (!trunk) return at;
+      const { across, wide } = trunk, mine = (this.at.x - at.x) * RIGHT.x + (this.at.z - at.z) * RIGHT.z + across;
+      side ||= Math.sign(Math.abs(mine) > 0.1 ? mine : across) || 1;
+      const by = side * (wide + 0.05) - across;
+      at = { x: at.x + RIGHT.x * by, z: at.z + RIGHT.z * by };
+    }
+    return at;
   }
   /** The same spot, or one beside what you time your blows by, if Wim would cover that from there. It goes to the side where you aren't. */
   private clearOf(spot: Spot, me: Spot): Spot {
@@ -308,7 +331,7 @@ export class Companion {
   /** Whether you would see it at this step of the way, with a little room above it. */
   private isClear(i: number): boolean {
     let is = this.clearest.get(i);
-    if (is === undefined) this.clearest.set(i, is = [0.4, 1.2, 2].every(high => !isHidden(this.game.land, this.route!.steps[i]!, high)));
+    if (is === undefined) this.clearest.set(i, is = [0.4, 1.2, 2].every(high => !isHidden(this.game.land, this.route!.steps[i]!, high)) && !this.trunksAt(this.route!.steps[i]!).length);
     return is;
   }
 }
