@@ -9,7 +9,7 @@ import { FIRE, grows, LIFE, LIGHTNING, TWICE } from '../../rules/features/elemen
 import { givesOf } from '../../rules/features/shield';
 import { FINALE, finalePower } from '../../rules/features/finale';
 import { KEEN } from '../../rules/features/keen';
-import { BALM, livens, mendsWith, staffOf } from '../../rules/features/healing';
+import { BALM, livens, mendsWith, SICKLE, staffOf } from '../../rules/features/healing';
 import { energyIn, isShield, itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit';
 import { KIND_NAMES, nameOfKind, whereIn } from './kind-text';
@@ -105,10 +105,10 @@ const mendsAlready = (piece: SlotBuild) => livens(piece) && staffOf(piece.item) 
 /** What a weapon with a Helping Hand does for friends. */
 export function helpText(item: ItemId): string {
   const aid = aidFrom(item);
-  if (!aid) return 'also heals friends';
+  if (!aid) return item === 'harvest_sickle' ? `last hit heals the friend within ${SICKLE.reach} tiles who needs it most` : 'also heals friends';
   const much = AIDS[aid].much, lasts = `for ${seconds(AIDS[aid].lasts)}`;
-  if (aid === 'quick') return `arrows that pass friends give them ${signed(much)} Speed ${lasts}`;
-  return `last hit gives friends within ${AID_REACH.tiles} tiles ${aid === 'guard' ? `${signed(-much)} damage taken` : `${signed(much)} damage`} ${lasts}`;
+  if (itemInfo(item).bow) return `arrows that pass friends give them ${signed(much)} Speed ${lasts}`;
+  return `last hit gives friends within ${AID_REACH.tiles} tiles ${aid === 'guard' ? `${signed(-much)} damage taken` : aid === 'strong' ? `${signed(much)} damage` : `${signed(much)} Speed`} ${lasts}`;
 }
 /** What one patch does to this piece. It goes on after the ability's name: "Dash (Space)" and "heals you …", or ": +20% damage". */
 function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string {
@@ -251,7 +251,7 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
   if (info.passes) return 'No effect: point a charm at it, and its own arrow at a piece you wear.';
   if (full) return `No effect: ${name || 'that piece'} takes no more patches.`;
   if (at && PIECES[placed.item]?.change && ['mosquito', 'stag_beetle', 'lucky_penny', 'spinning_top', 'grasshopper', 'hand_mirror', 'prize_pumpkin'].includes(placed.item)) return `No effect: it only helps a main hand.`;
-  const only = ({ rain_barrel: 'pendant', kettle_drum: 'pendant', blood_thistle: 'pendant', swallow: 'boots', full_moon: 'main hand', helping_hand: 'staff, sword, hammer or bow' } as { readonly [I in ItemId]?: string })[placed.item];
+  const only = ({ rain_barrel: 'pendant', kettle_drum: 'pendant', blood_thistle: 'pendant', swallow: 'boots', full_moon: 'main hand', helping_hand: 'main hand' } as { readonly [I in ItemId]?: string })[placed.item];
   if (only) return `No effect: point its arrow at your ${only}.`;
   if (!at) return `No effect: point its arrow at ${placed.item === 'sun_button' ? 'gear or a patch' : 'a piece you wear'}.`;
   if (info.copies) return `No effect: on the side away from its arrow, it needs a charm that helps ${name}.`;

@@ -1,6 +1,7 @@
 // What the Helping Hand does besides the healing that is part of the Wooden Staff's beam and the Silver Wand's light: the Silver Staff's last hit and its bolts, and a little for whoever has no friend near. Its numbers are in rules/helping.ts.
 import type { Adventure } from '../adventure';
 import { AID_REACH, aidFrom, HELPING } from '../helping';
+import { itemInfo } from '../items';
 import { far as gap } from '../numbers';
 import type { Player } from '../world';
 import { aidOf, endAids, giveAid } from './aid';
@@ -67,10 +68,10 @@ FOR_NOW.push((adventure, player, build) => {
   return next;
 });
 
-/** The last hit of a sword or a hammer helps every friend around, whether it meets an enemy or not. */
+/** The last hit of a sword, a hammer, a shield or the spear helps every friend around, whether it meets an enemy or not. */
 SWUNG.push((adventure, { player, move }) => {
   const piece = buildOf(adventure, player).slots.weapon, aid = piece?.friends && aidFrom(piece.item);
-  if (!aid || aid === 'quick' || move !== WEAPONS[piece.item as keyof typeof WEAPONS].moves.length - 1) return;
+  if (!aid || itemInfo(piece.item).bow || move !== WEAPONS[piece.item as keyof typeof WEAPONS].moves.length - 1) return;
   for (const friend of adventure.players.values()) if (friend !== player && !isDown(adventure, friend) && gap(friend, player) <= AID_REACH.tiles) giveAid(adventure, friend, aid, 1, piece.efficacy);
 });
 /** An arrow makes every friend faster whom it passes on its way from one spot to the next, and flies on. passed: whom it met already. */
@@ -87,7 +88,7 @@ export function aidOnWay(adventure: Adventure, player: Player, from: { x: number
 }
 
 /** What a whole combo heals. */
-const comboOf = (piece: SlotBuild) => staffOf(piece.item)?.pulses.reduce((sum, p) => sum + p.heals, 0) ?? HELPING.twirl;
+const comboOf = (piece: SlotBuild) => staffOf(piece.item)?.pulses.reduce((sum, p) => sum + p.heals, 0) ?? (piece.item === 'harvest_sickle' ? HELPING.sweep : HELPING.twirl);
 /** So that a hit on several enemies counts once. */
 const helped = new WeakMap<Player, number>();
 STRUCK.push((adventure, { player, move }) => {
