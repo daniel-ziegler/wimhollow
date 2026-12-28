@@ -95,8 +95,8 @@ const landAhead: Plugin = {
   },
 };
 
-/** Small pictures go into the script, except those of the mountain and the market: the game fetches them, and the page's rules (public/_headers) don't allow that for what is in the script. */
-const asFiles = (path: string) => /\/(mountain|market)\/pictures\//.test(path) ? false : undefined;
+/** Small files go into the script, except the sounds and the pictures of the mountain and the market: the game fetches them, and the page's rules (public/_headers) don't allow that for what is in the script. */
+const asFiles = (path: string) => /\/((mountain|market)\/pictures|sword-clips)\//.test(path) ? false : undefined;
 
 // "npm run try" makes one page that needs no server, for showing a change before it has a pull request.
 // It opens the smaller world `prototype`, or the one that WORLD names, such as WORLD=wide for the one everyone plays in. SHOW=raid begins with the raid instead of the Wartlock,

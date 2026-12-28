@@ -1,13 +1,14 @@
 // Every sound of a fight is made in code. Nothing plays before the first press, because browsers don't allow it.
 import { elementsOf } from '../../elements';
 import { spinning } from '../../../rules/features/twirl';
-import { kinOf } from '../../../rules/features/combat';
-import type { Happening } from '../../fight';
+import { kinOf, moveIn, WEAPONS } from '../../../rules/features/combat';
+import { fightOf, whenOf, type Happening } from '../../fight';
 import type { Game } from '../../game';
 import { TEST } from '../../address';
 import { looseAt } from '../../view/features/bow-pose';
 import { BOSS_SOUNDS } from './boss-sounds';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
+import { inSeconds, PITCH, SwordSounds, swordSound, VOLUME, type Moment } from './sword-sounds';
 
 const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
@@ -21,6 +22,10 @@ export class FightSounds {
   private audio: AudioContext | null = null;
   private out!: GainNode;
   private noise!: AudioBuffer;
+  /** The Silver Sword's sounds that are on trial, only on test links. */
+  private sword: SwordSounds | null = null;
+  /** When a blow of theirs was last heard. */
+  private readonly struck = new Map<number, number>();
 
   constructor() { try { this.on = localStorage.getItem('sound') !== 'off'; } catch { /* private browsing */ } }
   toggle() { this.on = !this.on; try { localStorage.setItem('sound', this.on ? 'on' : 'off'); } catch { /* private browsing */ } }
@@ -36,6 +41,21 @@ export class FightSounds {
     this.noise = a.createBuffer(1, a.sampleRate, a.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    if (TEST === null) return;
+    const sword = this.sword = new SwordSounds(a, this.out), needs = () => { if (Object.values(swordSound.picked).some(take => take !== 'today')) void sword.load(); };
+    swordSound.load = needs; needs();
+  }
+  /** Whether the recordings for them are here, or not needed. */
+  get readySword() { return !this.sword || this.sword.ready; }
+  /** Which moment of the Silver Sword this is, if it is one with sounds to pick. */
+  private momentOf(h: Happening, game: Game): Exclude<Moment, 'element'> | null {
+    if (!this.sword) return null;
+    if (h.t === 'dash') return fightOf(game).weaponOf(h.who) === 'moonsliver' ? 'dash' : null;
+    if (h.t === 'swing') return h.weapon === 'moonsliver' ? 'swing' : null;
+    if (h.t === 'beaten') return h.weapon === 'moonsliver' && !h.far ? 'down' : null;
+    if ((h.t !== 'hit' && h.t !== 'thud') || h.weapon !== 'moonsliver' || (h.t === 'hit' && h.far)) return null;
+    const swing = fightOf(game).swings.get(h.by);
+    return swing?.weapon === 'moonsliver' && (swing.finale || swing.move === WEAPONS.moonsliver.moves.length - 1) ? 'last' : 'hit';
   }
 
   /** Two soft, deep thumps. The higher tone in each is what small speakers can play. */
@@ -50,22 +70,36 @@ export class FightSounds {
     }
   }
 
-  play(h: Happening, game: Game) {
+  /** as: which moment it is, for hearing one without a fight. */
+  play(h: Happening, game: Game, as?: Exclude<Moment, 'element'>) {
     const a = this.audio;
     if (!a || !this.on) return;
-    const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, loud = at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0;
+    const at = 'x' in h ? h : as ? game.position : game.people.get(h.who)?.shown, me = game.position, near = at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0;
+    if (near <= 0) return;
+    const moment = as ?? this.momentOf(h, game), t = a.currentTime + 0.001, p = 0.94 + Math.random() * 0.12;
+    if (moment && this.sword) {
+      const who = 'who' in h ? h.who : 'by' in h ? h.by : game.you, swing = fightOf(game).swings.get(who), move = 'move' in h ? h.move : swing?.weapon === 'moonsliver' ? swing.move : 0, elements = elementsOf(game).made.get(who) ?? [];
+      const again = (moment === 'hit' || moment === 'last') && t - (this.struck.get(who) ?? -1) < 0.06;
+      if (moment === 'hit' || moment === 'last') this.struck.set(who, t);
+      // A swing is loudest just before the blade arrives, however quick it is.
+      const lands = moment !== 'swing' ? t : t + (swing && !as ? inSeconds(whenOf(swing, moveIn('moonsliver', move).contact) - performance.now()) : moveIn('moonsliver', move).contact / 1000) - 0.03;
+      const blow = { at: Math.max(t, lands), loud: near, move, elements, again };
+      if (moment === 'swing') this.sword.element('swing', blow); else if (moment === 'hit' || moment === 'last') this.sword.element('hit', { ...blow, loud: near * VOLUME[moment] });
+      if (this.sword.play(moment, blow)) return;
+    }
+    // Today's sounds go by the same sliders on test links.
+    const loud = near * (moment ? VOLUME[moment] : 1), high = moment ? PITCH[moment] : 1;
     if (loud <= 0) return;
-    const t = a.currentTime + 0.001, p = 0.94 + Math.random() * 0.12;
     const hiss = (when: number, length: number, from: number, to: number, volume: number, attack = 0.01) => {
       const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
       s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = 1;
-      f.frequency.setValueAtTime(from, when); f.frequency.exponentialRampToValueAtTime(to, when + length);
+      f.frequency.setValueAtTime(from * high, when); f.frequency.exponentialRampToValueAtTime(to * high, when + length);
       g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(volume * loud, when + attack); g.gain.exponentialRampToValueAtTime(0.0001, when + length);
       s.connect(f).connect(g).connect(this.out); s.start(when, Math.random() * 0.5, length + 0.05);
     };
     const tone = (when: number, length: number, from: number, to: number, volume: number, type: OscillatorType = 'sine') => {
       const o = a.createOscillator(), g = a.createGain();
-      o.type = type; o.frequency.setValueAtTime(from, when); o.frequency.exponentialRampToValueAtTime(to, when + length);
+      o.type = type; o.frequency.setValueAtTime(from * high, when); o.frequency.exponentialRampToValueAtTime(to * high, when + length);
       g.gain.setValueAtTime(volume * loud, when); g.gain.exponentialRampToValueAtTime(0.0001, when + length);
       o.connect(g).connect(this.out); o.start(when); o.stop(when + length + 0.02);
     };
