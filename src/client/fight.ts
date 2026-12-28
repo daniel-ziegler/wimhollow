@@ -31,7 +31,7 @@ const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
 const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [42, 46, 70, 90] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
-const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 95, 125, 28, 135], silver_shield: [45, 49, 52, 88] };
+const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 95, 125, 28, 135], silver_shield: [45, 49, 45, 49, 0, 88] };
 /** Moves that go on through a hit instead of stopping: how much of that time they lose. The Silver Staff creeps on through its hits, so that each is felt and the movement still never ends. */
 const GOES_ON: { readonly [W in WeaponName]?: readonly number[] } = { storm_staff: [0.85, 0.85, 0.85, 0.85, 0.85] };
 /** For trying (view/features/swing-knobs.ts): this weapon's own list, which can be changed from now on. The last number is still for a hit that beats one. */
@@ -440,7 +440,8 @@ export class Fight {
       if (now - swing.at > move.time + 500 + (swing.flows ? FINALE.waits : 0)) this.swings.delete(who);
     }
     for (const [who, swing] of this.swings) if (swing.turns) this.turn(who, swing, swing.turns, now);
-    if (!this.stop) for (const [who, flight] of this.flights) this.flies(who, flight, elapsedMs * this.tempo, now);
+    // Nothing holds up a shield in the air: not a hit, not a blow that you take, and not the slow moment after the last enemy.
+    for (const [who, flight] of this.flights) this.flies(who, flight, elapsedMs, now);
     if (this.flurry) {
       const last = this.swings.get(you), next = this.flurry.moves[0];
       if (!last || this.isDown || last.weapon !== this.weapon || next === undefined) this.flurry = null;
@@ -493,15 +494,12 @@ export class Fight {
     if (!home || this.down.has(who) || this.weaponOf(who) !== flight.item) { this.flights.delete(who); return; }
     const turned = flight.back, { from, to, dir } = flight.fly(ms, home), dx = to.x - from.x, dz = to.z - from.z, long = Math.hypot(dx, dz);
     if (flight.back && !turned) this.news_.push({ t: 'turned', by: who, x: to.x, z: to.z, dir });
-    const hit: SeenImp[] = [];
     if (mine) for (const imp of this.imps.values()) {
       if (flight.met.has(imp.id) || !this.standing(imp)) continue;
       const t = long > 0.01 ? Math.max(0, Math.min(1, ((imp.x - from.x) * dx + (imp.z - from.z) * dz) / long ** 2)) : 0;
       if (Math.hypot(imp.x - from.x - dx * t, imp.z - from.z - dz * t) > THROW.wide + kindOf(imp).target) continue;
-      flight.met.add(imp.id); this.mark(imp, dir, who, now, true); hit.push(imp);
+      flight.met.add(imp.id); this.mark(imp, dir, who, now, true);
     }
-    // A short stop, because it flies on through them.
-    if (hit.length) this.stop = { left: stopOf('silver_shield', 2) * (flight.back ? 0.6 : 1), imps: hit };
     if (flight.near(home, THROW.near)) this.catches(who, home, dir);
   }
   private catches(who: number, { x, z }: { x: number; z: number }, dir: number) { const hard = this.flights.get(who)?.pulled; this.flights.delete(who); this.news_.push({ t: 'shield-caught', by: who, x, z, dir, ...(hard && { hard }) }); }
