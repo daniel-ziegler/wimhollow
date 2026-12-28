@@ -7,7 +7,7 @@ import { bridgeAt, highBridges, sidesOf, WESTWARD, type Bridge, type River } fro
 import { GRANDS } from './areas-map';
 import type { Mouth, Outline } from './coast';
 import type { Deck } from './decks';
-import { DEEP_RIVER, FLOWER_RIVER, FLOWER_SPRING, FURTHER_OFF, GROVE_RIM, HOLLOW_FROM, HOLLOW_MIDDLE, HOLLOW_TURNS, HOLLOW_WAYS, KEPT_WAY, LOST_WAYS, MORE_SAND, MOVED_GARDENS, NEWER_DIRT, OUT_OF_THE_START, RIDGES, STRETCH, TO_THE_HOLLOW, TOP_EDGE } from './divided-map';
+import { DEEP_RIVER, FLOWER_END, FLOWER_MOUTH, FLOWER_RIVER, FLOWER_SPRING, FURTHER_OFF, GROVE_RIM, HOLLOW_FROM, HOLLOW_MIDDLE, HOLLOW_TURNS, HOLLOW_WAYS, KEPT_WAY, LOST_WAYS, MORE_SAND, MOVED_GARDENS, NEWER_DIRT, OUT_OF_THE_START, RIDGES, STRETCH, TO_THE_HOLLOW, TOP_EDGE } from './divided-map';
 import { chance, CHUNK, noise, type Wild } from './forest';
 import type { Scenery, Solid, Tile, WorldMap } from './map';
 import { apart, stretches } from './redrawn-land';
@@ -131,32 +131,33 @@ const toDeep = (x: number, z: number) => {
   for (let i = 1; i < DEEP.length; i++) { const [ax, az] = DEEP[i - 1]!, [bx, bz] = DEEP[i]!, dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), ox = ax + dx * t - x, oz = az + dz * t - z; near = Math.min(near, ox * ox + oz * oz); }
   return Math.sqrt(near);
 };
-/** Where a place counts as, so that the river's edges are rough like the island's own shore, but not evenly. Straight beside its bridges, of which the nearest is `near` tiles away. */
-const roughOf = (x: number, z: number, near: number): Point => {
-  const free = Math.min(1, Math.max(0, (near - 11) / 9));
+/** Where a place counts as, so that the river's edges are rough like the island's own shore, but not evenly. Straight beside its bridges, of which the nearest is `near` tiles away. As drawn, it keeps close to its course. */
+const roughOf = (x: number, z: number, near: number, drawn: boolean): Point => {
+  const free = Math.min(1, Math.max(0, (near - 11) / 9)) * (drawn ? 0.3 : 1);
   return [x + (30 * (noise(x / 34 + 60, z / 34 + 60, 951) - 0.5) + 11 * (noise(x / 13 + 60, z / 13 + 60, 952) - 0.5)) * free, z + (30 * (noise(x / 34 + 60, z / 34 + 60, 953) - 0.5) + 11 * (noise(x / 13 + 60, z / 13 + 60, 954) - 0.5)) * free];
 };
 const toBridge = (x: number, z: number) => OUT_OF_THE_START.reduce((least, b) => Math.min(least, length(b.x - x, b.z - z)), 99);
 /** Whether a place is on the start's side of it. */
-export function inTheStart(ax: number, az: number) {
+export function inTheStart(ax: number, az: number, drawn = false) {
   if (ax > 260 || az > 225) return false;
-  const [x, z] = roughOf(ax, az, toBridge(ax, az)), corners: readonly Point[] = [...DEEP_RIVER, [-200, 150], [-200, -200], [172, -200]];
+  const [x, z] = roughOf(ax, az, toBridge(ax, az), drawn), corners: readonly Point[] = [...DEEP_RIVER, [-200, 150], [-200, -200], [172, -200]];
   let inside = false;
   for (let i = 0, j = corners.length - 1; i < corners.length; j = i++) { const [a, b] = corners[i]!, [c, d] = corners[j]!; if (b > z !== d > z && x < a + (z - b) / (d - b) * (c - a)) inside = !inside; }
   return inside;
 }
 /** Tiles to the edge of that river, below 0 in it. It narrows where a bridge goes over it. */
-export function toGorge(x: number, z: number): number {
+export function toGorge(x: number, z: number, drawn = false): number {
   if (x > 260 || z > 225) return 99;
   const rough = toDeep(x, z);
   if (rough > 40) return 99;
-  const near = toBridge(x, z), [u, v] = roughOf(x, z, near);
+  const near = toBridge(x, z), [u, v] = roughOf(x, z, near, drawn);
   return toDeep(u, v) - Math.min(HALF + 3 * (noise(x / 15 + 60, z / 15 + 60, 956) - 0.5), UNDER_BRIDGE + Math.max(0, near - 5) * 0.4);
 }
 
+const flowerRiver = (drawn: boolean) => along(drawn ? [...FLOWER_RIVER.slice(0, -5), ...FLOWER_END] : FLOWER_RIVER, 9);
 const mouth = (course: readonly Point[], at: Spot, half: number): Mouth => { const spot = movedSpot(at); return { ...spot, half, course: movedLine(course).filter(([x, z]) => length(x - spot.x, z - spot.z) < 60) }; };
 /** The outline of that island: the older one with its southern part further away, more sand, and the deep river. */
-export function dividedOutline(outline: Outline, climb = false): Outline {
+export function dividedOutline(outline: Outline, drawn = false, climb = false): Outline {
   // The first three corners and the last one lie in the old mist.
   const corners = climb ? [...TOP_EDGE, ...movedLine(outline.corners).slice(3, -1)] : movedLine(outline.corners), at = (spot: Point) => outline.corners.findIndex(c => c[0] === spot[0] && c[1] === spot[1]);
   const grove: { x: number; z: number; wide: number; inland: number }[] = [], shore = outline.corners.slice(at([376, 94]), at([700, 224]) + 1);
@@ -167,7 +168,7 @@ export function dividedOutline(outline: Outline, climb = false): Outline {
   }
   return {
     ...outline, corners, ...(climb && { clouds: true as const, close: (x: number, z: number) => Math.min(1, Math.max(0, (165 - x - z) / 40)) }), beaches: outline.beaches.map(movedSpot), ...(outline.mouth && { mouth: movedSpot(outline.mouth) }),
-    sands: [...MORE_SAND.map(movedSpot), ...grove], gorge: toGorge, mouths: [mouth(WESTWARD.course, { x: 6, z: 199 }, 3.9), mouth(along(FLOWER_RIVER, 9), { x: 636, z: 410 }, 3.3)],
+    sands: [...MORE_SAND.map(b => movedSpot(drawn && b.x === 636 ? { ...b, ...FLOWER_MOUTH } : b)), ...grove], gorge: (x, z) => toGorge(x, z, drawn), ...(drawn && { older: (x, z) => { const by = backOf(x, z); return [x - by, z - by]; } }), mouths: [mouth(WESTWARD.course, { x: 6, z: 199 }, 3.9), mouth(flowerRiver(drawn), drawn ? FLOWER_MOUTH : { x: 636, z: 410 }, 3.3)],
   };
 }
 
@@ -246,10 +247,10 @@ function hollowRim({ hollow }: Wild): Point[] {
   return ways.map(([dx, dz], i): Point => [x + dx * even[i]!, z + dz * even[i]!]);
 }
 
-/** deeper: also with a step down into the Mushroom Hollow. */
-export function withDivides(land: WorldMap, deeper = false): WorldMap {
+/** deeper: also with a step down into the Mushroom Hollow. drawn: with the deep river as smooth as on Becca's drawing. */
+export function withDivides(land: WorldMap, deeper = false, drawn = false): WorldMap {
   const old = land.wild!, { size } = land, lines = (list: readonly (readonly Point[])[]) => toLines(list.map(movedLine));
-  const lost = lines(LOST_WAYS), kept = lines([KEPT_WAY]), stones = toLines([...HOLLOW_WAYS.map(movedLine), TO_THE_HOLLOW]), dirt = lines(NEWER_DIRT), course = movedLine(along(FLOWER_RIVER, 9)), flowing = toLines([course], 1), spring = movedSpot(FLOWER_SPRING);
+  const lost = lines(LOST_WAYS), kept = lines([KEPT_WAY]), stones = toLines([...HOLLOW_WAYS.map(movedLine), TO_THE_HOLLOW]), dirt = lines(NEWER_DIRT), course = movedLine(flowerRiver(drawn)), flowing = toLines([course], 1), spring = movedSpot(FLOWER_SPRING);
   const gone = (x: number, z: number) => lost(x, z) < 3.4 && kept(x, z) > 2;
   // A way is wider in some places than in others.
   const laid = (x: number, z: number) => { const far = stones(x, z); return far > 6 ? 99 : far * (1.02 + 0.8 * (noise(x / 7, z / 7, 981) - 0.5)) + 0.5 * (noise(x / 2.4, z / 2.4, 982) - 0.5); };
@@ -266,7 +267,7 @@ export function withDivides(land: WorldMap, deeper = false): WorldMap {
   };
   // Ponds that the new water or a new way would cut are gone.
   const basin = deeper ? hollowRim(old) : null, toBasin = basin ? toLines([basin], 1) : () => 99;
-  const parted = (x: number, z: number) => Math.min(toBasin(x, z) - 3.4, toGorge(x, z) - 8, flowing(x, z) - 7, laid(x, z) - 3, trodden(x, z) - 3);
+  const parted = (x: number, z: number) => Math.min(toBasin(x, z) - 3.4, toGorge(x, z, drawn) - 8, flowing(x, z) - 7, laid(x, z) - 3, trodden(x, z) - 3);
   const dry = pondsGone(old, size, parted, land);
   const shore = (x: number, z: number) => Math.min(dry(x, z) ? Math.max(6, old.shore(x, z)) : old.shore(x, z), fresh(x, z));
   const onLand = (x: number, z: number, far: number) => (far < 9 && shore(x, z) < 0.9 && over.every(b => length(b.x - x, b.z - z) > 7) ? 99 : far);
@@ -311,7 +312,7 @@ export function withDivides(land: WorldMap, deeper = false): WorldMap {
     // No treetop hides one of the first two bridges, or stairs.
     if (tree) for (let up = 0; up <= 6; up++) if (stairs.some(d => length(s.x - SIN * up - d.x - d.dx, s.z - COS * up - d.z - d.dz) < 4.6)) return false;
     if (tree) for (let up = 0; up <= 7; up++) if (toBridge(s.x - SIN * up, s.z - COS * up) < 9) return false;
-    if (newWay(s.x, s.z) < (tree ? 2.2 : grand ? foot + 1.5 : 1.6) || fresh(s.x, s.z) < (tree ? 1.8 : foot + 0.9) || toRim(s.x, s.z) < (tree ? 2.6 : foot + 2) || toGorge(s.x, s.z) < (tree ? 2 : foot + 0.8)) return false;
+    if (newWay(s.x, s.z) < (tree ? 2.2 : grand ? foot + 1.5 : 1.6) || fresh(s.x, s.z) < (tree ? 1.8 : foot + 0.9) || toRim(s.x, s.z) < (tree ? 2.6 : foot + 2) || toGorge(s.x, s.z, drawn) < (tree ? 2 : foot + 0.8)) return false;
     if (tree) for (let up = 2; up <= 5; up++) if (newWay(s.x - SIN * up, s.z - COS * up) < 1.6 || flowing(s.x - SIN * up, s.z - COS * up) < 2.6) return false;
     if ([...decks].some(d => length(d.x - s.x, d.z - s.z) < (tree ? 9.5 : 8) + foot)) return false;
     return rocks.every(r => Math.abs(r.x - s.x) > 6 || length(r.x - s.x, r.z - s.z) > r.size * 0.5 + foot + 0.8);
@@ -320,7 +321,7 @@ export function withDivides(land: WorldMap, deeper = false): WorldMap {
   for (const s of found) { const key = Math.floor(s.z / CHUNK) * 1000 + Math.floor(s.x / CHUNK), list = byChunk.get(key); if (list) list.push(s); else byChunk.set(key, [s]); }
   const removed = new Set<number>(), scenery = (listsKnown() ? [] : land.scenery.filter(s => stays(s) || (removed.add(s.id), false))).concat(found);
   const wild: Wild = {
-    ...old, shore, path, earthen: soil, decks: [...old.decks ?? [], ...decks], drops, also: [river], start: (x, z) => inTheStart(x, z) && (toGorge(x, z) > 1.6 || toBridge(x, z) > 9), // beside a bridge it ends at the cliff, where the old stones stand
+    ...old, shore, path, earthen: soil, decks: [...old.decks ?? [], ...decks], drops, also: [river], start: (x, z) => inTheStart(x, z, drawn) && (toGorge(x, z, drawn) > 1.6 || toBridge(x, z) > 9), // beside a bridge it ends at the cliff, where the old stones stand
     stony: (x, z) => { const far = onLand(x, z, laid(x, z)); return Math.max(gone(x, z) ? 0 : stony(x, z), far > 5 ? 0 : Math.min(1, Math.max(0, Math.min(1.5 - far, soil(x, z) - 0.15)))); },
     scenery: (cx, cz) => { const key = (cz + 50) * 1000 + cx; let all = known.get(key); if (!all) known.set(key, all = [...old.scenery(cx, cz).filter(stays), ...byChunk.get(cz * 1000 + cx) ?? []]); return all; },
   };
