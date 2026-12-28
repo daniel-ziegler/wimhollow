@@ -47,6 +47,8 @@ const PACE = {
   strays: 5,
   /** When it comes back to you from far away, it starts this far off. */
   returns: 13,
+  /** While it leads you and has been off your screen for this long, in seconds, it comes back until it is this near, in tiles, and leads on from there. */
+  unseen: 0.6, fetched: 2,
   /** It looks where to go next this often, in milliseconds. */
   looks: 400,
   /** It stays this far from the light that you time your blows by, in tiles. */
@@ -68,6 +70,9 @@ export class Companion {
   clear = 0;
   /** It jumped somewhere, so nothing may trail behind it. */
   jumps = 0;
+  /** Whether it is on your screen, which view.ts says for each picture. */
+  inView = true;
+  private unseen = 0; private fetches = false;
   words: WimSays | null = null;
   private readonly going = { x: 0, z: 0 };
   private step: GuideStep | null = null;
@@ -207,7 +212,10 @@ export class Companion {
     // You would rather do something else than go to the shrine, so it comes back and leaves you alone for a while again.
     if (stop && isShrine && this.off && apart(at, me) > PACE.hushes && apart(me, stop) > apart(at, stop) - 2) { this.off = false; this.idle = 0; }
     if (guides) this.waiting = false;
-    const leads = guides && stop !== null && this.off && !(isShrine && stays), to = leads ? this.lead(me, stop, narrow, dt) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me), goes = this.clearOf(to, me);
+    const wants = guides && stop !== null && this.off && !(isShrine && stays);
+    this.unseen = wants && !this.inView ? this.unseen + dt : 0;
+    this.fetches = wants && (this.unseen > PACE.unseen || (this.fetches && apart(at, me) > PACE.fetched));
+    const leads = wants && !this.fetches, to = leads ? this.lead(me, stop, narrow, dt) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me), goes = this.clearOf(to, me);
     if (!leads) {
       this.route = null;
       // It comes back to you, and you see it come.
