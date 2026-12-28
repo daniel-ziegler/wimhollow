@@ -26,6 +26,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `makings.md` | How a hit, a trail or anything else of a fight looks: weapons, materials, elements and enemies are described once and mixed by rules |
 | `gear.md` | Anything of Alpha 1.0, in the world `gear`: roles through gear, the board, elements, levels, tooltips |
 | `wide.md` | Anything only in the world `wide`: the bigger land, the first trail, the areas with one kind of enemy |
+| `texts.md` | Anything a tooltip says: items, patches, weapons, states, defined words. Nobody writes tooltips, they are generated from data |
 | `items.md` | Items, recipes, the bag and bar, equipment, placing, building, the small map, what E does |
 | `moves.md` | How a person moves: swings, and the ways of moving on trial. Also to see any movement picture by picture |
 | `tuning.md` | The numbers of a weapon's swing or an effect. Also to give a new animation or effect sliders in `/?test=feel` |

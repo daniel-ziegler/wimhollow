@@ -6,7 +6,7 @@
 import { itemInfo, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 import { isPatch, pieceOf, type Cell } from '../../rules/patchwork';
 import { sews } from './stats';
-import { TIPS } from './tips';
+import { classOf } from './item-class';
 export { isPatch };
 
 export type Kind = 'gear' | 'charm' | 'connector' | 'heart' | 'boss' | 'tool' | 'material';
@@ -20,7 +20,7 @@ export function kindOf(item: ItemId): Kind {
 export function kindWord(item: ItemId): string {
   const { wear } = itemInfo(item);
   if (isPatch(item) && !sews()) return 'Patch';
-  return wear ? WEAR[wear] : kindOf(item) === 'material' ? '' : TIPS[item]?.is?.split(' · ')[0] ?? '';
+  return wear ? WEAR[wear] : kindOf(item) === 'material' ? '' : classOf(item).split(' · ')[0]!;
 }
 
 const INK = '#1d1830';

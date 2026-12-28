@@ -12,7 +12,7 @@ import { thingInfo, useWord, type Thing, type ThingKind } from '../../rules/thin
 import { fightOf } from '../fight';
 import type { Game } from '../game';
 import { pettingIn } from '../petting';
-import { TIPS } from '../ui/tips';
+import { shortOf } from '../ui/item-effects';
 import type { Adventuring } from '../adventuring';
 import { FIGURES } from '../view/features/figures';
 import type { View } from '../view/view';
@@ -125,7 +125,7 @@ export class Around {
       if (kind === 'pickup' || kind === 'loot') {
         const item = state.item;
         if (!isItemId(item)) continue;
-        out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: 0.35, wide: 0.3, low: 0, shape: { thing: id }, tell: () => ({ name: itemInfo(item).name, what: Number(state.count) > 1 ? `× ${state.count}` : '', text: ITEMS_SAY[item] ?? TIPS[item].does[0] ?? '', health: null, item, has: null }) });
+        out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: 0.35, wide: 0.3, low: 0, shape: { thing: id }, tell: () => ({ name: itemInfo(item).name, what: Number(state.count) > 1 ? `× ${state.count}` : '', text: ITEMS_SAY[item] ?? shortOf(item), health: null, item, has: null }) });
         continue;
       }
       const say = THINGS_SAY[kind];
