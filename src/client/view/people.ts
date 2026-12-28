@@ -587,7 +587,7 @@ export class PeopleView {
     return { joined, arms, group, up, parts, label, perched: false, well: 1, stride: 0, sway: 0, was: { x: person.shown.x, z: person.shown.z }, way: { x: 0, z: 0 }, duck: 0, held: null, carried: null, quiver: null, shield: null, flash, flashes, lids, dress, wears: wearsOf(person), cloth, swordArms: [shapes.armL, shapes.armSword], freeArm: shapes.armR, upper: null, fore: null };
   }
 
-  update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number) {
+  update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number, sees: (x: number, z: number) => boolean = () => true) {
     this.time += seconds;
     let made = 0;
     // Someone who picked their look, or puts on another hood or outfit, gets a new figure.
@@ -601,8 +601,10 @@ export class PeopleView {
         if (made && !this.studio && person.id !== you) continue;
         this.figures.set(person.id, figure = this.create(person)); made++;
       }
+      const { x, z, facing } = person.shown, there = person.id === you || sees(x, z);
+      figure.group.visible = there;
+      if (!there) { figure.label.hidden = true; figure.was.x = x; figure.was.z = z; for (const all of [wielded, carriedOn, nocks, blossoms]) all.delete(person.id); continue; }
       if (person.outfit) figure.dress?.wear(person.outfit, seconds);
-      const { x, z, facing } = person.shown;
       const ground = person.pose?.afloat ? 0 : this.footing(x, z);
       figure.group.position.set(x + (person.lunge?.x ?? 0), ground + (person.pose?.lift ?? 0) - (person.pose?.afloat ? 0 : DEEP * this.wading(x, z)), z + (person.lunge?.z ?? 0));
       // The usual shadow never falls on rocks.
@@ -850,7 +852,7 @@ export class PeopleView {
     if (more && !bow) { const { head } = parts, [yaw, over, tipped] = more.head, much = more.free.much; head.rotation.set(head.rotation.x * (1 - much) + over, head.rotation.y * (1 - much) + yaw, tipped); }
     if (held && !held.lie) {
       const at = parts.head.rotation, looks = (1 - sway) * Math.sin(time * 0.8) * 0.25 * (1 - (more?.free.much ?? 0));
-      at.set(at.x + steadies(up.rotation.x + folds, at.x + 0.12) * 0.8, at.y + steadies(twist, at.y - looks) + spotting(held.spin ?? 0), at.z + steadies(up.rotation.z, at.z));
+      at.set(at.x + steadies(up.rotation.x + folds, at.x + 0.12) * 0.8, at.y + steadies(twist, at.y - looks) + spotting(held.spin ?? 0) + (held.seeks ?? 0), at.z + steadies(up.rotation.z, at.z));
       // Whoever aims a bow looks along the arrow, over the shoulder, however far the body is turned.
       if (bow) { const [yaw, nods, tips] = more?.head ?? [0, 0, 0]; parts.head.quaternion.slerp(aim.setFromEuler(angles.set(at.x + nods, Math.max(-1.45, Math.min(1.45, yaw - twist)), tips, 'YXZ')), drawn); }
     }
