@@ -30,7 +30,7 @@ export const market: StartScreen = app => {
       if (!line || now < at || !wim.here || document.getElementById('trader-says')?.hidden === false) return;
       const words = { text: wimText(line), needs: [] };
       // About the piece it doesn't wait for a click: with "Let's go!" it is on its way.
-      if (line === 'market.piece') { hearMarket(game, 'go'); wim.remarks(words); } else wim.say(words);
+      if (line === 'market.piece') { hearMarket(game, 'go'); wim.remarks(words); } else wim.gasps(words);
       line = null;
     },
     offer() {
