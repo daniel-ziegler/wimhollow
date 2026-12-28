@@ -85,13 +85,13 @@ export const WEAPONS = {
     { time: 285, contact: 108, damage: 4, stagger: 3, push: 1.2, pull: 0.12 },
     { time: 385, contact: 290, damage: 6, stagger: 6, push: 0.6, pull: 0.2, reach: 1.8, arc: Math.PI, charges: true },
     { time: 520, contact: 115, damage: 8, stagger: 10, push: 3, pull: 0.25, reach: 1.9, arc: Math.PI, charges: true },
-  ] },
+  ], special: { time: 430, contact: 210, damage: 7, stagger: 6, push: 1.2, pull: 0, reach: 1.4, line: 0.6, charges: true } },
   /** See bow.ts, which looses the arrows. The numbers here are for each arrow, and the last move has three. */
   willow_bow: { reach: 8.8, arc: 0, most: 1, hearts: 0, from: 0, moves: [
     { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 820, contact: 380, damage: 9, stagger: 6, push: 0, pull: 0, charges: true },
-  ] },
+  ], special: { time: 560, contact: 110, damage: 26, stagger: 16, push: 0, pull: 0, reach: 12, charges: true } },
   acorn_maul: { reach: 1.5, arc: Math.PI, most: 12, hearts: 0, from: 4.8, ahead: 0.8, moves: [
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.35, charges: true },
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.35, charges: true },
@@ -117,7 +117,7 @@ export const WEAPONS = {
     { time: 1040, contact: 580, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
     { time: 1040, contact: 585, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
     { time: 1600, contact: 880, damage: 57, stagger: 40, push: 4, pull: 0.6, reach: 1.9, ahead: 1.5, charges: true },
-  ] },
+  ], special: { time: 840, contact: 270, damage: 40, stagger: 34, push: 5, pull: 0, reach: 1.9, ahead: 1.4, charges: true } },
   /** See bow.ts. One arrow, two side by side, and then a slow one that goes through everybody. The numbers are for each arrow. */
   ramhorn_bow: { reach: 9.4, arc: 0, most: 1, hearts: 0, from: 0, moves: [
     { time: 380, contact: 95, damage: 11, stagger: 5, push: 0, pull: 0, charges: true },
@@ -231,9 +231,11 @@ interface Hero {
 export interface Foe { /** The part of its health that it has left, for a boss. */ readonly left?: number; /** For a boss that holds grudges. */ readonly mind?: Mind; readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number, stagger: number, /** With something thrown. */ far?: boolean): void; /** Harm on top of a blow, which no armor stops. Without it, a weak hit does the same. */ harm?(player: Player, damage: number): void }
 
 /** A blow of someone's weapon that landed. move: which one of its combo, from 0. */
-export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number; /** By the tip of a spear. */ tip?: boolean }
+export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number; /** By the tip of a spear. */ tip?: boolean; /** It sent out a ring of its own already. */ rang?: true }
 /** Called for each of them, after it did its damage, in worlds with gear. Elements and anything else that comes on top of a blow add themselves here. */
 export const STRUCK: ((adventure: Adventure, struck: Struck) => void)[] = [];
+/** Whoever has thrown their weapon, and can't swing until it is back. */
+export const EMPTY_HANDED = new WeakSet<Player>();
 /** What a weapon does that isn't a blow, called when its attack begins. at: where the mouse points, or null without one. quick: 1.2 is 20% quicker. move: which one of its combo. */
 export const CASTS: { [W in WeaponName]?: (adventure: Adventure, player: Player, at: { x: number; z: number } | null, quick: number, dir: number, move: number) => void } = {};
 /** Called once for each swing after that, also for one that hit nobody. */
@@ -437,7 +439,7 @@ class Fight {
     if (leaps && !hero.ahead && adventure.dashComes(player)) { this.breaksOff(hero, now); hero.ahead = true; }
     const out = leaps && now < hero.leaps;
     // Presses can arrive unevenly, so one may come a little early.
-    if (hero.downUntil || now < hero.free - 120 || lacksQuiver(wornBy(adventure, player))) return;
+    if (hero.downUntil || now < hero.free - 120 || lacksQuiver(wornBy(adventure, player)) || EMPTY_HANDED.has(player)) return;
     const next = !(first && weapon.hurry) && now <= hero.free + HERO.chain ? (hero.move + 1) % weapon.moves.length : 0;
     if (!next && now < hero.again - 120) return;
     hero.move = next;
