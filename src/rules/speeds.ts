@@ -40,7 +40,7 @@ export interface SlowPicture {
   firsts: number; late: number;
   /** How long the page was busy in pieces of 50 ms or more, with the game's code or anything else, such as the browser's own work. Null where the browser doesn't tell, and in older reports. */
   busy: number | null;
-  /** What the time went into, the longest first, in milliseconds: parts of the game's code (client/laps.ts), and messages that came in before the next picture. */
+  /** Missing in reports from before 27 December 2026. What the time went into, the longest first, in milliseconds: parts of the game's code (client/laps.ts), and messages that came in before the next picture. */
   parts: [part: string, ms: number][];
   /** The longest that the page's own timer didn't run after the code was done. As long as the picture: the whole browser or computer stood still. Short: only the graphics did. Null in older reports. */
   stood: number | null;
@@ -153,7 +153,7 @@ export class Speeds {
       square.seconds += seconds; square.pictures += pictures; square.stutters += stutters;
       m.squares.set(at, square);
     }
-    for (const w of speed.worst) keepWorst(w.after < ARRIVING ? m.arriving : m.slow, { ...w, world, build, came });
+    for (const w of speed.worst) keepWorst(w.after < ARRIVING ? m.arriving : m.slow, { ...w, parts: w.parts ?? [], world, build, came });
   }
 
   words(now: number): string {

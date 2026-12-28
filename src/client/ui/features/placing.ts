@@ -64,11 +64,11 @@ export const placing: StartScreen = app => {
     const thing = nearest();
     if (thing?.id !== near?.id) {
       near = thing; came = now; stop();
-      if (thing) { remove.innerHTML = `<kbd aria-hidden="true">Q</kbd>Hold: ${removeWord(thing)}`; remove.setAttribute('aria-keyshortcuts', 'Q'); }
+      if (thing) { remove.innerHTML = `<kbd aria-hidden="true">Q</kbd>Hold: ${removeWord(thing)}`; remove.setAttribute('aria-keyshortcuts', 'Q'); remove.classList.toggle('calm', thing.kind === 'workbench'); }
     }
     // With Q it is said for a few seconds and then not for a good while, because a base is full of these. Fingers need the button.
-    // Over a lantern E already says so, while holding Q still works.
-    const shows = near !== null && useWord(near) !== 'Pick up' && (since !== null || (now - came > SHOWS_AFTER && (matchMedia('(pointer: coarse)').matches || hint('take-back', elapsed) !== null)));
+    // Over a lantern E already says so, while holding Q still works. At a workbench it is there every time, small, because people move theirs and looked for how.
+    const shows = near !== null && useWord(near) !== 'Pick up' && (since !== null || (now - came > SHOWS_AFTER && (matchMedia('(pointer: coarse)').matches || near.kind === 'workbench' || hint('take-back', elapsed) !== null)));
     app.pin(remove, near && shows ? { x: near.x, y: 0, z: near.z } : null);
     const full = since === null ? 0 : Math.min(1, (now - since) / HOLD_MS);
     remove.style.setProperty('--full', full.toFixed(2));
