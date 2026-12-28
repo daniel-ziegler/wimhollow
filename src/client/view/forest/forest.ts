@@ -51,6 +51,8 @@ const MARGIN = 4; // chunks grown past the edge of the world, so you never see i
 const SPARE = 1; // chunks kept ready just off the screen
 /** Chunks just off the picture that grow with each picture: as you walk, and behind the loading screen. */
 const GROW = { walking: 1, hurried: 8 };
+/** How long a picture may grow land where you are about to be moved, in milliseconds. At least one piece grows in each. */
+const AHEAD_MS = 12;
 /** How long a picture may spend on chunks that grow again, in milliseconds. */
 const AGAIN_MS = 3;
 const FALL_SECONDS = 0.9;
@@ -129,6 +131,8 @@ export class ForestView implements LandView {
   missing = 0;
   /** While nobody sees the picture, everything grows as fast as it can. */
   hurried = false;
+  /** Where you are about to be moved, for whom the land there grows ahead. */
+  ahead: { x: number; z: number } | null = null;
 
   private wild;
   private pathed = false;
@@ -590,23 +594,14 @@ export class ForestView implements LandView {
     this.fireflies.frame(look, [...this.chunks.values()].flatMap(c => c.lamp ?? []));
     this.flapkins.frame(look, this.chunks.values());
     this.regrow();
-    const missing: { cx: number; cz: number; far: number; chunk: Chunk | undefined }[] = [], needed = new Set<number>();
-    const reach = Math.ceil((look.wide + look.tall * 2) / 2 / CHUNK) + 2, mx = Math.floor(x / CHUNK), mz = Math.floor(z / CHUNK);
-    for (let cz = mz - reach; cz <= mz + reach; cz++) for (let cx = mx - reach; cx <= mx + reach; cx++) {
-      if (!this.inside(cx, cz) || this.wild.beyond && (this.wild.beyond((cx + 1) * CHUNK, (cz + 1) * CHUNK) || (cz + 1) * CHUNK <= FOREST_ENDS) || this.atSea(cx, cz)) continue;
-      const seen = this.onScreen((cx + 0.5) * CHUNK, (cz + 0.5) * CHUNK, CHUNK * 0.71, look);
-      if (seen > SPARE * CHUNK) continue;
-      const key = this.key(cx, cz);
-      needed.add(key);
-      const chunk = this.chunks.get(key);
-      if (!chunk?.planted) missing.push({ cx, cz, far: seen, chunk });
-    }
-    missing.sort((a, b) => a.far - b.far);
+    const needed = new Set<number>(), missing = this.missingIn(look, needed), soon = this.ahead ? this.missingIn({ ...look, focus: this.ahead }, needed) : [];
     this.mountain?.frame(look, this.hurried);
     this.shore?.frame(look, this.hurried);
     this.missing = missing.length + this.due.size + (this.mountain?.missing ?? 0) + (this.shore?.missing ?? 0);
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
     missing.forEach(({ cx, cz, far, chunk }, i) => { if (far > 0 && i >= (this.hurried ? GROW.hurried : GROW.walking)) return; if (chunk) this.plant(chunk); else this.grow(cx, cz, far <= 0); });
+    const until = performance.now() + AHEAD_MS;
+    if (!missing.some(m => m.far <= 0)) for (const { cx, cz, chunk } of soon) { if (chunk) this.plant(chunk); else this.grow(cx, cz, true); if (performance.now() > until) break; }
     if (this.chunks.size > needed.size + 60) for (const [key, chunk] of this.chunks) if (!needed.has(key)) this.drop(chunk);
 
     for (const [id, fall] of this.falling) {
@@ -655,6 +650,21 @@ export class ForestView implements LandView {
     return least;
   }
 
+  /** The pieces of land to grow for this picture, those you would see first. needed: gets all that it shows, also what is there already. */
+  private missingIn(look: Look, needed: Set<number>) {
+    const { x, z } = look.focus, missing: { cx: number; cz: number; far: number; chunk: Chunk | undefined }[] = [];
+    const reach = Math.ceil((look.wide + look.tall * 2) / 2 / CHUNK) + 2, mx = Math.floor(x / CHUNK), mz = Math.floor(z / CHUNK);
+    for (let cz = mz - reach; cz <= mz + reach; cz++) for (let cx = mx - reach; cx <= mx + reach; cx++) {
+      if (!this.inside(cx, cz) || this.wild.beyond && (this.wild.beyond((cx + 1) * CHUNK, (cz + 1) * CHUNK) || (cz + 1) * CHUNK <= FOREST_ENDS) || this.atSea(cx, cz)) continue;
+      const seen = this.onScreen((cx + 0.5) * CHUNK, (cz + 0.5) * CHUNK, CHUNK * 0.71, look);
+      if (seen > SPARE * CHUNK) continue;
+      const key = this.key(cx, cz);
+      needed.add(key);
+      const chunk = this.chunks.get(key);
+      if (!chunk?.planted) missing.push({ cx, cz, far: seen, chunk });
+    }
+    return missing.sort((a, b) => a.far - b.far);
+  }
   /** How far outside the screen a round spot is, in tiles. 0 or less can be seen. */
   private onScreen(x: number, z: number, radius: number, look: Look, height = TREE_HEIGHT) {
     const dx = x - look.focus.x, dz = z - look.focus.z, across = dx * this.right.x + dz * this.right.z, upward = dx * this.up.x + dz * this.up.z;
