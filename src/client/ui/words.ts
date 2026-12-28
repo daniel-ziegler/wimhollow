@@ -4,7 +4,7 @@ import { ELEMENTALS } from '../../rules/elementals';
 import { FIRE, LIFE } from '../../rules/features/elements';
 import { GRUDGE, TAUNT } from '../../rules/features/grudges';
 import { KEEN } from '../../rules/features/keen';
-import { GUARD } from '../../rules/features/shield';
+import { GUARD, lessBy } from '../../rules/features/shield';
 import { SPIRIT } from '../../rules/spirit';
 import { KINDS, type Kind } from '../../rules/patchwork';
 import { ITEMS, type ItemId } from '../../rules/items';
@@ -18,6 +18,7 @@ export const WORDS = {
   grudge: { name: 'Grudge', find: 'grudge', means: `Each enemy attacks whoever it has the most Grudge against. You build ${GRUDGE.damage} for each damage you deal and each health you heal, and ${GRUDGE.block} with a Perfect Block.` },
   taunt: { name: 'Taunt', find: 'taunt(?:s|ed)?', means: `Every enemy within ${TAUNT.reach} tiles attacks you for ${s(TAUNT.lasts)}, whatever its Grudge says.` },
   block: { name: 'Perfect Block', find: 'perfect blocks?', means: `Raise your shield less than ${s(GUARD.clean)} before a hit lands. You take no damage from it.` },
+  armor: { name: 'Armor', find: 'armor', means: `Every hit deals less damage to you: ${Math.round(lessBy(10) * 100)}% less with 10 Armor, ${Math.round(lessBy(25) * 100)}% with 25, ${Math.round(lessBy(100) * 100)}% with 100. It works all the time, also while you block. Poison ignores it.` },
   stun: { name: 'Stun', find: 'stun(?:s|ned)?', means: 'The enemy can’t move or attack. A boss is only Stunned once its stun bar is full.' },
   burn: { name: 'Burn', find: 'burn(?:s|ing)?', get means() { return SPIRIT.on ? `Fire on an enemy, in stacks. It takes damage all the time, more with each stack. Without another hit, Burn is gone after ${s(ELEMENTALS.fire.lasts)}.` : `More damage in ${FIRE.bites} parts over ${s(FIRE.bites * FIRE.every)}.`; } },
   steal: { name: 'Life Steal', find: 'life steal|steals? life', means: `Part of the damage you deal heals you, up to ${LIFE.steal.most} health a second.` },

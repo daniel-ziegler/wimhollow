@@ -1,4 +1,4 @@
-// Your spirit energy, as a bar over the slots of what you wear. Only with the newer kind of gear (rules/spirit.ts).
+// Your spirit energy, as a bar right beneath your hearts and on the same plate (hearts.ts). Only with the newer kind of gear (rules/spirit.ts).
 // The energy's picture is at its left. Marks show how often the right click fits in, and it shakes when something needs more than there is.
 import '../../address';
 import { CLICKS, type Clicks } from '../../../rules/clicks';
@@ -40,7 +40,7 @@ export const spirit: StartScreen = ({ game }) => {
   if (!SPIRIT.on) return {};
   const state = spiritOf(game), bar = document.createElement('div');
   bar.id = 'spirit'; bar.hidden = true; bar.setAttribute('role', 'meter'); bar.setAttribute('aria-valuemin', '0');
-  bar.innerHTML = '<span class="sign"></span><span class="tube"><i class="fill"></i><i class="plenty" hidden></i></span><b></b>';
+  bar.innerHTML = '<span class="sign"></span><span class="tube"><i class="fill"></i><i class="plenty" hidden></i></span><b class="number"><i></i> <small></small></b>';
   const [sign, , count] = bar.children as unknown as [HTMLElement, HTMLElement, HTMLElement], plenty = bar.querySelector<HTMLElement>('.plenty')!;
   // With a Full Moon, a line shows how much is enough for it, and the bar shines while there is.
   plenty.style.left = `${ENERGY_PATCHES.plenty * 100}%`;
@@ -55,16 +55,16 @@ export const spirit: StartScreen = ({ game }) => {
       const { kind, most } = state;
       bar.hidden = !kind;
       if (!kind) return;
-      const worn = document.getElementById('worn');
-      if (worn && bar.parentElement !== worn) worn.append(bar);
+      const hearts = document.getElementById('hearts');
+      if (hearts && bar.parentElement !== hearts) hearts.append(bar);
       const text = [kind, most].join(), left = state.left(now), whole = String(Math.floor(left + 0.01));
       if (text !== drawn) {
         drawn = text; bar.dataset.kind = kind; sign.innerHTML = energySign(kind);
-        bar.setAttribute('aria-label', ENERGIES[kind].name); bar.setAttribute('aria-valuemax', String(most));
+        bar.setAttribute('aria-label', ENERGIES[kind].name); bar.setAttribute('aria-valuemax', String(most)); count.lastElementChild!.textContent = `/ ${Math.round(most)}`;
       }
       plenty.hidden = !state.brims; bar.classList.toggle('brims', state.brims && left >= most * ENERGY_PATCHES.plenty);
       bar.style.setProperty('--full', (left / most).toFixed(3));
-      if (whole !== number) { number = whole; count.textContent = whole; bar.setAttribute('aria-valuenow', whole); }
+      if (whole !== number) { number = whole; count.firstElementChild!.textContent = whole; bar.setAttribute('aria-valuenow', whole); }
       if (state.shortAt > shook) { shook = state.shortAt; bar.animate([0, -5, 5, -4, 3, 0].map(x => ({ transform: `translateX(${x}px)` })), 260); }
     },
   };

@@ -6,6 +6,7 @@ import { energyIn } from '../items';
 import { RELEASES, SPIRIT, type Energy } from '../spirit';
 import type { Player } from '../world';
 import type { Ability } from './abilities';
+import { buildOf } from './build';
 import { foesIn, harm, impsIn, isDown, PARRIES, STRUCK } from './combat';
 import type { Feature } from './feature';
 import { hasUsed } from './first-energy';
@@ -24,8 +25,8 @@ export const release = (kind: Energy): Ability => ({
   get wait() { return RELEASES[kind].wait; },
   use(adventure, player) {
     if (kind === 'blue') {
-      // One at a time, and only with a right click that can use it.
-      if (isOn(adventure, player, 'blue')) return false;
+      // One at a time, and only with a right click that can use it. With a Kettle Drum, Shift hits by itself, so it works again while a Surge waits, which gets no stronger.
+      if (isOn(adventure, player, 'blue') && !buildOf(adventure, player).slots.pendant?.drums) { adventure.say(player, 'Your Surge is ready. Your next right click uses it.'); return false; }
       if (!rightOf(wornBy(adventure, player).weapon ?? null)) { adventure.say(player, 'Surge needs a weapon with a right click.'); return false; }
     }
     if (!spend(adventure, player, RELEASES[kind].costs)) return false;
