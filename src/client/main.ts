@@ -48,6 +48,7 @@ import { ringed } from './view/forest/plants';
 import { keepTime, startTime } from './view/sky';
 import { FIRST_STAGE, isStage } from '../rules/features/stages';
 import { stagesMenu } from './ui/stages';
+import { takesNotes } from '../rules/notes';
 import { View } from './view/view';
 import { finish } from './view/wear';
 import { windowed } from './ui/pane';
@@ -173,7 +174,8 @@ const recorder = new Recorder({
   using: () => usingNow(),
 });
 const usingNow = () => { const target = adventuring?.using; if (!target) return null; const { word, name } = 'word' in target ? target : useOf(target); return `${word}: ${name}`; };
-if (STAGE !== null) stagesMenu(game.land.map);
+// In every world of the prototype, but not on the live game or a page for trying one thing.
+if (STAGE !== null || (!TRY && takesNotes(location.hostname))) stagesMenu(STAGE === null ? null : game.land.map);
 if (adventuring) {
   noted = { game, view, world, alone, using: usingNow, say: text => hud.notice(text), pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null), ready: () => loaded && !lost.shown && !colors?.isOpen && game.me !== undefined };
   notes.offer();
