@@ -8,7 +8,7 @@ import type { Player } from '../world';
 import { growHealth, heal, healthOf, impsIn, isDown, removeImp, spawnFoe } from './combat';
 import { bag } from './bag';
 import { noFirstBench } from './crafting';
-import { wornBy } from './gear';
+import { wearAll, wornBy } from './gear';
 import { grudgesOf } from './grudges';
 import type { Imp } from './imps';
 import { comerOf, type Comer } from './feel-try';
@@ -79,13 +79,15 @@ export class Situation {
     if (quiet || worn.length) noFirstBench(adventure, player);
     // Now, so that no scroll with new recipes comes up later.
     const knows = asked.get('knows');
-    if (knows !== null) { for (const [name] of listOf(knows)) if (isRecipeId(name)) adventure.learn(name); else this.unknown.push(name); }
-    else for (const recipe of quiet ? recipesOf(adventure.gear) : adventure.gear && worn.length ? [...WITH_NEEDLE, ...FIRST] : []) adventure.learn(recipe);
-    for (const [name] of listOf(asked.get('learn'))) if (isRecipeId(name)) adventure.learn(name); else this.unknown.push(name);
+    if (knows !== null) { for (const [name] of listOf(knows)) if (isRecipeId(name)) adventure.learnAll(name); else this.unknown.push(name); }
+    else for (const recipe of quiet ? recipesOf(adventure.gear) : adventure.gear && worn.length ? [...WITH_NEEDLE, ...FIRST] : []) adventure.learnAll(recipe);
+    for (const [name] of listOf(asked.get('learn'))) if (isRecipeId(name)) adventure.learnAll(name); else this.unknown.push(name);
     if (adventure.gear && worn.length) has.needle = 1;
     adventure.give(player, has);
     freely.add(adventure);
-    if (adventure.gear && worn.length) {
+    // As it is right after the first giant: two pockets, and nothing on them.
+    if (asked.get('first') !== null) wearAll(adventure, player, Object.fromEntries(worn.map(item => [wornIn(item), item])));
+    else if (adventure.gear && worn.length) {
       const at = (slot: ReturnType<typeof wornIn>) => worn.find(item => wornIn(item) === slot) ?? null;
       liftPockets(adventure, player, 11);
       lay(adventure, player, boardFor({ weapon: at('weapon') ?? 'thorn_sword', offhand: at('offhand'), pendant: at('pendant'), patch: worn.find(isPatch) ?? null } as Choice));

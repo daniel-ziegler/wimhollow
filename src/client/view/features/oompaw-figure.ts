@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
-import { HORN, OOMPAW } from '../../../rules/features/kinds/oompaw';
+import { HORN, OOMPAW, type Horn } from '../../../rules/features/kinds/oompaw';
 import { reactsOf } from '../../../rules/features/reacts';
 import { springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
@@ -63,16 +63,17 @@ function shapes() {
   const arm = (k: number) => { const s = new Model(); s.add(tube([O, [k * 0.09, -0.06, 0.2], [-k * 0.12, 0.0, 0.38], [-k * 0.29, 0.03, 0.42]], t => 0.095 - 0.03 * t, 12, 10), FUR).add(ball(12, 9), DARK, [-k * 0.31, 0.03, 0.43], O, [0.07, 0.062, 0.062]); return join(s.parts); };
   return { body: join(body.parts), head: join(head.parts), hat: join(hat.parts), cheek: join(cheek.parts), horn: join(horn.parts), bell: join(bell.parts), sled: join(sled.parts), arms: [-1, 1].map(arm), faces: { calm: face('calm', false), puff: face('calm', true), cross: face('cross', true), ouch: face('ouch', false) } };
 }
-let made: ReturnType<typeof shapes> | null = null;
+export type OompawShapes = ReturnType<typeof shapes>;
+let made: OompawShapes | null = null;
 const SIZE = 1.04;
 
 export class OompawFigure extends Beast {
   private readonly whole; private readonly body; private readonly head; private readonly hat; private readonly cheeks; private readonly horn; private readonly bell; private readonly sled; private readonly arms; private readonly faces;
   private puffed = 0; private tip = 0;
 
-  constructor() {
+  /** The new version has other shapes and numbers, see blarebell-figure.ts. */
+  constructor(s: OompawShapes = made ??= shapes(), private readonly numbers: () => Horn = () => HORN) {
     super();
-    const s = made ??= shapes();
     this.whole = this.joint(this.group); this.body = this.joint(this.whole);
     this.add(s.body, this.body);
     this.head = this.joint(this.body, [0, 0.98, 0.13]); this.head.scale.setScalar(BIG); this.add(s.head, this.head);
@@ -92,7 +93,7 @@ export class OompawFigure extends Beast {
   }
   get core(): Core { return { on: this.body, at: [0, 0.5, 0], wide: 0.46 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
-    const { state, t } = imp, { blast, toot, slide, plug } = HORN, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), breath = Math.sin(time * 2.2);
+    const { state, t } = imp, { blast, toot, slide, plug } = this.numbers(), time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), breath = Math.sin(time * 2.2);
     let puff = 0.05, y = 0, tall = 1 + breath * 0.012, pitch = 0, roll = 0, nod = 0.04 + breath * 0.02, look = 0, hatUp = 0, hatTilt = -0.12, bell = 1, tip = 0, back = 0, hot = 0, size = 1, spin = 0, armsUp = 0, shake = 0, mood: keyof OompawFigure['faces'] = state === 'idle' || state === 'tired' ? 'calm' : 'puff';
     if (state === 'chase' || state === 'idle') { const walk = clamp(imp.speed / 1); roll = Math.sin(time * 9) * 0.07 * walk; y = Math.abs(Math.sin(time * 9)) * 0.05 * walk; if (state === 'idle') { look = Math.sin(time * 0.6) * 0.35; roll += Math.sin(time * 1.1) * 0.03; } }
     switch (state) {

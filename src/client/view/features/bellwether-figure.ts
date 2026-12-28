@@ -8,10 +8,11 @@ import { COLORS } from '../palette';
 import { bare, boulder, join, part, put } from '../shapes';
 import { ball, bar, blob, BossFigure, over, Springy, stroke, tube, type P } from './boss-figure';
 
+export type { Shapes as RamShapes };
 const { golds, teals, stones, leaves } = COLORS;
 const CREAM = 0xf1dfc4, SHADED = 0xdcc3a8, HOOF = 0x5f3f48, HORN = 0xd9963f, RIDGE = 0xb8743c, BLUSH = 0xe9a08f;
 /** From the top of the fleece to its shaded underside and the slate blue behind. */
-const CALM = [0xb593c6, 0x9b78b4, 0x7f5f9e, 0x6c78b0] as const, STORM = [0x77689c, 0x5f5288, 0x4b3f70, 0x47527f] as const;
+export const CALM = [0xb593c6, 0x9b78b4, 0x7f5f9e, 0x6c78b0] as const, STORM = [0x77689c, 0x5f5288, 0x4b3f70, 0x47527f] as const;
 
 /** The puffs of the fleece: where, how big, and which color. */
 const PUFFS: readonly (readonly [x: number, y: number, z: number, r: number, color: number])[] = [
@@ -58,11 +59,12 @@ const bell = () => join([
 /** Its closed eyes, over the open ones and their cross brows. */
 const lids = () => join([-1, 1].flatMap(s => onEgg(HEAD, s * 0.215, 0.07, -0.01, [bare(even(piece(ball(24, 16), CREAM, [0, 0.02, 0], [0, 0, 0], [0.17, 0.19, 0.075]))), stroke([[-0.09, -0.03, 0.062], [-0.05, -0.065, 0.074], [0, -0.078, 0.078], [0.05, -0.065, 0.074], [0.09, -0.03, 0.062]], 0.017, MARK)])));
 /** Where the legs begin: front left, front right, back left, back right. */
-const HIPS: readonly P[] = [[-0.62, 1, 0.62], [0.62, 1, 0.62], [-0.62, 1, -0.78], [0.62, 1, -0.78]];
+export const HIPS: readonly P[] = [[-0.62, 1, 0.62], [0.62, 1, 0.62], [-0.62, 1, -0.78], [0.62, 1, -0.78]];
 const leg = (s: number, back: boolean) => join([bar([0, 0.15, 0], [s * 0.05, -0.42, back ? -0.05 : 0.03], 0.27, 0.185, SHADED, 14), bar([s * 0.05, -0.4, back ? -0.05 : 0.03], [s * 0.07, -0.8, 0.03], 0.185, 0.19, CREAM, 14), part(new THREE.CylinderGeometry(0.2, 0.25, 0.24, 16), HOOF, s * 0.07, -0.88, 0.04)]);
 
 const NECK: P = [0, 1.62, 1.42], BODY: P = [0, 1.72, -0.15];
-let shapes: { fleece: THREE.BufferGeometry; storm: THREE.BufferGeometry; head: THREE.BufferGeometry; lids: THREE.BufferGeometry; tuft: THREE.BufferGeometry; dark: THREE.BufferGeometry; collar: THREE.BufferGeometry; bell: THREE.BufferGeometry; legs: THREE.BufferGeometry[]; tail: THREE.BufferGeometry } | null = null;
+interface Shapes { fleece: THREE.BufferGeometry; storm: THREE.BufferGeometry; head: THREE.BufferGeometry; lids: THREE.BufferGeometry; tuft: THREE.BufferGeometry; dark: THREE.BufferGeometry; collar: THREE.BufferGeometry; bell: THREE.BufferGeometry; legs: THREE.BufferGeometry[]; tail: THREE.BufferGeometry }
+let shapes: Shapes | null = null;
 const make = () => shapes ??= {
   fleece: fleece(CALM), storm: fleece(STORM), head: head(), lids: lids(), tuft: tuft(CALM), dark: tuft(STORM), bell: bell(), tail: join([blob([0, 0, -0.1], [0.3, 0.3, 0.34], CALM[0])]),
   collar: part(put(new THREE.TorusGeometry(0.44, 0.1, 10, 30), [0, -0.3, -0.06], [1.15, 0, 0], [1, 1, 1.2]), teals[1]), legs: HIPS.map((_, i) => leg(i % 2 ? 1 : -1, i > 1)),
@@ -76,9 +78,8 @@ export class BellwetherFigure extends BossFigure {
   private storm = 0; private ring = 0; private swing = 0; private speed = 0;
   /** High in the fleece, because the head hides what is lower. */
   get core(): Core { return { on: this.wool, at: [0, 0.75, 0], wide: 1.05, long: 1.35 }; }
-  constructor() {
+  constructor(s: Shapes = make()) {
     super();
-    const s = make();
     this.head.scale.setScalar(1.16);
     this.pale = [this.add(this.wool, s.fleece), this.add(this.head, s.tuft)]; this.dark = [this.add(this.wool, s.storm), this.add(this.head, s.dark)];
     this.add(this.tail, s.tail);
@@ -94,7 +95,8 @@ export class BellwetherFigure extends BossFigure {
     return [on(a), on(b)];
   }
   /** One of its horns, about where it curls highest. */
-  horn(side: 1 | -1) { return this.head.localToWorld(new THREE.Vector3(side * 0.8, 0.78, 0.1)); }
+  horn(side: 1 | -1) { return this.headAt([side * 0.8, 0.78, 0.1]); }
+  protected headAt(at: P) { return this.head.localToWorld(new THREE.Vector3(...at)); }
   /** A knock on the bell. */
   strike(strong: number) { this.speed += strong * 9; }
 

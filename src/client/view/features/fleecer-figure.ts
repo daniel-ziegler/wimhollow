@@ -5,6 +5,7 @@ import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { COAT, crouchOf, FLEECE, FLEECER } from '../../../rules/features/kinds/fleecer';
 import { kindOf } from '../../../rules/features/kinds';
+import { huntNow } from '../../../rules/features/kinds/woolgather';
 import { reactsOf } from '../../../rules/features/reacts';
 import { whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
@@ -40,7 +41,7 @@ function outside(shape: THREE.BufferGeometry, own: Puff, all: readonly Puff[]) {
   return shape;
 }
 /** Puffs of wool all over an egg, but not where `skip` says so. */
-function fluffy(s: Model, [x, y, z]: P, [w, h, d]: P, count: number, size: number, skip: (nx: number, ny: number, nz: number) => boolean = () => false) {
+export function fluffy(s: Model, [x, y, z]: P, [w, h, d]: P, count: number, size: number, skip: (nx: number, ny: number, nz: number) => boolean = () => false) {
   const puffs: { at: Puff; color: number }[] = [], egg: Puff = [x, y, z, w, h, d];
   for (let i = 0; i < count; i++) {
     const ny = 1 - (i + 0.5) / count * 2, r = Math.sqrt(1 - ny * ny), a = i * 2.39996, nx = Math.sin(a) * r, nz = Math.cos(a) * r, k = size * (0.85 + 0.3 * ((i * 0.618) % 1));
@@ -296,8 +297,8 @@ export function biteOf({ id, state }: SeenImp) {
 }
 /** The strip of ground that it leaps along. It lights up fully once it doesn't turn any more. */
 export function leapStrip(imp: SeenImp): Strip | null {
-  const { leap } = FLEECE, strip = { long: 5, wide: 0.6 * (kindOf(imp).power?.reach ?? 1) };
-  if (imp.state === 'wind' || imp.state === 'crouch') { const most = crouchOf(imp.state); return { ...strip, fill: clamp(imp.t / (most - leap.lock * 0.4)), show: clamp(imp.t / 110), aims: true }; }
+  const F = huntNow(), { leap } = F, strip = { long: 5, wide: 0.6 * (kindOf(imp).power?.reach ?? 1) };
+  if (imp.state === 'wind' || imp.state === 'crouch') { const most = crouchOf(imp.state, F); return { ...strip, fill: clamp(imp.t / (most - leap.lock * 0.4)), show: clamp(imp.t / 110), aims: true }; }
   if (imp.state === 'pounce' || imp.state === 'spring') return { ...strip, fill: 1, show: 1 - clamp(imp.t / 330), aims: false };
   return null;
 }

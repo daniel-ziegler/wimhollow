@@ -39,3 +39,8 @@
 #hud .worse { color: #a5492c; }
 #hud .tip-text .than { margin: -.2rem 0 .4rem; font-size: .8rem; color: #7a5130; text-align: right; }
 /* What patches do to it on the board, or what it does there. */
+/* How a patch works, beside its text: at most three squares wide or high in full size, and smaller squares above that. */
+#hud .tip-text .shape { float: right; width: calc(var(--wide) * var(--one)); height: calc(var(--tall) * var(--one)); --one: min(2.3rem, 7rem / max(var(--wide), var(--tall))); margin: 0 0 .3rem .7rem; }
+/* Its lines flow around the drawing. */
+#hud .tip-text .shape ~ .row { display: block; position: relative; padding-left: 1.15rem; }
+#hud .tip-text .shape ~ .row > i { position: absolute; left: 0; top: .2rem; }

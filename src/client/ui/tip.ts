@@ -46,8 +46,8 @@ export const onlyOne = (item: ItemId) => isPatch(item) && mostOf(item) === 1;
 /** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
 export function tipBody(item: ItemId, kind = true): string {
   // A patch's lines are whole paragraphs already, with their arrows (rows.ts).
-  if (sews() && isPatch(item)) { const uses = usesOf(item); return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${aboutOf(item)}${SPIRIT.on ? TIPS[item].does.join('').replace('with the element of your pendant', 'with every element that points at it') : TIPS[item].does.join('')}${costOf(item)}${uses ? `<p>${uses}</p>` : ''}`; }
-  const [first, ...others] = newer(item, (sews() || !isPatch(item) ? TIPS[item] : EARLY).does), rest = others.filter(text => sews() || !/attached/i.test(text)), uses = usesOf(item), line = (text: string) => `<p>${text}</p>`;
+  if (sews() && isPatch(item)) { const uses = usesOf(item); return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${PICTURE.of?.(item) ?? ''}${aboutOf(item)}${SPIRIT.on ? TIPS[item].does.join('').replace('with the element of your pendant', 'with every element that points at it') : TIPS[item].does.join('')}${costOf(item)}${uses ? `<p>${uses}</p>` : ''}`; }
+  const [first, ...others] = newer(item, (sews() || !isPatch(item) ? TIPS[item] : EARLY).does), rest = others.filter(text => sews() || !/it points at/i.test(text)), uses = usesOf(item), line = (text: string) => `<p>${text}</p>`;
   return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${first ? line(first) : ''}${statTable(item)}${rest.map(line).join('')}${onlyOne(item) && !sews() ? '<p class="only">Only one fits on the cloth.</p>' : ''}${uses ? line(uses) : ''}`;
 }
 /** The text alone, for a panel that has more to say, such as what a recipe needs. */
@@ -57,6 +57,9 @@ export const tipText = (item: ItemId): string => `<div class="tip-text"><h2>${IT
 export const MORE_TIPS = new Map<string, () => string>();
 // Every word that is underlined somewhere has one, for where it doesn't stand in a tooltip already.
 for (const [id, { name, means }] of Object.entries(WORDS)) MORE_TIPS.set(`word-${id}`, () => `<div class="tip-text"><h2>${name}</h2><p>${means}</p></div>`);
+
+/** Draws how a patch works, for beside its text. The patchwork page fills it in. */
+export const PICTURE: { of: ((item: ItemId) => string | null) | null } = { of: null };
 
 /** The whole tooltip in place of the usual one, for something that is on the board. Null for the usual one. */
 export const INSTEAD: ((item: ItemId) => string | null)[] = [];
