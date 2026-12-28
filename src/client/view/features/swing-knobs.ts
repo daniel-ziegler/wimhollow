@@ -47,9 +47,13 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
     };
     return { was: { ...values }, is: tuned(weapon, name, values, words, () => apply()) };
   });
+  // A combo in pairs: from one slash to the other, and from there to the next pair.
+  const first = own.moves.findIndex(move => move.leads), pairs = first < 0 ? null : { within: rules[first]!.time, between: rules[first + 1]!.time };
+  const beat = pairs && tuned(weapon, 'Rhythm of the pairs', { ...pairs }, { within: ['From the first slash to the second, ms', 150, 450], between: ['Pause between the pairs, ms', 200, 1200] }, () => apply());
+  const longer = (i: number) => (!pairs || !beat ? 0 : own.moves[i]?.leads ? beat.within - pairs.within : own.moves[i + 1]?.leads ? beat.between - pairs.between : 0);
   const pause = own.pause, paced = WHIPPED.has(weapon) && !clocked;
   const apply = () => { const next = base.map((cut, i) => {
-    const { was, is: set } = hits[i]!, paces = paced && i < own.moves.length ? RHYTHM : { wind: 1, wait: 1 }, is = { ...set, wind: set.wind * paces.wind, after: set.after * paces.wait }, rule = rules[i]!, by = <K extends keyof typeof was>(key: K) => is[key] - was[key], end = cut.from + cut.for;
+    const { was, is: set } = hits[i]!, paces = paced && i < own.moves.length ? RHYTHM : { wind: 1, wait: 1 }, is = { ...set, wind: set.wind * paces.wind, after: set.after * paces.wait + longer(i) }, rule = rules[i]!, by = <K extends keyof typeof was>(key: K) => is[key] - was[key], end = cut.from + cut.for;
     // Moments before the swing move with its beginning, and later ones with its end.
     const when = (ms: number) => (ms <= cut.from ? ms * is.wind / cut.from : ms <= end ? is.wind + (ms - cut.from) * is.cut / cut.for : ms + by('wind') + by('cut') + (ms >= rule.time ? by('after') : 0)) / all.speed;
     const span = (ms: readonly [number, number]) => [when(ms[0]), when(ms[1])] as const;
