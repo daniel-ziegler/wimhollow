@@ -13,7 +13,7 @@ export const RARE_DROPS: { readonly [K in ImpKind]: ItemId } = { imp: 'imp_thorn
 /** What a boss gives whoever beats it again, because its ember, thread or pearl comes only once. */
 export const TROPHIES = { wartlock: 'golden_wart', seamantis: 'shear_blade', bellwether: 'golden_clapper' } as const satisfies Record<string, ItemId>;
 /** on: also what the strongest recipes take, see rarer.ts, whose useRarer turns both on and off while a page runs. elite, champion: how often one drops its rarer thing, from 0 to 1. The first Elite of a kind always does for each person, because there are only four to seven homes of each kind on the mountain. */
-export const RARER = { on: false, elite: 0.35, champion: 1 };
+export const RARER = { on: true, elite: 0.35, champion: 1 };
 /** The first of a kind always drops its thing, and later ones this often. */
 const AGAIN = 0.5;
 /** Any enemy can drop one of these that someone doesn't have yet. They are patches, so none comes before the first patch is on somebody's board: until then they only have the simple one that came with their Needle. After that each waits for its step (rules/patch-order.ts). */
