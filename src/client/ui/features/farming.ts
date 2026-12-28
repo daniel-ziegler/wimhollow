@@ -1,12 +1,13 @@
 // The wheel for choosing a seed is in seed-wheel.ts, and the menu for trinkets in trinkets.ts. The pail: E fills it at the water and waters a planter. And a sign over a plant that still grows, with how long it takes.
 import { USE_REACH } from '../../../rules/config';
-import { bedOf, cropInfo, cropOf, isRipe, isNightly, isWet, PAILS, pailOf, ripeAt, soilOf, type PailId } from '../../../rules/crops';
-import { byWater, isChoose, isReap, isThirsty, type FarmingNews } from '../../../rules/features/farming';
+import { bedOf, cropInfo, cropOf, isRipe, isNightly, isWet, bestSickle, PAILS, pailOf, ripeAt, soilOf, type PailId } from '../../../rules/crops';
+import { byWater, isChoose, isReap, isSharp, isThirsty, type FarmingNews } from '../../../rules/features/farming';
 import { ITEMS } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { placing } from '../../placing';
 import { SCOOP } from '../../view/features/farming';
+import { daysLeft } from '../days';
 import { NOW_LOOKS } from '../pictures';
 import { NOW } from '../tip';
 import type { Offer, StartScreen } from './screen';
@@ -17,12 +18,6 @@ import './farming.css';
 /** How close you are for the sign, how near an angry enemy hides it all, and how high things float over a planter. */
 const SIGN = 1.7, ANGRY = 5, OVER = 0.95, SIGN_OVER = 1.75;
 const DROP = '<svg viewBox="0 0 10 13" role="img" aria-label="Watered"><path d="M5 0C6 3 10 5.5 10 8.5A5 4.5 0 0 1 0 8.5C0 5.5 4 3 5 0Z"/></svg>';
-/** "2 h 5 min", "12 min" or "40 s". */
-export function wait(ms: number): string {
-  const seconds = Math.max(1, Math.ceil(ms / 1000)), minutes = Math.ceil(seconds / 60);
-  if (seconds < 60) return `${seconds} s`;
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
-}
 
 /** How much water is left in the pail, in words. */
 const left = (water: number, pours: number) => (water ? `${water} of ${pours} waterings left` : 'Empty. Fill it at any water.');
@@ -36,6 +31,8 @@ export const farming: StartScreen = app => {
   // The pail as you see it: it fills when the scoop comes out of the water.
   const seen = () => game.people.get(game.you)?.water ?? 0;
   if (game.gear) {
+    // A sharper sickle has another blade.
+    NOW_LOOKS.harvest_sickle = () => { const best = bestSickle(game.bag); return { file: best === 'whet_silver' ? 'harvest_sickle-silver' : best === 'whet_amber' ? 'harvest_sickle-amber' : 'harvest_sickle', over: '' }; };
     // The water is in the best pail. An older one beside it is empty.
     const inIt = (id: PailId) => (pailOf(game.bag) === id ? seen() : 0);
     for (const id of Object.keys(PAILS) as PailId[]) {
@@ -61,7 +58,7 @@ export const farming: StartScreen = app => {
     return null;
   }
   return {
-    news(news) { if (isChoose(news)) { wheel.open(news.choose); return; } if (isReap(news)) return; const { who, water: now, fills: scoops } = news as FarmingNews; if (who !== game.you) return; water = now; if (scoops) fills = performance.now() + SCOOP; },
+    news(news) { if (isChoose(news)) { wheel.open(news.choose); return; } if (isReap(news) || isSharp(news)) return; const { who, water: now, fills: scoops } = news as FarmingNews; if (who !== game.you) return; water = now; if (scoops) fills = performance.now() + SCOOP; },
     offer,
     welcome() { wheel.shut(); menu.shut(); },
     changed() { wheel.changed(); menu.changed(); },
@@ -74,7 +71,7 @@ export const farming: StartScreen = app => {
       const plant = wheel.isOpen || menu.isOpen || busy() ? null : nearest(SIGN, p => cropOf(p) !== null && !isRipe(p));
       app.pin(sign, plant && { x: plant.x, y: SIGN_OVER, z: plant.z });
       if (!plant) return;
-      const now = Date.now(), text = `${isWet(plant, now) ? DROP : ''}<span>${ITEMS[cropInfo(cropOf(plant)!).fruit].name}: ${wait(ripeAt(plant) - now)}</span>${isNightly(soilOf(plant)) ? `<span class="dark">${MOON}Only at night</span>` : ''}`;
+      const now = Date.now(), text = `${isWet(plant, now) ? DROP : ''}<span>${ITEMS[cropInfo(cropOf(plant)!).fruit].name}: ${daysLeft(ripeAt(plant) - now)}</span>${isNightly(soilOf(plant)) ? `<span class="dark">${MOON}At night or shaded</span>` : ''}`;
       if (sign.dataset.text !== text) { sign.dataset.text = text; sign.innerHTML = text; }
     },
   };
