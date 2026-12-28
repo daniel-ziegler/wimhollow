@@ -166,10 +166,11 @@ export function chainEffects({ does, spell }: NonNullable<PieceInfo['chain']>, p
 export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[] {
   const info = pieceOf(item);
   if (!info) return [];
-  const { arrows, change, turns, braids, passes, joins, copies, conducts, sewn, chain, health, grows, counts, guards, cools, bends, binds, over } = info, all: Effect[] = [], at: At = arrows.length > 1 ? 'either' : 'front';
+  const { arrows, change, turns, braids, rooms, passes, joins, copies, conducts, sewn, chain, health, grows, counts, guards, cools, bends, binds, over } = info, all: Effect[] = [], at: At = arrows.length > 1 ? 'either' : 'front';
   const probe = (more: Partial<Around> = {}) => probed(change!, more);
   if (turns) all.push({ at, what: 'any', does: { k: 'turns', into: turns } }, ...stateEffects(turns, mine));
   if (braids) all.push({ at, what: 'any', does: { k: 'elements', many: 2 } });
+  if (rooms) all.push({ at, what: 'worn', does: { k: 'room', many: rooms } });
   if (passes) all.push({ does: { k: 'passes', many: arrows.length } });
   if (copies) all.push({ at, does: { k: 'copies' } });
   if (joins) all.push({ at, does: { k: 'joins' } });
@@ -269,6 +270,7 @@ export function attachedEffects(piece: SlotBuild, added: Added, slots: Build['sl
   const { item, elements } = piece, slot = wearOf(item)!, { change = {} } = added, both = bothOf(piece), own = (does: Does): Does => (does.k === 'stat' && does.stat === 'both' ? { ...does, stat: both } : does);
   if (added.element) return elementOn(piece, pieceOf(added.does)!.turns!);
   if (added.braids) return [{ does: { k: 'elements', many: takesOf(item) + 1 } }];
+  if (added.rooms) return [{ does: { k: 'room', many: added.rooms } }];
   if (added.pays) return [{ does: own(priceEffect(slot)), bad: true }];
   if (added.uses) return [{ when: 'trigger', does: slot === 'boots' ? stat('charge', 1, true) : { k: 'swing' } }];
   if (added.sets || added.starts) return [{ does: { k: 'sets', by: usedBy(item), ...(!rightTriggers(item) && { alone: true as const }) } }];
