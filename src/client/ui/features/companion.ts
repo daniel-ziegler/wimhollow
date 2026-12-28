@@ -23,7 +23,9 @@ const LAST = 2.5;
 const DOWN = { x: 0.6691, z: 0.7431 }, UP = 0.8391;
 
 /** Something covers the screen that has to be read first. */
-export const isCovered = () => document.body.classList.contains('reading') || showing.waits || ['unlocked', 'gift'].some(id => { const e = document.getElementById(id); return e && !e.hidden; }) || document.getElementById('waking') !== null || isVictory();
+export const isCovered = () => showing.waits || isHiding();
+/** Something big lies over the world. A small card at the side doesn't. */
+export const isHiding = () => document.body.classList.contains('reading') || ['unlocked', 'gift'].some(id => { const e = document.getElementById(id); return e && !e.hidden; }) || document.getElementById('waking') !== null || isVictory();
 
 export const wim: StartScreen = (app: App) => {
   const { game } = app, mine = companionOf(game), fight = fightOf(game), bubble = document.createElement('div');
