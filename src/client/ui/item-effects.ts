@@ -103,16 +103,21 @@ function boltEffects(e: Element | null, bigger: number, all = false): Effect[] {
   const { pours, seeks, carries, stays, bursts, waits } = way, wide = stays ? grown(stays.wide, 1) * bigger : 0, during = stays && { over: stays.lasts };
   // Alone it says what its own first hit does, so everything after that is a part of that one.
   const of = (part: number): Effect['does'] => ({ k: 'damage', part: part / (all ? 1 : way.part), of: 'hit' });
+  // What spares the others says so for each of the two.
+  const spared = (part: number, where: Pick<Effect, 'within' | 'over'>): Effect[] => (stays?.others ? [{ does: of(part), to: 'first', ...(where.over && { over: where.over }) }, { does: of(part * stays.others), to: 'others', ...where }] : [{ does: of(part), to: 'all', ...where }]);
+  const hard = pours ?? stays;
   const does: Effect[] = [
     ...(pours && all ? [{ does: { k: 'damage', part: pours.part, of: 'hit' }, to: 'first', within: grown(pours.far, 1) * bigger, over: pours.lasts } satisfies Effect] : []),
-    ...(pours && e ? [{ does: { k: 'damage', part: all ? pours.part * pours.others : pours.others, of: 'hit' }, to: 'cone' } satisfies Effect, { when: full, does: { k: 'stack', state: e, many: grown(pours.stacks, 1) }, to: 'first' } satisfies Effect, { when: full, does: { k: 'stack', state: e, many: grown(pours.more, 1) }, to: 'others' } satisfies Effect] : []),
+    ...(pours && e ? [{ does: { k: 'damage', part: all ? pours.part * pours.others : pours.others, of: 'hit' }, to: 'cone' } satisfies Effect] : []),
     ...(all && e && !pours ? [{ does: of(way.part), to: way.through ? 'way' : 'first' } satisfies Effect] : []),
     ...(seeks ? [{ does: { k: 'seeks' } } satisfies Effect] : []),
     ...(carries ? [{ does: { k: 'carries' }, to: 'hit' } satisfies Effect, { does: of(carries.part), to: 'hit', every: carries.every } satisfies Effect] : []),
     ...(stays?.pulls ? [{ does: { k: 'draws' }, to: 'all', within: wide } satisfies Effect] : []),
-    ...(stays ? [stays.shoots ? { does: { k: 'rays', many: Math.round(stays.lasts / grown(stays.every, 1)), part: stays.part / (all ? 1 : way.part) }, to: 'all', within: wide, ...during } satisfies Effect : { does: of(stays.part), to: 'all', within: wide, ...during } satisfies Effect] : []),
+    ...(stays?.shoots ? [{ does: { k: 'rays', many: Math.round(stays.lasts / grown(stays.every, 1)), part: stays.part / (all ? 1 : way.part) }, to: 'all', within: wide, ...during } satisfies Effect] : []),
+    ...(stays && !stays.shoots ? spared(stays.part, { within: wide, ...during }) : []),
     ...(stays?.heals ? [{ does: { k: 'heal', much: grown(stays.heals, 1) * stays.lasts / grown(stays.every, 1) }, to: 'group', within: wide, ...during } satisfies Effect] : []),
-    ...(bursts ? [{ does: of(bursts.part), to: stays ? 'all' : 'others', within: widthOf(way, 0) * bigger } satisfies Effect, { when: full, does: stat('burst', CHARGED.bursts - 1) } satisfies Effect] : []),
+    ...(e && hard?.stacks && hard.more ? [{ when: full, does: { k: 'stack', state: e, many: grown(hard.stacks, 1) }, to: 'first' } satisfies Effect, { when: full, does: { k: 'stack', state: e, many: grown(hard.more, 1) }, to: 'others' } satisfies Effect] : []),
+    ...(bursts ? [...(stays ? spared(bursts.part, { within: widthOf(way, 0) * bigger }) : [{ does: of(bursts.part), to: 'others', within: widthOf(way, 0) * bigger } satisfies Effect]), { when: full, does: stat('burst', CHARGED.bursts - 1) } satisfies Effect] : []),
     ...(waits && all ? [{ does: stat('cooldown', waits - 1), bad: true } satisfies Effect] : []),
   ];
   return does.map(o => ({ ...on, ...o }));
