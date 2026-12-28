@@ -10,6 +10,8 @@ const THIRSTY = 120_000;
 
 export class SpiritState {
   kind: Energy | null = null; most = 0; gains = 0;
+  /** See SpiritNews. */
+  brims = false;
   /** When something last didn't work because there was too little. */
   shortAt = -Infinity;
   /** The first steps with it, from the server. Null until it has said so. */
@@ -21,6 +23,7 @@ export class SpiritState {
   hear(news: SpiritNews, now: number) {
     this.kind = news.kind;
     if (news.kind === null) { this.most = this.was = this.gains = 0; } else { this.was = news.left; this.most = news.most; this.gains = news.gains; if (news.short) this.shortAt = now; }
+    this.brims = news.kind !== null && !!news.brims;
     this.at = now;
   }
   hearFirst(first: FirstEnergy, now: number) { if (first.dry && !this.first?.dry) this.dryAt = now; this.first = first; }

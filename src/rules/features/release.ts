@@ -16,6 +16,8 @@ import { refill, spend } from './spirit';
 export interface ReleaseNews { by: number; kind: Energy; ms: number | null }
 interface On { kind: Energy; until: number; /** The last swing that gave some back. */ swing: number }
 const on = new WeakMap<Player, On>();
+/** Called when someone lets their energy go. */
+export const LET_GO: ((adventure: Adventure, player: Player, kind: Energy) => void)[] = [];
 const tell = (adventure: Adventure, news: ReleaseNews) => { adventure.news('release', news as unknown as Note); };
 /** Their lines in ABILITIES (abilities.ts), which this file must not load, because that one loads this. */
 export const release = (kind: Energy): Ability => ({
@@ -31,11 +33,14 @@ export const release = (kind: Energy): Ability => ({
     on.set(player, { kind, until: adventure.now + (lasts ?? Infinity), swing: 0 });
     tell(adventure, { by: player.id, kind, ms: lasts });
     if (kind === 'yellow') hasUsed(adventure, player, kind);
+    for (const heard of LET_GO) heard(adventure, player, kind);
     return true;
   },
 });
 const isOn = (adventure: Adventure, player: Player, kind: Energy) => { const has = on.get(player); return has?.kind === kind && has.until > adventure.now ? has : null; };
 
+/** Whether they are in a Rush. */
+export const rushes = (adventure: Adventure, player: Player): boolean => !!isOn(adventure, player, 'yellow');
 /** How many times as strong their next right click is. */
 export const surgeOf = (adventure: Adventure, player: Player): number => (SPIRIT.on && isOn(adventure, player, 'blue') ? RELEASES.blue.stronger : 1);
 /** That right click took the Surge. */

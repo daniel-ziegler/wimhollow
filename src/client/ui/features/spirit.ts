@@ -5,7 +5,7 @@ import { CLICKS, type Clicks } from '../../../rules/clicks';
 import type { FirstEnergy } from '../../../rules/features/first-energy';
 import type { SpiritNews } from '../../../rules/features/spirit';
 import type { ItemId } from '../../../rules/items';
-import { COSTS, ENERGIES, RELEASES, SPIRIT, type Energy } from '../../../rules/spirit';
+import { COSTS, ENERGIES, ENERGY_PATCHES, RELEASES, SPIRIT, type Energy } from '../../../rules/spirit';
 import { spiritOf } from '../../spirit';
 import { knobsFor } from '../../tune';
 import type { StartScreen } from './screen';
@@ -28,6 +28,11 @@ if (SPIRIT.on) {
   }
   knobsFor('yellow_pendant', 'Rush (Shift)', RELEASES.yellow, { costs: ['Energy it costs', 0, 30], gives: ['Energy for each swing that hits', 0, 40], lasts: ['How long, ms', 500, 12000], wait: ['Cooldown, ms', 0, 40000] });
   knobsFor('blue_pendant', 'Surge (Shift)', RELEASES.blue, { costs: ['Energy it spends', 0, 200], stronger: ['How many times as strong', 1, 6], wait: ['Cooldown, ms', 0, 40000] });
+  knobsFor('swallow', 'Swallow', ENERGY_PATCHES, { rests: ['Rest between two dashes that count, ms', 0, 5000] });
+  knobsFor('full_moon', 'Full Moon', ENERGY_PATCHES, { plenty: ['Works from this part of your energy', 0, 1] });
+  knobsFor('blood_thistle', 'Blood Thistle', ENERGY_PATCHES, { health: ['Health for each missing energy', 0, 3], spares: ['Never goes below this part of your health', 0, 1] });
+  knobsFor('kettle_drum', 'Kettle Drum', ENERGY_PATCHES, { rush: ['Speed during a Rush', 0, 1] });
+  knobsFor('kettle_drum', 'Kettle Drum: the ring of a Surge', ENERGY_PATCHES.ring, { damage: ['Damage', 0, 100], reach: ['Reach, tiles', 1, 6], push: ['Pushes away, tiles', 0, 4] });
   for (const [item, { right }] of Object.entries(CLICKS) as [ItemId, Clicks][]) if (right?.wait) knobsFor(item, 'Right click', right, { wait: ['Cooldown, ms', 0, 20000] });
 }
 
@@ -35,8 +40,10 @@ export const spirit: StartScreen = ({ game }) => {
   if (!SPIRIT.on) return {};
   const state = spiritOf(game), bar = document.createElement('div');
   bar.id = 'spirit'; bar.hidden = true; bar.setAttribute('role', 'meter'); bar.setAttribute('aria-valuemin', '0');
-  bar.innerHTML = '<span class="sign"></span><span class="tube"><i class="fill"></i></span><b></b>';
-  const [sign, , count] = bar.children as unknown as [HTMLElement, HTMLElement, HTMLElement];
+  bar.innerHTML = '<span class="sign"></span><span class="tube"><i class="fill"></i><i class="plenty" hidden></i></span><b></b>';
+  const [sign, , count] = bar.children as unknown as [HTMLElement, HTMLElement, HTMLElement], plenty = bar.querySelector<HTMLElement>('.plenty')!;
+  // With a Full Moon, a line shows how much is enough for it, and the bar shines while there is.
+  plenty.style.left = `${ENERGY_PATCHES.plenty * 100}%`;
   let drawn = '', number = '', shook = -Infinity;
   return {
     welcome() { state.first = null; },
@@ -55,6 +62,7 @@ export const spirit: StartScreen = ({ game }) => {
         drawn = text; bar.dataset.kind = kind; sign.innerHTML = energySign(kind);
         bar.setAttribute('aria-label', ENERGIES[kind].name); bar.setAttribute('aria-valuemax', String(most));
       }
+      plenty.hidden = !state.brims; bar.classList.toggle('brims', state.brims && left >= most * ENERGY_PATCHES.plenty);
       bar.style.setProperty('--full', (left / most).toFixed(3));
       if (whole !== number) { number = whole; count.textContent = whole; bar.setAttribute('aria-valuenow', whole); }
       if (state.shortAt > shook) { shook = state.shortAt; bar.animate([0, -5, 5, -4, 3, 0].map(x => ({ transform: `translateX(${x}px)` })), 260); }
