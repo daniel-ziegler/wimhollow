@@ -1,8 +1,9 @@
 // Chopping at a table: you tap the berries, and the table itself (view/slicing/table.ts) shows and counts it. Here are the taps, the small panel under it and the card for the finished salad.
 import { TRY } from '../../address';
-import { dishSays, FINE_SALAD } from '../../../rules/dishes';
+import { FINE_SALAD } from '../../../rules/dishes';
 import { NEEDS, TABLE_REACH, type SlicingNews } from '../../../rules/features/slicing';
-import { foodSays, isFood } from '../../../rules/food';
+import { shortOf } from '../item-effects';
+import { isFood } from '../../../rules/food';
 import { ITEMS } from '../../../rules/items';
 import { LEVELS, type Table } from '../../view/slicing/table';
 import { wake } from '../../view/slicing/sounds';
@@ -90,7 +91,7 @@ export const slicing: StartScreen = app => {
     card.classList.toggle('fine', fine);
     card.setAttribute('aria-label', ITEMS[item].name);
     card.innerHTML = `${first ? '<b class="new">New dish!</b>' : ''}<div class="hero"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#ffdf86"/><polygon points="${star(14, 82, 65)}" fill="#fff8dc"/></svg>${picture(item, false, true)}</div><h2>${ITEMS[item].name}</h2>
-      <p>${fine ? foodSays(FINE_SALAD) : dishSays('star_salad')}</p><p class="soft">${first ? 'It’s in your recipe book now.' : fine ? 'Your even beat made it better.' : 'An even beat makes it better.'}</p><div class="do"><button type="button" data-do="eat">Eat now</button><button type="button" data-do="keep">Put in bag</button>${berries() >= NEED ? '<button type="button" data-do="more">Chop more</button>' : ''}</div>`;
+      <p>${shortOf(fine ? FINE_SALAD : 'star_salad')}</p><p class="soft">${first ? 'It’s in your recipe book now.' : fine ? 'Your even beat made it better.' : 'An even beat makes it better.'}</p><div class="do"><button type="button" data-do="eat">Eat now</button><button type="button" data-do="keep">Put in bag</button>${berries() >= NEED ? '<button type="button" data-do="more">Chop more</button>' : ''}</div>`;
     card.hidden = false; inert();
   }
   function choose(what: string) {

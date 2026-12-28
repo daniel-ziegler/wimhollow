@@ -68,6 +68,11 @@ Read this before you change anything in the world `wide`, which everyone plays i
 - **Old stones with a faded eye** stand along the edge: a pair wherever a path goes in, and single ones about every 24 tiles (`features/borders.ts`). They are landmarks, so worlds that people play in get them too. Raise `ROUND` there after moving an area, and they are laid again. They never glow and have no words.
 - **Wim says one short line** the first time someone below that level comes close (`warns` in `client/companion.ts`, `warn.…` in `rules/wim-lines.ts`), once for each place and person, kept as the note `wim:warned:<name>`. Becca wants no title or announcement when people enter an area, so add none.
 
+**Finds in the wild**, because people looked around between the giant flowers for a long time and found little, and nobody found the wild crops:
+- **Wild crops grow in small patches beside the paths** (`PATCH` in `features/wild-crops.ts`), some of the first kinds close to the start (`CLOSE`), and none behind a giant flower or stump (`behindGrand` in `gathering.ts`). Raise `PATCHES` there after a change to where they are.
+- **Hiding places lie off the paths** (`features/finds.ts`, drawn in `client/view/features/finds.ts`): huge buds between the giant flowers, hollow logs in the woods, toppled caps in the Hollow. `MANY` is how many each area has, `HOLDS` what can be inside, for everyone near. They fill up again after a day in the game. Raise `ROUND` after a change to where they are.
+- Both come only once the first trail is over.
+
 **Puzzles get harder with the distance from the start.** Tobias asked for rings, and for nothing really hard until pretty far out. Where each lies is `WIDE_GARDENS` and `WIDE_CAIRNS` in `rules/wide-map.ts`, in tiles from where people arrive:
 
 | Tiles | Fence gardens | Cairns |
