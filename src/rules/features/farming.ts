@@ -1,5 +1,6 @@
 // Planters, garden plots and the pail, in worlds with gear. What grows in them, and how water helps, is in rules/crops.ts.
 // A garden plot is four planters with the same `bed`: one pour waters all of it, and one pick takes everything that is ready.
+import { givesMore } from './fed';
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
 import { bedOf, bestSickle, CROPS, CUT_TO, cropFrom, cropInfo, cropOf, fasterOf, grownAt, grownIn, isRipe, isWet, PAIL, pailOf, PAILS, PLANTER_SEEDS, RIPE, seedsIn, SICKLES, type SickleId, WATER, wetOf } from '../crops';
@@ -97,6 +98,8 @@ function pick(adventure: Adventure, player: Player, planter: Thing) {
     adventure.change(one, again ? { stage: RIPE - 1, faster, until: grownAt(now, again / faster, wetOf(one)) } : stays ? { stage: CUT_TO, faster, until: grownAt(now, grows / RIPE / faster, wetOf(one)) } : EMPTY);
     gainHarvestXp(adventure, player, one.id);
   }
+  const [first] = listItems(got);
+  if (first && givesMore(adventure, player)) got[first[0]] = first[1] + 1;
   adventure.give(player, got);
   if (sickle) tellReap(adventure, player, sickle, planter);
 }
