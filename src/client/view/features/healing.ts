@@ -22,7 +22,7 @@ const REACHES = 220, LETS_GO = 180, WAVE = 260;
 /** It waits so long for the next cast, which can come late over a slow connection, before it lets go by itself. */
 const WAITS = 600;
 /** Without life in it, the Wooden Staff shoots a ray with each pulse: of pale wood, or of the pendant's element. last: how much thicker the third one is. */
-const RAY = tuned('bloom_staff', 'Ray, without the Life Pendant', { thick: 0.45, last: 1.7, lasts: 440 }, { thick: ['Thickness', 0.2, 4], last: ['Third pulse: how much thicker', 1, 4], lasts: ['How long you see it, ms', 80, 900] });
+const RAY = tuned('bloom_staff', 'Ray, without Life', { thick: 0.45, last: 1.7, lasts: 440 }, { thick: ['Thickness', 0.2, 4], last: ['Third pulse: how much thicker', 1, 4], lasts: ['How long you see it, ms', 80, 900] });
 const WOODEN = ['#8a5730', '#dca566', '#ffe3b3'] as const;
 interface Beam { to: number | null; foe: number | null; at: number; /** Since when it is on this one. It stays while somebody goes on. */ since: number; ms: number; ended: number; /** Whether its fireflies are on their way. */ drawn: boolean; /** Where it last went. */ last: { x: number; z: number } | null }
 

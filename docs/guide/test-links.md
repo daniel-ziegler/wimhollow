@@ -42,9 +42,9 @@ Without `world` you are in the **meadow** (`rules/meadow.ts`), open grass with n
 
 Whatever the game doesn't know, it says on the screen. Open your link once before you hand it over: `npm run look -- --on desk --url "https://<address>/?test=knives" --commit <commit>`.
 
-**Everything about combat is tried on one page: `/?test=feel`.** Weapons, off-hands, boots, pendants, patches, their animations and effects: Tobias wants one link for all of it, so **don't make a page or a link of your own for them**. Add a line at the top of `FRESH` in `client/fresh.ts` instead: a name, what to do, what to wear, whom to meet, and allies to heal if it needs them. The line at the top of the page (`client/ui/newer.ts`) then offers it with "Try it", which sets all of it up (`tryFresh`), and `/?test=<its id>` opens the page with it chosen. Give people the plain `/?test=feel`. How it gets into the list, and comes back after a change, is under “The list of what to try” below.
+**Everything about combat is tried on one page: `/?test=feel`.** Weapons, boots, pendants, patches, their animations and effects: Tobias wants one link for all of it, so **don't make a page or a link of your own for them**. Add a line at the top of `FRESH` in `client/fresh.ts` instead: a name, what to do, what to wear, whom to meet, and allies to heal if it needs them. The line at the top of the page (`client/ui/newer.ts`) then offers it with "Try it", which sets all of it up (`tryFresh`), and `/?test=<its id>` opens the page with it chosen. Give people the plain `/?test=feel`. How it gets into the list, and comes back after a change, is under “The list of what to try” below.
 
-**The newer gear** (three slots and spirit energy) is a page of its own: `gear: 'new'` on an entry adds `&gear=new` to its link, and Try it opens the page anew when it changes between the two.
+**There is one kind of gear there:** weapon, pendant and boots, with spirit energy. Old links and setups with an off-hand or an elemental pendant are changed over as they open (`feelOf` in `rules/features/feel-try.ts`).
 
 **A whole board to try** for patches that do more than lie between two pieces of gear: give it a name in `SEWN` (`rules/features/feel-try.ts`), and `board.<name>` after the boots in `feel` opens it.
 
@@ -58,7 +58,7 @@ Whatever the game doesn't know, it says on the screen. Open your link once befor
 - **A new section** in a panel is one call of `section` in `client/ui/features/craft-try.ts`. What it asks of the rules goes through `askYard`.
 - **Sliders** for the numbers of the rules are in `client/ui/features/craft-knobs.ts`, one line for each group.
 
-**`/?test=number-looks` is for the look of the damage numbers** (`client/ui/features/damage.ts`): the game's own look, whose size, motion, colors and strong hits can be changed, or all looks side by side, one over each enemy. "Copy this look" makes the link, with `&numbers=` in it.
+**`/?test&show=numbers&foes=imp*4&still&space=1.5` is for the look of the damage numbers** (`client/ui/features/damage.ts`): the game's own look, whose size, motion, colors and strong hits can be changed, or all looks side by side, one over each enemy. "Copy this look" makes the link, with `&numbers=` in it.
 
 **To give a link a name,** add a line to `src/client/test-links.ts`. What stands in the address goes before what the name stands for, so `/?test=slot&foes=cub*3` works too. `?test=feel` and its lines take `fight=` instead.
 
