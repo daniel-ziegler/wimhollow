@@ -27,7 +27,7 @@ import { CLUMPS } from './rocks';
 import { riverBand, riverStones, shoreAt } from './river';
 import { Tread } from './tread';
 import { ahead } from '../ahead';
-import { ease, openAt } from '../opening';
+import { openAt, Opening } from '../opening';
 import { Masks } from './hidden';
 import { clumpOf } from '../../../rules/solid-rocks';
 import { CROWN, growShapes, NO_SHAPES, type Blob, type Shape } from './shapes';
@@ -159,11 +159,11 @@ export class ForestView implements LandView {
   private readonly tread = new Tread();
   private readonly unseen: Unseen;
   /** How far the treetops are open around you, from 0 to 1, whether the trees there can open, and for how long none had to. */
-  private open = 0;
+  private readonly open = new Opening();
   private opened = false;
   private rested = Infinity;
   /** The same for Wim, and where it was when the trees were last put in order. */
-  private readonly wim = { open: 0, opened: false, rested: Infinity, x: 0, z: 0 };
+  private readonly wim = { open: new Opening(), opened: false, rested: Infinity, x: 0, z: 0 };
   /** The shapes that also come without what is hidden. */
   private readonly closed = new Set<THREE.BufferGeometry>();
   private gone = false;
@@ -593,15 +593,15 @@ export class ForestView implements LandView {
       this.around(fall.item);
     }
     const gap = this.settings.fade && me ? this.gap(me) : Infinity;
-    this.open = ease(this.open, openAt(gap, SOON, FULL), look.elapsed);
-    v.uOpen.value = this.settings.open * this.open;
-    this.rested = this.open > 0 || gap < READY ? 0 : this.rested + look.elapsed;
+    this.open.frame(openAt(gap, SOON, FULL), look.elapsed, gap);
+    v.uOpen.value = this.settings.open * this.open.now;
+    this.rested = this.open.now > 0 || gap < READY ? 0 : this.rested + look.elapsed;
     if (this.opened !== this.rested < RESTS) { this.opened = !this.opened; this.stale = true; }
     const { wim } = this, wims = this.settings.fade && look.wim ? this.gap(look.wim, look.wim.y, WIM.reach, WIM.reach) : Infinity;
-    wim.open = ease(wim.open, openAt(wims, SOON, FULL), look.elapsed);
+    wim.open.frame(openAt(wims, SOON, FULL), look.elapsed, wims);
     if (look.wim) v.uWim.value.set(look.wim.x, look.wim.y, look.wim.z, 0);
-    v.uWim.value.w = this.settings.open * WIM.share * wim.open;
-    wim.rested = wim.open > 0 || wims < READY ? 0 : wim.rested + look.elapsed;
+    v.uWim.value.w = this.settings.open * WIM.share * wim.open.now;
+    wim.rested = wim.open.now > 0 || wims < READY ? 0 : wim.rested + look.elapsed;
     if (wim.opened !== wim.rested < RESTS) { wim.opened = !wim.opened; this.stale = true; }
     if (wim.opened && look.wim && Math.hypot(look.wim.x - wim.x, look.wim.z - wim.z) > WIM.moves) { wim.x = look.wim.x; wim.z = look.wim.z; this.stale = true; }
     const d = this.drawnAt;
@@ -787,8 +787,8 @@ export class ForestView implements LandView {
   /** The tree or bush under a point of the screen, given the ground under that point. */
   pick(ground: { x: number; z: number }): Scenery | null {
     const across = (x: number, z: number) => x * this.right.x + z * this.right.z, upward = (x: number, z: number) => x * this.up.x + z * this.up.z;
-    const px = across(ground.x, ground.z), py = upward(ground.x, ground.z), me = this.open > 0 ? this.last?.me : null;
-    const open = me ? Math.hypot(px - across(me.x, me.z), py - upward(me.x, me.z) - 0.5 * this.up.y) < this.settings.open * this.open * 0.9 : false;
+    const px = across(ground.x, ground.z), py = upward(ground.x, ground.z), me = this.open.now > 0 ? this.last?.me : null;
+    const open = me ? Math.hypot(px - across(me.x, me.z), py - upward(me.x, me.z) - 0.5 * this.up.y) < this.settings.open * this.open.now * 0.9 : false;
     let best: Scenery | null = null;
     for (const chunk of this.chunks.values()) for (const s of chunk.scenery) {
       if ((!isTree(s) && s.kind !== 'bush') || !this.isStanding(chunk.cx, chunk.cz, s)) continue;

@@ -8,13 +8,13 @@
 // - The game's own words are in words.ts, with a capital letter. They are underlined and explained by themselves, so don't explain them here.
 // - An item says only what it does by itself. What another item does to it stands on that other item: "with a pendant" is never on a weapon.
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
-import { ENERGIES, RELEASES, SPIRIT, type Energy } from '../../rules/spirit';
+import { ENERGIES, ENERGY_PATCHES, RELEASES, SPIRIT, type Energy } from '../../rules/spirit';
 import { foodSays } from '../../rules/food';
 import { moveIn, SHELTER, WEAPONS } from '../../rules/features/combat';
 import { FAN, KNIVES } from '../../rules/features/offhands';
 import { RIFT } from '../../rules/features/greatsword';
 import { RUSH, stabsOf } from '../../rules/features/spear';
-import { JAB, STORM } from '../../rules/features/storm-staff';
+import { STORM } from '../../rules/features/storm-staff';
 import { FEATHER, TOLL } from '../../rules/features/tiers';
 import { SPIN, spinning } from '../../rules/features/twirl';
 import type { ItemId } from '../../rules/items';
@@ -71,6 +71,7 @@ const by = (item: ItemId, what: 'stronger' | 'quicker' | 'bigger') => { const mu
 
 const starts = (when: string) => row('sets', when, 'triggers the patch in front'), once = (ms: number) => aside(`At most once every ${seconds(ms)}.`), REST = 'the rest of the chain gets';
 const keen = (item: ItemId) => PIECES[item]!.change!({ empty: 0, charms: 0 }) as Change;
+const barrel = (over = false) => PIECES.rain_barrel!.change!({ empty: 0, charms: 0, over }) as Change;
 /** For one tag. */
 const each = (item: ItemId) => PIECES[item]!.change!({ empty: 0, charms: 0, tags: { fire: 1, lightning: 1, life: 1, wind: 1, shadow: 1, radiance: 1 } }) as Change;
 const GRUDGES = (PIECES.acorn_rattle!.change!({ empty: 0, charms: 0 }) as Change).grudge!;
@@ -88,7 +89,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   yellow_pendant: 'Using small things again and again.', blue_pendant: 'Using big things one right after another.',
   fireball_patch: 'Groups, from a distance.', bolt_patch: 'Enemies that are far apart.', healing_patch: 'Healing without a button.', knife_patch: 'Lots of hits, so point an element at it.',
   thorn_sword: 'Fast, for fighting one or two enemies up close.', greatsword: 'Slow and strong, for groups.', harvest_sickle: 'Enemies all around you, or healing friends beside you with a Life Patch.', acorn_maul: 'Slow, for hitting many enemies at once.', willow_bow: 'Damage from a safe distance.', bloom_staff: 'One enemy from a safe distance, or healing one friend with a Life Patch.',
-  moonsliver: 'Fast, and its last stab also reaches enemies further away.', frostfang: 'Very strong hits up close, and a spin for when they are all around you.', bellringer: 'Slow, for hitting and stunning whole groups.', ramhorn_bow: 'Damage from far away, best when enemies stand in a line.', cloud_staff: 'Many enemies in a line, or healing friends with the same wave with a Life Patch.', edelweiss_spear: 'Keeping enemies at the tip, two steps away from you, and dashing through groups.', storm_staff: 'Groups up close, and a charged jab, or a ray from afar with an element.',
+  moonsliver: 'Fast, and its last stab also reaches enemies further away.', frostfang: 'Very strong hits up close, and a spin for when they are all around you.', bellringer: 'Slow, for hitting and stunning whole groups.', ramhorn_bow: 'Damage from far away, best when enemies stand in a line.', cloud_staff: 'Many enemies in a line, or healing friends with the same wave with a Life Patch.', edelweiss_spear: 'Keeping enemies at the tip, two steps away from you, and dashing through groups.', storm_staff: 'Groups up close, and a magic bolt from afar that each element changes.',
   acorn_shield: 'Protecting friends: enemies attack you, and you block.', silver_shield: 'Protecting friends, and hitting enemies further away.',
   silver_knives: 'Damage from a few steps away, in turns with your main hand.', wooden_quiver: 'Every bow needs one.',
   leather_boots: 'Getting out of the way.', clover_boots: 'Getting around faster, and luck for mining and woodcutting.',
@@ -98,6 +99,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   ladybird: 'A small bonus for two pieces, with no penalty.', shy_snail: 'Patchworks with empty pockets.', queen_bee: 'Using long cooldowns more often.', firefly: 'Using your gear in turns.', balm_leaf: 'Healing without a healing weapon.',
   acorn_rattle: 'Tanks. Turned over, for healers and fighters whom enemies should leave alone.', bluebell: 'Tanks and anyone who fights close to friends.', beehive: 'Patchworks with several bugs.', sun_button: 'Making everything that one piece of gear or one patch does stronger, with no penalty.', sunflower: 'Gear and strong patches close together.', hot_coal: 'Several pieces of gear close together.',
   woodpecker: 'Starting chains with fast weapons.', crow_feather: 'Starting chains in fights with many small enemies.', hedgehog: 'Tanks who start chains.', slingshot: 'Using your gear without pressing a button.', firecracker: 'Enemies all around you.', echo_shell: 'Chains with weapons that hit hard.', domino: 'Setting off several patches at once.', snowball: 'Long chains, near their start.', jam_jar: 'Chains that begin often, for one strong burst.',
+  rain_barrel: 'Saving up for many patches at once. Turned over, for small ones again and again.', swallow: 'Dashing into a fight.', full_moon: 'Fighting with your weapon, and saving your energy.', blood_thistle: 'Long chains, if something heals you.', kettle_drum: 'Pressing Shift in the middle of a crowd.',
   mosquito: 'Staying alive while you attack.', stag_beetle: 'Finishing big enemies and bosses sooner.', lucky_penny: 'Heavy hits.', spinning_top: 'Weapons whose last hit is the best one.', grasshopper: 'Dashing in and out of a fight.', hand_mirror: 'Fighting in the middle of a crowd.', prize_pumpkin: 'Few, heavy hits that reach far.', dragonfly: 'Making two pieces of gear faster, with no penalty.', pocket_watch: 'Using your right click, boots and pendant more often.',
   frog: 'Patchworks with a row of bugs.', pinwheel: 'Gear that lies in one line.', fairy_ring: 'Strong patches that lie in a ring.', garden_gnome: 'Surviving more hits, with plants close together.', bird_bath: 'Patchworks with several birds.',
   candle: 'Patchworks full of Fire.', storm_kite: 'Patchworks full of Lightning.', seedling: 'Patchworks full of Life.', rainbow_ribbon: 'Getting to the next bonus of several Tags.',
@@ -122,7 +124,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   ramhorn_bow: { does: ['Combo of 3: one arrow, two side by side, then one that flies further and goes through every enemy.', 'You walk at less than half your pace while you shoot.'] },
   cloud_staff: { does: ['Combo of 2: a wave of light, then a larger one. Each damages every enemy in its way.', `Heals only with a Life Patch pointing at it: then the waves heal every friend they meet, and the larger one raises their damage. A wave that hits an enemy heals you for ${WAVES_OF_LIGHT[0].back}, the larger one for ${WAVES_OF_LIGHT[1].back}.`] },
   edelweiss_spear: { does: ['Combo of 4 stabs. The third reaches further, and the last is the strongest.', `Right click: hold to charge for up to ${seconds(RUSH.held[1])}, then let go to dash into an enemy and stab 3 times for ${stabsOf(3).map(m => moveIn('edelweiss_spear', m).damage).join(', ')} damage. The dash ends with the first stab. Let go early for a shorter dash with 1 or 2. Cooldown ${seconds(RUSH.wait)}.`, `The outer ${percent(1 - WEAPONS.edelweiss_spear.tip.from)} of its range deals ${percent(WEAPONS.edelweiss_spear.tip.harder - 1)} more damage.`] },
-  storm_staff: { does: [`Combo of 6: a slice, a slash forward, then four hits all around you: two from a twirl overhead, a spin with your whole body, and one long sweep that reaches furthest.`, `Right click: a jab with the sharp back end. It deals ${STORM.quick} damage to everyone up to ${JAB.reach[0]} tiles ahead. Held for up to ${seconds(STORM.full)}, it deals up to ${STORM.damage[1]} and reaches ${JAB.reach[1]}. Cooldown ${seconds(STORM.wait)}.`, `With an element on it, a ray of that element does this instead. It flies ${STORM.reach} tiles, and charged it goes on to up to ${STORM.jumps} more enemies for ${percent(STORM.part)}.`] },
+  storm_staff: { does: [`Combo of 6: a slice, a slash forward, then four hits all around you: two from a twirl overhead, a spin with your whole body, and one long sweep that reaches furthest.`, `Right click: a magic bolt for ${STORM.quick} damage that flies ${STORM.reach} tiles. Held for up to ${seconds(STORM.full)}, it deals up to ${STORM.damage[1]}. Cooldown ${seconds(STORM.wait)}.`, `An element changes the bolt. Fire: slow, and bursts. Lightning: jumps to up to ${STORM.jumps} more enemies. Life: seeks an enemy, then heals whoever needs it most. Wind: a wide gust through everyone. Shadow: drags enemies together. Radiance: splits into more bolts.`] },
   // Off-hand
   silver_shield: { does: [`Combo of 3: two slashes with its rim, then a throw. It flies up to ${FLIES.far} tiles, hits every enemy in its way, and hits again on its way back for ${percent(FLIES.back)} of the damage.`, 'You can’t block or attack until it is back.', ...BLOCKS, 'Attack right after a Perfect Block, and you throw at once.'] },
   /** With the newer kind of gear it is a weapon. */
@@ -170,6 +172,12 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   queen_bee: charm('queen_bee', '', onTrigger(`gear in front is ready ${MOMENT.sooner / 1000} s sooner`), often),
   firefly: charm('firefly', '', onTrigger(`gear in front gets ${signed(MOMENT.stronger - 1)} ${BOTH} with its next use. For a main hand, that is a whole Combo.`), often),
   balm_leaf: charm('balm_leaf', '', onTrigger(`the next use of the gear in front also heals you and friends within ${BALM.reach} tiles for ${BALM.heals}`), often),
+  // What to do with spirit energy, see features/energy.ts.
+  rain_barrel: charm('rain_barrel', '', row('gains', 'Pendant in front', `holds ${signed(barrel().holds!)} energy`), row('pays', 'Same pendant', `${signed(barrel().quicker!)} energy each second`), row('gains', 'Turned over', `${signed(barrel(true).quicker!)} energy each second, but it holds ${signed(barrel(true).holds!)}`)),
+  swallow: charm('swallow', '', row('gains', 'Boots in front', `a dash through an enemy gives you ${keen('swallow').drinks} energy, once in each dash`)),
+  full_moon: charm('full_moon', '', row('gains', 'Main hand in front', `${signed(keen('full_moon').brims!)} ${BOTH} while you have at least ${percent(ENERGY_PATCHES.plenty)} of your energy`)),
+  blood_thistle: charm('blood_thistle', '', row('gains', 'Pendant in front', 'your patches go on working when your energy runs out'), row('pays', 'You', `1 health for each ${1 / ENERGY_PATCHES.health} energy that is missing. It stops at ${percent(ENERGY_PATCHES.spares)} of your health.`)),
+  kettle_drum: charm('kettle_drum', '', row('gains', 'Yellow pendant in front', `${signed(ENERGY_PATCHES.rush)} Speed for your main hand during a Rush`), row('gains', 'Blue pendant in front', `a Surge also hits everyone within ${ENERGY_PATCHES.ring.reach} tiles for ${ENERGY_PATCHES.ring.damage} damage and pushes them away`)),
   acorn_rattle: charm('acorn_rattle', '', front(`${signed(GRUDGES)} Grudge`), row('gains', 'Turned over', `${signed(-GRUDGES)} Grudge`)),
   bluebell: charm('bluebell', '', row('gains', `You and friends within ${SHELTER.reach} tiles`, `${signed(-PIECES.bluebell!.guards!)} damage taken`), aside(`Bluebells add up, to ${signed(-SHELTER.most)} at most.`)),
   sun_button: charm('sun_button', '', row('gains', 'Gear or patch in front', `${signed((PIECES.sun_button!.change!({ empty: 0, charms: 0 }) as Change).efficacy!)} Efficacy`)),
@@ -195,7 +203,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   mosquito: charm('mosquito', '', row('gains', 'Main hand in front', `+${percent(keen('mosquito').steals!)} Life Steal`)),
   stag_beetle: charm('stag_beetle', '', row('gains', 'Main hand in front', `+${percent(keen('stag_beetle').finishes!)} damage to enemies below ${percent(KEEN.low)} health`)),
   lucky_penny: charm('lucky_penny', '', row('gains', 'Main hand in front', `${percent(keen('lucky_penny').crits!)} chance of a Critical Hit`)),
-  spinning_top: charm('spinning_top', '', row('gains', 'Main hand in front', `one more hit at the end of its combo: its last hit again, with ${signed(FINALE.power)} damage and healing and ${signed(FINALE.reach - 1)} range`), aside('A second Spinning Top adds another hit, stronger still.')),
+  spinning_top: charm('spinning_top', '', row('gains', 'Main hand in front', `one more hit at the end of its combo: its last hit again, with ${signed(FINALE.power)} damage and healing and ${signed(FINALE.reach - 1)} range`), aside('A second Spinning Top adds another hit, just as strong, right out of the first.')),
   grasshopper: charm('grasshopper', '', row('gains', 'Main hand in front', 'your first hit out of a dash is the last hit of its combo')),
   hand_mirror: charm('hand_mirror', '', row('gains', 'Main hand in front', `with each hit, a ghost beside you strikes the same way for ${percent(keen('hand_mirror').mirrors!)} of its damage`)),
   prize_pumpkin: charm('prize_pumpkin', '', row('gains', 'Main hand in front', `it becomes a giant: ${by('prize_pumpkin', 'bigger')} range and ${by('prize_pumpkin', 'stronger')} damage and healing`), row('pays', 'Main hand in front', `${by('prize_pumpkin', 'quicker')} Speed`)),

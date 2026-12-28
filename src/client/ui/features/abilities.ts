@@ -8,7 +8,7 @@ import { heldIn, isQuiver, isShield, ITEMS, takesBoth, type ItemId } from '../..
 import { FIREBALL } from '../../../rules/features/fireball';
 import { WEAPONS } from '../../../rules/features/combat';
 import { RUSH, stabsAfter, stabsOf } from '../../../rules/features/spear';
-import { heldFor, isHeld } from '../../../rules/features/right-clicks';
+import { heldFor, isHeld, jumpTo } from '../../../rules/features/right-clicks';
 import { LEAP } from '../../../rules/features/right-clicks-more';
 import { chargeOf, jumpsOf, STORM } from '../../../rules/features/storm-staff';
 import { dashOf } from '../../dash';
@@ -51,11 +51,11 @@ export const abilities: StartScreen = app => {
     const { position: me } = game, charged = chargeOf(performance.now() - (since ?? Infinity)), foe = item === 'storm_staff' && to ? fight.meantBy(to, HELP, STORM.reach, 0.2 + 0.3 * charged) : to ? fight.nearest(to.x, to.z, HELP) : fight.nearest(me.x, me.z, REACH), at = foe ?? to;
     const stabs = item === 'edelweiss_spear' ? stabsAfter(since === undefined ? 0 : performance.now() - since) : null;
     const aim = at && Math.hypot(at.x - me.x, at.z - me.z) > 0.2 ? Math.atan2(at.x - me.x, at.z - me.z) : fight.looks.get(game.you) ?? me.facing;
-    const dash = stabs ? fight.dashTo(aim, stabs) : slot === 'offhand' && item === 'thorn_sword' ? fight.leapTo(aim, LEAP.far, LEAP.stops, LEAP.homes) : null, dir = dash?.dir ?? aim;
+    const dash = stabs ? fight.dashTo(aim, stabs) : slot === 'offhand' && item === 'thorn_sword' ? fight.leapTo(aim, LEAP.far, LEAP.stops, LEAP.homes) : slot === 'offhand' && item === 'bellringer' ? { dir: aim, far: jumpTo(at ? Math.hypot(at.x - me.x, at.z - me.z) : Infinity, since === undefined ? 0 : heldFor('bellringer', performance.now() - since)) } : null, dir = dash?.dir ?? aim;
     if (slot === 'offhand') fight.charged = isHeld(item) && since !== undefined ? heldFor(item, performance.now() - since) : 0;
     if (slot === 'offhand' && takesBoth(item)) { const now = performance.now(); if (waitOf(item, now).left > 0 || !fight.special(now, dir, stabs === null ? null : stabsOf(stabs), dash?.far)) return false; }
     if (stabs) app.ask('spear', { stabs, far: dash!.far });
-    else if (dash) app.ask('moreRightClicks', { far: dash.far });
+    else if (dash) app.ask(item === 'bellringer' ? 'rightClicks' : 'moreRightClicks', { far: dash.far });
     // Only healing looks at whom somebody points at.
     const who = item === 'life_pendant' ? app.pointedAt : null;
     app.ask('abilities', { press: slot, dir: Math.round(dir * 1000) / 1000, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }), ...(who !== null && { who }) });

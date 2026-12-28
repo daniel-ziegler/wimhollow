@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Scenery } from '../../../rules/map';
 import { fromMountain, onMountain } from '../../../rules/mountain';
 import { custom } from '../ink';
-import { ease, openAt } from '../opening';
+import { openAt, Opening } from '../opening';
 import { BREEZE_GLSL } from './breeze';
 import { COS, FIRST, SIN, type Seen, type Sheet } from './picture';
 
@@ -141,9 +141,10 @@ ${sheet !== FIRST ? '' : /* glsl */`
   }
 
   near(x: number, z: number, far: number): Scenery[] { return this.firs.filter(s => Math.hypot(s.x - x, s.z - z) - s.radius < far); }
+  private readonly opens = [new Opening(), new Opening()] as const;
   /** Opens the trees in front of you and of Wim, the more of them one covers. at: where you stand, in the mountain's tiles, and how high. Wim is half a tile above its own. */
-  open(you: Place | null, wim: Place | null, elapsed: number) { this.around(this.me.value[0], you, OPEN, BODY, elapsed); this.around(this.me.value[1], wim, WIM_OPEN, WIM, elapsed); }
-  private around(value: THREE.Vector4, at: Place | null, most: number, body: readonly number[], elapsed: number) {
+  open(you: Place | null, wim: Place | null, elapsed: number) { this.around(this.me.value[0], this.opens[0], you, OPEN, BODY, elapsed); this.around(this.me.value[1], this.opens[1], wim, WIM_OPEN, WIM, elapsed); }
+  private around(value: THREE.Vector4, opening: Opening, at: Place | null, most: number, body: readonly number[], elapsed: number) {
     const high = at ? at.v - (at.y + 0.5) * COS / SIN : 0;
     let gap = Infinity;
     // How far you are beside the cone of a tree, above or below it, and in front of it.
@@ -153,7 +154,7 @@ ${sheet !== FIRST ? '' : /* glsl */`
       // A cone covers your feet first beside it, and your head at its foot.
       for (const part of body) { const up = middle + part, narrow = 1 - up / tall; gap = Math.min(gap, Math.max(Math.abs(u - at.u) - half * narrow * 0.9, -up, up - tall, at.v + 0.1 - v - half * 0.84 * narrow)); }
     }
-    value.w = most * ease(value.w / most, openAt(gap, SOON, FULL), elapsed);
+    value.w = most * opening.frame(openAt(gap, SOON, FULL), elapsed, gap);
     if (at) value.set(at.u, high, at.v + 0.1, value.w);
   }
   has(fir: Scenery) { return this.firs.includes(fir); }

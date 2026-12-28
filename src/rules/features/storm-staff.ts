@@ -1,6 +1,6 @@
-// The Silver Staff is a battle staff for both hands. It is swung and twirled, and the right mouse button jabs with the sharp point at its back end. With a pendant attached, a ray of that element leaves the point instead.
-// The longer the button is held, the harder either hits. The jab also gets further, and the ray goes on to more enemies.
-// It is of the second tier, see tiers.ts. Its blows are in WEAPONS in combat.ts. Like every weapon it has no element of its own: a pendant gives it one, and only then there is a ray. It was the Silver Storm Staff once, so it is still `storm_staff` in saves and in the code.
+// The Silver Staff is a battle staff for both hands. It is swung and twirled, and the right mouse button shoots a magic bolt from its back end.
+// The longer the button is held, the stronger the bolt. What it does besides that depends on the element on the staff, see BOLTS in magic-bolt.ts. With lightning it is there at once and jumps on from enemy to enemy, which is here.
+// It is of the second tier, see tiers.ts. Its blows are in WEAPONS in combat.ts. Like every weapon it has no element of its own. It was the Silver Storm Staff once, so it is still `storm_staff` in saves and in the code.
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';
 import { clamp, far as gap, round } from '../numbers';
@@ -12,16 +12,16 @@ import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import type { Imp } from './imps';
+import { BOLTS, clearBolts, shoot, stepBolts } from './magic-bolt';
 import { tellTier } from './tier-news';
 
 /** Distances in tiles, times in milliseconds.
+ * reach: how far any bolt flies. The rest from `jumps` on is only for the one that jumps.
  * quick: the damage of a press that isn't held. held: from so long on it counts as held. Its damage grows from the first number to the second in `full`, and it jumps on to one more enemy with every part of that, up to `jumps`.
  * hop: how far it jumps, and part: what everyone after the first gets. aim: the mouse picks whoever is this near to where it points. line: or it hits whoever is this close to its way, more the longer it was charged, and without a mouse `wide` more for each tile ahead. body: how wide enemies are, because it never goes through one on its way to another. */
 export const STORM = {
   wait: 1500, quick: 30, held: 300, full: 3000, damage: [30, 50], jumps: 5, reach: 9.5, hop: 3.6, part: 0.7, aim: 1.2, line: [0.6, 1.1], wide: 0.45, body: 0.4, stagger: [8, 45],
 } as const;
-/** The jab, from a quick press to a full charge: how far its point gets, how far to each side of its way it hits, and how far it throws whoever it hits. It goes through everyone there, and does the damage of the ray. */
-export const JAB = { reach: [2.3, 3.1], wide: 0.45, push: [2.2, 6] } as const;
 /** How far it is charged after so many milliseconds, from 0 to 1. */
 export const chargeOf = (ms: number) => (ms < STORM.held ? 0 : clamp((ms - STORM.held) / (STORM.full - STORM.held)));
 /** To how many more enemies it jumps then. */
@@ -56,17 +56,8 @@ const blast: Ability = {
     return special(adventure, player, dir, () => {
       const reach = STORM.reach * piece.bigger, sees = (who: { x: number; z: number }) => !covered(adventure, player, who);
       const damage = round((charge ? STORM.damage[0] + (STORM.damage[1] - STORM.damage[0]) * charge : STORM.quick) * might(adventure, player, piece)), stagger = STORM.stagger[0] + (STORM.stagger[1] - STORM.stagger[0]) * charge;
-      if (!piece.element) {
-        const far = (JAB.reach[0] + (JAB.reach[1] - JAB.reach[0]) * charge) * piece.bigger;
-        const met = enemiesNear(adventure, player, far + 1.5).filter(who => { const { on, off } = alongLine(who.x - player.x, who.z - player.z, dir), body = 'radius' in who ? who.radius : 0.3; return on > -body && on - body <= far && off <= JAB.wide + body && sees(who); });
-        tellTier(adventure, { t: 'jab', by: player.id, x: round(player.x), z: round(player.z), dir: round(dir), far: round(far), power: round(charge), hits: met.length });
-        for (const who of met) {
-          zap(adventure, player, who, dir, { damage, stagger, push: JAB.push[0] + (JAB.push[1] - JAB.push[0]) * charge });
-          for (const heard of STRUCK) heard(adventure, { player, who, damage, dir, move: LAST });
-        }
-        for (const heard of SWUNG) heard(adventure, { player, damage, dir, move: SPECIAL });
-        return;
-      }
+      const way = BOLTS[piece.element ?? 'none'];
+      if (way) { shoot(adventure, player, piece, way, dir, reach, damage, stagger, charge); return; }
       const line = STORM.line[0] + (STORM.line[1] - STORM.line[0]) * charge;
       // Whoever the mouse is on, or else the nearest on the way there, and beyond.
       const inLine = () => enemiesNear(adventure, player, reach).find(who => { const { on, off } = alongLine(who.x - player.x, who.z - player.z, dir); return on > 0 && off < (at ? line : Math.max(line, on * STORM.wide)) && sees(who); });
@@ -104,7 +95,7 @@ SWUNG.push((adventure, { player, move }) => {
 
 export const storm: Feature = {
   gear: true,
-  left(adventure, player) { holdingIn(adventure).delete(player); },
+  left(adventure, player) { holdingIn(adventure).delete(player); clearBolts(adventure, player); },
   /** They began to hold the button, or gave it up. cut: that ended a swing. Letting go of it is the press itself, see `blast`. */
   ask(adventure, player, { hold, cut }) {
     if (hold === false) letGo(adventure, player);
@@ -113,5 +104,8 @@ export const storm: Feature = {
     holdingIn(adventure).set(player, adventure.now);
     tellTier(adventure, { t: 'charge', by: player.id, x: round(player.x), z: round(player.z), on: true });
   },
-  step(adventure) { for (const player of [...holdingIn(adventure).keys()]) if (isDown(adventure, player) || weaponOf(wornBy(adventure, player)) !== 'storm_staff') letGo(adventure, player); },
+  step(adventure) {
+    stepBolts(adventure);
+    for (const player of [...holdingIn(adventure).keys()]) if (isDown(adventure, player) || weaponOf(wornBy(adventure, player)) !== 'storm_staff') letGo(adventure, player);
+  },
 };

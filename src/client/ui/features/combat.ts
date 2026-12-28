@@ -50,10 +50,13 @@ export const combat: StartScreen = app => {
   const press = (by: string, at: { x: number; z: number } | null) => {
     const now = performance.now(); sounds.wake(); using = by;
     // The Wooden Staff goes on by itself until the next press, whether or not the button is held.
-    if (fight.channels) { if (fight.channel) stop(); else begin(now, at); return; }
+    if (fight.channels) { if (!fight.channel) begin(now, at); else if (now - begun > TWICE) stop(); return; }
     held.add(by); since = now; fight.want(now); go(now, at);
   };
-  const begin = (now: number, at: { x: number; z: number } | null) => { fight.channel = true; if (!fight.isUp(app.game.you)) { fight.want(now); go(now, at); } };
+  /** When the beam began. A second press right after that is a double click, and doesn't stop it. */
+  let begun = -1e9;
+  const TWICE = 250;
+  const begin = (now: number, at: { x: number; z: number } | null) => { fight.channel = true; begun = now; if (!fight.isUp(app.game.you)) { fight.want(now); go(now, at); } };
   /** Your beam ends at once, and there is nothing to wait for before the next one. */
   const stop = () => { fight.channel = false; fight.letGo(app.game.you); app.ask('healing', { stop: true }); };
   /** What you punched with last, which says where the next punch aims. */

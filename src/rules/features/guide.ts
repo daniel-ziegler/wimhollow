@@ -10,6 +10,7 @@ import { itemInfo, listItems, type Items } from '../items';
 import { bestPick } from '../mining';
 import { FROM_MANTIS } from '../teaches';
 import { INTRO_SPOTS } from '../intro-land';
+import { FIRST_IMPS } from '../wide-map';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { arrivalOn } from '../waterfall';
@@ -41,14 +42,12 @@ export const TUFTS = 2;
 /** How many walls, floors and doors people build to try the wand on the longer trail. */
 export const BUILDS = 2;
 export const builtOf = (things: Iterable<Thing>) => { let n = 0; for (const t of things) if (t.kind === 'wall' || t.kind === 'floor' || t.kind === 'door') n++; return n; };
-/** The builders' old workbenches on the longer trail, which stand there from the start. */
-const isOld = (bench: Thing) => INTRO_SPOTS.benches.some(([x, z]) => far(bench, { x, z }) < 3);
 const hasWeapon = (adventure: Adventure, player: Player) => listItems(adventure.bag(player)).some(([item]) => itemInfo(item).wear === 'weapon');
 /** When the hedge began to go. */
 const goesAt = new WeakMap<Adventure, number>();
 /** Whether the group has done this. */
 const IS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure) => boolean } = {
-  bench: a => a.thingsOf('workbench').some(t => !isOld(t)),
+  bench: a => a.thingsOf('workbench').length > 0,
   puzzle: a => (a.intro ? isSolved(a, LESSON) || !a.thingsOf('garden').some(t => t.state.board === LESSON) : isLessonDone(a)),
   tablet: a => everyone(a).some(p => hasGoals(a, p)),
   seed: a => (!a.intro && a.thingsOf('gem_plant').length > OLD_PLANTS) || a.thingsOf('planter').some(t => cropOf(t) !== null),
@@ -98,18 +97,27 @@ function finish(adventure: Adventure, step: GuideStep) {
   if (step === 'puzzle') goesAt.set(adventure, adventure.now + FLAG.wait);
   if (step === 'sword') for (const p of adventure.players.values()) adventure.say(p, 'You have your first sword! The whole forest lies ahead of you.');
 }
-/** An old workbench and some reeds beside the first imps, where the first fight ends, so that nobody has to walk all the way back to their camp for the boots. */
+/** Some reeds for the boots beside the first imps, where the first fight ends. */
 function layStop(adventure: Adventure) {
   const imps = adventure.land.map.places?.firstImps;
   if (!imps || adventure.recall('guide:stop')) return;
   adventure.remember('guide:stop', true);
-  putBy(adventure, imps, 'workbench', 3.2);
   for (let i = 0; i < 6; i++) putBy(adventure, imps, 'pickup', 2.2, { item: 'reed' });
 }
+/** The places round a spot that `putBy` tries, nearest first. */
+const round = ([midX, midZ]: readonly [x: number, z: number], apart: number): Spot[] => Array.from({ length: 160 }, (_, i) => { const r = apart + i * 0.03; return { x: midX + Math.sin(i * 2.4) * r, z: midZ + Math.cos(i * 2.4) * r }; });
+/** Where workbenches stood ready until Becca took them out, so that people go back to their own: below two of the puzzles, and beside the first imps. */
+const OLD_BENCHES: readonly (readonly [mid: readonly [x: number, z: number], apart: number])[] = [[[79.2, 45.4], 0], [[103.4, 29.4], 0], [[FIRST_IMPS.x, FIRST_IMPS.z], 3.2]];
+/** Takes them out of worlds that have them. They stand exactly where `putBy` put them, which nobody hits by hand, so a workbench that someone put down nearby stays. */
+function clearBenches(adventure: Adventure) {
+  if (adventure.recall('guide:no-benches')) return;
+  const spots = OLD_BENCHES.flatMap(([mid, apart]) => round(mid, apart));
+  for (const bench of adventure.thingsOf('workbench')) if (spots.some(s => far(s, bench) < 0.001)) adventure.remove(bench);
+  adventure.remember('guide:no-benches', true);
+}
 /** Puts something as near to a spot as there is room, but not nearer than `apart`. */
-function putBy(adventure: Adventure, [midX, midZ]: readonly [x: number, z: number], kind: 'workbench' | 'pickup' | 'ore_rock', apart = 0, state: Thing['state'] = {}) {
-  for (let i = 0; i < 160; i++) {
-    const r = apart + i * 0.03, x = midX + Math.sin(i * 2.4) * r, z = midZ + Math.cos(i * 2.4) * r;
+function putBy(adventure: Adventure, mid: readonly [x: number, z: number], kind: 'pickup' | 'ore_rock', apart = 0, state: Thing['state'] = {}) {
+  for (const { x, z } of round(mid, apart)) {
     if (!adventure.land.isFree(x, z, 0.7)) continue;
     const spot = adventure.spotFor(kind, x, z);
     if (!spot || [...adventure.things.values()].some(t => far(t, spot) < 1.1)) continue;
@@ -118,11 +126,10 @@ function putBy(adventure: Adventure, [midX, midZ]: readonly [x: number, z: numbe
     return;
   }
 }
-/** What stands along the longer trail from the start: the builders' old workbenches below the puzzles, and a big rock on the way up. */
+/** What stands along the longer trail from the start: a big rock on the way up. */
 function layAlong(adventure: Adventure) {
   if (adventure.recall('guide:along') || adventure.land.map.places?.without === undefined) return;
   adventure.remember('guide:along', true);
-  for (const bench of INTRO_SPOTS.benches) putBy(adventure, bench, 'workbench');
   putBy(adventure, INTRO_SPOTS.rock, 'ore_rock', 0, { ore: 'stone', shape: 1 });
 }
 /** What people know and get by now on the longer trail. Looked at again and again, so whoever comes later gets it too. */
@@ -218,7 +225,8 @@ export const guide: Feature = {
     if (guideStep(adventure) === null) return;
     // The workbench used to come before the puzzles, and then after the first of them.
     if (!adventure.intro && guideStep(adventure) === 'bench' && !isLessonDone(adventure)) adventure.remember(NOTE, 'puzzle');
-    lay(adventure); if (adventure.intro) layAlong(adventure); else layStone(adventure); openFor(adventure);
+    lay(adventure); if (adventure.intro) { clearBenches(adventure); layAlong(adventure); } else layStone(adventure);
+    openFor(adventure);
   },
   joined(adventure, player) { bringBack(adventure, player); tell(adventure, player); },
   /** { open: true }: from the test tools. */
