@@ -6,6 +6,7 @@ import { DASH, STEP_MS } from '../src/rules/config';
 import { BLADE_WAYS, ONE_BY_ONE, sweepTime, touches } from '../src/rules/features/blade-way';
 import { laidBoard } from '../src/rules/features/build';
 import { harm, healthOf, hurtPlayer, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
+import { strike as ghost } from '../src/rules/features/echoes';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rules/features/spear';
@@ -92,6 +93,15 @@ describe('a wide swing that hits one after the other', () => {
     const { done, lost } = tried(() => around(400));
     expect(lost[0]).toBeGreaterThan(0); expect(lost[3]).toBe(0);
     expect(done.filter(d => d === 'swung')).toHaveLength(1); expect(done).toHaveLength(lost.filter(much => much > 0).length + 1);
+  });
+  it('goes for a ghost too, and each is hit once', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'greatsword');
+    m.run(4000);
+    const imps = [-1.7, 0, 1.7, 3.1].map(way => m.imp(X + Math.sin(way) * 1.5, Z + Math.cos(way) * 1.5)), hits: number[] = [], at: number[] = [];
+    let ms = 0, done = 0;
+    ghost(m.adventure, ada, { item: 'greatsword', slot: 'weapon', move: 2, element: null, dir: 0, to: null }, through => { through({ x: X, z: Z }, imps, who => { const i = imps.indexOf(who as (typeof imps)[number]); at[i] = ms; hits.push(i); }, () => { done++; expect(hits).toHaveLength(4); }); });
+    m.run(1200, () => { ms += STEP_MS; });
+    expect(hits).toEqual([0, 1, 2, 3]); expect(at[3]! - at[0]!).toBeGreaterThanOrEqual(STEP_MS); expect(done).toBe(1);
   });
   it('is over before the next swing begins, wherever somebody stands', () => {
     for (const [name, ways] of Object.entries(BLADE_WAYS)) ways!.forEach((blade, i) => {
