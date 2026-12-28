@@ -2,7 +2,7 @@
 // Nothing here changes anything, so the browser and the server always agree. features/patchwork.ts keeps everyone's board, and features/build.ts
 // turns what lies on it into numbers for the fight.
 import { SHADOWS, type Bend } from './elementals';
-import { SPIRIT } from './spirit';
+import { COSTS, SPIRIT } from './spirit';
 import { energyIn, isItemId, takesBoth, wearOf, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from './items';
 
 /** The field is this many squares wide and tall. */
@@ -71,6 +71,8 @@ export interface PieceInfo {
   cools?: number;
   /** Can be turned over, and then builds less grudge instead of more. */
   over?: true;
+  /** Connectors for spirit energy: it goes on through them, and only through them. They do nothing else. */
+  conducts?: true;
   charm?: true;
   /** How many more links it gives. */
   room?: number;
@@ -128,6 +130,8 @@ const charm = (cells: readonly Cell[], arrows: readonly Arrow[], change: PieceIn
 /** Hearts close together give less, by a quarter for each other one in reach. */
 const heart = (health: number): PieceInfo => ({ cells: one, arrows: [], health, sewn: { spread: health, near: health / 4, least: 5 } });
 /** One small patch for each element. */
+/** A connector for spirit energy, in any shape. */
+const beads = (cells: readonly Cell[]): PieceInfo => ({ cells, arrows: [], conducts: true });
 const elemental = (turns: Element): PieceInfo => ({ cells: one, arrows: [[0, R]], charm: true, turns });
 /** Changes what elements do. It has no arrow. */
 const bending = (bends: Bend): PieceInfo => ({ cells: one, arrows: [], charm: true, bends });
@@ -201,6 +205,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   storm_kite: charm(two, [[1, R]], ({ tags }) => ({ quicker: 0.04 * (tags?.lightning ?? 0) })),
   seedling: charm(one, [], undefined, { grows: { tag: 'life', health: 4 } }),
   rainbow_ribbon: charm(two, [], undefined),
+  glass_bead: beads(one), bead_string: beads([[0, 0], [1, 0], [2, 0]]), bead_corner: beads([[0, 0], [1, 0], [1, 1]]),
   cloth_heart: heart(20), quilted_heart: heart(40), gem_heart: heart(60),
 };
 /** Which tags a piece has. Weapons and boots have none by themselves: they get those of the pendant and the element patches that are attached to them. */
@@ -340,7 +345,11 @@ export interface Moment { from: number; item: ItemId; gives: 'stronger' | 'soone
 /** A patch with an area, and which pieces in it feel it. */
 export interface Area { from: number; cells: Cell[]; feels: number[] }
 export interface Core { placed: number; item: ItemId; links: number; used: number; /** Whether it has any. */ element: boolean; elements: Element[]; efficacy: number; stronger: number; quicker: number; bigger: number; grudge: number; twice: boolean; mends: boolean; steals: number; crits: number; finishes: number; finales: number; grander: number; opens: boolean; mirrors: number; giant: number; added: Added[] }
-export interface Working { cores: { readonly [S in WearSlot]?: Core }; arrows: Shown[]; health: number; /** Which patches the health comes from. */ healths: ReadonlyMap<number, number>; /** See PieceInfo.guards. */ guards: number; /** The part that all cooldowns are shorter. */ cools: number; /** What patches change about elements. */ bends: readonly Bend[]; buckled: readonly [WearSlot, WearSlot] | null; moments: readonly Moment[]; /** Only those that something can set off. */ chains: readonly Link[]; /** off: patches that something stops, and what does. */ areas: readonly Area[]; off: ReadonlyMap<number, number>; /** How many times as much each patch does, with its Efficacy. Those that aren't in it do as much as always. */ much: ReadonlyMap<number, number>; /** How many of each tag are active, and what they come from. */ tags: Readonly<Record<Tag, Tagged>>; /** What gives a patch its Efficacy: from which piece to which patch, and how much. What gear gets is in its core. */ shines: readonly Shine[] }
+export interface Working { cores: { readonly [S in WearSlot]?: Core }; arrows: Shown[]; health: number; /** Which patches the health comes from. */ healths: ReadonlyMap<number, number>; /** See PieceInfo.guards. */ guards: number; /** The part that all cooldowns are shorter. */ cools: number; /** What patches change about elements. */ bends: readonly Bend[]; buckled: readonly [WearSlot, WearSlot] | null; moments: readonly Moment[]; /** Only those that something can set off. */ chains: readonly Link[]; /** off: patches that something stops, and what does. */ areas: readonly Area[]; off: ReadonlyMap<number, number>; /** How many times as much each patch does, with its Efficacy. Those that aren't in it do as much as always. */ much: ReadonlyMap<number, number>; /** How many of each tag are active, and what they come from. */ tags: Readonly<Record<Tag, Tagged>>; /** Where spirit energy goes, from the pendant outwards. */ flows: readonly Flow[]; /** What gives a patch its Efficacy: from which piece to which patch, and how much. What gear gets is in its core. */ shines: readonly Shine[] }
+/** Spirit energy goes from one piece into the one beside it. x, y: the square of `from` where it leaves, and which way. draws: what `to` uses each time, or 0 if it only passes energy on. */
+export interface Flow { from: number; to: number; x: number; y: number; way: number; draws: number }
+/** A patch without a connection to the pendant is in `off` as stopped by itself. */
+export const isDry = ({ off }: Pick<Working, 'off'>, id: number) => off.get(id) === id;
 export interface Shine { from: number; to: number; adds: number }
 
 interface Reach { from: number; nth: number; x: number; y: number; way: number; to: number | null; via: number[] }
@@ -352,8 +361,13 @@ function helps({ item, element }: Core, { efficacy = 0, stronger = 0, quicker = 
   if (steals || crits || finishes || finales || opens || mirrors || giant) return wearOf(item) === 'weapon';
   return quicker > 0 || !!twice || !!mends || ((wearOf(item) !== 'boots' || element) && (efficacy > 0 || stronger > 0 || bigger > 0 || grudge !== 0));
 }
-/** Everything that the pieces on a board do for each other. */
-export function work(board: Board): Working {
+/** What a patch draws from the pendant each time it does something, or 0. With the newer kind of gear only. */
+export function drawOf(item: ItemId): number {
+  const does = PIECES[item]?.chain?.does;
+  return SPIRIT.on && does && does in COSTS ? COSTS[does as keyof typeof COSTS] : 0;
+}
+/** Everything that the pieces on a board do for each other. wired: as if every patch were connected to the pendant. */
+export function work(board: Board, wired = false): Working {
   const { pieces } = board, infos = pieces.map(p => PIECES[p.item]!), cells = pieces.map(cellsOf), pockets = pocketsIn(board), owner = new Map<number, number>();
   cells.forEach((all, id) => { for (const c of all) owner.set(keyOf(...c), id); });
   const pointsAt = (id: number, [cell, way]: Arrow) => {
@@ -414,6 +428,18 @@ export function work(board: Board): Working {
   infos.forEach(({ sewn }, id) => { if (sewn && 'area' in sewn && sewn.smothers) for (const o of inside(id, touch)) if (!infos[o]!.free && pieces[o]!.item !== pieces[id]!.item) off.set(o, id); });
   const stopped = new Set(off.keys());
   infos.forEach((_, id) => { const sewn = sewnOf(id), o = sewn && 'push' in sewn && !stopped.has(id) ? sharp(id) : null; if (o !== null && !infos[o]!.free && pieces[o]!.item !== pieces[id]!.item && !off.has(o)) off.set(o, id); });
+  // Then spirit energy. It goes from the pendant into whatever touches it, and on through connectors only: a patch that uses energy passes none on. This is the only place that says how patches connect.
+  const flows: Flow[] = [];
+  if (SPIRIT.on && !wired) {
+    const source = pieces.findIndex(p => energyIn(p.item)), wet = new Set([source]);
+    const thirsty = pieces.map((_, id) => id).filter(id => !off.has(id) && drawOf(pieces[id]!.item) > 0);
+    if (source >= 0) for (const from of wet) if (from === source || infos[from]!.conducts) for (const [x, y] of cells[from]!) WAYS.forEach(([dx, dy], way) => {
+      const to = inField([x + dx, y + dy]) ? owner.get(keyOf(x + dx, y + dy)) : undefined;
+      if (to === undefined || wet.has(to) || off.has(to) || !(infos[to]!.conducts || thirsty.includes(to))) return;
+      wet.add(to); flows.push({ from, to, x, y, way, draws: drawOf(pieces[to]!.item) });
+    });
+    for (const id of thirsty) if (!wet.has(id)) off.set(id, id);
+  }
   /** Whether a piece that works is a bug, a plant or a bird. A Raindrop is what it copies. */
   const isKind = (id: number, kind: Kind) => { const by = off.has(id) ? null : does(id); return by !== null && KINDS[pieces[by]!.item] === kind; };
   /** How much Efficacy a patch gives to whatever its arrow points at: a Sun Button, or a Raindrop that copies one. */
@@ -595,7 +621,7 @@ export function work(board: Board): Working {
   for (const id of all) if (!off.has(id)) { const { grows } = infos[id]!, gives = spread.get(id) ?? (grows ? Math.round(grows.health * (grows.tag ? counts[grows.tag] : found.get(id)?.length ?? 0) * muchOf(id)) : 0); if (gives) healths.set(id, gives); health += gives; guards += (infos[id]!.guards ?? 0) * muchOf(id); }
   const out: { [S in WearSlot]?: Core } = {};
   for (const core of cores.values()) out[wornIn(core.item)!] = { ...core, efficacy: tidy(core.efficacy), stronger: tidy(core.stronger), quicker: tidy(core.quicker), bigger: tidy(core.bigger), grudge: tidy(core.grudge) };
-  return { cores: out, arrows: [...shown.values()], health, guards: tidy(guards), cools: tidy(cools), buckled, moments, chains, areas, off, healths, much: efficacy, tags, shines, bends: all.flatMap(id => { const by = off.has(id) ? null : does(id), bend = by === null ? undefined : infos[by]!.bends; return bend ? [bend] : []; }) };
+  return { cores: out, arrows: [...shown.values()], health, guards: tidy(guards), cools: tidy(cools), buckled, moments, chains, areas, off, healths, much: efficacy, tags, shines, flows, bends: all.flatMap(id => { const by = off.has(id) ? null : does(id), bend = by === null ? undefined : infos[by]!.bends; return bend ? [bend] : []; }) };
 }
 
 // ---- as a message and in the save ----
