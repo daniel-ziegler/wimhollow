@@ -2,7 +2,8 @@
 // Nothing here changes anything, so the browser and the server always agree. features/patchwork.ts keeps everyone's board, and features/build.ts
 // turns what lies on it into numbers for the fight.
 import { SHADOWS, type Bend } from './elementals';
-import { isItemId, takesBoth, wearOf, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from './items';
+import { SPIRIT } from './spirit';
+import { energyIn, isItemId, takesBoth, wearOf, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from './items';
 
 /** The field is this many squares wide and tall. */
 export const FIELD = 7;
@@ -85,14 +86,16 @@ export interface PieceInfo {
 export type Sewn = { pull: Change; free: Change | null } | { moment: 'stronger' | 'sooner' | 'mends' } | { push: Change } | { spread: number; near: number; least: number } | { area: 'bugs' } | { area: 'touching'; efficacy: number } | { area: 'gear'; change: Change; smothers: boolean };
 /** starts: what in a fight begins a chain with it, which is every CHAIN.hits hits of a main hand, an enemy defeated, or getting hurt.
  * does: what it does once something sets it off, which is another patch that points at it, or gear at its back when it is used. Then it sets off whatever its own arrows point at.
- * uses: the gear in front, for free. Then whatever has that gear at its back goes on. passes: only passes it on. grows: and makes the rest stronger. stores: only every CHAIN.jar times, but much stronger. bursts, echoes: harm of its own. */
-export interface ChainPart { starts?: 'hits' | 'kills' | 'hurt'; does?: 'uses' | 'bursts' | 'passes' | 'grows' | 'stores' | 'echoes' }
+ * uses: the gear in front, for free. Then whatever has that gear at its back goes on. passes: only passes it on. grows: and makes the rest stronger. stores: only every CHAIN.jar times, but much stronger. bursts, echoes: harm of its own. casts: a spell. */
+export interface ChainPart { starts?: 'hits' | 'kills' | 'hurt'; does?: 'uses' | 'bursts' | 'passes' | 'grows' | 'stores' | 'echoes' | 'casts'; /** The spell of whatever casts one, see features/casts.ts. */ spell?: Spell }
+/** What patches throw or heal by themselves. */
+export type Spell = 'fireball' | 'bolt' | 'heals' | 'knives';
 /** One patch of a chain on a board. next: which patches it sets off, by their places in board.pieces. fronts: the gear that it uses. */
 export interface Link extends ChainPart { from: number; item: ItemId; much: number; back: WearSlot | null; fronts: readonly WearSlot[]; next: readonly number[]; /** From element patches that point at it. */ elements: readonly Element[] }
 /** Milliseconds and tiles. step: from one patch to the next. rests: how long each waits before it does something again. grows, stored: the Efficacy that the rest of a chain gets from a Snowball and a full Jam Jar, and `most` is all it can pick up on its way. */
 export const CHAIN = {
   step: 130, sees: 9, hits: 4, jar: 3, grows: 0.5, stored: 2, most: 3,
-  rests: { uses: 3000, bursts: 1500, echoes: 1500, passes: 0, grows: 0, stores: 0, hurt: 1500 },
+  rests: { uses: 3000, bursts: 1500, echoes: 1500, casts: 1500, passes: 0, grows: 0, stores: 0, hurt: 1500 },
   burst: { damage: 10, reach: 2.6 }, echo: { part: 0.5, lasts: 3000 },
 } as const;
 /** How many steps an area reaches, in the shape of a diamond, and the Efficacy that a bug gets in the area of a Beehive: 1 is +100%. */
@@ -120,6 +123,7 @@ const bending = (bends: Bend): PieceInfo => ({ cells: one, arrows: [], charm: tr
 const between = (cells: readonly Cell[], sewn: Sewn, more: Partial<PieceInfo> = {}): PieceInfo => ({ cells, arrows: [[cells.length - 1, R]], charm: true, sewn, ...more });
 const starter = (starts: ChainPart['starts']): PieceInfo => ({ cells: one, arrows: [[0, R]], charm: true, chain: { starts: starts! } });
 const answer = (does: ChainPart['does'], cells: readonly Cell[] = one, arrows: readonly Arrow[] = [[cells.length - 1, R]]): PieceInfo => ({ cells, arrows, charm: true, chain: { does: does! } });
+const caster = (spell: Spell): PieceInfo => ({ ...answer('casts'), chain: { does: 'casts', spell } });
 const area = (sewn: Sewn): PieceInfo => ({ cells: [[0, 0], [1, 0], [0, 1]], arrows: [], charm: true, sewn });
 
 /** Everything that can lie on the board. When a number changes here, change it in client/ui/tips.ts too. */
@@ -162,6 +166,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   pocket_watch: charm([[0, 0], [1, 0], [0, 1]], [], undefined, { cools: 0.15 }),
   woodpecker: starter('hits'), crow_feather: starter('kills'), hedgehog: starter('hurt'),
   slingshot: answer('uses'), firecracker: answer('bursts'), snowball: answer('grows'), echo_shell: answer('echoes'), jam_jar: answer('stores', two),
+  fireball_patch: caster('fireball'), bolt_patch: caster('bolt'), healing_patch: caster('heals'), knife_patch: caster('knives'),
   // Tall, with an arrow at its top, at its bottom and at both squares of its front.
   domino: answer('passes', [[0, 0], [0, 1]], [[0, U], [0, R], [1, R], [1, D]]),
   hot_coal: area({ area: 'gear', change: { stronger: 0.3 }, smothers: true }),
@@ -179,6 +184,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
 export const TAGS: { readonly [I in ItemId]?: readonly Tag[] } = {
   fire_pendant: ['fire'], lightning_pendant: ['lightning'], life_pendant: ['life'],
   fire_patch: ['fire'], lightning_patch: ['lightning'], life_patch: ['life'], wind_patch: ['wind'], shadow_patch: ['shadow'], radiance_patch: ['radiance'],
+  fireball_patch: ['fire'], bolt_patch: ['lightning'], healing_patch: ['life'],
   candle: ['fire'], hot_coal: ['fire'], firecracker: ['fire'], sun_button: ['fire'], bramble_thorn: ['fire'], firefly: ['fire', 'lightning'],
   storm_kite: ['lightning'], quick_feather: ['lightning'], dragonfly: ['lightning'], woodpecker: ['lightning'], slingshot: ['lightning'],
   seedling: ['life'], balm_leaf: ['life'], mosquito: ['life'], queen_bee: ['life'], bluebell: ['life'], sunflower: ['life'], cloth_heart: ['life'], quilted_heart: ['life'], gem_heart: ['life'],
@@ -400,7 +406,7 @@ export function work(board: Board): Working {
     run(reaches([pendant], id => (around ? [[0, R], [0, D], [0, L], [0, U]] : infos[id]!.arrows)), true, own, (core, from) => turn(core, from, own));
   }
   // Then the element patches. One can point at gear, or at a patch that does something by itself. A pendant has nothing to turn.
-  const imbued = new Map<number, Element[]>(), acts = (id: number) => { const does = infos[id]!.chain?.does; return !off.has(id) && (does === 'uses' || does === 'bursts' || does === 'echoes'); };
+  const imbued = new Map<number, Element[]>(), acts = (id: number) => { const { does, spell } = infos[id]!.chain ?? {}; return !off.has(id) && (does === 'uses' || does === 'bursts' || does === 'echoes' || (does === 'casts' && spell !== 'heals')); };
   for (const id of all) {
     const element = turnsOf(id);
     if (element) for (const r of infos[id]!.arrows.flatMap((a, nth) => follow(pointsAt(id, a), id, nth, [], true))) {
@@ -417,10 +423,11 @@ export function work(board: Board): Working {
     return { count: from.length, from, much: from.length ? tidy(from.reduce((n, id) => n + muchOf(id), 0) / from.length) : 1 };
   };
   const tags = Object.fromEntries(TAG_IDS.map(tag => [tag, tagged(tag)])) as Record<Tag, Tagged>, counts = Object.fromEntries(TAG_IDS.map(tag => [tag, tags[tag].count])) as Record<Tag, number>;
+  // The newer kind of gear has no Buckle: one that is there does nothing.
   let buckled: Working['buckled'] = null;
   for (const id of all.filter(i => infos[i]!.joins)) {
     const ends = infos[id]!.arrows.map(a => pointsAt(id, a)), two = ends.map(e => (e.to !== null && e.to !== pendant ? cores.get(e.to) : undefined)), [a, b] = two;
-    const ok = !!a && !!b && a !== b, room = ok && a.used < a.links && b.used < b.links;
+    const ok = !SPIRIT.on && !!a && !!b && a !== b, room = ok && a.used < a.links && b.used < b.links;
     if (room) { a.used++; b.used++; const slots = WEAR_SLOTS.filter(s => s === wornIn(a.item) || s === wornIn(b.item)); buckled = [slots[0]!, slots[1]!]; for (const [one, other] of [[a, b], [b, a]] as const) one.added.push({ from: id, does: 'buckle', joins: wornIn(other.item)! }); }
     ends.forEach((e, nth) => show({ from: id, nth, x: e.x, y: e.y, way: e.way, to: e.to, via: [] }, room ? 'on' : ok ? 'full' : 'off', null));
   }
@@ -454,7 +461,7 @@ export function work(board: Board): Working {
     for (const r of outs.get(id)!) {
       const front = r.to === null ? undefined : cores.get(r.to);
       if (chain.does === 'uses') {
-        const ok = lives && !!front && r.to !== back?.to, room = ok && front.used < front.links && !taken(r);
+        const ok = lives && !!front && r.to !== back?.to && !energyIn(front.item), room = ok && front.used < front.links && !taken(r);
         show(r, room ? 'on' : ok ? 'full' : 'off', null);
         if (!room) continue;
         front.used++; fronts.push(slotOf(front.placed)); front.added.push({ from: id, does: item, uses: true, much: muchOf(id) }); carry(r, null);
@@ -465,7 +472,7 @@ export function work(board: Board): Working {
       show(r, !ok || !lives ? 'off' : taken(r) ? 'full' : 'on', null);
       if (ok && lives && !taken(r)) { next.add(r.to!); carry(r, null); }
     }
-    const works = lives && (fronts.length > 0 || next.size > 0 || chain.does === 'bursts' || chain.does === 'echoes');
+    const works = lives && (fronts.length > 0 || next.size > 0 || chain.does === 'bursts' || chain.does === 'echoes' || chain.does === 'casts');
     if (works) chains.push({ ...chain, from: id, item, much: muchOf(id), back: back ? slotOf(back.to!) : null, fronts, next: [...next], elements: imbued.get(id) ?? [] });
     if (works && back) { cores.get(back.to!)!.added.push({ from: id, does: item, starts: true }); carry(back, null); }
     // Its green arrow stays away where another patch sets it off instead.

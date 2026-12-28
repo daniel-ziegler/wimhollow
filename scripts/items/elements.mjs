@@ -1,5 +1,5 @@
 // "node scripts/items/elements.mjs" draws the pictures of the element patches: a round button of felt in the element's color, with a face, and its sign on top.
-// It also draws the two pendants with spirit energy. With names, such as fire_patch, it draws only those. A new element needs a line in LOOKS. It needs Playwright with Chromium, which cloud sessions have.
+// It also draws the two pendants with spirit energy, and the patches that cast a spell. With names, such as fire_patch, it draws only those. A new element needs a line in LOOKS. It needs Playwright with Chromium, which cloud sessions have.
 import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -39,11 +39,23 @@ const PENDANTS = {
   blue_pendant: pendant('#17346e', `<path d="M128 141c-12 18-31 29-31 48a31 31 0 0 0 62 0c0-19-19-30-31-48Z" fill="#3f9cf5" stroke="#bfe3ff" stroke-width="4" stroke-linejoin="round"/><path d="M99 190c10-8 19 7 29 0s19-7 29 0c0 18-13 28-29 28s-29-10-29-28Z" fill="#2272d6"/><path d="M111 184c1-8 6-13 11-20" fill="none" stroke="#eaf7ff" stroke-width="6" stroke-linecap="round"/>`),
 };
 
+/** Patches that cast a spell: a small scroll of violet cloth with a face, and what it casts above. */
+const scroll = sign => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><g stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+<rect x="52" y="40" width="152" height="178" rx="10" fill="#6a54a8"/><rect x="32" y="20" width="192" height="34" rx="17" fill="#fbe9c4"/><rect x="32" y="206" width="192" height="34" rx="17" fill="#fbe9c4"/>${sign}</g>
+<rect x="64" y="64" width="128" height="132" rx="8" fill="none" stroke="${THREAD}" stroke-width="4" stroke-dasharray="11 8" stroke-linecap="round" opacity=".8"/>
+${[-1, 1].map(s => `<ellipse cx="${128 + s * 38}" cy="185" rx="9" ry="6.5" fill="#ff9db0" opacity=".9"/><circle cx="${128 + s * 23}" cy="173" r="9" fill="#2a1c2e"/><circle cx="${128 + s * 23 + 3}" cy="170" r="3.4" fill="#fff"/>`).join('')}<path d="M118 183q10 10 20 0" fill="none" stroke="#2a1c2e" stroke-width="4.5" stroke-linecap="round"/></svg>`;
+const SPELLS = {
+  fireball_patch: scroll(`<path d="M172 70c-12 2-22 0-32 6c-24 3-42 20-42 42a33 33 0 0 0 66 0c0-14 2-28 8-48Z" fill="#f2703a"/><circle cx="131" cy="120" r="17" fill="#ffd45e" stroke="none"/>`),
+  bolt_patch: scroll(`<path d="M146 66L98 122h26l-12 36l50-52h-28Z" fill="#ffc93f"/>`),
+  healing_patch: scroll(`<path d="M114 70h28v28h28v28h-28v28h-28v-28H86V98h28Z" fill="#7fd05f"/>`),
+  knife_patch: scroll(`${[-32, 0, 32].map(a => `<g transform="rotate(${a} 128 168)"><path d="M128 66c10 12 12 28 10 52h-20c-2-24 0-40 10-52Z" fill="#dff3f8"/><path d="M114 120h28" /><path d="M128 122v22" stroke-width="13"/><path d="M128 123v20" stroke="#4fb8bd" stroke-width="6"/></g>`).join('')}`),
+};
+
 const root = fileURLToPath(new URL('../../', import.meta.url)), find = createRequire(import.meta.url);
 let playwright;
 try { playwright = find('playwright'); } catch { playwright = find(`${execSync('npm root -g', { encoding: 'utf8' }).trim()}/playwright`); }
 const browser = await playwright.chromium.launch(), page = await browser.newPage();
-const all = { ...Object.fromEntries([...Object.entries(LOOKS).map(([e, look]) => [`${e}_patch`, svg(look)]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS };
+const all = { ...Object.fromEntries([...Object.entries(LOOKS).map(([e, look]) => [`${e}_patch`, svg(look)]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS, ...SPELLS };
 for (const item of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(all)) {
   const url = await page.evaluate(async src => {
     const image = new Image(); image.src = `data:image/svg+xml,${encodeURIComponent(src)}`; await image.decode();

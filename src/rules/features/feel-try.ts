@@ -1,7 +1,7 @@
 // The playground for how fighting feels (?test=feel): a main hand, an off-hand, a pendant and patches between them, swapped while you fight. Only for a world that runs in one page.
 // People choose what sets off what, and the board that does it is found here, so nobody has to sew one first.
 import type { Adventure } from '../adventure';
-import { recipesOf, takesBoth, type ItemId, type WearSlot } from '../items';
+import { energyIn, recipesOf, takesBoth, type ItemId, type WearSlot } from '../items';
 import { cellsOf, coveredBy, FIELD, fits, isPatch, PATCH, pieceOf, ELEMENT_IDS, PIECES, WAYS, work, wornIn, type Board, type Element, type Placed, type Spot } from '../patchwork';
 import { WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
@@ -39,6 +39,8 @@ export const TURNS = ELEMENT_IDS.flatMap(e => (['weapon', 'boots'] as const).map
 export type Turn = `${Element}.${'weapon' | 'boots'}`;
 export const PATCHES = ['firefly', 'queen_bee', 'balm_leaf', 'buckle', 'twin_cherry', 'quick_feather', 'bramble_thorn'] as const satisfies readonly ItemId[];
 type Patch = (typeof PATCHES)[number];
+/** Without the Buckle, which the newer kind of gear doesn't have. */
+export const patchesNow = () => PATCHES.filter(p => !SPIRIT.on || p !== 'buckle');
 /** What gives Efficacy. It goes on beside the rest, in this order. */
 export const SUNS = ['sun_button', 'sunflower'] as const satisfies readonly ItemId[];
 export type Sun = (typeof SUNS)[number];
@@ -89,6 +91,10 @@ const SEWN = {
   echoes: { name: 'Many ghosts', pieces: [['moonsliver', 5, 0, 2], ['silver_knives', 3, 2, 1], ['fire_pendant', 1, 3, 3], ['leather_boots', 4, 2, 3], ['woodpecker', 1, 5, 2], ['domino', 0, 4, 0], ['echo_shell', 1, 4, 3], ['echo_shell', 1, 2, 3], ['slingshot', 2, 3, 0], ['slingshot', 0, 3, 0]] },
   // Fire and Lightning on the weapon, Life on the boots, and Lightning on a Firecracker.
   turned: { name: 'Element patches', pieces: [['moonsliver', 6, 3, 2], ['silver_knives', 2, 0, 2], ['leather_boots', 5, 1, 2], ['fire_patch', 6, 6, 3], ['lightning_patch', 5, 4, 0], ['life_patch', 6, 2, 3], ['firecracker', 2, 6, 0], ['woodpecker', 3, 6, 2], ['lightning_patch', 2, 5, 1]] },
+  // For the newer kind of gear: yellow energy for small things again and again, blue for big ones with two elements at once, and one that heals.
+  quick: { name: 'Yellow: knives and bolts', pieces: [['moonsliver', 1, 2, 3], ['yellow_pendant', 4, 6, 1], ['leather_boots', 3, 5, 0], ['fire_patch', 0, 2, 0], ['knife_patch', 6, 3, 3], ['woodpecker', 5, 3, 0], ['lightning_patch', 6, 2, 1], ['bolt_patch', 3, 6, 1]] },
+  deep: { name: 'Blue: Fire and Lightning at once', pieces: [['greatsword', 3, 5, 1], ['blue_pendant', 1, 0, 3], ['clover_boots', 1, 4, 3], ['fire_patch', 6, 6, 3], ['lightning_patch', 4, 4, 1], ['life_patch', 1, 6, 3], ['fireball_patch', 0, 5, 2], ['firefly', 2, 5, 0]] },
+  mender: { name: 'Blue: heals when you get hurt', pieces: [['bellringer', 0, 3, 0], ['blue_pendant', 4, 4, 0], ['leather_boots', 5, 0, 0], ['life_patch', 1, 2, 1], ['healing_patch', 3, 4, 2], ['hedgehog', 3, 3, 1], ['firecracker', 2, 4, 0], ['fire_patch', 2, 3, 1]] },
   // For the tags: 2, 4 and 8 of each, and 4 of two at once.
   fire2: { name: '2 Fire', pieces: [['moonsliver', 2, 1, 0], ['silver_knives', 3, 1, 0], ['fire_pendant', 1, 2, 0], ['leather_boots', 5, 2, 0]] },
   fire4: { name: '4 Fire', pieces: [['moonsliver', 3, 4, 1], ['silver_knives', 4, 6, 2], ['fire_pendant', 6, 4, 2], ['leather_boots', 5, 3, 2], ['candle', 6, 5, 3], ['firefly', 5, 5, 3]] },
@@ -124,6 +130,8 @@ export const ELEMENT_BOARDS = [['only_fire', 'only_lightning', 'only_life', 'onl
 export const TAG_BOARDS = ['fire2', 'fire4', 'fire8', 'lightning2', 'lightning4', 'lightning8', 'life2', 'life4', 'life8', 'mixed'] as const satisfies readonly (keyof typeof SEWN)[];
 export type SewnId = keyof typeof SEWN;
 export const SEWN_IDS = Object.keys(SEWN) as SewnId[];
+/** Those for the kind of gear that is on: the ones with a pendant full of energy come first, and only with the newer one. */
+export const sewnNow = () => { const newer = (id: SewnId) => SEWN[id].pieces.some(([item]) => energyIn(item) !== null); return SPIRIT.on ? [...SEWN_IDS.filter(newer), ...SEWN_IDS.filter(id => !newer(id))] : SEWN_IDS.filter(id => !newer(id)); };
 /** A whole board as it lies. */
 export const sewnBoard = (id: SewnId): Board => boardWith(rowsNow(SEWN[id].pieces));
 /** A board from before with the newer kind of gear: a pendant that was an element becomes its patch in the same place, off-hands go, and a pendant with energy comes where there is room. */
@@ -170,7 +178,7 @@ export function feelOf(value: unknown): Feel | null {
     const e = among(CHOICES.pendant, pendant) && pendant ? ELEMENTS[pendant] : undefined;
     if (e) { turns = [...turns as Turn[], `${e}.weapon`]; pendant = 'yellow_pendant'; }
     offhand = null;
-    if (typeof joints === 'object' && joints !== null) joints = Object.fromEntries(Object.entries(joints).filter(([j]) => !Object.hasOwn(JOINTS, j) || jointsNow().includes(j as JointId)));
+    if (typeof joints === 'object' && joints !== null) joints = Object.fromEntries(Object.entries(joints).filter(([j, p]) => p !== 'buckle' && (!Object.hasOwn(JOINTS, j) || jointsNow().includes(j as JointId))));
   }
   if (!among(CHOICES.weapon, weapon) || !among(CHOICES.offhand, offhand) || !among(CHOICES.pendant, pendant) || !among(BOOTS, boots) || typeof joints !== 'object' || joints === null || !Array.isArray(suns) || !suns.every(s => among(SUNS, s)) || !among([0, 1, 2], tops) || (board !== undefined && !among(SEWN_IDS, board))) return null;
   const all = Object.entries(joints).filter(([, patch]) => patch !== undefined);
@@ -324,7 +332,7 @@ function search(feel: Feel): Board | null {
 export function prepareFeel(adventure: Adventure, player: Player) {
   for (const recipe of WITH_NEEDLE) adventure.learn(recipe);
   const has = [...new Set<ItemId | null>(['needle', ...BOOTS, ...choicesNow('weapon'), ...choicesNow('offhand'), ...choicesNow('pendant')])].filter(item => item !== null);
-  adventure.give(player, Object.fromEntries([...has.map(item => [item, 1]), ...(Object.keys(PIECES) as ItemId[]).filter(isPatch).map(item => [item, pieceOf(item)!.most ?? 6])]));
+  adventure.give(player, Object.fromEntries([...has.map(item => [item, 1]), ...(Object.keys(PIECES) as ItemId[]).filter(item => isPatch(item) && !(SPIRIT.on && item === 'buckle')).map(item => [item, pieceOf(item)!.most ?? 6])]));
   liftPockets(adventure, player, 11);
   // Looked at already, so that the bag opens at the patchwork.
   bag.ask!(adventure, player, { old: [...recipesOf(true)] });
