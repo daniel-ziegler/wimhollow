@@ -32,7 +32,7 @@ import { BETTER as ROCK_FINDS, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, typ
 import { isPatch, type Element } from '../../rules/patchwork';
 import { RELEASES } from '../../rules/spirit';
 import { linesOf, plainOf, type Does, type Effect, type Price, type RARITIES as HOW_RARE, type Shape, type Stat } from './effect';
-import { patchEffects, releaseEffects } from './effects';
+import { patchEffects, releaseEffects, rightTriggers } from './effects';
 import { plain, powerOf } from './numbers';
 
 const stat = (what: Stat, by: number, flat = false): Does => ({ k: 'stat', stat: what, by, ...(flat && { flat: true as const }) });
@@ -128,7 +128,7 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
       const when = many === 1 ? 'tap' as const : { held: RUSH.held[many - 2]! }, far = [LUNGE.one, LUNGE.two, LUNGE.three][many - 1]!;
       return [{ when, does: { k: 'move', far } }, { when, does: { k: 'blows', each: stabsOf(many).map(m => moveIn('edelweiss_spear', m).damage * power) }, to: 'line' }];
     });
-    case 'storm_staff': return [{ when: 'tap', does: damage(STORM.quick * power), to: 'first', within: STORM.reach * bigger }, { when: { held: STORM.full }, does: damage(STORM.damage[1] * power), to: 'first', within: STORM.reach * bigger }, ...(elements === 'all' ? ELEMENT_IDS.flatMap(e => boltEffects(e, bigger)) : piece.element ? boltEffects(piece.element, bigger) : [use('bolt')])];
+    case 'storm_staff': return [{ when: 'tap', does: damage(STORM.quick * power), to: 'first', within: STORM.reach * bigger }, { when: { held: STORM.full }, does: damage(STORM.damage[1] * power), to: 'first', within: STORM.reach * bigger }, ...(elements === 'all' ? ELEMENT_IDS.flatMap(e => boltEffects(e, bigger)) : piece.element ? boltEffects(piece.element, bigger) : [use('bolt')]), ...(rightTriggers(item) ? [] : [{ does: { k: 'no_special' }, bad: true } satisfies Effect])];
   }
   return [];
 }
