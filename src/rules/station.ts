@@ -23,14 +23,14 @@ export const STATION: readonly Step[] = [
 ];
 /** From which step on there is a pan, a board and so on. */
 export const SINCE: Readonly<Record<How, number>> = { pot: 1, pan: 2, board: 2, oven: 4 };
-/** From which step on a fourth ingredient can go in, see SEASONS in dishes.ts. */
+/** From which step on a fourth ingredient can go in, see spices.ts. */
 export const SEASONS_FROM = 3;
 /** The step of a fire, from 1. Fires from before they could grow have none. */
 export const stepOf = ({ state }: { readonly state: Readonly<Record<string, unknown>> }) => Math.min(STATION.length, Math.max(1, Math.floor(Number(state.step) || 1)));
 export const can = (step: number, how: How) => step >= SINCE[how];
 
-/** How long the buffs of a dish work, in milliseconds: the better the way it is made, the longer. Those of a raw plant work for 3 minutes. */
-export const LASTS: Readonly<Record<How, number>> = { pot: 270_000, pan: 360_000, board: 360_000, oven: 540_000 };
+/** How long the buffs of a dish work, in milliseconds: the better the way it is made, the longer. Those of a raw plant work for 4 minutes. */
+export const LASTS: Readonly<Record<How, number>> = { pot: 360_000, pan: 480_000, board: 480_000, oven: 720_000 };
 /** How much longer a boosted dish works than a plain one. */
 export const LONGER = 2;
 
