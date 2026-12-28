@@ -26,7 +26,7 @@ const PLANTED: readonly (readonly [kind: PlantKind, u: number, v: number, color?
   ['iris', ...spring_(-3.9, 1), 1], ['iris', ...spring_(-3.7, 1.6), 0], ['iris', ...spring_(4.2, 0.4), 1], ['fern', ...spring_(-2.6, -3.1)], ['fern', ...spring_(2.6, -2.9)], ['broad', ...spring_(0.2, -2.9)],
   ['pad', ...spring_(-1.75, -0.6)], ['pad', ...spring_(-1.2, -0.85)], ['pad', ...spring_(1.75, 0.95)],
   // Tufts at the foot of the two rocks on the crest and of those before the bank.
-  ...[1.45, 1.7, 1.95, 2.2, 2.45, 2.65, -1.7, -1.45].flatMap((u, n) => [['grass', u, -3.42 + (n % 3) * 0.07], ['grass', u + 0.12, -3.34]] as const),
+  ...[2.95, 3.15, -1.7, -1.45].flatMap((u, n) => [['grass', u, -3.42 + (n % 3) * 0.07], ['grass', u + 0.12, -3.34]] as const),
   ...[-4.9, -4.5, -4.1, -3.6, -3.3, 4.3, 4.7, 5.1, 5.6, -5.9, -5.4, 5.8, 6.3].map((u, n) => ['grass', u, (Math.abs(u) > 5.3 ? -2.75 : -1.4) + (n % 3) * 0.1] as const),
 ];
 /** From how far away it is drawn, in tiles past the edge of the picture. */
