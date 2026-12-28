@@ -90,3 +90,9 @@
 #hud #tip.tight :is(p.words, dl.words) { margin-top: .35rem; font-size: .76rem; }
 #hud #tip dl.words.beside { position: fixed; box-sizing: border-box; margin: 0; padding: .7rem .95rem .8rem; border: 3px solid #1d1830; border-radius: 1.1rem; background: #fbf3dc; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38); }
 #hud #tip dl.words.beside.tight { padding: .5rem .8rem .55rem; font-size: .74rem; line-height: 1.24; }
+
+/* On the patchwork it has a color of its own, so that it is never taken for the cream panel beside the board or for a pocket. */
+#hud #tip.docked, #hud #tip.docked dl.words.beside { background: #e3d9ff; }
+#hud #tip.docked :is(.stats, .part) { border-color: #a996e0; }
+#hud #tip.docked .combo span:not(.last) { background: #cdbff7; }
+#hud #tip.docked .fx > i.dot { background: #7f6cb8; }
