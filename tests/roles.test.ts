@@ -75,7 +75,7 @@ describe('a wide swing that hits one after the other', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'greatsword'), done: string[] = [];
     m.run(4000);
     // The third blow goes all around.
-    m.punch(ada, 0); m.run(550); m.punch(ada, 0); m.run(550);
+    m.punch(ada, 0); m.run(620); m.punch(ada, 0); m.run(620);
     const imps = [-1.7, 0, 1.7, 3.1].map(way => m.imp(X + Math.sin(way) * 1.5, Z + Math.cos(way) * 1.5)), at: number[] = [];
     const struck = () => { done.push('struck'); }, swung = () => { done.push('swung'); };
     STRUCK.push(struck); SWUNG.push(swung); m.punch(ada, 0);
@@ -91,7 +91,7 @@ describe('a wide swing that hits one after the other', () => {
     expect(done).toEqual(['struck', 'struck', 'struck', 'struck', 'swung']);
   });
   it('leaves out whoever the blade had not come to when they dashed away', () => {
-    const { done, lost } = tried(() => around(400));
+    const { done, lost } = tried(() => around(450));
     expect(lost[0]).toBeGreaterThan(0); expect(lost[3]).toBe(0);
     expect(done.filter(d => d === 'swung')).toHaveLength(1); expect(done).toHaveLength(lost.filter(much => much > 0).length + 1);
   });
