@@ -13,6 +13,7 @@ import { SOIL_FRAGMENT, SOIL_VERTEX } from './soil';
 import { MOST_RIPPLES, RIPPLE_SECONDS } from './ripples';
 import { PLOT, SHORT } from './plot';
 import { STYLE } from './style';
+import { noHoles } from '../backdrop';
 import { BEND_UNIT, type Tread } from './tread';
 import { HILL, HIGH_GLSL, SLOPE } from '../waterfall/bank';
 import { OPEN_SEA, ROCK_FRAGMENT, ROCK_VERTEX, SAND, SEA_FRAGMENT, SEA_VERTEX } from '../coast/paint';
@@ -89,7 +90,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
     uMap: { value: map }, uPlace: { value: place }, uTints: { value: tints }, uMapBox: { value: mapBox }, uShade: { value: triple(STYLE.shade) },
     uRight: { value: axes.right }, uUp: { value: axes.up }, uAway: { value: axes.away }, uTime: { value: 0 },
     /** Where you stand, and how wide the treetops are open around you now. */
-    uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 }, uLeafSize: { value: 1 },
+    uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 }, uWim: { value: new THREE.Vector4() }, uLeafSize: { value: 1 },
     /** Everyone nearby. Each has a small shadow. */
     /** Where they stand, and 1 for whoever is in the water. */
     uPeople: { value: Array.from({ length: MOST_PEOPLE }, () => new THREE.Vector3(1e6, 1e6, 0)) },
@@ -301,20 +302,20 @@ ${HIGH_GLSL}${SLOPE}
         if (foot.a > .15) { vec3 on = vec3(vGround.x, 0., vGround.y); plant = mix(plant, inLight(lit(foot.rgb, sunny(vGround, g.r)), lightOn(on) + shoreGlow(lively(vGround), g.a*8. - 4.)), c.a > .15 ? foot.a : 1.); }
         o = shown(inMist(plant, vMist)); }`, true, extra);
 
-  const around = () => ({ ...u, uHole: { value: new THREE.Vector4() } });
+  const around = () => ({ ...u, uHole: { value: noHoles() } });
   const trees = (extra?: THREE.ShaderMaterialParameters) => make(/* glsl */`
-      in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; uniform vec4 uHole; out vec2 vUv; out vec3 vColor; out float vOpen, vHole; out vec3 vWay; out float vHigh, vCalm, vUnder; flat out float vPart, vInk, vTree, vDusk; out vec4 vLight;
+      in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; uniform vec4 uHole[2], uWim; out vec2 vUv; out vec3 vColor; out float vOpen, vHole; out vec3 vWay; out float vHigh, vCalm, vUnder; flat out float vPart, vInk, vTree, vDusk; out vec4 vLight;
       void main() {
         vec3 at = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; float size = length(instanceMatrix[0].xyz), leaf = 1. - step(.5, aAt.w); bool crown = abs(aAt.w - .5) < 1.; vOpen = 0.; vHole = 1.;
 #ifdef HOLE
-        // The backdrop leaves out all treetops around you, as whole leaves and with room to walk on, and those are drawn right on the page.
-        if (crown) { vec3 d = at - uHole.xyz - vec3(0., .5, 0.); if (dot(d, uAway) < 3.) vHole = length(vec2(dot(d, uRight), dot(d, uUp))) - uHole.w; }
+        // The backdrop leaves out all treetops around you and Wim, as whole leaves and with room to walk on, and those are drawn right on the page.
+        if (crown) for (int i = 0; i < 2; i++) { vec3 d = at - uHole[i].xyz - vec3(0., .5, 0.); if (uHole[i].w > 0. && dot(d, uAway) < 3.) vHole = min(vHole, length(vec2(dot(d, uRight), dot(d, uUp))) - uHole[i].w); }
 #endif
 #ifndef BEHIND
-        if (crown) { vec3 d = at - uMe - vec3(0., .5, 0.); float near = length(vec2(dot(d, uRight), dot(d, uUp)));
+        if (crown) for (int i = 0; i < 2; i++) { vec3 d = i == 0 ? at - uMe - vec3(0., .5, 0.) : at - uWim.xyz; float wide = i == 0 ? uOpen : uWim.w, near = length(vec2(dot(d, uRight), dot(d, uUp)));
           // Each clump lets go at its own distance and as a whole, so the opening has an edge of whole leaves. The heart opens widest.
-          float edge = uOpen*mix(1.12, .84 + .36*hash(floor(at.xz*2.5) + floor(at.y*2.5)*7.), leaf);
-          vOpen = uOpen <= 0. || dot(d, uAway) > -.4 ? 0. : smoothstep(edge, edge*.8, near); }
+          float edge = wide*mix(1.12, .84 + .36*hash(floor(at.xz*2.5) + floor(at.y*2.5)*7.), leaf);
+          if (wide > 0. && dot(d, uAway) <= -.4) vOpen = max(vOpen, smoothstep(edge, edge*.8, near)); }
 #endif
         float g = gust(at.xz); vec3 w = at + (uRight*position.x + uUp*position.y)*size*uLeafSize*(1. - vOpen) + leaf*uRight*(g*.05 + sin(uTime*1.9 + at.x*2.1 + at.y*2.)*(.008 + .02*g))
           // Someone struck it: its leaves rustle, each clump by itself.
