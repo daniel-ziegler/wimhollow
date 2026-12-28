@@ -13,7 +13,7 @@ export const ENERGIES: Record<Energy, { name: string; most: number; fights: numb
  * yellow: every swing that hits gives back so much. blue: it costs so much, and the next thing that costs energy is so many times as strong. */
 export const RELEASES = {
   yellow: { name: 'Rush', lasts: 4000, wait: 12000, gives: 8 },
-  blue: { name: 'Surge', lasts: 6000, wait: 3000, costs: 50, stronger: 2.5 },
+  blue: { name: 'Surge', lasts: 6000, wait: 3000, costs: 40, stronger: 3 },
 };
 /** What patches cost each time they do something by themselves: use a piece of gear, burst, repeat a hit, cast a spell, or make the next use of something better. Whatever only passes something on is free. */
 export const COSTS = { uses: 15, bursts: 10, echoes: 10, casts: 15, moment: 5 };
