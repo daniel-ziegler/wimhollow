@@ -21,6 +21,12 @@ body:not(.arranging) .feel-side .part.waits, .arranging .feel-side .groups { dis
 .feel-side .slow { flex-wrap: wrap; }
 .feel-side .closed .inside, .arranging .feel-side .inside { display: none; }
 .trying-feel.in-bag :is(.feel-side, .feel-tab) { visibility: hidden; }
+/* The Patchwork's own sliders stay beside it where there is room, to see what they change. */
+@media (min-width: 1400px) and (min-aspect-ratio: 8/5) {
+  .trying-feel.in-bag.tunes-patchwork #side { z-index: 7; pointer-events: none; }
+  .trying-feel.in-bag.tunes-patchwork #side > :not(.feel-side.left) { visibility: hidden; }
+  .trying-feel.in-bag.tunes-patchwork #side .feel-side.left { visibility: visible; }
+}
 /* While one is dragged, everything folds to its heading, and an empty side shows where it would be. */
 .arranging, .arranging * { cursor: grabbing !important; user-select: none; }
 .arranging #side .feel-side, .arranging #side .feel-side.empty { display: grid; outline: 2px dashed #8fd8c4; }
