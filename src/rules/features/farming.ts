@@ -12,7 +12,7 @@ import type { Player } from '../world';
 import { hasPlaced, inHand } from './bag';
 import { CAIRNS_REACH } from './cairns';
 import { isDown } from './combat';
-import { isIntro } from './guide-steps';
+import { isIntro, isOnOwn } from './guide-steps';
 import type { Feature } from './feature';
 import { hidden, keepOut } from './gathering';
 import { gainHarvestXp } from './levels';
@@ -59,19 +59,20 @@ export const byWater = (land: Land, { x, z }: Spot) => !land.beyond(x, z) && (la
 const around = (adventure: Adventure, planter: Thing) => bedOf(adventure.things.values(), planter);
 /** On the longer first trail gem plants grow this many times faster, and one pick is enough for the wand and the sword, so that nobody has to wait for them. */
 const ON_TRAIL = { faster: 5, fruit: 6 } as const;
-const paceOf = (adventure: Adventure, crop: string) => (crop === 'gem' && isIntro(adventure) ? ON_TRAIL.faster : 1);
+const isTrail = (adventure: Adventure, player: Player) => isIntro(adventure) || isOnOwn(adventure, player);
+const paceOf = (adventure: Adventure, player: Player, crop: string) => (crop === 'gem' && isTrail(adventure, player) ? ON_TRAIL.faster : 1);
 /** Puts a seed from someone's bag into an empty planter. */
 export function sow(adventure: Adventure, player: Player, planter: Thing, seed: ItemId): boolean {
   const crop = cropFrom(seed), { now } = adventure;
   if (!crop || cropOf(planter) || !adventure.take(player, { [seed]: 1 })) return false;
   const soil = { wet: Number(planter.state.wet), days: isWet(planter, now) ? 1 : 0 };
-  const faster = paceOf(adventure, crop);
+  const faster = paceOf(adventure, player, crop);
   adventure.change(planter, { crop, stage: 0, days: soil.days, faster, until: grownAt(now, CROPS[crop].grows / RIPE / faster, soil) });
   hasPlaced(adventure, player, seed);
   return true;
 }
-function harvestOf(adventure: Adventure, planter: Thing): Items {
-  if (cropOf(planter) === 'gem' && isIntro(adventure)) return { glow_gem: ON_TRAIL.fruit };
+function harvestOf(adventure: Adventure, player: Player, planter: Thing): Items {
+  if (cropOf(planter) === 'gem' && isTrail(adventure, player)) return { glow_gem: ON_TRAIL.fruit };
   const { fruit, seed, gives: [few, many], back } = cropInfo(cropOf(planter)!);
   return { [fruit]: few + Math.floor(adventure.random() * (many - few + 1)), ...(adventure.random() < back && { [seed]: 1 }) };
 }
@@ -80,8 +81,8 @@ function pick(adventure: Adventure, player: Player, planter: Thing) {
   const got: Items = {}, { now } = adventure;
   for (const one of around(adventure, planter)) {
     if (!isRipe(one)) continue;
-    const { again } = cropInfo(cropOf(one)!), faster = paceOf(adventure, cropOf(one)!);
-    for (const [item, count] of listItems(harvestOf(adventure, one))) got[item] = (got[item] ?? 0) + count;
+    const { again } = cropInfo(cropOf(one)!), faster = paceOf(adventure, player, cropOf(one)!);
+    for (const [item, count] of listItems(harvestOf(adventure, player, one))) got[item] = (got[item] ?? 0) + count;
     adventure.change(one, again ? { stage: RIPE - 1, faster, until: grownAt(now, again / faster, wetOf(one)) } : EMPTY);
     gainHarvestXp(adventure, player, one.id);
   }
