@@ -48,9 +48,10 @@ export function tagEffects(tag: Tag, step: 2 | 4 | 8, much = 1): Effect[] {
 
 // ---- what stacks do on an enemy ----
 
-function holdEffects({ burns, slows, bursts, heals, shines, ties, deepens }: Hold, most: number): Effect[] {
+function holdEffects({ burns, slows, bursts, heals, shines, ties, deepens, flares }: Hold, most: number): Effect[] {
   return [
     ...(burns ? [{ does: { k: 'damage', much: burns.rate }, per: ['second', 'stack'] } satisfies Effect] : []),
+    ...(flares ? [{ when: 'finisher', does: { k: 'flares', state: 'fire', part: flares.part } } satisfies Effect] : []),
     ...(slows ? [{ does: { k: 'slow', part: slows.part }, to: 'enemy', per: 'stack' } satisfies Effect, { does: { k: 'mixes' } } satisfies Effect] : []),
     ...(bursts ? [{ when: { stacks: most }, does: { k: 'damage', part: bursts.part * most, of: 'stacked' } }, { when: { stacks: most }, does: { k: 'stun' }, to: 'enemy', lasts: bursts.stuns }, { when: { stacks: most }, does: { k: 'uses_up' } }] satisfies Effect[] : []),
     ...(heals ? [{ when: 'hit', does: { k: 'heal', part: heals.part }, per: 'stack' } satisfies Effect, ...(heals.friends ? [{ when: 'hit', does: { k: 'heal', part: heals.part * heals.friends }, to: 'friends', within: heals.reach, per: 'stack' } satisfies Effect] : [])] : []),
@@ -204,10 +205,10 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
   if (guards) all.push({ does: stat('taken', -guards), to: 'group', within: SHELTER.reach }, { does: { k: 'cap', stat: 'taken', by: -SHELTER.most } });
   if (cools) all.push({ does: stat('cooldowns', -cools) });
   if (chain) {
-    const starts = chain.starts === 'hits' ? { nth: CHAIN.hits } : chain.starts === 'kills' ? 'kill' as const : 'hurt' as const, does = chain.does, rest = does ? CHAIN.rests[does] : chain.starts === 'hurt' ? CHAIN.rests.hurt : 0, each = does === 'passes' ? 'each' as const : 'front' as const;
-    if (chain.starts) all.push({ when: starts, does: { k: 'triggers', at: 'front' }, ...(rest && { rests: rest }) });
+    const starts = chain.starts === 'hits' ? { nth: CHAIN.hits } : chain.starts === 'kills' ? 'kill' as const : 'hurt' as const, does = chain.does, each = does === 'passes' ? 'each' as const : 'front' as const;
+    if (chain.starts) all.push({ when: starts, does: { k: 'triggers', at: 'front' } });
     else {
-      all.push(...chainEffects(chain).map((e, i): Effect => (i || !rest ? e : { ...e, rests: rest })));
+      all.push(...chainEffects(chain));
       if (does !== 'uses') all.push({ when: 'trigger', does: { k: 'triggers', at: each }, ...(does === 'stores' && { nth: CHAIN.jar }) });
       all.unshift(SETS);
     }
@@ -222,10 +223,11 @@ const hasSome = (change: Change) => Object.values(change).some(n => !!n);
 export const pricksEffect = (by: number): Effect => ({ does: stat('hits', by), bad: true });
 export const kindledEffect = (by: number): Effect => ({ does: stat('burn', by) });
 /** What a patch changes about elements. */
-export function bendEffects({ on, most, hold, plus }: Bend): Effect[] {
+export function bendEffects({ on, most, hold, adds, plus }: Bend): Effect[] {
   return [
     ...(most ? [{ does: { k: 'most', state: on ?? 'each', by: most } } satisfies Effect] : []),
     ...(plus && on ? holdEffects(rulesFor(on, [{ on, plus }]).hold, ELEMENTALS[on].most).slice(1).map((e): Effect => ({ ...e, state: on })) : []),
+    ...(adds && on ? holdEffects(adds, ELEMENTALS[on].most) : []),
     ...(hold && on ? [{ does: { k: 'replaces', state: on } } satisfies Effect, ...holdEffects(hold, ELEMENTALS[on].most).map((e): Effect => ({ ...e, state: on }))] : []),
   ];
 }

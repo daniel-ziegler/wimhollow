@@ -6,8 +6,9 @@ import { HELPING } from '../helping';
 import type { ItemId } from '../items';
 import type { Player } from '../world';
 import { buildOf, type SlotBuild } from './build';
-import { CASTS, ETHEREAL, foesIn, freeAt, grandOf, heal as giveHealth, healthOf, impsIn, isDown, letGo, mindsIn, STRUCK, SWUNG, touched, WEAPONS, zap, type Foe, type Weapon, type WeaponName } from './combat';
+import { CASTS, ETHEREAL, foesIn, freeAt, grandOf, heal as giveHealth, healthOf, impsIn, isDown, letGo, mindsIn, STRUCK, SWUNG, touched, WEAPONS, weaponOf, zap, type Foe, type Weapon, type WeaponName } from './combat';
 import type { Feature } from './feature';
+import { wornBy } from './gear';
 import { giveGlow, dimGlow, GLOW, glowLeft, glowOf } from './glow';
 import { GRUDGE, grudgesOf } from './grudges';
 import { wrap, type Imp } from './imps';
@@ -38,6 +39,8 @@ export const WAVES_OF_LIGHT = [
 export const LIGHT_GOES = { speed: 15, from: 0.4 };
 /** What a staff does, pulse by pulse over its whole combo: `damage` to an enemy, and `heals` for a friend with a Life Pendant. Null for any other item. */
 export const staffOf = (item: string | undefined): { readonly pulses: readonly { heals: number; damage: number }[] } | null => (item === 'bloom_staff' ? STAFF : item === 'cloud_staff' ? { pulses: WAVES_OF_LIGHT } : null);
+/** Whether this move is the last one of the weapon's combo, its Finisher. */
+export const isLast = (adventure: Adventure, player: Player, move: number): boolean => { const name = weaponOf(wornBy(adventure, player)); return move === (staffOf(name)?.pulses.length ?? WEAPONS[name].moves.length) - 1; };
 /** Whether this is a weapon that heals friends: a staff or the sickle. */
 const isMending = (item: ItemId) => staffOf(item) !== null || item === 'harvest_sickle';
 /** Whether this piece heals friends. A staff and the sickle do it by themselves (HELPING.bare). */

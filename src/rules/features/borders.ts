@@ -1,5 +1,6 @@
 // Old stones with a faded red eye along the edge of every hard area, so that people see where one begins: a pair wherever a path leads in, and single ones between them.
 // The people who lived here once set them up. Which areas those are is in rules/hard-places.ts.
+import { onStairs } from '../divided-land';
 import type { Adventure } from '../adventure';
 import { noise } from '../forest';
 import { hardGround, hardness } from '../hard-places';
@@ -26,7 +27,7 @@ function plan(adventure: Adventure): (Spot & { look: LandmarkLook })[] {
     if (here !== rows[j + 1]![i]!) edge.push({ x: (i + 0.5) * fine, z: (j + 1) * fine });
   }
   const others = [...adventure.things.values()].filter(t => t.kind !== 'pickup' && !t.kind.startsWith('wild_')), path = (x: number, z: number) => wild!.path(x, z);
-  const fits = ({ x, z }: Spot) => !land.beyond(x, z) && path(x, z) > 1.25 && wild!.shore(x, z) > 1.2 && land.isFree(x, z, 0.7) && !hidden(land, x, z) && others.every(t => Math.hypot(t.x - x, t.z - z) > 4);
+  const fits = ({ x, z }: Spot) => !land.beyond(x, z) && !onStairs(wild!.drops, x, z) && path(x, z) > 1.25 && wild!.shore(x, z) > 1.2 && land.isFree(x, z, 0.7) && !hidden(land, x, z) && others.every(t => Math.hypot(t.x - x, t.z - z) > 4);
   const stones: (Spot & { look: LandmarkLook })[] = [], apart = (at: Spot, all: readonly Spot[], least: number) => all.every(o => Math.hypot(o.x - at.x, o.z - at.z) >= least);
   // Both sides of every path that leads in.
   const gates: Spot[] = [];

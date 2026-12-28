@@ -360,7 +360,7 @@ describe('food', () => {
     // The first one ends the soonest, so it makes room.
     eat('dewberry');
     expect([Object.keys(fedOf(ada)).sort(), healthOf(m.adventure, ada).most]).toEqual([['armor', 'mends', 'quick'], most]);
-    m.run(4 * 60_000);
+    m.run(5 * 60_000);
     expect(fedOf(ada)).toEqual({});
   });
 
@@ -370,7 +370,7 @@ describe('food', () => {
     eat('stuffed_squash'); eat('lantern_soup');
     expect(Object.keys(fedOf(ada)).sort()).toEqual(['glows', 'hearts', 'luck', 'mends']);
     expect(hearts()).toBe(strong);
-    m.run(3.5 * 60_000);
+    m.run(5.5 * 60_000);
     expect(hearts()).toBeLessThan(strong!);
     expect(fedOf(ada).luck).toBeGreaterThan(0);
   });

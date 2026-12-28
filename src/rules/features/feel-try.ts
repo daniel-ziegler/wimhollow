@@ -142,7 +142,7 @@ const SEWN = {
   three_mixed: { name: 'Fire and Wind, with a Lightning dash', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['wind_patch', 4, 3, 2], ['friendship_braid', 4, 2, 2], ['lightning_patch', 2, 6, 2]] },
   bend_cup: { name: 'Wind and Fire, with the Acorn Cup', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['wind_patch', 4, 3, 2], ['friendship_braid', 4, 2, 2], ['acorn_cup', 1, 2, 0]] },
   bend_owl: { name: 'Shadow that hunts one enemy', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['shadow_patch', 2, 2, 0], ['night_owl', 0, 0, 0]] },
-  bend_tinder: { name: 'Fire that makes hits stronger', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['tinderbox', 0, 0, 0]] },
+  bend_tinder: { name: 'Fire that a Finisher sets off', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['tinderbox', 0, 0, 0]] },
   bend_honey: { name: 'Life for friends too', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['life_patch', 2, 2, 0], ['honey_drop', 0, 0, 0]] },
   // Patches whose area has another shape, one by one and all together.
   clocks: { name: 'Shorter cooldowns', pieces: [['frostfang', 3, 2, 0], ['leather_boots', 0, 1, 0], ['yellow_pendant', 5, 5, 0], ['hourglass', 0, 0, 1], ['hourglass', 3, 1, 1], ['cuckoo_clock', 1, 2, 0]] },

@@ -10,7 +10,7 @@ import { rightWait } from '../clicks';
 import { GIVES, SPIRIT } from '../spirit';
 import { buildOf, FOR_NOW, USED, used, type Build, type SlotBuild } from './build';
 import { BLOCKED, isDown, STRUCK, SWUNG, WEAPONS, weaponOf } from './combat';
-import { isLast } from './elements';
+import { isLast } from './healing';
 import type { Feature } from './feature';
 import { FIREBALL, fireballSooner } from './fireball';
 import { wornBy } from './gear';

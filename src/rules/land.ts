@@ -306,11 +306,14 @@ export class Land {
   /** Whom honey doesn't slow down, by the body that walks. features/food.ts keeps this up to date, on both sides. */
   readonly sure = new Set<object>();
 
+  /** Whose dash goes how many times as far, by the body that walks. features/food.ts keeps this up to date, on both sides. */
+  readonly leaps = new Map<object, number>();
+
   /** One step of a person, who honey and nets slow down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
   stride(body: Body, move: Move, quick = 1) {
     const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
-    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, quick);
+    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, move.dash ? this.leaps.get(body) ?? 1 : quick);
     this.keepOut(body);
     const tie = this.tethers.get(body);
     if (tie) this.holdBack(body, tie, Math.max(tie.long, Math.hypot(x - tie.x, z - tie.z)), { x, z });
@@ -339,7 +342,7 @@ export class Land {
     return moved;
   }
 
-  /** One step of walking. Changes the body. person: enemies and animals stay on their side of the bridge to the mountain. */
+  /** One step of walking. Changes the body. person: enemies and animals stay on their side of the bridge to the mountain. quick: so many times as fast, or in a dash as far. */
   walk(body: Body, move: Move, person = false, quick = 1) {
     if (move.pull) {
       // Also in pieces. It never turns anyone.
@@ -351,7 +354,7 @@ export class Land {
     if (length < 0.01) return;
     if (move.dash) {
       // In pieces no longer than a walking step, so that it can't jump over anything thin.
-      const far = (DASH.steps[move.dash - 1] ?? 0) / (WALK_SPEED * STEP_MS / 1000), pieces = Math.ceil(far), share = far / pieces / length;
+      const far = (DASH.steps[move.dash - 1] ?? 0) * quick / (WALK_SPEED * STEP_MS / 1000), pieces = Math.ceil(far), share = far / pieces / length;
       for (let i = 0; i < pieces; i++) this.walk(body, { dx: move.dx * share, dz: move.dz * share }, person);
       return;
     }

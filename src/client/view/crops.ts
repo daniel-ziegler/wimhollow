@@ -85,6 +85,7 @@ const SEEDS: Record<Exclude<CropId, 'gem'>, () => THREE.BufferGeometry> = {
   bellsquash: drop([0xc9a068, 0xf8e3b4, 0xfffaea], 0.36, 0.38, rimmed),
   moonmorel: spore(MOON, PIT),
   cloudberry: drop([0xb8622c, 0xf3a548, 0xffdf9c], 0.29, 0.27, stripes(0xb8622c, 4)),
+  edelweiss: drop([0xb7b9d4, 0xf3f1f6, 0xffffff], 0.24, 0.3, stripes(0x9a9cb8, 6)),
   // A star that is a little fat.
   starberry: () => join([round(ball(12, 9), STARS, O, O, [0.085, 0.085, 0.06]), ...Array.from({ length: 5 }, (_, i) => round(petal({ long: 0.17, wide: 0.12, thick: 0.05, tip: 1.6, belly: 0.25, rows: 5 }), STARS, O, [0, 0, i / 5 * TAU]))]),
   elderberry: drop([0x271a4a, 0x573b92, 0xa58ad8], 0.24, 0.29, stripes(0x271a4a, 4)),
