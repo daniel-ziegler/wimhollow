@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { Part } from '../explorer';
 import { tuned } from '../../tune';
+import { PIVOT } from '../../fight';
 import { curve, type Point } from './poses';
 
 interface Spring { at: number; v: number }
@@ -38,6 +39,8 @@ const LATE: Partial<Record<DashPart, number>> = { arms: 22, head: 14 };
 const INTO = 170;
 const OVER = DASH_KEYS.at(-1)!.at + 30;
 
+/** So much less they lean in a dash that carries them backward, as after turning around in it: otherwise they would lie on their back in the air. */
+const BACKWARD = 0.45;
 const NONE = [0, 0] as const;
 const leaning = new THREE.Quaternion(), across = new THREE.Vector3();
 export class Gait {
@@ -76,7 +79,7 @@ export class Gait {
       foot.rotation.x = -swing * way * ahead * STEP.toes * (0.4 + high) + air * 0.22 + 0.6 * Math.min(1, hop / 5);
     });
     // Between a strike and a dash, either way round, the body only leans and ducks as far as the further one of the two. Both together had it stand up and dive again within a tenth of a second, or pushed the hand into the ground.
-    const leans = Math.max(0, d('lean') - up.rotation.x * Math.max(0, ahead)), ducks = Math.max(0, d('drop') + Math.min(0, up.position.y));
+    const leans = Math.max(0, d('lean') * (PIVOT.on ? 1 - BACKWARD * Math.max(0, -ahead) : 1) - up.rotation.x * Math.max(0, ahead)), ducks = Math.max(0, d('drop') + Math.min(0, up.position.y));
     const over = lean * (1 - still) + leans, sinks = Math.sin(stride - 0.35) ** 2 * much, give = Math.max(-0.3, Math.min(0.3, press + d('give') + (sinks - 0.45 * much) * WALK.press * wobble));
     up.position.y += air - ducks + (1 - 2 * Math.abs(Math.sin(stride))) * 0.5 * WALK.up * wobble * much - Math.abs(swing) * 1.6;
     up.position.x += lift * WALK.sway * wobbles;
