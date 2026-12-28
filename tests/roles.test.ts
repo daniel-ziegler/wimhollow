@@ -150,12 +150,16 @@ describe("the Wooden Staff's beam", () => {
     m.run(200);
     m.punch(ada, 0, bo); m.run(300); m.punch(ada, 0, bo); expect(swings()).toBe(1);
     m.ask(ada, 'healing', { stop: true }); m.punch(ada, 0, bo); expect(swings()).toBe(2);
-    // It stays on the one it began on, wherever the mouse is by then.
+    // Every cast goes on at the one it is on. Only `turn` moves it.
     m.run(1850); m.punch(ada, 0, cy);
     expect(m.news('healing').filter(n => 'beam' in n).map(n => n.to)).toEqual([bo.id, bo.id, bo.id]);
     // A raised shield breaks it off for a moment, and then it goes on to the same one.
     m.ask(ada, 'abilities', { press: 'offhand', dir: 0 }); m.run(100); expect(m.news('healing').at(-1)).toEqual({ ends: ada.id });
     m.ask(ada, 'abilities', { press: 'offhand', dir: 0, up: false }); m.run(1850); m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(bo.id);
+    // Pointing at somebody else moves it there at once, in the middle of a cast. Pointing at nobody doesn't.
+    m.ask(ada, 'healing', { turn: [X, Z + 6] }); expect(m.news('healing').at(-1)).not.toHaveProperty('turns');
+    m.ask(ada, 'healing', { turn: [cy.x, cy.z] }); expect(m.news('healing').at(-1)).toEqual({ turns: ada.id, to: cy.id, foe: null });
+    m.ask(ada, 'healing', { turn: [bo.x, bo.z] });
     // Whoever dies or walks away lets it go, and the next one can begin.
     m.adventure.moveTo(bo, X + 20, Z); m.run(100); expect(m.news('healing').at(-1)).toMatchObject({ ends: ada.id, lost: true });
     m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(cy.id);

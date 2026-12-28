@@ -29,6 +29,8 @@ export interface App {
   dropTool(): void;
   /** Where the mouse points on the ground right now. null on a touch screen, and when the mouse is elsewhere. */
   readonly pointer: { x: number; z: number } | null;
+  /** The enemy that the mouse is on, with the line around it, and where it stands. 0 is a boss. */
+  readonly foe: { readonly id: number; readonly x: number; readonly z: number } | null;
   /** The friend that the mouse or a tap is on, who has a line around them, or yourself. null for anything else. */
   readonly pointedAt: number | null;
   /** Lets go of the mouse, such as after a puzzle: people look where they walk until they use it again. */
@@ -92,7 +94,9 @@ export type StartScreen = (app: App) => Screen;
 /** For keys that do what a mouse button does: whether something is open that a click wouldn't get past, a puzzle or the big map. */
 export const clickless = (): boolean => document.body.classList.contains('at-garden') || document.querySelector('#map.big') !== null;
 /** Where such a key aims: at the mouse while you look at it, and otherwise null, for whatever is near. */
-export const keyAim = (app: App) => (app.game.face === null ? null : app.pointer);
+export const keyAim = (app: App) => (app.game.face === null ? null : aimed(app));
+/** Where an attack with the mouse goes: to the enemy with the line around it, also when the mouse is on its head, or else to that place on the ground. */
+export const aimed = (app: App, at = app.pointer) => (at && app.foe ? { x: app.foe.x, z: app.foe.z } : at);
 
 /** Dev mode, for the people who make the game: add ?dev to the address, or turn it on in the game (ui/dev-mode.ts). It only decides what is shown here, not what the rules allow. */
 export const DEV = startsInDev();

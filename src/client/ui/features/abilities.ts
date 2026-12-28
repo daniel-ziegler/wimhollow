@@ -20,7 +20,7 @@ import { spiritOf } from '../../spirit';
 import './abilities.css';
 import { CLICKS } from '../../../rules/clicks';
 import { RELEASES, SPIRIT } from '../../../rules/spirit';
-import { clickless, keyAim, type StartScreen } from './screen';
+import { aimed, clickless, keyAim, type StartScreen } from './screen';
 
 export const isPendantKey = (code: string) => code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyF';
 /** In tiles: how near to the mouse an enemy has to be to aim at it, and how far away one is still aimed at without a mouse. */
@@ -147,7 +147,7 @@ export const abilities: StartScreen = app => {
       use(slot, keyAim(app), 'key');
       return true;
     },
-    second(x, z) { if (!has('offhand')) return false; use('offhand', { x, z }, 'mouse'); return true; },
+    second(x, z) { if (!has('offhand')) return false; use('offhand', aimed(app, { x, z }), 'mouse'); return true; },
     frame(now) {
       if (guards) {
         if (!shielded() || unable()) giveUp();
