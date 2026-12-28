@@ -159,7 +159,7 @@ function whyOf(board: Board, id: number, does: Working): Why | null {
   if (crowd && item) return { k: 'has', item, elements: crowd };
   if (info.turns) {
     if (!item || wornIn(item) === 'pendant') return needs({ what: 'element', at: point });
-    return full ? { k: 'full', item } : Object.values(does.cores).some(c => c.placed === at!.to && c.elements.includes(info.turns!)) ? { k: 'has', item, elements: [info.turns] } : { k: 'useless', helping_hand: 'main hand', item };
+    return full ? { k: 'full', item } : Object.values(does.cores).some(c => c.placed === at!.to && c.elements.includes(info.turns!)) ? { k: 'has', item, elements: [info.turns] } : { k: 'useless', item };
   }
   if (full) return { k: 'full', item: itemAt(full.to!) };
   if (info.joins) return needs({ what: 'worn', at: point });
@@ -177,7 +177,7 @@ export interface Sum { slots: { slot: WearSlot; item: ItemId; facts: Fact[] }[];
 export function sumOf(board: Board): Sum {
   const { slots, health, pricks, guards } = buildFrom(board, wornOn(board)), { cools } = work(board), whole: Fact[] = [];
   if (health) whole.push(factOf('health', more('health', health, true)));
-  if (pricks) whole.push({ sort: 'pricks', value: signed(pricks), word: 'damage taken from hits', changed: true, worse: true });
+  if (pricks) whole.push({ sort: 'pricks', value: signed(pricks), word: STATS.hits, changed: true, worse: true });
   if (guards) whole.push(factOf('guards', { ...more('taken', -Math.min(SHELTER.most, guards)), to: 'group', within: SHELTER.reach }));
   if (cools) whole.push(factOf('cools', more('cooldowns', -cools)));
   return { slots: WEAR_SLOTS.flatMap(slot => { const piece = slots[slot]; return piece ? [{ slot, item: piece.item, facts: factsOf(piece) }] : []; }), whole };
