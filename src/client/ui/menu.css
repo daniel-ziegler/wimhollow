@@ -1,0 +1,16 @@
+/* The menu behind Escape: a piece of paper stitched onto leather, like the bag. */
+#menu { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 1rem; background: rgb(18 40 48 / .2); pointer-events: auto; }
+#menu section { position: relative; width: min(21rem, 100%); padding: 1.1rem 1.4rem 1.3rem; border: 3px solid #1d1830; border-radius: 1.5rem; outline: 2px dashed #dcb27a; outline-offset: -.55rem; background: #fbf3dc; color: #1d1830; box-shadow: 0 0 0 .45rem #8f6a45, 0 0 0 calc(.45rem + 3px) #1d1830, 0 .9rem 0 rgb(29 24 48 / .35); }
+#menu h2 { margin: 0 0 .5rem; font: 600 1.5rem/1.2 Fredoka, sans-serif; text-align: center; user-select: none; -webkit-user-select: none; }
+#menu button { min-width: 2.75rem; min-height: 2.5rem; padding: 0 .8rem; border: 2.5px solid #1d1830; border-radius: .9rem; background: #fffaf0; color: #1d1830; font: 600 1rem/1 Fredoka, sans-serif; }
+#menu button:hover { background: var(--button-top); }
+#menu button[aria-pressed="true"] { background: #8fd8c4; }
+#menu .shut { position: absolute; right: .85rem; top: .85rem; min-width: 2.2rem; min-height: 2.2rem; padding: 0; border-radius: 50%; background: var(--button); font-size: 1.4rem; }
+#menu .row { display: flex; align-items: center; justify-content: space-between; gap: .8rem; min-height: 3.4rem; font: 600 1.1rem/1.2 Fredoka, sans-serif; }
+#menu .row + .row { border-top: 2px dashed #dcc9a0; }
+#menu .row > div { display: flex; align-items: center; gap: .35rem; }
+#menu output { min-width: 3.4rem; text-align: center; font-size: 1rem; }
+/* The way in for fingers. A keyboard has Escape. */
+#side #menu-way { display: none; place-items: center; width: 2.4rem; height: 2.4rem; min-height: 0; padding: 0; border: 2px solid #1d1830; border-radius: 50%; background: #ead3ab; color: #1d1830; box-shadow: 0 2px 0 rgb(29 24 48 / .42); }
+#menu-way svg { width: 1.35rem; height: 1.35rem; }
+@media (pointer: coarse) { #side #menu-way { display: grid; } }
