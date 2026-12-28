@@ -11,6 +11,8 @@ import { FINALE } from '../../../rules/features/finale';
 import type { BetweenNews } from '../../../rules/features/between';
 import { ONE_BY_ONE } from '../../../rules/features/blade-way';
 import { FROM_DASH, WEAPONS } from '../../../rules/features/combat';
+import { GROUPS } from '../../../rules/features/group-try';
+import { attacksOf, GIANT_IDS, GIANT_NAMES, isGiant, type FoeId } from '../../../rules/features/one-attack';
 import { AREA_BOARDS, boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, patchesNow, jointsNow, sewnBoard, sewnNow, sewnFeel, sewnName, SUNS, ELEMENT_BOARDS, TAG_BOARDS, TURNS, unsewn, WAYS_TO, type Way, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
 import { IMP_KIND_IDS, IMP_KINDS } from '../../../rules/features/kinds';
 import type { ImpKind } from '../../../rules/features/kinds';
@@ -179,12 +181,14 @@ export function feelPage(app: App) {
   const meet = (whom: Crowd) => { if (waves.on) waves.quit(); crowd = whom; numbers.clear(); app.ask('testing', { meet: crowdText(crowd) }); mark(); };
   // The patchwork doesn't open by itself, because it would cover the bar at the top and stop whoever goes from one entry to the next.
   const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${matchMedia('(pointer: coarse)').matches ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
+  /** The group that its line speaks of. */
+  const opens = (f: Fresh) => { const at = /under (Elements|Gear|Patches|Enem(?:ies|y settings))/.exec(f.line); if (at) unfold(PLACES[at[1]!]!); };
   onTryFresh(f => {
     const to = readFeel(f.feel); if (!to) return;
     const mixed = about?.mix; about = null; bare.clear(); wear(to); about = f;
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
     if (friends !== friendsFor(f)) befriend(friendsFor(f));
-    meet(crowdFor(f)); tell(f); clearView(); const at = /under (Elements|Gear|Patches|Enem(?:ies|y settings))/.exec(f.line); if (at) unfold(PLACES[at[1]!]!); if (f.waves) waves.start();
+    meet(crowdFor(f)); tell(f); clearView(); opens(f); if (f.waves) waves.start();
   });
   marks.push(() => askAbout(about && { id: about.id, says: about.name }));
 
@@ -206,7 +210,7 @@ export function feelPage(app: App) {
   marks.push(() => { says.textContent = traits.size ? [...traits].map(id => `${TRAITS[id].name}: ${TRAITS[id].says.replace(/^./, c => c.toLowerCase())}.`).join(' ') : ''; says.hidden = !traits.size; });
   fights.append(row('',
     pressed(button('Fight back', () => meet({ ...crowd, still: false })), () => !crowd.still), pressed(button('Stand still', () => meet({ ...crowd, still: true })), () => crowd.still),
-    button('Clear all', () => { befriend(0); meet({ foes: [], still: crowd.still, apart: false, boss: false }); })).part);
+    button('Clear all', () => { befriend(0); meet({ foes: [], still: crowd.still, apart: false, boss: null }); })).part);
   fights.append(row('Tier of the next one', ...TIER_IDS.map(id => pressed(button(TIERS[id].name, () => { tier = id; mark(); }), () => tier === id))).part,
     row('Its traits', ...TRAIT_IDS.map(id => { const b = button(TRAITS[id].name, () => { if (!traits.delete(id)) traits.add(id); mark(); }); b.title = TRAITS[id].says; return pressed(b, () => traits.has(id)); })).part, says);
   fights.prepend(row('Click to add one',
@@ -216,9 +220,21 @@ export function feelPage(app: App) {
       if (waves.on) { meet(more); return; }
       crowd = more; app.ask('testing', { spawn: comerText(comer) }); mark();
     })),
-    spawns('The Wartlock', () => Number(crowd.boss), () => meet({ ...crowd, boss: true })),
     // They stand beside you, and are hurt again a moment after they are well.
     spawns('Hurt friend', () => friends, () => { if (friends < MOST_FRIENDS) befriend(friends + 1); mark(); })).part);
+  const giants = GIANT_IDS.map(id => pressed(button(GIANT_NAMES[id], () => meet({ ...crowd, boss: crowd.boss === id ? null : id, only: null })), () => crowd.boss === id));
+  fights.children[0]!.after(row('Giants, one at a time', ...giants).part);
+  const inGroup = () => GROUPS.find(g => crowdText(crowdOf(g.fight)!) === crowdText(crowd)), why = document.createElement('p');
+  marks.push(() => { const g = inGroup(); why.textContent = g?.says ?? ''; why.hidden = !g; });
+  fights.prepend(row('Ready-made groups', ...GROUPS.map(g => pressed(button(g.name, () => meet(crowdOf(g.fight)!)), () => inGroup() === g))).part, why);
+  // One attack by itself, from any of them, with the tier and traits picked above. Once more on the same one ends it.
+  const shown = document.createElement('p');
+  marks.push(() => { const { only } = crowd; shown.textContent = only ? `${attacksOf(only.of).find(([id]) => id === only.attack)![1].tip ?? ''} You can’t fall, and neither can it. Slow it down with the speeds at the bottom.`.trim() : ''; shown.hidden = !only; });
+  const shows = (of: FoeId, name: string) => row(name, ...attacksOf(of).map(([attack, { name: does }]) => {
+    const isOn = () => crowd.only?.of === of && crowd.only.attack === attack;
+    return pressed(button(does, () => meet(isOn() ? { ...crowd, only: null } : { foes: isGiant(of) ? [] : [{ kind: of, rank: rankNow() }], still: false, apart: false, boss: isGiant(of) ? of : null, only: { of, attack } })), isOn);
+  })).part;
+  fights.append(more('One attack at a time', shown, ...IMP_KIND_IDS.map(kind => shows(kind, upper(IMP_KINDS[kind].one))), ...GIANT_IDS.map(id => shows(id, GIANT_NAMES[id]))));
   const picks = <K extends 'weapon' | 'offhand' | 'pendant' | 'boots'>(key: K, title: string, all: readonly Feel[K][]) => {
     const { part, head } = row(title, ...all.map(item => {
       const name = item ? ITEMS[item].name : 'None', b = button(item ? picture(item, false, true) : '<i>–</i>', () => { bare.delete(key); wear({ ...wish, [key]: item }); });
@@ -290,7 +306,7 @@ export function feelPage(app: App) {
   const knobs = feelKnobs(remember), reacts = reactKnobs(remember), stacked = stackKnobs(remember);
   const ranks = rankKnobs(remember); fights.append(ranks.element);
   const kinds: readonly ImpKind[] = ['imp', 'cub', 'hive', 'whirl'];
-  fights.append(spreadKnobs(remember, tiers => { const kind = kinds[Math.floor(Math.random() * kinds.length)]!; meet({ ...crowd, foes: tiers.map(rank => ({ kind, rank })), boss: false }); }).element);
+  fights.append(spreadKnobs(remember, tiers => { const kind = kinds[Math.floor(Math.random() * kinds.length)]!; meet({ ...crowd, foes: tiers.map(rank => ({ kind, rank })), boss: null }); }).element);
   marks.push(() => ranks.shows([tier, ...traits]));
   /** The elements that patches turn things into now. */
   const sewnElements = () => (feel.board ? sewnBoard(feel.board).pieces.flatMap(p => pieceOf(p.item)?.turns ?? []) : ELEMENT_IDS.filter(e => feel.turns?.includes(`${e}.weapon`)));
@@ -300,7 +316,7 @@ export function feelPage(app: App) {
   const mixes = mixer({
     elements: elementsOf(app.game), you: () => app.game.you, changed: remember,
     wear: e => { if (elementOf(feel) !== e) wear(SPIRIT.on ? { ...wish, turns: TURNS.filter(t => (t.endsWith('.weapon') ? t === `${e}.weapon` : wish.turns?.includes(t))) } : { ...wish, pendant: pendantOf(e) }); },
-    surprise: () => { bare.delete('weapon'); wear({ ...wish, weapon: any(choicesNow('weapon') as readonly Feel['weapon'][]) }); meet({ ...crowd, foes: Array(3).fill({ kind: any(IMP_KIND_IDS), rank: 0 }), still: true, boss: false }); },
+    surprise: () => { bare.delete('weapon'); wear({ ...wish, weapon: any(choicesNow('weapon') as readonly Feel['weapon'][]) }); meet({ ...crowd, foes: Array(3).fill({ kind: any(IMP_KIND_IDS), rank: 0 }), still: true, boss: null }); },
   });
   marks.push(() => mixes.wears(feel.weapon, elementOf(feel), crowd.foes[0]?.kind ?? null));
   /** Patches on a whole board, if they have sliders. */
@@ -339,6 +355,7 @@ export function feelPage(app: App) {
   section({ id: 'reacts', name: 'Enemy settings', side: 'right', element: reacts.element });
   section({ id: 'gear', name: 'Gear', side: 'right', element: gear });
   section({ id: 'patches', name: 'Patches', side: 'right', element: patched });
+  if (about && !query.has('feel')) opens(about);
 
   // ---- which patch fires on which hit ----
   const speeds = slowButtons(), strip = document.createElement('div'); strip.className = 'feel-strip'; document.getElementById('hud')!.append(strip);

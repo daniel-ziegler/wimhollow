@@ -17,8 +17,8 @@ function dot(draw: (pen: CanvasRenderingContext2D) => void) {
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; return map;
 }
 const soft = () => dot(pen => { const g = pen.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.25, 'rgba(255,255,255,.5)'); g.addColorStop(0.6, 'rgba(255,255,255,.13)'); g.addColorStop(1, 'rgba(255,255,255,0)'); pen.fillStyle = g; pen.fillRect(0, 0, 64, 64); });
-/** Four thin points. */
-const star = () => dot(pen => { pen.fillStyle = '#fff'; pen.beginPath(); pen.moveTo(32, 0); for (const [x, y, a, b] of [[36, 28, 64, 32], [36, 36, 32, 64], [28, 36, 0, 32], [28, 28, 32, 0]] as const) { pen.lineTo(x, y); pen.lineTo(a, b); } pen.fill(); });
+/** Four thin points, which end a little before the border, so that a big one isn't cut off there. */
+const star = () => dot(pen => { pen.fillStyle = '#fff'; pen.beginPath(); pen.moveTo(32, 4); for (const [x, y, a, b] of [[36, 28, 60, 32], [36, 36, 32, 60], [28, 36, 4, 32], [28, 28, 32, 4]] as const) { pen.lineTo(x, y); pen.lineTo(a, b); } pen.fill(); });
 
 type At = { x: number; y: number; z: number };
 interface Sparkle { sprite: THREE.Sprite; at: number; lasts: number; size: number; from: At; way: At }

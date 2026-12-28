@@ -140,7 +140,7 @@ export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-12', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-3', intro: 'intro-3', meadow: 'meadow-1', yard: 'yard-1' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-3', intro: 'intro-3', meadow: 'meadow-1', yard: 'yard-1' } as const satisfies Record<string, LandName>;
 /** The lands before those that saves may still stand on. The build makes them ahead too, because a move needs the old land and the new one, and making one of them during the move once took longer than the hosting allows. */
 export const MOVING_FROM: readonly LandName[] = ['wide-10'];
 export type WorldName = keyof typeof WORLDS;
