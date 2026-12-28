@@ -113,7 +113,8 @@ void main() {
   c = mix(c, mix(c, foam, .38), 1. - smoothstep(wide + .13, wide + .17, rock)); c = mix(c, foam, 1. - smoothstep(wide - .015, wide + .015, rock));
   float ring = abs(rock - .52 - .2*(n1 - .5) - .1*n2 - breath*2.), here = smoothstep(.46, .56, ns(q*1.15 + 31. + uTime*.06)); c = mix(c, foam, (1. - smoothstep(.018, .038, ring))*here*.72);
   beach *= waves(river); if (beach > 0.) c = surf(c, p, q, length(vec2(w, bed)), beach, foam);
-  vec3 on = vec3(p.x, 0., p.y); o = shown(inMist(inLight(c*vec3(1.04), lightOn(on)), mistOn(on))); }`;
+  // The low mist of dawn drifts out over the beach and is lost soon after: the ground's map, which it goes by, ends a few tiles from land, and the mist ended there in a straight line.
+  float off = 1. - smoothstep(.5, 5.5, w); vec3 on = vec3(p.x, 0., p.y); o = shown(inMist(inLight(c*vec3(1.04), lightOn(on)), mistOn(on, off)*smoothstep(0., .5, off))); }`;
 
 /** The same paint on land where clouds lie on the sea below the mountain (`below` in rules/coast.ts). They are those of the mountain's pictures (`clouds` in mountain/mountain.ts). */
 export const intoClouds = (fragment: string, rock: boolean) => fragment.replace(/void main\(\) ?\{/, 'void painted() {') + /* glsl */`

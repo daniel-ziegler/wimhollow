@@ -181,9 +181,10 @@ vec3 inLight(vec3 c, vec3 k) { if (uDark <= 0.) return c; float gray = dot(c, ve
   c = mix(c, vec3(gray*1.25), smoothstep(.36, .9, most)*(1. - min(k.r, min(k.g, k.b))/most)*uDark*uDark*.7); return mix(c, gray*vec3(.85, 1., 1.2), uDark*.28*clamp(1.2 - k.r, 0., 1.))*k; }
 float mistHash(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 float mistNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(mistHash(i), mistHash(i + vec2(1, 0)), f.x), mix(mistHash(i + vec2(0, 1)), mistHash(i + 1.), f.x), f.y); }
-/** The low mist of dawn, in flat layers. It rises out of nothing and sinks away again. It keeps off the water, where it looked like clouds in it: Becca asked for clear ponds. */
-float mistOn(vec3 p) { if (uMist <= 0. || p.y > 2.) return 0.;
-  float dry = smoothstep(-.1, 1.8, textureLod(uMap, (p.xz - uMapBox.xy)*uMapBox.zw, 0.).a*8. - 4.); vec2 q = vec2(dot(p.xz, ACROSS), dot(p.xz, UPWARD));
+/** The low mist of dawn, in flat layers. It rises out of nothing and sinks away again. It keeps off the water, where it looked like clouds in it: Becca asked for clear ponds. near: how much of it there is, from 0 to 1, so that its patches get smaller toward 0. */
+float mistOn(vec3 p, float near) { if (uMist <= 0. || p.y > 2. || near <= 0.) return 0.;
+  float dry = near*smoothstep(-.1, 1.8, textureLod(uMap, (p.xz - uMapBox.xy)*uMapBox.zw, 0.).a*8. - 4.); vec2 q = vec2(dot(p.xz, ACROSS), dot(p.xz, UPWARD));
   float f = mistNoise(vec2(q.x*.16, q.y*.42) + 4.)*.62 + mistNoise(vec2(q.x*.5, q.y*1.3) + 8.)*.28 + mistNoise(vec2(q.x*1.6, q.y*3.4))*.1 - (1. - dry)*.6 - max(p.y, 0.)*.26 - (1. - uMist)*.4 + .05;
   return (smoothstep(.6, .612, f)*.17 + smoothstep(.68, .692, f)*.16 + smoothstep(.76, .772, f)*.14)*min(1., uMist*2.); }
+float mistOn(vec3 p) { return mistOn(p, 1.); }
 vec3 inMist(vec3 c, float a) { return a <= 0. ? c : mix(c, vec3(.88, .7, .92), a); }`;
