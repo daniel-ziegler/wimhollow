@@ -55,23 +55,28 @@ export const toolSlots = (bag: Readonly<Items>, building: boolean, call: string)
 }).join('')}</div>`;
 
 /** Milliseconds: how long the sign waits, because the workbench and the cards of the recipes that came with it go first, one after the other, and how long it stays. */
-const WAITS = 1700, AFTER_CARD = 900, STAYS = 5000;
+const WAITS = 1700, AFTER_CARD = 900, STAYS = 5000, LONGEST = 12_000;
 export const gear: StartScreen = app => {
   const sign = document.createElement('div');
   sign.id = 'found'; sign.hidden = true; sign.setAttribute('role', 'status');
   document.getElementById('hud')!.append(sign);
-  let found: ItemId | null = null, at = 0, until = 0;
+  let found: ItemId | null = null, shown: ItemId | null = null, at = 0, until = 0, since = 0;
   return {
     welcome() { found = null; sign.hidden = true; },
-    news(news) { const m = news as GearNews; if ('found' in m) { found = m.found; at = performance.now() + WAITS; } },
+    news(news) { const m = news as GearNews; if ('found' in m) { found = m.found; since = performance.now(); at = since + WAITS; } },
     frame(now) {
       if (!sign.hidden && now > until) sign.hidden = true;
+      // The choice of an outfit covers it, so it comes again after that.
+      const covered = document.querySelector('#reward:not([hidden])') !== null;
+      if (covered && !sign.hidden) { sign.hidden = true; found = shown; }
       if (!found) return;
-      if (document.body.classList.contains('at-garden')) at = now + WAITS;
+      if (covered || document.body.classList.contains('at-garden')) at = now + WAITS;
       else if (document.querySelector(':is(#gift, #unlocked):not([hidden])')) at = now + AFTER_CARD;
+      // After a boss, its words and a page of the recipe book stand in the same place first.
+      else if (now < since + LONGEST && document.querySelector('#notice:not([hidden]), #page-found.on')) at = now + 300;
       if (now < at) return;
       sign.innerHTML = `${picture(found)}<p><b>${ITEMS[found].name}</b>${itemInfo(found).dash ? 'Now you can dash!' : isQuiver(found) ? 'Bows need a quiver in the off-hand now. Here is yours!' : energyIn(found) ? `Spirit energy! ${matchMedia('(pointer: coarse)').matches ? 'The round button with your pendant' : 'Shift'} uses it.` : found === 'fire_pendant' ? `${matchMedia('(pointer: coarse)').matches ? 'The Fireball button' : app.game.gear ? 'Shift' : 'Right click or the comma key'} throws a fireball!` : ''}</p>`;
-      sign.hidden = false; found = null; until = now + STAYS;
+      sign.hidden = false; shown = found; found = null; until = now + STAYS;
     },
   };
 };
