@@ -751,6 +751,10 @@ export class Fight {
   }
   /** The enemy with the line around it, because the mouse is on it. 0 is the boss. Attacks that go on change over to it. */
   over: number | null = null;
+  /** Takes over whom the mouse is on and turns the beam there (ui/features/combat.ts). Whatever draws an attack at them calls it first, so that it goes there in the same picture. */
+  points: (() => void) | null = null;
+  /** When your beam last went over to somebody else. What the server says shortly after may still be about the one before. */
+  turned = -Infinity;
   /** Whom your beam is on, as it is drawn (view/features/healing.ts). */
   beam: { to: number | null; foe: number | null } | null = null;
   /** Your beam goes over to whoever the mouse is on, at once. On nobody, it stays where it is. friend: whom it can heal there. Returns where they are, for the server. */
@@ -759,7 +763,7 @@ export class Fight {
     if (!beam || (over === null ? friend === null || friend === beam.to || this.down.has(friend) : over === beam.foe || (over === 0 && beam.foe !== null && beam.foe <= 0))) return null;
     const imp = over ? this.imps.get(over) : undefined, at = over === null ? people.get(friend!)?.shown : over ? imp : boss, radius = over === null ? PLAYER_RADIUS : imp ? kindOf(imp).target : boss?.radius ?? 0;
     if (!at || (imp && !this.standing(imp)) || Math.hypot(at.x - position.x, at.z - position.z) - radius > WEAPONS.bloom_staff.reach) return null;
-    beam.to = over === null ? friend : null; beam.foe = over;
+    beam.to = over === null ? friend : null; beam.foe = over; this.turned = performance.now();
     return { turn: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] };
   }
   /** Whether you turn to an enemy just now. */
