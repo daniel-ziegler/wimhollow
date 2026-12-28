@@ -11,6 +11,13 @@ Read this before you hand anything to a person to try. A test link opens the gam
 - When another branch becomes the lab, change `LAB` in `src/rules/lab.ts` in one merge, once Cloudflare has built that branch.
 - The page asks for the family code at once when the login is missing (`client/ui/log-in.ts`). Each visit renews it.
 
+**Nobody goes through Wim's call or "Choose your look" to try something else.** Becca asked for this. `/?test=…`, `/?stage=…`, `/?stages`, anything with `alone`, and every address of a branch's test copy go straight into the game, by day, with the look last picked in that browser or a plain one (`BEGINS` in `client/intro.ts`). So never send someone to the plain shared address to try a change. Give the link that is closest to it:
+
+- one weapon, enemy, item or puzzle: `/?test=…`, below;
+- a part of the real game, with what people have by then: `/?stage=trader`, also with `&at=x,z` (`stages.md`);
+- a place: `/?alone&at=x,z`, with `&show=…` for a scene and `&time=night` for a time of day. The first trail is still at its beginning there, so prefer a stage when that matters;
+- the beginning itself: `/?alone&wake` or `/?stage=waking`. Only these two show it to one person alone.
+
 Put it behind the address of the prototype, or of your branch's test copy:
 
 - **Any mix of material and element** is under "Mix anything" on `/?test=feel`, and `&mix=wood,frost` behind that opens it with one. `makings.md` says how the parts work.
@@ -86,6 +93,8 @@ Give the link as soon as it runs, and go on checking meanwhile. On the task boar
 ## The list of what to try
 
 `?test=feel` and `?test=craft` share one list (`client/ui/to-try.ts`), the newest first. What is being tried stands on top until it is answered, and nothing else moves. Any later page of this kind uses the same one.
+
+**Whatever is only for trying stands outside the game's own windows,** in the panels at the sides or the bar at the top, never in the bag, the Patchwork or another window of the game. Otherwise whoever tests can't tell what players will get, and comments on things that aren't in the game.
 
 **Everything on these pages has one place, and nothing lies over anything at any window size** (`client/ui/newer.css`). The bar at the top is the only one: the thing being tried, its answers, "Load the latest" and how many are left. The list takes the place of the left side while it is open. Sections go into the sides (`sides.ts`), and what belongs to the fight goes into the strip at the bottom. Don't add a floating box or a second button for something that is there already. H hides all of it.
 

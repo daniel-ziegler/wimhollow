@@ -219,7 +219,7 @@ export class Companion {
     const { level } = standingOf(game), here = hardAt(game.land, me.x, me.z), speed = Math.hypot(this.pace.x, this.pace.z);
     for (const far of PACE.warns) {
       const x = me.x + this.pace.x / speed * far, z = me.z + this.pace.z / speed * far, place = hardAt(game.land, x, z);
-      const line: WimLineId | null = game.land.map.mountain && veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && !this.free && ((HARD[place] as HardPlace).level ?? 0) > level ? HARD[place].line : null;
+      const line: WimLineId | null = game.land.map.mountain && veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && mistOf(game).clearedAt === null && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && !this.free && ((HARD[place] as HardPlace).level ?? 0) > level ? HARD[place].line : null;
       if (!line || warned.has(line)) continue;
       warned.add(line); this.murmur(wimText(line));
       return line;
