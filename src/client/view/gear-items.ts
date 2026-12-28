@@ -33,6 +33,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   bramble_thorn: charms.brambleThorn, quick_feather: charms.quickFeather, puffcap: charms.puffcap, twin_cherry: charms.twinCherry, grumpy_stone: charms.grumpyStone, magpie_nest: charms.magpieNest,
   ladybird: charms.ladybird, shy_snail: charms.shySnail, queen_bee: charms.queenBee, firefly: charms.firefly, balm_leaf: charms.balmLeaf, acorn_rattle: charms.acornRattle, bluebell: charms.bluebell,
   sun_button: charms.sunButton, sunflower: charms.sunflower, beehive: charms.beehive, hot_coal: charms.hotCoal,
+  frog: () => more.elementPatch('frog'), pinwheel: () => more.elementPatch('pinwheel'), fairy_ring: () => more.elementPatch('ring'), garden_gnome: () => more.elementPatch('gnome'), bird_bath: () => more.elementPatch('bath'),
   woodpecker: more.woodpecker, crow_feather: more.crowFeather, hedgehog: more.hedgehog, slingshot: more.slingshot, firecracker: more.firecracker, domino: more.domino, snowball: more.snowball, jam_jar: more.jamJar, echo_shell: more.echoShell,
   mosquito: more.mosquito, stag_beetle: more.stagBeetle, lucky_penny: more.luckyPenny, dragonfly: more.dragonfly, pocket_watch: more.pocketWatch,
   candle: more.candle, storm_kite: more.stormKite, seedling: more.seedling, rainbow_ribbon: more.rainbowRibbon,

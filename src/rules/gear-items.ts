@@ -73,6 +73,8 @@ export const GEAR_ITEMS = {
   acorn_rattle: { name: 'Acorn Rattle', group: 'weapons' },
   bluebell: { name: 'Bluebell', group: 'weapons' },
   sun_button: { name: 'Sun Button', group: 'weapons' },
+  // Their areas have other shapes: a line, the outline of a diamond, a circle.
+  frog: { name: 'Frog', group: 'weapons' }, pinwheel: { name: 'Pinwheel', group: 'weapons' }, fairy_ring: { name: 'Fairy Ring', group: 'weapons' }, garden_gnome: { name: 'Garden Gnome', group: 'weapons' }, bird_bath: { name: 'Bird Bath', group: 'weapons' },
   sunflower: { name: 'Sunflower', group: 'weapons' },
   beehive: { name: 'Beehive', group: 'weapons' },
   hot_coal: { name: 'Hot Coal', group: 'weapons' },

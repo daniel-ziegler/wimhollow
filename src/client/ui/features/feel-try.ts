@@ -8,7 +8,7 @@ import { askAbout } from '../answered';
 import { ELEMENTS } from '../../../rules/features/build';
 import type { BetweenNews } from '../../../rules/features/between';
 import { FROM_DASH, WEAPONS } from '../../../rules/features/combat';
-import { boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, PATCHES, SEWN_IDS, jointsNow, sewnBoard, sewnFeel, sewnName, SUNS, ELEMENT_BOARDS, TAG_BOARDS, TURNS, unsewn, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
+import { AREA_BOARDS, boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, PATCHES, SEWN_IDS, jointsNow, sewnBoard, sewnFeel, sewnName, SUNS, ELEMENT_BOARDS, TAG_BOARDS, TURNS, unsewn, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
 import { IMP_KIND_IDS, IMP_KINDS } from '../../../rules/features/kinds';
 import { rankOf, TIER_IDS, TIERS, TRAIT_IDS, TRAITS, type TierId, type TraitId } from '../../../rules/features/kinds/ranks';
 import { rankKnobs, rankKnobsMoved, rankMoves, rankMoved, readRankMoves } from './rank-knobs';
@@ -262,7 +262,8 @@ export function feelPage(app: App) {
     shines.textContent = [...on, ...[...much].map(([id, n]) => `${ITEMS[board.pieces[id]!.item].name} +${percent(n - 1)}`)].join(', '); shines.hidden = !shines.textContent;
   });
   patched.append(suns.part, shines);
-  patched.prepend(row('Whole boards to try', ...SEWN_IDS.filter(id => !(TAG_BOARDS as readonly string[]).includes(id) && !ELEMENT_BOARDS.some(ids => (ids as readonly string[]).includes(id))).map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part);
+  patched.prepend(row('Whole boards to try', ...SEWN_IDS.filter(id => !([...TAG_BOARDS, ...AREA_BOARDS] as readonly string[]).includes(id) && !ELEMENT_BOARDS.some(ids => (ids as readonly string[]).includes(id))).map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part);
+  patched.prepend(row('Areas of different shapes', ...AREA_BOARDS.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part);
   const bonuses = document.createElement('div'); bonuses.className = 'does';
   marks.push(() => { bonuses.innerHTML = gainsOf(boardOfFeel(feel)!).tags.map(t => `<p><b>${t.name} ${t.count}</b>${t.next ? `, next at ${t.next}` : ''}${t.steps.filter(s => s.on).map(s => `<br>${s.at}: ${s.text}`).join('')}</p>`).join(''); });
   patched.prepend(row('Tags: what 2, 4 and 8 of one bring', ...TAG_BOARDS.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part, bonuses);
