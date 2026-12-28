@@ -140,7 +140,8 @@ export class Follow {
       if (n.t === 'hit') return `${who(n.by)} hit the Wartlock${n.blocked ? ', mostly blocked' : ''}`;
     }
     if (feature === 'bag' && 'hand' in n) return n.who === this.you ? `took ${n.hand ?? 'nothing'} in hand` : null;
-    if ((feature === 'bag' && 'bar' in n) || feature === 'map') return null;
+    // Where a boss stands comes all the time.
+    if ((feature === 'bag' && 'bar' in n) || feature === 'map' || (feature === 'bosses' && n.t === 'boss')) return null;
     return `${feature}: ${short(n)}`;
   }
   nameOf(thing) {
