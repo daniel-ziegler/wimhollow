@@ -1,5 +1,5 @@
 // Where something is about to come down, drawn on the ground as what lands there: cracks under a claw, scorched ground under fire, the net's own mesh, a blot of
-// honey, a torn patch of cloth, the waves of a bell. All of them share the red ground that fills up until it hits. The rules use a circle, and every edge here
+// honey, a torn patch of cloth. All of them share the red ground that fills up until it hits, but for the storm bell of the Tollstorm, which is all blue lightning. The rules use a circle, and every edge here
 // only ever bites into that circle a little, so what looks safe is safe.
 import * as THREE from 'three';
 import { ON_GROUND } from '../ink';
@@ -88,11 +88,20 @@ void main() {
   ink = .55*cracks(l, t, 17., R*.97, uFrom, px);
 #else
   R = texture2D(uReach, vec2(t/TAU + .5, .5)).r;
-  // Its sound: jagged rings that run outward, closer to each other at the front.
-  d = l - R + .1*abs(jag(t*uR, .5, 0.));
-  float w = l - uAge*3.2 + .14*(abs(fract(t/TAU*36.) - .5)*4. - 1.);
-  glow = .75*line((fract(w/1.15) - .5)*1.15, .05, px)*smoothstep(uR*uFill + .05, uR*uFill - .05, l); glowOf = vec3(1., .9, .55);
-  weak = .17; strong = .34;
+  // The storm in its bell: lightning runs outward from under it, takes another shape at every beat, and splits on its way. Blue all over, like the rest of its
+  // lightning in volt-marks.ts.
+  float beat = mod(floor(uAge*9.), 3.)*31., head = uR*uFill; d = l - R + .1*abs(jag(t*uR, .5, beat));
+  float n = 13., k = floor(t/TAU*n + .5), id = mod(k + n, n), q = t - (k + (h1(id + 3.) - .5)*.4)/n*TAU, s = l*cos(q), a = l*sin(q), way = a - .3*jag(s, .62, id*7. + beat)*smoothstep(0., .8, s);
+  float fork = 2.2 + 3.*h1(id + 9.), side = h1(id + 20.) > .5 ? 1. : -1., off = abs(way);
+  off = min(off, mix(9., abs(way - side*(s - fork)*.5), step(fork, s)*step(s, fork + 2.6)));
+  float on = step(s, head)*step(.5, s), core = on*(1. - smoothstep(.06, .06 + px, off)), halo = on*(1. - smoothstep(.14, .14 + px, off));
+  float within = 1. - smoothstep(-px, 0., d), rimmed = within*smoothstep(-.11 - px, -.11, d), dark = within*smoothstep(-.045 - px, -.045, d);
+  // A front of light runs out along with them.
+  float front = line(l - head, .05, px)*step(uFill, .99);
+  vec3 blue = mix(vec3(.1, .2, 1.), vec3(.5, .84, 1.), max(rimmed, front)); blue = mix(blue, vec3(.06, .2, .9), max(dark, halo)); blue = mix(blue, vec3(.93, .99, 1.), core);
+  gl_FragColor = vec4(blue, uShow*within*max(max(rimmed, max(core, max(halo, front*.8))), mix(.2, .36, step(l, head))));
+  #include <colorspace_fragment>
+  return;
 #endif
 #if LOOK == 1 || LOOK == 4
   full = 1. - smoothstep(0., px, l - R*uFill);

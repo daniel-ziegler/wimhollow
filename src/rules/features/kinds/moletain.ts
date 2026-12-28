@@ -28,6 +28,8 @@ export const DIG = {
 
 /** Its numbers. What only the new version has can be left out. */
 export type Dig = Loose<typeof DIG> & {
+  /** How fast it digs, and for how long it goes around a stone of its own before it charges anyway. */
+  digs?: number; detours?: number;
   /** What a stone that comes up takes. */
   stone?: number;
   /**
@@ -75,7 +77,7 @@ function slap(D: Dig, imp: Imp, { adventure, who, sees, full, blow, reach, haste
 
 /** How one with these numbers behaves. */
 export function digger(D: Dig) { return (imp: Imp, step: KindStep): boolean => {
-  const { adventure, t, who, set, go, slow, turn, to, far, sees } = step, { memory } = imp;
+  const { adventure, t, who, set, go, slow, turn, to, far, sees } = step, { memory } = imp, digs = D.digs ?? MOLETAIN.speed;
   // crags.ts says so when a stone broke next to it.
   if (memory.shaken) { memory.shaken = 0; if (imp.state !== 'dizzy') { imp.vx = imp.vz = 0; set('dizzy'); return true; } }
   switch (imp.state) {
@@ -85,15 +87,15 @@ export function digger(D: Dig) { return (imp: Imp, step: KindStep): boolean => {
       turn(a, 6);
       if (D.charge && memory.next) {
         // It goes around you first when one of its own stones is right in front of it. After a while it doesn't care.
-        const blocked = t < 2200 && [0.8, 1.6].some(d => stoneAt(adventure, { x: imp.x + Math.sin(a) * d, z: imp.z + Math.cos(a) * d }, 0.3));
+        const blocked = t < (D.detours ?? 2200) && [0.8, 1.6].some(d => stoneAt(adventure, { x: imp.x + Math.sin(a) * d, z: imp.z + Math.cos(a) * d }, 0.3));
         if (t > D.least && !blocked && gap < D.charge.long && sees(who) && takeTurn(adventure, who, imp, D.charge.warns + 900)) { imp.dir = a; set('crouch'); }
-        else go(MOLETAIN.speed * (gap > D.keeps + 0.5 ? 1 : 0.4), gap > D.keeps + 0.5 ? a : a + (imp.id % 2 ? 1.5 : -1.5));
+        else go(digs * (gap > D.keeps + 0.5 ? 1 : 0.4), gap > D.keeps + 0.5 ? a : a + (imp.id % 2 ? 1.5 : -1.5));
         return true;
       }
       if (t > D.least && (gap > D.near || t > D.most) && gap < D.far && sees(who) && !stoneAt(adventure, imp, 0.8) && takeTurn(adventure, who, imp, D.emerges + D.raises + D.row.warns + 700)) { set('emerge'); return true; }
       // It keeps its distance, and digs around stones that are in its way.
       const way = gap > D.keeps + 0.5 ? a : gap < D.keeps - 0.8 ? a + Math.PI : a + (imp.id % 2 ? 1.5 : -1.5);
-      go(MOLETAIN.speed * (Math.abs(gap - D.keeps) > 0.8 ? 1 : 0.5), way);
+      go(digs * (Math.abs(gap - D.keeps) > 0.8 ? 1 : 0.5), way);
       return true;
     }
     case 'crouch': {
