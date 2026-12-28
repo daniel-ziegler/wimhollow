@@ -30,7 +30,7 @@ export const SHADOWS = {
 
 export const ELEMENTALS: Record<Element, Elemental> = {
   fire: { name: 'Fire', stack: 'Burn', most: 5, lasts: 6000, hold: { burns: { part: 0.07 } } },
-  lightning: { name: 'Lightning', stack: 'Charge', most: 5, lasts: 6000, hold: { bursts: { part: 0.1, stuns: 1000, rests: 1500, staggers: 0.08, jumps: 0, jumped: 0.5, reach: 3.5 } } },
+  lightning: { name: 'Lightning', stack: 'Charge', most: 5, lasts: 6000, hold: { bursts: { part: 0.06, stuns: 1000, rests: 1500, staggers: 0.08, jumps: 0, jumped: 0.5, reach: 3.5 } } },
   life: { name: 'Life', stack: 'Life Spirit', most: 5, lasts: 6000, hold: { heals: { part: 0.03, friends: 0, reach: 6 } } },
   wind: { name: 'Wind', stack: 'Gust', most: 5, lasts: 6000, hold: { slows: { part: 0.07 } } },
   shadow: { name: 'Shadow', stack: 'Shadow', most: 5, lasts: 6000, hold: SHADOWS.threads.hold },
