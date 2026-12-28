@@ -151,7 +151,7 @@ export function chainEffects({ does, spell }: NonNullable<PieceInfo['chain']>, p
 export function patchEffects(item: ItemId, rate: number | null = null): Effect[] {
   const info = pieceOf(item);
   if (!info) return [];
-  const { arrows, change, turns, braids, passes, joins, copies, conducts, sewn, chain, health, grows, counts, guards, cools, bends, over } = info, all: Effect[] = [], at: At = arrows.length > 1 ? 'either' : 'front';
+  const { arrows, change, turns, braids, passes, joins, copies, conducts, sewn, chain, health, grows, counts, guards, cools, bends, binds, over } = info, all: Effect[] = [], at: At = arrows.length > 1 ? 'either' : 'front';
   const probe = (more: Partial<Around> = {}) => probed(change!, more);
   if (turns) all.push({ at, what: 'any', does: { k: 'turns', into: turns } }, ...stateEffects(turns, [], rate));
   if (braids) all.push({ at, what: 'any', does: { k: 'elements', many: 2 } });
@@ -196,13 +196,13 @@ export function patchEffects(item: ItemId, rate: number | null = null): Effect[]
       all.unshift(SETS);
     }
   }
-  if (bends) all.push(...bendEffects(bends));
+  if (bends) all.push(...(binds ? [{ at, what: 'element', does: { k: 'most', state: 'its', by: bends.most ?? 0 } } satisfies Effect] : bendEffects(bends)));
   if (item === 'rainbow_ribbon') all.push({ does: { k: 'tags' } });
   return all;
 }
 const hasSome = (change: Change) => Object.values(change).some(n => !!n);
 /** What a patch changes about elements. */
-function bendEffects({ on, most, hold, plus }: Bend): Effect[] {
+export function bendEffects({ on, most, hold, plus }: Bend): Effect[] {
   return [
     ...(most ? [{ does: { k: 'most', state: on ?? 'each', by: most } } satisfies Effect] : []),
     ...(plus && on ? holdEffects(rulesFor(on, [{ on, plus }]).hold, ELEMENTALS[on].most, null).slice(1).map((e): Effect => ({ ...e, state: on })) : []),

@@ -6,7 +6,6 @@ import { isPatch } from '../patchwork';
 import { PATCH_STEPS, patchesOf, stepOfPatch, type StepId } from '../patch-order';
 import { PENDANTS } from '../teaches';
 import type { Player } from '../world';
-import { isOnOwn } from './guide-steps';
 import { levelOf } from './levels';
 import { boardOf } from './patchwork';
 
@@ -44,8 +43,6 @@ const isUsed = ({ own, any }: Mine, id: StepId) => (own[id] ?? 0) >= STEPPING.fi
 /** Which step comes before each, and what else has to have happened. The first one is opened by someone's Needle (teaching.ts). */
 const OPENS: Record<Exclude<StepId, 'first'>, { after: StepId; when?(adventure: Adventure, player: Player, mine: Mine): boolean }> = {
   tricks: { after: 'first' },
-  // Beside the others: whoever plays alone misses nothing, and it comes once somebody joins.
-  friends: { after: 'tricks', when: a => [...a.players.values()].filter(p => !isOnOwn(a, p)).length > 1 },
   elements: { after: 'tricks', when: (a, p) => levelOf(a, p) >= LEVEL.elements },
   price: { after: 'elements', when: (a, p) => levelOf(a, p) >= LEVEL.price },
   energy: { after: 'price', when: (_a, _p, mine) => mine.pendants.length > 0 },

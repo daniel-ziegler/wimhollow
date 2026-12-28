@@ -11,7 +11,7 @@ import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit'
 import { isDry, cellsOf, pieceOf, type Sewn, WAYS, work, wornIn, wornOn, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { numbersOf, plain } from './numbers';
 import { linesOf, lower, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why } from './effect';
-import { attachedEffects, bothOf, isKind, patchEffects, placeIn, wants } from './effects';
+import { attachedEffects, bendEffects, bothOf, isKind, patchEffects, placeIn, wants } from './effects';
 import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
 import { SPIRIT } from '../../rules/spirit';
@@ -90,6 +90,8 @@ export const shinesOn = (board: Board, from: number, does: Working): string[] =>
   for (const s of does.shines) if (s.from === from) { const line = `${ITEMS[board.pieces[s.to]!.item].name}|${signed(s.adds)}`; to.set(line, (to.get(line) ?? 0) + 1); }
   const { turns } = pieceOf(board.pieces[from]!.item)!, turned = turns && does.arrows.filter(a => a.from === from && a.state === 'on' && a.to !== null && !wornIn(board.pieces[a.to]!.item)).map(a => row('gains', ITEMS[board.pieces[a.to!]!.item].name, `turns into ${TAG_NAMES[turns]}`));
   if (turned?.length) return turned;
+  const bend = does.bound.get(from), at = bend && does.arrows.find(a => a.from === from && a.state === 'on')?.to;
+  if (bend && at != null) return [row('gains', ITEMS[board.pieces[at]!.item].name, linesOf(bendEffects(bend)).map(l => l.html).join(', '))];
   return [...to].map(([line, n]) => { const [name, adds] = line.split('|'); return row('gains', `${name}${n > 1 ? ` ×${n}` : ''}`, `${adds} Efficacy`); });
 };
 /** "Firefly, 2 Slingshots and Firecracker". */
@@ -160,6 +162,10 @@ function whyOf(board: Board, id: number, does: Working): Why | null {
   }
   if (info.counts && !does.areas.some(a => a.from === id && a.feels.length)) { const { of, zone } = info.counts; return needs({ what: isKind(of) ? { kind: of } : { tag: of }, place: placeIn(zone) }); }
   if (wornIn(placed.item) || !info.arrows.length || mine.some(a => a.state === 'on')) return null;
+  if (info.binds) {
+    const to = mine[0]?.to ?? null, there = to === null ? undefined : pieceOf(itemAt(to));
+    return there && !there.links && (there.turns || there.copies) ? { k: 'idle', item: itemAt(to!) } : needs({ what: 'element_patch', at: 'front' });
+  }
   const at = mine.find(a => a.to !== null), item = at ? itemAt(at.to!) : null, point = info.arrows.length > 1 ? 'either' : 'front', full = mine.find(a => a.state === 'full');
   if (info.braids) return !item || wornIn(item) === 'pendant' ? needs({ what: 'element', at: point }) : { k: 'elements', item };
   const crowd = does.crowded.get(id);
