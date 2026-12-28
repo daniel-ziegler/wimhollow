@@ -2,7 +2,7 @@
 
 Read this before you change how a person moves, or when you want to see a movement picture by picture.
 
-**On trial:** `/?test=moves` shows walking and the dash in two ways, and the sword's three swings in four, side by side, at full speed or slower. Everyone in the game still moves as in "Today" until one way is chosen. `ways` in `client/view/moves/ways.ts` says who moves in which way, and only that page fills it in.
+**On trial:** `/?test&show=moves&wear=thorn_sword,leather_boots` shows walking and the dash in two ways, and the sword's three swings in four, side by side, at full speed or slower. Everyone in the game still moves as in "Today" until one way is chosen. `ways` in `client/view/moves/ways.ts` says who moves in which way, and only that page fills it in.
 
 | Way | File | What it is |
 | --- | --- | --- |
