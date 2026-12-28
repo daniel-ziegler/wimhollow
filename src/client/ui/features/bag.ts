@@ -69,10 +69,10 @@ const SETTLES_MS = 3000, FLIES_MS = 520, LIT_MS = 2600;
 /** The sign over someone's first boots. Fingers have a round Dash button instead of a key. */
 const DASH_CALL = '<span class="call dash-call"><span class="keys">Hold <kbd>Space</kbd> to Dash</span><span class="fingers">Tap Dash to dash</span></span>';
 /** The sign over someone's first pendant of each kind, until they let its energy go. */
-const ENERGY_CALLS: Record<Energy, string> = {
-  yellow: '<span class="call dash-call energy-call"><span class="keys">Press <kbd>Shift</kbd> to Rush</span><span class="fingers">Tap your pendant to Rush</span></span>',
-  blue: '<span class="call dash-call energy-call"><span class="keys">Press <kbd>Shift</kbd>, then right click</span><span class="fingers">Tap your pendant, then your weapon</span></span>',
-};
+const energyCall = (words: string) => `<span class="call dash-call energy-call">${words}</span>`;
+const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Shift</kbd> to Rush'), blue: energyCall('Press <kbd>Shift</kbd>, then right click') };
+/** The same for fingers, beside the pendant's round button. */
+const ENERGY_TAPS: Record<Energy, string> = { yellow: 'Tap to Rush', blue: 'Tap this, then the next one' };
 /** How near an angry enemy hides the sign over something to put down, in tiles, and how often to look whether it should show, in milliseconds. */
 const ANGRY = 12, LOOKS_EVERY = 250;
 /** How long the tooltip of what you take in hand stays, and in a fight, in milliseconds. */
@@ -369,6 +369,8 @@ export const bag: StartScreen = app => {
     hud.classList.toggle('with-windows', open && windows);
     put(hotbar, covered ? '' : slots() + freshSlot());
     dashCalls = dashCalling(); energyCalls = energyCalling();
+    const round = document.getElementById('pendant');
+    if (round) round.dataset.call = energyCalls ? ENERGY_TAPS[energyCalls] : '';
     put(worn, covered ? '' : (game.gear ? toolSlots(game.bag, !open && hand === WAND, calls === WAND ? '<span class="call" style="--at: 14%"><kbd>B</kbd>Build with your wand!</span>' : '') : '') + gearSlots(game.worn, open ? picked?.item ?? null : null, open ? undefined : 'Press to open the bag', game.gear, game.gear, slot => backIn(game, slot), { ...(dashCalls && { boots: DASH_CALL }), ...(energyCalls && { pendant: ENERGY_CALLS[energyCalls] }) }));
     const isNew = fresh().length;
     satchel.classList.toggle('has-new', isNew > 0);
