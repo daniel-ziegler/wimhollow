@@ -22,7 +22,7 @@ const HELD = 90;
 /** How much of someone's own way the fire goes along with. The blow gives it its shape, and walking or a dash only bends it: at 0 they would draw it out into lines. */
 const RIDES = 0.65;
 /** How much sooner it goes out once the blade no longer feeds it, for each millisecond since then. */
-const STARVES = 3;
+const STARVES = 8;
 /** Over how many tiles it runs out to a point where it begins or stops. */
 const RUNS_OUT = 0.6;
 
