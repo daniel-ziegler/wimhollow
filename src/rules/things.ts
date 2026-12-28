@@ -28,6 +28,8 @@ export interface ThingInfo {
 /** How each landmark looks, and how far from its middle it stops people. Saved by name, so never rename one. */
 export const LANDMARK_RADIUS = {
   tent: 0.95, fire: 0.5, stakes: 0.42, banner: 0.15, thistle: 0.3, thistles: 0.5, honeypot: 0.42, skep: 0.5, caps: 0.55, smallcaps: 0.35, whorl: 0, pinwheel: 0.2, bellflower: 0.25,
+  /** Old stones at the edge of a hard area, see features/borders.ts. */
+  watcher: 0.42, leaner: 0.42, stump: 0.4,
 } as const;
 export type LandmarkLook = keyof typeof LANDMARK_RADIUS;
 

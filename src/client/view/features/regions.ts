@@ -10,6 +10,8 @@ import { chestShape } from './chest';
 import { fightOf } from '../../fight';
 import { guardsIt } from '../../../rules/features/regions';
 import { clamp } from '../../../rules/numbers';
+import { petal, rings, soft, type Tones } from '../soft';
+import { noise } from '../../../rules/forest';
 import type { FeatureView, Scene } from './scene';
 
 const { woods, stones, corals, golds, plums, violets, pinks, leaves, teals, iron } = COLORS;
@@ -110,10 +112,31 @@ const bellflower = (): Shape[] => [
   ...[0.2, 2.2, 4.1].map((a, i) => put(part(leaf(0.6, 0.2, 0.4), teals[i % 2 + 1]!), [0, 0.05, 0], [0.7, a, 0])),
 ];
 
+const ROCK: Tones = [0x545c74, 0x8a93a6, 0xbcc4cc], MOSS = new THREE.Color(0x6f9a4e), PAINT = new THREE.Color(0xb0483e);
+/** An old stone that somebody set up to warn others, with an eye on it in faded red. Uneven, sunk into the ground and mossy at its foot and on top. broken: its top has come off. */
+function warning(tall: number, wide: number, lean: number, salt: number, broken = false): Shape[] {
+  const own = (a: number, b: number, k: number) => noise(a * 3 + 20, b * 3 + 20, salt + k) - 0.5, eye = tall * (broken ? 0.52 : 0.6), size = wide * 0.76;
+  const stone = soft(rings(34, 56, (t, a) => {
+    const end = broken ? 1 : Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.72) / 0.28) ** 2.4)), square = 1 / (Math.abs(Math.cos(a)) ** 3.2 + Math.abs(Math.sin(a)) ** 3.2) ** (1 / 3.2), r = (1.12 - 0.3 * t) * end * (1 + 0.2 * own(Math.cos(a), t * 2 + Math.sin(a), 1)) * square;
+    const y = -0.12 + t * (tall + 0.12) + (broken ? t * t * (0.34 * Math.cos(a - 0.5) + 0.16 * own(Math.cos(a) * 2, Math.sin(a) * 2, 2)) : 0);
+    return V(-Math.cos(a) * r * wide + lean * t * t, y, Math.sin(a) * r * wide * 0.58);
+  }), ROCK, c => {
+    const { p, n } = c, x = p.x - lean * (p.y / tall) ** 2, green = clamp(1.5 * (0.32 - p.y) + 1.3 * (n.y - 0.45) + 1.6 * own(p.x * 2, p.y * 2 + p.z, 3));
+    if (green > 0.25) for (const tone of [c.deep, c.main, c.pale]) tone.lerp(MOSS.clone().multiplyScalar(tone === c.deep ? 0.5 : tone === c.pale ? 1.35 : 1), Math.min(0.85, green * 1.3));
+    // An almond around a dot, with three short strokes above it, worn off here and there.
+    if (n.z < 0.2) return;
+    const u = x / size, v = (p.y - eye) / size, rim = Math.abs(Math.abs(v) - 0.52 * (1 - u * u)), worn = own(p.x * 3 + 7, p.y * 3, 4) > 0.33, strokes = [-0.55, 0, 0.55].some(s => Math.abs(u - s * (1 + (v - 0.7) * 0.5)) < 0.13 && v > 0.74 - Math.abs(s) * 0.25 && v < 1.08 - Math.abs(s) * 0.25);
+    if (!worn && ((Math.abs(u) < 1.04 && rim < 0.15) || Math.hypot(u, v) < 0.25 || strokes)) for (const tone of [c.deep, c.main, c.pale]) tone.lerp(PAINT.clone().multiplyScalar(tone === c.deep ? 0.6 : tone === c.pale ? 1.2 : 1), 0.92);
+  });
+  const tufts = [[-0.8, 0.3], [0.75, 0.42], [0.1, 0.62]].map(([x, z], i) => soft(petal({ long: 0.26 + i * 0.04, wide: 0.07, thick: 0.012 }).rotateZ((i - 1) * -0.5).translate(x! * wide, 0, z! * wide), [0x2f7446, 0x4a9a54, 0x72b562]));
+  return [stone, ...tufts].map(s => put(s, [0, 0, 0], [0, 0.733, 0]));
+}
+
 const DRAWN: { readonly [L in LandmarkLook]: () => { solid: Shape[]; glow?: Shape[] } } = {
   tent: () => ({ solid: tent() }), stakes: () => ({ solid: stakes() }), banner: () => ({ solid: banner() }), fire: () => ({ solid: fire() }),
   thistle: () => ({ solid: thistle(0, 0, 1.25, 1.1, 0.08) }), thistles: () => ({ solid: [...thistle(-0.28, 0.05, 1.1, 0.95, -0.08), ...thistle(0.24, -0.16, 1.5, 1.15, 0.1), ...thistle(0.18, 0.3, 0.75, 0.75, 0.06)] }),
   honeypot: () => ({ solid: honeypot() }), skep: () => ({ solid: skep() }), caps: () => ({ solid: caps([0.55, 0.47, 0.38, 0.27]) }), smallcaps: () => ({ solid: caps([0.36, 0.26]) }),
+  watcher: () => ({ solid: warning(1.75, 0.46, 0.05, 931) }), leaner: () => ({ solid: warning(1.4, 0.44, 0.3, 941) }), stump: () => ({ solid: warning(0.85, 0.46, -0.06, 951, true) }),
   whorl: () => ({ solid: whorl() }), pinwheel: () => ({ solid: pinwheel() }),
   bellflower: () => ({ solid: bellflower().map(s => put(s, [0, 0, 0], [0, 0.6, 0], 1.45)), glow: BELLS.map(([x, y, r]) => put(part(ball(r * 0.4), golds[2], x, y - r * 0.55), [0, 0, 0], [0, 0.6, 0], 1.45)) }),
 };

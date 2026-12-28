@@ -64,6 +64,10 @@ Read this before you change anything in the world `wide`, which everyone plays i
 - Recipe cards and all else that pops up wait until a fight is over (`client/ui/moments.ts`).
 - To try one step: `WORLD=wide SHOW=trail-mantis npm run try`, with any name from `INTRO_STEPS`.
 
+**Hard ground warns people first**, because several playtesters wandered into areas far too hard for them. `rules/hard-places.ts` says for which level each area, small region and the Hollow are, and which of Wim's lines goes with it.
+- **Old stones with a faded eye** stand along the edge: a pair wherever a path goes in, and single ones about every 24 tiles (`features/borders.ts`). They are landmarks, so worlds that people play in get them too. Raise `ROUND` there after moving an area, and they are laid again. They never glow and have no words.
+- **Wim says one short line** the first time someone below that level comes close (`warns` in `client/companion.ts`, `warn.…` in `rules/wim-lines.ts`), once for each place and person, kept as the note `wim:warned:<name>`. Becca wants no title or announcement when people enter an area, so add none.
+
 **Puzzles get harder with the distance from the start.** Tobias asked for rings, and for nothing really hard until pretty far out. Where each lies is `WIDE_GARDENS` and `WIDE_CAIRNS` in `rules/wide-map.ts`, in tiles from where people arrive:
 
 | Tiles | Fence gardens | Cairns |
