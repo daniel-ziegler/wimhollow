@@ -40,6 +40,13 @@ function sudden(part, way) {
 const server = url || again ? null : await serveBuilt(), base = url ?? server?.url;
 const at = p => ({ x: p.x ?? p[0], y: p.y ?? p[1] });
 const ACTS = {
+  resting: async ({ page, tick }) => {
+    // First with the weapon on the back, then in the hand after a blow, and until it is on the back again.
+    for (const click of [false, true]) {
+      if (click) { await page.mouse.down(); await tick(40); await page.mouse.up(); await tick(1500); }
+      await page.keyboard.down('d'); await tick(500); await page.keyboard.up('d'); await tick(click ? 2500 : 400);
+    }
+  },
   swings: async ({ page, tick }) => { await page.mouse.down(); await tick(5200); await page.mouse.up(); await tick(900); },
   'slow clicks': async ({ page, tick }) => { for (let i = 0; i < 5; i++) { await page.mouse.down(); await tick(60); await page.mouse.up(); await tick(760); } },
   'right click': async ({ page, tick }) => { for (const hold of [60, 900]) { await page.mouse.down({ button: 'right' }); await tick(hold); await page.mouse.up({ button: 'right' }); await tick(1300); } },
@@ -48,10 +55,14 @@ const ACTS = {
   dashing: async ({ page, tick }) => { for (const key of ['d', 'a']) { await page.keyboard.down(key); await tick(250); await page.keyboard.press('Space'); await tick(700); await page.keyboard.up(key); await tick(400); } },
   'swings while walking': async ({ page, tick }) => { await page.mouse.down(); for (const key of ['d', 'a']) { await page.keyboard.down(key); await tick(1300); await page.keyboard.up(key); } await page.mouse.up(); await tick(700); },
 };
-const all = [];
+const all = [], sunk = [];
+/** What goes further into the ground than this is seen, in the figure's own units. */
+const DEEP = 0.3;
 function note(weapon, act, seen) {
   const time = []; seen.reduce((sum, s, i) => (time[i] = sum + s.seconds * 1000), 0);
-  for (const part of Object.keys(seen[0]?.at ?? {})) for (const s of sudden(part, seen.map(s => s.at[part] ?? seen[0].at[part]))) all.push({ weapon, act, part, kind: s.kind, much: s.much, ms: Math.round(time[s.at]) });
+  const deep = seen.map(s => -(s.at.lowest?.[1] ?? 0)), worst = deep.reduce((most, v, i) => (v > deep[most] ? i : most), 0);
+  if (deep[worst] > DEEP) sunk.push({ weapon, act, much: deep[worst], ms: Math.round(time[worst]), long: Math.round(seen.reduce((sum, s, i) => sum + (deep[i] > DEEP ? s.seconds * 1000 : 0), 0)) });
+  for (const part of Object.keys(seen[0]?.at ?? {}).filter(part => part !== 'lowest')) for (const s of sudden(part, seen.map(s => s.at[part] ?? seen[0].at[part]))) all.push({ weapon, act, part, kind: s.kind, much: s.much, ms: Math.round(time[s.at]) });
 }
 async function play(weapon) {
   const it = await film(`${base}/?test=feel&feel=${weapon},-,yellow_pendant,leather_boots&fight=still`), { page, tick } = it;
@@ -77,6 +88,7 @@ for (const weapon of weapons) {
   const worst = [...by].sort((a, b) => b[1].much * Math.sqrt(b[1].times) - a[1].much * Math.sqrt(a[1].times));
   console.log(`${weapon === '-' ? 'empty hands' : weapon}: ${worst.length ? '' : 'smooth'}`);
   for (const [key, { times, much, ms }] of worst.slice(0, most)) console.log(`  ${key} ${times} times, at most ${much.toFixed(1)} at ${ms} ms`);
+  for (const { act, much, ms, long } of sunk.filter(s => s.weapon === weapon)) console.log(`  ${act}, IN THE GROUND for ${long} ms, at most ${much.toFixed(1)} deep at ${ms} ms`);
 }
-if (strict && all.length) process.exitCode = 1;
+if (strict && (all.length || sunk.length)) process.exitCode = 1;
 process.exit();
