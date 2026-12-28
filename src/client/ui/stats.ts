@@ -13,6 +13,7 @@ import { HEART_KINDS } from '../../rules/features/health';
 import { KNIVES } from '../../rules/features/offhands';
 import { GUARD } from '../../rules/features/shield';
 import { ENERGIES } from '../../rules/spirit';
+import { ON_TRIAL } from '../../rules/teaches';
 import { energyIn, isQuiver, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
 import { numbersOf, plain } from './numbers';
 
@@ -80,7 +81,7 @@ function seed(item: ItemId): Stat[] {
 export const statsOf = (item: ItemId, piece: SlotBuild = plain(item)): Stat[] => (isQuiver(item) ? [] : itemInfo(item).wear ? gear(piece) : seed(item));
 
 // ---- what this person has ----
-let who: () => { worn: Worn; recipes: ReadonlySet<RecipeId>; bag: Readonly<Items> } | null = () => null;
+let who: () => { worn: Worn; recipes: ReadonlySet<RecipeId>; bag: Readonly<Items>; intro?: boolean } | null = () => null;
 export const statsFor = (person: typeof who) => { who = person; };
 let made: () => Build | null = () => null;
 /** What the board makes of what this person wears. */
@@ -115,7 +116,7 @@ export function statTable(item: ItemId): string {
 }
 /** What people make from it: the recipes they know by name, and how many more there are. */
 export function usesOf(item: ItemId): string {
-  const uses = RECIPE_IDS.filter(id => listItems(RECIPES[id].needs).some(([need]) => need === item)), known = uses.filter(id => who()?.recipes.has(id)), more = uses.length - known.length;
+  const uses = RECIPE_IDS.filter(id => (who()?.intro || !ON_TRIAL.includes(id) || who()?.recipes.has(id)) && listItems(RECIPES[id].needs).some(([need]) => need === item)), known = uses.filter(id => who()?.recipes.has(id)), more = uses.length - known.length;
   if (!uses.length) return '';
   const names = known.map(id => ITEMS[RECIPES[id].makes].name);
   return `Makes ${[...names, ...(more ? [`${more} ${names.length ? 'more ' : ''}${more === 1 ? 'thing' : 'things'} you have no recipe for yet`] : [])].join(', ').replace(/, ([^,]*)$/, ' and $1')}.`;
