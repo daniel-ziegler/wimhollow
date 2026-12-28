@@ -526,8 +526,8 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
 };
 /** On test links, the combos with everything that their sliders moved. */
 const MOVED = new Map<WeaponName, readonly Cut[]>();
-/** Which of the two smashes the Wooden Sword has where the new moves are on: the first one, or that with a longer way back and the flow of the newer swings. */
-export const SMASHES = { best: true };
+/** Which of the two smashes the Wooden Sword has: the first one, which the game has, or on ?test=feel that with a longer way back and the flow of the newer swings. */
+export const SMASHES = { best: false };
 /** How far back it goes, and how far it leans over to the side, as in SMASH. */
 const FURTHER = 3.06, TILTS = 0.3;
 /** The first smash with what the newer swings have: the second slash carries the blade on, up and over the shoulder, further back than before, the hips and the chest go ahead of it, and they land with all their weight. It lands at the same moment. */
