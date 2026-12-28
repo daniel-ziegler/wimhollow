@@ -12,16 +12,18 @@ const HALF = Math.PI / 2;
 const TURNED = { ready: 0.85, reach: 0.75, full: 1.4, on: 1.18 } as const, FULL_SIDE = 1.35;
 const stands = (twist: number, arched = 0): Stance => [twist, 0, 0.9, 0.9, 0, 0, 0.6, -0.1, arched];
 /** How much higher the arm with the bow points than the arrow, in radians. The hand on the string goes up with it. The Birch Bow is longer, and its lower end would be in the ground. */
-const RAISED = { willow_bow: 0.18, ramhorn_bow: 0.3 } as const;
+const RAISED = { willow_bow: 0.24, ramhorn_bow: 0.3 } as const;
+/** How much further from the chest the arrow is than the arm alone would have it, or the string would go through the coat. */
+const BESIDE = 5;
 /** The arm that holds the bow, on a body that is turned by `twist`: the grip stays on the line past the chest to the target, or it would swing to the side as the body turns. */
 export function holding(weapon: WeaponName, twist: number, elev: number, far: number): Blade {
   const at = (turn: number) => [-6.2 * Math.cos(turn) + 2 * Math.sin(turn), 6.2 * Math.sin(turn) + 2 * Math.cos(turn)] as const, long = 9.1 * far;
-  const [sx, sz] = at(FULL_SIDE), [x, z] = at(twist), dx = sx + Math.sin(0.72) * long - x, dz = sz + Math.cos(0.72) * long - z;
+  const [sx, sz] = at(FULL_SIDE), [x, z] = at(twist), dx = sx + Math.sin(0.72) * long + BESIDE - x, dz = sz + Math.cos(0.72) * long - z;
   const yaw = Math.atan2(dx, dz);
   return { yaw, elev, hands: { yaw, elev: elev + RAISED[weapon === 'ramhorn_bow' ? 'ramhorn_bow' : 'willow_bow'] }, wrist: HALF, roll: -HALF, far: Math.hypot(dx, dz) / 9.1, straight: 1, fingers: 1 };
 }
 /** Between two shots the bow stays pointed at the target, a little lower, and the hand is on the string. When they stop shooting it goes on the back: there is no other way of holding it. */
-export const BOW_READY = stands(TURNED.ready), BOW_READY_BLADE: Blade = { ...holding('willow_bow', TURNED.ready, -0.16, 1.02), elbow: [0, 0.35] };
+export const BOW_READY = stands(TURNED.ready), BOW_READY_BLADE: Blade = { ...holding('willow_bow', TURNED.ready, -0.04, 1.02), elbow: [0, 0.35] };
 /** Ram's bow is longer and held higher, or its lower end would be in the ground. */
 const RAMHORN_READY: Blade = { ...holding('ramhorn_bow', TURNED.ready, 0.18, 1.02), elbow: [0, 0.35] };
 export const bowReady = (weapon: WeaponName) => (weapon === 'ramhorn_bow' ? RAMHORN_READY : BOW_READY_BLADE);
