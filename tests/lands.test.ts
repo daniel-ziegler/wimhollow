@@ -17,7 +17,7 @@ const SUMS: Record<LandName, number> = {
   'forest-5': -2101689550, 'forest-6': -1532680866, 'forest-7': 514835898, 'forest-8': -1376090704, 'forest-9': -1542556806,
   'forest-10': -1117914804, 'forest-11': -355717183, 'forest-12': -1741614850, 'forest-13': -818362931, 'forest-14': 124314917,
   // Nobody's save stands on the meadow or the yard, so they may change.
-  'meadow-1': 256311296, 'yard-1': -1479434728, 'forest-15': 920195921, 'forest-16': 394701066, 'wide-8': -792906838, 'wide-9': 1199401386, 'intro-1': -862137264, 'intro-2': 1179699212, 'wide-10': 266901637, 'intro-3': 1879915819, 'intro-4': -1647132548, 'gear-1': -1965765154, 'gear-2': -946713914, 'wide-1': 1411469803, 'wide-2': -1383838684, 'wide-3': -124317392, 'wide-4': -149533946, 'wide-5': -1527615175, 'wide-6': -1220366636, 'wide-7': 964096777,
+  'meadow-1': 256311296, 'yard-1': -1479434728, 'forest-15': 920195921, 'forest-16': 394701066, 'wide-8': -792906838, 'wide-9': 1199401386, 'intro-1': -862137264, 'intro-2': 1179699212, 'wide-10': 266901637, 'intro-3': 1879915819, 'intro-4': -1647132548, 'gear-1': -1965765154, 'gear-2': -946713914, 'wide-1': 1411469803, 'wide-2': -1383838684, 'wide-3': -124317392, 'wide-4': -149533946, 'wide-5': -1527615175, 'wide-6': -1220366636, 'wide-7': 964096777, 'divided-1': 1751099032,
 };
 function sumOf({ scenery, tiles, solids = [] }: WorldMap) {
   let sum = 0;
@@ -48,13 +48,13 @@ function reached(land: Land) {
     return false;
   };
 }
-function started(name: 'prototype' | 'gear' | 'wide' | 'intro') {
+function started(name: 'prototype' | 'gear' | 'wide' | 'intro' | 'divided') {
   const skip = () => {}, world = new World(LANDS[WORLDS[name]]());
   let roll = 7;
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => 1e12, random: () => (roll = (roll * 16807) % 2147483647) / 2147483647, cleared: skip, tell: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } }, false, name !== 'prototype');
   return { world, adventure };
 }
-it.each(['prototype', 'gear', 'wide', 'intro'] as const)('everything in the world %s can be walked to once the brambles are gone', name => {
+it.each(['prototype', 'gear', 'wide', 'intro', 'divided'] as const)('everything in the world %s can be walked to once the brambles are gone', name => {
   const { world, adventure } = started(name), { map } = world.land;
   for (const bramble of adventure.thingsOf('bramble')) adventure.remove(bramble);
   const canReach = reached(world.land), things = [...adventure.things.values()].filter(t => t.kind !== 'ruin_stone');

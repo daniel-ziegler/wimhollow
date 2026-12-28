@@ -50,7 +50,7 @@ export const plants: Feature = {
   },
   useItem: {
     gem_seed(adventure, player, { x, z }) {
-      const planter = emptyPlanterAt(adventure.land, x, z);
+      const planter = emptyPlanterAt(adventure.land, x, z, 'gem');
       if (planter) { sow(adventure, player, planter, 'gem_seed'); return; }
       if (adventure.gear) { adventure.say(player, 'Gem seeds only grow in a planter. You craft one at a workbench.'); return; }
       const why = whyNotPlant(adventure.land, x, z);

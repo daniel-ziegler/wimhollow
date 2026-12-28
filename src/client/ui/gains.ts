@@ -9,7 +9,7 @@ import { energyIn, ITEMS, shieldSlot, WEAR_SLOTS, type ItemId, type WearSlot } f
 import { BONUS, pieceOf, PRICE, stepOf, TAG_IDS, TAG_STEPS, work, wornOn, type Board, type Change, type Tag } from '../../rules/patchwork';
 import { attachedOn, NAMES, PLENTY, signed, sumOf, type Fact } from './board-text';
 import { chainsOn, type Chain } from './chain-text';
-import { linesOf, STATS, toneOf, upper, type Effect } from './effect';
+import { linesOf, STATS, upper, type Effect } from './effect';
 import { bothOf, patchEffects } from './effects';
 import { percent } from './stats';
 import { bonusLines, bonusText, TAG_NAMES } from './tags';
@@ -18,13 +18,11 @@ import { bonusLines, bonusText, TAG_NAMES } from './tags';
 export interface Part { from: number | null; name: string; value: string; tag?: Tag }
 /** One thing that adds up. to: the piece it is for, or null for you. much: the same as value as a number, to compare. less: smaller is better. */
 export interface Stat { sort: string; name: string; /** Its words behind the value: "+15% damage below 35% health". */ word: string; value: string; much: number; less?: true; to: WearSlot | null; parts: Part[]; /** The same without what tags add, because a page that shows their bonuses says that there. Null if nothing else adds to it. */ own: { value: string; much: number } | null }
-/** What one patch does that is no number among the stats. bad: a price or a penalty. */
-export interface Added { from: number; patch: ItemId; text: string; bad?: true }
 export interface Gains {
   /** lines: what patches do to this piece that is no number among the stats, such as an element or something that happens On Trigger. */
-  gear: { slot: WearSlot; item: ItemId; /** Null if it isn't on the board. */ from: number | null; facts: Fact[]; lines: Added[] }[];
+  gear: { slot: WearSlot; item: ItemId; /** Null if it isn't on the board. */ from: number | null; facts: Fact[]; lines: { from: number; patch: ItemId; text: string }[] }[];
   /** What patches change about elements, whichever gear has them. */
-  everywhere: Added[];
+  everywhere: { from: number; patch: ItemId; text: string }[];
   /** What draws spirit energy from the pendant, and how much each time. */
   draws: { from: number; name: string; costs: number }[];
   stats: Stat[];
@@ -37,8 +35,6 @@ export interface Gains {
 /** What a few stats are called among the facts of a piece (board-text.ts). */
 const FACTS: Readonly<Record<string, string>> = { quicker: 'speed', bigger: 'range' };
 const said = (effects: readonly Effect[]) => linesOf(effects).map(l => l.html).join(', ');
-/** What a patch does, with whatever is bad about it in a line of its own. */
-const addedBy = (from: number, patch: ItemId, effects: readonly Effect[]): Added[] => { const bad = effects.filter(e => toneOf(e) === 'pays'), good = effects.filter(e => !bad.includes(e)); return [...(good.length ? [{ from, patch, text: said(good) }] : []), ...(bad.length ? [{ from, patch, text: said(bad), bad: true as const }] : [])]; };
 const tidy = (n: number) => Math.round(n * 1000) / 1000;
 
 export function gainsOf(board: Board): Gains {
@@ -87,8 +83,8 @@ export function gainsOf(board: Board): Gains {
   /** Whether this is a number that stands among the stats of that piece already. */
   const counted = (slot: WearSlot, from: number, { does, when, next }: Effect) => does.k === 'stat' && !when && !next && stats.some(s => s.to === slot && s.own && s.parts.some(p => p.from === from));
   return {
-    gear: sum.slots.map(({ slot, item, facts }) => { const from = cores[slot]?.item === item ? cores[slot].placed : null; return { slot, item, from, facts, lines: attached.filter(a => a.to === from && !a.quiet && a.tone !== 'sets').flatMap(a => addedBy(a.from, a.patch, a.effects.filter(e => !counted(slot, a.from, e)))) }; }),
-    everywhere: on.flatMap(({ id, info }) => (info.bends ? addedBy(id, board.pieces[id]!.item, patchEffects(board.pieces[id]!.item)) : [])),
+    gear: sum.slots.map(({ slot, item, facts }) => { const from = cores[slot]?.item === item ? cores[slot].placed : null; return { slot, item, from, facts, lines: attached.filter(a => a.to === from && !a.quiet && a.tone !== 'sets').flatMap(a => { const rest = a.effects.filter(e => !counted(slot, a.from, e)); return rest.length ? [{ from: a.from, patch: a.patch, text: said(rest) }] : []; }) }; }),
+    everywhere: on.flatMap(({ id, info }) => (info.bends ? [{ from: id, patch: board.pieces[id]!.item, text: said(patchEffects(board.pieces[id]!.item)) }] : [])),
     draws: does.flows.flatMap(f => (f.draws ? [{ from: f.to, name: nameOf(f.to), costs: f.draws }] : [])),
     stats,
     chains: chainsOn(board, does),

@@ -143,8 +143,8 @@ function plantOn(adventure: Adventure, left: { kinds: WildKind[]; now: { kind: W
   }
   return true;
 }
-/** Glowcaps and rose truffles lie in the Hollow as they always did. Taking one gives a spore for the farm the first time, and then this often. */
-const SPORES: { readonly [I in ItemId]?: CropId } = { glowcap: 'glowcap', rose_truffle: 'rose_truffle' }, SPORE = 0.1;
+/** Glowcaps and rose truffles lie in the Hollow as they always did, and edelweiss on the mountain. Taking one gives a spore for the farm the first time, and then this often. */
+const SPORES: { readonly [I in ItemId]?: CropId } = { glowcap: 'glowcap', rose_truffle: 'rose_truffle', edelweiss: 'edelweiss' }, SPORE = 0.1;
 export function sporeFrom(adventure: Adventure, player: Player, item: ItemId) {
   const crop = SPORES[item];
   if (!crop || !adventure.gear) return;
