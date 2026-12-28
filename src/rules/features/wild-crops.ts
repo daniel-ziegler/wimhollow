@@ -6,6 +6,7 @@ import { bestSickle, CROPS, SICKLES, WILD, WILD_CROPS, WILD_KINDS, wildCrop, typ
 import type { ItemId } from '../items';
 import type { Land } from '../land';
 import { fromMountain } from '../mountain';
+import { HOMES } from '../planters';
 import type { Thing } from '../things';
 import { far } from '../numbers';
 import type { Player } from '../world';
@@ -116,7 +117,7 @@ export function pick(adventure: Adventure, player: Player, plant: Thing, swung =
   adventure.give(player, { ...underMoon(adventure, player, { [fruit]: WILD.fruit + more + Number(givesMore(adventure, player)) }), ...((first || adventure.random() < WILD.seed + extra) && { [seed]: 1 }) });
   justFound(adventure, player, fruit);
   gainXp(adventure, player, XP.gather, 'gather');
-  if (adventure.random() < PAGE) findPage(adventure, inHollow(adventure.land, plant) === 1 ? 'hollow' : 'forest');
+  if (adventure.random() < PAGE && (!HOMES.mountain.loves.includes(crop) || !findPage(adventure, 'mountain'))) findPage(adventure, inHollow(adventure.land, plant) === 1 ? 'hollow' : 'forest');
   if (!first) return;
   adventure.remember(note, true);
   adventure.news('bag', { got: seed }, player);

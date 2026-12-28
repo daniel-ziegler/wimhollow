@@ -1,9 +1,9 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
-import { BOOK, CARD_MS, cookbook, cookSign, howToCook, knowsDish, mixOf, roseText, sortBar, sortClick, sortedDishes, whereDish, whereToFind } from '../cooking-page';
+import { pieHint, secretText, BOOK, CARD_MS, cookbook, cookSign, howToCook, knowsDish, mixOf, roseText, sortBar, sortClick, sortedDishes, whereDish, whereToFind } from '../cooking-page';
 import { linesOfFood } from '../item-effects';
 import { TRY } from '../../address';
 import { boostOf } from '../../../rules/cooks';
-import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, FLIP, INGREDIENTS, isDishId, isIngredient, isPart, isPlatter, isRareIngredient, isShining, missingFrom, mixKey, pairOf, plainPart, PLATTERS, POT, type Book, type DishId, type Ingredient, type Part } from '../../../rules/dishes';
+import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FILLINGS, FINE_SALAD, FLIP, INGREDIENTS, isDishId, isIngredient, isPart, isPlain, isPlatter, isRareIngredient, isShining, missingFrom, mixKey, pairOf, plainPart, PLATTERS, POT, type Book, type DishId, type Part, type Plain } from '../../../rules/dishes';
 import { BASICS, WITH_STEP } from '../../../rules/recipe-book';
 import { isSpice, SPICE_IDS, SPICES, spiceText, type SpiceId } from '../../../rules/spices';
 import { beside, can, LONGER, MADE, SEASONS_FROM, SINCE, STATION, stepOf, type How } from '../../../rules/station';
@@ -81,7 +81,7 @@ export const cooking: StartScreen = app => {
   /** The plants that you have, and others in pale after them until a row is full. What you just used up keeps its place. */
   const plants = () => { const have = INGREDIENTS.filter(id => game.bag[id]); return [...have, ...INGREDIENTS.filter(id => !game.bag[id] && !isRareIngredient(id)).slice(0, Math.max(0, ROW - have.length))]; };
   /** What goes into the pot as it is shown: once the oven is there, whole dishes that you have are on the shelf too. */
-  const shelfNow = (): (Part | SpiceId)[] => seasons() ? [...SPICE_IDS].sort((a, b) => Number(!game.bag[a]) - Number(!game.bag[b])) : [...plants(), ...(can(step(), 'oven') ? PLATTERS.filter(id => (game.bag[id] ?? 0) > 0) : [])];
+  const shelfNow = (): (Part | SpiceId)[] => seasons() ? [...SPICE_IDS].sort((a, b) => Number(!game.bag[a]) - Number(!game.bag[b])) : [...plants(), ...(can(step(), 'oven') ? [...FILLINGS.keys(), ...PLATTERS].filter(id => (game.bag[id] ?? 0) > 0) : [])];
   const full = () => mix.length === POT && !seasons();
   const drawn = new Map<HTMLElement, string>(), put = (where: HTMLElement, html: string) => { if (drawn.get(where) !== html) { drawn.set(where, html); where.innerHTML = html; } };
   const enough = (id: DishId) => holds(game.bag, mixOf(id));
@@ -152,11 +152,11 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     right.classList.toggle('how', !shown);
     if (!shown) { put(right, `<h3>How to grow and cook</h3>${howToCook()}`); return; }
     const knows = known(shown), made = book.made.includes(shown);
-    const where = whereToFind(shown);
-    const tried = book.tried.length ? `<details><summary>Mixes that didn’t work (${book.tried.length})</summary><div class="tried">${book.tried.map(key => `<span>${key.split(',').filter(isIngredient).map(one => picture(one, false, true)).join('')}</span>`).join('')}</div></details>` : '';
+    const where = whereToFind(shown), pie = pieHint(shown);
+    const tried = book.tried.length ? `<details><summary>Mixes that didn’t work (${book.tried.length})</summary><div class="tried">${book.tried.map(key => `<span>${key.split(',').filter(isPlain).map(one => picture(one, false, true)).join('')}</span>`).join('')}</div></details>` : '';
     put(right, `<div class="hero ${knows ? '' : 'unknown'}"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 78)}" fill="${knows ? '#ffdf86' : '#ead9b0'}"/></svg>${picture(shown, false, true)}</div>
       <h3>${knows ? ITEMS[shown].name : '? ? ?'}</h3>
-      ${knows ? `<div class="mix">${DISHES[shown].mix.map(one => `<span>${picture(one, false, true)}${name(one)}</span>`).join('')}</div><p>${dishText(shown)}</p><p class="soft">Made ${MADE[DISHES[shown].how]}.${DISHES[shown].how === 'board' ? ` An even beat makes a finer one that heals ${healsInAll(FINE_SALAD)}.` : ''}</p>${made ? '' : '<p class="soft">You found this page, but nobody has made it yet.</p>'}` : `<p>${where}</p>`}
+      ${knows ? `<div class="mix">${DISHES[shown].mix.map(one => `<span>${picture(one, false, true)}${name(one)}</span>`).join('')}</div><p>${made ? dishText(shown) : secretText(shown)}</p><p class="soft">Made ${MADE[DISHES[shown].how]}.${DISHES[shown].how === 'board' ? ` An even beat makes a finer one that heals ${healsInAll(FINE_SALAD)}.` : ''}</p>${made && pie ? `<p class="soft">${pie}</p>` : ''}${made ? '' : '<p class="soft">You found this page, but nobody has made it yet.</p>'}` : `<p>${where}</p>`}
       ${knows && at !== null ? `<button type="button" class="use" ${enough(shown) && !locked(shown) ? '' : 'disabled'}>${locked(shown) ? `Needs the ${bringer(shown)}` : !enough(shown) ? 'You need more ingredients' : DISHES[shown].how === 'board' ? 'Chop these' : 'Take these'}</button>` : ''}${tried}`);
   }
   function view() {
@@ -183,7 +183,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
   const plus = (id: Part | SpiceId) => {
     // Another spice takes the place of the first.
     if (seasons()) { if (isSpice(id) && left(id) > 0) change(mix, id); return; }
-    if (mix.length < POT && isPart(id) && left(id) > 0) change([...mix, id]);
+    if (mix.length < POT && isPart(id) && left(id) > 0) { if (isDishId(id)) place = 'oven'; change([...mix, id]); }
   };
   /** The dish that you clicked goes in, or you hear what it still needs. */
   function make(id: DishId) {
@@ -199,12 +199,12 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     app.ask('cooking', { fire: at, mix, where: place, ...(season && { season }) }); draw();
   }
   /** What two that go together still need: the first time a hint, and after a second try that failed the plant itself. */
-  function clue(pair: readonly Ingredient[] | null): string {
+  function clue(pair: readonly Plain[] | null): string {
     const goal = pair && missingFrom(pair, book.made);
     if (!pair || !goal) return '';
-    const [a, b] = pair as [Ingredient, Ingredient], tries = book.tried.filter(key => { const left = key.split(','); return pair.every(one => { const i = left.indexOf(one); if (i >= 0) left.splice(i, 1); return i >= 0; }); }).length;
+    const [a, b] = pair as [Plain, Plain], tries = book.tried.filter(key => { const left = key.split(','); return pair.every(one => { const i = left.indexOf(one); if (i >= 0) left.splice(i, 1); return i >= 0; }); }).length;
     const two = a === b ? `Two ${name(a)}` : `${name(a)} and ${name(b)}`, where = MADE[DISHES[goal.dish].how];
-    return tries > 1 ? `Add ${name(goal.third)} to ${a === b ? two.toLowerCase() : two}, and you have something good ${where}.` : `${two} go well together ${where}, but the third has to be ${pair.includes(goal.third) ? `another ${name(goal.third)}` : 'something else'}.`;
+    return tries > 1 ? `Add ${name(goal.third)} to ${a === b ? two.toLowerCase() : two}, and you have something good ${where}.` : `${two} go well together ${where}, but the third has to be ${pair.includes(goal.third) ? `another ${name(goal.third)}` : isDishId(goal.third) ? 'a dish that you cooked before' : 'something else'}.`;
   }
   function done({ dish, item, many, season: spice, first, pair }: Extract<CookingNews, { done: unknown }>['done']) {
     const last = mix;

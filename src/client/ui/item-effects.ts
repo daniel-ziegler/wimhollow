@@ -7,6 +7,8 @@ import { cropFrom, cropInfo, lovesShade, CROP_IDS, PAILS, RAIN_CHAIN, type PailI
 import { POT } from '../../rules/dishes';
 import { BUFFS, FOODS, GLOWS, healsInAll, isFood, NIGHT_CRITS, type BuffId, type Buffs, type FoodId } from '../../rules/food';
 import { BOW } from '../../rules/features/bow';
+import { MAGPIE } from '../../rules/features/magpie';
+import { SHELL } from '../../rules/features/shell';
 import { STARS } from '../../rules/features/stars';
 import type { SlotBuild } from '../../rules/features/build';
 import { isWeapon, moveIn, WEAPONS, type Weapon, type WeaponName } from '../../rules/features/combat';
@@ -272,6 +274,9 @@ export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[]
       case 'stars': return [{ does: { k: 'stars', many: power, damage: STARS.damage, back: STARS.back } }];
       case 'bounty': return [{ does: { k: 'bounty', many: power } }];
       case 'bee': return [{ does: { k: 'bee', part: BEE.ahead } }];
+      case 'leaps': return [{ does: { k: 'dashes', many: power } }];
+      case 'shell': return [{ does: { k: 'shell', back: SHELL.back } }];
+      case 'magpie': return [{ does: { k: 'magpie', every: MAGPIE.every } }];
       case 'lures': return [{ does: { k: 'lures' } }];
       case 'whirls': return [{ does: { k: 'whirls', hits: WHIRLS.hits, damage: WHIRLS.damage } }];
       case 'softens': return [{ does: { k: 'softens', hits: SOFTENS.hits, part: 1 - SOFTENS.keeps } }];

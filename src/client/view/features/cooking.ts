@@ -1,6 +1,6 @@
 // The cooking fire: stones, logs and flames, a frame of tied sticks over them, and a pot that hangs from it. Ingredients hop in, it bubbles, and a dish comes out.
 import * as THREE from 'three';
-import { COOK_MS, COOKING, FLIP, isDishId, isPart, plainPart, type DishId, type Ingredient, type Part } from '../../../rules/dishes';
+import { COOK_MS, COOKING, FLIP, isDishId, isPart, mainPlant, type DishId, type Ingredient, type Part } from '../../../rules/dishes';
 import { beside, stepOf, TURN, type How } from '../../../rules/station';
 import { clamp, out3 } from '../../../rules/numbers';
 import type { ItemId } from '../../../rules/items';
@@ -155,7 +155,7 @@ function live(game: Game): Scene {
     const k = kit!, { x, z } = fire, y = heightAt(x, z), s = now / 1000 + fire.id * 1.7, job = cooks(fire, now), ms = job ? now - job.at : -1;
     const step = stepOf(fire), how: How = job?.how ?? 'pot', inPan = how === 'pan', inOven = how === 'oven';
     const boils = job !== null && how === 'pot' ? job : null, busy = job && ms < DONE ? clamp((ms - COOKING.hop * 2) / 600) : 0;
-    const landed = boils ? boils.mix.filter((_, i) => ms > COOKING.hop * (i + 1)).map(plainPart) : [], hot = boils ? busy : 0, out = job ? clamp((ms - DONE) / COOKING.reveal) : 0, isOut = job !== null && ms >= DONE;
+    const landed = boils ? boils.mix.filter((_, i) => ms > COOKING.hop * (i + 1)).map(mainPlant) : [], hot = boils ? busy : 0, out = job ? clamp((ms - DONE) / COOKING.reveal) : 0, isOut = job !== null && ms >= DONE;
     // The pot swings gently, and kicks each time something lands in it.
     const kick = boils ? boils.mix.reduce((sum, _, i) => { const t = ms - COOKING.hop * (i + 1); return sum + (t > 0 ? Math.exp(-t / 260) * Math.sin(t / 55) * 0.07 : 0); }, 0) + (isOut ? Math.exp(-(ms - DONE) / 300) * Math.sin((ms - DONE) / 50) * 0.08 : 0) : 0;
     const swing = 0.022 * Math.sin(s * 1.3) + kick + hot * 0.025 * Math.sin(s * 9), squash = 1 + hot * 0.025 * Math.sin(s * 17);
@@ -211,7 +211,7 @@ function live(game: Game): Scene {
       const t = clamp((ms - COOKING.hop * i) / (COOKING.hop * 1.0));
       if (ms > COOKING.hop * i && t < 1) for (const b of itemOf(id)) add(b, at(from.x + (to.x - from.x) * t, y + 0.7 + (over - y - 0.7) * t + Math.sin(Math.PI * t) * 1.0, from.z + (to.z - from.z) * t, 0.85 * (0.5 + 0.5 * Math.min(1, t * 4)) * (1 - 0.35 * t), [t * 5, i, t * 3]));
       const splash = (ms - COOKING.hop * (i + 1)) / 380;
-      if (splash > 0 && splash < 1) for (let n = 0; n < 6; n++) { const a = n / 6 * TAU + i; add(k.bubble[plainPart(id)], at(to.x + Math.sin(a) * (0.1 + 0.26 * splash), over + 0.05 + Math.sin(Math.PI * splash) * 0.3, to.z + Math.cos(a) * (0.1 + 0.26 * splash), 0.032 * (1 - splash * 0.7))); }
+      if (splash > 0 && splash < 1) for (let n = 0; n < 6; n++) { const a = n / 6 * TAU + i; add(k.bubble[mainPlant(id)], at(to.x + Math.sin(a) * (0.1 + 0.26 * splash), over + 0.05 + Math.sin(Math.PI * splash) * 0.3, to.z + Math.cos(a) * (0.1 + 0.26 * splash), 0.032 * (1 - splash * 0.7))); }
       // A mix that doesn't work throws them back to their cook.
       const back = (ms - DONE - i * 130) / 850;
       if (!job.dish && back > 0 && back < 1) for (const b of itemOf(id)) add(b, at(to.x + (from.x - to.x + (i - 1) * 0.35) * back, over + (y + 0.25 - over) * back + Math.sin(Math.PI * back) * 1.05, to.z + (from.z - to.z - (i - 1) * 0.35) * back, 0.6 + 0.2 * back, [-back * 6, i, back * 4]));
