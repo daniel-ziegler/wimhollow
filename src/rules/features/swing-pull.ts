@@ -20,7 +20,7 @@ export const PULL_SHAPES: { readonly [W in WeaponName]?: readonly PullShape[] } 
   acorn_shield: [pulls(50, 110, 0.25), pulls(50, 110, -0.25), pulls(80, 150)],
   silver_shield: [pulls(50, 110, 0.25), pulls(50, 110, -0.25), pulls(80, 160, 0.15)],
   edelweiss_spear: [pulls(60, 110), pulls(60, 110), pulls(70, 140), pulls(75, 190)],
-  storm_staff: [pulls(75, 120, 0.25), pulls(80, 130, 0.25), pulls(70, 70), pulls(70, 90), pulls(70, 90, 0.2), pulls(110, 180, 0.2)],
+  storm_staff: [pulls(75, 120, 0.25), pulls(80, 130, 0.25), pulls(70, 70), pulls(70, 90, 0.2), pulls(110, 180, 0.2)],
 };
 const USUAL = pulls(50, 100);
 export const pullShape = (weapon: WeaponName, move: number): PullShape => PULL_SHAPES[weapon]?.[move] ?? USUAL;
