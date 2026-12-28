@@ -1,6 +1,7 @@
 // Things in the prototype world that remember something: a chest that is open, a plant that has grown.
 // (objects.ts is older and simpler: decorations that people place, with nothing to remember.)
 
+import { HIDEAWAY, type HideawayLook } from './hideaways';
 import { ROCK_WIDE } from './mining';
 import { nearestOnWall } from './wall-forms';
 
@@ -108,6 +109,8 @@ export const THINGS = {
   landmark: { name: 'Landmark', radius: s => LANDMARK_RADIUS[s.look as LandmarkLook] ?? 0, state: { look: 'tent', turn: 0 } },
   /** The chest that a camp of imps guards. It fills up again: until says when. */
   camp_chest: { name: 'Camp chest', radius: 0.45, state: { region: '', open: false, until: 0 }, use: s => (s.open ? null : 'Open') },
+  /** A huge bud, a hollow log or a toppled cap with something in it. It fills up again: until says when. See features/finds.ts. */
+  hideaway: { name: 'Hiding place', radius: s => HIDEAWAY.looks[s.look as HideawayLook] ?? 0.6, state: { look: 'log', open: false, until: 0 }, use: s => (s.open ? null : 'Look inside') },
   /** The example. See features/testing.ts. */
   test_lamp: { name: 'Test lamp', radius: 0.25, state: { lit: false, until: 0 }, use: s => (s.lit ? 'Put out' : 'Light') },
 } as const satisfies Record<string, ThingInfo>;
