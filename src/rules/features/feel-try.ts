@@ -26,7 +26,7 @@ export const JOINTS = {
   answer: { from: 'offhand', to: 'weapon' },
   dash: { from: 'boots', to: 'weapon' },
   away: { from: 'weapon', to: 'boots' },
-  // Only with the newer kind of gear, where a pendant does its thing whenever energy is used for a right click.
+  // Only with the newer kind of gear, where a pendant does its thing when Shift lets its energy go.
   cast: { from: 'pendant', to: 'weapon' },
   feed: { from: 'weapon', to: 'pendant' },
 } as const satisfies Record<string, { from: WearSlot; to: WearSlot }>;
@@ -86,18 +86,19 @@ export function crowdText({ foes, still, apart, boss }: Crowd): string {
 const SEWN = {
   suns: { name: 'Suns on patches', pieces: [['moonsliver', 4, 4, 2], ['yellow_pendant', 4, 3, 0], ['leather_boots', 2, 0, 2], ['fire_patch', 5, 6, 2], ['ladybird', 5, 5, 2], ['sun_button', 5, 4, 0], ['mosquito', 3, 4, 0], ['sun_button', 5, 3, 1], ['sunflower', 6, 4, 0]] },
   keen: { name: 'Simple ones', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 2, 0, 0], ['leather_boots', 5, 3, 0], ['fire_patch', 3, 5, 3], ['mosquito', 2, 2, 0], ['lucky_penny', 2, 3, 0], ['stag_beetle', 2, 4, 0], ['root_knot', 3, 1, 1], ['dragonfly', 5, 1, 3], ['pocket_watch', 0, 0, 0]] },
-  dash: { name: 'Dash chain', pieces: [['moonsliver', 3, 0, 3], ['yellow_pendant', 1, 3, 0], ['leather_boots', 0, 1, 3], ['fireball_patch', 1, 1, 0], ['firecracker', 2, 1, 0], ['slingshot', 3, 1, 3], ['fire_patch', 6, 0, 2]] },
-  hits: { name: 'Every 4th hit', pieces: [['moonsliver', 0, 2, 3], ['yellow_pendant', 5, 2, 2], ['leather_boots', 2, 5, 2], ['woodpecker', 3, 0, 1], ['domino', 3, 1, 1], ['firefly', 3, 2, 2], ['knife_patch', 4, 2, 1], ['fireball_patch', 5, 1, 0], ['firecracker', 6, 1, 3], ['fire_patch', 1, 1, 1]] },
-  kills: { name: 'Defeated enemies', pieces: [['moonsliver', 0, 0, 3], ['yellow_pendant', 3, 5, 3], ['leather_boots', 2, 1, 3], ['crow_feather', 0, 4, 0], ['snowball', 1, 4, 0], ['firecracker', 2, 4, 1], ['bolt_patch', 2, 5, 0], ['lightning_patch', 3, 0, 2]] },
+  dash: { name: 'Dash chain', pieces: [['moonsliver', 3, 0, 3], ['yellow_pendant', 1, 3, 0], ['leather_boots', 0, 1, 3], ['fireball_patch', 1, 1, 0], ['firecracker', 2, 1, 0], ['slingshot', 3, 1, 3], ['fire_patch', 6, 0, 2], ['bead_string', 1, 2, 0]] },
+  hits: { name: 'Every 4th hit', pieces: [['moonsliver', 0, 2, 3], ['yellow_pendant', 5, 2, 2], ['leather_boots', 2, 5, 2], ['woodpecker', 3, 0, 1], ['domino', 3, 1, 1], ['firefly', 3, 2, 2], ['knife_patch', 4, 2, 1], ['fireball_patch', 5, 1, 0], ['firecracker', 6, 1, 3], ['fire_patch', 1, 1, 1], ['glass_bead', 6, 2, 2]] },
+  kills: { name: 'Defeated enemies', pieces: [['moonsliver', 0, 0, 3], ['yellow_pendant', 3, 5, 3], ['leather_boots', 2, 1, 3], ['crow_feather', 0, 4, 0], ['snowball', 1, 4, 0], ['firecracker', 2, 4, 1], ['bolt_patch', 2, 5, 0], ['lightning_patch', 3, 0, 2], ['glass_bead', 3, 4, 0]] },
   jar: { name: 'Jam Jar and echo', pieces: [['moonsliver', 1, 4, 3], ['yellow_pendant', 4, 2, 3], ['leather_boots', 2, 0, 1], ['woodpecker', 4, 4, 3], ['echo_shell', 4, 3, 0], ['jam_jar', 5, 3, 3], ['fireball_patch', 5, 2, 2], ['fire_patch', 3, 3, 1]] },
   hurt: { name: 'Hedgehog', pieces: [['acorn_maul', 5, 2, 3], ['yellow_pendant', 2, 2, 3], ['leather_boots', 3, 2, 3], ['hedgehog', 1, 3, 3], ['domino', 2, 4, 0], ['balm_leaf', 4, 3, 0], ['firecracker', 1, 2, 1], ['healing_patch', 2, 3, 1], ['life_patch', 5, 1, 1]] },
-  echoes: { name: 'Many ghosts', pieces: [['moonsliver', 4, 4, 1], ['yellow_pendant', 1, 4, 1], ['leather_boots', 6, 0, 3], ['woodpecker', 4, 3, 2], ['domino', 2, 3, 1], ['echo_shell', 2, 4, 1], ['echo_shell', 1, 3, 2], ['slingshot', 3, 4, 0], ['fire_patch', 5, 5, 3]] },
+  echoes: { name: 'Many ghosts', pieces: [['moonsliver', 4, 4, 1], ['yellow_pendant', 1, 4, 1], ['leather_boots', 6, 0, 3], ['woodpecker', 4, 3, 2], ['domino', 2, 3, 1], ['echo_shell', 2, 4, 1], ['echo_shell', 1, 3, 2], ['slingshot', 3, 4, 0], ['fire_patch', 5, 5, 3], ['bead_string', 1, 5, 2]] },
   // Fire and Lightning on the weapon, Life on the boots, and Lightning on a Firecracker.
   turned: { name: 'Element patches', pieces: [['moonsliver', 6, 3, 2], ['leather_boots', 5, 1, 2], ['fire_patch', 6, 6, 3], ['lightning_patch', 5, 4, 0], ['life_patch', 6, 2, 3], ['firecracker', 2, 6, 0], ['woodpecker', 3, 6, 2], ['lightning_patch', 2, 5, 1]] },
   // For the newer kind of gear: yellow energy for small things again and again, blue for big ones with two elements at once, and one that heals.
-  quick: { name: 'Yellow: knives and bolts', pieces: [['moonsliver', 1, 2, 3], ['yellow_pendant', 4, 6, 1], ['leather_boots', 3, 5, 0], ['fire_patch', 0, 2, 0], ['knife_patch', 6, 3, 3], ['woodpecker', 5, 3, 0], ['lightning_patch', 6, 2, 1], ['bolt_patch', 3, 6, 1]] },
+  quick: { name: 'Yellow: knives and bolts', pieces: [['moonsliver', 0, 6, 3], ['yellow_pendant', 0, 2, 0], ['leather_boots', 2, 1, 1], ['fire_patch', 0, 5, 1], ['knife_patch', 0, 1, 1], ['woodpecker', 0, 0, 1], ['lightning_patch', 1, 1, 2], ['bolt_patch', 1, 2, 2]] },
   deep: { name: 'Blue: Fire and Lightning at once', pieces: [['greatsword', 3, 5, 1], ['blue_pendant', 1, 0, 3], ['clover_boots', 1, 4, 3], ['fire_patch', 6, 6, 3], ['lightning_patch', 4, 4, 1], ['life_patch', 1, 6, 3], ['fireball_patch', 0, 5, 2], ['firefly', 2, 5, 0]] },
-  mender: { name: 'Blue: heals when you get hurt', pieces: [['bellringer', 0, 3, 0], ['blue_pendant', 4, 4, 0], ['leather_boots', 5, 0, 0], ['life_patch', 1, 2, 1], ['healing_patch', 3, 4, 2], ['hedgehog', 3, 3, 1], ['firecracker', 2, 4, 0], ['fire_patch', 2, 3, 1]] },
+  linked: { name: 'Blue: four patches on one pendant', pieces: [['moonsliver', 0, 1, 0], ['blue_pendant', 2, 4, 3], ['leather_boots', 4, 0, 1], ['woodpecker', 4, 5, 3], ['domino', 4, 3, 2], ['fireball_patch', 3, 4, 0], ['knife_patch', 3, 3, 0], ['firecracker', 4, 2, 3], ['bolt_patch', 3, 1, 2], ['bead_string', 1, 2, 0], ['glass_bead', 2, 3, 1]] },
+  mender: { name: 'Blue: heals when you get hurt', pieces: [['bellringer', 0, 3, 0], ['blue_pendant', 4, 4, 0], ['leather_boots', 5, 0, 0], ['life_patch', 1, 2, 1], ['healing_patch', 3, 4, 2], ['hedgehog', 3, 3, 1], ['firecracker', 2, 4, 0], ['fire_patch', 2, 3, 1], ['bead_string', 2, 5, 0]] },
   // For the tags: 2, 4 and 8 of each, and 4 of two at once.
   fire2: { name: '2 Fire', pieces: [['moonsliver', 3, 1, 3], ['yellow_pendant', 6, 6, 2], ['leather_boots', 0, 2, 1], ['fire_patch', 2, 1, 0]] },
   fire4: { name: '4 Fire', pieces: [['moonsliver', 3, 0, 3], ['yellow_pendant', 6, 2, 3], ['leather_boots', 6, 3, 1], ['fire_patch', 4, 1, 3], ['candle', 3, 1, 3], ['firecracker', 5, 2, 2]] },
@@ -143,10 +144,15 @@ export const TAG_BOARDS = ['fire2', 'fire4', 'fire8', 'lightning2', 'lightning4'
 export type SewnId = keyof typeof SEWN;
 export const SEWN_IDS = Object.keys(SEWN) as SewnId[];
 /** The ones made for a pendant full of energy come first. */
-const FIRST = ['quick', 'deep', 'mender'] as const satisfies readonly SewnId[];
+const FIRST = ['linked', 'quick', 'deep', 'mender'] as const satisfies readonly SewnId[];
 export const sewnNow = () => [...FIRST, ...SEWN_IDS.filter(id => !(FIRST as readonly SewnId[]).includes(id))];
 /** A whole board as it lies. */
-export const sewnBoard = (id: SewnId): Board => boardWith(rowsNow(SEWN[id].pieces));
+export function sewnBoard(id: SewnId): Board {
+  const old = laid.get(id), made = old ?? connected(boardWith(rowsNow(SEWN[id].pieces)));
+  if (!old) laid.set(id, made);
+  return made;
+}
+const laid = new Map<SewnId, Board>();
 /** Those without a pendant get the yellow one, where there is room. */
 function rowsNow(rows: readonly Row[]): readonly Row[] {
   if (rows.some(([item]) => PIECES[item]!.free && energyIn(item))) return rows;
@@ -228,9 +234,49 @@ function boardOfPieces(pieces: readonly Placed[]): Board {
   const first = coveredBy(PATCH, best).map(String);
   return { ...board, patch: best, spaces: pockets.filter(c => !first.includes(c)).map(c => c.split(',').map(Number) as [number, number]) };
 }
+/** The same board with every patch that uses energy connected to the pendant: it finds the spot for the pendant that takes the fewest Glass Beads, and lays those. Nothing else moves or changes. */
+function connected(board: Board): Board {
+  const dry = (b: Board) => { const { off } = work(b); return [...off].flatMap(([id, by]) => (id === by ? [id] : [])); };
+  if (!SPIRIT.on || !dry(board).length) return board;
+  const at = board.pieces.findIndex(p => wornIn(p.item) === 'pendant'), last = board.pieces.length, was = doing(board, last, true);
+  let best = board, least = Infinity;
+  for (const pendant of at < 0 ? [] : [board.pieces[at]!, ...onto(board.pieces[at]!.item, Array.from({ length: FIELD * FIELD }, (_, i) => [i % FIELD, Math.floor(i / FIELD)] as const))]) {
+    if (!cellsOf(pendant).every(c => c[0] >= 0 && c[1] >= 0 && c[0] < FIELD && c[1] < FIELD && !board.pieces.some((p, i) => i !== at && cellsOf(p).some(o => String(o) === String(c))))) continue;
+    let pieces = board.pieces.map((p, i) => (i === at ? pendant : p)), left = dry(boardOfPieces(pieces));
+    while (left.length && pieces.length - last < Math.min(least, 6)) {
+      const beads = way(pieces, left);
+      if (!beads) break;
+      pieces = [...pieces, ...beads]; left = dry(boardOfPieces(pieces));
+    }
+    const beads = pieces.length - last;
+    if (left.length || beads >= least) continue;
+    const next = boardOfPieces(pieces);
+    if (doing(next, last, false) !== was) continue;
+    best = next; least = beads;
+    if (!beads) break;
+  }
+  return best;
+}
+/** The fewest Glass Beads from what has energy to one of these, or null if there is no way. */
+function way(pieces: readonly Placed[], to: readonly number[]): Placed[] | null {
+  const taken = new Map(pieces.flatMap((p, id) => cellsOf(p).map(c => [String(c), id] as const))), { flows } = work(boardOfPieces(pieces)), source = pieces.findIndex(p => energyIn(p.item) !== null), from = new Map<string, readonly [number, number] | null>();
+  const next = [...new Set([source, ...flows.filter(f => !f.draws).map(f => f.to)])].flatMap(id => cellsOf(pieces[id]!)).map(c => { from.set(String(c), null); return c as readonly [number, number]; });
+  for (const c of next) for (const [dx, dy] of WAYS) {
+    const n = [c[0] + dx, c[1] + dy] as const, key = String(n), there = taken.get(key);
+    if (n[0] < 0 || n[1] < 0 || n[0] >= FIELD || n[1] >= FIELD || from.has(key)) continue;
+    if (there !== undefined) {
+      if (!to.includes(there)) continue;
+      const beads: Placed[] = [];
+      for (let b: readonly [number, number] | null | undefined = c; b && from.get(String(b)); b = from.get(String(b))) beads.push({ item: 'glass_bead', x: b[0], y: b[1], turn: 0 });
+      return beads.length ? beads : null;
+    }
+    from.set(key, c); next.push(n);
+  }
+  return null;
+}
 /** Whether everything on it does what was asked, and nothing more. */
 function does(pieces: readonly Placed[], wants: readonly Want[], pendant: boolean): boolean {
-  const { cores } = work(boardOfPieces(pieces)), patches = pieces.length - wants.length;
+  const { cores } = work(boardOfPieces(pieces), true), patches = pieces.length - wants.length;
   if (pendant && !cores.weapon?.element) return false;
   return wants.every(({ from, to }, i) => {
     const id = patches + i, on = Object.entries(cores).filter(([, core]) => core.added.some(a => a.from === id)).map(([slot]) => slot);
@@ -254,19 +300,19 @@ export function boardOfFeel(feel: Feel): Board | null {
   const key = JSON.stringify([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...JOINT_IDS.map(j => feel.joints[j] ?? null), feel.suns ?? [], feel.turns ?? [], feel.tops ?? 0, feel.ways ?? []]), old = found.get(key);
   if (old !== undefined) return old;
   const made = (feel.turns ?? []).reduce<Board | null>((b, turn) => b && turned(b, turn), search(feel)), topped = Array.from({ length: feel.tops ?? 0 }).reduce<Board | null>(b => b && shine(b, 'spinning_top'), made), grown = WAYS_TO.filter(w => feel.ways?.includes(w)).reduce<Board | null>((b, way) => b && shine(b, way), topped);
-  const board = SUNS.filter(s => feel.suns?.includes(s)).reduce<Board | null>((b, sun) => b && shine(b, sun), grown);
+  const sunny = SUNS.filter(s => feel.suns?.includes(s)).reduce<Board | null>((b, sun) => b && shine(b, sun), grown), board = sunny && connected(sunny);
   found.set(key, board);
   return board;
 }
-/** What everything on a board does for something else, but for the last piece. */
-const doing = (board: Board, last: number) => { const { cores, off } = work(board); return JSON.stringify([Object.entries(cores).map(([slot, c]) => [slot, c.added.filter(a => a.from < last).map(a => `${a.from} ${a.does} ${a.pays ?? a.sets ?? a.setBy ?? a.joins ?? ''}`).sort()]).sort(), off.size]); };
+/** What everything on a board does for something else, but for what comes from `last` on. It goes by how the board is once it is connected. */
+const doing = (board: Board, last: number, wired = true) => { const { cores, off } = work(board, wired); return JSON.stringify([Object.entries(cores).map(([slot, c]) => [slot, c.added.filter(a => a.from < last).map(a => `${a.from} ${a.does} ${a.pays ?? a.sets ?? a.setBy ?? a.joins ?? ''}`).sort()]).sort(), off.size]); };
 /** The same board with an element patch that points at this piece and changes nothing else. */
 function turned(board: Board, turn: Turn): Board | null {
   const [e, to] = turn.split('.') as [Element, 'weapon' | 'boots'], last = board.pieces.length, was = doing(board, last), at = board.pieces.find(p => wornIn(p.item) === to);
   if (at) for (const patch of onto(`${e}_patch`, beside(at))) {
     if (patch.x < 0 || patch.y < 0 || patch.x >= FIELD || patch.y >= FIELD || board.pieces.some(p => cellsOf(p).some(c => c[0] === patch.x && c[1] === patch.y))) continue;
     const next = boardOfPieces([...board.pieces, patch]);
-    if (work(next).cores[to]?.elements.includes(e) && doing(next, last) === was) return next;
+    if (work(next, true).cores[to]?.elements.includes(e) && doing(next, last) === was) return next;
   }
   return null;
 }
@@ -277,7 +323,7 @@ function shine(board: Board, sun: Sun | Way | 'spinning_top'): Board | null {
   for (let y = 0; y < FIELD; y++) for (let x = 0; x < FIELD; x++) for (let turn = 0; turn < (sun === 'sunflower' ? 1 : 4); turn++) {
     const laid = { item: sun, x, y, turn }, under = cellsOf(laid);
     if (under.some(([a, b]) => a < 0 || b < 0 || a >= FIELD || b >= FIELD || board.pieces.some(p => cellsOf(p).some(c => c[0] === a && c[1] === b)))) continue;
-    const next = boardOfPieces([...board.pieces, laid]), { cores, areas } = work(next);
+    const next = boardOfPieces([...board.pieces, laid]), { cores, areas } = work(next, true);
     const good = sun === 'sunflower' ? areas.find(a => a.from === last)?.feels.length ?? 0 : cores.weapon?.added.some(a => a.from === last) ? 3 : cores.offhand?.added.some(a => a.from === last) ? 2 : cores.pendant?.added.some(a => a.from === last) ? 1 : 0;
     if (good > most && doing(next, last) === was) { best = next; most = good; }
   }

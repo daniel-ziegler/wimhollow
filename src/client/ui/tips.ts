@@ -45,7 +45,9 @@ const pockets = (n: number) => (n ? `${n} ${n === 1 ? 'pocket' : 'pockets'}` : '
 /** What kind of patch it is stands first: "Bug · 1 pocket", "Bird · Chain starter · 1 pocket". */
 const patch = (is: string) => (item: ItemId, about: string, ...does: string[]): TipText => { const kind = KINDS[item]; return { is: `${[...(kind ? [KIND_NAMES[kind]] : []), ...(kind && is === 'Charm' ? [] : [is]), pockets(roomOf(item))].join(' · ')}`, about, does }; };
 const charm = patch('Charm'), starter = patch('Chain starter'), chained = patch('Chain'), area = patch('Area'), joins = patch('Connector');
-const holds = (kind: Energy, how: string, shift: string): TipText => ({ does: [`Holds ${ENERGIES[kind].name}, for right clicks and patches that need it. ${how}`, `${RELEASES[kind].name}: ${shift}. Cooldown ${seconds(RELEASES[kind].wait)}.`] });
+/** What connectors for spirit energy do, in any shape. */
+const BEADS = 'Passes spirit energy on from your pendant to every patch and connector that touches it. It does nothing else.';
+const holds = (kind: Energy, how: string, shift: string): TipText => ({ does: [`Holds ${ENERGIES[kind].name}, for Shift and for patches that draw on it. ${how}`, `${RELEASES[kind].name}: ${shift}. Cooldown ${seconds(RELEASES[kind].wait)}.`] });
 /** hits: what it does without the newer gear, where only three of them are. */
 const turner = (e: Element, hits?: string): TipText => ({ is: `Element · ${pockets(roomOf(`${e}_patch`))}`, get does() { return [row('gains', 'In front', `turns into ${ELEMENTALS[e].name}`), ...(hits && !SPIRIT.on ? [hits] : [elementText(e).join(' ')])]; } });
 const bender = (item: ItemId, ...does: string[]): TipText => ({ is: `Charm · ${pockets(roomOf(item))}`, does });
@@ -91,7 +93,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   silver_knives: 'Damage from a few steps away, in turns with your main hand.', wooden_quiver: 'Every bow needs one.',
   leather_boots: 'Getting out of the way.', clover_boots: 'Getting around faster, and luck for mining and woodcutting.',
   fire_pendant: 'More damage to one enemy.', lightning_pendant: 'Damage to groups.', life_pendant: 'Healing yourself or a friend in a fight.',
-  buckle: 'Getting two moves out of one button.', forked_twig: 'Sharing one strong patch between two pieces of gear.', root_knot: 'Gear that has no room left for patches.', raindrop: 'Using a strong charm twice.', twine: 'Reaching gear that a patch doesn’t touch.',
+  buckle: 'Getting two moves out of one button.', forked_twig: 'Sharing one strong patch between two pieces of gear.', root_knot: 'Gear that has no room left for patches.', raindrop: 'Using a strong charm twice.', twine: 'Reaching gear that a patch doesn’t touch.', glass_bead: 'More patches that use energy than fit around your pendant.', bead_string: 'Energy for the other side of your patchwork.', bead_corner: 'Energy around a corner.',
   bramble_thorn: 'The most damage for one pocket, if its left side stays empty.', quick_feather: 'Making your favorite gear faster at the cost of another piece.', puffcap: 'Hitting or healing more at once.', twin_cherry: 'Pendants and other strong single uses.', grumpy_stone: 'Heavy hits that don’t need to be fast.', magpie_nest: 'Patchworks full of patches.',
   ladybird: 'A small bonus for two pieces, with no penalty.', shy_snail: 'Patchworks with empty pockets.', queen_bee: 'Using long cooldowns more often.', firefly: 'Using your gear in turns.', balm_leaf: 'Healing without a healing weapon.',
   acorn_rattle: 'Tanks. Turned over, for healers and fighters whom enemies should leave alone.', bluebell: 'Tanks and anyone who fights close to friends.', beehive: 'Patchworks with several bugs.', sun_button: 'Making everything that one piece of gear or one patch does stronger, with no penalty.', sunflower: 'Gear and strong patches close together.', hot_coal: 'Several pieces of gear close together.',
@@ -136,7 +138,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   lightning_pendant: { does: ['Throws lightning that jumps on to more enemies.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its Combo deals ${LIGHTNING.bolt} more and Stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
   life_pendant: { does: ['Heals the friend you point at, or whoever in range has the least health left. That may be you.', `An attached main hand has Life Steal: ${percent(LIFE.steal.part)} of its damage. Attached to a Wooden Staff, Silver Wand or Wooden Sickle, it lets them heal friends.`, `Attached boots deal ${TRAIL.damage} damage.`] },
   // Spirit energy. The numbers are in rules/spirit.ts.
-  yellow_pendant: holds('yellow', 'Little of it, and it comes back fast, also in a fight.', `for ${seconds(RELEASES.yellow.lasts)}, every swing that hits gives back ${RELEASES.yellow.gives}`),
+  yellow_pendant: holds('yellow', 'Little of it, and it comes back fast, also in a fight.', `costs ${RELEASES.yellow.costs}. For ${seconds(RELEASES.yellow.lasts)}, every swing that hits gives back ${RELEASES.yellow.gives}`),
   blue_pendant: holds('blue', 'A lot of it, but in a fight it comes back slowly.', `spends ${RELEASES.blue.costs}, and your next right click is ${RELEASES.blue.stronger} times as strong. With a shield, the next blow you block goes back instead`),
   // One for each element. They say what every hit with it does, so that the same goes for a weapon, a dash and a burst.
   fireball_patch: chained('fireball_patch', '', onTrigger(`throws a Fireball for ${THROW.damage} damage, and ${THROW.near} to enemies beside it. They Burn. Then it triggers the patch in front.`), once(CHAIN.rests.casts)),
@@ -156,6 +158,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   forked_twig: joins('forked_twig', 'Passes the patch that points at it on to 2 pieces of gear, at full strength for each.'),
   root_knot: joins('root_knot', '', front(`${PIECES.root_knot!.room} more patches can be attached`)),
   raindrop: joins('raindrop', 'Copies the charm behind it for the gear in front, with its penalty.'),
+  glass_bead: joins('glass_bead', BEADS), bead_string: joins('bead_string', BEADS), bead_corner: joins('bead_corner', BEADS),
   twine: joins('twine', 'Passes the patch that points at it on to the gear at its other end.'),
   // Charms, bugs and areas. What one does to a certain piece is said by board-text.ts, once it is on the patchwork.
   bramble_thorn: charm('bramble_thorn', '', front(`${signed(sewn('bramble_thorn').push!.stronger!)} ${BOTH}`), row('pays', 'Gear on its left', COST), row('pays', 'Patch on its left', 'stops working')),
