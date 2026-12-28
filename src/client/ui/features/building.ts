@@ -5,6 +5,7 @@ import { costOf, inReach, isStone, isWall, PIECES, placeFor, planFor, STONE_PIEC
 import { holds } from '../../../rules/items';
 import { edgeAt, pieceAt, placeOf } from '../../../rules/spots';
 import { nearestOn, thingInfo, type Thing } from '../../../rules/things';
+import { floorParts } from '../../../rules/floor-parts';
 import { CURVE, DIAGONAL, formOf, LARGE_CURVE, pathOf, STRAIGHT, TURNS, type Form } from '../../../rules/wall-forms';
 import { wand, type Aim, type WandTool } from '../../building';
 import './building.css';
@@ -116,7 +117,9 @@ export const building: StartScreen = app => {
     if (tool === 'take') { const thing = pieceUnder(at); return thing && inReach(position, thing) && (wand.kit === 'wand' || isStone(thing.kind)) ? { take: thing } : null; }
     const under = tool === 'door' || tool === 'stone_gate' ? pieceUnder(at) : undefined, { x, z } = under && under.kind !== 'floor' ? under : at, place = placeFor(tool, x, z, wand.form, wand.turn);
     if (!inReach(position, place)) return null;
-    const plan = planFor(land, people(), tool, x, z, wand.form, wand.turn), there = pieceAt(land, tool === 'floor' ? 'floor' : 'edge', place), done = there?.kind === tool && (!place.form || (formOf(there.state) === place.form && Number(there.state.turn) === place.turn));
+    const plan = planFor(land, people(), tool, x, z, wand.form, wand.turn), there = pieceAt(land, tool === 'floor' ? 'floor' : 'edge', place), filled = tool === 'floor' && !there && land.cutOn(Math.floor(place.x), Math.floor(place.z)) !== undefined && floorParts(land.things.values()).some(p => p.x === place.x - 0.5 && p.z === place.z - 0.5);
+    // A floor beside a slanting or curved wall has filled the tile up to it already.
+    const done = filled || there?.kind === tool && (!place.form || (formOf(there.state) === place.form && Number(there.state.turn) === place.turn));
     return { build: tool, plan: plan ?? place, allowed: plan !== null && (plan.instead !== undefined || holds(bag, costOf(tool, place.form))), done };
   };
   /** Does it. Returns whether it could. */
