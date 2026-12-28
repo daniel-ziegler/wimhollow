@@ -2,6 +2,7 @@
 // Fire is the slash itself, out of the same living fire as on the blade (one-flame.ts). Only its front flies. Each spot that the front passed goes on burning there for a moment and rises, as behind a swing (blaze.ts). Both have the same grain, long streaks along the slash, so that it reads as one cut. So nothing in it is a picture that is moved along. It throws sparks and drips flames. The others are drawn over its air with the drawing that their swings have (TRAIL in edge.ts).
 import * as THREE from 'three';
 import { clamp, mix, smooth } from '../../rules/numbers';
+import { TRY } from '../address';
 import { tuned } from '../tune';
 import type { FlameBox } from '../view/flame-box';
 import { aboveYou } from '../view/mountain/ground';
@@ -10,6 +11,8 @@ import type { Element } from './look';
 import type { OneFlame } from './one-flame';
 import { UNDER } from './one-flame';
 
+/** Whether elements make the slash. Tobias still tries this in /?test=feel, so elsewhere it stays the wind of the blade in the color of the element. Make it `true` once the entry `slash-elements` is marked "Feels good". */
+export const MADE: boolean = TRY.includes('show=feel');
 export const FLOWN = tuned('moonsliver', 'The element on the slash that flies', { wake: 120, sparks: 0.5, drips: 1, burns: 700, stays: 2600, others: 1, across: 0, inner: 0 }, {
   wake: ['How long the air burns behind the slash, ms', 30, 400], sparks: ['How many sparks fly off', 0, 3], drips: ['How much it leaves on its way', 0, 3], burns: ['How long most flames burn on the ground, ms', 100, 2000], stays: ['How long a few of them burn, ms', 300, 5000], others: ['How strong the other elements are on it', 0, 1.5],
   across: ['Grain of the fire: 0 along the slash, 1 across it', 0, 1], inner: ['Brightest: 0 at the front, 1 on the inside', 0, 1],
@@ -121,7 +124,7 @@ export class FlyingSlashes {
   /** How much of its air is seen under an element, which draws the rest. */
   airOf(e: Element) { return AIR[e] ?? 1; }
   /** One of each, to be made ready before the first one flies. */
-  ready(): THREE.Object3D[] { return [...(['fire', 'lightning', 'life', 'wind', 'shadow', 'radiance'] as const).map(e => new THREE.Mesh(strip(), this.paint(e))), new THREE.Mesh(sheet(), this.burnt), ...this.rains.map(([, mesh]) => new THREE.Mesh(mesh.geometry, mesh.material))]; }
+  ready(): THREE.Object3D[] { return !MADE ? [] : [...(['fire', 'lightning', 'life', 'wind', 'shadow', 'radiance'] as const).map(e => new THREE.Mesh(strip(), this.paint(e))), new THREE.Mesh(sheet(), this.burnt), ...this.rains.map(([, mesh]) => new THREE.Mesh(mesh.geometry, mesh.material))]; }
   clear() { for (const key of [...this.all.keys()]) this.drop(key); for (const { mesh } of this.wakes.values()) { mesh.removeFromParent(); mesh.geometry.dispose(); } this.wakes.clear(); this.drops.length = 0; }
   private drop(key: object) { const s = this.all.get(key)!; s.mesh.removeFromParent(); s.mesh.geometry.dispose(); s.mesh.material.dispose(); this.all.delete(key); }
 
