@@ -3,6 +3,7 @@
 import type { PatchworkNews } from '../../../rules/features/patchwork';
 import { buildFrom } from '../../../rules/features/build';
 import { MOMENT } from '../../../rules/features/between';
+import { isFor, regeared, type Layouts } from '../../../rules/refit';
 import { energyIn, ITEMS, listItems, type ItemId } from '../../../rules/items';
 import { cellsOf, coveredBy, drawOf, FIELD, fits, isDry, isPatch, keyOf, mostOf, NEW_BOARD, pack, PATCH, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, squaresOf, unpack, WAYS, within, work, wornIn, wornOn, zoneOf, type Area, type Board, type Cell, type Element as Kind, type Placed, type Shown, type Spot, type Working } from '../../../rules/patchwork';
 import { percent } from '../stats';
@@ -13,7 +14,7 @@ import { aside, onTrigger, row, type Tone } from '../rows';
 import { gainsOf } from '../gains';
 import { shapedArt } from '../shaped-art';
 import { stripAt } from '../sideways';
-import { pageWears } from '../quick-gear';
+import { wearsAtOnce } from '../quick-gear';
 import { statsWith } from '../stats';
 import { chainRow, chainsOn } from '../chain-text';
 import { aboutOf, INSTEAD, kindLine, PICTURE, tipBody, tipText } from '../tip';
@@ -24,7 +25,7 @@ import './patchwork.css';
 import { appears, auras, back, bridge, edgeLit, GROUND, halo, LINE, linen, MOTES, seam, veil, type Helps } from './patchwork-cloth';
 import { allOf, clothAt, clothsOf, clusterAt, framed, handleOf, inGroup, joined, placeGroup, toggled } from './patchwork-group';
 import { mostLogical, OTHERWISE, SNAP, type Spot as Near } from './patchwork-snap';
-import { backAgain, fliers, SWAPS, play, swapMark, swapped, swapWays, type Swap } from './patchwork-swap';
+import { backAgain, between, fliers, SWAPS, play, swapMark, swapped, swapWays, type Swap } from './patchwork-swap';
 import { besideIt, isFirst, roomForPiece, roomForPockets, ShowsHow, tints, verdict, wasFirst, whyNoRoom } from './patchwork-place';
 import { sumCards } from './patchwork-sum';
 import type { StartScreen } from './screen';
@@ -241,6 +242,8 @@ export const patchwork: StartScreen = app => {
   /** What the very first patch does, right after somebody put it on. */
   let praise = '';
   /** What makes room right now for what is held, and what was just let go. */
+  /** How the board was with other gear, see regeared(), and the last one worked out for a piece in hand. */
+  let layouts: Layouts = [], regears: { on: Board; item: ItemId; tried: Try | null } | null = null;
   let made: Swap | undefined, dropped: { swap: Swap; placed: Placed | null } | null = null;
   const asItLies = (p: Placed) => `${back(p.item, cellsOf(p))}${art(p)}${side(p)}`;
   const how = new ShowsHow(element);
@@ -297,8 +300,7 @@ export const patchwork: StartScreen = app => {
       const found = placeGroup(board, h.cells, h.at, [hx, hy], way), after = found && settled(found.board);
       // Nothing may get lost only because something was moved.
       if (!found || !after || after.pieces.length < board.pieces.length || after.spaces.length < board.spaces.length) return { board, cells: h.cells, ok: false, placed: null };
-      const others = after.pieces.filter(p => !inGroup(found.cells, p)), stays = (p: Placed, all: readonly Placed[]) => all.some(o => o.item === p.item && o.x === p.x && o.y === p.y && o.turn === p.turn), was = board.pieces.filter(p => !inGroup(h.cells, p)), goes = was.filter(p => !stays(p, others)), came = others.filter(p => !stays(p, was));
-      const moves = goes.flatMap(from => { const i = came.findIndex(p => p.item === from.item); return i < 0 ? [] : [{ from, to: came.splice(i, 1)[0]! }]; });
+      const { moves } = between(board.pieces.filter(p => !inGroup(h.cells, p)), after.pieces.filter(p => !inGroup(found.cells, p)));
       return { board: after, cells: found.cells, ok: true, placed: null, ...(moves.length && { pushes: { board: after, moves, bags: [] } }), group: { what: 'group', cells: found.cells, at: found.pivot } };
     }
     const shape = h.what === 'piece' ? pieceOf(h.item)!.cells : h.what === 'patch' ? PATCH : [[0, 0] as const], at = coveredBy(shape, { x: 0, y: 0, turn: way })[grabbed]!, spot: Spot = { x: hx - at[0], y: hy - at[1], turn: way };
@@ -336,10 +338,21 @@ export const patchwork: StartScreen = app => {
     }
     return found;
   }
+  /** Gear from the list, right over what is worn in its slot, takes its place. The patchwork around it stays as whole as it can, as when it is put on anywhere else. */
+  function regear(h: Held, at: Cell): Try | null {
+    const slot = h.what === 'piece' && h.from < 0 && !turned ? wornIn(h.item) : null, old = slot && board.pieces.find(p => wornIn(p.item) === slot);
+    if (h.what !== 'piece' || !old || !cellsOf(old).some(c => c[0] === at[0] && c[1] === at[1])) return null;
+    if (regears?.on === board && regears.item === h.item) return regears.tried;
+    const pieces = [...board.pieces.filter(p => p !== old), { ...old, item: h.item }], after = settled(regeared(board, layouts, wornOn({ ...board, pieces })).board), placed = after.pieces.find(p => p.item === h.item), { moves, bags } = between(board.pieces.filter(p => isPatch(p.item)), after.pieces.filter(p => isPatch(p.item)));
+    regears = { on: board, item: h.item, tried: placed ? { board: after, cells: cellsOf(placed), ok: true, placed, ...((moves.length || bags.length) && { pushes: { board: after, moves, bags } }) } : null };
+    return regears.tried;
+  }
   /** What the swap does, in words. */
   const swapText = ({ moves, bags }: Swap, h: Held) => { const names = (all: readonly ItemId[]) => all.map(item => ITEMS[item].name).join(' and '); return [...(moves.length ? [`${'from' in h && h.from < 0 ? 'Moves aside:' : 'Swaps with'} ${names(moves.map(m => m.from.item))}`] : []), ...(bags.length ? [`${names(bags.map(p => p.item))} ${bags.length > 1 ? 'go' : 'goes'} back to your patches`] : [])].join('. '); };
   /** What comes of letting go there: where there is no room, it changes places with what is in the way. */
   function best(h: Held, at: Cell): Try {
+    const other = regear(h, at);
+    if (other) return other;
     const plain = fitting(h, at), near = snapped(h, at, plain);
     if (plain.ok) return near ?? plain;
     // Right on something, they change places. Closer to its edge, a free spot beside it comes first.
@@ -535,7 +548,7 @@ export const patchwork: StartScreen = app => {
     const loose = shown.pieces.flatMap((p, id) => { const why = whyNot(shown, id, does_); return why ? [`<b>${ITEMS[p.item].name}</b><br>${why}`] : []; });
     const line = fights ? 'You can change your patchwork 6 seconds after a fight.' : sorry ? sorry
       : preview && h!.what === 'group' ? preview.ok ? changes(before, after).join('<br>') || 'Everything keeps working as it did.' : 'There is no room for all of it here.'
-      : preview ? preview.ok ? `${preview.swap ? `<b>${swapText(preview.swap, h!)}.</b><br>` : ''}${comes()}` : `${reasonOf(h!, preview.cells)}.`
+      : preview ? preview.ok ? `${preview.swap ? `<b>${swapText(preview.swap, h!)}.</b><br>` : preview.pushes?.bags.length ? `<b>No room with it: ${preview.pushes.bags.map(p => ITEMS[p.item].name).join(' and ')}.</b><br>` : ''}${comes()}` : `${reasonOf(h!, preview.cells)}.`
       : praise ? praise
       : h?.what === 'group' && moving && !preview ? 'Let go here, and it all goes back to where it was.'
       : h?.what === 'group' ? `<b>${picked(h)} picked.</b> ${touch ? 'Drag to move them together. Tap others to add them.' : 'Drag to move them together. R turns them, Shift-click adds more.'}`
@@ -835,7 +848,7 @@ export const patchwork: StartScreen = app => {
     } else if (!moving) {
       // A tap: first on what to move, then on where it goes. Another piece that is in the way is chosen instead.
       // On some test links, gear beside the board goes on with one click.
-      if (click?.what === 'piece' && click.from < 0 && wornIn(click.item) && pageWears({ item: click.item })) { take(null); draw(); return; }
+      if (click?.what === 'piece' && click.from < 0 && wornIn(click.item) && wearsAtOnce(app, click.item)) { take(null); draw(); return; }
       const tried = held && at && !fights && !again && !(click?.what === 'piece' && click.from >= 0 && !(held.what === 'piece' && held.from < 0)) ? best(held, at) : null;
       if (tried?.ok) put(tried, touch);
       // A wrong square says why, and what was taken from the list stays in hand.
@@ -905,7 +918,12 @@ export const patchwork: StartScreen = app => {
       const answers = sent.indexOf(JSON.stringify(pack(next)));
       sent = answers < 0 ? [] : sent.slice(answers + 1);
       if (sent.length) { draw(); return; }
-      if (!sameBoard(next, board)) { board = next; past = []; future = []; take(null); }
+      layouts = m.layouts.flatMap(b => unpack(b) ?? []);
+      if (!sameBoard(next, board)) {
+        // They put on something else, here or in the bag. That can be undone like any other change.
+        if (board.pieces.length && !isFor(board, wornOn(next))) { past = [...past.slice(-60), board]; dropped = { swap: { board: next, ...between(board.pieces.filter(p => isPatch(p.item)), next.pieces.filter(p => isPatch(p.item))) }, placed: null }; } else past = [];
+        board = next; future = []; take(null);
+      }
       draw();
     },
   };

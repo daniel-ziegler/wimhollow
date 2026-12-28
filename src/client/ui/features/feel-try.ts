@@ -273,6 +273,8 @@ export function feelPage(app: App) {
 
   // The bag does the same as these buttons. Whoever takes off a weapon for both hands has empty hands, without the off-hand from before.
   onQuickGear(what => {
+    // Around a whole board, other gear goes on as in the game, and the patchwork stays.
+    if (wish.board) return false;
     if ('off' in what) { const { off } = what; if (off === 'weapon' || off === 'boots') { bare.add(off); wear(off === 'weapon' && takesBoth(wish.weapon) ? { ...wish, offhand: null } : wish); } else wear({ ...wish, [off]: null }); return true; }
     const to = feelOf({ ...wish, [wearOf(what.item)!]: what.item });
     if (to) { bare.delete(wearOf(what.item)!); wear(to); }

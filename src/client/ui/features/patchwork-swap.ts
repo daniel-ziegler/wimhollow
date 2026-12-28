@@ -12,6 +12,12 @@ export const SWAPS = tuned('ladybird', 'Patchwork: swapping', { wait: 90, peek: 
   time: ['How long the swap takes, in ms', 60, 1200], arc: ['How round their way is', 0, 1.5], bounce: ['Bounce as they land', 0, 0.4],
 });
 /** moves: what makes room, from where to where. bags: what goes back to the bag. */
+/** What went where between two boards, and what has no place on the second one. */
+export function between(was: readonly Placed[], now: readonly Placed[]): Pick<Swap, 'moves' | 'bags'> {
+  const stays = (p: Placed, all: readonly Placed[]) => all.some(o => o.item === p.item && o.x === p.x && o.y === p.y && o.turn === p.turn), came = now.filter(p => !stays(p, was)), moves: Swap['moves'] = [], bags: Placed[] = [];
+  for (const from of was.filter(p => !stays(p, now))) { const i = came.findIndex(p => p.item === from.item); if (i < 0) bags.push(from); else moves.push({ from, to: came.splice(i, 1)[0]! }); }
+  return { moves, bags };
+}
 export interface Swap { board: Board; moves: { from: Placed; to: Placed }[]; bags: Placed[] }
 
 /**
