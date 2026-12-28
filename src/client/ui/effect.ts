@@ -22,7 +22,7 @@ const WHATS: Record<What, string> = { gear: 'Gear', special: 'Special', patch: '
 
 /** Who gets it. */
 export type Who = keyof typeof WHOS | { readonly more: number };
-export const WHOS = { enemy: 'the enemy', hit: 'every enemy hit', all: 'all enemies', others: 'all other enemies', missed: 'all enemies the hit missed', line: 'all enemies in a line', way: 'all enemies in its way', first: 'the first enemy in its way', random: '1 random enemy', nearest: 'the nearest enemy', you: 'you', friend: 'the friend you aim at', passed: 'that friend', crossed: 'every hurt friend in its way', friends: 'friends', same: 'the same person', group: 'you and friends', weakest: 'the friend with the least health', both: 'you and the friend with the least health', needy: 'whoever has the least health, you or a friend,', tied: 'all other enemies with Shadow, split between them,' } as const;
+export const WHOS = { enemy: 'the enemy', hit: 'every enemy hit', all: 'all enemies', others: 'all other enemies', missed: 'all enemies the hit missed', line: 'all enemies in a line', way: 'all enemies in its way', cone: 'all enemies in a cone ahead', first: 'the first enemy in its way', random: '1 random enemy', nearest: 'the nearest enemy', you: 'you', friend: 'the friend you aim at', passed: 'that friend', crossed: 'every hurt friend in its way', friends: 'friends', same: 'the same person', group: 'you and friends', weakest: 'the friend with the least health', both: 'you and the friend with the least health', needy: 'whoever has the least health, you or a friend,', tied: 'all other enemies with Shadow, split between them,' } as const;
 
 /** Whom a click of a weapon is for, see rules/clicks.ts. The only words for that. */
 export const TARGETS: Record<Target, string> = { enemies: 'Enemies', friends: 'Friends', both: 'Both' };
@@ -80,7 +80,7 @@ export type Does =
   /** Whom a hit reaches, see SHAPES. */ | { readonly k: 'area'; readonly shape: Shape; readonly far?: number }
   /** Several blows, one after another. */ | { readonly k: 'blows'; readonly each: readonly number[]; readonly heals?: true }
   | { readonly k: 'arrows'; readonly many: number } | { readonly k: 'fewer'; readonly part: number } | { readonly k: 'back'; readonly part: number } | { readonly k: 'away' } | { readonly k: 'restarts' } | { readonly k: 'notices'; readonly far: number } | { readonly k: 'slips' } | { readonly k: 'strikes'; readonly sooner: number } | { readonly k: 'tip'; readonly from: number; readonly by: number } | { readonly k: 'answers' }
-  | { readonly k: 'knife'; readonly much: number } | { readonly k: 'sticks'; readonly by: number } | { readonly k: 'returns'; readonly ms: number } | { readonly k: 'spins' } | { readonly k: 'jumps'; readonly many: number } | { readonly k: 'splits'; readonly many: number; readonly part: number } | { readonly k: 'seeks' }
+  | { readonly k: 'knife'; readonly much: number } | { readonly k: 'sticks'; readonly by: number } | { readonly k: 'returns'; readonly ms: number } | { readonly k: 'spins' } | { readonly k: 'jumps'; readonly many: number } | { readonly k: 'rays'; readonly many: number; readonly part: number } | { readonly k: 'seeks' | 'draws' | 'carries' }
   /** What an item is for, see USES. */ | { readonly k: 'use'; readonly use: keyof typeof USES; readonly many?: number; readonly item?: ItemId; readonly names?: readonly string[] }
   /** Where to get it. */ | { readonly k: 'source'; readonly from: keyof typeof SOURCES | { readonly name: string }; readonly rarity?: keyof typeof RARITIES; readonly needs?: ItemId } | { readonly k: 'leap' } | { readonly k: 'attacks' } | { readonly k: 'grudge'; readonly much: number; readonly per?: 'damage' | 'health' };
 
@@ -195,7 +195,9 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'returns': return `each knife returns after ${time(does.ms)}, or when the enemy dies`;
     case 'spins': return 'spins while you can walk';
     case 'jumps': return `jumps to up to ${n(does.many)} more enemies`;
-    case 'splits': return `splits into up to ${n(does.many)} bolts that deal ${pct(does.part)} of its damage`;
+    case 'rays': return `shoots up to ${n(does.many)} rays at ${who}, together ${pct(does.part)} of the hit’s damage`;
+    case 'draws': return `pulls ${who} into its middle`;
+    case 'carries': return `takes ${who} along`;
     case 'seeks': return 'follows the nearest enemy ahead';
     case 'use': return USES[does.use](does.many === undefined ? '' : n(does.many), does.names?.join(', ') ?? (does.item ? ITEMS[does.item].name : ''));
     case 'source': return `${typeof does.from === 'string' ? SOURCES[does.from] : does.from.name}${does.rarity ? ` (${RARITIES[does.rarity]})` : ''}${does.needs ? `, needs ${ITEMS[does.needs].name}` : ''}`;
