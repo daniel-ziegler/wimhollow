@@ -408,13 +408,13 @@ export const bag: StartScreen = app => {
       <section class="with-gear whole-names neat"><header><h2>Pockets <b class="${used >= room ? 'full' : ''}" aria-label="${used} of ${room} in use">${used}/${room}</b></h2>
         <label class="search">${LENS}<input type="search" name="item-filter" data-at="search" value="${plain(search)}" placeholder="Search" aria-label="Search your items" ${NO_FILL} spellcheck="false" maxlength="30"></label>
         <button type="button" class="tidy" data-at="tidy" data-tidy="bag" title="Sorts your pockets by kind">Sort</button></header>
-        ${gearSlots(game.worn, null, undefined, game.gear, false, slot => backIn(game, slot))}<div class="pockets">${cells.map((c, i) => (c ? pocket(c.item, c.count, c.nth, i) : `<div class="pocket none" data-cell="${i}"></div>`)).join('')}
+        ${gearSlots(game.worn, null, undefined, game.gear, false, slot => backIn(game, slot))}<aside data-tips><p>Point at something to see what it does.</p></aside><div class="pockets">${cells.map((c, i) => (c ? pocket(c.item, c.count, c.nth, i) : `<div class="pocket none" data-cell="${i}"></div>`)).join('')}
         <h3 class="${gear.length ? '' : 'idle'}">Gear and tools</h3>${only(gear)}<div class="pocket none" data-hole></div>${own.length && !chest() ? `<h3>Always with you</h3>${only(own)}` : ''}</div></section>`;
   }
   /** One sentence that is true everywhere, or why something didn't work. */
   function neatHint({ held }: NonNullable<typeof carry>) {
     const mine = held && held.from.in !== 'chest', eats = held && mine && !chest() && game.gear && isFood(held.item);
-    return `<span class="${note ? 'refused' : ''}">${note || (held ? `Choose where the ${ITEMS[held.item].name} goes.` : touch ? 'Drag things, or tap one and then its new place.' : 'Drag things, or click one and then its new place. Shift + click moves it at once.')}</span>${eats ? `<button type="button" data-at="eat" data-eat="${held.item}">Eat</button>` : ''}${held && chest() && (!mine || canStore(held.item)) && held.from.in !== 'worn' ? `<button type="button" data-at="across" data-across>${mine ? 'Put in' : 'Take'}</button>` : ''}${held && !chest() && held.from.in !== 'worn' && canPutDown(held.item) ? `<button type="button" data-at="drop" data-drop="${held.item}">Drop</button>` : ''}`;
+    return `<em class="will"></em><span class="${note ? 'refused' : ''}">${note || (held ? `Choose where the ${ITEMS[held.item].name} goes.` : touch ? 'Drag things, or tap one and then its new place.' : 'Drag things, or click one and then its new place. Shift + click moves it at once.')}</span>${eats ? `<button type="button" data-at="eat" data-eat="${held.item}">Eat</button>` : ''}${held && chest() && (!mine || canStore(held.item)) && held.from.in !== 'worn' ? `<button type="button" data-at="across" data-across>${mine ? 'Put in' : 'Take'}</button>` : ''}${held && !chest() && held.from.in !== 'worn' && canPutDown(held.item) ? `<button type="button" data-at="drop" data-drop="${held.item}">Drop</button>` : ''}`;
   }
   /** Why someone can't put this down or into a chest. */
   const STAYS = 'Always with you: ', keeps = (item: ItemId) => isPatch(item) ? 'Patches go on your patchwork, not into chests.' : `${STAYS}everyone has their own ${ITEMS[item].name}. It takes no space.`;
@@ -657,7 +657,7 @@ export const bag: StartScreen = app => {
     chestWindow.on = id; page = 'items'; group = null;
     // The chest on the left and the bag on the right, in the middle of the screen. The bag goes back to its place afterwards.
     const both = ({ x, y, w, h }: ReturnType<typeof room>) => {
-      const wide = Math.min(740, w * 0.57), left = Math.min(500, w - wide - 10), tall = Math.min(h, 660), start = x + (w - wide - left - 10) / 2, top = y + (h - tall) / 2;
+      const wide = Math.min(carry ? 850 : 740, w * (carry ? 0.66 : 0.57)), left = Math.min(carry ? 420 : 500, w - wide - 10), tall = Math.min(h, 660), start = x + (w - wide - left - 10) / 2, top = y + (h - tall) / 2;
       return { left: { x: start, y: top, w: left, h: tall }, right: { x: start + left + 10, y: top, w: wide, h: tall } };
     };
     chestPane.lend(all => both(all).left); itemsPane.lend(all => both(all).right);

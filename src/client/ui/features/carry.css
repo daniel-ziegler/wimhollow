@@ -6,8 +6,10 @@
 /* It settles where it will go. */
 #carry .held.snaps { transition: translate .09s ease-out; }
 #carry .count { position: absolute; right: -6%; bottom: -8%; color: #fff; font: 600 max(calc(var(--wide) * .34), .85rem)/1 Fredoka, sans-serif; -webkit-text-stroke: 4px var(--ink, #1d1830); paint-order: stroke fill; }
-#carry .says { position: absolute; z-index: 3; left: 0; top: 0; margin: 0; transform: translate(-50%, -100%); width: max-content; max-width: 14rem; padding: .22rem .6rem .27rem; border: 2px solid #d9c49a; border-radius: .8rem; background: #fff3da; color: #5b4114; font: 800 .84rem/1.15 Nunito, ui-rounded, system-ui, sans-serif; text-align: center; }
-#carry .says.no { color: #9c3a2e; }
+/* What letting go would do, or why it can't, in the line below. */
+#bag .hint .will { font-style: normal; color: #ffe3a1; }
+#bag .hint .will.no { color: #ffb8a3; }
+#bag .hint .will:empty, #bag .hint .will:not(:empty) + span { display: none; }
 #carry [hidden] { display: none; }
 .carrying #tip { display: none; }
 
@@ -33,3 +35,14 @@ body:not(.carrying-gear) #bag .neat :is([data-hole], h3.idle) { display: none; }
 /* On a phone the search and the button share the line below the heading, and nothing touches the frame beside a chest. */
 @media (max-width: 660px) { #bag .neat > header h2 { flex: 1 0 100%; } #bag .neat .search { max-width: none; margin-left: 0; } }
 #bag.with-chest .items:not(.windowed) .neat .pockets { padding-left: 10px; }
+/* The one place for every tooltip while the bag is open, beside the pockets (docksInBag in ui/tip.ts). Fingers have none: a tap picks something up there. */
+#bag .neat [data-tips] { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  #hud#hud #bag .windowed .with-gear.neat { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(210px, 26cqw, 300px) auto; column-gap: 14px; }
+  #bag .windowed .neat .pockets { grid-area: 2 / 1; }
+  #bag .windowed .neat .gear { grid-area: 2 / 3; }
+  #bag .windowed .neat [data-tips] { display: grid; place-items: center; grid-area: 2 / 2; min-height: 0; margin: 12px 0 8px; border: 2px dashed rgb(121 210 192 / .35); border-radius: 1.2rem; }
+  #bag .windowed .neat [data-tips] p { margin: 0; padding: 1rem; color: var(--t3); font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; text-align: center; opacity: .8; }
+}
+/* The lock on the off-hand's button showed through the bag on phones. */
+#hud:has(#bag:not([hidden])) #offhand .lock { visibility: hidden; }

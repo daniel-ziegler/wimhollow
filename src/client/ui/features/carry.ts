@@ -31,9 +31,9 @@ const WAITS = 1500;
 const NEW = 9, PLACES = '[data-cell], [data-slot], [data-wear], [data-item]';
 
 export function carrying(host: Host) {
-  const { hud, main, crate } = host, over = document.createElement('div'), ghost = document.createElement('div'), says = document.createElement('p');
-  over.id = 'carry'; over.setAttribute('aria-hidden', 'true'); ghost.className = 'held'; says.className = 'says'; ghost.hidden = says.hidden = true;
-  over.append(ghost, says); hud.append(over);
+  const { hud, main, crate } = host, over = document.createElement('div'), ghost = document.createElement('div');
+  over.id = 'carry'; over.setAttribute('aria-hidden', 'true'); ghost.className = 'held'; ghost.hidden = true;
+  over.append(ghost); hud.append(over);
 
   // ---- what lies where ----
   const cells = new Map<string, readonly Kept[]>(TEST === null ? Object.entries(stored.read<Record<string, Kept[]>>('pockets') ?? {}) : []);
@@ -118,7 +118,7 @@ export function carrying(host: Host) {
     for (const e of hud.querySelectorAll('.lands')) e.classList.remove('lands');
     for (const l of landing) elementOf(l.place, l.item)?.classList.add('lands');
     document.body.classList.toggle('carrying', !!held); document.body.classList.toggle('carrying-gear', !!held && !isLoose(held.item)); document.body.classList.toggle('dragging', !!press?.moving);
-    if (!held || !host.isOpen()) { ghost.hidden = says.hidden = true; flier?.e.remove(); flier = null; return; }
+    if (!held || !host.isOpen()) { ghost.hidden = true; says(''); flier?.e.remove(); flier = null; return; }
     const all = around(), source = elementOf(held.from, held.item);
     source?.classList.add('leaves');
     for (const e of hud.querySelectorAll<HTMLElement>('[data-cell], [data-slot], [data-wear], [data-hole]')) {
@@ -145,10 +145,10 @@ export function carrying(host: Host) {
       const place = (part: number, opacity: number) => ({ transform: `translate(${a.x + (b.x - a.x) * part}px, ${a.y + (b.y - a.y) * part}px) scale(${1 + Math.sin(Math.PI * part) * 0.12})`, opacity });
       if (moves(e)) showsAgain(e, place, 1, plan.since); else e.style.transform = place(0.5, 1).transform;
     }
-    const text = !is ? '' : !is.ok ? is.why : is.to.in === 'ground' ? 'Drop' : swap ? `Swap with ${ITEMS[swap.item].name}` : '', by = r ?? (aim?.on?.getBoundingClientRect() || null);
-    says.hidden = !text; says.textContent = text; says.classList.toggle('no', !!is && !is.ok);
-    if (text && at) { const x = by ? by.left + by.width / 2 : at.x, y = by ? by.top - 8 : at.y - wide * 0.6; says.style.translate = `${Math.min(innerWidth - 100, Math.max(100, x))}px ${Math.max(34, y)}px`; }
+    // Below the pockets, as in the patchwork: nothing ever lies over them.
+    says(!is ? '' : !is.ok ? `${is.why}.` : is.to.in === 'ground' ? `Drop the ${ITEMS[held.item].name}` : swap ? `Swap with ${ITEMS[swap.item].name}` : '', !!is && !is.ok);
   }
+  function says(text: string, no = false) { const line = main.querySelector('.hint .will'); if (line) { line.textContent = text; line.classList.toggle('no', no); } }
 
   // ---- letting go ----
   /** Does what was shown, and lets both travel the rest of their way. */
