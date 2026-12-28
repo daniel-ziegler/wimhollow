@@ -58,6 +58,7 @@ export function findPage(adventure: Adventure, from: PageFrom): DishId | null {
   return dish;
 }
 
+export const hasBook = (adventure: Adventure, player: Player) => adventure.recall(hasOf(adventure, player)) === true;
 /** This person has the recipe book from now on, with the easy dishes in it. Returns whether that is new. */
 function giveBook(adventure: Adventure, player: Player): boolean {
   if (adventure.recall(hasOf(adventure, player))) return false;

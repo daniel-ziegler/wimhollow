@@ -173,6 +173,9 @@ export function biteCrop(adventure: Adventure, planter: Thing) {
 
 // ---- water ----
 const pailNote = (adventure: Adventure, player: Player) => `farming:water:${adventure.key(player)}`;
+const wateredNote = (adventure: Adventure, player: Player) => `farming:watered:${adventure.key(player)}`;
+/** Whether they have ever watered a plant. */
+export const hasWatered = (adventure: Adventure, player: Player) => adventure.recall(wateredNote(adventure, player)) === true;
 const waterOf = (adventure: Adventure, player: Player) => Number(adventure.recall(pailNote(adventure, player)) ?? 0);
 const lily = (adventure: Adventure, who: Player) => pailOf(adventure.bag(who)) === 'pail_lily' && { lily: true as const };
 const tellWater = (adventure: Adventure, who: Player, to?: Player) => adventure.news('farming', { who: who.id, water: waterOf(adventure, who), ...lily(adventure, who) } satisfies FarmingNews, to);
@@ -192,6 +195,7 @@ function pour(adventure: Adventure, player: Player, planter: Thing) {
     adventure.change(one, isRipe(one) ? damp : { ...damp, until: grownAt(now, grownIn(now, Number(one.state.until), before), { ...before, ...damp }) });
   }
   setWater(adventure, player, water - 1);
+  if (!hasWatered(adventure, player)) adventure.remember(wateredNote(adventure, player), true);
 }
 
 export const farming: Feature = {
