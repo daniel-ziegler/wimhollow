@@ -7,9 +7,12 @@ import { needsFor } from '../src/rules/features/crafting';
 import { SPACES, spacesUsed, listItems, RECIPES, recipesOf, type ItemId } from '../src/rules/items';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
+import { isOlder } from '../src/rules/older-gear';
+import { FROM_PARTS, LATE } from '../src/rules/teaches';
 import { arrivalOn } from '../src/rules/waterfall';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import { AdventureSave } from '../src/server/adventure-save';
+import { stageOf } from '../src/client/ui/recipe-order';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
 import { WildSave } from '../src/server/wild-save';
@@ -151,5 +154,13 @@ describe('crafting', () => {
     for (const count of [0, -1, 1.5, '1', null, undefined, 1e300]) ada.craft('thorn_sword', count);
     for (const make of ['toString', 'branch', 7, null]) ada.craft(make, 1);
     expect([ada.bag(), ada.news()]).toEqual([all, []]);
+  });
+});
+
+describe('the costs in worlds with gear', () => {
+  // Whatever puzzles teach at random can come long before the mountain. Then nobody could make it, or know why.
+  it('take nothing from the mountain in a recipe that people can learn before it', () => {
+    const later = [...LATE, ...FROM_PARTS.dawnsilver!, ...FROM_PARTS.storm_pearl!, ...FROM_PARTS.oak_wood!];
+    expect(recipesOf(true).filter(id => !isOlder(id) && !later.includes(id) && stageOf(id) > 1 && !FROM_PARTS.ember!.includes(id) && !FROM_PARTS.living_thread!.includes(id))).toEqual([]);
   });
 });
