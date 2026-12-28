@@ -185,6 +185,19 @@ export const GEAR_ITEMS = {
   cloud_wool: { name: 'Cloud wool', group: 'materials' },
   horn_chip: { name: 'Horn chip', group: 'materials' },
   iron_nugget: { name: 'Iron nugget', group: 'materials' },
+  // The rarer second drop of each kind of enemy, and what a boss gives whoever beats it again. See features/drops.ts.
+  imp_thorn: { name: 'Imp’s thorn', group: 'materials' },
+  golden_mane: { name: 'Golden mane', group: 'materials' },
+  royal_honey: { name: 'Royal honey', group: 'materials' },
+  steady_stone: { name: 'Unshakable stone', group: 'materials' },
+  whirl_eye: { name: 'Eye of the whirl', group: 'materials' },
+  whole_bell: { name: 'Whole bell', group: 'materials' },
+  golden_fleece: { name: 'Golden fleece', group: 'materials' },
+  whole_horn: { name: 'Whole horn', group: 'materials' },
+  mountain_heart: { name: 'Heart of the mountain', group: 'materials' },
+  golden_wart: { name: 'Golden wart', group: 'materials' },
+  shear_blade: { name: 'Shear blade', group: 'materials' },
+  golden_clapper: { name: 'Golden clapper', group: 'materials' },
   // Mined out of rocks, see rules/mining.ts. The rare ones are for strong gear, the extremely rare ones for very strong recipes, which don't exist yet.
   dawnsilver: { name: 'Silver', group: 'materials' },
   star_iron: { name: 'Chunk of star iron', group: 'gems' },
@@ -217,6 +230,8 @@ export type GearItemId = keyof typeof GEAR_ITEMS;
  * Never rename an id, because saves hold it. The Forked Twig, Acorn Rattle and Bluebell have no recipe: people win those.
  */
 export const GEAR_RECIPES = {
+  // For whoever has cut trees and is short of branches: in the playtest somebody had logs and couldn't make their first sword.
+  branch: { makes: 'branch', needs: { birch_wood: 1 }, gives: 3 },
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },

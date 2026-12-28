@@ -1,9 +1,9 @@
 // The crows beside the puzzles, what people feed them, and the marks they leave in a fence garden. The move they show at the cairns is drawn with the stones, in cairns.ts.
 import * as THREE from 'three';
 import { beside, cairnsIn, slabAcross } from '../../../rules/features/cairns';
-import { CAIRN_STEP, CLUES, cluesIn, FOOD, perchAt, perchAtCairns, waitsAt, type Clue, type CrowNews } from '../../../rules/features/crow';
+import { CLUES, cluesIn, crowAt, FOOD, hintsAt, perchAt, perchAtCairns, waitsAt, type Clue, type CrowNews } from '../../../rules/features/crow';
 import { lineBetween, toLand, type Garden } from '../../../rules/features/puzzle-board';
-import { CAIRN_PLACE_IDS, stepsAt, type CairnPlace } from '../../../rules/features/puzzle-places';
+import { CAIRN_PLACE_IDS, type CairnPlace } from '../../../rules/features/puzzle-places';
 import type { ItemId } from '../../../rules/items';
 import { along, FENCINGS, furrow, type Fencing } from '../../fencing';
 import type { Game } from '../../game';
@@ -41,6 +41,8 @@ function pegs(garden: Garden, line: number) {
 }
 
 /** Where the crow of each place is right now, for the button over it: a garden's id, or `cairns`. */
+/** The crow that comes by when you first find what crows eat. The screen sets `wants`, and then says when it `leaves`. */
+export const visitor = { wants: null as { x: number; z: number } | null, leaves: false, /** Whether it sits there now, and where. */ at: null as { x: number; y: number; z: number } | null };
 export const crows = new Map<string, { figure: THREE.Object3D; x: number; z: number; /** Busy with an answer. */ busy: boolean }>();
 
 type Doing = 'fly' | 'peck' | 'wait' | 'gulp' | 'no';
@@ -86,7 +88,7 @@ class Bird {
 
 /** What one place asks of its crow in each picture. */
 interface Place { readonly id: string; readonly food: ItemId; readonly group: THREE.Group; readonly bird: Bird; /** Whether it is there, and where it sits. */ now(): { perch: THREE.Vector3; rest: THREE.Vector3 } | null; frame?(now: number, here: boolean): void; forget?(): void }
-type Things = Pick<Game, 'land' | 'people'>;
+type Things = Pick<Game, 'land' | 'people' | 'intro'>;
 const thingsOf = (game: Things, kind: string) => [...game.land.things.values()].filter(t => t.kind === kind);
 
 function gardenPlace(game: Things, fencing: Fencing): Place {
@@ -99,7 +101,7 @@ function gardenPlace(game: Things, fencing: Fencing): Place {
   group.add(crossed.group);
   return {
     id, food: FOOD.garden, group, bird,
-    now: () => (mine() && waitsAt(garden, other => thingsOf(game, 'garden').find(t => t.state.board === other)?.state.solved === true) ? { perch, rest: perch } : null),
+    now: () => (mine() && waitsAt(garden, other => thingsOf(game, 'garden').find(t => t.state.board === other)?.state.solved === true, game.intro) ? { perch, rest: perch } : null),
     forget() { marks = []; told = null; },
     frame(now, here) {
       const clues = cluesIn(garden, mine()?.state.clues);
@@ -128,16 +130,16 @@ function gardenPlace(game: Things, fencing: Fencing): Place {
     },
   };
 }
-/** At the first cairns it can show the next move. At others it may be part of the puzzle. */
+/** At the cairns it can show the next move. At some it is part of the puzzle instead. */
 function cairnsPlace(game: Things, at: CairnPlace): Place {
   const stacking = STACKINGS[at], mine = () => cairnsIn(thingsOf(game, 'cairns'), at), bird = new Bird();
   let kept = 0;
   return {
-    id: at === 'cairns1' ? 'cairns' : at, food: FOOD.cairns, group: new THREE.Group(), bird,
+    id: crowAt(at), food: FOOD.cairns, group: new THREE.Group(), bird,
     now() {
       const thing = mine();
       const { tip, held, shown } = stacking, { crow } = shown;
-      if (!thing || thing.state.solved || crow === undefined && (thing.state.step !== CAIRN_STEP || !stacking.hasHints)) return null;
+      if (!thing || thing.state.solved || crow === undefined && !(hintsAt(at, Number(thing.state.step)) && stacking.hasHints)) return null;
       const spot = perchAtCairns(thing), perch = new THREE.Vector3(spot.x, PERCH + heightAt(spot.x, spot.z), spot.z);
       const on = (slab: number) => { const { x, z } = beside(thing, slabAcross(slab), 0), pile = shown.spots[slab]!; return new THREE.Vector3(x, heightAt(x, z) + 0.17 + (pile.length ? heights(pile).at(-1)! + 0.49 : 0), z); };
       // Where it is part of the puzzle, it stays on its slab whatever it has shown.
@@ -154,19 +156,37 @@ function cairnsPlace(game: Things, at: CairnPlace): Place {
 }
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), places = [...FENCINGS.filter(f => CLUES[f.garden.id]).map(f => gardenPlace(game, f)), ...CAIRN_PLACE_IDS.filter(at => at === 'cairns1' || stepsAt(at).some(s => s.crow !== undefined)).map(at => cairnsPlace(game, at))];
+  const group = new THREE.Group(), places = [...FENCINGS.filter(f => CLUES[f.garden.id]).map(f => gardenPlace(game, f)), ...CAIRN_PLACE_IDS.map(at => cairnsPlace(game, at))];
   for (const { bird, group: marks } of places) group.add(bird.crow.group, marks);
+  const guest = new Bird();
+  let coming = false;
+  group.add(guest.crow.group); guest.crow.group.visible = guest.crow.stump.visible = false;
+  /** It lands where the screen says, looks at what you found, and flies off again. */
+  const visit = (now: number, elapsed: number) => {
+    const { wants } = visitor, off = new THREE.Vector3(-4.5, 6, -4.5);
+    if (wants && !coming) {
+      const spot = new THREE.Vector3(wants.x, heightAt(wants.x, wants.z), wants.z);
+      coming = true; guest.sit(spot.clone().add(off));
+      guest.flyTo(spot, () => { visitor.at = { x: spot.x, y: spot.y, z: spot.z }; });
+      guest.add({ what: 'gulp', ms: GULP_MS }, { what: 'peck', ms: PECK_MS });
+    }
+    if (!coming) return;
+    if (visitor.leaves) { visitor.leaves = false; visitor.at = visitor.wants = null; guest.flyTo(guest.at.clone().add(off), () => { coming = false; }); }
+    guest.crow.group.visible = coming; guest.crow.stump.visible = false;
+    guest.frame(now, elapsed, 1);
+    if (!coming) guest.crow.group.visible = false;
+  };
   const meals = new Map<ItemId, Batch>();
   let flying: { item: ItemId; from: THREE.Vector3; bird: Bird; began: number }[] = [], here = new Map<string, boolean>(), size = new Map<string, number>();
   return {
     group, grounded: true,
-    welcome() { here = new Map(); size = new Map(); flying = []; crows.clear(); for (const p of places) p.forget?.(); },
+    welcome() { here = new Map(); size = new Map(); flying = []; crows.clear(); coming = false; visitor.wants = visitor.at = null; visitor.leaves = false; guest.crow.group.visible = false; for (const p of places) p.forget?.(); },
     news(news) {
       const said = news as CrowNews, place = places.find(p => p.id === said.at);
       if (!place) return;
       if ('stuck' in said) { place.bird.add({ what: 'no', ms: NO_MS }); return; }
       const from = game.people.get(said.fed)?.shown;
-      if (from) flying.push({ item: place.food, from: new THREE.Vector3(from.x, 0.7 + heightAt(from.x, from.z), from.z), bird: place.bird, began: performance.now() });
+      if (from && !said.free) flying.push({ item: place.food, from: new THREE.Vector3(from.x, 0.7 + heightAt(from.x, from.z), from.z), bird: place.bird, began: performance.now() });
       place.bird.add({ what: 'wait', ms: FOOD_MS }, { what: 'gulp', ms: GULP_MS });
     },
     frame(now, elapsed, near) {
@@ -187,6 +207,7 @@ function live(game: Game): Scene {
         if (near && !near(bird.at.x, bird.at.z, 3)) crow.group.visible = crow.stump.visible = false;
         if (at) crows.set(id, { figure: crow.figure, x: at.perch.x, z: at.perch.z, busy: bird.busy }); else crows.delete(id);
       }
+      visit(now, elapsed);
       const lists = new Map<ItemId, THREE.Matrix4[]>([...meals.keys()].map(k => [k, []]));
       flying = flying.filter(f => now - f.began < FOOD_MS);
       for (const { item, from, bird, began } of flying) {
