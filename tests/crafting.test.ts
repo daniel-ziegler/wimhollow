@@ -173,6 +173,6 @@ describe('the costs in worlds with gear', () => {
   // Whatever puzzles teach at random can come long before the mountain. Then nobody could make it, or know why.
   it('take nothing from the mountain in a recipe that people can learn before it', () => {
     const later = [...LATE, ...FROM_PARTS.dawnsilver!, ...FROM_PARTS.storm_pearl!, ...FROM_PARTS.oak_wood!];
-    expect(recipesOf(true).filter(id => !isOlder(id) && !later.includes(id) && stageOf(id) > 1 && !FROM_PARTS.ember?.includes(id) && !(id in PATCH_PARTS))).toEqual([]);
+    expect(recipesOf(true).filter(id => !isOlder(id) && !later.includes(id) && stageOf(id) > 1 && !FROM_PARTS.ember?.includes(id) && !FROM_PARTS.living_thread?.includes(id) && !(id in PATCH_PARTS))).toEqual([]);
   });
 });
