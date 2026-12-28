@@ -58,6 +58,13 @@ export function hasPlaced(adventure: Adventure, player: Player, item: ItemId) {
   const kept = read(adventure, player) ?? NOTHING_YET(adventure);
   if (!kept.placed.includes(item)) write(adventure, player, { ...kept, placed: [...kept.placed, item] });
 }
+/** Whether they ever did. */
+export const hasPut = (adventure: Adventure, player: Player, item: ItemId) => read(adventure, player)?.placed.includes(item) === true;
+/** These recipes aren't new to someone, so no card of them comes up. */
+export function hasLookedAt(adventure: Adventure, player: Player, recipes: readonly RecipeId[]) {
+  const kept = read(adventure, player) ?? NOTHING_YET(adventure), more = recipes.filter(id => !kept.old.includes(id));
+  if (more.length) write(adventure, player, { ...kept, old: [...kept.old, ...more] });
+}
 /** Only for pages made for trying: the bar holds no places for what is gone. */
 export function emptyBar(adventure: Adventure, player: Player) { const kept = read(adventure, player); if (kept) write(adventure, player, { ...kept, bar: EMPTY_BAR, part: [] }); }
 /** Someone took something off the ground, so they know how. */
@@ -136,7 +143,7 @@ export const bag: Feature = {
     if (kept && !('part' in last!)) { kept = { ...kept, ...settled(adventure, items, kept, Object.fromEntries(listItems(items).map(([item, count]) => [item, Math.min(count, stackOf(item))]))) }; write(adventure, player, kept); }
     // Bars saved while an item that ran out still kept its slot.
     if (kept) { const slots = tidy(items, kept); if (slots !== kept) { kept = { ...kept, bar: slots.bar, part: slots.part }; write(adventure, player, kept); } }
-    if (kept && before) write(adventure, player, { ...kept, old: RECIPE_IDS.filter(id => adventure.knows(id)) });
+    if (kept && before) write(adventure, player, { ...kept, old: RECIPE_IDS.filter(id => adventure.hasLearned(player, id)) });
     else if (kept) adventure.news('bag', { bar: [...kept.bar], part: [...kept.part], chosen: [...kept.chosen], old: [...kept.old], placed: [...kept.placed], taken: kept.taken, fresh: kept.fresh, until: kept.until, crafted: kept.crafted }, player);
     else if (listItems(items).length) write(adventure, player, { ...NOTHING_YET(adventure), ...settled(adventure, items, NO_SLOTS, {}), taken: listItems(items).some(([item]) => isLoose(item)) });
     else adventure.news('bag', { bar: [...EMPTY_BAR], part: [], chosen: [], old: [...NOTHING_YET(adventure).old], placed: [], taken: false, fresh: null, until: null, crafted: false }, player);
@@ -178,13 +185,13 @@ export const bag: Feature = {
     if (isItemId(drop) && canPutDown(drop) && some && typeof atX === 'number' && typeof atZ === 'number' && Number.isFinite(atX) && Number.isFinite(atZ)) {
       partWith(adventure, player, drop, Number(count), from, () => !isDown(adventure, player) && putDown(adventure, player, drop, atX, atZ, count as number | undefined));
     }
-    if (isRecipeId(recipe) && adventure.knows(recipe)) {
+    if (isRecipeId(recipe) && adventure.hasLearned(player, recipe)) {
       const others = kept.chosen.filter(id => id !== recipe);
       if (on === true && others.length >= MOST_CHOSEN) return;
       write(adventure, player, { ...kept, chosen: on === true ? [...others, recipe] : others });
     }
     if (Array.isArray(old)) {
-      const looked = RECIPE_IDS.filter(id => old.includes(id) && adventure.knows(id) && !kept.old.includes(id));
+      const looked = RECIPE_IDS.filter(id => old.includes(id) && adventure.hasLearned(player, id) && !kept.old.includes(id));
       if (looked.length) write(adventure, player, { ...kept, old: [...kept.old, ...looked] });
     }
   },

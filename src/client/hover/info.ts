@@ -81,7 +81,7 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
 const packs = (thing: Thing) => { const word = removeWord(thing); return word && useWord(thing) !== 'Pick up' && !matchMedia('(pointer: coarse)').matches ? ` Hold Q to ${word.toLowerCase()}.` : ''; };
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const BOSSES: Readonly<Record<'wartlock' | BossKind, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', bellwether: 'The Bellwether' };
+const BOSSES: Readonly<Record<'wartlock' | BossKind, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; } };
 
 export class Around {
   private flame: THREE.Mesh[] | null = null;

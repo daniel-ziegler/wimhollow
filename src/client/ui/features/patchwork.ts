@@ -23,6 +23,7 @@ import { hearSewn } from '../../sewing';
 import './patchwork.css';
 import { appears, auras, back, bridge, edgeLit, GROUND, halo, LINE, linen, MOTES, seam, veil, type Helps } from './patchwork-cloth';
 import { allOf, clothAt, clothsOf, clusterAt, framed, handleOf, inGroup, joined, placeGroup, toggled } from './patchwork-group';
+import { mostLogical, OTHERWISE, SNAP, type Spot as Near } from './patchwork-snap';
 import { swapMark, swapped, swapWays, type Swap } from './patchwork-swap';
 import { besideIt, fieldBack, isFirst, pluses, pocketsBack, roomForPiece, roomForPockets, ShowsHow, verdict, wasFirst, whyNoRoom } from './patchwork-place';
 import { sumCards } from './patchwork-sum';
@@ -217,6 +218,8 @@ export const patchwork: StartScreen = app => {
   let board: Board = NEW_BOARD, pockets = PATCH.length, fights = false, open = false, touch = matchMedia('(pointer: coarse)').matches;
   /** What is in hand, by a tap or while it is dragged. grab: which of its squares the pointer has. turned: the person chose its turn themselves. */
   let held: Held | null = null, turn = 0, grab = 0, turned = false, hover: Cell | null = null;
+  /** Where exactly the pointer is, in squares, and what was found out for this spot already. */
+  let aim: readonly [number, number] | null = null, tries = new Map<string, { tried: Try; worth: number }>(), triedOn: Board | null = null, triedFor: Held | null = null;
   let drag: { id: number; x: number; y: number; moving: boolean; click: Held | null; again: boolean; /** With Shift, or after a finger rested: a tap picks one more. */ adds?: boolean; /** Where a frame began, what was picked before it, and the squares it touches. */ frame?: { from: Cell; had: Cell[]; to: Cell } | undefined } | null = null;
   /** Earlier boards, and those that were taken back. */
   let past: Board[] = [], future: Board[] = [], rests = 0, clicked: { at: string; when: number } | null = null;
@@ -329,9 +332,37 @@ export const patchwork: StartScreen = app => {
     return found;
   }
   /** What the swap does, in words. */
-  const swapText = ({ moves, bags }: Swap, h: Held) => { const names = (all: readonly ItemId[]) => all.map(item => ITEMS[item].name).join(' and '); return [...(moves.length ? [`${'from' in h && h.from < 0 ? 'Moves aside:' : 'Swaps with'} ${names(moves.map(m => m.from.item))}`] : []), ...(bags.length ? [`${names(bags.map(p => p.item))} ${bags.length > 1 ? 'go' : 'goes'} back to your bag`] : [])].join('. '); };
+  const swapText = ({ moves, bags }: Swap, h: Held) => { const names = (all: readonly ItemId[]) => all.map(item => ITEMS[item].name).join(' and '); return [...(moves.length ? [`${'from' in h && h.from < 0 ? 'Moves aside:' : 'Swaps with'} ${names(moves.map(m => m.from.item))}`] : []), ...(bags.length ? [`${names(bags.map(p => p.item))} ${bags.length > 1 ? 'go' : 'goes'} back to your patches`] : [])].join('. '); };
   /** What comes of letting go there: where there is no room, it changes places with what is in the way. */
-  function best(h: Held, at: Cell): Try { const plain = fitting(h, at); return plain.ok ? plain : swap(h, at) ?? plain; }
+  function best(h: Held, at: Cell): Try {
+    const plain = fitting(h, at), near = snapped(h, at, plain);
+    if (plain.ok) return near ?? plain;
+    // Right on something, they change places. Closer to its edge, a free spot beside it comes first.
+    const clearly = !near || Math.max(...at.map((n, i) => Math.abs(aim![i]! - n - 0.5))) < SNAP.over;
+    return (clearly ? swap(h, at) : null) ?? near ?? plain;
+  }
+  /** How much works, and for what only passes energy on, how much of that. A new pocket counts where it is of use. */
+  const worthOf = (h: Held, { board: b, cells }: Try) => (h.what === 'space' ? +(good ??= lights(h)).has(keyOf(...cells[0]!)) : working(b) + (h.what === 'piece' && pieceOf(h.item)!.conducts ? work(b).flows.filter(f => [f.from, f.to].some(i => b.pieces[i]!.item === h.item && cellsOf(b.pieces[i]!).some(c => cells.some(o => keyOf(...o) === keyOf(...c))))).length : 0));
+  /** The clearly best free spot close to the pointer, or null. */
+  function snapped(h: Held, at: Cell, plain: Try): Try | null {
+    if (!aim || !SNAP.pull) return null;
+    if (triedOn !== board || triedFor !== h) { tries = new Map(); triedOn = board; triedFor = h; }
+    const look = (c: Cell, t: number, g: number) => { const key = `${c.join()} ${t} ${g}`; let known = tries.get(key); if (!known) { const tried = attempt(h, c, t, g); tries.set(key, known = { tried, worth: tried.ok ? worthOf(h, tried) : 0 }); } return known; };
+    const lies = (cells: readonly Cell[]) => cells.map(c => keyOf(...c)).sort((a, b) => a - b).join(), old = h.what === 'piece' && h.from >= 0 ? lies(cellsOf(board.pieces[h.from]!)) : h.what === 'group' ? lies(h.cells) : h.what === 'patch' ? lies(coveredBy(PATCH, board.patch)) : '';
+    const ways = turned || h.what === 'space' || h.what === 'group' || (h.what === 'piece' && isEven(h.item)) ? [turn] : [0, 1, 2, 3], squares = h.what === 'piece' && !plain.ok ? pieceOf(h.item)!.cells.map((_, i) => i) : [grab], spots: Near<Try>[] = [], wide = Math.ceil(SNAP.pull);
+    const others = h.what === 'group' ? JSON.stringify(board.pieces.filter(p => !inGroup(h.cells, p))) : '';
+    for (let y = at[1] - wide; y <= at[1] + wide; y++) for (let x = at[0] - wide; x <= at[0] + wide; x++) {
+      const away = Math.hypot(x + 0.5 - aim[0], y + 0.5 - aim[1]);
+      if (away > SNAP.pull || x < 0 || y < 0 || x >= FIELD || y >= FIELD) continue;
+      for (const t of ways) for (const g of squares) {
+        const far = away + (t === turn ? 0 : OTHERWISE) + (g === grab ? 0 : OTHERWISE), { tried, worth } = look([x, y], t, g);
+        // It is never pulled back to where it came from, and a group is never pulled to where something would have to make way.
+        if (!tried.ok || lies(tried.cells) === old || (h.what === 'group' && JSON.stringify(tried.board.pieces.filter(p => !inGroup(tried.cells, p))) !== others)) continue;
+        spots.push({ cells: tried.cells, far, worth, is: tried });
+      }
+    }
+    return mostLogical(spots, plain.ok ? worthOf(h, plain) : null);
+  }
   /** In the turn that connects the most there, unless the person turned it themselves. */
   function fitting(h: Held, at: Cell): Try {
     const asIs = attempt(h, at, turn, grab);
@@ -487,7 +518,7 @@ export const patchwork: StartScreen = app => {
     const inHand = preview?.placed && preview.ok ? shown.pieces.findIndex(p => p.item === preview.placed!.item && p.x === preview.placed!.x && p.y === preview.placed!.y) : h?.what === 'piece' && h.from >= 0 && !preview ? h.from : -1;
     if (h) pointed = inHand < 0 ? null : inHand;
     /** What letting go would do: what the patch does for the piece it gets to, and every number that changes. */
-    const comes = () => { const mine = all.filter(a => a.from === inHand), shines = shinesOn(shown, inHand, does_); const others = changes(before, after), more = touch ? others : []; if (shines.length) return [...shines, ...more].join('<br>'); if (mine.length && !wornIn(mine[0]!.patch) && !does_.off.size) return `${doesHere(mine).join('')}${[drawsOn(inHand, does_)].flatMap(t => (t ? [aside(t)] : [])).join('')}`; const why = whyNot(shown, inHand, does_), lines = [...all.filter(a => a.from === inHand).map(a => `<b>${a.text}.</b>`), ...more]; const drawn = why ? null : drawsOn(inHand, does_); if (drawn) lines.unshift(drawn); return why ? [why, ...lines].join('<br>') : lines.join('<br>') || (others.length ? '' : 'Nothing changes.'); };
+    const comes = () => { const mine = all.filter(a => a.from === inHand), shines = inHand < 0 ? [] : shinesOn(shown, inHand, does_); const others = changes(before, after), more = touch ? others : []; if (shines.length) return [...shines, ...more].join('<br>'); if (mine.length && !wornIn(mine[0]!.patch) && !does_.off.size) return `${doesHere(mine).join('')}${[drawsOn(inHand, does_)].flatMap(t => (t ? [aside(t)] : [])).join('')}`; const why = inHand < 0 ? null : whyNot(shown, inHand, does_), lines = [...all.filter(a => a.from === inHand).map(a => `<b>${a.text}.</b>`), ...more]; const drawn = why || inHand < 0 ? null : drawsOn(inHand, does_); if (drawn) lines.unshift(drawn); return why ? [why, ...lines].join('<br>') : lines.join('<br>') || (others.length ? '' : 'Nothing changes.'); };
     const loose = shown.pieces.flatMap((p, id) => { const why = whyNot(shown, id, does_); return why ? [`<b>${ITEMS[p.item].name}</b><br>${why}`] : []; });
     const line = fights ? 'You can change your patchwork 6 seconds after a fight.' : sorry ? sorry
       : preview && h!.what === 'group' ? preview.ok ? changes(before, after).join('<br>') || 'Everything keeps working as it did.' : 'There is no room for all of it here.'
@@ -658,13 +689,17 @@ export const patchwork: StartScreen = app => {
 
   // ---- pressing ----
   /** margin: how far beside the board still counts as its edge, in squares. */
+  const exactly = (e: Pick<MouseEvent, 'clientX' | 'clientY'>) => { const { left, top, width } = svg.getBoundingClientRect(), one = width / (FIELD * Q + 12); return [((e.clientX - left) / one - 6) / Q, ((e.clientY - top) / one - 6) / Q] as const; };
   const square = (e: Pick<MouseEvent, 'clientX' | 'clientY'>, margin = 0): Cell | null => {
-    const { left, top, width } = svg.getBoundingClientRect(), one = width / (FIELD * Q + 12), x = Math.floor(((e.clientX - left) / one - 6) / Q), y = Math.floor(((e.clientY - top) / one - 6) / Q);
+    const [x, y] = exactly(e).map(Math.floor) as [number, number];
     const near = (n: number) => Math.min(FIELD - 1, Math.max(0, n));
     return x >= -margin && y >= -margin && x < FIELD + margin && y < FIELD + margin ? [near(x), near(y)] : null;
   };
   /** A group that is dragged a little past the edge stays at the edge. */
-  const hovers = (e: PointerEvent) => square(e, held?.what === 'group' ? 2 : 0);
+  const hovers = (e: PointerEvent) => { aim = exactly(e); return square(e, held?.what === 'group' ? 2 : 0); };
+  /** What would come of letting go now, to see whether anything changed since the last move. */
+  const outcome = () => { if (!held || !hover || fights) return ''; const { cells, placed, ok, swap: s } = best(held, hover); return JSON.stringify([hover, ok, cells, placed, !!s]); };
+  let shows = '';
   const heldAt = (id: number): Held => { const { item, over } = board.pieces[id]!; return { what: 'piece', item, from: id, over: !!over }; };
   /** What a press is on, and which of its squares. */
   function under(e: Pick<MouseEvent, 'clientX' | 'clientY' | 'target'>): { h: Held; square: number } | null {
@@ -735,7 +770,7 @@ export const patchwork: StartScreen = app => {
     if (!still) again = null;
     if (sorry && !still) { sorry = ''; draw(); }
     // What was clicked in the list shows where it would go, as if it were dragged.
-    if (!drag && open && mouse && held && 'from' in held && held.from < 0) { const at = field.contains(e.target as Node) ? square(e) : null; if (at?.join() !== hover?.join()) { hover = at; draw(); } }
+    if (!drag && open && mouse && held && 'from' in held && held.from < 0) { const was = hover; hover = field.contains(e.target as Node) ? hovers(e) : null; const now = outcome(); if (now !== shows || was?.join() !== hover?.join()) { shows = now; draw(); } }
     if (drag?.id !== e.pointerId) return;
     if (!drag.moving) {
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < DRAG || !(drag.click || drag.frame) || fights) return;
@@ -756,13 +791,16 @@ export const patchwork: StartScreen = app => {
     hover = hovers(e);
     // Over the board the piece itself shows where it goes, so the picture at the pointer is only there outside it.
     ghost.hidden = hover !== null; ghost.style.translate = `${e.clientX}px ${e.clientY}px`;
-    // On the same square nothing changes.
-    if (first || was?.join() !== hover?.join()) draw();
+    // Most moves change nothing.
+    const now = outcome();
+    if (first || now !== shows || was?.join() !== hover?.join()) { shows = now; draw(); }
   });
   const stop = () => { drag = null; clearTimeout(rests); ghost.hidden = frame.hidden = true; document.body.classList.remove('dragging'); };
   addEventListener('pointerup', e => {
     if (drag?.id !== e.pointerId) return;
-    const { moving, click, again, adds } = drag, at = square(e), framing = !frame.hidden;
+    const { moving, click, again, adds } = drag, at = square(e);
+    aim = exactly(e);
+    const framing = !frame.hidden;
     stop();
     if (framing) { draw(); return; }
     // Two quick clicks pick all that hangs together, with the gear. The browser's own double click doesn't come, because each click draws the board anew.

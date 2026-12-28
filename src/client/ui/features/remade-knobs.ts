@@ -1,6 +1,7 @@
 // The new versions of enemies in the section "Enemies" of ?test=feel: whether they are here in place of today's, and what they are made of.
 // The rules are in rules/features/kinds/remade.ts, and each new enemy has a file of its own beside it.
 import type { ImpKind } from '../../../rules/features/kinds';
+import { STORM } from '../../../rules/features/bosses/bellwether';
 import { BLARE, BLARES } from '../../../rules/features/kinds/blarebell';
 import { GLUE, GLUES } from '../../../rules/features/kinds/gluehive';
 import { IMPS, STACK, STILTS, TOPS } from '../../../rules/features/kinds/lighter';
@@ -8,7 +9,7 @@ import { PEAK, PEAKS } from '../../../rules/features/kinds/grumpeak';
 import { REMADE, remadeAnew, useRemade } from '../../../rules/features/kinds/remade';
 import { LURK } from '../../../rules/features/kinds/thistlurk';
 import { WOOL, WOOLS } from '../../../rules/features/kinds/woolgather';
-import { inWords, isMoved, sliderGroups, type Slider } from './feel-knobs';
+import { button, inWords, isMoved, sliderLine, type Slider } from './feel-knobs';
 
 type Numbers<T> = { [K in keyof T]: T[K] extends number ? K : never }[keyof T];
 /** A slider for one number. parts: how many of the slider's units are in one of the number's, such as 0.001 for seconds. */
@@ -21,6 +22,7 @@ const { bite, leap } = WOOL, wool = <T extends object>(of: T, at: Numbers<T> & (
 /** The same for the others: which kind, what its part of the list is called, and an id of its own where two numbers share a name. */
 const of = (kind: ImpKind, part: string) => <T extends object>(from: T, at: Numbers<T> & (string | number), id: string, name: string, min: number, max: number, step: number, parts = 1) => slider(kind, part, from, at, name, min, max, step, parts, id);
 const peak = of('moletain', 'Grumpeak'), blare = of('oompaw', 'Blarebell'), glue = of('hive', 'Grumblehive'), imp = of('imp', 'Thistle imp'), stack = of('totter', 'Totterstack'), top = of('whirl', 'Whirligill'), stilts = of('bellstilt', 'Bellstilt');
+const storm = (at: keyof typeof STORM, name: string, min: number, max: number, step: number) => slider('bellwether', 'Tollstorm', STORM, at, name, min, max, step);
 const KNOBS: readonly Slider[] = [
   slider('all', 'All new versions', REMADE, 'most', 'How many attack one person at once', 1, 8, 1),
   lurk('hp', 'Health', 5, 100, 1), lurk('damage', 'Damage', 0, 60, 1), lurk('speed', 'Speed in the open', 1, 7, 0.1), lurk('creep', 'Speed while it creeps', 1, 8, 0.1),
@@ -44,10 +46,12 @@ const KNOBS: readonly Slider[] = [
   stack(STACK, 'damage', 'damage', 'Damage of a slam (1: as today)', 0, 2, 0.05), stack(STACK, 'late', 'late', 'How often the second slam comes late (1: always)', 0, 1, 0.1), stack(STACK, 'waits', 'waits', 'How late, in seconds', 0.5, 2, 0.05, S), stack(STACK, 'tired', 'tired', 'Lies there after two slams, in seconds', 0.3, 4, 0.1, S),
   top(TOPS, 'hp', 'hp', 'Health (the Hollow makes it more)', 5, 80, 1), top(TOPS, 'damage', 'damage', 'Damage (the Hollow makes it more)', 0, 50, 1), top(TOPS, 'batted', 'batted', 'What it does to enemies when batted', 0, 80, 1),
   stilts(STILTS, 'hp', 'hp', 'Health (the Hollow makes it more)', 10, 120, 1), stilts(STILTS, 'again', 'again', 'From one cloud to the next, in seconds', 2, 15, 0.5, S), stilts(STILTS, 'petal', 'petal', 'Damage of a petal in all', 0, 60, 1), stilts(STILTS, 'hits', 'hits', 'Hits in a row that fell it', 1, 10, 1), stilts(STILTS, 'lies', 'lies', 'Lies there, in seconds', 0.5, 6, 0.1, S), stilts(STILTS, 'safe', 'safe', 'No hit stops it after that for, in seconds', 0, 10, 0.5, S),
+  storm('hp', 'Health for one person', 100, 3000, 50), storm('heavy', 'Damage of its branches and its landing', 0, 90, 1), storm('light', 'Damage of lightning and rings', 0, 60, 1), storm('charge', 'Damage of its charge', 0, 120, 1),
+  storm('hits', 'Hits until its bell falls silent', 1, 15, 1), storm('more', 'More hits for each further person', 0, 10, 1), storm('shakes', 'How much of its stagger bar that fills (1: all)', 0, 1, 0.05),
 ];
 
 /** Those that have a new version. */
-export const REMADE_KINDS: readonly ImpKind[] = ['imp', 'totter', 'whirl', 'bellstilt', 'moletain', 'oompaw', 'hive', 'cub', 'fleecer'];
+export const REMADE_KINDS: readonly ImpKind[] = ['cub', 'fleecer', 'moletain', 'oompaw', 'hive', 'imp', 'totter', 'whirl', 'bellstilt'];
 export const remadeMoved = () => KNOBS.filter(isMoved);
 export const remadeWords = () => (REMADE.on ? ['New versions of the enemies are on', ...inWords('', KNOBS)] : []);
 /** "on,cub.creep.5", for the address. */
@@ -60,11 +64,11 @@ export function readRemade(text: string | null, on: boolean) {
   }
   useRemade(first ? first === 'on' : on);
 }
-/** changed: after each move. It counts from their next attack, and for health from the next one that comes. */
-export function remadeKnobs(changed: () => void) {
-  const element = document.createElement('details'), title = document.createElement('summary'), inside = document.createElement('div'), opened = new Map<string, boolean>();
-  title.textContent = 'Sliders of the new versions'; inside.className = 'feel-knobs';
-  const draw = () => inside.replaceChildren(...sliderGroups(KNOBS, 'remade', opened, () => {}, changed, draw));
-  draw(); element.append(title, inside);
-  return { element };
+/** The sliders of one of them, or of `all`. changed: after each move. It counts from their next attack, and for health from the next one that comes. */
+export function remadeKnobs(kind: ImpKind | 'bellwether' | 'all', changed: () => void) {
+  const element = document.createElement('div'), mine = KNOBS.filter(k => k.key.startsWith(`${kind}.`));
+  element.className = 'feel-knobs';
+  const draw = () => element.replaceChildren(...(mine.length > 1 ? [button('Its sliders as they were', () => { for (const k of mine) k.set(k.was); draw(); changed(); })] : []), ...mine.map(k => sliderLine(k, changed)));
+  draw();
+  return element;
 }
