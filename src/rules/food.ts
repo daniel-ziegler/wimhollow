@@ -65,7 +65,7 @@ export function buffsOf(plants: readonly ItemId[]): Buffs {
 
 const MINUTE = 60_000;
 /** How long the buff of a raw plant works, in milliseconds. A better dish lasts longer, see LASTS in station.ts. */
-const RAW_LASTS = 3 * MINUTE;
+const RAW_LASTS = 4 * MINUTE;
 
 /** Health that comes back bit by bit: `much` every `each` milliseconds, `times` times. */
 export interface Healing { much: number; each: number; times: number }
