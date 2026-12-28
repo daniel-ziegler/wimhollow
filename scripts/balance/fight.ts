@@ -19,8 +19,8 @@ import { LANDS } from '../../src/rules/lands';
 import { cellsOf, isPatch, MOST_POCKETS, pieceOf, unpack } from '../../src/rules/patchwork';
 import { World, type Player } from '../../src/rules/world';
 
-// "NEW=on npm run balance" fights the new version of a boss, where there is one.
-useRemade(process.env.NEW === 'on');
+// "NEW=off npm run balance" fights the older version of a boss, where there are two.
+useRemade(process.env.NEW !== 'off');
 // "FIRST=on" gives the Wartlock and the Bellwether the health of a gentle first meeting.
 FIRST.on = process.env.FIRST === 'on';
 

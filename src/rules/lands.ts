@@ -25,6 +25,7 @@ import { GAPS_FURTHER, withSolidRocks } from './solid-rocks';
 import { TO_FURTHER_HOLLOW, trailTo, withTrail } from './trail';
 import { FURTHER_LEFT, withPondsMoved, withWaterfall } from './waterfall';
 import { withIntroTrail } from './intro-land';
+import { withMarket } from './market';
 import { inTheWay, WIDE, WIDE_GAPS, withOpenings, withPlaces } from './wide-land';
 import { CALM_DIRT, HOLLOW_BY, NEAR_GLADE, TO_WIDE_HOLLOW, WIDE_DIRT, WIDE_GLADE, WIDE_PONDS } from './wide-map';
 import { wider, withoutLake } from './wider-land';
@@ -131,6 +132,8 @@ export const LANDS = {
   'wide-10': () => withGlade(riverWest(CALM_DIRT), NEAR_GLADE),
   /** And the same as `intro-2`. */
   'intro-3': () => withGlade(withIntroTrail(riverWest(CALM_DIRT)), NEAR_GLADE),
+  /** The same with the ruined market in the sea beside the Giant Trees, shut in by cliffs with one door. See market.ts. */
+  'intro-4': () => withMarket(withGlade(withIntroTrail(riverWest(CALM_DIRT)), NEAR_GLADE)),
   /** A small meadow for testing one thing at a time, see docs/guide/test-links.md. */
   'meadow-1': meadow,
   /** The same with a few trees and a pond, for ?test=craft. */

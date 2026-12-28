@@ -17,6 +17,7 @@ import { Door } from './ui/door';
 import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
 import { menu } from './ui/menu';
+import { music } from './music';
 import { Mouse } from './mouse';
 import { askWimLines } from './wim-lines';
 import { Hover } from './hover/hover';
@@ -340,6 +341,8 @@ function reveal() {
   if (view.forest) view.forest.hurried = false;
   loading.lift(document.getElementById('still') !== null || APART);
   liftPicture();
+  // A page made for trying is one file, without the song.
+  if (!TRY) music.begin();
   const reset = resetNotice();
   if (reset) hud.notice(reset);
   if (TRY ? query.get('show') === 'updated' : wasUpdated()) showUpdate();

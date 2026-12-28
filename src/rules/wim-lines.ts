@@ -18,9 +18,10 @@ interface Line {
 }
 
 const INTRO = ['intro'] as const, WIDE = ['wide'] as const, GEAR = ['intro', 'wide'] as const, SMALL = ['small'] as const, ALL = ['intro', 'wide', 'small'] as const;
-const OPENS = 'The opening', TRAIL = 'The first trail, when you come close to him. He hovers over what comes next', ANY = 'At any time', AFTER = 'After the first trail', FREE = 'Once you beat the Seamantis', MAIN = 'Only in the main world', OLD = 'Only in the old, small world', HOW = 'How to find things';
+const OPENS = 'The opening', TRAIL = 'The first trail, when you come close to him. He hovers over what comes next', NEW = 'As a new goal comes', ANY = 'At any time', AFTER = 'After the first trail', FREE = 'Once you beat the Seamantis', MAIN = 'Only in the main world', OLD = 'Only in the old, small world', HOW = 'How to find things';
 const THING = { thing: 'Wooden Sword' };
 const go = (where: string, ...rows: string[]) => ({ part: TRAIL, when: where + ' (each row is another thing he says there, in turn)', in: INTRO, rows: true, text: rows.join('\n') }) as const;
+const fresh = (goal: string, text: string) => ({ part: NEW, when: `Beside you, just before the goal about ${goal} comes up`, in: INTRO, text }) as const;
 const now = (goal: string, text: string) => ({ part: FREE, when: `You click on him, and your goal is ${goal}`, in: GEAR, text }) as const;
 const how = (thing: string, text: string, where: readonly WimWorld[] = GEAR) => ({ part: HOW, when: `Under the list of what you still need: ${thing}`, in: where, text }) as const;
 
@@ -48,6 +49,13 @@ export const WIM_LINES = {
   'go.meet': go('The Seamantis, once your friends are ready too, until all of you are there', 'All together, or she won’t wake!', 'Where is everybody? Over here, over here!'),
   'go.sew': go('Beside you, once you have your first patch', 'Stitch, stitch! In your bag.'),
 
+  'new.puzzle': fresh('the first puzzle', 'Ooh. What’s that, down the path?'),
+  'new.tablet': fresh('the tablet', 'Old stones, over there. They have words on.'),
+  'new.garden2': fresh('the second puzzle', 'Another one! Up the forest path.'),
+  'new.garden3': fresh('the third puzzle', 'One more, farther along. Not that I’m counting.'),
+  'new.imps': fresh('the first imps', 'Something prickly, up ahead. Rude little things.'),
+  'new.mantis': fresh('the Seamantis', 'Shh. Somebody is sewing, up there.'),
+
   revive: { part: ANY, when: 'You lost your last heart, and Wim brings you back', in: ALL, text: 'There you are. You went out like a candle. Please don’t do that again. I only just found you.' },
   lantern: { part: ANY, when: 'Not said for now, because nights are calm. One minute before dusk of your first dangerous night. On the first trail, a little after you learn to make a lantern', in: GEAR, text: 'It gets dark soon. Spooky things can’t stand a lantern. Just saying.' },
   walls: { part: ANY, when: 'Not said for now, because nights are calm. The morning after your first dangerous night, if you have no safe home yet', in: GEAR, text: 'They’re getting braver. Next time a light won’t do. Walls keep them out, too.' },
@@ -70,10 +78,15 @@ export const WIM_LINES = {
   'now.stones': now('the stacked stones', 'Somebody stacked stones in the Mushroom Hollow. They never finished. Rude.'),
   'now.coal': now('to wake the Crusty One', 'That coal is still warm. The Crusty One will wake for it.'),
   'now.mountain': now('the puzzle on the mountain', 'There’s a puzzle up on the mountain. I peeked.'),
-  'now.bell': now('to wake the Bellwether', 'Somebody woolly up on the mountain is listening for that bell.'),
+  'now.bell': now('to wake the Tollstorm', 'A thundercloud up on the mountain is listening for that bell.'),
   'now.puzzles': now('the puzzles that are left', 'A few puzzles are still unfinished. Doesn’t that itch?'),
+  'now.market': now('to find the market', 'The market! It’s behind a door in the cliffs, by the giant trees. Come on, come on.'),
   'now.any': { part: FREE, when: 'You click on him, and your goal has no line of its own', in: GEAR, text: '“{goal}.” That’s what it says up there. I’m only the company.', fills: { goal: 'Forge the weapon' } },
   'now.none': now('nothing any more', 'Nothing left to do. We could just look at things.'),
+
+  'market.piece': { part: FREE, when: 'Ondalo gave you the moon piece', in: GEAR, text: 'Oh! I… that reminds me. I think I know where that’s from. That’s from the market. Let’s go!' },
+  'market.door': { part: FREE, when: 'You come close to the moon door in the cliff, and it is still shut', in: GEAR, text: 'Here! It’s a door. It’s missing its moon.' },
+  'market.ruins': { part: FREE, when: 'You come out of the way through the cliffs and see the market', in: GEAR, text: 'Oh… oh no. This is not how I remember it.' },
 
   puzzle1: { part: AFTER, when: 'The first puzzle isn’t solved yet', in: GEAR, text: 'There’s something odd at the end of the dirt path. Someone left it unfinished. Rude.' },
   puzzles: { part: AFTER, when: 'Some fence puzzles aren’t solved yet', in: GEAR, text: 'There’s another puzzle, deeper in the forest. It’s been waiting so long.' },
