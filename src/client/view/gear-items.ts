@@ -15,7 +15,7 @@ import { canoe } from './canoe';
 import { deeperBackpack, homewardButton } from './luggage';
 import { gardenPlot, pail, planter } from './planter';
 import { lanternPost, stoneWall } from './yard';
-import { bellringer, cloudStaff, edelweissSpear, frostfang, moonsliver, birchBow, stormStaff } from './gear/second-tier';
+import { bellringer, cloudStaff, edelweissSpear, frostfang, moonsliver, birchBow, silverShield, stormStaff } from './gear/second-tier';
 import { silverKnives } from './gear/offhands';
 import type { Grip, Shape } from './items';
 import { greatsword } from './thorn-sword';
@@ -24,18 +24,19 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   greatsword: () => ({ solid: greatsword() }),
   moonsliver, frostfang, bellringer, ramhorn_bow: () => birchBow(), cloud_staff: cloudStaff, storm_staff: stormStaff, edelweiss_spear: edelweissSpear,
   bloom_staff: bloomStaff, harvest_sickle: harvestSickle, acorn_maul: acornMaul,
-  acorn_shield: acornShield, silver_knives: silverKnives, willow_bow: () => willowBow(), wooden_quiver: woodenQuiver,
+  acorn_shield: acornShield, silver_shield: silverShield, silver_knives: silverKnives, willow_bow: () => willowBow(), wooden_quiver: woodenQuiver,
   clover_boots: cloverBoots, lightning_pendant: lightningPendant, life_pendant: lifePendant,
   yellow_pendant: yellowPendant, blue_pendant: bluePendant,
   fire_patch: () => more.elementPatch('fire'), lightning_patch: () => more.elementPatch('lightning'), life_patch: () => more.elementPatch('life'),
-  wind_patch: () => more.elementPatch('wind'), shadow_patch: () => more.elementPatch('shadow'), radiance_patch: () => more.elementPatch('radiance'), acorn_cup: () => more.elementPatch('cup'), honey_drop: () => more.elementPatch('honey'), tinderbox: () => more.elementPatch('tinder'),
+  fireball_patch: () => more.spellPatch('fireball'), bolt_patch: () => more.spellPatch('bolt'), healing_patch: () => more.spellPatch('heals'), knife_patch: () => more.spellPatch('knives'),
+  wind_patch: () => more.elementPatch('wind'), shadow_patch: () => more.elementPatch('shadow'), radiance_patch: () => more.elementPatch('radiance'), acorn_cup: () => more.elementPatch('cup'), honey_drop: () => more.elementPatch('honey'), night_owl: () => more.elementPatch('owl'), tinderbox: () => more.elementPatch('tinder'),
   buckle: charms.buckle, forked_twig: charms.forkedTwig, root_knot: charms.rootKnot, raindrop: charms.raindrop, twine: charms.twine,
   bramble_thorn: charms.brambleThorn, quick_feather: charms.quickFeather, puffcap: charms.puffcap, twin_cherry: charms.twinCherry, grumpy_stone: charms.grumpyStone, magpie_nest: charms.magpieNest,
   ladybird: charms.ladybird, shy_snail: charms.shySnail, queen_bee: charms.queenBee, firefly: charms.firefly, balm_leaf: charms.balmLeaf, acorn_rattle: charms.acornRattle, bluebell: charms.bluebell,
   sun_button: charms.sunButton, sunflower: charms.sunflower, beehive: charms.beehive, hot_coal: charms.hotCoal,
   frog: () => more.elementPatch('frog'), pinwheel: () => more.elementPatch('pinwheel'), fairy_ring: () => more.elementPatch('ring'), garden_gnome: () => more.elementPatch('gnome'), bird_bath: () => more.elementPatch('bath'),
   woodpecker: more.woodpecker, crow_feather: more.crowFeather, hedgehog: more.hedgehog, slingshot: more.slingshot, firecracker: more.firecracker, domino: more.domino, snowball: more.snowball, jam_jar: more.jamJar, echo_shell: more.echoShell,
-  mosquito: more.mosquito, stag_beetle: more.stagBeetle, lucky_penny: more.luckyPenny, dragonfly: more.dragonfly, pocket_watch: more.pocketWatch,
+  mosquito: more.mosquito, stag_beetle: more.stagBeetle, lucky_penny: more.luckyPenny, dragonfly: more.dragonfly, spinning_top: more.spinningTop, pocket_watch: more.pocketWatch,
   candle: more.candle, storm_kite: more.stormKite, seedling: more.seedling, rainbow_ribbon: more.rainbowRibbon,
   cloth_heart: charms.clothHeart, quilted_heart: charms.quiltedHeart, gem_heart: charms.gemHeart,
   golden_thimble: materials.goldenThimble, waking_coal: materials.wakingCoal, sky_bell: materials.skyBell, living_thread: materials.livingThread, ember: materials.ember, storm_pearl: materials.stormPearl, needle: materials.needle,

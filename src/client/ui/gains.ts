@@ -1,6 +1,7 @@
 // Everything that a patchwork gives right now, for whoever shows it: each piece of gear with its numbers, what adds up, the chains and the tags.
 // Every `from` is a place in board.pieces, so that a page can light up where something comes from.
 import { buildFrom } from '../../rules/features/build';
+import { FINALE } from '../../rules/features/finale';
 import { KEEN } from '../../rules/features/keen';
 import { SHELTER } from '../../rules/features/combat';
 import { energyIn, ITEMS, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
@@ -49,6 +50,7 @@ export function gainsOf(board: Board): Gains {
     add('bigger', 'Range', core.bigger - 1, signed(core.bigger - 1), slot, of('bigger'));
     add('steals', 'Life Steal', core.steals, `+${percent(core.steals)}`, slot, [...of('steals'), ...bonus('life', 2, signed(BONUS.life.steals * tags.life.much))]);
     add('crits', 'Critical Hits', core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
+    add('finales', 'Extra finishers', core.finales, `+${Math.min(FINALE.most, core.finales)}`, slot, core.added.flatMap(({ from, change }) => (change?.finales ? [{ from, name: nameOf(from), value: `+${change.finales}` }] : [])));
     add('finishes', `Damage below ${percent(KEEN.low)} health`, core.finishes, `+${percent(core.finishes)}`, slot, of('finishes'));
     add('grudge', 'Grudge', core.grudge - 1, signed(core.grudge - 1), slot, of('grudge'));
   }

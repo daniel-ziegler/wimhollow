@@ -1,7 +1,7 @@
 // What the off-hand and the pendant do when their button is pressed, in worlds with gear. Each piece adds its own line to ABILITIES.
 // This file checks the press, keeps the waits, and tells the browser, whose slots show them (ui/features/abilities.ts).
 import type { Adventure, Note } from '../adventure';
-import { itemInfo, takesBoth, type ItemId } from '../items';
+import { isShield, itemInfo, takesBoth, type ItemId } from '../items';
 import type { Player } from '../world';
 import { buildOf, used, type Build, type SlotBuild } from './build';
 import { isDown } from './combat';
@@ -9,6 +9,8 @@ import type { Feature } from './feature';
 import { raiseShield } from './guard';
 import { balm } from './healing';
 import { wrap } from './imps';
+import { surge } from './glow';
+import { release, surged, surgeInto } from './release';
 import { canSpend, spend } from './spirit';
 import { rightOf } from '../clicks';
 import { FLOW, SPIRIT } from '../spirit';
@@ -23,7 +25,7 @@ export interface Ability {
   use(adventure: Adventure, player: Player, aim: Aim, piece: SlotBuild, build: Build): boolean;
 }
 /** The Fire Pendant isn't here, because fireball.ts has had its own message and button since before there were slots. */
-export const ABILITIES: { readonly [I in ItemId]?: Ability } = { acorn_shield: raiseShield };
+export const ABILITIES: { readonly [I in ItemId]?: Ability } = { acorn_shield: raiseShield, silver_shield: raiseShield, yellow_pendant: release('yellow'), blue_pendant: release('blue') };
 
 /** What the browser hears: this slot is ready again in `ready` of `every` milliseconds. */
 export interface AbilityNews { slot: PressSlot; ready: number; every: number }
@@ -58,7 +60,7 @@ export const abilities: Feature = {
     if ((press !== 'offhand' && press !== 'pendant') || !number(dir) || isDown(adventure, player)) return;
     const build = buildOf(adventure, player), { weapon } = build.slots, piece = build.slots[press] ?? (press === 'offhand' && weapon && takesBoth(weapon.item) ? weapon : null);
     if (!piece) return;
-    if (up === false && piece.item !== 'acorn_shield') return;
+    if (up === false && !isShield(piece.item)) return;
     const ability = ABILITIES[piece.item], { now } = adventure, all = waitsIn(adventure), key = `${adventure.key(player)}:${piece.item}`, ready = all.get(key) ?? 0;
     if (!ability) { adventure.say(player, `The ${itemInfo(piece.item).name} does nothing yet.`); return; }
     if (now < ready - EARLY) return;
@@ -66,7 +68,11 @@ export const abilities: Feature = {
     const right = SPIRIT.on && press === 'offhand' ? rightOf(piece.item) : null;
     if (right && !canSpend(adventure, player, right.costs)) { spend(adventure, player, right.costs); return; }
     const at = number(x) && number(z) && Math.hypot(x - player.x, z - player.z) < FAR ? { x, z } : null;
-    if (!ability.use(adventure, player, { dir: wrap(dir), up: up !== false, at, who: (number(who) && adventure.players.get(who)) || null }, piece, build) || !ability.wait) return;
+    // What costs energy takes the Surge that is waiting, unless nothing comes of it.
+    const surges = !!right?.costs && surgeInto(adventure, player);
+    if (!ability.use(adventure, player, { dir: wrap(dir), up: up !== false, at, who: (number(who) && adventure.players.get(who)) || null }, piece, build)) { if (surges) surge(adventure, player, 0, 1); return; }
+    if (surges) surged(adventure, player);
+    if (!ability.wait) { if (right) spend(adventure, player, right.costs); return; }
     if (right) spend(adventure, player, right.costs);
     // The shield has no wait: it does this when it blocks, see guard.ts.
     if (piece.mends) balm(adventure, player);

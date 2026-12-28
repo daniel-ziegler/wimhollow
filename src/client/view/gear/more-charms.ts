@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { eye, onEgg, spot } from '../face';
 import type { Shape } from '../items';
-import type { Element } from '../../../rules/patchwork';
+import type { Element, Spell } from '../../../rules/patchwork';
 import { faceted, petal, TONES, tube, turned, type Three, type Tones } from '../soft';
 import { ball, bare, charmRing, join, O, round, stitch, TAU, V } from './pieces';
 
@@ -35,6 +35,10 @@ export const stagBeetle = () => {
 export const luckyPenny = () => one(
   disc(0.21, 0.05, [0x9a5530, 0xd98a3d, 0xffc27a], [0, 0.22, 0]), disc(0.165, 0.02, [0xb8743c, 0xf2b45c, 0xffdf9a], [0, 0.22, 0.03]), round(new THREE.TorusGeometry(0.195, 0.016, 8, 36), GOLD, [0, 0.22, 0.026]),
   ...[45, 135, 225, 315].map(a => { const t = a / 360 * TAU; return round(ball(12, 8), TONES.leaf, [Math.sin(t) * 0.042, 0.275 + Math.cos(t) * 0.042, 0.045], O, [0.036, 0.036, 0.012]); }), ...flat(0, 0.17, 0.042, 0.055, 0.04), charmRing(0.46, 0, 0, 0.045));
+export const spinningTop = () => one(
+  round(new THREE.LatheGeometry([[0.002, 0], [0.03, 0.04], [0.2, 0.2], [0.215, 0.25], [0.16, 0.31], [0.05, 0.35], [0.032, 0.37], [0.032, 0.46], [0.002, 0.47]].map(([x, y]) => new THREE.Vector2(x, y)), 28), RED, [0, 0, 0]),
+  round(new THREE.TorusGeometry(0.205, 0.022, 8, 36).rotateX(Math.PI / 2), GOLD, [0, 0.225, 0]), round(new THREE.TorusGeometry(0.13, 0.014, 8, 30).rotateX(Math.PI / 2), CREAM, [0, 0.13, 0]), round(ball(14, 10), GOLD, [0, 0.47, 0], O, 0.045),
+  ...flat(0, 0.265, 0.198, 0.06, 0.04), charmRing(0.55, 0, 0, 0.045));
 export const dragonfly = () => {
   const head: Egg = { at: [0, 0.36, 0.02], size: [0.1, 0.09, 0.085] };
   return one(round(tube([[0, 0.31, 0], [0, 0.15, 0], [0, 0.01, 0]], t => 0.045 - 0.022 * t, 14, 12), TEAL), ...[0.23, 0.16, 0.09].map(y => round(new THREE.TorusGeometry(0.036, 0.006, 6, 18).rotateX(Math.PI / 2), CREAM, [0, y, 0])), round(ball(20, 14), [0x2f8f96, 0x68cbcd, 0xb9f0e6], head.at, O, head.size), ...face(head, 0.05, 0.005, 0.044),
@@ -94,7 +98,7 @@ export const rainbowRibbon = () => one(
   round(ball(20, 14), CREAM, [0, 0.29, 0.03], O, [0.066, 0.062, 0.05]), ...flat(0, 0.295, 0.08, 0.026, 0.024), charmRing(0.36, 0, 0, 0.045));
 
 /** The patches that turn something into an element, and those that change what elements do: a round button of felt in its color, with a small sign of it on top. A new element needs its colors and its sign here, and in scripts/items/elements.mjs for its picture. */
-const FELT: Record<Element | 'cup' | 'honey' | 'tinder' | 'frog' | 'pinwheel' | 'ring' | 'gnome' | 'bath', { button: Tones; sign: () => THREE.BufferGeometry[] }> = {
+const FELT: Record<Element | 'cup' | 'honey' | 'tinder' | 'owl' | 'frog' | 'pinwheel' | 'ring' | 'gnome' | 'bath', { button: Tones; sign: () => THREE.BufferGeometry[] }> = {
   fire: { button: [0xb8431f, 0xf0743a, 0xffa86a], sign: () => [round(ball(18, 14), [0xd9602e, 0xffb03d, 0xffd97a], [0, 0.4, 0], O, [0.07, 0.11, 0.05])] },
   lightning: { button: [0x5a4a9c, 0x8d7bd0, 0xc0b2f0], sign: () => [stick([[0.05, 0.5, 0], [-0.04, 0.42, 0], [0.04, 0.4, 0], [-0.03, 0.32, 0]], 0.024, GOLD)] },
   life: { button: [0x3f8840, 0x6fbb5a, 0xaee08c], sign: () => [-1, 1].map(s => round(petal({ long: 0.17, wide: 0.1, thick: 0.02, bend: 0.05, tip: 1.6 }), TONES.leaf, [0, 0.34, 0], [0, 0, -s * 0.8])) },
@@ -103,6 +107,7 @@ const FELT: Record<Element | 'cup' | 'honey' | 'tinder' | 'frog' | 'pinwheel' | 
   radiance: { button: [0xc98a24, 0xf6c343, 0xffe594], sign: () => [round(ball(18, 12), [0xf2a531, 0xffd257, 0xfff0a6], [0, 0.4, 0], O, [0.05, 0.05, 0.03]), ...Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return stick([[Math.sin(a) * 0.065, 0.4 + Math.cos(a) * 0.065, 0], [Math.sin(a) * 0.1, 0.4 + Math.cos(a) * 0.1, 0]], 0.011, GOLD); })] },
   cup: { button: [0x8a5240, 0xb0714a, 0xe3b478], sign: () => [round(turned([[0, 0.34], [0.05, 0.35], [0.09, 0.42], [0.095, 0.45], [0, 0.44]], 10, 24), BARK)] },
   honey: { button: [0xc9781c, 0xf0a530, 0xffd98a], sign: () => [round(ball(18, 14), [0xe08a1c, 0xffc23d, 0xffe9a0], [0, 0.39, 0], O, [0.055, 0.075, 0.045])] },
+  owl: { button: [0x2f2a52, 0x4d4680, 0x8078b8], sign: () => [round(ball(18, 14), [0x5a4a86, 0x8470b8, 0xb8a6e0], [0, 0.39, 0], O, [0.09, 0.075, 0.05]), ...[-1, 1].flatMap(s => [stick([[s * 0.05, 0.44, 0], [s * 0.085, 0.49, 0]], 0.02, BARK), round(ball(12, 10), [0xe8a52e, 0xffd257, 0xfff0a6], [s * 0.036, 0.4, 0.045], O, [0.026, 0.026, 0.014])])] },
   tinder: { button: [0x5a4a44, 0x8a7466, 0xc4ae98], sign: () => [stick([[-0.07, 0.33, 0], [0.05, 0.45, 0]], 0.014, BARK), stick([[0.07, 0.33, 0], [-0.05, 0.45, 0]], 0.014, BARK), round(ball(12, 10), [0xd9602e, 0xffb03d, 0xffd97a], [0, 0.44, 0.01], O, [0.035, 0.05, 0.03])] },
   frog: { button: [0x3f8a4a, 0x74c264, 0xb8e89a], sign: () => [-1, 1].flatMap(s => [round(ball(18, 14), [0x3f8a4a, 0x74c264, 0xb8e89a], [s * 0.09, 0.37, 0], O, 0.058), ...eye(0.034, 0.038).map(g => g.translate(s * 0.09, 0.378, 0.052))]) },
   pinwheel: { button: [0x3f9a94, 0x6cc7bd, 0xb4ebe0], sign: () => [...Array.from({ length: 4 }, (_, i) => round(petal({ long: 0.13, wide: 0.09, thick: 0.02, bend: 0.03, tip: 2 }), ([RED, GOLD, TEAL, VIOLET] as const)[i]!, [0, 0.43, 0], [0, 0, i * Math.PI / 2 + 0.4])), round(ball(12, 10), CREAM, [0, 0.43, 0.02], O, 0.024)] },
@@ -111,3 +116,12 @@ const FELT: Record<Element | 'cup' | 'honey' | 'tinder' | 'frog' | 'pinwheel' | 
   bath: { button: [0x7f8794, 0xb4bcc8, 0xe4eaf0], sign: () => [round(turned([[0, 0.33], [0.05, 0.34], [0.12, 0.4], [0.125, 0.42], [0, 0.415]], 10, 26), [0x7f8794, 0xb4bcc8, 0xe4eaf0]), round(ball(16, 8), [0x3f8fc4, 0x74c4ee, 0xc4ecff], [0, 0.415, 0], O, [0.1, 0.012, 0.1]), round(ball(14, 10), [0x3f7fb8, 0x6fb4e4, 0xb8e0fa], [0.03, 0.45, 0], O, [0.045, 0.035, 0.035])] },
 };
 export const elementPatch = (e: keyof typeof FELT) => one(disc(0.18, 0.06, FELT[e].button, [0, 0.19, 0]), round(new THREE.TorusGeometry(0.17, 0.016, 8, 36), CREAM, [0, 0.19, 0.02]), ...flat(0, 0.18, 0.032, 0.055, 0.044), ...FELT[e].sign());
+
+/** The patches that cast a spell: a dark scroll of cloth, rolled at both ends, with what it casts on its front. The pictures are drawn in scripts/items/elements.mjs. */
+const SPELL: Record<Spell, () => THREE.BufferGeometry[]> = {
+  fireball: () => [round(ball(18, 14), [0xc9452a, 0xf2803d, 0xffb066], [0, 0.27, 0.05], O, [0.085, 0.085, 0.05]), bare(round(ball(12, 10), GOLD, [0.01, 0.26, 0.085], O, [0.045, 0.045, 0.03]))],
+  bolt: () => [stick([[0.04, 0.37, 0.05], [-0.04, 0.28, 0.05], [0.04, 0.26, 0.05], [-0.03, 0.16, 0.05]], 0.022, GOLD)],
+  heals: () => [round(new THREE.BoxGeometry(0.05, 0.17, 0.04, 2, 4, 2), TONES.leaf, [0, 0.27, 0.05]), round(new THREE.BoxGeometry(0.17, 0.05, 0.04, 4, 2, 2), TONES.leaf, [0, 0.27, 0.05])],
+  knives: () => [-1, 0, 1].map(s => round(petal({ long: 0.2, wide: 0.055, thick: 0.02, tip: 1.4 }), WING, [s * 0.02, 0.17, 0.05], [0, 0, -s * 0.5])),
+};
+export const spellPatch = (spell: Spell) => one(box(0.3, 0.32, 0.05, VIOLET, [0, 0.26, 0]), ...[0.08, 0.44].map(y => round(new THREE.CylinderGeometry(0.035, 0.035, 0.38, 16).rotateZ(Math.PI / 2), CREAM, [0, y, 0.01])), ...SPELL[spell]());

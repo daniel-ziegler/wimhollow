@@ -21,7 +21,7 @@ interface Around {
   /** What somebody commented on and what this version may answer. */ answers(made: number): { title: string; entry: string }[]; /** An entry was answered, so a comment about it is too. */ settled(entry: string): void;
   /** Opens the box to write what is missing. */ work(test: OpenTest): void; /** Whether it arrived. */ answer(test: OpenTest, words: string): Promise<boolean>;
 }
-const doing = (f: ToTry) => f.line.replaceAll('PRESS', matchMedia('(pointer: coarse)').matches ? 'Press the round off-hand button' : 'Right click');
+const doing = (f: ToTry) => f.line.replaceAll('PRESS', matchMedia('(pointer: coarse)').matches ? f.gear ? 'Press the round button with your weapon' : 'Press the round off-hand button' : 'Right click');
 const asTest = (f: ToTry): OpenTest => ({ id: f.id, title: f.name, line: '', checked: f.tests === 'done', who: '', changed: f.round });
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
 

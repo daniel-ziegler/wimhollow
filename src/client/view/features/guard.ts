@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { BOSS_IDS, TAUNT } from '../../../rules/features/grudges';
 import type { GuardNews } from '../../../rules/features/guard';
-import { isQuiver } from '../../../rules/items';
+import { isQuiver, isShield } from '../../../rules/items';
 import { GUARD } from '../../../rules/features/shield';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
@@ -49,6 +49,7 @@ function live(game: Game): Scene {
         if (!at) return;
         const x = at.x - Math.sin(m.dir) * 0.8, z = at.z - Math.cos(m.dir) * 0.8;
         if (held) held.hit = now;
+        if (m.clean && m.block === game.you) fight.answerUntil = now + GUARD.answers;
         fight.note({ t: m.clean ? 'block' : 'clink', by: m.block, x, z, dir: m.dir, weapon: 'fists', heavy: false });
         if (!m.clean) return;
         ring(at.x, at.z, GUARD.reach, RINGS.block, RINGS.blockStrong, [ENERGY[3]!, ENERGY[1]!]);
@@ -71,19 +72,21 @@ function live(game: Game): Scene {
     },
     frame(now, elapsed) {
       const k = 1 - Math.exp(-elapsed / 70);
-      for (const [who, held] of shields) if (!game.people.has(who) || fight.offhandOf(who) !== 'acorn_shield') { group.remove(held.shell.mesh); held.shell.dispose(); shields.delete(who); }
+      for (const [who, held] of shields) if (!game.people.has(who) || !fight.shieldOf(who)) { group.remove(held.shell.mesh); held.shell.dispose(); shields.delete(who); }
       for (const person of game.people.values()) {
         const item = fight.offhandOf(person.id);
         // A quiver hangs on the back and leaves the hand free.
         person.quiver = isQuiver(item) ? item : null;
-        person.off = item === 'acorn_shield' || person.quiver ? null : item;
-        if (item !== 'acorn_shield') { person.shield = null; continue; }
+        person.off = isShield(item) || person.quiver ? null : item;
+        if (!isShield(item)) person.shield = null;
+        if (!fight.shieldOf(person.id)) continue;
         let s = shields.get(person.id);
         if (!s) { shields.set(person.id, s = { shell: shellOf(), lift: 0, open: 0, struck: -1e9, hit: -1e9, dir: 0, time: 0, since: 0 }); group.add(s.shell.mesh); }
         // In front while it is raised, aside while they swing, and else at their side. people.ts straps it to the arm.
         const up = fight.isUp(person.id), swings = fight.busy(person.id, now);
         s.lift += ((up ? (swings ? ASIDE : 1) : 0) - s.lift) * k;
-        person.shield = { up: s.lift, hit: Math.max(0, 1 - (now - s.hit) / 260) };
+        // As a weapon it is in the other hand, and combat.ts moves it.
+        if (isShield(item)) person.shield = { up: s.lift, hit: Math.max(0, 1 - (now - s.hit) / 260) };
         const { x, z, facing } = person.shown;
         // Its light shows for as long as it can stop a whole blow, and bursts when it does. After that only the shield is there.
         s.since = up ? s.since || now : 0;

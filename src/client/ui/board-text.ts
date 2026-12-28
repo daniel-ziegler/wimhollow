@@ -5,10 +5,11 @@ import { BORROW } from '../../rules/features/buckle';
 import { aloneWait, MOMENT } from '../../rules/features/between';
 import { isWeapon, SHELTER } from '../../rules/features/combat';
 import { FIRE, grows, LIFE, LIGHTNING, TWICE } from '../../rules/features/elements';
+import { FINALE, finalePower } from '../../rules/features/finale';
 import { KEEN } from '../../rules/features/keen';
 import { BALM, mendsWith, staffOf } from '../../rules/features/healing';
-import { energyIn, itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
-import { ENERGIES } from '../../rules/spirit';
+import { energyIn, isShield, itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
+import { ENERGIES, RELEASES } from '../../rules/spirit';
 import { KIND_NAMES, nameOfKind, whereIn } from './kind-text';
 import { cellsOf, pieceOf, PIECES, type Sewn, PRICE, WAYS, work, wornIn, wornOn, type Added, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { LAST, lentBy, numbersOf, plain } from './numbers';
@@ -19,9 +20,9 @@ import { SPIRIT } from '../../rules/spirit';
 import { TAG_NAMES } from './tags';
 
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
-const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', bellringer: 'Ring', cloud_staff: 'Wave', ramhorn_bow: 'Shoot', edelweiss_spear: 'Stab', acorn_shield: 'Shield', silver_knives: 'Knife', willow_bow: 'Shoot', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal' };
+const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', bellringer: 'Ring', cloud_staff: 'Wave', ramhorn_bow: 'Shoot', edelweiss_spear: 'Stab', acorn_shield: 'Shield', silver_shield: 'Shield', silver_knives: 'Knife', willow_bow: 'Shoot', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal', yellow_pendant: RELEASES.yellow.name, blue_pendant: RELEASES.blue.name };
 /** "Dash (Space)". On a phone there are no keys. */
-export const abilityOf = (item: ItemId) => (energyIn(item) ? 'Holds energy' : `${ABILITY[item] ?? 'Swing'}${matchMedia('(pointer: coarse)').matches ? '' : ` (${BUTTONS[wornIn(item)!]})`}`);
+export const abilityOf = (item: ItemId) => `${ABILITY[item] ?? 'Swing'}${matchMedia('(pointer: coarse)').matches ? '' : ` (${BUTTONS[wornIn(item)!]})`}`;
 
 /** One thing to know. sort: what is compared before and after. word: comes after the value. */
 export interface Fact { sort: string; value: string; word: string; /** It isn't as the piece is by itself. */ changed: boolean; /** What it is by itself, if it can be compared, and whether it got worse. */ was?: string; worse?: boolean }
@@ -43,6 +44,7 @@ function factsOf(piece: SlotBuild): Fact[] {
   if (piece.efficacy !== 1) add('efficacy', signed(piece.efficacy - 1), '', 'Efficacy');
   if (piece.steals) add('steals', `+${part(piece.steals)}`, '', 'Life Steal');
   if (piece.crits) add('crits', part(Math.min(KEEN.most, piece.crits)), '', 'Critical Hit chance');
+  if (piece.finales) add('finales', `+${piece.finales}`, '', piece.finales > 1 ? 'hits at the end of the combo' : 'hit at the end of the combo');
   if (piece.finishes) add('finishes', `+${part(piece.finishes)}`, '', `damage below ${part(KEEN.low)} health`);
   if (grudge !== 1) add('grudge', signed(grudge - 1), '', 'Grudge');
   return facts;
@@ -81,7 +83,7 @@ function briefElement({ item, efficacy }: SlotBuild, element: Element): string |
   if (element === 'lightning') return `: jumps to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} damage, last hit +${tenth(LAST.lightning * efficacy)} and stuns`;
   return `: heals you for ${part(LIFE.steal.part)} of its damage`;
 }
-export const NAMES: Readonly<Record<string, string>> = { damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', efficacy: 'Efficacy', grudge: 'Grudge', steals: 'Life Steal', crits: 'Critical Hits', finishes: `Below ${part(KEEN.low)} health` };
+export const NAMES: Readonly<Record<string, string>> = { damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', efficacy: 'Efficacy', grudge: 'Grudge', steals: 'Life Steal', crits: 'Critical Hits', finales: 'Extra finishers', finishes: `Below ${part(KEEN.low)} health` };
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort]}</dt><dd>${f.changed ? `${f.was ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
 /** Whether more strength means damage, healing or both for this piece. */
@@ -100,7 +102,7 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
   if (added.setBy) return `: ${triggered(added, item, both)}`;
   if (joins) return lentText(slots[joins]!, wornIn(item)!, item);
   if (room) return `: ${room} more patches can be attached${wornIn(item) === 'pendant' ? ', and it has arrows on all four sides' : ''}`;
-  if (change.mends) return `heals you and friends within ${BALM.reach} tiles for ${BALM.heals} ${isWeapon(item) ? `on hit, once every ${seconds(BALM.wait)}` : item === 'acorn_shield' ? 'on a Perfect Block' : 'on use'}`;
+  if (change.mends) return `heals you and friends within ${BALM.reach} tiles for ${BALM.heals} ${isWeapon(item) ? `on hit, once every ${seconds(BALM.wait)}` : isShield(item) ? 'on a Perfect Block' : 'on use'}`;
   if (change.twice) {
     if (isWeapon(item) || wornIn(item) === 'offhand') return `: ×${1 + TWICE.part} ${both}`;
     return itemInfo(item).dash ? 'can be used twice in a row' : 'throws a second time, at half strength';
@@ -113,6 +115,7 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
   if (change.bigger && all) said.push(`${signed(change.bigger)} range`);
   if (change.steals) said.push(`+${part(change.steals)} Life Steal`);
   if (change.crits) said.push(`${part(change.crits)} chance of a Critical Hit`);
+  if (change.finales) said.push(`one more hit after the last, with ${signed(finalePower(1, change.grander) - 1)} ${both} and ${signed(FINALE.reach - 1)} range`);
   if (change.finishes) said.push(`+${part(change.finishes)} damage to enemies below ${part(KEEN.low)} health`);
   if (change.grudge && all) said.push(`${signed(change.grudge)} Grudge`);
   return `: ${said.join(', ')}`;
@@ -200,7 +203,7 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
   if (info.joins) return full ? 'No effect: one of the two takes no more patches.' : 'No effect: it has to lie between two of your main hand, off-hand and boots.';
   if (info.passes) return 'No effect: point a charm at it, and its own arrow at a piece you wear.';
   if (full) return `No effect: ${name || 'that piece'} takes no more patches.`;
-  if (at && PIECES[placed.item]?.change && ['mosquito', 'stag_beetle', 'lucky_penny'].includes(placed.item)) return `No effect: it only helps a main hand.`;
+  if (at && PIECES[placed.item]?.change && ['mosquito', 'stag_beetle', 'lucky_penny', 'spinning_top'].includes(placed.item)) return `No effect: it only helps a main hand.`;
   if (!at) return `No effect: point its arrow at ${placed.item === 'sun_button' ? 'gear or a patch' : 'a piece you wear'}.`;
   if (info.copies) return `No effect: it needs a charm behind it that helps ${name}.`;
   if (does.cores.boots?.placed === at.to && !does.cores.boots.element) return `No effect: the ${ITEMS[board.pieces[at.to!]!.item].name} have no damage, healing or range.`;

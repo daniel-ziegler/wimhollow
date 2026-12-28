@@ -8,10 +8,10 @@
 // - The game's own words are in words.ts, with a capital letter. They are underlined and explained by themselves, so don't explain them here.
 // - An item says only what it does by itself. What another item does to it stands on that other item: "with a pendant" is never on a weapon.
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
-import { ENERGIES, type Energy } from '../../rules/spirit';
+import { ENERGIES, RELEASES, SPIRIT, type Energy } from '../../rules/spirit';
 import { foodSays } from '../../rules/food';
 import { moveIn, SHELTER, WEAPONS } from '../../rules/features/combat';
-import { KNIVES } from '../../rules/features/offhands';
+import { FAN, KNIVES } from '../../rules/features/offhands';
 import { RIFT } from '../../rules/features/greatsword';
 import { RUSH, stabsOf } from '../../rules/features/spear';
 import { JAB, STORM } from '../../rules/features/storm-staff';
@@ -22,18 +22,18 @@ import { DISH_IDS, dishSays, type DishId } from '../../rules/dishes';
 import { PAIL, WATER } from '../../rules/crops';
 import { IMP_KINDS, type ImpKind } from '../../rules/features/kinds';
 import { TRAIL } from '../../rules/features/boots';
-import { FIRE, LIFE, LIGHTNING, TWICE } from '../../rules/features/elements';
+import { FIRE, LIFE, LIGHTNING, THROW, TWICE } from '../../rules/features/elements';
 import { BORROW } from '../../rules/features/buckle';
 import { BALM, SICKLE, STAFF, WAVES_OF_LIGHT } from '../../rules/features/healing';
 import { MOMENT } from '../../rules/features/between';
+import { FINALE } from '../../rules/features/finale';
 import { KEEN } from '../../rules/features/keen';
 import { CHAIN, KINDS, PIECES, PRICE, REACH, roomOf, zoneOf, type Change, type Element } from '../../rules/patchwork';
-import { ELEMENTALS } from '../../rules/elementals';
-import { SPIRIT } from '../../rules/spirit';
+import { ELEMENTALS, SHADOWS } from '../../rules/elementals';
 import { elementText } from './element-text';
 import { BETTER as WOOD_FINDS, AXES } from '../../rules/chopping';
 import { BETTER as ROCK_FINDS, PICKS } from '../../rules/mining';
-import { GUARD } from '../../rules/features/shield';
+import { GUARD, THROW as FLIES } from '../../rules/features/shield';
 import { KIND_NAMES, whereIn } from './kind-text';
 import { aside, onTrigger, row } from './rows';
 import { percent, seconds } from './stats';
@@ -45,10 +45,10 @@ const pockets = (n: number) => (n ? `${n} ${n === 1 ? 'pocket' : 'pockets'}` : '
 /** What kind of patch it is stands first: "Bug · 1 pocket", "Bird · Chain starter · 1 pocket". */
 const patch = (is: string) => (item: ItemId, about: string, ...does: string[]): TipText => { const kind = KINDS[item], loner = PIECES[item]!.loner; return { is: `${[...(kind ? [KIND_NAMES[kind]] : []), ...(kind && is === 'Charm' ? [] : [is]), pockets(roomOf(item))].join(' · ')}`, about, does: loner ? [...does, aside('Loner.')] : does }; };
 const charm = patch('Charm'), starter = patch('Chain starter'), chained = patch('Chain'), area = patch('Area'), joins = patch('Connector');
+const holds = (kind: Energy, how: string, shift: string): TipText => ({ does: [`Holds ${ENERGIES[kind].name}, for right clicks and patches that need it. ${how}`, `${RELEASES[kind].name}: ${shift}. Cooldown ${seconds(RELEASES[kind].wait)}.`] });
 /** hits: what it does without the newer gear, where only three of them are. */
 const turner = (e: Element, hits?: string): TipText => ({ is: `Element · ${pockets(roomOf(`${e}_patch`))}`, get does() { return [row('gains', 'In front', `turns into ${ELEMENTALS[e].name}`), ...(hits && !SPIRIT.on ? [hits] : [elementText(e).join(' ')])]; } });
 const bender = (item: ItemId, ...does: string[]): TipText => ({ is: `Charm · ${pockets(roomOf(item))}`, does });
-const holds = (kind: Energy, how: string): TipText => { return { does: [`Holds ${ENERGIES[kind].name}, for right clicks and patches that need it.`, how] }; };
 const signed = (n: number) => `${n > 0 ? '+' : '−'}${percent(Math.abs(n))}`, BOTH = 'damage and healing';
 /** What one patch changes, from the rules. */
 const sewn = (item: ItemId): Partial<{ pull: Change; free: Change; push: Change; spread: number; near: number; least: number; change: Change }> => (PIECES[item]!.sewn ?? {}) as object;
@@ -82,11 +82,12 @@ const axe = (id: 'axe_amber' | 'axe_silver') => `Each blow cuts ${percent(AXES[i
 /** What something that people craft is good for, or how it plays, in one plain line. For where someone picks what to craft. The tooltips leave it out, so that they stay short. */
 export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   fire_patch: 'Damage that goes on after the hit.', lightning_patch: 'Groups that stand close together.', life_patch: 'Staying alive while you attack.', wind_patch: 'Making other elements stronger.', shadow_patch: 'Groups, the longer a fight lasts.', radiance_patch: 'Big groups.',
-  acorn_cup: 'Long fights with strong enemies.', honey_drop: 'Healing friends while you attack.', tinderbox: 'Fast hits on one enemy.',
+  acorn_cup: 'Long fights with strong enemies.', honey_drop: 'Healing friends while you attack.', tinderbox: 'Fast hits on one enemy.', night_owl: 'Long fights with one strong enemy.',
   yellow_pendant: 'Using small things again and again.', blue_pendant: 'Using big things one right after another.',
+  fireball_patch: 'Groups, from a distance.', bolt_patch: 'Enemies that are far apart.', healing_patch: 'Healing without a button.', knife_patch: 'Lots of hits, so point an element at it.',
   thorn_sword: 'Fast, for fighting one or two enemies up close.', greatsword: 'Slow and strong, for groups. Leaves no hand for a shield.', harvest_sickle: 'Enemies all around you, or healing friends beside you with a Life Pendant.', acorn_maul: 'Slow, for hitting many enemies at once.', willow_bow: 'Damage from a safe distance.', bloom_staff: 'One enemy from a safe distance, or healing one friend with a Life Pendant.',
   moonsliver: 'Fast, and its last stab also reaches enemies further away.', frostfang: 'Very strong hits up close, and a spin for when they are all around you.', bellringer: 'Slow, for hitting and stunning whole groups.', ramhorn_bow: 'Damage from far away, best when enemies stand in a line.', cloud_staff: 'Many enemies in a line, or healing friends with the same wave with a Life Pendant.', edelweiss_spear: 'Keeping enemies at the tip, two steps away from you, and dashing through groups.', storm_staff: 'Groups up close, and a charged jab, or a ray from afar with a pendant.',
-  acorn_shield: 'Protecting friends: enemies attack you, and you block.',
+  acorn_shield: 'Protecting friends: enemies attack you, and you block.', silver_shield: 'Protecting friends, and hitting enemies further away.',
   silver_knives: 'Damage from a few steps away, in turns with your main hand.', wooden_quiver: 'Every bow needs one.',
   leather_boots: 'Getting out of the way.', clover_boots: 'Getting around faster, and luck for mining and woodcutting.',
   fire_pendant: 'More damage to one enemy.', lightning_pendant: 'Damage to groups.', life_pendant: 'Healing yourself or a friend in a fight.',
@@ -95,7 +96,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   ladybird: 'A small bonus for two pieces, with no penalty.', shy_snail: 'Patchworks with empty pockets.', queen_bee: 'Using long cooldowns more often.', firefly: 'Using your gear in turns.', balm_leaf: 'Healing without a healing weapon.',
   acorn_rattle: 'Tanks. Turned over, for healers and fighters whom enemies should leave alone.', bluebell: 'Tanks and anyone who fights close to friends.', beehive: 'Patchworks with several bugs.', sun_button: 'Making everything that one piece of gear or one patch does stronger, with no penalty.', sunflower: 'Gear and strong patches close together.', hot_coal: 'Several pieces of gear close together.',
   woodpecker: 'Starting chains with fast weapons.', crow_feather: 'Starting chains in fights with many small enemies.', hedgehog: 'Tanks who start chains.', slingshot: 'Using your pendant or off-hand without pressing a button.', firecracker: 'Enemies all around you.', echo_shell: 'Chains with weapons that hit hard.', domino: 'Setting off several patches at once.', snowball: 'Long chains, near their start.', jam_jar: 'Chains that begin often, for one strong burst.',
-  mosquito: 'Staying alive while you attack.', stag_beetle: 'Finishing big enemies and bosses sooner.', lucky_penny: 'Heavy hits.', dragonfly: 'Making two pieces of gear faster, with no penalty.', pocket_watch: 'Using your off-hand, boots and pendant more often.',
+  mosquito: 'Staying alive while you attack.', stag_beetle: 'Finishing big enemies and bosses sooner.', lucky_penny: 'Heavy hits.', spinning_top: 'Weapons whose last hit is the best one.', dragonfly: 'Making two pieces of gear faster, with no penalty.', pocket_watch: 'Using your off-hand, boots and pendant more often.',
   frog: 'Patchworks with a row of bugs.', pinwheel: 'Gear that lies in one line.', fairy_ring: 'Strong patches that lie in a ring.', garden_gnome: 'Surviving more hits, with plants close together.', bird_bath: 'Patchworks with several birds.',
   candle: 'Patchworks full of Fire.', storm_kite: 'Patchworks full of Lightning.', seedling: 'Patchworks full of Life.', rainbow_ribbon: 'Getting to the next bonus of several Tags.',
   cloth_heart: 'Surviving more hits.', quilted_heart: 'Surviving more hits.', gem_heart: 'Surviving more hits.',
@@ -103,6 +104,8 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   workbench: 'You need it for almost every recipe.', storage_chest: 'Making room in your bag.', builders_wand: 'Building a base.',
 };
 
+/** What a shield does in either hand. */
+const BLOCKS = ['Hold right click to keep it up. Raising it Taunts.', `Raised less than ${seconds(GUARD.clean)} before a hit, it makes a Perfect Block.`];
 export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Main hand. Their numbers are in stats.ts.
   thorn_sword: { does: ['Combo of 3: two quick slashes, then a heavy one.', 'Slow clicks repeat the first slash.'] },
@@ -119,7 +122,9 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   edelweiss_spear: { does: ['Takes both hands. Combo of 4 stabs. The third reaches further, and the last is the strongest.', `Right click: hold to charge for up to ${seconds(RUSH.held[1])}, then let go to dash into an enemy and stab 3 times for ${stabsOf(3).map(m => moveIn('edelweiss_spear', m).damage).join(', ')} damage. The dash ends with the first stab. Let go early for a shorter dash with 1 or 2. Cooldown ${seconds(RUSH.wait)}.`, `The outer ${percent(1 - WEAPONS.edelweiss_spear.tip.from)} of its range deals ${percent(WEAPONS.edelweiss_spear.tip.harder - 1)} more damage.`] },
   storm_staff: { does: [`Takes both hands. Combo of 6: a slice, a slash forward, then four hits all around you: two from a twirl overhead, a spin with your whole body, and one long sweep that reaches furthest.`, `Right click: a jab with the sharp back end. It deals ${STORM.quick} damage to everyone up to ${JAB.reach[0]} tiles ahead. Held for up to ${seconds(STORM.full)}, it deals up to ${STORM.damage[1]} and reaches ${JAB.reach[1]}. Cooldown ${seconds(STORM.wait)}.`, `With a pendant attached, a ray of its element does this instead. It flies ${STORM.reach} tiles, and charged it goes on to up to ${STORM.jumps} more enemies for ${percent(STORM.part)}.`] },
   // Off-hand
-  acorn_shield: { does: ['Hold right click to keep it up. Raising it Taunts.', `Raised less than ${seconds(GUARD.clean)} before a hit, it makes a Perfect Block.`] },
+  silver_shield: { does: [`Combo of 3: two slashes with its rim, then a throw. It flies up to ${FLIES.far} tiles, hits every enemy in its way, and hits again on its way back for ${percent(FLIES.back)} of the damage.`, 'You can’t block or attack until it is back.', ...BLOCKS, 'Attack right after a Perfect Block, and you throw at once.'] },
+  /** With the newer kind of gear it is a weapon. */
+  get acorn_shield() { return SPIRIT.on ? { does: ['Combo of 3: two slashes with its rim, then a bash.', ...BLOCKS, 'Attack right after a Perfect Block, and you bash at once.'] } : { does: BLOCKS }; },
   silver_knives: { does: [`Throws a knife: ${KNIVES.damage} damage to the first enemy it hits. You carry ${KNIVES.most}.`, `Knives stick in the enemy. Your main hand deals ${percent(KNIVES.each)} more damage to it for each one. They come back to you after ${seconds(KNIVES.lies)}, or at once when it dies.`, `A knife that misses lies on the ground. Walk over it to pick it up, or it comes back after ${seconds(KNIVES.lies)}.`] },
   willow_bow: { does: ['Combo of 3: two quick shots, then three arrows in a fan.', 'It needs a quiver in your off-hand.', 'You walk at less than half your pace while you shoot. An arrow stops at the first enemy it hits.'] },
   wooden_quiver: { does: ['Holds the arrows for any bow. They never run out.', 'No bow shoots without it.'] },
@@ -131,14 +136,19 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   lightning_pendant: { does: ['Throws lightning that jumps on to more enemies.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its Combo deals ${LIGHTNING.bolt} more and Stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
   life_pendant: { does: ['Heals the friend you point at, or whoever in range has the least health left. That may be you.', `An attached main hand has Life Steal: ${percent(LIFE.steal.part)} of its damage. Attached to a Wooden Staff, Silver Wand or Wooden Sickle, it lets them heal friends.`, `Attached boots deal ${TRAIL.damage} damage.`] },
   // Spirit energy. The numbers are in rules/spirit.ts.
-  yellow_pendant: holds('yellow', 'Little of it, and it comes back fast, also in a fight.'),
-  blue_pendant: holds('blue', 'A lot of it, but in a fight it comes back slowly.'),
+  yellow_pendant: holds('yellow', 'Little of it, and it comes back fast, also in a fight.', `for ${seconds(RELEASES.yellow.lasts)}, every swing that hits gives back ${RELEASES.yellow.gives}`),
+  blue_pendant: holds('blue', 'A lot of it, but in a fight it comes back slowly.', `spends ${RELEASES.blue.costs}, and the next thing that costs energy is ${RELEASES.blue.stronger} times as strong`),
   // One for each element. They say what every hit with it does, so that the same goes for a weapon, a dash and a burst.
+  fireball_patch: chained('fireball_patch', '', onTrigger(`throws a Fireball for ${THROW.damage} damage, and ${THROW.near} to enemies beside it. They Burn. Then it triggers the patch in front.`), once(CHAIN.rests.casts)),
+  bolt_patch: chained('bolt_patch', '', onTrigger(`strikes the nearest enemy with Lightning for ${THROW.damage} damage. It jumps to ${LIGHTNING.jumps} more for ${THROW.near}. Then it triggers the patch in front.`), once(CHAIN.rests.casts)),
+  healing_patch: chained('healing_patch', '', onTrigger(`heals whoever needs it most, you or a friend near you, for ${LIFE.heals + LIFE.health}. Then it triggers the patch in front.`), once(CHAIN.rests.casts)),
+  knife_patch: chained('knife_patch', '', onTrigger(`throws ${FAN.many} knives for ${KNIVES.damage} damage each. Then it triggers the patch in front.`), once(CHAIN.rests.casts)),
   fire_patch: turner('fire', `Hits Burn for ${percent(FIRE.part)} more damage.`),
   lightning_patch: turner('lightning', `Hits jump to ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage.`),
   wind_patch: turner('wind'), shadow_patch: turner('shadow'), radiance_patch: turner('radiance'),
   acorn_cup: bender('acorn_cup', `Enemies hold ${PIECES.acorn_cup!.bends!.most} more stacks of each of your elements.`),
   honey_drop: bender('honey_drop', 'Life Spirit also heals friends close by when you hit.'),
+  night_owl: bender('night_owl', `Your Shadow doesn’t tie enemies together any more. Instead, each hit in a row on one enemy does more, up to ${percent(SHADOWS.hunt.hold.deepens.part)} for each stack after ${SHADOWS.hunt.hold.deepens.hits} hits.`),
   tinderbox: bender('tinderbox', `Your Fire doesn’t burn over time any more. Instead, hits do ${percent(PIECES.tinderbox!.bends!.hold!.deepens!.part)} more for each stack of Burn.`),
   life_patch: turner('life', `Hits of a main hand give back ${percent(LIFE.steal.part)} of their damage as health. Everything else heals you and a friend for ${LIFE.health}.`),
   // Connectors
@@ -184,6 +194,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   mosquito: charm('mosquito', '', row('gains', 'Main hand in front', `+${percent(keen('mosquito').steals!)} Life Steal`)),
   stag_beetle: charm('stag_beetle', '', row('gains', 'Main hand in front', `+${percent(keen('stag_beetle').finishes!)} damage to enemies below ${percent(KEEN.low)} health`)),
   lucky_penny: charm('lucky_penny', '', row('gains', 'Main hand in front', `${percent(keen('lucky_penny').crits!)} chance of a Critical Hit`)),
+  spinning_top: charm('spinning_top', '', row('gains', 'Main hand in front', `one more hit at the end of its combo: its last hit again, with ${signed(FINALE.power)} damage and healing and ${signed(FINALE.reach - 1)} range`), aside('A second Spinning Top adds another hit, stronger still.')),
   dragonfly: charm('dragonfly', '', row('gains', 'Gear at both ends', `${by('dragonfly', 'quicker')} Speed`)),
   pocket_watch: charm('pocket_watch', '', row('gains', 'You', `all cooldowns ${percent(PIECES.pocket_watch!.cools!)} shorter`)),
   // They go by the tags on the patchwork, see gains.ts.

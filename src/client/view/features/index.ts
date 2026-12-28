@@ -38,9 +38,11 @@ import { placing } from './placing';
 import { plants } from './plants';
 import { puzzle } from './puzzle';
 import { regions } from './regions';
+import { release } from './release';
 import { revive } from './revive';
 import { rightClicks } from './right-clicks';
 import { offhands } from './offhands';
+import { shieldThrow } from './shield-flight';
 import { ruin } from './ruin';
 import { bow } from './bow';
 import { greatsword } from './greatsword';
@@ -56,7 +58,7 @@ import { waves } from './waves';
 import { wim } from './companion';
 
 /** In this order. Combat sets how people stand, so whatever else holds them comes after it. Mining and the canoe come last, because whoever mines holds a pickaxe and not their weapon. */
-export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, placing, combat, rightClicks, farming, cooking, slicing, between, revive, dash, crafting, building, storage, waves, honey, hogs, hollow, regions, ruin, mist, bag, toad, bosses, fireball, stacks, elements, bellstilt, crags, ending, goals, wim, folk, food, guard, healing, levels, testing, buckle, echoes, bow, greatsword, spear, tiers, offhands, trader, mining, chopping, canoe };
+export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, placing, combat, rightClicks, farming, cooking, slicing, between, revive, release, dash, crafting, building, storage, waves, honey, hogs, hollow, regions, ruin, mist, bag, toad, bosses, fireball, stacks, elements, bellstilt, crags, ending, goals, wim, folk, food, guard, healing, levels, testing, buckle, echoes, bow, greatsword, spear, tiers, offhands, shieldThrow, trader, mining, chopping, canoe };
 /** TypeScript complains here if a kind in rules/things.ts has no shape. */
 export const THING_SHAPES: Record<ThingKind, ThingShape> = {
   ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...farming.shapes, ...cooking.shapes, ...slicing.shapes, ...canoe.shapes, ...trader.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...ruin.shapes, ...regions.shapes, ...testing.shapes, ...levels.shapes, ...mining.shapes, ...chopping.shapes,
