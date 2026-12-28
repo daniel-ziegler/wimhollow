@@ -75,10 +75,15 @@ function rolesGoal(game: Game): Goal[] {
   const { recipes, bag } = FROM_MANTIS.recipes.every(r => game.recipes.has(r)) ? { recipes: FROM_MANTIS.recipes, bag: game.bag } : { recipes: [], bag: game.bag };
   return recipes.length ? [{ text: `Craft an ${itemInfo(recipes[0]!).name}, or a ${itemInfo(recipes[1]!).name} and a ${itemInfo('life_patch').name}`, done: Boolean(bag.acorn_shield || (bag.bloom_staff && bag.life_patch)), id: 'roles', about: 'now.roles', places: () => [] }] : [];
 }
+/** The level that the goal was about, and when it was last seen so. How long it shows its tick after that, in milliseconds. */
+const LEVELED = new WeakMap<Game, { level: number; at: number }>(), TICKED = 6000;
 /** While you can level up. A shrine that nobody has seen yet counts too, because the small map shows where the goal is. */
 function shrineGoal(game: Game): Goal[] {
-  const shrine = openShrine(game);
-  return shrine ? [{ text: 'Level up at a shrine', done: false, id: 'shrine', about: 'now.shrine', places: () => [{ x: shrine.x, z: shrine.z, wide: 2.2, ...STARS }] }] : [];
+  const shrine = openShrine(game), { level } = standingOf(game), last = LEVELED.get(game), now = performance.now(), justNow = last !== undefined && last.level < level;
+  if (!last || (justNow && now - last.at > TICKED)) LEVELED.set(game, { level, at: now }); else if (!justNow) last.at = now;
+  // The one just used first gets its tick. In the playtest the same goal stood there again at once, as if nothing had happened.
+  if (justNow && now - last.at <= TICKED) return [{ text: 'Level up at a shrine', done: true, id: `shrine${last.level}`, places: () => [] }];
+  return shrine ? [{ text: level > 1 ? 'Level up again, at another shrine' : 'Level up at a shrine', done: false, id: `shrine${level}`, about: 'now.shrine', places: () => [{ x: shrine.x, z: shrine.z, wide: 2.2, ...STARS }] }] : [];
 }
 /** And then the bosses in their order, with the puzzle that gives what wakes each: the Wartlock in the Mushroom Hollow, and the Bellwether on the mountain. Last, whatever puzzles are left. */
 function nextLight(game: Game, told: GoalsNews): Goal[] {

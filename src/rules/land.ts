@@ -172,7 +172,7 @@ export class Land {
     return undefined;
   }
 
-  private dry(x: number, z: number) {
+  dry(x: number, z: number) {
     const r = PLAYER_RADIUS * 0.7;
     for (const [dx, dz] of [[r, r], [r, -r], [-r, r], [-r, -r]] as const) {
       const tile = tileAt(this.map, x + dx, z + dz);
