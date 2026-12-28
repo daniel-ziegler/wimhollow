@@ -5,15 +5,21 @@
   @container pane (min-width: 780px) and (min-height: 440px) {
     /* ---- the patchwork: three columns as in a large window, without a strip to scroll sideways ---- */
     #hud#hud .windowed .has-board .page { padding: 12px 14px 10px; }
-    #hud#hud .patchwork { --told: 5rem; --high: 194px; --wide: 33rem; grid-template: minmax(0, 1fr) var(--told) / minmax(10.6rem, 1fr) auto minmax(15.5rem, 1.35fr); grid-template-areas: "tray field sum" "tray told sum"; gap: .4rem .9rem; }
-    #hud#hud .windowed .patchwork { --high: 178px; --wide: 31.5rem; }
+    #hud#hud .patchwork { --told: 5.8rem; --high: 108px; --wide: 33rem; grid-template: minmax(0, 1fr) var(--told) / minmax(10.6rem, 1fr) auto minmax(16.5rem, 2fr); grid-template-areas: "tray field sum" "tray field told"; gap: .4rem .9rem; }
+    #hud#hud .windowed .patchwork { --high: 92px; --wide: 32rem; }
     #hud#hud .patchwork .field { width: min(100cqh - var(--high), 100cqw - var(--wide)); height: auto; align-self: center; }
+    #hud#hud .windowed .patchwork .steps-back { margin-top: 0; }
+    #hud#hud .windowed .patchwork .told { padding-left: 0; }
     #hud#hud .patchwork .tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.7rem, 1fr)); gap: .4rem; overflow: hidden auto; }
     #hud#hud .patchwork .tray button { width: auto; gap: 0; padding: .35rem .15rem .4rem; font-size: .74rem; line-height: 1.05; touch-action: pan-y; }
     #hud#hud .patchwork .tray svg { width: 3rem; height: 3rem; }
     #hud#hud .patchwork .tray > p { max-width: none; }
     #hud#hud .patchwork .tray > .extra { order: 1; margin: .2rem 0 0; font-size: .8rem; }
+    /* The board has the whole height, so what is said about a patch stands below the cards, and its buttons between undo and redo. */
     #hud#hud .patchwork .told { gap: .35rem; }
+    #hud#hud .patchwork .now { padding: 0; }
+    #hud#hud .patchwork .does { margin-top: auto; gap: .35rem; }
+    #hud#hud #bag .patchwork .does button { padding-inline: .7rem; font-size: .92rem; }
     #hud#hud .patchwork .now { font-size: .9rem; line-height: 1.2; }
     #hud#hud .patchwork .does button { min-height: 2.1rem; }
     /* The cards: the words use the whole width, below the picture too. */
@@ -86,8 +92,10 @@
   }
   /* Wider than tall: the patches, the board and what it gives stand beside each other over the whole height. */
   @container pane ((max-width: 859px) or (max-height: 439px)) and (min-aspect-ratio: 1/1) {
-    #hud#hud .items:not(.windowed) .has-board .page { padding: 46px 10px 8px; }
-    #hud#hud .items:not(.windowed) .patchwork { --field: min(100cqh - 132px, 60cqw - 5.5rem); grid-template: auto minmax(0, 1fr) / minmax(4.3rem, 1fr) auto minmax(0, 2.3fr); grid-template-areas: "tray field sum" "tray told sum"; gap: .4rem .7rem; }
+    #hud#hud .items:not(.windowed) .has-board .page { padding: 64px 10px 8px; }
+    #hud#hud .items:not(.windowed) .patchwork { --field: min(100cqh - 80px, 60cqw - 5.5rem); grid-template: minmax(0, 1fr) 5.6rem / minmax(4.3rem, 1fr) auto minmax(0, 2.3fr); grid-template-areas: "tray field sum" "tray field told"; gap: .4rem .7rem; }
+    #hud#hud .items:not(.windowed) .patchwork .now { padding: 0; }
+    #hud#hud .items:not(.windowed) .patchwork .does { margin-top: auto; gap: .3rem; }
     #hud#hud .items:not(.windowed) nav { gap: 5px; padding-top: 6px; }
     #hud#hud .items:not(.windowed) nav button { height: clamp(22px, (100cqh - 170px) / 7, 44px); }
     #hud#hud .items:not(.windowed) .tabs [data-page=board] { width: 6.4rem; }
@@ -101,7 +109,6 @@
   @container pane (max-width: 859px) and (max-aspect-ratio: 1/1) {
     #hud#hud .items:not(.windowed) .has-board .page { padding: 66px 12px 10px; }
     #hud#hud .items:not(.windowed) .patchwork { --field: min(100cqw - 7.5rem, 50cqh); grid-template: var(--field) minmax(4.6rem, auto) minmax(0, 1fr) / auto minmax(0, 1fr); grid-template-areas: "field tray" "told told" "sum sum"; gap: .4rem .7rem; }
-    #hud#hud .items:not(.windowed) .patchwork .steps-back { grid-area: told; align-self: start; margin: 0; }
   }
   /* N still writes a comment. The button would cover the open pane. */
   body:has(:is(#bag, #bench):not([hidden])) #write-note { visibility: hidden; }
@@ -120,4 +127,68 @@
   #wares#wares article p { font-size: .88rem; line-height: 1.25; }
   #wares#wares .pay { padding-top: .4rem; }
   #wares#wares .pay button { min-height: 2.4rem; }
+}
+
+/* The patchwork in a window of its own size, whatever the size of the game around it: someone can make the pane narrow in the middle of a large screen.
+   The board comes first and gets all the room there is. What is said about a patch is one low row, beside Undo and Redo. By touch, the text of a patch stands there instead, see patchwork.css. */
+:where(:root:not(.by-touch)) #hud#hud:not(.by-touch) {
+  @container pane ((max-width: 1179px) and (max-aspect-ratio: 4/3)) or ((max-width: 1179px) and (min-width: 640px)) {
+    .windowed .has-board .page { padding: 10px 12px; }
+    .windowed .patchwork { --row: 2.5rem; box-sizing: border-box; gap: .45rem .8rem; }
+    .windowed .patchwork .field { width: var(--field); height: auto; align-self: start; justify-self: center; }
+    .windowed .patchwork .told { display: flex; flex-direction: row; align-items: center; gap: .5rem; width: auto; min-width: 0; height: var(--row); padding: 0; }
+    .windowed .patchwork .now { flex: 1 1 0; min-width: 0; max-height: 100%; padding: 0; font-size: .74rem; line-height: 1.12; text-align: left; text-wrap: pretty; }
+    .windowed .patchwork .does { flex: none; margin: 0; gap: .25rem; }
+    #bag .patchwork .does button { min-height: 2rem; padding: .1rem .55rem; font-size: .8rem; white-space: nowrap; }
+    .windowed .patchwork .steps-back { margin: 0; padding: 0; }
+    .windowed .patchwork .tray svg { width: 3rem; height: 3rem; }
+    .windowed .patchwork .tray button { font-size: .72rem; line-height: 1.05; }
+    .windowed .patchwork .tray > p { font-size: .8rem; }
+  }
+  /* Wider than tall: the board over the whole height, and everything else in one column beside it. */
+  @container pane (max-width: 1179px) and (min-width: 640px) and (min-aspect-ratio: 4/3) {
+    .windowed .patchwork { --field: min(100cqh - 87px, 100cqw - 58px - 18.5rem); grid-template: var(--row) auto minmax(0, 1fr) / var(--field) minmax(0, 1fr); grid-template-areas: "field told" "field tray" "field sum"; }
+    .windowed .patchwork .told { padding-left: 4.8rem; }
+    .windowed .patchwork .steps-back { position: absolute; top: .25rem; }
+  }
+  /* About as wide as tall: the patches in a narrow column beside the board, and what it gives below. All of it scrolls as one. */
+  @container pane (max-width: 1179px) and (max-aspect-ratio: 4/3) {
+    .windowed .patchwork { --field: min(100cqw - 58px - 6.2rem, max(100cqh - 97px - max(7rem, 35cqh - 5rem), min(100cqh - 105px, 19rem))); grid-template: var(--field) var(--row) max-content / var(--field) minmax(0, 1fr); grid-template-areas: "field tray" "told told" "sum sum"; height: calc(100% + 12px); margin: -6px; padding: 6px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; }
+    .windowed .patchwork .tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.2rem, 1fr)); gap: .4rem; padding: .2rem; overflow: hidden auto; }
+    .windowed .patchwork .tray button { width: auto; min-width: 0; padding: .3rem .1rem .35rem; touch-action: pan-y; }
+    .windowed .patchwork .sum { overflow: visible; }
+  }
+  /* Taller than wide: the board over the whole width, then the patches in one row, then what it gives. */
+  @container pane (max-width: 1179px) and (max-aspect-ratio: 41/50) {
+    .windowed .patchwork { --tray: 6.7rem; --field: min(100cqw - 58px, 100cqh - 97px - 2.7rem - var(--tray)); grid-template: var(--field) var(--row) max-content max-content / minmax(0, 1fr); grid-template-areas: "field" "told" "tray" "sum"; }
+    .windowed .patchwork .told { padding-left: 4.8rem; }
+    .windowed .patchwork .steps-back { height: var(--row); margin-top: calc(-1 * var(--row) - .75rem); align-items: center; align-self: start; }
+  }
+  /* A short one: smaller pictures in the row of patches, so that the board stays large and the names are still in view. */
+  @container pane (max-width: 1179px) and (max-aspect-ratio: 41/50) and (max-height: 640px) {
+    .windowed .patchwork { --tray: 5.7rem; }
+    .windowed .patchwork .tray svg { width: 2.1rem; height: 2.1rem; }
+  }
+  /* Four tabs beside the two buttons. */
+  @container pane (max-width: 519px) {
+    .windowed .tabs.four { left: 16px; gap: 3px; }
+    .windowed .tabs.four button { padding-inline: 7px; font-size: .82rem; }
+  }
+  @container pane ((max-width: 1179px) and (max-aspect-ratio: 41/50)) or ((max-width: 1179px) and (min-width: 640px) and (min-aspect-ratio: 4/3)) {
+    .windowed .patchwork .tray { display: flex; gap: .4rem; padding: .2rem; overflow: auto hidden; scrollbar-width: thin; }
+    #bag .windowed .patchwork .tray button { flex: none; width: 4.7rem; padding: .2rem .1rem .3rem; touch-action: pan-x; }
+  }
+  /* The same where the game itself is that narrow, and the pane fills all of it. */
+  @container pane (max-width: 859px) and (max-aspect-ratio: 41/50) {
+    .items:not(.windowed) .patchwork { --row: 2.5rem; --field: min(100cqw - 40px, 100cqh - 84px - 11rem); grid-template: var(--field) var(--row) max-content max-content / minmax(0, 1fr); grid-template-areas: "field" "told" "tray" "sum"; box-sizing: border-box; height: calc(100% + 12px); margin: -6px; padding: 6px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; }
+    .items:not(.windowed) .patchwork .sum { overflow: visible; }
+    .items:not(.windowed) .patchwork .field { justify-self: center; }
+    .items:not(.windowed) .patchwork .told { display: flex; flex-direction: row; align-items: center; gap: .5rem; width: auto; min-width: 0; height: var(--row); padding-left: 4.8rem; }
+    .items:not(.windowed) .patchwork .now { flex: 1 1 0; min-width: 0; max-height: 100%; padding: 0; font-size: .74rem; line-height: 1.12; text-align: left; }
+    .items:not(.windowed) .patchwork .does { margin: 0; gap: .25rem; }
+    #bag .items:not(.windowed) .patchwork .does button { min-height: 2rem; padding: .1rem .55rem; font-size: .8rem; white-space: nowrap; }
+    .items:not(.windowed) .patchwork .steps-back { height: var(--row); margin: calc(-1 * var(--row) - .75rem) 0 0; padding: 0; align-items: center; align-self: start; }
+    .items:not(.windowed) .patchwork .tray { display: flex; gap: .4rem; padding: .2rem; overflow: auto hidden; }
+    #bag .items:not(.windowed) .patchwork .tray button { flex: none; width: 4.7rem; padding: .2rem .1rem .3rem; touch-action: pan-x; }
+  }
 }

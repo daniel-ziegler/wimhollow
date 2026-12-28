@@ -1,0 +1,3 @@
+# Joined entry by entry, so that two new lines never conflict. See scripts/lab/join-list.mjs.
+src/client/fresh.ts merge=join-list
+src/client/fresh-craft.ts merge=join-list

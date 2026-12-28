@@ -1,8 +1,10 @@
 // What people cook, in the softer look. Three of a kind come on a platter or in a bowl by themselves, so that they look like more of the same. Mixes are pies, soups and stews.
 import * as THREE from 'three';
-import type { DishId } from '../../rules/dishes';
+import { DISH_IDS, FINE_SALAD, shining, type DishId } from '../../rules/dishes';
+import type { ShiningId } from '../../rules/gear-items';
 import { CROP_ITEMS } from './crops';
 import { glowcaps } from './gathered';
+import { GARDEN_ITEMS } from './planter-kinds';
 import type { Shape } from './items';
 import { bare, join, part, put } from './shapes';
 import { hoop, petal, soft, times, TONES, tube, turned, veined, type Three, type Tones } from './soft';
@@ -62,6 +64,10 @@ export const DISH_SHAPES: Record<DishId, () => Shape> = {
   three_berry_pie: () => serve(...crust(), pool(0.29, 0.14, PLUM),
     ...[-0.17, 0, 0.17].flatMap((x, i) => { const long = i === 1 ? 0.6 : 0.5; return [soft(put(new THREE.CapsuleGeometry(0.028, long, 4, 10), [x, 0.17, 0], [Math.PI / 2, 0, 0]), CRUST), soft(put(new THREE.CapsuleGeometry(0.028, long, 4, 10), [0, 0.195, x], [0, 0, Math.PI / 2]), CRUST)]; }),
     fruit('starberry', [-0.085, 0.2, 0.12], [0.6, -0.4, 0.2], 0.42), fruit('dewberry', [0.09, 0.14, 0.08], [0, 1, 0], 0.55), fruit('cloudberry', [0, 0.16, -0.09], O, 0.6), sprig([-0.08, 0.2, -0.08], [1, -2, 0], 0.15)),
+  // Five long points of crust with gold in the middle.
+  shooting_star_pie: () => { const { solid, glow } = GARDEN_ITEMS.starlit_fruit(), fruits = (['dewberry', 'cloudberry', 'dewberry', 'cloudberry', 'dewberry'] as const).map((id, i) => { const a = (i + 0.5) / 5 * TAU; return fruit(id, [Math.sin(a) * 0.23, 0.13, Math.cos(a) * 0.23], [0, i, 0], 0.27); });
+    return serve(...crust(), pool(0.29, 0.14, PLUM), ...Array.from({ length: 5 }, (_, i) => soft(put(petal({ long: 0.31, wide: 0.15, thick: 0.05, bend: 0.05, tip: 1.7, belly: 0.2, rows: 6, sides: 8 }), [0, 0.18, 0], [Math.PI / 2, 0, i / 5 * TAU]), CRUST)),
+      { solid: [put(solid, [0, 0.2, 0], [0.35, 0, 0], 0.4)], glow: [put(glow!, [0, 0.2, 0], [0.35, 0, 0], 0.4)] }, ...fruits); },
   stuffed_squash: () => serve(platter(0.42), put(shell(GOURD, 8), [0, 0.05, 0]), ball([0, 0.29, 0], [0.24, 0.09, 0.24], CRUST), fruit('moonmorel', [-0.07, 0.26, -0.02], [0.1, 0, 0.2], 0.62), fruit('dewberry', [0.12, 0.25, 0.05], [0, 1, -0.2], 0.6), fruit('dewberry', [0, 0.24, 0.15], [0.2, 3, 0], 0.5), sprig([0.02, 0.32, -0.13], [0.6, 2.8, 0], 0.2), ...[0.6, 2.7, 4.6].map(a => sprig([Math.sin(a) * 0.22, 0.06, Math.cos(a) * 0.22], [1.25, a, 0], 0.18))),
   lantern_soup: () => serve(shell(GOURD, 8), { solid: [], glow: [pool(0.255, 0.255, [0xe08a2e, 0xffd35e, 0xfff3b0])] }, fruit('glowcap', [0, 0.17, 0], [0, 0.4, 0], 0.55), sprig([-0.13, 0.27, 0.12], [1.1, -0.9, 0], 0.15)),
   wartlock_stew: () => serve(...[0.5, 2.6, 4.7].map(a => ball([Math.sin(a) * 0.17, 0.03, Math.cos(a) * 0.17], [0.045, 0.06, 0.045], POT)),
@@ -74,7 +80,10 @@ export const DISH_SHAPES: Record<DishId, () => Shape> = {
     fruit('cloudberry', [0, 0.28, 0], O, 0.55), ball([-0.17, 0.19, 0.12], 0.03, TONES.gold), ball([0.16, 0.2, 0.12], 0.025, TONES.gold), ball([0.02, 0.21, 0.2], 0.022, TONES.gold)),
 };
 /** The same salad, chopped well: small gold stars stand around it. */
-export const fineSalad = (): Shape => {
-  const { solid, glow } = DISH_SHAPES.star_salad(), star = (x: number, y: number, z: number, size: number) => bare(part(new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU, r = i % 2 ? 0.45 : 1; return new THREE.Vector2(Math.sin(a) * r * size, Math.cos(a) * r * size); })), { depth: 0.012, bevelEnabled: false }).translate(x, y, z), 0xffe38f));
+export const fineSalad = () => starred(DISH_SHAPES.star_salad());
+/** A boosted dish has the same stars. */
+export const SHINING_SHAPES = Object.fromEntries(([...DISH_IDS, FINE_SALAD] as const).map(id => [shining(id), () => starred(DISH_SHAPES[id === FINE_SALAD ? 'star_salad' : id]())])) as Record<ShiningId, () => Shape>;
+function starred({ solid, glow }: Shape): Shape {
+  const star = (x: number, y: number, z: number, size: number) => bare(part(new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU, r = i % 2 ? 0.45 : 1; return new THREE.Vector2(Math.sin(a) * r * size, Math.cos(a) * r * size); })), { depth: 0.012, bevelEnabled: false }).translate(x, y, z), 0xffe38f));
   return { ...(solid && { solid }), glow: join([...(glow ? [glow] : []), star(-0.3, 0.46, 0.05, 0.075), star(0.29, 0.5, 0, 0.09), star(0.12, 0.62, -0.05, 0.055), star(-0.13, 0.58, -0.05, 0.045), star(0.37, 0.3, 0.12, 0.05)]) };
-};
+}

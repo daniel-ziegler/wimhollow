@@ -16,6 +16,8 @@ export const onMountain = (x: number, z: number) => { const dx = x - GATE.x, dz 
 export const fromMountain = (u: number, v: number) => { const a = u - GATE.u, b = v - GATE.v; return { x: GATE.x + a * RIGHT.x + b * DOWN.x, z: GATE.z + a * RIGHT.z + b * DOWN.z }; };
 /** Whether a place is past the end of the forest. */
 export const isBeyond = (x: number, z: number) => (x - GATE.x) * DOWN.x + (z - GATE.z) * DOWN.z < 0;
+/** Whether a place is on the forest's side of that line, but so close that the cliffs past it keep people off. */
+export const nearRim = (x: number, z: number) => { const past = (x - GATE.x) * DOWN.x + (z - GATE.z) * DOWN.z; return past >= 0 && past < PLAYER_RADIUS + 0.05; };
 
 const { left, back, each, wide, deep, step } = grid, levels = new Uint8Array(wide * deep);
 { let k = 0; for (const [, level, many] of grid.room.matchAll(/([a-z])(\d*)/g)) { const n = many ? Number(many) : 1; levels.fill(level!.charCodeAt(0) - 97, k, k + n); k += n; } }
@@ -52,8 +54,8 @@ export function clearing(x: number, z: number) {
   return v < GATE.v ? 1 : Math.min(1, Math.max(0, 1 - (Math.abs(u - GATE.u) - WAY.wide) / WAY.soft));
 }
 
-/** The mist over the first island, which is in the way of whoever has no light (`features/mist.ts`). In the mountain's own tiles: where it begins on the bridge, where it ends on the way to the next island, and behind the first one, and how far it takes to get so thick that you lose yourself. */
-export const VEIL = { from: 39.3, right: 1, behind: 21, thickens: 6, side: 5 } as const;
+/** The mist over the first island, which is in the way of whoever has no light (`features/mist.ts`). It ends at the middle of the bridge to the next, bigger island, because Becca wants none on the bigger ones. In the mountain's own tiles: where it begins on the first bridge, where it ends on the second, and behind the first island, and how far it takes to get so thick that you lose yourself. */
+export const VEIL = { from: 39.3, right: -6.7, behind: 21, thickens: 6, side: 2 } as const;
 /** How thick that mist is: 0 or less is clear, and from 1 nobody stays awake in it. */
 export function veilAt(x: number, z: number) {
   const { u, v } = onMountain(x, z);

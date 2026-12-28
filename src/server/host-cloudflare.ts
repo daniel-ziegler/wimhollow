@@ -82,6 +82,7 @@ export class WorldHost extends DurableObject<Env> {
     const save = new Save(db);
     const moved = wild && moveLand(db, WORLDS[name], wild, save, adventure?.save, land => this.landOf(land));
     const stands = wild?.land ?? WORLDS[name], land = moved ?? this.landOf(stands);
+    this.health.standsOn(stands, WORLDS[name]);
     for (const other of this.lands.keys()) if (other !== stands) this.lands.delete(other);
     return new Room(land, save, () => Date.now(), wild, adventure);
   }

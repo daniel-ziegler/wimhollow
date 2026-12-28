@@ -10,10 +10,11 @@ const SWAY = { hood: 1.7, hoodTrail: 1.8, hoodBob: 0.7, hem: 0.8, hemLegs: 1.1, 
 /** The ends of the scarf are chains of points with weight, which lie on the cloak and trail in the wind of walking.
  * wind: how much the air holds them back. calm: how soon they come to rest. apart: how much they lean away from each other.
  * flutter: how much they wave while walking. stiff: how little they fold. jolt: how much starting and stopping throws them.
+ * rubs: how soon the cloak stops what lies on it. Without that they slide from side to side on it forever, because its push costs them no speed.
  * turn: how far they swing out behind a turn, at most `most` of their weight. */
-const SCARF = { weight: 330, wind: 0.85, calm: 9, apart: 0.13, flutter: 150, stiff: 0.15, jolt: 0.12, turn: 0.05, most: 0.26, links: 7 };
+const SCARF = { weight: 330, wind: 0.85, calm: 9, apart: 0.13, flutter: 150, stiff: 0.15, rubs: 60, jolt: 0.12, turn: 0.05, most: 0.26, links: 7 };
 /** The back of the cloak: how far it reaches out from the middle, and at which height. The scarf stays `GAP` outside it. */
-const BACK = [[9.9, 5], [9.4, 7.3], [7.6, 13], [6.5, 18], [5.7, 22], [5.2, 25], [5, 28]] as const, TOP = 28, GAP = 0.75;
+const BACK = [[9.9, 5], [9.4, 7.3], [7.6, 13], [6.5, 18], [5.7, 22], [5.2, 25], [5, 28]] as const, TOP = 28, GAP = 0.75, WIDEST = Math.max(...BACK.map(([out]) => out)) + GAP;
 /** Longer pictures than this, as after a pause, count as this long, in seconds. */
 const LONGEST = 0.1;
 
@@ -49,7 +50,9 @@ const all = new THREE.Matrix4(), back = new THREE.Matrix4(), v = new THREE.Vecto
 const joint = new THREE.Vector3(...JOINTS.tail), at = { y: 0, z: 0 };
 /** Moves a point that is inside the cloak out to its surface. */
 function outside(p: THREE.Vector3): boolean {
-  const k = Math.max(0, 1 - (p.y - 5) / 16), z = (p.z + k * 1.2) / 0.88, far = Math.hypot(p.x, z), least = along(BACK, Math.min(p.y, TOP)) + GAP;
+  const k = Math.max(0, 1 - (p.y - 5) / 16), z = (p.z + k * 1.2) / 0.88, far = Math.sqrt(p.x * p.x + z * z); // called hundreds of times for each person in a picture, and Math.hypot is slow
+  if (far >= WIDEST) return false;
+  const least = along(BACK, Math.min(p.y, TOP)) + GAP;
   if (far >= least) return false;
   p.x *= least / far; p.z = z * least / far * 0.88 - k * 1.2;
   return true;
@@ -155,7 +158,7 @@ export class Cloth {
   private fall(chain: Link[], c: number, t: number, size: number, flutter: number, stride: number, swing: number) {
     const { at, long, lean } = ENDS[c]!, { links } = SCARF, piece = long / links * size;
     chain[0]!.p.set(at[0], at[1], at[2]).applyMatrix4(all);
-    const from = chain.map(q => q.p.clone());
+    const from = FROM; chain.forEach((q, i) => { from[i]!.copy(q.p); LIES[i] = false; });
     for (let i = 1; i <= links; i++) {
       const q = chain[i]!;
       q.v.add(change).addScaledVector(q.v, -SCARF.calm * t).addScaledVector(this.speed, -SCARF.wind * t); q.v.y -= SCARF.weight * size * t;
@@ -163,13 +166,13 @@ export class Cloth {
       q.p.addScaledVector(q.v, t);
     }
     for (let again = 0; again < 4; again++) for (let i = 1; i <= links; i++) { // as long as before, and never inside the cloak
-      const a = chain[i - 1]!.p, b = chain[i]!.p, d = v.subVectors(b, a), off = (d.length() - piece) / (d.length() || 1);
+      const a = chain[i - 1]!.p, b = chain[i]!.p, d = v.subVectors(b, a), far = d.length(), off = (far - piece) / (far || 1);
       if (i > 1) b.addScaledVector(w.copy(a).multiplyScalar(2).sub(chain[i - 2]!.p).sub(b), SCARF.stiff);
       if (i === 1) b.addScaledVector(d, -off); else { b.addScaledVector(d, -off / 2); a.addScaledVector(d, off / 2); }
       // The cloak only holds it back. Its push isn't counted as speed, or the end would be thrown off it again and again.
-      w.copy(b).applyMatrix4(back); if (outside(w)) { pushed.copy(b); b.copy(w.applyMatrix4(all)); from[i]!.add(b).sub(pushed); }
+      w.copy(b).applyMatrix4(back); if (outside(w)) { pushed.copy(b); b.copy(w.applyMatrix4(all)); from[i]!.add(b).sub(pushed); LIES[i] = true; }
     }
-    for (let i = 1; i <= links; i++) { const q = chain[i]!; q.v.subVectors(q.p, from[i]!).divideScalar(t).clampLength(0, 12); }
+    for (let i = 1; i <= links; i++) { const q = chain[i]!; q.v.subVectors(q.p, from[i]!).divideScalar(t).multiplyScalar(LIES[i] ? Math.exp(-SCARF.rubs * t) : 1).clampLength(0, 12); }
   }
   /** Bends the two flat shapes along their chains. */
   private drape(chains: Link[][]) {
@@ -193,6 +196,10 @@ export class Cloth {
     p.needsUpdate = n.needsUpdate = o.needsUpdate = true;
   }
 }
+/** Where the points of an end were before a step. */
+const FROM = Array.from({ length: SCARF.links + 1 }, () => new THREE.Vector3());
+/** Which of them lie on the cloak. */
+const LIES = Array.from({ length: SCARF.links + 1 }, () => false);
 /** The way each end hangs right now, seen from the figure. */
 const CURVES = ENDS.map(() => new THREE.CatmullRomCurve3(Array.from({ length: SCARF.links + 1 }, () => new THREE.Vector3())));
 function hang(tail: THREE.BufferGeometry): Hung {

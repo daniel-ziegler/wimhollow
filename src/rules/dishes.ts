@@ -1,12 +1,14 @@
-// What people can cook, in worlds with gear: what goes in the pot, which mixes of three work, and what each dish is for. How cooking runs is in features/cooking.ts.
-import { DISH_ITEMS } from './gear-items';
+// What people can cook, in worlds with gear: what goes in the pot, which mixes of three work, and where each dish is made. What a dish does follows from its mix, see food.ts. How cooking runs is in features/cooking.ts.
+import { DISH_ITEMS, type ShiningId } from './gear-items';
+import type { Buffs, FoodId } from './food';
+import type { How } from './station';
 
 export type DishId = keyof typeof DISH_ITEMS;
 export const DISH_IDS = Object.keys(DISH_ITEMS) as DishId[];
 export const isDishId = (value: unknown): value is DishId => typeof value === 'string' && Object.hasOwn(DISH_ITEMS, value);
 
 /** What the pot takes. */
-export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap'] as const;
+export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'starlit_fruit'] as const;
 export type Ingredient = (typeof INGREDIENTS)[number];
 export const isIngredient = (value: unknown): value is Ingredient => INGREDIENTS.includes(value as Ingredient);
 /** How many go in at once. */
@@ -19,28 +21,30 @@ export const isPageFrom = (value: unknown): value is PageFrom => typeof value ==
 
 export interface Dish {
   mix: readonly [Ingredient, Ingredient, Ingredient];
-  /** What it should do besides healing, in one short line. An idea so far: nothing does it yet. Healing is in food.ts, and works. */
-  idea?: string;
   page?: PageFrom;
-  /** It is chopped at a chopping table and never sees the pot, see features/slicing.ts. */
-  chopped?: true;
+  /** Where it is made. What is chopped on the board never sees a fire, see features/slicing.ts. */
+  how: How;
+  /** It does this too, which no plant can. Such a dish always comes out boosted, and only one of them works at a time. */
+  special?: Buffs;
 }
 export const DISHES: Readonly<Record<DishId, Dish>> = {
   // Three of a kind: the same as eating one, but stronger.
-  star_salad: { mix: ['starberry', 'starberry', 'starberry'], chopped: true },
-  dewberry_compote: { mix: ['dewberry', 'dewberry', 'dewberry'], idea: 'All healing in a fight is much stronger.' },
-  cloudberry_crumble: { mix: ['cloudberry', 'cloudberry', 'cloudberry'], idea: 'Every enemy you help beat gives health.' },
-  roasted_squash: { mix: ['bellsquash', 'bellsquash', 'bellsquash'], idea: '2 more hearts.' },
-  morel_skewers: { mix: ['moonmorel', 'moonmorel', 'moonmorel'], idea: 'Much more luck with rare finds.' },
-  glowcap_broth: { mix: ['glowcap', 'glowcap', 'glowcap'], idea: 'You glow brightly in the dark.' },
+  star_salad: { mix: ['starberry', 'starberry', 'starberry'], how: 'board' },
+  dewberry_compote: { mix: ['dewberry', 'dewberry', 'dewberry'], how: 'pot' },
+  cloudberry_crumble: { mix: ['cloudberry', 'cloudberry', 'cloudberry'], how: 'oven' },
+  roasted_squash: { mix: ['bellsquash', 'bellsquash', 'bellsquash'], how: 'pan' },
+  morel_skewers: { mix: ['moonmorel', 'moonmorel', 'moonmorel'], how: 'pan' },
+  glowcap_broth: { mix: ['glowcap', 'glowcap', 'glowcap'], how: 'pot' },
   // Mixes: a little of each.
-  three_berry_pie: { mix: ['starberry', 'dewberry', 'cloudberry'], idea: 'Healing in a fight is a little stronger.' },
-  stuffed_squash: { mix: ['bellsquash', 'moonmorel', 'dewberry'], idea: '1 more heart, and a little luck.' },
-  meadow_tart: { mix: ['starberry', 'starberry', 'dewberry'], page: 'forest' },
-  lantern_soup: { mix: ['bellsquash', 'glowcap', 'glowcap'], idea: '1 more heart, and you glow in the dark.', page: 'hollow' },
-  wartlock_stew: { mix: ['moonmorel', 'moonmorel', 'glowcap'], idea: 'Luck, and poison hurts you less.', page: 'wartlock' },
-  silk_soup: { mix: ['bellsquash', 'bellsquash', 'starberry'], idea: '1 more heart.', page: 'seamantis' },
-  cloud_pudding: { mix: ['cloudberry', 'cloudberry', 'starberry'], idea: 'A quicker dash.', page: 'bellwether' },
+  three_berry_pie: { mix: ['starberry', 'dewberry', 'cloudberry'], how: 'oven' },
+  stuffed_squash: { mix: ['bellsquash', 'moonmorel', 'dewberry'], how: 'oven' },
+  meadow_tart: { mix: ['starberry', 'starberry', 'dewberry'], how: 'oven', page: 'forest' },
+  lantern_soup: { mix: ['bellsquash', 'glowcap', 'glowcap'], how: 'pot', page: 'hollow' },
+  wartlock_stew: { mix: ['moonmorel', 'moonmorel', 'glowcap'], how: 'pot', page: 'wartlock' },
+  silk_soup: { mix: ['bellsquash', 'bellsquash', 'starberry'], how: 'pot', page: 'seamantis' },
+  cloud_pudding: { mix: ['cloudberry', 'cloudberry', 'starberry'], how: 'pot', page: 'bellwether' },
+  // With a starlit fruit.
+  shooting_star_pie: { mix: ['dewberry', 'cloudberry', 'starlit_fruit'], how: 'oven', special: { stars: 3 } },
 };
 
 /** The same mix always reads the same, whatever went in first. */
@@ -57,8 +61,19 @@ export function pairOf(mix: readonly Ingredient[], made: readonly DishId[]): [In
   return null;
 }
 
+/** A finished dish of three of a kind can go into the oven in place of that ingredient, and then two dishes come out. */
+export type Part = Ingredient | DishId;
+export const PLATTERS: readonly DishId[] = DISH_IDS.filter(isPlatter);
+export const isPart = (value: unknown): value is Part => isIngredient(value) || PLATTERS.includes(value as DishId);
+/** What it counts as in a mix. */
+export const plainPart = (part: Part): Ingredient => (isIngredient(part) ? part : DISHES[part].mix[0]);
+
 /** What a salad is when it was chopped on the beat: the same dish, a little better. */
 export const FINE_SALAD = 'fine_star_salad';
+/** A boosted dish, and what any dish is without its boost. */
+export const shining = (item: DishId | typeof FINE_SALAD): ShiningId => `shining_${item}`;
+export const isShining = (item: unknown): item is ShiningId => typeof item === 'string' && item.startsWith('shining_');
+export const unboosted = (item: FoodId) => (isShining(item) ? item.slice('shining_'.length) : item) as Exclude<FoodId, ShiningId>;
 
 /** The recipe book, which everyone shares. made: cooked at least once. pages: known from a page that somebody found. tried: mixes that gave nothing. */
 export interface Book { made: DishId[]; pages: DishId[]; tried: string[] }

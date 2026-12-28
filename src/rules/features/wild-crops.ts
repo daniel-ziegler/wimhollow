@@ -1,7 +1,8 @@
 // Crops that grow wild, in worlds with gear: a few of each in its own part of the world. Picking one gives fruit, and the first of each kind a seed for the farm.
+import { givesMore } from './fed';
 import type { Adventure } from '../adventure';
 import { chance } from '../forest';
-import { CROPS, WILD, WILD_CROPS, WILD_KINDS, wildCrop, type CropId, type WildKind } from '../crops';
+import { bestSickle, CROPS, SICKLES, WILD, WILD_CROPS, WILD_KINDS, wildCrop, type CropId, type WildKind } from '../crops';
 import type { ItemId } from '../items';
 import type { Land } from '../land';
 import { fromMountain } from '../mountain';
@@ -10,6 +11,7 @@ import { far } from '../numbers';
 import type { Player } from '../world';
 import { isIntro } from './guide-steps';
 import { justFound } from './bag';
+import { tellReap } from './farming';
 import { findPage } from './cooking';
 import type { Feature } from './feature';
 import { behindGrand, closedWithGear, hides } from './gathering';
@@ -31,15 +33,15 @@ function* pickFrom(land: Land, kind: keyof typeof AMOUNTS, spots: Spot[], salt: 
   for (const [place, amount] of Object.entries(AMOUNTS[kind])) { yield; found.push(...share(land, there.get(place) ?? [], { [place]: amount }, salt, seen)); }
   yield;
   // Some near the start too, so that people meet them soon after the first trail.
-  const { near, from, to, most: more, apart } = CLOSE, close = near.some(k => k === kind) ? spread(spots.filter(s => { const out = far(s, land.map.spawn); return out > from && out < to; }), more, apart, salt + 5, s => seen(s) && found.every(f => far(f, s) > apart)) : [];
+  const { near, from, to, apart } = CLOSE, more = near[kind as WildKind], close = more ? spread(spots.filter(s => { const out = far(s, land.map.spawn); return out > from && out < to; }), more, apart, salt + 5, s => seen(s) && found.every(f => far(f, s) > apart)) : [];
   return [...found, ...close].flatMap((middle, i) => patch(middle, salt + i, seen));
 }
 /** On a wide land crops grow in small patches beside the paths, because a lone plant far off was hardly ever found: how far from a path at most, how many plants stand in one, and how far apart, all in tiles. */
 const PATCH = { path: 8, most: 3, near: 1.3, far: 2.1 } as const;
 /** And how many patches of the first crops are this close to the start. */
-const CLOSE = { near: ['wild_starberry', 'wild_dewberry', 'wild_bellsquash', 'wild_unicorn_carrot'], from: 22, to: 85, most: 3, apart: 24 } as const;
+const CLOSE = { near: { wild_dewberry: 8, wild_starberry: 4, wild_unicorn_carrot: 2 } as { readonly [K in WildKind]?: number }, from: 22, to: 85, apart: 20 } as const;
 /** Raise it after a change to where they grow: worlds that people play in then get them anew. Saved as a note. */
-const PATCHES = 1, PATCHES_NOTE = 'farming:wild:patches';
+const PATCHES = 2, PATCHES_NOTE = 'farming:wild:patches';
 /** A plant with one or two more of its kind around it, unevenly. */
 function patch(middle: Spot, salt: number, clear: (s: Spot) => boolean): Spot[] {
   const all = [middle], many = PATCH.most - (chance(middle.x, middle.z, salt + 7) < 0.4 ? 1 : 0), turn = chance(middle.x, middle.z, salt + 8) * Math.PI * 2;
@@ -75,16 +77,12 @@ const SPOTS: Record<WildKind, (adventure: Adventure) => Slowly<Spot[]>> = {
     return a.land.map.mountain ? MEADOWS.map(([u, v]) => fromMountain(u, v)).filter(({ x, z }) => a.land.isFree(x, z, 0.5) && !closed.some(g => Math.hypot(g.x - x, g.z - z) < g.radius + 0.5)) : [];
   },
   wild_elderberry: a => forest(a, 'wild_elderberry', 121, 3, Infinity, FEWER),
-  wild_bell_oats: a => forest(a, 'wild_bell_oats', 124, 3, Infinity, FEWER),
-  wild_crook_barley: a => forest(a, 'wild_crook_barley', 127, 3, Infinity, FEWER),
   wild_unicorn_carrot: a => forest(a, 'wild_unicorn_carrot', 130, 3, Infinity, FEWER),
   wild_lantern_gourd: a => forest(a, 'wild_lantern_gourd', 133, 1.8, Infinity, FEWER),
   wild_acorn_squash: a => forest(a, 'wild_acorn_squash', 136, 1.8, Infinity, FEWER),
   wild_bilberry: a => hollow(a, 'wild_bilberry', 139, FEWER),
   wild_buckwheat: a => hollow(a, 'wild_buckwheat', 142, FEWER),
-  wild_braided_rye: a => hollow(a, 'wild_braided_rye', 145, FEWER),
   wild_button_squash: a => hollow(a, 'wild_button_squash', 148, FEWER),
-  wild_dusk_gourd: a => hollow(a, 'wild_dusk_gourd', 151, FEWER),
   wild_heartbeet: a => hollow(a, 'wild_heartbeet', 154, FEWER),
   // The rarest one.
   wild_moon_truffle: a => hollow(a, 'wild_moon_truffle', 157, FEWER / 2),
@@ -109,8 +107,10 @@ function* forest(a: Adventure, kind: keyof typeof AMOUNTS, salt: number, from: n
 
 function pick(adventure: Adventure, player: Player, plant: Thing) {
   const crop = wildCrop(plant)!, { fruit, seed } = CROPS[crop], note = `farming:found:${crop}:${adventure.key(player)}`, first = !adventure.recall(note);
+  const sickle = bestSickle(adventure.bag(player)), { seed: extra, more } = sickle ? SICKLES[sickle] : { seed: 0, more: 0 };
   adventure.change(plant, { gone: true, until: adventure.now + WILD.back });
-  adventure.give(player, { [fruit]: WILD.fruit, ...((first || adventure.random() < WILD.seed) && { [seed]: 1 }) });
+  adventure.give(player, { [fruit]: WILD.fruit + more + Number(givesMore(adventure, player)), ...((first || adventure.random() < WILD.seed + extra) && { [seed]: 1 }) });
+  if (sickle) tellReap(adventure, player, sickle, plant);
   justFound(adventure, player, fruit);
   gainXp(adventure, player, XP.gather, 'gather');
   if (adventure.random() < PAGE) findPage(adventure, inHollow(adventure.land, plant) === 1 ? 'hollow' : 'forest');
@@ -144,8 +144,8 @@ function plantOn(adventure: Adventure, left: { kinds: WildKind[]; now: { kind: W
   }
   return true;
 }
-/** Glowcaps and rose truffles lie in the Hollow as they always did. Taking one gives a spore for the farm the first time, and then this often. */
-const SPORES: { readonly [I in ItemId]?: CropId } = { glowcap: 'glowcap', rose_truffle: 'rose_truffle' }, SPORE = 0.1;
+/** Glowcaps and rose truffles lie in the Hollow as they always did, and edelweiss on the mountain. Taking one gives a spore for the farm the first time, and then this often. */
+const SPORES: { readonly [I in ItemId]?: CropId } = { glowcap: 'glowcap', rose_truffle: 'rose_truffle', edelweiss: 'edelweiss' }, SPORE = 0.1;
 export function sporeFrom(adventure: Adventure, player: Player, item: ItemId) {
   const crop = SPORES[item];
   if (!crop || !adventure.gear) return;

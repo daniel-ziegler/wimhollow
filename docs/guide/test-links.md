@@ -2,6 +2,24 @@
 
 Read this before you hand anything to a person to try. A test link opens the game already in the situation: it holds the item, faces the enemy, stands beside the place. It asks for no name, code or look, saves nothing, and runs in that browser alone, so it never reaches a world that anyone plays in.
 
+**One address, always logged in, and it shows the lab.** `/?test=…` at the prototype's address shows the newest build of the **lab**, the branch named in `src/rules/lab.ts`, with things that aren't in the normal game yet. Only the page comes from there (`src/server/lab.ts`). Comments, answers and the login stay the prototype's, and since a test page runs in the browser alone, no shared world meets the lab. A push to that branch is there about a minute later, without a merge. If the lab doesn't answer, the prototype's own page opens (the header `X-Lab` says why). So:
+
+- What you merge into `prototype` shows on the test pages once the lab branch has it too.
+- Test links at the lab branch's own address lead here by themselves (`client/old-link.ts`), unless a comment still waits there or `&own` is in the address.
+- `&own` behind a test link shows the prototype's own version, to check a merge. `npm run look --commit` adds it by itself.
+- `npm run notes -- --answer … --state ready` waits for the lab. With `--game` it waits for the normal game.
+- **The lab keeps itself up to date** (`.github/workflows/lab.yml`): it gets the newest `prototype` after every merge, and every open pull request with the label **`lab`** after every push. So give a pull request that label and push early, instead of keeping finished work back until all of it is done. What conflicts is left out, and a comment on the pull request says so: then join the lab branch by hand once. `npm run lab -- <branch>` does the same from here. The lists of what is new (`fresh.ts`, `fresh-craft.ts`) are joined entry by entry and never conflict.
+- If the lab doesn't answer, the page says so in red at the bottom (`client/no-lab.ts`), because the older version looked as if feedback had been lost.
+- When another branch becomes the lab, change `LAB` in `src/rules/lab.ts` in one merge, once Cloudflare has built that branch.
+- The page asks for the family code at once when the login is missing (`client/ui/log-in.ts`). Each visit renews it.
+
+**Nobody goes through Wim's call or "Choose your look" to try something else.** Becca asked for this. `/?test=…`, `/?stage=…`, `/?stages`, anything with `alone`, and every address of a branch's test copy go straight into the game, by day, with the look last picked in that browser or a plain one (`BEGINS` in `client/intro.ts`). So never send someone to the plain shared address to try a change. Give the link that is closest to it:
+
+- one weapon, enemy, item or puzzle: `/?test=…`, below;
+- a part of the real game, with what people have by then: `/?stage=trader`, also with `&at=x,z` (`stages.md`);
+- a place: `/?alone&at=x,z`, with `&show=…` for a scene and `&time=night` for a time of day. The first trail is still at its beginning there, so prefer a stage when that matters;
+- the beginning itself: `/?alone&wake` or `/?stage=waking`. Only these two show it to one person alone.
+
 Put it behind the address of the prototype, or of your branch's test copy:
 
 - **Any mix of material and element** is under "Mix anything" on `/?test=feel`, and `&mix=wood,frost` behind that opens it with one. `makings.md` says how the parts work.
@@ -55,10 +73,10 @@ Whatever the game doesn't know, it says on the screen. Open your link once befor
 
 **Endless waves** (`rules/features/endless.ts`, `client/ui/features/endless.ts`) are a real fight on that page: random enemies from all sides until you fall, with the health, healing and gear of the game. `/?test=endless` begins at once. Each wave has a budget and buys from all kinds, tiers and traits at the price of `threatOf`, so a new kind comes by itself. `LEADS` says from which wave each tier comes. The same number gives the same waves. The best run with each gear stays in the browser.
 
-**Everything about gathering and crafting is tried on `/?test=craft`:** trees, rocks, what lies around, crops, tools, recipes, the workbench, the chest, the cooking fire and the chopping table. What the line at the top offers is `FRESH_CRAFT` in `client/fresh-craft.ts`, and it works like the list for combat: a name, what to do, what is in the bag, and maybe which recipes people know. `/?test=<its id>` opens the page with that line chosen. In the address, `bag=` is what you have, `stage=0` to `3` the recipes you know, `speed=10` how fast things grow, `find=rare` what falls out of everything, and `recipe=moonsliver` the recipe whose materials are listed. The ids of both lists are links of one kind, so an id may stand in only one of the two, or the later one takes the link.
+**Everything about gathering and crafting is tried on `/?test=craft`:** trees, rocks, what lies around, crops, tools, recipes, the workbench, the chest and the cooking station. What the line at the top offers is `FRESH_CRAFT` in `client/fresh-craft.ts`, and it works like the list for combat: a name, what to do, what is in the bag, and maybe which recipes people know. `/?test=<its id>` opens the page with that line chosen. In the address, `bag=` is what you have, `stage=0` to `3` the recipes you know, `speed=10` how fast things grow, `find=rare` what falls out of everything, and `recipe=moonsliver` the recipe whose materials are listed. The ids of both lists are links of one kind, so an id may stand in only one of the two, or the later one takes the link.
 - **What stands there** is laid by `rules/features/yard-try.ts`, on the land `rules/craft-yard.ts` (the meadow with trees and a pond). A new ore, crop, wild crop or item that comes back stands there by itself, and a new recipe or material is in the panels by itself.
 - **A new station** needs a line in `STATIONS` there. If it changes with time in a field `until`, add its kind to `GROWS`, so that "Everything grows back now" and the speeds work for it too.
-- **A new section** in a panel is one call of `section` in `client/ui/features/craft-try.ts`. What it asks of the rules goes through `askYard`.
+- **A new part of a panel** goes into one of the five groups at the right (Recipes, Cooking, Tools, Materials, Equipment), in `client/ui/features/craft-try.ts`. What it asks of the rules goes through `askYard`.
 - **Sliders** for the numbers of the rules are in `client/ui/features/craft-knobs.ts`, one line for each group.
 
 **`/?test&show=numbers&foes=imp*4&still&space=1.5` is for the look of the damage numbers** (`client/ui/features/damage.ts`): the game's own look, whose size, motion, colors and strong hits can be changed, or all looks side by side, one over each enemy. "Copy this look" makes the link, with `&numbers=` in it.
@@ -73,9 +91,24 @@ Put buttons for the answer into the game itself with one command, using the link
 
 Give the link as soon as it runs, and go on checking meanwhile. On the task board, set the task to blocked on whoever should try it, put the direct https link in it, and say whether your checks are still running. The status page of what is ready to play takes both from there.
 
+## Working with someone who is trying things in the lab
+
+They have `/?test=craft` or `/?test=feel` open the whole time and never need another link. Each round goes like this:
+
+1. **Merge as soon as it runs.** Once `npm run check` passes and you have seen it once, open the pull request to `prototype` and merge it yourself, with `tests: 'running'` on its entry. Don't wait for GitHub's tests. The lab takes over every merge by itself, usually within a few minutes. Something that shouldn't be on `prototype` yet gets the label `lab` on its open pull request instead, and the lab has it all the same.
+2. **Test in the background.** Go on testing after the merge. Fix what you find with another small merge, and take the entry to `tests: 'done'`.
+3. **Tell them to reload the moment it is there.** The page asks every 15 seconds, and "Load the latest" lights up in the bar by itself, with your pull request's title. Look at `/version.json?test=craft` until it has your merge, then say in the chat: "Press Load the latest: …", with what to look at. Never say it earlier. Nothing reloads by itself, and their setup and spot come back.
+4. **Look for their comments every minute or two** while they try things (`docs/notes.md`): `npm run notes`. Answer each at once with `--state working`, and with `--state ready --commit <the merge>` once it is there, so that they see both in the game.
+
+**Before the first round, try the way back once.** Ask them to press N, type "test" and press Enter. If you can read it, all is well. The first time it asks for the family code. While a comment is still on its way, a yellow button at the bottom left says so, and it is sent again by itself. Without the notes key you can't read any: ask for the key at once, and until then ask them to write in the chat.
+
+If a merge isn't there after ten minutes, look at the last run of `lab.yml` on GitHub: "LEFT OUT" in its log says what couldn't be joined and which files are in the way. Join it by hand once with `npm run lab`, or ask the Claude whose change it is.
+
 ## The list of what to try
 
 `?test=feel` and `?test=craft` share one list (`client/ui/to-try.ts`), the newest first. What is being tried stands on top until it is answered, and nothing else moves. Any later page of this kind uses the same one.
+
+**Whatever is only for trying stands outside the game's own windows,** in the panels at the sides or the bar at the top, never in the bag, the Patchwork or another window of the game. Otherwise whoever tests can't tell what players will get, and comments on things that aren't in the game.
 
 **Everything on these pages has one place, and nothing lies over anything at any window size** (`client/ui/newer.css`). The bar at the top is the only one: the thing being tried, its answers, "Load the latest" and how many are left. The list takes the place of the left side while it is open. Sections go into the sides (`sides.ts`), and what belongs to the fight goes into the strip at the bottom. Don't add a floating box or a second button for something that is there already. H hides all of it.
 
@@ -83,9 +116,12 @@ Give the link as soon as it runs, and go on checking meanwhile. On the task boar
 - **`name` is a title that says it all:** the weapon or part first, then what changed, in up to about 45 letters. "Spear: faster dash", not "New dash". People have thirty of these and read only the title. Give the new name when you raise `round`. When it answers a comment, the comment gets the same title through `--entry` (`docs/notes.md`).
 - **A fix or polish needs nothing.** The build reads the last merges (`scripts/merged.ts`). The button "Load the latest" lights up, and your entry shows "Better since:" with the **title of your pull request**. So write that title for a player: what got better, in plain words.
 - **It works out by itself** which page a merge belongs to, by its files, and whose entry it goes on with, by the Claude session in the commit. A merge that fits a page and belongs to no entry gets a line of its own, with who made it. If a new folder of combat or crafting isn't noticed, add it to `ABOUT` there.
+- **`about` is for whoever hasn’t followed the work.** The small button beside the title in the bar opens it, with `line`, their last feedback and what was merged for it. Say what it is, how it was before, and end with what feedback would help (“Useful to hear: …”). Two to four sentences. The rest fills in by itself.
 - **Raise `round`** (1, 2, …) only when the feel changed enough to ask again. The id stays. It then returns to the top as "Changed since your feedback". Small fixes don't ask again.
 - **After feedback** set `old: true` and `said: 'Feels good'`, or what was said. When you raise `round`, take `old` out and leave `said`, so that people see what they had said.
 - **`by`** is for work by somebody else than the merge says. Tobias's name is left out, because nearly everything there is made with them.
 - **Feedback given elsewhere**, such as in a chat: `npm run notes -- --said <id> "Feels good"` marks it at once, without a merge (`docs/notes.md`).
 
-**The menus of `/?test=feel` stay small.** The right side has six groups, one open at a time (`ONE` in `ui/sides.ts`): Gear, Elements, Patches, Enemies, Enemy settings, Mix anything. Put new buttons into one of these and not into a section of their own. What is rarely needed goes into a folded line (`more()` in `feel-try.ts`). A switch between new and before goes away once it is decided. A line in `fresh.ts` that says “under Elements” opens that group by itself.
+**What the two pages have in common is made once,** so that a change reaches both: rows, buttons, pictures of items with the game's tooltip, folded lines and the guard against a slider that froze the page are in `ui/features/try-parts.ts`, the sides and their groups in `ui/sides.ts`. Don't write a copy of any of these into one page.
+
+**The menus of both pages stay small.** The right side has groups, one open at a time (`HOME` in `ui/sides.ts`). For combat these are Gear, Elements, Patches, Enemies, Enemy settings and Mix anything. Put new buttons into one of these and not into a section of their own. What is rarely needed goes into a folded line (`more()` in `try-parts.ts`). A switch between new and before goes away once it is decided. A line in `fresh.ts` or `fresh-craft.ts` that says “under Elements” or “under Cooking” opens the group of that name by itself.

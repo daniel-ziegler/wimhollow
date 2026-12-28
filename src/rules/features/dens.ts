@@ -59,7 +59,7 @@ const MOUNTAIN = {
 } as const;
 /** How far the areas around it reach from their middles. */
 const PEAK = { wide: 26, deep: 20 } as const;
-const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'cooking_fire', 'chopping_table', 'stone_wall', 'stone_gate', 'lantern'];
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern'];
 /** Those of them that also stand there by themselves, and could keep the first imps away for good. */
 const WILD: readonly ThingKind[] = ['gem_plant', 'shrine'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
@@ -130,7 +130,7 @@ export class Dens {
   /** Whether something could live here. */
   private isGood(at: Spot, inHollow: boolean): boolean {
     const { land } = this.adventure, { map } = land, { wild, keyChest } = map;
-    if (!land.isFree(at.x, at.z, 0.6) || this.fromStart(at) < DENS.start) return false;
+    if (!land.isFree(at.x, at.z, 0.6) || land.inMarket(at.x, at.z) || this.fromStart(at) < DENS.start) return false;
     if (wild) {
       const share = wild.hollow?.(at.x, at.z) ?? 0;
       // As if the mist never parted, so that nothing lives by the bridge or on the mountain.

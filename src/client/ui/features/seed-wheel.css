@@ -1,0 +1,21 @@
+/* The wheel for choosing a seed, in the colors of the bag. Its script says how large it is. */
+#seeds { --ink: #1d1830; --paper: #fbf3dc; --strap: #8f6a45; --stitch: #dcb27a; position: fixed; inset: 0; z-index: 3; color: var(--ink); font: 800 .9rem/1.2 Nunito, ui-rounded, system-ui, sans-serif; outline: none; user-select: none; -webkit-user-select: none; pointer-events: auto; touch-action: none; cursor: pointer; }
+#seeds .ring { position: absolute; left: 0; top: 0; }
+#seeds svg { position: absolute; left: calc(-1 * var(--r)); top: calc(-1 * var(--r)); width: calc(2 * var(--r)); height: calc(2 * var(--r)); overflow: visible; filter: drop-shadow(0 5px 0 rgb(29 24 48 / .4)); animation: seeds-in .14s ease-out; }
+#seeds circle { fill: var(--strap); stroke: var(--ink); stroke-width: 3; }
+#seeds path { fill: var(--button); stroke: var(--stitch); stroke-width: 1.5; }
+#seeds path.on { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
+#seeds i { position: absolute; left: calc(var(--size) / -2); top: calc(var(--size) / -2); width: var(--size); height: var(--size); font-style: normal; pointer-events: none; }
+#seeds i img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#seeds i b { position: absolute; right: -2px; bottom: -3px; min-width: 1.35rem; padding: 0 .25rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--paper); font-size: .78rem; line-height: 1.1rem; text-align: center; }
+#seeds .moon { position: static; display: inline-block; width: .8rem; height: .8rem; margin-right: .2rem; vertical-align: -.1rem; overflow: visible; filter: none; animation: none; }
+#seeds .moon path { fill: #7d86e0; stroke: var(--ink); stroke-width: 1.4; paint-order: stroke; }
+#seeds i .moon { position: absolute; left: -4px; top: -4px; width: 1.15rem; height: 1.15rem; margin: 0; }
+#seeds .hub { position: absolute; left: calc(-1 * var(--hub)); top: calc(-1 * var(--hub)); width: calc(2 * var(--hub)); height: calc(2 * var(--hub)); min-height: 0; padding: 0 .4rem; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); color: var(--ink); font-size: .74rem; line-height: 1.2; }
+#seeds .hub b { font: 600 .98rem/1.05 Fredoka, sans-serif; text-wrap: balance; }
+#seeds .hub span { color: #6b4c36; }
+#seeds .hub em { margin-top: .25rem; padding: 0 .75rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--button); font: 600 .85rem/1.35rem Fredoka, sans-serif; }
+@keyframes seeds-in { from { scale: .8; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #seeds svg { animation: none; } }
+/* What floats over the world would lie behind it. */
+body.at-seeds #hud > :is(.over, #crop-sign, #remove-sign, #no-place) { visibility: hidden; }

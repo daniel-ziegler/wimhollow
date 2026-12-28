@@ -1,13 +1,15 @@
 // Tooltips are written from data (client/ui/effects.ts). Here the data is held against a fight, and nothing in it may be a text of its own.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // First, because it and elementals.ts need each other.
-import { isPatch, TAG_IDS, type Element } from '../src/rules/patchwork';
+import { isPatch, pieceOf, TAG_IDS, type Element } from '../src/rules/patchwork';
 import { linesOf, plainOf, type Does, type Effect } from '../src/client/ui/effect';
 import { itemEffects, rightEffects, shiftOf } from '../src/client/ui/item-effects';
 import { patchEffects, stateEffects, tagEffects } from '../src/client/ui/effects';
+import { ELEMENTALS, type Bend } from '../src/rules/elementals';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { isWeapon, spawnFoe, WEAPONS, type Weapon } from '../src/rules/features/combat';
+import { buildOf } from '../src/rules/features/build';
 import { soak, stacksOn } from '../src/rules/features/stacks';
 import { isShield, ITEMS, type ItemId } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
@@ -36,7 +38,7 @@ const says = <K extends Does['k']>(all: readonly Effect[], k: K) => all.map(e =>
 
 describe('what a tooltip says about stacks is what happens', () => {
   for (const element of STATES) it(element, () => {
-    const all = stateEffects(element), { most, ms } = says(all, 'upto'), uses = element === 'lightning', f = fight();
+    const all = stateEffects(element), uses = element === 'lightning', { most, ms } = uses ? { most: all.map(e => e.when).find((w): w is { stacks: number } => typeof w === 'object' && 'stacks' in w)!.stacks, ms: says(all, 'stays').ms } : all.find(e => e.stacks)!.stacks!, f = fight();
     f.hit(element);
     expect(f.on(element)).toBe(says(all, 'stack').many);
     // A hit just before the end keeps every stack, and without one they are gone.
@@ -52,6 +54,16 @@ describe('what a tooltip says about stacks is what happens', () => {
     for (let i = 0; i < 20; i++) { f.hit('fire'); f.run(1000); }
     const had = f.foe.hp; f.run(2000);
     expect((had - f.foe.hp) / 2).toBeCloseTo(10 * Number(part) * f.on('fire'), 0);
+  });
+  it('With the Tinderbox, only a Finisher uses up all Burn, and deals its part of what was left', () => {
+    const bends = [pieceOf('tinderbox')!.bends!], { part } = says(stateEffects('fire', bends), 'flares'), f = fight(['moonsliver', 'fire_patch', 'tinderbox', 'needle']), build = buildOf(f.adventure, f.ada), own = [...build.bends];
+    (build as { bends: readonly Bend[] }).bends = bends;
+    for (let i = 0; i < 20; i++) { f.hit('fire'); f.run(1000); }
+    expect(f.on('fire')).toBe(5);
+    const had = f.foe.hp; soak(f.adventure, f.ada, ['fire'], [{ who: f.foe, damage: 10 }], true);
+    // 10 damage a second, five stacks, and all of their six seconds, because the blow itself put a stack on.
+    expect(f.on('fire')).toBe(0); expect(had - f.foe.hp).toBeCloseTo(10 * ELEMENTALS.fire.hold.burns!.part * 5 * 6 * part, 0);
+    (build as { bends: readonly Bend[] }).bends = own;
   });
 });
 

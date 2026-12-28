@@ -149,6 +149,8 @@ export class FightSounds {
       case 'lands': { if (!h.n) { hiss(t, 0.16, 3600, 1200, 0.16, 0.01); break; } const much = (h.n - 1) / 10; [1175, 1760, 2349].forEach((f, i) => tone(t + i * 0.02, 0.3 + 0.35 * much, f * p, f * p * 0.995, 0.13, 'triangle')); tone(t, 0.2 + 0.25 * much, 190, 40, 0.6 + 0.6 * much); hiss(t, 0.12 + 0.16 * much, 4800, 900, 0.45 + 0.25 * much, 0.002); break; }
       // One tick higher for each enemy more that it will jump on to.
       case 'caught': tone(t, 0.09, 260 * p, 130, 0.4, 'triangle'); hiss(t, 0.05, 1900, 700, 0.3, 0.002); break;
+      // n: for how many milliseconds.
+      case 'pours': { const long = h.n / 1000; hiss(t, long + 0.2, 700, 420, 0.75, 0.08); hiss(t, long, 2600, 1500, 0.28, 0.05); tone(t, long, 95, 60, 0.35); for (let i = 0; i < long * 9; i++) hiss(t + i / 9 + Math.random() * 0.08, 0.04, 3800 * p, 1800, 0.16, 0.002); break; }
       case 'charged': { const f = 330 * 1.1892 ** (h.n - 1); tone(t, 0.16, f, f * 1.02, 0.2, 'triangle'); hiss(t, 0.05, 5200, 2600, 0.2, 0.002); if (h.n === 6) { tone(t + 0.05, 0.4, f * 1.5, f * 1.5, 0.2, 'triangle'); tone(t + 0.05, 0.4, f * 2, f * 2, 0.14, 'triangle'); } break; }
       case 'blast': { const much = h.n / 10; hiss(t, 0.07, 9000, 1500, 1 + 0.4 * much, 0.001); tone(t, 0.25 + 0.4 * much, 150, 28, 0.7 + 0.8 * much); hiss(t + 0.03, 0.3 + 0.5 * much, 1800, 110, 0.4 + 0.5 * much, 0.01); tone(t, 0.14, 1700, 120, 0.35, 'sawtooth'); break; }
       case 'wave': if (h.n) { hiss(t, 0.7, 2400, 400, 0.34, 0.03); tone(t, 0.35, 150, 55, 0.6); } else hiss(t, 0.34, 2600 * p, 900 * p, 0.2, 0.03); (h.n ? [392, 587, 784, 1175, 1568] : [659, 988, 1319]).forEach((f, i) => tone(t + i * 0.035, h.n ? 0.85 : 0.42, f, f * 1.004, 0.1, 'triangle')); break;

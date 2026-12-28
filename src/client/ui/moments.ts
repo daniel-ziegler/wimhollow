@@ -3,6 +3,7 @@
 // Only what your own puzzle gave comes up big (gift.ts, recipe-card.ts), because Tobias asked to keep that for whoever solved it.
 // In a fight nothing comes up, and what shows then goes away. All of it waits until the fight has been over for a while.
 import { PLANTER_SEEDS } from '../../rules/crops';
+import { FITS, isTrinket } from '../../rules/planters';
 import type { ItemId } from '../../rules/items';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
@@ -20,7 +21,7 @@ export interface Moment {
   begins?(): void;
 }
 /** What to do with it, for things that go on the ground or open a boss. */
-export const WHAT_NOW: { readonly [I in ItemId]?: string } = { gem_seed: 'Plant it in a planter and watch it grow', workbench: 'Place it on the ground', storage_chest: 'Place it on the ground', canoe: 'Put it on the river', ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, 'Plant it in a planter'])), planter: 'Place it on the ground', garden_plot: 'Place it on the ground', cooking_fire: 'Place it on the ground', chopping_table: 'Place it on the ground', lantern: 'Place it on the ground', stone_wall: 'Take it in hand and build', golden_thimble: 'Wakes the Seamantis. You keep it', waking_coal: 'Wakes the Wartlock. You keep it', sky_bell: 'Wakes the Tollstorm. You keep it', needle: 'Open your bag to start your patchwork' };
+export const WHAT_NOW: { readonly [I in ItemId]?: string } = { gem_seed: 'Plant it in a planter and watch it grow', workbench: 'Place it on the ground', storage_chest: 'Place it on the ground', canoe: 'Put it on the river', ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, 'Plant it in a planter'])), planter: 'Place it on the ground', garden_plot: 'Place it on the ground', shade_cover: 'Put it over a planter', heirloom_seed: 'Put it beside a plant to turn it golden', starlit_fruit: 'Very rare. Grand planters take some', ...Object.fromEntries(FITS.map(item => [item, isTrinket(item) ? 'Hang it on a planter with a frame' : 'Put it on a planter'])), cooking_fire: 'Place it on the ground', lantern: 'Place it on the ground', stone_wall: 'Take it in hand and build', golden_thimble: 'Wakes the Seamantis. You keep it', waking_coal: 'Wakes the Wartlock. You keep it', sky_bell: 'Wakes the Tollstorm. You keep it', needle: 'Open your bag to start your patchwork' };
 /** Milliseconds: how long one stays, and more for each letter to read, how long it takes to go, and how long after the last angry enemy was near the next may come. */
 const STAYS = 2800, READS = 28, MOST = 7000, GOES = 300, CALMS = 3000;
 /** In tiles: an angry enemy this near means a fight, even if nobody has hit anybody yet. */

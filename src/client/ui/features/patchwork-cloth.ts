@@ -106,6 +106,11 @@ const badge = (cells: readonly Cell[], color: string) => `${lie(around(cells, Q,
 /** The cloth of a patch. The threads across have the color of the gear that it helps. */
 const clothFor = (helps: Helps) => { const across = helps ? light(colorOf(helps), 0.55) : '#f3e3c2'; return weave(mix('#fff3da', across, 0.25), mix('#fff3da', across, 0.8)); };
 
+/** Light cloth with threads of a color across. */
+export const tintedCloth = (color: string) => weave(mix('#fffaf0', color, 0.24), mix('#fffaf0', color, 0.36));
+/** The cloth of a cell of the battery (patchwork-battery.ts). thread: the color of its stitches, or none. */
+export const cellCloth = (cells: readonly Cell[], fill: string, color: string | null) => `${lie(around(cells, Q, 4, 13), '#fff3da', LINE)}${flat(around(cells, Q, 5.5, 11.5), fill)}${color ? thread(around(cells, Q, 11, 9), color, 3.2, '8 6.5') : ''}`;
+
 /** Lines on top of each other, wide and faint to narrow and bright, which look like light. */
 const shine = (d: string, color: string, wide: number, bright = 0.06) => Array.from({ length: 8 }, (_, i) => `<path d="${d}" fill="none" stroke="${color}" stroke-opacity="${bright}" stroke-width="${n1(wide * (1 - i / 8))}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
 const STAR = 'M0 -7Q.9 -.9 7 0Q.9 .9 0 7Q-.9 .9 -7 0Q-.9 -.9 0 -7Z';

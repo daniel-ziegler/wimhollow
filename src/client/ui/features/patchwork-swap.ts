@@ -133,7 +133,7 @@ export function play(svg: SVGSVGElement, { moves, bags }: Swap, held: Element | 
     if (!g) continue;
     // In front of everything else on its way.
     over.before(g); g.classList.add('flies');
-    travels(g, [px - x, py - y], [0, 0], turn, false);
+    travels(g, [px - x, py - y], [0, 0], turn, false).onfinish = () => g.classList.remove('flies');
     stitches(cellsOf(to));
   }
   for (const from of bags) {
@@ -142,7 +142,7 @@ export function play(svg: SVGSVGElement, { moves, bags }: Swap, held: Element | 
     const [, y] = middle(cellsOf(from));
     travels(g, along(from, null, went), [0, (FIELD + 0.8) * Q - y], 0, true).onfinish = () => g.remove();
   }
-  if (held instanceof SVGGElement) { over.before(held); held.classList.add('flies'); travels(held, [0, -8], [0, 0], 0, false); }
+  if (held instanceof SVGGElement) { over.before(held); held.classList.add('flies'); travels(held, [0, -8], [0, 0], 0, false).onfinish = () => held.classList.remove('flies'); }
 }
 /** It is held somewhere else now, so what had made room goes back. */
 export function backAgain(swap: Swap, find: (p: Placed) => SVGGElement | null) {

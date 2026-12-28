@@ -3,8 +3,10 @@ import * as THREE from 'three';
 import { driftwood, INLAND, SEA, type Coast } from '../../../rules/coast';
 import { chance, type Wild } from '../../../rules/forest';
 import type { Paint } from '../forest/paint';
+import { flowAt } from '../forest/river';
 import type { Look } from '../land';
 import { Gulls } from './gulls';
+import { LEVEL } from './paint';
 import { CoastLine, LOST, PIECE } from './line';
 import { arch, boulder, columns, face, Shapes, stack } from './rock';
 import { onTheSand } from './sand';
@@ -48,7 +50,7 @@ export class CoastView {
   /** A bit of rock and of sea, see `Scene.first`. */
   first(): THREE.Object3D[] {
     const shape = (...parts: [string, number][]) => { const g = new THREE.BufferGeometry(); for (const [name, size] of parts) g.setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(size * 3), size)); return g; };
-    return [new THREE.Mesh(shape(['position', 3], ['normal', 3], ['aLook', 3]), this.paint.cliffs), new THREE.Mesh(shape(['position', 3], ['aSea', 2]), this.paint.sea(new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat), new THREE.Vector3(0, 0, SQUARE)))];
+    return [new THREE.Mesh(shape(['position', 3], ['normal', 3], ['aLook', 3]), this.paint.cliffs), new THREE.Mesh(shape(['position', 3], ['aSea', 2], ['aRun', 3]), this.paint.sea(new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat), new THREE.Vector3(0, 0, SQUARE)))];
   }
   /** Whether the ground here is that of the Hollow. */
   private violet(x: number, z: number) { return (this.wild.hollow?.(x, z) ?? 0) > 0.5; }
@@ -110,11 +112,11 @@ export class CoastView {
   }
 
   private *flood(i: number, j: number, square: Square): Generator<void> {
-    const { coast, level } = this, west = i * SQUARE, north = j * SQUARE, at: number[] = [], sea: number[] = [], index: number[] = [], step = SQUARE / CORNERS;
+    const { coast, level } = this, west = i * SQUARE, north = j * SQUARE, at: number[] = [], sea: number[] = [], run: number[] = [], index: number[] = [], step = SQUARE / CORNERS;
     for (let b = 0; b <= CORNERS; b++) for (let a = 0; a <= CORNERS; a++) {
       const x = west + a * step, z = north + b * step, y = level(x, z), s = this.line.near(x, z), { x: mx, z: mz } = this.line.middle(s / PIECE - 0.5);
       let hollow = 0; const inX = Math.min(this.size - 14, Math.max(14, mx)), inZ = Math.min(this.size - 14, Math.max(14, mz)); for (const [u, v] of [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]] as const) hollow += this.violet(inX + u, inZ + v) ? 0.2 : 0;
-      at.push(x, y, z); sea.push((y - SEA.low) / (SEA.beach - SEA.low), hollow);
+      at.push(x, y, z); sea.push((y - SEA.low) / (SEA.beach - SEA.low), hollow); run.push(...flowAt(this.wild, x + this.up.x * y * LEVEL, z + this.up.z * y * LEVEL));
     }
     for (let b = 0; b < CORNERS; b++) for (let a = 0; a < CORNERS; a++) {
       const n = b * (CORNERS + 1) + a, x = west + (a + 0.5) * step, z = north + (b + 0.5) * step;
@@ -142,7 +144,7 @@ export class CoastView {
     const contact = new THREE.DataTexture(Uint8Array.from(far, d => Math.min(255, d * 63.75)), N, N, THREE.RedFormat);
     contact.minFilter = contact.magFilter = THREE.LinearFilter; contact.needsUpdate = true;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('aSea', new THREE.Float32BufferAttribute(sea, 2)); g.setIndex(index); g.computeBoundingSphere();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('aSea', new THREE.Float32BufferAttribute(sea, 2)); g.setAttribute('aRun', new THREE.Float32BufferAttribute(run, 3)); g.setIndex(index); g.computeBoundingSphere();
     square.mesh = new THREE.Mesh(g, this.paint.sea(contact, new THREE.Vector3(west, north, SQUARE))); square.mesh.matrixAutoUpdate = false;
     square.mesh.addEventListener('removed', () => { contact.dispose(); (square.mesh!.material as THREE.Material).dispose(); });
     this.group.add(square.mesh);

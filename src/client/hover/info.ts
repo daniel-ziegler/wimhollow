@@ -51,7 +51,7 @@ const NEW_FOES: Partial<Record<ImpKind, string>> = {
 };
 const ITEMS_SAY: Partial<Record<ItemId, string>> = {
   branch: 'Good dry wood, for a workbench and for walls.', stone: 'Smooth and heavy. You need some for a workbench.',
-  glowcap: 'A small mushroom that shines at night.', gem_seed: 'Plant it in a planter, and a gem plant grows.',
+  glowcap: 'A small mushroom that shines at night.', gem_seed: 'Plant it in a planter, and a gem plant grows.', heirloom_seed: 'A very old seed, all gold.', starlit_fruit: 'Something fell into it one night.',
 };
 const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: string; what?: string; name?: string }>> = {
   ore_rock: { tall: 1, wide: 0.7, text: 'Very hard. Who knows what’s inside?' },
@@ -59,26 +59,22 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   gem_plant: { tall: 0.95, wide: 0.42, text: 'Grows gem fruit.', what: 'Plant' },
   canoe: { tall: 0.5, wide: 0.8, text: 'Made for the river.' },
   planter: { tall: 0.6, wide: 0.45, text: 'For growing things.' },
-  shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 0.7, wide: 0.45, text: 'Sweet and full of dew.', what: 'Plant' }, wild_bellsquash: { tall: 0.6, wide: 0.45, text: 'A fat squash.', what: 'Plant' },
-  wild_moonmorel: { tall: 0.5, wide: 0.4, text: 'Mushrooms that shine at night.', what: 'Plant' }, wild_cloudberry: { tall: 0.5, wide: 0.4, text: 'Berries as soft as clouds.', what: 'Plant' },
-  wild_starberry: { tall: 0.55, wide: 0.4, text: 'Sweet, with stars for seeds.', what: 'Plant' },
+  shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 1, wide: 0.5, text: 'Sweet and full of dew.', what: 'Plant' }, wild_bellsquash: { tall: 1.45, wide: 0.45, text: 'A fat squash.', what: 'Plant' },
+  wild_moonmorel: { tall: 1.25, wide: 0.4, text: 'Mushrooms that shine at night.', what: 'Plant' }, wild_cloudberry: { tall: 1.25, wide: 0.45, text: 'Berries as soft as clouds.', what: 'Plant' },
+  wild_starberry: { tall: 0.45, wide: 0.5, text: 'Sweet, with stars for seeds.', what: 'Plant' },
   hideaway: { tall: 1.2, wide: 0.8, text: 'There could be something in it.' },
-  chopping_table: { tall: 0.75, wide: 0.9, text: 'Chop three star berries into a salad.' },
   lantern: { tall: 1.3, wide: 0.36, text: 'It glows all night.' },
-  cooking_fire: { tall: 1.35, wide: 0.8, text: 'Put three things in the pot and see what comes out.' },
-  wild_elderberry: { tall: 1.05, wide: 0.5, text: 'Some of the berries shine like little moons at night.', what: 'Plant' },
-  wild_bell_oats: { tall: 0.95, wide: 0.45, text: 'Every grain is a tiny bell.', what: 'Plant' },
-  wild_crook_barley: { tall: 0.9, wide: 0.45, text: 'Its ears curl over like a shepherd’s crook.', what: 'Plant' },
+  recipe_book: { tall: 0.5, wide: 0.5, text: 'Somebody wrote down what tastes good.' },
+  cooking_fire: { tall: 1.35, wide: 0.8, text: 'Mix three things and see what comes out. It can be upgraded.' },
+  wild_elderberry: { tall: 1.5, wide: 0.4, text: 'Some of the berries shine like little moons at night.', what: 'Plant' },
   wild_lantern_gourd: { tall: 1.15, wide: 0.45, text: 'They shine like paper lanterns after dark.', what: 'Plant' },
-  wild_acorn_squash: { tall: 0.65, wide: 0.45, text: 'Far too big for a squirrel.', what: 'Plant' },
-  wild_unicorn_carrot: { tall: 0.6, wide: 0.4, text: 'Wound up like a unicorn’s horn.', what: 'Plant' },
-  wild_bilberry: { tall: 0.7, wide: 0.45, text: 'Each has a pale star where its flower was.', what: 'Plant' },
-  wild_buckwheat: { tall: 0.8, wide: 0.45, text: 'Golden seeds between pale flowers.', what: 'Plant' },
-  wild_braided_rye: { tall: 1.15, wide: 0.45, text: 'Two strands wind around each other in every ear.', what: 'Plant' },
-  wild_button_squash: { tall: 0.65, wide: 0.45, text: 'It looks like a mushroom, but it’s a squash.', what: 'Plant' },
-  wild_dusk_gourd: { tall: 0.8, wide: 0.45, text: 'The stars on them shine after dark.', what: 'Plant' },
-  wild_heartbeet: { tall: 0.6, wide: 0.4, text: 'Striped hearts, half out of the ground.', what: 'Plant' },
-  wild_moon_truffle: { tall: 0.5, wide: 0.4, text: 'Little full moons that shine at night.', what: 'Plant' },
+  wild_acorn_squash: { tall: 0.8, wide: 0.45, text: 'Far too big for a squirrel.', what: 'Plant' },
+  wild_unicorn_carrot: { tall: 1.15, wide: 0.45, text: 'Wound up like a unicorn’s horn.', what: 'Plant' },
+  wild_bilberry: { tall: 0.95, wide: 0.5, text: 'Each has a pale star where its flower was.', what: 'Plant' },
+  wild_buckwheat: { tall: 1.3, wide: 0.4, text: 'Golden seeds between pale flowers.', what: 'Plant' },
+  wild_button_squash: { tall: 1.05, wide: 0.45, text: 'It looks like a mushroom, but it’s a squash.', what: 'Plant' },
+  wild_heartbeet: { tall: 0.95, wide: 0.45, text: 'Striped hearts, half out of the ground.', what: 'Plant' },
+  wild_moon_truffle: { tall: 0.4, wide: 0.45, text: 'Little full moons that shine at night.', what: 'Plant' },
 };
 /** How to take something back that E does something else with. The button for it only shows now and then (ui/features/placing.ts), so whoever wonders can point at it. Fingers have the button. */
 const packs = (thing: Thing) => { const word = removeWord(thing); return word && useWord(thing) !== 'Pick up' && !matchMedia('(pointer: coarse)').matches ? ` Hold Q to ${word.toLowerCase()}.` : ''; };

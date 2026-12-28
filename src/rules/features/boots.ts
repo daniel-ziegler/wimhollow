@@ -44,8 +44,10 @@ function landed(adventure: Adventure, player: Player, from: { x: number; z: numb
     for (const element of elements) showTrail(adventure, player, element, from, dir, far);
   }
   if (piece.mends) balm(adventure, player);
-  borrow(adventure, player, 'boots', player, dir);
-  used(adventure, player, 'boots');
+  // Stopped by a wall, it began where it ends.
+  const left = far > 0.5 ? from : undefined;
+  borrow(adventure, player, 'boots', player, dir, left);
+  used(adventure, player, 'boots', left);
 }
 
 /** Each enemy is hurt once by a trail. */
