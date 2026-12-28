@@ -31,6 +31,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `tuning.md` | The numbers of a weapon's swing or an effect. Also to give a new animation or effect sliders in `/?test=feel` |
 | `pictures.md` | Nothing: read it before you take a picture of the game or play through something |
 | `test-links.md` | Nothing: read it before you give someone a thing to try. All combat work goes on the one page `/?test=feel`, by a line in `client/fresh.ts`, and all gathering and crafting on `/?test=craft`, by one in `client/fresh-craft.ts` |
+| `stages.md` | Nothing: read it when you add a mission, a boss or an area, which then gets its stage in the menu of `/?stages`. Also to begin at any part of the game |
 | `music.md` | The music, or how loud it is |
 | `live-game.md` | Anything on `main` |
 
@@ -196,6 +197,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | The eight large areas (Giant Trees, Glowing Deeps and so on), only in the world `wide` | `../areas-map.ts`, `../areas.ts` | `client/view/areas/` | |
 | Areas with one kind of enemy, and the imp camps, only in the world `wide` | `regions.ts` | `regions.ts` | |
 | What lies and lives in each area, only in the world `wide` | `area-mix.ts` | | |
+| Old stones at the edge of hard areas, Wim's warnings, and hiding places to look into, only in the world `wide` | `borders.ts`, `../hard-places.ts`, `finds.ts` | shapes in `regions.ts` and `finds.ts` | `companion.ts` |
 | What the six elements put on enemies, and how Wind strengthens the others, only with the newer gear (`/?test=stoked`) | `stacks.ts`, described in `../elementals.ts` | `stacks.ts` | sliders in `stack-knobs.ts` |
 | Mining, only in the world `gear`: rocks, pickaxes, rare finds | `mining.ts`, `mining-spots.ts`, `../mining.ts` | `mining.ts`, all of it in `client/mining/` | `mining.ts` |
 | Cutting wood, only in the world `gear`: any tree, axes, what falls out of them | `chopping.ts`, `../chopping.ts` | `chopping.ts`, all of it in `client/chopping/` | `chopping.ts` |

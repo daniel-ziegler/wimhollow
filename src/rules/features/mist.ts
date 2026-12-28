@@ -1,13 +1,15 @@
 // Mist along the edge of the world. It thickens the farther out you go, and whoever goes in too deep wakes up on open ground just
 // outside it, near where they went in. Nothing is lost on the way: not health, and nothing from the bag.
+// The same mist lies over the first island of the mountain, until you have the light that the Wartlock leaves you. Becca asked for that.
 import type { Adventure } from '../adventure';
 import type { WorldMap } from '../map';
-import { clearing } from '../mountain';
+import { BEFORE_VEIL, clearing, veilAt } from '../mountain';
 import type { Feature } from './feature';
 import { OBJECTS } from '../objects';
 import { nearestOn, solidRadius } from '../things';
 import type { Player } from '../world';
 import { isDown, layDown } from './combat';
+import { hasWon } from './ending';
 import { gardenAt, gardensIn } from './imps';
 
 /** In tiles from the edge of the world. */
@@ -35,6 +37,20 @@ export function mistAt({ size, mountain, wild }: Pick<WorldMap, 'size' | 'mounta
   const out = dx > 0 && dz > 0 ? Math.sqrt(dx * dx + dz * dz) : Math.max(dx, dz);
   const mist = out / (MIST.begins - MIST.turns), open = Math.max(mountain ? clearing(x, z) : 0, wild?.coast ? seaAt(wild.coast.misty(x, z)) : 0);
   return mist * (1 - open) + PARTED * open;
+}
+
+/** In tiles: up to here someone's light keeps the mist on the mountain away from their friends too, and past the second it doesn't reach. */
+export const LIGHT = { near: 6, far: 8.5 } as const;
+/** `light`: who has it now, by their number. `got`: you have just been given it. */
+export type MistNews = { asleep: number } | { light: number[] } | { got: 'light' };
+/** The mist that is in your way here: at the edge of the world, or over the way to the mountain as far as no light reaches it. lights: everyone who has one. */
+export function mistFor(map: WorldMap, x: number, z: number, lights: Iterable<{ x: number; z: number }>): number {
+  const edge = mistAt(map, x, z), veil = map.mountain ? veilAt(x, z) : PARTED;
+  if (veil <= edge) return edge;
+  let near = Infinity;
+  for (const at of lights) near = Math.min(near, Math.hypot(at.x - x, at.z - z));
+  const lit = Math.min(1, Math.max(0, (LIGHT.far - near) / (LIGHT.far - LIGHT.near)));
+  return Math.max(edge, veil * (1 - lit) + PARTED * lit);
 }
 
 /** Where each person last stood outside the mist. */
@@ -99,7 +115,7 @@ export function openGround(adventure: Adventure, from: { x: number; z: number },
     // Everything from here on is further away than the best spot is worth.
     if (far >= least) break;
     const x = from.x + i / 2, z = from.z + j / 2;
-    if (isOutside(map, x, z) && !gardenAt(gardens, { x, z })) {
+    if (isOutside(map, x, z) && !land.beyond(x, z) && !gardenAt(gardens, { x, z })) {
       // A tile more of room is worth walking 40 for, and a tile less of a tree in front of them 20.
       const bare = far + (MIST.room - Math.min(MIST.room, room(x, z))) * 40;
       const cost = bare < least ? bare + hidden(x, z) * 20 : Infinity;
@@ -115,19 +131,28 @@ export function openGround(adventure: Adventure, from: { x: number; z: number },
   return best;
 }
 
+/** Who has the light, as everyone was told last. */
+const told = new WeakMap<Adventure, string>();
 function step(adventure: Adventure) {
   const { map } = adventure.land;
   if (!map.wild) return; // small lands without a forest would be nothing but mist
+  const lights = map.mountain ? [...adventure.players.values()].filter(p => hasWon(adventure, p)) : [], light = lights.map(p => p.id);
+  if (map.mountain && told.get(adventure) !== light.join()) { told.set(adventure, light.join()); adventure.news('mist', { light } satisfies MistNews); }
   for (const player of adventure.players.values()) {
     const { x, z } = player;
-    if (isOutside(map, x, z)) { outside.set(player, { x, z }); continue; }
+    if (isOutside(map, x, z) && !(map.mountain && veilAt(x, z) >= 1)) { outside.set(player, { x, z }); continue; }
     // Someone knocked out wakes up at the start instead.
-    if (mistAt(map, x, z) < 1 || isDown(adventure, player)) continue;
-    const from = outside.get(player) ?? nearestOutside(map, player), at = openGround(adventure, adventure.land.nearestFree(from.x, from.z), player);
+    const lost = mistFor(map, x, z, lights) >= 1;
+    if (!lost || isDown(adventure, player)) continue;
+    // On the mountain always in front of the bridge, also for whoever comes from the other side.
+    const from = mistAt(map, x, z) < 1 ? BEFORE_VEIL : outside.get(player) ?? nearestOutside(map, player), at = openGround(adventure, adventure.land.nearestFree(from.x, from.z), player);
     adventure.moveTo(player, at.x, at.z);
     layDown(adventure, player, MIST.sleep, MIST.calm);
-    adventure.news('mist', { asleep: player.id });
+    adventure.news('mist', { asleep: player.id } satisfies MistNews);
   }
 }
 
-export const mist: Feature = { step };
+export const mist: Feature = {
+  joined(adventure, player) { if (adventure.land.map.mountain) adventure.news('mist', { light: [...adventure.players.values()].filter(p => hasWon(adventure, p)).map(p => p.id) } satisfies MistNews, player); },
+  step,
+};
