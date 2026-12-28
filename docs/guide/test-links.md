@@ -2,14 +2,6 @@
 
 Read this before you hand anything to a person to try. A test link opens the game already in the situation: it holds the item, faces the enemy, stands beside the place. It asks for no name, code or look, saves nothing, and runs in that browser alone, so it never reaches a world that anyone plays in.
 
-**One address, always logged in, and it shows the lab.** `/?test=…` at the prototype's address shows the newest build of the **lab**, the branch named in `src/rules/lab.ts`, with things that aren't in the normal game yet. Only the page comes from there (`src/server/lab.ts`). Comments, answers and the login stay the prototype's, and since a test page runs in the browser alone, no shared world meets the lab. A push to that branch is there about a minute later, without a merge. If the lab doesn't answer, the prototype's own page opens (the header `X-Lab` says why). So:
-
-- What you merge into `prototype` shows on the test pages once the lab branch has it too.
-- `&own` behind a test link shows the prototype's own version, to check a merge. `npm run look --commit` adds it by itself.
-- `npm run notes -- --answer … --state ready` waits for the lab. With `--game` it waits for the normal game.
-- When another branch becomes the lab, change `LAB` in `src/rules/lab.ts` in one merge, once Cloudflare has built that branch.
-- The page asks for the family code at once when the login is missing (`client/ui/log-in.ts`). Each visit renews it.
-
 Put it behind the address of the prototype, or of your branch's test copy:
 
 - **Any mix of material and element** is under "Mix anything" on `/?test=feel`, and `&mix=wood,frost` behind that opens it with one. `makings.md` says how the parts work.
