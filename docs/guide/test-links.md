@@ -84,3 +84,5 @@ Give the link as soon as it runs, and go on checking meanwhile. On the task boar
 - **After feedback** set `old: true` and `said: 'Feels good'`, or what was said. When you raise `round`, take `old` out and leave `said`, so that people see what they had said.
 - **`by`** is for work by somebody else than the merge says. Tobias's name is left out, because nearly everything there is made with them.
 - **Feedback given elsewhere**, such as in a chat: `npm run notes -- --said <id> "Feels good"` marks it at once, without a merge (`docs/notes.md`).
+
+**The menus of `/?test=feel` stay small.** The right side has six groups, one open at a time (`ONE` in `ui/sides.ts`): Gear, Elements, Patches, Enemies, Enemy settings, Mix anything. Put new buttons into one of these and not into a section of their own. What is rarely needed goes into a folded line (`more()` in `feel-try.ts`). A switch between new and before goes away once it is decided. A line in `fresh.ts` that says “under Elements” opens that group by itself.

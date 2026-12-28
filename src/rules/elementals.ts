@@ -50,8 +50,8 @@ export const MIXES: readonly Mix[] = [
 ];
 /** What two elements count as full, for a mix. */
 const FULL = 5;
-/** How strongly two elements mix: 1 with five stacks of each, and more if somebody's patches allow more stacks. */
-export const mixed = (many: number, other: number): number => many * other / FULL ** 2;
+/** How strongly two elements mix: 1 with five stacks of each, and more if somebody's patches allow more stacks. That part grows slower, because more stacks already make the element itself stronger. */
+export const mixed = (many: number, other: number): number => { const both = many * other / FULL ** 2; return both > 1 ? Math.sqrt(both) : both; };
 
 /** What a patch changes about elements. on: only this one. */
 export interface Bend {

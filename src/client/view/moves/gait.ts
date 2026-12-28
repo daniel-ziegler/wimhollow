@@ -1,4 +1,4 @@
-// How everyone walks, stops and dashes. The way from before is still there to compare, on ?test=moves and ?test=feel.
+// How everyone walks, stops and dashes, since 28 December 2026. ?test=moves shows it beside the way from before.
 // Walking is a cycle with weight on it: the foot in the air goes ahead, the body sinks on each step and leans over the foot that stands, and the arms go against the legs.
 // Starting, stopping and landing push springs, which settle by themselves. The dash has drawn poses.
 import type * as THREE from 'three';
@@ -82,13 +82,13 @@ export class Gait {
     parts.head.rotation.x += -over * 0.45 + d('head') - press * 0.7; parts.head.rotation.y += swing * WALK.twist * ahead * calm * 0.8; parts.head.rotation.z += lift * WALK.tip * 0.7 * calm;
   }
 }
-const gaits = new Map<number, Gait>();
-/** For the pages that compare: who walks as before, by their number, or everyone. */
-export const WALKS = { on: true, before: new Set<number>() };
-/** How this person walks, or null for the way from before. */
-export function gaitOf(id: number): Gait | null {
-  if (!WALKS.on || WALKS.before.has(id)) { gaits.delete(id); return null; }
-  let gait = gaits.get(id); if (!gait) gaits.set(id, gait = new Gait());
-  return gait;
+/** Who walks this way, by their number. */
+export const gaits = new Map<number, Gait>();
+/** on: off only to compare it with the way from before. */
+export const GAITS = { on: true };
+/** Gives everyone who is here a walk of their own, and forgets those who left. */
+export function walkAll(people: ReadonlyMap<number, unknown>) {
+  if (!GAITS.on) return;
+  for (const id of people.keys()) if (!gaits.has(id)) gaits.set(id, new Gait());
+  for (const id of gaits.keys()) if (!people.has(id)) gaits.delete(id);
 }
-export const forgetGait = (id: number) => { gaits.delete(id); };

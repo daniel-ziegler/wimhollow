@@ -3,7 +3,8 @@ import { TRY } from '../../address';
 import { fightOf, type Fight } from '../../fight';
 import type { Game, Person } from '../../game';
 import { WEAPONS } from '../../../rules/features/combat';
-import { WALKS } from '../../view/moves/gait';
+import { Gait, GAITS, gaits } from '../../view/moves/gait';
+import { WHIP } from '../../view/moves/whip';
 import { LATER } from '../../view/features/dash';
 import { DASH, STEP_MS, WALK_SPEED } from '../../../rules/config';
 import { ways, WAY_NAMES, type Way } from '../../view/moves/ways';
@@ -53,7 +54,7 @@ class Walker {
   constructor(game: Game, private readonly fight: Fight, name: string, place: number, private readonly at: { x: number; z: number }) {
     this.id = -11 - place;
     this.person = guest(game, this.id, name, { ...at, facing: 0 });
-    if (!place) WALKS.before.add(this.id);
+    if (place) gaits.set(this.id, new Gait());
   }
   begin(at: number) { this.from = at; this.told = -1; }
   frame(now: number) {
@@ -100,6 +101,8 @@ function page(app: App) {
   let dummies: Dummy[] = [], walkers: Walker[] = [], turn = 0, only: number | null = null, walks = true;
   const box = document.createElement('div'); box.className = 'moves-try'; box.hidden = small;
   document.body.classList.add('trying-moves');
+  // "Today" here is the way from before, and whoever shows the new walk gets it by themselves.
+  GAITS.on = false; WHIP.on = false;
   const marks: (() => void)[] = [], mark = () => { for (const each of marks) each(); };
   const button = (text: string, act: () => void, on?: () => boolean) => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = text;
@@ -113,7 +116,7 @@ function page(app: App) {
   const again = () => { const now = performance.now(); for (const each of [...dummies, ...walkers]) each.begin(now + 200); };
   const { game } = app, swinging: HTMLElement[] = [], walking: HTMLElement[] = [];
   row('Try', button('Walking and dash', () => { walks = true; start(); }, () => walks), button('Sword', () => { walks = false; start(); }, () => !walks));
-  walking.push(row('You walk', button('As before', () => { WALKS.before.add(game.you); }, () => WALKS.before.has(game.you)), button('The new way', () => { WALKS.before.delete(game.you); }, () => !WALKS.before.has(game.you))));
+  walking.push(row('You walk', button('Like today', () => { gaits.delete(game.you); }, () => !gaits.has(game.you)), button('The new way', () => { gaits.set(game.you, new Gait()); }, () => gaits.has(game.you))));
   marks.push(() => { for (const each of swinging) each.hidden = walks; for (const each of walking) each.hidden = !walks; });
   swinging.push(row('You swing like', ...ALL.map(way => button(WAY_NAMES[way], () => { ways.set(app.game.you, way); if (small) box.hidden = true; }, () => mine() === way))), about);
   box.append(about);
@@ -126,7 +129,7 @@ function page(app: App) {
   /** Up and across the screen from where you began. */
   const spot = (up: number, across: number) => ({ x: here.x + Math.sin(UP_SCREEN) * up + Math.sin(RIGHT) * across, z: here.z + Math.cos(UP_SCREEN) * up + Math.cos(RIGHT) * across });
   function start() {
-    for (const { id } of [...dummies, ...walkers]) { game.people.delete(id); ways.delete(id); WALKS.before.delete(id); }
+    for (const { id } of [...dummies, ...walkers]) { game.people.delete(id); ways.delete(id); gaits.delete(id); }
     const now = performance.now(), fight = fightOf(game);
     walkers = walks ? ['Today', 'New'].map((name, i) => new Walker(game, fight, name, i, spot(small ? [2.3, -2.6][i]! : [5.8, 2.7][i]!, small ? 0.4 : 0))) : [];
     // They stand in a row across the screen, and two above and two below you on a narrow one.

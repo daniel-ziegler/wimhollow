@@ -5,7 +5,7 @@ import { mix, clamp } from '../../../rules/numbers';
 import { loft, type Points } from './loft';
 import { near, PARTS, TURNS, type Body, type PartOf } from './body';
 
-/** On everywhere. The page for combat can turn it off to compare. much: how far apart the parts of the body are in time, how far the arm drags the blade, and how high the loops go. 1 is the usual, 0 has none of it. */
+/** Everyone in the game swings this way since 28 December 2026. on: off only to compare it with the swings from before. much: how far apart the parts of the body are in time, how far the arm drags the blade, and how high the loops go. 1 is the usual, 0 has none of it. */
 export const WHIP = { on: true, much: 1, /** How long the weapon hangs back behind the body and the arm, as a share of the usual. */ lag: 1 };
 /** Who has it so far. The others follow one by one. */
 export const WHIPPED: ReadonlySet<WeaponName> = new Set(['moonsliver', 'frostfang', 'harvest_sickle', 'thorn_sword', 'greatsword', 'cloud_staff', 'acorn_maul', 'bellringer', 'acorn_shield', 'silver_shield']);

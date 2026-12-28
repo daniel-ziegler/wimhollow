@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { DASH, STEP_MS } from '../../../rules/config';
 import type { Game } from '../../game';
 import { fightOf } from '../../fight';
-import { gaitOf } from '../moves/gait';
+import { gaits, walkAll } from '../moves/gait';
 import { COLORS } from '../palette';
 import { tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
@@ -42,6 +42,7 @@ class DashScene implements Scene {
 
   frame(now: number) {
     const { you, people } = this.game;
+    walkAll(people);
     for (const h of fightOf(this.game).happened) if (h.t === 'dash') this.begin(h.who, h.who === you ? now : now + LATER);
     for (const [id, run] of this.runs) {
       const person = people.get(id), ms = now - run.at, over = Math.max(0, ms - LASTS) / LOOKS.fade;
@@ -49,11 +50,11 @@ class DashScene implements Scene {
       run.streak.visible = ms >= 0;
       if (ms < 0) continue;
       const { x, z } = person.shown;
-      if (!run.from) { run.from = { x, z }; gaitOf(id)?.dash(); }
+      if (!run.from) { run.from = { x, z }; gaits.get(id)?.dash(); }
       const dx = x - run.from.x, dz = z - run.from.z, far = Math.min(LOOKS.longest, Math.hypot(dx, dz)) * (1 - over);
       run.streak.visible = far > 0.1;
       run.streak.position.set(x, 0.5, z); run.streak.rotation.y = Math.atan2(dx, dz); run.streak.scale.set((1 - over * 0.6) * LOOKS.wide, 1, far);
-      if (gaitOf(id)) continue;
+      if (gaits.has(id)) continue;
       const k = Math.min(1, ms / 40) * (1 - over), was = person.pose;
       person.pose = {
         ...was, turn: person.shown.facing, lean: (was?.lean ?? 0) * (1 - k) + LOOKS.lean * k, twist: (was?.twist ?? 0) * (1 - k) - 0.2 * k, drop: (was?.drop ?? 0) * (1 - k) + LOOKS.drop * k,

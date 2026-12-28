@@ -19,8 +19,8 @@ import { BlowSparks } from './blow-sparks';
 import { FACING, poseOf, soloOf, type Solo, type Stance } from './combat';
 import type { FeatureView, Scene } from './scene';
 
-const LIGHT = tuned('echo_shell', 'Ghosts: how they look', { solid: 0.95, edge: 1, own: 0.08, element: 0, trail: 0.8, thin: 0.05 }, { solid: ['How solid they are', 0, 1], edge: ['How bright the edge is', 0, 1], own: ['Colors of your own clothes', 0, 1], element: ['Color of the element, beyond the edge', 0, 1], trail: ['Trail of the weapon', 0, 1.5], thin: ['How much fainter with each one more', 0, 0.6] });
-const COUNT = tuned('echo_shell', 'Ghosts: how many and where', { most: 6, apart: 1.15, out: 2.4, beside: 0.95, holds: 380, fades: 420, slows: 0.4 }, { most: ['Most at once, for each person', 1, 12], apart: ['How far apart they stand', 0, 1.6], out: ['How far they step away from you', 0.3, 5], beside: ['How far to the side one stands that swings along with you', 0.4, 2], holds: ['How long they stay after the strike, ms', 0, 1000], fades: ['Time to dissolve, ms', 40, 900], slows: ['How fast they move on after the strike', 0.1, 1] });
+const LIGHT = tuned('echo_shell', 'Ghosts: how they look', { solid: 0.8, edge: 1, glow: 0.6, mist: 0.55, shimmer: 0.35, own: 0.08, element: 0, trail: 0.8, thin: 0.05 }, { solid: ['How solid they are', 0, 1], edge: ['How bright the edge is', 0, 1], glow: ['Glow around them', 0, 1], mist: ['How much they fade toward the feet', 0, 1], shimmer: ['Light that drifts up through them', 0, 1], own: ['Colors of your own clothes', 0, 1], element: ['Color of the element, beyond the edge', 0, 1], trail: ['Trail of the weapon', 0, 1.5], thin: ['How much fainter with each one more', 0, 0.6] });
+const COUNT = tuned('echo_shell', 'Ghosts: how many and where', { most: 6, apart: 1.15, out: 2.4, beside: 0.95, holds: 380, fades: 420, draws: 1.8, slows: 0.4 }, { most: ['Most at once, for each person', 1, 12], apart: ['How far apart they stand', 0, 1.6], out: ['How far they step away from you', 0.3, 5], beside: ['How far to the side one stands that swings along with you', 0.4, 2], holds: ['How long they stay after the strike, ms', 0, 1000], fades: ['Time to dissolve, ms', 40, 900], draws: ['How much slower than yours they swing, times', 1, 3], slows: ['How fast they move on after the strike', 0.1, 1] });
 knobsFor('echo_shell', 'Ghosts: when they strike', ECHO, { lead: ['Time until they strike, ms', 80, 600], gap: ['Time between two of them, ms', 0, 300], most: ['Longest wait, ms', 0, 1500], shows: ['For trying: ghosts for each strike', 1, 20] });
 
 /** All are moonlight, whatever the element, or fire is lost on a path and life on grass. The element is in the edge, the trail and the sparks. */
@@ -32,22 +32,32 @@ const PLACES = [1, -1, 2, -2, 3, -3, 1.5, -1.5, 2.5, -2.5, 0.5, -0.5];
 const DRAWN: Stance = [0.6, -0.08, 1, 0.5, 0.5, 0, 1, -0.8, 0], THROWN: Stance = [-0.55, 0.24, 1.8, -0.9, 0.4, -0.3, 1, 0.9, 0];
 const throws: Pick<Solo, 'contact' | 'pose'> = { contact: 170, pose(ms, turn) { const t = ms < 90 ? 0 : out3(clamp((ms - 90) / 80)); return poseOf(DRAWN.map((v, i) => mix(v!, THROWN[i]!, t)) as unknown as Stance, null, turn); } };
 
-const SAME = /* glsl */`uniform float uGone; float grain(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
+const SAME = /* glsl */`uniform float uGone, uFloor; float grain(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
 #define H(a) fract(sin(dot(i + a, vec3(127.1, 311.7, 74.7)))*43758.5453)
   return mix(mix(mix(H(vec3(0,0,0)), H(vec3(1,0,0)), f.x), mix(H(vec3(0,1,0)), H(vec3(1,1,0)), f.x), f.y), mix(mix(H(vec3(0,0,1)), H(vec3(1,0,1)), f.x), mix(H(vec3(0,1,1)), H(vec3(1,1,1)), f.x), f.y), f.z); }
 // It dissolves from its feet up, in soft flakes.
-float left(vec3 at) { return grain(at*vec3(9., 6., 9.))*.55 + clamp(at.y/1.5, 0., 1.)*.45 + .02 - uGone*1.05; }`;
+float left(vec3 at) { return grain(at*vec3(9., 6., 9.))*.55 + clamp((at.y - uFloor)/1.5, 0., 1.)*.45 + .02 - uGone*1.05; }`;
 const VERTEX = /* glsl */`in vec3 color; out vec3 vColor, vNormal, vAt; void main() { mat4 place = PLACE; vColor = color; vNormal = mat3(place)*normal; vec4 w = place*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
 /** Never over a person, so whoever it belongs to is always the clearest one. */
 const BEHIND = { transparent: true, stencilWrite: true, stencilRef: PERSON, stencilFuncMask: PERSON, stencilWriteMask: 0, stencilFunc: THREE.NotEqualStencilFunc, defines: { PARTS: MOST_PARTS } } as const;
 /** First only how near each one is, and then the light of the nearest. So neither their own arms nor other ghosts shine through, and many never add up to white. */
-const near = () => custom(VERTEX, /* glsl */`in vec3 vAt; ${SAME} void main() { if (left(vAt) < 0.) discard; o = vec4(0.); }`, { uParts: { value: null }, uGone: { value: 0 } }, { ...BEHIND, colorWrite: false, depthWrite: true });
-const light = () => custom(VERTEX, /* glsl */`in vec3 vColor, vNormal, vAt; uniform vec3 uBody, uLight, uEye; uniform float uShow, uSolid, uEdge, uOwn, uFlash; ${SAME}
+const near = () => custom(VERTEX, /* glsl */`in vec3 vAt; ${SAME} void main() { if (left(vAt) < 0.) discard; o = vec4(0.); }`, { uParts: { value: null }, uGone: { value: 0 }, uFloor: { value: 0 } }, { ...BEHIND, colorWrite: false, depthWrite: true });
+const light = () => custom(VERTEX, /* glsl */`in vec3 vColor, vNormal, vAt; uniform vec3 uBody, uLight, uEye; uniform float uShow, uSolid, uEdge, uOwn, uFlash, uWisp, uShimmer, uClock; ${SAME}
 void main() { float rest = left(vAt); if (rest < 0.) discard; vec3 n = normalize(vNormal); float turned = 1. - abs(dot(n, uEye)), edge = smoothstep(.55, .85, turned), lit = smoothstep(-.03, .08, dot(n, uToSun));
   float tone = dot(vColor, vec3(.3, .55, .15)); vec3 c = mix(uBody*mix(.78, 1.08, lit)*mix(.86, 1.15, smoothstep(.05, .6, tone)), mix(vColor, uBody, .25)*mix(.75, 1.1, lit), uOwn);
   float flakes = (1. - smoothstep(0., .12, rest))*step(.001, uGone); edge = max(edge*uEdge, flakes); c = mix(mix(c, uLight, edge), uLight, uFlash);
-  o = vec4(screen(c), uShow*max(mix(uSolid, 1., edge*.9), uFlash*.8)); }`,
-  { uParts: { value: null }, uGone: { value: 0 }, uShow: { value: 0 }, uFlash: { value: 0 }, uSolid: { value: 0 }, uEdge: { value: 0 }, uOwn: { value: 0 }, uBody: { value: new THREE.Color() }, uLight: { value: new THREE.Color() }, uEye: { value: new THREE.Vector3(0, 0, 1) } }, { ...BEHIND, depthWrite: false, depthFunc: THREE.LessEqualDepth });
+  // Soft light drifts up through it, and toward its feet it is only mist.
+  float high = vAt.y - uFloor, drift = smoothstep(.45, .8, grain(vec3(vAt.x*3., high*2.2 - uClock*1.6, vAt.z*3.))); c = mix(c, uLight, drift*uShimmer);
+  o = vec4(screen(c), uShow*mix(1., smoothstep(-.1, .75, high), uWisp)*max(mix(uSolid, 1., max(edge*.9, drift*uShimmer*.5)), uFlash*.8)); }`,
+  { uParts: { value: null }, uGone: { value: 0 }, uFloor: { value: 0 }, uWisp: { value: 0 }, uShimmer: { value: 0 }, uClock: { value: 0 }, uShow: { value: 0 }, uFlash: { value: 0 }, uSolid: { value: 0 }, uEdge: { value: 0 }, uOwn: { value: 0 }, uBody: { value: new THREE.Color() }, uLight: { value: new THREE.Color() }, uEye: { value: new THREE.Vector3(0, 0, 1) } }, { ...BEHIND, depthWrite: false, depthFunc: THREE.LessEqualDepth });
+
+/** The light around one, on a sheet that faces the camera: softer the further it is from the body or the blade. Ends are given along the sheet. */
+const HALO = 3.4;
+const halo = () => custom(/* glsl */`out vec2 vOn; void main() { vOn = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }`, /* glsl */`in vec2 vOn; uniform vec2 uFeet, uHead, uHand, uTip; uniform vec3 uBody; uniform float uShow;
+float off(vec2 a, vec2 b) { vec2 l = b - a, p = vOn - a; return length(p - l*clamp(dot(p, l)/max(dot(l, l), 1e-5), 0., 1.)); }
+void main() { float body = 1. - smoothstep(.12, .95, off(uFeet, uHead)), blade = 1. - smoothstep(.02, .42, off(uHand, uTip)), a = max(body*body, blade*blade*.8); if (a*uShow < .004) discard; o = vec4(screen(uBody), a*uShow); }`,
+  { uFeet: { value: new THREE.Vector2() }, uHead: { value: new THREE.Vector2() }, uHand: { value: new THREE.Vector2() }, uTip: { value: new THREE.Vector2() }, uBody: { value: new THREE.Color() }, uShow: { value: 0 } }, { ...BEHIND, depthWrite: false });
+const SHEET = new THREE.PlaneGeometry(HALO, HALO);
 
 /** All parts of someone as one shape, made once for each outfit and weapon. */
 function joined(pieces: readonly Piece[]): THREE.BufferGeometry {
@@ -82,15 +92,17 @@ class Mesh {
   readonly group = new THREE.Group(); readonly places = new Float32Array(MOST_PARTS * 16);
   readonly near = near(); readonly light = light();
   private readonly both = [this.near, this.light].map((paint, i) => { const mesh = new THREE.Mesh(new THREE.BufferGeometry(), paint); paint.uniforms.uParts!.value = this.places; mesh.renderOrder = 2.8 + i / 10; mesh.frustumCulled = false; this.group.add(mesh); return mesh; });
+  readonly halo = halo(); readonly sheet = new THREE.Mesh(SHEET, this.halo);
   used = false;
+  constructor() { this.sheet.renderOrder = 2.75; this.sheet.frustumCulled = false; this.group.add(this.sheet); }
   show(shape: THREE.BufferGeometry) { for (const mesh of this.both) mesh.geometry = shape; }
-  dispose() { this.near.dispose(); this.light.dispose(); }
+  dispose() { this.near.dispose(); this.light.dispose(); this.halo.dispose(); }
 }
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), wind = airOf(game), sparks = new BlowSparks(), doubles = new Map<number, Double>(), meshes: Mesh[] = [], ready = new Map<number, string>();
   let ghosts: Ghost[] = [], cuts: { at: number; news: EchoNews }[] = [], turn = 0;
-  const tip = new THREE.Vector3(), hand = new THREE.Vector3(), eye = new THREE.Vector3();
+  const tip = new THREE.Vector3(), hand = new THREE.Vector3(), eye = new THREE.Vector3(), back = new THREE.Quaternion();
   group.add(sparks.mesh);
   const doubleOf = (who: number) => doubles.get(who) ?? doubles.set(who, new Double()).get(who)!;
   const meshFor = () => { let mesh = meshes.find(m => !m.used); if (!mesh) { meshes.push(mesh = new Mesh()); group.add(mesh.group); } mesh.used = true; return mesh; };
@@ -117,7 +129,7 @@ function live(game: Game): Scene {
   };
   return {
     group, early: true,
-    first: () => [near(), light()].map(paint => { paint.uniforms.uParts!.value = new Float32Array(MOST_PARTS * 16); const shape = new THREE.PlaneGeometry(1, 1); shape.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12), 3)); shape.setAttribute('aPart', new THREE.Float32BufferAttribute(new Float32Array(4), 1)); return new THREE.Mesh(shape, paint); }),
+    first: () => [new THREE.Mesh(SHEET, halo()), ...[near(), light()].map(paint => { paint.uniforms.uParts!.value = new Float32Array(MOST_PARTS * 16); const shape = new THREE.PlaneGeometry(1, 1); shape.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12), 3)); shape.setAttribute('aPart', new THREE.Float32BufferAttribute(new Float32Array(4), 1)); return new THREE.Mesh(shape, paint); })],
     welcome() { ghosts.forEach(leave); ghosts = []; cuts = []; },
     news(heard) {
       const news = heard as EchoNews, at = performance.now() + news.wait, hits = at + news.lead, mine = ghosts.filter(g => g.news.by === news.by), soon = performance.now();
@@ -146,15 +158,22 @@ function live(game: Game): Scene {
         mesh.group.visible = t >= 0;
         if (t < 0) return true;
         g.from ??= { x: owner.shown.x, z: owner.shown.z };
-        const goal = standing(g, g.from), k = out3(clamp(t / (news.lead * 0.8))), x = mix(g.from.x, goal.x, k), z = mix(g.from.z, goal.z, k), weapon = news.slot === 'weapon' && isWeapon(news.item) ? news.item : null;
+        const goal = standing(g, g.from), k = out3(clamp(t / (news.lead * 0.55))), x = mix(g.from.x, goal.x, k), z = mix(g.from.z, goal.z, k), weapon = news.slot === 'weapon' && isWeapon(news.item) ? news.item : null;
         // After the strike it moves on slowly, so that the eye has time for it.
-        const past = t - news.lead, ms = Math.max(0, solo.contact + (past < 50 ? past : 50 + (past - 50) * COUNT.slows)), pose = solo.pose(ms, goal.dir), { pieces, all } = doubleOf(news.by).shape(owner, weapon, pose, news.item === 'acorn_shield');
-        const high = aboveYou(x, z) + 0.1 * gone;
+        // Before it, a quick swing takes longer than yours and a long one less, so that all of it is seen.
+        const past = t - news.lead, takes = Math.max(1, Math.min(news.lead * 0.8, solo.contact * COUNT.draws)), ms = past < 0 ? solo.contact * clamp(1 + past / takes) ** 1.25 : solo.contact + (past < 50 ? past : 50 + (past - 50) * COUNT.slows), pose = solo.pose(ms, goal.dir), { pieces, all } = doubleOf(news.by).shape(owner, weapon, pose, news.item === 'acorn_shield');
+        const floor = aboveYou(x, z), high = floor + 0.06 + 0.02 * Math.sin(t / 160) + 0.16 * gone;
         pieces.slice(0, MOST_PARTS).forEach(({ joint }, i) => { const { elements } = joint.matrixWorld, at = i * 16; mesh.places.set(elements, at); mesh.places[at + 12]! += x; mesh.places[at + 13]! += high; mesh.places[at + 14]! += z; });
         mesh.show(all);
         const crowd = 1 / (1 + LIGHT.thin * ((much.get(news.by) ?? 1) - 1)), since = t - news.lead, flash = since < 0 ? 0 : Math.exp(-since / 45) * Math.min(1, 0.35 + 0.15 * g.joins), own = colorsOf(news.element), u = mesh.light.uniforms;
         (u.uBody!.value as THREE.Color).copy(PALE.body); (u.uLight!.value as THREE.Color).copy(PALE.light); if (own) { (u.uBody!.value as THREE.Color).lerp(BODY.set(own.body), LIGHT.element); (u.uLight!.value as THREE.Color).set(own.light); }
-        u.uShow!.value = smooth(clamp(t / 90)) * crowd * (1 - gone * 0.4); u.uSolid!.value = LIGHT.solid; u.uEdge!.value = LIGHT.edge; u.uOwn!.value = LIGHT.own; u.uFlash!.value = flash; (u.uEye!.value as THREE.Vector3).copy(eye);
+        u.uShow!.value = smooth(clamp(t / 60)) * crowd * (1 - gone * 0.4); u.uSolid!.value = LIGHT.solid; u.uEdge!.value = LIGHT.edge; u.uOwn!.value = LIGHT.own; u.uFlash!.value = flash; (u.uEye!.value as THREE.Vector3).copy(eye);
+        u.uWisp!.value = LIGHT.mist; u.uShimmer!.value = LIGHT.shimmer; u.uClock!.value = t / 1000 + g.place; u.uFloor!.value = mesh.near.uniforms.uFloor!.value = floor;
+        // A little toward the camera, or the ground would cut it off.
+        const { halo: h, sheet } = mesh, on = { x, z, facing: goal.dir }, flat = (name: string, p: THREE.Vector3) => { p.sub(sheet.position).applyQuaternion(back); (h.uniforms[name]!.value as THREE.Vector2).set(p.x, p.y); };
+        sheet.position.set(x, floor + 0.75, z).addScaledVector(eye, 0.5); sheet.quaternion.copy(FACING); back.copy(FACING).invert();
+        flat('uFeet', tip.set(x, high + 0.3, z)); flat('uHead', tip.set(x, high + 1.15, z)); flat('uHand', weapon && pose.blade ? onBlade(on, pose, 0, tip) : tip.set(x, high + 0.7, z)); flat('uTip', weapon && pose.blade ? onBlade(on, pose, tipOf(weapon), tip) : tip.set(x, high + 0.7, z));
+        (h.uniforms.uBody!.value as THREE.Color).copy(u.uBody!.value as THREE.Color).lerp(u.uLight!.value as THREE.Color, 0.35); h.uniforms.uShow!.value = LIGHT.glow * u.uShow!.value * (1 - gone) * (1 + 0.6 * flash);
         u.uGone!.value = mesh.near.uniforms.uGone!.value = gone;
         const trail = weapon && solo.wind?.(g.key, { x, z }, goal.dir, ms, fight.bigOf(news.by), news.element);
         if (trail) wind.blade(-1000 - meshes.indexOf(mesh), { ...trail, strong: trail.strong * LIGHT.trail * crowd }, now);
