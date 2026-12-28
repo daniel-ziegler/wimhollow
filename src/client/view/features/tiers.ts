@@ -199,6 +199,9 @@ function live(game: Game): Scene {
           if (!news.small) { fight.charging.delete(by); flashAt(backOfStaff(by, news.dir, x, z), 1 + 0.8 * news.power, news.element, now); fight.note({ t: 'shot', by, x, z, dir: news.dir, n: Math.round(news.power * 10) }); }
           bolts.leaves(news, news.small ? null : backOfStaff(by, news.dir, x, z), now); break;
         }
+        case 'pours':
+          fight.charging.delete(by); flashAt(backOfStaff(by, news.dir, x, z), 1 + 0.8 * news.power, news.element, now);
+          bolts.pours(news); fight.note({ t: 'pours', by, x, z, dir: news.dir, n: news.lasts }); break;
         case 'bends': bolts.bends(news.id, x, z, news.dir); break;
         case 'spent': {
           const { dir, small, power } = bolts.ends(news, now) ?? { dir: 0, small: false, power: 0 };

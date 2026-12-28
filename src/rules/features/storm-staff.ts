@@ -1,9 +1,10 @@
 // The Silver Staff is a battle staff for both hands. It is swung and twirled, and the right mouse button shoots a magic bolt from its back end.
-// The longer the button is held, the stronger the bolt. What it does besides that depends on the element on the staff, see BOLTS in magic-bolt.ts. With lightning it is there at once and jumps on from enemy to enemy, which is here.
+// The longer the button is held, the stronger the bolt. What it does besides that depends on the element on the staff, see BOLTS in magic-bolt.ts. With lightning it is there at once, jumps on from enemy to enemy and leaves Charges on them, which is here.
 // It is of the second tier, see tiers.ts. Its blows are in WEAPONS in combat.ts. Like every weapon it has no element of its own. It was the Silver Storm Staff once, so it is still `storm_staff` in saves and in the code.
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';
 import { clamp, far as gap, round } from '../numbers';
+import { SPIRIT } from '../spirit';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import type { SlotBuild } from './build';
@@ -12,7 +13,8 @@ import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import type { Imp } from './imps';
-import { BOLTS, clearBolts, shoot, stepBolts } from './magic-bolt';
+import { BOLTS, clearBolts, covered, shoot, SPARKS, stepBolts } from './magic-bolt';
+import { soak } from './stacks';
 import { tellTier } from './tier-news';
 
 /** Distances in tiles, times in milliseconds.
@@ -35,12 +37,6 @@ function letGo(adventure: Adventure, player: Player) {
   if (holdingIn(adventure).delete(player)) tellTier(adventure, { t: 'charge', by: player.id, x: round(player.x), z: round(player.z), on: false });
 }
 
-/** Whether trunks or walls stand between two spots. */
-function covered({ land }: Adventure, from: { x: number; z: number }, to: { x: number; z: number }) {
-  const all = gap(from, to);
-  for (let on = 0.4; on < all - 0.4; on += 0.15) if (land.stopsShot(from.x + (to.x - from.x) * on / all, from.z + (to.z - from.z) * on / all, 0.06)) return true;
-  return false;
-}
 /** Whether someone stands on the straight way between two spots. */
 function inWay(who: Enemy, from: { x: number; z: number }, to: { x: number; z: number }) {
   const { on, off } = alongLine(who.x - from.x, who.z - from.z, Math.atan2(to.x - from.x, to.z - from.z));
@@ -50,6 +46,7 @@ const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.
 
 const blast: Ability = {
   wait: STORM.wait,
+  slower: ({ element }) => BOLTS[element ?? 'none']?.waits ?? 1,
   use(adventure, player, { dir, at }, piece) {
     const since = holdingIn(adventure).get(player), charge = since === undefined ? 0 : chargeOf(adventure.now - since);
     holdingIn(adventure).delete(player);
@@ -57,7 +54,7 @@ const blast: Ability = {
       const reach = STORM.reach * piece.bigger, sees = (who: { x: number; z: number }) => !covered(adventure, player, who);
       const damage = round((charge ? STORM.damage[0] + (STORM.damage[1] - STORM.damage[0]) * charge : STORM.quick) * might(adventure, player, piece)), stagger = STORM.stagger[0] + (STORM.stagger[1] - STORM.stagger[0]) * charge;
       const way = BOLTS[piece.element ?? 'none'];
-      if (way) { shoot(adventure, player, piece, way, dir, reach, damage, stagger, charge); return; }
+      if (way) { shoot(adventure, player, piece, way, dir, reach, damage, stagger, charge, at && gap(player, at)); return; }
       const line = STORM.line[0] + (STORM.line[1] - STORM.line[0]) * charge;
       // Whoever the mouse is on, or else the nearest on the way there, and beyond.
       const inLine = () => enemiesNear(adventure, player, reach).find(who => { const { on, off } = alongLine(who.x - player.x, who.z - player.z, dir); return on > 0 && off < (at ? line : Math.max(line, on * STORM.wide)) && sees(who); });
@@ -80,6 +77,8 @@ const blast: Ability = {
         zap(adventure, player, who, way, { damage: each, stagger, push: charge * 3, ...(!charge && { still: true }) });
         for (const heard of STRUCK) heard(adventure, { player, who, damage: each, dir: way, move: i ? 0 : LAST });
       });
+      // The longer it was charged, the more Charges it leaves. The one of the hit itself comes last, at the end of this step.
+      if (SPIRIT.on) for (let more = Math.floor(charge * SPARKS.more + 1e-6); more > 0; more--) soak(adventure, player, piece.elements, met.map(who => ({ who, damage: 0 })));
       for (const heard of SWUNG) heard(adventure, { player, damage, dir, move: SPECIAL });
     });
   },

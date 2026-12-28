@@ -444,6 +444,8 @@ const FLIP = 3.4;
 const CROUCHED: readonly [Stance, Stance] = [[-0.6, -0.02, 0.8, -0.6, 0, 0, 1, 0.45, -0.22], [-0.8, -0.05, 1.4, -0.85, 0, 0, 1, 0.55, -0.42]];
 /** While the Silver Staff is charged, its crystal is behind them and gathers lightning, and its back end points where the bolt will go. It trembles more and more. */
 const CHARGE: Stance = [-0.7, 0.1, 3, 0.9, 0, 0, 0, 0], CHARGE_BLADE = two(-Math.PI, 0.16, [-1.15, -0.5], 1.05);
+/** While flames pour out of its back end. */
+const POURING: Stance = [0.7, 0.3, 3.3, 1.5, 0, 0, 0, 0], POURING_BLADE = two(-Math.PI, 0.06, [-0.32, -0.22], 1.5);
 /** While the Silver Spear is charged, they crouch behind it with the point ahead, and lean further and further back. */
 const COILED: Stance = [-1.4, -0.04, 3.8, 1, 0, 0, 0, 0], COILED_BLADE = pointed(0.08, 0.04, [-2.3, -0.85], 1);
 /** What the body does when the Silver Hammer is hauled from one side to the other. way: 1 from their right to their left, and -1 back. */
@@ -1110,6 +1112,11 @@ class CombatScene implements Scene {
       } else if (person.empty && !lingering && !down) {
         held.moves = null;
         const t = ease(13); held.stance = each(held.stance, WAITING, t); held.blade = blend(held.blade, WAITING_BLADE, t); if (held.more) held.more = calmer(held.more, t);
+      } else if (!down && weapon === 'storm_staff' && now < (fight.pouring.get(person.id) ?? 0)) {
+        // They lean against what pours out of the staff's end, and it shakes in their hands.
+        const t = ease(18), shake = this.calm.matches ? 0 : Math.sin(now / 13) * 0.03; held.moves = null; held.fought = now;
+        held.stance = each(held.stance, POURING, t); if (held.more) held.more = calmer(held.more, t);
+        const blade = blend(unwound(held.blade, POURING_BLADE), POURING_BLADE, t); held.blade = { ...blade, elev: blade.elev + shake, glow: 0.9 };
       } else if (lingering) {
         // The end of a swing stays for a moment, which gives the blow its weight. On trial it goes on living.
         if (held.moves) { const { stance, blade, spin = 0, hop: jumped, more = null } = held.moves(msOf(swing, now)); held.was = msOf(swing, now); held.stance = stance; held.blade = swing.weapon === 'bellringer' ? grounded(stance, blade, swing.move >= 2 ? 0.2 : 0.33, jumped) : blade; held.spin = spin; hop = jumped; held.more = more; }
@@ -1349,6 +1356,7 @@ class CombatScene implements Scene {
       }
       // The staff kicks back.
       case 'shot': this.stir.loosed(h, h.dir, 0.6 + 0.12 * h.n); if (h.by === this.game.you) this.kicks(h.dir + Math.PI, 0.08 + 0.016 * h.n, now); break;
+      case 'pours': if (h.by === this.game.you) this.kicks(h.dir + Math.PI, 0.1, now); break;
       case 'charged': case 'caught': break;
       // n: 0, or 1 for the large one.
       case 'wave': bits.throw('petal', 7 + 13 * h.n, h.x + Math.sin(h.dir) * 0.8, h.z + Math.cos(h.dir) * 0.8, h.dir, 0.55 + 0.35 * h.n, 6 + 2 * h.n, petalsOf(elementsOf(this.game).edges.get(h.by)), 0.5); if (h.n) { this.stir.ring(h.x, h.z, 2.6, 0.9, now); bits.throw('dust', 7, h.x, h.z, h.dir + Math.PI, 0.9, 2.4, DUST); } break;
