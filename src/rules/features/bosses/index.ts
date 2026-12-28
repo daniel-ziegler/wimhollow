@@ -34,6 +34,14 @@ export function hurryBoss(adventure: Adventure, kind: BossKind) {
   all(adventure).get(kind)?.leave();
 }
 
+/** For trying it: one that is awake at once, wherever that is. */
+export function callBoss(adventure: Adventure, kind: BossKind, at: Spot) {
+  const boss = new KINDS[kind].make(adventure, { x: at.x, z: at.z });
+  sendBossesOff(adventure); all(adventure).set(kind, boss);
+  boss.arrive(); boss.rouse();
+}
+export function sendBossesOff(adventure: Adventure) { for (const boss of bossesOf(adventure)) boss.leave(); }
+
 export const bosses: Feature = {
   gear: true,
   joined(adventure, player) { for (const boss of bossesOf(adventure)) boss.share(player); },
