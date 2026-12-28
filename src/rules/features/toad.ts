@@ -15,7 +15,7 @@ import { isChatting } from './chatting';
 import { findPage } from './cooking';
 import type { Feature } from './feature';
 import { gainXp, XP } from './levels';
-import { crowdAt as countAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
+import { crowdAt as countAt, crowdNow, gently, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
 import { EDGE, turnTo, wayTo } from './bosses/marks';
 import { far, round } from '../numbers';
 import { ONLY_NEAR, onlyOf } from './one-attack';
@@ -177,7 +177,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   const at = exactly ? near : arena(adventure, near);
   // Tall grass would hide where the claw is about to land.
   for (let dz = -4; dz <= 4; dz += 2) for (let dx = -4; dx <= 4; dx += 2) if (Math.hypot(dx, dz) < 5) adventure.clearGround(at.x + dx, at.z + dz);
-  const crowd = Math.max(1, crowdAt(adventure, near)), alone = adventure.gear ? TOAD.gear.health : TOAD.health;
+  const crowd = Math.max(1, crowdAt(adventure, near)), alone = gently(adventure.gear ? TOAD.gear.health : TOAD.health);
   fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), alone, crowd, fewer: 0, health: healthOf(alone, crowd), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(11), dashAt: steps(3), claws: 0, began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
   const { boss } = fight;
   const mind: Mind = { id: TOAD_ID, get fights() { return isFighting(boss.act); }, get target() { return boss.target; }, hitBy: boss.hitBy, shake: part => shakeToad(adventure, part) };

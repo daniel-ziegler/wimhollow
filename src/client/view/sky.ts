@@ -106,6 +106,29 @@ export function lightLamps(lamps: readonly Lamp[]) {
   }
 }
 
+/** The lights of one moment, for a picture that is drawn over several. */
+export interface Lit { lamps: THREE.Vector4[]; colors: THREE.Vector4[]; count: number }
+const vectors = (n: number) => Array.from({ length: n }, () => new THREE.Vector4());
+export const noLights = (): Lit => ({ lamps: vectors(MOST_LAMPS), colors: vectors(MOST_LAMPS), count: 0 });
+export function keepLights(to: Lit) { to.count = SKY.uLampCount.value; for (let i = 0; i < to.count; i++) { to.lamps[i]!.copy(SKY.uLamps.value[i]!); to.colors[i]!.copy(SKY.uLampColors.value[i]!); } }
+/** Everything is drawn in these lights from now on. Returns the ones from before. */
+export function useLights({ lamps, colors, count }: Lit): Lit {
+  const was = { lamps: SKY.uLamps.value, colors: SKY.uLampColors.value, count: SKY.uLampCount.value };
+  SKY.uLamps.value = lamps; SKY.uLampColors.value = colors; SKY.uLampCount.value = count; return was;
+}
+/** At most this many lights that moved are followed, first those that matter most. */
+export const MOST_MOVED = 8;
+/** Which lights of one moment are not the same in the other. */
+export function movedLights(of: Lit, than: Lit, lamps: THREE.Vector4[], colors: THREE.Vector4[]): number {
+  let n = 0;
+  for (let i = 0; i < of.count && n < MOST_MOVED; i++) {
+    const lamp = of.lamps[i]!, color = of.colors[i]!; let same = false;
+    for (let j = 0; j < than.count && !same; j++) same = than.lamps[j]!.equals(lamp) && than.colors[j]!.equals(color);
+    if (!same) { lamps[n]!.copy(lamp); colors[n]!.copy(color); n++; }
+  }
+  return n;
+}
+
 /** Where the moon stands in the water, nearest first. */
 export const showMoons = (moons: readonly (Spot & { size: number })[]) => SKY.uMoons.value.forEach((spot, i) => { const m = moons[i]; if (m) spot.set(m.x, m.z, m.size); else spot.set(0, 0, 0); });
 

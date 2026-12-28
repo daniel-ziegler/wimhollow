@@ -14,6 +14,10 @@ export const HOMEWARD = Math.PI / 4;
 
 /** How many players are near a point, also those who are knocked out. */
 export const crowdAt = (players: Iterable<Player>, at: Spot, within: number) => [...players].filter(p => far(p, at) < within).length;
+/** Being tried in the combat lab: the Wartlock and the Bellwether begin with only this part of their `health` for people who meet them for the first time, as the Seamantis does with GENTLE.
+ * on: every fight there counts as the first then. The game itself doesn't ask yet who has met them. */
+export const FIRST = { on: false, health: 0.6 };
+export const gently = (health: number) => (FIRST.on ? Math.round(health * FIRST.health) : health);
 /** Its health for so many people. */
 export const healthFor = (alone: number, crowd: number, more: number) => Math.round(alone * (1 + more * (crowd - 1)));
 /** For how many people it is made now, and for how many steps there have been fewer. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds. */

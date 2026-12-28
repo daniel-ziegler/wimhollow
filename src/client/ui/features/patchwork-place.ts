@@ -1,11 +1,12 @@
 // Where something may go on the patchwork while it is in hand, and the help with the very first patch.
-// Squares with room get a plus and everything else steps back. What is in hand gets a tick or a cross and a word why, so that nothing depends on color alone.
+// Squares with room get a quiet warm tint, and all else stays as it is. Only what is right under the hand gets a clear outline, and a cross with a word why where it can't go, so that nothing depends on color alone.
 import type { ItemId } from '../../../rules/items';
 import { cellsOf, coveredBy, FIELD, fits, inField, keyOf, PATCH, pieceOf, pocketsFit, pocketsIn, type Board, type Cell } from '../../../rules/patchwork';
 import { TEST } from '../../address';
+import { tuned } from '../../tune';
 import { around } from '../kinds';
 
-const Q = 64, S = FIELD * Q, GOOD = '#1c7a67', MINT = '#bff5ea', BAD = '#d63a2f', INK = '#1d1830';
+const Q = 64, S = FIELD * Q, THREAD = '#d9951f', BAD = '#c9493c', INK = '#1d1830';
 const SQUARES = Array.from({ length: FIELD * FIELD }, (_, i): Cell => [i % FIELD, Math.floor(i / FIELD)]);
 
 /** Every square that a piece could cover in one of these turns. board: without the piece itself. */
@@ -25,23 +26,22 @@ export function whyNoRoom(board: Board, item: ItemId | null, cells: readonly Cel
   return on === cells.length ? 'Something is in the way' : on ? 'All of it needs white pockets' : 'Only in the white pockets';
 }
 
-/** A plus on a square with room. best: it would do something there. */
-function plus([x, y]: Cell, light: boolean, best: boolean): string {
-  const color = light ? GOOD : MINT, long = best ? 11 : 8, inset = best ? 5 : 7;
-  return `<g class="room${best ? ' best' : ''}"><rect x="${x * Q + inset}" y="${y * Q + inset}" width="${Q - 2 * inset}" height="${Q - 2 * inset}" rx="12" fill="${best ? '#8ff0d8' : MINT}" fill-opacity="${light ? best ? 0.85 : 0.5 : best ? 0.3 : 0.08}" stroke="${color}" stroke-opacity="${light || best ? 1 : 0.5}" stroke-width="${best ? 4.5 : 3}" ${best ? '' : 'stroke-dasharray="8 6"'}/>`
-    + `<path d="M${(x + 0.5) * Q - long} ${(y + 0.5) * Q}h${long * 2}M${(x + 0.5) * Q} ${(y + 0.5) * Q - long}v${long * 2}" stroke="${color}" stroke-opacity="${light || best ? 1 : 0.6}" stroke-width="${best ? 6 : 4}" stroke-linecap="round"/></g>`;
+/** How a square with room looks. It is quiet on purpose: a player found crosses and strong colors all over the page ugly and in their face. */
+export const TINT = tuned('ladybird', 'Patchwork: where it fits', { much: 1 }, { much: ['How strongly squares with room are tinted', 0, 3] });
+/** A warm tint in the color of the thread, with a fine seam where it would do something. first: with a plus, for somebody's very first patch. */
+function tint([x, y]: Cell, light: boolean, best: boolean, first: boolean): string {
+  const much = (n: number) => Math.min(1, n * TINT.much).toFixed(2), inset = 7, color = light ? '#c9881f' : '#ffe3a1';
+  return `<g class="room"><rect x="${x * Q + inset}" y="${y * Q + inset}" width="${Q - 2 * inset}" height="${Q - 2 * inset}" rx="12" fill="${light ? '#ffcf5e' : '#ffe3a1'}" fill-opacity="${much(light ? best ? 0.42 : 0.2 : best ? 0.17 : 0.06)}" ${best ? `stroke="${color}" stroke-opacity="${much(light ? 0.6 : 0.4)}" stroke-width="2.5" stroke-dasharray="7 6" stroke-linecap="round"` : ''}/>`
+    + `${first ? `<path d="M${(x + 0.5) * Q - 9} ${(y + 0.5) * Q}h18M${(x + 0.5) * Q} ${(y + 0.5) * Q - 9}v18" stroke="${color}" stroke-opacity=".8" stroke-width="4.5" stroke-linecap="round"/>` : ''}</g>`;
 }
-/** Dusk over all that has no room: the open field below the pockets, and the pockets themselves for whatever lies beside them. */
-export const fieldBack = `<rect x="2" y="2" width="${S - 4}" height="${S - 4}" rx="20" fill="#17132f" fill-opacity=".5"/>`;
-export const pocketsBack = (pockets: readonly Cell[]) => `<path d="${around(pockets, Q, -6, 16)}" fill="#2b2757" fill-opacity=".62"/>`;
-export const pluses = (room: ReadonlySet<number>, best: ReadonlySet<number>, pockets: ReadonlySet<number>) => [...room].map(k => plus([k % FIELD, Math.floor(k / FIELD)], pockets.has(k), best.has(k))).join('');
+export const tints = (room: ReadonlySet<number>, best: ReadonlySet<number>, pockets: ReadonlySet<number>, first: boolean) => [...room].map(k => tint([k % FIELD, Math.floor(k / FIELD)], pockets.has(k), best.has(k), first)).join('');
 
 const corner = (cells: readonly Cell[]) => cells.reduce((a, c) => (c[1] < a[1] || (c[1] === a[1] && c[0] > a[0]) ? c : a));
-/** An outline around what is in hand, with a tick, a cross, or a line where it fits but does nothing. bare: without that sign. */
-export function verdict(cells: readonly Cell[], is: 'fits' | 'idle' | 'no', bare = false): string {
-  const color = is === 'no' ? BAD : is === 'idle' ? '#e0a020' : '#23997f', [x, y] = corner(cells), d = around(cells, Q, 1, 15);
-  return `<g class="verdict"><path d="${d}" fill="${is === 'no' ? BAD : 'none'}" fill-opacity=".22" stroke="#fff" stroke-width="9" stroke-opacity=".85"/><path d="${d}" fill="none" stroke="${color}" stroke-width="5" ${is === 'fits' ? '' : 'stroke-dasharray="11 8"'}/>`
-    + (bare ? '</g>' : `<g transform="translate(${(x + 1) * Q - 6} ${y * Q + 6})"><circle r="14" fill="${color}" stroke="#fff" stroke-width="3"/><path d="${is === 'no' ? 'M-5 -5L5 5M5 -5L-5 5' : is === 'idle' ? 'M-6 0H6' : 'M-6.5 .5L-2 5L6.5 -4.5'}" fill="none" stroke="${is === 'idle' ? INK : '#fff'}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g></g>`);
+/** An outline around what is in hand: whole where it fits, in stitches where it does nothing, and with a cross where it can't go. */
+export function verdict(cells: readonly Cell[], is: 'fits' | 'idle' | 'no'): string {
+  const no = is === 'no', [x, y] = corner(cells), d = around(cells, Q, 1, 15);
+  return `<g class="verdict"><path d="${d}" fill="${no ? BAD : 'none'}" fill-opacity=".14" stroke="#fff8e6" stroke-width="7" stroke-opacity=".7"/><path d="${d}" fill="none" stroke="${no ? BAD : THREAD}" stroke-width="3.5" ${is === 'fits' ? '' : 'stroke-dasharray="10 8"'}/>`
+    + (no ? `<g transform="translate(${(x + 1) * Q - 6} ${y * Q + 6})"><circle r="12" fill="${BAD}" stroke="#fff8e6" stroke-width="2.5"/><path d="M-4 -4L4 4M4 -4L-4 4" fill="none" stroke="#fff8e6" stroke-width="3.5" stroke-linecap="round"/></g></g>` : '</g>');
 }
 /** Where the word goes that says why not: over the piece, or below it in the top row. In parts of the field. */
 export function besideIt(cells: readonly Cell[]): { left: string; top: string; below: boolean } {

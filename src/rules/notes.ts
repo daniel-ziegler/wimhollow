@@ -7,6 +7,10 @@ export const NOTES_PATH = '/api/notes';
 export const MOST = { text: 4000, about: 16_000, picture: 700_000 } as const;
 /** Notes are for the prototype and test copies. The live game's address is the only one that begins like this. */
 export const takesNotes = (host: string) => !host.startsWith('wimhollow.');
+/** The prototype's address for a test copy of the same game, or null for any other address. Comments from a copy go there, where Claude reads them. */
+export const prototypeOf = (host: string): string | null => { const main = /^(?!prototype-wimhollow\.)[a-z0-9-]+-(wimhollow\.[a-z0-9-]+\.workers\.dev)$/.exec(host)?.[1]; return main ? `prototype-${main}` : null; };
+/** The small page there that sends them on. */
+export const PASS_ON_PAGE = '/pass-on';
 /** The fingerprint (SHA-256) of the key that reads notes. The key itself is long and random, isn't in the repository, and opens nothing else but the list of what there is to try. */
 export const READER = '087a9603b30e6030fe4dcf466d98ed6e64d9b3e94a34c9c9035eaa7a83d854b6';
 
