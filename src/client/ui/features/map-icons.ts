@@ -29,6 +29,10 @@ const HERON = 'M-8.5 6.5Q-9.5 1 -4 0.5Q0.5 0 0.5 -4Q0.5 -9.5 4.5 -9.5Q7.5 -9.5 7
 
 const TENT = 'M-10 8.5L-1 -7.5H1L10 8.5Z', TUFT = 'M-7 -8L-3.5 -7L-2.4 -10.5L0 -7.6L2.4 -10.5L3.5 -7L7 -8L4 0H-4Z', POT = 'M-6 -5H6Q9.5 0 7.5 5Q6 8.6 3.5 8.6H-3.5Q-6 8.6 -7.5 5Q-9.5 0 -6 -5Z';
 const TOWER = 'M-8.5 3.5Q-8 -1.5 -4.5 -2.4Q-6.5 -2.8 -6 -4Q-4.6 -9.5 0 -9.5Q4.6 -9.5 6 -4Q6.5 -2.8 4.5 -2.4Q8 -1.5 8.5 3.5Z', BELL = 'M0 -9.5Q5.5 -9 6 -2Q6.4 3 9 6H-9Q-6.4 3 -6 -2Q-5.5 -9 0 -9.5Z';
+const POLE = 'M-6.5 -9.5H-4V9.5H-6.5Z', FLAG = 'M-4 -9Q1 -11 4 -8.4Q6.5 -6.6 9.5 -8V0.5Q6 2.2 3 0.4Q0 -1.4 -4 0.6Z';
+const PACK = 'M-7.5 -4Q-7.5 -6.5 -4.5 -6.5H4.5Q7.5 -6.5 7.5 -4V6Q7.5 9 4.5 9H-4.5Q-7.5 9 -7.5 6Z', ROLL = 'M-7 -10.5H7Q9 -10.5 9 -8.2Q9 -6 7 -6H-7Q-9 -6 -9 -8.2Q-9 -10.5 -7 -10.5Z';
+const COLUMNS = 'M-8 -4H-4V9H-8ZM4 0H8V9H4ZM-2 5H2V9H-2Z', LINTEL = 'M-10 -4Q-9.5 -9.5 -3 -9.5Q1.5 -9.5 2.4 -6L0.6 -4Z';
+const HULL = 'M-11 -2.5Q-8 0 0 0Q8 0 11 -2.5Q10.5 6.5 4 6.5H-4Q-10.5 6.5 -11 -2.5Z', PADDLE = 'M2.6 -10.5L4.6 -9.6L0.4 1H-1.8ZM1.6 -10.8Q3.6 -13 5.4 -11.6Q7 -10 5.6 -7.4L2.2 -8.6Z';
 const ICONS = {
   wartlock: icon(`${HAT}${TOAD}`,
     [HAT, '#2f7f83', 1.2], [TOAD, '#8a65a0', 1.2], ['M-10 5.6Q0 9 10 5.6Q8 10.2 0 10.2Q-8 10.2 -10 5.6Z', '#e6d9ba'], [dot(0, -7, 1.7), '#ffdf86'],
@@ -53,6 +57,12 @@ const ICONS = {
   spin: icon(dot(0, 0, 9), [dot(0, 0, 9), '#59b3a4', 1.2], ['M0.5 0Q3 -2.6 4.6 0.6Q5 5 0 5.4Q-6 5 -5.8 -0.6Q-5 -6.4 1.2 -6.4', null, 1.8]),
   bell: icon(BELL, [BELL, '#6d63c6', 1.2], [dot(0, 7.6, 1.9), '#ffdf86', 0.8]),
   shrine: icon(`${dot(0, 0, 8)}${RING}`, [dot(0, 0, 7), '#3fc7b4'], [WHIRL, '#e4fff7'], [RING, '#e6d9ba', 1.2]),
+  // Only where the whole land shows, see map-whole.ts.
+  start: icon(`${POLE}${FLAG}`, [POLE, '#b0714a', 1], [FLAG, '#f0634a', 1.2]),
+  trader: icon(`${ROLL}${PACK}`, [ROLL, '#59b3a4', 1.2], [PACK, '#b0714a', 1.2], ['M-7.5 -2Q0 3.6 7.5 -2V-3.5H-7.5Z', '#dba468', 1], ['M-1.8 0.4H1.8V4H-1.8Z', '#ffdf86', 0.9]),
+  moon: icon(dot(0, 0, 9), [dot(0, 0, 9), '#7f8bab', 1.2], ['M2.6 -6.2A6.4 6.4 0 1 0 5.8 2.8A5.4 5.4 0 0 1 2.6 -6.2Z', '#fff3c0', 0.9]),
+  market: icon(`${COLUMNS}${LINTEL}`, [COLUMNS, '#c9bda6', 1.1], [LINTEL, '#59b3a4', 1.2]),
+  canoe: icon(`${PADDLE}${HULL}`, [PADDLE, '#dba468', 0.9], [HULL, '#c4524a', 1.2], ['M-7.6 2.6Q0 5 7.6 2.6', null, 1.2]),
 } satisfies Record<string, Icon>;
 export type IconName = keyof typeof ICONS;
 
