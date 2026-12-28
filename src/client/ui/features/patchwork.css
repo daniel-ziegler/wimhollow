@@ -271,6 +271,7 @@
   .patchwork .border { display: block; grid-row: 1; grid-column: 2; }
   .patchwork .border[data-border="board"] { grid-column: 4; }
   #hud#hud#hud .windowed .patchwork .told { position: absolute; left: 27.5rem; right: 5.8rem; top: -3.75rem; box-sizing: border-box; width: auto; min-width: 0; height: 2.6rem; flex-direction: row; justify-content: flex-end; gap: .8rem; text-align: right; }
+  #hud#hud#hud .windowed .tabs.five ~ .lining .told { left: 32.5rem; }
   #hud#hud#hud .windowed .patchwork .now { max-height: 100%; color: var(--ink); font-size: .85rem; font-weight: 700; line-height: 1.2; }
   #hud#hud#hud .windowed .patchwork .does { margin: 0; }
   #hud#hud#hud .windowed .patchwork .tray { grid-template-columns: repeat(auto-fill, minmax(4.7rem, 1fr)); padding: .3rem .1rem .3rem .2rem; }

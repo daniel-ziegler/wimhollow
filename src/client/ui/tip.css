@@ -71,6 +71,9 @@
 #hud .hits i.last.on { background: #ffc93d; }
 /* Beside the drawing of a patch its lines flow around it. */
 #hud .tip-text .shape ~ .fx { display: block; position: relative; padding-left: 1.15rem; }
+/* Its red ground ends beside the drawing. */
+#hud .tip-text .shape ~ .fx.pays { display: flow-root; padding-left: 1.4rem; }
+#hud .tip-text .shape ~ .fx.pays > i:not(.dot) { left: .3rem; }
 #hud .tip-text .shape ~ .fx > i { position: absolute; left: 0; top: .1rem; }
 #hud .tip-text .shape ~ .fx > i.dot { left: .2rem; top: 0; }
 #hud .tip-text .shape ~ .fx.same { padding-left: 1.95rem; }
