@@ -5,8 +5,9 @@ import { cellsOf, coveredBy, FIELD, fits, inField, keyOf, PATCH, pieceOf, pocket
 import { TEST } from '../../address';
 import { tuned } from '../../tune';
 import { around } from '../kinds';
+import { BAD, THREAD } from '../swap-motion';
 
-const Q = 64, S = FIELD * Q, THREAD = '#d9951f', BAD = '#c9493c', INK = '#1d1830';
+const Q = 64, S = FIELD * Q, INK = '#1d1830';
 const SQUARES = Array.from({ length: FIELD * FIELD }, (_, i): Cell => [i % FIELD, Math.floor(i / FIELD)]);
 
 /** Every square that a piece could cover in one of these turns. board: without the piece itself. */
