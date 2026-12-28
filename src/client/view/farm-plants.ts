@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Shape } from './gem-plant';
 import { glowcaps } from './gathered';
 import { fine, join, put } from './shapes';
-import { mark, petal, rings, soft, times, TONES, toward, tube, turned, veined, type Corner, type Three, type Tones } from './soft';
+import { mark, petal, rings, soft, times, TONES, toward, tube, veined, type Corner, type Three, type Tones } from './soft';
 
 type G = THREE.BufferGeometry;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -47,28 +47,6 @@ const elder = (ripe: boolean): Shape => { const berry = (p: Three, i: number, u:
     ...(ripe && { glow: join(all.flatMap(({ u, spots }) => spots.flatMap((p, i) => (shineAt(i) ? [berry([p[0], p[1] + 0.012, p[2]], i, u, MOONLIT)] : [])))) }) }; };
 /** Where the pale berries of a ripe one are, for the soft shine around them at night. */
 export const MOON_BERRIES: readonly Three[] = umbels(true).flatMap(({ spots }) => spots.filter((_, i) => shineAt(i)));
-/** Where each stalk of grain starts, which way it leans, and how tall it is. */
-const stalks = (n: number, tall: number, spread = 0.27, seed = 0) => many(n, i => { const k = Math.sqrt((i + 0.4) / n), a = i * 2.4 + seed, h = tall * (0.86 + 0.2 * rnd(i + seed)) * (1.06 - 0.16 * k), x = Math.sin(a) * k * spread, z = Math.cos(a) * k * spread; return { x, z, a, h, tx: x * 1.75, tz: z * 1.75 }; });
-const grass = (n: number, tall: number, tones: Tones, spread = 0.2) => many(n, i => { const a = i * 2.4, k = Math.sqrt((i + 0.5) / n); return blade([Math.sin(a) * k * spread, 0, Math.cos(a) * k * spread], a, 0.12 + 0.35 * k, tall * (0.8 + 0.35 * rnd(i)), 0.05, tones, { bend: 0.7, belly: 0.25, cup: 0.3 }); });
-const kernel = (at: Three, size: Three, tones: Tones, turn: Three) => fine(ball(at, size, tones, turn, c => { if (c.p.y > 0.55) times(c, 1.08); }, 6, 4), 0.65);
-const hair = (at: Three, turn: Three, long: number, tones: Tones) => fine(put(soft(new THREE.CylinderGeometry(0.0015, 0.0055, 1, 4, 1).translate(0, 0.5, 0), tones), at, turn, [1, long, 1]), 0.4);
-const OAT: Tones = [0xb98238, 0xf3cd6c, 0xfff0b4], STRAWY: Tones = [0xa07a3c, 0xdcb868, 0xf3dc98], BARLEY: Tones = [0xa85a28, 0xe89a34, 0xffd070];
-/** Little bells that hang from fine branches. */
-const bell = (size: number, tones: Tones) => join([fine(soft(turned([[0, 0], [0.32, -0.06], [0.44, -0.35], [0.5, -0.72], [0.74, -1], [0.6, -1.02], [0, -0.9]], 8, 8), tones, c => { if (c.p.y < -0.84) times(c, 1.08); }).scale(size, size, size), 0.75), ball([0, -1.04 * size, 0], 0.2 * size, [0x8a4a2c, 0xd08a3c, 0xf2c46a], [0, 0, 0], undefined, 5, 4)]);
-const oatHead = (tones: Tones, size = 1) => join(many(7, i => { const y = i * 0.05, a = i * 2.4, long = (0.15 - i * 0.013) * size, x = Math.sin(a) * long, z = Math.cos(a) * long, end: Three = [x, y + 0.03, z];
-  return [stem([[0, y, 0], [x * 0.6, y + 0.075, z * 0.6], end], 0.0065, 0.005, STRAWY, 4, 4), put(bell(0.092 * size, tones), end, [0.12, a, 0])]; }).flat());
-/** An ear of barley that rolls over like a shepherd's crook, with its whiskers on the outside. */
-const crook = (rows: number, step: number, fat: number, beard: number, tones: Tones, hairs: Tones) => { let x = 0, y = 0; const parts: G[] = [];
-  for (let i = 0; i < rows; i++) { const b = (i / rows) ** 1.25 * 4.1, k = fat * (1.12 - 0.5 * i / rows), ux = Math.cos(b), uy = -Math.sin(b); x += Math.sin(b) * step; y += Math.cos(b) * step;
-    for (const s of [-1, 1]) { parts.push(kernel([x + ux * s * k * 0.95, y + uy * s * k * 0.95, 0], [k, step * 1.05, k], tones, [0, 0, -b - s * 0.4]), kernel([x, y, s * k * 0.8], [k, step * 1.05, k], tones, [0, 0, -b])); }
-    parts.push(hair([x - ux * k * 1.3, y - uy * k * 1.3, 0], [0.2 * Math.sin(i * 2), 0, -b + 0.75], beard * (1 - 0.4 * i / rows), hairs)); }
-  return put(join(parts), [0, 0, 0], [0, -Math.PI / 2, 0]); };
-/** An ear of two strands that wind around each other. */
-const braid = (rows: number, step: number, fat: number, tones: Tones, hairs: Tones) => join([...many(rows, i => [0, Math.PI].map(o => { const a = i * 0.62 + o, k = fat * (0.75 + 0.45 * Math.sin(Math.PI * Math.min(1, i / rows * 0.85 + 0.12)));
-  return kernel([Math.cos(a) * k * 0.95, i * step, Math.sin(a) * k * 0.95], [k, step * 1.25, k], o ? tones : hairs, [0, -a, 0.35]); })).flat(), ...many(5, i => hair([0, rows * step - 0.02, 0], [0.32, i * TAU / 5, 0], 0.12, hairs))]);
-const grain = (n: number, tall: number, head: (i: number) => G, straw: Tones, nod: number, leaf: Tones, leaves = 7, seed = 0): Shape => ({ solid: join([...stalks(n, tall, 0.27, seed).flatMap(({ x, z, a, h, tx, tz }, i) =>
-  [stem([[x, 0, z], [(x + tx) / 2, h * 0.55, (z + tz) / 2], [tx, h, tz]], 0.012, 0.009, straw, 5, 5), put(head(i), [tx, h - 0.01, tz], [nod * (0.6 + 0.8 * rnd(i * 3)), a, 0])]), ...grass(leaves, tall * 0.55, leaf, 0.24)]) });
-const tuft = (tones: Tones): Shape => ({ solid: join([...mound(), ...grass(9, 0.3, tones, 0.12)]) });
 const ORANGE: Tones = [0xb84a2c, 0xf58531, 0xffb45c];
 const vine = (a: number, far: number, high: number, size: number, tones: Tones) => { const x = Math.sin(a) * far, z = Math.cos(a) * far; return [stem([[0, 0, 0], [x * 0.6, high * 0.9, z * 0.6], [x, high, z]], 0.018, 0.013, STALK, 5, 5), blade([x - Math.sin(a) * 0.04, high, z - Math.cos(a) * 0.04], a, 1.2, size, size * 1.05, tones, { lobes: 2.2, belly: 0.5, tip: 0.8, rows: 12, sides: 8, bend: 0.4 })]; };
 const curl = (at: Three, a: number, size: number) => put(stem(many(14, i => { const k = i / 13, r = 0.5 * (1 - k * 0.75); return [k * 0.9 + Math.cos(i * 0.9) * r * 0.5, k * 0.5 + Math.sin(i * 0.9) * r * 0.5, 0] as Three; }), 0.045, 0.03, STALK, 28, 5), at, [0, a, 0], size);
@@ -92,22 +70,11 @@ const button = (r: number, at: Three, turn: Three, tones = BUTTER) => put(join([
   soft(rings(22, 48, (t, a) => { const e = t * Math.PI, w = Math.sin(e) ** 0.7 * (0.96 + 0.05 * Math.cos(a * 8)); return V(Math.cos(a) * w, -Math.cos(e) * (t < 0.5 ? 0.24 : 0.52) - 0.04, Math.sin(a) * w); }, (t, a) => V(a, t, 0)), tones, c => times(c, 0.93 + 0.07 * Math.cos(c.l.x * 8))),
   ...([[0.5, 0.5, 0.11], [1.6, 0.62, 0.08], [2.5, 0.42, 0.1], [3.6, 0.6, 0.09], [4.6, 0.45, 0.11], [5.6, 0.68, 0.07], [0.0, 0.8, 0.06], [1.0, 0.86, 0.07], [5.0, 0.84, 0.06]] as const).map(([a, k, q]) => ball([Math.sin(a) * k, 0.52 * Math.sqrt(1 - k * k) - 0.02, Math.cos(a) * k], [q, 0.04, q], FRECKLE, [k * 0.7 * Math.cos(a), 0, -k * 0.7 * Math.sin(a)], undefined, 8, 5)),
   stem([[0, 0.45, 0], [0.02, 0.66, 0], [0.13, 0.78, 0.03]], 0.1, 0.075, STALK, 5, 7)]), at, turn, r);
-/** A gourd with a curled neck, in the colors of dusk. The stars on it shine. */
-const GOURD: Tones = [0x9a5a9c, 0xf0a08c, 0xffdcae], EVENING = new THREE.Color(0x7a6cd0);
-const NECK: readonly Three[] = [[0, 0, 0], [0, 0.35, 0], [0, 0.75, 0], [0.02, 1.15, 0], [0.09, 1.5, 0], [0.25, 1.74, 0], [0.45, 1.72, 0], [0.5, 1.53, 0]];
-const NECK_WIDE = (t: number) => t < 0.42 ? 0.6 * Math.sin(Math.PI * Math.min(1, (t + 0.04) / 0.62)) ** 0.75 : 0.13 + 0.44 * Math.max(0, (0.72 - t) / 0.3) ** 1.6;
-const duskGourd = (r: number, at: Three, turn: Three, tones = GOURD) => put(join([soft(tube(NECK, NECK_WIDE, 44, 26), tones, c => toward(c, EVENING, 0.9 * Math.max(0, Math.min(1, (c.p.y - 0.62) / 0.85)))), stem([[0.5, 1.6, 0], [0.5, 1.42, 0], [0.56, 1.3, 0.02]], 0.1, 0.07, STALK, 4, 7)]), at, turn, r);
-/** How far the skin is from the middle, seen the way `a` at height `y`. */
-const gourdWide = (a: number, y: number) => { const p = duskGourd(1, [0, 0, 0], [0, 0, 0]).getAttribute('position'); let best = 9, wide = 0;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), far = Math.abs(p.getY(i) - y) + 0.6 * Math.abs(Math.atan2(Math.sin(Math.atan2(x, z) - a), Math.cos(Math.atan2(x, z) - a))); if (far < best) { best = far; wide = Math.hypot(x, z); } }
-  return wide; };
-const duskStars = (r: number, at: Three, turn: Three) => put(join(([[0.25, 0.42, 0.13], [-0.55, 0.62, 0.1], [0.95, 0.78, 0.09], [-0.15, 0.9, 0.08], [-1.1, 0.35, 0.09], [0.6, 0.18, 0.08], [1.5, 0.45, 0.1]] as const).map(([a, y, q]) => { const w = gourdWide(a, y) + 0.012; return starMark([Math.sin(a) * w, y, Math.cos(a) * w], a, y > 0.55 ? 0.42 : y > 0.3 ? 0.05 : -0.35, q, [0xffe9a0, 0xfff6d0, 0xffffff]); })), at, turn, r);
 const HOLLOW_LEAVES = [TONES.teal, SAGE] as const, UNRIPE_SAGE: Tones = [0x3a7a78, 0x86c4a8, 0xd0eccc], UNRIPE_NUT: Tones = [0x3b7048, 0xa9c46a, 0xe0eaa0];
 type Placed = readonly [number, Three, Three];
 const patch = (make: (r: number, at: Three, turn: Three, tones?: Tones) => G, flowers: Tones, green: Tones, all: readonly Placed[], leaves?: readonly [Tones, Tones], shine?: (r: number, at: Three, turn: Three) => G) => (ripe: boolean): Shape => ({ solid: join([...vines(flowers, ripe ? [] : THREE_BLOOMS, leaves), ...(ripe ? all.map(p => make(...p)) : [make(all[0]![0] * 0.5, [0.12, all[0]![1][1] * 0.5, 0.24], all[0]![2], green)])]), ...(ripe && shine && { glow: join(all.map(p => shine(...p))) }) });
 const acorns = patch(acorn, [0xe0a860, 0xfff0c8, 0xffffff], UNRIPE_NUT, [[0.27, [0.05, 0.27, 0.06], [0.1, 0.4, -0.18]], [0.18, [-0.29, 0.17, 0.2], [0.35, 0, 0.4]], [0.15, [0.3, 0.14, 0.3], [0.5, 0.3, -0.5]]]);
 const buttons = patch(button, [0xd98a2c, 0xffd873, 0xfff4bc], UNRIPE_SAGE, [[0.32, [0.03, 0.3, 0.0], [0.12, 0, -0.08]], [0.2, [-0.27, 0.19, 0.27], [0.25, 0, 0.22]], [0.16, [0.28, 0.15, 0.3], [0.25, 0.6, -0.24]]], HOLLOW_LEAVES);
-const dusks = patch(duskGourd, [0xb884d8, 0xe8d0ff, 0xffffff], UNRIPE_SAGE, [[0.42, [0.0, 0.03, -0.02], [0, 0.15, -0.05]], [0.26, [-0.29, 0.02, 0.25], [0.05, 2.7, 0.1]]], HOLLOW_LEAVES, duskStars);
 /** A feathery plume of small leaves. */
 const plume = (at: Three, a: number, lean: number, long: number, tones: Tones) => put(join([stem([[0, 0, 0], [0, long * 0.5, 0.01], [0, long * 0.92, 0.04]], 0.01, 0.006, STALK, 4, 5),
   ...many(9, i => { const y = long * (0.3 + 0.078 * i), s = i === 8 ? 0 : i % 2 ? 1 : -1; return fine(put(soft(petal({ long: long * (0.34 - i * 0.022), wide: 0.05, thick: 0.01, lobes: 2, bend: 0.3, rows: 7, sides: 5 }), tones, veined), [0, Math.min(y, long * 0.9), 0.03], [0.1, 0, -s * 0.85]), 0.6); })]), at, [lean, a, 0]);
@@ -136,7 +103,6 @@ const buckwheat = (ripe: boolean): Shape => ({ solid: join(BUCK.flatMap(([x, y, 
   ...many(3, i => heart([x * (0.45 + 0.17 * i), y * (0.3 + 0.2 * i), z * (0.45 + 0.17 * i)], n * 1.3 + i * 2.3, 1.05, 0.2 - 0.02 * i, i % 2 ? SAGE : TONES.teal)),
   ...many(ripe ? 13 : 5, i => { const k = Math.sqrt((i + 0.4) / 13), a = i * 2.4 + n, r = 0.125 * k, p: Three = [x + Math.sin(a) * r, y - k * k * 0.05 + 0.02 * rnd(i), z + Math.cos(a) * r];
     return ripe && i % 3 === 2 ? kasha([p[0], p[1] + 0.02, p[2]], a, 0.036) : ripe ? blossom(p, 0.05, [0.4, a, 0], BLUSH, HEATH) : fine(ball(p, 0.032, HEATH), 0.7); })])) });
-const RYE: Tones = [0x5c2a66, 0xb35cb8, 0xf0bdee];
 const BEET: Tones = [0x6d1a4c, 0xc4387c, 0xf07fae], RIB = new THREE.Color(0xe0508c);
 const beetLeaf = (at: Three, a: number, lean: number, long: number, tones: Tones) => put(join([stem([[0, 0, 0], [0, long * 0.45, 0]], 0.018, 0.013, BEET, 3, 6), blade([0, long * 0.36, 0], 0, 0.05, long * 0.72, long * 0.42, tones, { bend: 0.65, rows: 9, sides: 10, cup: 0.12 }, c => { veined(c); if (Math.abs(c.l.x) < 0.24) toward(c, RIB, 0.85); })]), at, [lean, a, 0]);
 const BEETS = [[0.02, 0.2, 1.05], [-0.23, 0.0, 0.92], [0.24, -0.06, 0.95], [0, -0.23, 0.85]] as const;
@@ -164,30 +130,21 @@ const caps = (size: number) => (): Shape => ({ solid: join([...moss(), onMoss(()
 const roses = (size: number) => (): Shape => ({ solid: join([...moss(), onMoss(roseBall, size)]) });
 const moons = (size: number) => (): Shape => ({ solid: join(moss()), glow: onMoss(moonBall, size) });
 
-const GREEN_OAT: Tones = [0x5d9048, 0xb5cf6c, 0xe2ea9e], GREEN_EAR: Tones = [0x5d9048, 0xa6c660, 0xdbe694], TEAL_EAR: Tones = [0x3b7a78, 0x7cb8a0, 0xb6e0c4], TEAL_HAIR: Tones = [0x5a9a8c, 0xa9d8bc, 0xdcf2dc];
-const GOLD_HAIR: Tones = [0xc98838, 0xffcf6a, 0xffe9a8], PINK_HAIR: Tones = [0xa8568c, 0xf0a6cc, 0xffdcea], HAZE: Tones = [0x6a4a6a, 0xa98099, 0xdcb8c0];
 type Grown = readonly [sprout: () => Shape, before: () => Shape, ripe: () => Shape];
 export const FARM_PLANTS = {
   elderberry: [() => sprout(GREEN, TONES.bark, 6, 0.28), () => elder(false), () => elder(true)],
-  bell_oats: [() => tuft(LIGHT), () => grain(8, 0.55, () => oatHead(GREEN_OAT, 0.8), STALK, 0.5, LIGHT, 12), () => grain(11, 0.66, () => oatHead(OAT, 1.1), STRAWY, 0.35, STRAWY, 6)],
-  crook_barley: [() => tuft(GREEN), () => grain(10, 0.42, () => crook(9, 0.03, 0.021, 0.1, GREEN_EAR, STALK), STALK, 0.2, GREEN, 12, 1), () => grain(12, 0.52, () => crook(13, 0.036, 0.031, 0.15, BARLEY, GOLD_HAIR), STRAWY, 0.12, STRAWY, 6, 1)],
   lantern_gourd: [() => sprout(GREEN, STALK, 4, 0.3), () => lanterns(false), () => lanterns(true)],
   acorn_squash: [() => sprout(GREEN, STALK, 4, 0.3), () => acorns(false), () => acorns(true)],
   unicorn_carrot: [() => ({ solid: join([...mound(), ...many(5, i => plume([0, 0.04, 0], i * TAU / 5, 0.5, 0.24, LIGHT))]) }), () => carrots(0.12), () => carrots(0.3)],
   bilberry: [() => sprout(SAGE, RUST, 6, 0.19), () => bilbush(false), () => bilbush(true)],
   buckwheat: [() => ({ solid: join([...mound(), stem([[0, 0, 0], [0, 0.22, 0]], 0.02, 0.014, HEATH), ...many(4, i => heart([0, 0.12 + (i % 2) * 0.1, 0], i * 1.57 + 0.4, 0.95, 0.2, i % 2 ? SAGE : TONES.teal))]) }), () => buckwheat(false), () => buckwheat(true)],
-  braided_rye: [() => tuft(SAGE), () => grain(9, 0.62, () => braid(10, 0.028, 0.022, TEAL_EAR, TEAL_HAIR), SAGE, 0.12, SAGE, 12, 2), () => grain(12, 0.78, () => braid(14, 0.031, 0.034, RYE, PINK_HAIR), HAZE, 0.3, HAZE, 7, 2)],
   button_squash: [() => sprout(SAGE, STALK, 4, 0.3), () => buttons(false), () => buttons(true)],
-  dusk_gourd: [() => sprout(SAGE, STALK, 4, 0.3), () => dusks(false), () => dusks(true)],
   heartbeet: [() => sprout(SAGE, BEET, 5, 0.23), () => beets(0.03, 0.095), () => beets(0.14, 0.175)],
   glowcap: [caps(0.32), caps(0.62), caps(0.95)],
   rose_truffle: [roses(0.3), roses(0.6), roses(0.95)],
   moon_truffle: [moons(0.3), moons(0.6), moons(0.95)],
 } satisfies Record<string, Grown>;
 
-/** A few stalks in a bundle, tied with straw. */
-const sheaf = (head: () => G, straw: Tones) => (): Shape => ({ solid: join([...many(5, i => put(join([stem([[0, 0, 0], [0, 0.24, 0]], 0.014, 0.011, straw, 3, 5), put(head(), [0, 0.23, 0])]), [(i - 2) * 0.03, 0, (i % 2) * 0.03], [0.05 * (i % 2 ? 1 : -1), 0, (2 - i) * 0.24])),
-  put(soft(new THREE.TorusGeometry(0.075, 0.018, 6, 18).rotateX(Math.PI / 2), GOLD_HAIR), [0, 0.13, 0.015], [0, 0, 0], [1.15, 1, 0.75])]) });
 /** The clump of an elderberry, closer up. */
 const elderClump = (): Shape => { const { u, y, top, spots } = umbels(true)[0]!, at = ([a, b, c]: Three): Three => [(a - top[0]) * 1.25, (b - y) * 1.6 + 0.42, (c - top[2]) * 1.25];
   const one = (p: Three, i: number, tones: Tones) => fine(ball(at(p), 0.062 + 0.01 * rnd(i + u), tones, [0, 0, 0], undefined, 12, 9), 0.8);
@@ -196,17 +153,13 @@ const elderClump = (): Shape => { const { u, y, top, spots } = umbels(true)[0]!,
 /** What people pick, standing on the ground. */
 export const FARM_FRUIT = {
   elderberry: elderClump,
-  bell_oats: sheaf(() => oatHead(OAT, 1), STRAWY),
-  crook_barley: sheaf(() => crook(11, 0.034, 0.032, 0.12, BARLEY, GOLD_HAIR), STRAWY),
   lantern_gourd: (): Shape => ({ solid: join([...many(5, i => blade([0, 0.52, 0], i * TAU / 5, 1.75, 0.22, 0.15, LIGHT, { bend: 0.3 })), stem([[0, 0.5, 0], [0.01, 0.6, 0], [0.09, 0.66, 0.02]], 0.028, 0.022, STALK)]), glow: lantern(0.25, [0, 0.525, 0], 0) }),
   acorn_squash: (): Shape => ({ solid: acorn(0.3, [0, 0.31, 0], [0.12, 0.3, -0.12]) }),
   unicorn_carrot: (): Shape => ({ solid: join([horn([0, 0.44, 0], 0.3, 1.1), ...many(4, i => fiddle([0, 0.66, 0], i * TAU / 4 + 0.4, 0.3, 0.13, 0.035, i % 2 ? LIGHT : GREEN, 0.014))]) }),
   bilberry: (): Shape => ({ solid: join([bilberry(0.17, [-0.14, 0.17, 0.05], -0.1), bilberry(0.15, [0.16, 0.15, 0.08], 0.2), bilberry(0.16, [0.02, 0.36, -0.02], 0.05), blade([0.03, 0.48, -0.03], 1.2, 1.0, 0.24, 0.15, SAGE), blade([0, 0.48, -0.03], -1.3, 0.9, 0.2, 0.13, TONES.teal)]) }),
   buckwheat: (): Shape => ({ solid: join([stem([[0, 0, 0], [0.01, 0.2, 0], [0, 0.36, 0]], 0.02, 0.014, HEATH), heart([0, 0.12, 0], 1.3, 0.95, 0.24, TONES.teal), heart([0, 0.16, 0], -1.4, 0.9, 0.2, SAGE),
     ...many(14, i => { const k = Math.sqrt((i + 0.4) / 14), a = i * 2.4, p: Three = [Math.sin(a) * 0.19 * k, 0.47 - k * k * 0.12, Math.cos(a) * 0.19 * k]; return i % 3 === 2 ? kasha([p[0], p[1] + 0.03, p[2]], a, 0.075) : blossom(p, 0.085, [0.5, a, 0], BLUSH, HEATH); })]) }),
-  braided_rye: sheaf(() => braid(11, 0.032, 0.036, RYE, PINK_HAIR), HAZE),
   button_squash: (): Shape => ({ solid: button(0.36, [0, 0.34, 0], [0.22, 0, -0.06]) }),
-  dusk_gourd: (): Shape => ({ solid: duskGourd(0.33, [0, 0, 0], [0, 0.15, 0]), glow: duskStars(0.33, [0, 0, 0], [0, 0.15, 0]) }),
   heartbeet: (): Shape => ({ solid: join([put(heartRoot(), [0, 0.27, 0], [-0.12, 0, 0], 0.27), ...many(3, i => beetLeaf([0, 0.42, 0], i * TAU / 3 + 1.1, 0.32, 0.36, i % 2 ? SAGE : TONES.teal))]) }),
   moon_truffle: () => ({ glow: put(moonBall(), [0, -0.02, 0], [0, 0, 0], 1.15) }),
 };

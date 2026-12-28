@@ -545,10 +545,15 @@ const SNAPS: { readonly [W in WeaponName]?: readonly number[] } = {
   thorn_sword: [0.2, 0.2], moonsliver: [0, 0.25, 0.25, 0.25], greatsword: [0.2, 0.2, 0.2], frostfang: [0.3, 0.3, 0.27], harvest_sickle: [0.2, 0.25, 0.25], bellringer: [0.2, 0.2, 0.15],
   cloud_staff: [0.2, 0.15], acorn_shield: [0.12, 0.12], silver_shield: [0.12, 0.12, 0.15],
 };
+/** For how much longer each blow is drawn back, and rests before the next one, in milliseconds. The cuts above are without it, and `contact` and `time` in WEAPONS with it, so change both together. */
+const CALMER: { readonly [W in WeaponName]?: readonly (readonly [winds: number, waits: number])[] } = {
+  thorn_sword: [[40, 40], [50, 40], [0, 60]], moonsliver: [[60, 60], [80, 45], [80, 45], [80, 60], [60, 80]], greatsword: [[40, 30], [40, 30], [30, 50]],
+  frostfang: [[50, 40], [50, 40], [40, 40], [0, 60]], harvest_sickle: [[40, 30], [40, 30], [40, 30], [0, 0], [0, 60]],
+};
 const snappier = (weapon: WeaponName, cuts: readonly Cut[]): readonly Cut[] => cuts.map((cut, i) => {
-  const less = SNAPS[weapon]?.[i] ?? 0; if (!less) return cut;
-  const lands = clamp((moveIn(weapon, i).contact - cut.from) / cut.for), quick = cut.for * (1 - less);
-  return { ...cut, from: cut.from + cut.for * less * lands, for: quick, ...(cut.stays && { stays: cut.stays + cut.for * less * (1 - lands) }) };
+  const less = SNAPS[weapon]?.[i] ?? 0, [winds, waits] = CALMER[weapon]?.[i] ?? [0, 0]; if (!less && !winds && !waits) return cut;
+  const lands = clamp((moveIn(weapon, i).contact - winds - cut.from) / cut.for), quick = cut.for * (1 - less);
+  return { ...cut, from: cut.from + winds + cut.for * less * lands, rest: cut.rest + winds + waits, for: quick, ...(cut.stays && { stays: cut.stays + cut.for * less * (1 - lands) }) };
 });
 const SNAPPED = new Map<WeaponName, readonly Cut[]>();
 const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => {

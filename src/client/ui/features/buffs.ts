@@ -5,7 +5,7 @@ import type { BuffsNews } from '../../../rules/features/buffs';
 import type { Plates } from '../../../rules/features/plates';
 import { ITEMS } from '../../../rules/items';
 import { linesOf, plainOf } from '../effect';
-import { buffEffects } from '../item-effects';
+import { mealEffects } from '../item-effects';
 import { picture } from '../pictures';
 import type { StartScreen } from './screen';
 import './buffs.css';
@@ -13,7 +13,7 @@ import './buffs.css';
 /** What this browser knows of the kitchen, which cooking.ts fills in. */
 export const home: { kitchen: Kitchen; skill: number; plates: Plates; /** The dish that you ate last, as it was cooked. */ served: { dish: DishId; power: number; lasts: number } | null; readonly level: number } = { kitchen: FIRST_KITCHEN, skill: 0, plates: {}, served: null, get level() { return levelOf(this.skill); } };
 /** "+10% damage, +7% attack speed for 5 min". */
-export const buffText = (dish: DishId, plate: Pick<Plate, 'power' | 'lasts'> = home.plates[dish]?.[0] ?? PLAIN_PLATE()) => linesOf(buffEffects(dish, plate)).map(line => plainOf(line.html)).join(', ');
+export const buffText = (dish: DishId, plate: Pick<Plate, 'power' | 'lasts'> = home.plates[dish]?.[0] ?? PLAIN_PLATE()) => linesOf(mealEffects(dish, plate)).map(line => plainOf(line.html)).join(', ');
 /** It blinks when so little is left, in milliseconds. */
 const SOON = 30_000;
 const clock = (ms: number) => { const s = Math.ceil(ms / 1000); return s > 90 ? `${Math.ceil(s / 60)} min` : `${s} s`; };
@@ -40,7 +40,7 @@ export const buffs: StartScreen = ({ game }) => {
         if (!one) { delete on[kind]; continue; }
         if (one.left >= one.lasts) home.served = one;
         on[kind] = { ends: now + one.left, lasts: one.lasts };
-        sign.innerHTML = `<i>${picture(one.dish, false, true)}</i><b>${linesOf(buffEffects(one.dish, one)).map(line => plainOf(line.html).replace(/\sfor\s[\d.]+\s(min|s)$/, '')).join('<br>')}</b><span></span>`;
+        sign.innerHTML = `<i>${picture(one.dish, false, true)}</i><b>${linesOf(mealEffects(one.dish, one)).map(line => plainOf(line.html).replace(/\sfor\s[\d.]+\s(min|s)$/, '')).join('<br>')}</b><span></span>`;
         sign.title = `${KIND_NAMES[kind]}: ${ITEMS[one.dish].name}`;
         write(sign, on[kind].ends, one.lasts, now);
       }

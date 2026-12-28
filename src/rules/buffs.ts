@@ -62,7 +62,7 @@ export const FINE: { readonly [I in ItemId]?: { readonly as: Ingredient; readonl
   heartbeet: { as: 'starberry', stars: 1 },
   bilberry: { as: 'dewberry', stars: 1 }, elderberry: { as: 'dewberry', stars: 2 },
   unicorn_carrot: { as: 'cloudberry', stars: 1 },
-  button_squash: { as: 'bellsquash', stars: 1 }, acorn_squash: { as: 'bellsquash', stars: 1 }, lantern_gourd: { as: 'bellsquash', stars: 2 }, dusk_gourd: { as: 'bellsquash', stars: 2 },
+  button_squash: { as: 'bellsquash', stars: 1 }, acorn_squash: { as: 'bellsquash', stars: 1 }, lantern_gourd: { as: 'bellsquash', stars: 2 },
   rose_truffle: { as: 'moonmorel', stars: 2 }, moon_truffle: { as: 'moonmorel', stars: 2 },
 };
 export const FINE_IDS = Object.keys(FINE) as ItemId[];
