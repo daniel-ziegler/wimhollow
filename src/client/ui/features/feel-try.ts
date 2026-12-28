@@ -3,6 +3,7 @@
 import { PRETEND } from '../../levels';
 import { query } from '../../address';
 import { fightOf, SLOWDOWN, slowdown } from '../../fight';
+import { dashOf } from '../../dash';
 import { frozeBefore } from '../../froze';
 import { LOOK, type Element } from '../../pack/look';
 import { askAbout } from '../answered';
@@ -436,7 +437,7 @@ export function feelPage(app: App) {
 
   /** For scripts/mixes.mjs, which waits for hits and points at the nearest enemy. */
   const watched = { hits: 0, /** Which way the weapon of yours points as it is drawn, in radians, and how high. */ blade: () => { const you = app.game.people.get(app.game.you), pose = you?.pose; return pose?.blade ? [(pose.turn ?? you!.shown.facing) + pose.blade.yaw, pose.blade.elev + pose.blade.wrist, fight.swings.get(app.game.you)?.move ?? -1] : null; }, me: () => app.onScreen({ x: app.game.position.x, y: 0.5, z: app.game.position.z }), foe: () => { const me = app.game.position, near = [...fight.imps.values()].filter(i => i.state !== 'dead').sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; return near ? app.onScreen({ x: near.x, y: 0.5, z: near.z }) : null; } };
-  Object.assign(window, { feelWatch: Object.assign(watched, { limbs: PARTS_SEEN }) });
+  Object.assign(window, { feelWatch: Object.assign(watched, { limbs: PARTS_SEEN, fight: fightOf(app.game), dash: dashOf(app.game) }) });
 
   mark(); lay();
   return {
