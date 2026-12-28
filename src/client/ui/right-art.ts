@@ -1,0 +1,36 @@
+// A small picture of what each weapon's right click does, for the round sign beside the weapon's slot and the round button on phones.
+// It shows the move and not the weapon, so that nobody takes it for a second weapon. A new right click in rules/clicks.ts needs a line here.
+import type { ItemId } from '../../rules/items';
+
+const INK = '#1d1830', STEEL = '#dfe7ee', WOOD = '#b9793f', GREEN = '#6fae4a', PINK = '#ee7fb0', GOLD = '#ffd23f', RED = '#f0634a', TEAL = '#5cc4b4';
+const shape = (d: string, fill: string, wide = 3) => `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="${wide}" stroke-linejoin="round" stroke-linecap="round"/>`;
+/** Lines of something that moves. */
+const dashes = (d: string, color = INK) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round"/>`;
+const put = (what: string, x: number, y: number, turn = 0, scale = 1) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${scale})">${what}</g>`;
+/** These point up, around their own middle. */
+const blade = (fill: string) => shape('M0-20 5-13V7H-5V-13Z', fill) + shape('M-9 7H9V11H-9Z', GOLD) + shape('M-2.5 11H2.5V19H-2.5Z', WOOD);
+const arrow = (tip = STEEL) => shape('M-1.8-8H1.8V14H-1.8Z', WOOD, 2.6) + shape('M0-19 7-7H-7Z', tip) + shape('M-6 19V11L0 7 6 11V19L0 15Z', RED, 2.6);
+const petal = shape('M0-20C7-15 7-8 0-4-7-8-7-15 0-20Z', PINK, 2.6);
+const around = (what: string, many: number, off = 0) => Array.from({ length: many }, (_, i) => put(what, 24, 24, off + i * 360 / many)).join('');
+const shield = (fill: string) => shape('M24 4 41 9V23C41 34 33 41 24 45 15 41 7 34 7 23V9Z', fill, 3.4) + `<path d="M24 11 34 14V23C34 30 30 35 24 38Z" fill="#fff" opacity=".35"/>`;
+
+const RIGHT_ART: { readonly [I in ItemId]?: string } = {
+  // A leap with the blade ahead.
+  thorn_sword: put(blade(GREEN), 29, 25, 62, 0.98) + dashes('M4 13H15M2 22H9M4 41C9 33 13 31 17 31'),
+  moonsliver: put(shape('M0-20 5-9V5H-5V-9Z', STEEL) + shape('M-3 5H3V18H-3Z', '#7d6bd0'), 29, 19, 45, 1.05) + dashes('M4 30 11 23M10 41 19 32M22 45 27 40'),
+  // Thorns that come out of the ground, higher and higher.
+  greatsword: shape('M4 39C5 32 8 28 9 25 11 29 14 33 15 39Z', GREEN) + shape('M13 39C14 28 18 21 20 15 23 22 27 29 28 39Z', GREEN) + shape('M25 39C26 24 32 13 36 5 39 15 44 27 45 39Z', GREEN) + dashes('M3 43H45'),
+  frostfang: dashes('M24 5A19 19 0 0 1 42 29M24 43A19 19 0 0 1 6 19', '#3c7fc0') + dashes('M31 41A19 19 0 0 0 38 37M17 7A19 19 0 0 0 10 11', '#3c7fc0') + put(blade('#a9dcf5'), 24, 24, 45, 0.88),
+  harvest_sickle: put(shape('M-13 7C-15-9-2-18 13-13 3-11-5-4-6 7Z', STEEL) + shape('M-13 7H-6V19H-13Z', WOOD), 29, 21, 14) + dashes('M5 14C1 28 9 42 26 43M12 8 9 10'),
+  // Two roots that close around something.
+  acorn_maul: dashes('M4 41C2 23 9 10 20 12M44 41C46 23 39 10 28 12', INK).replaceAll('3.2', '9.5') + dashes('M4 41C2 23 9 10 20 12M44 41C46 23 39 10 28 12', WOOD).replaceAll('3.2', '4.6') + `<circle cx="24" cy="29" r="7.5" fill="#8d62b8" stroke="${INK}" stroke-width="3"/>`,
+  bellringer: put(shape('M-3-20H3V-6H-3Z', WOOD, 2.6) + shape('M-14-7H14V8H-14Z', STEEL) + shape('M-14-7H-9V8H-14ZM9-7H14V8H9Z', GOLD, 2.6), 23, 20, 14) + dashes('M14 35C19 38 29 38 34 35M8 39C17 46 31 46 40 39'),
+  willow_bow: put(arrow(), 26, 22, 45, 1.22) + dashes('M4 32 10 26M16 44 22 38'),
+  ramhorn_bow: put(arrow(), 10, 17, 180, 0.8) + put(arrow(), 24, 27, 180, 0.8) + put(arrow(), 38, 19, 180, 0.8) + dashes('M4 44H16M31 44H44'),
+  bloom_staff: around(petal, 5) + `<circle cx="24" cy="25" r="5.5" fill="${GOLD}" stroke="${INK}" stroke-width="2.8"/>`,
+  cloud_staff: around(shape('M-4-13 0-22 4-13Z', GOLD, 2.6), 8) + `<circle cx="24" cy="24" r="9" fill="#fff6cf" stroke="${INK}" stroke-width="3"/>`,
+  edelweiss_spear: [[9, 0.72], [24, 1], [39, 0.72]].map(([x, s]) => put(shape('M-2-4H2V20H-2Z', WOOD, 2.6) + shape('M0-20 6.5-7 0-1-6.5-7Z', STEEL), x!, 24, 0, s!)).join(''),
+  acorn_shield: shield(WOOD), silver_shield: shield(STEEL),
+  storm_staff: shape('M29 3 9 27H21L17 45 39 19H26Z', GOLD, 3.4),
+};
+export const rightArt = (item: ItemId): string => `<svg class="right-art" viewBox="0 0 48 48" aria-hidden="true">${RIGHT_ART[item] ?? `<circle cx="24" cy="24" r="12" fill="${TEAL}" stroke="${INK}" stroke-width="3"/>`}</svg>`;
