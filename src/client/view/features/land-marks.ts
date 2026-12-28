@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { ON_GROUND } from '../ink';
 
-/** Off: plain circles, as before. The combat lab turns it on, with a switch to compare (ui/features/feel-try.ts). */
-export const LAND = { on: false };
+/** Off: plain circles, as they were before. Only the combat lab has a switch for it, to compare (ui/features/feel-try.ts). */
+export const LAND = { on: true };
 /** outer: how far the wave behind a smash will go. front: that wave as it runs. bell: how far the sound goes, which boulders stop. */
 export type LandLook = 'smash' | 'scorch' | 'net' | 'rock' | 'honey' | 'rip' | 'front' | 'outer' | 'bell';
 const LOOKS: readonly LandLook[] = ['smash', 'scorch', 'net', 'rock', 'honey', 'rip', 'front', 'outer', 'bell'];

@@ -8,7 +8,7 @@ import type { Body } from '../land';
 import type { Player } from '../world';
 import { ITEMS, type ItemId } from '../items';
 import { wornBy } from './gear';
-import { finish } from './ending';
+import { finish, hasWon } from './ending';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, weaponOf, type Foe } from './combat';
 import { grudgesOf, TOAD_ID, type Mind } from './grudges';
 import { isChatting } from './chatting';
@@ -16,7 +16,7 @@ import { findPage } from './cooking';
 import type { Feature } from './feature';
 import { fedOf } from './fed';
 import { gainXp, XP } from './levels';
-import { crowdAt as countAt, crowdNow, gently, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
+import { crowdAt as countAt, crowdNow, FIRST, gently, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
 import { EDGE, turnTo, wayTo } from './bosses/marks';
 import { far, round } from '../numbers';
 import { ONLY_NEAR, onlyOf } from './one-attack';
@@ -125,7 +125,7 @@ type Drop = Omit<Burn, 'id' | 'radius'>;
 /** The ring that a smash sends out. */
 interface Shock { x: number; z: number; radius: number; /** Whoever the claw itself hit. */ spares: ReadonlySet<number> }
 interface Boss extends Body {
-  /** Its health when it fights one person. */ readonly alone: number;
+  /** Its health when it fights one person. */ alone: number;
   health: number; act: ToadAct; age: number; rest: number; aim: { x: number; z: number }; target: number;
   /** Steps until it may do these again. */
   rainAt: number; dashAt: number; /** Throws that are still to come after this one. */ throws: number; /** Attacks with the claw since its last fire. */ claws: number; /** The step its last attack began. */ began: number; stagger: number; /** Steps since the last blow. */ quiet: number; /** How many players its health and stagger bar are made for, and for how many steps there have been fewer. */ crowd: number; fewer: number; last: ToadAct; /** Steps since it last had someone to fight. */ bored: number; /** Whether it is in a fight, and so chases people. */ angry: boolean; /** Steps until it grumbles again. */ grumbleAt: number; /** Where it walks to get around something, and until which step. */ via: Via | null; /** Where it lives. Null if it was called, and then it leaves once nobody is near. */ home: Home | null; hitBy: Set<number>; step: number;
@@ -172,6 +172,14 @@ function fit(adventure: Adventure, b: Boss) {
   if (crowd === b.crowd) return;
   b.health = round(b.health * healthOf(b.alone, crowd) / fullHealth(b)); b.stagger = round(b.stagger * crowd / b.crowd);
   b.crowd = crowd;
+}
+
+/** It has less health for whoever meets it at home for the first time, also when others are there who have beaten it. */
+function meets(adventure: Adventure, b: Boss) {
+  if (!adventure.gear || !b.home) return;
+  const left = b.health / fullHealth(b), isFirst = [...adventure.players.values()].some(p => far(p, b) < TOAD.sees && !hasWon(adventure, p));
+  b.alone = isFirst ? Math.round(TOAD.gear.health * FIRST.health) : gently(TOAD.gear.health);
+  b.health = round(left * fullHealth(b));
 }
 
 /** Brings it to open ground near a point, or `exactly` there. If it is at home and nobody is with it, it comes from there. Returns false if it is busy. */
@@ -304,6 +312,7 @@ function prizeFor(adventure: Adventure, player: Player): ItemId | null {
 function grumble(b: Boss) { begin(b, 'grumble'); b.grumbleAt = steps(TOAD.grumble.again); }
 /** The fight begins. */
 function rise(adventure: Adventure, b: Boss) {
+  meets(adventure, b);
   begin(b, 'rise'); b.angry = true; b.bored = 0; b.rainAt = steps(11); b.dashAt = steps(3); b.claws = 0;
   fit(adventure, b);
 }
