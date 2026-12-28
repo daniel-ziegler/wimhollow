@@ -10,9 +10,9 @@ import { Batch } from '../ink';
 import { aboveYou } from '../mountain/ground';
 import { Moonshine } from '../moonshine';
 import { between, CARRY } from '../people';
-import { homeOf, isTrinket, trinketsOn, type HomeId } from '../../../rules/planters';
+import { hasCorner, homeOf, isTrinket, type HomeId } from '../../../rules/planters';
 import { framedPlanter, goldenWreath, starlit } from '../planter-kinds';
-import { earth, planterBox, plotCorner, shadeCover, SOIL } from '../planter';
+import { earth, planterBox, plotCorner, rowPart, shadeCover, SOIL } from '../planter';
 import { rattleOf } from '../rattle';
 import { bare, part } from '../shapes';
 import { Bits } from './bits';
@@ -156,10 +156,14 @@ export const farming = {
     // Drawn below, because they pop up when they are back.
     ...(Object.fromEntries(WILD_KINDS.map(kind => [kind, { look: () => null, draw: () => ({}) }])) as unknown as Record<WildKind, ThingShape>),
     planter: {
-      look: state => { const planter = { state } as Thing, home = homeOf(planter), [left, right] = trinketsOn(planter), turn = Number(state.turn); return home ? [home, state.arch ? 1 : 0, state.bed ? turn : '', !state.bed || turn === 1 ? left : '', !state.bed || turn === 3 ? right : ''].join('/') : state.bed ? 'plot' : 'one'; },
+      look: state => {
+        const planter = { state } as Thing, home = homeOf(planter), { left, right } = state, row = state.long ? `${state.long}.${state.nth}` : '', l = hasCorner(planter, 'left'), r = hasCorner(planter, 'right');
+        return home ? [home, state.arch ? 1 : 0, state.bed ? Number(state.turn) : '', l ? left ?? '' : '-', r ? right ?? '' : '-', row].join('/') : row || (state.bed ? 'plot' : 'one');
+      },
       draw(look) {
-        const [home, arch, turn, left, right] = look.split('/');
-        return arch === undefined ? { solid: look === 'plot' ? plotCorner() : planterBox() } : framedPlanter({ home: home as HomeId, arch: arch === '1', turn: turn ? Number(turn) : null, left: isTrinket(left) ? left : undefined, right: isTrinket(right) ? right : undefined });
+        const [home, arch, turn, left, right, row = home!] = look.split('/'), [long, nth] = row.includes('.') ? row.split('.').map(Number) : [];
+        if (arch === undefined) return { solid: long ? rowPart(long, nth!) : look === 'plot' ? plotCorner() : planterBox() };
+        return framedPlanter({ home: home as HomeId, arch: arch === '1', turn: turn ? Number(turn) : null, row: long ? { long, nth: nth! } : undefined, left: isTrinket(left) ? left : undefined, right: isTrinket(right) ? right : undefined, corners: { left: left !== '-', right: right !== '-' } });
       },
     },
   },

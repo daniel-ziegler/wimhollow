@@ -125,7 +125,7 @@ export const GEAR_ITEMS = {
   whet_amber: { name: 'Amber Whetstone', group: 'tools', own: true },
   whet_silver: { name: 'Silver Whetstone', group: 'tools', own: true },
   planter: { name: 'Planter', group: 'tools', use: 'Place' },
-  garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },
+  garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' }, planter_row: { name: 'Planter row', group: 'tools', use: 'Place' }, long_planter: { name: 'Long planter', group: 'tools', use: 'Place' },
   /** For what grows in the dark, see `shade` in crops.ts. */
   shade_cover: { name: 'Shade Cover', group: 'tools', use: 'Place' },
   // What makes a planter better, see planters.ts. Players call what hangs from its corners trinkets, because charms are patches.
@@ -262,6 +262,8 @@ export const GEAR_RECIPES = {
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   pail_lily: { makes: 'pail_lily', needs: { pail: 1, birch_wood: 3, amber: 3, beeswax: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
+  planter_row: { makes: 'planter_row', needs: { branch: 8, stone: 4 } },
+  long_planter: { makes: 'long_planter', needs: { branch: 14, stone: 6 } },
   shade_cover: { makes: 'shade_cover', needs: { branch: 3, reed: 2 } },
   reed_cloth: { makes: 'reed_cloth', needs: { reed: 3 } },
   forest_frame: { makes: 'forest_frame', needs: { birch_wood: 4, bark_curl: 1 } },

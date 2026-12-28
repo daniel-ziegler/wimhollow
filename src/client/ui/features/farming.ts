@@ -1,15 +1,17 @@
-// The wheel for choosing a seed is in seed-wheel.ts. The pail: E fills it at the water and waters a planter. And a sign over a plant that still grows, with how long it takes.
+// The wheel for choosing a seed is in seed-wheel.ts, and the menu for trinkets in trinkets.ts. The pail: E fills it at the water and waters a planter. And a sign over a plant that still grows, with how long it takes.
 import { USE_REACH } from '../../../rules/config';
 import { bedOf, cropInfo, cropOf, isRipe, isNightly, isWet, PAILS, pailOf, ripeAt, soilOf, type PailId } from '../../../rules/crops';
 import { byWater, isChoose, isReap, isThirsty, type FarmingNews } from '../../../rules/features/farming';
 import { ITEMS } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
+import { placing } from '../../placing';
 import { SCOOP } from '../../view/features/farming';
 import { NOW_LOOKS } from '../pictures';
 import { NOW } from '../tip';
 import type { Offer, StartScreen } from './screen';
 import { MOON, seedWheel } from './seed-wheel';
+import { trinketMenu } from './trinkets';
 import './farming.css';
 
 /** How close you are for the sign, how near an angry enemy hides it all, and how high things float over a planter. */
@@ -48,6 +50,7 @@ export const farming: StartScreen = app => {
     for (const thing of game.land.things.values()) if (thing.kind === 'planter') { const f = far(thing); if (f < reach && fits(thing)) { best = thing; reach = f; } }
     return best;
   }
+  const menu = trinketMenu(app, () => wheel.isOpen || busy() || placing.ghost !== null);
   function offer(): Offer | null {
     const pail = pailOf(game.bag);
     if (!game.gear || !pail || busy() || app.aimed || performance.now() < fills) return null;
@@ -60,13 +63,15 @@ export const farming: StartScreen = app => {
   return {
     news(news) { if (isChoose(news)) { wheel.open(news.choose); return; } if (isReap(news)) return; const { who, water: now, fills: scoops } = news as FarmingNews; if (who !== game.you) return; water = now; if (scoops) fills = performance.now() + SCOOP; },
     offer,
-    welcome: wheel.shut,
-    changed: wheel.changed,
+    welcome() { wheel.shut(); menu.shut(); },
+    changed() { wheel.changed(); menu.changed(); },
+    key(code) { if (code !== 'Escape' || !menu.isOpen) return false; menu.shut(); return true; },
     still: () => wheel.isOpen,
     frame() {
       if (!game.gear) return;
       wheel.frame();
-      const plant = wheel.isOpen || busy() ? null : nearest(SIGN, p => cropOf(p) !== null && !isRipe(p));
+      menu.frame();
+      const plant = wheel.isOpen || menu.isOpen || busy() ? null : nearest(SIGN, p => cropOf(p) !== null && !isRipe(p));
       app.pin(sign, plant && { x: plant.x, y: SIGN_OVER, z: plant.z });
       if (!plant) return;
       const now = Date.now(), text = `${isWet(plant, now) ? DROP : ''}<span>${ITEMS[cropInfo(cropOf(plant)!).fruit].name}: ${wait(ripeAt(plant) - now)}</span>${isNightly(soilOf(plant)) ? `<span class="dark">${MOON}Only at night</span>` : ''}`;
