@@ -1,4 +1,4 @@
-// "node scripts/items/paint.mjs bloom_staff twine" draws the bag pictures of those items from their shapes, and the white outline of any that have a recipe.
+// "node scripts/items/paint.mjs bloom_staff raindrop" draws the bag pictures of those items from their shapes, and the white outline of any that have a recipe.
 // Without names it draws all items of worlds with gear, except for patches: their pictures are drawn by hand (docs/guide/gear.md). It needs Playwright with Chromium, which cloud sessions have.
 import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
