@@ -9,7 +9,8 @@ import { buildOf, type SlotBuild } from './build';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
 import { isSpared } from './chatting';
 import { dropsFor } from './drops';
-import { fedOf } from './fed';
+import { fedOf, hasSpice, restOf } from './fed';
+import { SPICE } from '../spices';
 import type { Feature } from './feature';
 import { FINALE, finalePower, finaleReach, nextFinale, whirlOf, whirls, WINDS } from './finale';
 import { intoOf } from './way-numbers';
@@ -253,7 +254,7 @@ interface Hero {
   /** They already punched out of a dash whose first step is still to come, so that one doesn't cut the punch short. */ ahead: boolean;
   /** Until when one attack may come out of their dash. */ leaps: number;
   /** How many steps later than usual they can still dodge, and the blow that waits for it. */
-  late: number; waits: { steps: number; dashes: number; damage: number; dir: number; push: number } | null;
+  late: number; waits: { steps: number; dashes: number; damage: number; dir: number; push: number; foe?: number | undefined } | null;
   bites: { steps: number; x: number; z: number; dir: number; by: ImpKind; rank: number; imp: number }[];
   /** Whether the last news about imps had none in it. */
   alone: boolean;
@@ -295,7 +296,7 @@ export const SWUNG: ((adventure: Adventure, swing: Omit<Struck, 'who'>) => void)
 /** Asked when someone would be knocked out: which part of their health they stay up with instead, or 0. Whoever answers has used it up. */
 export const SAVES: ((adventure: Adventure, player: Player) => number)[] = [];
 /** Called for everyone who hit an enemy that is beaten now, and for whoever a blow just hurt, in worlds with gear. */
-export const KILLED: ((adventure: Adventure, player: Player, imp: Imp) => void)[] = [], HURT: ((adventure: Adventure, player: Player) => void)[] = [];
+export const KILLED: ((adventure: Adventure, player: Player, imp: Imp) => void)[] = [], HURT: ((adventure: Adventure, player: Player, /** Whose blow it was, for one that a shield could stop. */ foe?: number) => void)[] = [];
 /** Called when a shield stopped a whole blow of this enemy. dir: which way the blow went. */
 export const BLOCKED: ((adventure: Adventure, player: Player, foe: number, dir: number) => void)[] = [];
 /** Asked first for every blow that meets a raised shield. When one answers false, it goes through. */
@@ -405,7 +406,7 @@ class Fight {
     if (player.dodge) hero.bites = [];
     const { waits } = hero;
     if (waits && player.dashes !== waits.dashes) { hero.waits = null; hero.safeUntil = Math.max(hero.safeUntil, now + LET_OFF); }
-    else if (waits && --waits.steps <= 0) { hero.waits = null; this.wound(player, hero, waits.damage, waits.dir, waits.push); }
+    else if (waits && --waits.steps <= 0) { hero.waits = null; this.wound(player, hero, waits.damage, waits.dir, waits.push, waits.foe); }
     if (player.dashes !== hero.dashes) { hero.dashes = player.dashes; if (!hero.ahead) this.breaksOff(player, hero, now); hero.ahead = false; }
     else if (hero.ahead && !adventure.dashComes(player)) hero.ahead = false;
     const { blow } = hero;
@@ -419,7 +420,7 @@ class Fight {
     hero.bites = hero.bites.filter(b => b.steps > 0);
     if (hero.health >= hero.most || (adventure.gear && (now < hero.healAt || this.hunted(player)))) hero.mendAt = now + HERO.mend;
     else if (now >= hero.healAt) {
-      hero.health = Math.min(hero.most, hero.health + Math.ceil(hero.most * HERO.heals * (1 + (fedOf(player).mends ?? 0)))); hero.healAt = now + HERO.heal; hero.mendAt = now + HERO.mend;
+      hero.health = Math.min(hero.most, hero.health + Math.ceil(hero.most * HERO.heals * restOf(player) * (1 + (fedOf(player).mends ?? 0)))); hero.healAt = now + HERO.heal; hero.mendAt = now + HERO.mend;
       this.tell(player);
     } else if (now >= hero.mendAt) {
       hero.health = Math.min(hero.most, hero.health + HERO.mends); hero.mendAt = now + HERO.mend;
@@ -453,11 +454,11 @@ class Fight {
     }
     if (foe !== undefined && adventure.gear && WARDS.some(ward => ward(adventure, player))) { hero.safeUntil = now + HERO.safe; return false; }
     // Only for whoever could still dash.
-    if (hero.late && !waited && player.boots && player.charge >= 1) hero.waits = { steps: hero.late, dashes: player.dashes, damage, dir, push };
-    else this.wound(player, hero, damage, dir, push);
+    if (hero.late && !waited && player.boots && player.charge >= 1) hero.waits = { steps: hero.late, dashes: player.dashes, damage, dir, push, foe };
+    else this.wound(player, hero, damage, dir, push, foe);
     return true;
   }
-  private wound(player: Player, hero: Hero, damage: number, dir: number, push: number) {
+  private wound(player: Player, hero: Hero, damage: number, dir: number, push: number, foe?: number) {
     const { adventure } = this, { now } = adventure;
     damage = this.sheltered(player, damage);
     // Armor is only for hits. What drains health, such as poison, goes past it.
@@ -470,7 +471,7 @@ class Fight {
       adventure.moveTo(player, body.x, body.z);
     }
     adventure.news('combat', { bit: player.id, health: hero.health, dir: round(dir) });
-    if (adventure.gear) for (const heard of HURT) heard(adventure, player);
+    if (adventure.gear) for (const heard of HURT) heard(adventure, player, foe);
   }
 
   /** Whether something keeps them on their feet. Nothing hurts them for a moment then. */
@@ -731,6 +732,7 @@ class Fight {
   /** far: with something thrown and not with what they hold. calm: it neither pushes an enemy nor stops it, as with fire and lightning. */
   private hit(player: Player, imp: Imp, dir: number, move: Pick<Blow, 'damage' | 'push' | 'still' | 'drag'>, far = false, calm = false) {
     const { adventure } = this, had = imp.hp, key = adventure.key(player), unseen = (fedOf(player).hides ?? 0) > 1 && !imp.grazed?.has(key) && this.imps.unseen(imp, player);
+    if (!far && !calm && !move.still && hasSpice(player, 'bellsquash')) move = { ...move, push: move.push * SPICE.springy };
     if (unseen) (imp.grazed ??= new Set()).add(key); else imp.hitBy.add(key);
     if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far);
     if (unseen && imp.hp > 0) imp.target = null; else { imp.hitBy.add(key); imp.target = this.mind(player, imp, had, far); }
