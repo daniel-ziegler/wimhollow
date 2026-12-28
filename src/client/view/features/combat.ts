@@ -623,19 +623,17 @@ function springing(weapon: WeaponName, move: number, from: Stance, fromBlade: Bl
 }
 /** Which of the two ways of the Wooden Sword's smash is shown. */
 export const SMASHES = { second: false };
-/** The second way of that smash, only on the combat page: the first one, with the hips and chest a moment ahead of the blade, which leans back a last bit as they set off, and a little more weight as it lands. Nothing takes longer. */
-const LEADS = { by: 42, back: 0.2, sinks: 2 } as const;
+/** The second way of that smash, only on the combat page: the first one, with the hips and chest a moment ahead of the blade, and a little more weight as it lands. Nothing takes longer. */
+const LEADS = { by: 42, sinks: 2 } as const;
 function smashingLed(from: Stance, fromBlade: Blade, came: Going): (ms: number) => Moved {
   const cut = CUTS[2]!, end = cut.from + cut.for, first = (ms: number) => swinging('thorn_sword', 2, ms, from, fromBlade, came);
   return ms => {
     const is = first(ms), lead = LEADS.by * smooth(clamp((ms - 235) / 80)) * (1 - smooth(clamp((ms - end) / 110))), { stance: ahead } = lead > 0 ? first(ms + lead) : is;
-    const t = clamp((ms - cut.from) / cut.for), back = LEADS.back * smooth(clamp((ms - 215) / (cut.from - 215))) * (1 - t) ** 2, lands = Math.max(0, ms - end), sinks = LEADS.sinks * (lands / 45) * Math.exp(1 - lands / 45);
+    const lands = Math.max(0, ms - end), sinks = LEADS.sinks * (lands / 45) * Math.exp(1 - lands / 45);
     // They sink only with the blade, so that its arc stays as high over the head.
     const [twist, lean, , stride, , , , , bend = 0] = ahead, [, leans, drop, , upL, outL, upR, outR] = is.stance;
     const stance: Stance = [twist, mix(leans, lean, 0.4), drop + sinks, stride, upL, outL, upR, outR, bend + 0.05 * sinks];
-    // Each leans back by as much as the arc would if it began further behind them.
-    const further = back > 0 ? smashing(-back) : null, start = further && smashing(0);
-    return { ...is, stance, blade: further && start ? { ...is.blade, yaw: is.blade.yaw + further.yaw - start.yaw, elev: is.blade.elev + further.elev - start.elev, roll: is.blade.roll + further.roll - start.roll } : is.blade };
+    return { ...is, stance };
   };
 }
 /** The Wooden Sword's smash is played as it was first made: it is better than with the whip, whose timing is made for long, heavy blades. */
