@@ -77,6 +77,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   /** That blow neither pushed it nor stopped it, as with fire and lightning. */ gentle?: boolean;
   /** It looks hurt, whatever it does. */ wince?: boolean;
   /** Whether this world has gear, where some kinds are stronger. */ gear?: boolean;
+  /** When something other than a blow set it on someone. */ startledAt?: number;
   /** Whether the "!" is over it, which nothing should hide. */ warns?: boolean;
 }
 /** Someone's punch. `at` is when it began, by this browser's clock. */
@@ -341,6 +342,8 @@ export class Fight {
       if (m.by !== you || now - imp.hitAt > (arrow ? 60 : mine?.turns ? Math.max(200, 0.7 * moveIn(mine.weapon, mine.move).time / mine.turns) : 500)) this.mark(imp, num(m.dir), num(m.by), now, m.far === true);
       if (!imp.hp && m.by === you && (m.far === true ? kinOf(this.weapon) === 'willow_bow' || this.isAway(you) : this.busy(you, now)) && !mine?.turns && !this.hunted(you, this.game.position.x, this.game.position.z) && !this.nearest(this.game.position.x, this.game.position.z, LAST.alone, true)) this.slowed = LAST.long;
       if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir: num(m.dir), weapon: this.weaponOf(num(m.by)) });
+    } else if (Array.isArray(m.startled)) {
+      for (const id of m.startled) { const imp = this.imps.get(num(id)); if (imp) imp.startledAt = now; }
     } else if ('stung' in m) {
       const imp = this.imps.get(num(m.stung));
       if (imp) this.harm(imp.id, num(m.by), num(m.did), imp, true, true);
