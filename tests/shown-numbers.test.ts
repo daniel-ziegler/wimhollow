@@ -8,6 +8,7 @@ import { buildOf, ELEMENTS, type SlotBuild } from '../src/rules/features/build';
 import { drainPlayer, healthOf, hurtPlayer, spawnFoe, WEAPONS } from '../src/rules/features/combat';
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
+import { REMADE } from '../src/rules/features/kinds/remade';
 import { World, type Player } from '../src/rules/world';
 import { isBow, type ItemId } from '../src/rules/items';
 import { wornIn } from '../src/rules/patchwork';
@@ -15,6 +16,8 @@ import { wornIn } from '../src/rules/patchwork';
 const valley = LANDS['valley-1'](), OPEN: WorldMap = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] }, { x: X, z: Z } = OPEN.spawn;
 const PENDANTS = Object.keys(ELEMENTS) as ItemId[];
 
+// The older thistle cub is the one enemy that takes every blow in full, so it is the dummy here.
+REMADE.on = false;
 function meadow() {
   let now = 1e12, roll = 7;
   const world = new World(OPEN), skip = () => {};
