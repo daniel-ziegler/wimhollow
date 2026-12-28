@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Core } from './cores';
 import { BOSS } from '../../../rules/features/bosses';
-import { MANTIS } from '../../../rules/features/bosses/seamantis';
+import { MANTIS, THROW } from '../../../rules/features/bosses/seamantis';
 import { even, eye, MARK, spot } from '../face';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
@@ -165,7 +165,7 @@ export class SeamantisFigure extends BossFigure {
       part = String(next); quick = 20; y += Math.sin(over(age, lands - 0.45, lands) * Math.PI) * 0.95 - hit * (1 - rest) * 0.3; tuck = Math.sin(over(age, lands - 0.45, lands) * Math.PI) * 0.5; tall = up * (1 - hit) * 0.08 - hit * (1 - rest) * 0.1; bodyZ = hit * 0.35 * (1 - rest); spread += up * 0.3 * (1 - rest);
       open = 0.05; py += up * 0.75 * (1 - hit) - hit * 0.55 * (1 - rest); rx = 0.32 - up * 0.75 * (1 - hit) + hit * 1 * (1 - rest); pz += hit * 0.15 * (1 - rest); lean = -up * 0.25 * (1 - hit) + hit * 0.48 * (1 - rest); fast = 26;
     } else if (act === 'tie') {
-      const { throws, lasts } = MANTIS.tie, back = over(age, 0, throws - 0.15), cast = over(age, throws - 0.13, throws + 0.08), rest = over(age, throws + 0.2, lasts);
+      const { throws } = THROW, lasts = throws + 0.6, back = over(age, 0, throws - 0.15), cast = over(age, throws - 0.13, throws + 0.08), rest = over(age, throws + 0.2, lasts);
       twist = (0.85 * back * (1 - cast) - 0.9 * cast) * (1 - rest); spin = -over(age, 0.12, throws + 0.05) * Math.PI * 2; y += Math.sin(over(age, 0.12, throws + 0.1) * Math.PI) * 0.45; spread += Math.sin(over(age, 0.12, lasts) * Math.PI) * 0.4; bodyZ = cast * 0.4 * (1 - rest); bank = -twist * 0.2; ry = -twist; rz = twist * 0.6; px = -Math.sin(twist) * 0.9; py += back * 0.3 * (1 - cast); headZ += 0.2 * back * (1 - rest); fast = 18;
     } else if (act === 'shade') {
       // Low along the ground, as if it were cloth.

@@ -78,7 +78,7 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
 };
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const BOSSES: Readonly<Record<'wartlock' | BossKind, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', bellwether: 'The Bellwether' };
+const BOSSES: Readonly<Record<'wartlock' | BossKind, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; } };
 
 export class Around {
   private flame: THREE.Mesh[] | null = null;
