@@ -143,6 +143,10 @@ export const bag: StartScreen = app => {
   let open = false, page: 'items' | 'board' | 'recipes' | 'outfits' = 'items', group: Group | null = null, shown: RecipeId | null = null, note = '';
   /** Whether the patchwork has a window of its own. */
   let apart = kept.read<boolean>('board-apart') === true;
+  /** The bag's own window was closed, while the patchwork or the chest beside it stays open. */
+  let bagShut = false;
+  /** The chest beside the bag was closed, which must not bring up the patchwork's window in its place. */
+  let afterChest = false;
   const storedSort = kept.read<Sort>('sort');
   let sort: Sort = storedSort && Object.hasOwn(SORTS, storedSort) ? storedSort : 'kind', search = '';
   /** When each item last came into the bag, counted up, and those that came since you last had it open. */
@@ -473,7 +477,7 @@ export const bag: StartScreen = app => {
     if (page === 'board' && !canSew(game)) page = 'items';
     if (page === 'recipes') looked = true;
     // The board is a page of its own, only where there is gear, or a window beside this one.
-    const board = boardPage(), at = chest(), two = windows && roomForTwo(), own = !!board && apart && two && !at;
+    const board = boardPage(), at = chest(), two = windows && roomForTwo(), own = !!board && apart && two && !at && !afterChest;
     if (own && page === 'board') page = 'items';
     if ((own || page === 'board') && newPatches.size) { newPatches.clear(); kept.write('new-patches', []); draw(); return; }
     const waits = (board?.waiting() ?? 0) + newPatches.size;
@@ -485,6 +489,8 @@ export const bag: StartScreen = app => {
     crate.hidden = !at; pack.classList.toggle('with-chest', !!at);
     if (at) put(chestPane.body, `<div class="tabs"><button type="button" data-at="chest-title" aria-selected="true">Storage chest</button></div>${button('shut', 'Close the chest', CROSS)}<div class="lining"><div class="page">${chestPage(at, game.bag, bar, ORDERS.kind, picked?.chest ? picked : null, warning)}</div></div>`);
     beside.hidden = !own;
+    bagShut &&= own || !!at;
+    main.hidden = bagShut;
     if (own) put(boardPane.body, `<div class="tabs"><button type="button" data-at="title" aria-selected="true">Patchwork${waits ? sign(waits) : ''}</button></div>${button('dock', 'Put the patchwork back into the bag', BACK)}${button('away', 'Close the patchwork', CROSS)}<div class="lining has-board"><div class="page"></div></div>`);
     if (board) { const on = own || page === 'board', place = (own ? beside : main).querySelector('.page')!; if (on && board.element.parentElement !== place) place.prepend(board.element); if (on !== showsBoard) board.show(showsBoard = on); }
   }
@@ -517,7 +523,7 @@ export const bag: StartScreen = app => {
     satchel.classList.remove('landed');
     if (value) gift.hide(); else { unseen.clear(); search = ''; }
     if (page === 'outfits') { seen = clad(); seenFor = 0; }
-    open = value; landed = null; picked = null; shown = null; note = ''; home = null; parting = falling = null; drawSplit(); drop();
+    open = value; bagShut = afterChest = false; landed = null; picked = null; shown = null; note = ''; home = null; parting = falling = null; drawSplit(); drop();
     pack.hidden = !open;
     if (!open && chestWindow.on !== null) { chestWindow.on = null; warning = null; itemsPane.lend(null); chestPane.lend(null); }
     if (open) { itemsPane.place(); boardPane.place(); chestPane.place(); }
@@ -666,13 +672,15 @@ export const bag: StartScreen = app => {
     const slot = (e.target as Element).closest<HTMLElement>('[data-slot]');
     if (slot) { leaveBench(); take(Number(slot.dataset.slot)); (document.activeElement as HTMLElement | null)?.blur(); }
   });
-  satchel.addEventListener('click', () => { leaveBench(); show(!open); });
+  satchel.addEventListener('click', () => { leaveBench(); toggle(); });
+  /** Opens the bag or closes everything. While only something beside it is open, the bag comes back. */
+  function toggle() { if (open && bagShut) { bagShut = false; draw(); } else show(!open); }
   // Everything you can wear is among the weapons.
   worn.addEventListener('click', e => { const on = e.target as Element, tool = on.closest<HTMLElement>('[data-tool]'); if (tool?.dataset.tool === 'wand' && build()) return; if (open && !tool) pressed(e); else if (tool || on.closest('[data-wear]')) { leaveBench(); page = 'items'; group = tool ? 'tools' : 'weapons'; picked = null; if (open) draw(); else show(true); } });
   behind.addEventListener('click', () => { if (swallow) swallow = false; else if (picked) { picked = null; draw(); } else show(false); });
   main.addEventListener('input', e => { search = (e.target as HTMLInputElement).value; draw(); });
   /** Gives the patchwork its own window, or puts it back. */
-  function setApart(value: boolean) { apart = value; kept.write('board-apart', value); if (value) boardPane.raise(); else { page = 'board'; if (little()) itemsPane.forget(); } draw(); }
+  function setApart(value: boolean) { apart = value; afterChest = false; kept.write('board-apart', value); if (value) boardPane.raise(); else { page = 'board'; if (little()) itemsPane.forget(); } draw(); }
   /** Both windows next to each other, as large as the screen allows. */
   function sideBySide() {
     const { x, y, w, h } = room(), wide = Math.max(430, Math.min(860, w * 0.56)), tall = Math.min(h, 780), left = Math.min(780, w - wide - 10), start = x + (w - wide - left - 10) / 2, top = y + (h - tall) / 2;
@@ -696,11 +704,19 @@ export const bag: StartScreen = app => {
     if (swallow) { swallow = false; return; }
     const button = (e.target as Element).closest('button'), data = button?.dataset ?? {};
     note = '';
-    if (data.shut !== undefined) { show(false); return; }
+    // Each close button closes its own window. What is beside it stays, and the last one closes them all.
+    if (data.shut !== undefined) {
+      const chests = crate.contains(button), other = windowed() && (chests ? !bagShut : !crate.hidden || !beside.hidden);
+      if (!other) { show(false); return; }
+      picked = null; drop();
+      if (chests) { afterChest = true; chestWindow.on = null; warning = null; itemsPane.lend(null); chestPane.lend(null); draw(); itemsPane.place(); } else { bagShut = true; draw(); }
+      return;
+    }
     // Back to the world, to see what it does.
     if (isFood(data.eat)) { app.ask('food', { eat: data.eat }); show(false); return; }
     if (data.pull !== undefined) { page = 'items'; sideBySide(); setApart(true); return; }
     if (data.dock !== undefined) { setApart(false); return; }
+    if (data.away !== undefined && bagShut) { show(false); return; }
     if (data.away !== undefined) { apart = false; kept.write('board-apart', false); draw(); return; }
     if (isItemId(data.find)) { const item = data.find; search = ''; note = ''; home = { item, until: 0 }; draw(); [...main.querySelectorAll(`.pocket[data-item="${item}"]`)].at(-1)?.scrollIntoView({ block: 'nearest' }); setTimeout(() => { if (home?.until === 0) { home = null; draw(); } }, LIT_MS); return; }
     if (data.sort && Object.hasOwn(SORTS, data.sort)) { sort = data.sort as Sort; kept.write('sort', sort); draw(); return; }
@@ -931,7 +947,7 @@ export const bag: StartScreen = app => {
       gift.frame(seconds); card.frame(seconds); leaves.frame(seconds);
     },
     key(code) {
-      if (code === 'KeyI') { show(!open); return true; }
+      if (code === 'KeyI') { toggle(); return true; }
       if (code === 'KeyP' && boardPage() && !chest()) {
         if (open && showsBoard) show(false); else handOver.openBoard();
         return true;
