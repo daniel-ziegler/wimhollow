@@ -8,7 +8,7 @@ import { FEATURES } from '../src/rules/features';
 import { isMistCleared, MIST, mistAt, openGround } from '../src/rules/features/mist';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { ARRIVES, fromMarket, LIGHT_AT } from '../src/rules/market';
-import { fromMountain, GATE, mountainOf } from '../src/rules/mountain';
+import { CLIMB_BRIDGE, fromMountain, GATE, mountainOf } from '../src/rules/mountain';
 import type { ServerMessage } from '../src/rules/protocol';
 import { World, type Player } from '../src/rules/world';
 
@@ -82,8 +82,8 @@ describe('the mist', () => {
     expect(isMistCleared(w.adventure)).toBe(true);
   });
   it.each([WORLDS.wide, WORLDS.divided])('has a light in the temple of %s that everyone can reach and take, and that opens the way', name => {
-    const w = woods(LANDS[name]()), start = fromMountain(GATE.u, GATE.v + 4), spot = fromMountain(-12, 32), ada = w.join('Ada', start.x, start.z);
-    const take = () => FEATURES.mist.ask!(w.adventure, ada, { take: true }), enter = () => { w.adventure.moveTo(ada, spot.x, spot.z); w.step(); return mountainOf(w.land.map).isBeyond(ada.x, ada.z); };
+    const land = LANDS[name](), w = woods(land), start = mountainOf(land).beforeVeil, spot = land.mountain === 'climb' ? fromMountain((CLIMB_BRIDGE.foot.u + CLIMB_BRIDGE.ends.u) / 2, (CLIMB_BRIDGE.foot.v + CLIMB_BRIDGE.ends.v) / 2) : fromMountain(-12, 32), ada = w.join('Ada', start.x, start.z);
+    const take = () => FEATURES.mist.ask!(w.adventure, ada, { take: true }), enter = () => { w.adventure.moveTo(ada, spot.x, spot.z); w.step(); return mountainOf(land).isBeyond(ada.x, ada.z); };
     take();
     expect(enter()).toBe(false);
     // On foot from where the way through the cliffs ends.
