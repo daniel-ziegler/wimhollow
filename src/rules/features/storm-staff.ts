@@ -11,6 +11,7 @@ import { alongLine, cutShort, enemiesNear, isDown, special, STRUCK, SWUNG, WEAPO
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
+import { mendOnWay } from './helping';
 import type { Imp } from './imps';
 import { BOLTS, clearBolts, shoot, stepBolts } from './magic-bolt';
 import { tellTier } from './tier-news';
@@ -75,6 +76,8 @@ const blast: Ability = {
       if (!first) while (far < reach && !adventure.land.stopsShot(player.x + Math.sin(dir) * (far + 0.1), player.z + Math.cos(dir) * (far + 0.1), 0.06)) far += 0.1;
       const path = first ? met : [{ x: player.x + Math.sin(dir) * far, z: player.z + Math.cos(dir) * far }];
       tellTier(adventure, { t: 'bolt', by: player.id, x: round(player.x), z: round(player.z), path: path.map(p => [round(p.x), round(p.z), 'kind' in p ? p.id : 0] as const), hits: !!first, power: round(charge) });
+      const healed = new Set<Player>();
+      path.forEach((to, i) => mendOnWay(adventure, player, piece, path[i - 1] ?? player, to, 0, charge, healed));
       met.forEach((who, i) => {
         const from = met[i - 1] ?? player, way = Math.atan2(who.x - from.x, who.z - from.z), each = round(damage * (i ? STORM.part : 1));
         zap(adventure, player, who, way, { damage: each, stagger, push: charge * 3, ...(!charge && { still: true }) });
