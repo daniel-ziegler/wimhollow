@@ -4,6 +4,7 @@ import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { COOK_MS, DISH_IDS } from '../src/rules/dishes';
 import '../src/rules/features';
 import { hasRoom, writeBook } from '../src/rules/features/cooking';
+import { givenBack } from '../src/rules/features/given-back';
 import type { Items } from '../src/rules/items';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
@@ -53,4 +54,10 @@ it('bakes two from a finished dish, and now and then a boosted one that lasts lo
   const s = at(4, { dewberry_compote: 1, starberry: 2, cloudberry: 2, dewberry: 1 });
   s.cook(['dewberry_compote', 'starberry', 'cloudberry']); s.done(); expect(s.bag()).toEqual({ three_berry_pie: 2, starberry: 1, cloudberry: 1, dewberry: 1 });
   s.time.luck = 0; s.cook(['dewberry', 'starberry', 'cloudberry']); s.done(); expect(s.bag()).toEqual({ three_berry_pie: 2, shining_three_berry_pie: 1 });
+});
+it('turns the chopping tables of before into their wood and stone, once', () => {
+  const s = at(1, {}); s.adventure.add('chopping_table', SPOT.x + 3, SPOT.z);
+  const lies = () => [...s.adventure.thingsOf('loot')].map(t => [t.state.item, t.state.count]);
+  givenBack.open!(s.adventure); givenBack.open!(s.adventure);
+  expect([[...s.adventure.thingsOf('chopping_table')].length, lies()]).toEqual([0, [['branch', 6], ['stone', 2]]]);
 });

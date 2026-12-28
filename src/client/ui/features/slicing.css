@@ -1,4 +1,4 @@
-/* The chopping table's small panel. The card for the finished salad looks like the pot's, see cooking.css. */
+/* The chopping board's small panel. The card for the finished salad looks like the pot's, see cooking.css. */
 #chop-area { position: fixed; inset: 0; z-index: 2; cursor: pointer; touch-action: none; pointer-events: auto; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 :is(#chop-area, #chop)[hidden] { display: none; }
 #hud #chop { position: fixed; z-index: 3; left: 50%; bottom: max(.9rem, env(safe-area-inset-bottom)); translate: -50% 0; width: min(33rem, 100vw - 1.6rem); padding: 1.1rem 1.4rem 1.15rem; border: 3px solid var(--ink); border-radius: 1.7rem; background: var(--strap); box-shadow: 0 5px 0 rgb(29 24 48 / .4); display: grid; justify-items: center; gap: .6rem; color: var(--paper); text-align: center; }

@@ -1,4 +1,4 @@
-// Chopping, at a chopping table or at the board of a cooking station: three star berries become a salad, without a fire. How the chopping goes is up to whoever holds the knife, in the browser: view/slicing/table.ts.
+// Chopping, at the board of a cooking station: three star berries become a salad, without a fire. How the chopping goes is up to whoever holds the knife, in the browser: view/slicing/table.ts.
 // The berries leave the bag when a round begins and come back if it is left before the end. Chopped on the beat, the salad is a fine one.
 import type { Adventure } from '../adventure';
 import { FINE_SALAD, type DishId } from '../dishes';
@@ -8,7 +8,6 @@ import { farFrom, type Thing } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import { luckOf, madeDish } from './cooking';
-import { putStand } from './crafting';
 import type { Feature } from './feature';
 
 export type SlicingNews =
@@ -18,8 +17,8 @@ export type SlicingNews =
   | { done: { table: number; item: ItemId; dish: DishId; first: boolean } };
 
 /** Whether something has a board to chop on. */
-export const hasBoard = (thing: Thing | undefined): thing is Thing => thing?.kind === 'chopping_table' || (thing?.kind === 'cooking_fire' && can(stepOf(thing), 'board'));
-/** From this far away someone at the fire can go over to the table. */
+export const hasBoard = (thing: Thing | undefined): thing is Thing => thing?.kind === 'cooking_fire' && can(stepOf(thing), 'board');
+/** From this far away someone at the fire can go over to the board. */
 export const TABLE_REACH = 6;
 /** What one round takes. */
 export const NEEDS = { starberry: 3 } as const satisfies Items;
@@ -48,9 +47,7 @@ export const slicing: Feature = {
   gear: true,
   joined: giveBack,
   left: giveBack,
-  useItem: { chopping_table: (adventure, player, at) => putStand(adventure, player, 'chopping_table', at) },
-  use: { chopping_table: (adventure, player, table) => adventure.news('slicing', { open: table.id } satisfies SlicingNews, player) },
-  /** { open } goes to a table close by. { begin } puts three berries on its board. { done } says that they are chopped, and whether it went well. { stop } takes them back. */
+  /** { open } goes to the board. { begin } puts three berries on its board. { done } says that they are chopped, and whether it went well. { stop } takes them back. */
   ask(adventure, player, { open, begin: id, done, stop }) {
     const at = (what: unknown) => { const thing = typeof what === 'number' ? adventure.things.get(what) : undefined; return hasBoard(thing) ? thing : undefined; };
     const over = at(open), table = at(id), round = roundsIn(adventure).get(player);
@@ -58,7 +55,7 @@ export const slicing: Feature = {
     else if (table) begin(adventure, player, table);
     else if (stop === true) giveBack(adventure, player);
     else if ((done === 'fine' || done === 'plain') && round && adventure.now - round.since >= LEAST) {
-      const board = at(round.table), plain = done === 'fine' ? FINE_SALAD : 'star_salad', item = board?.kind === 'cooking_fire' ? luckOf(adventure, board, plain) : plain;
+      const board = at(round.table), plain = done === 'fine' ? FINE_SALAD : 'star_salad', item = board ? luckOf(adventure, board, plain) : plain;
       roundsIn(adventure).delete(player);
       adventure.remember(boardOf(adventure, player), null);
       adventure.give(player, { [item]: 1 });

@@ -1,13 +1,12 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
 import { linesOfFood } from '../item-effects';
 import { TRY } from '../../address';
-import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, INGREDIENTS, isDishId, isIngredient, isPart, isPlatter, isShining, mixKey, PLACES, plainPart, PLATTERS, POT, SEASONS, type Book, type DishId, type Ingredient, type PageFrom, type Part } from '../../../rules/dishes';
+import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, INGREDIENTS, isDishId, isIngredient, isPart, isPlatter, isShining, mixKey, PLACES, plainPart, PLATTERS, POT, SEASONS, type Book, type DishId, type Ingredient, type Part } from '../../../rules/dishes';
 import { can, LONGER, MADE, SEASONS_FROM, SINCE, STATION, stepOf, type How } from '../../../rules/station';
 import { farFrom } from '../../../rules/things';
 import { listItems } from '../../../rules/items';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import { whyNotGrow, type CookingNews, type NotYet } from '../../../rules/features/cooking';
-import { TABLE_REACH } from '../../../rules/features/slicing';
 import { healsInAll, isFood } from '../../../rules/food';
 import { ITEMS } from '../../../rules/items';
 import { star } from '../leaves';
@@ -52,14 +51,12 @@ export const cooking: StartScreen = app => {
   const fireNow = () => (at === null ? undefined : game.land.things.get(at)), step = () => { const fire = fireNow(); return fire ? stepOf(fire) : 1; };
   /** The name of the step that brings what this dish is made in. */
   const bringer = (id: DishId) => STATION[SINCE[DISHES[id].how] - 1]!.name;
-  const locked = (id: DishId) => !can(step(), DISHES[id].how) && !(DISHES[id].how === 'board' && tableNear() !== null);
+  const locked = (id: DishId) => !can(step(), DISHES[id].how);
   /** What goes into the pot as it is shown: once the oven is there, whole dishes that you have are on the shelf too. */
   const shelfNow = (): Part[] => [...INGREDIENTS, ...(can(step(), 'oven') ? PLATTERS.filter(id => (game.bag[id] ?? 0) > 0) : [])];
   const full = () => mix.length === POT && (step() < SEASONS_FROM || season !== null);
   const drawn = new Map<HTMLElement, string>(), put = (where: HTMLElement, html: string) => { if (drawn.get(where) !== html) { drawn.set(where, html); where.innerHTML = html; } };
   const need = (id: DishId) => { const count = new Map<Ingredient, number>(); for (const one of DISHES[id].mix) count.set(one, (count.get(one) ?? 0) + 1); return count; };
-  /** The nearest chopping table that you can step over to from here. */
-  const tableNear = () => { const { x, z } = game.position; let best: number | null = null, least = TABLE_REACH; for (const t of game.land.things.values()) { const far = Math.hypot(t.x - x, t.z - z); if (t.kind === 'chopping_table' && far <= least) { least = far; best = t.id; } } return best; };
   const enough = (id: DishId) => [...need(id)].every(([one, n]) => (game.bag[one] ?? 0) >= n);
 
   function draw() {
@@ -130,7 +127,7 @@ export const cooking: StartScreen = app => {
   function turn(on: boolean) { open.hidden = !on; if (on) drawBook(); draw(); inert(); }
   const change = (to: Part[], spice = season) => { if (performance.now() < busy) return; mix = to; season = to.length === POT ? spice : null; said = 0; draw(); };
   const plus = (id: Part) => { if (full() || left(id) <= 0) return; if (mix.length < POT) change([...mix, id]); else if (isIngredient(id)) change(mix, id); };
-  function chop() { const open = can(step(), 'board') ? at : tableNear(); if (open !== null) { show(null); app.ask('slicing', { open }); } }
+  function chop() { const open = at; if (open !== null) { show(null); app.ask('slicing', { open }); } }
   function cook() {
     if (at === null || go.disabled) return;
     const dish = dishOf(mix.map(plainPart));
@@ -189,15 +186,6 @@ export const cooking: StartScreen = app => {
     e.preventDefault();
   }, true);
   addEventListener('resize', () => { if (at !== null) view(); });
-
-  // Pages made to try cooking hand out recipe pages, because no boss is around.
-  if (TRY.includes('show=cooking')) {
-    const tools = document.createElement('details');
-    tools.id = 'find-pages'; tools.open = innerWidth > 700;
-    tools.innerHTML = `<summary>Find a recipe page</summary>${(Object.keys(PLACES) as PageFrom[]).map(id => `<button type="button" data-page="${id}">${{ forest: 'Forest', hollow: 'Hollow', wartlock: 'Wartlock', seamantis: 'Seamantis', bellwether: 'Tollstorm' }[id]}</button>`).join('')}`;
-    tools.addEventListener('click', e => { const button = (e.target as Element).closest<HTMLButtonElement>('[data-page]'); if (button) { app.ask('testing', { page: button.dataset.page }); button.disabled = true; button.blur(); } });
-    hud.append(tools);
-  }
 
   // A page to try growing it. Whoever plays has all the materials, and can also jump to any step.
   if (TRY.includes('show=station')) {

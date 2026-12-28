@@ -1,5 +1,4 @@
 // Chopping at a table: you tap the berries, and the table itself (view/slicing/table.ts) shows and counts it. Here are the taps, the small panel under it and the card for the finished salad.
-import { TRY } from '../../address';
 import { FINE_SALAD, isShining, shining } from '../../../rules/dishes';
 import { LONGER, stepOf } from '../../../rules/station';
 import { farFrom } from '../../../rules/things';
@@ -27,7 +26,7 @@ export const slicing: StartScreen = app => {
   if (!game.gear) return {};
   const hud = document.getElementById('hud')!, area = document.createElement('div'), panel = document.createElement('div'), card = document.createElement('div');
   area.id = 'chop-area'; area.hidden = true;
-  panel.id = 'chop'; panel.hidden = true; panel.tabIndex = -1; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Chopping table');
+  panel.id = 'chop'; panel.hidden = true; panel.tabIndex = -1; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Chopping board');
   panel.innerHTML = `<div class="left"></div><p class="says" role="status"></p><div class="beats" aria-hidden="true"></div><button type="button" class="again" hidden>Chop three berries</button><button type="button" class="shut" aria-label="Leave the table">${CROSS}</button>`;
   card.id = 'chopped'; card.hidden = true; card.tabIndex = -1; card.setAttribute('role', 'dialog');
   hud.append(area, panel, card);
@@ -75,10 +74,9 @@ export const slicing: StartScreen = app => {
     table = tableOf(game, id) ?? null;
     if (!table) return;
     at = id;
-    const thing = game.land.things.get(id)!, station = thing.kind === 'cooking_fire';
-    const { size, rest } = station ? boardAt(stepOf(thing)) : { size: SIZE, rest: level };
+    const { size, rest } = boardAt(stepOf(game.land.things.get(id)!));
     far = size / SIZE; level = rest;
-    helps.hidden = !(station && LEVELS[rest]!.id === 'ghost');
+    helps.hidden = LEVELS[rest]!.id !== 'ghost';
     table.setLevel(level);
     table.listen({
       changed: draw,
@@ -147,15 +145,6 @@ export const slicing: StartScreen = app => {
   helps.innerHTML = ([[4, 'The ghost chops'], [1, 'Chop yourself']] as const).map(([n, word]) => `<button type="button" data-knife="${n}"><img src="${KNIVES[`../knives/${LEVELS[n]!.id}.webp`] as string}" alt="" draggable="false">${word}</button>`).join('');
   helps.addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('[data-knife]'); if (b) { wake(); hand(Number(b.dataset.knife)); b.blur(); } });
   panel.append(helps);
-
-  // Pages made to try cooking let you pick up every knife, because how people get them isn't decided.
-  if (TRY.includes('show=cooking')) {
-    const row = document.createElement('div');
-    row.className = 'knives'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Knives to try');
-    row.innerHTML = LEVELS.map((l, i) => `<button type="button" data-knife="${i}"><img src="${KNIVES[`../knives/${l.id}.webp`] as string}" alt="" draggable="false">${l.name}</button>`).join('');
-    row.addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('[data-knife]'); if (b) { wake(); hand(Number(b.dataset.knife)); b.blur(); } });
-    panel.append(row);
-  }
 
   return {
     welcome() { leave(); },

@@ -84,8 +84,8 @@ export const THINGS = {
   workbench: { name: 'Workbench', radius: 0.65, state: {}, use: () => 'Craft' },
   /** A fire with a pot. While something cooks, mix lists what is in it, dish says what comes out, and until says when, and by is who cooks. step says how far it has grown, see station.ts. See features/cooking.ts. */
   cooking_fire: { name: 'Cooking fire', radius: 0.62, state: { mix: '', dish: '', until: 0, by: 0, step: 1 }, use: s => (s.mix ? null : 'Cook') },
-  /** Where salads are chopped. See features/chopping.ts. */
-  chopping_table: { name: 'Chopping table', radius: 1, state: {}, use: () => 'Chop' },
+  /** No longer in the game: the cooking station has a board. A saved world may still have some, which turn into their wood and stone as it opens, see features/given-back.ts. */
+  chopping_table: { name: 'Chopping table', radius: 1, state: {} },
   wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0, form: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
   door: { name: 'Door', radius: s => (s.open ? 0 : 0.08), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },

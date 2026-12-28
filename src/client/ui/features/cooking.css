@@ -1,5 +1,5 @@
 /* The cooking panel, the recipe book and the card for a finished dish. They use the bag's colors and its pockets. --p is one pixel of Becca's concept art. */
-:is(#cook, #cookbook, #cooked, #chop, #chopped, #find-pages, #station-steps, #grow) {
+:is(#cook, #cookbook, #cooked, #chop, #chopped, #station-steps, #grow) {
   --ink: #1d1830; --deep: #184557; --t0: #1f5768; --t1: #2f7f83; --t2: #59b3a4; --t3: #8fd8c4; --cream: #fff3c0; --paper: #fbf3dc; --strap: #8f6a45; --stitch: #dcb27a; --tan1: #b98a58;
   font: 800 1rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); outline: none; user-select: none; -webkit-user-select: none; pointer-events: auto;
 }
@@ -9,7 +9,7 @@
 :is(#cook, #cookbook, :is(#cooked, #chopped)) button { min-height: 0; padding: 0; font: inherit; color: inherit; }
 :is(#cook, #cookbook) .shut { position: absolute; right: -.7rem; top: -.7rem; width: 2.6rem; height: 2.6rem; padding: .65rem !important; border: 3px solid var(--ink); border-radius: 50%; background: var(--button); }
 /* The rest of the screen makes room. */
-:is(body.at-pot, body.at-table) #hud > :is(#punch, #hotbar, #worn, #satchel, #tracks, #side, #map, #dash, #find-pages, #station-steps, #hearts, #level, #gathered, #hint, .over) { visibility: hidden; }
+:is(body.at-pot, body.at-table) #hud > :is(#punch, #hotbar, #worn, #satchel, #tracks, #side, #map, #dash, #station-steps, #hearts, #level, #gathered, #hint, .over) { visibility: hidden; }
 
 #cook { --p: min(.86px, (100vw - 1.6rem) / 760); position: fixed; z-index: 3; left: 50%; bottom: max(.9rem, env(safe-area-inset-bottom)); translate: -50% 0; width: calc(740 * var(--p)); padding: calc(22 * var(--p)) calc(26 * var(--p)) calc(24 * var(--p)); border: 3px solid var(--ink); border-radius: calc(40 * var(--p)); background: var(--strap); box-shadow: 0 5px 0 rgb(29 24 48 / .4); display: grid; justify-items: center; gap: calc(16 * var(--p)); }
 #cook::before { content: ""; position: absolute; inset: calc(8 * var(--p)); border: 2px dashed var(--stitch); border-radius: calc(32 * var(--p)); opacity: .75; pointer-events: none; }
@@ -79,10 +79,10 @@
 :is(#cooked, #chopped) .do button { padding: .75rem 1.2rem .6rem; font-size: 1.15rem; }
 :is(#cooked, #chopped) .soft:empty { display: none; }
 
-:is(#find-pages, #station-steps) { position: fixed; z-index: 1; left: .8rem; bottom: 8.6rem; width: 9rem; padding: .5rem; border: 3px solid var(--ink); border-radius: 1rem; background: var(--paper); font-size: .85rem; }
-:is(#find-pages, #station-steps) summary { cursor: pointer; }
-:is(#find-pages, #station-steps) button { display: block; width: 100%; margin-top: .3rem; min-height: 0; padding: .3rem .6rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--button); color: var(--ink); font: inherit; }
-:is(#find-pages, #station-steps) button:disabled { opacity: .45; }
+#station-steps { position: fixed; z-index: 1; left: .8rem; bottom: 8.6rem; width: 9rem; padding: .5rem; border: 3px solid var(--ink); border-radius: 1rem; background: var(--paper); font-size: .85rem; }
+#station-steps summary { cursor: pointer; }
+#station-steps button { display: block; width: 100%; margin-top: .3rem; min-height: 0; padding: .3rem .6rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--button); color: var(--ink); font: inherit; }
+#station-steps button:disabled { opacity: .45; }
 
 @media (prefers-reduced-motion: no-preference) { :is(#cooked, #chopped) { animation: dish-pop .35s cubic-bezier(.3, 1.5, .6, 1); } @keyframes dish-pop { from { scale: .5; opacity: 0; } } :is(#cooked, #chopped) .hero > img { animation: dish-hop 1.8s ease-in-out infinite; } @keyframes dish-hop { 50% { transform: translateY(-4%) rotate(2deg); } } }
 @media (max-aspect-ratio: 1/1) {
