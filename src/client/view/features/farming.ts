@@ -1,7 +1,7 @@
 // Planters and garden plots with their soil, dry or wet, what grows in them, and the drops when someone waters.
 import * as THREE from 'three';
 import { clamp, mix } from '../../../rules/numbers';
-import { cropOf, isWet, RIPE, WILD_KINDS, wildCrop, type CropId, type WildKind } from '../../../rules/crops';
+import { cropOf, isCovered, isWet, RIPE, WILD_KINDS, wildCrop, type CropId, type WildKind } from '../../../rules/crops';
 import { isChoose, isReap, type FarmingNews, type ReapNews } from '../../../rules/features/farming';
 import { fightOf } from '../../fight';
 import type { Blade, Game } from '../../game';
@@ -9,7 +9,7 @@ import { Batch } from '../ink';
 import { aboveYou } from '../mountain/ground';
 import { Moonshine } from '../moonshine';
 import { between, CARRY } from '../people';
-import { earth, planterBox, plotCorner, SOIL } from '../planter';
+import { earth, planterBox, plotCorner, shadeCover, SOIL } from '../planter';
 import { rattleOf } from '../rattle';
 import { bare, part } from '../shapes';
 import { Bits } from './bits';
@@ -51,10 +51,10 @@ function live(game: Game): Scene {
   const lilies = new Set<number>();
   const water = new Map<number, number>(), scoops = new Map<number, { at: number; way: number; far: number; had: number }>(), fight = fightOf(game);
   const ripples = new Batch(bare(part(new THREE.TorusGeometry(1, 0.07, 5, 40).rotateX(Math.PI / 2).scale(1, 0.3, 1), 0xb4ece6)), true);
-  const moonshine = new Moonshine(), CLOSE = 16; // tiles
+  const covers = new Batch(shadeCover()), moonshine = new Moonshine(), CLOSE = 16; // tiles
   const cuts = new Map<number, ReapNews & { at: number; cut: boolean }>(), bits = new Bits();
   let before = 0;
-  group.add(bits.mesh, drops.group, ripples.group, moonshine.mesh);
+  group.add(covers.group, bits.mesh, drops.group, ripples.group, moonshine.mesh);
   /** Down into the water with the pail, and up again with the water in it. */
   function scoop(now: number, falling: THREE.Matrix4[]) {
     const rings: THREE.Matrix4[] = [];
@@ -107,7 +107,7 @@ function live(game: Game): Scene {
     },
     welcome() { lilies.clear(); water.clear(); scoops.clear(); cuts.clear(); plants.welcome(); wets = new Map(); poured = new Map(); arrived = true; },
     frame(now) {
-      const lists = new Map<string, THREE.Matrix4[]>([...soils.keys()].map(key => [key, []])), here: Growing<CropId>[] = [], falling: THREE.Matrix4[] = [], clock = Date.now(), still = new Map<number, number>();
+      const lists = new Map<string, THREE.Matrix4[]>([...soils.keys()].map(key => [key, []])), here: Growing<CropId>[] = [], falling: THREE.Matrix4[] = [], clock = Date.now(), still = new Map<number, number>(), covered: THREE.Matrix4[] = [], ids: number[] = [];
       for (const thing of game.land.things.values()) {
         const wild = wildCrop(thing);
         if (wild) here.push({ id: thing.id, crop: wild, stage: !thing.state.gone ? RIPE : wild === 'moonmorel' || wild === 'moon_truffle' ? RIPE - 2 : RIPE - 1, x: thing.x, y: aboveYou(thing.x, thing.z), z: thing.z });
@@ -115,6 +115,8 @@ function live(game: Game): Scene {
         const { id, x, z, state } = thing, y = aboveYou(x, z), crop = cropOf(thing), wet = Number(state.wet);
         if (!arrived && wet > (wets.get(id) ?? 0) && wet > clock) poured.set(id, now);
         still.set(id, wet);
+        // Every cover is open to the same side, also in a plot, whose corners are turned.
+        if (isCovered(thing)) { covered.push(rattle.apply(new THREE.Matrix4().makeTranslation(x, y, z), id, 'stiff')); ids.push(id); }
         const since = now - (poured.get(id) ?? -Infinity);
         // It turns dark when the first drops are down.
         lists.get(`${isWet(thing, clock) && since > FALL_MS}/${!state.bed}`)!.push(rattle.apply(new THREE.Matrix4().makeTranslation(x, y, z), id, 'stiff'));
@@ -126,6 +128,7 @@ function live(game: Game): Scene {
       }
       wets = still; arrived = false;
       for (const [key, batch] of soils) batch.place(lists.get(key)!);
+      covers.place(covered, ids);
       scoop(now, falling);
       reap(now);
       drops.place(falling);

@@ -1,5 +1,5 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
-import { cookbook, cookSign, knowsDish, mixOf, roseText, whereToFind } from '../cooking-page';
+import { CARD_MS, cookbook, cookSign, knowsDish, mixOf, roseText, whereDish, whereToFind } from '../cooking-page';
 import { linesOfFood } from '../item-effects';
 import { TRY } from '../../address';
 import { boostOf } from '../../../rules/cooks';
@@ -42,7 +42,7 @@ export const cooking: StartScreen = app => {
     <button type="button" class="book">${BOOK}<span>Recipe book</span><b></b></button><button type="button" class="grow">Upgrade</button><button type="button" class="shut" aria-label="Leave the fire">${CROSS}</button>`;
   open.id = 'cookbook'; open.hidden = true; open.tabIndex = -1; open.setAttribute('role', 'dialog'); open.setAttribute('aria-label', 'Recipe book');
   open.innerHTML = `<div class="cover"><div class="left"><h2>Recipe book</h2><p class="found"></p><div class="dishes"></div></div><div class="right"></div><button type="button" class="shut" aria-label="Close the book">${CROSS}</button></div>`;
-  won.id = 'cooked'; won.hidden = true; won.setAttribute('role', 'dialog');
+  won.id = 'cooked'; won.hidden = true; won.setAttribute('role', 'status');
   grow.id = 'grow'; grow.hidden = true; grow.tabIndex = -1; grow.setAttribute('role', 'dialog'); grow.setAttribute('aria-label', 'Upgrade the station');
   hud.append(panel, open, won, grow);
   const get = <T extends HTMLElement = HTMLElement>(what: string, from: HTMLElement = panel) => from.querySelector<T>(what)!;
@@ -52,7 +52,7 @@ export const cooking: StartScreen = app => {
   let pointed: SpiceId | null = null;
   let at: number | null = null, mix: Part[] = [], season: SpiceId | null = null, book: Book = EMPTY_BOOK, shown: DishId = DISH_IDS[0]!;
   /** Until when it cooks here, and until when the last words stay. */
-  let busy = 0, words = '', said = 0;
+  let busy = 0, words = '', said = 0, wonFor = 0;
   const known = knowsDish;
   const left = (id: Part | SpiceId) => (game.bag[id] ?? 0) - mix.filter(m => m === id).length - (season === id ? 1 : 0);
   const fireNow = () => (at === null ? undefined : game.land.things.get(at)), step = () => { const fire = fireNow(); return fire ? stepOf(fire) : 1; };
@@ -125,7 +125,7 @@ export const cooking: StartScreen = app => {
     const tall = innerHeight > innerWidth, wide = [3.6, 4.9, 5.1, 5.4][step() - 1]!, down = (tall ? 0.75 : 0.95) + [0, 0.35, 0.25, 0.1][step() - 1]!;
     app.look({ x: fire.x + DOWN * down - 0.35, z: fire.z + DOWN * down - 0.35, wide, deep: [5.2, 6.2, 6.6, 7.6][step() - 1]! });
   }
-  function inert() { const top = !won.hidden ? won : !grow.hidden ? grow : !open.hidden ? open : at !== null ? panel : null; for (const other of hud.children) if (other instanceof HTMLElement) other.inert = top !== null && other !== top && !(top === won && other === panel); top?.focus({ preventScroll: true }); }
+  function inert() { const top = !grow.hidden ? grow : !open.hidden ? open : at !== null ? panel : null; for (const other of hud.children) if (other instanceof HTMLElement) other.inert = top !== null && other !== top; top?.focus({ preventScroll: true }); }
   function show(id: number | null) {
     if (at === id) return;
     at = id; mix = []; season = null; busy = 0; said = 0;
@@ -146,7 +146,7 @@ export const cooking: StartScreen = app => {
     if (at === null || go.disabled) return;
     const dish = dishOf(mix.map(plainPart));
     if (dish && DISHES[dish].how === 'board') { chop(); return; }
-    busy = performance.now() + COOK_MS + 1500; said = 0;
+    busy = performance.now() + COOK_MS + 1500; said = 0; won.hidden = true;
     app.ask('cooking', { fire: at, mix, ...(season && { season }) }); draw();
   }
   function done({ dish, item, many, season: spice, first, pair }: Extract<CookingNews, { done: unknown }>['done']) {
@@ -161,13 +161,11 @@ export const cooking: StartScreen = app => {
     shown = dish;
     const rose = roseText(), boosted = isShining(item), notes = [...(first ? ['It’s in your recipe book now.'] : []), ...(boosted ? [`Lasts ${LONGER} times as long.`] : []), ...(spice ? [spiceText(spice)] : []), ...(!first && !boosted && !spice && last.length && isPlatter(dish) ? ['Three of a kind makes it stronger.'] : [])];
     won.classList.toggle('fine', boosted);
-    won.setAttribute('aria-label', ITEMS[item].name);
     won.innerHTML = `${first || boosted ? `<b class="new">${boosted ? 'Boosted!' : 'New dish!'}</b>` : ''}<div class="hero"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#ffdf86"/><polygon points="${star(14, 82, 65)}" fill="#fff8dc"/></svg>${picture(item, false, true)}</div><h2>${many > 1 ? `${many} × ` : ''}${ITEMS[item].name}</h2>
-      <p>${isFood(item) ? linesOfFood(item).join('<br>') : ''}</p>${notes.map(line => `<p class="soft">${line}</p>`).join('')}${rose ? `<p class="rose">${rose}</p>` : ''}<div class="do">${isFood(item) ? '<button type="button" data-do="eat">Eat now</button>' : ''}<button type="button" data-do="keep">Put in bag</button></div>`;
-    won.dataset.dish = item; won.tabIndex = -1; won.hidden = false;
-    draw(); inert();
+      <p>${isFood(item) ? linesOfFood(item).join('<br>') : ''}</p>${notes.map(line => `<p class="soft">${line}</p>`).join('')}${rose ? `<p class="rose">${rose}</p>` : ''}${whereDish(game.bag, item)}`;
+    won.hidden = false; wonFor = performance.now() + (first || boosted || rose ? CARD_MS.new : CARD_MS.plain);
+    draw();
   }
-  function shut() { won.hidden = true; draw(); inert(); }
 
   shelf.addEventListener('click', e => { const id = (e.target as Element).closest<HTMLElement>('[data-add]')?.dataset.add; if (isPart(id) || isSpice(id)) plus(id); });
   // What a spice does shows before anyone spends it.
@@ -185,20 +183,15 @@ export const cooking: StartScreen = app => {
     else if (isDishId(dish)) { shown = dish; drawBook(); }
     else if (on.closest('.use')) { if (DISHES[shown].how === 'board') chop(); else { change([...DISHES[shown].mix]); turn(false); } }
   });
-  won.addEventListener('click', e => {
-    const what = (e.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do;
-    if (!what) return;
-    if (what === 'eat') { app.ask('food', { eat: won.dataset.dish }); show(null); } else shut();
-  });
   // While this is open, no key reaches the world behind it.
   addEventListener('keydown', e => {
     if (at === null || e.ctrlKey || e.metaKey || e.altKey) return;
     e.stopImmediatePropagation();
     const digit = /^Digit([1-6])$/.exec(e.code), button = document.activeElement instanceof HTMLButtonElement;
-    if (e.code === 'Escape' || (e.code === 'KeyE' && !e.repeat)) { if (!won.hidden) shut(); else if (!grow.hidden) plan(false); else if (!open.hidden) turn(false); else if (performance.now() >= busy) show(null); }
-    else if (won.hidden && open.hidden && grow.hidden && digit) plus(shelfNow()[Number(digit[1]) - 1]!);
-    else if (won.hidden && open.hidden && grow.hidden && e.code === 'Backspace') season ? change(mix, null) : change(mix.slice(0, -1));
-    else if (won.hidden && open.hidden && grow.hidden && e.code === 'Enter' && !button && !e.repeat) cook();
+    if (e.code === 'Escape' || (e.code === 'KeyE' && !e.repeat)) { if (!grow.hidden) plan(false); else if (!open.hidden) turn(false); else if (performance.now() >= busy) show(null); }
+    else if (open.hidden && grow.hidden && digit) plus(shelfNow()[Number(digit[1]) - 1]!);
+    else if (open.hidden && grow.hidden && e.code === 'Backspace') season ? change(mix, null) : change(mix.slice(0, -1));
+    else if (open.hidden && grow.hidden && e.code === 'Enter' && !button && !e.repeat) cook();
     else return;
     e.preventDefault();
   }, true);
@@ -248,6 +241,7 @@ export const cooking: StartScreen = app => {
       const fire = game.land.things.get(at), { x, z } = game.position;
       if (!fire || farFrom(fire, { x, z }) > USE_REACH + USE_SLACK) { show(null); return; }
       if (busy && now > busy) { busy = 0; draw(); }
+      if (!won.hidden && now > wonFor) won.hidden = true;
       if (said && now > said) { said = 0; draw(); }
       panel.style.setProperty('--done', busy ? String(Math.min(1, Math.max(0, 1 - (busy - 1500 - COOKING.reveal - now) / (COOK_MS - COOKING.reveal)))) : '0');
     },

@@ -3,7 +3,7 @@
 import { boostOf, cookLevel, COOKS } from '../../rules/cooks';
 import { DISH_IDS, DISHES, EMPTY_BOOK, isPlatter, PLACES, type Book, type DishId, type Ingredient } from '../../rules/dishes';
 import { isFood } from '../../rules/food';
-import { holds, ITEMS, listItems, type Items } from '../../rules/items';
+import { holds, ITEMS, listItems, type ItemId, type Items } from '../../rules/items';
 import { MADE } from '../../rules/station';
 import { linesOfFood } from './item-effects';
 import { picture } from './pictures';
@@ -26,6 +26,10 @@ export function cookSign(step: number | null): string {
   const says = step !== null ? `${percent(boostOf(step, learned))} in 100 dishes boosted` : boost ? `${percent(boost)} more in 100 dishes boosted` : 'Every new dish teaches you a lot';
   return `<div class="skill"><b aria-label="Cooking level ${level}">${level}</b><span>${name}</span><i role="img" aria-label="${next ? `${learned} of ${next.from} to the next level` : 'The highest level'}"><u style="width:${percent(full)}%"></u></i><small>${says}</small></div>`;
 }
+/** How long the card of a finished dish stays, in milliseconds, and longer when it tells something new. It has no buttons and lets every click through: the dish is in the bag already. */
+export const CARD_MS = { plain: 3200, new: 5500 } as const;
+/** Where the finished dish is. The server has put it there by the time this is asked, and lays it on the ground if the bag is full. */
+export const whereDish = (bag: Readonly<Items>, item: ItemId) => `<p class="soft kept">${bag[item] ? `In your bag: ${bag[item]}` : 'Your bag is full, so it lies beside you.'}</p>`;
 /** Says once that you reached a new level, or nothing. */
 export function roseText(): string {
   const { rose } = cookbook;
