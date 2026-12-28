@@ -68,6 +68,16 @@ it('teaches each cook, a dish that is new to them the most, and keeps it', () =>
   setSkill(s.adventure, s.ada, { learned: COOKS[1]!.from, made: ['glowcap_broth'] });
   s.time.luck = 0.01; s.cook(broth); s.done(); expect(s.bag()).toEqual({ glowcap_broth: 2, shining_glowcap_broth: 1 });
 });
+it('cooks a batch in one go: only as many as the step allows and for all of its price, and gives all of it back when it stops', () => {
+  const s = at(3, { glowcap: 20, dewberry: 4 }), broth = ['glowcap', 'glowcap', 'glowcap'], batch = (mix: string[], times: unknown, season?: string) => s.send('cooking', { fire: s.fire().id, mix, times, ...(season && { season }) });
+  batch(broth, 9, 'dewberry'); expect(s.bag()).toEqual({ glowcap: 11, dewberry: 1 });
+  s.done(); expect(s.bag()).toEqual({ glowcap: 11, dewberry: 1, glowcap_broth: 3 });
+  expect(skillOf(s.adventure, s.ada).learned).toBe(TEACHES.first + 2 * TEACHES.again);
+  // Not enough for the spice of a second one: nothing goes in.
+  batch(broth, 2, 'dewberry'); expect(s.bag().glowcap).toBe(11);
+  for (const times of [-2, 1.5, '3', null]) { batch(broth, times); s.done(); }
+  expect(s.bag()).toEqual({ glowcap: 2, dewberry: 1, glowcap_broth: 6 });
+});
 it('turns the chopping tables of before into their wood and stone, once', () => {
   const s = at(1, {}); s.adventure.add('chopping_table', SPOT.x + 3, SPOT.z);
   const lies = () => [...s.adventure.thingsOf('loot')].map(t => [t.state.item, t.state.count]);
