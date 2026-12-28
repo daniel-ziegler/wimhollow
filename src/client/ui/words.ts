@@ -22,7 +22,7 @@ const allOf = (kind: Kind) => (Object.keys(KINDS) as ItemId[]).filter(item => KI
 const state = (e: Element, find: string, capital = false): Word => ({ name: ELEMENTALS[e].stack, find, ...(capital && { capital: true as const }), get means() { return effectLines(stateEffects(e, RATE.bends(), RATE.of())); } });
 const lines = (...all: Effect[]) => effectLines(all);
 const rule = (...all: string[]) => all.map(bullet).join('');
-const pct = (part: number) => `<em>${Math.round(part * 100)}%</em>`, num = (n: number | string) => `<em>${n}</em>`;
+const pct = (part: number) => `<span class="num">${Math.round(part * 100)}%</span>`, num = (n: number | string) => `<span class="num">${n}</span>`;
 const GRUDGES: Effect[] = [{ when: 'hit', does: { k: 'grudge', much: GRUDGE.damage, per: 'damage' } }, { when: 'heal', does: { k: 'grudge', much: GRUDGE.heal, per: 'health' } }, { when: 'block', does: { k: 'grudge', much: GRUDGE.block } }];
 export const WORDS = {
   // What sets something off. Each of these words stands in WHENS in effect.ts too.

@@ -52,8 +52,8 @@
 #hud .fx > i.gains { border-left: .7rem solid #ffc93d; border-right: 0; }
 #hud .fx > i.pays { border-left: .7rem solid #e5322d; border-right: 0; }
 #hud .fx > i.sets { border-right: .7rem solid #4fc4b0; border-left: 0; }
-#hud .fx em, #hud .price em { font-style: normal; font-weight: 800; color: #2f6b3c; }
-#hud .fx.pays, #hud .fx.pays em { color: #c2261f; }
+#hud .fx .num, #hud .price .num { font-weight: 800; color: #2f6b3c; }
+#hud .fx.pays, #hud .fx.pays .num { color: #c2261f; }
 #hud .when { font-weight: 800; color: #8a4a12; }
 #hud .fx.pays .when { color: inherit; }
 #hud .fx small { font: inherit; font-size: .86em; color: #7a5130; }
