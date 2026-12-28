@@ -10,6 +10,7 @@ import { tuned } from '../tune';
 import { Blaze, BLAZE_SHADER, type Swung } from './blaze';
 import { ARROW_FIRE, ARROW_VERTEX, ArrowFire } from './arrow-fire';
 import { BALL_FIRE, BALL_VERTEX, BallFire } from './ball-fire';
+import { DROP_FIRE, DROP_VERTEX, FLYING_FIRE, FLYING_VERTEX, FlyingSlashes, SPROUT, STAR_LIGHT } from './flying-slash';
 import { linear, NOISE } from './field';
 import { aside } from './fx';
 import { LOOK, ORIGINAL, type Element, type Paint } from './look';
@@ -62,7 +63,12 @@ const TRAIL_VERTEX = /* glsl */`in vec2 aWay; out vec2 vAt; void main() { vAt = 
 /** x runs along the way of the tip in tiles, y from the tip toward the hand. */
 const TRAIL = /* glsl */`in vec2 vAt; uniform float uFrom, uTo;
 void main() {
+#if FLIES
+  // A slash that flies is pointed at both ends, and fullest in its middle.
+  float s = vAt.x, y = vAt.y, u = .86*smoothstep(0., 1., min(s - uFrom, uTo - s)/1.2), W = uWide, T = uTime, end = min(1., (1. - u)*14.); vec2 r = vec2(-1., 0.);
+#else
   float s = vAt.x, y = vAt.y, u = clamp((s - uFrom)/max(.01, uTo - uFrom), 0., 1.), W = uWide, T = uTime, end = min(1., (1. - u)*14.); vec2 r = vec2(-1., 0.);
+#endif
 #if ELEMENT == 0
   // One body of fire, whose outer side licks up into tongues that lean back.
   float lick = pow(ns(vec2(s*3.4 + y*2.6 + T*3.2, 4.)), 1.4), outer = -.06 - .4*lick*(1. - .55*u)*(.5 + .5*uRough), inner = W*.62*pow(u, .6)*(.6 + .7*ns(vec2(s*2.4 + T*2., 9.)));
@@ -103,7 +109,7 @@ void main() {
   float j = floor(s/.3), a = h1(vec2(j, 4.)); vec2 v = token(vec2(s - (j + .5)*.3, -(y + .28 + .12*a))/(.09*live + .001)); r = over(r, v);
 #else
   float thin = (KIND == 41 ? .05 : KIND == 43 ? .012 : KIND == 40 ? 0. : .018)*live - abs(y - .16*W - (KIND == 41 ? .07*sin(s*5.) : 0.)); if (thin > 0.) r = vec2(thin, KIND == 41 ? (thin < .016 ? .1 : .4) : .5);
-  float D = KIND == 41 ? .24 : KIND == 43 || KIND == 45 ? .3 : .21; for (int row = 0; row < 2; row++) for (int k = -1; k <= 1; k++) { float R = float(row), i = floor(s/D + R*.5) + float(k), a = h1(vec2(i, R + 2.)), at = (i + .5 - R*.5)*D; if (at > uTo || at < uFrom) continue;
+  float D = KIND == 41 ? .24 : KIND == 43 || KIND == 45 ? .3 : .21; for (int row = 0; row < 2; row++) for (int k = -1; k <= 1; k++) { float R = float(row); if (FLIES == 1 && R > .5) continue; float i = floor(s/D + R*.5) + float(k), a = h1(vec2(i, R + 2.)), at = (i + .5 - R*.5)*D; if (at > uTo || at < uFrom) continue;
     float big = (KIND == 43 ? .055 + .05*a : .12 + .05*a)*live*(KIND == 41 ? 1.15 : 1.), side = R*2. - 1.; if (big < .01) continue; float turn = KIND == 45 ? 3.1416 + (a - .5)*.6 : KIND == 41 ? side*.9 : KIND == 43 ? 0. : (a - .5)*1.6 + T*(a - .5)*5.;
     vec2 v = token(rot(turn)*vec2(s - at, y - W*(.16 + side*(KIND == 41 ? .13 : .1 + .16*a)))/big); r = over(r, v); }
 #endif
@@ -221,11 +227,11 @@ void main() {
 #endif
 }`;
 const names = ['uTime', 'uLeft', 'uWide', 'uRough', 'uGrain', 'uCore', 'uSolid', 'uStep', 'uFrom', 'uTo', 'uNear', 'uLit', 'uThick', 'uThin', 'uTongue', 'uOver', 'uLong', 'uTorn', 'uLicks', 'uEmbers', 'uMany', 'uFuller', 'uTaper', 'uLift', 'uSource', 'uThins'] as const;
-function paints(e: Element, vertexShader: string, fragment: string, front = 0) {
+function paints(e: Element, vertexShader: string, fragment: string, front = 0, flies = false) {
   const hot = !!WAKES[e] && !front && fragment !== TRAIL && fragment !== ONE_FLAME;
   const kind = LOOK[e].kind === 47 ? 43 : LOOK[e].kind; // A moonbeam's sword has the fireflies' edge.
   return new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, defines: { ELEMENT: ORDER[e], KIND: e === 'life' ? kind : 0, FRONT: front }, vertexShader, fragmentShader: HEAD + fragment, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...(hot && HEATS),
+    glslVersion: THREE.GLSL3, defines: { ELEMENT: ORDER[e], KIND: e === 'life' ? kind : 0, FRONT: front, FLIES: Number(flies) }, vertexShader, fragmentShader: HEAD + fragment, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...(hot && HEATS),
     uniforms: { ...Object.fromEntries(names.map(n => [n, { value: 0 }])), uColors: { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) }, uMap: { value: null }, uHeat: { value: null }, uBox: { value: new THREE.Vector4(-1, 1, 0, 1) }, uEnds: { value: new THREE.Vector2(0.2, 1) }, uGoes: { value: new THREE.Vector3() }, uHigh: { value: new THREE.Vector3(0, 1, 1) }, uLow: { value: new THREE.Vector3(0, 1, 1) } },
   });
 }
@@ -253,6 +259,8 @@ export function ballFire() {
   const fire = oneFlame(), paint = aside(() => paints('fire', BALL_VERTEX, BALL_FIRE)), all = new BallFire(fire, paint);
   return Object.assign(all, { frame(now: number, seconds: number) { all.step(seconds); tune(paint, 'fire', now); paint.uniforms.uSolid!.value = 1; fire.frame(now); } });
 }
+/** The slashes that fly, with what their elements make of them. Fire goes into `fire`, the one of all weapons. Call `frame` in each picture. */
+export const flyingSlashes = (fire: OneFlame) => new FlyingSlashes(fire, e => aside(() => (e === 'fire' ? paints(e, FLYING_VERTEX, FLYING_FIRE) : paints(e, TRAIL_VERTEX, TRAIL, 0, true))), aside(() => ({ fire: paints('fire', DROP_VERTEX, DROP_FIRE), radiance: paints('radiance', DROP_VERTEX, STAR_LIGHT), life: paints('life', DROP_VERTEX, SPROUT) })), tune);
 /** One of each, to make them ready before anybody swings. */
 export function edges(): THREE.Object3D[] {
   const square = new THREE.PlaneGeometry(1, 1), strip = new THREE.PlaneGeometry(1, 1); strip.setAttribute('aWay', strip.getAttribute('uv')); strip.deleteAttribute('uv'); strip.deleteAttribute('normal');
