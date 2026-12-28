@@ -1,5 +1,5 @@
 // What the right mouse button does with weapons that had nothing there before every main hand got both (SPIRIT in rules/spirit.ts). Only that switch lets anyone reach them.
-// The Wooden Sickle is thrown and comes back to the hand by itself. The Silver Hammer jumps forward and comes down with a slam. The Wooden Bow is drawn for one heavy arrow through everybody.
+// The Wooden Sickle is thrown and comes back to the hand by itself. The Silver Hammer jumps forward and comes down with a slam, right away or whenever the button is let go. The Wooden Bow is drawn for one heavy arrow through everybody.
 // Their blows are `special` in WEAPONS (combat.ts), and the arrow itself is in bow.ts. None has an element of its own: whatever is on the weapon works here as on its other hits, because all of it goes through zap() and STRUCK.
 import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';
@@ -21,18 +21,19 @@ export const THROW = { wait: 500, far: 6, out: 17, home: 13, wide: 0.6, caught: 
 /** How fast it goes now, in tiles for each second: slower and slower toward the far end, and faster again on its way home, so that it turns around softly. left: how far it still goes out. home: for how many milliseconds it has been on its way back, or null. */
 export const throwPace = (left: number, home: number | null) => (home === null ? THROW.out * (0.16 + 0.84 * clamp(left / 2.6) ** 0.7) : THROW.home * (0.12 + 0.88 * clamp(home / 260)));
 /** The Silver Hammer's jump forward, over everyone in the way. near, far: how far at least and at most. ahead: how far in front of them the hammer comes down. wide: how far around that it hits with all its weight.
- * ring: how far the ring goes, which stuns for so long and does this part of the damage. steps: which part of the way each step of the jump goes. It is over just before the blow lands. */
-export const SLAM = { wait: 700, near: 0.8, far: 4.5, ahead: 1.4, wide: 2.3, ring: 5, stuns: 1300, part: 0.5, steps: [0, 0, 0.03, 0.12, 0.2, 0.22, 0.2, 0.15, 0.08] };
-/** How far they jump so that the hammer comes down on a spot that is this many tiles away. */
-export const jumpTo = (away: number) => Math.round(Math.min(SLAM.far, Math.max(SLAM.near, away - SLAM.ahead)) * 100) / 100;
+ * ring: how far the ring goes, which stuns for so long and does this part of the damage. steps: which part of the way each step of the jump goes. It is over just before the blow lands.
+ * full: how long until it is charged all the way. Holding it is for the right moment, so a full charge brings only a little: `more` times the damage and the ring, and `further` tiles to jump. */
+export const SLAM = { wait: 700, near: 0.8, far: 4.5, ahead: 1.4, wide: 2.3, ring: 5, stuns: 1300, part: 0.5, full: 800, more: { damage: 1.3, ring: 1.15 }, further: 1, steps: [0, 0, 0.03, 0.12, 0.2, 0.22, 0.2, 0.15, 0.08] };
+/** How far they jump so that the hammer comes down on a spot that is this many tiles away. much: how far it was charged, from 0 to 1. */
+export const jumpTo = (away: number, much: number) => Math.round(Math.min(SLAM.far + SLAM.further * much, Math.max(SLAM.near, away - SLAM.ahead)) * 100) / 100;
 /** full: how long until the Wooden Bow is drawn all the way. From a tap to a full draw: damage as a part of the blow's own, and how far it throws whoever it goes through. */
 export const HEAVY = { wait: 500, full: 900, damage: [0.45, 1.5], push: [2, 8], reach: [8, 17] } as { wait: number; full: number; damage: [number, number]; push: [number, number]; /** In tiles. */ reach: [number, number] };
 /** How far it flies when it was drawn this far, from 0 to 1. */
 export const heavyReach = (much: number) => between(HEAVY.reach, much);
-export type Held = 'willow_bow';
+export type Held = 'bellringer' | 'willow_bow';
 /** How far one of them is charged after so many milliseconds, from 0 to 1. */
-export const heldFor = (_weapon: Held, ms: number) => clamp(ms / HEAVY.full);
-export const isHeld = (weapon: string | null): weapon is Held => weapon === 'willow_bow';
+export const heldFor = (weapon: Held, ms: number) => clamp(ms / (weapon === 'bellringer' ? SLAM : HEAVY).full);
+export const isHeld = (weapon: string | null): weapon is Held => weapon === 'bellringer' || weapon === 'willow_bow';
 const between = ([a, b]: readonly [number, number], t: number) => a + (b - a) * t;
 
 export type RightNews =
@@ -103,15 +104,15 @@ function release(adventure: Adventure, player: Player, weapon: Held) {
 }
 const holds = (adventure: Adventure, player: Player) => !isDown(adventure, player) && isHeld(weaponOf(wornBy(adventure, player)));
 
-/** The steps come from the browser, which stops in front of an enemy, and the server lends that many tiles for them. */
+/** The steps come from the browser, and the server lends that many tiles for them. The two may not agree to the millisecond on how long it was held, so it allows a little more. */
 const slam: Ability = {
   wait: SLAM.wait,
   use(adventure, player, { dir }, piece) {
-    const { jumps } = stateOf(adventure), far = Math.min(SLAM.far, jumps.get(player) ?? SLAM.far);
+    const { jumps } = stateOf(adventure), much = release(adventure, player, 'bellringer'), most = jumpTo(Infinity, clamp(much + 0.2)), far = Math.min(most, jumps.get(player) ?? most);
     jumps.delete(player);
     if (!special(adventure, player, dir, () => {
       const at = { x: player.x + Math.sin(dir) * SLAM.ahead, z: player.z + Math.cos(dir) * SLAM.ahead }, { damage: own, stagger, push } = WEAPONS.bellringer.special;
-      const damage = tenth(own * might(adventure, player, piece)), wide = SLAM.wide * piece.bigger, ring = Math.max(wide, SLAM.ring * piece.bigger), stuns = SLAM.stuns * piece.efficacy;
+      const damage = tenth(own * between([1, SLAM.more.damage], much) * might(adventure, player, piece)), wide = SLAM.wide * piece.bigger, ring = Math.max(wide, SLAM.ring * between([1, SLAM.more.ring], much) * piece.bigger), stuns = SLAM.stuns * piece.efficacy;
       tellTier(adventure, { t: 'toll', by: player.id, element: piece.element, x: round(at.x), z: round(at.z), far: round(ring) });
       let first = true;
       // The ring is there at once for the rules. It is seen running out.

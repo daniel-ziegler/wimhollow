@@ -4,7 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { STEP_MS } from '../rules/config';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { WAS_RESET, WAS_RETURNED } from '../rules/features/testing';
-import { ADVENTURES, isWorldName, LANDS, WORLDS, type LandName, type WorldName } from '../rules/lands';
+import { ADVENTURES, isLandName, isWorldName, LANDS, WORLDS, type LandName, type WorldName } from '../rules/lands';
 import { openAttempts } from './attempt-save';
 import { SaveError } from '../rules/adventure';
 import type { WorldMap } from '../rules/map';
@@ -28,8 +28,8 @@ export class WorldHost extends DurableObject<Env> {
   private over = false;
   private readonly world: WorldName;
   private readonly db: Database;
-  /** Making a land takes seconds, so the last one is kept for a reset. Nothing changes it. */
-  private land: { readonly name: LandName; readonly map: WorldMap } | undefined;
+  /** Making a land takes seconds, so the one that the world stands on is kept for a reset, and while it moves the one before too. Nothing changes them. */
+  private readonly lands = new Map<LandName, WorldMap>();
   private timer: ReturnType<typeof setInterval> | undefined;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -47,7 +47,7 @@ export class WorldHost extends DurableObject<Env> {
     this.health.started();
     this.db = db;
     // Everything else waits until this is over.
-    void ctx.blockConcurrencyWhile(() => this.fetchLand(WORLDS[name]));
+    void ctx.blockConcurrencyWhile(() => this.fetchLands(name));
   }
 
   private get room(): Room {
@@ -55,6 +55,11 @@ export class WorldHost extends DurableObject<Env> {
     return this.opened;
   }
 
+  /** The land of this world and, if its save still stands on an older one, that too. */
+  private async fetchLands(name: WorldName) {
+    const saved = this.db.run("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'wild_land'").length ? this.db.run('SELECT name FROM wild_land')[0]?.name : undefined;
+    await Promise.all([...new Set([WORLDS[name], ...(isLandName(saved) ? [saved] : [])])].map(land => this.fetchLand(land)));
+  }
   /** The land that the build made ahead (land-file.ts). Without it the world makes its land by itself, which takes several seconds. */
   private async fetchLand(name: LandName) {
     try {
@@ -62,12 +67,13 @@ export class WorldHost extends DurableObject<Env> {
       if (file.status === 404) { await file.body?.cancel(); return; }
       if (!file.ok || !file.body) throw new Error(`Status ${file.status}`);
       const bytes = await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-      this.land = { name, map: readLand(name, new Uint8Array(bytes)) };
+      this.lands.set(name, readLand(name, new Uint8Array(bytes)));
     } catch (error) { this.health.failed('The land made ahead was no use, so the world makes it again', error); }
   }
   private landOf(name: LandName): WorldMap {
-    if (this.land?.name !== name) this.land = { name, map: LANDS[name]() };
-    return this.land.map;
+    let map = this.lands.get(name);
+    if (!map) this.lands.set(name, map = LANDS[name]());
+    return map;
   }
 
   private open(name: WorldName, db: Database): Room {
@@ -75,7 +81,9 @@ export class WorldHost extends DurableObject<Env> {
     const adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), think: ADVENTURES[name].gear ? this.think() : undefined, failed: (what: string, error: unknown) => { console.error(`Error in ${what}. The rest of the world goes on`, error); this.health.failed(what, error); }, startOver: () => this.startOver(name, db), bringBack: () => this.bringBack(name, db) };
     const save = new Save(db);
     const moved = wild && moveLand(db, WORLDS[name], wild, save, adventure?.save, land => this.landOf(land));
-    return new Room(moved ?? this.landOf(wild?.land ?? WORLDS[name]), save, () => Date.now(), wild, adventure);
+    const stands = wild?.land ?? WORLDS[name], land = moved ?? this.landOf(stands);
+    for (const other of this.lands.keys()) if (other !== stands) this.lands.delete(other);
+    return new Room(land, save, () => Date.now(), wild, adventure);
   }
 
   /** An answer comes back later. If the world was reset meanwhile, nobody waits for it, and it must not reach the new save. */
