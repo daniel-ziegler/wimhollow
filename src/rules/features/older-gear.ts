@@ -37,8 +37,8 @@ function spotOf(board: Board, element: Element): Board | null {
 
 function exchange(adventure: Adventure, player: Player) {
   const key = adventure.key(player), bag = adventure.bag(player), has = olderIn(bag);
-  if (!Object.keys(has).length) return;
-  const gearNote = `gear:${key}`, boardNote = `patchwork:board:${key}`, gear = adventure.recall(gearNote) as Record<string, unknown> | undefined, board = adventure.recall(boardNote);
+  const gearNote = `gear:${key}`, boardNote = `patchwork:board:${key}`, gear = adventure.recall(gearNote) as Record<string, unknown> | undefined, board = adventure.recall(boardNote), some = Object.keys(has).length > 0;
+  if (!some && !gear?.offhand) return;
   keep(adventure, key, { bag: { ...bag }, gear: gear ?? null, board: board ?? null } as Note);
   const gives = insteadOf(has), pendant = OLDER_IDS.some(id => has[id] && (OLDER[id] as Older).pendant) && !listItems(bag).some(([item]) => energyIn(item));
   if (pendant) gives[PENDANT] = 1;
@@ -47,6 +47,7 @@ function exchange(adventure: Adventure, player: Player) {
   if (gear) adventure.remember(gearNote, { ...gear, weapon: at('weapon') ?? (shield && wearOf(shield) === 'weapon' ? shield : null), offhand: null, pendant: wore && isOlder(wore) ? (pendant ? PENDANT : null) : wore } as Note);
   const laid = unpack(board);
   if (laid) adventure.remember(boardNote, pack({ ...laid, pieces: laid.pieces.flatMap(p => (!isOlder(p.item) ? [p] : (OLDER[p.item] as Older).pendant && pendant ? [{ ...p, item: PENDANT }] : [])) }) as Note);
+  if (!some) return;
   adventure.take(player, has as Items);
   adventure.give(player, gives);
   // Their weapon keeps the element that it had, where there is room for the patch.

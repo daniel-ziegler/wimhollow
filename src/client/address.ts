@@ -22,7 +22,7 @@ const asked = query.get('world');
 export const WORLD: WorldName = isWorldName(asked) && (isSharedWorld(asked) || query.has('alone')) ? asked : __TRY__ ? 'prototype' : HOME;
 const shows = query.get('show');
 // Before anything asks what goes in which slot. Every world with gear has the newer kind, as on the server (room.ts). These pages for trying things are still about the one before.
-SPIRIT.on = shows === 'feel' ? query.get('gear') === 'new' : shows !== 'offhands' && shows !== 'between' && ADVENTURES[WORLD]?.gear === true;
+SPIRIT.on = shows !== 'offhands' && shows !== 'between' && ADVENTURES[WORLD]?.gear === true;
 /** Whether this is a world with nothing in it but what the link names. Then the page also leaves out what takes long and can't come up there. */
 export const APART = TEST !== null && isLone(query.get('world'));
 /** The same as text, for pages that show one thing: `show=mining` and so on. Empty in the ordinary game. */

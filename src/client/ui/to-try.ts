@@ -11,7 +11,7 @@ const PAGE = CRAFT ? 'craft' : 'feel', TRIED = `${PAGE}-hidden`, SAID = 'tests-s
 /** Pull requests from this one on join the list by themselves. */
 const SINCE = 584;
 export type State = 'new' | 'changed' | 'tried' | 'done';
-export interface ToTry { id: string; name: string; line: string; round: number; old: boolean; by: string; /** It is about the newer kind of gear. */ gear?: 'new'; tests?: 'running' | 'done'; /** What became better after it was first merged. */ better: string; said: string; /** Whether it can be set up with one press. */ sets: boolean }
+export interface ToTry { id: string; name: string; line: string; round: number; old: boolean; by: string; tests?: 'running' | 'done'; /** What became better after it was first merged. */ better: string; said: string; /** Whether it can be set up with one press. */ sets: boolean }
 type Merge = (typeof __MERGED__)[number];
 
 /** Whether a player can notice it here. */
@@ -24,7 +24,7 @@ export const LIST: readonly ToTry[] = [
   ...__MERGED__.filter(alone).map(m => ({ at: m.at, id: `pr-${m.n}`, name: m.title, line: '', round: 0, old: false, by: m.by, better: '', said: '', sets: false })),
   ...(CRAFT ? FRESH_CRAFT : FRESH).map(f => {
     const first = __MERGED__.findLast(m => m.brings.includes(f.id)), better = __MERGED__.find(m => m.betters === f.id && showsHere(m));
-    return { at: since(f.id), id: f.id, name: f.name, line: f.line, round: f.round ?? 0, old: !!f.old, by: f.by ?? first?.by ?? '', ...(f.tests && { tests: f.tests }), ...('gear' in f && f.gear && { gear: f.gear }), better: better?.title ?? '', said: f.said ?? '', sets: true };
+    return { at: since(f.id), id: f.id, name: f.name, line: f.line, round: f.round ?? 0, old: !!f.old, by: f.by ?? first?.by ?? '', ...(f.tests && { tests: f.tests }), better: better?.title ?? '', said: f.said ?? '', sets: true };
   }),
 ].filter((f, i, all) => !all.some((o, j) => o.id === f.id && (o.round > f.round || (o.round === f.round && j < i)))).sort((a, b) => b.at - a.at);
 

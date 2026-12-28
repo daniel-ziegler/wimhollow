@@ -9,6 +9,9 @@ export const GONE_ITEMS = {
   pincushion: { name: 'Pincushion', needs: { thistle_tuft: 4, soft_fur: 2 } },
   swallowtail: { name: 'Swallowtail', needs: { stone: 4, whirl_feather: 2, reed: 2 } },
   fiddlehead: { name: 'Fiddlehead', needs: { reed: 5, moon_moss: 2, glow_gem: 2 } },
+  // Patches that did little that others don't, taken out to keep the Patchwork easy to learn.
+  root_knot: { name: 'Root Knot', needs: { branch: 5, moon_moss: 2 } },
+  twine: { name: 'Twine', needs: { reed: 6, soft_fur: 1 } },
 } as const satisfies Record<string, { name: string; needs: Items }>;
 export type GoneId = keyof typeof GONE_ITEMS;
 export const GONE_IDS = Object.keys(GONE_ITEMS) as GoneId[];
