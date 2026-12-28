@@ -1,6 +1,6 @@
 // A thrown shield in the air: it lies flat, spins, and draws a ribbon of its own air behind it. Where it is comes from client/shield-flight.ts.
 import * as THREE from 'three';
-import { GUARD, THROW } from '../../../rules/features/shield';
+import { GUARD, SHIELDS, THROW } from '../../../rules/features/shield';
 import type { ItemId } from '../../../rules/items';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
@@ -16,6 +16,7 @@ import type { FeatureView, Scene } from './scene';
 /** turns: how often it spins in a second. tilt: how far it leans toward the camera, in radians, so that its face shows. wide: half of its trail, in tiles. */
 const LOOKS = tuned('silver_shield', 'The flying shield', { size: 1.15, turns: 5, tilt: 0.3, high: 0.6, wide: 0.24, strong: 1 }, { size: ['Size', 0.5, 2.5], turns: ['Turns a second', 0, 12], tilt: ['Leans toward you', 0, 1.2], high: ['How high it flies', 0.3, 1.2], wide: ['How wide its trail is', 0, 0.6], strong: ['How strong its trail is', 0, 1] });
 knobsFor('silver_shield', 'The throw', THROW, { far: ['How far it flies, tiles', 2, 10], fast: ['Speed on the way out', 5, 35], home: ['Speed on the way back', 5, 35], hangs: ['Waits where it turns, ms', 0, 400], back: ['Damage on the way back', 0, 1.5], wide: ['How wide it hits, tiles', 0.2, 1.5] });
+for (const item of ['acorn_shield', 'silver_shield'] as const) knobsFor(item, 'What it gives', SHIELDS[item], { health: ['Health', 0, 300], armor: ['Armor', 0, 100] });
 for (const item of ['acorn_shield', 'silver_shield'] as const) knobsFor(item, 'The block', GUARD, { out: ['Speed of a strike out of the block', 0.6, 2.5], answers: ['Time for the big blow after a Perfect Block, ms', 0, 3000], clean: ['Perfect Block: time after raising, ms', 100, 2000], half: ['Damage that still hurts', 0, 1], pace: ['Walking speed', 0.2, 1] });
 /** So far from whoever throws it the hand lets go and catches, in tiles. */
 const HAND = 0.55;

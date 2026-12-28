@@ -1,11 +1,10 @@
 // Who holds a shield up, and what it stops. What else happens with it is in guard.ts. It is a file of its own because combat.ts asks it too.
 import type { Adventure } from '../adventure';
+import { shieldSlot, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
 
 /** Every number of holding up a shield, whichever it is. Its taunt is TAUNT in grudges.ts. */
 export const GUARD = {
-  /** Health while it is worn. */
-  health: 40,
   /** A blow this soon after raising it is stopped whole: a clean block. Then that needs `wait` until it can happen again. In milliseconds. */
   clean: 1000, wait: 3000,
   /** A tap keeps it up this long, in milliseconds. Whoever holds on longer lowers it the moment they let go. */
@@ -25,6 +24,14 @@ export const GUARD = {
   /** So long after a clean block, in milliseconds, the next strike is the last one of the combo. */
   answers: 1200,
 } as const;
+/** What each shield gives whoever wears it, all the time and without holding it up. */
+export interface Gives { health: number; /** See `lessBy`. */ armor: number }
+export const SHIELDS = { acorn_shield: { health: 60, armor: 10 }, silver_shield: { health: 100, armor: 25 } } satisfies { [I in ItemId]?: Gives };
+const NOTHING: Readonly<Gives> = { health: 0, armor: 0 };
+export const givesOf = (item: ItemId): Readonly<Gives> => (SHIELDS as { [I in ItemId]?: Gives })[item] ?? SHIELDS.acorn_shield;
+export function givenBy(worn: Worn): Readonly<Gives> { const slot = shieldSlot(worn), item = slot && worn[slot]; return item ? givesOf(item) : NOTHING; }
+/** What part of each hit armor takes off. Every point makes health last 1% longer against hits, so more of it is always worth the same and nobody ever becomes invulnerable. */
+export const lessBy = (armor: number) => armor / (100 + armor);
 /** A shield that is thrown and comes back. far and wide: in tiles. fast and home: in tiles a second, on the way out and on the way back. hangs: how long it stays where it turns, in milliseconds. back: this part of its damage on the way back. near: so close to the hand it is caught. */
 export const THROW = { far: 5.5, wide: 0.5, fast: 17, home: 19, hangs: 70, back: 0.5, near: 0.55 };
 

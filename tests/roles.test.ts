@@ -139,7 +139,7 @@ describe('a shield as the weapon', () => {
   it('answers a Perfect Block with its last blow, and only then', () => {
     const { m, ada, hold } = armed('acorn_shield'), moves = () => m.news('combat').flatMap(n => (n.swing === ada.id ? [n.move] : [])), answer = () => m.ask(ada, 'combat', { punch: 0, seen: 0, answers: true });
     ada.facing = 0; answer(); m.run(3000); hold(true); m.run(100);
-    const before = healthOf(m.adventure, ada); hurtPlayer(m.adventure, ada, 10, Math.PI, 5, m.imp(X, Z + 1).id); expect(healthOf(m.adventure, ada)).toBe(before);
+    const before = healthOf(m.adventure, ada).health; hurtPlayer(m.adventure, ada, 10, Math.PI, 5, m.imp(X, Z + 1).id); expect(healthOf(m.adventure, ada).health).toBe(before);
     answer(); expect(moves()).toEqual([0, 2]);
   });
 });
