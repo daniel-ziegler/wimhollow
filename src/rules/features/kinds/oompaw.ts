@@ -25,6 +25,8 @@ export const HORN = {
 
 /** Its numbers. What only the new version has can be left out. */
 export type Horn = Loose<typeof HORN> & {
+  /** How far its blast goes, if not as far as in BLAST. */
+  further?: number;
   /** What its blast takes, straight and off a wall, if not as in BLAST. */
   hits?: { damage: number; bounced: number };
   /** A blow into the horn, from the front, in the last so many milliseconds before the blast plugs it. */
@@ -52,14 +54,14 @@ export const OOMPAW: Kind = {
 /** The way that each one has shown and keeps to. */
 const ways = new WeakMap<Imp, { way: Way; x: number; z: number; dir: number }>();
 /** Shows everyone where the blast will go. It shows it again if the Oompaw was pushed. */
-function aim(adventure: Adventure, imp: Imp): Way {
+function aim(adventure: Adventure, imp: Imp, further?: number): Way {
   const old = ways.get(imp);
   if (old && old.dir === imp.dir && Math.hypot(old.x - imp.x, old.z - imp.z) < 0.1) return old.way;
   const { land } = adventure, dx = Math.sin(imp.dir), dz = Math.cos(imp.dir);
   // A horn that sticks in a wall blows from in front of it.
   let out: number = HORN.long;
   while (out > 0.3 && (land.stopsShot(imp.x + dx * out, imp.z + dz * out, 0.12) || stoneAt(adventure, { x: imp.x + dx * out, z: imp.z + dz * out }, 0.12))) out -= 0.1;
-  const way = blastWay(land, cragsIn(adventure).stones.filter(s => s.up), { x: imp.x + dx * out, z: imp.z + dz * out }, imp.dir);
+  const way = blastWay(land, cragsIn(adventure).stones.filter(s => s.up), { x: imp.x + dx * out, z: imp.z + dz * out }, imp.dir, further);
   ways.set(imp, { way, x: imp.x, z: imp.z, dir: imp.dir });
   blow(adventure, imp, way, false);
   return way;
@@ -96,11 +98,11 @@ export function blower(H: Horn) { return (imp: Imp, step: KindStep): boolean => 
       if (who && aims) imp.dir += wrap(to(who) - imp.dir) * 0.35;
       turn(imp.dir, 14);
       memory.open = !breath && H.parry && t >= long - H.parry ? 1 : 0;
-      if (!breath && !aims) aim(adventure, imp);
+      if (!breath && !aims) aim(adventure, imp, H.further);
       if (t >= long) {
         imp.facing = imp.dir; set(breath ? 'toot' : 'blow');
         if (breath && H.gust) for (const p of adventure.players.values()) if (far(p) < toot.reach * step.reach && step.may(p) && sees(p)) step.hurt(p, H.gust, 0);
-        if (!breath) { blow(adventure, imp, aim(adventure, imp), true, H.hits ? damage => step.blow(damage === BLAST.damage ? H.hits!.damage : H.hits!.bounced) : step.blow); imp.vx = -Math.sin(imp.dir) * blast.kick; imp.vz = -Math.cos(imp.dir) * blast.kick; }
+        if (!breath) { blow(adventure, imp, aim(adventure, imp, H.further), true, H.hits ? damage => step.blow(damage === BLAST.damage ? H.hits!.damage : H.hits!.bounced) : step.blow); imp.vx = -Math.sin(imp.dir) * blast.kick; imp.vz = -Math.cos(imp.dir) * blast.kick; }
       }
       return true;
     }

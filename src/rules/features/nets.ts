@@ -9,7 +9,7 @@ import type { Feature } from './feature';
 /** Distances are in tiles, times in milliseconds. They can change while a net is out, in the combat lab. */
 export const NET = {
   /** In the air. The spot is marked all that time, and it doesn't follow you. */
-  flies: 700,
+  flies: 465,
   /** How far around the spot it catches, and what that takes from someone's health. */
   wide: 1.05, damage: 6,
   /** Someone in it can hardly move for `holds`, and goes at `slow` of their speed after that. It falls off by itself after `lasts`. */
@@ -17,39 +17,52 @@ export const NET = {
   /** So many swings of your own tear it, at most one for each `every`. One blow of a friend is enough. */
   tugs: 3, every: 220,
   /** Nobody throws another one at the same person until this long after the last one was thrown, or came off them. */
-  calm: 6000,
+  calm: 5000,
   /** One that caught nobody drops on whoever else stands there, and holds other enemies for this long. */
   tangles: 1500,
 };
 
+/** What it throws while no net may fly. Only one such rock is on its way to each person, however many throw. */
+export const ROCK = {
+  /** It holds the rock over its head for `wind`, and then the rock flies to where someone stood. That spot is marked. */
+  wind: 650, flies: 600,
+  /** How far around the spot it hits, and what it takes. Less than a slash of an imp. */
+  wide: 0.7, damage: 6, push: 0.4,
+  /** From one of its rocks to the next, and until anybody throws one at the same person again. */
+  every: 2600, calm: 1700,
+};
+
 /** What the browser hears. Times are in milliseconds. */
 export type NetNews =
-  | { t: 'cast'; id: number; x: number; z: number; to: [x: number, z: number]; flies: number; wide: number }
+  | { t: 'cast'; id: number; x: number; z: number; to: [x: number, z: number]; flies: number; wide: number; rock?: boolean }
   /** It came down. `held`: whom it caught, by player id. */
-  | { t: 'down'; id: number; x: number; z: number; wide: number; held: number[] }
+  | { t: 'down'; id: number; x: number; z: number; wide: number; held: number[]; rock?: boolean }
   /** Someone is in it. Sent again with every tug, and to whoever arrives. pace: how much of their speed they keep. */
   | { t: 'held'; who: number; left: number; of: number; pace: number }
   | { t: 'free'; who: number; /** Whether it was torn, by them or by a friend. */ torn: boolean };
 
 interface Spot { x: number; z: number }
-interface Flying { id: number; from: Spot; to: Spot; at: number; wide: number; damage: number }
+interface Flying { id: number; from: Spot; to: Spot; at: number; wide: number; damage: number; rock: boolean }
 interface Held { since: number; left: number; of: number; tight: boolean; /** When they last tugged at it, and the last swing that was looked at. */ tugged: number; swung: number; foe: Foe }
-interface Nets { next: number; flying: Flying[]; held: Map<Player, Held>; calm: Map<number, number> }
+interface Nets { next: number; flying: Flying[]; held: Map<Player, Held>; calm: Map<number, number>; /** The same for rocks. */ dodges: Map<number, number> }
 // One server can run several worlds, so each has nets of its own.
 const nets = new WeakMap<Adventure, Nets>();
-const netsIn = (adventure: Adventure) => nets.get(adventure) ?? nets.set(adventure, { next: 1, flying: [], held: new Map(), calm: new Map() }).get(adventure)!;
+const netsIn = (adventure: Adventure) => nets.get(adventure) ?? nets.set(adventure, { next: 1, flying: [], held: new Map(), calm: new Map(), dodges: new Map() }).get(adventure)!;
 const tell = (adventure: Adventure, news: NetNews, to?: Player) => adventure.news('nets', news as unknown as Note, to);
 
 /** Whether a net may be thrown at them now: not while one holds them or is on its way, and not right after one. */
 export const mayNet = (adventure: Adventure, player: Player) => { const { held, calm } = netsIn(adventure); return !held.has(player) && adventure.now >= (calm.get(player.id) ?? 0); };
+/** The same for a rock. Nobody throws any at someone who can't get out of the way. */
+export const mayRock = (adventure: Adventure, player: Player) => { const { held, flying, dodges } = netsIn(adventure); return !held.has(player) && !flying.some(f => !f.rock) && adventure.now >= (dodges.get(player.id) ?? 0); };
 export const isNetted = (adventure: Adventure, player: Player) => netsIn(adventure).held.has(player);
 
 /** Throws one from here to where they stand. reach: how big it is next to a Grunt's. */
-export function castNet(adventure: Adventure, from: Spot, at: Player, damage: number, reach = 1) {
-  const mine = netsIn(adventure), id = mine.next++, to = { x: round(at.x), z: round(at.z) }, wide = round(NET.wide * reach);
-  mine.calm.set(at.id, adventure.now + NET.calm);
-  mine.flying.push({ id, from: { x: from.x, z: from.z }, to, at: adventure.now + NET.flies, wide, damage });
-  tell(adventure, { t: 'cast', id, x: round(from.x), z: round(from.z), to: [to.x, to.z], flies: NET.flies, wide });
+export const castNet = (adventure: Adventure, from: Spot, at: Player, damage: number, reach = 1) => { netsIn(adventure).calm.set(at.id, adventure.now + NET.calm); cast(adventure, from, at, damage, NET.wide * reach, NET.flies, false); };
+export const castRock = (adventure: Adventure, from: Spot, at: Player, damage: number, reach = 1) => { netsIn(adventure).dodges.set(at.id, adventure.now + ROCK.calm); cast(adventure, from, at, damage, ROCK.wide * reach, ROCK.flies, true); };
+function cast(adventure: Adventure, from: Spot, at: Spot, damage: number, across: number, flies: number, rock: boolean) {
+  const mine = netsIn(adventure), id = mine.next++, to = { x: round(at.x), z: round(at.z) }, wide = round(across);
+  mine.flying.push({ id, from: { x: from.x, z: from.z }, to, at: adventure.now + flies, wide, damage, rock });
+  tell(adventure, { t: 'cast', id, x: round(from.x), z: round(from.z), to: [to.x, to.z], flies, wide, ...(rock ? { rock } : {}) });
 }
 
 const paceOf = (h: Held) => (h.tight ? NET.tight : NET.slow);
@@ -76,7 +89,7 @@ function free(adventure: Adventure, player: Player, torn: boolean) {
 
 export const netting: Feature = {
   joined(adventure, player) { for (const [who, h] of netsIn(adventure).held) share(adventure, who, h, player); },
-  left(adventure, player) { free(adventure, player, false); netsIn(adventure).calm.delete(player.id); },
+  left(adventure, player) { free(adventure, player, false); const { calm, dodges } = netsIn(adventure); calm.delete(player.id); dodges.delete(player.id); },
   step(adventure) {
     const mine = netsIn(adventure), { now } = adventure;
     for (const [player, h] of [...mine.held]) {
@@ -91,9 +104,15 @@ export const netting: Feature = {
     const landed = mine.flying.filter(f => now >= f.at);
     if (!landed.length) return;
     mine.flying = mine.flying.filter(f => now < f.at);
-    for (const { id, from, to, wide, damage } of landed) {
+    for (const { id, from, to, wide, damage, rock } of landed) {
+      const way = Math.atan2(to.x - from.x, to.z - from.z);
+      if (rock) {
+        for (const p of adventure.players.values()) if (far(p, to) < wide) hurtPlayer(adventure, p, damage, way, ROCK.push);
+        tell(adventure, { t: 'down', id, ...to, wide, held: [], rock });
+        continue;
+      }
       // A dash, a raised shield or whatever else keeps a blow away keeps this away too.
-      const caught = [...adventure.players.values()].filter(p => far(p, to) < wide && !mine.held.has(p) && hurtPlayer(adventure, p, damage, Math.atan2(to.x - from.x, to.z - from.z), 0) && !isDown(adventure, p));
+      const caught = [...adventure.players.values()].filter(p => far(p, to) < wide && !mine.held.has(p) && hurtPlayer(adventure, p, damage, way, 0) && !isDown(adventure, p));
       if (!caught.length) for (const o of impsIn(adventure).values()) if (far(o, to) < wide) stun(adventure, o, NET.tangles);
       tell(adventure, { t: 'down', id, ...to, wide, held: caught.map(p => p.id) });
       for (const p of caught) hold(adventure, p);

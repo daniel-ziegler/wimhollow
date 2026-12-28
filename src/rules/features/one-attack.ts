@@ -14,14 +14,17 @@ export type FoeId = ImpKind | GiantId;
 
 interface Attack { readonly name: string; /** What to do to see it, if standing there isn't enough. */ readonly tip?: string; /** Holds back the others of a small enemy, by the notes it keeps for itself. */ readonly holds?: (imp: Imp, now: number, full: number) => void }
 /** Later than any fight goes on. */
-const NEVER = 1e12;
+const NEVER = 9e15;
 /** Not before `more` from now. */
 const soon = (imp: Imp, key: string, at: number) => { imp.memory[key] = Math.min(imp.memory[key] ?? at, at); };
 
 /** Every attack there is. The ids of the giants' attacks are the names of what they do in their own files. */
 export const ATTACKS = {
   imp: { pounce: { get name() { return REMADE.on ? 'Slashes twice' : 'Pounce'; } } },
-  netter: { net: { name: 'Throws a net', tip: 'Stand still for it, then swing to tear it.' } },
+  netter: {
+    net: { name: 'Throws a net', tip: 'Stand still for it, then swing to tear it.', holds: imp => { imp.memory.rock = NEVER; } },
+    rock: { name: 'Throws rocks', holds: imp => { imp.memory.ready = NEVER; } },
+  },
   cub: { rush: { name: 'Rush and slash', tip: 'It waits until you look away from it.' } },
   hive: {
     fling: { name: 'Flings honey', holds: imp => { imp.memory.borne = 0; } },
