@@ -22,6 +22,9 @@ const LAST = 2.5;
 /** Down the screen, along the ground, and how much of a tile up is seen as one. */
 const DOWN = { x: 0.6691, z: 0.7431 }, UP = 0.8391;
 
+/** Something covers the screen that has to be read first. */
+export const isCovered = () => document.body.classList.contains('reading') || showing.waits || ['unlocked', 'gift'].some(id => { const e = document.getElementById(id); return e && !e.hidden; }) || document.getElementById('waking') !== null || isVictory();
+
 export const wim: StartScreen = (app: App) => {
   const { game } = app, mine = companionOf(game), fight = fightOf(game), bubble = document.createElement('div');
   /** Whether it has said that you can go on without it, as the rules keep it. null: they haven't said. */
@@ -54,8 +57,7 @@ export const wim: StartScreen = (app: App) => {
     talk();
     return true;
   };
-  /** Something covers the screen that has to be read or solved first. */
-  const isQuiet = () => { const { classList } = document.body, card = document.getElementById('unlocked'); return classList.contains('at-cairns') || classList.contains('reading') || showing.waits || [card, document.getElementById('gift')].some(e => e && !e.hidden) || document.getElementById('waking') !== null || isVictory(); };
+  const isQuiet = () => document.body.classList.contains('at-cairns') || isCovered();
   const away = () => Math.hypot(mine.at.x - game.position.x, mine.at.z - game.position.z);
   /** Whether it says that E talks to it. Where it leads you it speaks by itself, so there E only makes it say its short thing again. */
   const canTalk = () => mine.here && !mine.leading && still > STILL && !isBusy() && !isQuiet() && away() < REACH;

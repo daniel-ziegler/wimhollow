@@ -4,6 +4,7 @@
 import { TRY } from '../../address';
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import { goalsOf, hearGoals } from '../../goals';
+import { team } from '../team';
 import { kept } from '../pane';
 import './goals.css';
 import type { StartScreen } from './screen';
@@ -37,6 +38,7 @@ export const goals: StartScreen = app => {
   let heard = false, fresh = false;
   /** When you last had the tablet open. */
   let readAt = -Infinity;
+  const mates = team(app);
 
   function draw(now: number) {
     const reading = document.body.classList.contains('reading');
@@ -57,7 +59,7 @@ export const goals: StartScreen = app => {
     before = show ? Object.fromEntries(all.map(goal => [goal.step ?? goal.id ?? goal.text, goal.done])) : null;
   }
   return {
-    welcome() { told = NOTHING_TOLD; heard = fresh = false; before = null; readAt = -Infinity; draw(performance.now()); },
+    welcome() { told = NOTHING_TOLD; heard = fresh = false; before = null; readAt = -Infinity; mates.welcome(); draw(performance.now()); },
     news(news) {
       const { read } = told;
       told = news as GoalsNews;
@@ -66,6 +68,6 @@ export const goals: StartScreen = app => {
       if (heard && told.read && !read) fresh = true;
       heard = true;
     },
-    frame: draw,
+    frame(now) { draw(now); if (heard) mates.frame(now, told.guide); },
   };
 };

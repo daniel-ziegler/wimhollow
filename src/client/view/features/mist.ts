@@ -130,7 +130,7 @@ export class MistScene implements Scene {
     mine.frame(now);
     this.values.uTime.value = now / 1000 % 5000;
     this.values.uGap.value = this.gap(); this.values.uIsland.value = this.game.land.map.wild?.coast ? 1 : 0;
-    const at = this.game.me?.shown; this.values.uUp.value = at && this.game.land.beyond(at.x, at.z) ? 1 : 0;
+    const at = this.game.me?.shown; this.values.uUp.value = at && this.game.land.beyond(at.x, at.z) && !this.game.land.inMarket(at.x, at.z) ? 1 : 0;
     this.veil.frame(this.game, mine, now, elapsed);
     this.close.frame(this.values.uTime.value, mine.cover);
     const snores: THREE.Matrix4[] = [], questions: THREE.Matrix4[] = [];
