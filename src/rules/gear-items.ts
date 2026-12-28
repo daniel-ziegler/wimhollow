@@ -19,6 +19,7 @@ export const DISH_ITEMS = {
   wartlock_stew: { name: 'Wartlock Stew', group: 'plants' },
   silk_soup: { name: 'Silk Swirl Soup', group: 'plants' },
   cloud_pudding: { name: 'Tollstorm Pudding', group: 'plants' },
+  shooting_star_pie: { name: 'Shooting Star Pie', group: 'plants' },
 } as const satisfies Record<string, ItemInfo>;
 
 type Dishes = typeof DISH_ITEMS & { fine_star_salad: ItemInfo };
