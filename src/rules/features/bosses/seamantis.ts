@@ -11,13 +11,18 @@ import { Boss, HEAVY, LIGHT, steps } from './boss';
 import { ahead, cross, inLane, isIn, turnTo, wayTo, type Spot } from './marks';
 import { far, round } from '../../numbers';
 
+/** Three sweeps, one after the other, each with a step toward you before it. The last one reaches further and knocks you away. ?test=feel has sliders for these.
+ * first, second, third: how long each one is announced, in seconds. still: for how long before each one she no longer turns after you. step: how far she comes closer before each one. */
+export const SLASH = {
+  first: 0.75, second: 0.4, third: 0.55, still: 0.2, step: 1, radius: [3.3, 3.3, 3.9], arc: [1.1, 1.1, 1.35], again: 3,
+  get lands(): readonly [number, number, number] { return [this.first, this.first + this.second, this.first + this.second + this.third]; }, get lasts() { return this.first + this.second + this.third + 0.45; },
+};
 /** Everything to tune about her fight, in seconds and tiles. */
 export const MANTIS = {
   health: 450, radius: 2, body: 1.15, pace: 0.65, stagger: 110,
   /** One quick sweep with the closed scissors, for whoever is close. */
   swat: { lands: 0.75, lasts: 1.3, radius: 3.4, arc: 1.15 },
-  /** Three sweeps, one after the other, each with a step toward you before it. The last one reaches further and knocks you away. */
-  slash: { lands: [0.6, 1, 1.55], lasts: 2, radius: [3.3, 3.3, 3.9], arc: [1.1, 1.1, 1.35], step: 1.3, again: 3 },
+  slash: SLASH,
   /** She jumps up out of reach and comes down on you, and bounces off to come down again `next` later, once more below half her health. */
   pounce: { up: 0.45, lands: 1.25, next: 0.85, ends: 0.6, radius: 2.3, most: 8, again: 6 },
   /** A quick hop to another side of someone, in place of the pause after about every `often`th attack. It hurts nobody. */
@@ -142,7 +147,7 @@ export class Seamantis extends Boss {
       case 'slash': {
         const next = slash.lands.findIndex(t => now < t), left = next < 0 ? 0 : slash.lands[next]! - now;
         // She turns and steps in between the sweeps, and holds still just before each.
-        if (next >= 0 && left > 0.2) this.look(0.16);
+        if (next >= 0 && left > slash.still) this.look(0.16);
         if (next >= 0 && left > 0.1 && left < 0.32 && this.target && far(this, this.target) > 1.9) this.go(this.facing, slash.step / 0.22);
         if (now >= slash.lasts) this.done();
         break;
