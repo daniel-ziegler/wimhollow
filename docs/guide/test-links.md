@@ -13,6 +13,7 @@ What can be asked for, also together. Names are the ids in the code, `*5` is how
 | In the address | What it does |
 | --- | --- |
 | `wear=moonsliver,silver_knives,leather_boots,fire_pendant,buckle` | Puts these on: a main hand, an off-hand, boots, a pendant and one patch. Without a main hand it is the Wooden Sword |
+| `first` | The very first visit to the Patchwork: only the two white pockets, nothing on them yet. With `wear` and `bag=bramble_thorn` it is what a new player sees (`/?test=first-patch`) |
 | `bag=branch*10,gem_seed*3` | Has these in the bag |
 | `foes=imp*5,cub` | These come at once, up the screen from you, and again 2.5 seconds after the last one fell or you did. The ids are in `rules/features/kinds/index.ts`. `foes=wartlock`, `seamantis` or `bellwether` calls that giant |
 | `still` | The enemies only stand there, never hit back and never fall |

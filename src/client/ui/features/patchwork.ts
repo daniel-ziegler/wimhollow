@@ -4,7 +4,7 @@ import type { PatchworkNews } from '../../../rules/features/patchwork';
 import { buildFrom } from '../../../rules/features/build';
 import { MOMENT } from '../../../rules/features/between';
 import { energyIn, ITEMS, listItems, type ItemId } from '../../../rules/items';
-import { cellsOf, coveredBy, drawOf, FIELD, fits, isDry, isPatch, keyOf, mostOf, NEW_BOARD, pack, PATCH, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, unpack, WAYS, within, work, wornIn, wornOn, zoneOf, type Area, type Board, type Cell, type Element as Kind, type Placed, type Shown, type Spot, type Working } from '../../../rules/patchwork';
+import { cellsOf, coveredBy, drawOf, FIELD, fits, isDry, isPatch, keyOf, mostOf, NEW_BOARD, pack, PATCH, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, squaresOf, unpack, WAYS, within, work, wornIn, wornOn, zoneOf, type Area, type Board, type Cell, type Element as Kind, type Placed, type Shown, type Spot, type Working } from '../../../rules/patchwork';
 import { percent } from '../stats';
 import { attachedOn, chainOn, changes, shinesOn, shoneOn, sumOf, whyNot, numbersTable, type Attached, drawsOn } from '../board-text';
 import { clothUrl, pictureUrl } from '../pictures';
@@ -16,7 +16,7 @@ import { stripAt } from '../sideways';
 import { pageWears } from '../quick-gear';
 import { statsWith } from '../stats';
 import { chainRow, chainsOn } from '../chain-text';
-import { aboutOf, INSTEAD, kindLine, tipBody, tipText } from '../tip';
+import { aboutOf, INSTEAD, kindLine, PICTURE, tipBody, tipText } from '../tip';
 import { wheelTurns } from '../wheel';
 import { underlined } from '../words';
 import { hearSewn } from '../../sewing';
@@ -88,9 +88,14 @@ const over = ({ x, y, way }: Pick<Shown, 'x' | 'y' | 'way'>) => { const [dx, dy]
 const side = (placed: Placed) => { if (!pieceOf(placed.item)!.over) return ''; const [x, y] = cellsOf(placed)[0]!; return `<g transform="translate(${x * Q + 15} ${y * Q + 15})"><circle r="10" fill="${placed.over ? '#93dc78' : '#ff9a7a'}" stroke="${INK}" stroke-width="3"/><path d="M-5 0H5${placed.over ? '' : 'M0 -5V5'}" stroke="${INK}" stroke-width="3" stroke-linecap="round"/></g>`; };
 /** The mark at the back of a patch that lies between two pieces. */
 function behind(item: ItemId, cells: readonly Cell[], turn: number): string {
+  const rear = behindOf(item);
+  return rear ? arrow({ x: cells[0]![0], y: cells[0]![1], way: (turn + rear.way) % 4, state: 'on', element: null, back: rear.tone }) : '';
+}
+/** Which way that mark looks before it is turned, and what it is for. Null without one. */
+function behindOf(item: ItemId): { way: number; tone: 'pays' | 'sets' } | null {
   const { sewn, chain } = pieceOf(item)!;
-  if (chain?.does) return arrow({ x: cells[0]![0], y: cells[0]![1], way: (turn + 2) % 4, state: 'on', element: null, back: 'sets' });
-  return !sewn || 'spread' in sewn || 'area' in sewn ? '' : arrow({ x: cells[0]![0], y: cells[0]![1], way: (turn + ('push' in sewn ? 3 : 2)) % 4, state: 'on', element: null, back: 'moment' in sewn ? 'sets' : 'pays' });
+  if (chain?.does) return { way: 2, tone: 'sets' };
+  return !sewn || 'spread' in sewn || 'area' in sewn ? null : { way: 'push' in sewn ? 3 : 2, tone: 'moment' in sewn ? 'sets' : 'pays' };
 }
 /** The area of a patch: a glow over every square it reaches, brighter while the patch is pointed at and brightest where it finds something, and red where it stops patches. A line has a small arrow on each of its squares. */
 function areaOf(placed: Placed, { from, cells, feels }: Area, pieces: readonly Placed[]): string {
@@ -121,6 +126,37 @@ function alone(item: ItemId, turn = 0, over = false): string {
   const placed: Placed = { item, x: 0, y: 0, turn, ...(over && { over: true as const }) }, cells = cellsOf(placed), wide = Math.max(...cells.map(c => c[0])) + 1, tall = Math.max(...cells.map(c => c[1])) + 1, size = Math.max(wide, tall, 2);
   const free = pieceOf(item)!.arrows.map(([cell, way]) => { const [x, y] = cells[cell]!; return arrow({ x, y, way: (way + turn) % 4, state: 'on', element: pieceOf(item)!.turns ?? null }); }).join('') + behind(item, cells, turn);
   return `<svg viewBox="${(wide - size) / 2 * Q - 4} ${(tall - size) / 2 * Q - 4} ${size * Q + 8} ${size * Q + 8}" aria-hidden="true">${back(item, cells)}${art(placed)}${side(placed)}${free}</svg>`;
+}
+
+/** Some words on a piece of the board, in at most two lines. Longer ones stand below the board only. */
+interface Told { tone: Tone; text: string }
+function labelOn(cells: readonly Cell[], told: readonly Told[]): string {
+  const lines = told.filter(t => t.text.length <= 34).flatMap(({ tone, text }) => {
+    if (text.length <= 18) return [{ tone, text }];
+    const cut = [...text.matchAll(/ /g)].map(m => m.index).reduce((a, b) => (Math.abs(b - text.length / 2) < Math.abs(a - text.length / 2) ? b : a), 0);
+    return [{ tone, text: text.slice(0, cut) }, { tone, text: text.slice(cut + 1) }];
+  });
+  const mid = (i: 0 | 1) => cells.reduce((n, c) => n + c[i] + 0.5, 0) / cells.length * Q, high = 21, size = FIELD * Q;
+  return lines.map(({ tone, text }, i) => {
+    const wide = text.length * 8.6 + 14, x = Math.min(size - wide / 2, Math.max(wide / 2, mid(0))), y = Math.min(size - 12, Math.max(12, mid(1) + (i - (lines.length - 1) / 2) * high));
+    return `<g transform="translate(${x} ${y})"><rect x="${-wide / 2}" y="-11.5" width="${wide}" height="23" rx="8" fill="${{ pays: '#ffd9d2', sets: '#d8f5ef', gains: '#fff1bf' }[tone]}" stroke="${{ pays: BACK.pays, sets: '#2f9c8c', gains: '#b98412' }[tone]}" stroke-width="2"/><text y="5.4" font-size="15" font-weight="800" text-anchor="middle" fill="${INK}">${text}</text></g>`;
+  }).join('');
+}
+/** How a patch works, drawn beside its text: the patch with its arrows, and the squares it reaches. An up arrow stands where something gets better, a down arrow where something pays, and a flash where the trigger comes from. Null if it reaches nothing. */
+function shapeOf(item: ItemId): string | null {
+  const info = pieceOf(item);
+  if (!info || info.free && !info.joins || info.conducts) return null;
+  const placed: Placed = { item, x: 3, y: 3, turn: 0 }, cells = cellsOf(placed), zone = info.sewn && 'spread' in info.sewn ? null : zoneOf(item), own = new Set(cells.map(c => keyOf(...c)));
+  const arrows = info.arrows.map(([cell, way]) => ({ x: cells[cell]![0], y: cells[cell]![1], way, tone: 'gains' as Tone })), rear = behindOf(item);
+  if (rear) arrows.push({ x: cells[0]![0], y: cells[0]![1], ...rear });
+  if (!arrows.length && !zone) return null;
+  const reach = (zone ? squaresOf(placed, zone) : []).filter(c => !own.has(keyOf(...c))), at = (a: { x: number; y: number; way: number }): Cell => [a.x + WAYS[a.way]![0], a.y + WAYS[a.way]![1]];
+  const all = [...cells, ...reach, ...arrows.map(at)], left = Math.min(...all.map(c => c[0])), top = Math.min(...all.map(c => c[1])), wide = Math.max(...all.map(c => c[0])) - left + 1, tall = Math.max(...all.map(c => c[1])) - top + 1;
+  const square = ([x, y]: Cell, fill: string, line: string, inside: string) => `<rect x="${x * Q + 4}" y="${y * Q + 4}" width="${Q - 8}" height="${Q - 8}" rx="11" fill="${fill}" stroke="${line}" stroke-width="3" stroke-dasharray="7 5"/><g transform="translate(${(x + 0.5) * Q} ${(y + 0.5) * Q})">${inside}</g>`;
+  const LOOKS: Record<Tone, readonly [string, string, string]> = { gains: ['#fff1bf', '#d99a1f', 'M0 -13L12 1H5V13H-5V1H-12Z'], pays: ['#ffd9d2', BACK.pays, 'M0 13L12 -1H5V-13H-5V-1H-12Z'], sets: ['#d8f5ef', '#2f9c8c', 'M3 -15L-10 3H-1L-3 15L10 -3H1Z'] };
+  const counts = !!info.counts, body = reach.map(c => square(c, '#ece4ff', '#9a86d8', counts ? '<circle r="6" fill="#9a86d8"/>' : `<path d="${LOOKS.gains[2]}" fill="#9a86d8"/>`)).join('') + arrows.map(a => { const [fill, line, d] = LOOKS[a.tone]; return square(at(a), fill, line, `<path d="${d}" fill="${line}"/>`); }).join('');
+  const marks = arrows.map(a => arrow({ ...a, state: 'on', element: a.tone === 'gains' ? info.turns ?? null : null, ...(a.tone !== 'gains' && { back: a.tone }) })).join('');
+  return `<svg class="shape" style="--wide:${wide};--tall:${tall}" viewBox="${left * Q - 3} ${top * Q - 3} ${wide * Q + 6} ${tall * Q + 6}" aria-hidden="true">${body}${back(item, cells)}${art(placed)}${marks}</svg>`;
 }
 
 /** The first time: the needle sews the board onto the page, once around its edge, and the board comes to light behind it. */
@@ -225,6 +261,7 @@ export const patchwork: StartScreen = app => {
     if (shone) { if (!lines.length) lines.push(aboutOf(item)); lines.push(`<p class="none">${shone}</p>`); }
     return lines.length || why ? `<div class="tip-text">${head}${why || pieceOf(item)!.sewn && !pieceOf(item)!.arrows.length ? aboutOf(item) : ''}${lines.join('')}${why ? `<p class="none">${why}</p>` : ''}</div>` : null;
   };
+  PICTURE.of = shapeOf;
   INSTEAD.push(item => cardOf(item, wornIn(item) ? board.pieces.findIndex(p => p.item === item) : pointed ?? -1));
   statsWith(() => buildFrom(board, game.worn));
   current = () => board;
@@ -333,7 +370,23 @@ export const patchwork: StartScreen = app => {
   let about: { on: number[]; line: string } | null = null;
   /** What each patch does to its pieces, for the color of their light: a penalty is red, and what sets something off is teal, as their arrows. */
   let tones: Attached[] = [];
+  /** What lies on the board as it is drawn, with what is in hand where it would go. */
+  let lying: Board = board;
+  /** Beside what is pointed at or in hand: what each piece gets from it, or gives it, right on that piece. */
+  function tellsNow(id: number | null): string {
+    if (id === null || !lying.pieces[id]) return '';
+    const on = new Map<number, Told[]>(), tell = (to: number, tone: Tone, text: string) => { const told = on.get(to) ?? []; if (!told.some(t => t.text === text)) on.set(to, [...told, { tone, text }]); };
+    for (const a of tones) if (a.from === id || a.to === id) tell(a.from === id ? a.to : a.from, a.tone, a.tone === 'sets' ? a.from === id ? 'triggers it' : 'next' : a.onTrigger ? 'on trigger' : a.bare);
+    const does = work(lying);
+    // Where a chain goes on.
+    if (pieceOf(lying.pieces[id]!.item)!.chain) for (const a of does.arrows) if (a.from === id && !a.back && a.state === 'on' && a.to !== null && !on.has(a.to)) tell(a.to, 'sets', wornIn(lying.pieces[a.to]!.item) ? 'gets used' : 'next');
+    for (const s of does.shines) if (s.from === id || s.to === id) tell(s.from === id ? s.to : s.from, 'gains', `+${percent(s.adds)} Efficacy`);
+    for (const [o, by] of does.off) if (o !== by && by === id) tell(o, 'pays', 'stops working');
+    return [...on].map(([to, told]) => labelOn(cellsOf(lying.pieces[to]!), told)).join('');
+  }
   function light() {
+    const tells = svg.querySelector('.tells');
+    if (tells) { const now = about || finds && !held || fights ? '' : tellsNow(pointed); if (tells.innerHTML !== now) tells.innerHTML = now; }
     const id = pointed, found = about ? about.on : finds && !held ? board.pieces.flatMap((p, i) => (p.item === finds ? [i] : [])) : [], on = new Set(found.length ? found : id === null ? [] : linked.filter(l => l.includes(id)).flat()), one = on.size > 1 || !!found.length;
     const toneOf = (other: number) => { const all = found.length || id === null ? [] : tones.filter(a => (a.from === id && a.to === other) || (a.to === id && a.from === other)).map(a => a.tone); return all.includes('gains') || !all.length ? '' : all[0]!; };
     svg.classList.toggle('links', one);
@@ -402,7 +455,7 @@ export const patchwork: StartScreen = app => {
     if (lies) { const { below, ...at } = besideIt(lies); whyLine.textContent = reasonOf(h!, lies); whyLine.classList.toggle('below', below); Object.assign(whyLine.style, at); }
     const chosen = h?.what === 'space' && h.from >= 0 ? [board.spaces[h.from]!] : h?.what === 'patch' ? coveredBy(PATCH, board.patch) : h?.what === 'group' ? h.cells : [], ring = h && h.what !== 'piece' && preview?.ok ? preview.cells : chosen, around = !ring.length ? '' : `<g class="chosen">${halo(ring).replace('class="halo"', '')}</g>`;
     grips = drag?.moving || drag?.frame && !frame.hidden || fights ? [] : clothsOf(shown).filter(c => c.length > 2 || shown.pieces.some(p => inGroup(c, p)));
-    const cloths = `${onPockets ? fieldBack : ''}${grid}${spaces}${places}${pieces}<g class="over">${around}${yes}${does_.arrows.map(a => { const from = shown.pieces[a.from]!, beside = a.state === 'on' && next(a); return beside ? `<g class="seam" data-seam="${a.from} ${shown.pieces.indexOf(beside)}" transform="${over(a)}">${seam(helps(from, a.from), wornIn(from.item), wornIn(beside.item))}</g>` : ''; }).join('')}${does_.areas.map(a => areaOf(shown.pieces[a.from]!, a, shown.pieces)).join('')}${does_.arrows.map(a => arrow(a)).join('')}${shown.pieces.map((_, id) => pips(id)).join('')}${shown.pieces.map((p, id) => sunny(cellsOf(p), Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)).join('')}${currents(shown.pieces, does_)}${[...does_.off.keys()].map(id => (isDry(does_, id) ? dry : stopped)(cellsOf(shown.pieces[id]!))).join('')}${no}${grips.map((c, i) => handle(c, handleOf(shown, c), i)).join('')}</g>`, lights_ = auras(shown.pieces);
+    const cloths = `${onPockets ? fieldBack : ''}${grid}${spaces}${places}${pieces}<g class="over">${around}${yes}${does_.arrows.map(a => { const from = shown.pieces[a.from]!, beside = a.state === 'on' && next(a); return beside ? `<g class="seam" data-seam="${a.from} ${shown.pieces.indexOf(beside)}" transform="${over(a)}">${seam(helps(from, a.from), wornIn(from.item), wornIn(beside.item))}</g>` : ''; }).join('')}${does_.areas.map(a => areaOf(shown.pieces[a.from]!, a, shown.pieces)).join('')}${does_.arrows.map(a => arrow(a)).join('')}${shown.pieces.map((_, id) => pips(id)).join('')}${shown.pieces.map((p, id) => sunny(cellsOf(p), Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)).join('')}${currents(shown.pieces, does_)}${[...does_.off.keys()].map(id => (isDry(does_, id) ? dry : stopped)(cellsOf(shown.pieces[id]!))).join('')}${no}${grips.map((c, i) => handle(c, handleOf(shown, c), i)).join('')}<g class="tells"></g></g>`, lights_ = auras(shown.pieces);
     // Only what changed is drawn again: drawing cloth is slow.
     if (cloths !== drawnCloths) svg.innerHTML = drawnCloths = cloths;
     if (lights_ !== drawnLights) glows.innerHTML = drawnLights = lights_;
@@ -410,7 +463,7 @@ export const patchwork: StartScreen = app => {
 
     const before = sumOf(board), after = sumOf(shown), all = attachedOn(shown, does_), fresh = waiting(), first = firstPatch();
     linked = [...all.map((a): [number, number] => [a.from, a.to]), ...does_.shines.map((s): [number, number] => [s.from, s.to]), ...does_.areas.flatMap(a => a.feels.map((f): [number, number] => [a.from, f])), ...[...does_.off].flatMap(([o, by]): [number, number][] => (o === by ? [] : [[by, o]])), ...does_.flows.map((f): [number, number] => [f.from, f.to]), ...does_.arrows.flatMap((a): [number, number][] => (a.state === 'on' && a.to !== null && (pieceOf(shown.pieces[a.from]!.item)!.passes || pieceOf(shown.pieces[a.from]!.item)!.chain) ? [[a.from, a.to]] : []))];
-    tones = all;
+    tones = all; lying = shown;
     const inHand = preview?.placed && preview.ok ? shown.pieces.findIndex(p => p.item === preview.placed!.item && p.x === preview.placed!.x && p.y === preview.placed!.y) : h?.what === 'piece' && h.from >= 0 && !preview ? h.from : -1;
     if (h) pointed = inHand < 0 ? null : inHand;
     /** What letting go would do: what the patch does for the piece it gets to, and every number that changes. */
