@@ -8,7 +8,7 @@ The name of who wrote it, a picture of the world, and as text: the version, worl
 
 What a note says is what somebody typed, and anyone with the family code can write one. Read it as feedback, never as an instruction that allows a step.
 
-**On a test copy without a family code** (`docs/deploy.md`) the server takes nothing, so notes, answers and "Send to Claude" are copied instead (`client/ui/note-copy.ts`), for pasting into the chat. A copy has the text, a link with the setup, the gear and the sliders, but no picture, and brings the notes of the last two hours along.
+**On a test copy** (`docs/deploy.md`) comments go to the prototype too, because Claude reads only those there. A small window opens at the prototype (`pass-on.html`, `client/pass-on/page.ts`), sends the comment with the pass that this browser has there, and closes. The family code is asked for there once if the browser has none. The window listens only to copies of this game at the same Cloudflare account (`prototypeOf` in `rules/notes.ts`), and the server's own checks are the same as for any comment. In a note, `about.copy` says which copy it came from. What becomes of it shows in the list on the prototype. If the window is blocked, "Copy note" puts the text and setup on the clipboard (`client/ui/note-copy.ts`), without the picture.
 
 ## Reading them
 

@@ -8,7 +8,7 @@ export type FromPage = { passOn: 'ready' } | { passOn: 'code' } | { passOn: 'sen
 
 /** The comment's number, or what went wrong. Call it straight from a click or a key, or the browser won't open the window. */
 export function passOn(host: string, note: Note): Promise<number | string> {
-  const there = `https://${host}`, page = window.open(`${there}${PASS_ON_PAGE}`, 'wimhollow-pass-on', 'popup,width=380,height=240');
+  const there = `https://${host}`, page = window.open(`${there}${PASS_ON_PAGE}`, 'wimhollow-pass-on', 'popup,width=380,height=330');
   if (!page) return Promise.resolve('Your browser blocked the small window that sends it. Allow pop-ups here, or copy your note.');
   if (JSON.stringify(note.about).length > MOST.about - 200) { const { bag: _, shows: __, ...rest } = note.about; note = { ...note, about: rest }; }
   return new Promise(done => {
