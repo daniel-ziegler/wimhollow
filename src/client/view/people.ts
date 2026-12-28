@@ -772,7 +772,7 @@ export class PeopleView {
         const to = away.copy(at).sub(parts.armL.position), long = Math.min(1.7, Math.max(0.8, to.length() / 9.1));
         parts.armL.scale.set(1.08, long, 1.08);
         aim.setFromUnitVectors(fold3.set(-0.43, -8.4 * long, 3.67).normalize(), to.normalize());
-        parts.armL.quaternion.copy(usual).slerp(aim, Math.min(1, drawn * 4));
+        parts.armL.quaternion.copy(usual).slerp(aim, Math.min(1, drawn * 2.8)); // any faster and it is at the grip within one picture
       }
       // Before the other hand takes hold. The steps aren't known yet, so it stays a little higher.
       if (!held?.lie && (kinOf(thing.item) === 'greatsword' || thing.item === 'edelweiss_spear')) clears(up, thing.joint, thing.shape, slide / SIZE, 1 - (held?.strikes ?? 0), CLEAR.high + 1, hop - drop);
