@@ -20,7 +20,7 @@ interface Word { name: string; /** Its stacks are this element's. */ readonly st
 /** Every patch of a kind by its name. */
 const allOf = (kind: Kind) => (Object.keys(KINDS) as ItemId[]).filter(item => KINDS[item] === kind).map(item => ITEMS[item].name).join(', ');
 /** What the stacks of an element do, for whoever reads it. What applies them is what the tooltip says. */
-const state = (e: Element, find: string, capital = false): Word => ({ name: ELEMENTALS[e].stack, state: e, find, ...(capital && { capital: true as const }), get means() { return effectLines(stateEffects(e, RATE.bends(), RATE.of()).slice(1)); } });
+const state = (e: Element, find: string, capital = false): Word => ({ name: ELEMENTALS[e].stack, state: e, find, ...(capital && { capital: true as const }), get means() { return effectLines(stateEffects(e, RATE.bends()).slice(1)); } });
 const lines = (...all: Effect[]) => effectLines(all);
 const rule = (...all: string[]) => all.map(bullet).join('');
 const pct = (part: number) => `<span class="num">${Math.round(part * 100)}%</span>`, num = (n: number | string) => `<span class="num">${n}</span>`;
