@@ -136,7 +136,7 @@ export class BellwetherFigure extends BossFigure {
       neckX += down * 0.66; pitch += down * 0.08; forward = -back * 0.75; y -= back * 0.24; tall = -back * 0.12;
       swing[1]! += Math.sin(age * 12) * 0.4 * scrape; lift[1] = Math.max(0, Math.cos(age * 12)) * 0.18 * scrape;
       // Long bounds: it gathers its legs under it, and throws them out.
-      if (run) { const g = stride * 0.36, bound = Math.sin(g) ** 2; y += bound * 0.55; pitch += Math.sin(g * 2 + 0.5) * 0.24; tall = Math.cos(g * 2) * 0.06; neckX -= Math.sin(g * 2) * 0.12; for (let i = 0; i < 4; i++) { swing[i] = Math.sin(g * 2 + (i > 1 ? 2.5 : 0) + (i % 2) * 0.35) * 0.5; lift[i] = bound * 0.2; } }
+      if (run) { const g = stride * 0.23, bound = Math.sin(g) ** 2; y += bound * 0.55; pitch += Math.sin(g * 2 + 0.5) * 0.24; tall = Math.cos(g * 2) * 0.06; neckX -= Math.sin(g * 2) * 0.12; for (let i = 0; i < 4; i++) { swing[i] = Math.sin(g * 2 + (i > 1 ? 2.5 : 0) + (i % 2) * 0.35) * 0.5; lift[i] = bound * 0.2; } }
     } else if (act === 'toll') {
       // It rears up and comes down for each stroke.
       const { lands, second } = RAM.toll, strokes = typeof more.strokes === 'number' ? more.strokes : 1, n = Math.min(strokes - 1, Math.max(0, Math.floor((age - lands - 0.12) / second) + 1)), after = n > 0 ? age - lands - 0.12 - (n - 1) * second : -1, wind = after >= 0 ? second - 0.12 : lands, t = after >= 0 ? after : age;

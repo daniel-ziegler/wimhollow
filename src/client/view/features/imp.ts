@@ -10,7 +10,7 @@ import { kindOf } from '../../../rules/features/kinds';
 import type { Strip } from './figures';
 import { ROCK } from '../../../rules/features/nets';
 import { reactsOf } from '../../../rules/features/reacts';
-import { hump, past } from './beast';
+import { hump } from './beast';
 import { springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { ball, even, eye, onEgg, petal, piece, softBrow, spot } from '../face';
@@ -116,12 +116,16 @@ let held: { bundle: THREE.BufferGeometry; open: THREE.BufferGeometry; rock: THRE
 
 // Marked like people, so that nobody's see-through version shows on top of an imp.
 
+/** How a Snare imp throws a rock: how long the arm takes to come over, where it lets go, as an angle that is 0 straight up and grows to the front, and how big the rock is. */
+const HURLS = 150, LETS_GO = 0.75, ROCK_SIZE = 1;
+const OUT_RIGHT = new THREE.Vector3(-1, 0, 0), AIMS = new THREE.Vector3();
+
 export class ImpFigure {
   readonly group = new THREE.Group();
   private readonly body = new THREE.Group();
   private readonly hair = new THREE.Group();
   /** Drawn over the imp when it is hit, and while it is about to jump. */
-  private readonly flash = flashOf();
+  private readonly flash = flashOf(); private readonly still = flashOf();
   private readonly calm; private readonly angry; private readonly ouch; private readonly feet; private readonly arms;
   private stride = 0;
   /** What a Snare imp holds: its net rolled up, the one that it whirls over its head, and a rock. */
@@ -152,15 +156,17 @@ export class ImpFigure {
       this.streak.visible = false; this.streak.renderOrder = 3; this.streak.position.y = 13; this.group.add(this.streak);
     }
     if (snare) {
+      this.still.visible = false;
       const { bundle, open, rock } = held ??= { bundle: bundleShape(), open: netShape(), rock: rockShape() };
       this.bundle = add(bundle, this.arms[1]!); this.bundle.position.set(-9, -1, 1); this.bundle.scale.setScalar(1 / UNIT);
-      this.net = add(open, this.group); this.rock = add(rock, this.body); this.net.visible = this.rock.visible = false;
+      // They don't light up with the imp, so that they look the same in its hand and in the air.
+      this.net = litPart(open, this.still); this.group.add(this.net); this.rock = litPart(rock, this.still); this.arms[1]!.add(this.rock); this.rock.position.set(-9.6, 0, 0); this.net.visible = this.rock.visible = false;
     }
     this.body.rotation.order = 'YXZ';
     this.group.scale.setScalar(UNIT);
   }
   get bare() { return [this.calm, this.angry, this.ouch]; }
-  dispose() { this.flash.dispose(); this.streak?.geometry.dispose(); this.streak?.material.dispose(); }
+  dispose() { this.flash.dispose(); this.still.dispose(); this.streak?.geometry.dispose(); this.streak?.material.dispose(); }
 
   /** Where its tier and traits show. */
   get spots(): Spots[] {
@@ -169,12 +175,16 @@ export class ImpFigure {
       hands: this.arms.map((on, i) => ({ on, at: [i ? -8.5 : 8.5, 0, 0], way: [i ? -1 : 1, 0, 0.5] })) }];
   }
   get core(): Core { return { on: this.body, at: [0, 12.5, 0], wide: 0.29 }; }
+  /** The rock or the net, until it flies. */
+  get hand() { return !this.snare ? null : { on: this.throws ? this.net! : this.rock!, held: this.net!.visible || this.rock!.visible }; }
+  /** Whether the net is what it throws, or threw last. */
+  private throws = false;
   /** The poses follow the prototype, state by state. Heights are in the model's units. */
   pose(imp: SeenImp, now: number, seconds: number) {
     const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = Math.min(1, imp.speed / IMP.speed);
     // Your own punch shows at once, and the server's answer follows.
     const state = sinceHit < 0.25 && imp.state !== 'dead' && imp.state !== 'slash' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
-    let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0, held: Hold = HELD;
+    let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, hurl: number | null = null, aside = 0.42, reach = 1, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0, held: Hold = HELD;
     this.stride += imp.speed * seconds * 3.6;
     switch (state) {
       case 'idle': case 'chase': {
@@ -187,7 +197,7 @@ export class ImpFigure {
       case 'wind': {
         const wind = windOf(imp), q = clamp(imp.t / wind), e = out3(Math.min(1, q * 1.6)), last = imp.t > wind - IMP.lock;
         // It stands tall under its net and sways with it.
-        if (this.snare) { tall = 1 + 0.08 * e; pitch = -0.12 * e; roll = Math.sin(t * 15) * 0.1 * e; flare = 0.35 * e; arms = 1.9 * e; hot = last ? 0.45 : 0.12 * e * (0.5 + 0.5 * Math.sin(t * 24)); this.whirls(q, t); break; }
+        if (this.snare) { tall = 1 + 0.08 * e; pitch = -0.12 * e; roll = Math.sin(t * 15) * 0.1 * e; flare = 0.35 * e; arms = 1.9 * e; hot = last ? 0.45 : 0.12 * e * (0.5 + 0.5 * Math.sin(t * 24)); { const back = smooth(clamp((q - 0.62) / 0.2)), on = clamp((q - 0.86) / 0.14) ** 1.5; pitch += -0.16 * back + 0.55 * on; armX = -0.9 * on; this.whirls(q, t); this.net!.position.z = -9 * back + 25 * on; this.net!.position.y -= 7 * on; } break; }
         // It runs up with its blade drawn back, and stands still just before the slash.
         if (this.streak && !imp.mad) walk = sp;
         if (this.streak) { held = between(HELD, RIGHT, e); y = Math.abs(Math.sin(this.stride)) * 3 * sp; tall = 1 - 0.1 * e; pitch = 0.12 * sp - 0.1 * e; flare = e * 0.7 + (last ? 0.4 : 0); arms = 0.5 * e; hot = last ? 0.5 : 0.2 * e * (0.5 + 0.5 * Math.sin(t * 24)); break; }
@@ -195,14 +205,21 @@ export class ImpFigure {
         hot = last ? 0.5 : (imp.mad ? 0.36 : 0.2) * e * (0.5 + 0.5 * Math.sin(t * 24));
         break;
       }
-      // It heaves a rock over its head with both hands, leans back, and throws it.
+      // One arm: it reaches far behind itself with the rock, turns its whole body after it, and hurls it forward over its shoulder. It leaves the hand at the very end.
       case 'snarl': {
-        const q = clamp(imp.t / ROCK.wind), up = past(clamp(q * 2.4)), back = smooth(clamp((q - 0.45) / 0.4));
-        tall = 1 - 0.14 * hump(clamp(q * 2.4)) + 0.05 * up; pitch = 0.25 * hump(clamp(q * 2.4)) - 0.34 * back; roll = Math.sin(t * 34) * 0.03 * up; arms = 2.35 * up; flare = 0.5 * up; hot = q > 0.75 ? 0.45 : 0.12 * q;
-        const size = clamp(q * 5) / UNIT; this.rock!.position.set(0, mix(8, 45, up), mix(10, 1, up)); this.rock!.scale.setScalar(Math.max(0.001, size)); this.rock!.rotation.set(0.4, q * 0.8, 0.2);
+        const left = ROCK.wind - imp.t, back = out3(clamp(imp.t / (ROCK.wind * 0.55))), dips = hump(clamp(imp.t / (ROCK.wind * 0.35))), on = clamp(1 - left / HURLS) ** 1.6;
+        hurl = mix(mix(-2.6, -0.95, back), LETS_GO, on); aside = mix(0.5 + 0.55 * back, 0.42, on); reach = 1 + 0.25 * back + 0.25 * on;
+        tall = 1 - 0.16 * dips - 0.08 * back + 0.2 * on; pitch = 0.22 * dips - 0.34 * back + 0.62 * on; turn = -1.05 * back + 1.35 * on; roll = 0.16 * back - 0.2 * on + Math.sin(t * 40) * 0.02 * back * (1 - on);
+        arms = 0.7 * back; flare = 0.4 * back - 0.6 * on; hot = left < 200 ? 0.45 : 0.14 * back;
+        this.rock!.scale.setScalar(Math.max(0.001, clamp(imp.t / 110) * ROCK_SIZE / UNIT));
         break;
       }
-      case 'snap': case 'pounce': if (this.snare) { const q = out3(clamp(imp.t / 180)); pitch = 0.55 * q; arms = 1.1; armX = -1.3 * q; flare = -0.2; break; } { const q = clamp(imp.t / IMP.pounce); y = Math.sin(q * Math.PI) * 13; tall = 1.1; pitch = 0.75 - 0.4 * q; arms = 1.3; armX = -1.1; flare = -0.35; hot = 0.2; break; }
+      case 'snap': case 'pounce': if (this.snare && state === 'snap') {
+        // The arm goes on past its knees and pulls the body after it.
+        const q = out3(clamp(imp.t / 170)), rest = smooth(clamp((imp.t - 170) / 130));
+        hurl = mix(mix(LETS_GO, 2.5, q), 2.2, rest); reach = 1.5 - 0.5 * q; pitch = mix(0.28, 0.62, q) * (1 - 0.6 * rest); turn = mix(0.3, 0.75, q) * (1 - rest); y = Math.sin(clamp(imp.t / 200) * Math.PI) * 3; arms = 0.7; flare = -0.25 * (1 - rest); break;
+      }
+      if (this.snare) { const q = out3(clamp(imp.t / 180)); pitch = 0.55 * q; arms = 1.1; armX = -1.3 * q; flare = -0.2; break; } { const q = clamp(imp.t / IMP.pounce); y = Math.sin(q * Math.PI) * 13; tall = 1.1; pitch = 0.75 - 0.4 * q; arms = 1.3; armX = -1.1; flare = -0.35; hot = 0.2; break; }
       // The second slash comes out of the first: it draws back a little further on the other side.
       case 'peek': { const e = out3(clamp(imp.t / 220)), last = imp.t > IMPS.again - IMPS.lock; held = between(LEFT, { ...LEFT, swing: LEFT.swing + 0.35, raise: -0.8, turn: LEFT.turn + 0.2 }, e); walk = sp; y = Math.abs(Math.sin(this.stride)) * 3 * sp; tall = 1 - 0.1 * e; flare = e * 0.7 + (last ? 0.4 : 0); arms = 0.5; hot = last ? 0.5 : 0.2 * e; break; }
       case 'slash': { const second = imp.form === SECOND, q = out3(clamp(imp.t / 140)), hop = clamp(imp.t / IMPS.cut); held = second ? between(LEFT, OUT, q) : between(RIGHT, LEFT, q); y = Math.sin(hop * Math.PI) * 4; tall = 1 + 0.08 * (1 - hop); pitch = 0.3 * q; flare = -0.25; arms = 0.9; hot = 0.15 * (1 - hop); break; }
@@ -211,7 +228,7 @@ export class ImpFigure {
       case 'dead': { const q = clamp(imp.t / 220); y = Math.sin(q * 1.6) * 14 * reacts.fling; pitch = -0.9 * q; spin = q * 5 * reacts.fling; tall = 1 + q * 0.15; arms = 1.4; flare = 0.8; break; }
       case 'sprout': { const q = clamp(imp.t / IMP.sprout), u = (q - 0.45) / 0.55 - 1, e = q < 0.45 ? 0.32 * out3(q / 0.45) : 0.32 + 0.68 * (1 + 2.4 * u ** 3 + 1.4 * u ** 2); y = -30 * (1 - e); roll = q < 0.55 ? Math.sin(time * 40) * 0.05 : 0; flare = q < 0.5 ? -0.35 : 0.3 * (1 - q); arms = 1 - q; break; }
     }
-    if (this.rock) this.rock.visible = state === 'snarl';
+    if (this.rock) { this.rock.visible = state === 'snarl'; if (state === 'snarl') this.throws = false; else if (state === 'wind') this.throws = true; }
     if (this.net) { this.net.visible = state === 'wind'; this.bundle!.visible = state === 'idle' || state === 'chase' || state === 'hurt' || state === 'sprout'; }
     // A hit squashes it for a moment, and nudges it before the server's push arrives.
     const squash = springOf(imp.kind, sinceHit, 0.42), nudge = 0.24 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
@@ -226,6 +243,10 @@ export class ImpFigure {
     const opens = this.newer ? 0.6 : 0.34, lower = this.newer ? -0.2 : 0.14;
     this.hair.scale.set(1 + Math.max(-0.5, flare * opens), 1 + Math.abs(flare) * lower, 1 + Math.max(-0.5, flare * opens)); this.hair.rotation.x = -pitch * 0.6 - 0.1;
     this.arms[0]!.rotation.set(0, armX, arms * 0.9 - 0.35); this.arms[1]!.rotation.set(0, armX, -arms * 0.9 + 0.35);
+    if (this.snare) {
+      const arm = this.arms[1]!; arm.scale.setScalar(reach);
+      if (hurl !== null) arm.quaternion.setFromUnitVectors(OUT_RIGHT, AIMS.set(-aside, Math.cos(hurl), Math.sin(hurl)).normalize());
+    }
     if (this.streak) {
       turn += held.turn; this.body.rotation.y = turn;
       this.arms[1]!.rotation.set(0, held.swing, held.raise);

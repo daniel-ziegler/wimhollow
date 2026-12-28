@@ -24,17 +24,17 @@ export const NET = {
 
 /** What it throws while no net may fly. Only one such rock is on its way to each person, however many throw. */
 export const ROCK = {
-  /** It holds the rock over its head for `wind`, and then the rock flies to where someone stood. That spot is marked. */
-  wind: 650, flies: 600,
+  /** It reaches back with the rock for `wind`, and then hurls it at where someone stood, this `fast` in tiles a second. That spot is marked. `far` is how far it throws. */
+  wind: 650, fast: 21,
   /** How far around the spot it hits, and what it takes. Less than a slash of an imp. */
   wide: 0.7, damage: 6, push: 0.4,
   /** From one of its rocks to the next, and until anybody throws one at the same person again. */
-  every: 2600, calm: 1700,
+  far: 9.5, every: 2600, calm: 1700,
 };
 
 /** What the browser hears. Times are in milliseconds. */
 export type NetNews =
-  | { t: 'cast'; id: number; x: number; z: number; to: [x: number, z: number]; flies: number; wide: number; rock?: boolean }
+  | { t: 'cast'; id: number; /** Which enemy threw it. */ by: number; x: number; z: number; to: [x: number, z: number]; flies: number; wide: number; rock?: boolean }
   /** It came down. `held`: whom it caught, by player id. */
   | { t: 'down'; id: number; x: number; z: number; wide: number; held: number[]; rock?: boolean }
   /** Someone is in it. Sent again with every tug, and to whoever arrives. pace: how much of their speed they keep. */
@@ -42,6 +42,10 @@ export type NetNews =
   | { t: 'free'; who: number; /** Whether it was torn, by them or by a friend. */ torn: boolean };
 
 interface Spot { x: number; z: number }
+/** Whoever throws. id: as everybody knows it. */
+interface Thrower extends Spot { id?: number }
+/** Enemies are drawn this much behind the news, so this long the rock is still in the hand, in milliseconds. */
+const BEHIND = 130;
 interface Flying { id: number; from: Spot; to: Spot; at: number; wide: number; damage: number; rock: boolean }
 interface Held { since: number; left: number; of: number; tight: boolean; /** When they last tugged at it, and the last swing that was looked at. */ tugged: number; swung: number; foe: Foe }
 interface Nets { next: number; flying: Flying[]; held: Map<Player, Held>; calm: Map<number, number>; /** The same for rocks. */ dodges: Map<number, number> }
@@ -57,12 +61,12 @@ export const mayRock = (adventure: Adventure, player: Player) => { const { held,
 export const isNetted = (adventure: Adventure, player: Player) => netsIn(adventure).held.has(player);
 
 /** Throws one from here to where they stand. reach: how big it is next to a Grunt's. */
-export const castNet = (adventure: Adventure, from: Spot, at: Player, damage: number, reach = 1) => { netsIn(adventure).calm.set(at.id, adventure.now + NET.calm); cast(adventure, from, at, damage, NET.wide * reach, NET.flies, false); };
-export const castRock = (adventure: Adventure, from: Spot, at: Player, damage: number, reach = 1) => { netsIn(adventure).dodges.set(at.id, adventure.now + ROCK.calm); cast(adventure, from, at, damage, ROCK.wide * reach, ROCK.flies, true); };
-function cast(adventure: Adventure, from: Spot, at: Spot, damage: number, across: number, flies: number, rock: boolean) {
+export const castNet = (adventure: Adventure, from: Thrower, at: Player, damage: number, reach = 1) => { netsIn(adventure).calm.set(at.id, adventure.now + NET.calm); cast(adventure, from, at, damage, NET.wide * reach, NET.flies, false); };
+export const castRock = (adventure: Adventure, from: Thrower, at: Player, damage: number, reach = 1) => { netsIn(adventure).dodges.set(at.id, adventure.now + ROCK.calm); cast(adventure, from, at, damage, ROCK.wide * reach, BEHIND + Math.round(far(from, at) / ROCK.fast * 1000), true); };
+function cast(adventure: Adventure, from: Thrower, at: Spot, damage: number, across: number, flies: number, rock: boolean) {
   const mine = netsIn(adventure), id = mine.next++, to = { x: round(at.x), z: round(at.z) }, wide = round(across);
   mine.flying.push({ id, from: { x: from.x, z: from.z }, to, at: adventure.now + flies, wide, damage, rock });
-  tell(adventure, { t: 'cast', id, x: round(from.x), z: round(from.z), to: [to.x, to.z], flies, wide, ...(rock ? { rock } : {}) });
+  tell(adventure, { t: 'cast', id, by: from.id ?? 0, x: round(from.x), z: round(from.z), to: [to.x, to.z], flies, wide, ...(rock ? { rock } : {}) });
 }
 
 const paceOf = (h: Held) => (h.tight ? NET.tight : NET.slow);
