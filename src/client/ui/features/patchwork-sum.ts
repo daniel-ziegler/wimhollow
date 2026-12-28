@@ -10,6 +10,7 @@ import { stepsList, type Chain } from '../chain-text';
 import type { Gains, Stat } from '../gains';
 import { SLOT_COLORS, SLOT_ICONS } from '../kinds';
 import { picture } from '../pictures';
+import { rightKnown } from '../right-known';
 import { underlined } from '../words';
 
 /** What a piece does, which its card says. All else that a patchwork gives it stands below. */
@@ -34,7 +35,7 @@ function factText(f: Fact, was: Fact | undefined, moving: boolean): string {
 /** Whether a patch only changes numbers that stand below. Then the card of the gear doesn't repeat it. */
 const isNumber = (does: Working, to: number, from: number) => { const added = Object.values(does.cores).find(c => c.placed === to)?.added.filter(a => a.from === from) ?? []; return added.length > 0 && added.every(a => a.change && !a.change.twice && !a.change.mends && !a.pays && !a.setBy && !a.element); };
 /** What the right click does and how long its cooldown is, with the newer kind of gear. */
-const rightText = (item: ItemId) => { const right = SPIRIT.on ? rightOf(item) : null; return right ? `<p class="right"><span>${matchMedia('(pointer: coarse)').matches ? 'Special' : 'Right click'}</span>${right.wait ? `<span><b>${right.wait / 1000}</b> s cooldown</span>` : ''}</p>` : ''; };
+const rightText = (item: ItemId) => { const right = SPIRIT.on && rightKnown() ? rightOf(item) : null; return right ? `<p class="right"><span>${matchMedia('(pointer: coarse)').matches ? 'Special' : 'Right click'}</span><span><b>${right.costs}</b> energy${right.wait ? '' : ' each block'}</span>${right.wait ? `<span><b>${right.wait / 1000}</b> s cooldown</span>` : ''}</p>` : ''; };
 /** Which patches are connected to the pendant, and what each draws from it. */
 const drawText = ({ draws }: Gains) => (draws.length ? `<ul class="draws">${draws.map(d => `<li data-from="${d.from}"><b>${d.name}:</b> draws ${d.costs} energy each time</li>`).join('')}</ul>` : '');
 const slotSign = (slot: WearSlot) => `<svg class="for" viewBox="0 0 48 48" style="background:${SLOT_COLORS[slot]}" role="img" aria-label="${slot}"><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${SLOT_ICONS[slot]}</g></svg>`;

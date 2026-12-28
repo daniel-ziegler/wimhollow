@@ -1,5 +1,5 @@
-// The newer kind of gear, while it is being tried: a main hand, a pendant and boots, and no off-hands. The pendant holds spirit energy, and elements come from patches.
-// Only the page for trying fights turns it on (/?test=feel), where browser and rules run together. A server never does, so nobody's saved world knows of it.
+// The newer kind of gear: a main hand, a pendant and boots, and no off-hands. The pendant holds spirit energy, and elements come from patches.
+// It is on in every world with gear, in the browser (client/address.ts) and on the server (enter() in server/room.ts), except on a few pages for trying the older kind.
 export const SPIRIT = { on: false };
 
 export type Energy = 'yellow' | 'blue';
@@ -7,13 +7,13 @@ export type Energy = 'yellow' | 'blue';
  * To add a kind: a line here and in ENERGY_LOOKS (client/ui/features/spirit.ts), and a pendant with that `energy` in gear-items.ts. */
 export const ENERGIES: Record<Energy, { name: string; most: number; fights: number; calm: number }> = {
   yellow: { name: 'Yellow Spirit', most: 30, fights: 6, calm: 12 },
-  blue: { name: 'Blue Spirit', most: 120, fights: 2.5, calm: 20 },
+  blue: { name: 'Blue Spirit', most: 120, fights: 4, calm: 20 },
 };
 /** What Shift does with each kind. lasts: how long it goes on, or waits for you. wait: until it can be done again. Milliseconds.
  * costs: what it takes at once. yellow: every swing that hits gives back so much, and the main hand is so much faster. blue: the next right click is so many times as strong, however long it waits. */
 export const RELEASES = {
   yellow: { name: 'Rush', lasts: 4000, wait: 12000, costs: 15, gives: 8, quicker: 0.5 },
-  blue: { name: 'Surge', wait: 3000, costs: 40, stronger: 3 },
+  blue: { name: 'Surge', wait: 3000, costs: 40, stronger: 2.5 },
 };
 /** What patches cost each time they do something by themselves: use a piece of gear, burst, repeat a hit or cast a spell. Those have to be connected to the pendant. Whatever only passes something on, or makes the next use of something better, is free. */
 export const COSTS = { uses: 15, bursts: 10, echoes: 10, casts: 15 };

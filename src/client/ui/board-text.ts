@@ -15,6 +15,7 @@ import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit'
 import { KIND_NAMES, nameOfKind, whereIn } from './kind-text';
 import { isDry, cellsOf, pieceOf, PIECES, type Sewn, PRICE, WAYS, work, wornIn, wornOn, type Added, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { LAST, lentBy, numbersOf, plain } from './numbers';
+import { rightKnown } from './right-known';
 import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
 import { elementShort } from './element-text';
@@ -81,7 +82,7 @@ const soonerText = (item: ItemId, much: number) => seconds(Math.min(MOMENT.soone
 /** What a triggered patch gives this piece. What triggers it is never said, because its green arrow shows that. named: with the piece's name, for where that isn't there already. */
 export function triggered({ does, much = 1 }: Pick<Added, 'does' | 'much'>, item: ItemId, both: string, named = false): string {
   const gives = pieceOf(does)!.sewn, what = gives && 'moment' in gives ? gives.moment : null, name = named ? ` ${ITEMS[item].name}` : '', next = `next${name} ${isWeapon(item) ? 'Combo' : 'use'}`;
-  return what === 'sooner' ? item === 'silver_knives' ? `one extra${name} throw, once some knives are gone. That knife doesn’t stick` : `${isWeapon(item) ? `right click${named ? ` of the ${ITEMS[item].name}` : ''} ready` : named ? `${ITEMS[item].name} ready` : 'ready'} ${soonerText(item, much)} sooner` : what === 'mends' ? `${isWeapon(item) ? `next${name} hit` : next} also heals you and friends within ${BALM.reach} tiles for ${tenth(BALM.heals * much)}` : `+${part((MOMENT.stronger - 1) * much)} ${both} with the ${next}`;
+  return what === 'sooner' ? item === 'silver_knives' ? `one extra${name} throw, once some knives are gone. That knife doesn’t stick` : `${isWeapon(item) && rightKnown() ? `right click${named ? ` of the ${ITEMS[item].name}` : ''} ready` : named ? `${ITEMS[item].name} ready` : 'ready'} ${soonerText(item, much)} sooner` : what === 'mends' ? `${isWeapon(item) ? `next${name} hit` : next} also heals you and friends within ${BALM.reach} tiles for ${tenth(BALM.heals * much)}` : `+${part((MOMENT.stronger - 1) * much)} ${both} with the ${next}`;
 }
 /** The pendant on a main hand, in a few words. Null where the usual text is short already. */
 function briefElement({ item, efficacy }: SlotBuild, element: Element): string | null {
@@ -103,6 +104,7 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
   // Health that a pendant gives bit by bit is always the same much, so nothing raises it. Stolen life goes along with the damage.
   const { item, element } = piece, { change = {}, joins } = added, said: string[] = [], both = bothOf(piece);
   if (added.element) { const { turns } = pieceOf(added.does)!; return SPIRIT.on || !['fire', 'lightning', 'life'].includes(turns!) ? elementShort(turns!) : briefElement(piece, turns!) || elementOn(piece, turns!); }
+  if (added.braids) return ': has two elements';
   if (added.pays) return `: ${isWeapon(item) ? `${signed(PRICE.stronger)} ${both}` : `${signed(PRICE.wait - 1)} cooldown`}`;
   if (added.uses) return `: used for free on trigger${(added.much ?? 1) > 1 ? `, at ${part(added.much!)} strength` : ''}`;
   if (added.sets || added.starts) return ': triggers it';
@@ -218,6 +220,15 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
   }
   if (placed && info?.counts && !does.areas.some(a => a.from === id && a.feels.length)) return `No effect: no ${nameOfKind(info.counts.of)} ${whereIn(info.counts.zone)}.`;
   if (!placed || !info || wornIn(placed.item) || !info.arrows.length || mine.some(a => a.state === 'on')) return null;
+  if (info.braids) {
+    const to = mine[0]?.to == null ? null : board.pieces[mine[0].to]!.item;
+    return to === null || wornIn(to) === 'pendant' ? 'No effect: point its arrow at your main hand, your boots, or a patch that takes an element.' : `No effect yet: point two different element patches at the ${ITEMS[to].name}.`;
+  }
+  const crowd = does.crowded.get(id);
+  if (crowd) {
+    const to = ITEMS[board.pieces[mine[0]!.to!]!.item].name, [one, two] = crowd.map(e => TAG_NAMES[e]);
+    return two ? `No effect: the ${to} has ${one} and ${two} already, and two elements are the most.` : `No effect: the ${to} has ${one} already. A Friendship Braid lets it take a second element.`;
+  }
   if (info.turns) {
     const [at] = mine, to = at?.to == null ? null : board.pieces[at.to]!.item;
     return to === null ? 'No effect: point its arrow at your main hand, your boots, or a patch that does something by itself, such as a Firecracker.' : at!.state === 'full' ? `No effect: the ${ITEMS[to].name} takes no more patches.` : wornIn(to) === 'pendant' ? 'No effect: a pendant has no hits or dashes to turn into an element.' : Object.values(does.cores).some(c => c.placed === at!.to && c.elements.includes(info.turns!)) ? `No effect: the ${ITEMS[to].name} has this element already.` : `No effect on the ${ITEMS[to].name}.`;

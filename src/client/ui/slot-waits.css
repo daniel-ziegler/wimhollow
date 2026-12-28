@@ -25,8 +25,12 @@
 .right-click .right-art { width: 74%; }
 .right-click kbd { top: calc(-31 * var(--p)) !important; }
 #hud :is(.right-click, .ability).up { background: #ffe28a; box-shadow: inset 0 0 0 max(6 * var(--p, .5px), 3px) #f0a63c; }
-/* Not enough spirit energy. */
-:is(#worn .slot, .ability).short > :is(img, svg) { filter: grayscale(.8); opacity: .45; }
+/* Not enough spirit energy, or no pendant yet that could hold any. */
+:is(#worn .slot, .right-click, .ability):is(.short, .locked) > :is(img, svg:not(.lock)) { filter: grayscale(.8); opacity: .45; }
+#hud :is(.right-click, .ability).locked { background: #b9b4c6; }
+svg.lock { display: none; }
+.locked > svg.lock { position: absolute; z-index: 2; display: block; inset: 0; margin: auto; width: 46%; height: 46%; }
+.right-click.locked kbd { opacity: .55; }
 /* Fingers have it on their own button. */
 .by-touch #worn .right { display: none; }
 /* One dot for each dash, for boots with more than one. */
