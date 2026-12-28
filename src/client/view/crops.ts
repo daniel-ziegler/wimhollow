@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { CropId } from '../../rules/crops';
 import { FARM_FRUIT, FARM_PLANTS } from './farm-plants';
-import { GEM_STAGES, type Shape } from './features/plants';
+import { GEM_STAGES, type Shape } from './gem-plant';
 import { fine, join, put } from './shapes';
 import { mark, petal, soft, surface, times, TONES, toward, tube, turned, veined, type Corner, type Three, type Tones } from './soft';
 
