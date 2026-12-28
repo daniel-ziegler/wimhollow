@@ -148,6 +148,8 @@ export const GEAR_ITEMS = {
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },
   /** For what grows in the dark, see `shade` in crops.ts. */
   shade_cover: { name: 'Shade Cover', group: 'tools', use: 'Place' },
+  /** Waters a plot by itself after a rainy day, see features/rain-chain.ts. */
+  rain_chain: { name: 'Rain Chain', group: 'tools', use: 'Place' },
   // What makes a planter better, see planters.ts. Players call what hangs from its corners trinkets, because charms are patches.
   forest_frame: { name: 'Forest Frame', group: 'tools', use: 'Place' },
   hollow_frame: { name: 'Hollow Frame', group: 'tools', use: 'Place' },
@@ -283,6 +285,7 @@ export const GEAR_RECIPES = {
   pail_lily: { makes: 'pail_lily', needs: { pail: 1, birch_wood: 3, amber: 3, beeswax: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
   shade_cover: { makes: 'shade_cover', needs: { branch: 3, reed: 2 } },
+  rain_chain: { makes: 'rain_chain', needs: { birch_wood: 4, stone: 4, amber: 3, reed: 4 } },
   reed_cloth: { makes: 'reed_cloth', needs: { reed: 3 } },
   forest_frame: { makes: 'forest_frame', needs: { birch_wood: 4, bark_curl: 1 } },
   hollow_frame: { makes: 'hollow_frame', needs: { oak_wood: 4, glowcap: 3, moon_moss: 2 } },

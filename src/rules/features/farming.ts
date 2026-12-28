@@ -22,6 +22,7 @@ import { fedOf } from './fed';
 import { wornBy } from './gear';
 import { hidden, keepOut } from './gathering';
 import { gainHarvestXp } from './levels';
+import { chainOver, chainSpot, morningOf, stepChains } from './rain-chain';
 
 /** To everyone, because they see it in someone's hand: how many waterings are in whose pail, and whether they fill it right now. */
 /** lily: their pail is the Lily Pail. */
@@ -164,6 +165,8 @@ export function takeBack(adventure: Adventure, player: Player, planter: Thing) {
     if (whole) adventure.remove(one); else adventure.change(one, EMPTY);
   }
   if (whole) add(fittedOn(planter));
+  const chain = whole ? chainOver(adventure.things.values(), planter) : null;
+  if (chain) { adventure.remove(chain); add({ rain_chain: 1 }); }
   if (whole) add(planter.state.bed ? { garden_plot: 1 } : { planter: 1 });
   adventure.give(player, got);
 }
@@ -185,12 +188,22 @@ function setWater(adventure: Adventure, player: Player, water: number, fills = f
 }
 /** Whether water would help here: something still grows and the soil is dry. */
 export const isThirsty = (bed: readonly Thing[], now: number) => bed.some(p => cropOf(p) && !isRipe(p) && !isWet(p, now));
-/** Waters one planter, as one pour does: its soil is wet for a day, and what grows in it is quicker. The rain does this too. */
+/** One planter gets water, also at a moment that has passed while nobody played. */
 export function soak(adventure: Adventure, planter: Thing, now = adventure.now) {
   const wet = now + WATER.lasts;
   if (!cropOf(planter)) { adventure.change(planter, { wet }); return; }
+  growTo(adventure, planter, now);
   const damp = { wet, days: Math.min(WATER.most, Number(planter.state.days) + 1) }, before = soilOf(planter);
   adventure.change(planter, isRipe(planter) ? damp : { ...damp, until: grownAt(now, grownIn(now, Number(planter.state.until), before), { ...before, ...damp }) });
+}
+/** Brings what grows in a planter up to a moment. */
+export function growTo(adventure: Adventure, planter: Thing, now: number) {
+  const crop = cropOf(planter);
+  if (!crop || isRipe(planter) || now < Number(planter.state.until)) return;
+  let stage = Number(planter.state.stage), until = Number(planter.state.until);
+  // More than one stage may have passed while nobody played.
+  for (; stage < RIPE && now >= until; until = grownAt(until, CROPS[crop].grows / RIPE / fasterOf(planter), soilOf(planter))) stage++;
+  adventure.change(planter, { stage, until, ...(stage >= RIPE && adventure.random() < starlitChance(planter) && { lit: 1 }) });
 }
 function pour(adventure: Adventure, player: Player, planter: Thing) {
   const bed = around(adventure, planter), water = waterOf(adventure, player), { now } = adventure;
@@ -216,15 +229,9 @@ export const farming: Feature = {
     for (const other of adventure.players.values()) if (other !== player) tellWater(adventure, other, player);
   },
   step(adventure) {
-    const { now } = adventure;
-    for (const planter of adventure.things.values()) {
-      const crop = cropOf(planter);
-      if (!crop || isRipe(planter) || now < Number(planter.state.until)) continue;
-      let stage = Number(planter.state.stage), until = Number(planter.state.until);
-      // More than one stage may have passed while nobody played.
-      for (; stage < RIPE && now >= until; until = grownAt(until, CROPS[crop].grows / RIPE / fasterOf(planter), soilOf(planter))) stage++;
-      adventure.change(planter, { stage, until, ...(stage >= RIPE && adventure.random() < starlitChance(planter) && { lit: 1 }) });
-    }
+    // First the rain chains, because their water may have come while something still grew.
+    stepChains(adventure);
+    for (const planter of adventure.things.values()) growTo(adventure, planter, adventure.now);
   },
   useItem: {
     ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, (adventure: Adventure, player: Player, { x, z }: Spot) => {
@@ -273,6 +280,13 @@ export const farming: Feature = {
         if (!bed) { bed = made.id; adventure.change(made, { bed }); }
       });
       hasPlaced(adventure, player, 'garden_plot');
+    },
+    rain_chain(adventure, player, { x, z }) {
+      const spot = chainSpot(adventure.land, adventure.players.values(), x, z);
+      if (!spot) { adventure.say(player, 'It goes over a garden plot.'); return; }
+      if (!adventure.take(player, { rain_chain: 1 })) return;
+      adventure.add('rain_chain', spot.x, spot.z, { bed: spot.bed, day: morningOf(adventure.moment) });
+      hasPlaced(adventure, player, 'rain_chain');
     },
   },
   use: {
