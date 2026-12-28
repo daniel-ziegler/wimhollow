@@ -15,9 +15,10 @@ import { gainsOf } from '../gains';
 import { shapedArt } from '../shaped-art';
 import { stripAt } from '../sideways';
 import { wearsAtOnce } from '../quick-gear';
-import { statsWith } from '../stats';
+import { statsWith, stripOf } from '../stats';
+import { itemEffects } from '../item-effects';
 import { chainRow, chainsOn } from '../chain-text';
-import { INSTEAD, kindLine, patchLines, PICTURE, tipBody, tipText } from '../tip';
+import { INSTEAD, kindLine, partsOf, patchLines, PICTURE, tipBody, tipText } from '../tip';
 import { effectLines } from '../effect';
 import { stateEffects } from '../effects';
 import { RATE } from '../rate';
@@ -263,7 +264,7 @@ export const patchwork: StartScreen = app => {
     const placed = board.pieces[id];
     if (placed?.item !== item) return null;
     const all = attachedOn(board), slot = wornIn(item), why = whyNot(board, id), head = `<h2>${ITEMS[item].name}</h2><p class="kind"><span><b>${kindLine(item)}</b></span></p>`;
-    if (slot) return `<div class="tip-text">${head}${numbersTable(sumOf(board).slots.find(s => s.slot === slot)?.facts ?? [])}${gearLines(all.filter(a => a.to === id && a.tone !== 'sets' && !a.quiet), buildFrom(board, game.worn).slots[slot]!)}${chainsOn(board).filter(c => c.by === slot).map(chainRow).join('')}</div>`;
+    if (slot) { const piece = buildFrom(board, game.worn).slots[slot]!; return `<div class="tip-text">${head}${stripOf(piece)}${numbersTable((sumOf(board).slots.find(s => s.slot === slot)?.facts ?? []).filter(f => slot !== 'weapon' || f.sort !== 'damage' || f.changed))}${effectLines(itemEffects(item, piece))}${gearLines(all.filter(a => a.to === id && a.tone !== 'sets' && !a.quiet), piece)}${chainsOn(board).filter(c => c.by === slot).map(chainRow).join('')}${partsOf(item)}</div>`; }
     // What it does right here. The general text is for patches that do nothing yet, or that have an area.
     const does = work(board), chain = chainOn(board, id, does), starts = pieceOf(item)!.chain?.starts && chainsOn(board, does).find(c => c.from.includes(id)), lines = pieceOf(item)!.chain && !why ? starts ? [chainRow(starts)] : [tipBody(item, false), ...(chain ? [chain] : [])] : doesHere(all.filter(a => a.from === id));
     const area = does.areas.find(a => a.from === id), sewn = pieceOf(item)!.sewn;

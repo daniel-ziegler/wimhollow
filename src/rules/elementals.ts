@@ -40,13 +40,13 @@ export const ELEMENTALS: Record<Element, Elemental> = {
 /** Changes numbers of a Hold by their names, such as 'burns.part'. What isn't there stays away. */
 export type Numbers = Readonly<Record<string, number>>;
 /** While both are on an enemy, `by` strengthens `on`: with five stacks of each, these numbers go up by so much of themselves (`more`), or by so much (`plus`). It grows with both, so five and one is a fifth of it. */
-export interface Mix { readonly by: Element; readonly on: Element; readonly name: string; readonly says: string; readonly more: Record<string, number>; readonly plus: Record<string, number> }
+export interface Mix { readonly by: Element; readonly on: Element; readonly name: string; readonly more: Record<string, number>; readonly plus: Record<string, number> }
 export const MIXES: readonly Mix[] = [
-  { by: 'wind', on: 'fire', name: 'Stoked', says: 'Burns faster', more: { 'burns.part': 1.6 }, plus: {} },
-  { by: 'wind', on: 'lightning', name: 'Storm', says: 'Bursts jump to others', more: {}, plus: { 'bursts.jumps': 3 } },
-  { by: 'wind', on: 'life', name: 'Fresh air', says: 'Heals more', more: { 'heals.part': 0.8 }, plus: {} },
-  { by: 'wind', on: 'shadow', name: 'Deep night', says: 'Grows faster', more: { 'ties.grows': 1.5, 'ties.reach': 0.4, 'deepens.part': 0.5 }, plus: {} },
-  { by: 'wind', on: 'radiance', name: 'Clear sky', says: 'Shines further', more: { 'shines.reach': 0.5, 'shines.part': 0.3 }, plus: {} },
+  { by: 'wind', on: 'fire', name: 'Stoked', more: { 'burns.part': 1.6 }, plus: {} },
+  { by: 'wind', on: 'lightning', name: 'Storm', more: {}, plus: { 'bursts.jumps': 3 } },
+  { by: 'wind', on: 'life', name: 'Fresh air', more: { 'heals.part': 0.8 }, plus: {} },
+  { by: 'wind', on: 'shadow', name: 'Deep night', more: { 'ties.grows': 1.5, 'ties.reach': 0.4, 'deepens.part': 0.5 }, plus: {} },
+  { by: 'wind', on: 'radiance', name: 'Clear sky', more: { 'shines.reach': 0.5, 'shines.part': 0.3 }, plus: {} },
 ];
 /** What two elements count as full, for a mix. */
 const FULL = 5;
