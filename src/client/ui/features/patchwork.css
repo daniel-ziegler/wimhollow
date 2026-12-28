@@ -59,7 +59,19 @@
 .patchwork .arrow.goes path { animation: goes .7s ease-in-out infinite alternate; }
 @keyframes goes { to { transform: translateX(6px); } }
 @media (prefers-reduced-motion: reduce) { .patchwork .arrow.goes path { animation: none; } }
+/* What its tooltip is about has a ring in the color of the tooltip, a thread leads there, and the rest steps back a little. After a click, all of that is yellow. */
+#hud #bag .patchwork .tray button.asked { outline: 4px solid #b99cff; outline-offset: -1px; background: var(--scrap-lit); }
+#hud #bag .patchwork .tray button.asked.on { outline-color: #ffc93d; }
+#hud .patchwork .field > :is(.thread, .ring) { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; --asks: #b99cff; }
+#hud .patchwork .field > .stays { --asks: #ffc93d; }
+.patchwork :is(.thread, .ring) path { fill: none; stroke: var(--ink); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+.patchwork :is(.thread, .ring) .over { stroke: var(--asks); stroke-width: 5; }
+.patchwork .thread .tab { fill: var(--asks); stroke-width: 3; }
+.patchwork .ring .under { stroke-width: 11.5; }
+.patchwork .ring .over { stroke-width: 7; }
+.patchwork .ring .glow { stroke: var(--asks); stroke-width: 30; opacity: .4; }
 .patchwork .veil { display: none; }
+.patchwork.tells .cloths:not(.links):has(.asked) .piece:not(.asked, .held) .veil { display: inline; opacity: .6; }
 .patchwork .links .piece:not(.linked, .held) .veil { display: inline; }
 .patchwork .seam.back { opacity: .3; }
 /* Why a patch that was just put on does nothing: a thread to what is in its way. */
@@ -123,8 +135,8 @@
 
 .patchwork .sum { grid-area: sum; overflow: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: .5rem; }
 /* It makes way for a tooltip, and waits a moment before it comes back, so that it doesn't flicker on the way from one patch to the next. */
-.patchwork .sum > * { transition: opacity .12s .18s; }
-.patchwork.tells .sum > .covered { opacity: 0; transition: opacity .08s; }
+.patchwork .sum { transition: opacity .12s .18s; }
+.patchwork.tells .sum { opacity: 0; transition: opacity .08s; }
 /* Gear and bonuses stand beside each other where both have room, and otherwise the bonuses below. */
 #hud #bag .patchwork .sum section { position: relative; flex: 1 1 17rem; min-width: 0; box-sizing: border-box; display: block; padding: .6rem .7rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--paper); color: var(--ink); }
 #bag .patchwork .sum section::before { content: ""; position: absolute; inset: 4px; border: 2px dashed var(--sewn); border-radius: .45rem; opacity: .75; pointer-events: none; }
@@ -216,6 +228,9 @@
 .patchwork .shows-how[hidden] { display: none; }
 .patchwork .shows-how > div { position: absolute; translate: -50% -50%; aspect-ratio: 1; }
 .patchwork .shows-how svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.patchwork .shows-how path:is(.way, .head) { fill: none; stroke: var(--ink); stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; }
+.patchwork .shows-how path.over { stroke: #ffc93d; stroke-width: 8; }
+.patchwork .shows-how .way { stroke-dasharray: 1; }
 .patchwork .shows-how .hand { position: absolute; left: 54%; top: 56%; width: 34%; height: auto; }
 @media (prefers-reduced-motion: reduce) { #hud #bag .patchwork .tray .first { animation: none; } }
 /* Moving several things at once (patchwork-group.ts). */
