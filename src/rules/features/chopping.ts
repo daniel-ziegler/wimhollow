@@ -10,7 +10,7 @@ import { solidRadius } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
-import { fedOf } from './fed';
+import { fedOf, underMoon } from './fed';
 import { wornBy } from './gear';
 import { gainXp, XP } from './levels';
 import { insideOf, puzzleGround, wouldBlock } from './views';
@@ -71,7 +71,7 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
   const helped = [...adventure.players.values()].flatMap(who => { const did = tree.parts.get(adventure.key(who)); return did && (who === player || did.work >= HELPED) ? [{ who, well: did.perfects / did.blows >= WELL }] : []; });
   tell(adventure, { fell: id, by: player.id, helped: helped.map(h => [h.who.id, h.well] as [number, boolean]) });
   down.set(id, now + WOODS[wood].back); adventure.remember(DOWN, [...down]); adventure.fell(id);
-  for (const { who, well } of helped) { adventure.give(who, givesOf(wood, well)); gainXp(adventure, who, XP.harvest, 'harvest'); }
+  for (const { who, well } of helped) { adventure.give(who, underMoon(adventure, who, givesOf(wood, well))); gainXp(adventure, who, XP.harvest, 'harvest'); }
 }
 
 /** A blow on what a tree left. The last one takes it away, and the tree with it. */

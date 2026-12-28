@@ -42,6 +42,7 @@ export const DISH_ITEMS = {
   nutshell_pie: { name: 'Nutshell Pie', group: 'plants' },
   magpie_pie: { name: 'Magpie Pie', group: 'plants' },
   shooting_star_pie: { name: 'Shooting Star Pie', group: 'plants' },
+  harvest_moon_crepes: { name: 'Harvest Moon Crêpes', group: 'plants' },
   honey_carrots: { name: 'Honey-Glazed Carrots', group: 'plants' },
   hog_biscuits: { name: 'Hog Biscuits', group: 'plants' },
   picnic_skillet: { name: 'Picnic Skillet', group: 'plants' },

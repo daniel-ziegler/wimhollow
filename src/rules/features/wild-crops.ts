@@ -1,5 +1,5 @@
 // Crops that grow wild, in worlds with gear: a few of each in its own part of the world. Picking one gives fruit, and the first of each kind a seed for the farm.
-import { givesMore } from './fed';
+import { givesMore, underMoon } from './fed';
 import type { Adventure } from '../adventure';
 import { chance } from '../forest';
 import { bestSickle, CROPS, SICKLES, WILD, WILD_CROPS, WILD_KINDS, wildCrop, type CropId, type WildKind } from '../crops';
@@ -114,7 +114,7 @@ export function pick(adventure: Adventure, player: Player, plant: Thing, swung =
   const sickle = bestSickle(adventure.bag(player)), { seed: extra, more } = sickle ? SICKLES[sickle] : { seed: 0, more: 0 };
   if (sickle) tellReap(adventure, player, sickle, plant, [plant], swung);
   adventure.change(plant, { gone: true, until: adventure.now + WILD.back });
-  adventure.give(player, { [fruit]: WILD.fruit + more + Number(givesMore(adventure, player)), ...((first || adventure.random() < WILD.seed + extra) && { [seed]: 1 }) });
+  adventure.give(player, { ...underMoon(adventure, player, { [fruit]: WILD.fruit + more + Number(givesMore(adventure, player)) }), ...((first || adventure.random() < WILD.seed + extra) && { [seed]: 1 }) });
   justFound(adventure, player, fruit);
   gainXp(adventure, player, XP.gather, 'gather');
   if (adventure.random() < PAGE && (!HOMES.mountain.loves.includes(crop) || !findPage(adventure, 'mountain'))) findPage(adventure, inHollow(adventure.land, plant) === 1 ? 'hollow' : 'forest');
