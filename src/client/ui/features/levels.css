@@ -1,5 +1,5 @@
 /* What you just got in XP, or where to go for the next level, below your face (combat.css). */
-#level { position: absolute; top: calc(max(.5rem, env(safe-area-inset-top)) + 5.2rem); right: max(.8rem, env(safe-area-inset-right)); padding: .2rem .6rem; border-radius: 1rem; background: #1d1830; color: #fff8e4; font: 800 .78rem/1 Nunito, ui-rounded, system-ui, sans-serif; white-space: nowrap; transition: opacity .3s; }
+#level { position: absolute; z-index: 1; top: calc(max(.5rem, env(safe-area-inset-top)) + 4.45rem); right: calc(max(.8rem, env(safe-area-inset-right)) + 3.4rem); padding: .2rem .6rem; border-radius: 1rem; background: #1d1830; color: #fff8e4; font: 800 .78rem/1 Nunito, ui-rounded, system-ui, sans-serif; white-space: nowrap; transition: opacity .3s; }
 #level:empty { display: none; }
 #hud:has(#hearts .you.full) #level { color: #ffdf86; }
 body.at-garden #level, #hud:has(#unlocked:not([hidden])) #level { opacity: 0; pointer-events: none; }
