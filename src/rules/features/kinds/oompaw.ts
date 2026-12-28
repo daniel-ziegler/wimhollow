@@ -29,6 +29,8 @@ export type Horn = Loose<typeof HORN> & {
   hits?: { damage: number; bounced: number };
   /** A blow into the horn, from the front, in the last so many milliseconds before the blast plugs it. */
   parry?: number;
+  /** What its burst of air takes from whoever is still beside it. Without it, it only pushes. */
+  gust?: number;
 };
 
 const TAU = Math.PI * 2, wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
@@ -97,6 +99,7 @@ export function blower(H: Horn) { return (imp: Imp, step: KindStep): boolean => 
       if (!breath && !aims) aim(adventure, imp);
       if (t >= long) {
         imp.facing = imp.dir; set(breath ? 'toot' : 'blow');
+        if (breath && H.gust) for (const p of adventure.players.values()) if (far(p) < toot.reach * step.reach && step.may(p) && sees(p)) step.hurt(p, H.gust, 0);
         if (!breath) { blow(adventure, imp, aim(adventure, imp), true, H.hits ? damage => step.blow(damage === BLAST.damage ? H.hits!.damage : H.hits!.bounced) : step.blow); imp.vx = -Math.sin(imp.dir) * blast.kick; imp.vz = -Math.cos(imp.dir) * blast.kick; }
       }
       return true;
