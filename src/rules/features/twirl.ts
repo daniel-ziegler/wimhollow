@@ -38,9 +38,9 @@ const spinsIn = (adventure: Adventure) => spins.get(adventure) ?? spins.set(adve
 
 const twirl: Ability = {
   get wait() { return SPIN.wait; },
-  use(adventure, player, { dir }, piece) {
+  use(adventure, player, { dir, power }, piece) {
     const { now } = adventure, { many, each } = turnsOf(piece.quicker);
-    return special(adventure, player, dir, () => { spinsIn(adventure).set(player, { at: now, dir, dashes: player.dashes, many, each, was: DRAWN, met: new Map(), last: new Map() }); }, { turns: many });
+    return special(adventure, player, dir, () => { spinsIn(adventure).set(player, { at: now, dir, dashes: player.dashes, many, each: each * power, was: DRAWN, met: new Map(), last: new Map() }); }, { turns: many });
   },
 };
 Object.assign(ABILITIES as { [I in ItemId]?: Ability }, { frostfang: twirl });

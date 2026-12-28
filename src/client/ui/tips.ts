@@ -137,7 +137,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   life_pendant: { does: ['Heals the friend you point at, or whoever in range has the least health left. That may be you.', `An attached main hand has Life Steal: ${percent(LIFE.steal.part)} of its damage. Attached to a Wooden Staff, Silver Wand or Wooden Sickle, it lets them heal friends.`, `Attached boots deal ${TRAIL.damage} damage.`] },
   // Spirit energy. The numbers are in rules/spirit.ts.
   yellow_pendant: holds('yellow', 'Little of it, and it comes back fast, also in a fight.', `for ${seconds(RELEASES.yellow.lasts)}, every swing that hits gives back ${RELEASES.yellow.gives}`),
-  blue_pendant: holds('blue', 'A lot of it, but in a fight it comes back slowly.', `spends ${RELEASES.blue.costs}, and the next thing that costs energy is ${RELEASES.blue.stronger} times as strong`),
+  blue_pendant: holds('blue', 'A lot of it, but in a fight it comes back slowly.', `spends ${RELEASES.blue.costs}, and your next right click is ${RELEASES.blue.stronger} times as strong. With a shield, the next blow you block goes back instead`),
   // One for each element. They say what every hit with it does, so that the same goes for a weapon, a dash and a burst.
   fireball_patch: chained('fireball_patch', '', onTrigger(`throws a Fireball for ${THROW.damage} damage, and ${THROW.near} to enemies beside it. They Burn. Then it triggers the patch in front.`), once(CHAIN.rests.casts)),
   bolt_patch: chained('bolt_patch', '', onTrigger(`strikes the nearest enemy with Lightning for ${THROW.damage} damage. It jumps to ${LIGHTNING.jumps} more for ${THROW.near}. Then it triggers the patch in front.`), once(CHAIN.rests.casts)),

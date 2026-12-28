@@ -10,10 +10,10 @@ export const ENERGIES: Record<Energy, { name: string; most: number; fights: numb
   blue: { name: 'Blue Spirit', most: 120, fights: 2.5, calm: 20 },
 };
 /** What Shift does with each kind. lasts: how long it goes on, or waits for you. wait: until it can be done again. Milliseconds.
- * yellow: every swing that hits gives back so much. blue: it costs so much, and the next thing that costs energy is so many times as strong. */
+ * yellow: every swing that hits gives back so much. blue: it costs so much, and the next right click is so many times as strong, however long it waits. */
 export const RELEASES = {
   yellow: { name: 'Rush', lasts: 4000, wait: 12000, gives: 8 },
-  blue: { name: 'Surge', lasts: 6000, wait: 3000, costs: 40, stronger: 3 },
+  blue: { name: 'Surge', wait: 3000, costs: 40, stronger: 3 },
 };
 /** What patches cost each time they do something by themselves: use a piece of gear, burst, repeat a hit, cast a spell, or make the next use of something better. Whatever only passes something on is free. */
 export const COSTS = { uses: 15, bursts: 10, echoes: 10, casts: 15, moment: 5 };

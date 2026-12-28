@@ -9,15 +9,14 @@ import type { Feature } from './feature';
 import { raiseShield } from './guard';
 import { balm } from './healing';
 import { wrap } from './imps';
-import { surge } from './glow';
-import { release, surged, surgeInto } from './release';
+import { release, surged, surgeOf } from './release';
 import { canSpend, spend } from './spirit';
 import { rightOf } from '../clicks';
 import { FLOW, SPIRIT } from '../spirit';
 
 export type PressSlot = 'offhand' | 'pendant';
 /** dir: which way. at: the spot that the mouse points at, or the enemy that a key or a tap went for. Null when there is neither. who: whom they point at, themselves included, or null. */
-export interface Aim { dir: number; /** False for whoever lets go of the button. Only the shield is told. */ up: boolean; at: { x: number; z: number } | null; who: Player | null }
+export interface Aim { dir: number; /** False for whoever lets go of the button. Only the shield is told. */ up: boolean; /** How many times as strong a Surge makes this right click (release.ts). It is in the `stronger` of the piece already, so only blows that read the board again need it. */ power: number; at: { x: number; z: number } | null; who: Player | null }
 export interface Ability {
   /** Milliseconds until it is ready again. The board can make it shorter. 0 for something without a wait, such as a toggle. */
   wait: number;
@@ -68,10 +67,10 @@ export const abilities: Feature = {
     const right = SPIRIT.on && press === 'offhand' ? rightOf(piece.item) : null;
     if (right && !canSpend(adventure, player, right.costs)) { spend(adventure, player, right.costs); return; }
     const at = number(x) && number(z) && Math.hypot(x - player.x, z - player.z) < FAR ? { x, z } : null;
-    // What costs energy takes the Surge that is waiting, unless nothing comes of it.
-    const surges = !!right?.costs && surgeInto(adventure, player);
-    if (!ability.use(adventure, player, { dir: wrap(dir), up: up !== false, at, who: (number(who) && adventure.players.get(who)) || null }, piece, build)) { if (surges) surge(adventure, player, 0, 1); return; }
-    if (surges) surged(adventure, player);
+    // A right click takes the Surge that is waiting, unless nothing comes of it. A shield keeps it for the blow that it stops.
+    const power = right && !isShield(piece.item) ? surgeOf(adventure, player) : 1;
+    if (!ability.use(adventure, player, { dir: wrap(dir), up: up !== false, power, at, who: (number(who) && adventure.players.get(who)) || null }, power > 1 ? { ...piece, stronger: piece.stronger * power } : piece, build)) return;
+    if (power > 1) surged(adventure, player);
     if (!ability.wait) { if (right) spend(adventure, player, right.costs); return; }
     if (right) spend(adventure, player, right.costs);
     // The shield has no wait: it does this when it blocks, see guard.ts.

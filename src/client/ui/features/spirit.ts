@@ -26,7 +26,7 @@ if (SPIRIT.on) {
     knobsFor(item, 'What patches cost', COSTS, { casts: ['Spells', 0, 60], uses: ['Slingshot', 0, 60], bursts: ['Firecracker', 0, 60], echoes: ['Echo Shell', 0, 60], moment: ['Firefly, Queen Bee and Balm Leaf', 0, 60] });
   }
   knobsFor('yellow_pendant', 'Rush (Shift)', RELEASES.yellow, { gives: ['Energy for each swing that hits', 0, 40], lasts: ['How long, ms', 500, 12000], wait: ['Cooldown, ms', 0, 40000] });
-  knobsFor('blue_pendant', 'Surge (Shift)', RELEASES.blue, { costs: ['Energy it spends', 0, 200], stronger: ['How many times as strong', 1, 6], lasts: ['How long it waits, ms', 500, 20000], wait: ['Cooldown, ms', 0, 40000] });
+  knobsFor('blue_pendant', 'Surge (Shift)', RELEASES.blue, { costs: ['Energy it spends', 0, 200], stronger: ['How many times as strong', 1, 6], wait: ['Cooldown, ms', 0, 40000] });
   for (const [item, { right }] of Object.entries(CLICKS) as [ItemId, Clicks][]) if (right) knobsFor(item, 'Right click', right, { costs: ['Energy it costs', 0, 100] });
 }
 
