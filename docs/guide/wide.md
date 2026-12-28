@@ -65,15 +65,17 @@ Read this before you change anything in the world `wide`, which everyone plays i
 
 | Tiles | Fence gardens | Cairns |
 | --- | --- | --- |
-| 11 | `dawn`, 5 beds, on the first trail | |
-| 31 to 64 | `first`, `pen` and `glen`: 4, 10 and 12 beds, one after the other | |
-| 60 to 120 | `mole-first` with 6, `hogs-small` with 10, `even-2` with 14 | |
-| 120 to 230 | `even-1` with 12, past the Seamantis, `hogs-mid` with 14, `mole-mid` with 15 | `cairns6`, 7 to 13 moves |
-| 230 to 320 | `more-2`, `more-3`, `mole-2`, `mole-3`, `more-1`, `hogs-1`, with 18 to 20 | `cairns1`, `cairns2`, `cairns5`, 18 to 24 moves |
-| 320 and more | `hogs-2`, `both-1`, `hogs-3`, `both-2` | `cairns3`, with the crow |
+| 24 to 64, on the first trail | `dawn`, `pen` and `glen`: 5, 10 and 12 beds | |
+| 60 to 125 | `hogs-small` with 10, `mole-first` with 6, `even-1` with 12 | |
+| 160 to 250 | `even-2` with 14, past the Seamantis, `hogs-mid` with 14, `mole-mid` with 15 | `cairns6`, 7 to 13 moves, and `cairns1`, 3 to 9 |
+| 240 to 320 | `mole-2`, `more-2`, `both-1`, with 18 | `cairns5`, 18 to 24 moves |
+| 340 and more | `hogs-2`, `hogs-3`, `both-2`, `hogs-1`, `more-3`, `mole-3`, `more-1`, with 18 to 20, about one in each large area | `cairns2`, and `cairns3` with the crow |
 
+- Players in a playtest met hard ones too early, and found three close together and then none for a long way. So past the first trail no two puzzles lie closer than 45 tiles.
+- `cairns1` wakes the Wartlock, so everybody has to solve it. Its last step took 18 moves until people found that too hard for the first stones they meet.
+- At least six puzzles besides `cairns1` have to lie between the Seamantis and the Wartlock, because patches and recipes come from them.
 - `mole-1` and `cairns4` are on the mountain. They are close in tiles, but nobody gets there before the Wartlock is beaten, so they may be hard.
-- How hard a board is was judged by its beds and by how many stretches somebody tries who backs out at each dead end. No person has compared the gardens yet. The first person who played all ten of `CAIRN_POOL` found the cairns with the crow (`cairns3` and `cairns4`) a step harder than the others, so `cairns3` lies in the last ring.
+- How hard a board is was judged by its beds and by how many stretches somebody tries who backs out at each dead end. From `mole-first`, `hogs-small`, `pen`, `glen`, `even-1`, `even-2`, `hogs-mid`, `mole-mid` to `more-2` that goes up steadily, and the last ten are about the same. The first person who played all ten of `CAIRN_POOL` found the cairns with the crow (`cairns3` and `cairns4`) a step harder than the others, so `cairns3` lies in the last ring.
 - Moving a puzzle or changing which lies where is safe: a saved world moves it along at its next start, solved or not (`tests/rings.test.ts`). `PUZZLE_ROOM` is where trees made room and is part of the land, so it never changes. Any other spot needs free ground by itself, on every land that `wide` may have. Treetops in front of it go by themselves, see `puzzles.md`.
 
 **What each area has of its own** is in `features/area-mix.ts`, as Becca chose it: `AMOUNTS` is how many of each thing lie in each area, `LIVES` which enemies live there, `ON_WIDE_MOUNTAIN` the spots on the mountain, picked by hand, and `PEAKS` who lives in its six areas.
