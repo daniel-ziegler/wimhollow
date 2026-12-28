@@ -737,7 +737,7 @@ class Fight {
     if (!far && !calm && !move.still && hasSpice(player, 'bellsquash')) move = { ...move, push: move.push * SPICE.springy };
     if (unseen) (imp.grazed ??= new Set()).add(key); else imp.hitBy.add(key);
     if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far);
-    if (unseen && imp.hp > 0) imp.target = null; else { imp.hitBy.add(key); imp.target = this.mind(player, imp, had, far); }
+    if (unseen && imp.hp > 0) imp.target = null; else { imp.hitBy.add(key); this.imps.turnTo(imp, this.mind(player, imp, had, far)); }
     adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), did: round(had - imp.hp), ...(far && { far }) });
     if (imp.hp === 0) this.ended(imp);
   }
@@ -768,7 +768,7 @@ class Fight {
     imp.hitBy.add(this.adventure.key(player));
     const hero = this.hero(player), had = imp.hp; this.fights(hero);
     const over = this.imps.sting(imp, damage), minds = this.mind(player, imp, had, true);
-    if (this.adventure.gear) imp.target = minds; else imp.target ??= player.id;
+    if (this.adventure.gear) this.imps.turnTo(imp, minds); else imp.target ??= player.id;
     const did = round(had - imp.hp);
     if (over) this.beaten(player, imp, did); else if (did) this.adventure.news('combat', { stung: imp.id, by: player.id, did }, player);
   }
@@ -802,7 +802,7 @@ class Fight {
       const near = [...this.imps.all.values()].filter(i => Math.hypot(i.x - player.x, i.z - player.z) < SEE), hero = this.hero(player);
       if (!near.length && hero.alone) continue;
       hero.alone = !near.length;
-      adventure.news('combat', { at: now, imps: near.map(i => [i.id, round(i.x), round(i.z), round(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad || (i.kind === 'cub' && i.memory.angry) ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.form, i.target ?? 0, i.rank]) }, player);
+      adventure.news('combat', { at: now, imps: near.map(i => [i.id, round(i.x), round(i.z), round(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad || ((i.kind === 'cub' || i.kind === 'thistlurk') && i.memory.angry) ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.form, i.target ?? 0, i.rank]) }, player);
     }
   }
 }

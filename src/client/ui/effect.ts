@@ -104,6 +104,7 @@ export interface Effect {
   /** Until the piece was used once. */ readonly next?: 'use' | 'combo' | 'hit' | /** Whatever the gear is. */ 'either';
   readonly if?: If;
   /** Once for each swing, however many it hits. */ readonly once?: true;
+  /** Several of the same patch come to this part at most. */ readonly capped?: number;
   /** It is a price, and not a gain. */ readonly bad?: true;
 }
 /** What stands small below the effects: what it costs, and how long it waits. */
@@ -232,13 +233,13 @@ function ownLabel({ does, when, at, what = 'gear', items, place, of = 'gear' }: 
 }
 /** What happens, without the label. */
 export function textOf(e: Effect): string {
-  const { when, at, gear, place, does, to, within, per, where, times, every, lasts, next, if: cond, once, rests, over, nth: nths, state, stacks } = e;
+  const { when, at, gear, place, does, to, within, per, where, times, every, lasts, next, if: cond, once, capped, rests, over, nth: nths, state, stacks } = e;
   const who = to === undefined ? '' : `${typeof to === 'object' ? `${n(to.more)} more enemies` : WHOS[to]}${within === undefined || to === 'you' ? '' : ` within ${n(round(within))} tiles`}`;
   // A piece of the patchwork that something sets off: "the gear gets +60% damage and healing". What says for each kind of gear what it gets needs no more.
   const there = gear ? `the ${ITEMS[gear].name}` : when && at && does.k !== 'by' && !isOnly(e) ? 'the gear' : '', use = next === 'combo' ? 'Combo' : next === 'either' ? `Combo (${WHATS.weapon.toLowerCase()}) or use` : next, later = next && does.k === 'stat', piece = later ? there && `${there} gets ` : next ? `next ${use}${there && ` of ${there}`} ` : there && `${there}: `;
   const each = `${per ? ` ${perOf(per)}` : ''}${state && per === 'stack' ? ` of ${ELEMENTALS[state].stack}` : ''}${where ? ` ${placeOf(where)}` : ''}`, said = deed(does, who, each, !!place), left = said.includes(each) ? '' : each;
   return [piece, every && `every ${time(every)}, `, said, times && `, ${n(times)} times`, left, later && ` for ${there ? 'its' : 'the'} next ${use}`, lasts && ` for ${time(lasts)}`, stacks && (when ? `, up to ${n(stacks.most)} stacks for ${time(stacks.ms)}` : ` for ${time(stacks.ms)}, up to ${n(stacks.most)} stacks`), over && ` over ${time(over)}`, nths && `, every ${n(nth(nths))} time`,
-    cond && ` ${does.k === 'stat' && typeof cond === 'object' && 'below' in cond ? `against enemies ${ifOf(cond)}` : ifOf(cond)}`, once && ', once per swing', rests && `, at most every ${time(rests)}`,
+    cond && ` ${does.k === 'stat' && typeof cond === 'object' && 'below' in cond ? `against enemies ${ifOf(cond)}` : ifOf(cond)}`, once && ', once per swing', capped && ` (capped at ${pct(capped)})`, rests && `, at most every ${time(rests)}`,
   ].filter(Boolean).join('');
 }
 export const upper = (text: string) => text.replace(/^(<[^>]*>)?([a-z])/, (_, tag: string | undefined, c: string) => `${tag ?? ''}${c.toUpperCase()}`);

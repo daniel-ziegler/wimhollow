@@ -48,7 +48,7 @@ export type BossNews = { kind: BossKind } & Told;
 type Told =
   /** Ten times a second. `more` is what only this kind has. */
   | { t: 'boss'; x: number; z: number; facing: number; act: string; age: number; health: number; full: number; /** From 0 to 1. While it is stunned, how much of that is left. */ stagger: number; stunned: boolean; more: Record<string, unknown> }
-  /** Something will hit here in `lands` seconds. With `turns` it goes round with the boss, and `way` is measured from where that looks. */
+  /** Something will hit here in `lands` seconds. With `turns` it goes round with the boss: `way` is measured from where that looks, and `z` is how far ahead of it the mark begins. */
   | { t: 'mark'; id: number; mark: Mark; lands: number; turns: boolean; look: string }
   /** Marks that nothing comes of any more. */
   | { t: 'off'; ids: number[] }
@@ -170,12 +170,12 @@ export abstract class Boss {
   protected face(way: number, most: number) { this.facing = turned(this.facing, way, most); }
   protected hurt(p: Player, damage: number, from: Spot, push: number): boolean { return hurtPlayer(this.adventure, p, damage, wayTo(from, p), push, this.id); }
   protected hurtIn(mark: Mark, damage: number, push: number, from: Spot = this) { for (const p of this.people) if (isIn(mark, p)) this.hurt(p, damage, from, push); }
-  private placed({ mark, turns }: Warned): Mark { return turns && 'way' in mark ? { ...mark, x: this.x, z: this.z, way: this.facing + mark.way } : mark; }
-  /** Shows where something will hit, and does it when the time is up. */
-  protected warn(mark: Mark, lands: number, then: (mark: Mark) => void, { turns = false, loose = false, look = '' } = {}) {
+  private placed({ mark, turns }: Warned): Mark { return turns && 'way' in mark ? { ...mark, ...ahead(this, this.facing, mark.z), way: this.facing + mark.way } : mark; }
+  /** Shows where something will hit, and does it when the time is up. shows: false for a part of something that shows already. */
+  protected warn(mark: Mark, lands: number, then: (mark: Mark) => void, { turns = false, loose = false, look = '', shows = true, /** How much faster than others it lives. */ haste = 1 } = {}) {
     const id = this.nextMark++;
     this.warned.push({ id, mark, turns, left: steps(lands), since: 0, then, loose });
-    this.tell({ t: 'mark', id, mark, lands, turns, look });
+    if (shows) this.tell({ t: 'mark', id, mark, lands: lands / haste, turns, look });
   }
   /** The attack is over, and it pauses. */
   protected done(spent = seconds(this.step - this.began)) {

@@ -7,12 +7,15 @@ export type DishId = keyof typeof DISH_ITEMS;
 export const DISH_IDS = Object.keys(DISH_ITEMS) as DishId[];
 export const isDishId = (value: unknown): value is DishId => typeof value === 'string' && Object.hasOwn(DISH_ITEMS, value);
 
-/** What the pot takes: every plant that people can eat. Each has at least a dish of three of its kind, except the starlit fruit, which is for special dishes, as is what enemies drop (INGREDIENTS_OF in features/drops.ts). */
-export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'lantern_gourd', 'bilberry', 'button_squash', 'moon_truffle', 'heartbeet', 'buckwheat', 'edelweiss', 'starlit_fruit', 'grumble_honey'] as const;
+/** What enemies drop for cooking, see INGREDIENTS_OF in features/drops.ts. Each goes into one special dish. */
+export const FROM_ENEMIES = ['grumble_honey'] as const;
+/** What the pot takes: every plant that people can eat. Each has at least a dish of three of its kind, except the starlit fruit, which is for special dishes, as is what enemies drop. */
+export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'lantern_gourd', 'bilberry', 'button_squash', 'moon_truffle', 'heartbeet', 'buckwheat', 'edelweiss', 'starlit_fruit', ...FROM_ENEMIES] as const;
 export type Ingredient = (typeof INGREDIENTS)[number];
 export const isIngredient = (value: unknown): value is Ingredient => INGREDIENTS.includes(value as Ingredient);
+export const isFromEnemies = (id: Ingredient): id is (typeof FROM_ENEMIES)[number] => FROM_ENEMIES.some(one => one === id);
 /** What nobody has at first, so it isn't shown to them before they have found one. */
-export const isRareIngredient = (id: Ingredient) => id === 'starlit_fruit' || id === 'grumble_honey';
+export const isRareIngredient = (id: Ingredient) => id === 'starlit_fruit' || isFromEnemies(id);
 /** How many go in at once. */
 export const POT = 3;
 

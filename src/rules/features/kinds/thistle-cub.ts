@@ -1,0 +1,73 @@
+// The thistle cub as people know it: it runs after you, faster than you walk, and slashes without stopping. Its newer version no longer cares whether you look at it,
+// and shows each slash a little longer, with the ground that it will hit. A miss only makes it try again sooner.
+import { follow, soonAt } from './aim';
+import { CUB, prowlers } from './cub';
+import { onStrip, type Kind } from './kind';
+
+/** Distances are in tiles, times in milliseconds, speeds in tiles per second. A walk is 4.4.
+ * near: how near someone has to be for it to come. runs: how fast it comes after you, and `chases` how fast it still does with its paw raised.
+ * start: it raises its paw this near, for `wind`, and doesn't turn for the last `lock`. The slash lands at `lands`. long, wide: where it hits, a strip from its middle with round ends.
+ * rest: how long it catches its breath after a hit, and `again` after a miss. */
+export const CHASE = { hp: 20, damage: 15, near: 7.5, runs: 5.3, chases: 5.2, start: 2, wind: 330, lock: 100, lands: 60, slash: 300, long: 1.1, wide: 1, rest: 850, again: 380 };
+/** Where it hits, for the drawing too. size: how big this one is and how much further it reaches, see ranks.ts. */
+export const pawOf = (size: number) => ({ long: CHASE.long * size, wide: CHASE.wide * size });
+
+export const THISTLE_CUB: Kind = Object.defineProperties({
+  ...CUB,
+  think(imp, step) {
+    const { t, who, goal, set, slow, turn, go, to, far, sees } = step, { memory } = imp, { prey } = prowlers(step, CHASE.near);
+    const leave = () => { imp.target = null; memory.angry = 0; imp.row = 0; imp.mad = false; set(goal ? 'chase' : 'idle'); };
+    follow(imp, who);
+    switch (imp.state) {
+      case 'idle': {
+        const seen = prey();
+        if (!seen) return false;
+        imp.target = seen.id; memory.angry = 1; set('chase');
+        return true;
+      }
+      case 'peek':
+        if (!who) { leave(); return true; }
+        if (t < CHASE.wind - CHASE.lock) {
+          const soon = soonAt(imp, who, CHASE.lock + CHASE.lands + 50);
+          imp.dir = soon.dir;
+          if (soon.far > 0.9 * step.size) go(CHASE.chases, imp.dir); else slow(14);
+        } else slow(12);
+        imp.facing = imp.dir;
+        if (t >= CHASE.wind) { imp.bitten = false; memory.cut = 0; set('slash'); }
+        return true;
+      case 'slash':
+        slow(9);
+        if (!memory.cut && t >= CHASE.lands) {
+          memory.cut = 1;
+          const strip = pawOf(step.size * step.reach);
+          for (const p of step.adventure.players.values()) if (onStrip(imp, imp.dir, strip, p) && step.may(p) && sees(p) && step.hurt(p, CHASE.damage)) imp.bitten = true;
+        }
+        if (t >= CHASE.slash) { memory.rests = imp.bitten ? CHASE.rest : CHASE.again; set('tired'); }
+        return true;
+      case 'tired':
+        slow(9);
+        if (t >= (memory.rests ?? CHASE.rest)) set('chase');
+        return true;
+      case 'chase': {
+        if (!who) {
+          if (memory.angry) { leave(); if (!goal) return true; }
+          // On its way to a wall or a chest, whoever comes near is more fun.
+          const seen = t > 150 ? prey() : null;
+          if (seen) imp.target = seen.id;
+          return seen !== null;
+        }
+        memory.angry = 1;
+        // Someone behind a wall: it breaks through, as imps do.
+        if (!sees(who)) return false;
+        turn(to(who), 14);
+        if (far(who) < CHASE.start * step.reach) {
+          imp.dir = to(who); set('peek');
+          // Others are at it, so it runs around you until it is its turn.
+          if (imp.state === 'chase') go(3, to(who) + (imp.id % 2 ? 1.7 : -1.7));
+        } else go(CHASE.runs, to(who));
+        return true;
+      }
+      default: return false;
+    }
+  },
+} satisfies Kind, { hp: { get: () => CHASE.hp, enumerable: true }, damage: { get: () => CHASE.damage, enumerable: true }, speed: { get: () => CHASE.runs, enumerable: true }, tired: { get: () => CHASE.rest, enumerable: true } });

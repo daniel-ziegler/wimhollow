@@ -282,10 +282,14 @@ export class Land {
   }
 
   isSticky(at: { x: number; z: number }) { return this.pace(at) < 1; }
-  /** How much of their speed people keep here because of honey: 1 without any. */
+  /** Nets that missed and lie on the ground, by number, and how much of their speed people keep in one. Both sides know them: see features/nets.ts. */
+  readonly snags = new Map<number, { x: number; z: number; radius: number; pace: number }>();
+
+  /** How much of their speed people keep here because of honey or a net on the ground: 1 without any. */
   private pace(at: { x: number; z: number }) {
     let pace = 1;
     for (const p of this.puddles.values()) if (Math.hypot(p.x - at.x, p.z - at.z) < p.radius) pace = Math.min(pace, p.deep ? VERY_STICKY : STICKY);
+    for (const s of this.snags.values()) if (Math.hypot(s.x - at.x, s.z - at.z) < s.radius) pace = Math.min(pace, s.pace);
     return pace;
   }
 

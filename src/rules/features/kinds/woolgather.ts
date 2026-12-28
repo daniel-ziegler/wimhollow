@@ -1,5 +1,5 @@
-// The Woolgather, the new version of the Fleecer: a ball of dark yarn on four knitting needles, inside a tuft of wool that drifts by as if it were nothing.
-// It hunts as the Fleecer does, but slower to read and with one clear rhythm: two quick stitches, then a long, wide one with both front needles, which get stuck
+// The Woolgather, the new version of the Fleecer: a long, striped creature like a scarf, inside a tuft of wool that drifts by as if it were nothing.
+// It hunts as the Fleecer does, but slower to read and with one clear rhythm: two quick strikes, then a long, wide one with both front paws, whose claws get stuck
 // in the ground. That is the time to hit it. As long as it has its wool it walks between you and its friends.
 import { FLEECE, hunter, type Hunt } from './fleecer';
 import { REMADE } from './remade';
