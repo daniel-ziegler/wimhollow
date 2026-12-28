@@ -58,8 +58,10 @@ describe('crops', () => {
     for (const kind of late) { for (const { id } of [...adventure.thingsOf(kind)]) adventure.remove(adventure.things.get(id)!); adventure.remember(`farming:wild:${WILD_CROPS[kind]}`, false); }
     wildCrops.open!(adventure);
     expect(there()).toEqual([0, 0]);
-    wait(100); expect(there()).toEqual([before[0], 0]);
-    for (let i = 0; i < 4; i++) wait(2000);
+    // Looking for their places is spread over many steps.
+    for (let i = 0; i < 400 && !there()[0]; i++) wait(50);
+    expect(there()).toEqual([before[0], 0]);
+    for (let i = 0; i < 400; i++) wait(50);
     expect(there()).toEqual(before);
   });
 

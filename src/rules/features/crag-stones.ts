@@ -6,6 +6,7 @@ import type { Player } from '../world';
 import type { Foe } from './combat';
 import type { Way } from './horn-blast';
 import type { Imp } from './imps';
+import { REMADE } from './kinds/remade';
 import { far, round } from '../numbers';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
@@ -48,6 +49,8 @@ export const tell = (adventure: Adventure, news: CragNews, to?: Player) => adven
 
 /** Only one attack is on its way to each person at a time, whichever of the three it comes from. Says whether this one may begin. */
 export function takeTurn(adventure: Adventure, who: Player, by: Imp, ms: number): boolean {
+  // With the new versions the limit for all kinds counts instead, see `waits` in imps.ts.
+  if (REMADE.on) return true;
   const { turns } = cragsIn(adventure), now = turns.get(who);
   if (now && now.by !== by && now.until > adventure.now && now.by.state !== 'dead') return false;
   turns.set(who, { by, until: adventure.now + ms });

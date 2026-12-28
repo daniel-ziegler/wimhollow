@@ -24,3 +24,16 @@ jobs:
       - run: npm install -g playwright@1 && playwright install --with-deps --only-shell chromium
       - run: npm run build
       - run: npm run sliders -- --share ${{ matrix.share }}
+  # A button that is held goes on after a dash and everything else, see docs/guide/fighting.md.
+  holds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency: { group: 'holds-${{ github.ref }}', cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - run: npm install -g playwright@1 && playwright install --with-deps --only-shell chromium
+      - run: npm run build
+      - run: npm run holds

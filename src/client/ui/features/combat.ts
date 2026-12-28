@@ -116,6 +116,8 @@ export const combat: StartScreen = app => {
       // It ends with the last heart, at a puzzle, and with another weapon in hand. A dash or a raised shield only breaks it off for a moment.
       if (fight.channel && ((!held.size && now > stays) || !fight.channels || fight.isDown || clickless())) stop();
       if (fight.channel && free() && !fight.isUp(app.game.you)) fight.want(now, true);
+      // Whoever lets go in a dash, or while their shield is on its way, wants no more.
+      if (!held.size && !fight.channel) fight.unwant();
       fight.points?.();
       const to = fight.follow(now, aim()); if (to) app.ask('bow', to);
       const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);

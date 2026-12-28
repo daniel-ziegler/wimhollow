@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { IMP, windOf } from '../../../rules/features/imps';
+import { tube } from '../model';
+import { REMADE } from '../../../rules/features/kinds/remade';
+import { IMPS } from '../../../rules/features/kinds/lighter';
 import { reactsOf } from '../../../rules/features/reacts';
 import { springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
@@ -44,7 +47,12 @@ const sore = () => [
   ...cheeks(), ...onEgg(EGG, 0, -2.5, 0, [spot(LIP, FLAT, [1.2, 1.2, 0.5])]),
 ];
 
-function shapes() {
+/** The new version's hair stands up like a flame, so that nobody takes it for a thistlehog, whose petals lie in a low, wide dome. When it is about to pounce, it opens. */
+const FLAME = { up: [0.95, 1.08, 1.2, 1.34, 1.5], long: [15, 18.5, 21, 23, 25], colors: [0xb93078, 0xe04a7c, 0xf5686c, 0xff9766, 0xffd38c] } as const;
+/** A bent thorn at each side of its head. */
+const thorn = (s: number) => piece(tube([[0, 0, 0], [s * 3.6, 1.2, 0.4], [s * 5.6, 4.6, 0.8], [s * 5.2, 8.6, 1]], t => 1.75 * (1 - t) + 0.12, 14, 8), 0xf3dcb0, [s * 7.2, 18, 0.6]);
+
+function shapes(newer: boolean) {
   const torso = [
     even(piece(ball(32, 24), plums[2], EGG.at, FLAT, EGG.size), 0.5),
     piece(ball(), plums[0], [0, 20, -1.6], FLAT, [6.8, 3, 6]),
@@ -55,11 +63,13 @@ function shapes() {
     torso.push(piece(spike(), plums[row]!, [Math.sin(a) * (8.6 - row * 1.6), 17 + row * 2.4, Math.cos(a) * (7.8 - row * 1.4)], [2.35, a, 0], [2.9, 9, 0.9]));
   }
 
+  if (newer) torso.push(thorn(1), thorn(-1));
+
   const calm = face(false), angry = face(true), ouch = sore();
-  const tuft = TUFT.flatMap((color, k) => {
-    const count = [12, 11, 9, 7, 3][k]!, up = [0.2, 0.48, 0.78, 1.08, 1.4][k]!, long = [11, 13.5, 15, 16, 16][k]!;
+  const tuft = (newer ? FLAME.colors : TUFT).flatMap((color, k) => {
+    const count = [12, 11, 9, 7, 3][k]!, up = (newer ? FLAME.up : [0.2, 0.48, 0.78, 1.08, 1.4])[k]!, long = (newer ? FLAME.long : [11, 13.5, 15, 16, 16])[k]!;
     return Array.from({ length: count }, (_, i) => {
-      const a = (i + k * 0.5) / count * TAU, short = Math.cos(a) > 0.4 && k < 2 ? 0.62 : 1;
+      const a = (i + k * 0.5) / count * TAU, short = !newer && Math.cos(a) > 0.4 && k < 2 ? 0.62 : 1;
       return piece(spike(), color, [Math.sin(a) * (4 - k * 0.8), k * 0.5, Math.cos(a) * (4 - k * 0.8)], [Math.PI / 2 - up, a, 0], [1.75, long * short * (0.92 + (i * 7 % 5) * 0.04), 1]);
     });
   });
@@ -69,7 +79,7 @@ function shapes() {
   ]));
   return { torso: join(torso), calm: join(calm), angry: join(angry), ouch: join(ouch), tuft: join(tuft), foot: dark(piece(ball(10, 7), woods[0], [0, 1.7, 1.4], FLAT, [3.1, 2, 4.4])), left: arm(1), right: arm(-1) };
 }
-let made: ReturnType<typeof shapes> | null = null;
+const made: { [version: string]: ReturnType<typeof shapes> } = {};
 
 
 // Marked like people, so that nobody's see-through version shows on top of an imp.
@@ -82,9 +92,11 @@ export class ImpFigure {
   private readonly flash = flashOf();
   private readonly calm; private readonly angry; private readonly ouch; private readonly feet; private readonly arms;
   private stride = 0;
+  private readonly newer: boolean;
 
   constructor() {
-    const s = made ??= shapes();
+    const newer = REMADE.on, s = made[String(newer)] ??= shapes(newer);
+    this.newer = newer;
     const add = (shape: THREE.BufferGeometry, to: THREE.Object3D) => {
       const whole = litPart(shape, this.flash);
       to.add(whole);
@@ -114,8 +126,8 @@ export class ImpFigure {
   pose(imp: SeenImp, now: number, seconds: number) {
     const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = Math.min(1, imp.speed / IMP.speed);
     // Your own punch shows at once, and the server's answer follows.
-    const state = sinceHit < 0.25 && imp.state !== 'dead' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
-    let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0;
+    const state = sinceHit < 0.25 && imp.state !== 'dead' && imp.state !== 'plug' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
+    let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0, kicks = 0;
     this.stride += imp.speed * seconds * 3.6;
     switch (state) {
       case 'idle': case 'chase': {
@@ -132,6 +144,8 @@ export class ImpFigure {
         break;
       }
       case 'pounce': { const q = clamp(imp.t / IMP.pounce); y = Math.sin(q * Math.PI) * 13; tall = 1.1; pitch = 0.75 - 0.4 * q; arms = 1.3; armX = -1.1; flare = -0.35; hot = 0.2; break; }
+      // Its thistle is stuck in the ground, and it kicks with its feet until it pops out.
+      case 'plug': { const into = out3(clamp(imp.t / 140)), out = smooth(clamp((imp.t - IMPS.stuck + 220) / 220)), e = into * (1 - out); y = 27 * e + Math.sin(out * Math.PI) * 9; pitch = Math.PI * e; roll = Math.sin(time * 17) * 0.13 * e; arms = 1.3; armX = Math.sin(time * 15) * 0.5; kicks = e; break; }
       case 'tired': { const q = clamp(imp.t / IMP.tired); tall = 1 - 0.26 * Math.exp(-t * 7) + Math.sin(time * 11) * 0.03; roll = Math.sin(t * 9) * 0.12 * (1 - q); turn = Math.sin(t * 7) * 0.25 * (1 - q); flare = -0.3 * (1 - q); arms = -0.3; break; }
       case 'hurt': { const q = clamp(Math.min(imp.state === 'hurt' ? imp.t / IMP.hurt : 0, sinceHit / 0.5) || sinceHit / 0.5), e = reacts.bend * (1 - smooth(q)); y = Math.sin(Math.min(1, q * 1.5) * Math.PI) * 5 * reacts.bend; pitch = -0.5 * e; arms = 1.2 * e; flare = 0.5 * e; break; }
       case 'dead': { const q = clamp(imp.t / 220); y = Math.sin(q * 1.6) * 14 * reacts.fling; pitch = -0.9 * q; spin = q * 5 * reacts.fling; tall = 1 + q * 0.15; arms = 1.4; flare = 0.8; break; }
@@ -147,12 +161,14 @@ export class ImpFigure {
     this.group.position.set(imp.x + Math.sin(imp.hitDir) * nudge + Math.cos(imp.hitDir) * shiver, 0, imp.z + Math.cos(imp.hitDir) * nudge - Math.sin(imp.hitDir) * shiver);
     this.group.rotation.y = imp.facing + spin;
     this.body.position.y = y; this.body.scale.set(wide, tall, wide); this.body.rotation.set(pitch - 0.2, turn, roll);
-    this.hair.scale.set(1 + flare * 0.34, 1 + Math.abs(flare) * 0.14, 1 + flare * 0.34); this.hair.rotation.x = -pitch * 0.6 - 0.1;
+    const opens = this.newer ? 0.6 : 0.34, lower = this.newer ? -0.2 : 0.14;
+    this.hair.scale.set(1 + Math.max(-0.5, flare * opens), 1 + Math.abs(flare) * lower, 1 + Math.max(-0.5, flare * opens)); this.hair.rotation.x = -pitch * 0.6 - 0.1;
     this.arms[0]!.rotation.set(0, armX, arms * 0.9 - 0.35); this.arms[1]!.rotation.set(0, armX, -arms * 0.9 + 0.35);
     const w = Math.sin(this.stride) * walk, air = y > 1 ? y * 0.8 : 0, under = state === 'sprout' ? y : 0;
     this.feet[0]!.position.set(4.4, Math.max(0, w) * 3 + air + under, w * 5); this.feet[1]!.position.set(-4.4, Math.max(0, -w) * 3 + air + under, -w * 5);
+    if (kicks) this.feet.forEach((foot, i) => foot.position.set(i ? -4.4 : 4.4, y - 2 * kicks + Math.sin(time * 19 + i * Math.PI) * 3 * kicks, Math.cos(time * 19 + i * Math.PI) * 3 * kicks));
     // Also when it is too mad to stop, or those hits would seem to do nothing.
-    const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25 || !!imp.wince;
+    const sore = state === 'hurt' || state === 'dead' || state === 'plug' || sinceHit < 0.25 || !!imp.wince;
     const angry = !sore && (state === 'wind' || state === 'pounce');
     this.ouch.visible = sore; this.angry.visible = angry; this.calm.visible = !sore && !angry;
     const blink = whiteAt(imp.kind, sinceHit);

@@ -11,6 +11,7 @@ import { isDown } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { gainXp, XP } from './levels';
+import { insideOf, puzzleGround, wouldBlock } from './views';
 
 /** work: how far along the tree is, from 0 to 1. long: the speed of the light. streak: how many perfect blows in a row. find: what fell out. */
 export interface BlowNews { blow: number; by: number; axe: AxeId; grade: Grade; long: number; streak: number; work: number; /** How rare a find is, and what it is. */ find: Rarity | null; item: ItemId | null }
@@ -84,12 +85,20 @@ function clear(adventure: Adventure, player: Player, it: Tree) {
   adventure.give(player, { [WOODS[wood].wood]: STUMP.gives });
 }
 
-/** Whether a tree can come back: 'wait' while someone stands there, and 'never' once people have built there. */
+/** Nothing is left of what grew in a puzzle, not even a stump, and it never comes back. Worlds that people play in lose theirs the next time they start. */
+function clearPuzzles(adventure: Adventure) {
+  const { down, bare } = stateOf(adventure), all = puzzleGround(adventure).flatMap(puzzle => insideOf(adventure, puzzle)).filter(s => s.kind !== 'grand' && !bare.has(s.id));
+  if (!all.length) return;
+  for (const { id } of all) { adventure.fell(id); bare.add(id); down.delete(id); }
+  adventure.remember(BARE, [...bare]); adventure.remember(DOWN, [...down]);
+}
+
+/** Whether a tree can come back: 'wait' while someone stands there, and 'never' once people have built there, or where it would be in the way of a puzzle. */
 function roomFor(adventure: Adventure, tree: Tree): 'yes' | 'wait' | 'never' {
   const x = Math.floor(tree.x), z = Math.floor(tree.z), reach = tree.wide + CLEAR, tiles = Math.ceil(reach);
   for (let dz = -tiles; dz <= tiles; dz++) for (let dx = -tiles; dx <= tiles; dx++) for (const t of adventure.land.thingsOn(x + dx, z + dz)) if ((solidRadius(t) > 0 || t.kind === 'door' || t.kind === 'stone_gate' || t.kind === 'gem_plant' || t.kind === 'floor') && far(t, tree) < reach) return 'never';
   for (const p of adventure.players.values()) if (far(p, tree) < reach) return 'wait';
-  return 'yes';
+  return wouldBlock(adventure, tree.item) ? 'never' : 'yes';
 }
 function regrow(adventure: Adventure) {
   const { down } = stateOf(adventure), { now } = adventure, back: number[] = [], due = [...down].filter(([, until]) => now >= until);
@@ -117,6 +126,7 @@ export const chopping: Feature = {
     // On new land, some of these may stand again.
     const { bare } = stateOf(adventure), stands = [...bare].filter(id => !land.felled.has(id));
     if (stands.length) { for (const id of stands) bare.delete(id); adventure.remember(BARE, [...bare]); }
+    clearPuzzles(adventure);
   },
   joined(adventure, player) { tell(adventure, { work: [...stateOf(adventure).trees].map(([id, t]) => [id, short(t.work)]) }, player); tell(adventure, { bare: [...stateOf(adventure).bare] }, player); },
   left(adventure, player) { stateOf(adventure).people.delete(player.id); },
