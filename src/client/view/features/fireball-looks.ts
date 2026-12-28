@@ -75,15 +75,15 @@ export class FlatBall {
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 11;
   }
+  /** For one that is still growing. tail: how long its tail is, from 0 to 1. */
+  tail(long: number) { this.mesh.material.uniforms.uLong!.value = long; }
+  grow(size: number) { this.size = size; this.mesh.material.uniforms.uSize!.value = size; }
   /** age: seconds since it was thrown. Its tail grows out of the hand. dir: where it flies now, for one that rises or falls. */
   show(x: number, y: number, z: number, age: number, dir?: THREE.Vector3Like) {
     if (dir) this.mesh.material.uniforms.uWay!.value.copy(dir);
     this.mesh.position.set(x, y, z);
     this.mesh.material.uniforms.uTime!.value = age; this.mesh.material.uniforms.uLong!.value = Math.min(1, 0.25 + (age * 5) / this.size);
   }
-  /** For one that is still growing. tail: how long its tail is, from 0 to 1. */
-  tail(long: number) { this.mesh.material.uniforms.uLong!.value = long; }
-  grow(size: number) { this.size = size; this.mesh.material.uniforms.uSize!.value = size; }
   dispose() { this.mesh.material.dispose(); }
 }
 
