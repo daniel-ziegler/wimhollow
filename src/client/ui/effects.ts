@@ -13,7 +13,7 @@ import type { Build, SlotBuild } from '../../rules/features/build';
 import { CLOVER, TRAIL } from '../../rules/features/boots';
 import { energyIn, isShield, wearOf, type ItemId, type WearSlot } from '../../rules/items';
 import { BONUS, CHAIN, KIND_IDS, pieceOf, PRICE, TAG_IDS, type Added, type Around, type Change, type Element, type Kind, type PieceInfo, type Tag, type Zone } from '../../rules/patchwork';
-import { ENERGY_PATCHES, GIVES, SPIRIT } from '../../rules/spirit';
+import { ENERGY_PATCHES, GIVES, RELEASES, SPIRIT, type Energy } from '../../rules/spirit';
 import type { At, Does, Effect, Place, Stat, WHENS, What } from './effect';
 import { lentBy, numbersOf } from './numbers';
 
@@ -64,6 +64,12 @@ function holdEffects({ burns, slows, bursts, heals, shines, ties, deepens }: Hol
 export function stateEffects(e: Element, bends: readonly Bend[] = [], rate: number | null = null): Effect[] {
   const { most, lasts, hold } = rulesFor(e, bends);
   return [{ when: 'hit', does: { k: 'stack', state: e, many: 1 } }, ...holdEffects(hold, most, rate), { does: { k: 'upto', state: e, most, ms: lasts } }, { does: { k: 'refresh', state: e } }];
+}
+
+/** What Shift does with a pendant's energy. */
+export function releaseEffects(energy: Energy): Effect[] {
+  const { yellow, blue } = RELEASES;
+  return energy === 'yellow' ? [{ does: stat('attack', yellow.quicker), lasts: yellow.lasts }, { when: 'hit', does: { k: 'gain', much: yellow.gives }, once: true }] : [{ when: 'right_next', does: stat('both', blue.stronger - 1) }, { when: 'block_next', does: { k: 'damage', part: blue.stronger, of: 'taken' }, to: 'enemy' }];
 }
 
 // ---- patches ----
@@ -134,13 +140,13 @@ export function chainEffects({ does, spell }: NonNullable<PieceInfo['chain']>, p
   return [];
 }
 
-/** Everything that a patch does, wherever it lies. */
-export function patchEffects(item: ItemId): Effect[] {
+/** Everything that a patch does, wherever it lies. rate: as in stateEffects. */
+export function patchEffects(item: ItemId, rate: number | null = null): Effect[] {
   const info = pieceOf(item);
   if (!info) return [];
   const { arrows, change, turns, braids, passes, joins, copies, conducts, sewn, chain, health, grows, counts, guards, cools, bends, over } = info, all: Effect[] = [], at: At = arrows.length > 1 ? 'either' : 'front';
   const probe = (more: Partial<Around> = {}) => change!({ empty: 0, charms: 0, seen: 0, tags: ALL_TAGS, ...more });
-  if (turns) all.push({ at, what: 'any', does: { k: 'turns', into: turns } }, ...stateEffects(turns));
+  if (turns) all.push({ at, what: 'any', does: { k: 'turns', into: turns } }, ...stateEffects(turns, [], rate));
   if (braids) all.push({ at, what: 'any', does: { k: 'elements', many: 2 } });
   if (passes) all.push({ does: { k: 'passes', many: arrows.length } });
   if (copies) all.push({ at, does: { k: 'copies' } });
@@ -163,7 +169,7 @@ export function patchEffects(item: ItemId): Effect[] {
     if ('moment' in sewn) {
       const weapon = momentDoes(sewn.moment, 'weapon'), pendant = momentDoes(sewn.moment, 'pendant'), on: Partial<Effect> = { when: 'trigger', at: 'front', rests: MOMENT.every };
       if (sewn.moment === 'sooner') all.push({ ...on, does: { k: 'by', of: [['weapon', { k: 'sooner', ms: MOMENT.sooner, of: 'right' }], ['boots', momentDoes(sewn.moment, 'boots').does], ['pendant', pendant.does]] } }); else all.push({ ...on, ...weapon, ...(sewn.moment === 'mends' && { next: 'use' as const }) });
-      all.push(SETS);
+      all.unshift(SETS);
     }
     if ('area' in sewn) {
       const to = sewn.to === 'all' ? 'any' : sewn.to;
@@ -180,7 +186,7 @@ export function patchEffects(item: ItemId): Effect[] {
     else {
       all.push(...chainEffects(chain).map((e, i): Effect => (i || !rest ? e : { ...e, rests: rest })));
       if (does !== 'uses') all.push({ when: 'trigger', does: { k: 'triggers', at: each }, ...(does === 'stores' && { nth: CHAIN.jar }) });
-      all.push(SETS);
+      all.unshift(SETS);
     }
   }
   if (bends) all.push(...bendEffects(bends));
