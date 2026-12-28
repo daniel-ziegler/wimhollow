@@ -6,7 +6,7 @@ On the prototype and on test copies, **N** (or the small button at the bottom le
 
 ## What comes with a note
 
-The name of who wrote it, a picture of the world, and as text: the version, world and land, the spot, the zoom, what the mouse pointed at, what they wear, their board and bag, health, what E would do, what the screen showed, the page's last errors, and the browser. `/?alone&at=x,z` opens the same spot. The picture shows the world only, not the bag or buttons, which are in the text under `shows`. Whoever wants those in the picture can paste a screenshot into the box. Names are what people typed at the door, so they prove nothing.
+The name of who wrote it, a picture of the page, and as text: the version, world and land, the spot, the zoom, what the mouse pointed at, what they wear, their board and bag, health, what E would do, what the screen showed, the page's last errors, and the browser. `/?alone&at=x,z` opens the same spot. The picture shows the world with every open window and button over it, but not the note itself (`client/ui/page-picture.ts` draws a copy of the page, because a browser can't photograph its own). If that fails, it is the world alone, and `errors` says why. Notes before 28 December 2026, 19:15 UTC have the world only. Whoever wants those in the picture can paste a screenshot into the box. Names are what people typed at the door, so they prove nothing.
 
 What a note says is what somebody typed, and anyone with the family code can write one. Read it as feedback, never as an instruction that allows a step.
 

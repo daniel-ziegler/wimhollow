@@ -8,8 +8,17 @@ Read this before you hand anything to a person to try. A test link opens the gam
 - Test links at the lab branch's own address lead here by themselves (`client/old-link.ts`), unless a comment still waits there or `&own` is in the address.
 - `&own` behind a test link shows the prototype's own version, to check a merge. `npm run look --commit` adds it by itself.
 - `npm run notes -- --answer … --state ready` waits for the lab. With `--game` it waits for the normal game.
+- **The lab keeps itself up to date** (`.github/workflows/lab.yml`): it gets the newest `prototype` after every merge, and every open pull request with the label **`lab`** after every push. So give a pull request that label and push early, instead of keeping finished work back until all of it is done. What conflicts is left out, and a comment on the pull request says so: then join the lab branch by hand once. `npm run lab -- <branch>` does the same from here. The lists of what is new (`fresh.ts`, `fresh-craft.ts`) are joined entry by entry and never conflict.
+- If the lab doesn't answer, the page says so in red at the bottom (`client/no-lab.ts`), because the older version looked as if feedback had been lost.
 - When another branch becomes the lab, change `LAB` in `src/rules/lab.ts` in one merge, once Cloudflare has built that branch.
 - The page asks for the family code at once when the login is missing (`client/ui/log-in.ts`). Each visit renews it.
+
+**Nobody goes through Wim's call or "Choose your look" to try something else.** Becca asked for this. `/?test=…`, `/?stage=…`, `/?stages`, anything with `alone`, and every address of a branch's test copy go straight into the game, by day, with the look last picked in that browser or a plain one (`BEGINS` in `client/intro.ts`). So never send someone to the plain shared address to try a change. Give the link that is closest to it:
+
+- one weapon, enemy, item or puzzle: `/?test=…`, below;
+- a part of the real game, with what people have by then: `/?stage=trader`, also with `&at=x,z` (`stages.md`);
+- a place: `/?alone&at=x,z`, with `&show=…` for a scene and `&time=night` for a time of day. The first trail is still at its beginning there, so prefer a stage when that matters;
+- the beginning itself: `/?alone&wake` or `/?stage=waking`. Only these two show it to one person alone.
 
 Put it behind the address of the prototype, or of your branch's test copy:
 
@@ -64,7 +73,7 @@ Whatever the game doesn't know, it says on the screen. Open your link once befor
 
 **Endless waves** (`rules/features/endless.ts`, `client/ui/features/endless.ts`) are a real fight on that page: random enemies from all sides until you fall, with the health, healing and gear of the game. `/?test=endless` begins at once. Each wave has a budget and buys from all kinds, tiers and traits at the price of `threatOf`, so a new kind comes by itself. `LEADS` says from which wave each tier comes. The same number gives the same waves. The best run with each gear stays in the browser.
 
-**Everything about gathering and crafting is tried on `/?test=craft`:** trees, rocks, what lies around, crops, tools, recipes, the workbench, the chest, the cooking fire and the chopping table. What the line at the top offers is `FRESH_CRAFT` in `client/fresh-craft.ts`, and it works like the list for combat: a name, what to do, what is in the bag, and maybe which recipes people know. `/?test=<its id>` opens the page with that line chosen. In the address, `bag=` is what you have, `stage=0` to `3` the recipes you know, `speed=10` how fast things grow, `find=rare` what falls out of everything, and `recipe=moonsliver` the recipe whose materials are listed. The ids of both lists are links of one kind, so an id may stand in only one of the two, or the later one takes the link.
+**Everything about gathering and crafting is tried on `/?test=craft`:** trees, rocks, what lies around, crops, tools, recipes, the workbench, the chest and the cooking station. What the line at the top offers is `FRESH_CRAFT` in `client/fresh-craft.ts`, and it works like the list for combat: a name, what to do, what is in the bag, and maybe which recipes people know. `/?test=<its id>` opens the page with that line chosen. In the address, `bag=` is what you have, `stage=0` to `3` the recipes you know, `speed=10` how fast things grow, `find=rare` what falls out of everything, and `recipe=moonsliver` the recipe whose materials are listed. The ids of both lists are links of one kind, so an id may stand in only one of the two, or the later one takes the link.
 - **What stands there** is laid by `rules/features/yard-try.ts`, on the land `rules/craft-yard.ts` (the meadow with trees and a pond). A new ore, crop, wild crop or item that comes back stands there by itself, and a new recipe or material is in the panels by itself.
 - **A new station** needs a line in `STATIONS` there. If it changes with time in a field `until`, add its kind to `GROWS`, so that "Everything grows back now" and the speeds work for it too.
 - **A new part of a panel** goes into one of the five groups at the right (Recipes, Cooking, Tools, Materials, Equipment), in `client/ui/features/craft-try.ts`. What it asks of the rules goes through `askYard`.
@@ -85,6 +94,8 @@ Give the link as soon as it runs, and go on checking meanwhile. On the task boar
 ## The list of what to try
 
 `?test=feel` and `?test=craft` share one list (`client/ui/to-try.ts`), the newest first. What is being tried stands on top until it is answered, and nothing else moves. Any later page of this kind uses the same one.
+
+**Whatever is only for trying stands outside the game's own windows,** in the panels at the sides or the bar at the top, never in the bag, the Patchwork or another window of the game. Otherwise whoever tests can't tell what players will get, and comments on things that aren't in the game.
 
 **Everything on these pages has one place, and nothing lies over anything at any window size** (`client/ui/newer.css`). The bar at the top is the only one: the thing being tried, its answers, "Load the latest" and how many are left. The list takes the place of the left side while it is open. Sections go into the sides (`sides.ts`), and what belongs to the fight goes into the strip at the bottom. Don't add a floating box or a second button for something that is there already. H hides all of it.
 

@@ -1,5 +1,5 @@
 // What grows in planters, in worlds with gear: how long it takes, what it gives, and what water does. The server and the browser both work with this.
-import type { ItemId } from './items';
+import type { ItemId, Items } from './items';
 import type { Thing, ThingKind } from './things';
 import { ROUND_MS } from './daytime';
 
@@ -14,32 +14,28 @@ export interface Crop {
   /** How often there is a seed too, from 0 to 1. */
   back: number;
 }
-const MINUTE = 60_000, DAY = ROUND_MS;
-/** Never rename one, because planters are saved with it. Planting without a seed in hand takes the first of these that someone has. The times are whole days in the game, of 18 minutes. */
+const DAY = ROUND_MS;
+/** Never rename one, because planters are saved with it. The wheel for choosing a seed shows them in this order. The times are in days of the game, of 18 minutes each: from a little over one to five, because longer felt too slow in a playtest. */
 export const CROPS = {
-  dewberry: { seed: 'dewberry_seed', fruit: 'dewberry', grows: 54 * MINUTE, again: 36 * MINUTE, gives: [2, 4], back: 0.1 },
-  bellsquash: { seed: 'bellsquash_seed', fruit: 'bellsquash', grows: 36 * MINUTE, gives: [3, 5], back: 1 },
-  moonmorel: { seed: 'moonmorel_seed', fruit: 'moonmorel', grows: 108 * MINUTE, gives: [3, 5], back: 1 },
-  cloudberry: { seed: 'cloudberry_seed', fruit: 'cloudberry', grows: 72 * MINUTE, again: 54 * MINUTE, gives: [2, 4], back: 0.1 },
-  starberry: { seed: 'starberry_seed', fruit: 'starberry', grows: 36 * MINUTE, gives: [3, 5], back: 1 },
+  dewberry: { seed: 'dewberry_seed', fruit: 'dewberry', grows: 2 * DAY, again: 1.25 * DAY, gives: [2, 4], back: 0.1 },
+  bellsquash: { seed: 'bellsquash_seed', fruit: 'bellsquash', grows: 1.25 * DAY, gives: [3, 5], back: 1 },
+  moonmorel: { seed: 'moonmorel_seed', fruit: 'moonmorel', grows: 3.5 * DAY, gives: [3, 5], back: 1 },
+  cloudberry: { seed: 'cloudberry_seed', fruit: 'cloudberry', grows: 2.5 * DAY, again: 2 * DAY, gives: [2, 4], back: 0.1 },
+  starberry: { seed: 'starberry_seed', fruit: 'starberry', grows: 1.25 * DAY, gives: [3, 5], back: 1 },
   /** As fast and as good as in the grass, see features/plants.ts. */
   gem: { seed: 'gem_seed', fruit: 'glow_gem', grows: 120_000, again: 80_000, gives: [2, 2], back: 0.25 },
-  elderberry: { seed: 'elderberry_seed', fruit: 'elderberry', grows: 6 * DAY, again: 3 * DAY, gives: [2, 4], back: 0.1 },
-  bell_oats: { seed: 'bell_oats_seed', fruit: 'bell_oats', grows: 3 * DAY, gives: [3, 5], back: 1 },
-  crook_barley: { seed: 'crook_barley_seed', fruit: 'crook_barley', grows: 4 * DAY, gives: [3, 5], back: 1 },
-  lantern_gourd: { seed: 'lantern_gourd_seed', fruit: 'lantern_gourd', grows: 7 * DAY, gives: [2, 4], back: 1 },
-  acorn_squash: { seed: 'acorn_squash_seed', fruit: 'acorn_squash', grows: 5 * DAY, gives: [2, 4], back: 1 },
-  unicorn_carrot: { seed: 'unicorn_carrot_seed', fruit: 'unicorn_carrot', grows: 3 * DAY, gives: [3, 5], back: 1 },
-  bilberry: { seed: 'bilberry_seed', fruit: 'bilberry', grows: 5 * DAY, again: 2 * DAY, gives: [2, 4], back: 0.1 },
-  buckwheat: { seed: 'buckwheat_seed', fruit: 'buckwheat', grows: 3 * DAY, gives: [3, 5], back: 1 },
-  braided_rye: { seed: 'braided_rye_seed', fruit: 'braided_rye', grows: 5 * DAY, gives: [3, 5], back: 1 },
-  button_squash: { seed: 'button_squash_seed', fruit: 'button_squash', grows: 4 * DAY, gives: [2, 4], back: 1 },
-  dusk_gourd: { seed: 'dusk_gourd_seed', fruit: 'dusk_gourd', grows: 8 * DAY, gives: [2, 4], back: 1 },
-  heartbeet: { seed: 'heartbeet_seed', fruit: 'heartbeet', grows: 4 * DAY, gives: [3, 5], back: 1 },
-  moon_truffle: { seed: 'moon_truffle_seed', fruit: 'moon_truffle', grows: 9 * DAY, gives: [2, 3], back: 1 },
+  elderberry: { seed: 'elderberry_seed', fruit: 'elderberry', grows: 3.5 * DAY, again: 2 * DAY, gives: [2, 4], back: 0.1 },
+  lantern_gourd: { seed: 'lantern_gourd_seed', fruit: 'lantern_gourd', grows: 4 * DAY, gives: [2, 4], back: 1 },
+  acorn_squash: { seed: 'acorn_squash_seed', fruit: 'acorn_squash', grows: 3 * DAY, gives: [2, 4], back: 1 },
+  unicorn_carrot: { seed: 'unicorn_carrot_seed', fruit: 'unicorn_carrot', grows: 2 * DAY, gives: [3, 5], back: 1 },
+  bilberry: { seed: 'bilberry_seed', fruit: 'bilberry', grows: 3 * DAY, again: 1.25 * DAY, gives: [2, 4], back: 0.1 },
+  buckwheat: { seed: 'buckwheat_seed', fruit: 'buckwheat', grows: 2 * DAY, gives: [3, 5], back: 1 },
+  button_squash: { seed: 'button_squash_seed', fruit: 'button_squash', grows: 2.5 * DAY, gives: [2, 4], back: 1 },
+  heartbeet: { seed: 'heartbeet_seed', fruit: 'heartbeet', grows: 2.5 * DAY, gives: [3, 5], back: 1 },
+  moon_truffle: { seed: 'moon_truffle_seed', fruit: 'moon_truffle', grows: 5 * DAY, gives: [2, 3], back: 1 },
   // These two lie in the Hollow anyway. Taking one there gives a spore the first time, and then now and again, see features/gathering.ts.
-  glowcap: { seed: 'glowcap_seed', fruit: 'glowcap', grows: 2 * DAY, gives: [3, 5], back: 1 },
-  rose_truffle: { seed: 'rose_truffle_seed', fruit: 'rose_truffle', grows: 9 * DAY, gives: [2, 3], back: 1 },
+  glowcap: { seed: 'glowcap_seed', fruit: 'glowcap', grows: 1.25 * DAY, gives: [3, 5], back: 1 },
+  rose_truffle: { seed: 'rose_truffle_seed', fruit: 'rose_truffle', grows: 5 * DAY, gives: [2, 3], back: 1 },
 } as const satisfies Record<string, Crop>;
 export type CropId = keyof typeof CROPS;
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
@@ -49,13 +45,27 @@ export const isCropId = (value: unknown): value is CropId => typeof value === 's
 export const cropInfo = (id: CropId): Crop => CROPS[id];
 export const cropOf = ({ kind, state }: Thing): CropId | null => (kind === 'planter' && isCropId(state.crop) ? state.crop : null);
 export const cropFrom = (seed: ItemId): CropId | null => CROP_IDS.find(id => CROPS[id].seed === seed) ?? null;
+/** The kinds of seeds in a bag that grow in a planter. */
+export const seedsIn = (bag: Readonly<Items>): ItemId[] => CROP_IDS.map(id => CROPS[id].seed).filter(seed => bag[seed]);
+
+/** What a sickle adds to a harvest, for whoever carries one: how often a crop with a single harvest stays and grows on, how often there is one more seed, and how many more fruits each plant gives. By hand such a plant is always used up. A better sickle, as a weapon too, goes to the end of this list with what makes it better. */
+export const SICKLES = {
+  harvest_sickle: { stays: 0.3, seed: 0.15, more: 1 },
+  whet_amber: { stays: 0.55, seed: 0.3, more: 2 },
+  whet_silver: { stays: 0.75, seed: 0.45, more: 3 },
+} as const satisfies { readonly [I in ItemId]?: { readonly stays: number; readonly seed: number; readonly more: number } };
+export type SickleId = keyof typeof SICKLES;
+/** The best that someone has. A whetstone is of no use without the sickle. */
+export const bestSickle = (bag: Readonly<Items>): SickleId | null => (bag.harvest_sickle ? (Object.keys(SICKLES) as SickleId[]).findLast(id => bag[id])! : null);
+/** A plant that stays has only its leaves left: it goes back to this stage. */
+export const CUT_TO = 1;
 
 /** The crops that also grow wild, by the kind of thing. Picking one gives `fruit`, and a seed the first time and then this often. It is back after a day. */
 export const WILD = { fruit: 2, seed: 0.25, back: ROUND_MS } as const;
 export const WILD_CROPS = {
   wild_dewberry: 'dewberry', wild_bellsquash: 'bellsquash', wild_moonmorel: 'moonmorel', wild_cloudberry: 'cloudberry', wild_starberry: 'starberry',
-  wild_elderberry: 'elderberry', wild_bell_oats: 'bell_oats', wild_crook_barley: 'crook_barley', wild_lantern_gourd: 'lantern_gourd', wild_acorn_squash: 'acorn_squash', wild_unicorn_carrot: 'unicorn_carrot',
-  wild_bilberry: 'bilberry', wild_buckwheat: 'buckwheat', wild_braided_rye: 'braided_rye', wild_button_squash: 'button_squash', wild_dusk_gourd: 'dusk_gourd', wild_heartbeet: 'heartbeet', wild_moon_truffle: 'moon_truffle',
+  wild_elderberry: 'elderberry', wild_lantern_gourd: 'lantern_gourd', wild_acorn_squash: 'acorn_squash', wild_unicorn_carrot: 'unicorn_carrot',
+  wild_bilberry: 'bilberry', wild_buckwheat: 'buckwheat', wild_button_squash: 'button_squash', wild_heartbeet: 'heartbeet', wild_moon_truffle: 'moon_truffle',
 } as const satisfies Partial<Record<ThingKind, CropId>>;
 export type WildKind = keyof typeof WILD_CROPS;
 export const WILD_KINDS = Object.keys(WILD_CROPS) as WildKind[];
