@@ -462,7 +462,7 @@ class Fight {
     const { adventure } = this, { now } = adventure;
     damage = this.sheltered(player, damage);
     // Armor and thorns are only for hits. What drains health, such as poison, goes past them.
-    if (adventure.gear) damage = round(damage * (1 + buildOf(adventure, player).pricks) * (1 - lessBy(givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0))) * (1 - (buildOf(adventure, player).tough ?? 0)));
+    if (adventure.gear) damage = round(damage * (1 + buildOf(adventure, player).pricks) * (1 - lessBy(givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0))));
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
     if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
     else if (!fedOf(player).steady) {

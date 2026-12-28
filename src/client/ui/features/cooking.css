@@ -1,5 +1,5 @@
 /* The cooking panel, the recipe book and the card for a finished dish. They use the bag's colors and its pockets. --p is one pixel of Becca's concept art. */
-:is(#cook, #cookbook, #cooked, #chop, #chopped, #find-pages) {
+:is(#cook, #cookbook, #cooked, #chop, #chopped, #station-steps, #grow) {
   --ink: #1d1830; --deep: #184557; --t0: #1f5768; --t1: #2f7f83; --t2: #59b3a4; --t3: #8fd8c4; --cream: #fff3c0; --paper: #fbf3dc; --strap: #8f6a45; --stitch: #dcb27a; --tan1: #b98a58;
   font: 800 1rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); outline: none; user-select: none; -webkit-user-select: none; pointer-events: auto;
 }
@@ -9,7 +9,7 @@
 :is(#cook, #cookbook, :is(#cooked, #chopped)) button { min-height: 0; padding: 0; font: inherit; color: inherit; }
 :is(#cook, #cookbook) .shut { position: absolute; right: -.7rem; top: -.7rem; width: 2.6rem; height: 2.6rem; padding: .65rem !important; border: 3px solid var(--ink); border-radius: 50%; background: var(--button); }
 /* The rest of the screen makes room. */
-:is(body.at-pot, body.at-table) #hud > :is(#punch, #hotbar, #worn, #satchel, #tracks, #side, #map, #dash, #find-pages, #hearts, #level, #gathered, #hint, .over) { visibility: hidden; }
+:is(body.at-pot, body.at-table) #hud > :is(#punch, #hotbar, #worn, #satchel, #tracks, #side, #map, #dash, #station-steps, #hearts, #level, #gathered, #hint, .over) { visibility: hidden; }
 
 #cook { --p: min(.86px, (100vw - 1.6rem) / 760); position: fixed; z-index: 3; left: 50%; bottom: max(.9rem, env(safe-area-inset-bottom)); translate: -50% 0; width: calc(740 * var(--p)); padding: calc(22 * var(--p)) calc(26 * var(--p)) calc(24 * var(--p)); border: 3px solid var(--ink); border-radius: calc(40 * var(--p)); background: var(--strap); box-shadow: 0 5px 0 rgb(29 24 48 / .4); display: grid; justify-items: center; gap: calc(16 * var(--p)); }
 #cook::before { content: ""; position: absolute; inset: calc(8 * var(--p)); border: 2px dashed var(--stitch); border-radius: calc(32 * var(--p)); opacity: .75; pointer-events: none; }
@@ -34,7 +34,7 @@
 #cook .go img { width: calc(66 * var(--p)); height: calc(66 * var(--p)); }
 #cook .go:disabled { opacity: 1; background: #cdbfa8 !important; box-shadow: none; color: #75697a !important; }
 #cook.cooks .go::after { content: ""; position: absolute; inset: 0; background: #f28d42; transform-origin: left; transform: scaleX(var(--done, 0)); mix-blend-mode: multiply; }
-#cook.cooks :is(.shelf, .slots, .book, .shut) { opacity: .55; pointer-events: none; }
+#cook.cooks :is(.shelf, .slots, .book, .grow, .shut) { opacity: .55; pointer-events: none; }
 #cook .book { position: absolute; left: calc(18 * var(--p)); bottom: calc(100% - 3px); display: flex; align-items: center; gap: .45rem; height: 2.7rem; padding: 0 .9rem 0 .6rem; border: 3px solid var(--ink); border-bottom: 0; border-radius: 1rem 1rem 0 0; background: var(--button); font-size: .95rem; }
 #cook .book svg { width: 1.75rem; height: 1.75rem; }
 #cook .book b { font: 600 1rem/1 Fredoka, sans-serif; color: #7a5130; }
@@ -79,10 +79,10 @@
 :is(#cooked, #chopped) .do button { padding: .75rem 1.2rem .6rem; font-size: 1.15rem; }
 :is(#cooked, #chopped) .soft:empty { display: none; }
 
-#find-pages { position: fixed; z-index: 1; left: .8rem; bottom: 8.6rem; width: 9rem; padding: .5rem; border: 3px solid var(--ink); border-radius: 1rem; background: var(--paper); font-size: .85rem; }
-#find-pages summary { cursor: pointer; }
-#find-pages button { display: block; width: 100%; margin-top: .3rem; min-height: 0; padding: .3rem .6rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--button); color: var(--ink); font: inherit; }
-#find-pages button:disabled { opacity: .45; }
+#station-steps { position: fixed; z-index: 1; left: .8rem; bottom: 8.6rem; width: 9rem; padding: .5rem; border: 3px solid var(--ink); border-radius: 1rem; background: var(--paper); font-size: .85rem; }
+#station-steps summary { cursor: pointer; }
+#station-steps button { display: block; width: 100%; margin-top: .3rem; min-height: 0; padding: .3rem .6rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--button); color: var(--ink); font: inherit; }
+#station-steps button:disabled { opacity: .45; }
 
 @media (prefers-reduced-motion: no-preference) { :is(#cooked, #chopped) { animation: dish-pop .35s cubic-bezier(.3, 1.5, .6, 1); } @keyframes dish-pop { from { scale: .5; opacity: 0; } } :is(#cooked, #chopped) .hero > img { animation: dish-hop 1.8s ease-in-out infinite; } @keyframes dish-hop { 50% { transform: translateY(-4%) rotate(2deg); } } }
 @media (max-aspect-ratio: 1/1) {
@@ -94,41 +94,49 @@
 }
 @media (max-height: 520px) { #cook { --p: min(.62px, (100vw - 1.6rem) / 760); left: auto; right: .8rem; translate: none; } :is(#cooked, #chopped) .hero { width: 6rem; height: 6rem; } }
 
-/* ---- the kitchen on trial (rules/buffs.ts): finer ingredients, spices, what will come out, the cooking level and the upgrades ---- */
-:is(#cook, #cookbook, #cooked) .kind { display: inline-block; padding: .05rem .5rem .1rem; border: 2px solid var(--ink); border-radius: 1rem; background: #f5a093; color: var(--ink); font: 600 .82em/1.25 Fredoka, sans-serif; }
-:is(#cook, #cookbook, #cooked) .kind.movement { background: #8fe0cf; } :is(#cook, #cookbook, #cooked) .kind.defense { background: #b3c8ff; }
-#cook .shelf em, #cook .slots em { position: absolute; left: calc(9 * var(--p)); top: calc(6 * var(--p)); font: 700 max(18 * var(--p), .66rem)/1 Nunito, sans-serif; color: #ffd84a; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
-#cook .shelf.fine { flex-wrap: wrap; justify-content: center; } #cook .shelf.fine[hidden], #cook [hidden] { display: none; }
-#hud #cook .shelf.fine .slot { width: calc(84 * var(--p)); height: calc(84 * var(--p)); }
-#cook .shelf.fine .slot > img { left: calc(10 * var(--p)); top: calc(12 * var(--p)); width: calc(61 * var(--p)) !important; height: calc(61 * var(--p)) !important; }
-#cook .season { position: relative; display: flex; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: calc(8 * var(--p)); width: 100%; }
-#cook .season .label { flex: 1 0 100%; text-align: center; color: var(--paper); font-size: max(20 * var(--p), .8rem); }
-#hud #cook .spice { flex: 1 1 0; min-width: 0; display: grid; grid-template: auto auto / auto minmax(0, 1fr); align-content: center; gap: 0 .4rem; padding: .3rem .5rem; border: 3px solid var(--ink); border-radius: .9rem; background: #f3e4bd; text-align: left; font-size: max(18 * var(--p), .74rem); line-height: 1.12; }
-#cook .spice img { grid-row: 1 / 3; align-self: center; width: calc(46 * var(--p)); height: calc(46 * var(--p)); }
-#cook .spice small { font-size: .92em; color: #7a5130; } #cook .spice .risky { color: #c2261f; }
-#hud #cook .spice.on { background: var(--button-top); outline: 3px solid var(--t3); }
-#hud #cook .spice:disabled { opacity: .5; }
-#cook .fate { position: relative; box-sizing: border-box; width: 100%; padding: .4rem .8rem .45rem; border: 3px solid var(--ink); border-radius: .9rem; background: var(--paper); text-align: center; font-size: max(21 * var(--p), .86rem); text-wrap: balance; }
-#cook .fate .risk { display: block; color: #c2261f; }
-#cook .kitchen { position: absolute; right: calc(90 * var(--p)); bottom: calc(100% - 3px); height: 2.7rem; padding: 0 .9rem; border: 3px solid var(--ink); border-bottom: 0; border-radius: 1rem 1rem 0 0; background: #b3e6d6; font-size: .95rem; }
-#cook.cooks :is(.season, .kitchen) { opacity: .55; pointer-events: none; }
-#cooked .new.bad { background: #f5a093; }
-#kitchen { --ink: #1d1830; --paper: #fbf3dc; --t2: #59b3a4; position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgb(18 48 58 / .55); font: 800 1rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); outline: none; pointer-events: auto; user-select: none; }
-#kitchen[hidden] { display: none; }
-#kitchen .card { position: relative; box-sizing: border-box; width: min(46rem, 100vw - 2rem); max-height: calc(100dvh - 2rem); overflow: auto; padding: 1.3rem 1.5rem; border: 4px solid var(--ink); border-radius: 1.4rem; background: var(--paper); }
-#kitchen :is(h2, h3, p, ol) { margin: 0; padding: 0; } #kitchen h2 { padding-right: 2.6rem; font: 600 1.5rem/1.15 Fredoka, sans-serif; } #kitchen h3 { font: 600 1.15rem/1.2 Fredoka, sans-serif; }
-#hud #kitchen .shut { position: absolute; right: .8rem; top: .8rem; width: 2.4rem; height: 2.4rem; min-height: 0; padding: .55rem; border: 3px solid var(--ink); border-radius: 50%; background: var(--button); color: var(--ink); }
-#kitchen .bar { position: relative; height: 1.5rem; margin: .6rem 0 .5rem; border: 3px solid var(--ink); border-radius: 1rem; background: #ead9b0; overflow: hidden; }
-#kitchen .bar i { position: absolute; inset: 0 auto 0 0; background: var(--t2); } #kitchen .bar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: .85rem; }
-#kitchen .soft { color: #7a5130; font-size: .9rem; }
-#kitchen .tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin: .9rem 0; }
-#kitchen section { display: grid; align-content: start; gap: .5rem; padding: .8rem; border: 3px solid #cbb286; border-radius: 1rem; }
-#kitchen ol { display: grid; gap: .35rem; list-style: none; }
-#kitchen li { display: grid; padding: .3rem .6rem; border-radius: .7rem; color: #8a7a68; font-size: .92rem; } #kitchen li span { font-weight: 700; }
-#kitchen li.had { opacity: .55; } #kitchen li.now { background: #d9f2e8; color: var(--ink); outline: 2px solid var(--t2); }
-#kitchen .takes { display: flex; flex-wrap: wrap; gap: .3rem .8rem; } #kitchen .takes span { display: flex; align-items: center; gap: .25rem; } #kitchen .takes .lacks { color: #c2261f; }
-#kitchen .takes img { width: 1.7rem; height: 1.7rem; object-fit: contain; }
-#hud #kitchen .use { min-height: 0; padding: .55rem .9rem .5rem; border: 3px solid var(--ink); border-radius: 1rem; background: var(--button); color: var(--ink); font: 600 1rem/1.1 Fredoka, sans-serif; } #hud #kitchen .use:disabled { background: #ece4d3; color: #7c7185; }
-/* The wider panel has room for four spices beside each other. */
-@media (max-width: 660px) { #cook .season { display: grid; grid-template-columns: 1fr 1fr; } #cook .season .label { grid-column: 1 / -1; text-align: center; } #cook .kitchen { right: calc(110 * var(--p)); padding: 0 .6rem; font-size: .8rem; } #cook .book { font-size: .8rem; } #kitchen .card { padding: 1rem; } }
-@media (max-height: 520px) { #cook .season .spice span { display: none; } }
+#station-steps { width: 12.5rem; }
+#station-steps [aria-pressed='true'] { background: var(--button-lit); outline: 2px solid var(--ink); }
+
+/* ---- a station that grows: the fourth ingredient, the button and the card for the next step ---- */
+#hud #cook .slots .pinch { overflow: visible; border-radius: 50%; }
+#cook .slots .pinch::after { border-radius: 50%; border: 2px dashed var(--stitch); inset: calc(8 * var(--p)); }
+#cook .slots .pinch em { position: absolute; left: 50%; bottom: calc(-13 * var(--p)); translate: -50% 0; padding: .05rem .4rem; border-radius: .5rem; background: var(--ink); color: var(--cream); font: 700 max(calc(19 * var(--p)), .7rem)/1.2 Nunito, sans-serif; }
+#cook.spiced { --p: min(.86px, (100vw - 1.6rem) / 900); width: calc(880 * var(--p)); }
+@media (max-height: 520px) { #cook.spiced { --p: min(.56px, (100vw - 1.6rem) / 900); } }
+/* On a narrow phone the button goes below the four places. */
+@media (max-width: 560px) { #cook.spiced { --p: min(.86px, (100vw - 1.6rem) / 760); width: calc(740 * var(--p)); } #cook.spiced .row { flex-wrap: wrap; row-gap: calc(24 * var(--p)); } #cook.spiced .go { width: 100%; } }
+#cook .shelf { max-width: 100%; }
+#cook .shelf.many { flex-wrap: wrap; justify-content: center; }
+#cook .grow { position: absolute; right: calc(60 * var(--p)); bottom: calc(100% - 3px); height: 2.7rem; padding: 0 1rem; border: 3px solid var(--ink); border-bottom: 0; border-radius: 1rem 1rem 0 0; background: var(--button); }
+#cook .grow[hidden], #grow[hidden] { display: none; }
+#cook .grow:hover { background: var(--button-lit); }
+#cook .grow.ready::before { content: ""; display: inline-block; width: .7rem; height: .7rem; margin-right: .45rem; border: 2px solid var(--ink); border-radius: 50%; background: var(--t2); }
+#grow { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgb(18 48 58 / .55); }
+#grow :is(h2, p, ul) { margin: 0; padding: 0; }
+#grow .card { position: relative; display: grid; grid-template-columns: 1.1fr 1fr; width: min(54rem, 100vw - 2.4rem); max-height: calc(100dvh - 2.4rem); border: 4px solid var(--ink); border-radius: 1.4rem; background: var(--paper); box-shadow: 0 .5rem 0 rgb(29 24 48 / .4); }
+#grow .next { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; border-radius: 1.1rem 0 0 1.1rem; }
+#grow .words { display: flex; flex-direction: column; gap: .8rem; min-width: 0; min-height: 0; overflow: auto; padding: 1.5rem 1.6rem 1.3rem; }
+#grow h2 { font: 600 1.8rem/1 Fredoka, sans-serif; }
+#grow .brings { padding-left: 1.1rem; line-height: 1.35; }
+#grow .needs { display: grid; gap: .3rem; list-style: none; }
+#grow .needs li { display: grid; grid-template-columns: 2.2rem 1fr auto; align-items: center; gap: .6rem; padding: .2rem .7rem .2rem .3rem; border: 2px solid #dcc9a0; border-radius: .8rem; color: #8a4a3c; }
+#grow .needs .enough { color: var(--ink); background: #fffaf0; }
+#grow .needs :is(img, svg) { display: block; width: 2.2rem; height: 2.2rem; object-fit: contain; }
+#grow .up { padding: .75rem 1.2rem .6rem; border: 3px solid var(--ink); border-radius: 1rem 1rem 1.5rem 1.5rem; background: var(--button); box-shadow: inset 0 .4rem 0 var(--button-top), 0 .25rem 0 var(--ink); font: 600 1.15rem/1.2 Fredoka, sans-serif; color: var(--ink); }
+#grow .up:hover:not(:disabled) { background: var(--button-lit); }
+#grow .up:disabled { opacity: 1; background: #ece4d3; box-shadow: none; color: #7c7185; }
+#grow .soft { color: #7a5130; font-size: .92rem; }
+#grow .soft:empty { display: none; }
+#grow .shut { position: absolute; right: -.7rem; top: -.7rem; width: 2.75rem; height: 2.75rem; min-height: 0; padding: .7rem; border: 3px solid var(--ink); border-radius: 50%; background: var(--button); color: var(--ink); }
+#grow .shut svg { display: block; width: 100%; height: 100%; }
+@media (max-aspect-ratio: 1/1) { #grow .card { grid-template: auto minmax(0, 1fr) / 1fr; } #grow .next { height: 26vh; border-radius: 1.1rem 1.1rem 0 0; } #grow .words { padding: 1rem 1.1rem; gap: .6rem; } }
+
+/* ---- a boosted dish ---- */
+#cooked.fine { box-shadow: 0 .5rem 0 rgb(29 24 48 / .4), 0 0 0 6px #ffdf86, 0 0 3rem .6rem rgb(255 214 110 / .8); }
+.shines { position: absolute; inset: 6%; border-radius: 30%; pointer-events: none; background: radial-gradient(circle at 78% 22%, #fff 0 5%, rgb(255 223 134 / .95) 9%, transparent 22%), radial-gradient(circle at 20% 72%, #fff 0 3%, rgb(255 223 134 / .9) 6%, transparent 15%); box-shadow: inset 0 0 .6rem .1rem rgb(255 214 110 / .75); }
+@media (prefers-reduced-motion: no-preference) { .shines { animation: dish-shines 2.4s ease-in-out infinite; } @keyframes dish-shines { 50% { opacity: .55; } } }
+
+/* ---- the Cooking page in the bag ---- */
+#bag .dishes .unknown > img { filter: brightness(0); opacity: .3; }
+#bag .dishes .makes.unknown header img { filter: brightness(0); opacity: .2; }
+#bag .dishes .tip-text p { margin: .15rem 0 0; }

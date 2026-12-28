@@ -20,6 +20,8 @@ export const GONE_ITEMS = {
   crook_barley: { name: 'Crook barley', needs: { buckwheat: 1 } }, crook_barley_seed: { name: 'Crook barley seed', needs: { buckwheat_seed: 1 } },
   braided_rye: { name: 'Braided rye', needs: { buckwheat: 1 } }, braided_rye_seed: { name: 'Braided rye seed', needs: { buckwheat_seed: 1 } },
   dusk_gourd: { name: 'Dusk gourd', needs: { button_squash: 1 } }, dusk_gourd_seed: { name: 'Dusk gourd seed', needs: { button_squash_seed: 1 } },
+  // The cooking station has a board of its own.
+  chopping_table: { name: 'Chopping Table', needs: { branch: 6, stone: 2 } },
 } as const satisfies Record<string, { name: string; needs: Items }>;
 /** What grows in a planter instead of a crop that is no longer in the game. */
 export const GONE_CROPS: Readonly<Record<string, CropId>> = { bell_oats: 'buckwheat', crook_barley: 'buckwheat', braided_rye: 'buckwheat', dusk_gourd: 'button_squash' };

@@ -56,8 +56,6 @@ export interface Build {
   readonly guards: number;
   /** What part harder enemies hit this person, from the Bramble Thorns. */
   readonly pricks: number;
-  /** Only while food gives it, see features/buffs.ts: what part less damage hits do to them alone, and how much faster they walk. */
-  readonly tough?: number; readonly speed?: number;
   /** The two slots that a Buckle joins. */
   readonly buckled: readonly [WearSlot, WearSlot] | null;
   /** What one piece does for another when it is used, see between.ts. */

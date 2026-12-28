@@ -21,6 +21,12 @@ export const DISH_ITEMS = {
   cloud_pudding: { name: 'Tollstorm Pudding', group: 'plants' },
 } as const satisfies Record<string, ItemInfo>;
 
+type Dishes = typeof DISH_ITEMS & { fine_star_salad: ItemInfo };
+/** A boosted dish is an item of its own: `shining_` and the id of the plain one. */
+export type ShiningId = `shining_${keyof Dishes}`;
+const FINE = { fine_star_salad: { name: 'Fine Star Berry Salad', group: 'plants' } } as const satisfies Record<string, ItemInfo>;
+const SHINING_ITEMS = Object.fromEntries(Object.entries({ ...DISH_ITEMS, ...FINE }).map(([id, { name, group }]) => [`shining_${id}`, { name: `Shining ${name}`, group }])) as Readonly<Record<ShiningId, ItemInfo>>;
+
 /** Never rename an id, because saved bags hold it. */
 export const GEAR_ITEMS = {
   // Main hand, off-hand, boots and pendants. The Wooden Sword, Leather Boots and Fire Pendant are in items.ts.
@@ -114,11 +120,12 @@ export const GEAR_ITEMS = {
   axe_stone: { name: 'Stone Axe', group: 'tools' },
   axe_amber: { name: 'Amber Axe', group: 'tools' },
   axe_silver: { name: 'Silver Axe', group: 'tools' },
-  // For the garden, see features/farming.ts.
+  // For the garden, see features/farming.ts. The whetstones sharpen the sickle for harvests, see SICKLES in crops.ts.
+  whet_amber: { name: 'Amber Whetstone', group: 'tools', own: true },
+  whet_silver: { name: 'Silver Whetstone', group: 'tools', own: true },
   planter: { name: 'Planter', group: 'tools', use: 'Place' },
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },
   cooking_fire: { name: 'Cooking Fire', group: 'tools', use: 'Place' },
-  chopping_table: { name: 'Chopping Table', group: 'tools', use: 'Place' },
   /** In hand it builds like the wand does, see features/building.ts. */
   stone_wall: { name: 'Stone Wall', group: 'tools' },
   lantern: { name: 'Lantern', group: 'tools', use: 'Place' },
@@ -155,7 +162,9 @@ export const GEAR_ITEMS = {
   // What people cook, see dishes.ts.
   ...DISH_ITEMS,
   /** A star berry salad that somebody chopped well. */
-  fine_star_salad: { name: 'Fine Star Berry Salad', group: 'plants' },
+  ...FINE,
+  // The same, boosted.
+  ...SHINING_ITEMS,
   elderberry: { name: 'Moonlit elderberry', group: 'plants' },
   lantern_gourd: { name: 'Lantern gourd', group: 'plants' },
   acorn_squash: { name: 'Acorn squash', group: 'plants' },
@@ -230,7 +239,6 @@ export const GEAR_RECIPES = {
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
   cooking_fire: { makes: 'cooking_fire', needs: { branch: 6, stone: 5 } },
-  chopping_table: { makes: 'chopping_table', needs: { branch: 6, stone: 2 } },
   stone_wall: { makes: 'stone_wall', needs: { stone: 1 } },
   lantern: { makes: 'lantern', needs: { branch: 3, stone: 2 } },
   canoe: { makes: 'canoe', needs: { birch_wood: 10, reed: 6, beeswax: 3 } },
@@ -244,6 +252,8 @@ export const GEAR_RECIPES = {
   fire_pendant: { makes: 'fire_pendant', needs: { ember: 1, amber: 3, glowcap: 3, star_iron: 1 } },
   bloom_staff: { makes: 'bloom_staff', needs: { branch: 6, glow_gem: 3, reed: 1 } },
   harvest_sickle: { makes: 'harvest_sickle', needs: { branch: 6, reed: 2, glow_gem: 2 } },
+  whet_amber: { makes: 'whet_amber', needs: { stone: 4, amber: 4, reed: 2 } },
+  whet_silver: { makes: 'whet_silver', needs: { whet_amber: 1, dawnsilver: 4, star_iron: 1 } },
   acorn_maul: { makes: 'acorn_maul', needs: { thistle_tuft: 6, birch_wood: 3, stone: 5, bark_curl: 1, wobble_stone: 1 } },
   // Strong gear also takes rare finds from trees and rocks, and what takes both hands takes several. A tool never takes a find that only itself or a better one brings.
   // Nearly every recipe has one thing that says where to go for it: what one kind of enemy drops, or a find from a tree, a rock or one place. Silver gear takes what the enemies of the mountain drop. Whatever puzzles teach before the mountain takes nothing from there (tests/crafting.test.ts).

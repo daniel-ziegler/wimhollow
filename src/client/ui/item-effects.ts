@@ -2,11 +2,9 @@
 // As in effects.ts there are no texts here. Numbers, sources and tools are read from the rules, so a changed one shows by itself.
 import { AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, type AxeId } from '../../rules/chopping';
 import { rightOf } from '../../rules/clicks';
-import { cropFrom, cropInfo, CROP_IDS, PAIL, WATER, WILD_KINDS, WILD_CROPS, type WildKind } from '../../rules/crops';
+import { cropFrom, cropInfo, CROP_IDS, PAIL, SICKLES, type SickleId, WATER, WILD_KINDS, WILD_CROPS, type WildKind } from '../../rules/crops';
 import { POT } from '../../rules/dishes';
 import { BUFFS, FOODS, GLOWS, healsInAll, isFood, NIGHT_CRITS, type BuffId, type Buffs, type FoodId } from '../../rules/food';
-import { BUFFS as MEALS, givesOf, KITCHEN, PLAIN_PLATE, REGEN, type Plate } from '../../rules/buffs';
-import { isDishId, type DishId } from '../../rules/dishes';
 import { BOW } from '../../rules/features/bow';
 import type { SlotBuild } from '../../rules/features/build';
 import { isWeapon, moveIn, WEAPONS, type Weapon, type WeaponName } from '../../rules/features/combat';
@@ -211,6 +209,8 @@ const axe = (id: AxeId): Effect[] => [
   ...(id === 'axe_stone' ? [] : [{ does: stat('bite', AXES[id].bite - 1) }, { does: stat('window', AXES[id].steady - 1) }, { does: stat('rare', WOOD_FINDS.rare.axe[id] - 1) }] satisfies Effect[]),
   ...(AXES[id].twice ? [{ when: 'perfect', does: stat('bite', AXES[id].twice) } satisfies Effect] : []),
 ];
+/** What a sickle or a whetstone brings in the garden. Whetstones don't add up: the best one counts. */
+const reaps = (id: SickleId): Effect[] => [{ when: 'harvest', does: stat('stays', SICKLES[id].stays) }, { when: 'harvest', does: stat('seed', SICKLES[id].seed) }, { when: 'harvest', does: stat('crops', SICKLES[id].more, true) }];
 const use = (id: Extract<Does, { k: 'use' }>['use'], more: Partial<Extract<Does, { k: 'use' }>> = {}): Effect => ({ does: { k: 'use', use: id, ...more } });
 /** What a crow gives hints for, see rules/features/crow.ts. */
 const HINTED: readonly ItemId[] = ['golden_acorn', 'rose_truffle'];
@@ -218,21 +218,12 @@ const HINTED: readonly ItemId[] = ['golden_acorn', 'rose_truffle'];
 const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   needle: () => [use('sews'), use('kept')], chest_key: () => [use('opens', { item: 'chest_key', names: ['the chest in the Mushroom Hollow'] })], workbench: () => [use('crafts')], storage_chest: () => [use('stores'), use('shared')], builders_wand: () => [use('builds', { names: ['walls', 'floors', 'doors'] })], spark: () => [use('nothing')],
   pick_stone: () => pick('pick_stone'), pick_amber: () => pick('pick_amber'), pick_silver: () => pick('pick_silver'), axe_stone: () => axe('axe_stone'), axe_amber: () => axe('axe_amber'), axe_silver: () => axe('axe_silver'),
-  planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')], chopping_table: () => [use('chops', { many: POT, item: 'star_salad' }), use('even', { item: 'fine_star_salad' })],
+  whet_amber: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_amber')], whet_silver: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_silver')],
+  planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')],
   homeward_button: () => [use('home'), use('kept')], deeper_backpack: () => [use('spaces', { many: 9 })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
   pail: () => [use('fills'), use('waters', { many: PAIL.pours }), { does: stat('growth', WATER.quicker), lasts: WATER.lasts, per: 'watering' }, { does: { k: 'cap', stat: 'growth', by: WATER.quicker * WATER.most } }],
 };
 
-/** What a dish does besides healing, while the kitchen is on (rules/buffs.ts). plate: how it was cooked, or as usual. */
-export function mealEffects(dish: DishId, { power, lasts }: Pick<Plate, 'power' | 'lasts'> = PLAIN_PLATE()): Effect[] {
-  if (!MEALS[dish]) return [];
-  const { damage: hits, haste, speed, dash, tough, health, regen, feast } = givesOf(dish, power), all: Effect[] = [
-    ...(hits ? [{ does: stat('damage', hits) }] : []), ...(haste ? [{ does: stat('attack', haste) }] : []), ...(feast ? [{ when: 'kill', does: { k: 'heal', much: feast } } as const] : []),
-    ...(speed ? [{ does: stat('walk', speed) }] : []), ...(dash ? [{ does: stat('dash', -dash) }] : []),
-    ...(health ? [{ does: { k: 'stat', stat: 'health', by: health, flat: true } } as const] : []), ...(tough ? [{ does: stat('taken', -tough) }] : []), ...(regen ? [{ when: 'fight', does: { k: 'heal', much: regen }, every: REGEN.every } as const] : []),
-  ];
-  return all.map((effect, i) => (i === all.length - 1 ? { ...effect, lasts } : effect));
-}
 /** What a buff from food does, for so long. */
 export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[] {
   const does = (): Effect[] => {
@@ -258,7 +249,6 @@ export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[]
 }
 const foodEffects = (item: FoodId): Effect[] => {
   const { heals, does = {}, lasts } = FOODS[item], healing = heals ? [{ does: { k: 'heal', much: healsInAll(item) }, over: heals.each * heals.times } satisfies Effect] : [];
-  if (KITCHEN.on) return [...(isDishId(item) ? mealEffects(item) : []), ...healing];
   return [...healing, ...(Object.entries(does) as [BuffId, number][]).flatMap(([id, power]) => buffEffects(id, power, lasts))];
 };
 /** All that a food or some of its buffs do, a line each, in plain words. */
@@ -267,7 +257,7 @@ export const linesOfBuffs = (does: Buffs): string[] => (Object.entries(does) as 
 
 /** Everything that an item does by itself, but for a patch (effects.ts), the right click and Shift, which have a part of their own in the tooltip. */
 export function itemEffects(item: ItemId, piece: SlotBuild = plain(item)): Effect[] {
-  if (isWeapon(item)) return comboEffects(item, piece);
+  if (isWeapon(item)) return [...comboEffects(item, piece), ...(item === 'harvest_sickle' ? reaps(item) : [])];
   if (isPatch(item) || item === 'buckle') return patchEffects(item);
   const seed = cropFrom(item), boss = OPENS[item], from = sourcesOf(item).map((source): Effect => ({ does: { k: 'source', ...source } })), power = powerOf(piece);
   if (seed) return [use('grows', { item: cropInfo(seed).fruit }), ...from];

@@ -23,9 +23,9 @@ const all = new WeakMap<Adventure, Boots>();
 const bootsIn = (adventure: Adventure): Boots => all.get(adventure) ?? all.set(adventure, { trails: [], runs: new WeakMap(), told: new WeakMap() }).get(adventure)!;
 
 /** What boots let someone do, with what the board adds. */
-function dashWith(piece: SlotBuild | null, speed = 0): Dashing | null {
+function dashWith(piece: SlotBuild | null): Dashing | null {
   const plain = piece && itemInfo(piece.item).dash;
-  return plain ? { ...plain, charges: plain.charges + (piece.twice ? 1 : 0), recharge: Math.round(Math.max(shortestOf(plain.recharge, 'boots'), plain.recharge / piece.quicker)), ...(speed && { pace: Math.round((plain.pace ?? 1) * (1 + speed) * 1000) / 1000 }) } : null;
+  return plain ? { ...plain, charges: plain.charges + (piece.twice ? 1 : 0), recharge: Math.round(Math.max(shortestOf(plain.recharge, 'boots'), plain.recharge / piece.quicker)) } : null;
 }
 
 /** A dash is over. from: where it began. */
@@ -69,7 +69,7 @@ export const boots: Feature = {
   step(adventure) {
     const mine = bootsIn(adventure);
     for (const player of adventure.players.values()) {
-      const { slots, speed } = buildOf(adventure, player), dash = dashWith(slots.boots, speed), text = JSON.stringify(dash);
+      const dash = dashWith(buildOf(adventure, player).slots.boots), text = JSON.stringify(dash);
       if (JSON.stringify(player.boots) !== text) player.boots = dash;
       if (mine.told.get(player) !== text) { mine.told.set(player, text); adventure.news('dash', { boots: dash && { ...dash } }, player); }
       let run = mine.runs.get(player);
