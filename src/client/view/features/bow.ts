@@ -37,8 +37,8 @@ const SHOWS = 0.4, deepIn = (wide: number) => Math.max(0, wide - LONG + SHOWS);
 const WAITS = 350, ALONE = 1500;
 /** The server's word of a shot can come so much before the string goes here, in milliseconds. */
 const EARLY = 80;
-/** How soon an arrow is on its way after it left the string beside it, in tiles, and how long it takes to settle in whoever it hit, in milliseconds. */
-const JOINS = 1.2, SETTLES = 50;
+/** How long an arrow takes to settle in whoever it hit, in milliseconds. */
+const SETTLES = 50;
 const MOST_TRAILS = 24;
 /** The heavy arrow goes on this much further while it fades, in tiles, and takes so long for it, in milliseconds. */
 const DRIFTS = 1.6, FADES = 230;
@@ -79,10 +79,12 @@ function live(game: Game): Scene {
   const flown = (a: SeenArrow, now: number) => Math.max(0, Math.min(a.meets?.far ?? a.far, (now - a.at) / 1000 * speedOf(a)));
   /** The tip of an arrow this far along. It flies in one curve, as thrown things do. A tree or a wall may stop it before the curve is over, and then it stays up there. */
   const course = (a: SeenArrow, far: number) => { if (a.heavy) return new THREE.Vector3(a.x + Math.sin(a.dir) * far, HIGH, a.z + Math.cos(a.dir) * far); const all = Math.max(a.far, BOW.reach), q = far / all, up = (a.ray ? RISE * 0.5 : RISE) * all; return new THREE.Vector3(a.x + Math.sin(a.dir) * far, HIGH + up * q - (HIGH + DEEP + up) * q * q, a.z + Math.cos(a.dir) * far); };
-  const tip = (a: SeenArrow, far: number) => course(a, far).addScaledVector(a.aside, Math.exp(-Math.max(0, far - a.since) / JOINS));
-  const along = (a: SeenArrow, far: number) => course(a, far + 0.05).sub(course(a, far - 0.05)).normalize();
+  /** How much of its start beside the course is left this far along. It goes over in a straight line all the way to its end: a quick turn onto the course looks like a wobble. */
+  const joins = (a: SeenArrow, far: number) => clamp(1 - far / Math.max(1, a.far));
+  const tip = (a: SeenArrow, far: number) => course(a, far).addScaledVector(a.aside, joins(a, far));
+  const along = (a: SeenArrow, far: number) => tip(a, far + 0.05).sub(tip(a, Math.max(0, far - 0.05))).normalize();
   /** Moves an arrow over to begin where it was drawn. */
-  const setOff = (a: SeenArrow, from: THREE.Vector3, far: number) => { a.aside.copy(from).sub(course(a, far)); a.since = far; };
+  const setOff = (a: SeenArrow, from: THREE.Vector3, far: number) => { a.aside.copy(from).sub(course(a, far)).divideScalar(Math.max(0.25, joins(a, far))); };
   /** Where an arrow on its way is about to stop in somebody, as this browser sees it. */
   const meeting = (a: SeenArrow, from: number, to: number) => {
     let found: { far: number; who: number; ends: number } | null = null;
@@ -118,7 +120,7 @@ function live(game: Game): Scene {
     return a.came && k < 1 ? a.came.at.clone().lerp(at, k) : at;
   };
   let mine = 0, last = 0;
-  const made = (a: Pick<SeenArrow, 'id' | 'by' | 'element' | 'ray' | 'heavy' | 'sure' | 'x' | 'z' | 'dir' | 'far' | 'at' | 'through' | 'lies'>): SeenArrow => ({ ...a, aside: new THREE.Vector3(), since: 0, past: new Set(), down: 0, until: 0, meets: null, stuck: null, came: null, fell: null });
+  const made = (a: Pick<SeenArrow, 'id' | 'by' | 'element' | 'ray' | 'heavy' | 'sure' | 'x' | 'z' | 'dir' | 'far' | 'at' | 'through' | 'lies'>): SeenArrow => ({ ...a, aside: new THREE.Vector3(), past: new Set(), down: 0, until: 0, meets: null, stuck: null, came: null, fell: null });
   /** The swings whose arrows are off, and what they became, until the server names them. */
   const loosed = new WeakSet<Swing>(), waiting: { by: number; at: number; arrows: SeenArrow[] }[] = [];
   /** How much of the next arrow lies on each person's string, from 0 to 1. */
