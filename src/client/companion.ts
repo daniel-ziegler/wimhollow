@@ -141,6 +141,7 @@ export class Companion {
   /** You talked to it, and it says something if there is something to say here. false: only the rules know what, see `ask` in rules/features/wim.ts. */
   answers(): boolean {
     if (this.toMarket) { this.murmur(wimText('now.market')); return true; }
+    if (mistOf(this.game).carries && this.free) { this.murmur(wimText('now.mist')); return true; }
     if (this.free) {
       // Another goal each time, if there are several.
       const left = goalsLeft(this.game), goal = left[this.spokeOf++ % Math.max(1, left.length)];
