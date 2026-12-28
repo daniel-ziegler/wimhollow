@@ -28,6 +28,7 @@ import { layOut } from '../rules/features/uses-try';
 import { tryHouse, tryWalls } from '../rules/features/house-try';
 import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
+import { stopOf } from '../rules/features/patch-tour';
 import { Situation } from '../rules/features/situation';
 import { traderSpot } from '../rules/features/trader';
 import { besideRiver } from '../rules/features/canoe';
@@ -170,7 +171,7 @@ export class Alone {
       clearInterval(wait);
       if (this.situation !== situation) return;
       situation.begin();
-      const friends = Number(query.get('friends'));
+      const friends = Number(query.get('friends') ?? (stopOf(query.get('step')) === 'friends' ? 1 : 0));
       if (friends && this.helpers) { this.helpers.practice = query.get('hurt') !== null; this.helpers.set(Math.min(5, friends)); }
       const say = query.get('say')?.replace('PRESS', matchMedia('(pointer: coarse)').matches ? 'The round weapon button' : 'Right click');
       const text = situation.unknown.length ? `This link asks for what the game doesn’t know: ${situation.unknown.join(', ')}` : say;

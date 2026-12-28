@@ -3,13 +3,15 @@
 import type { Adventure } from '../adventure';
 import { isRecipeId, itemInfo, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
 import { isPatch, needsPendant } from '../patchwork';
-import { COMES_WITH, FIRST, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, NOT_YET, PENDANTS, TEACHES, WITH_NEEDLE, WITH_PENDANT } from '../teaches';
+import { COMES_WITH, FIRST, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, PENDANTS, TEACHES, WITH_NEEDLE } from '../teaches';
+import { PATCH_PARTS, PATCH_STEPS, type PatchStep } from '../patch-order';
 import type { Player } from '../world';
 import { isPathOpen } from './ending';
 import type { Feature } from './feature';
 import { hasOwnReached, isIntro, isOnOwn } from './guide-steps';
 import { hadShorterTrail } from './older-trail';
 import { gardenFor } from './own-puzzles';
+import { beganEarlier, isPatchTime, isStepOpen, openStep } from './patch-steps';
 import { isCairnPlace, placeOfGarden, puzzlesAt } from './puzzle-places';
 
 const PARTS = (Object.entries(FROM_PARTS) as [ItemId, readonly RecipeId[]][]).flatMap(([part, recipes]) => recipes.map(recipe => [part, recipe] as const));
@@ -39,9 +41,15 @@ function handOut(adventure: Adventure, player: Player) {
 }
 /** The recipes that are left for puzzles, without those that one certain puzzle or an item teaches. */
 const leftFor = (adventure: Adventure): RecipeId[] => {
-  const own: (RecipeId | undefined)[] = [...Object.values(ownOf(adventure)).map(t => t.recipe), ...Object.values(FROM_PARTS).flat(), ...Object.values(COMES_WITH).flat(), ...(adventure.intro ? INTRO_KEEPS : []), ...NOT_YET];
-  return recipesOf(true).filter(id => !adventure.knows(id) && !own.includes(id) && (sews(adventure) || !isPatch(RECIPES[id].makes)) && !waits(adventure, id));
+  const own: (RecipeId | undefined)[] = [...Object.values(ownOf(adventure)).map(t => t.recipe), ...Object.values(FROM_PARTS).flat(), ...Object.values(COMES_WITH).flat(), ...(adventure.intro ? INTRO_KEEPS : [])];
+  return recipesOf(true).filter(id => { const { makes } = RECIPES[id]; return !adventure.knows(id) && !own.includes(id) && !waits(adventure, id) && (!isPatch(makes) || (sews(adventure) && isPatchTime(adventure, makes) && hadPart(adventure, makes))); });
 };
+const isForPatch = (id: RecipeId) => isPatch(RECIPES[id].makes);
+/** Whether the group has had what a boss or a rock brings for this patch. Whoever knows what else that part teaches had one, even if it is used up by now. Everyone who sews has beaten the Seamantis. */
+function hadPart(adventure: Adventure, patch: ItemId): boolean {
+  const part = PATCH_PARTS[patch];
+  return !part || part === 'living_thread' || (FROM_PARTS[part] ?? []).some(id => adventure.knows(id)) || [...adventure.players.values()].some(p => adventure.bag(p)[part]);
+}
 /** Whether anyone in the group has ever had a needle. Before that, puzzles teach no patches. */
 const SEWS = 'teaches:needle';
 const sews = (adventure: Adventure) => adventure.recall(SEWS) === true;
@@ -49,32 +57,42 @@ const sews = (adventure: Adventure) => adventure.recall(SEWS) === true;
 const flows = (adventure: Adventure) => PENDANTS.some(id => adventure.knows(id));
 /** Whether a recipe is for something that would do nothing yet. */
 const waits = (adventure: Adventure, id: RecipeId) => needsPendant(RECIPES[id].makes) && !flows(adventure);
-/** Whether the first pendant has brought its patches. */
-const FLOWS = 'teaches:pendant';
-/** How many puzzles had no recipe left to teach because the rest are patches, or need a pendant. The first Needle and the first pendant make up for them. */
+/** How many puzzles had nothing left to teach because the rest are patches of later steps. Beaten enemies make up for them, one patch at a time (`trickle`). */
 const OWED = 'teaches:owed';
+const owed = (adventure: Adventure) => Number(adventure.recall(OWED) ?? 0);
 /** How many puzzles are left that teach whatever comes next. */
 const puzzlesLeft = (adventure: Adventure, but = '') => puzzlesIn(adventure).filter(p => p !== but && !isTaught(adventure, p) && !ownOf(adventure)[p]?.recipe).length;
-/** The first needle: the first patches, one more for each puzzle that had nothing to teach, and all of them if no puzzle is left. */
+/** The first needle: the first step of the patches. */
 function startSewing(adventure: Adventure) {
   adventure.remember(SEWS, true);
   for (const recipe of WITH_NEEDLE) adventure.learn(recipe);
-  makeUp(adventure);
+  openStep(adventure, 'first');
 }
-/** The first pendant, once there is a needle: what makes use of its energy, and again whatever puzzles owe. */
-function startFlowing(adventure: Adventure) {
-  adventure.remember(FLOWS, true);
-  for (const recipe of WITH_PENDANT) adventure.learn(recipe);
-  makeUp(adventure);
+/** So many beaten enemies bring one of the patches that puzzles owe, or any that is left once every puzzle is solved. */
+const TRICKLE = 10;
+const beaten = new WeakMap<Adventure, number>();
+/** Call this for each beaten enemy. */
+export function trickle(adventure: Adventure) {
+  if (!sews(adventure) || (!owed(adventure) && puzzlesLeft(adventure))) return;
+  const recipe = pick(adventure, !puzzlesLeft(adventure), 'only');
+  if (!recipe) return;
+  const n = (beaten.get(adventure) ?? 0) + 1;
+  beaten.set(adventure, n % TRICKLE);
+  if (n < TRICKLE) return;
+  bring(adventure, recipe);
+  if (owed(adventure)) adventure.remember(OWED, owed(adventure) - 1);
 }
-function makeUp(adventure: Adventure) {
-  const owed = Number(adventure.recall(OWED) ?? 0), count = puzzlesLeft(adventure) ? owed : Infinity;
-  for (let i = 0; i < count; i++) { const recipe = pick(adventure, count === Infinity); if (!recipe) break; adventure.learn(recipe); }
-  if (owed) adventure.remember(OWED, 0);
+/** Teaches the group a recipe, and with a patch that explains a step also the other one that does, because a chain takes two and the first tricks are a choice. */
+function bring(adventure: Adventure, recipe: RecipeId): boolean {
+  const { makes } = RECIPES[recipe], step = PATCH_STEPS.find(s => (s.first as readonly ItemId[]).includes(makes)), left = leftFor(adventure);
+  for (const item of step?.first ?? []) { const other = left.find(id => id !== recipe && RECIPES[id].makes === item); if (other) adventure.learn(other); }
+  return adventure.learn(recipe);
 }
-/** The next recipe: the first of FIRST, and then any that people can gather for by now. One that takes something you craft waits until you know that. Those of LATE wait too, unless `all`, for when no puzzle is left to teach them later. */
-function pick(adventure: Adventure, all = false): RecipeId | undefined {
-  const left = leftFor(adventure), first = FIRST.find(id => left.includes(id));
+/** What explains a step comes before the others of it. */
+const explains = (adventure: Adventure, left: readonly RecipeId[]) => PATCH_STEPS.filter(s => isStepOpen(adventure, s.id)).flatMap((s: PatchStep): readonly ItemId[] => [...s.first, ...(s.next ?? [])]).map(item => left.find(id => RECIPES[id].makes === item)).find(id => id);
+/** The next recipe: the first of FIRST, then the patch that explains a step that has just opened, and then any that people can gather for by now. One that takes something you craft waits until you know that. Those of LATE wait too, unless `all`, for when no puzzle is left to teach them later. */
+function pick(adventure: Adventure, all = false, patches: 'too' | 'only' | 'none' = 'too'): RecipeId | undefined {
+  const left = leftFor(adventure).filter(id => patches === 'too' || isForPatch(id) === (patches === 'only')), first = FIRST.find(id => left.includes(id)) ?? explains(adventure, left);
   if (first) return first;
   const ready = left.filter(id => listItems(RECIPES[id].needs).every(([item]) => !isRecipeId(item) || adventure.knows(item)));
   const now = ready.filter(id => !LATE.includes(id)), from = isPathOpen(adventure) || (all && !now.length) ? (ready.length ? ready : left) : now;
@@ -113,12 +131,11 @@ export function teach(adventure: Adventure, puzzle: string, by?: Player) {
   adventure.remember(note(puzzle), true);
   if (own && !adventure.knows(own)) adventure.learn(own);
   else if (!own || !isIntro(adventure)) {
-    // One each. Only where a world has fewer puzzles than recipes does one teach more, so that nothing stays out of reach.
-    const count = Math.max(1, Math.ceil(leftFor(adventure).length / (others + 1)));
-    let learned = 0;
-    for (let i = 0; i < count; i++) { const recipe = pick(adventure, !others); if (recipe && adventure.learn(recipe)) learned++; }
-    // Nothing left to learn, or only patches.
-    if (!learned && !(sews(adventure) && flows(adventure))) adventure.remember(OWED, Number(adventure.recall(OWED) ?? 0) + 1);
+    // One each. Only where a world has fewer puzzles than recipes does one teach more, so that nothing stays out of reach. But never more than one patch, or the two that begin a step, because each takes some thought. The rest of those come from beaten enemies.
+    const count = Math.max(1, Math.ceil(leftFor(adventure).filter(id => !isForPatch(id)).length / (others + 1)) + (others ? 0 : 1));
+    let learned = 0, patch = false;
+    for (let i = 0; i < count; i++) { const recipe = pick(adventure, !others, patch ? 'none' : 'too'); if (recipe && bring(adventure, recipe)) { learned++; patch ||= isForPatch(recipe); } }
+    if (!learned) adventure.remember(OWED, owed(adventure) + 1);
     if (!learned) for (const player of adventure.players.values()) { adventure.give(player, { golden_acorn: 1 }); adventure.news('bag', { got: 'golden_acorn' }, player); }
   }
   for (const player of adventure.players.values()) handOut(adventure, player);
@@ -128,9 +145,9 @@ export function teach(adventure: Adventure, puzzle: string, by?: Player) {
 const caughtUp = new WeakSet<Adventure>();
 function catchUp(adventure: Adventure) {
   caughtUp.add(adventure);
-  // Whoever had a needle before these came with it.
-  if (sews(adventure)) for (const recipe of WITH_NEEDLE) adventure.learn(recipe);
-  if (puzzlesIn(adventure).length && !puzzlesLeft(adventure)) for (const recipe of leftFor(adventure)) adventure.learn(recipe);
+  // Whoever had a needle before these came with it, and energy before the beads did.
+  if (sews(adventure)) { for (const recipe of WITH_NEEDLE) adventure.learn(recipe); beganEarlier(adventure); if (flows(adventure)) adventure.learn('glass_bead'); }
+  if (puzzlesIn(adventure).length && !puzzlesLeft(adventure)) for (const recipe of leftFor(adventure)) if (!isForPatch(recipe)) adventure.learn(recipe);
 }
 
 /** Worlds where a puzzle was solved that teaches nothing before the longer first trail is over. */
@@ -161,12 +178,11 @@ export const teaching: Feature = {
     if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); teachSolved(adventure); }
     if (!caughtUp.has(adventure)) catchUp(adventure);
     if (!sews(adventure) && [...adventure.players.values()].some(p => adventure.bag(p).needle)) startSewing(adventure);
-    if (sews(adventure) && flows(adventure) && adventure.recall(FLOWS) !== true) startFlowing(adventure);
     // On the longer trail that waits until its end.
     if (!isIntro(adventure)) for (const [part, recipe] of PARTS) {
-      if (adventure.knows(recipe) || waits(adventure, recipe)) continue;
-      // Whoever knows the Fireball had an ember, even if it is used up by now. The same goes for the Lightning Bolt and what waited for a pendant.
-      const had = (recipe === 'canoe' || recipe === 'friendship_braid' || PENDANTS.includes(recipe) || needsPendant(RECIPES[recipe].makes)) && FROM_PARTS[part]!.some(id => adventure.knows(id));
+      if (adventure.knows(recipe)) continue;
+      // Whoever knows the other thing it teaches had an ember, even if it is used up by now.
+      const had = (recipe === 'canoe' || PENDANTS.includes(recipe)) && FROM_PARTS[part]!.some(id => adventure.knows(id));
       if (had || [...adventure.players.values()].some(p => adventure.bag(p)[part])) adventure.learn(recipe);
     }
   },

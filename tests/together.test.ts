@@ -93,7 +93,7 @@ it('lets nobody have what others solved or learned, until they beat the Seamanti
   expect(w.mantis.act).not.toBe('home');
   w.wait(3000); w.beat(ben.me);
   expect([again.step(), ben.step()]).toEqual(['sew', 'sew']);
-  expect([isOnOwn(w.adventure, again.me), again.knows().has('acorn_shield'), ben.knows().has('acorn_shield'), ben.knows().has('fire_patch'), again.knows().has('fire_patch')]).toEqual([false, true, true, true, true]);
+  expect([isOnOwn(w.adventure, again.me), again.knows().has('acorn_shield'), ben.knows().has('acorn_shield'), ben.knows().has('ladybird'), again.knows().has('ladybird')]).toEqual([false, true, true, true, true]);
   // From here on they share.
   w.adventure.learn('canoe');
   expect([again.knows().has('canoe'), ben.knows().has('canoe')]).toEqual([true, true]);

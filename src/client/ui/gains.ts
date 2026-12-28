@@ -13,6 +13,7 @@ import { attachedOn, bothOf, signed, sumOf, type Fact } from './board-text';
 import { chainsOn, type Chain } from './chain-text';
 import type { Tone } from './rows';
 import { percent } from './stats';
+import { tagsShown } from '../tags-shown';
 import { bonusText, TAG_NAMES } from './tags';
 
 /** from: which patch, or null for the bonus of a tag. */
@@ -26,7 +27,7 @@ export interface Gains {
   stats: Stat[];
   /** Each by what starts it. Those with `by` belong on that gear's card, the others are for you. */
   chains: Chain[];
-  /** Only tags of which there is at least one. next: how many it takes for the next bonus, or null after the last. */
+  /** Only tags of which there is at least one, and none before their time (tags-shown.ts). next: how many it takes for the next bonus, or null after the last. */
   tags: { tag: Tag; name: string; count: number; next: number | null; from: number[]; steps: { at: (typeof TAG_STEPS)[number]; on: boolean; text: string }[] }[];
 }
 
@@ -77,6 +78,6 @@ export function gainsOf(board: Board): Gains {
     draws: does.flows.flatMap(f => (f.draws ? [{ from: f.to, name: nameOf(f.to), costs: f.draws }] : [])),
     stats,
     chains: chainsOn(board, does),
-    tags: TAG_IDS.filter(tag => tags[tag].count).map(tag => { const { count, from, much } = tags[tag]; return { tag, name: TAG_NAMES[tag], count, next: TAG_STEPS.find(s => s > count) ?? null, from: [...from], steps: TAG_STEPS.map(at => ({ at, on: count >= at, text: bonusText(tag, at, much) })) }; }),
+    tags: TAG_IDS.filter(tag => tagsShown() && tags[tag].count).map(tag => { const { count, from, much } = tags[tag]; return { tag, name: TAG_NAMES[tag], count, next: TAG_STEPS.find(s => s > count) ?? null, from: [...from], steps: TAG_STEPS.map(at => ({ at, on: count >= at, text: bonusText(tag, at, much) })) }; }),
   };
 }
