@@ -3,7 +3,7 @@
 import type { Adventure, Note } from '../adventure';
 import { PLAYER_RADIUS, USE_REACH, USE_SLACK } from '../config';
 import { boostOf, cookLevel, TEACHES, type Skill } from '../cooks';
-import { COOK_MS, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, isDishId, isIngredient, isPart, isPlatter, mixKey, pairOf, plainPart, POT, shining, type Book, type DishId, type Ingredient, type PageFrom, type Part } from '../dishes';
+import { COOK_MS, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, FLIP, isDishId, isIngredient, isPart, isPlatter, mixKey, pairOf, plainPart, POT, shining, type Book, type DishId, type Ingredient, type PageFrom, type Part } from '../dishes';
 import { isFood, type FoodId } from '../food';
 import { listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
@@ -35,7 +35,7 @@ export type CookingNews =
   | { grown: { fire: number; step: number } };
 
 const BOOK = 'cooking:book', hasOf = (adventure: Adventure, player: Player) => `cooking:has:${adventure.key(player)}`, skillAt = (adventure: Adventure, player: Player) => `cooking:skill:${adventure.key(player)}`, PACKED = 'cooking:packed', potOf = (adventure: Adventure, player: Player) => `cooking:pot:${adventure.key(player)}`, seasonedOf = (adventure: Adventure, player: Player) => `cooking:seasoned:${adventure.key(player)}`;
-interface Job { player: Player; mix: Part[]; season: SpiceId | null }
+interface Job { player: Player; mix: Part[]; season: SpiceId | null; /** It was flipped in the pan at the right moment, once for all that is in it. */ well?: boolean }
 /** Who cooks at which fire, in each world. Only the pot's contents are saved. */
 const jobs = new WeakMap<Adventure, Map<number, Job>>();
 const jobsIn = (adventure: Adventure) => { let all = jobs.get(adventure); if (!all) jobs.set(adventure, all = new Map()); return all; };
@@ -118,7 +118,7 @@ export function madeDish(adventure: Adventure, player: Player, dish: DishId): bo
 const lucky = new WeakSet<Adventure>();
 export const alwaysBoost = (adventure: Adventure, on: boolean) => { if (on) lucky.add(adventure); else lucky.delete(adventure); };
 /** What comes out: the dish, or now and then a boosted one, more often the further the station has grown and the better its cook. */
-export const luckOf = (adventure: Adventure, player: Player, fire: Thing, dish: DishId | typeof FINE_SALAD): ItemId => (lucky.has(adventure) || (dish !== FINE_SALAD && DISHES[dish].special) || adventure.random() < boostOf(stepOf(fire), skillOf(adventure, player).learned) ? shining(dish) : dish);
+export const luckOf = (adventure: Adventure, player: Player, fire: Thing, dish: DishId | typeof FINE_SALAD, more = 0): ItemId => (lucky.has(adventure) || (dish !== FINE_SALAD && DISHES[dish].special) || adventure.random() < boostOf(stepOf(fire), skillOf(adventure, player).learned) + more ? shining(dish) : dish);
 
 /** Seasoned dishes of a person, by item: what went on each, the oldest first. A bag only counts, so this lies beside it. */
 const seasonedBy = (adventure: Adventure, player: Player) => (adventure.recall(seasonedOf(adventure, player)) ?? {}) as Seasoned;
@@ -153,13 +153,18 @@ function start(adventure: Adventure, player: Player, fire: Thing, mix: Part[], w
   jobsIn(adventure).set(fire.id, { player, mix, season: with_ });
   adventure.change(fire, { mix: all.join(), dish: dish ?? '', how, until: adventure.now + COOK_MS, by: player.id });
 }
+/** Its cook flipped the pan. Only the right moment changes anything, and only once. */
+function flip(adventure: Adventure, player: Player, fire: Thing) {
+  const job = jobsIn(adventure).get(fire.id), off = adventure.now - (Number(fire.state.until) - COOK_MS) - FLIP.at;
+  if (job?.player === player && fire.state.how === 'pan' && off >= -FLIP.good - FLIP.slack && off <= FLIP.good + FLIP.slack) job.well = true;
+}
 function finish(adventure: Adventure, fire: Thing) {
   const job = jobsIn(adventure).get(fire.id);
   jobsIn(adventure).delete(fire.id);
   adventure.change(fire, { mix: '', dish: '', until: 0 });
   if (!job) return;
   const { player, mix, season: with_ } = job, plain = mix.map(plainPart), dish = dishOf(plain), book = bookOf(adventure), first = dish !== null && madeDish(adventure, player, dish), key = mixKey(plain);
-  const item = dish && luckOf(adventure, player, fire, dish), many = mix.every(isIngredient) ? 1 : 2;
+  const item = dish && luckOf(adventure, player, fire, dish, job.well ? FLIP.luck : 0), many = mix.every(isIngredient) ? 1 : 2;
   adventure.remember(potOf(adventure, player), null);
   adventure.give(player, item ? { [item]: many } : itemsOf(with_ ? [...mix, with_] : mix));
   if (item && isFood(item) && with_) season(adventure, player, item, many, with_);
@@ -250,11 +255,12 @@ export const cooking: Feature = {
     cooking_fire(adventure, player, fire) { if (giveBook(adventure, player)) adventure.news('cooking', { has: true }, player); addPages(adventure, WITH_STEP.slice(0, stepOf(fire)).flat()); adventure.news('cooking', { open: fire.id }, player); },
     recipe_book: (adventure, player) => adventure.news('cooking', { has: true, read: giveBook(adventure, player) ? 'first' : 'again' }, player),
   },
-  /** { fire, mix } cooks, with a fourth ingredient as `season`, and `where` for a mix that may be nothing: what is a dish always goes where that is made. { grow } makes that station grow by a step. */
-  ask(adventure, player, { fire: id, mix, season: with_, grow: which, where }) {
+  /** { fire, mix } cooks, with a fourth ingredient as `season`, and `where` for a mix that may be nothing: what is a dish always goes where that is made. { flip } flips what is in its pan. { grow } makes that station grow by a step. */
+  ask(adventure, player, { fire: id, mix, season: with_, grow: which, where, flip: pan }) {
     const at = (what: unknown) => { const thing = typeof what === 'number' ? adventure.things.get(what) : undefined; return thing?.kind === 'cooking_fire' ? thing : undefined; };
-    const fire = at(id), grows = at(which);
+    const fire = at(id), grows = at(which), fries = at(pan);
     if (grows) grow(adventure, player, grows);
+    else if (fries) flip(adventure, player, fries);
     else if (fire && Array.isArray(mix) && mix.length === POT && mix.every(isPart) && (with_ === undefined || isSpice(with_))) start(adventure, player, fire, mix, with_ ?? null, where === 'pan' || where === 'oven' ? where : 'pot');
   },
 };
