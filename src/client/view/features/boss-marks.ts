@@ -5,7 +5,7 @@ import { ahead, reachOf, type Mark } from '../../../rules/features/bosses/marks'
 import { ON_GROUND } from '../ink';
 import { COLORS } from '../palette';
 import { fillMark, LAND, landMark } from './land-marks';
-import { stretch, stripMesh, type StripLook, type StripMesh } from './strip';
+import { isStorm, stretch, stripMesh, type StripLook, type StripMesh } from './strip';
 import { isVolt, VoltMarks } from './volt-marks';
 
 const { corals, golds } = COLORS, STITCH = 0xfff3dc, THREAD = 0xe23a42;
@@ -49,7 +49,7 @@ export const flat = (color: number, opacity: number) => new THREE.MeshBasicMater
 /** One that is on the ground now. */
 interface Shown { mark: Mark; group: THREE.Group; fill: THREE.Mesh; meshes: { mesh: THREE.Mesh; opacity: number }[]; age: number; lands: number; turns: boolean; off: number; look: string; /** Drawn as what comes (strip.ts), instead of the plain meshes. */ way?: { mesh: StripMesh; look: StripLook; side: 1 | -1 } }
 /** What each strip and wedge of theirs looks like. */
-const WAYS: Readonly<Record<string, StripLook>> = { stitch: 'shears', seam: 'seam', thread: 'thread', slash: 'slash', horns: 'horns', '': 'charge', trick: 'charge' };
+const WAYS: Readonly<Record<string, StripLook>> = { stitch: 'shears', seam: 'seam', thread: 'thread', slash: 'slash', horns: 'horns', '': 'bolt', trick: 'bolt' };
 const FADES = 0.22;
 
 export class Marks {
@@ -63,19 +63,20 @@ export class Marks {
 
   add(id: number, mark: Mark, lands: number, turns: boolean, look: string, side: 1 | -1 = 1) {
     if (isVolt(look)) { this.volts.add(id, mark, lands, look); return; }
-    if (LAND.on && (mark.shape === 'ring' || look === 'rip')) {
+    if (mark.shape === 'ring' || LAND.on && look === 'rip') {
       const mesh = mark.shape === 'ring' ? landMark('bell', mark.x, mark.z, mark.radius, { reach: way => reachOf(mark, way, mark.radius, mark.rocks) }) : landMark('rip', mark.x, mark.z, mark.shape === 'spot' ? mark.radius : 1);
       this.group.add(mesh); this.lands.set(id, { mesh, age: 0, lands, off: -1 }); return;
     }
-    if (LAND.on && (mark.shape === 'lane' || mark.shape === 'wedge')) {
+    const strip = mark.shape === 'wedge' && !look ? 'slash' : WAYS[look] ?? 'bolt';
+    if ((LAND.on || isStorm(strip)) && (mark.shape === 'lane' || mark.shape === 'wedge')) {
       const group = new THREE.Group(), mesh = stripMesh(), { x, z } = mark; mesh.renderOrder = -4; mesh.visible = true; group.add(mesh); group.position.set(x, 0.03, z); group.rotation.y = mark.way; this.group.add(group);
-      this.all.set(id, { mark, group, fill: mesh, meshes: [], age: 0, lands, turns, off: -1, look, way: { mesh, look: mark.shape === 'wedge' && !look ? 'slash' : WAYS[look] ?? 'charge', side } }); return;
+      this.all.set(id, { mark, group, fill: mesh, meshes: [], age: 0, lands, turns, off: -1, look, way: { mesh, look: strip, side } }); return;
     }
     const group = new THREE.Group(), points = outline(mark), meshes: Shown['meshes'] = [];
     const lay = (shape: THREE.BufferGeometry, color: number, opacity: number, order: number) => { const mesh = new THREE.Mesh(shape, flat(color, opacity)); mesh.renderOrder = order; mesh.frustumCulled = false; group.add(mesh); meshes.push({ mesh, opacity }); return mesh; };
-    const area = filled(points), big = mark.shape === 'ring';
-    lay(area, corals[2], big ? 0.17 : 0.28, -5);
-    const fill = lay(area, corals[2], big ? 0.22 : 0.4, -4);
+    const area = filled(points);
+    lay(area, corals[2], 0.28, -5);
+    const fill = lay(area, corals[2], 0.4, -4);
     lay(band(points, 0.07), golds[3], 0.95, -3);
     if (mark.shape === 'lane' && look === 'stitch') lay(band([[0, 0.2], [0, mark.long - 0.2]], 0.13, 0.34), STITCH, 0.95, -2);
     if (mark.shape === 'lane' && look === 'seam') lay(band([[0, 1], [0, mark.long - 0.1]], 0.16, 0.16), STITCH, 0.8, -2);
