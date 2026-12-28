@@ -9,7 +9,7 @@ import { hasWim, type WimSays } from '../rules/features/wim';
 import type { WimLineId } from '../rules/wim-lines';
 import type { GuideStep } from '../rules/features/guide-steps';
 import { REVIVE } from '../rules/features/revive';
-import { beatsOf, reading } from './beats';
+import { beatsOf, breathsOf, reading } from './beats';
 import { fightOf } from './fight';
 import { HARD, hardAt } from '../rules/hard-places';
 import { veilAt } from '../rules/mountain';
@@ -93,7 +93,7 @@ export class Companion {
   private level = 0;
   private said = 0;
   /** What it says, one beat at a time, which of them shows, for how long already, and whether it goes away by itself. */
-  private beats: readonly string[] = []; private beat = 0; private shown = 0; private brief = false;
+  private beats: readonly string[] = []; private beat = 0; private shown = 0; private brief = false; private brisk = false;
   private next: Next = { stop: null, line: null }; private looked = -Infinity; private waiting = false;
   /** How long it has been beside you since something new came next, whether it has gone there, and what you had when it last looked. */
   private idle = 0; private off = false; private peace = 0; private spokeOf = 0; private had = '';
@@ -113,9 +113,11 @@ export class Companion {
     if (this.brief) this.words = null;
   }
   /** Says this now, over anything else. */
-  say(words: WimSays) { this.words = words; this.said = this.beat = this.shown = 0; this.beats = beatsOf(words.text); this.brief = false; }
+  say(words: WimSays) { this.words = words; this.said = this.beat = this.shown = 0; this.beats = beatsOf(words.text); this.brief = this.brisk = false; }
   /** Says this now too, and it goes away again by itself, also when Wim flies on with it. */
   remarks(words: WimSays) { this.say(words); this.brief = true; }
+  /** The same, one short sentence closely after the other. */
+  gasps(words: WimSays) { this.remarks(words); this.beats = breathsOf(words.text); this.brisk = true; }
   /** What the rules answered. again: you didn't ask again, but what you have changed while it talked. Then it goes on with the same words instead of starting over. */
   hears(says: WimSays, again: boolean) {
     // What it says before the next step comes only once.
@@ -225,8 +227,9 @@ export class Companion {
     if (this.words) {
       // Whatever covers its words has to go first, and then they get all of their time.
       if (quiet) this.said = this.shown = 0; else { this.said += ms; this.shown += ms; }
-      if (this.shown > reading(this.beats[this.beat] ?? '') && !this.isLast) this.skip();
-      else if (this.brief && this.shown > PACE.stays) this.hush();
+      const read = reading(this.beats[this.beat] ?? '', this.brisk);
+      if (this.shown > read && !this.isLast) this.skip();
+      else if (this.brief && this.shown > (this.brisk ? read : PACE.stays)) this.hush();
       if (apart(this.at, me) > (this.brief ? PACE.hushesBrief : PACE.hushes)) this.hush();
     } else if (!quiet && !hides && this.here) this.greets(me);
     this.follow(me, dt, quiet || this.isDanger(me));
