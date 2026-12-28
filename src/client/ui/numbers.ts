@@ -6,7 +6,7 @@ import { LENT } from '../../rules/features/buckle';
 import type { Element, SlotBuild } from '../../rules/features/build';
 import { isWeapon, moveIn, WEAPONS } from '../../rules/features/combat';
 import { FIRE, grows, LIFE, LIGHTNING, STRENGTH, THROW, TWICE } from '../../rules/features/elements';
-import { BALM, beamHeals, livens, mendsWith, staffOf, sweepHeals } from '../../rules/features/healing';
+import { BALM, mendsWith, SICKLE, staffOf } from '../../rules/features/healing';
 import { KNIVES } from '../../rules/features/offhands';
 import { GUARD } from '../../rules/features/shield';
 import { itemInfo, type ItemId } from '../../rules/items';
@@ -67,7 +67,7 @@ export function numbersOf(piece: SlotBuild): Numbers {
     // Each finale is the last hit again, or a whole beam, see finale.ts.
     for (let nth = 1; nth <= finales; nth++) combo.push(...(staff ? own : own.slice(-1)).map((damage, i) => ({ damage, of: staff ? i : own.length - 1, power: power * finalePower(nth, grander) })));
     const hits = combo.map(h => tenth(h.damage * h.power)), ends = (i: number) => combo[i]!.of === own.length - 1, times = [...moves.map((_, i) => moveIn(item, i)), ...Array.from({ length: finales }, (_, i) => moveIn(item, moves.length - 1, i + 1, i + 1 < finales))].map(m => m.time / quicker), stolen = life && !SPIRIT.on && !staff ? steals(hits.map((n, i) => n * arrowsIn(item, combo[i]!.of)), times, efficacy) : [];
-    const mends = mendsWith(piece), heals = hits.map((_, i) => tenth((mends && staff ? staff.pulses[combo[i]!.of]!.heals * combo[i]!.power * (item === 'bloom_staff' ? beamHeals() : 1) : mends && item === 'harvest_sickle' && ends(i) ? sweepHeals() * power : 0) + (stolen[i] ?? 0) + (staff && life && ends(i) ? grown : 0)));
+    const mends = mendsWith(piece), heals = hits.map((_, i) => tenth((mends && staff ? staff.pulses[combo[i]!.of]!.heals * combo[i]!.power : mends && item === 'harvest_sickle' && ends(i) ? SICKLE.heals * power : 0) + (stolen[i] ?? 0) + (staff && life && ends(i) ? grown : 0)));
     return {
       ...all, time: times.reduce((sum, t) => sum + t, 0),
       deals: hits.map((n, i) => tenth((n + (fire ? burns(n) : 0)) * arrowsIn(item, combo[i]!.of) + (ends(i) ? tenth(((fire ? LAST.fire : 0) + (lightning ? LAST.lightning : 0)) * efficacy) : 0))),
@@ -90,6 +90,6 @@ export function numbersOf(piece: SlotBuild): Numbers {
 
 /** The small move that this piece lends through a Buckle. */
 export function lentBy(piece: SlotBuild): Numbers {
-  const power = powerOf(piece), hit = LENT.hits[piece.item], heals = (livens(piece) && LENT.heals[piece.item]) || 0;
+  const power = powerOf(piece), hit = LENT.hits[piece.item], heals = (mendsWith(piece) && LENT.heals[piece.item]) || 0;
   return { bigger: piece.bigger, ...(hit && withElement(tenth(hit.damage * power), piece.elements)), ...(heals && { heals: [tenth(heals * power)] }), ...(hit && !SPIRIT.on && piece.elements.includes('life') && { grows: grows(piece.efficacy) }) };
 }

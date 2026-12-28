@@ -14,11 +14,11 @@ interface Key { at: number; go: number; spin: number; rise: number; hand: readon
 
 const TURN = Math.PI * 2, mod = (a: number, n: number) => ((a % n) + n) % n;
 /** When each swing begins on the one clock of the dance, in milliseconds. These are the `time`s in WEAPONS, added up. */
-export const BEGINS = [0, 320, 660, 960, 1480] as const;
+export const BEGINS = [0, 320, 660, 960, 1420] as const;
 /** How long one round is, until the first slice begins again, and what has turned by then: both the body and the staff once, in the last turn. */
-const ROUND = 2160, AROUND = { go: TURN, spin: TURN };
+const ROUND = 2060, AROUND = { go: TURN, spin: TURN };
 /** When the charge lets go, on the same clock. */
-const RELEASE = 1290;
+const RELEASE = 1235;
 /** Drawn back for the last slice: low, turned away, with the crystal high behind the shoulder. */
 export const WOUND = { yaw: -2.4, rise: 0.36, hand: [-1, 0.2], far: 1.2, body: [-1.45, 0.16, 7.6, -1.5, 0, 0, 0, 0, 0.3] } as const satisfies { yaw: number; body: Stance; rise: number; hand: readonly [number, number]; far: number };
 /** What the body, the arms and the grip do. How the staff itself turns is in BLOWS below.
@@ -39,23 +39,23 @@ const DANCE: readonly Omit<Key, 'go'>[] = [
   { at: 842, spin: 0, rise: 0.75, hand: [0.45, 0.5], far: 2.05, body: [0.5, 0, 1.6, 0.2, 0, 0, 0, 0], hop: 3, glow: 0.25 },
   { at: 885, spin: 0, rise: -0.18, hand: [-0.35, -0.16], far: 2.45, body: [-0.65, 0.42, 6.6, -1.9, 0, 0, 0, 0, 0.35], glow: 0.4, slide: 0.44 },
   { at: 970, spin: 0, rise: -0.06, hand: [-0.95, -0.1], far: 2.25, body: [-1.15, 0.34, 6.4, -1.8, 0, 0, 0, 0, 0.32], glow: 0.5, slide: 0.4 },
-  { at: 1110, spin: 0, rise: 0.25, hand: [-1.05, 0.12], far: 1.45, body: [-1.4, 0.2, 6.8, -1.6, 0, 0, 0, 0, 0.28], glow: 0.65, slide: 0.1 },
-  { at: 1230, spin: 0, rise: 0.38, hand: [-1.05, 0.22], far: 1.25, body: [-1.55, 0.14, 7.8, -1.7, 0, 0, 0, 0, 0.32], glow: 0.9 },
-  { at: RELEASE, spin: 0.2, rise: WOUND.rise, hand: WOUND.hand, far: WOUND.far, body: WOUND.body, glow: 1 },
-  // It lets go, hips first, and the staff snaps through past the front. There it stays, while the feet step around and the body goes on turning away from it.
-  // On the way the hands slide down to its end, so that it reaches out long when they have wound up far enough and it is whipped all the way around for the last blow.
-  { at: 1335, spin: 0.55, rise: 0.16, hand: [-0.95, 0.08], far: 1.35, body: [-1, 0.26, 7, -0.6, 0, 0, 0, 0, 0.32], glow: 0.9 },
-  { at: BEGINS[3] + 420, spin: 1.1, rise: -0.08, hand: [-0.1, -0.12], far: 2.5, body: [-0.1, 0.38, 6, 1.7, 0, 0, 0, 0, 0.36], glow: 0.7, slide: 0.3 },
-  { at: 1440, spin: 1.6, rise: -0.02, hand: [0.75, -0.02], far: 2.5, body: [0.4, 0.3, 5, 0.6, 0, 0, 0, 0, 0.26], glow: 0.6, slide: 0.3 },
-  { at: 1545, spin: 2.6, rise: 0.1, hand: [-0.35, 0.08], far: 1.55, body: [0.05, 0.2, 5, -1.4, 0, 0, 0, 0, 0.2], hop: 1, glow: 0.8, slide: 0.28 },
-  { at: 1650, spin: 3.8, rise: 0.26, hand: [-0.85, 0.2], far: 1.5, body: [-0.5, 0.16, 6, 1, 0, 0, 0, 0, 0.22], hop: 2.5, glow: 1, slide: 0.36 },
-  { at: 1725, spin: 4.75, rise: 0.22, hand: [-0.95, 0.12], far: 1.6, body: [-0.6, 0.24, 7, -0.6, 0, 0, 0, 0, 0.3], glow: 1, slide: 0.4 },
-  { at: BEGINS[4] + 310, spin: 5.66, rise: -0.1, hand: [0.1, -0.16], far: 2, body: [0.6, 0.42, 7.4, 2.1, 0, 0, 0, 0, 0.45], glow: 1, slide: 0.44 },
-  { at: 1860, spin: 6.1, rise: -0.08, hand: [0.65, -0.18], far: 2, body: [1.05, 0.38, 7.4, 2.1, 0, 0, 0, 0, 0.45], glow: 0.7, slide: 0.43 },
+  { at: 1100, spin: 0, rise: 0.25, hand: [-1.05, 0.12], far: 1.45, body: [-1.35, 0.2, 6.6, -1.6, 0, 0, 0, 0, 0.28], glow: 0.7, slide: 0.1 },
+  { at: 1180, spin: 0.08, rise: 0.36, hand: [-1.02, 0.2], far: 1.25, body: [-1.42, 0.16, 7.2, -1.5, 0, 0, 0, 0, 0.3], glow: 0.9 },
+  { at: RELEASE, spin: 0.3, rise: WOUND.rise, hand: WOUND.hand, far: WOUND.far, body: WOUND.body, glow: 1 },
+  // It lets go, hips first, into one whole turn of the body that never slows down in the middle, with the feet stepping around. The staff strikes as they come past the front, runs out, and is dragged along behind them.
+  // On the way the hands slide down to its end, so that it reaches out long when it is whipped all the way around for the last blow.
+  { at: 1280, spin: 0.62, rise: 0.16, hand: [-0.95, 0.08], far: 1.35, body: [-1.05, 0.24, 7, -0.6, 0, 0, 0, 0, 0.3], glow: 0.9 },
+  { at: 1330, spin: 1.15, rise: -0.08, hand: [-0.25, -0.08], far: 2.1, body: [-0.2, 0.34, 5.6, 1.6, 0, 0, 0, 0, 0.3], glow: 0.7, slide: 0.25 },
+  { at: 1390, spin: 1.85, rise: 0, hand: [0.8, 0], far: 2.1, body: [0.3, 0.24, 4.4, 0.3, 0, 0, 0, 0, 0.2], glow: 0.6, slide: 0.3 },
+  { at: 1480, spin: 2.95, rise: 0.12, hand: [-0.35, 0.1], far: 1.55, body: [0, 0.18, 4.8, -1.5, 0, 0, 0, 0, 0.2], hop: 1, glow: 0.8, slide: 0.28 },
+  { at: 1565, spin: 3.95, rise: 0.26, hand: [-0.8, 0.2], far: 1.5, body: [-0.55, 0.16, 5.8, 1, 0, 0, 0, 0, 0.2], hop: 2.5, glow: 1, slide: 0.36 },
+  { at: 1630, spin: 4.8, rise: 0.22, hand: [-0.95, 0.12], far: 1.6, body: [-0.6, 0.24, 7, -0.6, 0, 0, 0, 0, 0.3], glow: 1, slide: 0.4 },
+  { at: BEGINS[4] + 270, spin: 5.66, rise: -0.1, hand: [0.1, -0.16], far: 2, body: [0.6, 0.42, 7.4, 2.1, 0, 0, 0, 0, 0.45], glow: 1, slide: 0.44 },
+  { at: 1760, spin: 6.1, rise: -0.08, hand: [0.65, -0.18], far: 2, body: [1.05, 0.38, 7.4, 2.1, 0, 0, 0, 0, 0.45], glow: 0.7, slide: 0.43 },
   // It isn't caught there. It runs out behind them and comes up over the shoulder, and from there it goes down into the first slash of the next round.
-  { at: 1955, spin: TURN, rise: 0.01, hand: [1.05, 0], far: 2, body: [1.3, 0.24, 5, 1.6, 0, 0, 0, 0, 0.22], glow: 0.3, slide: 0.32 },
-  { at: 2045, spin: TURN, rise: 0.7, hand: [1.03, 0.36], far: 1.88, body: [1.32, 0.06, 2.8, 1.2, 0, 0, 0, 0, 0.05], slide: 0.2 },
-  { at: 2120, spin: TURN, rise: 1.28, hand: [1, 0.6], far: 1.8, body: [1.2, -0.02, 1.8, 1, 0, 0, 0, 0], slide: 0.1 },
+  { at: 1855, spin: TURN, rise: 0.01, hand: [1.05, 0], far: 2, body: [1.3, 0.24, 5, 1.6, 0, 0, 0, 0, 0.22], glow: 0.3, slide: 0.32 },
+  { at: 1945, spin: TURN, rise: 0.7, hand: [1.03, 0.36], far: 1.88, body: [1.32, 0.06, 2.8, 1.2, 0, 0, 0, 0, 0.05], slide: 0.2 },
+  { at: 2020, spin: TURN, rise: 1.28, hand: [1, 0.6], far: 1.8, body: [1.2, -0.02, 1.8, 1, 0, 0, 0, 0], slide: 0.1 },
 ];
 /** go and spin first, and then everything else. */
 const numbersOf = ({ go, spin, rise, hand, far, body, hop = 0, glow = 0, slide = 0 }: Omit<Key, 'at'>) => [go, spin, rise, hand[0], hand[1], far, hop, glow, ...Array.from({ length: 9 }, (_, i) => body[i] ?? 0), slide];
@@ -79,7 +79,7 @@ function keyed(at: number): number[] {
 }
 /** The tip has to go around a bend in an arc, also where the staff hangs back while the body turns around under it. So each number is taken together with those shortly before and after it. In milliseconds: for the three slashes, and for the whole turn, which goes wider. */
 const EVEN = { rise: [26, 75], hand: [30, 95], body: [27, 50] } as const;
-const evenOf = (i: number, at: number) => { const [tight, wide] = i === 2 ? EVEN.rise : i === 3 || i === 4 || i === 5 ? EVEN.hand : EVEN.body, t = clamp((at - 1410) / 100) * clamp((1960 - at) / 100); return tight + (wide - tight) * t * t * (3 - 2 * t); };
+const evenOf = (i: number, at: number) => { const [tight, wide] = i === 2 ? EVEN.rise : i === 3 || i === 4 || i === 5 ? EVEN.hand : EVEN.body, t = clamp((at - 1120) / 100) * clamp((1860 - at) / 100); return tight + (wide - tight) * t * t * (3 - 2 * t); };
 /** One whole round in steps of STEP milliseconds, from the first key. */
 const STEP = 4, STEPS = ROUND / STEP;
 const SMOOTH: readonly number[][] = (() => {
@@ -87,36 +87,36 @@ const SMOOTH: readonly number[][] = (() => {
   return raw.map((all, k) => all.map((_, i) => { const wide = evenOf(i, DANCE[0]!.at + k * STEP) / STEP, far = Math.ceil(wide * 3); let sum = 0, weight = 0; for (let d = -far; d <= far; d++) { const w = Math.exp(-0.5 * (d / wide) ** 2), at = k + d; sum += (raw[mod(at, STEPS)]![i]! + (i === 1 ? Math.floor(at / STEPS) * AROUND.spin : 0)) * w; weight += w; } return sum / weight; }));
 })();
 const smoothOf = (k: number, i: number) => SMOOTH[mod(k, STEPS)]![i]! + (i === 1 ? Math.floor(k / STEPS) * AROUND.spin : 0);
-/** After the fourth blow the staff stays where it has run out, and only drifts on at this speed while the body turns, in radians a second. */
-const TURNS = tuned('storm_staff', 'Rotation', { drifts: 1.2 }, { drifts: ['How fast the staff drifts on before the last whip', 0, 8] });
-/** What it goes on with besides the blows: that drift, and what carries it on behind them after the last one, which begins under the whip. From when to when, how long it takes to get there and to stop again, in milliseconds, and how fast, in radians a second. */
-const KEEPS_ON = [{ from: 1400, sets: 80, to: 1690, stops: 100, fast: 0 }, { from: 1690, sets: 80, to: 1810, stops: 260, fast: 7 }] as const;
+/** In the whole turn the staff keeps going on at this speed, in radians a second. */
+const TURNS = tuned('storm_staff', 'Rotation', { steady: 7 }, { steady: ['Speed between the last two hits', 3, 8.5] });
+/** From when to when it does, and how long it takes to get there and to stop again. In milliseconds. */
+const KEEPS_ON = { from: 1140, sets: 90, to: 1710, stops: 260 };
 /** Each blow: when it lands, and where the staff points then. rises: how long it speeds up before that, and falls: how long it slows down again after it, in milliseconds. It is fastest as it lands. How fast follows from how far it still has to go, so a longer fall lets it run out further. whips: it hangs back longer and goes through all the faster. */
 const BLOWS = [
   { at: 185, go: 0, rises: 140, falls: 110, whips: true }, { at: 520, go: 0, rises: 130, falls: 110, whips: true }, { at: 885, go: 0, rises: 135, falls: 125, whips: true },
-  { at: BEGINS[3] + 420, go: 0, rises: 125, falls: 80, whips: true }, { at: BEGINS[4] + 310, go: TURN, rises: 145, falls: 76, whips: false },
+  { at: 1330, go: 0, rises: 65, falls: 25, whips: false }, { at: BEGINS[4] + 270, go: TURN, rises: 115, falls: 72, whips: false },
 ] as const;
-/** Before each of the first four blows the staff goes on drawing back, slowly, and lets go into the whip. by: so far, in radians, and which way. from and to: when it begins and when all of it is let go. In milliseconds. */
+/** Before each of the three slashes the staff goes on drawing back, slowly, and lets go into the whip. by: so far, in radians, and which way. from and to: when it begins and when all of it is let go. In milliseconds. */
 const DRAWS = tuned('storm_staff', 'Winding up', { back: 0.45, last: 0.16 }, { back: ['How far the staff still draws back, radians', 0, 1.2], last: ['How late it lets go, as a part of the way', 0.05, 0.6] });
-const DRAWN = [{ from: 1990 - ROUND, to: 185, by: 1 }, { from: 265, to: 520, by: -1 }, { from: 605, to: 885, by: 1 }, { from: 985, to: BEGINS[3] + 420, by: -0.7 }] as const;
+const DRAWN = [{ from: 1890 - ROUND, to: 185, by: 1 }, { from: 265, to: 520, by: -1 }, { from: 605, to: 885, by: 1 }] as const;
 const drawn = (t: number) => { let all = 0; for (const { from, to, by } of DRAWN) for (const at of [t, t - ROUND]) { const q = (at - from) / (to - from), lets = 1 - DRAWS.last * 2; if (q > 0 && q < 1) all += by * DRAWS.back * (q < lets ? (1 - Math.cos(Math.PI * q / lets)) / 2 : (1 + Math.cos(Math.PI * (q - lets) / (1 - lets))) / 2); } return all; };
 /** How much of a swell of `long` milliseconds, from nothing to all, is through after t of them. */
 const swell = (t: number, long: number, whips = false) => { const q = clamp(t / long), a = Math.PI * q; return long * (whips ? (30 * a - 45 * Math.sin(a) + 9 * Math.sin(2 * a) - Math.sin(3 * a)) / (96 * Math.PI) : q / 2 - Math.sin(a) / (2 * Math.PI)); };
 const ebbs = (ms: number, long: number, whips = false) => (ms <= 0 ? 0 : swell(long, long, whips) - swell(long - Math.min(ms, long), long, whips));
 /** How far it goes on by itself until a moment within a round. */
-const keepsOn = (t: number, drifts: number) => KEEPS_ON.reduce((all, { from, sets, to, stops, fast }) => all + (fast / 1000 || drifts) * (swell(t - from, sets) + Math.max(0, Math.min(t, to) - from - sets) + ebbs(t - to, stops)), 0);
+const keepsOn = (t: number, v: number) => { const { from, sets, to, stops } = KEEPS_ON; return v * (swell(t - from, sets) + Math.max(0, Math.min(t, to) - from - sets) + ebbs(t - to, stops)); };
 /** How far it has turned by a moment. How fast it gets for each blow follows from where it has to point then. */
-let turned: { drifts: number; peaks: number[] } | null = null;
+let turned: { steady: number; peaks: number[] } | null = null;
 function goAt(at: number): number {
-  const v = TURNS.drifts / 1000, first = BLOWS[0], rounds = Math.floor((at - first.at) / ROUND), t = at - rounds * ROUND, whole = keepsOn(ROUND, v);
-  if (turned?.drifts !== v) {
+  const v = TURNS.steady / 1000, first = BLOWS[0], rounds = Math.floor((at - first.at) / ROUND), t = at - rounds * ROUND, whole = keepsOn(ROUND, v);
+  if (turned?.steady !== v) {
     // What is left of the last swell runs on into the next round, so they are counted until that is even.
     let left = 0; const peaks: number[] = BLOWS.map(() => 0);
     for (let k = 0; k < 12 * BLOWS.length; k++) {
       const i = k % BLOWS.length, blow = BLOWS[i]!, was = i ? BLOWS[i - 1]! : { at: BLOWS.at(-1)!.at - ROUND, go: BLOWS.at(-1)!.go - AROUND.go }, by = i ? keepsOn(blow.at, v) - keepsOn(was.at, v) : whole - keepsOn(was.at + ROUND, v);
       left = (peaks[i] = (blow.go - was.go - left - by) / swell(blow.rises, blow.rises, blow.whips)) * swell(blow.falls, blow.falls, blow.whips);
     }
-    turned = { drifts: v, peaks };
+    turned = { steady: v, peaks };
   }
   const { peaks } = turned;
   let go = rounds * AROUND.go + first.go + keepsOn(Math.min(t, ROUND), v) + peaks[0]! * (ebbs(t - first.at, first.falls, first.whips) + swell(t - ROUND - first.at + first.rises, first.rises, first.whips));
@@ -184,4 +184,4 @@ export function stormDance(move: number, was: Moment, before: { moves: Moves; ms
 /** Between which moments a swing leaves a trail. It runs on through all of them, and from one round into the next. Only the first slice out of standing still begins without one. The right click has none of this. */
 export const trailOf = (move: number, moves: Moves): { from: number; for: number } | null => (move > 4 ? null : move || again.has(moves) ? { from: -400, for: 400 + (BEGINS[move + 1] ?? ROUND) - BEGINS[move]! } : { from: 115, for: BEGINS[1] - 115 });
 /** How far they have wound up for the last slice, from 0 to 1. It grows all through the whirl, and is over when they stop on the way. */
-export const windingUp = (move: number, ms: number) => (move === 4 ? (ms < 270 ? clamp((ms + 50) / 320) : 0) : move < 2 || ms >= Math.min(RELEASE, BEGINS[move + 1]!) - BEGINS[move]! ? 0 : clamp((BEGINS[move]! + ms - 890) / (RELEASE - 890)));
+export const windingUp = (move: number, ms: number) => (move === 4 ? (ms < 230 ? clamp((ms + 50) / 280) : 0) : move < 2 || ms >= Math.min(RELEASE, BEGINS[move + 1]!) - BEGINS[move]! ? 0 : clamp((BEGINS[move]! + ms - 890) / (RELEASE - 890)));

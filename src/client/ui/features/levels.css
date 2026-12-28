@@ -13,4 +13,4 @@ body.at-garden #level { opacity: 0; pointer-events: none; }
 #shrine button[hidden] { display: none; }
 #shrine kbd { display: none; min-width: 1.75em; margin: 0 .55rem 0 -.35rem; padding: .1em .4em; border-radius: .45rem; background: #fbf3dc; box-shadow: 0 .16rem 0 #a87748; font: inherit; line-height: 1.5; }
 #shrine.now kbd { display: inline-block; }
-:where(.by-touch) { #shrine.now kbd { display: none; } }
+@media (pointer: coarse) { #shrine.now kbd { display: none; } }

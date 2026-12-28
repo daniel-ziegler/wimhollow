@@ -81,9 +81,9 @@ export function tallOfTotter(imp: SeenImp) {
 /** Both slams show where they will land. */
 export function slamStrip(imp: SeenImp): Strip | null {
   const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { long, wide, wind, bounce, late } = slamOf(imp.form, imp.gear, size * reach), { state, t } = imp;
-  if (state === 'pounce') return { long, wide, look: 'slam', fill: 1, show: 1 - clamp((t - SLAM.fall) / (SLAM.down - SLAM.fall)), aims: false };
+  if (state === 'pounce') return { long, wide, fill: 1, show: 1 - clamp((t - SLAM.fall) / (SLAM.down - SLAM.fall)), aims: false };
   if (state !== 'wind' && state !== 'bounce' && state !== 'crouch') return null;
-  return { long, wide, look: 'slam', fill: t / (state === 'wind' ? wind : state === 'crouch' ? late : bounce), show: clamp(t / 110), aims: true };
+  return { long, wide, fill: t / (state === 'wind' ? wind : state === 'crouch' ? late : bounce), show: clamp(t / 110), aims: true };
 }
 
 class Mushroom {

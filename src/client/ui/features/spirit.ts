@@ -31,7 +31,7 @@ if (SPIRIT.on) {
   knobsFor('swallow', 'Swallow', ENERGY_PATCHES, { rests: ['Rest between two dashes that count, ms', 0, 5000] });
   knobsFor('full_moon', 'Full Moon', ENERGY_PATCHES, { plenty: ['Works from this part of your energy', 0, 1] });
   knobsFor('blood_thistle', 'Blood Thistle', ENERGY_PATCHES, { health: ['Health for each missing energy', 0, 3], spares: ['Never goes below this part of your health', 0, 1] });
-  knobsFor('kettle_drum', 'Kettle Drum', ENERGY_PATCHES, { longer: ['Longer Rush for each enemy, ms', 0, 5000], longest: ['Longest Rush, ms', 4000, 12000], falls: ['In the air before it hits, ms', 0, 400] });
+  knobsFor('kettle_drum', 'Kettle Drum', ENERGY_PATCHES, { longer: ['Longer Rush for each enemy, ms', 0, 5000], longest: ['Longest Rush, ms', 4000, 12000] });
   knobsFor('kettle_drum', 'Kettle Drum: the ring of a Surge', ENERGY_PATCHES.ring, { damage: ['Damage', 0, 100], reach: ['Reach, tiles', 1, 6], push: ['Pushes away, tiles', 0, 4] });
   for (const [item, { right }] of Object.entries(CLICKS) as [ItemId, Clicks][]) if (right) knobsFor(item, 'Right click', right, { costs: [right.wait ? 'Energy it costs' : 'Energy for each blocked hit', 0, 60], ...(right.wait && { wait: ['Cooldown, ms', 0, 20000] }) });
 }

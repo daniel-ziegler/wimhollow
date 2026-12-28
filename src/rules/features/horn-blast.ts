@@ -20,14 +20,13 @@ export interface Spot { x: number; z: number }
 /** Where it begins, where it turns if it does, and where it ends. */
 export type Way = readonly Spot[];
 
-/** `stones` are the Moletain's that are up. further: how far it goes, next to the usual. */
-export function blastWay(land: Land, stones: readonly Spot[], from: Spot, dir: number, further = 1): Way {
-  const reach = BLAST.reach * further, after = BLAST.after * further;
+/** `stones` are the Moletain's that are up. */
+export function blastWay(land: Land, stones: readonly Spot[], from: Spot, dir: number): Way {
   const stoneAt = (x: number, z: number) => stones.find(s => Math.hypot(s.x - x, s.z - z) < CRAGS.stone.radius + THIN), shut = (x: number, z: number) => stoneAt(x, z) !== undefined || land.stopsShot(x, z, THIN);
   /** How far it gets from a place before something is in its way. */
   const run = (at: Spot, dx: number, dz: number, most: number) => { let d = 0; while (d < most && !shut(at.x + dx * (d + STEP), at.z + dz * (d + STEP))) d += STEP; return Math.min(d, most); };
-  const dx = Math.sin(dir), dz = Math.cos(dir), first = run(from, dx, dz, reach), wall = { x: from.x + dx * first, z: from.z + dz * first };
-  if (first >= reach) return [{ ...from }, wall];
+  const dx = Math.sin(dir), dz = Math.cos(dir), first = run(from, dx, dz, BLAST.reach), wall = { x: from.x + dx * first, z: from.z + dz * first };
+  if (first >= BLAST.reach) return [{ ...from }, wall];
   // Which way the wall faces: away from the stone or built wall, or else from everything around here that is shut.
   const next = { x: wall.x + dx * STEP, z: wall.z + dz * STEP }, stone = stoneAt(next.x, next.z) ?? land.wallAt(next.x, next.z, THIN);
   let nx = 0, nz = 0;
@@ -39,12 +38,12 @@ export function blastWay(land: Land, stones: readonly Spot[], from: Spot, dir: n
     nx /= long; nz /= long;
     // Cliffs are jagged. Where the next bump would stop it at once, it leaves more steeply.
     for (const steeper of [0, 0.35, 0.8, 1.6]) {
-      const x = dx - (2 * into - steeper) * nx, z = dz - (2 * into - steeper) * nz, l = Math.hypot(x, z), far = run(wall, x / l, z / l, after);
+      const x = dx - (2 * into - steeper) * nx, z = dz - (2 * into - steeper) * nz, l = Math.hypot(x, z), far = run(wall, x / l, z / l, BLAST.after);
       if (far > on.far) on = { dx: x / l, dz: z / l, far };
       if (far >= FREE) break;
     }
   }
-  if (!on.far) on.far = run(wall, on.dx, on.dz, after);
+  if (!on.far) on.far = run(wall, on.dx, on.dz, BLAST.after);
   return [{ ...from }, wall, { x: wall.x + on.dx * on.far, z: wall.z + on.dz * on.far }];
 }
 export const longOf = (way: Way) => way.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - way[i]!.x, p.z - way[i]!.z), 0);

@@ -100,12 +100,12 @@ export const ON_WIDE_MOUNTAIN: { readonly [thing: string]: readonly (readonly [u
 
 /** Which enemies live in each large area, by how many of ten homes. Elsewhere it is up to the habits in kinds/. */
 export const LIVES: { readonly [P in Place]?: { readonly [K in ImpKind]?: number } } = {
-  giants: { cub: 5, thistlurk: 3, imp: 2 },
+  giants: { cub: 8, imp: 2 },
   // Chanterelles like to grow under birches, and a Whirligill is one.
-  birches: { whirl: 5, imp: 3, cub: 1, thistlurk: 1 },
+  birches: { whirl: 5, imp: 3, cub: 2 },
   flowers: { hive: 6.5, imp: 3.5 },
   // What a Totterstack drops is a stone, so it fits between the boulders.
-  brook: { imp: 5, totter: 3, cub: 1, thistlurk: 1 },
+  brook: { imp: 5, totter: 3, cub: 2 },
   caps: { totter: 9, whirl: 1 },
   glow: { bellstilt: 10 },
   // As if they had felled the trees.

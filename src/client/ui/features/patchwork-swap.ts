@@ -1,12 +1,16 @@
 // Dropping something from the patchwork page on what lies there already: the two change places.
 // Whatever has no room in the old place goes back to the bag, but gear that somebody wears always stays on the board. Nothing here takes anything out of the bag, so nothing can get lost.
 import { cellsOf, FIELD, fits, inField, keyOf, nearest, wornIn, type Board, type Cell, type Placed } from '../../../rules/patchwork';
+import { tuned } from '../../tune';
 import { around } from '../kinds';
-import { goneSince, moves as canMove, showsAgain, SWAPS, THREAD, travels, type Way } from '../swap-motion';
 
-export { SWAPS };
-const Q = 64;
+const Q = 64, THREAD = '#d9951f';
 const keys = (p: Placed) => cellsOf(p).map(c => keyOf(...c));
+/** How a swap looks: while something is held over what it would change places with, and once it is let go. */
+export const SWAPS = tuned('ladybird', 'Patchwork: swapping', { wait: 90, shows: 520, rests: 620, lift: 1.1, time: 280, arc: 0.45, bounce: 0.1 }, {
+  wait: ['Held this long before the other one moves, in ms', 0, 600], shows: ['How long the other one takes to show its way, in ms', 150, 1500], rests: ['How long it then stays in its new place before it shows it again, in ms', 0, 2000], lift: ['How much what you hold is lifted', 1, 1.4],
+  time: ['How long the swap takes, in ms', 60, 1200], arc: ['How round their way is', 0, 1.5], bounce: ['Bounce as they land', 0, 0.4],
+});
 /** What went where between two boards, and what has no place on the second one. */
 export function between(was: readonly Placed[], now: readonly Placed[]): Pick<Swap, 'moves' | 'bags'> {
   const stays = (p: Placed, all: readonly Placed[]) => all.some(o => o.item === p.item && o.x === p.x && o.y === p.y && o.turn === p.turn), came = now.filter(p => !stays(p, was)), moves: Swap['moves'] = [], bags: Placed[] = [];
@@ -62,6 +66,8 @@ export const swapWays = ({ moves }: Swap) => moves.map(({ from, to }) => {
     + `<path class="runs" d="${d}" fill="none" stroke="#fff3cf" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="5 11"/>`;
 }).join('');
 
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+type Way = readonly [x: number, y: number];
 const wayOf = (from: Placed, to: Placed): Way => { const [ax, ay] = middle(cellsOf(from)), [bx, by] = middle(cellsOf(to)); return [bx - ax, by - ay]; };
 /** For what goes back to the list: down, and gone. */
 const DOWN: Way = [0, Q * 2];
@@ -76,21 +82,25 @@ export const fliers = ({ moves, bags }: Swap, draw: (p: Placed) => string) => [.
 
 /** Which swap is shown, and since when, so that it goes on smoothly when the page is drawn again. */
 let shown: { what: string; since: number } | null = null;
+const FADES = 160, whole = () => SWAPS.shows + SWAPS.rests + FADES * 2;
+const smooth = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
 /** How much of the way it has gone on the picture right now. */
-const gone = () => goneSince(shown?.since);
+const gone = () => { const t = shown && !calm.matches ? performance.now() - shown.since - SWAPS.wait : 0; return t <= 0 ? 0 : t % whole() > SWAPS.shows + SWAPS.rests + FADES ? 0 : smooth(Math.min(1, t % whole() / SWAPS.shows)); };
 /** While something is held over them: what would make room travels to its new place, rests there, and begins again. */
 export function showWay(svg: SVGSVGElement, swap: Swap | undefined) {
   if (!swap) { shown = null; return; }
   const what = JSON.stringify([swap.moves, swap.bags]), all = [...swap.moves, ...swap.bags.map(from => ({ from, to: null }))];
   if (shown?.what !== what) shown = { what, since: performance.now() };
-  const { since } = shown;
+  const { since } = shown, long = whole(), begun = document.timeline.currentTime;
   svg.querySelectorAll<SVGGElement>('.flier').forEach((g, i) => {
     if (g.dataset.goes) return;
     g.dataset.goes = '1';
     const { from, to } = all[i]!, spin = spins(from, to), at = (e: number, opacity: number) => { const [x, y] = along(from, to, e); return { transform: `translate(${x}px, ${y}px) rotate(${spin * e}deg) scale(${(to ? 1 : 1 - 0.35 * e) + Math.sin(Math.PI * e) * 0.12})`, opacity }; };
     // Without movement it only stands halfway.
-    if (!canMove(g)) { g.setAttribute('style', `transform: ${at(0.5, 1).transform}`); return; }
-    showsAgain(g, at, to ? 1 : 0.2, since);
+    if (calm.matches || typeof g.animate !== 'function') { g.setAttribute('style', `transform: ${at(0.5, 1).transform}`); return; }
+    const goes = Array.from({ length: 13 }, (_, n): Keyframe => ({ ...at(smooth(n / 12), to ? 1 : 1 - 0.8 * n / 12), offset: n / 12 * SWAPS.shows / long })), rests = (SWAPS.shows + SWAPS.rests) / long, end = to ? 1 : 0.2;
+    const play = g.animate([...goes, { ...at(1, end), offset: rests }, { ...at(1, 0), offset: rests + FADES / long }, { ...at(0, 0), offset: rests + FADES / long }, at(0, 1)], { duration: long, iterations: Infinity });
+    if (begun !== null) play.startTime = Number(begun) - (performance.now() - since) + SWAPS.wait;
   });
 }
 
@@ -99,7 +109,7 @@ export function play(svg: SVGSVGElement, { moves, bags }: Swap, held: Element | 
   // It goes on from where the picture of its way has just brought it.
   const went = gone(); shown = null;
   const over = svg.querySelector('.over'), time = SWAPS.time;
-  if (!over || !canMove(svg)) return;
+  if (!over || calm.matches || typeof svg.animate !== 'function') return;
   const fades = (g: Element) => g.animate([{ opacity: 0 }, { opacity: 0, offset: 0.7 }, { opacity: 1 }], { duration: time });
   fades(over);
   const stitches = (cells: readonly Cell[]) => {
@@ -108,25 +118,35 @@ export function play(svg: SVGSVGElement, { moves, bags }: Swap, held: Element | 
     svg.append(path);
     path.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1, transform: 'scale(1)', offset: 0.6 }, { opacity: 0, transform: 'scale(1.16)' }], { duration: time * 1.6, easing: 'ease-out' }).onfinish = () => path.remove();
   };
+  /** Along an arc, a little larger on the way, then down with a small bounce. */
+  const travels = (g: SVGGElement, [ax, ay]: Way, [bx, by]: Way, spin: number, away: boolean) => {
+    const far = Math.hypot(bx - ax, by - ay) || 1, high = Math.min(far, Q * 3) * SWAPS.arc, nx = -(by - ay) / far * high, ny = (bx - ax) / far * high;
+    const steps = Array.from({ length: 13 }, (_, i): Keyframe => {
+      const t = i / 12, go = Math.min(1, t / 0.72), e = go < 0.5 ? 2 * go * go : 1 - (2 - 2 * go) ** 2 / 2, up = Math.sin(Math.PI * e), lands = t <= 0.72 ? 0 : Math.sin((t - 0.72) / 0.28 * Math.PI * 2) * (1 - (t - 0.72) / 0.28);
+      const size = away ? 1 - 0.6 * e : 1 + (SWAPS.lift - 1) * (1 - e) + up * 0.12 - lands * SWAPS.bounce;
+      return { transform: `translate(${ax + (bx - ax) * e + nx * up}px, ${ay + (by - ay) * e + ny * up}px) rotate(${spin * (1 - e)}deg) scale(${size})`, opacity: away ? 1 - e ** 3 : 1 };
+    });
+    return g.animate(steps, { duration: time });
+  };
   for (const { from, to } of moves) {
     const g = find(to), [x, y] = wayOf(from, to), [px, py] = along(from, to, went), turn = -spins(from, to) * (1 - went);
     if (!g) continue;
     // In front of everything else on its way.
     over.before(g); g.classList.add('flies');
-    travels(g, [px - x, py - y], [0, 0], { most: Q * 3, spin: turn }).onfinish = () => g.classList.remove('flies');
+    travels(g, [px - x, py - y], [0, 0], turn, false).onfinish = () => g.classList.remove('flies');
     stitches(cellsOf(to));
   }
   for (const from of bags) {
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     g.classList.add('flies'); g.innerHTML = draw(from); over.before(g);
     const [, y] = middle(cellsOf(from));
-    travels(g, along(from, null, went), [0, (FIELD + 0.8) * Q - y], { most: Q * 3, away: true }).onfinish = () => g.remove();
+    travels(g, along(from, null, went), [0, (FIELD + 0.8) * Q - y], 0, true).onfinish = () => g.remove();
   }
-  if (held instanceof SVGGElement) { over.before(held); held.classList.add('flies'); travels(held, [0, -8], [0, 0], { most: Q * 3 }).onfinish = () => held.classList.remove('flies'); }
+  if (held instanceof SVGGElement) { over.before(held); held.classList.add('flies'); travels(held, [0, -8], [0, 0], 0, false).onfinish = () => held.classList.remove('flies'); }
 }
 /** It is held somewhere else now, so what had made room goes back. */
 export function backAgain(swap: Swap, find: (p: Placed) => SVGGElement | null) {
   const went = gone(); shown = null;
-  if (!canMove(document.body) || !went) return;
+  if (calm.matches || !went) return;
   for (const [from, to] of [...swap.moves.map(m => [m.from, m.to] as const), ...swap.bags.map(p => [p, null] as const)]) { const [x, y] = along(from, to, went); find(from)?.animate?.([{ transform: `translate(${x}px, ${y}px) rotate(${spins(from, to) * went}deg)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' }); }
 }

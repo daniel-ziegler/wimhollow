@@ -68,16 +68,13 @@ export function shed(fire: Fire, at: THREE.Vector3Like, dir: THREE.Vector3Like, 
 export class FlatBall {
   readonly mesh;
   /** way: where it flies. size: 1 for the one that people throw. */
-  constructor(way: number, private size = 1) {
+  constructor(way: number, private readonly size = 1) {
     this.mesh = new THREE.Mesh(sheet, new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       uniforms: { uWay: { value: new THREE.Vector3(Math.sin(way), 0, Math.cos(way)) }, uTime: { value: 0 }, uLong: { value: 0 }, uSize: { value: size }, uNear: { value: 1 } },
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 11;
   }
-  /** For one that is still growing. tail: how long its tail is, from 0 to 1. */
-  tail(long: number) { this.mesh.material.uniforms.uLong!.value = long; }
-  grow(size: number) { this.size = size; this.mesh.material.uniforms.uSize!.value = size; }
   /** age: seconds since it was thrown. Its tail grows out of the hand. dir: where it flies now, for one that rises or falls. */
   show(x: number, y: number, z: number, age: number, dir?: THREE.Vector3Like) {
     if (dir) this.mesh.material.uniforms.uWay!.value.copy(dir);

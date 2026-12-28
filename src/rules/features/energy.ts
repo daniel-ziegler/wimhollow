@@ -2,8 +2,8 @@
 // The Rain Barrel, which changes how much a pendant holds, and the Blood Thistle, which pays with health, are in spirit.ts. Here are the Swallow, the Full Moon and the Kettle Drum.
 // None of them may make energy endless: a Swallow drinks once in a dash, however many it meets, and nothing here gives energy for using energy.
 import { ENERGY_PATCHES, RELEASES, SPIRIT } from '../spirit';
-import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
+import { showSweeps } from './buckle';
 import { buildOf, FOR_NOW, type Build, type SlotBuild } from './build';
 import { enemiesNear, isDown, KILLED, zap } from './combat';
 import type { Feature } from './feature';
@@ -23,20 +23,13 @@ FOR_NOW.push((adventure, player, build) => {
   made.set(key, next);
   return next;
 });
-/** What everyone hears of a Kettle Drum: someone jumps, comes down after so many milliseconds (falls), and hits everyone this near. */
-export interface DrumNews { by: number; falls: number; reach: number }
-/** Who is in the air with a Kettle Drum: when they come down, and how strong it is. */
-const falling = new WeakMap<Player, { at: number; drums: number }>();
 LET_GO.push((adventure, player, kind) => {
   const drums = buildOf(adventure, player).slots.pendant?.drums;
   if (kind !== 'blue' || !drums) return;
-  falling.set(player, { at: adventure.now + ENERGY_PATCHES.falls, drums }); adventure.news('energy', { by: player.id, falls: ENERGY_PATCHES.falls, reach: ENERGY_PATCHES.ring.reach } satisfies DrumNews as unknown as Note);
-});
-/** They come down wherever they have walked to meanwhile, and hit everyone around them there. */
-function comesDown(adventure: Adventure, player: Player, drums: number) {
   const { damage, reach, stagger, push } = ENERGY_PATCHES.ring;
+  showSweeps(adventure, { by: player.id, x: player.x, z: player.z, dir: player.facing, reach, arc: Math.PI, heals: false }, []);
   for (const who of enemiesNear(adventure, player, reach)) zap(adventure, player, who, Math.atan2(who.x - player.x, who.z - player.z), { damage: Math.round(damage * drums), stagger, push });
-}
+});
 // With yellow, the Kettle Drum keeps a Rush going.
 KILLED.push((adventure, player) => {
   const drums = SPIRIT.on && rushes(adventure, player) && buildOf(adventure, player).slots.pendant?.drums;
@@ -47,12 +40,10 @@ KILLED.push((adventure, player) => {
 const drank = new WeakMap<Player, { dash: number; at: number }>();
 export const energy: Feature = {
   gear: true,
-  left(_, player) { drank.delete(player); falling.delete(player); },
+  left(_, player) { drank.delete(player); },
   step(adventure) {
     if (!SPIRIT.on) return;
     for (const player of adventure.players.values()) {
-      const falls = falling.get(player);
-      if (falls && adventure.now >= falls.at) { falling.delete(player); if (!isDown(adventure, player)) comesDown(adventure, player, falls.drums); }
       const last = drank.get(player);
       if (!player.dash || last?.dash === player.dashes || (last && adventure.now < last.at + ENERGY_PATCHES.rests) || isDown(adventure, player)) continue;
       const drinks = buildOf(adventure, player).slots.boots?.drinks;

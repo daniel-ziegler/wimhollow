@@ -4,17 +4,12 @@ import { spinning } from '../../../rules/features/twirl';
 import { kinOf } from '../../../rules/features/combat';
 import type { Happening } from '../../fight';
 import type { Game } from '../../game';
-import { TEST } from '../../address';
-import { looseAt } from '../../view/features/bow-pose';
 import { BOSS_SOUNDS } from './boss-sounds';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 
 const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
-const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7, bellstilt: 0.6, fleecer: 0.8, oompaw: 0.45, moletain: 0.4, netter: 1.15, thistlurk: 1.35 };
-
-/** Whether a bow creaks and hums as if it were hard to draw. Off in the game, and to try on ?test=feel. */
-export const BOW_SOUND = { heavy: TEST !== null && new URLSearchParams(location.search).get('bow-sound') === 'heavy' };
+const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7, bellstilt: 0.6, fleecer: 0.8, oompaw: 0.45, moletain: 0.4, netter: 1.15 };
 
 export class FightSounds {
   on = true;
@@ -69,16 +64,6 @@ export class FightSounds {
       g.gain.setValueAtTime(volume * loud, when); g.gain.exponentialRampToValueAtTime(0.0001, when + length);
       o.connect(g).connect(this.out); o.start(when); o.stop(when + length + 0.02);
     };
-    /** With `BOW_SOUND.heavy`, a draw sounds hard. The wood cracks with every bit that it gives, and groans louder until the arrow leaves. */
-    const draws = (goes: number) => {
-      const crack = (when: number, much: number) => { hiss(when, 0.022, 1500 * p, 420, 0.5 * much, 0.001); tone(when, 0.04, 250 * p, 120, 0.3 * much, 'triangle'); };
-      if (goes < 0.2) { hiss(t, goes, 260, 900 * p, 0.3, goes * 0.8); crack(t + goes * 0.35, 0.5); crack(t + goes * 0.75, 0.7); return; }
-      const gathered = 0.15, first = 0.42, stuck = 0.5, second = 0.78;
-      hiss(t + goes * gathered, goes * (1 - gathered), 170 * p, 520 * p, 0.55, goes * (0.97 - gathered));
-      for (const [from, to, count, much] of [[gathered, first, 5, 0.45], [stuck, second, 6, 0.6], [second, 0.97, 5, 0.4]] as const) for (let i = 0; i < count; i++) crack(t + goes * (from + (to - from) * (i + Math.random() * 0.5) / count), much * (0.7 + 0.3 * Math.random()));
-    };
-    /** And what a shot gets on top then: a deep push that you feel, and the string that hums on. */
-    const looses = (much: number) => { tone(t, 0.14 + 0.16 * much, 105, 34, 0.9 + 0.6 * much); [0.997, 1.006].forEach(f => tone(t + 0.01, 0.2 + 0.25 * much, 147 * p * f, 139 * p * f, 0.14 + 0.1 * much, 'sawtooth')); };
     /** Whether lightning is in what they strike with. */
     const shocks = (who: number) => elementsOf(game).edges.get(who) === 'lightning';
     switch (h.t) {
@@ -108,14 +93,13 @@ export class FightSounds {
         else if (h.weapon === 'bloom_staff') { if (!h.move) break; hiss(t, 0.26, 2600 * p, 300 * p, 1.1, 0.012); tone(t, 0.22, 170, 48, 0.8); [659, 784, 988, 1319].forEach((f, i) => tone(t + 0.06 + i * 0.05, 0.32, f, f, 0.08, 'triangle')); }
         // Two broad swishes. The bash creaks back and pushes a wall of air ahead, and the throw winds up with a whistle.
         else if (kinOf(h.weapon) === 'acorn_shield') {
-          if (h.move < (h.weapon === 'silver_shield' ? 4 : 2)) { hiss(t + 0.05, 0.16, 420 * p, (h.weapon === 'silver_shield' ? 2900 : 2000) * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
+          if (h.move < 2) { hiss(t + 0.05, 0.16, 420 * p, (h.weapon === 'silver_shield' ? 2900 : 2000) * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
           else if (h.weapon === 'acorn_shield') { tone(t + 0.04, 0.2, 130, 190, 0.12, 'triangle'); hiss(t + 0.24, 0.17, 220 * p, 1100 * p, 0.9, 0.09); tone(t + 0.26, 0.2, 95, 45, 0.6); }
           else { hiss(t + 0.05, 0.2, 500, 1500, 0.2, 0.15); hiss(t + 0.23, 0.18, 700 * p, 3600 * p, 0.85, 0.11); }
         }
         // One straight push through the air.
         else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.06, 0.13, 0.55], [0.06, 0.13, 0.55], [0.14, 0.13, 0.65], [0.24, 0.18, 0.85], [0.03, 0.1, 0.65], [0.03, 0.1, 0.75], [0.05, 0.18, 0.95]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }
         // Wood that creaks a little while the string goes back. The shot itself is under 'bow'.
-        else if (kinOf(h.weapon) === 'willow_bow' && BOW_SOUND.heavy) draws(looseAt(h.weapon, h.move) / 1000);
         else if (kinOf(h.weapon) === 'willow_bow') { const long = h.weapon === 'ramhorn_bow' ? 0.58 : 0.38; if (h.move === 2) { tone(t + 0.03, long - 0.04, 150 * p, 330 * p, 0.05, 'sawtooth'); hiss(t + 0.02, long, 380, 1500, 0.14, long - 0.06); } else hiss(t, 0.08, 600 * p, 1500 * p, 0.12, 0.06); }
         // It scrapes over the ground, comes around with a deep hum, and falls back to the ground. The last one hangs in the air and comes down with all its weight.
         else if (h.weapon === 'bellringer') {
@@ -142,7 +126,6 @@ export class FightSounds {
       case 'cast': hiss(t, 0.26, 300 * p, 1500 * p, 0.28, 0.05); tone(t, 0.18, 240 * p, 560 * p, 0.09, 'triangle'); break;
       case 'boom': tone(t, 0.26, 130 * p, 44, 0.5); hiss(t, 0.26, 1000, 200, 0.36, 0.01); break;
       case 'bow': {
-        if (BOW_SOUND.heavy && h.does !== 'pierce' && h.does !== 'stick') looses(h.does === 'quick' ? 0 : h.does === 'ray' ? 1.3 : 1);
         const step = (n: number) => 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(9, n - 1)]! / 12);
         switch (h.does) {
           // The wood gives a dry knock as the bow springs forward, the string hums on, and the air rushes after the arrow.
@@ -184,8 +167,6 @@ export class FightSounds {
       case 'shield-caught': if (h.hard) tone(t, 0.16, 130 * p, 48, 0.7); tone(t, 0.13, 210 * p, 80, 0.6); hiss(t, 0.05, 3600, 1300, 0.45, 0.002); tone(t, 0.3, 1046 * p, 1040 * p, 0.13, 'triangle'); tone(t + 0.01, 0.2, 1568 * p, 1560 * p, 0.07, 'triangle'); break;
       case 'tip': tone(t, 0.22, 1568 * p, 1580 * p, 0.17, 'triangle'); tone(t, 0.12, 180 * p, 60, 0.6); hiss(t, 0.05, 6500, 3000, 0.4, 0.001); break;
       // A big bell, whose parts don't quite fit together, as in any bell.
-      // A big drum: the stick, the skin whose tone falls, and what is below. Then the skin once more, softer.
-      case 'drum': hiss(t, 0.05, 3200, 500, 1, 0.001); tone(t, 0.62, 168 * p, 58, 1.1); tone(t, 0.34, 252 * p, 96, 0.42, 'triangle'); tone(t, 0.42, 92, 30, 1); hiss(t + 0.02, 0.45, 620, 110, 0.5, 0.01); tone(t + 0.17, 0.4, 132 * p, 56, 0.4); break;
       case 'toll': [[262, 0.5, 1.3], [524, 0.3, 1], [629, 0.2, 0.8], [786, 0.16, 0.7], [1056, 0.12, 0.5]].forEach(([f, v, long]) => tone(t, long!, f!, f! * 0.995, v!)); tone(t, 0.36, 100, 34, 0.9); hiss(t, 0.3, 500, 2200, 0.3, 0.05); break;
       case 'dash': hiss(t, 0.24, 420 * p, 1900 * p, 0.45, 0.05); break;
       // A fist thumps where a blade would ring.
@@ -245,7 +226,7 @@ export class FightSounds {
       // The Oompaw: it breathes in, one big toot, and a long sad one when it is plugged.
       case 'brace': hiss(t, 0.84, 400, 1900, 0.34, 0.7); break;
       case 'toot': for (const f of [110, 165, 220]) tone(t, 0.5, f, f * 0.94, 0.2, 'triangle'); hiss(t, 0.5, 2600, 380, 0.85, 0.02); hiss(t + 0.06, 0.8, 900, 3000, 0.26, 0.12); break;
-      case 'plug': tone(t, 0.9, 130, 420, 0.24, 'sawtooth'); hiss(t, 0.9, 400, 2200, 0.2, 0.6); break;
+      case 'plug': if (h.kind === 'imp') { tone(t, 0.12, 180 * p, 70, 0.4); tone(t + 0.12, 0.25, 420 * p, 300 * p, 0.12, 'triangle'); break; } tone(t, 0.9, 130, 420, 0.24, 'sawtooth'); hiss(t, 0.9, 400, 2200, 0.2, 0.6); break;
       case 'topple': if (h.kind === 'bellstilt') { tone(t, 0.14, 160, 60, 0.6); [0, 0.13, 0.3].forEach((d, i) => tone(t + 0.05 + d, 0.5, 880 - i * 90, 860 - i * 90, 0.14, 'sine')); break; } tone(t, 0.09, 900, 300, 0.5, 'square'); [196, 185, 175, 147].forEach((f, i) => tone(t + 0.16 + i * 0.17, i === 3 ? 0.5 : 0.16, f, f * 0.97, 0.22, 'sawtooth')); tone(t + 0.4, 0.2, 110, 45, 0.7); break;
       case 'blow': break;
       // The Moletain: soil that rumbles, a slap with both hands, and a groan when it is dizzy.

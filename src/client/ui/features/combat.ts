@@ -16,21 +16,13 @@ import { DamageNumbers } from './damage';
 import { damagePage } from './damage-try';
 import { Hearts } from './hearts';
 import { LowHealth } from './low-health';
-import { GUARDED, HELPING } from '../../../rules/helping';
-import { knobsFor } from '../../tune';
 import { pullSliders } from './pull-sliders';
 import { aimed, clickless, DEV, keyAim, side, type StartScreen } from './screen';
-import { hands } from '../../hands';
 
 /** With an angry imp this close, a tap near you is a punch and not a walk. A peaceful one has to be tapped itself. */
 const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
 /** Whoever still presses after so many milliseconds is holding, and not just clicking. */
 const HOLD = 250;
-
-/** Sliders for how weapons help friends, on the page for trying fights. */
-knobsFor('bloom_staff', 'Healing friends', HELPING, { beam: ['How many times as much healing', 0.5, 4], aims: ['How much the beam prefers a hurt friend, tiles', 0, 3] });
-knobsFor('harvest_sickle', 'Healing friends', HELPING, { sweep: ['Finisher heals', 0, 40] });
-for (const shield of ['acorn_shield', 'silver_shield'] as const) knobsFor(shield, 'Friends take less damage', GUARDED, { much: ['How much less', 0, 0.6], lasts: ['How long, ms', 500, 12000], tiles: ['Tiles', 1, 10] });
 
 export const combat: StartScreen = app => {
   const later = new Later();
@@ -39,7 +31,7 @@ export const combat: StartScreen = app => {
   const damage = new DamageNumbers(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
   punch.type = 'button'; punch.textContent = 'Punch';
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
-  hands.follow(() => { punch.hidden = !app.game.gear && !hands.touch; });
+  punch.hidden = !app.game.gear && !matchMedia('(pointer: coarse)').matches;
   // On press and not on release, so that it feels quick. Only a keyboard's click has no pointer.
   punch.addEventListener('pointerdown', e => { e.preventDefault(); finger = e.pointerId; press('button', null); });
   punch.addEventListener('click', e => { if (e.detail === 0) { press('button', null); held.clear(); } punch.blur(); });
@@ -73,11 +65,9 @@ export const combat: StartScreen = app => {
   /** What you punched with last, which says where the next punch aims. */
   let using = '';
   const aim = () => (using === 'mouse' ? aimed(app) : using === 'Period' ? keyAim(app) : null);
-  /** Whether the beam of your Wooden Staff heals friends. */
-  const mends = () => !!HELPING.bare || elementsOf(app.game).edges.get(app.game.you) === 'life';
   fight.points = () => {
     fight.over = using === 'mouse' || (using === 'Period' && app.game.face !== null) ? app.foe?.id ?? null : null;
-    const onto = fight.channel ? fight.turnBeam(mends() && app.pointedAt !== app.game.you ? app.pointedAt : null, aim()) : null; if (onto) app.ask('healing', onto);
+    const onto = fight.channel ? fight.turnBeam(elementsOf(app.game).edges.get(app.game.you) === 'life' && app.pointedAt !== app.game.you ? app.pointedAt : null, aim()) : null; if (onto) app.ask('healing', onto);
   };
   menu.ways.sound = sounds;
   hud.prepend(low.element, hurt); hud.append(hearts.element, punch); if (DEV) side().append(...pullSliders(fight));

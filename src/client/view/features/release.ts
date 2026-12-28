@@ -51,7 +51,7 @@ function live(game: Game): Scene {
     group,
     welcome() { for (const who of [...auras.keys()]) drop(who); },
     news(news) {
-      const { by, kind, ms, more, drums } = news as unknown as ReleaseNews, now = performance.now(), had = auras.get(by);
+      const { by, kind, ms, more } = news as unknown as ReleaseNews, now = performance.now(), had = auras.get(by);
       if (ms === 0) { if (had) { had.ends = Math.min(had.ends, now + (kind === 'blue' ? RING : GOES)); if (kind === 'blue') had.rang = now; } return; }
       if (more && had && ms !== null) { had.ends = now + ms; return; }
       drop(by);
@@ -59,7 +59,7 @@ function live(game: Game): Scene {
       const bits = Array.from({ length: kind === 'blue' ? SURGE.many : RUSH.many }, (_, i) => { const m = new THREE.Mesh(bit, paints[kind][i % 2]); m.frustumCulled = false; (kind === 'blue' ? on : all).add(m); return m; });
       const shells = kind === 'blue' ? [true, false].map(back => { const m = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(bit, shine(back ? '#3f9fff' : '#56b0ff', back)); m.frustumCulled = false; on.add(m); return m; }) : [];
       halo.visible = kind === 'yellow'; all.add(ring, halo, on); group.add(all);
-      auras.set(by, { kind, at: now, ends: ms === null ? Infinity : now + ms, rang: drums ? -1e9 : now, group: all, bits, ring, halo, on, shells });
+      auras.set(by, { kind, at: now, ends: ms === null ? Infinity : now + ms, rang: now, group: all, bits, ring, halo, on, shells });
     },
     frame(now) {
       for (const [who, a] of auras) {

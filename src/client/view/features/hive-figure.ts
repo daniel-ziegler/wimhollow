@@ -123,7 +123,6 @@ export class HiveFigure {
       hands: [{ on: body, at: [0.56, 0.32, 0.43], way: [0.2, -0.2, 1] }, { on: this.arm, at: [-0.31, -0.14, 0.27], way: [-0.3, -0.5, 1] }] }];
   }
   get core(): Core { return { on: this.body, at: [0, 0.6, 0], wide: 0.5 }; }
-  get hand() { return { on: this.dip, held: this.dip.visible }; }
   pose(hive: SeenImp, now: number, seconds: number) {
     const { state } = hive, time = now / 1000 + hive.id * 1.7, t = hive.t, sinceHit = (now - hive.hitAt) / 1000, reacts = reactsOf(hive.kind), sp = clamp(hive.speed / HIVE.speed);
     this.stride += hive.speed * seconds * 6;

@@ -9,7 +9,7 @@ import type { Feature } from './feature';
 import { wornBy } from './gear';
 import type { Imp } from './imps';
 import { kindOf } from './kinds';
-import { homeWay, outTime, outWay, setAway, THROW } from './shield';
+import { setAway, THROW } from './shield';
 import { STEP_MS } from '../config';
 
 interface Spot { x: number; z: number }
@@ -21,13 +21,13 @@ export function throwsTo(land: { stopsShot(x: number, z: number, radius: number)
 }
 
 /** off: when it left the hand. met: whom it has hit on this way, out or back. */
-interface Flight { from: Spot; at: Spot; dir: number; far: number; off: number; back: boolean; /** How far it has come back so far, if nobody pulled it. */ gone: number; /** They pulled it back to block. */ pulled: boolean; met: Set<Imp | Foe>; blow: Blow; move: number }
+interface Flight { from: Spot; at: Spot; dir: number; far: number; off: number; back: boolean; /** They pulled it back to block. */ pulled: boolean; met: Set<Imp | Foe>; blow: Blow; move: number }
 const flights = new WeakMap<Adventure, Map<Player, Flight>>();
 const flightsIn = (adventure: Adventure) => flights.get(adventure) ?? flights.set(adventure, new Map()).get(adventure)!;
 
 HURLS.silver_shield = (adventure, player, dir, blow, move) => {
   const from = { x: player.x, z: player.z }, big = buildOf(adventure, player).slots.weapon?.bigger ?? 1, grand = grandOf(adventure, player);
-  flightsIn(adventure).set(player, { from, at: { ...from }, dir, far: throwsTo(adventure.land, from, dir, THROW.far * big * grand.reach), off: adventure.now, back: false, gone: 0, pulled: false, met: new Set(), blow: { ...blow, damage: blow.damage * grand.power }, move });
+  flightsIn(adventure).set(player, { from, at: { ...from }, dir, far: throwsTo(adventure.land, from, dir, THROW.far * big * grand.reach), off: adventure.now, back: false, pulled: false, met: new Set(), blow: { ...blow, damage: blow.damage * grand.power }, move });
   setAway(adventure, player, true);
 };
 
@@ -44,15 +44,15 @@ function meets(adventure: Adventure, player: Player, flight: Flight, to: Spot) {
 }
 /** One step of it. Returns whether it is back. */
 function flies(adventure: Adventure, player: Player, flight: Flight): boolean {
-  const { from, dir } = flight, since = adventure.now - flight.off, out = outTime(flight.far);
+  const { from, dir } = flight, since = adventure.now - flight.off, out = flight.far / THROW.fast * 1000;
   if (!flight.back) {
-    const on = outWay(flight.far, since), to = { x: from.x + Math.sin(dir) * on, z: from.z + Math.cos(dir) * on };
+    const on = Math.min(flight.far, since / 1000 * THROW.fast), to = { x: from.x + Math.sin(dir) * on, z: from.z + Math.cos(dir) * on };
     meets(adventure, player, flight, to); flight.at = to;
-    if (since >= out) { flight.back = true; flight.met.clear(); }
+    if (since >= out + THROW.hangs) { flight.back = true; flight.met.clear(); }
     return false;
   }
-  const way = homeWay(since - out), gap = far(flight.at, player), goes = Math.min(gap, flight.pulled ? THROW.pull * STEP_MS / 1000 : way - flight.gone), to = gap > 0.01 ? { x: flight.at.x + (player.x - flight.at.x) / gap * goes, z: flight.at.z + (player.z - flight.at.z) / gap * goes } : flight.at;
-  flight.gone = way; meets(adventure, player, flight, to); flight.at = to;
+  const gap = far(flight.at, player), goes = Math.min(gap, (flight.pulled ? THROW.pull : THROW.home) * STEP_MS / 1000), to = gap > 0.01 ? { x: flight.at.x + (player.x - flight.at.x) / gap * goes, z: flight.at.z + (player.z - flight.at.z) / gap * goes } : flight.at;
+  meets(adventure, player, flight, to); flight.at = to;
   return far(to, player) <= THROW.near;
 }
 

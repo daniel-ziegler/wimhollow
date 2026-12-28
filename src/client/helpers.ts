@@ -22,8 +22,6 @@ export class Helpers {
   private dangers: Danger[] = [];
   /** They stand still and are hurt again and again, to practice healing on. */
   practice = false;
-  /** While they practice, every second one runs in a circle around their leader, to try healing somebody who moves. */
-  runs = false;
 
   /** leader: whom they follow, and whose weapon they copy. */
   constructor(private readonly world: World, private readonly adventure: Adventure, private readonly leader: Player, private readonly tell: (message: ServerMessage) => void) {}
@@ -58,7 +56,7 @@ export class Helpers {
   /** Call before each step of the world. */
   step() {
     const { now } = this.adventure;
-    if (this.practice) { this.all.forEach((h, i) => { this.stand(h, now); if (this.runs && i % 2) this.circle(h, now); }); return; }
+    if (this.practice) { for (const h of this.all) this.stand(h, now); return; }
     this.dangers = this.dangers.filter(d => d.until > now);
     this.all.forEach((helper, i) => this.play(helper, i, now));
   }
@@ -69,13 +67,6 @@ export class Helpers {
     // Once they are well, it begins again after a moment.
     if (health < most) { h.freeAt = now + 2000; return; }
     if (now >= h.freeAt) { drainPlayer(adventure, me, most * 0.75); h.freeAt = now + 2000; }
-  }
-
-  private circle(h: Helper, now: number) {
-    const { leader, adventure } = this, me = h.player;
-    if (isDown(adventure, me)) return;
-    const way = now / 1400, dx = leader.x + Math.sin(way) * 3.2 - me.x, dz = leader.z + Math.cos(way) * 3.2 - me.z, long = Math.max(1, Math.hypot(dx, dz));
-    if (long > 0.1) this.world.receive(me, ++h.seq, [{ dx: dx / long, dz: dz / long }]);
   }
 
   private play(h: Helper, i: number, now: number) {

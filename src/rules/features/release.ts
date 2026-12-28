@@ -14,7 +14,7 @@ import { wornBy } from './gear';
 import { refill, spend } from './spirit';
 
 /** What everyone hears: this person's energy is let go for so many milliseconds, or until it is used (null), or it is used up (0). more: one that is there already goes on for that long from now. */
-export interface ReleaseNews { by: number; kind: Energy; ms: number | null; more?: true; /** A Kettle Drum goes along with it, which has a ring of its own. */ drums?: true }
+export interface ReleaseNews { by: number; kind: Energy; ms: number | null; more?: true }
 interface On { kind: Energy; /** When it began. */ at: number; until: number; /** The last swing that gave some back. */ swing: number }
 const on = new WeakMap<Player, On>();
 /** Called when someone lets their energy go. */
@@ -32,7 +32,7 @@ export const release = (kind: Energy): Ability => ({
     if (!spend(adventure, player, RELEASES[kind].costs)) return false;
     const lasts = kind === 'yellow' ? RELEASES.yellow.lasts : null;
     on.set(player, { kind, at: adventure.now, until: adventure.now + (lasts ?? Infinity), swing: 0 });
-    tell(adventure, { by: player.id, kind, ms: lasts, ...(kind === 'blue' && buildOf(adventure, player).slots.pendant?.drums && { drums: true as const }) });
+    tell(adventure, { by: player.id, kind, ms: lasts });
     if (kind === 'yellow') hasUsed(adventure, player, kind);
     for (const heard of LET_GO) heard(adventure, player, kind);
     return true;

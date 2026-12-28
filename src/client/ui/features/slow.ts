@@ -5,14 +5,14 @@ import { slow } from '../../pace';
 const SPEEDS = [1, 0.5, 0.25, 0.1], SLOWER = 'KeyT', PAUSE = 'KeyY', ONE = 'KeyU';
 
 export function slowButtons(): HTMLElement {
-  const all = document.createElement('div'); all.className = 'slow'; all.setAttribute('role', 'toolbar'); all.setAttribute('aria-label', 'Slow motion');
+  const all = document.createElement('div'), touch = matchMedia('(pointer: coarse)').matches; all.className = 'slow'; all.setAttribute('role', 'toolbar'); all.setAttribute('aria-label', 'Slow motion');
   /** What the key goes back to. */
   let last = 0.25;
-  const button = (label: string, title: string, key: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.append(label); b.title = title; b.setAttribute('aria-label', title); if (key) { const k = document.createElement('kbd'); k.textContent = key; b.append(k); } b.addEventListener('click', () => { b.blur(); act(); }); all.append(b); return b; };
+  const button = (label: string, title: string, key: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.append(label); b.title = title; b.setAttribute('aria-label', title); if (key && !touch) { const k = document.createElement('kbd'); k.textContent = key; b.append(k); } b.addEventListener('click', () => { b.blur(); act(); }); all.append(b); return b; };
   const set = (speed: number) => { if (speed !== 1) last = speed; slow.set(speed); mark(); };
   const speeds = SPEEDS.map(speed => ({ speed, b: button(`${speed * 100}%`, speed === 1 ? 'Full speed' : `Everything at ${speed * 100}% of its speed`, '', () => set(speed)) }));
   const swap = () => set(slow.speed === 1 || slow.paused ? last : 1), key = document.createElement('kbd'); key.textContent = 'T'; key.title = 'Between full speed and slow';
-  all.append(key);
+  if (!touch) all.append(key);
   const pause = button('Pause', 'Stop and go on', 'Y', () => { slow.pause(!slow.paused); mark(); });
   button('Step', 'One picture further. Hold the key to go on.', 'U', () => { slow.one(); mark(); });
   function mark() { for (const { speed, b } of speeds) b.setAttribute('aria-pressed', String(!slow.paused && speed === slow.speed)); pause.setAttribute('aria-pressed', String(slow.paused)); }

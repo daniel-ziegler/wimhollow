@@ -23,7 +23,6 @@ import { crows } from '../view/features/crow';
 import { talkIn } from '../folk';
 import type { BossKind } from '../../rules/features/bosses';
 import type { Shape } from './line';
-import { hands } from '../hands';
 
 export type Side = 'foe' | 'friend' | 'folk' | 'item';
 export interface Told { name: string; /** One or two words beside the name, or nothing. */ what: string; text: string; /** From 0 to 1. */ health: number | null; /** Its own picture, or null for a portrait. */ item: ItemId | null; /** What it holds or drops. */ has: ItemId | null }
@@ -38,8 +37,7 @@ export interface Target {
 const FOES: Readonly<Record<ImpKind, string>> = {
   imp: 'Small, grumpy and full of thistles.',
   netter: 'It knits. Not scarves.',
-  cub: 'All prickles and big eyes. It wants to play. You don’t.',
-  thistlurk: 'Was that flower there before?',
+  cub: 'All prickles and big eyes. Is it shy?',
   hive: 'Something in there is humming. It smells sweet.',
   totter: 'Three mushrooms who go everywhere together.',
   whirl: 'It never sits still.',
@@ -48,11 +46,11 @@ const FOES: Readonly<Record<ImpKind, string>> = {
 };
 /** The same for the new versions that are being tried in the combat lab. */
 const NEW_FOES: Partial<Record<ImpKind, string>> = {
-  fleecer: 'A bit of wool that lost its sheep. Probably.', oompaw: 'A bulb with a very loud flower.', moletain: 'A small mountain. It got up on the wrong side.',
+  cub: 'Was that flower there before?', fleecer: 'A bit of wool that lost its sheep. Probably.', oompaw: 'A bulb with a very loud flower.', moletain: 'A small mountain. It got up on the wrong side.',
 };
 const ITEMS_SAY: Partial<Record<ItemId, string>> = {
   branch: 'Good dry wood, for a workbench and for walls.', stone: 'Smooth and heavy. You need some for a workbench.',
-  glowcap: 'A small mushroom that shines at night.', gem_seed: 'Plant it in a planter, and a gem plant grows.',
+  glowcap: 'A small mushroom that shines at night.', gem_seed: 'Plant it in a planter, and a gem plant grows.', heirloom_seed: 'A very old seed, all gold.', starlit_fruit: 'Something fell into it one night.',
 };
 const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: string; what?: string; name?: string }>> = {
   ore_rock: { tall: 1, wide: 0.7, text: 'Very hard. Who knows what’s inside?' },
@@ -78,7 +76,7 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   wild_moon_truffle: { tall: 0.4, wide: 0.45, text: 'Little full moons that shine at night.', what: 'Plant' },
 };
 /** How to take something back that E does something else with. The button for it only shows now and then (ui/features/placing.ts), so whoever wonders can point at it. Fingers have the button. */
-const packs = (thing: Thing) => { const word = removeWord(thing); return word && useWord(thing) !== 'Pick up' && !hands.touch ? ` Hold Q to ${word.toLowerCase()}.` : ''; };
+const packs = (thing: Thing) => { const word = removeWord(thing); return word && useWord(thing) !== 'Pick up' && !matchMedia('(pointer: coarse)').matches ? ` Hold Q to ${word.toLowerCase()}.` : ''; };
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const BOSSES: Readonly<Record<'wartlock' | BossKind, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; } };

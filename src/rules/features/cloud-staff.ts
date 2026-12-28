@@ -8,7 +8,7 @@ import { buildOf } from './build';
 import { CASTS, enemiesNear, grandOf, healthOf, isDown, moveIn, STRUCK, weaponOf, zap, type Foe } from './combat';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { balmOnHit, CAST, glow, heal, HEALED, livens, mendsWith, neediest, LIGHT_GOES, WAVES_OF_LIGHT } from './healing';
+import { balmOnHit, CAST, glow, heal, HEALED, mendsWith, neediest, LIGHT_GOES, WAVES_OF_LIGHT } from './healing';
 import type { Imp } from './imps';
 import { tellTier } from './tier-news';
 
@@ -53,13 +53,13 @@ function shine(adventure: Adventure, light: Light, to: number) {
     met.add(friend);
     const much = heal(adventure, by, friend, light.heals, 'staff', piece);
     for (const heard of HEALED) heard(adventure, { player: by, friend, much, pulse: nth });
-    if (livens(piece) && nth === LAST) glow(adventure, by, friend);
+    if (nth === LAST) glow(adventure, by, friend);
     if (piece?.mends) balmOnHit(adventure, by, friend);
   }
   for (const who of enemiesNear(adventure, { x, z }, light.far + 1.5)) {
     if (met.has(who) || !touches(light, to, who, 'radius' in who ? who.radius : 0.3)) continue;
     // A little of the life that a wave takes comes back to whoever sent it.
-    if (livens(piece) && !light.struck) heal(adventure, by, by, WAVES_OF_LIGHT[nth]!.back * might(adventure, by), 'staff', piece);
+    if (mends && !light.struck) heal(adventure, by, by, WAVES_OF_LIGHT[nth]!.back * might(adventure, by), 'staff', piece);
     met.add(who); light.struck = true;
     const { dir } = light, damage = Math.round(light.damage * glowOf(adventure, by) * 10) / 10;
     zap(adventure, by, who, dir, { damage, stagger: moveIn('cloud_staff', nth).stagger, push: 0, still: true });

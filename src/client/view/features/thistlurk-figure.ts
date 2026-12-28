@@ -66,6 +66,8 @@ export class ThistlurkFigure extends Beast {
       case 'idle': spread = 0.12; tilt = -1.35; roll += Math.sin(time * 1.3) * 0.06; break;
       // Closed. When it hides from blows it is pulled down tight, and trembles before it bursts open.
       case 'lurk': spread = 0; tilt = -Math.PI / 2; rush = 20; if (imp.form === SHUT) { const soon = clamp((t - LURK.hides + 450) / 450); squat = 0.82 + 0.1 * soon; roll = Math.sin(t * 0.07) * 0.09 * soon; hot = 0.25 * soon; } else roll = Math.sin(time * 1.3) * 0.05; break;
+      // It peeps out of its bud, and tiptoes.
+      case 'rush': spread = 0.34; tilt = -0.95; look = 'cross'; high += 0.05; break;
       case 'chase': look = 'cross'; break;
       case 'peek': {
         // It crouches and winds itself up the other way, then holds still, flat like a blade.
@@ -97,7 +99,7 @@ export class ThistlurkFigure extends Beast {
 }
 /** The way that it whirls along. */
 export function whirlStrip(imp: SeenImp): Strip | null {
-  const reach = kindOf(imp).power?.reach ?? 1, strip = { long: LURK.leap * reach, wide: LURK.wide * reach, look: 'whirl' as const };
+  const reach = kindOf(imp).power?.reach ?? 1, strip = { long: LURK.leap * reach, wide: LURK.wide * reach };
   if (imp.state === 'peek') return { ...strip, fill: clamp(imp.t / (LURK.wind - 60)), show: clamp(imp.t / 110), aims: true };
   return imp.state === 'slash' ? { ...strip, fill: 1, show: 1 - clamp(imp.t / LURK.whirl), aims: false } : null;
 }

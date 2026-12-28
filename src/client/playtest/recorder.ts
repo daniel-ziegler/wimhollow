@@ -8,7 +8,6 @@ import { chirp } from './chirp';
 import { askState, ServerClock } from './clock';
 import './recorder.css';
 import { round } from '../../rules/numbers';
-import { hands } from '../hands';
 
 const ASK_EVERY = 45_000, SEND_EVERY = 10_000, LOOK_EVERY = 250, OTHERS_EVERY = 1000, SCREEN_EVERY = 500, PACE_EVERY = 10_000;
 /** A picture that took longer than this is written down by itself. */
@@ -145,7 +144,7 @@ export class Recorder {
     this.badge.textContent = 'Recording'; this.badge.hidden = false;
     this.badge.title = 'This playtest is recorded: what you do in the game, and no sound or video. Press for the sound that lines it up with the audio.';
     this.note('start', {
-      name: alone ? ownName() : game.me?.name ?? ownName(), alone, world, land: game.landName, build: __BUILD__, dev: DEV, touch: hands.touch, screen: [innerWidth, innerHeight],
+      name: alone ? ownName() : game.me?.name ?? ownName(), alone, world, land: game.landName, build: __BUILD__, dev: DEV, touch: matchMedia('(pointer: coarse)').matches, screen: [innerWidth, innerHeight],
       // It may begin in the middle of play, long after the page heard all this.
       now: game.me && { you: game.you, people: [...game.people.values()].map(({ id, name, shown }) => [id, name, round(shown.x), round(shown.z)]), things: [...game.land.things.values()], bag: game.bag, worn: game.worn, recipes: [...game.recipes] },
     });
@@ -253,7 +252,7 @@ export class Recorder {
   private async post(part: Part, last = false): Promise<PlaytestState | null> {
     const { alone } = this.watched, query = new URLSearchParams({ test: String(part.test), run: part.run, part: String(part.part), device: this.device, name: alone ? ownName() : this.watched.game.me?.name ?? ownName() });
     if (alone) query.set('alone', '');
-    if (hands.touch) query.set('touch', '');
+    if (matchMedia('(pointer: coarse)').matches) query.set('touch', '');
     if (this.key) query.set('key', this.key);
     try {
       const sent = performance.now(), answer = await fetch(`${PLAYTEST_PATH}/add?${query}`, { method: 'POST', body: part.content, headers: { 'Content-Type': 'text/plain' }, ...(last ? { keepalive: true } : { signal: AbortSignal.timeout(30_000) }) });

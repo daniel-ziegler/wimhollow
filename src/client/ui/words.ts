@@ -12,7 +12,6 @@ import { ITEMS, type ItemId } from '../../rules/items';
 import { bullet, effectLines, time, WHENS, type Effect } from './effect';
 import { releaseEffects, stateEffects } from './effects';
 import { RATE } from './rate';
-import { hands } from '../hands';
 import './words.css';
 
 /** means: what it says, as lines from effect.ts, or as one short definition for a word that is no effect by itself. */
@@ -20,7 +19,7 @@ interface Word { name: string; /** Its stacks are this element's. */ readonly st
 /** Every patch of a kind by its name. */
 const allOf = (kind: Kind) => (Object.keys(KINDS) as ItemId[]).filter(item => KINDS[item] === kind).map(item => ITEMS[item].name).join(', ');
 /** What the stacks of an element do, for whoever reads it. What applies them is what the tooltip says. */
-const state = (e: Element, find: string, capital = false): Word => ({ name: ELEMENTALS[e].stack, state: e, find, ...(capital && { capital: true as const }), get means() { return effectLines(stateEffects(e, RATE.bends()).slice(1)); } });
+const state = (e: Element, find: string, capital = false): Word => ({ name: ELEMENTALS[e].stack, state: e, find, ...(capital && { capital: true as const }), get means() { return effectLines(stateEffects(e, RATE.bends(), RATE.of()).slice(1)); } });
 const lines = (...all: Effect[]) => effectLines(all);
 const rule = (...all: string[]) => all.map(bullet).join('');
 const pct = (part: number) => `<span class="num">${Math.round(part * 100)}%</span>`, num = (n: number | string) => `<span class="num">${n}</span>`;
@@ -121,6 +120,6 @@ export function withWords(html: string, open: boolean | WordId = false, tapped: 
   if (!found.size && !beside.size) return text;
   const wanted = held || open === true ? [...new Set([...found, ...(tapped ? [tapped] : [])])] : open ? [open] : [];
   if (wanted.length) return `${text}<dl class="words">${wanted.map(id => `<div>${wordText(id)}</div>`).join('')}</dl>`;
-  const touch = hands.touch;
+  const touch = matchMedia('(pointer: coarse)').matches;
   return known() && !touch ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size ? ', or hold <kbd>C</kbd> for all of them' : ''}.`}</p>`;
 }

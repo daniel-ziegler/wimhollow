@@ -12,7 +12,6 @@ import { effectLines, type Does } from '../effect';
 import { itemEffects } from '../item-effects';
 import './gear.css';
 import type { StartScreen } from './screen';
-import { hands } from '../../hands';
 
 const line = (paths: string) => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 /** What an empty slot is for. */
@@ -60,7 +59,7 @@ export const toolSlots = (bag: Readonly<Items>, building: boolean, call: string)
 }).join('')}</div>`;
 
 /** What someone was given to wear, said by moments.ts together with whatever came with it. */
-const saysOf = (item: ItemId, withGear: boolean): string => itemInfo(item).dash ? 'Now you can dash!' : isQuiver(item) ? 'Bows need a quiver in the off-hand now. Here is yours!' : energyIn(item) ? `Spirit energy! ${hands.touch ? 'It powers the round buttons of your weapon and your pendant.' : 'It powers right click and Shift.'}` : item === 'fire_pendant' ? `${hands.touch ? 'The Fireball button' : withGear ? 'Shift' : 'Right click or the comma key'} throws a fireball!` : '';
+const saysOf = (item: ItemId, withGear: boolean): string => itemInfo(item).dash ? 'Now you can dash!' : isQuiver(item) ? 'Bows need a quiver in the off-hand now. Here is yours!' : energyIn(item) ? `Spirit energy! ${matchMedia('(pointer: coarse)').matches ? 'It powers the round buttons of your weapon and your pendant.' : 'It powers right click and Shift.'}` : item === 'fire_pendant' ? `${matchMedia('(pointer: coarse)').matches ? 'The Fireball button' : withGear ? 'Shift' : 'Right click or the comma key'} throws a fireball!` : '';
 export const gear: StartScreen = ({ game }) => ({
   news(news) { const m = news as GearNews; if ('found' in m) moments.got(m.found, saysOf(m.found, game.gear)); },
 });

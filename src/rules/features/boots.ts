@@ -2,7 +2,6 @@
 import { DASH } from '../config';
 import type { Adventure } from '../adventure';
 import { itemInfo, type Dashing } from '../items';
-import { shortestOf } from '../patchwork';
 import type { Player } from '../world';
 import { borrow, showSweeps } from './buckle';
 import { buildOf, used, type SlotBuild } from './build';
@@ -25,7 +24,7 @@ const bootsIn = (adventure: Adventure): Boots => all.get(adventure) ?? all.set(a
 /** What boots let someone do, with what the board adds. */
 function dashWith(piece: SlotBuild | null): Dashing | null {
   const plain = piece && itemInfo(piece.item).dash;
-  return plain ? { ...plain, charges: plain.charges + (piece.twice ? 1 : 0), recharge: Math.round(Math.max(shortestOf(plain.recharge, 'boots'), plain.recharge / piece.quicker)) } : null;
+  return plain ? { ...plain, charges: plain.charges + (piece.twice ? 1 : 0), recharge: Math.round(plain.recharge / piece.quicker) } : null;
 }
 
 /** A dash is over. from: where it began. */

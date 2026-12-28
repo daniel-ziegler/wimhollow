@@ -13,39 +13,35 @@ import { REMADE } from '../kinds/remade';
 export const RAM = {
   health: 1000, radius: 2.2, body: 1.5,
   /** It attacks more often than the first bosses, its stagger bar is longer because the fight is, and its hits cost more. */
-  pace: 0.95, stagger: 200, heavy: 30, light: 16,
+  pace: 0.8, stagger: 170, heavy: 30, light: 16,
   /** Its lambs come when it is down to the first of these shares of its health, and the storm breaks at the second. */
   parts: [0.75, 0.4],
-  /** Everything it does goes this much faster once it is down to half of its health. */
-  haste: 1.2,
   /** Its horns, for whoever is close in front of it. */
   butt: { lands: 0.7, lasts: 1.2, radius: 3.5, arc: 1.1 },
   /** It scrapes a hoof and turns to you until `aims`. Then the lane shows and doesn't move any more, and at `goes` it runs to the end of it. `least` is how long a lane is at least worth it.
    * Once its lambs are there it turns around and charges again, and in the storm twice, each with the shorter `next`.
    * It hurts far more than the rest, because everyone sees it coming. */
-  charge: { damage: 90, aims: 0.45, goes: 1.12, speed: 26, long: 13, least: 3, wide: 1.35, ends: 0.55, again: 5, next: { aims: 0.27, goes: 0.85, ends: 0.12 } },
+  charge: { damage: 90, aims: 0.5, goes: 1.25, speed: 15, long: 13, least: 3, wide: 1.35, ends: 0.55, again: 5, next: { aims: 0.3, goes: 0.95, ends: 0.12 } },
   /** One ring for each stroke of the bell. Boulders stop it, and a dash goes through it. It strikes once more in each part of the fight. */
   toll: { lands: 1.2, second: 0.95, ends: 0.6, from: 1.6, reach: 9, speed: 6.5, again: 8 },
   /** Lightning runs along the ground from its horns, in lanes `apart` from each other, and then `second` later in the gaps between them. Boulders stop it. */
-  fork: { aims: 0.45, lands: 1.05, second: 0.65, ends: 0.5, from: 1.4, long: 10.5, wide: 0.55, apart: 0.62, again: 5 },
-  /** It jumps up out of reach at `up` and slams down where you were at that moment. From there lightning runs outward in `arms` lines, one of them at you: `later` after it landed, `zaps` strikes one after another
-   * within `runs`, from the edge of where it landed to `long`. Boulders stop it.
-   * Down to half of its health it sends out as many again, in the gaps between the first ones, `second` later. In the storm it jumps twice. */
-  leap: { up: 0.55, lands: 1.45, ends: 0.8, radius: 3.3, most: 9, high: 5.4, arms: 5, zaps: 5, later: 0.55, runs: 0.45, second: 0.5, long: 10, wide: 1, damage: 26, again: 9 },
+  fork: { aims: 0.45, lands: 1.15, second: 0.75, ends: 0.55, from: 1.4, long: 10.5, wide: 0.55, apart: 0.62, again: 5 },
+  /** It jumps up out of reach at `up`, comes down where you were at that moment, and lightning strikes around there `later`. In the storm it jumps twice. */
+  leap: { up: 0.55, lands: 1.65, ends: 0.6, radius: 2.7, most: 9, high: 4.6, bolts: 6, out: 4.3, later: 0.8, again: 9 },
   /** Three long arms of lightning go around it, all the same way. Walk along with them, dash through them, or stand behind a boulder. `turns` is in radians a second. */
-  wheel: { starts: 1.25, spins: 5.2, ends: 0.5, arms: 3, from: 1.5, long: 9, wide: 0.42, turns: 1.02, again: 16 },
+  wheel: { starts: 1.25, spins: 5.2, ends: 0.5, arms: 3, from: 1.5, long: 9, wide: 0.42, turns: 0.72, again: 16 },
   /** Spots show one after another, and lightning strikes them in that order. Every third is meant for someone. */
-  burst: { starts: 0.6, spots: 14, every: 0.24, lands: 1, ends: 0.3, radius: 1.6, nearest: 2.2, farthest: 7.5, again: 13 },
+  burst: { starts: 0.6, spots: 14, every: 0.27, lands: 1.15, ends: 0.3, radius: 1.5, nearest: 2.2, farthest: 7.5, again: 13 },
   /** It shakes lambs out of its fleece: `lambs` for someone alone, one more for each further person, and never more than `most` at once. */
-  shed: { shakes: 0.9, lasts: 1.4, lambs: 3, storm: 4, most: 7, again: 17 },
+  shed: { shakes: 0.9, lasts: 1.4, lambs: 2, storm: 3, most: 6, again: 20 },
   /** They follow people, crouch, and jump onto a spot. A strong blow knocks one away `flies` far, and into the ram it goes off like a small storm of its own. */
-  lamb: { health: 24, radius: 0.5, speed: 3.9, sees: 3.2, crouch: 0.62, leaps: 0.26, blast: 1.35, rests: 0.7, heavy: 12, flies: 6, fast: 13, damage: 24, stagger: 45 },
+  lamb: { health: 24, radius: 0.5, speed: 2.5, sees: 3.4, crouch: 0.85, leaps: 0.3, blast: 1.15, rests: 1.6, heavy: 12, flies: 6, fast: 13, damage: 24, stagger: 45 },
   /** They stand around the middle of the clearing. A broken one comes up again somewhere else `back` later, with the next stroke of the bell or by itself. */
   boulders: { count: 4, radius: 1.05, away: 6.6, back: 9 },
 } as const;
 /** What the Tollstorm has of its own, its new version (see kinds/remade.ts): a thundercloud on burnt branches, with a cracked bell for a face. The rest is as above.
  * `hits` blows while it tolls, and `more` for each further person, silence its bell: it stops, and `shakes` of its stagger bar fills. */
-export const STORM = { hp: 1150, heavy: 36, light: 20, charge: 45, hits: 4, more: 2, shakes: 0.3 };
+export const STORM = { hp: 1000, heavy: 34, light: 18, charge: 45, hits: 4, more: 2, shakes: 0.4 };
 interface Boulder extends Rock { id: number; /** The step it broke, or 0. */ broke: number; /** The step it came up. */ up: number }
 export type LambAct = 'pop' | 'hop' | 'crouch' | 'leap' | 'rest' | 'fly';
 interface Lamb extends Spot { id: number; facing: number; health: number; act: LambAct; age: number; from: Spot; to: Spot; way: number; by: number; foe: Foe }
@@ -72,9 +68,6 @@ export class Bellwether extends Boss {
   private part = 0;
   /** Blows on its bell since it began to toll. */
   private knocks = 0;
-  /** Whether it is down to half of its health. It speeds up between two attacks, so that none changes while it shows. */
-  private hastens = false; private owes = 0;
-  private get haste() { return this.hastens ? RAM.haste : 1; }
   private get does() { return REMADE.on ? STORM : { heavy: RAM.heavy, light: RAM.light, charge: RAM.charge.damage }; }
 
   protected readonly key = 'sky_bell';
@@ -103,7 +96,7 @@ export class Bellwether extends Boss {
   protected override more() {
     const { wheel } = this;
     return {
-      boulders: this.solids().map(b => [b.id, round(b.x), round(b.z)]), dark: this.part > 1, part: this.part, haste: this.haste, strokes: this.struck, again: this.again,
+      boulders: this.solids().map(b => [b.id, round(b.x), round(b.z)]), dark: this.part > 1, part: this.part, strokes: this.struck, again: this.again,
       into: this.act === 'charge' || this.act === 'stuck' ? this.lane?.into?.id ?? -1 : -1, runs: this.running,
       wheel: wheel && { way: round(wheel.way), side: wheel.side, on: wheel.on },
       lambs: this.lambs.map(l => ({ id: l.id, x: round(l.x), z: round(l.z), facing: round(l.facing), act: l.act, age: round(seconds(l.age)) })),
@@ -133,7 +126,7 @@ export class Bellwether extends Boss {
     this.again = false; this.rounds = part; this.wheel = null;
     // Asleep again, and the next fight starts from the beginning.
     if (act === 'home') { this.part = 0; this.due.length = 0; this.lane = null; for (const b of this.boulders) if (b.broke) this.raise(b.id); }
-    if (act === 'butt') this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: butt.radius, arc: butt.arc }, butt.lands, m => { this.hurtIn(m, this.does.heavy, 1.8); this.did('butt'); }, { turns: true, look: 'horns' });
+    if (act === 'butt') this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: butt.radius, arc: butt.arc }, butt.lands, m => { this.hurtIn(m, this.does.heavy, 1.8); this.did('butt'); }, { turns: true });
     if (act === 'charge') { this.wait(act, charge.again); this.lane = null; this.met.clear(); }
     if (act === 'toll') { this.knocks = 0; this.wait(act, toll.again); this.ring(toll.lands); this.struck = 1 + part; }
     if (act === 'burst') this.wait(act, burst.again);
@@ -205,23 +198,8 @@ export class Bellwether extends Boss {
     this.hurtIn(m, this.does.heavy, 2.2, m);
     for (const b of this.solids()) if (far(b, m) < leap.radius + 0.4) this.break(b);
     this.did('land', m);
-    this.bolts(m, 0);
-    if (this.weak) this.bolts(m, Math.PI / leap.arms, leap.second);
-  }
-  /** Its lines of lightning after it landed, turned by `off`, and `wait` later than the first ones. */
-  private bolts(m: Mark, off: number, wait = 0) {
-    const { leap } = RAM, near = this.people.sort((a, b) => far(a, m) - far(b, m))[0], turn = (near ? wayTo(m, near) : this.facing) + off, at = { x: round(m.x), z: round(m.z) }, step = (leap.long - leap.radius) / leap.zaps, rocks = this.solids();
-    for (let i = 0; i < leap.arms; i++) {
-      const way = round(turn + i / leap.arms * Math.PI * 2), long = round(reachOf(at, way, leap.long, rocks));
-      if (long < leap.radius) continue;
-      this.warn({ shape: 'lane', ...at, way, long, wide: leap.wide }, wait + leap.later + leap.runs, () => {}, { loose: true, look: wait ? 'zaps2' : 'zaps' });
-      // The first one reaches from the middle to the edge of where it landed, and hits together with the next.
-      for (let n = 0; n < leap.zaps; n++) {
-        const from = n ? leap.radius + n * step : 0, to = Math.min(long, leap.radius + (n + 1) * step);
-        if (to - from < 0.2) break;
-        this.warn({ shape: 'lane', ...ahead(at, way, from), way, long: to - from, wide: leap.wide }, wait + leap.later + (n + 1) / leap.zaps * leap.runs, s => { this.hurtIn(s, leap.damage, 0.6, at); const { x, z } = ahead(at, way, from); this.tell({ t: 'did', what: 'zap', x: round(x), z: round(z), way, long: round(to - from) }); }, { loose: true, shows: false });
-      }
-    }
+    const turn = this.adventure.random() * 6.28;
+    for (let i = 0; i < leap.bolts; i++) this.strike(ahead(m, turn + i / leap.bolts * Math.PI * 2, leap.out), leap.later);
   }
 
   private charge(now: number) {
@@ -339,15 +317,6 @@ export class Bellwether extends Boss {
     this.call(false); this.did('silent'); this.shake(STORM.shakes);
     if (!this.stunned) this.done();
   }
-  override tick() {
-    if (this.act === 'wait' || this.act === 'walk' || this.act === 'home') this.hastens = this.act !== 'home' && this.weak;
-    super.tick();
-    if (!this.hastens || this.stunned || this.gone || this.act === 'beaten') return;
-    // A step more every so often: that way all of it goes faster together.
-    this.owes += RAM.haste - 1;
-    if (this.owes >= 1) { this.owes--; super.tick(); }
-  }
-  protected override warn(...[mark, lands, then, more]: Parameters<Boss['warn']>) { super.warn(mark, lands, then, { ...more, haste: this.haste }); }
   protected override always() {
     const { toll, boulders, wheel, parts } = RAM, { adventure } = this;
     // A new part of the fight begins, and it starts over if everyone leaves and it heals.

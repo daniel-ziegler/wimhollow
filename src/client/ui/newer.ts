@@ -7,7 +7,6 @@ import { setupNow } from './setup';
 import { sidesOn } from './sides';
 import { attempt, CRAFT, heard, keepSaid, LIST, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
 import { keptHere } from './pane';
-import { hands } from '../hands';
 import './newer.css';
 
 const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, TRYING = 'trying-now', BEFORE = `tried-before${CRAFT}`, HIDES = 'KeyH', STEPS = 30, UNDO_MS = 6000, SETTLES_MS = 600;
@@ -22,7 +21,7 @@ interface Around {
   /** What somebody commented on and what this version may answer. */ answers(made: number): { title: string; entry: string }[]; /** An entry was answered, so a comment about it is too. */ settled(entry: string): void;
   /** Opens the box to write what is missing. */ work(test: OpenTest): void; /** Whether it arrived. */ answer(test: OpenTest, words: string): Promise<boolean>;
 }
-const doing = (f: ToTry) => f.line.replaceAll('PRESS', hands.touch ? 'Press the round button with your weapon' : 'Right click');
+const doing = (f: ToTry) => f.line.replaceAll('PRESS', matchMedia('(pointer: coarse)').matches ? 'Press the round button with your weapon' : 'Right click');
 const asTest = (f: ToTry): OpenTest => ({ id: f.id, title: f.name, line: '', checked: f.tests === 'done', who: '', changed: f.round });
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
 
@@ -74,6 +73,9 @@ export class Newer {
   }
   /** For playing without any of it. */
   private hide(all: boolean) { this.back.blur(); document.body.classList.toggle('only-play', all); }
+  /** Everything else in the bar is made again, also while somebody presses "Load the latest". A button that was taken out meanwhile gets no click, so that one stays where it is. */
+  private lay(before: HTMLElement[], after: HTMLElement[] = []) { const { bar, button } = this; for (const e of [...bar.children]) if (e !== button) e.remove(); button.before(...before); button.after(...after); }
+  /** Once, as the button appears. More versions while it stands there change nothing about it. */
   private shine() { this.box.classList.remove('shines'); void this.box.offsetWidth; this.box.classList.add('shines'); }
 
   private press(label: string, title: string, act: () => void, name = '') { const b = make('button', name, label); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', () => { b.blur(); act(); }); return b; }
@@ -130,8 +132,8 @@ export class Newer {
   }
   private show() {
     // Other pages for trying only hear of what is newer.
-    if (!sidesOn()) { this.button.title = this.brings.join('\n'); this.bar.replaceChildren(make('p', '', `Ready: ${this.brings[0]}`), this.button); return; }
-    const { bar, list, after, button } = this, left = waiting(), now = this.now ??= left[0] ?? LIST[0] ?? null, open = this.open && !!now, trying = this.trying && !!now, done = !!now && stateOf(now) === 'done';
+    if (!sidesOn()) { this.button.title = this.brings.join('\n'); this.lay([make('p', '', `Ready: ${this.brings[0]}`)]); return; }
+    const { list, after, button } = this, left = waiting(), now = this.now ??= left[0] ?? LIST[0] ?? null, open = this.open && !!now, trying = this.trying && !!now, done = !!now && stateOf(now) === 'done';
     list.hidden = !open; document.body.classList.toggle('to-try-open', open);
     if (!now) return;
     const name = make('p', '', trying ? now.name : left.length ? `Next: ${now.name}` : 'You gave feedback on everything'), buttons = make('div', 'buttons');
@@ -153,7 +155,7 @@ export class Newer {
     more.setAttribute('aria-expanded', String(open)); more.append(make('i'));
     const hide = this.press('', 'Hide all of this and just play (H)', () => this.hide(true), 'plain hide'); hide.append(make('span', '', 'Hide'), make('kbd', '', 'H'));
     button.title = this.brings.join('\n');
-    bar.replaceChildren(name, ...(after ? [saved] : []), buttons, button, more, hide);
+    this.lay([name, ...(after ? [saved] : []), buttons], [more, hide]);
     if (open) {
       this.fill(left, trying ? now : null);
       // The list says what to do already.
@@ -202,7 +204,7 @@ export class Newer {
       // Something that can't be noticed here only waits in the list. Without a history nobody can tell.
       if (!what.length && version.merged?.length) return;
       this.brings = what.length ? what : [version.pull?.title ?? 'small changes'];
-      this.button.hidden = this.bar.hidden = false; this.show(); this.shine();
+      const first = this.button.hidden; this.button.hidden = this.bar.hidden = false; this.show(); if (first) this.shine();
     } catch { /* the next time */ }
   }
   /** The new page is fetched first, so that the old one never comes back. */

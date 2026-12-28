@@ -40,7 +40,7 @@ type Boss = Extract<BossNews, { t: 'boss' }>;
 type Hit = Extract<BossNews, { t: 'hit' }>;
 interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; }
 interface Boulder extends Spot { age: number; /** Seconds since it broke, or -1. */ broke: number; lean: number }
-interface Ring extends Spot { radius: number; rocks: Rock[]; /** The bolt and the blue around it. */ mesh: THREE.Mesh; wake: THREE.Mesh; /** Seconds until the next spark leaps from it. */ leaps: number }
+interface Ring extends Spot { radius: number; rocks: Rock[]; mesh: THREE.Mesh; wake: THREE.Mesh }
 interface Seam { from: Spot; way: number; at: number; shown: number }
 interface LambSeen extends Spot { facing: number; act: LambAct; age: number; heard: number; hurt: number; hops: number }
 interface Thread { a: number; b: number; button: Spot | null; left: number; strands: number; of: number }
@@ -72,12 +72,9 @@ function flewAt(s: number): { x: number; y: number; z: number; way: number } {
   return { ...now, way: Math.atan2(next.x - now.x, next.z - now.z) };
 }
 
-/** How high the Tollstorm is on its jump: up fast, hanging there for a moment, and then straight down ever faster. */
-const soar = (t: number) => (t < 0.45 ? 1 - (1 - t / 0.45) ** 2.6 : t < 0.72 ? 1 + 0.06 * Math.sin((t - 0.45) / 0.27 * Math.PI) : Math.max(0, 1 - ((t - 0.72) / 0.28) ** 2.2));
-
 /** The scene of one of them. Both can be about at once, each in its own place. */
 function sceneOf(game: Game, kind: BossKind): Scene {
-  const group = new THREE.Group(), marks = new Marks(RAM.leap.runs), sparks = new BlowSparks(), fight = fightOf(game), calm = matchMedia('(prefers-reduced-motion: reduce)'), nudge = { x: 0, z: 0 };
+  const group = new THREE.Group(), marks = new Marks(), sparks = new BlowSparks(), fight = fightOf(game), calm = matchMedia('(prefers-reduced-motion: reduce)'), nudge = { x: 0, z: 0 };
   group.add(marks.group, sparks.mesh);
   coresOf(game).bosses.push(() => (figure?.group.visible ? figure.core : silk?.group.visible ? silk.core : null));
   let figure: BossFigure | null = null, silk: SilkFigure | null = null, open = false, news: Boss | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 }, clock = 0, clocked = '';
@@ -101,10 +98,10 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const lambs = new Map<number, LambSeen>();
   /** So that her claws come from one side and then from the other. */
   let slices = 0;
-  let forked = 0, armsWay = 0, armsOn = false, armsHeard = 0, sparked = 0, dragged = 0;
+  let forked = 0, armsWay = 0, armsOn = false, armsHeard = 0, sparked = 0;
   // Made once there is a Bellwether, because it takes a while.
   let storm: BossLightning | null = null;
-  const lightning = () => { if (!storm) { storm = new BossLightning(() => calm.matches, REMADE.on); group.add(storm.group); } return storm; };
+  const lightning = () => { if (!storm) { storm = new BossLightning(() => calm.matches); group.add(storm.group); } return storm; };
   // Its shadow on the ground while it is up in the air.
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), flat(0x3a2c4a, 0.35)); shadow.visible = false; shadow.renderOrder = -1; group.add(shadow);
 
@@ -133,12 +130,10 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const shake = (strong: number) => { thump = 0; hard = strong; };
 
   // ---- The ring of the bell: a band that grows, but not past a boulder ----
-  const bandOf = (mesh: THREE.Mesh, r: Ring, from: number, to: number, beat: number) => {
+  const bandOf = (mesh: THREE.Mesh, r: Ring, from: number, to: number) => {
     const p = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i <= SIDES; i++) {
-      const a = i / SIDES * Math.PI * 2, reach = reachOf(r, a, RAM.toll.reach, r.rocks);
-      // A bolt of lightning that goes all the way around, in another shape at every beat. The points that stick out are where it hurts.
-      const back = i % SIDES % 2 ? 0.1 : 0.12 + 0.4 * Math.abs(Math.sin(i % SIDES * 12.9 + beat * 4.1)), inner = Math.min(from - back, reach), outer = Math.min(to - back, reach);
+      const a = i / SIDES * Math.PI * 2, reach = reachOf(r, a, RAM.toll.reach, r.rocks), inner = Math.min(from, reach), outer = Math.min(to, reach);
       p.setXYZ(i * 2, Math.sin(a) * inner, 0, Math.cos(a) * inner); p.setXYZ(i * 2 + 1, Math.sin(a) * outer, 0, Math.cos(a) * outer);
     }
     p.needsUpdate = true;
@@ -200,11 +195,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'boulder': burst('dust', x, 0.15, z, 14, 2.4, 1.5); note('rumble'); break;
       // Its bell is knocked silent.
       case 'silent': shake(0.18); if (figure instanceof BellwetherFigure) figure.strike(1.6); burst('chunk', x, 1.6, z, 12, 3.4, 0.8); burst('dust', x, 1.2, z, 18, 3, 1.4); note('crash'); break;
-      case 'butt': claw('bellwether', x, z, at.facing, RAM.butt.arc, RAM.butt.radius, { y: 0.7, deep: 0.5 }); note('swoosh'); shake(0.1);
-        // Sparks fly off its horns, along the way they swung.
-        for (const off of [-0.7, 0, 0.7]) { const from = ahead(at, at.facing + off * 0.5, 1.5), to = ahead(at, at.facing + off, RAM.butt.radius); lightning().spark(() => ({ x: from.x, y: 0.9, z: from.z }), () => ({ x: to.x, y: 0.25, z: to.z }), 1.1, 230, 0.2); }
-        burst('dust', x + Math.sin(at.facing) * 2.2, 0.15, z + Math.cos(at.facing) * 2.2, 12, 3, 1.4);
-        break;
+      case 'butt': claw('bellwether', x, z, at.facing, RAM.butt.arc, RAM.butt.radius, { y: 0.7, deep: 0.5 }); note('swoosh'); break;
       case 'charge': note('gallop'); burst('dust', x, 0.15, z, 16, 3, 1.7); break;
       case 'crash': shake(0.2); note('crash'); burst('chunk', x, 0.9, z, 12, 3.4, 1); burst('dust', x, 0.4, z, 22, 3.6, 1.9); ring('bellwether', x, z, 2.6); break;
       case 'stop': shake(0.07); burst('dust', x + Math.sin(way) * 1.2, 0.15, z + Math.cos(way) * 1.2, 16, 2.6, 1.7); note('skid'); break;
@@ -212,28 +203,15 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'ring': {
         if (figure instanceof BellwetherFigure) figure.strike(1);
         shake(0.09); note('bell'); burst('dust', x, 0.15, z, 18, 3, 1.5);
-        rings.push({ x, z, radius: RAM.toll.from, leaps: 0, rocks: [...boulders.values()].filter(b => b.broke < 0).map(b => ({ x: b.x, z: b.z, radius: RAM.boulders.radius })), mesh: bandMesh(0xeefcff, 1, 1), wake: bandMesh(0x1f55f0, 0.95, 0) });
-        // The storm strikes the bell, and runs out of it along the ground.
-        lightning().strike(x, z, 1.4); note('zap'); gust('bellwether', x, z, 3.2, 0.3, 'lightning');
-        for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + Math.random() * 0.6, e = ahead({ x, z }, a, 2.4); lightning().run({ x, y: 0.12, z }, { x: e.x, y: 0.12, z: e.z }); }
+        rings.push({ x, z, radius: RAM.toll.from, rocks: [...boulders.values()].filter(b => b.broke < 0).map(b => ({ x: b.x, z: b.z, radius: RAM.boulders.radius })), mesh: bandMesh(golds[2], 0.95, 1), wake: bandMesh(golds[3], 0.45, 0) });
         break;
       }
       case 'bolt': {
         lightning().strike(x, z); burst('dust', x, 0.1, z, 8, 2.4, 1.3); note('zap'); break;
       }
-      case 'fork': { const e = ahead({ x, z }, way, long); lightning().run({ x, y: 0.12, z }, { x: e.x, y: 0.12, z: e.z }); if (performance.now() - forked > 100) { forked = performance.now(); note('crackle'); shake(0.16); const h = horns(); burst('dust', h.x, 0.15, h.z, 14, 2.8, 1.5); } break; }
-      // One of the strikes that run outward after it landed. Those of all lines come together, and make one sound.
-      case 'zap': {
-        const e = ahead({ x, z }, way, long); lightning().travel({ x, y: 0.14, z }, { x: e.x, y: 0.14, z: e.z }, RAM.leap.runs / RAM.leap.zaps * 1000, RAM.leap.wide); burst('dust', e.x, 0.12, e.z, 4, 2.6, 1.1);
-        if (performance.now() - forked > 60) { forked = performance.now(); note('zap'); shake(0.09); }
-        break;
-      }
-      case 'jump': note('leap'); burst('dust', x, 0.12, z, 26, 3.8, 1.8); burst('chunk', x, 0.1, z, 5, 2.4, 0.6); ring('bellwether', x, z, 2.2); break;
-      case 'land':
-        shake(0.42); note('crash'); note('thud'); burst('dust', x, 0.15, z, 44, 6, 2.3); burst('chunk', x, 0.2, z, 18, 5, 1); gust('bellwether', x, z, RAM.leap.radius + 0.9, 0.3, 'lightning');
-        lightning().strike(x, z, 1.7); if (figure instanceof BellwetherFigure) figure.strike(1.4);
-        for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + Math.random() * 0.5, e = ahead({ x, z }, a, RAM.leap.radius); lightning().run({ x, y: 0.12, z }, { x: e.x, y: 0.12, z: e.z }); }
-        break;
+      case 'fork': { const e = ahead({ x, z }, way, long); lightning().run({ x, y: 0.12, z }, { x: e.x, y: 0.12, z: e.z }); if (performance.now() - forked > 100) { forked = performance.now(); note('crackle'); shake(0.07); const h = horns(); burst('dust', h.x, 0.15, h.z, 14, 2.8, 1.5); } break; }
+      case 'jump': note('leap'); burst('dust', x, 0.12, z, 22, 3.2, 1.7); ring('bellwether', x, z, 2.2); break;
+      case 'land': shake(0.24); note('thud'); burst('dust', x, 0.15, z, 34, 4.6, 2.1); burst('chunk', x, 0.2, z, 10, 3.6, 0.8); gust('bellwether', x, z, RAM.leap.radius + 0.6, 0.35); break;
       case 'wheel': if (performance.now() - forked > 100) { forked = performance.now(); note('crackle'); shake(0.12); charged(); } break;
       case 'part': { charged(); note('bleat'); note('zap'); shake(0.12); gust('bellwether', x, z, 4.5, 0.5, 'lightning'); break; }
       case 'shed': note('baa'); burst('dust', x, 1.6, z, 26, 3.4, 1.9); break;
@@ -242,7 +220,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'lambgone': burst('dust', x, 0.4, z, 14, 2.2, 1.5); burst('ember', x, 0.5, z, 5, 2.4, 0.9); note('baa'); break;
       case 'lambburst': shake(0.14); lightning().strike(x, z, 1.4); burst('dust', x, 0.8, z, 16, 3, 1.7); note('zap'); note('crash'); break;
       // The Seamantis
-      case 'slice': case 'sweep': { const n = what === 'sweep' ? 2 : 0, from = ahead({ x, z }, at.facing, MANTIS.slash.ahead); claw('seamantis', from.x, from.z, at.facing, MANTIS.slash.arc[n]!, MANTIS.slash.radius[n]!, { ms: n ? 150 : 90, back: slices++ % 2 === 1 }); note('swoosh'); if (n) { burst('petal', x, 0.9, z, 14, 3.4, 1.2); burst('dust', x, 0.15, z, 14, 3, 1.4); } break; }
+      case 'slice': case 'sweep': { const n = what === 'sweep' ? 2 : 0; claw('seamantis', x, z, at.facing, MANTIS.slash.arc[n]!, MANTIS.slash.radius[n]!, { ms: n ? 150 : 90, back: slices++ % 2 === 1 }); note('swoosh'); if (n) { burst('petal', x, 0.9, z, 14, 3.4, 1.2); burst('dust', x, 0.15, z, 14, 3, 1.4); } break; }
       case 'pounce': shake(0.18); note('thud'); note('snip'); burst('dust', x, 0.15, z, 26, 4, 1.8); burst('petal', x, 0.6, z, 14, 3, 1.3); gust('seamantis', x, z, MANTIS.pounce.radius + 0.4); break;
       case 'hop': note('swoosh'); burst('petal', x, 0.5, z, 7, 2, 1.1); burst('dust', x, 0.12, z, 8, 2, 1.2); break;
       case 'swat': claw('seamantis', x, z, at.facing, MANTIS.swat.arc, MANTIS.swat.radius, { deep: 0.38 }); note('swoosh'); break;
@@ -294,7 +272,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           break;
         }
         case 'gone': if (news && news.act !== 'beaten' && news.act !== 'home') burst('dust', news.x, 0.5, news.z, 26, 3, 2); clear(); break;
-        case 'mark': marks.add(m.id, m.mark, m.lands, m.turns, m.look, slices % 2 ? -1 : 1); break;
+        case 'mark': marks.add(m.id, m.mark, m.lands, m.turns, m.look); break;
         case 'off': marks.off(m.ids); break;
         // It shows when the fist or blade gets there, which is a moment after the server decided.
         case 'hit': blows.push({ m, at: performance.now() + fight.untilContact(m.by, performance.now()) }); break;
@@ -333,7 +311,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         const trembles = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;
         const air = news.more.air as [number, number] | null | undefined, t = air ? Math.min(1, Math.max(0, (age - air[0]) / (air[1] - air[0]))) : 0;
         // Up fast, a moment at the top, and down faster.
-        const high = act === 'leap' ? HIGH.leap! * soar(t) : (act === 'pounce' && air && air[0] > 0.3 && air[1] - air[0] < 0.82 ? 2.9 : HIGH[act] ?? 0) * Math.sin(Math.PI * t ** 1.25) ** 0.8;
+        const high = (act === 'pounce' && air && air[0] > 0.3 && air[1] - air[0] < 0.82 ? 2.9 : HIGH[act] ?? 0) * Math.sin(Math.PI * t ** 1.25) ** 0.8;
         shadow.visible = high > 0.05; shadow.position.set(at.x, 0.06, at.z); shadow.scale.setScalar(SIZE[kind].wide * (1 - high * 0.07)); (shadow.material as THREE.MeshBasicMaterial).opacity = 0.4 * Math.min(1, high);
         figure.group.position.set(at.x + shove.x * shove.size + trembles, high, at.z + shove.z * shove.size); figure.group.rotation.y = at.facing;
         if (yields) {
@@ -353,7 +331,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         }
         if (act !== shown) {
           if (act === 'rise' && age < 1) fight.note({ t: 'boss', sound: kind === 'bellwether' ? 'bleat' : 'snips', x: at.x, z: at.z });
-          if (act === 'fork' || act === 'wheel' || act === 'toll') { const h = horns(); charged(); fight.note({ t: 'boss', sound: 'zap', x: h.x, z: h.z }); }
+          if (act === 'fork' || act === 'wheel') { const h = horns(); charged(); fight.note({ t: 'boss', sound: 'zap', x: h.x, z: h.z }); }
           if (act === 'burst') fight.note({ t: 'boss', sound: 'storm', x: at.x, z: at.z });
           shown = act;
         }
@@ -371,7 +349,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         }
         // Sparks jump over its fleece: now and then while it is calm, more often in the storm, and between its horns while lightning gathers in them.
         if (figure instanceof BellwetherFigure && act !== 'beaten' && !still) {
-          const ram = figure, gathers = act === 'fork' && age < RAM.fork.lands + RAM.fork.second || act === 'wheel' || act === 'burst' || act === 'toll';
+          const ram = figure, gathers = act === 'fork' && age < RAM.fork.lands + RAM.fork.second || act === 'wheel' || act === 'burst';
           if ((sparked -= seconds) < 0) {
             const [a, b] = ram.crackle(TOWARD); lightning().spark(a, b, 1.05, 220);
             if (gathers) lightning().spark(() => ram.horn(-1), () => ram.horn(1), 1, 210, 0.3);
@@ -381,8 +359,6 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         if (act === 'charge') {
           const front = ahead(at, at.facing, runs ? -0.6 : 0.9);
           if (Math.random() < seconds * (runs ? 60 : 14)) burst('dust', front.x + (Math.random() - 0.5) * 1.4, 0.12, front.z + (Math.random() - 0.5) * 1.4, 2, 1.7, runs ? 1.7 : 1.1);
-          // Lightning is torn out of the ground behind it.
-          if (runs && REMADE.on && (dragged -= seconds) < 0) { dragged = 0.035; const side = (Math.random() - 0.5) * 2.2, x = at.x + Math.cos(at.facing) * side, z = at.z - Math.sin(at.facing) * side, end = ahead({ x, z }, at.facing, -2.2 - Math.random() * 1.6); lightning().spark(() => ({ x, y: 0.5, z }), () => ({ x: end.x, y: 0.08, z: end.z }), 1.7, 260, 0.1); }
         }
       }
       marks.frame(seconds, figure ? at : null);
@@ -400,24 +376,18 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       }
       place('boulder', boulderShape, stand);
 
-      const haste = Number(news?.more.haste ?? 1);
       for (let i = rings.length - 1; i >= 0; i--) {
-        const r = rings[i]!, gone = (r.radius += RAM.toll.speed * haste * seconds) - RAM.toll.reach;
+        const r = rings[i]!, gone = (r.radius += RAM.toll.speed * seconds) - RAM.toll.reach;
         if (gone > 0.6) { dropRing(r); rings.splice(i, 1); continue; }
         for (const m of [r.mesh, r.wake]) m.position.set(r.x, 0.07, r.z);
-        const beat = Math.floor(now / 70); bandOf(r.mesh, r, r.radius - 0.17, r.radius - 0.05, beat); bandOf(r.wake, r, r.radius - 0.32, r.radius + 0.1, beat);
-        const pale = Math.max(0, 1 - Math.max(0, gone) / 0.6); (r.mesh.material as THREE.MeshBasicMaterial).opacity = pale; (r.wake.material as THREE.MeshBasicMaterial).opacity = 0.95 * pale;
-        if (gone < 0) for (let n = Math.ceil(seconds * 30); n > 0; n--) { const a = Math.random() * 6.283; if (r.radius < reachOf(r, a, RAM.toll.reach, r.rocks)) air.bits?.scatter('dust', r.x + Math.sin(a) * r.radius, 0.1, r.z + Math.cos(a) * r.radius, 1, 1.6);}
-        // Sparks leap up from it.
-        if (gone < 0 && (r.leaps -= seconds) < 0) {
-          r.leaps = 0.045; const a = Math.random() * 6.283, b = a + 0.9 / r.radius, own = r.radius;
-          if (own < reachOf(r, a, RAM.toll.reach, r.rocks) && own < reachOf(r, b, RAM.toll.reach, r.rocks)) { const p = ahead(r, a, own), q = ahead(r, b, own); lightning().spark(() => ({ x: p.x, y: 0.12, z: p.z }), () => ({ x: q.x, y: 0.12, z: q.z }), 1.1, 200, 0.55); }
-        }
+        bandOf(r.mesh, r, r.radius - 0.24, r.radius + 0.06); bandOf(r.wake, r, r.radius - 0.75, r.radius - 0.42);
+        const pale = Math.max(0, 1 - Math.max(0, gone) / 0.6); (r.mesh.material as THREE.MeshBasicMaterial).opacity = 0.95 * pale; (r.wake.material as THREE.MeshBasicMaterial).opacity = 0.5 * pale;
+        if (gone < 0) for (let n = Math.ceil(seconds * 70); n > 0; n--) { const a = Math.random() * 6.283; if (r.radius < reachOf(r, a, RAM.toll.reach, r.rocks)) air.bits?.scatter('dust', r.x + Math.sin(a) * r.radius, 0.1, r.z + Math.cos(a) * r.radius, 1, 1.6);}
       }
       // The arms that go around. Between two messages they keep turning by themselves.
       const wheel = news?.more.wheel as { way: number; side: number; on: boolean } | null | undefined;
       if (armsOn && wheel && news) {
-        const { arms: count, long } = RAM.wheel, turns = RAM.wheel.turns * haste, goal = wheel.way + wheel.side * turns * Math.min(0.3, (now - armsHeard) / 1000), rocks = [...boulders.values()].filter(b => b.broke < 0).map(b => ({ x: b.x, z: b.z, radius: RAM.boulders.radius }));
+        const { arms: count, long, turns } = RAM.wheel, goal = wheel.way + wheel.side * turns * Math.min(0.3, (now - armsHeard) / 1000), rocks = [...boulders.values()].filter(b => b.broke < 0).map(b => ({ x: b.x, z: b.z, radius: RAM.boulders.radius }));
         armsWay += wheel.side * turns * seconds; armsWay += Math.atan2(Math.sin(goal - armsWay), Math.cos(goal - armsWay)) * Math.min(1, seconds * 8);
         lightning().hold(Array.from({ length: count }, (_, i) => {
           const way = armsWay + i / count * Math.PI * 2, reach = reachOf(at, way, long, rocks), from = ahead(at, way, Math.min(1.1, reach)), tip = ahead(at, way, reach);
