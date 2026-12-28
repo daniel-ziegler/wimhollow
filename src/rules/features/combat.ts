@@ -105,7 +105,7 @@ export const WEAPONS = {
     { time: 225, contact: 104, damage: 5.5, stagger: 4, push: 1, pull: 0.1 },
     { time: 235, contact: 98, damage: 5.5, stagger: 4, push: 1, pull: 0.1 },
     { time: 780, contact: 370, damage: 17, stagger: 22, push: 5.5, pull: 0.45, reach: 2.3, line: 0.55, charges: true },
-  ], special: { time: 340, contact: 130, damage: 10, stagger: 5, push: 0, pull: 0, reach: 7.5, charges: true, afar: true } },
+  ], special: { time: 360, contact: 130, damage: 10, stagger: 6, push: 1.5, pull: 0.1, reach: 5.5, charges: true, afar: true } },
   /** Up from one side and up from the other, nearly all around, but for right behind, and then down in front with everything they have. The one before the last pushes only a little, so that whoever it hit still stands where the last comes down. The special spins with it, see twirl.ts: its numbers are for one cut of each turn, and its time is for all turns together. */
   frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 5.2, moves: [
     { time: 640, contact: 320, damage: 16, stagger: 12, push: 2.4, pull: 0.35, charges: true },
@@ -275,7 +275,9 @@ export const SWUNG: ((adventure: Adventure, swing: Omit<Struck, 'who'>) => void)
 export const KILLED: ((adventure: Adventure, player: Player, imp: Imp) => void)[] = [], HURT: ((adventure: Adventure, player: Player) => void)[] = [];
 /** Called when a shield stopped a whole blow of this enemy. dir: which way the blow went. */
 export const BLOCKED: ((adventure: Adventure, player: Player, foe: number, dir: number) => void)[] = [];
-/** Asked before that for every blow that meets a raised shield. Whoever answers true stops it whole. */
+/** Asked first for every blow that meets a raised shield. When one answers false, it goes through. */
+export const PAYS: ((adventure: Adventure, player: Player) => boolean)[] = [];
+/** Asked after that. Whoever answers true stops it whole. */
 export const PARRIES: ((adventure: Adventure, player: Player, foe: number, damage: number) => boolean)[] = [];
 
 /** still: it never pushes, however angry or beaten its enemy is. drag: it moves them just as far as it says, also heavy and angry ones. */
@@ -412,7 +414,8 @@ class Fight {
     if (hero.downUntil || player.dodge || now < hero.safeUntil) return false;
     if (foe !== undefined && adventure.gear) {
       const held = now < hero.free && !hero.cut ? null : stops(adventure, player, this.looks(player), dir, buildOf(adventure, player).slots[shieldSlot(wornBy(adventure, player)) ?? 'offhand']?.quicker ?? 1);
-      const stopped = held && PARRIES.some(parries => parries(adventure, player, foe, damage)) ? 'clean' : held;
+      const paid = held && PAYS.every(pays => pays(adventure, player)) ? held : null;
+      const stopped = paid && PARRIES.some(parries => parries(adventure, player, foe, damage)) ? 'clean' : paid;
       if (stopped) adventure.news('guard', { block: player.id, dir: round(dir), clean: stopped === 'clean' });
       if (stopped === 'clean') { hero.safeUntil = now + HERO.safe; hero.answers = now + GUARD.answers + ANSWERED; for (const heard of BLOCKED) heard(adventure, player, foe, dir); return false; }
       if (stopped) { damage = Math.ceil(damage * GUARD.half); push *= GUARD.half; }

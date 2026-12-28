@@ -122,7 +122,7 @@ export const wim: Feature = {
   joined(adventure, player) { if (adventure.gear && hasWim(adventure.thingsOf('ruin'))) adventure.news('wim', { parted: adventure.recall(partedNote(adventure, player)) === true }, player); },
   /** { talk: true }: they talk to it. { parted: true }: it has told them that they can go on without it. */
   ask(adventure, player, { talk, parted }) {
-    if (parted === true && adventure.gear && (adventure.bag(player).needle ?? 0) > 0) adventure.remember(partedNote(adventure, player), true);
+    if (parted === true && adventure.gear) adventure.remember(partedNote(adventure, player), true);
     if (talk !== true || !hasWim(adventure.thingsOf('ruin'))) return;
     const next = nextStep(adventure, player);
     // Where the goals don't show from the start, they come from Wim. In worlds with gear this note is for the tablet, a step of the longer trail.

@@ -32,7 +32,7 @@ SWUNG.push((adventure, { player, dir, damage, move, rang }) => {
   const piece = buildOf(adventure, player).slots.weapon;
   if (!piece) return;
   const { land } = adventure, { item, bigger, element } = piece, base = { by: player.id, element };
-  if (item === 'moonsliver' && move === WEAPONS.moonsliver.moves.length - 1) {
+  if (item === 'moonsliver' && !rang && move === WEAPONS.moonsliver.moves.length - 1) {
     const { x, z } = player, most = FEATHER.far * bigger, wide = FEATHER.wide * bigger, sin = Math.sin(dir), cos = Math.cos(dir);
     // Trunks and walls stop it.
     let far: number = FEATHER.from;

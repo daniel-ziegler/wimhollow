@@ -47,7 +47,7 @@ const patch = (is: string) => (item: ItemId, about: string, ...does: string[]): 
 const charm = patch('Charm'), starter = patch('Chain starter'), chained = patch('Chain'), area = patch('Area'), joins = patch('Connector');
 /** What connectors for spirit energy do, in any shape. */
 const BEADS = 'Passes spirit energy on from your pendant to every patch and connector that touches it. It does nothing else.';
-const holds = (kind: Energy, how: string, shift: string): TipText => ({ does: [`Holds ${ENERGIES[kind].name}, for Shift and for patches that draw on it. ${how}`, `${RELEASES[kind].name}: ${shift}. Cooldown ${seconds(RELEASES[kind].wait)}.`] });
+const holds = (kind: Energy, how: string, shift: string): TipText => ({ does: [`Holds ${ENERGIES[kind].name}, for right clicks, for Shift and for patches that draw on it. ${how}`, `${RELEASES[kind].name}: ${shift}. Cooldown ${seconds(RELEASES[kind].wait)}.`] });
 /** hits: what it does without the newer gear, where only three of them are. */
 const turner = (e: Element, hits?: string): TipText => ({ is: `Element · ${pockets(roomOf(`${e}_patch`))}`, get does() { return [row('gains', 'In front', `turns into ${ELEMENTALS[e].name}`), ...(hits && !SPIRIT.on ? [hits] : [elementText(e).join(' ')])]; } });
 const bender = (item: ItemId, ...does: string[]): TipText => ({ is: `Charm · ${pockets(roomOf(item))}`, does });

@@ -1,7 +1,7 @@
 // The goals as they stand for you, and the big places in the world that each one is about.
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
 import type { GoalsNews } from '../rules/features/goals';
-import { openShrine } from './levels';
+import { openShrine, standingOf } from './levels';
 import { bestAxe, cuts, treesOf } from '../rules/chopping';
 import { cropOf, isRipe } from '../rules/crops';
 import type { Thing } from '../rules/things';
@@ -141,10 +141,14 @@ function ownStep(game: Game, group: GuideStep): GuideStep {
   if (at < steps.indexOf('mantis')) return group;
   return wears('boots') ? 'mantis' : (bag.thistle_tuft ?? 0) < TUFTS ? 'imps' : 'boots';
 }
-/** Whether you have beaten the Seamantis, in worlds with gear. From then on Wim is only company, and the goals show the way. */
+/** Whether you are past the first trail without having beaten the Seamantis: you have beaten the Wartlock, or leveled up. Worlds from before the longer trail have people like that. */
+const isFarther = (game: Game, told: GoalsNews) => !told.guide && (told.won || standingOf(game).level > 1);
+/** Whether you have beaten the Seamantis or got further without her, in worlds with gear. From then on Wim is only company, and the goals show the way. */
 export function isFree(game: Game): boolean {
   const told = TOLD.get(game);
-  if (!told || !game.gear || !canSew(game)) return false;
+  if (!told || !game.gear) return false;
+  if (isFarther(game, told)) return true;
+  if (!canSew(game)) return false;
   return !game.intro || ['sew', 'done'].includes(ownStep(game, told.guide ?? 'done'));
 }
 /** The goals that you still have, for Wim to talk about. */
@@ -217,7 +221,7 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
     const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...shrineGoal(game), ...rolesGoal(game), ...nextLight(game, told)];
     // Whoever hasn't sewn yet, while the others have gone on, can go on too.
-    return [...lightsGoal(game, told), ...(step === 'done' ? [] : onIntro(game, step)), ...(step === 'done' || (step === 'sew' && !told.guide) ? after() : [])];
+    return [...lightsGoal(game, told), ...(step === 'done' ? [] : onIntro(game, step)), ...(step === 'done' || (step === 'sew' && !told.guide) || isFarther(game, told) ? after() : [])];
   }
   if (told.guide) return onTrail(game, told.guide);
   const things = [...game.land.things.values()], puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
