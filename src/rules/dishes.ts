@@ -108,3 +108,5 @@ export const EMPTY_BOOK: Book = { made: [], pages: [], tried: [] };
 /** Milliseconds: each ingredient hops in this long after the one before, then it simmers, then the lid of steam opens. */
 export const COOKING = { hop: 420, simmer: 3000, reveal: 1300 } as const;
 export const COOK_MS = COOKING.hop * POT + COOKING.simmer + COOKING.reveal;
+/** What fries can be flipped once, `at` milliseconds after it goes on. Within `good` of that, a boosted dish is `luck` likelier. Missing it costs nothing. `slack`: how long the message may take. */
+export const FLIP = { at: COOKING.hop * POT + 1700, ring: 1200, good: 230, slack: 600, luck: 0.2 } as const;
