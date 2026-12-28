@@ -8,7 +8,10 @@ import type { Player } from '../../world';
 import type { Imp } from '../imps';
 import { brewHoney, flingHoney, HONEY, honeyTarget } from '../honey';
 import { gardenAt, gardensIn } from '../imps';
+import { stun } from '../combat';
+import { watch } from './fleecer';
 import type { Kind, KindStep } from './kind';
+import type { Loose } from './remade';
 
 /** From one throw to the next, how slowly it backs away from someone close, and how long its arm swings before the honey leaves. */
 const EVERY = 2800, BACKS = 0.8, LEAVES = 40;
@@ -28,6 +31,14 @@ export const CROWDED = {
   shakes: 150,
 } as const;
 
+/** Its numbers. What only the new version has can be left out. */
+export type Hive = Loose<typeof CROWDED> & {
+  every?: number;
+  /** It throws `many` times in a row, `apart` from each other: the first at where you are, and each of the others that much further ahead of you. */
+  volley?: { many: number; apart: number; damage: number; ahead: number };
+  /** A heavy blow while it swells bursts it: it stands there for `dazed`, and honey glues every enemy within `reach` to the spot for `glued`. */
+  bursts?: { reach: number; glued: number; dazed: number };
+};
 export const HIVE: Kind = {
   one: 'Grumblehive', many: 'Grumblehives', some: 'A Grumblehive',
   // Two whole combos with the sword.
@@ -37,7 +48,7 @@ export const HIVE: Kind = {
   hurt: 450, dead: 700, temper: Infinity, madPush: 0, killPush: 5, together: 2, tufts: false,
   // Alone, in meadows with flowers.
   forest: { share: 2, group: [1], nearest: 20, alone: 20, glade: true },
-  think, thinksHurt: true, steady: imp => imp.state === 'wind' || imp.state === 'pounce',
+  think: thrower(CROWDED), thinksHurt: true, steady: imp => imp.state === 'wind' || imp.state === 'pounce',
 };
 
 /** Where it can scoot to: a straight way over open ground, far enough from everyone, with someone to throw at and room around it. */
@@ -65,8 +76,20 @@ function wayOut(imp: Imp, { adventure, goal, far }: KindStep): { x: number; z: n
 }
 
 
-function think(imp: Imp, step: KindStep): boolean {
+/** How one with these numbers behaves. */
+export function thrower(C: Hive) { return (imp: Imp, step: KindStep): boolean => {
   const { adventure, t, who, goal } = step, { now, players } = adventure, { memory } = imp;
+  if (C.bursts && imp.state === 'dizzy') {
+    if (memory.burst) {
+      memory.burst = 0;
+      brewHoney(adventure, imp, 0, () => true, step.reach);
+      for (const o of step.others) if (o.state !== 'dead' && o.state !== 'sprout' && step.far(o) < C.bursts.reach * step.reach) stun(adventure, o, C.bursts.glued);
+    }
+    step.slow(12);
+    if (t >= C.bursts.dazed) { imp.mad = false; imp.row = 0; memory.borne = 0; memory.ready = now + C.throws; step.set('chase'); }
+    return true;
+  }
+  if (C.volley && who) watch(imp, who);
   /** Whoever hit it, or anyone in range during a raid. */
   const aim = (): Player | null => {
     const near = who && step.far(who);
@@ -74,37 +97,37 @@ function think(imp: Imp, step: KindStep): boolean {
   };
   // Whoever stays close wears its patience down, also by hitting it. It comes back twice as slowly.
   if (who || goal) {
-    const crowd = [...players.values()].filter(p => step.may(p) && step.far(p) < CROWDED.near).length;
+    const crowd = [...players.values()].filter(p => step.may(p) && step.far(p) < C.near).length;
     const hit = imp.provoked > (memory.felt ?? -Infinity);
     if (hit) memory.felt = imp.provoked;
-    memory.borne = Math.max(0, (memory.borne ?? 0) + (crowd ? crowd : -0.5) * STEP_MS + (hit ? CROWDED.hit : 0));
-    if (memory.borne >= CROWDED.bears && crowd && now >= (memory.calm ?? 0) && imp.state !== 'swell' && imp.state !== 'scoot' && imp.state !== 'wind' && imp.state !== 'pounce') {
-      memory.borne = 0; memory.calm = now + CROWDED.swells + CROWDED.pause;
+    memory.borne = Math.max(0, (memory.borne ?? 0) + (crowd ? crowd : -0.5) * STEP_MS + (hit ? C.hit : 0));
+    if (memory.borne >= C.bears && crowd && now >= (memory.calm ?? 0) && imp.state !== 'swell' && imp.state !== 'scoot' && imp.state !== 'wind' && imp.state !== 'pounce') {
+      memory.borne = 0; memory.calm = now + C.swells + C.pause;
       // Nothing staggers it now.
-      imp.mad = true;
-      step.set('swell'); brewHoney(adventure, imp, CROWDED.swells, () => imp.hp > 0, step.reach);
+      imp.mad = !C.bursts;
+      step.set('swell'); brewHoney(adventure, imp, C.swells, () => imp.hp > 0 && imp.state !== 'dizzy', step.reach);
       return true;
     }
   }
-  const wind = (at: Player) => { memory.at = at.id; memory.ready = now + EVERY / step.haste; imp.dir = step.to(at); step.set('wind'); };
+  const wind = (at: Player) => { memory.at = at.id; memory.ready = now + (C.every ?? EVERY) / step.haste; memory.left = (C.volley?.many ?? 1) - 1; memory.nth = 0; imp.dir = step.to(at); step.set('wind'); };
   switch (imp.state) {
     case 'hurt': {
       // While it can't swell, it throws at whoever beats it.
-      if (!who || t < CROWDED.shakes || now >= (memory.calm ?? 0) || now < (memory.ready ?? 0) || !step.may(who) || step.far(who) > HONEY.farthest) return false;
+      if (!who || t < C.shakes || now >= (memory.calm ?? 0) || now < (memory.ready ?? 0) || !step.may(who) || step.far(who) > HONEY.farthest) return false;
       wind(who);
       return true;
     }
     case 'swell': {
       step.slow(14);
-      if (t < CROWDED.swells - CROWDED.hops) return true;
+      if (t < C.swells - C.hops) return true;
       const out = wayOut(imp, step);
       memory.x = out.x; memory.z = out.z; step.set('scoot');
       return true;
     }
     case 'scoot': {
       const out = { x: memory.x!, z: memory.z! };
-      if (step.far(out) > 0.35 && t < CROWDED.longest) { step.turn(step.to(out), 16); step.go(CROWDED.speed, step.to(out)); return true; }
-      step.slow(10); imp.mad = false; imp.row = 0; memory.borne = 0; memory.ready = now + CROWDED.throws; step.set('chase');
+      if (step.far(out) > 0.35 && t < C.longest) { step.turn(step.to(out), 16); step.go(C.speed, step.to(out)); return true; }
+      step.slow(10); imp.mad = false; imp.row = 0; memory.borne = 0; memory.ready = now + C.throws; step.set('chase');
       return true;
     }
     case 'chase': {
@@ -124,16 +147,19 @@ function think(imp: Imp, step: KindStep): boolean {
       // They got away. Coming close doesn't stop it any more.
       if (!at || !step.may(at) || step.far(at) > HONEY.farthest + 1.5) { step.set('chase'); return true; }
       step.turn(step.to(at), 10); imp.dir = step.to(at);
-      if (t >= HIVE.wind) { memory.thrown = 0; step.set('pounce'); }
+      if (t >= (memory.nth && C.volley ? C.volley.apart : HIVE.wind)) { memory.thrown = 0; step.set('pounce'); }
       return true;
     }
     case 'pounce': {
       const at = players.get(memory.at ?? -1);
       step.slow(12);
-      if (!memory.thrown && t >= LEAVES) { memory.thrown = 1; if (at) flingHoney(adventure, imp, at, step.blow(HONEY.damage), step.reach); }
-      if (t >= HIVE.pounce) step.set('tired');
+      if (!memory.thrown && t >= LEAVES) { memory.thrown = 1; if (at) {
+        const { volley } = C, ahead = volley ? volley.ahead * memory.nth! * HONEY.flies / 1000 : 0;
+        flingHoney(adventure, imp, { x: at.x + (memory.vx ?? 0) * ahead, z: at.z + (memory.vz ?? 0) * ahead }, step.blow(volley?.damage ?? HONEY.damage), step.reach);
+      } }
+      if (memory.left && t >= LEAVES + 60) { memory.left--; memory.nth!++; step.set('wind'); } else if (t >= HIVE.pounce) step.set('tired');
       return true;
     }
     default: return false;
   }
-}
+}; }
