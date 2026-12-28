@@ -26,7 +26,7 @@ const BEHIND = 130;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
-const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [42, 46, 98, 112] } as const satisfies Record<Kin, readonly number[]>;
+const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [42, 46, 70, 90] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
 const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 90, 95, 125, 28, 135], silver_shield: [45, 49, 52, 88] };
 /** Moves that go on through a hit instead of stopping: how much of that time they lose. The Silver Staff creeps on through its hits, so that each is felt and the movement still never ends. */
@@ -107,7 +107,7 @@ export type Happening =
   /** Thorns come up in a line, see view/features/greatsword.ts. */
   | { t: 'rift'; by: number; x: number; z: number; dir: number; /** Which of them, from 0, where the blade went in. */ n: number }
   /** What the second tier does on top: a feather leaves, a hammer rings, a wave or a ring of light leaves a staff, the tip of a spear hits here, and lightning leaves a staff, leaps from it or gathers in it. See view/features/tiers.ts. */
-  | { t: 'feather' | 'toll' | 'wave' | 'tip' | 'bolt' | 'blast' | 'jab' | 'charged'; by: number; x: number; z: number; dir: number; n: number }
+  | { t: 'feather' | 'toll' | 'wave' | 'tip' | 'bolt' | 'blast' | 'shot' | 'lands' | 'charged'; by: number; x: number; z: number; dir: number; n: number }
   /** A turn of the Silver Greatsword's spin begins, and after the last one it comes to rest. n: which of them, from 0, and of: how many there are. */
   | { t: 'turn'; by: number; x: number; z: number; dir: number; n: number; of: number }
   /** Someone's shield leaves their hand, turns around, or is back in it. See view/features/shield-flight.ts. */

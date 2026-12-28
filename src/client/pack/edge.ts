@@ -110,7 +110,7 @@ void main() {
   // Whatever an element draws, it is gone before the strip is.
   r.x = min(r.x, min(min(y + OUT, IN - y), min(s - uFrom, uTo - s) + .03)*.8 - .02);
   if (r.x <= 0.) discard; paint(r.y);
-}`.replace('OUT', '0.75').replace('IN', '1.02');
+}`.replace(/\bOUT\b/, '0.75').replace(/\bIN\b/, '1.02');
 /** How much room the picture has around the weapon. Flames say themselves how much they need (`room` in the shader, `reaches` here), so that they are never cut off at its edge. */
 const AIR = 0.5;
 /** How far flames get from the weapon at most, in tiles. goes: how fast it moves. It must not be less than what the shader works out. */

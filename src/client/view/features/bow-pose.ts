@@ -1,7 +1,7 @@
 // How someone stands with the Wooden Bow: side on, the string drawn back, and the kick when it is let go. combat.ts uses it for the body and bow.ts for the string.
 import { moveIn, type WeaponName } from '../../../rules/features/combat';
 import { clamp } from '../../../rules/numbers';
-import type { Blade } from '../../game';
+import type { Blade, More } from '../../game';
 import { tuned } from '../../tune';
 import { STRING } from '../people';
 import type { Stance } from './combat';
@@ -28,7 +28,7 @@ const DRAWN = [[0.03, 1.2], [0, 1.2], [0.05, 1.26], [0.04, 1.28]] as const;
 const UP = [0.95, 1.2] as const, drawnAt = (weapon: WeaponName, move: number) => (weapon === 'ramhorn_bow' && move === 3 ? UP : DRAWN[move]!);
 /** What a shot feels like. Each bow has numbers of its own, and ?test=feel has a slider for each. */
 const feels = (item: 'willow_bow' | 'ramhorn_bow', own: { pop: number; settle: number }) => ({
-  draw: tuned(item, 'Drawing', { turn: 1, lead: 0.16, high: 1, pull: 1, creep: 0.3, tremble: 0.005 }, { turn: ['How much the body turns', 0, 1.6], lead: ['Elbow goes ahead of the hand', 0, 0.4], high: ['How high the elbow is', 0, 1.6], pull: ['How far the string goes back', 0.4, 1.5], creep: ['Goes on straining when held', 0, 0.6], tremble: ['Trembles when held', 0, 0.05] }),
+  draw: tuned(item, 'Drawing', { turn: 1, lead: 0.16, high: 1, pull: 1, creep: 0.3, tremble: 0.005, stretch: 1, head: 1 }, { stretch: ['Body stretches', 0, 2], head: ['Head moves along', 0, 2], turn: ['How much the body turns', 0, 1.6], lead: ['Elbow goes ahead of the hand', 0, 0.4], high: ['How high the elbow is', 0, 1.6], pull: ['How far the string goes back', 0.4, 1.5], creep: ['Goes on straining when held', 0, 0.6], tremble: ['Trembles when held', 0, 0.05] }),
   release: tuned(item, 'Letting go', { ...own, tilt: 0.32, bob: 0.05, hand: 0.3, snap: 0.85, long: 1.4 }, {
     hand: ['Hand shoots back', 0, 0.8], snap: ['String and bow spring through', 0, 1.5], pop: ['Bow kicks forward', 0, 1], tilt: ['Bow tips forward', 0, 1.2], bob: ['Body bobs forward', 0, 0.3], settle: ['How long it settles, ms', 20, 250], long: ['How much stronger the last shot is', 1, 3] }),
 });
@@ -45,6 +45,20 @@ const smooth = (t: number) => t * t * (3 - 2 * t), out = (t: number) => 1 - (1 -
 export const each = (a: Stance, b: Stance, t: number) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => mix(a[i] ?? 0, b[i] ?? 0, t)) as Stance;
 const blend = (a: Blade, b: Blade, t: number): Blade => ({ yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t), loose: mix(a.loose ?? 0, b.loose ?? 0, t), straight: mix(a.straight ?? 0, b.straight ?? 0, t), pull: mix(a.pull ?? 0, b.pull ?? 0, t), elbow: [mix(a.elbow?.[0] ?? 0, b.elbow?.[0] ?? 0, t), mix(a.elbow?.[1] ?? 0.35, b.elbow?.[1] ?? 0.35, t)], fingers: mix(a.fingers ?? 0, b.fingers ?? 0, t) });
 
+/** The body and the head around a shot, on top of the stance. The feet stay where they are. */
+const still: More = { side: 0, x: 0, z: 0, give: 0, head: [0, 0, 0], free: { yaw: 0, elev: 0, far: 1, much: 0 }, feet: [[0, 0, 0, 0], [0, 0, 0, 0]] };
+const between = (a: More | null, b: More, t: number): More => (!a || t >= 1 ? b : { ...b, side: mix(a.side, b.side, t), x: mix(a.x, b.x, t), z: mix(a.z, b.z, t), give: mix(a.give, b.give, t), head: [0, 1, 2].map(i => mix(a.head[i]!, b.head[i]!, t)) as unknown as More['head'] });
+const hump = (t: number) => Math.sin(Math.PI * clamp(t)) ** 2;
+/** They gather themselves, grow tall and away from the target as the string comes back, and go on growing while they hold it. The head goes along with the shoulders first, then finds the target and lays its cheek on the string.
+ * gathers: 0 to 1 and back. t: how far it is drawn, and much: how long it is held, both from 0 to 1. follows: how far the head goes along with the body. */
+function grown(gathers: number, t: number, much: number, follows: number, { stretch, head }: { stretch: number; head: number }): More {
+  return { ...still, z: (0.7 * gathers - 1.3 * t - 0.5 * much) * stretch, give: (0.1 * gathers - 0.13 * t - 0.05 * much) * stretch, head: [0.45 * follows * head, (0.2 * gathers + 0.08 * t) * head, (0.2 * t + 0.06 * much) * head] };
+}
+/** All of that lets go at once: they shrink together, spring up again, and the head pops up to look after the arrow. since: ms since then, left: until the next shot can begin. */
+function sprung(full: More, since: number, left: number, hard: number, { stretch, head }: { stretch: number; head: number }): More {
+  const ends = 1 - smooth(clamp((since - left * 0.55) / (left * 0.45))), k = Math.exp(-since / 95) * Math.cos(since / 42) * ends, pops = hump(since / 190) * hard;
+  return { ...still, z: full.z * k, give: full.give * k + 0.05 * hump(since / 130) * hard * stretch, head: [0.14 * pops * head, full.head[1] * k - 0.24 * pops * head, full.head[2] * k] };
+}
 export const looseAt = (weapon: WeaponName, move: number) => moveIn(weapon, move).contact;
 /** How long a draw is held once the string is back, from 0 to 1. Only the last shot of a combo takes that long. */
 const strained = (goes: number, ms: number) => (goes > 300 ? smooth(clamp((ms - goes * 0.45) / (goes * 0.55))) : 0);
@@ -61,8 +75,8 @@ function flung(since: number, left: number, from: number, far: number): readonly
   const behind = from + far * gone * (1 - 0.3 * smooth(clamp((since - 45) / 170)));
   return [mix(behind, STRING.back, k), 0.05 * gone * (1 - k) + 0.16 * Math.sin(Math.PI * k), -0.1 * gone * (1 - k)];
 }
-export function drawing(weapon: WeaponName, move: number, ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
-  const goes = looseAt(weapon, move), { time } = moveIn(weapon, move), { draw, release } = feelOf(weapon), pull = move === 3 && ms < goes ? mix(fromBlade.pull ?? 0, draw.pull, out(clamp(ms / goes * 1.3))) : pullOf(weapon, move, ms), [elev, far] = drawnAt(weapon, move), last = move >= 2;
+export function drawing(weapon: WeaponName, move: number, ms: number, from: Stance, fromBlade: Blade, fromMore: More | null = null): { stance: Stance; blade: Blade; more: More } {
+  const goes = looseAt(weapon, move), { time } = moveIn(weapon, move), { draw, release } = feelOf(weapon), pull = move === 3 && ms < goes ? mix(fromBlade.pull ?? 0, draw.pull, out(clamp(ms / goes * 1.3))) : pullOf(weapon, move, ms), [elev, far] = drawnAt(weapon, move), last = move >= 2, much = last ? 1 : 0.65;
   const turned = (t: number) => mix(TURNED.on, t, draw.turn), full = turned(TURNED.full + (last ? 0.1 : 0));
   if (ms < goes) {
     // The elbow and the shoulders set off first and take the hand and the string along. Before a long draw they reach forward for it.
@@ -70,20 +84,22 @@ export function drawing(weapon: WeaponName, move: number, ms: number, from: Stan
     const start = mix(from[0], reaches ? Math.min(from[0], turned(TURNED.reach)) : from[0], k), twist = mix(start, full, t) + 0.06 * strain * draw.turn, up = out(clamp(ms / (goes * 0.65)));
     const stance = each(from, stands(twist), up); stance[0] = twist;
     const blade = blend(fromBlade, holding(twist, elev, far), up), ahead = draw.lead * Math.sin(Math.PI * clamp(ms / goes / 0.72)) * (last ? 1.25 : 1);
-    return { stance, blade: { ...blade, pull, fingers: Math.max(fromBlade.fingers ?? 0, smooth(clamp(ms / (goes * 0.3)))), elbow: [ahead, draw.high * mix(0.35, 1, out(clamp(ms / (goes * 0.4))))], elev: blade.elev + Math.sin(ms / 20) * draw.tremble * strain, glow: 0.45 * strain } };
+    const size = { stretch: draw.stretch * much, head: draw.head * much }, more = between(fromMore, grown(hump(ms / goes / (reaches ? 0.42 : 0.5)), t, strain, hump(ms / goes / 0.72), size), smooth(clamp(ms / (goes * 0.4))));
+    return { stance, more, blade: { ...blade, pull, fingers: Math.max(fromBlade.fingers ?? 0, smooth(clamp(ms / (goes * 0.3)))), elbow: [ahead, draw.high * mix(0.35, 1, out(clamp(ms / (goes * 0.4))))], elev: blade.elev + Math.sin(ms / 20) * draw.tremble * strain, glow: 0.45 * strain } };
   }
   const since = ms - goes, hard = last ? release.long : 1, settle = release.settle * (last ? 1.3 : 1), kick = spring(since, settle) * hard;
   const back = smooth(clamp((since - 120) / Math.max(120, time - goes - 130))), twist = mix(full + 0.06 * strained(goes, goes) * draw.turn, turned(TURNED.on), back), stance = stands(twist), blade = holding(twist, mix(elev, -0.06, back), mix(far, 1.1, back));
   // All of the force is in what they hold: the bow jumps on toward the target and the hand flies the other way. The body only bobs after the arrow.
   stance[1] += release.bob * hard * Math.sin(Math.min(Math.PI, since / 45));
   const held = STRING.back + STRING.pull * (draw.pull + draw.creep * strained(goes, goes));
-  return { stance, blade: { ...blade, pull, fingers: 1, hand: flung(since, time - goes, held, release.hand * hard), elbow: [0, mix(draw.high, 0.35, back)], wrist: blade.wrist - release.tilt * kick, far: blade.far + release.pop * kick, glow: 0.8 * Math.exp(-since / 60) * (last ? 1 : 0.35) } };
+  const size = { stretch: draw.stretch * much, head: draw.head * much }, more = sprung(grown(0, 1, strained(goes, goes), 0, size), since, time - goes, last ? 1.3 : 0.9, size);
+  return { stance, more, blade: { ...blade, pull, fingers: 1, hand: flung(since, time - goes, held, release.hand * hard), elbow: [0, mix(draw.high, 0.35, back)], wrist: blade.wrist - release.tilt * kick, far: blade.far + release.pop * kick, glow: 0.8 * Math.exp(-since / 60) * (last ? 1 : 0.35) } };
 }
 /** The Wooden Bow while its heavy arrow is held back, from how they stood a moment ago. ms: since it began. much: how far it is charged. t: how much of the way they go in this picture. */
-export function straining(ms: number, much: number, from: Stance, fromBlade: Blade, t: number): { stance: Stance; blade: Blade } {
+export function straining(ms: number, much: number, from: Stance, fromBlade: Blade, t: number): { stance: Stance; blade: Blade; more: More } {
   const { draw } = FEELS.willow_bow, [elev, far] = DRAWN[3], twist = mix(TURNED.on, TURNED.full + 0.1, draw.turn) + 0.06 * much * draw.turn, stance = stands(twist);
   // They lean back into it a little more the longer it is held.
   stance[1] -= 0.08 * much; stance[2]! += 1.2 * much;
   const pull = draw.pull * out(clamp(ms / 260)) + draw.creep * smooth(much);
-  return { stance: each(from, stance, t), blade: { ...blend(fromBlade, holding(twist, elev, far), t), pull, fingers: 1, elbow: [0, mix(fromBlade.elbow?.[1] ?? 0.35, draw.high, t)], glow: 0.6 * much } };
+  return { more: grown(hump(ms / 220), out(clamp(ms / 260)), much, hump(ms / 300), draw), stance: each(from, stance, t), blade: { ...blend(fromBlade, holding(twist, elev, far), t), pull, fingers: 1, elbow: [0, mix(fromBlade.elbow?.[1] ?? 0.35, draw.high, t)], glow: 0.6 * much } };
 }
