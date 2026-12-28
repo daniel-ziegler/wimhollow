@@ -1,14 +1,14 @@
 // What people can cook, in worlds with gear: what goes in the pot, which mixes of three work, and where each dish is made. What a dish does follows from its mix, see food.ts. How cooking runs is in features/cooking.ts.
 import { DISH_ITEMS, type ShiningId } from './gear-items';
-import type { FoodId } from './food';
+import type { Buffs, FoodId } from './food';
 import type { How } from './station';
 
 export type DishId = keyof typeof DISH_ITEMS;
 export const DISH_IDS = Object.keys(DISH_ITEMS) as DishId[];
 export const isDishId = (value: unknown): value is DishId => typeof value === 'string' && Object.hasOwn(DISH_ITEMS, value);
 
-/** What the pot takes: every plant that people can eat. Each has at least a dish of three of its kind. */
-export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'lantern_gourd', 'bilberry', 'button_squash', 'moon_truffle', 'heartbeet', 'buckwheat', 'edelweiss'] as const;
+/** What the pot takes: every plant that people can eat. Each has at least a dish of three of its kind, except the starlit fruit, which is for special dishes. */
+export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'lantern_gourd', 'bilberry', 'button_squash', 'moon_truffle', 'heartbeet', 'buckwheat', 'edelweiss', 'starlit_fruit'] as const;
 export type Ingredient = (typeof INGREDIENTS)[number];
 export const isIngredient = (value: unknown): value is Ingredient => INGREDIENTS.includes(value as Ingredient);
 /** How many go in at once. */
@@ -24,6 +24,8 @@ export interface Dish {
   page?: PageFrom;
   /** Where it is made. What is chopped on the board never sees a fire, see features/slicing.ts. */
   how: How;
+  /** It does this too, which no plant can. Such a dish always comes out boosted, and only one of them works at a time. */
+  special?: Buffs;
 }
 export const DISHES: Readonly<Record<DishId, Dish>> = {
   // Three of a kind: the same as eating one, but stronger.
@@ -63,6 +65,8 @@ export const DISHES: Readonly<Record<DishId, Dish>> = {
   foragers_hash: { mix: ['unicorn_carrot', 'unicorn_carrot', 'moonmorel'], how: 'pan' },
   squash_roast: { mix: ['acorn_squash', 'acorn_squash', 'bellsquash'], how: 'pan' },
   tiptoe_fritters: { mix: ['button_squash', 'button_squash', 'cloudberry'], how: 'pan' },
+  // With a starlit fruit.
+  shooting_star_pie: { mix: ['dewberry', 'cloudberry', 'starlit_fruit'], how: 'oven', special: { stars: 3 } },
 };
 
 /** The same mix always reads the same, whatever went in first. */

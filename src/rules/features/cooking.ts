@@ -108,7 +108,7 @@ export function madeDish(adventure: Adventure, player: Player, dish: DishId): bo
 const lucky = new WeakSet<Adventure>();
 export const alwaysBoost = (adventure: Adventure, on: boolean) => { if (on) lucky.add(adventure); else lucky.delete(adventure); };
 /** What comes out: the dish, or now and then a boosted one, more often the further the station has grown and the better its cook. */
-export const luckOf = (adventure: Adventure, player: Player, fire: Thing, dish: DishId | typeof FINE_SALAD): ItemId => (lucky.has(adventure) || adventure.random() < boostOf(stepOf(fire), skillOf(adventure, player).learned) ? shining(dish) : dish);
+export const luckOf = (adventure: Adventure, player: Player, fire: Thing, dish: DishId | typeof FINE_SALAD): ItemId => (lucky.has(adventure) || (dish !== FINE_SALAD && DISHES[dish].special) || adventure.random() < boostOf(stepOf(fire), skillOf(adventure, player).learned) ? shining(dish) : dish);
 
 /** Seasoned dishes of a person, by item: what went on each, the oldest first. A bag only counts, so this lies beside it. */
 const seasonedBy = (adventure: Adventure, player: Player) => (adventure.recall(seasonedOf(adventure, player)) ?? {}) as Seasoned;
