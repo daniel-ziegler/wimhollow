@@ -176,6 +176,7 @@ export const storage: Feature = {
     }
     if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1) return;
     if (isItemId(put)) {
+      if (!canPutDown(put)) { adventure.say(player, `Everyone has their own ${ITEMS[put].name}, so yours stays with you.`); return; }
       store(adventure, player, chest, { [put]: count }, from);
     } else if (isItemId(take) && hasRoom(adventure, player, take)) {
       const some = takeOut(adventure, chest, take, Math.min(count, roomOf(adventure, player, take)));
