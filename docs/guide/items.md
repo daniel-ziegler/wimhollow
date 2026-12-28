@@ -40,8 +40,6 @@ Read this before you change items, recipes, the bag or bar, equipment, placing, 
 
 **A batch** is several of the same dish in one go on the fire, as many as `batch` in `rules/station.ts` allows at each step. It takes as long as one dish and all of its ingredients, and each dish has its own chance to come out boosted. The browser offers it only for dishes that are in the recipe book, and the board makes one salad at a time.
 
-**A batch** is several of the same dish in one go on the fire, as many as `batch` in `rules/station.ts` allows at each step. It takes as long as one dish and all of its ingredients, and each dish has its own chance to come out boosted. The browser offers it only for dishes that are in the recipe book, and the board makes one salad at a time.
-
 **Spices** are the fourth plant of a dish, and any of the 16 plants can be one. Each adds one small trick for as long as the dish works (`rules/spices.ts` for words and numbers, `features/spices.ts` for how). Rules ask `hasSpice(player, plant)`. A spice never makes a dish stronger or longer and never spoils it, because the station does the first and trying things out should pay off. A dish with and one without a spice are the same item in the bag, and what is on the next one lies beside it (`Seasoned`).
 
 **A finished dish** goes straight into the bag, or onto the ground if that is full. The card that shows it has no buttons, lets clicks through and closes by itself (`CARD_MS` in `client/ui/cooking-page.ts`), because Louise doesn't want anyone to eat by accident.

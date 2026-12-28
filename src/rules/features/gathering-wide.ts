@@ -4,6 +4,7 @@ import type { ItemId } from '../items';
 import type { Land } from '../land';
 import { glowcapSpots } from '../hollow';
 import { partsOf } from '../hollow-wide';
+import { climbSpots } from '../climb';
 import { fromMountain } from '../mountain';
 import { far } from '../numbers';
 import { AMOUNTS, ON_WIDE_MOUNTAIN, placeOf, share, type Place } from './area-mix';
@@ -115,7 +116,7 @@ function purple(land: Land, salt: number): Spot[] {
   return spots;
 }
 /** Those of one kind that are up on the mountain. */
-export const upThere = (land: Land, closed: Closed, thing: string, room = 0.35): Spot[] => (!land.map.mountain ? [] : (ON_WIDE_MOUNTAIN[thing] ?? []).map(([u, v]) => fromMountain(u, v)).filter(({ x, z }) => land.isFree(x, z, room) && !closed.some(g => far(g, { x, z }) < g.radius + room)));
+export const upThere = (land: Land, closed: Closed, thing: string, room = 0.35): Spot[] => (!land.map.mountain ? [] : land.map.mountain === 'climb' ? climbSpots(thing) : (ON_WIDE_MOUNTAIN[thing] ?? []).map(([u, v]) => fromMountain(u, v))).filter(({ x, z }) => land.isFree(x, z, room) && !closed.some(g => far(g, { x, z }) < g.radius + room));
 /** Beside the start. Nothing lies in the other parts of the first trail. */
 const first = (land: Land, closed: Closed, hides: Hides, spots: Spot[], { most, apart }: { most: number; apart: number }, salt: number) => spread(spots.filter(s => stageAt(land.map, s) === 0 && toGrove(land.map, s) < -1), most, apart, salt, open(land, closed, hides));
 /** Out in the world: in each area as many as belong there, and on the mountain. */

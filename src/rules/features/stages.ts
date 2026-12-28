@@ -11,7 +11,7 @@ import type { ThingKind, ThingState } from '../things';
 import type { Player } from '../world';
 import { ARRIVES, DOOR, fromMarket } from '../market';
 import type { WorldMap } from '../map';
-import { isBeyond } from '../mountain';
+import { mountainOf } from '../mountain';
 import { fillBar, hasLookedAt, hasPlaced } from './bag';
 import { backAt, type BossKind } from './bosses/boss';
 import { cairnsIn } from './cairns';
@@ -121,7 +121,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'market', name: 'The ruined market', about: 'What is left of it, behind the door', at: () => fromMarket(ARRIVES.r, ARRIVES.u + 5), market: 'seen', gone: ['moon_piece'] },
 
   {
-    id: 'mountain', part: 'The mountain', name: 'Up the mountain', about: 'Over the bridge to the puzzle up there', at: () => ({ x: 25.4, z: 32 }), light: true, level: 6, xp: 120, solves: ['more-2'], learns: ['quilted_heart', 'crow_feather', 'domino'],
+    id: 'mountain', part: 'The mountain', name: 'Up the mountain', about: 'Over the bridge to the puzzle up there', at: a => (a.land.map.mountain === 'climb' ? mountainOf(a.land.map).beforeVeil : { x: 25.4, z: 32 }), light: true, level: 6, xp: 120, solves: ['more-2'], learns: ['quilted_heart', 'crow_feather', 'domino'],
     gets: { axe_amber: 1 }, gone: ['axe_stone'],
     bag: { birch_wood: 10, branch: 14, stone: 14, reed: 6, thistle_tuft: 8, glow_gem: 8, amber: 6, glowcap: 6, beeswax: 3, bark_curl: 2, starberry: 6 },
   },
@@ -239,7 +239,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   fillBar(adventure, player, all.own);
   hasLookedAt(adventure, player, adventure.recipesOf(player));
   const spot = stage.at?.(adventure);
-  if (spot) { const free = land.nearestFree(spot.x, spot.z); adventure.clearGround(free.x, free.z); adventure.moveTo(player, free.x, free.z); if (land.map.mountain && isBeyond(free.x, free.z)) clearMist(adventure); }
+  if (spot) { const free = land.nearestFree(spot.x, spot.z); adventure.clearGround(free.x, free.z); adventure.moveTo(player, free.x, free.z); if (land.map.mountain && mountainOf(land.map).isBeyond(free.x, free.z)) clearMist(adventure); }
   wait(500);
   if (stage.falls) nearlyBeaten(adventure, player);
 }

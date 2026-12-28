@@ -13,7 +13,7 @@ const COLORS: Record<string, readonly [string, string, string, string, string]> 
 };
 /** `vec3 flowing(vec3 painted, vec4 mask, vec2 at)`. mask: red is how far from the shore, or down a fall. Green is 1 on water that lies flat, and a half on falls. Blue is how much sun there is. */
 export function waterGlsl({ name, water }: MountainArea) {
-  const [shore, shallow, mid, deep, deepest] = COLORS[name]!, hot = name === 'springs', falls = water!.falls;
+  const [shore, shallow, mid, deep, deepest] = COLORS[name.replace('climb-', '')]!, hot = name.endsWith('springs'), falls = water!.falls;
   return /* glsl */`uniform vec4 uWind; uniform sampler2D uWater;
 /** Soft light that wanders over the water. */
 float shine(vec2 q, float t) { vec2 w = vec2(ns(q*.8 + vec2(t*.11, 4.)), ns(q*.8 + vec2(9., -t*.09)))*1.7; float a = ns(q*vec2(.9, 1.25) + w + vec2(t*.10, t*.05)), b = ns(q*vec2(1.5, 2.1) - w*.8 + vec2(-t*.08, t*.11) + 30.);
@@ -45,7 +45,7 @@ export class Vapor {
     const puff = (u: number, v: number, y: number, wide: number, high: number, thick: number) => { const { x, z } = fromMountain(u, v); root.push(x, y, z, chance()); size.push(wide, high, thick, 8 + chance() * 6); };
     for (const [u, v, r, q, y] of area.water!.pools) for (let i = 0; i < Math.round(r! * q! * 0.42) + 1; i++) { const a = chance() * 6.3, k = Math.sqrt(chance()) * 0.75; puff(u! + Math.cos(a) * r! * k, v! + Math.sin(a) * q! * k, y!, 1.5 + chance() * 1.6, 0.9 + chance() * 0.7, 0.42); }
     // Over the lake it is thin, and lies lower.
-    if (area.name === 'lake') for (let i = 0; i < 12; i++) puff(area.u - 9 + chance() * 20, area.v - 6 + chance() * 12, 0, 3.4 + chance() * 2.6, 0.9 + chance() * 0.5, 0.26);
+    if (area.name.endsWith('lake')) for (let i = 0; i < 12; i++) puff(area.u - 9 + chance() * 20, area.v - 6 + chance() * 12, area.y ?? 0, 3.4 + chance() * 2.6, 0.9 + chance() * 0.5, 0.26);
     shape.index = card.index; shape.setAttribute('position', card.getAttribute('position')); shape.instanceCount = root.length / 4;
     shape.setAttribute('aRoot', new THREE.InstancedBufferAttribute(new Float32Array(root), 4)); shape.setAttribute('aSize', new THREE.InstancedBufferAttribute(new Float32Array(size), 4));
     this.mesh = new THREE.Mesh(shape, custom(/* glsl */`in vec4 aRoot, aSize; uniform vec4 uWind; out vec2 vAt; out vec3 vWorld; out float vThick, vOwn;

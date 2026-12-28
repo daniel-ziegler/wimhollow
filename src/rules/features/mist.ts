@@ -4,7 +4,7 @@
 import type { Adventure } from '../adventure';
 import type { WorldMap } from '../map';
 import { LIGHT_AT } from '../market';
-import { BEFORE_VEIL, clearing, veilAt } from '../mountain';
+import { mountainOf } from '../mountain';
 import type { Feature } from './feature';
 import { OBJECTS } from '../objects';
 import { nearestOn, solidRadius } from '../things';
@@ -36,13 +36,13 @@ const seaAt = (misty: number) => Math.min(1, Math.max(0, (TO_SEA.from - misty) /
 export function mistAt({ size, mountain, wild }: Pick<WorldMap, 'size' | 'mountain' | 'wild'>, x: number, z: number): number {
   const wide = size / 2 - MIST.begins, dx = Math.abs(x - size / 2) - wide, dz = Math.abs(z - size / 2) - wide;
   const out = dx > 0 && dz > 0 ? Math.sqrt(dx * dx + dz * dz) : Math.max(dx, dz);
-  const mist = out / (MIST.begins - MIST.turns), open = Math.max(mountain ? clearing(x, z) : 0, wild?.coast ? seaAt(wild.coast.misty(x, z)) : 0);
+  const mist = out / (MIST.begins - MIST.turns), open = Math.max(mountain ? mountainOf({ mountain }).clearing(x, z) : 0, wild?.coast ? seaAt(wild.coast.misty(x, z)) : 0);
   return mist * (1 - open) + PARTED * open;
 }
 
 /** In tiles: up to here someone's light keeps the mist on the mountain away from their friends too, and past the second it doesn't reach. */
 export const LIGHT = { near: 6, far: 8.5 } as const;
-/** How deep in the mist on the mountain a light goes out and clears it, as `veilAt` counts. */
+/** How deep in the mist on the mountain a light goes out and clears it, as `Mountains.veilAt` counts. */
 const SPENT_AT = 0.3;
 /** Saved for the whole world once a light has cleared the mist on the mountain. */
 const CLEARED = 'mountain-mist';
@@ -58,7 +58,7 @@ const REACH = 4;
 export type MistNews = { asleep: number } | { light: number[]; cleared: boolean } | { clears: number } | { got: 'light' };
 /** The mist that is in your way here: at the edge of the world, or over the way to the mountain as far as no light reaches it. lights: everyone who has one, or null once one of them has cleared the mist on the mountain. */
 export function mistFor(map: WorldMap, x: number, z: number, lights: Iterable<{ x: number; z: number }> | null): number {
-  const edge = mistAt(map, x, z), veil = map.mountain && lights ? veilAt(x, z) : PARTED;
+  const edge = mistAt(map, x, z), veil = map.mountain && lights ? mountainOf(map).veilAt(x, z) : PARTED;
   if (veil <= edge || !lights) return edge;
   let near = Infinity;
   for (const at of lights) near = Math.min(near, Math.hypot(at.x - x, at.z - z));
@@ -150,19 +150,19 @@ const GONE = 'cleared', told = new WeakMap<Adventure, string>();
 function step(adventure: Adventure) {
   const { map } = adventure.land;
   if (!map.wild) return; // small lands without a forest would be nothing but mist
-  const carried = withLight(adventure), light = carried.map(p => p.id), spent = carried.find(p => veilAt(p.x, p.z) >= SPENT_AT);
+  const carried = withLight(adventure), light = carried.map(p => p.id), spent = carried.find(p => mountainOf(map).veilAt(p.x, p.z) >= SPENT_AT);
   if (spent) { clearMist(adventure); adventure.news('mist', { clears: spent.id } satisfies MistNews); told.set(adventure, GONE); }
   const veiled = map.mountain && !isMistCleared(adventure), lights = veiled ? carried : null;
   const news = veiled ? light.join() : GONE;
   if (map.mountain && told.get(adventure) !== news) { told.set(adventure, news); adventure.news('mist', { light, cleared: !veiled } satisfies MistNews); }
   for (const player of adventure.players.values()) {
     const { x, z } = player;
-    if (isOutside(map, x, z) && !(veiled && veilAt(x, z) >= 1)) { outside.set(player, { x, z }); continue; }
+    if (isOutside(map, x, z) && !(veiled && mountainOf(map).veilAt(x, z) >= 1)) { outside.set(player, { x, z }); continue; }
     // Someone knocked out wakes up at the start instead.
     const lost = mistFor(map, x, z, lights) >= 1;
     if (!lost || isDown(adventure, player)) continue;
     // On the mountain always in front of the bridge, also for whoever comes from the other side.
-    const from = mistAt(map, x, z) < 1 ? BEFORE_VEIL : outside.get(player) ?? nearestOutside(map, player), at = openGround(adventure, adventure.land.nearestFree(from.x, from.z), player);
+    const from = mistAt(map, x, z) < 1 ? mountainOf(map).beforeVeil : outside.get(player) ?? nearestOutside(map, player), at = openGround(adventure, adventure.land.nearestFree(from.x, from.z), player);
     adventure.moveTo(player, at.x, at.z);
     layDown(adventure, player, MIST.sleep, MIST.calm);
     adventure.news('mist', { asleep: player.id } satisfies MistNews);

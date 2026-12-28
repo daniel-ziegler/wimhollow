@@ -2,6 +2,7 @@
 import { chance } from '../forest';
 import type { Land } from '../land';
 import type { Ore } from '../mining';
+import { climbSpots } from '../climb';
 import { fromMountain } from '../mountain';
 import { far } from '../numbers';
 import { arrivalOn } from '../waterfall';
@@ -39,6 +40,6 @@ export function rockSpots(land: Land, closed: Parameters<typeof open>[1], hides:
     taken.push(...all);
     return all;
   });
-  const silver = land.map.mountain ? SILVER.map(([u, v]) => fromMountain(u, v)).filter(s => roomAround(land, s) && !closed.some(c => far(c, s) < c.radius + 1)) : [];
+  const silver = (land.map.mountain === 'climb' ? climbSpots('dawnsilver') : land.map.mountain ? SILVER.map(([u, v]) => fromMountain(u, v)) : []).filter(s => roomAround(land, s) && !closed.some(c => far(c, s) < c.radius + 1));
   return { stone: found[0]!, amber: found[1]!, dawnsilver: silver };
 }

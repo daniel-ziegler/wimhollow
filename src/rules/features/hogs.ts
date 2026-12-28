@@ -7,6 +7,7 @@ import { ROUND_MS } from '../daytime';
 import type { ItemId } from '../items';
 import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
+import { CLIMB_HOGS } from '../climb';
 import { fromMountain } from '../mountain';
 import { placeOf } from './area-mix';
 import { areDensPlanned, densOf, isDown } from './combat';
@@ -148,7 +149,7 @@ class Hogs {
     for (let apart: number = HOG.widest; homes.length < HOG.others && apart >= HOG.between; apart -= 10) homes = dens.quiet(HOG.others, HOG.fromStart, apart, HOG.peace);
     if (adventure.land.map.places) homes = [
       ...homes.slice(0, 1), ...dens.quiet(2, HOG.fromStart, HOG.between, HOG.peace, at => placeOf(adventure.land, at) === 'brook'),
-      ...SPRINGS.map(([u, v]) => fromMountain(u, v)).filter(at => this.may(at)),
+      ...(adventure.land.map.mountain === 'climb' ? CLIMB_HOGS : SPRINGS.map(([u, v]) => fromMountain(u, v))).filter(at => this.may(at)),
     ];
     for (const home of homes) this.begin(home, adventure.random() * Math.PI * 2);
   }
