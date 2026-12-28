@@ -481,8 +481,8 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     // All others are in moves/storm-dance.ts. Here is only when they go.
     { flows: true, body: ACTED, blade: [two(2.9, 0, [0.7, -0.1]), two(2.9 + Math.PI * 2, 0, [0.5, 0]), two(2.9 + Math.PI * 2, 0, [0.5, 0])], from: 0, for: 340, rest: 700, holds: 230, oomph: 1.9 },
     { flows: true, body: ACTED, blade: [two(2.6, 0, [0.5, 1]), two(2.6 + Math.PI * 2, 0, [0.4, 1]), two(2.6 + Math.PI * 2, 0, [0.4, 1])], from: 0, for: 300, rest: 700, holds: 230, rings: true, oomph: 2.2 },
-    { flows: true, body: ACTED, blade: [two(1.9, 0, [0.5, 1]), two(1.9 + Math.PI * 2, 0, [0.4, 1]), two(1.9 + Math.PI * 2, 0, [0.4, 1])], from: 0, for: 290, rest: 700, holds: 230, rings: true, oomph: 2.4 },
-    { flows: true, glows: true, body: ACTED, blade: [two(WOUND.yaw, 0, [0.5, 0]), two(WOUND.yaw + Math.PI * 2, 0, [0.4, 0]), two(WOUND.yaw + Math.PI * 2, 0, [0.4, 0])], from: 125, for: 215, rest: 700, holds: 110, oomph: 1.9 },
+    { flows: true, body: ACTED, blade: [two(1.9, 0, [0.5, 1]), two(1.9 + Math.PI * 2, 0, [0.4, 1]), two(1.9 + Math.PI * 2, 0, [0.4, 1])], from: 0, for: 250, rest: 700, holds: 230, rings: true, oomph: 2.4 },
+    { flows: true, glows: true, body: ACTED, blade: [two(WOUND.yaw, 0, [0.5, 0]), two(WOUND.yaw + Math.PI * 2, 0, [0.4, 0]), two(WOUND.yaw + Math.PI * 2, 0, [0.4, 0])], from: 25, for: 185, rest: 700, holds: 110, oomph: 1.9 },
     { flows: true, glows: true, body: ACTED, blade: [two(-2.4, 0, [0.5, 0]), two(-2.4 + Math.PI * 2, 0, [0.4, 0]), two(-2.4 + Math.PI * 2, 0, [0.4, 0])], from: 0, for: 430, rest: 740, holds: 360, rings: true, oomph: 3.4 },
     { thrust: true, body: [CHARGE, [0.75, 0.34, 3.4, 1.6, 0, 0, 0, 0], [0.5, 0.2, 2.6, 1.2, 0, 0, 0, 0]], blade: [CHARGE_BLADE, two(-Math.PI, 0.04, [-0.3, -0.2], 1.6), two(-Math.PI, 0.12, [-0.45, -0.25], 1.35)], from: 50, for: 45, rest: 330, holds: 60, oomph: 1.3 },
   ],
