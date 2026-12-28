@@ -178,6 +178,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Each person's look, picked on their first visit | `look.ts` | `client/view/dress.ts`, `hoods.ts` | `client/ui/colors.ts` |
 | Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
 | The patchwork board, only in the world `gear` | `patchwork.ts`, `../patchwork.ts` | | `patchwork.ts`, `ui/board-text.ts` |
+| The order in which patches come, step by step, for each person, only in the world `gear` | `../patch-order.ts`, `patch-steps.ts`, `patch-lessons.ts`, `teaching.ts` | | `patch-lessons.ts`, `client/tags-shown.ts` |
 | Patches between two pieces of gear: what sets off what, only in the world `gear` | `between.ts`, `between-try.ts` to try them, `feel-try.ts` for `?test=feel` | `between.ts`, the light from one piece to the other and on the blade | `between.ts`, `between-try.ts` |
 | Spirit energy, what Shift does with it, and the patches that change it, only in worlds with gear | `../spirit.ts`, `spirit.ts`, `release.ts`, `energy.ts` | `client/spirit.ts` | `spirit.ts` |
 | Chains of patches that set each other off, only in the world `gear` | `chains.ts` | `between.ts` | `between.ts`, the row of chips in `feel-try.ts` |
@@ -202,11 +203,13 @@ Each feature has its own files, already connected. Change only your own feature'
 | Areas with one kind of enemy, and the imp camps, only in the world `wide` | `regions.ts` | `regions.ts` | |
 | What lies and lives in each area, only in the world `wide` | `area-mix.ts` | | |
 | The divided land, only in the world `divided`, which nobody is asked to play in yet (`/?alone&world=divided`): a start on a plateau with a deep river around it, two bridges out, areas parted by rivers, rocks and steps, and a level for each. See `docs/guide/land.md` | `../divided-map.ts`, `../divided-land.ts`, levels in `../hard-places.ts` | `client/view/coast/drops.ts` for steps down in the land | |
-| Old stones at the edge of hard areas, Wim's warnings, and hiding places to look into, only in the world `wide` | `borders.ts`, `../hard-places.ts`, `finds.ts` | shapes in `regions.ts` and `finds.ts` | `companion.ts` |
+| Old stones at the edge of hard areas, Wim's warnings, and hiding places to look into, only in the world `wide` | `borders.ts`, `../hard-places.ts`, `finds.ts` | shapes in `regions.ts`, `finds.ts` and `hideaway-shapes.ts` | `companion.ts` |
 | What the six elements put on enemies, and how Wind strengthens the others, only with the newer gear (`/?test=stoked`) | `stacks.ts`, described in `../elementals.ts` | `stacks.ts` | sliders in `stack-knobs.ts` |
 | Mining, only in the world `gear`: rocks, pickaxes, rare finds | `mining.ts`, `mining-spots.ts`, `../mining.ts` | `mining.ts`, all of it in `client/mining/` | `mining.ts` |
 | Cutting wood, only in the world `gear`: any tree, axes, what falls out of them | `chopping.ts`, `../chopping.ts` | `chopping.ts`, all of it in `client/chopping/` | `chopping.ts` |
 | Eating, only in worlds with gear: each plant has a buff of its own, up to three foods work at once, and people can eat at any time (`/?test=buffs`) | `food.ts`, `fed.ts`, numbers in `../food.ts` | `food.ts`, `client/view/food-lights.ts` | `food.ts`, `ui/buff-signs.ts` |
+| The bee of Honey-Glazed Carrots, which helps what grows in planters, only in worlds with gear (`/?test=honey`) | `bee.ts` | `bee.ts` | |
+| What the sausage, egg and cheese that enemies drop do in a fight once cooked, only in worlds with gear (`/?test=larder`) | `larder.ts`, `lure.ts` | `larder.ts` | |
 | Farming, only in the world `gear`: planters, garden plots, the pail, crops and where they grow wild | `farming.ts`, `wild-crops.ts`, `../crops.ts` | `farming.ts`, `../planter.ts`, `../crops.ts` | `farming.ts` |
 | Cooking, only in worlds with gear: the station that grows from a pot to a kitchen in four steps, dishes, spices, and the recipe book that everyone shares. Bosses and wild plants bring its pages (`findPage`). Everyone has a cooking level of their own, `../cooks.ts` (`WORLD=gear SHOW=station AT=53.2,67.6 npm run try`) | `cooking.ts`, `../station.ts`, `../dishes.ts` | `cooking.ts`, `../kitchen.ts`, `../dishes.ts` | `cooking.ts` |
 | Spices: the fourth plant in a dish, each with one small trick while the dish works, only in worlds with gear (`/?test=spices`) | `spices.ts`, words and numbers in `../spices.ts` | `spices.ts` | `cooking.ts`, `food.ts` |

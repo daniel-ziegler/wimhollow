@@ -19,6 +19,7 @@ import { rankOf, TIER_IDS, TIERS, TRAIT_IDS, TRAITS, type TierId, type TraitId }
 import { REMADE_KINDS, readRemade, remadeKnobs, remadeMoved, remadeText, remadeWords } from './remade-knobs';
 import { RARER } from '../../../rules/features/drops';
 import { FIRST } from '../../../rules/features/bosses/alike';
+import { LAND } from '../../view/features/land-marks';
 import { REMADE, useRemade } from '../../../rules/features/kinds/remade';
 import { readThread, threadKnobs, threadMoved, threadMoves, threadWords } from './thread-knobs';
 import { readSpread, spreadKnobs, spreadMoved, spreadMoves, spreadWords } from './spread-knobs';
@@ -41,7 +42,7 @@ import { hitNumbers } from './hit-numbers';
 import { feelKnobs, inWords, isMoved, movedKnobs, movedText, movedWords, readMoved, sliderLine, type Slider } from './feel-knobs';
 import { handOver } from './hand-over';
 import { slowButtons } from './slow';
-import { onWearBoard } from './patchwork-sum-try';
+import { patchTry } from './patchwork-sum-try';
 import { afterFreeze, button, inside, marking, none, pick, row } from './try-parts';
 import { knobsOf } from '../../tune';
 import { HELPING } from '../../../rules/helping';
@@ -55,6 +56,7 @@ import type { App } from './screen';
 import { clearView, foot, section, unfoldNamed } from '../sides';
 import { USUAL, waysText } from '../../view/features/rank-ways';
 import { endlessWaves } from './endless';
+import { foodTry } from './food-try';
 import { onQuickGear } from '../quick-gear';
 import { HIT_LOOKS, hitKnobs, hitLook, type HitLook } from '../../view/features/hit-looks';
 import { HANGS } from '../../view/features/combat';
@@ -150,7 +152,9 @@ export function feelPage(app: App) {
     next = unsewn(withQuiver(next, wish, shelved));
     if (next.board) {
       feel = wish = next; bare.clear();
-      if (about && about.id !== 'patch-tips' && readFeel(about.feel)?.board !== feel.board) about = null;
+      const theirs = about && readFeel(about.feel)?.board, few = (id: string | null | undefined) => (PANEL_BOARDS as readonly unknown[]).includes(id);
+      // The buttons for few and many patches stay with their entry.
+      if (about && about.id !== 'patch-tips' && theirs !== feel.board && !(few(theirs) && few(feel.board))) about = null;
       app.ask('testing', { feel, bare: [] }); mark(); lay();
       return;
     }
@@ -190,7 +194,7 @@ export function feelPage(app: App) {
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
     if (friends !== friendsFor(f)) befriend(friendsFor(f));
     useRemade(true);
-    meet(crowdFor(f)); tell(f); clearView(); unfoldNamed(f.line); unfoldNew(f); if (f.waves) waves.start();
+    meet(crowdFor(f)); tell(f); clearView(); unfoldNamed(f.line); unfoldNew(f); if (f.waves) waves.start(); if (f.food) foods.pack();
   });
   marks.push(() => askAbout(about && { id: about.id, says: about.name }));
 
@@ -198,6 +202,7 @@ export function feelPage(app: App) {
     gear: () => ({ key: [textOf(feel), ...bare, mixText()].join(' '), items: [bare.has('weapon') ? null : feel.weapon, feel.offhand, feel.pendant, bare.has('boots') ? null : feel.boots, ...JOINT_IDS.map(j => feel.joints[j]), ...(feel.suns ?? []), ...(feel.tops ? ['spinning_top' as const] : []), ...(feel.ways ?? [])].filter(item => item != null) }),
     back: () => { befriend(friends); meet(crowd); },
   });
+  const foods = foodTry({ app, parts: { marks, mark, pressed }, waves });
   const upper = (text: string) => text.replace(/^./, c => c.toUpperCase());
   /** One more with each press. It says how many there are. */
   const spawns = (name: () => string, count: () => number, act: () => void) => {
@@ -245,7 +250,8 @@ export function feelPage(app: App) {
   fresh.append(...REMADE_KINDS.map(kind => newOne(kind, () => upper(plainOf(kind).one), [['One', kind], ['Three', `${kind}*3`], ['With others', kind === 'cub' ? 'cub*2,hive,imp*2' : `${kind},imp*3`]])),
     newOne('bellwether', () => (REMADE.on ? 'Tollstorm, a giant' : 'Bellwether, a giant'), [['Fight it', 'bellwether']]));
   const unfoldNew = (f: Fresh | null) => { for (const [kind, fold] of folds) if (f?.remade) fold.open = f.remade === kind; };
-  fights.prepend(versions, fresh);
+  const lands = row('Where an attack lands', ...([true, false] as const).map(on => pressed(button(on ? 'Shows what lands' : 'Plain circles', () => { LAND.on = on; mark(); remember(); }), () => LAND.on === on))).part;
+  fights.prepend(versions, lands, fresh);
   // One attack by itself, from any of them, with the tier and traits picked above. Once more on the same one ends it.
   const shown = document.createElement('p');
   marks.push(() => { const { only } = crowd; shown.textContent = only ? `${attacksOf(only.of).find(([id]) => id === only.attack)![1].tip ?? ''} You can’t fall, and neither can it. Slow it down with the speeds at the bottom.`.trim() : ''; shown.hidden = !only; });
@@ -308,7 +314,8 @@ export function feelPage(app: App) {
   const bonuses = document.createElement('div'); bonuses.className = 'does';
   marks.push(() => { bonuses.innerHTML = gainsOf(boardOfFeel(feel)!).tags.map(t => `<p><b>${t.name} ${t.count}</b>${t.next ? `, next at ${t.next}` : ''}${t.steps.filter(s => s.on).map(s => `<br>${s.at}: ${s.lines.join('<br>')}`).join('')}</p>`).join(''); });
   const boards = (name: string, ids: readonly Parameters<typeof sewnFeel>[0][]) => row(name, ...ids.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part, elsewhere: readonly string[] = [...TAG_BOARDS, ...PANEL_BOARDS, ...AREA_BOARDS, ...ELEMENT_BOARDS.flat()];
-  onWearBoard({ put: id => wear(sewnFeel(id)), now: () => feel.board });
+  const panel = patchTry({ put: id => wear(sewnFeel(id)), now: () => feel.board });
+  marks.push(panel.again);
   const open = button('Open the patchwork', () => app.ask('testing', { sees: true }));
 
   picks('weapon', 'Weapon', choicesNow('weapon'));
@@ -396,6 +403,7 @@ export function feelPage(app: App) {
   section({ id: 'fight', name: 'Enemies', side: 'right', element: fights });
   section({ id: 'reacts', name: 'Enemy settings', side: 'right', element: reacts.element });
   section({ id: 'gear', name: 'Gear', side: 'right', element: gear });
+  section({ id: 'food', name: 'Food', side: 'right', element: foods.element });
   section({ id: 'patches', name: 'Patches', side: 'right', element: patched });
   unfoldNew(about);
   if (about && !query.has('feel')) unfoldNamed(about.line);
@@ -459,13 +467,13 @@ export function feelPage(app: App) {
 
   mark(); lay();
   return {
-    welcome() { if (!started) { started = true; setTimeout(() => { app.ask('testing', { feel }); if (waves.asked) waves.start(); else app.ask('testing', { meet: crowdText(crowd) }); if (friends) app.ask('testing', { friends }); if (froze) app.say(frozeSays); else if (about) tell(about); }, 300); } },
+    welcome() { if (!started) { started = true; setTimeout(() => { app.ask('testing', { feel }); if (waves.asked) waves.start(); else app.ask('testing', { meet: crowdText(crowd) }); if (about?.food) foods.pack(); if (friends) app.ask('testing', { friends }); if (froze) app.say(frozeSays); else if (about) tell(about); }, 300); } },
     frame(now: number) {
       const inBag = !!document.querySelector('#bag:not([hidden])'); document.body.classList.toggle('in-bag', inBag);
       // The bag lets nothing behind it be used, and these sliders stand beside it.
       if (inBag && besideBag()) { const side = document.querySelector<HTMLElement>('#side')!; if (side.inert) side.inert = false; }
-
-      numbers.frame(now); mixes.frame(); waves.frame(); watched.hits += fight.happened.filter(h => h.t === 'hit').length;
+      panel.show(inBag ? about?.id ?? null : null);
+      numbers.frame(now); mixes.frame(); waves.frame(); foods.frame(); watched.hits += fight.happened.filter(h => h.t === 'hit').length;
       const swing = fight.swings.get(app.game.you), at = swing ? swing.move + (swing.finale ?? 0) : -1;
       if (swing && swing !== latest) { latest = swing; if (at === 0) sum = 0; }
       if (at !== move && (at >= 0 || now - last > 900)) { move = at; knobs.hit(at); pips.forEach((pip, i) => { pip.classList.toggle('now', i === at); pip.classList.toggle('done', i < at); }); }

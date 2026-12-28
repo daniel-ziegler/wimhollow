@@ -8,7 +8,9 @@ import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
 import { SPICE } from '../spices';
 import { fedOf } from './fed';
+import { lureOf } from './lure';
 import { grudgesOf } from './grudges';
+import { QUICK } from './kinds/kind';
 import { blowOf, fullHealth, kindOf, paceOf, type ImpKind } from './kinds';
 import { REMADE } from './kinds/remade';
 import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
@@ -122,12 +124,12 @@ export const LEASH = { more: 6, close: 3, minds: 3200, heals: 200, part: 0.05, t
 const HOLLOW_EDGE = { people: 0.5, enemy: 0.8 } as const;
 /** It can give up in these. It ends an attack first. */
 const FREE: ReadonlySet<ImpState> = new Set(['idle', 'chase', 'lurk', 'peek', 'rush', 'gather']);
+/** lately: whoever tried to attack this recently still wants to. keeps: a blow or a few steps in between, up to this long, don't cost anybody their place. */
+const ASKS = { lately: 100, keeps: 4000 };
 /** What an attack begins with, and all that belongs to one. */
 const BEGINS: ReadonlySet<ImpState> = new Set(['wind', 'peek', 'snarl', 'bounce', 'emerge', 'crouch']);
 const ATTACKS: ReadonlySet<ImpState> = new Set([...BEGINS, 'pounce', 'slash', 'spring', 'snap', 'blow', 'slap']);
 
-/** A mad one winds up in this part of its usual time. */
-const QUICK = 0.7;
 /** How long it winds up, in milliseconds. */
 export const windOf = (imp: { readonly kind: ImpKind; readonly mad: boolean }) => kindOf(imp).wind * (imp.mad ? QUICK : 1);
 /** After a stun, nothing stuns the same enemy again for this long, in milliseconds. So nobody can keep one from ever doing anything. */
@@ -221,10 +223,30 @@ export class Imps {
     if (state === 'tired') { imp.row = 0; imp.mad = false; }
   }
 
-  /** Whether it has to wait before it begins to attack, because enough others attack the same person. Only while new versions are tried, see remade.ts. */
+  /** Since when each has waited for its turn to attack, and when it last tried to. */
+  private readonly asks = new WeakMap<Imp, { since: number; last: number }>();
+  /** Whether it has to wait before it begins to attack, because enough others attack the same person, or have waited longer. Only while new versions are tried, see remade.ts. */
   private waits(imp: Imp, state: ImpState): boolean {
-    if (!REMADE.on || !BEGINS.has(state) || !FREE.has(imp.state) || imp.target === null) return false;
-    return [...this.all.values()].filter(o => o !== imp && o.target === imp.target && (ATTACKS.has(o.state) || (o.kind === 'whirl' && o.state === 'rush'))).length >= REMADE.most;
+    if (!REMADE.on || imp.target === null || !BEGINS.has(state) || !(FREE.has(imp.state) || imp.state === 'toot' || imp.state === 'hurt')) return false;
+    if (this.attacks(imp)) return this.isTheirTurn(imp);
+    const { now } = this.adventure, asked = this.asks.get(imp), ask = { since: asked && now - asked.last < ASKS.keeps ? asked.since : now, last: now };
+    const others = [...this.all.values()].filter(o => o !== imp && o.target === imp.target && o.state !== 'dead');
+    const first = others.filter(o => { const other = this.asks.get(o); return !this.attacks(o) && other && now - other.last <= ASKS.lately && (other.since < ask.since || (other.since === ask.since && o.id < imp.id)); });
+    const waits = others.filter(o => this.attacks(o)).length + first.length >= REMADE.most;
+    if (waits) this.asks.set(imp, ask); else this.asks.delete(imp);
+    return waits;
+  }
+  /** Whether as many others as may already attack the person it is after. */
+  private isTheirTurn(imp: Imp, who = imp.target): boolean {
+    if (!REMADE.on || who === null) return false;
+    return [...this.all.values()].filter(o => o !== imp && o.target === who && this.attacks(o)).length >= REMADE.most;
+  }
+  private attacks(imp: Imp): boolean { return ATTACKS.has(imp.state) || (imp.kind === 'whirl' && imp.state === 'rush'); }
+  /** It goes for this person from now on. In the middle of an attack it finishes that first if as many as may already attack them, except after a taunt. */
+  turnTo(imp: Imp, who: number) {
+    const was = this.target(imp);
+    if (this.adventure.gear && was && was.id !== who && this.attacks(imp) && this.canFight(imp, was) && this.isTheirTurn(imp, who) && !grudgesOf(this.adventure).tauntOn(imp.id)) return;
+    imp.target = who;
   }
 
   /** Where it was at a moment, for someone who saw it late. */
@@ -313,9 +335,12 @@ export class Imps {
 
   /** It goes for whoever it has the biggest grudge against. That ends where its leash does, but a taunt pulls it along, also from its way home. */
   private resent(imp: Imp) {
-    const grudges = grudgesOf(this.adventure), who = grudges.against(imp.id), taunted = grudges.tauntOn(imp.id) !== undefined;
+    const grudges = grudgesOf(this.adventure), taunted = grudges.tauntOn(imp.id) !== undefined;
+    // The smell of a sausage counts for more than a grudge, but not for more than a taunt.
+    const smells = !taunted && imp.target !== null && SMALL.has(imp.kind) && tierOf(imp.rank) !== 'elite' && tierOf(imp.rank) !== 'champion' ? lureOf(imp, this.adventure.players.values(), p => this.mayGoFor(imp, p) && this.keeps(imp, p)) : undefined;
+    const who = smells ?? grudges.against(imp.id);
     if (!who || imp.going || !this.mayGoFor(imp, who) || imp.state === 'dead' || !(taunted || (!imp.returning && this.keeps(imp, who)))) return;
-    imp.target = who.id;
+    this.turnTo(imp, who.id);
     if (!taunted) return;
     imp.provoked = this.adventure.now; imp.returning = false;
     if (imp.state === 'idle') this.set(imp, 'chase');
@@ -357,7 +382,11 @@ export class Imps {
     if (who && this.keeps(imp, who)) return false;
     // A friend who fought it too, or whom it sees, is next.
     const { sight } = this.ranges(imp), next = [...this.adventure.players.values()].filter(p => p.id !== imp.target && this.canFight(imp, p) && this.keeps(imp, p) && (imp.hitBy.has(this.adventure.key(p)) || (far(p, imp) < sight && this.sees(imp, p))));
-    if (next.length) { imp.target = next.sort((a, b) => far(a, imp) - far(b, imp))[0]!.id; return false; }
+    if (next.length) {
+      imp.target = next.sort((a, b) => far(a, imp) - far(b, imp))[0]!.id;
+      if (this.attacks(imp) && this.isTheirTurn(imp)) this.set(imp, imp.state === 'rush' ? 'tired' : 'chase');
+      return false;
+    }
     // Out of breath first.
     if (imp.state === 'rush') { this.set(imp, 'tired'); return false; }
     this.calm(imp); imp.returning = true;
@@ -529,7 +558,8 @@ export class Imps {
         const k = slides(reacts.slide); imp.vx *= k; imp.vz *= k;
         if (t < (imp.mad ? SHAKES : own.hurt) * reacts.dazed) break;
         const at = this.target(imp);
-        if (imp.mad && at) { imp.dir = to(at); this.set(imp, own.strikesBack ?? 'wind'); } else { imp.mad = false; this.set(imp, 'chase'); }
+        // One that had enough strikes back, but not while two others are at it already.
+        if (imp.mad && at && !this.isTheirTurn(imp)) { imp.dir = to(at); this.set(imp, own.strikesBack ?? 'wind'); } else { imp.mad = false; this.set(imp, 'chase'); }
         break;
       }
       // It starts afresh: whatever it was up to is forgotten.

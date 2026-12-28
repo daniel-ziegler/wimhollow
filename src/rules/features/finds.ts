@@ -1,68 +1,108 @@
-// Hiding places out in the wild, off the paths, in worlds with gear on land with areas: huge buds between the giant flowers, hollow logs in the woods and toppled caps in the Hollow.
+// Hiding places out in the wild, off the paths, in worlds with gear on land with areas: each kind of place has one, two or three looks of its own, on the beach and the mountain too.
 // Whoever looks inside finds a crop of that place with a seed for the farm, and something else. They fill up again.
 import type { Adventure } from '../adventure';
-import { AREAS_WITH_BUDS, HIDEAWAY, type HideawayLook } from '../hideaways';
+import { HIDEAWAY, type HideawayLook } from '../hideaways';
 import { chance } from '../forest';
 import { CROPS, type CropId } from '../crops';
 import type { ItemId } from '../items';
+import type { Land } from '../land';
+import { fromMountain, isBeyond, roomIn } from '../mountain';
 import { far } from '../numbers';
 import type { Player } from '../world';
-import { placeOf, share, type Place } from './area-mix';
+import { ON_WIDE_MOUNTAIN, peakAt, placeOf, share, type Place } from './area-mix';
 import { findPage } from './cooking';
 import { luckyFind } from './drops';
 import type { Feature } from './feature';
 import { behindGrand, closedWithGear, hidden } from './gathering';
 import { isOut } from './gathering-wide';
-import { inHollow, open, type Spot } from './gathering-spots';
+import { inHollow, open, spread, type Spot } from './gathering-spots';
 import { isIntro } from './guide-steps';
 import { gainXp, XP } from './levels';
 
 /** Raise it after a change to where they are: worlds that people play in then get them anew. Saved as a note. */
-const ROUND = 1, NOTE = 'finds:round';
-/** How many are in each place. Most are between the giant flowers, where people looked around and found little. */
-const MANY: { readonly [P in Place]?: number } = { meadow: 16, flowers: 16, giants: 7, birches: 7, brook: 6, hollow: 8, caps: 7, glow: 6, shelves: 6, puffs: 7 };
-/** What can be in one of each place: a crop that grows there, and one of the other things. */
-const HOLDS: { readonly [P in Place]?: { readonly crops: readonly CropId[]; readonly things: readonly { readonly [I in ItemId]?: number }[] } } = {
-  meadow: { crops: ['dewberry', 'starberry', 'unicorn_carrot'], things: [{ golden_acorn: 1 }, { branch: 4 }, { soft_fur: 1 }] },
-  flowers: { crops: ['bellsquash', 'starberry'], things: [{ beeswax: 2 }, { gem_seed: 2 }, { glow_gem: 3 }, { golden_acorn: 1 }] },
-  giants: { crops: ['acorn_squash', 'unicorn_carrot'], things: [{ golden_acorn: 2 }, { soft_fur: 2 }] },
-  birches: { crops: ['elderberry', 'starberry'], things: [{ whirl_feather: 1 }, { golden_acorn: 1 }] },
-  brook: { crops: ['lantern_gourd', 'dewberry'], things: [{ reed: 3 }, { wobble_stone: 1 }] },
-  hollow: { crops: ['bilberry', 'moonmorel'], things: [{ glowcap: 3 }, { moon_moss: 1 }] },
-  caps: { crops: ['button_squash', 'bilberry'], things: [{ wobble_stone: 1 }, { rose_truffle: 1 }] },
-  glow: { crops: ['moon_truffle', 'moonmorel'], things: [{ glowcap: 4 }, { bell_petal: 1 }] },
-  shelves: { crops: ['heartbeet', 'moonmorel'], things: [{ moon_moss: 2 }, { thistle_tuft: 2 }] },
-  puffs: { crops: ['buckwheat', 'bilberry'], things: [{ whirl_feather: 1 }, { glowcap: 3 }] },
+const ROUND = 2, NOTE = 'finds:round';
+/** The places of area-mix.ts, the sand, and the areas of the mountain. */
+type Where = Place | 'beach' | `peak-${string}`;
+interface Holds { /** How many there are. Most are between the giant flowers, where people looked around and found little. */ readonly many: number; /** They take turns. */ readonly looks: readonly HideawayLook[]; /** What can be in one: a crop that grows there, and one of the other things. */ readonly crops: readonly CropId[]; readonly things: readonly { readonly [I in ItemId]?: number }[] }
+const down: Holds = { many: 3, looks: ['downnest', 'burrow'], crops: ['dewberry', 'unicorn_carrot'], things: [{ soft_fur: 2 }, { golden_acorn: 1 }] };
+const HOLDS: { readonly [W in Where]?: Holds } = {
+  meadow: { many: 16, looks: ['log'], crops: ['dewberry', 'starberry', 'unicorn_carrot'], things: [{ golden_acorn: 1 }, { branch: 4 }, { soft_fur: 1 }] },
+  flowers: { many: 16, looks: ['bud', 'bell', 'seedpod'], crops: ['bellsquash', 'starberry'], things: [{ beeswax: 2 }, { gem_seed: 2 }, { glow_gem: 3 }, { golden_acorn: 1 }] },
+  giants: { many: 9, looks: ['root', 'giantacorn', 'log'], crops: ['acorn_squash', 'unicorn_carrot'], things: [{ golden_acorn: 2 }, { soft_fur: 2 }] },
+  birches: { many: 9, looks: ['birchstump', 'leafpile', 'log'], crops: ['elderberry', 'starberry'], things: [{ whirl_feather: 1 }, { golden_acorn: 1 }] },
+  brook: { many: 7, looks: ['nook', 'log'], crops: ['lantern_gourd', 'dewberry'], things: [{ reed: 3 }, { wobble_stone: 1 }] },
+  'region-honey': { many: 3, looks: ['comb', 'honeyjar'], crops: ['starberry', 'bellsquash'], things: [{ beeswax: 3 }, { glow_gem: 2 }] },
+  'region-down': down, 'region-down2': down,
+  beach: { many: 8, looks: ['barrel', 'spiralshell'], crops: ['starberry', 'dewberry'], things: [{ reed: 3 }, { glow_gem: 2 }, { amber: 1 }] },
+  hollow: { many: 8, looks: ['cap'], crops: ['bilberry', 'moonmorel'], things: [{ glowcap: 3 }, { moon_moss: 1 }] },
+  caps: { many: 8, looks: ['trumpet', 'cap'], crops: ['button_squash', 'bilberry'], things: [{ wobble_stone: 1 }, { rose_truffle: 1 }] },
+  glow: { many: 7, looks: ['lampod', 'glowstone'], crops: ['moon_truffle', 'moonmorel'], things: [{ glowcap: 4 }, { bell_petal: 1 }] },
+  shelves: { many: 7, looks: ['shelfstump', 'fallenshelf'], crops: ['heartbeet', 'moonmorel'], things: [{ moon_moss: 2 }, { thistle_tuft: 2 }] },
+  puffs: { many: 8, looks: ['crackedpuff', 'puffnest'], crops: ['buckwheat', 'bilberry'], things: [{ whirl_feather: 1 }, { glowcap: 3 }] },
+  'peak-pillars': { many: 3, looks: ['cairnniche', 'cloudnest'], crops: ['cloudberry', 'edelweiss'], things: [{ cloud_wool: 1 }, { whirl_feather: 1 }] },
+  'peak-larch': { many: 3, looks: ['needleheap', 'nest'], crops: ['cloudberry'], things: [{ golden_acorn: 2 }, { horn_chip: 1 }] },
+  'peak-springs': { many: 3, looks: ['steamcone', 'warmbowl'], crops: ['cloudberry'], things: [{ glow_gem: 3 }, { reed: 3 }] },
+  'peak-firs': { many: 3, looks: ['snowhole', 'bigcone'], crops: ['cloudberry', 'edelweiss'], things: [{ ice_shard: 2 }, { cloud_wool: 1 }] },
+  'peak-crystal': { many: 3, looks: ['geode', 'crystalnook'], crops: ['edelweiss'], things: [{ ice_shard: 2 }, { iron_nugget: 1 }] },
+  'peak-lake': { many: 3, looks: ['iceblock', 'icehole'], crops: ['edelweiss', 'cloudberry'], things: [{ ice_shard: 2 }, { reed: 3 }] },
 };
+const whereIs = (land: Land, at: Spot): Where => { if (land.map.mountain && isBeyond(at.x, at.z)) return `peak-${peakAt(at)?.id ?? 'first'}`; return (land.map.wild?.coast?.sand(at.x, at.z) ?? 0) > 0 ? 'beach' : placeOf(land, at); };
 /** In tiles: how finely spots are tried, how far off the paths and from the start they are, and how near people share what one holds. */
-const WHERE = { fine: 4, path: 3.2, start: 45, shares: 8 } as const;
+const WHERE = { fine: 4, path: 3.2, start: 45, shares: 8, /** From the water and the grass, on the beach. */ sand: 1.2, /** On the mountain, from what lies there on level ground, and from cliffs and trees. */ beside: [1.8, 2.5, 3.2], room: 0.65 } as const;
 /** How often there is a page of a recipe in one too, or a lucky find that this person doesn't have. */
 const PAGE = 0.2, LUCKY = 0.1;
-/** What each person finds on top in the first of each look. */
+const OLDEST: ReadonlySet<string> = new Set<HideawayLook>(['bud', 'log', 'cap']);
+/** Kept once somebody jumped to a subbiome to look the world over, who then sees them before the first trail is through. */
+const EARLY = 'finds:early';
+export const layEarly = (adventure: Adventure) => { if (!adventure.recall(EARLY)) adventure.remember(EARLY, true); };
+/** What each person finds on top in the first of each of the oldest three. */
 const FIRST: { readonly [I in ItemId]?: number } = { golden_acorn: 1 };
 
-const lookFor = (adventure: Adventure, at: Spot): HideawayLook => (inHollow(adventure.land, at) > 0.5 ? 'cap' : AREAS_WITH_BUDS.some(p => p === placeOf(adventure.land, at)) ? 'bud' : 'log');
+/** Up there only the drawing knows where the ground is level, so they lie a few steps from what was put there by hand. If the mountain changes, they go along with that. */
+function onPeaks(land: Land): Map<Where, Spot[]> {
+  const known = Object.values(ON_WIDE_MOUNTAIN).flat(), found = new Map<Where, Spot[]>();
+  if (!land.map.mountain) return found;
+  for (const [u, v] of known) for (const out of WHERE.beside) for (let i = 0; i < 8; i++) {
+    const a = u + out * TURNS[i]![0], b = v + out * TURNS[i]![1], spot = fromMountain(a, b), where = whereIs(land, spot), room = where === 'peak-pillars' ? 0 : WHERE.room; // hardly any room between the pillars
+    // Not behind a tree, which would hide it from the camera.
+    if (/larch|firs/.test(where) && [-0.8, 0, 0.8].some(x => [1.5, 2.5].some(y => roomIn(a + x, b + y) <= 0.05))) continue;
+    if (!HOLDS[where] || TURNS.some(([x, y]) => roomIn(a + x * room, b + y * room) < 0.4) || known.some(([x, y]) => Math.hypot(x - a, y - b) < 1.7)) continue;
+    const there = found.get(where);
+    if (there) there.push(spot); else found.set(where, [spot]);
+  }
+  return found;
+}
+const TURNS = [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]] as const;
 
 /** Goes over the whole land, so it rests after a few rows and after each place, or everyone would notice. All of them come at once at the end, so a world that closes in between has either the old ones or the new ones. */
 function* lay(adventure: Adventure): Generator<void, void> {
-  const { land } = adventure, { size, wild, spawn } = land.map, spots = new Map<Place, Spot[]>(), { fine } = WHERE;
+  const { land } = adventure, { size, wild, spawn } = land.map, spots = new Map<Place, Spot[]>(), sand: Spot[] = [], { coast } = land.map.wild!, { fine } = WHERE;
   for (let z = 0; z < size; z += fine) {
     if (z % (fine * 6) === 0) yield;
     for (let x = 0; x < size; x += fine) {
       const spot = { x: Math.round((x + chance(x, z, 971) * fine) * 100) / 100, z: Math.round((z + chance(x, z, 972) * fine) * 100) / 100 };
+      if (coast && coast.sand(spot.x, spot.z) > WHERE.sand && coast.land(spot.x, spot.z) > WHERE.sand && far(spot, spawn) > WHERE.start) { sand.push(spot); continue; }
       if (land.beyond(spot.x, spot.z) || wild!.path(spot.x, spot.z) < WHERE.path || wild!.shore(spot.x, spot.z) < 1.5 || far(spot, spawn) < WHERE.start || !isOut(land, spot)) continue;
       const place = placeOf(land, spot), there = spots.get(place);
-      if (there) there.push(spot); else if (MANY[place]) spots.set(place, [spot]);
+      if (there) there.push(spot); else if (HOLDS[place]) spots.set(place, [spot]);
     }
   }
-  const free = open(land, closedWithGear(adventure), () => false), behind = behindGrand(land), chosen: Spot[] = [];
+  const free = open(land, closedWithGear(adventure), () => false), behind = behindGrand(land), chosen: (Spot & { look: HideawayLook })[] = [];
+  const others = () => [...adventure.things.values()].filter(t => t.kind !== 'hideaway');
+  const take = (where: Where, there: readonly Spot[]) => chosen.push(...there.map((s, i) => ({ ...s, look: HOLDS[where]!.looks[i % HOLDS[where]!.looks.length]! })));
+  const apart = (where: Where, there: readonly Spot[], clear: (s: Spot) => boolean) => { let best: Spot[] = []; for (let gap = 45; gap > 4 && best.length < HOLDS[where]!.many; gap *= 0.8) { const next = spread(there, HOLDS[where]!.many, gap, 975, clear); if (next.length > best.length) best = next; } take(where, best); };
   for (const [place, there] of spots) {
     yield;
-    const others = [...adventure.things.values()], clear = (s: Spot) => land.isFree(s.x, s.z, 1) && !hidden(land, s.x, s.z) && free(s) && !behind(s) && others.every(t => Math.abs(t.x - s.x) > 2 || Math.abs(t.z - s.z) > 2);
-    chosen.push(...share(land, there, { [place]: MANY[place]! }, 973, clear, 60));
+    const all = others(), clear = (s: Spot) => land.isFree(s.x, s.z, 1) && !hidden(land, s.x, s.z) && free(s) && !behind(s) && all.every(t => Math.abs(t.x - s.x) > 2 || Math.abs(t.z - s.z) > 2);
+    take(place, share(land, there, { [place]: HOLDS[place]!.many }, 973, clear, 60));
   }
+  yield;
+  // Not in the way of the canoe, nor of the trader.
+  const all = others(), clear = (s: Spot) => land.isFree(s.x, s.z, 1) && all.every(t => far(t, s) > 2);
+  apart('beach', sand, s => clear(s) && !hidden(land, s.x, s.z) && all.every(t => (t.kind !== 'canoe' && t.kind !== 'trader') || far(t, s) > 6) && (wild!.river?.ride?.landing ?? []).every(([x, z]) => far(s, { x, z }) > 6));
+  for (const [where, there] of onPeaks(land)) { yield; apart(where, there, clear); }
   for (const old of [...adventure.thingsOf('hideaway')]) adventure.remove(old);
-  for (const { x, z } of chosen) { adventure.clearGround(x, z); adventure.add('hideaway', x, z, { look: lookFor(adventure, { x, z }) }); }
+  for (const { x, z, look } of chosen) { adventure.clearGround(x, z); adventure.add('hideaway', x, z, { look }); }
   adventure.remember(NOTE, ROUND);
 }
 /** Worlds where they are being laid right now. */
@@ -71,7 +111,7 @@ const laying = new WeakMap<Adventure, Generator<void, void>>();
 /** One of these, by chance. */
 const oneOf = <T>(adventure: Adventure, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(adventure.random() * list.length))]!;
 function find(adventure: Adventure, player: Player, look: string, gives: { readonly [I in ItemId]?: number }) {
-  const note = `finds:first:${look}:${adventure.key(player)}`, first = !adventure.recall(note), lucky = adventure.random() < LUCKY ? luckyFind(adventure, player) : null, all: { [I in ItemId]?: number } = { ...gives };
+  const note = `finds:first:${look}:${adventure.key(player)}`, first = OLDEST.has(look) && !adventure.recall(note), lucky = adventure.random() < LUCKY ? luckyFind(adventure, player) : null, all: { [I in ItemId]?: number } = { ...gives };
   for (const [item, count] of Object.entries({ ...(first && FIRST), ...(lucky && { [lucky]: 1 }) })) all[item as ItemId] = (all[item as ItemId] ?? 0) + count!;
   if (first) adventure.remember(note, true);
   adventure.give(player, all);
@@ -84,7 +124,7 @@ export const finds: Feature = {
   step(adventure) {
     for (const thing of adventure.things.values()) if (thing.kind === 'hideaway' && thing.state.open && adventure.now >= Number(thing.state.until)) adventure.change(thing, { open: false, until: 0 });
     // Nothing for later lies around on the longer first trail.
-    if (!adventure.land.map.places || !adventure.land.map.wild?.area || adventure.recall(NOTE) === ROUND || isIntro(adventure)) return;
+    if (!adventure.land.map.places || !adventure.land.map.wild?.area || adventure.recall(NOTE) === ROUND || (isIntro(adventure) && !adventure.recall(EARLY))) return;
     const work = laying.get(adventure) ?? lay(adventure);
     laying.set(adventure, work);
     if (work.next().done) laying.delete(adventure);
@@ -92,10 +132,10 @@ export const finds: Feature = {
   use: {
     hideaway(adventure, _player, thing) {
       if (thing.state.open) return;
-      const holds = HOLDS[placeOf(adventure.land, thing)] ?? HOLDS[inHollow(adventure.land, thing) > 0.5 ? 'hollow' : 'meadow']!, { fruit, seed } = CROPS[oneOf(adventure, holds.crops)], gives = { [seed]: 1, [fruit]: 2, ...oneOf(adventure, holds.things) };
+      const purple = inHollow(adventure.land, thing) > 0.5, holds = HOLDS[whereIs(adventure.land, thing)] ?? HOLDS[purple ? 'hollow' : 'meadow']!, { fruit, seed } = CROPS[oneOf(adventure, holds.crops)], gives = { [seed]: 1, [fruit]: 2, ...oneOf(adventure, holds.things) };
       adventure.change(thing, { open: true, until: adventure.now + HIDEAWAY.back });
       for (const one of adventure.players.values()) if (far(one, thing) < WHERE.shares) find(adventure, one, String(thing.state.look), gives);
-      if (adventure.random() < PAGE) findPage(adventure, inHollow(adventure.land, thing) > 0.5 ? 'hollow' : 'forest');
+      if (adventure.random() < PAGE) findPage(adventure, purple ? 'hollow' : 'forest');
     },
   },
 };
