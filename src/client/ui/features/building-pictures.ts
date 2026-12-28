@@ -34,6 +34,14 @@ export const PICTURES = {
   ].join('')),
 };
 
+/** The ground plan of a wall as it lies on the screen, from points in any size, drawn `across` wide. */
+export function formPicture(points: readonly { x: number; y: number }[], stony: boolean, across = 32) {
+  const xs = points.map(p => p.x), ys = points.map(p => p.y), left = Math.min(...xs), top = Math.min(...ys), wide = Math.max(...xs) - left, tall = Math.max(...ys) - top, size = across / Math.max(wide, tall, 1e-6);
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${(24 + (p.x - left - wide / 2) * size).toFixed(1)} ${(24 + (p.y - top - tall / 2) * size).toFixed(1)}`).join(' ');
+  return svg(`<path d="${d}" stroke-width="12"/><path d="${d}" stroke="${stony ? stone.light : wood.light}" stroke-width="8"/><path d="${d}" stroke="${stony ? stone.dark : wood.shade}" stroke-width="1.6" stroke-dasharray="${stony ? '1 7' : '5 4'}"/>`);
+}
+export const TURN = svg(`<path d="M38 24a14 14 0 1 1-5-10.700" stroke-width="8"/><path d="M27 15.500l12 2.500l1-12Z" fill="${INK}" stroke-width="5"/><path d="M38 24a14 14 0 1 1-5-10.700" stroke="#fbf3dc" stroke-width="4"/><path d="M29 14.500l9 2l.8-9Z" fill="#fbf3dc" stroke="#fbf3dc" stroke-width="1.5"/>`);
+
 // The pale edge keeps them visible in front of dark leaves.
 export const TWIGS = `<svg id="twigs" viewBox="0 0 170 26" aria-hidden="true" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">${Array.from({ length: 10 }, (_, i) =>
   `<g transform="translate(${i * 17 + 1} 0)"><path d="M3 24 L6.5 4 L10 4.6 L7.5 24.5Z M8.5 13 L13.5 7.5" fill="none" stroke="#fff3c0" stroke-width="6"/><path d="M3 24 L6.5 4 L10 4.6 L7.5 24.5Z" fill="${wood.light}"/><path d="M8.5 13 L13.5 7.5" stroke-width="4"/><path d="M8.5 13 L13.5 7.5" stroke="${wood.light}" stroke-width="1.7"/></g>`).join('')}</svg>`;

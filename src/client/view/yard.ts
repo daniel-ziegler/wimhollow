@@ -1,5 +1,6 @@
 // What a yard is made of: low walls of rough stones with a little moss, the pillars where they meet, a gate, and a lantern on a bent branch.
 import * as THREE from 'three';
+import { CURVE, roundOf, type Form } from '../../rules/wall-forms';
 import { handLantern } from './furniture';
 import { join, put } from './shapes';
 import { board, soft, times, TONES, toward, tube, type Three, type Tones } from './soft';
@@ -28,9 +29,26 @@ function stone([x, y, z]: Three, [wide, tall, deep]: Three, seed: number, moss =
   }), [x, y, z], [0, (roll(seed, 4) - 0.5) * 0.25, leans]);
 }
 
-/** One tile of wall, along x. Each `shape` lies differently. */
-export function stoneWall(shape: number): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
+/** The way along a wall of this form with turn 0: how long it is, a point on it with how far a piece there is turned, and how round it is. */
+export function runOf(form: Form): { long: number; at(along: number): Three; bend: number } {
+  if (form < CURVE) { const long = form ? Math.SQRT2 : 1, share = form ? Math.SQRT1_2 : 1; return { long, at: s => [(s - long / 2) * share, form ? (long / 2 - s) * share : 0, form ? Math.PI / 4 : 0], bend: 0 }; }
+  const bend = roundOf(form);
+  return { long: bend * Math.PI / 2, at: s => [bend * Math.sin(s / bend) - bend / 2, bend * Math.cos(s / bend) - bend / 2, s / bend], bend };
+}
+
+/** One piece of wall: a tile along x, or slanting or curved. Each `shape` lies differently. */
+export function stoneWall(shape: number, form: Form = 0): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [], { long, at } = runOf(form);
+  if (form) {
+    [[0.13, 0.29, 0.34], [0.39, 0.28, 0.3], [0.63, 0.24, 0.27]].forEach(([y, tall, deep], row) => {
+      const count = Math.round(long * (row % 2 ? 2 : 3)), cuts = Array.from({ length: count + 1 }, (_, i) => (i === 0 ? 0 : i === count ? long : long / count * (i + (roll(shape + 1, row * 3 + i * 7) - 0.5) * 0.4)));
+      for (let i = 1; i <= count; i++) {
+        const wide = cuts[i]! - cuts[i - 1]!, seed = shape * 17 + row * 5 + i, [x, z, turn] = at((cuts[i]! + cuts[i - 1]!) / 2);
+        parts.push(put(stone([0, y! + (roll(seed, 6) - 0.5) * 0.04, (roll(seed, 7) - 0.5) * 0.04], [wide + 0.04, tall!, deep!], seed, row === 2 && (shape + i) % 4 === 1), [x, 0, z], [0, turn, 0]));
+      }
+    });
+    return join(parts);
+  }
   [[0.13, 0.29, 0.34], [0.39, 0.28, 0.3], [0.63, 0.24, 0.27]].forEach(([y, tall, deep], row) => {
     const cuts = [-0.5, ...(row % 2 ? [0.5] : [0.36, 0.69]).map(cut => cut - 0.5 + (roll(shape + 1, row * 3 + cut * 7) - 0.5) * 0.2), 0.5];
     for (let i = 1; i < cuts.length; i++) {
