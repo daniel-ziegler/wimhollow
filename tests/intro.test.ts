@@ -87,11 +87,12 @@ it('teaches every patch after the trail, step by step', () => {
   const left = () => recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && !w.adventure.knows(id));
   // Nothing of a step comes before it, however many puzzles are solved.
   for (const place of CAIRN_PLACE_IDS) for (const puzzle of puzzlesAt(place)) teach(w.adventure, puzzle);
-  expect(recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && w.adventure.knows(id) && !isPatchTime(w.adventure, RECIPES[id].makes))).toEqual([]);
+  expect(recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && w.adventure.knows(id) && !isPatchTime(w.adventure, w.ada, RECIPES[id].makes))).toEqual([]);
   expect(left()).toContain('firecracker');
   // And once all have come, fights bring whatever no puzzle is left for.
-  for (const { id } of PATCH_STEPS) openStep(w.adventure, id);
-  for (let i = 0; i < 1000; i++) trickle(w.adventure);
+  for (const { id } of PATCH_STEPS) openStep(w.adventure, w.ada, id);
+  w.adventure.give(w.ada, { blue_pendant: 1 });
+  for (let i = 0; i < 1000; i++) trickle(w.adventure, w.ada);
   expect(left()).toEqual([]);
 }, 120_000);
 

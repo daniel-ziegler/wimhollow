@@ -6,8 +6,9 @@ import { GUIDE_NOTE, guideStep, isOnOwn, ownStep, ownStepNote, waitsFor } from '
 import { bossesOf } from '../src/rules/features/bosses';
 import { allFences, fenceText, holds } from '../src/rules/features/puzzle-board';
 import { gardensOf } from '../src/rules/features/puzzle-places';
-import type { Items } from '../src/rules/items';
+import { RECIPES, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
+import { isPatch } from '../src/rules/patchwork';
 import type { ServerMessage } from '../src/rules/protocol';
 import type { Player } from '../src/rules/world';
 import { AdventureSave } from '../src/server/adventure-save';
@@ -101,6 +102,9 @@ it('lets nobody have what others solved or learned, until they beat the Seamanti
   ben.solve('even-1');
   expect(again.sees('even-1')).toBe(true);
 
+  // Patches are everyone's own, so whoever comes late begins with the first two.
+  w.adventure.learnFor(again.me, 'domino');
+  expect([again.knows().has('domino'), ben.knows().has('domino')]).toEqual([true, false]);
   // Someone new still learns all of it, and holds up nobody.
   const cat = w.join('Cat'); w.wait(500);
   expect([cat.step(), cat.sees('dawn'), cat.sees('even-1'), cat.knows().has('canoe'), guideStep(w.adventure)]).toEqual(['puzzle', false, false, false, 'done']);
@@ -117,6 +121,8 @@ it('lets nobody have what others solved or learned, until they beat the Seamanti
   expect([w.mantis.act !== 'home', w.mantis.full]).toEqual([true, 240]);
   w.beat(cat.me);
   expect([cat.step(), cat.sees('even-1'), cat.knows().has('canoe')]).toEqual(['sew', true, true]);
+  w.wait(500);
+  expect([...cat.knows()].filter(id => isPatch(RECIPES[id].makes)).sort()).toEqual(['cloth_heart', 'ladybird']);
 }, 240_000);
 
 it('lets whoever played before go on where the group was', () => {

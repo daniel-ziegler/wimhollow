@@ -90,13 +90,13 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 **It begins with the Needle**, which the Seamantis throws to each person who beats her for the first time (`gifts` in `bosses/seamantis.ts`). `canSew` says whether someone has one, in the rules and in `client/sewing.ts`. Until then:
 
 - There is no page "Patchwork" and no tab for patches, and tooltips leave out every sentence with "it points at". What people wear works as it is, through the slots.
-- **Patches come in steps** (`rules/patch-order.ts`), one new idea at a time, because the Patchwork was too much for every new player who was asked. When a step opens is in `OPENS` in `features/patch-steps.ts`: its moment in the game has come, and somebody has beaten 5 enemies with a patch of the step before (`STEPPING`). The steps are the group's.
-  - The first Needle brings only `WITH_NEEDLE` (`rules/teaches.ts`). After that a puzzle teaches at most one patch, or the two that explain a step. What puzzles still owe comes from beaten enemies, one patch for every 10 (`trickle` in `features/teaching.ts`).
+- **Patches come in steps** (`rules/patch-order.ts`), one new idea at a time, because the Patchwork was too much for every new player who was asked. When a step opens is in `OPENS` in `features/patch-steps.ts`: its moment in the game has come, and somebody has beaten 5 enemies with a patch of the step before (`STEPPING`). Everyone goes through the steps by themselves, and learns patches by themselves (`isOwn` in `rules/adventure.ts`), so whoever joins late begins with the first. Friends can still give them any patch.
+  - Someone's first Needle brings them only `WITH_NEEDLE` (`rules/teaches.ts`). After that a puzzle brings the group a recipe or each person a patch, or the two that explain a step. What puzzles still owe comes from beaten enemies, one patch for every 10 that they helped to beat (`trickle` in `features/teaching.ts`).
   - Lucky finds keep to the steps too (`isPatchTime`). Tags are hidden until step `collections`, but count all the time (`client/tags-shown.ts`).
   - **Nobody may ever need the Patchwork to get on.** No goal, boss, puzzle or recipe asks for a patch. The two larger hearts are made of the smaller one, which are all patches.
   - A new patch needs a place in `PATCH_STEPS`, and in `PATCH_PARTS` if a boss or rock has to bring something first.
   - `/?test=patches` goes through the steps with what a player has by then (`features/patch-tour.ts`), and `step=4` begins at one.
-  - Worlds where people sewed before there were steps keep all they know, and Tags stay visible there (`beganEarlier`).
+  - Whoever played in a world where people sewed before there were steps keeps all that the group knew, and still sees Tags (`shareOut`, `beganEarlier`).
 - Patches that people win early wait in the bag, and pockets from levels are saved up.
 - `FIRST_PATCH` in `rules/teaches.ts` is the very first patch, the Ladybird: more damage, no drawback, and it works in the first pocket without being turned. Keep it that plain.
 - Whoever had beaten her or used their board before there was a Needle gets one when they join (`makeUp`).

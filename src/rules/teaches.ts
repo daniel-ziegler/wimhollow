@@ -9,7 +9,7 @@ export const KNOWN: readonly RecipeId[] = ['workbench', 'planter', 'pail', 'gard
 export const FIRST: readonly RecipeId[] = ['thorn_sword', 'leather_boots', 'acorn_shield', 'bloom_staff'];
 /** The very first patch: more damage and nothing else, whichever way it lies beside a weapon. Keep it that plain. */
 export const FIRST_PATCH = 'ladybird' satisfies RecipeId;
-/** Patches are of no use without a needle. So the first Needle that anyone in the group gets brings these two, the first step of patch-order.ts. Puzzles teach the others from the steps that are open. */
+/** Patches are of no use without a needle. So someone's first Needle brings them these two, the first step of patch-order.ts. Puzzles and beaten enemies teach the others from the steps that are open for them. */
 export const WITH_NEEDLE: readonly RecipeId[] = [FIRST_PATCH, 'cloth_heart'];
 /** Energy begins with a pendant, and those come from bosses: the blue one from the Wartlock and the yellow one from the Bellwether. Whatever is of no use without one (`needsPendant` in patchwork.ts) waits until the group knows either of them. */
 export const PENDANTS: readonly RecipeId[] = ['blue_pendant', 'yellow_pendant'];

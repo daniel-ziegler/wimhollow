@@ -18,7 +18,7 @@ const FOR_ROLES: readonly ItemId[] = ['acorn_shield', 'silver_shield', 'bloom_st
 /** A lucky find that this person doesn't have, or null while there is none for them. */
 export function luckyFind(adventure: Adventure, player: Player): ItemId | null {
   if (adventure.gear && !hasSewn(adventure, player)) return null;
-  const bag = adventure.bag(player), left = LUCKY.items.filter(item => !bag[item] && (!adventure.gear || adventure.land.map.empty || isPatchTime(adventure, item)) && (item !== 'acorn_rattle' || FOR_ROLES.some(role => bag[role])));
+  const bag = adventure.bag(player), left = LUCKY.items.filter(item => !bag[item] && (!adventure.gear || adventure.land.map.empty || isPatchTime(adventure, player, item)) && (item !== 'acorn_rattle' || FOR_ROLES.some(role => bag[role])));
   return left[Math.floor(adventure.random() * left.length)] ?? null;
 }
 /** What this person gets for an enemy that was just beaten. rank: a higher tier always drops its thing, more of them, and rare finds more often. */
