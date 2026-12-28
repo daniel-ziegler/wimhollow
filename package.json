@@ -18,6 +18,7 @@
     "paths": "node scripts/paths.mjs",
     "load-speed": "node scripts/load-speed.mjs",
     "balance": "node scripts/balance/run.mjs",
+    "balance:patchwork": "node scripts/balance/run.mjs --patchwork",
     "balance:tiers": "node scripts/balance/run.mjs --tiers",
     "notes": "node scripts/notes.mjs",
     "playtest": "node scripts/playtest/read.mjs",

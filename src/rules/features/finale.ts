@@ -6,8 +6,8 @@
 export const FINALE = {
   /** The whirl holds the blow back by this much, and it takes this much longer until they can go on. */
   whirl: 240, rest: 110,
-  /** Each does so much more damage and healing than the one before it: +50%, then +100%. */
-  power: 0.5,
+  /** Each does so much more damage and healing than the one before it: +100%, then +200%. The whirl costs time, so with half of this it was no more damage at all. */
+  power: 1,
   /** Reach and width, push, and how much longer the blade slows down in whoever it hits. */
   reach: 1.25, push: 1.5, stop: 1.6,
   /** The most that one combo can have. */

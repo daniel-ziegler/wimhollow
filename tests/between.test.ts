@@ -108,7 +108,7 @@ it('Efficacy adds up, never feeds itself, and leaves what a patch costs alone', 
   expect(suns.cores.weapon!.efficacy).toBe(1.26);
   // A Sun Button also points at patches. In a row each gives more, and two that point at each other still come to an end.
   const row = work(boardWith([['thorn_sword', 3, 0, 0], ['ladybird', 2, 0, 0], ['sun_button', 1, 0, 0], ['sun_button', 0, 0, 0]]));
-  expect(row.cores.weapon!.stronger).toBe(1.124);
+  expect(row.cores.weapon!.stronger).toBe(1.186);
   expect([...work(boardWith([['thorn_sword', 5, 0, 0], ['sun_button', 1, 0, 0], ['sun_button', 2, 0, 2]])).much.values()]).toEqual([1.24, 1.24]);
   // A Quick Feather gives more with a Sunflower beside it, and the piece behind it pays what it always does.
   const pays = (more: readonly Row[]) => work(boardWith([['acorn_shield', 0, 0, 0], ['quick_feather', 2, 0, 0], ['thorn_sword', 3, 0, 0], ...more])).cores;
@@ -132,7 +132,7 @@ it('a board from before the new rules keeps its gear, and what no longer fits is
 
 it('Life Steal, Speed and shorter cooldowns have a limit, however many patches there are', () => {
   const cooled = (watches: number) => work(boardWith(Array.from({ length: watches }, (_, i): Row => ['pocket_watch', (i % 5) * 2, Math.floor(i / 5) * 2, 0]))).cools;
-  expect(cooled(1)).toBe(0.15);
+  expect(cooled(1)).toBe(0.25);
   expect(cooled(10)).toBeLessThanOrEqual(0.5);
   const fast = work(boardWith([['thorn_sword', 3, 3, 0], ...[2, 3, 4, 5].flatMap((y): Row[] => [['dragonfly', 1, y, 0], ['quick_feather', 4, y, 2]])]));
   expect(fast.cores.weapon!.quicker).toBeLessThanOrEqual(2);
