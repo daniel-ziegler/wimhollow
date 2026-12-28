@@ -940,6 +940,9 @@ class Streak {
   }
 }
 
+/** The way on the ground that goes straight down the screen. */
+const FACING_DOWN = 0.733;
+
 /** The comic star where a hit lands. */
 function star(): THREE.Group {
   const group = new THREE.Group();
@@ -1334,6 +1337,15 @@ class CombatScene implements Scene {
       case 'rift': bits.throw('dust', h.n ? 4 : 12, h.x, h.z, h.n ? 0 : h.dir, h.n ? Math.PI : 0.9, h.n ? 1.8 : 3.2, SOIL); bits.throw('petal', h.n ? 1 : 3, h.x, h.z, h.dir, 1, 2.2, FRESH); if (!h.n) { this.stir.ring(h.x, h.z, 2.6, 1.2, now); if (h.by === this.game.you) this.kicks(h.dir, 0.26, now); } break;
       case 'feather': bits.throw('petal', 5, h.x, h.z, h.dir, 0.7, 5, GLINTS, 0.5); if (h.by === this.game.you) this.kicks(h.dir, 0.12, now); break;
       case 'toll': bits.throw('dust', 16, h.x, h.z, 0, Math.PI, 5, SOIL); this.stir.ring(h.x, h.z, 4.2, 1.5, now); if (h.by === this.game.you) this.kicks(h.dir, 0.2, now); break;
+      case 'drum': {
+        // Whoever it meets is pressed flat for a moment, and the picture stops with them.
+        const mine = h.by === this.game.you, { x, z } = this.game.position, away = Math.hypot(x - h.x, z - h.z);
+        for (const imp of this.fight.imps.values()) if (Math.hypot(imp.x - h.x, imp.z - h.z) < h.reach + 0.6) { this.foes.get(imp.id)?.squeezed(imp, Math.atan2(imp.x - h.x, imp.z - h.z), 0.45, now); this.star(imp.x, 0.62, imp.z, 0.62, now); }
+        this.stir.ring(h.x, h.z, h.reach + 1.2, 1.6, now); bits.throw('dust', 14, h.x, h.z, 0, Math.PI, 5, DUST, 0.08, 0.6);
+        if (mine) this.fight.halt(75);
+        if (away < 6) this.jolt(FACING_DOWN, 0.34 * (1 - away / 6), now);
+        break;
+      }
       case 'tip': this.star(h.x - Math.sin(h.dir) * 0.3, 0.7, h.z - Math.cos(h.dir) * 0.3, 0.8, now, true); bits.throw('petal', 5, h.x, h.z, h.dir, 0.5, 5.5, [0xffffff, 0xf7cb52]); if (h.by === this.game.you) this.kicks(h.dir, 0.1, now); break;
       // The ground trembles once more, without another ring.
       // Dust and grass go around with it. The last turn sends the air out all around. Nothing shakes, because it goes on for so long.
