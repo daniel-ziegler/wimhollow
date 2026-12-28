@@ -1,7 +1,7 @@
 // The wheel for choosing a seed is in seed-wheel.ts. The pail: E fills it at the water and waters a planter. And a sign over a plant that still grows, with how long it takes.
 import { USE_REACH } from '../../../rules/config';
 import { bedOf, cropInfo, cropOf, isRipe, isWet, PAIL, ripeAt } from '../../../rules/crops';
-import { byWater, isChoose, isThirsty, type FarmingNews } from '../../../rules/features/farming';
+import { byWater, isChoose, isReap, isThirsty, type FarmingNews } from '../../../rules/features/farming';
 import { ITEMS } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
@@ -53,7 +53,7 @@ export const farming: StartScreen = app => {
     return null;
   }
   return {
-    news(news) { if (isChoose(news)) { wheel.open(news.choose); return; } const { who, water: now, fills: scoops } = news as FarmingNews; if (who !== game.you) return; water = now; if (scoops) fills = performance.now() + SCOOP; },
+    news(news) { if (isChoose(news)) { wheel.open(news.choose); return; } if (isReap(news)) return; const { who, water: now, fills: scoops } = news as FarmingNews; if (who !== game.you) return; water = now; if (scoops) fills = performance.now() + SCOOP; },
     offer,
     welcome: wheel.shut,
     changed: wheel.changed,
