@@ -1,5 +1,5 @@
 // What grows in planters, in worlds with gear: how long it takes, what it gives, and what water does. The server and the browser both work with this.
-import type { ItemId } from './items';
+import type { ItemId, Items } from './items';
 import type { Thing, ThingKind } from './things';
 import { ROUND_MS } from './daytime';
 
@@ -15,7 +15,7 @@ export interface Crop {
   back: number;
 }
 const DAY = ROUND_MS;
-/** Never rename one, because planters are saved with it. Planting without a seed in hand takes the first of these that someone has. The times are in days of the game, of 18 minutes each: from a little over one to five, because longer felt too slow in a playtest. */
+/** Never rename one, because planters are saved with it. The wheel for choosing a seed shows them in this order. The times are in days of the game, of 18 minutes each: from a little over one to five, because longer felt too slow in a playtest. */
 export const CROPS = {
   dewberry: { seed: 'dewberry_seed', fruit: 'dewberry', grows: 2 * DAY, again: 1.25 * DAY, gives: [2, 4], back: 0.1 },
   bellsquash: { seed: 'bellsquash_seed', fruit: 'bellsquash', grows: 1.25 * DAY, gives: [3, 5], back: 1 },
@@ -45,6 +45,8 @@ export const isCropId = (value: unknown): value is CropId => typeof value === 's
 export const cropInfo = (id: CropId): Crop => CROPS[id];
 export const cropOf = ({ kind, state }: Thing): CropId | null => (kind === 'planter' && isCropId(state.crop) ? state.crop : null);
 export const cropFrom = (seed: ItemId): CropId | null => CROP_IDS.find(id => CROPS[id].seed === seed) ?? null;
+/** The kinds of seeds in a bag that grow in a planter. */
+export const seedsIn = (bag: Readonly<Items>): ItemId[] => CROP_IDS.map(id => CROPS[id].seed).filter(seed => bag[seed]);
 
 /** The crops that also grow wild, by the kind of thing. Picking one gives `fruit`, and a seed the first time and then this often. It is back after a day. */
 export const WILD = { fruit: 2, seed: 0.25, back: ROUND_MS } as const;

@@ -111,7 +111,7 @@ const asFiles = (path: string) => /\/(mountain|market)\/pictures\//.test(path) ?
 // WORLD=wide SHOW=between begins in her glade in the world everyone plays in, with every patch in the bag, boards to load, levels, and fights to try them in.
 // WORLD=gear SHOW=offhands begins in a meadow with every weapon and damage off-hand to try, with any pendant and patch.
 // WORLD=gear SHOW=farm begins beside a garden plot and a planter, with a pail and seeds.
-// WORLD=gear SHOW=cooking begins beside a cooking fire, with plenty to put in the pot.
+// WORLD=gear SHOW=station AT=53.2,67.6 begins beside a cooking station, with all that it takes to cook and to upgrade it.
 // WORLD=gear SHOW=board DEV=1 begins at the patchwork board in the bag, with patches on it, and a free pocket.
 // WORLD=gear SHOW=items begins beside a workbench with a full bar, a mixed bag and enough to craft with.
 // SHOW=worn begins with a sword, boots and the wand.

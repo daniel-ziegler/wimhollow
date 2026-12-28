@@ -1,7 +1,8 @@
 // The playground for gathering and crafting (?test=craft): any tool, material and recipe with one click, and nothing takes long. What stands there comes from rules/features/yard-try.ts.
 // "Copy this setup" makes a link that opens the same again. For a new kind of thing to try, such as cooking, add a section at the end.
 import { RARITIES } from '../../../rules/chopping';
-import { DISH_IDS, DISHES, FINE_SALAD, INGREDIENTS } from '../../../rules/dishes';
+import { DISH_IDS, DISHES, FINE_SALAD, INGREDIENTS, isShining } from '../../../rules/dishes';
+import { MADE } from '../../../rules/station';
 import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
 import { isLoose, isRecipeId, itemInfo, wearOf, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
 import { isPatch } from '../../../rules/patchwork';
@@ -90,7 +91,7 @@ export function craftPage(app: App) {
   const tools = inside(row('Axe', ...TOOLS.axe.map(tool)).part, row('Pickaxe', ...TOOLS.pick.map(tool)).part, row('Pail and wand', ...[...TOOLS.pail, ...TOOLS.wand].map(tool)).part);
   const all = itemsOf(game.gear), used = new Set(every.flatMap(id => listItems(RECIPES[id].needs).map(([item]) => item)));
   const loose = (title: string, some: readonly ItemId[], n = SOME) => row(title, ...some.map(item => pick(item, () => give(item, n)))).part;
-  const ready: readonly ItemId[] = [...DISH_IDS, FINE_SALAD], things = all.filter(id => isLoose(id) && !isPatch(id) && !ready.includes(id));
+  const ready: readonly ItemId[] = [...DISH_IDS, FINE_SALAD], things = all.filter(id => isLoose(id) && !isShining(id) && !isPatch(id) && !ready.includes(id));
   const empty = button('Empty the bag', () => asks({ empty: true }));
   const materials = inside(
     inside(empty),
@@ -101,7 +102,7 @@ export function craftPage(app: App) {
   // ---- cooking ----
   const cooking = inside(
     row('Click a dish to get what goes in', ...DISH_IDS.map(id => {
-      const needs: Items = {}, where = DISHES[id].chopped ? 'At the chopping table' : 'In the pot';
+      const needs: Items = {}, where = `Made ${MADE[DISHES[id].how]}`;
       for (const one of DISHES[id].mix) needs[one] = (needs[one] ?? 0) + 1;
       const b = pictured(id, () => { asks({ give: needs }); app.say(`${b.dataset.note}.`); }, `What goes into ${ITEMS[id].name}`);
       takes(b, needs, where);
