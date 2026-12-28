@@ -19,7 +19,7 @@ export const STATION: readonly Step[] = [
   { name: 'Pan and Board', needs: { birch_wood: 4, stone: 10, beeswax: 2 }, dishes: 3, boost: 0.05, brings: ['A pan for roasts and skewers', 'A board and a flint knife for salads'] },
   { name: 'Stone Kitchen', needs: { oak_wood: 6, amber: 4, stone: 15 }, dishes: 6, boost: 0.1, brings: ['Seasoning: a fourth ingredient', 'An amber knife that needs fewer taps'] },
   // Many more can be made by then, so nobody has to find every last page first.
-  { name: 'Toadstool Kitchen', needs: { dawnsilver: 8, redwood: 4, iron_nugget: 2, stone: 20 }, dishes: 8, boost: 0.15, brings: ['An oven for pies, the dishes that last longest', 'A ghost that chops for you'] },
+  { name: 'Toadstool Kitchen', needs: { dawnsilver: 8, redwood: 4, iron_nugget: 2, stone: 20 }, dishes: 8, boost: 0.15, brings: ['An oven: every buff in a pie is stronger, and lasts the longest', 'A ghost that chops for you'] },
 ];
 /** From which step on there is a pan, a board and so on. */
 export const SINCE: Readonly<Record<How, number>> = { pot: 1, pan: 2, board: 2, oven: 4 };

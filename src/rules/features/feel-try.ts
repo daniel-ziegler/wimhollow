@@ -143,6 +143,9 @@ const SEWN = {
   bend_cup: { name: 'Wind and Fire, with the Acorn Cup', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['wind_patch', 4, 3, 2], ['friendship_braid', 4, 2, 2], ['acorn_cup', 1, 2, 0]] },
   bend_owl: { name: 'Shadow that hunts one enemy', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['shadow_patch', 2, 2, 0], ['night_owl', 0, 0, 0]] },
   bend_tinder: { name: 'Fire that a Finisher sets off', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['tinderbox', 0, 0, 0]] },
+  clocks: { name: 'Shorter cooldowns', pieces: [['frostfang', 3, 2, 0], ['leather_boots', 0, 1, 0], ['yellow_pendant', 5, 5, 0], ['hourglass', 0, 0, 1], ['hourglass', 3, 1, 1], ['cuckoo_clock', 1, 2, 0]] },
+  hot_fire: { name: 'Fire, with Thorns on it', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 5, 5, 0], ['leather_boots', 1, 5, 0], ['fire_patch', 2, 3, 0], ['bramble_thorn', 1, 3, 0], ['bramble_thorn', 2, 4, 3], ['bramble_thorn', 4, 3, 2]] },
+  thorns: { name: 'Three Bramble Thorns', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 5, 5, 0], ['leather_boots', 1, 5, 0], ['bramble_thorn', 2, 2, 0], ['bramble_thorn', 2, 3, 0], ['bramble_thorn', 4, 3, 2]] },
   bend_honey: { name: 'Life for friends too', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['life_patch', 2, 2, 0], ['honey_drop', 0, 0, 0]] },
   // Patches whose area has another shape, one by one and all together.
   area_all: { name: 'All five shapes', pieces: [['moonsliver', 3, 3, 0], ['yellow_pendant', 6, 4, 1], ['leather_boots', 4, 6, 2], ['frog', 2, 3, 0], ['mosquito', 4, 3, 2], ['dragonfly', 6, 2, 1], ['pinwheel', 0, 4, 0], ['fairy_ring', 5, 4, 3], ['garden_gnome', 3, 1, 0], ['bramble_thorn', 3, 2, 1], ['sunflower', 2, 2, 3], ['bird_bath', 4, 5, 1], ['quick_feather', 3, 6, 0]] },

@@ -4,7 +4,7 @@ import { CHUNK } from '../../../rules/forest';
 import { ACROSS, DOWN, drawBlades, drawStamps, STAMPS, type Stamp } from './stamps';
 import { clouds, EARTH } from './earth';
 import { HEAP, INK_VALUES, LINE_GLSL, marks, TREE } from '../ink';
-import { GRAIN_GLSL, MOST_MOONS, SKY, SKY_GLSL } from '../sky';
+import { GRAIN_GLSL, MOST_MOONS, MOST_PUDDLES, SKY, SKY_GLSL } from '../sky';
 import { FEET, FIRST_LYING, FOOT_TALL, MOST_BEDS, MOST_PEOPLE, PLANTS, SIZES, STONE } from './plants';
 import { BARK } from './bark';
 import { rockPictures, SHORE } from './rocks';
@@ -56,6 +56,12 @@ float stony(vec2 p) { return texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).g; }
 /** Here and there the shore glows at night. */
 float lively(vec2 p) { float night = uDark*uDark; return night > 0. ? night*smoothstep(.42, .62, ns(p*.33 + 2.)) : 0.; }
 vec3 shoreGlow(float lively, float shore) { return vec3(.08, .4, .4)*lively*smoothstep(1.3, 0., shore)*.8; }
+uniform vec4 uPuddles[${MOST_PUDDLES}]; uniform float uWet;
+/** Tiles to the edge of the nearest puddle, above 0 in it. view/puddles.ts has the same sum. */
+float puddle(vec2 p) { float most = -9.; if (uWet <= 0.) return most; float full = smoothstep(0., .8, uWet);
+  for (int i = 0; i < ${MOST_PUDDLES}; i++) { vec4 u = uPuddles[i]; if (u.z <= 0.) break; vec2 d = p - u.xy; float l = dot(d, d); if (l > 6.) continue; float a = atan(d.y, d.x) + u.w*6.283;
+    most = max(most, u.z*full*(1. + .16*sin(a*2.) + .1*sin(a*3. + u.w*17.) + .05*sin(a*5. + u.w*31.)) - sqrt(l)); }
+  return most; }
 /** The sun on the ground, with the uneven edge that the ground's own shade has. */
 float sunny(vec2 p, float early) { return sunOn((p - uMapBox.xy)*uMapBox.zw, early, (ns(p*5.) - .5)*.18, .4, .46); }`;
 const VIEW = /* glsl */`uniform vec3 uRight, uUp, uAway, uMe; uniform float uTime;
@@ -234,6 +240,12 @@ ${SAND}
         c = banked(c, p, vAt.y, stroke);
 #endif
         if (sandy(p) > -2.) { float rag = sandy(p) + stroke*.35 + (ns(p*1.9) - .5)*.8; c = mix(c, sand(p, min(edge, shore*1.3 + edge*.4)), smoothstep(-.04, .04, rag)); }
+        // Rain makes earth darker and richer, and grass a little. Puddles are shallow water with the gray sky in it: a wet rim, a pale line and two flat tones.
+        if (uWet > 0.) { c = mix(c, c*mix(vec3(.93, .96, .97), vec3(.66, .62, .66), dirt.a), uWet);
+          float pool = puddle(p) + (ns(p*3.1) - .5)*.07; if (pool > -.12) { vec2 v = vec2(q.x, q.y*1.55); float gleam = ns(v*vec2(1.3, 6.) + vec2(uTime*.1, uTime*.06));
+            c = mix(c, uGround[dusk ? 8 : 3]*.8, smoothstep(-.12, -.07, pool)*(dusk ? .5 : .8));
+            vec3 w = mix(mix(uWater[dusk ? 5 : 0], vec3(.36, .52, .6), .45), mix(uWater[dusk ? 6 : 1], vec3(.2, .36, .46), .4), smoothstep(.13, .17, pool + (ns(p*1.7) - .5)*.12)); w = mix(w, vec3(.62, .77, .82), smoothstep(.66, .7, gleam)*.55);
+            c = mix(c, mix(w, uWater[dusk ? 9 : 4], smoothstep(.022, .008, abs(pool - .035))*.75), smoothstep(-.005, .008, pool)); } }
         c = lit(c, s);
         // The path's stones have their light painted on, as the big rocks do. In the Hollow their moss is blue.
         if (stony(p) > .02) { vec4 stone = slab(p); if (dusk) stone.rgb = stone.g > stone.r*1.08 ? stone.rgb*vec3(.5, .8, 2.2) : stone.rgb*vec3(.62, .56, 1.05); c = c*(1. - stone.a) + stone.rgb*mix(min(uShade/uSun, 1.), vec3(1.), s); }
@@ -260,6 +272,8 @@ ${HIGH_GLSL}${SLOPE}
 #endif
         // Nothing grows out of the stones of a path.
         if (stony(at.xz) > .02 && slab(at.xz).a > .6) size = vec2(0.);
+        // Nor in a puddle.
+        if (puddle(at.xz) > -.14) size = vec2(0.);
         // More room on the side of the camera, where a plant would hide them.
         for (int i = 0; i < ${MOST_BEDS}; i++) size.y *= 1. - .92*uBeds[i].z*smoothstep(1.7, 1.15, length(at.xz - uBeds[i].xy + normalize(uAway.xz)*.5));
         // Bodies push plants aside, and a little down. Each part of the drawing feels what is right beside it, so a clump opens around a leg instead of moving as one flat card.

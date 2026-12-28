@@ -16,6 +16,13 @@ const turnedBy = (parts: THREE.BufferGeometry[], quarter: number) => parts.map(p
 export const planterBox = () => join([0, 1, 2, 3].flatMap(i => turnedBy([...side(-0.42, 0.42), ...post(-0.44, -0.44)], i)));
 /** The corner of a plot toward -x and -z. A `turn` of the thing makes the other three of it. */
 export const plotCorner = () => join([...side(-0.42, 0.5), ...turnedBy(side(-0.5, 0.42), 1), ...post(-0.44, -0.44)]);
+/** One square of a row along x, which begins with `nth` 0. */
+export function rowPart(long: number, nth: number) {
+  const from = nth ? -0.5 : -0.42, to = nth < long - 1 ? 0.5 : 0.42, ends = [...side(-0.42, 0.42), ...post(-0.44, -0.44), ...post(0.44, -0.44)];
+  return join([...side(from, to), ...turnedBy(side(-to, -from), 2), ...(nth ? [] : turnedBy(ends, 1)), ...(nth < long - 1 ? [] : turnedBy(ends, 3)),
+    // The long one has a pair of posts in its middle, too.
+    ...(long > 4 && nth === long / 2 - 1 ? [...post(0.5, -0.44), ...post(0.5, 0.44)] : [])]);
+}
 /** Turned earth, dry or wet. In a plot it reaches over to the next planter. */
 export function earth(wet: boolean, whole: boolean): THREE.BufferGeometry {
   const wide = whole ? 0.86 : 1, rows = 10, shape = new THREE.PlaneGeometry(wide, wide, rows * 2, rows).rotateX(-Math.PI / 2), at = shape.getAttribute('position');
@@ -28,6 +35,8 @@ export function earth(wet: boolean, whole: boolean): THREE.BufferGeometry {
 /** With its soil, for the hand and the bag. */
 export const planter = () => join([planterBox(), earth(false, true)]);
 export const gardenPlot = () => join([[-0.5, -0.5], [-0.5, 0.5], [0.5, 0.5], [0.5, -0.5]].flatMap(([x, z], turn) => [put(plotCorner(), [x!, 0, z!], [0, turn * Math.PI / 2, 0]), put(earth(false, false), [x!, 0, z!])]));
+
+export const planterRow = (long: number) => join(Array.from({ length: long }, (_, i) => [put(rowPart(long, i), [i, 0, 0]), put(earth(false, false), [i, 0, 0])]).flat());
 
 const NIGHT: Tones = [0x2c3a78, 0x4f63ae, 0x8a9be0], HEM: Tones = [0xb9a58c, 0xfff0cc, 0xffffff];
 /** How high the cloth of a shade cover hangs: so high that the camera, which looks down on it, still sees what grows under it. And how tall a plant may be there: a taller one is drawn smaller. */
