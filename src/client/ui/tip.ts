@@ -254,15 +254,21 @@ export class Tip {
     const onList = TIPS.at === 'across' && beside && free >= 230 && on.closest('.field') !== null;
     if (!inGains && !onList) this.tells(page);
     // Below the board it can't move up, and what it is about in the gains stays free.
-    const around = on.getBoundingClientRect(), first = beside ? 8 : Math.max(8, board.bottom + 4), wide = onList ? free : Math.min(place.width, 440);
+    const around = on.getBoundingClientRect(), first = beside ? 8 : Math.max(8, board.bottom + 4), column = gains.firstElementChild?.getBoundingClientRect().width || place.width, wide = onList ? free : Math.min(inGains ? place.width : column, 440);
     // It grows downward from where it always begins, and moves up only if even smaller words don't fit there.
     const { tall } = (!inGains && this.sizes(wide, innerHeight - 8 - Math.max(first, place.top), true)) || this.sizes(wide, innerHeight - 8 - first)!;
     const top = !inGains ? place.top : around.bottom + GAP + tall <= innerHeight - 8 || around.top - GAP - tall < first ? around.bottom + GAP : around.top - GAP - tall;
     card.style.left = `${onList ? board.left - GAP - free : place.left}px`; card.style.top = `${Math.max(first, Math.min(top, innerHeight - 8 - tall))}px`;
+    if (this.told) this.fadesBelow(gains);
     return true;
   }
   /** The page whose gains make way for it. */
   private told: Element | null = null;
+  /** Only the columns that it stands in make way, so that in a wide window the bonuses stay in view beside it. */
+  private fadesBelow(gains: Element) {
+    const { left, right } = this.card.getBoundingClientRect();
+    for (const part of gains.children) { const r = part.getBoundingClientRect(); part.classList.toggle('covered', r.left < right && r.right > left); }
+  }
   private tells(page: Element | null) { if (this.told !== page) this.told?.classList.remove('tells'); page?.classList.add('tells'); this.told = page; }
   /** Makes it this wide and no higher than `room`: smaller first, and at last it scrolls. What words mean stands below the text, in the same card, and there is always room for the longest of them, so that the text stays where it is while someone points at one.
    * tall: its height, with that room. all: how high it is with every word explained. */

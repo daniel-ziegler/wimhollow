@@ -106,8 +106,8 @@
 
 .patchwork .sum { grid-area: sum; overflow: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: .5rem; }
 /* It makes way for a tooltip, and waits a moment before it comes back, so that it doesn't flicker on the way from one patch to the next. */
-.patchwork .sum { transition: opacity .12s .18s; }
-.patchwork.tells .sum { opacity: 0; transition: opacity .08s; }
+.patchwork .sum > * { transition: opacity .12s .18s; }
+.patchwork.tells .sum > .covered { opacity: 0; transition: opacity .08s; }
 /* Gear and bonuses stand beside each other where both have room, and otherwise the bonuses below. */
 #hud #bag .patchwork .sum section { position: relative; flex: 1 1 17rem; min-width: 0; box-sizing: border-box; display: block; padding: .6rem .7rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--paper); color: var(--ink); }
 #bag .patchwork .sum section::before { content: ""; position: absolute; inset: 4px; border: 2px dashed var(--sewn); border-radius: .45rem; opacity: .75; pointer-events: none; }
@@ -118,13 +118,13 @@
 .patchwork .sum .line + .line { margin-top: .15rem; }
 .patchwork .sum h3 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 .3rem; margin: 0; font: 600 .9rem/1.25 Fredoka, sans-serif; }
 .patchwork .sum small { font: 700 .72rem/1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; white-space: nowrap; }
-.patchwork .sum :is(.worn, .bonuses > div > *) + * { margin-top: .5rem; }
+.patchwork .sum section > div > * + * { margin-top: .5rem; }
 .patchwork .sum i { font-style: normal; }
 .patchwork .sum .no-picture { font-size: .5rem; }
 /* What you wear: a line for each piece. */
-.patchwork .worn { display: flow-root; border-radius: .5rem; }
+.patchwork .worn { display: flow-root; padding: .4rem .5rem .45rem; border: 2px solid var(--ink); border-radius: .6rem; background: color-mix(in srgb, var(--slot) 20%, #fffaf0); }
 /* The words use the whole width, below the picture too. */
-.patchwork .worn > i { float: left; margin: 0 .5rem .2rem 0; width: 2.5rem; height: 2.5rem; box-sizing: border-box; padding: .2rem; border: 2px solid var(--ink); border-radius: .7rem; }
+.patchwork .worn > i { float: left; margin: 0 .5rem .2rem 0; width: 2.5rem; height: 2.5rem; box-sizing: border-box; padding: .2rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--slot); }
 .patchwork .worn p { margin: 0; }
 .patchwork .worn p > span { display: inline-block; margin-right: .5rem; }
 .patchwork .sum .more b { color: #2f6b3c; }
@@ -161,15 +161,15 @@
 .patchwork .element li.on { color: var(--ink); }
 .patchwork .element li.on > b { border: 2px solid var(--ink); background: var(--tag); color: var(--ink); }
 .patchwork .element .lacks { font-weight: 800; color: #4a2f16; }
+.patchwork .element .lacks + .line { display: inline; }
 #hud .patchwork .element li:not(.on) .when { color: inherit; }
 .patchwork .element .next { margin-left: auto; cursor: help; }
 .patchwork .sum .chain > b { color: #17766a; }
-
-/* The row for trying it, see patchwork-sum-try.ts. */
-.patchwork .panel-try { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: .3rem; }
-.patchwork .panel-try span { flex-basis: 100%; }
-#hud #bag .patchwork .panel-try button { min-height: 1.9rem; padding: .15rem .6rem; border: 2px solid var(--ink); border-radius: 1rem; background: #cfc4f5; color: var(--ink); font: 700 .82rem/1.1 Nunito, ui-rounded, system-ui, sans-serif; }
-#hud #bag .patchwork .panel-try [aria-pressed=true] { background: #ffc93d; }
+/* A single step goes on in the same line. */
+#hud .patchwork .sum .chain:has(.one) :is(.steps, li) { display: inline; }
+/* As many columns as there is room for. */
+.patchwork .bonuses > div { columns: 17rem auto; column-gap: .6rem; }
+.patchwork .bonuses > div > * { break-inside: avoid; }
 
 #piece { position: fixed; z-index: 31; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); pointer-events: none; }
 #piece text { font: 800 15px Nunito, ui-rounded, system-ui, sans-serif; fill: #1d1830; text-anchor: middle; }
@@ -237,6 +237,40 @@
   .patchwork .tray { grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr)); }
   .patchwork .tray svg { width: 3rem; height: 3rem; }
   #hud #bag .patchwork .sum section { padding: .45rem .55rem; }
+}
+
+/* A wide window: the line of text goes to the top beside the tabs, so that what everything does has the whole height, and all the width up to the edge. */
+@container pane (min-width: 1180px) and (min-aspect-ratio: 6/5) {
+  #hud#hud#hud .windowed .lining.has-board { overflow: visible; }
+  #hud#hud#hud .windowed .patchwork { --wide: 41rem; grid-template: minmax(0, 1fr) / 11rem auto minmax(0, 1fr); grid-template-areas: "tray field sum"; gap: 0 .8rem; }
+  #hud#hud#hud .windowed .patchwork .told { position: absolute; left: 27.5rem; right: 5.8rem; top: -3.75rem; box-sizing: border-box; width: auto; min-width: 0; height: 2.6rem; flex-direction: row; justify-content: flex-end; gap: .8rem; text-align: right; }
+  #hud#hud#hud .windowed .patchwork .now { max-height: 100%; color: var(--ink); font-size: .85rem; font-weight: 700; line-height: 1.2; }
+  #hud#hud#hud .windowed .patchwork .does { margin: 0; }
+  #hud#hud#hud .windowed .patchwork .tray { grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr)); padding: .3rem .1rem .3rem .2rem; }
+  #hud#hud#hud #bag .windowed .patchwork .bonuses { flex-grow: 1.2; }
+  #hud#hud#hud .windowed .patchwork .sum { gap: .4rem; margin-right: -.5rem; }
+  /* The numbers that are for everything stand beside the heading. */
+  .windowed .patchwork .bonuses h3 { float: left; margin-right: 1.2rem; }
+  #hud#hud#hud .windowed .patchwork .bonuses h3 + dl { margin: .05rem 0 0; }
+  .windowed .patchwork .bonuses dl ~ * { clear: left; }
+  .windowed .patchwork .bonuses h3 + :not(dl) { clear: left; }
+  #hud#hud#hud .windowed .patchwork .sum p span span { margin: 0; }
+}
+/* Without much height everything is a little closer together, so that 20 patches fit without scrolling. */
+@container pane (min-width: 1180px) and (max-height: 720px) {
+  .windowed .patchwork .sum .line + .line { margin-top: 0; }
+  #hud#hud#hud #bag .windowed .patchwork .sum section { flex-basis: 16rem; padding: .4rem .6rem; }
+  #hud#hud#hud .windowed .patchwork .sum :is(p, dl, ul, ol, li, .chain) { font-size: .8rem; line-height: 1.2; }
+  #hud#hud#hud .windowed .patchwork .sum :is(ul, li) { margin-top: 0; padding-top: 0; }
+  #hud#hud#hud .windowed .patchwork .sum section > div > * + * { margin-top: .25rem; }
+  #hud#hud#hud .windowed .patchwork .worn { padding: .15rem .4rem; }
+  #hud#hud#hud .windowed .patchwork .worn > i { width: 2.1rem; height: 2.1rem; padding: .12rem; margin: .1rem .4rem .1rem 0; }
+  #hud#hud#hud .windowed .patchwork .sum .worn .chain { margin-top: .15rem; }
+  #hud#hud#hud .windowed .patchwork .element { padding: .2rem .4rem; }
+  #hud#hud#hud .windowed .patchwork .element h4 { font-size: .9rem; }
+  #hud#hud#hud .windowed .patchwork .element ol { gap: .1rem; margin-top: .1rem; }
+  .windowed .patchwork .element .who i { width: 1.25rem; height: 1.25rem; }
+  .windowed .patchwork .element :is(li, .next) > b { width: 1.2rem; height: 1.2rem; font-size: .78rem; line-height: .95rem; }
 }
 
 /* Arrows in words: bonus, penalty, and what triggers a patch. In tooltips too. */
