@@ -270,6 +270,7 @@ export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[]
       case 'quick': return [{ does: stat('attack', power) }];
       case 'dash': return [{ does: stat('dash', -power) }];
       case 'stars': return [{ does: { k: 'stars', many: power, damage: STARS.damage, back: STARS.back } }];
+      case 'bounty': return [{ does: { k: 'bounty', many: power } }];
       case 'bee': return [{ does: { k: 'bee', part: BEE.ahead } }];
       case 'lures': return [{ does: { k: 'lures' } }];
       case 'whirls': return [{ does: { k: 'whirls', hits: WHIRLS.hits, damage: WHIRLS.damage } }];
