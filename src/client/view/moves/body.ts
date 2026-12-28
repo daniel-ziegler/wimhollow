@@ -40,10 +40,10 @@ export const mixed = (a: Body, b: Body, t: number): Body => { const out = {} as 
 
 /** The same body a moment later, going back to nothing special. Null once there is nothing left of it. */
 export function calmer(more: More, t: number): More | null {
-  const to0 = (v: number) => v * (1 - t), left = Math.abs(more.side) + Math.abs(more.x) + Math.abs(more.z) + Math.abs(more.give) + more.free.much + more.feet.flat().reduce((sum, v) => sum + Math.abs(v), 0) / 4;
+  const to0 = (v: number) => v * (1 - t), left = Math.abs(more.side) + Math.abs(more.x) + Math.abs(more.z) + Math.abs(more.give) + Math.abs(more.open ?? 0) + more.free.much + more.feet.flat().reduce((sum, v) => sum + Math.abs(v), 0) / 4;
   if (left < 0.02) return null;
   const foot = (f: More['feet'][number]) => f.map(to0) as unknown as More['feet'][number];
-  return { side: to0(more.side), x: to0(more.x), z: to0(more.z), give: to0(more.give), head: more.head.map(to0) as unknown as More['head'], free: { ...more.free, much: to0(more.free.much) }, feet: [foot(more.feet[0]), foot(more.feet[1])] };
+  return { ...(more.open && { open: to0(more.open) }), side: to0(more.side), x: to0(more.x), z: to0(more.z), give: to0(more.give), head: more.head.map(to0) as unknown as More['head'], free: { ...more.free, much: to0(more.free.much) }, feet: [foot(more.feet[0]), foot(more.feet[1])] };
 }
 
 export const TURNS: readonly PartOf[] = ['yaw', 'armYaw', 'freeYaw'];
