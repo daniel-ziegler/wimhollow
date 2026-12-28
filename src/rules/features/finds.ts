@@ -43,9 +43,8 @@ const FIRST: { readonly [I in ItemId]?: number } = { golden_acorn: 1 };
 
 const lookFor = (adventure: Adventure, at: Spot): HideawayLook => (inHollow(adventure.land, at) > 0.5 ? 'cap' : AREAS_WITH_BUDS.some(p => p === placeOf(adventure.land, at)) ? 'bud' : 'log');
 
-/** Goes over the whole land, so it rests after a few rows and after each place, or everyone would notice. */
+/** Goes over the whole land, so it rests after a few rows and after each place, or everyone would notice. All of them come at once at the end, so a world that closes in between has either the old ones or the new ones. */
 function* lay(adventure: Adventure): Generator<void, void> {
-  for (const old of [...adventure.thingsOf('hideaway')]) adventure.remove(old);
   const { land } = adventure, { size, wild, spawn } = land.map, spots = new Map<Place, Spot[]>(), { fine } = WHERE;
   for (let z = 0; z < size; z += fine) {
     if (z % (fine * 6) === 0) yield;
@@ -56,12 +55,15 @@ function* lay(adventure: Adventure): Generator<void, void> {
       if (there) there.push(spot); else if (MANY[place]) spots.set(place, [spot]);
     }
   }
-  const free = open(land, closedWithGear(adventure), () => false), behind = behindGrand(land);
+  const free = open(land, closedWithGear(adventure), () => false), behind = behindGrand(land), chosen: Spot[] = [];
   for (const [place, there] of spots) {
     yield;
     const others = [...adventure.things.values()], clear = (s: Spot) => land.isFree(s.x, s.z, 1) && !hidden(land, s.x, s.z) && free(s) && !behind(s) && others.every(t => Math.abs(t.x - s.x) > 2 || Math.abs(t.z - s.z) > 2);
-    for (const { x, z } of share(land, there, { [place]: MANY[place]! }, 973, clear, 60)) { adventure.clearGround(x, z); adventure.add('hideaway', x, z, { look: lookFor(adventure, { x, z }) }); }
+    chosen.push(...share(land, there, { [place]: MANY[place]! }, 973, clear, 60));
   }
+  for (const old of [...adventure.thingsOf('hideaway')]) adventure.remove(old);
+  for (const { x, z } of chosen) { adventure.clearGround(x, z); adventure.add('hideaway', x, z, { look: lookFor(adventure, { x, z }) }); }
+  adventure.remember(NOTE, ROUND);
 }
 /** Worlds where they are being laid right now. */
 const laying = new WeakMap<Adventure, Generator<void, void>>();
@@ -85,9 +87,7 @@ export const finds: Feature = {
     if (!adventure.land.map.places || !adventure.land.map.wild?.area || adventure.recall(NOTE) === ROUND || isIntro(adventure)) return;
     const work = laying.get(adventure) ?? lay(adventure);
     laying.set(adventure, work);
-    if (!work.next().done) return;
-    laying.delete(adventure);
-    adventure.remember(NOTE, ROUND);
+    if (work.next().done) laying.delete(adventure);
   },
   use: {
     hideaway(adventure, _player, thing) {
