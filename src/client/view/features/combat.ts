@@ -264,9 +264,9 @@ const blend = (a: Blade, b: Blade, t: number): Blade => ({ yaw: mix(a.yaw, b.yaw
 /** The sword in hand between two cuts, with the free hand in front. */
 const READY: Stance = [-0.4, 0.06, 1, 0.45, 0, 0, 0.7, -0.1], READY_BLADE: Blade = { ...CARRY, yaw: -0.9, roll: -0.4 };
 /** How a one-handed sword is held between two cuts: the hand beside the hip and out from it, the blade pointing ahead and nearly level. */
-const SWORD_HOLD = tuned('moonsliver', 'Between swings', { out: 0.95, aside: 0.35, up: 0.28 }, { out: ['Hand out to the side', 0, 1.6], aside: ['Points outward', -0.5, 1.5], up: ['Points up', -0.3, 1.4] });
+const SWORD_HOLD = tuned('moonsliver', 'Between swings', { out: 0.95, aside: 0.35, up: 0.28, edge: 1.37 }, { edge: ['Turned around its length', -3.14, 3.14], out: ['Hand out to the side', 0, 1.6], aside: ['Points outward', -0.5, 1.5], up: ['Points up', -0.3, 1.4] });
 const isSword = (weapon: WeaponName) => weapon === 'moonsliver' || kinOf(weapon) === 'thorn_sword';
-const swordHeld = (): Blade => ({ yaw: -SWORD_HOLD.aside, elev: SWORD_HOLD.up, wrist: 0, roll: -0.2, far: 1, loose: 1, hands: { yaw: -SWORD_HOLD.out, elev: -0.92 } });
+const swordHeld = (): Blade => ({ yaw: -SWORD_HOLD.aside, elev: SWORD_HOLD.up, wrist: 0, roll: SWORD_HOLD.edge, far: 1, loose: 1, hands: { yaw: -SWORD_HOLD.out, elev: -0.92 } });
 export interface Cut {
   /** The body drawn back, as the blade lands, and at the end. The sword arm's own numbers are 0. */
   body: readonly [Stance, Stance, Stance];
