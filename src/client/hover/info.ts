@@ -63,6 +63,7 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   wild_starberry: { tall: 0.35, wide: 0.5, text: 'Sweet, with stars for seeds.', what: 'Plant' },
   hideaway: { tall: 1.2, wide: 0.8, text: 'There could be something in it.' },
   lantern: { tall: 1.3, wide: 0.36, text: 'It glows all night.' },
+  recipe_book: { tall: 0.5, wide: 0.5, text: 'Somebody wrote down what tastes good.' },
   cooking_fire: { tall: 1.35, wide: 0.8, text: 'Mix three things and see what comes out. It can be upgraded.' },
   wild_elderberry: { tall: 1.45, wide: 0.5, text: 'Some of the berries shine like little moons at night.', what: 'Plant' },
   wild_lantern_gourd: { tall: 1.15, wide: 0.45, text: 'They shine like paper lanterns after dark.', what: 'Plant' },
