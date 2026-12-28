@@ -14,7 +14,7 @@ import { FROM_DASH, WEAPONS } from '../../../rules/features/combat';
 import { GROUPS } from '../../../rules/features/group-try';
 import { attacksOf, GIANT_IDS, GIANT_NAMES, isGiant, type FoeId } from '../../../rules/features/one-attack';
 import { AREA_BOARDS, boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, patchesNow, jointsNow, sewnBoard, sewnNow, sewnFeel, sewnName, SUNS, ELEMENT_BOARDS, PANEL_BOARDS, TAG_BOARDS, TURNS, unsewn, WAYS_TO, type Way, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
-import { IMP_KIND_IDS, IMP_KINDS, plainOf } from '../../../rules/features/kinds';
+import { IMP_KIND_IDS, plainOf } from '../../../rules/features/kinds';
 import type { ImpKind } from '../../../rules/features/kinds';
 import { rankOf, TIER_IDS, TIERS, TRAIT_IDS, TRAITS, type TierId, type TraitId } from '../../../rules/features/kinds/ranks';
 import { REMADE_KINDS, readRemade, remadeKnobs, remadeMoved, remadeText, remadeWords } from './remade-knobs';
@@ -117,7 +117,7 @@ export function feelPage(app: App) {
   // A slider that froze the page must not do it again right away.
   const froze = frozeBefore() && ['tune', 'foe', 'rank', 'spread', 'thread', 'versions', 'new', 'slow', 'stacks'].some(name => query.has(name)) ? location.href : null;
   if (!froze) { readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); readThread(query.get('thread')); }
-  readRemade(froze ? null : (query.get('versions') ?? query.get('new')), !!about?.remade);
+  readRemade(froze ? null : (query.get('versions') ?? query.get('new')), true);
   if (query.has('slow') && !froze) slowdown.now = Math.min(2, Math.max(0, Number(query.get('slow')) || 0));
   // How it was before, only by its link.
   WHIP.on = query.get('whip') !== 'off'; GAITS.on = query.get('walk') !== 'today';
@@ -197,7 +197,7 @@ export function feelPage(app: App) {
     const mixed = about?.mix; about = null; bare.clear(); wear(to); about = f;
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
     if (friends !== friendsFor(f)) befriend(friendsFor(f));
-    useRemade(!!f.remade);
+    useRemade(true);
     meet(crowdFor(f)); tell(f); clearView(); opens(f); unfoldNew(f); if (f.waves) waves.start();
   });
   marks.push(() => askAbout(about && { id: about.id, says: about.name }));
@@ -234,13 +234,13 @@ export function feelPage(app: App) {
     spawns(() => 'Hurt friend', () => friends, () => { if (friends < MOST_FRIENDS) befriend(friends + 1); mark(); })).part);
   const giants = GIANT_IDS.map(id => pressed(button(GIANT_NAMES[id], () => meet({ ...crowd, boss: crowd.boss === id ? null : id, only: null })), () => crowd.boss === id));
   // Starts the fight over, or whoever is there would keep the health it began with.
-  const first = row('Gentle first meeting: Wartlock and Bellwether', ...([false, true] as const).map(on => pressed(button(on ? `${Math.round(FIRST.health * 100)}% health` : 'As in the game', () => { FIRST.on = on; meet(crowd); }), () => FIRST.on === on))).part;
+  const first = row('Gentle first meeting: Wartlock and Tollstorm', ...([false, true] as const).map(on => pressed(button(on ? `${Math.round(FIRST.health * 100)}% health` : 'As in the game', () => { FIRST.on = on; meet(crowd); }), () => FIRST.on === on))).part;
   fights.children[0]!.after(row('Giants, one at a time', ...giants).part, first);
   const inGroup = () => GROUPS.find(g => crowdText(crowdOf(g.fight)!) === crowdText(crowd)), why = document.createElement('p');
   marks.push(() => { const g = inGroup(); why.textContent = g?.says ?? ''; why.hidden = !g; });
   fights.prepend(row('Ready-made groups', ...GROUPS.map(g => pressed(button(g.name, () => meet(crowdOf(g.fight)!)), () => inGroup() === g))).part, why);
-  // New versions of enemies, beside today's. Whoever is there comes back as the other version.
-  const versions = row('Which enemies', ...([true, false] as const).map(on => pressed(button(on ? 'New versions' : 'As in the game', () => { useRemade(on); meet(crowd); }), () => REMADE.on === on))).part;
+  // The enemies of the game, and the versions before them to compare. Whoever is there comes back as the other version.
+  const versions = row('Which enemies', ...([true, false] as const).map(on => pressed(button(on ? 'As in the game' : 'Old versions', () => { useRemade(on); meet(crowd); }), () => REMADE.on === on))).part;
   // Each folds open by itself, and the one that is being tried is open: whom to fight it with, and its sliders.
   const fresh = document.createElement('div'), folds = new Map<ImpKind | 'bellwether', HTMLDetailsElement>();
   const newOne = (kind: ImpKind | 'bellwether', name: () => string, fightsWith: readonly (readonly [string, string])[]) => {
@@ -261,7 +261,7 @@ export function feelPage(app: App) {
     const isOn = () => crowd.only?.of === of && crowd.only.attack === attack;
     return pressed(button(does, () => meet(isOn() ? { ...crowd, only: null } : { foes: isGiant(of) ? [] : [{ kind: of, rank: rankNow() }], still: false, apart: false, boss: isGiant(of) ? of : null, only: { of, attack } })), isOn);
   })).part;
-  fights.append(more('One attack at a time', shown, ...IMP_KIND_IDS.map(kind => shows(kind, upper(IMP_KINDS[kind].one))), ...GIANT_IDS.map(id => shows(id, GIANT_NAMES[id]))));
+  fights.append(more('One attack at a time', shown, ...IMP_KIND_IDS.map(kind => shows(kind, upper(plainOf(kind).one))), ...GIANT_IDS.map(id => shows(id, GIANT_NAMES[id]))));
   const picks = <K extends 'weapon' | 'offhand' | 'pendant' | 'boots'>(key: K, title: string, all: readonly Feel[K][]) => {
     const { part, head } = row(title, ...all.map(item => {
       const name = item ? ITEMS[item].name : 'None', b = button(item ? picture(item, false, true) : '<i>–</i>', () => { bare.delete(key); wear({ ...wish, [key]: item }); });
@@ -329,7 +329,7 @@ export function feelPage(app: App) {
   })).part);
   if (!SPIRIT.on) gear.append(...toggles);
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${remadeText() === (about?.remade ? 'on' : 'off') ? '' : `&versions=${remadeText()}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0, told: (() => void) | null = null;
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.much, reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', tiers: rankMoves() || 'as in the game', newEnemies: remadeText(), shows: waysText(), mix: mixText() || 'as in the game' }));
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };

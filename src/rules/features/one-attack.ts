@@ -3,11 +3,12 @@ import type { Adventure } from '../adventure';
 import type { BossKind } from './bosses';
 import type { Imp } from './imps';
 import type { ImpKind } from './kinds';
+import { REMADE } from './kinds/remade';
 import type { ToadAct } from './toad';
 
 export type GiantId = 'wartlock' | BossKind;
 export const GIANT_IDS: readonly GiantId[] = ['wartlock', 'seamantis', 'bellwether'];
-export const GIANT_NAMES: Readonly<Record<GiantId, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', bellwether: 'The Bellwether' };
+export const GIANT_NAMES: Readonly<Record<GiantId, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; } };
 export const isGiant = (id: string): id is GiantId => (GIANT_IDS as readonly string[]).includes(id);
 export type FoeId = ImpKind | GiantId;
 

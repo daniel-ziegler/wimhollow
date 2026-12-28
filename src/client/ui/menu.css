@@ -10,7 +10,14 @@
 #menu .row + .row { border-top: 2px dashed #dcc9a0; }
 #menu .row > div { display: flex; align-items: center; gap: .35rem; }
 #menu output { min-width: 3.4rem; text-align: center; font-size: 1rem; }
-/* The way in for fingers. A keyboard has Escape. */
-#side #menu-way { display: none; place-items: center; width: 2.4rem; height: 2.4rem; min-height: 0; padding: 0; border: 2px solid #1d1830; border-radius: 50%; background: #ead3ab; color: #1d1830; box-shadow: 0 2px 0 rgb(29 24 48 / .42); }
-#menu-way svg { width: 1.35rem; height: 1.35rem; }
+/* The way in for fingers, where a keyboard has Escape, and the music for everyone. */
+#small-ways { display: flex; gap: .45rem; }
+#side #menu-way { display: none; }
+#side :is(#menu-way, #music-way) { place-items: center; width: 2.4rem; height: 2.4rem; min-height: 0; padding: 0; border: 2px solid #1d1830; border-radius: 50%; background: #ead3ab; color: #1d1830; box-shadow: 0 2px 0 rgb(29 24 48 / .42); }
+:is(#menu-way, #music-way) svg { width: 1.35rem; height: 1.35rem; }
+#music-way { display: grid; }
+#side #music-way:hover { background: var(--button-top); }
+#music-way .off { display: none; }
+#music-way.muted .off { display: inline; }
+#music-way.muted { color: #1d1830a6; }
 @media (pointer: coarse) { #side #menu-way { display: grid; } }

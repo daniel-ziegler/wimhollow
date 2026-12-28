@@ -1,4 +1,4 @@
-// The small map at the top left, and the arrows to friends who are close but outside your screen. M or a tap makes the map big.
+// The small map at the top left, and the arrows to friends who are close but outside your screen. M or a tap makes the map big, and M, Escape, the X or a click beside it small again.
 // Both zoom with + and −, the scroll wheel and two fingers. Zoomed in, the big one can be dragged.
 import { floorParts, outlineOf } from '../../../rules/floor-parts';
 import { CURVE, formOf, pathOf } from '../../../rules/wall-forms';
@@ -90,8 +90,14 @@ export const map: StartScreen = app => {
     zooms.append(button);
     return button;
   }) as [HTMLButtonElement, HTMLButtonElement];
-  box.append(canvas, opener, names, key, zooms);
-  side().prepend(box);
+  const shut = document.createElement('button'), beside = document.createElement('div');
+  shut.type = 'button'; shut.className = 'shut'; shut.ariaLabel = 'Close the map'; shut.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+  /** All that lies beside the big map. A click there closes it, and does nothing in the world. */
+  beside.id = 'map-beside'; beside.hidden = true;
+  shut.addEventListener('click', e => { e.stopPropagation(); grow(false); shut.blur(); });
+  beside.addEventListener('click', () => grow(false));
+  box.append(canvas, opener, names, key, zooms, shut);
+  side().prepend(beside, box);
   friends.id = 'friends'; friends.ariaHidden = 'true';
   const hud = document.getElementById('hud')!;
   hud.prepend(friends);
@@ -116,7 +122,7 @@ export const map: StartScreen = app => {
     // The big one always opens with everything on it. The small one stays as you left it.
     bigZoom = wanted = big ? 1 : smallZoom; from = null; middleAt = null;
     names.replaceChildren(); // This also puts their tooltip away.
-    box.classList.toggle('big', big);
+    box.classList.toggle('big', big); beside.hidden = !big;
     opener.setAttribute('aria-label', big ? 'Make the map small' : 'Make the map big');
     opener.setAttribute('aria-expanded', String(big));
   }
@@ -152,7 +158,7 @@ export const map: StartScreen = app => {
   /** The press moved the map, so the click at its end means nothing. */
   let dragged = false, went = 0;
   box.addEventListener('pointerdown', e => {
-    if (e.button || (e.target as Element).closest('.zooms')) return;
+    if (e.button || (e.target as Element).closest('.zooms, .shut')) return;
     if (!fingers.size) { dragged = false; went = 0; }
     fingers.set(e.pointerId, fromMiddle(e));
   });

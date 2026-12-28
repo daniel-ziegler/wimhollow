@@ -13,6 +13,7 @@ import { beatsOf, reading } from './beats';
 import { fightOf } from './fight';
 import type { Game } from './game';
 import { goalsLeft, isFree, nextFor, type Next, type Stop } from './goals';
+import { toMarket } from './market';
 import { revivedFor } from './revive';
 import { Route } from './route';
 import { keepClear } from './keep-clear';
@@ -126,6 +127,7 @@ export class Companion {
 
   /** You talked to it, and it says something if there is something to say here. false: only the rules know what, see `ask` in rules/features/wim.ts. */
   answers(): boolean {
+    if (this.toMarket) { this.murmur(wimText('now.market')); return true; }
     if (this.free) {
       // Another goal each time, if there are several.
       const left = goalsLeft(this.game), goal = left[this.spokeOf++ % Math.max(1, left.length)];
@@ -136,6 +138,14 @@ export class Companion {
     if (!leading || !line) return false;
     // On the way there it stays silent. Becca was told of a game far away from any puzzle.
     if (!stop || (me && this.isAt(stop, me))) this.chirp(line);
+    return true;
+  }
+  /** Says this short thing about what comes next, once. false: it can't right now, so ask again. True also if it has said it before. */
+  leadsIn(line: WimLineId): boolean {
+    const me = this.game.me?.shown;
+    if (this.told.has(line)) return true;
+    if (!me || !this.here || this.words || this.isDanger(me)) return false;
+    this.chirp(line);
     return true;
   }
   /** Something short, by itself. */
@@ -168,7 +178,9 @@ export class Companion {
   /** Whether you have beaten the Seamantis. Then it only keeps you company, and leads nowhere. */
   get free() { return isFree(this.game); }
   /** Whether it leads you along the longer first trail. */
-  get leading() { return this.step !== null && !this.free; }
+  get leading() { return this.toMarket || (this.step !== null && !this.free); }
+  /** Whether it leads you to the ruined market. Then it sets off at once. */
+  get toMarket() { return toMarket(this.game) !== null; }
   /** Whether you can see it and talk to it. */
   get here() { return this.clear > 0.5; }
 
@@ -231,7 +243,7 @@ export class Companion {
     const { next: { stop }, at, going } = this, far = stop ? Math.max(0, apart(stop, me) - stop.aside) : Infinity;
     this.waiting = far < (narrow ? (this.waiting ? PACE.leavesNarrow : PACE.waitsNarrow) : this.waiting ? PACE.leaves : PACE.waits);
     const { leading } = this;
-    if (stop && leading && (far < PACE.joins || this.idle > PACE.patience)) this.off = true;
+    if (stop && leading && (far < PACE.joins || this.idle > PACE.patience || (this.toMarket && !this.words))) this.off = true;
     if (leading) this.waiting = false;
     const wants = leading && stop !== null && this.off;
     this.unseen = wants && !this.inView ? this.unseen + dt : 0;

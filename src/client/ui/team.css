@@ -1,0 +1,8 @@
+/* Who gets what from a puzzle or chest, see team.ts. Below #notice, which can come up at the same time. */
+#team { position: absolute; left: 50%; top: calc(max(3.4rem, env(safe-area-inset-top) + 3rem) + 2.9rem); translate: -50% 0; display: flex; align-items: center; gap: .55rem; box-sizing: border-box; width: max-content; max-width: min(90vw, 30rem); margin: 0; padding: .35rem 1rem .35rem .7rem; border-radius: 1.2rem; background: rgb(24 28 52 / .86); color: #fbf3dc; font: 700 .92rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; pointer-events: none; animation: team-in .35s ease-out; }
+#team[hidden] { display: none; }
+#team svg { flex: none; width: 1.9rem; }
+@keyframes team-in { from { opacity: 0; transform: translateY(-.4rem); } }
+@media (prefers-reduced-motion: reduce) { #team { animation: none; } }
+/* On a phone the map, the hearts and the goals are up there. */
+@media (max-width: 740px) { body:not(.at-garden) #team { top: 13.2rem; } #team { font-size: .84rem; } }
