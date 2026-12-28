@@ -14,7 +14,7 @@ import { ONE_BY_ONE } from '../../../rules/features/blade-way';
 import { FROM_DASH, WEAPONS } from '../../../rules/features/combat';
 import { GROUPS } from '../../../rules/features/group-try';
 import { attacksOf, GIANT_IDS, GIANT_NAMES, isGiant, type FoeId } from '../../../rules/features/one-attack';
-import { AREA_BOARDS, boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, patchesNow, jointsNow, sewnBoard, sewnNow, sewnFeel, sewnName, SUNS, ELEMENT_BOARDS, TAG_BOARDS, TURNS, unsewn, WAYS_TO, type Way, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
+import { AREA_BOARDS, boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, patchesNow, jointsNow, sewnBoard, sewnNow, sewnFeel, sewnName, SUNS, ELEMENT_BOARDS, PANEL_BOARDS, TAG_BOARDS, TURNS, unsewn, WAYS_TO, type Way, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
 import { IMP_KIND_IDS, IMP_KINDS, plainOf } from '../../../rules/features/kinds';
 import type { ImpKind } from '../../../rules/features/kinds';
 import { rankOf, TIER_IDS, TIERS, TRAIT_IDS, TRAITS, type TierId, type TraitId } from '../../../rules/features/kinds/ranks';
@@ -42,6 +42,7 @@ import { hitNumbers } from './hit-numbers';
 import { feelKnobs, inWords, isMoved, movedKnobs, movedText, movedWords, readMoved, sliderLine, type Slider } from './feel-knobs';
 import { handOver } from './hand-over';
 import { slowButtons } from './slow';
+import { onWearBoard } from './patchwork-sum-try';
 import { knobsOf } from '../../tune';
 import { pieceOf } from '../../../rules/patchwork';
 import { SPIRIT } from '../../../rules/spirit';
@@ -310,7 +311,8 @@ export function feelPage(app: App) {
   patched.prepend(ways.part, tops.part); patched.append(suns.part, shines);
   const bonuses = document.createElement('div'); bonuses.className = 'does';
   marks.push(() => { bonuses.innerHTML = gainsOf(boardOfFeel(feel)!).tags.map(t => `<p><b>${t.name} ${t.count}</b>${t.next ? `, next at ${t.next}` : ''}${t.steps.filter(s => s.on).map(s => `<br>${s.at}: ${s.text}`).join('')}</p>`).join(''); });
-  const boards = (name: string, ids: readonly Parameters<typeof sewnFeel>[0][]) => row(name, ...ids.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part, elsewhere: readonly string[] = [...TAG_BOARDS, ...AREA_BOARDS, ...ELEMENT_BOARDS.flat()];
+  const boards = (name: string, ids: readonly Parameters<typeof sewnFeel>[0][]) => row(name, ...ids.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part, elsewhere: readonly string[] = [...TAG_BOARDS, ...PANEL_BOARDS, ...AREA_BOARDS, ...ELEMENT_BOARDS.flat()];
+  onWearBoard({ put: id => wear(sewnFeel(id)), now: () => feel.board });
   const open = button('Open the patchwork', () => app.ask('testing', { sees: true }));
 
   picks('weapon', 'Main hand', choicesNow('weapon'));
@@ -362,7 +364,7 @@ export function feelPage(app: App) {
     moved: () => [...[slow, whip, lag, hangs, leap, head, ...hitKnobs(), ...windKnobs()].filter(isMoved), ...movedKnobs(), ...reactMoved(), ...stackMoved(), ...rankKnobsMoved(), ...spreadMoved(), ...threadMoved(), ...remadeMoved(), ...mixMoved()],
     words: () => [...(ONE_BY_ONE.on ? [] : ['Wide swings hit: all at once']), ...inWords('', [slow, whip, lag, hangs, leap, head]), ...movedWords(), ...reactWords(), ...stackWords(), ...rankMoved(), ...spreadWords(), ...threadWords(), ...remadeWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
   });
-  patched.append(more('Ready-made patchworks', boards('Chains and more', sewnNow().filter(id => !elsewhere.includes(id))), boards('Areas of different shapes', AREA_BOARDS), boards('Tags: 2, 4 and 8 of one', TAG_BOARDS)));
+  patched.append(more('Ready-made patchworks', boards('Chains and more', sewnNow().filter(id => !elsewhere.includes(id))), boards('Areas of different shapes', AREA_BOARDS), boards('Tags: 2, 4 and 8 of one', TAG_BOARDS), boards('Few and many patches', PANEL_BOARDS)));
   patched.prepend(open, bonuses);
   const slows = document.createElement('div'); slows.className = 'feel-knobs';
   const oneByOne = row('Wide swings hit', pressed(button('One by one', () => { ONE_BY_ONE.on = true; mark(); }), () => ONE_BY_ONE.on), pressed(button('All at once', () => { ONE_BY_ONE.on = false; mark(); }), () => !ONE_BY_ONE.on)).part;

@@ -92,47 +92,60 @@
 @media (prefers-reduced-motion: reduce) { #hud #bag .patchwork .tray .new { animation: none; } }
 
 .patchwork .sum { grid-area: sum; overflow: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; display: flex; flex-direction: column; gap: .6rem; }
-#hud #bag .patchwork .sum section { position: relative; flex: none; display: flex; flex-direction: row; gap: .7rem; padding: .8rem .95rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--paper); color: var(--ink); }
+#hud #bag .patchwork .sum section { position: relative; flex: none; display: block; padding: .7rem .85rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--paper); color: var(--ink); }
 #bag .patchwork .sum section::before { content: ""; position: absolute; inset: 4px; border: 2px dashed var(--sewn); border-radius: .45rem; opacity: .75; pointer-events: none; }
-#bag .patchwork .sum section > i { flex: none; width: 3rem; height: 3rem; box-sizing: border-box; padding: .25rem; border: 2px solid var(--ink); border-radius: .8rem; font-style: normal; }
-.patchwork .sum .no-picture { font-size: .56rem; }
-#bag .patchwork .sum section > div { flex: 1; min-width: 0; }
-.patchwork .sum h3 { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin: 0 0 .25rem; font: 600 1.05rem/1.15 Fredoka, sans-serif; }
-.patchwork .sum small { font: 700 .75rem/1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; white-space: nowrap; }
-.patchwork .sum p { display: flex; flex-wrap: wrap; gap: .15rem .7rem; font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
+.patchwork .sum :is(p, dl, ul, ol, .chain) { font: 700 .85rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
+.patchwork .sum h3 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 .3rem; margin: 0; font: 600 .95rem/1.25 Fredoka, sans-serif; }
+.patchwork .sum small { font: 700 .72rem/1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; white-space: nowrap; }
+.patchwork .sum :is(.worn, .bonuses > div > *) + * { margin-top: .5rem; }
+.patchwork .sum i { font-style: normal; }
+.patchwork .sum .no-picture { font-size: .5rem; }
+/* What you wear: a line for each piece. */
+.patchwork .worn { display: flex; gap: .5rem; border-radius: .5rem; }
+.patchwork .worn > i { flex: none; width: 2.5rem; height: 2.5rem; box-sizing: border-box; padding: .2rem; border: 2px solid var(--ink); border-radius: .7rem; }
+.patchwork .worn > div { flex: 1; min-width: 0; }
+.patchwork .worn p { display: flex; flex-wrap: wrap; gap: 0 .5rem; margin: 0; }
 .patchwork .sum .more b { color: #2f6b3c; }
-.patchwork .sum :is(.less b, li.pays) { color: #c2261f; }
-.patchwork .sum ul { display: flex; flex-direction: column; gap: .4rem; margin: .4rem 0 0; padding: .55rem 0 0; border-top: 2px dashed #dcc9a0; list-style: none; }
-#bag .patchwork .sum .draws { gap: .15rem; margin-top: .3rem; padding-top: .3rem; }
-.patchwork .sum li { display: flex; gap: .4rem; border-radius: .5rem; font: 700 .85rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; }
-.patchwork .sum li i { flex: none; width: 1.5rem; height: 1.5rem; font-style: normal; }
-.patchwork .sum li b { color: #2f6b3c; }
-.patchwork .sum li.pays b { color: inherit; }
+.patchwork .sum .less b { color: #c2261f; }
 .patchwork .sum .linked { background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
 .patchwork .sum .moves { border-radius: .4rem; background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
 /* What it was before, and how much better or worse it is. */
 .patchwork .sum small.better { color: #2f6b3c; }
 .patchwork .sum small.worse { color: #c2261f; }
-/* Everything that the patchwork gives, below the gear. */
-#hud #bag .patchwork .sum .gained { background: #fff8e2; }
-/* It always shows whole, and only the list of gear and tags above it scrolls. On phones the list is low, so it stands first there. */
-.patchwork .sum { container: cards / size; }
-@container cards (min-height: 340px) { #hud #bag .patchwork .sum .gained { position: sticky; bottom: 0; margin-top: auto; box-shadow: 0 0 0 6px #37315a; } }
-@container cards (max-height: 339.9px) { .patchwork .sum .gained { order: -1; } }
-.patchwork .gained dl { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; margin: .1rem 0 0; font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
-.patchwork .gained dl > div { display: flex; flex-wrap: wrap; gap: 0 .45rem; }
-.patchwork .gained dd { display: flex; flex-wrap: wrap; gap: .25rem .55rem; margin: 0; }
-.patchwork .gain { display: inline-flex; align-items: center; gap: .3rem; border-radius: .4rem; }
-.patchwork .gain .for { width: 1.05rem; height: 1.05rem; padding: .12rem; border: 1.5px solid var(--ink); border-radius: .35rem; }
-.patchwork .sum :is(.gain, .tag) { cursor: default; }
-#hud#hud #bag .patchwork .gained p { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; margin-top: .4rem; padding-top: .4rem; border-top: 2px dashed #dcc9a0; }
-#hud#hud .patchwork .sum .tag { display: inline-flex; align-items: center; gap: .4rem; margin: 0; border-radius: .4rem; }
-.patchwork .sum .tag b { color: var(--tag); }
-.patchwork .sum .tag .pips { display: flex; gap: .2rem; width: auto; height: auto; font-style: normal; }
-.patchwork .sum .tag .pips i { width: .6rem; height: .6rem; border: 1.5px solid var(--ink); border-radius: 50%; background: #e9dbb6; }
-.patchwork .sum .tag .pips .on { background: var(--tag); }
-#hud .patchwork .bonuses li { flex-direction: column; align-items: flex-start; gap: .05rem; }
-.patchwork .bonuses .next { color: #7a5130; }
+/* Everything that the patches add, each thing once. */
+#hud #bag .patchwork .sum .bonuses { background: #fff8e2; }
+.patchwork .bonuses dl { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin-bottom: 0; }
+.patchwork .bonuses dl > div { display: flex; flex-wrap: wrap; gap: 0 .4rem; }
+.patchwork .bonuses dd { display: flex; flex-wrap: wrap; gap: .2rem .5rem; margin: 0; }
+.patchwork .gain { display: inline-flex; align-items: center; gap: .25rem; border-radius: .4rem; cursor: default; }
+.patchwork .gain i { width: 1.2rem; height: 1.2rem; }
+.patchwork .sum .for { flex: none; box-sizing: border-box; width: 1.2rem; height: 1.2rem; padding: .1rem; border: 1.5px solid var(--ink); border-radius: .35rem; }
+.patchwork .bonuses ul { display: flex; flex-direction: column; gap: .3rem; margin-bottom: 0; padding: 0; list-style: none; }
+.patchwork .bonuses ul li { display: flex; align-items: center; gap: .35rem; border-radius: .4rem; }
+.patchwork .bonuses ul i { flex: none; width: 1.4rem; height: 1.4rem; }
+.patchwork .sum :is(.worn > i, .bonuses i) :is(img, .no-picture) { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* An element: what counts for it, and its steps, lit once they are reached. */
+.patchwork .element { padding: .4rem .5rem .45rem; border: 2px solid var(--ink); border-radius: .6rem; background: color-mix(in srgb, var(--tag) 24%, #fffaf0); }
+.patchwork .element.waits { border-color: #cdb98f; background: none; }
+.patchwork .element h4 { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; margin: 0; font: 600 .98rem/1.2 Fredoka, sans-serif; }
+.patchwork .element .who { display: flex; flex-wrap: wrap; gap: .15rem; }
+.patchwork .element .who i { box-sizing: border-box; width: 1.4rem; height: 1.4rem; padding: 1px; border: 1.5px solid var(--ink); border-radius: .35rem; background: #fffaf0; }
+.patchwork .element .who .none { border: 1.5px dashed #9b7f55; background: none; }
+#hud .patchwork .element ol { display: flex; flex-direction: column; gap: .3rem; margin: .35rem 0 0; padding: 0; list-style: none; }
+.patchwork .element .next > b { display: block; color: #7a5130; }
+.patchwork .element li { display: flex; align-items: flex-start; gap: .45rem; border-radius: .4rem; color: #7a5130; }
+.patchwork .element :is(li, .next) > b { flex: none; box-sizing: border-box; width: 1.35rem; height: 1.35rem; border: 2px dashed #9b7f55; border-radius: 50%; font: 600 .85rem/1.1rem Fredoka, sans-serif; text-align: center; }
+.patchwork .element li.on { color: var(--ink); }
+.patchwork .element li.on > b { border: 2px solid var(--ink); background: var(--tag); color: var(--ink); }
+.patchwork .element .lacks { font-weight: 800; color: #4a2f16; }
+.patchwork .element .next { margin-left: auto; cursor: help; }
+.patchwork .sum .chain > b { color: #17766a; }
+
+/* The row for trying it, see patchwork-sum-try.ts. */
+.patchwork .panel-try { display: flex; flex-wrap: wrap; gap: .3rem; }
+.patchwork .panel-try span { flex-basis: 100%; }
+#hud #bag .patchwork .panel-try button { min-height: 1.9rem; padding: .15rem .6rem; border: 2px solid var(--ink); border-radius: 1rem; background: #cfc4f5; color: var(--ink); font: 700 .82rem/1.1 Nunito, ui-rounded, system-ui, sans-serif; }
+#hud #bag .patchwork .panel-try [aria-pressed=true] { background: #ffc93d; }
 
 #piece { position: fixed; z-index: 31; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); pointer-events: none; }
 #piece text { font: 800 15px Nunito, ui-rounded, system-ui, sans-serif; fill: #1d1830; text-anchor: middle; }
@@ -179,7 +192,9 @@
   #bag .tabs.four button { width: calc(150 * var(--p)); font-size: max(30 * var(--p), .88rem); }
   #bag .tabs.four [data-page=board] { width: calc(190 * var(--p)); }
   #bag .has-board .page { padding: 70px 10px 10px; }
-  .patchwork { grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "field" "told" "tray" "sum"; gap: .45rem; }
+  /* All of it scrolls, because beside the board there would be no room for the panel. */
+  .patchwork { grid-template: repeat(4, max-content) / minmax(0, 1fr); grid-template-areas: "field" "told" "tray" "sum"; gap: .45rem; overflow: hidden auto; scrollbar-width: none; }
+  .patchwork .sum { overflow: visible; }
   .patchwork .field { height: auto; width: min(100%, 52cqh); }
   .patchwork .told { display: flex; flex-direction: column; height: 9.2rem; min-height: 0; }
   .patchwork .told .now { flex: 0 1 auto; min-height: 0; overflow: auto; scrollbar-width: none; }
@@ -198,8 +213,7 @@
   .patchwork .steps-back { grid-area: told; margin: 0; }
   .patchwork .tray { grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr)); }
   .patchwork .tray svg { width: 3rem; height: 3rem; }
-  #hud #bag .patchwork .sum section { padding: .35rem .5rem; }
-  #bag .patchwork .sum section > i { width: 2.2rem; height: 2.2rem; }
+  #hud #bag .patchwork .sum section { padding: .45rem .55rem; }
 }
 
 /* Arrows in words: bonus, penalty, and what triggers a patch. In tooltips too. */
@@ -234,5 +248,3 @@
 #hud .steps li::marker { color: #17766a; font-weight: 800; }
 #hud .steps.one { padding: 0; list-style: none; }
 #hud .tip-text .steps.one { padding-left: 1.15rem; }
-.patchwork .sum .chain { margin: .4rem 0 0; padding: .45rem 0 0; border-top: 2px dashed #dcc9a0; font: 700 .85rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; }
-.patchwork .sum .chain > b { color: #17766a; }

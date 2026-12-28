@@ -15,9 +15,9 @@ import { percent } from './stats';
 import { bonusText, TAG_NAMES } from './tags';
 
 /** from: which patch, or null for the bonus of a tag. */
-export interface Part { from: number | null; name: string; value: string }
+export interface Part { from: number | null; name: string; value: string; tag?: Tag }
 /** One thing that adds up. to: the piece it is for, or null for you. much: the same as value as a number, to compare. less: smaller is better. */
-export interface Stat { sort: string; name: string; value: string; much: number; less?: true; to: WearSlot | null; parts: Part[] }
+export interface Stat { sort: string; name: string; value: string; much: number; less?: true; to: WearSlot | null; parts: Part[]; /** The same without what tags add, because a page that shows their bonuses says that there. Null if nothing else adds to it. */ own: { value: string; much: number } | null }
 export interface Gains {
   gear: { slot: WearSlot; item: ItemId; /** Null if it isn't on the board. */ from: number | null; facts: Fact[]; lines: { from: number; patch: ItemId; text: string; tone: Tone }[] }[];
   /** What draws spirit energy from the pendant, and how much each time. */
@@ -33,8 +33,12 @@ const tidy = (n: number) => Math.round(n * 1000) / 1000;
 
 export function gainsOf(board: Board): Gains {
   const does = work(board), { cores, tags } = does, { slots } = buildFrom(board, wornOn(board)), attached = attachedOn(board, does), sum = sumOf(board), stats: Stat[] = [];
-  const nameOf = (from: number) => ITEMS[board.pieces[from]!.item].name, bonus = (tag: Tag, step: number, value: string): Part[] => (stepOf(tags[tag].count) ? [{ from: null, name: `${step} ${TAG_NAMES[tag]}`, value }] : []);
-  const add = (sort: string, name: string, much: number, value: string, to: WearSlot | null, parts: Part[], less = false) => { if (Math.abs(much) >= 0.001) stats.push({ sort, name, value, much: tidy(much), ...(less && { less }), to, parts }); };
+  const nameOf = (from: number) => ITEMS[board.pieces[from]!.item].name, bonus = (tag: Tag, step: number, value: string): Part[] => (stepOf(tags[tag].count) ? [{ from: null, tag, name: `${step} ${TAG_NAMES[tag]}`, value }] : []);
+  const add = (sort: string, name: string, much: number, value: string, to: WearSlot | null, parts: Part[], less = false, own: number | null = null, say: (n: number) => string = signed) => {
+    if (Math.abs(much) < 0.001) return;
+    const tagged = parts.some(p => p.from === null && p.tag), alone = own ?? much;
+    stats.push({ sort, name, value, much: tidy(much), ...(less && { less }), to, parts, own: !tagged ? { value, much: tidy(much) } : Math.abs(alone) < 0.001 ? null : { value: say(alone), much: tidy(alone) } });
+  };
   const on = board.pieces.flatMap((p, id) => (does.off.has(id) ? [] : [{ id, info: pieceOf(p.item)!, much: does.much.get(id) ?? 1 }]));
   const cools: Part[] = on.flatMap(({ id, info, much }) => (info.cools ? [{ from: id, name: nameOf(id), value: signed(-info.cools * much) }] : []));
 
@@ -46,13 +50,15 @@ export function gainsOf(board: Board): Gains {
     add('stronger', both.replace(/^./, c => c.toUpperCase()), core.stronger - 1, signed(core.stronger - 1), slot, [...of('stronger'), ...(slot === 'weapon' ? pays.map(a => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.stronger) })) : [])]);
     add('efficacy', 'Efficacy', core.efficacy - 1, signed(core.efficacy - 1), slot, of('efficacy'));
     const storm = bonus('lightning', 2, signed(BONUS.lightning.quicker * tags.lightning.much));
-    if (slot === 'weapon') add('quicker', 'Speed', core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...storm]);
+    // What the tags add to it is the last part of one sum, before anything that makes it wait.
+    const adds = storm.length ? BONUS.lightning.quicker * tags.lightning.much : 0, sums = 1 + adds + core.added.reduce((n, { change }) => n + (change?.quicker ?? 0), 0), alone = core.quicker * (sums - adds) / sums;
+    if (slot === 'weapon') add('quicker', 'Speed', core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...storm], false, alone - 1);
     // A pendant with energy fills faster.
-    else if (energyIn(core.item)) { add('holds', 'Energy it holds', core.holds, signed(core.holds), slot, of('holds')); add('energy', 'Energy each second', core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...storm]); }
+    else if (energyIn(core.item)) { add('holds', 'Energy it holds', core.holds, signed(core.holds), slot, of('holds')); add('energy', 'Energy each second', core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...storm, ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.wait - 1) }))], false, alone - 1); }
     // Everything else waits, so more Speed is a shorter cooldown.
-    else add('wait', 'Cooldown', 1 / core.quicker - 1, signed(1 / core.quicker - 1), slot, [...[...of('quicker'), ...storm].map((p): Part => ({ ...p, value: `${p.value} Speed` })), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.wait - 1) })), ...cools], true);
+    else add('wait', 'Cooldown', 1 / core.quicker - 1, signed(1 / core.quicker - 1), slot, [...[...of('quicker'), ...storm].map((p): Part => ({ ...p, value: `${p.value} Speed` })), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.wait - 1) })), ...cools], true, 1 / alone - 1);
     add('bigger', 'Range', core.bigger - 1, signed(core.bigger - 1), slot, of('bigger'));
-    add('steals', 'Life Steal', core.steals, `+${percent(core.steals)}`, slot, [...of('steals'), ...bonus('life', 2, signed(BONUS.life.steals * tags.life.much))]);
+    add('steals', 'Life Steal', core.steals, `+${percent(core.steals)}`, slot, [...of('steals'), ...bonus('life', 2, signed(BONUS.life.steals * tags.life.much))], false, core.steals - (stepOf(tags.life.count) ? BONUS.life.steals * tags.life.much : 0), n => `+${percent(n)}`);
     add('crits', 'Critical Hits', core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
     add('finales', 'Extra finishers', core.finales, `+${Math.min(FINALE.most, core.finales)}`, slot, core.added.flatMap(({ from, change }) => (change?.finales ? [{ from, name: nameOf(from), value: `+${change.finales}` }] : [])));
     if (core.opens) add('opens', 'First hit out of a dash', 1, 'finisher', slot, core.added.flatMap(({ from, change }) => (change?.opens ? [{ from, name: nameOf(from), value: '' }] : [])));
