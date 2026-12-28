@@ -5,6 +5,7 @@ import { effectLines, priceLine, type Effect, type Price } from './effect';
 import { patchEffects } from './effects';
 import { isItemId, ITEMS, WEAR, wearOf, type ItemId, type WearSlot } from '../../rules/items';
 import { mark } from './kinds';
+import { tagsShown } from '../tags-shown';
 import { TAG_NAMES } from './tags';
 import { drawOf, isPatch, mostOf, PIECES, TAG_IDS, TAGS } from '../../rules/patchwork';
 import { classOf } from './item-class';
@@ -22,7 +23,7 @@ const coarse = () => matchMedia('(pointer: coarse)').matches;
 
 /** "Main hand · Left click", or "Charm · 1 pocket". */
 export function kindLine(item: ItemId): string {
-  const wear = wearOf(item), button = wear && BUTTONS[wear], tags = sews() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
+  const wear = wearOf(item), button = wear && BUTTONS[wear], tags = sews() && tagsShown() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
   return `${wear ? `${WEAR[wear]}${coarse() || !button ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : classOf(item)}${tags}${onlyOne(item) && sews() ? ' · Unique' : ''}${sews() && PIECES[item]?.loner ? ' · Loner' : ''}`;
 }
 /** Everything that a patch does, wherever it lies, and what it costs each time. */

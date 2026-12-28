@@ -90,3 +90,27 @@ it('exchanges gear from before the pendants held energy, once, and loses nothing
     expect(unpack(was.board)?.pieces.length).toBe(6);
   }
 }, 60_000);
+
+it('lets everyone keep the patches that their group knew before patches came in steps', () => {
+  const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
+  const map = LANDS[WORLDS.gear](), known = ['ladybird', 'fire_patch', 'cloth_heart', 'sunflower', 'candle', 'full_moon', 'wind_patch', 'woodpecker', 'blue_pendant'] as const;
+  let now = 1e12;
+  const open = (...names: string[]) => {
+    const room = new Room(map, new Save(db), () => now, undefined, { save: new AdventureSave(db), testing: true, gear: true, random: () => 0.5 });
+    for (const name of names) room.connect({ send: () => {}, close: () => {} }).message(JSON.stringify({ t: 'hello', name }));
+    const adventure = room['adventure']!, knows = (name: string) => adventure.recipesOf([...adventure.players.values()].find(p => p.name === name)!);
+    for (let i = 0; i < 20; i++) { now += 50; room.step(); }
+    return { adventure, knows };
+  };
+  const save = new AdventureSave(db);
+  // Ben never had a needle, and isn't there when the world first opens with steps.
+  save.bag('ada', 'needle', 1); save.bag('ada', 'candle', 1); save.bag('ben', 'branch', 1);
+  for (const recipe of known) save.recipe(recipe);
+  save.note('teaches:needle', true);
+  open('Ada');
+  const { adventure, knows } = open('Ada', 'Ben', 'Cleo');
+  expect(knows('Ada')).toEqual(expect.arrayContaining([...known])); expect(knows('Ben')).toEqual(expect.arrayContaining([...known]));
+  expect(adventure.bag([...adventure.players.values()].find(p => p.name === 'Ada')!).candle).toBe(1);
+  // Whoever is new begins with the first step.
+  expect(knows('Cleo')).toContain('blue_pendant'); expect(knows('Cleo').filter(id => id !== 'blue_pendant' && (known as readonly string[]).includes(id))).toEqual([]);
+}, 60_000);

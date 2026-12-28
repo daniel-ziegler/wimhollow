@@ -1,12 +1,17 @@
 // What enemies drop in a world with gear, for each person who fought them. Imps keep their thistle tuft, see combat.ts.
 import type { Adventure } from '../adventure';
+import type { Ingredient } from '../dishes';
 import type { ItemId } from '../items';
 import type { Player } from '../world';
 import type { ImpKind } from './kinds';
 import { powerOf, tierOf } from './kinds/ranks';
+import { isPatchTime } from './patch-steps';
 import { hasSewn } from './patchwork';
 
 export const DROPS: { readonly [K in ImpKind]?: ItemId } = { cub: 'soft_fur', hive: 'beeswax', totter: 'wobble_stone', whirl: 'whirl_feather', bellstilt: 'bell_petal', fleecer: 'cloud_wool', oompaw: 'horn_chip', moletain: 'iron_nugget', thistlurk: 'soft_fur' };
+/** What goes into a dish, on top of the usual drop. The first of a kind always has it, later ones this often, and Elites and Champions always. */
+export const INGREDIENTS_OF: { readonly [K in ImpKind]?: Ingredient } = { hive: 'grumble_honey' };
+const TASTY = 0.25;
 /** The rarer second drop: a whole or better piece of the creature, from its higher tiers only. */
 export const RARE_DROPS: { readonly [K in ImpKind]: ItemId } = { imp: 'imp_thorn', cub: 'golden_mane', hive: 'royal_honey', totter: 'steady_stone', whirl: 'whirl_eye', bellstilt: 'whole_bell', fleecer: 'golden_fleece', oompaw: 'whole_horn', moletain: 'mountain_heart', netter: 'imp_thorn', thistlurk: 'golden_mane' };
 /** What a boss gives whoever beats it again, because its ember, thread or pearl comes only once. */
@@ -23,18 +28,19 @@ const FOR_ROLES: readonly ItemId[] = ['acorn_shield', 'silver_shield', 'bloom_st
 /** A lucky find that this person doesn't have, or null while there is none for them. */
 export function luckyFind(adventure: Adventure, player: Player): ItemId | null {
   if (adventure.gear && !hasSewn(adventure, player)) return null;
-  const bag = adventure.bag(player), left = LUCKY.items.filter(item => !bag[item] && (item !== 'acorn_rattle' || FOR_ROLES.some(role => bag[role])));
+  const bag = adventure.bag(player), left = LUCKY.items.filter(item => !bag[item] && (!adventure.gear || isPatchTime(adventure, player, item)) && (item !== 'acorn_rattle' || FOR_ROLES.some(role => bag[role])));
   return left[Math.floor(adventure.random() * left.length)] ?? null;
 }
 /** What this person gets for an enemy that was just beaten. rank: a higher tier always drops its thing, more of them, and rare finds more often. */
 export function dropsFor(adventure: Adventure, player: Player, kind: ImpKind, rank = 0): ItemId[] {
-  const usual = DROPS[kind], found: ItemId[] = [], { finds, lucky: better } = powerOf(rank);
+  const usual = DROPS[kind], tasty = INGREDIENTS_OF[kind], found: ItemId[] = [], { finds, lucky: better } = powerOf(rank), tier = tierOf(rank);
+  const isFirst = (item: ItemId) => { const met = `drops:${item}:${adventure.key(player)}`, first = adventure.recall(met) !== true; if (first) adventure.remember(met, true); return first; };
   if (usual) {
-    const met = `drops:${usual}:${adventure.key(player)}`, first = adventure.recall(met) !== true;
-    if (first) adventure.remember(met, true);
+    const first = isFirst(usual);
     if (first || finds || adventure.random() < AGAIN) found.push(...Array<ItemId>(Math.max(1, finds)).fill(usual));
   }
-  const chance = !RARER.on ? 0 : { champion: RARER.champion, elite: RARER.elite, veteran: 0, grunt: 0 }[tierOf(rank)];
+  if (tasty && (isFirst(tasty) || tier === 'elite' || tier === 'champion' || adventure.random() < TASTY)) found.push(tasty);
+  const chance = !RARER.on ? 0 : { champion: RARER.champion, elite: RARER.elite, veteran: 0, grunt: 0 }[tier];
   if (chance && adventure.random() < chance) found.push(RARE_DROPS[kind]);
   const lucky = adventure.random() < LUCKY.chance + better ? luckyFind(adventure, player) : null;
   return lucky ? [...found, lucky] : found;

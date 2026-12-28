@@ -2,6 +2,7 @@
 // It is kept for each person by itself. Claude sorts what people say, judges their idea and speaks, and written.ts does each of these where it can't.
 import type { Adventure, Note } from '../adventure';
 import type { FolkName } from '../features/folk';
+import type { ItemId } from '../items';
 import { askingFor, plain, readJson, TALK } from '../talks';
 import type { Player } from '../world';
 import { CAST, isTag, judge, judgePlan, NEED, NUDGE, reply, SIT, TAGS, type Gap, type Line, type Tag, type Told } from './story';
@@ -13,7 +14,7 @@ export type Stage = 'before' | 'promised' | 'lent' | 'home';
 /** found: you were with the sister, with the lantern and in the dark. */
 export interface Kept { moth: Trust; heron: Trust; stage: Stage; thanked?: true; found?: true }
 /** What the browser gets to know. says: the last thing each said. */
-export interface FolkNews { stage: Stage; canPlan: boolean; busy: FolkName[]; moth: { level: number; says: string }; heron: { level: number; says: string }; reunited?: true }
+export interface FolkNews { stage: Stage; canPlan: boolean; busy: FolkName[]; moth: { level: number; says: string }; heron: { level: number; says: string }; /** What someone has just won for it. */ reunited?: ItemId }
 
 const TAKE = '*He holds out a lantern.* Take it. This time I’ll stay awake.';
 const LATER = 'Come back when it is dark. I’ll have a lantern ready.';
@@ -36,7 +37,7 @@ const thinking = new WeakMap<Adventure, Set<string>>();
 const thinkingIn = (adventure: Adventure) => { let all = thinking.get(adventure); if (!all) thinking.set(adventure, all = new Set()); return all; };
 
 const canPlan = ({ moth, heron, stage }: Kept) => moth.level >= 2 && heron.level >= 2 && stage === 'before';
-export function tellState(adventure: Adventure, key: string, reunited = false) {
+export function tellState(adventure: Adventure, key: string, reunited?: ItemId) {
   // Whoever left and came back meanwhile is another player, with the same key.
   const player = [...adventure.players.values()].find(p => adventure.key(p) === key);
   if (!player) return;
