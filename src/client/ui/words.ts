@@ -28,7 +28,9 @@ export const WORDS = {
   // What sets something off. Each of these words stands in WHENS in effect.ts too.
   on_hit: { name: 'On Hit', find: 'on hit', means: rule(`Every hit of a Combo, for each enemy it hits. The Finisher is a hit too.`, 'Right Clicks that hit count as well.') },
   finisher: { name: 'Finisher', find: 'finishers?', means: rule('The last hit of a Combo.', 'It happens on top of everything On Hit.') },
-  trigger: { name: 'On Trigger', find: 'on trigger|triggers?', means: rule('Happens when the gear at the patch’s green arrow does this:', `Main hand: ${WHENS.finisher} or ${WHENS.right}`, 'Boots: Dash', 'Pendant: Shift', 'Shield: Perfect Block', 'Another patch can trigger it too, with its yellow arrow.') },
+  // Everything that sets off a patch at its green arrow, and nothing else: whatever is only a part of this, such as the cooldown of the right click, says so itself.
+  special: { name: 'Special', find: 'specials?', capital: true, means: rule(`Main hand: ${WHENS.finisher} or ${WHENS.right}`, 'Boots: Dash', 'Pendant: Shift', 'Shield: Perfect Block') },
+  trigger: { name: 'On Trigger', find: 'on trigger|triggers?', means: rule('Happens when the gear at the patch’s green arrow uses its Special.', 'Another patch can trigger it too, with its yellow arrow.') },
   combo: { name: 'Combo', find: 'combos?', means: rule('All hits of a weapon in a row. The last one is the Finisher.', 'Hold the button to do them one after another.') },
   fight: { name: 'In Combat', find: 'in combat', means: rule(`From your first hit, given or taken, until ${time(FLOW.fight)} after the last one.`) },
   // What is on an enemy.
