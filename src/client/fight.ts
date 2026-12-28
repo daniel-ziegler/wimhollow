@@ -756,7 +756,8 @@ export class Fight {
     if (held && this.wish !== null) return;
     // The second slash of a pair comes anyway, and a press before it counts as that one.
     if (this.pairs && this.wish !== null) { if (!held) this.pressedAt = now; return; }
-    this.goesOn = held || now - this.pressedAt <= ((WEAPONS[this.weapon] as Weapon).hurry ?? Infinity);
+    const own: Weapon = WEAPONS[this.weapon], last = this.swings.get(this.game.you), step = last?.weapon === this.weapon ? own.moves[last.move] : undefined;
+    this.goesOn = held || now - this.pressedAt <= (step?.hurry ?? own.hurry ?? Infinity);
     this.wish = now; this.wishes = held; this.pairs = false; this.slowed = 0;
     if (!held) { this.pressedAt = now; this.dropCharge?.(); }
   }
