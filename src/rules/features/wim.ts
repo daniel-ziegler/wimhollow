@@ -4,6 +4,7 @@ import { byHand } from './crafting';
 import type { Adventure, Note } from '../adventure';
 import { holds, itemInfo, listItems, RECIPES, type ItemId, type RecipeId } from '../items';
 import { isPatch } from '../patchwork';
+import { FIRST_PATCH } from '../teaches';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { filled, isWimLine, wimLine, type Fills, type WimLineId } from '../wim-lines';
@@ -78,7 +79,7 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   if (bag.golden_thimble && !bag.needle) return says('thimble');
   if (bag.needle && !hasSewn(adventure, player)) {
     if (listItems(bag).some(([item]) => isPatch(item))) return says('needle');
-    if (adventure.knows('bramble_thorn')) return make(adventure, player, 'bramble_thorn');
+    if (adventure.knows(FIRST_PATCH)) return make(adventure, player, FIRST_PATCH);
   }
   if (hasWon(adventure, player)) {
     const rest = [...adventure.thingsOf('garden'), ...adventure.thingsOf('cairns')].some(t => t.state.solved !== true);
