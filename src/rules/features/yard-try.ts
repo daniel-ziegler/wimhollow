@@ -18,7 +18,7 @@ import { BACK_AFTER_MS } from './gathering';
 import { wish as fromRocks } from './mining';
 
 /** What people use, and where it stands: so many tiles to the right of the middle, and so many up the screen. */
-const STATIONS: readonly (readonly [kind: ThingKind, right: number, up: number, state?: { step: number }])[] = [['workbench', 0, 3.2], ['storage_chest', 2.4, 3], ['cooking_fire', -2.6, 2.2, { step: 4 }]];
+const STATIONS: readonly (readonly [kind: ThingKind, right: number, up: number, state?: { step: number }])[] = [['workbench', 0, 3.2], ['storage_chest', 2.4, 3], ['cooking_fire', -4, 2.2, { step: 4 }]];
 /** Kinds that change by themselves after a while, and so can be hurried. */
 const GROWS: readonly ThingKind[] = ['planter', 'pickup', 'ore_rock', 'gem_plant', ...WILD_KINDS];
 
