@@ -23,6 +23,17 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 - `--who "Today,Key poses"` takes only those rows.
 - `--do steps.mjs` films anything else: that file has `export default async ({ page, tick, strip, named, out }) => { ... }`. `await tick(100)` lets a tenth of a second pass, and `await strip(path, [{ title, box: { x, y, w, h } }], [0, 50, 100])` takes the pictures.
 
+## Does it jitter?
+
+**Run this after every change to how something moves:** `npm run build && npm run shakes -- --weapons willow_bow,moonsliver`. Without `--weapons` it plays all of them in about a minute and a half. It holds the button, clicks slowly, uses the right click, walks back and forth, turns, dashes and swings while walking, and writes down where the body, head, hands, feet, scarf and weapon are in every picture.
+
+- **"jumps"**: a part went much further in one picture than in those around it. Something was switched and not carried over: an angle that took the other way around, a direction that flipped, an easing that starts at full speed.
+- **"shakes"**: it went back and forth within a few pictures.
+- The numbers are in the figure's own units, which is 42 tall, and the time is counted from the start of that act. Under 3 nobody sees it. The short stop of a heavy weapon as it hits shows up as a jump and is meant.
+- `--acts "swings,walking"` plays only those, and `--again` reads the last recordings again. They are in `/tmp/shakes/`, one list of places for each picture.
+
+What caused it before, so that it doesn't come back: something eased with `x += (to - x) * share`, which starts at full speed (`turning` in `game.ts` speeds up first), an angle worked out from a direction that passes through 0, a part that hangs on another but was moved as if that one stood still (the scarf, `cloth.ts`), and a turn that picks its shorter side anew in every picture (`turnedOn` in `people.ts`).
+
 ## Swings that whip
 
 `view/moves/whip.ts` moves everyone in the game, for the weapons in `WHIPPED`. `/?test=feel&whip=off` shows the swings from before. It takes a weapon's own cuts from `combat.ts` and changes three things:
