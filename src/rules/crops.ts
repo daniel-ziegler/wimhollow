@@ -1,5 +1,5 @@
 // What grows in planters, in worlds with gear: how long it takes, what it gives, and what water does. The server and the browser both work with this.
-import type { ItemId, Items } from './items';
+import { bestTool, type ItemId, type Items } from './items';
 import type { Thing, ThingKind } from './things';
 import { afterNight, nightIn, ROUND_MS } from './daytime';
 
@@ -83,8 +83,11 @@ export const isRipe = (planter: Thing) => cropOf(planter) !== null && Number(pla
 
 /** One watering keeps the soil wet for one day in the game. Each day of watering makes a plant this much quicker while its soil is wet, up to `most` days. Without water it grows at its usual pace. */
 export const WATER = { lasts: ROUND_MS, quicker: 0.25, most: 4 } as const;
-/** How often a full pail waters, and how near the water's edge it fills, in tiles. */
-export const PAIL = { pours: 5, reach: 1.2 } as const;
+/** How often each pail waters when it is full, and how near the water's edge they fill, in tiles. */
+export const PAILS = { pail: 5, pail_lily: 10 } as const, PAIL = { reach: 1.2 } as const;
+export type PailId = keyof typeof PAILS;
+/** The pail that someone uses, which is the best one they have. */
+export const pailOf = (bag: Readonly<Items>) => bestTool(bag, 'pail') as PailId | null;
 
 export interface Wet { /** When the soil dries. */ wet: number; /** Days of watering so far. */ days: number }
 /** What decides how fast something grows here. dark: it only grows at night. */

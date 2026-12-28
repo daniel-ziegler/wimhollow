@@ -1,4 +1,5 @@
 // Chopping at a table: you tap the berries, and the table itself (view/slicing/table.ts) shows and counts it. Here are the taps, the small panel under it and the card for the finished salad.
+import { roseText } from '../cooking-page';
 import { FINE_SALAD, isShining, shining } from '../../../rules/dishes';
 import { LONGER, stepOf } from '../../../rules/station';
 import { farFrom } from '../../../rules/things';
@@ -95,11 +96,11 @@ export const slicing: StartScreen = app => {
     level = n; won = null; table.clear(); table.setLevel(n); view(); begin(); draw();
   }
   function shows({ item, first }: NonNullable<typeof won>) {
-    const boosted = isShining(item), fine = item === FINE_SALAD || item === shining(FINE_SALAD);
+    const rose = roseText(), boosted = isShining(item), fine = item === FINE_SALAD || item === shining(FINE_SALAD);
     card.classList.toggle('fine', fine || boosted);
     card.setAttribute('aria-label', ITEMS[item].name);
     card.innerHTML = `${first || boosted ? `<b class="new">${boosted ? 'Boosted!' : 'New dish!'}</b>` : ''}<div class="hero"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#ffdf86"/><polygon points="${star(14, 82, 65)}" fill="#fff8dc"/></svg>${picture(item, false, true)}</div><h2>${ITEMS[item].name}</h2>
-      <p>${shortOf(item)}</p><p class="soft">${boosted ? `Lasts ${LONGER} times as long.` : first ? 'It’s in your recipe book now.' : fine ? 'Your even beat made it better.' : 'An even beat makes it better.'}</p><div class="do"><button type="button" data-do="eat">Eat now</button><button type="button" data-do="keep">Put in bag</button>${berries() >= NEED ? '<button type="button" data-do="more">Chop more</button>' : ''}</div>`;
+      <p>${shortOf(item)}</p><p class="soft">${boosted ? `Lasts ${LONGER} times as long.` : first ? 'It’s in your recipe book now.' : fine ? 'Your even beat made it better.' : 'An even beat makes it better.'}</p>${rose ? `<p class="rose">${rose}</p>` : ''}<div class="do"><button type="button" data-do="eat">Eat now</button><button type="button" data-do="keep">Put in bag</button>${berries() >= NEED ? '<button type="button" data-do="more">Chop more</button>' : ''}</div>`;
     card.hidden = false; inert();
   }
   function choose(what: string) {
@@ -154,7 +155,7 @@ export const slicing: StartScreen = app => {
       if ('open' in now) open(now.open);
       else if ('begin' in now) { if (now.begin === at && table) table.round(); else app.ask('slicing', { stop: true }); }
       else if (now.done.table === at && table && !table.state.ghost) won = now.done;
-      else if (at === null) app.say(`${ITEMS[now.done.item].name} added to your bag`);
+      else if (at === null) app.say(`${ITEMS[now.done.item].name} added to your bag. ${roseText()}`.trim());
     },
     frame(now) {
       if (at === null || !table) return;

@@ -325,15 +325,11 @@ it('nothing of this is in a world without gear', () => {
 
 describe('food', () => {
   const hurtTo = (m: ReturnType<typeof meadow>, who: Player, health: number) => { (healthOf(m.adventure, who) as { health: number }).health = health; };
-  it('gives a star berry’s health back bit by bit, also in a fight, but nobody eats in one, and only one berry at a time', () => {
+  it('gives a star berry’s health back bit by bit, also when it is eaten in a fight, and only one berry at a time', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'starberry', 'starberry', 'starberry');
     // Somebody is after Ada the whole time, so nothing else gives any health.
     const imp = m.imp(X + 3, Z), after = () => { imp.target = ada.id; imp.state = 'hurt'; };
     after();
-    m.ask(ada, 'food', { eat: 'starberry' });
-    expect(m.adventure.bag(ada).starberry).toBe(3);
-    // It has lost sight of them for a moment.
-    imp.target = null;
     hurtTo(m, ada, 40);
     m.ask(ada, 'food', { eat: 'starberry' }); m.ask(ada, 'food', { eat: 'starberry' }); m.ask(ada, 'food', { eat: 'dewberry' });
     expect(m.adventure.bag(ada).starberry).toBe(2);
@@ -341,7 +337,7 @@ describe('food', () => {
     expect(healthOf(m.adventure, ada).health).toBe(50);
     m.run(15_000, after);
     expect(healthOf(m.adventure, ada).health).toBe(60);
-    imp.target = null; m.ask(ada, 'food', { eat: 'starberry' });
+    m.ask(ada, 'food', { eat: 'starberry' });
     expect(m.adventure.bag(ada).starberry).toBe(1);
   });
 
