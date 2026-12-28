@@ -75,7 +75,7 @@ export const gear: StartScreen = app => {
       // After a boss, its words and a page of the recipe book stand in the same place first.
       else if (now < since + LONGEST && document.querySelector('#notice:not([hidden]), #page-found.on')) at = now + 300;
       if (now < at) return;
-      sign.innerHTML = `${picture(found)}<p><b>${ITEMS[found].name}</b>${itemInfo(found).dash ? 'Now you can dash!' : isQuiver(found) ? 'Bows need a quiver in the off-hand now. Here is yours!' : energyIn(found) ? `Spirit energy! ${matchMedia('(pointer: coarse)').matches ? 'The round button with your pendant' : 'Shift'} uses it.` : found === 'fire_pendant' ? `${matchMedia('(pointer: coarse)').matches ? 'The Fireball button' : app.game.gear ? 'Shift' : 'Right click or the comma key'} throws a fireball!` : ''}</p>`;
+      sign.innerHTML = `${picture(found)}<p><b>${ITEMS[found].name}</b>${itemInfo(found).dash ? 'Now you can dash!' : isQuiver(found) ? 'Bows need a quiver in the off-hand now. Here is yours!' : energyIn(found) ? `Spirit energy! ${matchMedia('(pointer: coarse)').matches ? 'It powers the round buttons of your weapon and your pendant.' : 'It powers right click and Shift.'}` : found === 'fire_pendant' ? `${matchMedia('(pointer: coarse)').matches ? 'The Fireball button' : app.game.gear ? 'Shift' : 'Right click or the comma key'} throws a fireball!` : ''}</p>`;
       sign.hidden = false; shown = found; found = null; until = now + STAYS;
     },
   };

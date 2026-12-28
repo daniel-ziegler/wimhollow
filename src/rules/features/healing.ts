@@ -14,7 +14,7 @@ import { far as gap } from '../numbers';
 
 /** One cast is three pulses, at these moments. The last one gives the glow. The beam is on for as long as the button is held: until then the browser asks for one cast after the other (`channel` in client/fight.ts). */
 export const STAFF = {
-  pulses: [{ at: 450, heals: 4, damage: 6 }, { at: 950, heals: 4, damage: 6 }, { at: 1550, heals: 8, damage: 10 }],
+  pulses: [{ at: 450, heals: 4, damage: 9 }, { at: 950, heals: 4, damage: 9 }, { at: 1550, heals: 8, damage: 15 }],
   /** What part of the health you get if you heal yourself. */
   self: 0.5,
   /** Tiles. A beam that has begun holds a little further, and a mouse picks a friend this near to where it points. */

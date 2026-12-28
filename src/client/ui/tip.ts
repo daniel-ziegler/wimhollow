@@ -8,6 +8,7 @@ import { isItemId, ITEMS, WEAR, wearOf, type ItemId, type WearSlot } from '../..
 import { mark } from './kinds';
 import { TAG_NAMES } from './tags';
 import { drawOf, isPatch, mostOf, PIECES, TAG_IDS, TAGS } from '../../rules/patchwork';
+import { aboutRight, rightKnown } from './right-known';
 import { sews, statTable, usesOf } from './stats';
 import { TIPS } from './tips';
 import { explains, onExplain, WORDS, withWords } from './words';
@@ -28,11 +29,12 @@ function costOf(item: ItemId): string {
 }
 /** What a right click costs, for whoever holds the weapon and whoever only looks at it. */
 export const rightPrice = ({ wait, costs }: RightClick) => (wait ? `Right click costs ${costs} spirit energy. Cooldown: ${wait / 1000} s.` : `Each hit you block costs ${costs} spirit energy.`);
-/** What a main hand's tooltip says with the newer kind of gear: every one has a right click with a cooldown, and none needs both hands or a quiver. */
+/** What a main hand's tooltip says with the newer kind of gear: every one has a right click with a cooldown once you have a pendant, and none needs both hands or a quiver. */
 function newer(item: ItemId, texts: readonly string[]): readonly string[] {
   if (!SPIRIT.on || wearOf(item) !== 'weapon') return texts;
   const right = rightOf(item), all = texts.filter(text => !text.includes('quiver')).map(text => text.replace('Takes both hands. ', '').replace('with a Life Pendant attached', 'with Life on it').replace('With a pendant attached, a ray of its element', 'With an element on it, a ray of that element').replace(/ Cooldown [\d.]+ s\.?$/, ''));
   if (!right) return all;
+  if (!rightKnown()) return all.filter(text => !aboutRight(text));
   return [...all, ...(all.some(text => text.startsWith('Right click')) ? [] : [`Right click: ${right.says}`]), rightPrice(right)];
 }
 /** A patch that someone finds before they have a needle. */

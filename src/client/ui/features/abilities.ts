@@ -16,6 +16,7 @@ import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import { buttonSigns, hasRight, SlotWaits } from '../slot-waits';
 import { MORE_TIPS, rightPrice } from '../tip';
+import { tellRightKnown } from '../right-known';
 import { spiritOf } from '../../spirit';
 import './abilities.css';
 import { CLICKS, rightCosts } from '../../../rules/clicks';
@@ -40,6 +41,7 @@ export const abilities: StartScreen = app => {
   MORE_TIPS.set('fists', () => `<div class="tip-text"><h2>Fists</h2><p class="kind"><span>Main hand${matchMedia('(pointer: coarse)').matches ? '' : ' · Left click'}</span></p><p>Each punch deals ${WEAPONS.fists.moves[0].damage} damage.</p></div>`);
   /** Every right click costs spirit energy, so there is none before the first pendant. */
   const locked = () => SPIRIT.on && energyIn(game.worn.pendant) === null;
+  tellRightKnown(() => !locked());
   const affords = (now: number) => !SPIRIT.on || spiritOf(game).has(rightCosts(heldIn(game.worn, 'offhand')), now);
   /** Whether a new press may do anything. If not, it says why: a line of text without a pendant, and a shake of the energy bar when there is too little. */
   let said = -Infinity;
