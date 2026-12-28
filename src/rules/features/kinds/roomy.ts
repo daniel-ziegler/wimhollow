@@ -3,7 +3,7 @@
 import { STEP_MS, WALK_SPEED } from '../../config';
 import type { Land } from '../../land';
 import { tileAt, type SceneryKind } from '../../map';
-import { marketRoom } from '../../market';
+import { marketOf } from '../../market';
 import { roomAt as roomUpThere } from '../../mountain';
 import { OBJECTS } from '../../objects';
 import { nearestOn, thingInfo, solidRadius, type Thing } from '../../things';
@@ -37,7 +37,7 @@ function* standingNear(land: Land, x: number, z: number, far: number): Generator
 }
 /** How far it is from a spot to the edge of the nearest thing, looking no further than about 1.5 tiles. Below 0 inside one. */
 export function roomAt(land: Land, x: number, z: number): number {
-  let room = !land.beyond(x, z) || land.hasRoom(x, z, 1.5) ? 1.5 : land.inMarket(x, z) ? marketRoom(x, z) : roomUpThere(x, z);
+  let room = !land.beyond(x, z) || land.hasRoom(x, z, 1.5) ? 1.5 : land.inMarket(x, z) ? marketOf(land.map.market!).room(x, z) : roomUpThere(x, z);
   for (const s of standingNear(land, x, z, 3)) room = Math.min(room, Math.hypot(s.x - x, s.z - z) - s.radius);
   return room;
 }

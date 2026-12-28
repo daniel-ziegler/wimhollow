@@ -1,9 +1,14 @@
 // The goals as they stand for you, and the big places in the world that each one is about.
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
+import { isThirsty } from '../rules/features/farming';
+import type { FarmStep } from '../rules/features/farm-steps';
 import type { GoalsNews } from '../rules/features/goals';
+import { BASICS } from '../rules/recipe-book';
+import { STATION } from '../rules/station';
+import { cookbook, mixOf } from './ui/cooking-page';
 import { openShrine, standingOf } from './levels';
 import { bestAxe, cuts, treesOf } from '../rules/chopping';
-import { cropOf, isRipe } from '../rules/crops';
+import { CROPS, cropOf, isRipe, pailOf, PLANTER_SEEDS, seedsIn, wildCrop } from '../rules/crops';
 import type { Thing } from '../rules/things';
 import type { WimLineId } from '../rules/wim-lines';
 import type { BossKind } from '../rules/features/bosses/boss';
@@ -36,6 +41,8 @@ export interface Goal {
   leads?: WimLineId;
   /** What Wim says about it to whoever talks to it once it no longer leads them. */
   about?: WimLineId;
+  /** Something beside the way through the game, so the map doesn't send you there. */
+  aside?: true;
   /** Where Wim hovers, if that is somewhere else than the first of `places`. now: where it does so already. */
   hover?(now: { x: number; z: number } | null): { x: number; z: number } | null;
 }
@@ -108,6 +115,52 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
   }
   return solved < puzzles.length ? [{ text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [] }] : [];
 }
+/** What you do for each step of farming and cooking (rules/features/farm-steps.ts), in short, for when it is done. */
+const FARMED: Readonly<Record<FarmStep, string>> = { pick: 'Pick a plant that grows wild', plant: 'Plant your new seed', water: 'Water your plant', book: 'Read the recipe book', cook: 'Cook your first dish', grow: 'Upgrade your cooking fire' };
+/** The step that each game was at, the one that was done just before, and when. */
+const FARMS = new WeakMap<Game, { step: FarmStep | 'done'; last: FarmStep | null; at: number }>();
+/** After the first trail: one small thing after the other, from the first berry to a better kitchen. Beside the way through the game, so it comes last in the list. */
+function farmGoal(game: Game, { farm }: GoalsNews): Goal[] {
+  if (!farm) return [];
+  const now = performance.now(), before = FARMS.get(game);
+  if (before?.step !== farm) FARMS.set(game, { step: farm, last: before && before.step !== 'done' ? before.step : null, at: now });
+  const { last, at } = FARMS.get(game)!;
+  if (last && now - at < TICKED) return [{ text: FARMED[last], done: true, id: `farm.${last}`, places: () => [] }];
+  return farm === 'done' ? [] : [{ ...farmNow(game, farm), done: false, id: `farm.${farm}`, about: `now.${farm}`, aside: true, ...(farm === 'pick' && { leads: 'new.farm' }) }];
+}
+/** The words say the very next thing to do, so they change with what you have. */
+function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'places'> {
+  const { bag, position } = game, things = [...game.land.things.values()], far = (t: { x: number; z: number }) => Math.hypot(t.x - position.x, t.z - position.z);
+  const near = (is: (thing: Thing) => boolean, wide = 1.6) => (): Place[] => { const t = things.filter(is).sort((a, b) => far(a) - far(b))[0]; return t ? [{ x: t.x, z: t.z, wide, ...STARS }] : []; };
+  const bench = near(t => t.kind === 'workbench', 1.8), fire = near(t => t.kind === 'cooking_fire', 2), nowhere = () => [];
+  const make = (item: 'planter' | 'pail' | 'cooking_fire', what: string, then: string) => (bag[item] ? { text: `Put down your ${what}`, places: nowhere } : { text: `Craft a ${itemInfo(item).name} ${then}`, places: bench });
+  switch (step) {
+    case 'pick': return { text: 'Pick a plant that grows wild beside a path', places: near(t => wildCrop(t) !== null && !t.state.gone) };
+    case 'plant': {
+      if (!PLANTER_SEEDS.some(seed => bag[seed])) return { text: 'Find a seed: pick a wild plant that is new to you', places: near(t => wildCrop(t) !== null && !t.state.gone) };
+      const open = (t: Thing) => t.kind === 'planter' && !cropOf(t) && seedsIn(bag, t).some(seed => PLANTER_SEEDS.includes(seed));
+      return things.some(open) ? { text: 'Plant your new seed in an empty planter', places: near(open, 1.2) } : make('planter', 'planter', 'for your new seed');
+    }
+    case 'water': {
+      if (!pailOf(bag)) return make('pail', 'pail', 'to water your plant');
+      const dry = (t: Thing) => t.kind === 'planter' && isThirsty([t], Date.now());
+      return game.people.get(game.you)?.water ? { text: 'Water a plant in a planter', places: near(dry, 1.2) } : { text: 'Fill your pail at a pond', places: nowhere };
+    }
+    case 'book': return { text: 'Read the recipe book beside the ruins', places: near(t => t.kind === 'recipe_book', 1.2) };
+    case 'cook': {
+      if (!things.some(t => t.kind === 'cooking_fire')) return make('cooking_fire', 'cooking fire', 'to cook on');
+      // The easy dish of the book that you have the most for.
+      const [dish, needs, have] = BASICS.map(id => { const needs = listItems(mixOf(id)); return [id, needs, needs.reduce((sum, [item, of]) => sum + Math.min(of, bag[item] ?? 0), 0)] as const; }).reduce((best, next) => (next[2] > best[2] ? next : best));
+      const all = needs.reduce((sum, [, of]) => sum + of, 0), missing = needs.filter(([item, of]) => (bag[item] ?? 0) < of).map(([item]) => item);
+      if (have === all || things.some(t => t.kind === 'cooking_fire' && t.state.mix)) return { text: 'Cook your first dish at your cooking fire', places: fire };
+      return { text: `Gather for ${itemInfo(dish).name}: ${listed(needs.map(([item, of]) => `${of} ${itemInfo(item).name}`))}`, count: `${have}/${all}`, places: near(t => { const crop = wildCrop(t); return crop !== null && missing.includes(CROPS[crop].fruit) && !t.state.gone; }) };
+    }
+    case 'grow': {
+      const { dishes } = STATION[1]!, made = cookbook.book.made.length;
+      return made < dishes ? { text: `Cook ${dishes} different dishes, to upgrade your cooking fire`, count: `${made}/${dishes}`, places: fire } : { text: `Upgrade your cooking fire to the ${STATION[1]!.name}`, places: fire };
+    }
+  }
+}
 /** While the first patch that needs energy has no connection, and then done. */
 function energyGoal(game: Game): Goal[] {
   const first = spiritOf(game).first;
@@ -124,7 +177,7 @@ export function whereNext(game: Game): { x: number; z: number } | null {
   const told = TOLD.get(game);
   if (!game.intro || !told) return null;
   const far = (p: Place) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
-  return goalsOf(game, told).filter(goal => !goal.done).flatMap(goal => goal.places()).sort((a, b) => far(a) - far(b))[0] ?? null;
+  return goalsOf(game, told).filter(goal => !goal.done && !goal.aside).flatMap(goal => goal.places()).sort((a, b) => far(a) - far(b))[0] ?? null;
 }
 
 /** Where Wim hovers, and how far from its middle. */
@@ -251,7 +304,7 @@ const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{
 export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
 function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
-    const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...shrineGoal(game), ...rolesGoal(game), ...nextLight(game, told)];
+    const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...shrineGoal(game), ...rolesGoal(game), ...nextLight(game, told), ...farmGoal(game, told)];
     // Whoever hasn't sewn yet, while the others have gone on, can go on too.
     return [...lightsGoal(game, told), ...(step === 'done' ? [] : onIntro(game, step)), ...(step === 'done' || (step === 'sew' && !told.guide) || isFarther(game, told) ? after() : [])];
   }

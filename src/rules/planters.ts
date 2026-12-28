@@ -1,4 +1,4 @@
-// What makes a planter better, in worlds with gear: a frame that some plants are at home in, an arch on top of it, and the trinkets that hang from its corners. All of it is put on in place, and all four planters of a garden plot always have the same.
+// What makes a planter better, in worlds with gear: a frame that some plants are at home in, an arch on top of it, and the trinkets that hang from its corners. All of it is put on in place, and all planters of a garden plot or a row always have the same.
 import type { CropId } from './crops';
 import type { ItemId, Items } from './items';
 import type { Thing } from './things';
@@ -43,10 +43,31 @@ export const isTrinket = (value: unknown): value is TrinketId => typeof value ==
 export const trinketsOn = ({ state }: Thing): TrinketId[] => [state.left, state.right].filter(isTrinket);
 export const hangsOn = (planter: Thing, trinket: TrinketId): boolean => planter.state.left === trinket || planter.state.right === trinket;
 
+/** Planters in a row, all of one bed like a garden plot. Each has `long`, how many there are, and `nth`, which it is, counted toward +x or, with this `turn`, toward +z. */
+export const ROWS = { planter_row: 3, long_planter: 6 } as const satisfies { readonly [I in ItemId]?: number };
+export type RowId = keyof typeof ROWS;
+export const ROW_IDS = Object.keys(ROWS) as RowId[];
+export const DOWN_ROW = 3;
+/** The item that puts it on the ground, all of its bed. */
+export const itemOf = ({ state }: Thing): ItemId => (state.long ? ROW_IDS.find(id => ROWS[id] === state.long)! : state.bed ? 'garden_plot' : 'planter');
+/** How many frames or arches it takes: one for each two squares. */
+export const fitsMany = ({ state }: Thing): number => Math.ceil((state.long ? Number(state.long) : state.bed ? 4 : 1) / 2);
+/** Which side of the whole planter a trinket hangs at, as people see it. */
+export type Side = 'left' | 'right';
+export const isSide = (value: unknown): value is Side => value === 'left' || value === 'right';
+/** Whether that corner is on this square of it. */
+export function hasCorner({ state }: Thing, side: Side): boolean {
+  const turn = Number(state.turn);
+  if (state.long) return Number(state.nth) === ((side === 'left') === (turn === 0) ? 0 : Number(state.long) - 1);
+  return !state.bed || turn === (side === 'left' ? 1 : 3);
+}
+/** Whether a trinket can hang there: the right corner needs an arch. */
+export const canHang = (planter: Thing, side: Side): boolean => stepOfPlanter(planter) > (side === 'left' ? 0 : 1);
+
 export interface PlanterChange { home?: HomeId; arch?: 0 | 1; left?: TrinketId | ''; right?: TrinketId | '' }
-/** What putting this item on changes, what comes back into the bag for it, or why it can't go on. A plot takes two frames or arches, and one trinket. */
+/** What putting this item on changes, what comes back into the bag for it, or why it can't go on. A larger one takes more frames or arches (`fitsMany`), and still one trinket. */
 export function fitting(planter: Thing, item: ItemId): { change: PlanterChange; takes: number; back: Items } | { why: string } | null {
-  const plot = planter.state.bed ? 2 : 1, home = homeOf(planter), step = stepOfPlanter(planter);
+  const plot = fitsMany(planter), home = homeOf(planter), step = stepOfPlanter(planter);
   const framed = HOME_IDS.find(id => HOMES[id].frame === item), arched = HOME_IDS.find(id => HOMES[id].arch === item);
   if (framed) {
     if (home === framed) return { why: 'it has this frame already' };
@@ -57,7 +78,7 @@ export function fitting(planter: Thing, item: ItemId): { change: PlanterChange; 
   if (!isTrinket(item)) return null;
   if (!step) return { why: 'a trinket needs a planter with a frame' };
   if (hangsOn(planter, item)) return { why: 'one of these hangs here already' };
-  const [left, right] = trinketsOn(planter);
+  const [left, right] = [planter.state.left, planter.state.right].map(t => (isTrinket(t) ? t : null));
   if (!left) return { change: { left: item }, takes: 1, back: {} };
   if (step === 1) return { change: { left: item }, takes: 1, back: { [left]: 1 } };
   // On an arch the one that hangs there the longest makes room.
@@ -65,7 +86,7 @@ export function fitting(planter: Thing, item: ItemId): { change: PlanterChange; 
 }
 /** Everything that is on it, for whoever packs it up. */
 export function fittedOn(planter: Thing): Items {
-  const plot = planter.state.bed ? 2 : 1, home = homeOf(planter);
+  const plot = fitsMany(planter), home = homeOf(planter);
   return { ...(home && { [HOMES[home].frame]: plot, ...(planter.state.arch && { [HOMES[home].arch]: plot }) }), ...Object.fromEntries(trinketsOn(planter).map(t => [t, 1])) };
 }
 /** What goes onto a planter. */

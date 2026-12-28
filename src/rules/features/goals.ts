@@ -3,12 +3,13 @@
 import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { hasWon } from './ending';
+import { farmStep, type FarmStep } from './farm-steps';
 import type { Feature } from './feature';
 import { ownStep, waitsFor, type GuideStep, type Waits } from './guide-steps';
 import { goalsNote, hasGoals } from './has-goals';
 import { AT_TABLET, fromRuin, ruinOf } from './ruin';
 
-export type GoalsNews = { /** Whether they have read the tablet. */ read: boolean; /** Whether they have beaten the Wartlock. */ won: boolean; /** What they are learning on the first trail, until all of it is done. */ guide?: GuideStep; /** Whom they wait for at the Seamantis. */ waits?: Waits; /** Somebody has put a workbench down, even if it is packed up again. */ bench: boolean; };
+export type GoalsNews = { /** Whether they have read the tablet. */ read: boolean; /** Whether they have beaten the Wartlock. */ won: boolean; /** What they are learning on the first trail, until all of it is done. */ guide?: GuideStep; /** Whom they wait for at the Seamantis. */ waits?: Waits; /** Somebody has put a workbench down, even if it is packed up again. */ bench: boolean; /** What to try next in farming and cooking, once the first trail is behind them. */ farm?: FarmStep | 'done'; };
 
 /** Until the rules have said anything. */
 export const NOTHING_TOLD: GoalsNews = { read: false, won: false, bench: false };
@@ -29,8 +30,8 @@ export const goals: Feature = {
     if (!adventure.recall(BENCH) && adventure.thingsOf('workbench').length) adventure.remember(BENCH, true);
     const bench = adventure.recall(BENCH) === true;
     for (const player of adventure.players.values()) {
-      const step = ownStep(adventure, player), waits = waitsFor(adventure, player);
-      const news: GoalsNews = { read: hasGoals(adventure, player), won: hasWon(adventure, player), bench, ...(step && step !== 'done' && { guide: step }), ...(waits && { waits }) }, text = `${news.read} ${news.won} ${step} ${bench} ${JSON.stringify(waits)}`;
+      const step = ownStep(adventure, player), waits = waitsFor(adventure, player), farm = farmStep(adventure, player);
+      const news: GoalsNews = { read: hasGoals(adventure, player), won: hasWon(adventure, player), bench, ...(step && step !== 'done' && { guide: step }), ...(waits && { waits }), ...(farm && { farm }) }, text = `${news.read} ${news.won} ${step} ${bench} ${farm} ${JSON.stringify(waits)}`;
       if (heard.get(player) === text) continue;
       heard.set(player, text);
       adventure.news('goals', news as unknown as Note, player);

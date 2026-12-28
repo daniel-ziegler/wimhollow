@@ -1,7 +1,7 @@
 import { along, stepOf } from './station';
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK, oakFoot } from './forest';
-import { hasMarketRoom, inMarket, keepInMarket } from './market';
+import { marketOf, type MarketGround } from './market';
 import { hasRoom, isBeyond, keepClear, nearRim } from './mountain';
 import { deckAt } from './decks';
 import { alongPerch, isPerched, STEEP } from './waterfall';
@@ -51,11 +51,13 @@ export class Land {
   /** Honey on the ground, by number. It isn't saved. Both sides know it, because it slows people down: see features/honey.ts. */
   readonly puddles = new Map<number, { x: number; z: number; radius: number; deep?: boolean }>();
 
+  private readonly market: MarketGround | null;
   readonly felled = new Set<number>();
   /** By chunk. */
   readonly cleared = new Map<number, Cleared>();
 
   constructor(readonly map: WorldMap, objects: Iterable<PlacedObject> = [], changes?: Changes) {
+    this.market = map.market ? marketOf(map.market) : null;
     for (const grown of map.scenery) {
       const item = map.wild && grown.kind === 'oak' ? { ...grown, radius: oakFoot(grown) } : grown;
       const key = this.key(Math.floor(item.x), Math.floor(item.z));
@@ -73,11 +75,11 @@ export class Land {
   private key(tx: number, tz: number) { return (tz + PAST) * (this.map.size + PAST * 2) + tx + PAST; }
   private known(tx: number, tz: number) { const end = this.map.size + PAST; return tx >= -PAST && tz >= -PAST && tx < end && tz < end; }
   /** Whether a place is in the ruined market, or on the cliffs around it. */
-  inMarket(x: number, z: number) { return this.map.market !== undefined && inMarket(x, z); }
+  inMarket(x: number, z: number) { return this.market !== null && this.market.has(x, z); }
   /** Whether a place is on land that is painted ahead: on the mountain, in the clouds around it, or in the ruined market. */
   beyond(x: number, z: number) { return (this.map.mountain !== undefined && isBeyond(x, z)) || this.inMarket(x, z); }
   /** For places of which `beyond` is true: whether no cliff, wall or tree there is closer than this. */
-  hasRoom(x: number, z: number, radius: number) { return this.inMarket(x, z) ? hasMarketRoom(x, z, radius) : hasRoom(x, z, radius); }
+  hasRoom(x: number, z: number, radius: number) { return this.inMarket(x, z) ? this.market!.hasRoom(x, z, radius) : hasRoom(x, z, radius); }
   objectAt(tx: number, tz: number) { return this.byTile.get(this.key(tx, tz)); }
 
   add(object: PlacedObject) {
@@ -384,7 +386,7 @@ export class Land {
       const at = { x, z };
       if (!this.inMarket(x, z)) keepClear(at);
       else {
-        keepInMarket(at);
+        this.market!.keepIn(at);
         // Outside the market nothing is known of its cliffs, so whoever is moved back out stops where they were and slides along.
         if (!this.beyond(body.x, body.z) && !this.beyond(at.x, at.z)) {
           const px = at.x - x, pz = at.z - z, far = Math.sqrt(px * px + pz * pz), back = far > 1e-6 ? ((at.x - body.x) * px + (at.z - body.z) * pz) / far : 0;
