@@ -6,12 +6,10 @@ import { TIER_IDS, tierOf } from './kinds/ranks';
 export const CAMPS = {
   /** How often a home is a camp, and how far from the start the first ones are, in tiles. */
   share: 0.68, from: 60,
-  /** How many live in one: `few` or one more, another where danger is above `hard` (tier-spread.ts), and another when people are together. Never more than `most`. */
+  /** How many live in one: `few` or one more, and another where danger is above `hard` (tier-spread.ts). Never more than `most`. How many people play makes no difference. */
   few: 2, hard: 0.4, most: 5,
   /** How far they stand from the middle, in tiles, and how near the others have to be to come along when one of them goes for somebody. */
   beside: 2, calls: 9,
-  /** People this near to a home count as being there together, in tiles. */
-  near: 60,
 };
 /** Small areas that keep to their own kind, as their names say (REGIONS in wide-map.ts). */
 const PACKS: readonly string[] = ['down', 'down2', 'spin', 'caps'];
@@ -43,14 +41,9 @@ export function crewFor(home: { readonly kind: ImpKind; readonly inHollow: boole
   return crews[Math.floor(random() * crews.length)] ?? null;
 }
 /** How many live there this time. */
-export const campSize = (danger: number, together: boolean, random: () => number) => Math.min(CAMPS.most, CAMPS.few + Number(random() < 0.5) + Number(danger > CAMPS.hard) + Number(together));
+export const campSize = (danger: number, random: () => number) => Math.min(CAMPS.most, CAMPS.few + Number(random() < 0.5) + Number(danger > CAMPS.hard));
 /** Kinds that are over quickly, so that a camp behind a plain one of them needs one more. */
 const LIGHT: readonly ImpKind[] = ['imp', 'cub', 'thistlurk', 'hive'];
-/** Evens out who lives in a camp. ranks: of everyone in it, the leader first. crowded: whether other homes are close by, as in the Imp Camp, so that none needs more. A camp behind a plain light one has one more. For somebody alone a strong leader has
- * one helper less and only Grunts, and no big kind leads as a Champion: `npm run balance:camps` lost such fights nearly always. */
-export function evenOut(leader: ImpKind, ranks: readonly number[], alone: boolean, crowded = false): number[] {
-  const [first = 0, ...others] = ranks, tier = TIER_IDS.indexOf(tierOf(first)), light = LIGHT.includes(leader);
-  if (!tier && light) return !crowded && ranks.length < CAMPS.most ? [...ranks, 0] : [...ranks];
-  if (!alone || tier < 2) return [...ranks];
-  return [tier > 2 && !light ? first - 1 : first, ...others.slice(0, Math.max(CAMPS.few - 1, others.length - 1)).map(() => 0)];
-}
+/** One more Grunt for a camp behind a plain light one. ranks: of everyone in it, the leader first. crowded: whether other homes are close by, as in the Imp Camp, so that none needs more. */
+export const evenOut = (leader: ImpKind, ranks: readonly number[], crowded = false): number[] =>
+  !crowded && ranks.length < CAMPS.most && LIGHT.includes(leader) && tierOf(ranks[0] ?? 0) === TIER_IDS[0] ? [...ranks, 0] : [...ranks];
