@@ -91,7 +91,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   silver_knives: 'Damage from a few steps away, in turns with your main hand.', wooden_quiver: 'Every bow needs one.',
   leather_boots: 'Getting out of the way.', clover_boots: 'Getting around faster, and luck for mining and woodcutting.',
   fire_pendant: 'More damage to one enemy.', lightning_pendant: 'Damage to groups.', life_pendant: 'Healing yourself or a friend in a fight.',
-  buckle: 'Getting two moves out of one button.', forked_twig: 'Sharing one strong patch between two pieces of gear.', root_knot: 'Gear that has no room left for patches.', raindrop: 'Using a strong charm twice.', twine: 'Reaching gear that a patch doesn’t touch.',
+  buckle: 'Getting two moves out of one button.', forked_twig: 'Sharing one strong patch between two pieces of gear.', raindrop: 'Using a strong charm twice.',
   bramble_thorn: 'The most damage for one pocket, if its left side stays empty.', quick_feather: 'Making your favorite gear faster at the cost of another piece.', puffcap: 'Hitting or healing more at once.', twin_cherry: 'Pendants and other strong single uses.', grumpy_stone: 'Heavy hits that don’t need to be fast.', magpie_nest: 'Patchworks full of patches.',
   ladybird: 'A small bonus for two pieces, with no penalty.', shy_snail: 'Patchworks with empty pockets.', queen_bee: 'Using long cooldowns more often.', firefly: 'Using your gear in turns.', balm_leaf: 'Healing without a healing weapon.',
   acorn_rattle: 'Tanks. Turned over, for healers and fighters whom enemies should leave alone.', bluebell: 'Tanks and anyone who fights close to friends.', beehive: 'Patchworks with several bugs.', sun_button: 'Making everything that one piece of gear or one patch does stronger, with no penalty.', sunflower: 'Gear and strong patches close together.', hot_coal: 'Several pieces of gear close together.',
@@ -154,9 +154,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Connectors
   buckle: joins('buckle', 'Lies between two of your main hand, off-hand and boots.', row('gains', 'Both', `finishing a move with one uses the other for free, where it hit. At most once every ${seconds(BORROW)}`)),
   forked_twig: joins('forked_twig', 'Passes the patch that points at it on to 2 pieces of gear, at full strength for each.'),
-  root_knot: joins('root_knot', '', front(`${PIECES.root_knot!.room} more patches can be attached`)),
   raindrop: joins('raindrop', 'Copies the charm behind it for the gear in front, with its penalty.'),
-  twine: joins('twine', 'Passes the patch that points at it on to the gear at its other end.'),
   // Charms, bugs and areas. What one does to a certain piece is said by board-text.ts, once it is on the patchwork.
   bramble_thorn: charm('bramble_thorn', '', front(`${signed(sewn('bramble_thorn').push!.stronger!)} ${BOTH}`), row('pays', 'Gear on its left', COST), row('pays', 'Patch on its left', 'stops working')),
   quick_feather: charm('quick_feather', '', front(`${signed(sewn('quick_feather').pull!.quicker!)} Speed`), back(COST), aside(`With no gear at its back: ${signed(sewn('quick_feather').free!.quicker!)} Speed, no penalty.`)),

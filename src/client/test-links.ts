@@ -6,7 +6,7 @@ import { FIRST_BAG, FRESH_CRAFT } from './fresh-craft';
 const COMBAT = 'show=feel&foes=cub,imp*3,hive', CRAFT = 'world=yard&show=craft';
 export const TEST_LINKS: Readonly<Record<string, string>> = {
   // Everything about combat is on this one page. Its lines, such as ?test=spear, are in fresh.ts.
-  ...Object.fromEntries(FRESH.map(({ id, gear }) => [id, `${COMBAT}&about=${id}${gear ? `&gear=${gear}` : ''}`])),
+  ...Object.fromEntries(FRESH.map(({ id }) => [id, `${COMBAT}&about=${id}`])),
   feel: COMBAT,
   // Everything about gathering and crafting is on this one. Its lines, such as ?test=chest, are in fresh-craft.ts.
   ...Object.fromEntries(FRESH_CRAFT.map(({ id, bag }) => [id, `${CRAFT}&about=${id}&bag=${bag}`])),
@@ -24,7 +24,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   // Both 70 seconds before dusk, so that Wim's warning comes first: the first dangerous night, and a later one in a yard.
   night: 'world=wide&show=night&quiet&at=291,168&from=530',
   yard: 'world=wide&show=night-yard&quiet&at=291,168&from=530',
-  'number-looks': 'show=numbers&foes=imp*4&still&space=1.5',
-  boards: 'show=between',
-  moves: 'wear=thorn_sword,leather_boots&show=moves',
+  // These were pages of their own. There is only one place for combat, so they open it too. What they had besides is still there as show=numbers, show=between and show=moves.
+  'number-looks': `${COMBAT}&about=numbers`, boards: `${COMBAT}&about=patchwork`, moves: `${COMBAT}&about=whip`,
+  // For links to what was about off-hands, which are gone.
+  ...Object.fromEntries(['quiver', 'buckle', 'offhands', 'knives'].map(id => [id, COMBAT])),
 };
