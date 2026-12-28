@@ -15,7 +15,7 @@ import { raid } from '../../raid';
 import { groundReady } from '../../view/mountain/ground';
 import { COLORS } from '../../view/palette';
 import { onPictureBack } from '../lost';
-import { FINE, MapPicture } from './map-picture';
+import { MapPicture } from './map-picture';
 import { drawIcon } from './map-icons';
 import { placesOn, type MapPlace } from './map-places';
 import { squaresOf, WHOLE } from './map-whole';
@@ -118,7 +118,7 @@ export const map: StartScreen = app => {
     if (done()) return;
     if (picture?.map !== land) picture = null;
     const paint = () => ahead(() => { if (game.land.map !== land || done()) return; picture = new MapPicture(land, pathed); picture.reveal(shownOf()); drawnAt = 0; });
-    if (land.mountain) void groundReady().then(paint); else paint();
+    if (land.mountain) void groundReady(land).then(paint); else paint();
   }
   function grow(to: boolean) {
     big = to; drawnAt = 0;
@@ -244,7 +244,7 @@ export const map: StartScreen = app => {
     // On the land, in tiles.
     pen.setTransform(k * RIGHT.x * sharp, k * DOWN.x * sharp, k * RIGHT.z * sharp, k * DOWN.z * sharp, canvas.width / 2, canvas.height / 2);
     pen.translate(-middle.x, -middle.z);
-    if (picture) { const { shown, start } = picture; pen.drawImage(shown, start, start, shown.width / FINE, shown.height / FINE); }
+    if (picture) { const { shown, start, fine } = picture; pen.drawImage(shown, start, start, shown.width / fine, shown.height / fine); }
     pen.fillStyle = WOOD; pen.fill(floors);
     pen.strokeStyle = INK; pen.lineWidth = Math.max(0.35, 1.4 / k); pen.stroke(walls);
 

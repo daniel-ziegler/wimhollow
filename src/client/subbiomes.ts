@@ -1,12 +1,13 @@
 // The middle of every subbiome of a land, for the buttons that jump there (ui/go-to.ts). Everything is worked out from the land itself, so a changed or new land needs nothing here.
-// A new area shows by itself once it is in AREAS (rules/areas-map.ts), in REGIONS (rules/wide-map.ts), or an island of the mountain in areas.json, which also needs its name in ISLANDS.
+// A new area shows by itself once it is in AREAS (rules/areas-map.ts), in REGIONS (rules/wide-map.ts), or an island of the mountain in areas.json, which also needs its name in ISLANDS. Those of the larger mountain are in CLIMB.
 import { AREAS } from '../rules/areas-map';
 import { mistAt } from '../rules/features/mist';
 import { traderSpot } from '../rules/features/trader';
 import type { Land } from '../rules/land';
 import type { WorldMap } from '../rules/map';
 import { fromMarket } from '../rules/market';
-import { fromMountain, roomIn } from '../rules/mountain';
+import { CLIMB_AREAS, type ClimbId } from '../rules/climb';
+import { fromMountain, mountainOf } from '../rules/mountain';
 import islands from './view/mountain/areas.json';
 
 interface Spot { readonly x: number; readonly z: number }
@@ -15,6 +16,8 @@ export interface Subbiome { readonly name: string; readonly part: string; readon
 const ISLANDS: Readonly<Record<string, string>> = { pillars: 'The Old Bridges', larch: 'The Golden Larches', springs: 'The Hot Springs', firs: 'The Snowy Firs', crystal: 'The Crystal Ravine', lake: 'The Frozen Lake' };
 /** The first part of the mountain, in its own tiles, and the islands around it. */
 const FOOT = { name: 'Foot of the Mountain', u: -2, v: -8 };
+/** The areas of the larger mountain (rules/climb.ts), from the foot up. */
+const CLIMB: Readonly<Record<ClimbId, string>> = { foot: 'Foot of the Mountain', larch: 'The Golden Larches', bridges: 'The Old Bridges', springs: 'The Hot Springs', firs: 'The Snowy Firs', lake: 'The Frozen Lake', crystal: 'The Crystal Ravine', peaks: 'The High Peaks' };
 /** In tiles: how finely the land is looked at, how far from a boss people arrive, and how much ground they must be able to walk to. */
 const FINE = 4, BOSS = 14, OPEN = 500;
 
@@ -83,10 +86,11 @@ export function subbiomesOn(land: Land, gear: boolean): Subbiome[] {
   if (map.market) add('Meadow', 'The Ruined Market', fromMarket(0, 0));
   add('Mushroom Hollow', 'The Mushroom Hollow', middle('hollow'));
   areas(true);
-  if (map.mountain) {
+  if (map.mountain === 'climb') for (const id of Object.keys(CLIMB) as ClimbId[]) add('Mountain', CLIMB[id], fromMountain(CLIMB_AREAS[id].u, CLIMB_AREAS[id].v));
+  else if (map.mountain) {
     const all = [FOOT, ...Object.entries(islands).map(([id, { at }]) => ({ name: ISLANDS[id] ?? id, u: at.u, v: at.v }))], cells = all.map((): [number, number][] => []);
     // Each place up there belongs to the part whose middle is nearest. The way there from the forest is no part.
-    for (let u = -40; u < 190; u += 2) for (let v = -60; v < 21; v += 2) if (roomIn(u, v) > 0.3) {
+    for (let u = -40; u < 190; u += 2) for (let v = -60; v < 21; v += 2) if (mountainOf(map).roomIn(u, v) > 0.3) {
       const far = all.map(a => Math.hypot(a.u - u, a.v - v)), nearest = far.indexOf(Math.min(...far));
       if (far[nearest]! < 30) cells[nearest]!.push([u / 2, v / 2]);
     }
