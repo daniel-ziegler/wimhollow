@@ -43,6 +43,8 @@ import { feelKnobs, inWords, isMoved, movedKnobs, movedText, movedWords, readMov
 import { handOver } from './hand-over';
 import { slowButtons } from './slow';
 import { patchTry } from './patchwork-sum-try';
+import { CELLS } from './patchwork-battery';
+import { LOOK } from './patchwork-sum';
 import { TIPS } from '../tip';
 import { afterFreeze, button, inside, marking, none, pick, row } from './try-parts';
 import { knobsOf } from '../../tune';
@@ -203,6 +205,7 @@ export function feelPage(app: App) {
   const asNow = () => {
     LAND.on = PIVOT.on = GAITS.on = WHIP.on = true; FIRST.on = false; HELPING.bare = 1; BOW_SOUND.heavy = false; counted = null;
     hitLook.now = 'splinters'; wind.trail = wind.ring = WIND; rankWays.tier = rankWays.trait = 'both';
+    TIPS.at = 'panel'; LOOK.full = false; CELLS.look = 'tint';
     for (const e of ELEMENT_IDS) ELEMENTALS[e].most = MOST_STACKS[e];
   };
   onTryFresh(f => {
