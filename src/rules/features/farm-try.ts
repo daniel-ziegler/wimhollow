@@ -1,6 +1,6 @@
 // A small garden for pages made to try farming: SHOW=farm with WORLD=gear.
 import type { Adventure } from '../adventure';
-import { CROP_IDS, CROPS, RIPE, WATER } from '../crops';
+import { CROP_IDS, CROPS, lovesShade, RIPE, WATER } from '../crops';
 import type { Player } from '../world';
 import { hurtPlayer } from './combat';
 import { farming } from './farming';
@@ -20,10 +20,13 @@ export function tryFarm(adventure: Adventure, player: Player) {
   adventure.add('planter', x + 1.5, z - 1.5, { crop: crop(3), stage: 2, until, wet: now + WATER.lasts, days: 1 });
   adventure.add('planter', x + 2.5, z - 1.5, { crop: 'starberry', stage: RIPE });
   adventure.add('planter', x + 2.5, z + 0.5);
+  // Two mushrooms, one under a cover and one that waits for the night.
+  adventure.add('planter', x + 3.5, z - 1.5, { crop: 'moonmorel', stage: 2, until, cover: 1 });
+  adventure.add('planter', x + 3.5, z + 0.5, { crop: 'glowcap', stage: 2, until });
   // With the first thing in it raiders come, because the plants count too.
   adventure.add('storage_chest', x + 0.5, z + 0.5);
   // A sword that teaches no recipe, whose card would lie over the garden.
-  adventure.give(player, { moonsliver: 1, pail: 1, starberry: 5, planter: 1, garden_plot: 1, ...Object.fromEntries(CROP_IDS.map(id => [CROPS[id].seed, 4])) });
+  adventure.give(player, { moonsliver: 1, pail: 1, pail_lily: 1, starberry: 5, planter: 1, garden_plot: 1, shade_cover: 2, ...Object.fromEntries(CROP_IDS.map(id => [CROPS[id].seed, 4])) });
   farming.joined!(adventure, player);
   // A little hurt, so that a star berry shows what it does.
   hurtPlayer(adventure, player, 60, 0, 0);
@@ -41,10 +44,10 @@ export function tryCrops(adventure: Adventure, player: Player) {
     if (room > most) { best = s; most = room; }
   }
   for (let right = -6; right <= 6; right += 1.2) for (let down = -rows * GAP - 1; down <= 1; down += 1.2) { const { x, z } = from(best, right, down); adventure.clearGround(x, z); }
-  CROP_IDS.forEach((crop, i) => { const [r, d] = spots[i]!, { x, z } = from(best, r, d); adventure.add('planter', x, z, { crop, stage: RIPE }); });
+  CROP_IDS.forEach((crop, i) => { const [r, d] = spots[i]!, { x, z } = from(best, r, d); adventure.add('planter', x, z, { crop, stage: RIPE, cover: lovesShade(crop) ? 1 : 0 }); });
   const left = from(best, -1.8, 0), empty = from(best, 1.8, 0);
   adventure.add('planter', left.x, left.z, { crop: 'button_squash', stage: RIPE - 1, until }); adventure.add('planter', empty.x, empty.z);
   adventure.moveTo(player, best.x, best.z);
-  adventure.give(player, { pail: 1, starberry: 3, elderberry_seed: 4, button_squash_seed: 4, buckwheat_seed: 4 });
+  adventure.give(player, { pail: 1, starberry: 3, shade_cover: 2, elderberry_seed: 4, moonmorel_seed: 4, glowcap_seed: 4, buckwheat_seed: 4 });
   farming.joined!(adventure, player);
 }

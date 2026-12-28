@@ -120,14 +120,18 @@ export const GEAR_ITEMS = {
   axe_stone: { name: 'Stone Axe', group: 'tools' },
   axe_amber: { name: 'Amber Axe', group: 'tools' },
   axe_silver: { name: 'Silver Axe', group: 'tools' },
-  // For the garden, see features/farming.ts.
+  // For the garden, see features/farming.ts. The whetstones sharpen the sickle for harvests, see SICKLES in crops.ts.
+  whet_amber: { name: 'Amber Whetstone', group: 'tools', own: true },
+  whet_silver: { name: 'Silver Whetstone', group: 'tools', own: true },
   planter: { name: 'Planter', group: 'tools', use: 'Place' },
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },
+  /** For what grows in the dark, see `shade` in crops.ts. */
+  shade_cover: { name: 'Shade Cover', group: 'tools', use: 'Place' },
   cooking_fire: { name: 'Cooking Fire', group: 'tools', use: 'Place' },
   /** In hand it builds like the wand does, see features/building.ts. */
   stone_wall: { name: 'Stone Wall', group: 'tools' },
   lantern: { name: 'Lantern', group: 'tools', use: 'Place' },
-  pail: { name: 'Pail', group: 'tools' },
+  pail: { name: 'Pail', group: 'tools' }, pail_lily: { name: 'Lily Pail', group: 'tools' },
   /** For the river, see features/canoe.ts. */
   canoe: { name: 'Canoe', group: 'tools', use: 'Place' },
   /** What Ondalo trades, see features/trader.ts. The backpack makes room in the bag for as long as someone has it (spacesIn in items.ts). */
@@ -235,7 +239,9 @@ export const GEAR_RECIPES = {
   branch: { makes: 'branch', needs: { birch_wood: 1 }, gives: 3 },
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
+  pail_lily: { makes: 'pail_lily', needs: { pail: 1, birch_wood: 3, amber: 3, beeswax: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
+  shade_cover: { makes: 'shade_cover', needs: { branch: 3, reed: 2 } },
   cooking_fire: { makes: 'cooking_fire', needs: { branch: 6, stone: 5 } },
   stone_wall: { makes: 'stone_wall', needs: { stone: 1 } },
   lantern: { makes: 'lantern', needs: { branch: 3, stone: 2 } },
@@ -250,6 +256,8 @@ export const GEAR_RECIPES = {
   fire_pendant: { makes: 'fire_pendant', needs: { ember: 1, amber: 3, glowcap: 3, star_iron: 1 } },
   bloom_staff: { makes: 'bloom_staff', needs: { branch: 6, glow_gem: 3, reed: 1 } },
   harvest_sickle: { makes: 'harvest_sickle', needs: { branch: 6, reed: 2, glow_gem: 2 } },
+  whet_amber: { makes: 'whet_amber', needs: { stone: 4, amber: 4, reed: 2 } },
+  whet_silver: { makes: 'whet_silver', needs: { whet_amber: 1, dawnsilver: 4, star_iron: 1 } },
   acorn_maul: { makes: 'acorn_maul', needs: { thistle_tuft: 5, birch_wood: 3, stone: 4, bark_curl: 1 } },
   // Strong gear also takes rare finds from trees and rocks, and what takes both hands takes several. A tool never takes a find that only itself or a better one brings.
   // The thistle ones take what lies around, what imps drop, or what a Stone Axe cuts: never amber, nor oak, which takes an Amber Axe. Each weapon of the second tier is made from the older one that it is held like. All of them take METAL, which people mine on the mountain. A rock gives 2.
