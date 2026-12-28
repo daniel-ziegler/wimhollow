@@ -11,7 +11,7 @@ import { GRUDGE, TAUNT } from '../../rules/features/grudges';
 import { BALM, mendsWith, staffOf } from '../../rules/features/healing';
 import { HEART_KINDS } from '../../rules/features/health';
 import { KNIVES } from '../../rules/features/offhands';
-import { GUARD } from '../../rules/features/shield';
+import { givesOf, GUARD, lessBy } from '../../rules/features/shield';
 import { ENERGIES, holdsOf } from '../../rules/spirit';
 import { energyIn, isPast, isQuiver, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
 import { numbersOf, plain } from './numbers';
@@ -31,6 +31,8 @@ const glow: Stat = { name: GLOWS, value: `+${percent(GLOW.stronger - 1)} for ${s
 const mark = (text: string, now: number, was: number | undefined, less = false) => { const by = Math.round((now - (was ?? 0)) * 100); return by ? `<b class="${by > 0 !== less ? 'better' : 'worse'}">${text}</b>` : text; };
 const list = (all: readonly number[], was: readonly number[] = []) => all.map((n, i) => mark(String(n), n, was[i])).join(', ');
 const health = (much: number): Stat => ({ name: HEALTH, value: `+${much}`, much });
+/** What a shield gives as long as it is worn. */
+const worn = (item: ItemId): Stat[] => { const gives = givesOf(item); return [health(gives.health), { name: 'Armor', value: `+${gives.armor} <small>(hits deal ${percent(lessBy(gives.armor))} less damage)</small>`, much: gives.armor }]; };
 
 /** The table of one piece as `piece` has it. */
 function gear(piece: SlotBuild): Stat[] {
@@ -53,7 +55,7 @@ function gear(piece: SlotBuild): Stat[] {
       ...(n.heals ? [combo(HEALING, once ? `${list(heals.slice(-1), was.heals?.slice(-1))} with the last hit` : list(heals, was.heals), healed, a(sum(was.heals ?? []), was.time))] : []), ...balm(`every ${seconds(BALM.wait)}`),
       { name: REACH, value: reaches }, ...(piece.quicker === 1 ? [] : [{ name: 'Speed', value: mark(`${piece.quicker > 1 ? '+' : '−'}${percent(Math.abs(piece.quicker - 1))}`, piece.quicker, 1) }]),
       ...(mendsWith(piece) ? [glow] : []), ...(hearts ? [health(hearts * HEART_KINDS[0].adds)] : []),
-      ...(isShield(item) ? [health(GUARD.health), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, { name: 'Perfect Block’s cooldown', value: seconds(GUARD.wait / piece.quicker) }] : []),
+      ...(isShield(item) ? [...worn(item), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, { name: 'Perfect Block’s cooldown', value: seconds(GUARD.wait / piece.quicker) }] : []),
     ];
   }
   const { pace = 1 } = itemInfo(item).dash ?? {};
@@ -61,7 +63,7 @@ function gear(piece: SlotBuild): Stat[] {
   const energy = energyIn(item);
   if (energy) { const { fights, calm } = ENERGIES[energy], most = holdsOf(energy, piece.holds), flow = (much: number) => `${mark(`${round(much * piece.quicker)}`, piece.quicker, 1)} a second`; return [{ name: 'Energy', value: `${most}`, much: most }, { name: 'In a fight', value: `+${flow(fights)}`, much: fights * piece.quicker }, { name: 'Out of one', value: `+${flow(calm)}`, much: calm * piece.quicker }]; }
   switch (item as ItemId) {
-    case 'acorn_shield': return [health(GUARD.health), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, cooldown('Perfect Block’s cooldown'),
+    case 'acorn_shield': return [...worn(item), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, cooldown('Perfect Block’s cooldown'),
       { name: 'Perfect Block hits', value: `${list(n.deals!, was.deals)}, within ${long(GUARD.reach)}` }, ...jumps, ...healing(' each, on a Perfect Block'), ...balm(`${n.heals ? 'around you' : 'around you, on a Perfect Block'}`),
       { name: 'Taunts', value: `${tiles(TAUNT.reach)} around, for ${seconds(TAUNT.lasts * piece.efficacy)}` }, { name: 'Taunt’s cooldown', value: seconds(TAUNT.wait) }, { name: 'Grudge', value: `+${percent(GRUDGE.shielded - 1)} from your attacks` }];
     case 'silver_knives': return [...damage(' each'), ...jumps, { name: 'Knives', value: String(KNIVES.most) }, { name: 'Main hand', value: `+${percent(KNIVES.each * piece.efficacy)} damage for each knife in the enemy` }, { name: REACH, value: long(KNIVES.reach) }, cooldown('Between throws')];
