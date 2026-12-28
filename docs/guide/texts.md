@@ -30,7 +30,7 @@
 | --- | --- |
 | On Hit | Every hit of a Combo, for each enemy it hits. The Finisher is a hit too, and so are right clicks |
 | Finisher | The last hit of a Combo |
-| On Trigger | The gear at the patch's green arrow did its thing: Finisher, Dash, Shift or Perfect Block |
+| On Trigger | The gear at the patch's green arrow did its thing: Finisher or Right Click (main hand), Dash, Shift or Perfect Block |
 | Hit 1, 2 | Only these hits of the Combo |
 | Held 0.9 s | The button was held that long |
 

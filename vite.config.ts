@@ -91,6 +91,7 @@ const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false :
 // WORLD=gear SHOW=seamantis begins beside the Seamantis in her silk, with a sword, boots and the Golden Thimble. SHOW=bellwether does the same on the mountain. With -ends behind either, one blow beats it.
 // WORLD=gear SHOW=farm AT=88.5,133 begins at a pond, beside a garden plot and a planter, with a pail and seeds. SHOW=crops begins below one of every crop, ripe.
 // WORLD=gear SHOW=mining begins between a rock of each kind with a Stone Pickaxe. SHOW=mining-rare and SHOW=mining-epic put something rare in every rock.
+// WORLD=wide SHOW=market begins at the moon door with the piece for it, and SHOW=market-in behind it, close to the ruins.
 // WORLD=wide SHOW=chopping begins beside green trees with a Stone Axe, and SHOW=chopping-silver with the best one. SHOW=chopping-uncommon, -rare, -superb and -epic shake that loose with every blow. features/chopping-try.ts says where the other trees are.
 // WORLD=wide SHOW=between begins in her glade in the world everyone plays in, with every patch in the bag, boards to load, levels, and fights to try them in.
 // WORLD=gear SHOW=offhands begins in a meadow with every weapon and damage off-hand to try, with any pendant and patch.
@@ -115,7 +116,7 @@ const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false :
 // SHOW=sparkles begins with the goals and a workbench. With AT=66,51 the first puzzle is close, and with AT=187,168 the Wartlock.
 // SHOW=colors begins with the screen for your own look, which everyone else sees once, when they first come.
 // SHOW=waking begins as the game does for someone new: Wim calls you, and then comes that screen.
-// WORLD=wide SHOW=trail begins the first trail as someone new does, and SHOW=trail-seed at that step of it (GUIDE_STEPS in guide-steps.ts). SHOW=opened has all its gates open, with a sword and boots, for a look at any place with AT.
+// WORLD=wide SHOW=trail begins the first trail as someone new does, and SHOW=trail-seed at that step of it (GUIDE_STEPS in guide-steps.ts). SHOW=opened has all its gates open, with a sword and boots, for a look at any place with AT. SHOW=opened-lit adds the light for the mist on the mountain.
 // SHOW=updated begins with the message that people get after an update.
 // AT says where you begin, such as AT=156,132.
 // DEV=1 also shows what ?dev shows in the game.

@@ -1,5 +1,5 @@
 // What the mist does to people: how far it has closed around you, and who sleeps on the ground outside it. The drawing and the screen share it.
-import { MIST, mistAt } from '../rules/features/mist';
+import { MIST, mistFor } from '../rules/features/mist';
 import { STEP_MS } from '../rules/config';
 import type { Game } from './game';
 
@@ -15,6 +15,8 @@ const LATER = 2.5 * STEP_MS;
 export class MistAround {
   /** 0 is clear, and at 1 there is nothing but mist. */
   cover = 0;
+  /** Who has the light of the Wartlock, by their number. */
+  light: ReadonlySet<number> = new Set();
   /** When each person fell asleep. */
   readonly asleep = new Map<number, number>();
   /** When it shut around you, until the server says that you sleep. */
@@ -22,6 +24,8 @@ export class MistAround {
   constructor(private readonly game: Game) {}
 
   fell(who: number, now: number) { this.asleep.set(who, who === this.game.you ? now : now + LATER); if (who === this.game.you) this.shut = null; }
+  /** Where everyone with a light stands, as you see them. */
+  get lights() { const { people, you, position } = this.game; return [...this.light].flatMap(id => { const at = id === you ? position : people.get(id)?.shown; return at ? [at] : []; }); }
   clear() { this.asleep.clear(); this.shut = null; }
   /** Whether there is nothing to see but white. */
   get white() { return this.cover >= 1; }
@@ -29,7 +33,7 @@ export class MistAround {
   still(now: number) { return (this.shut !== null && now - this.shut < PATIENCE) || this.sleeps(now); }
   private sleeps(now: number) { return now - (this.asleep.get(this.game.you) ?? -Infinity) < MIST.sleep; }
   frame(now: number) {
-    const { position, land, me, you } = this.game, k = me ? (mistAt(land.map, position.x, position.z) - CLOSES) / (1 - CLOSES) : 0;
+    const { position, land, me, you } = this.game, k = me ? (mistFor(land.map, position.x, position.z, land.map.mountain ? this.lights : []) - CLOSES) / (1 - CLOSES) : 0;
     const opening = 1 - (now - (this.asleep.get(you) ?? -Infinity) - HOLD) / OPEN;
     if (k >= 1 && !this.sleeps(now)) this.shut ??= now;
     else if (this.shut !== null && now - this.shut > PATIENCE) this.shut = null;

@@ -14,7 +14,8 @@ import { GLOW } from '../../rules/features/glow';
 import { RIFT } from '../../rules/features/greatsword';
 import { TAUNT } from '../../rules/features/grudges';
 import { SICKLE, STAFF, WAVES_OF_LIGHT } from '../../rules/features/healing';
-import { IMP_KIND_IDS, IMP_KINDS } from '../../rules/features/kinds';
+import { IMP_KIND_IDS, plainOf as kindNow } from '../../rules/features/kinds';
+import { GIANT_NAMES, type GiantId } from '../../rules/features/one-attack';
 import { TRAITS, type Power, type TraitId } from '../../rules/features/kinds/ranks';
 import { BOLTS } from '../../rules/features/magic-bolt';
 import { KNIVES } from '../../rules/features/offhands';
@@ -25,7 +26,7 @@ import { LUNGE, RUSH, stabsOf } from '../../rules/features/spear';
 import { STORM } from '../../rules/features/storm-staff';
 import { FEATHER, TOLL } from '../../rules/features/tiers';
 import { spinning, turnsOf } from '../../rules/features/twirl';
-import { energyIn, isShield, type ItemId } from '../../rules/items';
+import { energyIn, isShield, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { BETTER as ROCK_FINDS, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
 import { isPatch, type Element } from '../../rules/patchwork';
 import { RELEASES } from '../../rules/spirit';
@@ -134,10 +135,10 @@ const WILD_IN: Record<WildKind, 'forest' | 'hollow' | 'mountain'> = {
 /** What lies on the ground, as in LYING in rules/features/gathering.ts, and what only comes once. */
 const LIES: { readonly [I in ItemId]?: Source } = {
   gem_seed: { from: 'forest' }, branch: { from: 'forest' }, stone: { from: 'water' }, glowcap: { from: 'hollow' }, golden_acorn: { from: 'forest', rarity: 'rare' }, rose_truffle: { from: 'hollow', rarity: 'rare' }, reed: { from: 'water' }, moon_moss: { from: 'hollow' }, edelweiss: { from: 'mountain' }, ice_shard: { from: 'mountain' },
-  homeward_button: { from: 'trader' }, deeper_backpack: { from: 'trader' },
+  homeward_button: { from: 'trader' }, deeper_backpack: { from: 'trader' }, moon_piece: { from: 'trader' },
 };
-export const BOSS_NAMES = { wartlock: 'the Wartlock', seamantis: 'the Seamantis', bellwether: 'the Bellwether' } as const;
-type Boss = keyof typeof BOSS_NAMES;
+type Boss = GiantId;
+const bossName = (boss: Boss) => GIANT_NAMES[boss].replace(/^The /, 'the ');
 const FIRST: { readonly [I in ItemId]?: Boss } = { ember: 'wartlock', living_thread: 'seamantis', storm_pearl: 'bellwether', spark: 'wartlock' }, OPENS: { readonly [I in ItemId]?: Boss } = { waking_coal: 'wartlock', golden_thimble: 'seamantis', sky_bell: 'bellwether' };
 const bare = (name: string) => name.replace(/^the /, '');
 const rock = (ore: Ore) => ({ name: `${ORES[ore].name.toLowerCase()}s` });
@@ -146,6 +147,8 @@ const rock = (ore: Ore) => ({ name: `${ORES[ore].name.toLowerCase()}s` });
 export function sourcesOf(item: ItemId): Source[] {
   const all: Source[] = [], lies = LIES[item];
   if (lies) all.push(lies);
+  // A material that people can also craft, such as branches out of logs.
+  if (lies && RECIPE_IDS.some(id => RECIPES[id].makes === item)) all.push({ from: 'bench' });
   for (const wood of WOOD_IDS) {
     const from = { name: bare(WOODS[wood].many) }, needs = axeFor(wood), found = RARITIES.find(r => [0, 0.99].some(chance => findOf(wood, r, chance) === item));
     if (WOODS[wood].gives[item]) all.push({ from, needs }); else if (found) all.push({ from, needs, rarity: found satisfies keyof typeof HOW_RARE });
@@ -155,8 +158,8 @@ export function sourcesOf(item: ItemId): Source[] {
     for (const rarity of ['rare', 'epic'] as const) if ((OUT_OF_ROCKS[ore][rarity] as ItemId) === item) all.push({ from: rock(ore), rarity });
   }
   for (const id of CROP_IDS) if (cropInfo(id).fruit === item) all.push(...WILD_KINDS.filter(kind => WILD_CROPS[kind] === id).map((kind): Source => ({ from: WILD_IN[kind] })), { from: 'planters' });
-  for (const kind of IMP_KIND_IDS) { const from = { name: IMP_KINDS[kind].many }; if (DROPS[kind] === item || (item === 'thistle_tuft' && kind === 'imp')) all.push({ from }); if (RARE_DROPS[kind] === item) all.push({ from, rarity: 'rare' }); }
-  for (const boss of Object.keys(TROPHIES) as Boss[]) if (TROPHIES[boss] === item || FIRST[item] === boss) all.push({ from: { name: BOSS_NAMES[boss] } });
+  for (const kind of IMP_KIND_IDS) { const from = { name: kindNow(kind).many }; if (DROPS[kind] === item || (item === 'thistle_tuft' && kind === 'imp')) all.push({ from }); if (RARE_DROPS[kind] === item) all.push({ from, rarity: 'rare' }); }
+  for (const boss of Object.keys(TROPHIES) as Boss[]) if (TROPHIES[boss] === item || FIRST[item] === boss) all.push({ from: { name: bossName(boss) } });
   return all;
 }
 
@@ -181,7 +184,7 @@ const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   needle: () => [use('sews'), use('kept')], chest_key: () => [use('opens', { item: 'chest_key', names: ['the chest in the Mushroom Hollow'] })], workbench: () => [use('crafts')], storage_chest: () => [use('stores'), use('shared')], builders_wand: () => [use('builds', { names: ['walls', 'floors', 'doors'] })], spark: () => [use('nothing')],
   pick_stone: () => pick('pick_stone'), pick_amber: () => pick('pick_amber'), pick_silver: () => pick('pick_silver'), axe_stone: () => axe('axe_stone'), axe_amber: () => axe('axe_amber'), axe_silver: () => axe('axe_silver'),
   planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')], chopping_table: () => [use('chops', { many: POT, item: 'star_salad' }), use('even', { item: 'fine_star_salad' })],
-  homeward_button: () => [use('home'), use('kept')], deeper_backpack: () => [use('spaces', { many: 9 })], canoe: () => [use('river')], wooden_quiver: () => [use('arrows')],
+  homeward_button: () => [use('home'), use('kept')], deeper_backpack: () => [use('spaces', { many: 9 })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
   pail: () => [use('fills'), use('waters', { many: PAIL.pours }), { does: stat('growth', WATER.quicker), lasts: WATER.lasts, per: 'watering' }, { does: { k: 'cap', stat: 'growth', by: WATER.quicker * WATER.most } }],
 };
 
@@ -192,7 +195,7 @@ export function itemEffects(item: ItemId, piece: SlotBuild = plain(item)): Effec
   const seed = cropFrom(item), boss = OPENS[item], from = sourcesOf(item).map((source): Effect => ({ does: { k: 'source', ...source } })), power = powerOf(piece);
   if (seed) return [use('grows', { item: cropInfo(seed).fruit }), ...from];
   if (isFood(item)) return [{ does: { k: 'heal', much: healsInAll(item) }, over: FOODS[item].lasts }, ...from];
-  if (boss) return [use('wakes', { names: [BOSS_NAMES[boss]] }), use('marks'), use('kept')];
+  if (boss) return [use('wakes', { names: [bossName(boss)] }), use('marks'), use('kept')];
   switch (item) {
     case 'silver_knives': return [{ does: { k: 'knife', much: KNIVES.damage * power }, to: 'first' }, { does: { k: 'sticks', by: KNIVES.each } }, { does: { k: 'returns', ms: KNIVES.lies } }];
     case 'clover_boots': return [{ does: stat('rare', ROCK_FINDS.rare.lucky - 1) }];

@@ -19,14 +19,14 @@ export interface Step {
 /** The biggest stone that fits on a small slab. */
 export const SMALL = 2;
 
-/** Two small ones that show how it goes, and then the real one. tests/cairns.test.ts checks that each can be won. */
+/** Two small ones that show how it goes, and then the real one, with 9 moves at best. It took 18 until everyone in a playtest found that too hard for the first stones they meet. tests/cairns.test.ts checks that each can be won. */
 export const STEPS: readonly Step[] = [
   { marks: 1, sizes: 3, spots: [[1, 3], [2], []] },
   { marks: 2, sizes: 3, spots: [[2, 11], [1, 13], [12, 3]] },
-  { marks: 3, sizes: 4, spots: [[2, 14, 21], [3, 12, 1], [4, 11, 23], [13, 22, 24]] },
+  { marks: 3, sizes: 3, spots: [[2, 12, 22], [23, 13], [21, 3], [1, 11]] },
 ];
 /** Raise this when the last step gets other stones. Saved worlds that are in the middle of it then start that step over. */
-export const DEAL = 1;
+export const DEAL = 2;
 
 export const markOf = (stone: number) => Math.floor(stone / 10);
 export const sizeOf = (stone: number) => stone % 10;

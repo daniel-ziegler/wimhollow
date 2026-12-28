@@ -223,7 +223,7 @@ export const bag: StartScreen = app => {
     }
     if (others.length) {
       const who = [...new Set(others.flatMap(n => n.by ?? []))];
-      tell(others, who.length > 1 ? 'Friends solved puzzles!' : who.length ? `${game.people.get(who[0]!)?.name ?? 'Someone'} solved a puzzle!` : others.length > 1 ? 'New recipes!' : 'New recipe!', who.length ? 'New recipe' : undefined);
+      tell(others, who.length > 1 ? 'Friends solved puzzles for everyone!' : who.length ? `${game.people.get(who[0]!)?.name ?? 'Someone'} solved a puzzle for everyone!` : others.length > 1 ? 'New recipes!' : 'New recipe!', who.length ? 'New recipe' : undefined);
     }
   }
   /** The big ones wait for the end of a fight too, and go when one begins. A card that nobody had time to read comes again after it. */

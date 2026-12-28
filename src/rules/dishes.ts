@@ -14,7 +14,7 @@ export const isIngredient = (value: unknown): value is Ingredient => INGREDIENTS
 export const POT = 3;
 
 /** Where the page of a recipe can turn up. Anyone can also find the mix by trying. */
-export const PLACES = { forest: 'the forest', hollow: 'the Mushroom Hollow', wartlock: 'the Wartlock', seamantis: 'the Seamantis', bellwether: 'the Bellwether' } as const;
+export const PLACES = { forest: 'the forest', hollow: 'the Mushroom Hollow', wartlock: 'the Wartlock', seamantis: 'the Seamantis', bellwether: 'the Tollstorm' } as const;
 export type PageFrom = keyof typeof PLACES;
 export const isPageFrom = (value: unknown): value is PageFrom => typeof value === 'string' && Object.hasOwn(PLACES, value);
 

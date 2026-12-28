@@ -54,7 +54,7 @@ const KNOBS: readonly Slider[] = [
 /** Those that have a new version. */
 export const REMADE_KINDS: readonly ImpKind[] = ['cub', 'fleecer', 'moletain', 'oompaw', 'hive', 'imp', 'totter', 'whirl', 'bellstilt'];
 export const remadeMoved = () => KNOBS.filter(isMoved);
-export const remadeWords = () => (REMADE.on ? ['New versions of the enemies are on', ...inWords('', KNOBS)] : []);
+export const remadeWords = () => (REMADE.on ? inWords('', KNOBS) : ['The old versions of the enemies are on']);
 /** "on,cub.creep.5", for the address. */
 export const remadeText = () => [REMADE.on ? 'on' : 'off', ...remadeMoved().map(k => `${k.key}.${Number(k.get().toFixed(3))}`)].join(',');
 export function readRemade(text: string | null, on: boolean) {
