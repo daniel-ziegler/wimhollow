@@ -1,7 +1,7 @@
 // The patchwork board: how its pieces look, where they may lie, and what they do for each other. It is a page of the bag in worlds with gear.
 // Nothing here changes anything, so the browser and the server always agree. features/patchwork.ts keeps everyone's board, and features/build.ts
 // turns what lies on it into numbers for the fight.
-import type { Bend } from './elementals';
+import { SHADOWS, type Bend } from './elementals';
 import { SPIRIT } from './spirit';
 import { energyIn, isItemId, takesBoth, wearOf, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from './items';
 
@@ -137,7 +137,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   fire_pendant: { ...wear(one, 3, [[0, R]]), turns: 'fire' }, lightning_pendant: { ...wear(one, 3, [[0, R], [0, L]]), turns: 'lightning' }, life_pendant: { ...wear(one, 3, [[0, R], [0, U]]), turns: 'life' },
   yellow_pendant: wear(one, 3), blue_pendant: wear(one, 3),
   fire_patch: elemental('fire'), lightning_patch: elemental('lightning'), life_patch: elemental('life'), wind_patch: elemental('wind'), shadow_patch: elemental('shadow'), radiance_patch: elemental('radiance'),
-  acorn_cup: bending({ most: 3 }), honey_drop: bending({ on: 'life', plus: { 'heals.friends': 1 } }), tinderbox: bending({ on: 'fire', hold: { deepens: { part: 0.1, hits: 1 } } }),
+  acorn_cup: bending({ most: 3 }), honey_drop: bending({ on: 'life', plus: { 'heals.friends': 1 } }), night_owl: bending({ on: 'shadow', hold: SHADOWS.hunt.hold }), tinderbox: bending({ on: 'fire', hold: { deepens: { part: 0.1, hits: 1 } } }),
 
   buckle: { cells: one, arrows: [[0, L], [0, R]], joins: true, free: true, most: 1 },
   forked_twig: { cells: [[0, 0], [1, 0], [2, 0], [1, 1]], arrows: [[0, L], [2, R]], passes: { in: 3 } },

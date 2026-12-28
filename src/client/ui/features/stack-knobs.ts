@@ -1,5 +1,5 @@
 // The section "Elements" of ?test=feel: every number of what elements do to enemies, as they stand in rules/elementals.ts, and the switch between the two ways of shadow. A new number there needs only its name here.
-import { ELEMENTALS, MIXES, setShadow, SHADOWS, shadowWay, type ShadowWay } from '../../../rules/elementals';
+import { ELEMENTALS, MIXES, SHADOWS } from '../../../rules/elementals';
 import { ELEMENT_IDS, type Element } from '../../../rules/patchwork';
 import { keptHere } from '../pane';
 import { inWords, isMoved, sliderGroups, type Slider } from './feel-knobs';
@@ -25,22 +25,21 @@ function slidersIn(part: string, start: string, all: object, before = '', flat =
     return [{ part, key: `${start}.${path}`, name, min: whole ? 1 : 0, max, step: whole ? 1 : Number((max / 200).toPrecision(1)), was: value, get: () => own[key]!, set: now => { own[key] = now; } }];
   });
 }
-/** Shadow has its two ways. Each keeps its own sliders. */
+/** Shadow has its two ways, and each has its own sliders. */
 const OF = Object.fromEntries(ELEMENT_IDS.map(e => [e, [
   ...slidersIn(`${ELEMENTALS[e].stack}, its stacks`, e, ELEMENTALS[e], '', true),
-  ...(e === 'shadow' ? (Object.keys(SHADOWS) as ShadowWay[]).flatMap(way => slidersIn(SHADOWS[way].name, e, SHADOWS[way].hold)) : slidersIn('What they do', e, ELEMENTALS[e].hold)),
+  ...(e === 'shadow' ? Object.values(SHADOWS).flatMap(way => slidersIn(way.name, e, way.hold)) : slidersIn('What they do', e, ELEMENTALS[e].hold)),
   ...MIXES.filter(m => m.by === e || m.on === e).flatMap(m => [...slidersIn(`${m.name}: ${ELEMENTALS[m.by].name} on ${ELEMENTALS[m.on].name}`, `${m.name}.more`, m.more), ...slidersIn(`${m.name}: ${ELEMENTALS[m.by].name} on ${ELEMENTALS[m.on].name}`, `${m.name}.plus`, m.plus)]),
 ]])) as Record<Element, Slider[]>;
 /** A mix stands under both of its elements. */
 const every = () => [...new Map(ELEMENT_IDS.flatMap(e => OF[e]).map(k => [k.key, k])).values()];
 
-/** What was moved, for the address: "hunt,fire.burns.part~0.1". */
-export const stackText = () => [...(shadowWay() === 'threads' ? [] : [shadowWay()]), ...every().filter(isMoved).map(k => `${k.key}~${Number(k.get().toFixed(3))}`)].join(',');
+/** What was moved, for the address: "fire.burns.part~0.1". */
+export const stackText = () => [...every().filter(isMoved).map(k => `${k.key}~${Number(k.get().toFixed(3))}`)].join(',');
 export const stackMoved = (): Slider[] => every().filter(isMoved);
-export const stackWords = (): string[] => [...(shadowWay() === 'threads' ? [] : [`Shadow: ${SHADOWS[shadowWay()].name}`]), ...inWords('', every())];
+export const stackWords = (): string[] => inWords('', every());
 export function readStacks(text: string | null) {
   for (const one of (text ?? '').split(',')) {
-    if (Object.hasOwn(SHADOWS, one)) { setShadow(one as ShadowWay); continue; }
     const [key, much] = one.split('~'), value = Number(much), k = every().find(s => s.key === key);
     if (k && much && Number.isFinite(value)) k.set(Math.min(k.max, Math.max(k.min, value)));
   }
@@ -54,10 +53,8 @@ export function stackKnobs(changed: () => void) {
   element.className = 'feel-knobs';
   function draw() {
     const line = (...all: [name: string, on: boolean, act: () => void][]) => { const picks = document.createElement('div'); picks.className = 'picks'; for (const [name, on, act] of all) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.setAttribute('aria-pressed', String(on)); b.addEventListener('click', () => { act(); remember(); draw(); changed(); b.blur(); }); picks.append(b); } return picks; };
-    const ways = Object.keys(SHADOWS) as ShadowWay[], hidden = ways.filter(way => way !== shadowWay()).map(way => SHADOWS[way].name);
     element.replaceChildren(line(...ELEMENT_IDS.map(e => [ELEMENTALS[e].name, e === who, () => { who = e; }] as [string, boolean, () => void])),
-      ...(who === 'shadow' ? [line(...ways.map(way => [SHADOWS[way].name, way === shadowWay(), () => setShadow(way)] as [string, boolean, () => void]))] : []),
-      ...sliderGroups(OF[who].filter(k => !hidden.includes(k.part)), `stacks-${who}`, opened, remember, changed, draw));
+      ...sliderGroups(OF[who], `stacks-${who}`, opened, remember, changed, draw));
   }
   draw();
   return { element, /** The sliders of these are the ones to look at now. */ show(now: readonly Element[]) { if (now[0] && now[0] !== who) { who = now[0]; draw(); } } };
