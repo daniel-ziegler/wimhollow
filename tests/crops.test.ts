@@ -1,7 +1,7 @@
 // The farm's crops: each grows and gives what it says, all of them grow somewhere in the wild, and mushrooms from the Hollow give spores.
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
-import { CROP_IDS, cropInfo, CROPS, lovesShade, PLANTER_SEEDS, RIPE, WILD_CROPS, WILD_KINDS } from '../src/rules/crops';
+import { CROP_IDS, cropInfo, CROPS, lovesShade, OPEN_NIGHT, PLANTER_SEEDS, RIPE, WILD_CROPS, WILD_KINDS } from '../src/rules/crops';
 import { ROUND_MS } from '../src/rules/daytime';
 import { sow, takeBack } from '../src/rules/features/farming';
 import { wildCrops } from '../src/rules/features/wild-crops';
@@ -48,12 +48,12 @@ describe('crops', () => {
     adventure.give(ada, { glowcap_seed: 1, dewberry_seed: 1, shade_cover: 1 });
     expect(sow(adventure, ada, planter, 'glowcap_seed')).toBe(true);
     const third = grows / RIPE;
+    // Nothing by day, and in the night so much faster: a minute of night in the open is as good as two under a cover.
     wait(ROUND_MS - NIGHT); expect(of().stage).toBe(0);
-    // One night is a little less than the third that a stage takes, and the next day adds nothing.
-    wait(NIGHT); wait(third - NIGHT + 60_000); expect(of().stage).toBe(0);
+    wait(third / OPEN_NIGHT - 60_000); expect(of().stage).toBe(0);
     adventure.receive(ada, { t: 'useItem', item: 'shade_cover', x: X + 1, z: Z });
     expect([of().cover, adventure.bag(ada).shade_cover ?? 0]).toEqual([1, 0]);
-    wait(third - NIGHT - 1000); expect(of().stage).toBe(0);
+    wait(60_000 * OPEN_NIGHT - 1000); expect(of().stage).toBe(0);
     wait(2000); expect(of().stage).toBe(1);
     takeBack(adventure, ada, adventure.things.get(planter.id)!);
     expect([of().cover, of().crop, adventure.bag(ada).shade_cover]).toEqual([0, 'glowcap', 1]);
@@ -79,6 +79,27 @@ describe('crops', () => {
     expect(adventure.thingsOf('planter')).toEqual([]);
     const now = adventure.bag(ada);
     for (const item of Object.keys(all) as (keyof typeof all)[]) expect([item, now[item]]).toEqual([item, had[item]]);
+  });
+
+  it('in long planters come back whole, and trinkets swapped at a corner are never lost or doubled', () => {
+    for (const [item, squares, frames] of [['planter_row', 3, 2], ['long_planter', 6, 3]] as const) for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
+      const { adventure, join } = start(), ada = join(), all = { [item]: 1, forest_frame: frames, forest_arch: frames, sun_catcher: 1, butterfly: 1, tortoise: 1 } satisfies Items;
+      adventure.give(ada, all);
+      // Away from where everyone arrives.
+      Object.assign(ada, { x: Math.floor(X) + 10.5, z: Math.floor(Z) + 0.5 });
+      const x = ada.x + dx, z = ada.z + dz;
+      const put = (what: ItemId) => adventure.receive(ada, { t: 'useItem', item: what, x, z }), stand = () => [...adventure.thingsOf('planter')];
+      put(item);
+      expect(new Set(stand().map(t => `${t.x},${t.z}`)).size).toBe(squares);
+      put('forest_frame'); put('forest_arch'); put('sun_catcher');
+      const id = stand().find(t => t.x === x && t.z === z)!.id, hang = (side: string, trinket?: string) => adventure.receive(ada, { t: 'ask', feature: 'farming', ask: { hang: id, side, ...(trinket && { trinket }) } } as never);
+      // Swapped, asked for twice, not in the bag, no trinket, and taken off, which leaves only the right one. Another by hand goes to the empty corner.
+      hang('left', 'tortoise'); hang('right', 'tortoise'); hang('right', 'butterfly'); hang('right', 'moonlight'); hang('right', 'stone'); hang('middle', 'sun_catcher'); hang('left'); hang('left'); put('sun_catcher');
+      expect(stand().map(t => [t.state.home, t.state.arch, t.state.left, t.state.right])).toEqual(Array(squares).fill(['forest', 1, 'sun_catcher', 'butterfly']));
+      takeBack(adventure, ada, adventure.things.get(id)!);
+      expect(stand()).toEqual([]);
+      expect(Object.fromEntries(Object.keys(all).map(i => [i, adventure.bag(ada)[i as ItemId]]))).toEqual(all);
+    }
   });
 
   it('that need the sun stay in the bag at a covered planter, and no cover goes over them', () => {
