@@ -200,7 +200,7 @@ export class Tip {
   private docks(on: HTMLElement): boolean {
     const { card } = this, page = coarse() ? null : on.closest('.patchwork'), gains = page?.querySelector('.sum'), board = page?.querySelector('.field')?.getBoundingClientRect();
     card.classList.remove('tight'); card.style.width = card.style.maxWidth = '';
-    if (!page || !gains || !board) return false;
+    if (!page || !gains || !board) return this.docksInBag(on);
     const place = gains.getBoundingClientRect(), inGains = gains.contains(on);
     const wide = Math.min(place.width, 440), beside = place.left >= board.right - 1;
     card.style.width = card.style.maxWidth = `${wide}px`; card.style.left = `${place.left}px`;
@@ -216,6 +216,17 @@ export class Tip {
     const top = !inGains ? place.top : at.bottom + GAP + tall <= innerHeight - 8 || at.top - GAP - tall < first ? at.bottom + GAP : at.top - GAP - tall;
     card.style.top = `${Math.max(first, Math.min(top, most))}px`;
     if (words?.classList.contains('beside')) { const fits = () => words.offsetHeight <= innerHeight - 16; if (!fits()) words.classList.add('tight'); if (!fits()) shrink(words, fits, 'fontSize'); words.style.top = `${Math.max(8, Math.min(place.top, innerHeight - 8 - words.offsetHeight))}px`; }
+    return true;
+  }
+  /** The bag has such a place too, beside its pockets, for all that can be moved while it is open: no pocket is ever covered. */
+  private docksInBag(on: HTMLElement): boolean {
+    const { card } = this, place = coarse() || !on.closest('#bag .pane, #hotbar, #worn') ? undefined : document.querySelector('#bag [data-tips]')?.getBoundingClientRect();
+    if (!place?.width) return false;
+    card.style.width = card.style.maxWidth = `${place.width}px`; card.style.left = `${place.left}px`;
+    const room = innerHeight - 8 - place.top, fits = () => card.offsetHeight <= room, text = card.querySelector<HTMLElement>('.tip-text');
+    if (!fits()) card.classList.add('tight');
+    if (text && !fits()) shrink(text, fits);
+    card.style.top = `${Math.max(8, Math.min(place.top, innerHeight - 8 - card.offsetHeight))}px`;
     return true;
   }
   private fill() {
