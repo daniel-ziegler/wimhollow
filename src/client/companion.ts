@@ -46,6 +46,8 @@ const PACE = {
   ahead: 2.5, lands: 3,
   /** The way is looked for again once it is this far from it. */
   strays: 5,
+  /** After standing still for this long on its way it counts as where it was going, in seconds. */
+  rests: 0.4,
   /** When it comes back to you from far away, it starts this far off. */
   returns: 13,
   /** While it leads you and has been off your screen for this long, in seconds, it comes back until it is this near, in tiles, and leads on from there. */
@@ -89,7 +91,7 @@ export class Companion {
   private next: Next = { stop: null, line: null }; private looked = -Infinity; private waiting = false;
   /** How long it has been beside you since something new came next, whether it has gone there, and what you had when it last looked. */
   private idle = 0; private off = false; private peace = 0; private spokeOf = 0; private had = '';
-  private route: Route | null = null; private along = 0;
+  private route: Route | null = null; private along = 0; private reached = 0; private rested = 0;
   /** The step of the way where it waits for you to follow, and which steps it would be seen at. */
   private goal = 0; private followed = false; private readonly pace = { x: 0, z: 0 }; private readonly clearest = new Map<number, boolean>();
   private heading = 0; private last = { x: 0, z: 0 };
@@ -292,7 +294,7 @@ export class Companion {
     if (apart(at, to) < PACE.lands && (isThere || apart(to, me) < leash)) { this.route = null; return to; }
     // You went ahead another way, so it catches up and leads on from there.
     if (apart(at, me) > leash + PACE.gap + 2 && apart(me, stop) < apart(at, stop) - 2) { this.route = null; return this.beside(me); }
-    if (!this.route || apart(this.route.to, to) > 0.5) { this.route = new Route(this.game.land, at, to); this.along = this.goal = 0; this.clearest.clear(); }
+    if (!this.route || apart(this.route.to, to) > 0.5) { this.route = new Route(this.game.land, at, to); this.along = this.goal = this.reached = this.rested = 0; this.clearest.clear(); }
     const { route } = this;
     if (!route.found) { route.search(Math.max(1.5, Math.min(6, dt * 80))); if (!route.found) return this.beside(me); }
     const { steps } = route;
@@ -300,6 +302,10 @@ export class Companion {
     steps.forEach((s, i) => { const far = apart(s, at); if (far < best - 0.01) { best = far; this.along = i; } });
     // It has lost the way, so it looks for another.
     if (best > PACE.strays) { this.route = null; return at; }
+    // A trunk can hold it aside of the way, short of where it goes. Once it rests there it counts as there, or it would wait for good.
+    this.rested = this.along < this.goal && Math.hypot(this.going.x, this.going.z) < 0.3 ? this.rested + dt : 0;
+    if (this.rested > PACE.rests) this.reached = this.goal;
+    this.along = Math.max(this.along, Math.min(this.reached, this.goal));
     // How far along the way you are yourself, if you are on it.
     let mine = -1, off: number = PACE.strays;
     steps.forEach((s, i) => { const far = apart(s, me); if (far < off) { off = far; mine = i; } });
@@ -321,7 +327,7 @@ export class Companion {
       }
       if (clear >= 0) this.goal = clear;
       // Treetops hide all of the way that is near. It sets off anyway, a little at a time, or nobody would know which way to go.
-      else if (this.goal <= Math.max(this.along, mine)) { const next = Math.min(steps.length - 1, from + 3); if (apart(steps[next]!, me) <= leash) this.goal = next; }
+      else if (this.goal <= Math.max(this.along, mine)) { const last = steps.length - 1, next = [3, 2].map(on => Math.min(last, from + on)).find(i => apart(steps[i]!, me) <= leash); this.goal = next ?? Math.min(last, from + 1); }
     }
     this.followed = follows;
     if (this.goal < this.along) return steps[Math.max(this.goal, this.along - 3)]!;
@@ -330,7 +336,7 @@ export class Companion {
     let i = this.along;
     for (let far = 0; far < ahead && i < this.goal; i++) far += apart(steps[i + 1]!, steps[i]!);
     // Nothing stops a spark, so where the way ends it flies straight on.
-    if (i >= steps.length - 1) { const off = apart(at, to), share = Math.min(1, PACE.ahead / off); return { x: at.x + (to.x - at.x) * share, z: at.z + (to.z - at.z) * share }; }
+    if (i >= steps.length - 1) return to;
     return steps[i]!;
   }
   /** Whether you walk its way: toward it, or along the way that it leads. */
