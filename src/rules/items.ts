@@ -95,6 +95,8 @@ export const isItemId = (value: unknown): value is ItemId => typeof value === 's
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
 /** The items of a world. The newer kind of gear leaves out some older ones (older-gear.ts). */
 export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
+/** What people only need to have, such as the key of a boss: it works from the bag and stays with them. So it never takes a slot of the bar. The Homeward Button is taken in hand. */
+export const isKeepsake = (id: ItemId) => itemInfo(id).own === true && id !== 'homeward_button';
 /** Small finds such as branches and seeds, and not a tool, weapon or key. */
 export const isLoose = (id: ItemId) => { const { group } = itemInfo(id); return group !== 'tools' && group !== 'weapons'; };
 
