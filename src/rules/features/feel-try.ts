@@ -2,7 +2,7 @@
 // People choose what sets off what, and the board that does it is found here, so nobody has to sew one first.
 import type { Adventure } from '../adventure';
 import { energyIn, recipesOf, takesBoth, type ItemId, type WearSlot } from '../items';
-import { linksOf, keyOf, pocketsIn, cellsOf, coveredBy, FIELD, fits, isPatch, MOST_POCKETS, PATCH, pieceOf, ELEMENT_IDS, PIECES, WAYS, work, wornIn, type Board, type Cell, type Element, type Placed, type Spot } from '../patchwork';
+import { linksOf, keyOf, pocketsIn, cellsOf, coveredBy, FIELD, fits, isPatch, MOST_POCKETS, PATCH, pieceOf, ELEMENT_IDS, PIECES, takesOf, WAYS, work, wornIn, type Board, type Cell, type Element, type Placed, type Spot } from '../patchwork';
 import { WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { readyAgain } from './abilities';
@@ -105,6 +105,7 @@ const SEWN = {
   linked: { name: 'Blue: four patches on one pendant', pieces: [['moonsliver', 0, 1, 0], ['blue_pendant', 2, 4, 3], ['leather_boots', 4, 0, 1], ['woodpecker', 4, 5, 3], ['domino', 4, 3, 2], ['fireball_patch', 3, 4, 0], ['knife_patch', 3, 3, 0], ['firecracker', 4, 2, 3], ['bolt_patch', 3, 1, 2], ['bead_string', 1, 2, 0], ['glass_bead', 2, 3, 1]] },
   mender: { name: 'Blue: heals when you get hurt', pieces: [['bellringer', 0, 3, 0], ['blue_pendant', 4, 4, 0], ['leather_boots', 5, 0, 0], ['life_patch', 1, 2, 1], ['healing_patch', 3, 4, 2], ['hedgehog', 3, 3, 1], ['firecracker', 2, 4, 0], ['fire_patch', 2, 3, 1], ['bead_string', 2, 5, 0]] },
   // Patches that change what energy does (features/energy.ts), one on each.
+  battery: { name: 'Battery: three patches give energy', pieces: [['moonsliver', 0, 4, 0], ['blue_pendant', 3, 3, 0], ['leather_boots', 5, 0, 0], ['rain_barrel', 1, 3, 0], ['dragonfly', 3, 4, 3], ['blood_thistle', 3, 2, 1], ['fireball_patch', 4, 3, 0]] },
   barrel: { name: 'Rain Barrel: more energy, slower', pieces: [['moonsliver', 1, 4, 0], ['blue_pendant', 2, 2, 3], ['leather_boots', 0, 4, 1], ['woodpecker', 4, 1, 3], ['domino', 3, 0, 1], ['fireball_patch', 2, 0, 0], ['knife_patch', 3, 2, 0], ['firecracker', 3, 1, 2], ['rain_barrel', 0, 2, 0], ['glass_bead', 2, 1, 1]] },
   swallow: { name: 'Swallow: dash for energy', pieces: [['harvest_sickle', 4, 0, 1], ['yellow_pendant', 5, 3, 2], ['leather_boots', 2, 1, 1], ['swallow', 3, 2, 2], ['bolt_patch', 5, 2, 1], ['woodpecker', 6, 2, 1], ['knife_patch', 6, 3, 2], ['wind_patch', 6, 1, 2]] },
   moon: { name: 'Full Moon: strong while energy is full', pieces: [['greatsword', 1, 3, 1], ['blue_pendant', 6, 3, 3], ['leather_boots', 3, 6, 0], ['full_moon', 3, 4, 3], ['fire_patch', 4, 4, 3], ['bolt_patch', 5, 3, 0]] },
@@ -223,7 +224,7 @@ export function feelOf(value: unknown): Feel | null {
   }
   if (!among(CHOICES.weapon, weapon) || !among(CHOICES.offhand, offhand) || !among(CHOICES.pendant, pendant) || !among(BOOTS, boots) || typeof joints !== 'object' || joints === null || !Array.isArray(suns) || !suns.every(s => among(SUNS, s)) || !among([0, 1, 2], tops) || !Array.isArray(ways) || !ways.every(w => among(WAYS_TO, w)) || (board !== undefined && !among(SEWN_IDS, board))) return null;
   const all = Object.entries(joints).filter(([, patch]) => patch !== undefined);
-  return all.every(([joint, patch]) => Object.hasOwn(JOINTS, joint) && among(PATCHES, patch)) ? { weapon, offhand, pendant, boots, joints: Object.fromEntries(all), suns: SUNS.filter(s => (suns as unknown[]).includes(s)), ...((turns as unknown[]).length && { turns: TURNS.filter(t => (turns as unknown[]).includes(t)) }), ...(tops && { tops }), ...((ways as unknown[]).length && { ways: WAYS_TO.filter(w => (ways as unknown[]).includes(w)) }), ...(board !== undefined && { board }) } : null;
+  return all.every(([joint, patch]) => Object.hasOwn(JOINTS, joint) && among(PATCHES, patch)) ? { weapon, offhand, pendant, boots, joints: Object.fromEntries(all), suns: SUNS.filter(s => (suns as unknown[]).includes(s)), ...((turns as unknown[]).length && { turns: [...new Set(turns as Turn[])] }), ...(tops && { tops }), ...((ways as unknown[]).length && { ways: WAYS_TO.filter(w => (ways as unknown[]).includes(w)) }), ...(board !== undefined && { board }) } : null;
 }
 
 interface Want { patch: Patch; from: WearSlot; to: WearSlot }
@@ -333,9 +334,9 @@ function turned(board: Board, turn: Turn): Board | null {
     const next = boardOfPieces([...board.pieces, patch]);
     if (work(next, true).cores[to]?.elements.includes(e) && doing(next, last) === was) return next;
   }
-  return SPIRIT.on && at && !board.pieces.some(p => p.item === 'friendship_braid') && work(board).cores[to]?.elements.length === 1 ? braided(board, turn, at) : null;
+  return SPIRIT.on && at && !board.pieces.some(p => p.item === 'friendship_braid') && work(board).cores[to]?.elements.length === takesOf(at.item) ? braided(board, turn, at) : null;
 }
-/** A second element needs a Friendship Braid too, of which there is one. */
+/** An element more than something takes by itself needs a Friendship Braid too, of which there is one. */
 function braided(board: Board, turn: Turn, at: Placed): Board | null {
   const last = board.pieces.length;
   for (const braid of onto('friendship_braid', beside(at))) {

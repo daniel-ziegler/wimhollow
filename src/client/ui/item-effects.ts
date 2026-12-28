@@ -7,6 +7,7 @@ import { cropFrom, cropInfo, lovesShade, CROP_IDS, PAILS, type PailId, SICKLES, 
 import { POT } from '../../rules/dishes';
 import { BUFFS, FOODS, GLOWS, healsInAll, isFood, NIGHT_CRITS, type BuffId, type Buffs, type FoodId } from '../../rules/food';
 import { BOW } from '../../rules/features/bow';
+import { STARS } from '../../rules/features/stars';
 import type { SlotBuild } from '../../rules/features/build';
 import { isWeapon, moveIn, WEAPONS, type Weapon, type WeaponName } from '../../rules/features/combat';
 import { DROPS, RARE_DROPS, TROPHIES } from '../../rules/features/drops';
@@ -18,7 +19,7 @@ import { SICKLE, STAFF, WAVES_OF_LIGHT } from '../../rules/features/healing';
 import { IMP_KIND_IDS, plainOf as kindNow } from '../../rules/features/kinds';
 import { GIANT_NAMES, type GiantId } from '../../rules/features/one-attack';
 import { TRAITS, type Power, type TraitId } from '../../rules/features/kinds/ranks';
-import { BOLTS } from '../../rules/features/magic-bolt';
+import { BOLTS, CHARGED, grown, SPARKS, widthOf, type BoltWay } from '../../rules/features/magic-bolt';
 import { KNIVES } from '../../rules/features/offhands';
 import { BURST, HOOK, LEAP, PETALS, RAIN } from '../../rules/features/right-clicks-more';
 import { HEAVY, SLAM, THROW } from '../../rules/features/right-clicks';
@@ -30,8 +31,8 @@ import { FEATHER, TOLL } from '../../rules/features/tiers';
 import { spinning, turnsOf } from '../../rules/features/twirl';
 import { energyIn, isShield, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { BETTER as ROCK_FINDS, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
-import { isPatch, type Element } from '../../rules/patchwork';
-import { RELEASES } from '../../rules/spirit';
+import { isPatch, pieceOf, type Element } from '../../rules/patchwork';
+import { RELEASES, SPIRIT } from '../../rules/spirit';
 import { linesOf, plainOf, type Does, type Effect, type Price, type RARITIES as HOW_RARE, type Shape, type Stat } from './effect';
 import { patchEffects, releaseEffects, rightTriggers } from './effects';
 import { plain, powerOf } from './numbers';
@@ -81,19 +82,42 @@ export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as 
     }
     return [];
   })();
-  return [...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...more, ...(weapon.hurry ? [{ does: { k: 'restarts' } } satisfies Effect] : [])];
+  // More elements than anything else takes, and stronger ones.
+  const { takes, imbues } = (SPIRIT.on && pieceOf(name as ItemId)) || {}, holds: Effect[] = [...(takes ? [{ does: { k: 'elements', many: takes } } satisfies Effect] : []), ...(imbues ? [{ does: stat('imbued', imbues) } satisfies Effect] : [])];
+  return [...holds, ...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...more, ...(weapon.hurry ? [{ does: { k: 'restarts' } } satisfies Effect] : [])];
 }
 
-/** What the magic bolt of the Silver Staff does with an element. */
-function boltEffects(e: Element | null, bigger: number): Effect[] {
-  const way = BOLTS[e ?? 'none'], on = e ? { with: e } : {};
-  if (!way) return [{ ...on, does: { k: 'jumps', many: STORM.jumps } }];
-  const { through, seeks, bursts, drags, splits, heals } = way;
-  return [
-    ...(through ? [{ ...on, does: { k: 'area', shape: 'way', far: STORM.reach * bigger } } satisfies Effect] : []), ...(seeks ? [{ ...on, does: { k: 'seeks' } } satisfies Effect] : []),
-    ...(drags ? [{ ...on, does: { k: 'pull' }, to: 'all', within: drags.wide[1] * bigger } satisfies Effect] : []), ...(bursts ? [{ ...on, does: { k: 'damage', part: bursts.part, of: 'hit' }, to: 'others', within: bursts.wide[1] * bigger } satisfies Effect] : []),
-    ...(splits ? [{ ...on, does: { k: 'splits', many: splits.into[1], part: splits.part } } satisfies Effect] : []), ...(heals ? [{ ...on, does: { k: 'heal', much: heals.much[1] }, to: 'needy', within: heals.reach } satisfies Effect] : []),
+/** The two damages of the Silver Staff's right click: pressed, and charged all the way. */
+function boltDamage(way: BoltWay | null, bigger: number, power: number): Effect[] {
+  return ([[STORM.quick, 0, 'tap'], [STORM.damage[1], 1, { held: STORM.full }]] as const).map(([much, charge, when]): Effect => (way?.pours
+    ? { when, does: damage(much * way.pours.part * power), to: 'first', within: grown(way.pours.far, charge) * bigger, over: way.pours.lasts }
+    : { when, does: damage(much * (way?.part ?? 1) * power), to: way?.through ? 'way' : 'first', within: STORM.reach * bigger }));
+}
+/** What else it does with an element. all: beside those of the other elements, where the two damages are those without one. */
+function boltEffects(e: Element | null, bigger: number, all = false): Effect[] {
+  const way = BOLTS[e ?? 'none'], on = e ? { with: e } : {}, full = { held: STORM.full };
+  if (!way) return [{ ...on, does: { k: 'jumps', many: STORM.jumps } }, { ...on, when: full, does: { k: 'stack', state: 'lightning', many: SPARKS.more + 1 }, to: 'hit' }];
+  const { pours, seeks, carries, stays, bursts, waits } = way, wide = stays ? grown(stays.wide, 1) * bigger : 0, during = stays && { over: stays.lasts };
+  // Alone it says what its own first hit does, so everything after that is a part of that one.
+  const of = (part: number): Effect['does'] => ({ k: 'damage', part: part / (all ? 1 : way.part), of: 'hit' });
+  // What spares the others says so for each of the two.
+  const spared = (part: number, where: Pick<Effect, 'within' | 'over'>): Effect[] => (stays?.others ? [{ does: of(part), to: 'first', ...(where.over && { over: where.over }) }, { does: of(part * stays.others), to: 'others', ...where }] : [{ does: of(part), to: 'all', ...where }]);
+  const hard = pours ?? stays;
+  const does: Effect[] = [
+    ...(pours && all ? [{ does: { k: 'damage', part: pours.part, of: 'hit' }, to: 'first', within: grown(pours.far, 1) * bigger, over: pours.lasts } satisfies Effect] : []),
+    ...(pours && e ? [{ does: { k: 'damage', part: all ? pours.part * pours.others : pours.others, of: 'hit' }, to: 'cone' } satisfies Effect] : []),
+    ...(all && e && !pours ? [{ does: of(way.part), to: way.through ? 'way' : 'first' } satisfies Effect] : []),
+    ...(seeks ? [{ does: { k: 'seeks' } } satisfies Effect] : []),
+    ...(carries ? [{ does: { k: 'carries' }, to: 'hit' } satisfies Effect, { does: of(carries.part), to: 'hit', every: carries.every } satisfies Effect] : []),
+    ...(stays?.pulls ? [{ does: { k: 'draws' }, to: 'all', within: wide } satisfies Effect] : []),
+    ...(stays?.shoots ? [{ does: { k: 'rays', many: Math.round(stays.lasts / grown(stays.every, 1)), part: stays.part / (all ? 1 : way.part) }, to: 'all', within: wide, ...during } satisfies Effect] : []),
+    ...(stays && !stays.shoots ? spared(stays.part, { within: wide, ...during }) : []),
+    ...(stays?.heals ? [{ does: { k: 'heal', much: grown(stays.heals, 1) * stays.lasts / grown(stays.every, 1) }, to: 'group', within: wide, ...during } satisfies Effect] : []),
+    ...(e && hard?.stacks && hard.more ? [{ when: full, does: { k: 'stack', state: e, many: grown(hard.stacks, 1) }, to: 'first' } satisfies Effect, { when: full, does: { k: 'stack', state: e, many: grown(hard.more, 1) }, to: 'others' } satisfies Effect] : []),
+    ...(bursts ? [...(stays ? spared(bursts.part, { within: widthOf(way, 0) * bigger }) : [{ does: of(bursts.part), to: 'others', within: widthOf(way, 0) * bigger } satisfies Effect]), { when: full, does: stat('burst', CHARGED.bursts - 1) } satisfies Effect] : []),
+    ...(waits && all ? [{ does: stat('cooldown', waits - 1), bad: true } satisfies Effect] : []),
   ];
+  return does.map(o => ({ ...on, ...o }));
 }
 const ELEMENT_IDS: readonly Element[] = ['fire', 'lightning', 'life', 'wind', 'shadow', 'radiance'];
 
@@ -121,12 +145,12 @@ export function rightEffects(item: ItemId, piece: SlotBuild = plain(item), eleme
       const when = many === 1 ? 'tap' as const : { held: RUSH.held[many - 2]! }, far = [LUNGE.one, LUNGE.two, LUNGE.three][many - 1]!;
       return [{ when, does: { k: 'move', far } }, { when, does: { k: 'blows', each: stabsOf(many).map(m => moveIn('edelweiss_spear', m).damage * power) }, to: 'line' }];
     });
-    case 'storm_staff': return [{ when: 'tap', does: damage(STORM.quick * power), to: 'first', within: STORM.reach * bigger }, { when: { held: STORM.full }, does: damage(STORM.damage[1] * power), to: 'first', within: STORM.reach * bigger }, ...(elements === 'all' ? ELEMENT_IDS.flatMap(e => boltEffects(e, bigger)) : piece.element ? boltEffects(piece.element, bigger) : [use('bolt')]), ...(rightTriggers(item) ? [] : [{ does: { k: 'no_special' }, bad: true } satisfies Effect])];
+    case 'storm_staff': return [...boltDamage(BOLTS[(elements === 'own' && piece.element) || 'none'], bigger, power), ...(elements === 'all' ? ELEMENT_IDS.flatMap(e => boltEffects(e, bigger, true)) : piece.element ? boltEffects(piece.element, bigger) : [...boltEffects(null, bigger), use('bolt')]), ...(rightTriggers(item) ? [] : [{ does: { k: 'no_special' }, bad: true } satisfies Effect])];
   }
   return [];
 }
 /** What a right click costs and how long it waits. */
-export function rightPriceOf(item: ItemId): Price { const right = rightOf(item); return !right ? {} : right.wait ? { energy: right.costs, wait: right.wait } : { energy: right.costs, each: 'block' }; }
+export function rightPriceOf(item: ItemId, element: Element | null = null): Price { const right = rightOf(item); return !right ? {} : right.wait ? { energy: right.costs, wait: right.wait * ((item === 'storm_staff' && BOLTS[element ?? 'none']?.waits) || 1) } : { energy: right.costs, each: 'block' }; }
 
 // ---- where materials come from ----
 
@@ -228,6 +252,7 @@ export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[]
       case 'rages': return [{ when: 'low', does: stat('damage', power) }];
       case 'quick': return [{ does: stat('attack', power) }];
       case 'dash': return [{ does: stat('dash', -power) }];
+      case 'stars': return [{ does: { k: 'stars', many: power, damage: STARS.damage, back: STARS.back } }];
       case 'steady': return [{ does: { k: 'firm' } }, ...(power > 1 ? [{ does: { k: 'sure' } } satisfies Effect] : [])];
     }
   };

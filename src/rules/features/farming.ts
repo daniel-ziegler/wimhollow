@@ -199,6 +199,16 @@ function pour(adventure: Adventure, player: Player, planter: Thing) {
 
 export const farming: Feature = {
   gear: true,
+  /** Growing times got shorter since some of these were planted: none waits longer for its next stage than one planted now. */
+  open(adventure) {
+    const { now } = adventure;
+    for (const planter of adventure.thingsOf('planter')) {
+      const crop = cropOf(planter);
+      if (!crop || isRipe(planter)) continue;
+      const { grows, again } = cropInfo(crop), latest = grownAt(now, (again && Number(planter.state.stage) === RIPE - 1 ? again : grows / RIPE) / fasterOf(planter), soilOf(planter));
+      if (Number(planter.state.until) > latest) adventure.change(planter, { until: latest });
+    }
+  },
   joined(adventure, player) {
     tellWater(adventure, player);
     for (const other of adventure.players.values()) if (other !== player) tellWater(adventure, other, player);
