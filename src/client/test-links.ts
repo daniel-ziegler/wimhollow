@@ -20,8 +20,9 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
   house: 'show=house&quiet',
-  // 70 seconds before dusk, so that Wim's warning comes first.
-  night: 'world=wide&show=night&quiet&at=204,242&from=530',
+  // Both 70 seconds before dusk, so that Wim's warning comes first: the first dangerous night, and a later one in a yard.
+  night: 'world=wide&show=night&quiet&at=291,168&from=530',
+  yard: 'world=wide&show=night-yard&quiet&at=291,168&from=530',
   'number-looks': 'show=numbers&foes=imp*4&still&space=1.5',
   boards: 'show=between',
   moves: 'wear=thorn_sword,leather_boots&show=moves',
