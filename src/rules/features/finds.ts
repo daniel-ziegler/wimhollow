@@ -52,6 +52,9 @@ const WHERE = { fine: 4, path: 3.2, start: 45, shares: 8, /** From the water and
 /** How often there is a page of a recipe in one too, or a lucky find that this person doesn't have. */
 const PAGE = 0.2, LUCKY = 0.1;
 const OLDEST: ReadonlySet<string> = new Set<HideawayLook>(['bud', 'log', 'cap']);
+/** Kept once somebody jumped to a subbiome to look the world over, who then sees them before the first trail is through. */
+const EARLY = 'finds:early';
+export const layEarly = (adventure: Adventure) => { if (!adventure.recall(EARLY)) adventure.remember(EARLY, true); };
 /** What each person finds on top in the first of each of the oldest three. */
 const FIRST: { readonly [I in ItemId]?: number } = { golden_acorn: 1 };
 
@@ -121,7 +124,7 @@ export const finds: Feature = {
   step(adventure) {
     for (const thing of adventure.things.values()) if (thing.kind === 'hideaway' && thing.state.open && adventure.now >= Number(thing.state.until)) adventure.change(thing, { open: false, until: 0 });
     // Nothing for later lies around on the longer first trail.
-    if (!adventure.land.map.places || !adventure.land.map.wild?.area || adventure.recall(NOTE) === ROUND || isIntro(adventure)) return;
+    if (!adventure.land.map.places || !adventure.land.map.wild?.area || adventure.recall(NOTE) === ROUND || (isIntro(adventure) && !adventure.recall(EARLY))) return;
     const work = laying.get(adventure) ?? lay(adventure);
     laying.set(adventure, work);
     if (work.next().done) laying.delete(adventure);

@@ -8,6 +8,7 @@ import { isRiding } from './canoe';
 import { growHealth, isDown, spawnFoe } from './combat';
 import { forgetEnding } from './ending';
 import { giveNeedle } from './patchwork';
+import { layEarly } from './finds';
 import type { Feature } from './feature';
 import { plainOf, IMP_KIND_IDS } from './kinds';
 import { startOver } from './puzzle';
@@ -51,7 +52,7 @@ export const testing: Feature = {
     // To the middle of a subbiome, which the browser looks for (client/subbiomes.ts). Only onto open ground.
     if (typeof go === 'object' && go !== null && !isDown(adventure, player) && !isRiding(adventure, player)) {
       const { x, z } = go as Record<string, unknown>;
-      if (typeof x === 'number' && typeof z === 'number' && Number.isFinite(x) && Number.isFinite(z) && adventure.land.isFree(x, z)) adventure.moveTo(player, x, z);
+      if (typeof x === 'number' && typeof z === 'number' && Number.isFinite(x) && Number.isFinite(z) && adventure.land.isFree(x, z)) { adventure.moveTo(player, x, z); layEarly(adventure); }
     }
     if (typeof players === 'number' && Number.isInteger(players) && players >= 1 && players <= 8) countAs(adventure, players);
     if (isItemId(give) && itemsOf(adventure.gear).includes(give)) { if (give === 'needle') giveNeedle(adventure, player); else adventure.give(player, { [give]: 1 }); }
