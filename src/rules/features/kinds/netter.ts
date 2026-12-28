@@ -23,7 +23,7 @@ export const NETTER: Kind = Object.defineProperties({
   one: 'Snare imp', many: 'Snare imps', some: 'A Snare imp',
   hp: 22, radius: 0.36, target: 0.6, speed: 3, stroll: 1, sight: 0, lose: 11, roam: 11.5, sprout: 750,
   // `pounce` is the throw. It never jumps or bites.
-  range: 7.5, wind: 900, lock: 200, pounce: THROWS, leap: 0, tired: 900, bite: 0, damage: 0,
+  range: 9.5, wind: 900, lock: 200, pounce: THROWS, leap: 0, tired: 900, bite: 0, damage: 0,
   // Once it is mad, it runs, and no hit stops it.
   hurt: 520, dead: 700, temper: 3, madPush: 4, killPush: 7, strikesBack: 'chase', together: 1, tufts: true,
   // Only where a camp or the combat lab calls it.
@@ -44,9 +44,9 @@ export const NETTER: Kind = Object.defineProperties({
           return true;
         }
         memory.ran = Math.max(0, (memory.ran ?? 0) - 25);
-        if (gap > SNARE.far || !sees(who)) return false;
+        if (gap > (now >= (memory.rock ?? 0) && mayRock(adventure, who) ? ROCK.far : SNARE.far) || !sees(who)) return false;
         turn(to(who), 8); slow(10);
-        if (t > 300 && now >= (memory.ready ?? 0) && may(who) && mayNet(adventure, who)) { imp.dir = to(who); set('wind'); }
+        if (t > 300 && gap <= SNARE.far && now >= (memory.ready ?? 0) && may(who) && mayNet(adventure, who)) { imp.dir = to(who); set('wind'); }
         else if (t > 300 && now >= (memory.rock ?? 0) && may(who) && mayRock(adventure, who)) { imp.dir = to(who); set('snarl'); }
         return true;
       }
@@ -63,7 +63,7 @@ export const NETTER: Kind = Object.defineProperties({
       // The same with a rock.
       case 'snarl':
         slow(12);
-        if (!who || far(who) > SNARE.far + 2 || !mayRock(adventure, who)) { set('chase'); return true; }
+        if (!who || far(who) > ROCK.far + 1.5 || !mayRock(adventure, who)) { set('chase'); return true; }
         turn(to(who), 12); imp.dir = to(who);
         if (t < ROCK.wind) return true;
         memory.rock = now + ROCK.every / haste; memory.rest = STANDS;

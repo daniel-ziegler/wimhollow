@@ -55,8 +55,9 @@ export const TOAD = {
   double: { lands: [0.5, 0.95], locks: 0.2, lasts: 1.45, step: 0.5, damage: 11 },
   /** One ball at first, and three when it is down to half its health. It explodes where you stood, or on whoever it hits first.
    * `damage` is for a direct hit, and `near` for whoever else is within `blast` of the explosion.
-   * The ball grows over its staff until `aims`, and then it doesn't turn any more. */
-  fire: { aims: 0.7, lands: 1.2, lasts: 1.85, speed: 11.5, radius: 0.75, range: 12, spread: 0.7, damage: 22, near: 11, blast: 2.24 },
+   * It swings its staff back while the ball grows on it, and forward again until `lands`, when the ball leaves the staff. The spot where it comes down
+   * goes along with whoever it aims at until `aims`. */
+  fire: { aims: 1, lands: 1.2, lasts: 1.85, speed: 21, radius: 0.65, range: 12, spread: 0.7, damage: 22, near: 11, blast: 2.24 },
   /** The ground a fireball leaves burning. Standing in it hurts, again and again, once you haven't been hurt for `every`. */
   burn: { lasts: 4, radius: 1.89, damage: 11, every: 1 },
   /** Small fireballs out of the staff, `balls` at once `every` so often for `pours`, that come down anywhere around it. `falls` is how long each is in the air.
@@ -230,6 +231,8 @@ const hurt = (adventure: Adventure, player: Player, damage: number, from: { x: n
   if (hurtPlayer(adventure, player, damage, wayTo(from, player), push, shielded ? TOAD_ID : undefined)) hurtAt.set(player, adventure.now);
 };
 
+/** How far away a fireball at someone comes down. */
+const fireAt = (b: Boss, target: { x: number; z: number }) => Math.min(TOAD.fire.range, Math.max(3, far(b, target) + 0.2));
 /** How far in front of it a fireball begins. */
 const START = 1.3;
 
@@ -426,12 +429,13 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
   if (now <= move.aims && target) {
     face(b, wayTo(b, target), 0.2);
     if (b.act === 'fire' && far(b, target) < TOAD.casts.clear) go(adventure, b, wayTo(target, b), TOAD.casts.speed);
+    if (b.act === 'fire') { const d = fireAt(b, target); b.aim = { x: b.x + Math.sin(b.facing) * d, z: b.z + Math.cos(b.facing) * d }; }
     if (b.act === 'smash') { const d = Math.min(Math.max(far(b, target), 1.25), TOAD.smash.ahead + 0.5); b.aim = { x: b.x + Math.sin(b.facing) * d, z: b.z + Math.cos(b.facing) * d }; }
   }
   if (b.age === steps(move.lands)) {
     if (b.act === 'slash') sweep(adventure, b, people, move.damage);
     else if (b.act === 'fire') {
-      const three = b.health * 2 <= fullHealth(b), away = Math.min(TOAD.fire.range, Math.max(3, target ? far(b, target) + 0.2 : 7));
+      const three = b.health * 2 <= fullHealth(b), away = far(b, b.aim);
       for (const side of three ? [-1, 0, 1] : [0]) {
         const way = b.facing + side * TOAD.fire.spread, on = (d: number) => ({ x: b.x + Math.sin(way) * d, z: b.z + Math.cos(way) * d });
         // Tree trunks, large rocks and walls stop it.
@@ -458,8 +462,9 @@ function fly(adventure: Adventure, fight: Fight) {
   fight.balls = fight.balls.filter(ball => {
     const long = Math.min(most, ball.left);
     ball.x += Math.sin(ball.way) * long; ball.z += Math.cos(ball.way) * long; ball.left -= long;
-    // It flies on past someone who dashes.
-    const hit = people.filter(p => !p.dodge && far(p, ball) < TOAD.fire.radius).sort((p, q) => far(p, ball) - far(q, ball))[0];
+    // It is fast, so it hits whoever was in its way since the last step. It flies on past someone who dashes.
+    const gap = (p: Player) => { const back = Math.max(0, Math.min(long, (ball.x - p.x) * Math.sin(ball.way) + (ball.z - p.z) * Math.cos(ball.way))); return Math.hypot(ball.x - Math.sin(ball.way) * back - p.x, ball.z - Math.cos(ball.way) * back - p.z); };
+    const hit = people.filter(p => !p.dodge && gap(p) < TOAD.fire.radius).sort((p, q) => gap(p) - gap(q))[0];
     if (!hit && ball.left > 0.001) return true;
     tell(adventure, { t: 'burst', id: ball.id, x: round(ball.x), z: round(ball.z), hit: hit?.id ?? 0 });
     fight.burns.push({ id: ball.id, x: ball.x, z: ball.z, left: steps(TOAD.burn.lasts), radius: TOAD.burn.radius });
