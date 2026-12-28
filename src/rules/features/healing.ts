@@ -62,6 +62,8 @@ export type HealingNews =
   /** Someone's Balm Leaf did its work for these people, also for those who had full health. */
   | { balm: number; to: number[] }
   | { glow: number; ms: number }
+  /** Only to whoever it is about: whether their weapon has a Helping Hand, and whether it does full damage because no friend is near. */
+  | { hand: 'none' | 'helps' | 'alone' }
   /** Someone's weapon with a Helping Hand gave this person something for a while, see aid.ts. */
   | { aid: number; kind: AidId; ms: number }
   /** The garden of 8 Life tags did its work around someone, for these people. */
@@ -226,14 +228,14 @@ const swept = new WeakMap<Player, number>();
 STRUCK.push((adventure, { player, move }) => {
   const piece = buildOf(adventure, player).slots.weapon;
   if (piece?.mends) balmOnHit(adventure, player);
-  if (piece?.item !== 'harvest_sickle' || !mendsWith(piece) || move !== WEAPONS.harvest_sickle.moves.length - 1 || swept.get(player) === adventure.now) return;
+  if (piece?.item !== 'harvest_sickle' || !(livens(piece) || piece.friends) || move !== WEAPONS.harvest_sickle.moves.length - 1 || swept.get(player) === adventure.now) return;
   swept.set(player, adventure.now);
-  const much = SICKLE.heals * piece.stronger * twice(piece) * grandOf(adventure, player).power, friend = neediest(adventure, player, SICKLE.reach, [player]);
-  heal(adventure, player, player, much, 'sickle', piece);
+  const alive = livens(piece), power = piece.stronger * twice(piece) * grandOf(adventure, player).power, friend = neediest(adventure, player, SICKLE.reach, [player]);
+  if (alive) heal(adventure, player, player, SICKLE.heals * power, 'sickle', piece);
   if (!friend) return;
-  const got = heal(adventure, player, friend, much, 'sickle', piece);
+  const got = heal(adventure, player, friend, (piece.friends ? HELPING.sweep * piece.friends : SICKLE.heals) * power, piece.friends ? 'helping' : 'sickle', piece);
   for (const heard of HEALED) heard(adventure, { player, friend, much: got, pulse: move });
-  glow(adventure, player, friend);
+  if (alive) glow(adventure, player, friend);
 });
 
 /** An ethereal blade heals every friend it touches, and its last blow makes them glow. The first blows are decided when someone presses, and heal when they land. */

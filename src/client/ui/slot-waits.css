@@ -44,3 +44,8 @@ svg.lock { display: none; }
 body.at-garden .ability { visibility: hidden; }
 /* The fist of an empty main hand is as good as an item. */
 .with-abilities #worn .slot:not(.bare) > svg { left: 20%; top: 25%; width: 60%; color: var(--paper); }
+/* A Helping Hand on the main hand: bright while it helps friends, grey while nobody is near and the damage is full. */
+#worn .slot .hand { display: none; position: absolute; z-index: 2; right: calc(4 * var(--p)); bottom: calc(4 * var(--p)); width: max(46 * var(--p), 18px); height: max(46 * var(--p), 18px); pointer-events: none; }
+#worn .slot.helps .hand { display: block; }
+#worn .slot .hand > * { position: static; width: 100%; height: 100%; object-fit: contain; }
+#worn .slot.alone .hand { filter: grayscale(1); opacity: .6; }

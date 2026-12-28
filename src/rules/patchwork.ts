@@ -384,7 +384,7 @@ function helps({ item, element, friends: already }: Core, { efficacy = 0, strong
   if (drinks) return SPIRIT.on && wearOf(item) === 'boots';
   if (brims) return SPIRIT.on && wearOf(item) === 'weapon';
   // A second one would only cost more.
-  if (friends) return canHelp(item) && !already;
+  if (friends) return canHelp(item) && wearOf(item) === 'weapon' && !already;
   if (steals || crits || finishes || finales || opens || mirrors || giant) return wearOf(item) === 'weapon';
   return quicker > 0 || !!twice || !!mends || ((wearOf(item) !== 'boots' || element) && (efficacy > 0 || stronger > 0 || bigger > 0 || grudge !== 0));
 }
