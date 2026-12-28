@@ -1,5 +1,5 @@
 // "node scripts/items/elements.mjs" draws the pictures of the element patches: a round button of felt in the element's color, with a face, and its sign on top.
-// It also draws the two pendants with spirit energy, and the patches that cast a spell. With names, such as fire_patch, it draws only those. A new element needs a line in LOOKS. It needs Playwright with Chromium, which cloud sessions have.
+// It also draws the two pendants with spirit energy, the patches that cast a spell, and those for cooldowns. With names, such as fire_patch, it draws only those. A new element needs a line in LOOKS. It needs Playwright with Chromium, which cloud sessions have.
 import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -53,6 +53,15 @@ const svg = ({ felt, rim, sign }) => `<svg xmlns="http://www.w3.org/2000/svg" wi
 ${[-1, 1].map(s => `<ellipse cx="${128 + s * 44}" cy="182" rx="12" ry="9" fill="#ff9db0" opacity=".85"/><circle cx="${128 + s * 27}" cy="162" r="11" fill="#2a1c2e"/><circle cx="${128 + s * 27 + 3.5}" cy="158" r="4" fill="#fff"/><circle cx="${128 + s * 27 - 3.5}" cy="166.5" r="2" fill="#fff"/>`).join('')}
 <path d="M115 178q13 14 26 0" fill="none" stroke="#2a1c2e" stroke-width="5" stroke-linecap="round"/></svg>`;
 
+/** A whole figure cut out of felt, with the face wherever it has room. face: its middle and its size. */
+const figure = (cut, thread, [x, y, size], over = '') => `${svg(LOOKS.fire).split('<g filter')[0]}<g filter="url(#felt)"><g stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">${cut}</g></g>
+<g fill="none" stroke="${THREAD}" stroke-width="4" stroke-dasharray="10 7" stroke-linecap="round">${thread}</g>${over}<g transform="translate(${x} ${y}) scale(${size})">${[-1, 1].map(s => `<ellipse cx="${s * 40}" cy="16" rx="11" ry="8" fill="#ff9db0" opacity=".9"/><circle cx="${s * 24}" r="10" fill="#2a1c2e"/><circle cx="${s * 24 + 3.5}" cy="-4" r="3.8" fill="#fff"/>`).join('')}<path d="M-11 12q11 11 22 0" fill="none" stroke="#2a1c2e" stroke-width="5" stroke-linecap="round"/></g></svg>`;
+/** Those for cooldowns: glass with sand that runs, and a small house whose bird looks out. */
+const CLOCKS = {
+  hourglass: figure(`<path d="M66 44V212M190 44V212" stroke-width="22"/><path d="M66 44V212M190 44V212" stroke="#f2b63d" stroke-width="10"/><path d="M78 40H178C180 88 150 108 138 128C150 148 180 168 178 216H78C76 168 106 148 118 128C106 108 76 88 78 40Z" fill="#d9f3fa"/><path d="M96 92H160C152 108 140 116 133 128V176C152 180 168 192 172 214H84C88 192 104 180 123 176V128C116 116 104 108 96 92Z" fill="#ffc93f" stroke-width="4"/><rect x="42" y="14" width="172" height="34" rx="15" fill="#c98a5a"/><rect x="42" y="208" width="172" height="34" rx="15" fill="#c98a5a"/>`, '<path d="M56 31H200M56 225H200"/>', [128, 64, 0.72]),
+  cuckoo_clock: figure(`<path d="M92 196V222M164 196V214" stroke-width="7"/><path d="M92 218c14 0 14 32 0 32s-14-32 0-32ZM164 210c14 0 14 32 0 32s-14-32 0-32Z" fill="#f2b63d"/><path d="M56 204V92L128 34L200 92V204Z" fill="#c98a5a"/><path d="M128 10L230 92L212 114L128 48L44 114L26 92Z" fill="#e8504a"/><circle cx="128" cy="166" r="33" fill="#fff3d6"/><path d="M128 166V144M128 166L144 174" stroke-width="6"/><path d="M82 128a46 46 0 0 1 92 0Z" fill="#584866"/><path d="M92 128a36 38 0 0 1 72 0Z" fill="#6cc7bd"/><path d="M119 116h18l-9 14Z" fill="#ffc93f" stroke-width="5"/>`, '<path d="M50 92L128 30L206 92M68 136V192H88M188 136V192H168"/>', [0, 0, 0], [-1, 1].map(s => `<circle cx="${128 + s * 17}" cy="110" r="6.5" fill="#2a1c2e"/><circle cx="${128 + s * 17 + 2}" cy="107.5" r="2.5" fill="#fff"/><ellipse cx="${128 + s * 25}" cy="121" rx="6" ry="4" fill="#ff9db0"/>`).join('')),
+};
+
 /** The pendants with spirit energy, in the style of the other pendants: a cord, a drop of gold, and what shines inside. */
 const pendant = (dark, sign) => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><g stroke="#4a2a30" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
 <path d="M65 16C60 92 196 92 191 16" fill="none" stroke-width="22"/><path d="M65 16C60 92 196 92 191 16" fill="none" stroke="#97573f" stroke-width="13"/><circle cx="128" cy="80" r="15" fill="#f2ae37"/><circle cx="128" cy="78" r="5" fill="#6d3b2b"/>
@@ -84,7 +93,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url)), find = createReq
 let playwright;
 try { playwright = find('playwright'); } catch { playwright = find(`${execSync('npm root -g', { encoding: 'utf8' }).trim()}/playwright`); }
 const browser = await playwright.chromium.launch(), page = await browser.newPage();
-const all = { ...Object.fromEntries([...Object.entries(LOOKS).map(([e, look]) => [`${e}_patch`, svg(look)]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS, ...SPELLS, ...STRINGS };
+const all = { ...Object.fromEntries([...Object.entries(LOOKS).map(([e, look]) => [`${e}_patch`, svg(look)]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS, ...SPELLS, ...STRINGS, ...CLOCKS };
 for (const item of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(all)) {
   const url = await page.evaluate(async src => {
     const image = new Image(); image.src = `data:image/svg+xml,${encodeURIComponent(src)}`; await image.decode();

@@ -176,6 +176,9 @@ export function biteCrop(adventure: Adventure, planter: Thing) {
 
 // ---- water ----
 const pailNote = (adventure: Adventure, player: Player) => `farming:water:${adventure.key(player)}`;
+const wateredNote = (adventure: Adventure, player: Player) => `farming:watered:${adventure.key(player)}`;
+/** Whether they have ever watered a plant. */
+export const hasWatered = (adventure: Adventure, player: Player) => adventure.recall(wateredNote(adventure, player)) === true;
 const waterOf = (adventure: Adventure, player: Player) => Number(adventure.recall(pailNote(adventure, player)) ?? 0);
 const lily = (adventure: Adventure, who: Player) => pailOf(adventure.bag(who)) === 'pail_lily' && { lily: true as const };
 const tellWater = (adventure: Adventure, who: Player, to?: Player) => adventure.news('farming', { who: who.id, water: waterOf(adventure, who), ...lily(adventure, who) } satisfies FarmingNews, to);
@@ -185,16 +188,19 @@ function setWater(adventure: Adventure, player: Player, water: number, fills = f
 }
 /** Whether water would help here: something still grows and the soil is dry. */
 export const isThirsty = (bed: readonly Thing[], now: number) => bed.some(p => cropOf(p) && !isRipe(p) && !isWet(p, now));
+/** Waters one planter, as one pour does: its soil is wet for a day, and what grows in it is quicker. The rain does this too. */
+export function soak(adventure: Adventure, planter: Thing, now = adventure.now) {
+  const wet = now + WATER.lasts;
+  if (!cropOf(planter)) { adventure.change(planter, { wet }); return; }
+  const damp = { wet, days: Math.min(WATER.most, Number(planter.state.days) + 1) }, before = soilOf(planter);
+  adventure.change(planter, isRipe(planter) ? damp : { ...damp, until: grownAt(now, grownIn(now, Number(planter.state.until), before), { ...before, ...damp }) });
+}
 function pour(adventure: Adventure, player: Player, planter: Thing) {
   const bed = around(adventure, planter), water = waterOf(adventure, player), { now } = adventure;
   if (water <= 0 || !isThirsty(bed, now)) return;
-  const wet = now + WATER.lasts;
-  for (const one of bed) {
-    if (!cropOf(one)) { adventure.change(one, { wet }); continue; }
-    const damp = { wet, days: Math.min(WATER.most, Number(one.state.days) + 1) }, before = soilOf(one);
-    adventure.change(one, isRipe(one) ? damp : { ...damp, until: grownAt(now, grownIn(now, Number(one.state.until), before), { ...before, ...damp }) });
-  }
+  for (const one of bed) soak(adventure, one);
   setWater(adventure, player, water - 1);
+  if (!hasWatered(adventure, player)) adventure.remember(wateredNote(adventure, player), true);
 }
 
 export const farming: Feature = {

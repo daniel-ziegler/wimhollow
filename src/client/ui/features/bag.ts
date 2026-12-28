@@ -11,6 +11,7 @@ import { USE_REACH } from '../../../rules/config';
 import { GROUPS, holds, isItemId, isKeepsake, isLoose, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, spacesIn, spacesUsed, bestTool, toolSlotOf, heldIn, type Group, type ItemId, type RecipeId, type WearSlot } from '../../../rules/items';
 import { Gift } from '../gift';
 import { cookbook, cookingPage } from '../cooking-page';
+import { levelRow } from '../level-row';
 import { Leaves, star } from '../leaves';
 import { inOrder, onShelves } from '../recipe-order';
 import { isPatch, kindOf } from '../kinds';
@@ -142,7 +143,7 @@ export const bag: StartScreen = app => {
   let handed = false;
   /** Tells everyone what you hold. */
   const tell = () => { const item = inSlot(hand), now = item ? `${item} ${hand}` : ''; if (now !== told) { told = now; app.ask('bag', { hand: item, at: hand }); } app.hold(item); };
-  let open = false, page: 'items' | 'board' | 'recipes' | 'cooking' | 'outfits' = 'items', dish: DishId | null = null, group: Group | null = null, shown: RecipeId | null = null, note = '';
+  let open = false, page: 'items' | 'board' | 'recipes' | 'cooking' | 'outfits' = 'items', dish: DishId | 'how' | null = null, group: Group | null = null, shown: RecipeId | null = null, note = '';
   /** Whether the patchwork has a window of its own. */
   let apart = kept.read<boolean>('board-apart') === true;
   /** The bag's own window was closed, while the patchwork or the chest beside it stays open. */
@@ -390,7 +391,7 @@ export const bag: StartScreen = app => {
     }).join('')}</nav>
       <section class="with-gear whole-names"><header><h2>${name ?? 'Everything'}</h2>
         <label class="search">${LENS}<input type="search" name="item-filter" data-at="search" value="${plain(search)}" placeholder="Search" aria-label="Search your items" ${NO_FILL} spellcheck="false" maxlength="30"></label>
-        <div class="sorts" role="group" aria-label="Sort by">${Object.entries(SORTS).map(([id, name]) => `<button type="button" data-at="sort-${id}" data-sort="${id}" aria-pressed="${id === sort}">${name}</button>`).join('')}</div></header>
+        <div class="sorts" role="group" aria-label="Sort by">${Object.entries(SORTS).map(([id, name]) => `<button type="button" data-at="sort-${id}" data-sort="${id}" aria-pressed="${id === sort}">${name}</button>`).join('')}</div>${game.gear && !chest() ? levelRow(game) : ''}</header>
         ${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear, false, slot => backIn(game, slot))}<div class="pockets">${lacks ? none : ''}${parts.map(({ part, has }) => `<h3 class="${part} ${part === 'spaces' && used >= room ? 'full' : ''}">${part === 'spaces' ? full : `${PARTS[part]}${part === 'yours' && chest() ? ', not for chests' : ''}`}</h3>${has.map(pocket).join('')}`).join('')}${whole && used < room ? `<h3>${used ? `${room - used} free ${room - used === 1 ? 'space' : 'spaces'}` : `All ${room} spaces free`}</h3>${empty(used, room)}` : ''}</div></section>`;
   }
   /** Why someone can't put this down or into a chest. */
@@ -461,8 +462,8 @@ export const bag: StartScreen = app => {
   let showsBoard = false;
   const boards = anyBoard();
   if (boards) boards.heard = () => { if (open) draw(); };
-  cookbook.heard = () => { if (open && page === 'cooking') draw(); };
-  cookbook.show = () => { if (!open) show(true); page = 'cooking'; picked = null; shown = dish = null; draw(); };
+  cookbook.heard = () => { if (open && (page === 'cooking' || page === 'items')) draw(); };
+  cookbook.show = () => { if (!open) show(true); page = 'cooking'; picked = null; shown = null; dish = 'how'; draw(); };
   function draw() {
     if (drag?.moving) return; // The finger is on something that this would replace.
     const windows = windowed(), covered = open && !windows;
@@ -745,7 +746,7 @@ export const bag: StartScreen = app => {
     else if (isRecipeId(data.make)) { app.ask('crafting', { make: data.make, count: 1 }); return; }
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
     else if (data.back !== undefined && dish) { const id = dish; dish = null; draw(); main.querySelector<HTMLElement>(`[data-dish="${id}"]`)?.focus({ preventScroll: true }); return; }
-    else if (isDishId(data.dish)) { dish = data.dish; draw(); main.querySelector(`[data-dish="${dish}"]`)?.scrollIntoView({ block: 'nearest' }); return; }
+    else if (data.dish === 'how' || isDishId(data.dish)) { dish = data.dish; draw(); main.querySelector(`[data-dish="${dish}"]`)?.scrollIntoView({ block: 'nearest' }); return; }
     else if (data.back !== undefined) { const id = shown; shown = null; draw(); main.querySelector<HTMLElement>(`[data-recipe="${id}"]`)?.focus({ preventScroll: true }); return; }
     else if (isRecipeId(data.recipe)) { shown = data.recipe; draw(); main.querySelector(`[data-recipe="${shown}"]`)?.scrollIntoView({ block: 'nearest' }); return; }
     else if (isItemId(data.item) && slotFor(data.item) && !chest() && wearsAtOnce(app, data.item)) picked = null;

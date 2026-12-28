@@ -1,5 +1,5 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
-import { CARD_MS, cookbook, cookSign, knowsDish, mixOf, roseText, whereDish, whereToFind } from '../cooking-page';
+import { BOOK, CARD_MS, cookbook, cookSign, howToCook, knowsDish, mixOf, roseText, whereDish, whereToFind } from '../cooking-page';
 import { linesOfFood } from '../item-effects';
 import { TRY } from '../../address';
 import { boostOf } from '../../../rules/cooks';
@@ -21,7 +21,6 @@ import type { StartScreen } from './screen';
 import './cooking.css';
 
 const CROSS = '<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"><path d="m9 9 30 30M39 9 9 39"/></svg>';
-const BOOK = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#1d1830" stroke-width="3.5" stroke-linejoin="round"><path d="M24 12C18 7 10 7 4 9v29c6-2 14-2 20 3 6-5 14-5 20-3V9c-6-2-14-2-20 3Z" fill="#fbf3dc"/><path d="M24 12v29" fill="none"/><path d="M10 17c3-.6 6-.2 8 1M10 24c3-.6 6-.2 8 1M30 18c2-1.200 5-1.600 8-1M30 25c2-1.200 5-1.600 8-1" fill="none" stroke="#b98a58" stroke-width="3" stroke-linecap="round"/></svg>';
 const STEPS = import.meta.glob('../station/*.webp', { eager: true, import: 'default' });
 /** What the button says, by where the dish is made. */
 const DO: Readonly<Record<How, string>> = { pot: 'Cook', pan: 'Fry', board: 'Chop', oven: 'Bake' };
@@ -33,6 +32,8 @@ const TOUCH = matchMedia('(pointer: coarse)').matches;
 /** Where the view goes: how far down the screen the pot stands above the middle, so that the panel fits below. */
 const DOWN = Math.SQRT1_2, TOAST_MS = 6000;
 
+/** How many plants stand in one row. */
+const ROW = 6;
 export const cooking: StartScreen = app => {
   const { game } = app;
   if (!game.gear) return {};
@@ -50,7 +51,7 @@ export const cooking: StartScreen = app => {
 
   /** The spice that someone points at. */
   let pointed: SpiceId | null = null;
-  let at: number | null = null, mix: Part[] = [], season: SpiceId | null = null, book: Book = EMPTY_BOOK, shown: DishId = DISH_IDS[0]!;
+  let at: number | null = null, mix: Part[] = [], season: SpiceId | null = null, book: Book = EMPTY_BOOK, /** The page of the open book. null: the first one, about how it all works. */ shown: DishId | null = null;
   /** Until when it cooks here, and until when the last words stay. */
   let busy = 0, words = '', said = 0, wonFor = 0;
   const known = knowsDish;
@@ -62,8 +63,10 @@ export const cooking: StartScreen = app => {
   /** Whether the three are chosen and a spice is next. */
   const seasons = () => mix.length === POT && step() >= SEASONS_FROM && !dudNow();
   const dudNow = () => mix.length === POT && book.tried.includes(mixKey(mix.map(plainPart)));
+  /** The plants that you have, and others in pale after them until a row is full. What you just used up keeps its place. */
+  const plants = () => { const have = INGREDIENTS.filter(id => game.bag[id]); return [...have, ...INGREDIENTS.filter(id => !game.bag[id] && id !== 'starlit_fruit').slice(0, Math.max(0, ROW - have.length))]; };
   /** What goes into the pot as it is shown: once the oven is there, whole dishes that you have are on the shelf too. */
-  const shelfNow = (): (Part | SpiceId)[] => seasons() ? [...SPICE_IDS].sort((a, b) => Number(!game.bag[a]) - Number(!game.bag[b])) : [...INGREDIENTS.filter(id => id !== 'starlit_fruit' || (game.bag[id] ?? 0) > 0), ...(can(step(), 'oven') ? PLATTERS.filter(id => (game.bag[id] ?? 0) > 0) : [])];
+  const shelfNow = (): (Part | SpiceId)[] => seasons() ? [...SPICE_IDS].sort((a, b) => Number(!game.bag[a]) - Number(!game.bag[b])) : [...plants(), ...(can(step(), 'oven') ? PLATTERS.filter(id => (game.bag[id] ?? 0) > 0) : [])];
   const full = () => mix.length === POT && !seasons();
   const drawn = new Map<HTMLElement, string>(), put = (where: HTMLElement, html: string) => { if (drawn.get(where) !== html) { drawn.set(where, html); where.innerHTML = html; } };
   const enough = (id: DishId) => holds(game.bag, mixOf(id));
@@ -80,7 +83,7 @@ export const cooking: StartScreen = app => {
     const slot = (one: Part | SpiceId | undefined | null, what: string, more = '') => `<button type="button" class="slot ${one ? 'full' : ''} ${more}" data-slot="${what}" ${one ? `aria-label="Take out ${name(one)}"` : `disabled aria-label="${more ? 'Seasoning' : 'Empty'}"`}>${one ? picture(one, false, true) : ''}${more ? '<em>Spice</em>' : ''}</button>`;
     put(slots, Array.from({ length: POT }, (_, i) => slot(mix[i], String(i))).join('<i>+</i>') + (step() >= SEASONS_FROM ? `<i>+</i>${slot(season, 'season', 'pinch')}` : ''));
     const shown = shelfNow(), spicy = seasons();
-    shelf.classList.toggle('many', shown.length > INGREDIENTS.length); shelf.classList.toggle('spices', spicy);
+    shelf.classList.toggle('many', shown.length > ROW); shelf.classList.toggle('spices', spicy);
     put(shelf, shown.map(id => { const n = left(id); return `<button type="button" class="slot ${n > 0 ? '' : 'out'}" data-add="${id}" ${TOUCH || spicy ? '' : `data-tip="${id}"`} aria-label="Add ${name(id)}${spicy && isSpice(id) ? `, ${SPICES[id].name}` : ''}" ${n > 0 && !full() && !cooks ? '' : 'aria-disabled="true"'}>${picture(id, false, true)}<span class="count">${Math.max(0, n)}</span>${spicy && isSpice(id) ? `<em>${SPICES[id].name}</em>` : ''}</button>`; }).join(''));
     put(go, dish && known(dish) ? `${picture(dish, false, true)}<span>${DO[how]}</span>` : `<span>${DO[how]}</span>`);
     put(get('.cook-level'), cookSign(step()));
@@ -88,10 +91,10 @@ export const cooking: StartScreen = app => {
     const upgrade = get<HTMLButtonElement>('.grow');
     upgrade.hidden = !next; upgrade.classList.toggle('ready', ready);
     const spice = season ? spiceText(season) : pointed && spicy ? spiceText(pointed) : '';
-    hint.textContent = cooks ? { pot: 'Bubble, bubble…', pan: 'Sizzle, sizzle…', oven: 'It smells like pie…', board: '' }[how] : said ? words : dud ? 'You tried this one already. Swap something.'
+    hint.textContent = cooks ? { pot: 'Bubble, bubble…', pan: 'Sizzle, sizzle…', oven: 'Something smells good…', board: '' }[how] : said ? words : dud ? 'You tried this one already. Swap something.'
       : odd ? 'A whole dish only goes into something you bake.' : waits ? `${known(dish!) ? `${ITEMS[dish!].name} is` : 'These want to be'} made ${MADE[how]}. Your station needs the ${bringer(dish!)} for that.`
       : how === 'board' ? known(dish!) ? `Chop these to make ${ITEMS[dish!].name}.` : 'These want to be chopped!'
-      : spice ? spice : dish && known(dish) ? `This makes ${ITEMS[dish].name}.${step() >= SEASONS_FROM ? ' Add a spice, if you like.' : ''}` : mix.length === POT ? 'A new mix! What could it be?' : mix.length ? `Add ${POT - mix.length} more.` : 'Pick three things to cook.';
+      : spice ? spice : dish && known(dish) ? `This makes ${ITEMS[dish].name}.${step() >= SEASONS_FROM ? ' Add a spice, if you like.' : ''}` : mix.length === POT ? 'A new mix! What could it be?' : mix.length ? `Add ${POT - mix.length} more.` : step() > 1 ? `Pick three things. The right place is chosen for you: ${can(step(), 'oven') ? 'pot, pan, board or oven' : 'pot, pan or board'}.` : 'Pick three things to cook.';
   }
 
   // ---- growing ----
@@ -109,7 +112,9 @@ export const cooking: StartScreen = app => {
   function plan(on: boolean) { grow.hidden = !on; if (on) drawGrow(); draw(); inert(); }
   function drawBook() {
     put(get('.found', open), `${book.made.length} of ${DISH_IDS.length} dishes made`);
-    put(dishes, DISH_IDS.map(id => `<button type="button" class="dish ${book.made.includes(id) ? 'made' : known(id) ? 'page' : 'unknown'} ${id === shown ? 'chosen' : ''}" data-dish="${id}" aria-pressed="${id === shown}" aria-label="${known(id) ? ITEMS[id].name : 'Unknown dish'}">${picture(id, false, true)}${known(id) ? '' : '<b>?</b>'}</button>`).join(''));
+    put(dishes, `<button type="button" class="dish made how ${shown ? '' : 'chosen'}" data-dish="how" aria-pressed="${!shown}" aria-label="How to cook">${BOOK}<span>How to cook</span></button>${DISH_IDS.map(id => `<button type="button" class="dish ${book.made.includes(id) ? 'made' : known(id) ? 'page' : 'unknown'} ${id === shown ? 'chosen' : ''}" data-dish="${id}" aria-pressed="${id === shown}" aria-label="${known(id) ? ITEMS[id].name : 'Unknown dish'}">${picture(id, false, true)}${known(id) ? '' : '<b>?</b>'}</button>`).join('')}`);
+    right.classList.toggle('how', !shown);
+    if (!shown) { put(right, `<h3>How to grow and cook</h3>${howToCook()}`); return; }
     const knows = known(shown), made = book.made.includes(shown);
     const where = whereToFind(shown);
     const tried = book.tried.length ? `<details><summary>Mixes that didn’t work (${book.tried.length})</summary><div class="tried">${book.tried.map(key => `<span>${key.split(',').filter(isIngredient).map(one => picture(one, false, true)).join('')}</span>`).join('')}</div></details>` : '';
@@ -180,8 +185,8 @@ export const cooking: StartScreen = app => {
   open.addEventListener('click', e => {
     const on = e.target as Element, dish = on.closest<HTMLElement>('[data-dish]')?.dataset.dish;
     if (on === open || on.closest('.shut')) turn(false);
-    else if (isDishId(dish)) { shown = dish; drawBook(); }
-    else if (on.closest('.use')) { if (DISHES[shown].how === 'board') chop(); else { change([...DISHES[shown].mix]); turn(false); } }
+    else if (dish === 'how' || isDishId(dish)) { shown = dish === 'how' ? null : dish; drawBook(); right.scrollTo(0, 0); }
+    else if (shown && on.closest('.use')) { if (DISHES[shown].how === 'board') chop(); else { change([...DISHES[shown].mix]); turn(false); } }
   });
   // While this is open, no key reaches the world behind it.
   addEventListener('keydown', e => {

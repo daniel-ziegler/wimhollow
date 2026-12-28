@@ -1,0 +1,2 @@
+.rain-try { display: grid; gap: .4rem; justify-items: start; }
+#side .rain-try button[aria-pressed='true'] { outline: 3px solid #8fd8c4; outline-offset: -1px; }

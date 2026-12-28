@@ -7,39 +7,39 @@ import type { ItemId } from './items';
 import type { SpiceId } from './spices';
 import { phaseAt } from './daytime';
 
-/** The buffs and how much each does: raw, with two of the plant in a dish, and with three. What only counts in whole steps is as strong with two as with three. Never rename one, because running buffs are saved with it. */
+/** The buffs and how much each does: raw, with two of the plant in a dish, with three, and with two or three of it out of the oven. What only counts in whole steps is as strong with two as with three. Never rename one, because running buffs are saved with it. */
 export const BUFFS = {
   /** This part more from all healing. */
-  mends: { raw: 0.15, twice: 0.2, strong: 0.25 },
+  mends: { raw: 0.15, twice: 0.2, strong: 0.25, baked: 0.35 },
   /** Whatever can be gathered this close shimmers, in tiles. From `strong` on, rare finds have their own color. */
-  shows: { raw: 12, twice: 18, strong: 24 },
+  shows: { raw: 12, twice: 18, strong: 24, baked: 30 },
   /** Points of armor, see lessBy in features/shield.ts. */
-  armor: { raw: 10, twice: 15, strong: 20 },
+  armor: { raw: 10, twice: 15, strong: 20, baked: 30 },
   /** The chance of a critical hit. At night there is more of it, see NIGHT_CRITS. */
-  crits: { raw: 0.1, twice: 0.12, strong: 0.15 },
-  hearts: { raw: 1, twice: 1.5, strong: 2 },
+  crits: { raw: 0.1, twice: 0.12, strong: 0.15, baked: 0.2 },
+  hearts: { raw: 1, twice: 1.5, strong: 2, baked: 3 },
   /** A light leads to so many places that they haven't found yet. */
-  leads: { raw: 1, twice: 2, strong: 2 },
+  leads: { raw: 1, twice: 2, strong: 2, baked: 3 },
   /** So many times as far as someone who eats it raw. */
-  glows: { raw: 1, twice: 1.5, strong: 2 },
+  glows: { raw: 1, twice: 1.5, strong: 2, baked: 2.5 },
   /** This part more rare finds from rocks and trees. */
-  luck: { raw: 0.5, twice: 0.75, strong: 1 },
+  luck: { raw: 0.5, twice: 0.75, strong: 1, baked: 1.5 },
   /** Spirit energy comes back this part faster. */
-  flow: { raw: 0.25, twice: 0.35, strong: 0.5 },
+  flow: { raw: 0.25, twice: 0.35, strong: 0.5, baked: 0.75 },
   /** Small enemies don't notice them until they attack one. With 2 that first hit doesn't tell on them either. */
-  hides: { raw: 1, twice: 2, strong: 2 },
+  hides: { raw: 1, twice: 2, strong: 2, baked: 2 },
   /** The next time they would be knocked out they stay up with this part of their health, and it is used up. */
-  saves: { raw: 0.25, twice: 0.35, strong: 0.5 },
+  saves: { raw: 0.25, twice: 0.35, strong: 0.5, baked: 0.75 },
   /** This part more damage below half of their health. */
-  rages: { raw: 0.15, twice: 0.2, strong: 0.25 },
-  quick: { raw: 0.1, twice: 0.12, strong: 0.15 },
+  rages: { raw: 0.15, twice: 0.2, strong: 0.25, baked: 0.35 },
+  quick: { raw: 0.1, twice: 0.12, strong: 0.15, baked: 0.2 },
   /** This part of the wait for a dash is gone. */
-  dash: { raw: 0.25, twice: 0.3, strong: 0.4 },
+  dash: { raw: 0.25, twice: 0.3, strong: 0.4, baked: 0.5 },
   /** Nothing pushes them. With 2 honey doesn't slow them down either. */
-  steady: { raw: 1, twice: 2, strong: 2 },
+  steady: { raw: 1, twice: 2, strong: 2, baked: 2 },
   /** So many little stars circle them and shoot at enemies, see features/stars.ts. No plant has it. */
-  stars: { raw: 3, twice: 3, strong: 3 },
-} as const satisfies Record<string, { raw: number; twice: number; strong: number }>;
+  stars: { raw: 3, twice: 3, strong: 3, baked: 3 },
+} as const satisfies Record<string, { raw: number; twice: number; strong: number; baked: number }>;
 export type BuffId = keyof typeof BUFFS;
 export const BUFF_IDS = Object.keys(BUFFS) as BuffId[];
 export const isBuffId = (value: unknown): value is BuffId => typeof value === 'string' && Object.hasOwn(BUFFS, value);
@@ -58,10 +58,13 @@ export const BUFF_OF = {
 } as const satisfies { readonly [I in ItemId]?: BuffId };
 export type BuffPlant = keyof typeof BUFF_OF;
 const hasBuff = (item: ItemId): item is BuffPlant => Object.hasOwn(BUFF_OF, item);
-/** What these plants do together: the raw buff of each, and a stronger one where there are two or three of it. */
-export function buffsOf(plants: readonly ItemId[]): Buffs {
+/** What these plants do together: the raw buff of each, and a stronger one where there are two or three of it. From the oven each is as strong as with three, and stronger still where there are more of it, so that pies are worth their price. */
+export function buffsOf(plants: readonly ItemId[], baked = false): Buffs {
   const all: { [B in BuffId]?: number } = {};
-  for (const plant of plants) if (hasBuff(plant)) all[BUFF_OF[plant]] = BUFFS[BUFF_OF[plant]][(['raw', 'twice', 'strong'] as const)[Math.min(3, plants.filter(p => p === plant).length) - 1]!];
+  for (const plant of plants) if (hasBuff(plant)) {
+    const many = plants.filter(p => p === plant).length;
+    all[BUFF_OF[plant]] = BUFFS[BUFF_OF[plant]][baked ? many > 1 ? 'baked' : 'strong' : many > 2 ? 'strong' : many > 1 ? 'twice' : 'raw'];
+  }
   return all;
 }
 
@@ -76,7 +79,8 @@ export interface Food { heals?: Healing; does?: Buffs; lasts: number; /** Only o
 const heals = (much: number, times = 10): Healing => ({ much, each: 2000, times });
 const raw = (plant: BuffPlant): Food => ({ does: buffsOf([plant]), lasts: RAW_LASTS });
 const only = (healing: Healing): Food => ({ heals: healing, lasts: healing.each * healing.times });
-const dish = (id: DishId, healing: Healing): Food => ({ heals: healing, does: { ...buffsOf(DISHES[id].mix), ...DISHES[id].special }, ...(DISHES[id].special && { special: true }), lasts: DISH_LASTS[DISHES[id].how] });
+/** healing: only for dishes with star berries in them, because that is what star berries do. Every other dish is about its buffs, so that not everything heals. */
+const dish = (id: DishId, healing?: Healing): Food => ({ ...(healing && { heals: healing }), does: { ...buffsOf(DISHES[id].mix, DISHES[id].how === 'oven'), ...DISHES[id].special }, ...(DISHES[id].special && { special: true }), lasts: DISH_LASTS[DISHES[id].how] });
 const LIST = {
   /** One heart in all. A Wooden Staff gives a friend nearly as much in one cast. */
   starberry: only(heals(2)),
@@ -90,16 +94,36 @@ const LIST = {
   meadow_tart: dish('meadow_tart', heals(3, 20)),
   three_berry_pie: dish('three_berry_pie', heals(3)),
   silk_soup: dish('silk_soup', heals(2, 15)),
-  dewberry_compote: dish('dewberry_compote', heals(4)),
-  cloudberry_crumble: dish('cloudberry_crumble', heals(5)),
-  roasted_squash: dish('roasted_squash', heals(4)),
-  morel_skewers: dish('morel_skewers', heals(5)),
-  glowcap_broth: dish('glowcap_broth', heals(2)),
-  stuffed_squash: dish('stuffed_squash', heals(5)),
-  lantern_soup: dish('lantern_soup', heals(3)),
-  wartlock_stew: dish('wartlock_stew', heals(5)),
+  dewberry_compote: dish('dewberry_compote'),
+  cloudberry_crumble: dish('cloudberry_crumble'),
+  roasted_squash: dish('roasted_squash'),
+  morel_skewers: dish('morel_skewers'),
+  glowcap_broth: dish('glowcap_broth'),
+  stuffed_squash: dish('stuffed_squash'),
+  lantern_soup: dish('lantern_soup'),
+  wartlock_stew: dish('wartlock_stew'),
   cloud_pudding: dish('cloud_pudding', heals(4)),
-  shooting_star_pie: dish('shooting_star_pie', heals(5)),
+  glazed_carrots: dish('glazed_carrots'),
+  buttered_squash: dish('buttered_squash'),
+  truffle_rounds: dish('truffle_rounds'),
+  baked_acorn_squash: dish('baked_acorn_squash'),
+  elderberry_syrup: dish('elderberry_syrup'),
+  gourd_puree: dish('gourd_puree'),
+  bilberry_bowl: dish('bilberry_bowl'),
+  heartbeet_soup: dish('heartbeet_soup'),
+  gilded_porridge: dish('gilded_porridge'),
+  edelweiss_tea: dish('edelweiss_tea'),
+  berry_jam: dish('berry_jam', heals(3)),
+  carrot_soup: dish('carrot_soup'),
+  star_stew: dish('star_stew', heals(4)),
+  cloud_jam: dish('cloud_jam'),
+  midnight_jam: dish('midnight_jam'),
+  stubborn_stew: dish('stubborn_stew'),
+  wayfinder_soup: dish('wayfinder_soup'),
+  foragers_hash: dish('foragers_hash'),
+  squash_roast: dish('squash_roast'),
+  tiptoe_fritters: dish('tiptoe_fritters'),
+  shooting_star_pie: dish('shooting_star_pie'),
 } satisfies { readonly [I in ItemId]?: Food };
 /** A boosted dish does the same for longer. One that only heals goes on healing for as long. */
 const boosted = (food: Food): Food => (food.does ? { ...food, lasts: food.lasts * LONGER } : only({ ...food.heals!, times: food.heals!.times * LONGER }));
