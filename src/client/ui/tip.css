@@ -52,7 +52,9 @@
 #hud .fx > i.gains { border-left: .7rem solid #ffc93d; border-right: 0; }
 #hud .fx > i.pays { border-left: .7rem solid #e5322d; border-right: 0; }
 #hud .fx > i.sets { border-right: .7rem solid #4fc4b0; border-left: 0; }
-#hud .fx em, #hud .price em { font-style: normal; font-weight: 800; color: #2f6b3c; }
+/* On phones and in the bag these lines stand inside #bag, where an em is otherwise the count in the corner of a square. */
+#hud :is(.fx, .price, .row) em { position: static; padding: 0; border: 0; background: none; font: inherit; font-style: normal; font-weight: 800; color: #2f6b3c; }
+#hud .row em { color: inherit; }
 #hud .fx.pays, #hud .fx.pays em { color: #c2261f; }
 #hud .when { font-weight: 800; color: #8a4a12; }
 #hud .fx.pays .when { color: inherit; }

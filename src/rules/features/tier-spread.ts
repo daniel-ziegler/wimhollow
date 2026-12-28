@@ -68,8 +68,11 @@ export function ranksAt(danger: number, many: number, random: () => number, more
   const follows = SPREAD.follows + SPREAD.more * danger;
   return Array.from({ length: many }, (_, i) => anyRank(TIER_IDS[i ? leads && random() < follows ? 1 + Math.floor(random() * (leads - 1)) : 0 : leads]!, random));
 }
-/** The same for a home of this world. way: how far it is from the start. */
-export function ranksFor(adventure: Adventure, home: { inHollow: boolean; onMountain?: true }, way: number, many: number, more = false): number[] {
+type Home = { readonly inHollow: boolean; readonly onMountain?: true };
+/** The danger of a home of this world. way: how far it is from the start. */
+export const dangerOf = (adventure: Adventure, home: Home, way: number) => dangerAt(way + (home.onMountain ? HARDER.mountain : home.inHollow ? HARDER.hollow : 0), lateIn(adventure));
+/** The same as `ranksAt` for a home of this world. */
+export function ranksFor(adventure: Adventure, home: Home, way: number, many: number, more = false): number[] {
   if (!adventure.gear || isIntro(adventure)) return Array.from({ length: many }, () => 0);
-  return ranksAt(dangerAt(way + (home.onMountain ? HARDER.mountain : home.inHollow ? HARDER.hollow : 0), lateIn(adventure)), many, () => adventure.random(), more);
+  return ranksAt(dangerOf(adventure, home, way), many, () => adventure.random(), more);
 }

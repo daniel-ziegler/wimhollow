@@ -102,7 +102,7 @@ function pick(adventure: Adventure, left: readonly RecipeId[], all: boolean, kno
 const nextRecipe = (adventure: Adventure, all: boolean) => { const left = leftFor(adventure); return FIRST.find(id => left.includes(id)) ?? pick(adventure, left, all, id => adventure.knows(id)); };
 /** The next patch for one person: what explains a step that has just opened, and then any. */
 const nextPatch = (adventure: Adventure, player: Player, all: boolean) => { const left = patchesLeft(adventure, player); return explains(left) ?? pick(adventure, left, all, id => adventure.hasLearned(player, id)); };
-/** What a puzzle off the longer first trail brings whoever solves it right away: enough gem fruit for the wand or the sword. */
+/** What a puzzle off the longer first trail brings right away, to whoever solves it, and if it is one that all share, such as the cairns, to everyone who plays: enough gem fruit for the wand or the sword. */
 const TREAT: ItemId = 'glow_gem', TREATS = 3;
 function treat(adventure: Adventure, player: Player, puzzle: string) {
   const note = `treat:${puzzle}:${adventure.key(player)}`;
@@ -147,7 +147,7 @@ export function teach(adventure: Adventure, puzzle: string, by?: Player) {
   if (isTaught(adventure, puzzle)) return;
   const own = ownOf(adventure)[puzzle]?.recipe, others = puzzlesLeft(adventure, puzzle);
   // On the longer first trail only its own puzzles teach something. What the others would have taught comes at its end (`step`).
-  if (!own && isIntro(adventure)) { waiting.add(adventure); if (by) treat(adventure, by, puzzle); return; }
+  if (!own && isIntro(adventure)) { waiting.add(adventure); if (by) for (const player of adventure.players.values()) if (player === by || isOnOwn(adventure, player)) treat(adventure, player, puzzle); return; }
   adventure.remember(note(puzzle), true);
   if (own && !adventure.knows(own)) adventure.learn(own);
   else if (!own || !isIntro(adventure)) {

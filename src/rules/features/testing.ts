@@ -8,7 +8,7 @@ import { growHealth, spawnFoe } from './combat';
 import { forgetEnding } from './ending';
 import { giveNeedle } from './patchwork';
 import type { Feature } from './feature';
-import { IMP_KIND_IDS, IMP_KINDS } from './kinds';
+import { plainOf, IMP_KIND_IDS } from './kinds';
 import { startOver } from './puzzle';
 import { hitToad, hurryToad, TOAD, toadOf, wakeToad } from './toad';
 import { countAs } from './waves';
@@ -70,7 +70,7 @@ export const testing: Feature = {
     if (kind) {
       // First from the top of the screen, where trees don't hide it.
       const angles = Array.from({ length: 12 }, (_, i) => Math.PI * 1.25 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 6);
-      if (!angles.some(a => spawnFoe(adventure, kind, player.x + Math.sin(a) * 4, player.z + Math.cos(a) * 4))) adventure.say(player, `There’s no room for ${IMP_KINDS[kind].some.toLowerCase()} here.`);
+      if (!angles.some(a => spawnFoe(adventure, kind, player.x + Math.sin(a) * 4, player.z + Math.cos(a) * 4))) adventure.say(player, `There’s no room for ${plainOf(kind).some.toLowerCase()} here.`);
     }
     if (gardens === true) startOver(adventure);
     if (cairns === true) topple(adventure);
