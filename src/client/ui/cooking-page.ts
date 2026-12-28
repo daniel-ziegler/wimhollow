@@ -16,6 +16,7 @@ export const mixOf = (id: DishId): Items => { const all: { [I in Ingredient]?: n
 /** Where to find out about a dish that nobody knows yet. */
 export function whereToFind(id: DishId): string {
   const { page } = DISHES[id];
+  if (DISHES[id].special) return 'A Starlit Fruit goes in. Try it with two different berries.';
   return isPlatter(id) ? 'Three of the same thing.' : page ? `Its page may turn up ${page === 'forest' || page === 'hollow' ? `while you explore ${PLACES[page]}` : `after you beat ${PLACES[page]}`}. Or guess the mix yourself.` : 'No page tells of this one. Try things out!';
 }
 

@@ -1,7 +1,7 @@
 // Eating, in worlds with gear. What each food does is in rules/food.ts, and what works for someone right now in fed.ts. People can eat at any time, also in a fight.
 // Buffs are saved, because the world starts anew whenever the game changes. Health that comes back isn't: one food does that at a time, and another kind takes its place.
 import type { Adventure, Note } from '../adventure';
-import { SEASONING, type Ingredient } from '../dishes';
+import { SEASONING, type Season } from '../dishes';
 import { afterEating, buffsNow, canEat, FOODS, isBuffId, isFood, isNight, NIGHT_CRITS, type BuffId, type Buffs, type Eaten, type FoodId } from '../food';
 import type { Player } from '../world';
 import { FOR_NOW, type Build } from './build';
@@ -13,7 +13,7 @@ import { ate } from './healing';
 import { HEART_KINDS } from './health';
 
 /** What works for someone. lasts and left in milliseconds. healing: the food whose health is coming back to them. now: they eat this right now. saved: something in their food just kept them on their feet. */
-export interface FoodNews { who: number; eaten: { food: FoodId; left: number; lasts: number; does: Buffs }[]; healing: { food: FoodId; left: number; lasts: number } | null; now?: FoodId; saved?: true; /** The spice in what they eat right now. */ season?: Ingredient; /** For how long they still glow from a glowcap used as a spice. */ glow?: number }
+export interface FoodNews { who: number; eaten: { food: FoodId; left: number; lasts: number; does: Buffs }[]; healing: { food: FoodId; left: number; lasts: number } | null; now?: FoodId; saved?: true; /** The spice in what they eat right now. */ season?: Season; /** For how long they still glow from a glowcap used as a spice. */ glow?: number }
 /** times and much: of all this healing, with what a spice adds. glows: until when a spice makes them glow. */
 interface Fed { eaten: Eaten[]; healing: { food: FoodId; next: number; left: number; times: number; much: number } | null; glows: number }
 const all = new WeakMap<Adventure, Map<string, Fed>>();
