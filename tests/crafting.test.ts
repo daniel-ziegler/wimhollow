@@ -5,10 +5,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { FOUND_MS, FRESH, MADE_MS, type Packed } from '../src/rules/features/bag';
 import { needsFor } from '../src/rules/features/crafting';
-import { SPACES, spacesUsed, listItems, RECIPES, recipesOf, type ItemId } from '../src/rules/items';
+import { SPACES, spacesUsed, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../src/rules/items';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { isOlder } from '../src/rules/older-gear';
+import { RARE_DROPS, RARER, TROPHIES } from '../src/rules/features/drops';
+import { RARE_NEEDS, useRarer } from '../src/rules/features/rarer';
 import { FROM_PARTS, LATE } from '../src/rules/teaches';
 import { arrivalOn } from '../src/rules/waterfall';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
@@ -159,6 +161,15 @@ describe('crafting', () => {
 });
 
 describe('the costs in worlds with gear', () => {
+  it('ask for a rarer drop only while it drops, each in one recipe, and never before the mountain', () => {
+    const takes = () => (Object.keys(RARE_NEEDS) as RecipeId[]).map(id => (needsFor(id, 1) as Record<string, number>)[RARE_NEEDS[id]!] ?? 0), rare = Object.values(RARE_NEEDS), all = [...Object.values(RARE_DROPS), ...Object.values(TROPHIES)];
+    expect([...rare].sort()).toEqual([...all].sort());
+    expect((Object.keys(RARE_NEEDS) as RecipeId[]).filter(id => ![...LATE, ...FROM_PARTS.dawnsilver!].includes(id))).toEqual([]);
+    const was = RARER.on;
+    useRarer(true); expect(new Set(takes())).toEqual(new Set([1]));
+    useRarer(false); expect(new Set(takes())).toEqual(new Set([0]));
+    useRarer(was);
+  });
   // Whatever puzzles teach at random can come long before the mountain. Then nobody could make it, or know why.
   it('take nothing from the mountain in a recipe that people can learn before it', () => {
     const later = [...LATE, ...FROM_PARTS.dawnsilver!, ...FROM_PARTS.storm_pearl!, ...FROM_PARTS.oak_wood!];

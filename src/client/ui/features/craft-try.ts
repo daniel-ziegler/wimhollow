@@ -37,8 +37,8 @@ export function craftPage(app: App) {
   let stage: Stage = isStage(askedStage) ? askedStage : 3, chosen: RecipeId | null = isRecipeId(askedRecipe) ? askedRecipe : null;
   let speed: number = SPEEDS.find(s => s === askedSpeed) ?? 1, find = Object.hasOwn(FINDS, askedFind) ? askedFind : '', started = false;
   const askedPrice = Number(query.get('price'));
-  let price = askedPrice >= PRICE.least && askedPrice <= PRICE.most ? askedPrice : 1, before = query.get('costs') === 'before';
-  setCosts(price, before);
+  let price = askedPrice >= PRICE.least && askedPrice <= PRICE.most ? askedPrice : 1, before = query.get('costs') === 'before', rarer = query.get('rarer') !== 'off';
+  setCosts(price, before, rarer);
   craftKnobs(); readMoved(query.get('tune'));
   document.body.classList.add('trying-feel');
 
@@ -90,8 +90,9 @@ export function craftPage(app: App) {
   });
 
   // ---- what recipes cost, before and now ----
-  const pay = () => { setCosts(price, before); mark(); };
+  const pay = () => { setCosts(price, before, rarer); if (changes.open) list(); mark(); };
   const whose = row('Recipes cost', pressed(button('The new costs', () => { before = false; pay(); }), () => !before), pressed(button('As before', () => { before = true; pay(); }), () => before));
+  const special = row('The strongest also take rare drops', pressed(button('With them', () => { rarer = true; before = false; pay(); }), () => rarer && !before), pressed(button('Without', () => { rarer = false; pay(); }), () => !rarer || before));
   const dear = document.createElement('label'), slider = document.createElement('input'), dearIs = document.createElement('b');
   slider.type = 'range'; slider.min = `${PRICE.least}`; slider.max = `${PRICE.most}`; slider.step = `${PRICE.step}`; slider.setAttribute('aria-label', 'How much all recipes cost');
   slider.addEventListener('input', () => { price = Number(slider.value); pay(); });
@@ -106,10 +107,12 @@ export function craftPage(app: App) {
   const changes = document.createElement('details');
   changes.className = 'more changes';
   // Its pictures are only made once somebody opens it.
-  changes.addEventListener('toggle', () => {
-    if (changes.open && !changes.querySelector('ul')) changes.insertAdjacentHTML('beforeend', `<p>Green is new in a recipe, yellow takes more than before.</p><ul>${every.filter(isChanged).map(id => `<li><strong>${ITEMS[RECIPES[id].makes].name}</strong><div>${compared(id)}</div></li>`).join('')}</ul>`);
-  });
-  changes.innerHTML = `<summary>All ${every.filter(isChanged).length} changed recipes</summary>`;
+  const list = () => {
+    changes.querySelector('div')!.innerHTML = `<p>Green is new in a recipe, yellow takes more than before.</p><ul>${every.filter(isChanged).map(id => `<li><strong>${ITEMS[RECIPES[id].makes].name}</strong><div>${compared(id)}</div></li>`).join('')}</ul>`;
+  };
+  changes.addEventListener('toggle', () => { if (changes.open) list(); });
+  changes.innerHTML = '<summary></summary><div></div>';
+  marks.push(() => { changes.querySelector('summary')!.textContent = `All ${every.filter(isChanged).length} changed recipes`; });
 
   // ---- tools, materials and equipment ----
   const tool = (item: ItemId) => pressed(pick(item, () => asks({ tool: item })), () => (game.bag[item] ?? 0) > 0);
@@ -141,8 +144,8 @@ export function craftPage(app: App) {
     row('What falls out of trees and rocks', ...['', ...RARITIES].map(r => pressed(button(FINDS[r]!, () => { find = r; asks({ find: find || null }); mark(); }), () => find === r))).part);
 
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=craft&bag=${textOf(game.bag)}${stage === (about?.stage ?? 3) ? '' : `&stage=${stage}`}${speed === 1 ? '' : `&speed=${speed}`}${find && `&find=${find}`}${chosen === (about?.recipe ?? null) ? '' : `&recipe=${chosen ?? '-'}`}${price === 1 ? '' : `&price=${price}`}${before ? '&costs=before' : ''}${about ? `&about=${about.id}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
-  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, recipes: STAGES[stage], recipe: chosen, bag: textOf(game.bag), speed, finds: FINDS[find], costs: `${before ? 'as before' : 'new'}, times ${price}`, sliders: movedText() || 'as in the game' }));
+  const linkOf = () => { const moved = movedText(); return `/?test=craft&bag=${textOf(game.bag)}${stage === (about?.stage ?? 3) ? '' : `&stage=${stage}`}${speed === 1 ? '' : `&speed=${speed}`}${find && `&find=${find}`}${chosen === (about?.recipe ?? null) ? '' : `&recipe=${chosen ?? '-'}`}${price === 1 ? '' : `&price=${price}`}${before ? '&costs=before' : ''}${rarer ? '' : '&rarer=off'}${about ? `&about=${about.id}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, recipes: STAGES[stage], recipe: chosen, bag: textOf(game.bag), speed, finds: FINDS[find], costs: `${before ? 'as before' : rarer ? 'new, with rare drops' : 'new, without rare drops'}, times ${price}`, sliders: movedText() || 'as in the game' }));
   let later = 0, told: (() => void) | null = null;
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => { if (started) history.replaceState(null, '', linkOf()); }, 300); };
   const knobs = feelKnobs(remember), best = (kind: 'axe' | 'pick') => [...TOOLS[kind]].reverse().find(item => game.bag[item]) ?? TOOLS[kind][0];
@@ -152,7 +155,7 @@ export function craftPage(app: App) {
   section({ id: 'place', name: 'Time and finds', side: 'left', element: place });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: knobs.element });
   foot(sends.element); told = sends.again;
-  section({ id: 'recipes', name: 'Recipes', side: 'right', element: inside(stages.part, inside(whose.part, dear), changes, pockets.part, inside(needs, more)) });
+  section({ id: 'recipes', name: 'Recipes', side: 'right', element: inside(stages.part, inside(whose.part, special.part, dear), changes, pockets.part, inside(needs, more)) });
   section({ id: 'cooking', name: 'Cooking', side: 'right', element: cooking });
   section({ id: 'tools', name: 'Tools', side: 'right', element: tools });
   section({ id: 'materials', name: 'Materials', side: 'right', element: materials });
