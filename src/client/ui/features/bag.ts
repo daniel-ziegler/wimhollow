@@ -10,7 +10,7 @@ import { canPutDown, canStore, contents } from '../../../rules/features/storage'
 import { USE_REACH } from '../../../rules/config';
 import { GROUPS, holds, isItemId, isKeepsake, isLoose, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, spacesIn, spacesUsed, bestTool, toolSlotOf, heldIn, type Group, type ItemId, type RecipeId, type WearSlot } from '../../../rules/items';
 import { Gift } from '../gift';
-import { cookbook, cookingPage } from '../cooking-page';
+import { cookbook, cookingPage, sortClick } from '../cooking-page';
 import { levelRow } from '../level-row';
 import { Leaves, star } from '../leaves';
 import { inOrder, onShelves } from '../recipe-order';
@@ -115,7 +115,7 @@ export const bag: StartScreen = app => {
   behind.className = 'behind'; main.className = 'items'; beside.className = 'board'; crate.className = 'chest'; beside.hidden = crate.hidden = true;
   for (const [pane, name] of [[main, 'Your bag'], [beside, 'Your patchwork'], [crate, 'Storage chest']] as const) { pane.setAttribute('role', 'dialog'); pane.setAttribute('aria-label', name); }
   pack.append(behind, crate, main, beside);
-  const itemsPane = new Pane(main, { name: 'items', least: { w: 400, h: 320 }, home: ({ x, y, w, h }) => { const wide = Math.min(w, little() ? 1180 : 780), tall = Math.min(h, 780); return { x: x + (w - wide) / 2, y: y + (h - tall) / 2, w: wide, h: tall }; } });
+  const itemsPane = new Pane(main, { name: 'items', least: { w: 400, h: 320 }, home: ({ x, y, w, h }) => { const sews = page === 'board', wide = Math.min(w, sews ? 2100 : little() ? 1180 : 780), tall = Math.min(h, sews ? 1150 : 780); return { x: x + (w - wide) / 2, y: y + (h - tall) / 2, w: wide, h: tall }; } });
   const boardPane = new Pane(beside, { name: 'board', least: { w: 430, h: 400 }, home: ({ x, y, w, h }) => { const wide = Math.min(w * 0.58, 860); return { x: x + w - wide, y, w: wide, h: Math.min(h, 760) }; } });
 
   const chestPane = new Pane(crate, { name: 'chest', least: { w: 300, h: 320 }, home: ({ x, y, h }) => ({ x, y, w: 420, h: Math.min(h, 640) }) });
@@ -143,7 +143,7 @@ export const bag: StartScreen = app => {
   let handed = false;
   /** Tells everyone what you hold. */
   const tell = () => { const item = inSlot(hand), now = item ? `${item} ${hand}` : ''; if (now !== told) { told = now; app.ask('bag', { hand: item, at: hand }); } app.hold(item); };
-  let open = false, page: 'items' | 'board' | 'recipes' | 'cooking' | 'outfits' = 'items', dish: DishId | null = null, group: Group | null = null, shown: RecipeId | null = null, note = '';
+  let wide = false, open = false, page: 'items' | 'board' | 'recipes' | 'cooking' | 'outfits' = 'items', dish: DishId | 'how' | null = null, group: Group | null = null, shown: RecipeId | null = null, note = '';
   /** Whether the patchwork has a window of its own. */
   let apart = kept.read<boolean>('board-apart') === true;
   /** The bag's own window was closed, while the patchwork or the chest beside it stays open. */
@@ -463,7 +463,7 @@ export const bag: StartScreen = app => {
   const boards = anyBoard();
   if (boards) boards.heard = () => { if (open) draw(); };
   cookbook.heard = () => { if (open && (page === 'cooking' || page === 'items')) draw(); };
-  cookbook.show = () => { if (!open) show(true); page = 'cooking'; picked = null; shown = dish = null; draw(); };
+  cookbook.show = () => { if (!open) show(true); page = 'cooking'; picked = null; shown = null; dish = 'how'; draw(); };
   function draw() {
     if (drag?.moving) return; // The finger is on something that this would replace.
     const windows = windowed(), covered = open && !windows;
@@ -484,6 +484,8 @@ export const bag: StartScreen = app => {
     // The board is a page of its own, only where there is gear, or a window beside this one.
     const board = boardPage(), at = chest(), two = windows && roomForTwo(), own = !!board && apart && two && !at && !afterChest;
     if (own && page === 'board') page = 'items';
+    // The patchwork takes all the width there is, for what it does.
+    if (open && wide !== (page === 'board')) { wide = page === 'board'; itemsPane.place(); }
     if ((own || page === 'board') && newPatches.size) { newPatches.clear(); kept.write('new-patches', []); draw(); return; }
     const waits = (board?.waiting() ?? 0) + newPatches.size;
     const pages = at ? ['items'] as const : (['items', 'board', 'recipes', 'cooking', 'outfits'] as const).filter(id => (id !== 'board' || (board && !own)) && (id !== 'cooking' || cookbook.has)), names = { items: at ? 'Your bag' : 'Items', board: `Patchwork<kbd aria-hidden="true">P</kbd>${waits ? sign(waits) : ''}`, recipes: `Recipes${isNew ? sign(isNew) : ''}`, cooking: 'Cooking', outfits: 'Outfits' };
@@ -683,7 +685,7 @@ export const bag: StartScreen = app => {
   // Everything you can wear is among the weapons.
   worn.addEventListener('click', e => { const on = e.target as Element, tool = on.closest<HTMLElement>('[data-tool]'); if (tool?.dataset.tool === 'wand' && build()) return; if (open && !tool) pressed(e); else if (tool || on.closest('[data-wear]')) { leaveBench(); page = 'items'; group = tool ? 'tools' : 'weapons'; picked = null; if (open) draw(); else show(true); } });
   behind.addEventListener('click', () => { if (swallow) swallow = false; else if (picked) { picked = null; draw(); } else show(false); });
-  main.addEventListener('input', e => { search = (e.target as HTMLInputElement).value; draw(); });
+  main.addEventListener('input', e => { if ((e.target as Element).closest('.patchwork')) return; search = (e.target as HTMLInputElement).value; draw(); });
   /** Gives the patchwork its own window, or puts it back. */
   function setApart(value: boolean) { apart = value; afterChest = false; kept.write('board-apart', value); if (value) boardPane.raise(); else { page = 'board'; if (little()) itemsPane.forget(); } draw(); }
   /** Both windows next to each other, as large as the screen allows. */
@@ -746,7 +748,8 @@ export const bag: StartScreen = app => {
     else if (isRecipeId(data.make)) { app.ask('crafting', { make: data.make, count: 1 }); return; }
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
     else if (data.back !== undefined && dish) { const id = dish; dish = null; draw(); main.querySelector<HTMLElement>(`[data-dish="${id}"]`)?.focus({ preventScroll: true }); return; }
-    else if (isDishId(data.dish)) { dish = data.dish; draw(); main.querySelector(`[data-dish="${dish}"]`)?.scrollIntoView({ block: 'nearest' }); return; }
+    else if (page === 'cooking' && sortClick(e.target as Element)) { dish = null; draw(); return; }
+    else if (data.dish === 'how' || isDishId(data.dish)) { dish = data.dish; draw(); main.querySelector(`[data-dish="${dish}"]`)?.scrollIntoView({ block: 'nearest' }); return; }
     else if (data.back !== undefined) { const id = shown; shown = null; draw(); main.querySelector<HTMLElement>(`[data-recipe="${id}"]`)?.focus({ preventScroll: true }); return; }
     else if (isRecipeId(data.recipe)) { shown = data.recipe; draw(); main.querySelector(`[data-recipe="${shown}"]`)?.scrollIntoView({ block: 'nearest' }); return; }
     else if (isItemId(data.item) && slotFor(data.item) && !chest() && wearsAtOnce(app, data.item)) picked = null;
@@ -858,6 +861,7 @@ export const bag: StartScreen = app => {
   }, true);
   // While the bag is open, the keys for walking and fighting must not reach the world behind it.
   addEventListener('keydown', e => {
+    if (open && e.target instanceof HTMLInputElement && e.target.closest('.patchwork .finds')) { e.stopImmediatePropagation(); if (e.code === 'Enter' || e.code === 'Escape' && !boardPage()?.clears()) e.target.blur(); return; }
     if (open && e.target instanceof HTMLInputElement && main.contains(e.target)) { e.stopImmediatePropagation(); if (e.code === 'Escape' || e.code === 'Enter') { if (e.code === 'Escape' && search) { search = ''; draw(); } else e.target.blur(); } return; }
     // By the letter, because Z and Y change places on some keyboards.
     if (open && showsBoard && (e.ctrlKey || e.metaKey) && !e.altKey && boardPage()?.control(`Key${e.key?.toUpperCase()}`, e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); return; }

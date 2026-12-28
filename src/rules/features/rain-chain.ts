@@ -18,8 +18,8 @@ export function chainOver(things: Iterable<Thing>, { state: { bed } }: Thing): T
 export function chainSpot(land: Land, people: Iterable<Spot>, x: number, z: number): (Spot & { bed: number }) | null {
   const things = [...land.things.values()], taken = new Set(things.filter(t => t.kind === 'rain_chain').map(t => t.state.bed));
   let best: (Spot & { bed: number }) | null = null, reach: number = RAIN_CHAIN.near;
-  // A plot has the number of its first planter, so each one comes up once.
-  for (const t of things) if (t.kind === 'planter' && t.state.bed === t.id && !taken.has(t.id)) {
+  // A plot has the number of its first planter, so each one comes up once. Rows are too long for it.
+  for (const t of things) if (t.kind === 'planter' && t.state.bed === t.id && !t.state.long && !taken.has(t.id)) {
     const bed = bedOf(things, t), at = { x: bed.reduce((sum, p) => sum + p.x, 0) / bed.length, z: bed.reduce((sum, p) => sum + p.z, 0) / bed.length }, far = Math.hypot(at.x - x, at.z - z);
     if (far < reach) { best = { ...at, bed: t.id }; reach = far; }
   }

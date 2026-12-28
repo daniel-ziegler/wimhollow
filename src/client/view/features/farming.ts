@@ -10,9 +10,9 @@ import { Batch } from '../ink';
 import { aboveYou } from '../mountain/ground';
 import { Moonshine } from '../moonshine';
 import { between, CARRY } from '../people';
-import { homeOf, isTrinket, trinketsOn, type HomeId } from '../../../rules/planters';
+import { DOWN_ROW, hasCorner, homeOf, isTrinket, type HomeId } from '../../../rules/planters';
 import { framedPlanter, goldenWreath, starlit } from '../planter-kinds';
-import { earth, inShade, planterBox, plotCorner, shadeCover, SOIL } from '../planter';
+import { earth, inShade, planterBox, plotCorner, rowPart, shadeCover, SOIL } from '../planter';
 import { rattleOf } from '../rattle';
 import { bare, part } from '../shapes';
 import { Bits } from './bits';
@@ -47,6 +47,9 @@ const CUT_LEAVES = [0x86a84a, 0xa9c561, 0x5f8a45], GLINTS = { harvest_sickle: nu
 const STARDUST = [0xffe27a, 0xfff6cf, 0xffb84a];
 const DROPS = 9, FALL_MS = 420, POUR_MS = 1100;
 
+/** Which square of which planter this is, or the one so many further along its row. */
+const squareOf = ({ id, state }: Thing, further = 0) => (state.long ? `${state.bed}/${Number(state.nth) + further}` : `${id}`);
+
 function live(game: Game): Scene {
   const group = new THREE.Group(), rattle = rattleOf(game), plants = growing<CropId>(group, rattle);
   const soils = new Map([false, true].flatMap(wet => [false, true].flatMap(whole => [false, true].map(dim => { const soil = earth(wet, whole), batch = new Batch(dim ? inShade(soil) : soil); group.add(batch.group); return [`${wet}/${whole}/${dim}`, batch]; }))));
@@ -59,10 +62,10 @@ function live(game: Game): Scene {
   const lilies = new Set<number>(), chains = chainWater(game);
   const water = new Map<number, number>(), scoops = new Map<number, { at: number; way: number; far: number; had: number }>(), fight = fightOf(game);
   const ripples = new Batch(bare(part(new THREE.TorusGeometry(1, 0.07, 5, 40).rotateX(Math.PI / 2).scale(1, 0.3, 1), 0xb4ece6)), true);
-  const wreaths = new Batch(goldenWreath()), lights = new Batch(starlit(), true), covers = new Batch(shadeCover()), moonshine = new Moonshine(), CLOSE = 16; // tiles
+  const wreaths = new Batch(goldenWreath()), lights = new Batch(starlit(), true), covers = new Map<string, Batch>(), moonshine = new Moonshine(), CLOSE = 16; // tiles
   const cuts = new Map<number, ReapNews & { at: number; cut: boolean }>(), bits = new Bits();
   let before = 0;
-  group.add(wreaths.group, lights.group, covers.group, bits.mesh, drops.group, ripples.group, moonshine.mesh);
+  group.add(wreaths.group, lights.group, bits.mesh, drops.group, ripples.group, moonshine.mesh);
   /** Down into the water with the pail, and up again with the water in it. */
   function scoop(now: number, falling: THREE.Matrix4[]) {
     const rings: THREE.Matrix4[] = [];
@@ -115,7 +118,7 @@ function live(game: Game): Scene {
     },
     welcome() { lit.clear(); chains.welcome(); lilies.clear(); water.clear(); scoops.clear(); cuts.clear(); plants.welcome(); wets = new Map(); poured = new Map(); arrived = true; },
     frame(now) {
-      const lists = new Map<string, THREE.Matrix4[]>([...soils.keys()].map(key => [key, []])), here: Growing<CropId>[] = [], falling: THREE.Matrix4[] = [], clock = Date.now(), still = new Map<number, number>(), covered: THREE.Matrix4[] = [], ids: number[] = [], golden: THREE.Matrix4[] = [], shining: THREE.Matrix4[] = [];
+      const lists = new Map<string, THREE.Matrix4[]>([...soils.keys()].map(key => [key, []])), here: Growing<CropId>[] = [], falling: THREE.Matrix4[] = [], clock = Date.now(), still = new Map<number, number>(), covered = new Map<string, { at: THREE.Matrix4[]; ids: number[] }>(), cloths = new Map<string, Thing>(), golden: THREE.Matrix4[] = [], shining: THREE.Matrix4[] = [];
       chains.frame(now, falling);
       for (const thing of game.land.things.values()) {
         const wild = wildCrop(thing);
@@ -126,7 +129,7 @@ function live(game: Game): Scene {
         still.set(id, wet);
         const dim = isCovered(thing);
         // Every cover has its open corner at the same side, also in a plot, whose corners are turned.
-        if (dim) { covered.push(rattle.apply(new THREE.Matrix4().makeTranslation(x, y, z), id, 'stiff')); ids.push(id); }
+        if (dim) cloths.set(squareOf(thing), thing);
         if (state.golden && crop) golden.push(new THREE.Matrix4().makeTranslation(x, y + SOIL, z));
         if (state.lit && crop) { const k = 1 + 0.08 * Math.sin(now / 260 + id); shining.push(new THREE.Matrix4().makeScale(k, k, k).setPosition(x, y + SOIL * 0.6 + 0.04 * Math.sin(now / 700 + id), z)); }
         // Someone picked a starlit fruit: gold flies up from where it was.
@@ -144,7 +147,17 @@ function live(game: Game): Scene {
       wets = still; arrived = false; lit = new Set([...game.land.things.values()].filter(t => t.kind === 'planter' && t.state.lit).map(t => t.id));
       wreaths.place(golden); lights.place(shining);
       for (const [key, batch] of soils) batch.place(lists.get(key)!);
-      covers.place(covered, ids);
+      // Covers side by side in a row are one long cloth.
+      for (const thing of cloths.values()) {
+        const { id, x, z, state } = thing, down = Number(state.turn) === DOWN_ROW;
+        if (state.long && Number(state.nth) > 0 && cloths.has(squareOf(thing, -1))) continue;
+        let long = 1;
+        while (state.long && cloths.has(squareOf(thing, long))) long++;
+        const size = down ? `1/${long}` : `${long}/1`, all = covered.get(size) ?? covered.set(size, { at: [], ids: [] }).get(size)!, on = (long - 1) / 2;
+        all.at.push(rattle.apply(new THREE.Matrix4().makeTranslation(x + (down ? 0 : on), aboveYou(x, z), z + (down ? on : 0)), id, 'stiff')); all.ids.push(id);
+      }
+      for (const size of covered.keys()) if (!covers.has(size)) { const [wide, deep] = size.split('/').map(Number), batch = new Batch(shadeCover(wide, deep)); covers.set(size, batch); group.add(batch.group); }
+      for (const [size, batch] of covers) { const { at, ids } = covered.get(size) ?? { at: [], ids: [] }; batch.place(at, ids); }
       scoop(now, falling);
       reap(now);
       drops.place(falling);
@@ -162,10 +175,14 @@ export const farming = {
     ...(Object.fromEntries(WILD_KINDS.map(kind => [kind, { look: () => null, draw: () => ({}) }])) as unknown as Record<WildKind, ThingShape>),
     rain_chain: { look: ({ water }) => String(water), draw: look => ({ solid: rainChain(Number(look)) }) },
     planter: {
-      look: state => { const planter = { state } as Thing, home = homeOf(planter), [left, right] = trinketsOn(planter), turn = Number(state.turn); return home ? [home, state.arch ? 1 : 0, state.bed ? turn : '', !state.bed || turn === 1 ? left : '', !state.bed || turn === 3 ? right : ''].join('/') : state.bed ? 'plot' : 'one'; },
+      look: state => {
+        const planter = { state } as Thing, home = homeOf(planter), { left, right } = state, row = state.long ? `${state.long}.${state.nth}` : '', l = hasCorner(planter, 'left'), r = hasCorner(planter, 'right');
+        return home ? [home, state.arch ? 1 : 0, state.bed ? Number(state.turn) : '', l ? left ?? '' : '-', r ? right ?? '' : '-', row].join('/') : row || (state.bed ? 'plot' : 'one');
+      },
       draw(look) {
-        const [home, arch, turn, left, right] = look.split('/');
-        return arch === undefined ? { solid: look === 'plot' ? plotCorner() : planterBox() } : framedPlanter({ home: home as HomeId, arch: arch === '1', turn: turn ? Number(turn) : null, left: isTrinket(left) ? left : undefined, right: isTrinket(right) ? right : undefined });
+        const [home, arch, turn, left, right, row = home!] = look.split('/'), [long, nth] = row.includes('.') ? row.split('.').map(Number) : [];
+        if (arch === undefined) return { solid: long ? rowPart(long, nth!) : look === 'plot' ? plotCorner() : planterBox() };
+        return framedPlanter({ home: home as HomeId, arch: arch === '1', turn: turn ? Number(turn) : null, row: long ? { long, nth: nth! } : undefined, left: isTrinket(left) ? left : undefined, right: isTrinket(right) ? right : undefined, corners: { left: left !== '-', right: right !== '-' } });
       },
     },
   },

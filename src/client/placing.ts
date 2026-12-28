@@ -5,11 +5,11 @@ import { cropFrom, cropOf, PLANTER_SEEDS } from '../rules/crops';
 import { canoeSpot } from '../rules/features/canoe';
 import { chestSpot } from '../rules/features/building-plan';
 import { benchSpot, whyNotStand } from '../rules/features/crafting';
-import { emptyPlanterAt, fitSpot, goldenSpot, planterSpot, plotSpot, shadeSpot, whyNotHere } from '../rules/features/farming';
+import { emptyPlanterAt, fitSpot, goldenSpot, planterSpot, plotSpot, rowSpot, shadeSpot, whyNotHere } from '../rules/features/farming';
 import { chainSpot } from '../rules/features/rain-chain';
 import { whyNotPlant } from '../rules/features/plants';
 import type { ItemId } from '../rules/items';
-import { FITS } from '../rules/planters';
+import { FITS, ROW_IDS } from '../rules/planters';
 import type { Thing } from '../rules/things';
 import type { Spot } from '../rules/spots';
 import type { Game } from './game';
@@ -77,11 +77,12 @@ const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number, last
   planter: (game, x, z) => planterSpot(game.land, peopleIn(game), x, z),
   garden_plot: (game, x, z) => plotSpot(game.land, peopleIn(game), x, z),
   rain_chain: (game, x, z) => chainSpot(game.land, peopleIn(game), x, z),
+  ...Object.fromEntries(ROW_IDS.map(item => [item, (game: Game, x: number, z: number) => rowSpot(game.land, peopleIn(game), at(game), x, z, item)])),
 };
 /** What says why it can't go somewhere. Seeds and shade covers only need a planter, and say what is wrong with one. */
-const STANDS: readonly ItemId[] = ['workbench', 'cooking_fire', 'lantern', 'storage_chest', 'planter', 'garden_plot'];
+const STANDS: readonly ItemId[] = ['workbench', 'cooking_fire', 'lantern', 'storage_chest', 'planter', 'garden_plot', ...ROW_IDS];
 /** How far in front of you it goes when no mouse points anywhere, in tiles. */
-const AHEAD: { readonly [I in ItemId]?: number } = { gem_seed: 1.15, workbench: 1.5, storage_chest: 1.4, planter: 1.3, garden_plot: 1.9, rain_chain: 1.7, cooking_fire: 1.5, lantern: 1.1, canoe: 1.9, shade_cover: 1.15, heirloom_seed: 1.15, ...Object.fromEntries(FITS.map(item => [item, 1.15])) };
+const AHEAD: { readonly [I in ItemId]?: number } = { gem_seed: 1.15, workbench: 1.5, storage_chest: 1.4, planter: 1.3, planter_row: 1.3, long_planter: 1.3, garden_plot: 1.9, rain_chain: 1.7, cooking_fire: 1.5, lantern: 1.1, canoe: 1.9, shade_cover: 1.15, heirloom_seed: 1.15, ...Object.fromEntries(FITS.map(item => [item, 1.15])) };
 /** Which ways to try then, from where you look, in radians. */
 const ASIDE = [0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI];
 /** A little less than the reach, so that you can still take a step before the server hears of it. */

@@ -119,6 +119,9 @@
   #wares#wares .in { padding: .6rem .7rem .7rem; }
   #wares#wares h2 { margin-bottom: .45rem; font-size: 1.3rem; }
   #wares#wares .sub { display: none; }
+  #wares#wares .tabs { margin: .1rem 0 .5rem; }
+  #wares#wares .tabs button { min-height: 2.2rem; }
+  #wares#wares .gift { margin-bottom: .45rem; font-size: .88rem; }
   #wares#wares .all { gap: .6rem; }
   #wares#wares article { grid-template-columns: 4.4rem 1fr; gap: .35rem .8rem; padding: .55rem .7rem; }
   #wares#wares .art { width: 4.4rem; height: 4.4rem; border-radius: 1rem 1rem 1.6rem 1.6rem; }
@@ -177,6 +180,14 @@
   @container pane ((max-width: 1179px) and (max-aspect-ratio: 41/50)) or ((max-width: 1179px) and (min-width: 640px) and (min-aspect-ratio: 4/3)) {
     .windowed .patchwork .tray { display: flex; gap: .4rem; padding: .2rem; overflow: auto hidden; scrollbar-width: thin; }
     #bag .windowed .patchwork .tray button { flex: none; width: 4.7rem; padding: .2rem .1rem .3rem; touch-action: pan-x; }
+  }
+  /* What is said about a patch stands beside Undo and Redo, so the search has a row of its own. */
+  @container pane (max-width: 1179px) { #bag .windowed .patchwork .finds { margin: 0; } }
+  /* The search stands beside Undo and Redo too, and makes way there for what is said about a patch, unless someone is typing in it. */
+  @container pane ((max-width: 1179px) and (max-aspect-ratio: 41/50)) or ((max-width: 1179px) and (min-width: 640px) and (min-aspect-ratio: 4/3)) {
+    #bag .windowed .patchwork .finds { position: relative; z-index: 2; height: 2.1rem; margin: calc(-1 * var(--row) - .15rem) 0 .5rem 4.9rem; }
+    #bag .windowed .patchwork:has(.now:not(:empty), .does button:not([hidden])):not(:has(.finds input:focus)) .finds { visibility: hidden; }
+    #bag .windowed .patchwork:has(.finds input:focus) .told { visibility: hidden; }
   }
   /* The same where the game itself is that narrow, and the pane fills all of it. */
   @container pane (max-width: 859px) and (max-aspect-ratio: 41/50) {

@@ -1,6 +1,6 @@
 // On the prototype and test copies everyone's map shows all of the land from the start, with every place marked, so that it is easy to look things over.
 // The live game's address never does, whatever was merged to it: there the map shows only what you have seen. It changes only what this browser draws, so nobody counts as having been anywhere.
-import { inMarket } from '../../../rules/market';
+import { marketOf } from '../../../rules/market';
 import { middleOfSquare, PAST, SQUARE, squareAt } from '../../../rules/features/map';
 import type { WorldMap } from '../../../rules/map';
 import { isBeyond, onMountain, roomIn } from '../../../rules/mountain';
@@ -17,7 +17,7 @@ export function squaresOf(map: WorldMap): readonly number[] {
   if (squares) return squares;
   const { size, wild, mountain, market } = map, found: number[] = [], first = mountain ? -PAST : 0;
   const isLand = (x: number, z: number) => {
-    if (market && inMarket(x, z)) return true;
+    if (market && marketOf(market).has(x, z)) return true;
     if (mountain && isBeyond(x, z)) { const { u, v } = onMountain(x, z); return roomIn(u, v) > 0; }
     return x >= 0 && z >= 0 && x < size && z < size && (!wild?.coast || wild.coast.land(x, z) > -6);
   };
