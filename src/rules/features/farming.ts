@@ -27,10 +27,13 @@ import { chainOver, chainSpot, morningOf, stepChains } from './rain-chain';
 /** To everyone, because they see it in someone's hand: how many waterings are in whose pail, and whether they fill it right now. */
 /** lily: their pail is the Lily Pail. */
 export interface FarmingNews { who: number; water: number; fills?: true; lily?: true }
-/** To everyone: someone cut something with this sickle, at this spot. */
-export interface ReapNews { reaps: SickleId; who: number; x: number; z: number }
+/** To everyone, before it is gone: someone cuts these plants with this sickle, at this spot. swung: with a swing of the weapon, which is through already. */
+export interface ReapNews { reaps: SickleId; who: number; x: number; z: number; cut: number[]; swung?: true }
 export const isReap = (news: unknown): news is ReapNews => typeof (news as Partial<ReapNews>).reaps === 'string';
-export const tellReap = (adventure: Adventure, player: Player, reaps: SickleId, { x, z }: Spot) => adventure.news('farming', { reaps, who: player.id, x, z } satisfies ReapNews);
+export const tellReap = (adventure: Adventure, player: Player, reaps: SickleId, { x, z }: Spot, cut: readonly Thing[], swung: boolean) => adventure.news('farming', { reaps, who: player.id, x, z, cut: cut.map(t => t.id), ...(swung && { swung }) } satisfies ReapNews);
+/** To everyone: which sickle someone has at its best, because a sharper one looks different. */
+export interface SharpNews { who: number; sharp: SickleId | null }
+export const isSharp = (news: unknown): news is SharpNews => (news as Partial<SharpNews>).sharp !== undefined;
 /** To someone who has several kinds of seeds and wants to plant: they choose one for this empty planter, and send `{ plant, seed }`. */
 export interface ChooseNews { choose: number }
 export const isChoose = (news: unknown): news is ChooseNews => typeof (news as Partial<ChooseNews>).choose === 'number';
@@ -139,10 +142,20 @@ function heirloomChance(adventure: Adventure, player: Player, planter: Thing, si
   return HEIRLOOM[sickle ?? 'hand'] * (wornBy(adventure, player).boots === LUCKY ? HEIRLOOM.lucky : 1) * (1 + (fedOf(player).luck ?? 0)) * Math.min(1, again / ROUND_MS);
 }
 const EMPTY = { crop: '', stage: 0, until: 0, days: 0, faster: 1, lit: 0, golden: 0 } as const;
-function pick(adventure: Adventure, player: Player, planter: Thing) {
-  const got: Items = {}, { now } = adventure, sickle = bestSickle(adventure.bag(player));
-  for (const one of around(adventure, planter)) {
-    if (!isRipe(one)) continue;
+/** How far a sickle cuts from whoever holds it, in tiles, how far to each side of where they look, in radians, and how near a plant is cut wherever they look. */
+const SWATH = { reach: 1.9, side: 1.75, near: 0.7 } as const;
+/** Whether one swing that way goes through what grows at this spot. */
+export function inSwath({ x, z }: Spot, dir: number, at: Spot): boolean {
+  const dx = at.x - x, dz = at.z - z, far = Math.hypot(dx, dz), way = Math.atan2(dx, dz) - dir;
+  return far <= SWATH.near || (far <= SWATH.reach && Math.abs(Math.atan2(Math.sin(way), Math.cos(way))) <= SWATH.side);
+}
+/** By hand one pick takes what is ready in one planter or plot. A sickle goes on through every planter it reaches, however many squares each has. */
+export function pick(adventure: Adventure, player: Player, planter: Thing, dir = Math.atan2(planter.x - player.x, planter.z - player.z), swung = false) {
+  const got: Items = {}, { now } = adventure, sickle = bestSickle(adventure.bag(player)), all = new Set(around(adventure, planter));
+  if (sickle) for (const other of adventure.thingsOf('planter')) if (!all.has(other) && isRipe(other) && inSwath(player, dir, other)) for (const one of around(adventure, other)) all.add(one);
+  const ripe = [...all].filter(isRipe);
+  if (sickle) tellReap(adventure, player, sickle, planter, ripe, swung);
+  for (const one of ripe) {
     const { again, grows } = cropInfo(cropOf(one)!), faster = paceOf(adventure, player, cropOf(one)!), { got: from, stays } = harvestOf(adventure, player, one, sickle);
     for (const [item, count] of listItems(from)) got[item] = (got[item] ?? 0) + count;
     adventure.change(one, again ? { stage: RIPE - 1, lit: 0, faster, until: grownAt(now, again / faster, soilOf(one)) } : stays ? { stage: CUT_TO, lit: 0, faster, until: grownAt(now, grows / RIPE / faster, soilOf(one)) } : EMPTY);
@@ -152,14 +165,24 @@ function pick(adventure: Adventure, player: Player, planter: Thing) {
   if (first && givesMore(adventure, player)) got[first[0]] = first[1] + 1;
   adventure.give(player, got);
   for (const item of ['heirloom_seed', 'starlit_fruit'] as const) if (got[item]) { adventure.news('bag', { got: item }, player); break; }
-  if (sickle) tellReap(adventure, player, sickle, planter);
 }
+/** What everyone was last told about someone's sickle. */
+const sharps = new WeakMap<Player, SickleId | null>();
 
 /** Changes something about a planter that decides how fast things grow there, such as its cover. What grows there keeps how far it is, and goes on at the new pace. */
 function alter(adventure: Adventure, planter: Thing, change: PlanterChange & { cover?: 0 | 1 }) {
   const { now } = adventure, left = cropOf(planter) && !isRipe(planter) ? grownIn(now, Math.max(now, Number(planter.state.until)), soilOf(planter)) : null;
   adventure.change(planter, { ...change });
   if (left !== null) adventure.change(planter, { until: grownAt(now, left, soilOf(planter)) });
+}
+
+/** What grows here is this part of its whole time further. */
+export function hurry(adventure: Adventure, planter: Thing, part: number, note: Thing['state'] = {}) {
+  const crop = cropOf(planter), { now } = adventure;
+  if (!crop || isRipe(planter)) return;
+  const soil = soilOf(planter), left = grownIn(now, Math.max(now, Number(planter.state.until)), soil) - CROPS[crop].grows * part / fasterOf(planter);
+  // More than was left of this stage counts for the next one, which step begins at `until`.
+  adventure.change(planter, { ...note, until: left > 0 ? grownAt(now, left, soil) : now + left });
 }
 
 /** The word for taking back a planter or what is in it. A cover comes off first. */
@@ -250,9 +273,15 @@ export const farming: Feature = {
   },
   joined(adventure, player) {
     tellWater(adventure, player);
-    for (const other of adventure.players.values()) if (other !== player) tellWater(adventure, other, player);
+    for (const other of adventure.players.values()) if (other !== player) { tellWater(adventure, other, player); if (sharps.get(other)) adventure.news('farming', { who: other.id, sharp: sharps.get(other)! } satisfies SharpNews, player); }
   },
   step(adventure) {
+    for (const player of adventure.players.values()) {
+      const sharp = bestSickle(adventure.bag(player));
+      if (sharp === (sharps.get(player) ?? null)) continue;
+      sharps.set(player, sharp);
+      adventure.news('farming', { who: player.id, sharp } satisfies SharpNews);
+    }
     // First the rain chains, because their water may have come while something still grew.
     stepChains(adventure);
     for (const planter of adventure.things.values()) growTo(adventure, planter, adventure.now);

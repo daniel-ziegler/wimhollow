@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { COLORS } from '../palette';
 import { put } from '../shapes';
 import { petal } from '../soft';
+import type { SickleId } from '../../../rules/crops';
+import { DAWN } from './dawnsilver';
 import type { Shape } from '../items';
 import type { Three } from '../soft';
 import { ball, bare, flank, golds, join, lathe, O, outline, piece, rod, scales, slab, TAU, teals, woods, wound, type Flat } from './pieces';
@@ -42,15 +44,24 @@ const stub = (at: Three, turn: number, size: number) => [
 ];
 const thorn = (x: number, y: number, a: number, long = 0.13, wide = 0.034) => piece(new THREE.ConeGeometry(wide, long, 6).translate(0, long * 0.35, 0), THORN, [x, y, 0], [0, 0, -a]);
 
-/** The Wooden Sickle: a wide hooked blade of carved wood, tied to its grip. */
-export function harvestSickle(): Shape {
+/** The blade that each whetstone gives the sickle, from its back to its edge, and its trim. */
+const BLADES: { readonly [S in SickleId]: { back: number; edge: number; line: number | null; thread: number; trim: number } } = {
+  harvest_sickle: { back: woods[3], edge: CARVED, line: null, thread: TWINE, trim: woods[2] },
+  whet_amber: { back: 0xe08a2a, edge: 0xffcf62, line: 0xfff0bd, thread: golds[2], trim: golds[2] },
+  whet_silver: { back: DAWN.body, edge: DAWN.light, line: DAWN.edge, thread: DAWN.light, trim: DAWN.body },
+};
+/** The Wooden Sickle: a wide hooked blade of carved wood, tied to its grip. With a whetstone the blade is amber, with teeth along its back, or silver, with a moonstone. */
+export function harvestSickle(sharp: SickleId = 'harvest_sickle'): Shape {
+  const { back, edge, line, thread, trim } = BLADES[sharp];
   const way: Flat = [[0.02, 0.5], [-0.12, 0.72], [-0.13, 0.97], [0.05, 1.17], [0.31, 1.19], [0.52, 1.02]], swell = (t: number) => Math.min(1, t * 6 + 0.45) * Math.max(0, 1 - t ** 3.2), thick = (t: number) => 0.034 * Math.max(0.05, 1 - t ** 4);
   return { solid: join([
-    rod([[0.02, -0.06, 0], [-0.012, 0.12, 0], [0.012, 0.32, 0], [0.02, 0.56, 0]], 0.05, woods[1], 12), piece(ball(), woods[2], [0.02, -0.06, 0], O, [0.066, 0.056, 0.066]),
-    ...wound(0.08, 5, 0.053),
-    piece(flank(way, t => 0.075 * swell(t), thick, -1), woods[3]), piece(flank(way, t => 0.085 * swell(t), thick, 1), CARVED),
-    ...stub([-0.17, 0.8, 0], 1.25, 0.034), ...stub([-0.09, 1.13, 0], 0.7, 0.028),
-    ...wound(0.45, 5, 0.062, undefined, 0.03),
+    rod([[0.02, -0.06, 0], [-0.012, 0.12, 0], [0.012, 0.32, 0], [0.02, 0.56, 0]], 0.05, woods[1], 12), piece(ball(), trim, [0.02, -0.06, 0], O, [0.066, 0.056, 0.066]),
+    ...wound(0.08, 5, 0.053, thread),
+    piece(flank(way, t => 0.075 * swell(t), thick, -1), back), piece(flank(way, t => 0.085 * swell(t), thick, 1), edge),
+    ...(line === null ? [...stub([-0.17, 0.8, 0], 1.25, 0.034), ...stub([-0.09, 1.13, 0], 0.7, 0.028)] : [bare(rod(way.map(([x, y]) => [x, y, 0] as const), t => 0.045 * Math.max(0.1, 1 - t ** 3), line, 24, 6))]),
+    ...(sharp === 'whet_amber' ? [[-0.2, 0.84, 1.45], [-0.16, 1.05, 0.95], [-0.02, 1.22, 0.35]].map(([x, y, a]) => piece(new THREE.ConeGeometry(0.045, 0.16, 5), back, [x!, y!, 0], [0, 0, a!])) : []),
+    ...(sharp === 'whet_silver' ? [piece(ball(), 0xc6d3f2, [-0.03, 0.62, 0], O, [0.075, 0.075, 0.07]), ...[-0.9, 0, 0.9].map(a => piece(new THREE.ConeGeometry(0.022, 0.1, 6), DAWN.edge, [-0.03 - Math.cos(a) * 0.12, 0.62 + Math.sin(a) * 0.12, 0], [0, 0, Math.PI / 2 - a]))] : []),
+    ...wound(0.45, 5, 0.062, thread, 0.03),
   ]) };
 }
 

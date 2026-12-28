@@ -40,6 +40,7 @@ export const DISH_ITEMS = {
   squash_roast: { name: 'Two-Squash Roast', group: 'plants' },
   tiptoe_fritters: { name: 'Tiptoe Fritters', group: 'plants' },
   shooting_star_pie: { name: 'Shooting Star Pie', group: 'plants' },
+  honey_carrots: { name: 'Honey-Glazed Carrots', group: 'plants' },
 } as const satisfies Record<string, ItemInfo>;
 
 type Dishes = typeof DISH_ITEMS & { fine_star_salad: ItemInfo };
@@ -228,6 +229,8 @@ export const GEAR_ITEMS = {
   /** Woven from reeds. Every trinket hangs from a piece of it. */
   reed_cloth: { name: 'Reed cloth', group: 'materials' },
   beeswax: { name: 'Beeswax', group: 'materials' },
+  /** Only for cooking, see INGREDIENTS_OF in features/drops.ts. */
+  grumble_honey: { name: 'Grumble honey', group: 'materials' },
   wobble_stone: { name: 'Wobble stone', group: 'materials' },
   whirl_feather: { name: 'Whirl feather', group: 'materials' },
   cloud_wool: { name: 'Cloud wool', group: 'materials' },
