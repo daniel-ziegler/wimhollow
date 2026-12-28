@@ -229,6 +229,8 @@ class Foe {
 
 /** A body in a fight, in the terms of Pose: how it stands, each arm's up and out, and how far it bends at the waist. */
 export type Stance = [twist: number, lean: number, drop: number, stride: number, upL: number, outL: number, upR: number, outR: number, bend?: number];
+/** How soon someone faces the way they walk again after a fight, in 1/seconds. */
+const TURNS_BACK = 20;
 const RELAXED: Stance = [0, 0, 0, 0, 0, 0, 0, 0];
 /** Fists up, one foot forward, ready to go. */
 const GUARD: Stance = [-0.18, 0.05, 0.8, 0.35, 1, 0.12, 1, -0.05];
@@ -1106,12 +1108,10 @@ class CombatScene implements Scene {
       const look = down ? undefined : fight.looks.get(person.id), to = look ?? shown.facing;
       if (held.turn === null && look !== undefined) { held.turn = shown.facing; held.turns = 0; }
       if (held.turn !== null) {
-        if (look === undefined) { held.turn += wrap(to - held.turn) * ease(16); held.turns = 0; } else {
-          // It sets off gently and slows down before it is there. While they draw back, there is only so much time left until the blow lands.
-          const { from, to: most } = TURNING, left = busy ? (moveIn(swing.weapon, swing.move).contact - held.was) / 1000 : 0, soon = left > 0 ? Math.min(most, Math.max(from, 4 / left)) : from;
-          for (let part = seconds; part > 0; part -= 0.008) { const dt = Math.min(part, 0.008); held.turns += (wrap(to - held.turn) * soon - 2 * held.turns) * soon * dt; held.turn += held.turns * dt; }
-        }
-        if (look === undefined && Math.abs(wrap(to - held.turn)) < 0.04) held.turn = null;
+        // It sets off gently and slows down before it is there, also on the way back, or it would look like a flip. While they draw back, there is only so much time left until the blow lands.
+        const { from, to: most } = TURNING, left = busy ? (moveIn(swing.weapon, swing.move).contact - held.was) / 1000 : 0, soon = look === undefined ? TURNS_BACK : left > 0 ? Math.min(most, Math.max(from, 4 / left)) : from;
+        for (let part = seconds; part > 0; part -= 0.008) { const dt = Math.min(part, 0.008); held.turns += (wrap(to - held.turn) * soon - 2 * held.turns) * soon * dt; held.turn += held.turns * dt; }
+        if (look === undefined && Math.abs(wrap(to - held.turn)) < 0.04 && Math.abs(held.turns) < 0.6) held.turn = null;
       }
       if (swing && waysOf(swing.weapon) && !down && !element) {
         const how = [swing.weapon, fight.bigOf(person.id), shown, held.turn ?? shown.facing, swing.move, msOf(swing, now), held.from, held.fromBlade, held.moves, person.id === this.game.you ? fight.lent : null, swing.turns ?? 0] as const;

@@ -321,6 +321,8 @@ const wearsOf = (person: Person) => { const id = shownIn(person); return id ? `$
 /** Sees nobody, so their clothes hang still. */
 const ASIDE = new THREE.OrthographicCamera(1e3, 1002, 1, -1); ASIDE.updateMatrixWorld();
 /** Hooded explorers with a name above. */
+/** For scripts/shakes.mjs: where the parts of your own figure are in each picture, in its own units and seen from the ground under it. Nothing is written down until `on`. */
+export const PARTS_SEEN: { on: boolean; seen: { seconds: number; at: Record<string, number[]> }[] } = { on: false, seen: [] };
 export class PeopleView {
   readonly group = new THREE.Group();
   private readonly figures = new Map<number, Figure>();
@@ -449,9 +451,9 @@ export class PeopleView {
     const { id } = person;
     this.update(new Map([[id, person]]), id, 0, ASIDE, 1, 1);
     for (const all of [nocks, blossoms, wielded, carriedOn]) all.delete(id);
-    const { group, cloth } = this.figures.get(id)!, pieces: Piece[] = [];
+    const { group, up, cloth } = this.figures.get(id)!, pieces: Piece[] = [];
     // Nobody sees this one on the screen, so its scarf isn't hung otherwise.
-    cloth.move(group, { seconds: 0, stride: 0, sway: 0, ahead: 0, side: 0, turn: person.pose?.turn ?? person.shown.facing });
+    cloth.move(group, up, { seconds: 0, stride: 0, sway: 0, ahead: 0, side: 0, turn: person.pose?.turn ?? person.shown.facing });
     group.updateMatrixWorld(true);
     group.traverseVisible(o => { if (o instanceof THREE.Mesh && (o.castShadow || o.geometry === this.thread)) pieces.push({ joint: o, shape: o.geometry }); });
     return pieces;
@@ -535,7 +537,8 @@ export class PeopleView {
       const { was, way } = figure, dx = x - was.x, dz = z - was.z, gone = Math.hypot(dx, dz), soon = Math.min(1, seconds * 14);
       if (person.walking && gone > 1e-4) { way.x += (dx / gone - way.x) * soon; way.z += (dz / gone - way.z) * soon; }
       was.x = x; was.z = z;
-      const go = way.x || way.z ? Math.atan2(way.x, way.z) - turn : 0;
+      // How much they go the way they look, and how much to the side. Both pass through 0 as they turn back, or the whole body would flip over in one picture.
+      const ahead = way.x * Math.sin(turn) + way.z * Math.cos(turn), side = way.x * Math.cos(turn) - way.z * Math.sin(turn);
       figure.duck += ((this.hollowAt ? ducking(this.hollowAt, x, z) : 0) - figure.duck) * Math.min(1, seconds * 10);
       const glow = person.pose?.glow ?? 0, bright = glow || person.flash;
       figure.flash.uniforms.uFlash!.value = bright; (figure.flash.uniforms.uColor!.value as THREE.Color).set(glow ? 0xbfe2ff : FLASH);
@@ -551,8 +554,8 @@ export class PeopleView {
       if (figure.joined) figure.arms.forEach((arm, i) => { arm.visible = fights === (i === 1); });
       else for (const mesh of figure.parts.armL.children) (mesh as THREE.Mesh).geometry = swordArm;
       if (figure.held) { figure.held.joint.visible = !person.empty; figure.held.joint.scale.setScalar(1 + (person.giant ?? 0) * (kinOf(figure.held.item) === 'willow_bow' ? GIANT.bow : 1)); }
-      this.pose(figure, this.time + person.id * 1.7, person.pose, drawn, Math.cos(go), Math.sin(go), person.shield);
-      gaits.get(person.id)?.put(figure, { seconds, walking: person.walking, stride: figure.stride, ahead: Math.cos(go), side: Math.sin(go), calm: 1 - (person.pose?.more?.free.much ?? 0), still: figure.held?.string.length ? drawn : 0, hop: person.pose?.hop ?? 0, arms: drawn <= 0 && !person.pose?.both && !person.hand && !person.off && !person.shield, raised: raisedIn(person.pose), step: drawn <= 0 ? (person.pose?.stride ?? 0) * 4.5 * (1 - figure.sway) : 0 });
+      this.pose(figure, this.time + person.id * 1.7, person.pose, drawn, ahead, side, person.shield);
+      gaits.get(person.id)?.put(figure, { seconds, walking: person.walking, stride: figure.stride, ahead, side, calm: 1 - (person.pose?.more?.free.much ?? 0), still: figure.held?.string.length ? drawn : 0, hop: person.pose?.hop ?? 0, arms: drawn <= 0 && !person.pose?.both && !person.hand && !person.off && !person.shield, raised: raisedIn(person.pose), step: drawn <= 0 ? (person.pose?.stride ?? 0) * 4.5 * (1 - figure.sway) : 0 });
       if (figure.held && drawn > 0 && !person.empty) { const { item, joint, shape } = figure.held; wielded.set(person.id, { item, joint, shape, drawn }); } else wielded.delete(person.id);
       if (figure.held && !person.empty) carriedOn.set(person.id, figure.held); else carriedOn.delete(person.id);
       if (figure.held?.string.length) {
@@ -566,8 +569,9 @@ export class PeopleView {
       } else blossoms.delete(person.id);
       this.at.set(x, 1.5 + ground, z).project(camera);
       // Clothes move only on people in the picture, or so near its edge that their shadow could be.
-      if (Math.abs(this.at.x) < 1.4 && Math.abs(this.at.y) < 1.4) figure.cloth.move(figure.group, { seconds, stride: figure.stride, sway: figure.sway, ahead: Math.cos(go), side: Math.sin(go), turn: turn + (person.pose?.more ? person.pose.twist ?? 0 : 0), bend: person.pose?.bend });
+      if (Math.abs(this.at.x) < 1.4 && Math.abs(this.at.y) < 1.4) figure.cloth.move(figure.group, figure.up, { seconds, stride: figure.stride, sway: figure.sway, ahead, side, turn: turn + (person.pose?.more ? person.pose.twist ?? 0 : 0), bend: person.pose?.bend });
       else figure.cloth.rest();
+      if (PARTS_SEEN.on && person.id === you) PARTS_SEEN.seen.push({ seconds, at: this.limbs(figure) });
       figure.joined?.follow();
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
       figure.label.hidden = !seen;
@@ -577,6 +581,16 @@ export class PeopleView {
       if (well !== figure.well) { figure.well = well; figure.label.classList.toggle('hurt', well < 1); figure.label.style.setProperty('--well', String(well)); }
       if (seen) figure.label.style.transform = `translate(-50%, -100%) translate(${((this.at.x + 1) / 2 * width).toFixed(1)}px, ${((1 - this.at.y) / 2 * height).toFixed(1)}px)`;
     }
+  }
+  private limbs({ group, up, parts, held, fore, cloth }: Figure): Record<string, number[]> {
+    group.updateMatrixWorld(true);
+    const at = (from: THREE.Object3D, x: number, y: number, z: number) => away.set(x, y, z).applyMatrix4(from.matrixWorld).sub(group.position).divideScalar(SIZE).toArray();
+    const right = fore?.visible ? fore : parts.armR, [x, y, z] = FIST;
+    return {
+      body: group.position.clone().divideScalar(SIZE).toArray(), chest: at(up, 0, 24, 0), head: at(parts.head, 0, 8, 6), 'left hand': at(parts.armL, -x, y, z), 'right hand': at(right, x, y, z), 'right arm': at(right, 0, 0, 0), 'left foot': at(parts.left, 0, 0, 3), 'right foot': at(parts.right, 0, 0, 3),
+      ...(held ? { grip: at(held.joint, 0, 0, 0), 'weapon tip': at(held.joint, 0, tipOf(held.item) / SIZE, 0) } : {}),
+      ...Object.fromEntries(cloth.ends.map((p, i) => [`scarf ${i + 1}`, at(parts.tail, p.x, p.y, p.z)])),
+    };
   }
   /** Both hands on what they carry, at the height of its rim, so that it tips between them like on an axle. */
   private withBoth(up: THREE.Group, parts: Record<Part, THREE.Group>, joint: THREE.Group, { ahead, high, tip, much }: NonNullable<Pose['both']>, folds: number) {
