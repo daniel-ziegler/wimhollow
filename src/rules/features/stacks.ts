@@ -28,8 +28,8 @@ export type StacksNews =
   | { t: 'shine'; by: number; at: { at: Mark; reach: number; many: number }[] }
   /** A hit on the first went along the threads to the others. */
   | { t: 'share'; by: number; at: Mark; to: Mark[] }
-  /** Hits in a row on it, as a part of the most there is. */
-  | { t: 'deep'; by: number; at: Mark; part: number }
+  /** Hits in a row on it, as a part of the most there is. of: the element that makes them stronger, which a patch can turn into another than shadow. */
+  | { t: 'deep'; by: number; at: Mark; part: number; of: Element }
   /** Health went over from the enemy to these people. */
   | { t: 'heal'; by: number; at: Mark; to: number[] };
 
@@ -116,7 +116,7 @@ export function soak(adventure: Adventure, player: Player, elements: readonly El
       const others = tiedTo(adventure, who, ties.reach), much = damage * ties.part * s.many * (1 + Math.min(ties.most, s.tied * ties.grows));
       if (others.length) { tell(adventure, { t: 'share', by: player.id, at: markOf(who), to: others.map(markOf) }); for (const o of others) hurt(adventure, player, o, much / others.length); }
     }
-    if (deepens) { const part = Math.min(1, s.row / Math.max(1, deepens.hits)); tell(adventure, { t: 'deep', by: player.id, at: markOf(who), part: Math.round(part * 100) / 100 }); hurt(adventure, player, who, damage * deepens.part * s.many * part); }
+    if (deepens) { const part = Math.min(1, s.row / Math.max(1, deepens.hits)); tell(adventure, { t: 'deep', by: player.id, at: markOf(who), part: Math.round(part * 100) / 100, of: element }); hurt(adventure, player, who, damage * deepens.part * s.many * part); }
   }
   // After everything else that these hits do, so that each of them still counts all stacks that were there.
   if (strikes.length) tell(adventure, { t: 'burst', by: player.id, at: strikes.map(({ path, many }) => ({ path: path.map(markOf), many })) });
