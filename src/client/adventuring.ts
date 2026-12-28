@@ -95,6 +95,7 @@ export class Adventuring implements App {
   say(text: string) { this.links.say(text); }
   useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.links.send({ t: 'useItem', item, x, z }); }
   get pointer() { return this.links.pointer(); }
+  get foe() { const on = this.links.pointing()?.target; return on?.side === 'foe' ? on : null; }
   get pointedAt() { return this.links.pointedAt(); }
   restMouse() { this.links.restMouse(); }
   ground(clientX: number, clientY: number, high?: number) { return this.view.ground(clientX, clientY, high); }

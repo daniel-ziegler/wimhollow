@@ -15,7 +15,7 @@ import { damagePage } from './damage-try';
 import { Hearts } from './hearts';
 import { LowHealth } from './low-health';
 import { pullSliders } from './pull-sliders';
-import { clickless, DEV, keyAim, side, type StartScreen } from './screen';
+import { aimed, clickless, DEV, keyAim, side, type StartScreen } from './screen';
 
 /** With an angry imp this close, a tap near you is a punch and not a walk. A peaceful one has to be tapped itself. */
 const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
@@ -61,7 +61,7 @@ export const combat: StartScreen = app => {
   const stop = () => { fight.channel = false; fight.letGo(app.game.you); app.ask('healing', { stop: true }); };
   /** What you punched with last, which says where the next punch aims. */
   let using = '';
-  const aim = () => (using === 'mouse' ? app.pointer : using === 'Period' ? keyAim(app) : null);
+  const aim = () => (using === 'mouse' ? aimed(app) : using === 'Period' ? keyAim(app) : null);
   const label = () => { sound.textContent = sounds.on ? 'Sound: on' : 'Sound: off'; };
   sound.addEventListener('click', () => { sounds.toggle(); label(); sound.blur(); });
   label();
@@ -92,7 +92,7 @@ export const combat: StartScreen = app => {
       press(code, null);
       return true;
     },
-    press(x, z) { press('mouse', { x, z }); return true; },
+    press(x, z) { press('mouse', aimed(app, { x, z })); return true; },
     tap(x, z) {
       const me = app.game.position, dx = x - me.x, dz = z - me.z;
       if (Math.hypot(dx, dz) > NEAR || !(fight.nearest(me.x, me.z, FIGHTING, true) || fight.nearest(x, z, ON_IT))) return false;
@@ -113,6 +113,8 @@ export const combat: StartScreen = app => {
       // It ends with the last heart, at a puzzle, and with another weapon in hand. A dash or a raised shield only breaks it off for a moment.
       if (fight.channel && ((!held.size && now > stays) || !fight.channels || fight.isDown || clickless())) stop();
       if (fight.channel && free() && !fight.isUp(app.game.you)) fight.want(now, true);
+      fight.over = using === 'mouse' || (using === 'Period' && app.game.face !== null) ? app.foe?.id ?? null : null;
+      const onto = fight.channel ? fight.turnBeam(elementsOf(app.game).edges.get(app.game.you) === 'life' && app.pointedAt !== app.game.you ? app.pointedAt : null) : null; if (onto) app.ask('healing', onto);
       const to = fight.follow(now, aim()); if (to) app.ask('bow', to);
       const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);
       go(now, aim());

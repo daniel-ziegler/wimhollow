@@ -52,8 +52,8 @@ const HELP = 2.6;
 const BOSS_NEAR = 16;
 /** With a mouse, an attack stays with the enemy that you fight, and what the mouse does in between counts only when it is clearly meant.
  * clear: it moved this far since it last counted, as a part of the screen's shorter side. turned: or half as far, when that turns the aim by more than this, in radians. lasts: so long after a swing, in milliseconds, before any place of the mouse counts again.
- * wide: whoever is this near to the aim is hit then, in radians, and near: whoever is in reach may be this far off it. on: the mouse is on somebody when it is this close to their edge, in tiles. */
-const HAND = { clear: 0.13, turned: 1.4, lasts: 1200, wide: 1.2, near: 1.7, on: 0.5 } as const;
+ * wide: whoever is this near to the aim is hit then, in radians, and near: whoever is in reach may be this far off it. on: the mouse is on somebody when it is this close to their edge, in tiles. moves: whoever it went to, with the line around them, is attacked from then on, once it moved this far. */
+const HAND = { clear: 0.13, turned: 1.4, lasts: 1200, wide: 1.2, near: 1.7, on: 0.5, moves: 0.02 } as const;
 /** While you attack, you turn to whoever you fight all the time: also as you draw back, between two swings, and so long after a press, in milliseconds. */
 const TURNS = 450;
 /** How soon you face them, in 1/seconds: the higher, the sooner. It takes as long as the weapon is drawn back, so that you face them as the blow lands. Never slower than from, nor faster than to. */
@@ -727,7 +727,10 @@ export class Fight {
     const seen = (!dashOf(this.game).active && this.game.me?.shown) || position, points = at !== null && Math.hypot(at.x - seen.x, at.z - seen.z) > 0.2;
     let dir = points ? Math.atan2(at.x - seen.x, at.z - seen.z) : this.looks.get(you) ?? position.facing, foe: ReturnType<Fight['quarry']>;
     const within = Math.max(HELP - 0.4, own.from * this.pull.from), goesOn = at && hand && held && now < held.until, moved = goesOn ? Math.hypot(hand.x - held.hand.x, hand.y - held.hand.y) : Infinity;
-    if (goesOn && moved < HAND.clear && !(moved > HAND.clear / 2 && Math.abs(wrap(dir - held.aim)) > HAND.turned)) {
+    // Whoever the mouse went to in the meantime is meant, however little it moved.
+    const { over } = this, next = goesOn && over !== null && moved > HAND.moves && over !== (held.who === 'boss' ? 0 : held.who?.id) ? (over ? this.imps.get(over) : this.boss) : null;
+    const changes = !!next && Math.hypot(next.x - position.x, next.z - position.z) - ('kind' in next ? kindOf(next).radius : next.radius) < within;
+    if (goesOn && !changes && moved < HAND.clear && !(moved > HAND.clear / 2 && Math.abs(wrap(dir - held.aim)) > HAND.turned)) {
       // They go on with the same one, or with whoever is next to it, all around.
       foe = this.quarry(held.dir, within, 0.7, () => 4, null, held.who);
     } else {
@@ -738,6 +741,19 @@ export class Fight {
     if (foe && Math.hypot(foe.x - position.x, foe.z - position.z) > 0.05) dir = Math.atan2(foe.x - position.x, foe.z - position.z);
     if (this.held) { this.held.dir = dir; this.held.who = foe?.who ?? null; this.held.until = now + step.time + HAND.lasts; }
     return { dir, foe };
+  }
+  /** The enemy with the line around it, because the mouse is on it. 0 is the boss. Attacks that go on change over to it. */
+  over: number | null = null;
+  /** Whom your beam is on, as it is drawn (view/features/healing.ts). */
+  beam: { to: number | null; foe: number | null } | null = null;
+  /** Your beam goes over to whoever the mouse is on, at once. On nobody, it stays where it is. friend: whom it can heal there. Returns where they are, for the server. */
+  turnBeam(friend: number | null): { turn: readonly [number, number] } | null {
+    const { beam, over, boss } = this, { people, position } = this.game;
+    if (!beam || (over === null ? friend === null || friend === beam.to || this.down.has(friend) : over === beam.foe || (over === 0 && beam.foe !== null && beam.foe <= 0))) return null;
+    const imp = over ? this.imps.get(over) : undefined, at = over === null ? people.get(friend!)?.shown : over ? imp : boss, radius = over === null ? PLAYER_RADIUS : imp ? kindOf(imp).target : boss?.radius ?? 0;
+    if (!at || (imp && !this.standing(imp)) || Math.hypot(at.x - position.x, at.z - position.z) - radius > WEAPONS.bloom_staff.reach) return null;
+    beam.to = over === null ? friend : null; beam.foe = over;
+    return { turn: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] };
   }
   /** Whether you turn to an enemy just now. */
   private turns = false;

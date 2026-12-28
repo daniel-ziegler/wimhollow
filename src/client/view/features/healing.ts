@@ -35,7 +35,9 @@ const BURST = tuned('life_patch', 'Flowers that burst', { wisps: 16, big: 1.7, l
 });
 /** So long after the last heal, in milliseconds, the wisps of a garden stay around someone. A bit more than the time between two. */
 const STAYS = 1500;
-interface Beam { to: number | null; foe: number | null; at: number; /** Since when it is on this one. It stays while somebody goes on. */ since: number; ms: number; ended: number; /** Whether its fireflies are on their way. */ drawn: boolean; /** Where it last went. */ last: { x: number; z: number } | null }
+interface Beam { to: number | null; foe: number | null; at: number; /** Since when it is on this one. It stays while somebody goes on. */ since: number; ms: number; ended: number; /** Whether its fireflies are on their way. */ drawn: boolean; /** Where it last went. */ last: { x: number; z: number } | null; /** Whom it was on in the last picture, and where it swings over from to somebody else. */ on: string; from: { x: number; z: number; at: number } | null }
+/** So long a beam takes to swing over to somebody else, in milliseconds. */
+const SWINGS_OVER = 90;
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), flowers = new LittleFlowers(), fight = fightOf(game), elements = elementsOf(game), beams = new Map<number, Beam>(), pulsed = new Map<number, number>(), glows = new Map<number, { at: number; ends: number }>(), tended = new Map<number, { at: number; ends: number; /** When it last healed. */ beat: number }>();
@@ -150,9 +152,14 @@ function live(game: Game): Scene {
         grow(m.garden, m.reach, GARDEN.flowers, GARDEN.bloom, GARDEN.stands);
       }
       else if ('flowers' in m) { elements.life.push(fx => fx.wisps('life', seen(m.flowers), m.reach, Math.round(BURST.wisps), BURST.lasts, { big: BURST.big, out: true })); grow(m.flowers, m.reach, BURST.flowers, BURST.bloom, BURST.stands); }
+      else if ('turns' in m) {
+        const b = beams.get(m.turns), swing = fight.swings.get(m.turns);
+        if (b && !b.ended) { b.to = m.to; b.foe = m.foe; }
+        else if (!b && swing) beams.set(m.turns, { to: m.to, foe: m.foe, at: swing.at, since: now, ms: WEAPONS.bloom_staff.moves[0].time / swing.quick, ended: 0, drawn: false, last: null, on: '', from: null });
+      }
       else if ('beam' in m) {
         const had = beams.get(m.beam), goes = had !== undefined && !had.ended && had.to === m.to && had.foe === m.foe;
-        if (m.to !== m.beam) beams.set(m.beam, { to: m.to, foe: m.foe, at: now, since: goes ? had.since : now, ms: m.ms, ended: 0, drawn: goes && had.drawn, last: goes ? had.last : null }); else beams.delete(m.beam);
+        if (m.to !== m.beam) beams.set(m.beam, { to: m.to, foe: m.foe, at: now, since: goes ? had.since : now, ms: m.ms, ended: 0, drawn: goes && had.drawn, last: goes ? had.last : null, on: goes ? had.on : '', from: goes ? had.from : null }); else beams.delete(m.beam);
       }
     },
     frame(now, passed) {
@@ -171,10 +178,14 @@ function live(game: Game): Scene {
         // They turn to whoever it is on, also when one of them walks.
         if (at && me && !b.ended && fight.busy(who, now) && Math.hypot(at.x - me.x, at.z - me.z) > 0.05) fight.looks.set(who, Math.atan2(at.x - me.x, at.z - me.z));
         // A beam at an enemy that is just beaten ends where it was.
-        if (at) b.last = { x: at.x, z: at.z };
+        const on = `${b.to} ${b.foe !== null && b.foe <= 0 ? 'boss' : b.foe}`;
+        if (on !== b.on) { b.from = b.on && b.last ? { ...b.last, at: now } : null; b.on = on; }
+        const over = b.from ? clamp((now - b.from.at) / SWINGS_OVER) : 1, part = over * over * (3 - 2 * over);
+        if (at) b.last = b.from && over < 1 ? { x: b.from.x + (at.x - b.from.x) * part, z: b.from.z + (at.z - b.from.z) * part } : { x: at.x, z: at.z };
         if (!game.people.has(who) || !b.last || now - (b.ended || b.at + b.ms + WAITS) >= LETS_GO) beams.delete(who);
         else if (!b.drawn) { b.drawn = true; if (elements.edges.get(who) === 'life') shine(who, b.since); }
       }
+      const yours = beams.get(game.you); fight.beam = yours && !yours.ended ? yours : null;
       glowing(now, passed);
       for (const c of [...counts]) {
         const t = (now - c.at) / COUNTS, at = game.people.get(c.who)?.shown;

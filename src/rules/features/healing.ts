@@ -49,6 +49,8 @@ type HealFrom = 'staff' | 'sickle' | 'balm' | 'lent' | 'steal' | 'ethereal' | 'p
 export type HealingNews =
   /** Someone's staff begins, at a person or at an enemy. ms: how long it takes. */
   | { beam: number; to: number | null; foe: number | null; ms: number }
+  /** Someone's beam goes over to somebody else, in the middle of it. */
+  | { turns: number; to: number | null; foe: number | null }
   /** It ends early. lost: whoever it was on is gone or too far away, so whoever goes on may begin anew at once. */
   | { ends: number; lost?: true }
   /** Someone got health. from: what gave it. */
@@ -64,7 +66,7 @@ export type HealingNews =
   | { well: [who: number, health: number, most: number][] };
 
 interface Cast { player: Player; to: Player | null; foe: Imp | Foe | null; pulses: { at: number; heals: number; damage: number; nth: number }[] }
-/** Whom a beam is on. It stays there from one cast to the next, wherever the mouse goes. Only a stop, or losing them, ends that. free: when the swing of this one ends. */
+/** Whom a beam is on. It stays there from one cast to the next, also while the mouse is on nobody. A stop or losing them ends that, and pointing at somebody else moves it over (`turn`). free: when the swing of this one ends. */
 interface Kept { to: Player | null; foe: Imp | Foe | null; free: number }
 interface Healing { casts: Cast[]; kept: Map<Player, Kept>; /** Friends whom an ethereal blade is about to touch. */ touches: { at: number; player: Player; run: () => void }[]; balms: Map<string, number>; told: string; toldAt: number }
 const all = new WeakMap<Adventure, Healing>();
@@ -144,8 +146,19 @@ CASTS.bloom_staff = (adventure, player, at, quick) => {
   mine.kept.set(player, { to: to === player ? null : to, foe, free: freeAt(adventure, player) });
   const { power } = grandOf(adventure, player);
   mine.casts.push({ player, to, foe, pulses: STAFF.pulses.map((p, nth) => ({ at: now + p.at / quick, heals: p.heals * power, damage: p.damage * power, nth })) });
-  tell(adventure, { beam: player.id, to: to?.id ?? null, foe: foe ? ('id' in foe ? foe.id : foe.mind?.id ?? null) : null, ms: Math.round(time) });
+  tell(adventure, { beam: player.id, to: to?.id ?? null, foe: idOf(foe), ms: Math.round(time) });
 };
+const idOf = (foe: Imp | Foe | null): number | null => (foe ? ('id' in foe ? foe.id : foe.mind?.id ?? null) : null);
+/** The mouse is on somebody else now, so the beam goes over to them, with the pulses that are left. */
+function turn(adventure: Adventure, player: Player, at: { x: number; z: number }) {
+  const mine = healingIn(adventure), kept = mine.kept.get(player), cast = mine.casts.find(c => c.player === player);
+  if (!kept || !cast) return;
+  const friends = mendsWith(buildOf(adventure, player).slots.weapon) ? [...adventure.players.values()].filter(p => p !== player && gap(p, at) <= 0.8) : [];
+  const to = friends.sort((a, b) => gap(a, at) - gap(b, at))[0] ?? null, foe = to ? null : touched(adventure, at, 0.6);
+  if ((to === kept.to && foe === kept.foe) || !holds(adventure, player, { to, foe })) return;
+  Object.assign(kept, { to, foe }); Object.assign(cast, { to, foe });
+  tell(adventure, { turns: player.id, to: to?.id ?? null, foe: idOf(foe) });
+}
 function closest(adventure: Adventure, at: { x: number; z: number }, reach: number): Imp | Foe | null {
   const foes: (Imp | Foe)[] = [...[...impsIn(adventure).values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout'), ...foesIn(adventure)];
   return foes.filter(f => gap(f, at) <= reach).sort((a, b) => gap(a, at) - gap(b, at))[0] ?? null;
@@ -244,8 +257,11 @@ export const healing: Feature = {
     for (const [healer, { to }] of [...mine.kept]) if (to === player) stop(adventure, healer, true);
     mine.touches = mine.touches.filter(t => t.player !== player);
   },
-  /** Whoever lets go stops their beam. */
-  ask(adventure, player, { stop: stops }) { if (stops === true) stop(adventure, player); },
+  /** Whoever lets go stops their beam, and whoever points at somebody else moves it there. */
+  ask(adventure, player, { stop: stops, turn: at }) {
+    if (stops === true) stop(adventure, player);
+    else if (Array.isArray(at) && Number.isFinite(at[0]) && Number.isFinite(at[1])) turn(adventure, player, { x: at[0] as number, z: at[1] as number });
+  },
   step(adventure) {
     const mine = healingIn(adventure), { now } = adventure;
     for (const player of adventure.players.values()) if (glowLeft(adventure, player) && isDown(adventure, player)) { dimGlow(adventure, player); tell(adventure, { glow: player.id, ms: 0 }); }
