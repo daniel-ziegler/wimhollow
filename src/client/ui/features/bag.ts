@@ -253,8 +253,10 @@ export const bag: StartScreen = app => {
   const peeked = new Set<ItemId>(kept.read<ItemId[]>('peeked') ?? []);
   const peek = () => { const item = inSlot(hand); if (!item || peeked.has(item)) return; if (!open && hand !== null && !busy()) { peeked.add(item); kept.write('peeked', [...peeked]); tip?.peek(hotbar.querySelector(`[data-slot="${hand}"]`), inFight() ? TIP_IN_FIGHT_MS : TIP_MS); } };
   const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id)) : []);
+  /** By its id, because this is asked in every picture and looking through the page for it takes long. */
+  const isShown = (id: string) => document.getElementById(id)?.hidden === false;
   /** Whether something else fills the screen. */
-  const busy = () => open || document.body.matches('.at-garden:not(.between-stones), .reading') || document.querySelector('#bench:not([hidden]), #reward:not([hidden])') !== null;
+  const busy = () => open || document.body.matches('.at-garden:not(.between-stones), .reading') || isShown('bench') || isShown('reward');
   const markOld = (recipes: RecipeId[]) => { old = new Set([...(old ?? []), ...recipes]); app.ask('bag', { old: recipes }); };
   handOver.fresh = () => fresh().filter(id => !byHand(game.gear, id));
   handOver.looked = recipes => { if (recipes.length) { markOld(recipes); draw(); } };
