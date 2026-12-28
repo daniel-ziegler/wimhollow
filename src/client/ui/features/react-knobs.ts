@@ -37,12 +37,14 @@ export function reactKnobs(changed: () => void) {
   element.className = 'feel-knobs';
   const pick = (name: string, on: boolean, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.setAttribute('aria-pressed', String(on)); b.addEventListener('click', () => { act(); remember(); draw(); changed(); b.blur(); }); return b; };
   const titled = (title: string, ...all: HTMLElement[]) => { const head = document.createElement('strong'), picks = document.createElement('div'); head.textContent = title; picks.className = 'picks'; picks.append(...all); return [head, picks]; };
+  // The game has the one that was picked, so the rest is folded.
+  const others = () => { const all = document.createElement('details'), title = document.createElement('summary'), held = document.createElement('div'); held.className = 'picks'; title.textContent = 'Other hit effects'; all.open = opened.get('others') ?? hitLook.now !== 'splinters'; all.addEventListener('toggle', () => { opened.set('others', all.open); remember(); }); held.append(...(Object.keys(HIT_NAMES) as HitLook[]).map(look => pick(HIT_NAMES[look], look === hitLook.now, () => { hitLook.now = look; }))); all.append(title, held); return all; };
   function draw() {
     element.replaceChildren(
       ...titled('Whose', pick('All enemies', who === 'all', () => { who = 'all'; }), ...here.map(kind => pick(IMP_KINDS[kind].one.replace(/^./, c => c.toUpperCase()), who === kind, () => { who = kind; }))),
       ...sliderGroups(slidersOf(who), 'react', opened, remember, changed, draw),
-      ...titled('Hit effect, for all enemies', ...(Object.keys(HIT_NAMES) as HitLook[]).map(look => pick(HIT_NAMES[look], look === hitLook.now, () => { hitLook.now = look; }))),
-      ...sliderGroups(hitKnobs(), 'hit', opened, remember, changed, draw));
+      ...sliderGroups(hitKnobs(), 'hit', opened, remember, changed, draw),
+      others());
   }
   return {
     element,
