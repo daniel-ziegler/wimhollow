@@ -10,7 +10,7 @@ import { FINALE, finalePower } from '../../rules/features/finale';
 import { KEEN } from '../../rules/features/keen';
 import { BALM, mendsWith, staffOf } from '../../rules/features/healing';
 import { energyIn, isShield, itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
-import { ENERGIES, RELEASES } from '../../rules/spirit';
+import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit';
 import { KIND_NAMES, nameOfKind, whereIn } from './kind-text';
 import { isDry, cellsOf, pieceOf, PIECES, type Sewn, PRICE, WAYS, work, wornIn, wornOn, type Added, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { LAST, lentBy, numbersOf, plain } from './numbers';
@@ -34,7 +34,7 @@ function factsOf(piece: SlotBuild): Fact[] {
   const n = numbersOf(piece), was = numbersOf(plain(piece.item)), { quicker, grudge } = piece, facts: Fact[] = [], of = (all: readonly number[] = []) => all.join(', ');
   const add = (sort: string, now: string, before: string, word: string, worse = false) => { if (now) facts.push({ sort, value: now, word, changed: now !== before, was: before, worse }); }, less = (a: readonly number[] = [], b: readonly number[] = []) => a.reduce((x, y) => x + y, 0) < b.reduce((x, y) => x + y, 0);
   const energy = energyIn(piece.item);
-  if (energy) { const { name, most, fights } = ENERGIES[energy], gains = `${tenth(fights * quicker)}`; add('energy', `${most}`, `${most}`, name); add('gains', gains, `${fights}`, 'a second in a fight', quicker < 1); return facts; }
+  if (energy) { const { name, most, fights } = ENERGIES[energy], gains = `${tenth(fights * quicker)}`; const holds = holdsOf(energy, piece.holds); add('energy', `${holds}`, `${most}`, name, holds < most); add('gains', gains, `${fights}`, 'a second in a fight', quicker < 1); if (piece.bleeds) add('bleeds', 'yes', '', 'health pays for missing energy'); return facts; }
   add('damage', of(n.deals), of(was.deals), 'damage', less(n.deals, was.deals));
   add('jumps', of(n.jumps), '', `to ${LIGHTNING.jumps} more enemies`);
   // Only the last hit of most combos heals.
@@ -48,6 +48,8 @@ function factsOf(piece: SlotBuild): Fact[] {
   if (piece.finales) add('finales', `+${piece.finales}`, '', piece.finales > 1 ? 'hits at the end of the combo' : 'hit at the end of the combo');
   if (piece.opens) add('opens', 'finisher', '', 'as the first hit out of a dash');
   if (piece.mirrors) add('mirrors', part(piece.mirrors), '', 'damage from a ghost beside you');
+  if (piece.brims) add('brims', signed(piece.brims), '', `${bothOf(piece)} at ${part(ENERGY_PATCHES.plenty)} energy or more`);
+  if (piece.drinks) add('drinks', `+${tenth(piece.drinks)}`, '', 'energy for a dash through an enemy');
   if (piece.finishes) add('finishes', `+${part(piece.finishes)}`, '', `damage below ${part(KEEN.low)} health`);
   if (grudge !== 1) add('grudge', signed(grudge - 1), '', 'Grudge');
   return facts;
@@ -86,7 +88,7 @@ function briefElement({ item, efficacy }: SlotBuild, element: Element): string |
   if (element === 'lightning') return `: jumps to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} damage, last hit +${tenth(LAST.lightning * efficacy)} and stuns`;
   return `: heals you for ${part(LIFE.steal.part)} of its damage`;
 }
-export const NAMES: Readonly<Record<string, string>> = { damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', efficacy: 'Efficacy', grudge: 'Grudge', steals: 'Life Steal', crits: 'Critical Hits', finales: 'Extra finishers', opens: 'Hit out of a dash', mirrors: 'Ghost beside you', finishes: `Below ${part(KEEN.low)} health` };
+export const NAMES: Readonly<Record<string, string>> = { damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', efficacy: 'Efficacy', grudge: 'Grudge', steals: 'Life Steal', crits: 'Critical Hits', finales: 'Extra finishers', opens: 'Hit out of a dash', mirrors: 'Ghost beside you', energy: 'Energy', gains: 'Each second in a fight', bleeds: 'Health for energy', brims: `With ${part(ENERGY_PATCHES.plenty)} energy`, drinks: 'Dash through an enemy', finishes: `Below ${part(KEEN.low)} health` };
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort]}</dt><dd>${f.changed ? `${f.was ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
 /** Whether more strength means damage, healing or both for this piece. */
@@ -120,6 +122,11 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
   if (change.finales) said.push(`one more hit after the last, with ${signed(finalePower(1, change.grander) - 1)} ${both} and ${signed(FINALE.reach - 1)} range`);
   if (change.opens) said.push('the first hit out of a dash is the last hit of the combo');
   if (change.mirrors) said.push(`a ghost beside you strikes the same way for ${part(change.mirrors)} of the damage`);
+  if (change.holds) said.push(`holds ${signed(change.holds)} energy`);
+  if (change.bleeds) said.push('your patches take health when your energy runs out');
+  if (change.brims) said.push(`${signed(change.brims)} ${both} while you have at least ${part(ENERGY_PATCHES.plenty)} of your energy`);
+  if (change.drinks) said.push(`through an enemy, it gives you ${tenth(change.drinks)} energy`);
+  if (change.drums) said.push(energyIn(item) === 'blue' ? `a Surge also hits everyone around you for ${Math.round(ENERGY_PATCHES.ring.damage * change.drums)} damage` : `${signed(ENERGY_PATCHES.rush * change.drums)} Speed for your main hand during a Rush`);
   if (change.finishes) said.push(`+${part(change.finishes)} damage to enemies below ${part(KEEN.low)} health`);
   if (change.grudge && all) said.push(`${signed(change.grudge)} Grudge`);
   return `: ${said.join(', ')}`;
@@ -217,6 +224,8 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
   if (info.passes) return 'No effect: point a charm at it, and its own arrow at a piece you wear.';
   if (full) return `No effect: ${name || 'that piece'} takes no more patches.`;
   if (at && PIECES[placed.item]?.change && ['mosquito', 'stag_beetle', 'lucky_penny', 'spinning_top', 'grasshopper', 'hand_mirror', 'prize_pumpkin'].includes(placed.item)) return `No effect: it only helps a main hand.`;
+  const only = ({ rain_barrel: 'pendant', kettle_drum: 'pendant', blood_thistle: 'pendant', swallow: 'boots', full_moon: 'main hand' } as { readonly [I in ItemId]?: string })[placed.item];
+  if (only) return `No effect: point its arrow at your ${only}.`;
   if (!at) return `No effect: point its arrow at ${placed.item === 'sun_button' ? 'gear or a patch' : 'a piece you wear'}.`;
   if (info.copies) return `No effect: it needs a charm behind it that helps ${name}.`;
   if (does.cores.boots?.placed === at.to && !does.cores.boots.element) return `No effect: the ${ITEMS[board.pieces[at.to!]!.item].name} have no damage, healing or range.`;
