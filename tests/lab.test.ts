@@ -1,7 +1,7 @@
 // The test pages at the prototype's address come from another build. If this breaks, the game's own page breaks with it.
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
-import { LAB, labOf } from '../src/rules/lab';
+import { homeOf, LAB, labOf } from '../src/rules/lab';
 import { page } from '../src/server/lab';
 
 const home = 'wimhollow.someone.workers.dev', at = `https://prototype-${home}`;
@@ -21,6 +21,8 @@ it('test pages show the lab, the game never does, and without the lab they still
   for (const url of [`${at}/`, `${at}/?alone`, `${at}/version.json`, `${at}/?test=feel&own`, `https://${home}/?test=feel`, `https://some-branch-${home}/?test=feel`]) expect((await ask(url)).text).toMatch(/^own/);
   expect(asked).toEqual([]);
   expect(labOf(`${LAB}-${home}`)).toBeNull();
+  // Old links lead there, and never on from there.
+  expect([`${LAB}-${home}`, `prototype-${home}`, home].map(homeOf)).toEqual([`prototype-${home}`, null, null]);
 
   for (const broken of [async () => new Response('error code: 1042', { status: 404 }), async () => { throw new Error('gone'); }]) { vi.stubGlobal('fetch', broken); expect((await ask(`${at}/?test=feel`)).text).toBe('own /'); }
 });

@@ -8,3 +8,5 @@ export const OWN = 'own';
 export const labOf = (host: string): string | null => { const main = /^prototype-(wimhollow\.[a-z0-9-]+\.workers\.dev)$/.exec(host)?.[1]; return main ? `${LAB}-${main}` : null; };
 /** Whether a page with this address shows the lab. The version file is asked for in the same way. */
 export const showsLab = (search: { has(name: string): boolean }) => search.has('test') && !search.has(OWN);
+/** The other way round: the prototype's address for the lab's own, or null anywhere else. */
+export const homeOf = (host: string): string | null => host.startsWith(`${LAB}-wimhollow.`) ? `prototype-${host.slice(LAB.length + 1)}` : null;

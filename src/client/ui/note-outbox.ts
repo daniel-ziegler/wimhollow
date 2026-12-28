@@ -7,6 +7,9 @@ export type Posted = { is: 'sent'; id: number } | { is: 'later' } | { is: 'pass'
 /** quick: a button's answer, which nobody follows. link: opens the same spot and setup again. */
 export interface Waiting { note: Note & { once: string }; link: string; quick: boolean; since: number }
 
+/** Whether a comment still waits in this browser, at this address. */
+export function hasWaiting(): boolean { try { return Object.keys(localStorage).some(key => key.startsWith(KEPT)); } catch { return false; } }
+
 export class Outbox {
   private readonly all = new Map<string, Waiting>();
   /** Those whose sender still looks at the box, and hears it there. */
