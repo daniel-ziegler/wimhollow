@@ -142,6 +142,7 @@
 .patchwork .element li.on { color: var(--ink); }
 .patchwork .element li.on > b { border: 2px solid var(--ink); background: var(--tag); color: var(--ink); }
 .patchwork .element .lacks { font-weight: 800; color: #4a2f16; }
+#hud .patchwork .element li:not(.on) .when { color: inherit; }
 .patchwork .element .next { margin-left: auto; cursor: help; }
 .patchwork .sum .chain > b { color: #17766a; }
 
