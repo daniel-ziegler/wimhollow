@@ -1,5 +1,5 @@
 // A world that runs in this page only: no server, no family code, nothing saved but your look. For trying things quickly.
-import { query, TEST, TRY } from './address';
+import { query, STAGE, TEST, TRY } from './address';
 import { drainPlayer } from '../rules/features/combat';
 import { finish as finishWartlock } from '../rules/features/ending';
 import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventure';
@@ -29,6 +29,7 @@ import { layOut } from '../rules/features/uses-try';
 import { tryHouse, tryWalls } from '../rules/features/house-try';
 import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
+import { beginStage, FIRST_STAGE, isStage } from '../rules/features/stages';
 import { Situation } from '../rules/features/situation';
 import { giveMoonPiece } from '../rules/features/market';
 import { DOOR, fromMarket } from '../rules/market';
@@ -36,7 +37,8 @@ import { traderSpot } from '../rules/features/trader';
 import { besideRiver } from '../rules/features/canoe';
 import { openTrail } from '../rules/features/guide';
 import { stepsOf } from '../rules/features/guide-steps';
-import { isLook } from '../rules/features/look';
+import { CHOICES, isLook } from '../rules/features/look';
+import { nameKey } from '../rules/protocol';
 import { isLone } from '../rules/lone-worlds';
 import { ADVENTURES, WORLDS, type WorldName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
@@ -62,7 +64,11 @@ const YARD = TRY.includes('show=craft');
 const CANOE = TRY.includes('show=canoe');
 /** There the rules have the same time of day as the picture, or no monsters would come. */
 const NIGHT = TRY.includes('show=night');
+/** Which stage of the game it begins at, for ?stages. null: the game as it is. */
+const FROM = isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
 type Notes = SavedAdventure['notes'];
+/** Whoever has never picked a look goes straight to the stage in the first one of each. It isn't kept, so the real game still asks. */
+const plainLook = (): Notes => [[`look:${nameKey('You')}`, Object.fromEntries(Object.keys(CHOICES).map(choice => [choice, 0]))]];
 function keptLook(): Notes { try { const kept = localStorage.getItem(LOOK); return kept && !__TRY__ ? JSON.parse(kept) as Notes : []; } catch { return []; } }
 function keepLook(notes: Notes | null) {
   if (TRY) return;
@@ -79,6 +85,8 @@ export class Alone {
   /** Endless waves, while they last. */
   private endless: Endless | null = null;
   private last = performance.now();
+  /** While a stage is made ready, how far the rules are behind the clock, in milliseconds. */
+  private behind = 0;
 
   /** map: the land, which the page has already made. Making it takes long, and nobody changes it: what people fell and clear is kept elsewhere. */
   constructor(private readonly name: WorldName, private readonly map: WorldMap, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }) {
@@ -102,8 +110,9 @@ export class Alone {
     if (TRY.includes('show=chopping')) at ??= { x: 125.6, z: 126.9 };
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
-    this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: keptLook() }, {
-      now: () => (NIGHT ? clock() : Date.now()), moment, random: Math.random, ...(__TRY__ && { think: thinkHere() }), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
+    const kept = keptLook();
+    this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: FROM && !kept.length ? plainLook() : kept }, {
+      now: () => (NIGHT ? clock() : Date.now() - this.behind), moment, random: Math.random, ...(__TRY__ && { think: thinkHere() }), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
       // Copied, as a connection would, so that the page can't share memory with the rules.
       failed: (what, error) => console.error(`Error in ${what}`, error),
       cleared: chunks => { if (arrived) tell({ t: 'cleared', chunks: structuredClone(chunks) }); },
@@ -118,6 +127,12 @@ export class Alone {
     if (FEEL && this.adventure) prepareFeel(this.adventure, this.you);
     if (OFFHANDS && this.adventure) prepareOffhands(this.adventure, this.you);
     if (BETWEEN && this.adventure) prepareBetween(this.adventure, this.you);
+    if (FROM && this.adventure) {
+      const { adventure } = this;
+      this.behind = 3000;
+      beginStage(adventure, this.you, FROM, ms => { for (let t = 0; t < ms; t += STEP_MS) { this.behind = Math.max(0, this.behind - STEP_MS); this.world.step(STEP_MS); adventure.step(); } });
+      this.behind = 0;
+    }
     const { id, look, x, z, facing } = this.you;
     tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [...this.world.land.felled], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
