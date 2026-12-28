@@ -9,7 +9,7 @@ import { isWeapon, WEAPONS } from './combat';
 import type { Feature } from './feature';
 
 /** In milliseconds. lead: from a ghost's first moment until it strikes. gap: the next one comes at least this much later, so that many go off like a ripple. most: but none waits longer than this. shows: how many ghosts one strike shows, only for trying how many look. */
-export const ECHO = { lead: 230, gap: 75, most: 450, shows: 1 };
+export const ECHO = { lead: 320, gap: 75, most: 420, shows: 1 };
 
 /** What the browser hears. x, z, dir: where they stood and which way it goes. to: whom it is for. slot: which piece it uses, and move: which of its moves. wait: until it begins. beside: it stays at their side and goes the same way. */
 export interface EchoNews { by: number; x: number; z: number; dir: number; to: { x: number; z: number } | null; item: ItemId; slot: WearSlot; move: number; element: Element | null; wait: number; lead: number; beside?: true }
