@@ -21,6 +21,8 @@ const FULL = 0.42;
 const HELD = 90;
 /** How much of someone's own way the fire goes along with. The blow gives it its shape, and walking or a dash only bends it: at 0 they would draw it out into lines. */
 const RIDES = 0.65;
+/** How much sooner it goes out once the blade no longer feeds it, for each millisecond since then. */
+const STARVES = 3;
 /** Over how many tiles it runs out to a point where it begins or stops. */
 const RUNS_OUT = 0.6;
 
@@ -29,12 +31,14 @@ const VERTEX = /* glsl */`${UNDER} in vec4 aWay; in float aEnd; out vec4 vWay; o
 const FIRE = /* glsl */`in vec4 vWay; in float vUnder, vEnd; uniform float uLong, uTorn, uLicks, uEmbers, uMany, uFuller, uTaper;
 void main() {
   float s = vWay.x, y = vWay.y, old = clamp(vWay.z, 0., 1.), T = uTime; float strong = vWay.w; if (strong <= .01) discard;
-  // Long streaks that lie along the way, with finer ones in them. Each goes out in its own time, so it comes apart into tongues.
+  // Long streaks that lie along the way, with finer ones in them. They give it its colors.
   float streak = ns(vec2(s*1.5*uGrain + T*1.1, y*6.5*uGrain + 3.)), fine = ns(vec2(s*4.2*uGrain + T*3.4, y*11.*uGrain + 40.)), n = streak*.68 + fine*.32;
   float lick = ns(vec2(s*3.2 + T*2.4, 4.)), outer = y + uLicks*lick*(.1 + 1.35*old), inner = uLong*(1. - .55*uTaper*pow(old, .6) + .34*uTorn*(ns(vec2(s*1.3 - T*.5, 8.)) - .5)*smoothstep(0., .4, old)) - y - .05; inner = min(inner, vEnd - y - .02); // It ends by itself before the shape that it is drawn on does.
-  float edge = min(outer/.13, inner/.3), h = min(1.05, edge) + uFuller*clamp(edge, 0., 1.) + (n - .5)*1.5*uTorn*(.3 + old) - old*1.12 - (1. - strong)*1.1;
-  // Late, only the longest streaks would be left, as thin lines. So gaps open along the way, and what is thin goes out first.
-  h -= smoothstep(.28, .75, old)*(.45 + .8*uTorn*smoothstep(.35, .75, ns(vec2(s*2.6*uGrain, 21.))));
+  float edge = min(outer/.13, inner/.3), row = ns(vec2(y*2.4*uGrain + 3., s*.22 + T*.4)), h = min(1.05, edge) + uFuller*clamp(edge, 0., 1.) - old*1.05 - (1. - strong)*1.1;
+  // It goes out from its far end toward the blade, in some rows earlier than in others, which makes long tongues. A row never goes out in its middle first. So nothing ever comes off the fire.
+  h -= 2.8*smoothstep(0., .4, old - (.52 - .3*min(uTorn, 1.5)*(1. - 1.5*row)));
+  // The streaks only show inside of it, and never open a gap.
+  if (h > 0.) h = max(min(h, .07), h + (n - .5)*1.5*uTorn*(.3 + old)*smoothstep(.05, .5, h));
   // What is left of it at the end: a few embers.
   vec3 c = cell(vec2(s*4.6 - T*.4, y*6.)); float big = .3*uEmbers*smoothstep(.3, .55, old)*(1. - smoothstep(.7, 1., old))*step(1. - .19*uMany, c.z); big = min(big, 6.*min(y + uLicks*1.45, vEnd - y)); float d = big - length((c.xy - vec2(s*4.6 - T*.4, y*6.))*vec2(1., .8));
   if (d > 0. && h <= 0. && y < uLong) h = .27 + 2.*d;
@@ -85,10 +89,10 @@ export class Blaze {
     while (all.length > MOST || (all.length > 2 && all[1]!.ms < ms - lasts)) all.shift();
     const newest = all.at(-1)!; this.mesh.visible = all.length > 1 && all.some(m => m.strong > 0.01);
     if (!this.mesh.visible) { if (newest.along > 100) all.length = 0; return 0; }
-    const long = newest.low.distanceTo(newest.tip), first = Math.max(all[0]!.ms, ms - lasts), lick = licks * 1.45 + 0.02; let k = 0;
+    const oldOf = (age: number) => Math.min(1, age < full ? FULL * age / full : FULL + (1 - FULL) * (age - full) / out), long = newest.low.distanceTo(newest.tip), first = Math.max(all[0]!.ms, ms - lasts), lick = licks * 1.45 + 0.02; let k = 0;
     for (let i = 0; i <= STEPS; i++) {
       const t = first + (ms - first) * i / STEPS; while (k < all.length - 2 && all[k + 1]!.ms < t) k++;
-      const p = all[k]!, q = all[k + 1]!, u = clamp((t - p.ms) / (q.ms - p.ms)), age = ms - t, old = age < full ? FULL * age / full : FULL + (1 - FULL) * (age - full) / out, strong = p.strong + (q.strong - p.strong) * u, along = p.along + (q.along - p.along) * u;
+      const p = all[k]!, q = all[k + 1]!, u = clamp((t - p.ms) / (q.ms - p.ms)), age = ms - t, old = oldOf(age), strong = p.strong + (q.strong - p.strong) * u, along = p.along + (q.along - p.along) * u;
       pivot.lerpVectors(p.pivot, q.pivot, u).lerp(body, RIDES); around(p.low, q.low, u, low); around(p.tip, q.tip, u, tip);
       // It goes on with the blade for a moment, and the air soon holds it back. So it stays closer behind a blade that is fast, and runs past one that stops.
       const on = BLAZE.carry * HELD * (1 - Math.exp(-age / HELD)); low.addScaledVector(b.lerpVectors(p.goesLow, q.goesLow, u), on); tip.addScaledVector(b.lerpVectors(p.goes, q.goes, u), on);
@@ -110,6 +114,8 @@ export class Blaze {
     // Where fire begins or stops along the way, it runs out to a point. It would end there in a straight line as long as the blade otherwise. Its newest end stays, because it joins the fire on the blade.
     const runOut = (i: number, from: number) => { const most = way.getW(from * 2) + Math.abs(way.getX(i * 2) - way.getX(from * 2)) / RUNS_OUT; if (way.getW(i * 2) > most) { way.setW(i * 2, most); way.setW(i * 2 + 1, most); } };
     way.setW(0, 0); way.setW(1, 0); for (let i = 1; i <= STEPS; i++) runOut(i, i - 1); for (let i = STEPS - 1; i >= 0; i--) runOut(i, i + 1);
+    // What no longer hangs together with the fire on the blade isn't fed any more, and goes out much sooner. So a trail never leaves patches in the air.
+    for (let i = STEPS, more = 0, gap = true; i >= 0; i--) { const age = (ms - first) * (1 - i / STEPS), burns = way.getW(i * 2) > 0.12; if (burns && gap) more = age * STARVES; gap = !burns; if (more > 0) { const old = oldOf(age + more); way.setZ(i * 2, old); way.setZ(i * 2 + 1, old); } }
     this.at.needsUpdate = this.way.needsUpdate = this.end.needsUpdate = true;
     const u = this.mesh.material.uniforms; u.uLong!.value = long * wide; u.uTorn!.value = BLAZE.torn * how.torn; u.uLicks!.value = licks; u.uEmbers!.value = BLAZE.embers * how.embers; u.uMany!.value = how.many; u.uTaper!.value = 1 / Math.max(1, how.wide); u.uFuller!.value = Math.log2(how.thick) * 0.3;
     return newest.strong;
