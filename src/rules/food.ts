@@ -39,14 +39,22 @@ export const BUFFS = {
   steady: { raw: 1, twice: 2, strong: 2, baked: 2 },
   /** So many little stars circle them and shoot at enemies, see features/stars.ts. No plant has it. */
   stars: { raw: 3, twice: 3, strong: 3, baked: 3 },
+  /** The next so many wild plants, rocks and trees give BOUNTY times as much. Each one makes it one less. No plant has it. */
+  bounty: { raw: 10, twice: 10, strong: 10, baked: 10 },
   /** A bee follows them and helps what grows in planters, see features/bee.ts. No plant has it. */
   bee: { raw: 1, twice: 1, strong: 1, baked: 1 },
+  /** Small enemies go for them before anybody else, every few hits strike all around them, and every few hits they take are softer, see features/larder.ts. No plant has these. */
+  lures: { raw: 1, twice: 1, strong: 1, baked: 1 },
+  whirls: { raw: 1, twice: 1, strong: 1, baked: 1 },
+  softens: { raw: 1, twice: 1, strong: 1, baked: 1 },
 } as const satisfies Record<string, { raw: number; twice: number; strong: number; baked: number }>;
 export type BuffId = keyof typeof BUFFS;
 export const BUFF_IDS = Object.keys(BUFFS) as BuffId[];
 export const isBuffId = (value: unknown): value is BuffId => typeof value === 'string' && Object.hasOwn(BUFFS, value);
 /** How far the light of someone who glows reaches, in tiles, for each point of `glows`. */
 export const GLOWS = 3.5;
+/** How many times as much something gives while `bounty` works. Rare finds and seeds stay as they are. */
+export const BOUNTY = 3;
 /** On top of `crits` at night. */
 export const NIGHT_CRITS = 0.05;
 export const isNight = (now: number) => phaseAt(now).phase === 'night';
@@ -126,7 +134,12 @@ const LIST = {
   squash_roast: dish('squash_roast'),
   tiptoe_fritters: dish('tiptoe_fritters'),
   shooting_star_pie: dish('shooting_star_pie'),
+  harvest_moon_crepes: dish('harvest_moon_crepes'),
+  hog_biscuits: dish('hog_biscuits'),
   honey_carrots: dish('honey_carrots'),
+  picnic_skillet: dish('picnic_skillet'),
+  whirly_omelet: dish('whirly_omelet'),
+  cloud_fondue: dish('cloud_fondue'),
 } satisfies { readonly [I in ItemId]?: Food };
 /** A boosted dish does the same for longer. One that only heals goes on healing for as long. */
 const boosted = (food: Food): Food => (food.does ? { ...food, lasts: food.lasts * LONGER } : only({ ...food.heals!, times: food.heals!.times * LONGER }));

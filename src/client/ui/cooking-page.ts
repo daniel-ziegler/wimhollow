@@ -2,7 +2,7 @@
 // It comes with the recipe book, see giveBook in rules/features/cooking.ts. ui/features/cooking.ts hears from the server, and ui/features/bag.ts shows the page.
 import { boostOf, cookLevel, COOKS } from '../../rules/cooks';
 import { WATER } from '../../rules/crops';
-import { DISH_IDS, DISHES, EMPTY_BOOK, INGREDIENTS, isFromEnemies, isIngredient, isPlatter, PLACES, type Book, type DishId, type Ingredient } from '../../rules/dishes';
+import { DISH_IDS, DISHES, EMPTY_BOOK, INGREDIENTS, isFromEnemies, isIngredient, isPlatter, PLACES, POT, type Book, type DishId, type Ingredient } from '../../rules/dishes';
 import { BUFF_OF, FOODS, isFood, MOST_FOODS, type BuffId } from '../../rules/food';
 import { holds, ITEMS, listItems, RECIPES, type ItemId, type Items } from '../../rules/items';
 import { HOME_IDS, HOMES } from '../../rules/planters';
@@ -19,11 +19,12 @@ export const cookbook = { book: EMPTY_BOOK as Book, has: false, learned: 0, rose
 export const knowsDish = (id: DishId) => cookbook.book.made.includes(id) || cookbook.book.pages.includes(id);
 
 export const mixOf = (id: DishId): Items => { const all: { [I in Ingredient]?: number } = {}; for (const one of DISHES[id].mix) all[one] = (all[one] ?? 0) + 1; return all; };
+const isTwice = (id: DishId) => new Set(DISHES[id].mix).size < POT;
 /** Where to find out about a dish that nobody knows yet. */
 export function whereToFind(id: DishId): string {
   const { page, mix } = DISHES[id], caught = mix.find(isFromEnemies);
   if (caught) return `${ITEMS[caught].name} goes in, which an enemy drops, and two of the same plant.`;
-  if (DISHES[id].special) return 'A Starlit Fruit goes in. Try it with two different berries.';
+  if (DISHES[id].special) return isTwice(id) ? 'A Starlit Fruit goes in. Try it with two of the same grain.' : 'A Starlit Fruit goes in. Try it with two different berries.';
   return isPlatter(id) ? 'Three of the same thing.' : page ? `Its page may turn up ${page === 'forest' || page === 'hollow' ? `while you explore ${PLACES[page]}` : `after you beat ${PLACES[page]}`}. Or guess the mix yourself.` : 'No page tells of this one. Try things out!';
 }
 
@@ -93,7 +94,7 @@ export function howToCook(): string {
     ${part('pail', '3. Water', `Craft a pail, fill it at a pond and water your plants once a day. After ${WATER.most} days of water they grow ${WATER.quicker * WATER.most === 1 ? 'twice as fast' : `${Math.round(WATER.quicker * WATER.most * 100)}% faster`}.`, 'A dry plant never dies. It only takes longer.')}
     ${part('cooking_fire', '4. Cook', `Craft a Cooking Fire (${listItems(fire).map(([item, n]) => `${n} ${item === 'branch' ? 'branches' : item === 'stone' ? 'stones' : ITEMS[item].name}`).join(' and ')}), put it down and open it. Put in three ingredients and press the button.`, 'Three of the same plant always make a dish. Then try mixes: with two of the same plant, its buff is the stronger one. If a mix doesn’t work, you get everything back.')}
     ${part('dewberry_compote', '5. Eat', 'Star berries heal you, and so do dishes with one in them. Every other plant has a buff of its own.', `Take food in hand and eat it at any time. A raw plant helps you for ${minutes(FOODS.dewberry.lasts)} minutes, a dish for ${minutes(Math.min(...lasts))} to ${minutes(Math.max(...lasts))}.`, `Up to ${MOST_FOODS} different foods work at once. Eating the same one again starts its time over.`)}
-    <section class="wide"><h4>Pot, pan, board or oven</h4><p>Click one at your station to see what is made there. Your mix goes to the right place by itself, and the button says which: Cook, Fry, Chop or Bake.</p><p>At first you only have the pot. Press Upgrade at your station to see what the next step needs:</p><ol>${steps}</ol></section>
+    <section class="wide"><h4>Pot, pan, board or oven</h4><p>Click one at your station to see what is made there. Your mix goes to the right place by itself, and the button says which: Cook, Fry, Chop or Bake.</p><p>In the pan, press it once when the ring closes. A good flip makes a boosted dish more likely, and a missed one costs nothing.</p><p>At first you only have the pot. Press Upgrade at your station to see what the next step needs:</p><ol>${steps}</ol></section>
     <section class="wide"><h4>If a mix doesn’t work</h4><p>Sometimes you hear that two of your ingredients go well together. Leave those two in and try another plant as the third.</p><p>Recipe pages turn up while you explore and after you beat a boss. You can make a dish before you find its page.</p></section>
     <section class="wide"><h4>Special dishes</h4><p><b>Spice:</b> from the ${STATION[SEASONS_FROM - 1]!.name} on, you can add a spice after your three ingredients. Each one adds a small trick. You never need one: just press the button without it.</p><p><b>Starlit fruit:</b> a rare find among your harvests, for the most special dishes.</p><p><b>From enemies:</b> some enemies drop something to cook with, such as honey. Each goes into a special dish with two of the same plant.</p><p>Only one special dish works at a time.</p><p><b>Boosted:</b> now and then a dish comes out shining and lasts ${LONGER === 2 ? 'twice' : `${LONGER} times`} as long. This happens more often the better you cook and the further your station has grown. Every dish teaches you, and a new one teaches the most.</p></section>
   </div>`;

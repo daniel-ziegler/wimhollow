@@ -8,7 +8,7 @@ export const DISH_IDS = Object.keys(DISH_ITEMS) as DishId[];
 export const isDishId = (value: unknown): value is DishId => typeof value === 'string' && Object.hasOwn(DISH_ITEMS, value);
 
 /** What enemies drop for cooking, see INGREDIENTS_OF in features/drops.ts. Each goes into one special dish. */
-export const FROM_ENEMIES = ['grumble_honey'] as const;
+export const FROM_ENEMIES = ['pilfered_sausage', 'grumble_honey', 'scrambled_egg', 'cloud_cheese'] as const;
 /** What the pot takes: every plant that people can eat. Each has at least a dish of three of its kind, except the starlit fruit, which is for special dishes, as is what enemies drop. */
 export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'lantern_gourd', 'bilberry', 'button_squash', 'moon_truffle', 'heartbeet', 'buckwheat', 'edelweiss', 'starlit_fruit', ...FROM_ENEMIES] as const;
 export type Ingredient = (typeof INGREDIENTS)[number];
@@ -70,10 +70,16 @@ export const DISHES: Readonly<Record<DishId, Dish>> = {
   foragers_hash: { mix: ['unicorn_carrot', 'unicorn_carrot', 'moonmorel'], how: 'pan' },
   squash_roast: { mix: ['acorn_squash', 'acorn_squash', 'bellsquash'], how: 'pan' },
   tiptoe_fritters: { mix: ['button_squash', 'button_squash', 'cloudberry'], how: 'pan' },
+  // Also a treat for thistlehogs, see TREATS in features/hogs.ts.
+  hog_biscuits: { mix: ['buckwheat', 'buckwheat', 'unicorn_carrot'], how: 'pan' },
   // With a starlit fruit.
   shooting_star_pie: { mix: ['dewberry', 'cloudberry', 'starlit_fruit'], how: 'oven', special: { stars: 3 } },
+  harvest_moon_crepes: { mix: ['buckwheat', 'buckwheat', 'starlit_fruit'], how: 'pan', special: { bounty: 10 } },
   // With something from an enemy, and two of a plant.
   honey_carrots: { mix: ['grumble_honey', 'unicorn_carrot', 'unicorn_carrot'], how: 'pan', special: { bee: 1 } },
+  picnic_skillet: { mix: ['pilfered_sausage', 'acorn_squash', 'acorn_squash'], how: 'pan', special: { lures: 1 } },
+  whirly_omelet: { mix: ['scrambled_egg', 'button_squash', 'button_squash'], how: 'pan', special: { whirls: 1 } },
+  cloud_fondue: { mix: ['cloud_cheese', 'heartbeet', 'heartbeet'], how: 'pot', special: { softens: 1 } },
 };
 
 /** The same mix always reads the same, whatever went in first. */
@@ -115,3 +121,5 @@ export const EMPTY_BOOK: Book = { made: [], pages: [], tried: [] };
 /** Milliseconds: each ingredient hops in this long after the one before, then it simmers, then the lid of steam opens. */
 export const COOKING = { hop: 420, simmer: 3000, reveal: 1300 } as const;
 export const COOK_MS = COOKING.hop * POT + COOKING.simmer + COOKING.reveal;
+/** What fries can be flipped once, `at` milliseconds after it goes on. Within `good` of that, a boosted dish is `luck` likelier. Missing it costs nothing. `slack`: how long the message may take. */
+export const FLIP = { at: COOKING.hop * POT + 1700, ring: 1200, good: 230, slack: 600, luck: 0.2 } as const;

@@ -39,6 +39,9 @@ export const WISHES = {
   pie: special('three_berry_pie', 'One pie, three berries, and no two of them alike.', { starlit_fruit: 1, edelweiss_seed: 1 }),
   stuffed: special('stuffed_squash', 'Hollow out a bellsquash. A mushroom goes in, something juicy goes in, and then all of it goes in the oven.', { starlit_fruit: 1, rose_truffle_seed: 1 }),
   glazed: special('honey_carrots', 'Carrots that shine with honey, two for every spoonful, hot from the pan! The honey is the hard part, because the Grumblehive guards it.', { edelweiss_seed: 1, amber: 2 }),
+  skillet: special('picnic_skillet', 'My picnic basket was robbed on the road. If you catch the thief, fry the sausage with two acorn squashes.', { rose_truffle_seed: 1, amber: 2 }),
+  omelet: special('whirly_omelet', 'Have you seen the Whirligills in the Hollow? Their eggs come scrambled! Two button squashes with that, please.', { edelweiss_seed: 1, amber: 2 }),
+  fondue: special('cloud_fondue', 'Up on the mountain there’s a cheese as soft as wool. Melted in a pot, with two heartbeets to dip.', { rose_truffle_seed: 1, amber: 3 }),
 } as const satisfies Record<string, Wish>;
 export type WishId = keyof typeof WISHES;
 export const WISH_IDS = Object.keys(WISHES) as WishId[];
