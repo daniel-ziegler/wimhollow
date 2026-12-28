@@ -1,8 +1,10 @@
 // The order of the patches as somebody may want it, for the page where people try and change it (/?test=patches). Nothing here reaches the real game: that goes by patch-order.ts and features/patch-steps.ts.
 // Whoever approves an order there sends it, and then those two are changed by hand.
-import type { ItemId } from './items';
+import { isItemId, type ItemId } from './items';
 import { needsPendant, isPatch, KINDS, PIECES, roomOf, TAGS, type Tag } from './patchwork';
-import { PATCH_PARTS, PATCH_STEPS, type PatchStep, type StepId } from './patch-order';
+import { PATCH_PARTS, PATCH_STEPS, stepOfPatch, type PatchStep, type StepId } from './patch-order';
+
+export const pocketsAt = (level: number) => 1 + level;
 
 /** What opens a step. Each but the Needle also waits until people have beaten 5 enemies with a patch of the step before.
  * level: they are at least at that one. has: what they own by then. */
@@ -10,16 +12,16 @@ interface Opening { says: string; short: string; level?: number; has?: ItemId; n
 export const TRIGGERS = {
   needle: { says: 'You get the Needle, right after the Seamantis', short: 'the Needle', level: 1 },
   used: { says: 'You have used the step before', short: 'using the step before' },
-  shrine: { says: 'Your first shrine, with a 3rd pocket', short: 'your first shrine', level: 2 },
-  level3: { says: 'Level 3, with 4 pockets', short: 'level 3', level: 3 },
-  level4: { says: 'Level 4, with 5 pockets', short: 'level 4', level: 4 },
-  level5: { says: 'Level 5, with 6 pockets', short: 'level 5', level: 5 },
+  shrine: { says: `Your first shrine, with ${pocketsAt(2)} pockets`, short: 'your first shrine', level: 2 },
+  level3: { says: `Level 3, with ${pocketsAt(3)} pockets`, short: 'level 3', level: 3 },
+  level4: { says: `Level 4, with ${pocketsAt(4)} pockets`, short: 'level 4', level: 4 },
+  level5: { says: `Level 5, with ${pocketsAt(5)} pockets`, short: 'level 5', level: 5 },
   blue: { says: 'Your first pendant, from the Wartlock', short: 'your first pendant', level: 5, has: 'blue_pendant' },
   shift: { says: 'You have used Shift 5 times', short: 'using Shift', level: 5, needs: 'blue_pendant' },
-  level6: { says: 'Level 6, with 7 pockets', short: 'level 6', level: 6 },
-  level7: { says: 'Level 7, with 8 pockets', short: 'level 7', level: 7 },
+  level6: { says: `Level 6, with ${pocketsAt(6)} pockets`, short: 'level 6', level: 6 },
+  level7: { says: `Level 7, with ${pocketsAt(7)} pockets`, short: 'level 7', level: 7 },
   yellow: { says: 'The yellow pendant, from the Bellwether', short: 'the yellow pendant', level: 8, has: 'yellow_pendant' },
-  level9: { says: 'Level 9, with 10 pockets', short: 'level 9', level: 9 },
+  level9: { says: `Level 9, with ${pocketsAt(9)} pockets`, short: 'level 9', level: 9 },
 } as const satisfies Record<string, Opening>;
 export type Trigger = keyof typeof TRIGGERS;
 const openingOf = (trigger: Trigger): Opening => TRIGGERS[trigger];
@@ -34,7 +36,10 @@ export interface PlanStep { id: StepId; trigger: Trigger; comes: Comes; /** So m
 export interface Plan { steps: PlanStep[]; /** Patches that nobody gets. */ aside: ItemId[] }
 
 const OPENS: Record<StepId, Trigger> = { first: 'needle', tricks: 'used', elements: 'shrine', price: 'level4', energy: 'blue', chains: 'shift', neighbours: 'level6', collections: 'yellow', benders: 'used' };
-export const suggestion = (): Plan => ({ steps: (PATCH_STEPS as readonly (PatchStep & { id: StepId })[]).map(({ id, first, next = [], others }) => ({ id, trigger: OPENS[id], comes: 'choose', first: first.length, patches: [...first, ...next, ...others] })), aside: [] });
+/** Every patch in the game. */
+export const PATCHES: readonly ItemId[] = (Object.keys(PIECES) as ItemId[]).filter(isPatch);
+/** A patch that has no step yet is set aside, so that the page shows it all the same. */
+export const suggestion = (): Plan => ({ steps: (PATCH_STEPS as readonly (PatchStep & { id: StepId })[]).map(({ id, first, next = [], others }) => ({ id, trigger: OPENS[id], comes: 'choose', first: first.length, patches: [...first, ...next, ...others] })), aside: PATCHES.filter(p => !stepOfPatch(p)) });
 /** The one new idea of each step. */
 export const IDEAS: Record<StepId, string> = {
   first: 'A patch beside your gear makes it better.',
@@ -51,25 +56,54 @@ export const nameOfStep = (id: StepId) => PATCH_STEPS.find(s => s.id === id)!.na
 
 /** As text for an address, without anything that would have to be escaped. */
 export const planText = ({ steps, aside }: Plan) => [...steps.map(s => [s.id, s.trigger, s.comes, s.first, s.patches.join('.')].join('-')), aside.join('.')].join('*');
-/** Reads it back. null if it isn't one, or a patch is missing or in it twice. */
-export function readPlan(text: unknown): Plan | null {
+/** Reads one, whatever the game had then. Null if it isn't one. */
+function parse(text: unknown): Plan | null {
   if (typeof text !== 'string' || text.length > 4000) return null;
-  const parts = text.split('*'), all = suggestion(), known = new Set<string>(all.steps.flatMap(s => s.patches)), itemsOf = (list: string) => list.split('.').filter(Boolean) as ItemId[];
-  const aside = itemsOf(parts.pop()!), steps: PlanStep[] = [];
+  const parts = text.split('*'), now = suggestion(), seen = new Set<ItemId>();
+  const itemsOf = (list: string) => list.split('.').filter((p): p is ItemId => isItemId(p) && isPatch(p) && !seen.has(p) && !!seen.add(p));
+  const last = parts.pop()!, steps: PlanStep[] = [];
   for (const part of parts) {
-    const [id = '', trigger = '', comes = '', first = '', list = ''] = part.split('-');
-    if (!all.steps.some(s => s.id === id) || !Object.hasOwn(TRIGGERS, trigger) || !Object.hasOwn(COMES, comes) || !/^\d$/.test(first)) return null;
-    steps.push({ id: id as StepId, trigger: trigger as Trigger, comes: comes as Comes, first: Number(first), patches: itemsOf(list) });
+    const [id = '', trigger = '', comes = '', first = '', list = ''] = part.split('-'), step = now.steps.find(s => s.id === id);
+    if (!step || steps.some(s => s.id === id) || !/^\d$/.test(first)) continue;
+    steps.push({ id: step.id, trigger: Object.hasOwn(TRIGGERS, trigger) ? trigger as Trigger : step.trigger, comes: Object.hasOwn(COMES, comes) ? comes as Comes : step.comes, first: Number(first), patches: itemsOf(list) });
   }
-  const has = [...steps.flatMap(s => s.patches), ...aside];
-  return new Set(steps.map(s => s.id)).size === all.steps.length && steps.length === all.steps.length && has.length === known.size && new Set(has).size === has.length && has.every(p => known.has(p)) ? { steps, aside } : null;
+  return steps.length ? { steps, aside: itemsOf(last) } : null;
 }
+/** Orders kept before the page wrote down what it had suggested to them: these two have moved since. */
+const MOVED: { readonly [P in ItemId]?: StepId } = { shadow_patch: 'benders', radiance_patch: 'benders' };
+/** Brings an order up to the patches and steps that the game has now, and says which steps that changed. What somebody moved stays where they put it.
+ * base: what was suggested when they made it. A patch that still lies where it was suggested then goes along with the suggestion. */
+export function renewed(plan: Plan, base: Plan | null): { plan: Plan; touched: StepId[]; joined: ItemId[] } {
+  const now = suggestion(), touched = new Set<StepId>(), joined: ItemId[] = [], steps = plan.steps.map(s => ({ ...s, patches: [...s.patches] })), aside = [...plan.aside];
+  now.steps.forEach((step, i) => { if (!steps.some(s => s.id === step.id)) { const before = now.steps.slice(0, i).reverse().find(b => steps.some(s => s.id === b.id)); steps.splice(before ? steps.findIndex(s => s.id === before.id) + 1 : 0, 0, { ...step, patches: [] }); touched.add(step.id); } });
+  const homeIn = (all: readonly PlanStep[], patch: ItemId) => all.find(s => s.patches.includes(patch));
+  const out = (step: PlanStep, patch: ItemId) => { const i = step.patches.indexOf(patch); step.patches.splice(i, 1); if (i < step.first) step.first--; touched.add(step.id); };
+  for (const step of steps) {
+    for (const patch of [...step.patches]) if (!homeIn(now.steps, patch) && !now.aside.includes(patch)) out(step, patch);
+    const then = base?.steps.find(s => s.id === step.id), next = now.steps.find(s => s.id === step.id)!;
+    if (then && step.trigger === then.trigger && step.trigger !== next.trigger) { step.trigger = next.trigger; touched.add(step.id); }
+    if (then && step.comes === then.comes && step.comes !== next.comes) { step.comes = next.comes; touched.add(step.id); }
+  }
+  for (const next of now.steps) next.patches.forEach((patch, i) => {
+    const home = homeIn(steps, patch), old = base ? homeIn(base.steps, patch)?.id : MOVED[patch], to = steps.find(s => s.id === next.id)!;
+    if (home ? home === to || home.id !== old : aside.includes(patch)) return;
+    if (home) out(home, patch); else joined.push(patch);
+    // Behind the one that the suggestion has before it.
+    const before = next.patches.slice(0, i).reverse().find(p => to.patches.includes(p)), at = before ? to.patches.indexOf(before) + 1 : 0;
+    to.patches.splice(at, 0, patch); if (at < to.first || i < next.first && to.first < next.first) to.first++;
+    touched.add(to.id);
+  });
+  for (const step of steps) step.first = Math.max(step.patches.length ? 1 : 0, Math.min(step.first, step.patches.length));
+  return { plan: { steps, aside: [...aside.filter(p => homeIn(now.steps, p) || now.aside.includes(p)), ...now.aside.filter(p => !aside.includes(p) && !homeIn(steps, p))] }, touched: [...touched], joined };
+}
+/** Reads an order back, with the patches that the game has now. base: the text of what was suggested when it was made. */
+export function readRenewed(text: unknown, base?: unknown) { const plan = parse(text); return plan && renewed(plan, parse(base)); }
+export const readPlan = (text: unknown): Plan | null => readRenewed(text)?.plan ?? null;
 
 /** What somebody has when a step opens. */
 export interface Stand { wear: ItemId[]; level: number; /** Every patch of the steps before, the newest first. */ before: ItemId[]; /** Those that they are likely to have: all that explain a step, and LIKELY more of each. */ likely: ItemId[]; /** The ones that this step opens with. */ first: ItemId[]; foes: string }
 /** A guess: nobody has every patch of a step before the next one opens. */
 const LIKELY = 2;
-export const pocketsAt = (level: number) => 1 + level;
 export function standAt({ steps }: Plan, at: number): Stand {
   let level = 1, pendant: ItemId | null = null;
   for (const { trigger } of steps.slice(0, at + 1)) {

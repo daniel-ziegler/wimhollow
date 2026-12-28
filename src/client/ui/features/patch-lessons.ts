@@ -7,6 +7,6 @@ import type { StartScreen } from './screen';
 
 export const patchLessons: StartScreen = app => {
   patchTour(app);
-  patchPlan();
+  if (patchPlan()) return {};
   return { news(news) { hearTags((news as unknown as StepsNews).tags); } };
 };
