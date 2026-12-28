@@ -18,9 +18,10 @@ interface Line {
 }
 
 const INTRO = ['intro'] as const, WIDE = ['wide'] as const, GEAR = ['intro', 'wide'] as const, SMALL = ['small'] as const, ALL = ['intro', 'wide', 'small'] as const;
-const OPENS = 'The opening', TRAIL = 'The first trail, when you come close to him. He hovers over what comes next', ANY = 'At any time', AFTER = 'After the first trail', MAIN = 'Only in the main world', OLD = 'Only in the old, small world', HOW = 'How to find things';
+const OPENS = 'The opening', TRAIL = 'The first trail, when you come close to him. He hovers over what comes next', ANY = 'At any time', AFTER = 'After the first trail', FREE = 'Once you beat the Seamantis', MAIN = 'Only in the main world', OLD = 'Only in the old, small world', HOW = 'How to find things';
 const THING = { thing: 'Wooden Sword' };
 const go = (where: string, ...rows: string[]) => ({ part: TRAIL, when: where + ' (each row is another thing he says there, in turn)', in: INTRO, rows: true, text: rows.join('\n') }) as const;
+const now = (goal: string, text: string) => ({ part: FREE, when: `You click on him, and your goal is ${goal}`, in: GEAR, text }) as const;
 const how = (thing: string, text: string, where: readonly WimWorld[] = GEAR) => ({ part: HOW, when: `Under the list of what you still need: ${thing}`, in: where, text }) as const;
 
 /** The ids are saved, so never rename one. One whose words are gone from the game can go. */
@@ -56,7 +57,18 @@ export const WIM_LINES = {
   'make.hand': { part: ANY, when: 'You ask Wim, and have everything to make it without a workbench', in: GEAR, text: 'You have it all! Look for the {thing} under Recipes in your bag.', fills: THING },
   putBench: { part: ANY, when: 'You ask Wim with a workbench in your bag', in: ALL, text: 'Are you carrying a whole workbench? Put it down somewhere nice.' },
 
-  roles: { part: AFTER, when: 'You beat the Seamantis. What you need for the shield comes right after it', in: INTRO, text: 'We could make something new, you know.' },
+  bye: { part: FREE, when: 'You beat the Seamantis. He says it once by himself, and from then on he only keeps you company', in: GEAR, text: 'Wow, you know your way around. You can take it from here.' },
+  'now.sew': now('to sew on a patch', 'That patch wants a pocket. Look under Patchwork, in your bag.'),
+  'now.shrine': now('to level up at a shrine', 'You’re brighter than before. A shrine would like that.'),
+  'now.roles': now('to make a shield or a staff', 'A shield or a staff? I’d pick one. You have the hands.'),
+  'now.stones': now('the stacked stones', 'Somebody stacked stones in the Mushroom Hollow. They never finished. Rude.'),
+  'now.coal': now('to wake the Crusty One', 'That coal is still warm. The Crusty One will wake for it.'),
+  'now.mountain': now('the puzzle on the mountain', 'There’s a puzzle up on the mountain. I peeked.'),
+  'now.bell': now('to wake the Bellwether', 'Somebody woolly up on the mountain is listening for that bell.'),
+  'now.puzzles': now('the puzzles that are left', 'A few puzzles are still unfinished. Doesn’t that itch?'),
+  'now.any': { part: FREE, when: 'You click on him, and your goal has no line of its own', in: GEAR, text: '“{goal}.” That’s what it says up there. I’m only the company.', fills: { goal: 'Forge the weapon' } },
+  'now.none': now('nothing any more', 'Nothing left to do. We could just look at things.'),
+
   puzzle1: { part: AFTER, when: 'The first puzzle isn’t solved yet', in: GEAR, text: 'There’s something odd at the end of the dirt path. Someone left it unfinished. Rude.' },
   puzzles: { part: AFTER, when: 'Some fence puzzles aren’t solved yet', in: GEAR, text: 'There’s another puzzle, deeper in the forest. It’s been waiting so long.' },
   thimble: { part: AFTER, when: 'You have the Golden Thimble', in: GEAR, text: 'That Golden Thimble belongs to someone. She hangs beside the stone path, on the way to the Mushroom Hollow. She’ll wake for it.' },
@@ -67,7 +79,7 @@ export const WIM_LINES = {
   bell: { part: AFTER, when: 'You have the Sky Bell', in: GEAR, text: 'I know that bell. I think. Somebody up on the mountain has been listening for it.' },
   beatAll: { part: AFTER, when: 'You beat every boss, and puzzles are left', in: GEAR, text: 'All of them! You’re a little frightening, you know. But a few puzzles are still unfinished. Doesn’t that itch?' },
   allDone: { part: AFTER, when: 'Every boss is beaten and every puzzle solved', in: GEAR, text: 'Nothing left to beat, and nothing left to solve. You’ll stay anyway, won’t you?' },
-  shrine: { part: AFTER, when: 'You can level up. He says it once by himself, and after a minute he leads you to a shrine. If you ask him before that, one of the next two lines comes after it, and then what to do next', in: GEAR, text: 'You’re brighter than before. A shrine would like that.' },
+  shrine: { part: AFTER, when: 'You ask him and can level up. One of the next two lines comes after it, and then what to do next', in: GEAR, text: 'You’re brighter than before. A shrine would like that.' },
   'shrine.map': { part: AFTER, when: 'After that, if you found a shrine before', in: GEAR, text: 'There’s one on your map.' },
   'shrine.look': { part: AFTER, when: 'After that, if you haven’t found one', in: GEAR, text: 'Look for old stones, standing in a ring.' },
 
