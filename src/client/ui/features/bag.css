@@ -186,6 +186,8 @@
 /* The one over the boots reaches to the left, away from the bar. */
 #hud .dash-call { --at: 72%; pointer-events: none; }
 #hud .energy-call { --at: 82%; }
+/* In a narrow window the bar begins at the edge, so the sign needs room to its left. */
+@media (max-width: 64rem) { #hud .energy-call { --at: 50%; } }
 /* Fingers use the round button of the pendant, so there the sign stands beside that. */
 .by-touch .energy-call { display: none !important; }
 #hud.by-touch #pendant:not([data-call=""])[data-call]::before { content: attr(data-call); position: absolute; right: calc(100% + .7rem); top: 50%; translate: 0 -50%; padding: .45rem .95rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: var(--button-top); color: var(--ink); font: 600 1.05rem/1.2 Fredoka, sans-serif; white-space: nowrap; box-shadow: 0 .3rem 0 rgb(29 24 48 / .42); animation: bag-call 1.1s ease-in-out infinite alternate; }
