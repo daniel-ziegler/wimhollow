@@ -368,12 +368,12 @@ export const GEAR_RECIPES = {
   knife_patch: { makes: 'knife_patch', needs: { dawnsilver: 4, soft_fur: 1 } },
   // Connectors, cheap because they only pass energy on.
   glass_bead: { makes: 'glass_bead', needs: { glow_gem: 1, stone: 1 } },
+  clothespin: { makes: 'clothespin', needs: { birch_wood: 2, amber: 1 } },
+  clothesline: { makes: 'clothesline', needs: { birch_wood: 4, reed: 4, blue_amber: 1 } },
   bead_string: { makes: 'bead_string', needs: { glow_gem: 1, stone: 2, reed: 2 } },
   bead_corner: { makes: 'bead_corner', needs: { glow_gem: 1, stone: 2, reed: 2 } },
   // What changes elements, and what counts them.
   friendship_braid: { makes: 'friendship_braid', needs: { reed: 4, soft_fur: 2, amber: 2, blue_amber: 1 } },
-  clothespin: { makes: 'clothespin', needs: { birch_wood: 2, amber: 1 } },
-  clothesline: { makes: 'clothesline', needs: { birch_wood: 4, reed: 4, blue_amber: 1 } },
   acorn_cup: { makes: 'acorn_cup', needs: { birch_wood: 2, bark_curl: 1, reed: 1 } },
   honey_drop: { makes: 'honey_drop', needs: { beeswax: 3, glow_gem: 1 } },
   tinderbox: { makes: 'tinderbox', needs: { birch_wood: 2, stone: 4, amber: 1 } },
