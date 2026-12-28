@@ -8,7 +8,7 @@ import { roomOf } from '../src/rules/features/bag';
 import { bookOf } from '../src/rules/features/cooking';
 import { traderSpot } from '../src/rules/features/trader';
 import { WISHES } from '../src/rules/requests';
-import { SPACES, spacesUsed, type Items } from '../src/rules/items';
+import { SPACES, spacesUsed, stackOf, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { World } from '../src/rules/world';
 
@@ -33,8 +33,8 @@ it('trades each thing once, for its price, and only up close', () => {
 it('has room for more with the Deeper Backpack', () => {
   const { adventure, ada, ask } = beside({ reed: 8, branch: 12, glow_gem: 4 }), before = roomOf(adventure, ada, 'stone');
   ask({ trade: 'deeper_backpack' });
-  expect(roomOf(adventure, ada, 'stone')).toBeGreaterThanOrEqual(before + 9 * 20);
-  adventure.give(ada, { stone: 1000 }); FEATURES.bag.step!(adventure);
+  expect(roomOf(adventure, ada, 'stone')).toBeGreaterThanOrEqual(before + 9 * stackOf('stone'));
+  adventure.give(ada, { stone: 3000 }); FEATURES.bag.step!(adventure);
   expect(spacesUsed(adventure.bag(ada), [])).toBeGreaterThan(SPACES); expect(roomOf(adventure, ada, 'stone')).toBe(0);
 });
 it('gives for what it asks for once, and asks for the next thing in the morning', () => {
