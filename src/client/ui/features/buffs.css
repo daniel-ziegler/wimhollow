@@ -1,0 +1,17 @@
+/* The buffs from food, below your health. Each kind has its color: attack is red, movement is teal, defense is blue. */
+#tracks > #buffs { display: grid; justify-items: end; gap: .3rem; }
+#tracks > #buffs:not(:has(.buff:not([hidden]))) { display: none; }
+.buff { --kind: #f0705e; display: flex; align-items: center; gap: .45rem; padding: .2rem .7rem .2rem .25rem; border-radius: 999px; background: rgb(20 38 52 / .78); color: #fff8e4; font: 700 .82rem/1.15 Nunito, ui-rounded, system-ui, sans-serif; }
+.buff.movement { --kind: #5fd3bd; } .buff.defense { --kind: #86a8ff; }
+.buff[hidden] { display: none; }
+.buff i { flex: none; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: conic-gradient(var(--kind) var(--left), rgb(251 243 220 / .22) 0); }
+.buff i :is(img, .no-picture) { box-sizing: border-box; width: 1.75rem; height: 1.75rem; padding: .15rem; border-radius: 50%; background: #1d3a44; object-fit: contain; }
+.buff b { font-weight: 700; }
+.buff span { min-width: 3.1em; text-align: right; font: 600 .9rem/1 Fredoka, sans-serif; color: var(--kind); }
+.buff.soon span { animation: buff-soon .8s ease-in-out infinite alternate; }
+@keyframes buff-soon { to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .buff.soon span { animation: none; } }
+/* On the pages for trying things, the panel at the right would cover them. */
+@media (min-width: 900px) { .trying-feel #tracks > #buffs { position: fixed; right: 19.5rem; top: 4.4rem; z-index: 2; } }
+/* A small screen has only the pictures and the time. */
+@media (max-width: 660px), (max-height: 480px) { .buff { padding-right: .5rem; } .buff b { display: none; } }

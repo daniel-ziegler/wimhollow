@@ -1,5 +1,8 @@
 // Eating: E or a click with food in hand, or the button in the bag. What it does is shown when you eat it, and then a small sign counts down.
 import { shortOf } from '../item-effects';
+import { KITCHEN } from '../../../rules/buffs';
+import { isDishId } from '../../../rules/dishes';
+import { buffText, home } from './buffs';
 import type { FoodNews } from '../../../rules/features/food';
 import { FOODS, isFood, type FoodId } from '../../../rules/food';
 import { ITEMS } from '../../../rules/items';
@@ -17,7 +20,7 @@ export const food: StartScreen = app => {
   says.id = 'ate'; says.setAttribute('role', 'status'); sign.id = 'fed'; sign.hidden = true;
   document.getElementById('hud')!.append(says);
   let meal: { food: FoodId; ends: number } | null = null, read = 0;
-  const mine = () => { const { held } = app; return isFood(held) && game.bag[held] && meal?.food !== held && !fight.isDown ? held : null; };
+  const mine = () => { const { held } = app; return isFood(held) && game.bag[held] && (meal?.food !== held || KITCHEN.on && isDishId(held)) && !fight.isDown ? held : null; };
   const eat = (item: FoodId) => app.ask('food', { eat: item });
   const stop = () => { meal = null; read = 0; sign.hidden = true; says.classList.remove('on'); };
   return {
@@ -32,7 +35,7 @@ export const food: StartScreen = app => {
       document.getElementById('tracks')?.prepend(sign);
       sign.innerHTML = `<i>${picture(item, false, true)}</i><span></span>`; sign.title = shortOf(item); sign.hidden = false;
       if (!now) return;
-      says.innerHTML = `${picture(item, false, true)}<div><h2>${ITEMS[item].name}</h2><p>${shortOf(item)}</p></div>`;
+      says.innerHTML = `${picture(item, false, true)}<div><h2>${ITEMS[item].name}</h2><p>${(KITCHEN.on && isDishId(item) && home.served?.dish === item && buffText(item, home.served)) || shortOf(item)}</p></div>`;
       says.classList.add('on'); read = at + READ_MS;
     },
     /** With food in hand it comes before anything else that E does, until it works. */

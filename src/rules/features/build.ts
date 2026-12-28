@@ -54,6 +54,8 @@ export interface Build {
   readonly cools: number;
   /** What part less damage this person and friends close by take, from their Bluebells. See SHELTER in combat.ts. */
   readonly guards: number;
+  /** Only while food gives it, see features/buffs.ts: what part less damage hits do to them alone, and how much faster they walk. */
+  readonly tough?: number; readonly speed?: number;
   /** The two slots that a Buckle joins. */
   readonly buckled: readonly [WearSlot, WearSlot] | null;
   /** What one piece does for another when it is used, see between.ts. */

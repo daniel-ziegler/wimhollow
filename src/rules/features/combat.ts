@@ -455,7 +455,7 @@ class Fight {
     const { adventure } = this, { now } = adventure;
     damage = this.sheltered(player, damage);
     // Armor is only for hits. What drains health, such as poison, goes past it.
-    if (adventure.gear) damage = round(damage * (1 - lessBy(givenBy(wornBy(adventure, player)).armor)));
+    if (adventure.gear) damage = round(damage * (1 - lessBy(givenBy(wornBy(adventure, player)).armor)) * (1 - (buildOf(adventure, player).tough ?? 0)));
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
     if (!hero.health) hero.downUntil = now + HERO.down;
     else {

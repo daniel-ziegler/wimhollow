@@ -5,6 +5,8 @@ import { rightOf } from '../../rules/clicks';
 import { cropFrom, cropInfo, CROP_IDS, PAIL, WATER, WILD_KINDS, WILD_CROPS, type WildKind } from '../../rules/crops';
 import { POT } from '../../rules/dishes';
 import { FOODS, healsInAll, isFood } from '../../rules/food';
+import { BUFFS, givesOf, KITCHEN, PLAIN_PLATE, REGEN, type Plate } from '../../rules/buffs';
+import { isDishId, type DishId } from '../../rules/dishes';
 import { BOW } from '../../rules/features/bow';
 import type { SlotBuild } from '../../rules/features/build';
 import { isWeapon, moveIn, WEAPONS, type Weapon, type WeaponName } from '../../rules/features/combat';
@@ -190,13 +192,24 @@ const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   pail: () => [use('fills'), use('waters', { many: PAIL.pours }), { does: stat('growth', WATER.quicker), lasts: WATER.lasts, per: 'watering' }, { does: { k: 'cap', stat: 'growth', by: WATER.quicker * WATER.most } }],
 };
 
+/** What a dish does besides healing, while the kitchen is on (rules/buffs.ts). plate: how it was cooked, or as usual. */
+export function buffEffects(dish: DishId, { power, lasts }: Pick<Plate, 'power' | 'lasts'> = PLAIN_PLATE()): Effect[] {
+  if (!BUFFS[dish]) return [];
+  const { damage: hits, haste, speed, dash, tough, health, regen, feast } = givesOf(dish, power), all: Effect[] = [
+    ...(hits ? [{ does: stat('damage', hits) }] : []), ...(haste ? [{ does: stat('attack', haste) }] : []), ...(feast ? [{ when: 'kill', does: { k: 'heal', much: feast } } as const] : []),
+    ...(speed ? [{ does: stat('walk', speed) }] : []), ...(dash ? [{ does: stat('dash', -dash) }] : []),
+    ...(health ? [{ does: { k: 'stat', stat: 'health', by: health, flat: true } } as const] : []), ...(tough ? [{ does: stat('taken', -tough) }] : []), ...(regen ? [{ when: 'fight', does: { k: 'heal', much: regen }, every: REGEN.every } as const] : []),
+  ];
+  return all.map((effect, i) => (i === all.length - 1 ? { ...effect, lasts } : effect));
+}
+
 /** Everything that an item does by itself, but for a patch (effects.ts), the right click and Shift, which have a part of their own in the tooltip. */
 export function itemEffects(item: ItemId, piece: SlotBuild = plain(item)): Effect[] {
   if (isWeapon(item)) return comboEffects(item, piece);
   if (isPatch(item) || item === 'buckle') return patchEffects(item);
   const seed = cropFrom(item), boss = OPENS[item], from = sourcesOf(item).map((source): Effect => ({ does: { k: 'source', ...source } })), power = powerOf(piece);
   if (seed) return [use('grows', { item: cropInfo(seed).fruit }), ...from];
-  if (isFood(item)) return [{ does: { k: 'heal', much: healsInAll(item) }, over: FOODS[item].lasts }, ...from];
+  if (isFood(item)) return [...(KITCHEN.on && isDishId(item) ? buffEffects(item) : []), { does: { k: 'heal', much: healsInAll(item) }, over: FOODS[item].lasts }, ...from];
   if (boss) return [use('wakes', { names: [bossName(boss)] }), use('marks'), use('kept')];
   switch (item) {
     case 'silver_knives': return [{ does: { k: 'knife', much: KNIVES.damage * power }, to: 'first' }, { does: { k: 'sticks', by: KNIVES.each } }, { does: { k: 'returns', ms: KNIVES.lies } }];
