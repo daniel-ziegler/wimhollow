@@ -184,6 +184,12 @@
 #hud .call::before, #hud .call::after { content: ""; position: absolute; left: var(--at); top: 100%; border: .75rem solid transparent; border-top-color: var(--ink); border-bottom: 0; transform: translateX(-50%); }
 #hud .call::after { border-width: .5rem .5rem 0; border-top-color: var(--button-top); margin-top: -1px; }
 #hud .call kbd { position: static; translate: none; min-width: 1.7em; height: 1.7em; font-size: 1rem; }
+/* The one over the boots reaches to the left, away from the bar. */
+#hud .dash-call { --at: 72%; pointer-events: none; }
+/* Over the bar of spirit energy, where there is one. */
+#hud #worn:has(#spirit:not([hidden])) .dash-call { bottom: calc(100% + 3.2rem); }
+#hud .dash-call kbd { display: inline-grid; margin: 0 .15rem; }
+.by-touch .dash-call .keys, #hud:not(.by-touch) .dash-call .fingers { display: none; }
 @keyframes bag-call { to { transform: translateY(-.45rem); } }
 @keyframes bag-calls { from { box-shadow: inset 0 calc(13 * var(--p)) 0 var(--button-top), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 0 var(--button-top); } to { box-shadow: inset 0 calc(13 * var(--p)) 0 var(--button-top), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 max(9 * var(--p), 4px) var(--button-top); } }
 @media (prefers-reduced-motion: reduce) { #hud :is(.call, .slot.calls) { animation: none; } }

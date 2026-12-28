@@ -77,6 +77,7 @@ export const GEAR_ITEMS = {
   // Their areas have other shapes: a line, the outline of a diamond, a circle.
   frog: { name: 'Frog', group: 'weapons' }, pinwheel: { name: 'Pinwheel', group: 'weapons' }, fairy_ring: { name: 'Fairy Ring', group: 'weapons' }, garden_gnome: { name: 'Garden Gnome', group: 'weapons' }, bird_bath: { name: 'Bird Bath', group: 'weapons' },
   sunflower: { name: 'Sunflower', group: 'weapons' },
+  glass_bead: { name: 'Glass Bead', group: 'weapons' }, bead_string: { name: 'String of Beads', group: 'weapons' }, bead_corner: { name: 'Corner of Beads', group: 'weapons' },
   beehive: { name: 'Beehive', group: 'weapons' },
   hot_coal: { name: 'Hot Coal', group: 'weapons' },
   woodpecker: { name: 'Woodpecker', group: 'weapons' }, crow_feather: { name: 'Crow Feather', group: 'weapons' }, hedgehog: { name: 'Hedgehog', group: 'weapons' },
@@ -279,6 +280,10 @@ export const GEAR_RECIPES = {
   fireball_patch: { makes: 'fireball_patch', needs: { ember: 1, amber: 2, glowcap: 3 } },
   bolt_patch: { makes: 'bolt_patch', needs: { storm_pearl: 1, amber: 2, whirl_feather: 2 } },
   knife_patch: { makes: 'knife_patch', needs: { dawnsilver: 4, soft_fur: 1 } },
+  // Connectors, cheap because they only pass energy on.
+  glass_bead: { makes: 'glass_bead', needs: { glow_gem: 1, stone: 1 } },
+  bead_string: { makes: 'bead_string', needs: { glow_gem: 1, stone: 2, reed: 2 } },
+  bead_corner: { makes: 'bead_corner', needs: { glow_gem: 1, stone: 2, reed: 2 } },
   // What changes elements, and what counts them.
   acorn_cup: { makes: 'acorn_cup', needs: { birch_wood: 2, bark_curl: 1, reed: 1 } },
   honey_drop: { makes: 'honey_drop', needs: { beeswax: 3, glow_gem: 1 } },

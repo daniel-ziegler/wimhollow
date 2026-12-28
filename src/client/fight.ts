@@ -32,8 +32,9 @@ const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 3
 const GOES_ON: { readonly [W in WeaponName]?: readonly number[] } = { storm_staff: [1, 0.93, 0.93, 0.93] };
 /** For trying (view/features/swing-knobs.ts): this weapon's own list, which can be changed from now on. The last number is still for a hit that beats one. */
 export const ownStops = (weapon: WeaponName, hits: number): number[] => { const all = STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return STOP_OWN[weapon] = Array.from({ length: Math.max(hits + 1, all.length) }, (_, i) => (i < all.length - 1 ? all[i]! : all.at(-1)!)) as number[]; };
-/** Times this for every weapon at once. ?test=feel has a slider for it, "Slowdown on hits". */
-export const slowdown = { now: 1 };
+/** Times this for every weapon at once. Tobias set it on 28 December 2026. ?test=feel has a slider for it, "Slowdown on hits". */
+export const SLOWDOWN = 0.2;
+export const slowdown = { now: SLOWDOWN };
 /** For the hit of this move, which is counted from 0. */
 const stopOf = (weapon: WeaponName, move: number, beats = false) => { const all = STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return ((beats ? all.at(-1) : all[move]) ?? 0) * slowdown.now; };
 /** How long the picture holds when you are hurt, and how much longer than an imp the boss holds it. */
@@ -217,6 +218,8 @@ export class Fight {
   readonly pull = { fists: 1, thorn_sword: 1, from: 1 };
   /** Who holds the Silver Staff or the Silver Spear to charge it, and since when, by this browser's clock. */
   readonly charging = new Map<number, number>();
+  /** How far you had charged what you let go last, from 0 to 1. */
+  charged = 0;
   /** Whose weapon is on its way through the air, so that nothing is in their hand. view/features/right-clicks.ts keeps it. */
   readonly away = new Set<number>();
   /** What a patch lent your main hand for this combo, or null. view/features/between.ts keeps it up to date, and the trail of the blade has its color. */

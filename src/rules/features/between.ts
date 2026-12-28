@@ -5,9 +5,9 @@ import { isShield, itemInfo, shieldSlot, type ItemId, type WearSlot } from '../i
 import type { Moment } from '../patchwork';
 import type { Player } from '../world';
 import { ABILITIES, sooner } from './abilities';
-import { refill, spend as pay } from './spirit';
+import { refill } from './spirit';
 import { rightWait } from '../clicks';
-import { COSTS, GIVES, SPIRIT } from '../spirit';
+import { GIVES, SPIRIT } from '../spirit';
 import { buildOf, FOR_NOW, USED, used, type Build } from './build';
 import { BLOCKED, isDown, STRUCK, SWUNG, WEAPONS, weaponOf } from './combat';
 import type { Feature } from './feature';
@@ -40,8 +40,6 @@ function soonerBy(mine: Waits, wait: { alone: number; now: number } | null, slot
   mine.saved.set(slot, saved + more);
   return more;
 }
-/** What a patch costs in spirit energy. One that gives energy is free. */
-const costOf = ({ gives, front }: Moment) => (gives === 'sooner' && front === 'pendant' ? 0 : COSTS.moment);
 function setOff(adventure: Adventure, player: Player, { gives, front, much }: Moment) {
   const mine = of(player), build = buildOf(adventure, player), piece = build.slots[front];
   if (!piece) return;
@@ -71,7 +69,7 @@ const keyOf = (moment: Moment) => `${moment.item}:${moment.back}:${moment.front}
 /** Another patch sets it off, with this much Efficacy more. Returns whether it was ready. */
 export function setOffBy(adventure: Adventure, player: Player, moment: Moment, boost: number): boolean {
   const { again } = of(player), key = keyOf(moment);
-  if (adventure.now < (again.get(key) ?? 0) || !pay(adventure, player, costOf(moment), true)) return false;
+  if (adventure.now < (again.get(key) ?? 0)) return false;
   again.set(key, adventure.now + MOMENT.every);
   setOff(adventure, player, { ...moment, much: moment.much + boost });
   return true;
@@ -84,7 +82,7 @@ USED.push((adventure, player, slot) => {
   spend(adventure, player, slot);
   for (const moment of moments) {
     const key = keyOf(moment);
-    if (moment.back !== slot || adventure.now < (mine.again.get(key) ?? 0) || !pay(adventure, player, costOf(moment), true)) continue;
+    if (moment.back !== slot || adventure.now < (mine.again.get(key) ?? 0)) continue;
     mine.again.set(key, adventure.now + MOMENT.every);
     setOff(adventure, player, moment);
     tell(adventure, player, { moment: { back: slot, front: moment.front, item: moment.item } });
