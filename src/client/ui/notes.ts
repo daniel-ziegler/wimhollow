@@ -1,7 +1,7 @@
 // Press N while you play, write or say what is wrong, press Enter and play on. The note goes to Claude with a picture and what was going on (docs/notes.md).
 // Only on the prototype and test copies, never at the live game's address. A page made with "npm run try" has no server to send it to.
 import { phaseAt } from '../../rules/daytime';
-import { MOST, NOTES_PATH, takesNotes, type Followed, type Note, type OpenTest } from '../../rules/notes';
+import { MOST, NOTES_PATH, prototypeOf, takesNotes, type Followed, type Note, type OpenTest } from '../../rules/notes';
 import { round } from '../../rules/numbers';
 import { TEST } from '../address';
 import { enter, status } from '../connection';
@@ -10,17 +10,21 @@ import type { Game } from '../game';
 import { chipName } from '../speed';
 import { moment } from '../view/sky';
 import type { View } from '../view/view';
-import { Comments, mine } from './comments';
+import { Comments } from './comments';
+import { mine } from './mine';
 import { boardNow } from './features/patchwork';
 import { side } from './features/screen';
 import { Newer } from './newer';
 import { noteWords, rememberCopied } from './note-copy';
+import { passOn } from './note-pass-on';
 import { copiesInstead, copyInstead, onSendSetup, setupNow } from './setup';
 import { hideSection, section, sidesOn } from './sides';
 import { ToTestPanel } from './to-test';
 import './notes.css';
 
 const KEY = 'KeyN', DRAFT = 'wimhollow-note', WIDEST = 1280, WAITS_MS = 20_000, ERRORS = 5, SHOWS = 20, WORDS = 400;
+/** On a test copy: the prototype, which takes its comments. */
+const PROTOTYPE = prototypeOf(location.hostname);
 const NO_NOTES = 'This test copy can’t send notes. Enter copies yours, then paste it into the chat with Claude.';
 export interface Around { game: Game; view: View; world: string; alone: boolean; using(): string | null; pointer(): { x: number; z: number } | null; say(text: string): void; /** Whether the world shows and nothing else needs the keys. */ ready(): boolean }
 
@@ -65,7 +69,7 @@ export class Notes {
     this.send = press('Send', () => void this.post(), false);
     this.copy = press('Copy note', () => void this.copied(), false); this.copy.hidden = true;
     if (!this.on) return;
-    void status().then(state => { if (state === 'not-set-up') this.copyOnly(); }, () => { /* sending says so itself */ });
+    if (!PROTOTYPE) void status().then(state => { if (state === 'not-set-up') this.copyOnly(); }, () => { /* sending says so itself */ });
     const { box, picture, text, note, code } = this, top = document.createElement('div'), answers = document.createElement('div');
     box.id = 'note'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'A note for Claude');
     top.className = 'top'; answers.className = 'answers';
@@ -135,7 +139,7 @@ export class Notes {
     this.sending = true;
     const text = words.slice(0, MOST.text), said = await this.deliver({ name: this.playing(), text, about: { ...this.now(), settings: true }, picture: '', mine: mine() });
     this.sending = false;
-    if (typeof said === 'number') { this.comments?.sent(said, text, this.link()); return true; }
+    if (typeof said === 'number') { if (!PROTOTYPE) this.comments?.sent(said, text, this.link()); return true; }
     if (!this.code.hidden) { const had = kept.read(); this.open(); this.text.value = [text, had].filter(Boolean).join('\n\n'); this.code.hidden = false; this.code.focus(); this.say(said); } else this.around()?.say(said.replace(' Your note is still here, so try again or copy it.', ' Please try again.'));
     return false;
   }
@@ -235,7 +239,7 @@ export class Notes {
     this.hearing?.stop(); this.sending = this.send.disabled = true; this.say('Sending…');
     const { test, follows } = this, button = words === this.pressed, answer = button ? words : 'Not yet', about = { ...this.about, ...(button && { quick: true }), ...(test && { test, answer }), ...(follows && { follows: follows.id, was: follows.text, answer }) }, said = await this.deliver({ name: this.playing(), text: words, about, picture: this.jpeg, mine: mine() });
     this.sending = this.send.disabled = false;
-    if (typeof said === 'number') { code.value = ''; if (!button) text.value = ''; this.close(); if (test) this.panel?.answered(test); /* The next entry says what to do there, so nothing else is said over it. */ const goes = !!test && !!this.newer?.answered(test, words); if (follows) this.comments?.done(follows.id); if (button) { this.comments?.done(said); if (!goes) this.around()?.say(`“${words}” is saved for Claude.`); } else { this.comments?.sent(said, words, this.wasAt); if (!goes) this.around()?.say('Sent. The list shows what becomes of it.'); } return; }
+    if (typeof said === 'number') { code.value = ''; if (!button) text.value = ''; this.close(); if (test) this.panel?.answered(test); /* The next entry says what to do there, so nothing else is said over it. */ const goes = !!test && !!this.newer?.answered(test, words); if (follows) this.comments?.done(follows.id); if (button) { this.comments?.done(said); if (!goes) this.around()?.say(`“${words}” is saved for Claude.`); } else { if (!PROTOTYPE) this.comments?.sent(said, words, this.wasAt); if (!goes) this.around()?.say(PROTOTYPE ? 'Sent. The list on the prototype shows what becomes of it.' : 'Sent. The list shows what becomes of it.'); } return; }
     this.say(said); kept.write(text.value);
     if (code.hidden) this.copy.hidden = false;
   }
@@ -264,6 +268,7 @@ export class Notes {
   }
   /** The note's number, or what went wrong. Nothing written is lost then. */
   private async deliver(note: Note): Promise<number | string> {
+    if (PROTOTYPE) return passOn(PROTOTYPE, note);
     try {
       if (!this.code.hidden && this.code.value) { const state = await enter(this.code.value); if (state !== 'inside') return 'That isn’t the family code. Your note is still here.'; }
       // The bag and what the screen says can be long. The note matters more.
