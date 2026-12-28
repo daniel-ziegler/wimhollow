@@ -29,5 +29,5 @@ const shows = query.get('show');
 SPIRIT.on = shows !== 'offhands' && shows !== 'between' && ADVENTURES[WORLD]?.gear === true;
 /** Whether this is a world with nothing in it but what the link names. Then the page also leaves out what takes long and can't come up there. */
 export const APART = TEST !== null && isLone(query.get('world'));
-/** The same as text, for pages that show one thing: `show=mining` and so on. Empty in the ordinary game. */
-export const TRY = __TRY__ || (TEST === null ? '' : `?${decodeURIComponent(query.toString())}`);
+/** The same as text, for pages that show one thing: `show=mining` and so on, also as `?alone&show=mining`. Empty in the ordinary game. */
+export const TRY = __TRY__ || (TEST === null && !(query.has('alone') && shows) ? '' : `?${decodeURIComponent(query.toString())}`);
