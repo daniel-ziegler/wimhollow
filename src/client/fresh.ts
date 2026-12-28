@@ -15,6 +15,8 @@ export interface Fresh {
   mix?: string;
   /** Not needed any more: the whole page has the newer gear. Only here so that lines written before that still fit. */
   gear?: 'new';
+  /** The new versions of enemies are here, in place of today's (rules/features/kinds/remade.ts). */
+  remade?: true;
   /** Begins the endless waves too. */
   waves?: true;
   /** It is about the patchwork, so the line also says how to open it. */
@@ -34,6 +36,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'remade', name: 'Enemies: new Thistle cub and Fleecer', line: 'The Thistlurk is a flower that creeps up while you look away: turn around in time and it gets a fright. The Woolgather makes two quick stitches and a long one, and then its needles are stuck. Switch to today’s versions and move their sliders under Enemies. What is still missing to make them fun?', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'cub,fleecer', remade: true, tests: 'running' },
   { id: 'slice', name: 'Seamantis: her triple slice is easier to dodge', line: 'She slices three times in a row, again and again. The first slice now gives you a quarter more warning, and she steps after you less. Dash or walk away as soon as she lifts her scissors. Can you dodge all three? It has sliders under Enemies.', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'seamantis,only.seamantis.slash', tests: 'done' },
   { id: 'thread', name: 'Seamantis: her thread can be broken', line: 'She ties you to a button again and again here. Hit the red bow or the button: after three hits the thread snaps. Friends can hit it too. It has sliders under Enemies. Is three right?', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'seamantis,only.seamantis.tie', tests: 'done' },
   { id: 'groups', name: 'Enemies: ready-made mixed groups', line: 'Eight groups are on the right, under Enemies, one click each. The enemies are as they are in the game, only together: honey slows you while imps pounce, or a horn takes aim while you are busy. Which are fun, and which are unfair?', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'imp*3,hive*2', tests: 'done' },
