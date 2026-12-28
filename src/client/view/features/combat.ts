@@ -282,6 +282,8 @@ export interface Cut {
   drags?: boolean;
   /** For the heaviest: what the body does from moment to moment, in milliseconds, instead of `body`. It starts to pull before the weapon moves, and is pulled along by it afterwards. */
   acts?: readonly (readonly [ms: number, stance: Stance])[];
+  /** How far the head looks down on top of that, from moment to moment, in radians. */
+  nods?: readonly (readonly [ms: number, much: number])[];
   /** From when to when they strain against the weight, which makes the body tremble. */
   strains?: readonly [from: number, to: number];
   /** They jump into the blow, so high at the most, in the figure's own units. */
@@ -507,11 +509,11 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
       [230, [-0.95, 0.3, 6.4, -1.2, 0, 0, 0.9, 0.3, 0.5]], [520, [-0.7, -0.2, 2.2, -1.2, 0, 0, 1, 0.45, -0.35]], [700, [-0.6, -0.26, 4.4, -1, 0, 0, 1, 0.5, -0.55]], [790, [-0.2, -0.05, 0.6, -0.4, 0, 0, 1, 0.2, -0.5]],
       [890, [0.35, 0.42, 6, 1.6, 0, 0, 0.2, -1.1, 0.95]], [980, [0.4, 0.46, 7, 1.7, 0, 0, 0.2, -1.1, 1.05]], [1200, [0.38, 0.42, 6.4, 1.7, 0, 0, 0.2, -1, 0.95]], [1590, [-0.4, 0.3, 5, 1.2, 0, 0, 0.4, -0.6, 0.45]],
     ], strains: [420, 720], leaps: { high: 7.5, from: 700, to: 885 }, blade: [{ ...smashing(0, FLIP), far: 1.45 }, { ...smashing(1), far: 1.6 }, flat(-1.1, -0.5, 1.5)], arc: t => ({ ...smashing(t, FLIP), far: 1.45 + 0.15 * t + 0.35 * Math.sin(Math.PI * t) }), gathers: 2.1, lifts: 430, from: 730, for: 160, stays: 300, rest: 1590, holds: 200, oomph: 2.9 },
-    // The right click. They dip into their knees while the hammer goes far back, spring off, hang in the air with an arched back, and fold together over it as both come down.
+    // The right click. They dip into their knees while the hammer goes far back, spring off, hang in the air with an arched back, and as both come down only the belly crunches: the legs stay under them, the back rounds and the face looks at the ground.
     { drags: true, body: ACTED, acts: [
-      [110, [-0.8, -0.08, 3.4, -0.9, 0, 0, 1, 0.5, -0.45]], [190, [-0.55, -0.1, 0.4, -0.9, 0, 0, 1, 0.5, -0.55]], [345, [-0.75, -0.34, 0.6, -1.2, 0, 0, 1, 0.55, -0.65]], [410, [-0.25, -0.05, 0.6, -0.4, 0, 0, 1, 0.2, -0.5]],
-      [490, [0.35, 0.42, 6, 1.6, 0, 0, 0.2, -1.1, 0.95]], [575, [0.4, 0.46, 7, 1.7, 0, 0, 0.2, -1.1, 1.05]], [760, [0.38, 0.42, 6.4, 1.7, 0, 0, 0.2, -1, 0.95]], [1000, [-0.4, 0.3, 5, 1.2, 0, 0, 0.4, -0.6, 0.45]],
-    ], leaps: { high: 36, from: 130, to: 478 }, blade: [{ ...smashing(0, FLIP), far: 1.45 }, { ...smashing(1), far: 1.6 }, flat(-1.1, -0.5, 1.5)], arc: t => ({ ...smashing(t, FLIP), far: 1.45 + 0.15 * t + 0.35 * Math.sin(Math.PI * t) }), gathers: 2.1, lifts: 110, from: 335, for: 145, stays: 220, rest: 1000, holds: 200, oomph: 2.9 },
+      [110, [-0.8, -0.08, 3.4, -0.9, 0, 0, 1, 0.5, -0.45]], [190, [-0.55, -0.1, 0.4, -0.9, 0, 0, 1, 0.5, -0.55]], [345, [-0.75, -0.2, 0.6, -1.2, 0, 0, 1, 0.55, -0.75]], [410, [-0.25, -0.05, 0.6, -0.4, 0, 0, 1, 0.2, -0.5]],
+      [490, [0.28, -0.04, 5.4, 1.4, 0, 0, 0.2, -1.1, 0.9]], [575, [0.32, -0.04, 7, 1.5, 0, 0, 0.2, -1.1, 1.05]], [760, [0.3, -0.03, 6.2, 1.5, 0, 0, 0.2, -1, 0.95]], [1000, [-0.4, 0.03, 3.4, 1, 0, 0, 0.4, -0.6, 0.4]],
+    ], nods: [[345, 0], [490, 0.55], [760, 0.55], [1000, 0.1]], leaps: { high: 36, from: 130, to: 478 }, blade: [{ ...smashing(0, FLIP), far: 1.45 }, { ...smashing(1), far: 1.6 }, flat(-1.1, -0.5, 1.5)], arc: t => ({ ...smashing(t, FLIP), far: 1.45 + 0.15 * t + 0.35 * Math.sin(Math.PI * t) }), gathers: 2.1, lifts: 110, from: 335, for: 145, stays: 220, rest: 1000, holds: 200, oomph: 2.9 },
   ],
   // A leap with the whole body behind the point, another stab, one that a long step carries, and a deep one with everything behind it. The last three are the dash: two that hardly draw back, and one that ends it.
   edelweiss_spear: [
@@ -601,6 +603,8 @@ function acting({ acts, strains }: Cut, ms: number, from: Stance): Stance {
   }
   return stance;
 }
+/** How far the head looks down at this moment. */
+const nodding = (nods: NonNullable<Cut['nods']>, ms: number) => { const next = nods.findIndex(([at]) => at > ms); if (next < 0) return nods.at(-1)![1]; if (!next) return nods[0]![1]; const [a, x] = nods[next - 1]!, [b, y] = nods[next]!; return mix(x, y, smooth((ms - a) / (b - a))); };
 /** How high they are in the jump of a cut. */
 const hopOf = ({ leaps }: Cut, ms: number) => (leaps ? leaps.high * Math.sin(Math.PI * clamp((ms - leaps.from) / (leaps.to - leaps.from))) : 0);
 /** How far a cut is along its way, from 0 to 1. */
@@ -671,7 +675,8 @@ function whipping(weapon: WeaponName, move: number, from: Stance, fromBlade: Bla
   };
   return ms => {
     const held = heldOf(led(ms)), hop = hopOf(cut, ms), late = ms - end, spin = leaves && late >= 0 ? leaves * late * Math.exp(-late / LEANS_ON) : swung(weapon, move, ms, from, fromBlade, STILL).spin;
-    return { ...held, hop, ...(spin !== undefined && { spin }), ...(weapon === 'frostfang' && { blade: skimming(held.stance, held.blade, hop, cut, ms) }) };
+    const nod = cut.nods && held.more ? nodding(cut.nods, ms) : 0;
+    return { ...held, ...(nod && { more: { ...held.more!, head: [held.more!.head[0], held.more!.head[1] + nod, held.more!.head[2]] as const } }), hop, ...(spin !== undefined && { spin }), ...(weapon === 'frostfang' && { blade: skimming(held.stance, held.blade, hop, cut, ms) }) };
   };
 }
 /** A swing as it goes on from how somebody stood, and from the swing before it if that is still going. */
