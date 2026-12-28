@@ -12,6 +12,7 @@ import { ITEMS, type ItemId } from '../../rules/items';
 import { bullet, effectLines, time, WHENS, type Effect } from './effect';
 import { releaseEffects, stateEffects } from './effects';
 import { RATE } from './rate';
+import { hands } from '../hands';
 import './words.css';
 
 /** means: what it says, as lines from effect.ts, or as one short definition for a word that is no effect by itself. */
@@ -114,6 +115,6 @@ export function withWords(html: string, open: boolean | WordId = false, tapped: 
   if (!found.size && !beside.size) return text;
   const wanted = held || open === true ? [...new Set([...found, ...(tapped ? [tapped] : [])])] : open ? [open] : [];
   if (wanted.length) return `${text}<dl class="words">${wanted.map(id => `<div><dt>${WORDS[id].name}</dt><dd>${WORDS[id].means}</dd></div>`).join('')}</dl>`;
-  const touch = matchMedia('(pointer: coarse)').matches;
+  const touch = hands.touch;
   return known() && !touch ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size ? ', or hold <kbd>C</kbd> for all of them' : ''}.`}</p>`;
 }

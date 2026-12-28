@@ -11,6 +11,7 @@ import { star } from '../leaves';
 import { moments } from '../moments';
 import { picture } from '../pictures';
 import type { StartScreen } from './screen';
+import { hands } from '../../hands';
 import './cooking.css';
 
 const CROSS = '<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"><path d="m9 9 30 30M39 9 9 39"/></svg>';
@@ -20,8 +21,6 @@ const name = (id: Ingredient) => ITEMS[id].name;
 const IDEAS = TRY.includes('show=cooking');
 /** What a dish does, and while cooking is tried also what it might do one day. */
 const dishText = (id: DishId) => `${shortOf(id)}${IDEAS && DISHES[id].idea ? `. Planned: ${DISHES[id].idea}` : ''}`;
-/** On a phone a tip would cover the pot's three places right after a tap. */
-const TOUCH = matchMedia('(pointer: coarse)').matches;
 /** Where the view goes: how far down the screen the pot stands above the middle, so that the panel fits below. */
 const DOWN = Math.SQRT1_2, TOAST_MS = 6000;
 
@@ -57,7 +56,7 @@ export const cooking: StartScreen = app => {
     const now = performance.now(), cooks = now < busy, dish = mix.length === POT ? dishOf(mix) : null, chopped = dish !== null && DISHES[dish].chopped === true, dud = mix.length === POT && book.tried.includes(mixKey(mix));
     panel.classList.toggle('cooks', cooks);
     put(slots, Array.from({ length: POT }, (_, i) => { const one = mix[i]; return `<button type="button" class="slot ${one ? 'full' : ''}" data-slot="${i}" ${one ? `aria-label="Take out ${name(one)}"` : 'disabled aria-label="Empty"'}>${one ? picture(one, false, true) : ''}</button>`; }).join('<i>+</i>'));
-    put(shelf, INGREDIENTS.map(id => { const n = left(id); return `<button type="button" class="slot ${n > 0 ? '' : 'out'}" data-add="${id}" ${TOUCH ? '' : `data-tip="${id}"`} aria-label="Add ${name(id)}" ${n > 0 && mix.length < POT && !cooks ? '' : 'aria-disabled="true"'}>${picture(id, false, true)}<span class="count">${Math.max(0, n)}</span></button>`; }).join(''));
+    put(shelf, INGREDIENTS.map(id => { const n = left(id); return `<button type="button" class="slot ${n > 0 ? '' : 'out'}" data-add="${id}" ${hands.touch ? '' : `data-tip="${id}"`} aria-label="Add ${name(id)}" ${n > 0 && mix.length < POT && !cooks ? '' : 'aria-disabled="true"'}>${picture(id, false, true)}<span class="count">${Math.max(0, n)}</span></button>`; }).join(''));
     const what = chopped ? 'Chop' : 'Cook';
     put(go, dish && known(dish) ? `${picture(dish, false, true)}<span>${what}</span>` : `<span>${what}</span>`);
     go.disabled = cooks || mix.length < POT || dud || (chopped && tableNear() === null);

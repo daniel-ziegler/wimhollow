@@ -50,7 +50,7 @@
   }
 }
 /* A window too small for panes, so that each fills it, but with a mouse. */
-@media (max-width: 1279px) and (pointer: fine), (max-height: 779px) and (pointer: fine) {
+@media (max-width: 1279px), (max-height: 779px) { :where(:root:not(.by-touch)) {
   @container pane (min-aspect-ratio: 6/5) {
     #hud#hud .items:not(.windowed) .strap { --p: .37px; margin-top: 52px; }
     #hud#hud .items:not(.windowed) .lining:has(.recipes) .strap { visibility: hidden; height: 0; padding: 0; border: 0; }
@@ -113,7 +113,7 @@
   }
   /* N still writes a comment. The button would cover the open pane. */
   body:has(:is(#bag, #bench):not([hidden])) #write-note { visibility: hidden; }
-}
+} }
 /* The trader: both wares in view without scrolling. Its own file has the layout for phones. */
 @media (min-width: 900px) and (min-height: 560px) and (max-width: 1279px), (min-width: 900px) and (min-height: 560px) and (max-height: 779px) {
   #wares#wares { width: min(33rem, 47vw); padding: .7rem; }

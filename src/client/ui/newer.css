@@ -37,7 +37,7 @@
 #newer .quick { position: absolute; left: .5rem; bottom: .3rem; display: flex; gap: .2rem; opacity: 0; pointer-events: none; }
 #newer .quick button { min-height: 1.45rem; padding: 0 .5rem; font-size: .72rem; }
 #newer .quick button.plain { padding: 0 .2rem; }
-@media (hover: hover) { #newer article:hover .quick { opacity: 1; pointer-events: auto; } #newer article:hover:has(.quick) .state { visibility: hidden; } }
+:where(:root:not(.by-touch)) { #newer article:hover .quick { opacity: 1; pointer-events: auto; } #newer article:hover:has(.quick) .state { visibility: hidden; } }
 #newer article:has(.quick :focus-visible) .quick { opacity: 1; pointer-events: auto; }
 #newer article:has(.quick :focus-visible) .state { visibility: hidden; }
 #newer button.fold { justify-self: start; margin-top: .3rem; }
@@ -59,7 +59,7 @@ body { --down: max(0px, var(--newer, 0px) - 2.75rem); }
   #newer .list { --wide: min(24rem, calc(100vw - 1.6rem)); top: calc(max(.5rem, env(safe-area-inset-top)) + var(--newer, 0px) + .4rem); max-height: none; bottom: 11.5rem; z-index: 12; }
 }
 @media (max-width: 1350px) { #newer .hide span { display: none; } #newer .hide kbd { margin: 0; } }
-@media (pointer: coarse) { #newer .hide { display: none; } }
+:where(.by-touch) { #newer .hide { display: none; } }
 /* A phone on its side: the fight's strip stands at the top there, so below the bar. */
 @media (max-height: 500px) { #newer .list { bottom: 7rem; } .trying-feel .feel-strip { top: calc(var(--newer, 0px) + 1rem); left: calc(50% - .1rem); } }
 @media (max-width: 740px) {

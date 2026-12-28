@@ -50,11 +50,11 @@ button:disabled { opacity: .55; cursor: default; }
 .over kbd { display: none; min-width: 1.75em; margin: 0 .55rem 0 -.35rem; padding: .1em .4em; border-radius: .45rem; background: #fbf3dc; box-shadow: 0 .16rem 0 #a87748; font: inherit; line-height: 1.5; text-align: center; }
 .over.now kbd { display: inline-block; }
 body.at-garden .over { display: none; }
-@media (pointer: coarse) { .over.now kbd { display: none; } }
+:where(.by-touch) { .over.now kbd { display: none; } }
 /* In a fight a click has to reach the enemy behind it. A finger has its own button for that. */
-@media (pointer: fine) { .over.fight { pointer-events: none; } }
+:where(:root:not(.by-touch)) { .over.fight { pointer-events: none; } }
 /* A mouse needs less room than a finger, and then it hides less of you. */
-@media (pointer: fine) { .over { min-height: 2.4rem; padding: .15rem 1rem; } }
+:where(:root:not(.by-touch)) { .over { min-height: 2.4rem; padding: .15rem 1rem; } }
 /* Something optional, about to go away by itself. */
 .over.fade { opacity: 0; transition: opacity .4s; }
 @keyframes over-in { from { opacity: 0; } }
