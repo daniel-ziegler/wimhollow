@@ -1,0 +1,52 @@
+// The new versions of enemies in the section "Enemies" of ?test=feel: whether they are here in place of today's, and what they are made of.
+// The rules are in rules/features/kinds/remade.ts, and each new enemy has a file of its own beside it.
+import type { ImpKind } from '../../../rules/features/kinds';
+import { REMADE, remadeAnew, useRemade } from '../../../rules/features/kinds/remade';
+import { LURK } from '../../../rules/features/kinds/thistlurk';
+import { WOOL, WOOLS } from '../../../rules/features/kinds/woolgather';
+import { inWords, isMoved, sliderGroups, type Slider } from './feel-knobs';
+
+type Numbers<T> = { [K in keyof T]: T[K] extends number ? K : never }[keyof T];
+/** A slider for one number. parts: how many of the slider's units are in one of the number's, such as 0.001 for seconds. */
+function slider<T extends object>(kind: string, part: string, of: T, at: Numbers<T> & (string | number), name: string, min: number, max: number, step: number, parts = 1, id = String(at)): Slider {
+  const all = of as Record<string | number, number>, get = () => Math.round(all[at]! * parts * 1000) / 1000;
+  return { part, key: `${kind}.${id}`, name, min, max, step, was: get(), get, set: value => { all[at] = value / parts; remadeAnew(); } };
+}
+const S = 0.001, lurk = (at: Numbers<typeof LURK>, name: string, min: number, max: number, step: number, parts = 1) => slider('cub', 'Thistlurk', LURK, at, name, min, max, step, parts);
+const { bite, leap } = WOOL, wool = <T extends object>(of: T, at: Numbers<T> & (string | number), name: string, min: number, max: number, step: number, parts = 1, id?: string) => slider('fleecer', 'Woolgather', of, at, name, min, max, step, parts, id);
+const KNOBS: readonly Slider[] = [
+  slider('all', 'All new versions', REMADE, 'most', 'How many attack one person at once', 1, 8, 1),
+  lurk('hp', 'Health', 5, 100, 1), lurk('damage', 'Damage', 0, 60, 1), lurk('speed', 'Speed in the open', 1, 7, 0.1), lurk('creep', 'Speed while it creeps', 1, 8, 0.1),
+  lurk('patience', 'Comes out anyway after, in seconds', 0.5, 20, 0.5, S),
+  lurk('wind', 'Warning, in seconds', 0.2, 1.5, 0.05, S), lurk('lock', 'Stops turning this long before, in seconds', 0, 0.6, 0.05, S), lurk('leap', 'How far it whirls, in tiles', 1, 5, 0.1), lurk('wide', 'How wide it cuts, to each side', 0.4, 1.4, 0.05), lurk('times', 'Whirls in a row, if it misses', 1, 5, 1),
+  lurk('rest', 'Out of breath, in seconds', 0.2, 3, 0.05, S), lurk('fright', 'Stands there after a fright, in seconds', 0.2, 4, 0.1, S), lurk('hits', 'Hits until it closes up', 1, 10, 1), lurk('hides', 'Stays closed, in seconds', 0.3, 4, 0.1, S), lurk('shell', 'What small hits do while it is closed', 0, 1, 0.05),
+  wool(WOOLS, 'hp', 'Health', 30, 400, 5), wool(bite, 'damage', 'Damage of a quick stitch', 0, 60, 1, 1, 'quick'), wool(bite, 'hard', 'Damage of the last stitch', 0, 80, 1), wool(WOOL, 'runs', 'Speed', 1, 8, 0.1),
+  wool(bite.warns, 0, '1st stitch: warning, in seconds', 0.2, 1.5, 0.05, S, 'first'), wool(bite.warns, 1, '2nd stitch: warning, in seconds', 0.2, 1.5, 0.05, S, 'second'), wool(bite.warns, 2, 'Last stitch: warning, in seconds', 0.3, 2, 0.05, S, 'third'),
+  // What the ground shows goes along with it.
+  { ...wool(bite, 'reach', 'How far it stitches', 0.7, 3, 0.05), set: value => { bite.shows = 2 * value / 1.45; bite.reach = value; } },
+  wool(WOOL as { last: number }, 'last', 'How much further the last one reaches', 1, 2, 0.05), wool(WOOL as { stuck: number }, 'stuck', 'Stuck after the last one, in seconds', 0.3, 4, 0.1, S),
+  wool(leap, 'damage', 'Damage of its leap', 0, 80, 1, 1, 'leap'), wool(leap, 'crouch', 'Warning before its leap, in seconds', 0.3, 1.5, 0.05, S), wool(leap, 'leaps', 'Leaps in a row', 1, 4, 1), wool(WOOL, 'waits', 'Pause before the next attack, in seconds', 0, 4, 0.1, S), wool(WOOL, 'soaks', 'What small hits do through the wool', 0, 1, 0.05),
+];
+
+/** Those that have a new version. */
+export const REMADE_KINDS: readonly ImpKind[] = ['cub', 'fleecer'];
+export const remadeMoved = () => KNOBS.filter(isMoved);
+export const remadeWords = () => (REMADE.on ? ['New versions of the enemies are on', ...inWords('', KNOBS)] : []);
+/** "on,cub.creep.5", for the address. */
+export const remadeText = () => [REMADE.on ? 'on' : 'off', ...remadeMoved().map(k => `${k.key}.${Number(k.get().toFixed(3))}`)].join(',');
+export function readRemade(text: string | null, on: boolean) {
+  const [first, ...moves] = (text ?? '').split(',');
+  for (const one of moves) {
+    const [kind, key, ...rest] = one.split('.'), value = Number(rest.join('.')), k = KNOBS.find(s => s.key === `${kind}.${key}`);
+    if (k && rest.length && Number.isFinite(value)) k.set(Math.min(k.max, Math.max(k.min, value)));
+  }
+  useRemade(first ? first === 'on' : on);
+}
+/** changed: after each move. It counts from their next attack, and for health from the next one that comes. */
+export function remadeKnobs(changed: () => void) {
+  const element = document.createElement('details'), title = document.createElement('summary'), inside = document.createElement('div'), opened = new Map<string, boolean>();
+  title.textContent = 'Sliders of the new versions'; inside.className = 'feel-knobs';
+  const draw = () => inside.replaceChildren(...sliderGroups(KNOBS, 'remade', opened, () => {}, changed, draw));
+  draw(); element.append(title, inside);
+  return { element };
+}

@@ -4,7 +4,7 @@ import { TRY } from '../../address';
 import * as THREE from 'three';
 import type { CragNews } from '../../../rules/features/crag-stones';
 import { BLAST, blastWay, longOf, type Way } from '../../../rules/features/horn-blast';
-import { FLEECE } from '../../../rules/features/kinds/fleecer';
+import { huntNow } from '../../../rules/features/kinds/woolgather';
 import { kindOf, paceOf } from '../../../rules/features/kinds';
 import { isUnder } from '../../../rules/features/kinds/moletain';
 import { HORN, hornOf } from '../../../rules/features/kinds/oompaw';
@@ -145,13 +145,14 @@ function live(game: Game): Scene {
 
   // What a bite of the Fleecer can reach: a wedge of ground in front of it, in the colors of the strips that others leap along. It fills up, and the wolf bites when it is full.
   const jaws = new Map<number, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>();
+  const MOST = 5;
   function wedge() {
-    const { bite } = FLEECE, m = new THREE.Mesh(new THREE.PlaneGeometry(bite.shows * 2 + 0.2, bite.shows + 0.2).rotateX(-Math.PI / 2).translate(0, 0, bite.shows / 2), new THREE.ShaderMaterial({
-      transparent: true, ...ON_GROUND, side: THREE.DoubleSide, uniforms: { uFill: { value: 0 }, uShow: { value: 0 } },
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(MOST * 2 + 0.2, MOST + 0.2).rotateX(-Math.PI / 2).translate(0, 0, MOST / 2), new THREE.ShaderMaterial({
+      transparent: true, ...ON_GROUND, side: THREE.DoubleSide, uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uFar: { value: 1.9 }, uArc: { value: 0.8 } },
       vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
-      fragmentShader: `varying vec2 vP; uniform float uFill, uShow;
-void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, vP.y)), d = min(${bite.shows.toFixed(3)} - r, r*sin(clamp(a, -1.57, 1.57))), w = fwidth(r);
-  float inside = smoothstep(-w, w, d), edge = inside*(1. - smoothstep(.05 - w, .05 + w, d)), full = step(r, uFill*${bite.shows.toFixed(3)});
+      fragmentShader: `varying vec2 vP; uniform float uFill, uShow, uFar, uArc;
+void main() { float r = length(vP), a = uArc - abs(atan(vP.x, vP.y)), d = min(uFar - r, r*sin(clamp(a, -1.57, 1.57))), w = fwidth(r);
+  float inside = smoothstep(-w, w, d), edge = inside*(1. - smoothstep(.05 - w, .05 + w, d)), full = step(r, uFill*uFar);
   gl_FragColor = vec4(mix(vec3(.87, .12, .07), vec3(.35, .03, .06), edge), inside*uShow*max(edge*.9, mix(.3, .62, full)));
   #include <colorspace_fragment>
 }`,
@@ -160,13 +161,13 @@ void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, 
     return m;
   }
   function jaw(imp: SeenImp) {
-    const { bite } = FLEECE; let m = jaws.get(imp.id);
+    const F = huntNow(), { bite } = F; let m = jaws.get(imp.id);
     if (!m) {
       m = wedge(); group.add(m); jaws.set(imp.id, m);
     }
     const n = biteOf(imp), warns = bite.warns[n]!, winds = imp.state === 'snarl', u = m.material.uniforms;
     // It stays where it was when the wolf stopped turning.
-    m.scale.setScalar(kindOf(imp).power?.reach ?? 1);
+    u.uFar!.value = Math.min(MOST, bite.shows * (n === 2 ? F.last ?? 1 : 1) * (kindOf(imp).power?.reach ?? 1)); u.uArc!.value = bite.arc;
     if (winds) { m.position.set(imp.x, 0.05 + aboveYou(imp.x, imp.z), imp.z); m.rotation.y = imp.facing; }
     u.uFill!.value = winds ? clamp(imp.t / warns) : 1; u.uShow!.value = winds ? clamp(imp.t / 90) : 1 - clamp((imp.t - 60) / 140);
   }
