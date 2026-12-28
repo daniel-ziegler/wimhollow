@@ -2,6 +2,7 @@
 import type { Adventure } from '../adventure';
 import { USE_SLACK } from '../config';
 import { hasPlaced } from './bag';
+import { hasBuilt } from './guide';
 import { costOf, doorwayClear, inReach, isPiece, isStone, isWall, planFor } from './building-plan';
 import type { Thing } from '../things';
 import { formOf, isForm, STRAIGHT } from '../wall-forms';
@@ -42,6 +43,7 @@ export const building: Feature = {
       else if (adventure.things.size >= MOST_PIECES || !adventure.take(player, costOf(build, plan.form))) return;
       adventure.add(build, plan.x, plan.z, plan.turn === undefined ? {} : { turn: plan.turn, ...(plan.form && { form: plan.form }), ...(build === 'stone_wall' && { shape: Math.floor(adventure.random() * STONE_SHAPES) }) });
       hasPlaced(adventure, player, isStone(build) ? 'stone_wall' : 'builders_wand');
+      if (!isStone(build)) hasBuilt(adventure, player);
       tell(adventure, { x: plan.x, z: plan.z, gone: false });
     } else if (typeof take === 'number') {
       const thing = adventure.things.get(take);

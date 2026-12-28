@@ -2,8 +2,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
-import { guide } from '../src/rules/features/guide';
-import { GUIDE_NOTE, guideStep } from '../src/rules/features/guide-steps';
+import { hasPlaced } from '../src/rules/features/bag';
+import { guide, openTrail } from '../src/rules/features/guide';
+import { ownStep, ownStepNote } from '../src/rules/features/guide-steps';
 import { allFences, holds } from '../src/rules/features/puzzle-board';
 import { CAIRN_PLACE_IDS, gardensOf, puzzlesAt } from '../src/rules/features/puzzle-places';
 import { teach } from '../src/rules/features/teaching';
@@ -24,7 +25,7 @@ function world() {
   line.message(JSON.stringify({ t: 'hello', name: 'Ada' }));
   const adventure = room['adventure']!, ada = [...adventure.players.values()][0]!;
   return {
-    adventure, ada, step: () => guideStep(adventure),
+    adventure, ada, step: () => ownStep(adventure, ada),
     wait(ms: number) { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; room.step(); } },
     solve(id: string) {
       const garden = gardens.find(g => g.id === id)!;
@@ -34,7 +35,7 @@ function world() {
     },
   };
 }
-const knows = (w: ReturnType<typeof world>, ...recipes: Parameters<typeof w.adventure.knows>[0][]) => recipes.filter(r => !w.adventure.knows(r));
+const knows = (w: ReturnType<typeof world>, ...recipes: Parameters<typeof w.adventure.knows>[0][]) => recipes.filter(r => !w.adventure.hasLearned(w.ada, r));
 
 it('gives whoever begins with the last puzzle all that a sword takes', () => {
   const w = world();
@@ -44,7 +45,7 @@ it('gives whoever begins with the last puzzle all that a sword takes', () => {
   expect(knows(w, 'thorn_sword', 'planter', 'axe_stone', 'pick_stone')).toEqual([]);
   expect(w.adventure.bag(w.ada)).toMatchObject({ workbench: 1, thistle_tuft: 2 });
   expect(w.adventure.bag(w.ada).golden_thimble).toBeUndefined();
-  w.adventure.add('planter', w.ada.x + 1, w.ada.z + 1, {}); w.wait(600);
+  hasPlaced(w.adventure, w.ada, 'planter'); w.wait(600);
   expect(w.adventure.bag(w.ada).gem_seed).toBe(1);
   // Two wands use up both tufts, and no imps come before the sword.
   w.adventure.take(w.ada, { thistle_tuft: 2 }); w.wait(600);
@@ -71,13 +72,13 @@ it('goes on after the first puzzle, and in worlds that stood at the lantern', ()
   // One off the trail brings something too, once.
   w.solve('even-1');
   expect(w.adventure.bag(w.ada).glow_gem).toBe(3);
-  w.adventure.remember(GUIDE_NOTE, 'lantern');
+  w.adventure.remember(ownStepNote('ada'), 'lantern');
   expect(w.step()).toBe('bench');
 }, 60_000);
 
 it('teaches every patch after the trail', () => {
   const w = world();
-  w.adventure.give(w.ada, { needle: 1, thorn_sword: 1, bramble_thorn: 1 }); w.adventure.remember(GUIDE_NOTE, 'done'); w.wait(1000);
+  w.adventure.give(w.ada, { needle: 1, thorn_sword: 1, bramble_thorn: 1 }); openTrail(w.adventure); w.wait(1000);
   // Every puzzle there is brings all of them.
   for (const { id } of gardens) w.solve(id);
   for (const place of w.adventure.thingsOf('cairns')) w.adventure.change(place, { solved: true });
@@ -91,7 +92,7 @@ it('teaches every patch after the trail', () => {
 
 it('takes out the workbenches that used to stand ready, and never one that somebody put down', () => {
   const w = world();
-  w.adventure.remember(GUIDE_NOTE, 'imps'); w.wait(1000);
+  openTrail(w.adventure, 'imps'); w.wait(1000);
   expect(w.adventure.thingsOf('workbench')).toEqual([]);
   // Where they stood in worlds from before, and one of somebody's beside each.
   const old = [[79.2, 45.4], [103.4, 29.4], [120.6, 55.800000000000004]] as const;

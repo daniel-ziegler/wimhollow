@@ -55,7 +55,7 @@ export type Slider = Omit<Knob, 'item'>;
 const MOVED = 'slider-moved';
 /** Puts all of these back to the game's own value, wherever they stand on the page. */
 export function putBack(all: readonly Slider[]) { for (const k of all) k.set(k.was); for (const one of document.querySelectorAll('.feel-knobs label, .feel-knobs button')) one.dispatchEvent(new Event(MOVED)); }
-const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
+export const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
 export function sliderLine(k: Slider, told: () => void) {
   const label = document.createElement('label'), head = document.createElement('span'), much = document.createElement('b'), input = document.createElement('input');
   const back = button('↺', () => { k.set(k.was); say(); told(); });
