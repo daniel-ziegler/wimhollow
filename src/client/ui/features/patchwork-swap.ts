@@ -7,17 +7,17 @@ import { around } from '../kinds';
 const Q = 64, THREAD = '#d9951f';
 const keys = (p: Placed) => cellsOf(p).map(c => keyOf(...c));
 /** How a swap looks: while something is held over what it would change places with, and once it is let go. */
-export const SWAPS = tuned('ladybird', 'Patchwork: swapping', { wait: 90, peek: 0.8, way: 0.5, lift: 1.1, time: 280, arc: 0.45, bounce: 0.1 }, {
-  wait: ['Held this long before the other one moves, in ms', 0, 600], peek: ['How far the other one slides out, in squares', 0, 2], way: ['How much of its whole way it goes beforehand', 0, 1], lift: ['How much what you hold is lifted', 1, 1.4],
+export const SWAPS = tuned('ladybird', 'Patchwork: swapping', { wait: 90, shows: 520, rests: 620, lift: 1.1, time: 280, arc: 0.45, bounce: 0.1 }, {
+  wait: ['Held this long before the other one moves, in ms', 0, 600], shows: ['How long the other one takes to show its way, in ms', 150, 1500], rests: ['How long it then stays in its new place before it shows it again, in ms', 0, 2000], lift: ['How much what you hold is lifted', 1, 1.4],
   time: ['How long the swap takes, in ms', 60, 1200], arc: ['How round their way is', 0, 1.5], bounce: ['Bounce as they land', 0, 0.4],
 });
-/** moves: what makes room, from where to where. bags: what goes back to the bag. */
 /** What went where between two boards, and what has no place on the second one. */
 export function between(was: readonly Placed[], now: readonly Placed[]): Pick<Swap, 'moves' | 'bags'> {
   const stays = (p: Placed, all: readonly Placed[]) => all.some(o => o.item === p.item && o.x === p.x && o.y === p.y && o.turn === p.turn), came = now.filter(p => !stays(p, was)), moves: Swap['moves'] = [], bags: Placed[] = [];
   for (const from of was.filter(p => !stays(p, now))) { const i = came.findIndex(p => p.item === from.item); if (i < 0) bags.push(from); else moves.push({ from, to: came.splice(i, 1)[0]! }); }
   return { moves, bags };
 }
+/** moves: what makes room, from where to where. bags: what goes back to the bag. */
 export interface Swap { board: Board; moves: { from: Placed; to: Placed }[]; bags: Placed[] }
 
 /**
@@ -62,22 +62,52 @@ export const swapWays = ({ moves }: Swap) => moves.map(({ from, to }) => {
   // It bends to one side, so that it doesn't run through what lies between.
   const [cx, cy] = [(ax + bx) / 2 - uy * bend, (ay + by) / 2 + ux * bend], [ex, ey] = [bx - ux * 14, by - uy * 14], turn = Math.atan2(ey - cy, ex - cx) * 180 / Math.PI, d = `M${ax + ux * 16} ${ay + uy * 16}Q${cx} ${cy} ${ex} ${ey}`;
   return `<path d="${around(cellsOf(to), Q, 1, 15)}" fill="none" stroke="${THREAD}" stroke-width="4" stroke-dasharray="9 7"/>`
-    + ['#fff8e6', THREAD].map((color, i) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${i ? 5 : 10}" stroke-linecap="round"/><path d="M-9 -9L5 0L-9 9Z" transform="translate(${ex} ${ey}) rotate(${turn})" fill="${color}" stroke="${color}" stroke-width="${i ? 2 : 7}" stroke-linejoin="round"/>`).join('');
+    + ['#fff8e6', THREAD].map((color, i) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${i ? 5 : 10}" stroke-linecap="round"/><path d="M-9 -9L5 0L-9 9Z" transform="translate(${ex} ${ey}) rotate(${turn})" fill="${color}" stroke="${color}" stroke-width="${i ? 2 : 7}" stroke-linejoin="round"/>`).join('')
+    + `<path class="runs" d="${d}" fill="none" stroke="#fff3cf" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="5 11"/>`;
 }).join('');
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 type Way = readonly [x: number, y: number];
 const wayOf = (from: Placed, to: Placed): Way => { const [ax, ay] = middle(cellsOf(from)), [bx, by] = middle(cellsOf(to)); return [bx - ax, by - ay]; };
-/** How far something has slid out from below what is held over it, before the swap happens. down: towards the list, for what goes back there. */
-export function peeks(from: Placed, to: Placed | null): Way {
-  const [x, y] = to ? wayOf(from, to) : [0, Q * 9], far = Math.hypot(x, y) || 1, much = Math.min(far, Math.max(SWAPS.peek * Q, to ? SWAPS.way * far : 0));
-  return [x / far * much, y / far * much];
+/** For what goes back to the list: down, and gone. */
+const DOWN: Way = [0, Q * 2];
+/** Where it is after part `e` of its way, along the arrow. */
+function along(from: Placed, to: Placed | null, e: number): Way {
+  const [x, y] = to ? wayOf(from, to) : DOWN, far = Math.hypot(x, y) || 1, bend = to ? Math.min(46, far * 0.3) * 2 * e * (1 - e) : 0;
+  return [x * e - y / far * bend, y * e + x / far * bend];
 }
-/** What makes room, still on its old place, from where it slides out. draw: the piece as it lies. */
-export const fliers = ({ moves, bags }: Swap, draw: (p: Placed) => string) => [...moves, ...bags.map(from => ({ from, to: null }))].map(({ from, to }) => { const [x, y] = peeks(from, to); return `<g class="flier" style="--x:${x.toFixed(1)}px;--y:${y.toFixed(1)}px;--wait:${SWAPS.wait}ms">${draw(from)}</g>`; }).join('');
+const spins = (from: Placed, to: Placed | null) => (to ? ((to.turn - from.turn + 6) % 4 - 2) * 90 : 0);
+/** What makes room, still on its old place. Before anybody lets go, showWay() shows again and again where it will go. draw: the piece as it lies. */
+export const fliers = ({ moves, bags }: Swap, draw: (p: Placed) => string) => [...moves.map(m => m.from), ...bags].map(from => `<g class="flier">${draw(from)}</g>`).join('');
+
+/** Which swap is shown, and since when, so that it goes on smoothly when the page is drawn again. */
+let shown: { what: string; since: number } | null = null;
+const FADES = 160, whole = () => SWAPS.shows + SWAPS.rests + FADES * 2;
+const smooth = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
+/** How much of the way it has gone on the picture right now. */
+const gone = () => { const t = shown && !calm.matches ? performance.now() - shown.since - SWAPS.wait : 0; return t <= 0 ? 0 : t % whole() > SWAPS.shows + SWAPS.rests + FADES ? 0 : smooth(Math.min(1, t % whole() / SWAPS.shows)); };
+/** While something is held over them: what would make room travels to its new place, rests there, and begins again. */
+export function showWay(svg: SVGSVGElement, swap: Swap | undefined) {
+  if (!swap) { shown = null; return; }
+  const what = JSON.stringify([swap.moves, swap.bags]), all = [...swap.moves, ...swap.bags.map(from => ({ from, to: null }))];
+  if (shown?.what !== what) shown = { what, since: performance.now() };
+  const { since } = shown, long = whole(), begun = document.timeline.currentTime;
+  svg.querySelectorAll<SVGGElement>('.flier').forEach((g, i) => {
+    if (g.dataset.goes) return;
+    g.dataset.goes = '1';
+    const { from, to } = all[i]!, spin = spins(from, to), at = (e: number, opacity: number) => { const [x, y] = along(from, to, e); return { transform: `translate(${x}px, ${y}px) rotate(${spin * e}deg) scale(${(to ? 1 : 1 - 0.35 * e) + Math.sin(Math.PI * e) * 0.12})`, opacity }; };
+    // Without movement it only stands halfway.
+    if (calm.matches || typeof g.animate !== 'function') { g.setAttribute('style', `transform: ${at(0.5, 1).transform}`); return; }
+    const goes = Array.from({ length: 13 }, (_, n): Keyframe => ({ ...at(smooth(n / 12), to ? 1 : 1 - 0.8 * n / 12), offset: n / 12 * SWAPS.shows / long })), rests = (SWAPS.shows + SWAPS.rests) / long, end = to ? 1 : 0.2;
+    const play = g.animate([...goes, { ...at(1, end), offset: rests }, { ...at(1, 0), offset: rests + FADES / long }, { ...at(0, 0), offset: rests + FADES / long }, at(0, 1)], { duration: long, iterations: Infinity });
+    if (begun !== null) play.startTime = Number(begun) - (performance.now() - since) + SWAPS.wait;
+  });
+}
 
 /** Once it is let go: what makes room goes on to its new place in a small arc, what was held comes down, and both land softly. The swap has happened already, so nothing has to wait for this. */
 export function play(svg: SVGSVGElement, { moves, bags }: Swap, held: Element | null, find: (p: Placed) => SVGGElement | null, draw: (p: Placed) => string) {
+  // It goes on from where the picture of its way has just brought it.
+  const went = gone(); shown = null;
   const over = svg.querySelector('.over'), time = SWAPS.time;
   if (!over || calm.matches || typeof svg.animate !== 'function') return;
   const fades = (g: Element) => g.animate([{ opacity: 0 }, { opacity: 0, offset: 0.7 }, { opacity: 1 }], { duration: time });
@@ -99,7 +129,7 @@ export function play(svg: SVGSVGElement, { moves, bags }: Swap, held: Element | 
     return g.animate(steps, { duration: time });
   };
   for (const { from, to } of moves) {
-    const g = find(to), [x, y] = wayOf(from, to), [px, py] = peeks(from, to), turn = ((from.turn - to.turn + 6) % 4 - 2) * 90;
+    const g = find(to), [x, y] = wayOf(from, to), [px, py] = along(from, to, went), turn = -spins(from, to) * (1 - went);
     if (!g) continue;
     // In front of everything else on its way.
     over.before(g); g.classList.add('flies');
@@ -110,12 +140,13 @@ export function play(svg: SVGSVGElement, { moves, bags }: Swap, held: Element | 
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     g.classList.add('flies'); g.innerHTML = draw(from); over.before(g);
     const [, y] = middle(cellsOf(from));
-    travels(g, peeks(from, null), [0, (FIELD + 0.8) * Q - y], 0, true).onfinish = () => g.remove();
+    travels(g, along(from, null, went), [0, (FIELD + 0.8) * Q - y], 0, true).onfinish = () => g.remove();
   }
   if (held instanceof SVGGElement) { over.before(held); held.classList.add('flies'); travels(held, [0, -8], [0, 0], 0, false); }
 }
-/** It is held somewhere else now, so what had made room slides back. */
+/** It is held somewhere else now, so what had made room goes back. */
 export function backAgain(swap: Swap, find: (p: Placed) => SVGGElement | null) {
-  if (calm.matches) return;
-  for (const [from, to] of [...swap.moves.map(m => [m.from, m.to] as const), ...swap.bags.map(p => [p, null] as const)]) { const g = find(from), [x, y] = peeks(from, to); g?.animate?.([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 140, easing: 'ease-out' }); }
+  const went = gone(); shown = null;
+  if (calm.matches || !went) return;
+  for (const [from, to] of [...swap.moves.map(m => [m.from, m.to] as const), ...swap.bags.map(p => [p, null] as const)]) { const [x, y] = along(from, to, went); find(from)?.animate?.([{ transform: `translate(${x}px, ${y}px) rotate(${spins(from, to) * went}deg)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' }); }
 }

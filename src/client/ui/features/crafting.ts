@@ -1,7 +1,7 @@
 // The workbench screen. It looks like the bag's recipes and uses the same styles, from bag.css.
 import { enoughFor, needsFor, type CraftingNews } from '../../../rules/features/crafting';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
-import { itemInfo, ITEMS, listItems, RECIPES, replacedBy, toolSlotOf, type ItemId, type RecipeId } from '../../../rules/items';
+import { givesFor, itemInfo, ITEMS, listItems, RECIPES, replacedBy, toolSlotOf, type ItemId, type RecipeId } from '../../../rules/items';
 import { inOrder, onShelves } from '../recipe-order';
 import { kindLine, onlyOne, tipBody } from '../tip';
 import { underlined } from '../words';
@@ -91,7 +91,7 @@ export const crafting: StartScreen = app => {
     const max = most(), { makes } = RECIPES[shown];
     count = Math.max(1, Math.min(max, count));
     const needs = listItems(needsFor(shown, count)), short = needs.filter(([item, wanted]) => (game.bag[item] ?? 0) < wanted);
-    put(get('header'), `${picture(makes)}<div><h2>${ITEMS[makes].name}</h2><p>${game.gear ? `${kindLine(makes)}<br>` : ''}You have ${have(shown)}${isPatch(makes) ? '' : ' in your bag'}</p></div>`);
+    put(get('header'), `${picture(makes)}<div><h2>${ITEMS[makes].name}${givesFor(shown) > 1 ? ` × ${givesFor(shown) * count}` : ''}</h2><p>${game.gear ? `${kindLine(makes)}<br>` : ''}You have ${have(shown)}${isPatch(makes) ? '' : ' in your bag'}</p></div>`);
     card.classList.toggle('with-about', game.gear);
     card.parentElement!.style.setProperty('--rows', String(needs.length)); // The card shrinks to fit them all.
     // What it is for and its numbers, before anybody makes it. The card's size depends on how tall that is.
@@ -219,7 +219,7 @@ export const crafting: StartScreen = app => {
       if (!said.made) { draw(); return; }
       const { makes } = RECIPES[said.made];
       const tool = game.gear ? toolSlotOf(makes) : undefined, old = tool ? replacedBy(RECIPES[said.made].needs, makes) : null, sews = isPatch(makes) && canSew(game), now = sews ? 'Open it' : tool === 'wand' ? 'Build now' : itemInfo(makes).use ? `${itemInfo(makes).use} it now` : '';
-      tell(`${picture(makes)}${said.count > 1 ? `${said.count} × ` : ''}${ITEMS[makes].name} ${sews ? 'is in your Patchwork' : old ? `replaces your ${ITEMS[old].name}` : tool ? 'is with your tools' : 'added to your bag'}${now ? `<button type="button">${now}${matchMedia('(pointer: coarse)').matches ? '' : ' <kbd>P</kbd>'}</button>` : ''}`, !!now);
+      tell(`${picture(makes)}${said.count * givesFor(said.made) > 1 ? `${said.count * givesFor(said.made)} × ` : ''}${ITEMS[makes].name} ${sews ? 'is in your Patchwork' : old ? `replaces your ${ITEMS[old].name}` : tool ? 'is with your tools' : 'added to your bag'}${now ? `<button type="button">${now}${matchMedia('(pointer: coarse)').matches ? '' : ' <kbd>P</kbd>'}</button>` : ''}`, !!now);
       ready = now ? makes : null;
       const from = card.querySelector('header > :is(img, .no-picture)')?.getBoundingClientRect();
       if (from && windowed()) handOver.made(makes, from);

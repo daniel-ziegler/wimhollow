@@ -54,6 +54,8 @@ export const WIM_LINES = {
   dusk: { part: ANY, when: 'Not said for now, because nights are calm. One minute before dusk, after your first dangerous night, on three evenings without a safe home', in: GEAR, text: 'Things get spooky when dark. Build home for safety.' },
   home: { part: ANY, when: 'Not said for now, because nights are calm. Your first home with walls all around and a light inside is done', in: GEAR, text: 'Walls! A light! Nothing spooky gets in here.' },
   chest: { part: ANY, when: 'You put your first things into a storage chest. Not said for now, because raids are paused', in: ALL, text: 'Ooh, treasure! Word gets around in this forest, you know.' },
+  'new.mole': { part: ANY, when: 'The first time you come close to a fence puzzle with a mole. He says it once', in: GEAR, text: 'That tunnel? Mice run right through it. Rude.' },
+  'new.hogs': { part: ANY, when: 'The first time you come close to a fence puzzle with thistlehogs. He says it once', in: GEAR, text: 'Two hogs. Fence them apart and they’ll cry.' },
   'make.gather': { part: ANY, when: 'You ask Wim, and still need things to make something. Pictures of them show below', in: ALL, text: 'For the {thing}, I think we need these:', fills: THING },
   'make.bench': { part: ANY, when: 'You ask Wim, and have everything to make it at a workbench', in: ALL, text: 'You have it all! Go on, make the {thing} at a workbench. Can I watch?', fills: THING },
   'make.hand': { part: ANY, when: 'You ask Wim, and have everything to make it without a workbench', in: GEAR, text: 'You have it all! Look for the {thing} under Recipes in your bag.', fills: THING },
@@ -70,8 +72,13 @@ export const WIM_LINES = {
   'now.mountain': now('the puzzle on the mountain', 'There’s a puzzle up on the mountain. I peeked.'),
   'now.bell': now('to wake the Bellwether', 'Somebody woolly up on the mountain is listening for that bell.'),
   'now.puzzles': now('the puzzles that are left', 'A few puzzles are still unfinished. Doesn’t that itch?'),
+  'now.market': now('to find the market', 'The market! It’s behind a door in the cliffs, by the giant trees. Come on, come on.'),
   'now.any': { part: FREE, when: 'You click on him, and your goal has no line of its own', in: GEAR, text: '“{goal}.” That’s what it says up there. I’m only the company.', fills: { goal: 'Forge the weapon' } },
   'now.none': now('nothing any more', 'Nothing left to do. We could just look at things.'),
+
+  'market.piece': { part: FREE, when: 'Ondalo gave you the moon piece', in: GEAR, text: 'Oh! I… that reminds me. I think I know where that’s from. That’s from the market. Let’s go!' },
+  'market.door': { part: FREE, when: 'You come close to the moon door in the cliff, and it is still shut', in: GEAR, text: 'Here! It’s a door. It’s missing its moon.' },
+  'market.ruins': { part: FREE, when: 'You come out of the way through the cliffs and see the market', in: GEAR, text: 'Oh… oh no. This is not how I remember it.' },
 
   puzzle1: { part: AFTER, when: 'The first puzzle isn’t solved yet', in: GEAR, text: 'There’s something odd at the end of the dirt path. Someone left it unfinished. Rude.' },
   puzzles: { part: AFTER, when: 'Some fence puzzles aren’t solved yet', in: GEAR, text: 'There’s another puzzle, deeper in the forest. It’s been waiting so long.' },
@@ -104,7 +111,7 @@ export const WIM_LINES = {
   'small.armed': { part: OLD, when: 'You have a weapon', in: SMALL, text: 'Ooh, pointy. Someone crusty lives in the Mushroom Hollow, down the stone path. I’d keep that sharp.' },
   'small.done': { part: OLD, when: 'Everything is done', in: SMALL, text: 'You did it all! It’s quiet again. The nice kind. You’ll stay anyway, won’t you?' },
 
-  'how.trail.branch': how('branches', 'Pick them up under trees'), 'how.trail.stone': how('stones', 'Pick them up beside water'),
+  'how.trail.branch': how('branches', 'Pick them up under trees, or split light wood at a workbench'), 'how.trail.stone': how('stones', 'Pick them up beside water'),
   'how.trail.thistle_tuft': how('thistle tufts', 'Beat an imp. Each one drops it'), 'how.trail.glow_gem': how('gem fruit', 'Some lies at the end of the old dirt path. More grows from gem seeds in a planter'),
   'how.reed': how('reeds', 'Pick it along the water in the forest', ALL), 'how.amber': how('amber', 'Break amber rocks with a pickaxe, a bit further out in the forest', ALL),
   'how.glowcap': how('glowcaps', 'Pick one in the Mushroom Hollow', ALL), 'how.moon_moss': how('moon moss', 'Pick it in the Mushroom Hollow', ALL),

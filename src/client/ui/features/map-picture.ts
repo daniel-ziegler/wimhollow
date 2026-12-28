@@ -6,6 +6,7 @@ import { INLAND, type Coast } from '../../../rules/coast';
 import type { SceneryKind, Tile, WorldMap } from '../../../rules/map';
 import { MIST, mistAt } from '../../../rules/features/mist';
 import { isBeyond, onMountain, roomIn } from '../../../rules/mountain';
+import { fromMarket, inMarket, marketRoom } from '../../../rules/market';
 import { MOUNTAIN_PATH } from '../../../rules/mountain-path';
 import { waterIn } from '../../view/mountain/areas';
 import { highIn, snowIn } from '../../view/mountain/ground';
@@ -14,7 +15,7 @@ import { highIn, snowIn } from '../../view/mountain/ground';
 export const FINE = 5;
 const COLORS = {
   grass: '#4c9854', hollow: '#7656a6', path: '#debc8a', shore: '#e2f6e8', water: '#3e9c9c', mist: '#b4c6de', sea: ['#7fc6b6', '#3f9ea2', '#2a7f95', '#1f6884'], sand: '#efd9a8',
-  cloud: '#dfe6f0', cliff: '#7f8bab', meadow: '#5cab74', snow: '#ffffff',
+  cloud: '#dfe6f0', cliff: '#7f8bab', cliffs: '#3f8250', meadow: '#5cab74', snow: '#ffffff',
   oak: ['#22624c', '#3a8152'], hollowtree: ['#70307c', '#b566ae'], mushroom: ['#5a58bd', '#8b78d8'],
 } as const;
 /** What stands out from above. Bushes, rocks and the like are too small to see. Each has the size of its top, in tiles. */
@@ -49,6 +50,12 @@ function paintMountain(pen: CanvasRenderingContext2D, size: number) {
     pen.fillStyle = COLORS[high < -1.5 ? 'cloud' : roomIn(u, v) <= 0 ? (waterIn(u, v) ? 'water' : 'cliff') : snowIn(u, v) ? 'snow' : 'meadow'];
     pen.fillRect(x, z, fine * 1.5, fine * 1.5);
   }
+}
+
+/** The ruined market: the green tops of its cliffs, and the open ground between them. */
+function paintMarket(pen: CanvasRenderingContext2D) {
+  const { x, z } = fromMarket(0, 0), fine = 0.5;
+  for (let b = z - 80; b < z + 80; b += fine) for (let a = x - 80; a < x + 80; a += fine) if (inMarket(a, b)) { pen.fillStyle = marketRoom(a, b) > 0 ? COLORS.meadow : COLORS.cliffs; pen.fillRect(a, b, fine * 1.4, fine * 1.4); }
 }
 
 /** The sea around an island, deeper further out, with its beaches, and the mist where the mountain begins. */
@@ -116,6 +123,7 @@ function paint(map: WorldMap, pathed: boolean): HTMLCanvasElement {
   // An area that reaches past the land's own tiles, beside the sea.
   if (wild?.coast && map.mountain) { pen.clearRect(-PAST, -PAST, PAST + size, PAST); pen.clearRect(-PAST, 0, PAST, size); }
   if (wild?.coast) paintSea(pen, map, wild.coast);
+  if (map.market) paintMarket(pen);
   // The light comes from the left of the screen, which is this way on the land.
   for (const layer of [0, 1] as const) for (const [kind, top] of Object.entries(TOPS))
     spots(pen, top.colors[layer], map.scenery.filter(s => s.kind === kind).map(s => [s.x - layer * 0.35, s.z + layer * 0.1, top.wide * s.size * (layer ? 0.62 : 1)]));

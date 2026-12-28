@@ -107,7 +107,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   candle: 'Patchworks full of Fire.', storm_kite: 'Patchworks full of Lightning.', seedling: 'Patchworks full of Life.', rainbow_ribbon: 'Getting to the next bonus of several Tags.',
   cloth_heart: 'Surviving more hits.', quilted_heart: 'Surviving more hits.', gem_heart: 'Surviving more hits.',
   planter: 'Growing a single plant.', garden_plot: 'Growing a lot with less watering.', cooking_fire: 'Turning crops into food that heals more.', stone_wall: 'A yard of your own.', lantern: 'Light around your home.', chopping_table: 'Star berry salads, without a fire.', pail: 'Faster harvests.', pick_stone: 'Your first pickaxe.', pick_amber: 'Faster mining.', pick_silver: 'The fastest mining, and rare gems.', axe_stone: 'Your first axe.', axe_amber: 'Purple wood.', axe_silver: 'Birch wood from the Birch Grove.',
-  workbench: 'You need it for almost every recipe.', storage_chest: 'Making room in your bag.', builders_wand: 'Building a base.',
+  branch: 'When you have logs and no branches.', workbench: 'You need it for almost every recipe.', storage_chest: 'Making room in your bag.', builders_wand: 'Building a base.',
 };
 
 /** What a shield does in either hand. */
@@ -247,6 +247,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   stone_wall: { is: 'For your home', does: ['Take it in hand to build walls and gates.'] },
   lantern: { is: 'For your home', does: ['Shines all night.'] },
   chopping_table: { is: 'For cooking', does: ['Chop three star berries into a salad. An even beat makes it better.'] },
+  moon_piece: { is: 'From Ondalo', does: ['A crescent of pale stone. It looks as if it broke off something bigger.'] },
   homeward_button: { is: 'From Ondalo', does: ['Take it in hand and press it. It takes you home to the waterfall in a blink, from anywhere.', 'It never wears out.'] },
   deeper_backpack: { is: 'From Ondalo', does: ['Nine more spaces in your bag, for as long as you have it.'] },
   canoe: { is: 'For the river', does: ['Put it on the river in the Boulder Brook and get in. It takes you down to the sea.'] },
@@ -290,7 +291,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   glowcap_seed: { is: 'Spore', does: ['Grows in a planter.'] },
   rose_truffle_seed: { is: 'Spore', does: ['Grows in a planter.'] },
   // Materials: only where to get more. What people make from them is added by itself, see usesOf in stats.ts.
-  gem_seed: { is: 'Seed', does: ['Grows in a planter. It lies in the forest.'] }, glow_gem: from('Grows from gem seeds.'), branch: from('Lies under the trees in the forest, and comes from every tree you cut.'), stone: from('From rocks, and beside water in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
+  gem_seed: { is: 'Seed', does: ['Grows in a planter. It lies in the forest.'] }, glow_gem: from('Grows from gem seeds.'), branch: from('Lies under the trees in the forest, and comes from every tree you cut. A workbench splits light wood into branches.'), stone: from('From rocks, and beside water in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
   thistle_tuft: from('From imps and thistle cubs.'), golden_acorn: from('Rare, in the forest. The crow by the gardens trades a hint for it.'), rose_truffle: from('Rare, in the Mushroom Hollow. The crow by the cairns trades a hint for it.'),
   reed: from('Grows along the water in the forest.'), amber: from('From amber rocks, a bit further out in the forest. Any pickaxe breaks them.'), moon_moss: from('Grows in the Mushroom Hollow.'),
   edelweiss: from('Grows on the mountain.'), ice_shard: from('Lies on the mountain.'),

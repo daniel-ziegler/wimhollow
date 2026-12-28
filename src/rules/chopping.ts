@@ -16,7 +16,7 @@ export interface WoodInfo {
   /** How often something falls out of it. */ hides: number; /** How long it takes until it is back, in milliseconds. */ back: number;
 }
 export const WOODS: Readonly<Record<Wood, WoodInfo>> = {
-  birch: { many: 'green trees', level: 1, gives: { birch_wood: 3, branch: 3 }, wood: 'birch_wood', well: 1, tough: 0.7, eases: 1.15, hides: 0.7, back: 10 * 60_000 },
+  birch: { many: 'green trees', level: 1, gives: { birch_wood: 3, branch: 5 }, wood: 'birch_wood', well: 1, tough: 0.7, eases: 1.15, hides: 0.7, back: 10 * 60_000 },
   oak: { many: 'the purple trees', level: 2, gives: { oak_wood: 3, branch: 4 }, wood: 'oak_wood', well: 1, tough: 1.2, eases: 1, hides: 1, back: 15 * 60_000 },
   redwood: { many: 'the white birches', level: 3, gives: { redwood: 3, branch: 4 }, wood: 'redwood', well: 1, tough: 1.7, eases: 0.85, hides: 1.5, back: 20 * 60_000 },
 };

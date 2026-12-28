@@ -13,6 +13,7 @@ import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
+import { toMarket } from './market';
 import { LESSON, placeOfGarden } from '../rules/features/puzzle-places';
 import { GUIDE_STEPS, INTRO_STEPS, type GuideStep } from '../rules/features/guide-steps';
 import { TUFTS } from '../rules/features/guide';
@@ -75,10 +76,15 @@ function rolesGoal(game: Game): Goal[] {
   const { recipes, bag } = FROM_MANTIS.recipes.every(r => game.recipes.has(r)) ? { recipes: FROM_MANTIS.recipes, bag: game.bag } : { recipes: [], bag: game.bag };
   return recipes.length ? [{ text: `Craft an ${itemInfo(recipes[0]!).name} or a ${itemInfo(recipes[1]!).name}`, done: Boolean(bag.acorn_shield || bag.bloom_staff), id: 'roles', about: 'now.roles', places: () => [] }] : [];
 }
+/** The level that the goal was about, and when it was last seen so. How long it shows its tick after that, in milliseconds. */
+const LEVELED = new WeakMap<Game, { level: number; at: number }>(), TICKED = 6000;
 /** While you can level up. A shrine that nobody has seen yet counts too, because the small map shows where the goal is. */
 function shrineGoal(game: Game): Goal[] {
-  const shrine = openShrine(game);
-  return shrine ? [{ text: 'Level up at a shrine', done: false, id: 'shrine', about: 'now.shrine', places: () => [{ x: shrine.x, z: shrine.z, wide: 2.2, ...STARS }] }] : [];
+  const shrine = openShrine(game), { level } = standingOf(game), last = LEVELED.get(game), now = performance.now(), justNow = last !== undefined && last.level < level;
+  if (!last || (justNow && now - last.at > TICKED)) LEVELED.set(game, { level, at: now }); else if (!justNow) last.at = now;
+  // The one just used first gets its tick. In the playtest the same goal stood there again at once, as if nothing had happened.
+  if (justNow && now - last.at <= TICKED) return [{ text: 'Level up at a shrine', done: true, id: `shrine${last.level}`, places: () => [] }];
+  return shrine ? [{ text: level > 1 ? 'Level up again, at another shrine' : 'Level up at a shrine', done: false, id: `shrine${level}`, about: 'now.shrine', places: () => [{ x: shrine.x, z: shrine.z, wide: 2.2, ...STARS }] }] : [];
 }
 /** And then the bosses in their order, with the puzzle that gives what wakes each: the Wartlock in the Mushroom Hollow, and the Bellwether on the mountain. Last, whatever puzzles are left. */
 function nextLight(game: Game, told: GoalsNews): Goal[] {
@@ -122,6 +128,8 @@ export interface Next { stop: Stop | null; line: WimLineId | null }
 export function nextFor(game: Game, now: Stop | null): Next {
   const told = TOLD.get(game), far = (p: { x: number; z: number }) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
   if (!told) return { stop: null, line: null };
+  const market = toMarket(game);
+  if (market) return { stop: { x: market.x, z: market.z, aside: 0.7 }, line: market.open ? null : 'market.door' };
   if (isFree(game)) return { stop: null, line: null };
   if (game.intro) {
     const { hover, line = null, places } = onIntro(game, ownStep(game, told.guide ?? 'done')).at(-1)!, at = hover?.(now) ?? null, place = at ? null : places()[0];
@@ -220,8 +228,14 @@ function benchGoal(game: Game, done: boolean): Goal {
   return { text, done, id: 'bench', ...(done || game.bag.workbench || have === all ? {} : { count: `${have}/${all}` }), places: () => [] };
 }
 
+/** With the moon piece in the bag. The first goal, whatever else there is to do. */
+function marketGoal(game: Game): Goal[] {
+  const to = toMarket(game);
+  return to ? [{ text: 'Follow Wim to the market', done: false, id: 'market', about: 'now.market', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }] : [];
+}
 /** Everyone solves the puzzles together. The weapon and the Wartlock are your own. */
-export function goalsOf(game: Game, told: GoalsNews): Goal[] {
+export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...usualGoals(game, told)];
+function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
     const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...shrineGoal(game), ...rolesGoal(game), ...nextLight(game, told)];
     // Sewing is only one of the goals there: nobody needs the Patchwork to go on.
