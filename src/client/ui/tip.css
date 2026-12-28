@@ -44,3 +44,41 @@
 /* Its lines flow around the drawing. */
 #hud .tip-text .shape ~ .row { display: block; position: relative; padding-left: 1.15rem; }
 #hud .tip-text .shape ~ .row > i { position: absolute; left: 0; top: .2rem; }
+/* One effect: a dot or the arrow of the board, the trigger word, and what happens. effect.ts makes these lines. */
+#hud .fx { display: flex; align-items: flex-start; gap: .45rem; margin: .28rem 0 0; font: 700 .92em/1.32 Nunito, ui-rounded, system-ui, sans-serif; color: #1d1830; text-align: left; }
+#hud .fx > i { flex: none; box-sizing: border-box; }
+#hud .fx > i.dot { width: .36em; height: .36em; margin: .48em .15em 0; border-radius: 50%; background: #a98a63; }
+#hud .fx > i:not(.dot) { margin-top: .2em; border: .42rem solid transparent; filter: drop-shadow(0 0 .5px #1d1830) drop-shadow(0 0 .5px #1d1830); }
+#hud .fx > i.gains { border-left: .7rem solid #ffc93d; border-right: 0; }
+#hud .fx > i.pays { border-left: .7rem solid #e5322d; border-right: 0; }
+#hud .fx > i.sets { border-right: .7rem solid #4fc4b0; border-left: 0; }
+#hud .fx .num, #hud .price .num { font-weight: 800; color: #2f6b3c; }
+#hud .fx.pays, #hud .fx.pays .num { color: #c2261f; }
+#hud .when { font-weight: 800; color: #8a4a12; }
+#hud .fx.pays .when { color: inherit; }
+#hud .fx small { font: inherit; font-size: .86em; color: #7a5130; }
+#hud .fx small.by::before { content: "· "; }
+#hud .tip-text .price { margin: .45rem 0 0; font-size: .85em; color: #7a5130; }
+/* The hits of a combo: those that something happens at are lit, and the Finisher is a gold diamond. */
+#hud .hits { display: inline-flex; align-items: center; gap: .2em; margin-right: .4em; vertical-align: .08em; }
+#hud .hits i { box-sizing: border-box; width: .55em; height: .55em; border: 1.5px solid #7a5130; border-radius: 50%; opacity: .45; }
+#hud .hits i.on { background: #d9604c; border-color: #1d1830; opacity: 1; }
+#hud .hits i.last { width: .66em; height: .66em; border-radius: .12em; rotate: 45deg; margin-left: .12em; }
+#hud .hits i.last.on { background: #ffc93d; }
+/* Beside the drawing of a patch its lines flow around it. */
+#hud .tip-text .shape ~ .fx { display: block; position: relative; padding-left: 1.15rem; }
+#hud .tip-text .shape ~ .fx > i { position: absolute; left: 0; top: .1rem; }
+#hud .tip-text .shape ~ .fx > i.dot { left: .2rem; top: 0; }
+#hud dl.words .fx { font-size: 1em; margin-top: .15rem; }
+/* A main hand's combo: each hit with its damage, and the Finisher at the end in gold. */
+#hud .tip-text .combo { display: flex; align-items: flex-end; gap: .3rem; margin: .1rem 0 .3rem; }
+#hud .combo span { display: grid; justify-items: center; gap: .1rem; min-width: 1.9rem; padding: .2rem .35rem .15rem; border-radius: .5rem; background: #efe0ba; line-height: 1.15; }
+#hud .combo i { width: .5rem; height: .5rem; border: 1.5px solid #1d1830; border-radius: 50%; background: #d9604c; }
+#hud .combo small { font: 700 .7rem/1.1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; }
+#hud .combo b { font-weight: 800; }
+#hud .combo .last { background: #ffe08a; box-shadow: inset 0 0 0 1.5px #c98a1d; }
+#hud .combo .last i { border-radius: .1rem; rotate: 45deg; background: #ffc93d; }
+#hud .combo .last small { color: #6b4300; }
+/* The right click and Shift have a part of their own. */
+#hud .tip-text .part { margin: .55rem 0 0; padding-top: .4rem; border-top: 2px dashed #dcc9a0; font: 600 1rem/1.2 Fredoka, sans-serif; color: #1d1830; }
+#hud .tip-text .makes-of { margin-top: .45rem; font-size: .85em; color: #7a5130; }

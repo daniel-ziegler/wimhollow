@@ -1,6 +1,7 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
+import { shortOf } from '../item-effects';
 import { TRY } from '../../address';
-import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, dishSays, EMPTY_BOOK, FINE_SALAD, INGREDIENTS, isDishId, isIngredient, isPlatter, mixKey, PLACES, POT, type Book, type DishId, type Ingredient, type PageFrom } from '../../../rules/dishes';
+import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, INGREDIENTS, isDishId, isIngredient, isPlatter, mixKey, PLACES, POT, type Book, type DishId, type Ingredient, type PageFrom } from '../../../rules/dishes';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import type { CookingNews } from '../../../rules/features/cooking';
 import { TABLE_REACH } from '../../../rules/features/slicing';
@@ -17,6 +18,8 @@ const BOOK = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#1d1830" strok
 const name = (id: Ingredient) => ITEMS[id].name;
 /** Pages made to try cooking also say what each dish could do later. */
 const IDEAS = TRY.includes('show=cooking');
+/** What a dish does, and while cooking is tried also what it might do one day. */
+const dishText = (id: DishId) => `${shortOf(id)}${IDEAS && DISHES[id].idea ? `. Planned: ${DISHES[id].idea}` : ''}`;
 /** On a phone a tip would cover the pot's three places right after a tap. */
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 /** Where the view goes: how far down the screen the pot stands above the middle, so that the panel fits below. */
@@ -68,7 +71,7 @@ export const cooking: StartScreen = app => {
     const tried = book.tried.length ? `<details><summary>Mixes that didn’t work (${book.tried.length})</summary><div class="tried">${book.tried.map(key => `<span>${key.split(',').filter(isIngredient).map(one => picture(one, false, true)).join('')}</span>`).join('')}</div></details>` : '';
     put(right, `<div class="hero ${knows ? '' : 'unknown'}"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 78)}" fill="${knows ? '#ffdf86' : '#ead9b0'}"/></svg>${picture(shown, false, true)}</div>
       <h3>${knows ? ITEMS[shown].name : '? ? ?'}</h3>
-      ${knows ? `<div class="mix">${DISHES[shown].mix.map(one => `<span>${picture(one, false, true)}${name(one)}</span>`).join('')}</div><p>${dishSays(shown, IDEAS)}</p>${DISHES[shown].chopped ? `<p class="soft">Made at a chopping table. An even beat makes a finer one that heals ${healsInAll(FINE_SALAD)}.</p>` : ''}${made ? '' : '<p class="soft">You found this page, but nobody has made it yet.</p>'}` : `<p>${where}</p>`}
+      ${knows ? `<div class="mix">${DISHES[shown].mix.map(one => `<span>${picture(one, false, true)}${name(one)}</span>`).join('')}</div><p>${dishText(shown)}</p>${DISHES[shown].chopped ? `<p class="soft">Made at a chopping table. An even beat makes a finer one that heals ${healsInAll(FINE_SALAD)}.</p>` : ''}${made ? '' : '<p class="soft">You found this page, but nobody has made it yet.</p>'}` : `<p>${where}</p>`}
       ${knows && at !== null ? `<button type="button" class="use" ${enough(shown) && (!DISHES[shown].chopped || tableNear() !== null) ? '' : 'disabled'}>${!enough(shown) ? 'You need more ingredients' : !DISHES[shown].chopped ? 'Put these in the pot' : tableNear() === null ? 'You need a chopping table' : 'Chop these'}</button>` : ''}${tried}`);
   }
   function view() {
@@ -109,7 +112,7 @@ export const cooking: StartScreen = app => {
     shown = dish;
     won.setAttribute('aria-label', ITEMS[dish].name);
     won.innerHTML = `${first ? '<b class="new">New dish!</b>' : ''}<div class="hero"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#ffdf86"/><polygon points="${star(14, 82, 65)}" fill="#fff8dc"/></svg>${picture(dish, false, true)}</div><h2>${ITEMS[dish].name}</h2>
-      <p>${dishSays(dish, IDEAS)}</p><p class="soft">${last.length && isPlatter(dish) ? 'Three of a kind makes it stronger.' : first ? 'It’s in your recipe book now.' : ''}</p><div class="do">${isFood(dish) ? '<button type="button" data-do="eat">Eat now</button>' : ''}<button type="button" data-do="keep">Put in bag</button></div>`;
+      <p>${dishText(dish)}</p><p class="soft">${last.length && isPlatter(dish) ? 'Three of a kind makes it stronger.' : first ? 'It’s in your recipe book now.' : ''}</p><div class="do">${isFood(dish) ? '<button type="button" data-do="eat">Eat now</button>' : ''}<button type="button" data-do="keep">Put in bag</button></div>`;
     won.dataset.dish = dish; won.tabIndex = -1; won.hidden = false;
     draw(); inert();
   }
@@ -149,7 +152,7 @@ export const cooking: StartScreen = app => {
   if (TRY.includes('show=cooking')) {
     const tools = document.createElement('details');
     tools.id = 'find-pages'; tools.open = innerWidth > 700;
-    tools.innerHTML = `<summary>Find a recipe page</summary>${(Object.keys(PLACES) as PageFrom[]).map(id => `<button type="button" data-page="${id}">${{ forest: 'Forest', hollow: 'Hollow', wartlock: 'Wartlock', seamantis: 'Seamantis', bellwether: 'Bellwether' }[id]}</button>`).join('')}`;
+    tools.innerHTML = `<summary>Find a recipe page</summary>${(Object.keys(PLACES) as PageFrom[]).map(id => `<button type="button" data-page="${id}">${{ forest: 'Forest', hollow: 'Hollow', wartlock: 'Wartlock', seamantis: 'Seamantis', bellwether: 'Tollstorm' }[id]}</button>`).join('')}`;
     tools.addEventListener('click', e => { const button = (e.target as Element).closest<HTMLButtonElement>('[data-page]'); if (button) { app.ask('testing', { page: button.dataset.page }); button.disabled = true; button.blur(); } });
     hud.append(tools);
   }

@@ -22,12 +22,12 @@ const GRAND_OF: { readonly [A in AreaId]?: Matter } = { birches: 'wood', flowers
 const madeOf = ({ kind, look }: Scenery): Matter | null => { if (kind !== 'grand') return MADE_OF[kind]; const { area, foot } = GRANDS[look!]!; return foot > 0 && foot < 2.1 ? GRAND_OF[area] ?? null : null; };
 /** The same for what people build and plant, and what else is a thing. What isn't here lets a swing pass. */
 const THINGS_OF: { readonly [K in ThingKind]?: Matter } = {
-  wall: 'wood', door: 'wood', workbench: 'wood', chest: 'wood', storage_chest: 'wood', camp_chest: 'wood', planter: 'wood', chopping_table: 'wood', cooking_fire: 'stone', stone_wall: 'stone', stone_gate: 'wood', lantern: 'wood', canoe: 'wood', cairn_slab: 'stone', ruin_stone: 'stone', shrine: 'stone',
+  wall: 'wood', door: 'wood', workbench: 'wood', chest: 'wood', storage_chest: 'wood', camp_chest: 'wood', hideaway: 'leaves', planter: 'wood', chopping_table: 'wood', cooking_fire: 'stone', stone_wall: 'stone', stone_gate: 'wood', lantern: 'wood', canoe: 'wood', cairn_slab: 'stone', ruin_stone: 'stone', shrine: 'stone',
   gem_plant: 'leaves', wild_dewberry: 'leaves', wild_bellsquash: 'leaves', wild_moonmorel: 'mushroom', wild_cloudberry: 'leaves', wild_starberry: 'leaves',
   wild_elderberry: 'leaves', wild_bell_oats: 'leaves', wild_crook_barley: 'leaves', wild_lantern_gourd: 'leaves', wild_acorn_squash: 'leaves', wild_unicorn_carrot: 'leaves', wild_bilberry: 'leaves', wild_buckwheat: 'leaves', wild_braided_rye: 'leaves', wild_button_squash: 'leaves', wild_dusk_gourd: 'leaves', wild_heartbeet: 'leaves', wild_moon_truffle: 'mushroom',
   bramble: 'leaves',
 };
-const MARKS_OF: { readonly [L in LandmarkLook]?: Matter } = { stakes: 'wood', banner: 'wood', pinwheel: 'wood', skep: 'wood', thistle: 'leaves', thistles: 'leaves', bellflower: 'leaves', fire: 'stone', honeypot: 'stone', caps: 'mushroom', smallcaps: 'mushroom' };
+const MARKS_OF: { readonly [L in LandmarkLook]?: Matter } = { stakes: 'wood', banner: 'wood', pinwheel: 'wood', skep: 'wood', thistle: 'leaves', thistles: 'leaves', bellflower: 'leaves', fire: 'stone', watcher: 'stone', leaner: 'stone', stump: 'stone', honeypot: 'stone', caps: 'mushroom', smallcaps: 'mushroom' };
 const matterOf = ({ kind, state }: Thing): Matter | null => (kind === 'bramble' && state.open || state.gone ? null : kind === 'landmark' ? MARKS_OF[state.look as LandmarkLook] ?? null : THINGS_OF[kind] ?? null);
 const { woods, stones, plums, pinks } = COLORS, { leaves, hollow } = STYLE;
 const DUST = [0xe6d9ba], FRESH = [0xcfe07c, ...leaves.slice(0, 2)], CHIPS = [woods[3], woods[2], 0xf0d2a0], DARK_CHIPS = [0xd9a9a0, 0xa67bb6, 0x7f5a99], GRIT = [stones[2], stones[3], stones[1]], SNOW = [0xffffff, 0xe4ecf8], SPORES = [pinks[3], plums[3], 0xfff3c0];

@@ -38,6 +38,7 @@ import { cornerOf, heights, onBank } from '../waterfall/bank';
 import { PIECES } from '../waterfall/picture';
 import { drawnShore } from '../waterfall/water';
 import { Waterfall } from '../waterfall/waterfall';
+import { Market } from '../market/market';
 import { cutGround, FOREST_ENDS, Mountain } from '../mountain/mountain';
 import { besideStream } from '../../../rules/waterfall';
 import { MOUNTAIN_PATH, withMountainPath } from '../../../rules/mountain-path';
@@ -67,6 +68,19 @@ const SOON = 0.12, FULL = -0.25;
 const READY = 1.7;
 /** Seconds until trees that nobody comes near any more go back to the shape that can't open, so that walking past many doesn't sort them all each time. */
 const RESTS = 1.5;
+const copied = new THREE.Matrix4(), middleOf = new THREE.Vector3(), rooms = new WeakMap<THREE.BufferGeometry, THREE.Sphere>();
+/** What all the leaves of a treetop fit into, by where each of them is fixed. */
+function roomOf(shape: THREE.BufferGeometry): THREE.Sphere {
+  let room = rooms.get(shape);
+  if (!room) {
+    const at = shape.getAttribute('aAt'), box = new THREE.Box3(); room = new THREE.Sphere();
+    for (let i = 0; i < at.count; i++) box.expandByPoint(middleOf.set(at.getX(i), at.getY(i), at.getZ(i)));
+    box.getCenter(room.center);
+    for (let i = 0; i < at.count; i++) room.radius = Math.max(room.radius, middleOf.set(at.getX(i), at.getY(i), at.getZ(i)).distanceTo(room.center));
+    rooms.set(shape, room);
+  }
+  return room;
+}
 const MIDDLE = 0.5; // how high the middle of a person is
 /** How far your head and your feet are from that on the screen. */
 const HEAD = 0.5, FEET = 0.3;
@@ -115,7 +129,24 @@ export class ForestView implements LandView {
     return all;
   }
   /** Called with the holes of the backdrop that shows now, whose treetops are then drawn on top of it. */
-  private readonly left = (holes: Holes) => { copyHoles(this.paint.nearby.uniforms.uHole!.value as Holes, holes); for (const { mesh, near } of this.stands) if (near) { near.visible = holes.some(hole => hole.w > 0) && mesh.visible; near.count = mesh.count; } };
+  private readonly left = (holes: Holes) => {
+    copyHoles(this.paint.nearby.uniforms.uHole!.value as Holes, holes);
+    const open = holes.filter(hole => hole.w > 0);
+    for (const { mesh, near } of this.stands) if (near) {
+      // Only the trees that reach into one of the holes. The rest would be worked out corner by corner and then left out.
+      const { center, radius } = roomOf(mesh.geometry); let many = 0;
+      if (open.length && mesh.visible) for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, copied);
+        // Some of its numbers say other things, such as how much it is struck, so its size comes from the ones that only say that.
+        const e = copied.elements, size = Math.max(Math.hypot(e[0]!, e[1]!, e[2]!), Math.hypot(e[4]!, e[5]!, e[6]!), Math.hypot(e[8]!, e[9]!, e[10]!));
+        const { x, y, z } = center, at = [e[0]! * x + e[4]! * y + e[8]! * z + e[12]!, e[1]! * x + e[5]! * y + e[9]! * z + e[13]!, e[2]! * x + e[6]! * y + e[10]! * z + e[14]!] as const;
+        if (!open.some(hole => { middleOf.set(at[0] - hole.x, at[1] - hole.y - 0.5, at[2] - hole.z); return Math.hypot(middleOf.dot(this.right), middleOf.dot(this.up)) < hole.w + radius * size + 0.1; })) continue;
+        near.setMatrixAt(many++, copied);
+      }
+      near.visible = many > 0; near.count = many;
+      if (many) { near.instanceMatrix.clearUpdateRanges(); near.instanceMatrix.addUpdateRange(0, many * 16); near.instanceMatrix.needsUpdate = true; }
+    }
+  };
   private arranged = 0;
   /** Whether the backdrop has drawn some of the trees but not all of them. If they were put in other places now, it would have to begin again, and where pictures are slow that happened with nearly every one. So they wait. */
   halfway = false;
@@ -196,6 +227,7 @@ export class ForestView implements LandView {
   private readonly bankShape = new THREE.PlaneGeometry(CHUNK, CHUNK, PIECES, PIECES).rotateX(-Math.PI / 2).translate(CHUNK / 2, 0, CHUNK / 2);
   private readonly waterfall: Waterfall | null = null;
   readonly mountain: Mountain | null = null;
+  private readonly market: Market | null = null;
 
   constructor(private land: Land) {
     this.wild = land.map.wild!;
@@ -237,14 +269,15 @@ export class ForestView implements LandView {
     if (this.wild.decks) this.group.add(this.river = riverBand(land.map, this.paint.river));
     if (coast) { this.shore = new CoastView(this.wild, coast, land.map.size, this.paint, this.right, this.up); this.group.add(this.shore.group); }
     if (land.map.mountain) { this.mountain = new Mountain(this.tread); this.group.add(this.mountain.group); }
+    if (land.map.market) { this.market = new Market(); this.group.add(this.market.group); }
     ({ shapes: this.shapes, crowns: this.crowns } = this.wild.plain && !this.wild.trees ? NO_SHAPES : growShapes(this.sun, this.away, this.wild.hollow !== undefined));
     const masks = new Masks(this.paint.values.uStamps.value.image as HTMLCanvasElement);
     for (const shape of Object.keys(this.shapes) as Shape[]) this.shapes[shape].forEach((g, version) => {
       const stand = (form: THREE.BufferGeometry, whole: boolean) => {
         const mesh = new THREE.InstancedMesh(form, shape === 'soil' ? this.paint.soil : isLeafy(form) ? this.paint.tops : this.paint.trees, 256);
         mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = -2; // first, so what they hide can be skipped
-        const near = shape === 'oak' || shape === 'hollowtree' ? new THREE.InstancedMesh(form, this.paint.nearby, 0) : null;
-        if (near) { near.instanceMatrix = mesh.instanceMatrix; near.frustumCulled = near.visible = false; near.renderOrder = -98; this.group.add(near); }
+        const near = shape === 'oak' || shape === 'hollowtree' ? new THREE.InstancedMesh(form, this.paint.nearby, mesh.instanceMatrix.count) : null;
+        if (near) { near.count = 0; near.frustumCulled = near.visible = false; near.renderOrder = -98; this.group.add(near); }
         this.stands.push({ shape, version, whole, mesh, near, list: [] });
       };
       stand(g, true);
@@ -369,7 +402,7 @@ export class ForestView implements LandView {
   /** The graphics chip lost everything. Three.js sends most of it again by itself, and this sees to the rest. */
   renew() {
     for (const map of this.pieces) map.renew();
-    this.tread.renew(); this.mountain?.renew(); this.areas?.renew();
+    this.tread.renew(); this.mountain?.renew(); this.market?.renew(); this.areas?.renew();
   }
 
   /** Sends the graphics chip what changed since the last picture. Call before drawing one. */
@@ -522,12 +555,15 @@ export class ForestView implements LandView {
   private shade(cx: number, cz: number) {
     type Dark = { x: number; z: number; r: number };
     const near: Dark[] = [], later: Dark[] = [];
+    // Only shade that reaches into this chunk counts. Its edge is soft over a quarter of a tile, and ragged by up to 0.55.
+    const reach = 0.8, inside = (s: Dark) => s.x + s.r + reach > cx * CHUNK && s.x - s.r - reach < (cx + 1) * CHUNK && s.z + s.r + reach > cz * CHUNK && s.z - s.r - reach < (cz + 1) * CHUNK;
+    const keep = (list: Dark[], s: Dark) => { if (inside(s)) list.push(s); };
     for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) for (const s of this.wild.scenery(a, b)) {
       const shape = shapeOf(s);
       if ((!shape && s.kind !== 'boulder' && s.kind !== 'grand') || !this.isStanding(a, b, s)) continue;
       const cast = (x: number, y: number, z: number, r: number) => {
-        near.push({ x: x - (this.sun.x / this.sun.y) * y, z: z - (this.sun.z / this.sun.y) * y, r });
-        later.push({ x: x - (LATE.x / LATE.y) * y, z: z - (LATE.z / LATE.y) * y, r });
+        keep(near, { x: x - (this.sun.x / this.sun.y) * y, z: z - (this.sun.z / this.sun.y) * y, r });
+        keep(later, { x: x - (LATE.x / LATE.y) * y, z: z - (LATE.z / LATE.y) * y, r });
       };
       const drop = (x: number, y: number, z: number, r: number) => cast(s.x + x * s.size, y * s.size, s.z + z * s.size, r * s.size);
       if (s.kind === 'grand') { for (const [x, y, z, r] of shadesOf(s.look!)) drop(x, y, z, r); continue; }
@@ -539,6 +575,7 @@ export class ForestView implements LandView {
     const bareness = this.bareness(cx, cz, clearedAround(cx, cz, this.isCleared));
     const DOTS = this.fine, wide = this.along * CHUNK * DOTS, x0 = (cx + MARGIN) * CHUNK * DOTS, z0 = (cz + MARGIN) * CHUNK * DOTS, n = CHUNK * DOTS, stones = riverStones(this.land.map, cx * CHUNK, cz * CHUNK, CHUNK);
     for (let j = 0; j < n; j++) {
+      const mid = cz * CHUNK + (j + 0.5) / DOTS, inRow = (s: Dark) => Math.abs(s.z - mid) < s.r + reach, nearRow = near.filter(inRow), laterRow = later.filter(inRow);
       for (let i = 0; i < n; i++) {
         const x = cx * CHUNK + (i + 0.5) / DOTS, z = cz * CHUNK + (j + 0.5) / DOTS, ragged = (noise(x * 1.5, z * 1.5, 5) - 0.5) * 1.1;
         const light = (dark: readonly Dark[]) => {
@@ -547,12 +584,14 @@ export class ForestView implements LandView {
           return Math.max(0, least) * 255;
         };
         const at = ((z0 + j) * wide + x0 + i) * 4, sun = sunUnder(this.wild, x, z);
-        this.dots[at] = light(near) * sun; this.late[at / 4] = light(later) * sun;
+        this.dots[at] = light(nearRow) * sun; this.late[at / 4] = light(laterRow) * sun;
         this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - (this.wild.earthen ?? this.wild.path)(x, z))) * 255; // a half is one tile out
         const bare = bareness(x, z);
         this.dots[at + 2] = ((this.wild.hollow?.(x, z) ?? 0) > 0.3 ? bare : wornAt(x, z, bare)) * 255; // bare ground of its own color in the Hollow, and earth elsewhere
         const land = shoreAt(stones, x, z, this.wild.shore(x, z)), shore = this.wild.falls ? drawnShore(x, z, land, this.wild.falls) : land;
         this.dots[at + 3] = Math.min(1, Math.max(0, (shore + 4) / 8)) * 255;
+        // The sun on the ruined market is painted on already, and there is no water.
+        if (this.land.inMarket(x, z)) this.dots[at] = this.dots[at + 3] = this.late[at / 4] = 255;
       }
     }
     for (const map of this.pieces) map.changed(x0, z0, n, n);
@@ -596,8 +635,8 @@ export class ForestView implements LandView {
     this.regrow();
     const needed = new Set<number>(), missing = this.missingIn(look, needed), soon = this.ahead ? this.missingIn({ ...look, focus: this.ahead }, needed) : [];
     this.mountain?.frame(look, this.hurried);
-    this.shore?.frame(look, this.hurried);
-    this.missing = missing.length + this.due.size + (this.mountain?.missing ?? 0) + (this.shore?.missing ?? 0);
+    this.shore?.frame(look, this.hurried); this.market?.frame(look, this.hurried);
+    this.missing = missing.length + this.due.size + (this.mountain?.missing ?? 0) + (this.market?.missing ?? 0) + (this.shore?.missing ?? 0);
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
     missing.forEach(({ cx, cz, far, chunk }, i) => { if (far > 0 && i >= (this.hurried ? GROW.hurried : GROW.walking)) return; if (chunk) this.plant(chunk); else this.grow(cx, cz, far <= 0); });
     const until = performance.now() + AHEAD_MS;
@@ -848,7 +887,7 @@ export class ForestView implements LandView {
     this.gone = true;
     this.forget();
     for (const { mesh } of this.stands) { mesh.geometry.dispose(); mesh.dispose(); }
-    this.hollow?.dispose(); this.waterfall?.dispose(); this.mountain?.dispose(); this.paint.values.uHigh.value?.dispose(); this.paint.bank.dispose(); this.paint.bankPlants.dispose(); this.bankShape.dispose(); this.unseen.dispose();
+    this.hollow?.dispose(); this.waterfall?.dispose(); this.mountain?.dispose(); this.market?.dispose(); this.paint.values.uHigh.value?.dispose(); this.paint.bank.dispose(); this.paint.bankPlants.dispose(); this.bankShape.dispose(); this.unseen.dispose();
     this.fireflies.dispose(); this.flapkins.dispose(); lateShadows(null); this.lateMap.dispose();
     this.shore?.dispose(); this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uTints.value.dispose(); this.areas?.dispose(); this.heaps?.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
     for (const band of this.river?.children ?? []) (band as THREE.Mesh).geometry.dispose(); this.paint.river.dispose();

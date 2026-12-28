@@ -1,40 +1,62 @@
 // The game's own words, and what each means. This is the only place that explains them: they are underlined in every tooltip, and holding Control or C there shows what they mean.
-// To add one, give it a line in WORDS. Every text that has it gets the line and the explanation by itself.
+// To add one, give it a line in WORDS. Every text that has it gets the line and the explanation by itself. What stacks do comes from the rules (stateEffects). How to write a definition is in docs/guide/texts.md.
+import { FLOW, RELEASES } from '../../rules/spirit';
 import { ELEMENTALS } from '../../rules/elementals';
 import { FIRE, LIFE } from '../../rules/features/elements';
 import { GRUDGE, TAUNT } from '../../rules/features/grudges';
 import { KEEN } from '../../rules/features/keen';
 import { GUARD, lessBy } from '../../rules/features/shield';
 import { SPIRIT } from '../../rules/spirit';
-import { KINDS, type Kind } from '../../rules/patchwork';
+import { KINDS, type Element, type Kind } from '../../rules/patchwork';
 import { ITEMS, type ItemId } from '../../rules/items';
+import { bullet, effectLines, time, WHENS, type Effect } from './effect';
+import { releaseEffects, stateEffects } from './effects';
+import { RATE } from './rate';
 import './words.css';
 
-interface Word { name: string; /** Only with a capital letter, because it is a usual word too. */ capital?: true; /** How it stands in a text, as a regular expression. */ find: string; means: string }
+/** means: what it says, as lines from effect.ts, or as one short definition for a word that is no effect by itself. */
+interface Word { name: string; /** Only with a capital letter, because it is a usual word too. */ capital?: true; /** How it stands in a text, as a regular expression. */ find: string; readonly means: string }
 /** Every patch of a kind by its name. */
 const allOf = (kind: Kind) => (Object.keys(KINDS) as ItemId[]).filter(item => KINDS[item] === kind).map(item => ITEMS[item].name).join(', ');
-const s = (ms: number) => `${Math.round(ms / 100) / 10} s`;
+/** What the stacks of an element do, for whoever reads it. */
+const state = (e: Element, find: string, capital = false): Word => ({ name: ELEMENTALS[e].stack, find, ...(capital && { capital: true as const }), get means() { return effectLines(stateEffects(e, RATE.bends(), RATE.of())); } });
+const lines = (...all: Effect[]) => effectLines(all);
+const rule = (...all: string[]) => all.map(bullet).join('');
+const pct = (part: number) => `<span class="num">${Math.round(part * 100)}%</span>`, num = (n: number | string) => `<span class="num">${n}</span>`;
+const GRUDGES: Effect[] = [{ when: 'hit', does: { k: 'grudge', much: GRUDGE.damage, per: 'damage' } }, { when: 'heal', does: { k: 'grudge', much: GRUDGE.heal, per: 'health' } }, { when: 'block', does: { k: 'grudge', much: GRUDGE.block } }];
 export const WORDS = {
-  grudge: { name: 'Grudge', find: 'grudge', means: `Each enemy attacks whoever it has the most Grudge against. You build ${GRUDGE.damage} for each damage you deal and each health you heal, and ${GRUDGE.block} with a Perfect Block.` },
-  taunt: { name: 'Taunt', find: 'taunt(?:s|ed)?', means: `Every enemy within ${TAUNT.reach} tiles attacks you for ${s(TAUNT.lasts)}, whatever its Grudge says.` },
-  block: { name: 'Perfect Block', find: 'perfect blocks?', means: `Raise your shield less than ${s(GUARD.clean)} before a hit lands. You take no damage from it.` },
-  armor: { name: 'Armor', find: 'armor', means: `Every hit deals less damage to you: ${Math.round(lessBy(10) * 100)}% less with 10 Armor, ${Math.round(lessBy(25) * 100)}% with 25, ${Math.round(lessBy(100) * 100)}% with 100. It works all the time, also while you block. Poison ignores it.` },
-  stun: { name: 'Stun', find: 'stun(?:s|ned)?', means: 'The enemy can’t move or attack. A boss is only Stunned once its stun bar is full.' },
-  burn: { name: 'Burn', find: 'burn(?:s|ing)?', get means() { return SPIRIT.on ? `Fire on an enemy, in stacks. It takes damage all the time, more with each stack. Without another hit, Burn is gone after ${s(ELEMENTALS.fire.lasts)}.` : `More damage in ${FIRE.bites} parts over ${s(FIRE.bites * FIRE.every)}.`; } },
-  steal: { name: 'Life Steal', find: 'life steal|steals? life', means: `Part of the damage you deal heals you, up to ${LIFE.steal.most} health a second.` },
-  crit: { name: 'Critical Hit', find: 'critical hits?', means: `A hit that deals ${1 + KEEN.crit} times its damage.` },
-  combo: { name: 'Combo', find: 'combos?', means: 'All hits of a weapon in a row. Hold the button to do them one after another.' },
-  speed: { name: 'Speed', find: '(?<!movement )speed', means: 'Main hands swing faster. Other gear has a shorter cooldown.' },
-  efficacy: { name: 'Efficacy', find: 'efficacy', means: 'Multiplies everything good that gear or a patch does: damage, healing, and how long Stun and Taunt last. Penalties and cooldowns stay the same.' },
-  trigger: { name: 'Trigger', find: 'triggers?', means: 'The gear at the patch’s green arrow sets it off: a main hand by finishing a Combo, boots by dashing, a shield with a Perfect Block, other gear whenever you use it. A patch that points at it sets it off too.' },
-  pocket: { name: 'Pocket', find: 'pockets?', means: 'A square on your patchwork that holds patches. You get one with each level.' },
-  tag: { name: 'Tag', find: 'tags?', get means() { return `${SPIRIT.on ? 'Fire, Lightning, Life, Wind, Shadow or Radiance. Patches have one or more, and gear has those of the element patches that point at it' : 'Fire, Lightning or Life. Patches and pendants have one or more, and gear has that of the pendant that points at it'}. Patches count while they have an effect, and 2, 4 and 8 of the same Tag each bring a bonus.`; } },
-  bug: { name: 'Bug', find: 'bugs?', means: `A kind of patch: ${allOf('bug')}.` },
-  plant: { name: 'Plant', find: 'plants?', capital: true, means: `A kind of patch: ${allOf('plant')}.` },
-  bird: { name: 'Bird', find: 'birds?(?! bath)', capital: true, means: `A kind of patch: ${allOf('bird')}.` },
-  unique: { name: 'Unique', find: 'unique', capital: true, means: 'Only one of this patch fits on your patchwork.' },
-  loner: { name: 'Loner', find: 'loners?', capital: true, means: 'Does nothing while it touches another of the same.' },
-} as const satisfies Record<string, Word>;
+  // What sets something off. Each of these words stands in WHENS in effect.ts too.
+  on_hit: { name: 'On Hit', find: 'on hit', means: rule(`Every hit of a Combo, for each enemy it hits. The Finisher is a hit too.`, 'Right Clicks that hit count as well.') },
+  finisher: { name: 'Finisher', find: 'finishers?', means: rule('The last hit of a Combo.', 'It happens on top of everything On Hit.') },
+  // Everything that sets off a patch at its green arrow, and nothing else: whatever is only a part of this, such as the cooldown of the right click, says so itself.
+  special: { name: 'Special', find: 'specials?', capital: true, means: rule(`Main hand: ${WHENS.finisher} or ${WHENS.right}`, 'Boots: Dash', 'Pendant: Shift', 'Shield: Perfect Block') },
+  trigger: { name: 'On Trigger', find: 'on trigger|triggers?', means: rule('Happens when the gear at the patch’s green arrow uses its Special.', 'Another patch can trigger it too, with its yellow arrow.') },
+  combo: { name: 'Combo', find: 'combos?', means: rule('All hits of a weapon in a row. The last one is the Finisher.', 'Hold the button to do them one after another.') },
+  fight: { name: 'In Combat', find: 'in combat', means: rule(`From your first hit, given or taken, until ${time(FLOW.fight)} after the last one.`) },
+  // What is on an enemy.
+  burn: { name: 'Burn', find: 'burn(?:s|ing)?', get means() { return SPIRIT.on ? state('fire', '').means : rule(`More damage in ${FIRE.bites} parts over ${time(FIRE.bites * FIRE.every)}.`); } },
+  charge: state('lightning', 'charge', true), life_spirit: state('life', 'life spirit'), gust: state('wind', 'gust', true), shadow: state('shadow', 'shadow(?! patch| tag)', true), glow: state('radiance', 'glow', true),
+  stun: { name: 'Stun', find: 'stun(?:s|ned)?', means: rule('The enemy can’t move or attack.', 'Bosses: only once their stun bar is full.') },
+  grudge: { name: 'Grudge', find: 'grudge', means: `${rule('An enemy attacks whoever it has the most Grudge against.')}${lines(...GRUDGES)}` },
+  taunt: { name: 'Taunt', find: 'taunt(?:s|ed)?', means: lines({ does: { k: 'attacks' }, within: TAUNT.reach, to: 'all', lasts: TAUNT.lasts }) },
+  // What people have.
+  energy: { name: 'Energy', find: 'energy', capital: true, means: rule('Held by your pendant. Refills by itself.', 'Right Clicks, Shift and some patches cost Energy.') },
+  rush: { name: RELEASES.yellow.name, find: 'rush', capital: true, get means() { return effectLines(releaseEffects('yellow')); } },
+  surge: { name: RELEASES.blue.name, find: 'surge', capital: true, get means() { return effectLines(releaseEffects('blue')); } },
+  block: { name: 'Perfect Block', find: 'perfect blocks?', means: rule(`Raise your shield less than ${time(GUARD.clean)} before a hit.`, `You take ${num(0)} damage from that hit.`, `Once every ${time(GUARD.wait)}.`) },
+  armor: { name: 'Armor', find: 'armor', means: rule(`Every hit deals less damage to you: ${[10, 25, 100].map(n => `${num(n)} Armor: −${pct(lessBy(n))}`).join(', ')}`, 'Poison ignores Armor.') },
+  steal: { name: 'Life Steal', find: 'life steal|steals? life', means: rule('Heals you for this part of the damage you deal.', `Up to ${num(LIFE.steal.most)} health per second.`) },
+  crit: { name: 'Critical Hit', find: 'critical hits?', means: rule(`Deals ${pct(1 + KEEN.crit)} damage.`) },
+  speed: { name: 'Speed', find: '(?<!movement |attack )speed', capital: true, means: rule('Main hand: faster attacks', 'Other gear: shorter cooldown') },
+  efficacy: { name: 'Efficacy', find: 'efficacy', means: rule('Multiplies every bonus of the gear or patch.', 'Penalties and cooldowns stay the same.') },
+  pocket: { name: 'Pocket', find: 'pockets?', means: rule('A square on your patchwork that holds patches.', `+${num(1)} with each level.`) },
+  tag: { name: 'Tag', find: 'tags?', get means() { return rule(`Patches count for their Tag while they have an effect. ${SPIRIT.on ? 'Gear counts for each of its elements.' : 'Gear counts for the pendant that points at it.'}`, `${num(2)}, ${num(4)} and ${num(8)} of the same Tag each add a bonus.`); } },
+  bug: { name: 'Bug', find: 'bugs?', means: rule(`A kind of patch: ${allOf('bug')}`) },
+  plant: { name: 'Plant', find: 'plants?', capital: true, means: rule(`A kind of patch: ${allOf('plant')}`) },
+  bird: { name: 'Bird', find: 'birds?(?! bath)', capital: true, means: rule(`A kind of patch: ${allOf('bird')}`) },
+  unique: { name: 'Unique', find: 'unique', capital: true, means: rule('Only one fits on your patchwork.') },
+  loner: { name: 'Loner', find: 'loners?', capital: true, means: rule('No effect while it touches another of the same.') },
+} satisfies Record<string, Word>;
 export type WordId = keyof typeof WORDS;
 const IDS = Object.keys(WORDS) as WordId[], ALL = new RegExp(`(?<![\\w’-])(?:${IDS.map(id => WORDS[id].find).join('|')})(?![\\w-])`, 'gi');
 const idOf = (text: string) => IDS.find(id => new RegExp(`^(?:${WORDS[id].find})$`, 'i').test(text))!;
@@ -83,13 +105,15 @@ addEventListener('wheel', e => { if (e.ctrlKey && held && shows()) e.preventDefa
 
 /** Someone found out how, so no tooltip says it any more. */
 export function learned() { try { localStorage.setItem(KNOWN, 'yes'); } catch { /* private browsing */ } }
-/** A whole tooltip with its words underlined, and below it what they mean, or how to see that. open: someone tapped one, which explains them all. A single word: the mouse points at that one. */
-export function withWords(html: string, open: boolean | WordId = false): string {
-  const found = new Set<WordId>(), text = underlined(html, found);
-  if (!found.size) return text;
-  if (!open && !held) return known() && !matchMedia('(pointer: coarse)').matches ? text : `${text}<p class="words">${matchMedia('(pointer: coarse)').matches ? 'Tap an <u>underlined</u> word to see what it means.' : 'Point at an <u>underlined</u> word to see what it means, or hold <kbd>C</kbd> for all of them.'}</p>`;
-  if (typeof open === 'string' && !held) return `${text}<dl class="words"><div><dt>${WORDS[open].name}</dt><dd>${WORDS[open].means}</dd></div></dl>`;
-  // An explanation may use another of these words.
-  for (const id of found) underlined(WORDS[id].means, found);
-  return `${text}<dl class="words">${[...found].map(id => `<div><dt>${WORDS[id].name}</dt><dd>${WORDS[id].means}</dd></div>`).join('')}</dl>`;
+/** The line below the name, such as "Charm · 2 pockets · Unique". It says what sort of thing it is, not what it does. */
+const KIND = /(<p class="kind">[\s\S]*?<\/p>)/;
+/** A whole tooltip with its words underlined, and below it what they mean, or how to see that. open: someone tapped it, which explains them all. A single word: the mouse points at that one. tapped: the word under the finger, if there was one.
+ * All of them are those that say what it does. Words of an explanation aren't explained too, and those in the line below the name only when someone points at one or taps it. */
+export function withWords(html: string, open: boolean | WordId = false, tapped: WordId | null = null): string {
+  const found = new Set<WordId>(), beside = new Set<WordId>(), text = html.split(KIND).map((part, i) => underlined(part, i % 2 ? beside : found)).join('');
+  if (!found.size && !beside.size) return text;
+  const wanted = held || open === true ? [...new Set([...found, ...(tapped ? [tapped] : [])])] : open ? [open] : [];
+  if (wanted.length) return `${text}<dl class="words">${wanted.map(id => `<div><dt>${WORDS[id].name}</dt><dd>${WORDS[id].means}</dd></div>`).join('')}</dl>`;
+  const touch = matchMedia('(pointer: coarse)').matches;
+  return known() && !touch ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size ? ', or hold <kbd>C</kbd> for all of them' : ''}.`}</p>`;
 }

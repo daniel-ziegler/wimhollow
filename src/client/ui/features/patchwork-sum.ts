@@ -7,6 +7,7 @@ import { SPIRIT } from '../../../rules/spirit';
 import { pieceOf, type Working } from '../../../rules/patchwork';
 import { abilityOf, type Fact } from '../board-text';
 import { stepsList, type Chain } from '../chain-text';
+import { WHENS } from '../effect';
 import type { Gains, Stat } from '../gains';
 import { SLOT_COLORS, SLOT_ICONS } from '../kinds';
 import { picture } from '../pictures';
@@ -35,7 +36,7 @@ function factText(f: Fact, was: Fact | undefined, moving: boolean): string {
 /** Whether a patch only changes numbers that stand below. Then the card of the gear doesn't repeat it. */
 const isNumber = (does: Working, to: number, from: number) => { const added = Object.values(does.cores).find(c => c.placed === to)?.added.filter(a => a.from === from) ?? []; return added.length > 0 && added.every(a => a.change && !a.change.twice && !a.change.mends && !a.pays && !a.setBy && !a.element); };
 /** What the right click does and how long its cooldown is, with the newer kind of gear. */
-const rightText = (item: ItemId) => { const right = SPIRIT.on && rightKnown() ? rightOf(item) : null; return right ? `<p class="right"><span>${matchMedia('(pointer: coarse)').matches ? 'Special' : 'Right click'}</span><span><b>${right.costs}</b> energy${right.wait ? '' : ' each block'}</span>${right.wait ? `<span><b>${right.wait / 1000}</b> s cooldown</span>` : ''}</p>` : ''; };
+const rightText = (item: ItemId) => { const right = SPIRIT.on && rightKnown() ? rightOf(item) : null; return right ? `<p class="right"><span>${WHENS.right}</span><span><b>${right.costs}</b> energy${right.wait ? '' : ' each block'}</span>${right.wait ? `<span><b>${right.wait / 1000}</b> s cooldown</span>` : ''}</p>` : ''; };
 /** Which patches are connected to the pendant, and what each draws from it. */
 const drawText = ({ draws }: Gains) => (draws.length ? `<ul class="draws">${draws.map(d => `<li data-from="${d.from}"><b>${d.name}:</b> draws ${d.costs} energy each time</li>`).join('')}</ul>` : '');
 const slotSign = (slot: WearSlot) => `<svg class="for" viewBox="0 0 48 48" style="background:${SLOT_COLORS[slot]}" role="img" aria-label="${slot}"><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${SLOT_ICONS[slot]}</g></svg>`;
@@ -67,7 +68,7 @@ export function sumCards(before: Gains, after: Gains, does: Working, moving: boo
   };
   const counts = after.tags.map(t => tagOf(t, 'span')).join('');
   // What the tags bring in words, at the end of the list. The summary below it has only numbers, so it is always short enough to show whole.
-  const bonuses = after.tags.map(t => { const next = t.steps.find(s => !s.on); return `<li data-from="${fromOf(t.from)}">${tagOf(t, 'p')}${t.steps.filter(s => s.on).map(s => `<span>${underlined(s.text)}</span>`).join('')}${next ? `<span class="next">With ${next.at}: ${underlined(next.text)}</span>` : ''}</li>`; }).join('');
+  const bonuses = after.tags.map(t => { const next = t.steps.find(s => !s.on); return `<li data-from="${fromOf(t.from)}">${tagOf(t, 'p')}${t.steps.filter(s => s.on).flatMap(s => s.lines).map(line => `<span>${underlined(line)}</span>`).join('')}${next ? `<span class="next">With ${next.at}: ${next.lines.map(line => underlined(line)).join('<br>')}</span>` : ''}</li>`; }).join('');
   return gear + (bonuses || chains ? `<section class="bonuses"><div>${bonuses ? `<h3>Tags</h3><ul>${bonuses}</ul>` : ''}${chains}</div></section>` : '')
     + (stats || counts ? `<section class="gained"><div><h3>From your Patchwork</h3>${stats ? `<dl>${stats}</dl>` : ''}${counts ? `<p>${counts}</p>` : ''}</div></section>` : '');
 }

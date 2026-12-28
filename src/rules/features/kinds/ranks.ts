@@ -48,13 +48,13 @@ export const TIERS = {
 export type TierId = keyof typeof TIERS;
 export const TIER_IDS = Object.keys(TIERS) as TierId[];
 
-interface Trait { name: string; /** What it does, for people. */ says: string; power: Partial<Power> }
+interface Trait { name: string; power: Partial<Power> }
 export const TRAITS = {
-  beefy: { name: 'Beefy', says: 'Much more health, and hard to push', power: { health: 1.5, pushed: 0.7, size: 1.06, worth: 1.3 } },
-  aggressive: { name: 'Aggressive', says: 'A bit faster and stronger, attacks by itself, and chases much longer', power: { speed: 1.2, damage: 1.15, rest: 0.85, chase: 2.2, spots: 6, worth: 1.3 } },
-  deadly: { name: 'Deadly', says: 'Hits very hard', power: { damage: 1.7, worth: 1.4 } },
-  nimble: { name: 'Nimble', says: 'Hits send it hopping to your side', power: { speed: 1.1, dazed: 0.6, pushed: 1.25, slips: 1.15, worth: 1.3 } },
-  stubborn: { name: 'Stubborn', says: 'Hits hardly stop it, so step aside instead', power: { stubborn: 1, dazed: 0.6, pushed: 0.35, worth: 1.3 } },
+  beefy: { name: 'Beefy', power: { health: 1.5, pushed: 0.7, size: 1.06, worth: 1.3 } },
+  aggressive: { name: 'Aggressive', power: { speed: 1.2, damage: 1.15, rest: 0.85, chase: 2.2, spots: 6, worth: 1.3 } },
+  deadly: { name: 'Deadly', power: { damage: 1.7, worth: 1.4 } },
+  nimble: { name: 'Nimble', power: { speed: 1.1, dazed: 0.6, pushed: 1.25, slips: 1.15, worth: 1.3 } },
+  stubborn: { name: 'Stubborn', power: { stubborn: 1, dazed: 0.6, pushed: 0.35, worth: 1.3 } },
 } as const satisfies Record<string, Trait>;
 export type TraitId = keyof typeof TRAITS;
 export const TRAIT_IDS = Object.keys(TRAITS) as TraitId[];
@@ -102,4 +102,4 @@ export function readRank(words: readonly string[]): number | null {
   return rankOf(tier, traits);
 }
 /** How hard a plain one of each kind is to beat, next to an imp. */
-export const THREAT: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.3, hive: 1.4, totter: 2.2, whirl: 1.6, bellstilt: 2.8, fleecer: 4, oompaw: 3.5, moletain: 4.5 };
+export const THREAT: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.3, hive: 1.4, totter: 2.2, whirl: 1.6, bellstilt: 2.8, fleecer: 4, oompaw: 3.5, moletain: 4.5, netter: 1.6 };

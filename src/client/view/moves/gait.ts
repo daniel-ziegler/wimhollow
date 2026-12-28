@@ -1,9 +1,10 @@
 // How everyone walks, stops and dashes, since 28 December 2026. ?test=moves shows it beside the way from before.
 // Walking is a cycle with weight on it: the foot in the air goes ahead, the body sinks on each step and leans over the foot that stands, and the arms go against the legs.
 // Starting, stopping and landing push springs, which settle by themselves. The dash has drawn poses.
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import type { Part } from '../explorer';
 import { tuned } from '../../tune';
+import { PIVOT } from '../../fight';
 import { curve, type Point } from './poses';
 
 interface Spring { at: number; v: number }
@@ -34,9 +35,14 @@ const DASH_PARTS: readonly DashPart[] = ['lean', 'drop', 'give', 'hop', 'arms', 
 const DASH_WAYS = Object.fromEntries(DASH_PARTS.map(part => [part, DASH_KEYS.map(k => ({ at: k.at, v: k[part], stops: false }))])) as unknown as Record<DashPart, Point[]>;
 /** The arms and the head come a little after the body. */
 const LATE: Partial<Record<DashPart, number>> = { arms: 22, head: 14 };
+/** How long a dash takes to turn into a strike, in milliseconds. */
+const INTO = 170;
 const OVER = DASH_KEYS.at(-1)!.at + 30;
 
+/** So much less they lean in a dash that carries them backward, as after turning around in it: otherwise they would lie on their back in the air. */
+const BACKWARD = 0.45;
 const NONE = [0, 0] as const;
+const leaning = new THREE.Quaternion(), across = new THREE.Vector3();
 export class Gait {
   private readonly lean: Spring = { at: 0, v: 0 };
   private readonly give: Spring = { at: 0, v: 0 };
@@ -56,7 +62,7 @@ export class Gait {
     calm *= 1 - still;
     const { wobble } = CALM_WALK, wobbles = wobble * calm;
     this.dashing += seconds * 1000; this.struck += seconds * 1000;
-    const gone = this.struck < 1e6 ? Math.min(1, this.struck / 110) : 0, stays = 1 - gone * gone * (3 - 2 * gone);
+    const gone = this.struck < 1e6 ? Math.min(1, this.struck / INTO) : 0, stays = 1 - gone * gone * (3 - 2 * gone);
     const dashes = this.dashing < OVER;
     if (walking !== this.walked) { this.walked = walking; if (!dashes && walking) this.give.v += PUSH; }
     this.much += ((walking ? 1 : 0) - this.much) * (1 - Math.exp(-seconds * (walking ? 16 : 11)));
@@ -72,11 +78,15 @@ export class Gait {
       // The heel comes up behind and the toes come up in front.
       foot.rotation.x = -swing * way * ahead * STEP.toes * (0.4 + high) + air * 0.22 + 0.6 * Math.min(1, hop / 5);
     });
-    const over = lean * (1 - still) + d('lean'), sinks = Math.sin(stride - 0.35) ** 2 * much, give = Math.max(-0.3, Math.min(0.3, press + d('give') + (sinks - 0.45 * much) * WALK.press * wobble));
-    up.position.y += air - d('drop') + (1 - 2 * Math.abs(Math.sin(stride))) * 0.5 * WALK.up * wobble * much - Math.abs(swing) * 1.6;
+    // Between a strike and a dash, either way round, the body only leans and ducks as far as the further one of the two. Both together had it stand up and dive again within a tenth of a second, or pushed the hand into the ground.
+    const leans = Math.max(0, d('lean') * (PIVOT.on ? 1 - BACKWARD * Math.max(0, -ahead) : 1) - up.rotation.x * Math.max(0, ahead)), ducks = Math.max(0, d('drop') + Math.min(0, up.position.y));
+    const over = lean * (1 - still) + leans, sinks = Math.sin(stride - 0.35) ** 2 * much, give = Math.max(-0.3, Math.min(0.3, press + d('give') + (sinks - 0.45 * much) * WALK.press * wobble));
+    up.position.y += air - ducks + (1 - 2 * Math.abs(Math.sin(stride))) * 0.5 * WALK.up * wobble * much - Math.abs(swing) * 1.6;
     up.position.x += lift * WALK.sway * wobbles;
-    up.rotation.x += over * ahead - 0.07 * much * ahead; up.rotation.z += -over * side - lift * WALK.tip * wobbles - swing * 0.05;
+    up.rotation.x += -0.07 * much * ahead; up.rotation.z += -lift * WALK.tip * wobbles - swing * 0.05;
     up.rotation.y += -swing * WALK.twist * ahead * wobbles;
+    // The whole of it leans the way they go, whichever way they look. Leaning forward and to the side one after the other would throw the body around while it turns.
+    const goes = Math.hypot(ahead, side); if (goes > 0.01) up.quaternion.premultiply(leaning.setFromAxisAngle(across.set(ahead / goes, 0, -side / goes), over * goes));
     const wide = 1 / Math.sqrt(1 - give); up.scale.x *= wide; up.scale.y *= 1 - give; up.scale.z *= wide;
     if (arms) for (const [arm, way, held] of [[parts.armL, 1, raised[0]], [parts.armR, -1, raised[1]]] as const) {
       // Against the legs, a little behind them, and out to the sides as they catch themselves.

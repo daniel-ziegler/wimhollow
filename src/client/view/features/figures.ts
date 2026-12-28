@@ -51,6 +51,7 @@ function jumpStrip(imp: SeenImp): Strip {
 /** wide: how far its body reaches from its middle, down where the plants are. tall: where its health floats, in tiles. tallNow: the same for a kind that changes. fluff: the colors of what flies off, from what it is made of (client/makings/matter.ts). lane: whether the ground shows the way of its jump while it winds up, or its own strip. */
 export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; tall: number; tallNow?(imp: SeenImp): number; lane: boolean | ((imp: SeenImp) => Strip | null); /** How long that strip can get, if not as long as its leap. */ laneLong?: number; fluff: readonly number[] }>> = {
   imp: { make: () => new ImpFigure(), wide: 0.42, tall: 1.3, lane: true, fluff: BODIES.imp.colors },
+  netter: { make: () => new ImpFigure(true), wide: 0.42, tall: 1.3, lane: false, fluff: BODIES.netter.colors },
   cub: { make: () => (REMADE.on ? new ThistlurkFigure() : new CubFigure()), wide: 0.44, tall: 1.3, lane: imp => (REMADE.on ? whirlStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), laneLong: 5, fluff: BODIES.cub.colors },
   hive: { make: () => new HiveFigure(), wide: 0.55, tall: 1.75, lane: false, fluff: BODIES.hive.colors },
   totter: { make: () => new TotterFigure(), wide: 0.46, tall: 2.3, tallNow: tallOfTotter, lane: slamStrip, fluff: BODIES.totter.colors },

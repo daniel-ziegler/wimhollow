@@ -59,10 +59,11 @@ export class Waterfall {
   dress({ data }: Bed, cx: number, cz: number) {
     const { raised } = this.wild, free: number[] = [], index = (kind: PlantKind) => PLANTS.indexOf(kind) * 4, high = (x: number, z: number) => raised!(x, z), pads: { x: number; z: number }[] = [], gone = new Set<number>(), drop = (i: number) => { gone.add(i); free.push(i); };
     for (let i = 0; i < data.length; i += NUMBERS) {
-      const x = (cx + data[i]! / 65535) * CHUNK, z = (cz + data[i + 1]! / 65535) * CHUNK, { u, v } = fromFalls(x - this.by.x, z - this.by.z), beside = besideStream(x - this.by.x, z - this.by.z);
+      const x = (cx + data[i]! / 65535) * CHUNK, z = (cz + data[i + 1]! / 65535) * CHUNK, { u, v } = fromFalls(x - this.by.x, z - this.by.z);
       const kind = PLANTS[data[i + 2]! >> 2]!;
       if (kind === 'pad' && Math.abs(u) < 11 && v > 0 && v < 11) { if (pads.some(p => Math.hypot(p.x - x, p.z - z) < PADS_APART)) drop(i); else pads.push({ x, z }); continue; }
       if (Math.abs(u) > 11 || v < -24 || v > 8) continue;
+      const beside = besideStream(x - this.by.x, z - this.by.z);
       const steep = Math.hypot(high(x + 0.15, z) - high(x - 0.15, z), high(x, z + 0.15) - high(x, z - 0.15)) / 0.3, up = high(x, z) > 0.03, close = v < 1 && beside < 1.6;
       if ((v < 0 && beside < 0.12) || steep > 1.35 || (kind === 'boulder' && (close || u > BANK.left && u < BANK.right && v < 4))) { drop(i); continue; }
       // Few flowers, so that the water stands clear.

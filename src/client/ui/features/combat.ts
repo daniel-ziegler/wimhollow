@@ -67,7 +67,7 @@ export const combat: StartScreen = app => {
   const aim = () => (using === 'mouse' ? aimed(app) : using === 'Period' ? keyAim(app) : null);
   fight.points = () => {
     fight.over = using === 'mouse' || (using === 'Period' && app.game.face !== null) ? app.foe?.id ?? null : null;
-    const onto = fight.channel ? fight.turnBeam(elementsOf(app.game).edges.get(app.game.you) === 'life' && app.pointedAt !== app.game.you ? app.pointedAt : null) : null; if (onto) app.ask('healing', onto);
+    const onto = fight.channel ? fight.turnBeam(elementsOf(app.game).edges.get(app.game.you) === 'life' && app.pointedAt !== app.game.you ? app.pointedAt : null, aim()) : null; if (onto) app.ask('healing', onto);
   };
   menu.ways.sound = sounds;
   hud.prepend(low.element, hurt); hud.append(hearts.element, punch); if (DEV) side().append(...pullSliders(fight));
