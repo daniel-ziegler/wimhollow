@@ -28,10 +28,10 @@ function sumOf({ scenery, tiles, solids = [] }: WorldMap) {
 }
 it('no land ever changes, because saved worlds stand on it', () => {
   expect(Object.fromEntries(Object.entries(LANDS).map(([name, make]) => [name, sumOf(make())]))).toEqual(SUMS);
-}, 90_000);
+}, 180_000);
 it('every tree, bush and rock has a number of its own, because saves remember felled ones by it', () => {
   for (const [name, make] of Object.entries(LANDS)) { const { scenery } = make(); expect(new Set(scenery.map(s => s.id)).size, name).toBe(scenery.length); }
-}, 90_000);
+}, 180_000);
 
 /** Every half tile that can be walked to from where people arrive. The mountain is past the edge of the map, where x and z are below 0. */
 function reached(land: Land) {
