@@ -133,8 +133,8 @@ export const abilities: StartScreen = app => {
     welcome() { waits.clear(); guards = false; holding.down = null; holding.off = 0; holding.fresh = false; },
     changed() {
       for (const [slot, s] of Object.entries(slots) as [PressSlot, typeof slots.offhand][]) {
-        // With the newer kind of gear a pendant is no button, and a main hand is one only once it has a right click.
-        const worn = SPIRIT.on && (slot === 'pendant' || !hasRight(heldIn(game.worn, slot))) ? null : heldIn(game.worn, slot), item = worn === 'fire_pendant' || isQuiver(worn) ? null : worn;
+        // With the newer kind of gear a main hand is a second button only once it has a right click.
+        const worn = SPIRIT.on && slot === 'offhand' && !hasRight(heldIn(game.worn, slot)) ? null : heldIn(game.worn, slot), item = worn === 'fire_pendant' || isQuiver(worn) ? null : worn;
         if (item === s.item) continue;
         s.item = item; s.button.hidden = !item;
         if (item) { s.button.innerHTML = picture(item, false, true); s.button.setAttribute('aria-label', ITEMS[item].name); }

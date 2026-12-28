@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { WEAPONS } from '../../../rules/features/combat';
 import { STAFF, type HealingNews } from '../../../rules/features/healing';
 import { elementsOf } from '../../elements';
-import { fightOf } from '../../fight';
+import { fightOf, msOf } from '../../fight';
 import type { Game } from '../../game';
 import { mixOf } from '../../makings/mix';
 import { LOOK } from '../../pack/look';
@@ -106,7 +106,7 @@ function live(game: Game): Scene {
     frame(now) {
       for (const [who, swing] of fight.swings) {
         if (swing.weapon !== 'bloom_staff' || swing.move) continue;
-        const ms = (now - swing.at) * swing.quick, n = STAFF.pulses.filter(p => p.at <= ms).length, had = pulsed.get(who) ?? 0;
+        const ms = msOf(swing, now), n = STAFF.pulses.filter(p => p.at <= ms).length, had = pulsed.get(who) ?? 0;
         if (n > had) { fight.note({ t: 'pulse', who, n: n - 1 }); shoot(who, n - 1); }
         pulsed.set(who, n);
       }

@@ -1,10 +1,12 @@
 // Your spirit energy, as a bar over the slots of what you wear. Only with the newer kind of gear (rules/spirit.ts).
 // The energy's picture is at its left. Marks show how often the right click fits in, and it shakes when something needs more than there is.
-import { rightOf } from '../../../rules/clicks';
+import '../../address';
+import { CLICKS, rightOf, type Clicks } from '../../../rules/clicks';
 import type { SpiritNews } from '../../../rules/features/spirit';
-import { heldIn } from '../../../rules/items';
-import { ENERGIES, SPIRIT, type Energy } from '../../../rules/spirit';
+import { heldIn, type ItemId } from '../../../rules/items';
+import { COSTS, ENERGIES, RELEASES, SPIRIT, type Energy } from '../../../rules/spirit';
 import { spiritOf } from '../../spirit';
+import { knobsFor } from '../../tune';
 import type { StartScreen } from './screen';
 import './spirit.css';
 
@@ -15,6 +17,18 @@ export const ENERGY_LOOKS: Record<Energy, { sign: string }> = {
   blue: { sign: `<path d="M24 3c8 11 15 17.5 15 26a15 15 0 0 1-30 0C9 20.5 16 14 24 3Z" fill="#4aa8ff" stroke="${INK}" stroke-width="3.6" stroke-linejoin="round"/><path d="M16 29c0 4.5 3 8 7 8.5" fill="none" stroke="#d6efff" stroke-width="3.4" stroke-linecap="round"/>` },
 };
 export const energySign = (kind: Energy) => `<svg class="energy-sign" viewBox="0 0 48 48" aria-hidden="true">${ENERGY_LOOKS[kind].sign}</svg>`;
+
+/** Sliders on the page for trying fights. What a right click costs is with its weapon. */
+if (SPIRIT.on) {
+  for (const kind of Object.keys(ENERGIES) as Energy[]) {
+    const item = `${kind}_pendant` as const;
+    knobsFor(item, ENERGIES[kind].name, ENERGIES[kind], { most: ['How much it holds', 10, 300], fights: ['Comes back in a fight, each second', 0, 30], calm: ['Comes back out of a fight, each second', 0, 60] });
+    knobsFor(item, 'What patches cost', COSTS, { casts: ['Spells', 0, 60], uses: ['Slingshot', 0, 60], bursts: ['Firecracker', 0, 60], echoes: ['Echo Shell', 0, 60], moment: ['Firefly, Queen Bee and Balm Leaf', 0, 60] });
+  }
+  knobsFor('yellow_pendant', 'Rush (Shift)', RELEASES.yellow, { gives: ['Energy for each swing that hits', 0, 40], lasts: ['How long, ms', 500, 12000], wait: ['Cooldown, ms', 0, 40000] });
+  knobsFor('blue_pendant', 'Surge (Shift)', RELEASES.blue, { costs: ['Energy it spends', 0, 200], stronger: ['How many times as strong', 1, 6], lasts: ['How long it waits, ms', 500, 20000], wait: ['Cooldown, ms', 0, 40000] });
+  for (const [item, { right }] of Object.entries(CLICKS) as [ItemId, Clicks][]) if (right) knobsFor(item, 'Right click', right, { costs: ['Energy it costs', 0, 100] });
+}
 
 export const spirit: StartScreen = ({ game }) => {
   if (!SPIRIT.on) return {};

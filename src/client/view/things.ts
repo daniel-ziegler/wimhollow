@@ -10,6 +10,7 @@ import { heightAt } from './mountain/ground';
 import type { Rattle } from './rattle';
 import { LAMPLIGHT, type Lamp } from './sky';
 import { beside, CAIRNS } from '../../rules/features/cairns';
+import { SHINES } from '../../rules/homes';
 import { shrineLight } from './features/levels';
 
 /** What shines around a thing when it is dark, if anything does. */
@@ -17,8 +18,8 @@ function lampOf(thing: Thing): Lamp[] {
   const { kind, x, z, state } = thing;
   const lamp = (y: number, wide: number, color: keyof typeof LAMPLIGHT) => [{ x, y, z, wide, color: LAMPLIGHT[color] }];
   if (kind === 'workbench') return lamp(1.1, 2.8, 'gold');
-  if (kind === 'lantern') return lamp(1, 5.4, 'gold');
-  if (kind === 'cooking_fire') return lamp(0.7, 4.2, 'gold');
+  if (kind === 'lantern') return lamp(1, SHINES.lantern!, 'gold');
+  if (kind === 'cooking_fire') return lamp(0.7, SHINES.cooking_fire!, 'gold');
   // The tablet's gem.
   if (kind === 'ruin') return lamp(1.6, 2.6, 'mint');
   // The cairn puzzle is told apart by color, so a pale light that changes none of them lies on its piles and its slates.

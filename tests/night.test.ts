@@ -1,4 +1,4 @@
-// Dangerous nights: twice as many enemies outside, and a home with walls and a light where really nobody bothers people.
+// Dangerous nights: three times as many enemies outside, and a home with walls and a light where really nobody bothers people.
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
@@ -13,8 +13,8 @@ import { World } from '../src/rules/world';
 
 const NIGHTFALL = 12 * 60_000;
 const made = LANDS[WORLDS.wide]();
-/** at: how long after dawn it begins. */
-function world(at: number, seed = 3) {
+/** at: how long after dawn it begins. fresh: before the first dangerous night, which is long over otherwise. */
+function world(at: number, fresh = false, seed = 3) {
   let now = ROUND_MS * 1000 + at, n = seed; const keep = () => {}, says: string[] = [];
   const inside = new World(made), adventure = new Adventure(inside, NEW_ADVENTURE, {
     now: () => now, random: () => (n = (n * 16807) % 2147483647) / 2147483647, cleared: keep,
@@ -22,6 +22,7 @@ function world(at: number, seed = 3) {
     keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep },
   }, false, true);
   adventure.learn('stone_wall'); adventure.learn('lantern');
+  if (!fresh) { adventure.remember('night:first', 0); adventure.remember('night:walls', true); }
   const ada = inside.join('Ada', 0, { ...inside.land.map.spawn, facing: 0 }); adventure.joined(ada);
   /** peaceful: without any enemies, whose homes take seconds to plan. */
   const run = (ms: number, peaceful = false) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; if (!peaceful) FEATURES.combat.step!(adventure); FEATURES.night.step!(adventure); } };
@@ -36,15 +37,28 @@ function world(at: number, seed = 3) {
 }
 const homeOf = (w: ReturnType<typeof world>) => densOf(w.adventure).finish().all.filter(d => d.kind === 'imp' && !d.region && !d.onMountain && !isKept(w.adventure.land, d)).at(-1)!;
 
-it('as many again come for the night, and they are gone in the morning once nobody is near', () => {
+it('three times as many are there at night, and the extra ones wander off one by one around dawn', () => {
   const day = world(4 * 60_000), dayHome = homeOf(day); day.move(dayHome, 20); day.run(2000);
   expect([...impsIn(day.adventure).values()].some(i => i.night)).toBe(false);
-  const w = world(ROUND_MS - 20_000), home = homeOf(w); w.move(home, 20); w.run(2000);
-  const extra = () => [...impsIn(w.adventure).values()].filter(i => i.night);
-  expect(extra().length).toBeGreaterThan(0);
-  const all = impsIn(w.adventure).size; expect(extra().length).toBeGreaterThanOrEqual(all * 0.3);
-  w.move(home, 38); w.run(40_000);
-  expect(extra()).toEqual([]);
+  const w = world(ROUND_MS - 90_000); densOf(w.adventure).finish(); w.move({ x: 204, z: 242 }); w.run(2000);
+  const all = () => [...impsIn(w.adventure).values()].filter(i => i.state !== 'dead'), extra = () => all().filter(i => i.night).length;
+  const first = extra(), usual = all().length - first; expect(first).toBeGreaterThan(usual);
+  const left: number[] = [];
+  for (let i = 0; i < 8; i++) { w.run(28_000); left.push(extra()); }
+  expect(left[0]).toBeGreaterThan(first / 2); expect(new Set(left).size).toBeGreaterThan(3); expect(left.at(-1)).toBe(0);
+  expect(all().length).toBeGreaterThanOrEqual(usual - 1);
+});
+
+it('those who see someone in a safe home stay around it, spread out, and never too many', () => {
+  const w = world(NIGHTFALL + 1000), home = homeOf(w), at = w.yard({ x: home.x + 8, z: home.z });
+  w.adventure.add('lantern', at.x + 1, at.z - 1); w.move(at); w.run(600);
+  for (let i = 0; i < 14; i++) spawnFoe(w.adventure, 'imp', at.x + Math.sin(i) * 9, at.z + Math.cos(i) * 9, null);
+  w.run(15_000);
+  const around = () => [...impsIn(w.adventure).values()].filter(i => i.prowl);
+  let seen = 0, gaps: number[] = [];
+  for (let i = 0; i < 20; i++) { w.run(1000); seen = Math.max(seen, around().length); gaps.push(...around().map(p => Math.hypot(p.x - at.x, p.z - at.z))); }
+  expect(seen).toBeGreaterThan(3); expect(seen).toBeLessThanOrEqual(8);
+  expect(Math.max(...gaps) - Math.min(...gaps)).toBeGreaterThan(3);
 });
 
 it('no night is dangerous before people can build a home', () => {
@@ -66,7 +80,7 @@ it('a home needs walls all around and a light', () => {
   w.adventure.remove(light); expect(size()).toBe(0);
 });
 
-it('nobody gets into a safe home or hurts people there, also through an open gate, and whoever chased them walks home', () => {
+it('nobody gets into a safe home or hurts people there, also through an open gate', () => {
   const w = world(NIGHTFALL + 1000), home = homeOf(w), at = w.yard({ x: home.x + 8, z: home.z });
   w.adventure.add('lantern', at.x + 1, at.z - 1);
   w.move(at); w.run(600);
@@ -89,4 +103,22 @@ it('Wim warns one minute before dusk, on three evenings at most, and not once th
   w.run(1000, true); expect(w.says).toEqual([]);
   w.run(4000, true); expect(w.says).toEqual(['dusk']);
   w.run(50_000, true); expect(w.says).toEqual(['dusk']);
+});
+
+it('the first night begins with Wim’s word, a lantern alone is enough in it, and walls come up the morning after', () => {
+  const w = world(9 * 60_000 - 2000, true), home = homeOf(w), at = { x: Math.floor(home.x) + 8.5, z: Math.floor(home.z) + 0.5 };
+  w.run(4000, true); expect(w.says).toEqual(['lantern']);
+  w.run(3 * 60_000, true); w.adventure.add('lantern', at.x, at.z); w.move(at); w.run(600);
+  for (const [dx, dz] of [[7, 0], [0, 7], [-7, 0]] as const) spawnFoe(w.adventure, 'imp', at.x + dx, at.z + dz, null);
+  const foes = [...impsIn(w.adventure).values()]; expect(foes.length).toBeGreaterThan(0);
+  for (const foe of foes) { foe.target = w.ada.id; foe.state = 'chase'; }
+  for (let i = 0; i < 40; i++) { w.run(500); for (const imp of impsIn(w.adventure).values()) if (!foes.includes(imp) || i > 0) expect(Math.hypot(imp.x - at.x, imp.z - at.z)).toBeGreaterThan(4.5); }
+  const { health, most } = healthOf(w.adventure, w.ada); expect(health).toBe(most);
+  w.run(8 * 60_000, true); expect(w.says).toEqual(['lantern', 'walls']);
+  expect(homesOf(w.adventure).size).toBe(0);
+});
+
+it('a night that Wim never spoke of stays mild', () => {
+  const w = world(NIGHTFALL + 1000, true); w.move(homeOf(w), 20); w.run(2000);
+  expect([...impsIn(w.adventure).values()].some(i => i.night)).toBe(false);
 });

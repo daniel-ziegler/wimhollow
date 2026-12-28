@@ -4,7 +4,7 @@ import type { Adventure, Note } from '../adventure';
 import { far, round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
-import { buildOf, type SlotBuild } from './build';
+import { buildOf, type Element, type SlotBuild } from './build';
 import { borrow, LENDS, LENT } from './buckle';
 import { alongLine, enemiesNear, foesIn, harm, hurled, impsIn, isDown, STRUCK, WEAPONS, type Blow, type Foe } from './combat';
 import { add } from './elements';
@@ -17,6 +17,8 @@ import { SPIRIT } from '../spirit';
 /** Distances in tiles, times in milliseconds. fast: in tiles a second, and freeFast for one from a Buckle, which flies beside the light of the Silver Sword (tiers.ts). each: how much more the main hand of whoever threw them does to an enemy, for each knife in it. lies: how long one stays in an enemy or on the ground. near: how close you have to walk to pick it up. */
 export const KNIVES = { most: 4, damage: 8, reach: 7, wide: 0.35, fast: 18, freeFast: 28, wait: 300, each: 0.05, lies: 8000, near: 0.9, /** How far away an enemy lets go of them. */ lost: 25 } as const;
 
+/** Knives from a patch: how many, and how far apart, in radians. */
+export const FAN = { many: 3, apart: 0.16 } as const;
 type Enemy = Imp | Foe;
 export type OffhandNews =
   | { t: 'knife'; by: number; dir: number; far: number; ms: number; free?: true }
@@ -117,6 +119,13 @@ export function spareKnife(adventure: Adventure, player: Player) {
   if (mine.spare || mine.left >= KNIVES.most) return;
   mine.spare = true;
   count(adventure, player);
+}
+/** Several at once, next to each other, from a patch. They are gone after they hit. */
+export function fan(adventure: Adventure, player: Player, dir: number, power: number, elements: readonly Element[]) {
+  const { weapon } = buildOf(adventure, player).slots;
+  if (!weapon) return;
+  const piece: SlotBuild = { ...weapon, item: 'silver_knives', elements, element: elements[0] ?? null, stronger: power, efficacy: 1, bigger: 1, twice: false, mends: false };
+  for (let i = 0; i < FAN.many; i++) toss(adventure, player, piece, dir + (i - (FAN.many - 1) / 2) * FAN.apart, 'spare');
 }
 const fling: Ability = {
   wait: KNIVES.wait,

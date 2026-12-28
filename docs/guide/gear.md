@@ -4,7 +4,15 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 
 **The switch:** `gear: true` in `ADVENTURES` (`rules/lands.ts`). Rules ask `adventure.gear`, screens and drawing `game.gear`, and a `Feature` with `gear: true` only runs there. **No other world may change.** Its items and recipes are in `rules/gear-items.ts`, and `itemsOf(gear)` and `recipesOf(gear)` leave them out elsewhere.
 
-**Four buttons:** main hand (left click or period), off-hand (right click or comma), boots (Space), pendant (Shift or F). Waits only, no energy. The slots left of the bar show each ability and how long it waits (`client/ui/slot-waits.ts`, told by `ui/features/abilities.ts`): a shade that uncovers the picture, the seconds, and a short glow when it is ready. An empty main hand shows the fist. The round buttons on the right are only there for whoever plays with their fingers, and never show a wait.
+**Four buttons:** main hand (left click or period), off-hand (right click or comma), boots (Space), pendant (Shift or F). Waits only, no energy (the newer gear below has it). The slots left of the bar show each ability and how long it waits (`client/ui/slot-waits.ts`, told by `ui/features/abilities.ts`): a shade that uncovers the picture, the seconds, and a short glow when it is ready. An empty main hand shows the fist. The round buttons on the right are only there for whoever plays with their fingers, and never show a wait.
+
+**The newer gear, on trial:** three slots (weapon, pendant, boots), no off-hand, and spirit energy. It is on where `SPIRIT.on` is (`rules/spirit.ts`), only on `/?test=feel&gear=new` for now, and nothing else may change because of it. `COSTS`, `ENERGIES` and `RELEASES` there have its numbers.
+- **The pendant is the energy:** yellow is little and fast, blue is a lot and slow. It has no element. Another kind is a line in `ENERGIES` and `RELEASES`, an item with `energy`, and its line in `ABILITIES`. Whatever costs some asks `spend` in `features/spirit.ts`.
+- **Shift lets it go** (`features/release.ts`): yellow is a Rush, in which each swing that hits gives energy back. Blue is a Surge: the next thing that costs energy is stronger. `surged` takes it, so call that wherever something new costs energy.
+- **Right clicks** and their costs are in `rules/clicks.ts`.
+- **Patches that cast** (`spell` in `PIECES`, `SPELLS` in `features/casts.ts`): the Fireball, Lightning Bolt, Healing Light and Throwing Knives are what pendants and off-hands did. A chain sets them off, and too little energy ends the chain there. An element patch that points at one adds its element.
+- **No Buckle:** a board that has one ignores it and keeps it.
+- **Several elements on one weapon:** `elementsOf(game).made` has all of them, and `view/features/elements.ts` draws a coat and a trail for each. A hit shows them in turns (`nth`).
 
 **Both buttons at once:** the newest press of left and right click wins at once, and whichever is still held goes on between two swings (`between` in `client/ui/features/abilities.ts`, asked by `combat.ts` beside it). A held off-hand is used again whenever it is ready, except the shield, which is up for as long as its button is held. A left click drops the Silver Staff's charge without a bolt. While one mouse button is down, browsers send no `pointerdown` or `pointerup` for the other, so listen to `mousedown` and `mouseup` too.
 
@@ -99,6 +107,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | `push` | Bramble Thorn | The front gains, and what lies on its left is hurt: gear pays, a patch stops |
 | `area` | Beehive, Hot Coal, Sunflower | Something for everything within `REACH` steps. The Coal stops patches that touch it. The Sunflower only reaches what touches it, gear and patches |
 | `front` | Mosquito, Stag Beetle, Lucky Penny, Dragonfly | A simple bonus for the gear in front, with no cost. The first three only help a main hand, and `features/keen.ts` adds them to every blow that landed (`KEEN` has the limits) |
+| `front`, on a combo | Spinning Top | One more hit at the end of a main hand's combo: its own last hit after a whirl of the body, bigger (`FINALE` in `features/finale.ts`). It keeps the number of the last move and has `finale` beside it, so whatever happens on a last hit happens on it too. No weapon has code of its own for it, and a new one needs none, but anything drawn by a swing's clock has to ask `msOf()` in `client/fight.ts` |
 | `cools` | Pocket Watch | All cooldowns shorter, except a main hand's. It has no arrow and fills three pockets |
 | `chain` | Woodpecker, Crow Feather, Hedgehog, and Slingshot, Firecracker, Domino, Snowball, Jam Jar, Echo Shell | They set each other off, see below |
 | `spread` | Hearts | Health, a quarter less for each other heart within reach |
