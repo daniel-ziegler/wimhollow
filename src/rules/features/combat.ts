@@ -213,6 +213,10 @@ export const MOST_PULL = 4;
 export const STRETCH = 0.2;
 /** A bite is decided this many steps after it touches you, so that a dodge you made in time on your screen counts. */
 const MERCY = 3;
+/** Where pictures are slow, people see an attack later and their dash begins later. A dash still counts up to this many steps after the blow, however slow a browser says it is. */
+export const MOST_LATE = 3;
+/** Whoever got out of a blow that way is safe for this long, because the same one may still touch them. */
+const LET_OFF = 200;
 const STRIDE = WALK_SPEED * STEP_MS / 1000;
 const SEE = 30, SHARE_EVERY = 2;
 
@@ -240,6 +244,8 @@ interface Hero {
   dashes: number;
   /** They already punched out of a dash whose first step is still to come, so that one doesn't cut the punch short. */ ahead: boolean;
   /** Until when one attack may come out of their dash. */ leaps: number;
+  /** How many steps later than usual they can still dodge, and the blow that waits for it. */
+  late: number; waits: { steps: number; dashes: number; damage: number; dir: number; push: number } | null;
   bites: { steps: number; x: number; z: number; dir: number; by: ImpKind; rank: number; imp: number }[];
   /** Whether the last news about imps had none in it. */
   alone: boolean;
@@ -305,7 +311,7 @@ class Fight {
   get dens(): Dens { return this.homes ??= new Dens(this.adventure, this.imps); }
 
   constructor(private readonly adventure: Adventure) {
-    this.imps = new Imps(adventure, (p, imp) => this.canFight(p) && !isSpared(adventure, p, imp.target === p.id, this.hero(p).fought), (p, imp) => { this.hero(p).bites.push({ steps: MERCY, x: p.x, z: p.z, dir: imp.dir, by: imp.kind, rank: imp.rank, imp: imp.id }); },
+    this.imps = new Imps(adventure, (p, imp) => this.canFight(p) && !isSpared(adventure, p, imp.target === p.id, this.hero(p).fought), (p, imp) => { this.hero(p).bites.push({ steps: MERCY + this.hero(p).late, x: p.x, z: p.z, dir: imp.dir, by: imp.kind, rank: imp.rank, imp: imp.id }); },
       (p, imp, damage, dir, push = HERO.knock) => this.hurt(p, damage, dir, push, imp.id),
       p => this.looks(p),
       (by, imp, angle, hit) => this.hit(by, imp, angle, hit));
@@ -320,7 +326,7 @@ class Fight {
   hero(player: Player): Hero {
     const key = this.adventure.key(player);
     let hero = this.heroes.get(key);
-    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, fought: -Infinity, mendAt: this.adventure.now + HERO.mend, move: -1, finale: 0, finales: 0, opens: false, giant: 0, free: 0, again: 0, dashes: player.dashes, ahead: false, leaps: 0, answers: 0, bites: [], alone: false, weapon: 'fists', quick: 1, pace: 1, big: 1, cut: false, flurry: [], began: { x: 0, z: 0 }, blow: null, look: null });
+    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, fought: -Infinity, mendAt: this.adventure.now + HERO.mend, move: -1, finale: 0, finales: 0, opens: false, giant: 0, free: 0, again: 0, dashes: player.dashes, ahead: false, leaps: 0, answers: 0, late: 0, waits: null, bites: [], alone: false, weapon: 'fists', quick: 1, pace: 1, big: 1, cut: false, flurry: [], began: { x: 0, z: 0 }, blow: null, look: null });
     return hero;
   }
   /** The most health someone has of their own. It is saved. */
@@ -350,7 +356,7 @@ class Fight {
 
   joined(player: Player) {
     const hero = this.hero(player);
-    hero.alone = false; hero.bites = []; hero.weapon = 'fists'; hero.quick = hero.big = 1; hero.finales = 0; hero.opens = false; hero.giant = 0; hero.blow = null; hero.flurry = [];
+    hero.alone = false; hero.late = 0; hero.waits = null; hero.bites = []; hero.weapon = 'fists'; hero.quick = hero.big = 1; hero.finales = 0; hero.opens = false; hero.giant = 0; hero.blow = null; hero.flurry = [];
     for (const other of this.adventure.players.values()) if (other !== player && this.hero(other).weapon !== 'fists') this.arm(other, player);
     this.tell(player);
   }
@@ -381,12 +387,15 @@ class Fight {
       hero.blow = null; hero.flurry = [];
       if (now < hero.downUntil) return;
       const start = wakesAt(adventure, player);
-      hero.downUntil = 0; hero.health = hero.most; hero.safeUntil = now + HERO.safeAwake; hero.free = now + REVIVE.land * 1000; hero.bites = [];
+      hero.downUntil = 0; hero.health = hero.most; hero.safeUntil = now + HERO.safeAwake; hero.free = now + REVIVE.land * 1000; hero.bites = []; hero.waits = null;
       adventure.moveTo(player, start.x, start.z);
       adventure.news('combat', { woke: player.id, health: hero.health });
       return;
     }
     if (player.dodge) hero.bites = [];
+    const { waits } = hero;
+    if (waits && player.dashes !== waits.dashes) { hero.waits = null; hero.safeUntil = Math.max(hero.safeUntil, now + LET_OFF); }
+    else if (waits && --waits.steps <= 0) { hero.waits = null; this.wound(player, hero, waits.damage, waits.dir, waits.push); }
     if (player.dashes !== hero.dashes) { hero.dashes = player.dashes; if (!hero.ahead) this.breaksOff(player, hero, now); hero.ahead = false; }
     else if (hero.ahead && !adventure.dashComes(player)) hero.ahead = false;
     const { blow } = hero;
@@ -417,13 +426,13 @@ class Fight {
 
   private bite(player: Player, hero: Hero, bite: Hero['bites'][number]) {
     const own = kindOf({ kind: bite.by, rank: bite.rank }), damage = blowOf(own, own.damage, this.adventure.gear) * (isIntro(this.adventure) || isOnOwn(this.adventure, player) ? FIRST_BITES : 1);
-    if (hero.safeUntil <= this.adventure.now && Math.hypot(player.x - bite.x, player.z - bite.z) <= own.bite) this.hurt(player, Math.round(damage), bite.dir, HERO.knock, bite.imp);
+    if (hero.safeUntil <= this.adventure.now && Math.hypot(player.x - bite.x, player.z - bite.z) <= own.bite) this.hurt(player, Math.round(damage), bite.dir, HERO.knock, bite.imp, true);
   }
 
-  /** Returns whether it hurt: not while knocked out, in a dash, or just after being hurt. foe: whose blow it is, if a shield can stop it. */
-  hurt(player: Player, damage: number, dir: number, push: number, foe?: number): boolean {
+  /** Returns whether it hurt: not while knocked out, in a dash, or just after being hurt. foe: whose blow it is, if a shield can stop it. waited: they already had their extra time to dodge. */
+  hurt(player: Player, damage: number, dir: number, push: number, foe?: number, waited = false): boolean {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
-    if (hero.downUntil || player.dodge || now < hero.safeUntil) return false;
+    if (hero.downUntil || player.dodge || now < hero.safeUntil || hero.waits) return false;
     if (foe !== undefined && adventure.gear) {
       const held = now < hero.free && !hero.cut ? null : stops(adventure, player, this.looks(player), dir, buildOf(adventure, player).slots[shieldSlot(wornBy(adventure, player)) ?? 'offhand']?.quicker ?? 1);
       const paid = held && PAYS.every(pays => pays(adventure, player)) ? held : null;
@@ -433,6 +442,13 @@ class Fight {
       if (stopped) { damage = Math.ceil(damage * GUARD.half); push *= GUARD.half; }
     }
     if (foe !== undefined && adventure.gear && WARDS.some(ward => ward(adventure, player))) { hero.safeUntil = now + HERO.safe; return false; }
+    // Only for whoever could still dash.
+    if (hero.late && !waited && player.boots && player.charge >= 1) hero.waits = { steps: hero.late, dashes: player.dashes, damage, dir, push };
+    else this.wound(player, hero, damage, dir, push);
+    return true;
+  }
+  private wound(player: Player, hero: Hero, damage: number, dir: number, push: number) {
+    const { adventure } = this, { now } = adventure;
     damage = this.sheltered(player, damage);
     // Armor is only for hits. What drains health, such as poison, goes past it.
     if (adventure.gear) damage = round(damage * (1 - lessBy(givenBy(wornBy(adventure, player)).armor)));
@@ -445,7 +461,6 @@ class Fight {
     }
     adventure.news('combat', { bit: player.id, health: hero.health, dir: round(dir) });
     if (adventure.gear) for (const heard of HURT) heard(adventure, player);
-    return true;
   }
 
   /** What is left of some damage beside people with Bluebells. */
@@ -471,14 +486,14 @@ class Fight {
   /** Up again on the spot and whole, without Wim. */
   standUp(player: Player) {
     const { now } = this.adventure, hero = this.hero(player);
-    hero.downUntil = 0; hero.health = hero.most; hero.healAt = 0; hero.safeUntil = now + HERO.safe; hero.free = now; hero.move = -1; hero.blow = null; hero.flurry = []; hero.bites = [];
+    hero.downUntil = 0; hero.health = hero.most; hero.healAt = 0; hero.safeUntil = now + HERO.safe; hero.free = now; hero.move = -1; hero.blow = null; hero.flurry = []; hero.bites = []; hero.waits = null;
     this.tell(player);
   }
   /** They can't hit anyone until they are up again, and nothing can hurt them until `calm` later. */
   layDown(player: Player, sleep: number, calm: number) {
     const { now } = this.adventure, hero = this.hero(player);
     dropShield(this.adventure, player);
-    hero.free = now + sleep; hero.safeUntil = now + sleep + calm; hero.move = -1; hero.blow = null; hero.flurry = []; hero.bites = [];
+    hero.free = now + sleep; hero.safeUntil = now + sleep + calm; hero.move = -1; hero.blow = null; hero.flurry = []; hero.bites = []; hero.waits = null;
   }
 
   /** A dash cuts a punch short, and the next one may begin at once. */
@@ -868,7 +883,8 @@ export const enemiesNear = (adventure: Adventure, at: { x: number; z: number }, 
 export const combat: Feature = {
   step(adventure) { fightIn(adventure).step(); },
   joined(adventure, player) { fightIn(adventure).joined(player); },
-  ask(adventure, player, { punch, seen, pull, at, first, leaps, answers, aim: turned }) {
+  ask(adventure, player, { punch, seen, pull, at, first, leaps, answers, aim: turned, late }) {
+    if (typeof late === 'number' && Number.isFinite(late)) { fightIn(adventure).hero(player).late = Math.max(0, Math.min(MOST_LATE, Math.round(late))); return; }
     if (typeof turned === 'number' && Number.isFinite(turned)) { fightIn(adventure).turnTo(player, wrap(turned)); return; }
     if (typeof punch !== 'number' || !Number.isFinite(punch) || typeof seen !== 'number' || !Number.isFinite(seen)) return;
     const far = Array.isArray(pull) && pull.length === 2 && pull.every(n => typeof n === 'number' && Number.isFinite(n)) ? [pull[0] as number, pull[1] as number] as const : undefined;

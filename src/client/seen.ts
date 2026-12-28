@@ -1,4 +1,6 @@
 // What someone saw when they pressed, so that slow pictures don't make good timing impossible.
+import { STEP_MS } from '../rules/config';
+import { MOST_LATE } from '../rules/features/combat';
 import { clamp } from '../rules/numbers';
 
 /** A picture this quick, in milliseconds, needs no help. Slower ones are also seen later, by as much as they take longer, up to a limit. */
@@ -14,6 +16,22 @@ export class Seen {
   span(at: number): readonly [from: number, to: number] {
     const later = clamp((this.usual - QUICK) / LATER) * LATER;
     return [Math.max(at - MOST, Math.min(this.shown, at) - later), at];
+  }
+}
+/** How many steps later than usual someone can dodge, because they see attacks later. The server allows it, see MOST_LATE in combat.ts. */
+export class Later {
+  private usual = 16; private last = 0; private told = 0; private toldAt = 0;
+  /** Everything begins again on the server when someone joins. */
+  welcome() { this.told = 0; }
+  /** Call for every picture. Returns the number when the server should hear of another one, at most every few seconds. */
+  frame(now: number): number | null {
+    const took = now - this.last; this.last = now;
+    if (took > 1000) return null; // the page wasn't shown, which says nothing
+    this.usual += (Math.min(took, this.usual * 2 + 10) - this.usual) * 0.05; // one long stop is not a slow computer
+    // 25 pictures a second are quick enough. It changes only when it is clearly another number.
+    const steps = clamp((this.usual - 40) / STEP_MS / MOST_LATE) * MOST_LATE, late = Math.ceil(steps);
+    if (late === this.told || now - this.toldAt < 3000 || (late < this.told && steps > 0 && steps > this.told - 1.2)) return null;
+    this.told = late; this.toldAt = now; return late;
   }
 }
 /** The moment in a span that is closest to the right one. */

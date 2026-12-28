@@ -4,6 +4,7 @@ import { WEAPONS } from '../../../rules/features/combat';
 import { kinOf } from '../../../rules/features/combat';
 import { isQuiver, listItems } from '../../../rules/items';
 import { fightOf } from '../../fight';
+import { Later } from '../../seen';
 import { healthShown, isReviving, revivedFor } from '../../revive';
 import { REVIVE } from '../../../rules/features/revive';
 import './combat.css';
@@ -24,6 +25,7 @@ const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
 const HOLD = 250;
 
 export const combat: StartScreen = app => {
+  const later = new Later();
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
   const damage = new DamageNumbers(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
@@ -84,7 +86,7 @@ export const combat: StartScreen = app => {
 
   let last = 0;
   return {
-    welcome() { damage.clear(); trying?.welcome(); },
+    welcome() { later.welcome(); damage.clear(); trying?.welcome(); },
     still: () => fight.isDown,
     pace: () => fight.pace,
     key(code) {
@@ -106,6 +108,7 @@ export const combat: StartScreen = app => {
       return true;
     },
     frame(now) {
+      const late = later.frame(now); if (late !== null) app.ask('combat', { late });
       // Only once you are free, so that letting go doesn't leave one more punch waiting.
       const free = () => !fight.busy(app.game.you, now) && !fight.charging.has(app.game.you);
       // The off-hand first, if its button is held too: it goes on between two swings.
