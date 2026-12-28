@@ -92,6 +92,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 - There is no page "Patchwork" and no tab for patches, and tooltips leave out every sentence with "attached". What people wear works as it is, through the slots.
 - Puzzles teach no patches. The first Needle in the group brings `WITH_NEEDLE` (`rules/teaches.ts`), and one patch more for each puzzle that had nothing left to teach. If all puzzles are solved, it brings all the rest. Patches that need energy wait for the first pendant, which does the same for them (`WITH_PENDANT`).
 - Patches that people win early wait in the bag, and pockets from levels are saved up.
+- `FIRST_PATCH` in `rules/teaches.ts` is the very first patch, the Ladybird: more damage, no drawback, and it works in the first pocket without being turned. Keep it that plain.
 - Whoever had beaten her or used their board before there was a Needle gets one when they join (`makeUp`).
 
 The ready-made boards of the test tools give a Needle too, and "+1 Needle" gives only that.

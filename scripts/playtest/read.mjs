@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createServer } from 'vite';
 import { findChirps, lineUp, readAudio } from './audio.mjs';
+import { tellIntro } from './intro.mjs';
 import { Follow, readRecording } from './recording.mjs';
 import { readWords } from './words.mjs';
 
@@ -14,7 +15,9 @@ const BEFORE = 12_000, AFTER = 4000;
 
 // The game's own lists, so that names and places are always those of the version checked out here.
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } });
-const [{ CHIRP }, lands, things, kinds, hollow] = await Promise.all(['playtest', 'lands', 'things', 'features/kinds/index', 'hollow'].map(name => vite.ssrLoadModule(`/src/rules/${name}.ts`)));
+// Some of the lists load each other, which only works in the game's own order. So the whole game first, as the server loads it.
+await vite.ssrLoadModule('/src/server/room.ts');
+const [{ CHIRP }, lands, things, kinds, hollow, { INTRO_STEPS }] = await Promise.all(['playtest', 'lands', 'things', 'features/kinds/index', 'hollow', 'features/guide-steps'].map(name => vite.ssrLoadModule(`/src/rules/${name}.ts`)));
 await vite.close();
 const maps = new Map(), LANDS = Object.fromEntries(Object.entries(lands.LANDS).map(([name, make]) => [name, () => { if (!maps.has(name)) maps.set(name, make()); return maps.get(name); }]));
 const rules = { LANDS, ...things, ...kinds, ODD: hollow.ODD, seenFrom: hollow.seenFrom };
@@ -48,7 +51,8 @@ const all = players.flatMap(player => new Follow(player, rules).until(Infinity).
 const spoken = fit && words ? readWords(words).map(w => ({ ...w, at: fit.begins + w.start * 1000 * fit.pace, until: fit.begins + w.end * 1000 * fit.pace })) : [];
 const line = ({ at, player, words, x, z }) => `${stamp(at)}  ${player.label}${x === undefined ? '' : ` @${x.toFixed(0)},${z.toFixed(0)}`}: ${words}`;
 writeFileSync(join(out, 'timeline.txt'), [...all.map(e => ({ at: e.at, text: line(e) })), ...spoken.map(s => ({ at: s.at, text: `${stamp(s.at)}  >>> ${s.who ? `${s.who}: ` : ''}“${s.text}”` }))].sort((a, b) => a.at - b.at).map(e => e.text).join('\n') + '\n');
-say(`Wrote ${join(out, 'timeline.txt')}`);
+writeFileSync(join(out, 'intro.md'), `${tellIntro(players, INTRO_STEPS, stamp)}\n`);
+say(`Wrote ${join(out, 'timeline.txt')} and ${join(out, 'intro.md')}`);
 
 if (words && !fit) say('Without knowing when the audio began, the words can’t be placed.');
 if (spoken.length) {
