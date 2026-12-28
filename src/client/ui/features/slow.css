@@ -6,3 +6,4 @@
 .feel-strip .slow { grid-column: 1 / -1; }
 @media (pointer: coarse) { .slow button { min-height: 2.3rem; padding: .1rem .45rem; } .slow > :nth-child(4) { margin-right: .3rem; } }
 @media (max-width: 740px) { .feel-strip .slow { flex-wrap: wrap; width: 12rem; } }
+.feel-side .slow { flex-wrap: wrap; }

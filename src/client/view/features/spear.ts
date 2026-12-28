@@ -7,10 +7,11 @@ import { fightOf } from '../../fight';
 import { tuned } from '../../tune';
 import { elementsOf } from '../../elements';
 import { DAWNLIGHT } from '../gear/dawnsilver';
-import { tintOf } from '../wind/looks';
+import { tintOf, type Tint } from '../wind/looks';
+import { thrust } from '../wind/thrust';
 import { airOf } from '../wind/wind';
 import type { FeatureView, Scene } from './scene';
-import { onBlade } from '../people';
+import { offGround } from '../people';
 import { ribbon } from './dash';
 
 const FAR = tuned('edelweiss_spear', 'Dash of the right click', { ...LUNGE }, { one: ['How far with one stab, tiles', 0, 8], two: ['How far with two stabs, tiles', 0, 10], three: ['How far with three stabs, tiles', 0, 12], speed: ['Speed, tiles a second', 8, 66], homes: ['Bends towards an enemy, radians', 0, 1], stops: ['Stops this far from an enemy, tiles', 0.4, 3], gap: ['Between two stabs, ms', 50, 400], second: ['Second stab carries you, tiles', 0, 4], last: ['Last stab carries you, tiles', 0, 4], near: ['Carries you this close to an enemy, tiles', 0.3, 3] }, () => { Object.assign(LUNGE, FAR); });
@@ -23,13 +24,16 @@ const POINT = tuned('edelweiss_spear', 'Light of the second and last stab', { lo
   long: ['Length', 0, 3], wide: ['Width', 0, 3], last: ['How much bigger the last is', 0.5, 3], body: ['How bright the body is', 0, 1], stays: ['How long you see it, ms', 0, 400], fade: ['Time to fade, ms', 30, 800], strong: ['Strength', 0, 1],
 });
 const LAST = WEAPONS.edelweiss_spear.moves.length + 2, SHOOTS = 45, RING = 240, STANDS = 110, STILL: More = { side: 0, x: 0, z: 0, give: 0, head: [0, 0, 0], free: { yaw: 0, elev: 0, far: 1, much: 0 }, feet: [[0, 0, 0, 0], [0, 0, 0, 0]] };
-const spot = new THREE.Vector3(), mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const DAWNING: Tint = [new THREE.Color(DAWNLIGHT[1]), new THREE.Color(DAWNLIGHT[0])];
+/** From its butt to a little past its point, in tiles from the hand. */
+const SHAFT = [-0.85, 1.75] as const;
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** ends: when the first stab lands, which ends the dash. from: where they were as it began. */
 interface Run { at: number; ends: number; from: { x: number; z: number } | null; streak: THREE.Group }
 
 /** at: when the stab lands. */
-interface Point { who: number; at: number; dir: number; big: number; light: THREE.Group }
+interface Point { who: number; at: number; big: number; seed: number }
 
 class SpearScene implements Scene {
   readonly group = new THREE.Group();
@@ -52,21 +56,16 @@ class SpearScene implements Scene {
     this.runs.delete(who);
   }
 
-  /** From behind the hands to well past the point, wide at the back and sharp at the front. */
-  private point(who: number, at: number, dir: number, big: number) {
-    const light = new THREE.Group();
-    light.add(ribbon(0.62, DAWNLIGHT[0], 3), ribbon(0.36, DAWNLIGHT[1], 4)); light.rotation.y = dir + Math.PI; light.visible = false;
-    this.group.add(light); this.points.push({ who, at, dir, big, light });
-  }
+  private point(who: number, at: number, big: number) { this.points.push({ who, at, big, seed: Math.random() }); }
   private glows(now: number) {
-    this.points = this.points.filter(({ who, at, dir, big, light }) => {
-      const person = this.game.people.get(who), ms = now - at, over = Math.max(0, ms - POINT.stays) / POINT.fade, paints = light.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[];
-      if (!person || over >= 1) { this.group.remove(light); for (const { geometry, material } of paints) { geometry.dispose(); material.dispose(); } return false; }
+    this.points = this.points.filter(({ who, at, big, seed }) => {
+      const person = this.game.people.get(who), ms = now - at, over = Math.max(0, ms - POINT.stays) / POINT.fade;
+      if (!person || over >= 1) return false;
       // It shoots out in the last moment before the stab lands, and drifts on a little as it goes.
-      const out = Math.min(1, Math.max(0, (ms + SHOOTS) / SHOOTS)), on = 0.65 + 0.7 * over * big, { x, z } = person.shown;
-      light.visible = out > 0; light.position.set(x + Math.sin(dir) * on, Math.max(0.35, person.pose ? onBlade(person.shown, person.pose, 0.6, spot).y + 0.05 : 0), z + Math.cos(dir) * on); light.scale.set(POINT.wide * big * (1 - 0.75 * over), 1, 2.9 * POINT.long * big * (0.35 + 0.65 * out));
-      for (const { material } of paints) material.opacity = POINT.strong * (1 - over);
-      if (person.pose) person.pose = { ...person.pose, glow: Math.max(person.pose.glow ?? 0, POINT.body * out * (1 - over)) };
+      const out = Math.min(1, Math.max(0, (ms + SHOOTS) / SHOOTS)), { shown, pose } = person;
+      if (!pose || !out) return true;
+      thrust(airOf(this.game), { at: shown, pose, from: mix(0.3, 1.1, over), to: mix(0.6, 1.75 + 0.75 * POINT.long * big, out) + 0.3 * over * big, wide: 0.35 * POINT.wide * big, strong: POINT.strong, over, seed, tint: DAWNING });
+      person.pose = { ...pose, glow: Math.max(pose.glow ?? 0, POINT.body * out * (1 - over)) };
       return true;
     });
   }
@@ -78,7 +77,7 @@ class SpearScene implements Scene {
       // Only the first stab has a dash.
       if (h.t !== 'swing' || h.weapon !== 'edelweiss_spear') continue;
       const swing = fight.swings.get(h.who);
-      if (swing && swing.holds === undefined && swing.move > LAST - 3) this.point(h.who, now + moveIn(swing.weapon, swing.move).contact / swing.quick, swing.dir, swing.move === LAST ? POINT.last : 1);
+      if (swing && swing.holds === undefined && swing.move > LAST - 3) this.point(h.who, now + moveIn(swing.weapon, swing.move).contact / swing.quick, swing.move === LAST ? POINT.last : 1);
       if (!swing?.holds) continue;
       this.begin(h.who, now); this.runs.get(h.who)!.ends = now + swing.holds + moveIn(swing.weapon, swing.move).contact / swing.quick;
     }
@@ -86,7 +85,6 @@ class SpearScene implements Scene {
       const person = game.people.get(who);
       if (person?.pose && person.holds === 'edelweiss_spear') person.pose = { ...person.pose, glow: LIGHT.charging * rushCharge(now - since) ** 2 };
     }
-    this.glows(now);
     for (const [who, run] of this.runs) {
       const person = game.people.get(who), over = Math.max(0, now - run.ends) / LIGHT.fade, ms = now - run.at;
       if (!person || over >= 1) { this.end(who); continue; }
@@ -99,6 +97,9 @@ class SpearScene implements Scene {
       person.pose = { ...was, turn, glow: Math.max(was?.glow ?? 0, LIGHT.glow * up * (1 - over)), lean: mix(was?.lean ?? 0, LIGHT.flat, k), drop: mix(was?.drop ?? 0, 0, k), hop: mix(was?.hop ?? 0, LIGHT.high, k), flies: k,
         ...(was?.blade && { blade: { ...was.blade, glow: Math.max(was.blade.glow ?? 0, 0.9 * k) } }), more: { ...more, z: more.z - 15 * Math.sin(flat), head: [more.head[0], more.head[1] + 0.35 * flat, more.head[2]] } };
     }
+    // Last of all, so that it goes for every way of leaning at once.
+    for (const person of game.people.values()) if (person.pose?.blade && person.holds === 'edelweiss_spear') person.pose = offGround(person.pose, ...SHAFT);
+    this.glows(now);
   }
 }
 

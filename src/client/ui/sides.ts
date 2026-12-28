@@ -21,14 +21,16 @@ const CRAFT = TRY.includes('show=craft');
 export const sidesOn = () => CRAFT || TRY.includes('show=feel');
 /** Where everything stands at first. What isn't named here comes last on its side. */
 const HOME: Layout = CRAFT ? { left: ['comments', 'place', 'sliders'], right: ['recipes', 'cooking', 'tools', 'materials', 'equipment'], closed: ['sliders', 'equipment'] }
-  : { left: ['comments', 'sliders'], right: ['waves', 'mix', 'fight', 'reacts', 'wind', 'gear', 'patches'], closed: [] };
+  : { left: ['comments', 'sliders'], right: ['gear', 'elements', 'patches', 'fight', 'reacts', 'mix'], closed: [] };
+/** Of these only one is open at a time, wherever they stand, picked at the top of the side. */
+const ONE: readonly string[] = CRAFT ? [] : HOME.right;
 /** Each page remembers its own. */
-const PAGE = CRAFT ? 'craft' : 'feel', LAYOUT = `${PAGE}-layout`, OPEN: Record<SideName, string> = CRAFT ? { left: 'craft-left', right: 'craft-right' } : { left: 'feel-sliders', right: 'feel-gear' }, BOTH: readonly SideName[] = ['left', 'right'];
+const PAGE = CRAFT ? 'craft' : 'feel', LAYOUT = CRAFT ? 'craft-layout' : 'feel-layout-2', OPEN: Record<SideName, string> = CRAFT ? { left: 'craft-left', right: 'craft-right' } : { left: 'feel-sliders', right: 'feel-gear' }, BOTH: readonly SideName[] = ['left', 'right'];
 /** So far a heading has to be moved before it counts as dragging, in pixels. */
 const MOVES = 6;
 
 const small = matchMedia('(max-width: 740px), (max-height: 500px)');
-const fresh = (): Layout => ({ left: [...HOME.left], right: [...HOME.right], closed: [...HOME.closed] });
+const fresh = (): Layout => ({ left: [...HOME.left], right: [...HOME.right], closed: [...HOME.closed, ...ONE.slice(1)] });
 function readLayout(): Layout {
   const had = kept.read<Partial<Layout>>(LAYOUT), names = (list: unknown) => (Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : []);
   if (!had) return fresh();
@@ -39,7 +41,12 @@ function readLayout(): Layout {
 }
 
 const sections = new Map<string, Made>();
-let layout = fresh(), page: { [S in SideName]: { panel: HTMLElement; stack: HTMLElement; tab: HTMLButtonElement; reset: HTMLButtonElement } } | null = null, arranging = false;
+/** Stands at the bottom edge of a side, below everything that scrolls. */
+let under: HTMLElement | null = null;
+/** The side where somebody changed something last. What stands under a side goes there, so that it is seen at once. */
+const USED = `${PAGE}-used`;
+let used = keptHere.read<SideName>(USED);
+let layout = fresh(), page: { [S in SideName]: { panel: HTMLElement; stack: HTMLElement; tab: HTMLButtonElement; reset: HTMLButtonElement; picks: HTMLElement } } | null = null, arranging = false;
 const press = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
 
 function build() {
@@ -50,7 +57,11 @@ function build() {
     const fold = press('−', () => openSide(at, false));
     panel.className = `feel-side ${at}`; stack.className = 'stack'; head.className = 'side-head'; reset.className = 'reset'; tab.className = `feel-tab ${at}`;
     fold.title = `Fold the ${at} side away`; fold.setAttribute('aria-label', fold.title);
-    head.append(reset, fold); panel.append(head, stack);
+    const picks = document.createElement('div'), tops = document.createElement('div'); picks.className = 'groups'; tops.append(head, picks);
+    head.append(reset, fold); panel.append(tops, stack);
+    // After the slider or button itself has done its part.
+    const uses = (e: Event) => { if (used === at || !under || under.hidden || !(e.target as Element).closest('.inside')) return; used = at; keptHere.write(USED, at); show(); };
+    stack.addEventListener('input', uses); stack.addEventListener('click', uses);
     panel.hidden = small.matches || kept.read(OPEN[at]) === false;
     // Nothing scrolls before the game shows and its sections are there, so it goes back to where it was once it can.
     const scrolled = `feel-scroll-${at}`, far = keptHere.read<number>(scrolled) ?? 0;
@@ -60,7 +71,7 @@ function build() {
       clearInterval(back);
       stack.addEventListener('scroll', () => { if (!arranging && !panel.hidden) keptHere.write(scrolled, stack.scrollTop); }, { passive: true });
     }, 200);
-    return { panel, stack, tab, reset };
+    return { panel, stack, tab, reset, picks };
   };
   page = { left: make('left'), right: make('right') };
   corner().append(page.right.tab, page.left.tab, page.left.panel, page.right.panel);
@@ -69,16 +80,26 @@ function build() {
 
 /** Puts everything where the layout says. */
 function show() {
-  const p = build(), moved = JSON.stringify(layout) !== JSON.stringify(readHome());
+  // Which one of those that take turns is open says nothing about the layout.
+  const plain = (l: Layout) => JSON.stringify({ ...l, closed: l.closed.filter(id => !ONE.includes(id)) }), p = build(), moved = plain(layout) !== plain(readHome());
   for (const at of BOTH) {
-    const { panel, stack, tab, reset } = p[at], here = layout[at].map(id => sections.get(id)).filter(s => s !== undefined), seen = here.filter(s => !s.hidden);
+    const { panel, stack, tab, reset, picks } = p[at], here = layout[at].map(id => sections.get(id)).filter(s => s !== undefined), seen = here.filter(s => !s.hidden);
     // Only what is out of place moves, so that nobody loses what they are typing or how far they scrolled.
     here.forEach((s, i) => { if (stack.children[i] !== s.box) stack.insertBefore(s.box, stack.children[i] ?? null); });
     for (const s of here) { const closed = layout.closed.includes(s.id); s.box.hidden = s.hidden; s.box.classList.toggle('closed', closed); s.head.setAttribute('aria-expanded', String(!closed)); }
+    const turns = seen.filter(s => ONE.includes(s.id));
+    picks.hidden = turns.length < 2;
+    picks.replaceChildren(...turns.map(s => { const b = press('', () => unfold(s.id)); b.textContent = s.name; b.setAttribute('aria-pressed', String(!layout.closed.includes(s.id))); return b; }));
+    for (const s of here) s.box.classList.toggle('waits', turns.length > 1 && turns.includes(s) && layout.closed.includes(s.id));
     tab.textContent = seen.slice(0, 2).map(s => s.name).join(', ') + (seen.length > 2 ? ' …' : '');
     panel.classList.toggle('empty', !seen.length);
     tab.hidden = !seen.length || (!panel.hidden && !small.matches); tab.setAttribute('aria-expanded', String(!panel.hidden));
     reset.hidden = !moved;
+  }
+  // Where something was changed last, or else with the sliders, and on the other side while that one is folded.
+  if (under) {
+    const home: SideName = used ?? (layout.right.includes('sliders') ? 'right' : 'left'), other = home === 'left' ? 'right' : 'left', { panel } = p[p[home].panel.hidden && !p[other].panel.hidden ? other : home];
+    if (under.parentElement !== panel) panel.append(under);
   }
 }
 /** The first layout, with those that aren't named in it. */
@@ -100,7 +121,7 @@ function dragging(made: Made) {
   head.addEventListener('click', () => {
     head.blur();
     if (dragged) { dragged = false; return; }
-    layout.closed = layout.closed.includes(id) ? layout.closed.filter(c => c !== id) : [...layout.closed, id]; keep();
+    if (layout.closed.includes(id)) unfold(id); else { layout.closed = [...layout.closed, id]; keep(); }
   });
   head.addEventListener('pointerdown', down => {
     dragged = false;
@@ -151,11 +172,20 @@ export function section(o: Section) {
   if (!layout.left.includes(o.id) && !layout.right.includes(o.id)) layout[o.side].push(o.id);
   show();
 }
+/** Something that stays in sight while the sections scroll. Whoever makes it hides it when there is nothing to say. */
+export function foot(element: HTMLElement) { under = element; show(); }
 /** Takes a section out of sight while there is nothing in it. */
 export function hideSection(id: string, hidden: boolean) { const s = sections.get(id); if (s && s.hidden !== hidden) { s.hidden = hidden; show(); } }
+/** Unfolds it, and folds the one it takes turns with. */
+export function unfold(id: string) {
+  const made = sections.get(id); if (!made) return;
+  layout.closed = [...layout.closed.filter(c => c !== id && !(ONE.includes(id) && ONE.includes(c))), ...(ONE.includes(id) ? ONE.filter(c => c !== id) : [])]; keep();
+  const { box } = made, stack = box.parentElement!, top = box.offsetTop - stack.offsetTop, below = top + box.offsetHeight - stack.clientHeight;
+  if (top < stack.scrollTop || below > stack.scrollTop) stack.scrollTop = Math.min(top, Math.max(0, below));
+}
 /** Unfolds it and its side, for something that wants to be seen. */
 export function openSection(id: string) {
   if (!sections.has(id)) return;
-  layout.closed = layout.closed.filter(c => c !== id); keep();
+  unfold(id);
   openSide(layout.left.includes(id) ? 'left' : 'right', true);
 }

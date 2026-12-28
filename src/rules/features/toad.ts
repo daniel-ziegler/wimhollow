@@ -178,7 +178,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), alone, crowd, fewer: 0, health: healthOf(alone, crowd), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(11), dashAt: steps(3), claws: 0, began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
   const { boss } = fight;
   const mind: Mind = { id: TOAD_ID, get fights() { return isFighting(boss.act); }, get target() { return boss.target; }, hitBy: boss.hitBy, shake: part => shakeToad(adventure, part) };
-  fight.foe = { ...(adventure.gear && { mind }), get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage, stagger, far); } };
+  fight.foe = { ...(adventure.gear && { mind }), get left() { return boss.health / fullHealth(boss); }, get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage, stagger, far); } };
   addFoe(adventure, fight.foe);
   share(adventure, boss);
   return true;
@@ -285,7 +285,7 @@ const wakesFor = (adventure: Adventure, player: Player) => (adventure.gear ? (ad
 function prizeFor(adventure: Adventure, player: Player): ItemId | null {
   const bag = adventure.bag(player);
   if (!adventure.gear) return bag.fire_pendant ? null : 'fire_pendant';
-  return bag.ember || bag.fire_pendant ? null : 'ember';
+  return bag.ember || bag.fireball_patch ? null : 'ember';
 }
 function grumble(b: Boss) { begin(b, 'grumble'); b.grumbleAt = steps(TOAD.grumble.again); }
 /** The fight begins. */
@@ -523,10 +523,11 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
     if (adventure.gear) findPage(adventure, 'wartlock');
     // Everyone who hit it gets their own prize, and once they have them all, gems.
     for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) {
-      const prize = prizeFor(adventure, p);
-      adventure.give(p, prize ? { [prize]: 1 } : { glow_gem: TOAD.gems });
-      if (prize) adventure.news('gear', { found: prize }, p);
-      adventure.say(p, !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? 'You beat the Wartlock! Its Ember makes a Fire Pendant at a workbench.' : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
+      // With gear also their first pendant, which spirit energy begins with.
+      const prize = prizeFor(adventure, p), pendant = adventure.gear && !adventure.bag(p).blue_pendant;
+      adventure.give(p, { ...(prize ? { [prize]: 1 } : { glow_gem: TOAD.gems }), ...(pendant && { blue_pendant: 1 }) });
+      if (prize || pendant) adventure.news('gear', { found: pendant ? 'blue_pendant' : prize! }, p);
+      adventure.say(p, pendant ? `You beat the Wartlock! It guarded a ${ITEMS.blue_pendant.name}, which is yours now.${prize ? ' Its Ember makes a Fireball, a patch, at a workbench.' : ''}` : !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? 'You beat the Wartlock! Its Ember makes a Fireball, a patch, at a workbench.' : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
       finish(adventure, p);
       gainXp(adventure, p, XP.boss, 'fight');
     }

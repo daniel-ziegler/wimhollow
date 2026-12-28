@@ -36,12 +36,23 @@ Read this before you draw or restyle anything that a player sees: creatures, the
 
 **When the browser loses the picture**, as when its graphics driver starts over, `client/ui/lost.ts` covers the page and says so until it is back. Three.js sends everything to the graphics chip again by itself, except what the page no longer has. So whatever frees a picture or shape after sending it (`onUpdate`, `close()`), draws one only once into a render target, or sends only parts of a map, must do it again in `ForestView.renew`. Canvases that aren't painted anew for each picture come back empty too: `onPictureBack` says when to paint them, as the small map does. What was going on at the last loss is kept in the browser: the card and the report of F2 copy it, so ask for that when it happens to someone. To try it, run `const gl = document.getElementById('view').getContext('webgl2').getExtension('WEBGL_lose_context')` in the browser's console, then `gl.loseContext()` and `gl.restoreContext()`.
 
-**How the game begins:** someone new hears Wim in the dark, everything fades to black and in again on a bright day, where they pick their look and wake up (`client/ui/waking.ts`, with all that Wim says). The story: people once lived all through the Hollow and left only ruins, nobody knows what became of them, and Wim can't remember. Keep it a mystery. It comes for everyone who has no look in that world yet, so also for all after a reset of the world. `/?alone&wake` shows it again.
+**How the game begins:** someone new hears Wim in the dark, everything fades to black and in again at dawn, where they pick their look and wake up (`client/ui/waking.ts`, with all that Wim says). The story: people once lived all through the Hollow and left only ruins, nobody knows what became of them, and Wim can't remember. Keep it a mystery. It comes for everyone who has no look in that world yet, so also for all after a reset of the world. `/?alone&wake` shows it again.
 
 **The loading screen** covers everything until the world is ready: `client/ui/loading.ts` and `loading.css`, shown by `index.html` before any script runs, and led by `client/main.ts`. The order is loading screen, name (unless you play alone), "Choose your look" for whoever has none yet, world. Becca asked for this, so that nobody sees the world half ready or stuttering. The bar fills to the end first, and only then can people press Walk in, so it never waits for a click. Once full it disappears, so that it is clear that the next step is to press Walk in:
 - Whatever takes long to make and is first needed while people play goes into `ahead(...)` (`client/view/ahead.ts`). The loading screen waits for all of it. For the shape of an item that comes flying or falls out of something, `soonShown([...])` does that and `shapeOfItem` gives it (`client/view/items.ts`). A scene with `early: true` has its shaders prepared there too.
 - What moves on the screen changes only `transform`, `translate` and `opacity`, so that it goes on while the page is busy.
 - Its picture, `loading.webp`, was taken in the game at night, without people.
+
+## Nothing is cut off at the edge of its shape
+
+An effect is painted on a flat card, a strip or a ball. If its paint still shows at the border of that, people see a straight line, as if it were in an invisible box. So the paint has to end by itself:
+
+- Shapes of an element (`pack/skins.ts`) and pieces of a hit do it already. In a shader of your own, multiply what it shows by `room(at)` from `view/room.ts`, where `at` goes from -1 to 1 across the card. It is 1 nearly everywhere and 0 at the border.
+- Give the card more room if the shape needs it (`SPARE`). The fade is only the last safety, and a flame that fades there still looks cut.
+- A strip along a way, such as a trail, also needs to run out where it begins and stops, not only at its sides.
+- Something soft on the ground needs room below its lowest point too.
+
+`npm run cut-off -- --only "Silver Sword"` looks for it, after `npm run build`. It draws every see-through thing by itself at many moments, also with all sliders at their highest, and marks in pictures (`--out`) what still shows at the border. It takes the weapons and elements from the page, so new ones need nothing. GitHub runs all of it after each merge. What ends at its border on purpose, such as a coat of light around a body, goes into `scripts/cut-off-meant.mjs` with the reason.
 
 ## The wind of blades and slams
 
@@ -50,3 +61,7 @@ The air that a weapon moves is in `client/view/wind/`: `looks.ts` has the looks 
 - **Trail:** it comes from the way of the blade in `waysOf`. A stab calls `airOf(game).stab(…)`.
 - **Ring:** call `airOf(game).ring({ x, z, far, at, ends, tint })`, where `far` is how far the blow really reaches at the moment `ends`. One ring for each blow.
 - **Elements:** a burning blade has a trail of its own flames (`view/features/elements.ts`) and no wind. A ring takes the element's color from `TINT_OF`.
+
+## Your health, energy and XP
+
+All of it is at the top right, as Tobias chose: your face with the XP as a ring around it and your level below (`ui/features/you.ts`), and your health (`hearts.ts`) and spirit energy (`spirit.ts`) as bars that come out from behind it. The look is in `combat.css`. It is never higher than 5rem, because the goals and the boss bars below it count on that. The heart in front shows the best kind you have. `Studio.portrait` draws the picture of you, only when you look different.

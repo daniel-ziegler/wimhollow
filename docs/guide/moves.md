@@ -2,20 +2,20 @@
 
 Read this before you change how a person moves, or when you want to see a movement picture by picture.
 
-**On trial:** `/?test=moves` shows walking and the dash in two ways, and the sword's three swings in four, side by side, at full speed or slower. Everyone in the game still moves as in "Today" until one way is chosen. `ways` in `client/view/moves/ways.ts` says who moves in which way, and only that page fills it in.
+**On trial:** `/?test&show=moves&wear=thorn_sword,leather_boots` shows walking and the dash in two ways, and the sword's three swings in four, side by side, at full speed or slower. Everyone in the game still moves as in "Today" until one way is chosen. `ways` in `client/view/moves/ways.ts` says who moves in which way, and only that page fills it in.
 
 | Way | File | What it is |
 | --- | --- | --- |
 | Today | `CUTS` in `client/view/features/combat.ts` | Three poses for each swing, and one clock for the whole body |
-| Springs | `moves/springs.ts` | Today's swing as the goal, which each part follows with a weight of its own. The Silver Spear moves this way in the game |
+| Springs | `moves/springs.ts` | Today's swing as the goal, which each part follows with a weight of its own. The Silver Spear moves this way in the game. Between its quick stabs the body follows softly (`CALM`), because Tobias found it jerky. `offGround` in `view/people.ts` keeps both of its ends above the ground in any pose, and its white line is worked out from the spear as it is drawn (`view/wind/thrust.ts`) |
 | Key poses | `moves/poses.ts` | Five to eight poses for each swing, each with its moment in milliseconds. `AFTER` lets some parts come earlier or later |
 | Animator's clips | `moves/clips.ts`, `clips-data.ts` | Read off KayKit Character Animations 1.1 by Kay Lousberg (CC0), squeezed so that the blow lands when the rules say |
 
-**Walking, stopping and the dash** are on the same page, today's beside a new one: `moves/gait.ts`. Springs carry starting, stopping and landing, and the dash has drawn poses (`DASH_KEYS`). `gaits` says who walks that way, and only the page fills it in.
+**Walking, stopping and the dash** of everyone in the game are in `moves/gait.ts`, and the same page shows them beside the way from before. Springs carry starting, stopping and landing, and the dash has drawn poses (`DASH_KEYS`). `walkAll` gives everyone theirs, and `GAITS.on` is off only to compare.
 
 All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, now also the weight over the feet, each foot, the head and the free arm. When a blow lands is up to the rules, never to the drawing.
 
-**In the game already:** the Silver Staff's combo is one curve through the keys in `moves/storm-dance.ts`, over all five swings (slice, slash forward, two hits from one twirl over the head, the second with the back end, big turn), so that nothing stops between them. The speed is uneven on purpose: before each hit the staff hangs back while the body goes ahead, then it whips through in 60 ms. Its clock is the `time`s in `WEAPONS` added up (`BEGINS`): change both together. The first and last slice are cuts in `features/combat.ts`. Each swing takes over the place and the speed of the one before, its trail reaches back into that, and whoever stops lets it run out. `GOES_ON` in `client/fight.ts` lets it creep on through its hits, so that they are felt but nothing stops.
+**In the game already:** the Silver Staff's combo is one curve through the keys in `moves/storm-dance.ts`, over all five swings (slice, slash forward, a hit from one twirl over the head, a spin of the whole body, and one long sweep out of it, which is the strongest), so that nothing stops between them. In that spin `spin` plus the twist of the body has to rise without a stop, and `slide` lets the hands slide down to the end of the staff. A combo with another number of hits also needs its list of pauses in `client/fight.ts` (`STOP_OWN`: every hit, the special, and beating one) and its place in `held.moves` in `features/combat.ts`, or a hit plays no movement at all. How the staff turns isn't in the keys but in `goAt`: one steady speed through all five swings (`TURNS.steady`, with a slider), and for each hit in `BLOWS` a swell that is highest as it lands. How high follows from where the staff has to point then, so two hits need enough time and angle between them. The body goes ahead of it before each hit. In the middle of the twirl the back end whips past the front as well, but that isn't a hit: all five are with the crystal, as Tobias wanted. Its clock is the `time`s in `WEAPONS` added up (`BEGINS`): change both together. Only a first slice out of standing still begins as a cut in `features/combat.ts`. All of it is one closed round of `ROUND` milliseconds, which has to be the `time`s of all five together: the last sweep runs on behind them into the first slice of the next round, if a press comes within `GOES_ROUND` after it. `EVEN` rounds off every number of the keys, and so the arcs. Each swing takes over the place and the speed of the one before, its trail reaches back into that, and whoever stops lets it run out. `GOES_ON` in `client/fight.ts` lets it creep on through its hits, so that they are felt but nothing stops.
 
 **To see it:** `npm run film` puts pictures from exact moments side by side, one row for each way, in `/tmp/film/`. It takes about 40 seconds.
 
@@ -25,10 +25,12 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 
 ## Swings that whip
 
-`view/moves/whip.ts` is on by itself only on `/?test=feel`, for the weapons in `WHIPPED`, with "Moves, new and before" on the right to compare. It takes a weapon's own cuts from `combat.ts` and changes three things:
+`view/moves/whip.ts` moves everyone in the game, for the weapons in `WHIPPED`. `/?test=feel&whip=off` shows the swings from before. It takes a weapon's own cuts from `combat.ts` and changes three things:
 
 - **Whippy:** hips, chest, arm and blade set off one after the other (`LEADS`), and the hand goes ahead of the blade (`LOOP.drag`). The slider "Whip of the new swings" moves all of it.
 - **Connected:** every part leaves a strike as fast as it came, and goes to where the next strike begins in one curve. The blade turns around in a loop.
 - **Snappy:** the strike itself is the cut from `combat.ts`, at the same times, so hits land as before.
 
 `npm run paths -- --weapons moonsliver,frostfang` draws the way of the tip through the whole combo, before and after, into `/tmp/paths/paths.png`: slow is blue and fast is red, and the red ring is the hit. Below are the speed of the tip (red), the body (green), the arm (blue) and the blade (black). A good strike is one clean arc with one peak. A corner between two strikes is a kink, unless it is dark blue and tiny.
+
+**A light weapon that comes down from above** isn't given the timing of a heavy one (`slams()`, for the Silver Greatsword and the Thistle Hammer): the Wooden Sword got worse with it. It has `hangs` instead (`BEST` in `features/combat.ts`): the blade flows out of the slash before, is drawn back until it hangs still, and falls on its own arc, with its own timing. The body stays upright for it (`lean` near 0, which would tip the legs too) and only the chest arches (`bend`), while the blade goes back much further than the arm (`FURTHER`): Tobias wants every overhead blow so. How far that arc leans to the side (`FURTHER.tip`) also decides whether the camera sees its trail from the edge.

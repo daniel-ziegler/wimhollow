@@ -5,14 +5,14 @@ import type { Kind } from './kind';
 /** Health and damage of every kind that lives in the Hollow, next to the numbers in its own file. */
 export const HOLLOW_WITH_GEAR = { health: 2.5, damage: 1.5 } as const;
 const PLAIN = { health: 1, damage: 1 } as const;
-/** From this much health on, a tier adds less and less to it, and to the size: nobody wants to hit the same big one forever. */
-const BIG = 32;
+/** From this much health on, a tier adds less and less to it, and to the size: nobody wants to hit the same big one forever. EASES: how fast that goes for health. A Champion Fleecer has about four times the health of a plain one, where an imp has ten. */
+const BIG = 32, EASES = 0.65;
 /** No tier or trait lifts a blow over this. People begin with 100 health. */
 export const MOST_BLOW = 75;
 const place = (kind: Kind, gear: boolean) => (gear && kind.hollow ? HOLLOW_WITH_GEAR : PLAIN);
 /** How much of what a tier adds counts for a kind with this much health, from 0 to 1. */
 export const shareOf = (health: number) => Math.min(1, Math.sqrt(BIG / health));
-const tougher = (kind: Kind, gear: boolean) => { const { health } = place(kind, gear); return health * (kind.power ? 1 + (kind.power.health - 1) * shareOf(kind.hp * health) : 1); };
+const tougher = (kind: Kind, gear: boolean) => { const { health } = place(kind, gear); return health * (kind.power ? kind.power.health ** (shareOf(kind.hp * health) ** EASES) : 1); };
 /** Its health when nothing has hurt it. */
 export const fullHealth = (kind: Kind, imp: { readonly form: number }, gear: boolean): number => Math.round((kind.full?.(imp) ?? kind.hp) * tougher(kind, gear) * 10) / 10;
 /** What a blow takes that does this much by the numbers of its kind. gear: whether the world has gear. */
@@ -29,5 +29,5 @@ export function threatOf(kind: Kind, plain: number, gear: boolean): number {
   if (!power) return plain;
   const lasts = tougher(kind, gear) / place(kind, gear).health, hits = kind.damage ? blowOf(kind, kind.damage, gear) / blowOf({ ...kind, power: undefined }, kind.damage, gear) : power.damage;
   const tricks = 1 + 0.15 * (power.stubborn + power.together) + 0.1 * power.slips + 0.5 * power.leads + 0.02 * power.spots;
-  return Math.round(plain * (lasts * hits) ** 0.8 * power.speed / Math.sqrt(power.rest) * tricks * 10) / 10;
+  return Math.round(plain * (lasts * hits) ** 0.8 * power.speed * power.haste / Math.sqrt(power.rest) * tricks * 10) / 10;
 }

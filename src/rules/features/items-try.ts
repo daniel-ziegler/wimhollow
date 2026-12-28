@@ -16,7 +16,7 @@ export function tryItems(adventure: Adventure, player: Player) {
   for (const seed of ['gem_seed', 'bellsquash_seed'] as const) hasPlaced(adventure, player, seed);
   liftPockets(adventure, player, PATCH.length + 2);
   lay(adventure, player, NEW_BOARD);
-  adventure.give(player, { bellsquash: 5, needle: 1, branch: 24, stone: 9, thorn_sword: 1, bloom_staff: 1, acorn_shield: 1, leather_boots: 1, fire_pendant: 1, life_pendant: 1, twin_cherry: 1, puffcap: 1, quick_feather: 1, forked_twig: 1, cloth_heart: 1, balm_leaf: 1 });
+  adventure.give(player, { bellsquash: 5, needle: 1, branch: 24, stone: 9, thorn_sword: 1, bloom_staff: 1, acorn_shield: 1, leather_boots: 1, yellow_pendant: 1, fire_patch: 1, life_patch: 1, twin_cherry: 1, puffcap: 1, quick_feather: 1, forked_twig: 1, cloth_heart: 1, balm_leaf: 1 });
   // The first free place around them, close enough to craft from where they stand.
   const around = Array.from({ length: 12 }, (_, i) => adventure.spotFor('workbench', player.x + Math.sin(i * Math.PI / 6) * 1.7, player.z + Math.cos(i * Math.PI / 6) * 1.7)), spot = around.find(s => s !== null);
   if (spot) { adventure.clearGround(spot.x, spot.z); adventure.add('workbench', spot.x, spot.z); }

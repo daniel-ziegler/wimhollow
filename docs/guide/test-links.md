@@ -42,7 +42,11 @@ Without `world` you are in the **meadow** (`rules/meadow.ts`), open grass with n
 
 Whatever the game doesn't know, it says on the screen. Open your link once before you hand it over: `npm run look -- --on desk --url "https://<address>/?test=knives" --commit <commit>`.
 
-**Everything about combat is tried on one page: `/?test=feel`.** Weapons, off-hands, boots, pendants, patches, their animations and effects: Tobias wants one link for all of it, so **don't make a page or a link of your own for them**. Add a line at the top of `FRESH` in `client/fresh.ts` instead: a name, what to do, what to wear, whom to meet, and allies to heal if it needs them. The line at the top of the page (`client/ui/newer.ts`) then offers it with "Try it", which sets all of it up (`tryFresh`), and `/?test=<its id>` opens the page with it chosen. Give people the plain `/?test=feel`. How it gets into the list, and comes back after a change, is under “The list of what to try” below.
+**Everything about combat is tried on one page: `/?test=feel`.** Weapons, boots, pendants, patches, their animations and effects: Tobias wants one link for all of it, so **don't make a page or a link of your own for them**. Add a line at the top of `FRESH` in `client/fresh.ts` instead: a name, what to do, what to wear, whom to meet, and allies to heal if it needs them. The line at the top of the page (`client/ui/newer.ts`) then offers it with "Try it", which sets all of it up (`tryFresh`), and `/?test=<its id>` opens the page with it chosen. Give people the plain `/?test=feel`. How it gets into the list, and comes back after a change, is under “The list of what to try” below.
+
+**There is one kind of gear there:** weapon, pendant and boots, with spirit energy. Old links and setups with an off-hand or an elemental pendant are changed over as they open (`feelOf` in `rules/features/feel-try.ts`).
+
+**A whole board to try** for patches that do more than lie between two pieces of gear: give it a name in `SEWN` (`rules/features/feel-try.ts`), and `board.<name>` after the boots in `feel` opens it.
 
 **`/?test=feel` is the playground for how fighting feels.** Weapon, off-hand, pendant and the patches between them are swapped with one press while you fight, and a strip shows the hits of the combo and which patch fires on which. A setup can stand in the address: `&feel=moonsliver,silver_knives,lightning_pendant,leather_boots,finish.buckle,answer.firefly`. The places are `finish` (combo to off-hand), `answer` (off-hand to combo), `dash` (dash to combo) and `away` (combo to dash). The board for it is found by `boardOfFeel` in `rules/features/feel-try.ts`, and the screen is `client/ui/features/feel-try.ts`. On the left are sliders for whatever is worn, see `tuning.md`. "Copy this setup" makes the link, with the sliders that were moved in `&tune=`. The address always holds the same link, so a note with N has it too. `fight=imps` is whom you meet: a name from `FOES` in the rules file, or `imp*4,cub,wartlock,still`, as the Enemies section writes it, where each press adds one. `ally=2` is how many hurt friends stand beside you, and `about=spear` which entry of `FRESH` is being tried. The two sides are made of sections (`client/ui/sides.ts`), which people drag by the heading and fold. To add one, call `section({ id, name, side, element })` and leave out a heading and a box of your own.
 
@@ -54,7 +58,7 @@ Whatever the game doesn't know, it says on the screen. Open your link once befor
 - **A new section** in a panel is one call of `section` in `client/ui/features/craft-try.ts`. What it asks of the rules goes through `askYard`.
 - **Sliders** for the numbers of the rules are in `client/ui/features/craft-knobs.ts`, one line for each group.
 
-**`/?test=number-looks` is for the look of the damage numbers** (`client/ui/features/damage.ts`): the game's own look, whose size, motion, colors and strong hits can be changed, or all looks side by side, one over each enemy. "Copy this look" makes the link, with `&numbers=` in it.
+**`/?test&show=numbers&foes=imp*4&still&space=1.5` is for the look of the damage numbers** (`client/ui/features/damage.ts`): the game's own look, whose size, motion, colors and strong hits can be changed, or all looks side by side, one over each enemy. "Copy this look" makes the link, with `&numbers=` in it.
 
 **To give a link a name,** add a line to `src/client/test-links.ts`. What stands in the address goes before what the name stands for, so `/?test=slot&foes=cub*3` works too. `?test=feel` and its lines take `fight=` instead.
 
@@ -68,7 +72,9 @@ Give the link as soon as it runs, and go on checking meanwhile. On the task boar
 
 ## The list of what to try
 
-`?test=feel` and `?test=craft` share one list (`client/ui/to-try.ts`), with what waits for feedback first. Any later page of this kind uses the same one.
+`?test=feel` and `?test=craft` share one list (`client/ui/to-try.ts`), the newest first. What is being tried stands on top until it is answered, and nothing else moves. Any later page of this kind uses the same one.
+
+**Everything on these pages has one place, and nothing lies over anything at any window size** (`client/ui/newer.css`). The bar at the top is the only one: the thing being tried, its answers, "Load the latest" and how many are left. The list takes the place of the left side while it is open. Sections go into the sides (`sides.ts`), and what belongs to the fight goes into the strip at the bottom. Don't add a floating box or a second button for something that is there already. H hides all of it.
 
 - **Merge early, then go on testing.** Add your entry to `FRESH` or `FRESH_CRAFT` with `tests: 'running'`, which shows as "Early, still being tested". Take it to `'done'` with a later merge.
 - **`name` is a title that says it all:** the weapon or part first, then what changed, in up to about 45 letters. "Spear: faster dash", not "New dash". People have thirty of these and read only the title. Give the new name when you raise `round`. When it answers a comment, the comment gets the same title through `--entry` (`docs/notes.md`).
@@ -78,3 +84,5 @@ Give the link as soon as it runs, and go on checking meanwhile. On the task boar
 - **After feedback** set `old: true` and `said: 'Feels good'`, or what was said. When you raise `round`, take `old` out and leave `said`, so that people see what they had said.
 - **`by`** is for work by somebody else than the merge says. Tobias's name is left out, because nearly everything there is made with them.
 - **Feedback given elsewhere**, such as in a chat: `npm run notes -- --said <id> "Feels good"` marks it at once, without a merge (`docs/notes.md`).
+
+**The menus of `/?test=feel` stay small.** The right side has six groups, one open at a time (`ONE` in `ui/sides.ts`): Gear, Elements, Patches, Enemies, Enemy settings, Mix anything. Put new buttons into one of these and not into a section of their own. What is rarely needed goes into a folded line (`more()` in `feel-try.ts`). A switch between new and before goes away once it is decided. A line in `fresh.ts` that says “under Elements” opens that group by itself.

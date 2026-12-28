@@ -1,4 +1,4 @@
-// Another way to walk, stop and dash, on trial beside today's on ?test=moves. Only that page fills in `gaits`, so everyone else walks as before.
+// How everyone walks, stops and dashes, since 28 December 2026. ?test=moves shows it beside the way from before.
 // Walking is a cycle with weight on it: the foot in the air goes ahead, the body sinks on each step and leans over the foot that stands, and the arms go against the legs.
 // Starting, stopping and landing push springs, which settle by themselves. The dash has drawn poses.
 import type * as THREE from 'three';
@@ -47,8 +47,8 @@ export class Gait {
   /** The dash turns into a strike: the body goes on into that, and nobody has to land first. */
   strikes() { if (this.dashing < OVER && this.struck === Infinity) this.struck = 0; }
 
-  /** After the usual pose. ahead and side: the way they go, seen from the way they look. calm: how much of it a fight leaves to walking, from 0 to 1. still: how far the body keeps out of it, as an archer's does while they shoot. arms: whether both hands are free. */
-  put({ up, parts }: { up: THREE.Group; parts: Record<Part, THREE.Group> }, { seconds, walking, stride, ahead, side, calm, still = 0, arms }: { seconds: number; walking: boolean; stride: number; ahead: number; side: number; calm: number; still?: number; arms: boolean }) {
+  /** After the usual pose. ahead and side: the way they go, seen from the way they look. calm: how much of it a fight leaves to walking, from 0 to 1. still: how far the body keeps out of it, as an archer's does while they shoot. hop: how high a jump of their swing has them, which the feet go along with. arms: whether both hands are free. */
+  put({ up, parts }: { up: THREE.Group; parts: Record<Part, THREE.Group> }, { seconds, walking, stride, ahead, side, calm, still = 0, hop = 0, arms }: { seconds: number; walking: boolean; stride: number; ahead: number; side: number; calm: number; still?: number; hop?: number; arms: boolean }) {
     calm *= 1 - still;
     this.dashing += seconds * 1000; this.struck += seconds * 1000;
     const gone = this.struck < 1e6 ? Math.min(1, this.struck / 110) : 0, stays = 1 - gone * gone * (3 - 2 * gone);
@@ -58,14 +58,14 @@ export class Gait {
     const lean = follow(this.lean, walking ? WALK.lean : 0, seconds, 14, 0.3), press = follow(this.give, 0, seconds, 24, 0.3);
     const d = (part: DashPart) => (dashes ? curve(DASH_WAYS[part], 0, Math.max(0, this.dashing - (LATE[part] ?? 0))) * stays : 0), air = d('hop');
     // A dash has steps of its own.
-    const much = this.much * (dashes ? Math.min(1, Math.max(0, (this.dashing - 230) / 180)) : 1), swing = Math.sin(stride) * much, lift = Math.cos(stride) * much;
+    const much = this.much * (dashes ? Math.min(1, Math.max(0, (this.dashing - 230) / 180)) : 1) * (1 - Math.min(1, hop / 5)), swing = Math.sin(stride) * much, lift = Math.cos(stride) * much;
     [parts.left, parts.right].forEach((foot, i) => {
       const way = i ? -1 : 1, reach = d(i ? 'far' : 'near'), high = Math.max(0, lift * way);
       foot.position.x = (i ? 3.2 : -3.2) + swing * way * side * STEP.side + reach * side;
-      foot.position.y = high * STEP.lift + air;
+      foot.position.y = high * STEP.lift + air + hop;
       foot.position.z = swing * way * ahead * STEP.ahead + reach * ahead;
       // The heel comes up behind and the toes come up in front.
-      foot.rotation.x = -swing * way * ahead * STEP.toes * (0.4 + high) + air * 0.22;
+      foot.rotation.x = -swing * way * ahead * STEP.toes * (0.4 + high) + air * 0.22 + 0.6 * Math.min(1, hop / 5);
     });
     const over = lean * (1 - still) + d('lean'), sinks = Math.sin(stride - 0.35) ** 2 * much, give = Math.max(-0.3, Math.min(0.3, press + d('give') + (sinks - 0.45 * much) * WALK.press));
     up.position.y += air - d('drop') + (1 - 2 * Math.abs(Math.sin(stride))) * 0.5 * WALK.up * much - Math.abs(swing) * 1.6;
@@ -84,3 +84,11 @@ export class Gait {
 }
 /** Who walks this way, by their number. */
 export const gaits = new Map<number, Gait>();
+/** on: off only to compare it with the way from before. */
+export const GAITS = { on: true };
+/** Gives everyone who is here a walk of their own, and forgets those who left. */
+export function walkAll(people: ReadonlyMap<number, unknown>) {
+  if (!GAITS.on) return;
+  for (const id of people.keys()) if (!gaits.has(id)) gaits.set(id, new Gait());
+  for (const id of gaits.keys()) if (!people.has(id)) gaits.delete(id);
+}

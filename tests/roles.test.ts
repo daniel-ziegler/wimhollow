@@ -1,25 +1,26 @@
 // Alpha 1.0: whom enemies go for, the shield, healing and the glow, what pendants add, the board, levels, and what puzzles teach.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
 import { DASH, STEP_MS } from '../src/rules/config';
 import { BLADE_WAYS, ONE_BY_ONE, sweepTime, touches } from '../src/rules/features/blade-way';
 import { laidBoard } from '../src/rules/features/build';
-import { harm, healthOf, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
+import { harm, healthOf, hurtPlayer, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rules/features/spear';
-import { isRaised } from '../src/rules/features/shield';
+import { isAway, isRaised } from '../src/rules/features/shield';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
 import { boardOf } from '../src/rules/features/patchwork';
 import { teach } from '../src/rules/features/teaching';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
-import { fits, pack, unpack } from '../src/rules/patchwork';
+import { fits, needsPendant, pack, unpack } from '../src/rules/patchwork';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import { FIRST, KNOWN, TEACHES } from '../src/rules/teaches';
 import { World, type Player } from '../src/rules/world';
-import type { ItemId } from '../src/rules/items';
+import { RECIPES, type ItemId } from '../src/rules/items';
+import { SPIRIT } from '../src/rules/spirit';
 
 const valley = LANDS['valley-1'](), OPEN: WorldMap = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] }, { x: X, z: Z } = OPEN.spawn;
 
@@ -157,18 +158,55 @@ describe('the shield', () => {
   });
 });
 
+describe('a shield as the weapon', () => {
+  const armed = (item: ItemId) => { SPIRIT.on = true; const m = meadow(), ada = m.join('Ada', X, Z, item, 'yellow_pendant'); for (const wear of [item, 'yellow_pendant'] as const) m.ask(ada, 'gear', { wear }); m.run(300); return { m, ada, hold: (up: boolean) => m.ask(ada, 'abilities', { press: 'offhand', dir: 0, up }) }; };
+  afterEach(() => { SPIRIT.on = false; });
+  it('flies out and back, hits both ways, never blocks meanwhile, and is always caught, also by whoever walks off', () => {
+    const { m, ada, hold } = armed('silver_shield'), far = m.imp(X + 4, Z);
+    for (let n = 0; n < 2; n++) { m.punch(ada, Math.PI / 2); m.run(400); }
+    expect(far.hp).toBe(1000);
+    m.punch(ada, Math.PI / 2); hold(true); m.run(50); hold(false); m.run(400); expect(isAway(m.adventure, ada)).toBe(false); // the block cut it short
+    m.run(3000); for (let n = 0; n < 3; n++) { m.punch(ada, Math.PI / 2); m.run(n < 2 ? 400 : 420); }
+    expect(isAway(m.adventure, ada)).toBe(true); ada.x -= 6; m.run(1500);
+    expect(isAway(m.adventure, ada)).toBe(false);
+    expect(m.news('combat').filter(n => n.hit === far.id && n.far === true).length).toBe(2);
+  });
+  it('blocks for a little energy, and not at all without a pendant', () => {
+    const { m, ada, hold } = armed('acorn_shield'), left = () => Number(m.news('spirit').filter(n => 'left' in n).at(-1)!.left);
+    ada.facing = 0; hold(true); m.run(100); const full = left(); hurtPlayer(m.adventure, ada, 10, Math.PI, 5, m.imp(X, Z + 1).id); expect(left()).toBeLessThan(full);
+    m.adventure.take(ada, { yellow_pendant: 1 }); m.run(100); expect(isRaised(m.adventure, ada)).toBe(false); hold(true); m.run(100); expect(isRaised(m.adventure, ada)).toBe(false);
+  });
+  it('comes back at once for whoever wants to block, and lets them strike right out of it', () => {
+    const { m, ada, hold } = armed('silver_shield'), swings = () => m.news('combat').filter(n => n.swing === ada.id).length;
+    for (let n = 0; n < 3; n++) { m.punch(ada, Math.PI / 2); m.run(n < 2 ? 400 : 600); }
+    expect(isAway(m.adventure, ada)).toBe(true); hold(true); expect(isRaised(m.adventure, ada)).toBe(false);
+    m.run(200); expect(isAway(m.adventure, ada)).toBe(false); expect(isRaised(m.adventure, ada)).toBe(true);
+    m.punch(ada, Math.PI / 2); expect(swings()).toBe(4);
+  });
+  it('answers a Perfect Block with its last blow, and only then', () => {
+    const { m, ada, hold } = armed('acorn_shield'), moves = () => m.news('combat').flatMap(n => (n.swing === ada.id ? [n.move] : [])), answer = () => m.ask(ada, 'combat', { punch: 0, seen: 0, answers: true });
+    ada.facing = 0; answer(); m.run(3000); hold(true); m.run(100);
+    const before = healthOf(m.adventure, ada).health; hurtPlayer(m.adventure, ada, 10, Math.PI, 5, m.imp(X, Z + 1).id); expect(healthOf(m.adventure, ada).health).toBe(before);
+    answer(); expect(moves()).toEqual([0, 2]);
+  });
+});
+
 describe("the Wooden Staff's beam", () => {
   it('stops and begins again at once, but never shortens the swing of another weapon', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff', 'acorn_shield', 'needle', 'life_pendant'), bo = m.join('Bo', X + 3, Z), cy = m.join('Cy', X - 3, Z), swings = () => m.news('combat').filter(n => n.swing === ada.id).length;
     m.run(200);
     m.punch(ada, 0, bo); m.run(300); m.punch(ada, 0, bo); expect(swings()).toBe(1);
     m.ask(ada, 'healing', { stop: true }); m.punch(ada, 0, bo); expect(swings()).toBe(2);
-    // It stays on the one it began on, wherever the mouse is by then.
+    // Every cast goes on at the one it is on. Only `turn` moves it.
     m.run(1850); m.punch(ada, 0, cy);
     expect(m.news('healing').filter(n => 'beam' in n).map(n => n.to)).toEqual([bo.id, bo.id, bo.id]);
     // A raised shield breaks it off for a moment, and then it goes on to the same one.
     m.ask(ada, 'abilities', { press: 'offhand', dir: 0 }); m.run(100); expect(m.news('healing').at(-1)).toEqual({ ends: ada.id });
     m.ask(ada, 'abilities', { press: 'offhand', dir: 0, up: false }); m.run(1850); m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(bo.id);
+    // Pointing at somebody else moves it there at once, in the middle of a cast. Pointing at nobody doesn't.
+    m.ask(ada, 'healing', { turn: [X, Z + 6] }); expect(m.news('healing').at(-1)).not.toHaveProperty('turns');
+    m.ask(ada, 'healing', { turn: [cy.x, cy.z] }); expect(m.news('healing').at(-1)).toEqual({ turns: ada.id, to: cy.id, foe: null });
+    m.ask(ada, 'healing', { turn: [bo.x, bo.z] });
     // Whoever dies or walks away lets it go, and the next one can begin.
     m.adventure.moveTo(bo, X + 20, Z); m.run(100); expect(m.news('healing').at(-1)).toMatchObject({ ends: ada.id, lost: true });
     m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(cy.id);
@@ -211,6 +249,16 @@ describe('what puzzles teach', () => {
     expect(m.learned().slice(before)).toEqual(FIRST.slice(0, 3));
     expect(m.adventure.bag(ada)[TEACHES.garden2!.gives!]).toBe(1);
     const ben = m.join('Ben'); expect(m.adventure.bag(ben)[TEACHES.garden2!.gives!]).toBe(1);
+  });
+  it('teaches nothing that needs energy before a boss brought the first pendant, and everything after it', () => {
+    const m = meadow(LANDS[WORLDS.gear]()), ada = m.join('Ada'), empty = () => m.learned().filter(id => needsPendant(RECIPES[id].makes));
+    m.adventure.give(ada, { needle: 1, living_thread: 1, dawnsilver: 1 }); m.run(200);
+    for (const thing of [...m.adventure.thingsOf('garden'), ...m.adventure.thingsOf('cairns')]) m.adventure.change(thing, { solved: true });
+    for (let i = 1; i <= 40; i++) for (const kind of ['garden', 'cairns']) teach(m.adventure, `${kind}${i}`);
+    m.run(200); expect(empty()).toEqual([]); expect(m.adventure.knows('blue_pendant') || m.adventure.knows('yellow_pendant')).toBe(false);
+    m.adventure.take(ada, { living_thread: 1 }); m.adventure.give(ada, { ember: 1, living_thread: 1 }); m.run(200);
+    expect(empty()).toEqual(expect.arrayContaining(['glass_bead', 'firecracker', 'fireball_patch', 'healing_patch', 'knife_patch'])); expect(m.adventure.knows('yellow_pendant')).toBe(false);
+    m.adventure.give(ada, { storm_pearl: 1 }); m.run(200); expect(m.adventure.knows('yellow_pendant')).toBe(true);
   });
 });
 
@@ -303,6 +351,16 @@ describe('cutting wood', () => {
     m.adventure.add('workbench', X + 1.2, Z, {}); m.run(21 * MINUTES);
     expect([...land.felled].sort()).toEqual([1, 2]);
   });
+  it('clears a stump for good, but not with the presses that felled the tree', () => {
+    const m = meadow(GROVE), { land } = m.adventure, ada = m.join('Ada', X, Z, 'axe_stone'), hit = () => m.ask(ada, 'chopping', { stump: 1 });
+    hit(); m.ask(ada, 'chopping', { stump: 'x' });
+    for (let i = 0; i < 20 && !land.felled.has(1); i++) { m.run(900); m.ask(ada, 'chopping', { tree: 1, off: 0, long: 500 }); }
+    for (let i = 0; i < 4; i++) { m.run(500); hit(); }
+    expect(m.adventure.recall('chopping:bare')).toBeUndefined();
+    m.run(3000); for (let i = 0; i < 6; i++) { m.run(500); hit(); }
+    expect(m.adventure.recall('chopping:bare')).toEqual([1]);
+    ada.x = X - 3; m.run(30 * MINUTES); expect(land.felled.has(1)).toBe(true);
+  });
   it('needs a good enough axe, a tree in reach and a possible blow', () => {
     const m = meadow(GROVE), bare = m.join('Ada'), away = m.join('Bo', X + 6, Z, 'axe_silver'), weak = m.join('Cy', X, Z + 0.5, 'axe_stone'), odd = m.join('Di', X, Z - 0.5, 'axe_silver'), blow = { tree: 2, off: 0, long: 500 };
     for (let i = 0; i < 6; i++) { m.run(1500); for (const who of [bare, away, weak]) m.ask(who, 'chopping', blow); for (const wrong of [{ off: NaN }, { off: 'x' }, { long: 1e9 }, { long: 0 }, { long: null }, { tree: 'x' }, { tree: 7 }]) m.ask(odd, 'chopping', { ...blow, ...wrong }); }
@@ -339,9 +397,5 @@ describe('a bow and its quiver', () => {
       return foe.target !== ada.id && Math.hypot(foe.x - ada.x, foe.z - ada.z) > was - 1;
     });
     expect(calm).toEqual([]);
-  });
-  it('is learned with the bow', () => {
-    const m = meadow(); m.join('Ada'); m.adventure.learn('willow_bow'); m.run(100);
-    expect(m.adventure.knows('wooden_quiver')).toBe(true);
   });
 });

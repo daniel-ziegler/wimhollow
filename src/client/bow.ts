@@ -6,13 +6,13 @@ import type { Stuck } from './view/features/cores';
 
 export interface SeenArrow {
   /** The server's number for it. Below 0 as long as only this browser knows of it: it leaves the string in the same picture as the string goes, and the server's word comes a moment later. */
-  id: number; by: number; element: Element | null; /** The slow one of the Birch Bow. */ ray: boolean;
+  id: number; by: number; element: Element | null; /** The slow one of the Birch Bow. */ ray: boolean; /** The big one of the Wooden Bow, which flies straight on and fades. */ heavy: boolean;
   /** When the server's word came. */
   sure: number;
   /** Where it began, which way, how far, and when. */
   x: number; z: number; dir: number; far: number; at: number;
   /** How far beside that way it still is. It leaves the string, which is not in the middle of whoever shoots, and so nothing jumps. */
-  aside: Vector3; /** How far along it was then. */ since: number;
+  aside: Vector3;
   /** How many more enemies it goes through, and whom it went through already, as this browser sees it. */
   through: number; past: Set<number>;
   /** How long it stays once it came down, when it did, or 0, and when it is gone. */

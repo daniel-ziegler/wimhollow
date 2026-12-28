@@ -1,5 +1,7 @@
 // The small map at the top left, and the arrows to friends who are close but outside your screen. M or a tap makes the map big.
 // Both zoom with + and −, the scroll wheel and two fingers. Zoomed in, the big one can be dragged.
+import { floorParts, outlineOf } from '../../../rules/floor-parts';
+import { CURVE, formOf, pathOf } from '../../../rules/wall-forms';
 import { ahead } from '../../view/ahead';
 import type { PathNews } from '../../../rules/features/ending';
 import { middleOfSquare, type MapNews, SQUARE } from '../../../rules/features/map';
@@ -40,7 +42,7 @@ const NEXT = { blue: '#7fd4ff', rings: 1800 } as const;
 const RAID = { red: '#ff3b4e', rings: 1100, loud: 9000 } as const;
 
 /** What a base is made of. Pieces this many tiles apart belong together, and a few of them, or a workbench, make a base. */
-const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'chopping_table']), APART = 8, ENOUGH = 6;
+const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'chopping_table', 'stone_wall', 'stone_gate', 'lantern']), APART = 8, ENOUGH = 6;
 interface Spot { x: number; z: number }
 
 /** The middle of each base. */
@@ -176,9 +178,12 @@ export const map: StartScreen = app => {
     const things = [...game.land.things.values()].filter(isSeen);
     bases = basesIn(things);
     floors = new Path2D(); walls = new Path2D();
+    const parts = floorParts(things), parted = new Set(parts.map(p => `${p.x},${p.z}`));
+    for (const p of parts) outlineOf(p)?.forEach(([x, z], i) => { if (i) floors.lineTo(p.x + x, p.z + z); else floors.moveTo(p.x + x, p.z + z); });
     for (const { kind, x, z, state } of things) {
+      if (kind === 'floor' && parted.has(`${x - 0.5},${z - 0.5}`)) continue;
       if (kind === 'floor') floors.rect(x - 0.5, z - 0.5, 1, 1);
-      else if (kind === 'wall' || kind === 'door') { const along = Number(state.turn) % 2; walls.moveTo(x - (along ? 0 : 0.5), z - (along ? 0.5 : 0)); walls.lineTo(x + (along ? 0 : 0.5), z + (along ? 0.5 : 0)); }
+      else if (kind === 'wall' || kind === 'door' || kind === 'stone_wall' || kind === 'stone_gate') pathOf({ x, z, state }, formOf(state) >= CURVE ? 6 : 1).forEach((at, i) => { if (i) walls.lineTo(at.x, at.z); else walls.moveTo(at.x, at.z); });
     }
   }
 

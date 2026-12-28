@@ -47,6 +47,21 @@ export function isHidden({ map, felled }: Land, { x, z }: Spot, high = 0): boole
     return cover !== undefined && covers(cover, s.size, s, spot);
   });
 }
+/** The trunk of a tree and the branches that spread above it, as `Cover`. A giant trunk is too wide to go around. */
+const trunkOf = ({ kind, look = 0 }: Scenery): readonly Cover[] => {
+  if (kind === 'oak' || kind === 'hollowtree') return OAK;
+  const own = kind === 'grand' ? GRANDS[look] : undefined;
+  return own && own.foot > 0 && own.foot < 1.2 && own.tall > 2 ? [{ from: 0, to: own.tall * BEHIND, wide: own.foot + 0.3 }] : [];
+};
+const OAK: readonly Cover[] = [{ from: 0, to: 3, wide: 0.8 }, { from: 3, to: 6, wide: 1.9 }];
+/** Every tree here whose trunk hides something at this spot, this high above the ground, with how far to the right of the trunk that is on the screen, and how far it has to be to show. */
+export function trunksOver(scenery: readonly Scenery[], felled: Land['felled'], { x, z }: Spot, high: number): { across: number; wide: number }[] {
+  const spot = beside({ x, z }, 0, -high * BEHIND);
+  return scenery.flatMap(s => {
+    const trunk = felled.has(s.id) ? undefined : trunkOf(s).find(part => covers(part, s.size, s, spot));
+    return trunk ? [{ across: fromMiddle(s, spot.x, spot.z).across, wide: trunk.wide * s.size }] : [];
+  });
+}
 /** Everything that still stands in front of a puzzle, except for trees of a hedge, which would leave a gap in it. */
 export function inFrontOf(adventure: Adventure, { middle, spots }: { middle: Spot; spots: readonly Spot[] }): Scenery[] {
   const { map, felled } = adventure.land, hedge = adventure.thingsOf('bramble').filter(b => Math.hypot(b.x - middle.x, b.z - middle.z) < MOST);

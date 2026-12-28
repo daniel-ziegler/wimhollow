@@ -74,9 +74,9 @@ const landAhead: Plugin = {
   name: 'land-ahead',
   async generateBundle() {
     if (this.meta.watchMode) return;
-    const { module: { landFile, writeLand } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { HOME, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
+    const { module: { landFile, writeLand } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { HOME, MOVING_FROM, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
     // The world with the longer first trail too, because people try things there.
-    for (const land of new Set([WORLDS[HOME], WORLDS.intro])) this.emitFile({ type: 'asset', fileName: landFile(land).slice(1), source: gzipSync(writeLand(land)) });
+    for (const land of new Set([WORLDS[HOME], WORLDS.intro, ...MOVING_FROM])) this.emitFile({ type: 'asset', fileName: landFile(land).slice(1), source: gzipSync(writeLand(land)) });
   },
 };
 
@@ -104,7 +104,9 @@ const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false :
 // WORLD=wide SHOW=revive takes your last heart after three seconds, so that Wim brings you back.
 // WORLD=wide SHOW=canoe begins beside the river with a canoe in the bag.
 // WORLD=wide SHOW=trader begins beside Ondalo at the end of the river, with enough to trade.
+// WORLD=wide SHOW=night AT=204,242 FROM=530 begins shortly before the first dangerous night, with what a lantern needs, and FROM=725 when it is dark. SHOW=night-yard is a later night, in a yard that only needs its lantern.
 // SHOW=house begins in front of a house with two rooms, to see its walls slide down, with the wand to change it.
+// WORLD=wide SHOW=walls AT=232,258 has a round house and a yard with slanting and round corners, and plenty to build more.
 // SHOW=hog begins next to a thistlehog, and SHOW=ending with a Wartlock that is almost beaten.
 // SHOW=hints begins at the last fence garden with plenty to feed the crow, and has buttons to the other puzzles.
 // SHOW=gardens begins at the last fence garden, and has buttons to put any of the spare boards there. Best with TIME=day.

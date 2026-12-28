@@ -34,7 +34,7 @@ describe('a dash', () => {
     for (const move of EAST) land.walk(here, move);
     expect(g.ada.x - MID).toBeCloseTo(FAR, 5);
     expect([g.ada.x, g.ada.z]).toEqual([here.x, here.z]);
-    expect(g.told.filter(m => m.t === 'news' && m.feature === 'dash')).toHaveLength(1);
+    expect(g.told.filter(m => m.t === 'news' && m.feature === 'dash' && 'dash' in (m.news as object))).toHaveLength(1);
   });
   it('comes back after its time and not before', () => {
     const g = game(), step = WALK_SPEED * STEP_MS / 1000;

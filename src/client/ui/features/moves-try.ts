@@ -3,7 +3,8 @@ import { TRY } from '../../address';
 import { fightOf, type Fight } from '../../fight';
 import type { Game, Person } from '../../game';
 import { WEAPONS } from '../../../rules/features/combat';
-import { Gait, gaits } from '../../view/moves/gait';
+import { Gait, GAITS, gaits } from '../../view/moves/gait';
+import { WHIP } from '../../view/moves/whip';
 import { LATER } from '../../view/features/dash';
 import { DASH, STEP_MS, WALK_SPEED } from '../../../rules/config';
 import { ways, WAY_NAMES, type Way } from '../../view/moves/ways';
@@ -100,6 +101,8 @@ function page(app: App) {
   let dummies: Dummy[] = [], walkers: Walker[] = [], turn = 0, only: number | null = null, walks = true;
   const box = document.createElement('div'); box.className = 'moves-try'; box.hidden = small;
   document.body.classList.add('trying-moves');
+  // "Today" here is the way from before, and whoever shows the new walk gets it by themselves.
+  GAITS.on = false; WHIP.on = false;
   const marks: (() => void)[] = [], mark = () => { for (const each of marks) each(); };
   const button = (text: string, act: () => void, on?: () => boolean) => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = text;

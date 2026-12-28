@@ -3,7 +3,7 @@
 import { RARITIES } from '../../../rules/chopping';
 import { DISH_IDS, DISHES, FINE_SALAD, INGREDIENTS } from '../../../rules/dishes';
 import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
-import { isLoose, isRecipeId, itemInfo, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
+import { isLoose, isRecipeId, itemInfo, wearOf, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
 import { isPatch } from '../../../rules/patchwork';
 import { query } from '../../address';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
@@ -11,9 +11,9 @@ import { askAbout, onAnswered } from '../answered';
 import { picture } from '../pictures';
 import { inOrder, stageOf } from '../recipe-order';
 import { describeSetup } from '../setup';
-import { clearView, section } from '../sides';
+import { clearView, foot, section } from '../sides';
 import { craftKnobs } from './craft-knobs';
-import { feelKnobs, movedText, movedWords, readMoved } from './feel-knobs';
+import { feelKnobs, movedKnobs, movedText, movedWords, readMoved } from './feel-knobs';
 import { handOver } from './hand-over';
 import { slowButtons } from './slow';
 import type { App } from './screen';
@@ -96,7 +96,7 @@ export function craftPage(app: App) {
     inside(empty),
     loose(`Materials, ${SOME} for each click`, things.filter(id => itemInfo(id).group === 'materials')), loose('Plants and seeds', things.filter(id => itemInfo(id).group === 'plants')), loose('Gems', things.filter(id => itemInfo(id).group === 'gems')),
     loose('From bosses', all.filter(id => used.has(id) && itemInfo(id).group === 'tools' && !isRecipeId(id)), 1), loose('To place', all.filter(id => itemInfo(id).use && itemInfo(id).group === 'tools'), 1));
-  const equipment = inside(...WEAR_SLOTS.map(slot => loose(WEAR[slot], all.filter(id => itemInfo(id).wear === slot), 1)), loose('Patches', all.filter(isPatch), 1));
+  const equipment = inside(...WEAR_SLOTS.map(slot => loose(WEAR[slot], all.filter(id => wearOf(id) === slot), 1)), loose('Patches', all.filter(isPatch), 1));
 
   // ---- cooking ----
   const cooking = inside(
@@ -117,14 +117,15 @@ export function craftPage(app: App) {
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
   const linkOf = () => { const moved = movedText(); return `/?test=craft&bag=${textOf(game.bag)}${stage === (about?.stage ?? 3) ? '' : `&stage=${stage}`}${speed === 1 ? '' : `&speed=${speed}`}${find && `&find=${find}`}${chosen === (about?.recipe ?? null) ? '' : `&recipe=${chosen ?? '-'}`}${about ? `&about=${about.id}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, recipes: STAGES[stage], recipe: chosen, bag: textOf(game.bag), speed, finds: FINDS[find], sliders: movedText() || 'as in the game' }));
-  let later = 0;
-  const remember = () => { clearTimeout(later); later = window.setTimeout(() => { if (started) history.replaceState(null, '', linkOf()); }, 300); };
+  let later = 0, told: (() => void) | null = null;
+  const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => { if (started) history.replaceState(null, '', linkOf()); }, 300); };
   const knobs = feelKnobs(remember), best = (kind: 'axe' | 'pick') => [...TOOLS[kind]].reverse().find(item => game.bag[item]) ?? TOOLS[kind][0];
   marks.push(() => { knobs.wears([best('axe'), best('pick')]); remember(); });
-  const copy = handOver(linkOf, movedWords);
+  const sends = handOver({ linkOf, moved: movedKnobs, words: movedWords, changed: () => remember() });
 
   section({ id: 'place', name: 'Time and finds', side: 'left', element: place });
-  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(knobs.element, copy) });
+  section({ id: 'sliders', name: 'Sliders', side: 'left', element: knobs.element });
+  foot(sends.element); told = sends.again;
   section({ id: 'recipes', name: 'Recipes', side: 'right', element: inside(stages.part, pockets.part, inside(needs, more)) });
   section({ id: 'cooking', name: 'Cooking', side: 'right', element: cooking });
   section({ id: 'tools', name: 'Tools', side: 'right', element: tools });

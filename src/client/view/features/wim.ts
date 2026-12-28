@@ -38,11 +38,17 @@ float loose(float d, inout float gone, inout float away) {
   }
   return d; }
 // away: 0 near the body, 1 at the end. fold: pale folds that drift through it, like cloth in water.
+// Where a part is too far away to count, the distance jumps, which would show as a thin ring, so the width of an edge has a limit.
 void show(float d, float away, float fold, float gone) {
-  float px = max(fwidth(d), 1e-4), soft = .003 + .006*smoothstep(.6, 1.4, away), inside = smoothstep(px + soft, -px - soft, d); if (inside*gone < .004) discard;
+  float px = clamp(fwidth(d), 1e-4, .08), soft = .003 + .006*smoothstep(.6, 1.4, away), inside = smoothstep(px + soft, -px - soft, d); if (inside*gone < .004) discard;
   vec3 c = mix(mix(uA, vec3(1.), .3), uB, clamp(.1 + .55*smoothstep(.1, 1., away) - .26*smoothstep(-.15, .75, fold), 0., 1.)); c = mix(uB, c, mix(.5, 1., smoothstep(-.01, .05, -d)));
   float line = smoothstep(-uLine*1.5 - px, -uLine*.6 + px, d); c = mix(c, uB*mix(vec3(1.), uB, .7)*.9, line*.8*(1. - .15*smoothstep(.5, 1.2, away))*(1. - .3*uDark));
-  float a = inside*gone*mix(.95, .86, smoothstep(.25, 1.05, away)); o = vec4(c*a, a); }`;
+  float a = inside*gone*mix(.95, .86, smoothstep(.25, 1.05, away)); o = vec4(c*a, a);
+#ifdef FAINT
+  // One pale color without any shading, as people have behind trees, only clearer because it is so small.
+  o = vec4(mix(uA, uB, .45), 1.)*inside*gone*.55;
+#endif
+}`;
 /** Pieces and nothing else. */
 export const WISPS = /* glsl */`${STUFF}
 void main() { float gone = 0., away = .5, d = loose(1., gone, away); show(d, away, climb(vAt*vec2(13., 3.), 5., 51.), gone); }`;

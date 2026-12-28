@@ -6,7 +6,7 @@ import { itemInfo, type ItemId } from '../../../rules/items';
 import { farFrom, type Thing } from '../../../rules/things';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
-import { ghostAhead, ghostAt, placing as hand, type Ghost } from '../../placing';
+import { ghostAhead, ghostAt, glide, placing as hand, type Ghost } from '../../placing';
 import { label, overButton, type Use } from '../use';
 import './placing.css';
 import type { StartScreen } from './screen';
@@ -14,7 +14,7 @@ import type { StartScreen } from './screen';
 /** How long you stay beside something before the button shows, so that it doesn't come up all over a garden as you walk. Q works at once. */
 const SHOWS_AFTER = 600;
 /** How long to hold it, how near an angry enemy hides it, and how high the sign floats over each see-through thing. */
-const HOLD_MS = 550, ANGRY = 5, OVER = { gem_seed: 1.55, workbench: 1.25, storage_chest: 0.95, planter: 0.8, garden_plot: 0.8, cooking_fire: 1.6, chopping_table: 0.95, canoe: 0.9, dewberry_seed: 1.35, bellsquash_seed: 1.2, moonmorel_seed: 1.3, cloudberry_seed: 1.3, starberry_seed: 1.2,
+const HOLD_MS = 550, ANGRY = 5, OVER = { gem_seed: 1.55, workbench: 1.25, storage_chest: 0.95, planter: 0.8, garden_plot: 0.8, cooking_fire: 1.6, chopping_table: 0.95, lantern: 1.55, canoe: 0.9, dewberry_seed: 1.35, bellsquash_seed: 1.2, moonmorel_seed: 1.3, cloudberry_seed: 1.3, starberry_seed: 1.2,
   elderberry_seed: 1.65, bell_oats_seed: 1.45, crook_barley_seed: 1.4, lantern_gourd_seed: 1.75, acorn_squash_seed: 1.2, unicorn_carrot_seed: 1.2, bilberry_seed: 1.3, buckwheat_seed: 1.4, braided_rye_seed: 1.75, button_squash_seed: 1.2, dusk_gourd_seed: 1.35, heartbeet_seed: 1.2, moon_truffle_seed: 1.2, glowcap_seed: 1.2, rose_truffle_seed: 1.2 } as const;
 /** With something in hand E puts it down, unless a thing to use is even closer than this, in tiles. */
 const FIRST = 0.6;
@@ -37,7 +37,7 @@ export const placing: StartScreen = app => {
   let key = '', looked = 0;
   const place = () => { const { ghost } = hand; if (ghost) app.useItem(ghost.item, ghost); };
   function aim(now: number) {
-    const item = app.aimed, { x, z, facing } = game.position, { pointer } = app;
+    const item = app.aimed, { facing } = game.position, { x, z } = game.me?.shown ?? game.position, { pointer } = app;
     if (!item || fight.isDown) { hand.ghost = null; key = ''; return; }
     const from = [item, x.toFixed(2), z.toFixed(2), ...(pointer ? [pointer.x.toFixed(2), pointer.z.toFixed(2)] : [facing.toFixed(1)])].join();
     if (from === key && now - looked < AGAIN_MS) return;
@@ -82,10 +82,10 @@ export const placing: StartScreen = app => {
   return {
     welcome() { hand.ghost = null; key = ''; near = null; stop(); },
     changed() { key = ''; },
-    frame(now) {
-      aim(now); takeBack(now);
+    frame(now, elapsed) {
+      aim(now); glide(game, elapsed); takeBack(now);
       const { ghost } = hand;
-      app.pin(sign, ghost?.allowed ? above(ghost) : null);
+      app.pin(sign, ghost?.allowed ? above({ ...ghost, ...hand.shown }) : null);
     },
     offer() {
       const { ghost } = hand, { x, z } = game.position;

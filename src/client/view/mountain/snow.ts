@@ -20,7 +20,7 @@ export class Snow {
   constructor(private readonly breeze: Breeze, seen: { value: THREE.Vector4 }) {
     this.values = { uSeen: seen, uDrift: { value: new THREE.Vector3() }, uMany: { value: 0 } };
     const card = new THREE.PlaneGeometry(1, 1), over = { transparent: true, depthWrite: false, depthTest: false } as const, make = (count: number) => { const g = new THREE.InstancedBufferGeometry(); g.index = card.index; g.setAttribute('position', card.getAttribute('position')); g.instanceCount = count; return g; };
-    const paint = /* glsl */`in vec2 vAt; in float vShown; void main() { float d = length(vAt), e = fwidth(d); o = vec4(screen(vec3(1.)*mix(uTint, vec3(1.), .3)), vShown*(1. - smoothstep(1. - e*1.5, 1., d))); if (o.a < .01) discard; }`;
+    const paint = /* glsl */`in vec2 vAt; in float vShown; void main() { float d = length(vAt), e = fwidth(d); o = vec4(screen(vec3(1.)*mix(uTint, vec3(1.), .3)), vShown*(1. - smoothstep(1. - e*2., 1. - e*.5, d))); if (o.a < .01) discard; }`;
     // Flakes keep their place over the land while the picture moves, and come back in on the other side.
     const falling = make(FLAKES);
     falling.setAttribute('aFlake', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: FLAKES * 4 }, Math.random)), 4));

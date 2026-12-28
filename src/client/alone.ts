@@ -25,7 +25,8 @@ import { offAtOnce, wearAtOnce } from '../rules/features/quick-gear';
 import { isItemId, isWearSlot } from '../rules/items';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
-import { tryHouse } from '../rules/features/house-try';
+import { tryHouse, tryWalls } from '../rules/features/house-try';
+import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
 import { Situation } from '../rules/features/situation';
 import { traderSpot } from '../rules/features/trader';
@@ -43,7 +44,7 @@ import { World, type Player } from '../rules/world';
 import { Helpers } from './helpers';
 import { usual } from './pace';
 import { thinkHere } from './think';
-import { moment } from './view/sky';
+import { clock, moment } from './view/sky';
 
 /** Your look stays in this browser until the world is reset, so that its screen comes once and not at every visit. Pages made for trying don't keep it. */
 const LOOK = 'look-alone';
@@ -56,6 +57,8 @@ const MOUNTAIN = TRY.includes('show=mountain'), OFFHANDS = TRY.includes('show=of
 const YARD = TRY.includes('show=craft');
 /** SHOW=canoe: beside the river with a canoe, a good way above the sea. */
 const CANOE = TRY.includes('show=canoe');
+/** There the rules have the same time of day as the picture, or no monsters would come. */
+const NIGHT = TRY.includes('show=night');
 type Notes = SavedAdventure['notes'];
 function keptLook(): Notes { try { const kept = localStorage.getItem(LOOK); return kept && !__TRY__ ? JSON.parse(kept) as Notes : []; } catch { return []; } }
 function keepLook(notes: Notes | null) {
@@ -97,7 +100,7 @@ export class Alone {
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
     this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: keptLook() }, {
-      now: () => Date.now(), moment, random: Math.random, ...(__TRY__ && { think: thinkHere() }), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
+      now: () => (NIGHT ? clock() : Date.now()), moment, random: Math.random, ...(__TRY__ && { think: thinkHere() }), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
       // Copied, as a connection would, so that the page can't share memory with the rules.
       failed: (what, error) => console.error(`Error in ${what}`, error),
       cleared: chunks => { if (arrived) tell({ t: 'cleared', chunks: structuredClone(chunks) }); },
@@ -153,6 +156,8 @@ export class Alone {
     if (this.adventure && TRY.includes('show=hints')) tryHints(this.adventure, this.you, 'glen');
     if (this.adventure && TRY.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=house')) tryHouse(this.adventure, this.you);
+    if (this.adventure && TRY.includes('show=walls')) tryWalls(this.adventure, this.you);
+    if (this.adventure && NIGHT) tryNight(this.adventure, this.you, TRY.includes('show=night-yard'));
     if (BOSS) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, golden_thimble: 1, sky_bell: 1 });
     if (MOUNTAIN) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1 });
     if (TRY.includes('show=worn')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, builders_wand: 1, branch: 12, gem_seed: 3 });
@@ -167,7 +172,7 @@ export class Alone {
       situation.begin();
       const friends = Number(query.get('friends'));
       if (friends && this.helpers) { this.helpers.practice = query.get('hurt') !== null; this.helpers.set(Math.min(5, friends)); }
-      const say = query.get('say')?.replace('PRESS', matchMedia('(pointer: coarse)').matches ? 'The round off-hand button' : 'Right click');
+      const say = query.get('say')?.replace('PRESS', matchMedia('(pointer: coarse)').matches ? 'The round weapon button' : 'Right click');
       const text = situation.unknown.length ? `This link asks for what the game doesn’t know: ${situation.unknown.join(', ')}` : say;
       if (text) this.tell({ t: 'say', text });
     }, 50);

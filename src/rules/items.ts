@@ -1,5 +1,7 @@
 // What people can carry, and what they can craft from it. What only worlds with gear have is in gear-items.ts.
 import { GEAR_ITEMS, GEAR_RECIPES } from './gear-items';
+import { isOlder } from './older-gear';
+import { SPIRIT, type Energy } from './spirit';
 
 /** The bag's pages, in order. */
 export const GROUPS = { plants: 'Plants', gems: 'Gems', weapons: 'Equipment', materials: 'Materials', tools: 'Tools' } as const;
@@ -9,17 +11,28 @@ export const WEAR = { weapon: 'Main hand', offhand: 'Off-hand', boots: 'Boots', 
 export type WearSlot = keyof typeof WEAR;
 export const WEAR_SLOTS = Object.keys(WEAR) as WearSlot[];
 export const isWearSlot = (value: unknown): value is WearSlot => WEAR_SLOTS.some(slot => slot === value);
-/** The slots of a world. Only worlds with gear have an off-hand. */
-export const slotsOf = (gear: boolean) => WEAR_SLOTS.filter(slot => gear || slot !== 'offhand');
+/** The slots of a world. Only worlds with gear have an off-hand, and not with the newer kind of gear (spirit.ts). */
+export const slotsOf = (gear: boolean) => WEAR_SLOTS.filter(slot => (gear && !SPIRIT.on) || slot !== 'offhand');
+/** Which slot an item goes in, if any. With the newer kind of gear a shield is a main hand, a pendant has to hold energy, and other off-hands go nowhere. */
+export function wearOf(item: ItemId): WearSlot | undefined {
+  const { wear, shield, energy } = itemInfo(item);
+  return !SPIRIT.on ? wear : wear === 'offhand' ? shield && 'weapon' : wear === 'pendant' ? energy && wear : wear;
+}
+/** The energy that a pendant holds. */
+export const energyIn = (item: ItemId | null): Energy | null => (item && itemInfo(item).energy) ?? null;
 export type Worn = Readonly<Record<WearSlot, ItemId | null>>;
 export const NOTHING_WORN: Worn = { weapon: null, offhand: null, boots: null, pendant: null };
 /** What the ability of a slot belongs to. For a weapon that takes both hands, the off-hand's button is its own. */
 export const heldIn = (worn: Worn, slot: WearSlot): ItemId | null => worn[slot] ?? (slot === 'offhand' && takesBoth(worn.weapon) ? worn.weapon : null);
-export const takesBoth = (item: ItemId | null): boolean => item !== null && itemInfo(item).both === true;
+/** With the newer kind of gear every main hand does, because its right click is its own. */
+export const takesBoth = (item: ItemId | null): boolean => item !== null && (itemInfo(item).both === true || (SPIRIT.on && wearOf(item) === 'weapon'));
 export const isBow = (item: ItemId | null): boolean => item !== null && itemInfo(item).bow === true;
 export const isQuiver = (item: ItemId | null): boolean => item !== null && itemInfo(item).arrows === true;
 /** Whether they hold a bow without a quiver, so that it doesn't shoot. Tobias asked for that. */
-export const lacksQuiver = ({ weapon, offhand }: Worn): boolean => isBow(weapon) && !isQuiver(offhand);
+export const lacksQuiver = ({ weapon, offhand }: Worn): boolean => !SPIRIT.on && isBow(weapon) && !isQuiver(offhand);
+export const isShield = (item: ItemId | null): boolean => item !== null && itemInfo(item).shield === true;
+/** Where someone has their shield, if they have one: with the newer kind of gear it is a weapon. */
+export const shieldSlot = ({ weapon, offhand }: Worn): 'weapon' | 'offhand' | null => (isShield(weapon) ? 'weapon' : isShield(offhand) ? 'offhand' : null);
 /** How often someone can dash. recharge: milliseconds until a dash is back. pace: 1.05 is walking 5% faster. */
 export interface Dashing { charges: number; recharge: number; pace?: number }
 export interface ItemInfo {
@@ -36,6 +49,10 @@ export interface ItemInfo {
   bow?: true;
   /** For an off-hand that a bow takes its arrows from. It has no ability of its own. */
   arrows?: true;
+  /** For a shield, whose right click holds it up. */
+  shield?: true;
+  /** For a pendant: the kind of spirit energy it holds. */
+  energy?: Energy;
   /** For boots: the dash they give. */
   dash?: Dashing;
   /** Everyone has their own, so nobody can put it down. */
@@ -76,8 +93,8 @@ export type ItemId = keyof typeof ITEMS;
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const isItemId = (value: unknown): value is ItemId => typeof value === 'string' && Object.hasOwn(ITEMS, value);
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
-/** The items of a world. */
-export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => gear || !Object.hasOwn(GEAR_ITEMS, id));
+/** The items of a world. The newer kind of gear leaves out some older ones (older-gear.ts). */
+export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
 /** Small finds such as branches and seeds, and not a tool, weapon or key. */
 export const isLoose = (id: ItemId) => { const { group } = itemInfo(id); return group !== 'tools' && group !== 'weapons'; };
 
@@ -133,4 +150,6 @@ export type RecipeId = keyof typeof RECIPES;
 export const RECIPE_IDS = Object.keys(RECIPES) as RecipeId[];
 export const isRecipeId = (value: unknown): value is RecipeId => typeof value === 'string' && Object.hasOwn(RECIPES, value);
 /** The recipes that a world can teach. */
-export const recipesOf = (gear: boolean) => RECIPE_IDS.filter(id => gear || !Object.hasOwn(GEAR_RECIPES, id));
+export const recipesOf = (gear: boolean) => RECIPE_IDS.filter(id => (gear ? !isPast(id) : !Object.hasOwn(GEAR_RECIPES, id)));
+/** Whether a recipe belongs to the kind of gear from before. A save may still hold it, but nobody can use it. */
+export const isPast = (id: RecipeId): boolean => SPIRIT.on && isOlder(id);

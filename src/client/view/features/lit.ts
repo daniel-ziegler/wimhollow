@@ -1,5 +1,6 @@
 // What the figures of enemies share: how each part is drawn, and how it lights up when it is hit.
 import * as THREE from 'three';
+import { BossWorn } from '../../pack/worn';
 import { resting } from '../fused';
 import { fill, flashParts, HIDDEN, inkFill, inkFlash, inkGhost, inkHalo, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
 
@@ -19,6 +20,8 @@ export const BOSS_LINE = inkLine(marks(SOLID), true);
 const GHOST = inkGhost(0xe0322e, { stencilWrite: true, stencilRef: 0, stencilFunc: THREE.EqualStencilFunc, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: HIDDEN, stencilZPass: THREE.InvertStencilOp }, 0.1);
 /** The parts of a boss: red behind trees and rocks, so you always see where it is, and white for a moment when it is hit. Out in the open it has no red. */
 export class BossLight {
+  /** What elements leave on its body. */
+  readonly worn = new BossWorn();
   private readonly red: THREE.Mesh[] = []; private readonly flashes: THREE.Mesh[] = [];
   private readonly flash = inkFlash(0xfff8e4); private readonly outline = inkHalo(0xe0322e, 4.9);
   /** Milliseconds since the last blow, and how strong it was. */
@@ -27,6 +30,7 @@ export class BossLight {
     // After everything that can hide it: first its shape behind trees, then the outline around what is hidden.
     for (const [paint, order] of [[fill, 0], [BOSS_LINE, 0], [shadow, 0], [GHOST, 1], [this.outline, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; to.add(m); if (order) this.red.push(m); }
     const white = new THREE.Mesh(shape, this.flash); white.renderOrder = 3; white.frustumCulled = false; white.visible = false; to.add(white); this.flashes.push(white);
+    this.worn.add(to, shape);
   }
   /** Whether it shows red at all. */
   shows(red: boolean) { for (const m of this.red) m.visible = red; }

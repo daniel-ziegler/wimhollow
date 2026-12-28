@@ -8,7 +8,7 @@ import { makingOf, mixAgain, mixOf, PARTS, swapped } from '../../makings/mix';
 import { ALL, type Element } from '../../pack/look';
 import type { Elements } from '../../elements';
 import { keptHere } from '../pane';
-import { sliderGroups, type Slider } from './feel-knobs';
+import { inWords, isMoved, sliderGroups, type Slider } from './feel-knobs';
 
 const TRAITS: Record<Trait, string> = { hard: 'Hard', shines: 'Shiny', glows: 'Glows when hot', burns: 'Burns', leads: 'Leads lightning', lives: 'Alive', wet: 'Wet' };
 const CHANGES: Record<keyof Change, readonly [name: string, min: number, max: number]> = {
@@ -30,8 +30,10 @@ const power = (e: Element) => { const { name, always, on } = POWERS[e], of = (ti
   return [...goes, ...of(', on everything', `${e}.always`, always), ...(Object.keys(on) as Trait[]).flatMap(t => of(`, on what is: ${TRAITS[t].toLowerCase()}`, `${e}.${t}`, on[t]!))]; };
 /** All there are, for the address. */
 const every = (): Slider[] => [...strengths(), ...ALL.flatMap(e => [...power(e), ...MATERIAL_IDS.flatMap(m => traits('', m, MATERIALS[m], e)), ...(Object.keys(BODIES) as ImpKind[]).flatMap(k => traits('', k, BODIES[k], e))])];
-const isMoved = (k: Slider) => Math.abs(k.get() - k.was) > 1e-6;
 
+/** Every slider here that was moved. One that stands under several names counts once. */
+export const mixMoved = (): Slider[] => [...new Map(every().filter(isMoved).map(k => [k.key, k])).values()];
+export const mixWords = (): string[] => [...(swapped.material ? [`Made of: ${MATERIALS[swapped.material].name}`] : []), ...(swapped.element ? [`Element: ${POWERS[swapped.element].name}`] : []), ...inWords('Mix', mixMoved())];
 /** "amber,frost,part.enemy~2": the material, the element that no pendant gives, and what was moved. Empty if all is as in the game. */
 export function mixText() {
   const moved = [...new Set(every().filter(isMoved).map(k => `${k.key}~${Number(k.get().toFixed(3))}`))];

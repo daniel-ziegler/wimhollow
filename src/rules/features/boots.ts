@@ -3,10 +3,10 @@ import { DASH } from '../config';
 import type { Adventure } from '../adventure';
 import { itemInfo, type Dashing } from '../items';
 import type { Player } from '../world';
-import { borrow, showSweep } from './buckle';
-import { buildOf, used, type Element, type SlotBuild } from './build';
+import { borrow, showSweeps } from './buckle';
+import { buildOf, used, type SlotBuild } from './build';
 import { enemiesNear, harm, isDown } from './combat';
-import { add, showTrail } from './elements';
+import { addAll, showTrail } from './elements';
 import type { Feature } from './feature';
 import { glowOf } from './glow';
 import { balm } from './healing';
@@ -15,7 +15,7 @@ import { balm } from './healing';
 export const TRAIL = { damage: 6, wide: 0.6, lasts: 1500 } as const;
 export const CLOVER = { damage: 6, reach: 3 } as const;
 
-interface Trail { by: Player; x: number; z: number; dir: number; far: number; ends: number; damage: number; wide: number; element: Element; piece: SlotBuild; met: Set<unknown> }
+interface Trail { by: Player; x: number; z: number; dir: number; far: number; ends: number; damage: number; wide: number; piece: SlotBuild; met: Set<unknown> }
 interface Run { x: number; z: number; seen: number; going: boolean }
 interface Boots { trails: Trail[]; runs: WeakMap<Player, Run>; told: WeakMap<Player, string> }
 const all = new WeakMap<Adventure, Boots>();
@@ -31,17 +31,17 @@ function dashWith(piece: SlotBuild | null): Dashing | null {
 function landed(adventure: Adventure, player: Player, from: { x: number; z: number }) {
   const piece = buildOf(adventure, player).slots.boots;
   if (!piece || isDown(adventure, player)) return;
-  const { element, stronger, bigger } = piece, dx = player.x - from.x, dz = player.z - from.z, far = Math.hypot(dx, dz), dir = far > 0.1 ? Math.atan2(dx, dz) : player.facing;
-  if (element && piece.item === 'clover_boots') {
+  const { elements, stronger, bigger } = piece, dx = player.x - from.x, dz = player.z - from.z, far = Math.hypot(dx, dz), dir = far > 0.1 ? Math.atan2(dx, dz) : player.facing;
+  if (elements.length && piece.item === 'clover_boots') {
     const reach = CLOVER.reach * bigger;
     // `heals` keeps it from sounding like a blow.
-    showSweep(adventure, { by: player.id, x: player.x, z: player.z, dir, reach, arc: Math.PI, element, heals: true });
+    showSweeps(adventure, { by: player.id, x: player.x, z: player.z, dir, reach, arc: Math.PI, heals: true }, elements);
     const found = enemiesNear(adventure, player, reach), damage = Math.round(CLOVER.damage * stronger * glowOf(adventure, player) * 10) / 10;
     for (const who of found) harm(adventure, player, who, damage, piece);
-    if (found.length) add(adventure, player, element, found, damage, piece.efficacy);
-  } else if (element && far > 0.5) {
-    bootsIn(adventure).trails.push({ by: player, ...from, dir, far, ends: adventure.now + TRAIL.lasts, damage: TRAIL.damage * stronger * glowOf(adventure, player), wide: TRAIL.wide * bigger, element, piece, met: new Set() });
-    showTrail(adventure, player, element, from, dir, far);
+    addAll(adventure, player, elements, found, damage, piece.efficacy);
+  } else if (elements.length && far > 0.5) {
+    bootsIn(adventure).trails.push({ by: player, ...from, dir, far, ends: adventure.now + TRAIL.lasts, damage: TRAIL.damage * stronger * glowOf(adventure, player), wide: TRAIL.wide * bigger, piece, met: new Set() });
+    for (const element of elements) showTrail(adventure, player, element, from, dir, far);
   }
   if (piece.mends) balm(adventure, player);
   borrow(adventure, player, 'boots', player, dir);

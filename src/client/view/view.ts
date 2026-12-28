@@ -7,6 +7,7 @@ import { PLAYER_RADIUS } from '../../rules/config';
 import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
 import { isPerched, landingOn, perchHigh } from '../../rules/waterfall';
+import { companionOf } from '../companion';
 import type { Game } from '../game';
 import { footingAt } from './forest/soil';
 import { hasGround, heightAt, yours } from './mountain/ground';
@@ -235,6 +236,13 @@ export class View {
     }
   }
 
+  /** The middle of Wim, if it is there, and tells it whether it is on the screen. */
+  private wimIn(game: Game) {
+    const wim = companionOf(game), at = { x: wim.at.x, y: wim.at.y + this.lift, z: wim.at.z }, on = new THREE.Vector3(at.x, at.y, at.z).project(this.camera);
+    wim.inView = this.look !== null || this.portrait !== null || (Math.abs(on.x) < 0.95 && Math.abs(on.y) < 0.93);
+    return wim.here ? at : null;
+  }
+
   /** Where a point of the world is on the screen, in points from the top left. */
   onScreen({ x, y, z }: { x: number; y: number; z: number }) {
     const at = new THREE.Vector3(x, y + heightAt(x, z), z).project(this.camera);
@@ -342,7 +350,7 @@ export class View {
     });
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
-    this.land.frame({ focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : me?.shown ?? null, people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    this.land.frame({ focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : me?.shown ?? null, wim: tour || !game ? null : this.wimIn(game), people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
     lap('land');
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);
@@ -358,6 +366,8 @@ export class View {
       this.shaders.wait(this.scene, this.camera, now);
       lap('shaders');
       this.renderer.render(this.scene, this.camera);
+      // For scripts/cut-off.mjs, which draws each effect once more by itself and looks at its edges.
+      (window as { drawnFor?: (all: object) => void }).drawnFor?.({ renderer: this.renderer, scene: this.scene, camera: this.camera, ShaderMaterial: THREE.ShaderMaterial, WebGLRenderTarget: THREE.WebGLRenderTarget });
       this.shaders.show();
       lap('drawing');
       this.over?.draw(this.renderer, this.camera, this.width, this.height); info.autoReset = false;

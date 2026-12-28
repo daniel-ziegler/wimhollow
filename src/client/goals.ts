@@ -1,6 +1,7 @@
 // The goals as they stand for you, and the big places in the world that each one is about.
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
 import type { GoalsNews } from '../rules/features/goals';
+import { openShrine, standingOf } from './levels';
 import { bestAxe, cuts, treesOf } from '../rules/chopping';
 import { cropOf, isRipe } from '../rules/crops';
 import type { Thing } from '../rules/things';
@@ -8,16 +9,17 @@ import type { WimLineId } from '../rules/wim-lines';
 import type { BossKind } from '../rules/features/bosses/boss';
 import { itemInfo, listItems, RECIPES, type ItemId, type RecipeId } from '../rules/items';
 import { FROM_MANTIS } from '../rules/teaches';
-import { CAIRNS } from '../rules/features/cairns';
+import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
-import { LESSON } from '../rules/features/puzzle-places';
+import { LESSON, placeOfGarden } from '../rules/features/puzzle-places';
 import { GUIDE_STEPS, INTRO_STEPS, type GuideStep } from '../rules/features/guide-steps';
 import { TUFTS } from '../rules/features/guide';
 import { AT_TABLET, fromRuin, ruinOf } from '../rules/features/ruin';
 import { INTRO_SPOTS } from '../rules/intro-land';
 import { canSew, hasSewn } from './sewing';
+import { spiritOf } from './spirit';
 
 /** Somewhere that sparkles: its middle, how far the sparkles reach across and down the screen and up, in tiles, and how many show at once. */
 export interface Place { x: number; z: number; wide: number; deep: number; tall: number; count: number; /** How far they stay in front of its middle, so that nothing round hides them. */ front?: number }
@@ -27,6 +29,8 @@ export interface Goal {
   places(): Place[];
   /** What Wim says there. */
   line?: WimLineId;
+  /** What Wim says about it to whoever talks to it once it no longer leads them. */
+  about?: WimLineId;
   /** Where Wim hovers, if that is somewhere else than the first of `places`. now: where it does so already. */
   hover?(now: { x: number; z: number } | null): { x: number; z: number } | null;
 }
@@ -58,21 +62,44 @@ const NAMES: { readonly [I in ItemId]?: readonly [one: string, more: string] } =
 const named = (item: ItemId, count: number) => `${count} ${NAMES[item]?.[count > 1 ? 1 : 0] ?? itemInfo(item).name}`;
 const listed = (words: readonly string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 
+/** Whether the box shows the lights at the top. They are about the bosses of the whole game, so Becca took them out until they are closer to what people do. */
+const LIGHTS = false;
 /** What the longer first trail is about, and what stays afterwards: the light that each of the three bosses holds. */
-function lightsGoal(game: Game, told: GoalsNews): Goal {
-  const { bag } = game, lit = [bag.living_thread || bag.life_pendant, told.won, bag.storm_pearl || bag.lightning_pendant].filter(Boolean).length;
-  return { text: 'Wake the three old lights', done: lit === 3, count: `${lit}/3`, id: 'lights', places: () => [] };
+function lightsGoal(game: Game, told: GoalsNews): Goal[] {
+  if (!LIGHTS) return [];
+  const { bag } = game, lit = [bag.living_thread || bag.healing_patch, told.won, bag.storm_pearl || bag.bolt_patch].filter(Boolean).length;
+  return [{ text: 'Wake the three old lights', done: lit === 3, count: `${lit}/3`, id: 'lights', places: () => [] }];
 }
 /** After it: a first piece for one of the two other roles. */
 function rolesGoal(game: Game): Goal[] {
   const { recipes, bag } = FROM_MANTIS.recipes.every(r => game.recipes.has(r)) ? { recipes: FROM_MANTIS.recipes, bag: game.bag } : { recipes: [], bag: game.bag };
-  return recipes.length ? [{ text: `Craft an ${itemInfo(recipes[0]!).name} to protect, or a ${itemInfo(recipes[1]!).name} with a ${itemInfo('life_pendant').name} to heal`, done: Boolean(bag.acorn_shield || (bag.bloom_staff && bag.life_pendant)), id: 'roles', places: () => [] }] : [];
+  return recipes.length ? [{ text: `Craft an ${itemInfo(recipes[0]!).name}, or a ${itemInfo(recipes[1]!).name} and a ${itemInfo('life_patch').name}`, done: Boolean(bag.acorn_shield || (bag.bloom_staff && bag.life_patch)), id: 'roles', about: 'now.roles', places: () => [] }] : [];
 }
-/** And then the next of the lights: the Wartlock's, in the Mushroom Hollow, where the puzzle of stacked stones gives what wakes it. */
+/** While you can level up. A shrine that nobody has seen yet counts too, because the small map shows where the goal is. */
+function shrineGoal(game: Game): Goal[] {
+  const shrine = openShrine(game);
+  return shrine ? [{ text: 'Level up at a shrine', done: false, id: 'shrine', about: 'now.shrine', places: () => [{ x: shrine.x, z: shrine.z, wide: 2.2, ...STARS }] }] : [];
+}
+/** And then the bosses in their order, with the puzzle that gives what wakes each: the Wartlock in the Mushroom Hollow, and the Bellwether on the mountain. Last, whatever puzzles are left. */
 function nextLight(game: Game, told: GoalsNews): Goal[] {
-  const { land: { map: { wild, boss } }, bag } = game, at = bag.waking_coal ? boss : wild?.hollowAt;
-  if (told.won || !at) return [];
-  return [{ text: bag.waking_coal ? 'Wake the crusty one with your Waking Coal, and beat it' : 'Look for the next light in the Mushroom Hollow', done: false, id: 'hollow', places: () => (bag.waking_coal && fightOf(game).boss?.resting === false ? [] : [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }]) }];
+  const { land: { map: { wild, boss, ram } }, bag } = game, things = [...game.land.things.values()];
+  const big = (at: { x: number; z: number } | undefined, isBoss = false) => () => (!at || (isBoss && fightOf(game).boss?.resting === false) ? [] : [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }]);
+  if (!told.won) {
+    if (bag.waking_coal) return [{ text: 'Wake the Crusty One with your Waking Coal, and beat it', done: false, id: 'hollow', about: 'now.coal', places: big(boss, true) }];
+    return wild?.hollowAt ? [{ text: 'Solve the stacked stones puzzle in the Mushroom Hollow', done: false, id: 'hollow', about: 'now.stones', places: big(cairnsIn(things) ?? wild.hollowAt) }] : [];
+  }
+  const puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
+  if (ram && !bag.storm_pearl && !bag.bolt_patch) {
+    if (bag.sky_bell) return [{ text: 'Wake the Bellwether with your Sky Bell, and beat it', done: false, id: 'mountain', about: 'now.bell', places: big(ram, true) }];
+    return [{ text: 'Solve the puzzle up on the mountain', done: false, id: 'mountain', about: 'now.mountain', places: big(things.find(t => t.kind === 'garden' && placeOfGarden(String(t.state.board)) === 'garden6')) }];
+  }
+  return solved < puzzles.length ? [{ text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [] }] : [];
+}
+/** While the first patch that needs energy has no connection, and then done. */
+function energyGoal(game: Game): Goal[] {
+  const first = spiritOf(game).first;
+  if (!first || !(first.dry || first.linked)) return [];
+  return [{ text: first.dry ? `Connect your ${itemInfo(first.dry).name} to your pendant: side by side${first.beads ? ', or with beads between them' : ''}` : 'Connect a patch to your pendant', done: first.linked, id: 'energy', about: first.beads ? 'now.beads' : 'now.dry', places: () => [] }];
 }
 /** What each game was told last, for the map. */
 const TOLD = new WeakMap<Game, GoalsNews>();
@@ -89,19 +116,44 @@ export function whereNext(game: Game): { x: number; z: number } | null {
 export interface Stop { x: number; z: number; aside: number }
 /** Where Wim should be, or null for beside you, and what it says to whoever comes close. */
 export interface Next { stop: Stop | null; line: WimLineId | null }
-/** On the longer first trail this is what comes next, and elsewhere the closest place of a goal. now: where it is already, so that it doesn't change between two that are as good. */
+/** On the longer first trail this is what comes next, and elsewhere the closest place of a goal. Nothing any more once you are free. now: where it is already, so that it doesn't change between two that are as good. */
 export function nextFor(game: Game, now: Stop | null): Next {
   const told = TOLD.get(game), far = (p: { x: number; z: number }) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
   if (!told) return { stop: null, line: null };
-  if (game.intro && told.guide) {
-    const { hover, line = null, places } = onIntro(game, told.guide).at(-1)!, at = hover?.(now) ?? null, place = at ? null : places()[0];
+  if (isFree(game)) return { stop: null, line: null };
+  if (game.intro) {
+    const { hover, line = null, places } = onIntro(game, ownStep(game, told.guide ?? 'done')).at(-1)!, at = hover?.(now) ?? null, place = at ? null : places()[0];
     return { stop: at ? { ...at, aside: 0.7 } : place ? { x: place.x, z: place.z, aside: place.wide > 2.5 ? place.wide / 2 + 0.5 : 0.7 } : null, line };
   }
   const place = goalsOf(game, told).filter(goal => !goal.done).flatMap(goal => goal.places().map(at => ({ ...at, line: goal.line ?? null }))).sort((a, b) => far(a) - far(b))[0];
   return place ? { stop: { x: place.x, z: place.z, aside: place.wide / 2 + 0.5 }, line: place.line } : { stop: null, line: null };
 }
 
-/** The longer first trail: only what comes next, and before it the one that was just done. The words are loose on purpose, because Becca wants people to find their own way. What a recipe takes stands with the recipe. */
+/**
+ * The group goes along the trail together, but the sword, the boots and the Needle are your own: whoever has none yet needs that first, wherever the others are.
+ * So whoever wasn't there when the others beat the Seamantis still goes to her.
+ */
+function ownStep(game: Game, group: GuideStep): GuideStep {
+  const { bag } = game, steps: readonly GuideStep[] = INTRO_STEPS, at = steps.indexOf(group), wears = (slot: 'weapon' | 'boots') => listItems(bag).some(([item]) => itemInfo(item).wear === slot);
+  if (at <= steps.indexOf('sword')) return group;
+  if (at >= steps.indexOf('mantis') && canSew(game)) return hasSewn(game) ? 'done' : 'sew';
+  if (!wears('weapon')) return 'sword';
+  if (at < steps.indexOf('mantis')) return group;
+  return wears('boots') ? 'mantis' : (bag.thistle_tuft ?? 0) < TUFTS ? 'imps' : 'boots';
+}
+/** Whether you are past the first trail without having beaten the Seamantis: you have beaten the Wartlock, or leveled up. Worlds from before the longer trail have people like that. */
+const isFarther = (game: Game, told: GoalsNews) => !told.guide && (told.won || standingOf(game).level > 1);
+/** Whether you have beaten the Seamantis or got further without her, in worlds with gear. From then on Wim is only company, and the goals show the way. */
+export function isFree(game: Game): boolean {
+  const told = TOLD.get(game);
+  if (!told || !game.gear) return false;
+  if (isFarther(game, told)) return true;
+  if (!canSew(game)) return false;
+  return !game.intro || ['sew', 'done'].includes(ownStep(game, told.guide ?? 'done'));
+}
+/** The goals that you still have, for Wim to talk about. */
+export const goalsLeft = (game: Game): Goal[] => { const told = TOLD.get(game); return told ? goalsOf(game, told).filter(goal => !goal.done) : []; };
+/** The longer first trail: only what comes next, and before it the one that was just done. The words are short and plain, because Becca wants a new player to understand each of them. Wim is the playful one. What a recipe takes stands with the recipe. */
 function onIntro(game: Game, now: GuideStep): Goal[] {
   const things = [...game.land.things.values()], { bag, position, land: { map } } = game, steps: readonly GuideStep[] = INTRO_STEPS, at = steps.indexOf(now);
   const far = (t: { x: number; z: number }) => Math.hypot(t.x - position.x, t.z - position.z);
@@ -130,29 +182,31 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
   };
   const camp = () => ({ x: INTRO_SPOTS.camp[0], z: INTRO_SPOTS.camp[1] });
   const all: { readonly [S in GuideStep]?: () => Omit<Goal, 'done'> } = {
-    puzzle: () => ({ text: 'Something odd down the path', places: () => garden(LESSON), line: 'go.puzzle' }),
+    puzzle: () => ({ text: 'Solve the puzzle down the path', places: () => garden(LESSON), line: 'go.puzzle' }),
     // Wim knows a good place for it, but any other is as good.
-    bench: () => ({ text: 'A nice spot for a workbench', places: () => [], hover: camp, line: 'go.put' }),
-    axe: () => craft('An axe would be handy', 'axe_stone'),
+    bench: () => ({ text: 'Put down your workbench', places: () => [], hover: camp, line: 'go.put' }),
+    axe: () => craft('Craft an axe at your workbench', 'axe_stone'),
     // Any tree will do.
-    wood: () => ({ text: 'Trees, and an axe', places: () => [], hover: tree, line: 'go.wood' }),
-    tablet: () => { const ruin = ruinOf(things), at = ruin && fromRuin(ruin, AT_TABLET.x, AT_TABLET.z + 1.2); return { text: 'Old words in the ruins', places: () => (at ? [{ ...at, wide: 1.6, ...STARS }] : []), line: 'go.tablet' }; },
-    pick: () => craft('A pickaxe, maybe', 'pick_stone'),
-    rock: () => ({ text: 'That big gray rock', places: () => near('ore_rock', 1.8, s => s.ore === 'stone' && !s.gone), line: 'go.rock' }),
-    garden2: () => ({ text: 'Up the forest path', places: () => garden('pen'), line: 'go.puzzle' }),
-    planter: () => (bag.planter ? { text: 'A nice spot for a planter', places: () => near('workbench', 1.8), line: 'go.put' } : craft('A little box for growing things', 'planter')),
-    seed: () => ({ text: 'A restless seed', places: () => near('planter', 1.2, s => !s.crop), line: 'go.seed' }),
-    wand: () => craft('A wand that builds', 'builders_wand'),
-    build: () => ({ text: 'A wall or two', places: () => near('planter', 1.2), line: 'go.wall' }),
-    chest: () => (bag.storage_chest ? { text: 'A nice spot for a chest', places: () => near('workbench', 1.8), line: 'go.put' } : craft('Somewhere to keep things', 'storage_chest')),
-    garden3: () => ({ text: 'Farther along the path', places: () => garden('glen'), line: 'go.puzzle' }),
-    sword: () => craft('Something sharp', 'thorn_sword'),
-    imps: () => ({ text: 'Something jumpy by the stone path', count: `${Math.min(TUFTS, bag.thistle_tuft ?? 0)}/${TUFTS}`, places: imps, line: 'go.imps' }),
-    boots: () => craft('Boots, for quick feet', 'leather_boots'),
-    mantis: () => { const at = map.mantis; return { text: 'The glow up in the silk', places: () => (at && fightOf(game).boss?.resting !== false ? [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []), line: 'go.mantis' }; },
-    sew: () => ({ text: 'A patch, looking for a pocket', places: () => [], line: 'go.sew' }),
+    wood: () => ({ text: 'Cut down a tree with your axe', places: () => [], hover: tree, line: 'go.wood' }),
+    tablet: () => { const ruin = ruinOf(things), at = ruin && fromRuin(ruin, AT_TABLET.x, AT_TABLET.z + 1.2); return { text: 'Read the tablet in the ruins', places: () => (at ? [{ ...at, wide: 1.6, ...STARS }] : []), line: 'go.tablet' }; },
+    pick: () => craft('Craft a pickaxe', 'pick_stone'),
+    rock: () => ({ text: 'Break a big gray rock with your pickaxe', places: () => near('ore_rock', 1.8, s => s.ore === 'stone' && !s.gone), line: 'go.rock' }),
+    garden2: () => ({ text: 'Solve the puzzle up the forest path', places: () => garden('pen'), line: 'go.puzzle' }),
+    planter: () => (bag.planter ? { text: 'Put down your planter', places: () => near('workbench', 1.8), line: 'go.put' } : craft('Craft a planter to grow things in', 'planter')),
+    seed: () => ({ text: 'Plant your gem seed in the planter', places: () => near('planter', 1.2, s => !s.crop), line: 'go.seed' }),
+    wand: () => craft('Craft a Builder’s Wand', 'builders_wand'),
+    build: () => ({ text: 'Build walls with your wand', places: () => near('planter', 1.2), line: 'go.wall' }),
+    chest: () => (bag.storage_chest ? { text: 'Put down your storage chest', places: () => near('workbench', 1.8), line: 'go.put' } : craft('Craft a storage chest', 'storage_chest')),
+    garden3: () => ({ text: 'Solve the puzzle farther along the path', places: () => garden('glen'), line: 'go.puzzle' }),
+    sword: () => craft('Craft a Wooden Sword', 'thorn_sword'),
+    imps: () => ({ text: 'Beat thistle imps and collect their tufts', count: `${Math.min(TUFTS, bag.thistle_tuft ?? 0)}/${TUFTS}`, places: imps, line: 'go.imps' }),
+    boots: () => craft('Craft Leather Boots', 'leather_boots'),
+    mantis: () => { const at = map.mantis; return { text: now !== 'mantis' || fightOf(game).boss?.resting !== false ? 'Find the Seamantis' : 'Beat the Seamantis', places: () => (at && fightOf(game).boss?.resting !== false ? [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []), line: 'go.mantis' }; },
+    sew: () => ({ text: 'Sew your patch on, under Patchwork in your bag', places: () => [], line: 'go.sew', about: 'now.sew' }),
   };
-  return [steps[at - 1], now].flatMap(step => { const goal = step && all[step]?.(); return goal ? [{ ...goal, done: step !== now, step }] : []; });
+  // Whoever left a puzzle out on the way hasn't done it.
+  const isLeft = (step?: GuideStep) => step === 'garden2' && things.some(t => t.kind === 'garden' && t.state.board === 'pen' && t.state.solved !== true);
+  return [steps[at - 1], now].flatMap(step => { const goal = step && (step === now || !isLeft(step)) && all[step]?.(); return goal ? [{ ...goal, done: step !== now, step }] : []; });
 }
 
 /** The first thing to make in the world with gear, in the bag itself. The others may have put one down already. */
@@ -164,7 +218,12 @@ function benchGoal(game: Game, done: boolean): Goal {
 
 /** Everyone solves the puzzles together. The weapon and the Wartlock are your own. */
 export function goalsOf(game: Game, told: GoalsNews): Goal[] {
-  if (told.guide) return game.intro ? [lightsGoal(game, told), ...onIntro(game, told.guide)] : onTrail(game, told.guide);
+  if (game.intro) {
+    const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...shrineGoal(game), ...rolesGoal(game), ...nextLight(game, told)];
+    // Whoever hasn't sewn yet, while the others have gone on, can go on too.
+    return [...lightsGoal(game, told), ...(step === 'done' ? [] : onIntro(game, step)), ...(step === 'done' || (step === 'sew' && !told.guide) || isFarther(game, told) ? after() : [])];
+  }
+  if (told.guide) return onTrail(game, told.guide);
   const things = [...game.land.things.values()], puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
   /** A boss of the world with gear, from when you have what wakes it, until you have what it drops or the pendant made of it. */
   const boss = (name: BossKind, text: string, key: ItemId, part: ItemId, pendant: ItemId): Goal[] => {
@@ -172,8 +231,6 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
     if (!game.gear || !(game.bag[key] || done)) return [];
     return [{ text, done, places() { const { boss } = fightOf(game); return boss?.resting && boss.name === name ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; } }];
   };
-  // The longer first trail ends with a patch, so whoever has been through it needs nothing of that again, only the light that comes next.
-  if (game.intro) return [lightsGoal(game, told), ...rolesGoal(game), ...nextLight(game, told)];
   return [
     {
       text: 'Solve the puzzles', line: 'go.puzzle', done: puzzles.length > 0 && solved === puzzles.length, count: `${solved}/${puzzles.length}`,
@@ -196,13 +253,15 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
         return bench ? [{ x: bench.x, z: bench.z, wide: 1.8, deep: 1, tall: 1.1, count: 4, front: 0.8 }] : [];
       },
     },
-    ...boss('seamantis', 'Defeat the silky one', 'golden_thimble', 'living_thread', 'life_pendant'),
-    ...(game.gear && canSew(game) ? [{ text: 'Sew a patch into your patchwork', done: hasSewn(game), places: () => [] }] : []),
+    ...boss('seamantis', 'Defeat the silky one', 'golden_thimble', 'living_thread', 'healing_patch'),
+    ...(game.gear && canSew(game) ? [{ text: 'Sew a patch into your patchwork', about: 'now.sew' as const, done: hasSewn(game), places: () => [] }] : []),
+    ...energyGoal(game),
     {
       text: 'Defeat the crusty one', done: told.won,
       // Not in a fight, where people have to see what it does.
       places() { const { boss } = fightOf(game); return boss?.resting && boss.name === 'wartlock' ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; },
     },
-    ...boss('bellwether', 'Defeat the woolly one', 'sky_bell', 'storm_pearl', 'lightning_pendant'),
+    ...boss('bellwether', 'Defeat the woolly one', 'sky_bell', 'storm_pearl', 'bolt_patch'),
+    ...shrineGoal(game),
   ];
 }

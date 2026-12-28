@@ -5,13 +5,15 @@ import { mix, clamp } from '../../../rules/numbers';
 import { loft, type Points } from './loft';
 import { near, PARTS, TURNS, type Body, type PartOf } from './body';
 
-/** On by itself only where it is tried (?test=feel). much: how far apart the parts of the body are in time, how far the arm drags the blade, and how high the loops go. 1 is the usual, 0 has none of it. */
-export const WHIP = { on: false, much: 1 };
+/** Everyone in the game swings this way since 28 December 2026. on: off only to compare it with the swings from before. much: how far apart the parts of the body are in time, how far the arm drags the blade, and how high the loops go. 1 is the usual, 0 has none of it. */
+export const WHIP = { on: true, much: 1, /** How long the weapon hangs back behind the body and the arm, as a share of the usual. */ lag: 1 };
 /** Who has it so far. The others follow one by one. */
-export const WHIPPED: ReadonlySet<WeaponName> = new Set(['moonsliver', 'frostfang', 'harvest_sickle', 'thorn_sword', 'greatsword', 'cloud_staff', 'acorn_maul', 'bellringer']);
+export const WHIPPED: ReadonlySet<WeaponName> = new Set(['moonsliver', 'frostfang', 'harvest_sickle', 'thorn_sword', 'greatsword', 'cloud_staff', 'acorn_maul', 'bellringer', 'acorn_shield', 'silver_shield']);
 
 /** When a strike sets off, how long it is on its way, how long it stays where it ended, and when it comes to rest, in milliseconds. */
-interface Strike { from: number; for: number; stays?: number; rest: number }
+interface Strike { from: number; for: number; stays?: number; rest: number; tracks?: Tracks; /** It is drawn back slower and slower until its weight hangs still, and comes down from there. With `tracks` it always does. */ hangs?: boolean; /** Where a blade that comes down from above is on its way back, when, and which way and how fast it goes there (for each millisecond). */ via?: { at: number; points: Points; goes: { yaw: number; elev: number } } }
+/** Where parts of the body are at which moments, for a strike in which each of them has a time of its own: [ms, where] one after another. Between two of them it goes in one curve. */
+export type Tracks = Partial<Record<PartOf, readonly (readonly [ms: number, at: number])[]>>;
 export interface Whipped {
   cut: Strike; /** The body and the blade of the cut at a moment of it. */ at: (ms: number) => Body;
   /** Where it goes if nothing follows. */ rests: Body;
@@ -25,7 +27,7 @@ export interface Whipped {
 const LEADS: Partial<Record<PartOf, number>> = { lz: 40, rz: 40, lturn: 40, rturn: 40, x: 38, z: 38, drop: 36, side: 34, lean: 30, bend: 26, twist: 30, give: 20, headYaw: 10, headLean: 6, headSide: 6, freeYaw: 8, freeElev: 4, freeFar: 4 };
 const BLADE: ReadonlySet<PartOf> = new Set(['yaw', 'elev', 'roll', 'far', 'armYaw', 'armElev', 'glow', 'hop']);
 /** lift: how much higher the blade is where a cut begins than in its middle, in radians, and leaves: the same where it ends. So it goes out low and comes back from above, in a loop. wide: how much further to the side that loop goes on while it already comes down. drag: how long the blade is behind the hand, in milliseconds, and most: how far at the most, in radians. out: how much further the arm reaches in the middle of a cut. */
-const LOOP = { lift: 0.55, leaves: 0.12, wide: 0.4, drag: 15, most: 0.75, out: 0.14 };
+const LOOP = { lift: 0.55, leaves: 0.12, wide: 0.4, drag: 24, most: 1.15, out: 0.14 };
 
 const curve = (a: number, b: number, sets: number, ends: number, t: number) => { const u = t * t, w = u * t; return (2 * w - 3 * u + 1) * a + (w - 2 * u + t) * sets + (3 * u - 2 * w) * b + (w - u) * ends; };
 /** Comes to rest at `to`, from `a` and as fast as it was. */
@@ -40,11 +42,17 @@ function lively(b: Body, much: number): Body {
 /** The strike itself for one part: when it sets off and ends, where, and how fast. */
 interface Leg { begins: number; ends: number; at: (ms: number) => number; a: number; b: number; sets: number; leaves: number }
 function legOf(p: PartOf, cut: Strike, at: (ms: number) => Body, sweeps: boolean): Leg {
+  const track = cut.tracks?.[p];
+  if (track) {
+    // With more lag everything but the weapon goes earlier.
+    const keys = track.map(([ms, v], i) => [Math.max(20 + i, ms - (WHIP.lag - 1) * LAGS), v] as const), way = through(keys), begins = keys[0]![0], ends = keys.at(-1)![0];
+    return { begins, ends, at: way, a: keys[0]![1], b: keys.at(-1)![1], sets: 0, leaves: 0 };
+  }
   const { much } = WHIP, end = cut.from + cut.for, long = Math.min(2.2, Math.max(0.8, cut.for / 74)), lift = sweeps ? much : 0;
   const q = (ms: number) => clamp((ms - cut.from) / cut.for), bowl = (ms: number) => { const side = 2 * q(ms) - 1; return lift * (side < 0 ? LOOP.lift : LOOP.leaves) * side ** 2; };
   let begins = cut.from, ends = end, way: (ms: number) => number;
   if (BLADE.has(p)) {
-    const later = (ms: number, of: 'armYaw' | 'armElev') => { const now = at(ms)[of]; if (!sweeps) return now; const early = at(Math.min(end - 0.01, ms + LOOP.drag * long * much))[of]; return now + Math.max(-LOOP.most, Math.min(LOOP.most, early - now)); };
+    const later = (ms: number, of: 'armYaw' | 'armElev') => { const now = at(ms)[of]; if (!sweeps) return now; const early = at(Math.min(end - 0.01, ms + LOOP.drag * long * much * WHIP.lag))[of]; return now + ahead(early - now); };
     way = p === 'elev' ? ms => at(ms).elev + bowl(ms) : p === 'armYaw' ? ms => later(ms, 'armYaw') : p === 'armElev' ? ms => later(ms, 'armElev') + bowl(ms) * 0.6
       : p === 'far' && sweeps ? ms => at(ms).far + LOOP.out * much * (Math.sin(Math.PI * q(ms)) ** 2) : ms => at(ms)[p];
   } else {
@@ -54,6 +62,18 @@ function legOf(p: PartOf, cut: Strike, at: (ms: number) => Body, sweeps: boolean
   }
   const last = ends - 0.01, dt = Math.min(2, (ends - begins) / 8);
   return { begins, ends, at: way, a: way(begins), b: way(last), sets: (way(begins + dt) - way(begins)) / dt, leaves: (way(last) - way(last - dt)) / dt };
+}
+
+/** How long that is, in milliseconds. */
+const LIES = 130;
+/** So far an arm is ahead of its blade, which it never leaves behind for more than a wrist can bend. */
+export const ahead = (far: number) => LOOP.most * Math.tanh(far / LOOP.most);
+/** So much earlier, in milliseconds. */
+const LAGS = 45;
+/** One curve through all of them, which never goes past one where it turns back. */
+function through(keys: readonly (readonly [number, number])[]): (ms: number) => number {
+  const speed = keys.map(([ms, v], k) => { const had = keys[k - 1], next = keys[k + 1]; if (!had || !next) return 0; const a = (v - had[1]) / (ms - had[0]), b = (next[1] - v) / (next[0] - ms); return a * b <= 0 ? 0 : 2 * a * b / (a + b); });
+  return ms => { let k = 0; while (k < keys.length - 2 && ms > keys[k + 1]![0]) k++; const [from, a] = keys[k]!, [to, b] = keys[k + 1]!, long = to - from; return curve(a, b, speed[k]! * long, speed[k + 1]! * long, clamp((ms - from) / long)); };
 }
 
 const held = (v: number, ms: number, cap: number) => Math.max(-cap, Math.min(cap, v * ms));
@@ -68,7 +88,9 @@ export function whipped({ cut, at, rests, next, sweeps, own, lofts }: Whipped, w
   const { much } = WHIP, began = near(was.free ? was : { ...was, freeFar: 1.03, free: 0 }, lively(at(cut.from), much)), calm = lively(rests, much);
   const parts = {} as Record<PartOf, (ms: number) => number>;
   for (const p of PARTS) {
-    const leg = legOf(p, cut, at, sweeps), from = began[p], most = mostOf(p, leg.a - from), fast = sped?.[p] ?? 0;
+    const leg = legOf(p, cut, at, sweeps), turn = Math.PI * 2, from = cut.tracks && p === 'armYaw' ? began[p] - Math.round((began[p] - leg.a) / turn) * turn : began[p], most = mostOf(p, leg.a - from), fast = sped?.[p] ?? 0;
+    // What comes down from above is stopped by the ground.
+    if (lofts && own && (p === 'yaw' || p === 'elev')) leg.leaves *= 0.12;
     // From standing the blade first goes up and then back, or it would come out the way it went in.
     const rises = sweeps && p === 'elev' ? 1.3 * much * (1 - clamp(Math.abs(sped?.yaw ?? 0) / 0.002)) : 0;
     const came = held(fast, leg.begins, most) + rises, sets = arrives(leg, leg.begins, most);
@@ -92,9 +114,16 @@ export function whipped({ cut, at, rests, next, sweeps, own, lofts }: Whipped, w
   // How fast the blade goes is taken over a few milliseconds.
   const spot = (at: (ms: number) => Points, ms: number, to: number): Points => { const a = at(ms), b = at(ms + to); return { yaw: a.yaw + (b.yaw - a.yaw) / Math.abs(to), elev: a.elev + (b.elev - a.elev) / Math.abs(to), roll: a.roll }; };
   const pointsOf = (c: Strike, of: (ms: number) => Body, across: boolean) => { const [yaw, elev, roll] = (['yaw', 'elev', 'roll'] as const).map(p => legOf(p, c, of, across)); return (ms: number): Points => ({ yaw: yaw!.at(ms), elev: elev!.at(ms), roll: roll!.at(ms) }); }, mineAt = pointsOf(cut, at, sweeps);
-  const comes = lofts ? loft(began, { yaw: began.yaw - (sped?.yaw ?? 0), elev: began.elev - (sped?.elev ?? 0), roll: began.roll }, mineAt(cut.from), spot(mineAt, cut.from, 2), cut.from) : null;
-  const end = cut.from + cut.for - 0.01, then = next?.lofts ? next : null, long = then ? then.begins - end : 0, thenAt = then && pointsOf(then.cut, then.at, then.sweeps), goes = then && thenAt && loft(mineAt(end), spot(mineAt, end, -4), thenAt(then.cut.from), spot(thenAt, then.cut.from, 2), long + then.cut.from);
-  const blade = (ms: number): Points | null => (comes && ms < cut.from ? comes(ms) : goes && ms > end ? goes(ms - end < long ? ms - end : long + 60 * (1 - Math.exp((end + long - ms) / 60))) : null);
+  // To where it hangs it goes further and further back, and comes forward only from there.
+  const deep = (c: Strike, of: (ms: number) => Points): [Points, Points] => { const at = of(c.from), on = spot(of, c.from, 6); return [at, c.tracks || c.hangs ? { yaw: 2 * at.yaw - on.yaw, elev: 2 * at.elev - on.elev, roll: at.roll } : on]; };
+  const comes = lofts ? loft(began, { yaw: began.yaw - (sped?.yaw ?? 0), elev: began.elev - (sped?.elev ?? 0), roll: began.roll }, ...deep(cut, mineAt), cut.from, !!(cut.tracks || cut.hangs)) : null;
+  // On the way back over a place of its own it is two curves that go over into each other.
+  const past = ({ points, goes }: NonNullable<Strike['via']>, ms: number): Points => ({ yaw: points.yaw + goes.yaw * ms, elev: points.elev + goes.elev * ms, roll: points.roll });
+  const viaTo = (v: NonNullable<Strike['via']>, c: Strike, of: (ms: number) => Points) => loft(v.points, past(v, -1), ...deep(c, of), c.from - v.at, true);
+  const up = lofts && cut.via && cut.via.at > 0 ? { to: loft(began, { yaw: began.yaw - (sped?.yaw ?? 0), elev: began.elev - (sped?.elev ?? 0), roll: began.roll }, cut.via.points, past(cut.via, 1), cut.via.at), on: viaTo(cut.via, cut, mineAt), at: cut.via.at } : null;
+  // What came down on the ground lies there with all its weight before it goes up again.
+  const struck = cut.from + cut.for - 0.01, end = struck + (own && lofts ? LIES : 0), then = next?.lofts ? next : null, long = then ? then.begins - end : 0, thenAt = then && pointsOf(then.cut, then.at, then.sweeps), { via } = then?.cut ?? {}, lies = mineAt(struck), left = end > struck ? lies : spot(mineAt, struck, -4), goes = then && thenAt && (via ? loft(lies, left, via.points, past(via, 1), long + via.at) : loft(lies, left, ...deep(then.cut, thenAt), long + then.cut.from, !!(then.cut.tracks || then.cut.hangs))), on = then && thenAt && via && viaTo(via, then.cut, thenAt), turns = via ? long + via.at : Infinity;
+  const blade = (ms: number): Points | null => (up && ms < cut.from ? (ms < up.at ? up.to(ms) : up.on(ms - up.at)) : comes && ms < cut.from ? comes(ms) : on && ms - end > turns ? on(Math.min(ms - end - turns, -via!.at)) : goes && ms > end ? goes(ms - end < long ? ms - end : long + 60 * (1 - Math.exp((end + long - ms) / 60))) : goes && ms > struck ? lies : null);
   return ms => { const out = {} as Body; for (const p of PARTS) out[p] = parts[p](ms); const mine = blade(ms); if (mine) { out.yaw = mine.yaw; out.elev = mine.elev; out.roll = mine.roll; } out.glow = at(ms).glow; out.free = mix(began.free, 1, clamp(ms / 70)); return out; };
 }
 

@@ -122,3 +122,35 @@ export function edelweissSpear(): Shape {
     piece(ball(), MOON, [0, y, 0], O, [0.075, 0.075, 0.055]), piece(ball(), shade, [0, y - 0.09, 0], O, [0.058, 0.05, 0.058]),
   ]) };
 }
+
+/** How far up a shield's middle is. */
+export const SHIELD_MIDDLE = 0.27;
+/** The ground rim of a round blade: it thins out to nothing, and comes to `tips` shallow points. Half of each point catches the light, and `side` picks which half this is. */
+function ground(inner: number, outer: number, point: number, thick: number, tips: number, side: 1 | -1): THREE.BufferGeometry {
+  const at: number[] = [], steps = 6, round = (a: number, far: number, z: number) => [Math.sin(a) * far, Math.cos(a) * far, z] as const;
+  for (let tip = 0; tip < tips; tip++) for (let i = 0; i < steps; i++) for (const face of [1, -1]) {
+    const [a, b] = [i, i + 1].map(n => ({ way: (tip + side * n / steps / 2) / tips * TAU, far: outer + point * (1 - n / steps) ** 1.7 })) as [{ way: number; far: number }, { way: number; far: number }];
+    const corners = [round(a.way, inner, thick * face), round(a.way, a.far, 0), round(b.way, b.far, 0), round(b.way, inner, thick * face)];
+    for (const k of side * face > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) at.push(...corners[k]!);
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+}
+/** Silver Shield: a round, shallow disc that flies as well as it covers, with a rim ground sharp like a blade, and a moonstone in a star of silver in its middle. It faces +z, like the Acorn Shield. */
+export function silverShield(): Shape {
+  const y = SHIELD_MIDDLE, faces = [Math.PI / 2, 0, 0] as const;
+  const ring = (wide: number, thick: number, deep: number, color: number) => piece(new THREE.TorusGeometry(wide, thick, 8, 36), color, [0, y, deep]);
+  const solid = join([
+    // Its curved face, darker toward the rim, and a wooden back.
+    lathe([[0, 0.095], [0.1, 0.088], [0.17, 0.066], [0.18, 0.02], [0, 0.02]], light, [0, y, 0], faces, 1, 32),
+    lathe([[0.165, 0.068], [0.24, 0.034], [0.285, 0], [0.24, -0.012], [0.165, 0.01]], body, [0, y, 0], faces, 1, 32),
+    lathe([[0, -0.012], [0.235, -0.012], [0.24, 0.012], [0, 0.03]], WOOD, [0, y, 0], faces, 1, 28),
+    piece(ground(0.25, 0.312, 0.034, 0.036, 8, 1), edge, [0, y, 0]), piece(ground(0.25, 0.312, 0.034, 0.036, 8, -1), light, [0, y, 0]), ring(0.252, 0.009, 0.034, shade), ring(0.172, 0.013, 0.066, shade),
+    ...Array.from({ length: 8 }, (_, i) => { const a = i / 8 * TAU, far = i % 2 ? 0.105 : 0.125; return piece(new THREE.ConeGeometry(0.026, i % 2 ? 0.08 : 0.13, 6), edge, [Math.sin(a) * far, y + Math.cos(a) * far, 0.084], [0, 0, -a], [1, 1, 0.5]); }),
+    // Bright studs between the rings show how fast it spins.
+    ...Array.from({ length: 4 }, (_, i) => { const a = (i + 0.5) / 4 * TAU; return piece(ball(), CREAM, [Math.sin(a) * 0.213, y + Math.cos(a) * 0.213, 0.05], O, [0.024, 0.024, 0.016]); }),
+    piece(ball(), MOON, [0, y, 0.1], O, [0.062, 0.062, 0.042]),
+    // The grip behind it.
+    rod([[0, y - 0.09, -0.01], [0, y - 0.05, -0.06], [0, y + 0.05, -0.06], [0, y + 0.09, -0.01]], 0.017, CREAM, 8),
+  ]);
+  return { solid: solid.translate(0, -y, 0).scale(1.06, 1.06, 1.06).translate(0, y, 0) };
+}

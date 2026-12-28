@@ -8,7 +8,7 @@ import { UNDER } from './one-flame';
 import { clamp } from '../../rules/numbers';
 
 /** lasts: how long a spot burns, in milliseconds. slow and fast: how quickly the tip has to move to leave any fire, and all of it, in tiles a second. */
-export const BLAZE = tuned('fire_pendant', 'Fire behind a swing', { lasts: 300, wide: 0.96, carry: 0.2, torn: 1, licks: 0.16, embers: 1, slow: 7, fast: 20 }, {
+export const BLAZE = tuned('fire_pendant', 'Fire behind a swing', { lasts: 300, wide: 0.96, carry: 0.2, torn: 1, licks: 0.16, embers: 0, slow: 7, fast: 20 }, {
   lasts: ['How long it burns, ms', 40, 900], wide: ['How much of the blade leaves fire', 0.1, 1], carry: ['Flies on with the blade', 0, 0.8], torn: ['How torn it is', 0, 2.5], licks: ['Tongues past the tip', 0, 0.6], embers: ['Embers', 0, 2], slow: ['Slowest swing that leaves fire', 0, 80], fast: ['Swing that leaves all of it', 5, 150],
 });
 
@@ -19,20 +19,28 @@ export interface Swung { wide: number; full: number; out: number; strong: number
 const FULL = 0.42;
 /** How long the air takes to hold fire back, in milliseconds. */
 const HELD = 90;
+/** How much of someone's own way the fire goes along with. The blow gives it its shape, and walking or a dash only bends it: at 0 they would draw it out into lines. */
+const RIDES = 0.65;
+/** How much sooner it goes out once the blade no longer feeds it, for each millisecond since then. */
+const STARVES = 8;
+/** Over how many tiles it runs out to a point where it begins or stops. */
+const RUNS_OUT = 0.6;
 
-const VERTEX = /* glsl */`${UNDER} in vec4 aWay; out vec4 vWay; void main() { vWay = aWay; vec4 v = viewMatrix*vec4(position, 1.); v.z -= .2; gl_Position = projectionMatrix*v; vUnder = under(position.y, -.2); }`;
+const VERTEX = /* glsl */`${UNDER} in vec4 aWay; in float aEnd; out vec4 vWay; out float vEnd; void main() { vWay = aWay; vEnd = aEnd; vec4 v = viewMatrix*vec4(position, 1.); v.z -= .2; gl_Position = projectionMatrix*v; vUnder = under(position.y, -.2); }`;
 /** vWay: tiles along the way of the tip, tiles from the tip toward the hand, how much of its time is over, and how strong it is. */
-const FIRE = /* glsl */`in vec4 vWay; in float vUnder; uniform float uLong, uTorn, uLicks, uEmbers, uMany, uFuller, uTaper;
+const FIRE = /* glsl */`in vec4 vWay; in float vUnder, vEnd; uniform float uLong, uTorn, uLicks, uEmbers, uMany, uFuller, uTaper;
 void main() {
   float s = vWay.x, y = vWay.y, old = clamp(vWay.z, 0., 1.), T = uTime; float strong = vWay.w; if (strong <= .01) discard;
-  // Long streaks that lie along the way, with finer ones in them. Each goes out in its own time, so it comes apart into tongues.
+  // Long streaks that lie along the way, with finer ones in them. They give it its colors.
   float streak = ns(vec2(s*1.5*uGrain + T*1.1, y*6.5*uGrain + 3.)), fine = ns(vec2(s*4.2*uGrain + T*3.4, y*11.*uGrain + 40.)), n = streak*.68 + fine*.32;
-  float lick = ns(vec2(s*3.2 + T*2.4, 4.)), outer = y + uLicks*lick*(.1 + 1.35*old), inner = uLong*(1. - .55*uTaper*pow(old, .6) + .34*uTorn*(ns(vec2(s*1.3 - T*.5, 8.)) - .5)*smoothstep(0., .4, old)) - y - .05;
-  float edge = min(outer/.13, inner/.3), h = min(1.05, edge) + uFuller*clamp(edge, 0., 1.) + (n - .5)*1.5*uTorn*(.3 + old) - old*1.12 - (1. - strong)*1.1;
-  // Late, only the longest streaks would be left, as thin lines. So gaps open along the way, and what is thin goes out first.
-  h -= smoothstep(.28, .75, old)*(.16 + 1.3*uTorn*smoothstep(.35, .75, ns(vec2(s*2.6*uGrain, 21.))));
+  float lick = ns(vec2(s*3.2 + T*2.4, 4.)), outer = y + uLicks*lick*(.1 + 1.35*old), inner = uLong*(1. - .55*uTaper*pow(old, .6) + .34*uTorn*(ns(vec2(s*1.3 - T*.5, 8.)) - .5)*smoothstep(0., .4, old)) - y - .05; inner = min(inner, vEnd - y - .02); // It ends by itself before the shape that it is drawn on does.
+  float edge = min(outer/.13, inner/.3), row = ns(vec2(y*2.4*uGrain + 3., s*.22 + T*.4)), h = min(1.05, edge) + uFuller*clamp(edge, 0., 1.) - old*1.05 - (1. - strong)*1.1;
+  // It goes out from its far end toward the blade, in some rows earlier than in others, which makes long tongues. A row never goes out in its middle first. So nothing ever comes off the fire.
+  h -= 2.8*smoothstep(0., .4, old - (.52 - .3*min(uTorn, 1.5)*(1. - 1.5*row)));
+  // The streaks only show inside of it, and never open a gap.
+  if (h > 0.) h = max(min(h, .07), h + (n - .5)*1.5*uTorn*(.3 + old)*smoothstep(.05, .5, h));
   // What is left of it at the end: a few embers.
-  vec3 c = cell(vec2(s*4.6 - T*.4, y*6.)); float big = .3*uEmbers*smoothstep(.3, .55, old)*(1. - smoothstep(.7, 1., old))*step(1. - .38*uMany, c.z), d = big - length((c.xy - vec2(s*4.6 - T*.4, y*6.))*vec2(1., .8));
+  vec3 c = cell(vec2(s*4.6 - T*.4, y*6.)); float big = .3*uEmbers*smoothstep(.3, .55, old)*(1. - smoothstep(.7, 1., old))*step(1. - .19*uMany, c.z); big = min(big, 6.*min(y + uLicks*1.45, vEnd - y)); float d = big - length((c.xy - vec2(s*4.6 - T*.4, y*6.))*vec2(1., .8));
   if (d > 0. && h <= 0. && y < uLong) h = .27 + 2.*d;
   heat(h*.95, uSolid, vUnder);
 }`;
@@ -51,11 +59,12 @@ function around(from: THREE.Vector3, to: THREE.Vector3, t: number, out: THREE.Ve
 export class Blaze {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly at = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * 6), 3); private readonly way = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * 8), 4);
+  private readonly end = new THREE.BufferAttribute(new Float32Array((STEPS + 1) * 2), 1);
   private all: Moment[] = [];
   constructor(paint: THREE.ShaderMaterial) {
     const shape = new THREE.BufferGeometry(), index: number[] = []; for (let i = 0; i < STEPS; i++) index.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2);
-    this.at.setUsage(THREE.DynamicDrawUsage); this.way.setUsage(THREE.DynamicDrawUsage);
-    shape.setAttribute('position', this.at); shape.setAttribute('aWay', this.way); shape.setIndex(index);
+    this.at.setUsage(THREE.DynamicDrawUsage); this.way.setUsage(THREE.DynamicDrawUsage); this.end.setUsage(THREE.DynamicDrawUsage);
+    shape.setAttribute('position', this.at); shape.setAttribute('aWay', this.way); shape.setAttribute('aEnd', this.end); shape.setIndex(index);
     this.mesh = new THREE.Mesh(shape, paint); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 8;
   }
   /** Which part of the picture it needs. */
@@ -76,33 +85,38 @@ export class Blaze {
         next.along = was.along + far; next.strong = much * how.strong * clamp((fast - BLAZE.slow) / Math.max(1, BLAZE.fast - BLAZE.slow));
       }
       all.push(next);
-    }
+    } else if (ms === was.ms) { was.pivot.copy(body); was.low.copy(from).sub(body); was.tip.copy(to).sub(body); } // The clock of a blow stops at a hit, while the blade goes on for one more picture. Without this the trail would come loose from it.
     while (all.length > MOST || (all.length > 2 && all[1]!.ms < ms - lasts)) all.shift();
     const newest = all.at(-1)!; this.mesh.visible = all.length > 1 && all.some(m => m.strong > 0.01);
     if (!this.mesh.visible) { if (newest.along > 100) all.length = 0; return 0; }
-    const long = newest.low.distanceTo(newest.tip), first = Math.max(all[0]!.ms, ms - lasts), lick = licks * 1.45 + 0.02; let k = 0;
+    const oldOf = (age: number) => Math.min(1, age < full ? FULL * age / full : FULL + (1 - FULL) * (age - full) / out), long = newest.low.distanceTo(newest.tip), first = Math.max(all[0]!.ms, ms - lasts), lick = licks * 1.45 + 0.02; let k = 0;
     for (let i = 0; i <= STEPS; i++) {
       const t = first + (ms - first) * i / STEPS; while (k < all.length - 2 && all[k + 1]!.ms < t) k++;
-      const p = all[k]!, q = all[k + 1]!, u = clamp((t - p.ms) / (q.ms - p.ms)), age = ms - t, old = age < full ? FULL * age / full : FULL + (1 - FULL) * (age - full) / out, strong = p.strong + (q.strong - p.strong) * u, along = p.along + (q.along - p.along) * u;
-      pivot.lerpVectors(p.pivot, q.pivot, u); around(p.low, q.low, u, low); around(p.tip, q.tip, u, tip);
+      const p = all[k]!, q = all[k + 1]!, u = clamp((t - p.ms) / (q.ms - p.ms)), age = ms - t, old = oldOf(age), strong = p.strong + (q.strong - p.strong) * u, along = p.along + (q.along - p.along) * u;
+      pivot.lerpVectors(p.pivot, q.pivot, u).lerp(body, RIDES); around(p.low, q.low, u, low); around(p.tip, q.tip, u, tip);
       // It goes on with the blade for a moment, and the air soon holds it back. So it stays closer behind a blade that is fast, and runs past one that stops.
       const on = BLAZE.carry * HELD * (1 - Math.exp(-age / HELD)); low.addScaledVector(b.lerpVectors(p.goesLow, q.goesLow, u), on); tip.addScaledVector(b.lerpVectors(p.goes, q.goes, u), on);
       // From a little past the tip down to where the blade begins. Fire rises as it goes out.
       const own = Math.max(0.05, low.distanceTo(tip)), up = 0.3 * how.rises * old ** 1.5, k0 = i * 2;
       a.copy(tip).addScaledVector(b.subVectors(tip, low), lick / own).add(pivot);
       this.at.setXYZ(k0, a.x, Math.max(0.03, a.y + up), a.z); low.add(pivot); this.at.setXYZ(k0 + 1, low.x, Math.max(0.03, low.y + up), low.z);
-      this.way.setXYZW(k0, along, -lick, old, strong); this.way.setXYZW(k0 + 1, along, own, old, strong);
+      this.way.setXYZW(k0, along, -lick, old, strong); this.way.setXYZW(k0 + 1, along, own, old, strong); this.end.setX(k0, own); this.end.setX(k0 + 1, own);
     }
-    // Where the blade goes straight at the eye or away from it, its way is only a thin line in the picture. No fire is better there than a spike.
+    // Where the blade goes straight at the eye or away from it, or along itself, its way is only a thin line in the picture. No fire is better there than a spike.
     const { at, way } = this; let was1 = 1;
     for (let i = 0; i <= STEPS; i++) {
       const k = Math.max(0, i - 2) * 2, l = Math.min(STEPS, i + 2) * 2, j = i * 2;
       a.set(at.getX(l) + at.getX(l + 1) - at.getX(k) - at.getX(k + 1), at.getY(l) + at.getY(l + 1) - at.getY(k) - at.getY(k + 1), at.getZ(l) + at.getZ(l + 1) - at.getZ(k) - at.getZ(k + 1));
       b.set(at.getX(j) - at.getX(j + 1), at.getY(j) - at.getY(j + 1), at.getZ(j) - at.getZ(j + 1)).cross(a); const size = b.length();
-      if (size > 1e-6) was1 = clamp((Math.abs(b.dot(eye)) / size - 0.2) / 0.3);
+      if (size > 1e-6) { const flat = clamp((Math.abs(b.dot(eye)) / size - 0.2) / 0.3), way1 = Math.sqrt(Math.max(1e-12, a.lengthSq() - a.dot(eye) ** 2)), own = Math.hypot(at.getX(j) - at.getX(j + 1), at.getY(j) - at.getY(j + 1), at.getZ(j) - at.getZ(j + 1)); const seen = Math.abs(b.dot(eye)) / way1; was1 = flat * clamp((seen / Math.max(own, 0.05) - 0.18) / 0.27) * clamp((seen - 0.14) / 0.2); }
       way.setW(j, way.getW(j) * was1); way.setW(j + 1, way.getW(j + 1) * was1);
     }
-    this.at.needsUpdate = this.way.needsUpdate = true;
+    // Where fire begins or stops along the way, it runs out to a point. It would end there in a straight line as long as the blade otherwise. Its newest end stays, because it joins the fire on the blade.
+    const runOut = (i: number, from: number) => { const most = way.getW(from * 2) + Math.abs(way.getX(i * 2) - way.getX(from * 2)) / RUNS_OUT; if (way.getW(i * 2) > most) { way.setW(i * 2, most); way.setW(i * 2 + 1, most); } };
+    way.setW(0, 0); way.setW(1, 0); for (let i = 1; i <= STEPS; i++) runOut(i, i - 1); for (let i = STEPS - 1; i >= 0; i--) runOut(i, i + 1);
+    // What no longer hangs together with the fire on the blade isn't fed any more, and goes out much sooner. So a trail never leaves patches in the air.
+    for (let i = STEPS, more = 0, gap = true; i >= 0; i--) { const age = (ms - first) * (1 - i / STEPS), burns = way.getW(i * 2) > 0.12; if (burns && gap) more = age * STARVES; gap = !burns; if (more > 0) { const old = oldOf(age + more); way.setZ(i * 2, old); way.setZ(i * 2 + 1, old); } }
+    this.at.needsUpdate = this.way.needsUpdate = this.end.needsUpdate = true;
     const u = this.mesh.material.uniforms; u.uLong!.value = long * wide; u.uTorn!.value = BLAZE.torn * how.torn; u.uLicks!.value = licks; u.uEmbers!.value = BLAZE.embers * how.embers; u.uMany!.value = how.many; u.uTaper!.value = 1 / Math.max(1, how.wide); u.uFuller!.value = Math.log2(how.thick) * 0.3;
     return newest.strong;
   }

@@ -20,7 +20,7 @@ const out3 = (t: number) => 1 - (1 - clamp(t)) ** 3;
 
 /** One ball of the cloud. `away` is its place from the middle, as a share of how far the cloud gets that way. */
 interface Puff { way: number; away: number; size: number; /** It thins out sooner or later than others, from 0 to 1. */ late: number; beat: number; turn: number }
-interface Cloud { x: number; z: number; opens: number; ends: number; reach: number[]; puffs: Puff[]; mist: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> }
+interface Cloud { x: number; z: number; size: number; opens: number; ends: number; reach: number[]; puffs: Puff[]; mist: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> }
 
 /** A heap of balls with a bright top, like a little thundercloud. They are drawn as one, so only the heap gets an ink line inside and out. */
 const LILAC = [0x9a72c4, 0xb48bd8, 0xcfaeea] as const, ACID = 0xc9ec6b, VENOM = 0xa45fdc;
@@ -46,7 +46,7 @@ const MIST = {
 float h1(vec2 p) { p = fract(p*vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.x*7.3); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.), f.x), f.y); }
 void main() { vec2 p = vAt*.95, bend = vec2(ns(p*1.1 + uTime*.22), ns(p*1.1 - uTime*.19 + 7.)) - .5; float n = ns(p + bend*1.7)*.65 + ns(p*2.3 - bend + uTime*.12)*.35;
-  float m = n*1.15 - smoothstep(.45, 1., vShare)*.62, a = smoothstep(.3, .34, m)*.24 + smoothstep(.5, .54, m)*.2;
+  float m = n*1.15 - smoothstep(.45, 1., vShare)*.62 - smoothstep(.86, .99, vShare)*.6, a = smoothstep(.3, .34, m)*.24 + smoothstep(.5, .54, m)*.2;
   gl_FragColor = vec4(mix(uDark, uPale, smoothstep(.5, .54, m)), a*uShow);
   #include <colorspace_fragment>
 }`,
@@ -84,9 +84,9 @@ function live(game: Game): Scene {
     clouds.delete(id);
   };
 
-  function add({ id, x, z, opens, ends }: Extract<BellstiltNews, { t: 'cloud' }>) {
+  function add({ id, x, z, opens, ends, size: grows }: Extract<BellstiltNews, { t: 'cloud' }>) {
     drop(id);
-    const at = { x, z }, now = performance.now(), reach = Array.from({ length: SIDES }, (_, i) => spread(game.land, at, (i / SIDES) * TAU)), list: Puff[] = [];
+    const at = { x, z }, now = performance.now(), reach = Array.from({ length: SIDES }, (_, i) => spread(game.land, at, (i / SIDES) * TAU, WIDE * grows)), list: Puff[] = [];
     // Evenly all over it. The largest are near the edge and show how far it goes. Those in the middle are small, so people in it stay in sight.
     for (let i = 0; i < PUFFS; i++) {
       const away = Math.sqrt((i + 0.5) / PUFFS), size = 0.17 + 0.15 * away ** 2;
@@ -94,7 +94,7 @@ function live(game: Game): Scene {
     }
     const mist = new THREE.Mesh(area(), wisps());
     mist.position.set(x, 0.3, z); mist.frustumCulled = false; mist.visible = false; group.add(mist);
-    clouds.set(id, { x, z, opens: now + opens, ends: now + ends, reach, puffs: list, mist });
+    clouds.set(id, { x, z, size: grows, opens: now + opens, ends: now + ends, reach, puffs: list, mist });
   }
 
   const turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), spot = new THREE.Vector3(), scale = new THREE.Vector3();
@@ -157,7 +157,7 @@ function live(game: Game): Scene {
         if (now >= c.ends) { drop(id); continue; }
         // Nothing on the ground warns of it: the Bellstilt itself hops.
         if (now < c.opens) continue;
-        const age = now - c.opens, open = out3(age / OPENS), left = clamp((c.ends - now) / FADES), out = reachAt(age), grown = (out / 3.2) ** 0.95;
+        const age = now - c.opens, open = out3(age / OPENS), left = clamp((c.ends - now) / FADES), out = reachAt(age) * c.size, grown = (out / 3.2) ** 0.95;
         fit(c.mist, c.reach, out * open); c.mist.visible = true;
         c.mist.material.uniforms.uTime!.value = (now / 1000) % 1000; c.mist.material.uniforms.uShow!.value = open * left;
         for (const p of c.puffs) {
@@ -165,7 +165,7 @@ function live(game: Game): Scene {
           const swells = smooth(clamp((age - p.late * 160) / 340)), fades = smooth(clamp((c.ends - now) / FADES * 1.6 - p.late * 0.6));
           const way = p.way + Math.sin(now / 2600 + p.beat) * 0.09 + age / 26_000, far = c.reach[((Math.round((way / TAU) * SIDES) % SIDES) + SIDES) % SIDES]!, size = p.size * 1.25 * grown * (1 + 0.1 * Math.sin(now / 700 + p.beat)) * swells * fades;
           // Its widest part stays on this side of a wall.
-          const away = Math.min(out * p.away, far - (far < WIDE ? p.size * 1.7 * Math.max(1, grown) : 0)) * open;
+          const away = Math.min(out * p.away, far - (far < WIDE * c.size ? p.size * 1.7 * Math.max(1, grown) : 0)) * open;
           if (size < 0.01 || away < 0) continue;
           lumps.push(matrix(c.x + Math.sin(way) * away, size * 0.55 + 0.24 + 0.06 * Math.sin(now / 900 + p.beat), c.z + Math.cos(way) * away, p.turn + now / 5000, size, size * 0.8));
         }

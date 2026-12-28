@@ -132,10 +132,12 @@ function shoreStones(wild: Wild, cx: number, cz: number): Stone[] {
 /** Flowers keep off paths. Beside dirt ones grass comes closer, and paint.ts thins it out there. */
 const byPath = (wild: Wild, x: number, z: number, layer: number) => { const path = wild.path(x, z), dirt = (wild.earthen ?? wild.path)(x, z); return path >= (dirt > path ? 1.1 : layer < LEADING ? 1.45 : 0.35); };
 
-/** Grows one chunk. Nothing takes root in or right beside what is solid. They come in layers, one plant a tile each time, so drawing fewer thins them evenly. */
-export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number, z: number) => number, around: readonly Solid[], layers: number): Bed {
+/** Grows one chunk. Nothing takes root in or right beside what is solid. They come in layers, one plant a tile each time, so drawing fewer thins them evenly.
+ * gone: where stumps were that people took away. Only grass comes up there, and what grows around it stays as it was. */
+export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number, z: number) => number, around: readonly Solid[], layers: number, gone: readonly Solid[] = []): Bed {
   // Only what reaches into this chunk matters, and looking through the rest for every plant takes long. No plant keeps further off than a tile.
-  const solids = around.filter(({ x, z, r }) => x + r > cx * CHUNK - 1 && z + r > cz * CHUNK - 1 && x - r < (cx + 1) * CHUNK + 1 && z - r < (cz + 1) * CHUNK + 1);
+  const reaches = ({ x, z, r }: Solid) => x + r > cx * CHUNK - 1 && z + r > cz * CHUNK - 1 && x - r < (cx + 1) * CHUNK + 1 && z - r < (cz + 1) * CHUNK + 1;
+  const solids = around.filter(reaches), plain = gone.filter(reaches);
   const data = new Uint16Array(CHUNK * CHUNK * layers * NUMBERS), upTo = [0];
   // Lilies stay on still water. A fast river has none.
   const stream = wild.river?.ride ? wild.river.course.filter(p => p[0] > cx * CHUNK - 6 && p[0] < (cx + 1) * CHUNK + 6 && p[1] > cz * CHUNK - 6 && p[1] < (cz + 1) * CHUNK + 6) : [];
@@ -148,7 +150,7 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
   /** Wide plants keep further off, so that their leaves don't cut into a stone beside them. */
   const fits = (kind: PlantKind, x: number, z: number, size: number) => {
     const wide = kind === 'boulder' ? stoneWide(size) * 0.8 : SIZES[kind][0] * (kind === 'grass' ? 0.15 : 0.4), free = (s: Solid) => (s.x - x) ** 2 + (s.z - z) ** 2 > (s.r + wide) ** 2;
-    return solids.every(free) && (kind === 'boulder' || stones.every(free));
+    return solids.every(free) && (kind === 'grass' || plain.every(free)) && (kind === 'boulder' || stones.every(free));
   };
   let n = 0;
   for (let layer = 0; layer < layers; layer++) {

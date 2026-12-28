@@ -70,7 +70,7 @@ function strike(adventure: Adventure, player: Player, thing: Thing, late: number
 function isClear(adventure: Adventure, rock: Thing) {
   for (const p of adventure.players.values()) if (far(p, rock) < CLEAR) return false;
   const x = Math.floor(rock.x), z = Math.floor(rock.z);
-  for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) for (const t of adventure.land.thingsOn(x + dx, z + dz)) if (t !== rock && t.kind !== 'ore_rock' && (solidRadius(t) > 0 || t.kind === 'door' || t.kind === 'gem_plant' || t.kind === 'floor') && far(t, rock) < CLEAR) return false;
+  for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) for (const t of adventure.land.thingsOn(x + dx, z + dz)) if (t !== rock && t.kind !== 'ore_rock' && (solidRadius(t) > 0 || t.kind === 'door' || t.kind === 'stone_gate' || t.kind === 'gem_plant' || t.kind === 'floor') && far(t, rock) < CLEAR) return false;
   return true;
 }
 

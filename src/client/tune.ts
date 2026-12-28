@@ -11,7 +11,7 @@ export interface Knob { item: ItemId; part: string; key: string; name: string; m
 
 const all: Knob[] = [];
 /** These look the same as another one, and show its sliders. */
-const SAME: { readonly [I in ItemId]?: ItemId } = { clover_boots: 'leather_boots', queen_bee: 'firefly', balm_leaf: 'firefly', buckle: 'firefly', axe_amber: 'axe_stone', axe_silver: 'axe_stone', pick_amber: 'pick_stone', pick_silver: 'pick_stone' };
+const SAME: { readonly [I in ItemId]?: ItemId } = { clover_boots: 'leather_boots', queen_bee: 'firefly', balm_leaf: 'firefly', buckle: 'firefly', slingshot: 'echo_shell', axe_amber: 'axe_stone', axe_silver: 'axe_stone', pick_amber: 'pick_stone', pick_silver: 'pick_stone' };
 export const knobsOf = (item: ItemId): readonly Knob[] => all.filter(k => k.item === (SAME[item] ?? item));
 
 const nice = (much: number) => { const ten = 10 ** Math.floor(Math.log10(much)), n = much / ten; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * ten; };

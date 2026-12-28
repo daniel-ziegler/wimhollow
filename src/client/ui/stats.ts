@@ -11,9 +11,11 @@ import { GRUDGE, TAUNT } from '../../rules/features/grudges';
 import { BALM, mendsWith, staffOf } from '../../rules/features/healing';
 import { HEART_KINDS } from '../../rules/features/health';
 import { KNIVES } from '../../rules/features/offhands';
-import { GUARD } from '../../rules/features/shield';
-import { isQuiver, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
+import { givesOf, GUARD, lessBy } from '../../rules/features/shield';
+import { ENERGIES, holdsOf } from '../../rules/spirit';
+import { energyIn, isPast, isQuiver, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
 import { numbersOf, plain } from './numbers';
+import { aboutRight, rightKnown } from './right-known';
 
 /** One line of the table. much: for comparing. less: the smaller one is better. */
 export interface Stat { name: string; value: string; much?: number; less?: true }
@@ -30,6 +32,8 @@ const glow: Stat = { name: GLOWS, value: `+${percent(GLOW.stronger - 1)} for ${s
 const mark = (text: string, now: number, was: number | undefined, less = false) => { const by = Math.round((now - (was ?? 0)) * 100); return by ? `<b class="${by > 0 !== less ? 'better' : 'worse'}">${text}</b>` : text; };
 const list = (all: readonly number[], was: readonly number[] = []) => all.map((n, i) => mark(String(n), n, was[i])).join(', ');
 const health = (much: number): Stat => ({ name: HEALTH, value: `+${much}`, much });
+/** What a shield gives as long as it is worn. */
+const worn = (item: ItemId): Stat[] => { const gives = givesOf(item); return [health(gives.health), { name: 'Armor', value: `+${gives.armor} <small>(hits deal ${percent(lessBy(gives.armor))} less damage)</small>`, much: gives.armor }]; };
 
 /** The table of one piece as `piece` has it. */
 function gear(piece: SlotBuild): Stat[] {
@@ -52,12 +56,15 @@ function gear(piece: SlotBuild): Stat[] {
       ...(n.heals ? [combo(HEALING, once ? `${list(heals.slice(-1), was.heals?.slice(-1))} with the last hit` : list(heals, was.heals), healed, a(sum(was.heals ?? []), was.time))] : []), ...balm(`every ${seconds(BALM.wait)}`),
       { name: REACH, value: reaches }, ...(piece.quicker === 1 ? [] : [{ name: 'Speed', value: mark(`${piece.quicker > 1 ? '+' : '−'}${percent(Math.abs(piece.quicker - 1))}`, piece.quicker, 1) }]),
       ...(mendsWith(piece) ? [glow] : []), ...(hearts ? [health(hearts * HEART_KINDS[0].adds)] : []),
+      ...(isShield(item) ? [...worn(item), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, { name: 'Perfect Block’s cooldown', value: seconds(GUARD.wait / piece.quicker) }] : []),
     ];
   }
   const { pace = 1 } = itemInfo(item).dash ?? {};
   const dash = (): Stat[] => [{ name: 'Dash', value: `${tiles(sum(DASH.steps))}${n.charges! > was.charges! ? `, <b class="better">${n.charges} in a row</b>` : ''}` }, cooldown(), ...(pace > 1 ? [{ name: 'Movement speed', value: `+${percent(pace - 1)}`, much: pace }] : [])];
-  switch (item) {
-    case 'acorn_shield': return [health(GUARD.health), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, cooldown('Perfect Block’s cooldown'),
+  const energy = energyIn(item);
+  if (energy) { const { fights, calm } = ENERGIES[energy], most = holdsOf(energy, piece.holds), flow = (much: number) => `${mark(`${round(much * piece.quicker)}`, piece.quicker, 1)} a second`; return [{ name: 'Energy', value: `${most}`, much: most }, { name: 'In a fight', value: `+${flow(fights)}`, much: fights * piece.quicker }, { name: 'Out of one', value: `+${flow(calm)}`, much: calm * piece.quicker }]; }
+  switch (item as ItemId) {
+    case 'acorn_shield': return [...worn(item), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, cooldown('Perfect Block’s cooldown'),
       { name: 'Perfect Block hits', value: `${list(n.deals!, was.deals)}, within ${long(GUARD.reach)}` }, ...jumps, ...healing(' each, on a Perfect Block'), ...balm(`${n.heals ? 'around you' : 'around you, on a Perfect Block'}`),
       { name: 'Taunts', value: `${tiles(TAUNT.reach)} around, for ${seconds(TAUNT.lasts * piece.efficacy)}` }, { name: 'Taunt’s cooldown', value: seconds(TAUNT.wait) }, { name: 'Grudge', value: `+${percent(GRUDGE.shielded - 1)} from your attacks` }];
     case 'silver_knives': return [...damage(' each'), ...jumps, { name: 'Knives', value: String(KNIVES.most) }, { name: 'Main hand', value: `+${percent(KNIVES.each * piece.efficacy)} damage for each knife in the enemy` }, { name: REACH, value: long(KNIVES.reach) }, cooldown('Between throws')];
@@ -76,7 +83,7 @@ function seed(item: ItemId): Stat[] {
 export const statsOf = (item: ItemId, piece: SlotBuild = plain(item)): Stat[] => (isQuiver(item) ? [] : itemInfo(item).wear ? gear(piece) : seed(item));
 
 // ---- what this person has ----
-let who: () => { worn: Worn; recipes: ReadonlySet<RecipeId>; bag: Readonly<Items> } | null = () => null;
+let who: () => { worn: Worn; recipes: ReadonlySet<RecipeId>; bag: Readonly<Items>; intro?: boolean } | null = () => null;
 export const statsFor = (person: typeof who) => { who = person; };
 let made: () => Build | null = () => null;
 /** What the board makes of what this person wears. */
@@ -90,10 +97,10 @@ export const sews = () => (who()?.bag.needle ?? 0) > 0;
 const ORDER = [DAMAGE, JUMPS, HEALING, '', REACH, 'Speed', GLOWS, HEALTH];
 /** The table as HTML. Beside a number: how much more or less than what is worn in the same place. */
 export function statTable(item: ItemId): string {
-  const { wear } = itemInfo(item), worn = wear ? who()?.worn[wear] ?? null : null, stats = statsOf(item, (worn === item && pieceNow(item)) || undefined);
+  const { wear } = itemInfo(item), worn = wear ? who()?.worn[wear] ?? null : null, told = (stats: Stat[]) => (rightKnown() ? stats : stats.filter(s => !aboutRight(s.name))), stats = told(statsOf(item, (worn === item && pieceNow(item)) || undefined));
   if (!stats.length) return '';
   // Compared as they are by themselves, because the patches would work on either.
-  const theirs = worn && worn !== item ? statsOf(worn) : null;
+  const theirs = worn && worn !== item ? told(statsOf(worn)) : null;
   // What you would lose shows too.
   const lost = (theirs ?? []).filter(o => o.much !== undefined && !o.less && !stats.some(s => s.name === o.name)).map((o): Stat => ({ name: o.name, value: 'none', much: 0 }));
   const place = ({ name }: Stat) => { const at = ORDER.indexOf(name); return at < 0 ? ORDER.length : at; }, all = [...stats, ...lost].sort((a, b) => place(a) - place(b));
@@ -111,7 +118,7 @@ export function statTable(item: ItemId): string {
 }
 /** What people make from it: the recipes they know by name, and how many more there are. */
 export function usesOf(item: ItemId): string {
-  const uses = RECIPE_IDS.filter(id => listItems(RECIPES[id].needs).some(([need]) => need === item)), known = uses.filter(id => who()?.recipes.has(id)), more = uses.length - known.length;
+  const uses = RECIPE_IDS.filter(id => !isPast(id) && listItems(RECIPES[id].needs).some(([need]) => need === item)), known = uses.filter(id => who()?.recipes.has(id)), more = uses.length - known.length;
   if (!uses.length) return '';
   const names = known.map(id => ITEMS[RECIPES[id].makes].name);
   return `Makes ${[...names, ...(more ? [`${more} ${names.length ? 'more ' : ''}${more === 1 ? 'thing' : 'things'} you have no recipe for yet`] : [])].join(', ').replace(/, ([^,]*)$/, ' and $1')}.`;

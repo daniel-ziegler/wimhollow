@@ -4,7 +4,7 @@ import { Adventure, NEW_ADVENTURE, type Note, type SavedAdventure } from '../src
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { IMP } from '../src/rules/features/imps';
 import { BASE } from '../src/rules/features/waves-paths';
-import { countAs, DEFENDED, EACH_MORE, RAID_AT, raidCount, WAVES, type WaveNews } from '../src/rules/features/waves';
+import { countAs, DEFENDED, EACH_MORE, RAID_AT, raidCount, RAIDS, WAVES, type WaveNews } from '../src/rules/features/waves';
 import { contents } from '../src/rules/features/storage';
 import { Paths, straight, stuffAround } from '../src/rules/features/waves-paths';
 import { Land } from '../src/rules/land';
@@ -14,6 +14,8 @@ import type { Thing, ThingKind, ThingState } from '../src/rules/things';
 import { placeOf } from '../src/rules/spots';
 import { World, type Player } from '../src/rules/world';
 
+// Paused in the game for now, but the code has to go on working.
+RAIDS.on = true;
 const SIZE = 70, MID = SIZE / 2;
 const field: WorldMap = { size: SIZE, scenery: [], spawn: { x: MID, z: MID }, tiles: Array(SIZE * SIZE).fill('grass') };
 type Seen = { id: number; x: number; z: number; state: number; kind: number };

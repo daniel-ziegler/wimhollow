@@ -2,7 +2,7 @@
 // Nothing here is a finished picture for one weapon. A hit is put together from four things, and a new weapon needs only its line in client/makings/matter.ts:
 //   how it hits (`wayOf`) and which way the weapon really went, what it is made of (MATERIALS there), what powers it (POWERS there), and how heavy the blow is.
 // The element is no second effect on top. It works on the material: metal gets hot and cools down again, thistle catches fire and burns away, lightning jumps from one splinter to the next, and life lets the pieces float and glow.
-// There are three ways of showing it, and the game has none of them yet: it draws `star`, which is in combat.ts. ?test=feel switches between them, and every number in HIT_LOOKS is a slider there.
+// There are three ways of showing it. The game has `splinters`, and `star` is the one from before, in combat.ts. ?test=feel switches between them, and every number in HIT_LOOKS is a slider there.
 import * as THREE from 'three';
 import { kinOf, moveIn, WEAPONS, type WeaponName } from '../../../rules/features/combat';
 import { clamp, mix } from '../../../rules/numbers';
@@ -12,6 +12,7 @@ import type { Game } from '../../game';
 import { linear, NOISE } from '../../pack/field';
 import { ALL, LOOK, type Element } from '../../pack/look';
 import { wielded } from '../people';
+import { ROOM, SPARE } from '../room';
 import type { Bits } from './bits';
 import { FACING } from './combat';
 import { throwOff } from './hit-marks';
@@ -22,15 +23,16 @@ import { acrossOf, BLUNT, CUT, LIGHT, STAB, wayOf, type Way } from '../../making
 export type HitLook = 'star' | 'splinters' | 'edge' | 'splash';
 /** size: how big it is, in tiles from its middle. last: milliseconds. pieces: how many fly off, before heavy blows and crowds change that. fast: how fast they are. power: how much the element does to the material. finish: how much bigger the last blow of a combo is. heavy: how much of a heavy blow's weight shows. squeeze: how far the enemy is pressed together along the blow. crowd: how much less there is for each one more that the same swing hits. */
 export interface HitNumbers { size: number; last: number; pieces: number; fast: number; power: number; finish: number; heavy: number; squeeze: number; crowd: number }
+/** Tobias set those of the splinters on 28 December 2026, together with PARTS in client/makings/mix.ts, which makes the pieces far fewer. */
 export const HIT_LOOKS: Record<HitLook, HitNumbers> = {
   star: { size: 1, last: 180, pieces: 0, fast: 1, power: 1, finish: 1, heavy: 0.6, squeeze: 0, crowd: 0 },
-  splinters: { size: 0.9, last: 150, pieces: 18, fast: 1.15, power: 1, finish: 1.35, heavy: 0.5, squeeze: 0.12, crowd: 0.09 },
+  splinters: { size: 0.61, last: 95, pieces: 14, fast: 1.35, power: 1, finish: 1.3, heavy: 0.5, squeeze: 0.1, crowd: 0.08 },
   edge: { size: 0.95, last: 300, pieces: 8, fast: 0.8, power: 1, finish: 1.3, heavy: 0.4, squeeze: 0.14, crowd: 0.06 },
   splash: { size: 1.3, last: 330, pieces: 7, fast: 1, power: 1, finish: 1.3, heavy: 0.4, squeeze: 0.16, crowd: 0.07 },
 };
-export const HIT_NAMES: Record<HitLook, string> = { splinters: 'Splinters', edge: 'Bite of the blade', splash: 'Splash', star: 'Star (today)' };
+export const HIT_NAMES: Record<HitLook, string> = { splinters: 'Splinters', edge: 'Bite of the blade', splash: 'Splash', star: 'Star (before)' };
 /** The look that is drawn now. Only ?test=feel changes it. */
-export const hitLook: { now: HitLook } = { now: 'star' };
+export const hitLook: { now: HitLook } = { now: 'splinters' };
 
 const WORDS: Record<keyof HitNumbers, readonly [name: string, min: number, max: number, step: number]> = {
   size: ['Size', 0.2, 2, 0.01], last: ['How long it stays', 60, 900, 5], pieces: ['Pieces that fly off', 0, 40, 1], fast: ['How fast they fly', 0.2, 2.5, 0.05], power: ['How much the element does', 0, 2, 0.05],
@@ -49,12 +51,12 @@ const NEEDLE = 0, SPINE = 1, FLUFF = 2, DOT = 3, ARC = 4, EDGE = 5, SPLASH = 6, 
 const SHREDS: Record<Shred, number> = { needle: NEEDLE, spine: SPINE, fluff: FLUFF, dot: DOT, chip: CHIP, shard: SHARD, petal: LEAF };
 const MOST = 260;
 const VERTEX = `in vec3 aAt, aX, aY; in vec4 aHow, aMore; out vec2 vP; flat out vec2 vHalf; flat out vec4 vHow, vMore;
-void main() { vHalf = vec2(length(aX), length(aY)); vP = position.xy*vHalf; vHow = aHow; vMore = aMore;
+void main() { vec2 at = position.xy*${SPARE}; vHalf = vec2(length(aX), length(aY)); vP = at*vHalf; vHow = aHow; vMore = aMore;
   // Drawn a little closer than it is, so that whoever was hit doesn't hide it. Trees and people in front still do.
-  vec4 v = viewMatrix*vec4(aAt + aX*position.x + aY*position.y, 1.); v.z += .62; gl_Position = projectionMatrix*v; }`;
+  vec4 v = viewMatrix*vec4(aAt + aX*at.x + aY*at.y, 1.); v.z += .62; gl_Position = projectionMatrix*v; }`;
 // p is in tiles, and x goes along the way of the piece or the weapon. vHow: shape, how much of its time is over, a number of its own, how it hits. vMore: material, element (-1 for none), how strong that is, whether it burns away.
 // D says how far inside a point is, L how bright the material is there from 0 to 1, and K how hot.
-const FRAGMENT = `precision highp float; in vec2 vP; flat in vec2 vHalf; flat in vec4 vHow, vMore; out vec4 o; uniform float uTime; uniform vec3 uMatter[${MATERIAL_IDS.length * 4}], uPower[${ALL.length * 4}]; uniform float uRough[${MATERIAL_IDS.length}]; ${NOISE}
+const FRAGMENT = `precision highp float; in vec2 vP; flat in vec2 vHalf; flat in vec4 vHow, vMore; out vec4 o; uniform float uTime; uniform vec3 uMatter[${MATERIAL_IDS.length * 4}], uPower[${ALL.length * 4}]; uniform float uRough[${MATERIAL_IDS.length}]; ${NOISE} ${ROOM}
 float out3(float t) { t = 1. - clamp(t, 0., 1.); return 1. - t*t*t; }
 float ease(float t) { return smoothstep(0., 1., t); }
 float D, L, K; int matter; bool thorny;
@@ -77,7 +79,7 @@ void main() {
     float a = abs(u.x + .15), f = max(0., 1. - a/(u.x < -.15 ? .85 : 1.15)); D = (f*shrink - abs(u.y))*vHalf.y; float turn = sin(q*26. + seed*40.);
     L = u.y*sign(turn) > 0. ? .95 : turn*turn > .5 ? .6 : .35; K += .25*u.x;
   } else if (shape == ${SPINE}) {
-    float c = u.y + .35*(u.x*u.x - .4), f = pow(max(0., .5 - .5*u.x), .7); D = (f*.8*shrink - abs(c))*vHalf.y; L = c > .05 ? .45 : .1; if (u.x > .45) L = .7;
+    float c = u.y + .35*(u.x*u.x - .4), f = pow(max(0., .5 - .5*u.x), .7); D = (f*.8*shrink - abs(c))*vHalf.y; L = c > .05 ? .45 : .1; if (u.x > .45) L = .7; D = min(D, (1. + u.x)*vHalf.x);
   } else if (shape == ${FLUFF}) {
     // A tuft of down: fine hairs that open from one point.
     vec2 h = vec2(u.x + .75, u.y); float a = atan(h.y, h.x), r = length(h), open = .45 + .6*ease(q*4.), i = a/open*4.; float hair = .5 - abs(fract(i + .5) - .5), tall = 1.6 - .28*abs(floor(i + .5))*.6;
@@ -140,7 +142,7 @@ void main() {
       float t = q*1.1 + (L - .5)*.6 + (n - .5)*.35; if (t*power > .25) c = t > .95 ? uPower[b + 3] : t > .6 ? uPower[b + 2] : uPower[b + 1];
     }
   }
-  a = smoothstep(0., w, D); o = vec4(screen(c), a);
+  a = smoothstep(0., w, D)*room(u/${SPARE}); o = vec4(screen(c), a);
 }`;
 
 /** A piece on its way, or one of the large shapes, which stay with the enemy (`on`). x and y: its two half sides, in tiles in the world. */

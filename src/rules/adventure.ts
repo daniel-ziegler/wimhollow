@@ -6,7 +6,7 @@ import { FEATURES, type Feature, type FeatureName } from './features';
 import { settled, slotsOf } from './features/bag';
 import { leave } from './features/storage';
 import type { GoneId } from './gone-items';
-import { holds, listItems, roomFor, type ItemId, type Items, type RecipeId } from './items';
+import { holds, listItems, isPast, roomFor, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
 import { spotFor, type Place } from './spots';
@@ -143,7 +143,9 @@ export class Adventure {
     this.host.tell({ t: 'bag', bag }, player);
   }
 
-  knows(recipe: RecipeId) { return this.recipes.has(recipe); }
+  knows(recipe: RecipeId) { return this.recipes.has(recipe) && !isPast(recipe); }
+  /** Also of a recipe that the newer kind of gear left out. Only for older-gear.ts. */
+  knew(recipe: RecipeId) { return this.recipes.has(recipe); }
   /** Teaches everyone. Returns false if they knew it already. */
   learn(recipe: RecipeId): boolean {
     if (this.recipes.has(recipe)) return false;
@@ -211,7 +213,7 @@ export class Adventure {
 
   // ---- for whoever runs the world ----
   /** What someone needs to know when they arrive. */
-  welcome(player: Player) { return { things: [...this.things.values()], bag: this.bag(player), recipes: [...this.recipes] }; }
+  welcome(player: Player) { return { things: [...this.things.values()], bag: this.bag(player), recipes: [...this.recipes].filter(id => !isPast(id)) }; }
   /** Call after the welcome is sent. */
   joined(player: Player) { for (const feature of this.features) this.guarded(feature, 'joined', () => feature.joined?.(this, player)); }
   left(player: Player) {

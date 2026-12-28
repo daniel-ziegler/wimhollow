@@ -2,6 +2,7 @@
 // While a combo is stronger because of it, that light stays on the blade, and each of its hits throws sparks in the patch's color. Only you see your own.
 import * as THREE from 'three';
 import type { BetweenNews } from '../../../rules/features/between';
+import type { ChainNews } from '../../../rules/features/chains';
 import { WEAPONS } from '../../../rules/features/combat';
 import type { ItemId, WearSlot } from '../../../rules/items';
 import { fightOf } from '../../fight';
@@ -13,7 +14,7 @@ import { tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
 
 /** From the bright middle to the edge, as the patches themselves look. */
-const COLORS: { readonly [I in ItemId]?: readonly string[] } = { firefly: ['#fffff0', '#dcff78', '#b4e04a', '#8fbf2e'], queen_bee: ['#fff7c3', '#ffc93d', '#f2a531', '#d98a1c'], balm_leaf: ['#f3ffd8', '#8fe07a', '#5fc77a', '#3f9c52'], buckle: ['#f4fffc', '#a6f3e8', '#3dbcc4', '#17697c'] };
+const COLORS: { readonly [I in ItemId]?: readonly string[] } = { firefly: ['#fffff0', '#dcff78', '#b4e04a', '#8fbf2e'], queen_bee: ['#fff7c3', '#ffc93d', '#f2a531', '#d98a1c'], balm_leaf: ['#f3ffd8', '#8fe07a', '#5fc77a', '#3f9c52'], woodpecker: ['#fff3e0', '#ff7a66', '#e0413f', '#9c2b30'], crow_feather: ['#eef0ff', '#a9aef0', '#6d6fa3', '#4a4a72'], hedgehog: ['#fff3dc', '#e8c9a0', '#b98a5e', '#7a5240'], slingshot: ['#fffbe0', '#ffd968', '#e0a04a', '#b5764a'], firecracker: ['#fffbe0', '#ffc93f', '#ff6a4a', '#e0413f'], domino: ['#ffffff', '#fdf3da', '#f0a0a8', '#e0566a'], snowball: ['#ffffff', '#d3f0ff', '#8cc6e0', '#6cb4d6'], jam_jar: ['#fff0f4', '#ff8fa8', '#d0406a', '#8a2444'], echo_shell: ['#fff5f0', '#ffc6ba', '#f0908c', '#b85f68'], buckle: ['#f4fffc', '#a6f3e8', '#3dbcc4', '#17697c'] };
 const PLAIN = COLORS.firefly!;
 /** In milliseconds: how many lights one on its way leaves behind itself, and how long a blow still counts after the server says that the strength is used up, because it shows a moment later. */
 const TAIL = 6, GRACE = 380;
@@ -51,9 +52,17 @@ function live(game: Game): Scene {
     group, early: true,
     welcome() { all = []; lights = []; charged = null; ring.visible = false; },
     news(news) {
-      const m = news as BetweenNews, now = performance.now();
+      const m = news as BetweenNews | ChainNews, now = performance.now();
       if ('lit' in m) {
         if (m.lit.includes('weapon')) charged = { item: gave, until: Infinity }; else if (charged) charged.until = Math.min(charged.until, now + GRACE);
+        return;
+      }
+      if ('chain' in m) {
+        // From one patch to the next: a spark on you in the color of each, so that a chain can be followed. Where it uses gear, a light flies there.
+        const { back, front, item } = m.chain, me = game.people.get(game.you), from = back && place(back, new THREE.Vector3()), colors = colorsOf(item);
+        if (!me) return;
+        const start = from ?? new THREE.Vector3(me.shown.x, 0.95, me.shown.z);
+        if (front) lights.push({ from: back ?? 'weapon', to: front, at: now, start, colors, left: 0 }); else sparks.throw(start.x, start.y, start.z, Math.random() * 6.28, 9, 1, colors, 6);
         return;
       }
       if (!('moment' in m)) return;

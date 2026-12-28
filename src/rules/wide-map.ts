@@ -22,6 +22,8 @@ export const WIDE_DIRT: Layout['dirt'] = [
   // To Honeywood in the east.
   [[181, 119.4], [190.6, 114], [201, 113.4], [212, 117], [224, 118.6], [234, 121.4]],
 ];
+/** The same since `wide-10`, without the two that led new players away near the start, because Becca wants nothing to distract them there. The way to Thistle Down begins far off in the woods now, and none leads to the imp camp. */
+export const CALM_DIRT: Layout['dirt'] = [WIDE_DIRT[0]!, WIDE_DIRT[1]!, WIDE_DIRT[3]!.slice(6), WIDE_DIRT[4]!];
 /** Ponds in the forest that nobody had seen before. */
 export const WIDE_PONDS: Layout['ponds'] = [
   [[24.15, 250.0], [23.81, 251.87], [22.54, 253.74], [20.0, 254.89], [17.23, 254.08], [16.04, 251.94], [15.83, 250.0], [16.5, 248.28], [17.52, 246.35], [20.0, 244.96], [23.03, 245.54], [23.99, 248.04]],
@@ -51,6 +53,9 @@ export const WIDE_PONDS: Layout['ponds'] = [
 ];
 /** Where the Seamantis hangs. */
 export const WIDE_GLADE = { x: 158, z: 131, radius: 12 };
+/** Where she hangs since `wide-9`: 7 tiles from the stone path, so that whoever walks along it sees her, on a phone too. The older glade stays open below it.
+ * `edge`: a spot on the path, and which way it is from there to her. What grows on the other side of the path stays. */
+export const NEAR_GLADE = { x: 164, z: 119.7, radius: 12, edge: { x: 163.6, z: 112, toX: -0.371, toZ: 0.928 } };
 
 type Point = readonly [x: number, z: number];
 /** Ground that a hedge of roses closes off all around, and the ways through it. */
@@ -117,8 +122,10 @@ export const PUZZLE_ROOM: { readonly gardens: readonly Point[]; readonly cairns:
 export const WIDE_GARDENS: { readonly [board: string]: Point } = {
   // On the first trail, between the start and the ruin. The first three gardens lie just outside it, 31 to 64 tiles from the start.
   dawn: [59, 74.5],
-  // Up to 120 tiles: small ones that show something new, and two of middling size.
-  'even-1': [96, 108], 'hogs-small': [64, 128], 'mole-first': [160, 48], 'even-2': [30, 186],
+  // Beside the stone path past the Seamantis, because Becca wants no other puzzle near the first trail.
+  'even-1': [193, 148],
+  // Up to 120 tiles: small ones that show something new, and one of middling size.
+  'hogs-small': [64, 128], 'mole-first': [160, 48], 'even-2': [30, 186],
   // Up to 220: middling ones with thistlehogs or a tunnel.
   'hogs-mid': [140, 196], 'mole-mid': [144, 231],
   // Up to 320: the hard ones begin, the easier of them first.

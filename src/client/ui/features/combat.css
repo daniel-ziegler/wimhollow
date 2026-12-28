@@ -1,16 +1,43 @@
-#hearts { position: absolute; top: max(.6rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right)); display: grid; justify-items: end; gap: .1rem; }
-#hearts > div:first-child { transform-origin: 100% 50%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .15rem; }
-#hearts svg { width: 1.75rem; height: 1.65rem; overflow: visible; }
-#hearts .number, #hearts span { color: #fff3c0; font-size: .95rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.3; -webkit-text-stroke: .25rem #1d1830; paint-order: stroke fill; }
-#hearts span { position: absolute; top: 100%; right: 0; font-size: 1.15rem; }
+/* You at the top right: your face with the XP around it (you.ts), and your health and spirit energy (spirit.css) coming out from behind it, on a strap of the same cloth as what you wear.
+   It is never higher than 5rem, so what stands below it can count on that. */
+#hearts { --ink: #1d1830; --round: 4.9rem; position: absolute; top: max(.5rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right)); box-sizing: border-box; width: 13.3rem; height: var(--round); padding: 0 calc(var(--round) - .7rem) 0 .75rem; display: grid; align-content: center; gap: .22rem; }
+#hearts::before { content: ""; position: absolute; inset: .55rem 2rem .55rem 0; border: 2px solid var(--ink); border-radius: 1.3rem 0 0 1.3rem; background: #184557; box-shadow: 0 .2rem 0 rgb(29 24 48 / .42); }
+#hearts .life { position: relative; }
+#hearts .tube { position: relative; display: block; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 2rem; overflow: hidden; }
+#hearts .life .tube { height: 1.45rem; background: #4b2140; }
+#hearts .life .tube i { position: absolute; inset: 0; transform-origin: left; }
+#hearts .was { background: #ffdf86; transform: scaleX(var(--was, 1)); }
+#hearts .is { background: linear-gradient(#fff6 0 28%, transparent 0), linear-gradient(#f0634a, #cf4a44); transform: scaleX(var(--life, 1)); }
+#hearts .life .sign { position: absolute; z-index: 1; left: -.45rem; top: 50%; width: 1.7rem; translate: 0 -50%; }
+#hearts .life .sign svg { display: block; width: 100%; overflow: visible; }
+#hearts .number { position: absolute; inset: 0; display: grid; grid-auto-flow: column; place-content: center; align-items: baseline; gap: .25rem; }
+#hearts .number, #hearts > span { color: #fff8e4; font: 600 1rem/1 Fredoka, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; -webkit-text-stroke: .22rem var(--ink); paint-order: stroke fill; }
+#hearts .number i { font-style: normal; }
+#hearts .number small { font-size: .74em; color: #e4efe6; }
+#hearts.long .life .number { font-size: .86rem; }
+#hearts > span { position: absolute; top: calc(100% - .3rem); left: .3rem; font-size: 1.2rem; }
 #hearts .lost { color: #ff9a68; }
 #hearts .won { color: #cfe07c; }
-#hearts.low svg { animation: low .55s ease-in-out infinite alternate; transform-origin: 50% 90%; }
-#hearts.low svg:nth-child(even) { animation-delay: -.3s; }
+#hearts.low .life .sign { animation: low .55s ease-in-out infinite alternate; }
 @keyframes low { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
-@media (max-width: 600px) { #hearts > div:first-child { max-width: 9.4rem; } }
-@media (max-width: 340px) { #hearts svg { width: 1.5rem; height: 1.4rem; } }
-@media (prefers-reduced-motion: reduce) { #hearts.low svg { animation: none; } }
+#hearts .you { position: absolute; right: 0; top: 0; width: var(--round); height: var(--round); border-radius: 50%; background: radial-gradient(circle at 50% 38%, #8fd8c4 0 34%, #59b3a4 35% 58%, #2f7f83 59%); box-shadow: 0 .2rem 0 rgb(29 24 48 / .42); pointer-events: auto; }
+#hearts .you canvas { position: absolute; inset: 7%; width: 86%; height: 86%; border-radius: 50%; }
+#hearts .you svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#hearts .you .got { stroke: #a48ff0; transition: stroke-dasharray .5s ease-out; }
+#hearts .you b { position: absolute; left: 50%; bottom: -.3rem; translate: -50% 0; box-sizing: border-box; display: grid; place-items: center; min-width: 1.3rem; height: 1.3rem; padding: 0 .2rem; border: 2px solid var(--ink); border-radius: 1rem; background: #e4daf9; color: var(--ink); font: 600 .85rem/1 Fredoka, sans-serif; }
+#hearts .you.no-xp :is(b, .got) { display: none; }
+/* A level is waiting at a shrine. */
+#hearts .you.full .got { stroke: #ffc94d; }
+#hearts .you.full b { background: #ffdf86; }
+#hearts .you.full { animation: level-full 1.2s ease-in-out infinite alternate; }
+@keyframes level-full { to { box-shadow: 0 0 0 3px #ffdf86; } }
+@media (max-width: 740px) {
+  #hearts { --round: 4.4rem; width: 9.5rem; right: max(.5rem, env(safe-area-inset-right)); padding-left: .7rem; }
+  #hearts .number { left: 1.1rem; gap: .15rem; }
+  #hearts .life .number { font-size: .82rem; }
+  #hearts #spirit .number small, #hearts.long .number small { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { #hearts.low .life .sign { animation: none; } #hearts .you.full { animation: none; box-shadow: 0 0 0 3px #ffdf86; } }
 #punch { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 12rem); width: 5rem; height: 5rem; padding: 0; border-radius: 50%; background: #f0634a; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .35); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 #punch:active { transform: scale(.94); }
 #hurt { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 6rem 1rem #c4524a; }

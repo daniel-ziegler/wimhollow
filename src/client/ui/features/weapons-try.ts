@@ -4,7 +4,7 @@ import { METAL } from '../../../rules/gear-items';
 import './weapons-try.css';
 import { boardFor, CHOICES, withQuiver, type Choice, type FoesName } from '../../../rules/features/offhands-try';
 import { kinOf } from '../../../rules/features/combat';
-import { itemInfo, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
+import { wearOf, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
 import { attachedOn } from '../board-text';
 import { picture } from '../pictures';
 import { TIPS } from '../tips';
@@ -17,14 +17,15 @@ const NAMES: Record<keyof Choice, string> = { offhand: 'Off-hand', weapon: 'Main
 const FOES: Record<FoesName, string> = { imps: 'Seven imps', mixed: 'Mixed group', wartlock: 'The Wartlock' };
 /** What to do, and when. */
 export const HOW: Record<string, string> = {
-  greatsword: 'It takes both hands. Hold left click for two wide cuts and one all around you, then PRESS to drive it into the ground: wooden spikes come up in a line and hold small enemies.',
-  moonsliver: 'Hold left click for the whole combo: a stab, three quick cuts, and a deep stab that sends three feathers of light ahead.',
-  frostfang: 'It takes both hands. Hold left click: a cut up from one side and from the other, a cut nearly all around, and a smash. PRESS to spin with it and cut everyone around you. You can walk meanwhile, and the quicker your weapon, the more turns there are.',
+  greatsword: 'Hold left click for two wide cuts and one all around you, then PRESS to drive it into the ground: wooden spikes come up in a line and hold small enemies.',
+  moonsliver: 'Hold left click for the whole combo: a stab, three quick cuts, and a deep stab that sends a lance of light ahead.',
+  frostfang: 'Hold left click: a cut up from one side and from the other, a cut nearly all around, and a smash. PRESS to spin with it and cut everyone around you. You can walk meanwhile, and the quicker your weapon, the more turns there are.',
   bellringer: 'Hold left click: a heavy swing from one side, a heavy swing from the other, then it comes down far ahead and sends out one big ring.',
   ramhorn_bow: 'Hold left click: one arrow, two side by side, then a long draw for one that goes through everybody.',
-  cloud_staff: 'Hold left click: a wave of light, then a longer breath and a much larger wave. The light hurts every enemy in its way. With a Life Pendant it heals friends too: press “A friend” to have someone to heal.',
-  edelweiss_spear: 'It takes both hands. Hold left click: two stabs, one with a step forward, and a bigger one. PRESS and hold to charge, and let go to dash into an enemy: the first stab ends the dash, and two more follow at once. Let go early for a shorter dash with one or two. Whoever the tip reaches takes half as much damage again.',
-  storm_staff: 'It takes both hands. Hold left click: a slice, a slash forward, a twirl overhead that hits with both ends, and one big turn. PRESS for a jab with the sharp back end, or keep holding for up to 3 seconds: the longer, the harder and the further. With a pendant it is a ray of that element instead.',
+  cloud_staff: 'Hold left click: a wave of light, then a longer breath and a much larger wave. The light hurts every enemy in its way. With Life on it, it heals friends too: press “A friend” to have someone to heal.',
+  edelweiss_spear: 'Hold left click: two stabs, one with a step forward, and a bigger one. PRESS and hold to charge, and let go to dash into an enemy: the first stab ends the dash, and two more follow at once. Let go early for a shorter dash with one or two. Whoever the tip reaches takes half as much damage again.',
+  storm_staff: 'Hold left click: a slice, a slash forward, a twirl overhead, and one big turn that hits twice. PRESS for a magic bolt, or keep holding for up to 3 seconds for a stronger one. Each element makes another bolt of it.',
+  silver_shield: 'Hold left click for two slashes and a throw that comes back. PRESS and hold to block.',
   acorn_shield: 'PRESS and hold to keep your shield up, and let go to lower it. Raised just before a blow, it stops all of it.',
   none: 'Only the main hand, to compare.',
 };
@@ -64,7 +65,7 @@ function page(app: App) {
     start();
   };
   onQuickGear(what => {
-    const key = 'off' in what ? what.off : itemInfo(what.item).wear!, item = 'off' in what ? null : what.item;
+    const key = 'off' in what ? what.off : wearOf(what.item)!, item = 'off' in what ? null : what.item;
     if (key !== 'boots' && (CHOICES[key] as readonly (ItemId | null)[]).includes(item)) pick(key, item);
     return true;
   });

@@ -3,13 +3,17 @@ import { cropOf, isRipe, wildCrop, type CropId } from '../../rules/crops';
 import type { Spot } from '../../rules/spots';
 import { thingInfo, type Thing, type ThingKind } from '../../rules/things';
 import { THING_SHAPES } from './features';
-import type { Beside } from './features/scene';
+import { Cuts } from '../../rules/enclosed';
+import { floorParts, partName } from '../../rules/floor-parts';
+import { endsOf, formOf, waysOf } from '../../rules/wall-forms';
+import type { WallEnd } from './features/scene';
 import { Batch } from './ink';
 import { hides, roomAt } from './inside';
 import { heightAt } from './mountain/ground';
 import type { Rattle } from './rattle';
 import { LAMPLIGHT, type Lamp } from './sky';
 import { beside, CAIRNS } from '../../rules/features/cairns';
+import { SHINES } from '../../rules/homes';
 import { shrineLight } from './features/levels';
 
 /** What shines around a thing when it is dark, if anything does. */
@@ -17,7 +21,8 @@ function lampOf(thing: Thing): Lamp[] {
   const { kind, x, z, state } = thing;
   const lamp = (y: number, wide: number, color: keyof typeof LAMPLIGHT) => [{ x, y, z, wide, color: LAMPLIGHT[color] }];
   if (kind === 'workbench') return lamp(1.1, 2.8, 'gold');
-  if (kind === 'cooking_fire') return lamp(0.7, 4.2, 'gold');
+  if (kind === 'lantern') return lamp(1, SHINES.lantern!, 'gold');
+  if (kind === 'cooking_fire') return lamp(0.7, SHINES.cooking_fire!, 'gold');
   // The tablet's gem.
   if (kind === 'ruin') return lamp(1.6, 2.6, 'mint');
   // The cairn puzzle is told apart by color, so a pale light that changes none of them lies on its piles and its slates.
@@ -38,9 +43,9 @@ interface Places { places: THREE.Matrix4[]; ids: number[]; by: (readonly number[
 type Look = { [layer in 'solid' | 'glow']?: Batch };
 /** How fast walls slide down and up again: all the way takes about 0.15 seconds. */
 const SLIDES = 6.5;
-/** The four edges that meet in a corner. */
-const WAYS = [[0.5, 0], [0, -0.5], [-0.5, 0], [0, 0.5]] as const;
 const spot = (x: number, z: number) => `${x},${z}`;
+/** Stone walls hide nothing, so the yard inside them isn't a room. Otherwise a house there would sink while you stand beside it. */
+const isTall = (edge: Thing | undefined) => edge !== undefined && edge.kind !== 'stone_wall' && edge.kind !== 'stone_gate';
 
 /** Draws everything in rules/things.ts, using the shapes in features/. */
 export class ThingsView {
@@ -53,8 +58,10 @@ export class ThingsView {
   /** Where everything stands when nothing shakes it, and which of these lists did shake in the last picture. */
   private lists = new Map<string, Places>();
   private shaking = new Set<string>();
-  /** Walls and doors by the middle of their edge, and the floors. */
+  /** Straight walls and doors by the middle of their edge, all of them, the tall ones that slant or bend, and the floors. */
   private edges = new Map<string, Thing>();
+  private walls: readonly Thing[] = [];
+  private cuts = new Cuts([]);
   private floors = new Set<string>();
   /** The tile you were on when it was last worked out which walls are to be down, those walls, and how far down each is now, from 0 to 1. */
   private tile = '';
@@ -85,8 +92,8 @@ export class ThingsView {
 
   /** Finds the walls between the camera and the room you are in, if you are in one. */
   private lookInside(me: Spot | null, toCamera: Spot) {
-    const room = me && this.edges.size ? roomAt(me, (x, z) => this.edges.has(spot(x, z)), (x, z) => this.floors.has(spot(x, z))) : null;
-    this.hiding = new Set(room ? [...this.edges.values()].filter(wall => hides(wall, room, toCamera)).map(wall => wall.id) : []);
+    const room = me && this.walls.length ? roomAt(me, (x, z) => isTall(this.edges.get(spot(x, z))), (x, z) => this.floors.has(spot(x, z)), this.cuts) : null;
+    this.hiding = new Set(room ? this.walls.filter(wall => hides(wall, room, this.cuts, toCamera)).map(wall => wall.id) : []);
   }
   /** Moves them a little further, and says which moved. */
   private slide(elapsedMs: number): ReadonlySet<number> {
@@ -104,11 +111,24 @@ export class ThingsView {
     this.stale = false;
     const lists = new Map<string, Places>(), all = [...things];
     this.lamps = all.flatMap(lampOf);
-    this.edges = new Map(all.filter(t => thingInfo(t.kind).grid === 'edge').map(t => [spot(t.x, t.z), t]));
+    this.walls = all.filter(t => thingInfo(t.kind).grid === 'edge');
+    this.edges = new Map(this.walls.filter(t => !formOf(t.state)).map(t => [spot(t.x, t.z), t]));
+    this.cuts = new Cuts(this.walls.filter(isTall));
+    const corners = new Map<string, WallEnd[]>();
+    for (const wall of this.walls) { const ways = waysOf(wall); endsOf(wall).forEach((at, i) => { const key = spot(at.x, at.z), end = { id: wall.id, kind: wall.kind, way: ways[i]! }, there = corners.get(key); if (there) there.push(end); else corners.set(key, [end]); }); }
     this.floors = new Set(all.filter(t => thingInfo(t.kind).grid === 'floor').map(t => spot(t.x, t.z)));
-    for (const { id, kind, x, z, state } of all) {
-      const beside: Beside = (dx, dz) => this.edges.get(spot(x + dx, z + dz))?.kind, { look, also, sinks } = THING_SHAPES[kind], word = look ? look(state, beside) : '';
-      if (word === null) continue;
+    // Floors end at slanting and curved walls, and go on up to them.
+    const parted = new Set<string>();
+    for (const piece of floorParts(all)) {
+      const x = piece.x + 0.5, z = piece.z + 0.5, key = `floor/${partName(piece)}`;
+      let list = lists.get(key);
+      if (!list) lists.set(key, list = { places: [], ids: [], by: [], deep: 0 });
+      list.places.push(new THREE.Matrix4().makeTranslation(x, heightAt(x, z), z)); list.ids.push(piece.wall.id); list.by.push([]);
+      parted.add(spot(x, z)); this.floors.add(spot(x, z));
+    }
+    for (const thing of all) {
+      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(spot(at.x, at.z)) ?? []; }, { look, also, sinks } = THING_SHAPES[kind], word = look ? look(state) : '';
+      if (word === null || (kind === 'floor' && parted.has(spot(x, z)))) continue;
       const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, heightAt(x, z), z);
       const add = (shape: string, by: readonly number[]) => {
         const key = `${kind}/${shape}`;
@@ -117,7 +137,7 @@ export class ThingsView {
         list.places.push(place); list.ids.push(id); list.by.push(by);
       };
       add(word, [id]);
-      for (const { look: shape, corner } of also?.(state, beside) ?? []) add(shape, corner ? WAYS.flatMap(([a, b]) => this.edges.get(spot(x + corner[0] + a, z + corner[1] + b))?.id ?? []) : [id]);
+      for (const { look: shape, end } of also?.(thing, beside) ?? []) add(shape, end === undefined ? [id] : beside(end).map(other => other.id));
     }
     for (const key of this.looks.keys()) if (!lists.has(key)) this.place(key);
     this.lists = lists;
