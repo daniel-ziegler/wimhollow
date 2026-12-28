@@ -70,6 +70,7 @@ export function endlessWaves(app: App, page: Page) {
     element: inside,
     start,
     get on() { return now !== null; },
+    stop() { app.ask('testing', { endless: false }); },
     /** Other enemies were called, so it ends without a word. */
     quit() { leaving = true; app.ask('testing', { endless: false }); leaving = false; card.hidden = true; },
     /** Whether the address asks for it: /?test=endless. */
