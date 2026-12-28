@@ -1,7 +1,7 @@
 import './pace';
 import './ui/unchanged';
 import './ui/sideways';
-import { APART, query, TRY } from './address';
+import { APART, query, TRY, WORLD } from './address';
 import { ADVENTURES, HOME, isLandName, isSharedWorld, isWorldName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -59,8 +59,7 @@ const ENDINGS: Record<Exclude<Ending, 'fresh'>, string> = {
 };
 
 // The world everyone plays in, unless the address asks for another: ?world=forest. Pages made for trying begin in the smaller one, which most of them were made for. With ?alone it needs no server or code.
-const asked = query.get('world');
-const world = isWorldName(asked) && (isSharedWorld(asked) || query.has('alone')) ? asked : __TRY__ ? 'prototype' : HOME, alone = world !== 'main' && query.has('alone');
+const world = WORLD, alone = world !== 'main' && query.has('alone');
 /** Where to begin in a world that runs alone: &at=140,116. */
 const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
 

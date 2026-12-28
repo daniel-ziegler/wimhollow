@@ -65,7 +65,7 @@ export class Seamantis extends Boss {
   protected override passes(p: Player) { return !this.hitBy.has(p.id) && (this.adventure.land.map.wild?.path(p.x, p.z) ?? 99) < ON_PATH; }
   /** On the longer first trail she is the end of it, so she sleeps until somebody has a sword. */
   protected override canWake() { return !this.gentle || hasReached(this.adventure, 'imps'); }
-  protected readonly gift = { item: 'living_thread', makes: 'life_pendant', says: 'Her Living Thread makes a Life Pendant at a workbench.' } as const;
+  protected readonly gift = { item: 'living_thread', makes: 'healing_patch', says: 'Her Living Thread makes Healing Light, a patch, at a workbench.' } as const;
   protected override readonly farewell = MANTIS.farewell;
   /** Each person's first time brings the Needle that begins their patchwork. */
   protected override gifts(p: Player) { const all = super.gifts(p); if (canSew(this.adventure, p)) return all;

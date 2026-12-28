@@ -121,8 +121,8 @@ export const teaching: Feature = {
     if (!sews(adventure) && [...adventure.players.values()].some(p => adventure.bag(p).needle)) startSewing(adventure);
     // On the longer trail that waits until its end.
     if (!isIntro(adventure)) for (const [part, recipe] of PARTS) {
-      // Whoever knows the Fire Pendant had an ember, even if it is used up by now.
-      if (!adventure.knows(recipe) && (recipe === 'canoe' && adventure.knows('fire_pendant') || [...adventure.players.values()].some(p => adventure.bag(p)[part]))) adventure.learn(recipe);
+      // Whoever knows the Fireball had an ember, even if it is used up by now.
+      if (!adventure.knows(recipe) && (recipe === 'canoe' && adventure.knows('fireball_patch') || [...adventure.players.values()].some(p => adventure.bag(p)[part]))) adventure.learn(recipe);
     }
   },
 };
