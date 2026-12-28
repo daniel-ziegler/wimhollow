@@ -137,6 +137,21 @@
 #piece { position: fixed; z-index: 31; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); pointer-events: none; }
 #piece text { font: 800 15px Nunito, ui-rounded, system-ui, sans-serif; fill: #1d1830; text-anchor: middle; }
 #piece[hidden] { display: none; }
+/* Moving several things at once (patchwork-group.ts). */
+.patchwork .frame { position: absolute; z-index: 2; box-sizing: border-box; border: 3px dashed #ffe08a; border-radius: .6rem; background: rgb(255 224 138 / .14); pointer-events: none; }
+.patchwork .frame[hidden] { display: none; }
+.patchwork .handle { cursor: grab; pointer-events: auto; }
+.patchwork .handle .edge { opacity: 0; pointer-events: none; }
+.patchwork .handle:hover .edge { opacity: 1; }
+.patchwork .handle .grip { transform: scale(.8); opacity: .85; transition: transform .12s, opacity .12s; }
+.patchwork .handle:hover .grip { transform: scale(1.15); opacity: 1; }
+@media (pointer: coarse) { .patchwork .handle .grip { transform: none; opacity: 1; } }
+.patchwork .steps-back { grid-area: field; z-index: 2; align-self: end; justify-self: stretch; display: flex; justify-content: space-between; margin: 0 -.2rem -2.45rem; pointer-events: none; }
+.patchwork .now { padding-inline: 2rem; }
+#hud #bag .patchwork .steps-back button { width: 2rem; height: 2rem; pointer-events: auto; padding: .35rem; border: 2px solid var(--ink); border-radius: 50%; background: var(--button); color: var(--ink); }
+#hud #bag .patchwork .steps-back button:hover { background: var(--button-top); }
+#hud #bag .patchwork .steps-back button:disabled { opacity: .35; pointer-events: none; }
+.patchwork .steps-back [data-back=redo] svg { transform: scaleX(-1); }
 
 @container pane (max-aspect-ratio: 6/5) {
   #bag .tabs.four { left: calc(26 * var(--p)); gap: calc(5 * var(--p)); }
