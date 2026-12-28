@@ -11,7 +11,7 @@ import { BLOOM_BEAM } from './bloom-beam';
 import { kinOf } from '../../rules/features/combat';
 import { GIANT } from '../../rules/features/way-numbers';
 import type { ItemId } from '../../rules/items';
-import { gaits } from './moves/gait';
+import { forgetGait, gaitOf } from './moves/gait';
 import { spotting, steadies } from './moves/head';
 import type { Blade, More, Person, Pose } from '../game';
 import { shieldOnArm, straps } from './acorn-shield';
@@ -490,7 +490,7 @@ export class PeopleView {
     let made = 0;
     // Someone who picked their look, or puts on another hood or outfit, gets a new figure.
     for (const [id, figure] of this.figures) if (!people.has(id) || figure.wears !== wearsOf(people.get(id)!) || (!figure.wears && figure.dress?.hood !== people.get(id)!.outfit?.hood)) {
-      figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.held?.limbs?.shape.dispose(); figure.cloth.dispose(); figure.joined?.dispose(); figure.dress?.dispose(); this.figures.delete(id); blossoms.delete(id); wielded.delete(id); carriedOn.delete(id);
+      figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.held?.limbs?.shape.dispose(); figure.cloth.dispose(); figure.joined?.dispose(); figure.dress?.dispose(); this.figures.delete(id); forgetGait(id); blossoms.delete(id); wielded.delete(id); carriedOn.delete(id);
     }
     for (const person of people.values()) {
       let figure = this.figures.get(person.id);
@@ -533,7 +533,7 @@ export class PeopleView {
       else for (const mesh of figure.parts.armL.children) (mesh as THREE.Mesh).geometry = swordArm;
       if (figure.held) { figure.held.joint.visible = !person.empty; figure.held.joint.scale.setScalar(1 + (person.giant ?? 0) * (kinOf(figure.held.item) === 'willow_bow' ? GIANT.bow : 1)); }
       this.pose(figure, this.time + person.id * 1.7, person.pose, drawn, Math.cos(go), Math.sin(go), person.shield);
-      gaits.get(person.id)?.put(figure, { seconds, walking: person.walking, stride: figure.stride, ahead: Math.cos(go), side: Math.sin(go), calm: 1 - (person.pose?.more?.free.much ?? 0), still: figure.held?.string.length ? drawn : 0, hop: person.pose?.hop ?? 0, arms: drawn <= 0 && !person.pose?.both && !person.hand && !person.off && !person.shield });
+      gaitOf(person.id)?.put(figure, { seconds, walking: person.walking, stride: figure.stride, ahead: Math.cos(go), side: Math.sin(go), calm: 1 - (person.pose?.more?.free.much ?? 0), still: figure.held?.string.length ? drawn : 0, hop: person.pose?.hop ?? 0, arms: drawn <= 0 && !person.pose?.both && !person.hand && !person.off && !person.shield });
       if (figure.held && drawn > 0 && !person.empty) { const { item, joint, shape } = figure.held; wielded.set(person.id, { item, joint, shape, drawn }); } else wielded.delete(person.id);
       if (figure.held && !person.empty) carriedOn.set(person.id, figure.held); else carriedOn.delete(person.id);
       if (figure.held?.string.length) {
