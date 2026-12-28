@@ -8,8 +8,10 @@ import { noise } from '../src/rules/forest';
 import { HUE } from './green';
 import { KNOT } from './knots';
 import { MID, RX, RZ, DX, DZ } from './kit';
+import { BIGGER, BOUNDS } from './bounds';
+import { floorOf, plateauOf } from './plateau';
 const { hypot, sin, cos, max, min, abs, round, floor, PI } = Math, smooth = (x, a, b) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export const TOP = 3.4, DOOR = { r: 24, u: 74 }, BOUNDS = { r0: -62, r1: 62, u0: -56, u1: 90 };
+export const TOP = 3.4, DOOR = { r: 24, u: 74 };
 const EACH = .12, SEA = -4.9;
 /** The middle of the way, from in front of the door into the market. */
 const through = points => new THREE.CatmullRomCurve3(points.map(([r, u]) => new THREE.Vector3(r, 0, u)), false, 'centripetal').getSpacedPoints(300).map(p => [p.x, p.z]);
@@ -18,19 +20,22 @@ export const WAY = through([[24, 84], [24, 74], [23.4, 69.2], [18.6, 63.6], [13.
 const FIRST = through([[24, 84], [24, 74], [23.6, 68], [18.4, 61.4], [18.6, 54.4], [11.4, 48.4], [6, 43.4], [.6, 38.4], [0, 33], [0, 28]]);
 /** Tiles to the island's edge, above 0 on its land: README.md says how land.bin is made. All the sea around the way is filled up to there. */
 const COAST = new Float32Array(await (await fetch('/land.bin')).arrayBuffer()), FILLS = 21;
-const coast = (r, u) => COAST[max(0, min(639, round((u + 62) / .25))) * 540 + max(0, min(539, round((r + 67) / .25)))];
+const AT = BIGGER ? { r: 112, u: 96, wide: 800, deep: 760 } : { r: 67, u: 62, wide: 540, deep: 640 };
+const coast = (r, u) => COAST[max(0, min(AT.deep - 1, round((u + AT.u) / .25))) * AT.wide + max(0, min(AT.wide - 1, round((r + AT.r) / .25)))];
 const n = (r, u, k, s) => noise(r / k + 90, u / k + 90, s) - .5;
 const toWay = (r, u, WAY_ = WAY) => { let d = 1e9, at = 0; for (let i = 0; i < WAY_.length; i++) { const q = hypot(WAY_[i][0] - r, WAY_[i][1] - u); if (q < d) { d = q; at = i; } } return [d, at]; };
 /** How high the rocks are there, as a part of TOP. They are lower beside the way, most of all on the side nearer to the viewer, where they would hide whoever walks there. */
 const part_ = (r, u) => { const [d, i] = toWay(r, u), [a, b] = WAY[min(299, i)], [p, q] = WAY[min(299, i) + 1], side = (p - a) * (u - b) - (q - b) * (r - a); return 1 - smooth(-d, -15, -6) * smooth(-u, -71, -66) * (.1 + .3 * smooth(-side / hypot(p - a, q - b), -1, 1)); };
 const glade = (r, u) => (1 - (abs(r / 45.5) ** 3 + abs((u + .8) / 38.6) ** 3) ** (1 / 3)) * 41;
+/** Below 0 on the trader's beach and close to it. */
+const beside = (r, u) => min(99, max(hypot(r - 68, u + 47) - 19, -9));
 const CELL = .2, { r0, r1, u0, u1 } = BOUNDS, NX = round((r1 - r0) / CELL) + 1, NZ = round((u1 - u0) / CELL) + 1;
 
 export function cliffs(S, A) {
   const rock = new Float32Array(NX * NZ), out = new Float32Array(NX * NZ);
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const r = r0 + i * CELL, u = u0 + j * CELL, [d, at] = toWay(r, u), t = at / 300, near = smooth(abs(u - 74), 2, 7);
-    const g = glade(r, u), wide = 2.75 + near * (.5 * n(at / 6, 3, 4, 7) + .4), hall = (u > 70 ? 1.62 + .8 * smooth(abs(u - 74), 1.5, 4) : wide) - d + near * .9 * n(r, u, 2.6, 8), open = max(g + 2.6 * n(r, u, 9, 3) + 1.1 * n(r, u, 3, 4), hall);
-    const first = min(max(g + 5.6 + 3.6 * n(r, u, 12, 5) + 1.2 * n(r, u, 4, 6), 7 - toWay(r, u, FIRST)[0] + 2.4 * n(r, u, 7, 9)), 74.6 + 1.6 * n(r, 5, 5, 11) * smooth(abs(r - 24), 2.4, 5) + .5 * n(r, 9, 1.7, 12) * smooth(abs(r - 24), 2.4, 5) - u), outer = max(first, min(FILLS - d + 3 * n(r, u, 9, 9), -.35 - coast(r, u), 74 - u));
+    const g = glade(r, u), wide = 2.75 + near * (.5 * n(at / 6, 3, 4, 7) + .4), hall = (u > 70 ? 1.62 + .8 * smooth(abs(u - 74), 1.5, 4) : wide) - d + near * .9 * n(r, u, 2.6, 8), floor_ = BIGGER ? max(g, floorOf(r, u), 10 - hypot(r - 28, u - 30), 7 - hypot(r - 36, u - 25)) : g, open = max(floor_ + 2.6 * n(r, u, 9, 3) + 1.1 * n(r, u, 3, 4), hall);
+    const first = min(max(g + 5.6 + 3.6 * n(r, u, 12, 5) + 1.2 * n(r, u, 4, 6), 7 - toWay(r, u, FIRST)[0] + 2.4 * n(r, u, 7, 9)), 74.6 + 1.6 * n(r, 5, 5, 11) * smooth(abs(r - 24), 2.4, 5) + .5 * n(r, 9, 1.7, 12) * smooth(abs(r - 24), 2.4, 5) - u), more = BIGGER ? min(max(floor_ + 5.6 + 3 * n(r, u, 12, 5), plateauOf(r, u) + 2 * n(r, u, 9, 13)) + 1.2 * n(r, u, 4, 6), 16 - coast(r, u) + 4 * n(r, u, 9, 15), 64 + 5 * n(r, 3, 6, 16) * smooth(-r, -12, 0) - u, beside(r, u)) : -99, outer = max(first, more, min(FILLS - d + 3 * n(r, u, 9, 9), -.35 - coast(r, u), 74 - u));
     out[j * NX + i] = outer; rock[j * NX + i] = min(outer, -open); }
   const read = (f, r, u) => { const a = (r - r0) / CELL, b = (u - u0) / CELL, i = floor(a), j = floor(b); if (i < 0 || j < 0 || i >= NX - 1 || j >= NZ - 1) return -9; const p = a - i, q = b - j, k = j * NX + i; return (f[k] * (1 - p) + f[k + 1] * p) * (1 - q) + (f[k + NX] * (1 - p) + f[k + NX + 1] * p) * q; };
   // its rims: marching squares, joined to lines
@@ -66,9 +71,14 @@ export function cliffs(S, A) {
       if (q() < .38 && outer(r, u) > 1.2) for (let k = 0; k < w * 7; k++) { const p = rims[min(rims.length - 1, i + floor(q() * w))]; blade(p.r + R(-.1, .1), face_(p.r, .3, p.u) + R(0, .6), R(.4, 1.25)); } } i += w + round(R(6, 40)); }
 
   return globalThis.__market = { lift, inside, outer, slot, /** Where plants on the rocks would hide the way. */ hides: (r, u) => inside(r, u) > 0 && inside(r, u) < 2.6 && part(r, u) < .8, byDoor, way: toWay,
-    dress({ earth, tree, put, PALE, WARM }) {
+    dress({ earth, tree, bush, put, PALE, WARM }) {
       // trees and bushes on the rocks, low where they would hide the way or the market
-      const p = seeded(661), Q = (a, b) => a + (b - a) * p(), stood = []; for (let k = 0; k < 4200 && stood.length < 112; k++) { const r = Q(-54, 54), u = Q(-50, 73); if (inside(r, u) < 1.5 || stood.some(([a, b]) => hypot(a - r, b - u) < 4.6)) continue; let hides = false; for (let d = 2; d < 10; d += .7) { if (read(rock, r, u - d) < 0 && outer(r, u - d) > 0) hides = true; } if (hides && toWay(r, u)[0] < 9 && u < 72) continue; stood.push([r, u]); if (hides) tree(r, u, Q(.42, .6), Q(-.3, .3), { h: Q(.7, 1.0), many: 4, hue: p() < .5 ? 'dark' : 'leaf' }); else tree(r, u, Q(.85, 1.35), Q(-.3, .3), { h: Q(2.2, 2.9), many: 5, hue: p() < .4 ? 'dark' : 'leaf' }); }
+      const p = seeded(661), Q = (a, b) => a + (b - a) * p(), stood = []; for (let k = 0; k < (BIGGER ? 11000 : 4200) && stood.length < (BIGGER ? 290 : 112); k++) { const r = BIGGER ? Q(-94, 70) : Q(-54, 54), u = BIGGER ? Q(-80, 73) : Q(-50, 73); if (inside(r, u) < 1.5 || stood.some(([a, b]) => hypot(a - r, b - u) < 4.6)) continue; let hides = false; for (let d = 2; d < 10; d += .7) { if (read(rock, r, u - d) < 0 && outer(r, u - d) > 0) hides = true; } if (hides && toWay(r, u)[0] < 9 && u < 72) continue; stood.push([r, u]); if (hides) tree(r, u, Q(.42, .6), Q(-.3, .3), { h: Q(.7, 1.0), many: 4, hue: p() < .5 ? 'dark' : 'leaf' }); else tree(r, u, Q(.85, 1.35), Q(-.3, .3), { h: Q(2.2, 2.9), many: 5, hue: p() < .4 ? 'dark' : 'leaf' }); }
+      // trees, bushes and a few stones on the open ground between the ruins and the cliffs
+      if (BIGGER) { const p = seeded(733), Q = (a, b) => a + (b - a) * p(), stood = [], free = (r, u, apart) => { const d = inside(r, u); return d < -2.6 && outer(r, u) > 0 && glade(r, u) < -.5 && toWay(r, u)[0] > 7 && u < 45 && stood.every(([a, b]) => hypot(a - r, b - u) > apart); };
+        for (let k = 0; k < 6000 && stood.length < 46; k++) { const r = Q(-82, 58), u = Q(-68, 50); if (noise(r / 11 + 60, u / 11 + 60, 31) < .42 || !free(r, u, 6.2)) continue; stood.push([r, u]); tree(r, u, Q(.75, 1.4), Q(-.35, .35), { h: Q(2.3, 3), many: 5, hue: p() < .4 ? 'dark' : 'leaf' }); }
+        for (let k = 0, n = 0; k < 3000 && n < 60; k++) { const r = Q(-82, 58), u = Q(-68, 50); if (!free(r, u, 2.2)) continue; n++; const m = 1 + floor(Q(0, 3)); for (let i = 0; i < m; i++) bush(r + Q(-.9, .9), u + Q(-.4, .6), Q(.45, .95)); }
+        for (let k = 0, n = 0; k < 3000 && n < 34; k++) { const r = Q(-82, 58), u = Q(-68, 50), z = Q(.4, 1.05); if (!free(r, u, 2.4)) continue; n++; put(r, u, Q(0, 6), T => T.box(0, z * .18, 0, z * 1.4, z * .8, z, k % 3 ? 0xa8998b : PALE, { rx: Q(-.35, .35), rz: Q(-.35, .35), j: .05 })); } }
       // old paving along the way, more of it toward the market
       for (let i = 34; i < 262; i += 3.7) { const [r, u] = WAY[floor(i)], [a, b] = WAY[floor(i) + 1], l = hypot(a - r, b - u), nr = (b - u) / l, nu = -(a - r) / l; for (const s of [-1.05, -.1, .85]) if (p() < .3 + .4 * noise(i * .06 + 5, s + 9, 77)) put(r + nr * (s + Q(-.14, .14)), u + nu * (s + Q(-.14, .14)), PI * .2333 + Q(-.3, .3), T => T.box(0, -.04 + Q(-.05, .03), 0, Q(.62, .92), .18, Q(.56, .8), p() < .3 ? PALE : WARM, { rx: Q(-.08, .08), rz: Q(-.08, .08) })); }
       // carved stones beside it, and what has come down

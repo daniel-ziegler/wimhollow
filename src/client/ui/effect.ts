@@ -2,6 +2,7 @@
 // always with the same words in the same order. Nobody writes a sentence for an item: effects.ts derives the data from the rules, and tests/effects.test.ts fails if a text gets in.
 // docs/guide/texts.md says how to add something. Every word that a tooltip can use is in one of the lists here.
 import { ELEMENTALS } from '../../rules/elementals';
+import type { Target } from '../../rules/clicks';
 import { takesOf, type Element, type Kind, type Tag } from '../../rules/patchwork';
 import { BORROW } from '../../rules/features/buckle';
 import { TRINKETS } from '../../rules/planters';
@@ -22,6 +23,9 @@ const WHATS: Record<What, string> = { gear: 'Gear', special: 'Special', patch: '
 /** Who gets it. */
 export type Who = keyof typeof WHOS | { readonly more: number };
 const WHOS = { enemy: 'the enemy', hit: 'every enemy hit', all: 'all enemies', others: 'all other enemies', missed: 'all enemies the hit missed', line: 'all enemies in a line', way: 'all enemies in its way', cone: 'all enemies in a cone ahead', first: 'the first enemy in its way', random: '1 random enemy', nearest: 'the nearest enemy', you: 'you', friend: 'the friend you aim at', friends: 'friends', same: 'the same person', group: 'you and friends', weakest: 'the friend with the least health', both: 'you and the friend with the least health', needy: 'whoever has the least health, you or a friend,', tied: 'all other enemies with Shadow, split between them,' } as const;
+
+/** Whom a click of a weapon is for, see rules/clicks.ts. The only words for that. */
+export const TARGETS: Record<Target, string> = { enemies: 'Enemies', friends: 'Friends', both: 'Both' };
 
 /** Numbers that something adds to. */
 export type Stat = keyof typeof STATS;
@@ -60,6 +64,7 @@ export type Does =
   | { readonly k: 'stack'; readonly state: Element; readonly many: number }
   | { readonly k: 'most'; readonly state: Element | 'each' | 'its'; readonly by: number }
   | { readonly k: 'heal'; readonly much?: number; readonly part?: number; /** Of what the line before says. */ readonly of?: 'that' }
+  /** Whom a click is for. */ | { readonly k: 'target'; readonly at: Target }
   | { readonly k: 'stun' } | { readonly k: 'taunt' } | { readonly k: 'slow'; readonly part: number }
   | { readonly k: 'push' | 'pull' } | { readonly k: 'move'; readonly far: number }
   | { readonly k: 'triggers'; readonly at: 'front' | 'each' } | { readonly k: 'uses' } | { readonly k: 'again'; readonly part: number } | { readonly k: 'extra'; readonly many: number; readonly by: number }
@@ -129,6 +134,7 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'stack': return `applies ${n(does.many)} ${ELEMENTALS[does.state].stack}${to}`;
     case 'most': return `${signed(does.by, true)} maximum stacks of ${does.state === 'each' ? 'each element' : does.state === 'its' ? 'its element' : ELEMENTALS[does.state].stack}`;
     case 'heal': return `heals ${who || 'you'} for ${amountOf(does)}${per}`;
+    case 'target': return `<span class="target ${does.at}">${TARGETS[does.at]}</span>`;
     case 'stun': return `Stuns ${who}`;
     case 'taunt': return `Taunts ${who}`;
     case 'slow': return `slows ${who} by ${pct(does.part)}${per}`;
@@ -218,6 +224,7 @@ const isOnly = ({ when, at, what = 'gear', items, gear }: Effect) => !!when && !
 function ownLabel({ does, when, at, what = 'gear', items, place, of = 'gear' }: Effect): string {
   if (when) return typeof when === 'string' ? WHENS[when] : 'nth' in when ? `Every ${nth(when.nth)} Hit` : 'hits' in when ? `Hit ${when.hits.join(', ')}` : 'held' in when ? `Held ${plainOf(time(when.held))}` : 'stacks' in when ? `At ${when.stacks} stacks` : `Every ${when.healed} health healed`;
   if (does.k === 'source') return 'Source';
+  if (does.k === 'target') return 'Target';
   if (at) return items ? oneOf(items.map(item => ITEMS[item].name)) : WHATS[what];
   if (place) return `${of === 'gear' ? 'Gear' : of === 'patch' ? 'Patches' : of === 'any' ? 'Gear and patches' : `${KINDS[of]}s`} ${placeOf(place)}`;
   return '';

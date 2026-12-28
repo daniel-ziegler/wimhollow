@@ -272,7 +272,7 @@ export class ForestView implements LandView {
     if (coast) { this.shore = new CoastView(this.wild, coast, land.map.size, this.paint, this.right, this.up); this.group.add(this.shore.group); }
     if (this.wild.drops) { this.drops = new Drops(this.wild.drops, coast, this.paint.cliffs); this.group.add(this.drops.group); }
     if (land.map.mountain) { this.mountain = new Mountain(this.tread); this.group.add(this.mountain.group); }
-    if (land.map.market) { this.market = new Market(); this.group.add(this.market.group); }
+    if (land.map.market) { this.market = new Market(land.map.market); this.group.add(this.market.group); }
     ({ shapes: this.shapes, crowns: this.crowns } = this.wild.plain && !this.wild.trees ? NO_SHAPES : growShapes(this.sun, this.away, this.wild.hollow !== undefined));
     const masks = new Masks(this.paint.values.uStamps.value.image as HTMLCanvasElement);
     for (const shape of Object.keys(this.shapes) as Shape[]) this.shapes[shape].forEach((g, version) => {
