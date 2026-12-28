@@ -7,14 +7,15 @@
 #seeds path.on { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
 #seeds i { position: absolute; left: calc(var(--size) / -2); top: calc(var(--size) / -2); width: var(--size); height: var(--size); font-style: normal; pointer-events: none; }
 #seeds i img { display: block; width: 100%; height: 100%; object-fit: contain; }
-#seeds i b { position: absolute; right: -2px; bottom: -3px; min-width: 1.35rem; padding: 0 .25rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--paper); font-size: .78rem; line-height: 1.1rem; text-align: center; }
+#seeds i b { position: absolute; left: 50%; top: 50%; margin: -.7rem 0 0 -.8rem; min-width: 1.35rem; padding: 0 .25rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--paper); font-size: .78rem; line-height: 1.1rem; text-align: center; }
 #seeds .moon { position: static; display: inline-block; width: .8rem; height: .8rem; margin-right: .2rem; vertical-align: -.1rem; overflow: visible; filter: none; animation: none; }
 #seeds .moon path { fill: #7d86e0; stroke: var(--ink); stroke-width: 1.4; paint-order: stroke; }
-#seeds i .moon { position: absolute; left: -4px; top: -4px; width: 1.15rem; height: 1.15rem; margin: 0; }
-#seeds .hub { position: absolute; left: calc(-1 * var(--hub)); top: calc(-1 * var(--hub)); width: calc(2 * var(--hub)); height: calc(2 * var(--hub)); min-height: 0; padding: 0 .4rem; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); color: var(--ink); font-size: .74rem; line-height: 1.2; }
-#seeds .hub b { font: 600 .98rem/1.05 Fredoka, sans-serif; text-wrap: balance; }
+#seeds i u { position: absolute; left: 50%; top: 50%; width: 1.15rem; height: 1.15rem; margin: -.575rem; }
+#seeds i .moon { display: block; width: 100%; height: 100%; margin: 0; }
+#seeds .hub { position: absolute; left: calc(-1 * var(--hub)); top: calc(-1 * var(--hub)); width: calc(2 * var(--hub)); height: calc(2 * var(--hub)); min-height: 0; padding: 0 .4rem; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); color: var(--ink); font-size: calc(.78rem * var(--fit, 1)); line-height: 1.2; }
+#seeds .hub b { max-width: 6.4rem; font: 600 calc(1.02rem * var(--fit, 1))/1.05 Fredoka, sans-serif; text-wrap: balance; }
 #seeds .hub span { color: #6b4c36; }
-#seeds .hub em { margin-top: .25rem; padding: 0 .75rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--button); font: 600 .85rem/1.35rem Fredoka, sans-serif; }
+#seeds .hub em { margin-top: .25rem; padding: 0 .75rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--button); font: 600 calc(.88rem * var(--fit, 1))/1.55 Fredoka, sans-serif; }
 @keyframes seeds-in { from { scale: .8; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #seeds svg { animation: none; } }
 /* What floats over the world would lie behind it. */
