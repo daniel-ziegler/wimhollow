@@ -1,5 +1,5 @@
 // Planters, garden plots and the pail, in worlds with gear. What grows in them, and how water helps, is in rules/crops.ts.
-// A garden plot is four planters with the same `bed`: one pour waters all of it, and one pick takes everything that is ready.
+// A garden plot is four planters with the same `bed`, and a row is three or six: one pour waters all of it, and one pick takes everything that is ready.
 import { givesMore } from './fed';
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
@@ -8,7 +8,7 @@ import { bedOf, bestSickle, CROPS, CUT_TO, type Crop, cropFrom, type CropId, cro
 import { isItemId, itemInfo, listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
 import { LUCKY } from '../mining';
-import { FITS, fittedOn, fitting, hangsOn, HEIRLOOM, type PlanterChange, TRINKETS } from '../planters';
+import { canHang, DOWN_ROW, FITS, fittedOn, fitting, hangsOn, HEIRLOOM, isSide, isTrinket, itemOf, type PlanterChange, ROW_IDS, ROWS, type RowId, type Side, TRINKETS } from '../planters';
 import { spotFor, type Spot } from '../spots';
 import { thingInfo, type Thing } from '../things';
 import { arrivalOn } from '../waterfall';
@@ -59,6 +59,17 @@ export function planterSpot(land: Land, people: Iterable<Spot>, x: number, z: nu
 export function plotSpot(land: Land, people: Iterable<Spot>, x: number, z: number): Spot | null {
   const at = { x: Math.round(x), z: Math.round(z) }, room = roomOn(land, [...people]);
   return CORNERS.every(([dx, dz]) => room({ x: at.x + dx, z: at.z + dz })) ? at : null;
+}
+/** Where a row goes that begins at this spot: straight away from whoever puts it down, or to a side of that where there is more room. way: how it is turned, in radians. */
+export function rowSpot(land: Land, people: Iterable<Spot>, from: Spot, x: number, z: number, item: RowId): (Spot & { way: number; squares: Spot[] }) | null {
+  const at = { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }, room = roomOn(land, [...people]);
+  if (!room(at)) return null;
+  const dx = at.x - from.x, dz = at.z - from.z, [sx, sz] = [dx < 0 ? -1 : 1, dz < 0 ? -1 : 1], ways = Math.abs(dx) > Math.abs(dz) ? [[sx, 0], [0, sz], [0, -sz]] : [[0, sz], [sx, 0], [-sx, 0]];
+  for (const [wx, wz] of ways as [number, number][]) {
+    const squares = Array.from({ length: ROWS[item] }, (_, i) => ({ x: at.x + wx * i, z: at.z + wz * i }));
+    if (squares.slice(1).every(room)) return { ...at, way: Math.atan2(-wz, wx), squares };
+  }
+  return null;
 }
 /** The planter at this spot, or the nearest one that fits. */
 function planterAt(land: Land, x: number, z: number, fits: (planter: Thing) => boolean): Thing | null {
@@ -164,7 +175,7 @@ export function takeBack(adventure: Adventure, player: Player, planter: Thing) {
     if (whole) adventure.remove(one); else adventure.change(one, EMPTY);
   }
   if (whole) add(fittedOn(planter));
-  if (whole) add(planter.state.bed ? { garden_plot: 1 } : { planter: 1 });
+  if (whole) add({ [itemOf(planter)]: 1 });
   adventure.give(player, got);
 }
 
@@ -172,6 +183,15 @@ export function takeBack(adventure: Adventure, player: Player, planter: Thing) {
 export function biteCrop(adventure: Adventure, planter: Thing) {
   const crop = cropOf(planter), stage = Number(planter.state.stage);
   if (crop && stage > 0) adventure.change(planter, { stage: stage - 1, lit: 0, until: grownAt(adventure.now, CROPS[crop].grows / RIPE, soilOf(planter)) });
+}
+
+/** Hangs this trinket from their bag at one corner, or nothing. What hung there goes into the bag. */
+function hang(adventure: Adventure, player: Player, planter: Thing, side: Side, to: ItemId | null) {
+  const was = planter.state[side], other = planter.state[side === 'left' ? 'right' : 'left'];
+  if (!canHang(planter, side) || was === to || (to ? !isTrinket(to) || other === to || !adventure.take(player, { [to]: 1 }) : !was)) return;
+  for (const one of around(adventure, planter)) alter(adventure, one, { [side]: to ?? '' });
+  if (isTrinket(was)) adventure.give(player, { [was]: 1 });
+  if (to) hasPlaced(adventure, player, to);
 }
 
 // ---- water ----
@@ -231,6 +251,19 @@ export const farming: Feature = {
     }
   },
   useItem: {
+    ...Object.fromEntries(ROW_IDS.map(item => [item, (adventure: Adventure, player: Player, { x, z }: Spot) => {
+      const spot = rowSpot(adventure.land, adventure.players.values(), player, x, z, item);
+      if (!spot) { adventure.say(player, `There’s no room for a ${itemInfo(item).name.toLowerCase()} here.`); return; }
+      if (!adventure.take(player, { [item]: 1 })) return;
+      const squares = spot.squares.toSorted((a, b) => a.x - b.x || a.z - b.z), long = squares.length, turn = squares[0]!.x === squares[1]!.x ? DOWN_ROW : 0;
+      let bed = 0;
+      squares.forEach((at, nth) => {
+        adventure.clearGround(at.x, at.z);
+        const made = adventure.add('planter', at.x, at.z, { turn, bed, long, nth });
+        if (!bed) { bed = made.id; adventure.change(made, { bed }); }
+      });
+      hasPlaced(adventure, player, item);
+    }])),
     ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, (adventure: Adventure, player: Player, { x, z }: Spot) => {
       const planter = emptyPlanterAt(adventure.land, x, z, cropFrom(seed)), why = whyNotHere(adventure.land, x, z, seed);
       if (planter) sow(adventure, player, planter, seed); else adventure.say(player, why ? `You can’t plant this here: ${why}.` : 'It grows in a planter. You craft one at a workbench.');
@@ -253,7 +286,7 @@ export const farming: Feature = {
     ...Object.fromEntries(FITS.map(item => [item, (adventure: Adventure, player: Player, { x, z }: Spot) => {
       const planter = fitSpot(adventure.land, x, z, item), why = whyNotHere(adventure.land, x, z, item), name = itemInfo(item).name, fit = planter && fitting(planter, item);
       if (!planter || !fit || 'why' in fit) { adventure.say(player, why ? `The ${name} can’t go here: ${why}.` : `The ${name} goes on a planter or a garden plot.`); return; }
-      if (!adventure.take(player, { [item]: fit.takes })) { adventure.say(player, `A garden plot takes ${fit.takes} of these.`); return; }
+      if (!adventure.take(player, { [item]: fit.takes })) { adventure.say(player, `This planter takes ${fit.takes} of these.`); return; }
       for (const one of around(adventure, planter)) alter(adventure, one, fit.change);
       if (listItems(fit.back).length) adventure.give(player, fit.back);
       hasPlaced(adventure, player, item);
@@ -289,13 +322,15 @@ export const farming: Feature = {
       else adventure.news('farming', { choose: planter.id } satisfies ChooseNews, player);
     },
   },
-  /** { plant, seed } with the number of a planter, { fill } at the water, { pour } with the number of a planter, and { grow } from the test tools. */
-  ask(adventure, player, { plant, seed, fill, pour: id, grow }) {
+  /** { plant, seed } with the number of a planter, { hang, side, trinket } with a planter, one of its corners and what goes there or nothing, { fill } at the water, { pour } with the number of a planter, and { grow } from the test tools. */
+  ask(adventure, player, { plant, seed, fill, pour: id, grow, hang: at, side, trinket }) {
     if (grow === true && adventure.testing) for (const t of adventure.thingsOf('planter')) if (cropOf(t) && !isRipe(t)) adventure.change(t, { stage: RIPE, ...(adventure.random() < starlitChance(t) && { lit: 1 }) });
     if (isDown(adventure, player)) return;
     const near = (id: unknown) => { const t = typeof id === 'number' ? adventure.things.get(id) : undefined; return t?.kind === 'planter' && Math.hypot(t.x - player.x, t.z - player.z) <= USE_REACH + USE_SLACK ? t : null; };
     const empty = near(plant);
     if (empty && isItemId(seed)) sow(adventure, player, empty, seed);
+    const hangs = near(at);
+    if (hangs && isSide(side)) hang(adventure, player, hangs, side, isItemId(trinket) ? trinket : null);
     const pail = pailOf(adventure.bag(player));
     if (!pail) return;
     if (fill === true && byWater(adventure.land, player)) setWater(adventure, player, PAILS[pail], true);

@@ -14,13 +14,13 @@ import { CROP_STAGES } from '../crops';
 import { canoe } from '../canoe';
 import { FITS, HOME_IDS, HOMES, TRINKET_IDS } from '../../../rules/planters';
 import { archShape, framedPlanter, GARDEN_ITEMS } from '../planter-kinds';
-import { gardenPlot, planter, shadeCover, SOIL } from '../planter';
+import { gardenPlot, planter, planterRow, shadeCover, SOIL } from '../planter';
 import { logLantern } from '../yard';
 import { grownPlant } from './plants';
 import type { FeatureView, Scene } from './scene';
 
 /** A seed shows the plant that it will be, because the seed itself is lost in the grass. */
-const SHAPES: { readonly [I in ItemId]?: () => { solid: THREE.BufferGeometry; glow?: THREE.BufferGeometry } } = { ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, () => { const { solid, glow } = CROP_STAGES[cropFrom(seed)!].at(-1)!(); return { solid: (glow ? join([solid, glow]) : solid).translate(0, SOIL, 0) }; }])), canoe: () => ({ solid: canoe() }), lantern: logLantern, gem_seed: grownPlant, workbench, storage_chest: () => ({ solid: chestShape() }), planter: () => ({ solid: planter() }), shade_cover: () => ({ solid: shadeCover() }), garden_plot: () => ({ solid: gardenPlot() }),
+const SHAPES: { readonly [I in ItemId]?: () => { solid: THREE.BufferGeometry; glow?: THREE.BufferGeometry } } = { ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, () => { const { solid, glow } = CROP_STAGES[cropFrom(seed)!].at(-1)!(); return { solid: (glow ? join([solid, glow]) : solid).translate(0, SOIL, 0) }; }])), canoe: () => ({ solid: canoe() }), lantern: logLantern, gem_seed: grownPlant, workbench, storage_chest: () => ({ solid: chestShape() }), planter: () => ({ solid: planter() }), shade_cover: () => ({ solid: shadeCover() }), garden_plot: () => ({ solid: gardenPlot() }), planter_row: () => ({ solid: planterRow(3) }), long_planter: () => ({ solid: planterRow(6) }),
   ...Object.fromEntries(HOME_IDS.flatMap(home => [[HOMES[home].frame, () => framedPlanter({ home, arch: false, turn: null })], [HOMES[home].arch, () => archShape(home)]])),
   // Beside the planter, where it will hang.
   ...Object.fromEntries(TRINKET_IDS.map(item => [item, () => ({ solid: GARDEN_ITEMS[item]().solid.rotateY(Math.PI / 4).translate(0, 0.75, 0) })])), heirloom_seed: () => ({ solid: GARDEN_ITEMS.heirloom_seed().solid.rotateY(Math.PI / 4).translate(0, 0.75, 0) }),
