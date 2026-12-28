@@ -228,7 +228,7 @@ void main() {
   o.a *= uLit;
 #endif
 }`;
-const names = ['uTime', 'uLeft', 'uWide', 'uRough', 'uGrain', 'uCore', 'uSolid', 'uStep', 'uFrom', 'uTo', 'uNear', 'uLit', 'uThick', 'uThin', 'uTongue', 'uCame', 'uOver', 'uLong', 'uTorn', 'uLicks', 'uEmbers', 'uMany', 'uFuller', 'uTaper', 'uLift', 'uSource', 'uThins', 'uAcross', 'uInner'] as const;
+const names = ['uTime', 'uLeft', 'uWide', 'uRough', 'uGrain', 'uCore', 'uSolid', 'uStep', 'uFrom', 'uTo', 'uNear', 'uLit', 'uThick', 'uThin', 'uTongue', 'uCame', 'uOver', 'uLong', 'uTorn', 'uLicks', 'uEmbers', 'uMany', 'uFuller', 'uTaper', 'uLift', 'uSource', 'uThins'] as const;
 function paints(e: Element, vertexShader: string, fragment: string, front = 0, flies = false) {
   const hot = !!WAKES[e] && !front && fragment !== TRAIL && fragment !== ONE_FLAME;
   const kind = LOOK[e].kind === 47 ? 43 : LOOK[e].kind; // A moonbeam's sword has the fireflies' edge.

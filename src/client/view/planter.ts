@@ -30,37 +30,20 @@ export const planter = () => join([planterBox(), earth(false, true)]);
 export const gardenPlot = () => join([[-0.5, -0.5], [-0.5, 0.5], [0.5, 0.5], [0.5, -0.5]].flatMap(([x, z], turn) => [put(plotCorner(), [x!, 0, z!], [0, turn * Math.PI / 2, 0]), put(earth(false, false), [x!, 0, z!])]));
 
 const NIGHT: Tones = [0x2c3a78, 0x4f63ae, 0x8a9be0], HEM: Tones = [0xb9a58c, 0xfff0cc, 0xffffff];
-/** How high the cloth of a shade cover hangs: so high that the camera, which looks down on it, still sees what grows under it. And how tall a plant may be there: a taller one is drawn smaller. */
-const CLOTH = 1.7;
-export const UNDER_CLOTH = 1;
-/** A flat square of cloth in the color of the night sky, over a planter on thin twigs. It hangs through a little between them, and lies a little to the back, where it hides less. The corner toward the camera has no twig, so that nothing stands in front of the plant.
- * wide, deep: how many squares it reaches over along x and z, as for a long planter, whose middle is then at 0. tall: how high it hangs, lower in the hand and the bag. */
-export function shadeCover(wide = 1, deep = 1, tall = CLOTH): THREE.BufferGeometry {
-  const w = wide / 2 - 0.08, d = deep / 2 - 0.08, rows = 12, BACK = -0.1;
-  /** Where the cloth is at a spot. Between two squares it hangs from the edges, as from a line. */
-  const sag = (x: number, z: number) => Math.abs(Math.sin((x + w) / (2 * w) * wide * Math.PI) * Math.sin((z + d) / (2 * d) * deep * Math.PI)), high = (x: number, z: number) => tall - 0.07 * sag(x, z);
-  const cloth = new THREE.BoxGeometry(w * 2, 0.022, d * 2, rows * wide, 1, rows * deep), at = cloth.getAttribute('position');
-  for (let i = 0; i < at.count; i++) at.setY(i, at.getY(i) + high(at.getX(i), at.getZ(i)));
+/** A cloth the color of the night sky over the back half of a planter, like the hood of a cradle, on two bent twigs. It stays inside the planter's square and is open toward the camera, so that people see what grows. It stands on the ground beside the soil. */
+export function shadeCover(): THREE.BufferGeometry {
+  const foot = 0.85, over = (r: number, many = 48) => Array.from({ length: many + 1 }, (_, i) => { const a = i / many * Math.PI; return [Math.cos(a) * (0.47 + r), foot + Math.sin(a) ** 0.8 * (0.73 + r)] as const; });
+  const from = -0.5, to = 0, shape = new THREE.Shape([...over(0.012), ...over(-0.012).reverse()].map(([x, y]) => new THREE.Vector2(x, y)));
+  const cloth = put(new THREE.ExtrudeGeometry(shape, { depth: to - from, bevelEnabled: false }), [from, 0, 0], [0, Math.PI / 2, 0]);
+  // The lower edge of the cloth hangs in waves.
+  const at = cloth.getAttribute('position');
+  for (let i = 0; i < at.count; i++) if (at.getY(i) < foot + 0.02) at.setY(i, at.getY(i) - 0.06 - 0.03 * Math.cos((at.getX(i) - from) / (to - from) * Math.PI * 2));
   cloth.computeVertexNormals();
-  const line = (from: readonly [number, number], to: readonly [number, number], many: number) => soft(tube(Array.from({ length: many + 1 }, (_, i): Three => { const x = from[0] + (to[0] - from[0]) * i / many, z = from[1] + (to[1] - from[1]) * i / many; return [x, high(x, z) + 0.002, z]; }), () => 0.016, many * 3, 6), HEM);
-  const edges = [line([-w, -d], [w, -d], 8 * wide), line([-w, d], [w, d], 8 * wide), line([-w, -d], [-w, d], 8 * deep), line([w, -d], [w, d], 8 * deep)];
-  const twig = (x: number, z: number) => soft(tube([[x * 0.96 - BACK, 0.2, z * 0.96 - BACK], [x * 0.97 - BACK * 0.5 + 0.012, tall * 0.53, z * 0.97 - BACK * 0.5], [x * 0.98, tall + 0.05, z * 0.98]], t => 0.024 - 0.007 * t, 7, 7), TONES.bark);
-  // One at each corner but the front one, and on a long cloth another every two squares.
-  const along = (squares: number, half: number) => Array.from({ length: Math.ceil(squares / 2) + 1 }, (_, i) => -half + 2 * half * i / Math.ceil(squares / 2));
-  const feet = [...along(wide, w).map(x => [x, -d] as const), ...along(deep, d).slice(1).map(z => [-w, z] as const), ...(wide > 1 ? along(wide, w).slice(1, -1).map(x => [x, d] as const) : []), ...(deep > 1 ? along(deep, d).slice(1, -1).map(z => [w, z] as const) : [])];
-  const star = (x: number, z: number, r: number, turn: number) => { const y = high(x, z) + 0.02; return mark(new THREE.Vector3(x, y, z), Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 + turn, k = i % 2 ? r * 0.45 : r; return new THREE.Vector3(x + Math.sin(a) * k, y, z + Math.cos(a) * k); }), new THREE.Vector3(0, 1, 0), TONES.gold); };
-  const stars = Array.from({ length: wide * deep }, (_, i) => { const x = -wide / 2 + 0.5 + i % wide, z = -deep / 2 + 0.5 + Math.floor(i / wide); return ([[0.02, 0.05, 0.095], [-0.24, 0.2, 0.05], [0.25, -0.2, 0.06], [-0.18, -0.25, 0.042], [0.24, 0.26, 0.036]] as const).map(([a, b, r], k) => star(x + a, z + b, r, 0.733 + k * 0.5)); }).flat();
-  return join([soft(cloth, NIGHT), ...edges, ...feet.map(([x, z]) => twig(x, z)), ...stars]).translate(BACK, 0, BACK);
-}
-/** The same shape as it looks in the shade of a cover: darker and bluer. k: how much of its light is left. */
-export function inShade(shape: THREE.BufferGeometry, k = 1): THREE.BufferGeometry {
-  const dim = shape.clone();
-  for (const name of ['color', 'aDeep', 'aPale']) {
-    const list = dim.getAttribute(name);
-    // The light tone also carries marks for the paint, as whole numbers on top. See ink.ts.
-    if (list) for (let i = 0; i < list.count; i++) [0.5, 0.54, 0.76].forEach((part, c) => { const all = list.getComponent(i, c), over = name === 'aPale' && all > 1.5 ? (all > 3.5 ? 4 : 2) : 0; list.setComponent(i, c, over + (all - over) * part * k); });
-  }
-  return dim;
+  const edge = (x: number) => soft(tube(over(0.004).map(([z, y], i, all) => [x, i % (all.length - 1) ? y : y - 0.09, z] as Three), () => 0.02, 56, 7), HEM);
+  const twig = (x: number) => [-1, 1].map(s => soft(tube([[x, 0.2, s * 0.43], [x + 0.015, 0.5, s * 0.46], [x, foot + 0.12, s * 0.452]], t => 0.03 - 0.008 * t, 6, 7), TONES.bark));
+  const star = (t: number, x: number, r: number) => { const a = t * Math.PI, y = foot + Math.sin(a) ** 0.8 * 0.744, z = Math.cos(a) * 0.484, out = new THREE.Vector3(0, (y - foot) / 0.48, z / 0.23).normalize(), side = new THREE.Vector3(1, 0, 0), up = side.clone().cross(out), mid = new THREE.Vector3(x, y, z).addScaledVector(out, 0.012);
+    return mark(mid.clone().addScaledVector(out, 0.008), Array.from({ length: 10 }, (_, i) => { const b = i * Math.PI / 5, k = i % 2 ? r * 0.45 : r; return mid.clone().addScaledVector(side, Math.sin(b) * k).addScaledVector(up, Math.cos(b) * k); }), out, TONES.gold); };
+  return join([soft(cloth, NIGHT), edge(from + 0.01), edge(to), ...twig(from + 0.03), ...twig(to - 0.02), ...([[0.16, -0.2, 0.05], [0.27, -0.38, 0.035], [0.33, -0.1, 0.04], [0.45, -0.28, 0.055], [0.6, -0.12, 0.035]] as const).map(([t, x, r]) => star(t, x, r))]);
 }
 
 /** Half as wide as the inside of a pail is at this height. */

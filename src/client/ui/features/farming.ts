@@ -1,6 +1,6 @@
 // The wheel for choosing a seed is in seed-wheel.ts. The pail: E fills it at the water and waters a planter. And a sign over a plant that still grows, with how long it takes.
 import { USE_REACH } from '../../../rules/config';
-import { bedOf, cropInfo, cropOf, isRipe, isNightly, isWet, PAILS, pailOf, ripeAt, soilOf, type PailId } from '../../../rules/crops';
+import { bedOf, cropInfo, cropOf, isRipe, isWet, PAILS, pailOf, ripeAt, soilOf, type PailId } from '../../../rules/crops';
 import { byWater, isChoose, isReap, isThirsty, type FarmingNews } from '../../../rules/features/farming';
 import { ITEMS } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
@@ -69,7 +69,7 @@ export const farming: StartScreen = app => {
       const plant = wheel.isOpen || busy() ? null : nearest(SIGN, p => cropOf(p) !== null && !isRipe(p));
       app.pin(sign, plant && { x: plant.x, y: SIGN_OVER, z: plant.z });
       if (!plant) return;
-      const now = Date.now(), text = `${isWet(plant, now) ? DROP : ''}<span>${ITEMS[cropInfo(cropOf(plant)!).fruit].name}: ${wait(ripeAt(plant) - now)}</span>${isNightly(soilOf(plant)) ? `<span class="dark">${MOON}Only at night</span>` : ''}`;
+      const now = Date.now(), text = `${isWet(plant, now) ? DROP : ''}<span>${ITEMS[cropInfo(cropOf(plant)!).fruit].name}: ${wait(ripeAt(plant) - now)}</span>${soilOf(plant).dark ? `<span class="dark">${MOON}Only at night</span>` : ''}`;
       if (sign.dataset.text !== text) { sign.dataset.text = text; sign.innerHTML = text; }
     },
   };

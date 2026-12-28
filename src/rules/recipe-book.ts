@@ -5,9 +5,7 @@ import type { Land } from './land';
 import type { Spot } from './spots';
 
 /** The dishes that are in it from the beginning: easy ones for the first pot. */
-export const BASICS: readonly DishId[] = ['dewberry_compote', 'berry_jam', 'carrot_soup', 'glowcap_broth'];
-/** What the book tells whoever opens a station that has grown this far, so that there is something to make in the pan and the oven at once. */
-export const WITH_STEP: readonly (readonly DishId[])[] = [BASICS, ['glazed_carrots', 'squash_roast'], [], ['baked_acorn_squash']];
+export const BASICS: readonly DishId[] = ['dewberry_compote', 'glowcap_broth'];
 /** Seen from the ruin's middle, the first of these with room. All are in front of the heaped ground around it, which would cover the book. */
 const BESIDE: readonly (readonly [x: number, z: number])[] = [[-2.6, 4.4], [2.6, 4.4], [-4, 4.2], [4, 4.2], [0, 5], [-5.6, 1.5], [5.6, 1.5]];
 /** Where it lies, or null where something is in the way everywhere. */

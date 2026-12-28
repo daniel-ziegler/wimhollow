@@ -1,9 +1,12 @@
 // Where a boss is about to hit, drawn on the ground: a pale red shape with a gold edge that fills up until the hit lands.
 // All of them come from the same shapes as the rules, so what looks safe is safe.
 import * as THREE from 'three';
-import { reachOf, type Mark } from '../../../rules/features/bosses/marks';
+import { ahead, reachOf, type Mark } from '../../../rules/features/bosses/marks';
 import { ON_GROUND } from '../ink';
 import { COLORS } from '../palette';
+import { fillMark, LAND, landMark } from './land-marks';
+import { isStorm, stretch, stripMesh, type StripLook, type StripMesh } from './strip';
+import { isVolt, VoltMarks } from './volt-marks';
 
 const { corals, golds } = COLORS, STITCH = 0xfff3dc, THREAD = 0xe23a42;
 type Point = readonly [x: number, z: number];
@@ -44,19 +47,36 @@ export function band(points: readonly Point[], wide: number, dash = 0) {
 export const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, forceSinglePass: true, ...ON_GROUND });
 
 /** One that is on the ground now. */
-interface Shown { mark: Mark; group: THREE.Group; fill: THREE.Mesh; meshes: { mesh: THREE.Mesh; opacity: number }[]; age: number; lands: number; turns: boolean; off: number; look: string }
+interface Shown { mark: Mark; group: THREE.Group; fill: THREE.Mesh; meshes: { mesh: THREE.Mesh; opacity: number }[]; age: number; lands: number; turns: boolean; off: number; look: string; /** Drawn as what comes (strip.ts), instead of the plain meshes. */ way?: { mesh: StripMesh; look: StripLook; side: 1 | -1 } }
+/** What each strip and wedge of theirs looks like. */
+const WAYS: Readonly<Record<string, StripLook>> = { stitch: 'shears', seam: 'seam', thread: 'thread', slash: 'slash', horns: 'horns', '': 'bolt', trick: 'bolt' };
 const FADES = 0.22;
 
 export class Marks {
   readonly group = new THREE.Group();
   readonly all = new Map<number, Shown>();
+  /** Those that are drawn as what lands there (land-marks.ts). */
+  private readonly lands = new Map<number, { mesh: ReturnType<typeof landMark>; age: number; lands: number; off: number }>();
+  private readonly volts = new VoltMarks();
+  /** sweep: how long the zaps run along a strip of lightning. */
+  constructor(private readonly sweep = 0.5) { this.group.add(this.volts.group); }
 
-  add(id: number, mark: Mark, lands: number, turns: boolean, look: string) {
+  add(id: number, mark: Mark, lands: number, turns: boolean, look: string, side: 1 | -1 = 1) {
+    if (isVolt(look)) { this.volts.add(id, mark, lands, look); return; }
+    if (mark.shape === 'ring' || LAND.on && look === 'rip') {
+      const mesh = mark.shape === 'ring' ? landMark('bell', mark.x, mark.z, mark.radius, { reach: way => reachOf(mark, way, mark.radius, mark.rocks) }) : landMark('rip', mark.x, mark.z, mark.shape === 'spot' ? mark.radius : 1);
+      this.group.add(mesh); this.lands.set(id, { mesh, age: 0, lands, off: -1 }); return;
+    }
+    const strip = mark.shape === 'wedge' && !look ? 'slash' : WAYS[look] ?? 'bolt';
+    if ((LAND.on || isStorm(strip)) && (mark.shape === 'lane' || mark.shape === 'wedge')) {
+      const group = new THREE.Group(), mesh = stripMesh(), { x, z } = mark; mesh.renderOrder = -4; mesh.visible = true; group.add(mesh); group.position.set(x, 0.03, z); group.rotation.y = mark.way; this.group.add(group);
+      this.all.set(id, { mark, group, fill: mesh, meshes: [], age: 0, lands, turns, off: -1, look, way: { mesh, look: strip, side } }); return;
+    }
     const group = new THREE.Group(), points = outline(mark), meshes: Shown['meshes'] = [];
     const lay = (shape: THREE.BufferGeometry, color: number, opacity: number, order: number) => { const mesh = new THREE.Mesh(shape, flat(color, opacity)); mesh.renderOrder = order; mesh.frustumCulled = false; group.add(mesh); meshes.push({ mesh, opacity }); return mesh; };
-    const area = filled(points), big = mark.shape === 'ring';
-    lay(area, corals[2], big ? 0.17 : 0.28, -5);
-    const fill = lay(area, corals[2], big ? 0.22 : 0.4, -4);
+    const area = filled(points);
+    lay(area, corals[2], 0.28, -5);
+    const fill = lay(area, corals[2], 0.4, -4);
     lay(band(points, 0.07), golds[3], 0.95, -3);
     if (mark.shape === 'lane' && look === 'stitch') lay(band([[0, 0.2], [0, mark.long - 0.2]], 0.13, 0.34), STITCH, 0.95, -2);
     if (mark.shape === 'lane' && look === 'seam') lay(band([[0, 1], [0, mark.long - 0.1]], 0.16, 0.16), STITCH, 0.8, -2);
@@ -69,16 +89,30 @@ export class Marks {
     this.group.add(group);
     this.all.set(id, { mark, group, fill, meshes, age: 0, lands, turns, off: -1, look });
   }
-  off(ids: readonly number[]) { for (const id of ids) { const m = this.all.get(id); if (m && m.off < 0) m.off = 0; } }
-  clear() { for (const id of [...this.all.keys()]) this.drop(id); }
-  private drop(id: number) { const m = this.all.get(id)!; this.group.remove(m.group); for (const { mesh } of m.meshes) { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); } this.all.delete(id); }
+  off(ids: readonly number[]) { this.volts.off(ids); for (const id of ids) { const l = this.lands.get(id); if (l && l.off < 0) l.off = 0; const m = this.all.get(id); if (m && m.off < 0) m.off = 0; } }
+  clear() { this.volts.clear(); for (const id of [...this.lands.keys()]) this.lift(id); for (const id of [...this.all.keys()]) this.drop(id); }
+  private lift(id: number) { const { mesh } = this.lands.get(id)!; this.group.remove(mesh); mesh.material.dispose(); this.lands.delete(id); }
+  private drop(id: number) { const m = this.all.get(id)!; this.group.remove(m.group); if (m.way) { m.way.mesh.geometry.dispose(); m.way.mesh.material.dispose(); } for (const { mesh } of m.meshes) { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); } this.all.delete(id); }
 
   /** boss: where it is drawn, for the marks that turn with it. */
   frame(seconds: number, boss: { x: number; z: number; facing: number } | null) {
+    this.volts.frame(seconds, this.sweep);
+    for (const [id, l] of this.lands) {
+      l.age += seconds; if (l.off >= 0) l.off += seconds; else if (l.age >= l.lands) l.off = 0;
+      if (l.off > FADES) { this.lift(id); continue; }
+      fillMark(l.mesh, l.age / l.lands, Math.min(1, l.age / 0.15) * (l.off < 0 ? 1 : 1 - l.off / FADES), l.age);
+    }
     for (const [id, m] of this.all) {
       m.age += seconds;
       const share = Math.min(1, m.age / m.lands), grown = Math.min(1, m.age / 0.15), { mark } = m;
-      if (m.turns && boss && m.age < m.lands && m.off < 0) { m.group.position.set(boss.x, 0.05, boss.z); m.group.rotation.y = boss.facing + ('way' in mark ? mark.way : 0); }
+      if (m.turns && boss && m.age < m.lands && m.off < 0) { const from = ahead(boss, boss.facing, mark.z); m.group.position.set(from.x, 0.05, from.z); m.group.rotation.y = boss.facing + ('way' in mark ? mark.way : 0); }
+      if (m.way) {
+        if (m.off < 0 && share >= 1) m.off = 0; else if (m.off >= 0) m.off += seconds;
+        if (m.off > FADES) { this.drop(id); continue; }
+        const { mesh, look, side } = m.way, show = grown * (m.off < 0 ? 1 : 1 - m.off / FADES);
+        if (mark.shape === 'lane') stretch(mesh, mark.long, mark.wide, share, show, { look, age: m.age, box: true }); else if (mark.shape === 'wedge') stretch(mesh, mark.radius, 0, share, show, { look, age: m.age, arc: mark.arc, side });
+        continue;
+      }
       m.group.scale.setScalar(grown);
       if (mark.shape === 'lane') m.fill.scale.set(1, 1, share); else m.fill.scale.setScalar(Math.max(0.01, share));
       if (m.off < 0 && share >= 1) m.off = 0;

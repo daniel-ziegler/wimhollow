@@ -43,7 +43,7 @@
 
 | Bad | Why | Good |
 | --- | --- | --- |
-| "Fire on an enemy in stacks. It takes damage all the time, more with each stack." | How much? How many stacks? What adds one? | **On Hit:** applies 1 Burn / Deals 1.5 damage per second for 6 s, up to 5 stacks / Max 7.5 damage per second / New stacks refresh old ones |
+| "Fire on an enemy in stacks. It takes damage all the time, more with each stack." | How much? How many stacks? What adds one? | **On Hit:** applies 1 Burn / Deals 2 damage per second for 6 s, up to 5 stacks / Max 10 damage per second / New stacks refresh old ones |
 | "Without another hit, burn is gone after 6 seconds." | Says a rule backwards | For 6 s. New stacks refresh old ones |
 | "Spins you around with the blade out." | A picture, not a rule | Spins while you can walk for 2 s / Deals 16 damage to all enemies within 2.4 tiles, 5 times |
 | "Much more health, and hard to push" | No number | +50% health / −30% knockback taken |

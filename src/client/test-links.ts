@@ -11,20 +11,20 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   ...Object.fromEntries([['new-enemies', 'cub'], ['remade', 'cub'], ['remade-2', 'moletain'], ['remade-3', 'imp'], ['remade-4', 'bellwether']].map(([id, kind]) => [id, `${COMBAT}&about=new-${kind}`])),
   feel: COMBAT,
   // Everything about gathering and crafting is on this one. Its lines, such as ?test=chest, are in fresh-craft.ts.
-  ...Object.fromEntries(FRESH_CRAFT.map(({ id, bag, foes }) => [id, `${CRAFT}&about=${id}&bag=${bag}${foes ? `&foes=${foes}` : ''}`])),
+  ...Object.fromEntries(FRESH_CRAFT.map(({ id, bag }) => [id, `${CRAFT}&about=${id}&bag=${bag}`])),
   craft: `${CRAFT}&bag=${FIRST_BAG}`,
   farm: 'world=gear&show=farm',
   cooking: 'world=gear&show=station&at=53.2,67.6&quiet',
   station: 'world=gear&show=station&at=53.2,67.6&quiet',
   crops: 'world=gear&show=crops',
-  rain: 'world=gear&show=rain&at=88.5,133&quiet',
-  // Three thistlehogs around you, and carrots to give them.
-  'hog-treats': 'world=gear&show=hogs&at=57.6,62.6&quiet&say=Take the carrot in hand and give it to a thistlehog.',
   mountain: 'world=gear&show=mountain',
   seamantis: 'world=gear&show=seamantis',
   bellwether: 'world=gear&show=bellwether',
   // The very first patch, as people have it after the Seamantis.
+  'one-hand': 'bag=branch*10,gem_seed*3&wear=ramhorn_bow,,leather_boots&foes=imp&still&say=Take something from the hotbar in hand, then shoot. Walk away from the imp, and a few seconds later it is back in your hand.',
   'first-patch': 'first&wear=thorn_sword,leather_boots&bag=ladybird&say=Open the Patchwork (P) and put your first patch on.',
+  // The order in which patches come, to change, play and approve. With &step=4 it plays from that step.
+  patches: '',
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
   market: 'world=wide&show=market&quiet',

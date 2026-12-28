@@ -1,5 +1,4 @@
 // Which small plants grow where. They're only for looks, so unlike trees they can be changed at any time.
-import { onStairs } from '../../../rules/divided-land';
 import { floraAt } from '../areas/flora';
 import { groundOf } from '../areas/things';
 import { chance, CHUNK, noise, type Wild } from '../../../rules/forest';
@@ -159,7 +158,6 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
       const { dx, dz, roll, size } = spotOf(t.x, t.z, layer);
       const worn = bareness(t.x + dx, t.z + dz) > 0.5, ring = worn && layer < LEADING ? inRing(t.x + dx, t.z + dz) : null;
       if ((worn && ring === null) || (t.path < 2.2 && !byPath(wild, t.x + dx, t.z + dz, layer))) continue;
-      if (onStairs(wild.drops, t.x + dx, t.z + dz)) continue;
       // Nothing grows on sand, or hangs over the rim of a cliff.
       if (wild.coast && (wild.coast.land(t.x + dx, t.z + dz) < 0.35 || wild.coast.sand(t.x + dx, t.z + dz) > -0.4)) continue;
       const shore = t.shore < 2 ? wild.shore(t.x + dx, t.z + dz) : t.shore, wet = shore < 0.2;

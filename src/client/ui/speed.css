@@ -11,5 +11,5 @@
 :is(#speed, #speed-test) .careful { color: #ffdf86; }
 #speed-test pre { overflow: auto; white-space: pre; font: .78rem/1.45 ui-monospace, monospace; user-select: text; -webkit-user-select: text; }
 #speed-test .answers { display: flex; flex-wrap: wrap; gap: .5rem; }
-@media (pointer: coarse) { #speed kbd { display: none; } }
+:where(.by-touch) { #speed kbd { display: none; } }
 .bare-page :is(#hud, #labels) { display: none; }

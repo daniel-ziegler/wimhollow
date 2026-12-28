@@ -7,34 +7,28 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ENTRY = /^ {2}\{ id: '([^']+)'/, roundOf = line => Number(/[{,] round: (\d+)/.exec(line)?.[1] ?? 0), HERE = '//@entries@';
-/** The entries by their id, the first of each, and the rest of the file with one mark where they were. A remark above an entry belongs to it. */
+/** The entries by their id, the first of each, and the rest of the file with one mark where they were. */
 function read(text) {
   const entries = new Map(), rest = [];
-  let remarks = [];
   for (const line of text.split('\n')) {
     const id = ENTRY.exec(line)?.[1];
-    if (!id) { if (/^ {2}\/\//.test(line)) remarks.push(line); else { rest.push(...remarks, line); remarks = []; } continue; }
-    if (!entries.has(id)) entries.set(id, [...remarks, line].join('\n'));
-    remarks = [];
+    if (!id) { rest.push(line); continue; }
+    if (!entries.has(id)) entries.set(id, line);
     if (!rest.includes(HERE)) rest.push(HERE);
   }
-  return { entries, rest: [...rest, ...remarks].join('\n') };
+  return { entries, rest: rest.join('\n') };
 }
 export function joinLists(before, ours, theirs) {
-  const was = read(before), a = read(ours), b = read(theirs), order = [...a.entries.keys()], all = new Map(a.entries), there = [...b.entries.keys()];
-  /** Behind whatever it stands behind there. */
-  const place = id => { const above = there.slice(0, there.indexOf(id)).reverse().find(one => order.includes(one)); order.splice(above ? order.indexOf(above) + 1 : 0, 0, id); };
+  const was = read(before), a = read(ours), b = read(theirs), order = [...a.entries.keys()], all = new Map(a.entries);
   for (const [id, line] of b.entries) {
     const mine = a.entries.get(id), old = was.entries.get(id);
     if (mine === undefined) {
       // Taken out here and unchanged there: it stays out.
       if (old === line) continue;
-      place(id); all.set(id, line);
-    } else if (mine !== line && line !== old && (mine === old || roundOf(line) >= roundOf(mine))) {
-      all.set(id, line);
-      // Asked about again there, so it was put among the newest.
-      if (roundOf(line) > roundOf(mine)) { order.splice(order.indexOf(id), 1); place(id); }
-    }
+      // A new one goes behind whatever it stands behind there.
+      const there = [...b.entries.keys()], at = there.indexOf(id), above = there.slice(0, at).reverse().find(one => order.includes(one));
+      order.splice(above ? order.indexOf(above) + 1 : 0, 0, id); all.set(id, line);
+    } else if (mine !== line && line !== old && (mine === old || roundOf(line) >= roundOf(mine))) all.set(id, line);
   }
   // Taken out there and unchanged here.
   const left = order.filter(id => !(was.entries.has(id) && !b.entries.has(id) && all.get(id) === was.entries.get(id)));

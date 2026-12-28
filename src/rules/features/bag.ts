@@ -99,6 +99,12 @@ export function partWith(adventure: Adventure, player: Player, item: ItemId, cou
 
 /** What each person's bag held when it was last looked at. */
 const seen = new WeakMap<Player, Readonly<Items>>();
+/** For something that somebody just put into the bag by hand, right after `give`: it stays there and takes no slot of the bar by itself, unless only the bar has room. */
+export function staysInBag(adventure: Adventure, player: Player, item: ItemId) {
+  const kept = read(adventure, player) ?? NOTHING_YET(adventure), items = adventure.bag(player);
+  write(adventure, player, { ...kept, ...settle(items, kept, seen.get(player) ?? {}, other => other !== item && other !== kept.fresh && fills(adventure.gear)(other), handSlots.get(player)) });
+  seen.set(player, items);
+}
 /** What each person has in hand, for everyone to see. Not saved. */
 const hands = new WeakMap<Player, ItemId>();
 /** Which slot that is in. */

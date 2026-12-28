@@ -121,7 +121,7 @@ export class Flapkins {
     const { focus } = look, reach = Math.hypot(look.wide / 2, look.tall) + EDGE, seen = new Set<string>();
     for (const batch of this.batches) { batch.bodies = []; batch.pairs = []; }
     // The real time, so that everyone sees them at the same flowers.
-    const seconds = Date.now() / 1000, elapsed = Math.min(look.elapsed, 0.1), asleep = SKY.uDark.value > 0.6 || SKY.uRain.value > 0.4;
+    const seconds = Date.now() / 1000, elapsed = Math.min(look.elapsed, 0.1), asleep = SKY.uDark.value > 0.6;
     for (const chunk of chunks) {
       if (!chunk.planted || Math.hypot((chunk.cx + 0.5) * CHUNK - focus.x, (chunk.cz + 0.5) * CHUNK - focus.z) > reach + CHUNK * 0.71) continue;
       const key = `${chunk.cx},${chunk.cz}`;

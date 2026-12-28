@@ -12,6 +12,7 @@ import { itemEffects, rightEffects } from '../item-effects';
 import { hitNumbers } from './hit-numbers';
 import { side, type App, type StartScreen } from './screen';
 import { onQuickGear } from '../quick-gear';
+import { hands } from '../../hands';
 
 const TRYING = TRY.includes('show=offhands');
 const NAMES: Record<keyof Choice, string> = { offhand: 'Off-hand', weapon: 'Weapon', pendant: 'Pendant', patch: 'Patch' };
@@ -23,16 +24,16 @@ export const HOW: Record<string, string> = {
   frostfang: 'Hold left click: a cut up from one side and from the other, a cut nearly all around, and a smash. PRESS to spin with it and cut everyone around you. You can walk meanwhile, and the quicker your weapon, the more turns there are.',
   bellringer: 'Hold left click: a heavy swing from one side, a heavy swing from the other, then it comes down far ahead and sends out one big ring.',
   ramhorn_bow: 'Hold left click: one arrow, two side by side, then a long draw for one that goes through everybody.',
-  cloud_staff: 'Hold left click: a wave of light, then a longer breath and a much larger wave. The light hurts every enemy in its way. With Life on it, it heals friends too: press “A friend” to have someone to heal.',
+  cloud_staff: 'Hold left click: a wave of light, then a longer breath and a much larger wave. The light hurts every enemy in its way and heals every friend: press “A friend” to have someone to heal.',
   edelweiss_spear: 'Hold left click: two stabs, one with a step forward, and a bigger one. PRESS and hold to charge, and let go to dash into an enemy: the first stab ends the dash, and two more follow at once. Let go early for a shorter dash with one or two. Whoever the tip reaches takes half as much damage again.',
   storm_staff: 'Hold left click: three slashes to and fro, and one big turn that hits twice. PRESS for a magic bolt, or keep holding for up to 3 seconds for a stronger one. Each element makes something else of it.',
-  silver_shield: 'Hold left click for two slashes and a throw that comes back. PRESS and hold to block.',
+  silver_shield: 'Hold left click for two slashes, two more, and a throw that comes back. PRESS and hold to block.',
   acorn_shield: 'PRESS and hold to keep your shield up, and let go to lower it. Raised just before a blow, it stops all of it.',
   none: 'Only the weapon, to compare.',
 };
 
 function page(app: App) {
-  const touch = matchMedia('(pointer: coarse)').matches, small = matchMedia('(max-width: 740px), (max-height: 500px)').matches;
+  const small = matchMedia('(max-width: 740px), (max-height: 500px)').matches;
   const choice: Choice = { offhand: 'silver_knives', weapon: 'moonsliver', pendant: null, patch: null };
   let foes: FoesName = 'imps', from = 0, over = true, friend = false;
   document.body.classList.add('trying-offhands');
@@ -44,6 +45,7 @@ function page(app: App) {
     for (const mark of marks) mark();
     // An off-hand without a line here is told in the words of its tooltip.
     const key = choice.offhand ?? (choice.weapon in HOW ? choice.weapon : 'none');
+    const { touch } = hands;
     how.textContent = ((HOW[key] ?? `PRESS: ${linesOf([...itemEffects(key as ItemId), ...rightEffects(key as ItemId)]).map(l => plainOf(l.html)).join('. ')}`).replace('Hold left click', touch ? kinOf(choice.weapon) === 'willow_bow' ? 'Hold Shoot' : 'Hold Swing' : 'Hold left click')).replace('PRESS', touch ? 'tap the round off-hand button' : 'right click').replace(/^./, c => c.toUpperCase());
     // What the pendant and the patch do to it, in the words of the board.
     const said = attachedOn(boardFor(choice)).filter(a => a.item === (choice.offhand ?? choice.weapon) || (a.item === choice.weapon && a.patch === choice.patch))

@@ -4,10 +4,9 @@ import type { CropId } from '../../../rules/crops';
 import type { Game } from '../../game';
 import { cropShape, wantCrop } from '../crop-maker';
 import { CROP_STAGES } from '../crops';
-import { GEM_STAGES, type Shape } from '../gem-plant';
+import { GEM_STAGES } from '../gem-plant';
 import { Batch } from '../ink';
 import { sparkle } from './gathering';
-import { inShade, UNDER_CLOTH } from '../planter';
 import { rattleOf, type Rattle } from '../rattle';
 import type { FeatureView, Scene } from './scene';
 
@@ -20,22 +19,20 @@ export const turnOf = (id: number) => FRONT + Math.sin(id * 2.4) * 0.3;
 const POP_MS = 650, LEAVE_MS = 260, SPARKLE_MS = 2300;
 /** From one size to the full one, a little past it and back. */
 const pop = (t: number, from: number) => (t >= 1 ? 1 : from + (1 - from) * (1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2));
-const tallOf = ({ solid, glow }: Shape) => Math.max(...[solid, glow].map(part => { part?.computeBoundingBox(); return part?.boundingBox?.max.y ?? 0; }));
 /** A plant to draw, standing at this height. */
-export interface Growing<K extends string> { id: number; crop: K; stage: number; x: number; y: number; z: number; /** It stands under a shade cover. */ dim?: boolean }
+export interface Growing<K extends string> { id: number; crop: K; stage: number; x: number; y: number; z: number }
 interface Seen<K extends string> extends Growing<K> { since: number; isNew: boolean }
 
 /** Draws plants that pop up when they grow, shrink away when they go, and sparkle when they are ready. */
 export function growing<K extends CropId>(group: THREE.Group, rattle: Rattle) {
-  const stars = new Batch(sparkle(), true), looks = new Map<string, Batch[]>(), sizes = new Map<string, number>();
+  const stars = new Batch(sparkle(), true), looks = new Map<string, Batch[]>();
   let seen = new Map<number, Seen<K>>(), leaving: Seen<K>[] = [], arrived = true;
   group.add(stars.group);
   /** Null while its shape is still being made beside the game. */
-  const keyOf = ({ crop, dim }: Growing<K>, stage: number) => `${crop}/${stage}${dim ? '/dim' : ''}`;
-  const batchesOf = (plant: Growing<K>, stage: number) => {
-    const { crop, dim } = plant, key = keyOf(plant, stage);
+  const batchesOf = (crop: K, stage: number) => {
+    const key = `${crop}/${stage}`;
     let batches = looks.get(key);
-    if (!batches) { const shape = cropShape(crop, stage, arrived); if (!shape) return null; const { solid, glow } = shape; if (dim) sizes.set(key, Math.min(1, UNDER_CLOTH / tallOf(shape))); looks.set(key, batches = [new Batch(dim ? inShade(solid) : solid), ...(glow ? [new Batch(dim ? inShade(glow, 1.2) : glow, true)] : [])]); group.add(...batches.map(b => b.group)); }
+    if (!batches) { const shape = cropShape(crop, stage, arrived); if (!shape) return null; const { solid, glow } = shape; looks.set(key, batches = [new Batch(solid), ...(glow ? [new Batch(glow, true)] : [])]); group.add(...batches.map(b => b.group)); }
     return batches;
   };
   const place = ({ id, x, y, z }: Growing<K>, size: number) =>
@@ -47,18 +44,18 @@ export function growing<K extends CropId>(group: THREE.Group, rattle: Rattle) {
     frame(now: number, plants: Iterable<Growing<K>>) {
       const lists = new Map<string, { places: THREE.Matrix4[]; ids: number[] }>(), shining: THREE.Matrix4[] = [], still = new Map<number, Seen<K>>();
       const put = (plant: Growing<K>, size: number, id?: number) => {
-        const key = keyOf(plant, plant.stage);
+        const key = `${plant.crop}/${plant.stage}`;
         let list = lists.get(key);
         if (!list) lists.set(key, list = { places: [], ids: [] });
         if (id !== undefined) list.ids.push(id);
-        list.places.push(place(plant, size * (sizes.get(key) ?? 1)));
+        list.places.push(place(plant, size));
       };
       for (const plant of plants) {
         const { id, crop, x, y, z } = plant, last = CROP_STAGES[crop].length - 1, stage = Math.min(last, Math.max(0, Math.floor(plant.stage) || 0)), was = seen.get(id), before = was?.crop === crop ? was : undefined;
         if (stage < last) wantCrop(crop, stage + 1);
         // Until the next stage can be drawn, it looks as it did.
-        if (!batchesOf(plant, stage)) { if (before) { still.set(id, { ...before, y }); put(before, 1, id); } continue; }
-        const mine: Seen<K> = before?.stage === stage ? { ...before, y, dim: !!plant.dim } : { ...plant, stage, since: arrived ? -1e9 : now, isNew: !before };
+        if (!batchesOf(crop, stage)) { if (before) { still.set(id, { ...before, y }); put(before, 1, id); } continue; }
+        const mine: Seen<K> = before?.stage === stage ? { ...before, y } : { ...plant, stage, since: arrived ? -1e9 : now, isNew: !before };
         still.set(id, mine);
         put(mine, pop((now - mine.since) / POP_MS, mine.isNew ? 0 : 0.72), id);
         if (stage < last) continue;

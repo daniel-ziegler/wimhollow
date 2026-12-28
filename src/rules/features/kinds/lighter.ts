@@ -2,28 +2,57 @@
 // Each keeps its look, its name and its attacks, and gets one more thing that people can use against it.
 import { BELLSTILT_KIND, stilted } from './bellstilt';
 import { IMP } from './imp';
-import { isHeavy, type Kind } from './kind';
+import { isHeavy, onStrip, QUICK, type Kind } from './kind';
 import { TOTTER } from './totter';
 import { spinner, WHIRLIGILL } from './whirl';
 
 /** Everything. A kind that has this hears of every blow, also of one by a weapon with an element, which otherwise neither pushes nor stops an enemy. */
 export const feelsAll: Kind['takes'] = (_imp, _angle, { damage }) => damage;
 
-/** The imp: a pounce that misses leaves its thistle stuck in the ground, head first, for this long. Hits don't free it. */
-export const IMPS = { hp: 27, damage: 20, stuck: 1600 };
+/** The imp, the plain enemy with a weapon: it runs up to someone with its thorn blade raised, slashes, draws back and slashes once more.
+ * wind: how long it shows the first slash, running up meanwhile until `near`. again: how long it shows the second, coming after you. It stands still and doesn't turn for the last `lock` of both.
+ * cut: how long a slash takes, which lands at `lands` and carries it `steps` forward. long, wide: where it hits, a strip from its middle with round ends. */
+export const IMPS = { hp: 27, damage: 10, speed: 3.2, wind: 545, again: 370, lock: 160, near: 1.2, runs: 3.8, cut: 185, lands: 55, steps: 0.35, long: 1.1, wide: 0.7, rest: 1000 };
+/** `form` while it goes for its second slash. */
+export const SECOND = 1;
 export const NEW_IMP: Kind = Object.defineProperties({
-  ...IMP,
-  think(imp, { t, set }) {
-    const stop = () => { imp.vx = imp.vz = 0; };
-    // `plug` is its thistle in the ground.
-    if (imp.state === 'pounce' && t >= IMP.pounce && !imp.bitten && !imp.barrier && imp.target !== null) { imp.row = 0; imp.mad = false; stop(); set('plug'); return true; }
-    if (imp.state !== 'plug') return false;
-    stop();
-    if (t >= IMPS.stuck) { imp.row = 0; imp.mad = false; set('chase'); }
+  ...IMP, form: 0,
+  think(imp, step) {
+    const { t, who, goal, slow, set, to, far } = step, { memory } = imp;
+    if (imp.state !== 'peek' && imp.state !== 'slash') imp.form = 0;
+    // In a raid it jumps at walls and plants, as every imp did.
+    if (imp.state === 'wind' ? imp.barrier !== null || (!who && goal !== null) : imp.state !== 'peek' && imp.state !== 'slash') return false;
+    if (imp.state === 'slash') {
+      slow(7);
+      if (t >= IMPS.lands && memory.cut !== imp.since) {
+        memory.cut = imp.since;
+        const strip = cutOf(step.size * step.reach), from = { x: memory.fromX!, z: memory.fromZ! };
+        for (const p of step.adventure.players.values()) if (onStrip(from, imp.dir, strip, p) && step.may(p) && step.sees(p)) step.hurt(p, IMPS.damage, imp.form === SECOND ? 1 : 0.3);
+      }
+      if (t < IMPS.cut) return true;
+      if (imp.form === SECOND || !who) set('tired'); else { imp.form = SECOND; set('peek'); }
+      return true;
+    }
+    if (!who) { set('chase'); return true; }
+    const first = imp.state === 'wind', left = (first ? IMPS.wind * (imp.mad ? QUICK : 1) : IMPS.again) - t;
+    if (left > IMPS.lock) {
+      imp.dir = to(who);
+      if (far(who) > IMPS.near * step.size) step.go(IMPS.runs, imp.dir); else slow(14);
+    } else slow(16);
+    imp.facing = imp.dir;
+    if (left > 0) return true;
+    memory.fromX = imp.x; memory.fromZ = imp.z;
+    const push = IMPS.steps * 7;
+    imp.vx = Math.sin(imp.dir) * push; imp.vz = Math.cos(imp.dir) * push;
+    set('slash');
     return true;
   },
-  struck: (_imp, _angle, was) => (was === 'plug' ? true : null),
-} satisfies Kind, { hp: { get: () => IMPS.hp, enumerable: true }, damage: { get: () => IMPS.damage, enumerable: true } });
+} satisfies Kind, {
+  hp: { get: () => IMPS.hp, enumerable: true }, damage: { get: () => IMPS.damage, enumerable: true }, speed: { get: () => IMPS.speed, enumerable: true },
+  wind: { get: () => IMPS.wind, enumerable: true }, tired: { get: () => IMPS.rest, enumerable: true },
+});
+/** Where a slash hits, for the drawing too. size: how big this one is and how much further it reaches, see ranks.ts. */
+export const cutOf = (size: number) => ({ long: IMPS.long * size, wide: IMPS.wide * size });
 
 /** The Whirligill: a heavy blow while it spins bats it away, and it bowls over the enemies it meets. */
 export const TOPS = { hp: 18, damage: 12, batted: 20 };
@@ -36,8 +65,8 @@ export const NEW_WHIRL: Kind = Object.defineProperties({
   },
 } satisfies Kind, { hp: { get: () => TOPS.hp, enumerable: true }, damage: { get: () => TOPS.damage, enumerable: true } });
 
-/** The Bellstilt: more clouds, and a heavy blow or `hits` in a row knock its stilts away. Then its bell `lies` on the ground, and no hit stops it for `safe` after that. */
-export const STILTS = { hp: 38, again: 7500, petal: 19, hits: 4, lies: 2400, safe: 5000 };
+/** The Bellstilt: more clouds, and a heavy blow or `hits` in a row knock its stilts away. Then its bell `lies` on the ground, it lets out a cloud as it gets up, and no hit stops it for `safe` after that. */
+export const STILTS = { hp: 52, again: 7500, petal: 19, hits: 4, lies: 1400, safe: 5000 };
 export const NEW_BELLSTILT: Kind = Object.defineProperties({
   // Nobody makes it mad: being felled, and standing firm after that, is its own answer to many hits.
   ...BELLSTILT_KIND, takes: feelsAll, think: stilted(STILTS), temper: Infinity,

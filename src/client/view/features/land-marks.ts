@@ -1,0 +1,141 @@
+// Where something is about to come down, drawn on the ground as what lands there: cracks under a claw, scorched ground under fire, the net's own mesh, a blot of
+// honey, a torn patch of cloth. All of them share the red ground that fills up until it hits, but for the storm bell of the Tollstorm, which is all blue lightning. The rules use a circle, and every edge here
+// only ever bites into that circle a little, so what looks safe is safe.
+import * as THREE from 'three';
+import { ON_GROUND } from '../ink';
+
+/** Off: plain circles, as before. The combat lab turns it on, with a switch to compare (ui/features/feel-try.ts). */
+export const LAND = { on: false };
+/** outer: how far the wave behind a smash will go. front: that wave as it runs. bell: how far the sound goes, which boulders stop. */
+export type LandLook = 'smash' | 'scorch' | 'net' | 'rock' | 'honey' | 'rip' | 'front' | 'outer' | 'bell';
+const LOOKS: readonly LandLook[] = ['smash', 'scorch', 'net', 'rock', 'honey', 'rip', 'front', 'outer', 'bell'];
+/** In how many ways around the reach of a bell is written down. */
+const WAYS = 512;
+
+const FRAGMENT = /* glsl */`varying vec2 vP; uniform float uR, uFill, uShow, uAge, uSeed, uFrom; uniform sampler2D uReach;
+const float TAU = 6.2831853; const vec3 RED = vec3(.87, .12, .16), RIM = vec3(1., .87, .5), DARK = vec3(.24, .07, .09);
+float h1(float n) { return fract(sin(n*127.1 + uSeed)*43758.5); }
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + uSeed)*43758.5); }
+float jag(float s, float step, float seed) { float i = floor(s/step), f = fract(s/step); return mix(h1(i + seed), h1(i + 1. + seed), f)*2. - 1.; }
+/** The same around a circle in n pieces, without a seam. */
+float turn(float t, float n, float seed) { float s = (t/TAU + .5)*n, i = floor(s); return mix(h1(mod(i, n) + seed), h1(mod(i + 1., n) + seed), fract(s)); }
+float line(float off, float wide, float px) { return 1. - smoothstep(wide, wide + px, abs(off)); }
+/** Jagged cracks out from the middle, as long as \`far\`, thinner the further they go. */
+float cracks(float l, float t, float n, float far, float from, float px) {
+  float k = floor(t/TAU*n + .5), id = mod(k + n, n), q = t - k/n*TAU - (h1(id + 3.) - .5)*.35, s = l*cos(q), a = l*sin(q), own = far*mix(.72, 1., h1(id + 9.));
+  float on = step(from, l)*step(l, own), wide = .095*max(0., 1. - .75*(l - from)/max(own - from, .01));
+  float c = on*line(a - .17*jag(s, .34, id*7.)*smoothstep(from, from + .4, l), wide, px);
+  // Each splits once on its way.
+  float fork = from + (own - from)*.45, side = h1(id + 20.) > .5 ? 1. : -1.;
+  return max(c, on*step(fork, l)*line(a - side*(l - fork)*.55 - .1*jag(s, .26, id*5. + 2.), wide*.7, px));
+}
+void main() {
+  float l = length(vP), t = atan(vP.x, vP.y), px = max(fwidth(vP.x), fwidth(vP.y))*1.2, R = uR, d, ink = 0., glow = 0., wide = .07, full;
+  vec3 inkOf = DARK, glowOf = RIM, base = RED, rim = RIM; float weak = .38, strong = .62;
+#if LOOK == 0
+  d = l - R*(1. - .1*turn(t, 26., 1.));
+  ink = cracks(l, t, 9., R*uFill*1.02, 0., px);
+  // Slabs that break along a ring, once the cracks have passed.
+  ink = max(ink, step(R*.5, R*uFill)*line(l - R*(.44 + .07*turn(t, 14., 5.)), .035, px)*step(.35, turn(t, 9., 8.)));
+#elif LOOK == 1
+  // Flames lick inward from the edge, and the ground chars from the middle with embers in its cracks.
+  float beat = floor(uAge*10.), tongues = (t/TAU + .5)*19., which = floor(tongues), lean = fract(tongues);
+  // Each tongue leans over to one side, and is as long as it likes at every beat.
+  d = l - R*(1. - .13*(.35 + .65*h1(which + mod(beat, 4.)*31.))*(lean < .3 ? lean/.3 : (1. - lean)/.7));
+  float burnt = l - R*uFill*(.86 + .12*turn(t, 13., 4.));
+  vec2 g = vP*2.1, cell = floor(g), f = fract(g); float near = 9., next = 9.;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(x, y); float e = length(o + .15 + .7*vec2(h2(cell + o), h2(cell + o + 40.)) - f); if (e < near) { next = near; near = e; } else next = min(next, e); }
+  ink = .95*(1. - smoothstep(0., px, burnt)); glow = .9*line(next - near, .045, px*1.5)*step(burnt, 0.)*step(.3, h2(cell + 7.)); glowOf = vec3(1., .42, .1);
+  glow = max(glow, line(burnt, .05, px));
+  rim = vec3(1., .66, .2); wide = .09; weak = .52; base = vec3(.93, .1, .07);
+#elif LOOK == 2
+  // The rim of the net hangs in small bows between its weights.
+  d = l - R*(1. - .07*abs(sin(t*7.)));
+  float a = .35; vec2 g = mat2(cos(a), sin(a), -sin(a), cos(a))*vP/.36, m = abs(fract(g) - .5);
+  glow = max(line((.5 - m.x)*.36, .024, px), line((.5 - m.y)*.36, .024, px)); glow = max(glow, 1. - smoothstep(.055, .055 + px, length(.5 - m)*.36));
+  float on = floor(t/TAU*14. + .5)/14.*TAU; glow = max(glow, 1. - smoothstep(.075, .075 + px, length(vP - R*.97*vec2(sin(on), cos(on)))));
+  glowOf = vec3(1., .95, .8); rim = glowOf;
+#elif LOOK == 3
+  float side = (floor((t/TAU + .5)*7.) + .5)/7.*TAU - TAU*.5;
+  d = l*cos(t - side) - R*.91;
+  // The shadow of the stone, larger the closer it is, and cracks where it will strike.
+  ink = max(1. - smoothstep(0., px, l - R*uFill*(.42 + .14*turn(t, 6., 3.))), cracks(l, t, 5., R*.92*uFill, R*.3*uFill, px));
+#elif LOOK == 4
+  d = l - R*(.955 + .028*sin(t*5. + uSeed) + .017*sin(t*8. + 2.));
+  float pour = l - R*uFill*(.9 + .06*sin(t*5. + uSeed) + .04*sin(t*8. + 2.));
+  ink = .5*(1. - smoothstep(0., px, pour)); inkOf = vec3(1., .6, .1);
+  // Its shine, a bent stroke on one side.
+  glow = line(l - R*uFill*.66, .045*R, px)*step(abs(t + 2.3), .5)*step(.25, uFill); glowOf = vec3(1., .94, .7); rim = vec3(.72, .13, .1); wide = .09;
+#elif LOOK == 5
+  // Cut out with zigzag scissors, stitched along the edge, and slit open from the middle.
+  float n = floor(R*TAU/.42), z = abs(fract(t/TAU*n) - .5)*2.;
+  d = l - (R - .13*z);
+  glow = line(l - (R - .33), .035, px)*step(.42, fract(t/TAU*n*.75)); glowOf = vec3(1., .95, .86);
+  float k = floor(t/TAU*5. + .5), q = t - k/5.*TAU, s = l*cos(q), far = R*.78*uFill;
+  ink = step(s, far)*(1. - smoothstep(0., px, abs(l*sin(q)) - .24*sin(3.1416*clamp(s/max(far, .01), 0., 1.))));
+#elif LOOK == 6
+  // Clods of earth, thrown up along the front. Its outer side is where it hurts.
+  float n = floor(R*TAU/.62), i = floor((t/TAU + .5)*n), f = fract((t/TAU + .5)*n), high = .16 + .22*h1(i);
+  float back = .13*step(.55, h1(i + 60.)), clod = max(l - R + back, max(R - back - high - l, (abs(f - .5) - .3 - .16*h1(i + 30.))*.5));
+  float gone = R - l, tail = step(0., gone)*step(gone, .95)*cracks(l, t, 13., R, max(0., R - .95), px);
+  float solid = 1. - smoothstep(0., px, clod), side = solid*(1. - smoothstep(0., px, R - back - .08 - l));
+  gl_FragColor = vec4(mix(mix(DARK, vec3(.94, .4, .22), solid), RIM, side), uShow*max(solid, tail*.75*(1. - gone/.95)));
+  #include <colorspace_fragment>
+  return;
+#elif LOOK == 7
+  d = l - R*(1. - .075*turn(t, 44., 2.)); weak = .13; strong = .2; wide = .045;
+  if (l < uFrom) discard;
+  ink = .55*cracks(l, t, 17., R*.97, uFrom, px);
+#else
+  R = texture2D(uReach, vec2(t/TAU + .5, .5)).r;
+  // The storm in its bell: lightning runs outward from under it, takes another shape at every beat, and splits on its way. Blue all over, like the rest of its
+  // lightning in volt-marks.ts.
+  float beat = mod(floor(uAge*9.), 3.)*31., head = uR*uFill; d = l - R + .1*abs(jag(t*uR, .5, beat));
+  float n = 13., k = floor(t/TAU*n + .5), id = mod(k + n, n), q = t - (k + (h1(id + 3.) - .5)*.4)/n*TAU, s = l*cos(q), a = l*sin(q), way = a - .3*jag(s, .62, id*7. + beat)*smoothstep(0., .8, s);
+  float fork = 2.2 + 3.*h1(id + 9.), side = h1(id + 20.) > .5 ? 1. : -1., off = abs(way);
+  off = min(off, mix(9., abs(way - side*(s - fork)*.5), step(fork, s)*step(s, fork + 2.6)));
+  float on = step(s, head)*step(.5, s), core = on*(1. - smoothstep(.06, .06 + px, off)), halo = on*(1. - smoothstep(.14, .14 + px, off));
+  float within = 1. - smoothstep(-px, 0., d), rimmed = within*smoothstep(-.11 - px, -.11, d), dark = within*smoothstep(-.045 - px, -.045, d);
+  // A front of light runs out along with them.
+  float front = line(l - head, .05, px)*step(uFill, .99);
+  vec3 blue = mix(vec3(.1, .2, 1.), vec3(.5, .84, 1.), max(rimmed, front)); blue = mix(blue, vec3(.06, .2, .9), max(dark, halo)); blue = mix(blue, vec3(.93, .99, 1.), core);
+  gl_FragColor = vec4(blue, uShow*within*max(max(rimmed, max(core, max(halo, front*.8))), mix(.2, .36, step(l, head))));
+  #include <colorspace_fragment>
+  return;
+#endif
+#if LOOK == 1 || LOOK == 4
+  full = 1. - smoothstep(0., px, l - R*uFill);
+#else
+  full = step(l, uR*uFill);
+#endif
+  float inside = 1. - smoothstep(-px, 0., d), edge = inside*smoothstep(-wide - px, -wide, d), alpha = mix(weak, strong, full);
+  vec3 c = mix(mix(base, inkOf, ink), glowOf, glow); c = mix(c, rim, edge);
+  gl_FragColor = vec4(c, uShow*inside*max(max(edge*.95, alpha), max(ink*.88, glow*.92)));
+  #include <colorspace_fragment>
+}`;
+const SHAPE = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+type LandMesh = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+
+/** One of them, radius in tiles. reach: for the bell, how far it goes each way. Whoever takes it away disposes of its material. */
+export function landMark(look: LandLook, x: number, z: number, radius: number, { from = 0, reach }: { /** For `outer`: where the circle inside it ends. */ from?: number; reach?: (way: number) => number } = {}): LandMesh {
+  let far: THREE.DataTexture | null = null;
+  if (reach) {
+    far = new THREE.DataTexture(Float32Array.from({ length: WAYS }, (_, i) => reach(((i + 0.5) / WAYS - 0.5) * Math.PI * 2)), WAYS, 1, THREE.RedFormat, THREE.FloatType);
+    far.wrapS = THREE.RepeatWrapping; far.needsUpdate = true;
+  }
+  const paint = new THREE.ShaderMaterial({
+    transparent: true, ...ON_GROUND, defines: { LOOK: LOOKS.indexOf(look) }, fragmentShader: FRAGMENT,
+    vertexShader: 'varying vec2 vP; uniform float uR; void main() { vP = position.xz*(uR + .1); gl_Position = projectionMatrix*modelViewMatrix*vec4(vP.x, 0., vP.y, 1.); }',
+    uniforms: { uR: { value: radius }, uFill: { value: 0 }, uShow: { value: 0 }, uAge: { value: 0 }, uSeed: { value: (x * 7.3 + z * 3.1) % 6 }, uFrom: { value: from }, uReach: { value: far } },
+  });
+  if (far) paint.addEventListener('dispose', () => far.dispose());
+  const mesh: LandMesh = new THREE.Mesh(SHAPE, paint);
+  mesh.position.set(x, 0.05, z); mesh.renderOrder = look === 'outer' || look === 'bell' ? -5 : -3; mesh.frustumCulled = false;
+  return mesh;
+}
+export const isLand = (m: THREE.Object3D | undefined): m is LandMesh => m instanceof THREE.Mesh && m.geometry === SHAPE;
+/** fill: how close the hit is, and show: how clearly it can be seen, both from 0 to 1. age: in seconds. */
+export function fillMark({ material: { uniforms: u } }: LandMesh, fill: number, show: number, age: number, radius?: number) {
+  u.uFill!.value = Math.min(1, fill); u.uShow!.value = show; u.uAge!.value = age;
+  if (radius !== undefined) u.uR!.value = radius;
+}

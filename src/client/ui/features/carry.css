@@ -1,0 +1,49 @@
+/* What is in hand in the bag, the bar and a chest, with the marks of the patchwork: a quiet tint where there is room, and a clear line only where it goes. */
+#carry { position: fixed; inset: 0; z-index: 31; pointer-events: none; }
+#carry :is(.held, .flier) { position: absolute; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); }
+#carry :is(.held, .flier) img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#carry .held { z-index: 2; scale: var(--lift, 1.1); filter: drop-shadow(0 7px 5px rgb(10 6 40 / .5)); }
+/* It settles where it will go. */
+#carry .held.snaps { transition: translate .09s ease-out; }
+#carry .count { position: absolute; right: -6%; bottom: -8%; color: #fff; font: 600 max(calc(var(--wide) * .34), .85rem)/1 Fredoka, sans-serif; -webkit-text-stroke: 4px var(--ink, #1d1830); paint-order: stroke fill; }
+/* What letting go would do, or why it can't, in the line below. */
+#bag .hint .will { font-weight: 800; color: #ffe3a1; }
+#hud#hud#hud .items:not(.windowed) .neat + .hint:has(.will:not(:empty)) { display: block; }
+#bag .hint .will.no { color: #ffb8a3; }
+#bag .hint .will:empty, #bag .hint .will:not(:empty) + span { display: none; }
+#carry [hidden] { display: none; }
+.carrying #tip { display: none; }
+
+#hud .has-room::before { content: ""; position: absolute; z-index: 1; inset: 12% 9% 9%; border-radius: 14px 14px 22px 22px; background: rgb(255 227 161 / .1); pointer-events: none; }
+#hud .aimed { outline: 3.5px solid #d9951f !important; outline-offset: 2px; }
+#hud .aimed::before { background: rgb(255 227 161 / .26); }
+#hud .cannot { outline: 3px dashed #c9493c !important; outline-offset: 2px; }
+#hud .cannot::before { content: "×"; position: absolute; z-index: 3; right: -9px; top: -9px; inset-inline-start: auto; width: 22px; height: 22px; border: 2.5px solid #fff8e6; border-radius: 50%; background: #c9493c; color: #fff8e6; font: 800 20px/20px Nunito, sans-serif; text-align: center; }
+/* What is in hand has left its place, and what makes room is on its way. */
+#hud .leaves > :is(img, .no-picture, .count, span) { opacity: .25; }
+#hud :is(.gives, .lands) > :is(img, .no-picture, .count, span) { opacity: 0; }
+
+/* The heading says how many pockets are in use, and nothing else has a number. */
+#bag .neat > header h2 b { margin-left: .3rem; color: var(--t3); font: 600 1.05rem/1 Fredoka, sans-serif; }
+#bag .neat > header h2 b.full { color: #ffd98a; }
+#hud #bag .neat .tidy { min-height: 2rem; padding: 0 1rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--button); color: var(--ink); font: 600 .95rem/1 Fredoka, sans-serif; }
+#hud #bag .neat .tidy:hover { background: var(--button-top); }
+#bag .neat .pocket.none { touch-action: pan-y; }
+/* The free pocket for gear is only there while some is in hand, because gear takes no room. */
+body:not(.carrying-gear) #bag .neat :is([data-hole], h3.idle) { display: none; }
+/* What was tapped, while there is no pointer to carry it. */
+.carrying:not(.dragging) #hud .leaves { outline: 3px dashed #ffe3a1; outline-offset: 2px; }
+/* On a phone the search and the button share the line below the heading, and nothing touches the frame beside a chest. */
+@media (max-width: 660px) { #bag .neat > header h2 { flex: 1 0 100%; } #bag .neat .search { max-width: none; margin-left: 0; } }
+#bag.with-chest .items:not(.windowed) .neat .pockets { padding-left: 10px; }
+/* The one place for every tooltip while the bag is open, beside the pockets (docksInBag in ui/tip.ts). Fingers have none: a tap picks something up there. */
+#bag .neat [data-tips] { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  #hud#hud #bag .windowed .with-gear.neat { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(210px, 26cqw, 300px) auto; column-gap: 14px; }
+  #bag .windowed .neat .pockets { grid-area: 2 / 1; }
+  #bag .windowed .neat .gear { grid-area: 2 / 3; }
+  #bag .windowed .neat [data-tips] { display: grid; place-items: center; grid-area: 2 / 2; min-height: 0; margin: 12px 0 8px; border: 2px dashed rgb(121 210 192 / .35); border-radius: 1.2rem; }
+  #bag .windowed .neat [data-tips] p { margin: 0; padding: 1rem; color: var(--t3); font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; text-align: center; opacity: .8; }
+}
+/* The lock on the off-hand's button showed through the bag on phones. */
+#hud:has(#bag:not([hidden])) #offhand .lock { visibility: hidden; }

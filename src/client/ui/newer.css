@@ -9,11 +9,6 @@
 .trying-feel #newer .bar { width: min(68rem, calc(100vw - 15.5rem)); }
 .trying-feel #newer p { flex: 1 1 11rem; min-width: 0; }
 #newer .bar .buttons .plain { min-width: 7.6rem; }
-/* What it is about opens under the bar, no wider than up to the right side. --newer has it too, so what stands below moves down. */
-#newer .title { cursor: pointer; }
-#newer button.more.tells { display: inline-flex; justify-content: center; vertical-align: middle; width: 1.7rem; min-height: 1.5rem; margin-left: .15rem; padding: 0; }
-#newer .about { position: absolute; top: calc(100% + 6px); left: 0; width: min(44rem, calc(100vw - 21rem)); box-sizing: border-box; max-height: min(19rem, 40dvh); overflow-y: auto; overscroll-behavior: contain; display: grid; gap: .55rem; padding: .7rem 1.1rem .8rem; border-radius: 1.1rem; background: rgb(24 28 52 / .95); box-shadow: 0 .2rem .8rem rgb(0 0 0 / .3); font-size: .88rem; font-weight: 600; line-height: 1.4; scrollbar-width: thin; }
-#newer .about h3 { margin: 0; font: 800 .74rem/1.5 Nunito, sans-serif; color: #8ff5df; }
 #newer .saved { display: flex; align-items: center; color: #8ff5df; }
 #newer .saved button.plain { opacity: 1; text-decoration: underline; }
 #newer button:disabled { opacity: .4; }
@@ -42,7 +37,7 @@
 #newer .quick { position: absolute; left: .5rem; bottom: .3rem; display: flex; gap: .2rem; opacity: 0; pointer-events: none; }
 #newer .quick button { min-height: 1.45rem; padding: 0 .5rem; font-size: .72rem; }
 #newer .quick button.plain { padding: 0 .2rem; }
-@media (hover: hover) { #newer article:hover .quick { opacity: 1; pointer-events: auto; } #newer article:hover:has(.quick) .state { visibility: hidden; } }
+:where(:root:not(.by-touch)) { #newer article:hover .quick { opacity: 1; pointer-events: auto; } #newer article:hover:has(.quick) .state { visibility: hidden; } }
 #newer article:has(.quick :focus-visible) .quick { opacity: 1; pointer-events: auto; }
 #newer article:has(.quick :focus-visible) .state { visibility: hidden; }
 #newer button.fold { justify-self: start; margin-top: .3rem; }
@@ -64,13 +59,12 @@ body { --down: max(0px, var(--newer, 0px) - 2.75rem); }
   #newer .list { --wide: min(24rem, calc(100vw - 1.6rem)); top: calc(max(.5rem, env(safe-area-inset-top)) + var(--newer, 0px) + .4rem); max-height: none; bottom: 11.5rem; z-index: 12; }
 }
 @media (max-width: 1350px) { #newer .hide span { display: none; } #newer .hide kbd { margin: 0; } }
-@media (pointer: coarse) { #newer .hide { display: none; } }
+:where(.by-touch) { #newer .hide { display: none; } }
 /* A phone on its side: the fight's strip stands at the top there, so below the bar. */
 @media (max-height: 500px) { #newer .list { bottom: 7rem; } .trying-feel .feel-strip { top: calc(var(--newer, 0px) + 1rem); left: calc(50% - .1rem); } }
 @media (max-width: 740px) {
   .trying-feel #newer .bar { width: calc(100vw - 11.2rem); max-width: none; padding: .4rem .5rem .4rem .7rem; border-radius: 1rem; }
   #newer .bar .buttons .plain { min-width: 0; }
-  #newer .about { width: calc(100vw - 1.6rem); padding: .6rem .8rem; }
   #newer button { min-height: 2.4rem; padding: .1rem .65rem; }
 }
 /* The open bag lies under all of this. */

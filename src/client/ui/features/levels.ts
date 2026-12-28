@@ -6,8 +6,6 @@ import { hasUsed, hearLevels, shrineFor, standingOf } from '../../levels';
 import { canSew } from '../../sewing';
 import { moments } from '../moments';
 import { MORE_TIPS } from '../tip';
-import { cookbook } from '../cooking-page';
-import { cookLevel } from '../../../rules/cooks';
 import { effectLines } from '../effect';
 import { yourFace } from './you';
 import './levels.css';
@@ -41,7 +39,7 @@ export const levels: StartScreen = app => {
   const later = () => (canSew(game) ? '' : ' It waits until you have a needle.');
   MORE_TIPS.set('level', () => {
     const { level, have, needs, ready, top } = standingOf(game), kind = top ? 'Highest level' : ready > 1 ? `${ready} levels ready` : `${have} of ${needs} XP`;
-    return `<div class="tip-text"><h2>Level ${level}</h2><p class="kind"><span>${kind}</span></p>${top ? effectLines([{ does: { k: 'use', use: 'shrines' } }]) : effectLines([{ does: { k: 'use', use: 'levels' } }, { does: { k: 'use', use: 'pocket', many: 1 } }])}${game.gear ? `<p class="kind"><span>Cooking level ${cookLevel(cookbook.learned)}</span></p>` : ''}</div>`;
+    return `<div class="tip-text"><h2>Level ${level}</h2><p class="kind"><span>${kind}</span></p>${top ? effectLines([{ does: { k: 'use', use: 'shrines' } }]) : effectLines([{ does: { k: 'use', use: 'levels' } }, { does: { k: 'use', use: 'pocket', many: 1 } }])}</div>`;
   });
   const levelUp = () => { if (near) app.ask('levels', { shrine: near.id }); };
   button.addEventListener('click', () => { button.blur(); levelUp(); });

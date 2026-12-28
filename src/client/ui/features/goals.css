@@ -48,5 +48,5 @@
 /* A test link shows one thing by itself. */
 .testing-one #goals { display: none; }
 /* A low phone has the round buttons for fingers right there, so the goals stand beside them. */
-@media (max-width: 660px) and (max-height: 700px) and (pointer: coarse) { #hud:has(#hearts) #tracks { right: 5.8rem; } }
-@media (max-height: 500px) and (pointer: coarse) { #hud:has(#hearts) #tracks { right: 7rem; } }
+@media (max-width: 660px) and (max-height: 700px) { :where(.by-touch) { #hud:has(#hearts) #tracks { right: 5.8rem; } } }
+@media (max-height: 500px) { :where(.by-touch) { #hud:has(#hearts) #tracks { right: 7rem; } } }

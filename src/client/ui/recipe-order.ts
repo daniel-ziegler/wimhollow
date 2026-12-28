@@ -20,7 +20,7 @@ function shelfOf(id: RecipeId): Shelf {
 /** How far into the game people first get a material: 0 is the forest at the start, 1 the first tools and the Hollow, 2 an Amber Axe and the first bosses, 3 the mountain. */
 const LATER: { [I in ItemId]?: number } = {
   glowcap: 1, moon_moss: 1, rose_truffle: 1, wobble_stone: 1, whirl_feather: 1, bell_petal: 1, dewberry: 1, bellsquash: 1, moonmorel: 1,
-  living_thread: 2, ember: 2, starlit_fruit: 2, starberry: 1, acorn_squash: 1, elderberry: 1, lantern_gourd: 1, buckwheat: 1, button_squash: 1, glow_gem: 1,
+  living_thread: 2, ember: 2,
   cloudberry: 3, edelweiss: 3, ice_shard: 3, cloud_wool: 3, horn_chip: 3, iron_nugget: 3, storm_pearl: 3,
   steady_stone: 1, whirl_eye: 1, whole_bell: 1, golden_wart: 2, shear_blade: 2, golden_fleece: 3, whole_horn: 3, mountain_heart: 3, golden_clapper: 3,
 };

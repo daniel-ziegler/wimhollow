@@ -1,14 +1,13 @@
 // The farm's crops: each grows and gives what it says, all of them grow somewhere in the wild, and mushrooms from the Hollow give spores.
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
-import { CROP_IDS, cropInfo, CROPS, lovesShade, OPEN_NIGHT, PLANTER_SEEDS, RIPE, WILD_CROPS, WILD_KINDS } from '../src/rules/crops';
+import { CROP_IDS, cropInfo, CROPS, lovesShade, PLANTER_SEEDS, RIPE, WILD_CROPS, WILD_KINDS } from '../src/rules/crops';
 import { ROUND_MS } from '../src/rules/daytime';
 import { sow, takeBack } from '../src/rules/features/farming';
 import { wildCrops } from '../src/rules/features/wild-crops';
-import { ITEMS, type ItemId, type Items } from '../src/rules/items';
+import { ITEMS } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
-import { AT_HOME } from '../src/rules/planters';
 import { World } from '../src/rules/world';
 
 const valley = LANDS['valley-1'](), OPEN: WorldMap = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] }, { x: X, z: Z } = OPEN.spawn;
@@ -28,7 +27,7 @@ describe('crops', () => {
 
   it('are ripe on time and give what they say, and some stay for the next harvest', () => {
     for (const id of CROP_IDS) {
-      const { adventure, join, wait } = start(), ada = join(), { seed, fruit, again, gives, only } = cropInfo(id), grows = cropInfo(id).grows / (only ? 1 + AT_HOME : 1), planter = adventure.add('planter', X + 1, Z, { cover: lovesShade(id) ? 1 : 0, home: only ?? '' });
+      const { adventure, join, wait } = start(), ada = join(), { seed, fruit, grows, again, gives } = cropInfo(id), planter = adventure.add('planter', X + 1, Z, { cover: lovesShade(id) ? 1 : 0 });
       adventure.give(ada, { [seed]: 1 });
       expect(sow(adventure, ada, planter, seed)).toBe(true);
       const stage = () => Number(adventure.things.get(planter.id)!.state.stage);
@@ -48,37 +47,16 @@ describe('crops', () => {
     adventure.give(ada, { glowcap_seed: 1, dewberry_seed: 1, shade_cover: 1 });
     expect(sow(adventure, ada, planter, 'glowcap_seed')).toBe(true);
     const third = grows / RIPE;
-    // Nothing by day, and in the night so much faster: a minute of night in the open is as good as two under a cover.
     wait(ROUND_MS - NIGHT); expect(of().stage).toBe(0);
-    wait(third / OPEN_NIGHT - 60_000); expect(of().stage).toBe(0);
+    // One night is a little less than the third that a stage takes, and the next day adds nothing.
+    wait(NIGHT); wait(third - NIGHT + 60_000); expect(of().stage).toBe(0);
     adventure.receive(ada, { t: 'useItem', item: 'shade_cover', x: X + 1, z: Z });
     expect([of().cover, adventure.bag(ada).shade_cover ?? 0]).toEqual([1, 0]);
-    wait(60_000 * OPEN_NIGHT - 1000); expect(of().stage).toBe(0);
+    wait(third - NIGHT - 1000); expect(of().stage).toBe(0);
     wait(2000); expect(of().stage).toBe(1);
     takeBack(adventure, ada, adventure.things.get(planter.id)!);
     expect([of().cover, of().crop, adventure.bag(ada).shade_cover]).toEqual([0, 'glowcap', 1]);
     wait(ROUND_MS * grows / NIGHT); expect(of().stage).toBe(RIPE);
-  });
-
-  it('get frames, arches and trinkets on their planters, all of which come back and are never doubled', () => {
-    const { adventure, join } = start(), ada = join(), put = (item: ItemId) => adventure.receive(ada, { t: 'useItem', item, x: X + 1.5, z: Z + 0.5 }), first = adventure.add('planter', X + 1.5, Z + 0.5, { turn: 0 });
-    adventure.change(first, { bed: first.id });
-    ([[0, 1], [1, 1], [1, 0]] as const).forEach(([dx, dz], i) => adventure.add('planter', X + 1.5 + dx, Z + 0.5 + dz, { turn: i + 1, bed: first.id }));
-    const all = { forest_frame: 2, hollow_frame: 3, hollow_arch: 2, sun_catcher: 1, butterfly: 1, tortoise: 1, dewberry_seed: 1, heirloom_seed: 1 } satisfies Items;
-    adventure.give(ada, all);
-    const had = { ...adventure.bag(ada) };
-    // No trinket and no arch without its frame. Another frame takes the place of the first, and a third trinket that of the first.
-    for (const item of ['sun_catcher', 'hollow_arch', 'heirloom_seed'] as const) put(item);
-    expect(adventure.bag(ada)).toEqual(had);
-    for (const item of ['forest_frame', 'hollow_frame', 'hollow_frame', 'hollow_arch', 'sun_catcher', 'butterfly', 'butterfly', 'tortoise', 'dewberry_seed', 'heirloom_seed', 'heirloom_seed'] as const) put(item);
-    const { state } = adventure.things.get(first.id)!;
-    expect([state.home, state.arch, state.left, state.right, state.crop, state.golden]).toEqual(['hollow', 1, 'butterfly', 'tortoise', 'dewberry', 1]);
-    expect(adventure.thingsOf('planter').every(t => t.state.home === 'hollow' && t.state.right === 'tortoise')).toBe(true);
-    expect([adventure.bag(ada).forest_frame, adventure.bag(ada).hollow_frame, adventure.bag(ada).sun_catcher]).toEqual([2, 1, 1]);
-    takeBack(adventure, ada, adventure.things.get(first.id)!); takeBack(adventure, ada, adventure.things.get(first.id)!);
-    expect(adventure.thingsOf('planter')).toEqual([]);
-    const now = adventure.bag(ada);
-    for (const item of Object.keys(all) as (keyof typeof all)[]) expect([item, now[item]]).toEqual([item, had[item]]);
   });
 
   it('that need the sun stay in the bag at a covered planter, and no cover goes over them', () => {

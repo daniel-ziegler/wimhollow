@@ -96,18 +96,16 @@ class Coat {
 /** How long it takes to curl up and to open again, in seconds. */
 const CURLS = 1, OPENS = 1.25;
 
-interface Sample { at: number; x: number; z: number; facing: number; state: HogState; since: number; by: readonly number[]; full?: boolean }
+interface Sample { at: number; x: number; z: number; facing: number; state: HogState; since: number; by: readonly number[] }
 export class HogFigure {
   readonly group = new THREE.Group();
   readonly samples: Sample[] = [];
-  x = 0; z = 0; /** How high the ground is under it. */ ground = 0; by: readonly number[] = []; full = false;
-  /** It has a treat: `munch` while it eats, `dig` while it digs. */
-  busy: 'munch' | 'dig' | null = null;
+  x = 0; z = 0; /** How high the ground is under it. */ ground = 0; by: readonly number[] = [];
   /** Where the top of its head is. */
   readonly crown = new THREE.Vector3();
   private readonly trunk = new THREE.Group(); private readonly head = new THREE.Group(); private readonly coat: Coat;
   private readonly open; private readonly shut; private readonly feet;
-  private stride = 0; private speed = 0; private up = 0; private happy = 0; private rock = 0; private eats = 0; private digs = 0;
+  private stride = 0; private speed = 0; private up = 0; private happy = 0; private rock = 0;
   /** From 0, open, to 1, a ball of petals. */
   private curl = 0;
   /** Seconds since someone stopped petting it. */
@@ -134,9 +132,7 @@ export class HogFigure {
     const from = s[0]!, to = s[1] ?? from, share = to.at > from.at ? clamp((at - from.at) / (to.at - from.at)) : 0, now = to.since <= at ? to : from;
     const x = this.x = from.x + (to.x - from.x) * share, z = this.z = from.z + (to.z - from.z) * share, facing = from.facing + wrap(to.facing - from.facing) * share;
     const moved = this.last ? Math.hypot(x - this.last.x, z - this.last.z) : 0, ease = (rate: number) => 1 - Math.exp(-rate * seconds);
-    this.last = { x, z }; this.by = now.by; this.full = now.full === true;
-    this.busy = now.state !== 'treat' ? null : at - now.since < HOG.munch ? 'munch' : 'dig';
-    this.eats += (Number(this.busy === 'munch') - this.eats) * ease(9); this.digs += (Number(this.busy === 'dig') - this.digs) * ease(9);
+    this.last = { x, z }; this.by = now.by;
     this.speed += (moved / Math.max(0.001, seconds) - this.speed) * ease(10);
     this.stride += moved * 13; this.rock += moved * 9;
     const frightened = now.state === 'curl';
@@ -144,7 +140,7 @@ export class HogFigure {
     this.over = petted ? 0 : this.over + seconds;
     this.happy += (Number(petted) - this.happy) * ease(petted ? 7 : 4);
     this.curl = clamp(this.curl + (frightened ? seconds / CURLS : -seconds / OPENS));
-    const t = at / 1000 + this.id * 2.3, walk = clamp(this.speed / HOG.speed), sniff = now.state === 'sniff' ? smooth(clamp((at - now.since) / 400)) : 0, { up, happy, curl, eats, digs } = this, scrabble = Math.sin(t * 24);
+    const t = at / 1000 + this.id * 2.3, walk = clamp(this.speed / HOG.speed), sniff = now.state === 'sniff' ? smooth(clamp((at - now.since) / 400)) : 0, { up, happy, curl } = this;
     // The petals go up first, and then the head goes in under them. It comes out in the other order, so the face peeks out before the petals lie down.
     const thistles = clamp(curl / 0.62), tuck = part(curl, 0.35, 1);
     this.coat.raise(thistles);
@@ -157,10 +153,10 @@ export class HogFigure {
     this.trunk.position.set(shiver, 0.29 + bob + up * 0.05 - press * 0.5 - tuck * 0.02, -0.1 + up * 0.02 + tuck * 0.07);
     this.trunk.scale.set(1 - breath + press + tuck * 0.06, (1 + breath) * (1 - press) * (1 + tuck * 0.04), 1 - tuck * 0.1);
     // Up on its hind feet to say hello, with a little sway. In a ball it rocks as it is pushed along. Petted, its whole back wags.
-    this.trunk.rotation.set(-0.1 - up * 0.62 + tuck * 0.22 - happy * 0.1 + digs * 0.34, happy * Math.sin(t * 11) * 0.05 + digs * scrabble * 0.07, Math.sin(this.stride) * 0.09 * walk * (1 - tuck) + up * Math.sin(t * 5) * 0.05 + tuck * Math.sin(this.rock) * 0.16 * walk + happy * Math.sin(t * 11) * 0.05);
+    this.trunk.rotation.set(-0.1 - up * 0.62 + tuck * 0.22 - happy * 0.1, happy * Math.sin(t * 11) * 0.05, Math.sin(this.stride) * 0.09 * walk * (1 - tuck) + up * Math.sin(t * 5) * 0.05 + tuck * Math.sin(this.rock) * 0.16 * walk + happy * Math.sin(t * 11) * 0.05);
     // It leans into the hand.
     this.head.position.set(0, 0.03 - sniff * 0.05 - tuck * 0.05 + happy * (0.03 - hand * 0.025), 0.17 - tuck * 0.05);
-    this.head.rotation.set(-0.14 + digs * 0.3 + eats * (0.16 + 0.1 * Math.sin(t * 17)) + up * 0.42 + sniff * (0.2 + 0.07 * Math.sin(t * 13)) + tuck * 0.55 - happy * (0.05 + 0.2 * hand), sniff * Math.sin(t * 1.3) * 0.32 * (1 - tuck), up * Math.sin(t * 3) * 0.12 + happy * Math.sin(t * 2.1) * 0.2);
+    this.head.rotation.set(-0.14 + up * 0.42 + sniff * (0.2 + 0.07 * Math.sin(t * 13)) + tuck * 0.55 - happy * (0.05 + 0.2 * hand), sniff * Math.sin(t * 1.3) * 0.32 * (1 - tuck), up * Math.sin(t * 3) * 0.12 + happy * Math.sin(t * 2.1) * 0.2);
     this.head.scale.setScalar(1 - tuck * 0.1);
     this.group.updateMatrixWorld(true);
     this.crown.set(0, 0.22, 0.06).applyMatrix4(this.head.matrixWorld);
@@ -170,10 +166,10 @@ export class HogFigure {
       const front = step(i * Math.PI), hind = step(i * Math.PI + Math.PI * 0.8), wave = up * Math.sin(t * 9 + i * 1.5) * 0.02;
       // Petted, the front paws knead and one hind foot thumps.
       const knead = happy * Math.max(0, Math.sin(t * 7 + i * Math.PI)) * 0.035, thump = i ? happy * Math.abs(Math.sin(t * 13)) * 0.05 : 0;
-      this.feet[i]!.position.set(side * (0.13 + up * 0.1 - tuck * 0.05), -0.225 + front.y + up * 0.17 + wave * 2 + knead + tuck * 0.05 + digs * (0.05 + 0.05 * Math.sin(t * 24 + i * Math.PI)), 0.24 + front.z + up * 0.09 - tuck * 0.02 + digs * 0.08 * Math.cos(t * 24 + i * Math.PI));
+      this.feet[i]!.position.set(side * (0.13 + up * 0.1 - tuck * 0.05), -0.225 + front.y + up * 0.17 + wave * 2 + knead + tuck * 0.05, 0.24 + front.z + up * 0.09 - tuck * 0.02);
       this.feet[i + 2]!.position.set(side * (0.14 - tuck * 0.02), 0.045 + hind.y + thump, -0.2 + hind.z + up * 0.1 + tuck * 0.12);
     });
-    const blink = happy > 0.35 || eats > 0.5 || tuck > 0.45 || (t * 0.31) % 1 > 0.965 || (up > 0.6 && Math.sin(t * 1.9) > 0.55);
+    const blink = happy > 0.35 || tuck > 0.45 || (t * 0.31) % 1 > 0.965 || (up > 0.6 && Math.sin(t * 1.9) > 0.55);
     this.shut.visible = blink; this.open.visible = !blink;
   }
 }
@@ -216,32 +212,6 @@ export class Hearts {
 }
 const RIGHT = new THREE.Vector3();
 
-const DIRT_LIFE = 620, DIRT_EVERY = 70;
-/** The earth that flies out from under the paws of one that digs. */
-class Dirt {
-  private readonly batch = new Batch(piece(ball(8, 6), woods[0], FLAT, FLAT, [1, 0.8, 1]));
-  readonly group = this.batch.group;
-  private list: { x: number; y: number; z: number; way: number; far: number; high: number; size: number; at: number }[] = [];
-  private readonly spot = new THREE.Object3D();
-  constructor() { this.batch.place([]); }
-  add({ x, z, ground, group }: HogFigure, now: number) {
-    const { y: facing } = group.rotation;
-    // It starts at the paws and flies back past either side.
-    if (this.list.length < 40) this.list.push({ x: x + Math.sin(facing) * 0.3, y: ground + 0.04, z: z + Math.cos(facing) * 0.3, way: facing + Math.PI + (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.8), far: 0.45 + Math.random() * 0.45, high: 0.3 + Math.random() * 0.35, size: 0.04 + Math.random() * 0.035, at: now });
-  }
-  clear() { this.list = []; }
-  frame(now: number) {
-    if (!this.list.length) return;
-    this.list = this.list.filter(d => now - d.at < DIRT_LIFE);
-    this.batch.place(this.list.map(d => {
-      const q = (now - d.at) / DIRT_LIFE;
-      this.spot.position.set(d.x + Math.sin(d.way) * d.far * q, d.y + d.high * 4 * q * (1 - q), d.z + Math.cos(d.way) * d.far * q);
-      this.spot.scale.setScalar(d.size * (1 - part(q, 0.8, 1)) + 0.001); this.spot.updateMatrix();
-      return this.spot.matrix.clone();
-    }));
-  }
-}
-
 /** How far its body reaches from its middle. */
 const WIDE = 0.4;
 
@@ -251,9 +221,6 @@ class HogScene implements Scene {
   readonly grounded = true;
   private readonly figures = new Map<number, HogFigure>();
   private readonly hearts = new Hearts();
-  private readonly dirt = new Dirt();
-  /** When it last threw up earth. */
-  private readonly threw = new Map<number, number>();
   /** How far each person has bent down, from 0 to 1, and which way. */
   private readonly bent = new Map<number, { k: number; turn: number }>();
   /** When the last heart rose from each hog. */
@@ -262,15 +229,15 @@ class HogScene implements Scene {
   /** The server's clock minus this one's. */
   private offset: number | null = null;
 
-  constructor(private readonly game: Game) { this.petting = pettingIn(game); this.group.add(this.hearts.group, this.dirt.group); }
+  constructor(private readonly game: Game) { this.petting = pettingIn(game); this.group.add(this.hearts.group); }
 
   welcome() {
     for (const id of [...this.figures.keys()]) this.drop(id);
-    this.hearts.clear(); this.dirt.clear(); this.bent.clear(); this.petting.welcome(); this.offset = null;
+    this.hearts.clear(); this.bent.clear(); this.petting.welcome(); this.offset = null;
   }
   private drop(id: number) {
     const figure = this.figures.get(id)!;
-    this.group.remove(figure.group); figure.dispose(); this.figures.delete(id); this.petting.hogs.delete(id); this.rose.delete(id); this.threw.delete(id);
+    this.group.remove(figure.group); figure.dispose(); this.figures.delete(id); this.petting.hogs.delete(id); this.rose.delete(id);
   }
 
   get walkers() { return [...this.figures.values()].map(({ x, z }) => ({ x, z, r: WIDE })); }
@@ -279,11 +246,11 @@ class HogScene implements Scene {
     this.offset ??= guess;
     // Follow late news slowly and early news quickly.
     this.offset += (guess - this.offset) * (guess > this.offset ? 0.3 : 0.02);
-    for (const [id, x, z, facing, state, since, by, full] of hogs) {
+    for (const [id, x, z, facing, state, since, by] of hogs) {
       here.add(id);
       let figure = this.figures.get(id);
       if (!figure) { this.figures.set(id, figure = new HogFigure(id)); this.group.add(figure.group); }
-      figure.samples.push({ at, x, z, facing, state: HOG_STATES[state] ?? 'sniff', since, by, full: full === 1 });
+      figure.samples.push({ at, x, z, facing, state: HOG_STATES[state] ?? 'sniff', since, by });
       if (figure.samples.length > 20) figure.samples.shift();
     }
     for (const id of [...this.figures.keys()]) if (!here.has(id)) this.drop(id);
@@ -296,11 +263,10 @@ class HogScene implements Scene {
     for (const [id, figure] of this.figures) {
       figure.ground = footingAt(game.land.map, figure.x, figure.z);
       figure.frame(now + this.offset - BEHIND, seconds, touched.has(id), hand);
-      petting.hogs.set(id, { id, x: figure.x, z: figure.z, by: figure.by, full: figure.full, figure: figure.group });
-      if (figure.busy === 'dig' && now - (this.threw.get(id) ?? 0) > DIRT_EVERY) { this.threw.set(id, now); this.dirt.add(figure, now); }
-      if ((touched.has(id) || figure.busy === 'munch') && now - (this.rose.get(id) ?? 0) > HEART_EVERY) { this.rose.set(id, now); this.hearts.add(figure.crown, now); }
+      petting.hogs.set(id, { id, x: figure.x, z: figure.z, by: figure.by, figure: figure.group });
+      if (touched.has(id) && now - (this.rose.get(id) ?? 0) > HEART_EVERY) { this.rose.set(id, now); this.hearts.add(figure.crown, now); }
     }
-    this.hearts.frame(now); this.dirt.frame(now);
+    this.hearts.frame(now);
     for (const id of this.bent.keys()) if (!game.people.has(id)) this.bent.delete(id);
     for (const person of game.people.values()) this.bend(person, now, seconds, hand);
   }

@@ -70,6 +70,13 @@ const waited = new WeakSet<Player>();
 const tell = (adventure: Adventure, player: Player, { xp, used }: Mine, gain?: number) => adventure.news('levels', { xp, used: [...used], ...(gain && { gain }), ...(isLater(adventure, player) && { later: true as const }) } satisfies LevelNews, player);
 
 export const levelOf = (adventure: Adventure, player: Player): number => levelWith(mineOf(adventure, adventure.key(player)).used);
+/** For pages made for trying: they are at least at this level, without any shrine. */
+export function lift(adventure: Adventure, player: Player, level: number) {
+  const mine = mineOf(adventure, adventure.key(player));
+  while (levelWith(mine.used) < Math.min(level, MOST_LEVEL)) mine.used.push(`lifted${mine.used.length}`);
+  mine.xp = Math.max(mine.xp, xpUpTo(levelWith(mine.used)));
+  tell(adventure, player, mine);
+}
 /** How many pockets someone's board has: 2 to begin with, and one more for each level. */
 export const pocketsOf = (adventure: Adventure, player: Player): number => 1 + levelOf(adventure, player);
 /** Whether someone has the XP for their next level, and a shrine left for it. */

@@ -11,20 +11,22 @@ const PAGE = CRAFT ? 'craft' : 'feel', TRIED = `${PAGE}-hidden`, SAID = 'tests-s
 /** Pull requests from this one on join the list by themselves. */
 const SINCE = 584;
 export type State = 'new' | 'changed' | 'tried' | 'done';
-export interface ToTry { id: string; name: string; line: string; /** What it is and what feedback would help, for whoever wants to know more. */ about: string; round: number; old: boolean; by: string; tests?: 'running' | 'done'; /** What became better after it was first merged. */ better: string; /** What was merged for it, the newest first. */ news: readonly { title: string; at: number }[]; said: string; /** Whether it can be set up with one press. */ sets: boolean }
+export interface ToTry { id: string; name: string; line: string; round: number; old: boolean; by: string; tests?: 'running' | 'done'; /** What became better after it was first merged. */ better: string; said: string; /** Whether it can be set up with one press. */ sets: boolean }
 type Merge = (typeof __MERGED__)[number];
 
 /** Whether a player can notice it here. */
 export const showsHere = (m: Merge) => m.pages.includes(PAGE);
 const alone = (m: Merge) => showsHere(m) && !m.brings.length && !m.betters && m.n >= SINCE;
+/** Only on the lab copy: what one night brought stands first there, by topic, after what matters most right now. The Patchwork page, patches, enemies and bosses, how you move and hit, and the rest as always. */
+const LAB: readonly string[] = ['staff-twirl', 'bolt-charge', 'staff-elements', 'patch-order', 'snappy-cuts', 'shield-throw', 'sword-knives', 'patch-battery', 'patch-panel', 'patch-tips', 'patch-snap', 'patch-swap', 'patch-marks', 'patch-gear', 'thorns', 'acorn-cup', 'weapon-targets', 'kettle-drum', 'calm-radiance', 'stoked', 'opener', 'dash-chain', 'giant', 'burn', 'clocks', 'rain-barrel', 'new-cub', 'new-thistlurk', 'new-fleecer', 'new-moletain', 'new-oompaw', 'new-hive', 'new-imp', 'net-imp', 'new-totter', 'new-whirl', 'new-bellstilt', 'new-bellwether', 'gentle-first', 'groups', 'fair-camps', 'land-marks', 'slice', 'thread', 'bolt-wide', 'bolt-elements', 'spear-hold', 'sheathing', 'held-on', 'dash-combo', 'dash-flows', 'dash-turn', 'sword-hold', 'over-ground', 'no-jitter', 'bow-arms', 'bow', 'birch-bow', 'recipe-costs'];
 /** When it was new or last worth another look. What is older than the history stands behind, as in the file. */
-const since = (id: string) => __MERGED__.find(m => m.raises.includes(id))?.at ?? 0;
+const since = (id: string) => LAB.includes(id) ? Number.MAX_SAFE_INTEGER - LAB.indexOf(id) : __MERGED__.find(m => m.raises.includes(id))?.at ?? 0;
 /** The newest first, and only the newest of two lines with one id, which merging can leave behind. This order never changes while the page is open, whatever is tried or answered. */
 export const LIST: readonly ToTry[] = [
-  ...__MERGED__.filter(alone).map(m => ({ at: m.at, id: `pr-${m.n}`, name: m.title, line: '', about: '', round: 0, old: false, by: m.by, better: '', news: [{ title: m.title, at: m.at }], said: '', sets: false })),
+  ...__MERGED__.filter(alone).map(m => ({ at: m.at, id: `pr-${m.n}`, name: m.title, line: '', round: 0, old: false, by: m.by, better: '', said: '', sets: false })),
   ...(CRAFT ? FRESH_CRAFT : FRESH).map(f => {
     const first = __MERGED__.findLast(m => m.brings.includes(f.id)), better = __MERGED__.find(m => m.betters === f.id && showsHere(m));
-    return { at: since(f.id), id: f.id, name: f.name, line: f.line, about: f.about ?? '', round: f.round ?? 0, old: !!f.old, by: f.by ?? first?.by ?? '', ...(f.tests && { tests: f.tests }), better: better?.title ?? '', news: __MERGED__.filter(m => m.betters === f.id || m.raises.includes(f.id) || m.brings.includes(f.id)).map(m => ({ title: m.title, at: m.at })).sort((a, b) => b.at - a.at), said: f.said ?? '', sets: true };
+    return { at: since(f.id), id: f.id, name: f.name, line: f.line, round: f.round ?? 0, old: !!f.old, by: f.by ?? first?.by ?? '', ...(f.tests && { tests: f.tests }), better: better?.title ?? '', said: f.said ?? '', sets: true };
   }),
 ].filter((f, i, all) => !all.some((o, j) => o.id === f.id && (o.round > f.round || (o.round === f.round && j < i)))).sort((a, b) => b.at - a.at);
 

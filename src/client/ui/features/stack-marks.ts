@@ -1,5 +1,5 @@
 // How many stacks each enemy has, over its head: a small symbol for each element that fills up (../stack-symbols.ts), side by side above its health bar. They make room for its stars and for the "!".
-// /?test=feel can switch them off, under Elements.
+// It is on trial in /?test=feel, under Elements. The game doesn't show it yet.
 import './stack-marks.css';
 import { kindOf } from '../../../rules/features/kinds';
 import { tierOf } from '../../../rules/features/kinds/ranks';
@@ -16,8 +16,6 @@ import type { App } from './screen';
 
 /** size: how high a symbol is, in tiles. above: how far over the health bar it floats, in tiles. */
 export const MARKS = tuned('fire_patch', 'Symbols over their heads', { size: 0.34, above: 0.22, opacity: 0.85 }, { opacity: ['How solid they are', 0.1, 1], size: ['Size', 0.15, 0.8], above: ['How high they float', 0, 1] });
-/** Whether they show. */
-export const SHOWN = { on: true };
 /** A tile counts for so many pixels at least and at most, so that they can be read from far away and don't grow over the enemy up close. */
 const TILE = { least: 53, most: 84 };
 /** So much higher, in tiles, over the stars of a tier and over a "!". And how quickly they move there, in milliseconds. */
@@ -35,6 +33,7 @@ interface Mark { box: HTMLElement; many: number; most: number }
 interface Row { pin: HTMLElement; at: Pin; /** How much room they make right now, in tiles. */ room: number; marks: Map<Element, Mark> }
 
 export class StackMarks {
+  on = false;
   private readonly rows = new Map<number, Row>(); private last = 0;
   private readonly fight; private readonly elements; private readonly hud = document.getElementById('hud')!;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -45,7 +44,7 @@ export class StackMarks {
 
   /** Call it once the fight has moved on, and before the picture is drawn. */
   frame(now: number) {
-    if (!SHOWN.on) { if (this.rows.size) this.clear(); return; }
+    if (!this.on) { if (this.rows.size) this.clear(); return; }
     const seen = new Set<number>();
     for (const [id, { has }] of this.elements.stacks) {
       const place = this.over(id), all = has.filter(h => h.many > 0 && h.until > now); if (!place || !all.length) continue;
