@@ -26,8 +26,9 @@ const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
 const HOLD = 250;
 
 /** Sliders for how weapons help friends, on the page for trying fights. */
-knobsFor('helping_hand', 'Weapons that help friends', HELPING, { more: ['Helping Hand: this much more help', 0, 2], beam: ['Wooden Staff: how many times as much healing', 0.5, 4], sweep: ['Wooden Sickle: Finisher heals', 0, 40], aims: ['Wooden Staff: how much the beam prefers a hurt friend, tiles', 0, 3] });
-knobsFor('helping_hand', 'Shields: friends take less damage', GUARDED, { much: ['How much less', 0, 0.6], lasts: ['How long, ms', 500, 12000], tiles: ['Tiles', 1, 10] });
+knobsFor('bloom_staff', 'Healing friends', HELPING, { beam: ['How many times as much healing', 0.5, 4], aims: ['How much the beam prefers a hurt friend, tiles', 0, 3] });
+knobsFor('harvest_sickle', 'Healing friends', HELPING, { sweep: ['Finisher heals', 0, 40] });
+for (const shield of ['acorn_shield', 'silver_shield'] as const) knobsFor(shield, 'Friends take less damage', GUARDED, { much: ['How much less', 0, 0.6], lasts: ['How long, ms', 500, 12000], tiles: ['Tiles', 1, 10] });
 
 export const combat: StartScreen = app => {
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;

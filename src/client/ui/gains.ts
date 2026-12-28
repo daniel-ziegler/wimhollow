@@ -58,7 +58,6 @@ export function gainsOf(board: Board): Gains {
     add('crits', 'Critical Hits', core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
     add('finales', 'Extra finishers', core.finales, `+${Math.min(FINALE.most, core.finales)}`, slot, core.added.flatMap(({ from, change }) => (change?.finales ? [{ from, name: nameOf(from), value: `+${change.finales}` }] : [])));
     if (core.opens) add('opens', 'First hit out of a dash', 1, 'finisher', slot, core.added.flatMap(({ from, change }) => (change?.opens ? [{ from, name: nameOf(from), value: '' }] : [])));
-    add('kinder', 'Help for friends', core.kinder, signed(core.kinder), slot, of('kinder'));
     add('mirrors', 'Ghost beside you', core.mirrors, `${percent(core.mirrors)} damage`, slot, of('mirrors'));
     add('brims', `${both.replace(/^./, c => c.toUpperCase())} at ${percent(ENERGY_PATCHES.plenty)} energy`, core.brims, signed(core.brims), slot, of('brims'));
     add('finishes', `Damage below ${percent(KEEN.low)} health`, core.finishes, `+${percent(core.finishes)}`, slot, of('finishes'));

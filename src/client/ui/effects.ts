@@ -78,12 +78,12 @@ const ALL_TAGS = Object.fromEntries(TAG_IDS.map(tag => [tag, 0])) as Record<Tag,
 const isKind = (of: Tag | Kind): of is Kind => (KIND_IDS as readonly string[]).includes(of);
 export const placeIn = ({ shape, size }: Zone): Place => (shape === 'line' ? 'line' : shape === 'circle' ? 'around' : shape === 'outline' ? 'ring' : { squares: size });
 /** Which gear a change is only for. Null for any. */
-const ONLY: { readonly [K in keyof Change]?: WearSlot } = { steals: 'weapon', crits: 'weapon', finishes: 'weapon', finales: 'weapon', opens: 'weapon', mirrors: 'weapon', giant: 'weapon', brims: 'weapon', drinks: 'boots', holds: 'pendant', drums: 'pendant', bleeds: 'pendant', kinder: 'weapon' };
+const ONLY: { readonly [K in keyof Change]?: WearSlot } = { steals: 'weapon', crits: 'weapon', finishes: 'weapon', finales: 'weapon', opens: 'weapon', mirrors: 'weapon', giant: 'weapon', brims: 'weapon', drinks: 'boots', holds: 'pendant', drums: 'pendant', bleeds: 'pendant' };
 const onlyFor = (change: Change): WearSlot | null => (Object.keys(change) as (keyof Change)[]).map(key => ONLY[key]).find(slot => !!slot) ?? null;
 
 /** What a change does, to whatever `on` says: the gear at an arrow, or in an area. slot: the piece it is on, once that is known. */
 export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlot | null = onlyFor(change)): Effect[] {
-  const { efficacy, stronger, quicker, bigger, grudge, twice, mends, steals, crits, finishes, finales, grander = finales, opens, mirrors, holds, drums, drinks, brims, bleeds, kinder } = change, all: Effect[] = [];
+  const { efficacy, stronger, quicker, bigger, grudge, twice, mends, steals, crits, finishes, finales, grander = finales, opens, mirrors, holds, drums, drinks, brims, bleeds } = change, all: Effect[] = [];
   const add = (does: Does, more: Partial<Effect> = {}) => { all.push({ ...on, does, ...(does.k === 'stat' && does.by < 0 && !['grudge', 'cooldown', 'taken'].includes(does.stat) && { bad: true as const }), ...more }); };
   if (efficacy) add(stat('efficacy', efficacy));
   if (stronger) add(stat('both', stronger));
@@ -96,7 +96,6 @@ export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlo
   if (finishes) add(stat('damage', finishes), { if: { below: KEEN.low } });
   if (finales) { add({ k: 'extra', many: finales, by: FINALE.power * (grander ?? finales) / finales }); }
   if (opens) add({ k: 'first' });
-  if (kinder) add(stat('help', kinder), { what: 'helper' });
   if (mirrors) add({ k: 'ghost', part: mirrors });
   if (brims) add(stat('both', brims), { if: { energy: ENERGY_PATCHES.plenty } });
   if (drinks) add({ k: 'gain', much: drinks }, { when: 'dash_hit' });

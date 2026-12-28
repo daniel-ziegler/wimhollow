@@ -90,7 +90,7 @@ const elementOf = (f: Feel): GearElement | null => ELEMENT_IDS.find(e => f.turns
 const textOf = (f: Feel) => [f.weapon, f.offhand ?? '-', f.pendant ?? '-', f.boots, ...JOINT_IDS.flatMap(j => (f.joints[j] ? [`${j}.${f.joints[j]}`] : [])), ...(f.suns ?? []), ...(f.turns ?? []), ...(f.tops ? [`tops.${f.tops}`] : []), ...(f.ways ?? []).map(w => `way.${w}`), ...(f.board ? [`board.${f.board}`] : [])].join(',');
 function readFeel(text: string | null): Feel | null {
   const [weapon, offhand, pendant, boots, ...joints] = (text ?? '').split(','), item = (s?: string) => (s === '-' ? null : s);
-  const feel = feelOf({ weapon, offhand: item(offhand), pendant: item(pendant), boots, turns: joints.filter(isTurn), joints: Object.fromEntries(joints.filter(j => j.includes('.') && !/^(board|tops|way)\./.test(j) && !isTurn(j)).map(j => j.split('.'))), suns: joints.filter(j => !j.includes('.')), board: joints.find(j => j.startsWith('board.'))?.slice(6), tops: Number(joints.find(j => j.startsWith('tops.'))?.slice(5) ?? 0), ways: joints.filter(j => j.startsWith('way.')).map(j => j.slice(4)) });
+  const feel = feelOf({ weapon, offhand: item(offhand), pendant: item(pendant), boots, turns: joints.filter(isTurn), joints: Object.fromEntries(joints.filter(j => j.includes('.') && !/^(board|tops|way)\./.test(j) && !isTurn(j)).map(j => j.split('.'))), suns: joints.filter(j => !j.includes('.')), board: joints.find(j => j.startsWith('board.'))?.slice(6), tops: Number(joints.find(j => j.startsWith('tops.'))?.slice(5) ?? 0), ways: joints.filter(j => j.startsWith('way.')).map(j => j.slice(4)).filter(w => (WAYS_TO as readonly string[]).includes(w)) });
   return feel && boardOfFeel(feel) ? feel : null;
 }
 /** Links from before the sliders of each item say "lightning.size.0.6". */
@@ -316,7 +316,7 @@ export function feelPage(app: App) {
     shines.textContent = [...on, ...[...much].map(([id, n]) => `${ITEMS[board.pieces[id]!.item].name} +${percent(n - 1)}`)].join(', '); shines.hidden = !shines.textContent;
   });
   const tops = row('Finisher, a bigger last blow', ...([0, 1, 2] as const).map(n => pressed(button(n ? `${n} Spinning Top${n > 1 ? 's' : ''}` : 'None', () => wear({ ...wish, tops: n })), () => (feel.tops ?? 0) === n)));
-  const WAY: Record<Way, string> = { grasshopper: 'Finisher right after a dash', hand_mirror: 'A ghost strikes with you', prize_pumpkin: 'Giant weapon', helping_hand: 'More help for friends' };
+  const WAY: Record<Way, string> = { grasshopper: 'Finisher right after a dash', hand_mirror: 'A ghost strikes with you', prize_pumpkin: 'Giant weapon' };
   const ways = row('How you fight', ...([...WAYS_TO].reverse()).map(w => pressed(button(WAY[w], () => wear({ ...wish, ways: WAYS_TO.filter(o => (o === w) !== !!wish.ways?.includes(o)) })), () => !!feel.ways?.includes(w))));
   const pivots = row('Attacking the other way out of a dash', ...([true, false] as const).map(on => pressed(button(on ? 'New turn' : 'As before', () => { PIVOT.on = on; mark(); }), () => PIVOT.on === on)));
   const heals = row('Staffs and the sickle heal friends', ...([1, 0] as const).map(on => pressed(button(on ? 'By themselves' : 'Only with a Life Patch', () => { HELPING.bare = on; wear({ ...wish }); }), () => HELPING.bare === on)), pressed(button('Send friends away', () => { befriend(friends ? 0 : 2); mark(); }), () => !friends));

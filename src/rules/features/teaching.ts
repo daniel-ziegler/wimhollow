@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import { isRecipeId, itemInfo, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
 import { isPatch, needsPendant } from '../patchwork';
-import { COMES_WITH, FIRST, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, NOT_YET, PENDANTS, TEACHES, WITH_NEEDLE, WITH_PENDANT } from '../teaches';
+import { COMES_WITH, FIRST, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, PENDANTS, TEACHES, WITH_NEEDLE, WITH_PENDANT } from '../teaches';
 import type { Player } from '../world';
 import { isPathOpen } from './ending';
 import type { Feature } from './feature';
@@ -39,7 +39,7 @@ function handOut(adventure: Adventure, player: Player) {
 }
 /** The recipes that are left for puzzles, without those that one certain puzzle or an item teaches. */
 const leftFor = (adventure: Adventure): RecipeId[] => {
-  const own: (RecipeId | undefined)[] = [...Object.values(ownOf(adventure)).map(t => t.recipe), ...Object.values(FROM_PARTS).flat(), ...Object.values(COMES_WITH).flat(), ...(adventure.intro ? INTRO_KEEPS : []), ...NOT_YET];
+  const own: (RecipeId | undefined)[] = [...Object.values(ownOf(adventure)).map(t => t.recipe), ...Object.values(FROM_PARTS).flat(), ...Object.values(COMES_WITH).flat(), ...(adventure.intro ? INTRO_KEEPS : [])];
   return recipesOf(true).filter(id => !adventure.knows(id) && !own.includes(id) && (sews(adventure) || !isPatch(RECIPES[id].makes)) && !waits(adventure, id));
 };
 /** Whether anyone in the group has ever had a needle. Before that, puzzles teach no patches. */

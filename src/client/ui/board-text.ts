@@ -51,7 +51,6 @@ function factsOf(piece: SlotBuild): Fact[] {
   if (piece.crits) add('crits', part(Math.min(KEEN.most, piece.crits)), '', 'Critical Hit chance');
   if (piece.finales) add('finales', `+${piece.finales}`, '', piece.finales > 1 ? 'hits at the end of the combo' : 'hit at the end of the combo');
   if (piece.opens) add('opens', 'finisher', '', 'as the first hit out of a dash');
-  if (piece.kinder) add('kinder', `+${part(piece.kinder - 1)}`, '', STATS.help);
   if (piece.mirrors) add('mirrors', part(piece.mirrors), '', 'damage from a ghost beside you');
   if (piece.brims) add('brims', signed(piece.brims), '', `${STATS[bothOf(piece)]} at ${part(ENERGY_PATCHES.plenty)} energy or more`);
   if (piece.drinks) add('drinks', `+${tenth(piece.drinks)}`, '', 'energy for a dash through an enemy');
@@ -61,7 +60,7 @@ function factsOf(piece: SlotBuild): Fact[] {
   return facts;
 }
 
-export const NAMES: Readonly<Record<string, string>> = { health: 'Your health', armor: 'Armor', damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', efficacy: 'Efficacy', grudge: 'Grudge', steals: 'Life Steal', crits: 'Critical Hits', finales: 'Extra Finishers', opens: 'First hit after a dash', kinder: 'Help for friends', mirrors: 'Ghost beside you', energy: 'Energy', gains: 'Energy per second', bleeds: 'Health for energy', brims: `With ${part(ENERGY_PATCHES.plenty)} energy`, drinks: 'Dash through an enemy', finishes: `Below ${part(KEEN.low)} health` };
+export const NAMES: Readonly<Record<string, string>> = { health: 'Your health', armor: 'Armor', damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', efficacy: 'Efficacy', grudge: 'Grudge', steals: 'Life Steal', crits: 'Critical Hits', finales: 'Extra Finishers', opens: 'First hit after a dash', mirrors: 'Ghost beside you', energy: 'Energy', gains: 'Energy per second', bleeds: 'Health for energy', brims: `With ${part(ENERGY_PATCHES.plenty)} energy`, drinks: 'Dash through an enemy', finishes: `Below ${part(KEEN.low)} health` };
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort]}</dt><dd>${f.changed ? `${f.was ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
 /** One patch on one piece. from, to: their places in board.pieces. effects: what it does there, as data. text: that in plain words, with the name of the piece. bare: as HTML, without the name. */
@@ -166,7 +165,7 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
   if (info.passes) return 'No effect: point a charm at it, and its own arrow at a piece you wear.';
   if (full) return `No effect: ${name || 'that piece'} takes no more patches.`;
   if (at && PIECES[placed.item]?.change && ['mosquito', 'stag_beetle', 'lucky_penny', 'spinning_top', 'grasshopper', 'hand_mirror', 'prize_pumpkin'].includes(placed.item)) return `No effect: it only helps a main hand.`;
-  const only = ({ rain_barrel: 'pendant', kettle_drum: 'pendant', blood_thistle: 'pendant', swallow: 'boots', full_moon: 'main hand', helping_hand: 'main hand, if that targets Friends or Both' } as { readonly [I in ItemId]?: string })[placed.item];
+  const only = ({ rain_barrel: 'pendant', kettle_drum: 'pendant', blood_thistle: 'pendant', swallow: 'boots', full_moon: 'main hand' } as { readonly [I in ItemId]?: string })[placed.item];
   if (only) return `No effect: point its arrow at your ${only}.`;
   if (!at) return `No effect: point its arrow at ${placed.item === 'sun_button' ? 'gear or a patch' : 'a piece you wear'}.`;
   if (info.copies) return `No effect: on the side away from its arrow, it needs a charm that helps ${name}.`;

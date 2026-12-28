@@ -21,9 +21,6 @@ export const COMES_WITH: { readonly [R in RecipeId]?: readonly RecipeId[] } = { 
 /** These come once the way to the mountain is open: they take something that only the mountain has, and the Clover Boots are too good to have before. */
 export const LATE: readonly RecipeId[] = ['clover_boots', 'magpie_nest', 'queen_bee', 'gem_heart', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'edelweiss_spear', 'storm_staff', 'silver_shield'];
 
-/** No puzzle teaches these until it is decided when they come. */
-export const NOT_YET: readonly RecipeId[] = ['helping_hand'];
-
 export interface Teaches { /** Always this one, whenever it is solved. */ recipe?: RecipeId; /** For each person, once: what opens a boss. */ gives?: ItemId }
 /** What the longer first trail keeps for one of its steps or for the Seamantis, so no puzzle teaches it. */
 export const INTRO_KEEPS: readonly RecipeId[] = ['axe_stone', 'planter', 'pick_stone', 'builders_wand', 'storage_chest', 'leather_boots', 'pail', 'garden_plot', 'acorn_shield', 'bloom_staff'];
