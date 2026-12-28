@@ -14,7 +14,7 @@ import { far, round } from '../../numbers';
 /** Three sweeps, one after the other, each with a step toward you before it. The last one reaches further and knocks you away. ?test=feel has sliders for these.
  * first, second, third: how long each one is announced, in seconds. still: for how long before each one she no longer turns after you. step: how far she comes closer before each one. ahead: how far in front of her middle the danger area begins. */
 export const SLASH = {
-  first: 0.75, second: 0.4, third: 0.55, still: 0.2, step: 1, ahead: 0.9, radius: [3.3, 3.3, 3.9], arc: [1.1, 1.1, 1.35], again: 3,
+  first: 0.85, second: 0.4, third: 0.55, still: 0.2, step: 1, ahead: 0.9, radius: [3.3, 3.3, 3.9], arc: [1.1, 1.1, 1.35], again: 3,
   get lands(): readonly [number, number, number] { return [this.first, this.first + this.second, this.first + this.second + this.third]; }, get lasts() { return this.first + this.second + this.third + 0.45; },
 };
 /** Everything to tune about her fight, in seconds and tiles. */
@@ -42,7 +42,7 @@ export const MANTIS = {
 } as const;
 /** Her thread can be hit until it breaks, by whoever is tied and by everyone else: on the knot in its middle, and on the button. ?test=feel has sliders for these.
  * strands: how many hits it takes, however hard they are. holds: when it lets go by itself, in seconds. every: hits of one person count this far apart, so that quick weapons and beams don't go through it at once. */
-export const THREAD = { strands: 3, holds: 11, every: 0.25, /** A swing has to go this way, give or take, in radians. */ meant: 0.8, /** How wide around it counts, in tiles. */ knot: 0.5, button: 0.66 };
+export const THREAD = { strands: 5, holds: 11, every: 0.25, /** A swing has to go this way, give or take, in radians. */ meant: 0.8, /** How wide around it counts, in tiles. */ knot: 0.5, button: 0.66 };
 /** How she throws it: a needle with the thread in it flies along a lane that shows before, and ties whoever it meets first. Whoever steps or dashes aside isn't caught.
  * throws: when, in seconds. still: she stops turning this long before. speed: in tiles a second. wide: to each side, in tiles. */
 export const THROW = { throws: 0.95, still: 0.25, speed: 40, wide: 0.45, long: 10, /** From when it has landed to the next thing she does, in seconds. */ ends: 0.25 };

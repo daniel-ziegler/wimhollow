@@ -28,14 +28,14 @@ const better = (pieces: Pieces): Pieces => pieces.map(([item, ...rest]) => [item
 const GEAR: Record<string, { pieces: Pieces; late: number }> = { starter: { pieces: plain, late: 0.05 }, 'level 4': { pieces: all.alone4!, late: 0.25 }, 'level 7': { pieces: better(all.alone7!), late: 0.5 }, 'level 10': { pieces: better(all.alone10!), late: 0.85 } };
 const quiet = () => { const skip = () => {}; return { cleared: skip, tell: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } }; };
 
-type Home = { zone: string; way: number; den: Den; size: (together: boolean, danger: number, luck: () => number) => number };
+type Home = { zone: string; way: number; den: Den; size: (danger: number, luck: () => number) => number };
 /** Every home of a new world, and how many live there. */
 function homesOf(seed: number): Home[] {
   const land = LANDS[WORLDS.wide](), luck = random(seed * 7001 + 3), adventure = new Adventure(new World(land as never), NEW_ADVENTURE, { now: () => 1e12, random: luck, ...quiet() } as never, true, true);
   const dens = densOf(adventure), inner = dens as unknown as { size(den: Den): number; fromStart(den: Den): number };
   return dens.all.map(den => {
     const way = inner.fromStart(den) + (den.onMountain ? 300 : den.inHollow ? 60 : 0);
-    return { zone: den.onMountain ? 'mountain' : den.inHollow ? 'hollow' : way < 200 ? 'near' : way < 400 ? 'further' : 'far', way, den, size: (_, danger, roll) => (den.crew && !den.group ? campSize(danger, roll) : inner.size(den)) };
+    return { zone: den.onMountain ? 'mountain' : den.inHollow ? 'hollow' : way < 200 ? 'near' : way < 400 ? 'further' : 'far', way, den, size: (danger, roll) => (den.crew && !den.group ? campSize(danger, roll) : inner.size(den)) };
   });
 }
 
@@ -91,8 +91,8 @@ function fight(foes: readonly { kind: ImpKind; rank: number }[], people: number,
 const told = new Map<string, Result[]>(), homes = homesOf(1), listed: { line: string; hurt: number; seconds: number }[] = [];
 if (!only) for (const zone of ['near', 'further', 'far', 'hollow', 'mountain']) { const here = homes.filter(h => h.zone === zone); console.log(`${zone.padEnd(9)} ${here.length} homes, ${here.filter(h => h.den.crew).length} of them camps`); }
 for (const home of homes) if (!only || home.zone === only) for (const [gear, { pieces, late }] of Object.entries(GEAR)) for (const people of [1, 2]) for (let n = 0; n < Number(times); n++) {
-  const luck = random(Math.round(home.way * 97) + n * 31 + people), { den } = home, danger = dangerAt(home.way, late), many = home.size(people > 1, danger, luck);
-  const rolled = ranksAt(danger, many, luck), ranks = den.crew ? evenOut(den.crew[0]!, rolled, people < 2, !!den.group) : rolled, foes = ranks.map((rank, i) => ({ kind: den.crew?.[i % den.crew.length] ?? den.kind, rank })), result = fight(foes, people, pieces, n + 1);
+  const luck = random(Math.round(home.way * 97) + n * 31 + people), { den } = home, danger = dangerAt(home.way, late), many = home.size(danger, luck);
+  const rolled = ranksAt(danger, many, luck), ranks = den.crew ? evenOut(den.crew[0]!, rolled, !!den.group) : rolled, foes = ranks.map((rank, i) => ({ kind: den.crew?.[i % den.crew.length] ?? den.kind, rank })), result = fight(foes, people, pieces, n + 1);
   const key = `${home.zone.padEnd(9)} ${gear.padEnd(8)} ${people}p ${den.crew ? 'camp' : 'pack'}`;
   told.set(key, [...(told.get(key) ?? []), result]);
   listed.push({ line: `${key} ${foes.map(f => f.kind + (f.rank ? `.${rankText(f.rank)}` : '')).join(',')}`, hurt: result.hurt, seconds: result.seconds });

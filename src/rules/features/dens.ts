@@ -276,8 +276,6 @@ export class Dens {
     return choices.find(c => (roll -= c.share) < 0)?.kind ?? choices.at(-1)?.kind ?? null;
   }
 
-  /** Whether at most one person is anywhere near it. */
-  private isAlone(den: Den) { return [...this.adventure.players.values()].filter(p => far(p, den) < CAMPS.near).length < 2; }
   /** How many live together there this time, however many people play. */
   private size(den: Den): number {
     if (den.crew && !den.group) return campSize(dangerOf(this.adventure, den, this.fromStart(den)), () => this.adventure.random());
@@ -352,7 +350,7 @@ export class Dens {
     if (!at) return false;
     // The first imps that people ever meet are always plain ones.
     const turn = random() * Math.PI * 2, r = den.left > 1 ? den.crew ? CAMPS.beside : DENS.beside : 0, rolled = den === this.first ? [] : ranksFor(adventure, den, this.fromStart(den), den.left);
-    const ranks = den.crew && fresh ? evenOut(den.crew[0]!, rolled, this.isAlone(den), !!den.group) : rolled;
+    const ranks = den.crew && fresh ? evenOut(den.crew[0]!, rolled, !!den.group) : rolled;
     if (den.crew && fresh) den.left = ranks.length;
     let grown = 0;
     for (let i = 0; i < den.left; i++) {
