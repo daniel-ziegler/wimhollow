@@ -86,6 +86,8 @@ Give the link as soon as it runs, and go on checking meanwhile. On the task boar
 
 `?test=feel` and `?test=craft` share one list (`client/ui/to-try.ts`), the newest first. What is being tried stands on top until it is answered, and nothing else moves. Any later page of this kind uses the same one.
 
+**Whatever is only for trying stands outside the game's own windows,** in the panels at the sides or the bar at the top, never in the bag, the Patchwork or another window of the game. Otherwise whoever tests can't tell what players will get, and comments on things that aren't in the game.
+
 **Everything on these pages has one place, and nothing lies over anything at any window size** (`client/ui/newer.css`). The bar at the top is the only one: the thing being tried, its answers, "Load the latest" and how many are left. The list takes the place of the left side while it is open. Sections go into the sides (`sides.ts`), and what belongs to the fight goes into the strip at the bottom. Don't add a floating box or a second button for something that is there already. H hides all of it.
 
 - **Merge early, then go on testing.** Add your entry to `FRESH` or `FRESH_CRAFT` with `tests: 'running'`, which shows as "Early, still being tested". Take it to `'done'` with a later merge.

@@ -17,6 +17,7 @@ import { side } from './features/screen';
 import { watchLogin } from './log-in';
 import { Newer } from './newer';
 import { noteWords, rememberCopied } from './note-copy';
+import { pageNow } from './page-picture';
 import { canDictate, Dictation, type Dictating } from './note-dictation';
 import { Outbox, type Posted } from './note-outbox';
 import { askPass, dropPass, notePass } from './note-pass-on';
@@ -25,7 +26,7 @@ import { hideSection, section, sidesOn } from './sides';
 import { ToTestPanel } from './to-test';
 import './notes.css';
 
-const KEY = 'KeyN', TALK = 'KeyB', DRAFT = 'wimhollow-note', WIDEST = 1280, WAITS_MS = 20_000, PATIENCE_MS = 4000, ERRORS = 5, PICTURE_MS = 400, SHOWS = 20, WORDS = 400;
+const KEY = 'KeyN', TALK = 'KeyB', DRAFT = 'wimhollow-note', WIDEST = 1600, WAITS_MS = 20_000, PATIENCE_MS = 4000, ERRORS = 5, PICTURE_MS = 400, WINDOWS_MS = 1500, SHOWS = 20, WORDS = 400;
 const WRITES = 'input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]';
 /** On a test copy: the prototype, which takes its comments. */
 const PROTOTYPE = prototypeOf(location.hostname);
@@ -62,8 +63,10 @@ export class Notes {
   private follows: Followed | null = null;
   private about: Record<string, unknown> = {};
   private jpeg = '';
-  /** The picture from when the box opened. Whoever plays on while talking gets a second one when they send. */
-  private first: HTMLCanvasElement | null = null;
+  /** From when the box opened, and for whoever played on while talking also from when they send. */
+  private pictures: HTMLCanvasElement[] = [];
+  /** Done once the open windows are in all of them. */
+  private windows: Promise<unknown> = Promise.resolve();
   private second: (() => void) | null = null;
   private wasAt = '';
   /** The button that opened the box, because the family code was missing, and the draft that was in it before. */
@@ -186,7 +189,7 @@ export class Notes {
     if (!this.box.hidden) { this.text.focus(); return; }
     this.test = test; this.follows = follows;
     // As it is right now, before the box covers anything or somebody walks on.
-    this.about = this.now(); this.wasAt = this.link(); this.jpeg = ''; this.first = null; this.box.classList.remove('aside'); this.picture.removeAttribute('src'); this.wants = true;
+    this.about = this.now(); this.wasAt = this.link(); this.jpeg = ''; this.pictures = []; this.box.classList.remove('aside'); this.picture.removeAttribute('src'); this.wants = true;
     this.text.value = kept.read(); this.code.hidden = true;
     this.say(follows ? `Still not right: “${follows.text.slice(0, 60)}”. What’s missing?` : test ? `About “${test.title}”. Enter sends it.` : canDictate ? 'Enter sends it. The world goes on meanwhile.' : 'Enter sends it. Your own dictation works here too.');
     this.copy.hidden = !copiesInstead(); if (copiesInstead()) this.say(NO_NOTES);
@@ -206,32 +209,36 @@ export class Notes {
     this.newer?.drawn(canvas, zoom);
     if (!this.wants) return;
     this.wants = false;
-    this.draw(canvas, canvas.width, canvas.height);
+    this.draw(canvas, canvas.width, canvas.height, true);
     this.second?.();
   }
   /** Whoever talked while playing is somewhere else by now, so the end goes along too: the same picture has both, one above the other. */
   private async alsoNow() {
-    if (!this.box.matches('.aside') || !this.first || this.about.pasted) return;
+    if (!this.box.matches('.aside') || !this.pictures.length || this.about.pasted) return;
     const { x, z } = this.around()!.game.position, setup = setupNow();
     this.about.whenSent = { at: [round(x), round(z)], ...(JSON.stringify(setup) !== JSON.stringify(this.about.setup) && { setup }), shows: this.shows() };
     // On a phone nothing is drawn behind an open window, so the first picture has to do then.
     await new Promise<void>(done => { const end = () => { this.second = null; clearTimeout(late); done(); }, late = setTimeout(end, PICTURE_MS); this.second = end; this.wants = true; });
     this.wants = false;
   }
-  private draw(from: CanvasImageSource, wide: number, high: number) {
+  /** windows: also what stands over the world, which takes a moment longer. Until then the world alone is there. */
+  private draw(from: CanvasImageSource, wide: number, high: number, windows = false) {
     try {
       const small = document.createElement('canvas'), share = Math.min(1, WIDEST / Math.max(wide, high));
       small.width = Math.round(wide * share); small.height = Math.round(high * share);
       small.getContext('2d')!.drawImage(from, 0, 0, small.width, small.height);
-      const { first } = this, both = document.createElement('canvas');
-      if (!this.second || !first) this.first = small;
-      else { both.width = Math.max(first.width, small.width); both.height = first.height + small.height; const on = both.getContext('2d')!; on.drawImage(first, 0, 0); on.drawImage(small, 0, first.height); }
-      const whole = both.width && this.second && first ? both : small;
-      for (const good of [0.8, 0.6, 0.4]) {
-        const url = whole.toDataURL('image/jpeg', good), jpeg = url.slice(url.indexOf(',') + 1);
-        if (jpeg.length <= MOST.picture) { this.jpeg = jpeg; this.picture.src = url; return; }
-      }
+      this.pictures = this.second ? [...this.pictures.slice(0, 1), small] : [small]; this.encode();
+      if (windows) this.windows = Promise.all([this.windows, pageNow()(small).then(() => { if (this.pictures.includes(small)) this.encode(); })]).catch(error => this.failed(`No windows in the picture: ${error}`));
     } catch (error) { this.failed(String(error)); }
+  }
+  private encode() {
+    const { pictures } = this, whole = document.createElement('canvas'), on = whole.getContext('2d')!; let y = 0;
+    whole.width = Math.max(...pictures.map(p => p.width)); whole.height = pictures.reduce((all, p) => all + p.height, 0);
+    for (const p of pictures) { on.drawImage(p, 0, y); y += p.height; }
+    for (const good of [0.8, 0.6, 0.4, 0.25]) {
+      const url = whole.toDataURL('image/jpeg', good), jpeg = url.slice(url.indexOf(',') + 1);
+      if (jpeg.length <= MOST.picture) { this.jpeg = jpeg; this.picture.src = url; return; }
+    }
   }
   private async pasted(file: File) {
     try { const image = await createImageBitmap(file); this.draw(image, image.width, image.height); image.close(); this.about.pasted = true; this.say('Your screenshot goes with it.'); } catch { this.say('That picture didn’t work.'); }
@@ -289,6 +296,8 @@ export class Notes {
     if (this.sending || this.box.hidden) return;
     this.sending = true;
     await Promise.all([this.dictation.state !== 'off' && this.dictation.stop(), this.text.value.trim() && !copiesInstead() && this.alsoNow()]);
+    // A quick press needs no picture, and a slow browser sends the world alone.
+    if (this.text.value.trim() && !copiesInstead()) await Promise.race([this.windows, new Promise(done => setTimeout(done, WINDOWS_MS))]);
     this.sending = false;
     const { text, code } = this, words = text.value.trim();
     if (this.box.hidden) return;
