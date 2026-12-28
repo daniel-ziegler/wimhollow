@@ -3,12 +3,13 @@
 import type { Adventure, Note } from '../adventure';
 import { PLAYER_RADIUS, USE_REACH, USE_SLACK } from '../config';
 import { boostOf, cookLevel, TEACHES, type Skill } from '../cooks';
-import { COOK_MS, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, isDishId, isIngredient, isPart, mixKey, pairOf, plainPart, POT, SEASONING, shining, type Book, type DishId, type Ingredient, type PageFrom, type Part } from '../dishes';
-import type { FoodId } from '../food';
+import { COOK_MS, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, isDishId, isIngredient, isPart, mixKey, pairOf, plainPart, POT, shining, type Book, type DishId, type Ingredient, type PageFrom, type Part } from '../dishes';
+import { isFood, type FoodId } from '../food';
 import { listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
 import { BASICS, bookSpot } from '../recipe-book';
 import type { Spot } from '../spots';
+import { isSpice, type Seasoned, type SpiceId } from '../spices';
 import { along, beside, can, SEASONS_FROM, STATION, stepOf } from '../station';
 import { farFrom, nearestOn, solidRadius, thingInfo, type Thing } from '../things';
 import type { Player } from '../world';
@@ -25,14 +26,16 @@ export type CookingNews =
   /** To each person: what they have learned about cooking. level: the one that they have just reached. */
   | { learned: number; level?: number }
   /** To whoever cooked. dish: null when the mix gave nothing. item: what went into the bag, and how many. pair: two of them that do go together. */
-  | { done: { fire: number; dish: DishId | null; item: ItemId | null; many: number; season: Ingredient | null; first: boolean; pair: Ingredient[] | null } }
+  | { done: { fire: number; dish: DishId | null; item: ItemId | null; many: number; season: SpiceId | null; first: boolean; pair: Ingredient[] | null } }
+  /** To each person: the spices on the dishes in their bag. */
+  | { seasoned: Seasoned }
   /** To everyone: a page of a recipe turned up. */
   | { page: DishId }
   /** To everyone: a station has grown. */
   | { grown: { fire: number; step: number } };
 
 const BOOK = 'cooking:book', hasOf = (adventure: Adventure, player: Player) => `cooking:has:${adventure.key(player)}`, skillAt = (adventure: Adventure, player: Player) => `cooking:skill:${adventure.key(player)}`, PACKED = 'cooking:packed', potOf = (adventure: Adventure, player: Player) => `cooking:pot:${adventure.key(player)}`, seasonedOf = (adventure: Adventure, player: Player) => `cooking:seasoned:${adventure.key(player)}`;
-interface Job { player: Player; mix: Part[]; season: Ingredient | null }
+interface Job { player: Player; mix: Part[]; season: SpiceId | null }
 /** Who cooks at which fire, in each world. Only the pot's contents are saved. */
 const jobs = new WeakMap<Adventure, Map<number, Job>>();
 const jobsIn = (adventure: Adventure) => { let all = jobs.get(adventure); if (!all) jobs.set(adventure, all = new Map()); return all; };
@@ -45,7 +48,7 @@ export function writeBook(adventure: Adventure, book: Book) {
   adventure.remember(BOOK, book as unknown as Note);
   adventure.news('cooking', { book } as unknown as Note);
 }
-const itemsOf = (parts: readonly Part[]): Items => { const items: Items = {}; for (const one of parts) items[one] = (items[one] ?? 0) + 1; return items; };
+const itemsOf = (parts: readonly (Part | SpiceId)[]): Items => { const items: Items = {}; for (const one of parts) items[one] = (items[one] ?? 0) + 1; return items; };
 const near = (fire: Thing, player: Player) => farFrom(fire, player) <= USE_REACH + USE_SLACK;
 
 /** A page of a recipe from this place that nobody knows yet, at random. For bosses, chests and other finds. Returns what it was, or null if there is none left. */
@@ -98,24 +101,28 @@ export function madeDish(adventure: Adventure, player: Player, dish: DishId): bo
 /** On pages made to try it, every dish comes out boosted. */
 const lucky = new WeakSet<Adventure>();
 export const alwaysBoost = (adventure: Adventure, on: boolean) => { if (on) lucky.add(adventure); else lucky.delete(adventure); };
-/** What comes out: the dish, or now and then a boosted one, more often the further the station has grown and the better its cook. more: how many times as likely. */
-export const luckOf = (adventure: Adventure, player: Player, fire: Thing, dish: DishId | typeof FINE_SALAD, more = 1): ItemId => (lucky.has(adventure) || adventure.random() < boostOf(stepOf(fire), skillOf(adventure, player).learned, more) ? shining(dish) : dish);
+/** What comes out: the dish, or now and then a boosted one, more often the further the station has grown and the better its cook. */
+export const luckOf = (adventure: Adventure, player: Player, fire: Thing, dish: DishId | typeof FINE_SALAD): ItemId => (lucky.has(adventure) || adventure.random() < boostOf(stepOf(fire), skillOf(adventure, player).learned) ? shining(dish) : dish);
 
 /** Seasoned dishes of a person, by item: what went on each, the oldest first. A bag only counts, so this lies beside it. */
-type Seasoned = Partial<Record<ItemId, Ingredient[]>>;
-function season(adventure: Adventure, player: Player, item: ItemId, many: number, with_: Ingredient) {
-  const key = seasonedOf(adventure, player), all = (adventure.recall(key) ?? {}) as Seasoned;
-  adventure.remember(key, { ...all, [item]: [...(all[item] ?? []), ...Array.from({ length: many }, () => with_)].slice(-20) } as unknown as Note);
+const seasonedBy = (adventure: Adventure, player: Player) => (adventure.recall(seasonedOf(adventure, player)) ?? {}) as Seasoned;
+const tellSeasoned = (adventure: Adventure, player: Player) => { adventure.news('cooking', { seasoned: seasonedBy(adventure, player) } as unknown as Note, player); };
+function writeSeasoned(adventure: Adventure, player: Player, item: FoodId, all: readonly SpiceId[]) {
+  adventure.remember(seasonedOf(adventure, player), { ...seasonedBy(adventure, player), [item]: all } as unknown as Note);
+  tellSeasoned(adventure, player);
 }
-/** What is on the dish that this person eats now, or null. */
-export function seasoningOn(adventure: Adventure, player: Player, item: FoodId): Ingredient | null {
-  const key = seasonedOf(adventure, player), all = adventure.recall(key) as Seasoned | undefined, [first, ...rest] = all?.[item] ?? [];
-  if (!first) return null;
-  adventure.remember(key, { ...all, [item]: rest } as unknown as Note);
-  return first;
+function season(adventure: Adventure, player: Player, item: FoodId, many: number, with_: SpiceId) {
+  writeSeasoned(adventure, player, item, [...(seasonedBy(adventure, player)[item] ?? []), ...Array.from({ length: many }, () => with_)].slice(-20));
+}
+/** What is on the dish of this kind that they eat next, or null. */
+export const spiceOn = (adventure: Adventure, player: Player, item: FoodId): SpiceId | null => { const first = seasonedBy(adventure, player)[item]?.[0]; return isSpice(first) ? first : null; };
+/** They ate that one. */
+export function useSpice(adventure: Adventure, player: Player, item: FoodId) {
+  const all = seasonedBy(adventure, player)[item];
+  if (all?.length) writeSeasoned(adventure, player, item, all.slice(1));
 }
 
-function start(adventure: Adventure, player: Player, fire: Thing, mix: Part[], with_: Ingredient | null) {
+function start(adventure: Adventure, player: Player, fire: Thing, mix: Part[], with_: SpiceId | null) {
   const dish = dishOf(mix.map(plainPart)), step = stepOf(fire), how = dish ? DISHES[dish].how : 'pot';
   if (how === 'board' || !can(step, how) || (with_ && step < SEASONS_FROM) || (how !== 'oven' && !mix.every(isIngredient))) return;
   const all = with_ ? [...mix, with_] : mix;
@@ -131,10 +138,10 @@ function finish(adventure: Adventure, fire: Thing) {
   adventure.change(fire, { mix: '', dish: '', until: 0 });
   if (!job) return;
   const { player, mix, season: with_ } = job, plain = mix.map(plainPart), dish = dishOf(plain), book = bookOf(adventure), first = dish !== null && madeDish(adventure, player, dish), key = mixKey(plain);
-  const item = dish && luckOf(adventure, player, fire, dish, with_ === 'moonmorel' ? SEASONING.lucky : 1), many = (mix.every(isIngredient) ? 1 : 2) + (with_ === 'cloudberry' && adventure.random() < SEASONING.airy ? 1 : 0);
+  const item = dish && luckOf(adventure, player, fire, dish), many = mix.every(isIngredient) ? 1 : 2;
   adventure.remember(potOf(adventure, player), null);
   adventure.give(player, item ? { [item]: many } : itemsOf(with_ ? [...mix, with_] : mix));
-  if (item && with_) season(adventure, player, item, many, with_);
+  if (item && isFood(item) && with_) season(adventure, player, item, many, with_);
   if (!dish && !book.tried.includes(key)) writeBook(adventure, { ...book, tried: [...book.tried, key] });
   adventure.news('cooking', { done: { fire: fire.id, dish, item, many, season: with_, first, pair: dish ? null : pairOf(plain, book.made) } }, player);
 }
@@ -202,10 +209,11 @@ export const cooking: Feature = {
     adventure.news('cooking', { book: bookOf(adventure) } as unknown as Note, player);
     if (adventure.recall(hasOf(adventure, player))) adventure.news('cooking', { has: true }, player);
     adventure.news('cooking', { learned: skillOf(adventure, player).learned }, player);
+    tellSeasoned(adventure, player);
     const pot = adventure.recall(potOf(adventure, player));
     if (!Array.isArray(pot)) return;
     adventure.remember(potOf(adventure, player), null);
-    adventure.give(player, itemsOf(pot.filter(isPart)));
+    adventure.give(player, itemsOf(pot.filter((one): one is Part | SpiceId => isPart(one) || isSpice(one))));
   },
   left(adventure, player) {
     for (const [id, job] of jobsIn(adventure)) if (job.player === player) { const fire = adventure.things.get(id); if (fire) finish(adventure, fire); }
@@ -225,6 +233,6 @@ export const cooking: Feature = {
     const at = (what: unknown) => { const thing = typeof what === 'number' ? adventure.things.get(what) : undefined; return thing?.kind === 'cooking_fire' ? thing : undefined; };
     const fire = at(id), grows = at(which);
     if (grows) grow(adventure, player, grows);
-    else if (fire && Array.isArray(mix) && mix.length === POT && mix.every(isPart) && (with_ === undefined || isIngredient(with_))) start(adventure, player, fire, mix, with_ ?? null);
+    else if (fire && Array.isArray(mix) && mix.length === POT && mix.every(isPart) && (with_ === undefined || isSpice(with_))) start(adventure, player, fire, mix, with_ ?? null);
   },
 };

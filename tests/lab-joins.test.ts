@@ -18,5 +18,8 @@ it('asks the lab again when it doesn’t answer, and says so if it never does', 
 it('joins the lists of what is new entry by entry', () => {
   const list = (...lines: string[]) => ['const A = [', ...lines, '];', ''].join('\n'), e = (id: string, round = 0, line = '') => `  { id: '${id}',${round ? ` round: ${round},` : ''} line: '${line}' },`;
   const { text, clean } = joinLists(list(e('a'), e('b'), e('gone')), list(e('mine'), e('a', 1, 'mine'), e('b'), e('gone')), list(e('theirs'), e('a', 2, 'theirs'), e('b', 0, 'new')));
-  expect([text, clean]).toEqual([list(e('theirs'), e('mine'), e('a', 2, 'theirs'), e('b', 0, 'new')), true]);
+  expect([text, clean]).toEqual([list(e('theirs'), e('a', 2, 'theirs'), e('mine'), e('b', 0, 'new')), true]);
+  // One that is asked about again moves up as it did there, and a remark stays above its entry.
+  const again = joinLists(list(e('a'), '  // About b.', e('b'), e('c')), list(e('mine'), e('a'), '  // About b.', e('b'), e('c')), list(e('c', 1), e('a'), '  // About b.', e('b')));
+  expect([again.text, again.clean]).toEqual([list(e('c', 1), e('mine'), e('a'), '  // About b.', e('b')), true]);
 });
