@@ -1,4 +1,5 @@
 // The hand that draws the fence. Come close and the view moves in, unless you are in a fight. Then drag the red flag. In the last garden's clearing you can drag it before that too. There is no text.
+import { TRY } from '../../address';
 import { drawsFrom, nearEnough, toBoard, toLand, type Garden } from '../../../rules/features/puzzle-board';
 import { fightOf } from '../../fight';
 import { FENCINGS, meetsAfter, type Fencing, type Spot } from '../../fencing';
@@ -32,7 +33,7 @@ export const puzzle: StartScreen = app => {
   const row = all.filter(one => !one.garden.alone);
   /** The clearing with the last garden of the row. Where the land has them elsewhere, they aren't a row, and there is no such clearing. */
   const last = row.at(-1)!, before = row.at(-2), grove = before ? clearing(app, last.garden, before.garden) : null;
-  if (__TRY__.includes('show=gardens')) gardenButtons(app);
+  if (TRY.includes('show=gardens')) gardenButtons(app);
   let looking = false; // whether the view is at one of the gardens now
   /** The garden you can draw in, and the one that the view has moved in on. In the clearing the first comes before the second. */
   let here: Fencing | null = null, closer: (typeof all)[number] | null = null, finger: number | null = null, sent = '', sentAt = 0;
@@ -85,7 +86,7 @@ export const puzzle: StartScreen = app => {
       const thing = thingOf(garden);
       fencing.sync(thing?.state);
       if (garden.alone) { fencing.open = thing !== undefined; continue; }
-      fencing.open = open; open &&= fencing.solved;
+      fencing.open = (open || app.game.intro) && thing !== undefined; open &&= fencing.solved;
     }
   };
 
@@ -129,7 +130,7 @@ export const puzzle: StartScreen = app => {
     changed() {
       sync();
       for (const one of all) {
-        if (one.fencing.solved && !one.wasSolved) { one.leaveAt = performance.now() + Math.max(lingerMs(one.garden), meetsAfter(one.garden.board, one.fencing.fence)); if (one.fencing === here) { finger = null; app.restMouse(); } if (one === before) grove?.opens(performance.now()); }
+        if (one.fencing.solved && !one.wasSolved) { one.leaveAt = performance.now() + Math.max(lingerMs(one.garden), meetsAfter(one.garden.board, one.fencing.fence)); if (one.fencing === here) { finger = null; app.restMouse(); } if (one === before && !app.game.intro) grove?.opens(performance.now()); /* On the longer first trail something else comes before the next puzzle. */ }
         one.wasSolved = one.fencing.solved;
       }
     },

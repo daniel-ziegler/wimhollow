@@ -1,5 +1,7 @@
 // What people can carry, and what they can craft from it. What only worlds with gear have is in gear-items.ts.
 import { GEAR_ITEMS, GEAR_RECIPES } from './gear-items';
+import { isOlder } from './older-gear';
+import { SPIRIT, type Energy } from './spirit';
 
 /** The bag's pages, in order. */
 export const GROUPS = { plants: 'Plants', gems: 'Gems', weapons: 'Equipment', materials: 'Materials', tools: 'Tools' } as const;
@@ -8,15 +10,31 @@ export type Group = keyof typeof GROUPS;
 export const WEAR = { weapon: 'Main hand', offhand: 'Off-hand', boots: 'Boots', pendant: 'Pendant' } as const;
 export type WearSlot = keyof typeof WEAR;
 export const WEAR_SLOTS = Object.keys(WEAR) as WearSlot[];
-/** The slots of a world. Only worlds with gear have an off-hand. */
-export const slotsOf = (gear: boolean) => WEAR_SLOTS.filter(slot => gear || slot !== 'offhand');
+export const isWearSlot = (value: unknown): value is WearSlot => WEAR_SLOTS.some(slot => slot === value);
+/** The slots of a world. Only worlds with gear have an off-hand, and not with the newer kind of gear (spirit.ts). */
+export const slotsOf = (gear: boolean) => WEAR_SLOTS.filter(slot => (gear && !SPIRIT.on) || slot !== 'offhand');
+/** Which slot an item goes in, if any. With the newer kind of gear a shield is a main hand, a pendant has to hold energy, and other off-hands go nowhere. */
+export function wearOf(item: ItemId): WearSlot | undefined {
+  const { wear, shield, energy } = itemInfo(item);
+  return !SPIRIT.on ? wear : wear === 'offhand' ? shield && 'weapon' : wear === 'pendant' ? energy && wear : wear;
+}
+/** The energy that a pendant holds. */
+export const energyIn = (item: ItemId | null): Energy | null => (item && itemInfo(item).energy) ?? null;
 export type Worn = Readonly<Record<WearSlot, ItemId | null>>;
 export const NOTHING_WORN: Worn = { weapon: null, offhand: null, boots: null, pendant: null };
 /** What the ability of a slot belongs to. For a weapon that takes both hands, the off-hand's button is its own. */
 export const heldIn = (worn: Worn, slot: WearSlot): ItemId | null => worn[slot] ?? (slot === 'offhand' && takesBoth(worn.weapon) ? worn.weapon : null);
-export const takesBoth = (item: ItemId | null): boolean => item !== null && itemInfo(item).both === true;
-/** How often someone can dash. recharge: milliseconds until a dash is back. */
-export interface Dashing { charges: number; recharge: number }
+/** With the newer kind of gear every main hand does, because its right click is its own. */
+export const takesBoth = (item: ItemId | null): boolean => item !== null && (itemInfo(item).both === true || (SPIRIT.on && wearOf(item) === 'weapon'));
+export const isBow = (item: ItemId | null): boolean => item !== null && itemInfo(item).bow === true;
+export const isQuiver = (item: ItemId | null): boolean => item !== null && itemInfo(item).arrows === true;
+/** Whether they hold a bow without a quiver, so that it doesn't shoot. Tobias asked for that. */
+export const lacksQuiver = ({ weapon, offhand }: Worn): boolean => !SPIRIT.on && isBow(weapon) && !isQuiver(offhand);
+export const isShield = (item: ItemId | null): boolean => item !== null && itemInfo(item).shield === true;
+/** Where someone has their shield, if they have one: with the newer kind of gear it is a weapon. */
+export const shieldSlot = ({ weapon, offhand }: Worn): 'weapon' | 'offhand' | null => (isShield(weapon) ? 'weapon' : isShield(offhand) ? 'offhand' : null);
+/** How often someone can dash. recharge: milliseconds until a dash is back. pace: 1.05 is walking 5% faster. */
+export interface Dashing { charges: number; recharge: number; pace?: number }
 export interface ItemInfo {
   name: string;
   /** Which page of the bag it is on. */
@@ -27,6 +45,14 @@ export interface ItemInfo {
   wear?: WearSlot;
   /** For a main hand that takes both hands: nothing fits in the off-hand beside it, and its ability belongs to it. */
   both?: true;
+  /** For a bow: it only shoots with a quiver in the off-hand. */
+  bow?: true;
+  /** For an off-hand that a bow takes its arrows from. It has no ability of its own. */
+  arrows?: true;
+  /** For a shield, whose right click holds it up. */
+  shield?: true;
+  /** For a pendant: the kind of spirit energy it holds. */
+  energy?: Energy;
   /** For boots: the dash they give. */
   dash?: Dashing;
   /** Everyone has their own, so nobody can put it down. */
@@ -54,10 +80,12 @@ export const ITEMS = {
   fire_pendant: { name: 'Fire Pendant', group: 'weapons', wear: 'pendant' },
   /** What you build with. It has no `use` word, because building.ts decides how you choose a wall, floor or door. */
   builders_wand: { name: 'Builder’s Wand', group: 'tools' },
-  thorn_sword: { name: 'Short Sword', group: 'weapons', wear: 'weapon' },
+  thorn_sword: { name: 'Wooden Sword', group: 'weapons', wear: 'weapon' },
   leather_boots: { name: 'Leather Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 4000 } },
   /** Placed on the ground, where it becomes the thing `workbench`. */
   workbench: { name: 'Workbench', group: 'tools', use: 'Place' },
+  /** The same: it becomes the thing `storage_chest`, see features/storage.ts. */
+  storage_chest: { name: 'Storage Chest', group: 'tools', use: 'Place' },
   ...GEAR_ITEMS,
 } as const satisfies Record<string, ItemInfo>;
 
@@ -65,10 +93,17 @@ export type ItemId = keyof typeof ITEMS;
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const isItemId = (value: unknown): value is ItemId => typeof value === 'string' && Object.hasOwn(ITEMS, value);
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
-/** The items of a world. */
-export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => gear || !Object.hasOwn(GEAR_ITEMS, id));
+/** The items of a world. The newer kind of gear leaves out some older ones (older-gear.ts). */
+export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
 /** Small finds such as branches and seeds, and not a tool, weapon or key. */
 export const isLoose = (id: ItemId) => { const { group } = itemInfo(id); return group !== 'tools' && group !== 'weapons'; };
+
+/** The tools for gathering, in worlds with gear. Each kind has a small slot of its own beside what people wear, and never one in the bar. Nobody takes them in hand: the best one that someone has works by itself. The best comes last. */
+export const TOOLS = { axe: ['axe_stone', 'axe_amber', 'axe_silver'], pick: ['pick_stone', 'pick_amber', 'pick_silver'], pail: ['pail'], wand: ['builders_wand'] } as const satisfies Record<string, readonly ItemId[]>;
+export type ToolSlot = keyof typeof TOOLS;
+export const TOOL_SLOTS = Object.keys(TOOLS) as ToolSlot[];
+export const toolSlotOf = (item: ItemId) => TOOL_SLOTS.find(slot => (TOOLS[slot] as readonly ItemId[]).includes(item));
+export const bestTool = (bag: Readonly<Items>, slot: ToolSlot): ItemId | null => (TOOLS[slot] as readonly ItemId[]).findLast(id => bag[id]) ?? null;
 
 /** Some of each item: what's in a bag, what a recipe needs, or what to give someone. */
 export type Items = Partial<Record<ItemId, number>>;
@@ -76,15 +111,29 @@ export const listItems = (items: Items) => (Object.entries(items) as [ItemId, nu
 /** Whether a bag holds at least all of these. */
 export const holds = (bag: Items, wanted: Items) => listItems(wanted).every(([id, count]) => (bag[id] ?? 0) >= count);
 
-/** A bag has this many spaces, each for up to STACK of one small find (isLoose). Equipment, tools and keys take none. */
+/** A bag has this many spaces, each for one stack of a small find (isLoose). Equipment, tools and keys take none, and neither does a stack in a slot of the bar: that lies there. */
 export const SPACES = 12, STACK = 10;
+/** How many more there are with the Deeper Backpack, and how many a bag has in all. */
+export const DEEPER = 9;
+export const spacesIn = (bag: Readonly<Items>) => SPACES + (bag.deeper_backpack ? DEEPER : 0);
+/** Tobias wanted more of these in a stack. */
+const LARGER: Items = { branch: 20, stone: 20 };
+/** How many of an item make a full stack. What takes no space is always one stack. */
+export const stackOf = (item: ItemId) => (isLoose(item) ? LARGER[item] ?? STACK : Infinity);
+export const stacksOf = (item: ItemId, count: number) => (count <= 0 ? 0 : isLoose(item) ? Math.ceil(count / stackOf(item)) : 1);
+type InBar = readonly (ItemId | null)[];
+const slotted = (bar: InBar, item: ItemId) => bar.filter(other => other === item).length;
 /** How many spaces are taken. It can be more than there are, in bags from before there was a limit. */
-export const spacesUsed = (bag: Items) => listItems(bag).reduce((sum, [id, count]) => sum + (isLoose(id) ? Math.ceil(count / STACK) : 0), 0);
-/** How many more of an item fit in a bag. */
-export function roomFor(bag: Items, item: ItemId): number {
+export const spacesUsed = (bag: Items, bar: InBar) => listItems(bag).reduce((sum, [id, count]) => sum + (isLoose(id) ? Math.max(0, stacksOf(id, count) - slotted(bar, id)) : 0), 0);
+/** A slot of the bar that something new can have: an empty one, or else one whose stack ran out. -1 for none. */
+export const freeSlot = (bag: Items, bar: InBar) => { const empty = bar.indexOf(null); return empty >= 0 ? empty : bar.findIndex((item, i) => slotted(bar.slice(0, i), item!) >= stacksOf(item!, bag[item!] ?? 0)); };
+/** How many more of an item fit in a bag and its bar. When the bag is full, what has no slot yet moves into the free ones (settle in slots.ts), so something new fits for as long as one is free. */
+export function roomFor(bag: Items, item: ItemId, bar: InBar): number {
   if (!isLoose(item)) return Infinity;
-  const has = bag[item] ?? 0;
-  return Math.ceil(has / STACK) * STACK - has + Math.max(0, SPACES - spacesUsed(bag)) * STACK;
+  const has = bag[item] ?? 0, stacks = listItems(bag).reduce((sum, [id, count]) => sum + (isLoose(id) ? stacksOf(id, count) : 0), 0);
+  // Tools and the like in the bar leave no room there.
+  const slots = bar.filter(other => !other || !bag[other] || isLoose(other)).length;
+  return (has ? stacksOf(item, has) * stackOf(item) - has : 0) + Math.max(!has && freeSlot(bag, bar) >= 0 ? 1 : 0, spacesIn(bag) + slots - stacks) * stackOf(item);
 }
 
 export interface Recipe { makes: ItemId; needs: Items }
@@ -93,6 +142,7 @@ export const RECIPES = {
   builders_wand: { makes: 'builders_wand', needs: { glow_gem: 3, thistle_tuft: 1, branch: 4, stone: 2 } },
   thorn_sword: { makes: 'thorn_sword', needs: { glow_gem: 3, branch: 2, thistle_tuft: 1 } },
   workbench: { makes: 'workbench', needs: { branch: 6, stone: 3 } },
+  storage_chest: { makes: 'storage_chest', needs: { branch: 6, stone: 2 } },
   ...GEAR_RECIPES,
 } as const satisfies Record<string, Recipe>;
 
@@ -100,4 +150,6 @@ export type RecipeId = keyof typeof RECIPES;
 export const RECIPE_IDS = Object.keys(RECIPES) as RecipeId[];
 export const isRecipeId = (value: unknown): value is RecipeId => typeof value === 'string' && Object.hasOwn(RECIPES, value);
 /** The recipes that a world can teach. */
-export const recipesOf = (gear: boolean) => RECIPE_IDS.filter(id => gear || !Object.hasOwn(GEAR_RECIPES, id));
+export const recipesOf = (gear: boolean) => RECIPE_IDS.filter(id => (gear ? !isPast(id) : !Object.hasOwn(GEAR_RECIPES, id)));
+/** Whether a recipe belongs to the kind of gear from before. A save may still hold it, but nobody can use it. */
+export const isPast = (id: RecipeId): boolean => SPIRIT.on && isOlder(id);

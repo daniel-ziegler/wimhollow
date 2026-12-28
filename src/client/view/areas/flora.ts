@@ -28,7 +28,7 @@ const GROWS: Record<AreaId, (x: number, z: number, roll: number, shore: number) 
   flowers: (x, z, roll) => drifts(x, z, roll, 0.74) ?? (patch(x, z, 2.6, 6) > 0.57 && roll < 0.3 ? ['fern', 0] : patch(x, z, 2.2, 40) < 0.27 && roll < 0.3 ? ['broad', 0] : null),
   brook: (x, z, roll, shore) => {
     const n = patch(x, z, 2.6, 12), m = patch(x, z, 2.2, 40);
-    if (shore < 1.4 && n > 0.45 && roll < 0.3) return n > 0.6 ? ['iris', 0] : ['reed', 0];
+    if (shore < 1.4 && n > 0.6 && roll < 0.3) return ['iris', 0];
     return m > 0.5 && roll < 0.3 ? ['fern', 0] : m < 0.24 && roll < 0.4 ? ['wild', 0] : n < 0.24 && roll < 0.3 ? ['broad', 0] : null;
   },
   caps: (x, z, roll) => { const m = patch(x, z, 2.4, 19); return patch(x, z, 2.8, 5) > 0.66 && roll < 0.4 ? ['dusktuft', 0] : m > 0.68 && roll < 0.4 ? ['snowbell', 0] : m < 0.24 && roll < 0.35 ? ['duskfern', 0] : null; },

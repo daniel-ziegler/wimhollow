@@ -1,34 +1,38 @@
 // The moments between two pieces of gear: when someone uses the piece at the back of a patch, the one in front of it is stronger, ready sooner or heals the next time.
 // Which patches do that, and what the others do, is in work() in patchwork.ts. Only what people do themselves sets anything off, and each patch once every MOMENT.every, so nothing goes round in circles.
 import type { Adventure, Note } from '../adventure';
-import { itemInfo, type ItemId, type WearSlot } from '../items';
+import { isShield, itemInfo, shieldSlot, type ItemId, type WearSlot } from '../items';
 import type { Moment } from '../patchwork';
 import type { Player } from '../world';
 import { ABILITIES, sooner } from './abilities';
+import { refill } from './spirit';
+import { rightWait } from '../clicks';
+import { GIVES, SPIRIT } from '../spirit';
 import { buildOf, FOR_NOW, USED, used, type Build } from './build';
 import { BLOCKED, isDown, STRUCK, SWUNG, WEAPONS, weaponOf } from './combat';
 import type { Feature } from './feature';
 import { FIREBALL, fireballSooner } from './fireball';
 import { wornBy } from './gear';
 import { balm, CAST } from './healing';
+import { spareKnife } from './offhands';
 import { cleanIn, cleanSooner, GUARD } from './shield';
 
 /** Milliseconds, and tiles for nothing: each patch sets something off this often at most, how much sooner, and how long the strength of a spell lasts after it is thrown, so that it is there when it lands. */
 export const MOMENT = { every: 4000, sooner: 1000, stronger: 1.6, lasts: 1200 } as const;
 /** moment: what was just set off. lit: which slots have something waiting for their next use. shield: how long until it can stop a whole blow again. */
 export type BetweenNews = { moment: { back: WearSlot; front: WearSlot; item: ItemId } } | { lit: WearSlot[] } | { shield: number; every: number };
-interface Waits { /** Whose next use is stronger. blows: how many are left of a combo. until: when it ends, once used. */ stronger: Map<WearSlot, { blows: number; until: number; much: number }>; mends: Set<WearSlot>; again: Map<string, number>; /** How much sooner each piece's next use is already. */ saved: Map<WearSlot, number>; told: string }
+interface Waits { /** Whose next use is stronger. blows: how many are left of a combo. until: when it ends, once used. */ stronger: Map<WearSlot, { blows: number; until: number; much: number }>; /** How much, with the patch's Efficacy. */ mends: Map<WearSlot, number>; again: Map<string, number>; /** How much sooner each piece's next use is already. */ saved: Map<WearSlot, number>; told: string }
 const all = new WeakMap<Player, Waits>();
-const of = (player: Player): Waits => all.get(player) ?? all.set(player, { stronger: new Map(), mends: new Set(), again: new Map(), saved: new Map(), told: '' }).get(player)!;
+const of = (player: Player): Waits => all.get(player) ?? all.set(player, { stronger: new Map(), mends: new Map(), again: new Map(), saved: new Map(), told: '' }).get(player)!;
 const tell = (adventure: Adventure, player: Player, news: BetweenNews) => adventure.news('between', news as unknown as Note, player);
-export const shieldNews = (adventure: Adventure, player: Player) => { const { offhand } = buildOf(adventure, player).slots; if (offhand?.item === 'acorn_shield') tell(adventure, player, { shield: cleanIn(adventure, player), every: GUARD.wait / offhand.quicker }); };
+export const shieldNews = (adventure: Adventure, player: Player) => { const slot = shieldSlot(wornBy(adventure, player)), piece = slot && buildOf(adventure, player).slots[slot]; if (piece) tell(adventure, player, { shield: cleanIn(adventure, player), every: GUARD.wait / piece.quicker }); };
 
 /** How long a piece waits between two uses by itself. */
-export const aloneWait = (item: ItemId): number | undefined => itemInfo(item).dash?.recharge ?? (item === 'acorn_shield' ? GUARD.wait : item === 'fire_pendant' ? FIREBALL.every : ABILITIES[item]?.wait);
-/** The same, and with its board. Null for a main hand. */
-function waitOf(player: Player, slot: WearSlot, { item, quicker }: { item: ItemId; quicker: number }): { alone: number; now: number } | null {
+export const aloneWait = (item: ItemId): number | undefined => rightWait(item) || (itemInfo(item).dash?.recharge ?? (isShield(item) ? GUARD.wait : item === 'fire_pendant' ? FIREBALL.every : ABILITIES[item]?.wait));
+/** The same, and with its board. Null for a main hand without a right click that waits. */
+function waitOf(player: Player, slot: WearSlot, { item, quicker }: { item: ItemId; quicker: number }, cools: number): { alone: number; now: number } | null {
   const alone = aloneWait(item);
-  return alone && slot !== 'weapon' ? { alone, now: slot === 'boots' ? player.boots?.recharge ?? alone : alone / quicker } : null;
+  return alone && (slot !== 'weapon' || rightWait(item)) ? { alone, now: slot === 'boots' ? player.boots?.recharge ?? alone : (alone / quicker) * (slot === 'weapon' ? 1 - cools : 1) } : null;
 }
 /** How much sooner it may still get. Everything together never leaves less than half of what a piece waits by itself, so patches can't run away. */
 function soonerBy(mine: Waits, wait: { alone: number; now: number } | null, slot: WearSlot, ms: number): number {
@@ -37,37 +41,54 @@ function soonerBy(mine: Waits, wait: { alone: number; now: number } | null, slot
   return more;
 }
 function setOff(adventure: Adventure, player: Player, { gives, front, much }: Moment) {
-  const mine = of(player), piece = buildOf(adventure, player).slots[front];
+  const mine = of(player), build = buildOf(adventure, player), piece = build.slots[front];
   if (!piece) return;
-  if (gives === 'mends') { mine.mends.add(front); return; }
+  if (gives === 'mends') { mine.mends.set(front, Math.max(much, mine.mends.get(front) ?? 0)); return; }
   if (gives === 'stronger') { mine.stronger.set(front, { much: Math.max(much, mine.stronger.get(front)?.much ?? 0), blows: front === 'weapon' ? WEAPONS[weaponOf(wornBy(adventure, player))].moves.length : 0, until: Infinity }); return; }
-  const ms = soonerBy(mine, waitOf(player, front, piece), front, MOMENT.sooner * much);
+  if (piece.item === 'silver_knives') { spareKnife(adventure, player); return; }
+  if (SPIRIT.on && front === 'pendant') { refill(adventure, player, GIVES.bee * much); return; }
+  const ms = soonerBy(mine, waitOf(player, front, piece, build.cools), front, MOMENT.sooner * much);
   if (!ms) return;
   if (front === 'boots') { const { boots } = player; if (boots) { player.charge = Math.min(boots.charges, player.charge + ms / boots.recharge); adventure.news('dash', { sooner: ms }, player); } }
-  else if (piece.item === 'acorn_shield') { cleanSooner(adventure, player, ms); shieldNews(adventure, player); }
+  else if (front === 'offhand' && isShield(piece.item)) { cleanSooner(adventure, player, ms); shieldNews(adventure, player); }
   else if (piece.item === 'fire_pendant') fireballSooner(adventure, player, ms);
-  else if (front !== 'weapon') sooner(adventure, player, front, ms);
+  else sooner(adventure, player, front === 'weapon' ? 'offhand' : front, ms);
+}
+/** The Balm Leaf that waits for this piece heals. */
+function mendWith(adventure: Adventure, player: Player, slot: WearSlot) {
+  const { mends } = of(player), much = mends.get(slot);
+  if (much && mends.delete(slot)) balm(adventure, player, player, much);
 }
 /** What waited for this piece's next use comes true. */
 function spend(adventure: Adventure, player: Player, slot: WearSlot) {
   const mine = of(player), lit = mine.stronger.get(slot);
   if (lit && slot !== 'weapon') lit.until = Math.min(lit.until, adventure.now + MOMENT.lasts);
-  if (mine.mends.delete(slot)) balm(adventure, player);
+  mendWith(adventure, player, slot);
+}
+const keyOf = (moment: Moment) => `${moment.item}:${moment.back}:${moment.front}:${moment.from}`;
+/** Another patch sets it off, with this much Efficacy more. Returns whether it was ready. */
+export function setOffBy(adventure: Adventure, player: Player, moment: Moment, boost: number): boolean {
+  const { again } = of(player), key = keyOf(moment);
+  if (adventure.now < (again.get(key) ?? 0)) return false;
+  again.set(key, adventure.now + MOMENT.every);
+  setOff(adventure, player, { ...moment, much: moment.much + boost });
+  return true;
 }
 USED.push((adventure, player, slot) => {
   if (isDown(adventure, player)) return;
-  const mine = of(player), { moments } = buildOf(adventure, player);
-  mine.saved.delete(slot);
+  const mine = of(player), { moments, slots } = buildOf(adventure, player);
+  // What a main hand saves up is about its right click, which counts as the off-hand here. A combo doesn't use it up.
+  if (slot !== 'weapon') mine.saved.delete(slot === 'offhand' && !slots.offhand ? 'weapon' : slot);
   spend(adventure, player, slot);
   for (const moment of moments) {
-    const key = `${moment.item}:${moment.back}:${moment.front}:${moment.from}`;
+    const key = keyOf(moment);
     if (moment.back !== slot || adventure.now < (mine.again.get(key) ?? 0)) continue;
     mine.again.set(key, adventure.now + MOMENT.every);
     setOff(adventure, player, moment);
     tell(adventure, player, { moment: { back: slot, front: moment.front, item: moment.item } });
   }
 });
-STRUCK.push((adventure, { player }) => { if (of(player).mends.delete('weapon')) balm(adventure, player); });
+STRUCK.push((adventure, { player }) => { mendWith(adventure, player, 'weapon'); });
 SWUNG.push((adventure, { player, move }) => {
   const { stronger } = of(player), lit = stronger.get('weapon');
   if (lit && --lit.blows <= 0) stronger.delete('weapon');
@@ -77,7 +98,7 @@ CAST.push((adventure, player) => {
   of(player).stronger.delete('weapon');
   used(adventure, player, 'weapon');
 });
-BLOCKED.push((adventure, player) => { shieldNews(adventure, player); used(adventure, player, 'offhand'); });
+BLOCKED.push((adventure, player) => { shieldNews(adventure, player); used(adventure, player, shieldSlot(wornBy(adventure, player)) ?? 'offhand'); });
 
 /** Boards as they are while something in them is stronger, so that each is made only once. */
 const lits = new WeakMap<Build, Map<string, Build>>();
@@ -104,7 +125,7 @@ export const between: Feature = {
       const mine = all.get(player);
       if (!mine) continue;
       for (const [slot, lit] of mine.stronger) if (adventure.now >= lit.until || !buildOf(adventure, player).slots[slot]) mine.stronger.delete(slot);
-      const lit = [...new Set([...mine.stronger.keys(), ...mine.mends])], told = lit.join();
+      const lit = [...new Set([...mine.stronger.keys(), ...mine.mends.keys()])], told = lit.join();
       if (told !== mine.told) { mine.told = told; tell(adventure, player, { lit }); }
     }
   },

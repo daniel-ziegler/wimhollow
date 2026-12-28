@@ -62,7 +62,7 @@ it('makes a lived-in world new for everyone, and keeps a copy of the old one', (
 
   const again = join('Ada').welcome;
   expect(again.wild!.land).toBe('forest-4');
-  expect(again).toMatchObject({ objects: [], adventure: { bag: {}, recipes: [] }, wild: { felled: [] } });
+  expect(again).toMatchObject({ objects: [], adventure: { bag: {}, recipes: [] }, wild: { felled: begin.wild!.felled } });
   expect(again.players).toEqual(begin.players);
   const kinds = (w: typeof begin) => w.adventure!.things.map(t => `${t.kind} ${t.x} ${t.z} ${JSON.stringify(t.state)}`).sort();
   expect(kinds(again)).toEqual(kinds(begin));

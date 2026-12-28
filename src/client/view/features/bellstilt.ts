@@ -7,6 +7,7 @@ import type { Game } from '../../game';
 import { petal, piece } from '../face';
 import { Batch, SOLID } from '../ink';
 import { bare, join, part } from '../shapes';
+import { airOf } from '../wind/wind';
 import { castAt, DEEP, PALE, PETAL, shotAt } from './bellstilt-figure';
 import type { FeatureView, Scene } from './scene';
 import { clamp, smooth } from '../../../rules/numbers';
@@ -19,7 +20,7 @@ const out3 = (t: number) => 1 - (1 - clamp(t)) ** 3;
 
 /** One ball of the cloud. `away` is its place from the middle, as a share of how far the cloud gets that way. */
 interface Puff { way: number; away: number; size: number; /** It thins out sooner or later than others, from 0 to 1. */ late: number; beat: number; turn: number }
-interface Cloud { x: number; z: number; opens: number; ends: number; reach: number[]; puffs: Puff[]; mist: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> }
+interface Cloud { x: number; z: number; size: number; opens: number; ends: number; reach: number[]; puffs: Puff[]; mist: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> }
 
 /** A heap of balls with a bright top, like a little thundercloud. They are drawn as one, so only the heap gets an ink line inside and out. */
 const LILAC = [0x9a72c4, 0xb48bd8, 0xcfaeea] as const, ACID = 0xc9ec6b, VENOM = 0xa45fdc;
@@ -36,7 +37,6 @@ const HEIGHT = 0.7, DART = 0.86;
 const PUFFED = 0.17, TRAIL = 1.7;
 interface Dart { x: number; z: number; dir: number; at: number }
 const SLAM = 460;
-const ring = () => part(new THREE.TorusGeometry(1, 0.07, 6, 48).rotateX(Math.PI / 2), 0xb48bd8);
 const bubble = () => part(new THREE.IcosahedronGeometry(1, 2), ACID), fume = () => part(new THREE.IcosahedronGeometry(1, 2), VENOM);
 
 /** Thin wisps that drift between the puffs, in flat color with a torn edge. They have no outline of their own. */
@@ -46,7 +46,7 @@ const MIST = {
 float h1(vec2 p) { p = fract(p*vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.x*7.3); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.), f.x), f.y); }
 void main() { vec2 p = vAt*.95, bend = vec2(ns(p*1.1 + uTime*.22), ns(p*1.1 - uTime*.19 + 7.)) - .5; float n = ns(p + bend*1.7)*.65 + ns(p*2.3 - bend + uTime*.12)*.35;
-  float m = n*1.15 - smoothstep(.45, 1., vShare)*.62, a = smoothstep(.3, .34, m)*.24 + smoothstep(.5, .54, m)*.2;
+  float m = n*1.15 - smoothstep(.45, 1., vShare)*.62 - smoothstep(.86, .99, vShare)*.6, a = smoothstep(.3, .34, m)*.24 + smoothstep(.5, .54, m)*.2;
   gl_FragColor = vec4(mix(uDark, uPale, smoothstep(.5, .54, m)), a*uShow);
   #include <colorspace_fragment>
 }`,
@@ -54,9 +54,8 @@ void main() { vec2 p = vAt*.95, bend = vec2(ns(p*1.1 + uTime*.22), ns(p*1.1 - uT
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), clouds = new Map<number, Cloud>(), puffs = new Batch(puff(), true), bubbles = new Batch(bubble(), true), fumes = new Batch(fume(), true), petals = new Batch(dart(), true), darts = new Map<number, Dart>(), sick = new Map<number, number>();
-  // Where one has slammed down: a ring runs out over the ground, and drops of poison and dust fly.
+  // Where one has slammed down: a ring of torn air runs out over the ground (view/wind/burst.ts), and drops of poison fly.
   let slams: { id: number; x: number; z: number; at: number; told: boolean }[] = [];
-  const rings = new Batch(ring(), true), dusts = new Batch(part(new THREE.IcosahedronGeometry(1, 1), 0xf3e3c0), true);
   let splashes: { x: number; z: number; at: number; size: number }[] = [];
   let shown = false;
 
@@ -85,9 +84,9 @@ function live(game: Game): Scene {
     clouds.delete(id);
   };
 
-  function add({ id, x, z, opens, ends }: Extract<BellstiltNews, { t: 'cloud' }>) {
+  function add({ id, x, z, opens, ends, size: grows }: Extract<BellstiltNews, { t: 'cloud' }>) {
     drop(id);
-    const at = { x, z }, now = performance.now(), reach = Array.from({ length: SIDES }, (_, i) => spread(game.land, at, (i / SIDES) * TAU)), list: Puff[] = [];
+    const at = { x, z }, now = performance.now(), reach = Array.from({ length: SIDES }, (_, i) => spread(game.land, at, (i / SIDES) * TAU, WIDE * grows)), list: Puff[] = [];
     // Evenly all over it. The largest are near the edge and show how far it goes. Those in the middle are small, so people in it stay in sight.
     for (let i = 0; i < PUFFS; i++) {
       const away = Math.sqrt((i + 0.5) / PUFFS), size = 0.17 + 0.15 * away ** 2;
@@ -95,7 +94,7 @@ function live(game: Game): Scene {
     }
     const mist = new THREE.Mesh(area(), wisps());
     mist.position.set(x, 0.3, z); mist.frustumCulled = false; mist.visible = false; group.add(mist);
-    clouds.set(id, { x, z, opens: now + opens, ends: now + ends, reach, puffs: list, mist });
+    clouds.set(id, { x, z, size: grows, opens: now + opens, ends: now + ends, reach, puffs: list, mist });
   }
 
   const turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), spot = new THREE.Vector3(), scale = new THREE.Vector3();
@@ -130,16 +129,15 @@ function live(game: Game): Scene {
           if (size > 0.006) smoke.push(matrix(d.x + Math.sin(d.dir) * (at - 0.3) + Math.cos(d.dir) * side, HEIGHT + Math.cos(i * 1.9) * 0.05 + t * 0.22, d.z + Math.cos(d.dir) * (at - 0.3) - Math.sin(d.dir) * side, 0, size));
         }
       }
-      const round: THREE.Matrix4[] = [], dust: THREE.Matrix4[] = [];
+      
       slams = slams.filter(s => now - s.at < SLAM);
       for (const s of slams) {
         if (now < s.at) continue;
-        if (!s.told) { s.told = true; fightOf(game).note({ t: 'slam', x: s.x, z: s.z }); }
-        const t = (now - s.at) / SLAM, out = 0.5 + out3(t) * 2.5, thin = (1 - t) * 1.6;
-        round.push(new THREE.Matrix4().compose(spot.set(s.x, 0.1, s.z), turn.identity(), scale.set(out, thin, out)));
-        for (let i = 0; i < 16; i++) {
+        if (!s.told) { s.told = true; airOf(game).burst({ body: 'bellstilt', x: s.x, z: s.z, from: 0.5, far: 3, at: s.at, ends: s.at + SLAM * 0.6, air: 0.8 }); fightOf(game).note({ t: 'slam', x: s.x, z: s.z }); }
+        const t = (now - s.at) / SLAM;
+        for (let i = 1; i < 16; i += 2) {
           const way = (i / 16) * TAU + s.x * 3, far = 0.4 + out3(t) * (1.5 + 0.9 * ((i * 0.618) % 1)), high = Math.sin(Math.PI * Math.min(1, t * 1.05)) * (0.5 + 0.8 * ((i * 0.382) % 1));
-          (i % 2 ? balls : dust).push(matrix(s.x + Math.sin(way) * far, 0.12 + high * (i % 2 ? 1 : 0.4), s.z + Math.cos(way) * far, way, (i % 2 ? 0.13 : 0.2) * (1 - t * t) + 0.001));
+          balls.push(matrix(s.x + Math.sin(way) * far, 0.12 + high, s.z + Math.cos(way) * far, way, 0.13 * (1 - t * t) + 0.001));
         }
       }
       splashes = splashes.filter(s => now - s.at < SPLASH);
@@ -159,7 +157,7 @@ function live(game: Game): Scene {
         if (now >= c.ends) { drop(id); continue; }
         // Nothing on the ground warns of it: the Bellstilt itself hops.
         if (now < c.opens) continue;
-        const age = now - c.opens, open = out3(age / OPENS), left = clamp((c.ends - now) / FADES), out = reachAt(age), grown = (out / 3.2) ** 0.95;
+        const age = now - c.opens, open = out3(age / OPENS), left = clamp((c.ends - now) / FADES), out = reachAt(age) * c.size, grown = (out / 3.2) ** 0.95;
         fit(c.mist, c.reach, out * open); c.mist.visible = true;
         c.mist.material.uniforms.uTime!.value = (now / 1000) % 1000; c.mist.material.uniforms.uShow!.value = open * left;
         for (const p of c.puffs) {
@@ -167,7 +165,7 @@ function live(game: Game): Scene {
           const swells = smooth(clamp((age - p.late * 160) / 340)), fades = smooth(clamp((c.ends - now) / FADES * 1.6 - p.late * 0.6));
           const way = p.way + Math.sin(now / 2600 + p.beat) * 0.09 + age / 26_000, far = c.reach[((Math.round((way / TAU) * SIDES) % SIDES) + SIDES) % SIDES]!, size = p.size * 1.25 * grown * (1 + 0.1 * Math.sin(now / 700 + p.beat)) * swells * fades;
           // Its widest part stays on this side of a wall.
-          const away = Math.min(out * p.away, far - (far < WIDE ? p.size * 1.7 * Math.max(1, grown) : 0)) * open;
+          const away = Math.min(out * p.away, far - (far < WIDE * c.size ? p.size * 1.7 * Math.max(1, grown) : 0)) * open;
           if (size < 0.01 || away < 0) continue;
           lumps.push(matrix(c.x + Math.sin(way) * away, size * 0.55 + 0.24 + 0.06 * Math.sin(now / 900 + p.beat), c.z + Math.cos(way) * away, p.turn + now / 5000, size, size * 0.8));
         }
@@ -178,7 +176,7 @@ function live(game: Game): Scene {
           if (size > 0.006) balls.push(matrix(c.x + Math.sin(way) * away, 0.1 + t * 1.15, c.z + Math.cos(way) * away, 0, size));
         }
       }
-      for (const [batch, list] of [[puffs, lumps], [bubbles, balls], [fumes, smoke], [petals, flying], [rings, round], [dusts, dust]] as const) { if (!batch.group.parent) group.add(batch.group); batch.place(list); }
+      for (const [batch, list] of [[puffs, lumps], [bubbles, balls], [fumes, smoke], [petals, flying]] as const) { if (!batch.group.parent) group.add(batch.group); batch.place(list); }
       shown = busy;
     },
   };

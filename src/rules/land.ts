@@ -6,6 +6,7 @@ import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
 import { nearestOn, solidRadius, thingInfo, type Thing } from './things';
+import { formOf, isEnd, LARGE_CURVE, tilesThrough } from './wall-forms';
 
 export interface Body { x: number; z: number; facing: number }
 /** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. pull: tiles that an attack moves them besides, along x and z. */
@@ -84,24 +85,35 @@ export class Land {
     this.byTile.delete(this.key(object.x, object.z));
   }
 
+  /** The tiles that a thing is found by: its own, and for a large curve all four around its spot. */
+  private keysOf({ kind, x, z, state }: Thing) {
+    const tx = Math.floor(x), tz = Math.floor(z), key = this.key(tx, tz);
+    return thingInfo(kind).grid === 'edge' && formOf(state) === LARGE_CURVE ? [key, this.key(tx - 1, tz), this.key(tx, tz - 1), this.key(tx - 1, tz - 1)] : [key];
+  }
   /** Adds a thing, or replaces the one with the same number. */
   putThing(thing: Thing) {
     this.deleteThing(thing.id);
     this.things.set(thing.id, thing);
-    const key = this.key(Math.floor(thing.x), Math.floor(thing.z));
-    this.thingsByTile.set(key, [...(this.thingsByTile.get(key) ?? []), thing]);
+    for (const key of this.keysOf(thing)) this.thingsByTile.set(key, [...(this.thingsByTile.get(key) ?? []), thing]);
   }
 
   deleteThing(id: number) {
     const thing = this.things.get(id);
     if (!thing) return;
     this.things.delete(id);
-    const key = this.key(Math.floor(thing.x), Math.floor(thing.z)), rest = this.thingsByTile.get(key)!.filter(t => t !== thing);
-    if (rest.length) this.thingsByTile.set(key, rest); else this.thingsByTile.delete(key);
+    for (const key of this.keysOf(thing)) {
+      const rest = this.thingsByTile.get(key)!.filter(t => t !== thing);
+      if (rest.length) this.thingsByTile.set(key, rest); else this.thingsByTile.delete(key);
+    }
   }
 
   thingsOn(tx: number, tz: number): readonly Thing[] {
     return !this.known(tx, tz) ? [] : this.thingsByTile.get(this.key(tx, tz)) ?? [];
+  }
+
+  /** The slanting or curved wall that goes through a tile. */
+  cutOn(tx: number, tz: number): Thing | undefined {
+    return this.thingsOn(tx, tz).find(t => thingInfo(t.kind).grid === 'edge' && tilesThrough(t).some(s => s.x === tx && s.z === tz));
   }
 
   /** The wall or door between a tile and the next one toward (dx, dz), which is one step along x or z. */
@@ -146,7 +158,7 @@ export class Land {
       if (object) yield { x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius };
       for (const thing of this.thingsByTile.get(this.key(tx, tz)) ?? []) {
         const radius = solidRadius(thing);
-        if (radius > 0 && (walls || thingInfo(thing.kind).grid !== 'edge')) { const at = nearestOn(thing, { x, z }); yield { ...at, radius, tip: Math.hypot(at.x - thing.x, at.z - thing.z) === 0.5 }; }
+        if (radius > 0 && (walls || thingInfo(thing.kind).grid !== 'edge')) { const at = nearestOn(thing, { x, z }); yield { ...at, radius, tip: thingInfo(thing.kind).grid === 'edge' && isEnd(thing, at) }; }
       }
     }
   }
@@ -269,11 +281,11 @@ export class Land {
   /** Who is tied to what, by the body that walks. They can go `long` tiles from there at most. Whoever ties them keeps this up to date, on both sides. */
   readonly tethers = new Map<object, { readonly x: number; readonly z: number; readonly long: number }>();
 
-  /** One step of a person, who honey slows down and who big creatures and threads stop. Enemies use walk() and mind none of them. */
-  stride(body: Body, move: Move) {
+  /** One step of a person, who honey slows down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
+  stride(body: Body, move: Move, quick = 1) {
     const keeps = move.dash ? 1 : this.pace(body), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
-    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true);
+    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, quick);
     this.keepOut(body);
     const tie = this.tethers.get(body);
     if (tie) this.holdBack(body, tie, Math.max(tie.long, Math.hypot(x - tie.x, z - tie.z)), { x, z });
@@ -303,7 +315,7 @@ export class Land {
   }
 
   /** One step of walking. Changes the body. person: enemies and animals stay on their side of the bridge to the mountain. */
-  walk(body: Body, move: Move, person = false) {
+  walk(body: Body, move: Move, person = false, quick = 1) {
     if (move.pull) {
       // Also in pieces. It never turns anyone.
       const [x, z] = move.pull, { facing } = body, far = Math.hypot(x, z) / (WALK_SPEED * STEP_MS / 1000), pieces = Math.ceil(far);
@@ -318,7 +330,7 @@ export class Land {
       for (let i = 0; i < pieces; i++) this.walk(body, { dx: move.dx * share, dz: move.dz * share }, person);
       return;
     }
-    const scale = (WALK_SPEED * STEP_MS) / 1000 / Math.max(1, length) * (1 - WADE_SLOW * this.wading(body.x, body.z));
+    const scale = (WALK_SPEED * STEP_MS) / 1000 / Math.max(1, length) * quick * (1 - WADE_SLOW * this.wading(body.x, body.z));
     body.facing = Math.atan2(move.dx, move.dz);
     let x = body.x + move.dx * scale, z = body.z + move.dz * scale;
     // On the rock where newcomers begin, its own circles don't count until they step off.

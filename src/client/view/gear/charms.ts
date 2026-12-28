@@ -75,6 +75,19 @@ export const magpieNest = () => one(
   charmRing(0.29, -0.0, -0.07, 0.06),
 );
 
+/** Petals all around a middle, as on a daisy. */
+const rays = (n: number, y: number, from: number, long: number, wide: number, tones: Tones, z = 0, shift = 0) => Array.from({ length: n }, (_, i) => { const a = (i + shift) / n * TAU; return round(petal({ long, wide, thick: 0.02, bend: 0.12, tip: 1.6 }).translate(0, from, 0), tones, [0, y, z], [0, 0, a]); });
+/** A sunflower's head. */
+export const sunflower = () => one(
+  ...rays(12, 0.26, 0.1, 0.15, 0.085, [0xc9782a, 0xf6b53a, 0xffdf86], -0.02, 0.5), ...rays(12, 0.26, 0.1, 0.13, 0.08, YELLOW),
+  round(ball(20, 12), [0x5f3943, 0x8a5240, 0xb0714a], [0, 0.26, 0.01], O, [0.12, 0.12, 0.05]), charmRing(0.5, 0, 0, 0.045),
+);
+/** A round button with a sun's rays, sewn on with a cross of thread. */
+export const sunButton = () => one(
+  ...rays(8, 0.24, 0.12, 0.1, 0.09, [0xb8743c, 0xf2b63d, 0xffdf86], -0.01), round(new THREE.CylinderGeometry(0.155, 0.165, 0.05, 28).rotateX(Math.PI / 2), [0xc05a34, 0xff9a68, 0xffc59a], [0, 0.24, 0.01]),
+  round(new THREE.TorusGeometry(0.135, 0.018, 8, 28), [0xb8743c, 0xf2b63d, 0xffdf86], [0, 0.24, 0.035]), ...[-1, 1].map(s => stitch(V(-0.04, 0.24 - s * 0.04, 0.045), V(0.04, 0.24 + s * 0.04, 0.045), CREAM, 0.016)), charmRing(0.45, 0, 0, 0.045),
+);
+
 /** A round red beetle, seen from its back. Its head points up. */
 export const ladybird = () => {
   const y = 0.2, dome = (x: number, up: number) => Math.sqrt(Math.max(0, 1 - (x / 0.2) ** 2 - (up / 0.195) ** 2)) * 0.13;
@@ -183,19 +196,8 @@ export const forkedTwig = () => one(
   round(tube([[0.01, 0, 0], [-0.015, 0.12, 0], [0.005, 0.26, 0]], t => 0.05 - 0.006 * t, 8, 11), TONES.bark), ...[-1, 1].map(s => round(tube([[0, 0.2, 0], [s * 0.05, 0.29, 0], [s * 0.16, 0.36, 0], [s * 0.21, 0.49, 0]], t => 0.043 - 0.018 * t, 10, 10), TONES.bark)),
   ...[-1, 1].map(s => round(petal({ long: 0.13, wide: 0.075, thick: 0.014, tip: 1.6 }), TONES.leaf, [s * 0.155, 0.355, 0.01], [0.2, 0, -s * 1.5], 1, veined)), round(new THREE.CylinderGeometry(0.047, 0.047, 0.012, 12), [0xa9774f, 0xecc796, 0xf8deb0], [0.01, 0.0, 0]), ...tealBand([0.0, 0.215, 0], 0.052, [0, 0, 0], 4, 0.017),
 );
-/** A root tied into a knot. */
-export const rootKnot = () => one(
-  round(new THREE.TorusKnotGeometry(0.135, 0.047, 90, 10, 2, 3), TONES.bark, [0, 0.25, 0], [0, 0, 0], 1, c => times(c, 1 + 0.09 * Math.sin(c.p.x * 60 + c.p.y * 45))),
-  ...([[-0.13, 0.13, -0.24, 0.02], [0.13, 0.13, 0.25, 0.03], [0.02, 0.1, 0.04, -0.03]] as const).map(([x, y, a, b]) => round(tube([[x, y, 0], [(x + a) / 2 + 0.01, (y + b) / 2 + 0.015, 0.01], [a, b, 0]], t => 0.036 * (1 - 0.75 * t), 7, 8), TONES.bark)), ...tealBand([0, 0.424, 0.0], 0.062, [0, 0, Math.PI / 2], 3, 0.018),
-);
 /** A drop of rain that hangs from a teal cap. */
 export const raindrop = () => one(
   round(turned([[0, 0], [0.075, 0.012], [0.16, 0.085], [0.17, 0.17], [0.115, 0.28], [0.05, 0.38], [0, 0.45]], 18, 24), [0x2f74b8, 0x6fc3ee, 0xc0ecfb], O, O, 1, c => toward(c, color(0xb4ecfa), 0.5 * Math.max(0, 0.12 - c.p.y) / 0.12)), glint([-0.075, 0.2, 0.128], [0.022, 0.05, 0.012], [-0.25, -0.4, -0.25]),
   ...Array.from({ length: 5 }, (_, i) => round(petal({ long: 0.13, wide: 0.085, thick: 0.014, bend: 0.5, tip: 1.5 }).rotateX(2.45), TEAL, [0, 0.45, 0], [0, i / 5 * TAU + 0.3, 0])), round(ball(12, 9), TEAL, [0, 0.45, 0], O, [0.045, 0.035, 0.045]), round(new THREE.TorusGeometry(0.036, 0.013, 8, 18), TEAL, [0, 0.505, 0]),
-);
-/** A ball of cream twine with a teal end. */
-export const twine = () => one(
-  round(ball(22, 16), [0xa5845f, 0xd9bd8c, 0xf0dcb0], [0, 0.2, 0], O, 0.182),
-  ...([[0.35, 0.2], [0.35, 0.2], [0.35, 0.2], [-0.75, 0.9], [-0.75, 0.9], [-0.75, 0.9], [1.35, -0.5], [1.35, -0.5], [1.35, -0.5]] as const).map(([lean, yaw], i) => { const off = (i % 3 - 1) * 0.06, r = Math.sqrt(0.188 ** 2 - off ** 2); return round(new THREE.TorusGeometry(r, 0.021, 7, 40).translate(0, 0, off).rotateX(Math.PI / 2), [0xb0906a, 0xeedcb4, 0xfff6dc], [0, 0.2, 0], [lean, yaw, lean * 0.5]); }),
-  round(tube([[0.1, 0.045, 0.13], [0.2, 0.02, 0.14], [0.28, 0.035, 0.08], [0.33, 0.02, 0.06]], () => 0.019, 10, 8), [0xb0906a, 0xeedcb4, 0xfff6dc]), round(tube([[0.32, 0.021, 0.06], [0.355, 0.021, 0.055], [0.4, 0.025, 0.055]], () => 0.026, 5, 8), TEAL), ...tealBand([0, 0.2, 0], 0.2, [0.1, 0, -0.75], 2, 0.021),
 );

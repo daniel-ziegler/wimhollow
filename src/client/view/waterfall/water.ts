@@ -49,7 +49,7 @@ export function stream(uTime: THREE.IUniform, uPeople: THREE.IUniform, by: Shift
   // vFlow: how many seconds the water took to get here, across, how steep, foam. vMore: how far to the edge, how far from where it starts, how far past where it lands.
   // vRock: how far to a rock, how much the water runs straight at it, foam it sheds, how sheltered the water is behind it.
   const paint = (extra: THREE.ShaderMaterialParameters) => make({ uTime, uPeople }, /* glsl */`in vec4 aFlow, aRock; in vec3 aMore; out vec4 vFlow, vRock; out vec3 vAt, vMore; void main() { vRock = aRock; vAt = position; vFlow = aFlow; vMore = aMore; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); gl_Position.z += projectionMatrix[2][2]*.07; }`, /* glsl */`
-in vec4 vFlow, vRock; in vec3 vAt, vMore; uniform vec2 uPeople[${MOST_PEOPLE}];
+in vec4 vFlow, vRock; in vec3 vAt, vMore; uniform vec3 uPeople[${MOST_PEOPLE}];
 void main() { float t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), foam = vFlow.w, run = vFlow.x - uTime, side = sign(t)*7., m = vMore.y;
   // The banks stand still. Only the water between them moves.
   float edge = vMore.x + (ns(vec2(m*1.7, side)) - .5)*.2 + (ns(vec2(m*6., side + 3.)) - .5)*.05;
@@ -80,7 +80,7 @@ void main() { float t = vFlow.y, steep = clamp(vFlow.z, 0., 1.), foam = vFlow.w,
   float beat = .8 + .2*sin(uTime*3.1 + t*9.) + churn*.5, hit = vRock.y, wide = mix(.03, .25, hit)*beat*(1. - .6*falls*smoothstep(.6, 1., t)); c = mix(c, uGlint, 1. - over(vRock.x, wide)); c = mix(c, uWhite, (1. - over(vRock.x, wide*.66))*step(.12, hit));
   // What it sheds trails off both sides, breaks up and closes behind the rock.
   float trail = vRock.z*(1. - .75*falls), shed = trail + churn*.75*smoothstep(.0, .3, trail); c = mix(c, uGlint, over(shed, .5)); c = mix(c, uWhite, over(shed, .74));
-  for (int i = 0; i < ${MOST_PEOPLE}; i++) c = mix(c, uWhite, smoothstep(.04, .02, abs(length(vAt.xz - uPeople[i]) - .33 - .03*sin(uTime*3.)))*.9);
+  for (int i = 0; i < ${MOST_PEOPLE}; i++) if (uPeople[i].z > .5) c = mix(c, uWhite, smoothstep(.04, .02, abs(length(vAt.xz - uPeople[i].xy) - .33 - .03*sin(uTime*3.)))*.9);
   o = lit(c, vAt, runs); }`, { side: THREE.DoubleSide, ...extra, defines: { ...extra.defines, JOIN_FROM: JOIN[0].toFixed(2), JOIN_TO: JOIN[1].toFixed(2) } });
   group.add(show(form, paint(marks(SOLID))), show(top, paint({ transparent: true, depthWrite: false, defines: { TOP: '' } }), -0.4));
   return group;
@@ -142,10 +142,10 @@ export function splash(uTime: THREE.IUniform, by: Shift) {
   form.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); form.setIndex([0, 1, 2, 0, 2, 3]); form.instanceCount = own.length / 2;
   form.setAttribute('aSpot', new THREE.InstancedBufferAttribute(new Float32Array(spots), 4)); form.setAttribute('aOwn', new THREE.InstancedBufferAttribute(new Float32Array(own), 2));
   return show(form, make({ uTime, uOut: { value: new THREE.Vector2(out.x - from.x, out.z - from.z) } }, /* glsl */`in vec4 aSpot; in vec2 aOwn; uniform float uTime; uniform vec2 uOut; out vec2 vUv; out vec3 vAt; out float vSeed; float h(float n) { return fract(sin(n*91.7)*4375.5); }
-void main() { float drop = aOwn.y, beat = uTime*(drop > .5 ? 1.5 : .8 + .5*h(aOwn.x)) + aOwn.x*7., turn = floor(beat), life = fract(beat); vSeed = h(aOwn.x*13. + mod(turn, 97.)); vUv = position.xy;
+void main() { float drop = aOwn.y, beat = uTime*(drop > .5 ? 1.5 : .8 + .5*h(aOwn.x)) + aOwn.x*7., turn = floor(beat), life = fract(beat); vSeed = h(aOwn.x*13. + mod(turn, 97.)); vUv = position.xy*1.3;
   float turnTo = (vSeed - .5)*2.2, big = aSpot.w*(drop > .5 ? .2*(1. - life*.6) : pow(sin(3.1416*pow(life, .6)), .8)); vec2 way = mat2(cos(turnTo), sin(turnTo), -sin(turnTo), cos(turnTo))*uOut;
   vec3 at = aSpot.xyz; at.xz += way*(drop > .5 ? life*(.35 + .5*h(vSeed)) : life*.4 + (vSeed - .5)*.16); at.y += drop > .5 ? life*(1. - life)*(1.1 + 1.3*vSeed)*(aSpot.w*4.) : big*.35; vAt = at;
-  vec4 eye = viewMatrix*vec4(at, 1.); eye.xy += position.xy*big*vec2(1.15, .85); gl_Position = projectionMatrix*eye; }`, /* glsl */`in vec2 vUv; in vec3 vAt; in float vSeed;
+  vec4 eye = viewMatrix*vec4(at, 1.); eye.xy += vUv*big*vec2(1.15, .85); gl_Position = projectionMatrix*eye; }`, /* glsl */`in vec2 vUv; in vec3 vAt; in float vSeed;
 void main() { float a = atan(vUv.y, vUv.x), r = length(vUv) + .09*sin(a*3. + vSeed*40.) + .06*sin(a*5. - vSeed*70.); if (r > .88) discard;
   o = lit(mix(uGlint, uWhite, over(vUv.y*.8 + vUv.x*-.35 + .25*sin(vUv.x*4. + vSeed*20.), -.22)), vAt, 1.); }`, marks(SOLID)));
 }

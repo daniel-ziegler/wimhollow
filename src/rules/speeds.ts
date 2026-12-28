@@ -40,6 +40,12 @@ export interface SlowPicture {
   firsts: number; late: number;
   /** How long the page was busy in pieces of 50 ms or more, with the game's code or anything else, such as the browser's own work. Null where the browser doesn't tell, and in older reports. */
   busy: number | null;
+  /** What the time went into, the longest first, in milliseconds: parts of the game's code (client/laps.ts), and messages that came in before the next picture. */
+  parts: [part: string, ms: number][];
+  /** The longest that the page's own timer didn't run after the code was done. As long as the picture: the whole browser or computer stood still. Short: only the graphics did. Null in older reports. */
+  stood: number | null;
+  /** Whether another window was in front. */
+  away: boolean;
 }
 /** About a minute of play. Only pictures of the world count, not loading, a hidden page, or an open bag. */
 export interface SpeedPart {
@@ -78,7 +84,7 @@ export function readReport(body: string): SpeedReport | null {
     speed: {
       seconds, pictures, gaps: list(s.gaps, 80).map(g => nums(g, 2) as Counts[number]), code: num(s.code), chip: some(s.chip), points: nums(s.points, 2) as [number, number], tall: num(s.tall),
       places: list(s.places, 60).map(p => nums(p, 5) as SpeedPart['places'][number]),
-      worst: list(s.worst, WORST).map(object).map(w => ({ ms: num(w.ms), x: num(w.x), z: num(w.z), code: num(w.code), after: num(w.after), people: num(w.people), creatures: num(w.creatures), draws: num(w.draws), triangles: num(w.triangles), shaders: num(w.shaders), shapes: num(w.shapes), textures: num(w.textures), firsts: num(w.firsts), late: num(w.late), busy: some(w.busy) })),
+      worst: list(s.worst, WORST).map(object).map(w => ({ ms: num(w.ms), x: num(w.x), z: num(w.z), code: num(w.code), after: num(w.after), people: num(w.people), creatures: num(w.creatures), draws: num(w.draws), triangles: num(w.triangles), shaders: num(w.shaders), shapes: num(w.shapes), textures: num(w.textures), firsts: num(w.firsts), late: num(w.late), busy: some(w.busy), parts: list(w.parts, 4).map(p => { const [part, ms] = list(p, 2); return [text(part, 30), num(ms)] as SlowPicture['parts'][number]; }), stood: some(w.stood), away: w.away === true })),
     },
   };
 }
@@ -125,7 +131,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const middle = (corner: number) => corner + SQUARE / 2;
 const slowLine = (s: Slow) => {
   const fresh = [s.shaders && plural(s.shaders, 'shader'), s.shapes && plural(s.shapes, 'shape'), s.textures && plural(s.textures, 'texture')].filter(Boolean).join(', ');
-  const more = `${s.busy == null ? '' : `, page busy ${Math.round(s.busy)} ms`}${fresh ? `, newly made: ${fresh}` : ''}${s.firsts ? `, first drawn: ${plural(s.firsts, 'shader')}` : ''}${s.late ? `, waiting: ${plural(s.late, 'thing')}` : ''}`;
+  const more = `${s.busy == null ? '' : `, page busy ${Math.round(s.busy)} ms`}${fresh ? `, newly made: ${fresh}` : ''}${s.firsts ? `, first drawn: ${plural(s.firsts, 'shader')}` : ''}${s.late ? `, waiting: ${plural(s.late, 'thing')}` : ''}${s.parts.length ? `, longest: ${s.parts.map(([part, ms]) => `${part} ${Math.round(ms)} ms`).join(', ')}` : ''}${s.stood == null ? '' : `, timer stood still ${Math.round(s.stood)} ms`}${s.away ? ', another window in front' : ''}`;
   return `    ${Math.round(s.ms)} ms at ${s.x.toFixed(0)}, ${s.z.toFixed(0)} in ${s.world}: code ${Math.round(s.code)} ms, ${Math.round(s.after)} s after arriving, ${plural(s.people, 'player')}, ${plural(s.creatures, 'creature')}, ${s.draws} draws, ${Math.round(s.triangles / 1000)}k triangles${more} (${short(s.build)}, ${when(s.came)})`;
 };
 

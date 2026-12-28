@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+const what = process.argv.includes('--tiers') ? 'tiers.ts' : process.argv.includes('--patchwork') ? 'boards.ts' : 'run.ts'; process.argv = process.argv.filter(a => a !== '--tiers' && a !== '--patchwork');
 const folder = mkdtempSync(join(tmpdir(), 'balance-')), file = join(folder, 'run.mjs');
 try {
-  await build({ input: fileURLToPath(new URL('run.ts', import.meta.url)), platform: 'node', logLevel: 'silent', output: { file, format: 'esm' } });
+  await build({ input: fileURLToPath(new URL(what, import.meta.url)), platform: 'node', logLevel: 'silent', output: { file, format: 'esm' } });
   await import(pathToFileURL(file).href);
 } finally { rmSync(folder, { recursive: true, force: true }); }

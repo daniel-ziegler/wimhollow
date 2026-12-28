@@ -1,7 +1,7 @@
 // How a pickaxe moves: up over the shoulder, down in 80 milliseconds, a hold with its point in the rock, and up again. It never bounces off.
 import * as THREE from 'three';
 import type { Blade, Pose } from '../game';
-import { CARRY, onBlade } from '../view/people';
+import { between, onBlade, SHOULDERED } from '../view/people';
 import { poseOf, type Stance } from '../view/features/combat';
 import { clamp, mix, out3, smooth } from '../../rules/numbers';
 import { HEAD, POINT } from '../view/gear/picks';
@@ -15,14 +15,13 @@ const AHEAD = new THREE.Vector3(0, 0, 1), OVER = new THREE.Vector3(-Math.sin(TIP
 const point = new THREE.Vector3(), going = new THREE.Vector3(), side = new THREE.Vector3(), above = new THREE.Vector3();
 /** Arm and pickaxe turn around the shoulder in one flat circle, tipped sideways so that it passes the head. The point leads all the way. */
 function arc(angle: number, far: number): Blade {
-  const c = Math.cos(angle), s = Math.sin(angle);
+  const c = Math.cos(angle), s = Math.sin(angle), back = smooth(angle / RAISED);
   point.set(0, 0, 0).addScaledVector(AHEAD, c).addScaledVector(OVER, s); going.set(0, 0, 0).addScaledVector(AHEAD, s).addScaledVector(OVER, -c);
   const yaw = Math.atan2(point.x, point.z);
   side.set(Math.cos(yaw), 0, -Math.sin(yaw)); above.crossVectors(point, side);
-  return { yaw, elev: Math.asin(clamp((point.y + 1) / 2) * 2 - 1), wrist: 0, roll: Math.atan2(going.dot(above), going.dot(side)), far };
+  return { yaw, elev: Math.asin(clamp((point.y + 1) / 2) * 2 - 1), wrist: 0, roll: Math.atan2(going.dot(above), going.dot(side)), far, hands: { yaw: mix(0.5, -0.3, back), elev: mix(angle * 0.6 - 0.1, 0.35, back) }, second: { at: mix(0.2, 0.4, back), firm: 1 } };
 }
 const each = (a: Stance, b: Stance, t: number) => a.map((v, i) => mix(v ?? 0, b[i] ?? 0, t)) as unknown as Stance;
-const blend = (a: Blade, b: Blade, t: number): Blade => ({ yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t), loose: mix(a.loose ?? 0, b.loose ?? 0, t) });
 
 /** Where a blow ends: which way they face, how far down the arm goes, and how far they lean over to get there. */
 export interface Aim { turn: number; angle: number; far: number; lunge: { x: number; z: number } }
@@ -53,7 +52,7 @@ export function raised({ up, strain }: Arm, turn: number, now: number, from: Aim
     return poseOf(each(DOWN, each(UP, STRAINED, strain), out3(lift)), arc(mix(from.angle, angle, t), mix(from.far, 1.15, t)), turn);
   }
   const t = smooth(up);
-  return poseOf(each(CALM, each(UP, STRAINED, strain), t), blend(CARRY, arc(angle, 1.15), t), turn);
+  return poseOf(each(CALM, each(UP, STRAINED, strain), t), between(SHOULDERED, arc(angle, 1.15), t), turn);
 }
 /** On the way down. t: from 0 to 1. strain: how far back it came from. */
 export function falling(t: number, aim: Aim, strain: number, turn: number): Pose {

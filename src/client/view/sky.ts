@@ -68,8 +68,13 @@ export const keepTime = (moment: number | null) => { kept = moment; };
 let ahead = 0;
 /** Begins at this many milliseconds after dawn, and goes on from there. */
 export const startTime = (from: number) => { kept = null; ahead = from - Date.now() % ROUND_MS; };
+/** The light of a story, which waits for people instead of following the clock, see client/story-light.ts. null follows the clock. */
+let told: number | null = null;
+export const tellTime = (moment: number | null) => { told = moment; };
+/** The clock that everyone shares, on this browser. */
+export const clock = () => Date.now() + ahead;
 /** The moment that this browser shows. */
-export const moment = () => kept ?? Date.now() + ahead;
+export const moment = () => kept ?? told ?? clock();
 
 function blend(a: Light, b: Light, t: number): Light {
   if (t <= 0 || a === b) return a;
@@ -77,10 +82,15 @@ function blend(a: Light, b: Light, t: number): Light {
   return { sun: three(a.sun, b.sun), shade: three(a.shade, b.shade), tint: three(a.tint, b.tint), top: three(a.top, b.top),
     dark: lerp(a.dark, b.dark, t), mist: lerp(a.mist, b.mist, t), moon: lerp(a.moon, b.moon, t), late: lerp(a.late, b.late, t) };
 }
+/** The light of how the game begins, over the one that this browser shows: a moment, and how much of it shows, from 0 to 1. The two lights mix directly,
+ *  so that nothing of the hours between them flashes by. null shows only the usual light. */
+let opening: { at: number; share: number } | null = null;
+export const openWith = (light: { at: number; share: number } | null) => { opening = light; };
+function lightOf(now: number, hollow: number) { const { from, to, mix } = lightAt(now); return blend(blend(FOREST[from], HOLLOW[from], hollow), blend(FOREST[to], HOLLOW[to], hollow), mix); }
 /** Sets the light for one picture. hollow is how far the picture is in the Mushroom Hollow, from 0 to 1. now is null where there is always day. */
 export function shine(now: number | null, hollow: number, deeps = 0) {
-  const { from, to, mix } = now === null ? { from: 'day' as const, to: 'day' as const, mix: 0 } : lightAt(kept ?? now);
-  let light = blend(blend(FOREST[from], HOLLOW[from], hollow), blend(FOREST[to], HOLLOW[to], hollow), mix);
+  let light = now === null ? DAY : lightOf(kept ?? now, hollow);
+  if (opening && now !== null) light = blend(light, lightOf(opening.at, hollow), opening.share);
   if (deeps > 0 && now !== null) light = blend(light, { ...DEEPS, sun: light.sun, shade: light.shade, late: light.late, moon: light.moon, dark: Math.max(light.dark, DEEPS.dark), tint: light.dark > DEEPS.dark ? light.tint : DEEPS.tint }, deeps);
   SKY.uSun.value.set(...light.sun); SKY.uShade.value.set(...light.shade); SKY.uTint.value.set(...light.tint); SKY.uTop.value.set(...light.top);
   SKY.uDark.value = light.dark; SKY.uMist.value = light.mist; SKY.uMoon.value = light.moon; SKY.uLate.value = light.late;

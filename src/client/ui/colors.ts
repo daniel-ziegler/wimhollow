@@ -1,14 +1,15 @@
 // The screen where a player picks a hood and the colors of their skin, cloak, rim and scarf, right in the world and up close.
 // The rules open it for whoever hasn't picked yet (rules/features/look.ts), and main.ts connects it. With ?dev a button opens it again.
+import { TRY } from '../address';
 import './colors.css';
-import { middleOf, ROUND_MS } from '../../rules/daytime';
+import { middleOf } from '../../rules/daytime';
 import type { Choice, Picks } from '../../rules/features/look';
 import { landingOn } from '../../rules/waterfall';
 import type { Game } from '../game';
 import { blended, outfitOf, type Outfit } from '../view/explorer';
 import { HOOD_IDS, HOODS } from '../view/hoods';
 import { COLORS } from '../view/palette';
-import { keepTime } from '../view/sky';
+import { openWith } from '../view/sky';
 import type { View } from '../view/view';
 import { DEV, side } from './features/screen';
 import { ASIDE, type Waking } from './waking';
@@ -26,8 +27,8 @@ const TALL = 1.36;
 const SCENE = { across: 4.15, up: 3.4, most: 0.3 }, NEAR = 1.5;
 /** How long it takes to go to and from the close view, in milliseconds. */
 const PACE = { open: 900, leave: 1500 };
-/** From the middle of a night to the middle of the day after it. */
-const NIGHT_MS = middleOf('day') + ROUND_MS - middleOf('night');
+/** It is dawn here, and you walk into the world at dawn. Where the world is at another time, its light comes this slowly, in milliseconds. */
+const DAWN = middleOf('dawn'), NIGHT = middleOf('night'), TO_WORLD = 20_000;
 
 const css = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 const arrow = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -51,8 +52,8 @@ export class Colors {
   private turnTo = 0.1;
   /** How the game begins for someone new, around this screen. */
   private waking: Waking | null = null;
-  /** The last picture was still in the night that Wim calls in. */
-  private dreamt = false;
+  /** How much of the light is this screen's dawn, from 0 to 1. */
+  private dawn = 0;
 
   constructor(private readonly game: Game, private readonly view: View, private readonly links: Links, kept?: Partial<Kept>) {
     const { box, picks } = this;
@@ -67,7 +68,7 @@ export class Colors {
         <footer><button type="button" class="mix">Surprise me</button><button type="submit" class="go">Continue</button></footer></form></section>`;
     this.panel = box.querySelector('.panel-box')!; this.turner = box.querySelector('.turn')!;
     document.body.append(box);
-    if (DEV || __TRY__.includes('show=colors')) {
+    if (DEV || TRY.includes('show=colors')) {
       const again = document.createElement('button');
       again.id = 'recolor'; again.type = 'button'; again.textContent = 'Change look';
       again.addEventListener('click', () => this.open());
@@ -109,7 +110,7 @@ export class Colors {
     this.waking = waking;
     window.dispatchEvent(new Event('blur')); // lets go of every key and press
     this.turn = this.turnTo = 0.1;
-    if (arriving) this.close = 1;
+    if (arriving) this.close = this.dawn = 1;
     this.toggle(true); this.show();
   }
   private done() { const { skin, hood, cloak, rim, scarf } = this.picks; this.settled = false; this.links.done({ skin, hood, cloak, rim, scarf }); }
@@ -142,11 +143,18 @@ export class Colors {
     box.querySelector<HTMLElement>('.rim i')!.style.setProperty('--c', css(blended(colors.cloak)));
   }
 
+  /** Wim calls in the night. Then it is dawn, unless the address asks for another time. */
+  private light(elapsedMs: number) {
+    this.dawn = Math.min(1, Math.max(0, this.dawn + (this.picks.open ? elapsedMs / PACE.open : -elapsedMs / TO_WORLD)));
+    const t = this.dawn;
+    openWith(this.waking?.dream ? { at: NIGHT, share: 1 } : t > 0 && !this.links.steady ? { at: DAWN, share: t * t * (3 - 2 * t) } : null);
+  }
   /** Call for each picture, before the game moves on. */
   frame(elapsedMs: number) {
     const { game, view, panel } = this, { open } = this.picks, wide = innerWidth, high = innerHeight, upright = wide <= high;
     this.close = this.calm.matches ? Number(open) : Math.min(1, Math.max(0, this.close + (open ? elapsedMs / PACE.open : -elapsedMs / PACE.leave)));
-    if (this.close === 0) { if (view.portrait) { view.portrait = null; if (!this.links.steady) keepTime(null); } return; }
+    if (open || this.dawn > 0) this.light(elapsedMs);
+    if (this.close === 0) { view.portrait = null; return; }
     if (open && game.me) game.me.outfit = this.outfit;
     // offsetLeft and offsetHeight leave out the panel's slide.
     const room = upright ? { w: wide, h: high - panel.offsetHeight - 8 } : { w: panel.offsetLeft, h: high }, start = landingOn(game.land.map), me = game.me?.shown;
@@ -157,12 +165,6 @@ export class Colors {
     // While Wim calls, it is in the middle, not you.
     const d = this.waking?.dream ?? 0;
     view.portrait = { x: x + (wide / 2 + ASIDE * tile - x) * d, y: y + (high * 0.4 + tile * 0.95 - y) * d, tile, share: k * k * (3 - 2 * k), unseen: this.waking?.calls ?? false };
-    // It is day here, to judge colors by. On the way out the hours since then pass in a moment.
-    if (!this.links.steady || d || this.dreamt) {
-      const now = Date.now(), day = now - (now - middleOf('day')) % ROUND_MS;
-      keepTime(d ? day - NIGHT_MS * d : this.links.steady ? day : now - (now - day) * view.portrait.share);
-      this.dreamt = d > 0;
-    }
     const at = this.turner.style;
     // The two arrows stand beside you.
     at.setProperty('--x', `${x}px`); at.setProperty('--y', `${y - tile * 0.42}px`); at.setProperty('--w', `${Math.min(span, x * 2 - 24)}px`);

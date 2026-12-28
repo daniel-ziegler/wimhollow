@@ -4,11 +4,12 @@ import * as THREE from 'three';
 import type { Scenery } from '../../../rules/map';
 import { fromMountain, onMountain } from '../../../rules/mountain';
 import { custom } from '../ink';
-import { ease, openAt } from '../opening';
+import { openAt, Opening } from '../opening';
 import { BREEZE_GLSL } from './breeze';
 import { COS, FIRST, SIN, type Seen, type Sheet } from './picture';
 
 const n = (value: number) => value.toFixed(4);
+interface Place { u: number; v: number; y: number }
 type Tree = [u: number, v: number, y: number, x: number, top: number, wide: number, high: number, left: number, low: number];
 /** Trees side by side in pictures, and where each of them stands. */
 export interface Forest { readonly px: number; readonly pages: readonly { readonly file: string; readonly wide: number; readonly high: number; readonly plants: readonly (readonly number[])[] }[] }
@@ -20,6 +21,8 @@ const MOST_STRUCK = 4, PUSH = 0.5, STIFF = 170, SLOWS = 5;
 const FOOT = 0.32, TOUCH = 0.09, BUMP = 0.42;
 /** How far around you what hides you opens, in tiles. */
 const OPEN = 0.95;
+/** The same around Wim, and the parts of Wim on the screen, from its middle. */
+const WIM_OPEN = 0.65, WIM = [-0.2, 0, 0.2];
 /** How far the side of a tree is from the middle of you when it begins to open and when it is all open. It covers one side of you at the first. */
 const SOON = 0.12, FULL = -0.1;
 /** Your feet, your middle and your head on the screen, in tiles from your middle. */
@@ -54,8 +57,8 @@ export class Trees {
   private readonly pages: Page[];
   /** Those that someone struck: where they stand, and how far they lean along the picture. */
   private readonly leans = { value: Array.from({ length: MOST_STRUCK }, () => new THREE.Vector3(1e6, 1e6, 0)) };
-  /** The middle of your body on the picture, how far down the mountain you stand, and how wide the trees are open around you. */
-  private readonly me = { value: new THREE.Vector4() };
+  /** The middle of your body on the picture, how far down the mountain you stand, and how wide the trees are open around you. Then the same for Wim. */
+  private readonly me = { value: [new THREE.Vector4(), new THREE.Vector4()] as const };
   private readonly speeds = new Array<number>(MOST_STRUCK).fill(0);
   private next = 0;
   /** Every tree, as something that can be struck. The rules only know the solid circles they stand on. */
@@ -81,10 +84,23 @@ export class Trees {
       shape.setAttribute('aRoot', new THREE.InstancedBufferAttribute(new Float32Array(root), 4)); shape.setAttribute('aCut', new THREE.InstancedBufferAttribute(new Float32Array(cut), 4));
       shape.setAttribute('aCard', new THREE.InstancedBufferAttribute(new Float32Array(size), 4)); shape.setAttribute('aDown', new THREE.InstancedBufferAttribute(new Float32Array(down), 1));
       shape.instanceCount = plants.length;
-      const mesh = new THREE.Mesh(shape, custom(BEND, /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in float vDown; uniform sampler2D uPicture; uniform float uShown; uniform vec4 uMe; ${land}
+      const mesh = new THREE.Mesh(shape, custom(BEND, /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in float vDown; uniform sampler2D uPicture; uniform float uShown; uniform vec4 uMe[2]; ${land}
+float chance(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
+/** Whether this spot is open around you, or around Wim. These trees are painted whole, so nobody knows their single sprays. The edge is made of pointed pieces like them instead, which stay where they are on the tree and go one at a time. */
+bool opened(vec4 me) {
+  vec2 p = vAt*vec2(1., ${n(SIN)}), q = p - me.xy*vec2(1., ${n(SIN)}); float far = length(q), wide = me.w;
+  if (vDown <= me.z || far > wide*1.16) return false;
+  if (far < wide*.45) return true;
+  const vec2 CELL = vec2(.17, .15); vec2 home = floor(p/CELL);
+  for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) {
+    vec2 id = home + vec2(i, j); float a = chance(id + 11.), b = chance(id + 57.); vec2 off = p - (id + .5 + (vec2(b, a) - .5)*.4)*CELL;
+    float edge = wide*(.76 + .36*a), left = smoothstep(edge*.84, edge, length(q - off)), turn = (b < .5 ? -1. : 1.)*(.5 + .6*a);
+    vec2 v = mat2(cos(turn), -sin(turn), sin(turn), cos(turn))*off/(vec2(.075, .19)*(.85 + .3*b)*max(left, .001));
+    if (left > .3 && abs(v.x) < 1. - v.y*v.y) return false; }
+  return true; }
 void main() { vec4 c = texture(uPicture, vUv); if (c.a < .08) discard; c.rgb /= c.a;
-  // What hides you opens around you in a plain circle, as everywhere.
-  if (vDown > uMe.z && length((vAt - uMe.xy)*vec2(1., ${n(SIN)})) < uMe.w) discard;
+  // What hides you opens around you.
+  for (int i = 0; i < 2; i++) if (uMe[i].w > 0. && opened(uMe[i])) discard;
 ${sheet !== FIRST ? '' : /* glsl */`
   // At the edges of the land the trees fade into the clouds, as the ground does.
   c.a *= 1. - sideMist(vAt);`}
@@ -125,18 +141,20 @@ ${sheet !== FIRST ? '' : /* glsl */`
   }
 
   near(x: number, z: number, far: number): Scenery[] { return this.firs.filter(s => Math.hypot(s.x - x, s.z - z) - s.radius < far); }
-  /** Opens the trees in front of you, the more of you one covers. at: where you stand, in the mountain's tiles, and how high. */
-  open(at: { u: number; v: number; y: number } | null, elapsed: number) {
-    const { value } = this.me, high = at ? at.v - (at.y + 0.5) * COS / SIN : 0;
+  private readonly opens = [new Opening(), new Opening()] as const;
+  /** Opens the trees in front of you and of Wim, the more of them one covers. at: where you stand, in the mountain's tiles, and how high. Wim is half a tile above its own. */
+  open(you: Place | null, wim: Place | null, elapsed: number) { this.around(this.me.value[0], this.opens[0], you, OPEN, BODY, elapsed); this.around(this.me.value[1], this.opens[1], wim, WIM_OPEN, WIM, elapsed); }
+  private around(value: THREE.Vector4, opening: Opening, at: Place | null, most: number, body: readonly number[], elapsed: number) {
+    const high = at ? at.v - (at.y + 0.5) * COS / SIN : 0;
     let gap = Infinity;
     // How far you are beside the cone of a tree, above or below it, and in front of it.
     if (at) for (const page of this.pages) if (page.ready) for (const [u, v, y, , , w, h] of page.plants) {
       if (Math.abs(u - at.u) > 12 || Math.abs(v - at.v) > 24) continue;
       const middle = (v - high) * SIN - y * COS, tall = h / this.px, half = w / this.px / 2;
       // A cone covers your feet first beside it, and your head at its foot.
-      for (const part of BODY) { const up = middle + part, narrow = 1 - up / tall; gap = Math.min(gap, Math.max(Math.abs(u - at.u) - half * narrow * 0.9, -up, up - tall, at.v + 0.1 - v - half * 0.84 * narrow)); }
+      for (const part of body) { const up = middle + part, narrow = 1 - up / tall; gap = Math.min(gap, Math.max(Math.abs(u - at.u) - half * narrow * 0.9, -up, up - tall, at.v + 0.1 - v - half * 0.84 * narrow)); }
     }
-    value.w = OPEN * ease(value.w / OPEN, openAt(gap, SOON, FULL), elapsed);
+    value.w = most * opening.frame(openAt(gap, SOON, FULL), elapsed, gap);
     if (at) value.set(at.u, high, at.v + 0.1, value.w);
   }
   has(fir: Scenery) { return this.firs.includes(fir); }

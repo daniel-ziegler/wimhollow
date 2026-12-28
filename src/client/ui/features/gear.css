@@ -30,8 +30,33 @@
 #hud #worn .slot.bare { opacity: .5; }
 @media (max-width: 660px) { #worn { --p: .34px; right: auto; left: 10px; bottom: var(--above); } }
 
+/* The tools: four small slots in a square as tall as that row. Empty ones are only a hint. */
+#worn { display: flex; align-items: stretch; gap: calc(10 * var(--p)); }
+#worn .kit { position: relative; z-index: 4; display: grid; grid-template: 1fr 1fr / 1fr 1fr; place-content: center; gap: calc(7 * var(--p)); padding: calc(9 * var(--p)) calc(12 * var(--p)); border: max(3 * var(--p), 2px) solid var(--ink); border-radius: calc(34 * var(--p)); background: var(--deep); box-shadow: 0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42); }
+#hud#hud #worn .kit .slot { box-sizing: border-box; width: calc(66 * var(--p)); height: calc(66 * var(--p)); border-width: max(2 * var(--p), 1.5px) !important; border-radius: calc(18 * var(--p)); background: var(--t1); box-shadow: none; }
+#worn .kit .slot::after { content: none; }
+#hud#hud #worn .kit .slot > :is(img, .no-picture) { left: 4%; top: 4%; width: 92% !important; height: 92% !important; }
+#hud#hud #worn .kit .slot > svg { left: 18%; top: 18%; width: 64%; color: var(--t3); }
+#hud#hud #worn .kit .slot.bare { background: none; border-color: var(--t0) !important; opacity: .6; }
+/* The wand's slot has a key, and is lit while you build. */
+#worn .kit .slot > kbd { min-width: max(30 * var(--p), .85rem); height: max(30 * var(--p), .85rem); box-sizing: border-box; border: max(2 * var(--p), 1.5px) solid var(--ink); border-radius: 2rem; background: var(--paper); color: var(--ink); font: 600 max(18 * var(--p), .58rem)/1 Fredoka, sans-serif; }
+#hud#hud #worn .kit .slot:is(.on, .calls) { background: var(--stitch); }
+#worn .kit .on > kbd { background: var(--button); }
+@media (pointer: coarse) { #worn .kit .slot > kbd { display: none; } }
+
+/* What was in an empty slot, which a right click brings back. */
+#hud #worn .gear .slot.was { opacity: .8; }
+#hud .gear .slot.was > :is(img, .no-picture) { opacity: .55; filter: grayscale(.75); }
+/* The off-hand beside a weapon for both hands: only a small gray picture of it, because the slot is taken and holds nothing itself. */
+#hud .gear .slot.taken { background: var(--deep); box-shadow: none; }
+#hud .gear .slot.taken > :is(img, .no-picture) { opacity: .45; filter: grayscale(1); scale: .62; }
+
+/* The off-hand beside a bow without a quiver: a faint picture of what is missing. */
+#hud .gear .slot.wants > :is(img, .no-picture) { opacity: .4; filter: grayscale(.7); }
+#hud#hud #worn .slot.wants { opacity: 1; }
+
 /* The sign for something you were given to wear. */
-#found { --ink: #1d1830; position: absolute; left: 50%; top: max(4.6rem, calc(env(safe-area-inset-top) + 4.2rem)); translate: -50% 0; display: flex; align-items: center; gap: .7rem; padding: .5rem 1.3rem .5rem .7rem; border: 3px solid var(--ink); border-radius: 1.3rem; background: #fbf3dc; color: var(--ink); box-shadow: 0 .3rem 0 rgb(29 24 48 / .42); white-space: nowrap; pointer-events: none; animation: found .35s cubic-bezier(.3, 1.6, .6, 1); }
+#found { --ink: #1d1830; position: absolute; left: 50%; top: max(4.6rem, calc(env(safe-area-inset-top) + 4.2rem)); translate: -50% 0; display: flex; align-items: center; gap: .7rem; padding: .5rem 1.3rem .5rem .7rem; border: 3px solid var(--ink); border-radius: 1.3rem; background: #fbf3dc; color: var(--ink); box-shadow: 0 .3rem 0 rgb(29 24 48 / .42); width: max-content; max-width: min(92vw, 34rem); box-sizing: border-box; pointer-events: none; animation: found .35s cubic-bezier(.3, 1.6, .6, 1); }
 #found[hidden] { display: none; }
 #found img { width: 4rem; height: 4rem; }
 #found p { margin: 0; font: 800 1rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }

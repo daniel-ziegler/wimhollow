@@ -9,7 +9,7 @@ import { STYLE } from './style';
 import { growHollowTrees } from './hollow-trees';
 import type { Wood } from './hollow-wood';
 import { growSoil } from './soil';
-import { growCut, TRUNK_LOOKS } from './trunks';
+import { CUT, growCut, TRUNK_LOOKS } from './trunks';
 import { growFoot, growWood, RING } from './wood';
 
 /** How high the middle of a treetop is, for a tree of size 1. */
@@ -158,17 +158,20 @@ export function crown(b: Builder, blobs: readonly Blob[], opens: boolean, perAre
 
 /** An oak is its treetop. The trunk is a shape of its own, so that any trunk can stand under any treetop, and so is the soil around it. */
 export type Shape = 'oak' | 'trunk' | 'soil' | 'bush' | 'rock' | 'stump' | 'hollowtree' | 'hollowbush' | 'hollowrock' | 'hollowstump';
+/** For land where nothing stands. */
+export const NO_SHAPES: ReturnType<typeof growShapes> = { shapes: { oak: [], trunk: [], soil: [], bush: [], rock: [], stump: [], hollowtree: [], hollowbush: [], hollowrock: [], hollowstump: [] }, crowns: { oak: [], hollowtree: [] } };
 /** A few versions of each shape, so neighbors differ. */
-export function growShapes(sun: THREE.Vector3, away: THREE.Vector3): { shapes: Record<Shape, THREE.BufferGeometry[]>; /** The round parts of each version's treetop. */ crowns: { oak: Blob[][]; hollowtree: Blob[][] } } {
+export function growShapes(sun: THREE.Vector3, away: THREE.Vector3, /** Whether the land has a Mushroom Hollow. Its trees take a while to make. */ hasHollow = true): { shapes: Record<Shape, THREE.BufferGeometry[]>; /** The round parts of each version's treetop. */ crowns: { oak: Blob[][]; hollowtree: Blob[][] } } {
   const random = seeded(12), wobble = (n: number) => (random() - 0.5) * n;
   const make = (count: number, draw: (b: Builder, i: number) => void, leafy = false) => Array.from({ length: count }, (_, i) => { const b = new Builder(); draw(b, i); return leafy ? withSeen(b, away) : b.build(); });
   const crowns: Blob[][] = [];
-  const hollow = growHollowTrees(sun, away), duskWood = toned(STYLE.hollow.bark, sun);
+  const hollow = hasHollow ? growHollowTrees(sun, away) : { shapes: [], crowns: [] };
   const right = new THREE.Vector3().crossVectors(away, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(right, away);
   const clump = (b: Builder, rocks: readonly Rock[], square: number) => { for (const r of rocks) b.rock(rockShape(r, r.size[0] > 0.5 ? 12 : 6), square, right, up, sun); };
-  const cutTrunk = (bark: typeof duskWood, inside: number) => (b: Builder) => {
-    const cut = new THREE.Color(inside);
-    b.solid(new THREE.CylinderGeometry(0.34, 0.44, 0.36, 10).translate(0, 0.18, 0), WOOD, n => (n.y > 0.9 ? cut : bark(n)));
+  /** The rings on a stump. The rest of it is the foot of the tree itself, see `stub` in forest.ts. */
+  const rings = (b: Builder) => {
+    const [light, dark] = [new THREE.Color(STYLE.hollow.cut), new THREE.Color(STYLE.hollow.cut).multiplyScalar(0.6)];
+    [0.345, 0.25, 0.21, 0.11, 0.07].forEach((r, i) => b.solid(new THREE.CylinderGeometry(r, r, 0.01, 20).translate(0.01, CUT - 0.005 + i * 0.004, 0), WOOD, () => (i % 2 ? dark : light)));
   };
   const bushBlobs = (): Blob[] => [[0, 0.62, 0, 0.82], [0.66 + wobble(0.2), 0.42, wobble(0.6), 0.56], [-0.6, 0.44, wobble(0.6), 0.58], [wobble(0.4), 0.44, 0.62, 0.56]];
   const shapes = {
@@ -182,7 +185,7 @@ export function growShapes(sun: THREE.Vector3, away: THREE.Vector3): { shapes: R
     bush: make(5, (b, i) => crown(b, bushBlobs(), false, 28, 0.55, random, sun, away, i > 1 ? new THREE.Color(STYLE.blossoms[i - 2]) : undefined), true),
     rock: [...make(CLUMPS.length, (b, i) => clump(b, CLUMPS[i]!, i)), ...make(GREATS.length, (b, i) => clump(b, GREATS[i]!, GREATS_FROM + i))], trunk: Array.from({ length: TRUNK_LOOKS }, (_, i) => { const b = new Builder(); b.bark(growWood(i, CROWN)); return withoutTop(b.build()); }), soil: Array.from({ length: TRUNK_LOOKS }, (_, i) => growSoil(i)),
     stump: make(TRUNK_LOOKS, (b, i) => { const { cut, inner } = growCut(i), rim = new THREE.Color(STYLE.cutRim), middle = new THREE.Color(STYLE.cut); b.bark(growFoot(i)); b.solid(cut, CORE, () => rim); b.solid(inner, CORE, () => middle); }),
-    hollowtree: hollow.shapes, hollowrock: make(HOLLOW_CLUMPS.length, (b, i) => clump(b, CLUMPS[HOLLOW_CLUMPS[i]!]!, CLUMPS.length + i)), hollowstump: make(1, cutTrunk(duskWood, STYLE.hollow.cut)),
+    hollowtree: hollow.shapes, hollowrock: make(HOLLOW_CLUMPS.length, (b, i) => clump(b, CLUMPS[HOLLOW_CLUMPS[i]!]!, CLUMPS.length + i)), hollowstump: make(1, rings),
     hollowbush: make(STYLE.hollow.bushes.length, (b, i) => { const shades = STYLE.hollow.bushes[i]!; crown(b, bushBlobs(), false, 28, 0.55, random, sun, away, undefined, shades, shades[5]); }, true),
   };
   return { shapes, crowns: { oak: crowns, hollowtree: hollow.crowns } };

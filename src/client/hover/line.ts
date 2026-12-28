@@ -1,8 +1,9 @@
 // The outline around whatever the mouse points at. It is drawn over the finished picture, so it shows through whatever stands in front:
 // first the target alone as a mask, then how far each point is from it, then a line at a given distance.
 import * as THREE from 'three';
-import { linesOf } from '../view/fused';
+import { linesOf, type Bend } from '../view/fused';
 import { INK_VALUES, type Batch } from '../view/ink';
+import type { Shaders } from '../view/shaders';
 import type { Side } from './info';
 
 /** What to draw it around: a thing by its number, a figure, or a few soft shapes with paint of their own, such as Wim's flame. */
@@ -46,11 +47,14 @@ const quad = new THREE.PlaneGeometry(2, 2), flat = new THREE.OrthographicCamera(
 const paint = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, blending: THREE.Blending = THREE.NoBlending) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: QUAD, fragmentShader, uniforms, depthTest: false, depthWrite: false, transparent: true, blending });
 const target = () => new THREE.WebGLRenderTarget(64, 64, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
 
+/** Covers a part of the target in the mask. */
+const covers = () => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: MASK_VERTEX, fragmentShader: 'precision highp float; out vec4 o; void main() { o = vec4(1.); }', uniforms: { ...INK_VALUES }, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
+
 export class Lines {
   /** What to draw around now. */
   all: Lined[] = [];
   private readonly mask = target(); private readonly half = target();
-  private readonly solid = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: MASK_VERTEX, fragmentShader: 'precision highp float; out vec4 o; void main() { o = vec4(1.); }', uniforms: { ...INK_VALUES }, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
+  private readonly solid = covers(); private readonly bent = new Map<Bend, THREE.ShaderMaterial>();
   private readonly across = paint(ACROSS, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uMost: { value: 1 }, uSoft: { value: 0 } });
   private readonly line = paint(LINE, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uMost: { value: 1 }, uPx: { value: 1 }, uCome: { value: 0 }, uGo: { value: 1 }, uDark: INK_VALUES.uDark ?? { value: 0 }, uLight: { value: new THREE.Color() }, uPale: { value: new THREE.Color() } }, THREE.NormalBlending);
   private readonly parts = new THREE.Scene(); private readonly pool: THREE.Mesh[] = [];
@@ -58,7 +62,7 @@ export class Lines {
   private readonly eye = new THREE.OrthographicCamera();
   private readonly found = new Map<number, { shape: THREE.BufferGeometry; place: THREE.Matrix4 }[]>();
 
-  constructor() { this.parts.matrixWorldAutoUpdate = false; this.sheet.frustumCulled = false; this.page.add(this.sheet); this.eye.matrixWorldAutoUpdate = this.eye.matrixAutoUpdate = false; }
+  constructor(private readonly shaders: Shaders) { this.parts.matrixWorldAutoUpdate = false; this.sheet.frustumCulled = false; this.page.add(this.sheet); this.eye.matrixWorldAutoUpdate = this.eye.matrixAutoUpdate = false; }
 
   /** Call at the start of each picture. */
   begin() { this.found.clear(); }
@@ -72,6 +76,15 @@ export class Lines {
   /** What shape a thing has, once it was drawn while it was picked. */
   shapeOf(thing: number) { return this.found.get(thing) ?? null; }
 
+  /** Draws a line once around nothing much, while something covers the picture, so that the first real one has all its paints ready. */
+  warm(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera) {
+    const { all } = this, speck = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), this.solid), size = renderer.getSize(new THREE.Vector2());
+    speck.position.set(0, 0, -10); speck.position.applyMatrix4(camera.matrixWorld); speck.updateMatrixWorld();
+    this.all = [{ shape: { soft: [speck] }, side: 'item', since: 0, stays: 0.01 }];
+    this.draw(renderer, camera, size.x, size.y, 1e4);
+    this.all = all; speck.geometry.dispose();
+  }
+
   private put(shape: Shape): THREE.Mesh[] {
     const used: THREE.Mesh[] = [];
     const add = (geometry: THREE.BufferGeometry, place: THREE.Matrix4, own: THREE.Material | null = null) => {
@@ -81,7 +94,10 @@ export class Lines {
     };
     if ('thing' in shape) for (const p of this.found.get(shape.thing) ?? []) add(p.shape, p.place);
     else if ('soft' in shape) for (const m of shape.soft) add(m.geometry, m.matrixWorld, m.material as THREE.Material);
-    else linesOf(shape.figure, add);
+    else linesOf(shape.figure, (part, place, bend) => {
+      if (bend && !this.bent.has(bend)) this.bent.set(bend, bend(covers()));
+      add(part, place, bend && this.bent.get(bend));
+    });
     this.pool.forEach((mesh, i) => { mesh.visible = i < used.length; });
     return used;
   }
@@ -97,7 +113,7 @@ export class Lines {
 
   private around(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera, wide: number, tall: number, px: number, now: number, one: Lined) {
     const used = this.put(one.shape);
-    if (!used.length) return;
+    if (!used.length || this.shaders.missing('line', used, this.eye, this.parts, this.mask).size) return;
     // The box on the screen that all its parts are in.
     const at = new THREE.Vector3(), perTile = tall / (camera.top - camera.bottom); let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
     for (const { geometry, matrixWorld } of used) {

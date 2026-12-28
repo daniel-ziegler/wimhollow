@@ -1,7 +1,7 @@
 // The Moletain: a mole with a small mountain on its back. It digs with only the peak showing, comes up, and slaps the ground:
 // a crack runs out, and stones come up along it and stay. Its hands hurt whoever is right in front. Its back is solid rock, so hit it from the front while it is up. Under the ground nothing hurts it, and it gets a little health back.
 // Breaking a stone right next to it makes it flinch. Hurt badly enough, it also fences people in.
-import { raise, stoneAt, takeTurn } from '../crag-stones';
+import { CRAGS, raise, stoneAt, takeTurn } from '../crag-stones';
 import type { Imp, ImpState } from '../imps';
 import type { Kind, KindStep } from './kind';
 
@@ -10,7 +10,7 @@ export const DIG = {
   /** It comes up between `near` and `far` from you, once it has dug for `least`. After `most` it comes up right beside you too, so that nobody has to chase it. */
   near: 2.2, far: 5.6, keeps: 3.6, least: 650, most: 1400,
   emerges: 380, raises: 520, lock: 170, slaps: 380, up: 1900, quick: 900, dives: 450,
-  /** What it gets back each time it is under the ground again: a share of its full health, and a share of what it is missing. */
+  /** What it gets back each time it is under the ground again: a share of its full health, and a share of what it is missing. One of a higher tier gets back no more than any other. */
   heals: { full: 0.05, missing: 0.05 },
   /** Its hands come down on whoever is right in front of it. `after`: how long into the slap. */
   slam: { after: 60, reach: 2.4, arc: 0.85, damage: 68, push: 1.6 },
@@ -36,27 +36,28 @@ export const MOLETAIN: Kind = {
   forest: null, mountain: { share: 1, group: [1], nearest: 0 },
   takes: ({ state, facing }, angle, { damage }) => (isUnder(state) || state === 'dive' || state === 'emerge' || Math.abs(wrap(angle + Math.PI - facing)) > DIG.front && state !== 'dizzy' ? 0 : damage),
   covered: ({ state }) => isUnder(state) || state === 'dive' || state === 'emerge',
+  opens: true,
   // It is far too heavy to push.
   struck: imp => { imp.vx = imp.vz = 0; return true; },
   think,
 };
 
-function slap(imp: Imp, { adventure, who, sees }: KindStep) {
+function slap(imp: Imp, { adventure, who, sees, full, blow, reach, haste }: KindStep) {
   const { memory } = imp, { row, fence } = DIG, { now } = adventure;
-  if (who && imp.hp < MOLETAIN.hp * fence.below && now >= (memory.fence ?? 0)) {
+  if (who && imp.hp < full * fence.below && now >= (memory.fence ?? 0)) {
     const toward = Math.atan2(imp.x - who.x, imp.z - who.z);
     memory.fence = now + fence.again; memory.up = DIG.quick;
-    raise(adventure, imp, Array.from({ length: fence.count }, (_, i) => { const a = toward + (i / (fence.count - 1) * 2 - 1) * fence.arc; return { x: who.x + Math.sin(a) * fence.radius, z: who.z + Math.cos(a) * fence.radius }; }), fence.warns, 0);
+    raise(adventure, imp, Array.from({ length: fence.count }, (_, i) => { const a = toward + (i / (fence.count - 1) * 2 - 1) * fence.arc; return { x: who.x + Math.sin(a) * fence.radius, z: who.z + Math.cos(a) * fence.radius }; }), fence.warns / haste, 0, blow(CRAGS.stone.damage));
     return;
   }
   memory.up = DIG.up;
   const places = Array.from({ length: row.count }, (_, i) => {
     // Not quite in a straight line.
-    const d = row.first + i * row.apart, side = (i % 2 ? 1 : -1) * 0.14;
+    const d = row.first + i * row.apart * reach, side = (i % 2 ? 1 : -1) * 0.14;
     return { x: imp.x + Math.sin(imp.dir) * d + Math.cos(imp.dir) * side, z: imp.z + Math.cos(imp.dir) * d - Math.sin(imp.dir) * side };
   }), end = places.findIndex(at => !sees(at));
   // It ends at the edge of a cliff or a wall.
-  raise(adventure, imp, end < 0 ? places : places.slice(0, end), row.warns, row.each);
+  raise(adventure, imp, end < 0 ? places : places.slice(0, end), row.warns / haste, row.each, blow(CRAGS.stone.damage));
 }
 
 function think(imp: Imp, step: KindStep): boolean {
@@ -82,13 +83,13 @@ function think(imp: Imp, step: KindStep): boolean {
       return true;
     case 'slap':
       slow(14);
-      if (!memory.slammed && t >= DIG.slam.after) { memory.slammed = 1; for (const p of adventure.players.values()) if (far(p) < DIG.slam.reach && Math.abs(wrap(to(p) - imp.dir)) < DIG.slam.arc && step.may(p) && sees(p)) step.hurt(p, DIG.slam.damage, DIG.slam.push); }
+      if (!memory.slammed && t >= DIG.slam.after) { memory.slammed = 1; for (const p of adventure.players.values()) if (far(p) < DIG.slam.reach * step.reach && Math.abs(wrap(to(p) - imp.dir)) < DIG.slam.arc && step.may(p) && sees(p)) step.hurt(p, DIG.slam.damage, DIG.slam.push); }
       if (t >= DIG.slaps) set('tired');
       return true;
     // It turns to you, but slowly.
     case 'tired': slow(14); if (who) imp.facing += Math.max(-0.075, Math.min(0.075, wrap(to(who) - imp.facing))); if (t >= (memory.up ?? DIG.up)) set('dive'); return true;
     case 'dizzy': slow(14); if (t >= DIG.dizzy) set('dive'); return true;
-    case 'dive': slow(14); if (t >= DIG.dives) { const { hp } = MOLETAIN; imp.hp = Math.min(hp, imp.hp + Math.round(hp * DIG.heals.full + (hp - imp.hp) * DIG.heals.missing)); set('chase'); } return true;
+    case 'dive': slow(14); if (t >= DIG.dives) { const hp = step.full, plain = Math.min(1, MOLETAIN.hp / hp); imp.hp = Math.min(hp, imp.hp + Math.round((hp * DIG.heals.full + (hp - imp.hp) * DIG.heals.missing) * plain)); set('chase'); } return true;
     default: return false;
   }
 }

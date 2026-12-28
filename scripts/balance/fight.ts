@@ -98,14 +98,12 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
       if (shield) {
         // Up just before a blow, and down again.
         const wants = comes && notices(`a${attack}`);
-        if (wants !== isRaised(adventure, p)) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir });
+        if (wants !== isRaised(adventure, p)) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir, up: wants });
       } else if (comes && notices(`a${attack}`)) { away(toad?.act === 'smash' ? toad.aim : boss, 2); hurry = true; }
       const wanted = staff ? 5 : toad ? 3.2 : 2.8;
       if (!flees) { if (gap > wanted + 0.1) { dx = boss.x - p.x; dz = boss.z - p.z; } else if (staff && gap < 4.2) away(boss, 1); }
       const long = Math.hypot(dx, dz);
-      // Clover Boots are also for healing.
-      const hurt = bots.some(o => !isDown(adventure, o.p) && healthOf(adventure, o.p).health < healthOf(adventure, o.p).most * 0.7);
-      if (!b.dash && p.charge >= 1 && now > b.dashAt && (hurry || slots.boots?.item === 'clover_boots' && hurt && !comes)) { b.dash = 1; b.dashAt = now + 1000; }
+      if (!b.dash && p.charge >= 1 && now > b.dashAt && hurry) { b.dash = 1; b.dashAt = now + 1000; }
       const face = dir, dash = b.dash;
       if (dash) { b.dash = dash < 4 ? dash + 1 : 0; if (long < 0.05) { dx = Math.cos(dir); dz = -Math.sin(dir); } }
       const l = Math.hypot(dx, dz);
@@ -118,8 +116,6 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
       if (staff) FEATURES.combat.ask!(adventure, p, { punch: dir, seen: now, at: weak && share(weak) > share(p) + 0.25 ? [p.x + 5 * Math.cos(dir), p.z - 5 * Math.sin(dir)] : weak ? [weak.x, weak.z] : null } as never);
       else if (gap < 3.7) FEATURES.combat.ask!(adventure, p, { punch: dir, seen: now });
       if (gap < 8 && slots.pendant) { if (slots.pendant.item === 'fire_pendant') FEATURES.fireball.ask!(adventure, p, { cast: dir }); else FEATURES.abilities.ask!(adventure, p, { press: 'pendant', dir }); }
-      const needs = [p, ...others].sort((a, c) => share(a) - share(c))[0]!;
-      if (slots.offhand?.item === 'glow_lantern' && Math.hypot(needs.x - p.x, needs.z - p.z) < 5) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir, x: needs.x, z: needs.z });
     }
     world.step(STEP_MS); adventure.step(); other?.tick();
   }

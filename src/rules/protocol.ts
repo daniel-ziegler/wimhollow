@@ -41,6 +41,8 @@ export type ServerMessage =
   | { t: 'placed'; object: PlacedObject }
   | { t: 'removed'; id: number }
   | { t: 'felled'; id: number }
+  /** Trees that were felled and are back. */
+  | { t: 'grown'; ids: number[] }
   | { t: 'cleared'; chunks: Cleared[] }
   | { t: 'refused'; why: Refusal }
   /** New, or changed. */

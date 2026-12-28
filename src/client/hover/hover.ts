@@ -7,6 +7,7 @@ import { fightOf } from '../fight';
 import type { Game } from '../game';
 import type { Mouse } from '../mouse';
 import type { Adventuring } from '../adventuring';
+import { ahead } from '../view/ahead';
 import type { View } from '../view/view';
 import { picture } from '../ui/pictures';
 import { Around, type Target, type Told } from './info';
@@ -71,7 +72,7 @@ class Card {
 }
 
 export class Hover {
-  private readonly around; private readonly lines = new Lines(); private readonly card;
+  private readonly around; private readonly lines; private readonly card;
   private readonly bars;
   private current: Target | null = null;
   /** When the mouse was last on it, or when it was tapped. */
@@ -84,15 +85,35 @@ export class Hover {
   private targets: Target[] = [];
   private readonly drawn = new Map<string, Lined>();
   private readonly faces = new Map<string, string>(); private wanted: Target[] = [];
+  /** Where portraits are drawn, only for what their shaders depend on: there are no lights in it. */
+  private readonly alone = new THREE.Scene(); private readonly speck = new THREE.WebGLRenderTarget(8, 8);
 
   constructor(private readonly game: Game, private readonly view: View, links: Adventuring, private readonly mouse: Mouse, canvas: HTMLElement) {
     const hud = document.getElementById('hud')!;
-    this.around = new Around(game, view, links); this.card = new Card(hud);
+    this.lines = new Lines(view.shaders); this.around = new Around(game, view, links);
+    ahead(() => { this.late(links.creatures, true); }); // the browser begins with the shaders of their portraits
+    this.card = new Card(hud);
     this.bars = ['toad-bar', 'boss-bar'].map(id => document.getElementById(id));
     view.over = { see: batch => this.lines.see(batch), draw: (renderer, camera, width, height) => { this.portraits(renderer); this.lines.draw(renderer, camera, width, height, performance.now()); } };
     canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') this.tap = { x: e.clientX, y: e.clientY }; });
     for (const type of ['pointerdown', 'pointerup'] as const) window.addEventListener(type, e => { this.pressed = { x: e.clientX, y: e.clientY }; }, true);
     canvas.addEventListener('pointerleave', () => { this.away = true; }); canvas.addEventListener('pointermove', () => { this.away = false; });
+  }
+
+  /** Call behind the loading screen, when the rest is ready: draws a line and a portrait of every kind of creature once, so that the first real ones don't stop the picture. most: for how many milliseconds. */
+  async warm(creatures: readonly THREE.Group[], most: number) {
+    const { view: { shaders, renderer, camera } } = this, until = performance.now() + most, scene = new THREE.Scene();
+    this.lines.warm(renderer, camera);
+    while (this.late(creatures, true) && performance.now() < until) await new Promise(done => setTimeout(done, 10));
+    scene.children = [...creatures];
+    await shaders.rehearse(scene, camera, async () => {}, until, this.speck);
+    scene.children = [];
+  }
+  /** Whether a portrait of any of these still has to wait for its shaders. all: also those of parts that are hidden now. */
+  private late(subjects: readonly THREE.Object3D[], all = false) {
+    const parts: THREE.Object3D[] = [];
+    for (const s of subjects) s[all ? 'traverse' : 'traverseVisible'](o => { parts.push(o); });
+    return this.view.shaders.missing('portrait', parts, this.view.camera, this.alone, this.speck).size > 0;
   }
 
   // ---- which one the mouse means ----
@@ -138,8 +159,8 @@ export class Hover {
     return { target: current, meant: !came || Math.hypot(at.x - came.x, at.y - came.y) > 3 };
   }
 
-  /** Call for each picture, after the game's own. */
-  frame(now: number, elapsed: number) {
+  /** Finds what the mouse is on. Call first for each picture, so that attacks go there in that same picture. */
+  point(now: number) {
     const { mouse, tap } = this, at = this.away ? null : mouse.at, busy = this.view.look !== null; // close to a puzzle, for example
     if (busy || (!at && !tap && !this.current)) { this.targets = []; this.current = null; }
     else {
@@ -154,6 +175,9 @@ export class Hover {
       if (now - this.seen > (this.tapped ? TAPPED : at ? LINGERS : LEAVES)) this.current = null;
     }
     this.tap = null; this.was = at && { ...at };
+  }
+  /** Call for each picture, after the game's own. */
+  frame(now: number, elapsed: number) {
     this.tell(); this.outline(now, elapsed);
   }
 
@@ -180,7 +204,7 @@ export class Hover {
     if (had === undefined && !this.wanted.some(w => w.key === t.key)) this.wanted.push(t);
     return had ? `<img src="${had}" alt="">` : '';
   }
-  /** Draws whoever has no portrait yet, alone and once. */
+  /** Draws whoever has no portrait yet, alone and once. Whoever has to wait is asked for again with the next picture (`face`), where they stand by then. */
   private portraits(renderer: THREE.WebGLRenderer) {
     for (const t of this.wanted.splice(0, 1)) {
       const { shape } = t; if (!shape) continue;
@@ -189,6 +213,7 @@ export class Hover {
       if ('figure' in shape) { subject = shape.figure; home = subject.parent; }
       else if ('thing' in shape) { const parts = this.lines.shapeOf(shape.thing); if (!parts) { continue; } subject = new THREE.Group(); for (const p of parts) for (const paint of [PORTRAIT.fill, PORTRAIT.line]) { const m = new THREE.Mesh(p.shape, paint); m.matrixAutoUpdate = false; m.matrix.copy(p.place); subject.add(m); } }
       else { subject = new THREE.Group(); for (const s of shape.soft) { const m = new THREE.Mesh(s.geometry, s.material); m.renderOrder = s.renderOrder; m.matrixAutoUpdate = false; m.matrix.copy(s.matrixWorld); subject.add(m); } }
+      if (this.late([subject])) continue;
       const facing = subject.rotation.y;
       if ('figure' in shape) subject.rotation.y = 0.5;
       scene.add(subject); scene.updateMatrixWorld(true);
@@ -203,15 +228,20 @@ export class Hover {
       renderer.shadowMap.autoUpdate = false; renderer.autoClear = true; renderer.setClearColor(0, 0); renderer.setRenderTarget(buffer);
       renderer.render(scene, eye);
       if ('figure' in shape) { subject.rotation.y = facing; home?.add(subject); subject.updateMatrixWorld(true); }
-      const data = new Uint8Array(size * size * 4); renderer.readRenderTargetPixels(buffer, 0, 0, size, size, data);
-      renderer.setRenderTarget(null); renderer.setClearColor(color, alpha); renderer.shadowMap.autoUpdate = shadows; renderer.autoClear = clear; buffer.dispose();
-      const c = document.createElement('canvas'), pen = c.getContext('2d')!, image = pen.createImageData(size, size); c.width = c.height = size;
-      for (let y = 0; y < size; y++) image.data.set(data.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4);
-      // Light has no body of its own, so how bright it is says how much of it there is.
-      if ('soft' in shape) for (let i = 0; i < image.data.length; i += 4) image.data[i + 3] = Math.max(image.data[i]!, image.data[i + 1]!, image.data[i + 2]!);
-      pen.putImageData(image, 0, 0);
-      this.faces.set(`${t.side} ${t.tell().name}`, (t.side === 'folk' ? closer(c, image) : c).toDataURL());
+      const data = new Uint8Array(size * size * 4), name = `${t.side} ${t.tell().name}`; this.faces.set(name, '');
+      // Not at once, or the game would stand still until the chip is done with all it has to draw.
+      renderer.readRenderTargetPixelsAsync(buffer, 0, 0, size, size, data).then(() => this.faces.set(name, this.paper(data, size, t.side, 'soft' in shape)), () => this.faces.delete(name)).finally(() => buffer.dispose());
+      renderer.setRenderTarget(null); renderer.setClearColor(color, alpha); renderer.shadowMap.autoUpdate = shadows; renderer.autoClear = clear;
     }
+  }
+  /** A portrait as a picture for the page. */
+  private paper(data: Uint8Array, size: number, side: Target['side'], soft: boolean) {
+    const c = document.createElement('canvas'), pen = c.getContext('2d')!, image = pen.createImageData(size, size); c.width = c.height = size;
+    for (let y = 0; y < size; y++) image.data.set(data.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4);
+    // Light has no body of its own, so how bright it is says how much of it there is.
+    if (soft) for (let i = 0; i < image.data.length; i += 4) image.data[i + 3] = Math.max(image.data[i]!, image.data[i + 1]!, image.data[i + 2]!);
+    pen.putImageData(image, 0, 0);
+    return (side === 'folk' ? closer(c, image) : c).toDataURL();
   }
 }
 /** Portraits look a little more from the front than the game does. */

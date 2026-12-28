@@ -3,7 +3,7 @@ import { tileAt, type WorldMap } from '../rules/map';
 import { thingInfo, type Thing, type ThingKind } from '../rules/things';
 
 /** What people place themselves. */
-const BUILT: readonly ThingKind[] = ['wall', 'door', 'floor', 'storage_chest', 'workbench', 'gem_plant', 'planter'];
+const BUILT: readonly ThingKind[] = ['wall', 'door', 'floor', 'storage_chest', 'workbench', 'gem_plant', 'planter', 'cooking_fire', 'chopping_table', 'stone_wall', 'stone_gate', 'lantern'];
 /** In tiles: how close together the parts of one base are, how far from the edge of the land it goes at the least, how much room it leaves to anything else, and how far away a place is looked for. */
 const BESIDE = 3, INLAND = 3, ROOM = 2.5, FAR = 200;
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);

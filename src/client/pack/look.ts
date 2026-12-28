@@ -83,3 +83,7 @@ export const copy = (l: Look): Look => JSON.parse(JSON.stringify(l)) as Look;
 export const LOOK = copy(ORIGINAL);
 export const wear = (l: Look) => { for (const k of Object.keys(ORIGINAL) as (keyof Look)[]) Object.assign(LOOK[k], l[k]); };
 export const hex = (c: string) => parseInt(c.slice(1), 16);
+/** How many small things each element throws around, such as sparks, motes, leaves and slivers, where 1 is as many as it was made with. Few on purpose, so that a hit is some clear shapes instead of many small ones. A slider for each is in ?test=feel. */
+export const LOOSE: Record<Element, number> = { fire: 0.5, lightning: 0.25, frost: 0.25, wind: 0.25, shadow: 0.25, radiance: 0.25, life: 0.5 };
+/** So many of `count`, and by chance one more, so that a small number is right on average. */
+export const few = (e: Element | null, count: number): number => { const n = count * (e ? LOOSE[e] : 1); return Math.floor(n) + Number(Math.random() < n % 1); };

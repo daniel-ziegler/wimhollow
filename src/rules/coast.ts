@@ -1,6 +1,7 @@
 // The island's edge: where the land ends in the sea. Most of it is cliffs, with a sandy beach in a few places. Near the mountain there is mist instead, as on older lands.
 //
 // Like forest.ts, this may only use + - * / and square roots, because every browser and the server must get the same.
+import { filled } from './ahead';
 import { WADE } from './config';
 import { noise, type Wild } from './forest';
 import type { Scenery, Tile, WorldMap } from './map';
@@ -12,7 +13,7 @@ const held = (n: number) => Math.min(1, Math.max(0, n)), smooth = (n: number) =>
 export interface Beach { readonly x: number; readonly z: number; readonly wide: number }
 export const BEACHES: readonly Beach[] = [{ x: 6, z: 206, wide: 13 }, { x: 281, z: 711, wide: 15 }, { x: 712, z: 252, wide: 12 }];
 /** An island with a shape of its own: its outline, corner by corner, clockwise from the mountain, and its beaches. Bays and headlands are drawn here, and `coastOf` roughens what lies between two corners. Once people play there, never change it: a newer one needs a new list and a new name in lands.ts. */
-export interface Outline { readonly corners: readonly (readonly [x: number, z: number])[]; readonly beaches: readonly Beach[] }
+export interface Outline { readonly corners: readonly (readonly [x: number, z: number])[]; readonly beaches: readonly Beach[]; /** Where a river runs out into the sea, if not at the second beach. */ readonly mouth?: { readonly x: number; readonly z: number }; /** How far to one side of the first beach's middle its driftwood lies. */ readonly wood?: number }
 export const RAGGED: Outline = {
   corners: [
     // Under the mist beside the mountain, and past the edge of the map there.
@@ -28,6 +29,8 @@ export const RAGGED: Outline = {
   ],
   beaches: [{ x: 9, z: 206, wide: 15 }, { x: 281, z: 711, wide: 15 }, { x: 706, z: 253, wide: 14 }],
 };
+/** The same with the river's mouth at the beach in the west. */
+export const RIVER_WEST: Outline = { ...RAGGED, mouth: { x: 6, z: 199 }, wood: 11 };
 /** How high the sea lies along the cliffs and at a beach. The ground is at 0. */
 export const SEA = { low: -4.6, beach: -0.09 } as const;
 /** How close to the rim of a cliff people can walk, in tiles, and where the first tree stands. The grass goes on a little further than the rim. */
@@ -51,6 +54,8 @@ export interface Coast {
   laid(x: number, z: number): number;
   /** How high the sea lies. */
   level(x: number, z: number): number;
+  /** As in the outline it is made from. */
+  readonly wood?: number;
 }
 
 /** 1 beside the mountain, and 0 where the island ends in the sea. */
@@ -62,19 +67,21 @@ const NET = 3, PAST = 72;
 function insideOf({ corners }: Outline, size: number) {
   const wide = (size + 2 * PAST) / NET + 2, far = new Float64Array(wide * wide);
   const sides = corners.map(([ax, az], k) => { const [bx, bz] = corners[(k + 1) % corners.length]!, dx = bx - ax, dz = bz - az; return { ax, az, bz, dx, dz, long: dx * dx + dz * dz, west: Math.min(ax, bx), east: Math.max(ax, bx), north: Math.min(az, bz), south: Math.max(az, bz) }; });
-  for (let j = 0; j < wide; j++) for (let i = 0; i < wide; i++) {
-    const x = i * NET - PAST, z = j * NET - PAST;
-    let near = 1e9, inside = false;
-    for (const { ax, az, bz, dx, dz, long, west, east, north, south } of sides) {
-      if (az > z !== bz > z && x < ax + (z - az) / dz * dx) inside = !inside;
-      // Most sides are further away than the nearest so far, whatever part of them it is. A little to spare, so that rounding changes nothing.
-      const offX = x < west ? west - x : x > east ? x - east : 0, offZ = z < north ? north - z : z > south ? z - south : 0;
-      if (offX * offX + offZ * offZ > near + 1e-3) continue;
-      const on = held(((x - ax) * dx + (z - az) * dz) / long), ox = ax + dx * on - x, oz = az + dz * on - z;
-      near = Math.min(near, ox * ox + oz * oz);
+  filled([far], () => {
+    for (let j = 0; j < wide; j++) for (let i = 0; i < wide; i++) {
+      const x = i * NET - PAST, z = j * NET - PAST;
+      let near = 1e9, inside = false;
+      for (const { ax, az, bz, dx, dz, long, west, east, north, south } of sides) {
+        if (az > z !== bz > z && x < ax + (z - az) / dz * dx) inside = !inside;
+        // Most sides are further away than the nearest so far, whatever part of them it is. A little to spare, so that rounding changes nothing.
+        const offX = x < west ? west - x : x > east ? x - east : 0, offZ = z < north ? north - z : z > south ? z - south : 0;
+        if (offX * offX + offZ * offZ > near + 1e-3) continue;
+        const on = held(((x - ax) * dx + (z - az) * dz) / long), ox = ax + dx * on - x, oz = az + dz * on - z;
+        near = Math.min(near, ox * ox + oz * oz);
+      }
+      far[j * wide + i] = Math.sqrt(near) * (inside ? 1 : -1);
     }
-    far[j * wide + i] = Math.sqrt(near) * (inside ? 1 : -1);
-  }
+  });
   return (x: number, z: number) => {
     const u = Math.min(wide - 1.001, Math.max(0, (x + PAST) / NET)), v = Math.min(wide - 1.001, Math.max(0, (z + PAST) / NET)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, n = j * wide + i;
     // Further out than that it goes on as it was.
@@ -110,7 +117,7 @@ export function coastOf(size: number, outline?: Outline): Coast {
   };
   const wet = (x: number, z: number, near: number, rim: number) => { const k = held(-nearBeach(x, z) / 3); return held((rim * (1 - k) - near) / (0.05 + (WADE - 0.05) * k)); };
   return {
-    beaches, land, misty, sand,
+    beaches, land, misty, sand, ...(outline?.wood !== undefined && { wood: outline.wood }),
     wading: (x, z) => {
       const deep = land(x, z);
       if (deep > 1) return 0;
@@ -126,10 +133,10 @@ export function coastOf(size: number, outline?: Outline): Coast {
 /** Driftwood on the sand: its middle, and which way it lies. Nobody walks through it. */
 export interface Driftwood { readonly x: number; readonly z: number; readonly dx: number; readonly dz: number; readonly long: number }
 const LYING = [[0.93, -0.3676], [0.9, 0.4359], [0.42, -0.9075]] as const;
-export function driftwood(coast: Coast, size: number): Driftwood[] {
+export function driftwood(coast: Coast, size: number, wood = -3.5): Driftwood[] {
   return coast.beaches.map((beach, i) => {
     // Up the sand from the water, and a little to one side.
-    const alongX = Math.min(beach.z, size - beach.z) < Math.min(beach.x, size - beach.x), up = (alongX ? beach.z : beach.x) < size / 2 ? 1 : -1, side = i === 0 ? -3.5 : 4;
+    const alongX = Math.min(beach.z, size - beach.z) < Math.min(beach.x, size - beach.x), up = (alongX ? beach.z : beach.x) < size / 2 ? 1 : -1, side = i === 0 ? wood : 4;
     let x = alongX ? beach.x + side : beach.x, z = alongX ? beach.z : beach.z + side;
     for (let k = 0; k < 60 && coast.land(x, z) < 4.6; k++) if (alongX) z += up * 0.25; else x += up * 0.25;
     return { x, z, dx: LYING[i]![0], dz: LYING[i]![1], long: 3.2 };
@@ -140,11 +147,13 @@ export function driftwood(coast: Coast, size: number): Driftwood[] {
 const UP = { x: 0.669, z: 0.743 };
 /** The same land as an island. Everything that lies further inside stays as it is. */
 export function withCoast(land: WorldMap, outline?: Outline): WorldMap {
-  const old = land.wild!, { size } = land, coast = coastOf(size, outline), brook = coast.beaches[1]!;
+  const old = land.wild!, { size } = land, coast = coastOf(size, outline), brook = outline?.mouth ?? coast.beaches[1]!;
   // Ponds end before the edge, so that nothing runs over it. Only the brook reaches the sea.
   const shore = (x: number, z: number) => {
     const near = old.shore(x, z);
-    if (near > 6 || length(x - brook.x, z - brook.z) < 30) return near;
+    if (near > 6) return near;
+    // No pond lies on the beach where the river ends.
+    if (length(x - brook.x, z - brook.z) < 30) return outline?.mouth ? Math.max(near, Math.min(1, old.river!.course.reduce((least, p) => Math.min(least, length(p[0] - x, p[1] - z)), 99) - 3.9)) : near;
     const edge = coast.land(x, z);
     return edge > 12 || coast.misty(x, z) > 0.4 ? near : Math.max(near, (9 - edge) * 0.8);
   };
@@ -175,6 +184,6 @@ export function withCoast(land: WorldMap, outline?: Outline): WorldMap {
     if (coast.laid(x, z) > 0.1 || (edge < 1.4 && coast.sand(x, z) < 0)) return 'water';
     return tile === 'water' && shore(x, z) >= -0.1 ? 'grass' : tile;
   });
-  const wood = driftwood(coast, size).flatMap(({ x, z, dx, dz, long }) => [-2, -1, 0, 1, 2].map(k => ({ x: x + dx * k * long / 5, z: z + dz * k * long / 5, radius: 0.3 })));
+  const wood = driftwood(coast, size, outline?.wood).flatMap(({ x, z, dx, dz, long }) => [-2, -1, 0, 1, 2].map(k => ({ x: x + dx * k * long / 5, z: z + dz * k * long / 5, radius: 0.3 })));
   return { ...land, tiles, scenery, wild, solids: [...(land.solids ?? []).filter(s => s.of === undefined || !gone.has(s.of)), ...wood] };
 }

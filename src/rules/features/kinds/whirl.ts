@@ -104,7 +104,7 @@ function bounce(imp: Imp, { adventure: { land } }: KindStep, speed: number): boo
 function think(imp: Imp, step: KindStep): boolean {
   const { adventure, t, who } = step, { now, gear } = adventure, { memory } = imp, walk = gear ? WHIRL_WITH_GEAR.walk : WHIRLIGILL.speed;
   /** At full speed at once, the way it is going. */
-  const fly = (speed: number) => { imp.vx = Math.sin(imp.dir) * speed; imp.vz = Math.cos(imp.dir) * speed; imp.facing = imp.dir; };
+  const fly = (speed: number) => { imp.vx = Math.sin(imp.dir) * speed * step.quick; imp.vz = Math.cos(imp.dir) * speed * step.quick; imp.facing = imp.dir; };
   switch (imp.state) {
     case 'chase': {
       if (!who) return false;
@@ -142,7 +142,7 @@ function think(imp: Imp, step: KindStep): boolean {
       const seen = trail(imp, now - WHIRL.late);
       memory.clock = now; memory.gap = Math.min(...[...adventure.players.values()].filter(p => step.may(p)).map(p => Math.hypot(p.x - seen.x, p.z - seen.z)));
       // While it hops back it hurts nobody, although people still see it come for a moment.
-      if (!hops && now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < WHIRL.touch && step.may(p) && step.sees(p) && step.hurt(p, WHIRLIGILL.damage)) { memory.hit = now + WHIRL.again; if (gear) hopBack(imp, away(p, seen), WHIRL_WITH_GEAR.met); else off(away(p, seen)); }
+      if (!hops && now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < WHIRL.touch * step.reach && step.may(p) && step.sees(p) && step.hurt(p, WHIRLIGILL.damage)) { memory.hit = now + WHIRL.again; if (gear) hopBack(imp, away(p, seen), WHIRL_WITH_GEAR.met); else off(away(p, seen)); }
       if (memory.bounces! > WHIRL.bounces || t > spin) { memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired'); return true; }
       const left = ((memory.back ?? 0) - now) / (memory.backFor || 1);
       if (left > 0) { imp.dir = memory.backWay!; fly(memory.backSpeed! * left); if (who && !memory.wall) memory.way = step.to(who); memory.even = t; return true; }

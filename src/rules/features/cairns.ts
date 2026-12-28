@@ -7,7 +7,7 @@ import type { Adventure } from '../adventure';
 import type { Thing } from '../things';
 import { after, allowed, DEAL, isWon, movesText, readMoves, withMove, type Move } from './cairn-stones';
 import type { Feature } from './feature';
-import { CAIRN_PLACE_IDS, cairnsPlace, clearFinds, isBuiltOn, isCairnPlace, puzzleOfStep, shrinesAside, stepsAt, type CairnPlace } from './puzzle-places';
+import { CAIRN_PLACE_IDS, cairnsPlace, clearFinds, endWaiting, isBuiltOn, isCairnPlace, keepWaiting, puzzleOfStep, shrinesAside, stepsAt, type CairnPlace } from './puzzle-places';
 import { teach } from './teaching';
 
 // Right and down on the screen, along the ground, because the camera looks at the land turned by 42 degrees.
@@ -50,6 +50,7 @@ function laySlabs(adventure: Adventure, middle: Spot, step: number, place: Cairn
 }
 /** Starts every cairn puzzle over for everyone. */
 export function topple(adventure: Adventure) {
+  for (const place of CAIRN_PLACE_IDS) endWaiting(adventure, place);
   for (const thing of [...adventure.thingsOf('cairns')]) {
     adventure.attempts.over('cairns', boardOf(thing), 'reset');
     laySlabs(adventure, thing, 0, placeOf(thing));
@@ -57,13 +58,27 @@ export function topple(adventure: Adventure) {
   }
 }
 /** Lays the piles of a place, and makes room around them. */
-function build(adventure: Adventure, place: CairnPlace, middle: Spot) {
-  adventure.add('cairns', middle.x, middle.z, { deal: dealOf(place), place });
-  laySlabs(adventure, middle, 0, place);
+function build(adventure: Adventure, place: CairnPlace, middle: Spot, state: Thing['state'] = { deal: dealOf(place), place }) {
+  adventure.add('cairns', middle.x, middle.z, state);
+  laySlabs(adventure, middle, Number(state.step ?? 0), place);
   for (let across = -4; across <= 4; across++) for (let down = -4; down <= 2; down++) {
     const { x, z } = beside(middle, across, down);
     adventure.clearGround(x, z);
   }
+}
+/** Brings the piles of a place to where this land has them now, just as they are. Where something is built, they wait until it is gone. */
+function move(adventure: Adventure, built: Thing, place: CairnPlace, at: Spot) {
+  const { state } = built, waits = isBuiltOn(adventure, at, CAIRNS_REACH);
+  for (const slab of adventure.thingsOf('cairn_slab')) if (placeOf(slab) === place) adventure.remove(slab);
+  adventure.remove(built);
+  if (waits) keepWaiting(adventure, place, state);
+  else settle(adventure, place, at, state);
+}
+/** Lays the piles of a place on ground that people have played on. `state`: how they were elsewhere, which only counts for the same stones. */
+function settle(adventure: Adventure, place: CairnPlace, at: Spot, state?: Thing['state']) {
+  clearFinds(adventure, at, CAIRNS_REACH);
+  shrinesAside(adventure, at, CAIRNS_REACH + 2);
+  build(adventure, place, at, state?.deal === dealOf(place) ? state : undefined);
 }
 /** The places that only worlds with gear have. */
 function openMore(adventure: Adventure) {
@@ -72,12 +87,10 @@ function openMore(adventure: Adventure) {
     const at = cairnsPlace(adventure.land.map, place), built = cairnsIn(adventure.thingsOf('cairns'), place), deal = dealOf(place);
     if (!at) continue;
     if (!built) {
-      if (isBuiltOn(adventure, at, CAIRNS_REACH)) continue;
-      clearFinds(adventure, at, CAIRNS_REACH);
-      shrinesAside(adventure, at, CAIRNS_REACH + 2);
-      build(adventure, place, at);
+      if (!isBuiltOn(adventure, at, CAIRNS_REACH)) settle(adventure, place, at, endWaiting(adventure, place));
       continue;
     }
+    if (built.x !== at.x || built.z !== at.z) { move(adventure, built, place, at); continue; }
     if (built.state.deal !== deal) adventure.change(built, { deal, step: 0, moves: '', solved: false, hint: '' });
     if (!built.state.solved) laySlabs(adventure, built, Number(built.state.step), place);
   }

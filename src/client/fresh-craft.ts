@@ -1,0 +1,50 @@
+// What the line at the top offers on the page for gathering and crafting (/?test=craft), like fresh.ts for combat: what changed, and what to have in the bag to try it.
+// Each line is a link too: /?test=chest opens the page with it chosen. Add a line here instead of making a page of your own (docs/guide/test-links.md).
+
+/** Which recipes people know: those of the start, with the first tools, with the first bosses beaten, or all of them. */
+export type Stage = 0 | 1 | 2 | 3;
+export interface FreshCraft {
+  /** Also the id for answers and comments about it (docs/notes.md). */
+  id: string; name: string;
+  /** What to do and to look at, in a sentence or two. */
+  line: string;
+  /** What is in the bag, as `bag=` writes it in the address. */
+  bag: string;
+  /** All recipes without this. */
+  stage?: Stage;
+  /** This recipe is chosen. */
+  recipe?: string;
+  /** Raise it by one when the feel really changed, and it is asked about again. A small improvement needs nothing: it is found by itself (scripts/merged.ts). */
+  round?: number;
+  /** How far its own tests are. Without it nothing is said. */
+  tests?: 'running' | 'done';
+  /** Who made it, if that isn't whoever merged this line. */
+  by?: string;
+  /** What was said about it, if it was answered somewhere else than in the game. */
+  said?: string;
+  /** Not offered any more, because it was answered or was never new. Its link goes on working. */
+  old?: true;
+}
+const TOOLS = 'axe_silver,pick_silver,pail,deeper_backpack';
+/** What people begin with, if no line says otherwise. */
+export const FIRST_BAG = `${TOOLS},dewberry_seed*3,bellsquash_seed*3,moonmorel_seed*3,cloudberry_seed*3,gem_seed*3,branch*10,stone*10`;
+/** The newest first. */
+export const FRESH_CRAFT: readonly FreshCraft[] = [
+  { id: 'stumps', name: 'Clearing tree stumps', line: 'Cut down a tree, wait a moment, then hit its stump three times. It is gone for good, and the tree never grows back.', bag: 'axe_silver,deeper_backpack', tests: 'done' },
+  { id: 'craft-quiver', name: 'Wooden Quiver', line: 'Craft it at the workbench from birch wood and reeds. Every bow needs one now, and the recipe comes with the Wooden Bow’s.', bag: 'willow_bow,birch_wood*2,reed*3', recipe: 'wooden_quiver', tests: 'done' },
+  { id: 'craft-birch-bow', name: 'Birch Bow: new recipe without silver', line: 'Craft it at the workbench: birch wood, birch sap and owl feathers, and no silver.', bag: 'willow_bow,redwood*6,red_resin*2,owl_feather*2', recipe: 'ramhorn_bow', tests: 'done' },
+  { id: 'dishes', name: 'Cooking: the pot and chopping star berries', line: 'Put three things in the pot over the fire, or chop star berries at the table beside it.', bag: `${TOOLS},starberry*12,dewberry*9,cloudberry*9,bellsquash*9,moonmorel*9,glowcap*9`, by: 'Esiou1' },
+  { id: 'new-crops', name: 'Farming: new crops, ripe by the pond', line: 'They stand ripe beside the pond. Harvest them, plant them, and press “Everything grows back now” to see them again.', bag: `${TOOLS},dewberry_seed*3,bellsquash_seed*3,moonmorel_seed*3,cloudberry_seed*3`, by: 'Esiou1' },
+  { id: 'chopping', name: 'Cutting wood: click when the light is on gold', line: 'Walk to a tree and click when the light is on the gold. Green, purple and white trees feel different.', bag: 'axe_silver,deeper_backpack' },
+  { id: 'recipes', name: 'Workbench: recipes under headings', line: 'Open the workbench. The recipes stand under headings, and “New!” is on top.', bag: `${TOOLS},branch*20,stone*20,thistle_tuft*8,reed*10,glow_gem*8,glowcap*5,amber*4,birch_wood*8,bark_curl*2,soft_fur*2,beeswax*3,thorn_sword,dawnsilver*6,moonstone` },
+  { id: 'recipes-few', name: 'Workbench: how it looks early in the game', line: 'The same workbench with only a few recipes, as at the start of the game.', bag: 'branch*9,stone*4,thistle_tuft*3,reed*2,glow_gem*3', stage: 0 },
+  { id: 'chest', name: 'Storage chest: open one, or place your own', line: 'Open the chest beside the workbench, or craft one and place it.', bag: 'branch*28,stone*9,glowcap*6,thistle_tuft*3,reed*4,glow_gem*2,gem_seed*2', recipe: 'storage_chest' },
+  { id: 'slot', name: 'Where new things go', line: 'Craft something, or pick something up, and look at the slots at the bottom.', bag: 'branch*60,stone*20,glowcap*3,thistle_tuft*4,glow_gem*2,builders_wand', old: true },
+  { id: 'mining', name: 'Mining', line: 'Hold left click at a rock, and let go at the right moment.', bag: 'pick_silver,deeper_backpack', old: true },
+];
+
+let puts: ((entry: FreshCraft) => void) | null = null;
+/** For the page itself: how it fills the bag for an entry. */
+export const onTryCraft = (put: (entry: FreshCraft) => void) => { puts = put; };
+/** Fills the bag for an entry and says what to do. */
+export function tryCraft(id: string) { const entry = FRESH_CRAFT.find(f => f.id === id); if (entry) puts?.(entry); }

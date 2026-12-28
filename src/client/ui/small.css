@@ -1,0 +1,124 @@
+/* The bag, the patchwork, the workbench and the storage chest in a small window on a computer. Large windows never read any of this, so that they stay as they are.
+   The same sizes as LITTLE in pane.ts, which makes the panes as large as they can be there. Phones are lower or narrower than the @container sizes here and keep the layouts in each feature's file.
+   #hud stands twice, so that these win wherever this file lands in the order. */
+@media (max-width: 1279px), (max-height: 779px) {
+  @container pane (min-width: 780px) and (min-height: 440px) {
+    /* ---- the patchwork: three columns as in a large window, without a strip to scroll sideways ---- */
+    #hud#hud .windowed .has-board .page { padding: 12px 14px 10px; }
+    #hud#hud .patchwork { --told: 5rem; --high: 194px; --wide: 33rem; grid-template: minmax(0, 1fr) var(--told) / minmax(10.6rem, 1fr) auto minmax(15.5rem, 1.35fr); grid-template-areas: "tray field sum" "tray told sum"; gap: .4rem .9rem; }
+    #hud#hud .windowed .patchwork { --high: 178px; --wide: 31.5rem; }
+    #hud#hud .patchwork .field { width: min(100cqh - var(--high), 100cqw - var(--wide)); height: auto; align-self: center; }
+    #hud#hud .patchwork .tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.7rem, 1fr)); gap: .4rem; overflow: hidden auto; }
+    #hud#hud .patchwork .tray button { width: auto; gap: 0; padding: .35rem .15rem .4rem; font-size: .74rem; line-height: 1.05; touch-action: pan-y; }
+    #hud#hud .patchwork .tray svg { width: 3rem; height: 3rem; }
+    #hud#hud .patchwork .tray > p { max-width: none; }
+    #hud#hud .patchwork .tray > .extra { order: 1; margin: .2rem 0 0; font-size: .8rem; }
+    #hud#hud .patchwork .told { gap: .35rem; }
+    #hud#hud .patchwork .now { font-size: .9rem; line-height: 1.2; }
+    #hud#hud .patchwork .does button { min-height: 2.1rem; }
+    /* The cards: the words use the whole width, below the picture too. */
+    #hud#hud #bag .patchwork .sum section { display: block; padding: .6rem .75rem .65rem; }
+    #hud#hud .patchwork .sum section > i { float: left; width: 2.3rem; height: 2.3rem; margin: 0 .55rem .2rem 0; padding: .15rem; border-radius: .65rem; }
+    #hud#hud .patchwork .sum h3 { flex-wrap: wrap; column-gap: .5rem; row-gap: .1rem; margin-bottom: .1rem; font-size: 1rem; }
+    #hud#hud .patchwork .sum p { font-size: .84rem; line-height: 1.25; }
+    #hud#hud .patchwork .sum section p { display: block; }
+    #hud#hud .patchwork .sum section p span { margin-right: .5rem; }
+    #hud#hud .patchwork .sum ul { clear: both; gap: .3rem; margin-top: .35rem; padding-top: .4rem; }
+    #hud#hud .patchwork .sum li { font-size: .82rem; line-height: 1.2; }
+
+    /* ---- the recipes: what one needs and its button always show, and the words above them scroll ---- */
+    #hud#hud .windowed .recipes { padding-top: 10px; }
+    #hud#hud #bag .makes { display: flex; overflow: visible; padding: .6rem .9rem .75rem; }
+    #hud#hud #bag .makes .tells { overflow: hidden auto; }
+    #hud#hud #bag .makes header > :is(img, .no-picture) { width: 3.8rem; height: 3.8rem; }
+    #hud#hud #bag .makes > button:not(.back) { min-height: 2.5rem; margin-top: .45rem; }
+    #hud#hud #bag .makes .where { margin-top: .4rem; }
+  }
+  #hud#hud .items.windowed nav button { height: clamp(28px, (100cqh - 158px) / 7, 50px); }
+  /* With a chest open, what you wear is in the row below the panes. */
+  #hud#hud #bag.with-chest .items.windowed .gear { display: none; }
+  #hud#hud #bag.with-chest .items.windowed .hint { font-size: .8rem; line-height: 1.15; }
+
+  /* ---- the workbench: more of the recipes beside a low card ---- */
+  @container pane (min-width: 780px) and (min-height: 440px) and (max-height: 520px) {
+    #hud#hud #bench article, #hud#hud #bench article.with-about { width: min(54cqw, 500px); }
+  }
+}
+/* A window too small for panes, so that each fills it, but with a mouse. */
+@media (max-width: 1279px) and (pointer: fine), (max-height: 779px) and (pointer: fine) {
+  @container pane (min-aspect-ratio: 6/5) {
+    #hud#hud .items:not(.windowed) .strap { --p: .37px; margin-top: 52px; }
+    #hud#hud .items:not(.windowed) .lining:has(.recipes) .strap { visibility: hidden; height: 0; padding: 0; border: 0; }
+    #hud#hud .items:not(.windowed) .lining:has(.recipes) { background: var(--t0); }
+    #hud#hud .items:not(.windowed) nav button { height: min(112 * var(--p), (100cqh - 254px) / 7); }
+    #hud#hud .items:not(.windowed) .gear { margin-top: 4px; }
+    #hud#hud .items:not(.windowed) .hint { top: auto; bottom: 0; left: 0; right: 0; padding: 3px; text-align: center; background: var(--t0); font-size: .8rem; }
+    #hud#hud .items:not(.windowed) .page { padding-bottom: 24px; }
+    #hud#hud .items:not(.windowed) .has-board .page { padding-bottom: calc(28 * var(--p)); }
+    /* A long name takes two lines, and the picture makes room for it. */
+    #hud#hud .pane:not(.windowed) .whole-names .pocket:not(.none) { display: grid; grid-template: minmax(0, 1fr) auto / 100%; padding: calc(23 * var(--p)) 0 calc(12 * var(--p)); }
+    #hud#hud .pane:not(.windowed) .whole-names .pocket > :is(img, .no-picture) { grid-area: 1 / 1; position: relative; inset: auto; translate: none; place-self: center; width: auto; aspect-ratio: 1; height: 100%; max-height: calc(112 * var(--p)); object-fit: contain; }
+    #hud#hud .pane:not(.windowed) .whole-names .pocket > .count { grid-area: 1 / 1; position: relative; inset: auto; place-self: end; margin-right: calc(12 * var(--p)); line-height: 1; }
+    #hud#hud .pane:not(.windowed) .whole-names .pocket > span:not(.no-picture) { grid-area: 2 / 1; position: relative; inset: auto; line-height: 1.05; }
+  }
+  /* A really tiny window: every pane uses it up to a narrow edge, and each part of the patchwork has room of its own. */
+  @container pane (max-width: 859px) or (max-height: 439px) {
+    #hud#hud :is(#bag .pane, #bench):not(.windowed) .lining { inset: 6px; border-radius: 1rem; }
+    #hud#hud .items:not(.windowed) .hint:not(:has(button)) { display: none; }
+    #hud#hud .items:not(.windowed) .page { padding-bottom: 0; }
+    /* The pockets share what is left of a row, so that nothing stays empty beside them. */
+    #hud#hud .items:not(.windowed) section:not(.outfits) .pockets { grid-template-columns: repeat(auto-fill, minmax(calc(184 * var(--p)), 1fr)); padding-right: calc(28 * var(--p)); }
+    #hud#hud .items:not(.windowed) .patchwork .tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.7rem, 1fr)); align-content: start; gap: .35rem; overflow: hidden auto; scrollbar-width: thin; }
+    #hud#hud .items:not(.windowed) .patchwork .tray button { width: auto; min-width: 0; gap: 0; padding: .25rem .1rem .3rem; font-size: .68rem; line-height: 1.05; touch-action: pan-y; }
+    #hud#hud .items:not(.windowed) .patchwork .tray svg { width: 2.7rem; height: 2.7rem; }
+    #hud#hud .items:not(.windowed) .patchwork .tray > p { max-width: none; font-size: .8rem; }
+    #hud#hud .items:not(.windowed) .patchwork .field { width: var(--field); height: auto; align-self: start; }
+    #hud#hud .items:not(.windowed) .patchwork .told { height: auto; gap: .3rem; }
+    #hud#hud .items:not(.windowed) .patchwork .now { font-size: .82rem; line-height: 1.2; }
+    #hud#hud .items:not(.windowed) .patchwork .does button { min-height: 1.9rem; padding-block: .1rem; }
+    /* The cards: the words use the whole width, below the picture too. */
+    #hud#hud .items:not(.windowed) .patchwork .sum { gap: .4rem; }
+    #hud#hud #bag .items:not(.windowed) .patchwork .sum section { display: block; padding: .5rem .6rem .55rem; }
+    #hud#hud .items:not(.windowed) .patchwork .sum section > i { float: left; width: 1.9rem; height: 1.9rem; margin: 0 .45rem .15rem 0; padding: .1rem; border-radius: .55rem; }
+    #hud#hud .items:not(.windowed) .patchwork .sum h3 { flex-wrap: wrap; gap: .1rem .4rem; margin-bottom: .1rem; font-size: .92rem; }
+    #hud#hud .items:not(.windowed) .patchwork .sum :is(p, li) { font-size: .78rem; line-height: 1.22; }
+    #hud#hud .items:not(.windowed) .patchwork .sum ul { clear: both; }
+  }
+  /* Wider than tall: the patches, the board and what it gives stand beside each other over the whole height. */
+  @container pane ((max-width: 859px) or (max-height: 439px)) and (min-aspect-ratio: 1/1) {
+    #hud#hud .items:not(.windowed) .has-board .page { padding: 46px 10px 8px; }
+    #hud#hud .items:not(.windowed) .patchwork { --field: min(100cqh - 132px, 60cqw - 5.5rem); grid-template: auto minmax(0, 1fr) / minmax(4.3rem, 1fr) auto minmax(0, 2.3fr); grid-template-areas: "tray field sum" "tray told sum"; gap: .4rem .7rem; }
+    #hud#hud .items:not(.windowed) nav { gap: 5px; padding-top: 6px; }
+    #hud#hud .items:not(.windowed) nav button { height: clamp(22px, (100cqh - 170px) / 7, 44px); }
+    #hud#hud .items:not(.windowed) .with-gear .spaces { display: none; }
+    #hud#hud .items:not(.windowed) .tabs [data-page=board] { width: 6.4rem; }
+    #hud#hud #bench:not(.windowed) .tabs button { width: 7rem; }
+    #hud#hud #bench:not(.windowed) .page { gap: 8px; padding-right: 10px; padding-bottom: 8px; }
+    #hud#hud #bench:not(.windowed) :is(article, article.with-about) { grid-template-columns: minmax(0, 1fr) 6.7rem; column-gap: .7rem; width: 50cqw; padding-inline: .8rem; }
+    #hud#hud #bench:not(.windowed) li b { font-size: 1.05rem; }
+    #hud#hud #bench:not(.windowed) .go { padding-inline: 0; font-size: 1.1rem; }
+  }
+  /* Taller than wide: the board with the patches beside it, and what it gives below, over the whole width. */
+  @container pane (max-width: 859px) and (max-aspect-ratio: 1/1) {
+    #hud#hud .items:not(.windowed) .has-board .page { padding: 66px 12px 10px; }
+    #hud#hud .items:not(.windowed) .patchwork { --field: min(100cqw - 7.5rem, 50cqh); grid-template: var(--field) minmax(4.6rem, auto) minmax(0, 1fr) / auto minmax(0, 1fr); grid-template-areas: "field tray" "told told" "sum sum"; gap: .4rem .7rem; }
+    #hud#hud .items:not(.windowed) .patchwork .steps-back { grid-area: told; align-self: start; margin: 0; }
+  }
+  /* N still writes a comment. The button would cover the open pane. */
+  body:has(:is(#bag, #bench):not([hidden])) #write-note { visibility: hidden; }
+}
+/* The trader: both wares in view without scrolling. Its own file has the layout for phones. */
+@media (min-width: 900px) and (min-height: 560px) and (max-width: 1279px), (min-width: 900px) and (min-height: 560px) and (max-height: 779px) {
+  #wares#wares { width: min(33rem, 47vw); padding: .7rem; }
+  #wares#wares .in { padding: .6rem .7rem .7rem; }
+  #wares#wares h2 { margin-bottom: .45rem; font-size: 1.3rem; }
+  #wares#wares .sub { display: none; }
+  #wares#wares .all { gap: .6rem; }
+  #wares#wares article { grid-template-columns: 4.4rem 1fr; gap: .35rem .8rem; padding: .55rem .7rem; }
+  #wares#wares .art { width: 4.4rem; height: 4.4rem; border-radius: 1rem 1rem 1.6rem 1.6rem; }
+  #wares#wares .art img { width: 3.2rem; height: 3.2rem; }
+  #wares#wares h3 { font-size: 1.15rem; }
+  #wares#wares article p { font-size: .88rem; line-height: 1.25; }
+  #wares#wares .pay { padding-top: .4rem; }
+  #wares#wares .pay button { min-height: 2.4rem; }
+}

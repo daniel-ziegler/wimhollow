@@ -1,5 +1,7 @@
 // The small map at the top left, and the arrows to friends who are close but outside your screen. M or a tap makes the map big.
 // Both zoom with + and −, the scroll wheel and two fingers. Zoomed in, the big one can be dragged.
+import { floorParts, outlineOf } from '../../../rules/floor-parts';
+import { CURVE, formOf, pathOf } from '../../../rules/wall-forms';
 import { ahead } from '../../view/ahead';
 import type { PathNews } from '../../../rules/features/ending';
 import { middleOfSquare, type MapNews, SQUARE } from '../../../rules/features/map';
@@ -7,6 +9,9 @@ import type { WorldMap } from '../../../rules/map';
 import type { Thing, ThingKind } from '../../../rules/things';
 import { exploredOf, hearExplored, isExplored } from '../../explored';
 import type { Person } from '../../game';
+import { companionOf } from '../../companion';
+import { whereNext } from '../../goals';
+import { raid } from '../../raid';
 import { groundReady } from '../../view/mountain/ground';
 import { COLORS } from '../../view/palette';
 import { onPictureBack } from '../lost';
@@ -31,8 +36,13 @@ const EVERY = 100;
 const RIGHT = { x: 0.7431, z: -0.6691 }, DOWN = { x: 0.6691, z: 0.7431 };
 const INK = '#1d1830', CREAM = '#fff3c0', WOOD = '#dba468';
 
+/** Where to go next, in the blue of Wim and of the fireflies that wait there. How long one ring takes to spread, in milliseconds. */
+const NEXT = { blue: '#7fd4ff', rings: 1800 } as const;
+/** Raiders, for as long as they are there. The first rings are wider, so that people look. In milliseconds. */
+const RAID = { red: '#ff3b4e', rings: 1100, loud: 9000 } as const;
+
 /** What a base is made of. Pieces this many tiles apart belong together, and a few of them, or a workbench, make a base. */
-const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter']), APART = 8, ENOUGH = 6;
+const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'chopping_table', 'stone_wall', 'stone_gate', 'lantern']), APART = 8, ENOUGH = 6;
 interface Spot { x: number; z: number }
 
 /** The middle of each base. */
@@ -59,7 +69,7 @@ export function basesIn(things: Iterable<Thing>): Spot[] {
 }
 const colorOf = (person: Person) => `#${(person.outfit?.cloak ?? COLORS.cloaks[person.look % COLORS.cloaks.length]!).toString(16).padStart(6, '0')}`;
 
-const HOUSE = new Path2D('M-8 0 0 -8 8 0H5.5V7H-5.5V0Z'), DOOR = new Path2D('M-1.8 7V2.2H1.8V7Z'), CHEST = new Path2D('M-5 4.5V-1Q-5 -4.5 -1.5 -4.5H1.5Q5 -4.5 5 -1V4.5Z'), BAND = new Path2D('M-5 0H5M0 -1V1.6'), ARROW = new Path2D('M0 -8 6 6.5 0 3.4 -6 6.5Z');
+const HOUSE = new Path2D('M-8 0 0 -8 8 0H5.5V7H-5.5V0Z'), DOOR = new Path2D('M-1.8 7V2.2H1.8V7Z'), CHEST = new Path2D('M-5 4.5V-1Q-5 -4.5 -1.5 -4.5H1.5Q5 -4.5 5 -1V4.5Z'), BAND = new Path2D('M-5 0H5M0 -1V1.6'), WISP = new Path2D('M0 -8.5C1.6 -4.6 5.4 -2.6 5.4 1.6A5.4 5.4 0 0 1 -5.4 1.6C-5.4 -1.2 -3.4 -2.2 -2.8 -4.8C-1.6 -4.2 -0.6 -5.6 0 -8.5Z'), HEART = new Path2D('M0 -0.8A2.4 2.4 0 1 1 -0.01 -0.8Z'), ARROW = new Path2D('M0 -8 6 6.5 0 3.4 -6 6.5Z');
 
 export const map: StartScreen = app => {
   const { game } = app, box = document.createElement('div'), opener = document.createElement('button'), canvas = document.createElement('canvas'), pen = canvas.getContext('2d')!, friends = document.createElement('div');
@@ -90,7 +100,7 @@ export const map: StartScreen = app => {
   let picture: MapPicture | null = null, pathed = false, big = false, smallZoom = 1, bigZoom = 1, wanted = 1, bigMost = 1, drawnAt = 0, stale = true, bases: Spot[] = [], floors = new Path2D(), walls = new Path2D();
   /** Where on the map a zoom stays still, the middle of the big map once it was moved, and what the map showed last. */
   let from: { x: number; y: number } | null = null, middleAt: Spot | null = null, view: (Spot & { k: number }) | null = null;
-  const arrows = new Map<number, HTMLElement>();
+  const arrows = new Map<number, HTMLElement>(), calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   /** Painting the land takes a moment, so it is done behind the loading screen. */
   function prepare(land: WorldMap) {
@@ -168,9 +178,12 @@ export const map: StartScreen = app => {
     const things = [...game.land.things.values()].filter(isSeen);
     bases = basesIn(things);
     floors = new Path2D(); walls = new Path2D();
+    const parts = floorParts(things), parted = new Set(parts.map(p => `${p.x},${p.z}`));
+    for (const p of parts) outlineOf(p)?.forEach(([x, z], i) => { if (i) floors.lineTo(p.x + x, p.z + z); else floors.moveTo(p.x + x, p.z + z); });
     for (const { kind, x, z, state } of things) {
+      if (kind === 'floor' && parted.has(`${x - 0.5},${z - 0.5}`)) continue;
       if (kind === 'floor') floors.rect(x - 0.5, z - 0.5, 1, 1);
-      else if (kind === 'wall' || kind === 'door') { const along = Number(state.turn) % 2; walls.moveTo(x - (along ? 0 : 0.5), z - (along ? 0.5 : 0)); walls.lineTo(x + (along ? 0 : 0.5), z + (along ? 0.5 : 0)); }
+      else if (kind === 'wall' || kind === 'door' || kind === 'stone_wall' || kind === 'stone_gate') pathOf({ x, z, state }, formOf(state) >= CURVE ? 6 : 1).forEach((at, i) => { if (i) walls.lineTo(at.x, at.z); else walls.moveTo(at.x, at.z); });
     }
   }
 
@@ -249,6 +262,28 @@ export const map: StartScreen = app => {
     }
     // The first ones last, so that they lie on top.
     for (const { place, wide, ...p } of [...shown].reverse()) sign(p, wide / 24 / small, 0, () => drawIcon(pen, place.icon, place.faded));
+    // Also where nobody has been yet, because it is where you are sent.
+    const wim = companionOf(game), next = whereNext(game);
+    // While Wim leads you, it is the sign for where to go.
+    if (next && !(wim.here && wim.leading)) {
+      const p = inside(spot(next), 9), along = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings;
+      sign(p, big ? 1.15 : 1, 0, () => {
+        pen.beginPath(); pen.arc(0, 0, 5 + along * 7, 0, 7); pen.globalAlpha = 1 - along; pen.strokeStyle = NEXT.blue; pen.lineWidth = 2.4; pen.stroke(); pen.globalAlpha = 1;
+        pen.beginPath(); pen.arc(0, 0, 5, 0, 7); pen.strokeStyle = INK; pen.lineWidth = 4; pen.stroke(); pen.fillStyle = NEXT.blue; pen.fill();
+        pen.beginPath(); pen.arc(0, 0, 2.1, 0, 7); pen.fillStyle = '#ffffff'; pen.fill();
+      });
+      shown.push({ place: { ...next, icon: 'shrine', name: 'Your next goal' }, x: p.x, y: p.y, wide: 20 * small });
+    }
+    if (wim.here) {
+      const p = inside(spot(wim.at), 9), along = calm.matches || !wim.leading ? 0 : performance.now() % NEXT.rings / NEXT.rings;
+      sign(p, big ? 1.25 : 1, 0, () => {
+        if (along) { pen.beginPath(); pen.arc(0, 0, 6 + along * 8, 0, 7); pen.globalAlpha = 1 - along; pen.strokeStyle = NEXT.blue; pen.lineWidth = 2.4; pen.stroke(); pen.globalAlpha = 1; }
+        solid(WISP, NEXT.blue, 1.6); pen.fillStyle = '#ffffff'; pen.fill(HEART);
+      });
+      shown.push({ place: { x: wim.at.x, z: wim.at.z, icon: 'shrine', name: 'Wim' }, x: p.x, y: p.y, wide: 20 * small });
+    }
+    const raided = raid.at && inside(spot(raid.at), 11);
+    if (raided) shown.push({ place: { ...raid.at!, icon: 'camp', name: 'Raiders!' }, x: raided.x, y: raided.y, wide: 22 * small });
     name(shown);
     const houses = bases.map(base => {
       const p = spot(base), edge = inside(p, 11);
@@ -266,6 +301,14 @@ export const map: StartScreen = app => {
       // Where the sign of a house would lie under it, it stands beside the house.
       const house = houses.find(h => Math.hypot(h.x - p.x, h.y - p.y) < 13 * small);
       sign(house ? { x: house.x + 12 * small, y: house.y + 3 * small } : p, big ? 1.1 : 0.85, 0, () => { solid(CHEST, found ? '#f2b63d' : '#b0714a', 1.6); pen.lineWidth = 1.4; pen.stroke(BAND); });
+    }
+    if (raided) {
+      const now = performance.now(), along = calm.matches ? 0.4 : (now - raid.since) % RAID.rings / RAID.rings, wide = now - raid.since < RAID.loud ? 26 : 12;
+      sign(raided, big ? 1.15 : 1, 0, () => {
+        pen.beginPath(); pen.arc(0, 0, 6 + along * wide, 0, 7); pen.globalAlpha = 1 - along; pen.strokeStyle = RAID.red; pen.lineWidth = 3.4; pen.stroke(); pen.globalAlpha = 1;
+        pen.beginPath(); pen.arc(0, 0, 6, 0, 7); pen.strokeStyle = INK; pen.lineWidth = 4; pen.stroke(); pen.fillStyle = RAID.red; pen.fill();
+        pen.fillStyle = '#ffffff'; pen.fillRect(-1.2, -3.8, 2.4, 4.6); pen.fillRect(-1.2, 1.8, 2.4, 2.2);
+      });
     }
     for (const person of game.people.values()) {
       if (person === me) continue;

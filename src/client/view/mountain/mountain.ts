@@ -186,8 +186,9 @@ ${area ? /* glsl */`
       flowers.near = far < 0; if (vapor) vapor.mesh.visible = far < 0;
     }
     const spot = look.me && isBeyond(look.me.x, look.me.z) ? look.me : null, you = spot && { ...onMountain(spot.x, spot.z), y: heightAt(spot.x, spot.z) };
+    const wim = look.wim && isBeyond(look.wim.x, look.wim.z) ? { ...onMountain(look.wim.x, look.wim.z), y: look.wim.y - 0.5 } : null;
     const there = look.walkers.filter(w => isBeyond(w.x, w.z)); if (spot) there.push({ ...spot, r: PLAYER_RADIUS });
-    for (const trees of [this.trees, ...this.areas.map(a => a.trees)]) { trees.bump(there); trees.open(you, elapsed); }
+    for (const trees of [this.trees, ...this.areas.map(a => a.trees)]) { trees.bump(there); trees.open(you, wim, elapsed); }
     this.group.visible = s + tall / 2 > -(GATE.v + 2) * SIN;
     if (!this.group.visible) return;
     this.breeze.frame(elapsed, u - wide / 2);

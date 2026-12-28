@@ -1,4 +1,4 @@
-// The thorns that the Greatsword raises: they break out of the ground one after the other, in a line ahead of the blade, and sink back. See rules/features/greatsword.ts.
+// The thorns that the Wooden Greatsword raises: they break out of the ground one after the other, in a line ahead of the blade, and sink back. See rules/features/greatsword.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { RIFT, type RiftNews } from '../../../rules/features/greatsword';
@@ -8,16 +8,17 @@ import type { Game } from '../../game';
 import { Batch } from '../ink';
 import { COLORS } from '../palette';
 import { join, part, put } from '../shapes';
+import { tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
 
-const { plums, leaves } = COLORS;
+const { woods } = COLORS;
 type Look = Element | 'none';
 /** The lower and the upper half of a thorn. */
-const PAINT: Record<Look, readonly [number, number]> = { none: [plums[1], plums[3]], fire: [0xc9452b, 0xffb04a], lightning: [0x3f69b8, 0xbfe4ff], life: [0x2f8a57, 0xb6f27a] };
-/** Milliseconds: how fast one comes up, how long it stands, and how fast it goes. APART: tiles from one to the next. */
-const UP = 95, STAYS = 620, DOWN = 260, APART = 0.4;
+const PAINT: Record<Look, readonly [number, number]> = { none: [woods[1], woods[3]], fire: [0xc9452b, 0xffb04a], lightning: [0x3f69b8, 0xbfe4ff], life: [0x2f8a57, 0xb6f27a], wind: [0x2f8f8a, 0xc4f5ea], shadow: [0x35205a, 0xb06ae6], radiance: [0xd08a1e, 0xfff0a6] };
+/** Milliseconds: how fast one comes up, how long it stands, and how fast it goes. apart: tiles from one to the next. */
+const THORNS = tuned('greatsword', 'Thorns', { size: 1, up: 95, stays: 620, down: 260, apart: 0.4, lean: 0.32, over: 0.25 }, { size: ['Size', 0.3, 3], up: ['Time to come up, ms', 20, 500], stays: ['How long they stand, ms', 0, 2000], down: ['Time to sink, ms', 50, 1000], apart: ['Space between them', 0.15, 1.2], lean: ['How far they lean', -0.8, 0.8], over: ['Shoot up too far first', 0, 1] });
 
-/** One bent thorn with a small one on each side and leaves at its foot. */
+/** One bent thorn with a small one on each side and splinters at its foot. */
 function bramble([low, high]: readonly [number, number]): THREE.BufferGeometry {
   const spike = (x: number, z: number, long: number, wide: number, lean: number) => [
     part(put(new THREE.CylinderGeometry(wide * 0.62, wide, long * 0.45, 7).translate(0, long * 0.225, 0), [x, -0.05, z], [0.12, 0, lean]), low),
@@ -25,7 +26,7 @@ function bramble([low, high]: readonly [number, number]): THREE.BufferGeometry {
   ];
   return join([
     ...spike(0, 0, 1, 0.13, -0.08), ...spike(0.17, 0.05, 0.55, 0.085, -0.5), ...spike(-0.17, -0.03, 0.62, 0.09, 0.45),
-    ...[0.4, 2.3, 4.4].map(a => part(put(new THREE.ConeGeometry(0.07, 0.26, 4).translate(0, 0.13, 0), [Math.sin(a) * 0.1, 0, Math.cos(a) * 0.1], [1.05, a, 0]), leaves[2])),
+    ...[0.4, 2.3, 4.4].map(a => part(put(new THREE.ConeGeometry(0.07, 0.26, 4).translate(0, 0.13, 0), [Math.sin(a) * 0.1, 0, Math.cos(a) * 0.1], [1.05, a, 0]), woods[2])),
   ]);
 }
 interface Thorn { at: number; x: number; z: number; turn: number; lean: number; size: number; look: Look; by: number; dir: number; n: number; up: boolean }
@@ -38,20 +39,20 @@ function live(game: Game): Scene {
     group,
     welcome() { thorns = []; },
     news(news) {
-      const { by, x, z, dir, far, wide, element } = news as RiftNews, now = performance.now(), look: Look = element ?? 'none', count = Math.max(1, Math.round((far - RIFT.from) / APART));
+      const { by, x, z, dir, far, wide, element } = news as RiftNews, now = performance.now(), look: Look = element ?? 'none', count = Math.max(1, Math.round((far - RIFT.from) / THORNS.apart));
       if (!batches.has(look)) { const batch = new Batch(bramble(PAINT[look])); batches.set(look, batch); group.add(batch.group); }
       fight.note({ t: 'rift', by, x: x + Math.sin(dir) * RIFT.from, z: z + Math.cos(dir) * RIFT.from, dir, n: 0 });
       for (let i = 0; i <= count; i++) {
         // They stand a little to the left and the right in turn, and grow toward the end.
         const on = RIFT.from + (far - RIFT.from) * i / count, side = (i % 2 ? 1 : -1) * wide * (0.28 + 0.2 * ((i * 0.618) % 1));
-        thorns.push({ at: now + (on - RIFT.from) / RIFT.speed * 1000, x: x + Math.sin(dir) * on + Math.cos(dir) * side, z: z + Math.cos(dir) * on - Math.sin(dir) * side, turn: dir + (i * 1.7) % 1 - 0.5, lean: 0.32, size: (0.72 + 0.4 * i / count) * (wide / RIFT.wide), look, by, dir, n: i + 1, up: false });
+        thorns.push({ at: now + (on - RIFT.from) / RIFT.speed * 1000, x: x + Math.sin(dir) * on + Math.cos(dir) * side, z: z + Math.cos(dir) * on - Math.sin(dir) * side, turn: dir + (i * 1.7) % 1 - 0.5, lean: THORNS.lean, size: THORNS.size * (0.72 + 0.4 * i / count) * (wide / RIFT.wide), look, by, dir, n: i + 1, up: false });
       }
     },
     frame(now) {
-      thorns = thorns.filter(t => now - t.at < UP + STAYS + DOWN);
+      thorns = thorns.filter(t => now - t.at < THORNS.up + THORNS.stays + THORNS.down);
       for (const [look, batch] of batches) batch.place(thorns.filter(t => t.look === look && now >= t.at).map(t => {
         if (!t.up) { t.up = true; fight.note({ t: 'rift', by: t.by, x: t.x, z: t.z, dir: t.dir, n: t.n }); }
-        const age = now - t.at, q = clamp(age / UP), sinks = clamp((age - UP - STAYS) / DOWN), tall = Math.max(0.02, (q < 1 ? 1.25 * q * (2 - q) : 1 + 0.25 * Math.exp(-(age - UP) / 60) * Math.cos((age - UP) / 26)) * (1 - sinks * sinks)), wide = t.size * (0.7 + 0.3 * tall);
+        const age = now - t.at, q = clamp(age / THORNS.up), sinks = clamp((age - THORNS.up - THORNS.stays) / THORNS.down), tall = Math.max(0.02, (q < 1 ? (1 + THORNS.over) * q * (2 - q) : 1 + THORNS.over * Math.exp(-(age - THORNS.up) / 60) * Math.cos((age - THORNS.up) / 26)) * (1 - sinks * sinks)), wide = t.size * (0.7 + 0.3 * tall);
         return new THREE.Matrix4().compose(at.set(t.x, 0, t.z), turn.setFromEuler(angles.set(t.lean, t.turn, 0, 'YXZ')), size.set(wide, t.size * tall, wide));
       }));
     },

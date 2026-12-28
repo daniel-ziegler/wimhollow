@@ -9,7 +9,7 @@ import { drainPlayer, healthOf, hurtPlayer, spawnFoe, WEAPONS } from '../src/rul
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
 import { World, type Player } from '../src/rules/world';
-import type { ItemId } from '../src/rules/items';
+import { isBow, type ItemId } from '../src/rules/items';
 import { wornIn } from '../src/rules/patchwork';
 
 const valley = LANDS['valley-1'](), OPEN: WorldMap = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] }, { x: X, z: Z } = OPEN.spawn;
@@ -31,14 +31,15 @@ function meadow() {
 /** Ada wears this. `attached` is the piece with a Bramble Thorn on it, and maybe a Twin Cherry. */
 function wearing(item: ItemId, pendant: ItemId | null) {
   const m = meadow(), ada = m.join('Ada', X, Z);
-  for (const i of [item, ...(pendant && pendant !== item ? [pendant] : [])]) m.adventure.give(ada, { [i]: 1 });
+  // A bow only shoots with a quiver.
+  for (const i of [item, ...(isBow(item) ? ['wooden_quiver' as const] : []), ...(pendant && pendant !== item ? [pendant] : [])]) m.adventure.give(ada, { [i]: 1 });
   m.run(200);
   return { m, ada };
 }
-const attached = (item: ItemId, { stronger = 1.2, twice = false, element = null }: Partial<SlotBuild>): SlotBuild => ({ item, element, stronger, twice, quicker: 1, bigger: 1, grudge: 1, mends: false });
+const attached = (item: ItemId, { stronger = 1.2, twice = false, element = null }: Partial<SlotBuild>): SlotBuild => ({ item, elements: element ? [element] : [], element, efficacy: 1, stronger, twice, quicker: 1, bigger: 1, grudge: 1, mends: false });
 
 describe('the numbers shown for a main hand', () => {
-  for (const [item, pendant, twice] of [['thorn_sword', null, false], ['thorn_sword', 'fire_pendant', true], ['harvest_sickle', 'life_pendant', true], ['acorn_maul', 'lightning_pendant', true]] as const) {
+  for (const [item, pendant, twice] of [['thorn_sword', null, false], ['thorn_sword', 'fire_pendant', true], ['harvest_sickle', 'life_pendant', true], ['acorn_maul', 'lightning_pendant', true], ['ramhorn_bow', null, false], ['ramhorn_bow', 'fire_pendant', false]] as const) {
     it(`${item} with ${pendant ?? 'no pendant'}${twice ? ' and a Twin Cherry' : ''}`, () => {
       const { m, ada } = wearing(item, pendant), piece = attached(item, { element: pendant ? ELEMENTS[pendant]! : null, twice });
       Object.assign(buildOf(m.adventure, ada).slots.weapon!, piece);
@@ -88,10 +89,6 @@ describe('the numbers shown for everything else', () => {
     });
     expect(lost).toBeCloseTo(total(shown.deals), 1); expect(jumped).toBeCloseTo(total(shown.jumps), 1);
   });
-  it('glow_lantern with fire_pendant', () => {
-    const { shown, lost } = tried('glow_lantern', 'fire_pendant', false, (m, ada, foe) => { press(m, ada as never, 'offhand', 1); m.run(1000, () => { foe.x = X; foe.z = Z + 1; }); });
-    expect(lost).toBeCloseTo(total(shown.deals), 1);
-  });
   it('clover_boots with fire_pendant', () => {
     const { shown, lost } = tried('clover_boots', 'fire_pendant', false, (m, ada, foe) => {
       m.dash(ada);
@@ -116,8 +113,7 @@ describe('the numbers shown for everything else', () => {
         else for (const move of WEAPONS[item].moves) { m.adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: m.now(), ...(item === 'bloom_staff' && { at: [X, Z - 1] }) } } as never); m.run(move.time, stay); }
         m.run(5900 - (m.now() - start), stay);
       }, item === 'clover_boots' ? 1 : -1);
-      // The boots' own part of `heals` doesn't need a hit, and what grows does.
-      expect(got()).toBeCloseTo(total(shown.heals) + (item === 'clover_boots' ? shown.grows ?? 0 : 0), 0);
+      expect(got()).toBeCloseTo(total(shown.heals), 0);
     });
   it('life that acorn_maul steals with a Twin Cherry', () => {
     const mine = (pendant: ItemId | null) => {

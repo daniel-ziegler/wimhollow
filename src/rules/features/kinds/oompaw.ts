@@ -86,7 +86,7 @@ function think(imp: Imp, step: KindStep): boolean {
       if (!breath && !aims) aim(adventure, imp);
       if (t >= long) {
         imp.facing = imp.dir; set(breath ? 'toot' : 'blow');
-        if (!breath) { blow(adventure, imp, aim(adventure, imp), true); imp.vx = -Math.sin(imp.dir) * blast.kick; imp.vz = -Math.cos(imp.dir) * blast.kick; }
+        if (!breath) { blow(adventure, imp, aim(adventure, imp), true, step.blow); imp.vx = -Math.sin(imp.dir) * blast.kick; imp.vz = -Math.cos(imp.dir) * blast.kick; }
       }
       return true;
     }
@@ -96,7 +96,7 @@ function think(imp: Imp, step: KindStep): boolean {
       return true;
     case 'toot':
       slow(12);
-      if (t < toot.pushes) for (const p of adventure.players.values()) if (far(p) < toot.reach + 2 * t / toot.pushes && step.may(p) && sees(p)) moveBy(adventure, p, to(p), toot.speed * (1 - t / toot.pushes) * STEP_MS / 1000);
+      if (t < toot.pushes) for (const p of adventure.players.values()) if (far(p) < toot.reach * step.reach + 2 * t / toot.pushes && step.may(p) && sees(p)) moveBy(adventure, p, to(p), toot.speed * (1 - t / toot.pushes) * STEP_MS / 1000);
       if (t >= toot.blows) { memory.toot = now + toot.again; imp.mad = false; imp.row = 0; if (who) { takeTurn(adventure, who, imp, blast.warns + blast.ends + 300); imp.dir = to(who); set('wind'); } else set('chase'); }
       return true;
     case 'scoot': {

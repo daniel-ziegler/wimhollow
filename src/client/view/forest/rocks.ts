@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seeded } from '../../../rules/map';
+import { pictureAt } from '../decoded';
 import painted from './rocks.webp';
 import shore from './shore.webp';
 
@@ -125,13 +126,14 @@ export const onSheet = (square: number, at: THREE.Vector3, right: THREE.Vector3,
   [((square % ACROSS_SHEET) + 0.5 + at.dot(right) / HALF / 2) / ACROSS_SHEET, 1 - (Math.floor(square / ACROSS_SHEET) + 0.5 - (at.dot(up) - MIDDLE_UP) / HALF / 2) / DOWN_SHEET] as const;
 
 const spot = (r: number, g: number, b: number, a: number) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t as THREE.Texture; };
-/** The pictures for a shader. Until they are here, rocks are plain gray and there are no stones along the shore. */
-export function rockPictures() {
+/** The pictures for a shader. Until they are here, rocks are plain gray and there are no stones along the shore. bare: land that has neither. */
+export function rockPictures(bare = false) {
   const all = { uRocks: { value: spot(156, 145, 143, 255) }, uShore: { value: spot(0, 0, 0, 0) } };
-  const fetch = (into: { value: THREE.Texture }, url: string) => new THREE.TextureLoader().load(url, t => {
+  const fetch = (into: { value: THREE.Texture }, url: string) => void pictureAt(url).then(t => {
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.premultiplyAlpha = into === all.uShore; t.needsUpdate = true;
     into.value.dispose(); into.value = t;
   });
+  if (bare) return all;
   fetch(all.uRocks, painted); fetch(all.uShore, shore);
   return all;
 }

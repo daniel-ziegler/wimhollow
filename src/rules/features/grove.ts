@@ -86,7 +86,16 @@ function toBox(map: On, at: Spot): number {
 export function toGrove(map: On, at: Spot): number {
   const off = toBox(map, at);
   if (off > 8) return off;
-  return parts(map, at).map(p => p.gap).reduce((a, b) => { const k = Math.max(0, 1 - Math.abs(a - b)); return Math.min(a, b) - k * k / 4; });
+  // Without a list of the parts, because a world that starts asks this a hundred thousand times.
+  const { clearings, trails } = groundOf(hedgeOf(map)), join = (a: number, b: number) => { const k = Math.max(0, 1 - Math.abs(a - b)); return Math.min(a, b) - k * k / 4; };
+  let all = Infinity;
+  for (const c of clearings) all = join(all, far(at, c) - c.reach);
+  for (const { spots } of trails) {
+    let near = Infinity;
+    for (let i = 1; i < spots.length; i++) near = Math.min(near, toLine(at, spots[i - 1]!, spots[i]!));
+    all = join(all, near - WIDE);
+  }
+  return all;
 }
 /** The part that a spot is in, or the closest one. */
 const partAt = (map: On, at: Spot) => parts(map, at).reduce((a, b) => (b.gap < a.gap ? b : a));

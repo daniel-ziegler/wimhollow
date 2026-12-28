@@ -24,9 +24,14 @@ export class Joined {
     this.shape.boundingSphere = around;
     this.follow();
   }
-  /** Call after the clothes moved. Only what changed is copied. */
+  /** Call after the clothes moved. Only what changed is copied, and sent to the graphics chip: that is a small part of a person, and it changes in every picture. */
   follow() {
-    for (const f of this.follows) if (f.version !== f.from.version) { f.version = f.from.version; (f.to.array as Float32Array).set(f.from.array as Float32Array, f.at); f.to.needsUpdate = true; }
+    for (const { from, to, at, version } of this.follows) if (version !== from.version) {
+      (to.array as Float32Array).set(from.array as Float32Array, at); to.needsUpdate = true;
+      // While nobody sees them nothing is sent, so the same piece may still wait from before.
+      if (!to.updateRanges.some(r => r.start === at)) to.addUpdateRange(at, from.array.length);
+    }
+    for (const f of this.follows) f.version = f.from.version;
   }
   /** Call once all joints are in their places. A hidden part has no size. */
   private place() { this.pieces.forEach(({ joint }, i) => { if (joint.visible) this.places.set(joint.matrixWorld.elements, i * 16); else this.places.fill(0, i * 16, i * 16 + 16); }); }

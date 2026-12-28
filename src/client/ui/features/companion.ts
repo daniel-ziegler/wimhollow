@@ -1,0 +1,75 @@
+// What Wim says, in a bubble over it: by itself when you come close (client/companion.ts), and when you talk to it with a click or tap on it, or with E while nothing else is there to use.
+import type { WimSays } from '../../../rules/features/wim';
+import { companionOf } from '../../companion';
+import { keepClear } from '../../keep-clear';
+import { fightOf } from '../../fight';
+import { CALLING } from '../../view/features/companion';
+import { showing } from '../showing';
+import { isVictory } from '../victory';
+import type { App, StartScreen } from './screen';
+import { fillBubble, overWim } from './wim-bubble';
+
+/** In tiles: how close it has to be to talk to, which is also where it waits beside a puzzle, how near to it a click has to be, and how close an angry enemy is when a click fights. */
+const REACH = 10, ON_IT = 0.75, ANGRY = 5;
+/** The tip of the bubble over it. */
+const OVER = 0.5;
+/** It says that E talks to it once you stood still for this long, in milliseconds. E does so while you walk too, where it does nothing else (`spare`). */
+const STILL = 500;
+/** A thing that E could use is always closer than this. */
+const LAST = 2.5;
+/** Down the screen, along the ground, and how much of a tile up is seen as one. */
+const DOWN = { x: 0.6691, z: 0.7431 }, UP = 0.8391;
+
+export const wim: StartScreen = (app: App) => {
+  const { game } = app, mine = companionOf(game), fight = fightOf(game), bubble = document.createElement('div');
+  /** Whether it has said that you can go on without it, as the rules keep it. null: they haven't said. */
+  let parted: boolean | null = null;
+  let shown: string | null = null, had = '', asked = false, again = false, still = 0, was = { x: 0, z: 0 };
+  bubble.id = 'companion-says'; bubble.className = 'wim-says'; bubble.hidden = true;
+  bubble.setAttribute('role', 'status');
+  bubble.addEventListener('click', () => mine.skip());
+  document.getElementById('hud')!.append(bubble);
+  const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
+  const having = () => JSON.stringify([game.bag, [...game.recipes]]);
+  const ask = () => { again = asked && mine.isAnswer; had = having(); asked = true; app.ask('wim', { talk: true }); };
+  const talk = () => {
+    if (mine.isNew) return;
+    if (mine.words) { mine.skip(); return; }
+    asked = again = false;
+    if (!mine.answers()) ask();
+  };
+  const click = (x: number, z: number) => {
+    const { at } = mine, up = at.y / UP;
+    if (!mine.here || isBusy() || away() > REACH) return false;
+    if (![0, up].some(high => Math.hypot(x - at.x + DOWN.x * high, z - at.z + DOWN.z * high) < ON_IT)) return false;
+    talk();
+    return true;
+  };
+  /** Something covers the screen that has to be read or solved first. */
+  const isQuiet = () => { const { classList } = document.body, card = document.getElementById('unlocked'); return classList.contains('at-cairns') || classList.contains('reading') || showing.waits || [card, document.getElementById('gift')].some(e => e && !e.hidden) || document.getElementById('waking') !== null || isVictory(); };
+  const away = () => Math.hypot(mine.at.x - game.position.x, mine.at.z - game.position.z);
+  /** Whether it says that E talks to it. Where it leads you it speaks by itself, so there E only makes it say its short thing again. */
+  const canTalk = () => mine.here && !mine.leading && still > STILL && !isBusy() && !isQuiet() && away() < REACH;
+  return {
+    welcome() { mine.forget(); },
+    /** What you just did may have been what it told you. */
+    changed() { if (mine.isAnswer && asked && having() !== had) ask(); },
+    news(news) { const told = news as WimSays | { parted: boolean }; if ('parted' in told) parted = told.parted; else if (asked) mine.hears(told, again); },
+    key(code) { if (!mine.words || code !== 'Escape') return false; mine.hush(); return true; },
+    frame(now, elapsedMs) {
+      const { x, z } = game.position;
+      still = Math.hypot(x - was.x, z - was.z) > 0.01 ? 0 : still + elapsedMs; was = { x, z };
+      const quiet = isQuiet();
+      mine.frame(now, elapsedMs, CALLING.at !== null || document.body.classList.contains('picking') || document.querySelector('#waking:not(.called)') !== null, quiet);
+      if (parted === false && mine.parts(elapsedMs, quiet)) { parted = true; app.ask('wim', { parted: true }); }
+      const words = quiet || !mine.here ? null : mine.line, key = words ? JSON.stringify(words) : null;
+      if (key !== shown) { shown = key; if (words) fillBubble(bubble, words); else app.pin(bubble, null); }
+      if (words) overWim(app, bubble, { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, keepClear(game));
+    },
+    offer: () => (canTalk() ? { word: 'Talk', name: 'Wim', far: LAST, at: { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),
+    // Once it is only company, it takes more than a stray E to make it talk.
+    spare() { if (mine.here && !mine.free && !isBusy() && !isQuiet() && away() < REACH) talk(); },
+    press: click,
+    tap: click,
+  };
+};

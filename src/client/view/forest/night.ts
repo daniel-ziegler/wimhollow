@@ -4,7 +4,7 @@ import { chance, CHUNK } from '../../../rules/forest';
 import type { WorldMap } from '../../../rules/map';
 import type { Look } from '../land';
 import { SKY, type Lamp } from '../sky';
-import { NUMBERS, PLANTS, type Bed } from './plants';
+import { inRing, NUMBERS, PLANTS, type Bed } from './plants';
 import { STYLE, type PlantKind } from './style';
 
 /** How many of the chunks with enough flowers have some that shine. */
@@ -28,7 +28,7 @@ function clear(look: number) { const { r, g, b } = new THREE.Color(petalOf(look)
 
 /** The flowers of a chunk that shine at night, or null. It is the same for everyone, because the flowers are. */
 export function flowerLamp({ data, upTo }: Bed, cx: number, cz: number): Lamp | null {
-  if (chance(cx, cz, 71) > OFTEN) return null;
+  if (chance(cx, cz, 71) > OFTEN && inRing((cx + 0.5) * CHUNK, (cz + 0.5) * CHUNK) === null) return null;
   const drifts = new Map<number, { x: number; z: number }[]>();
   for (let i = 0; i < upTo.at(-1)! * NUMBERS; i += NUMBERS) {
     const look = data[i + 2]!;

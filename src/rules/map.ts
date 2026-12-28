@@ -30,6 +30,10 @@ export interface WorldMap {
   ram?: { x: number; z: number; radius: number };
   /** Where the first trail, the puzzles and the areas are, on land that has places of its own for them. See wide-map.ts. */
   places?: Places;
+  /** Nobody lives here by themselves, on land for testing one thing at a time. */
+  empty?: true;
+  /** Raiders never come, however much lies in a chest. */
+  calm?: true;
   /** Only on land that can be felled and cleared. */
   wild?: Wild;
 }

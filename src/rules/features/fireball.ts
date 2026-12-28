@@ -3,7 +3,7 @@ import type { Adventure } from '../adventure';
 import { STEP_MS } from '../config';
 import type { Worn } from '../items';
 import type { Player } from '../world';
-import { buildOf, used } from './build';
+import { buildOf, used, type Element } from './build';
 import { blast, isDown, touched } from './combat';
 import { scorch, TWICE } from './elements';
 import type { Feature } from './feature';
@@ -35,7 +35,7 @@ export type FireballNews =
   /** Only to whoever threw it, where a board can make this quicker: ready again in so many milliseconds. */
   | { t: 'ready'; ms: number };
 
-interface Ball { id: number; by: Player; x: number; z: number; way: number; left: number; radius: number; /** How strong it is. */ part: number }
+interface Ball { id: number; by: Player; x: number; z: number; way: number; left: number; radius: number; /** How strong it is. */ part: number; /** What it is made of besides fire. */ own: readonly Element[] }
 interface Spells { next: number; balls: Ball[]; ready: Map<string, number>; later: { at: number; run: () => void }[] }
 const worlds = new WeakMap<Adventure, Spells>();
 const spellsIn = (adventure: Adventure): Spells => worlds.get(adventure) ?? worlds.set(adventure, { next: 1, balls: [], ready: new Map(), later: [] }).get(adventure)!;
@@ -43,7 +43,7 @@ const tell = (adventure: Adventure, news: FireballNews, to?: Player) => { advent
 
 function burst(adventure: Adventure, ball: Ball, first: ReturnType<typeof touched>) {
   tell(adventure, { t: 'burst', id: ball.id, x: round(ball.x), z: round(ball.z) });
-  if (adventure.gear) scorch(adventure, ball.by, ball, ball.way, first, ball.part); else blast(adventure, ball.by, ball, ball.way, first, FIREBALL);
+  if (adventure.gear) scorch(adventure, ball.by, ball, ball.way, first, ball.part, ball.own); else blast(adventure, ball.by, ball, ball.way, first, FIREBALL);
 }
 
 /** Moves it for one step. Returns whether it goes on. */
@@ -60,8 +60,8 @@ function fly(adventure: Adventure, ball: Ball, far: number): boolean {
 }
 
 /** One ball. An enemy or a wall right in front of them stops it at once. */
-function send(adventure: Adventure, player: Player, way: number, bigger: number, part: number) {
-  const spells = spellsIn(adventure), far = FIREBALL.range * bigger, ball: Ball = { id: spells.next++, by: player, x: player.x, z: player.z, way, left: far, radius: FIREBALL.radius * bigger, part };
+export function send(adventure: Adventure, player: Player, way: number, bigger: number, part: number, own: readonly Element[] = []) {
+  const spells = spellsIn(adventure), far = FIREBALL.range * bigger, ball: Ball = { id: spells.next++, by: player, x: player.x, z: player.z, way, left: far, radius: FIREBALL.radius * bigger, part, own };
   tell(adventure, { t: 'ball', id: ball.id, by: player.id, x: round(ball.x + Math.sin(way) * START), z: round(ball.z + Math.cos(way) * START), way: round(way), far: round(far) });
   if (fly(adventure, ball, START)) spells.balls.push(ball);
 }

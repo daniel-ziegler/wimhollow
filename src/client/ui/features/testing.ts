@@ -1,4 +1,6 @@
 // Test tools: any item, recipe or thing. Shown in dev mode only (?dev). The rules answer them where ADVENTURES says testing.
+// Only "Reset world" is for everyone, on the prototype and test copies.
+import { query, TRY } from '../../address';
 import { ITEMS, itemsOf, RECIPES, recipesOf } from '../../../rules/items';
 import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from '../../../rules/features/kinds';
 import { isThingKind, THINGS } from '../../../rules/things';
@@ -6,44 +8,55 @@ import { middleOf, PHASES } from '../../../rules/daytime';
 import { keepTime } from '../../view/sky';
 import { BOARDS, type BoardId } from '../../../rules/features/build';
 import { RESET_WORD, RETURN_WORD } from '../../../rules/features/testing';
+import { takesNotes } from '../../../rules/notes';
 import { attemptsList } from './attempts';
 import { speedsList } from './speeds';
+import { NO_FILL } from '../no-fill';
 import { DEV, side, type App, type StartScreen } from './screen';
 import './testing.css';
 
-const ALONE = new URLSearchParams(__TRY__ || location.search).has('alone');
-interface Question { title: string; text: string; word: string; stay: string; go: string }
+const ALONE = query.has('alone');
+/** Never on the live game, whichever branch this code is on: that address is the only one without notes. A page for trying one thing starts over when it is loaded again. */
+const FOR_EVERYONE = !__TRY__ && !query.has('test') && takesNotes(location.hostname);
+interface Question { title: string; text: string; word: string; /** A press is enough, because it is nobody else's. */ easy?: boolean; stay: string; go: string }
 const RESET: Question = {
-  title: 'Reset the whole world?', word: RESET_WORD, stay: 'Keep the world', go: ALONE ? 'Start over' : 'Erase it for everyone',
-  text: ALONE ? 'This is your practice world, so only yours starts over.'
+  title: 'Reset the whole world?', word: RESET_WORD, easy: ALONE, stay: 'Keep the world', go: ALONE ? 'Start over' : 'Erase it for everyone',
+  text: ALONE ? 'You lose <strong>everything you have here</strong>: your look, bag, recipes, puzzles and buildings. This world is only yours, so nobody else loses anything.'
     : 'This erases <strong>everything, for everyone who plays</strong>, not only for you: every bag, recipe, solved puzzle, plant and building. Ask the others first.',
 };
 const RETURN: Question = {
   title: 'Bring back the world from before the last reset?', word: RETURN_WORD, stay: 'Keep this world', go: 'Bring it back for everyone',
   text: 'The world there is now goes away <strong>for everyone who plays</strong>, and the one from before the last reset takes its place. Doing this again swaps them back.',
 };
-/** Asks before the whole world goes. It is everyone's, so it takes a typed word and not only a second press. */
-function worldQuestion(app: App, { title, text, word, stay, go }: Question) {
+/** Asks before the whole world goes. Where it is everyone's, it takes a typed word and not only a second press. */
+function worldQuestion(app: App, { title, text, word, easy = false, stay, go }: Question) {
   const box = document.createElement('dialog');
   box.className = 'start-over';
   box.innerHTML = `<form method="dialog">
     <h2>${title}</h2>
     <p>${text}</p>
-    <label>Type ${word} to go ahead<input autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <label ${easy ? 'hidden' : ''}>Type ${word} to go ahead<input name="reset-word" ${NO_FILL} autocapitalize="characters" spellcheck="false"></label>
     <div class="answers"><button type="button">${stay}</button><button class="erase" disabled>${go}</button></div>
   </form>`;
   const input = box.querySelector('input')!, [keep, erase] = box.querySelectorAll('button') as unknown as [HTMLButtonElement, HTMLButtonElement];
-  const typed = () => input.value.trim().toUpperCase() === word;
+  const typed = () => easy || input.value.trim().toUpperCase() === word;
   input.addEventListener('input', () => { erase.disabled = !typed(); });
   keep.addEventListener('click', () => box.close());
   box.querySelector('form')!.addEventListener('submit', () => { if (typed()) app.ask('testing', { world: word }); });
   // Keys here are not for the game behind it.
   box.addEventListener('keydown', e => e.stopPropagation());
   document.getElementById('hud')!.append(box);
-  return () => { input.value = ''; erase.disabled = true; box.showModal(); };
+  return () => { input.value = ''; erase.disabled = !typed(); box.showModal(); if (easy) keep.focus(); };
 }
 
 export const testing: StartScreen = app => {
+  const askReset = worldQuestion(app, RESET);
+  if (FOR_EVERYONE) {
+    const b = document.createElement('button');
+    b.id = 'reset-world'; b.type = 'button'; b.textContent = 'Reset world';
+    b.addEventListener('click', () => { b.blur(); askReset(); });
+    side().append(b);
+  }
   if (!DEV) return {};
   const panel = document.createElement('div');
   const button = (text: string, act: () => void) => {
@@ -87,7 +100,7 @@ export const testing: StartScreen = app => {
     reset('Reset the fence puzzle', 'gardens', 'The gardens, the path and the chest are closed again.'),
     reset('Reset the cairn puzzle', 'cairns', 'The cairns have toppled again.'),
     ...(ALONE ? [] : [button('Puzzle attempts', attemptsList()), button('Everyone’s frame rates', speedsList())]),
-    button('Reset the whole world', worldQuestion(app, RESET)),
+    button('Reset the whole world', askReset),
     ...(ALONE ? [] : [button('Bring back the last world', worldQuestion(app, RETURN))]),
     button('Wand and 40 branches', () => app.ask('testing', { kit: true })),
     // In worlds with gear. See rules/features/build.ts.
@@ -112,7 +125,7 @@ export const testing: StartScreen = app => {
     ...Object.keys(THINGS).filter(isThingKind).map(kind => button(`Put ${THINGS[kind].name}`, () => app.ask('testing', { put: kind }))),
     button('Remove the nearest', () => app.ask('testing', { remove: true })));
   // A page made with SHOW=cub has that button outside too, and one with SHOW=imp,cub has both.
-  const outside = /show=([\w,]+)/.exec(__TRY__)?.[1]?.split(',') ?? [];
+  const outside = /show=([\w,]+)/.exec(TRY)?.[1]?.split(',') ?? [];
   side().append(...IMP_KIND_IDS.filter(foe => outside.includes(foe)).map(call), ...(ALONE && app.game.gear ? [meld] : []), open, panel);
   return {};
 };

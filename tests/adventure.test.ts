@@ -44,7 +44,7 @@ describe('bags and recipes', () => {
     expect(ben.last('bag')!.bag).toEqual({ stone: 1 });
     expect(ben.heard.filter(m => m.t === 'learned')).toEqual([{ t: 'learned', recipe: 'builders_wand' }]);
     start();
-    expect(join('ADA').last('welcome')!.adventure).toMatchObject({ bag: { branch: 2 }, recipes: ['builders_wand', 'workbench'] });
+    expect(join('ADA').last('welcome')!.adventure).toMatchObject({ bag: { branch: 2 }, recipes: ['builders_wand', 'workbench', 'storage_chest'] });
     const again = join('Ben');
     expect(again.last('welcome')!.adventure!.bag).toEqual({ stone: 1 });
     again.ask({ empty: true });
@@ -61,6 +61,24 @@ describe('bags and recipes', () => {
     expect(things.find(t => t.id === 9000)).toBeUndefined();
     // Its row stays in the save, and its number isn't used again.
     expect(new AdventureSave(db).load().nextThing).toBeGreaterThan(9000);
+  });
+  it('gives back what an item that left the game was made of, once, and keeps the item in the save', () => {
+    const land = WORLDS.gear, map = LANDS[land](), open = () => { room = new Room(map, new Save(db), () => now, new WildSave(db, land), { save: new AdventureSave(db), testing: false, gear: true, random: () => 0.5 }); };
+    open();
+    db.run("INSERT INTO adventure_bags (player, item, count) VALUES ('ada', 'pincushion', 2), ('ada', 'branch', 3), ('ada', 'root_knot', 1)");
+    db.run("INSERT INTO adventure_things (id, kind, x, z, state) VALUES (90000, 'storage_chest', 60.5, 60.5, '{\"glow_lantern\":1,\"reed\":2}'), (90001, 'loot', 61.5, 60.5, '{\"item\":\"fiddlehead\",\"count\":1,\"placed\":true}')");
+    const look = () => {
+      open(); const ada = join('Ada'), { things } = ada.last('welcome')!.adventure!;
+      steps(2);
+      return { bag: ada.last('bag')?.bag ?? ada.last('welcome')!.adventure!.bag, chest: things.find(t => t.id === 90000)!.state, piles: things.filter(t => t.kind === 'loot').map(t => [t.state.item, t.state.count]).sort() };
+    };
+    for (let i = 0; i < 2; i++) {
+      const { bag, chest, piles } = look();
+      expect(bag).toMatchObject({ branch: 8, moon_moss: 2, thistle_tuft: 8, soft_fur: 4 });
+      expect(chest).toMatchObject({ glow_gem: 3, reed: 5 });
+      expect(piles).toEqual([['glow_gem', 2], ['moon_moss', 2], ['reed', 5]]);
+    }
+    expect(db.run("SELECT count FROM adventure_bags WHERE item = 'pincushion'")).toEqual([{ count: 2 }]);
   });
   it('takes everything or nothing', () => {
     let result: unknown[] = [];
@@ -90,7 +108,7 @@ describe('things and Use', () => {
     expect(cy.last('thing')!.thing.state.lit).toBe(false);
   });
   it('ignores Use from too far away, and items you do not have', () => {
-    const ada = join('Ada'), { players, adventure } = ada.last('welcome')!, me = players[0]!, lamp = adventure!.things.find(t => t.kind === 'wim_lantern')!;
+    const ada = join('Ada'), { players, adventure } = ada.last('welcome')!, me = players[0]!, lamp = adventure!.things.find(t => t.kind === 'ruin')!;
     expect(Math.hypot(lamp.x - me.x, lamp.z - me.z)).toBeGreaterThan(USE_REACH);
     ada.say({ t: 'use', id: 999 }); ada.say({ t: 'useItem', item: 'gem_seed', x: me.x, z: me.z });
     expect(ada.last('thing')).toBeUndefined();

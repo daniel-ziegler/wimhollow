@@ -10,11 +10,30 @@ const color = (c: number) => new THREE.Color(c);
 /** A stone with clear sides. */
 const cut = (shape: THREE.BufferGeometry, tones: Tones, paint?: Parameters<typeof soft>[2]) => soft(faceted(shape), tones, paint);
 
-/** Three cattails with long leaves. */
-export const reed = () => one(
-  ...([[-0.1, 0.4, 0.17, 0], [0.03, 0.5, -0.03, 0.03], [0.13, 0.36, -0.24, -0.02]] as const).flatMap(([x, y, lean, z]) => [round(tube([[x * 0.35, 0, z], [x * 0.8, y * 0.5, z], [x, y - 0.09, z], [x * 1.15, y + 0.11, z]], () => 0.014, 8, 7), [0x6f7a3c, 0xb3b862, 0xdcd98a]), round(new THREE.CapsuleGeometry(0.041, 0.12, 6, 14), [0x5e3230, 0x9c5a3e, 0xc98a5c], [x * 1.03, y, z], [0, 0, lean * 0.6])]),
-  ...([[-0.05, 0.42, 0.5], [0.06, 0.38, -0.55], [0.0, 0.3, 0.95], [0.02, 0.27, -1.0]] as const).map(([x, long, lean]) => round(petal({ long, wide: 0.06, thick: 0.014, bend: 0.2, belly: 0.3, tip: 1.8, rows: 8 }), [0x7a8240, 0xbdc26a, 0xe4e196], [x, 0, 0.03], [0, 0, lean], 1, veined)),
-);
+/** What stands in a clump of reeds, from the back to the front, on a drawing 512 wide and high that begins at the bottom: where it grows, how far its tip leans, how tall and wide it is and how light. */
+const REEDS: readonly (readonly [x: number, up: number, lean: number, tall: number, wide: number, light: number])[] = [
+  [328, 23, 60, 395, 18, 0.75], [308, 37, 78, 285, 14, 0.78], [284, 22, 12, 442, 19, 0.8], [307, 44, 17, 290, 19, 0.83], [271, 29, 43, 360, 21, 0.86], [319, 24, 15, 415, 21, 0.88], [228, 37, -53, 459, 16, 0.91], [288, 26, 45, 416, 16, 0.94],
+  [186, 51, -82, 459, 22, 0.96], [255, 31, 31, 287, 18, 0.99], [223, 21, -12, 385, 17, 1.02], [271, 38, 38, 424, 20, 1.04], [235, 27, 17, 443, 17, 1.07], [233, 16, -27, 418, 18, 1.1], [296, 36, -6, 350, 17, 1.12],
+], HEADS = [[178, 34, 384], [262, 40, 440], [340, 26, 366]] as const;
+const LEAVES: Tones = [0x2f7446, 0x4a9a54, 0x72b562], TUFT: Tones = [0x3f8a4c, 0x5fa855, 0x83bf62], HEAD: Tones = [0x6e3a2e, 0xa35a3c, 0xc98558];
+/** A clump of slim leaves with three cattails, as reeds always looked at the water. Flat, because everyone sees it from the front. */
+export const reed = () => {
+  const wide = 0.72 / 512, high = 0.84 / 512;
+  /** Its middle and half its width at any height: a leaf bends more the higher it gets, and ends in a point. */
+  const blade = (x: number, up: number, lean: number, tall: number, w: number, z: number, light: number, tones: Tones) => {
+    const shape = rings(7, 6, (t, a) => {
+      const q = 1 - t, left = q * q * (x - w / 2) + 2 * t * q * (x - w / 2 + lean * 0.2) + t * t * (x + lean), right = q * q * (x + w / 2) + 2 * t * q * (x + w / 2 + lean * 0.35) + t * t * (x + lean);
+      return V(((left + right) / 2 - 256 + Math.cos(a) * (right - left) / 2) * wide, (up + tall * t * (2 - t * 0.9) / 1.1) * high, z - Math.sin(a) * 0.006 * (1 - t));
+    }, (t, a) => V(Math.cos(a), t, -Math.sin(a)));
+    return thin(round(shape, tones, O, O, 1, c => times(c, light * (0.66 + 0.5 * c.l.y))));
+  };
+  return one(...REEDS.map(([x, up, lean, tall, w, light], i) => blade(x, up, lean, tall, w * 1.15, (i - 8) * 0.011, light, LEAVES)),
+    ...HEADS.flatMap(([x, up, tall], i) => { const z = 0.085 + i * 0.022; return [blade(x, up, 4, tall, 9, z, 0.95, LEAVES), thin(round(new THREE.CapsuleGeometry(0.0185, 0.105, 5, 10), HEAD, [(x + 3 - 256) * wide, (up + tall - 40) * high, z]))]; }),
+    // Grass around its foot, so that it grows out of the ground and doesn't stand on it.
+    ...Array.from({ length: 13 }, (_, i) => { const side = (i - 6) / 6, own = (i * 0.618) % 1; return blade(256 + side * 125, 4 + 26 * side * side, side * 40 + (own - 0.5) * 36, 60 + 70 * own, 20, 0.15 - 0.06 * side * side + own * 0.02, 0.92 + 0.16 * own, TUFT); }));
+};
+/** With a finer line around it, for what is slim. */
+function thin(shape: THREE.BufferGeometry) { const out = shape.getAttribute('aOut'); for (let i = 0; i < out.count; i++) out.setXYZ(i, out.getX(i) * 0.5, out.getY(i) * 0.5, out.getZ(i) * 0.5); return shape; }
 /** A cushion of pale moss, grown in the shape of a moon. */
 export const moonMoss = () => {
   const spot = (a: number, r: number) => [-Math.cos(a) * r + 0.07, Math.sin(a) * r + 0.25] as const, knobs = Array.from({ length: 13 }, (_, i) => { const t = i / 12, a = -1.95 + t * 3.9, [x, y] = spot(a, 0.17); return [x, y, 0.035 + 0.066 * Math.sin(Math.PI * t) ** 0.8] as const; });

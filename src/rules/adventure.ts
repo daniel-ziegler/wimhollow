@@ -3,13 +3,15 @@
 import { Attempts, type AttemptKeep } from './attempts';
 import { USE_REACH, USE_SLACK } from './config';
 import { FEATURES, type Feature, type FeatureName } from './features';
+import { settled, slotsOf } from './features/bag';
 import { leave } from './features/storage';
-import { holds, listItems, roomFor, type ItemId, type Items, type RecipeId } from './items';
+import type { GoneId } from './gone-items';
+import { holds, listItems, isPast, roomFor, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
 import { spotFor, type Place } from './spots';
 import type { Think } from './talks';
-import { thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
+import { farFrom, thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
 import type { Player, World } from './world';
 
 export type Note = string | number | boolean | null | Note[] | { [key: string]: Note };
@@ -17,6 +19,8 @@ export type Note = string | number | boolean | null | Note[] | { [key: string]: 
 export interface SavedAdventure {
   things: Thing[]; nextThing: number;
   bags: [player: string, item: ItemId, count: number][];
+  /** What people have that is no longer in the game, see gone-items.ts. */
+  gone?: [player: string, item: GoneId, count: number][];
   recipes: RecipeId[];
   notes: [key: string, value: Note][];
 }
@@ -32,6 +36,9 @@ export interface Host {
   tell(message: ServerMessage, to?: Player): void;
   /** Saves and shows ground that lost its brush. */
   cleared(chunks: Cleared[]): void;
+  /** Saves and shows that a tree or bush is gone, and that some are back. */
+  felled?(id: number): void;
+  grown?(ids: number[]): void;
   /** Each of these is written down at once. */
   keep: {
     thing(thing: Thing): void;
@@ -57,6 +64,7 @@ const STARTS_AGAIN_AFTER = 10 * 60_000;
 
 export class Adventure {
   private readonly bags = new Map<string, Items>();
+  private readonly gone = new Map<string, Partial<Record<GoneId, number>>>();
   private readonly recipes: Set<RecipeId>;
   private readonly notes: Map<string, Note>;
   private readonly features: readonly Feature[];
@@ -67,10 +75,11 @@ export class Adventure {
   /** How people go about the puzzles, for tuning them later. Nothing in the game may depend on it. */
   readonly attempts: Attempts;
 
-  /** testing: whether to add the tools that hand out anything. gear: whether this world has gear, roles and levels. */
-  constructor(private readonly world: World, saved: SavedAdventure, private readonly host: Host, readonly testing: boolean, readonly gear = false) {
+  /** testing: whether to add the tools that hand out anything. gear: whether this world has gear, roles and levels. intro: whether it begins with the longer first trail. */
+  constructor(private readonly world: World, saved: SavedAdventure, private readonly host: Host, readonly testing: boolean, readonly gear = false, readonly intro = false) {
     for (const thing of saved.things) this.land.putThing(thing);
     for (const [player, item, count] of saved.bags) this.bags.set(player, { ...this.bags.get(player), [item]: count });
+    for (const [player, item, count] of saved.gone ?? []) this.gone.set(player, { ...this.gone.get(player), [item]: count });
     this.recipes = new Set(saved.recipes);
     this.notes = new Map(saved.notes);
     this.nextThing = saved.nextThing;
@@ -91,18 +100,25 @@ export class Adventure {
   get think() { return this.host.think; }
   get land(): Land { return this.world.land; }
   get players(): ReadonlyMap<number, Player> { return this.world.players; }
+  /** Whether their next steps begin a dash. */
+  dashComes(player: Player): boolean { return this.world.dashComes(player); }
+  /** Where their dash will take them. */
+  dashEnds(player: Player): { x: number; z: number } { return this.world.dashEnds(player); }
   get things(): ReadonlyMap<number, Thing> { return this.land.things; }
   thingsOf(kind: ThingKind): Thing[] { return [...this.things.values()].filter(t => t.kind === kind); }
   /** The same person next time too, unlike player.id. Use it in the key of a note about one person. */
   key(player: Player) { return nameKey(player.name); }
 
   bag(player: Player): Readonly<Items> { return this.bags.get(this.key(player)) ?? {}; }
+  /** What someone has in the save that is no longer in the game. Only for given-back.ts. */
+  goneOf(player: Player): Readonly<Partial<Record<GoneId, number>>> { return this.gone.get(this.key(player)) ?? {}; }
   /** With take(), the only way that a bag changes. What doesn't fit lands on the ground beside them, so nothing is lost. */
   give(player: Player, items: Items) {
-    const fits: Items = {}, rest: Items = {}, bag = { ...this.bag(player) };
+    const fits: Items = {}, rest: Items = {};
+    let bag = this.bag(player), slots = slotsOf(this, player);
     for (const [item, count] of listItems(items)) {
-      const some = Math.min(count, roomFor(bag, item));
-      if (some > 0) { fits[item] = some; bag[item] = (bag[item] ?? 0) + some; }
+      const some = Math.min(count, roomFor(bag, item, slots.bar));
+      if (some > 0) { const next = { ...bag, [item]: (bag[item] ?? 0) + some }; fits[item] = some; slots = settled(this, next, slots, bag); bag = next; }
       if (some < count) rest[item] = count - some;
     }
     this.changeBag(player, fits, 1);
@@ -127,7 +143,9 @@ export class Adventure {
     this.host.tell({ t: 'bag', bag }, player);
   }
 
-  knows(recipe: RecipeId) { return this.recipes.has(recipe); }
+  knows(recipe: RecipeId) { return this.recipes.has(recipe) && !isPast(recipe); }
+  /** Also of a recipe that the newer kind of gear left out. Only for older-gear.ts. */
+  knew(recipe: RecipeId) { return this.recipes.has(recipe); }
   /** Teaches everyone. Returns false if they knew it already. */
   learn(recipe: RecipeId): boolean {
     if (this.recipes.has(recipe)) return false;
@@ -136,6 +154,9 @@ export class Adventure {
     this.host.tell({ t: 'learned', recipe });
     return true;
   }
+
+  /** Only for pages made for trying. It isn't told to anyone, and a save would keep the recipe. */
+  forget(recipe: RecipeId) { this.recipes.delete(recipe); }
 
   /**
    * Where a new thing would stand if someone asks for it at a point, or null if there is no room.
@@ -166,6 +187,10 @@ export class Adventure {
     const chunks = this.land.map.wild ? this.land.clear(Math.floor(x), Math.floor(z)) : [];
     if (chunks.length) this.host.cleared(chunks);
   }
+  /** Takes away a tree or bush of the land, for walking too. A tree leaves its stump. */
+  fell(id: number) { if (this.land.felled.has(id)) return; this.land.felled.add(id); this.host.felled?.(id); }
+  /** Puts those back that were felled. */
+  regrow(ids: readonly number[]) { const back = ids.filter(id => this.land.felled.delete(id)); if (back.length) this.host.grown?.(back); }
   private shareThing(thing: Thing) {
     this.host.keep.thing(thing);
     this.host.tell({ t: 'thing', thing });
@@ -181,10 +206,14 @@ export class Adventure {
   news(feature: FeatureName, news: Note, to?: Player) { this.host.tell({ t: 'news', feature, news }, to); }
   /** Puts someone somewhere else at once, or as near as there is room. */
   moveTo(player: Player, x: number, z: number) { this.world.moveTo(player, x, z); }
+  /** Lets an attack carry someone this far, in tiles, for so many steps. Their browser sends the steps, and walls and water still stop them. later: how much of it is for after the first blow. */
+  lunge(player: Player, tiles: number, steps: number, later = 0) { player.lunge = { left: tiles, steps, later }; }
+  /** Takes someone along with something that moves, such as a canoe. Call it on every step. Until it ends their own steps do nothing. */
+  carry(player: Player, x: number, z: number, facing: number) { this.world.carry(player, x, z, facing); }
 
   // ---- for whoever runs the world ----
   /** What someone needs to know when they arrive. */
-  welcome(player: Player) { return { things: [...this.things.values()], bag: this.bag(player), recipes: [...this.recipes] }; }
+  welcome(player: Player) { return { things: [...this.things.values()], bag: this.bag(player), recipes: [...this.recipes].filter(id => !isPast(id)) }; }
   /** Call after the welcome is sent. */
   joined(player: Player) { for (const feature of this.features) this.guarded(feature, 'joined', () => feature.joined?.(this, player)); }
   left(player: Player) {
@@ -222,7 +251,7 @@ export class Adventure {
       case 'use': {
         const thing = this.things.get(message.id);
         // Someone else may have been quicker, or it is just out of reach here. Neither needs a message.
-        if (!thing || useWord(thing) === null || Math.hypot(thing.x - player.x, thing.z - player.z) > USE_REACH + USE_SLACK) return;
+        if (!thing || useWord(thing) === null || farFrom(thing, player) > USE_REACH + USE_SLACK) return;
         const users = this.features.filter(f => f.use?.[thing.kind]);
         for (const feature of users) this.guarded(feature, `use ${thing.kind}`, () => feature.use![thing.kind]!(this, player, thing));
         if (!users.length) this.say(player, 'This does nothing yet.');

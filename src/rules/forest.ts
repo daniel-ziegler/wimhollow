@@ -3,7 +3,9 @@
 //
 // Trees keep their number for good, and saves hold those numbers. So once people have changed a world grown by this
 // code, don't change what it grows: copy it, change the copy, and give that a new name in lands.ts.
+import { listsKnown } from './ahead';
 import type { Coast } from './coast';
+import type { River } from './brook';
 import type { Deck } from './decks';
 import { seeded, type Scenery, type Tile, type WorldMap } from './map';
 
@@ -44,8 +46,14 @@ export interface Wild {
   deep?(x: number, z: number): number;
   /** Bridges and stones that people walk on over water. */
   decks?: readonly Deck[];
+  /** The river that runs through the Boulder Brook, on land where it winds. */
+  river?: River;
   /** Where the land ends in the sea, on land that is an island. */
   coast?: Coast;
+  /** Nothing grows here but grass and daisies. */
+  plain?: true;
+  /** But trees stand on it, so the page makes their shapes. */
+  trees?: true;
   /** What stands in one chunk. */
   scenery(cx: number, cz: number): Scenery[];
 }
@@ -113,8 +121,8 @@ export function forest(seed: number, size = 128): WorldMap {
   };
 
   const tiles: Tile[] = [], all: Scenery[] = [];
-  for (let z = 0; z < size; z++) for (let x = 0; x < size; x++)
+  if (!listsKnown()) for (let z = 0; z < size; z++) for (let x = 0; x < size; x++)
     tiles.push(shore(x + 0.5, z + 0.5) < -0.1 ? 'water' : path(x + 0.5, z + 0.5) < 1 ? 'path' : 'grass');
-  for (let cz = 0; cz < chunks; cz++) for (let cx = 0; cx < chunks; cx++) all.push(...scenery(cx, cz));
+  if (!listsKnown()) for (let cz = 0; cz < chunks; cz++) for (let cx = 0; cx < chunks; cx++) all.push(...scenery(cx, cz));
   return { size, tiles, scenery: all, spawn, wild: { path, shore, woods, scenery } };
 }

@@ -2,6 +2,7 @@
 // Everything in the first part stays where it is. There is more room between things here, for walking and for whoever lives there.
 //
 // Like forest.ts, this may only use + - * / and square roots, because every browser and the server must grow the same.
+import { listsKnown } from './ahead';
 import { CHUNK, noise, type Wild } from './forest';
 import { GREEN_TOP, lowParts, ODD_RADIUS, seenFrom, spotAt, TREE_LOOKS, VINE_WIDE, worn, type Spot, type VINE } from './hollow';
 import { seeded, type Scenery, type Tile, type WorldMap } from './map';
@@ -74,7 +75,7 @@ export function withHollowBeyond(land: WorldMap): WorldMap {
   /** Only on the new ground: not where the first part already is, and not on the path. */
   const open = (x: number, z: number) => beyond(x, z) > 0.55 && first(x, z) < 0.4 && old.path(x, z) > 2.4;
   const shows = (s: Scenery) => s.kind === 'odd' || (s.kind === 'mushroom' && s.size > 0.9);
-  for (let tries = 0; tries < 5200; tries++) {
+  for (let tries = 0; tries < 5200 && !listsKnown(); tries++) {
     const r = (random() * 2 - 1) * 48, u = (random() * 2 - 1) * 48, look = Math.floor(random() * TREE_LOOKS), big = 0.95 + random() * 0.4, { x, z } = spotAt(at, r, u);
     if (!open(x, z) || pools(x, z) < 1.8 || !clear(r, u, 2, 4.6) || !room(x, z, 1.5)) continue;
     // Close together along the rim, so that it is a wood you go into, and farther apart inside.
@@ -83,13 +84,13 @@ export function withHollowBeyond(land: WorldMap): WorldMap {
     if (found.some(s => { if (!shows(s)) return false; const [right, up] = seenFrom(at, s.x, s.z); return Math.abs(r - right) < 2.8 && up > u && up - u < 7; })) continue;
     add('hollowtree', r, u, 0.42 * big, big, look);
   }
-  for (let tries = 0, bushes = 0; tries < 1600 && bushes < 70; tries++) {
+  for (let tries = 0, bushes = 0; tries < 1600 && bushes < 70 && !listsKnown(); tries++) {
     const r = (random() * 2 - 1) * 47, u = (random() * 2 - 1) * 47, big = 0.8 + random() * 0.45, { x, z } = spotAt(at, r, u);
     if (!open(x, z) || pools(x, z) < 1.5 || !clear(r, u, 0.9, 0.9) || !room(x, z, 1.35)) continue;
     add('bush', r, u, 0.45 * big, big, 1 + Math.floor(random() * 3));
     bushes++;
   }
-  for (let tries = 0, rocks = 0; tries < 300 && rocks < 12; tries++) {
+  for (let tries = 0, rocks = 0; tries < 300 && rocks < 12 && !listsKnown(); tries++) {
     const r = (random() * 2 - 1) * 42, u = (random() * 2 - 1) * 42, big = 0.9 + random() * 0.45, { x, z } = spotAt(at, r, u);
     if (!open(x, z) || pools(x, z) < 1.2 || !clear(r, u, 0.7, 0.7) || !room(x, z, 1.2)) continue;
     add('rock', r, u, 0.5 * big, big);
@@ -111,6 +112,6 @@ export function withHollowBeyond(land: WorldMap): WorldMap {
     const x = (i % size) + 0.5, z = Math.floor(i / size) + 0.5;
     return beyond(x, z) <= 0 || first(x, z) > 0 ? tile : shore(x, z) < -0.1 ? 'water' : tile === 'path' ? 'path' : 'grass';
   }), scenery: Scenery[] = [];
-  for (let cz = 0; cz < chunks; cz++) for (let cx = 0; cx < chunks; cx++) scenery.push(...wild.scenery(cx, cz));
+  if (!listsKnown()) for (let cz = 0; cz < chunks; cz++) for (let cx = 0; cx < chunks; cx++) scenery.push(...wild.scenery(cx, cz));
   return { ...land, tiles, scenery, wild };
 }

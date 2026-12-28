@@ -4,12 +4,13 @@ import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import type { Game } from '../../game';
 import { goalsOf, type Place } from '../../goals';
 import { heightAt } from '../mountain/ground';
+import { BEHIND } from '../ink';
 import { LOOK_FROM, RIGHT, UP } from '../ruin/picture';
 import type { FeatureView, Scene } from './scene';
 import { BLUE, GLOW, PAINT, PALE, rgb } from './wim';
 
 /** At most this many fireflies, only for places up to `SEEN` tiles away, and how often to look which places those are, in milliseconds. */
-const MOST = 80, SEEN = 26, EVERY = 400;
+const MOST = 120, SEEN = 26, EVERY = 400;
 /** Seconds that one lives, at least and at most, how far its glow reaches in tiles, and how many there are for each one that a place asks for. */
 const LIFE = [2.6, 4.2] as const, SIZE = [0.15, 0.25] as const, MORE = 1.8;
 /** How far one strolls to the side, and up and down, in tiles. */
@@ -21,12 +22,13 @@ interface Firefly { x: number; y: number; z: number; age: number; life: number; 
 const between = ([low, high]: readonly [number, number]) => low + Math.random() * (high - low);
 
 /** Round lights on cards that face the camera: a pale heart, a rim of deeper blue that keeps it clear by day, when light alone washes out, and a soft glow. */
-class Lights {
+export class Lights {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private readonly spots = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
   private readonly shown = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1);
 
-  constructor() {
+  /** hidden: only what something hides shows, on top of that. */
+  constructor(hidden = false) {
     const flat = new THREE.PlaneGeometry(2, 2), shape = new THREE.InstancedBufferGeometry();
     shape.index = flat.index; shape.setAttribute('position', flat.getAttribute('position')); shape.setAttribute('aSpot', this.spots); shape.setAttribute('aShown', this.shown); shape.instanceCount = 0;
     this.mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({
@@ -38,6 +40,7 @@ class Lights {
           float heart = smoothstep(.3 + px, .3 - px, d), rim = smoothstep(.46, .28, d)*.85, far = 1. - max(d - .3, 0.)/.7, glow = far*far*.9;
           vec4 c = vec4(mix(mix(uPale, vec3(1.), .5), uBlue, smoothstep(.12, .32, d)), 1.)*heart;
           c += vec4(uBlue*uBlue, 1.)*rim*(1. - c.a); c += vec4(uGlow, .7)*glow*(1. - c.a); o = c*vShown; }`,
+      ...(hidden && BEHIND),
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.visible = false;
   }

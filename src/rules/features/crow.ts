@@ -24,15 +24,12 @@ export const FOOD = { garden: 'golden_acorn', cairns: 'rose_truffle' } as const 
 /**
  * The furrows that it marks, one for each acorn, by their number in the board's `lines`. `answer` is the only fence that works, corner by corner, and says which marks are pegs.
  * The order decides how strong the hints are. First come furrows without a fence, chosen so that every acorn saves some work and none gives much away. At the last garden
- * someone who starts to draw and backs out at each dead end has 321 stretches to try, and after each acorn 217, 212, 110, 56, 26, 24, 16, 8, 2 and 0. Pegs come only after
+ * someone who starts to draw and backs out at each dead end has 71 stretches to try, and after each acorn 56, 42, 33, 25, 19 and so on down to the 9 of the fence itself. Pegs come only after
  * those, because some of them give everything away. A board that changes needs a new list, and `clues` in saved worlds only counts how many were given.
  */
 export const CLUES: { readonly [garden: string]: { readonly answer: readonly number[]; readonly order: readonly number[] } } = {
   pen: { answer: [10, 8, 3, 0, 1, 2, 5, 6, 12], order: [9, 2, 16, 18, 10, 3, 0, 1, 8, 12, 5] },
-  grove: {
-    answer: [26, 19, 20, 27, 9, 10, 11, 18, 16, 17, 22, 25, 8, 7, 6, 5, 12, 13, 21, 15, 14, 4, 3, 0],
-    order: [16, 2, 11, 19, 18, 43, 37, 13, 1, 0, 3, 35, 39, 9, 10, 38, 20, 17, 25, 31, 22, 7, 6, 5, 36, 42, 32, 41, 12, 40, 24, 15, 14],
-  },
+  glen: { answer: [11, 4, 3, 2, 9, 17, 5, 1, 0, 6], order: [8, 16, 18, 10, 24, 1, 4, 7, 11, 12, 14, 20, 22, 28, 6, 0, 5, 23, 13, 2, 3, 15] },
 };
 export interface Clue { line: number; /** Whether the fence goes there. */ fence: boolean }
 /** The marks in a garden, in the order they came. */

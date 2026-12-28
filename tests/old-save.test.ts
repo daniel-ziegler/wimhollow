@@ -1,6 +1,15 @@
 // A world that people already live in has to open after every change to UPGRADES. A broken one can't be undone.
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
+import { LANDS, WORLDS } from '../src/rules/lands';
+import type { Items } from '../src/rules/items';
+import { unpack } from '../src/rules/patchwork';
+import { wornBy } from '../src/rules/features/gear';
+import { boardOf } from '../src/rules/features/patchwork';
+import { buildOf } from '../src/rules/features/build';
+import { contents } from '../src/rules/features/storage';
+import { AdventureSave } from '../src/server/adventure-save';
+import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
 
 it('opens a save from version 1 with people and things in it, and keeps them', () => {
@@ -28,3 +37,51 @@ it('opens a save from version 1 with people and things in it, and keeps them', (
   expect(save.objects()).toMatchObject([{ id: 1, kind: 'crate', x: 60, z: 60 }, { id: 2, kind: 'lantern', x: 62, z: 60 }]);
   expect(save.player('ada')).toMatchObject({ name: 'Ada', x: 60.5, z: 61.5 });
 });
+
+it('exchanges gear from before the pendants held energy, once, and loses nothing', () => {
+  const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
+  const map = LANDS[WORLDS.gear]();
+  let now = 1e12;
+  const heard: string[] = [];
+  const open = (...names: string[]) => {
+    const room = new Room(map, new Save(db), () => now, undefined, { save: new AdventureSave(db), testing: true, gear: true, random: () => 0.5 });
+    for (const name of names) room.connect({ send: m => { heard.push(m); }, close: () => {} }).message(JSON.stringify({ t: 'hello', name }));
+    const adventure = room['adventure']!, step = () => { for (let i = 0; i < 20; i++) { now += 50; room.step(); } };
+    step();
+    return { adventure, step, who: (name: string) => [...adventure.players.values()].find(p => p.name === name)! };
+  };
+  const first = open('Ada', 'Ben', 'Cleo').adventure;
+  const save = new AdventureSave(db), bagOf = (key: string, items: Items) => { for (const [item, count] of Object.entries(items)) save.bag(key, item as keyof Items, count); };
+  bagOf('ada', { needle: 1, moonsliver: 1, silver_knives: 1, buckle: 1, fire_pendant: 1, life_pendant: 1, leather_boots: 1, ladybird: 1, wooden_quiver: 1, birch_wood: 5 });
+  save.note('gear:ada', { weapon: 'moonsliver', offhand: 'silver_knives', boots: 'leather_boots', pendant: 'fire_pendant' });
+  save.note('patchwork:board:ada', { patch: [3, 2, 0], spaces: [], pieces: [['moonsliver', 2, 1, 0], ['silver_knives', 3, 1, 0], ['leather_boots', 5, 2, 0], ['fire_pendant', 1, 2, 0], ['ladybird', 4, 2, 0], ['buckle', 2, 0, 0]] });
+  bagOf('ben', { acorn_shield: 1, thorn_sword: 1 });
+  save.note('gear:ben', { weapon: null, offhand: 'acorn_shield', boots: null, pendant: null });
+  // Her only pocket beside the sword is taken, so the sword loses its lightning, and she hears why.
+  bagOf('cleo', { needle: 1, moonsliver: 1, lightning_pendant: 1, ladybird: 1 });
+  save.note('gear:cleo', { weapon: 'moonsliver', offhand: null, boots: null, pendant: 'lightning_pendant' });
+  save.note('patchwork:board:cleo', { patch: [3, 2, 0], spaces: [], pieces: [['moonsliver', 2, 1, 0], ['lightning_pendant', 1, 2, 0], ['ladybird', 3, 2, 0]] });
+  save.recipe('lightning_pendant'); save.note('teaches:needle', true);
+  const { id } = first.add('storage_chest', 60.5, 60.5, { fire_pendant: 2, fire_patch: 1, branch: 3 });
+  first.add('loot', 62.5, 60.5, { item: 'buckle', count: 1 });
+
+  for (let times = 0; times < 2; times++) {
+    const { adventure, who } = open('Ada', 'Ben', 'Cleo'), ada = who('Ada'), ben = who('Ben'), bag = adventure.bag(ada);
+    expect(bag).toMatchObject({ needle: 1, moonsliver: 1, leather_boots: 1, ladybird: 1, knife_patch: 1, fire_patch: 1, fireball_patch: 1, life_patch: 1, healing_patch: 1, yellow_pendant: 1, birch_wood: 7, reed: 3, stone: 4, wobble_stone: 2, beeswax: 1 });
+    for (const item of ['silver_knives', 'buckle', 'fire_pendant', 'life_pendant', 'wooden_quiver'] as const) expect(bag[item]).toBeUndefined();
+    expect(wornBy(adventure, ada)).toEqual({ weapon: 'moonsliver', offhand: null, boots: 'leather_boots', pendant: 'yellow_pendant' });
+    // The sword still burns, and the patch that was there still lies there.
+    expect(buildOf(adventure, ada).slots.weapon?.elements).toEqual(['fire']);
+    expect(boardOf(adventure, ada).pieces.map(p => p.item)).toEqual(expect.arrayContaining(['ladybird', 'fire_patch', 'yellow_pendant']));
+    expect(wornBy(adventure, ben).weapon).toBe('acorn_shield');
+    expect(contents(adventure.things.get(id)!)).toEqual({ fire_patch: 3, fireball_patch: 2, branch: 3 });
+    expect(adventure.thingsOf('loot').map(t => t.state.item).sort()).toEqual(['beeswax', 'stone', 'wobble_stone']);
+    expect(adventure.knows('lightning_pendant')).toBe(false);
+    for (const recipe of ['bolt_patch', 'glass_bead', 'yellow_pendant'] as const) expect(adventure.knows(recipe), recipe).toBe(true);
+    expect(adventure.bag(who('Cleo'))).toMatchObject({ lightning_patch: 1, bolt_patch: 1, yellow_pendant: 1, ladybird: 1 });
+    expect(heard.filter(m => m.includes('Your Silver Sword has no element')).length).toBe(times + 1);
+    const was = adventure.recall('olderGear:before:ada') as unknown as { bag: Items; gear: unknown; board: unknown };
+    expect(was.bag).toMatchObject({ fire_pendant: 1, buckle: 1 });
+    expect(unpack(was.board)?.pieces.length).toBe(6);
+  }
+}, 60_000);

@@ -8,7 +8,7 @@ import { clothUrl } from './pictures';
 
 const PARTS = import.meta.glob('./items/parts/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 /** Long weapons, lying with the handle on the left in items/parts/, and how many squares they lie along. */
-const LONG: { readonly [I in ItemId]?: number } = { greatsword: 4, frostfang: 4, thorn_sword: 3, moonsliver: 3, bloom_staff: 3, cloud_staff: 3, storm_staff: 4, edelweiss_spear: 3, willow_bow: 3, ramhorn_bow: 3 };
+const LONG: { readonly [I in ItemId]?: number } = { greatsword: 4, frostfang: 4, thorn_sword: 3, moonsliver: 3, bloom_staff: 3, cloud_staff: 3, storm_staff: 4, edelweiss_spear: 4, willow_bow: 3, ramhorn_bow: 3 };
 
 /** How much of its squares a picture fills. */
 const scale = 0.84;
@@ -25,6 +25,8 @@ export function shapedArt(placed: Placed, cells: readonly Cell[] = cellsOf(place
     // A cherry on each square. They stay upright.
     case 'twin_cherry': return `${part(cherry, 0, q * 0.7, 1)}${part(cherry, 1, q * 0.7, 1)}`;
     case 'leather_boots': case 'clover_boots': { const url = placed.item === 'leather_boots' ? leatherBoot : cloverBoot; return part(url, 0, q * 0.72) + part(url, 1, q * 0.72); }
+    // A bead on each square, on one thread. They stay upright.
+    case 'bead_string': case 'bead_corner': { const line = `M${cells.map((_, i) => mid(i).join(' ')).join('L')}`, thread = (color: string, wide: number) => `<path d="${line}" fill="none" stroke="${color}" stroke-width="${wide}" stroke-linecap="round" stroke-linejoin="round"/>`; return thread('#4b2f3f', 10) + thread('#ffd23f', 5) + cells.map((_, i) => part(clothUrl('glass_bead')!, i, q * 0.7)).join(''); }
     // These have a picture as large as their squares, which turns along.
     case 'harvest_sickle': case 'forked_twig': {
       const wide = placed.item === 'forked_twig' ? 3 : 2, xs = cells.map(c => c[0]), ys = cells.map(c => c[1]), x = (Math.min(...xs) + Math.max(...xs) + 1) / 2 * q, y = (Math.min(...ys) + Math.max(...ys) + 1) / 2 * q;

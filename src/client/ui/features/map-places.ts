@@ -17,7 +17,7 @@ export interface MapPlace {
   /** One from map-icons.ts. */
   icon: IconName;
   name: string;
-  /** One short sentence under the name, such as what wakes a boss. Leave it out when the name says enough, and never give away a puzzle. */
+  /** One short sentence under the name, for flavor. Leave it out when the name says enough, and never give away a puzzle or what wakes a boss. */
   line?: string;
   /** A bigger icon. */
   boss?: true;
@@ -30,9 +30,9 @@ export interface MapPlace {
 const REGION_ICONS: { readonly [K in ImpKind]?: IconName } = { imp: 'camp', cub: 'thistle', hive: 'honey', totter: 'caps', whirl: 'spin', bellstilt: 'bell' };
 /** Each gives the places of one kind, as they are now. It is asked 10 times a second, so keep it quick. Where two icons would lie on top of each other, only the one that comes first here shows. */
 export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
-  ({ gear, land: { map: { mantis } } }) => (gear && mantis ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'A Golden Thimble wakes her.', boss: true }] : []),
-  ({ gear, land: { map: { ram } } }) => (gear && ram ? [{ x: ram.x, z: ram.z, icon: 'bellwether', name: 'The Bellwether', line: 'A Sky Bell wakes it.', boss: true }] : []),
-  ({ gear, land: { map: { boss } } }) => (boss ? [{ x: boss.x, z: boss.z, icon: 'wartlock', name: 'The Wartlock', line: gear ? 'A Waking Coal wakes it.' : 'A sword wakes it.', boss: true }] : []),
+  ({ gear, land: { map: { mantis } } }) => (gear && mantis ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'Someone sleeps in all that silk.', boss: true }] : []),
+  ({ gear, land: { map: { ram } } }) => (gear && ram ? [{ x: ram.x, z: ram.z, icon: 'bellwether', name: 'The Bellwether', line: 'It sleeps very deeply.', boss: true }] : []),
+  ({ land: { map: { boss } } }) => (boss ? [{ x: boss.x, z: boss.z, icon: 'wartlock', name: 'The Wartlock', line: 'Something snores in that shell.', boss: true }] : []),
   // The gardens in the forest stay a surprise until the way there opens.
   ({ land: { things } }) => {
     const boards = new Set<unknown>();
@@ -42,7 +42,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   // Worlds with gear have several.
   ({ land: { things } }) => [...things.values()].filter(t => t.kind === 'cairns').map(thing => {
     const { x, z, state: { solved, step } } = thing, place = placeOf(thing), all = puzzlesAt(place), done = all.filter(puzzle => Number(puzzle.split(':')[1] ?? Infinity) < Number(step)).length;
-    return { x, z, icon: 'cairns' as const, name: 'Stone puzzle', faded: solved === true, ...(solved === true ? { line: 'Solved.' } : all.length > 1 && { line: `${done} of ${all.length} solved. Each teaches a recipe.` }) };
+    return { x, z, icon: 'cairns' as const, name: 'Stone puzzle', faded: solved === true, ...(solved === true ? { line: 'Solved.' } : all.length > 1 && { line: `${done} of ${all.length} solved.` }) };
   }),
   // Bright while you can still use them, and pale after that.
   game => { const next = shrineFor(game); return [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: 'shrine', name: 'Shrine', line: used ? 'You have used it.' : 'Level up here once.', wanted: shrine === next, faded: used }; }); },

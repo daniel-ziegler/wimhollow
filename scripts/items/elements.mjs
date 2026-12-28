@@ -1,0 +1,95 @@
+// "node scripts/items/elements.mjs" draws the pictures of the element patches: a round button of felt in the element's color, with a face, and its sign on top.
+// It also draws the two pendants with spirit energy, and the patches that cast a spell. With names, such as fire_patch, it draws only those. A new element needs a line in LOOKS. It needs Playwright with Chromium, which cloud sessions have.
+import { execSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const INK = '#4b2f3f', THREAD = '#fff3d6';
+/** felt, rim: the button. sign: what grows out of it, in a field of 256 by 256 with the button's middle at 128, 160. */
+const LOOKS = {
+  fire: { felt: '#f0743a', rim: '#cf5426', sign: `<path d="M128 12c10 22 36 34 34 62c-1 20-16 32-34 32s-34-13-34-33c0-16 10-22 14-36c5 6 8 9 10 14c8-10 12-24 10-39Z" fill="#ff9a3c"/><path d="M129 58c4 10 15 15 14 28c-1 9-7 14-15 14s-15-6-15-14c0-10 12-15 16-28Z" fill="#ffdf6a"/>` },
+  lightning: { felt: '#8d7bd0', rim: '#6d5fb4', sign: `<path d="M146 8L92 66h30l-14 44l58-62h-32Z" fill="#ffc93f"/>` },
+  life: { felt: '#6fbb5a', rim: '#4b9a45', sign: `<path d="M128 100C70 100 50 62 52 30c44-2 76 22 76 70Z" fill="#a6dc7e"/><path d="M128 100c58 0 78-38 76-70c-44-2-76 22-76 70Z" fill="#8bcf68"/><path d="M118 86C104 66 88 52 70 44M138 86c14-20 30-34 48-42" fill="none" stroke="${THREAD}" stroke-width="4" stroke-dasharray="9 7" stroke-linecap="round"/>` },
+  wind: { felt: '#6cc7bd', rim: '#3f9a94', sign: `<path d="M48 78h104c26 0 30-38 4-40c-14-1-20 12-13 20" fill="none" stroke-width="30"/><path d="M48 78h104c26 0 30-38 4-40c-14-1-20 12-13 20" fill="none" stroke="#f2fffa" stroke-width="16"/><path d="M96 44h22" stroke-width="26"/><path d="M96 44h22" stroke="#f2fffa" stroke-width="12"/>` },
+  shadow: { felt: '#5b3788', rim: '#3a2159', sign: `<path d="M148 6a38 38 0 1 0 18 62a31 31 0 1 1-18-62Z" fill="#a65fe0"/>` },
+  radiance: { felt: '#f6c343', rim: '#d9992b', sign: `<path d="M128 6l11 22 23-11-4 25 25 3-18 17 14 20H77l14-20-18-17 25-3-4-25 23 11Z" fill="#ffe27a"/><circle cx="128" cy="58" r="20" fill="#fff6cf"/>` },
+};
+/** Two threads that go over and under each other, with a knot and loose ends at both sides. */
+const braid = colors => {
+  const at = (x, s) => 62 + s * 17 * Math.sin((x - 40) / 176 * 3 * Math.PI), way = (from, to, s) => Array.from({ length: 13 }, (_, i) => { const x = from + (to - from) * i / 12; return `${i ? 'L' : 'M'}${x.toFixed(1)} ${at(x, s).toFixed(1)}`; }).join('');
+  const piece = (from, to, k) => `<path d="${way(from, to, k ? -1 : 1)}" fill="none" stroke-width="27" stroke-linecap="butt"/><path d="${way(from - 1, to + 1, k ? -1 : 1)}" fill="none" stroke="${colors[k]}" stroke-width="15" stroke-linecap="butt"/>`, part = 176 / 6;
+  // At every crossing the other thread is on top.
+  const pieces = Array.from({ length: 6 }, (_, i) => { const top = Math.floor((i + 1) / 2) % 2; return [1 - top, top].map(k => piece(40 + i * part, 40 + (i + 1) * part, k)).join(''); }).join('');
+  const ends = [-1, 1].map(s => { const x = 128 + s * 92; return colors.map((c, k) => `<path d="M${x} 62l${s * 26} ${k ? 16 : -16}" stroke-width="20"/><path d="M${x} 62l${s * 26} ${k ? 16 : -16}" stroke="${c}" stroke-width="9"/>`).join('') + `<circle cx="${x}" cy="62" r="13" fill="#ffe9b0"/>`; }).join('');
+  // The dot at the top leaves room for the outline, which the felt would cut off otherwise.
+  return `<path d="M128 14v1" stroke="none"/>${pieces}${ends}`;
+};
+/** Those that change what elements do: more stacks, friends, and another way to burn. */
+const PLAIN = {
+  friendship_braid: { felt: '#f4b6bc', rim: '#cf7f8c', sign: braid(['#f0743a', '#6cc7bd']) },
+  acorn_cup: { felt: '#c98a5a', rim: '#96603f', sign: `<path d="M74 40c4 40 26 56 54 56s50-16 54-56Z" fill="#a0683c"/><path d="M90 58h76M100 76h56" stroke="${THREAD}" stroke-width="4" stroke-dasharray="9 7"/><path d="M70 40h116" stroke-width="16" stroke="${INK}"/><path d="M72 40h112" stroke="#c99a63" stroke-width="7"/>` },
+  honey_drop: { felt: '#f0a530', rim: '#c9781c', sign: `<path d="M128 8c16 28 34 42 34 62a34 34 0 0 1-68 0c0-20 18-34 34-62Z" fill="#ffc23d"/><path d="M112 72c0 10 5 16 13 18" fill="none" stroke="#fff3c0" stroke-width="6"/>` },
+  night_owl: { felt: '#4d4680', rim: '#2f2a52', sign: `<path d="M80 10c8 12 20 16 48 16s40-4 48-16c8 22 8 50-4 72H84C72 60 72 32 80 10Z" fill="#8470b8"/><circle cx="108" cy="52" r="17" fill="#ffd257"/><circle cx="148" cy="52" r="17" fill="#ffd257"/><circle cx="108" cy="52" r="5" fill="#2a1c2e"/><circle cx="148" cy="52" r="5" fill="#2a1c2e"/><path d="M122 66h12l-6 11Z" fill="#f29a3a"/>` },
+  tinderbox: { felt: '#9a8272', rim: '#6d594d', sign: `<path d="M84 92L160 34M172 92L96 34" stroke-width="28"/><path d="M84 92L160 34M172 92L96 34" stroke="#c98a5a" stroke-width="14"/><path d="M128 8c8 16 22 24 20 42c-1 12-10 19-20 19s-19-7-20-19c-1-16 14-24 20-42Z" fill="#ff9a3c"/>` },
+  // Those with an area: a line, the outline of a diamond, a circle.
+  frog: { felt: '#86cc6e', rim: '#4f9a4c', sign: [-1, 1].map(s => `<circle cx="${128 + s * 42}" cy="72" r="30" fill="#86cc6e"/><circle cx="${128 + s * 42}" cy="70" r="17" fill="#fff"/><circle cx="${128 + s * 42}" cy="72" r="9" fill="#2a1c2e"/>`).join('') },
+  pinwheel: { felt: '#6cc7bd', rim: '#3f9a94', sign: ['#f0605a', '#ffc93f', '#58a8d8', '#a684e0'].map((c, i) => `<path transform="rotate(${i * 90} 128 56)" d="M128 56V6C160 6 166 34 128 56Z" fill="${c}"/>`).join('') + '<circle cx="128" cy="56" r="8" fill="#fff6e0"/>' },
+  fairy_ring: { felt: '#c9b2ea', rim: '#9a7fc4', sign: [[70, 70, 0.8], [186, 70, 0.8], [128, 52, 1.1]].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-10 0V34H10V0Z" fill="#fff1dc"/><path d="M-34 4C-32 -42 32 -42 34 4Z" fill="#e8504a"/><circle cx="-12" cy="-12" r="6" fill="#fff" stroke="none"/><circle cx="12" cy="-16" r="5" fill="#fff" stroke="none"/></g>`).join('') },
+  glass_bead: { felt: '#a4dcf0', rim: '#5a9cc4', sign: `<path d="M26 58h50M180 58h50" stroke-width="15"/><path d="M26 58h50M180 58h50" stroke="#ffd23f" stroke-width="6"/><circle cx="128" cy="56" r="50" fill="#c8f0fb"/><circle cx="128" cy="56" r="27" fill="#fff3b0" stroke="none"/><path d="M94 48c5-14 14-21 26-24" fill="none" stroke="#fff" stroke-width="8"/>` },
+  // Those that change what spirit energy does.
+  rain_barrel: { felt: '#b9814f', rim: '#7d5233', sign: `<path d="M76 34h104l10 74H66Z" fill="#b9814f"/><path d="M104 36l-4 70M152 36l4 70" stroke-width="4"/><path d="M71 78h114" stroke-width="18"/><path d="M71 78h114" stroke="#aeb8c4" stroke-width="8"/><ellipse cx="128" cy="34" rx="54" ry="15" fill="#4aa8ff"/><path d="M104 32c10-6 22-7 32-5" fill="none" stroke="#d6efff" stroke-width="5"/>` },
+  swallow: { felt: '#4f7fc4', rim: '#33568f', sign: `<path d="M112 60C84 40 52 34 14 40c14 34 48 58 104 60ZM144 60c28-20 60-26 98-20c-14 34-48 58-104 60Z" fill="#33568f"/><path d="M86 110c-4-44 10-88 42-88s46 44 42 88Z" fill="#4f7fc4"/><path d="M102 110c0-24 10-38 26-38s26 14 26 38Z" fill="#f28a5a"/><circle cx="112" cy="50" r="6" fill="#2a1c2e" stroke="none"/><circle cx="144" cy="50" r="6" fill="#2a1c2e" stroke="none"/><path d="M118 58h20l-10 16Z" fill="#ffc93f"/>` },
+  full_moon: { felt: '#565a9c', rim: '#383a70', sign: `<circle cx="128" cy="56" r="50" fill="#fff3c4"/><g fill="#ecd793" stroke="none"><circle cx="108" cy="42" r="11"/><circle cx="148" cy="62" r="14"/><circle cx="116" cy="78" r="7"/></g><path d="M40 28l5 12 12 5-12 5-5 12-5-12-12-5 12-5ZM214 26l4 10 10 4-10 4-4 10-4-10-10-4 10-4Z" fill="#ffe27a" stroke-width="4"/>` },
+  blood_thistle: { felt: '#7fae5c', rim: '#527a3d', sign: `<path d="M78 98C62 84 58 66 62 50c18 6 28 20 32 38M178 98c16-14 20-32 16-48c-18 6-28 20-32 38" fill="#7fae5c"/><path d="M84 56L70 14l28 20L108 4l20 26L148 4l10 30l28-20l-14 42Z" fill="#d6365c"/><path d="M82 54h92c4 32-14 52-46 52S78 86 82 54Z" fill="#8f2746"/><path d="M100 68l12 14M128 66v18M156 68l-12 14" stroke="${THREAD}" stroke-width="4"/>` },
+  kettle_drum: { felt: '#d98a4a', rim: '#a55c2a', sign: `<path d="M64 48c0 40 24 62 64 62s64-22 64-62Z" fill="#d98a4a"/><ellipse cx="128" cy="46" rx="68" ry="20" fill="#fff3d6"/><path d="M84 66l-6 20M128 70v24M172 66l6 20" stroke-width="5"/><path d="M96 38L52 8M160 38l44-30" stroke-width="12"/><circle cx="100" cy="40" r="10" fill="#e8504a"/><circle cx="156" cy="40" r="10" fill="#e8504a"/>` },
+  garden_gnome: { felt: '#f6cfab', rim: '#d99a72', sign: `<path d="M60 108C76 60 104 34 140 6C146 44 172 70 196 108Z" fill="#e8504a"/><path d="M58 106C96 90 160 90 198 106" fill="none" stroke-width="26"/><path d="M58 106C96 90 160 90 198 106" fill="none" stroke="#fff6e0" stroke-width="14"/>` },
+  bird_bath: { felt: '#b8c0cc', rim: '#858d9b', sign: `<path d="M50 56h156c-6 32-34 50-78 50s-72-18-78-50Z" fill="#d5dbe4"/><path d="M62 56h132c-20 12-112 12-132 0Z" fill="#74c4ee"/><path d="M112 50c-2-26 16-40 36-36c10 2 14 10 14 16l14 6l-14 4c-2 12-12 18-26 18c-12 0-20-2-24-8Z" fill="#5aa6e0"/><circle cx="150" cy="28" r="4" fill="#2a1c2e" stroke="none"/>` },
+};
+const svg = ({ felt, rim, sign }) => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<filter id="felt" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".08" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" result="d"/><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 .25  0 0 0 0 .15  0 0 0 0 .15  0 0 0 -.9 .52"/><feComposite in2="d" operator="in" result="grain"/><feMerge><feMergeNode in="d"/><feMergeNode in="grain"/></feMerge></filter>
+<g filter="url(#felt)"><g stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">${sign}<circle cx="128" cy="166" r="82" fill="${rim}"/></g><circle cx="128" cy="164" r="68" fill="${felt}"/></g>
+<circle cx="128" cy="165" r="73" fill="none" stroke="${THREAD}" stroke-width="4.5" stroke-dasharray="12 8" stroke-linecap="round"/>
+${[-1, 1].map(s => `<ellipse cx="${128 + s * 44}" cy="182" rx="12" ry="9" fill="#ff9db0" opacity=".85"/><circle cx="${128 + s * 27}" cy="162" r="11" fill="#2a1c2e"/><circle cx="${128 + s * 27 + 3.5}" cy="158" r="4" fill="#fff"/><circle cx="${128 + s * 27 - 3.5}" cy="166.5" r="2" fill="#fff"/>`).join('')}
+<path d="M115 178q13 14 26 0" fill="none" stroke="#2a1c2e" stroke-width="5" stroke-linecap="round"/></svg>`;
+
+/** The pendants with spirit energy, in the style of the other pendants: a cord, a drop of gold, and what shines inside. */
+const pendant = (dark, sign) => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><g stroke="#4a2a30" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+<path d="M65 16C60 92 196 92 191 16" fill="none" stroke-width="22"/><path d="M65 16C60 92 196 92 191 16" fill="none" stroke="#97573f" stroke-width="13"/><circle cx="128" cy="80" r="15" fill="#f2ae37"/><circle cx="128" cy="78" r="5" fill="#6d3b2b"/>
+<path d="M128 92C102 126 66 146 66 186a62 62 0 0 0 124 0C190 146 154 126 128 92Z" fill="#f2ae37"/><path d="M128 126c-17 22-42 36-42 61a42 42 0 0 0 84 0c0-25-25-39-42-61Z" fill="${dark}"/></g>
+<path d="M80 172c4-13 14-23 26-36" fill="none" stroke="#ffe49a" stroke-width="7" stroke-linecap="round"/>${sign}</svg>`;
+const PENDANTS = {
+  yellow_pendant: pendant('#6b4312', `<path d="M128 146c5 21 11 29 32 38c-21 9-27 17-32 38c-5-21-11-29-32-38c21-9 27-17 32-38Z" fill="#ffd23f" stroke="#fff3b8" stroke-width="4" stroke-linejoin="round"/><path d="M128 166c3 10 7 14 17 18c-10 4-14 8-17 18c-3-10-7-14-17-18c10-4 14-8 17-18Z" fill="#fff9dc"/>`),
+  blue_pendant: pendant('#17346e', `<path d="M128 141c-12 18-31 29-31 48a31 31 0 0 0 62 0c0-19-19-30-31-48Z" fill="#3f9cf5" stroke="#bfe3ff" stroke-width="4" stroke-linejoin="round"/><path d="M99 190c10-8 19 7 29 0s19-7 29 0c0 18-13 28-29 28s-29-10-29-28Z" fill="#2272d6"/><path d="M111 184c1-8 6-13 11-20" fill="none" stroke="#eaf7ff" stroke-width="6" stroke-linecap="round"/>`),
+};
+
+/** Patches that cast a spell: a small scroll of violet cloth with a face, and what it casts above. */
+const scroll = sign => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><g stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+<rect x="52" y="40" width="152" height="178" rx="10" fill="#6a54a8"/><rect x="32" y="20" width="192" height="34" rx="17" fill="#fbe9c4"/><rect x="32" y="206" width="192" height="34" rx="17" fill="#fbe9c4"/>${sign}</g>
+<rect x="64" y="64" width="128" height="132" rx="8" fill="none" stroke="${THREAD}" stroke-width="4" stroke-dasharray="11 8" stroke-linecap="round" opacity=".8"/>
+${[-1, 1].map(s => `<ellipse cx="${128 + s * 38}" cy="185" rx="9" ry="6.5" fill="#ff9db0" opacity=".9"/><circle cx="${128 + s * 23}" cy="173" r="9" fill="#2a1c2e"/><circle cx="${128 + s * 23 + 3}" cy="170" r="3.4" fill="#fff"/>`).join('')}<path d="M118 183q10 10 20 0" fill="none" stroke="#2a1c2e" stroke-width="4.5" stroke-linecap="round"/></svg>`;
+const SPELLS = {
+  fireball_patch: scroll(`<path d="M172 70c-12 2-22 0-32 6c-24 3-42 20-42 42a33 33 0 0 0 66 0c0-14 2-28 8-48Z" fill="#f2703a"/><circle cx="131" cy="120" r="17" fill="#ffd45e" stroke="none"/>`),
+  bolt_patch: scroll(`<path d="M146 66L98 122h26l-12 36l50-52h-28Z" fill="#ffc93f"/>`),
+  healing_patch: scroll(`<path d="M114 70h28v28h28v28h-28v28h-28v-28H86V98h28Z" fill="#7fd05f"/>`),
+  knife_patch: scroll(`${[-32, 0, 32].map(a => `<g transform="rotate(${a} 128 168)"><path d="M128 66c10 12 12 28 10 52h-20c-2-24 0-40 10-52Z" fill="#dff3f8"/><path d="M114 120h28" /><path d="M128 122v22" stroke-width="13"/><path d="M128 123v20" stroke="#4fb8bd" stroke-width="6"/></g>`).join('')}`),
+};
+
+/** Connectors for spirit energy with several squares: a glass bead with a face for each, on a golden thread. */
+const beads = (r, ...at) => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><g stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M${at.map(p => p.join(' ')).join('L')}" stroke="${INK}" stroke-width="24"/><path d="M${at.map(p => p.join(' ')).join('L')}" stroke="#ffd23f" stroke-width="11"/></g>
+${at.map(([x, y]) => `<g transform="translate(${x} ${y}) scale(${r / 40})"><circle r="40" fill="#a4dcf0" stroke="${INK}" stroke-width="6"/><circle cy="4" r="22" fill="#fff3b0" opacity=".75"/><path d="M-27-8c4-11 11-16 20-19" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><circle cx="-11" cy="3" r="5" fill="#2a1c2e"/><circle cx="11" cy="3" r="5" fill="#2a1c2e"/><path d="M-6 12q6 6 12 0" fill="none" stroke="#2a1c2e" stroke-width="3" stroke-linecap="round"/><ellipse cx="-20" cy="12" rx="5" ry="3.5" fill="#ff9db0"/><ellipse cx="20" cy="12" rx="5" ry="3.5" fill="#ff9db0"/></g>`).join('')}</svg>`;
+const STRINGS = { bead_string: beads(38, [44, 128], [128, 128], [212, 128]), bead_corner: beads(50, [66, 72], [190, 72], [190, 190]) };
+
+const root = fileURLToPath(new URL('../../', import.meta.url)), find = createRequire(import.meta.url);
+let playwright;
+try { playwright = find('playwright'); } catch { playwright = find(`${execSync('npm root -g', { encoding: 'utf8' }).trim()}/playwright`); }
+const browser = await playwright.chromium.launch(), page = await browser.newPage();
+const all = { ...Object.fromEntries([...Object.entries(LOOKS).map(([e, look]) => [`${e}_patch`, svg(look)]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS, ...SPELLS, ...STRINGS };
+for (const item of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(all)) {
+  const url = await page.evaluate(async src => {
+    const image = new Image(); image.src = `data:image/svg+xml,${encodeURIComponent(src)}`; await image.decode();
+    const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }); canvas.getContext('2d').drawImage(image, 0, 0); return canvas.toDataURL('image/webp', 0.9);
+  }, all[item]);
+  writeFileSync(`${root}src/client/ui/items/${item}.webp`, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')); console.log(item);
+}
+await browser.close();
