@@ -432,8 +432,8 @@ const STABS: readonly Cut[] = [
 ];
 /** The Silver Spear is held as a real one: side-on, with the back hand low at the hip and the other one ahead of the belly, so that the shaft runs along their side. calm: the same with nothing near. */
 const SPEAR_READY: Stance = [-1.05, 0.06, 1.8, 0.9, 0, 0, 0, 0], SPEAR_CALM: Stance = [-0.65, 0, 0, 0, 0, 0, 0, 0], SPEAR_READY_BLADE = pointed(0.12, 0.12, [-0.9, -1.1], 1), SPEAR_CARRY = pointed(0.16, 0.5, [-1.2, -1.3], 1.05);
-/** The Silver Staff is longer below the hands than they are high, so they slide down to its end: across the body when somebody is near, and otherwise steeper. */
-const STAFF_READY: Blade = { ...two(-0.5, 0.5, [0.3, -0.3]), slide: 0.35 }, STAFF_CARRY: Blade = { ...two(-0.9, 0.85, [0.3, -0.35]), slide: 0.55 };
+/** The Silver Staff is longer below the hands than they are high, so they slide down to its end: across the body when somebody is near, and otherwise steeper. It lies far enough across that its lower end passes beside the robe and not through it. */
+const STAFF_READY: Blade = { ...two(-1.15, 0.5, [0.3, -0.3], 1.25), slide: 0.35 }, STAFF_CARRY: Blade = { ...two(-1.25, 0.8, [0.3, -0.3], 1.25), slide: 0.55 };
 /** A shield that is the weapon hangs beside them, and is held a little ahead once somebody is near. */
 const SHIELD_READY: Stance = [-0.25, 0.08, 1.4, 0.5, 0, 0, 0.8, 0.05], SHIELD_READY_BLADE: Blade = { ...CARRY, yaw: -0.55, elev: -0.62, wrist: 2.1, roll: 0, far: 1.05 };
 /** It stands upright with its face ahead. turn: which way it looks, and hand: where the hand is. */
@@ -499,7 +499,7 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { body: [[-1.7, -0.1, 3.8, -1.4, 0, 0, 1, 0.3], [0.65, 0.34, 3.4, 1.7, 0, 0, 0.2, -1], [1.15, 0.36, 3.2, 1.7, 0, 0, 0.2, -1]], blade: [{ yaw: -2.85, elev: 0.02, wrist: 0, roll: Math.PI, far: 1.1 }, { yaw: 0.05, elev: 0.04, wrist: 0, roll: Math.PI, far: 1.5 }, { yaw: 0.95, elev: 0.2, wrist: 0, roll: Math.PI, far: 1.3 }], from: 238, for: 114, rest: 640, holds: 40, oomph: 1.35 },
   ],
   storm_staff: [
-    { flows: true, body: [[-0.9, -0.02, 1.4, -0.8, 0, 0, 0, 0], [0.75, 0.16, 2.6, 1, 0, 0, 0, 0], [0.95, 0.12, 2, 1, 0, 0, 0, 0]], blade: [two(-1.9, 0.2, [-0.5, 0.05], 1.15), two(1.6, -0.06, [0.6, -0.2], 1.45), two(2.2, 0, [0.7, 0], 1.35)], from: 115, for: 130, rest: 420, holds: 130, oomph: 1.2 },
+    { flows: true, body: [[1, -0.06, 1.6, 0.9, 0, 0, 0, 0], [-0.6, 0.26, 4.2, -1.4, 0, 0, 0, 0], [-1.05, 0.2, 3.6, -1.5, 0, 0, 0, 0]], blade: [two(1.9, 0.55, [0.95, 0.4], 1.6), two(-1.2, -0.08, [-0.6, -0.12], 1.9), two(-2.2, 0, [-0.9, 0], 1.8)], from: 100, for: 130, rest: 420, holds: 130, oomph: 1.2 },
     // All others are in moves/storm-dance.ts. Here is only when they go.
     { flows: true, body: ACTED, blade: [two(2.9, 0, [0.7, -0.1]), two(2.9 + Math.PI * 2, 0, [0.5, 0]), two(2.9 + Math.PI * 2, 0, [0.5, 0])], from: 0, for: 340, rest: 700, holds: 230, oomph: 1.9 },
     { flows: true, body: ACTED, blade: [two(2.6, 0, [0.5, 1]), two(2.6 + Math.PI * 2, 0, [0.4, 1]), two(2.6 + Math.PI * 2, 0, [0.4, 1])], from: 0, for: 300, rest: 700, holds: 230, rings: true, oomph: 2.2 },
@@ -732,7 +732,7 @@ function stormMoves(move: number, was: Moved, before: { moves: (ms: number) => M
   return stormDance(move, was, before, ms => {
     const held = swinging('storm_staff', 0, ms, from, fromBlade, came), q = clamp(ms / begins.from);
     // First up and then back, so that it comes around in an arc.
-    return { ...held, blade: { ...held.blade, elev: held.blade.elev + 3.2 * q * (1 - q) ** 2 } };
+    return { ...held, blade: { ...held.blade, elev: held.blade.elev + 4 * q * (1 - q) ** 2 } };
   });
 }
 /** How long it takes until the body has caught up with the blade, in milliseconds. */

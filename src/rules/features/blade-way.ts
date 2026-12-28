@@ -9,7 +9,7 @@ export const ONE_BY_ONE = { on: true, then: 0.15, last: 0.35, most: 40, near: 60
 type Spot = readonly [ms: number, way: number];
 /** Where the blade is at a few moments: milliseconds from `contact`, and which way it points, in radians from the way of the blow and counted on over whole turns. ends: 2 for a staff, whose other end hits too. stretch: times this long, which the sliders of ?test=feel change. */
 export interface BladeWay { readonly spots: readonly Spot[]; readonly ends: 1 | 2; stretch: number }
-const sweeps = (...spots: Spot[]): BladeWay => ({ spots, ends: 1, stretch: 1 }), both = (...spots: Spot[]): BladeWay => ({ spots, ends: 2, stretch: 1 });
+const sweeps = (...spots: Spot[]): BladeWay => ({ spots, ends: 1, stretch: 1 });
 
 /** For each blow of the combo. They were measured on the drawn tip (`comboOf` in client/view/features/combat.ts), so measure again when a swing goes another way. */
 export const BLADE_WAYS: { readonly [W in WeaponName]?: readonly (BladeWay | null)[] } = {
@@ -44,11 +44,11 @@ export const BLADE_WAYS: { readonly [W in WeaponName]?: readonly (BladeWay | nul
     null,
   ],
   storm_staff: [
-    sweeps([-82, -1.84], [-65, -1.56], [-48, -1.13], [-31, -0.70], [-14, -0.31], [3, 0.04], [20, 0.33], [37, 0.53], [54, 0.65]),
-    sweeps([-63, -4.06], [-52, -3.69], [-42, -2.96], [-31, -1.86], [-21, -1.11], [-10, -0.46], [0, 0.08], [11, 0.61], [21, 0.93]),
-    both([-87, -2.81], [-74, -2.68], [-60, -2.44], [-47, -2.06], [-33, -1.51], [-20, -0.94], [-7, -0.35], [7, 0.26], [20, 0.57]),
-    both([-110, -1.62], [-85, -1.43], [-61, -1.23], [-36, -0.87], [-12, -0.19], [13, 0.62], [37, 0.90], [62, 1.13], [86, 1.34]),
-    sweeps([-136, -3.87], [-112, -3.65], [-88, -3.28], [-65, -2.73], [-41, -1.95], [-17, -1.03], [7, -0.05], [30, 0.76], [54, 1.16]),
+    sweeps([-91, 1.55], [-65, 1.09], [-41, 0.63], [-15, 0.12], [9, -0.40], [35, -0.96], [59, -1.37], [85, -1.65], [109, -1.79]),
+    sweeps([-90, -1.63], [-66, -1.33], [-40, -0.87], [-16, -0.35], [10, 0.22], [34, 0.70], [60, 1.12], [84, 1.39], [110, 1.56]),
+    sweeps([-75, 1.10], [-57, 0.87], [-39, 0.58], [-21, 0.24], [-3, -0.11], [15, -0.47], [33, -0.81], [51, -1.11], [69, -1.38]),
+    sweeps([-110, -1.78], [-86, -1.58], [-62, -1.36], [-36, -0.96], [-12, -0.23], [12, 0.61], [36, 0.92], [62, 1.16], [86, 1.37]),
+    sweeps([-130, -3.77], [-106, -3.52], [-82, -3.11], [-58, -2.49], [-36, -1.75], [-12, -0.83], [12, 0.13], [36, 0.87], [60, 1.17]),
   ],
   bellringer: [
     sweeps([-137, -2.64], [-110, -2.39], [-83, -1.99], [-56, -1.43], [-29, -0.72], [-3, 0.10], [24, 1.04], [51, 1.77], [78, 2.00]),
