@@ -1,0 +1,19 @@
+/* What pops up by itself, see moments.ts. It stands in #gathered at the lower left, so it moves with that. */
+#moments { display: grid; justify-items: start; pointer-events: none; }
+#moments:empty { display: none; }
+#gathered .moment { box-sizing: border-box; width: max-content; max-width: min(17rem, 62vw); padding: .5rem .85rem .6rem .7rem; border: 3px solid #1d1830; border-radius: 1rem; background: #fbf3dc; color: #1d1830; box-shadow: 0 .2rem 0 rgb(29 24 48 / .38); font: 700 .85rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; animation: gathered .3s cubic-bezier(.2, 1.4, .5, 1); transition: opacity .3s; }
+#gathered .moment.going { opacity: 0; }
+.moment h2 { margin: 0; font: 600 1.08rem/1.2 Fredoka, sans-serif; color: #5c58c4; }
+#gathered .moment p { display: block; padding: 0; margin: 0; background: none; color: inherit; font: inherit; text-shadow: none; white-space: normal; animation: none; }
+.moment ul { display: grid; gap: .15rem; margin: .25rem 0 0; padding: 0; list-style: none; }
+.moment li { display: flex; align-items: center; gap: .5rem; }
+#gathered .moment li > :is(img, svg, .no-picture) { flex: none; width: 2.1rem; height: 2.1rem; }
+.moment li b { display: block; font: 600 1rem/1.15 Fredoka, sans-serif; color: inherit; }
+#gathered .moment b { font: 600 1rem/1.15 Fredoka, sans-serif; color: inherit; }
+#gathered .moment small { display: block; padding: 0; background: none; font-size: .78rem; line-height: 1.2; text-shadow: none; }
+/* The quiet kind: no more than a line like "+2 Gem fruit". It stays above the row of #hint, which can reach this far. */
+#gathered .moment.quiet { margin-bottom: 1.9rem; display: flex; align-items: center; gap: .4rem; max-width: min(20rem, 70vw); padding: .15rem .7rem .15rem .4rem; border: 0; border-radius: .8rem; background: rgb(20 38 52 / .62); box-shadow: none; color: #fbf3dc; font-size: .8rem; text-shadow: 0 1px 2px rgb(20 28 44 / .9); }
+.moment.quiet i { display: flex; flex: none; }
+#gathered .moment.quiet i :is(img, svg, .no-picture) { width: 1.5rem; height: 1.5rem; }
+@media (max-width: 660px) { #gathered .moment { padding: .4rem .7rem .45rem .55rem; } #gathered .moment li > :is(img, svg, .no-picture) { width: 1.7rem; height: 1.7rem; } }
+@media (prefers-reduced-motion: reduce) { #gathered .moment { animation: none; } }

@@ -134,7 +134,7 @@ export const cairns: Feature = {
     if (!isMove(move) || !allowed(after(now, moves), move)) return;
     moves = withMove(now, moves, move);
     attempts.now(player, 'cairns', board, moves.map(m => [...m]));
-    if (isWon(after(now, moves))) attempts.over('cairns', board, 'solved');
+    if (isWon(after(now, moves))) { attempts.over('cairns', board, 'solved'); adventure.news('bag', { solved: player.id }); }
     if (!isWon(after(now, moves))) adventure.change(thing, { moves: movesText(moves) });
     else if (thing.state.step === steps.length - 1) {
       adventure.change(thing, { moves: movesText(moves), solved: true });

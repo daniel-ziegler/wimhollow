@@ -1,9 +1,10 @@
 // The slots for what you wear, beside the pockets of the bag and left of the bar. bag.ts puts them there and hears the presses.
-// And a small sign for the first boots and the Wartlock's pendant.
+// What the first boots and the Wartlock's pendant are good for is said by moments.ts.
 import type { GearNews } from '../../../rules/features/gear';
 import { bestTool, energyIn, heldIn, isQuiver, itemInfo, wearOf, ITEMS, lacksQuiver, slotsOf, takesBoth, TOOL_SLOTS, WEAR, WEAR_SLOTS, type Items, type ToolSlot, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
 import type { Game } from '../../game';
 import { SLOT_ICONS } from '../kinds';
+import { moments } from '../moments';
 import { rightSign, slotSigns } from '../slot-waits';
 import { overlay, picture } from '../pictures';
 import { MORE_TIPS } from '../tip';
@@ -54,29 +55,8 @@ export const toolSlots = (bag: Readonly<Items>, building: boolean, call: string)
   return `<button type="button" class="slot ${item ? '' : 'bare'} ${wand && building ? 'on' : ''} ${wand && call ? 'calls' : ''}" ${wand ? `aria-pressed="${building}"` : ''} data-at="tool-${slot}" data-tool="${slot}" ${wand && building ? '' : `data-tip="${item ?? `no-${slot}`}"`} aria-label="${TOOL_NAMES[slot]}: ${item ? ITEMS[item].name : 'none yet'}">${item ? `${picture(item)}${overlay(item)}` : TOOL_ICONS[slot]}${wand ? `<kbd>B</kbd>${call}` : ''}</button>`;
 }).join('')}</div>`;
 
-/** Milliseconds: how long the sign waits, because the workbench and the cards of the recipes that came with it go first, one after the other, and how long it stays. */
-const WAITS = 1700, AFTER_CARD = 900, STAYS = 5000, LONGEST = 12_000;
-export const gear: StartScreen = app => {
-  const sign = document.createElement('div');
-  sign.id = 'found'; sign.hidden = true; sign.setAttribute('role', 'status');
-  document.getElementById('hud')!.append(sign);
-  let found: ItemId | null = null, shown: ItemId | null = null, at = 0, until = 0, since = 0;
-  return {
-    welcome() { found = null; sign.hidden = true; },
-    news(news) { const m = news as GearNews; if ('found' in m) { found = m.found; since = performance.now(); at = since + WAITS; } },
-    frame(now) {
-      if (!sign.hidden && now > until) sign.hidden = true;
-      // The choice of an outfit covers it, so it comes again after that.
-      const covered = document.querySelector('#reward:not([hidden])') !== null;
-      if (covered && !sign.hidden) { sign.hidden = true; found = shown; }
-      if (!found) return;
-      if (covered || document.body.classList.contains('at-garden')) at = now + WAITS;
-      else if (document.querySelector(':is(#gift, #unlocked):not([hidden])')) at = now + AFTER_CARD;
-      // After a boss, its words and a page of the recipe book stand in the same place first.
-      else if (now < since + LONGEST && document.querySelector('#notice:not([hidden]), #page-found.on')) at = now + 300;
-      if (now < at) return;
-      sign.innerHTML = `${picture(found)}<p><b>${ITEMS[found].name}</b>${itemInfo(found).dash ? 'Now you can dash!' : isQuiver(found) ? 'Bows need a quiver in the off-hand now. Here is yours!' : energyIn(found) ? `Spirit energy! ${matchMedia('(pointer: coarse)').matches ? 'It powers the round buttons of your weapon and your pendant.' : 'It powers right click and Shift.'}` : found === 'fire_pendant' ? `${matchMedia('(pointer: coarse)').matches ? 'The Fireball button' : app.game.gear ? 'Shift' : 'Right click or the comma key'} throws a fireball!` : ''}</p>`;
-      sign.hidden = false; shown = found; found = null; until = now + STAYS;
-    },
-  };
-};
+/** What someone was given to wear, said by moments.ts together with whatever came with it. */
+const saysOf = (item: ItemId, withGear: boolean): string => itemInfo(item).dash ? 'Now you can dash!' : isQuiver(item) ? 'Bows need a quiver in the off-hand now. Here is yours!' : energyIn(item) ? `Spirit energy! ${matchMedia('(pointer: coarse)').matches ? 'It powers the round buttons of your weapon and your pendant.' : 'It powers right click and Shift.'}` : item === 'fire_pendant' ? `${matchMedia('(pointer: coarse)').matches ? 'The Fireball button' : withGear ? 'Shift' : 'Right click or the comma key'} throws a fireball!` : '';
+export const gear: StartScreen = ({ game }) => ({
+  news(news) { const m = news as GearNews; if ('found' in m) moments.got(m.found, saysOf(m.found, game.gear)); },
+});
