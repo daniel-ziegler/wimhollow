@@ -233,17 +233,17 @@
 .patchwork .sum .chain { margin: .4rem 0 0; padding: .45rem 0 0; border-top: 2px dashed #dcc9a0; font: 700 .85rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; }
 .patchwork .sum .chain > b { color: #17766a; }
 
-/* A swap: what you hold is lifted, and what is below it slides out on its way to its new place, where a faint picture of it waits. */
+/* A swap: what you hold is lifted, and what is below it shows its way to its new place again and again (showWay). */
 .patchwork .cloths :is(.piece, .flier, .flies, .lands) { transform-box: fill-box; transform-origin: center; }
 .patchwork .piece.raised { animation: patch-lift .14s var(--wait) ease-out both; filter: drop-shadow(0 7px 5px rgb(10 6 40 / .5)); }
 .patchwork .piece.lands { animation: patch-waits .16s var(--wait) ease-out both; }
-.patchwork .flier { pointer-events: none; animation: patch-peeks .2s var(--wait) cubic-bezier(.3, 1.4, .5, 1) both, patch-nudges .7s calc(var(--wait) + .3s) ease-in-out infinite alternate; }
+.patchwork .flier { pointer-events: none; }
+.patchwork .runs { animation: patch-runs .5s linear infinite; }
 .patchwork .ways { animation: patch-shows .14s var(--wait) ease-out both; }
 .patchwork .flies { pointer-events: none; }
 .patchwork path.lands { pointer-events: none; }
 @keyframes patch-lift { from { transform: none; } to { transform: translateY(-8px) scale(var(--lift)); } }
 @keyframes patch-waits { from { opacity: 0; } to { opacity: .45; } }
-@keyframes patch-peeks { from { transform: none; } to { transform: translate(var(--x), var(--y)); } }
-@keyframes patch-nudges { from { translate: 0 0; } to { translate: calc(var(--x) * .16) calc(var(--y) * .16); } }
+@keyframes patch-runs { to { stroke-dashoffset: -16; } }
 @keyframes patch-shows { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .patchwork :is(.piece.raised, .piece.lands, .flier, .ways) { animation-duration: 1ms, 0s; animation-delay: 0s; } }
+@media (prefers-reduced-motion: reduce) { .patchwork :is(.piece.raised, .piece.lands, .ways) { animation-duration: 1ms; animation-delay: 0s; } .patchwork .runs { animation: none; } }
