@@ -15,7 +15,7 @@ const LOAD = 12, DROP = 18;
 /** So close to the door the browser fetches all of it. */
 const SOON = 24;
 
-interface Square { readonly number: number; readonly x: number; readonly y: number; readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; loading: Promise<void> | null; ready: boolean }
+interface Square { readonly number: number; readonly x: number; readonly y: number; readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; loading: Promise<void> | null; ready: boolean; /** Didn't load, so nothing waits for it. It is tried again. */ failed: boolean }
 
 export class Market {
   readonly group = new THREE.Group();
@@ -46,7 +46,7 @@ void main() {
   o = vec4(c, 1.); gl_FragDepth = clamp((vDepth.x + near*vDepth.y)*.5 + .5, 0., 1.); }`, { uColor: { value: null }, uDepth: { value: null }, uFrom: { value: LOOK_FROM } }, { stencilWrite: false });
     const mesh = new THREE.Mesh(shape, paint);
     mesh.renderOrder = -3; mesh.visible = false; mesh.frustumCulled = false; this.group.add(mesh);
-    return { number, x, y, mesh, loading: null, ready: false };
+    return { number, x, y, mesh, loading: null, ready: false, failed: false };
   }
 
   private async load(square: Square) {
@@ -59,7 +59,7 @@ void main() {
       texture.onUpdate = () => { images[k]!.close(); texture.onUpdate = null; };
       square.mesh.material.uniforms[painted ? 'uColor' : 'uDepth']!.value = texture;
     });
-    square.ready = true;
+    square.ready = true; square.failed = false;
   }
   private drop(square: Square) {
     for (const name of ['uColor', 'uDepth']) { const u = square.mesh.material.uniforms[name]!; (u.value as THREE.Texture | null)?.dispose(); u.value = null; }
@@ -74,9 +74,9 @@ void main() {
     this.missing = 0;
     for (const square of this.squares) {
       const far = Math.max(square.x - r - wide / 2, r - wide / 2 - square.x - SIZE, s - tall / 2 - square.y, square.y - SIZE - s - tall / 2);
-      if (far < LOAD) square.loading ??= this.load(square).catch(error => { console.error('A picture of the market did not load', error); setTimeout(() => { square.loading = null; }, 4000); });
+      if (far < LOAD) square.loading ??= this.load(square).catch(error => { console.error('A picture of the market did not load', error); square.failed = true; setTimeout(() => { square.loading = null; }, 4000); });
       else if (far > DROP && square.ready) this.drop(square);
-      if (far < 0 && !(square.ready && hasMarketGround())) this.missing++;
+      if (far < 0 && !square.failed && !(square.ready && hasMarketGround())) this.missing++;
       square.mesh.visible = square.ready && far < 0;
     }
   }
