@@ -402,7 +402,7 @@ const watch = alone || __TRY__ ? null : new SpeedWatch(view, game, meter, world)
 let last = performance.now();
 /** What lies over the world while it is open. On a phone it fills the screen, so the world isn't drawn. Behind windows it is, but only this often, and not while something is dragged, because both at once are slow. */
 const BEHIND_MS = 100;
-let behind = 0;
+let behind = 0, overBefore = false;
 const covers = ['bag', 'bench'].map(id => document.getElementById(id));
 
 view.renderer.setAnimationLoop(() => {
@@ -443,6 +443,7 @@ function picture() {
   }
   // A picture for a reload needs the world, even then.
   const over = covers.some(c => c && !c.hidden);
+  if (over !== overBefore) { overBefore = over; menu.covered(over); }
   view.covered = !reloading && !notes.wants && over && (!windowed() || document.body.classList.contains('dragging') || now - behind < BEHIND_MS);
   if (!view.covered) behind = now;
   view.draw(online || game.me ? game : null, now, elapsed, speedTest?.frame(now, online && loaded) ?? lab?.frame(now, elapsed));

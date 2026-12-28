@@ -2,7 +2,7 @@
 @font-face { font-family: "Fredoka"; font-weight: 600; font-display: swap; src: url("@fontsource/fredoka/files/fredoka-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "Nunito"; font-weight: 800; font-display: swap; src: url("@fontsource/nunito/files/nunito-latin-800-normal.woff2") format("woff2"); }
 /* The bar is smaller than in the art, so that it leaves room for the world. What you wear, the satchel and the Dash button stand beside it, and the row of them all is 2110 wide. */
-#hud { --bar: min(clamp(.34px, min(100vw / 1920, 100dvh / 1080) * .62, .8px), (100vw - 14px) / 2110); --floor: max(12px, env(safe-area-inset-bottom)); }
+#hud { --bar: min(clamp(.34px, min(100vw / 1920, 100dvh / 1080) * .62, .8px) * var(--ui, 1), (100vw - 14px) / 2110); --floor: max(12px, env(safe-area-inset-bottom)); }
 :is(#hotbar, #worn, #satchel, #tracks, #bag, #bench, #split, #dragged) {
   --ink: #1d1830; --deep: #184557; --t0: #1f5768; --t1: #2f7f83; --t2: #59b3a4; --t3: #8fd8c4; --cream: #fff3c0; --paper: #fbf3dc; --gold: #f2b63d; --gold2: #ffdf86;
   --strap: #8f6a45; --stitch: #dcb27a; --tan: #d9ae78; --tan1: #b98a58; --tan0: #8a5f38;
@@ -34,7 +34,7 @@
 #hud #satchel { position: absolute; left: calc(50% + calc(661 * var(--p))); bottom: calc(var(--floor) + calc(8 * var(--p))); width: calc(158 * var(--p)); height: calc(158 * var(--p)); pointer-events: auto; }
 #satchel img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42)); transition: transform .12s; }
 #satchel:hover img { transform: rotate(-4deg) scale(1.05); }
-#tracks { position: absolute; top: max(.8rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right)); display: grid; justify-items: end; gap: .5rem; --p: clamp(.82px, min(100vw / 1920, 100dvh / 1080), 1.15px); }
+#tracks { position: absolute; top: max(.8rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right)); display: grid; justify-items: end; gap: .5rem; --p: calc(clamp(.82px, min(100vw / 1920, 100dvh / 1080), 1.15px) * var(--ui, 1)); }
 #tracks > div { display: grid; justify-items: end; gap: .5rem; }
 #tracks > div:empty { display: none; }
 /* Below your face, health and energy (combat.css). */
@@ -206,7 +206,7 @@ body.at-garden :is(#hotbar, #worn, #satchel, #tracks) { opacity: 0; pointer-even
 @media (pointer: coarse) { :is(#hotbar, #satchel) kbd { display: none; } }
 /* No room beside the bar, which is as wide as the screen on the narrowest phones. The others stand in a row above it. */
 @media (max-width: 660px) {
-  #hud { --bar: min(.34px, (100vw - 14px) / 1300); --above: calc(var(--floor) + 180 * var(--bar) + 6px); }
+  #hud { --bar: min(.34px * max(var(--ui, 1), .85), (100vw - 14px) / 1300); --above: calc(var(--floor) + 180 * var(--bar) + 6px); }
   #hud #satchel { left: auto; right: 10px; bottom: var(--above); width: 60px; height: 60px; }
   .has-bar #hint { bottom: calc(var(--above) + 70px); max-width: calc(100vw - 170px); }
 }
