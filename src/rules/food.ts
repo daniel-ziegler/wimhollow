@@ -1,6 +1,8 @@
 // What people can eat, in worlds with gear, and what it does for them. The server and the browser both work with this.
 // Each plant has one buff of its own: a small one raw, and a stronger one when three of it go in the pot. It works only for whoever eats.
-import { DISHES, type DishId } from './dishes';
+import { DISHES, type DishId, type FINE_SALAD } from './dishes';
+import type { ShiningId } from './gear-items';
+import { LASTS as DISH_LASTS, LONGER } from './station';
 import type { ItemId } from './items';
 import { phaseAt } from './daytime';
 
@@ -61,17 +63,17 @@ export function buffsOf(plants: readonly ItemId[]): Buffs {
 }
 
 const MINUTE = 60_000;
-/** How long buffs work, in milliseconds. A better dish lasts longer. */
-export const LASTS = { raw: 3 * MINUTE, dish: 6 * MINUTE } as const;
+/** How long the buff of a raw plant works, in milliseconds. A better dish lasts longer, see LASTS in station.ts. */
+const RAW_LASTS = 3 * MINUTE;
 
 /** Health that comes back bit by bit: `much` every `each` milliseconds, `times` times. */
 export interface Healing { much: number; each: number; times: number }
 /** To add one, such as a dish, give it a line in FOODS. Everything else follows from it: eating, the words and the countdown. lasts: how long its buffs work, or its healing if it has no buffs. */
 export interface Food { heals?: Healing; does?: Buffs; lasts: number }
 const heals = (much: number, times = 10): Healing => ({ much, each: 2000, times });
-const raw = (plant: BuffPlant): Food => ({ does: buffsOf([plant]), lasts: LASTS.raw });
+const raw = (plant: BuffPlant): Food => ({ does: buffsOf([plant]), lasts: RAW_LASTS });
 const only = (healing: Healing): Food => ({ heals: healing, lasts: healing.each * healing.times });
-const dish = (id: DishId, healing: Healing): Food => ({ heals: healing, does: buffsOf(DISHES[id].mix), lasts: LASTS.dish });
+const dish = (id: DishId, healing: Healing): Food => ({ heals: healing, does: buffsOf(DISHES[id].mix), lasts: DISH_LASTS[DISHES[id].how] });
 const LIST = {
   /** One heart in all. A Wooden Staff gives a friend nearly as much in one cast. */
   starberry: only(heals(2)),
@@ -95,8 +97,11 @@ const LIST = {
   wartlock_stew: dish('wartlock_stew', heals(5)),
   cloud_pudding: dish('cloud_pudding', heals(4)),
 } satisfies { readonly [I in ItemId]?: Food };
-export type FoodId = keyof typeof LIST;
-export const FOODS: Readonly<Record<FoodId, Food>> = LIST;
+/** A boosted dish does the same for longer. One that only heals goes on healing for as long. */
+const boosted = (food: Food): Food => (food.does ? { ...food, lasts: food.lasts * LONGER } : only({ ...food.heals!, times: food.heals!.times * LONGER }));
+export type FoodId = keyof typeof LIST | ShiningId;
+const COOKED: readonly (DishId | typeof FINE_SALAD)[] = [...(Object.keys(DISHES) as DishId[]), 'fine_star_salad'];
+export const FOODS = { ...LIST, ...Object.fromEntries(COOKED.map(id => [`shining_${id}`, boosted(LIST[id])])) } as Readonly<Record<FoodId, Food>>;
 export const isFood = (item: unknown): item is FoodId => typeof item === 'string' && Object.hasOwn(FOODS, item);
 /** All the health that it gives. */
 export const healsInAll = (id: FoodId): number => { const { heals: h } = FOODS[id]; return h ? h.much * h.times : 0; };
@@ -111,9 +116,9 @@ const without = (eaten: Eaten, buff: BuffId): Eaten => { const { [buff]: _, ...d
 /** A buff can be renewed once less than this part of it is left, so that nobody eats twice by accident. */
 const RENEWS = 0.5;
 
-/** What works after someone eats this too, or null if it would bring them nothing. A weaker buff than the one they have doesn't count. When there are more than MOST_BUFFS, the ones that end the soonest make room. */
-export function afterEating(eaten: readonly Eaten[], food: FoodId, now: number): Eaten[] | null {
-  const { does = {}, lasts } = FOODS[food];
+/** longer: so many times as long as usual, from a spice. What works after someone eats this too, or null if it would bring them nothing. A weaker buff than the one they have doesn't count. When there are more than MOST_BUFFS, the ones that end the soonest make room. */
+export function afterEating(eaten: readonly Eaten[], food: FoodId, now: number, longer = 1): Eaten[] | null {
+  const { does = {} } = FOODS[food], lasts = FOODS[food].lasts * longer;
   let old = eaten.filter(e => e.until > now), brings: Buffs = {};
   for (const buff of idsIn(does)) {
     const has = old.find(e => e.does[buff] !== undefined), power = does[buff]!;

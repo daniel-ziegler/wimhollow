@@ -3,6 +3,7 @@
 import { linesOfBuffs, linesOfFood } from '../item-effects';
 import type { FoodNews } from '../../../rules/features/food';
 import { isFood, type BuffId, type FoodId } from '../../../rules/food';
+import { SEASONS } from '../../../rules/dishes';
 import { ITEMS } from '../../../rules/items';
 import { fedOf, forgetFed, hearFed, keepSure, LED, wouldEat, wouldLose } from '../../fed';
 import { fightOf } from '../../fight';
@@ -74,7 +75,8 @@ export const food: StartScreen = app => {
       if (heard.who !== game.you) return;
       draw();
       if (saved) tell(saved.food, 'Still standing', [`Your ${ITEMS[saved.food].name.toLowerCase()} kept you on your feet.`]);
-      if (heard.now) tell(heard.now, ITEMS[heard.now].name, [...linesOfFood(heard.now), ...(gone.length ? [`Takes the place of: ${gone.map(id => BUFF_NAMES[id]).join(', ')}`] : [])]);
+      const { season } = heard;
+      if (heard.now) tell(heard.now, ITEMS[heard.now].name, [...linesOfFood(heard.now), ...(season && season !== 'moonmorel' && season !== 'cloudberry' ? [`${SEASONS[season].name}: ${SEASONS[season].does}`] : []), ...(gone.length ? [`Takes the place of: ${gone.map(id => BUFF_NAMES[id]).join(', ')}`] : [])]);
     },
     /** What E would do with food in hand, until eating it again would bring nothing. */
     offer(): Offer | null {

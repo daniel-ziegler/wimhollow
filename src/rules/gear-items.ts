@@ -21,6 +21,12 @@ export const DISH_ITEMS = {
   cloud_pudding: { name: 'Tollstorm Pudding', group: 'plants' },
 } as const satisfies Record<string, ItemInfo>;
 
+type Dishes = typeof DISH_ITEMS & { fine_star_salad: ItemInfo };
+/** A boosted dish is an item of its own: `shining_` and the id of the plain one. */
+export type ShiningId = `shining_${keyof Dishes}`;
+const FINE = { fine_star_salad: { name: 'Fine Star Berry Salad', group: 'plants' } } as const satisfies Record<string, ItemInfo>;
+const SHINING_ITEMS = Object.fromEntries(Object.entries({ ...DISH_ITEMS, ...FINE }).map(([id, { name, group }]) => [`shining_${id}`, { name: `Shining ${name}`, group }])) as Readonly<Record<ShiningId, ItemInfo>>;
+
 /** Never rename an id, because saved bags hold it. */
 export const GEAR_ITEMS = {
   // Main hand, off-hand, boots and pendants. The Wooden Sword, Leather Boots and Fire Pendant are in items.ts.
@@ -118,7 +124,6 @@ export const GEAR_ITEMS = {
   planter: { name: 'Planter', group: 'tools', use: 'Place' },
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },
   cooking_fire: { name: 'Cooking Fire', group: 'tools', use: 'Place' },
-  chopping_table: { name: 'Chopping Table', group: 'tools', use: 'Place' },
   /** In hand it builds like the wand does, see features/building.ts. */
   stone_wall: { name: 'Stone Wall', group: 'tools' },
   lantern: { name: 'Lantern', group: 'tools', use: 'Place' },
@@ -155,7 +160,9 @@ export const GEAR_ITEMS = {
   // What people cook, see dishes.ts.
   ...DISH_ITEMS,
   /** A star berry salad that somebody chopped well. */
-  fine_star_salad: { name: 'Fine Star Berry Salad', group: 'plants' },
+  ...FINE,
+  // The same, boosted.
+  ...SHINING_ITEMS,
   elderberry: { name: 'Moonlit elderberry', group: 'plants' },
   lantern_gourd: { name: 'Lantern gourd', group: 'plants' },
   acorn_squash: { name: 'Acorn squash', group: 'plants' },
@@ -230,7 +237,6 @@ export const GEAR_RECIPES = {
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
   cooking_fire: { makes: 'cooking_fire', needs: { branch: 6, stone: 5 } },
-  chopping_table: { makes: 'chopping_table', needs: { branch: 6, stone: 2 } },
   stone_wall: { makes: 'stone_wall', needs: { stone: 1 } },
   lantern: { makes: 'lantern', needs: { branch: 3, stone: 2 } },
   canoe: { makes: 'canoe', needs: { birch_wood: 10, reed: 6, beeswax: 3 } },
