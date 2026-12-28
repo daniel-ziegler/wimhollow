@@ -91,7 +91,7 @@ export class Fireflies {
 
   frame({ focus, seconds, wide, tall }: Look, lamps: readonly Lamp[]) {
     this.time.value = seconds % 1000;
-    this.mesh.visible = SKY.uDark.value > 0.05;
+    this.mesh.visible = SKY.uDark.value > 0.05 && SKY.uRain.value < 0.5;
     if (!this.mesh.visible) return;
     const far = (l: Lamp) => Math.hypot(l.x - focus.x, l.z - focus.z), near = [...lamps].sort((a, b) => far(a) - far(b)).slice(0, PATCHES);
     const reach = Math.ceil((Math.hypot(wide / 2, tall) + EDGE) / APIECE), mx = Math.floor(focus.x / APIECE), mz = Math.floor(focus.z / APIECE);
