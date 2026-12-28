@@ -217,6 +217,14 @@ export class Imps {
     return best;
   }
 
+  /** It goes for someone who didn't hit it. Returns whether that is news to it. */
+  rouse(imp: Imp, player: Player): boolean {
+    if (imp.target !== null || !this.canFight(imp, player) || !FREE.has(imp.state)) return false;
+    imp.target = player.id; imp.returning = false; imp.provoked = this.adventure.now;
+    if (imp.state === 'idle') this.set(imp, 'chase');
+    return true;
+  }
+
   /** Someone hit it. `angle` is the way it is pushed. */
   strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean }, far = false) {
     const own = kindOf(imp), blow = { ...hit, far };
