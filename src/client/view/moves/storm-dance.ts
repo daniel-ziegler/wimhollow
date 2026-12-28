@@ -25,18 +25,18 @@ export const WOUND = { yaw: -2.4, rise: 0.36, hand: [-1, 0.2], far: 1.2, body: [
  * Before each blow the body has drawn away, and then it goes ahead of the staff and through with it, with one foot after the other. */
 const DANCE: readonly Omit<Key, 'go'>[] = [
   // From their left down to the right.
-  { at: 75, spin: 0, rise: 0.8, hand: [0.95, 0.5], far: 1.8, body: [1.1, -0.06, 1.6, 1, 0, 0, 0, 0], slide: 0.1 },
-  { at: 125, spin: 0, rise: 0.4, hand: [0.45, 0.15], far: 1.9, body: [0.35, 0.1, 3, 0, 0, 0, 0, 0] },
+  { at: 95, spin: 0, rise: 0.8, hand: [0.95, 0.5], far: 1.8, body: [1.3, -0.1, 1.2, 1, 0, 0, 0, 0], slide: 0.1 },
+  { at: 140, spin: 0, rise: 0.4, hand: [0.45, 0.15], far: 1.9, body: [0.35, 0.1, 3, 0, 0, 0, 0, 0] },
   { at: 185, spin: 0, rise: -0.08, hand: [-0.35, -0.12], far: 2.3, body: [-0.6, 0.26, 4.4, -1.4, 0, 0, 0, 0, 0.12], slide: 0.3 },
   { at: 265, spin: 0, rise: 0.02, hand: [-0.95, 0], far: 2.2, body: [-1.05, 0.2, 3.8, -1.5, 0, 0, 0, 0, 0.1], slide: 0.3 },
   // Up over that shoulder, and back down across.
-  { at: 425, spin: 0, rise: 1.1, hand: [-1, 0.6], far: 1.8, body: [-1.15, -0.08, 1.4, -0.9, 0, 0, 0, 0], slide: 0.12 },
-  { at: 475, spin: 0, rise: 0.6, hand: [-0.45, 0.15], far: 1.9, body: [-0.35, 0.1, 3.2, 0.2, 0, 0, 0, 0] },
+  { at: 435, spin: 0, rise: 1.1, hand: [-1, 0.6], far: 1.8, body: [-1.35, -0.12, 1, -1, 0, 0, 0, 0], slide: 0.12 },
+  { at: 478, spin: 0, rise: 0.6, hand: [-0.45, 0.15], far: 1.9, body: [-0.35, 0.1, 3.2, 0.2, 0, 0, 0, 0] },
   { at: 520, spin: 0, rise: -0.12, hand: [0.35, -0.14], far: 2.35, body: [0.65, 0.34, 5.2, 1.7, 0, 0, 0, 0, 0.2], slide: 0.36 },
   { at: 605, spin: 0, rise: 0.02, hand: [0.95, 0.02], far: 2.2, body: [1.1, 0.26, 4.4, 1.7, 0, 0, 0, 0, 0.12], slide: 0.34 },
   // The third is the biggest of them. They rise with it, high over the other shoulder, and throw all of it down across into the charge.
-  { at: 775, spin: 0, rise: 1.25, hand: [0.95, 0.9], far: 1.95, body: [1.25, -0.18, 0.4, 1, 0, 0, 0, 0], hop: 1, glow: 0.15, slide: 0.14 },
-  { at: 835, spin: 0, rise: 0.75, hand: [0.45, 0.5], far: 2.05, body: [0.5, 0, 1.6, 0.2, 0, 0, 0, 0], hop: 3, glow: 0.25 },
+  { at: 795, spin: 0, rise: 1.25, hand: [0.95, 0.9], far: 1.95, body: [1.45, -0.22, 0, 1.1, 0, 0, 0, 0], hop: 1, glow: 0.15, slide: 0.14 },
+  { at: 842, spin: 0, rise: 0.75, hand: [0.45, 0.5], far: 2.05, body: [0.5, 0, 1.6, 0.2, 0, 0, 0, 0], hop: 3, glow: 0.25 },
   { at: 885, spin: 0, rise: -0.18, hand: [-0.35, -0.16], far: 2.45, body: [-0.65, 0.42, 6.6, -1.9, 0, 0, 0, 0, 0.35], glow: 0.4, slide: 0.44 },
   { at: 970, spin: 0, rise: -0.06, hand: [-0.95, -0.1], far: 2.25, body: [-1.15, 0.34, 6.4, -1.8, 0, 0, 0, 0, 0.32], glow: 0.5, slide: 0.4 },
   { at: 1100, spin: 0, rise: 0.25, hand: [-1.05, 0.12], far: 1.45, body: [-1.35, 0.2, 6.6, -1.6, 0, 0, 0, 0, 0.28], glow: 0.7, slide: 0.1 },
@@ -78,7 +78,7 @@ function keyed(at: number): number[] {
   return POINTS[k]!.map((v, i) => curve(v, pointOf(k + 1, i), SPEEDS[k]![i]!, SPEEDS[(k + 1) % DANCE.length]![i]!, long, q));
 }
 /** The tip has to go around a bend in an arc, also where the staff hangs back while the body turns around under it. So each number is taken together with those shortly before and after it. In milliseconds: for the three slashes, and for the whole turn, which goes wider. */
-const EVEN = { rise: [36, 75], hand: [42, 95], body: [34, 50] } as const;
+const EVEN = { rise: [26, 75], hand: [30, 95], body: [27, 50] } as const;
 const evenOf = (i: number, at: number) => { const [tight, wide] = i === 2 ? EVEN.rise : i === 3 || i === 4 || i === 5 ? EVEN.hand : EVEN.body, t = clamp((at - 1120) / 100) * clamp((1860 - at) / 100); return tight + (wide - tight) * t * t * (3 - 2 * t); };
 /** One whole round in steps of STEP milliseconds, from the first key. */
 const STEP = 4, STEPS = ROUND / STEP;
@@ -93,9 +93,13 @@ const TURNS = tuned('storm_staff', 'Rotation', { steady: 7 }, { steady: ['Speed 
 const KEEPS_ON = { from: 1140, sets: 90, to: 1790, stops: 240 };
 /** Each blow: when it lands, and where the staff points then. rises: how long it speeds up before that, and falls: how long it slows down again after it, in milliseconds. It is fastest as it lands. How fast follows from how far it still has to go, so a longer fall lets it run out further. whips: it hangs back longer and goes through all the faster. */
 const BLOWS = [
-  { at: 185, go: 0, rises: 290, falls: 215, whips: true }, { at: 520, go: 0, rises: 235, falls: 235, whips: true }, { at: 885, go: 0, rises: 255, falls: 285, whips: true },
-  { at: 1330, go: 0, rises: 65, falls: 25, whips: false }, { at: BEGINS[4] + 270, go: TURN, rises: 135, falls: 60, whips: false },
+  { at: 185, go: 0, rises: 140, falls: 110, whips: true }, { at: 520, go: 0, rises: 130, falls: 110, whips: true }, { at: 885, go: 0, rises: 135, falls: 125, whips: true },
+  { at: 1330, go: 0, rises: 65, falls: 25, whips: false }, { at: BEGINS[4] + 270, go: TURN, rises: 115, falls: 55, whips: false },
 ] as const;
+/** Before each of the three slashes the staff goes on drawing back, slowly, and lets go into the whip. by: so far, in radians, and which way. from and to: when it begins and when all of it is let go. In milliseconds. */
+const DRAWS = tuned('storm_staff', 'Winding up', { back: 0.45, last: 0.16 }, { back: ['How far the staff still draws back, radians', 0, 1.2], last: ['How late it lets go, as a part of the way', 0.05, 0.6] });
+const DRAWN = [{ from: 1890 - ROUND, to: 185, by: 1 }, { from: 265, to: 520, by: -1 }, { from: 605, to: 885, by: 1 }] as const;
+const drawn = (t: number) => { let all = 0; for (const { from, to, by } of DRAWN) for (const at of [t, t - ROUND]) { const q = (at - from) / (to - from), lets = 1 - DRAWS.last * 2; if (q > 0 && q < 1) all += by * DRAWS.back * (q < lets ? (1 - Math.cos(Math.PI * q / lets)) / 2 : (1 + Math.cos(Math.PI * (q - lets) / (1 - lets))) / 2); } return all; };
 /** How much of a swell of `long` milliseconds, from nothing to all, is through after t of them. */
 const swell = (t: number, long: number, whips = false) => { const q = clamp(t / long), a = Math.PI * q; return long * (whips ? (30 * a - 45 * Math.sin(a) + 9 * Math.sin(2 * a) - Math.sin(3 * a)) / (96 * Math.PI) : q / 2 - Math.sin(a) / (2 * Math.PI)); };
 const ebbs = (ms: number, long: number, whips = false) => (ms <= 0 ? 0 : swell(long, long, whips) - swell(long - Math.min(ms, long), long, whips));
@@ -117,7 +121,7 @@ function goAt(at: number): number {
   const { peaks } = turned;
   let go = rounds * AROUND.go + first.go + keepsOn(Math.min(t, ROUND), v) + peaks[0]! * (ebbs(t - first.at, first.falls, first.whips) + swell(t - ROUND - first.at + first.rises, first.rises, first.whips));
   for (let i = 1; i < BLOWS.length; i++) { const blow = BLOWS[i]!; go += peaks[i]! * (swell(t - blow.at + blow.rises, blow.rises, blow.whips) + ebbs(t - blow.at, blow.falls, blow.whips)); }
-  return go;
+  return go + drawn(t);
 }
 /** Where they are at any moment, counted on over all rounds. */
 function dancing(at: number): number[] {
