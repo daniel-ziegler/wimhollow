@@ -9,14 +9,21 @@ export const MOST = { text: 4000, about: 16_000, picture: 700_000 } as const;
 export const takesNotes = (host: string) => !host.startsWith('wimhollow.');
 /** The prototype's address for a test copy of the same game, or null for any other address. Comments from a copy go there, where Claude reads them. */
 export const prototypeOf = (host: string): string | null => { const main = /^(?!prototype-wimhollow\.)[a-z0-9-]+-(wimhollow\.[a-z0-9-]+\.workers\.dev)$/.exec(host)?.[1]; return main ? `prototype-${main}` : null; };
-/** The small page there that sends them on. */
+/** The small page there that lets a copy send them. */
 export const PASS_ON_PAGE = '/pass-on';
+/** Where that page gets a note pass for a copy: it writes comments from that copy and does nothing else (server/door.ts). */
+export const NOTE_PASS_PATH = '/api/notes/pass';
+/** The test copy that a request comes from, by its Origin, if it belongs to the prototype at this address. */
+export function copyFrom(origin: string | null, host: string): string | null {
+  const from = /^https:\/\/([a-z0-9.-]+)$/.exec(origin ?? '')?.[1];
+  return from !== undefined && prototypeOf(from) === host ? from : null;
+}
 /** The fingerprint (SHA-256) of the key that reads notes. The key itself is long and random, isn't in the repository, and opens nothing else but the list of what there is to try. */
 export const READER = '087a9603b30e6030fe4dcf466d98ed6e64d9b3e94a34c9c9035eaa7a83d854b6';
 
-export interface Note { name: string; text: string; /** What was going on, as the page saw it. */ about: Record<string, unknown>; /** A JPEG in base64, or nothing. */ picture: string; /** The secret of the browser that wrote it, which shows what became of it. */ mine: string }
+export interface Note { name: string; text: string; /** What was going on, as the page saw it. */ about: Record<string, unknown>; /** A JPEG in base64, or nothing. */ picture: string; /** The secret of the browser that wrote it, which shows what became of it. */ mine: string; /** Its own random mark, so that the same note sent twice is kept once. */ once?: string }
 /** As it is handed out: with its number, and when it came. */
-export interface KeptNote extends Omit<Note, 'picture' | 'mine'> { id: number; came: number; picture: boolean; /** The beginning of that secret: notes with the same one come from the same browser. */ device: string; state: NoteState }
+export interface KeptNote extends Omit<Note, 'picture' | 'mine' | 'once'> { id: number; came: number; picture: boolean; /** The beginning of that secret: notes with the same one come from the same browser. */ device: string; state: NoteState }
 
 /** A browser can send anything, so this takes only what has the right shape. */
 export function readNote(body: string): Note | null {
@@ -26,7 +33,7 @@ export function readNote(body: string): Note | null {
   const { about, picture } = sent, name = cleanName(sent.name), text = typeof sent.text === 'string' ? sent.text.trim() : '';
   if (!name || !text || text.length > MOST.text || typeof about !== 'object' || about === null || Array.isArray(about) || JSON.stringify(about).length > MOST.about) return null;
   if (typeof picture !== 'string' || picture.length > MOST.picture || !/^[A-Za-z0-9+/]*={0,2}$/.test(picture)) return null;
-  return { name, text, about: about as Record<string, unknown>, picture, mine: isMine(sent.mine) ? sent.mine : '' };
+  return { name, text, about: about as Record<string, unknown>, picture, mine: isMine(sent.mine) ? sent.mine : '', once: isMine(sent.once) ? sent.once : '' };
 }
 
 /** Something that is ready to be tried. The game shows it to whoever it is for, with buttons that answer (client/ui/to-test.ts). Claude puts it there with the key. */
