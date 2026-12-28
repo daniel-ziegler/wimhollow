@@ -51,11 +51,11 @@ const DANCE: readonly Omit<Key, 'go'>[] = [
   { at: 1565, spin: 3.95, rise: 0.26, hand: [-0.8, 0.2], far: 1.5, body: [-0.55, 0.16, 5.8, 1, 0, 0, 0, 0, 0.2], hop: 2.5, glow: 1, slide: 0.36 },
   { at: 1630, spin: 4.8, rise: 0.22, hand: [-0.95, 0.12], far: 1.6, body: [-0.6, 0.24, 7, -0.6, 0, 0, 0, 0, 0.3], glow: 1, slide: 0.4 },
   { at: BEGINS[4] + 270, spin: 5.66, rise: -0.1, hand: [0.1, -0.16], far: 2, body: [0.6, 0.42, 7.4, 2.1, 0, 0, 0, 0, 0.45], glow: 1, slide: 0.44 },
-  { at: 1750, spin: 6.05, rise: -0.06, hand: [0.55, -0.18], far: 1.9, body: [0.95, 0.36, 7.4, 2, 0, 0, 0, 0, 0.45], glow: 0.6, slide: 0.42 },
+  { at: 1760, spin: 6.1, rise: -0.08, hand: [0.65, -0.18], far: 2, body: [1.05, 0.38, 7.4, 2.1, 0, 0, 0, 0, 0.45], glow: 0.7, slide: 0.43 },
   // It isn't caught there. It runs out behind them and comes up over the shoulder, and from there it goes down into the first slash of the next round.
-  { at: 1850, spin: TURN, rise: 0.05, hand: [0.95, 0.05], far: 1.9, body: [1.1, 0.18, 4.4, 1.3, 0, 0, 0, 0, 0.15], glow: 0.2, slide: 0.28 },
-  { at: 1935, spin: TURN, rise: 0.7, hand: [1, 0.4], far: 1.85, body: [1.25, 0.04, 2.6, 1.1, 0, 0, 0, 0, 0.05], slide: 0.2 },
-  { at: 2015, spin: TURN, rise: 1.3, hand: [1, 0.6], far: 1.8, body: [1.2, -0.02, 1.8, 1, 0, 0, 0, 0], slide: 0.1 },
+  { at: 1855, spin: TURN, rise: 0.01, hand: [1.05, 0], far: 2, body: [1.3, 0.24, 5, 1.6, 0, 0, 0, 0, 0.22], glow: 0.3, slide: 0.32 },
+  { at: 1945, spin: TURN, rise: 0.7, hand: [1.03, 0.36], far: 1.88, body: [1.32, 0.06, 2.8, 1.2, 0, 0, 0, 0, 0.05], slide: 0.2 },
+  { at: 2020, spin: TURN, rise: 1.28, hand: [1, 0.6], far: 1.8, body: [1.2, -0.02, 1.8, 1, 0, 0, 0, 0], slide: 0.1 },
 ];
 /** go and spin first, and then everything else. */
 const numbersOf = ({ go, spin, rise, hand, far, body, hop = 0, glow = 0, slide = 0 }: Omit<Key, 'at'>) => [go, spin, rise, hand[0], hand[1], far, hop, glow, ...Array.from({ length: 9 }, (_, i) => body[i] ?? 0), slide];
@@ -90,11 +90,11 @@ const smoothOf = (k: number, i: number) => SMOOTH[mod(k, STEPS)]![i]! + (i === 1
 /** In the whole turn the staff keeps going on at this speed, in radians a second. */
 const TURNS = tuned('storm_staff', 'Rotation', { steady: 7 }, { steady: ['Speed between the last two hits', 3, 8.5] });
 /** From when to when it does, and how long it takes to get there and to stop again. In milliseconds. */
-const KEEPS_ON = { from: 1140, sets: 90, to: 1790, stops: 240 };
+const KEEPS_ON = { from: 1140, sets: 90, to: 1710, stops: 260 };
 /** Each blow: when it lands, and where the staff points then. rises: how long it speeds up before that, and falls: how long it slows down again after it, in milliseconds. It is fastest as it lands. How fast follows from how far it still has to go, so a longer fall lets it run out further. whips: it hangs back longer and goes through all the faster. */
 const BLOWS = [
   { at: 185, go: 0, rises: 140, falls: 110, whips: true }, { at: 520, go: 0, rises: 130, falls: 110, whips: true }, { at: 885, go: 0, rises: 135, falls: 125, whips: true },
-  { at: 1330, go: 0, rises: 65, falls: 25, whips: false }, { at: BEGINS[4] + 270, go: TURN, rises: 115, falls: 55, whips: false },
+  { at: 1330, go: 0, rises: 65, falls: 25, whips: false }, { at: BEGINS[4] + 270, go: TURN, rises: 115, falls: 72, whips: false },
 ] as const;
 /** Before each of the three slashes the staff goes on drawing back, slowly, and lets go into the whip. by: so far, in radians, and which way. from and to: when it begins and when all of it is let go. In milliseconds. */
 const DRAWS = tuned('storm_staff', 'Winding up', { back: 0.45, last: 0.16 }, { back: ['How far the staff still draws back, radians', 0, 1.2], last: ['How late it lets go, as a part of the way', 0.05, 0.6] });
