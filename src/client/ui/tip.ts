@@ -1,8 +1,11 @@
 // The one tooltip for items. Anything on the screen with data-tip="<item id>" gets it: point at it, move there with the Tab key, or tap it on a phone.
 // What it says is in tips.ts.
-import { isItemId, itemInfo, ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
+import { rightOf } from '../../rules/clicks';
+import { SPIRIT } from '../../rules/spirit';
+import { isItemId, ITEMS, WEAR, wearOf, type ItemId, type WearSlot } from '../../rules/items';
 import { mark } from './kinds';
-import { isPatch, mostOf } from '../../rules/patchwork';
+import { TAG_NAMES } from './tags';
+import { isPatch, mostOf, TAG_IDS, TAGS } from '../../rules/patchwork';
 import { sews, statTable, usesOf } from './stats';
 import { TIPS } from './tips';
 import { explains, onExplain, WORDS, withWords } from './words';
@@ -13,8 +16,15 @@ const coarse = () => matchMedia('(pointer: coarse)').matches;
 
 /** "Main hand · Left click", or "Charm · 1 pocket". */
 export function kindLine(item: ItemId): string {
-  const { wear } = itemInfo(item);
-  return wear ? `${WEAR[wear]}${coarse() ? '' : ` · ${BUTTONS[wear]}`}` : isPatch(item) && !sews() ? 'Patch' : TIPS[item].is ?? '';
+  const wear = wearOf(item), button = SPIRIT.on && wear === 'pendant' ? '' : wear && BUTTONS[wear], tags = sews() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
+  return `${wear ? `${WEAR[wear]}${coarse() || !button ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : TIPS[item].is ?? ''}${tags}`;
+}
+/** What a main hand's tooltip says with the newer kind of gear: every one has a right click that costs energy, and none needs both hands or a quiver. */
+function newer(item: ItemId, texts: readonly string[]): readonly string[] {
+  if (!SPIRIT.on || wearOf(item) !== 'weapon') return texts;
+  const right = rightOf(item), all = texts.filter(text => !text.includes('quiver')).map(text => text.replace('Takes both hands. ', '').replace(/ Cooldown [\d.]+ s\.?$/, ''));
+  if (!right) return all;
+  return [...all, ...(all.some(text => text.startsWith('Right click')) ? [] : [`Right click: ${right.says}`]), ...(right.costs ? [`Right click costs ${right.costs} spirit energy.`] : [])];
 }
 /** A patch that someone finds before they have a needle. */
 const EARLY = { does: ['It gives your gear power once it is sewn onto magic cloth. Keep it until you have a needle.'] } as const;
@@ -26,7 +36,7 @@ export const onlyOne = (item: ItemId) => isPatch(item) && mostOf(item) === 1;
 export function tipBody(item: ItemId, kind = true): string {
   // A patch's lines are whole paragraphs already, with their arrows (rows.ts).
   if (sews() && isPatch(item)) { const uses = usesOf(item); return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${aboutOf(item)}${TIPS[item].does.join('')}${uses ? `<p>${uses}</p>` : ''}`; }
-  const { does: [first, ...others] } = sews() || !isPatch(item) ? TIPS[item] : EARLY, rest = others.filter(text => sews() || !/attached/i.test(text)), uses = usesOf(item), line = (text: string) => `<p>${text}</p>`;
+  const [first, ...others] = newer(item, (sews() || !isPatch(item) ? TIPS[item] : EARLY).does), rest = others.filter(text => sews() || !/attached/i.test(text)), uses = usesOf(item), line = (text: string) => `<p>${text}</p>`;
   return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${first ? line(first) : ''}${statTable(item)}${rest.map(line).join('')}${onlyOne(item) ? `<p class="only">Only one fits on ${sews() ? 'your patchwork' : 'the cloth'}.</p>` : ''}${uses ? line(uses) : ''}`;
 }
 /** The text alone, for a panel that has more to say, such as what a recipe needs. */
@@ -144,7 +154,8 @@ export class Tip {
     if (deed) this.card.insertAdjacentHTML('beforeend', `<button type="button" class="tip-do" tabindex="-1">${deed.text}<kbd>${deed.key}</kbd></button>`);
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
     // Beside it. Above it in the bar, where it would cover the other slots, where the screen is narrow, so that a finger doesn't cover it, and above something long.
-    const right = at.right + GAP + wide < innerWidth - 8, left = at.left - GAP - wide > 8, beside = !coarse() && !on.closest('#hotbar, #worn') && at.width < WIDE && (right || left);
+    // On the patchwork it goes to the left, because what a patch changes lights up at the right.
+    const left = at.left - GAP - wide > 8, right = at.right + GAP + wide < innerWidth - 8 && !(left && on.closest('.cloths')), beside = !coarse() && !on.closest('#hotbar, #worn') && at.width < WIDE && (right || left);
     this.card.style.left = `${beside ? (right ? at.right + GAP : at.left - GAP - wide) : keep(at.left + at.width / 2 - wide / 2, innerWidth - wide)}px`;
     this.card.style.top = `${beside ? keep(at.top, innerHeight - tall) : at.top - GAP - tall > 8 ? at.top - GAP - tall : keep(at.bottom + GAP, innerHeight - tall)}px`;
   }

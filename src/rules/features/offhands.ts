@@ -51,7 +51,7 @@ const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.
 function deal(adventure: Adventure, player: Player, who: Enemy, damage: number, piece: SlotBuild) {
   if (!alive(adventure, who)) return;
   harm(adventure, player, who, tenth(damage), piece);
-  if (piece.element && (piece.element === 'life' || alive(adventure, who))) add(adventure, player, piece.element, [who], damage, piece.efficacy);
+  for (const element of piece.elements) if (element === 'life' || alive(adventure, who)) add(adventure, player, element, [who], damage, piece.efficacy);
 }
 
 /** 0 for a boss, and -1 for what else can be hit, such as a boss's lamb. */

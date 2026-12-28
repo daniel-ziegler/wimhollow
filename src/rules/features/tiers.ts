@@ -26,7 +26,7 @@ STRUCK.push((adventure, { player, who, dir, tip }) => {
   if (tip) tellTier(adventure, { t: 'tip', by: player.id, x: round(who.x), z: round(who.z), dir: round(dir) });
   (struck.get(player) ?? struck.set(player, new Set()).get(player)!).add(who);
 });
-SWUNG.push((adventure, { player, dir, damage, move }) => {
+SWUNG.push((adventure, { player, dir, damage, move, rang }) => {
   const hit = struck.get(player) ?? new Set();
   struck.delete(player);
   const piece = buildOf(adventure, player).slots.weapon;
@@ -40,7 +40,7 @@ SWUNG.push((adventure, { player, dir, damage, move }) => {
     wavesIn(adventure).push({ by: player, x, z, dir, at: FEATHER.from, far, wide, speed: FEATHER.speed, damage: round(damage * FEATHER.part), hit });
     tellTier(adventure, { ...base, t: 'feather', x: round(x), z: round(z), dir: round(dir), far: round(far), wide: round(wide) });
   }
-  if (item === 'bellringer' && move === WEAPONS.bellringer.moves.length - 1) {
+  if (item === 'bellringer' && !rang && move === WEAPONS.bellringer.moves.length - 1) {
     const { ahead } = WEAPONS.bellringer.moves[2], x = player.x + Math.sin(dir) * ahead, z = player.z + Math.cos(dir) * ahead, far = TOLL.far * bigger, ring = { by: player, x, z, dir: null, at: 0, far, wide: 0, speed: TOLL.speed };
     wavesIn(adventure).push({ ...ring, damage: round(damage * TOLL.part), hit });
     tellTier(adventure, { ...base, t: 'toll', x: round(x), z: round(z), far: round(far) });

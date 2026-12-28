@@ -364,7 +364,7 @@ export const bag: StartScreen = app => {
     // The board is a page of its own, only where there is gear, or a window beside this one.
     const board = boardPage(), waits = board?.waiting() ?? 0, at = chest(), two = windows && roomForTwo(), own = !!board && apart && two && !at;
     if (own && page === 'board') page = 'items';
-    const pages = at ? ['items'] as const : (['items', 'board', 'recipes', 'outfits'] as const).filter(id => id !== 'board' || (board && !own)), names = { items: at ? 'Your bag' : 'Items', board: `Patchwork${waits ? sign(waits) : ''}`, recipes: `Recipes${isNew ? sign(isNew) : ''}`, outfits: 'Outfits' };
+    const pages = at ? ['items'] as const : (['items', 'board', 'recipes', 'outfits'] as const).filter(id => id !== 'board' || (board && !own)), names = { items: at ? 'Your bag' : 'Items', board: `Patchwork<kbd aria-hidden="true">P</kbd>${waits ? sign(waits) : ''}`, recipes: `Recipes${isNew ? sign(isNew) : ''}`, outfits: 'Outfits' };
     const button = (what: string, label: string, icon: string) => `<button type="button" class="${what}" data-at="${what}" data-${what} aria-label="${label}" title="${label}">${icon}</button>`;
     put(itemsPane.body, `<div class="tabs ${pages.length > 3 ? 'four' : ''}" role="tablist">${pages.map(id => `<button type="button" role="tab" data-at="page-${id}" data-page="${id}" aria-selected="${page === id}">${names[id]}</button>`).join('')}</div>
       ${board && two && !own && !at ? button('pull', 'Open the patchwork in a window of its own', `${OUT}<span>Patchwork beside this</span>`) : ''}${button('shut', 'Close the bag', CROSS)}
@@ -727,7 +727,7 @@ export const bag: StartScreen = app => {
     if (open && e.target instanceof HTMLInputElement && main.contains(e.target)) { e.stopImmediatePropagation(); if (e.code === 'Escape' || e.code === 'Enter') { if (e.code === 'Escape' && search) { search = ''; draw(); } else e.target.blur(); } return; }
     if (open && showsBoard && !(e.ctrlKey || e.metaKey || e.altKey) && boardPage()?.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (chest() && e.code === 'KeyE' && !e.repeat && !parting) { e.preventDefault(); e.stopImmediatePropagation(); show(false); return; }
-    if (open && !/^(KeyI|Escape|Digit[0-9]|Tab)$/.test(e.code)) e.stopImmediatePropagation();
+    if (open && !/^(KeyI|KeyP|Escape|Digit[0-9]|Tab)$/.test(e.code)) e.stopImmediatePropagation();
   }, true);
 
   const leaveBench = () => document.dispatchEvent(new Event('leave-bench'));
@@ -812,6 +812,10 @@ export const bag: StartScreen = app => {
     },
     key(code) {
       if (code === 'KeyI') { show(!open); return true; }
+      if (code === 'KeyP' && boardPage() && !chest()) {
+        if (open && showsBoard) show(false); else { if (!open) show(true); if (!showsBoard) { page = 'board'; picked = null; shown = null; draw(); } }
+        return true;
+      }
       if (code === 'Escape' && parting) { whole(); return true; }
       if (code === 'Escape' && open) { show(false); return true; }
       if (code === 'Escape' && hand !== null) { take(null); return true; }

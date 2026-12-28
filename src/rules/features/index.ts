@@ -1,5 +1,6 @@
 // Every feature of the prototype. Each one is a file of its own, and only that feature's owner changes it.
 import { abilities } from './abilities';
+import { spirit } from './spirit';
 import { bag } from './bag';
 import { bellstilt } from './bellstilt';
 import { bosses } from './bosses';
@@ -29,6 +30,7 @@ import { food } from './food';
 import { gathering } from './gathering';
 import { gear } from './gear';
 import { givenBack } from './given-back';
+import { night } from './night';
 import { offhands } from './offhands';
 import { goals } from './goals';
 import { guard } from './guard';
@@ -43,8 +45,12 @@ import { map } from './map';
 import { mining } from './mining';
 import { mist } from './mist';
 import { between } from './between';
+import { chains } from './chains';
+import { echoes } from './echoes';
+import { tags } from './tags';
 import { bow } from './bow';
 import { greatsword } from './greatsword';
+import { rightClicks } from './right-clicks';
 import { twirling } from './twirl';
 import { spear } from './spear';
 import { storm } from './storm-staff';
@@ -68,6 +74,6 @@ import { wildCrops } from './wild-crops';
 import { wim } from './wim';
 
 export type { Feature } from './feature';
-export const FEATURES = { canoe, puzzle, cairns, crow, ruin, chest, gear, gathering, mining, chopping, plants, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, mist, revive, bag, toad, bosses, fireball, ending, bellstilt, crags, goals, map, look, outfits, wim, folk, teaching, patchwork, build, abilities, elements, keen, guard, healing, levels, farming, wildCrops, food, cooking, slicing, guide, regions, testing, buckle, boots, bow, greatsword, twirling, tiers, storm, spear, between, views, givenBack, offhands, trader } as const satisfies Record<string, Feature>;
+export const FEATURES = { canoe, puzzle, cairns, crow, ruin, chest, gear, gathering, mining, chopping, plants, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, mist, revive, bag, toad, bosses, fireball, ending, bellstilt, crags, goals, map, look, outfits, wim, folk, teaching, patchwork, build, abilities, spirit, elements, keen, tags, guard, healing, levels, farming, wildCrops, food, cooking, slicing, guide, regions, testing, buckle, boots, bow, greatsword, rightClicks, twirling, tiers, storm, spear, between, chains, echoes, views, givenBack, offhands, trader, night } as const satisfies Record<string, Feature>;
 export type FeatureName = keyof typeof FEATURES;
 export const isFeatureName = (value: unknown): value is FeatureName => typeof value === 'string' && Object.hasOwn(FEATURES, value);

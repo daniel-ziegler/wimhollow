@@ -10,7 +10,9 @@ import type { Stance } from './view/features/combat';
 export interface Ail { /** A small shock, which stops nothing. */ twitch: number; burn: number; burnt: number }
 
 export class Elements {
-  /** What everyone's weapon is made of. Nobody without an element is in it. */
+  /** All that everyone's weapon is made of. Nobody without an element is in it. */
+  readonly made = new Map<number, readonly Element[]>();
+  /** The first of them, for what can show only one. */
   readonly edges = new Map<number, Element>();
   /** Whose blade is only light. */
   readonly ethereal = new Set<number>();
@@ -23,11 +25,13 @@ export class Elements {
   life: ((effects: Effects) => void)[] = [];
 
   /** Whether this person's blows neither push nor stop an enemy. The rules say the same in combat.ts. */
-  calm(who: number) { const e = this.edges.get(who); return e === 'fire' || e === 'lightning' || this.ethereal.has(who); }
+  calm(who: number) { const all = this.made.get(who); return !!all?.includes('fire') || !!all?.includes('lightning') || this.ethereal.has(who); }
   /** Whether the one who hit it last strikes with lightning. Any other blow that stuns only leaves it dizzy. */
-  shocks(imp: { hitBy?: number }): boolean { return this.edges.get(imp.hitBy ?? -1) === 'lightning'; }
+  shocks(imp: { hitBy?: number }): boolean { return !!this.made.get(imp.hitBy ?? -1)?.includes('lightning'); }
   ail(id: number): Ail { return this.ails.get(id) ?? this.ails.set(id, { twitch: -1e9, burn: -1e9, burnt: -1e9 }).get(id)!; }
-  clear() { this.edges.clear(); this.ethereal.clear(); this.ails.clear(); this.cuts = []; this.life = []; }
+  /** From now on someone's weapon is made of these. */
+  turn(who: number, elements: readonly Element[]) { const [first] = elements; if (first) { this.made.set(who, elements); this.edges.set(who, first); } else { this.made.delete(who); this.edges.delete(who); } }
+  clear() { this.edges.clear(); this.made.clear(); this.ethereal.clear(); this.ails.clear(); this.cuts = []; this.life = []; }
 }
 
 const all = new WeakMap<Game, Elements>();

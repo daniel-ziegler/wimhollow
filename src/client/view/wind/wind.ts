@@ -168,9 +168,11 @@ export class Wind {
   }
   private streams({ points, strong, seed, tint }: Wind['ribbons'][number]) {
     const strip = this.strips.brush; if (!strip.fits(points.length * 2)) return;
+    // Both of its ends run out, or a short and broad one would look like a cut-off piece.
+    const from = points[0]!.gone, to = points.at(-1)!.gone, over = Math.max(1e-3, Math.min(0.3, Math.abs(to - from) * 0.3)), runs = (gone: number) => smooth(clamp(Math.abs(gone - from) / over)) * smooth(clamp(Math.abs(to - gone) / over));
     points.forEach(({ p, gone, age, wide }, i) => {
       along.subVectors(points[Math.min(points.length - 1, i + 1)]!.p, points[Math.max(0, i - 1)]!.p); side.crossVectors(along, eye); if (side.lengthSq() < 1e-9) side.copy(up); side.normalize().multiplyScalar(wide);
-      strip.point(p.x - side.x, p.y - side.y, p.z - side.z, gone, 0, age, strong, 1, seed, tint); strip.point(p.x + side.x, p.y + side.y, p.z + side.z, gone, 1, age, strong, 1, seed, tint);
+      strip.point(p.x - side.x, p.y - side.y, p.z - side.z, gone, 0, age, strong * runs(gone), 1, seed, tint); strip.point(p.x + side.x, p.y + side.y, p.z + side.z, gone, 1, age, strong * runs(gone), 1, seed, tint);
       if (i) strip.join();
     });
   }
@@ -181,6 +183,8 @@ export class Wind {
     const rows: { edge: THREE.Vector3; ridge: THREE.Vector3; inner: THREE.Vector3; out: THREE.Vector3; looks: number; gone: number; age: number; strong: number; body: number; joins: boolean }[] = [];
     let open = false; bulge.set(0, 1, 0);
     const begin = spots[0]!, end = spots.at(-1)!; let drawn = -1;
+    // How far it has come by now. A stab or a claw knows its whole way ahead.
+    let front = 0; for (const s of spots) if (s.at <= now) front = Math.max(front, s.gone);
     for (const spot of spots) {
       const { tip, inner, at, gone } = spot, age = (now - at) / stays;
       // A slow blade leaves more spots than the eye needs.
@@ -199,7 +203,8 @@ export class Wind {
         // Across its way and across its width. It never turns over, also when a blade comes over the head.
         const k = spots.indexOf(spot); along.subVectors(spots[Math.min(spots.length - 1, k + 1)]!.tip, spots[Math.max(0, k - 1)]!.tip); side.subVectors(b, a); const broad = side.length(); along.cross(side);
         if (along.lengthSq() > 1e-10) { along.normalize(); if (along.dot(bulge) < 0) along.negate(); bulge.copy(along); }
-        const thick = l.thick * Math.min(1, broad / 0.5) * (1 - 0.5 * age), strong = l.strong * t.strong;
+        // Seen from its narrow side it is flat, or it would fold over and end in a hard line there.
+        const thick = l.thick * Math.min(1, broad / 0.5) * (1 - 0.5 * age) * smooth(clamp((Math.abs(bulge.dot(eye)) - 0.1) / 0.5)), strong = l.strong * t.strong * smooth(clamp((gone - begin.gone) / 0.3)) * smooth(clamp((front - gone) / 0.2));
         ridge.lerpVectors(a, b, RIDGE);
         rows.push({ edge: a.clone(), ridge: ridge.clone(), inner: b.clone(), out: bulge.clone().multiplyScalar(thick), looks: bulge.y, gone, age, strong, body, joins: open });
         open = true; drawn = gone; continue;
@@ -329,8 +334,8 @@ export class Wind {
       else if (r.look === 'shimmer') this.lay('shimmer', parts, way => { place(way, go + 0.04, 0.05, a); place(way, Math.max(0.02, go - band), 0.05, b); }, way => way * 3, 1, -1, age, strong, 0, seed, tint);
       else {
         // A low wall of air that rolls outward in waves, and torn streaks on the ground that it leaves behind.
-        this.lay('brush', parts, way => { const high = tall * (0.62 + 0.24 * Math.sin(way * waves + seed * 9 + spin * q * 2.5) + 0.14 * Math.sin(way * (waves * 2 + 1) - seed * 5)); place(way, go + high * 0.45, high, a); place(way, go - 0.06, 0.02, b); }, way => way * far * 0.9, 0, 0.95, 0.12 + 0.88 * age, strong, 1, seed, tint);
-        this.lay('brush', parts, way => { place(way, go, 0.05, a); place(way, Math.max(0.02, go - (0.35 + 0.3 * small) * l.tall), 0.05, b); }, way => way * far * 0.7, 0.1, 1.1, 0.25 + 0.75 * age, strong * 0.8, 1, seed, tint);
+        this.lay('brush', parts, way => { const high = tall * (0.62 + 0.24 * Math.sin(way * waves + seed * 9 + spin * q * 2.5) + 0.14 * Math.sin(way * (waves * 2 + 1) - seed * 5)); place(way, go + high * 0.45, high, a); place(way, go - 0.06, 0.02, b); }, way => way * far * 0.9, 0, 1, 0.12 + 0.88 * age, strong, 1, seed, tint);
+        this.lay('brush', parts, way => { place(way, go, 0.05, a); place(way, Math.max(0.02, go - (0.35 + 0.3 * small) * l.tall), 0.05, b); }, way => way * far * 0.7, 0, 1, 0.25 + 0.75 * age, strong * 0.8, 1, seed, tint);
       }
       if (r.look === 'gust' && q < 0.85 && this.bits) {
         r.shed += seconds * 1000 / Math.max(1, r.ends - r.at) * (4 + far * 7) * l.amount;

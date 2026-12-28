@@ -17,6 +17,7 @@ function lampOf(thing: Thing): Lamp[] {
   const { kind, x, z, state } = thing;
   const lamp = (y: number, wide: number, color: keyof typeof LAMPLIGHT) => [{ x, y, z, wide, color: LAMPLIGHT[color] }];
   if (kind === 'workbench') return lamp(1.1, 2.8, 'gold');
+  if (kind === 'lantern') return lamp(1, 5.4, 'gold');
   if (kind === 'cooking_fire') return lamp(0.7, 4.2, 'gold');
   // The tablet's gem.
   if (kind === 'ruin') return lamp(1.6, 2.6, 'mint');
@@ -41,6 +42,8 @@ const SLIDES = 6.5;
 /** The four edges that meet in a corner. */
 const WAYS = [[0.5, 0], [0, -0.5], [-0.5, 0], [0, 0.5]] as const;
 const spot = (x: number, z: number) => `${x},${z}`;
+/** Stone walls hide nothing, so the yard inside them isn't a room. Otherwise a house there would sink while you stand beside it. */
+const isTall = (edge: Thing | undefined) => edge !== undefined && edge.kind !== 'stone_wall' && edge.kind !== 'stone_gate';
 
 /** Draws everything in rules/things.ts, using the shapes in features/. */
 export class ThingsView {
@@ -85,7 +88,7 @@ export class ThingsView {
 
   /** Finds the walls between the camera and the room you are in, if you are in one. */
   private lookInside(me: Spot | null, toCamera: Spot) {
-    const room = me && this.edges.size ? roomAt(me, (x, z) => this.edges.has(spot(x, z)), (x, z) => this.floors.has(spot(x, z))) : null;
+    const room = me && this.edges.size ? roomAt(me, (x, z) => isTall(this.edges.get(spot(x, z))), (x, z) => this.floors.has(spot(x, z))) : null;
     this.hiding = new Set(room ? [...this.edges.values()].filter(wall => hides(wall, room, toCamera)).map(wall => wall.id) : []);
   }
   /** Moves them a little further, and says which moved. */

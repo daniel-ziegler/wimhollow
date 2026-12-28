@@ -5,6 +5,8 @@ import { itemInfo, type ItemId, type WearSlot } from '../items';
 import type { Moment } from '../patchwork';
 import type { Player } from '../world';
 import { ABILITIES, sooner } from './abilities';
+import { refill, spend as pay } from './spirit';
+import { COSTS, GIVES, SPIRIT } from '../spirit';
 import { buildOf, FOR_NOW, USED, used, type Build } from './build';
 import { BLOCKED, isDown, STRUCK, SWUNG, WEAPONS, weaponOf } from './combat';
 import type { Feature } from './feature';
@@ -37,12 +39,15 @@ function soonerBy(mine: Waits, wait: { alone: number; now: number } | null, slot
   mine.saved.set(slot, saved + more);
   return more;
 }
+/** What a patch costs in spirit energy. One that gives energy is free. */
+const costOf = ({ gives, front }: Moment) => (gives === 'sooner' && front === 'pendant' ? 0 : COSTS.moment);
 function setOff(adventure: Adventure, player: Player, { gives, front, much }: Moment) {
   const mine = of(player), piece = buildOf(adventure, player).slots[front];
   if (!piece) return;
   if (gives === 'mends') { mine.mends.set(front, Math.max(much, mine.mends.get(front) ?? 0)); return; }
   if (gives === 'stronger') { mine.stronger.set(front, { much: Math.max(much, mine.stronger.get(front)?.much ?? 0), blows: front === 'weapon' ? WEAPONS[weaponOf(wornBy(adventure, player))].moves.length : 0, until: Infinity }); return; }
   if (piece.item === 'silver_knives') { spareKnife(adventure, player); return; }
+  if (SPIRIT.on && front === 'pendant') { refill(adventure, player, GIVES.bee * much); return; }
   const ms = soonerBy(mine, waitOf(player, front, piece), front, MOMENT.sooner * much);
   if (!ms) return;
   if (front === 'boots') { const { boots } = player; if (boots) { player.charge = Math.min(boots.charges, player.charge + ms / boots.recharge); adventure.news('dash', { sooner: ms }, player); } }
@@ -61,14 +66,23 @@ function spend(adventure: Adventure, player: Player, slot: WearSlot) {
   if (lit && slot !== 'weapon') lit.until = Math.min(lit.until, adventure.now + MOMENT.lasts);
   mendWith(adventure, player, slot);
 }
+const keyOf = (moment: Moment) => `${moment.item}:${moment.back}:${moment.front}:${moment.from}`;
+/** Another patch sets it off, with this much Efficacy more. Returns whether it was ready. */
+export function setOffBy(adventure: Adventure, player: Player, moment: Moment, boost: number): boolean {
+  const { again } = of(player), key = keyOf(moment);
+  if (adventure.now < (again.get(key) ?? 0) || !pay(adventure, player, costOf(moment), true)) return false;
+  again.set(key, adventure.now + MOMENT.every);
+  setOff(adventure, player, { ...moment, much: moment.much + boost });
+  return true;
+}
 USED.push((adventure, player, slot) => {
   if (isDown(adventure, player)) return;
   const mine = of(player), { moments } = buildOf(adventure, player);
   mine.saved.delete(slot);
   spend(adventure, player, slot);
   for (const moment of moments) {
-    const key = `${moment.item}:${moment.back}:${moment.front}:${moment.from}`;
-    if (moment.back !== slot || adventure.now < (mine.again.get(key) ?? 0)) continue;
+    const key = keyOf(moment);
+    if (moment.back !== slot || adventure.now < (mine.again.get(key) ?? 0) || !pay(adventure, player, costOf(moment), true)) continue;
     mine.again.set(key, adventure.now + MOMENT.every);
     setOff(adventure, player, moment);
     tell(adventure, player, { moment: { back: slot, front: moment.front, item: moment.item } });

@@ -82,7 +82,8 @@ export class SparkBody {
           if (k >= 1) { l.free = true; l.v = { x: go.x * 0.45 + sin(l.dir) * 0.3, y: go.y * 0.45 + cos(l.dir) * 0.3 }; this.mass -= 0.3; sway.vx -= sin(l.dir) * 0.95; sway.vy -= cos(l.dir) * 0.95; }
         } else { const e = exp(-dt * 1.7); l.v.x *= e; l.v.y = l.v.y * e + 0.16 * dt; l.at.x += (l.v.x + 0.09 * sin(age * 3.2 + l.id * 2)) * dt; l.at.y += l.v.y * dt; }
         const k = Math.max(0, (age - OUT) / (LIFE - OUT)), stretch = 0.05 * (l.free ? 0.75 + 0.4 * sin(age * 4 + l.id) : min(1, age / OUT)), dir = l.dir + (l.free ? 0.5 * sin(age * 2.2 + l.id * 1.7) - 0.5 * sin(OUT * 2.2 + l.id * 1.7) : 0);
-        put(l.at.x - me.x, l.at.y - me.y, l.size * (0.55 + 0.45 * smooth(0, OUT * 0.7, age)) * (1 - 0.75 * smooth(0.35, 1, k)), 1 - smooth(0.72, 1, k), -sin(dir) * stretch, -cos(dir) * stretch, 0.35 + 0.35 * k);
+        put(l.at.x - me.x, l.at.y - me.y, l.size * (0.55 + 0.45 * smooth(0, OUT * 0.7, age)) * (1 - 0.75 * smooth(0.35, 1, k)), (1 - smooth(0.72, 1, k)) * (1 - smooth(1.2, 1.8, hypot(l.at.x - me.x, l.at.y - me.y))), // Its card ends at 2, and Wim can leave a piece behind.
+          -sin(dir) * stretch, -cos(dir) * stretch, 0.35 + 0.35 * k);
       }
     }
     return n;

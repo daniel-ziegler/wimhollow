@@ -3,7 +3,7 @@
 import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
-import { buildOf, type Element } from './build';
+import { buildOf, type Element, type SlotBuild } from './build';
 import { BLOCKED, enemiesNear, harm, heal, healthOf, isDown, STRUCK, stun, touched, WEAPONS, weaponOf, type Foe, type Struck } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -53,7 +53,7 @@ export const TWICE = { after: 260, part: 0.5 } as const;
 export type Mark = readonly [id: number, x: number, z: number];
 export type ElementNews =
   /** What someone's weapon is made of now. */
-  | { t: 'edge'; who: number; element: Element | null; /** The blade is only light. */ ethereal?: true }
+  | { t: 'edge'; who: number; elements: readonly Element[]; /** The blade is only light. */ ethereal?: true }
   /** Lightning goes from the first to each of the others in turn. With a blow it begins when that one lands. */
   | { t: 'jump'; by: number; path: Mark[]; /** It isn't from a blow, so it begins at once. */ soon?: true }
   /** It comes down on `at`. */
@@ -76,7 +76,7 @@ interface World {
   /** The blows since the last step, by who struck them. */
   blows: Map<Player, Struck[]>;
   later: { at: number; run: () => void }[];
-  edges: Map<number, { element: Element | null; ethereal: boolean }>;
+  edges: Map<number, { elements: readonly Element[]; ethereal: boolean }>;
   /** Who gets health back bit by bit, how often still, and when next. */
   growing: Map<Player, { left: number; next: number }>;
   /** How much life each person could steal at that moment. It fills up again within a second. */
@@ -89,7 +89,8 @@ const tenth = (n: number) => Math.round(n * 10) / 10;
 const markOf = (who: Enemy): Mark => ['kind' in who ? who.id : 0, round(who.x), round(who.z)];
 /** The Efficacy of someone's main hand. */
 const efficacyOf = (adventure: Adventure, player: Player) => buildOf(adventure, player).slots.weapon?.efficacy ?? 1;
-const elementOf = (adventure: Adventure, player: Player) => buildOf(adventure, player).slots.weapon?.element ?? null;
+const NONE: readonly Element[] = [];
+const elementsIn = (adventure: Adventure, player: Player) => buildOf(adventure, player).slots.weapon?.elements ?? NONE;
 
 /** The enemies that lightning gets to from this one, one after the other. It doesn't go through walls or trees. */
 function chain(adventure: Adventure, from: Enemy, but: ReadonlySet<Enemy>): Enemy[] {
@@ -106,8 +107,12 @@ function jump(adventure: Adventure, player: Player, path: readonly Enemy[], dama
   path.forEach((who, i) => worldOf(adventure).later.push({ at: adventure.now + wait + (i + 1) * LIGHTNING.gap, run: () => harm(adventure, player, who, tenth(damage)) }));
 }
 
+/** Until when each enemy burns. */
+const burning = new WeakMap<Enemy, number>();
+export const isBurning = (adventure: Adventure, who: Enemy) => (burning.get(who) ?? 0) > adventure.now;
 /** A burn goes on for a moment after a blow. */
 function burn(adventure: Adventure, player: Player, who: Enemy, damage: number) {
+  burning.set(who, adventure.now + (FIRE.bites + 1) * FIRE.every);
   for (let i = 1; i <= FIRE.bites; i++) worldOf(adventure).later.push({ at: adventure.now + i * FIRE.every, run: () => harm(adventure, player, who, tenth(damage / FIRE.bites)) });
 }
 /** The friend who is the closest to somebody. */
@@ -163,12 +168,27 @@ export function steal(adventure: Adventure, player: Player, hit: readonly Struck
     if (to.length) tell(adventure, { t: 'steal', by: player.id, to: to.map(o => o.id), big });
   } });
 }
+/** Sets these on fire, each for so much damage in all. */
+export function ignite(adventure: Adventure, player: Player, hit: readonly { who: Enemy; damage: number }[], big = false) {
+  for (const { who, damage } of hit) burn(adventure, player, who, damage);
+  if (hit.length) tell(adventure, { t: 'burn', by: player.id, who: hit.map(o => markOf(o.who)), big });
+}
+/** A bolt from the sky onto one enemy. jumps: it goes on from there, as a blow does. */
+export function callBolt(adventure: Adventure, player: Player, who: Enemy, damage: number, jumps: boolean) {
+  tell(adventure, { t: 'bolt', by: player.id, at: markOf(who) });
+  if (jumps) add(adventure, player, 'lightning', [who], damage);
+  harm(adventure, player, who, tenth(damage));
+}
 /** The small thing that an element does, for hits that aren't a weapon's own: a move that the Buckle lends, or the burst of the Clover Boots. The first is the nearest. */
 export function add(adventure: Adventure, player: Player, element: Element, hit: readonly Enemy[], damage: number, efficacy = 1) {
   const first = hit[0]!;
   if (element === 'fire') { for (const who of hit) burn(adventure, player, who, damage * FIRE.part); tell(adventure, { t: 'burn', by: player.id, who: hit.map(markOf), big: false }); }
   else if (element === 'lightning') { const next = chain(adventure, first, new Set(hit)); if (next.length) { jump(adventure, player, next, damage * LIGHTNING.part, 0); tell(adventure, { t: 'jump', by: player.id, path: [first, ...next].map(markOf), soon: true }); } }
   else { const to = [player, friendOf(adventure, player)].filter(o => o !== null); for (const o of to) grow(adventure, o, efficacy); tell(adventure, { t: 'bloom', by: player.id, at: markOf(first), to: to.map(o => o.id) }); }
+}
+/** The same for everything that something is made of. */
+export function addAll(adventure: Adventure, player: Player, elements: readonly Element[], hit: readonly Enemy[], damage: number, efficacy = 1) {
+  if (hit.length) for (const element of elements) add(adventure, player, element, hit, damage, efficacy);
 }
 /** What a dash leaves behind it. Only a picture: boots.ts has what it does. */
 export function showTrail(adventure: Adventure, player: Player, element: Element, from: { x: number; z: number }, dir: number, far: number) {
@@ -178,10 +198,10 @@ export function showTrail(adventure: Adventure, player: Player, element: Element
   else tell(adventure, { t: 'bloom', by: player.id, at: end, to: [] });
 }
 STRUCK.push((adventure, struck) => {
-  const element = elementOf(adventure, struck.player);
-  if (!element) return;
+  const elements = elementsIn(adventure, struck.player);
+  if (!elements.length) return;
   // At once, before the blow throws it back.
-  if (element === 'lightning' && isLast(adventure, struck.player, struck.move)) stun(adventure, struck.who, LIGHTNING.stun * efficacyOf(adventure, struck.player));
+  if (elements.includes('lightning') && isLast(adventure, struck.player, struck.move)) stun(adventure, struck.who, LIGHTNING.stun * efficacyOf(adventure, struck.player));
   const { blows } = worldOf(adventure), mine = blows.get(struck.player);
   if (mine) mine.push(struck); else blows.set(struck.player, [struck]);
 });
@@ -190,12 +210,12 @@ STRUCK.push((adventure, struck) => {
 HEALED.push((adventure, { player, friend, pulse }) => {
   const piece = buildOf(adventure, player).slots.weapon;
   const staff = staffOf(piece?.item);
-  if (!staff || piece?.element !== 'life' || pulse !== staff.pulses.length - 1) return;
+  if (!staff || !piece?.elements.includes('life') || pulse !== staff.pulses.length - 1) return;
   grow(adventure, friend, piece.efficacy); tell(adventure, { t: 'bloom', by: player.id, at: [0, round(friend.x), round(friend.z)], to: [friend.id] });
 });
 BLOCKED.push((adventure, player) => {
-  const piece = buildOf(adventure, player).slots.offhand, found = piece?.element ? enemiesNear(adventure, player, GUARD.reach * piece.bigger) : [];
-  if (piece?.element && found.length) add(adventure, player, piece.element, found, STRENGTH * piece.stronger * (piece.twice ? 1.5 : 1), piece.efficacy);
+  const piece = buildOf(adventure, player).slots.offhand, found = piece?.elements.length ? enemiesNear(adventure, player, GUARD.reach * piece.bigger) : [];
+  if (piece) addAll(adventure, player, piece.elements, found, STRENGTH * piece.stronger * (piece.twice ? 1.5 : 1), piece.efficacy);
 });
 
 /** The first enemy on a straight line, or where the line ends. */
@@ -269,23 +289,29 @@ const lifePendant: Ability = {
     return true;
   },
 };
+/** Throws lightning or heals without a press, see chains.ts. power: how strong, besides what the piece has. */
+export function castFree(adventure: Adventure, player: Player, dir: number, { item, stronger, bigger }: SlotBuild, power: number) {
+  if (item === 'lightning_pendant') { cast(adventure, player, dir, stronger * power, bigger); return; }
+  const to = item === 'life_pendant' ? patient(adventure, player, null, THROW.range * bigger) : null;
+  if (to) mend(adventure, player, to, stronger * power);
+}
 Object.assign(ABILITIES, { lightning_pendant: lightningPendant, life_pendant: lifePendant });
 
 export const elements: Feature = {
   gear: true,
-  joined(adventure, player) { for (const [who, { element, ethereal }] of worldOf(adventure).edges) if (element) tell(adventure, { t: 'edge', who, element, ...(ethereal && { ethereal }) }, player); },
+  joined(adventure, player) { for (const [who, { elements, ethereal }] of worldOf(adventure).edges) if (elements.length) tell(adventure, { t: 'edge', who, elements, ...(ethereal && { ethereal }) }, player); },
   left(adventure, player) { const world = worldOf(adventure); world.edges.delete(player.id); world.blows.delete(player); world.growing.delete(player); world.stolen.delete(player); },
   step(adventure) {
     const world = worldOf(adventure), { now } = adventure, due = world.later.filter(o => o.at <= now);
     if (due.length) { world.later = world.later.filter(o => o.at > now); for (const o of due) o.run(); }
-    for (const [player, hit] of world.blows) { const element = elementOf(adventure, player); if (element) BLOWS[element]?.(adventure, player, hit); }
+    for (const [player, hit] of world.blows) for (const element of elementsIn(adventure, player)) BLOWS[element]?.(adventure, player, hit);
     world.blows.clear();
     for (const [who, o] of world.growing) if (now >= o.next) { heal(adventure, who, 1); o.next += LIFE.every; if (--o.left <= 0 || isDown(adventure, who)) world.growing.delete(who); }
     for (const player of adventure.players.values()) {
-      const element = elementOf(adventure, player), ethereal = !!buildOf(adventure, player).slots.weapon?.ethereal, had = world.edges.get(player.id);
-      if (element === (had?.element ?? null) && ethereal === !!had?.ethereal) continue;
-      world.edges.set(player.id, { element, ethereal });
-      tell(adventure, { t: 'edge', who: player.id, element, ...(ethereal && { ethereal }) });
+      const elements = elementsIn(adventure, player), ethereal = !!buildOf(adventure, player).slots.weapon?.ethereal, had = world.edges.get(player.id);
+      if (elements.join() === (had?.elements ?? NONE).join() && ethereal === !!had?.ethereal) continue;
+      world.edges.set(player.id, { elements, ethereal });
+      tell(adventure, { t: 'edge', who: player.id, elements, ...(ethereal && { ethereal }) });
     }
   },
 };

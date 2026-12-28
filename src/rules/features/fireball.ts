@@ -60,7 +60,7 @@ function fly(adventure: Adventure, ball: Ball, far: number): boolean {
 }
 
 /** One ball. An enemy or a wall right in front of them stops it at once. */
-function send(adventure: Adventure, player: Player, way: number, bigger: number, part: number) {
+export function send(adventure: Adventure, player: Player, way: number, bigger: number, part: number) {
   const spells = spellsIn(adventure), far = FIREBALL.range * bigger, ball: Ball = { id: spells.next++, by: player, x: player.x, z: player.z, way, left: far, radius: FIREBALL.radius * bigger, part };
   tell(adventure, { t: 'ball', id: ball.id, by: player.id, x: round(ball.x + Math.sin(way) * START), z: round(ball.z + Math.cos(way) * START), way: round(way), far: round(far) });
   if (fly(adventure, ball, START)) spells.balls.push(ball);

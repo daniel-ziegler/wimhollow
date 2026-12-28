@@ -43,6 +43,17 @@ Read this before you draw or restyle anything that a player sees: creatures, the
 - What moves on the screen changes only `transform`, `translate` and `opacity`, so that it goes on while the page is busy.
 - Its picture, `loading.webp`, was taken in the game at night, without people.
 
+## Nothing is cut off at the edge of its shape
+
+An effect is painted on a flat card, a strip or a ball. If its paint still shows at the border of that, people see a straight line, as if it were in an invisible box. So the paint has to end by itself:
+
+- Shapes of an element (`pack/skins.ts`) and pieces of a hit do it already. In a shader of your own, multiply what it shows by `room(at)` from `view/room.ts`, where `at` goes from -1 to 1 across the card. It is 1 nearly everywhere and 0 at the border.
+- Give the card more room if the shape needs it (`SPARE`). The fade is only the last safety, and a flame that fades there still looks cut.
+- A strip along a way, such as a trail, also needs to run out where it begins and stops, not only at its sides.
+- Something soft on the ground needs room below its lowest point too.
+
+`npm run cut-off -- --only "Silver Sword"` looks for it, after `npm run build`. It draws every see-through thing by itself at many moments, also with all sliders at their highest, and marks in pictures (`--out`) what still shows at the border. It takes the weapons and elements from the page, so new ones need nothing. GitHub runs all of it after each merge. What ends at its border on purpose, such as a coat of light around a body, goes into `scripts/cut-off-meant.mjs` with the reason.
+
 ## The wind of blades and slams
 
 The air that a weapon moves is in `client/view/wind/`: `looks.ts` has the looks and every number of them, `paint.ts` the paints, `wind.ts` the trails and rings. The game has Torn gust (`brush`) for both, set in `wind` in `looks.ts`. The others, and `today`, the painted look from before (`Slash` and `wave` in `combat.ts`, `send('ring', …)` in `tiers.ts`), are only in `/?test=feel`. A new weapon gets all of them by itself:

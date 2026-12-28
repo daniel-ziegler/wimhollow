@@ -71,6 +71,8 @@ export class FightSounds {
         // Only a staff with life in it sings.
         if (elementsOf(game).edges.get(h.who) !== 'life') { const big = h.n === 2; tone(t, big ? 0.2 : 0.12, big ? 420 : 520, big ? 150 : 230, big ? 0.16 : 0.1, 'triangle'); hiss(t, big ? 0.2 : 0.12, 2600, 700, big ? 0.2 : 0.12, 0.004); if (shocks(h.who)) hiss(t, 0.09, 6000, 2400, 0.16, 0.002); break; }
         const f = [523, 659, 784][h.n]!; tone(t, 0.3, f, f * 1.01, 0.09, 'triangle'); break; }
+      // A strike from far away: air, and a high soft tone that answers it.
+      case 'echo': hiss(t, 0.16, 900 * p, 3200 * p, 0.2 + 0.15 * h.heavy, 0.05); tone(t + 0.03, 0.26, 1175 * p, 880 * p, 0.05, 'sine'); if (h.heavy > 0.5) tone(t + 0.02, 0.2, 120, 55, 0.3); break;
       case 'swing':
         if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
         // The waves of light have a sound of their own, see 'wave'. Before the large one it draws in the air.
@@ -84,7 +86,7 @@ export class FightSounds {
           // It hums higher still until it is let go.
           else if (h.move === 4) { tone(t, 0.16, 250, 460, 0.13, 'triangle'); hiss(t, 0.14, 1200, 3800, 0.13, 0.11); hiss(t + 0.15, 0.2, 400 * p, 2500 * p, 0.75, 0.09); }
           // The last one draws in the air, and then everything goes at once.
-          else if (h.move === 5) { hiss(t, 0.13, 900, 3400, 0.16, 0.1); hiss(t + 0.09, 0.26, 340 * p, 3100 * p, 1.05, 0.09); tone(t + 0.13, 0.36, 100, 36, 0.85); }
+          else if (h.move === 5) { hiss(t + 0.04, 0.17, 900, 3400, 0.16, 0.13); hiss(t + 0.17, 0.27, 340 * p, 3100 * p, 1.05, 0.09); tone(t + 0.22, 0.36, 100, 36, 0.85); }
           else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);
         }
         // Each pulse of the Wooden Staff has its own sound, see 'pulse'.
@@ -140,6 +142,7 @@ export class FightSounds {
       // A point of silver that shoots out: a short whistle, and a hard, deep knock where it hits.
       case 'jab': { const much = Math.max(0, h.n - 1) / 10; hiss(t, 0.09, 5200, 1500, 0.4, 0.002); if (!h.n) break; tone(t, 0.2 + 0.2 * much, 190, 40, 0.7 + 0.6 * much); tone(t, 0.07, 1100 * p, 320, 0.22, 'square'); tone(t, 0.2 + 0.25 * much, 1480 * p, 1460 * p, 0.12, 'triangle'); break; }
       // One tick higher for each enemy more that it will jump on to.
+      case 'caught': tone(t, 0.09, 260 * p, 130, 0.4, 'triangle'); hiss(t, 0.05, 1900, 700, 0.3, 0.002); break;
       case 'charged': { const f = 330 * 1.1892 ** (h.n - 1); tone(t, 0.16, f, f * 1.02, 0.2, 'triangle'); hiss(t, 0.05, 5200, 2600, 0.2, 0.002); if (h.n === 6) { tone(t + 0.05, 0.4, f * 1.5, f * 1.5, 0.2, 'triangle'); tone(t + 0.05, 0.4, f * 2, f * 2, 0.14, 'triangle'); } break; }
       case 'blast': { const much = h.n / 10; if (!shocks(h.by)) { [[1175, 0.2], [1760, 0.16], [2349, 0.1]].forEach(([f, v]) => tone(t, 0.35 + 0.4 * much, f!, f! * 0.995, v!, 'triangle')); tone(t, 0.25 + 0.3 * much, 170, 36, 0.6 + 0.7 * much); hiss(t, 0.16 + 0.2 * much, 5200, 900, 0.5 + 0.3 * much, 0.003); break; } hiss(t, 0.07, 9000, 1500, 1 + 0.4 * much, 0.001); tone(t, 0.25 + 0.4 * much, 150, 28, 0.7 + 0.8 * much); hiss(t + 0.03, 0.3 + 0.5 * much, 1800, 110, 0.4 + 0.5 * much, 0.01); tone(t, 0.14, 1700, 120, 0.35, 'sawtooth'); break; }
       case 'wave': if (h.n) { hiss(t, 0.7, 2400, 400, 0.34, 0.03); tone(t, 0.35, 150, 55, 0.6); } else hiss(t, 0.34, 2600 * p, 900 * p, 0.2, 0.03); (h.n ? [392, 587, 784, 1175, 1568] : [659, 988, 1319]).forEach((f, i) => tone(t + i * 0.035, h.n ? 0.85 : 0.42, f, f * 1.004, 0.1, 'triangle')); break;

@@ -3,7 +3,7 @@
 import { RARITIES } from '../../../rules/chopping';
 import { DISH_IDS, DISHES, FINE_SALAD, INGREDIENTS } from '../../../rules/dishes';
 import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
-import { isLoose, isRecipeId, itemInfo, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
+import { isLoose, isRecipeId, itemInfo, wearOf, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
 import { isPatch } from '../../../rules/patchwork';
 import { query } from '../../address';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
@@ -96,7 +96,7 @@ export function craftPage(app: App) {
     inside(empty),
     loose(`Materials, ${SOME} for each click`, things.filter(id => itemInfo(id).group === 'materials')), loose('Plants and seeds', things.filter(id => itemInfo(id).group === 'plants')), loose('Gems', things.filter(id => itemInfo(id).group === 'gems')),
     loose('From bosses', all.filter(id => used.has(id) && itemInfo(id).group === 'tools' && !isRecipeId(id)), 1), loose('To place', all.filter(id => itemInfo(id).use && itemInfo(id).group === 'tools'), 1));
-  const equipment = inside(...WEAR_SLOTS.map(slot => loose(WEAR[slot], all.filter(id => itemInfo(id).wear === slot), 1)), loose('Patches', all.filter(isPatch), 1));
+  const equipment = inside(...WEAR_SLOTS.map(slot => loose(WEAR[slot], all.filter(id => wearOf(id) === slot), 1)), loose('Patches', all.filter(isPatch), 1));
 
   // ---- cooking ----
   const cooking = inside(

@@ -6,11 +6,13 @@ import { MOMENT } from '../src/rules/features/between';
 import { boardOfWay, liesWell, prepareBetween } from '../src/rules/features/between-try';
 import { ABILITIES } from '../src/rules/features/abilities';
 import { buildOf, USED } from '../src/rules/features/build';
+import { chains } from '../src/rules/features/chains';
+import { boardOfFeel, SEWN_IDS, sewnBoard, sewnFeel } from '../src/rules/features/feel-try';
 import { spawnFoe } from '../src/rules/features/combat';
 import { lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId, WearSlot } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
-import { pack, settle, unpack, work, wornIn, wornOn } from '../src/rules/patchwork';
+import { cellsOf, pack, settle, unpack, work, wornIn, wornOn } from '../src/rules/patchwork';
 import { World } from '../src/rules/world';
 
 type Row = readonly [item: ItemId, x: number, y: number, turn: number];
@@ -95,7 +97,8 @@ it('the Twine, Forked Twig and Raindrop pass on patches that lie between two pie
   expect(twig.cores.offhand!.quicker).toBe(0.667);
   // The Raindrop repeats the Feather for the piece in front of it, and the piece behind the Feather pays again.
   const drop = work(boardWith([['acorn_shield', 0, 0, 0], ['quick_feather', 2, 0, 0], ['raindrop', 3, 0, 0], ['thorn_sword', 4, 0, 0]]));
-  expect(drop.cores.weapon!.quicker).toBe(1.35);
+  // With the 10% that two Lightning tags bring, because it has the tags of what it copies too.
+  expect(drop.cores.weapon!.quicker).toBe(1.45);
 });
 
 it('Efficacy adds up, never feeds itself, and leaves what a patch costs alone', () => {
@@ -133,4 +136,62 @@ it('Life Steal, Speed and shorter cooldowns have a limit, however many patches t
   expect(cooled(10)).toBeLessThanOrEqual(0.5);
   const fast = work(boardWith([['thorn_sword', 3, 3, 0], ...[2, 3, 4, 5].flatMap((y): Row[] => [['dragonfly', 1, y, 0], ['quick_feather', 4, y, 2]])]));
   expect(fast.cores.weapon!.quicker).toBeLessThanOrEqual(2);
+});
+
+it('every whole board to try has room for its pieces, and all of its patches work', () => {
+  for (const id of SEWN_IDS) {
+    const board = sewnBoard(id), { arrows, areas, chains: links, cools, guards, healths, tags } = work(board);
+    expect(liesWell(board), id).toBe(true);
+    expect(boardOfFeel(sewnFeel(id)), id).not.toBeNull();
+    board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || (p.item === 'pocket_watch' && cools > 0) || healths.has(n) || (p.item === 'rainbow_ribbon' && tags.fire.from.includes(n)) || (p.item === 'bluebell' && guards > 0), `${id}: ${p.item}`).toBe(true); });
+  }
+});
+
+it('a chain that points in a circle ends, and what it uses for free never begins another one', () => {
+  const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
+  let now = 1e12; const went: number[] = [];
+  const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, {
+    now: () => now, random: () => 0.5, cleared() {}, keep: { thing() {}, thingGone() {}, bag() {}, recipe() {}, note() {} },
+    tell: message => { if (message.t === 'news' && message.feature === 'between' && 'chain' in (message.news as object)) went.push((message.news as unknown as { chain: { from: number } }).chain.from); },
+  }, true, true);
+  const you = world.join('Ada', 0, { x: 87.5, z: 93.5, facing: 0 });
+  prepareBetween(adventure, you); adventure.joined(you); liftPockets(adventure, you, 14);
+  adventure.give(you, { domino: 2, snowball: 2, slingshot: 2, firecracker: 1 });
+  // The second Snowball and the Domino point at each other, and the second Slingshot uses the sword after the first one used the pendant.
+  const pieces: Row[] = [['thorn_sword', 2, 2, 1], ['leather_boots', 0, 0, 0], ['fire_pendant', 3, 0, 1], ['slingshot', 2, 0, 0], ['slingshot', 3, 1, 1], ['snowball', 4, 0, 0], ['snowball', 5, 0, 1], ['domino', 5, 1, 0], ['firecracker', 5, 3, 1]];
+  const laid = boardWith(pieces), rows = laid.pieces;
+  lay(adventure, you, { ...laid, spaces: rows.filter(p => !wornIn(p.item)).flatMap(cellsOf) });
+  expect(buildOf(adventure, you).chains.length).toBeGreaterThan(2);
+  const run = (ms: number, each = () => {}) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; each(); world.step(STEP_MS); adventure.step(); } };
+  run(1000);
+  for (let dash = 1; dash <= 12; dash++) world.receive(you, dash, [{ dx: 1, dz: 0, dash }]);
+  run(10_000);
+  expect(went.length).toBeGreaterThan(2);
+  // Each patch at most once, and then it is quiet, with nothing left on its way.
+  expect(new Set(went).size).toBe(went.length);
+  const before = went.length; run(20_000); expect(went.length).toBe(before);
+  expect(chains.gear).toBe(true);
+});
+
+it('bonuses of eight tags do their part in a fight, and stop once it is over', () => {
+  for (const id of ['fire8', 'lightning8', 'life8'] as const) {
+    const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
+    let now = 1e12;
+    const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: () => 0.5, cleared() {}, tell() {}, keep: { thing() {}, thingGone() {}, bag() {}, recipe() {}, note() {} } }, true, true);
+    const you = world.join('Ada', 0, { x: 87.5, z: 93.5, facing: 0 }), board = sewnBoard(id);
+    prepareBetween(adventure, you); adventure.joined(you); liftPockets(adventure, you, 14);
+    const all: Partial<Record<ItemId, number>> = {};
+    for (const p of board.pieces) all[p.item] = (all[p.item] ?? 0) + 1;
+    adventure.give(you, all);
+    lay(adventure, you, board);
+    const { tags } = buildOf(adventure, you), foes = [0, 1].map(i => spawnFoe(adventure, 'cub', you.x + i - 0.5, you.z + 1.2)!), lost = [0, 0];
+    expect(Math.max(tags.fire.count, tags.lightning.count, tags.life.count), id).toBe(8);
+    const run = (ms: number, hits: boolean) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; foes.forEach((foe, i) => { Object.assign(foe, { hp: 1e6, state: 'hurt', x: you.x + i - 0.5, z: you.z + 1.2 }); }); if (hits && t % 200 === 0) adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now } }); world.step(STEP_MS); adventure.step(); foes.forEach((foe, i) => { lost[i]! += 1e6 - foe.hp; }); } };
+    run(6000, true);
+    const [a, b] = lost; if (process.env.SHOW) console.log(id, a, b);
+    expect(a! > 60 && b! > 60, `${id}: ${a}, ${b}`).toBe(true);
+    // Long after the last hit nothing goes on.
+    run(6000, false); const quiet = lost.join(); run(6000, false);
+    expect(lost.join(), id).toBe(quiet);
+  }
 });

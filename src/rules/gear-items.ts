@@ -36,7 +36,7 @@ export const GEAR_ITEMS = {
   bloom_staff: { name: 'Wooden Staff', group: 'weapons', wear: 'weapon' },
   harvest_sickle: { name: 'Wooden Sickle', group: 'weapons', wear: 'weapon' },
   acorn_maul: { name: 'Thistle Hammer', group: 'weapons', wear: 'weapon' },
-  acorn_shield: { name: 'Acorn Shield', group: 'weapons', wear: 'offhand' },
+  acorn_shield: { name: 'Acorn Shield', group: 'weapons', wear: 'offhand', shield: true },
   // For doing damage, see features/offhands.ts.
   silver_knives: { name: 'Silver Throwing Knives', group: 'weapons', wear: 'offhand' },
   willow_bow: { name: 'Wooden Bow', group: 'weapons', wear: 'weapon', bow: true },
@@ -45,7 +45,12 @@ export const GEAR_ITEMS = {
   clover_boots: { name: 'Clover Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 3000, pace: 1.05 } },
   lightning_pendant: { name: 'Lightning Pendant', group: 'weapons', wear: 'pendant' },
   life_pendant: { name: 'Life Pendant', group: 'weapons', wear: 'pendant' },
+  // These hold spirit energy and are no element, see spirit.ts.
+  yellow_pendant: { name: 'Yellow Spirit Pendant', group: 'weapons', wear: 'pendant', energy: 'yellow' },
+  blue_pendant: { name: 'Blue Spirit Pendant', group: 'weapons', wear: 'pendant', energy: 'blue' },
   // What goes on the patchwork board.
+  // One small patch for each element. Its arrow turns what it points at into that.
+  fire_patch: { name: 'Fire Patch', group: 'weapons' }, lightning_patch: { name: 'Lightning Patch', group: 'weapons' }, life_patch: { name: 'Life Patch', group: 'weapons' },
   buckle: { name: 'Buckle', group: 'weapons' },
   forked_twig: { name: 'Forked Twig', group: 'weapons' },
   root_knot: { name: 'Root Knot', group: 'weapons' },
@@ -68,6 +73,9 @@ export const GEAR_ITEMS = {
   sunflower: { name: 'Sunflower', group: 'weapons' },
   beehive: { name: 'Beehive', group: 'weapons' },
   hot_coal: { name: 'Hot Coal', group: 'weapons' },
+  woodpecker: { name: 'Woodpecker', group: 'weapons' }, crow_feather: { name: 'Crow Feather', group: 'weapons' }, hedgehog: { name: 'Hedgehog', group: 'weapons' },
+  slingshot: { name: 'Slingshot', group: 'weapons' }, firecracker: { name: 'Firecracker', group: 'weapons' }, domino: { name: 'Domino', group: 'weapons' }, snowball: { name: 'Snowball', group: 'weapons' }, jam_jar: { name: 'Jam Jar', group: 'weapons' }, echo_shell: { name: 'Echo Shell', group: 'weapons' },
+  candle: { name: 'Candle', group: 'weapons' }, storm_kite: { name: 'Storm Kite', group: 'weapons' }, seedling: { name: 'Seedling', group: 'weapons' }, rainbow_ribbon: { name: 'Rainbow Ribbon', group: 'weapons' },
   mosquito: { name: 'Mosquito', group: 'weapons' },
   stag_beetle: { name: 'Stag Beetle', group: 'weapons' },
   lucky_penny: { name: 'Lucky Penny', group: 'weapons' },
@@ -98,6 +106,9 @@ export const GEAR_ITEMS = {
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },
   cooking_fire: { name: 'Cooking Fire', group: 'tools', use: 'Place' },
   chopping_table: { name: 'Chopping Table', group: 'tools', use: 'Place' },
+  /** In hand it builds like the wand does, see features/building.ts. */
+  stone_wall: { name: 'Stone Wall', group: 'tools' },
+  lantern: { name: 'Lantern', group: 'tools', use: 'Place' },
   pail: { name: 'Pail', group: 'tools' },
   /** For the river, see features/canoe.ts. */
   canoe: { name: 'Canoe', group: 'tools', use: 'Place' },
@@ -198,6 +209,8 @@ export const GEAR_RECIPES = {
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
   cooking_fire: { makes: 'cooking_fire', needs: { branch: 6, stone: 5 } },
   chopping_table: { makes: 'chopping_table', needs: { branch: 6, stone: 2 } },
+  stone_wall: { makes: 'stone_wall', needs: { stone: 1 } },
+  lantern: { makes: 'lantern', needs: { branch: 2, stone: 1, glow_gem: 1 } },
   canoe: { makes: 'canoe', needs: { birch_wood: 10, reed: 6, beeswax: 3 } },
   pick_stone: { makes: 'pick_stone', needs: { branch: 3, stone: 4 } },
   pick_amber: { makes: 'pick_amber', needs: { pick_stone: 1, birch_wood: 2, amber: 6, bark_curl: 1 } },

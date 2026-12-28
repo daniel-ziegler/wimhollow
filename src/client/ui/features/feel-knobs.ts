@@ -1,7 +1,7 @@
 // The left side of ?test=feel: whatever is selected, a slider for each number that its animations and effects read. They come from client/tune.ts, and those of an element from pack/look.ts.
 import { LOOK, ORIGINAL, type Element, type Paint } from '../../pack/look';
 import { ELEMENTS } from '../../../rules/features/build';
-import { itemInfo, ITEMS, type ItemId } from '../../../rules/items';
+import { wearOf, ITEMS, type ItemId } from '../../../rules/items';
 import { keptHere } from '../pane';
 import { knobsOf, type Knob } from '../../tune';
 import { ownTrail } from '../../view/features/combat';
@@ -104,7 +104,7 @@ export function feelKnobs(changed: () => void) {
     if (!shown) return;
     const item = shown, burns = items.map(i => ELEMENTS[i]).find(e => e), own = isWeapon(item) && ownTrail(item, burns);
     // How the wind looks is the same for all weapons, and stands in the address by itself. What an element draws in its place has no use for its sliders, and only fire goes by those of the weapon's trail.
-    const all = [...allOf(item).filter(k => !(own && k.part === 'Trail of the blade' && !hasWake(burns!))), ...(itemInfo(item).wear === 'weapon' ? windKnobs(!own) : [])];
+    const all = [...allOf(item).filter(k => !(own && k.part === 'Trail of the blade' && !hasWake(burns!))), ...(wearOf(item) === 'weapon' ? windKnobs(!own) : [])];
     title.textContent = ITEMS[item].name;
     if (!all.length) { const none = document.createElement('p'); none.textContent = 'No sliders for this one yet.'; element.append(none); return; }
     element.append(...sliderGroups(all, shown, opened, remember, changed, draw));
@@ -118,6 +118,8 @@ export function feelKnobs(changed: () => void) {
       shown = items.length && fresh ? fresh : shown && now.includes(shown) ? shown : now[0] ?? null;
       items = now; remember(); draw();
     },
+    /** The sliders of this one, if it is worn. */
+    show(item: ItemId) { if (items.includes(item)) { shown = item; draw(); } },
     /** Other numbers are shown now. */
     again: draw,
     /** The part of the hit that is happening is lit. */

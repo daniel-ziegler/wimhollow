@@ -157,7 +157,7 @@ export class Effects {
   private puffs(e: Element, x: number, z: number, dir: number, half: number, from: number, to: number, count: number, size: number, life: number) {
     for (let i = 0; i < count; i++) {
       const a = dir + (half > 3 ? i / count * 6.283 : (i / Math.max(1, count - 1) * 2 - 1) * half), s = this.skin('mark', e, 6, { kind: 15 }), own = size * LOOK[e].size * (0.75 + 0.5 * Math.random()), late = Math.random() * life * 0.12, far = to * (0.88 + 0.2 * Math.random());
-      s.box(-0.75, 0.75, -0.06, 1); s.set({ uNear: 0.3 });
+      s.box(-0.75, 0.75, -0.3, 1); s.set({ uNear: 0.3 });
       this.add(late + life, (_, age) => { const t = (age - late) / life; s.mesh.visible = t >= 0; if (t < 0) return; const r = from + (far - from) * (1 - (1 - t) ** 2), big = Math.max(0.01, own * Math.min(1, 0.35 + t * 4) * (t > 0.45 ? 1 - ((t - 0.45) / 0.55) ** 1.4 : 1)); s.lay({ x: x + Math.sin(a) * r, y: 0.02 + t * 0.12, z: z + Math.cos(a) * r }, this.right.multiplyScalar(big), this.up.multiplyScalar(big * LOOK[e].tall)); s.set({ uTime: this.time(e, age), uQ: t }); }, this.drop(s));
     }
   }
@@ -203,7 +203,7 @@ export class Effects {
   }
   /** Cold white powder that puffs up and is gone. */
   private powder(e: Element, x: number, y: number, z: number, vx: number, vz: number, size: number, life: number, wait = 0) {
-    const l = LOOK[e], s = this.skin('mark', e, 8, { kind: 15, colors: [l.bright, l.core, l.core, l.core] }), up = 0.2 + Math.random() * 0.45, squat = 0.7 + 0.35 * Math.random(); s.box(-0.75, 0.75, -0.06, 1); s.set({ uNear: 0.3 }); size *= 1.7;
+    const l = LOOK[e], s = this.skin('mark', e, 8, { kind: 15, colors: [l.bright, l.core, l.core, l.core] }), up = 0.2 + Math.random() * 0.45, squat = 0.7 + 0.35 * Math.random(); s.box(-0.75, 0.75, -0.3, 1); s.set({ uNear: 0.3 }); size *= 1.7;
     this.add(wait + life, (_, age) => { const t = (age - wait) / life; s.mesh.visible = t >= 0; if (t < 0) return; const go = (1 - (1 - t) ** 2) * life / 2000, big = Math.max(0.01, size * l.size * Math.min(1, 0.45 + t * 3) * (1 - t ** 1.8)); s.lay({ x: x + vx * go, y: Math.max(0.02, y + up * t * life / 1000 - big * 0.35), z: z + vz * go }, this.right.multiplyScalar(big), this.up.multiplyScalar(big * squat)); s.set({ uQ: t }); }, this.drop(s));
   }
   /** Ice that grows out of the ground, stands, and melts into the puddle under it. `lean`: where it points to. */
@@ -328,7 +328,7 @@ export class Effects {
       this.add(wait + life, (_, age, seconds) => { const t = (age - wait) / life; if (t < 0) return; const up = Math.min(1, t * life / 70) * (t > 0.55 ? 1 - ((t - 0.55) / 0.45) ** 1.6 : 1), at = place(t), big = size * l.tall * up; this.field.hold({ ...at, y: y + 0.12 + 0.12 * big }, seconds, big * 1.05, 0.62, big > 0.3); if (size > 0.8) this.field.glow({ ...at, y: y + 0.3 }, 0.22 * big); if (y === 0) this.shed(e, at.x, 0.4, at.z, Math.random() * 6.283, 1.5, seconds * 0.12, 0.7); });
       return;
     }
-    const s = this.skin('mark', e, 6), whole = is(e, 5, 9, 10, 12, 13, 18, 19, 20, 21, 22), ice = icy(e), strong = l.opacity; s.box(-0.95, 0.95, -0.06, 1.55); s.set({ uNear: 0.35 });
+    const s = this.skin('mark', e, 6), whole = is(e, 5, 9, 10, 12, 13, 18, 19, 20, 21, 22), ice = icy(e), strong = l.opacity; s.box(-0.95, 0.95, -0.3, 1.55); s.set({ uNear: 0.35 });
     if (ice && y === 0 && size > 0.6) this.puddle(e, x, z, 0.36 * size, life * 0.62, wait + life * 0.5);
     this.add(wait + life, (_, age, seconds) => {
       const t = (age - wait) / life, on = Math.max(0, t), thaw = ice ? clamp((on - 0.5) / 0.5) : 0, up = Math.min(1, on * life / 90) * (!ice && t > 0.7 ? 1 - ((t - 0.7) / 0.3) ** 1.5 : 1), pop = ice || is(e, 17) ? 1 + 0.25 * Math.max(0, 1 - Math.abs(on * life - 110) / 90) : 1, at = place(on), w = size * l.size * (whole ? Math.max(0.01, up) : 0.6 + 0.4 * up) * (1 + 0.55 * thaw);

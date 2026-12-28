@@ -6,7 +6,7 @@ import { FIRST_BAG, FRESH_CRAFT } from './fresh-craft';
 const COMBAT = 'show=feel&foes=cub,imp*3,hive', CRAFT = 'world=yard&show=craft';
 export const TEST_LINKS: Readonly<Record<string, string>> = {
   // Everything about combat is on this one page. Its lines, such as ?test=spear, are in fresh.ts.
-  ...Object.fromEntries(FRESH.map(({ id }) => [id, `${COMBAT}&about=${id}`])),
+  ...Object.fromEntries(FRESH.map(({ id, gear }) => [id, `${COMBAT}&about=${id}${gear ? `&gear=${gear}` : ''}`])),
   feel: COMBAT,
   // Everything about gathering and crafting is on this one. Its lines, such as ?test=chest, are in fresh-craft.ts.
   ...Object.fromEntries(FRESH_CRAFT.map(({ id, bag }) => [id, `${CRAFT}&about=${id}&bag=${bag}`])),
@@ -20,6 +20,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
   house: 'show=house&quiet',
+  // 70 seconds before dusk, so that Wim's warning comes first.
+  night: 'world=wide&show=night&quiet&at=204,242&from=530',
   'number-looks': 'show=numbers&foes=imp*4&still&space=1.5',
   boards: 'show=between',
   moves: 'wear=thorn_sword,leather_boots&show=moves',

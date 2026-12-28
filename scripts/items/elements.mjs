@@ -1,0 +1,44 @@
+// "node scripts/items/elements.mjs" draws the pictures of the element patches: a round button of felt in the element's color, with a face, and its sign on top.
+// It also draws the two pendants with spirit energy. With names, such as fire_patch, it draws only those. A new element needs a line in LOOKS. It needs Playwright with Chromium, which cloud sessions have.
+import { execSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const INK = '#4b2f3f', THREAD = '#fff3d6';
+/** felt, rim: the button. sign: what grows out of it, in a field of 256 by 256 with the button's middle at 128, 160. */
+const LOOKS = {
+  fire: { felt: '#f0743a', rim: '#cf5426', sign: `<path d="M128 12c10 22 36 34 34 62c-1 20-16 32-34 32s-34-13-34-33c0-16 10-22 14-36c5 6 8 9 10 14c8-10 12-24 10-39Z" fill="#ff9a3c"/><path d="M129 58c4 10 15 15 14 28c-1 9-7 14-15 14s-15-6-15-14c0-10 12-15 16-28Z" fill="#ffdf6a"/>` },
+  lightning: { felt: '#8d7bd0', rim: '#6d5fb4', sign: `<path d="M146 8L92 66h30l-14 44l58-62h-32Z" fill="#ffc93f"/>` },
+  life: { felt: '#6fbb5a', rim: '#4b9a45', sign: `<path d="M128 100C70 100 50 62 52 30c44-2 76 22 76 70Z" fill="#a6dc7e"/><path d="M128 100c58 0 78-38 76-70c-44-2-76 22-76 70Z" fill="#8bcf68"/><path d="M118 86C104 66 88 52 70 44M138 86c14-20 30-34 48-42" fill="none" stroke="${THREAD}" stroke-width="4" stroke-dasharray="9 7" stroke-linecap="round"/>` },
+};
+const svg = ({ felt, rim, sign }) => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<filter id="felt" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".08" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" result="d"/><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 .25  0 0 0 0 .15  0 0 0 0 .15  0 0 0 -.9 .52"/><feComposite in2="d" operator="in" result="grain"/><feMerge><feMergeNode in="d"/><feMergeNode in="grain"/></feMerge></filter>
+<g filter="url(#felt)"><g stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">${sign}<circle cx="128" cy="166" r="82" fill="${rim}"/></g><circle cx="128" cy="164" r="68" fill="${felt}"/></g>
+<circle cx="128" cy="165" r="73" fill="none" stroke="${THREAD}" stroke-width="4.5" stroke-dasharray="12 8" stroke-linecap="round"/>
+${[-1, 1].map(s => `<ellipse cx="${128 + s * 44}" cy="182" rx="12" ry="9" fill="#ff9db0" opacity=".85"/><circle cx="${128 + s * 27}" cy="162" r="11" fill="#2a1c2e"/><circle cx="${128 + s * 27 + 3.5}" cy="158" r="4" fill="#fff"/><circle cx="${128 + s * 27 - 3.5}" cy="166.5" r="2" fill="#fff"/>`).join('')}
+<path d="M115 178q13 14 26 0" fill="none" stroke="#2a1c2e" stroke-width="5" stroke-linecap="round"/></svg>`;
+
+/** The pendants with spirit energy, in the style of the other pendants: a cord, a drop of gold, and what shines inside. */
+const pendant = (dark, sign) => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><g stroke="#4a2a30" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+<path d="M65 16C60 92 196 92 191 16" fill="none" stroke-width="22"/><path d="M65 16C60 92 196 92 191 16" fill="none" stroke="#97573f" stroke-width="13"/><circle cx="128" cy="80" r="15" fill="#f2ae37"/><circle cx="128" cy="78" r="5" fill="#6d3b2b"/>
+<path d="M128 92C102 126 66 146 66 186a62 62 0 0 0 124 0C190 146 154 126 128 92Z" fill="#f2ae37"/><path d="M128 126c-17 22-42 36-42 61a42 42 0 0 0 84 0c0-25-25-39-42-61Z" fill="${dark}"/></g>
+<path d="M80 172c4-13 14-23 26-36" fill="none" stroke="#ffe49a" stroke-width="7" stroke-linecap="round"/>${sign}</svg>`;
+const PENDANTS = {
+  yellow_pendant: pendant('#6b4312', `<path d="M128 146c5 21 11 29 32 38c-21 9-27 17-32 38c-5-21-11-29-32-38c21-9 27-17 32-38Z" fill="#ffd23f" stroke="#fff3b8" stroke-width="4" stroke-linejoin="round"/><path d="M128 166c3 10 7 14 17 18c-10 4-14 8-17 18c-3-10-7-14-17-18c10-4 14-8 17-18Z" fill="#fff9dc"/>`),
+  blue_pendant: pendant('#17346e', `<path d="M128 141c-12 18-31 29-31 48a31 31 0 0 0 62 0c0-19-19-30-31-48Z" fill="#3f9cf5" stroke="#bfe3ff" stroke-width="4" stroke-linejoin="round"/><path d="M99 190c10-8 19 7 29 0s19-7 29 0c0 18-13 28-29 28s-29-10-29-28Z" fill="#2272d6"/><path d="M111 184c1-8 6-13 11-20" fill="none" stroke="#eaf7ff" stroke-width="6" stroke-linecap="round"/>`),
+};
+
+const root = fileURLToPath(new URL('../../', import.meta.url)), find = createRequire(import.meta.url);
+let playwright;
+try { playwright = find('playwright'); } catch { playwright = find(`${execSync('npm root -g', { encoding: 'utf8' }).trim()}/playwright`); }
+const browser = await playwright.chromium.launch(), page = await browser.newPage();
+const all = { ...Object.fromEntries(Object.entries(LOOKS).map(([e, look]) => [`${e}_patch`, svg(look)])), ...PENDANTS };
+for (const item of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(all)) {
+  const url = await page.evaluate(async src => {
+    const image = new Image(); image.src = `data:image/svg+xml,${encodeURIComponent(src)}`; await image.decode();
+    const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }); canvas.getContext('2d').drawImage(image, 0, 0); return canvas.toDataURL('image/webp', 0.9);
+  }, all[item]);
+  writeFileSync(`${root}src/client/ui/items/${item}.webp`, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')); console.log(item);
+}
+await browser.close();

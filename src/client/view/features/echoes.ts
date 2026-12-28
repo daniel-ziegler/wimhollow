@@ -1,0 +1,173 @@
+// A ghost of someone steps out of them and strikes, whenever something of theirs acts for free (rules/features/echoes.ts): their own figure in their own clothes, with the weapon's own swing, made of light.
+// A new weapon, outfit or move needs nothing here. The more there are, the fainter each gets, and beyond COUNT.most a strike joins them as one more cut through the air.
+import * as THREE from 'three';
+import type { EchoNews } from '../../../rules/features/echoes';
+import { ECHO } from '../../../rules/features/echoes';
+import { isWeapon, kinOf } from '../../../rules/features/combat';
+import { clamp, mix, out3, smooth } from '../../../rules/numbers';
+import { fightOf } from '../../fight';
+import type { Game, Person, Pose } from '../../game';
+import { LOOK } from '../../pack/look';
+import { knobsFor, tuned } from '../../tune';
+import { custom, MOST_PARTS, PERSON } from '../ink';
+import type { Piece } from '../joined';
+import { aboveYou } from '../mountain/ground';
+import { freeFist, onBlade, PeopleView, tipOf } from '../people';
+import { tintOf } from '../wind/looks';
+import { airOf } from '../wind/wind';
+import { BlowSparks } from './blow-sparks';
+import { FACING, poseOf, soloOf, type Solo, type Stance } from './combat';
+import type { FeatureView, Scene } from './scene';
+
+const LIGHT = tuned('echo_shell', 'Ghosts: how they look', { solid: 0.84, edge: 0.8, own: 0.22, trail: 0.8, thin: 0.07 }, { solid: ['How solid they are', 0, 1], edge: ['How bright the edge is', 0, 1], own: ['Colors of your own clothes', 0, 1], trail: ['Trail of the weapon', 0, 1.5], thin: ['How much fainter with each one more', 0, 0.6] });
+const COUNT = tuned('echo_shell', 'Ghosts: how many and where', { most: 6, apart: 0.85, out: 2.4, holds: 110, fades: 300 }, { most: ['Most at once, for each person', 1, 12], apart: ['How far apart they stand', 0, 1.6], out: ['How far they step away from you', 0.3, 5], holds: ['How long they stay after the strike, ms', 0, 500], fades: ['Time to dissolve, ms', 40, 900] });
+knobsFor('echo_shell', 'Ghosts: when they strike', ECHO, { lead: ['Time until they strike, ms', 80, 600], gap: ['Time between two of them, ms', 0, 300], most: ['Longest wait, ms', 0, 1500], shows: ['For trying: ghosts for each strike', 1, 20] });
+
+/** Of no element: moonlight. */
+const PALE = { body: new THREE.Color('#78b4ff'), light: new THREE.Color('#eef8ff'), sparks: ['#ffffff', '#dcebff', '#a9c9f5', '#86a8dc'].map(c => new THREE.Color(c)) };
+/** Where they stand around whom they strike, one after the other, as turns of COUNT.apart. Never in line with you, where you would hide them. */
+const PLACES = [1, -1, 2, -2, 3, -3, 1.5, -1.5, 2.5, -2.5, 0.5, -0.5];
+/** An off-hand or a pendant is thrown with the free hand: drawn back, and out. */
+const DRAWN: Stance = [0.6, -0.08, 1, 0.5, 0.5, 0, 1, -0.8, 0], THROWN: Stance = [-0.55, 0.24, 1.8, -0.9, 0.4, -0.3, 1, 0.9, 0];
+const throws: Pick<Solo, 'contact' | 'pose'> = { contact: 170, pose(ms, turn) { const t = ms < 90 ? 0 : out3(clamp((ms - 90) / 80)); return poseOf(DRAWN.map((v, i) => mix(v!, THROWN[i]!, t)) as unknown as Stance, null, turn); } };
+
+const SAME = /* glsl */`uniform float uGone; float grain(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
+#define H(a) fract(sin(dot(i + a, vec3(127.1, 311.7, 74.7)))*43758.5453)
+  return mix(mix(mix(H(vec3(0,0,0)), H(vec3(1,0,0)), f.x), mix(H(vec3(0,1,0)), H(vec3(1,1,0)), f.x), f.y), mix(mix(H(vec3(0,0,1)), H(vec3(1,0,1)), f.x), mix(H(vec3(0,1,1)), H(vec3(1,1,1)), f.x), f.y), f.z); }
+// It dissolves from its feet up, in soft flakes.
+float left(vec3 at) { return grain(at*vec3(9., 6., 9.))*.55 + clamp(at.y/1.5, 0., 1.)*.45 + .02 - uGone*1.05; }`;
+const VERTEX = /* glsl */`in vec3 color; out vec3 vColor, vNormal, vAt; void main() { mat4 place = PLACE; vColor = color; vNormal = mat3(place)*normal; vec4 w = place*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
+/** Never over a person, so whoever it belongs to is always the clearest one. */
+const BEHIND = { transparent: true, stencilWrite: true, stencilRef: PERSON, stencilFuncMask: PERSON, stencilWriteMask: 0, stencilFunc: THREE.NotEqualStencilFunc, defines: { PARTS: MOST_PARTS } } as const;
+/** First only how near each one is, and then the light of the nearest. So neither their own arms nor other ghosts shine through, and many never add up to white. */
+const near = () => custom(VERTEX, /* glsl */`in vec3 vAt; ${SAME} void main() { if (left(vAt) < 0.) discard; o = vec4(0.); }`, { uParts: { value: null }, uGone: { value: 0 } }, { ...BEHIND, colorWrite: false, depthWrite: true });
+const light = () => custom(VERTEX, /* glsl */`in vec3 vColor, vNormal, vAt; uniform vec3 uBody, uLight, uEye; uniform float uShow, uSolid, uEdge, uOwn, uFlash; ${SAME}
+void main() { float rest = left(vAt); if (rest < 0.) discard; vec3 n = normalize(vNormal); float turned = 1. - abs(dot(n, uEye)), edge = smoothstep(.55, .85, turned), lit = smoothstep(-.03, .08, dot(n, uToSun));
+  float tone = dot(vColor, vec3(.3, .55, .15)); vec3 c = mix(uBody*mix(.78, 1.08, lit)*mix(.86, 1.15, smoothstep(.05, .6, tone)), mix(vColor, uBody, .25)*mix(.75, 1.1, lit), uOwn);
+  float flakes = (1. - smoothstep(0., .12, rest))*step(.001, uGone); edge = max(edge*uEdge, flakes); c = mix(mix(c, uLight, edge), uLight, uFlash);
+  o = vec4(screen(c), uShow*max(mix(uSolid, 1., edge*.9), uFlash*.8)); }`,
+  { uParts: { value: null }, uGone: { value: 0 }, uShow: { value: 0 }, uFlash: { value: 0 }, uSolid: { value: 0 }, uEdge: { value: 0 }, uOwn: { value: 0 }, uBody: { value: new THREE.Color() }, uLight: { value: new THREE.Color() }, uEye: { value: new THREE.Vector3(0, 0, 1) } }, { ...BEHIND, depthWrite: false, depthFunc: THREE.LessEqualDepth });
+
+/** All parts of someone as one shape, made once for each outfit and weapon. */
+function joined(pieces: readonly Piece[]): THREE.BufferGeometry {
+  const all = new THREE.BufferGeometry(), counts = pieces.map(p => p.shape.getAttribute('position').count), count = counts.reduce((a, b) => a + b, 0), index: number[] = [], part = new Float32Array(count);
+  for (const name of ['position', 'normal', 'color']) {
+    const to = new Float32Array(count * 3).fill(name === 'color' ? 0.8 : 0); let at = 0;
+    pieces.forEach(({ shape }, i) => { const from = shape.getAttribute(name) as THREE.BufferAttribute | undefined; if (from) for (let k = 0; k < counts[i]!; k++) { to[(at + k) * 3] = from.getX(k); to[(at + k) * 3 + 1] = from.getY(k); to[(at + k) * 3 + 2] = from.getZ(k); } at += counts[i]!; });
+    all.setAttribute(name, new THREE.BufferAttribute(to, 3));
+  }
+  let at = 0;
+  pieces.forEach(({ shape }, i) => { const own = shape.index, many = own?.count ?? counts[i]!; for (let k = 0; k < many; k++) index.push((own ? own.getX(k) : k) + at); part.fill(i, at, at + counts[i]!); at += counts[i]!; });
+  all.setAttribute('aPart', new THREE.BufferAttribute(part, 1)); all.setIndex(index);
+  return all;
+}
+/** Someone's figure, which is put into the pose of each of their ghosts in turn. */
+class Double {
+  private readonly view = new PeopleView(document.createElement('div'), {});
+  private shapes: { from: readonly THREE.BufferGeometry[]; all: THREE.BufferGeometry }[] = [];
+  shape(owner: Person, weapon: string | null, pose: Pose, shield: boolean): { pieces: Piece[]; all: THREE.BufferGeometry } {
+    const armed = weapon !== null && weapon !== 'fists';
+    const pieces = this.view.posed({ ...owner, id: -1000 - owner.id, shown: { x: 0, z: 0, facing: 0 }, walking: false, lunge: null, hand: null, shows: null, off: null, empty: false, flash: 0, ethereal: false, holds: armed ? weapon as Person['holds'] : owner.holds, drawn: armed && pose.blade ? 1 : 0, shield: shield ? { up: 1, hit: 0 } : null, pose });
+    let own = this.shapes.find(s => s.from.length === pieces.length && s.from.every((g, i) => g === pieces[i]!.shape));
+    if (!own) { this.shapes.push(own = { from: pieces.map(p => p.shape), all: joined(pieces) }); if (this.shapes.length > 6) this.shapes.shift()!.all.dispose(); }
+    return { pieces, all: own.all };
+  }
+  dispose() { for (const { all } of this.shapes) all.dispose(); }
+}
+
+interface Ghost { news: EchoNews; at: number; place: number; solo: Pick<Solo, 'contact' | 'pose'> & Partial<Solo>; from: { x: number; z: number } | null; struck: boolean; joins: number; key: object; mesh: Mesh }
+/** What one of them is drawn with. */
+class Mesh {
+  readonly group = new THREE.Group(); readonly places = new Float32Array(MOST_PARTS * 16);
+  readonly near = near(); readonly light = light();
+  private readonly both = [this.near, this.light].map((paint, i) => { const mesh = new THREE.Mesh(new THREE.BufferGeometry(), paint); paint.uniforms.uParts!.value = this.places; mesh.renderOrder = 2.8 + i / 10; mesh.frustumCulled = false; this.group.add(mesh); return mesh; });
+  used = false;
+  show(shape: THREE.BufferGeometry) { for (const mesh of this.both) mesh.geometry = shape; }
+  dispose() { this.near.dispose(); this.light.dispose(); }
+}
+
+function live(game: Game): Scene {
+  const group = new THREE.Group(), fight = fightOf(game), wind = airOf(game), sparks = new BlowSparks(), doubles = new Map<number, Double>(), meshes: Mesh[] = [], ready = new Map<number, string>();
+  let ghosts: Ghost[] = [], cuts: { at: number; news: EchoNews }[] = [], turn = 0;
+  const tip = new THREE.Vector3(), hand = new THREE.Vector3(), eye = new THREE.Vector3();
+  group.add(sparks.mesh);
+  const doubleOf = (who: number) => doubles.get(who) ?? doubles.set(who, new Double()).get(who)!;
+  const meshFor = () => { let mesh = meshes.find(m => !m.used); if (!mesh) { meshes.push(mesh = new Mesh()); group.add(mesh.group); } mesh.used = true; return mesh; };
+  const leave = (g: Ghost) => { g.mesh.used = false; g.mesh.group.visible = false; };
+  const colorsOf = (e: EchoNews['element']) => (e ? { body: LOOK[e].middle, light: LOOK[e].core } : null);
+  /** Where it stands as it strikes, and which way it looks. */
+  const standing = ({ news: { to, item, slot, dir }, place, solo }: Ghost, { x, z }: { x: number; z: number }) => {
+    const weapon = slot === 'weapon' && isWeapon(item) ? item : null, afar = !weapon || (solo.straight === true && kinOf(weapon) !== 'edelweiss_spear') || weapon === 'cloud_staff', side = place * COUNT.apart;
+    if (afar || !to) {
+      // Whoever throws or shoots stays beside you, in a row that bends around you.
+      const way = dir + Math.sign(side) * Math.min(2.6, 0.9 + Math.abs(side) * 0.6), far = 0.75 + 0.12 * Math.abs(place), at = { x: x + Math.sin(way) * far, z: z + Math.cos(way) * far };
+      return { ...at, dir: to ? Math.atan2(to.x - at.x, to.z - at.z) : dir };
+    }
+    const reach = Math.max(0.8, tipOf(weapon!) * 0.75 + 0.15), back = Math.atan2(x - to.x, z - to.z) + side, at = { x: to.x + Math.sin(back) * reach, z: to.z + Math.cos(back) * reach }, gone = Math.hypot(at.x - x, at.z - z), k = Math.min(1, COUNT.out / Math.max(0.01, gone));
+    at.x = x + (at.x - x) * k; at.z = z + (at.z - z) * k;
+    return { ...at, dir: Math.atan2(to.x - at.x, to.z - at.z) };
+  };
+  /** One more cut through the air where the others strike. */
+  const cut = ({ to, x, z, dir, item, element }: EchoNews, now: number) => {
+    const at = to ?? { x: x + Math.sin(dir) * 1.2, z: z + Math.cos(dir) * 1.2 }, way = Math.random() * 6.28, far = 1.15;
+    wind.sweep({ x: at.x - Math.sin(way) * far * 0.8, z: at.z - Math.cos(way) * far * 0.8, y: 0.45 + Math.random() * 0.4, dir: way, arc: 0.95, far, deep: 0.3, ms: 80, back: Math.random() < 0.5, tint: tintOf(isWeapon(item) ? item : 'moonsliver', element), hard: 1 }, now);
+  };
+  return {
+    group, early: true,
+    first: () => [near(), light()].map(paint => { paint.uniforms.uParts!.value = new Float32Array(MOST_PARTS * 16); const shape = new THREE.PlaneGeometry(1, 1); shape.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12), 3)); shape.setAttribute('aPart', new THREE.Float32BufferAttribute(new Float32Array(4), 1)); return new THREE.Mesh(shape, paint); }),
+    welcome() { ghosts.forEach(leave); ghosts = []; cuts = []; },
+    news(heard) {
+      const news = heard as EchoNews, at = performance.now() + news.wait, all = ghosts.filter(g => g.news.by === news.by), hits = at + news.lead;
+      // Those that throw take half of the places at most, so that there is room for those with the weapon.
+      const throwers = news.slot === 'weapon' ? 0 : all.filter(g => g.news.slot !== 'weapon').length;
+      if (all.length >= Math.round(COUNT.most) || throwers >= Math.ceil(COUNT.most / 2)) {
+        const with_ = all.filter(g => !g.struck).at(-1);
+        if (with_) with_.joins++;
+        cuts.push({ at: hits - 40, news }); return;
+      }
+      const taken = new Set(all.map(g => g.place)), free = PLACES.filter(p => !taken.has(p)), next = free[0] ?? 1;
+      // The first of them comes from the left and from the right in turn.
+      const place = all.length ? next : next * (turn++ % 2 ? -1 : 1);
+      ghosts.push({ news, at, place, solo: news.slot === 'weapon' && isWeapon(news.item) ? soloOf(news.item, news.move) : throws, from: null, struck: false, joins: 0, key: {}, mesh: meshFor() });
+    },
+    frame(now, elapsed) {
+      cuts = cuts.filter(c => { if (now < c.at) return true; cut(c.news, now); return false; });
+      const much = new Map<number, number>(); for (const g of ghosts) if (now >= g.at) much.set(g.news.by, (much.get(g.news.by) ?? 0) + 1);
+      eye.set(0, 0, 1).applyQuaternion(FACING);
+      ghosts = ghosts.filter(g => {
+        const { news, mesh, solo } = g, owner = game.people.get(news.by), t = now - g.at, after = t - news.lead - COUNT.holds, gone = clamp(after / Math.max(1, COUNT.fades));
+        if (!owner || gone >= 1) { leave(g); return false; }
+        mesh.group.visible = t >= 0;
+        if (t < 0) return true;
+        g.from ??= { x: owner.shown.x, z: owner.shown.z };
+        const goal = standing(g, g.from), k = out3(clamp(t / (news.lead * 0.8))), x = mix(g.from.x, goal.x, k), z = mix(g.from.z, goal.z, k), weapon = news.slot === 'weapon' && isWeapon(news.item) ? news.item : null;
+        const ms = Math.max(0, solo.contact - news.lead + t), pose = solo.pose(ms, goal.dir), { pieces, all } = doubleOf(news.by).shape(owner, weapon, pose, news.item === 'acorn_shield');
+        const high = aboveYou(x, z) + 0.1 * gone;
+        pieces.slice(0, MOST_PARTS).forEach(({ joint }, i) => { const { elements } = joint.matrixWorld, at = i * 16; mesh.places.set(elements, at); mesh.places[at + 12]! += x; mesh.places[at + 13]! += high; mesh.places[at + 14]! += z; });
+        mesh.show(all);
+        const crowd = 1 / (1 + LIGHT.thin * ((much.get(news.by) ?? 1) - 1)), since = t - news.lead, flash = since < 0 ? 0 : Math.exp(-since / 45) * Math.min(1, 0.35 + 0.15 * g.joins), own = colorsOf(news.element), u = mesh.light.uniforms;
+        (u.uBody!.value as THREE.Color).copy(PALE.body); (u.uLight!.value as THREE.Color).copy(PALE.light); if (own) { (u.uBody!.value as THREE.Color).set(own.body); (u.uLight!.value as THREE.Color).set(own.light); }
+        u.uShow!.value = smooth(clamp(t / 90)) * crowd * (1 - gone * 0.4); u.uSolid!.value = LIGHT.solid; u.uEdge!.value = LIGHT.edge; u.uOwn!.value = LIGHT.own; u.uFlash!.value = flash; (u.uEye!.value as THREE.Vector3).copy(eye);
+        u.uGone!.value = mesh.near.uniforms.uGone!.value = gone;
+        const trail = weapon && solo.wind?.(g.key, { x, z }, goal.dir, ms, fight.bigOf(news.by), news.element);
+        if (trail) wind.blade(-1000 - meshes.indexOf(mesh), { ...trail, strong: trail.strong * LIGHT.trail * crowd }, now);
+        if (!g.struck && since >= 0) {
+          g.struck = true;
+          const spot = { x, z, facing: goal.dir }, from = weapon ? onBlade(spot, pose, 0.3, hand) : hand.copy(freeFist(spot, pose) as THREE.Vector3), { to } = news;
+          // What goes straight leaves a line of air: from the spear as far as it reaches, and from a bow or a staff all the way.
+          if (weapon && solo.straight && news.element !== 'life') wind.stab(from.clone(), to ? tip.set(to.x, 0.6, to.z).clone() : tip.set(x + Math.sin(goal.dir) * 2, 0.6, z + Math.cos(goal.dir) * 2).clone(), 0.12, tintOf(weapon, news.element), now);
+          if (to && weapon) sparks.throw(to.x, 0.65, to.z, goal.dir, 7 + 3 * g.joins, 1, own ? [LOOK[news.element!].core, LOOK[news.element!].bright, LOOK[news.element!].middle, LOOK[news.element!].middle].map(c => new THREE.Color(c)) : PALE.sparks, 4);
+          fight.note({ t: 'echo', who: news.by, x, z, heavy: weapon && ['greatsword', 'acorn_maul'].includes(kinOf(weapon)) ? 1 : 0.4 });
+        }
+        return true;
+      });
+      for (const [who, double] of doubles) if (!game.people.has(who)) { double.dispose(); doubles.delete(who); ready.delete(who); }
+      // Yours is made as soon as you hold a weapon, so that the first ghost doesn't stop the picture.
+      const me = game.people.get(game.you), holds = me?.holds;
+      if (me && holds && isWeapon(holds) && me.drawn === 0) { const key = `${holds} ${me.wears} ${JSON.stringify(me.outfit ?? null)}`; if (ready.get(me.id) !== key) { ready.set(me.id, key); doubleOf(me.id).shape(me, holds, soloOf(holds, 0).pose(0, 0), false); } }
+      sparks.frame(elapsed / 1000);
+    },
+  };
+}
+
+export const echoes = { live: game => (game.gear ? live(game) : { group: new THREE.Group() }) } satisfies FeatureView;

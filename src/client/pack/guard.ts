@@ -1,14 +1,16 @@
 // The energy shield, and the grudge that a blocked enemy holds. Nothing here knows about builds or the playground: every value comes in from outside.
 import * as THREE from 'three';
+import { ROOM } from '../view/room';
 import { linear, NOISE } from './field';
 
 /** How the shield is drawn. */
 export const SHIELDS = { scales: 30, leaves: 31, bubble: 32 } as const;
-const HALF = { wide: 0.98, high: 0.8 }, RADIUS = 0.86;
+/** Half of the shape that each is drawn on. The outer leaves reach far around whoever holds it. */
+const HALF = { wide: 0.98, high: 0.8 }, WIDEST = 1.55, RADIUS = 0.86;
 const SHELL_V = /* glsl */`uniform vec3 uAt; uniform float uDir, uBig, uDent; uniform vec2 uHit; out vec2 vP;
 void main() { vP = position.xy; vec2 a = vP/${RADIUS}; float d = length(vP - uHit), r = ${RADIUS}*uBig - .2*uDent*exp(-d*d*7.);
   vec3 way = vec3(sin(uDir + a.x)*cos(a.y), sin(a.y), cos(uDir + a.x)*cos(a.y)); gl_Position = projectionMatrix*viewMatrix*vec4(uAt + way*r, 1.); }`;
-const SHELL_F = /* glsl */`precision highp float; in vec2 vP; out vec4 o; ${NOISE} uniform vec3 uColors[4]; uniform float uOpen, uWave, uGone, uTime, uGrain, uThick, uCore, uSolid; uniform vec2 uHit;
+const SHELL_F = /* glsl */`precision highp float; in vec2 vP; out vec4 o; ${NOISE} uniform vec3 uColors[4]; uniform float uOpen, uWave, uGone, uTime, uGrain, uThick, uCore, uSolid; uniform vec2 uHit; ${ROOM}
 /** x: how far inside, y: how close to a line of the pattern, z: a tone for each part. */
 vec3 scales(vec2 p) {
   float h = .27/uGrain, r = h*.8, line = 9., tone = 0.; float d = 1. - length(vec2(p.x/.9, (p.y + .04)/(p.y > -.04 ? .7 : .74)));
@@ -33,7 +35,7 @@ void main() {
   if (v.y < line) { x = .62; solid = .85; } if (sweep > .5 && x < .6) x = .6;
   if (v.x < rim) { x = v.x < rim*.36 ? 0. : 1.; solid = 1.; }
   x += front*.5 + hot; solid = max(solid, max(front, hot)*.95); x *= mix(.8, 1., clamp(uCore, 0., 1.)) + max(0., uCore - 1.)*.25;
-  vec3 c = x < .25 ? uColors[0] : x < .58 ? uColors[1] : x < .86 ? uColors[2] : uColors[3]; o = vec4(screen(c), a*solid*uSolid);
+  vec3 c = x < .25 ? uColors[0] : x < .58 ? uColors[1] : x < .86 ? uColors[2] : uColors[3]; o = vec4(screen(c), a*solid*uSolid*room(vP/vec2(KIND == ${SHIELDS.leaves} ? ${WIDEST.toFixed(2)} : ${HALF.wide.toFixed(2)}, ${HALF.high.toFixed(2)})));
 }`;
 export interface ShellAt { x: number; z: number; /** Which way it faces. */ dir: number; /** 0 to 1 while it is raised. */ open: number; /** Seconds since the blow, or less than 0 before it. */ wave: number; /** 0 to 1 while it bursts. */ gone: number; time: number }
 /** A curved shield of light in front of somebody. */
@@ -41,7 +43,7 @@ export class Shell {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   constructor(kind: number, colors: readonly string[], { grain = 1, thick = 1, core = 1, solid = 1 } = {}) {
     const u = (value: unknown) => ({ value });
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(HALF.wide * 2, HALF.high * 2, 28, 20), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines: { KIND: kind }, vertexShader: SHELL_V, fragmentShader: SHELL_F, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry((kind === SHIELDS.leaves ? WIDEST : HALF.wide) * 2, HALF.high * 2, 28, 20), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines: { KIND: kind }, vertexShader: SHELL_V, fragmentShader: SHELL_F, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       uniforms: { uAt: u(new THREE.Vector3()), uDir: u(0), uBig: u(1), uDent: u(0), uHit: u(new THREE.Vector2(0, -0.08)), uColors: u(colors.map(linear)), uOpen: u(0), uWave: u(-1), uGone: u(0), uTime: u(0), uGrain: u(grain), uThick: u(thick), uCore: u(core), uSolid: u(solid) } }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 18;
   }

@@ -10,11 +10,15 @@ import { pieceAt, placeOf, spotFor, touches, type Place, type Spot } from '../sp
 import { nearestOn, solidRadius, type Thing } from '../things';
 import { arrivalOn } from '../waterfall';
 
-export const PIECES = ['wall', 'floor', 'door'] as const;
-export type Piece = (typeof PIECES)[number];
-export const isPiece = (value: unknown): value is Piece => (PIECES as readonly unknown[]).includes(value);
+/** What the wand builds, and what a stone wall in hand does. */
+export const PIECES = ['wall', 'floor', 'door'] as const, STONE_PIECES = ['stone_wall', 'stone_gate'] as const;
+export type Piece = (typeof PIECES)[number] | (typeof STONE_PIECES)[number];
+export const isStone = (value: unknown): value is (typeof STONE_PIECES)[number] => (STONE_PIECES as readonly unknown[]).includes(value);
+export const isPiece = (value: unknown): value is Piece => (PIECES as readonly unknown[]).includes(value) || isStone(value);
 /** Taking a piece back returns this. */
-export const COST: Items = { branch: 1 };
+export const costOf = (piece: Piece): Items => (isStone(piece) ? { stone_wall: 1 } : { branch: 1 });
+/** The wall whose place a door or gate may take. */
+const WALL_OF: { readonly [P in Piece]?: Piece } = { door: 'wall', stone_gate: 'stone_wall' };
 /** What needs a place in a base. A storage chest is made at a workbench and put down by hand, see storage.ts. */
 export type Stands = Piece | 'storage_chest';
 /** Where a piece goes: walls and doors on the nearest edge, floors and chests in the middle of the tile. */
@@ -32,8 +36,8 @@ export const inReach = (from: Spot, { x, z }: Spot, slack = 0) => Math.hypot(x -
 
 /** Null if there is no room. This doesn't look at who asks, or what they carry. */
 export function planFor(land: Land, people: Iterable<Spot>, piece: Stands, x: number, z: number): Plan | null {
-  const place = placeFor(piece, x, z), there = piece === 'door' ? pieceAt(land, 'edge', place) : undefined;
-  if (there?.kind === 'wall') return { ...place, instead: there };
+  const place = placeFor(piece, x, z), wall = piece === 'storage_chest' ? undefined : WALL_OF[piece], there = wall && pieceAt(land, 'edge', place);
+  if (there && there.kind === wall) return { ...place, instead: there };
   const spot = spotFor(land, people, piece, place.x, place.z);
   if (!spot) return null;
   const { boss, arena, mantis, ram } = land.map, start = arrivalOn(land.map), stands: Thing = { id: 0, kind: piece, x: spot.x, z: spot.z, state: { turn: spot.turn ?? 0 } };

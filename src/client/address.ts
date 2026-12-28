@@ -1,5 +1,6 @@
 // What the address asks for. A page made with "npm run try" has it built in, and ?test=knives stands for a whole situation from test-links.ts.
 import { isLone } from '../rules/lone-worlds';
+import { SPIRIT } from '../rules/spirit';
 import { TEST_LINKS } from './test-links';
 
 const given = new URLSearchParams(__TRY__ || location.search);
@@ -15,6 +16,8 @@ function whole(): URLSearchParams {
   return all;
 }
 export const query = whole();
+// Before anything asks what goes in which slot. It only counts on the page for trying fights, where the rules run in this page too.
+SPIRIT.on = query.get('show') === 'feel' && query.get('gear') === 'new';
 /** Whether this is a world with nothing in it but what the link names. Then the page also leaves out what takes long and can't come up there. */
 export const APART = TEST !== null && isLone(query.get('world'));
 /** The same as text, for pages that show one thing: `show=mining` and so on. Empty in the ordinary game. */
