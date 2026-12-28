@@ -24,6 +24,9 @@ const POSTS = [[DOOR.r - 3.7, 75.6], [DOOR.r + 3.7, 75.6]] as const;
 /** Where the way through the cliffs ends and the ruins can be seen. */
 export const ARRIVES = { r: 1.2, u: 38.5, radius: 5 } as const;
 
+/** Where the light floats that clears the mist on the mountain: in the middle of the round temple, in front of the tree. */
+export const LIGHT_AT = fromMarket(-0.5, -15.6);
+
 /** Its squares: where the first begins, how wide each is, and how many there are. */
 export const MARKET_GRID = { left: grid.left, back: grid.back, each: grid.each, wide: grid.wide, deep: grid.deep } as const;
 const { left, back, each, wide, deep, step } = grid, unpack = (runs: string) => { const into = new Uint8Array(wide * deep); let k = 0; for (const [, level, many] of runs.matchAll(/([a-z])(\d*)/g)) { const n = many ? Number(many) : 1; into.fill(level!.charCodeAt(0) - 97, k, k + n); k += n; } return into; };

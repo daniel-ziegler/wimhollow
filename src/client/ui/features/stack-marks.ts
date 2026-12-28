@@ -1,0 +1,93 @@
+// How many stacks each enemy has, over its head: a small symbol for each element that fills up (../stack-symbols.ts), side by side above its health bar. They make room for its stars and for the "!".
+// It is on trial in /?test=feel, under Elements. The game doesn't show it yet.
+import './stack-marks.css';
+import { kindOf } from '../../../rules/features/kinds';
+import { tierOf } from '../../../rules/features/kinds/ranks';
+import { clamp } from '../../../rules/numbers';
+import { ELEMENT_IDS, type Element } from '../../../rules/patchwork';
+import { elementsOf } from '../../elements';
+import { fightOf } from '../../fight';
+import { tuned } from '../../tune';
+import { FIGURES } from '../../view/features/figures';
+import type { Pin } from '../../view/view';
+import { stackSymbol } from '../stack-symbols';
+import { TINTS } from './damage';
+import type { App } from './screen';
+
+/** size: how high a symbol is, in tiles. above: how far over the health bar it floats, in tiles. */
+export const MARKS = tuned('fire_patch', 'Symbols over their heads', { size: 0.34, above: 0.22, opacity: 0.85 }, { opacity: ['How solid they are', 0.1, 1], size: ['Size', 0.15, 0.8], above: ['How high they float', 0, 1] });
+/** A tile counts for so many pixels at least and at most, so that they can be read from far away and don't grow over the enemy up close. */
+const TILE = { least: 53, most: 84 };
+/** So much higher, in tiles, over the stars of a tier and over a "!". And how quickly they move there, in milliseconds. */
+const ROOM = { stars: 0.24, warns: 0.42, takes: 45 };
+/** Over the head of a boss, in tiles. Its health is at the top of the screen. */
+const BOSS = { wartlock: 3.9, bellwether: 3.6, seamantis: 3.9 } as const;
+/** They fade in the last moments of their stacks, in milliseconds. */
+const FADES = 500;
+/** The view looks down at this angle, so a tile that stands up is shorter on the screen than one that lies across it. */
+const BAR = 0.09, UPRIGHT = Math.cos(40 * Math.PI / 180);
+
+const ORDER: readonly Element[] = ELEMENT_IDS;
+
+interface Mark { box: HTMLElement; many: number; most: number }
+interface Row { pin: HTMLElement; at: Pin; /** How much room they make right now, in tiles. */ room: number; marks: Map<Element, Mark> }
+
+export class StackMarks {
+  on = false;
+  private readonly rows = new Map<number, Row>(); private last = 0;
+  private readonly fight; private readonly elements; private readonly hud = document.getElementById('hud')!;
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+  constructor(private readonly app: App) { this.fight = fightOf(app.game); this.elements = elementsOf(app.game); }
+
+  clear() { for (const id of this.rows.keys()) this.drop(id); }
+  private drop(id: number) { const row = this.rows.get(id); if (row) { this.app.pin(row.pin, null); row.pin.remove(); this.rows.delete(id); } }
+
+  /** Call it once the fight has moved on, and before the picture is drawn. */
+  frame(now: number) {
+    if (!this.on) { if (this.rows.size) this.clear(); return; }
+    const seen = new Set<number>();
+    for (const [id, { has }] of this.elements.stacks) {
+      const place = this.over(id), all = has.filter(h => h.many > 0 && h.until > now); if (!place || !all.length) continue;
+      seen.add(id);
+      const row = this.rows.get(id) ?? this.row(id, place), foot = this.app.onScreen(place), tile = (foot.y - this.app.onScreen({ ...place, y: place.y + 1 }).y) / UPRIGHT, high = MARKS.size * Math.min(TILE.most, Math.max(TILE.least, tile));
+      row.room += (place.room - row.room) * (1 - Math.exp(-(now - this.last) / ROOM.takes));
+      const up = tile * (BAR + MARKS.above + row.room) + high * 0.4;
+      Object.assign(row.at, place); row.pin.style.fontSize = `${high.toFixed(1)}px`;
+      // Always in the same order, so that nothing changes places.
+      all.sort((a, b) => ORDER.indexOf(a.element) - ORDER.indexOf(b.element));
+      for (const e of row.marks.keys()) if (!all.some(h => h.element === e)) { row.marks.get(e)!.box.remove(); row.marks.delete(e); }
+      all.forEach(({ element, many, most, until }, i) => {
+        const mark = row.marks.get(element) ?? this.mark(row, element);
+        if (mark.many !== many || mark.most !== most) this.write(mark, element, many, most);
+        mark.box.style.translate = `${((i - (all.length - 1) / 2) * high * 0.9).toFixed(1)}px ${(-up).toFixed(1)}px`; mark.box.style.opacity = (MARKS.opacity * clamp((until - now) / FADES)).toFixed(3);
+      });
+    }
+    for (const id of this.rows.keys()) if (!seen.has(id)) this.drop(id);
+    this.last = now;
+  }
+  /** Where the health bar of this enemy is, whether it shows or not, and how much room is taken above it. */
+  private over(id: number): { x: number; y: number; z: number; room: number } | null {
+    if (!id) { const { boss } = this.fight; return boss && { x: boss.x, y: BOSS[boss.name], z: boss.z, room: 0 }; }
+    const imp = this.fight.imps.get(id); if (!imp || imp.hp <= 0 || imp.state === 'dead') return null;
+    const { tall, tallNow } = FIGURES[imp.kind], kind = kindOf(imp);
+    return { x: imp.x, y: (tallNow?.(imp) ?? tall) * (kind.power?.size ?? 1), z: imp.z, room: (tierOf(imp.rank) === 'grunt' ? 0 : ROOM.stars) + (imp.warns ? ROOM.warns : 0) };
+  }
+  private row(id: number, { x, y, z, room }: { x: number; y: number; z: number; room: number }): Row {
+    const pin = document.createElement('div'), row: Row = { pin, at: { x, y, z, free: true }, room, marks: new Map() };
+    pin.className = 'stack-marks';
+    // The first on the page, so that every button is in front of it.
+    this.hud.prepend(pin); this.app.pin(pin, row.at); this.rows.set(id, row);
+    return row;
+  }
+  private mark(row: Row, element: Element): Mark {
+    const box = document.createElement('span'), mark = { box, many: 0, most: 0 };
+    box.append(document.createElement('b')); row.pin.append(box); row.marks.set(element, mark);
+    return mark;
+  }
+  private write(mark: Mark, element: Element, many: number, most: number) {
+    const face = mark.box.firstElementChild as HTMLElement, more = many > mark.many;
+    const [light, color] = TINTS[element]!;
+    mark.many = many; mark.most = most; face.innerHTML = stackSymbol(element, many, most, color, light);
+    if (more && !this.calm.matches) face.animate([{ transform: `scale(${many >= most ? 1.7 : 1.3})` }, { transform: 'scale(1)' }], { duration: many >= most ? 260 : 180, easing: 'ease-out' });
+  }
+}

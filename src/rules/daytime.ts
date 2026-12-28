@@ -15,6 +15,19 @@ export function phaseAt(now: number): { phase: Phase; passed: number; lasts: num
   throw new Error('A day has no gaps');
 }
 
+/** How long a night is. It comes last in the round. */
+const NIGHT = DAY[DAY.length - 1]![1];
+/** How much night there was from the beginning of time until this moment, in milliseconds. */
+const nightUntil = (now: number): number => { const round = Math.floor(now / ROUND_MS); return round * NIGHT + Math.max(0, now - round * ROUND_MS - (ROUND_MS - NIGHT)); };
+/** How much of the time between two moments was night. */
+export const nightIn = (from: number, to: number): number => nightUntil(to) - nightUntil(from);
+/** When this much night has passed since a moment. */
+export function afterNight(from: number, much: number): number {
+  if (much <= 0) return from;
+  const all = nightUntil(from) + much, round = Math.ceil(all / NIGHT) - 1;
+  return round * ROUND_MS + (ROUND_MS - NIGHT) + (all - round * NIGHT);
+}
+
 /** The middle of a phase, for looking at it. */
 export const middleOf = (phase: Phase): number => DAY.slice(0, PHASES.indexOf(phase)).reduce((sum, [, ms]) => sum + ms, 0) + DAY[PHASES.indexOf(phase)]![1] / 2;
 

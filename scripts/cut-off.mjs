@@ -21,8 +21,8 @@ const gather = async it => {
   const [news, all] = await it.page.evaluate(() => [window.cutOff.found(), window.cutOff.seen()]); for (const s of all) seen.add(s);
   for (const f of news) { const was = found.get(f.name); if (!was || f.points * f.worst > was.points * was.worst) found.set(f.name, { ...f, times: f.times + (was?.times ?? 0), solid: f.solid + (was?.solid ?? 0), gone: Math.max(f.gone, was?.gone ?? 0) }); else { was.times += f.times; was.solid += f.solid; was.gone = Math.max(was.gone, f.gone); } }
 };
-const press = (it, text) => it.page.evaluate(t => { const b = [...document.querySelectorAll('.feel-side button')].find(b => (b.title || b.textContent).trim() === t); b?.click(); return !!b; }, text);
-const buttons = (it, section, from = '') => it.page.evaluate(([s, from]) => { const all = [...document.querySelectorAll(`.part[data-section="${s}"] .inside button`)].map(b => (b.title || b.textContent).trim()); return [...new Set(all.slice(Math.max(0, all.indexOf(from))))]; }, [section, from]);
+const press = (it, text) => it.page.evaluate(t => { const b = [...document.querySelectorAll('.feel-side button')].find(b => (b.title || b.textContent.trim() || b.getAttribute('aria-label') || '').trim() === t); b?.click(); return !!b; }, text);
+const buttons = (it, section, from = '') => it.page.evaluate(([s, from]) => { const all = [...document.querySelectorAll(`.part[data-section="${s}"] .inside button`)].map(b => (b.title || b.textContent.trim() || b.getAttribute('aria-label') || '').trim()); return [...new Set(all.slice(Math.max(0, all.indexOf(from))))]; }, [section, from]);
 /** All sliders of what is worn to their highest. */
 const most = it => it.page.evaluate(() => { for (const s of document.querySelectorAll('.feel-side input[type=range]')) { s.value = s.max; s.dispatchEvent(new Event('input', { bubbles: true })); } });
 /** Attacks, then uses the off-hand, and dashes. */
@@ -56,7 +56,7 @@ for (const [name, work] of mine) { const from = Date.now(); let bell; try { awai
 server?.close();
 
 const cuts = [...found.values()].filter(f => f.times > f.solid * 1.5), wrong = [], meant = [];
-for (const f of cuts) (MEANT.find(([part, , upTo = 1]) => (f.name.includes(part) || f.says.includes(part)) && f.share <= upTo) ? meant : wrong).push(f);
+for (const f of cuts) (MEANT.find(([part, , upTo = 1, when = '']) => (f.name.includes(part) || f.says.includes(part)) && f.share <= upTo && f.at.includes(when)) ? meant : wrong).push(f);
 const gone = [...found.values()].filter(f => f.gone > 12 && !MEANT.some(([part]) => f.name.includes(part) || f.says.includes(part)));
 wrong.sort((a, b) => b.points * b.worst - a.points * a.worst);
 const line = f => `${f.name}  (${f.at}, ${f.times} times, ${f.points} points, ${(f.share * 100).toFixed(0)}% of its edge, ${f.worst.toFixed(1)}x too strong)\n    ${f.says.replace(/\s+/g, ' ').slice(0, 150)}`;
