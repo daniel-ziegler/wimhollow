@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import { RARITIES as IN_TREES } from '../chopping';
 import { onYard } from '../craft-yard';
-import { CROP_IDS, lovesShade, RIPE, WILD_KINDS } from '../crops';
+import { CROP_IDS, cropInfo, lovesShade, RIPE, WILD_KINDS } from '../crops';
 import { isItemId, isRecipeId, itemInfo, itemsOf, listItems, recipesOf, TOOLS, toolSlotOf, type ItemId, type Items } from '../items';
 import { ORES, type Ore } from '../mining';
 import type { ThingKind } from '../things';
@@ -32,6 +32,11 @@ interface State { speed: number; at: number; told: boolean }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure) => { let s = states.get(adventure); if (!s) states.set(adventure, s = { speed: 1, at: adventure.now, told: false }); return s; };
 
+const FINISHED = [
+  { home: 'forest', arch: 1, left: 'butterfly', right: 'falling_star', crop: 'starberry', lit: 1 }, { home: 'forest', left: 'scarecrow', crop: 'dewberry' },
+  { home: 'mountain', arch: 1, left: 'sun_catcher', right: 'giant_melon', crop: 'edelweiss', golden: 1 }, { home: 'hollow', arch: 1, left: 'moonlight', right: 'tortoise', crop: 'moonmorel', cover: 1 },
+] as const;
+
 /** Puts everything in its place, in place of whatever is there. */
 export function layYard(adventure: Adventure) {
   for (const thing of [...adventure.things.values()]) adventure.remove(thing);
@@ -48,7 +53,9 @@ export function layYard(adventure: Adventure) {
   const { x, z } = onYard(2.6, -3.4), bedX = Math.round(x), bedZ = Math.round(z);
   let bed = 0;
   ([[-0.5, -0.5], [-0.5, 0.5], [0.5, 0.5], [0.5, -0.5]] as const).forEach(([dx, dz], turn) => { const made = put('planter', { x: bedX + dx, z: bedZ + dz }, { turn, bed }); if (!bed) { bed = made.id; adventure.change(made, { bed }); } });
-  CROP_IDS.forEach((crop, i) => put('planter', onYard(-2 + (i % 5) * 1.5, -6.2 - Math.floor(i / 5) * 1.8), { crop, stage: RIPE, cover: lovesShade(crop) ? 1 : 0 }));
+  // Finished ones with a frame, an arch and trinkets.
+  FINISHED.forEach((state, i) => put('planter', onYard([5.2, 6.7, 8.5, 10.3][i]!, -1.2), { stage: RIPE, ...state }));
+  CROP_IDS.forEach((crop, i) => put('planter', onYard(-2 + (i % 5) * 1.5, -6.2 - Math.floor(i / 5) * 1.8), { crop, stage: RIPE, cover: lovesShade(crop) ? 1 : 0, home: cropInfo(crop).only ?? '' }));
 }
 
 /** As if so much more time had gone by for whatever grows or comes back. */
@@ -101,7 +108,7 @@ export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
   }
   if ('dishes' in ask) writeBook(adventure, ask.dishes === 'all' ? { ...EMPTY_BOOK, made: [...DISH_IDS] } : EMPTY_BOOK);
   if ('cook' in ask && COOKS[ask.cook - 1]) setSkill(adventure, player, { learned: COOKS[ask.cook - 1]!.from, made: skillOf(adventure, player).made });
-  if ('foe' in ask) [0, 1, 2, 3, 4, 5, 6, 7].some(i => spawnFoe(adventure, 'cub', player.x + Math.sin(i * 0.8) * 4, player.z + Math.cos(i * 0.8) * 4));
+  if ('foe' in ask) [0, 1, 2, 3, 4, 5, 6, 7].some(i => spawnFoe(adventure, 'cub', player.x - Math.cos(i * 0.8) * 3, player.z + Math.sin(i * 0.8) * 3));
   if ('tool' in ask && isItemId(ask.tool)) hold(adventure, player, ask.tool);
   if ('give' in ask) { const items = amounts(ask.give); if (listItems(items).length) adventure.give(player, items); }
 }

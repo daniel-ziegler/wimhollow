@@ -132,8 +132,8 @@
 
 /* ---- a boosted dish ---- */
 #cooked.fine { box-shadow: 0 .5rem 0 rgb(29 24 48 / .4), 0 0 0 6px #ffdf86, 0 0 3rem .6rem rgb(255 214 110 / .8); }
-.shines { position: absolute; inset: 6%; border-radius: 30%; pointer-events: none; background: radial-gradient(circle at 78% 22%, #fff 0 5%, rgb(255 223 134 / .95) 9%, transparent 22%), radial-gradient(circle at 20% 72%, #fff 0 3%, rgb(255 223 134 / .9) 6%, transparent 15%); box-shadow: inset 0 0 .6rem .1rem rgb(255 214 110 / .75); }
-@media (prefers-reduced-motion: no-preference) { .shines { animation: dish-shines 2.4s ease-in-out infinite; } @keyframes dish-shines { 50% { opacity: .55; } } }
+.dish-shine { position: absolute; inset: 6%; border-radius: 30%; pointer-events: none; background: radial-gradient(circle at 78% 22%, #fff 0 5%, rgb(255 223 134 / .95) 9%, transparent 22%), radial-gradient(circle at 20% 72%, #fff 0 3%, rgb(255 223 134 / .9) 6%, transparent 15%); box-shadow: inset 0 0 .6rem .1rem rgb(255 214 110 / .75); }
+@media (prefers-reduced-motion: no-preference) { .dish-shine { animation: dish-shines 2.4s ease-in-out infinite; } @keyframes dish-shines { 50% { opacity: .55; } } }
 
 /* ---- the Cooking page in the bag ---- */
 #bag .dishes .unknown > img { filter: brightness(0); opacity: .3; }
