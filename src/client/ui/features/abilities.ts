@@ -45,7 +45,7 @@ export const abilities: StartScreen = app => {
   for (const type of ['pointerdown', 'pointermove'] as const) window.addEventListener(type, e => touch(e.pointerType !== 'mouse'), { capture: true, passive: true });
 
   /** With the newer kind of gear a right click costs energy. False, and the bar shows it, if there is too little of it now. again: it was tried by itself, because the button is held. */
-  const spirit = spiritOf(game), canPay = (again = false) => { const right = SPIRIT.on ? rightOf(heldIn(game.worn, 'offhand')) : null, enough = !right || spirit.has(right.costs); if (!enough && !again) spirit.short(); return enough; };
+  const spirit = spiritOf(game), canPay = (again = false) => { const right = SPIRIT.on ? rightOf(heldIn(game.worn, 'offhand')) : null, enough = !right || spirit.bleeds || spirit.has(right.costs); if (!enough && !again) spirit.short(); return enough; };
   /** What is held to charge it, and the feature that hears of it. */
   const CHARGED: { readonly [I in ItemId]?: 'storm' | 'spear' | 'rightClicks' } = { storm_staff: 'storm', edelweiss_spear: 'spear', bellringer: 'rightClicks', willow_bow: 'rightClicks' };
   /** since: when they began to charge it, if they did. */

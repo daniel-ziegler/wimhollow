@@ -16,9 +16,10 @@ export type Arrow = readonly [cell: number, way: number];
 export interface Change { /** Multiplies everything good that the piece does, see EFFICACY in features/build.ts. */ efficacy?: number; stronger?: number; quicker?: number; bigger?: number; grudge?: number; twice?: true; mends?: true;
   /** Only for a main hand, see features/keen.ts: the part of its damage that it steals as life, its chance of a critical hit, and how much more it does to enemies who are almost beaten. */ steals?: number; crits?: number; finishes?: number;
   /** Also only for a main hand, see features/finale.ts: so many more blows at the end of its combo. grander: 1 for each of them, and more with Efficacy. */ finales?: number; grander?: number;
-  /** The same, see features/ways.ts. opens: the first hit out of a dash is the last one of the combo. mirrors: this part of each blow also lands behind them. giant: how much bigger the weapon itself is. */ opens?: true; mirrors?: number; giant?: number }
+  /** The same, see features/ways.ts. opens: the first hit out of a dash is the last one of the combo. mirrors: this part of each blow also lands behind them. giant: how much bigger the weapon itself is. */ opens?: true; mirrors?: number; giant?: number;
+  /** What a patch does with spirit energy, see features/energy.ts. For a pendant, holds: how much more it holds, and drums: Shift does more, 1 is as usual. For boots, drinks: energy for a dash through an enemy. For a main hand, brims: how much stronger it is while there is plenty, and bleeds: a right click takes health for the energy that is missing. */ holds?: number; drums?: number; drinks?: number; brims?: number; bleeds?: true }
 /** What a charm sees around it. empty: free pockets beside it. charms: how many others touch it. */
-export interface Around { empty: number; charms: number; /** How many of each tag are active, see TAGS. */ tags?: Readonly<Record<Tag, number>>; /** How many of what it counts are in its area, see `counts`. */ seen?: number }
+export interface Around { empty: number; charms: number; /** How many of each tag are active, see TAGS. */ tags?: Readonly<Record<Tag, number>>; /** How many of what it counts are in its area, see `counts`. */ seen?: number; /** It is turned over. */ over?: boolean }
 /** Every element. What a thing has of them is in one place only: `elements` of its Core or Link here, and of its SlotBuild in features/build.ts. */
 export const ELEMENT_IDS = ['fire', 'lightning', 'life', 'wind', 'shadow', 'radiance'] as const;
 export type Element = (typeof ELEMENT_IDS)[number];
@@ -69,7 +70,7 @@ export interface PieceInfo {
   guards?: number;
   /** The Pocket Watch: everything but the main hand waits this part less. */
   cools?: number;
-  /** Can be turned over, and then builds less grudge instead of more. */
+  /** Can be turned over, and then does the opposite: less grudge instead of more, or a smaller pool that fills faster. */
   over?: true;
   charm?: true;
   /** How many more links it gives. */
@@ -118,8 +119,8 @@ const soft = (n: number) => (n > 1 + SOFT.from ? 1 + SOFT.from + (n - 1 - SOFT.f
 /** What a patch with this much Efficacy changes. Its penalties stay as they are. */
 export function scaled(change: Change, much: number): Change {
   if (much === 1) return change;
-  const more = (n: number | undefined) => (n && n > 0 ? tidy(n * much) : n), { efficacy, stronger, quicker, bigger, grudge, steals, crits, finishes, grander, mirrors } = change;
-  return { ...change, ...(efficacy && { efficacy: more(efficacy)! }), ...(stronger && { stronger: more(stronger)! }), ...(quicker && { quicker: more(quicker)! }), ...(bigger && { bigger: more(bigger)! }), ...(grudge && { grudge: tidy(grudge * much) }), ...(steals && { steals: tidy(steals * much) }), ...(crits && { crits: tidy(crits * much) }), ...(finishes && { finishes: tidy(finishes * much) }), ...(mirrors && { mirrors: tidy(mirrors * much) }), ...(grander && { grander: tidy(grander * much) }) };
+  const more = (n: number | undefined) => (n && n > 0 ? tidy(n * much) : n), { efficacy, stronger, quicker, bigger, grudge, steals, crits, finishes, grander, mirrors, holds, drums, drinks, brims } = change;
+  return { ...change, ...(efficacy && { efficacy: more(efficacy)! }), ...(stronger && { stronger: more(stronger)! }), ...(quicker && { quicker: more(quicker)! }), ...(bigger && { bigger: more(bigger)! }), ...(grudge && { grudge: tidy(grudge * much) }), ...(steals && { steals: tidy(steals * much) }), ...(crits && { crits: tidy(crits * much) }), ...(finishes && { finishes: tidy(finishes * much) }), ...(mirrors && { mirrors: tidy(mirrors * much) }), ...(holds && { holds: more(holds)! }), ...(drums && { drums: tidy(drums * much) }), ...(drinks && { drinks: tidy(drinks * much) }), ...(brims && { brims: tidy(brims * much) }), ...(grander && { grander: tidy(grander * much) }) };
 }
 const R = 0, D = 1, L = 2, U = 3;
 const one: readonly Cell[] = [[0, 0]], two: readonly Cell[] = [[0, 0], [1, 0]], three: readonly Cell[] = [[0, 0], [0, 1], [0, 2]], four: readonly Cell[] = [[0, 0], [1, 0], [0, 1], [1, 1]], both: readonly Cell[] = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 2]];
@@ -196,6 +197,12 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   garden_gnome: charm(one, [], undefined, { grows: { health: 10 }, counts: { zone: { shape: 'circle', size: 1.5 }, of: 'plant' } }),
   bird_bath: charm(one, [[0, R]], ({ seen = 0 }) => ({ quicker: 0.1 * seen }), { counts: { zone: near, of: 'bird' } }),
   acorn_rattle: charm(one, [[0, R]], () => ({ grudge: 0.4 }), { over: true }),
+  // What to do with spirit energy, see features/energy.ts. The barrel has two sides, and each gives something up.
+  rain_barrel: charm(two, [[1, R]], ({ over }) => (over ? { holds: -0.35, quicker: 0.3 } : { holds: 0.5, quicker: -0.25 }), { over: true }),
+  swallow: charm(one, [[0, R]], () => ({ drinks: 10 })),
+  full_moon: charm(one, [[0, R]], () => ({ brims: 0.2 })),
+  blood_thistle: charm(one, [[0, R]], () => ({ bleeds: true })),
+  kettle_drum: charm(two, [[1, R]], () => ({ drums: 1 }), { most: 1 }),
   bluebell: charm(one, [], undefined, { guards: 0.1 }),
   candle: charm(one, [[0, R]], ({ tags }) => ({ stronger: 0.06 * (tags?.fire ?? 0) })),
   storm_kite: charm(two, [[1, R]], ({ tags }) => ({ quicker: 0.04 * (tags?.lightning ?? 0) })),
@@ -216,8 +223,8 @@ export const TAGS: { readonly [I in ItemId]?: readonly Tag[] } = {
 /** What each patch is, at most one of these. */
 export const KINDS: { readonly [I in ItemId]?: Kind } = {
   ladybird: 'bug', shy_snail: 'bug', queen_bee: 'bug', firefly: 'bug', mosquito: 'bug', stag_beetle: 'bug', dragonfly: 'bug', grasshopper: 'bug',
-  bramble_thorn: 'plant', puffcap: 'plant', twin_cherry: 'plant', balm_leaf: 'plant', bluebell: 'plant', seedling: 'plant', sunflower: 'plant', forked_twig: 'plant', root_knot: 'plant', prize_pumpkin: 'plant',
-  quick_feather: 'bird', magpie_nest: 'bird', woodpecker: 'bird', crow_feather: 'bird', night_owl: 'bird',
+  bramble_thorn: 'plant', puffcap: 'plant', twin_cherry: 'plant', balm_leaf: 'plant', bluebell: 'plant', seedling: 'plant', sunflower: 'plant', forked_twig: 'plant', root_knot: 'plant', prize_pumpkin: 'plant', blood_thistle: 'plant',
+  quick_feather: 'bird', magpie_nest: 'bird', woodpecker: 'bird', crow_feather: 'bird', night_owl: 'bird', swallow: 'bird',
 };
 /** The bonuses that this many bring: 0, 2, 4 or 8. */
 export const stepOf = (count: number): 0 | (typeof TAG_STEPS)[number] => TAG_STEPS.findLast(s => count >= s) ?? 0;
@@ -339,16 +346,18 @@ export interface Added { from: number; does: ItemId; change?: Change; room?: num
 export interface Moment { from: number; item: ItemId; gives: 'stronger' | 'sooner' | 'mends'; /** Null if only other patches set it off. */ back: WearSlot | null; front: WearSlot; /** How many times as much. */ much: number }
 /** A patch with an area, and which pieces in it feel it. */
 export interface Area { from: number; cells: Cell[]; feels: number[] }
-export interface Core { placed: number; item: ItemId; links: number; used: number; /** Whether it has any. */ element: boolean; elements: Element[]; efficacy: number; stronger: number; quicker: number; bigger: number; grudge: number; twice: boolean; mends: boolean; steals: number; crits: number; finishes: number; finales: number; grander: number; opens: boolean; mirrors: number; giant: number; added: Added[] }
+export interface Core { placed: number; item: ItemId; links: number; used: number; /** Whether it has any. */ element: boolean; elements: Element[]; efficacy: number; stronger: number; quicker: number; bigger: number; grudge: number; twice: boolean; mends: boolean; steals: number; crits: number; finishes: number; finales: number; grander: number; opens: boolean; mirrors: number; giant: number; holds: number; drums: number; drinks: number; brims: number; bleeds: boolean; added: Added[] }
 export interface Working { cores: { readonly [S in WearSlot]?: Core }; arrows: Shown[]; health: number; /** Which patches the health comes from. */ healths: ReadonlyMap<number, number>; /** See PieceInfo.guards. */ guards: number; /** The part that all cooldowns are shorter. */ cools: number; /** What patches change about elements. */ bends: readonly Bend[]; buckled: readonly [WearSlot, WearSlot] | null; moments: readonly Moment[]; /** Only those that something can set off. */ chains: readonly Link[]; /** off: patches that something stops, and what does. */ areas: readonly Area[]; off: ReadonlyMap<number, number>; /** How many times as much each patch does, with its Efficacy. Those that aren't in it do as much as always. */ much: ReadonlyMap<number, number>; /** How many of each tag are active, and what they come from. */ tags: Readonly<Record<Tag, Tagged>>; /** What gives a patch its Efficacy: from which piece to which patch, and how much. What gear gets is in its core. */ shines: readonly Shine[] }
 export interface Shine { from: number; to: number; adds: number }
 
 interface Reach { from: number; nth: number; x: number; y: number; way: number; to: number | null; via: number[] }
 
 /** Whether a charm does anything for this piece. If not, it isn't attached. Boots only dash: without a pendant they have no damage, no healing and no reach. */
-function helps({ item, element }: Core, { efficacy = 0, stronger = 0, quicker = 0, bigger = 0, grudge = 0, twice, mends, steals, crits, finishes, finales, opens, mirrors, giant }: Change): boolean {
+function helps({ item, element }: Core, { efficacy = 0, stronger = 0, quicker = 0, bigger = 0, grudge = 0, twice, mends, steals, crits, finishes, finales, opens, mirrors, giant, holds, drums, drinks, brims, bleeds }: Change): boolean {
   // A pendant with energy has nothing but that, which comes back faster with more Speed.
-  if (energyIn(item)) return quicker > 0 || !!mends;
+  if (energyIn(item)) return quicker > 0 || !!mends || !!holds || !!drums;
+  if (drinks) return SPIRIT.on && wearOf(item) === 'boots';
+  if (brims || bleeds) return SPIRIT.on && wearOf(item) === 'weapon';
   if (steals || crits || finishes || finales || opens || mirrors || giant) return wearOf(item) === 'weapon';
   return quicker > 0 || !!twice || !!mends || ((wearOf(item) !== 'boots' || element) && (efficacy > 0 || stronger > 0 || bigger > 0 || grudge !== 0));
 }
@@ -382,7 +391,7 @@ export function work(board: Board): Working {
     ids.flatMap(id => arrows(id).flatMap((a, nth) => follow(pointsAt(id, a), id, nth))).sort((a, b) => a.y - b.y || a.x - b.x || a.way - b.way);
 
   const cores = new Map<number, Core>(), shown = new Map<string, Shown>(), carries = new Map<number, string>();
-  pieces.forEach(({ item }, id) => { const { links } = infos[id]!; if (links) cores.set(id, { placed: id, item, links, used: 0, element: false, elements: [], efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false, steals: 0, crits: 0, finishes: 0, finales: 0, grander: 0, opens: false, mirrors: 0, giant: 0, added: [] }); });
+  pieces.forEach(({ item }, id) => { const { links } = infos[id]!; if (links) cores.set(id, { placed: id, item, links, used: 0, element: false, elements: [], efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false, steals: 0, crits: 0, finishes: 0, finales: 0, grander: 0, opens: false, mirrors: 0, giant: 0, holds: 0, drums: 0, drinks: 0, brims: 0, bleeds: false, added: [] }); });
   /** Arrows that end at a patch: those of Sun Buttons. */
   const beams = new Set<string>();
   const show = (r: Reach, state: ArrowState, element: Element | null) => {
@@ -490,11 +499,12 @@ export function work(board: Board): Working {
     return { tags: counts, seen: found.get(id)?.length ?? 0, empty: [...next].filter(k => pockets.has(k) && !owner.has(k)).length, charms: touching.filter(i => i.joins || (!i.free && !i.health)).length };
   };
   run(reaches(helpers.filter(id => !knots.includes(id))).filter(({ from, nth, to }) => to !== null || !beams.has(`${from}:${nth}`)), true, null, (core, from) => {
-    const by = does(from), once = by === null ? undefined : infos[by]!.change?.(beside(from)), much = muchOf(from), change = once && scaled(once, much);
+    const by = does(from), once = by === null ? undefined : infos[by]!.change?.({ ...beside(from), over: !!pieces[by]!.over }), much = muchOf(from), change = once && scaled(once, much);
     if (!change || !helps(core, change)) return false;
     core.efficacy += change.efficacy ?? 0; core.stronger += change.stronger ?? 0; core.quicker += change.quicker ?? 0; core.bigger += change.bigger ?? 0;
     core.grudge += (change.grudge ?? 0) * (pieces[by!]!.over ? -1 : 1);
     core.steals += change.steals ?? 0; core.crits += change.crits ?? 0; core.finishes += change.finishes ?? 0; core.finales += change.finales ?? 0; core.grander += change.grander ?? 0; core.opens ||= !!change.opens; core.mirrors += change.mirrors ?? 0; core.giant += change.giant ?? 0;
+    core.holds += change.holds ?? 0; core.drums += change.drums ?? 0; core.drinks += change.drinks ?? 0; core.brims += change.brims ?? 0; core.bleeds ||= !!change.bleeds;
     core.twice ||= !!change.twice; core.mends ||= !!change.mends;
     core.added.push({ from, does: pieces[by!]!.item, change: { ...change, ...(change.grudge && { grudge: change.grudge * (pieces[by!]!.over ? -1 : 1) }) }, ...(much > 1 && { much }) });
     return true;

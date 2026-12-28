@@ -10,7 +10,7 @@ import { raiseShield } from './guard';
 import { balm } from './healing';
 import { wrap } from './imps';
 import { release, surged, surgeOf } from './release';
-import { canSpend, spend } from './spirit';
+import { canPay, payRight, spend } from './spirit';
 import { rightOf } from '../clicks';
 import { FLOW, SPIRIT } from '../spirit';
 
@@ -65,14 +65,15 @@ export const abilities: Feature = {
     if (now < ready - EARLY) return;
     // With the newer kind of gear a right click has no wait but a short gap, and costs energy.
     const right = SPIRIT.on && press === 'offhand' ? rightOf(piece.item) : null;
-    if (right && !canSpend(adventure, player, right.costs)) { spend(adventure, player, right.costs); return; }
+    const { bleeds } = piece;
+    if (right && !canPay(adventure, player, right.costs, bleeds)) { spend(adventure, player, right.costs); return; }
     const at = number(x) && number(z) && Math.hypot(x - player.x, z - player.z) < FAR ? { x, z } : null;
     // A right click takes the Surge that is waiting, unless nothing comes of it. A shield keeps it for the blow that it stops.
     const power = right && !isShield(piece.item) ? surgeOf(adventure, player) : 1;
     if (!ability.use(adventure, player, { dir: wrap(dir), up: up !== false, power, at, who: (number(who) && adventure.players.get(who)) || null }, power > 1 ? { ...piece, stronger: piece.stronger * power } : piece, build)) return;
     if (power > 1) surged(adventure, player);
-    if (!ability.wait) { if (right) spend(adventure, player, right.costs); return; }
-    if (right) spend(adventure, player, right.costs);
+    if (!ability.wait) { if (right) payRight(adventure, player, right.costs, bleeds); return; }
+    if (right) payRight(adventure, player, right.costs, bleeds);
     // The shield has no wait: it does this when it blocks, see guard.ts.
     if (piece.mends) balm(adventure, player);
     const every = right ? FLOW.gap : ability.wait / piece.quicker;

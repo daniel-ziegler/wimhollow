@@ -6,6 +6,8 @@ import type { Game } from './game';
 
 export class SpiritState {
   kind: Energy | null = null; most = 0; gains = 0;
+  /** See SpiritNews. */
+  brims = false; bleeds = false;
   /** When something last didn't work because there was too little. */
   shortAt = -Infinity;
   private at = 0; private was = 0;
@@ -13,6 +15,7 @@ export class SpiritState {
   hear(news: SpiritNews, now: number) {
     this.kind = news.kind;
     if (news.kind === null) { this.most = this.was = this.gains = 0; } else { this.was = news.left; this.most = news.most; this.gains = news.gains; if (news.short) this.shortAt = now; }
+    this.brims = news.kind !== null && !!news.brims; this.bleeds = news.kind !== null && !!news.bleeds;
     this.at = now;
   }
   left(now: number) { return Math.min(this.most, this.was + this.gains * (now - this.at) / 1000); }
