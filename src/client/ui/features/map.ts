@@ -1,5 +1,6 @@
 // The small map at the top left, and the arrows to friends who are close but outside your screen. M or a tap makes the map big.
 // Both zoom with + and −, the scroll wheel and two fingers. Zoomed in, the big one can be dragged.
+import { floorParts, outlineOf } from '../../../rules/floor-parts';
 import { CURVE, formOf, pathOf } from '../../../rules/wall-forms';
 import { ahead } from '../../view/ahead';
 import type { PathNews } from '../../../rules/features/ending';
@@ -177,7 +178,10 @@ export const map: StartScreen = app => {
     const things = [...game.land.things.values()].filter(isSeen);
     bases = basesIn(things);
     floors = new Path2D(); walls = new Path2D();
+    const parts = floorParts(things), parted = new Set(parts.map(p => `${p.x},${p.z}`));
+    for (const p of parts) outlineOf(p)?.forEach(([x, z], i) => { if (i) floors.lineTo(p.x + x, p.z + z); else floors.moveTo(p.x + x, p.z + z); });
     for (const { kind, x, z, state } of things) {
+      if (kind === 'floor' && parted.has(`${x - 0.5},${z - 0.5}`)) continue;
       if (kind === 'floor') floors.rect(x - 0.5, z - 0.5, 1, 1);
       else if (kind === 'wall' || kind === 'door' || kind === 'stone_wall' || kind === 'stone_gate') pathOf({ x, z, state }, formOf(state) >= CURVE ? 6 : 1).forEach((at, i) => { if (i) walls.lineTo(at.x, at.z); else walls.moveTo(at.x, at.z); });
     }

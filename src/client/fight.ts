@@ -6,6 +6,7 @@ import { FINALE, finaleReach, nextFinale, whirlOf, WINDS } from '../rules/featur
 import { pullAlong, pulled, pullShape } from '../rules/features/swing-pull';
 import { GUARD, THROW } from '../rules/features/shield';
 import { ShieldFlight } from './shield-flight';
+import { LEAP } from '../rules/features/right-clicks-more';
 import { carriesOn, carrySteps, LUNGE, lungeHolds, lungeOf, lungeSteps, stabLasts } from '../rules/features/spear';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from '../rules/features/kinds';
@@ -24,9 +25,9 @@ const BEHIND = 130;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
-const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [42, 46, 98, 112] } as const satisfies Record<Kin, readonly number[]>;
+const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [42, 46, 98, 112] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
-const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 91], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 90, 95, 125, 28, 135], silver_shield: [45, 49, 52, 88] };
+const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 90, 95, 125, 28, 135], silver_shield: [45, 49, 52, 88] };
 /** Moves that go on through a hit instead of stopping: how much of that time they lose. The Silver Staff creeps on through its hits, so that each is felt and the movement still never ends. */
 const GOES_ON: { readonly [W in WeaponName]?: readonly number[] } = { storm_staff: [1, 0.93, 0.93, 0.93] };
 /** For trying (view/features/swing-knobs.ts): this weapon's own list, which can be changed from now on. The last number is still for a hit that beats one. */
@@ -153,7 +154,7 @@ export class Fight {
   readonly woke = new Map<number, number>();
   private readonly armed = new Map<number, WeaponName>();
   /** What someone's board makes of their weapon: how quick it is, and how far it reaches. */
-  private readonly built = new Map<number, { quick: number; big: number; /** How many finales their combo has. */ finales: number }>();
+  private readonly built = new Map<number, { quick: number; big: number; /** How many finales their combo has. */ finales: number; /** See rules/features/ways.ts. */ opens: boolean; giant: number }>();
   /** What everyone has in their off-hand, and whose shield is up. guard's drawing keeps these up to date. */
   offhand: ReadonlyMap<number, ItemId> = new Map();
   raised: ReadonlySet<number> = new Set();
@@ -246,6 +247,8 @@ export class Fight {
   }
   /** How much further than usual their weapon reaches. */
   bigOf(who: number) { return (this.built.get(who)?.big ?? 1) * finaleReach(this.swings.get(who)?.finale ?? 0); }
+  /** How much bigger than usual their weapon is drawn: 0.5 is half again as big. */
+  giantOf(who: number) { return this.built.get(who)?.giant ?? 0; }
   /** What someone has in their off-hand. Yours changes at once. */
   offhandOf(who: number): ItemId | null { return who === this.game.you ? this.game.worn.offhand : this.offhand.get(who) ?? null; }
   /** The shield that someone has, as their weapon or in their off-hand. */
@@ -301,7 +304,7 @@ export class Fight {
     if (typeof news !== 'object' || news === null) return;
     const m = news as Record<string, unknown>, { you } = this.game;
     if (Array.isArray(m.imps)) this.snapshot(num(m.at), m.imps as number[][], now);
-    else if ('armed' in m) { this.armed.set(num(m.armed), weaponIn(m)); this.built.set(num(m.armed), { quick: num(m.quick) || 1, big: num(m.big) || 1, finales: num(m.finales) }); }
+    else if ('armed' in m) { this.armed.set(num(m.armed), weaponIn(m)); this.built.set(num(m.armed), { quick: num(m.quick) || 1, big: num(m.big) || 1, finales: num(m.finales), opens: m.opens === true, giant: num(m.giant) }); }
     else if ('swing' in m) {
       if (m.swing === you) return;
       const who = num(m.swing), weapon = weaponIn(m), dir = num(m.dir), move = num(m.move);
@@ -533,7 +536,7 @@ export class Fight {
   /** The imps that a punch this way would touch, as you see them. */
   private reachable(swing: Swing): SeenImp[] {
     const { dir, weapon } = swing, me = { ...this.game.position }, own: Weapon = WEAPONS[weapon], { most } = own, move = this.moveOf(swing), ahead = move.ahead ?? own.ahead ?? 0, line = move.line ?? own.line, arc = move.arc ?? own.arc, reach = (move.reach ?? own.reach) * this.bigOf(this.game.you), found: { imp: SeenImp; gap: number }[] = [], back = move.behind === undefined ? 0 : move.behind + Math.hypot(me.x - this.began.x, me.z - this.began.z);
-    if (!move.damage || move.throws || kinOf(weapon) === 'bloom_staff' || kinOf(weapon) === 'willow_bow') return [];
+    if (!move.damage || move.throws || move.afar || kinOf(weapon) === 'bloom_staff' || kinOf(weapon) === 'willow_bow') return [];
     me.x += Math.sin(dir) * ahead; me.z += Math.cos(dir) * ahead;
     for (const imp of this.imps.values()) {
       const dx = imp.x - me.x, dz = imp.z - me.z, gap = Math.hypot(dx, dz);
@@ -605,7 +608,8 @@ export class Fight {
     if (this.isDown || this.away.has(you) || dashOf(this.game).active || !(WEAPONS[weapon] as Weapon).special || last && last.move >= WEAPONS[weapon].moves.length && this.busy(you, now)) return false;
     this.wish = null;
     if (moves) { this.flurry = { dir, moves: [...moves] }; this.game.pullAlong(dir, lungeSteps(far)); this.stab(now, dir, moves[0]!, far); return true; }
-    this.game.stopPull(); this.looks.set(you, dir);
+    this.game.stopPull(); this.looks.set(you, dir); this.began = { ...this.game.position };
+    if (far) this.game.pullAlong(dir, LEAP.steps.map(part => part * far));
     const quick = this.built.get(you)?.quick ?? 1, { moves: { length }, special: own } = WEAPONS[weapon] as Weapon;
     this.swings.set(you, own!.steady ? { weapon, dir, move: length, at: now, checked: true, quick: 1, turns: turnsOf(quick).many } : { weapon, dir, move: length, at: now, checked: false, quick });
     this.news_.push({ t: 'swing', who: you, move: WEAPONS[weapon].moves.length, weapon });
@@ -613,13 +617,15 @@ export class Fight {
   }
 
   /** Where a dash of the Silver Spear goes: it bends a little to the enemy closest to your aim, and stops in front of whoever is in the way. */
-  dashTo(aim: number, stabs: number): { dir: number; far: number } {
-    const { x, z } = this.game.position, most = lungeOf(stabs);
-    let dir = aim, off = LUNGE.homes;
-    const sees = (at: { x: number; z: number }, radius: number) => { const way = Math.atan2(at.x - x, at.z - z), by = Math.abs(wrap(way - aim)); if (by < off && Math.hypot(at.x - x, at.z - z) - radius < most + LUNGE.stops) { off = by; dir = way; } };
+  dashTo(aim: number, stabs: number) { return this.leapTo(aim, lungeOf(stabs), LUNGE.stops, LUNGE.homes); }
+  /** The same for any leap. most: how far it goes at most. stops: how much room it leaves. homes: how far it bends, in radians. */
+  leapTo(aim: number, most: number, stops: number, homes: number): { dir: number; far: number } {
+    const { x, z } = this.game.position;
+    let dir = aim, off = homes;
+    const sees = (at: { x: number; z: number }, radius: number) => { const way = Math.atan2(at.x - x, at.z - z), by = Math.abs(wrap(way - aim)); if (by < off && Math.hypot(at.x - x, at.z - z) - radius < most + stops) { off = by; dir = way; } };
     for (const imp of this.imps.values()) if (this.standing(imp)) sees(imp, kindOf(imp).target);
     if (this.boss) sees(this.boss, this.boss.radius);
-    return { dir, far: Math.round(Math.min(most, this.room(dir, LUNGE.stops)) * 100) / 100 };
+    return { dir, far: Math.round(Math.min(most, this.room(dir, stops)) * 100) / 100 };
   }
   /** One blow of your special. */
   private stab(now: number, dir: number, move: number, far?: number) {
@@ -760,15 +766,15 @@ export class Fight {
     if (this.charging.has(you)) { this.wish = null; return null; }
     if (lacksQuiver(this.game.worn)) { this.wish = null; if (now - this.told > 2500) { this.told = now; this.news_.push({ t: 'no-arrows', who: you }); } return null; }
     if (this.flurry || this.away.has(you) || dash.comes(now)) return null;
-    const leaps = this.leaps && now <= dash.ends + FROM_DASH.lasts;
+    const leaps = this.leaps && now <= dash.ends + FROM_DASH.lasts, opens = leaps && !!this.built.get(you)?.opens && !this.answering(now);
     // The dash is the wind-up, so that the blow lands as it ends. One that takes longer begins with the dash.
-    if (now < dash.ends && (now < dash.began + FROM_DASH.least || now < dash.ends - moveIn(this.weapon, 0).contact / this.quickness(leaps, now))) return null;
+    if (now < dash.ends && (now < dash.began + FROM_DASH.least || now < dash.ends - moveIn(this.weapon, opens ? WEAPONS[this.weapon].moves.length - 1 : 0).contact / this.quickness(leaps, now))) return null;
     const position = this.stand;
     const over = Math.max(this.rests, last ? last.at + this.moveOf(last).time : -1e9), staff = kinOf(this.weapon) === 'bloom_staff', bow = kinOf(this.weapon) === 'willow_bow';
     if (now < over) return null;
     // What isn't in your hand can't strike.
     if (this.isAway(you)) return null;
-    const own: Weapon = WEAPONS[this.weapon], answers = this.answering(now), goesOn = last && !answers && last.weapon === this.weapon && last.move < own.moves.length && this.goesOn && now <= over + HERO.chain, finale = goesOn ? nextFinale(last.move === own.moves.length - 1, last.finale ?? 0, this.built.get(you)?.finales ?? 0) : 0, move = answers ? own.moves.length - 1 : finale ? last!.move : goesOn ? (last.move + 1) % own.moves.length : 0;
+    const own: Weapon = WEAPONS[this.weapon], answers = this.answering(now), goesOn = last && !answers && !opens && last.weapon === this.weapon && last.move < own.moves.length && this.goesOn && now <= over + HERO.chain, finale = goesOn ? nextFinale(last.move === own.moves.length - 1, last.finale ?? 0, this.built.get(you)?.finales ?? 0) : 0, move = answers || opens ? own.moves.length - 1 : finale ? last!.move : goesOn ? (last.move + 1) % own.moves.length : 0;
     if (!move && !finale && now < this.again) return null;
     this.wish = null;
     // By where you are drawn, because after a leap the picture is still on its way, and the mouse with it.

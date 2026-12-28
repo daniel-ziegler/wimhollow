@@ -9,6 +9,7 @@ import { ducking } from '../../rules/hollow';
 import { clamp } from '../../rules/numbers';
 import { BLOOM_BEAM } from './bloom-beam';
 import { kinOf } from '../../rules/features/combat';
+import { GIANT } from '../../rules/features/way-numbers';
 import type { ItemId } from '../../rules/items';
 import { gaits } from './moves/gait';
 import { spotting, steadies } from './moves/head';
@@ -216,6 +217,8 @@ export const nocks = new Map<number, { nock: THREE.Vector3; grip: THREE.Vector3 
 export const blossoms = new Map<number, THREE.Vector3>();
 /** Everyone's weapon while it is out: the very thing that is drawn in their hand. Its own y runs along the weapon from the hand, `1 / SIZE` to a tile. Whatever sticks to a weapon follows `joint`, whose place is worked out after everyone is posed. */
 export const wielded = new Map<number, { item: ItemId; joint: THREE.Object3D; shape: THREE.BufferGeometry; /** From 0 on the back to 1 in the hand. */ drawn: number }>();
+/** The same for as long as it is to be seen, also on their back. */
+export const carriedOn = new Map<number, { joint: THREE.Object3D; shape: THREE.BufferGeometry }>();
 const tie = new THREE.Vector3(), mid = new THREE.Vector3(), pulls = new THREE.Vector3();
 /** How far the ends of a bow come back and together when it is fully drawn, in tiles. */
 const LIMBS = { back: 0.12, in: 0.055 };
@@ -406,7 +409,7 @@ export class PeopleView {
   posed(person: Person): Piece[] {
     const { id } = person;
     this.update(new Map([[id, person]]), id, 0, ASIDE, 1, 1);
-    for (const all of [nocks, blossoms, wielded]) all.delete(id);
+    for (const all of [nocks, blossoms, wielded, carriedOn]) all.delete(id);
     const { group, cloth } = this.figures.get(id)!, pieces: Piece[] = [];
     // Nobody sees this one on the screen, so its scarf isn't hung otherwise.
     cloth.move(group, { seconds: 0, stride: 0, sway: 0, ahead: 0, side: 0, turn: person.pose?.turn ?? person.shown.facing });
@@ -467,7 +470,7 @@ export class PeopleView {
     let made = 0;
     // Someone who picked their look, or puts on another hood or outfit, gets a new figure.
     for (const [id, figure] of this.figures) if (!people.has(id) || figure.wears !== wearsOf(people.get(id)!) || (!figure.wears && figure.dress?.hood !== people.get(id)!.outfit?.hood)) {
-      figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.held?.limbs?.shape.dispose(); figure.cloth.dispose(); figure.joined?.dispose(); figure.dress?.dispose(); this.figures.delete(id); blossoms.delete(id); wielded.delete(id);
+      figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.held?.limbs?.shape.dispose(); figure.cloth.dispose(); figure.joined?.dispose(); figure.dress?.dispose(); this.figures.delete(id); blossoms.delete(id); wielded.delete(id); carriedOn.delete(id);
     }
     for (const person of people.values()) {
       let figure = this.figures.get(person.id);
@@ -508,10 +511,11 @@ export class PeopleView {
       const drawn = person.pose?.both ? 0 : person.drawn, fights = person.holds !== null && drawn > 0, swordArm = figure.swordArms[fights ? 1 : 0];
       if (figure.joined) figure.arms.forEach((arm, i) => { arm.visible = fights === (i === 1); });
       else for (const mesh of figure.parts.armL.children) (mesh as THREE.Mesh).geometry = swordArm;
-      if (figure.held) figure.held.joint.visible = !person.empty;
+      if (figure.held) { figure.held.joint.visible = !person.empty; figure.held.joint.scale.setScalar(1 + (person.giant ?? 0) * (kinOf(figure.held.item) === 'willow_bow' ? GIANT.bow : 1)); }
       this.pose(figure, this.time + person.id * 1.7, person.pose, drawn, Math.cos(go), Math.sin(go), person.shield);
       gaits.get(person.id)?.put(figure, { seconds, walking: person.walking, stride: figure.stride, ahead: Math.cos(go), side: Math.sin(go), calm: 1 - (person.pose?.more?.free.much ?? 0), still: figure.held?.string.length ? drawn : 0, arms: drawn <= 0 && !person.pose?.both && !person.hand && !person.off && !person.shield });
       if (figure.held && drawn > 0 && !person.empty) { const { item, joint, shape } = figure.held; wielded.set(person.id, { item, joint, shape, drawn }); } else wielded.delete(person.id);
+      if (figure.held && !person.empty) carriedOn.set(person.id, figure.held); else carriedOn.delete(person.id);
       if (figure.held?.string.length) {
         let at = nocks.get(person.id); if (!at) nocks.set(person.id, at = { nock: new THREE.Vector3(), grip: new THREE.Vector3() });
         const { joint } = figure.held, { position } = figure.group; figure.group.updateMatrixWorld(true);

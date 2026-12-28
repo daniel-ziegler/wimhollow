@@ -1,46 +1,51 @@
-// What Shift does with the newer kind of gear: a pendant lets its energy go. Yellow is a Rush, in which every swing that hits gives some back. Blue is a Surge: it spends a lot, and the next thing that costs energy is much stronger.
+// What Shift does with the newer kind of gear: a pendant lets its energy go. Yellow is a Rush, in which every swing that hits gives some back. Blue is a Surge: it spends a lot, and waits for the next right click, which is much stronger.
 // The numbers are in RELEASES (rules/spirit.ts).
 import type { Adventure, Note } from '../adventure';
+import { rightOf } from '../clicks';
+import { energyIn } from '../items';
 import { RELEASES, SPIRIT, type Energy } from '../spirit';
 import type { Player } from '../world';
 import type { Ability } from './abilities';
-import { isDown, STRUCK } from './combat';
+import { foesIn, harm, impsIn, isDown, PARRIES, STRUCK } from './combat';
 import type { Feature } from './feature';
-import { surge } from './glow';
+import { wornBy } from './gear';
 import { refill, spend } from './spirit';
 
-/** What everyone hears: this person's energy is let go for so many milliseconds, or used up. */
-export interface ReleaseNews { by: number; kind: Energy; ms: number }
+/** What everyone hears: this person's energy is let go for so many milliseconds, or until it is used (null), or it is used up (0). */
+export interface ReleaseNews { by: number; kind: Energy; ms: number | null }
 interface On { kind: Energy; until: number; /** The last swing that gave some back. */ swing: number }
 const on = new WeakMap<Player, On>();
-/** How long one use of an ability can still hit, in milliseconds. */
-const HITS_FOR = 1700;
 const tell = (adventure: Adventure, news: ReleaseNews) => { adventure.news('release', news as unknown as Note); };
 /** Their lines in ABILITIES (abilities.ts), which this file must not load, because that one loads this. */
 export const release = (kind: Energy): Ability => ({
   get wait() { return RELEASES[kind].wait; },
   use(adventure, player) {
-    if (kind === 'blue' && !spend(adventure, player, RELEASES.blue.costs)) return false;
-    const { lasts } = RELEASES[kind];
-    on.set(player, { kind, until: adventure.now + lasts, swing: 0 });
+    if (kind === 'blue') {
+      // One at a time, and only with a right click that can use it.
+      if (isOn(adventure, player, 'blue')) return false;
+      if (!rightOf(wornBy(adventure, player).weapon ?? null)) { adventure.say(player, 'Surge needs a weapon with a right click.'); return false; }
+      if (!spend(adventure, player, RELEASES.blue.costs)) return false;
+    }
+    const lasts = kind === 'yellow' ? RELEASES.yellow.lasts : null;
+    on.set(player, { kind, until: adventure.now + (lasts ?? Infinity), swing: 0 });
     tell(adventure, { by: player.id, kind, ms: lasts });
     return true;
   },
 });
 const isOn = (adventure: Adventure, player: Player, kind: Energy) => { const has = on.get(player); return has?.kind === kind && has.until > adventure.now ? has : null; };
 
-/** Someone uses energy: how many times as strong that is. It takes the Surge that was waiting. */
-export function surged(adventure: Adventure, player: Player): number {
-  if (!SPIRIT.on || !isOn(adventure, player, 'blue')) return 1;
-  on.delete(player); tell(adventure, { by: player.id, kind: 'blue', ms: 0 });
-  return RELEASES.blue.stronger;
-}
-/** Makes a right click as strong as that, whose hits come over the next moment. Returns whether a Surge was waiting, which surged() then takes. */
-export function surgeInto(adventure: Adventure, player: Player): boolean {
-  const waits = SPIRIT.on && !!isOn(adventure, player, 'blue');
-  if (waits) surge(adventure, player, HITS_FOR, RELEASES.blue.stronger);
-  return waits;
-}
+/** How many times as strong their next right click is. */
+export const surgeOf = (adventure: Adventure, player: Player): number => (SPIRIT.on && isOn(adventure, player, 'blue') ? RELEASES.blue.stronger : 1);
+/** That right click took the Surge. */
+export function surged(adventure: Adventure, player: Player) { on.delete(player); tell(adventure, { by: player.id, kind: 'blue', ms: 0 }); }
+// The right click of a shield is a block. So the Surge waits for the next blow that it meets, stops it whole and sends it back.
+PARRIES.push((adventure, player, foe, damage) => {
+  const power = surgeOf(adventure, player), who = impsIn(adventure).get(foe) ?? [...foesIn(adventure)].find(({ mind }) => mind?.id === foe);
+  if (power <= 1) return false;
+  surged(adventure, player);
+  if (who) harm(adventure, player, who, Math.round(damage * power));
+  return true;
+});
 
 STRUCK.push((adventure, { player }) => {
   const rush = isOn(adventure, player, 'yellow');
@@ -50,6 +55,14 @@ STRUCK.push((adventure, { player }) => {
 });
 export const letGo: Feature = {
   gear: true,
+  joined(adventure, player) { for (const other of adventure.players.values()) if (isOn(adventure, other, 'blue')) adventure.news('release', { by: other.id, kind: 'blue', ms: null } satisfies ReleaseNews as unknown as Note, player); },
   left(_, player) { on.delete(player); },
-  step(adventure) { if (SPIRIT.on) for (const player of adventure.players.values()) if (on.has(player) && isDown(adventure, player)) { const { kind } = on.get(player)!; on.delete(player); tell(adventure, { by: player.id, kind, ms: 0 }); } },
+  step(adventure) {
+    if (!SPIRIT.on) return;
+    for (const player of adventure.players.values()) {
+      const has = on.get(player);
+      // Whoever falls or takes the pendant off loses it.
+      if (has && (isDown(adventure, player) || energyIn(wornBy(adventure, player).pendant) !== has.kind)) { on.delete(player); tell(adventure, { by: player.id, kind: has.kind, ms: 0 }); }
+    }
+  },
 };

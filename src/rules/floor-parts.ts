@@ -1,0 +1,73 @@
+// Where floors end at slanting and curved walls. A floor beside such a wall goes on up to it, also into a tile that has no floor of its own, and none sticks out on its other side.
+// Nothing about this is saved: it follows from the floors and walls that stand.
+import { Cuts } from './enclosed';
+import { thingInfo, type Thing } from './things';
+import { CURVE, DIAGONAL, formOf, isAcross, pathOf, tilesThrough, type Form } from './wall-forms';
+
+const WAYS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const, ALONG = [0.1, 0.3, 0.5, 0.65, 0.9];
+const name = (x: number, z: number) => `${x},${z}`;
+/** One side of a slanting or curved wall in a tile, whose lowest corner is at x and z. across: the side as isAcross() says it. */
+export interface FloorPart { x: number; z: number; wall: Thing; across: boolean }
+
+/** The parts of tiles with floor in them, for every tile that a slanting or curved wall goes through. */
+export function floorParts(things: Iterable<Thing>): FloorPart[] {
+  const floors = new Set<string>(), edges = new Set<string>(), bent: Thing[] = [];
+  for (const t of things) {
+    const { grid } = thingInfo(t.kind);
+    if (grid === 'floor') floors.add(name(Math.floor(t.x), Math.floor(t.z)));
+    else if (grid === 'edge') { if (formOf(t.state)) bent.push(t); else edges.add(name(t.x, t.z)); }
+  }
+  if (!bent.length || !floors.size) return [];
+  const cuts = new Cuts(bent), tiles = bent.flatMap(wall => tilesThrough(wall).map(({ x, z }) => ({ x, z, wall }))), found = new Map<string, FloorPart>(), todo: FloorPart[] = [];
+  const reach = (part: FloorPart) => { const key = `${part.x},${part.z},${part.across}`; if (!found.has(key)) { found.set(key, part); todo.push(part); } };
+  /** Goes over each edge of a tile that no wall stands on, with the spots along it. */
+  const around = (x: number, z: number, visit: (nx: number, nz: number, at: { x: number; z: number }) => void) => {
+    for (const [dx, dz] of WAYS) {
+      const ex = x + 0.5 + dx / 2, ez = z + 0.5 + dz / 2;
+      if (!edges.has(name(ex, ez))) for (const s of ALONG) visit(x + dx, z + dz, dx ? { x: ex, z: z + s } : { x: x + s, z: ez });
+    }
+  };
+  const spread = () => {
+    for (let part = todo.pop(); part; part = todo.pop()) {
+      const { x, z, wall, across } = part;
+      around(x, z, (nx, nz, at) => { const next = cuts.on(nx, nz); if (next && isAcross(wall, at) === across) reach({ x: nx, z: nz, wall: next, across: isAcross(next, at) }); });
+    }
+  };
+  for (const { x, z, wall } of tiles) around(x, z, (nx, nz, at) => { if (!cuts.on(nx, nz) && floors.has(name(nx, nz))) reach({ x, z, wall, across: isAcross(wall, at) }); });
+  spread();
+  // A floor with no whole one beside it: inside a curve, and on both sides of a diagonal.
+  for (const { x, z, wall } of tiles) if (floors.has(name(x, z)) && !found.has(`${x},${z},true`) && !found.has(`${x},${z},false`)) {
+    reach({ x, z, wall, across: false });
+    if (formOf(wall.state) === DIAGONAL) reach({ x, z, wall, across: true });
+    spread();
+  }
+  return [...found.values()];
+}
+
+/** A corner of an outline, from the lowest corner of its tile. */
+export type Corner = readonly [x: number, z: number];
+/** The outline of what a part covers of a board in its tile, which goes from x0 to x1 and from z0 to z1, each from 0 to 1. Null if it covers nothing. */
+export function outlineOf({ x, z, wall, across }: FloorPart, x0 = 0, x1 = 1, z0 = 0, z1 = 1): Corner[] | null {
+  // Every one of these walls crosses each line along z at most once in a tile, so what is on one side of it is a single stretch there.
+  const path = pathOf(wall, formOf(wall.state) >= CURVE ? 48 : 2).map(at => ({ x: at.x - x, z: at.z - z })), up = path[0]!.x < path.at(-1)!.x ? path : [...path].reverse();
+  // Also where it crosses the ends of the board, or the tip there would be cut off.
+  const crossed = up.slice(1).flatMap((b, i) => { const a = up[i]!; return [z0, z1].filter(end => (a.z - end) * (b.z - end) < 0).map(end => a.x + (b.x - a.x) * (end - a.z) / (b.z - a.z)); });
+  const xs = [x0, ...[...up.map(p => p.x), ...crossed].filter(at => at > x0 + 1e-4 && at < x1 - 1e-4).sort((a, b) => a - b), x1], low: Corner[] = [], high: Corner[] = [];
+  let most = 0;
+  const wallAt = (at: number) => { for (let i = 1; i < up.length; i++) { const a = up[i - 1]!, b = up[i]!; if (at <= b.x + 1e-9 && at >= a.x - 1e-9 && b.x - a.x > 1e-9) return a.z + (b.z - a.z) * (at - a.x) / (b.x - a.x); } return null; };
+  // Which side that is, from just beside the middle of the wall in this tile.
+  const off = (at: { x: number; z: number }) => Math.hypot(at.x - 0.5, at.z - 0.5), mid = up.reduce((a, b) => (off(b) < off(a) ? b : a)), isLow = isAcross(wall, { x: x + mid.x, z: z + mid.z - 0.01 }) === across;
+  for (const at of xs) {
+    const cut = wallAt(at) ?? (at < up[0]!.x ? up[0]!.z : up.at(-1)!.z), from = Math.max(z0, isLow ? z0 : cut), to = Math.min(z1, isLow ? cut : z1);
+    if (to < from - 1e-6) continue;
+    low.push([at, from]); most = Math.max(most, to - from);
+    if (to > from + 1e-4) high.push([at, to]);
+  }
+  return most > 0.002 && low.length > 1 ? [...low, ...high.reverse()] : null;
+}
+/** The same parts for drawing: how the wall stands and which of its tiles it is, so that all that look the same share a shape. */
+export const partName = ({ x, z, wall, across }: FloorPart) => `${formOf(wall.state)},${Number(wall.state.turn) || 0},${x - wall.x},${z - wall.z},${across ? 1 : 0}`;
+export function partNamed(word: string): FloorPart {
+  const [form, turn, x, z, across] = word.split(',').map(Number) as [Form, number, number, number, number];
+  return { x, z, wall: { id: 0, kind: 'wall', x: 0, z: 0, state: { form, turn } }, across: across === 1 };
+}

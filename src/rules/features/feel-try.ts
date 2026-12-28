@@ -39,6 +39,9 @@ export const TURNS = ELEMENT_IDS.flatMap(e => (['weapon', 'boots'] as const).map
 export type Turn = `${Element}.${'weapon' | 'boots'}`;
 export const PATCHES = ['firefly', 'queen_bee', 'balm_leaf', 'buckle', 'twin_cherry', 'quick_feather', 'bramble_thorn'] as const satisfies readonly ItemId[];
 type Patch = (typeof PATCHES)[number];
+/** Patches that change how a main hand fights, see ways.ts. */
+export const WAYS_TO = ['prize_pumpkin', 'hand_mirror', 'grasshopper'] as const satisfies readonly ItemId[];
+export type Way = (typeof WAYS_TO)[number];
 /** Without the Buckle, which the newer kind of gear doesn't have. */
 export const patchesNow = () => PATCHES.filter(p => !SPIRIT.on || p !== 'buckle');
 /** What gives Efficacy. It goes on beside the rest, in this order. */
@@ -160,7 +163,7 @@ export function sewnFeel(id: SewnId): Feel {
 /** The same without its board, if somebody chose other gear or patches since. */
 export function unsewn(feel: Feel): Feel {
   if (!feel.board) return feel;
-  const its = sewnFeel(feel.board), same = its.weapon === feel.weapon && its.offhand === feel.offhand && its.pendant === feel.pendant && its.boots === feel.boots && !Object.keys(feel.joints).length && !feel.suns?.length && !feel.turns?.length && !feel.tops;
+  const its = sewnFeel(feel.board), same = its.weapon === feel.weapon && its.offhand === feel.offhand && its.pendant === feel.pendant && its.boots === feel.boots && !Object.keys(feel.joints).length && !feel.suns?.length && !feel.turns?.length && !feel.tops && !feel.ways?.length;
   const { board: _, ...rest } = feel;
   return same ? feel : rest;
 }
@@ -174,13 +177,15 @@ export interface Feel {
   turns?: readonly Turn[];
   /** So many Spinning Tops point at the main hand. */
   tops?: number;
+  /** Patches on the main hand that change how people fight. */
+  ways?: readonly Way[];
   board?: SewnId;
 }
 const BOOTS = ['leather_boots', 'clover_boots'] as const;
 const among = <T>(all: readonly T[], value: unknown): value is T => (all as readonly unknown[]).includes(value);
 export function feelOf(value: unknown): Feel | null {
   if (typeof value !== 'object' || value === null) return null;
-  let { weapon, offhand, pendant, boots, joints, suns = [], turns = [], tops = 0, board } = value as Record<string, unknown>;
+  let { weapon, offhand, pendant, boots, joints, suns = [], turns = [], tops = 0, ways = [], board } = value as Record<string, unknown>;
   if (!Array.isArray(turns) || !turns.every(t => among(TURNS, t))) return null;
   // What was made for the kind of gear from before: its pendant's element goes on the weapon.
   if (SPIRIT.on) {
@@ -189,9 +194,9 @@ export function feelOf(value: unknown): Feel | null {
     offhand = null;
     if (typeof joints === 'object' && joints !== null) joints = Object.fromEntries(Object.entries(joints).filter(([j, p]) => p !== 'buckle' && (!Object.hasOwn(JOINTS, j) || jointsNow().includes(j as JointId))));
   }
-  if (!among(CHOICES.weapon, weapon) || !among(CHOICES.offhand, offhand) || !among(CHOICES.pendant, pendant) || !among(BOOTS, boots) || typeof joints !== 'object' || joints === null || !Array.isArray(suns) || !suns.every(s => among(SUNS, s)) || !among([0, 1, 2], tops) || (board !== undefined && !among(SEWN_IDS, board))) return null;
+  if (!among(CHOICES.weapon, weapon) || !among(CHOICES.offhand, offhand) || !among(CHOICES.pendant, pendant) || !among(BOOTS, boots) || typeof joints !== 'object' || joints === null || !Array.isArray(suns) || !suns.every(s => among(SUNS, s)) || !among([0, 1, 2], tops) || !Array.isArray(ways) || !ways.every(w => among(WAYS_TO, w)) || (board !== undefined && !among(SEWN_IDS, board))) return null;
   const all = Object.entries(joints).filter(([, patch]) => patch !== undefined);
-  return all.every(([joint, patch]) => Object.hasOwn(JOINTS, joint) && among(PATCHES, patch)) ? { weapon, offhand, pendant, boots, joints: Object.fromEntries(all), suns: SUNS.filter(s => (suns as unknown[]).includes(s)), ...((turns as unknown[]).length && { turns: TURNS.filter(t => (turns as unknown[]).includes(t)) }), ...(tops && { tops }), ...(board !== undefined && { board }) } : null;
+  return all.every(([joint, patch]) => Object.hasOwn(JOINTS, joint) && among(PATCHES, patch)) ? { weapon, offhand, pendant, boots, joints: Object.fromEntries(all), suns: SUNS.filter(s => (suns as unknown[]).includes(s)), ...((turns as unknown[]).length && { turns: TURNS.filter(t => (turns as unknown[]).includes(t)) }), ...(tops && { tops }), ...((ways as unknown[]).length && { ways: WAYS_TO.filter(w => (ways as unknown[]).includes(w)) }), ...(board !== undefined && { board }) } : null;
 }
 
 interface Want { patch: Patch; from: WearSlot; to: WearSlot }
@@ -244,10 +249,10 @@ const found = new Map<string, Board | null>();
 export function boardOfFeel(feel: Feel): Board | null {
   const { board: whole } = unsewn(feel);
   if (whole) return sewnBoard(whole);
-  const key = JSON.stringify([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...JOINT_IDS.map(j => feel.joints[j] ?? null), feel.suns ?? [], feel.turns ?? [], feel.tops ?? 0]), old = found.get(key);
+  const key = JSON.stringify([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...JOINT_IDS.map(j => feel.joints[j] ?? null), feel.suns ?? [], feel.turns ?? [], feel.tops ?? 0, feel.ways ?? []]), old = found.get(key);
   if (old !== undefined) return old;
-  const made = (feel.turns ?? []).reduce<Board | null>((b, turn) => b && turned(b, turn), search(feel)), topped = Array.from({ length: feel.tops ?? 0 }).reduce<Board | null>(b => b && shine(b, 'spinning_top'), made);
-  const board = SUNS.filter(s => feel.suns?.includes(s)).reduce<Board | null>((b, sun) => b && shine(b, sun), topped);
+  const made = (feel.turns ?? []).reduce<Board | null>((b, turn) => b && turned(b, turn), search(feel)), topped = Array.from({ length: feel.tops ?? 0 }).reduce<Board | null>(b => b && shine(b, 'spinning_top'), made), grown = WAYS_TO.filter(w => feel.ways?.includes(w)).reduce<Board | null>((b, way) => b && shine(b, way), topped);
+  const board = SUNS.filter(s => feel.suns?.includes(s)).reduce<Board | null>((b, sun) => b && shine(b, sun), grown);
   found.set(key, board);
   return board;
 }
@@ -264,7 +269,7 @@ function turned(board: Board, turn: Turn): Board | null {
   return null;
 }
 /** The same board with one of these where it helps the most and stops nothing: a Sun Button at the main hand if that has room, and a Sunflower beside as much as it can. */
-function shine(board: Board, sun: Sun | 'spinning_top'): Board | null {
+function shine(board: Board, sun: Sun | Way | 'spinning_top'): Board | null {
   const last = board.pieces.length, was = doing(board, last);
   let best: Board | null = null, most = 0;
   for (let y = 0; y < FIELD; y++) for (let x = 0; x < FIELD; x++) for (let turn = 0; turn < (sun === 'sunflower' ? 1 : 4); turn++) {

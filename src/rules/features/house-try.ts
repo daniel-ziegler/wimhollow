@@ -41,7 +41,7 @@ export function tryWalls(adventure: Adventure, player: Player) {
   for (const [dx, dz, turn] of [[1.5, 1.5, 0], [1.5, -1.5, 1], [-1.5, -1.5, 2], [-1.5, 1.5, 3]] as const) adventure.add('wall', hx + dx, hz + dz, { form: LARGE_CURVE, turn });
   adventure.add('wall', hx, hz - 2.5, { turn: 0 }); adventure.add('door', hx, hz + 2.5, { turn: 0 });
   for (const side of [-2.5, 2.5]) adventure.add('wall', hx + side, hz, { turn: 1 });
-  for (let tz = -2; tz <= 2; tz++) for (let tx = -2; tx <= 2; tx++) if (Math.abs(tx) + Math.abs(tz) < 4) adventure.add('floor', hx + tx, hz + tz);
+  for (let tz = -2; tz <= 2; tz++) for (let tx = -2; tx <= 2; tx++) if (Math.abs(tx) + Math.abs(tz) < 3) adventure.add('floor', hx + tx, hz + tz);
   // The yard, 4 by 4: two corners slant and two are round.
   const yx = x + 3.5, yz = z - 0.5, shape = () => Math.floor(adventure.random() * STONE_SHAPES);
   for (const [dx, dz, turn, form] of [[1.5, 1.5, 0, CURVE], [1.5, -1.5, 1, DIAGONAL], [-1.5, -1.5, 2, CURVE], [-1.5, 1.5, 1, DIAGONAL]] as const) adventure.add('stone_wall', yx + dx, yz + dz, { form, turn, shape: shape() });

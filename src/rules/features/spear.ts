@@ -51,12 +51,12 @@ const holds = (adventure: Adventure, player: Player) => !isDown(adventure, playe
 
 const rush: Ability = {
   wait: RUSH.wait,
-  use(adventure, player, { dir }) {
+  use(adventure, player, { dir, power }) {
     const held = holdingIn(adventure).get(player), ms = held ? adventure.now - held.since : 0;
     holdingIn(adventure).delete(player);
     const stabs = Math.min(held?.stabs ?? 3, stabsAfter(held?.stabs ? ms + RUSH.grace : ms));
     const far = Math.min(held?.far ?? Infinity, lungeOf(stabs));
-    if (!flurry(adventure, player, dir, stabsOf(stabs), stabLasts, (move, quick) => lungeHolds(far, move, quick))) return false;
+    if (!flurry(adventure, player, dir, stabsOf(stabs), stabLasts, (move, quick) => lungeHolds(far, move, quick), power)) return false;
     // A second and a bit, because their steps are on their way for a while.
     const later = stabsOf(stabs).slice(1).reduce((sum, move) => sum + carriesOn(move), 0);
     adventure.lunge(player, far + later + 0.1, 30, later);

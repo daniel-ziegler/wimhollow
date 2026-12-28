@@ -1,9 +1,11 @@
 // The game's own words, and what each means. This is the only place that explains them: they are underlined in every tooltip, and holding Control or C there shows what they mean.
 // To add one, give it a line in WORDS. Every text that has it gets the line and the explanation by itself.
+import { ELEMENTALS } from '../../rules/elementals';
 import { FIRE, LIFE } from '../../rules/features/elements';
 import { GRUDGE, TAUNT } from '../../rules/features/grudges';
 import { KEEN } from '../../rules/features/keen';
 import { GUARD } from '../../rules/features/shield';
+import { SPIRIT } from '../../rules/spirit';
 import { KINDS, type Kind } from '../../rules/patchwork';
 import { ITEMS, type ItemId } from '../../rules/items';
 import './words.css';
@@ -17,7 +19,7 @@ export const WORDS = {
   taunt: { name: 'Taunt', find: 'taunt(?:s|ed)?', means: `Every enemy within ${TAUNT.reach} tiles attacks you for ${s(TAUNT.lasts)}, whatever its Grudge says.` },
   block: { name: 'Perfect Block', find: 'perfect blocks?', means: `Raise your shield less than ${s(GUARD.clean)} before a hit lands. You take no damage from it.` },
   stun: { name: 'Stun', find: 'stun(?:s|ned)?', means: 'The enemy can’t move or attack. A boss is only Stunned once its stun bar is full.' },
-  burn: { name: 'Burn', find: 'burn(?:s|ing)?', means: `More damage in ${FIRE.bites} parts over ${s(FIRE.bites * FIRE.every)}.` },
+  burn: { name: 'Burn', find: 'burn(?:s|ing)?', get means() { return SPIRIT.on ? `Fire on an enemy, in stacks. It takes damage all the time, more with each stack. Without another hit, Burn is gone after ${s(ELEMENTALS.fire.lasts)}.` : `More damage in ${FIRE.bites} parts over ${s(FIRE.bites * FIRE.every)}.`; } },
   steal: { name: 'Life Steal', find: 'life steal|steals? life', means: `Part of the damage you deal heals you, up to ${LIFE.steal.most} health a second.` },
   crit: { name: 'Critical Hit', find: 'critical hits?', means: `A hit that deals ${1 + KEEN.crit} times its damage.` },
   combo: { name: 'Combo', find: 'combos?', means: 'All hits of a weapon in a row. Hold the button to do them one after another.' },
@@ -26,7 +28,7 @@ export const WORDS = {
   trigger: { name: 'Trigger', find: 'triggers?', means: 'The gear at the patch’s green arrow sets it off: a main hand by finishing a Combo, boots by dashing, a shield with a Perfect Block, other gear whenever you use it. A patch that points at it sets it off too.' },
   attached: { name: 'Attached', find: 'attached', means: 'On your patchwork, an arrow points from one to the other, and the arrow is lit.' },
   pocket: { name: 'Pocket', find: 'pockets?', means: 'A square on your patchwork that holds patches. You get one with each level.' },
-  tag: { name: 'Tag', find: 'tags?', means: 'Fire, Lightning or Life. Patches and pendants have one or more, and gear has that of the pendant attached to it. Everything on your patchwork counts, and 2, 4 and 8 of the same Tag each bring a bonus.' },
+  tag: { name: 'Tag', find: 'tags?', get means() { return `${SPIRIT.on ? 'Fire, Lightning, Life, Wind, Shadow or Radiance. Patches have one or more, and gear has those of the element patches that point at it' : 'Fire, Lightning or Life. Patches and pendants have one or more, and gear has that of the pendant attached to it'}. Everything on your patchwork counts, and 2, 4 and 8 of the same Tag each bring a bonus.`; } },
   bug: { name: 'Bug', find: 'bugs?', means: `A kind of patch: ${allOf('bug')}.` },
   plant: { name: 'Plant', find: 'plants?', capital: true, means: `A kind of patch: ${allOf('plant')}.` },
   bird: { name: 'Bird', find: 'birds?(?! bath)', capital: true, means: `A kind of patch: ${allOf('bird')}.` },
