@@ -18,9 +18,10 @@ interface Line {
 }
 
 const INTRO = ['intro'] as const, WIDE = ['wide'] as const, GEAR = ['intro', 'wide'] as const, SMALL = ['small'] as const, ALL = ['intro', 'wide', 'small'] as const;
-const OPENS = 'The opening', TRAIL = 'The first trail, when you come close to him. He hovers over what comes next', ANY = 'At any time', AFTER = 'After the first trail', FREE = 'Once you beat the Seamantis', MAIN = 'Only in the main world', OLD = 'Only in the old, small world', HOW = 'How to find things';
+const OPENS = 'The opening', TRAIL = 'The first trail, when you come close to him. He hovers over what comes next', NEW = 'As a new goal comes', ANY = 'At any time', AFTER = 'After the first trail', FREE = 'Once you beat the Seamantis', MAIN = 'Only in the main world', OLD = 'Only in the old, small world', HOW = 'How to find things';
 const THING = { thing: 'Wooden Sword' };
 const go = (where: string, ...rows: string[]) => ({ part: TRAIL, when: where + ' (each row is another thing he says there, in turn)', in: INTRO, rows: true, text: rows.join('\n') }) as const;
+const fresh = (goal: string, text: string) => ({ part: NEW, when: `Beside you, just before the goal about ${goal} comes up`, in: INTRO, text }) as const;
 const now = (goal: string, text: string) => ({ part: FREE, when: `You click on him, and your goal is ${goal}`, in: GEAR, text }) as const;
 const how = (thing: string, text: string, where: readonly WimWorld[] = GEAR) => ({ part: HOW, when: `Under the list of what you still need: ${thing}`, in: where, text }) as const;
 
@@ -47,6 +48,13 @@ export const WIM_LINES = {
   'go.wait': go('The Seamantis, while your friends aren’t as far as you yet', 'Not yet, not yet. Your friends have to catch up first!', 'We wait for the others. Tap, tap, tap.'),
   'go.meet': go('The Seamantis, once your friends are ready too, until all of you are there', 'All together, or she won’t wake!', 'Where is everybody? Over here, over here!'),
   'go.sew': go('Beside you, once you have your first patch', 'Stitch, stitch! In your bag.'),
+
+  'new.puzzle': fresh('the first puzzle', 'Ooh. What’s that, down the path?'),
+  'new.tablet': fresh('the tablet', 'Old stones, over there. They have words on.'),
+  'new.garden2': fresh('the second puzzle', 'Another one! Up the forest path.'),
+  'new.garden3': fresh('the third puzzle', 'One more, farther along. Not that I’m counting.'),
+  'new.imps': fresh('the first imps', 'Something prickly, up ahead. Rude little things.'),
+  'new.mantis': fresh('the Seamantis', 'Shh. Somebody is sewing, up there.'),
 
   revive: { part: ANY, when: 'You lost your last heart, and Wim brings you back', in: ALL, text: 'There you are. You went out like a candle. Please don’t do that again. I only just found you.' },
   lantern: { part: ANY, when: 'Not said for now, because nights are calm. One minute before dusk of your first dangerous night. On the first trail, a little after you learn to make a lantern', in: GEAR, text: 'It gets dark soon. Spooky things can’t stand a lantern. Just saying.' },

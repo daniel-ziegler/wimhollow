@@ -140,6 +140,14 @@ export class Companion {
     if (!stop || (me && this.isAt(stop, me))) this.chirp(line);
     return true;
   }
+  /** Says this short thing about what comes next, once. false: it can't right now, so ask again. True also if it has said it before. */
+  leadsIn(line: WimLineId): boolean {
+    const me = this.game.me?.shown;
+    if (this.told.has(line)) return true;
+    if (!me || !this.here || this.words || this.isDanger(me)) return false;
+    this.chirp(line);
+    return true;
+  }
   /** Something short, by itself. */
   private chirp(line: WimLineId) {
     const rows = wimRows(line), n = this.told.get(line)?.times ?? 0;
