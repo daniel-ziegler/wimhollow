@@ -7,7 +7,7 @@ import { Shell, Sign } from './guard';
 import { Block, Crystal } from './ice';
 import { Grass } from './grass';
 import { MoonBeam, type Shine } from './moon';
-import { ALL, hex, LIFE, LOOK, type Element, type Stuff } from './look';
+import { ALL, few, hex, LIFE, LOOK, type Element, type Stuff } from './look';
 import type { Ripples } from './ripples';
 import { Skin } from './skins';
 import { Ribbon } from './vine';
@@ -119,7 +119,7 @@ export class Effects {
   private flat(s: Skin, x: number, y: number, z: number, dir: number, size = 1) { s.lay({ x, y, z }, { x: Math.sin(dir) * size, y: 0, z: Math.cos(dir) * size }, { x: Math.cos(dir) * size, y: 0, z: -Math.sin(dir) * size }); }
   /** Here and there a small spark comes off something that flies. */
   private shed(e: Element, x: number, y: number, z: number, dir: number, speed: number, seconds: number, size = 1) {
-    if (Math.random() > 9 * LOOK[e].embers * seconds) return;
+    if (!few(e, Math.min(1, 9 * LOOK[e].embers * seconds))) return;
     const v = speed * (0.25 + Math.random() * 0.25), side = (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 1.2) * Math.sqrt(size);
     this.field.ember({ x, y, z }, Math.sin(dir) * v + Math.cos(dir) * side, 1 + Math.random() * 1.8, Math.cos(dir) * v - Math.sin(dir) * side, Math.sqrt(size));
   }
@@ -127,7 +127,7 @@ export class Effects {
   /** A hit: slivers, a few small flames, and the enemy stays warm for a moment. */
   hit(e: Element, at: () => Spot, dir: number, size = 1, soft = false) {
     const { x, z } = at(), l = LOOK[e];
-    if (!soft) this.slivers.burst(x, 0.6, z, dir, size, Math.round(l.slivers)); if (burns(e) && !soft) this.field.wink({ x, y: 0.5, z }, size * 0.8);
+    if (!soft) this.slivers.burst(x, 0.6, z, dir, size, few(e, Math.round(l.slivers))); if (burns(e) && !soft) this.field.wink({ x, y: 0.5, z }, size * 0.8);
     this.add(700, q => { const left = 1 - q, p = at(); this.field.glow({ x: p.x, y: 0.5, z: p.z }, 0.8 * left * (2 - left)); });
   }
   /** A green moonbeam, for as long as `now` gives what shows of it. */
@@ -146,11 +146,11 @@ export class Effects {
     this.shine(e, from, to, run + stay + go + rest, size, age => ({ head: 1 - (1 - clamp(age / run)) ** 2, tail: clamp((age - run - stay) / go) ** 1.4, open: open ? 0 : 1 - (1 - clamp((age - run * 0.8) / 200)) ** 2, left: 1 - clamp((age - run - stay - go * 0.6) / (go * 0.4 + rest)) ** 1.5 }));
   }
   /** One spark that floats up. */
-  spark(e: Element, { x, z }: Spot) { const a = Math.random() * 6.283, v = 0.6 + Math.random() * 1.6; this.field.ember({ x, y: 0.4, z }, Math.sin(a) * v, 1.5 + Math.random() * 2.5, Math.cos(a) * v, 1.3 * LOOK[e].embers ** 0.3); }
+  spark(e: Element, { x, z }: Spot) { if (!few(e, 1)) return; const a = Math.random() * 6.283, v = 0.6 + Math.random() * 1.6; this.field.ember({ x, y: 0.4, z }, Math.sin(a) * v, 1.5 + Math.random() * 2.5, Math.cos(a) * v, 1.3 * LOOK[e].embers ** 0.3); }
   /** One small spark that drifts up from here. */
   glint({ x, y, z }: End) { const a = Math.random() * 6.283; this.field.ember({ x, y, z }, Math.sin(a) * 0.25, 0.5 + Math.random() * 0.5, Math.cos(a) * 0.25, 0.55); }
   /** Only the flying pieces. */
-  shatter(x: number, z: number, dir: number, size = 1.6) { this.slivers.burst(x, 0.6, z, dir, size, 16); }
+  shatter(x: number, z: number, dir: number, size = 1.6) { this.slivers.burst(x, 0.6, z, dir, size, few(this.element === 'shield' ? null : this.element, 16)); }
   /** Light for this one frame. */
   gleam(at: { x: number; y: number; z: number }, power: number) { this.field.glow(at, power); }
   flash(x: number, y: number, z: number, power: number, life = 0.3) { this.field.flash({ x, y, z }, power, life); }
@@ -193,6 +193,7 @@ export class Effects {
   ringAt(e: Element | null, from: number, to: number, life: number, far: number) { return life * (e && is(e, 10, 15) ? 1.4 : 1) * (1 - Math.sqrt(1 - clamp((far - from) / Math.max(0.01, to - from)))); }
   /** Leaves that are carried along: `at` says where each one is while the wind blows, and after `life` they sail on a little and sink. */
   private carried(e: Element, count: number, life: number, size: number, at: (i: number, age: number) => { x: number; z: number; dir: number }) {
+    count = few(e, count);
     const kinds = [undefined, undefined, ['#c94f86', '#f58fbd', '#ffc4dc', '#fff0f6'], ['#d9812e', '#f5b942', '#ffe08a', '#fff7d0']], green = ['#4d9a52', '#8fc95a', '#cfe88a', '#f6fbd0'], rest = 520;
     for (let i = 0; i < count; i++) {
       const s = this.skin('bit', e, 21, { colors: growth(e) ? undefined : kinds[i % kinds.length] ?? (is(e, 22) ? green : undefined) }), beat = Math.random() * 6.283, high = 0.3 + Math.random() * 0.6, own = size * (0.8 + 0.45 * Math.random()) * LOOK[e].size, last = life + rest * (0.6 + 0.4 * Math.random()), spin = growth(e)?.level ? 0 : (i % 2 ? 1 : -1) * (6 + Math.random() * 3);
@@ -269,12 +270,12 @@ export class Effects {
   open(e: Element, where: () => End, dir: number | null, size: number, r: number, others: readonly Spot[], own = LOOK[e].size) {
     const at = where(), { x, y, z } = at, l = LOOK[e], on = dir === null ? { x: 0, z: 0 } : { x: Math.sin(dir), z: Math.cos(dir) }, to = dir ?? 0;
     this.field.flash(at, 1.7 * size, 0.42); if (!is(e, 10, 13, 14, 15, 22)) this.rolls(e, x, z, 0.1, r * 1.4, 200);
-    if (is(e, 1, 8, 9)) { this.slivers.burst(x, y, z, to, 1.4 * size, 8 + l.slivers); for (const o of others) this.leap(e, where, () => ({ x: o.x, y: 0.6, z: o.z }));
+    if (is(e, 1, 8, 9)) { this.slivers.burst(x, y, z, to, 1.4 * size, few(e, 8 + l.slivers)); for (const o of others) this.leap(e, where, () => ({ x: o.x, y: 0.6, z: o.z }));
       // It earths itself around whoever it hit.
       for (const side of dir === null ? [-1, 1.4] : [-1, 0.15, 1.2]) { const a = to + side * (1.1 + 0.4 * Math.random()), far = r * (0.6 + 0.15 * Math.random()); this.arcTo(e, where, () => ({ x: x + on.x * 0.3 + Math.sin(a) * far, y: 0.05, z: z + on.z * 0.3 + Math.cos(a) * far }), 230, 0.9, 0.06, { own }); } return; }
-    if (is(e, 2, 11)) { this.slivers.burst(x, y, z, to, 1.9 * size, 10 + l.slivers); return; }
+    if (is(e, 2, 11)) { this.slivers.burst(x, y, z, to, 1.9 * size, few(e, 10 + l.slivers)); return; }
     if (is(e, 23)) { // It breaks on them, and the ice goes on growing where it broke.
-      this.slivers.burst(x, y, z, to, 1.9 * size, 10 + l.slivers); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, v = 3.4 * r; this.powder(e, x, y - 0.2, z, Math.sin(a) * v + on.x * 3, Math.cos(a) * v + on.z * 3, 0.3 * size * (0.7 + 0.6 * Math.random()), 480); }
+      this.slivers.burst(x, y, z, to, 1.9 * size, few(e, 10 + l.slivers)); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, v = 3.4 * r; this.powder(e, x, y - 0.2, z, Math.sin(a) * v + on.x * 3, Math.cos(a) * v + on.z * 3, 0.3 * size * (0.7 + 0.6 * Math.random()), 480); }
       for (let i = 0; i < 5; i++) { const a = to + (i / 4 - 0.5) * (dir === null ? 5 : 3.4), f = r * (0.42 + 0.14 * (i % 2)); this.grow(e, x + on.x * 0.2 + Math.sin(a) * f, z + on.z * 0.2 + Math.cos(a) * f, (0.72 + 0.25 * (i % 2)) * size, 1500 * l.last, 25 + i * 14, a); } return; }
     // The blade flies on through them, and splits off to both sides.
     if (is(e, 13, 14, 22)) { if (dir === null) this.ring(e, x, z, 0.2, r, 340); else for (const side of [-1, 1]) this.slash(e, x, z, dir + side * 0.95, 0.5 * size, r * 0.95, 330); return; }
@@ -282,7 +283,7 @@ export class Effects {
     if (is(e, 5, 19, 20, 21)) { this.halo(e, where, r * 0.95, 460); return; }
     if (is(e, ...LIFE)) { this.bloom(e, where, r * 0.42, 620); for (const o of others) this.strand(e, where, () => ({ x: o.x, y: 0.6, z: o.z }), { run: 90, stay: 180, go: 160, size: 0.7 }); return; }
     // The living fire goes on where the ball stops: at first as fast as the ball, then slower, and up.
-    const puff = 56, last = 110; this.slivers.burst(x, y, z, to, 1.2 * size, l.slivers);
+    const puff = 56, last = 110; this.slivers.burst(x, y, z, to, 1.2 * size, few(e, l.slivers));
     this.add(last, (_, _age, seconds) => {
       // On whoever was hit, also while they are pushed back.
       const { x, y, z } = where(), n = puff * 1000 / last * size * l.amount * seconds;
@@ -357,6 +358,7 @@ export class Effects {
   }
   /** Leaves, feathers or flakes that sail along, turning as they go. */
   drift(e: Element, x: number, z: number, dir: number, far: number, count: number, life: number, spread = 0.5, size = 0.2, wait = 0) {
+    count = few(e, count);
     const kinds = is(e, 13, 22) ? [is(e, 22) ? ['#4d9a52', '#8fc95a', '#cfe88a', '#f6fbd0'] : undefined, ['#c94f86', '#f58fbd', '#ffc4dc', '#fff0f6'], ['#d9812e', '#f5b942', '#ffe08a', '#fff7d0']] : [undefined];
     for (let i = 0; i < count; i++) {
       const colors = kinds[i % kinds.length], s = this.skin('bit', e, 21, colors ? { colors } : {}), off = (Math.random() * 2 - 1) * spread, fan = (Math.random() * 2 - 1) * spread * 0.5, go = far * (0.65 + 0.45 * Math.random()), beat = Math.random() * 6.283, own = size * (0.75 + 0.5 * Math.random()) * LOOK[e].size, late = wait + i / count * life * 0.35, high = 0.35 + Math.random() * 0.7, turn = is(e, 20) ? 1.6 : 7;
@@ -554,7 +556,7 @@ export class Effects {
   /** Where a bolt goes into the ground: cracks of light that run out from it, a hard fast ring, and burnt earth. */
   earth(e: Element, x: number, z: number, size: number) {
     this.rolls(e, x, z, 0.05, 2 * size, 110, 1.3); if (this.land) { let done = false; this.add(160, (_, age) => { if (done || age < 80) return; done = true; this.land?.ring(e, x, z, 0, 1.7 * size, 1.7 * size, 0.7); }); } // It twitches once more.
-    const n = 6, turn = Math.random() * 6; this.field.flash({ x, y: 0.3, z }, 3.4 * size, 0.34); this.slivers.burst(x, 0.15, z, turn, 2.2 * size, 12 + LOOK[e].slivers);
+    const n = 6, turn = Math.random() * 6; this.field.flash({ x, y: 0.3, z }, 3.4 * size, 0.34); this.slivers.burst(x, 0.15, z, turn, 2.2 * size, few(e, 12 + LOOK[e].slivers));
     for (let i = 0; i < n; i++) { const a = turn + (i + 0.5 * Math.random()) / n * 6.283, far = size * (0.75 + 0.6 * Math.random()); this.arcTo(e, () => ({ x, y: 0.06, z }), () => ({ x: x + Math.sin(a) * far, y: 0.06, z: z + Math.cos(a) * far }), 330 + 130 * Math.random(), 0.75 * size, 0, { still: true }); }
     this.ring(null, x, z, 0.15, 1.25 * size, 190); this.soot(e, x, z, 0.72 * size, 1500, 30);
   }
@@ -603,6 +605,7 @@ export class Effects {
   }
   /** Small pieces that fly out to all sides, slow down in the air and sink. */
   private strew(e: Element, at: End, r: number, count: number, life: number) {
+    count = few(e, count);
     const g = growth(e)!, l = LOOK[e];
     for (let i = 0; i < count; i++) {
       const s = this.skin('bit', e, 23), a = (i + 0.8 * Math.random()) / count * 6.283, far = r * (0.55 + 0.6 * Math.random()), high = 0.25 + 0.6 * Math.random(), own = g.big * l.size * (0.8 + 0.5 * Math.random()), beat = Math.random() * 6.283, last = life * (0.75 + 0.25 * Math.random()); s.box(-1.4, 1.4, -1.2, 1.2); s.set({ uNear: 0.6 });
@@ -721,6 +724,7 @@ export class Effects {
   }
   /** A few leaves of light that float up around somebody. */
   lift(e: Element, who: () => Spot, count: number, life: number) {
+    count = few(e, count);
     for (let i = 0; i < count; i++) {
       const s = this.skin('bit', e, 21), a0 = i / count * 6.283 + Math.random(), late = i * 70, own = 0.15 * LOOK[e].size * (0.85 + 0.4 * Math.random()); s.box(-1.4, 1.4, -1.2, 1.2); s.set({ uNear: 0.6 });
       this.add(late + life, (_, age) => { const t = (age - late) / life; s.mesh.visible = t >= 0; if (t < 0) return; const { x, z } = who(), a = a0 + t * 2.4, R = 0.5 + 0.12 * Math.sin(t * 6), big = own * Math.min(1, t * 7) * (t > 0.7 ? (1 - t) / 0.3 : 1), w = growth(e)?.level ? 0.2 * Math.sin(t * 7) : a0 + Math.sin(t * 7 + a0) * 0.7, c = Math.cos(w) * big, n = Math.sin(w) * big; s.lay({ x: x + Math.sin(a) * R, y: 0.25 + 1.35 * t, z: z + Math.cos(a) * R }, this.right.multiplyScalar(c).addScaledVector(this.up, n), this.right.multiplyScalar(-n * 0.8).addScaledVector(this.up, c * 0.8)); }, this.drop(s));
@@ -734,7 +738,7 @@ export class Effects {
       const p = who(), t = Math.min(1, age / 190), open = age < 190 ? 1 - (1 - t) ** 3 + 0.12 * Math.sin(t * Math.PI) : 1, front = { x: p.x + Math.sin(p.dir) * 0.9 * size, y: 0.6, z: p.z + Math.cos(p.dir) * 0.9 * size };
       s.show({ ...p, open, wave: age < blow ? -1 : (age - blow) / 1000 + 0.001, gone: clamp((age - blow - hold) / last), time: age / 1000 * own.speed }, size * own.size);
       this.field.glow(front, 0.4 * open * (age > blow ? 1 - (age - blow) / (hold + last) : 1));
-      if (age >= blow && !struck) { struck = true; this.field.flash(front, 1.5 * size, 0.3); this.slivers.burst(front.x, 0.65, front.z, p.dir, 1.2, own.slivers); this.rolls(e ?? 'shield', front.x, front.z, 0.2, 1.9 * size, 260, 0.9); }
+      if (age >= blow && !struck) { struck = true; this.field.flash(front, 1.5 * size, 0.3); this.slivers.burst(front.x, 0.65, front.z, p.dir, 1.2, few(e, own.slivers)); this.rolls(e ?? 'shield', front.x, front.z, 0.2, 1.9 * size, 260, 0.9); }
     }, () => { this.group.remove(s.mesh); s.dispose(); });
   }
   private get anger() { const { ground, rim } = LOOK.shield; return [ground, rim, '#ff9a68', '#ffe28a']; }

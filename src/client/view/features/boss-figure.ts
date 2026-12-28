@@ -1,5 +1,6 @@
 // What the figures of the bosses after the Wartlock share: parts that light up when hit, and red where something hides them.
 import * as THREE from 'three';
+import type { Wears } from '../../pack/worn';
 import type { Core } from './cores';
 import { fuse } from '../fused';
 import { Batch } from '../ink';
@@ -86,6 +87,8 @@ export abstract class BossFigure {
   hurt(strong: number, bright: number) { this.jolt = strong; this.light.hurt(strong, bright); }
   /** Goes on while the picture holds still. */
   shine(ms: number) { this.light.shine(ms); }
+  /** What elements leave on it. */
+  wears(what: Wears | undefined, now: number) { this.light.worn.frame(what, this.group.rotation.y, now); }
   pose(act: string, age: number, moved: number, seconds: number, more: Record<string, unknown>) {
     this.time += seconds; this.stride += moved * 2.6;
     if (seconds > 0) this.going += (Math.min(1, moved / seconds / 1.1) - this.going) * Math.min(1, seconds * 8);
