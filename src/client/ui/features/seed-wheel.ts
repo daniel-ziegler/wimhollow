@@ -1,8 +1,9 @@
 // The wheel for choosing which seed goes into an empty planter. It opens over the planter when someone has several kinds of seeds and none in hand.
 // A mouse points and clicks. With keys, A and D or the arrows turn it, E plants and Escape or Q leaves. A finger taps one to choose it, and the middle to plant.
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
-import { cropFrom, cropInfo, cropOf, grownAt, isCovered, lovesShade, seedsIn, soilOf, type CropId } from '../../../rules/crops';
+import { cropFrom, cropInfo, cropOf, grownAt, isCovered, isNightly, lovesShade, seedsIn, soilOf, type CropId } from '../../../rules/crops';
 import { ITEMS, type ItemId } from '../../../rules/items';
+import { loves } from '../../../rules/planters';
 import { fightOf } from '../../fight';
 import { picture } from '../pictures';
 import { wheelTurns } from '../wheel';
@@ -55,10 +56,10 @@ export function seedWheel(app: App) {
     at = (to + seeds.length) % seeds.length;
     box.querySelectorAll('[data-seed]').forEach((one, i) => { one.classList.toggle('on', i === at); });
     const seed = seeds[at]!, crop = cropOfSeed(seed), { fruit, grows, again } = cropInfo(crop), hub = box.querySelector<HTMLElement>('.hub')!, thing = game.land.things.get(planter!), now = Date.now();
-    // What grows only at night here takes until enough nights have passed.
-    const soil = thing && soilOf(thing, crop), takes = wait(soil?.dark ? grownAt(now, grows, { ...soil, wet: 0 }) - now : grows);
-    hub.innerHTML = `<b>${ITEMS[fruit].name}</b><span>${takes}</span><span>${soil?.dark ? `${MOON}Only at night` : again ? 'Grows back' : 'One harvest'}</span><em>Plant</em>`;
-    hub.setAttribute('aria-label', `Plant ${ITEMS[seed].name}. Ready in ${takes}. ${soil?.dark ? 'It grows only at night, or day and night under a shade cover. ' : ''}${again ? 'Grows back after a harvest' : 'One harvest'}.`);
+    // In this planter, without water. What grows only at night takes until enough nights have passed.
+    const soil = thing && soilOf(thing, crop), nightly = !!soil && isNightly(soil), home = !!thing && loves(thing, crop), takes = wait(soil ? grownAt(now, grows, { ...soil, wet: 0 }) - now : grows);
+    hub.innerHTML = `<b>${ITEMS[fruit].name}</b><span>${takes}</span><span>${nightly ? `${MOON}Only at night` : home ? 'At home here' : again ? 'Grows back' : 'One harvest'}</span><em>Plant</em>`;
+    hub.setAttribute('aria-label', `Plant ${ITEMS[seed].name}. Ready in ${takes}. ${home ? 'It is at home here and grows faster. ' : ''}${nightly ? 'It grows only at night, or day and night under a shade cover. ' : ''}${again ? 'Grows back after a harvest' : 'One harvest'}.`);
   }
   /** Whether it would grow only at night in this planter. A cover would help it. */
   const dark = (seed: ItemId) => { const thing = game.land.things.get(planter!); return !!thing && !isCovered(thing) && lovesShade(cropOfSeed(seed)); };

@@ -1,6 +1,6 @@
 // A small garden for pages made to try farming: SHOW=farm with WORLD=gear.
 import type { Adventure } from '../adventure';
-import { CROP_IDS, CROPS, lovesShade, RIPE, WATER } from '../crops';
+import { CROP_IDS, cropInfo, CROPS, lovesShade, RIPE, WATER } from '../crops';
 import type { Player } from '../world';
 import { hurtPlayer } from './combat';
 import { farming } from './farming';
@@ -44,7 +44,7 @@ export function tryCrops(adventure: Adventure, player: Player) {
     if (room > most) { best = s; most = room; }
   }
   for (let right = -6; right <= 6; right += 1.2) for (let down = -rows * GAP - 1; down <= 1; down += 1.2) { const { x, z } = from(best, right, down); adventure.clearGround(x, z); }
-  CROP_IDS.forEach((crop, i) => { const [r, d] = spots[i]!, { x, z } = from(best, r, d); adventure.add('planter', x, z, { crop, stage: RIPE, cover: lovesShade(crop) ? 1 : 0 }); });
+  CROP_IDS.forEach((crop, i) => { const [r, d] = spots[i]!, { x, z } = from(best, r, d); adventure.add('planter', x, z, { crop, stage: RIPE, cover: lovesShade(crop) ? 1 : 0, home: cropInfo(crop).only ?? '' }); });
   const left = from(best, -1.8, 0), empty = from(best, 1.8, 0);
   adventure.add('planter', left.x, left.z, { crop: 'button_squash', stage: RIPE - 1, until }); adventure.add('planter', empty.x, empty.z);
   adventure.moveTo(player, best.x, best.z);
