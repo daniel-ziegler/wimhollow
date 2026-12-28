@@ -12,6 +12,8 @@ import { clamp, out3, smooth } from '../../rules/numbers';
 import type { Thing } from '../../rules/things';
 import { arriving } from '../arriving';
 import type { Game, Person } from '../game';
+import type { Clear } from '../keep-clear';
+import { RIGHT as ACROSS, UP as UPWARD } from '../view/ruin/picture';
 import { Bits } from '../view/features/bits';
 import { BlowSparks, PALE } from '../view/features/blow-sparks';
 import type { Near, Scene } from '../view/features/scene';
@@ -251,6 +253,14 @@ export class Mining implements Scene {
     return best && { rock: best, far };
   }
   private here() { const { rock } = this.mine; return rock && rock.stands && !rock.broken && rock.waits === null && this.near(rock) && this.rocks.get(rock.id) === rock ? rock : null; }
+  /** Around the rock you mine, whose corners glint one after the other. Wim keeps clear of it (keep-clear.ts). */
+  get clear(): Clear | null {
+    const rock = this.pick ? this.here() : null; if (!rock?.kind) return null;
+    let size = this.sizes.get(rock.kind);
+    if (!size) { const all = rock.kind.at, up = all.map(p => p.dot(UPWARD)); this.sizes.set(rock.kind, size = { half: Math.max(...all.map(p => Math.abs(p.dot(ACROSS)))) + MID, low: Math.min(...up), high: Math.max(...up) + MID }); }
+    return { at: new THREE.Vector3(rock.x, 0, rock.z), ...size };
+  }
+  private readonly sizes = new WeakMap<RockKind, Omit<Clear, 'at'>>();
   private near(rock: Rock, within: number = ROCK_REACH) { const { x, z } = this.game.position; return Math.hypot(x - rock.x, z - rock.z) < within; }
 
   /** Begins to hold at a rock, or walks there first. holds: false for a tap on a button, which is over already. */

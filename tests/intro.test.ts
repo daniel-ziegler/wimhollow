@@ -5,9 +5,11 @@ import { STEP_MS } from '../src/rules/config';
 import { GUIDE_NOTE, guideStep } from '../src/rules/features/guide-steps';
 import { allFences, holds } from '../src/rules/features/puzzle-board';
 import { gardensOf } from '../src/rules/features/puzzle-places';
-import { ON_TRIAL } from '../src/rules/teaches';
 import { teach } from '../src/rules/features/teaching';
+import { RECIPES, recipesOf } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
+import { isPatch } from '../src/rules/patchwork';
+import { FROM_PARTS, LATE } from '../src/rules/teaches';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
@@ -72,7 +74,7 @@ it('goes on after the first puzzle, and in worlds that stood at the lantern', ()
   expect(w.step()).toBe('bench');
 }, 60_000);
 
-it('teaches the newer patches after the trail, and only puts them into this world', () => {
+it('teaches every patch after the trail', () => {
   const w = world();
   w.adventure.give(w.ada, { needle: 1, thorn_sword: 1, bramble_thorn: 1 }); w.adventure.remember(GUIDE_NOTE, 'done'); w.wait(1000);
   expect(knows(w, 'woodpecker', 'firecracker')).toEqual([]);
@@ -80,5 +82,5 @@ it('teaches the newer patches after the trail, and only puts them into this worl
   for (const { id } of gardens) w.solve(id);
   for (const place of w.adventure.thingsOf('cairns')) w.adventure.change(place, { solved: true });
   for (const puzzle of ['cairns1', 'cairns2', 'cairns3', 'cairns4', 'cairns5', 'cairns6']) teach(w.adventure, puzzle);
-  expect(knows(w, ...ON_TRIAL)).toEqual([]);
+  expect(recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && !w.adventure.knows(id) && ![...Object.values(FROM_PARTS).flat(), ...LATE].includes(id))).toEqual([]);
 }, 120_000);

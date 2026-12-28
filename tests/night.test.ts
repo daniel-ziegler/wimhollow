@@ -5,12 +5,14 @@ import { STEP_MS } from '../src/rules/config';
 import { ROUND_MS } from '../src/rules/daytime';
 import { FEATURES } from '../src/rules/features';
 import { densOf, healthOf, impsIn, spawnFoe } from '../src/rules/features/combat';
-import { isKept } from '../src/rules/features/night';
+import { isKept, NIGHTS } from '../src/rules/features/night';
 import { homesOf } from '../src/rules/homes';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ThingKind } from '../src/rules/things';
 import { World } from '../src/rules/world';
 
+// They are paused in the game, and still work here.
+NIGHTS.on = true;
 const NIGHTFALL = 12 * 60_000;
 const made = LANDS[WORLDS.wide]();
 /** at: how long after dawn it begins. fresh: before the first dangerous night, which is long over otherwise. */
@@ -47,8 +49,9 @@ it('three times as many are there at night, and the extra ones wander off one by
   const w = world(ROUND_MS - 90_000); densOf(w.adventure).finish(); w.move({ x: 204, z: 242 }); w.run(2000);
   const all = () => [...impsIn(w.adventure).values()].filter(i => i.state !== 'dead'), extra = () => all().filter(i => i.night).length;
   const first = extra(), usual = all().length - first; expect(first).toBeGreaterThan(usual);
-  const left: number[] = [];
-  for (let i = 0; i < 8; i++) { w.run(28_000); left.push(extra()); }
+  // Whoever is beaten wakes up far away, and then all of them are gone at once.
+  const left: number[] = [], well = () => { const hero = healthOf(w.adventure, w.ada); (hero as { health: number }).health = hero.most; };
+  for (let i = 0; i < 8; i++) { for (let k = 0; k < 56; k++) { w.run(500); well(); } left.push(extra()); }
   expect(left[0]).toBeGreaterThan(first / 2); expect(new Set(left).size).toBeGreaterThan(3); expect(left.at(-1)).toBe(0);
   expect(all().length).toBeGreaterThanOrEqual(usual - 1);
 });
@@ -125,4 +128,15 @@ it('the first night begins with Wim’s word, a lantern alone is enough in it, a
 it('a night that Wim never spoke of stays mild', () => {
   const w = world(NIGHTFALL + 1000, true); w.move(homeOf(w), 20); w.run(2000);
   expect([...impsIn(w.adventure).values()].some(i => i.night)).toBe(false);
+});
+
+it('while nights are paused, enemies are the same as by day, no light keeps them out, and Wim says nothing about it', () => {
+  NIGHTS.on = false;
+  try {
+    const w = world(9 * 60_000 - 2000, true); w.run(4 * 60_000, true);
+    const home = homeOf(w), at = w.yard({ x: home.x + 8, z: home.z }); w.adventure.add('lantern', at.x, at.z); w.move(at); w.run(5000);
+    expect(spawnFoe(w.adventure, 'imp', at.x + 1.5, at.z, null)).not.toBe(null);
+    expect([...impsIn(w.adventure).values()].some(i => i.night || i.prowl)).toBe(false);
+    w.run(8 * 60_000, true); expect(w.says).toEqual([]);
+  } finally { NIGHTS.on = true; }
 });

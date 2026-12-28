@@ -39,9 +39,9 @@ const TIMES = new Set<keyof Power>(POWER_KEYS.filter(key => PLAIN[key] === 1));
 interface Tier { name: string; carries: number; power: Partial<Power> }
 export const TIERS = {
   grunt: { name: 'Grunt', carries: 0, power: {} },
-  veteran: { name: 'Veteran', carries: 1, power: { health: 1.6, damage: 1.2, speed: 1.05, rest: 0.9, pushed: 0.9, chase: 1.1, size: 1.1, worth: 2, finds: 1, lucky: 0.04 } },
-  elite: { name: 'Elite', carries: 2, power: { health: 2.7, damage: 1.4, speed: 1.1, rest: 0.75, pushed: 0.75, dazed: 0.85, chase: 1.25, size: 1.22, worth: 4, together: 1, leads: 0.15, flanks: 0.6, finds: 2, lucky: 0.12 } },
-  champion: { name: 'Champion', carries: 3, power: { health: 4.6, damage: 1.6, speed: 1.15, rest: 0.6, pushed: 0.55, dazed: 0.7, chase: 1.4, size: 1.38, worth: 8, together: 1, leads: 0.28, flanks: 0.8, stubborn: 1, finds: 3, lucky: 0.3 } },
+  veteran: { name: 'Veteran', carries: 1, power: { health: 2, damage: 1.2, speed: 1.05, rest: 0.9, pushed: 0.9, chase: 1.1, size: 1.1, worth: 2, finds: 1, lucky: 0.05 } },
+  elite: { name: 'Elite', carries: 2, power: { health: 4.5, damage: 1.45, speed: 1.1, rest: 0.75, pushed: 0.75, dazed: 0.85, chase: 1.25, size: 1.22, worth: 5, together: 1, leads: 0.15, flanks: 0.6, finds: 2, lucky: 0.15 } },
+  champion: { name: 'Champion', carries: 3, power: { health: 10, damage: 1.7, speed: 1.15, rest: 0.6, pushed: 0.55, dazed: 0.7, chase: 1.4, size: 1.38, worth: 10, together: 1, leads: 0.28, flanks: 0.8, stubborn: 1, finds: 4, lucky: 0.4 } },
 } as const satisfies Record<string, Tier>;
 export type TierId = keyof typeof TIERS;
 export const TIER_IDS = Object.keys(TIERS) as TierId[];
