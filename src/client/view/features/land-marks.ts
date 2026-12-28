@@ -88,18 +88,13 @@ void main() {
   ink = .55*cracks(l, t, 17., R*.97, uFrom, px);
 #else
   R = texture2D(uReach, vec2(t/TAU + .5, .5)).r;
-  // The storm in its bell: lightning runs outward from under it, takes another shape at every beat, and splits on its way. Blue all over, like the rest of its
-  // lightning in volt-marks.ts.
+  // The storm in its bell. The bolts in it are real ones (ground-lightning.ts), and here is only how far it goes and how close it is.
   float beat = mod(floor(uAge*9.), 3.)*31., head = uR*uFill; d = l - R + .1*abs(jag(t*uR, .5, beat));
-  float n = 13., k = floor(t/TAU*n + .5), id = mod(k + n, n), q = t - (k + (h1(id + 3.) - .5)*.4)/n*TAU, s = l*cos(q), a = l*sin(q), way = a - .3*jag(s, .62, id*7. + beat)*smoothstep(0., .8, s);
-  float fork = 2.2 + 3.*h1(id + 9.), side = h1(id + 20.) > .5 ? 1. : -1., off = abs(way);
-  off = min(off, mix(9., abs(way - side*(s - fork)*.5), step(fork, s)*step(s, fork + 2.6)));
-  float on = step(s, head)*step(.5, s), core = on*(1. - smoothstep(.06, .06 + px, off)), halo = on*(1. - smoothstep(.14, .14 + px, off));
   float within = 1. - smoothstep(-px, 0., d), rimmed = within*smoothstep(-.11 - px, -.11, d), dark = within*smoothstep(-.045 - px, -.045, d);
   // A front of light runs out along with them.
   float front = line(l - head, .05, px)*step(uFill, .99);
-  vec3 blue = mix(vec3(.1, .2, 1.), vec3(.5, .84, 1.), max(rimmed, front)); blue = mix(blue, vec3(.06, .2, .9), max(dark, halo)); blue = mix(blue, vec3(.93, .99, 1.), core);
-  gl_FragColor = vec4(blue, uShow*within*max(max(rimmed, max(core, max(halo, front*.8))), mix(.2, .36, step(l, head))));
+  vec3 blue = mix(vec3(.1, .2, 1.), vec3(.5, .84, 1.), max(rimmed, front)); blue = mix(blue, vec3(.06, .2, .9), dark);
+  gl_FragColor = vec4(blue, uShow*within*max(max(rimmed, front*.8), mix(.2, .36, step(l, head))));
   #include <colorspace_fragment>
   return;
 #endif

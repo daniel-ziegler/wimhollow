@@ -18,7 +18,7 @@ import { HogFigure } from './hogs';
 import { HiveFigure } from './hive-figure';
 import { ImpFigure, slashStrip } from './imp';
 import type { Hand } from './throws';
-import { chargeStrip, GrumpeakFigure } from './grumpeak-figure';
+import { grumpeakStrip, GrumpeakFigure } from './grumpeak-figure';
 import { BlarebellFigure } from './blarebell-figure';
 import { MoletainFigure } from './moletain-figure';
 import { OompawFigure } from './oompaw-figure';
@@ -64,7 +64,7 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
   bellstilt: { make: () => new BellstiltFigure(), wide: 0.1, tall: 3.3, lane: false, fluff: BODIES.bellstilt.colors },
   fleecer: { make: () => (REMADE.on ? new WoolgatherFigure() : new FleecerFigure()), wide: 0.52, tall: 1.7, lane: leapStrip, fluff: BODIES.fleecer.colors },
   oompaw: { make: () => (REMADE.on ? new BlarebellFigure() : new OompawFigure()), wide: 0.54, tall: 1.95, lane: false, fluff: BODIES.oompaw.colors },
-  moletain: { make: () => (REMADE.on ? new GrumpeakFigure() : new MoletainFigure()), wide: 0.85, tall: 2.35, lane: chargeStrip, fluff: BODIES.moletain.colors },
+  moletain: { make: () => (REMADE.on ? new GrumpeakFigure() : new MoletainFigure()), wide: 0.85, tall: 2.35, lane: grumpeakStrip, fluff: BODIES.moletain.colors },
 };
 
 /** Whether this enemy can come up at all. A test link names those that do, unless it shows a page where people choose them. */
