@@ -116,6 +116,8 @@ function bang(color: number) {
   const stroke = () => new THREE.PlaneGeometry(0.1, 0.24).translate(0, 0.2, 0), dot = () => new THREE.PlaneGeometry(0.1, 0.1);
   return mergeGeometries([paint(stroke().scale(1.6, 1.16, 1), INK), paint(dot().scale(1.6, 1.6, 1), INK), paint(stroke(), color), paint(dot(), color)])!;
 }
+/** So long an enemy shows that it was startled, in milliseconds. */
+const STARTLED = 1000;
 /** Yellow while a cub waits for you to turn your back, red when something comes at you. An angry cub has none, because its ambush is over. */
 const BANGS = { ready: bang(YELLOW), now: bang(HEART) }, BANG = mark(0xffffff, 6);
 BANG.vertexColors = true;
@@ -127,7 +129,7 @@ class Marks {
   private readonly health = new HealthBar(); private readonly bar = this.health.mesh;
   /** For one with a tier. */
   private readonly stars: THREE.Mesh | null;
-  private was: SeenImp['state'] = 'idle'; private came = false; private since = 0;
+  private readied = false; private came = false; private since = 0;
   constructor(private readonly kind: SeenImp['kind'], rank: number) {
     this.group.add(this.bar);
     const stars = rankWays.tier === 'body' ? null : starsOf(rank, rankWays.trait !== 'details');
@@ -137,7 +139,7 @@ class Marks {
     this.group.add(this.bang);
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || (REMADE.on && imp.kind === 'cub')), ready = imp.state === 'lurk' && !plays, angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || (REMADE.on && imp.kind === 'cub')), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
     const { tall: usual, tallNow } = FIGURES[this.kind], tall = (tallNow?.(imp) ?? usual) * (kindOf(imp).power?.size ?? 1), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
     this.health.show(imp.hp, hp, imp.hitAt, now);
     this.bar.visible = imp.hp < hp || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad));
@@ -147,8 +149,8 @@ class Marks {
     const since = now - imp.hitAt;
     this.group.scale.setScalar(1 + 0.4 * Math.exp(-since / 70));
     // The "!" pops up each time it changes color, and trembles when it is red.
-    if ((this.was === 'lurk' && !plays) !== ready || this.came !== coming) this.since = now;
-    this.was = imp.state; this.came = coming;
+    if (this.readied !== ready || this.came !== coming) this.since = now;
+    this.readied = ready; this.came = coming;
     const age = now - this.since, pop = 1.35 * (1 + 0.7 * Math.exp(-age / 90)) * clamp(age / 50 + 0.3);
     this.bang.visible = imp.warns = ready || coming;
     this.bang.geometry = ready ? BANGS.ready : BANGS.now;
@@ -1098,14 +1100,16 @@ class CombatScene implements Scene {
         if (weapon === 'edelweiss_spear') held.moves = null;
         if (weapon === 'storm_staff') held.blade = unwound(held.blade, HELD(weapon).ready);
         const bob = Math.sin(now / 170) * held.ready, own = HELD(weapon), rest = (sword ? own.stance : GUARD).map((v, i) => mix((sword && own.calm?.[i]) || 0, v ?? 0, held.ready) + (i === 2 ? bob * 0.35 : i === 5 || i === 7 ? bob * 0.04 : 0));
-        held.stance = each(held.stance, rest as Stance, ease(sword ? 7 : 18));
-        held.blade = blend(held.blade, blend(own.carry, own.ready, held.ready), ease(7));
+        // An archer stays as they are for a moment: the next shot often begins a picture or two later, and until then they would jerk toward this and back.
+        const leaves = slung ? smooth(clamp((now - held.fought - 60) / 240)) : 1;
+        held.stance = each(held.stance, rest as Stance, ease(sword ? 7 * leaves : 18));
+        held.blade = blend(held.blade, blend(own.carry, own.ready, held.ready), ease(7 * leaves));
         if (held.coasts) {
           const { goes: { blade: [yaw = 0, elev = 0], stance: [twist = 0] }, at } = held.coasts, left = Math.exp((at - now) / COASTS), most = (v: number) => Math.max(-0.012, Math.min(0.012, v)) * left * seconds * 1000;
           held.blade = { ...held.blade, yaw: held.blade.yaw + most(yaw), elev: held.blade.elev + most(elev) * 0.5, ...(held.blade.hands && { hands: { yaw: held.blade.hands.yaw + most(yaw), elev: held.blade.hands.elev + most(elev) * 0.5 } }) };
           held.stance = held.stance.map((v, i) => (i ? v : v! + most(twist))) as Stance; if (left < 0.03) held.coasts = null;
         }
-        if (held.more) held.more = calmer(held.more, ease(8));
+        if (held.more) held.more = calmer(held.more, ease(8 * leaves));
       }
       // Whoever stops in the middle of a turn goes the short way back.
       if (!busy && !(held.flows && swing && lingering)) { held.flows = false; held.spin = Math.abs(wrap(held.spin)) < 0.02 ? 0 : wrap(held.spin) * (1 - ease(14)); }
