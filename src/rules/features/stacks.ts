@@ -35,8 +35,8 @@ export type StacksNews =
   /** Health went over from the enemy to these people. */
   | { t: 'heal'; by: number; at: Mark; to: number[] };
 
-/** by: who put on the last one. power: how much damage people do to it in a second, for what burns. built: the damage of all hits since the first one. row: hits in a row. tied: for how many seconds it has been tied. */
-interface Stack { many: number; until: number; by: Player; power: number; hit: number; bite: number; built: number; row: number; tied: number }
+/** by: who put on the last one. fed: until when each person's own hits keep it up, for what burns, because everyone burns it with their own fire. built: the damage of all hits since the first one. row: hits in a row. tied: for how many seconds it has been tied. */
+interface Stack { many: number; until: number; by: Player; fed: Map<Player, number>; bite: number; built: number; row: number; tied: number }
 interface World { on: Map<Enemy, Map<Element, Stack>>; told: string }
 const worlds = new WeakMap<Adventure, World>();
 const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { on: new Map(), told: '' }).get(adventure)!;
@@ -82,6 +82,10 @@ function mend(adventure: Adventure, from: Player, to: Player, much: number): boo
 /** Those who are tied to this one. */
 const tiedTo = (adventure: Adventure, who: Enemy, reach: number): Enemy[] => [...worldOf(adventure).on].filter(([o]) => o !== who && !isGone(adventure, o) && far(o, who) <= reach).filter(([, all]) => [...all].some(([e, s]) => rulesFor(e, bendsOf(adventure, s.by)).hold.ties)).map(([o]) => o);
 
+/** Who burns someone with these stacks, until when, and how much each stack does in a second. */
+const burnOf = (adventure: Adventure, all: Map<Element, Stack>, element: Element, s: Stack): { by: Player; until: number; rate: number }[] =>
+  [...s.fed].flatMap(([by, until]) => { const rate = adventure.now < until && holdOn(adventure, all, element, rulesFor(element, bendsOf(adventure, by))).burns?.rate; return rate ? [{ by, until, rate }] : []; });
+
 /** What a hit with these elements does to everyone it hit. For a weapon this happens by itself. Anything else that hits, such as a dash, a burst or a throw, calls it. finisher: whether it was the last blow of a combo. */
 export function soak(adventure: Adventure, player: Player, elements: readonly Element[], hits: readonly { who: Enemy; damage: number }[], finisher = false) {
   if (!elements.length) return;
@@ -92,12 +96,9 @@ export function soak(adventure: Adventure, player: Player, elements: readonly El
     if (isGone(adventure, who)) continue;
     const all = on.get(who) ?? on.set(who, new Map()).get(who)!;
     for (const element of elements) {
-      const { most, lasts } = rulesFor(element, bends), s = all.get(element) ?? { many: 0, until: 0, by: player, power: damage / 0.7, hit: now - 700, bite: now + BITE, built: 0, row: 0, tied: 0 };
+      const { most, lasts } = rulesFor(element, bends), s = all.get(element) ?? { many: 0, until: 0, by: player, fed: new Map(), bite: now + BITE, built: 0, row: 0, tied: 0 };
       all.set(element, s);
-      // How hard they hit in all, whether that is with few heavy blows or many light ones.
-      const gap = Math.min(2000, Math.max(200, now - s.hit)) / 1000;
-      s.power += (damage / gap - s.power) * Math.min(1, gap); s.hit = now;
-      s.many = Math.max(s.many, Math.min(most, s.many + 1)); s.until = now + lasts; s.by = player; s.row++; s.built += damage;
+      s.many = Math.max(s.many, Math.min(most, s.many + 1)); s.until = now + lasts; s.by = player; s.fed.set(player, s.until); s.row++; s.built += damage;
     }
   }
   // Only once everyone has their stacks, so that it doesn't matter who was hit first.
@@ -109,10 +110,11 @@ export function soak(adventure: Adventure, player: Player, elements: readonly El
       while (path.length <= Math.floor(bursts.jumps + 0.01)) { const next = enemiesNear(adventure, path.at(-1)!, bursts.reach).find(o => !path.includes(o)); if (!next) break; path.push(next); }
       strikes.push({ path, many: s.many, damage: s.built * bursts.part * s.many, burst: bursts });
     }
-    // With the numbers of whoever put them on, like the burn itself. Only what this weapon burns with.
+    // Everyone's burn comes at once, each with their own fire. Only what this weapon burns with.
     if (finisher && flares && burns && elements.includes(element)) {
+      const left = burnOf(adventure, on.get(who)!, element, s).map(b => ({ ...b, damage: b.rate * s.many * (b.until - now) / 1000 * flares.part }));
       on.get(who)!.delete(element); flared.push({ at: markOf(who), many: s.many, of: element });
-      hurt(adventure, player, who, s.power * burns.part * s.many * Math.max(0, s.until - now) / 1000 * flares.part);
+      for (const { by, damage } of left) hurt(adventure, by, who, damage);
     }
     if (heals) {
       const much = damage * heals.part * s.many, to = [...adventure.players.values()].filter(p => !isDown(adventure, p) && (p === player || (heals.friends > 0 && far(p, player) <= heals.reach))).filter(p => mend(adventure, player, p, p === player ? much : much * heals.friends));
@@ -147,17 +149,17 @@ STRUCK.push((adventure, struck) => {
 export const stacks: Feature = {
   gear: true,
   joined(adventure, player) { tell(adventure, seen(adventure), player); },
-  left(adventure, player) { swings.get(adventure)?.delete(player); },
+  left(adventure, player) { swings.get(adventure)?.delete(player); for (const all of worldOf(adventure).on.values()) for (const s of all.values()) s.fed.delete(player); },
   step(adventure) {
     const world = worldOf(adventure), { now } = adventure, mine = swings.get(adventure);
     if (mine?.size) { const all = [...mine]; mine.clear(); for (const [player, hit] of all) soak(adventure, player, buildOf(adventure, player).slots.weapon?.elements ?? [], hit, hit.some(h => isLast(adventure, player, h.move))); }
     for (const [who, all] of world.on) {
       for (const [element, s] of all) if (now >= s.until) all.delete(element);
       let slow = 1;
-      for (const { s, hold: { burns, slows, ties } } of doesOn(adventure, who)) {
+      for (const { element, s, hold: { burns, slows, ties } } of doesOn(adventure, who)) {
         if (slows) slow -= slows.part * s.many;
         if (ties) s.tied = tiedTo(adventure, who, ties.reach).length ? s.tied + 0.05 : 0;
-        if (burns && now >= s.bite) { s.bite = now + BITE; hurt(adventure, s.by, who, s.power * burns.part * s.many * BITE / 1000); }
+        if (burns && now >= s.bite) { s.bite = now + BITE; for (const { by, rate } of burnOf(adventure, all, element, s)) hurt(adventure, by, who, rate * s.many * BITE / 1000); }
       }
       // Stacks of whoever fell stay until here, so that what a defeat sets off can still ask for them.
       const gone = isGone(adventure, who);
