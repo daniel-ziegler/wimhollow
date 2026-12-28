@@ -1,6 +1,6 @@
 // What an open storage chest shows in its window beside your bag. bag.ts opens it there and moves things between the two, with the same pockets, dragging and tooltips.
 import { contents, matching } from '../../../rules/features/storage';
-import { isLoose, ITEMS, listItems, stackOf, stacksOf, type ItemId, type Items } from '../../../rules/items';
+import { takesSpace, ITEMS, listItems, stackOf, stacksOf, type ItemId, type Items } from '../../../rules/items';
 import type { Bar } from '../../../rules/slots';
 import type { Thing } from '../../../rules/things';
 import { picture } from '../pictures';
@@ -19,7 +19,7 @@ export interface Shelf { item: ItemId; count: number; nth: number }
 /** One for each stack, as in the bag. */
 export const shelvesOf = (inside: Items, order: (a: ItemId, b: ItemId) => number): Shelf[] => listItems(inside).sort(([a], [b]) => order(a, b)).flatMap(([item, has]) => {
   const all = stacksOf(item, has), size = stackOf(item);
-  return Array.from({ length: all }, (_, nth) => ({ item, nth, count: isLoose(item) ? (nth < all - 1 ? size : has - (all - 1) * size) : has }));
+  return Array.from({ length: all }, (_, nth) => ({ item, nth, count: takesSpace(item) ? (nth < all - 1 ? size : has - (all - 1) * size) : has }));
 });
 
 export function chestPage(chest: Thing, bag: Readonly<Items>, bar: Bar, order: (a: ItemId, b: ItemId) => number, picked: { item: ItemId; nth?: number } | null, says: string | null): string {
