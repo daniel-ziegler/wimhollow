@@ -49,14 +49,24 @@ export class Studio {
   }
   /** Draws one of those who were posed onto a canvas, as big as the page shows it. */
   draw(wears: Clothes, onto: HTMLCanvasElement, w = onto.clientWidth, h = onto.clientHeight, least = TALL) {
+    if (!w || !h) return;
+    const tall = Math.max(least, 1.35 * h / w);
+    this.take(wears, onto, w, h, tall, FEET * tall / Math.sqrt(1 - FROM.y ** 2) - (TALL - least) * 0.1, FROM);
+  }
+  /** You from close up and more from the front, for a small picture. tall: how many tiles it shows. middle: how high its middle is. down: how much it looks down. */
+  portrait(model: Model, wears: Clothes, onto: HTMLCanvasElement, { tall, middle, turn, down }: { tall: number; middle: number; turn: number; down: number }) {
+    this.pose(model, new Map([[wears, turn]]), 0.02);
+    this.take(wears, onto, onto.clientWidth, onto.clientHeight, tall, middle, new THREE.Vector3(1, down, 1).normalize());
+  }
+  private take(wears: Clothes, onto: HTMLCanvasElement, w: number, h: number, tall: number, middle: number, from: THREE.Vector3) {
     const id = this.ids.get(wears), dpr = Math.min(2, devicePixelRatio), W = Math.round(w * dpr), H = Math.round(h * dpr);
     if (!id || !W || !H) return;
     const { camera } = this, r = this.renderer ??= new THREE.WebGLRenderer({ antialias: true, alpha: true });
     const size = r.getSize(new THREE.Vector2());
     if (size.x < W || size.y < H) r.setSize(Math.max(size.x, W), Math.max(size.y, H), false);
-    const all = r.getSize(size), tall = Math.max(least, 1.35 * H / W), middle = FEET * tall / Math.sqrt(1 - FROM.y ** 2) - (TALL - least) * 0.1;
+    const all = r.getSize(size);
     Object.assign(camera, { left: -tall * W / H / 2, right: tall * W / H / 2, top: tall / 2, bottom: -tall / 2 });
-    camera.position.set(id * APART, middle, 0).addScaledVector(FROM, 20); camera.lookAt(id * APART, middle, 0); camera.updateProjectionMatrix();
+    camera.position.set(id * APART, middle, 0).addScaledVector(from, 20); camera.lookAt(id * APART, middle, 0); camera.updateProjectionMatrix();
     this.line.value = tall / h * 0.875;
     r.setViewport(0, 0, W, H); r.setScissor(0, 0, W, H); r.setScissorTest(true);
     r.setClearColor(0, 0); r.render(this.scene, camera);
