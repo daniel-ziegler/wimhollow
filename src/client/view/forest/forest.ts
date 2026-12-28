@@ -525,12 +525,15 @@ export class ForestView implements LandView {
   private shade(cx: number, cz: number) {
     type Dark = { x: number; z: number; r: number };
     const near: Dark[] = [], later: Dark[] = [];
+    // Only shade that reaches into this chunk counts. Its edge is soft over a quarter of a tile, and ragged by up to 0.55.
+    const reach = 0.8, inside = (s: Dark) => s.x + s.r + reach > cx * CHUNK && s.x - s.r - reach < (cx + 1) * CHUNK && s.z + s.r + reach > cz * CHUNK && s.z - s.r - reach < (cz + 1) * CHUNK;
+    const keep = (list: Dark[], s: Dark) => { if (inside(s)) list.push(s); };
     for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) for (const s of this.wild.scenery(a, b)) {
       const shape = shapeOf(s);
       if ((!shape && s.kind !== 'boulder' && s.kind !== 'grand') || !this.isStanding(a, b, s)) continue;
       const cast = (x: number, y: number, z: number, r: number) => {
-        near.push({ x: x - (this.sun.x / this.sun.y) * y, z: z - (this.sun.z / this.sun.y) * y, r });
-        later.push({ x: x - (LATE.x / LATE.y) * y, z: z - (LATE.z / LATE.y) * y, r });
+        keep(near, { x: x - (this.sun.x / this.sun.y) * y, z: z - (this.sun.z / this.sun.y) * y, r });
+        keep(later, { x: x - (LATE.x / LATE.y) * y, z: z - (LATE.z / LATE.y) * y, r });
       };
       const drop = (x: number, y: number, z: number, r: number) => cast(s.x + x * s.size, y * s.size, s.z + z * s.size, r * s.size);
       if (s.kind === 'grand') { for (const [x, y, z, r] of shadesOf(s.look!)) drop(x, y, z, r); continue; }
@@ -542,6 +545,7 @@ export class ForestView implements LandView {
     const bareness = this.bareness(cx, cz, clearedAround(cx, cz, this.isCleared));
     const DOTS = this.fine, wide = this.along * CHUNK * DOTS, x0 = (cx + MARGIN) * CHUNK * DOTS, z0 = (cz + MARGIN) * CHUNK * DOTS, n = CHUNK * DOTS, stones = riverStones(this.land.map, cx * CHUNK, cz * CHUNK, CHUNK);
     for (let j = 0; j < n; j++) {
+      const mid = cz * CHUNK + (j + 0.5) / DOTS, inRow = (s: Dark) => Math.abs(s.z - mid) < s.r + reach, nearRow = near.filter(inRow), laterRow = later.filter(inRow);
       for (let i = 0; i < n; i++) {
         const x = cx * CHUNK + (i + 0.5) / DOTS, z = cz * CHUNK + (j + 0.5) / DOTS, ragged = (noise(x * 1.5, z * 1.5, 5) - 0.5) * 1.1;
         const light = (dark: readonly Dark[]) => {
@@ -550,7 +554,7 @@ export class ForestView implements LandView {
           return Math.max(0, least) * 255;
         };
         const at = ((z0 + j) * wide + x0 + i) * 4, sun = sunUnder(this.wild, x, z);
-        this.dots[at] = light(near) * sun; this.late[at / 4] = light(later) * sun;
+        this.dots[at] = light(nearRow) * sun; this.late[at / 4] = light(laterRow) * sun;
         this.dots[at + 1] = Math.min(1, Math.max(0, 1.5 - (this.wild.earthen ?? this.wild.path)(x, z))) * 255; // a half is one tile out
         const bare = bareness(x, z);
         this.dots[at + 2] = ((this.wild.hollow?.(x, z) ?? 0) > 0.3 ? bare : wornAt(x, z, bare)) * 255; // bare ground of its own color in the Hollow, and earth elsewhere
