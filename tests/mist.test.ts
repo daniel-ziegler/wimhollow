@@ -7,6 +7,7 @@ import { STEP_MS } from '../src/rules/config';
 import { FEATURES } from '../src/rules/features';
 import { isMistCleared, MIST, mistAt, openGround } from '../src/rules/features/mist';
 import { LANDS } from '../src/rules/lands';
+import { ARRIVES, fromMarket, LIGHT_AT } from '../src/rules/market';
 import { fromMountain, GATE, isBeyond } from '../src/rules/mountain';
 import type { ServerMessage } from '../src/rules/protocol';
 import { World, type Player } from '../src/rules/world';
@@ -78,6 +79,25 @@ describe('the mist', () => {
     expect(enter(ben)).toBe(true);
     w.adventure.moveTo(ben, start.x, start.z);
     expect(enter(ada)).toBe(true);
+    expect(isMistCleared(w.adventure)).toBe(true);
+  });
+  it('has a light in the temple that everyone can reach and take, and that opens the way', () => {
+    const w = woods(LANDS['intro-4']()), start = fromMountain(GATE.u, GATE.v + 4), spot = fromMountain(-12, 32), ada = w.join('Ada', start.x, start.z);
+    const take = () => FEATURES.mist.ask!(w.adventure, ada, { take: true }), enter = () => { w.adventure.moveTo(ada, spot.x, spot.z); w.step(); return isBeyond(ada.x, ada.z); };
+    take();
+    expect(enter()).toBe(false);
+    // On foot from where the way through the cliffs ends.
+    const from = fromMarket(ARRIVES.r, ARRIVES.u), seen = new Set(['0,0']), next = [[0, 0]];
+    let there = false;
+    for (const [i, j] of next) for (const [a, b] of [[i! + 1, j!], [i! - 1, j!], [i!, j! + 1], [i!, j! - 1]] as const) {
+      const x = from.x + a / 2, z = from.z + b / 2;
+      if (seen.has(`${a},${b}`) || Math.hypot(a, b) > 130 || !w.world.land.isFree(x, z)) continue;
+      seen.add(`${a},${b}`); next.push([a, b]); there ||= Math.hypot(x - LIGHT_AT.x, z - LIGHT_AT.z) < 1;
+    }
+    expect(there).toBe(true);
+    w.adventure.moveTo(ada, LIGHT_AT.x, LIGHT_AT.z);
+    take();
+    expect(enter()).toBe(true);
     expect(isMistCleared(w.adventure)).toBe(true);
   });
   it('lets you walk again if the server never says so', () => {
