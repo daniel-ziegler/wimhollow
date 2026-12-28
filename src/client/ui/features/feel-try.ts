@@ -381,7 +381,8 @@ export function feelPage(app: App) {
   // Another way needs the page to begin again, because boards, tooltips and pictures were made for the first one.
   const thorn = row('Bramble Thorn', ...(['hits', 'arrow'] as const).map(way => pressed(button(way === 'hits' ? 'Enemies hit you harder' : 'Red arrow, as it was', () => { if ((way === 'arrow') === thornArrow()) return; const to = new URL(linkOf(), location.href); if (way === 'arrow') to.searchParams.set('thorn', 'arrow'); else to.searchParams.delete('thorn'); location.href = to.href; }), () => (way === 'arrow') === thornArrow()))).part;
   const priced = document.createElement('div'); priced.className = 'feel-knobs'; priced.append(sliderLine(pricks, remember)); priced.hidden = thornArrow();
-  patched.prepend(open, thorn, priced, bonuses);
+  const order = button('Patch order, step by step', () => { location.href = '/?test=patches'; });
+  patched.prepend(open, order, thorn, priced, bonuses);
   const slows = document.createElement('div'); slows.className = 'feel-knobs';
   slows.append(sliderLine(slow, remember), more('How every weapon swings', ...[whip, lag, hangs, leap, head].map(k => sliderLine(k, remember))));
   const back = froze === null ? null : button('Put my sliders back', () => { location.href = froze; });

@@ -17,8 +17,10 @@ type Merge = (typeof __MERGED__)[number];
 /** Whether a player can notice it here. */
 export const showsHere = (m: Merge) => m.pages.includes(PAGE);
 const alone = (m: Merge) => showsHere(m) && !m.brings.length && !m.betters && m.n >= SINCE;
+/** Only on the lab copy: what one night brought stands first there, by topic. The Patchwork page, patches, enemies and bosses, how you move and hit, and the rest as always. */
+const LAB: readonly string[] = ['patch-panel', 'patch-snap', 'patch-swap', 'patch-gear', 'patch-order', 'thorns', 'helping-hand', 'new-cub', 'new-fleecer', 'new-moletain', 'new-oompaw', 'new-hive', 'new-imp', 'new-totter', 'new-whirl', 'new-bellstilt', 'new-bellwether', 'gentle-first', 'groups', 'slice', 'thread', 'held-on', 'dash-flows', 'sword-hold', 'over-ground', 'no-jitter', 'bow', 'birch-bow', 'recipe-costs'];
 /** When it was new or last worth another look. What is older than the history stands behind, as in the file. */
-const since = (id: string) => __MERGED__.find(m => m.raises.includes(id))?.at ?? 0;
+const since = (id: string) => LAB.includes(id) ? Number.MAX_SAFE_INTEGER - LAB.indexOf(id) : __MERGED__.find(m => m.raises.includes(id))?.at ?? 0;
 /** The newest first, and only the newest of two lines with one id, which merging can leave behind. This order never changes while the page is open, whatever is tried or answered. */
 export const LIST: readonly ToTry[] = [
   ...__MERGED__.filter(alone).map(m => ({ at: m.at, id: `pr-${m.n}`, name: m.title, line: '', round: 0, old: false, by: m.by, better: '', said: '', sets: false })),
