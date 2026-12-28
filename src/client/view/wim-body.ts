@@ -1,7 +1,7 @@
 // Wim, the small spark, with its glow and the light under it. Becca wants it to be this small one everywhere.
 // view/features/revive.ts uses it for bringing people back, and view/features/companion.ts for the Wim that goes along with you.
 import * as THREE from 'three';
-import { INK_VALUES, ON_GROUND } from './ink';
+import { INK_VALUES, ON_GROUND, PERSON } from './ink';
 import { BLUE, card, FACING, GLOW, LIGHT, PAINT, PALE, PIECES, POOL, rgb, type Loose } from './features/wim';
 import { RIGHT, UP } from './ruin/picture';
 import { LAMPLIGHT, SKY, type Lamp } from './sky';
@@ -32,7 +32,10 @@ export class WimBody {
       const mesh = this.glow(flame, { value: strong }); mesh.position.copy(RIGHT).multiplyScalar(x).addScaledVector(UP, y); mesh.scale.setScalar(size);
     }
     this.blob = this.list(BLOBS); this.long = this.list(BLOBS);
-    this.spark = this.add(this.group, wide, { uniforms: { ...this.colors, uShape: this.whole, uPos: this.list(), uForm: this.list(), uPieces: { value: 0 }, uBlob: this.blob, uLong: this.long, uBlobs: this.blobs }, vertexShader: card('.32'), fragmentShader: SPARK }, 9);
+    const paint = { uniforms: { ...this.colors, uShape: this.whole, uPos: this.list(), uForm: this.list(), uPieces: { value: 0 }, uBlob: this.blob, uLong: this.long, uBlobs: this.blobs }, vertexShader: card('.32'), fragmentShader: SPARK };
+    this.spark = this.add(this.group, wide, paint, 9);
+    // It shows through whatever is in front of it and doesn't open, such as a ruin or a wall, but not through people and creatures.
+    this.spark.add(this.add(this.group, wide, { ...paint, defines: { FAINT: '' }, depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilWriteMask: 0, stencilRef: PERSON, stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc }, 9));
     this.pool = this.onGround();
     this.group.add(flame);
   }

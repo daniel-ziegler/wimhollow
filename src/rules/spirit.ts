@@ -10,13 +10,13 @@ export const ENERGIES: Record<Energy, { name: string; most: number; fights: numb
   blue: { name: 'Blue Spirit', most: 120, fights: 2.5, calm: 20 },
 };
 /** What Shift does with each kind. lasts: how long it goes on, or waits for you. wait: until it can be done again. Milliseconds.
- * yellow: every swing that hits gives back so much. blue: it costs so much, and the next right click is so many times as strong, however long it waits. */
+ * costs: what it takes at once. yellow: every swing that hits gives back so much. blue: the next right click is so many times as strong, however long it waits. */
 export const RELEASES = {
-  yellow: { name: 'Rush', lasts: 4000, wait: 12000, gives: 8 },
+  yellow: { name: 'Rush', lasts: 4000, wait: 12000, costs: 15, gives: 8 },
   blue: { name: 'Surge', wait: 3000, costs: 40, stronger: 3 },
 };
-/** What patches cost each time they do something by themselves: use a piece of gear, burst, repeat a hit, cast a spell, or make the next use of something better. Whatever only passes something on is free. */
-export const COSTS = { uses: 15, bursts: 10, echoes: 10, casts: 15, moment: 5 };
+/** What patches cost each time they do something by themselves: use a piece of gear, burst, repeat a hit or cast a spell. Those have to be connected to the pendant. Whatever only passes something on, or makes the next use of something better, is free. */
+export const COSTS = { uses: 15, bursts: 10, echoes: 10, casts: 15 };
 /** What a Queen Bee gives back when she points at a pendant. */
 export const GIVES = { bee: 10 };
 /** Milliseconds. fight: how long a fight goes on after the last hit, given or taken. */
