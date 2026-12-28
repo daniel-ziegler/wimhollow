@@ -6,6 +6,7 @@ import { isFood } from '../../rules/food';
 import { holds, ITEMS, listItems, type ItemId, type Items } from '../../rules/items';
 import { MADE } from '../../rules/station';
 import { linesOfFood } from './item-effects';
+import { asksInShort, clueRow, wantedDish } from './asks';
 import { picture } from './pictures';
 
 /** has: whether you have the book. learned: what you have learned about cooking. rose: the level that you just reached, until a card said so. heard: called when any of this changes. */
@@ -38,17 +39,18 @@ export function roseText(): string {
 }
 
 function details(id: DishId, bag: Readonly<Items>, cross: string, tick: string): string {
-  const knows = knowsDish(id), rows = listItems(mixOf(id)).map(([item, wanted]) => { const have = bag[item] ?? 0, enough = have >= wanted; return `<li class="${enough ? 'enough' : ''}" data-tip="${item}">${picture(item)}<span>${ITEMS[item].name}</span><b>${have}/${wanted}</b><i>${enough ? tick : ''}</i></li>`; }).join('');
+  const knows = knowsDish(id), wanted = wantedDish(id), rows = listItems(mixOf(id)).map(([item, wanted]) => { const have = bag[item] ?? 0, enough = have >= wanted; return `<li class="${enough ? 'enough' : ''}" data-tip="${item}">${picture(item)}<span>${ITEMS[item].name}</span><b>${have}/${wanted}</b><i>${enough ? tick : ''}</i></li>`; }).join('');
   return `<article class="makes ${knows ? '' : 'unknown'}" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all dishes">${cross}</button>
-    <header>${picture(id)}<div><h3>${knows ? ITEMS[id].name : '? ? ?'}</h3><p>${knows ? `Made ${MADE[DISHES[id].how]}` : 'Not in your book yet'}</p></div></header>
+    <header>${picture(id)}<div><h3>${knows || wanted ? ITEMS[id].name : '? ? ?'}</h3><p>${knows ? `Made ${MADE[DISHES[id].how]}` : 'Not in your book yet'}</p></div></header>
     ${knows ? `<div class="tells"><div class="tip-text">${isFood(id) ? linesOfFood(id).map(line => `<p>${line}</p>`).join('') : ''}</div><ul>${rows}</ul></div>` : ''}
+    ${wanted ? `<div class="ondalo"><p>Ondalo asks for it: “${wanted.says}”</p>${knows ? '' : clueRow(id)}</div>` : ''}
     <p class="where">${!knows ? whereToFind(id) : holds(bag, mixOf(id)) ? 'You have everything. Make it at a cooking station.' : 'Make it at a cooking station.'}</p></article>`;
 }
 export function cookingPage(bag: Readonly<Items>, shown: DishId | null, cross: string, tick: string): string {
   const ids = [...DISH_IDS].sort((a, b) => Number(knowsDish(b)) - Number(knowsDish(a)));
   const pocket = (id: DishId) => {
     const knows = knowsDish(id);
-    return `<button type="button" class="pocket ${knows ? holds(bag, mixOf(id)) ? 'ready' : '' : 'unknown'} ${shown === id ? 'picked' : ''}" data-at="dish-${id}" data-dish="${id}" aria-pressed="${shown === id}">${picture(id)}<span>${knows ? ITEMS[id].name : '?'}</span></button>`;
+    return `<button type="button" class="pocket ${knows ? holds(bag, mixOf(id)) ? 'ready' : '' : 'unknown'} ${shown === id ? 'picked' : ''}" data-at="dish-${id}" data-dish="${id}" aria-pressed="${shown === id}">${picture(id)}<span>${knows || wantedDish(id) ? ITEMS[id].name : '?'}</span>${wantedDish(id) ? '<em>Wanted</em>' : ''}</button>`;
   };
-  return `<section class="recipes dishes whole-names ${shown ? 'opened' : ''}"><div class="top"><h2>Cooking</h2>${cookSign(null)}</div><div class="pockets">${ids.map(pocket).join('')}</div>${shown ? details(shown, bag, cross, tick) : '<p class="makes none">Click a dish to see what goes in.</p>'}</section>`;
+  return `<section class="recipes dishes whole-names ${shown ? 'opened' : ''}"><div class="top"><h2>Cooking</h2>${cookSign(null)}</div><div class="pockets">${ids.map(pocket).join('')}</div>${shown ? details(shown, bag, cross, tick) : asksInShort(bag) || '<p class="makes none">Click a dish to see what goes in.</p>'}</section>`;
 }

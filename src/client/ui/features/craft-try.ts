@@ -154,6 +154,6 @@ export function craftPage(app: App) {
       }, 300);
     },
     changed: mark,
-    frame() { document.body.classList.toggle('in-bag', !!document.querySelector('#bag:not([hidden]), #bench:not([hidden])')); },
+    frame() { document.body.classList.toggle('in-bag', !!document.querySelector('#bag:not([hidden]), #bench:not([hidden]), #wares:not([hidden])')); },
   };
 }

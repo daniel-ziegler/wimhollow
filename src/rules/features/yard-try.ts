@@ -16,9 +16,10 @@ import { setSkill, skillOf, writeBook } from './cooking';
 import { farming } from './farming';
 import { BACK_AFTER_MS } from './gathering';
 import { wish as fromRocks } from './mining';
+import { hastenRequests } from './requests';
 
 /** What people use, and where it stands: so many tiles to the right of the middle, and so many up the screen. */
-const STATIONS: readonly (readonly [kind: ThingKind, right: number, up: number, state?: { step: number }])[] = [['workbench', 0, 3.2], ['storage_chest', 2.4, 3], ['cooking_fire', -2.6, 2.2, { step: 4 }]];
+const STATIONS: readonly (readonly [kind: ThingKind, right: number, up: number, state?: { step: number }])[] = [['workbench', 0, 3.2], ['storage_chest', 2.4, 3], ['cooking_fire', -2.6, 2.2, { step: 4 }], ['trader', -5.5, 0.9]];
 /** Kinds that change by themselves after a while, and so can be hurried. */
 const GROWS: readonly ThingKind[] = ['planter', 'pickup', 'ore_rock', 'gem_plant', ...WILD_KINDS];
 
@@ -66,6 +67,7 @@ function hasten(adventure: Adventure, ms: number) {
     if (until > now || wet > now) adventure.change(thing, { ...(until > 0 && { until: until - ms }), ...(wet > 0 && { wet: wet - ms }) });
   }
   hastenTrees(adventure, ms);
+  hastenRequests(adventure, ms);
 }
 /** Longer than anything takes. */
 const LONG = 48 * 3600_000;

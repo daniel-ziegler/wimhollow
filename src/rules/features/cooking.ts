@@ -3,7 +3,7 @@
 import type { Adventure, Note } from '../adventure';
 import { PLAYER_RADIUS, USE_REACH, USE_SLACK } from '../config';
 import { boostOf, cookLevel, TEACHES, type Skill } from '../cooks';
-import { COOK_MS, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, isDishId, isIngredient, isPart, mixKey, pairOf, plainPart, POT, SEASONING, shining, type Book, type DishId, type Ingredient, type PageFrom, type Part } from '../dishes';
+import { COOK_MS, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, isDishId, isIngredient, isPart, isPlatter, mixKey, pairOf, plainPart, POT, SEASONING, shining, type Book, type DishId, type Ingredient, type PageFrom, type Part } from '../dishes';
 import type { FoodId } from '../food';
 import { listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
@@ -50,16 +50,25 @@ const near = (fire: Thing, player: Player) => farFrom(fire, player) <= USE_REACH
 
 /** A page of a recipe from this place that nobody knows yet, at random. For bosses, chests and other finds. Returns what it was, or null if there is none left. */
 export function findPage(adventure: Adventure, from: PageFrom): DishId | null {
-  const book = bookOf(adventure), left = DISH_IDS.filter(id => DISHES[id].page === from && !book.made.includes(id) && !book.pages.includes(id));
-  const dish = left[Math.floor(adventure.random() * left.length)];
+  const left = unknown(adventure).filter(id => DISHES[id].page === from);
+  return foundPage(adventure, left[Math.floor(adventure.random() * left.length)]);
+}
+const unknown = (adventure: Adventure) => { const book = bookOf(adventure); return DISH_IDS.filter(id => !book.made.includes(id) && !book.pages.includes(id)); };
+/** A page that somebody gives away: first of a mix that no page in the world tells of, and then of one that people find while they explore. What bosses have stays theirs. */
+export function anyPage(adventure: Adventure): DishId | null {
+  const left = unknown(adventure).filter(id => !isPlatter(id));
+  return foundPage(adventure, left.find(id => !DISHES[id].page) ?? left.find(id => DISHES[id].page === 'forest' || DISHES[id].page === 'hollow'));
+}
+function foundPage(adventure: Adventure, dish: DishId | undefined): DishId | null {
   if (!dish) return null;
+  const book = bookOf(adventure);
   writeBook(adventure, { ...book, pages: [...book.pages, dish] });
   adventure.news('cooking', { page: dish });
   return dish;
 }
 
 /** This person has the recipe book from now on, with the easy dishes in it. Returns whether that is new. */
-function giveBook(adventure: Adventure, player: Player): boolean {
+export function giveBook(adventure: Adventure, player: Player): boolean {
   if (adventure.recall(hasOf(adventure, player))) return false;
   const book = bookOf(adventure), more = BASICS.filter(id => !book.made.includes(id) && !book.pages.includes(id));
   if (more.length) writeBook(adventure, { ...book, pages: [...book.pages, ...more] });
@@ -106,6 +115,11 @@ type Seasoned = Partial<Record<ItemId, Ingredient[]>>;
 function season(adventure: Adventure, player: Player, item: ItemId, many: number, with_: Ingredient) {
   const key = seasonedOf(adventure, player), all = (adventure.recall(key) ?? {}) as Seasoned;
   adventure.remember(key, { ...all, [item]: [...(all[item] ?? []), ...Array.from({ length: many }, () => with_)].slice(-20) } as unknown as Note);
+}
+/** This person gave some of this dish away. The plain ones go first, so what is written down only gets shorter once fewer are left. */
+export function lessSeasoned(adventure: Adventure, player: Player, item: ItemId) {
+  const key = seasonedOf(adventure, player), all = adventure.recall(key) as Seasoned | undefined, has = all?.[item], left = adventure.bag(player)[item] ?? 0;
+  if (has && has.length > left) adventure.remember(key, { ...all, [item]: has.slice(0, left) } as unknown as Note);
 }
 /** What is on the dish that this person eats now, or null. */
 export function seasoningOn(adventure: Adventure, player: Player, item: FoodId): Ingredient | null {
