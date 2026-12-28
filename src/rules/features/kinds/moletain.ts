@@ -42,22 +42,22 @@ export const MOLETAIN: Kind = {
   think,
 };
 
-function slap(imp: Imp, { adventure, who, sees, full, blow }: KindStep) {
+function slap(imp: Imp, { adventure, who, sees, full, blow, reach, haste }: KindStep) {
   const { memory } = imp, { row, fence } = DIG, { now } = adventure;
   if (who && imp.hp < full * fence.below && now >= (memory.fence ?? 0)) {
     const toward = Math.atan2(imp.x - who.x, imp.z - who.z);
     memory.fence = now + fence.again; memory.up = DIG.quick;
-    raise(adventure, imp, Array.from({ length: fence.count }, (_, i) => { const a = toward + (i / (fence.count - 1) * 2 - 1) * fence.arc; return { x: who.x + Math.sin(a) * fence.radius, z: who.z + Math.cos(a) * fence.radius }; }), fence.warns, 0, blow(CRAGS.stone.damage));
+    raise(adventure, imp, Array.from({ length: fence.count }, (_, i) => { const a = toward + (i / (fence.count - 1) * 2 - 1) * fence.arc; return { x: who.x + Math.sin(a) * fence.radius, z: who.z + Math.cos(a) * fence.radius }; }), fence.warns / haste, 0, blow(CRAGS.stone.damage));
     return;
   }
   memory.up = DIG.up;
   const places = Array.from({ length: row.count }, (_, i) => {
     // Not quite in a straight line.
-    const d = row.first + i * row.apart, side = (i % 2 ? 1 : -1) * 0.14;
+    const d = row.first + i * row.apart * reach, side = (i % 2 ? 1 : -1) * 0.14;
     return { x: imp.x + Math.sin(imp.dir) * d + Math.cos(imp.dir) * side, z: imp.z + Math.cos(imp.dir) * d - Math.sin(imp.dir) * side };
   }), end = places.findIndex(at => !sees(at));
   // It ends at the edge of a cliff or a wall.
-  raise(adventure, imp, end < 0 ? places : places.slice(0, end), row.warns, row.each, blow(CRAGS.stone.damage));
+  raise(adventure, imp, end < 0 ? places : places.slice(0, end), row.warns / haste, row.each, blow(CRAGS.stone.damage));
 }
 
 function think(imp: Imp, step: KindStep): boolean {
@@ -83,7 +83,7 @@ function think(imp: Imp, step: KindStep): boolean {
       return true;
     case 'slap':
       slow(14);
-      if (!memory.slammed && t >= DIG.slam.after) { memory.slammed = 1; for (const p of adventure.players.values()) if (far(p) < DIG.slam.reach && Math.abs(wrap(to(p) - imp.dir)) < DIG.slam.arc && step.may(p) && sees(p)) step.hurt(p, DIG.slam.damage, DIG.slam.push); }
+      if (!memory.slammed && t >= DIG.slam.after) { memory.slammed = 1; for (const p of adventure.players.values()) if (far(p) < DIG.slam.reach * step.reach && Math.abs(wrap(to(p) - imp.dir)) < DIG.slam.arc && step.may(p) && sees(p)) step.hurt(p, DIG.slam.damage, DIG.slam.push); }
       if (t >= DIG.slaps) set('tired');
       return true;
     // It turns to you, but slowly.

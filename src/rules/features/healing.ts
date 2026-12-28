@@ -12,7 +12,7 @@ import { wrap, type Imp } from './imps';
 import { isRaised } from './shield';
 import { far as gap } from '../numbers';
 
-/** One cast is three pulses, at these moments. The last one gives the glow. A press starts the beam and another one stops it: until then the browser asks for one cast after the other (`channel` in client/fight.ts). */
+/** One cast is three pulses, at these moments. The last one gives the glow. The beam is on for as long as the button is held: until then the browser asks for one cast after the other (`channel` in client/fight.ts). */
 export const STAFF = {
   pulses: [{ at: 450, heals: 4, damage: 6 }, { at: 950, heals: 4, damage: 6 }, { at: 1550, heals: 8, damage: 10 }],
   /** What part of the health you get if you heal yourself. */
@@ -56,6 +56,10 @@ export type HealingNews =
   /** Someone's Balm Leaf did its work for these people, also for those who had full health. */
   | { balm: number; to: number[] }
   | { glow: number; ms: number }
+  /** The garden of 8 Life tags did its work around someone, for these people. */
+  | { garden: number; reach: number; to: number[] }
+  /** The flowers of 4 Life tags burst around someone. */
+  | { flowers: number; reach: number }
   /** How everyone is, when somebody's health changed. */
   | { well: [who: number, health: number, most: number][] };
 
@@ -94,6 +98,8 @@ export function neediest(adventure: Adventure, at: { x: number; z: number }, rea
   const share = (p: Player) => { const { health, most } = healthOf(adventure, p); return health / most; };
   return [...adventure.players.values()].filter(p => !without.includes(p) && !isDown(adventure, p) && gap(p, at) <= reach).sort((a, b) => share(a) - share(b) || gap(a, at) - gap(b, at))[0];
 }
+export const showGarden = (adventure: Adventure, player: Player, reach: number, to: readonly Player[]) => tell(adventure, { garden: player.id, reach, to: to.map(p => p.id) });
+export const showFlowers = (adventure: Adventure, player: Player, reach: number) => tell(adventure, { flowers: player.id, reach });
 /** The Balm Leaf: whoever uses the piece it is attached to, and friends around `at`. much: with its Efficacy. */
 export function balm(adventure: Adventure, player: Player, at: { x: number; z: number } = player, much = 1) {
   const to = [...adventure.players.values()].filter(p => (p === player || gap(p, at) <= BALM.reach) && !isDown(adventure, p));
@@ -238,7 +244,7 @@ export const healing: Feature = {
     for (const [healer, { to }] of [...mine.kept]) if (to === player) stop(adventure, healer, true);
     mine.touches = mine.touches.filter(t => t.player !== player);
   },
-  /** Whoever presses again stops their beam. */
+  /** Whoever lets go stops their beam. */
   ask(adventure, player, { stop: stops }) { if (stops === true) stop(adventure, player); },
   step(adventure) {
     const mine = healingIn(adventure), { now } = adventure;

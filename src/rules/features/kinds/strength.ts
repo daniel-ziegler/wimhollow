@@ -29,5 +29,5 @@ export function threatOf(kind: Kind, plain: number, gear: boolean): number {
   if (!power) return plain;
   const lasts = tougher(kind, gear) / place(kind, gear).health, hits = kind.damage ? blowOf(kind, kind.damage, gear) / blowOf({ ...kind, power: undefined }, kind.damage, gear) : power.damage;
   const tricks = 1 + 0.15 * (power.stubborn + power.together) + 0.1 * power.slips + 0.5 * power.leads + 0.02 * power.spots;
-  return Math.round(plain * (lasts * hits) ** 0.8 * power.speed / Math.sqrt(power.rest) * tricks * 10) / 10;
+  return Math.round(plain * (lasts * hits) ** 0.8 * power.speed * power.haste / Math.sqrt(power.rest) * tricks * 10) / 10;
 }

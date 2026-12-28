@@ -105,7 +105,7 @@ export function feelPage(app: App) {
   const froze = frozeBefore() && ['tune', 'foe', 'rank', 'spread', 'slow', 'stacks'].some(name => query.has(name)) ? location.href : null;
   if (!froze) { readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); }
   if (query.has('slow') && !froze) slowdown.now = Math.min(2, Math.max(0, Number(query.get('slow')) || 0));
-  WHIP.on = query.get('whip') !== 'off'; SMASHES.second = query.get('smash') === 'second';
+  WHIP.on = query.get('whip') !== 'off'; SMASHES.best = query.get('smash') !== 'first';
   if (query.has('whip') && WHIP.on) WHIP.much = Math.min(2, Math.max(0, Number(query.get('whip')) || 0));
   if (query.has('lag')) WHIP.lag = Math.min(2, Math.max(0, Number(query.get('lag')) || 0));
   if (query.has('hangs')) HANGS.back = Math.min(4.2, Math.max(2, Number(query.get('hangs')) || HANGS.back));
@@ -281,7 +281,7 @@ export function feelPage(app: App) {
     return pressed(b, () => !!feel.turns?.includes(turn));
   })).part);
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${SMASHES.second ? '&smash=second' : ''}${walks ? '' : '&walk=today'}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${SMASHES.best ? '' : '&smash=first'}${walks ? '' : '&walk=today'}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0, told: (() => void) | null = null;
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.on ? WHIP.much : 'today', walk: walks ? 'new' : 'today', reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', tiers: rankMoves() || 'as in the game', shows: waysText(), mix: mixText() || 'as in the game' }));
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
@@ -315,12 +315,12 @@ export function feelPage(app: App) {
   /** Everything about moving can be compared with how it was. */
   const moving = inside(
     row('Swings', pressed(button('New', () => { WHIP.on = true; mark(); }), () => WHIP.on), pressed(button('As before', () => { WHIP.on = false; mark(); }), () => !WHIP.on)).part,
-    row('Wooden Sword’s smash', pressed(button('The first', () => { SMASHES.second = false; mark(); }), () => !SMASHES.second), pressed(button('Body leads a little', () => { SMASHES.second = true; mark(); }), () => SMASHES.second)).part,
+    row('Wooden Sword’s smash', pressed(button('The first', () => { SMASHES.best = false; mark(); }), () => !SMASHES.best), pressed(button('Best of both', () => { SMASHES.best = true; mark(); }), () => SMASHES.best)).part,
     row('Walk, stop and dash', pressed(button('New', () => { walks = true; mark(); }), () => walks), pressed(button('As before', () => { walks = false; mark(); }), () => !walks)).part);
   const sends = handOver({
     linkOf, changed: () => remember(),
     moved: () => [...[slow, whip, lag, hangs, leap, head, ...hitKnobs(), ...windKnobs()].filter(isMoved), ...movedKnobs(), ...reactMoved(), ...stackMoved(), ...rankKnobsMoved(), ...spreadMoved(), ...mixMoved()],
-    words: () => [...inWords('', [slow, whip, lag, hangs, leap, head]), ...(WHIP.on ? [] : ['Swings: as before']), ...(SMASHES.second ? ['Wooden Sword’s smash: body leads a little'] : []), ...(walks ? [] : ['Walk, stop and dash: as before']), ...movedWords(), ...reactWords(), ...stackWords(), ...rankMoved(), ...spreadWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
+    words: () => [...inWords('', [slow, whip, lag, hangs, leap, head]), ...(WHIP.on ? [] : ['Swings: as before']), ...(SMASHES.best ? [] : ['Wooden Sword’s smash: the first']), ...(walks ? [] : ['Walk, stop and dash: as before']), ...movedWords(), ...reactWords(), ...stackWords(), ...rankMoved(), ...spreadWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
   });
   patched.append(open);
   const slows = document.createElement('div'); slows.className = 'feel-knobs';
@@ -328,9 +328,12 @@ export function feelPage(app: App) {
   const back = froze === null ? null : button('Put my sliders back', () => { location.href = froze; });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...(back ? [back] : []), slows, knobs.element) });
   foot(sends.element); told = sends.again;
-  const [singles, windy, changed] = ELEMENT_BOARDS.map((ids, i) => row(['One element', 'Two or more at once', 'Patches that change them'][i]!, ...ids.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part);
+  // One element goes on whatever weapon you hold. The others are whole boards with gear of their own.
+  const only = (e: GearElement) => { const { board: _, ...rest } = wish; wear({ ...rest, turns: [`${e}.weapon`] }); };
+  const singles = row('One element, on your weapon', ...ELEMENT_IDS.map(e => pressed(button(sewnName(`only_${e}`), () => only(e)), () => feel.board === `only_${e}` || !feel.board && feel.turns?.length === 1 && feel.turns[0] === `${e}.weapon`))).part;
+  const [windy, changed] = ELEMENT_BOARDS.slice(1).map((ids, i) => row(['Two or more at once', 'Patches that change them'][i]!, ...ids.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part);
   // Elements put stacks on enemies only with the newer kind of gear.
-  if (SPIRIT.on) section({ id: 'elements', name: 'Elements', side: 'right', element: inside(singles!, windy!, changed!, stacked.element) });
+  if (SPIRIT.on) section({ id: 'elements', name: 'Elements', side: 'right', element: inside(singles, windy!, changed!, stacked.element) });
   section({ id: 'moving', name: 'Moves, new and before', side: 'right', element: moving });
   section({ id: 'wind', name: 'Wind of swings and slams', side: 'right', element: inside(flames, winds[0]!.part, mixed) });
   section({ id: 'mix', name: 'Mix anything', side: 'right', element: mixes.element });

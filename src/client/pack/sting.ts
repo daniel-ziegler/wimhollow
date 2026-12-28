@@ -50,7 +50,7 @@ export class Sting {
 
   private flash(color: string, power: number) { for (const f of this.flashes) { f.color.set(color); f.opacity = power; f.visible = true; } }
 
-  pose(imp: SeenImp, now: number, seconds: number, ail: Ail | undefined, /** Lightning stunned it, if anything did. */ shocked = true) {
+  pose(imp: SeenImp, now: number, seconds: number, ail: Ail | undefined, /** Lightning stunned it, if anything did. */ shocked = true, /** Fire shows on it as a look of its own, see worn.ts. */ worn = false) {
     const { group } = this.figure, stunned = imp.state === 'stunned', dead = imp.state === 'dead';
     group.scale.divide(this.own); group.rotation.z -= this.roll; this.own.set(1, 1, 1); this.roll = 0;
     if (this.was && !stunned) this.freed = now;
@@ -86,7 +86,7 @@ export class Sting {
     }
     if (faint > 0 && twitch < ZAP.current) { // The current runs over it once.
       shown = true; u.uZap!.value = 1; u.uLevel!.value = twitch < ZAP.flashes ? ZAP.flash : 0; u.uSeed!.value = Math.floor(now / 60) % 97 + imp.id; u.uColors!.value = [l.deep, l.middle, l.bright, l.core].map(linear);
-    } else if (!stunned && ail && now < ail.burnt) { // It smolders, and shivers a little.
+    } else if (!stunned && !worn && ail && now < ail.burnt) { // It smolders, and shivers a little.
       const long = ail.burnt - ail.burn, q = clamp(burning / long), k = clamp((burning - 110) / 90) * (1 - smooth(q));
       this.roll += Math.sin(burning / 58) * 0.03 * k;
       shown = true; u.uZap!.value = 0; u.uSolid!.value = 0.88; u.uLevel!.value = 0.95 * Math.min(1, burning / 110) * (1 - clamp((q - 0.45) / 0.55) ** 1.4); u.uColors!.value = ['#2a1722', '#4a2a2e', f.middle, f.bright].map(linear);
