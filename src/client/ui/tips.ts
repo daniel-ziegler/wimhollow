@@ -25,6 +25,7 @@ import { FIRE, LIFE, LIGHTNING, TWICE } from '../../rules/features/elements';
 import { BORROW } from '../../rules/features/buckle';
 import { BALM, SICKLE, STAFF, WAVES_OF_LIGHT } from '../../rules/features/healing';
 import { MOMENT } from '../../rules/features/between';
+import { FINALE } from '../../rules/features/finale';
 import { KEEN } from '../../rules/features/keen';
 import { CHAIN, PIECES, PRICE, REACH, roomOf, SWARM, type Change } from '../../rules/patchwork';
 import { BETTER as WOOD_FINDS, AXES } from '../../rules/chopping';
@@ -83,7 +84,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   ladybird: 'A small bonus for two pieces, with no penalty.', shy_snail: 'Patchworks with empty pockets.', queen_bee: 'Using long cooldowns more often.', firefly: 'Using your gear in turns.', balm_leaf: 'Healing without a healing weapon.',
   acorn_rattle: 'Tanks. Turned over, for healers and fighters whom enemies should leave alone.', bluebell: 'Tanks and anyone who fights close to friends.', beehive: 'Patchworks with several bugs.', sun_button: 'Making everything that one piece of gear or one patch does stronger, with no penalty.', sunflower: 'Gear and strong patches close together.', hot_coal: 'Several pieces of gear close together.',
   woodpecker: 'Starting chains with fast weapons.', crow_feather: 'Starting chains in fights with many small enemies.', hedgehog: 'Tanks who start chains.', slingshot: 'Using your pendant or off-hand without pressing a button.', firecracker: 'Enemies all around you.', echo_shell: 'Chains with weapons that hit hard.', domino: 'Setting off several patches at once.', snowball: 'Long chains, near their start.', jam_jar: 'Chains that begin often, for one strong burst.',
-  mosquito: 'Staying alive while you attack.', stag_beetle: 'Finishing big enemies and bosses sooner.', lucky_penny: 'Heavy hits.', dragonfly: 'Making two pieces of gear faster, with no penalty.', pocket_watch: 'Using your off-hand, boots and pendant more often.',
+  mosquito: 'Staying alive while you attack.', stag_beetle: 'Finishing big enemies and bosses sooner.', lucky_penny: 'Heavy hits.', spinning_top: 'Weapons whose last hit is the best one.', dragonfly: 'Making two pieces of gear faster, with no penalty.', pocket_watch: 'Using your off-hand, boots and pendant more often.',
   candle: 'Patchworks full of Fire.', storm_kite: 'Patchworks full of Lightning.', seedling: 'Patchworks full of Life.', rainbow_ribbon: 'Getting to the next bonus of several Tags.',
   cloth_heart: 'Surviving more hits.', quilted_heart: 'Surviving more hits.', gem_heart: 'Surviving more hits.',
   planter: 'Growing a single plant.', garden_plot: 'Growing a lot with less watering.', cooking_fire: 'Turning crops into food that heals more.', stone_wall: 'A yard that keeps the night out.', lantern: 'A yard that keeps the night out.', chopping_table: 'Star berry salads, without a fire.', pail: 'Faster harvests.', pick_stone: 'Your first pickaxe.', pick_amber: 'Faster mining.', pick_silver: 'The fastest mining, and rare gems.', axe_stone: 'Your first axe.', axe_amber: 'Purple wood.', axe_silver: 'Birch wood from the Birch Grove.',
@@ -158,6 +159,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   mosquito: bug('mosquito', '', row('gains', 'Main hand in front', `+${percent(keen('mosquito').steals!)} Life Steal`)),
   stag_beetle: bug('stag_beetle', '', row('gains', 'Main hand in front', `+${percent(keen('stag_beetle').finishes!)} damage to enemies below ${percent(KEEN.low)} health`)),
   lucky_penny: charm('lucky_penny', '', row('gains', 'Main hand in front', `${percent(keen('lucky_penny').crits!)} chance of a Critical Hit`)),
+  spinning_top: charm('spinning_top', '', row('gains', 'Main hand in front', `one more hit at the end of its combo: its last hit again, with ${signed(FINALE.power)} damage and healing and ${signed(FINALE.reach - 1)} range`), aside('A second Spinning Top adds another hit, stronger still.')),
   dragonfly: bug('dragonfly', '', row('gains', 'Gear at both ends', `${by('dragonfly', 'quicker')} Speed`)),
   pocket_watch: charm('pocket_watch', '', row('gains', 'You', `all cooldowns ${percent(PIECES.pocket_watch!.cools!)} shorter`)),
   // They go by the tags on the patchwork, see gains.ts.

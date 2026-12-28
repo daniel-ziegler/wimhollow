@@ -8,7 +8,7 @@ import type { Element } from '../../pack/look';
 import { clamp } from '../../../rules/numbers';
 import { bowOf, type SeenArrow } from '../../bow';
 import { elementsOf } from '../../elements';
-import { fightOf, type Swing } from '../../fight';
+import { fightOf, msOf, whenOf, type Swing } from '../../fight';
 import type { Game } from '../../game';
 import { Ribbon } from '../../pack/vine';
 import { tuned } from '../../tune';
@@ -142,7 +142,7 @@ function live(game: Game): Scene {
     const arrows = ways.map((way, i) => {
       const beside = birch ? (i - (count - 1) / 2) * BOW.beside : 0, x = at.x + Math.cos(way) * beside, z = at.z - Math.sin(way) * beside;
       let far = 0; while (far < reach && !game.land.stopsShot(x + Math.sin(way) * (far + 0.1), z + Math.cos(way) * (far + 0.1), 0.06)) far += 0.1;
-      const a = made({ id: --mine, by: who, element, ray, sure: 0, x, z, dir: way, far, at: swing.at + looseAt(weapon, move) / swing.quick, through: ray ? 99 : 0, lies: BOW.fades });
+      const a = made({ id: --mine, by: who, element, ray, sure: 0, x, z, dir: way, far, at: whenOf(swing, looseAt(weapon, move)), through: ray ? 99 : 0, lies: BOW.fades });
       // Those of a fan lie on the string the other way around than they are counted.
       const spot = from.length ? from.reduce((best, o) => (Math.abs(Math.sin(Math.atan2(o.way.x, o.way.z) - way)) < Math.abs(Math.sin(Math.atan2(best.way.x, best.way.z) - way)) ? o : best)) : null;
       if (spot) setOff(a, (birch && count > 1 ? from[i]! : spot).tip, 0);
@@ -162,7 +162,7 @@ function live(game: Game): Scene {
       if (m.t === 'shot') {
         const swing = fight.swings.get(m.by);
         // Where the server is a moment ahead, for example when you play alone, they leave the string right now.
-        if (swing && !loosed.has(swing) && kinOf(swing.weapon) === 'willow_bow' && (now - swing.at) * swing.quick > looseAt(swing.weapon, swing.move) - EARLY) { loosed.add(swing); ready.set(m.by, 0); loose(m.by, swing); }
+        if (swing && !loosed.has(swing) && kinOf(swing.weapon) === 'willow_bow' && msOf(swing, now) > looseAt(swing.weapon, swing.move) - EARLY) { loosed.add(swing); ready.set(m.by, 0); loose(m.by, swing); }
         const mid = m.arrows[Math.floor(m.arrows.length / 2)]!, [, x, z, dir] = mid, ray = m.kind === 'ray', known = waiting.findIndex(w => w.by === m.by && now - w.at < ALONE && w.arrows.length === m.arrows.length);
         // Someone else may have gone on aiming while they drew.
         if (swing && m.by !== game.you) { swing.dir = dir; fight.looks.set(m.by, dir); }
@@ -176,7 +176,7 @@ function live(game: Game): Scene {
           return;
         }
         // This browser didn't see the string go, for example because they dashed meanwhile.
-        const left = swing ? swing.at + looseAt(swing.weapon, swing.move) / swing.quick : now, began = now - left >= 0 && now - left < 130 ? left : now, look: Look = m.element ?? (ray ? 'honey' : 'none');
+        const left = swing ? whenOf(swing, looseAt(swing.weapon, swing.move)) : now, began = now - left >= 0 && now - left < 130 ? left : now, look: Look = m.element ?? (ray ? 'honey' : 'none');
         if (swing) loosed.add(swing);
         for (const [id, x, z, dir, far] of m.arrows) state.arrows.push(made({ id, by: m.by, element: m.element, ray, sure: now, x, z, dir, far, at: began, through: m.through ?? 0, lies: m.lies }));
         burst(look, now, x, z, dir, (ray ? 2 : m.kind === 'fan' ? 1.25 : 0) * paceOf(m.by).snap);
@@ -202,7 +202,7 @@ function live(game: Game): Scene {
       /** An arrow with its tip here, pointing this way. An arrow looks the same on the string, on its way and in whoever it hits, so that you can follow it. */
       const put = (look: Look, at: THREE.Vector3, way: THREE.Vector3, long = 1, thick = long) => (look === 'none' ? still : bright.get(look)!).push(new THREE.Matrix4().compose(at.clone().addScaledVector(way, -LONG * long), turn.setFromUnitVectors(UP, way), one.set(thick, long, thick)));
 
-      for (const [who, swing] of fight.swings) if (!loosed.has(swing) && kinOf(swing.weapon) === 'willow_bow' && fight.busy(who, now) && !fight.down.has(who) && (now - swing.at) * swing.quick >= looseAt(swing.weapon, swing.move)) { loosed.add(swing); ready.set(who, 0); loose(who, swing); }
+      for (const [who, swing] of fight.swings) if (!loosed.has(swing) && kinOf(swing.weapon) === 'willow_bow' && fight.busy(who, now) && !fight.down.has(who) && msOf(swing, now) >= looseAt(swing.weapon, swing.move)) { loosed.add(swing); ready.set(who, 0); loose(who, swing); }
       for (const w of [...waiting]) if (now - w.at > ALONE) waiting.splice(waiting.indexOf(w), 1);
       state.arrows = state.arrows.filter(a => (a.sure || now - a.at < ALONE) && !(a.until && now >= a.until));
 
@@ -244,7 +244,7 @@ function live(game: Game): Scene {
 
       // What lies on the string. The string itself is drawn with the bow, see people.ts. The next arrow is there again as soon as the hand is, and stays there between two shots.
       for (const person of game.people.values()) {
-        const swing = fight.swings.get(person.id), bow = !!person.holds && kinOf(person.holds) === 'willow_bow' && person.drawn >= 1, busy = !!swing && fight.busy(person.id, now), ms = swing ? (now - swing.at) * swing.quick : 1e9, goes = swing ? looseAt(swing.weapon, swing.move) : 0, draws = busy && ms < goes && !loosed.has(swing);
+        const swing = fight.swings.get(person.id), bow = !!person.holds && kinOf(person.holds) === 'willow_bow' && person.drawn >= 1, busy = !!swing && fight.busy(person.id, now), ms = swing ? msOf(swing, now) : 1e9, goes = swing ? looseAt(swing.weapon, swing.move) : 0, draws = busy && ms < goes && !loosed.has(swing);
         const next = draws || !!swing && ms > goes + (moveIn(swing.weapon, swing.move).time - goes) * 0.85 && (person.pose?.blade?.loose ?? 0) < 0.3, was = ready.get(person.id) ?? 0, much = clamp(was + (next ? 1 : -1) * seconds / 0.08);
         if (!bow) { ready.delete(person.id); continue; }
         ready.set(person.id, much);

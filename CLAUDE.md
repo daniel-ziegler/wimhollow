@@ -174,6 +174,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Chains of patches that set each other off, only in the world `gear` | `chains.ts` | `between.ts` | `between.ts`, the row of chips in `feel-try.ts` |
 | Ghosts of you that do whatever acts for free (echoes, the Slingshot), only in the world `gear`. Call `strike()` for anything new of that kind | `echoes.ts` | `echoes.ts` | |
 | Tags: what 2, 4 and 8 of Fire, Lightning or Life on the patchwork bring, only in the world `gear` | `tags.ts`, counted in `../patchwork.ts` | | `ui/tags.ts`, and `ui/gains.ts` for all that a patchwork gives |
+| The Spinning Top: one more, bigger hit at the end of any weapon's combo, only in the world `gear` | `finale.ts`, `moveIn` in `combat.ts` | `finale.ts` | |
 | Life Steal, critical hits and finishing blows from patches, only in the world `gear` | `keen.ts` | | |
 | Tank and healer, only in the world `gear`: grudges, taunt, shield, healing weapons | `grudges.ts`, `shield.ts`, `guard.ts`, `healing.ts`, `glow.ts` | `guard.ts`, `healing.ts` | |
 | What an item that left the game was made of, given back | `../gone-items.ts`, `given-back.ts` | | |

@@ -10,7 +10,7 @@ import { wideAt } from '../../../rules/features/cloud-staff';
 import { LIGHT_GOES } from '../../../rules/features/healing';
 import { FEATHER, TOLL } from '../../../rules/features/tiers';
 import { elementsOf } from '../../elements';
-import { fightOf } from '../../fight';
+import { fightOf, msOf, whenOf } from '../../fight';
 import { BossLightning } from './boss-lightning';
 import type { Game, Person } from '../../game';
 import { mixOf } from '../../makings/mix';
@@ -227,7 +227,7 @@ function live(game: Game): Scene {
       shown = 0; const passed = Math.min(100, now - was);
       // The feather leaves with the stab itself. The server tells about it only a moment after the blade is out, which looks late.
       for (const [who, s] of fight.swings) {
-        const person = game.people.get(who), since = (now - s.at) * s.quick - moveIn('moonsliver', LAST).contact + PLUMES.early;
+        const person = game.people.get(who), since = msOf(s, now) - moveIn('moonsliver', LAST).contact + PLUMES.early;
         if (s.weapon !== 'moonsliver' || s.move !== LAST || since < 0 || since > 150 || struck.has(s) || !person) continue;
         struck.add(s);
         const { x, z } = who === game.you ? game.position : person.shown;
@@ -236,7 +236,7 @@ function live(game: Game): Scene {
       }
       // Light flashes off the Silver Staff where it strikes. With lightning in it, sparks fly off both its ends while it whirls.
       for (const [who, s] of fight.swings) {
-        const ms = (now - s.at) * s.quick, person = game.people.get(who);
+        const ms = msOf(s, now), person = game.people.get(who);
         if (s.weapon !== 'storm_staff' || s.move > 5 || !person?.pose) continue;
         // Each blow flashes where it strikes, which is the back end in the second half of the twirl.
         const since = ms - moveIn('storm_staff', s.move).contact, end = s.move === 3 ? -1 : 1, sparks = jumpy(elementIn(who));
@@ -316,7 +316,7 @@ function live(game: Game): Scene {
       // The drop in the wand's hoop fills with light before each wave, and draws in sparkles for the large one. It flashes as the wave leaves, and goes out softly.
       for (const [who, s] of fight.swings) {
         const person = game.people.get(who); if (s.weapon !== 'cloud_staff' || !person?.pose) continue;
-        const ms = (now - s.at) * s.quick, { contact, time } = moveIn('cloud_staff', s.move), large = s.move ? 1 : 0, wound = clamp(ms / contact), much = ms < contact ? wound ** 1.5 : 1 - clamp((ms - contact) / (time - contact) * 1.6); if (much <= 0) continue;
+        const ms = msOf(s, now), { contact, time } = moveIn('cloud_staff', s.move), large = s.move ? 1 : 0, wound = clamp(ms / contact), much = ms < contact ? wound ** 1.5 : 1 - clamp((ms - contact) / (time - contact) * 1.6); if (much <= 0) continue;
         const { x, y, z } = onBlade(person.shown, person.pose, 0.85, spot), colors = magicOf(who), glow = halo(colors[0], MAGIC.tip * much * (large ? 1.3 : 0.9));
         glow.position.set(x, y, z); glow.quaternion.copy(FACING); glow.scale.setScalar((large ? 0.85 : 0.6) * (0.5 + 0.5 * much));
         if (ms >= contact && !struck.has(s)) { struck.add(s); flashAt(() => { const at = onBlade(person.shown, person.pose!, 0.85, spot); return { x: at.x, y: at.y, z: at.z }; }, large ? 1.7 : 1, elementIn(who), now); }
@@ -339,7 +339,7 @@ function live(game: Game): Scene {
         if (!stabs && !streaks.has(who)) continue;
         const own: Weapon = WEAPONS[s.weapon], look = STREAKS[s.weapon === 'moonsliver' ? 'moonsliver' : 'edelweiss_spear'], move = moveIn(s.weapon, s.move), at = who === game.you ? game.position : game.people.get(who)?.shown;
         // Cuts have a trail of their own instead.
-        const age = stabs && move && (move.line ?? own.line) ? now - s.at - move.contact / s.quick + 45 : -1, q = age / look.lasts, seen = stabs && at !== undefined && q > 0 && q < 1;
+        const age = stabs && move && (move.line ?? own.line) ? now - whenOf(s, move.contact) + 45 : -1, q = age / look.lasts, seen = stabs && at !== undefined && q > 0 && q < 1;
         let line = streaks.get(who);
         if (!line) {
           if (!seen) continue;

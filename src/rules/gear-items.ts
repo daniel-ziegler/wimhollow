@@ -76,6 +76,7 @@ export const GEAR_ITEMS = {
   mosquito: { name: 'Mosquito', group: 'weapons' },
   stag_beetle: { name: 'Stag Beetle', group: 'weapons' },
   lucky_penny: { name: 'Lucky Penny', group: 'weapons' },
+  spinning_top: { name: 'Spinning Top', group: 'weapons' },
   dragonfly: { name: 'Dragonfly', group: 'weapons' },
   pocket_watch: { name: 'Pocket Watch', group: 'weapons' },
   cloth_heart: { name: 'Cloth Heart', group: 'weapons' },

@@ -4,6 +4,7 @@ import { isQuiver, type ItemId, type WearSlot, type Worn } from '../items';
 import { cellsOf, coveredBy, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, pieceOf, PIECES, work, wornIn, type Board, type Element, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
 import type { Player } from '../world';
 import type { Feature } from './feature';
+import { FINALE } from './finale';
 import { wornBy } from './gear';
 import { boardOf, lay, liftPockets } from './patchwork';
 
@@ -34,6 +35,8 @@ export interface SlotBuild {
   readonly mends: boolean;
   /** For a main hand, see keen.ts: Life Steal besides that of a Life Pendant, the chance of a critical hit, and how much more it does to enemies who are almost beaten. */
   readonly steals?: number; readonly crits?: number; readonly finishes?: number;
+  /** So many finales end the combo of a main hand, and how much their strength is multiplied, see finale.ts. */
+  readonly finales?: number; readonly grander?: number;
   /** Fully melded with a Life Pendant: a blade that does little damage and heals the friends it touches, see ETHEREAL in healing.ts. Only a test tool gives it so far. */
   readonly ethereal?: true;
 }
@@ -91,8 +94,8 @@ export function buildFrom(board: Board, worn: Worn): Build {
     // A quiver does nothing by itself, so there is nothing to build up.
     if (!item || isQuiver(item)) return null;
     if (core?.item !== item) { const own = ELEMENTS[item]; return { ...PLAIN, item, elements: own ? [own] : [], element: own ?? null }; }
-    const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes } = core;
-    return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }) };
+    const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander } = core;
+    return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }) };
   };
   return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, guards, buckled, moments, chains, tags };
 }
