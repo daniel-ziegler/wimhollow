@@ -172,7 +172,7 @@ const recorder = new Recorder({
   using: () => usingNow(),
 });
 const usingNow = () => { const target = adventuring?.using; if (!target) return null; const { word, name } = 'word' in target ? target : useOf(target); return `${word}: ${name}`; };
-if (STAGE !== null) stagesMenu();
+if (STAGE !== null) stagesMenu(game.land.map);
 if (adventuring) {
   noted = { game, view, world, alone, using: usingNow, say: text => hud.notice(text), pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null), ready: () => loaded && !lost.shown && !colors?.isOpen && game.me !== undefined };
   notes.offer();
