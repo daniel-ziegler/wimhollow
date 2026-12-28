@@ -515,10 +515,10 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   ],
   // A leap with the whole body behind the point, another stab, one that a long step carries, and a deep one with everything behind it. The last three are the dash: two that hardly draw back, and one that ends it.
   edelweiss_spear: [
-    { thrust: true, body: [[-1.25, -0.02, 2, 0.5, 0, 0, 0, 0], [-0.35, 0.24, 2.6, 1.4, 0, 0, 0, 0], [-0.6, 0.18, 2.4, 1.3, 0, 0, 0, 0]], blade: [pointed(0.08, 0.08, [-2, -0.9], 1), pointed(0, 0, [0.34, -0.4], 1.35), pointed(0.04, 0.03, [-0.2, -0.8], 1.1)], from: 74, for: 58, rest: 300, holds: 110, oomph: 1.2 },
-    { thrust: true, body: [[-1.2, 0, 2.2, 0.8, 0, 0, 0, 0], [-0.3, 0.28, 2.8, 1.5, 0, 0, 0, 0], [-0.6, 0.2, 2.4, 1.3, 0, 0, 0, 0]], blade: [pointed(0.06, 0.12, [-1.9, -0.95], 1), pointed(0, 0.06, [0.34, -0.3], 1.35), pointed(0.04, 0.06, [-0.3, -0.8], 1.1)], from: 74, for: 58, rest: 300, holds: 110, oomph: 1.2 },
-    { thrust: true, body: [[-1.3, -0.08, 2.8, -0.4, 0, 0, 0, 0], [-0.25, 0.32, 3.2, 1.8, 0, 0, 0, 0], [-0.5, 0.24, 2.8, 1.6, 0, 0, 0, 0]], blade: [pointed(0.06, 0.06, [-2.2, -0.85], 1), pointed(0, 0, [0.34, -0.36], 1.45), pointed(0.03, 0.02, [-0.2, -0.75], 1.15)], from: 160, for: 66, stays: 40, rest: 430, holds: 110, oomph: 1.4 },
-    { thrust: true, glows: true, body: [[-1.45, -0.16, 3.6, -0.6, 0, 0, 0, 0], [-0.15, 0.44, 4.4, 2, 0, 0, 0, 0], [-0.25, 0.38, 4.2, 1.9, 0, 0, 0, 0]], blade: [pointed(0.06, 0.08, [-2.4, -0.8], 1.05), pointed(0, -0.02, [0.34, -0.34], 1.6), pointed(0, 0, [0.28, -0.45], 1.45)], from: 274, for: 72, stays: 110, rest: 740, holds: 150, oomph: 1.9 },
+    { thrust: true, body: [[-1, 0.09, 2.2, 0.9, 0, 0, 0, 0], [-0.45, 0.17, 2.5, 1.15, 0, 0, 0, 0], [-0.65, 0.14, 2.4, 1.1, 0, 0, 0, 0]], blade: [pointed(0.08, 0.08, [-2, -0.9], 1), pointed(0, 0, [0.34, -0.4], 1.45), pointed(0.04, 0.03, [-0.2, -0.8], 1.1)], from: 74, for: 58, rest: 300, holds: 110, oomph: 1.2 },
+    { thrust: true, body: [[-0.95, 0.1, 2.3, 1, 0, 0, 0, 0], [-0.4, 0.18, 2.6, 1.2, 0, 0, 0, 0], [-0.65, 0.15, 2.4, 1.1, 0, 0, 0, 0]], blade: [pointed(0.06, 0.12, [-1.9, -0.95], 1), pointed(0, 0.06, [0.34, -0.3], 1.45), pointed(0.04, 0.06, [-0.3, -0.8], 1.1)], from: 74, for: 58, rest: 300, holds: 110, oomph: 1.2 },
+    { thrust: true, body: [[-1.1, 0.07, 2.6, 0.7, 0, 0, 0, 0], [-0.35, 0.22, 2.9, 1.4, 0, 0, 0, 0], [-0.55, 0.18, 2.7, 1.3, 0, 0, 0, 0]], blade: [pointed(0.06, 0.06, [-2.2, -0.85], 1), pointed(0, 0, [0.34, -0.36], 1.6), pointed(0.03, 0.02, [-0.2, -0.75], 1.15)], from: 160, for: 66, stays: 40, rest: 430, holds: 110, oomph: 1.4 },
+    { thrust: true, glows: true, body: [[-1.25, 0.03, 3.1, 0.4, 0, 0, 0, 0], [-0.25, 0.32, 3.8, 1.7, 0, 0, 0, 0], [-0.35, 0.28, 3.6, 1.6, 0, 0, 0, 0]], blade: [pointed(0.06, 0.08, [-2.4, -0.8], 1.05), pointed(0, -0.02, [0.34, -0.34], 1.8), pointed(0, 0, [0.28, -0.45], 1.45)], from: 274, for: 72, stays: 110, rest: 740, holds: 150, oomph: 1.9 },
     { thrust: true, body: [[-1.1, 0.26, 4, 1, 0, 0, 0, 0], [-0.3, 0.42, 3.8, 1.6, 0, 0, 0, 0], [-0.6, 0.38, 3.8, 1.3, 0, 0, 0, 0]], blade: [pointed(0.04, 0.04, [-1.8, -0.9], 1), pointed(0, 0, [0.34, -0.36], 1.4), pointed(0.03, 0.02, [-0.6, -0.8], 1.05)], from: 45, for: 46, rest: 140, holds: 20, oomph: 1.35, glows: true },
     { thrust: true, body: [[-1.5, -0.1, 4.6, -1.2, 0, 0, 0, 0], [0.1, 0.6, 5, 2.4, 0, 0, 0, 0], [-0.3, 0.46, 4.6, 1.6, 0, 0, 0, 0]], blade: [pointed(0.05, 0.1, [-2.3, -0.8], 1.05), pointed(0, 0, [0.34, -0.32], 1.85), pointed(0.03, 0.02, [-0.4, -0.7], 1.3)], from: 58, for: 42, rest: 160, holds: 20, oomph: 2.1, glows: true },
     { thrust: true, body: [[-1.75, -0.18, 5, -1.4, 0, 0, 0, 0], [0.25, 0.72, 6, 3.2, 0, 0, 0, 0], [0.1, 0.6, 5.6, 2.8, 0, 0, 0, 0]], blade: [pointed(0.05, 0.1, [-2.5, -0.75], 1.05), pointed(0, -0.02, [0.34, -0.3], 2.15), pointed(0, 0, [0.3, -0.42], 1.8)], from: 64, for: 46, stays: 130, rest: 640, holds: 170, oomph: 3, glows: true },
@@ -526,8 +526,6 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
 };
 /** On test links, the combos with everything that their sliders moved. */
 const MOVED = new Map<WeaponName, readonly Cut[]>();
-/** Which of the two smashes the Wooden Sword has: the first one, which the game has, or on ?test=feel that with a longer way back and the flow of the newer swings. */
-export const SMASHES = { best: false };
 /** How far back the blade goes and how far the arm does, and how far both lean over to the side, as in SMASH. The arm is ahead of the blade until they land. */
 const FURTHER = { blade: 3.85, arm: 2.45, tip: 0.3 };
 const reaching = (t: number): Blade => {
@@ -535,9 +533,9 @@ const reaching = (t: number): Blade => {
   // Behind them it passes the place where left turns into right, and it has to come from the right.
   return { ...blade, yaw: blade.yaw > 2 ? blade.yaw - Math.PI * 2 : blade.yaw, hands: { yaw: arm.yaw, elev: arm.elev } };
 };
-/** The first smash with what the newer swings have: the second slash carries the blade on, up and over the shoulder. The legs stay under them, only the chest arches back a little, and the sword goes far behind the back. The hips and the chest go ahead of it, and it lands at the same moment. */
+/** The Wooden Sword's own: CUTS with a smash that has what the newer swings have: the second slash carries the blade on, up and over the shoulder. The legs stay under them, only the chest arches back a little, and the sword goes far behind the back. The hips and the chest go ahead of it, and it lands at the same moment. */
 const BEST: readonly Cut[] = [CUTS[0]!, CUTS[1]!, { ...CUTS[2]!, hangs: true, lofts: true, body: [[-0.6, -0.06, 0.5, -0.7, 0, 0, 1, 0.35, -0.22], [0.35, 0.36, 3.8, 1.2, 0, 0, 0.3, -0.9, 0.35], CUTS[2]!.body[2]], arc: reaching, blade: [reaching(0), reaching(1), CUTS[2]!.blade[2]], leaps: { high: 1.2, from: 250, to: 398 }, oomph: 1.3 }, ...CUTS.slice(3)];
-const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => MOVED.get(weapon) ?? (weapon === 'thorn_sword' && WHIP.on && SMASHES.best ? BEST : undefined) ?? OWN[weapon] ?? WAYS[kinOf(weapon)];
+const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => MOVED.get(weapon) ?? (weapon === 'thorn_sword' && WHIP.on ? BEST : undefined) ?? OWN[weapon] ?? WAYS[kinOf(weapon)];
 /** The same blade, with as few whole turns as it can have on its way to another. The Silver Staff goes around and around. */
 const unwound = (blade: Blade, to: Blade, onward = false): Blade => {
   const all = Math.PI * 2, whole = (of: number, near: number) => of - Math.round((of - near) / all) * all, yaw = whole(blade.yaw, to.yaw);
@@ -636,11 +634,10 @@ interface Moved { stance: Stance; blade: Blade; spin?: number; hop: number; more
 /** The Silver Spear's stabs, with a weight for each part of the body (moves/springs.ts), so that nothing stops between two of them. sped: how fast each part moved as it began. */
 function springing(weapon: WeaponName, move: number, from: Stance, fromBlade: Blade, more: More | null, sped: Body | null): (ms: number) => Moved {
   const began = bodyOf({ stance: from, blade: fromBlade, more }), target = (ms: number) => bodyOf({ ...swung(weapon, move, ms, from, fromBlade, STILL), more: null });
-  return ms => heldOf(springAt(ms, began, target, sped));
+  // Between two quick stabs the body hardly moves: the arm does the stabbing. The lunges of the right click throw all of it.
+  return ms => heldOf(springAt(ms, began, target, sped, move < WEAPONS[weapon].moves.length));
 }
-/** The Wooden Sword's first smash is played as it was made, because the whip's timing is for long, heavy blades. BEST is made for it. */
-const KEPT = (weapon: WeaponName, move: number) => weapon === 'thorn_sword' && move === 2 && !SMASHES.best;
-const whips = (weapon: WeaponName, move: number) => WHIP.on && WHIPPED.has(weapon) && !KEPT(weapon, move) && !!waysOf(weapon)?.[move];
+const whips = (weapon: WeaponName, move: number) => WHIP.on && WHIPPED.has(weapon) && !!waysOf(weapon)?.[move];
 /** How far around a moment a swing is evened out, in milliseconds. The longest blades show the most of a corner. */
 const EVEN: { readonly [W in WeaponName]?: number } = { frostfang: 28, bellringer: 18, greatsword: 16, acorn_maul: 14 };
 /** A swing as its cut has it, which goes on as fast as each part went before (for each second). */
