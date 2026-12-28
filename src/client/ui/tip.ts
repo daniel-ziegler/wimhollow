@@ -28,7 +28,7 @@ function costOf(item: ItemId): string {
 /** What a main hand's tooltip says with the newer kind of gear: every one has a right click with a cooldown, and none needs both hands or a quiver. */
 function newer(item: ItemId, texts: readonly string[]): readonly string[] {
   if (!SPIRIT.on || wearOf(item) !== 'weapon') return texts;
-  const right = rightOf(item), all = texts.filter(text => !text.includes('quiver')).map(text => text.replace('Takes both hands. ', '').replace(/ Cooldown [\d.]+ s\.?$/, ''));
+  const right = rightOf(item), all = texts.filter(text => !text.includes('quiver')).map(text => text.replace('Takes both hands. ', '').replace('with a Life Pendant attached', 'with Life on it').replace('With a pendant attached, a ray of its element', 'With an element on it, a ray of that element').replace(/ Cooldown [\d.]+ s\.?$/, ''));
   if (!right) return all;
   return [...all, ...(all.some(text => text.startsWith('Right click')) ? [] : [`Right click: ${right.says}`]), ...(right.wait ? [`Right click cooldown: ${right.wait / 1000} s.`] : [])];
 }

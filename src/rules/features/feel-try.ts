@@ -84,31 +84,31 @@ export function crowdText({ foes, still, apart, boss }: Crowd): string {
 
 /** Whole boards to try with one click, for patches that work in ways the four places between gear can't show. The gear is part of them. */
 const SEWN = {
-  suns: { name: 'Suns on patches', pieces: [['moonsliver', 3, 2, 0], ['silver_knives', 5, 3, 0], ['fire_pendant', 3, 5, 3], ['leather_boots', 0, 6, 0], ['ladybird', 2, 3, 0], ['sun_button', 1, 3, 0], ['firefly', 4, 3, 2], ['sun_button', 4, 4, 3], ['sunflower', 4, 2, 0]] },
-  keen: { name: 'Simple ones', pieces: [['moonsliver', 3, 2, 0], ['silver_knives', 5, 0, 0], ['fire_pendant', 3, 5, 3], ['leather_boots', 5, 3, 0], ['mosquito', 2, 2, 0], ['lucky_penny', 2, 3, 0], ['stag_beetle', 2, 4, 0], ['root_knot', 3, 1, 1], ['dragonfly', 5, 1, 3], ['pocket_watch', 0, 0, 0]] },
-  dash: { name: 'Dash chain', pieces: [['moonsliver', 6, 0, 0], ['silver_knives', 0, 4, 0], ['fire_pendant', 3, 1, 1], ['leather_boots', 0, 1, 0], ['slingshot', 2, 1, 0], ['firecracker', 4, 1, 0], ['slingshot', 5, 1, 0]] },
-  hits: { name: 'Every 4th hit', pieces: [['moonsliver', 0, 0, 1], ['silver_knives', 3, 2, 0], ['fire_pendant', 3, 3, 0], ['leather_boots', 5, 5, 0], ['woodpecker', 0, 2, 0], ['domino', 1, 2, 0], ['firefly', 1, 1, 3], ['slingshot', 2, 2, 0], ['slingshot', 2, 3, 0], ['firecracker', 1, 4, 1]] },
-  kills: { name: 'Defeated enemies', pieces: [['moonsliver', 0, 3, 1], ['silver_knives', 4, 3, 0], ['lightning_pendant', 4, 1, 1], ['leather_boots', 0, 5, 0], ['crow_feather', 0, 1, 0], ['snowball', 1, 1, 0], ['firecracker', 2, 1, 0], ['slingshot', 3, 1, 0]] },
-  jar: { name: 'Jam Jar and echo', pieces: [['moonsliver', 0, 3, 1], ['silver_knives', 4, 3, 0], ['fire_pendant', 5, 1, 1], ['leather_boots', 0, 5, 0], ['woodpecker', 0, 1, 0], ['echo_shell', 1, 1, 0], ['jam_jar', 2, 1, 0], ['slingshot', 4, 1, 0]] },
-  hurt: { name: 'Hedgehog', pieces: [['moonsliver', 3, 0, 0], ['acorn_shield', 1, 4, 0], ['life_pendant', 3, 4, 1], ['leather_boots', 5, 5, 0], ['hedgehog', 0, 1, 0], ['domino', 1, 1, 0], ['balm_leaf', 2, 1, 0], ['firecracker', 2, 2, 0], ['queen_bee', 1, 3, 1]] },
-  echoes: { name: 'Many ghosts', pieces: [['moonsliver', 5, 0, 2], ['silver_knives', 3, 2, 1], ['fire_pendant', 1, 3, 3], ['leather_boots', 4, 2, 3], ['woodpecker', 1, 5, 2], ['domino', 0, 4, 0], ['echo_shell', 1, 4, 3], ['echo_shell', 1, 2, 3], ['slingshot', 2, 3, 0], ['slingshot', 0, 3, 0]] },
+  suns: { name: 'Suns on patches', pieces: [['moonsliver', 4, 4, 2], ['yellow_pendant', 4, 3, 0], ['leather_boots', 2, 0, 2], ['fire_patch', 5, 6, 2], ['ladybird', 5, 5, 2], ['sun_button', 5, 4, 0], ['mosquito', 3, 4, 0], ['sun_button', 5, 3, 1], ['sunflower', 6, 4, 0]] },
+  keen: { name: 'Simple ones', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 2, 0, 0], ['leather_boots', 5, 3, 0], ['fire_patch', 3, 5, 3], ['mosquito', 2, 2, 0], ['lucky_penny', 2, 3, 0], ['stag_beetle', 2, 4, 0], ['root_knot', 3, 1, 1], ['dragonfly', 5, 1, 3], ['pocket_watch', 0, 0, 0]] },
+  dash: { name: 'Dash chain', pieces: [['moonsliver', 3, 0, 3], ['yellow_pendant', 1, 3, 0], ['leather_boots', 0, 1, 3], ['fireball_patch', 1, 1, 0], ['firecracker', 2, 1, 0], ['slingshot', 3, 1, 3], ['fire_patch', 6, 0, 2]] },
+  hits: { name: 'Every 4th hit', pieces: [['moonsliver', 0, 2, 3], ['yellow_pendant', 5, 2, 2], ['leather_boots', 2, 5, 2], ['woodpecker', 3, 0, 1], ['domino', 3, 1, 1], ['firefly', 3, 2, 2], ['knife_patch', 4, 2, 1], ['fireball_patch', 5, 1, 0], ['firecracker', 6, 1, 3], ['fire_patch', 1, 1, 1]] },
+  kills: { name: 'Defeated enemies', pieces: [['moonsliver', 0, 0, 3], ['yellow_pendant', 3, 5, 3], ['leather_boots', 2, 1, 3], ['crow_feather', 0, 4, 0], ['snowball', 1, 4, 0], ['firecracker', 2, 4, 1], ['bolt_patch', 2, 5, 0], ['lightning_patch', 3, 0, 2]] },
+  jar: { name: 'Jam Jar and echo', pieces: [['moonsliver', 1, 4, 3], ['yellow_pendant', 4, 2, 3], ['leather_boots', 2, 0, 1], ['woodpecker', 4, 4, 3], ['echo_shell', 4, 3, 0], ['jam_jar', 5, 3, 3], ['fireball_patch', 5, 2, 2], ['fire_patch', 3, 3, 1]] },
+  hurt: { name: 'Hedgehog', pieces: [['acorn_maul', 5, 2, 3], ['yellow_pendant', 2, 2, 3], ['leather_boots', 3, 2, 3], ['hedgehog', 1, 3, 3], ['domino', 2, 4, 0], ['balm_leaf', 4, 3, 0], ['firecracker', 1, 2, 1], ['healing_patch', 2, 3, 1], ['life_patch', 5, 1, 1]] },
+  echoes: { name: 'Many ghosts', pieces: [['moonsliver', 4, 4, 1], ['yellow_pendant', 1, 4, 1], ['leather_boots', 6, 0, 3], ['woodpecker', 4, 3, 2], ['domino', 2, 3, 1], ['echo_shell', 2, 4, 1], ['echo_shell', 1, 3, 2], ['slingshot', 3, 4, 0], ['fire_patch', 5, 5, 3]] },
   // Fire and Lightning on the weapon, Life on the boots, and Lightning on a Firecracker.
-  turned: { name: 'Element patches', pieces: [['moonsliver', 6, 3, 2], ['silver_knives', 2, 0, 2], ['leather_boots', 5, 1, 2], ['fire_patch', 6, 6, 3], ['lightning_patch', 5, 4, 0], ['life_patch', 6, 2, 3], ['firecracker', 2, 6, 0], ['woodpecker', 3, 6, 2], ['lightning_patch', 2, 5, 1]] },
+  turned: { name: 'Element patches', pieces: [['moonsliver', 6, 3, 2], ['leather_boots', 5, 1, 2], ['fire_patch', 6, 6, 3], ['lightning_patch', 5, 4, 0], ['life_patch', 6, 2, 3], ['firecracker', 2, 6, 0], ['woodpecker', 3, 6, 2], ['lightning_patch', 2, 5, 1]] },
   // For the newer kind of gear: yellow energy for small things again and again, blue for big ones with two elements at once, and one that heals.
   quick: { name: 'Yellow: knives and bolts', pieces: [['moonsliver', 1, 2, 3], ['yellow_pendant', 4, 6, 1], ['leather_boots', 3, 5, 0], ['fire_patch', 0, 2, 0], ['knife_patch', 6, 3, 3], ['woodpecker', 5, 3, 0], ['lightning_patch', 6, 2, 1], ['bolt_patch', 3, 6, 1]] },
   deep: { name: 'Blue: Fire and Lightning at once', pieces: [['greatsword', 3, 5, 1], ['blue_pendant', 1, 0, 3], ['clover_boots', 1, 4, 3], ['fire_patch', 6, 6, 3], ['lightning_patch', 4, 4, 1], ['life_patch', 1, 6, 3], ['fireball_patch', 0, 5, 2], ['firefly', 2, 5, 0]] },
   mender: { name: 'Blue: heals when you get hurt', pieces: [['bellringer', 0, 3, 0], ['blue_pendant', 4, 4, 0], ['leather_boots', 5, 0, 0], ['life_patch', 1, 2, 1], ['healing_patch', 3, 4, 2], ['hedgehog', 3, 3, 1], ['firecracker', 2, 4, 0], ['fire_patch', 2, 3, 1]] },
   // For the tags: 2, 4 and 8 of each, and 4 of two at once.
-  fire2: { name: '2 Fire', pieces: [['moonsliver', 2, 1, 0], ['silver_knives', 3, 1, 0], ['fire_pendant', 1, 2, 0], ['leather_boots', 5, 2, 0]] },
-  fire4: { name: '4 Fire', pieces: [['moonsliver', 3, 4, 1], ['silver_knives', 4, 6, 2], ['fire_pendant', 6, 4, 2], ['leather_boots', 5, 3, 2], ['candle', 6, 5, 3], ['firecracker', 5, 5, 3]] },
-  fire8: { name: '8 Fire', pieces: [['moonsliver', 4, 2, 2], ['silver_knives', 4, 0, 0], ['fire_pendant', 3, 2, 0], ['leather_boots', 5, 4, 3], ['candle', 5, 1, 3], ['firecracker', 3, 4, 2], ['fire_patch', 2, 4, 0], ['fire_patch', 3, 0, 0], ['hot_coal', 0, 1, 1]] },
-  lightning2: { name: '2 Lightning', pieces: [['moonsliver', 2, 1, 0], ['silver_knives', 3, 1, 0], ['lightning_pendant', 1, 2, 0], ['leather_boots', 5, 2, 0]] },
-  lightning4: { name: '4 Lightning', pieces: [['moonsliver', 2, 1, 1], ['silver_knives', 2, 6, 2], ['lightning_pendant', 2, 2, 1], ['leather_boots', 5, 4, 3], ['storm_kite', 3, 4, 1], ['quick_feather', 2, 0, 1]] },
-  lightning8: { name: '8 Lightning', pieces: [['moonsliver', 2, 1, 0], ['silver_knives', 3, 0, 3], ['lightning_pendant', 3, 3, 0], ['leather_boots', 1, 5, 1], ['storm_kite', 0, 2, 0], ['quick_feather', 0, 6, 0], ['dragonfly', 4, 3, 0], ['woodpecker', 5, 0, 2], ['slingshot', 4, 0, 2], ['firefly', 3, 2, 1]] },
-  life2: { name: '2 Life', pieces: [['harvest_sickle', 2, 1, 0], ['acorn_shield', 4, 1, 0], ['life_pendant', 1, 2, 0], ['leather_boots', 5, 2, 0]] },
-  life4: { name: '4 Life', pieces: [['harvest_sickle', 5, 4, 2], ['acorn_shield', 2, 0, 3], ['life_pendant', 6, 6, 3], ['leather_boots', 4, 5, 3], ['mosquito', 5, 4, 1], ['seedling', 4, 4, 0]] },
-  life8: { name: '8 Life', pieces: [['harvest_sickle', 3, 0, 2], ['acorn_shield', 0, 2, 0], ['life_pendant', 4, 2, 0], ['leather_boots', 1, 0, 0], ['mosquito', 5, 1, 2], ['balm_leaf', 3, 0, 2], ['seedling', 2, 4, 0], ['cloth_heart', 6, 5, 1], ['sunflower', 6, 6, 0], ['bluebell', 0, 5, 3]] },
-  mixed: { name: '4 Fire and 4 Lightning', pieces: [['frostfang', 4, 2, 0], ['lightning_pendant', 3, 2, 0], ['clover_boots', 6, 5, 1], ['rainbow_ribbon', 2, 6, 0], ['firefly', 5, 5, 2], ['candle', 2, 2, 0], ['sun_button', 3, 3, 0]] },
+  fire2: { name: '2 Fire', pieces: [['moonsliver', 3, 1, 3], ['yellow_pendant', 6, 6, 2], ['leather_boots', 0, 2, 1], ['fire_patch', 2, 1, 0]] },
+  fire4: { name: '4 Fire', pieces: [['moonsliver', 3, 0, 3], ['yellow_pendant', 6, 2, 3], ['leather_boots', 6, 3, 1], ['fire_patch', 4, 1, 3], ['candle', 3, 1, 3], ['firecracker', 5, 2, 2]] },
+  fire8: { name: '8 Fire', pieces: [['moonsliver', 3, 5, 1], ['yellow_pendant', 1, 6, 3], ['leather_boots', 4, 3, 2], ['candle', 4, 4, 1], ['firecracker', 2, 6, 0], ['fire_patch', 2, 5, 1], ['fire_patch', 3, 4, 1], ['fire_patch', 4, 2, 1], ['hot_coal', 1, 3, 0]] },
+  lightning2: { name: '2 Lightning', pieces: [['moonsliver', 3, 1, 3], ['yellow_pendant', 6, 6, 2], ['leather_boots', 0, 2, 1], ['lightning_patch', 2, 1, 0]] },
+  lightning4: { name: '4 Lightning', pieces: [['moonsliver', 0, 3, 1], ['yellow_pendant', 4, 3, 1], ['leather_boots', 1, 0, 0], ['lightning_patch', 1, 2, 1], ['storm_kite', 2, 1, 1], ['quick_feather', 3, 3, 2]] },
+  lightning8: { name: '8 Lightning', pieces: [['moonsliver', 6, 1, 2], ['yellow_pendant', 4, 3, 0], ['leather_boots', 4, 5, 3], ['lightning_patch', 6, 4, 3], ['storm_kite', 5, 5, 2], ['quick_feather', 3, 3, 0], ['dragonfly', 5, 6, 2], ['woodpecker', 4, 2, 0], ['slingshot', 5, 3, 0], ['firefly', 5, 2, 0]] },
+  life2: { name: '2 Life', pieces: [['harvest_sickle', 5, 5, 0], ['yellow_pendant', 4, 4, 3], ['leather_boots', 0, 1, 0], ['life_patch', 6, 6, 2]] },
+  life4: { name: '4 Life', pieces: [['harvest_sickle', 4, 1, 3], ['yellow_pendant', 1, 4, 3], ['leather_boots', 6, 3, 3], ['life_patch', 5, 3, 3], ['mosquito', 4, 3, 3], ['seedling', 3, 3, 0]] },
+  life8: { name: '8 Life', pieces: [['harvest_sickle', 5, 0, 3], ['yellow_pendant', 3, 1, 0], ['leather_boots', 3, 3, 0], ['life_patch', 5, 2, 3], ['mosquito', 4, 1, 0], ['balm_leaf', 3, 2, 3], ['seedling', 2, 2, 0], ['cloth_heart', 4, 5, 3], ['sunflower', 6, 2, 0], ['bluebell', 4, 2, 1]] },
+  mixed: { name: '4 Fire and 4 Lightning', pieces: [['frostfang', 2, 3, 1], ['yellow_pendant', 2, 0, 1], ['clover_boots', 1, 1, 0], ['lightning_patch', 1, 3, 0], ['fire_patch', 1, 0, 1], ['rainbow_ribbon', 0, 2, 0], ['firefly', 2, 2, 3], ['candle', 3, 2, 1]] },
   // The six elements by themselves, Wind with each of the others, and patches that change what they do.
   only_fire: { name: 'Fire', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0]] },
   only_lightning: { name: 'Lightning', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['lightning_patch', 2, 2, 0]] },
@@ -142,17 +142,17 @@ export const AREA_BOARDS = ['area_all', 'area_frog', 'area_pinwheel', 'area_ring
 export const TAG_BOARDS = ['fire2', 'fire4', 'fire8', 'lightning2', 'lightning4', 'lightning8', 'life2', 'life4', 'life8', 'mixed'] as const satisfies readonly (keyof typeof SEWN)[];
 export type SewnId = keyof typeof SEWN;
 export const SEWN_IDS = Object.keys(SEWN) as SewnId[];
-/** Those for the kind of gear that is on: the ones with a pendant full of energy come first, and only with the newer one. */
-export const sewnNow = () => { const newer = (id: SewnId) => SEWN[id].pieces.some(([item]) => energyIn(item) !== null); return SPIRIT.on ? [...SEWN_IDS.filter(newer), ...SEWN_IDS.filter(id => !newer(id))] : SEWN_IDS.filter(id => !newer(id)); };
+/** The ones made for a pendant full of energy come first. */
+const FIRST = ['quick', 'deep', 'mender'] as const satisfies readonly SewnId[];
+export const sewnNow = () => [...FIRST, ...SEWN_IDS.filter(id => !(FIRST as readonly SewnId[]).includes(id))];
 /** A whole board as it lies. */
 export const sewnBoard = (id: SewnId): Board => boardWith(rowsNow(SEWN[id].pieces));
-/** A board from before with the newer kind of gear: a pendant that was an element becomes its patch in the same place, off-hands go, and a pendant with energy comes where there is room. */
+/** Those without a pendant get the yellow one, where there is room. */
 function rowsNow(rows: readonly Row[]): readonly Row[] {
-  if (!SPIRIT.on || rows.some(([item]) => wornIn(item) === 'pendant')) return rows;
-  const kept = rows.flatMap((row): Row[] => { const [item, ...at] = row, e = ELEMENTS[item]; return e ? [[`${e}_patch`, ...at]] : wornIn(item) || !PIECES[item]!.free ? [row] : []; });
+  if (rows.some(([item]) => PIECES[item]!.free && energyIn(item))) return rows;
   const taken = new Set(rows.flatMap(([item, x, y, turn]) => cellsOf({ item, x, y, turn })).map(String));
-  for (let i = 0; i < FIELD * FIELD; i++) { const x = i % FIELD, y = Math.floor(i / FIELD); if (!taken.has(String([x, y]))) return [...kept, ['yellow_pendant', x, y, 0]]; }
-  return kept;
+  for (let i = 0; i < FIELD * FIELD; i++) { const x = i % FIELD, y = Math.floor(i / FIELD); if (!taken.has(String([x, y]))) return [...rows, ['yellow_pendant', x, y, 0]]; }
+  return rows;
 }
 export const sewnName = (id: SewnId): string => SEWN[id].name;
 /** The gear of such a board, with nothing else chosen. */
@@ -190,6 +190,8 @@ export function feelOf(value: unknown): Feel | null {
   // What was made for the kind of gear from before: its pendant's element goes on the weapon.
   if (SPIRIT.on) {
     const e = among(CHOICES.pendant, pendant) && pendant ? ELEMENTS[pendant] : undefined;
+    // A whole board has its elements on it already, and its own gear.
+    if ((e || offhand) && among(SEWN_IDS, board)) return sewnFeel(board);
     if (e) { turns = [...turns as Turn[], `${e}.weapon`]; pendant = 'yellow_pendant'; }
     offhand = null;
     if (typeof joints === 'object' && joints !== null) joints = Object.fromEntries(Object.entries(joints).filter(([j, p]) => p !== 'buckle' && (!Object.hasOwn(JOINTS, j) || jointsNow().includes(j as JointId))));

@@ -14,7 +14,7 @@ import { IMP_KIND_IDS, IMP_KINDS } from '../../../rules/features/kinds';
 import { rankOf, TIER_IDS, TIERS, TRAIT_IDS, TRAITS, type TierId, type TraitId } from '../../../rules/features/kinds/ranks';
 import { rankKnobs, rankKnobsMoved, rankMoves, rankMoved, readRankMoves } from './rank-knobs';
 import { CHOICES, choicesNow, withQuiver } from '../../../rules/features/offhands-try';
-import { isBow, isItemId, wearOf, ITEMS, takesBoth, WEAR_SLOTS, type ItemId, type WearSlot } from '../../../rules/items';
+import { wearOf, ITEMS, takesBoth, WEAR_SLOTS, type ItemId, type WearSlot } from '../../../rules/items';
 import type { ChainNews } from '../../../rules/features/chains';
 import { CHAIN, work, type Working } from '../../../rules/patchwork';
 import { percent } from '../stats';
@@ -53,28 +53,22 @@ import { Gait, gaits } from '../../view/moves/gait';
 
 const BETWEEN: Record<JointId, string> = { finish: 'Combo → off-hand', answer: 'Off-hand → combo', dash: 'Dash → combo', away: 'Combo → dash', cast: 'Energy used → combo', feed: 'Combo → energy' };
 /** Worth trying first. */
-const READY: readonly { name: string; feel: Feel }[] = SPIRIT.on ? [
+const READY: readonly { name: string; feel: Feel }[] = [
   { name: 'Yellow, quick and often', feel: { weapon: 'greatsword', offhand: null, pendant: 'yellow_pendant', boots: 'leather_boots', turns: ['fire.weapon'], joints: { cast: 'firefly' } } },
   { name: 'Blue, one after another', feel: { weapon: 'frostfang', offhand: null, pendant: 'blue_pendant', boots: 'leather_boots', turns: ['fire.weapon', 'lightning.weapon'], joints: { feed: 'queen_bee' } } },
   { name: 'Spear that heals', feel: { weapon: 'edelweiss_spear', offhand: null, pendant: 'yellow_pendant', boots: 'clover_boots', turns: ['life.weapon', 'lightning.boots'], joints: { dash: 'firefly' } } },
-] : [
-  { name: 'Knife finish', feel: { weapon: 'moonsliver', offhand: 'silver_knives', pendant: null, boots: 'leather_boots', joints: { finish: 'buckle', answer: 'firefly' } } },
-  { name: 'Lightning loop', feel: { weapon: 'thorn_sword', offhand: 'silver_knives', pendant: 'lightning_pendant', boots: 'leather_boots', joints: { finish: 'queen_bee', answer: 'firefly' } } },
-  { name: 'Dash and burn', feel: { weapon: 'frostfang', offhand: null, pendant: 'fire_pendant', boots: 'clover_boots', joints: { dash: 'firefly', away: 'queen_bee' } } },
-  { name: 'Shield bash', feel: { weapon: 'bellringer', offhand: 'acorn_shield', pendant: 'life_pendant', boots: 'leather_boots', joints: { finish: 'buckle', answer: 'firefly', dash: 'balm_leaf' } } },
 ];
 /** A patch sets something off again after this long (MOMENT and BORROW in the rules), in milliseconds. */
 const RESTS = { buckle: 3000, other: 4000 };
 
 const isTurn = (text: string) => (TURNS as readonly string[]).includes(text);
-/** What the main hand is made of first: from a patch, or with the gear from before from its pendant. */
-const elementOf = (f: Feel): GearElement | null => (SPIRIT.on ? ELEMENT_IDS.find(e => f.turns?.includes(`${e}.weapon`)) : f.pendant && ELEMENTS[f.pendant]) ?? null;
+/** What the main hand is made of first: from its patch. */
+const elementOf = (f: Feel): GearElement | null => ELEMENT_IDS.find(e => f.turns?.includes(`${e}.weapon`)) ?? null;
 /** "moonsliver,silver_knives,-,leather_boots,finish.buckle" and back. An element patch is fire.weapon. */
 const textOf = (f: Feel) => [f.weapon, f.offhand ?? '-', f.pendant ?? '-', f.boots, ...JOINT_IDS.flatMap(j => (f.joints[j] ? [`${j}.${f.joints[j]}`] : [])), ...(f.suns ?? []), ...(f.turns ?? []), ...(f.tops ? [`tops.${f.tops}`] : []), ...(f.ways ?? []).map(w => `way.${w}`), ...(f.board ? [`board.${f.board}`] : [])].join(',');
 function readFeel(text: string | null): Feel | null {
   const [weapon, offhand, pendant, boots, ...joints] = (text ?? '').split(','), item = (s?: string) => (s === '-' ? null : s);
-  // Links from before bows needed a quiver get one.
-  const feel = feelOf({ weapon, offhand: item(offhand) ?? (isItemId(weapon) && isBow(weapon) ? 'wooden_quiver' : null), pendant: item(pendant), boots, turns: joints.filter(isTurn), joints: Object.fromEntries(joints.filter(j => j.includes('.') && !/^(board|tops|way)\./.test(j) && !isTurn(j)).map(j => j.split('.'))), suns: joints.filter(j => !j.includes('.')), board: joints.find(j => j.startsWith('board.'))?.slice(6), tops: Number(joints.find(j => j.startsWith('tops.'))?.slice(5) ?? 0), ways: joints.filter(j => j.startsWith('way.')).map(j => j.slice(4)) });
+  const feel = feelOf({ weapon, offhand: item(offhand), pendant: item(pendant), boots, turns: joints.filter(isTurn), joints: Object.fromEntries(joints.filter(j => j.includes('.') && !/^(board|tops|way)\./.test(j) && !isTurn(j)).map(j => j.split('.'))), suns: joints.filter(j => !j.includes('.')), board: joints.find(j => j.startsWith('board.'))?.slice(6), tops: Number(joints.find(j => j.startsWith('tops.'))?.slice(5) ?? 0), ways: joints.filter(j => j.startsWith('way.')).map(j => j.slice(4)) });
   return feel && boardOfFeel(feel) ? feel : null;
 }
 /** Links from before the sliders of each item say "lightning.size.0.6". */
@@ -100,8 +94,8 @@ export function feelPage(app: App) {
   const fight = fightOf(app.game);
   /** What is being tried of what is new. */
   let about: Fresh | null = FRESH.find(f => f.id === query.get('about')) ?? null;
-  let feel: Feel = readFeel(query.get('feel')) ?? readFeel(about?.feel ?? null) ?? READY[0]!.feel, joint: JointId = 'finish', started = false;
-  const touch = matchMedia('(pointer: coarse)').matches, press = touch ? SPIRIT.on ? 'Press the round button with your weapon' : 'Press the round off-hand button' : 'Right click';
+  let feel: Feel = readFeel(query.get('feel')) ?? readFeel(about?.feel ?? null) ?? READY[0]!.feel, joint: JointId = 'dash', started = false;
+  const touch = matchMedia('(pointer: coarse)').matches, press = touch ? 'Press the round button with your weapon' : 'Right click';
   /** Within a sentence it begins with a small letter. */
   const plain = (text: string) => text.replace(/(, |: |then )?PRESS/g, (_, before = '') => before + (before ? press.replace(/^./, c => c.toLowerCase()) : press)).replace(/old left click/g, touch ? 'old Swing' : 'old left click').replace(/ress Shift/g, touch ? 'ress the round button with your pendant' : 'ress Shift');
   readLooks(query.get('look')); readHit(query.get('hit')); readWind(query.get('wind'), WIND); readMix(query.get('mix') ?? about?.mix ?? null);
@@ -170,8 +164,6 @@ export function feelPage(app: App) {
   // The patchwork doesn't open by itself, because it would cover the bar at the top and stop whoever goes from one entry to the next.
   const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${matchMedia('(pointer: coarse)').matches ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
   onTryFresh(f => {
-    // Each kind of gear has a page of its own, because everything asks for it from the beginning.
-    if ((f.gear === 'new') !== SPIRIT.on) { location.href = `/?test=${f.id}`; return; }
     const to = readFeel(f.feel); if (!to) return;
     const mixed = about?.mix; about = null; bare.clear(); wear(to); about = f;
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
@@ -279,16 +271,15 @@ export function feelPage(app: App) {
 
   picks('weapon', 'Main hand', choicesNow('weapon'));
   const how = document.createElement('p'); marks.push(() => { const text = bare.has('weapon') ? null : HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
-  if (!SPIRIT.on) picks('offhand', 'Off-hand', choicesNow('offhand'));
-  picks('pendant', SPIRIT.on ? 'Pendant, your spirit energy' : 'Pendant on your weapon', choicesNow('pendant')); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
+  picks('pendant', 'Pendant, your spirit energy', choicesNow('pendant')); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   // As many elements as there is room for.
-  if (SPIRIT.on) for (const to of ['weapon', 'boots'] as const) gear.append(row(`Elements on your ${to}`, ...ELEMENT_IDS.map(e => {
+  for (const to of ['weapon', 'boots'] as const) gear.append(row(`Elements on your ${to}`, ...ELEMENT_IDS.map(e => {
     const turn = `${e}.${to}` as const, item = `${e}_patch` as const, b = button(picture(item, false, true), () => wear({ ...wish, turns: TURNS.filter(t => (t === turn) !== !!wish.turns?.includes(t)) }));
     b.title = ITEMS[item].name; b.setAttribute('aria-label', b.title); b.className = 'pick';
     return pressed(b, () => !!feel.turns?.includes(turn));
   })).part);
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel${SPIRIT.on ? '&gear=new' : ''}&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === 1 ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${walks ? '' : '&walk=today'}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === 1 ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${walks ? '' : '&walk=today'}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0, told: (() => void) | null = null;
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.on ? WHIP.much : 'today', walk: walks ? 'new' : 'today', reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', tiers: rankMoves() || 'as in the game', shows: waysText(), mix: mixText() || 'as in the game' }));
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
