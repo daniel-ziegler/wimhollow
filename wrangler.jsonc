@@ -3,9 +3,11 @@
   "name": "wimhollow", // must match the Worker's name in the Cloudflare dashboard
   "main": "src/server/index.ts",
   "compatibility_date": "2026-12-17",
+  // Lets the prototype's address fetch the lab's page (src/server/lab.ts), which Cloudflare otherwise refuses because both are this Worker.
+  "compatibility_flags": ["global_fetch_strictly_public"],
   "workers_dev": true,
   "preview_urls": true,
-  "assets": { "directory": "dist", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*"] },
+  "assets": { "directory": "dist", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*", "/", "/version.json"] },
 
   // The world. Never delete or rename WorldHost here without reading docs/deploy.md: its saves go with it.
   // PlaytestHost holds only recordings of playtests (docs/playtests.md), apart from the worlds, and SpeedHost only everyone's frame rates (docs/speeds.md), and NoteHost only notes from inside the game (docs/notes.md).
