@@ -19,6 +19,8 @@ export interface Hold {
   ties?: { part: number; reach: number; grows: number; most: number };
   /** Each hit in a row on this enemy does more. After `hits` of them it is all of `part`. */
   deepens?: { part: number; hits: number };
+  /** A Finisher uses up the stacks of a burn. What they would still have done comes at once, `part` of it. Only together with `burns`. */
+  flares?: { part: number };
 }
 export interface Elemental { /** What people see. */ name: string; /** What its stacks are called. */ stack: string; /** The most stacks. */ most: number; /** Without another hit they are gone after this long. */ lasts: number; hold: Hold }
 
@@ -60,13 +62,14 @@ export interface Bend {
   /** Stacks last so many times as long. */ readonly lasts?: number;
   readonly more?: Numbers; readonly plus?: Numbers;
   /** Its stacks do this and nothing else. */ readonly hold?: Hold;
+  /** Its stacks do this as well. */ readonly adds?: Hold;
   /** Elements mix so much more strongly: 0.5 is half as much again. */ readonly mixes?: number;
 }
 /** What tags change about stacks: all bonuses of the newer elements, and the first one of fire. The others are in features/tags.ts. */
 export function tagBends(tags: Readonly<Record<Tag, Tagged>>): Bend[] {
   const { fire, wind, shadow, radiance } = BONUS, at = (tag: Tag, step: number, bend: (much: number) => Bend) => (stepOf(tags[tag].count) >= step ? [bend(tags[tag].much)] : []);
   return [
-    ...at('fire', 2, n => ({ on: 'fire', more: { 'burns.part': fire.hotter * n, 'deepens.part': fire.hotter * n } })),
+    ...at('fire', 2, n => ({ on: 'fire', more: { 'burns.part': fire.hotter * n } })),
     ...at('wind', 2, n => ({ on: 'wind', mixes: wind.mixes * n })), ...at('wind', 4, () => ({ on: 'wind', most: wind.stacks })), ...at('wind', 8, n => ({ on: 'wind', mixes: wind.more * n })),
     ...at('shadow', 2, n => ({ on: 'shadow', more: { 'ties.part': shadow.stronger * n, 'deepens.part': shadow.stronger * n } })), ...at('shadow', 4, () => ({ on: 'shadow', most: shadow.stacks })), ...at('shadow', 8, n => ({ on: 'shadow', more: { 'ties.part': shadow.more * n, 'deepens.part': shadow.more * n } })),
     ...at('radiance', 2, n => ({ on: 'radiance', more: { 'shines.reach': radiance.further * n } })), ...at('radiance', 4, () => ({ on: 'radiance', most: radiance.stacks })), ...at('radiance', 8, n => ({ on: 'radiance', more: { 'shines.part': radiance.more * n } })),
@@ -86,6 +89,7 @@ export function rulesFor(element: Element, bends: readonly Bend[]): Rules {
   const all: Rules = { ...own, most: Math.round(own.most), mixes: 1 };
   // What replaces comes first, so that everything else works on it.
   for (const b of mine) if (b.hold) all.hold = b.hold;
+  for (const b of mine) if (b.adds) all.hold = { ...all.hold, ...b.adds };
   for (const b of mine) { all.most += b.most ?? 0; all.lasts *= b.lasts ?? 1; all.mixes += b.mixes ?? 0; if (b.more || b.plus) all.hold = bent(all.hold, b.more ?? {}, b.plus); }
   return all;
 }
