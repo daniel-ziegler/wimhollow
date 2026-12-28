@@ -2,7 +2,8 @@
 // These pages run in the browser alone, so the lab reaches no world that anyone shares. The server behind /api is always the prototype's own.
 import { labOf, showsLab } from '../rules/lab';
 
-const WAITS_MS = 4000, YEAR = 'public, max-age=31536000, immutable';
+/** It is asked twice, because once in a while it doesn't answer, such as while a new build goes online. */
+const WAITS_MS = 4000, TRIES = 2, YEAR = 'public, max-age=31536000, immutable';
 /** The headers of our own page that the lab's gets too, whatever its build says. */
 const GUARDS = ['Content-Security-Policy', 'X-Content-Type-Options', 'Referrer-Policy', 'X-Robots-Tag'];
 
@@ -18,8 +19,8 @@ export async function page(request: Request, assets: { fetch(request: Request): 
   const url = new URL(request.url), lab = labOf(url.hostname), file = url.pathname.startsWith('/assets/'), own = () => orMissing(assets, request);
   if (!lab || request.method !== 'GET' || !(file || (['/', '/version.json'].includes(url.pathname) && showsLab(url.searchParams)))) return own();
   const ours = await assets.fetch(new Request(new URL('/', url)));
-  let why: string;
-  try {
+  let why = '';
+  for (let tries = 0; tries < TRIES; tries++) try {
     // Nothing of the visitor goes along, above all not their login.
     const there = await fetch(`https://${lab}${url.pathname}`, { redirect: 'manual', signal: AbortSignal.timeout(WAITS_MS) });
     if (there.status === 200) {
@@ -28,9 +29,13 @@ export async function page(request: Request, assets: { fetch(request: Request): 
       return new Response(there.body, { headers });
     }
     why = String(there.status);
+    // Only an answer that can change is worth asking for again. A file that isn't there is the prototype's.
+    if (there.status < 500 && there.status !== 429 && (file || there.status !== 404)) break;
   } catch (error) { why = String(error).slice(0, 80); }
-  // Without the lab, its page is the prototype's own.
+  // Without the lab, its page is the prototype's own, and says so (client/no-lab.ts).
   const instead = await own(), headers = new Headers(instead.headers);
-  headers.set('X-Lab', why.replace(/[^\x20-\x7e]/g, ' '));
+  why = why.replace(/[^\x20-\x7e]/g, ' ');
+  headers.set('X-Lab', why);
+  if (url.pathname === '/' && instead.ok) { headers.delete('ETag'); headers.delete('Content-Length'); headers.set('Cache-Control', 'no-store'); return new Response((await instead.text()).replace('</head>', `<meta name="no-lab" content="${why.replace(/[^\w .:-]/g, ' ')}"></head>`), { status: instead.status, headers }); }
   return new Response(instead.body, { status: instead.status, headers });
 }

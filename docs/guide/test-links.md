@@ -8,6 +8,8 @@ Read this before you hand anything to a person to try. A test link opens the gam
 - Test links at the lab branch's own address lead here by themselves (`client/old-link.ts`), unless a comment still waits there or `&own` is in the address.
 - `&own` behind a test link shows the prototype's own version, to check a merge. `npm run look --commit` adds it by itself.
 - `npm run notes -- --answer … --state ready` waits for the lab. With `--game` it waits for the normal game.
+- **The lab keeps itself up to date** (`.github/workflows/lab.yml`): it gets the newest `prototype` after every merge, and every open pull request with the label **`lab`** after every push. So give a pull request that label and push early, instead of keeping finished work back until all of it is done. What conflicts is left out, and a comment on the pull request says so: then join the lab branch by hand once. `npm run lab -- <branch>` does the same from here. The lists of what is new (`fresh.ts`, `fresh-craft.ts`) are joined entry by entry and never conflict.
+- If the lab doesn't answer, the page says so in red at the bottom (`client/no-lab.ts`), because the older version looked as if feedback had been lost.
 - When another branch becomes the lab, change `LAB` in `src/rules/lab.ts` in one merge, once Cloudflare has built that branch.
 - The page asks for the family code at once when the login is missing (`client/ui/log-in.ts`). Each visit renews it.
 
