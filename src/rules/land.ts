@@ -2,7 +2,7 @@ import { along, stepOf } from './station';
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK, oakFoot } from './forest';
 import { hasMarketRoom, inMarket, keepInMarket } from './market';
-import { hasRoom, isBeyond, keepClear, nearRim } from './mountain';
+import { mountainOf, type Mountains } from './mountain';
 import { deckAt } from './decks';
 import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
@@ -30,7 +30,7 @@ export const chunkNumber = (cx: number, cz: number) => (cx < ACROSS && cz < ACRO
 export const chunkOf = (number: number): readonly [cx: number, cz: number] =>
   number < OUTSIDE ? [number % ACROSS, Math.floor(number / ACROSS)] : [number % OUTSIDE, Math.floor(number / OUTSIDE) - 1];
 const chunkAt = (tx: number, tz: number) => chunkNumber(Math.floor(tx / CHUNK), Math.floor(tz / CHUNK));
-const PAST = 160; // tiles past the edge of the map where things can lie too, as on the mountain
+const PAST = 400; // tiles past the edge of the map where things can lie too, as on the mountain
 const bitAt = (tx: number, tz: number) => (tz % CHUNK) * CHUNK + (tx % CHUNK);
 
 /**
@@ -41,6 +41,7 @@ const bitAt = (tx: number, tz: number) => (tz % CHUNK) * CHUNK + (tx % CHUNK);
 export class Land {
   readonly objects = new Map<number, PlacedObject>();
   private readonly byTile = new Map<number, PlacedObject>();
+  private readonly mountain: Mountains | null;
   /** Only in worlds with the prototype's features. */
   readonly things = new Map<number, Thing>();
   private readonly thingsByTile = new Map<number, Thing[]>();
@@ -56,6 +57,7 @@ export class Land {
   readonly cleared = new Map<number, Cleared>();
 
   constructor(readonly map: WorldMap, objects: Iterable<PlacedObject> = [], changes?: Changes) {
+    this.mountain = map.mountain ? mountainOf(map) : null;
     for (const grown of map.scenery) {
       const item = map.wild && grown.kind === 'oak' ? { ...grown, radius: oakFoot(grown) } : grown;
       const key = this.key(Math.floor(item.x), Math.floor(item.z));
@@ -75,9 +77,9 @@ export class Land {
   /** Whether a place is in the ruined market, or on the cliffs around it. */
   inMarket(x: number, z: number) { return this.map.market !== undefined && inMarket(x, z); }
   /** Whether a place is on land that is painted ahead: on the mountain, in the clouds around it, or in the ruined market. */
-  beyond(x: number, z: number) { return (this.map.mountain !== undefined && isBeyond(x, z)) || this.inMarket(x, z); }
+  beyond(x: number, z: number) { return (this.mountain?.isBeyond(x, z) === true) || this.inMarket(x, z); }
   /** For places of which `beyond` is true: whether no cliff, wall or tree there is closer than this. */
-  hasRoom(x: number, z: number, radius: number) { return this.inMarket(x, z) ? hasMarketRoom(x, z, radius) : hasRoom(x, z, radius); }
+  hasRoom(x: number, z: number, radius: number) { return this.inMarket(x, z) ? hasMarketRoom(x, z, radius) : this.mountain!.hasRoom(x, z, radius); }
   objectAt(tx: number, tz: number) { return this.byTile.get(this.key(tx, tz)); }
 
   add(object: PlacedObject) {
@@ -379,10 +381,10 @@ export class Land {
     if (!person && beyond !== this.beyond(body.x, body.z)) return;
     // The mountain's cliffs already keep people off just before the line where the painted land begins. Asked only past that line, they would be moved back over it
     // and walk up to it again, over and over.
-    const atCliff = beyond || (person && this.map.mountain !== undefined && nearRim(x, z));
+    const atCliff = beyond || (person && this.mountain?.nearRim(x, z) === true);
     if (atCliff) {
       const at = { x, z };
-      if (!this.inMarket(x, z)) keepClear(at);
+      if (!this.inMarket(x, z)) this.mountain!.keepClear(at);
       else {
         keepInMarket(at);
         // Outside the market nothing is known of its cliffs, so whoever is moved back out stops where they were and slides along.

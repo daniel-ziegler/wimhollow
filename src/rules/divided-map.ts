@@ -67,6 +67,9 @@ export const TO_THE_HOLLOW: readonly Point[] = [[197.6, 129], [193.4, 136.4], [1
 export const MOVED_GARDENS = { 'even-2': [243, 191], 'mole-first': [205, 74], 'hogs-small': [92, 172] } as const satisfies { readonly [board: string]: Point };
 export const KEPT_WAY: readonly Point[] = [[172.6, 115.6], [181, 120.4], [189, 127.4], [194.6, 136.6]];
 
+/** The upper edge of the start's plateau, from the west to the deep river, on ground that lies past the edge of the map: headlands, and one that hooks around a bay below the mountain. The coast roughens it like the rest. */
+export const TOP_EDGE: readonly Point[] = [[26.7, 118.1], [10.6, 114.4], [-4.7, 131.8], [-21.7, 127.1], [-32.0, 131.8], [-40.2, 114.6], [-29.8, 98.9], [-35.0, 88.0], [-48.2, 94.5], [-57.0, 87.8], [-69.7, 92.0], [-77.0, 76.7], [-66.0, 67.7], [-64.8, 52.9], [-45.5, 52.0], [-39.1, 38.9], [-45.1, 26.2], [-35.2, 10.9], [-25.1, 9.9], [-10.3, -8.0], [5.0, -7.2], [16.3, -21.0], [16.4, -32.9], [36.7, -44.8], [40.7, -56.6], [61.7, -55.5], [69.1, -40.3], [58.6, -32.6], [57.0, -20.3], [43.9, -16.6], [39.0, -5.9], [49.7, 0.9], [49.6, 11.9], [66.0, 9.9], [74.0, -5.5], [85.2, -9.2], [91.0, -29.0], [108.5, -33.9], [114.7, -23.0], [128.4, -28.0], [132.6, -17.3], [143.2, -17.7]];
+
 /** Sand between the river's mouth where the trader stands and that of the deep river, and all along the grove. No driftwood lies there. `inland`: how far the sand reaches from the water. */
 export const MORE_SAND: readonly (Beach & { readonly inland?: number })[] = [
   { x: 7, z: 190, wide: 14, inland: 11 }, { x: 8, z: 176, wide: 14, inland: 12 }, { x: 12, z: 163, wide: 13, inland: 11 },

@@ -7,7 +7,7 @@ import { bridgeAt, highBridges, sidesOf, WESTWARD, type Bridge, type River } fro
 import { GRANDS } from './areas-map';
 import type { Mouth, Outline } from './coast';
 import type { Deck } from './decks';
-import { DEEP_RIVER, FLOWER_RIVER, FLOWER_SPRING, FURTHER_OFF, GROVE_RIM, HOLLOW_FROM, HOLLOW_MIDDLE, HOLLOW_TURNS, HOLLOW_WAYS, KEPT_WAY, LOST_WAYS, MORE_SAND, MOVED_GARDENS, NEWER_DIRT, OUT_OF_THE_START, RIDGES, STRETCH, TO_THE_HOLLOW } from './divided-map';
+import { DEEP_RIVER, FLOWER_RIVER, FLOWER_SPRING, FURTHER_OFF, GROVE_RIM, HOLLOW_FROM, HOLLOW_MIDDLE, HOLLOW_TURNS, HOLLOW_WAYS, KEPT_WAY, LOST_WAYS, MORE_SAND, MOVED_GARDENS, NEWER_DIRT, OUT_OF_THE_START, RIDGES, STRETCH, TO_THE_HOLLOW, TOP_EDGE } from './divided-map';
 import { chance, CHUNK, noise, type Wild } from './forest';
 import type { Scenery, Solid, Tile, WorldMap } from './map';
 import { apart, stretches } from './redrawn-land';
@@ -156,8 +156,9 @@ export function toGorge(x: number, z: number): number {
 
 const mouth = (course: readonly Point[], at: Spot, half: number): Mouth => { const spot = movedSpot(at); return { ...spot, half, course: movedLine(course).filter(([x, z]) => length(x - spot.x, z - spot.z) < 60) }; };
 /** The outline of that island: the older one with its southern part further away, more sand, and the deep river. */
-export function dividedOutline(outline: Outline): Outline {
-  const corners = movedLine(outline.corners), at = (spot: Point) => outline.corners.findIndex(c => c[0] === spot[0] && c[1] === spot[1]);
+export function dividedOutline(outline: Outline, climb = false): Outline {
+  // The first three corners and the last one lie in the old mist.
+  const corners = climb ? [...TOP_EDGE, ...movedLine(outline.corners).slice(3, -1)] : movedLine(outline.corners), at = (spot: Point) => outline.corners.findIndex(c => c[0] === spot[0] && c[1] === spot[1]);
   const grove: { x: number; z: number; wide: number; inland: number }[] = [], shore = outline.corners.slice(at([376, 94]), at([700, 224]) + 1);
   // One round spot of sand after another along the grove's whole shore.
   for (let i = 1; i < shore.length; i++) {
@@ -165,7 +166,7 @@ export function dividedOutline(outline: Outline): Outline {
     for (let k = 0; k < parts; k++) { const x = ax + (bx - ax) * k / parts, z = az + (bz - az) * k / parts; grove.push({ x, z, wide: 17, inland: 9 + 13 * noise(x / 19 + 60, z / 19 + 60, 955) }); }
   }
   return {
-    ...outline, corners, beaches: outline.beaches.map(movedSpot), ...(outline.mouth && { mouth: movedSpot(outline.mouth) }),
+    ...outline, corners, ...(climb && { clouds: true as const }), beaches: outline.beaches.map(movedSpot), ...(outline.mouth && { mouth: movedSpot(outline.mouth) }),
     sands: [...MORE_SAND.map(movedSpot), ...grove], gorge: toGorge, mouths: [mouth(WESTWARD.course, { x: 6, z: 199 }, 3.9), mouth(along(FLOWER_RIVER, 9), { x: 636, z: 410 }, 3.3)],
   };
 }

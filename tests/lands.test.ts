@@ -5,7 +5,7 @@ import { isHeld, treesOf } from '../src/rules/chopping';
 import { USE_REACH } from '../src/rules/config';
 import { Land as Playing, type Land } from '../src/rules/land';
 import { HOME, LANDS, WORLDS, type LandName } from '../src/rules/lands';
-import { fromMountain, GATE, isBeyond } from '../src/rules/mountain';
+import { fromMountain, GATE, mountainOf } from '../src/rules/mountain';
 import { seeded, type WorldMap } from '../src/rules/map';
 import { arrivalOn } from '../src/rules/waterfall';
 import { World } from '../src/rules/world';
@@ -99,5 +99,5 @@ it('lets nobody shake at the cliffs of the mountain, and people slide along them
   }
   const body = { ...fromMountain(GATE.u - 2.5, GATE.v + 1), facing: 0 };
   for (let step = 0; step < 40; step++) land.stride(body, { dx: 0, dz: -1 });
-  expect(isBeyond(body.x, body.z)).toBe(true);
+  expect(mountainOf({ mountain: true }).isBeyond(body.x, body.z)).toBe(true);
 });

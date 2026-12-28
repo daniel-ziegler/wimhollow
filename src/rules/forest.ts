@@ -41,6 +41,8 @@ export interface Wild {
   falls?: { readonly x: number; readonly z: number };
   /** Whether the forest has ended here and something else is drawn, on land with the mountain. */
   beyond?(x: number, z: number): boolean;
+  /** What the ground is past the edges of the map, on land that goes on there. Its trees have numbers of their own. */
+  apron?(x: number, z: number): Tile;
   /** Which of the areas in areas-map.ts this is in, by its place in the list, or -1. */
   area?(x: number, z: number): number;
   /** Tiles from here to the edge of that area. */

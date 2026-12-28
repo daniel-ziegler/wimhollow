@@ -8,7 +8,7 @@ import { FEATURES } from '../src/rules/features';
 import { isMistCleared, MIST, mistAt, openGround } from '../src/rules/features/mist';
 import { LANDS } from '../src/rules/lands';
 import { ARRIVES, fromMarket, LIGHT_AT } from '../src/rules/market';
-import { fromMountain, GATE, isBeyond } from '../src/rules/mountain';
+import { fromMountain, GATE, mountainOf } from '../src/rules/mountain';
 import type { ServerMessage } from '../src/rules/protocol';
 import { World, type Player } from '../src/rules/world';
 
@@ -70,7 +70,7 @@ describe('the mist', () => {
   });
   it('keeps everyone off the mountain who has no light, until a friend carries one into the mist, which clears it for good', () => {
     const w = woods(LANDS['forest-14']()), spot = fromMountain(-12, 32), start = fromMountain(GATE.u, GATE.v + 4), ada = w.join('Ada', start.x, start.z);
-    const enter = (p: Player) => { w.adventure.moveTo(p, spot.x, spot.z); w.step(); return isBeyond(p.x, p.z); };
+    const enter = (p: Player) => { w.adventure.moveTo(p, spot.x, spot.z); w.step(); return mountainOf({ mountain: true }).isBeyond(p.x, p.z); };
     expect(enter(ada)).toBe(false);
     expect(Math.hypot(ada.x - start.x, ada.z - start.z)).toBeLessThan(MIST.search);
     const ben = w.join('Ben', start.x, start.z);
@@ -83,7 +83,7 @@ describe('the mist', () => {
   });
   it('has a light in the temple that everyone can reach and take, and that opens the way', () => {
     const w = woods(LANDS['intro-4']()), start = fromMountain(GATE.u, GATE.v + 4), spot = fromMountain(-12, 32), ada = w.join('Ada', start.x, start.z);
-    const take = () => FEATURES.mist.ask!(w.adventure, ada, { take: true }), enter = () => { w.adventure.moveTo(ada, spot.x, spot.z); w.step(); return isBeyond(ada.x, ada.z); };
+    const take = () => FEATURES.mist.ask!(w.adventure, ada, { take: true }), enter = () => { w.adventure.moveTo(ada, spot.x, spot.z); w.step(); return mountainOf({ mountain: true }).isBeyond(ada.x, ada.z); };
     take();
     expect(enter()).toBe(false);
     // On foot from where the way through the cliffs ends.

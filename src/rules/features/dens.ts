@@ -3,7 +3,7 @@
 // Only homes near people are lived in. The others wait, so a big land costs no more than a small one.
 import { hasReached, isIntro } from './guide-steps';
 import type { Adventure } from '../adventure';
-import { fromMountain, hasRoom, onMountain } from '../mountain';
+import { fromMountain, mountainOf, onMountain } from '../mountain';
 import type { ThingKind } from '../things';
 import { arrivalOn } from '../waterfall';
 import type { Region } from '../wide-map';
@@ -123,8 +123,9 @@ export class Dens {
     if ((!peak && (u < from.u || u > to.u || v < from.v || v > to.v)) || !this.adventure.land.isFree(at.x, at.z, 0.85) || quiet.some(q => Math.hypot(u - q.u, v - q.v) < q.far)) return false;
     const things = [...this.adventure.things.values()];
     if (gardenAt(gardensIn(things), at) !== null || things.some(t => t.kind === 'cairns' && far(t, at) < MOUNTAIN.cairns)) return false;
+    const up = mountainOf(this.adventure.land.map);
     let open = 0;
-    for (let i = 0; i < 12; i++) { const a = i / 6 * Math.PI; if (hasRoom(at.x + Math.sin(a) * around, at.z + Math.cos(a) * around, 0.5)) open++; }
+    for (let i = 0; i < 12; i++) { const a = i / 6 * Math.PI; if (up.hasRoom(at.x + Math.sin(a) * around, at.z + Math.cos(a) * around, 0.5)) open++; }
     return open >= 12 * free;
   }
   /** Whether something could live here. */
