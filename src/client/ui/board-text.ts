@@ -212,7 +212,7 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
     const front = mine.find(a => !a.back), behind = mine.find(a => a.back), nameOf = (to: number) => ITEMS[board.pieces[to]!.item].name;
     if (front?.state === 'full') return `No effect: the ${nameOf(front.to!)} has no room for more patches.`;
     if (!front || front.to === null) return 'No effect: point its yellow arrow at your gear.';
-    if (behind && behind.to === null) return `No effect: it also needs gear at its back, ${behind.back === 'pays' ? 'which pays for it' : 'which triggers it'}.`;
+    if (behind && behind.to === null && !('push' in sewn)) return `No effect: it also needs gear at its back, ${behind.back === 'pays' ? 'which pays for it' : 'which triggers it'}.`;
     if (placed.item === 'queen_bee' && wornIn(board.pieces[front.to]!.item) === 'weapon' && !rightWait(board.pieces[front.to]!.item)) return `No effect: the ${nameOf(front.to)} has no cooldown.`;
     if (behind && does.moments.some(m => m.item === placed.item && m.item !== 'queen_bee' && does.cores[m.front]?.placed === front.to && (m.back ? does.cores[m.back]?.placed : null) === behind.to)) return `No effect: another ${ITEMS[placed.item].name} already does this here.`;
     if (behind && Object.values(does.cores).some(c => c.placed === behind.to && c.added.some(a => a.pays && a.does !== 'bramble_thorn'))) return `No effect: the ${nameOf(behind.to!)} already has a penalty.`;
