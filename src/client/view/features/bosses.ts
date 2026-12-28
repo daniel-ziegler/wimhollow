@@ -220,7 +220,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'lambgone': burst('dust', x, 0.4, z, 14, 2.2, 1.5); burst('ember', x, 0.5, z, 5, 2.4, 0.9); note('baa'); break;
       case 'lambburst': shake(0.14); lightning().strike(x, z, 1.4); burst('dust', x, 0.8, z, 16, 3, 1.7); note('zap'); note('crash'); break;
       // The Seamantis
-      case 'slice': case 'sweep': { const n = what === 'sweep' ? 2 : 0; claw('seamantis', x, z, at.facing, MANTIS.slash.arc[n]!, MANTIS.slash.radius[n]!, { ms: n ? 150 : 90, back: slices++ % 2 === 1 }); note('swoosh'); if (n) { burst('petal', x, 0.9, z, 14, 3.4, 1.2); burst('dust', x, 0.15, z, 14, 3, 1.4); } break; }
+      case 'slice': case 'sweep': { const n = what === 'sweep' ? 2 : 0, from = ahead({ x, z }, at.facing, MANTIS.slash.ahead); claw('seamantis', from.x, from.z, at.facing, MANTIS.slash.arc[n]!, MANTIS.slash.radius[n]!, { ms: n ? 150 : 90, back: slices++ % 2 === 1 }); note('swoosh'); if (n) { burst('petal', x, 0.9, z, 14, 3.4, 1.2); burst('dust', x, 0.15, z, 14, 3, 1.4); } break; }
       case 'pounce': shake(0.18); note('thud'); note('snip'); burst('dust', x, 0.15, z, 26, 4, 1.8); burst('petal', x, 0.6, z, 14, 3, 1.3); gust('seamantis', x, z, MANTIS.pounce.radius + 0.4); break;
       case 'hop': note('swoosh'); burst('petal', x, 0.5, z, 7, 2, 1.1); burst('dust', x, 0.12, z, 8, 2, 1.2); break;
       case 'swat': claw('seamantis', x, z, at.facing, MANTIS.swat.arc, MANTIS.swat.radius, { deep: 0.38 }); note('swoosh'); break;

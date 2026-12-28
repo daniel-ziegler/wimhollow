@@ -72,17 +72,15 @@ export const FACING = new THREE.Quaternion().setFromEuler(new THREE.Euler(-THREE
 /** Marks on top of everything, such as an imp's health. */
 const mark = (color: number, order: number) => new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, name: `mark ${order}` });
 
-/** Room on the ground for a strip that is a little longer and wider than the kind's own jump, in tiles. */
-const SPARE = 1.3;
 /** The strip where a pounce will land. It fills up, and is drawn on the ground, never over people or trees. */
 class Lane {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   constructor(private readonly kind: SeenImp['kind']) {
-    const leap = FIGURES[kind].laneLong ?? kindOf({ kind }).leap, long = leap + 1 + SPARE;
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.06 + SPARE + (REMADE.on ? 1.4 : 0), long).rotateX(-Math.PI / 2).translate(0, 0.03, leap / 2), new THREE.ShaderMaterial({
+    // From 0 to 1 along it and from -1 to 1 across. It is stretched to whatever the strip needs, so that no size of enemy cuts off the round ends.
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 1).rotateX(-Math.PI / 2).translate(0, 0.03, 0.5), new THREE.ShaderMaterial({
       transparent: true, ...ON_GROUND, side: THREE.DoubleSide,
-      uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: leap }, uWide: { value: 0.5 } },
-      vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+      uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: kindOf({ kind }).leap }, uWide: { value: 0.5 } },
+      vertexShader: 'varying vec2 vP; uniform float uLong, uWide; void main() { float r = uWide + .1; vP = vec2(position.x*r, mix(-r, uLong + r, position.z)); gl_Position = projectionMatrix*modelViewMatrix*vec4(vP.x, position.y, vP.y, 1.); }',
       fragmentShader: `varying vec2 vP; uniform float uFill, uShow, uLong, uWide;
 void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - uWide, w = fwidth(d);
   float inside = 1. - smoothstep(-w, w, d), edge = inside*smoothstep(-.05 - w, -.05 + w, d), full = step(vP.y, uFill*(uLong + 2.*uWide) - uWide);

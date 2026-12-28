@@ -20,7 +20,7 @@ const soon = (imp: Imp, key: string, at: number) => { imp.memory[key] = Math.min
 
 /** Every attack there is. The ids of the giants' attacks are the names of what they do in their own files. */
 export const ATTACKS = {
-  imp: { pounce: { name: 'Pounce' } },
+  imp: { pounce: { get name() { return REMADE.on ? 'Slashes twice' : 'Pounce'; } } },
   netter: { net: { name: 'Throws a net', tip: 'Stand still for it, then swing to tear it.' } },
   cub: { rush: { name: 'Rush and slash', tip: 'It waits until you look away from it.' } },
   hive: {
