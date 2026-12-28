@@ -45,7 +45,7 @@ export const MANTIS = {
 export const THREAD = { strands: 5, holds: 11, every: 0.25, /** A swing has to go this way, give or take, in radians. */ meant: 0.8, /** How wide around it counts, in tiles. */ knot: 0.5, button: 0.66 };
 /** How she throws it: a needle with the thread in it flies along a lane that shows before, and ties whoever it meets first. Whoever steps or dashes aside isn't caught.
  * throws: when, in seconds. still: she stops turning this long before. speed: in tiles a second. wide: to each side, in tiles. */
-export const THROW = { throws: 0.95, still: 0.25, speed: 40, wide: 0.45, long: 10, /** From when it has landed to the next thing she does, in seconds. */ ends: 0.25 };
+export const THROW = { throws: 0.76, still: 0.2, speed: 40, wide: 0.45, long: 10, /** From when it has landed to the next thing she does, in seconds. */ ends: 0.25 };
 /** The first time, on the longer first trail: for one person with their first sword and boots. */
 const GENTLE = { health: 240, hits: 0.55, /** Whoever is beaten and comes back finds her as hurt as she was, but never closer to the end than this. */ keeps: 0.3 } as const;
 /** What someone hears who gets to her before their friends, this close to her, in tiles. */
