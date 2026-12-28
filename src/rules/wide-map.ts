@@ -122,21 +122,19 @@ export const PUZZLE_ROOM: { readonly gardens: readonly Point[]; readonly cairns:
 export const WIDE_GARDENS: { readonly [board: string]: Point } = {
   // On the first trail, between the start and the ruin. The first three gardens lie just outside it, 31 to 64 tiles from the start.
   dawn: [59, 74.5],
-  // Beside the stone path past the Seamantis, because Becca wants no other puzzle near the first trail.
-  'even-1': [193, 148],
-  // Up to 120 tiles: small ones that show something new, and one of middling size.
-  'hogs-small': [64, 128], 'mole-first': [160, 48], 'even-2': [30, 186],
-  // Up to 220: middling ones with thistlehogs or a tunnel.
-  'hogs-mid': [140, 196], 'mole-mid': [144, 231],
+  // Up to 125 tiles: the small ones that show something new, thistlehogs and then a tunnel, and the easiest of the others.
+  'hogs-small': [64, 128], 'mole-first': [160, 48], 'even-1': [30, 186],
+  // Up to 240: middling ones. The first lies beside the stone path past the Seamantis, because Becca wants no other puzzle near the first trail.
+  'even-2': [193, 148], 'hogs-mid': [144, 231], 'mole-mid': [112, 300],
   // Up to 320: the hard ones begin, the easier of them first.
-  'more-2': [112, 300], 'more-3': [267.8, 179.6], 'mole-2': [296, 72], 'mole-3': [201.5, 297.5], 'more-1': [313.5, 172.5], 'hogs-1': [316.1, 228.1],
-  // Beyond that, the hardest.
-  'hogs-2': [386, 148], 'both-1': [420, 264], 'hogs-3': [150, 558], 'both-2': [386, 650],
+  'mole-2': [296, 72], 'more-2': [201.5, 297.5], 'both-1': [313.5, 172.5],
+  // Beyond that, the hardest, about one in each large area.
+  'hogs-2': [386, 148], 'hogs-3': [94, 414], 'both-2': [221, 420.5], 'hogs-1': [479.5, 107], 'more-3': [150, 558], 'mole-3': [557, 246.5], 'more-1': [386, 650],
 };
 /** The first imps live in a clearing right beside the stone path. Two of the three first puzzles were in these clearings once, and the trees still leave them open. */
 export const FIRST_IMPS = { x: 120.6, z: 52.6 };
 export const CLEARED: readonly (readonly [x: number, z: number, radius: number])[] = [[FIRST_IMPS.x, FIRST_IMPS.z, 5], [213, 92, 8]];
-export const WIDE_CAIRNS: { readonly [place: string]: Point } = { cairns6: [176, 196], cairns2: [290.5, 206.5], cairns5: [232.5, 287.5], cairns3: [442, 177] };
+export const WIDE_CAIRNS: { readonly [place: string]: Point } = { cairns6: [176, 196], cairns5: [316.1, 228.1], cairns2: [442, 177], cairns3: [420, 264] };
 
 /** An area with a character of its own, where one kind of enemy is at home. */
 export interface Region {
