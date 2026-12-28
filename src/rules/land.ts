@@ -1,3 +1,4 @@
+import { along, stepOf } from './station';
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK, oakFoot } from './forest';
 import { hasMarketRoom, inMarket, keepInMarket } from './market';
@@ -92,7 +93,9 @@ export class Land {
   }
 
   /** The tiles that a thing is found by: its own, and for a large curve all four around its spot. */
-  private keysOf({ kind, x, z, state }: Thing) {
+  private keysOf(thing: Thing) {
+    const { kind, x, z, state } = thing;
+    if (kind === 'cooking_fire') return [...new Set(along(thing, stepOf(thing)).map(p => this.key(Math.floor(p.x), Math.floor(p.z))))];
     const tx = Math.floor(x), tz = Math.floor(z), key = this.key(tx, tz);
     return thingInfo(kind).grid === 'edge' && formOf(state) === LARGE_CURVE ? [key, this.key(tx - 1, tz), this.key(tx, tz - 1), this.key(tx - 1, tz - 1)] : [key];
   }

@@ -1,12 +1,13 @@
-// The chopping table: three star berries become a salad, without a fire. How the chopping goes is up to whoever holds the knife, in the browser: view/slicing/table.ts.
+// Chopping, at a chopping table or at the board of a cooking station: three star berries become a salad, without a fire. How the chopping goes is up to whoever holds the knife, in the browser: view/slicing/table.ts.
 // The berries leave the bag when a round begins and come back if it is left before the end. Chopped on the beat, the salad is a fine one.
 import type { Adventure } from '../adventure';
 import { FINE_SALAD, type DishId } from '../dishes';
 import type { ItemId, Items } from '../items';
-import type { Thing } from '../things';
+import { can, stepOf } from '../station';
+import { farFrom, type Thing } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
-import { madeDish } from './cooking';
+import { luckOf, madeDish } from './cooking';
 import { putStand } from './crafting';
 import type { Feature } from './feature';
 
@@ -16,6 +17,8 @@ export type SlicingNews =
   | { begin: number }
   | { done: { table: number; item: ItemId; dish: DishId; first: boolean } };
 
+/** Whether something has a board to chop on. */
+export const hasBoard = (thing: Thing | undefined): thing is Thing => thing?.kind === 'chopping_table' || (thing?.kind === 'cooking_fire' && can(stepOf(thing), 'board'));
 /** From this far away someone at the fire can go over to the table. */
 export const TABLE_REACH = 6;
 /** What one round takes. */
@@ -26,7 +29,7 @@ const boardOf = (adventure: Adventure, player: Player) => `slicing:board:${adven
 /** Who chops where, in each world. That there are berries on a board is saved. */
 const rounds = new WeakMap<Adventure, Map<Player, { table: number; since: number }>>();
 const roundsIn = (adventure: Adventure) => { let all = rounds.get(adventure); if (!all) rounds.set(adventure, all = new Map()); return all; };
-const near = (table: Thing, player: Player) => Math.hypot(table.x - player.x, table.z - player.z) <= TABLE_REACH;
+const near = (table: Thing, player: Player) => farFrom(table, player) <= TABLE_REACH;
 
 function begin(adventure: Adventure, player: Player, table: Thing) {
   if (roundsIn(adventure).has(player) || isDown(adventure, player) || !near(table, player) || !adventure.take(player, NEEDS)) return;
@@ -49,13 +52,13 @@ export const slicing: Feature = {
   use: { chopping_table: (adventure, player, table) => adventure.news('slicing', { open: table.id } satisfies SlicingNews, player) },
   /** { open } goes to a table close by. { begin } puts three berries on its board. { done } says that they are chopped, and whether it went well. { stop } takes them back. */
   ask(adventure, player, { open, begin: id, done, stop }) {
-    const at = (what: unknown) => { const thing = typeof what === 'number' ? adventure.things.get(what) : undefined; return thing?.kind === 'chopping_table' ? thing : undefined; };
+    const at = (what: unknown) => { const thing = typeof what === 'number' ? adventure.things.get(what) : undefined; return hasBoard(thing) ? thing : undefined; };
     const over = at(open), table = at(id), round = roundsIn(adventure).get(player);
     if (over && near(over, player)) adventure.news('slicing', { open: over.id } satisfies SlicingNews, player);
     else if (table) begin(adventure, player, table);
     else if (stop === true) giveBack(adventure, player);
     else if ((done === 'fine' || done === 'plain') && round && adventure.now - round.since >= LEAST) {
-      const item = done === 'fine' ? FINE_SALAD : 'star_salad';
+      const board = at(round.table), plain = done === 'fine' ? FINE_SALAD : 'star_salad', item = board?.kind === 'cooking_fire' ? luckOf(adventure, board, plain) : plain;
       roundsIn(adventure).delete(player);
       adventure.remember(boardOf(adventure, player), null);
       adventure.give(player, { [item]: 1 });

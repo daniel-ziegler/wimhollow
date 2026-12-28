@@ -2,6 +2,7 @@
 import { shortOf } from '../item-effects';
 import type { FoodNews } from '../../../rules/features/food';
 import { FOODS, isFood, type FoodId } from '../../../rules/food';
+import { SEASONS } from '../../../rules/dishes';
 import { ITEMS } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import { picture } from '../pictures';
@@ -16,23 +17,23 @@ export const food: StartScreen = app => {
   if (!game.gear) return {};
   says.id = 'ate'; says.setAttribute('role', 'status'); sign.id = 'fed'; sign.hidden = true;
   document.getElementById('hud')!.append(says);
-  let meal: { food: FoodId; ends: number } | null = null, read = 0;
+  let meal: { food: FoodId; ends: number; lasts: number } | null = null, read = 0;
   const mine = () => { const { held } = app; return isFood(held) && game.bag[held] && meal?.food !== held && !fight.isDown ? held : null; };
   const eat = (item: FoodId) => app.ask('food', { eat: item });
   const stop = () => { meal = null; read = 0; sign.hidden = true; says.classList.remove('on'); };
   return {
     welcome: stop,
     news(news) {
-      const { who, food: item, left, now } = news as FoodNews;
+      const { who, food: item, left, now, lasts = FOODS[item].lasts, season } = news as FoodNews;
       if (who !== game.you) return;
       if (left <= 0) { stop(); return; }
       const at = performance.now();
-      meal = { food: item, ends: at + left };
+      meal = { food: item, ends: at + left, lasts };
       // Below your health, over the goals.
       document.getElementById('tracks')?.prepend(sign);
       sign.innerHTML = `<i>${picture(item, false, true)}</i><span></span>`; sign.title = shortOf(item); sign.hidden = false;
       if (!now) return;
-      says.innerHTML = `${picture(item, false, true)}<div><h2>${ITEMS[item].name}</h2><p>${shortOf(item)}</p></div>`;
+      says.innerHTML = `${picture(item, false, true)}<div><h2>${ITEMS[item].name}</h2><p>${shortOf(item)}</p>${season && season !== 'moonmorel' && season !== 'cloudberry' ? `<p>${SEASONS[season].name}: ${SEASONS[season].does}</p>` : ''}</div>`;
       says.classList.add('on'); read = at + READ_MS;
     },
     /** With food in hand it comes before anything else that E does, until it works. */
@@ -46,7 +47,7 @@ export const food: StartScreen = app => {
       if (!meal) return;
       const left = meal.ends - now;
       if (left <= 0) { meal = null; sign.hidden = true; return; }
-      sign.style.setProperty('--left', `${(left / FOODS[meal.food].lasts * 100).toFixed(1)}%`);
+      sign.style.setProperty('--left', `${(left / meal.lasts * 100).toFixed(1)}%`);
       const text = `${Math.ceil(left / 1000)} s`, words = sign.querySelector('span')!;
       if (words.textContent !== text) words.textContent = text;
     },

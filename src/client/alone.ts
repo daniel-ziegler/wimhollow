@@ -17,7 +17,7 @@ import { tryBoard } from '../rules/features/board-try';
 import { tryItems } from '../rules/features/items-try';
 import { isPageFrom } from '../rules/dishes';
 import { findPage } from '../rules/features/cooking';
-import { stationStep, tryCooking, tryStation } from '../rules/features/cooking-try';
+import { stationLuck, stationStep, stationSupplies, tryCooking, tryStation } from '../rules/features/cooking-try';
 import { tryCrops, tryFarm } from '../rules/features/farm-try';
 import { askYard, keepYard, prepareYard, type YardAsk } from '../rules/features/yard-try';
 import { tryChopping } from '../rules/features/chopping-try';
@@ -283,6 +283,8 @@ export class Alone {
         else if (OFFHANDS && m.t === 'ask' && m.feature === 'testing' && 'offhands' in m.ask) { const trial = trialOf(m.ask.offhands); if (this.adventure && trial) tryOffhand(this.adventure, you, trial); }
         else if (TRY.includes('show=gardens') && m.t === 'ask' && m.feature === 'testing' && isMoreGarden(m.ask.garden)) { if (this.adventure) tryGarden(this.adventure, you, m.ask.garden); }
         else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'step' in m.ask) { if (this.adventure) stationStep(this.adventure, m.ask.step); }
+        else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'supplies' in m.ask) { if (this.adventure) stationSupplies(this.adventure, you); }
+        else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'lucky' in m.ask) { if (this.adventure) stationLuck(this.adventure, m.ask.lucky); }
         else if (TRY.includes('show=cooking') && m.t === 'ask' && m.feature === 'testing' && isPageFrom(m.ask.page)) { if (this.adventure) findPage(this.adventure, m.ask.page); }
         else if (m.t === 'ask' && m.feature === 'testing' && m.ask.raid === true) { if (this.adventure) tryRaid(this.adventure, you); }
         else this.adventure?.receive(you, m);

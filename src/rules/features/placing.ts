@@ -6,6 +6,7 @@ import type { Items } from '../items';
 import { farFrom, type Thing } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
+import { packed } from './cooking';
 import type { Feature } from './feature';
 import { planterWord, takeBack } from './farming';
 import { HARVEST, READY } from './plants';
@@ -19,6 +20,7 @@ const givesBack = ({ kind, state }: Thing): Items =>
   kind === 'workbench' || kind === 'lantern' || kind === 'storage_chest' || kind === 'cooking_fire' || kind === 'chopping_table' ? { [kind]: 1 } : kind === 'canoe' ? { canoe: 1 } : { gem_seed: 1, ...(Number(state.stage) >= READY && { glow_gem: HARVEST.gems }) };
 
 function pack(adventure: Adventure, player: Player, thing: Thing) {
+  if (thing.kind === 'cooking_fire') packed(adventure, thing);
   adventure.remove(thing);
   adventure.give(player, givesBack(thing));
 }

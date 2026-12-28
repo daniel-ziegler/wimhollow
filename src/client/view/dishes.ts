@@ -1,6 +1,7 @@
 // What people cook, in the softer look. Three of a kind come on a platter or in a bowl by themselves, so that they look like more of the same. Mixes are pies, soups and stews.
 import * as THREE from 'three';
-import type { DishId } from '../../rules/dishes';
+import { DISH_IDS, FINE_SALAD, shining, type DishId } from '../../rules/dishes';
+import type { ShiningId } from '../../rules/gear-items';
 import { CROP_ITEMS } from './crops';
 import { glowcaps } from './gathered';
 import type { Shape } from './items';
@@ -74,7 +75,10 @@ export const DISH_SHAPES: Record<DishId, () => Shape> = {
     fruit('cloudberry', [0, 0.28, 0], O, 0.55), ball([-0.17, 0.19, 0.12], 0.03, TONES.gold), ball([0.16, 0.2, 0.12], 0.025, TONES.gold), ball([0.02, 0.21, 0.2], 0.022, TONES.gold)),
 };
 /** The same salad, chopped well: small gold stars stand around it. */
-export const fineSalad = (): Shape => {
-  const { solid, glow } = DISH_SHAPES.star_salad(), star = (x: number, y: number, z: number, size: number) => bare(part(new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU, r = i % 2 ? 0.45 : 1; return new THREE.Vector2(Math.sin(a) * r * size, Math.cos(a) * r * size); })), { depth: 0.012, bevelEnabled: false }).translate(x, y, z), 0xffe38f));
+export const fineSalad = () => starred(DISH_SHAPES.star_salad());
+/** A boosted dish has the same stars. */
+export const SHINING_SHAPES = Object.fromEntries(([...DISH_IDS, FINE_SALAD] as const).map(id => [shining(id), () => starred(DISH_SHAPES[id === FINE_SALAD ? 'star_salad' : id]())])) as Record<ShiningId, () => Shape>;
+function starred({ solid, glow }: Shape): Shape {
+  const star = (x: number, y: number, z: number, size: number) => bare(part(new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU, r = i % 2 ? 0.45 : 1; return new THREE.Vector2(Math.sin(a) * r * size, Math.cos(a) * r * size); })), { depth: 0.012, bevelEnabled: false }).translate(x, y, z), 0xffe38f));
   return { ...(solid && { solid }), glow: join([...(glow ? [glow] : []), star(-0.3, 0.46, 0.05, 0.075), star(0.29, 0.5, 0, 0.09), star(0.12, 0.62, -0.05, 0.055), star(-0.13, 0.58, -0.05, 0.045), star(0.37, 0.3, 0.12, 0.05)]) };
-};
+}

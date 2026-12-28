@@ -6,6 +6,8 @@ import { clamp } from '../../../rules/numbers';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
+import { heightAt } from '../mountain/ground';
+import { LAMPLIGHT, type Lamp } from '../sky';
 import type { FeatureView, Scene } from './scene';
 
 /** In milliseconds: all of it, the hand on its way up or down, and one bite. */
@@ -13,11 +15,15 @@ const EATS = 1300, RAISES = 260, BITE = 260;
 
 function live(game: Game): Scene {
   const eating = new Map<number, { food: FoodId; at: number }>(), fight = fightOf(game);
+  /** Who glows from a glowcap in their food, and until when. */
+  const glowing = new Map<number, number>();
+  let lamps: Lamp[] = [];
   return {
-    group: new THREE.Group(),
-    welcome() { eating.clear(); },
+    group: new THREE.Group(), get lamps() { return lamps; },
+    welcome() { eating.clear(); glowing.clear(); },
     news(news) {
-      const { who, food, now } = news as FoodNews;
+      const { who, food, now, left, season } = news as FoodNews;
+      if (season === 'glowcap' && left > 0) glowing.set(who, performance.now() + left); else glowing.delete(who);
       if (!now) return;
       eating.set(who, { food, at: performance.now() });
       let last = { x: 0, z: 0 };
@@ -25,6 +31,11 @@ function live(game: Game): Scene {
       elementsOf(game).life.push(fx => fx.lift('life', at, 6, 1100));
     },
     frame(now) {
+      lamps = [];
+      for (const [who, ends] of glowing) {
+        const p = game.people.get(who)?.shown;
+        if (now > ends) glowing.delete(who); else if (p) lamps.push({ x: p.x, y: 0.9 + heightAt(p.x, p.z), z: p.z, wide: 4.5 * clamp((ends - now) / 1500), color: LAMPLIGHT.blue });
+      }
       for (const [who, { food, at }] of eating) {
         const person = game.people.get(who), ms = now - at;
         if (!person || ms > EATS) { eating.delete(who); if (person) person.shows = null; continue; }

@@ -21,6 +21,12 @@ export const DISH_ITEMS = {
   cloud_pudding: { name: 'Tollstorm Pudding', group: 'plants' },
 } as const satisfies Record<string, ItemInfo>;
 
+type Dishes = typeof DISH_ITEMS & { fine_star_salad: ItemInfo };
+/** A boosted dish is an item of its own: `shining_` and the id of the plain one. */
+export type ShiningId = `shining_${keyof Dishes}`;
+const FINE = { fine_star_salad: { name: 'Fine Star Berry Salad', group: 'plants' } } as const satisfies Record<string, ItemInfo>;
+const SHINING_ITEMS = Object.fromEntries(Object.entries({ ...DISH_ITEMS, ...FINE }).map(([id, { name, group }]) => [`shining_${id}`, { name: `Shining ${name}`, group }])) as Readonly<Record<ShiningId, ItemInfo>>;
+
 /** Never rename an id, because saved bags hold it. */
 export const GEAR_ITEMS = {
   // Main hand, off-hand, boots and pendants. The Wooden Sword, Leather Boots and Fire Pendant are in items.ts.
@@ -159,7 +165,9 @@ export const GEAR_ITEMS = {
   // What people cook, see dishes.ts.
   ...DISH_ITEMS,
   /** A star berry salad that somebody chopped well. */
-  fine_star_salad: { name: 'Fine Star Berry Salad', group: 'plants' },
+  ...FINE,
+  // The same, boosted.
+  ...SHINING_ITEMS,
   elderberry: { name: 'Moonlit elderberry', group: 'plants' },
   bell_oats: { name: 'Bell oats', group: 'plants' },
   crook_barley: { name: 'Crook barley', group: 'plants' },

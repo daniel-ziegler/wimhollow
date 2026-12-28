@@ -57,8 +57,8 @@ function pan(tones: Tones = IRON): THREE.BufferGeometry[] {
 const grate = (y: number, wide = 0.36) => [-0.22, -0.11, 0, 0.11, 0.22].map(x => soft(tube([[x, y, -wide], [x, y, wide]], () => 0.014, 2, 7), IRON)).concat([-0.25, 0.25].map(z => soft(tube([[-0.34, y, z], [0.34, y, z]], () => 0.016, 2, 7), IRON)));
 const embers = (y: number, wide: number) => Array.from({ length: 9 }, (_, i) => bare(part(boulder(0.05 + 0.02 * hash(i), i + 40, 0), [0xf2743a, 0xffb04c, 0xd9483c][i % 3]!, Math.sin(i * 2.4) * wide * Math.sqrt(i / 9), y, Math.cos(i * 2.4) * wide * Math.sqrt(i / 9))));
 
-/** The board, the bowl and a knife from the chopping table, on whatever they stand on. */
-const chopping = (top: number, knife: S.KnifeId | null, size = 0.47) => put(join([S.choppingBoard().translate(S.PLATE.x, S.PLATE.thick / 2, 0), S.bowl().translate(S.BOWL.x + 0.02, 0, S.BOWL.z), ...(knife ? [put(S.KNIVES[knife].shape(), [S.PLATE.x - 0.05, S.PLATE.thick + 0.03, 0.2], [-Math.PI / 2, 0, 0.12], 1.25)] : [])]), [LEFT.x, top, LEFT.z], O, size);
+/** Where the board lies, for the living one from the chopping table (view/slicing/table.ts), which brings its bowl, knife and ghost: how high its foot is over the grass, and the level it has by itself. */
+export const boardAt = (step: number) => { const size = 0.44; return { x: LEFT.x, z: LEFT.z, size, y: (step === 2 ? 0.44 : 0.625) - S.TOP * size, rest: step === 2 ? 0 : step === 3 ? 1 : 4 }; };
 const counterTop = (x: number, z: number, wide: number, deep: number, y: number, seed: number) => [0, 1, 2].map(i => plank(wide, 0.07, deep / 3 - 0.006, [x, y + 0.035, z + (i - 1) * deep / 3], hash(seed + i)));
 
 const GLASS: readonly Tones[] = [[0xa02a44, 0xec5560, 0xffa38e], [0xcf7430, 0xfbb04c, 0xffe19a], [0x44348a, 0x7b69cc, 0xb8abf2], [0x2f7f83, 0x59b3a4, 0xa6e2d0]];
@@ -104,14 +104,14 @@ export function kitchen(step: number): { solid: THREE.BufferGeometry[]; glow: TH
     // A second, smaller ring of stones with a grate over it, and a stump to chop on.
     solid.push(...Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU; return part(boulder(0.13 + 0.022 * (i * 3 % 4), i + 21), stones[1 + i % 3]!, x + Math.sin(a) * 0.35, 0.13, z + Math.cos(a) * 0.35); }), ...[...grate(0.29), ...put2(pan(), [0, 0.305, 0], O, 1)].map(p => p.translate(x, 0, z)));
     glow.push(...embers(0.1, 0.24).map(p => p.translate(x, 0, z)));
-    solid.push(put(join([S.stumpSide(), S.stumpTop()]), [LEFT.x, 0, LEFT.z], O, [0.46, 0.68, 0.56]), chopping(0.44, 'flint', 0.44));
+    solid.push(put(join([S.stumpSide(), S.stumpTop()]), [LEFT.x, 0, LEFT.z], O, [0.46, 0.68, 0.56]));
   }
   if (step >= 3) {
     solid.push(...flags([[-0.75, 0.62, 0.27], [-0.2, 0.78, 0.3], [0.38, 0.72, 0.28], [0.85, 0.75, 0.24], [-0.85, -0.12, 0.2], [0.8, -0.1, 0.18], [0.1, 1.2, 0.27], [-0.5, 1.12, 0.22], [0.62, 1.15, 0.2], [-0.35, -0.72, 0.25], [0.3, -0.75, 0.24]]));
     // A second, outer row of stones makes a hearth of the fire.
     solid.push(...Array.from({ length: 15 }, (_, i) => { const a = i / 15 * TAU; return part(boulder(0.115 + 0.02 * (i * 7 % 3), i + 60), stones[1 + (i + 1) % 3]!, Math.sin(a) * 0.63, 0.075, Math.cos(a) * 0.63); }));
     // On the left a counter to chop at, on the right one with the pan let into it.
-    solid.push(...masonry(1.22, 0.56, 0.74, 5).map(p => p.translate(LEFT.x, 0, LEFT.z)), ...counterTop(LEFT.x, LEFT.z, 1.34, 0.84, 0.55, 3), chopping(0.625, step === 3 ? 'amber' : null, 0.44));
+    solid.push(...masonry(1.22, 0.56, 0.74, 5).map(p => p.translate(LEFT.x, 0, LEFT.z)), ...counterTop(LEFT.x, LEFT.z, 1.34, 0.84, 0.55, 3));
     solid.push(...masonry(0.92, 0.5, 0.8, 33, [-0.24, 0.24, 0.34]).map(p => p.translate(x, 0, z)), ...[...grate(0.515, 0.33), ...put2(pan(step === 4 ? COPPER : IRON), [0, 0.53, 0], O, 1)].map(p => p.translate(x, 0, z)));
     glow.push(arch(x, 0.03, z + 0.36, 0.22, 0.3, 0x9c3a36), arch(x, 0.03, z + 0.37, 0.16, 0.2, 0xf2743a), arch(x, 0.03, z + 0.38, 0.09, 0.11, 0xffd06a));
     solid.push(...shelf(LEFT.x, step === 4 ? -1 : -0.5, step === 4 ? 1.42 : 1.22, step === 4));
@@ -119,10 +119,6 @@ export function kitchen(step: number): { solid: THREE.BufferGeometry[]; glow: TH
   if (step === 4) {
     const { solid: clay, glow: fire } = oven(), string = lights();
     solid.push(...clay, ...string.solid); glow.push(...fire, ...string.glow);
-    // The ghost with its cook's hat, and the haunted sword over the board.
-    const g = 0.66, at: Three = [LEFT.x - 0.02, 1.06, -0.5];
-    glow.push(put(join([S.ghost(true), put(S.hat(), [0.015, 0.265, -0.02], [-0.12, 0, -0.1])]), at, [-0.2, 0.1, 0], g), put(S.sword(), [LEFT.x - 0.45, 0.94, LEFT.z + 0.02], [0.1, 0, 0.16], 0.44));
-    for (const [cx, cz, high] of [[-2.05, -0.12, 0.2], [-1.2, -0.17, 0.13]] as const) { solid.push(put(S.candle(high), [cx, 0.62, cz], O, 0.62)); glow.push(put(S.flame(), [cx, 0.62 + high * 0.62 + 0.01, cz], O, 0.62)); }
     solid.push(put(S.toadstools(), [LEFT.x, 0, LEFT.z], O, [0.46, 0.6, 0.6]));
   }
   return { solid, glow };
