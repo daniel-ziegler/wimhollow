@@ -79,8 +79,19 @@ const wholes = new WeakMap<THREE.BufferGeometry, Map<string, Whole>>();
 
 /** How many steps a shape can be long, for one number out of three. */
 const SIDE = 1 << 14;
+interface Coarse { at: Float32Array; index: Uint32Array }
+/** Most parts of an enemy are the same whatever its tier and traits, so each shape is worked out only once for a size. */
+const coarser = new WeakMap<THREE.BufferGeometry, Map<string, Coarse>>();
 /** The triangles of a shape with corners at least `step` apart, for its shadow. */
-function coarse(shape: THREE.BufferGeometry, step: number): { at: Float32Array; index: Uint32Array } {
+function coarse(shape: THREE.BufferGeometry, step: number): Coarse {
+  let known = coarser.get(shape);
+  if (!known) coarser.set(shape, known = new Map());
+  const key = step.toPrecision(3);
+  let out = known.get(key);
+  if (!out) known.set(key, out = makeCoarse(shape, step));
+  return out;
+}
+function makeCoarse(shape: THREE.BufferGeometry, step: number): Coarse {
   const at = shape.getAttribute('position'), cells = new Map<number, number>(), cellOf = new Uint32Array(at.count), sums: number[] = [];
   for (let i = 0; i < at.count; i++) {
     const x = at.getX(i), y = at.getY(i), z = at.getZ(i), key = ((Math.round(x / step) + SIDE / 2) * SIDE + Math.round(y / step) + SIDE / 2) * SIDE + Math.round(z / step) + SIDE / 2;
@@ -117,8 +128,9 @@ function wholeOf(shapes: readonly THREE.BufferGeometry[], steps: readonly number
   let from = 0;
   shapes.forEach((s, i) => {
     parts.fill(i, from, from + counts[i]!);
-    const own = rough ? rough[i]!.index : s.index ? s.index.array : Uint32Array.from({ length: counts[i]! }, (_, k) => k);
-    indices.push(Uint32Array.from(own, k => k + from));
+    const own = rough ? rough[i]!.index : s.index?.array, list = new Uint32Array(own?.length ?? counts[i]!); // loops, because Uint32Array.from is many times slower
+    if (own) for (let k = 0; k < list.length; k++) list[k] = own[k]! + from; else for (let k = 0; k < list.length; k++) list[k] = k + from;
+    indices.push(list);
     from += counts[i]!;
   });
   attributes.aPart = new THREE.BufferAttribute(parts, 1);
