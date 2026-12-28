@@ -6,7 +6,7 @@ import { INLAND, type Coast } from '../../../rules/coast';
 import type { SceneryKind, Tile, WorldMap } from '../../../rules/map';
 import { MIST, mistAt } from '../../../rules/features/mist';
 import { mountainOf, onMountain } from '../../../rules/mountain';
-import { fromMarket, inMarket, marketRoom } from '../../../rules/market';
+import { fromMarket, marketOf, type MarketShape } from '../../../rules/market';
 import { mountainPath } from '../../../rules/mountain-path';
 import { waterIn } from '../../view/mountain/areas';
 import { highIn, snowIn } from '../../view/mountain/ground';
@@ -53,9 +53,9 @@ function paintMountain(pen: CanvasRenderingContext2D, map: WorldMap) {
 }
 
 /** The ruined market: the green tops of its cliffs, and the open ground between them. */
-function paintMarket(pen: CanvasRenderingContext2D) {
-  const { x, z } = fromMarket(0, 0), fine = 0.5;
-  for (let b = z - 80; b < z + 80; b += fine) for (let a = x - 80; a < x + 80; a += fine) if (inMarket(a, b)) { pen.fillStyle = marketRoom(a, b) > 0 ? COLORS.meadow : COLORS.cliffs; pen.fillRect(a, b, fine * 1.4, fine * 1.4); }
+function paintMarket(pen: CanvasRenderingContext2D, shape: MarketShape) {
+  const { x, z } = fromMarket(0, 0), fine = 0.5, { has, room } = marketOf(shape), far = shape === 'large' ? 130 : 80;
+  for (let b = z - far; b < z + far; b += fine) for (let a = x - far; a < x + far; a += fine) if (has(a, b)) { pen.fillStyle = room(a, b) > 0 ? COLORS.meadow : COLORS.cliffs; pen.fillRect(a, b, fine * 1.4, fine * 1.4); }
 }
 
 /** The sea around an island, deeper further out, with its beaches, and the mist where the mountain begins. */
@@ -133,7 +133,7 @@ function paint(map: WorldMap, pathed: boolean): HTMLCanvasElement {
   // An area that reaches past the land's own tiles, beside the sea.
   if (wild?.coast && map.mountain) { const PAST = pastOf(map.mountain); pen.clearRect(-PAST, -PAST, PAST + size, PAST); pen.clearRect(-PAST, 0, PAST, size); }
   if (wild?.coast) paintSea(pen, map, wild.coast);
-  if (map.market) paintMarket(pen);
+  if (map.market) paintMarket(pen, map.market);
   // The light comes from the left of the screen, which is this way on the land.
   for (const layer of [0, 1] as const) for (const [kind, top] of Object.entries(TOPS))
     spots(pen, top.colors[layer], map.scenery.filter(s => s.kind === kind).map(s => [s.x - layer * 0.35, s.z + layer * 0.1, top.wide * s.size * (layer ? 0.62 : 1)]));

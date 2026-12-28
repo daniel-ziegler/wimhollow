@@ -268,13 +268,19 @@ describe('a combo', () => {
 });
 
 describe('healing', () => {
-  it('needs a Life Pendant on the staff', () => {
+  it('comes from the staffs by themselves, and only Life makes friends glow', () => {
     for (const pendant of [null, 'fire_pendant', 'life_pendant'] as const) for (const staff of ['bloom_staff', 'cloud_staff'] as const) {
       const m = meadow(), ada = m.join('Ada', X, Z, staff, 'needle', ...(pendant ? [pendant] : [])), bo = m.join('Bo', X + 3, Z);
       (healthOf(m.adventure, bo) as { health: number }).health = 5; m.run(200);
       m.punch(ada, 0, bo); m.run(1700);
-      expect(m.news('healing').some(n => n.heal === ada.id && n.to === bo.id), `${staff} with ${pendant}`).toBe(pendant === 'life_pendant');
+      expect(m.news('healing').some(n => n.heal === ada.id && n.to === bo.id), `${staff} with ${pendant}`).toBe(true);
+      if (staff === 'bloom_staff') expect(m.news('healing').some(n => n.glow === bo.id), `${staff} with ${pendant}`).toBe(pendant === 'life_pendant');
     }
+  });
+  it('from a staff without Life never takes the beam from an enemy for a friend with full health', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff'), bo = m.join('Bo', X + 3, Z), foe = m.imp(X + 3, Z + 1.2);
+    m.run(300); m.punch(ada, 0, bo); m.run(100);
+    expect(m.news('healing').at(-1)).toMatchObject({ beam: ada.id, foe: foe.id, to: null });
   });
 });
 
@@ -360,9 +366,11 @@ describe('food', () => {
     eat('stuffed_squash'); eat('lantern_soup');
     expect(Object.keys(fedOf(ada)).sort()).toEqual(['glows', 'hearts', 'luck', 'mends']);
     expect(hearts()).toBe(strong);
-    m.run(5.5 * 60_000);
-    expect(hearts()).toBeLessThan(strong!);
-    expect(fedOf(ada).luck).toBeGreaterThan(0);
+    // The pie, whose hearts are as many as those of the squash, ends before a soup that is eaten late.
+    m.run(8.5 * 60_000); m.adventure.give(ada, { lantern_soup: 1 }); eat('lantern_soup');
+    expect([hearts(), fedOf(ada).luck! > 0]).toEqual([strong, true]);
+    m.run(2.5 * 60_000);
+    expect(hearts()).toBeLessThan(strong!); expect(hearts()).toBeGreaterThan(0);
   });
 
   it('lets a moon truffle keep someone on their feet once', () => {

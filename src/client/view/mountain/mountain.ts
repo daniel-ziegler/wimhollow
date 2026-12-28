@@ -33,8 +33,8 @@ const LOAD = 12, DROP = 18;
 const SOON = 45;
 /** The clouds are drawn this far around it, and further to the right, where the areas lie. Under them the picture's edge disappears. */
 const AROUND = 110, EAST = 260, LOW = 110;
-/** The same for the larger mountain, from its middle. */
-const CLIMB_CLOUDS = { left: -400, right: 420, low: 230, high: 420 } as const;
+/** The same for the larger mountain, from its middle. `deep`: so far down they lie, below the land and the cliffs of the start. */
+const CLIMB_CLOUDS = { left: -400, right: 420, low: 230, high: 420, deep: 30 } as const;
 /** Along the side of the forest that faces the areas, clouds begin this far past its edge, inside the mist there. */
 export const FOREST_ENDS = -16;
 /** A little of the clouds covers the end of the forest's ground, which is cut straight. */
@@ -95,11 +95,9 @@ export class Mountain {
     this.flowers = new Flowers(tread, this.wind, this.plot, LAND, { ...flowerList, file: flowerPicture }, FIRST);
     this.areas = all.map(area => ({ area, flowers: new Flowers(tread, this.wind, this.plot, LAND, area.flowers, area), trees: new Trees(this.wind, LAND, area.trees, area), vapor: area.water && new Vapor(area, this.wind, LAND) }));
     for (const { flowers, trees, vapor } of this.areas) { this.group.add(flowers.mesh, trees.group); if (vapor) this.group.add(vapor.mesh); }
-    this.back = new THREE.Mesh(this.climb ? this.quad(CLIMB_CLOUDS.left, CLIMB_CLOUDS.right, -CLIMB_CLOUDS.low * SIN, CLIMB_CLOUDS.high * SIN) : this.quad(-AROUND, EAST, -(GATE.v + LOW) * SIN, AROUND), custom(/* glsl */`in vec2 aAt; out vec2 vAt; out vec3 vWorld; void main() { vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
+    this.back = new THREE.Mesh(this.climb ? this.quad(CLIMB_CLOUDS.left, CLIMB_CLOUDS.right, -CLIMB_CLOUDS.low * SIN, CLIMB_CLOUDS.high * SIN, 0, -CLIMB_CLOUDS.deep) : this.quad(-AROUND, EAST, -(GATE.v + LOW) * SIN, AROUND), custom(/* glsl */`in vec2 aAt; out vec2 vAt; out vec3 vWorld; void main() { vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
       /* glsl */`in vec2 vAt; in vec3 vWorld; ${LAND} void main() { ${this.climb ? '' : 'if (inForest(vAt.x, vAt.y, vWorld)) discard; '}o = vec4(lit(clouds(vAt), vWorld), 1.); }`, {}, { depthWrite: false }));
-    // Those of the climb reach below the land of the start, which lies over them.
-    if (this.climb) this.back.material.depthTest = false;
-    this.back.renderOrder = this.climb ? -200 : -4; this.group.add(this.back, this.prints.mesh, this.snow.group); if (!this.climb) this.group.add(this.flowers.mesh, this.trees.group);
+    this.back.renderOrder = -4; this.group.add(this.back, this.prints.mesh, this.snow.group); if (!this.climb) this.group.add(this.flowers.mesh, this.trees.group);
     this.tiles = [...(this.climb ? [] : [FIRST]), ...all].flatMap(sheet => Array.from({ length: sheet.cols * sheet.rows }, (_, i) => i).filter(i => fileFor(sheet, `color-${i}`)).map(i => this.tile(sheet, i))); painted.tiles = this.tiles.filter(t => t.sheet === FIRST);
     void groundReady(map).then(() => { if (!this.gone && hasGround() && !this.climb) { this.kitelets = new Kitelets(this.breeze); this.group.add(this.kitelets.group); } });
     this.group.visible = false;

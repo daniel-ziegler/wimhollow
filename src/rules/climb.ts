@@ -57,7 +57,7 @@ export const climbSpots = (thing: string): readonly Spot[] => (Object.hasOwn(pla
 export const CLIMB_HOMES = placed.homes;
 /** On level ground that is open all around: a shrine at the foot, one beside the lake and one at the springs, and where two thistlehogs rest. */
 export const CLIMB_SHRINES: readonly Spot[] = [fromMountain(-32.6, -25.8), fromMountain(34.6, -153.8), fromMountain(181.8, -68.6)];
-export const CLIMB_HOGS: readonly Spot[] = [fromMountain(186.2, -36.2), fromMountain(238.6, -53)];
+export const CLIMB_HOGS: readonly Spot[] = [fromMountain(268.2, -32.2), fromMountain(238.6, -53)];
 
 /** Which of them a place is in, or null where that isn't on the larger mountain. */
 export function climbAt(map: Pick<WorldMap, 'mountain'>, x: number, z: number): ClimbId | null {

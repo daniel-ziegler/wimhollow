@@ -96,7 +96,7 @@ const landAhead: Plugin = {
 };
 
 /** Small pictures go into the script, except those of the mountain and the market: the game fetches them, and the page's rules (public/_headers) don't allow that for what is in the script. */
-const asFiles = (path: string) => /\/(mountain|market)\/pictures\//.test(path) ? false : undefined;
+const asFiles = (path: string) => /\/(mountain|market)\/pictures(-divided)?\//.test(path) ? false : undefined;
 
 // "npm run try" makes one page that needs no server, for showing a change before it has a pull request.
 // It opens the smaller world `prototype`, or the one that WORLD names, such as WORLD=wide for the one everyone plays in. SHOW=raid begins with the raid instead of the Wartlock,
@@ -104,6 +104,7 @@ const asFiles = (path: string) => /\/(mountain|market)\/pictures\//.test(path) ?
 // SHOW=planting begins beside a seed, two plants and a workbench.
 // SHOW=mountain begins in a clearing with the mountain's enemies to choose from.
 // WORLD=gear SHOW=seamantis begins beside the Seamantis in her silk, with a sword, boots and the Golden Thimble. SHOW=bellwether does the same on the mountain. With -ends behind either, one blow beats it.
+// WORLD=gear SHOW=rain AT=88.5,133 begins there on a dry day that turns rainy, with buttons for a rainy day, a rainy evening and a dry day. Leave out TIME, because a fixed time has no rain.
 // WORLD=gear SHOW=farm AT=88.5,133 begins at a pond, beside a garden plot and a planter, with a pail and seeds. SHOW=crops begins below one of every crop, ripe.
 // WORLD=gear SHOW=mining begins between a rock of each kind with a Stone Pickaxe. SHOW=mining-rare and SHOW=mining-epic put something rare in every rock.
 // WORLD=wide SHOW=market begins at the moon door with the piece for it, and SHOW=market-in behind it, close to the ruins.

@@ -38,6 +38,25 @@
   #wares article { grid-template-columns: 4.4rem 1fr; } #wares .art { width: 4.4rem; height: 4.4rem; } #wares .art img { width: 3.2rem; height: 3.2rem; }
 }
 
+/* Its two pages, and what it asks for (ui/asks.ts). */
+#wares .tabs { display: flex; justify-content: center; gap: .5rem; margin: .5rem 0 .8rem; }
+#wares .tabs button { min-height: 2.75rem; padding: 0 1.1rem; border: 3px solid var(--ink); border-radius: 1.4rem; background: #2f7f83; color: #fbf3dc; font: 600 1.1rem/1 Fredoka, sans-serif; cursor: pointer; }
+#wares .tabs button[aria-pressed=true] { background: #f5e9d2; color: var(--ink); }
+#wares .tabs b { display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; margin-left: .4rem; border-radius: 1rem; background: #ffdf86; color: var(--ink); font-size: .95rem; }
+#wares .gift { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .2rem .5rem; margin: 0 0 .7rem; text-align: center; color: #8fd8c4; }
+#wares .gift strong { flex-basis: 100%; color: #fbf3dc; font: 600 1.05rem/1.25 Fredoka, sans-serif; }
+#wares .gift i { display: flex; gap: .25rem; }
+#wares .gift u { width: .8rem; height: .8rem; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 50%; background: #17414e; }
+#wares .gift u.on { background: #ffdf86; }
+#wares .later { display: block; background: none; border: 2.5px dashed #59b3a4; text-align: center; }
+#wares#wares .later p { margin: 0; color: #8fd8c4; }
+#wares .pay.gives span { color: var(--ink); }
+#wares .pay small { font: 700 .85rem/1.2 Nunito, sans-serif; color: #6b4a34; }
+.clue { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .3rem; margin-top: .35rem; }
+#hud .clue :is(img, b) { box-sizing: border-box; width: 1.8rem; height: 1.8rem; object-fit: contain; }
+.clue b { display: grid; place-items: center; border: 2px dashed #a87748; border-radius: .6rem; color: #7a5130; font: 600 1.05rem/1 Fredoka, sans-serif; }
+.clue small { margin-left: .2rem; font: 700 .82rem/1.2 Nunito, sans-serif; color: #7a5130; }
+
 /* Going home: the screen closes and opens again. */
 #blink { position: fixed; inset: 0; z-index: 5; background: #14102a; opacity: 0; pointer-events: none; transition: opacity .45s; }
 #blink.shuts { opacity: 1; transition: opacity .18s; }

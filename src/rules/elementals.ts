@@ -3,10 +3,10 @@
 // Lightning is the only one that uses its stacks up: at the most there can be, they go off all at once. The others stay, and a cash-out for them is meant to be something that people build on their patchwork, by a Bend that gives them `bursts` too.
 import { BONUS, stepOf, type Element, type Tag, type Tagged } from './patchwork';
 
-/** What stacks do. Each can be there or not, and a stack can do several. `part` is always for each stack, and of what a hit does, so slow and quick weapons are alike. Times in milliseconds, distances in tiles. */
+/** What stacks do. Each can be there or not, and a stack can do several. `part` is always for each stack, and of what a hit does, so slow and quick weapons are alike. A burn is a fixed amount instead, so whoever wants more of it has to strengthen the fire, not the weapon. Times in milliseconds, distances in tiles. */
 export interface Hold {
-  /** Burns for this part of the damage that people do to it in a second. */
-  burns?: { part: number };
+  /** Burns for this much damage a second, for each stack, whatever the weapon does. */
+  burns?: { rate: number };
   /** Slower by this much. */
   slows?: { part: number };
   /** Once there are as many as there can be, they are used up in one strike. It does `part` for each stack of all the damage of the hits that put them on, so more stacks make it much stronger. It stuns, unless the last stun was over less than `rests` ago, and fills `staggers` of a boss's stagger bar. It jumps on to so many others with `jumped` of its damage. */
@@ -31,20 +31,20 @@ export const SHADOWS = {
 } satisfies Record<string, { name: string; hold: Hold }>;
 
 export const ELEMENTALS: Record<Element, Elemental> = {
-  fire: { name: 'Fire', stack: 'Burn', most: 5, lasts: 6000, hold: { burns: { part: 0.07 } } },
-  lightning: { name: 'Lightning', stack: 'Charge', most: 5, lasts: 6000, hold: { bursts: { part: 0.1, stuns: 1000, rests: 1500, staggers: 0.08, jumps: 0, jumped: 0.5, reach: 3.5 } } },
+  fire: { name: 'Fire', stack: 'Burn', most: 5, lasts: 6000, hold: { burns: { rate: 2 } } },
+  lightning: { name: 'Lightning', stack: 'Charge', most: 5, lasts: 6000, hold: { bursts: { part: 0.06, stuns: 1000, rests: 1500, staggers: 0.08, jumps: 0, jumped: 0.5, reach: 3.5 } } },
   life: { name: 'Life', stack: 'Life Spirit', most: 5, lasts: 6000, hold: { heals: { part: 0.03, friends: 0, reach: 6 } } },
   wind: { name: 'Wind', stack: 'Gust', most: 5, lasts: 6000, hold: { slows: { part: 0.07 } } },
   shadow: { name: 'Shadow', stack: 'Shadow', most: 5, lasts: 6000, hold: SHADOWS.threads.hold },
   radiance: { name: 'Radiance', stack: 'Glow', most: 5, lasts: 6000, hold: { shines: { part: 0.04, reach: 3 } } },
 };
 
-/** Changes numbers of a Hold by their names, such as 'burns.part'. What isn't there stays away. */
+/** Changes numbers of a Hold by their names, such as 'burns.rate'. What isn't there stays away. */
 export type Numbers = Readonly<Record<string, number>>;
 /** While both are on an enemy, `by` strengthens `on`: with five stacks of each, these numbers go up by so much of themselves (`more`), or by so much (`plus`). It grows with both, so five and one is a fifth of it. */
 export interface Mix { readonly by: Element; readonly on: Element; readonly name: string; readonly more: Record<string, number>; readonly plus: Record<string, number> }
 export const MIXES: readonly Mix[] = [
-  { by: 'wind', on: 'fire', name: 'Stoked', more: { 'burns.part': 1.6 }, plus: {} },
+  { by: 'wind', on: 'fire', name: 'Stoked', more: { 'burns.rate': 1.2 }, plus: {} },
   { by: 'wind', on: 'lightning', name: 'Storm', more: {}, plus: { 'bursts.jumps': 3 } },
   { by: 'wind', on: 'life', name: 'Fresh air', more: { 'heals.part': 0.8 }, plus: {} },
   { by: 'wind', on: 'shadow', name: 'Deep night', more: { 'ties.grows': 1.5, 'ties.reach': 0.4, 'deepens.part': 0.5 }, plus: {} },
@@ -65,13 +65,17 @@ export interface Bend {
   /** Its stacks do this as well. */ readonly adds?: Hold;
   /** Elements mix so much more strongly: 0.5 is half as much again. */ readonly mixes?: number;
 }
+/** Fire that is so much stronger: its burn, and with it what a Tinderbox makes of that. */
+const kindled = (by: number): Numbers => ({ 'burns.rate': by });
+/** What a patch that only makes things stronger does when it points at the patch of an element, instead of at a weapon. Only for elements that don't go by the damage of hits, because the others get stronger with the weapon anyway. */
+export const STRENGTHENED: { readonly [E in Element]?: (by: number) => Numbers } = { fire: kindled };
 /** Everything that stacks do, this part stronger. */
-export const imbued = (by: number): Numbers => Object.fromEntries(['burns.part', 'slows.part', 'bursts.part', 'heals.part', 'shines.part', 'ties.part', 'deepens.part'].map(path => [path, by]));
+export const imbued = (by: number): Numbers => Object.fromEntries(['burns.rate', 'slows.part', 'bursts.part', 'heals.part', 'shines.part', 'ties.part', 'deepens.part'].map(path => [path, by]));
 /** What tags change about stacks: all bonuses of the newer elements, and the first one of fire. The others are in features/tags.ts. */
 export function tagBends(tags: Readonly<Record<Tag, Tagged>>): Bend[] {
   const { fire, wind, shadow, radiance } = BONUS, at = (tag: Tag, step: number, bend: (much: number) => Bend) => (stepOf(tags[tag].count) >= step ? [bend(tags[tag].much)] : []);
   return [
-    ...at('fire', 2, n => ({ on: 'fire', more: { 'burns.part': fire.hotter * n } })),
+    ...at('fire', 2, n => ({ on: 'fire', more: kindled(fire.hotter * n) })),
     ...at('wind', 2, n => ({ on: 'wind', mixes: wind.mixes * n })), ...at('wind', 4, () => ({ on: 'wind', most: wind.stacks })), ...at('wind', 8, n => ({ on: 'wind', mixes: wind.more * n })),
     ...at('shadow', 2, n => ({ on: 'shadow', more: { 'ties.part': shadow.stronger * n, 'deepens.part': shadow.stronger * n } })), ...at('shadow', 4, () => ({ on: 'shadow', most: shadow.stacks })), ...at('shadow', 8, n => ({ on: 'shadow', more: { 'ties.part': shadow.more * n, 'deepens.part': shadow.more * n } })),
     ...at('radiance', 2, n => ({ on: 'radiance', more: { 'shines.reach': radiance.further * n } })), ...at('radiance', 4, () => ({ on: 'radiance', most: radiance.stacks })), ...at('radiance', 8, n => ({ on: 'radiance', more: { 'shines.part': radiance.more * n } })),

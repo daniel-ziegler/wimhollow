@@ -166,7 +166,7 @@ export function dividedOutline(outline: Outline, climb = false): Outline {
     for (let k = 0; k < parts; k++) { const x = ax + (bx - ax) * k / parts, z = az + (bz - az) * k / parts; grove.push({ x, z, wide: 17, inland: 9 + 13 * noise(x / 19 + 60, z / 19 + 60, 955) }); }
   }
   return {
-    ...outline, corners, ...(climb && { clouds: true as const }), beaches: outline.beaches.map(movedSpot), ...(outline.mouth && { mouth: movedSpot(outline.mouth) }),
+    ...outline, corners, ...(climb && { clouds: true as const, close: (x: number, z: number) => Math.min(1, Math.max(0, (165 - x - z) / 40)) }), beaches: outline.beaches.map(movedSpot), ...(outline.mouth && { mouth: movedSpot(outline.mouth) }),
     sands: [...MORE_SAND.map(movedSpot), ...grove], gorge: toGorge, mouths: [mouth(WESTWARD.course, { x: 6, z: 199 }, 3.9), mouth(along(FLOWER_RIVER, 9), { x: 636, z: 410 }, 3.3)],
   };
 }

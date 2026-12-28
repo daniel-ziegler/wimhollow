@@ -13,6 +13,8 @@ export const GONE_ITEMS = {
   // Patches that did little that others don't, taken out to keep the Patchwork easy to learn.
   root_knot: { name: 'Root Knot', needs: { branch: 5, moon_moss: 2 } },
   twine: { name: 'Twine', needs: { reed: 6, soft_fur: 1 } },
+  // It made a weapon help friends. The weapon alone decides that now.
+  helping_hand: { name: 'Helping Hand', needs: { thistle_tuft: 3, glow_gem: 1 } },
   // Plants, when each one that stayed got a buff of its own.
   bell_oats: { name: 'Bell oats', needs: { buckwheat: 1 } }, bell_oats_seed: { name: 'Bell oats seed', needs: { buckwheat_seed: 1 } },
   crook_barley: { name: 'Crook barley', needs: { buckwheat: 1 } }, crook_barley_seed: { name: 'Crook barley seed', needs: { buckwheat_seed: 1 } },

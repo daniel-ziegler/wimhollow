@@ -12,7 +12,7 @@ import { arch, boulder, columns, face, Shapes, stack } from './rock';
 import { onTheSand } from './sand';
 
 /** Tiles along one square of the sea, points along it that know how near a rock is, corners along it, and how far out it reaches past the map. */
-const SQUARE = 24, POINTS = 192, CORNERS = 12, PAST = 72;
+const SQUARE = 24, POINTS = 192, CORNERS = 12, PAST = 72, MARKET = 64;
 /** Tiles between two corners along the rim. Pieces have to meet exactly. */
 const EACH = PIECE / 146;
 /** Tiles off the picture from which something is made, and from which it is thrown away. */
@@ -176,7 +176,8 @@ export class CoastView {
     const jobs: { far: number; run: () => Generator<void> | null; done: () => void }[] = [], squares: { i: number; j: number; far: number }[] = [];
     for (let j = Math.floor((z - reach) / SQUARE); j <= (z + reach) / SQUARE; j++) for (let i = Math.floor((x - reach) / SQUARE); i <= (x + reach) / SQUARE; i++) {
       const mx = (i + 0.5) * SQUARE, mz = (j + 0.5) * SQUARE;
-      if (Math.min(mx, mz, size - mx, size - mz) < (coast.clouds ? -PAST - 60 : -PAST) || coast.land(mx, mz) > SQUARE) continue;
+      // The cliffs of the large ruined market reach further out than anything else, but for the start's edge below the larger mountain.
+      if (Math.min(mz > 150 ? mx + MARKET : mx, mz, size - mx, size - mz) < (coast.clouds ? -PAST - 60 : -PAST) || coast.land(mx, mz) > SQUARE) continue;
       const far = this.off(mx, mz, SQUARE * 0.71, look);
       if (far < SOON) squares.push({ i, j, far });
     }

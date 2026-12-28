@@ -17,7 +17,7 @@ import { withGlade } from './mantis-glade';
 import { isLone } from './lone-worlds';
 import { meadow } from './meadow';
 import { valley, type WorldMap } from './map';
-import { withApron, withClimb, withMountain } from './mountain';
+import { withApron, withClimb, withClimbPuzzles, withMountain } from './mountain';
 import { withLayout, type Layout } from './redrawn-land';
 import { FURTHER_OUT, REDRAWN } from './redrawn-map';
 import { withShoreRocks } from './shore-rocks';
@@ -142,8 +142,10 @@ export const LANDS = {
   'divided-1': () => withMarket(divided()),
   /** The same with the Mushroom Hollow lower than the woods around it. */
   'divided-2': () => withMarket(divided(true)),
+  /** The same with the ruined market on a larger, uneven plateau. */
+  'divided-3': () => withMarket(divided(true), 'large'),
   /** The same with a much larger mountain, which people climb on foot, and an uneven coast where the start ends below it. */
-  'divided-3': () => withApron(withMarket(divided(true, withClimb))),
+  'divided-4': () => withApron(withClimbPuzzles(withMarket(divided(true, withClimb), 'large'))),
   /** A small meadow for testing one thing at a time, see docs/guide/test-links.md. */
   'meadow-1': meadow,
   /** The same with a few trees and a pond, for ?test=craft. */
@@ -153,9 +155,9 @@ export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'divided-3', meadow: 'meadow-1', yard: 'yard-1' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'divided-4', meadow: 'meadow-1', yard: 'yard-1' } as const satisfies Record<string, LandName>;
 /** The lands before those that saves may still stand on. The build makes them ahead too, because a move needs the old land and the new one, and making one of them during the move once took longer than the hosting allows. */
-export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2'];
+export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2', 'divided-3'];
 export type WorldName = keyof typeof WORLDS;
 /** The world everyone plays in, at the plain address: the bigger one with the guided start. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. `intro` is the same with a save of its own: the first 15 minutes were tried there before they came to `wide`. `meadow` is only for test links (?test) and never on a server. */
 export const HOME = 'wide' satisfies WorldName;

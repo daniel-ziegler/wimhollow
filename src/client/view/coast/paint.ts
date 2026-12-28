@@ -115,13 +115,18 @@ void main() {
   beach *= waves(river); if (beach > 0.) c = surf(c, p, q, length(vec2(w, bed)), beach, foam);
   vec3 on = vec3(p.x, 0., p.y); o = shown(inMist(inLight(c*vec3(1.04), lightOn(on)), mistOn(on))); }`;
 
-/** The same paint on land whose coast falls off into the clouds beside the mountain and not into the sea: rock fades from its foot, and water where the clouds begin. They are those of the mountain's pictures (`clouds` in mountain/mountain.ts). */
-export const intoClouds = (fragment: string, rock: boolean) => fragment.replace(/void main\(\) ?\{/, 'void painted() {') + /* glsl */`${SNOWLIGHT_GLSL}
-vec3 cloudy(vec2 p) { p.y -= 10.73; float w = ns(p*vec2(.16, .42) + 3.)*.62 + ns(p*vec2(.5, 1.1) + 8.)*.28 + ns(p*2.1)*.1; return mix(mix(vec3(.898, .922, .941), vec3(.949, .957, .953), smoothstep(.408, .432, w)), vec3(.980, .984, .965), smoothstep(.538, .562, w)); }
+/** The same paint on land where clouds lie on the sea below the mountain (`below` in rules/coast.ts). They are those of the mountain's pictures (`clouds` in mountain/mountain.ts). */
+export const intoClouds = (fragment: string, rock: boolean) => fragment.replace(/void main\(\) ?\{/, 'void painted() {') + /* glsl */`
+${SNOWLIGHT_GLSL}
+float cloudHash(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
+float cloudNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(cloudHash(i), cloudHash(i + vec2(1, 0)), f.x), mix(cloudHash(i + vec2(0, 1)), cloudHash(i + 1.), f.x), f.y); }
+vec3 cloudy(vec2 p) { p.y -= 10.73; float w = cloudNoise(p*vec2(.16, .42) + 3.)*.62 + cloudNoise(p*vec2(.5, 1.1) + 8.)*.28 + cloudNoise(p*2.1)*.1; return mix(mix(vec3(.898, .922, .941), vec3(.949, .957, .953), smoothstep(.408, .432, w)), vec3(.980, .984, .965), smoothstep(.538, .562, w)); }
 void main() {
-  painted(); float misty = min((170. - vAt.x)/60., (100. - vAt.z)/60.);
-  if (misty > .2) {
-    vec2 g = vAt.xz - vec2(${GATE.x.toFixed(2)}, ${GATE.z.toFixed(2)}), at = vec2(${GATE.u.toFixed(2)} + dot(g, vec2(.7431, -.6691)), ${GATE.v.toFixed(2)} + dot(g, vec2(.6691, .7431)) - vAt.y*${(COS / SIN).toFixed(4)});
-    float wave = ns(at*vec2(.09, .2) + 4.)*.7 + ns(at*vec2(.35, .8) + 9.)*.3, thick = smoothstep(.52, .60, misty + (wave - .5)*.5)${rock ? '*smoothstep(-.9, -4.2, vAt.y + (ns(at*vec2(.8, .5)) - .5)*1.4)' : ''};
-    if (thick > 0.) { vec3 c = cloudy(at); if (uDark > 0.) c = shown(mountainLight(mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.0405, c)), lightOn(vec3(vAt.x, 0., vAt.z)))); o.rgb = mix(o.rgb, c, thick); }
+  painted();
+  vec2 g = vAt.xz - vec2(${GATE.x.toFixed(2)}, ${GATE.z.toFixed(2)}), at = vec2(${GATE.u.toFixed(2)} + dot(g, vec2(.7431, -.6691)), ${GATE.v.toFixed(2)} + dot(g, vec2(.6691, .7431)));
+  float below = (19. - at.y)/16.;
+  if (below > .1) {
+    at.y -= vAt.y*${(COS / SIN).toFixed(4)};
+    float wave = cloudNoise(at*vec2(.09, .2) + 4.)*.7 + cloudNoise(at*vec2(.35, .8) + 9.)*.3, thick = smoothstep(.54, .58, below + (wave - .5)*.6)${rock ? '*smoothstep(-.9, -4.2, vAt.y + (cloudNoise(at*vec2(.8, .5)) - .5)*1.4)' : ''};
+    if (thick > 0.) { vec3 c = cloudy(at); if (uDark > 0.) c = shown(mountainLight(mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.0405, c)), lightOn(vec3(vAt.x, 0., vAt.z)))).rgb; o.rgb = mix(o.rgb, c, thick); }
   } }`;

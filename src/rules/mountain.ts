@@ -126,14 +126,16 @@ const spotOf = (u: number, v: number): readonly [number, number] => { const { x,
 const CLIMB_RAM = { u: -31.6, v: -227.6, radius: 10 };
 /** Numbers of what grows past the edge of the map there. Saves hold them. */
 const APRON = 1_300_000, CHUNKS = 14;
-/** The same land with the larger mountain. Two puzzles lie up there: moles in the snow among the firs, which bring what wakes the boss, and the hardest cairns in the ravine. */
+/** The same land with the larger mountain. */
 export function withClimb(land: WorldMap): WorldMap {
   const old = land.wild!, { foot } = CLIMB_BRIDGE;
   const stays = ({ x, z }: Scenery) => { const { u, v } = onMountain(x, z); return !inClimb(u, v) && (Math.abs(u - foot.u) > GLADE.wide - 1 || v > foot.v + GLADE.deep || v < foot.v - 6); };
   const gone = new Set(land.scenery.filter(s => !stays(s)).map(s => s.id));
   const wild: Wild = { ...old, beyond: (x, z) => CLIMB.isBeyond(x, z), scenery: (cx, cz) => old.scenery(cx, cz).filter(stays) };
-  return { ...land, scenery: land.scenery.filter(s => !gone.has(s.id)), ...(land.solids && { solids: land.solids.filter(s => s.of === undefined || !gone.has(s.of)) }), wild, mountain: 'climb', ram: { ...fromMountain(CLIMB_RAM.u, CLIMB_RAM.v), radius: CLIMB_RAM.radius }, ...(land.places && { places: { ...land.places, gardens: { ...land.places.gardens, 'mole-1': spotOf(-216, -147.6) }, cairns: { ...land.places.cairns, cairns4: spotOf(240.2, -147.8) } } }) };
+  return { ...land, scenery: land.scenery.filter(s => !gone.has(s.id)), ...(land.solids && { solids: land.solids.filter(s => s.of === undefined || !gone.has(s.of)) }), wild, mountain: 'climb', ram: { ...fromMountain(CLIMB_RAM.u, CLIMB_RAM.v), radius: CLIMB_RAM.radius } };
 }
+/** Two puzzles lie up there: moles at the springs, where the ground is as low as in the forest, because a garden's own ground can't lie higher, which bring what wakes the boss, and the hardest cairns in the ravine. */
+export const withClimbPuzzles = (land: WorldMap): WorldMap => (land.places ? { ...land, places: { ...land.places, gardens: { ...land.places.gardens, 'mole-1': spotOf(186.2, -36.2) }, cairns: { ...land.places.cairns, cairns4: spotOf(240.2, -147.8) } } } : land);
 /** What grows past the first edges of the map counts there, because people walk there. */
 export function withApron(land: WorldMap): WorldMap {
   const old = land.wild!, grown = new Map<string, Scenery[]>(), all: Scenery[] = [], last = land.size / 8;

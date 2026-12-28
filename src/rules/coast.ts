@@ -5,6 +5,7 @@ import { filled } from './ahead';
 import { WADE } from './config';
 import { noise, type Wild } from './forest';
 import type { Scenery, Tile, WorldMap } from './map';
+import { onMountain } from './mountain';
 
 const length = (x: number, z: number) => Math.sqrt(x * x + z * z);
 const held = (n: number) => Math.min(1, Math.max(0, n)), smooth = (n: number) => { const t = held(n); return t * t * (3 - 2 * t); };
@@ -17,7 +18,8 @@ export interface Outline { readonly corners: readonly (readonly [x: number, z: n
   /** More sand, without driftwood. `inland`: how many tiles it reaches from the water. */ readonly sands?: readonly (Beach & { readonly inland?: number })[];
   /** Tiles to an arm of the sea that cuts through the land, below 0 in it. */ readonly gorge?: (x: number, z: number) => number;
   /** Where rivers run out into the sea, with their middle there and how far their water reaches to each side. The corners of the land beside them are round. */ readonly mouths?: readonly Mouth[];
-  /** Its coast beside the mountain is like the rest of it, also past the edge of the map, and falls off into clouds there instead of the sea. */ readonly clouds?: true }
+  /** The sea goes on along the coast that faces the mountain, also past the edge of the map, up to the clouds right below that. */ readonly clouds?: true;
+  /** From 0 to 1: how closely the coast keeps to the corners there. Elsewhere it is pushed to and fro by many tiles. */ readonly close?: (x: number, z: number) => number }
 export interface Mouth { readonly x: number; readonly z: number; readonly course: readonly (readonly [x: number, z: number])[]; readonly half: number }
 export const RAGGED: Outline = {
   corners: [
@@ -75,7 +77,9 @@ export interface Coast {
 }
 
 /** 1 beside the mountain, and 0 where the island ends in the sea. */
-const misty = (x: number, z: number) => held(Math.min((170 - x) / 60, (100 - z) / 60));
+const beside = (x: number, z: number) => held(Math.min((170 - x) / 60, (100 - z) / 60));
+/** The same for the larger mountain, whose clouds only fill the gap below it: 0 along the edge of the start and 1 a few tiles before the mountain. Becca wants no mist along the start's coast but near the mountain. */
+const below = (x: number, z: number) => held((19 - onMountain(x, z).v) / 16);
 
 /** How far apart the places are at which the way to an outline is worked out ahead, and how far past the map they reach. */
 const NET = 3, WITHIN = 72, FURTHER = 102;
@@ -108,6 +112,7 @@ function insideOf({ corners, clouds }: Outline, size: number) {
 }
 
 export function coastOf(size: number, outline?: Outline): Coast {
+  const misty = outline?.clouds ? below : beside, close = outline?.close;
   const beaches = outline?.beaches ?? BEACHES, drawn = outline && insideOf(outline, size);
   const half = size / 2, sands = outline?.sands ?? [], gorge = outline?.gorge, mouths = outline?.mouths ?? [], clouds = outline?.clouds;
   const nearBeach = (x: number, z: number) => { let near = 99; for (const b of beaches) near = Math.min(near, length(x - b.x, z - b.z) - b.wide); for (const b of sands) near = Math.min(near, length(x - b.x, z - b.z) - b.wide); return near; };
@@ -139,8 +144,9 @@ export function coastOf(size: number, outline?: Outline): Coast {
       if (rough < -INLAND && (clouds || misty(x, z) <= 0.4)) return rough;
       // Pushed to and fro, more in some places than in others, so that no stretch of it is straight.
       const cove = smooth(1 - (nearBeach(x, z) + 9) / 12), much = 1 - cove;
-      const by = (seed: number) => (24 * (noise(x / 44 + 60, z / 44 + 60, seed) - 0.5) + 11 * (noise(x / 17 + 60, z / 17 + 60, seed + 1) - 0.5)) * much;
-      const near = drawn(x + by(874), z + by(876)) - 2 * noise(x / 7 + 60, z / 7 + 60, 878) * much - cove * 2.5 + (clouds ? 0 : Math.max(0, misty(x, z) - 0.4) * 150);
+      const exact = close?.(x, z) ?? 0, loose = 1 - exact;
+      const by = (seed: number) => (24 * (noise(x / 44 + 60, z / 44 + 60, seed) - 0.5) * loose + 11 * (noise(x / 17 + 60, z / 17 + 60, seed + 1) - 0.5) * (1 - exact * 0.55) + exact * 5 * (noise(x / 6 + 60, z / 6 + 60, seed + 2) - 0.5)) * much;
+      const near = drawn(x + by(874), z + by(876)) - 2 * noise(x / 7 + 60, z / 7 + 60, 878) * much * loose - cove * 2.5 + (clouds ? 0 : Math.max(0, misty(x, z) - 0.4) * 150);
       return near > INLAND ? 99 : near;
     }
     const qx = Math.abs(x - half) - half + ROUND, qz = Math.abs(z - half) - half + ROUND, a = Math.max(0, qx), b = Math.max(0, qz);
