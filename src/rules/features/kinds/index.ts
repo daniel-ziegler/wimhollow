@@ -1,8 +1,11 @@
 // Every kind of enemy that imps.ts runs. Add new ones at the end, because the browser gets the place in this list.
 import type { ImpState } from '../imps';
+import { BLAREBELL } from './blarebell';
 import { BELLSTILT_KIND } from './bellstilt';
 import { CUB } from './cub';
 import { FLEECER } from './fleecer';
+import { GLUEHIVE } from './gluehive';
+import { GRUMPEAK } from './grumpeak';
 import { HIVE } from './hive';
 import { IMP } from './imp';
 import type { Kind } from './kind';
@@ -22,7 +25,7 @@ export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl
 export type ImpKind = keyof typeof IMP_KINDS;
 export const IMP_KIND_IDS = Object.keys(IMP_KINDS) as ImpKind[];
 /** New versions that are being tried, see remade.ts. */
-const NEWER: Partial<Record<ImpKind, Kind>> = { cub: THISTLURK, fleecer: WOOLGATHER };
+const NEWER: Partial<Record<ImpKind, Kind>> = { cub: THISTLURK, fleecer: WOOLGATHER, hive: GLUEHIVE, oompaw: BLAREBELL, moletain: GRUMPEAK };
 export const hasNewer = (kind: ImpKind) => kind in NEWER;
 /** The numbers of a plain one: today's, or those of its new version while that is tried. */
 export const plainOf = (kind: ImpKind): Kind => (REMADE.on && NEWER[kind]) || IMP_KINDS[kind];

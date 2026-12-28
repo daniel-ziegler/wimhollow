@@ -112,8 +112,8 @@ const HOLLOW_EDGE = { people: 0.5, enemy: 0.8 } as const;
 /** It can give up in these. It ends an attack first. */
 const FREE: ReadonlySet<ImpState> = new Set(['idle', 'chase', 'lurk', 'peek', 'rush', 'gather']);
 /** What an attack begins with, and all that belongs to one. */
-const BEGINS: ReadonlySet<ImpState> = new Set(['wind', 'peek', 'snarl', 'bounce', 'emerge']);
-const ATTACKS: ReadonlySet<ImpState> = new Set([...BEGINS, 'pounce', 'slash', 'crouch', 'spring', 'snap', 'blow', 'slap']);
+const BEGINS: ReadonlySet<ImpState> = new Set(['wind', 'peek', 'snarl', 'bounce', 'emerge', 'crouch']);
+const ATTACKS: ReadonlySet<ImpState> = new Set([...BEGINS, 'pounce', 'slash', 'spring', 'snap', 'blow', 'slap']);
 
 /** A mad one winds up in this part of its usual time. */
 const QUICK = 0.7;
