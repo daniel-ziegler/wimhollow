@@ -80,12 +80,13 @@ export function drawing(weapon: WeaponName, move: number, ms: number, from: Stan
   const turned = (t: number) => mix(TURNED.on, t, draw.turn), full = turned(TURNED.full + (last ? 0.1 : 0));
   if (ms < goes) {
     // The elbow and the shoulders set off first and take the hand and the string along. Before a long draw they reach forward for it.
-    const strain = strained(goes, ms), reaches = goes > 300 ? 0.2 : 0, t = out(clamp((ms / goes - reaches) / (0.68 - reaches))), k = reaches ? smooth(clamp(ms / goes / reaches)) : 1;
+    // Someone who held the string back already goes straight on from there.
+    const already = smooth(clamp((fromBlade.pull ?? 0) / 0.8)), strain = Math.max(strained(goes, ms), already), reaches = goes > 300 && already < 0.5 ? 0.2 : 0, t = out(clamp((ms / goes - reaches) / (0.68 - reaches))), k = reaches ? smooth(clamp(ms / goes / reaches)) : 1;
     const start = mix(from[0], reaches ? Math.min(from[0], turned(TURNED.reach)) : from[0], k), twist = mix(start, full, t) + 0.06 * strain * draw.turn, up = out(clamp(ms / (goes * 0.65)));
     const stance = each(from, stands(twist), up); stance[0] = twist;
-    const blade = blend(fromBlade, holding(twist, elev, far), up), ahead = draw.lead * Math.sin(Math.PI * clamp(ms / goes / 0.72)) * (last ? 1.25 : 1);
-    const size = { stretch: draw.stretch * much, head: draw.head * much }, more = between(fromMore, grown(hump(ms / goes / (reaches ? 0.42 : 0.5)), t, strain, hump(ms / goes / 0.72), size), smooth(clamp(ms / (goes * 0.4))));
-    return { stance, more, blade: { ...blade, pull, fingers: Math.max(fromBlade.fingers ?? 0, smooth(clamp(ms / (goes * 0.3)))), elbow: [ahead, draw.high * mix(0.35, 1, out(clamp(ms / (goes * 0.4))))], elev: blade.elev + Math.sin(ms / 20) * draw.tremble * strain, glow: 0.45 * strain } };
+    const blade = blend(fromBlade, holding(twist, elev, far), up), ahead = draw.lead * Math.sin(Math.PI * clamp(ms / goes / 0.72)) * (last ? 1.25 : 1) * (1 - already);
+    const size = { stretch: draw.stretch * much, head: draw.head * much }, more = between(fromMore, grown(hump(ms / goes / (reaches ? 0.42 : 0.5)) * (1 - already), Math.max(t, already), strain, hump(ms / goes / 0.72) * (1 - already), size), smooth(clamp(ms / (goes * 0.4))));
+    return { stance, more, blade: { ...blade, pull, fingers: Math.max(fromBlade.fingers ?? 0, smooth(clamp(ms / (goes * 0.3)))), elbow: [ahead, draw.high * mix(0.35, 1, Math.max(already, out(clamp(ms / (goes * 0.4)))))], elev: blade.elev + Math.sin(ms / 20) * draw.tremble * strain, glow: 0.45 * strain } };
   }
   const since = ms - goes, hard = last ? release.long : 1, settle = release.settle * (last ? 1.3 : 1), kick = spring(since, settle) * hard;
   const back = smooth(clamp((since - 120) / Math.max(120, time - goes - 130))), twist = mix(full + 0.06 * strained(goes, goes) * draw.turn, turned(TURNED.on), back), stance = stands(twist), blade = holding(twist, mix(elev, -0.06, back), mix(far, 1.1, back));
