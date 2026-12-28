@@ -19,6 +19,7 @@ import type { ImpKind } from '../../../rules/features/kinds';
 import { rankOf, TIER_IDS, TIERS, TRAIT_IDS, TRAITS, type TierId, type TraitId } from '../../../rules/features/kinds/ranks';
 import { REMADE_KINDS, readRemade, remadeKnobs, remadeMoved, remadeText, remadeWords } from './remade-knobs';
 import { useRarer } from '../../../rules/features/rarer';
+import { FIRST } from '../../../rules/features/bosses/alike';
 import { REMADE, useRemade } from '../../../rules/features/kinds/remade';
 import { readThread, threadKnobs, threadMoved, threadMoves, threadWords } from './thread-knobs';
 import { readSpread, spreadKnobs, spreadMoved, spreadMoves, spreadWords } from './spread-knobs';
@@ -236,7 +237,9 @@ export function feelPage(app: App) {
     // They stand beside you, and are hurt again a moment after they are well.
     spawns(() => 'Hurt friend', () => friends, () => { if (friends < MOST_FRIENDS) befriend(friends + 1); mark(); })).part);
   const giants = GIANT_IDS.map(id => pressed(button(GIANT_NAMES[id], () => meet({ ...crowd, boss: crowd.boss === id ? null : id, only: null })), () => crowd.boss === id));
-  fights.children[0]!.after(row('Giants, one at a time', ...giants).part);
+  // Starts the fight over, or whoever is there would keep the health it began with.
+  const first = row('Gentle first meeting: Wartlock and Bellwether', ...([false, true] as const).map(on => pressed(button(on ? `${Math.round(FIRST.health * 100)}% health` : 'As in the game', () => { FIRST.on = on; meet(crowd); }), () => FIRST.on === on))).part;
+  fights.children[0]!.after(row('Giants, one at a time', ...giants).part, first);
   const inGroup = () => GROUPS.find(g => crowdText(crowdOf(g.fight)!) === crowdText(crowd)), why = document.createElement('p');
   marks.push(() => { const g = inGroup(); why.textContent = g?.says ?? ''; why.hidden = !g; });
   fights.prepend(row('Ready-made groups', ...GROUPS.map(g => pressed(button(g.name, () => meet(crowdOf(g.fight)!)), () => inGroup() === g))).part, why);
@@ -275,6 +278,8 @@ export function feelPage(app: App) {
 
   // The bag does the same as these buttons. Whoever takes off a weapon for both hands has empty hands, without the off-hand from before.
   onQuickGear(what => {
+    // Around a whole board, other gear goes on as in the game, and the patchwork stays.
+    if (wish.board) return false;
     if ('off' in what) { const { off } = what; if (off === 'weapon' || off === 'boots') { bare.add(off); wear(off === 'weapon' && takesBoth(wish.weapon) ? { ...wish, offhand: null } : wish); } else wear({ ...wish, [off]: null }); return true; }
     const to = feelOf({ ...wish, [wearOf(what.item)!]: what.item });
     if (to) { bare.delete(wearOf(what.item)!); wear(to); }

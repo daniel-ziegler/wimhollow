@@ -7,6 +7,7 @@ import { buildOf, type Build } from '../../src/rules/features/build';
 import { healthOf, isDown } from '../../src/rules/features/combat';
 import { liftPockets, lay } from '../../src/rules/features/patchwork';
 import { isRaised } from '../../src/rules/features/shield';
+import { FIRST } from '../../src/rules/features/bosses/alike';
 import { Bellwether } from '../../src/rules/features/bosses/bellwether';
 import { isIn } from '../../src/rules/features/bosses/marks';
 import { Seamantis } from '../../src/rules/features/bosses/seamantis';
@@ -20,6 +21,8 @@ import { World, type Player } from '../../src/rules/world';
 
 // "NEW=on npm run balance" fights the new version of a boss, where there is one.
 useRemade(process.env.NEW === 'on');
+// "FIRST=on" gives the Wartlock and the Bellwether the health of a gentle first meeting.
+FIRST.on = process.env.FIRST === 'on';
 
 export type BossName = 'seamantis' | 'wartlock' | 'bellwether';
 export type Pieces = readonly (readonly (string | number)[])[];
