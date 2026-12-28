@@ -39,6 +39,8 @@ const SIGNS: Record<BuffId | 'heals', string> = {
   dash: shape('M22 8h11v18l9 5c3 2 3 8 0 8H20c-3 0-4-2-3-5l5-11Z', '#f3a86a') + line('M4 14h11M2 23h11M5 32h8', '#a8e6ff', 3.4),
   // A mountain.
   stars: shape('M24 4l5.500 13.500L44 18.500 33 28l3.500 14.500L24 34.500 11.500 42.500 15 28 4 18.500l14.500-1Z', '#ffd23f') + line('M17 22l5-7', '#fffbe0', 3.4),
+  // A bee.
+  bee: shape('M20 19c-8-12-17-8-13 0 2 4 8 5 13 3ZM26 19c8-12 17-8 13 0-2 4-8 5-13 3Z', '#e6f6ff') + shape('M23 17c9 0 14 5 14 12s-5 12-14 12S9 36 9 29s5-12 14-12Z', '#ffc93d') + line('M18 18c-2 7-2 15 0 22M26 18c2 7 2 15 0 22', '#4a2f2a', 4),
   steady: shape('M3 41 18 11l7 11 5-7 15 26Z', '#9aa6c4') + shape('M18 11l7 11-4 3-4-4-4 3-2-1Z', '#fffdf4'),
 };
 export const buffSign = (id: BuffId | 'heals') => `<svg viewBox="0 0 48 48" aria-hidden="true">${SIGNS[id]}</svg>`;
@@ -46,5 +48,5 @@ export const buffSign = (id: BuffId | 'heals') => `<svg viewBox="0 0 48 48" aria
 /** What a buff is called, in two words at most. */
 export const BUFF_NAMES: Record<BuffId | 'heals', string> = {
   heals: 'Healing', mends: 'Better healing', shows: 'Finder’s eye', armor: 'Tough skin', crits: 'Lucky strikes', hearts: 'More hearts', leads: 'Guiding light', glows: 'Glow', luck: 'Luck',
-  flow: 'Quick spirit', hides: 'Stealth', saves: 'Second chance', rages: 'Rage', quick: 'Quick hands', dash: 'Quick feet', steady: 'Sure footing', stars: 'Little stars',
+  flow: 'Quick spirit', hides: 'Stealth', saves: 'Second chance', rages: 'Rage', quick: 'Quick hands', dash: 'Quick feet', steady: 'Sure footing', stars: 'Little stars', bee: 'Busy bee',
 };
