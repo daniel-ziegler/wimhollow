@@ -221,7 +221,7 @@ export class Game {
     me.shown = {
       x: this.before.x + (this.body.x - this.before.x) * share + this.slip.x,
       z: this.before.z + (this.body.z - this.before.z) * share + this.slip.z,
-      facing: turn(me.shown.facing, this.body.facing, 1 - Math.exp(-elapsedMs / (TURNS.usual + TURNS.settling * this.settling))),
+      facing: turning(me, this.body.facing, TURNS.usual + TURNS.settling * this.settling, elapsedMs),
     };
     this.settling = Math.max(0, this.settling - elapsedMs / TURNS.lasts);
     const at = this.tickNow(now) - BEHIND;
@@ -249,16 +249,24 @@ export class Game {
 
 /** How long most of a turn takes you, in milliseconds. settling: how much longer at first when you begin or stop looking at the mouse, and lasts: until that is over. */
 const TURNS = { usual: 60, settling: 200, lasts: 700 } as const;
+/** How fast each person turns right now, in radians a second. */
+const spins = new WeakMap<Person, number>();
+/** Turns someone toward `to`, most of the way in `long` milliseconds. They speed up and slow down for it, because half a turn that starts at full speed looks like a flip. Never past it. */
+function turning(person: Person, to: number, long: number, elapsedMs: number) {
+  const { facing } = person.shown, firm = 1570 / long, t = Math.min(100, elapsedMs) / 1000, gone = Math.exp(-firm * t), off = facing - turn(facing, to, 1), v = spins.get(person) ?? 0, push = v + firm * off;
+  spins.set(person, (v - firm * push * t) * gone);
+  return facing + (off + push * t) * gone - off;
+}
 const fine = (n: number) => Math.round(n * 1000) / 1000;
 
 function show(person: Person, tick: number, elapsedMs: number) {
-  const s = person.samples, was = person.shown.facing;
+  const s = person.samples;
   while (s.length > 1 && s[1]!.tick <= tick) s.shift();
   const from = s[0]!, to = s[1];
   // News of someone turning on the spot comes only now and then, so they turn softly.
-  const soft = 1 - Math.exp(-elapsedMs / 80);
+  const soft = 80;
   person.walking = to !== undefined && from.tick <= tick && Math.hypot(to.x - from.x, to.z - from.z) > 1e-3;
-  if (!to || from.tick > tick) { person.shown = { x: from.x, z: from.z, facing: turn(was, from.facing, soft) }; return; }
+  if (!to || from.tick > tick) { person.shown = { x: from.x, z: from.z, facing: turning(person, from.facing, soft, elapsedMs) }; return; }
   const share = (tick - from.tick) / (to.tick - from.tick);
-  person.shown = { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share, facing: turn(was, turn(from.facing, to.facing, share), soft) };
+  person.shown = { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share, facing: turning(person, turn(from.facing, to.facing, share), soft, elapsedMs) };
 }

@@ -128,6 +128,16 @@ function reach({ yaw, elev, wrist, roll, far, straight = 0, hands, slide = 0 }: 
   thing.quaternion.copy(aim).multiply(fold.setFromEuler(angles.set(-wrist, 0, roll, 'XYZ'))).multiply(UPRIGHT);
   if (slide) thing.position.addScaledVector(fold3.set(0, 1, 0).applyQuaternion(thing.quaternion), slide / SIZE);
 }
+/** Where each weapon on its way was turned to in the picture before. */
+const sides = new WeakMap<object, THREE.Quaternion>();
+/** Turns `to` back toward `from` for as much as is missing of `much`. It keeps to the way around that it began with: where it should go moves meanwhile, and the shorter way would change sides in the middle, which looks like a jump. */
+function turnedOn(to: THREE.Quaternion, from: THREE.Quaternion, much: number, who: object) {
+  let was = sides.get(who); if (!was) sides.set(who, was = new THREE.Quaternion());
+  const near = much < 0.05 ? from : was; if (to.dot(near) < 0) to.set(-to.x, -to.y, -to.z, -to.w);
+  was.copy(to);
+  const all = Math.acos(Math.max(-1, Math.min(1, to.dot(from)))), sin = Math.sin(all), a = sin < 1e-3 ? 1 - much : Math.sin((1 - much) * all) / sin, b = sin < 1e-3 ? much : Math.sin(much * all) / sin;
+  to.set(from.x * a + to.x * b, from.y * a + to.y * b, from.z * a + to.z * b, from.w * a + to.w * b).normalize();
+}
 /** Reaches with the other arm for a point beside the body. much: how far it has got there, from 0 to 1. */
 function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number, folds: number, most = 1.75) {
   arm.position.lerp(bent(fold3.set(-SHOULDER[0], SHOULDER[1], SHOULDER[2]), folds), much); to.sub(arm.position);
@@ -329,6 +339,8 @@ const wearsOf = (person: Person) => { const id = shownIn(person); return id ? `$
 /** Sees nobody, so their clothes hang still. */
 const ASIDE = new THREE.OrthographicCamera(1e3, 1002, 1, -1); ASIDE.updateMatrixWorld();
 /** Hooded explorers with a name above. */
+/** For scripts/shakes.mjs: where the parts of your own figure are in each picture, in its own units and seen from the ground under it. Nothing is written down until `on`. */
+export const PARTS_SEEN: { on: boolean; seen: { seconds: number; at: Record<string, number[]> }[] } = { on: false, seen: [] };
 export class PeopleView {
   readonly group = new THREE.Group();
   private readonly figures = new Map<number, Figure>();
@@ -457,9 +469,9 @@ export class PeopleView {
     const { id } = person;
     this.update(new Map([[id, person]]), id, 0, ASIDE, 1, 1);
     for (const all of [nocks, blossoms, wielded, carriedOn]) all.delete(id);
-    const { group, cloth } = this.figures.get(id)!, pieces: Piece[] = [];
+    const { group, up, cloth } = this.figures.get(id)!, pieces: Piece[] = [];
     // Nobody sees this one on the screen, so its scarf isn't hung otherwise.
-    cloth.move(group, { seconds: 0, stride: 0, sway: 0, ahead: 0, side: 0, turn: person.pose?.turn ?? person.shown.facing });
+    cloth.move(group, up, { seconds: 0, stride: 0, sway: 0, ahead: 0, side: 0, turn: person.pose?.turn ?? person.shown.facing });
     group.updateMatrixWorld(true);
     group.traverseVisible(o => { if (o instanceof THREE.Mesh && (o.castShadow || o.geometry === this.thread)) pieces.push({ joint: o, shape: o.geometry }); });
     return pieces;
@@ -543,9 +555,8 @@ export class PeopleView {
       const { was, way } = figure, dx = x - was.x, dz = z - was.z, gone = Math.hypot(dx, dz), soon = Math.min(1, seconds * 14);
       if (person.walking && gone > 1e-4) { way.x += (dx / gone - way.x) * soon; way.z += (dz / gone - way.z) * soon; }
       was.x = x; was.z = z;
-      const go = way.x || way.z ? Math.atan2(way.x, way.z) - turn : 0;
-      // Whoever turns back while walking goes through standing still, or their whole body would lean the other way from one picture to the next.
-      const sure = way.x || way.z ? Math.min(1, Math.hypot(way.x, way.z)) : 1, ahead = Math.cos(go) * sure, side = Math.sin(go) * sure;
+      // How much they go the way they look, and how much to the side. Both pass through 0 as they turn back, or the whole body would flip over in one picture.
+      const ahead = way.x * Math.sin(turn) + way.z * Math.cos(turn), side = way.x * Math.cos(turn) - way.z * Math.sin(turn);
       figure.duck += ((this.hollowAt ? ducking(this.hollowAt, x, z) : 0) - figure.duck) * Math.min(1, seconds * 10);
       const glow = person.pose?.glow ?? 0, bright = glow || person.flash;
       figure.flash.uniforms.uFlash!.value = bright; (figure.flash.uniforms.uColor!.value as THREE.Color).set(glow ? 0xbfe2ff : FLASH);
@@ -576,8 +587,9 @@ export class PeopleView {
       } else blossoms.delete(person.id);
       this.at.set(x, 1.5 + ground, z).project(camera);
       // Clothes move only on people in the picture, or so near its edge that their shadow could be.
-      if (Math.abs(this.at.x) < 1.4 && Math.abs(this.at.y) < 1.4) figure.cloth.move(figure.group, { seconds, stride: figure.stride, sway: figure.sway, ahead, side, turn, twist: person.pose?.more ? person.pose.twist ?? 0 : 0, bend: person.pose?.bend });
+      if (Math.abs(this.at.x) < 1.4 && Math.abs(this.at.y) < 1.4) figure.cloth.move(figure.group, figure.up, { seconds, stride: figure.stride, sway: figure.sway, ahead, side, turn: turn + (person.pose?.more ? person.pose.twist ?? 0 : 0), bend: person.pose?.bend });
       else figure.cloth.rest();
+      if (PARTS_SEEN.on && person.id === you) PARTS_SEEN.seen.push({ seconds, at: this.limbs(figure) });
       figure.joined?.follow();
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
       figure.label.hidden = !seen;
@@ -587,6 +599,16 @@ export class PeopleView {
       if (well !== figure.well) { figure.well = well; figure.label.classList.toggle('hurt', well < 1); figure.label.style.setProperty('--well', String(well)); }
       if (seen) figure.label.style.transform = `translate(-50%, -100%) translate(${((this.at.x + 1) / 2 * width).toFixed(1)}px, ${((1 - this.at.y) / 2 * height).toFixed(1)}px)`;
     }
+  }
+  private limbs({ group, up, parts, held, fore, cloth }: Figure): Record<string, number[]> {
+    group.updateMatrixWorld(true);
+    const at = (from: THREE.Object3D, x: number, y: number, z: number) => away.set(x, y, z).applyMatrix4(from.matrixWorld).sub(group.position).divideScalar(SIZE).toArray();
+    const right = fore?.visible ? fore : parts.armR, [x, y, z] = FIST;
+    return {
+      body: group.position.clone().divideScalar(SIZE).toArray(), chest: at(up, 0, 24, 0), head: at(parts.head, 0, 8, 6), 'left hand': at(parts.armL, -x, y, z), 'right hand': at(right, x, y, z), 'right arm': at(right, 0, 0, 0), 'left foot': at(parts.left, 0, 0, 3), 'right foot': at(parts.right, 0, 0, 3),
+      ...(held ? { grip: at(held.joint, 0, 0, 0), 'weapon tip': at(held.joint, 0, tipOf(held.item) / SIZE, 0) } : {}),
+      ...Object.fromEntries(cloth.ends.map((p, i) => [`scarf ${i + 1}`, at(parts.tail, p.x, p.y, p.z)])),
+    };
   }
   /** Both hands on what they carry, at the height of its rim, so that it tips between them like on an axle. */
   private withBoth(up: THREE.Group, parts: Record<Part, THREE.Group>, joint: THREE.Group, { ahead, high, tip, much }: NonNullable<Pose['both']>, folds: number) {
@@ -683,24 +705,27 @@ export class PeopleView {
       else if (drawn < 1) {
         // On its way between the back and the hand: over the shoulder, with the arm reaching for the grip.
         const { position: at, quaternion: way } = thing.joint;
-        at.lerpVectors(worn!.at, away.copy(at), drawn); at.y += Math.sin(drawn * Math.PI) * 9; at.x -= Math.sin(drawn * Math.PI) * 9;
-        way.slerpQuaternions(worn!.turn, fold.copy(way), drawn);
+        const over = drawn * drawn * (3 - 2 * drawn); // it sets off and arrives softly
+        at.lerpVectors(worn!.at, away.copy(at), over); at.y += Math.sin(over * Math.PI) * 9; at.x -= Math.sin(over * Math.PI) * 9;
+        turnedOn(way, worn!.turn, over, thing.joint);
         const to = away.copy(at).sub(parts.armL.position), long = Math.min(1.7, Math.max(0.8, to.length() / 9.1));
         parts.armL.scale.set(1.08, long, 1.08);
         aim.setFromUnitVectors(fold3.set(-0.43, -8.4 * long, 3.67).normalize(), to.normalize());
         parts.armL.quaternion.copy(usual).slerp(aim, Math.min(1, drawn * 4));
       }
-      if (kinOf(thing.item) === 'greatsword' && drawn >= 1) {
+      // The other hand comes to the grip while the weapon is still on its way, and doesn't hop there at the end.
+      const joins = clamp((drawn - 0.3) / 0.7), holds = joins * joins * (3 - 2 * joins);
+      if (kinOf(thing.item) === 'greatsword' && holds > 0) {
         // The other hand holds on to the grip too, wherever the blade goes. Over the head both hands meet at the middle of the staff, or the arms would cross while it twirls.
         const over = thing.item === 'storm_staff' ? Math.min(1, Math.max(0, ((hands?.elev ?? 0) - 0.2) / 0.7)) : 0;
-        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? Math.min(0.86, slide + APART * (1 - 0.85 * over)) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1, folds, 1.75 + 1.2 * over);
+        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? Math.min(0.86, slide + APART * (1 - 0.85 * over)) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), holds, folds, 1.75 + 1.2 * over);
       }
-      if (thing.item === 'edelweiss_spear' && drawn >= 1) {
+      if (thing.item === 'edelweiss_spear' && holds > 0) {
         const shaft = away.set(0, 1, 0).applyQuaternion(thing.joint.quaternion), front = fold3.copy(SLIDES.front).applyQuaternion(fold.copy(up.quaternion).invert());
         const far = Math.min(SLIDES.to, Math.max(SLIDES.from, front.sub(thing.joint.position).dot(shaft) * SIZE)) / SIZE;
-        holdOn(parts.armR, shaft.multiplyScalar(far).add(thing.joint.position), 1, folds, 2);
+        holdOn(parts.armR, shaft.multiplyScalar(far).add(thing.joint.position), holds, folds, 2);
       }
-      if (second && drawn >= 1) holdOn(parts.armR, away.set(0, second.at / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), second.firm, folds);
+      if (second && holds > 0) holdOn(parts.armR, away.set(0, second.at / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), second.firm * holds, folds);
       // The hand goes to the string itself, so that it is always drawn straight back. Once it has let go it has a way of its own.
       if (upper && fore && thing.string.length && fingers * taken > 0) {
         const { quaternion: way } = thing.joint, much = fingers * taken;
