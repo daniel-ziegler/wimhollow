@@ -1,4 +1,4 @@
-// How strong whole Patchworks are, by the real rules. A computer player hits enemies that stand still, uses the right click after a whole combo when there is energy,
+// How strong whole Patchworks are, by the real rules. A computer player hits enemies that stand still, uses the right click after a whole combo when it is ready,
 // and dashes every few seconds. It says how much damage a board does to one enemy and to five, how much it heals, and how much its owner can take.
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { DASH, STEP_MS } from '../../src/rules/config';
@@ -11,7 +11,6 @@ import { fullHealth, kindOf } from '../../src/rules/features/kinds';
 import { rankOf } from '../../src/rules/features/kinds/ranks';
 import type { Imp } from '../../src/rules/features/imps';
 import { lay, liftPockets } from '../../src/rules/features/patchwork';
-import { canSpend } from '../../src/rules/features/spirit';
 import type { ItemId } from '../../src/rules/items';
 import { LANDS } from '../../src/rules/lands';
 import { FIELD, isPatch, PIECES, wornOn, type Board } from '../../src/rules/patchwork';
@@ -45,7 +44,7 @@ export function measure(rows: readonly Row[], { foes = 1, seconds = 40, seed = 1
   adventure.moveTo(you, spawn.x, spawn.z);
   const spots = AT.slice(0, foes), all: (Imp | null)[] = spots.map(() => null), full = fullHealth(kindOf({ kind: 'imp', rank: RANK } as Imp), { form: 0 } as Imp, true), had = spots.map(() => 0);
   const hero = healthOf(adventure, you) as { health: number; most: number; move: number }, worn = wornOn(boardWith(rows)), right = rightOf(worn.weapon), last = WEAPONS[weaponOf(worn)].moves.length - 1;
-  let damage = 0, heals = 0, beaten = 0, rights = 0, seq = 0, dash = 0, next = now + 1500, hurts = now + 2000, side = 1, low = hero.most * 0.6;
+  let damage = 0, heals = 0, beaten = 0, rights = 0, ready = 0, seq = 0, dash = 0, next = now + 1500, hurts = now + 2000, side = 1, low = hero.most * 0.6;
   // A second and a half to land in the world.
   const begins = now + 1000, ends = begins + seconds * 1000;
   while (now < ends) {
@@ -66,7 +65,7 @@ export function measure(rows: readonly Row[], { foes = 1, seconds = 40, seed = 1
       world.look(you, 0);
       if (dashes && now >= next && you.charge >= 1) { dash = 1; next = now + dashes; world.receive(you, ++seq, [{ dx: side, dz: 0, dash }], 0); }
       else {
-        if (right && canSpend(adventure, you, right.costs) && now % 200 === 0 && (last < 1 || hero.move === last || hero.move < 0 || hero.move > last)) { const e = rights; FEATURES.abilities.ask!(adventure, you, { press: 'offhand', dir: 0, x: you.x, z: you.z + 1.2 }); if (e === rights) rights++; }
+        if (right && now >= ready && (last < 1 || hero.move === last || hero.move < 0 || hero.move > last)) { const e = rights; FEATURES.abilities.ask!(adventure, you, { press: 'offhand', dir: 0, x: you.x, z: you.z + 1.2 }); if (e === rights) rights++; ready = now + Math.max(200, right.wait); }
         FEATURES.combat.ask!(adventure, you, { punch: 0, seen: now });
       }
     }

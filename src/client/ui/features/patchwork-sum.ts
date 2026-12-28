@@ -33,8 +33,8 @@ function factText(f: Fact, was: Fact | undefined, moving: boolean): string {
 }
 /** Whether a patch only changes numbers that stand below. Then the card of the gear doesn't repeat it. */
 const isNumber = (does: Working, to: number, from: number) => { const added = Object.values(does.cores).find(c => c.placed === to)?.added.filter(a => a.from === from) ?? []; return added.length > 0 && added.every(a => a.change && !a.change.twice && !a.change.mends && !a.pays && !a.setBy && !a.element); };
-/** What the right click does and costs, with the newer kind of gear. */
-const rightText = (item: ItemId) => { const right = SPIRIT.on ? rightOf(item) : null; return right ? `<p class="right"><span>${matchMedia('(pointer: coarse)').matches ? 'Special' : 'Right click'}</span>${right.costs ? `<span><b>${right.costs}</b> energy</span>` : ''}</p>` : ''; };
+/** What the right click does and how long its cooldown is, with the newer kind of gear. */
+const rightText = (item: ItemId) => { const right = SPIRIT.on ? rightOf(item) : null; return right ? `<p class="right"><span>${matchMedia('(pointer: coarse)').matches ? 'Special' : 'Right click'}</span>${right.wait ? `<span><b>${right.wait / 1000}</b> s cooldown</span>` : ''}</p>` : ''; };
 const slotSign = (slot: WearSlot) => `<svg class="for" viewBox="0 0 48 48" style="background:${SLOT_COLORS[slot]}" role="img" aria-label="${slot}"><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${SLOT_ICONS[slot]}</g></svg>`;
 const fromOf = (all: readonly (number | null)[]) => all.filter(n => n !== null).join(' ');
 /** Pointing at its start lights up the whole chain, and at a step what does that. */

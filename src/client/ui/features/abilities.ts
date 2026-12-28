@@ -19,7 +19,6 @@ import { MORE_TIPS } from '../tip';
 import './abilities.css';
 import { rightOf } from '../../../rules/clicks';
 import { SPIRIT } from '../../../rules/spirit';
-import { spiritOf } from '../../spirit';
 import { clickless, keyAim, type StartScreen } from './screen';
 
 /** Whether there is anything to press for it: a shield is held up for free. */
@@ -44,8 +43,6 @@ export const abilities: StartScreen = app => {
   touch(matchMedia('(pointer: coarse)').matches);
   for (const type of ['pointerdown', 'pointermove'] as const) window.addEventListener(type, e => touch(e.pointerType !== 'mouse'), { capture: true, passive: true });
 
-  /** With the newer kind of gear a right click costs energy. False, and the bar shows it, if there is too little of it now. again: it was tried by itself, because the button is held. */
-  const spirit = spiritOf(game), canPay = (again = false) => { const right = SPIRIT.on ? rightOf(heldIn(game.worn, 'offhand')) : null, enough = !right || spirit.has(right.costs); if (!enough && !again) spirit.short(); return enough; };
   /** What is held to charge it, and the feature that hears of it. */
   const CHARGED: { readonly [I in ItemId]?: 'storm' | 'spear' | 'rightClicks' } = { storm_staff: 'storm', edelweiss_spear: 'spear', bellringer: 'rightClicks', willow_bow: 'rightClicks' };
   /** since: when they began to charge it, if they did. */
@@ -98,7 +95,7 @@ export const abilities: StartScreen = app => {
   fight.dropCharge = drop;
   fight.between = (now, left) => {
     const item = heldIn(game.worn, 'offhand');
-    if (!holding.down || !item || fight.isDown || dash.active || clickless() || waitOf(item, now).left > 0 || !canPay(true)) return;
+    if (!holding.down || !item || fight.isDown || dash.active || clickless() || waitOf(item, now).left > 0) return;
     if (charges()) { if (left === null || holding.at > left) charge(now); }
     else if (!isShield(item) && now - holding.at > HOLD && now - holding.asked > AGAIN) { holding.asked = now; press('offhand', holding.down === 'button' ? null : keyAim(app)); }
   };
@@ -124,7 +121,6 @@ export const abilities: StartScreen = app => {
       return;
     }
     if (slot === 'offhand') begin(button);
-    if (slot === 'offhand' && !canPay()) return;
     if (slot !== 'offhand' || !charges()) press(slot, to);
   };
   const has = (slot: PressSlot) => slots[slot].item !== null;
@@ -161,13 +157,15 @@ export const abilities: StartScreen = app => {
         // A dash is the way out of charging the spear.
         if (fight.isDown || (dash.active && fight.charging.has(game.you) && charges() === 'spear') || (!charges() && (holding.off || fight.charging.has(game.you)))) giveUp();
         else if (holding.off) goOff();
-        else if (holding.fresh) { holding.fresh = false; if (charges() && !dash.active && waitOf(heldIn(game.worn, 'offhand'), now).left <= 0 && canPay(true)) charge(now); }
+        else if (holding.fresh) { holding.fresh = false; if (charges() && !dash.active && waitOf(heldIn(game.worn, 'offhand'), now).left <= 0) charge(now); }
       }
       const charged = fight.charging.get(game.you);
       const { offhand, pendant } = game.worn, shield = shielded(), up = shield && fight.isUp(game.you), { boots } = dash, swing = fight.swingLeft(now);
       slots.offhand.button.classList.toggle('up', up);
       // A beam has nothing to wait for. Its slot is lit for as long as it is on.
-      signs.show('weapon', fight.channels ? { left: 0, every: 0, on: fight.channel } : swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
+      const right = SPIRIT.on && !shield ? waitOf(heldIn(game.worn, 'offhand'), now) : null;
+      // With the newer kind of gear both clicks share one slot, and the wait of the right one is what matters there.
+      signs.show('weapon', right && right.left > 0 ? right : fight.channels ? { left: 0, every: 0, on: fight.channel } : swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
       const { shieldAgain } = fight;
       signs.show('offhand', { ...(shield && shieldAgain ? { left: Math.max(0, shieldAgain.until - now), every: shieldAgain.every } : waitOf(heldIn(game.worn, 'offhand'), now)), on: up, ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }), taunts: shield && now >= fight.tauntAt });
       signs.show('boots', boots ? { left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.floor(Math.min(boots.charges, dash.charge) + 1e-6), boots.charges] } : { left: 0, every: 0 });

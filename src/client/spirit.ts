@@ -17,7 +17,6 @@ export class SpiritState {
   }
   left(now: number) { return Math.min(this.most, this.was + this.gains * (now - this.at) / 1000); }
   has(costs: number, now = performance.now()) { return costs <= 0 || this.left(now) >= costs; }
-  short(now = performance.now()) { this.shortAt = now; }
 }
 const states = new WeakMap<Game, SpiritState>();
 export const spiritOf = (game: Game): SpiritState => states.get(game) ?? states.set(game, new SpiritState()).get(game)!;

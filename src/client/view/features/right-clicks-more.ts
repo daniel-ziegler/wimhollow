@@ -1,7 +1,6 @@
 // What the right clicks in rules/features/right-clicks-more.ts look like: the Thistle Hammer's roots, the Birch Bow's rain, the Wooden Staff's petals and the Silver Wand's burst of light.
 // How people stand and swing for them is in combat.ts and bow-pose.ts, and the Silver Sword's knives are in offhands.ts.
 import * as THREE from 'three';
-import { CLICKS } from '../../../rules/clicks';
 import type { Element } from '../../../rules/features/build';
 import { WEAPONS, type Weapon } from '../../../rules/features/combat';
 import { BURST, HOOK, LEAP, PETALS, RAIN, type MoreRightNews } from '../../../rules/features/right-clicks-more';
@@ -21,11 +20,10 @@ import { airOf } from '../wind/wind';
 import { GLOWS } from './bow';
 import type { FeatureView, Scene } from './scene';
 
-const COST = ['Spirit energy it costs', 0, 40] as const;
-/** The sliders of one of them: its cost and its numbers. set: hands them to the rules. */
+/** The sliders of one of them. set: hands them to the rules. */
 function sliders<K extends string>(item: ItemId, part: string, own: Record<K, number>, words: Record<K, readonly [string, number, number]>, set: (is: Record<K, number>) => void) {
-  const right = CLICKS[item]!.right!, is: Record<string, number> = tuned(item, part, { costs: right.costs, ...own } as Record<string, number>, { costs: COST, ...words } as Record<string, readonly [string, number, number]>, () => { right.costs = is.costs!; set(is as Record<K, number>); });
-  return is as Record<K, number>;
+  const is: Record<K, number> = tuned(item, part, own, words, () => set(is));
+  return is;
 }
 const specialOf = (weapon: keyof typeof WEAPONS) => (WEAPONS[weapon] as { special: { damage: number; reach: number; ahead: number; push: number } } & Pick<Weapon, 'reach'>).special;
 sliders('thorn_sword', 'Leap', { far: LEAP.far, stops: LEAP.stops }, { far: ['How far, in tiles', 0.5, 7], stops: ['Room to the enemy, in tiles', 0.4, 2] }, ({ far, stops }) => { Object.assign(LEAP, { far, stops }); });
