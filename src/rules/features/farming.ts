@@ -2,8 +2,8 @@
 // A garden plot is four planters with the same `bed`: one pour waters all of it, and one pick takes everything that is ready.
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { bedOf, CROP_IDS, CROPS, cropFrom, cropInfo, cropOf, fasterOf, grownAt, grownIn, isRipe, isWet, PAIL, PLANTER_SEEDS, RIPE, WATER, wetOf } from '../crops';
-import { listItems, type ItemId, type Items } from '../items';
+import { bedOf, CROPS, cropFrom, cropInfo, cropOf, fasterOf, grownAt, grownIn, isRipe, isWet, PAIL, PLANTER_SEEDS, RIPE, seedsIn, WATER, wetOf } from '../crops';
+import { isItemId, listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
 import { spotFor, type Spot } from '../spots';
 import { thingInfo, type Thing } from '../things';
@@ -19,6 +19,9 @@ import { gainHarvestXp } from './levels';
 
 /** To everyone, because they see it in someone's hand: how many waterings are in whose pail, and whether they fill it right now. */
 export interface FarmingNews { who: number; water: number; fills?: true }
+/** To someone who has several kinds of seeds and wants to plant: they choose one for this empty planter, and send `{ plant, seed }`. */
+export interface ChooseNews { choose: number }
+export const isChoose = (news: unknown): news is ChooseNews => typeof (news as Partial<ChooseNews>).choose === 'number';
 
 // ---- where they go ----
 /** The four corners of a plot around its middle, and the quarter turn that puts the boards on the outside. */
@@ -179,16 +182,23 @@ export const farming: Feature = {
   use: {
     planter(adventure, player, planter) {
       if (isRipe(planter)) { pick(adventure, player, planter); return; }
-      const held = inHand(player), bag = adventure.bag(player), seed = held && cropFrom(held) ? held : CROP_IDS.map(id => CROPS[id].seed).find(item => bag[item]);
-      if (!seed) adventure.say(player, 'You have no seeds to plant.'); else sow(adventure, player, planter, seed);
+      if (cropOf(planter)) return;
+      const held = inHand(player), seeds = seedsIn(adventure.bag(player)), seed = held && cropFrom(held) ? held : seeds[0];
+      if (!seed) adventure.say(player, 'You have no seeds to plant.');
+      else if (seed === held || seeds.length === 1) sow(adventure, player, planter, seed);
+      else adventure.news('farming', { choose: planter.id } satisfies ChooseNews, player);
     },
   },
-  /** { fill } at the water, { pour } with the number of a planter, and { grow } from the test tools. */
-  ask(adventure, player, { fill, pour: id, grow }) {
+  /** { plant, seed } with the number of a planter, { fill } at the water, { pour } with the number of a planter, and { grow } from the test tools. */
+  ask(adventure, player, { plant, seed, fill, pour: id, grow }) {
     if (grow === true && adventure.testing) for (const t of adventure.thingsOf('planter')) if (cropOf(t)) adventure.change(t, { stage: RIPE });
-    if (!adventure.bag(player).pail || isDown(adventure, player)) return;
+    if (isDown(adventure, player)) return;
+    const near = (id: unknown) => { const t = typeof id === 'number' ? adventure.things.get(id) : undefined; return t?.kind === 'planter' && Math.hypot(t.x - player.x, t.z - player.z) <= USE_REACH + USE_SLACK ? t : null; };
+    const empty = near(plant);
+    if (empty && isItemId(seed)) sow(adventure, player, empty, seed);
+    if (!adventure.bag(player).pail) return;
     if (fill === true && byWater(adventure.land, player)) setWater(adventure, player, PAIL.pours, true);
-    const planter = typeof id === 'number' ? adventure.things.get(id) : undefined;
-    if (planter?.kind === 'planter' && Math.hypot(planter.x - player.x, planter.z - player.z) <= USE_REACH + USE_SLACK) pour(adventure, player, planter);
+    const planter = near(id);
+    if (planter) pour(adventure, player, planter);
   },
 };

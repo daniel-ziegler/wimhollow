@@ -1,5 +1,5 @@
 // What grows in planters, in worlds with gear: how long it takes, what it gives, and what water does. The server and the browser both work with this.
-import type { ItemId } from './items';
+import type { ItemId, Items } from './items';
 import type { Thing, ThingKind } from './things';
 import { ROUND_MS } from './daytime';
 
@@ -14,28 +14,28 @@ export interface Crop {
   /** How often there is a seed too, from 0 to 1. */
   back: number;
 }
-const MINUTE = 60_000, DAY = ROUND_MS;
-/** Never rename one, because planters are saved with it. Planting without a seed in hand takes the first of these that someone has. The times are whole days in the game, of 18 minutes. */
+const DAY = ROUND_MS;
+/** Never rename one, because planters are saved with it. The wheel for choosing a seed shows them in this order. The times are in days of the game, of 18 minutes each: from a little over one to five, because longer felt too slow in a playtest. */
 export const CROPS = {
-  dewberry: { seed: 'dewberry_seed', fruit: 'dewberry', grows: 54 * MINUTE, again: 36 * MINUTE, gives: [2, 4], back: 0.1 },
-  bellsquash: { seed: 'bellsquash_seed', fruit: 'bellsquash', grows: 36 * MINUTE, gives: [3, 5], back: 1 },
-  moonmorel: { seed: 'moonmorel_seed', fruit: 'moonmorel', grows: 108 * MINUTE, gives: [3, 5], back: 1 },
-  cloudberry: { seed: 'cloudberry_seed', fruit: 'cloudberry', grows: 72 * MINUTE, again: 54 * MINUTE, gives: [2, 4], back: 0.1 },
-  starberry: { seed: 'starberry_seed', fruit: 'starberry', grows: 36 * MINUTE, gives: [3, 5], back: 1 },
+  dewberry: { seed: 'dewberry_seed', fruit: 'dewberry', grows: 2 * DAY, again: 1.25 * DAY, gives: [2, 4], back: 0.1 },
+  bellsquash: { seed: 'bellsquash_seed', fruit: 'bellsquash', grows: 1.25 * DAY, gives: [3, 5], back: 1 },
+  moonmorel: { seed: 'moonmorel_seed', fruit: 'moonmorel', grows: 3.5 * DAY, gives: [3, 5], back: 1 },
+  cloudberry: { seed: 'cloudberry_seed', fruit: 'cloudberry', grows: 2.5 * DAY, again: 2 * DAY, gives: [2, 4], back: 0.1 },
+  starberry: { seed: 'starberry_seed', fruit: 'starberry', grows: 1.25 * DAY, gives: [3, 5], back: 1 },
   /** As fast and as good as in the grass, see features/plants.ts. */
   gem: { seed: 'gem_seed', fruit: 'glow_gem', grows: 120_000, again: 80_000, gives: [2, 2], back: 0.25 },
-  elderberry: { seed: 'elderberry_seed', fruit: 'elderberry', grows: 6 * DAY, again: 3 * DAY, gives: [2, 4], back: 0.1 },
-  lantern_gourd: { seed: 'lantern_gourd_seed', fruit: 'lantern_gourd', grows: 7 * DAY, gives: [2, 4], back: 1 },
-  acorn_squash: { seed: 'acorn_squash_seed', fruit: 'acorn_squash', grows: 5 * DAY, gives: [2, 4], back: 1 },
-  unicorn_carrot: { seed: 'unicorn_carrot_seed', fruit: 'unicorn_carrot', grows: 3 * DAY, gives: [3, 5], back: 1 },
-  bilberry: { seed: 'bilberry_seed', fruit: 'bilberry', grows: 5 * DAY, again: 2 * DAY, gives: [2, 4], back: 0.1 },
-  buckwheat: { seed: 'buckwheat_seed', fruit: 'buckwheat', grows: 3 * DAY, gives: [3, 5], back: 1 },
-  button_squash: { seed: 'button_squash_seed', fruit: 'button_squash', grows: 4 * DAY, gives: [2, 4], back: 1 },
-  heartbeet: { seed: 'heartbeet_seed', fruit: 'heartbeet', grows: 4 * DAY, gives: [3, 5], back: 1 },
-  moon_truffle: { seed: 'moon_truffle_seed', fruit: 'moon_truffle', grows: 9 * DAY, gives: [2, 3], back: 1 },
+  elderberry: { seed: 'elderberry_seed', fruit: 'elderberry', grows: 3.5 * DAY, again: 2 * DAY, gives: [2, 4], back: 0.1 },
+  lantern_gourd: { seed: 'lantern_gourd_seed', fruit: 'lantern_gourd', grows: 4 * DAY, gives: [2, 4], back: 1 },
+  acorn_squash: { seed: 'acorn_squash_seed', fruit: 'acorn_squash', grows: 3 * DAY, gives: [2, 4], back: 1 },
+  unicorn_carrot: { seed: 'unicorn_carrot_seed', fruit: 'unicorn_carrot', grows: 2 * DAY, gives: [3, 5], back: 1 },
+  bilberry: { seed: 'bilberry_seed', fruit: 'bilberry', grows: 3 * DAY, again: 1.25 * DAY, gives: [2, 4], back: 0.1 },
+  buckwheat: { seed: 'buckwheat_seed', fruit: 'buckwheat', grows: 2 * DAY, gives: [3, 5], back: 1 },
+  button_squash: { seed: 'button_squash_seed', fruit: 'button_squash', grows: 2.5 * DAY, gives: [2, 4], back: 1 },
+  heartbeet: { seed: 'heartbeet_seed', fruit: 'heartbeet', grows: 2.5 * DAY, gives: [3, 5], back: 1 },
+  moon_truffle: { seed: 'moon_truffle_seed', fruit: 'moon_truffle', grows: 5 * DAY, gives: [2, 3], back: 1 },
   // These two lie in the Hollow anyway. Taking one there gives a spore the first time, and then now and again, see features/gathering.ts.
-  glowcap: { seed: 'glowcap_seed', fruit: 'glowcap', grows: 2 * DAY, gives: [3, 5], back: 1 },
-  rose_truffle: { seed: 'rose_truffle_seed', fruit: 'rose_truffle', grows: 9 * DAY, gives: [2, 3], back: 1 },
+  glowcap: { seed: 'glowcap_seed', fruit: 'glowcap', grows: 1.25 * DAY, gives: [3, 5], back: 1 },
+  rose_truffle: { seed: 'rose_truffle_seed', fruit: 'rose_truffle', grows: 5 * DAY, gives: [2, 3], back: 1 },
 } as const satisfies Record<string, Crop>;
 export type CropId = keyof typeof CROPS;
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
@@ -45,6 +45,8 @@ export const isCropId = (value: unknown): value is CropId => typeof value === 's
 export const cropInfo = (id: CropId): Crop => CROPS[id];
 export const cropOf = ({ kind, state }: Thing): CropId | null => (kind === 'planter' && isCropId(state.crop) ? state.crop : null);
 export const cropFrom = (seed: ItemId): CropId | null => CROP_IDS.find(id => CROPS[id].seed === seed) ?? null;
+/** The kinds of seeds in a bag that grow in a planter. */
+export const seedsIn = (bag: Readonly<Items>): ItemId[] => CROP_IDS.map(id => CROPS[id].seed).filter(seed => bag[seed]);
 
 /** The crops that also grow wild, by the kind of thing. Picking one gives `fruit`, and a seed the first time and then this often. It is back after a day. */
 export const WILD = { fruit: 2, seed: 0.25, back: ROUND_MS } as const;
