@@ -91,6 +91,7 @@ const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false :
 // WORLD=gear SHOW=seamantis begins beside the Seamantis in her silk, with a sword, boots and the Golden Thimble. SHOW=bellwether does the same on the mountain. With -ends behind either, one blow beats it.
 // WORLD=gear SHOW=farm AT=88.5,133 begins at a pond, beside a garden plot and a planter, with a pail and seeds. SHOW=crops begins below one of every crop, ripe.
 // WORLD=gear SHOW=mining begins between a rock of each kind with a Stone Pickaxe. SHOW=mining-rare and SHOW=mining-epic put something rare in every rock.
+// WORLD=wide SHOW=market begins at the moon door with the piece for it, and SHOW=market-in behind it, close to the ruins.
 // WORLD=wide SHOW=chopping begins beside green trees with a Stone Axe, and SHOW=chopping-silver with the best one. SHOW=chopping-uncommon, -rare, -superb and -epic shake that loose with every blow. features/chopping-try.ts says where the other trees are.
 // WORLD=wide SHOW=between begins in her glade in the world everyone plays in, with every patch in the bag, boards to load, levels, and fights to try them in.
 // WORLD=gear SHOW=offhands begins in a meadow with every weapon and damage off-hand to try, with any pendant and patch.
@@ -108,6 +109,7 @@ const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false :
 // SHOW=house begins in front of a house with two rooms, to see its walls slide down, with the wand to change it.
 // WORLD=wide SHOW=walls AT=232,258 has a round house and a yard with slanting and round corners, and plenty to build more.
 // SHOW=hog begins next to a thistlehog, and SHOW=ending with a Wartlock that is almost beaten.
+// WORLD=wide SHOW=acorn begins with your first golden acorn, so a crow comes by. With AT=66.6,131 you are at a fence garden instead, and with AT=177,198 at stacked stones.
 // SHOW=hints begins at the last fence garden with plenty to feed the crow, and has buttons to the other puzzles.
 // SHOW=gardens begins at the last fence garden, and has buttons to put any of the spare boards there. Best with TIME=day.
 // SHOW=goals makes the list of goals pop up every time you have read the tablet. With AT=56.3,62.4 you begin next to it.

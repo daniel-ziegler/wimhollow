@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { cairnsIn } from '../src/rules/features/cairns';
+import { CLUES } from '../src/rules/features/crow';
 import { GUIDE_NOTE, guideStep } from '../src/rules/features/guide-steps';
 import { allFences, fenceText, GARDENS, holds, type Garden } from '../src/rules/features/puzzle-board';
 import { CAIRN_PLACE_IDS, gardensOf, LESSON } from '../src/rules/features/puzzle-places';
@@ -40,7 +41,11 @@ it('has one answer for every garden but the first two, on dry open ground', () =
   for (const { id, board, x, z, wide } of gardens) {
     if (x < 0) continue; // On the mountain, which has no tiles of its own.
     const answers = [...allFences(board)].filter(f => holds(board, f)).length;
-    if (id === LESSON || id === 'first') expect(answers, id).toBeGreaterThan(1); else expect(answers, id).toBe(1);
+    if (id === LESSON || id === 'first') expect(answers, id).toBeGreaterThan(1); else {
+      expect(answers, id).toBe(1);
+      // The crow marks furrows by its own list, which would lie if the board changed.
+      expect(holds(board, CLUES[id]?.answer ?? []), id).toBe(true);
+    }
     for (let turn = 0; turn < 24; turn++) for (const out of [0.2, 0.42]) {
       const at = { x: x + Math.cos(turn / 24 * Math.PI * 2) * wide * out, z: z + Math.sin(turn / 24 * Math.PI * 2) * wide * out };
       expect(tileAt(map, at.x, at.z), id).toBe('grass');

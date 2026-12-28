@@ -4,14 +4,14 @@ import { USE_REACH } from '../rules/config';
 import { cropOf, PLANTER_SEEDS } from '../rules/crops';
 import { canoeSpot } from '../rules/features/canoe';
 import { chestSpot } from '../rules/features/building-plan';
-import { benchSpot } from '../rules/features/crafting';
+import { benchSpot, whyNotStand } from '../rules/features/crafting';
 import { emptyPlanterAt, planterSpot, plotSpot } from '../rules/features/farming';
 import { whyNotPlant } from '../rules/features/plants';
 import type { ItemId } from '../rules/items';
 import type { Spot } from '../rules/spots';
 import type { Game } from './game';
 
-export interface Ghost extends Spot { item: ItemId; allowed: boolean; /** How it is turned, in radians, if the place says so. */ way?: number; /** Where the mouse asked for it. */ wish?: Spot; /** How far to the side of where you look it is, in radians, when no mouse asks. */ aside?: number }
+export interface Ghost extends Spot { item: ItemId; allowed: boolean; /** Why it can't go there, in words, for what stands on the ground. */ why?: string; /** How it is turned, in radians, if the place says so. */ way?: number; /** Where the mouse asked for it. */ wish?: Spot; /** How far to the side of where you look it is, in radians, when no mouse asks. */ aside?: number }
 /** One item is in hand, so there is one of these. */
 export const placing: { ghost: Ghost | null; /** Where it is drawn, see `glide`. */ shown: Spot | null; /** Puts the drawing there. The screens come after the drawings in each picture, so it would be a picture late if it looked by itself. */ moved?: (to: Spot) => void } = { ghost: null, shown: null };
 
@@ -57,6 +57,8 @@ const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number, last
   planter: (game, x, z) => planterSpot(game.land, peopleIn(game), x, z),
   garden_plot: (game, x, z) => plotSpot(game.land, peopleIn(game), x, z),
 };
+/** What says why it can't go somewhere. Seeds only need a planter. */
+const STANDS: readonly ItemId[] = ['workbench', 'cooking_fire', 'chopping_table', 'lantern', 'storage_chest', 'planter', 'garden_plot'];
 /** How far in front of you it goes when no mouse points anywhere, in tiles. */
 const AHEAD: { readonly [I in ItemId]?: number } = { gem_seed: 1.15, workbench: 1.5, storage_chest: 1.4, planter: 1.3, garden_plot: 1.9, cooking_fire: 1.5, chopping_table: 1.9, lantern: 1.1, canoe: 1.9 };
 /** Which ways to try then, from where you look, in radians. */
@@ -68,7 +70,7 @@ const REACH = USE_REACH - 0.05;
 export function ghostAt(game: Game, item: ItemId, { x, z }: Spot): Ghost {
   const me = at(game), far = Math.hypot(x - me.x, z - me.z), k = far > REACH ? REACH / far : 1, to = { x: me.x + (x - me.x) * k, z: me.z + (z - me.z) * k };
   const { ghost } = placing, last = ghost?.item === item && ghost.allowed && Math.hypot(ghost.x - me.x, ghost.z - me.z) < USE_REACH + 0.3 ? ghost : null, spot = PLACES[item]?.(game, to.x, to.z, last);
-  return { item, ...(spot ?? to), allowed: Boolean(spot), wish: to };
+  return { item, ...(spot ?? to), allowed: Boolean(spot), wish: to, ...(!spot && STANDS.includes(item) && { why: whyNotStand(game.land, peopleIn(game), to.x, to.z, item === 'cooking_fire' || item === 'chopping_table' || item === 'lantern' ? item : 'workbench') }) };
 }
 /** In front of you, or beside you when there is no room. */
 export function ghostAhead(game: Game, item: ItemId): Ghost {
