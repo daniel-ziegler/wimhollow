@@ -54,7 +54,6 @@ import { clearView, foot, section, unfoldNamed } from '../sides';
 import { USUAL, waysText } from '../../view/features/rank-ways';
 import { endlessWaves } from './endless';
 import { onQuickGear } from '../quick-gear';
-import { MARKS } from './patchwork-place';
 import { HIT_LOOKS, hitKnobs, hitLook, type HitLook } from '../../view/features/hit-looks';
 import { HANGS } from '../../view/features/combat';
 import { readWind, wind, windKnobs, windText } from '../../view/wind/looks';
@@ -343,8 +342,7 @@ export function feelPage(app: App) {
   });
   marks.push(() => mixes.wears(feel.weapon, elementOf(feel), crowd.foes[0]?.kind ?? null));
   // Only its own link compares the looks. Everywhere else it is the game's.
-  const marked = row('Where a patch fits', ...([['calm', 'Calm, as in the game'], ['loud', 'Loud, from the playtest'], ['before', 'Before that']] as const).map(([look, name]) => pressed(button(name, () => { MARKS.look = look; mark(); }), () => MARKS.look === look))).part;
-  marks.push(() => { const compares = about?.id === 'patch-marks'; marked.hidden = !compares; document.body.classList.toggle('tunes-patchwork', about?.sliders === 'ladybird'); if (!compares) MARKS.look = 'calm'; });
+  marks.push(() => { document.body.classList.toggle('tunes-patchwork', about?.sliders === 'ladybird'); });
   /** Patches on a whole board, if they have sliders. */
   const sewn = (): ItemId[] => (feel.board ? [...new Set(sewnBoard(feel.board).pieces.map(p => p.item))].filter(item => !wearOf(item) && knobsOf(item).length) : []);
   let slid: Fresh | null = null;
@@ -365,7 +363,7 @@ export function feelPage(app: App) {
   patched.prepend(open, bonuses);
   const slows = document.createElement('div'); slows.className = 'feel-knobs';
   slows.append(sliderLine(slow, remember), more('How every weapon swings', ...[whip, lag, hangs, leap, head].map(k => sliderLine(k, remember))));
-  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, marked, slows, knobs.element) });
+  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, slows, knobs.element) });
   foot(sends.element); told = sends.again;
   // One element goes on whatever weapon you hold. The others are whole boards with gear of their own.
   const only = (e: GearElement) => { const { board: _, ...rest } = wish; wear({ ...rest, turns: [`${e}.weapon`] }); };

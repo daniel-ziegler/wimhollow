@@ -77,6 +77,10 @@ const FADES_MS = 300;
 const REACHES_MS = 350;
 /** The defined word that this is on, if it is one. */
 const wordAt = (target: EventTarget | null) => ((target instanceof Element && target.closest<HTMLElement>('u[data-tip]')?.dataset.tip?.slice('word-'.length)) || null) as WordId | null;
+/** Makes a long text smaller, in a small window, until it fits. */
+function shrink(text: HTMLElement, fits: () => boolean, by: 'zoom' | 'fontSize' = 'zoom') {
+  for (let size = 0.95; size > 0.69 && !fits(); size -= 0.05) text.style[by] = by === 'zoom' ? `${size}` : `${(size * 0.74).toFixed(3)}rem`;
+}
 export class Tip {
   private readonly card = document.createElement('div');
   /** What it is about, and the panel around that. */
@@ -190,6 +194,28 @@ export class Tip {
     this.on = on; this.tapped = false; this.tappedWord = null; this.word = null; this.panel = on?.closest('[id]') ?? null;
     this.fill();
   }
+  /** On the patchwork every tooltip has the same place, over the gains beside the board, so that nothing ever lies on the board itself. Returns whether this is there. */
+  private docks(on: HTMLElement): boolean {
+    const { card } = this, page = coarse() ? null : on.closest('.patchwork'), gains = page?.querySelector('.sum'), board = page?.querySelector('.field')?.getBoundingClientRect();
+    card.classList.remove('tight'); card.style.width = card.style.maxWidth = '';
+    if (!page || !gains || !board) return false;
+    const place = gains.getBoundingClientRect(), inGains = gains.contains(on);
+    const wide = Math.min(place.width, 440), beside = place.left >= board.right - 1;
+    card.style.width = card.style.maxWidth = `${wide}px`; card.style.left = `${place.left}px`;
+    // All the explained words are long. They get a card of their own at the other side of the board, over the list.
+    const words = card.querySelector<HTMLElement>('dl.words'), free = Math.min(400, board.left - GAP - 8);
+    if (words && beside && (explains() || this.tapped) && free >= 120) { words.classList.add('beside'); Object.assign(words.style, { left: `${board.left - GAP - free}px`, width: `${free}px`, top: `${place.top}px` }); }
+    // Below the board it can't move up, and what it is about in the gains stays free.
+    const at = on.getBoundingClientRect(), first = beside ? 8 : Math.max(8, board.bottom + 4), room = innerHeight - 8 - first;
+    if (card.offsetHeight > room) card.classList.add('tight');
+    const text = card.querySelector<HTMLElement>('.tip-text');
+    if (text && card.offsetHeight > room) shrink(text, () => card.offsetHeight <= room);
+    const tall = card.offsetHeight, most = innerHeight - 8 - tall;
+    const top = !inGains ? place.top : at.bottom + GAP + tall <= innerHeight - 8 || at.top - GAP - tall < first ? at.bottom + GAP : at.top - GAP - tall;
+    card.style.top = `${Math.max(first, Math.min(top, most))}px`;
+    if (words?.classList.contains('beside')) { const fits = () => words.offsetHeight <= innerHeight - 16; if (!fits()) words.classList.add('tight'); if (!fits()) shrink(words, fits, 'fontSize'); words.style.top = `${Math.max(8, Math.min(place.top, innerHeight - 8 - words.offsetHeight))}px`; }
+    return true;
+  }
   private fill() {
     const { on } = this, item = on?.dataset.tip;
     this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || isItemId(item));
@@ -204,11 +230,9 @@ export class Tip {
     // Not in a short look that a key brought up, where a blow could land on it.
     const deed = this.timer && !coarse() && !this.pointed() ? null : this.deedOf(on);
     if (deed) this.card.insertAdjacentHTML('beforeend', `<button type="button" class="tip-do" tabindex="-1">${POUCH}<span>${deed.text}</span><kbd>${deed.key}</kbd></button>`);
+    if (this.docks(on)) return;
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
     // Beside it. Above it in the bar, where it would cover the other slots, where the screen is narrow, so that a finger doesn't cover it, and above something long.
-    // On the patchwork it goes to the left of the whole cloth, or as far as the screen goes: the area of a patch lights up around it, and what it changes at the right.
-    const cloth = coarse() ? null : on.closest('.cloths');
-    if (cloth && innerWidth > 3 * wide) { this.card.style.left = `${Math.max(8, cloth.getBoundingClientRect().left - GAP - wide)}px`; this.card.style.top = `${keep(at.top, innerHeight - tall)}px`; return; }
     // On the pages for trying things it goes beside the whole side, so that the other pictures there stay free.
     const side = coarse() ? null : on.closest('.feel-side')?.getBoundingClientRect();
     if (side) { this.card.style.left = `${side.left - GAP - wide > 8 ? side.left - GAP - wide : keep(side.right + GAP, innerWidth - wide)}px`; this.card.style.top = `${keep(at.top, innerHeight - tall)}px`; return; }
