@@ -105,7 +105,7 @@ export const WEAPONS = {
     { time: 225, contact: 104, damage: 5.5, stagger: 4, push: 1, pull: 0.1 },
     { time: 235, contact: 98, damage: 5.5, stagger: 4, push: 1, pull: 0.1 },
     { time: 780, contact: 370, damage: 17, stagger: 22, push: 5.5, pull: 0.45, reach: 2.3, line: 0.55, charges: true },
-  ], special: { time: 340, contact: 130, damage: 10, stagger: 5, push: 0, pull: 0, reach: 7.5, charges: true, afar: true } },
+  ], special: { time: 360, contact: 130, damage: 10, stagger: 6, push: 1.5, pull: 0.1, reach: 5.5, charges: true, afar: true } },
   /** Up from one side and up from the other, nearly all around, but for right behind, and then down in front with everything they have. The one before the last pushes only a little, so that whoever it hit still stands where the last comes down. The special spins with it, see twirl.ts: its numbers are for one cut of each turn, and its time is for all turns together. */
   frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 5.2, moves: [
     { time: 640, contact: 320, damage: 16, stagger: 12, push: 2.4, pull: 0.35, charges: true },
