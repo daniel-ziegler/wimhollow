@@ -11,12 +11,13 @@ def one(name,cr,cs,size,out):
   o=at(outer,r,u,r0,u0,.1); k=at(rock,r,u,r0,u0,.1); l=at(land,r,u,L[0],L[1],.25)
   inside=(o>-.15)&(u<74.75); door=(np.abs(r-24)<5.6)&(u>73)&(u<76.7)
   keep=inside|((o>-2.6)&(y>.15)&(u<75.4))|(y>1.6)|(door&(y>.1))
-  low=inside&(l>=.6)&(y<=-.06); keep&=(y>-.06)|low|((l<.6)&(y>-5.3)&(o>-2.6)); keep&=(np.abs(near.astype(int)-2000)<1850)
+  low=inside&(l>=.6)&(y<=-.06); keep&=(y>-.06)|low|((l<.6)&(y>-5.3)&(o>-2.6)); keep&=near>150 # nothing was drawn there. Treetops can come as near as bake.ts can tell
   if keep.sum()<60: return 0
   im=Image.open(D+name+'.png').convert('RGB').resize((M,M),Image.BOX); c=np.asarray(im).copy()
   # what isn't there takes the color beside it, so that nothing else shines through at its edges
   far=near.copy(); far[((n<.08)&(y>-.06))|low]=2008; far=np.where(keep,far,4090)
-  far=np.where(far==4090,4090,((far+2)//4*4)); H=M//2; far=far.reshape(H,2,H,2)[:,0,:,0]; d=np.zeros((H,H,3),np.uint8); d[...,0]=far>>8; d[...,1]=far&255
+  far=np.where(far==4090,4090,np.minimum((far+2)//4*4,3996)); # the game takes all above 4000 for a place where nothing was painted
+  H=M//2; far=far.reshape(H,2,H,2)[:,0,:,0]; d=np.zeros((H,H,3),np.uint8); d[...,0]=far>>8; d[...,1]=far&255
   for _ in range(3):
     e=c.copy(); m=keep if _==0 else m2; m2=m.copy()
     for a,b in((0,1),(0,-1),(1,1),(1,-1)):
