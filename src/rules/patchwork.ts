@@ -18,13 +18,19 @@ export interface Change { /** Multiplies everything good that the piece does, se
   /** Also only for a main hand, see features/finale.ts: so many more blows at the end of its combo. grander: 1 for each of them, and more with Efficacy. */ finales?: number; grander?: number;
   /** The same, see features/ways.ts. opens: the first hit out of a dash is the last one of the combo. mirrors: this part of each blow also lands behind them. giant: how much bigger the weapon itself is. */ opens?: true; mirrors?: number; giant?: number }
 /** What a charm sees around it. empty: free pockets beside it. charms: how many others touch it. */
-export interface Around { empty: number; charms: number; /** How many of each tag are active, see TAGS. */ tags?: Readonly<Record<Tag, number>> }
+export interface Around { empty: number; charms: number; /** How many of each tag are active, see TAGS. */ tags?: Readonly<Record<Tag, number>>; /** How many of what it counts are in its area, see `counts`. */ seen?: number }
 /** Every element. What a thing has of them is in one place only: `elements` of its Core or Link here, and of its SlotBuild in features/build.ts. */
 export const ELEMENT_IDS = ['fire', 'lightning', 'life', 'wind', 'shadow', 'radiance'] as const;
 export type Element = (typeof ELEMENT_IDS)[number];
 /** What a piece belongs to. For now these are the elements, and any other word can join them. */
 export const TAG_IDS = ELEMENT_IDS;
 export type Tag = (typeof TAG_IDS)[number];
+/** What a patch is, besides its elements. This brings nothing by itself: other patches count these, or help them. KINDS says which patch is what. */
+export const KIND_IDS = ['bug', 'plant', 'bird'] as const;
+export type Kind = (typeof KIND_IDS)[number];
+/** Which squares a patch reaches. diamond: up to `size` steps, not diagonally. outline: only those exactly `size` steps away. circle: all within `size` as the crow flies, so 1.5 is the 8 around it.
+ * line: straight on from its last square to the edge of the field. way: for a line, before the patch is turned. */
+export interface Zone { shape: 'diamond' | 'outline' | 'circle' | 'line'; size: number; way?: number }
 /** With so many of one tag, everyone gets its bonuses, see BONUS. They add to each other. */
 export const TAG_STEPS = [2, 4, 8] as const;
 /** How the bonuses are in numbers. features/tags.ts does them, but for `quicker` and `steals`, which work() adds. Distances in tiles, times in milliseconds. */
@@ -52,15 +58,18 @@ export interface PieceInfo {
   change?: (around: Around) => Change;
   /** More health while it is on the board. */
   health?: number;
-  /** So much more health for each active tag of this kind. */
-  grows?: { tag: Tag; health: number };
+  /** So much more health for each active one of this tag, or without a tag for each that it counts. */
+  grows?: { tag?: Tag; health: number };
+  /** It gets something from each of these in its area. `change` finds how many there are in `seen`. */
+  counts?: { zone: Zone; of: Tag | Kind };
+  /** Does nothing while it touches another of the same. For patches that would be too strong side by side. */
+  loner?: true;
   /** The Bluebell: this person and friends close by take this part less damage. */
   guards?: number;
   /** The Pocket Watch: everything but the main hand waits this part less. */
   cools?: number;
   /** Can be turned over, and then builds less grudge instead of more. */
   over?: true;
-  bug?: true;
   charm?: true;
   /** How many more links it gives. */
   room?: number;
@@ -73,7 +82,7 @@ export interface PieceInfo {
   passes?: { in?: number };
   /** The Buckle. */
   joins?: true;
-  /** How many of it one board takes, where that isn't the usual number. */
+  /** How many of it one board takes, where that isn't the usual number. 1 is what players know as Unique. */
   most?: number;
   /** For patches that lie between two pieces, or do something for everything near them. */
   sewn?: Sewn;
@@ -83,8 +92,9 @@ export interface PieceInfo {
 /** pull: the piece in front gains `change`, and the piece behind pays. free: what the front gains with nothing behind. Null for nothing.
  * moment: whenever the piece behind does its thing, the one in front gets something once.
  * push: the piece in front gains it, and whatever lies on its left, seen along its arrow, is hurt: gear pays, and a patch stops working.
- * spread: health, less `near` for each other heart within reach. area: what it does for everything within reach. smothers: patches that touch it stop working. touching: Efficacy for whatever touches it, patches and gear. */
-export type Sewn = { pull: Change; free: Change | null } | { moment: 'stronger' | 'sooner' | 'mends' } | { push: Change } | { spread: number; near: number; least: number } | { area: 'bugs' } | { area: 'touching'; efficacy: number } | { area: 'gear'; change: Change; smothers: boolean };
+ * spread: health, less `near` for each other heart within reach.
+ * area: what it does for everything there that `to` names. Only Efficacy does something for patches. once: another of the same adds nothing where this one reaches. smothers: patches that touch it stop working. */
+export type Sewn = { pull: Change; free: Change | null } | { moment: 'stronger' | 'sooner' | 'mends' } | { push: Change } | { spread: number; near: number; least: number } | { area: Zone; to: 'gear' | 'patch' | 'all' | Kind; change: Change; once?: true; smothers?: true };
 /** starts: what in a fight begins a chain with it, which is every CHAIN.hits hits of a main hand, an enemy defeated, or getting hurt.
  * does: what it does once something sets it off, which is another patch that points at it, or gear at its back when it is used. Then it sets off whatever its own arrows point at.
  * uses: the gear in front, for free. Then whatever has that gear at its back goes on. passes: only passes it on. grows: and makes the rest stronger. stores: only every CHAIN.jar times, but much stronger. bursts, echoes: harm of its own. casts: a spell. */
@@ -99,8 +109,8 @@ export const CHAIN = {
   rests: { uses: 3000, bursts: 1500, echoes: 1500, casts: 1500, passes: 0, grows: 0, stores: 0, hurt: 1500 },
   burst: { damage: 10, reach: 2.6 }, echo: { part: 0.5, lasts: 3000 },
 } as const;
-/** How many steps an area reaches, in the shape of a diamond, and the Efficacy that a bug gets in the area of a Beehive: 1 is +100%. */
-export const REACH = 2, SWARM = 1;
+/** How many steps most areas reach. */
+export const REACH = 2;
 /** Bonuses of one kind add up, and what goes over +100% counts half. Nothing gets more than twice as fast, and Pocket Watches take off no more than `cools` together. */
 export const SOFT = { from: 1, part: 0.5, quickest: 2, least: 0.25, cools: 0.5 } as const;
 const soft = (n: number) => (n > 1 + SOFT.from ? 1 + SOFT.from + (n - 1 - SOFT.from) * SOFT.part : n), tidy = (n: number) => Math.round(n * 1000) / 1000;
@@ -125,7 +135,9 @@ const between = (cells: readonly Cell[], sewn: Sewn, more: Partial<PieceInfo> = 
 const starter = (starts: ChainPart['starts']): PieceInfo => ({ cells: one, arrows: [[0, R]], charm: true, chain: { starts: starts! } });
 const answer = (does: ChainPart['does'], cells: readonly Cell[] = one, arrows: readonly Arrow[] = [[cells.length - 1, R]]): PieceInfo => ({ cells, arrows, charm: true, chain: { does: does! } });
 const caster = (spell: Spell): PieceInfo => ({ ...answer('casts'), chain: { does: 'casts', spell } });
-const area = (sewn: Sewn): PieceInfo => ({ cells: [[0, 0], [1, 0], [0, 1]], arrows: [], charm: true, sewn });
+const corner: readonly Cell[] = [[0, 0], [1, 0], [0, 1]], near: Zone = { shape: 'diamond', size: REACH };
+/** Does something for whatever is in its area, without an arrow. */
+const area = (cells: readonly Cell[], zone: Zone, to: 'gear' | 'patch' | 'all' | Kind, change: Change, more: { once?: true; smothers?: true; loner?: true } = {}): PieceInfo => { const { loner, ...rest } = more; return { cells, arrows: [], charm: true, sewn: { area: zone, to, change, ...rest }, ...(loner && { loner }) }; };
 
 /** Everything that can lie on the board. When a number changes here, change it in client/ui/tips.ts too. */
 export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
@@ -153,29 +165,35 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   twin_cherry: between(two, { pull: { twice: true }, free: null }),
   grumpy_stone: charm(two, [[0, L]], () => ({ stronger: 0.45, quicker: -0.2 })),
   magpie_nest: charm([[0, 0], [1, 0], [0, 1], [1, 1]], [[3, R]], ({ charms }) => ({ stronger: 0.07 * charms, bigger: 0.07 * charms })),
-  ladybird: charm(one, [[0, R], [0, L]], () => ({ stronger: 0.1 }), { bug: true }),
-  shy_snail: charm(one, [[0, R]], ({ empty }) => ({ stronger: 0.1 * empty }), { bug: true }),
-  queen_bee: between(one, { moment: 'sooner' }, { bug: true }),
-  firefly: between(one, { moment: 'stronger' }, { bug: true }),
+  ladybird: charm(one, [[0, R], [0, L]], () => ({ stronger: 0.1 })),
+  shy_snail: charm(one, [[0, R]], ({ empty }) => ({ stronger: 0.1 * empty })),
+  queen_bee: between(one, { moment: 'sooner' }),
+  firefly: between(one, { moment: 'stronger' }),
   balm_leaf: between(one, { moment: 'mends' }),
-  beehive: area({ area: 'bugs' }),
-  mosquito: charm(one, [[0, R]], () => ({ steals: 0.1 }), { bug: true }),
-  stag_beetle: charm(one, [[0, R]], () => ({ finishes: 0.4 }), { bug: true }),
+  beehive: area(corner, near, 'bug', { efficacy: 1 }, { once: true }),
+  mosquito: charm(one, [[0, R]], () => ({ steals: 0.1 })),
+  stag_beetle: charm(one, [[0, R]], () => ({ finishes: 0.4 })),
   lucky_penny: charm(one, [[0, R]], () => ({ crits: 0.15 })),
   spinning_top: charm(two, [[1, R]], () => ({ finales: 1, grander: 1 })),
-  grasshopper: charm(one, [[0, R]], () => ({ opens: true }), { bug: true }),
+  grasshopper: charm(one, [[0, R]], () => ({ opens: true })),
   hand_mirror: charm(two, [[1, R]], () => ({ mirrors: 0.5 })),
   prize_pumpkin: charm(four, [[1, R]], () => ({ giant: 0.7, bigger: 0.5, stronger: 0.25, quicker: -0.2 })),
-  dragonfly: charm(two, [[1, R], [0, L]], () => ({ quicker: 0.12 }), { bug: true }),
+  dragonfly: charm(two, [[1, R], [0, L]], () => ({ quicker: 0.12 })),
   pocket_watch: charm([[0, 0], [1, 0], [0, 1]], [], undefined, { cools: 0.15 }),
   woodpecker: starter('hits'), crow_feather: starter('kills'), hedgehog: starter('hurt'),
   slingshot: answer('uses'), firecracker: answer('bursts'), snowball: answer('grows'), echo_shell: answer('echoes'), jam_jar: answer('stores', two),
   fireball_patch: caster('fireball'), bolt_patch: caster('bolt'), healing_patch: caster('heals'), knife_patch: caster('knives'),
   // Tall, with an arrow at its top, at its bottom and at both squares of its front.
   domino: answer('passes', [[0, 0], [0, 1]], [[0, U], [0, R], [1, R], [1, D]]),
-  hot_coal: area({ area: 'gear', change: { stronger: 0.3 }, smothers: true }),
+  hot_coal: area(corner, near, 'gear', { stronger: 0.3 }, { smothers: true }),
   sun_button: charm(one, [[0, R]], () => ({ efficacy: 0.2 })),
-  sunflower: { cells: one, arrows: [], charm: true, sewn: { area: 'touching', efficacy: 0.15 } },
+  sunflower: area(one, { shape: 'diamond', size: 1 }, 'all', { efficacy: 0.15 }),
+  // Each of these has an area of another shape. The Frog looks past the gear it helps, so a bug on the other side can help that too.
+  frog: charm(one, [[0, R]], ({ seen = 0 }) => ({ stronger: 0.15 * seen }), { counts: { zone: { shape: 'line', size: FIELD, way: R }, of: 'bug' } }),
+  pinwheel: area(one, { shape: 'line', size: FIELD, way: R }, 'gear', { quicker: 0.12 }, { loner: true }),
+  fairy_ring: area(one, { shape: 'outline', size: REACH }, 'patch', { efficacy: 0.2 }),
+  garden_gnome: charm(one, [], undefined, { grows: { health: 10 }, counts: { zone: { shape: 'circle', size: 1.5 }, of: 'plant' } }),
+  bird_bath: charm(one, [[0, R]], ({ seen = 0 }) => ({ quicker: 0.1 * seen }), { counts: { zone: near, of: 'bird' } }),
   acorn_rattle: charm(one, [[0, R]], () => ({ grudge: 0.4 }), { over: true }),
   bluebell: charm(one, [], undefined, { guards: 0.1 }),
   candle: charm(one, [[0, R]], ({ tags }) => ({ stronger: 0.06 * (tags?.fire ?? 0) })),
@@ -192,7 +210,13 @@ export const TAGS: { readonly [I in ItemId]?: readonly Tag[] } = {
   candle: ['fire'], hot_coal: ['fire'], firecracker: ['fire'], sun_button: ['fire'], bramble_thorn: ['fire'], firefly: ['fire', 'lightning'],
   storm_kite: ['lightning'], quick_feather: ['lightning'], dragonfly: ['lightning'], woodpecker: ['lightning'], slingshot: ['lightning'],
   seedling: ['life'], balm_leaf: ['life'], mosquito: ['life'], queen_bee: ['life'], bluebell: ['life'], sunflower: ['life'], cloth_heart: ['life'], quilted_heart: ['life'], gem_heart: ['life'],
-  rainbow_ribbon: TAG_IDS,
+  rainbow_ribbon: TAG_IDS, pinwheel: ['wind'], bird_bath: ['wind'], fairy_ring: ['radiance'], garden_gnome: ['life'],
+};
+/** What each patch is, at most one of these. */
+export const KINDS: { readonly [I in ItemId]?: Kind } = {
+  ladybird: 'bug', shy_snail: 'bug', queen_bee: 'bug', firefly: 'bug', mosquito: 'bug', stag_beetle: 'bug', dragonfly: 'bug', grasshopper: 'bug',
+  bramble_thorn: 'plant', puffcap: 'plant', twin_cherry: 'plant', balm_leaf: 'plant', bluebell: 'plant', seedling: 'plant', sunflower: 'plant', forked_twig: 'plant', root_knot: 'plant', prize_pumpkin: 'plant',
+  quick_feather: 'bird', magpie_nest: 'bird', woodpecker: 'bird', crow_feather: 'bird', night_owl: 'bird',
 };
 /** The bonuses that this many bring: 0, 2, 4 or 8. */
 export const stepOf = (count: number): 0 | (typeof TAG_STEPS)[number] => TAG_STEPS.findLast(s => count >= s) ?? 0;
@@ -228,12 +252,24 @@ function turned(cells: readonly Cell[], turn: number): Cell[] {
 /** The squares that these cover, in the order of `cells`. */
 export const coveredBy = (cells: readonly Cell[], { x, y, turn }: Spot): Cell[] => turned(cells, turn).map(c => [c[0] + x, c[1] + y] as const);
 export const cellsOf = (placed: Placed): Cell[] => coveredBy(PIECES[placed.item]!.cells, placed);
-/** The squares around a piece within so many steps, which is a diamond around a single square. */
-export function within(placed: Placed, steps: number = REACH): Cell[] {
+/** The squares that a patch reaches from where it lies, without its own. */
+export function squaresOf(placed: Placed, { shape, size, way = 0 }: Zone): Cell[] {
   const own = cellsOf(placed), out: Cell[] = [];
-  for (let y = 0; y < FIELD; y++) for (let x = 0; x < FIELD; x++) { const far = Math.min(...own.map(c => Math.abs(c[0] - x) + Math.abs(c[1] - y))); if (far > 0 && far <= steps) out.push([x, y]); }
+  if (shape === 'line') {
+    const [x, y] = own.at(-1)!, [dx, dy] = WAYS[(way + placed.turn) % 4]!;
+    for (let i = 1; i <= size; i++) { const c: Cell = [x + dx * i, y + dy * i]; if (inField(c)) out.push(c); }
+    return out;
+  }
+  for (let y = 0; y < FIELD; y++) for (let x = 0; x < FIELD; x++) {
+    const far = Math.min(...own.map(c => (shape === 'circle' ? Math.hypot(c[0] - x, c[1] - y) : Math.abs(c[0] - x) + Math.abs(c[1] - y))));
+    if (shape === 'outline' ? far === size : far > 0 && far <= size) out.push([x, y]);
+  }
   return out;
 }
+/** The squares around a piece within so many steps, which is a diamond around a single square. */
+export const within = (placed: Placed, steps: number = REACH): Cell[] => squaresOf(placed, { shape: 'diamond', size: steps });
+/** The area of a patch, whether it gives something there or counts what is in it. */
+export const zoneOf = (item: ItemId): Zone | null => { const { counts, sewn } = PIECES[item] ?? {}; return counts?.zone ?? (sewn && 'area' in sewn ? sewn.area : null); };
 /** Every pocket on the field. */
 export const pocketsIn = (board: Board): Set<number> => new Set([...coveredBy(PATCH, board.patch), ...board.spaces].map(c => keyOf(...c)));
 
@@ -310,6 +346,8 @@ interface Reach { from: number; nth: number; x: number; y: number; way: number; 
 
 /** Whether a charm does anything for this piece. If not, it isn't attached. Boots only dash: without a pendant they have no damage, no healing and no reach. */
 function helps({ item, element }: Core, { efficacy = 0, stronger = 0, quicker = 0, bigger = 0, grudge = 0, twice, mends, steals, crits, finishes, finales, opens, mirrors, giant }: Change): boolean {
+  // A pendant with energy has nothing but that, which comes back faster with more Speed.
+  if (energyIn(item)) return quicker > 0 || !!mends;
   if (steals || crits || finishes || finales || opens || mirrors || giant) return wearOf(item) === 'weapon';
   return quicker > 0 || !!twice || !!mends || ((wearOf(item) !== 'boots' || element) && (efficacy > 0 || stronger > 0 || bigger > 0 || grudge !== 0));
 }
@@ -369,21 +407,27 @@ export function work(board: Board): Working {
     }
   };
 
-  // What stops patches comes first and goes by where they lie alone, so that nothing goes round in circles: Waking Coals, then the Bramble Thorns that still work.
-  const sewnOf = (id: number) => { const by = does(id); return by === null ? undefined : infos[by]!.sewn; }, sharp = (id: number) => pointsAt(id, [0, U]).to, inside = (id: number, steps: number = REACH) => [...new Set(within(pieces[id]!, steps).flatMap(c => owner.get(keyOf(...c)) ?? []))];
-  infos.forEach(({ sewn }, id) => { if (sewn && 'area' in sewn && sewn.area === 'gear' && sewn.smothers) for (const o of inside(id, 1)) if (!infos[o]!.free && pieces[o]!.item !== pieces[id]!.item) off.set(o, id); });
+  // What stops patches comes first and goes by where they lie alone, so that nothing goes round in circles: Loners side by side, Hot Coals, then the Bramble Thorns that still work.
+  const sewnOf = (id: number) => { const by = does(id); return by === null ? undefined : infos[by]!.sewn; }, sharp = (id: number) => pointsAt(id, [0, U]).to, inside = (id: number, zone: Zone = near) => [...new Set(squaresOf(pieces[id]!, zone).flatMap(c => owner.get(keyOf(...c)) ?? []))].filter(o => o !== id), touch: Zone = { shape: 'diamond', size: 1 };
+  infos.forEach(({ loner }, id) => { const other = loner ? inside(id, touch).find(o => pieces[o]!.item === pieces[id]!.item) : undefined; if (other !== undefined) off.set(id, other); });
+  infos.forEach(({ sewn }, id) => { if (sewn && 'area' in sewn && sewn.smothers) for (const o of inside(id, touch)) if (!infos[o]!.free && pieces[o]!.item !== pieces[id]!.item) off.set(o, id); });
   const stopped = new Set(off.keys());
   infos.forEach((_, id) => { const sewn = sewnOf(id), o = sewn && 'push' in sewn && !stopped.has(id) ? sharp(id) : null; if (o !== null && !infos[o]!.free && pieces[o]!.item !== pieces[id]!.item && !off.has(o)) off.set(o, id); });
-  const hives = infos.flatMap(({ sewn }, id) => (sewn && 'area' in sewn && sewn.area === 'bugs' && !off.has(id) ? [id] : [])), swarm = new Set(hives.flatMap(id => inside(id)).filter(id => infos[id]!.bug));
+  /** Whether a piece that works is a bug, a plant or a bird. A Raindrop is what it copies. */
+  const isKind = (id: number, kind: Kind) => { const by = off.has(id) ? null : does(id); return by !== null && KINDS[pieces[by]!.item] === kind; };
   /** How much Efficacy a patch gives to whatever its arrow points at: a Sun Button, or a Raindrop that copies one. */
   const raysOf = (id: number) => { const by = off.has(id) ? null : does(id); return by === null ? 0 : infos[by]!.change?.({ empty: 0, charms: 0 }).efficacy ?? 0; };
   /** Whether Efficacy does anything for a patch. Not for one that only works or doesn't. */
   const scales = (id: number) => { const by = does(id), info = by === null ? null : infos[by]!, sewn = info?.sewn; return !off.has(id) && !!info && !info.free && (!!info.change || !!info.chain || !!info.guards || !!info.cools || !!info.grows || (!!sewn && !('pull' in sewn && sewn.pull.twice))); };
   // First where all Efficacy goes. A patch that gives it gives more with Efficacy of its own, so Sun Buttons can stand in a row. In a circle nobody counts twice.
-  const rays: { from: number; to: number; plain: number }[] = [], kin = (id: number) => { const sewn = infos[id]!.sewn; return !!sewn && 'area' in sewn && sewn.area === 'touching'; };
-  // However many hives there are, a bug feels one.
-  for (const id of swarm) if (scales(id)) rays.push({ from: hives.find(h => inside(h).includes(id))!, to: id, plain: SWARM });
-  infos.forEach(({ sewn }, id) => { if (sewn && 'area' in sewn && sewn.area === 'touching' && !off.has(id)) for (const o of inside(id, 1)) if (scales(o) && !kin(o)) rays.push({ from: id, to: o, plain: sewn.efficacy }); });
+  const rays: { from: number; to: number; plain: number }[] = [];
+  /** A patch that gives Efficacy to any patch in its area. These give each other none, or they would go round in circles. */
+  const giver = (id: number) => { const sewn = infos[id]!.sewn; return !!sewn && 'area' in sewn && !!sewn.change.efficacy && (sewn.to === 'all' || sewn.to === 'patch'); };
+  infos.forEach(({ sewn }, id) => {
+    if (!sewn || !('area' in sewn) || !sewn.change.efficacy || off.has(id)) return;
+    const { area, to, change, once } = sewn, again = (o: number) => !!once && rays.some(g => g.to === o && pieces[g.from]!.item === pieces[id]!.item);
+    for (const o of inside(id, area)) if (to !== 'gear' && scales(o) && (to === 'all' || to === 'patch' ? !giver(o) : isKind(o, to)) && !again(o)) rays.push({ from: id, to: o, plain: change.efficacy! });
+  });
   for (const id of pieces.keys()) if (raysOf(id)) infos[id]!.arrows.forEach((a, nth) => {
     for (const ray of follow(pointsAt(id, a), id, nth, [], true)) {
       if (ray.to === null || infos[ray.to]!.free || ray.to === id) continue;
@@ -427,6 +471,8 @@ export function work(board: Board): Working {
     return { count: from.length, from, much: from.length ? tidy(from.reduce((n, id) => n + muchOf(id), 0) / from.length) : 1 };
   };
   const tags = Object.fromEntries(TAG_IDS.map(tag => [tag, tagged(tag)])) as Record<Tag, Tagged>, counts = Object.fromEntries(TAG_IDS.map(tag => [tag, tags[tag].count])) as Record<Tag, number>;
+  /** What each patch that counts something finds in its area. */
+  const found = new Map(all.flatMap((id): [number, number[]][] => { const by = off.has(id) ? null : does(id), { zone, of } = (by !== null && infos[by]!.counts) || {}; return zone && of ? [[id, inside(id, zone).filter(o => ((KIND_IDS as readonly string[]).includes(of) ? isKind(o, of as Kind) : tags[of as Tag].from.includes(o)))]] : []; }));
   // The newer kind of gear has no Buckle: one that is there does nothing.
   let buckled: Working['buckled'] = null;
   for (const id of all.filter(i => infos[i]!.joins)) {
@@ -440,7 +486,7 @@ export function work(board: Board): Working {
     for (const [x, y] of cells[id]!) for (const [dx, dy] of WAYS) if (inField([x + dx, y + dy]) && !mine.has(keyOf(x + dx, y + dy))) next.add(keyOf(x + dx, y + dy));
     const touching = [...new Set([...next].flatMap(k => owner.get(k) ?? []))].map(o => infos[o]!);
     // Whatever takes pockets and isn't a heart is a charm or a connector.
-    return { tags: counts, empty: [...next].filter(k => pockets.has(k) && !owner.has(k)).length, charms: touching.filter(i => i.joins || (!i.free && !i.health)).length };
+    return { tags: counts, seen: found.get(id)?.length ?? 0, empty: [...next].filter(k => pockets.has(k) && !owner.has(k)).length, charms: touching.filter(i => i.joins || (!i.free && !i.health)).length };
   };
   run(reaches(helpers.filter(id => !knots.includes(id))).filter(({ from, nth, to }) => to !== null || !beams.has(`${from}:${nth}`)), true, null, (core, from) => {
     const by = does(from), once = by === null ? undefined : infos[by]!.change?.(beside(from)), much = muchOf(from), change = once && scaled(once, much);
@@ -452,7 +498,7 @@ export function work(board: Board): Working {
     core.added.push({ from, does: pieces[by!]!.item, change: { ...change, ...(change.grudge && { grudge: change.grudge * (pieces[by!]!.over ? -1 : 1) }) }, ...(much > 1 && { much }) });
     return true;
   });
-  const moments: Moment[] = [], spread = new Map<number, number>(), areas: Area[] = [], waits = new Map<Core, number>();
+  const moments: Moment[] = [], spread = new Map<number, number>(), areas: Area[] = [...found].map(([id, feels]) => ({ from: id, cells: squaresOf(pieces[id]!, infos[does(id)!]!.counts!.zone), feels })), waits = new Map<Core, number>();
   const paid = new Set<number>(), slotOf = (id: number) => wornIn(pieces[id]!.item)!;
   // Chains. A patch in one works if something can set it off: a fight, gear at its back, or a patch that works and points at it.
   const chained = all.filter(id => infos[id]!.chain && !off.has(id)), takes = (id: number) => { const { chain, sewn } = infos[id]!; return !off.has(id) && (!!chain?.does || (!!sewn && 'moment' in sewn)); };
@@ -487,17 +533,12 @@ export function work(board: Board): Working {
     // A Raindrop does the work of the patch behind it for the piece in front of itself, and with that patch's back.
     const by = does(id)!, copy = by !== id, sewn = infos[by]!.sewn!, item = pieces[by]!.item;
     if ('spread' in sewn) { const near = inside(id).filter(o => { const other = infos[o]!.sewn; return !!other && 'spread' in other; }); spread.set(id, Math.round(Math.max(sewn.least, sewn.spread - sewn.near * near.length) * muchOf(id))); areas.push({ from: id, cells: within(pieces[id]!), feels: near }); continue; }
-    if ('area' in sewn && sewn.area === 'touching') {
-      if (copy) continue;
-      const adds = tidy(sewn.efficacy * muchOf(id)), gear = inside(id, 1).filter(o => cores.has(o) && helps(cores.get(o)!, { efficacy: adds }));
-      for (const o of gear) { const c = cores.get(o)!; c.efficacy += adds; c.added.push({ from: id, does: item, change: { efficacy: adds } }); }
-      areas.push({ from: id, cells: within(pieces[id]!, 1), feels: [...gear, ...rays.filter(g => g.from === id).map(g => g.to)] });
-      continue;
-    }
     if ('area' in sewn) {
-      const feels = inside(id).filter(o => (sewn.area === 'bugs' ? swarm.has(o) : cores.has(o) && helps(cores.get(o)!, sewn.change)));
-      areas.push({ from: id, cells: within(pieces[id]!), feels });
-      if (sewn.area === 'gear') { const change = scaled(sewn.change, muchOf(id)); for (const o of feels) { const c = cores.get(o)!; c.stronger += change.stronger ?? 0; c.added.push({ from: id, does: item, change }); } }
+      // Efficacy goes to patches above, and a Raindrop doesn't copy that.
+      if (copy && sewn.change.efficacy) continue;
+      const change = scaled(sewn.change, muchOf(id)), gear = sewn.to === 'gear' || sewn.to === 'all' ? inside(id, sewn.area).filter(o => cores.has(o) && helps(cores.get(o)!, change)) : [];
+      for (const o of gear) { const c = cores.get(o)!; c.efficacy += change.efficacy ?? 0; c.stronger += change.stronger ?? 0; c.quicker += change.quicker ?? 0; c.bigger += change.bigger ?? 0; c.added.push({ from: id, does: item, change }); }
+      areas.push({ from: id, cells: squaresOf(pieces[id]!, sewn.area), feels: [...gear, ...rays.filter(g => g.from === id).map(g => g.to)] });
       continue;
     }
     const reachOf = (arrow: ReturnType<typeof pointsAt>, nth: number) => follow(arrow, id, nth), coreOf = (r: Reach | undefined) => (r && r.to !== null ? cores.get(r.to) : undefined);
@@ -550,7 +591,7 @@ export function work(board: Board): Working {
 
   const healths = new Map<number, number>();
   let health = 0, guards = 0;
-  for (const id of all) if (!off.has(id)) { const { grows } = infos[id]!, gives = spread.get(id) ?? (grows ? Math.round(grows.health * counts[grows.tag] * muchOf(id)) : 0); if (gives) healths.set(id, gives); health += gives; guards += (infos[id]!.guards ?? 0) * muchOf(id); }
+  for (const id of all) if (!off.has(id)) { const { grows } = infos[id]!, gives = spread.get(id) ?? (grows ? Math.round(grows.health * (grows.tag ? counts[grows.tag] : found.get(id)?.length ?? 0) * muchOf(id)) : 0); if (gives) healths.set(id, gives); health += gives; guards += (infos[id]!.guards ?? 0) * muchOf(id); }
   const out: { [S in WearSlot]?: Core } = {};
   for (const core of cores.values()) out[wornIn(core.item)!] = { ...core, efficacy: tidy(core.efficacy), stronger: tidy(core.stronger), quicker: tidy(core.quicker), bigger: tidy(core.bigger), grudge: tidy(core.grudge) };
   return { cores: out, arrows: [...shown.values()], health, guards: tidy(guards), cools: tidy(cools), buckled, moments, chains, areas, off, healths, much: efficacy, tags, shines, bends: all.flatMap(id => { const by = off.has(id) ? null : does(id), bend = by === null ? undefined : infos[by]!.bends; return bend ? [bend] : []; }) };

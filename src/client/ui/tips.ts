@@ -28,12 +28,13 @@ import { BALM, SICKLE, STAFF, WAVES_OF_LIGHT } from '../../rules/features/healin
 import { MOMENT } from '../../rules/features/between';
 import { FINALE } from '../../rules/features/finale';
 import { KEEN } from '../../rules/features/keen';
-import { CHAIN, PIECES, PRICE, REACH, roomOf, SWARM, type Change, type Element } from '../../rules/patchwork';
+import { CHAIN, KINDS, PIECES, PRICE, REACH, roomOf, zoneOf, type Change, type Element } from '../../rules/patchwork';
 import { ELEMENTALS, SHADOWS } from '../../rules/elementals';
 import { elementText } from './element-text';
 import { BETTER as WOOD_FINDS, AXES } from '../../rules/chopping';
 import { BETTER as ROCK_FINDS, PICKS } from '../../rules/mining';
 import { GUARD, THROW as FLIES } from '../../rules/features/shield';
+import { KIND_NAMES, whereIn } from './kind-text';
 import { aside, onTrigger, row } from './rows';
 import { percent, seconds } from './stats';
 
@@ -41,8 +42,9 @@ import { percent, seconds } from './stats';
 export interface TipText { is?: string; about?: string; does: readonly string[] }
 
 const pockets = (n: number) => (n ? `${n} ${n === 1 ? 'pocket' : 'pockets'}` : 'no pocket');
-const patch = (is: string) => (item: ItemId, about: string, ...does: string[]): TipText => ({ is: `${is} · ${pockets(roomOf(item))}`, about, does });
-const charm = patch('Charm'), starter = patch('Chain starter'), chained = patch('Chain'), bug = patch('Bug'), area = patch('Area'), joins = patch('Connector');
+/** What kind of patch it is stands first: "Bug · 1 pocket", "Bird · Chain starter · 1 pocket". */
+const patch = (is: string) => (item: ItemId, about: string, ...does: string[]): TipText => { const kind = KINDS[item], loner = PIECES[item]!.loner; return { is: `${[...(kind ? [KIND_NAMES[kind]] : []), ...(kind && is === 'Charm' ? [] : [is]), pockets(roomOf(item))].join(' · ')}`, about, does: loner ? [...does, aside('Loner.')] : does }; };
+const charm = patch('Charm'), starter = patch('Chain starter'), chained = patch('Chain'), area = patch('Area'), joins = patch('Connector');
 const holds = (kind: Energy, how: string, shift: string): TipText => ({ does: [`Holds ${ENERGIES[kind].name}, for right clicks and patches that need it. ${how}`, `${RELEASES[kind].name}: ${shift}. Cooldown ${seconds(RELEASES[kind].wait)}.`] });
 /** hits: what it does without the newer gear, where only three of them are. */
 const turner = (e: Element, hits?: string): TipText => ({ is: `Element · ${pockets(roomOf(`${e}_patch`))}`, get does() { return [row('gains', 'In front', `turns into ${ELEMENTALS[e].name}`), ...(hits && !SPIRIT.on ? [hits] : [elementText(e).join(' ')])]; } });
@@ -53,7 +55,8 @@ const sewn = (item: ItemId): Partial<{ pull: Change; free: Change; push: Change;
 /** The gear that the yellow arrow points at, and what a patch does to it. */
 const front = (text: string) => row('gains', 'Gear in front', text), back = (text: string) => row('pays', 'Gear at its back', text);
 const COST = `main hand ${signed(PRICE.stronger)} damage, other gear ${signed(PRICE.wait - 1)} cooldown`, often = aside(`At most once every ${MOMENT.every / 1000} s.`);
-const sunny = PIECES.sunflower!.sewn as { efficacy: number };
+/** What it gives to each piece in its area, and where that is. */
+const gives = (item: ItemId) => sewn(item).change!, where = (item: ItemId) => whereIn(zoneOf(item)!), counting = (item: ItemId) => PIECES[item]!.change!({ empty: 0, charms: 0, seen: 1 }) as Change;
 const heart = (item: ItemId): TipText => ({ is: 'Heart · 1 pocket', does: [row('gains', 'You', `+${sewn(item).spread} health`), row('pays', `Each heart within ${REACH} squares`, `−${sewn(item).near} health, but it always gives at least ${sewn(item).least}`)] });
 const opens = (boss: string, where?: string): TipText => ({ is: 'Opens a boss', does: [`Wakes ${boss}.`, ...(where ? [where] : []), 'You keep it.'] });
 const partOf = (boss: string): TipText => ({ is: 'Boss part', does: [`From ${boss}.`] });
@@ -94,6 +97,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   acorn_rattle: 'Tanks. Turned over, for healers and fighters whom enemies should leave alone.', bluebell: 'Tanks and anyone who fights close to friends.', beehive: 'Patchworks with several bugs.', sun_button: 'Making everything that one piece of gear or one patch does stronger, with no penalty.', sunflower: 'Gear and strong patches close together.', hot_coal: 'Several pieces of gear close together.',
   woodpecker: 'Starting chains with fast weapons.', crow_feather: 'Starting chains in fights with many small enemies.', hedgehog: 'Tanks who start chains.', slingshot: 'Using your pendant or off-hand without pressing a button.', firecracker: 'Enemies all around you.', echo_shell: 'Chains with weapons that hit hard.', domino: 'Setting off several patches at once.', snowball: 'Long chains, near their start.', jam_jar: 'Chains that begin often, for one strong burst.',
   mosquito: 'Staying alive while you attack.', stag_beetle: 'Finishing big enemies and bosses sooner.', lucky_penny: 'Heavy hits.', spinning_top: 'Weapons whose last hit is the best one.', grasshopper: 'Dashing in and out of a fight.', hand_mirror: 'Fighting in the middle of a crowd.', prize_pumpkin: 'Few, heavy hits that reach far.', dragonfly: 'Making two pieces of gear faster, with no penalty.', pocket_watch: 'Using your off-hand, boots and pendant more often.',
+  frog: 'Patchworks with a row of bugs.', pinwheel: 'Gear that lies in one line.', fairy_ring: 'Strong patches that lie in a ring.', garden_gnome: 'Surviving more hits, with plants close together.', bird_bath: 'Patchworks with several birds.',
   candle: 'Patchworks full of Fire.', storm_kite: 'Patchworks full of Lightning.', seedling: 'Patchworks full of Life.', rainbow_ribbon: 'Getting to the next bonus of several Tags.',
   cloth_heart: 'Surviving more hits.', quilted_heart: 'Surviving more hits.', gem_heart: 'Surviving more hits.',
   planter: 'Growing a single plant.', garden_plot: 'Growing a lot with less watering.', cooking_fire: 'Turning crops into food that heals more.', stone_wall: 'A yard that keeps the night out.', lantern: 'A yard that keeps the night out.', chopping_table: 'Star berry salads, without a fire.', pail: 'Faster harvests.', pick_stone: 'Your first pickaxe.', pick_amber: 'Faster mining.', pick_silver: 'The fastest mining, and rare gems.', axe_stone: 'Your first axe.', axe_amber: 'Purple wood.', axe_silver: 'Birch wood from the Birch Grove.',
@@ -160,17 +164,23 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   twin_cherry: charm('twin_cherry', '', front(`works twice, the second time at ${percent(TWICE.part)} strength`), back(COST), aside('With no gear at its back: no effect.')),
   grumpy_stone: charm('grumpy_stone', '', front(`${by('grumpy_stone', 'stronger')} ${BOTH}`), row('pays', 'Same gear', `${by('grumpy_stone', 'quicker')} Speed`)),
   magpie_nest: charm('magpie_nest', '', front(`${by('magpie_nest', 'stronger')} ${BOTH} and ${by('magpie_nest', 'bigger')} range for each patch that touches the nest. Hearts don’t count.`)),
-  ladybird: bug('ladybird', '', row('gains', 'Gear at both ends', `${by('ladybird', 'stronger')} ${BOTH}`)),
-  shy_snail: bug('shy_snail', '', front(`${by('shy_snail', 'stronger')} ${BOTH} for each empty pocket beside the snail`)),
-  queen_bee: bug('queen_bee', '', onTrigger(`gear in front is ready ${MOMENT.sooner / 1000} s sooner`), often),
-  firefly: bug('firefly', '', onTrigger(`gear in front gets ${signed(MOMENT.stronger - 1)} ${BOTH} with its next use. For a main hand, that is a whole Combo.`), often),
+  ladybird: charm('ladybird', '', row('gains', 'Gear at both ends', `${by('ladybird', 'stronger')} ${BOTH}`)),
+  shy_snail: charm('shy_snail', '', front(`${by('shy_snail', 'stronger')} ${BOTH} for each empty pocket beside the snail`)),
+  queen_bee: charm('queen_bee', '', onTrigger(`gear in front is ready ${MOMENT.sooner / 1000} s sooner`), often),
+  firefly: charm('firefly', '', onTrigger(`gear in front gets ${signed(MOMENT.stronger - 1)} ${BOTH} with its next use. For a main hand, that is a whole Combo.`), often),
   balm_leaf: charm('balm_leaf', '', onTrigger(`the next use of the gear in front also heals you and friends within ${BALM.reach} tiles for ${BALM.heals}`), often),
   acorn_rattle: charm('acorn_rattle', '', front(`${signed(GRUDGES)} Grudge`), row('gains', 'Turned over', `${signed(-GRUDGES)} Grudge`)),
   bluebell: charm('bluebell', '', row('gains', `You and friends within ${SHELTER.reach} tiles`, `${signed(-PIECES.bluebell!.guards!)} damage taken`), aside(`Bluebells add up, to ${signed(-SHELTER.most)} at most.`)),
   sun_button: charm('sun_button', '', row('gains', 'Gear or patch in front', `${signed((PIECES.sun_button!.change!({ empty: 0, charms: 0 }) as Change).efficacy!)} Efficacy`)),
-  sunflower: charm('sunflower', '', row('gains', 'Gear and patches that touch it', `${signed(sunny.efficacy)} Efficacy`)),
-  beehive: area('beehive', '', row('gains', `Bugs within ${REACH} squares`, `${signed(SWARM)} Efficacy`)),
+  sunflower: charm('sunflower', '', row('gains', 'Gear and patches that touch it', `${signed(gives('sunflower').efficacy!)} Efficacy`)),
+  beehive: area('beehive', '', row('gains', `Bugs within ${REACH} squares`, `${signed(gives('beehive').efficacy!)} Efficacy`)),
   hot_coal: area('hot_coal', '', row('gains', `Gear within ${REACH} squares`, `${signed(sewn('hot_coal').change!.stronger!)} ${BOTH}`), row('pays', 'Patches that touch it', 'stop working')),
+  // Each has an area of another shape.
+  frog: charm('frog', '', front(`${signed(counting('frog').stronger!)} ${BOTH} for each Bug ${where('frog')}`)),
+  pinwheel: area('pinwheel', '', row('gains', `Gear ${where('pinwheel')}`, `${signed(gives('pinwheel').quicker!)} Speed`)),
+  fairy_ring: area('fairy_ring', '', row('gains', `Patches ${where('fairy_ring')}`, `${signed(gives('fairy_ring').efficacy!)} Efficacy`)),
+  garden_gnome: charm('garden_gnome', '', row('gains', 'You', `+${PIECES.garden_gnome!.grows!.health} health for each Plant ${where('garden_gnome')}`)),
+  bird_bath: charm('bird_bath', '', front(`${signed(counting('bird_bath').quicker!)} Speed for each Bird ${where('bird_bath')}`)),
   // What starts a chain, and what is in one.
   woodpecker: starter('woodpecker', '', starts(`Every ${CHAIN.hits}th hit of your main hand`)),
   crow_feather: starter('crow_feather', '', starts('When an enemy that you hit is defeated')),
@@ -181,14 +191,14 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   domino: chained('domino', '', onTrigger('triggers the patch at each of its 4 arrows')),
   snowball: chained('snowball', '', onTrigger(`triggers the patch in front, and ${REST} ${signed(CHAIN.grows)} Efficacy`)),
   jam_jar: chained('jam_jar', '', onTrigger(`keeps it. Every ${CHAIN.jar}rd one triggers the patch in front, and ${REST} ${signed(CHAIN.stored)} Efficacy.`)),
-  mosquito: bug('mosquito', '', row('gains', 'Main hand in front', `+${percent(keen('mosquito').steals!)} Life Steal`)),
-  stag_beetle: bug('stag_beetle', '', row('gains', 'Main hand in front', `+${percent(keen('stag_beetle').finishes!)} damage to enemies below ${percent(KEEN.low)} health`)),
+  mosquito: charm('mosquito', '', row('gains', 'Main hand in front', `+${percent(keen('mosquito').steals!)} Life Steal`)),
+  stag_beetle: charm('stag_beetle', '', row('gains', 'Main hand in front', `+${percent(keen('stag_beetle').finishes!)} damage to enemies below ${percent(KEEN.low)} health`)),
   lucky_penny: charm('lucky_penny', '', row('gains', 'Main hand in front', `${percent(keen('lucky_penny').crits!)} chance of a Critical Hit`)),
   spinning_top: charm('spinning_top', '', row('gains', 'Main hand in front', `one more hit at the end of its combo: its last hit again, with ${signed(FINALE.power)} damage and healing and ${signed(FINALE.reach - 1)} range`), aside('A second Spinning Top adds another hit, stronger still.')),
-  grasshopper: bug('grasshopper', '', row('gains', 'Main hand in front', 'your first hit out of a dash is the last hit of its combo')),
+  grasshopper: charm('grasshopper', '', row('gains', 'Main hand in front', 'your first hit out of a dash is the last hit of its combo')),
   hand_mirror: charm('hand_mirror', '', row('gains', 'Main hand in front', `with each hit, a ghost of you also strikes behind you for ${percent(keen('hand_mirror').mirrors!)} of its damage`)),
   prize_pumpkin: charm('prize_pumpkin', '', row('gains', 'Main hand in front', `it becomes a giant: ${by('prize_pumpkin', 'bigger')} range and ${by('prize_pumpkin', 'stronger')} damage and healing`), row('pays', 'Main hand in front', `${by('prize_pumpkin', 'quicker')} Speed`)),
-  dragonfly: bug('dragonfly', '', row('gains', 'Gear at both ends', `${by('dragonfly', 'quicker')} Speed`)),
+  dragonfly: charm('dragonfly', '', row('gains', 'Gear at both ends', `${by('dragonfly', 'quicker')} Speed`)),
   pocket_watch: charm('pocket_watch', '', row('gains', 'You', `all cooldowns ${percent(PIECES.pocket_watch!.cools!)} shorter`)),
   // They go by the tags on the patchwork, see gains.ts.
   candle: charm('candle', '', front(`${signed(each('candle').stronger!)} ${BOTH} for each active Fire Tag, its own included`)),
@@ -262,7 +272,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   glowcap_seed: { is: 'Spore', does: ['Grows in a planter.'] },
   rose_truffle_seed: { is: 'Spore', does: ['Grows in a planter.'] },
   // Materials: only where to get more. What people make from them is added by itself, see usesOf in stats.ts.
-  gem_seed: { is: 'Seed', does: ['Grows in a planter. It lies in the forest.'] }, glow_gem: from('Plant gem seeds and pick what grows.'), branch: from('Lies under the trees in the forest, and comes from every tree you cut.'), stone: from('From rocks, and beside water in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
+  gem_seed: { is: 'Seed', does: ['Grows in a planter. It lies in the forest.'] }, glow_gem: from('Grows from gem seeds.'), branch: from('Lies under the trees in the forest, and comes from every tree you cut.'), stone: from('From rocks, and beside water in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
   thistle_tuft: from('From imps and thistle cubs.'), golden_acorn: from('Rare, in the forest. The crow by the gardens trades a hint for it.'), rose_truffle: from('Rare, in the Mushroom Hollow. The crow by the cairns trades a hint for it.'),
   reed: from('Grows along the water in the forest.'), amber: from('From amber rocks, a bit further out in the forest. Any pickaxe breaks them.'), moon_moss: from('Grows in the Mushroom Hollow.'),
   edelweiss: from('Grows on the mountain.'), ice_shard: from('Lies on the mountain.'),
