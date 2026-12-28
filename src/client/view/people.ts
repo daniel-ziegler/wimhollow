@@ -587,7 +587,7 @@ export class PeopleView {
     return { joined, arms, group, up, parts, label, perched: false, well: 1, stride: 0, sway: 0, was: { x: person.shown.x, z: person.shown.z }, way: { x: 0, z: 0 }, duck: 0, held: null, carried: null, quiver: null, shield: null, flash, flashes, lids, dress, wears: wearsOf(person), cloth, swordArms: [shapes.armL, shapes.armSword], freeArm: shapes.armR, upper: null, fore: null };
   }
 
-  update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number) {
+  update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number, sees: (x: number, z: number) => boolean = () => true) {
     this.time += seconds;
     let made = 0;
     // Someone who picked their look, or puts on another hood or outfit, gets a new figure.
@@ -601,8 +601,10 @@ export class PeopleView {
         if (made && !this.studio && person.id !== you) continue;
         this.figures.set(person.id, figure = this.create(person)); made++;
       }
+      const { x, z, facing } = person.shown, there = person.id === you || sees(x, z);
+      figure.group.visible = there;
+      if (!there) { figure.label.hidden = true; figure.was.x = x; figure.was.z = z; for (const all of [wielded, carriedOn, nocks, blossoms]) all.delete(person.id); continue; }
       if (person.outfit) figure.dress?.wear(person.outfit, seconds);
-      const { x, z, facing } = person.shown;
       const ground = person.pose?.afloat ? 0 : this.footing(x, z);
       figure.group.position.set(x + (person.lunge?.x ?? 0), ground + (person.pose?.lift ?? 0) - (person.pose?.afloat ? 0 : DEEP * this.wading(x, z)), z + (person.lunge?.z ?? 0));
       // The usual shadow never falls on rocks.

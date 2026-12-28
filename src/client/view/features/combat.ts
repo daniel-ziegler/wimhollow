@@ -60,7 +60,7 @@ import { TINTS, tintOf, wind } from '../wind/looks';
 import { airOf, type Blade as WindBlade, type Wind } from '../wind/wind';
 import { drivenBy, Gashes, throwOff } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
-import type { FeatureView, Scene } from './scene';
+import type { FeatureView, Near, Scene } from './scene';
 import { Stir } from './stir';
 import { tuneSpin, tuneSwings, type TrailLook } from './swing-knobs';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
@@ -983,7 +983,7 @@ class CombatScene implements Scene {
   }
   news(news: unknown) { this.fight.receive(news, performance.now()); }
 
-  frame(now: number, elapsedMs: number) {
+  frame(now: number, elapsedMs: number, near: Near) {
     const { fight, game } = this, seconds = Math.min(elapsedMs, 100) / 1000;
     fight.frame(now, elapsedMs);
     for (const [id, foe] of this.foes) if (!fight.imps.has(id)) { this.group.remove(foe.group); foe.dispose(); this.foes.delete(id); }
@@ -1001,8 +1001,9 @@ class CombatScene implements Scene {
       if (!foe) { this.foes.set(imp.id, foe = new Foe(imp, this.game)); this.group.add(foe.group); }
       foe.frame(imp, now, seconds);
     }
-    this.people(now, seconds);
-    for (const h of fight.happened) this.happen(h, now);
+    this.people(now, seconds, near);
+    // Friends often fight far away, which nobody here sees.
+    for (const h of fight.happened) if (!('x' in h) || near(h.x, h.z, 2) || ('by' in h && h.by === you) || ('who' in h && h.who === you)) this.happen(h, now);
     const since = now - this.kick.at, push = since < 400 ? 1.6 * smooth(clamp(since / 60)) * Math.exp(-since / 70) : 0; // it sets off softly and only comes back, or it would tremble
     this.nudge.x = this.kick.x * push; this.nudge.z = this.kick.z * push;
     this.stir.frame(now); this.wind.frame(now, seconds, FACING); this.bits.frame(seconds * fight.tempo); this.sparks.frame(seconds * fight.tempo); this.gashes.frame(now); this.marks.frame(seconds * fight.tempo, seconds, id => fight.imps.get(id));
@@ -1029,16 +1030,19 @@ class CombatScene implements Scene {
     for (const [item, made] of this.won) for (const b of made) b.place(this.tufts.filter(t => t.item === item).map(t => t.spot.matrix));
   }
 
-  private people(now: number, seconds: number) {
+  private people(now: number, seconds: number, near: Near) {
     const { fight, game } = this, elements = elementsOf(game);
-    for (const [id, held] of this.held) if (!game.people.has(id)) { this.group.remove(held.streak.mesh, held.slash.mesh); held.slash.mesh.geometry.dispose(); this.held.delete(id); }
+    const sees = ({ id, shown }: Person) => id === game.you || near(shown.x, shown.z, 2);
+    for (const [id, held] of this.held) if (!game.people.has(id) || !sees(game.people.get(id)!)) { this.group.remove(held.streak.mesh, held.slash.mesh); held.slash.mesh.geometry.dispose(); this.held.delete(id); }
     for (const person of game.people.values()) {
       const { shown } = person, swing = fight.swings.get(person.id), down = fight.down.has(person.id), busy = !down && swing !== undefined && fight.busy(person.id, now), weapon = fight.weaponOf(person.id), sword = weapon !== 'fists', element = elements.made.get(person.id)?.find(e => ownTrail(weapon, e));
       let hop = 0;
       person.holds = weapon === 'fists' ? null : weapon; person.ethereal = elements.ethereal.has(person.id); person.empty = fight.isAway(person.id); person.giant = fight.giantOf(person.id);
+      // Whoever is far away only keeps what they hold. They begin again from standing before they come into sight.
+      if (!sees(person)) { person.pose = null; person.flash = 0; person.drawn = 0; continue; }
       let held = this.held.get(person.id);
       if (!held) {
-        this.held.set(person.id, held = { pivot: new Pivot(), sought: null, strikes: 0, broke: null, fromMore: null, spin: 0, flows: false, lie: 0, ready: 0, turn: null, stance: RELAXED, from: RELAXED, swing: null, was: 0, turns: 0, came: STILL, goes: STILL, coasts: null, last: null, streak: new Streak(), thrown: true, blade: CARRY, fromBlade: CARRY, more: null, moves: null, slash: new Slash(), fought: -1e9 });
+        this.held.set(person.id, held = { pivot: new Pivot(), sought: null, strikes: 0, broke: null, fromMore: null, spin: 0, flows: false, lie: down ? 1 : 0, ready: 0, turn: null, stance: RELAXED, from: RELAXED, swing: null, was: 0, turns: 0, came: STILL, goes: STILL, coasts: null, last: null, streak: new Streak(), thrown: true, blade: CARRY, fromBlade: CARRY, more: null, moves: null, slash: new Slash(), fought: -1e9 });
         this.group.add(held.streak.mesh, held.slash.mesh);
       }
       const ease = (rate: number) => 1 - Math.exp(-seconds * rate);
