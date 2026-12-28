@@ -232,7 +232,7 @@ it('a ghost beside you hits once for each of your hits, for its part of the dama
 });
 
 it('the ghost of a bow hits no more enemies than its arrow could, and the ghost of a healing staff does something too', () => {
-  const lostWith = (weapon: ItemId, mirror: boolean) => {
+  const lostWith = (weapon: NonNullable<Parameters<typeof boardOfFeel>[0]['weapon']>, mirror: boolean) => {
     const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
     let now = 1e12;
     const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: () => 0.5, cleared() {}, keep: { thing() {}, thingGone() {}, bag() {}, recipe() {}, note() {} }, tell() {} }, true, true);
@@ -249,7 +249,7 @@ it('the ghost of a bow hits no more enemies than its arrow could, and the ghost 
     }
     return lost;
   };
-  const sum = (l: number[]) => l.reduce((a, b) => a + b, 0), gain = (weapon: ItemId) => sum(lostWith(weapon, true)) / sum(lostWith(weapon, false)) - 1, { mirrors } = pieceOf('hand_mirror')!.change!({} as never);
+  const sum = (l: number[]) => l.reduce((a, b) => a + b, 0), gain = (weapon: Parameters<typeof lostWith>[0]) => sum(lostWith(weapon, true)) / sum(lostWith(weapon, false)) - 1, { mirrors } = pieceOf('hand_mirror')!.change!({} as never);
   // With the newer gear bows need no quiver.
   SPIRIT.on = true;
   try { for (const weapon of ['willow_bow', 'ramhorn_bow', 'bloom_staff', 'cloud_staff'] as const) { const more = gain(weapon); expect(more, weapon).toBeGreaterThan(mirrors! * 0.4); expect(more, weapon).toBeLessThan(mirrors! * 1.3); } } finally { SPIRIT.on = false; }
