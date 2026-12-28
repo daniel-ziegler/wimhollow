@@ -1,0 +1,214 @@
+// The stages of the game, in the order people come to them, each with what someone would have by then. /?stages shows them in a menu at the side and starts any of them, for one person alone.
+// To add one, add an entry to STAGES. docs/guide/stages.md says how. Only a world that runs in one page (client/alone.ts) uses this, never a server.
+import type { Adventure } from '../adventure';
+import { listItems, type ItemId, type Items, type RecipeId, type WearSlot } from '../items';
+import { INTRO_SPOTS } from '../intro-land';
+import type { Land } from '../land';
+import { far } from '../numbers';
+import type { Placed } from '../patchwork';
+import { NEW_BOARD, type Cell } from '../patchwork';
+import type { ThingKind, ThingState } from '../things';
+import type { Player } from '../world';
+import { fillBar, hasLookedAt, hasPlaced } from './bag';
+import { backAt, type BossKind } from './bosses/boss';
+import { cairnsIn } from './cairns';
+import { besideRiver } from './canoe';
+import { benchSpot, noFirstBench } from './crafting';
+import { finish } from './ending';
+import { wearAll } from './gear';
+import { giveGoals } from './goals';
+import { openTrail } from './guide';
+import { INTRO_STEPS, type GuideStep } from './guide-steps';
+import { solvedBefore, xpUpTo } from './levels';
+import { outfits } from './outfits';
+import { changeGarden } from './own-puzzles';
+import { lay } from './patchwork';
+import { allFences, fenceText, holds } from './puzzle-board';
+import { gardensOf, placeOfGarden, puzzlesAt, stepsAt, type CairnPlace } from './puzzle-places';
+import { AT_TABLET, fromRuin, ruinOf } from './ruin';
+import { traderSpot } from './trader';
+import { wim } from './wim';
+
+type Spot = { x: number; z: number };
+type Win = BossKind | 'wartlock';
+/** Whatever an entry leaves out is as in the one before it. Only `bag`, `level` and so on replace what was there; the lists add to it. */
+export interface Stage {
+  /** Stands in the address, so better not renamed. */
+  readonly id: string; readonly name: string; /** What there is to do, in a few words. */ readonly about: string;
+  /** Begins a new heading in the menu. */
+  readonly part?: string;
+  /** How far on the first trail, see INTRO_STEPS. 'done' is everything after it. */
+  readonly step?: GuideStep;
+  /** Where it begins. Without it, where the game itself does. */
+  readonly at?: (adventure: Adventure) => Spot;
+  /** Loose things in the bag, only here. */
+  readonly bag?: Items;
+  /** What people have from here on: gear, tools, patches, keys. */
+  readonly gets?: Items;
+  /** What they no longer have from here on, because it was made into something. */
+  readonly gone?: readonly ItemId[];
+  readonly wears?: { readonly [S in WearSlot]?: ItemId };
+  /** Their patches, and the pockets besides the first two (at 3, 2 and 4, 2) that they lie in. The weapon lies at 2, 1 to 2, 3, the pendant at 3, 1 and the boots at 5, 2. */
+  readonly sewn?: { readonly pockets: readonly Cell[]; readonly patches: readonly (readonly [item: ItemId, x: number, y: number, turn: number])[] };
+  /** Recipes that puzzles taught. What comes with a step, a boss or a material needs no line. */
+  readonly learns?: readonly RecipeId[];
+  /** Fence gardens by their board, and cairns by their place (puzzle-places.ts). */
+  readonly solves?: readonly string[]; readonly stacks?: readonly CairnPlace[];
+  /** `just`: right after it, so it isn't back yet. */
+  readonly beats?: Win; readonly just?: true;
+  /** xp: on top of what the level takes. */
+  readonly level?: number; readonly xp?: number;
+}
+
+/** So many tiles down the screen from somewhere, so that it shows. */
+const below = ({ x, z }: Spot, tiles: number, right = 0): Spot => ({ x: x + 0.669 * tiles + 0.743 * right, z: z + 0.743 * tiles - 0.669 * right });
+const CAMP = { x: INTRO_SPOTS.camp[0], z: INTRO_SPOTS.camp[1] }, atCamp = () => below(CAMP, 1.6);
+const { mantis, ram, boss } = { mantis: (a: Adventure) => a.land.map.mantis!, ram: (a: Adventure) => a.land.map.ram!, boss: (a: Adventure) => a.land.map.boss! };
+
+export const STAGES: readonly Stage[] = [
+  { id: 'waking', part: 'The first trail', name: 'Waking up', about: 'Wim calls you, and the first puzzle waits', step: 'puzzle' },
+  { id: 'camp', name: 'First camp', about: 'Put down your workbench and make an axe', step: 'bench', at: atCamp, solves: ['dawn'], bag: { branch: 6, stone: 6 }, gets: { workbench: 1 } },
+  { id: 'ruins', name: 'The old ruins', about: 'Read the tablet, then make a pickaxe', step: 'tablet', at: a => below(fromRuin(ruinOf(a.things.values())!, AT_TABLET.x, AT_TABLET.z), 5), gone: ['workbench'], gets: { axe_stone: 1 }, bag: { birch_wood: 3, branch: 5, stone: 5 } },
+  { id: 'forest-path', name: 'Forest path puzzle', about: 'The second fence puzzle', step: 'garden2', at: () => ({ x: 81.6, z: 49.8 }), gets: { pick_stone: 1 }, bag: { birch_wood: 3, branch: 8, stone: 8 } },
+  { id: 'planting', name: 'Planting and building', about: 'A planter, your wand and a chest', step: 'planter', at: atCamp, solves: ['pen'], bag: { birch_wood: 3, branch: 16, stone: 10, glow_gem: 3 } },
+  { id: 'third-puzzle', name: 'Third puzzle', about: 'It teaches your first sword', step: 'garden3', at: () => ({ x: 94.2, z: 35.4 }), gets: { builders_wand: 1 }, bag: { birch_wood: 3, branch: 8, stone: 6, glow_gem: 3 } },
+  { id: 'sword', name: 'Your first sword', about: 'Craft it at your camp', step: 'sword', at: atCamp, solves: ['glen'], bag: { birch_wood: 3, branch: 8, stone: 6, glow_gem: 3, thistle_tuft: 1 } },
+  { id: 'imps', name: 'First imps', about: 'Your first fight, for the boots', step: 'imps', at: () => ({ x: 112, z: 43.5 }), gets: { thorn_sword: 1 }, wears: { weapon: 'thorn_sword' }, bag: { birch_wood: 3, branch: 8, stone: 6, reed: 2 } },
+  { id: 'seamantis', name: 'The Seamantis', about: 'The first boss', step: 'mantis', at: () => ({ x: 154, z: 108 }), gets: { leather_boots: 1, golden_thimble: 1 }, wears: { boots: 'leather_boots' }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 2 } },
+  { id: 'first-patch', name: 'Your first patch', about: 'Right after the Seamantis', step: 'sew', at: a => below(mantis(a), 4), beats: 'seamantis', just: true, gets: { needle: 1, living_thread: 1, ladybird: 1 }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 3, amber: 2 } },
+
+  { id: 'shrine', part: 'The wide forest', name: 'First shrine', about: 'Level up, and make a shield or staff', step: 'done', at: a => below(a.thingsOf('shrine').sort((a, b) => far(a, CAMP) - far(b, CAMP))[0] ?? CAMP, 4), level: 1, xp: 330, sewn: { pockets: [], patches: [['ladybird', 3, 2, 0]] }, bag: { birch_wood: 6, branch: 14, stone: 10, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3 } },
+  {
+    id: 'hollow', name: 'The Mushroom Hollow', about: 'The stacked stones puzzle', at: a => below(cairnsIn(a.things.values())!, 7), level: 3, xp: 70,
+    solves: ['even-1', 'mole-first'], learns: ['lightning_patch', 'wind_patch', 'willow_bow', 'sun_button', 'honey_drop'],
+    gets: { acorn_shield: 1, fire_patch: 1, cloth_heart: 1, pick_amber: 1 }, gone: ['pick_stone'],
+    sewn: { pockets: [[3, 3], [4, 3]], patches: [['ladybird', 3, 2, 0], ['fire_patch', 3, 3, 2], ['cloth_heart', 4, 3, 0]] },
+    bag: { birch_wood: 8, branch: 16, stone: 12, reed: 6, thistle_tuft: 6, glow_gem: 6, amber: 4, glowcap: 4, beeswax: 2, bark_curl: 2, starberry: 4 },
+  },
+  {
+    id: 'wartlock', name: 'The Wartlock', about: 'The boss of the Hollow', at: a => below(boss(a), 12), level: 4, xp: 60, stacks: ['cairns1'], learns: ['greatsword', 'acorn_maul', 'grasshopper'],
+    gets: { waking_coal: 1, wind_patch: 1 }, sewn: { pockets: [[3, 3], [4, 3], [1, 2]], patches: [['ladybird', 3, 2, 0], ['fire_patch', 3, 3, 2], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] },
+    bag: { birch_wood: 8, branch: 16, stone: 12, reed: 6, thistle_tuft: 6, glow_gem: 6, amber: 4, glowcap: 8, beeswax: 2, bark_curl: 2, starberry: 4 },
+  },
+  { id: 'after-wartlock', name: 'After the Wartlock', about: 'Choose an outfit, and try your new pendant', at: a => below(boss(a), 9), beats: 'wartlock', just: true, xp: 160, gets: { ember: 1, blue_pendant: 1 }, wears: { pendant: 'blue_pendant' } },
+
+  {
+    id: 'canoe', part: 'Down the river', name: 'The canoe', about: 'Put it on the river and ride to the beach', at: a => besideRiver(a.land.map), level: 5, xp: 90,
+    solves: ['hogs-small', 'hogs-mid'], learns: ['dragonfly', 'bramble_thorn', 'stag_beetle', 'quick_feather', 'lucky_penny'],
+    gets: { canoe: 1, fireball_patch: 1, dragonfly: 1 }, gone: ['ember'],
+    sewn: { pockets: [[3, 3], [4, 3], [1, 2], [1, 3]], patches: [['fireball_patch', 3, 2, 0], ['ladybird', 3, 3, 0], ['fire_patch', 1, 2, 0], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] },
+    bag: { birch_wood: 10, branch: 18, stone: 14, reed: 10, thistle_tuft: 8, glow_gem: 9, amber: 5, glowcap: 8, beeswax: 3, bark_curl: 2, starberry: 5 },
+  },
+  { id: 'trader', name: 'The trader', about: 'Ondalo on the beach, with enough to trade', at: a => { const spot = traderSpot(a.land.map)!; return { x: spot.x + 1.7, z: spot.z - 1.1 }; } },
+
+  {
+    id: 'mountain', part: 'The mountain', name: 'Up the mountain', about: 'Over the bridge to the puzzle up there', at: () => ({ x: 25.4, z: 32 }), level: 6, xp: 120, solves: ['more-2'], learns: ['quilted_heart', 'crow_feather', 'domino'],
+    gets: { homeward_button: 1, deeper_backpack: 1, axe_amber: 1 }, gone: ['axe_stone'],
+    bag: { birch_wood: 10, branch: 14, stone: 14, reed: 6, thistle_tuft: 8, glow_gem: 8, amber: 6, glowcap: 6, beeswax: 3, bark_curl: 2, starberry: 6 },
+  },
+  {
+    id: 'bellwether', name: 'The Bellwether', about: 'The boss on the mountain', at: a => below(ram(a), 13), level: 7, xp: 120, solves: ['mole-1'], learns: ['edelweiss_spear', 'clover_boots'],
+    gets: { sky_bell: 1, moonsliver: 1, pick_silver: 1 }, gone: ['thorn_sword', 'pick_amber'], wears: { weapon: 'moonsliver' },
+    bag: { birch_wood: 10, branch: 14, stone: 16, reed: 6, thistle_tuft: 8, glow_gem: 10, amber: 6, glowcap: 6, soft_fur: 4, cloud_wool: 3, dawnsilver: 8, ice_shard: 3, whirl_feather: 3, starberry: 6 },
+  },
+  { id: 'after-bellwether', name: 'All bosses beaten', about: 'Explore, craft and solve the puzzles left', at: a => below(ram(a), 10), beats: 'bellwether', just: true, xp: 220, gets: { storm_pearl: 1, yellow_pendant: 1 } },
+];
+export const FIRST_STAGE = STAGES[0]!.id;
+export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
+
+const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
+/** Everything someone has at a stage, from it and all before it. */
+export function upTo(id: string) {
+  const all = { step: 'puzzle' as GuideStep, bag: {} as Items, own: {} as Items, wears: {} as NonNullable<Stage['wears']>, sewn: null as Stage['sewn'] | null, learns: [] as RecipeId[], solves: [] as string[], stacks: [] as CairnPlace[], beaten: [] as Win[], level: 1, xp: 0 };
+  for (const stage of STAGES.slice(0, STAGES.findIndex(s => s.id === id) + 1)) {
+    all.step = stage.step ?? all.step; all.bag = stage.bag ?? all.bag; all.level = stage.level ?? all.level; all.xp = stage.xp ?? all.xp; all.sewn = stage.sewn ?? all.sewn;
+    Object.assign(all.own, stage.gets); Object.assign(all.wears, stage.wears);
+    for (const item of stage.gone ?? []) delete all.own[item];
+    all.learns.push(...(stage.learns ?? [])); all.solves.push(...(stage.solves ?? [])); all.stacks.push(...(stage.stacks ?? []));
+    if (stage.beats) all.beaten.push(stage.beats);
+  }
+  return all;
+}
+
+/** A small base at the camp beside the ruin, as far as people have got with it. */
+function buildCamp(adventure: Adventure, step: GuideStep) {
+  const land: Land = adventure.land, put = (kind: ThingKind, x: number, z: number, state: ThingState = {}) => {
+    const spot = kind === 'workbench' ? benchSpot(land, [], x, z) : adventure.spotFor(kind, x, z);
+    if (!spot) return;
+    adventure.clearGround(spot.x, spot.z);
+    adventure.add(kind, spot.x, spot.z, 'turn' in spot && typeof spot.turn === 'number' ? { turn: spot.turn, ...state } : state);
+  };
+  if (at(step) > at('bench')) put('workbench', CAMP.x, CAMP.z);
+  if (at(step) <= at('chest')) return;
+  put('planter', CAMP.x + 2.4, CAMP.z - 0.4, { crop: 'gem', stage: 3 }); put('storage_chest', CAMP.x - 2.2, CAMP.z + 0.6);
+  for (const x of [-1, 0, 1]) put('wall', CAMP.x + x, CAMP.z - 2);
+}
+
+/**
+ * Makes a new world as it is at this stage. Call it before anybody is told anything, so that nothing of it is announced.
+ * wait: lets the rules run on for so many milliseconds, which teach recipes and put up shrines by themselves.
+ */
+export function beginStage(adventure: Adventure, player: Player, id: string, wait: (ms: number) => void) {
+  const stage = STAGES.find(s => s.id === id);
+  // The very beginning is the game as it is.
+  if (!stage || stage === STAGES[0]) return;
+  const all = upTo(id), { land } = adventure, key = adventure.key(player), won = (boss: Win) => all.beaten.includes(boss), shrines = ['forest1', 'forest2', 'hollow1', 'forest3', 'hollow2', 'mountain3', 'hollow3', 'mountain1'];
+  adventure.remember(`levels:xp:${key}`, xpUpTo(all.level) + all.xp);
+  adventure.remember(`levels:shrines:${key}`, shrines.slice(0, all.level - 1));
+  noFirstBench(adventure, player);
+  if (at(all.step) > at('tablet')) giveGoals(adventure, player);
+
+  // Whoever is just beaten is back after a few minutes, as in the game. The rules would put them there at their first step.
+  if (stage.just) adventure.remember(stage.beats === 'wartlock' ? 'toad:back' : backAt(stage.beats as BossKind), adventure.now + 5 * 60_000);
+  // The rules have to see the first trail before it ends, or they put up no shrines.
+  wait(300);
+
+  // The first trail's puzzles are theirs alone until the Seamantis, so they come before the step.
+  const solve = (board: string) => {
+    const garden = adventure.thingsOf('garden').find(t => t.state.board === board), place = placeOfGarden(board), { board: beds } = gardensOf(land.map, true).find(g => g.id === board)!;
+    if (!garden) return;
+    // What it taught is in `learns`, so that it isn't left to chance.
+    if (place && !TRAIL.includes(board)) { solvedBefore(adventure, garden); adventure.remember(`teaches:${place}`, true); }
+    for (const fence of allFences(beds)) if (holds(beds, fence)) { changeGarden(adventure, player, garden, { fence: fenceText(fence), solved: true }); break; }
+  };
+  for (const board of all.solves) if (TRAIL.includes(board)) solve(board);
+  openTrail(adventure, all.step);
+  for (const board of all.solves) if (!TRAIL.includes(board)) solve(board);
+  for (const place of all.stacks) {
+    const cairns = cairnsIn(adventure.things.values(), place);
+    if (!cairns) continue;
+    solvedBefore(adventure, cairns);
+    for (const name of puzzlesAt(place)) adventure.remember(`teaches:${name}`, true);
+    adventure.change(cairns, { step: stepsAt(place).length - 1, solved: true });
+  }
+
+  for (const [item, before] of [['workbench', 'bench'], ['planter', 'planter'], ['gem_seed', 'seed'], ['storage_chest', 'chest']] as const) if (at(all.step) > at(before)) hasPlaced(adventure, player, item);
+  buildCamp(adventure, all.step);
+  if (won('wartlock')) { finish(adventure, player); if (!stage.just || stage.beats !== 'wartlock') outfits.ask!(adventure, player, { choose: 'forest_warden' }); }
+  for (const recipe of all.learns) adventure.learn(recipe);
+  const has: Items = { ...all.bag, ...all.own };
+  adventure.give(player, has);
+  // What people had on the way and made into something else has taught them too.
+  const passed = Object.fromEntries(STAGES.slice(0, STAGES.indexOf(stage)).flatMap(s => listItems(s.gets ?? {})).filter(([item]) => !has[item])) as Items;
+  adventure.give(player, passed);
+  wait(1500);
+  // The rules hand out some things by themselves, which are in the lists here already.
+  const now = adventure.bag(player), over = Object.fromEntries(listItems(now).flatMap(([item, count]) => (count > (has[item] ?? 0) ? [[item, count - (has[item] ?? 0)]] : []))) as Items;
+  adventure.take(player, over);
+  adventure.give(player, Object.fromEntries(listItems(has).flatMap(([item, count]) => (count > (now[item] ?? 0) ? [[item, count - (now[item] ?? 0)]] : []))) as Items);
+  wearAll(adventure, player, all.wears);
+  if (all.sewn) {
+    const HOME: { readonly [S in WearSlot]?: readonly [x: number, y: number] } = { weapon: [2, 1], pendant: [3, 1], boots: [5, 2] };
+    const wears = (Object.entries(all.wears) as [WearSlot, ItemId][]).flatMap(([slot, item]): Placed[] => (HOME[slot] ? [{ item, x: HOME[slot][0], y: HOME[slot][1], turn: 0 }] : []));
+    lay(adventure, player, { patch: NEW_BOARD.patch, spaces: [...all.sewn.pockets], pieces: [...wears, ...all.sewn.patches.map(([item, x, y, turn]) => ({ item, x, y, turn }))] });
+  }
+  // Wim leads nobody around who has begun to explore, and has said so.
+  if (all.level > 1) wim.ask!(adventure, player, { parted: true });
+  fillBar(adventure, player, all.own);
+  hasLookedAt(adventure, player, adventure.recipesOf(player));
+  const spot = stage.at?.(adventure);
+  if (spot) { const free = land.nearestFree(spot.x, spot.z); adventure.clearGround(free.x, free.z); adventure.moveTo(player, free.x, free.z); }
+  wait(500);
+}
+/** The three puzzles of the first trail. */
+const TRAIL: readonly string[] = ['dawn', 'pen', 'glen'];
