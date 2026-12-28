@@ -67,7 +67,7 @@ const SETTLES_MS = 3000, FLIES_MS = 520, LIT_MS = 2600;
 /** The sign over someone's first boots. Fingers have a round Dash button instead of a key. */
 const DASH_CALL = '<span class="call dash-call"><span class="keys">Hold <kbd>Space</kbd> to Dash</span><span class="fingers">Tap Dash to dash</span></span>';
 /** The sign over someone's first pendant of each kind, until they let its energy go. */
-const energyCall = (words: string) => `<span class="call dash-call energy-call">${words}</span>`;
+const energyCall = (words: string) => `<span class="call dash-call energy-call"><span>${words}</span></span>`;
 const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Shift</kbd> to Rush'), blue: energyCall('Press <kbd>Shift</kbd>, then right click') };
 /** The same for fingers, beside the pendant's round button. */
 const ENERGY_TAPS: Record<Energy, () => string> = { yellow: () => 'Tap to Rush', blue: () => `Tap this, then the one ${matchMedia('(max-width: 660px)').matches ? 'above' : 'beside it'}` };
