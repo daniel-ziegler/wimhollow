@@ -108,12 +108,12 @@ function* forest(a: Adventure, kind: keyof typeof AMOUNTS, salt: number, from: n
 const foundNote = (adventure: Adventure, player: Player, crop: CropId) => `farming:found:${crop}:${adventure.key(player)}`;
 /** Whether they have picked this in the wild before. */
 export const hasFound = (adventure: Adventure, player: Player, crop: CropId) => adventure.recall(foundNote(adventure, player, crop)) === true;
-function pick(adventure: Adventure, player: Player, plant: Thing) {
+export function pick(adventure: Adventure, player: Player, plant: Thing, swung = false) {
   const crop = wildCrop(plant)!, { fruit, seed } = CROPS[crop], note = foundNote(adventure, player, crop), first = !adventure.recall(note);
   const sickle = bestSickle(adventure.bag(player)), { seed: extra, more } = sickle ? SICKLES[sickle] : { seed: 0, more: 0 };
+  if (sickle) tellReap(adventure, player, sickle, plant, [plant], swung);
   adventure.change(plant, { gone: true, until: adventure.now + WILD.back });
   adventure.give(player, { ...underMoon(adventure, player, { [fruit]: WILD.fruit + more + Number(givesMore(adventure, player)) }), ...((first || adventure.random() < WILD.seed + extra) && { [seed]: 1 }) });
-  if (sickle) tellReap(adventure, player, sickle, plant);
   justFound(adventure, player, fruit);
   gainXp(adventure, player, XP.gather, 'gather');
   if (adventure.random() < PAGE) findPage(adventure, inHollow(adventure.land, plant) === 1 ? 'hollow' : 'forest');
@@ -191,5 +191,5 @@ export const wildCrops: Feature = {
     if (left && !isIntro(adventure) && !plantOn(adventure, left)) missing.delete(adventure);
     for (const thing of adventure.things.values()) if (thing.state.gone && wildCrop(thing) && adventure.now >= Number(thing.state.until)) adventure.change(thing, { gone: false, until: 0 });
   },
-  use: Object.fromEntries(WILD_KINDS.map(kind => [kind, pick])),
+  use: Object.fromEntries(WILD_KINDS.map(kind => [kind, (adventure: Adventure, player: Player, plant: Thing) => pick(adventure, player, plant)])),
 };

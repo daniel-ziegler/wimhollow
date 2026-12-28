@@ -61,6 +61,11 @@ function work(adventure: Adventure, player: Player) {
   setFed(player, next);
   if ((next.steady ?? 0) >= 2) adventure.land.sure.add(player); else adventure.land.sure.delete(player);
 }
+/** Only for trying things: nothing that they ate works any more. */
+export function eatNothing(adventure: Adventure, player: Player) {
+  fedIn(adventure, player).healing = null; change(adventure, player, []);
+  work(adventure, player); tell(adventure, player);
+}
 /** It has done what it does, once for all. */
 function useUp(adventure: Adventure, player: Player, buff: BuffId) {
   change(adventure, player, fedIn(adventure, player).eaten.flatMap(e => { const { [buff]: _, ...does } = e.does; return Object.keys(does).length || e.season ? [{ ...e, does }] : []; }));

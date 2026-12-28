@@ -4,7 +4,7 @@ import { DISH_IDS, FINE_SALAD, shining, type DishId, type Ingredient } from '../
 import type { ShiningId } from '../../rules/gear-items';
 import { CROP_ITEMS } from './crops';
 import { glowcaps } from './gathered';
-import { edelweiss } from './gear/materials';
+import { edelweiss, grumbleHoney } from './gear/materials';
 import { GARDEN_ITEMS } from './planter-kinds';
 import type { Shape } from './items';
 import { bare, join, part, put } from './shapes';
@@ -17,7 +17,7 @@ const serve = (...all: (THREE.BufferGeometry | Parts)[]): Shape => {
   const solid = all.flatMap(a => (a instanceof THREE.BufferGeometry ? [a] : a.solid)), glow = all.flatMap(a => (a instanceof THREE.BufferGeometry ? [] : a.glow));
   return { solid: join(solid), ...(glow.length && { glow: join(glow) }) };
 };
-const FRUIT = { ...CROP_ITEMS, glowcap: glowcaps, edelweiss, starlit_fruit: GARDEN_ITEMS.starlit_fruit };
+const FRUIT = { ...CROP_ITEMS, glowcap: glowcaps, edelweiss, starlit_fruit: GARDEN_ITEMS.starlit_fruit, grumble_honey: grumbleHoney };
 const fruit = (id: Ingredient, at: Three, turn: Three, size: number): Parts => {
   const { solid, glow }: Shape = FRUIT[id]();
   return { solid: solid ? [put(solid, at, turn, size)] : [], glow: glow ? [put(glow, at, turn, size)] : [] };
@@ -84,6 +84,8 @@ export const DISH_SHAPES: Record<DishId, () => Shape> = {
   harvest_moon_crepes: () => { const { solid, glow } = GARDEN_ITEMS.starlit_fruit(), moon = Array.from({ length: 13 }, (_, i) => { const k = i / 12, a = 0.9 + k * 4.5, r = 0.02 + 0.04 * Math.sin(k * Math.PI); return ball([Math.sin(a) * 0.2, 0.185 + r * 0.3, Math.cos(a) * 0.2], [r, r * 0.7, r], BUTTER); });
     return serve(platter(0.46), ...ring(6, a => [0, 1, 2].map(k => soft(put(petal({ long: 0.4 - k * 0.035, wide: 0.3 - k * 0.025, thick: 0.02, bend: 0.1, tip: 0.42, belly: 0.72, rows: 20, sides: 14 }), [0, 0.075 + k * 0.024, 0], [Math.PI / 2 - 0.06, 0, a + k * 0.09]), CRUST, c => { const spot = Math.sin(c.p.x * 34 + a * 3) * Math.sin(c.p.z * 31 + a), far = Math.hypot(c.p.x, c.p.z); if (spot > 0.35) times(c, 0.9, 0.78, 0.6); else if (far > 0.35 - k * 0.035) times(c, 0.95, 0.86, 0.72); }))),
       ...moon, { solid: [put(solid, [0, 0.16, 0], [0.25, 0, 0], 0.5)], glow: [put(glow!, [0, 0.16, 0], [0.25, 0, 0], 0.5)] }, ...[0.5, 2.6, 4.7].map(a => fruit('buckwheat', [Math.sin(a) * 0.35, 0.06, Math.cos(a) * 0.35], [1.1, a, 0], 0.3)).slice(0, 2)); },
+  // Two carrots in a pool of honey, with the pot beside them.
+  honey_carrots: () => serve(platter(0.46), { solid: [], glow: [soft(new THREE.CylinderGeometry(0.34, 0.34, 0.016, 36).translate(0, 0.06, 0), HONEY)] }, ...[0.02, 0.21].map((z, i) => roasted(fruit('unicorn_carrot', [0.22, 0.13, z], [0, i * 0.16 - 0.08, Math.PI / 2], 0.6))), fruit('grumble_honey', [0.03, 0.06, -0.2], [0, 0.4, 0], 0.72), sprig([-0.31, 0.07, 0.12], [1.25, 0.8, 0], 0.17), ball([-0.06, 0.21, 0.06], 0.028, AMBER), ball([0.08, 0.2, 0.24], 0.024, AMBER)),
   stuffed_squash: () => serve(platter(0.42), put(shell(GOURD, 8), [0, 0.05, 0]), ball([0, 0.29, 0], [0.24, 0.09, 0.24], CRUST), fruit('moonmorel', [-0.07, 0.26, -0.02], [0.1, 0, 0.2], 0.62), fruit('dewberry', [0.12, 0.25, 0.05], [0, 1, -0.2], 0.6), fruit('dewberry', [0, 0.24, 0.15], [0.2, 3, 0], 0.5), sprig([0.02, 0.32, -0.13], [0.6, 2.8, 0], 0.2), ...[0.6, 2.7, 4.6].map(a => sprig([Math.sin(a) * 0.22, 0.06, Math.cos(a) * 0.22], [1.25, a, 0], 0.18))),
   lantern_soup: () => serve(shell(GOURD, 8), { solid: [], glow: [pool(0.255, 0.255, [0xe08a2e, 0xffd35e, 0xfff3b0])] }, fruit('glowcap', [0, 0.17, 0], [0, 0.4, 0], 0.55), sprig([-0.13, 0.27, 0.12], [1.1, -0.9, 0], 0.15)),
   wartlock_stew: () => serve(...[0.5, 2.6, 4.7].map(a => ball([Math.sin(a) * 0.17, 0.03, Math.cos(a) * 0.17], [0.045, 0.06, 0.045], POT)),

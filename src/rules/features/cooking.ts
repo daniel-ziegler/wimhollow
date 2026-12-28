@@ -10,7 +10,7 @@ import type { Land } from '../land';
 import { BASICS, bookSpot, WITH_STEP } from '../recipe-book';
 import type { Spot } from '../spots';
 import { isSpice, type Seasoned, type SpiceId } from '../spices';
-import { along, beside, can, SEASONS_FROM, STATION, stepOf } from '../station';
+import { along, beside, can, SEASONS_FROM, STATION, stepOf, type How } from '../station';
 import { farFrom, nearestOn, solidRadius, thingInfo, type Thing } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
@@ -143,15 +143,15 @@ export function useSpice(adventure: Adventure, player: Player, item: FoodId) {
   if (all?.length) writeSeasoned(adventure, player, item, all.slice(1));
 }
 
-function start(adventure: Adventure, player: Player, fire: Thing, mix: Part[], with_: SpiceId | null) {
-  const dish = dishOf(mix.map(plainPart)), step = stepOf(fire), how = dish ? DISHES[dish].how : 'pot';
+function start(adventure: Adventure, player: Player, fire: Thing, mix: Part[], with_: SpiceId | null, where: How) {
+  const dish = dishOf(mix.map(plainPart)), step = stepOf(fire), how = dish ? DISHES[dish].how : where;
   if (how === 'board' || !can(step, how) || (with_ && step < SEASONS_FROM) || (how !== 'oven' && !mix.every(isIngredient))) return;
   const all = with_ ? [...mix, with_] : mix;
   if (fire.state.mix || isDown(adventure, player) || !near(fire, player) || !adventure.take(player, itemsOf(all))) return;
   // Whatever happens until it is done, nothing is lost.
   adventure.remember(potOf(adventure, player), all);
   jobsIn(adventure).set(fire.id, { player, mix, season: with_ });
-  adventure.change(fire, { mix: all.join(), dish: dish ?? '', until: adventure.now + COOK_MS, by: player.id });
+  adventure.change(fire, { mix: all.join(), dish: dish ?? '', how, until: adventure.now + COOK_MS, by: player.id });
 }
 function finish(adventure: Adventure, fire: Thing) {
   const job = jobsIn(adventure).get(fire.id);
@@ -250,11 +250,11 @@ export const cooking: Feature = {
     cooking_fire(adventure, player, fire) { if (giveBook(adventure, player)) adventure.news('cooking', { has: true }, player); addPages(adventure, WITH_STEP.slice(0, stepOf(fire)).flat()); adventure.news('cooking', { open: fire.id }, player); },
     recipe_book: (adventure, player) => adventure.news('cooking', { has: true, read: giveBook(adventure, player) ? 'first' : 'again' }, player),
   },
-  /** { fire, mix } cooks, with a fourth ingredient as `season`. { grow } makes that station grow by a step. */
-  ask(adventure, player, { fire: id, mix, season: with_, grow: which }) {
+  /** { fire, mix } cooks, with a fourth ingredient as `season`, and `where` for a mix that may be nothing: what is a dish always goes where that is made. { grow } makes that station grow by a step. */
+  ask(adventure, player, { fire: id, mix, season: with_, grow: which, where }) {
     const at = (what: unknown) => { const thing = typeof what === 'number' ? adventure.things.get(what) : undefined; return thing?.kind === 'cooking_fire' ? thing : undefined; };
     const fire = at(id), grows = at(which);
     if (grows) grow(adventure, player, grows);
-    else if (fire && Array.isArray(mix) && mix.length === POT && mix.every(isPart) && (with_ === undefined || isSpice(with_))) start(adventure, player, fire, mix, with_ ?? null);
+    else if (fire && Array.isArray(mix) && mix.length === POT && mix.every(isPart) && (with_ === undefined || isSpice(with_))) start(adventure, player, fire, mix, with_ ?? null, where === 'pan' || where === 'oven' ? where : 'pot');
   },
 };

@@ -41,6 +41,8 @@ export const BUFFS = {
   stars: { raw: 3, twice: 3, strong: 3, baked: 3 },
   /** The next so many wild plants, rocks and trees give BOUNTY times as much. Each one makes it one less. No plant has it. */
   bounty: { raw: 10, twice: 10, strong: 10, baked: 10 },
+  /** A bee follows them and helps what grows in planters, see features/bee.ts. No plant has it. */
+  bee: { raw: 1, twice: 1, strong: 1, baked: 1 },
 } as const satisfies Record<string, { raw: number; twice: number; strong: number; baked: number }>;
 export type BuffId = keyof typeof BUFFS;
 export const BUFF_IDS = Object.keys(BUFFS) as BuffId[];
@@ -129,6 +131,7 @@ const LIST = {
   tiptoe_fritters: dish('tiptoe_fritters'),
   shooting_star_pie: dish('shooting_star_pie'),
   harvest_moon_crepes: dish('harvest_moon_crepes'),
+  honey_carrots: dish('honey_carrots'),
 } satisfies { readonly [I in ItemId]?: Food };
 /** A boosted dish does the same for longer. One that only heals goes on healing for as long. */
 const boosted = (food: Food): Food => (food.does ? { ...food, lasts: food.lasts * LONGER } : only({ ...food.heals!, times: food.heals!.times * LONGER }));
