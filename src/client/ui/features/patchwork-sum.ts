@@ -5,9 +5,9 @@
 import { ITEMS, type ItemId, type WearSlot } from '../../../rules/items';
 import { rightOf } from '../../../rules/clicks';
 import { SPIRIT } from '../../../rules/spirit';
-import { pieceOf, type Board, type Working } from '../../../rules/patchwork';
+import type { Board, Working } from '../../../rules/patchwork';
 import { abilityOf, type Fact } from '../board-text';
-import { lower, pricesOf, STATS, WHENS, type Price } from '../effect';
+import { pricesOf, STATS, WHENS, type Price } from '../effect';
 import { stepsList, type Chain } from '../chain-text';
 import type { Gains, Stat } from '../gains';
 import { shiftOf } from '../item-effects';
@@ -89,7 +89,7 @@ export function sumCards(before: Gains, after: Gains, board: Board, does: Workin
     line.from.push(l.from); line.to.push(from); if (!line.slots.includes(slot)) line.slots.push(slot);
     lines.set(id, line);
   }
-  const said = [...lines.values()].map(l => { const { sewn } = pieceOf(l.patch)!, triggers = !!sewn && 'moment' in sewn && !l.text.includes(WHENS.trigger); return `<li data-from="${fromOf([...l.from, ...l.to])}"><i>${picture(l.patch, false, true)}</i>${l.slots.map(slotSign).join('')}<span>${triggers ? `${underlined(WHENS.trigger)}: ${underlined(lower(l.text))}` : underlined(l.text)}</span></li>`; }).join('');
+  const said = [...lines.values()].map(l => `<li data-from="${fromOf([...l.from, ...l.to])}"><i>${picture(l.patch, false, true)}</i>${l.slots.map(slotSign).join('')}<span>${underlined(l.text)}</span></li>`).join('');
 
   // What is about to be gone altogether stays until it is.
   const lostTags = moving ? before.tags.filter(b => !after.tags.some(t => t.tag === b.tag)).map((t): Tag => ({ ...t, count: 0, next: t.steps[0]!.at, from: [], steps: t.steps.map(s => ({ ...s, on: false })) })) : [];
