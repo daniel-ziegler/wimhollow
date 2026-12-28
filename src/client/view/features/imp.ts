@@ -5,7 +5,9 @@ import type { Spots } from './rank-looks';
 import { IMP, windOf } from '../../../rules/features/imps';
 import { tube } from '../model';
 import { REMADE } from '../../../rules/features/kinds/remade';
-import { IMPS } from '../../../rules/features/kinds/lighter';
+import { cutOf, IMPS, SECOND } from '../../../rules/features/kinds/lighter';
+import { kindOf } from '../../../rules/features/kinds';
+import type { Strip } from './figures';
 import { reactsOf } from '../../../rules/features/reacts';
 import { springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
@@ -15,7 +17,7 @@ import { flashOf, litPart } from './lit';
 import { bundleShape, netShape } from './net-shapes';
 import { COLORS, INK } from '../palette';
 import { bare, join } from '../shapes';
-import { clamp, out3, smooth } from '../../../rules/numbers';
+import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const { violets, pinks, woods } = COLORS;
 const TUFT = [violets[2], pinks[0], pinks[2], 0xf58fbd, 0xffc4dc];
@@ -53,6 +55,26 @@ const FLAME = { up: [0.95, 1.08, 1.2, 1.34, 1.5], long: [15, 18.5, 21, 23, 25], 
 /** A bent thorn at each side of its head. */
 const thorn = (s: number) => piece(tube([[0, 0, 0], [s * 3.6, 1.2, 0.4], [s * 5.6, 4.6, 0.8], [s * 5.2, 8.6, 1]], t => 1.75 * (1 - t) + 0.12, 14, 8), 0xf3dcb0, [s * 7.2, 18, 0.6]);
 
+/** The long thorn in its right hand that it slashes with, on a wooden grip. It points away from the hand and bends up. */
+const BLADE = { bone: 0xf3dcb0, tip: 0xfff3d6 } as const;
+const blade = () => [
+  piece(new THREE.CapsuleGeometry(1.15, 4.6, 4, 8), woods[1], [-9.4, 0, 0], [0, 0, Math.PI / 2]),
+  piece(ball(), woods[0], [-12.2, 0.1, 0], FLAT, [1.3, 2.3, 2.3]),
+  piece(tube([[-12, 0, 0], [-18, 0.4, 0], [-24, 2.6, 0], [-29, 7, 0]], t => 2.3 * (1 - t ** 1.6) + 0.15, 18, 8), BLADE.bone, FLAT, FLAT, [1, 1, 0.62]),
+];
+/** What a slash leaves in the air: a thin crescent in front of it, lying flat. */
+const crescent = () => {
+  const wide = 0.9, parts = 18, at = (i: number, r: number) => { const a = wide * (2 * i / parts - 1); return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r); };
+  const s = new THREE.Shape([...Array.from({ length: parts + 1 }, (_, i) => at(i, 1)), ...Array.from({ length: parts - 1 }, (_, i) => at(parts - 1 - i, 1 - 0.15 * Math.sin((i + 1) / parts * Math.PI)))]);
+  return new THREE.ShapeGeometry(s).rotateX(Math.PI / 2);
+};
+/** Where its blade is, by how far a slash is along: turned back and up on its right, and across to its left. The second goes the other way. */
+const HELD = { swing: 0.75, raise: -0.35, turn: 0 }, RIGHT = { swing: -0.75, raise: -0.85, turn: -0.65 }, LEFT = { swing: 2.35, raise: -0.3, turn: 0.75 }, OUT = { swing: 0.1, raise: -0.1, turn: -0.7 };
+type Hold = typeof HELD;
+/** How far out the crescent is, in the model's units. */
+const STREAK = 1.55 / UNIT;
+const between = (a: Hold, b: Hold, q: number): Hold => ({ swing: mix(a.swing, b.swing, q), raise: mix(a.raise, b.raise, q), turn: mix(a.turn, b.turn, q) });
+
 /** The Snare imp: the color of a pond, with hair like a wet mop that hangs to one side, and a coil of vines around its middle. */
 const MOP = { up: [0.55, 0.8, 1.02, 1.22, 1.45], long: [15, 16.5, 17, 16, 14], colors: [0x1f6f6d, 0x2f9488, 0x56bda0, 0x9be0bd, 0xe6f6c4] } as const, POND = [0x1d5358, 0x2b7473, 0x3d9189] as const, VINE = [0xf3dcb0, 0xd9b678] as const;
 /** The coil, one ring over the other from hip to shoulder. */
@@ -84,7 +106,7 @@ function shapes(newer: boolean, snare: boolean) {
     piece(new THREE.CapsuleGeometry(1.4, 6, 3, 7), plums[0]!, [s * 3.6, 0, 0], [0, 0, Math.PI / 2]),
     ...[-0.65, 0, 0.65].map(q => piece(spike(), plums[1]!, [s * 6.4, 0, 0], [Math.PI / 2, s * Math.PI / 2 + q, 0], [1.3, 5.6, 0.8])),
   ]));
-  return { torso: join(torso), calm: join(calm), angry: join(angry), ouch: join(ouch), tuft: join(tuft), foot: dark(piece(ball(10, 7), woods[0], [0, 1.7, 1.4], FLAT, [3.1, 2, 4.4])), left: arm(1), right: arm(-1) };
+  return { torso: join(torso), calm: join(calm), angry: join(angry), ouch: join(ouch), tuft: join(tuft), blade: newer && !snare ? join(blade()) : null, foot: dark(piece(ball(10, 7), woods[0], [0, 1.7, 1.4], FLAT, [3.1, 2, 4.4])), left: arm(1), right: arm(-1) };
 }
 const made: { [version: string]: ReturnType<typeof shapes> } = {};
 let held: { bundle: THREE.BufferGeometry; open: THREE.BufferGeometry } | null = null;
@@ -102,6 +124,8 @@ export class ImpFigure {
   private stride = 0;
   /** What a Snare imp holds: its net rolled up, and the one that it whirls over its head. */
   private readonly bundle: THREE.Object3D | null = null; private readonly net: THREE.Object3D | null = null;
+  /** The thorn that the new thistle imp slashes with. */
+  private readonly streak: THREE.Mesh<THREE.ShapeGeometry, THREE.MeshBasicMaterial> | null = null;
   private readonly newer: boolean;
 
   /** snare: the one that throws nets, which has only one version. */
@@ -120,6 +144,11 @@ export class ImpFigure {
     this.feet = [add(s.foot, this.group), add(s.foot, this.group)];
     this.arms = [add(s.left, this.body), add(s.right, this.body)];
     this.arms.forEach((a, i) => a.position.set(i ? -8.6 : 8.6, 12.5, 1));
+    if (s.blade) {
+      add(s.blade, this.arms[1]!);
+      this.streak = new THREE.Mesh(crescent() as THREE.ShapeGeometry, new THREE.MeshBasicMaterial({ color: 0xfffdf0, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }));
+      this.streak.visible = false; this.streak.renderOrder = 3; this.streak.position.y = 13; this.group.add(this.streak);
+    }
     if (snare) {
       const { bundle, open } = held ??= { bundle: bundleShape(), open: netShape() };
       this.bundle = add(bundle, this.arms[1]!); this.bundle.position.set(-9, -1, 1); this.bundle.scale.setScalar(1 / UNIT);
@@ -129,7 +158,7 @@ export class ImpFigure {
     this.group.scale.setScalar(UNIT);
   }
   get bare() { return [this.calm, this.angry, this.ouch]; }
-  dispose() { this.flash.dispose(); }
+  dispose() { this.flash.dispose(); this.streak?.geometry.dispose(); this.streak?.material.dispose(); }
 
   /** Where its tier and traits show. */
   get spots(): Spots[] {
@@ -142,8 +171,8 @@ export class ImpFigure {
   pose(imp: SeenImp, now: number, seconds: number) {
     const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = Math.min(1, imp.speed / IMP.speed);
     // Your own punch shows at once, and the server's answer follows.
-    const state = sinceHit < 0.25 && imp.state !== 'dead' && imp.state !== 'plug' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
-    let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0, kicks = 0;
+    const state = sinceHit < 0.25 && imp.state !== 'dead' && imp.state !== 'slash' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
+    let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0, held: Hold = HELD;
     this.stride += imp.speed * seconds * 3.6;
     switch (state) {
       case 'idle': case 'chase': {
@@ -157,14 +186,18 @@ export class ImpFigure {
         const wind = windOf(imp), q = clamp(imp.t / wind), e = out3(Math.min(1, q * 1.6)), last = imp.t > wind - IMP.lock;
         // It stands tall under its net and sways with it.
         if (this.snare) { tall = 1 + 0.08 * e; pitch = -0.12 * e; roll = Math.sin(t * 15) * 0.1 * e; flare = 0.35 * e; arms = 1.9 * e; hot = last ? 0.45 : 0.12 * e * (0.5 + 0.5 * Math.sin(t * 24)); this.whirls(q, t); break; }
+        // It runs up with its blade drawn back, and stands still just before the slash.
+        if (this.streak && !imp.mad) walk = sp;
+        if (this.streak) { held = between(HELD, RIGHT, e); y = Math.abs(Math.sin(this.stride)) * 3 * sp; tall = 1 - 0.1 * e; pitch = 0.12 * sp - 0.1 * e; flare = e * 0.7 + (last ? 0.4 : 0); arms = 0.5 * e; hot = last ? 0.5 : 0.2 * e * (0.5 + 0.5 * Math.sin(t * 24)); break; }
         tall = 1 - 0.3 * e; pitch = -0.3 * e; roll = Math.sin(time * 48) * 0.035 * q; flare = e * 1.1 + (last ? 0.4 : 0); arms = e;
         hot = last ? 0.5 : (imp.mad ? 0.36 : 0.2) * e * (0.5 + 0.5 * Math.sin(t * 24));
         break;
       }
       case 'pounce': if (this.snare) { const q = out3(clamp(imp.t / 180)); pitch = 0.55 * q; arms = 1.1; armX = -1.3 * q; flare = -0.2; break; } { const q = clamp(imp.t / IMP.pounce); y = Math.sin(q * Math.PI) * 13; tall = 1.1; pitch = 0.75 - 0.4 * q; arms = 1.3; armX = -1.1; flare = -0.35; hot = 0.2; break; }
-      // Its thistle is stuck in the ground, and it kicks with its feet until it pops out.
-      case 'plug': { const into = out3(clamp(imp.t / 140)), out = smooth(clamp((imp.t - IMPS.stuck + 220) / 220)), e = into * (1 - out); y = 27 * e + Math.sin(out * Math.PI) * 9; pitch = Math.PI * e; roll = Math.sin(time * 17) * 0.13 * e; arms = 1.3; armX = Math.sin(time * 15) * 0.5; kicks = e; break; }
-      case 'tired': { const q = clamp(imp.t / IMP.tired); tall = 1 - 0.26 * Math.exp(-t * 7) + Math.sin(time * 11) * 0.03; roll = Math.sin(t * 9) * 0.12 * (1 - q); turn = Math.sin(t * 7) * 0.25 * (1 - q); flare = -0.3 * (1 - q); arms = -0.3; break; }
+      // The second slash comes out of the first: it draws back a little further on the other side.
+      case 'peek': { const e = out3(clamp(imp.t / 220)), last = imp.t > IMPS.again - IMPS.lock; held = between(LEFT, { ...LEFT, swing: LEFT.swing + 0.35, raise: -0.8, turn: LEFT.turn + 0.2 }, e); walk = sp; y = Math.abs(Math.sin(this.stride)) * 3 * sp; tall = 1 - 0.1 * e; flare = e * 0.7 + (last ? 0.4 : 0); arms = 0.5; hot = last ? 0.5 : 0.2 * e; break; }
+      case 'slash': { const second = imp.form === SECOND, q = out3(clamp(imp.t / 140)), hop = clamp(imp.t / IMPS.cut); held = second ? between(LEFT, OUT, q) : between(RIGHT, LEFT, q); y = Math.sin(hop * Math.PI) * 4; tall = 1 + 0.08 * (1 - hop); pitch = 0.3 * q; flare = -0.25; arms = 0.9; hot = 0.15 * (1 - hop); break; }
+      case 'tired': { const q = clamp(imp.t / kindOf(imp).tired); held = between(OUT, HELD, smooth(clamp((q - 0.6) / 0.4))); tall = 1 - 0.26 * Math.exp(-t * 7) + Math.sin(time * 11) * 0.03; roll = Math.sin(t * 9) * 0.12 * (1 - q); turn = Math.sin(t * 7) * 0.25 * (1 - q); flare = -0.3 * (1 - q); arms = -0.3; break; }
       case 'hurt': { const q = clamp(Math.min(imp.state === 'hurt' ? imp.t / IMP.hurt : 0, sinceHit / 0.5) || sinceHit / 0.5), e = reacts.bend * (1 - smooth(q)); y = Math.sin(Math.min(1, q * 1.5) * Math.PI) * 5 * reacts.bend; pitch = -0.5 * e; arms = 1.2 * e; flare = 0.5 * e; break; }
       case 'dead': { const q = clamp(imp.t / 220); y = Math.sin(q * 1.6) * 14 * reacts.fling; pitch = -0.9 * q; spin = q * 5 * reacts.fling; tall = 1 + q * 0.15; arms = 1.4; flare = 0.8; break; }
       case 'sprout': { const q = clamp(imp.t / IMP.sprout), u = (q - 0.45) / 0.55 - 1, e = q < 0.45 ? 0.32 * out3(q / 0.45) : 0.32 + 0.68 * (1 + 2.4 * u ** 3 + 1.4 * u ** 2); y = -30 * (1 - e); roll = q < 0.55 ? Math.sin(time * 40) * 0.05 : 0; flare = q < 0.5 ? -0.35 : 0.3 * (1 - q); arms = 1 - q; break; }
@@ -183,12 +216,18 @@ export class ImpFigure {
     const opens = this.newer ? 0.6 : 0.34, lower = this.newer ? -0.2 : 0.14;
     this.hair.scale.set(1 + Math.max(-0.5, flare * opens), 1 + Math.abs(flare) * lower, 1 + Math.max(-0.5, flare * opens)); this.hair.rotation.x = -pitch * 0.6 - 0.1;
     this.arms[0]!.rotation.set(0, armX, arms * 0.9 - 0.35); this.arms[1]!.rotation.set(0, armX, -arms * 0.9 + 0.35);
+    if (this.streak) {
+      turn += held.turn; this.body.rotation.y = turn;
+      this.arms[1]!.rotation.set(0, held.swing, held.raise);
+      const q = state === 'slash' ? clamp((imp.t - 30) / 190) : 1, way = imp.form === SECOND ? -1 : 1;
+      this.streak.visible = q > 0 && q < 1; this.streak.material.opacity = 0.9 * (1 - q ** 3);
+      this.streak.rotation.set(0, way * mix(-0.7, 0.2, out3(q)), way * 0.12); this.streak.scale.set(way * STREAK, STREAK, STREAK);
+    }
     const w = Math.sin(this.stride) * walk, air = y > 1 ? y * 0.8 : 0, under = state === 'sprout' ? y : 0;
     this.feet[0]!.position.set(4.4, Math.max(0, w) * 3 + air + under, w * 5); this.feet[1]!.position.set(-4.4, Math.max(0, -w) * 3 + air + under, -w * 5);
-    if (kicks) this.feet.forEach((foot, i) => foot.position.set(i ? -4.4 : 4.4, y - 2 * kicks + Math.sin(time * 19 + i * Math.PI) * 3 * kicks, Math.cos(time * 19 + i * Math.PI) * 3 * kicks));
     // Also when it is too mad to stop, or those hits would seem to do nothing.
-    const sore = state === 'hurt' || state === 'dead' || state === 'plug' || sinceHit < 0.25 || !!imp.wince;
-    const angry = !sore && (state === 'wind' || state === 'pounce');
+    const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25 || !!imp.wince;
+    const angry = !sore && (state === 'wind' || state === 'pounce' || state === 'peek' || state === 'slash');
     this.ouch.visible = sore; this.angry.visible = angry; this.calm.visible = !sore && !angry;
     const blink = whiteAt(imp.kind, sinceHit);
     this.flash.color.set(blink > hot ? COLORS.golds[3] : COLORS.corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
@@ -200,4 +239,10 @@ export class ImpFigure {
     this.net!.position.set(0, 41 + 3 * q, 0); this.net!.scale.set(size, size * 0.8, size);
     this.net!.rotation.set(0.16 * Math.sin(t * 15), -(t * 7 + t * t * 9), 0.16 * Math.cos(t * 15));
   }
+}
+/** Where its next slash hits. In a raid it jumps, which lands about there too. */
+export function slashStrip(imp: SeenImp): Strip | null {
+  const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, strip = cutOf(size * reach), { state, t } = imp;
+  if (state === 'wind' || state === 'peek') return { ...strip, fill: t / (state === 'wind' ? windOf(imp) : IMPS.again), show: clamp(t / 110), aims: true };
+  return state === 'slash' ? { ...strip, fill: 1, show: 1 - clamp(t / IMPS.cut), aims: false } : null;
 }

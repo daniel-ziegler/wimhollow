@@ -1,7 +1,7 @@
 // Where a boss is about to hit, drawn on the ground: a pale red shape with a gold edge that fills up until the hit lands.
 // All of them come from the same shapes as the rules, so what looks safe is safe.
 import * as THREE from 'three';
-import { reachOf, type Mark } from '../../../rules/features/bosses/marks';
+import { ahead, reachOf, type Mark } from '../../../rules/features/bosses/marks';
 import { ON_GROUND } from '../ink';
 import { COLORS } from '../palette';
 
@@ -78,7 +78,7 @@ export class Marks {
     for (const [id, m] of this.all) {
       m.age += seconds;
       const share = Math.min(1, m.age / m.lands), grown = Math.min(1, m.age / 0.15), { mark } = m;
-      if (m.turns && boss && m.age < m.lands && m.off < 0) { m.group.position.set(boss.x, 0.05, boss.z); m.group.rotation.y = boss.facing + ('way' in mark ? mark.way : 0); }
+      if (m.turns && boss && m.age < m.lands && m.off < 0) { const from = ahead(boss, boss.facing, mark.z); m.group.position.set(from.x, 0.05, from.z); m.group.rotation.y = boss.facing + ('way' in mark ? mark.way : 0); }
       m.group.scale.setScalar(grown);
       if (mark.shape === 'lane') m.fill.scale.set(1, 1, share); else m.fill.scale.setScalar(Math.max(0.01, share));
       if (m.off < 0 && share >= 1) m.off = 0;
