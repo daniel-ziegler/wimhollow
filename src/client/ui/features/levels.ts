@@ -5,6 +5,7 @@ import { fightOf } from '../../fight';
 import { hasUsed, hearLevels, shrineFor, standingOf } from '../../levels';
 import { canSew } from '../../sewing';
 import { MORE_TIPS } from '../tip';
+import { youOnPlate } from './plates';
 import './levels.css';
 import { DEV, side, type StartScreen } from './screen';
 
@@ -29,6 +30,7 @@ export const levels: StartScreen = app => {
   moment.id = 'level-up'; moment.hidden = true; moment.setAttribute('role', 'status');
   hud.append(bar, card, moment);
 
+  const you = youOnPlate(game);
   /** On the longer first trail none of it shows yet. */
   let hides = game.intro;
   bar.hidden = hides;
@@ -88,6 +90,7 @@ export const levels: StartScreen = app => {
       sum = now - gotAt < GOT ? sum + gain : gain; gotAt = now;
     },
     frame(now) {
+      you();
       if (hides) { near = null; app.pin(card, null); return; }
       draw();
       // On the line: what you just got, or where to go once it is full.

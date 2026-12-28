@@ -4,7 +4,7 @@ import { isItemId, isShield, lacksQuiver } from '../rules/items';
 import { alongLine, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, FROM_DASH, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
 import { FINALE, finaleReach, nextFinale, whirlOf, whirls, WINDS } from '../rules/features/finale';
 import { pullAlong, pulled, pullShape } from '../rules/features/swing-pull';
-import { GUARD, THROW } from '../rules/features/shield';
+import { freeAfter, GUARD, THROW } from '../rules/features/shield';
 import { ShieldFlight } from './shield-flight';
 import { SLAM } from '../rules/features/right-clicks';
 import { LEAP } from '../rules/features/right-clicks-more';
@@ -52,8 +52,8 @@ const HELP = 2.6;
 const BOSS_NEAR = 16;
 /** With a mouse, an attack stays with the enemy that you fight, and what the mouse does in between counts only when it is clearly meant.
  * clear: it moved this far since it last counted, as a part of the screen's shorter side. turned: or half as far, when that turns the aim by more than this, in radians. lasts: so long after a swing, in milliseconds, before any place of the mouse counts again.
- * wide: whoever is this near to the aim is hit then, in radians, and near: whoever is in reach may be this far off it. on: the mouse is on somebody when it is this close to their edge, in tiles. */
-const HAND = { clear: 0.13, turned: 1.4, lasts: 1200, wide: 1.2, near: 1.7, on: 0.5 } as const;
+ * wide: whoever is this near to the aim is hit then, in radians, and near: whoever is in reach may be this far off it. on: the mouse is on somebody when it is this close to their edge, in tiles. moves: whoever it went to, with the line around them, is attacked from then on, once it moved this far. */
+const HAND = { clear: 0.13, turned: 1.4, lasts: 1200, wide: 1.2, near: 1.7, on: 0.5, moves: 0.02 } as const;
 /** While you attack, you turn to whoever you fight all the time: also as you draw back, between two swings, and so long after a press, in milliseconds. */
 const TURNS = 450;
 /** How soon you face them, in 1/seconds: the higher, the sooner. It takes as long as the weapon is drawn back, so that you face them as the blow lands. Never slower than from, nor faster than to. */
@@ -111,7 +111,7 @@ export type Happening =
   /** A turn of the Silver Greatsword's spin begins, and after the last one it comes to rest. n: which of them, from 0, and of: how many there are. */
   | { t: 'turn'; by: number; x: number; z: number; dir: number; n: number; of: number }
   /** Someone's shield leaves their hand, turns around, or is back in it. See view/features/shield-flight.ts. */
-  | { t: 'thrown' | 'turned' | 'shield-caught'; by: number; x: number; z: number; dir: number }
+  | { t: 'thrown' | 'turned' | 'pulled' | 'shield-caught'; by: number; x: number; z: number; dir: number; /** It was pulled back, and lands in the hand hard. */ hard?: true }
   /** What arrows do, see view/features/bow.ts. n: how many, or which one in a row. */
   | { t: 'bow'; does: 'quick' | 'fan' | 'twin' | 'ray' | 'stick' | 'pierce'; by: number; x: number; z: number; dir: number; n: number }
   | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName; /** With something thrown. */ far?: boolean }
@@ -267,7 +267,12 @@ export class Fight {
   /** You raise your shield. fresh: you pressed just now, which cuts a swing short. Otherwise it comes back after a dash. */
   raiseShield(now: number, fresh: boolean) {
     this.pressed = { up: true, until: now + TRUST, at: this.isUp(this.game.you) ? this.pressed.at : now, stays: -1e9 };
-    if (fresh) this.cutShort(this.game.you, now);
+    if (!fresh) return;
+    const { you } = this.game, last = this.swings.get(you);
+    this.cutShort(you, now);
+    // As on the server: the next strike doesn't wait for the rest of this swing.
+    if (last && last.weapon !== 'fists' && isShield(last.weapon)) { const { contact } = this.moveOf(last), lands = last.at + contact, { quick } = last; this.rests = Math.min(this.rests, now < lands && this.moveOf(last).charges ? now : Math.max(now, last.at + freeAfter(contact * quick, quick))); this.again = Math.min(this.again, this.rests); }
+    this.pulls(you);
   }
   /** You let go of it. After a tap it stays up a moment longer, as on the server. */
   lowerShield(now: number) {
@@ -455,7 +460,9 @@ export class Fight {
     if (hit.length) this.stop = { left: stopOf('silver_shield', 2) * (flight.back ? 0.6 : 1), imps: hit };
     if (flight.near(home, THROW.near)) this.catches(who, home, dir);
   }
-  private catches(who: number, { x, z }: { x: number; z: number }, dir: number) { this.flights.delete(who); this.news_.push({ t: 'shield-caught', by: who, x, z, dir }); }
+  private catches(who: number, { x, z }: { x: number; z: number }, dir: number) { const hard = this.flights.get(who)?.pulled; this.flights.delete(who); this.news_.push({ t: 'shield-caught', by: who, x, z, dir, ...(hard && { hard }) }); }
+  /** Someone wants to block and pulls their shield back. */
+  pulls(who: number) { const flight = this.flights.get(who); if (flight?.pull()) this.news_.push({ t: 'pulled', by: who, x: flight.at.x, z: flight.at.z, dir: flight.dir }); }
 
   /** One picture of a spin. Your own blade cuts right as it comes past, and doesn't wait for the server's word. */
   private turn(who: number, swing: Swing, turns: number, now: number) {
@@ -727,7 +734,10 @@ export class Fight {
     const seen = (!dashOf(this.game).active && this.game.me?.shown) || position, points = at !== null && Math.hypot(at.x - seen.x, at.z - seen.z) > 0.2;
     let dir = points ? Math.atan2(at.x - seen.x, at.z - seen.z) : this.looks.get(you) ?? position.facing, foe: ReturnType<Fight['quarry']>;
     const within = Math.max(HELP - 0.4, own.from * this.pull.from), goesOn = at && hand && held && now < held.until, moved = goesOn ? Math.hypot(hand.x - held.hand.x, hand.y - held.hand.y) : Infinity;
-    if (goesOn && moved < HAND.clear && !(moved > HAND.clear / 2 && Math.abs(wrap(dir - held.aim)) > HAND.turned)) {
+    // Whoever the mouse went to in the meantime is meant, however little it moved.
+    const { over } = this, next = goesOn && over !== null && moved > HAND.moves && over !== (held.who === 'boss' ? 0 : held.who?.id) ? (over ? this.imps.get(over) : this.boss) : null;
+    const changes = !!next && Math.hypot(next.x - position.x, next.z - position.z) - ('kind' in next ? kindOf(next).radius : next.radius) < within;
+    if (goesOn && !changes && moved < HAND.clear && !(moved > HAND.clear / 2 && Math.abs(wrap(dir - held.aim)) > HAND.turned)) {
       // They go on with the same one, or with whoever is next to it, all around.
       foe = this.quarry(held.dir, within, 0.7, () => 4, null, held.who);
     } else {
@@ -738,6 +748,19 @@ export class Fight {
     if (foe && Math.hypot(foe.x - position.x, foe.z - position.z) > 0.05) dir = Math.atan2(foe.x - position.x, foe.z - position.z);
     if (this.held) { this.held.dir = dir; this.held.who = foe?.who ?? null; this.held.until = now + step.time + HAND.lasts; }
     return { dir, foe };
+  }
+  /** The enemy with the line around it, because the mouse is on it. 0 is the boss. Attacks that go on change over to it. */
+  over: number | null = null;
+  /** Whom your beam is on, as it is drawn (view/features/healing.ts). */
+  beam: { to: number | null; foe: number | null } | null = null;
+  /** Your beam goes over to whoever the mouse is on, at once. On nobody, it stays where it is. friend: whom it can heal there. Returns where they are, for the server. */
+  turnBeam(friend: number | null): { turn: readonly [number, number] } | null {
+    const { beam, over, boss } = this, { people, position } = this.game;
+    if (!beam || (over === null ? friend === null || friend === beam.to || this.down.has(friend) : over === beam.foe || (over === 0 && beam.foe !== null && beam.foe <= 0))) return null;
+    const imp = over ? this.imps.get(over) : undefined, at = over === null ? people.get(friend!)?.shown : over ? imp : boss, radius = over === null ? PLAYER_RADIUS : imp ? kindOf(imp).target : boss?.radius ?? 0;
+    if (!at || (imp && !this.standing(imp)) || Math.hypot(at.x - position.x, at.z - position.z) - radius > WEAPONS.bloom_staff.reach) return null;
+    beam.to = over === null ? friend : null; beam.foe = over;
+    return { turn: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] };
   }
   /** Whether you turn to an enemy just now. */
   private turns = false;

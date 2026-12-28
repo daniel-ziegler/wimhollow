@@ -131,10 +131,16 @@ describe('a shield as the weapon', () => {
     expect(far.hp).toBe(1000);
     m.punch(ada, Math.PI / 2); hold(true); m.run(50); hold(false); m.run(400); expect(isAway(m.adventure, ada)).toBe(false); // the block cut it short
     m.run(3000); for (let n = 0; n < 3; n++) { m.punch(ada, Math.PI / 2); m.run(n < 2 ? 400 : 420); }
-    expect(isAway(m.adventure, ada)).toBe(true); hold(true); m.run(50); expect(isRaised(m.adventure, ada)).toBe(false);
-    ada.x -= 6; m.run(1500);
-    expect(isAway(m.adventure, ada)).toBe(false); expect(isRaised(m.adventure, ada)).toBe(true);
+    expect(isAway(m.adventure, ada)).toBe(true); ada.x -= 6; m.run(1500);
+    expect(isAway(m.adventure, ada)).toBe(false);
     expect(m.news('combat').filter(n => n.hit === far.id && n.far === true).length).toBe(2);
+  });
+  it('comes back at once for whoever wants to block, and lets them strike right out of it', () => {
+    const { m, ada, hold } = armed('silver_shield'), swings = () => m.news('combat').filter(n => n.swing === ada.id).length;
+    for (let n = 0; n < 3; n++) { m.punch(ada, Math.PI / 2); m.run(n < 2 ? 400 : 600); }
+    expect(isAway(m.adventure, ada)).toBe(true); hold(true); expect(isRaised(m.adventure, ada)).toBe(false);
+    m.run(200); expect(isAway(m.adventure, ada)).toBe(false); expect(isRaised(m.adventure, ada)).toBe(true);
+    m.punch(ada, Math.PI / 2); expect(swings()).toBe(4);
   });
   it('answers a Perfect Block with its last blow, and only then', () => {
     const { m, ada, hold } = armed('acorn_shield'), moves = () => m.news('combat').flatMap(n => (n.swing === ada.id ? [n.move] : [])), answer = () => m.ask(ada, 'combat', { punch: 0, seen: 0, answers: true });
@@ -150,12 +156,16 @@ describe("the Wooden Staff's beam", () => {
     m.run(200);
     m.punch(ada, 0, bo); m.run(300); m.punch(ada, 0, bo); expect(swings()).toBe(1);
     m.ask(ada, 'healing', { stop: true }); m.punch(ada, 0, bo); expect(swings()).toBe(2);
-    // It stays on the one it began on, wherever the mouse is by then.
+    // Every cast goes on at the one it is on. Only `turn` moves it.
     m.run(1850); m.punch(ada, 0, cy);
     expect(m.news('healing').filter(n => 'beam' in n).map(n => n.to)).toEqual([bo.id, bo.id, bo.id]);
     // A raised shield breaks it off for a moment, and then it goes on to the same one.
     m.ask(ada, 'abilities', { press: 'offhand', dir: 0 }); m.run(100); expect(m.news('healing').at(-1)).toEqual({ ends: ada.id });
     m.ask(ada, 'abilities', { press: 'offhand', dir: 0, up: false }); m.run(1850); m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(bo.id);
+    // Pointing at somebody else moves it there at once, in the middle of a cast. Pointing at nobody doesn't.
+    m.ask(ada, 'healing', { turn: [X, Z + 6] }); expect(m.news('healing').at(-1)).not.toHaveProperty('turns');
+    m.ask(ada, 'healing', { turn: [cy.x, cy.z] }); expect(m.news('healing').at(-1)).toEqual({ turns: ada.id, to: cy.id, foe: null });
+    m.ask(ada, 'healing', { turn: [bo.x, bo.z] });
     // Whoever dies or walks away lets it go, and the next one can begin.
     m.adventure.moveTo(bo, X + 20, Z); m.run(100); expect(m.news('healing').at(-1)).toMatchObject({ ends: ada.id, lost: true });
     m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(cy.id);
