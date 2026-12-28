@@ -19,5 +19,5 @@ export const RELEASES = {
 export const COSTS = { uses: 15, bursts: 10, echoes: 10, casts: 15, moment: 5 };
 /** What a Queen Bee gives back when she points at a pendant. */
 export const GIVES = { bee: 10 };
-/** Milliseconds. fight: how long a fight goes on after the last hit, given or taken. gap: between two uses of a right click, which has no other wait. */
-export const FLOW = { fight: 4000, gap: 300 };
+/** Milliseconds. fight: how long a fight goes on after the last hit, given or taken. */
+export const FLOW = { fight: 4000 };

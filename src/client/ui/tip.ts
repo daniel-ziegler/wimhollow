@@ -25,12 +25,12 @@ function costOf(item: ItemId): string {
   const { chain, sewn } = PIECES[item] ?? {}, does = chain?.does, costs = !SPIRIT.on ? 0 : sewn && 'moment' in sewn ? COSTS.moment : does && does in COSTS ? COSTS[does as keyof typeof COSTS] : 0;
   return costs ? aside(`Costs ${costs} spirit energy each time.`) : '';
 }
-/** What a main hand's tooltip says with the newer kind of gear: every one has a right click that costs energy, and none needs both hands or a quiver. */
+/** What a main hand's tooltip says with the newer kind of gear: every one has a right click with a cooldown, and none needs both hands or a quiver. */
 function newer(item: ItemId, texts: readonly string[]): readonly string[] {
   if (!SPIRIT.on || wearOf(item) !== 'weapon') return texts;
   const right = rightOf(item), all = texts.filter(text => !text.includes('quiver')).map(text => text.replace('Takes both hands. ', '').replace(/ Cooldown [\d.]+ s\.?$/, ''));
   if (!right) return all;
-  return [...all, ...(all.some(text => text.startsWith('Right click')) ? [] : [`Right click: ${right.says}`]), ...(right.costs ? [`Right click costs ${right.costs} spirit energy.`] : [])];
+  return [...all, ...(all.some(text => text.startsWith('Right click')) ? [] : [`Right click: ${right.says}`]), ...(right.wait ? [`Right click cooldown: ${right.wait / 1000} s.`] : [])];
 }
 /** A patch that someone finds before they have a needle. */
 const EARLY = { does: ['It gives your gear power once it is sewn onto magic cloth. Keep it until you have a needle.'] } as const;
