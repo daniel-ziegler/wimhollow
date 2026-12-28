@@ -13,7 +13,7 @@ import type { Feature } from './feature';
 import { canLevelUp, hasUsed } from './levels';
 import { hasSeen } from './map';
 import { hasSewn } from './patchwork';
-import { guideStep, isGuided, type GuideStep } from './guide-steps';
+import { ownStep, type GuideStep } from './guide-steps';
 import { isMissing } from './puzzle-places';
 import { GARDENS } from './puzzle-board';
 import { ruinOf } from './ruin';
@@ -69,7 +69,7 @@ function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): Wim
 
 /** The same where puzzles teach what the chest does elsewhere, and the cairns give each person what wakes the Wartlock. */
 function nextWithGear(adventure: Adventure, player: Player): WimSays {
-  const step = guideStep(adventure), trail = step && nextOnTrail(adventure, player, step);
+  const step = ownStep(adventure, player), trail = step && nextOnTrail(adventure, player, step);
   if (trail) return trail;
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon'), row = GARDENS.filter(g => !isMissing(adventure.land.map, g.id)).map(g => adventure.thingsOf('garden').find(t => t.state.board === g.id));
   if (!row[0]?.state.solved) return says('puzzle1');
@@ -78,7 +78,7 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   if (bag.golden_thimble && !bag.needle) return says('thimble');
   if (bag.needle && !hasSewn(adventure, player)) {
     if (listItems(bag).some(([item]) => isPatch(item))) return says('needle');
-    if (adventure.knows('bramble_thorn')) return make(adventure, player, 'bramble_thorn');
+    if (adventure.hasLearned(player, 'bramble_thorn')) return make(adventure, player, 'bramble_thorn');
   }
   if (hasWon(adventure, player)) {
     const rest = [...adventure.thingsOf('garden'), ...adventure.thingsOf('cairns')].some(t => t.state.solved !== true);
@@ -96,7 +96,7 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
   if (adventure.gear) {
     const next = nextWithGear(adventure, player);
     // Shrines can be far away, so what comes next is said along with it.
-    return canLevelUp(adventure, player) && !isGuided(adventure) ? before(['shrine', adventure.thingsOf('shrine').some(s => !hasUsed(adventure, player, s) && hasSeen(player, s)) ? 'shrine.map' : 'shrine.look'], next) : next;
+    return canLevelUp(adventure, player) && (ownStep(adventure, player) ?? 'done') === 'done' ? before(['shrine', adventure.thingsOf('shrine').some(s => !hasUsed(adventure, player, s) && hasSeen(player, s)) ? 'shrine.map' : 'shrine.look'], next) : next;
   }
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon');
   if (hasWon(adventure, player)) return says('small.done');
