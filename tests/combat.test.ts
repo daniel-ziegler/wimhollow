@@ -58,7 +58,7 @@ describe('a net', () => {
     const m = meadow(), ada = m.join('Ada'), { land } = m.adventure;
     castNet(m.adventure, { x: MID, z: MID + 6 }, ada, 1); ada.x = MID + 3; m.run(NET.flies + 100);
     expect([land.nets.size, land.snags.size]).toEqual([0, 1]);
-    const goes = (x: number) => { const body = { x, z: MID }; land.stride(body, { dx: 0, dz: 1 }); return body.z - MID; };
+    const goes = (x: number) => { const body = { x, z: MID, facing: 0 }; land.stride(body, { dx: 0, dz: 1 }); return body.z - MID; };
     expect(goes(MID)).toBeCloseTo(goes(MID + 3) * NET.drags, 5);
     m.run(NET.lies + 100);
     expect(land.snags.size).toBe(0);
