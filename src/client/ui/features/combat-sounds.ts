@@ -91,6 +91,12 @@ export class FightSounds {
         }
         // Each pulse of the Wooden Staff has its own sound, see 'pulse'.
         else if (h.weapon === 'bloom_staff') break;
+        // Two broad swishes. The bash creaks back and pushes a wall of air ahead, and the throw winds up with a whistle.
+        else if (kinOf(h.weapon) === 'acorn_shield') {
+          if (h.move < 2) { hiss(t + 0.05, 0.16, 420 * p, (h.weapon === 'silver_shield' ? 2900 : 2000) * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
+          else if (h.weapon === 'acorn_shield') { tone(t + 0.04, 0.2, 130, 190, 0.12, 'triangle'); hiss(t + 0.24, 0.17, 220 * p, 1100 * p, 0.9, 0.09); tone(t + 0.26, 0.2, 95, 45, 0.6); }
+          else { hiss(t + 0.05, 0.2, 500, 1500, 0.2, 0.15); hiss(t + 0.23, 0.18, 700 * p, 3600 * p, 0.85, 0.11); }
+        }
         // One straight push through the air.
         else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.06, 0.13, 0.55], [0.06, 0.13, 0.55], [0.14, 0.13, 0.65], [0.24, 0.18, 0.85], [0.03, 0.1, 0.65], [0.03, 0.1, 0.75], [0.05, 0.18, 0.95]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }
         // Wood that creaks a little while the string goes back. The shot itself is under 'bow'.
@@ -152,6 +158,10 @@ export class FightSounds {
         if (last) { hiss(t, 0.34, 900 * p, 180, 0.4, 0.02); tone(t, 0.4, 1175, 1170, 0.1, 'triangle'); break; }
         hiss(t, long * 1.25, (300 + 25 * h.n) * p, (1500 + 90 * h.n) * p, 0.5, long * 0.55); tone(t, long, 82 * p, 150 * p, 0.24, 'triangle'); break;
       }
+      // It hums as it spins, turns with a higher note, and rings as the hand stops it.
+      case 'thrown': for (let i = 0; i < 4; i++) hiss(t + i * 0.08, 0.09, 1700 + i * 180, 3000 + i * 180, 0.24 - i * 0.03, 0.03); tone(t, 0.34, 392 * p, 523 * p, 0.09, 'triangle'); break;
+      case 'turned': hiss(t, 0.24, 2900, 1300, 0.22, 0.12); tone(t, 0.26, 523 * p, 440 * p, 0.06, 'triangle'); break;
+      case 'shield-caught': tone(t, 0.13, 210 * p, 80, 0.6); hiss(t, 0.05, 3600, 1300, 0.45, 0.002); tone(t, 0.3, 1046 * p, 1040 * p, 0.13, 'triangle'); tone(t + 0.01, 0.2, 1568 * p, 1560 * p, 0.07, 'triangle'); break;
       case 'tip': tone(t, 0.22, 1568 * p, 1580 * p, 0.17, 'triangle'); tone(t, 0.12, 180 * p, 60, 0.6); hiss(t, 0.05, 6500, 3000, 0.4, 0.001); break;
       // A big bell, whose parts don't quite fit together, as in any bell.
       case 'toll': [[262, 0.5, 1.3], [524, 0.3, 1], [629, 0.2, 0.8], [786, 0.16, 0.7], [1056, 0.12, 0.5]].forEach(([f, v, long]) => tone(t, long!, f!, f! * 0.995, v!)); tone(t, 0.36, 100, 34, 0.9); hiss(t, 0.3, 500, 2200, 0.3, 0.05); break;

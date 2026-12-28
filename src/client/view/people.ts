@@ -101,7 +101,7 @@ const spirit = new THREE.ShaderMaterial({
 /** How far up an item it is held, in tiles, and how long a sword is from there. */
 const GRIP = 0.16; export const BLADE = 1.1;
 /** For those that are longer or shorter. Beside the arm, that is what a swing's marks grow from. */
-export const tipOf = (weapon: string) => (weapon === 'storm_staff' ? 1 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'cloud_staff' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : BLADE);
+export const tipOf = (weapon: string) => (weapon === 'storm_staff' ? 1 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'cloud_staff' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : kinOf(weapon) === 'acorn_shield' ? 0.52 : BLADE);
 /** A sword for both hands is held higher up its long grip, and the other hand is this far below. */
 const HIGHER = 0.2, LOWER = 0.23;
 /** The Silver Staff is held around its middle. */
@@ -197,7 +197,9 @@ function overShoulder(thing: THREE.Object3D, worn: { at: THREE.Vector3; turn: TH
 }
 /** An item as big as the figure is before it is shrunk, held at the middle. */
 const fitted = (shape: THREE.BufferGeometry) => shape.translate(0, -GRIP, 0).scale(1 / SIZE, 1 / SIZE, 1 / SIZE);
-const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : item === 'ramhorn_bow' ? birchBow(false) : ITEM_SHAPES[item](); return solid ? fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -longGrip(item), 0) : solid) : null; };
+const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : item === 'ramhorn_bow' ? birchBow(false) : ITEM_SHAPES[item](); return solid ? kinOf(item) === 'acorn_shield' ? fitted(solid.scale(STRAPPED.size, STRAPPED.size, STRAPPED.size).translate(0, STRAPPED.out, STRAPPED.ahead)) : fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -longGrip(item), 0) : solid) : null; };
+/** A shield in the hand that strikes: a little bigger than on an arm, further out than the fist, and in front of it. */
+const STRAPPED = { size: 1.12, out: 0.1, ahead: 0.09 };
 /** The Wooden Bow's string, in tiles from the hand: how far up and down it is tied, how far behind the hand it rests, and how far it is drawn. */
 export const STRING = { up: 0.58, back: 0.17, pull: 0.32, wide: 0.011 };
 /** How a bow lies on the back: slanted and flat against it, its upper end over the shoulder of the hand that takes it, and the string toward the neck. */
@@ -205,7 +207,9 @@ const SLUNG = { at: new THREE.Vector3(-1.5, 18.2, -10), turn: new THREE.Quaterni
 const SLUNG_LONG = { at: new THREE.Vector3(-6.8, 22, -10), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, 0, 0.95, 'XYZ')).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)) };
 /** The quiver hangs over the bow, with its mouth at the other shoulder, where the hand that draws takes its arrows. */
 const QUIVER = { at: new THREE.Vector3(1.4, 14.6, -13.6), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1, 0, -0.45, 'XYZ')), size: 0.86 };
-const wornAt = (item: ItemId) => (item === 'ramhorn_bow' ? SLUNG_LONG : kinOf(item) === 'willow_bow' ? SLUNG : item === 'storm_staff' ? WORN_STAFF : item === 'edelweiss_spear' ? WORN_SPEAR : kinOf(item) === 'greatsword' ? WORN_LONG : WORN);
+/** A shield lies on the back with its face outward. */
+const WORN_SHIELD = { at: new THREE.Vector3(0, 10.5, -10), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, Math.PI, 0, 'XYZ')) };
+const wornAt = (item: ItemId) => (kinOf(item) === 'acorn_shield' ? WORN_SHIELD : item === 'ramhorn_bow' ? SLUNG_LONG : kinOf(item) === 'willow_bow' ? SLUNG : item === 'storm_staff' ? WORN_STAFF : item === 'edelweiss_spear' ? WORN_SPEAR : kinOf(item) === 'greatsword' ? WORN_LONG : WORN);
 /** Where someone's string is held and where an arrow on it crosses the bow, from where they stand, as they were last drawn. */
 export const nocks = new Map<number, { nock: THREE.Vector3; grip: THREE.Vector3 }>();
 /** Where the heart of someone's Wooden Staff is, from where they stand on the ground, as they were last drawn. Only while it is in their hand. */

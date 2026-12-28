@@ -37,6 +37,8 @@ export const GEAR_ITEMS = {
   harvest_sickle: { name: 'Wooden Sickle', group: 'weapons', wear: 'weapon' },
   acorn_maul: { name: 'Thistle Hammer', group: 'weapons', wear: 'weapon' },
   acorn_shield: { name: 'Acorn Shield', group: 'weapons', wear: 'offhand', shield: true },
+  /** Always a weapon. There is no way to get one yet but the page for trying fights. */
+  silver_shield: { name: 'Silver Shield', group: 'weapons', wear: 'weapon', both: true, shield: true },
   // For doing damage, see features/offhands.ts.
   silver_knives: { name: 'Silver Throwing Knives', group: 'weapons', wear: 'offhand' },
   willow_bow: { name: 'Wooden Bow', group: 'weapons', wear: 'weapon', bow: true },

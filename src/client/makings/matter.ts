@@ -129,5 +129,5 @@ export interface Making { way: Way; material: Material; /** Something else on it
 export const MAKINGS: Readonly<Record<WeaponName, Making>> = {
   fists: { way: 'blunt', material: 'skin' },
   thorn_sword: { way: 'cut', material: 'wood' }, greatsword: { way: 'cut', material: 'wood' }, harvest_sickle: { way: 'cut', material: 'wood' }, acorn_maul: { way: 'blunt', material: 'thistle', hint: 'wood' }, willow_bow: { way: 'arrow', material: 'wood' }, bloom_staff: { way: 'magic', material: 'wood' },
-  moonsliver: { way: 'cut', material: 'silver' }, frostfang: { way: 'cut', material: 'silver' }, edelweiss_spear: { way: 'stab', material: 'silver' }, bellringer: { way: 'blunt', material: 'silver' }, ramhorn_bow: { way: 'arrow', material: 'wood' }, cloud_staff: { way: 'magic', material: 'silver' }, storm_staff: { way: 'blunt', material: 'silver' },
+  moonsliver: { way: 'cut', material: 'silver' }, frostfang: { way: 'cut', material: 'silver' }, edelweiss_spear: { way: 'stab', material: 'silver' }, bellringer: { way: 'blunt', material: 'silver' }, ramhorn_bow: { way: 'arrow', material: 'wood' }, cloud_staff: { way: 'magic', material: 'silver' }, storm_staff: { way: 'blunt', material: 'silver' }, acorn_shield: { way: 'cut', material: 'wood' }, silver_shield: { way: 'cut', material: 'silver' },
 };

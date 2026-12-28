@@ -1,7 +1,7 @@
 // Chains of patches in words. A whole chain is told on what starts it, step by step, because that is what it changes: "When you dash: 1. throws a Fireball for 14 damage. 2. …".
 // The gear that a chain uses says nothing about it. It runs through a chain as features/chains.ts does, so the numbers have all the Efficacy that a chain picks up on its way.
 import { buildFrom, type SlotBuild } from '../../rules/features/build';
-import { ITEMS, type ItemId, type WearSlot } from '../../rules/items';
+import { isShield, ITEMS, type ItemId, type WearSlot } from '../../rules/items';
 import { CHAIN, work, wornOn, type Board, type Link, type Moment, type Spell, type Working } from '../../rules/patchwork';
 import { LIFE, THROW } from '../../rules/features/elements';
 import { FAN, KNIVES } from '../../rules/features/offhands';
@@ -16,7 +16,7 @@ export interface Step { from: number[]; text: string }
 export interface Chain { starts: string; by: WearSlot | null; from: number[]; steps: Step[] }
 
 const STARTS: Record<NonNullable<Link['starts']>, string> = { hits: `Every ${CHAIN.hits}th hit`, kills: 'When an enemy is defeated', hurt: 'When you get hurt' };
-const startOf = (slot: WearSlot, item: ItemId) => (slot === 'boots' ? 'When you dash' : slot === 'weapon' ? 'After a whole Combo' : item === 'acorn_shield' ? 'When you block a hit' : `When you use your ${ITEMS[item].name}`);
+const startOf = (slot: WearSlot, item: ItemId) => (slot === 'boots' ? 'When you dash' : slot === 'weapon' ? 'After a whole Combo' : isShield(item) ? 'When you block a hit' : `When you use your ${ITEMS[item].name}`);
 const tenth = (n: number) => Math.round(n * 10) / 10;
 const listed = (all: readonly string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? '');
 

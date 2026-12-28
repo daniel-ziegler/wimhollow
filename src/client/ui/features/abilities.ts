@@ -4,7 +4,7 @@
 import { KNIVES } from '../../../rules/features/offhands';
 import { knivesLeft } from '../../view/features/offhands';
 import type { AbilityNews, PressSlot } from '../../../rules/features/abilities';
-import { heldIn, isQuiver, itemInfo, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
+import { heldIn, isQuiver, isShield, itemInfo, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
 import { FIREBALL } from '../../../rules/features/fireball';
 import { WEAPONS } from '../../../rules/features/combat';
 import { RUSH, stabsAfter, stabsOf } from '../../../rules/features/spear';
@@ -84,7 +84,7 @@ export const abilities: StartScreen = app => {
   const drop = () => { holding.off = 0; holding.fresh = false; if (fight.charging.delete(game.you)) for (const feature of new Set(Object.values(CHARGED))) app.ask(feature, { hold: false }); };
   /** Whether you hold the shield up. It is up for as long as its button is held, whichever that is. */
   let guards = false;
-  const shielded = () => heldIn(game.worn, 'offhand') === 'acorn_shield';
+  const shielded = () => isShield(heldIn(game.worn, 'offhand'));
   const tellShield = (up: boolean) => app.ask('abilities', { press: 'offhand', dir: 0, up });
   const lower = () => { if (!guards) return; guards = false; fight.lowerShield(performance.now()); tellShield(false); };
   /** Nothing is held up while you lie on the ground, sleep, or have a window or a puzzle open. */
@@ -98,7 +98,7 @@ export const abilities: StartScreen = app => {
     const item = heldIn(game.worn, 'offhand');
     if (!holding.down || !item || fight.isDown || dash.active || clickless() || waitOf(item, now).left > 0 || !canPay(true)) return;
     if (charges()) { if (left === null || holding.at > left) charge(now); }
-    else if (item !== 'acorn_shield' && now - holding.at > HOLD && now - holding.asked > AGAIN) { holding.asked = now; press('offhand', holding.down === 'button' ? null : keyAim(app)); }
+    else if (!isShield(item) && now - holding.at > HOLD && now - holding.asked > AGAIN) { holding.asked = now; press('offhand', holding.down === 'button' ? null : keyAim(app)); }
   };
   const letGo = (button: string) => {
     if (holding.down !== button) return;
@@ -153,7 +153,7 @@ export const abilities: StartScreen = app => {
       if (guards) {
         if (!shielded() || unable()) giveUp();
         // A dash took it down. The server brings it back by itself too, and hears of it again in case it saw that differently.
-        else if (!dash.active && !fight.isUp(game.you)) { fight.raiseShield(now, false); tellShield(true); }
+        else if (!dash.active && !fight.isAway(game.you) && !fight.isUp(game.you)) { fight.raiseShield(now, false); tellShield(true); }
       }
       if (holding.down || holding.off || fight.charging.has(game.you)) {
         // A dash is the way out of charging the spear.
@@ -162,7 +162,7 @@ export const abilities: StartScreen = app => {
         else if (holding.fresh) { holding.fresh = false; if (charges() && !dash.active && waitOf(heldIn(game.worn, 'offhand'), now).left <= 0 && canPay(true)) charge(now); }
       }
       const charged = fight.charging.get(game.you);
-      const { offhand, pendant } = game.worn, shield = offhand === 'acorn_shield', up = shield && fight.isUp(game.you), { boots } = dash, swing = fight.swingLeft(now);
+      const { offhand, pendant } = game.worn, shield = shielded(), up = shield && fight.isUp(game.you), { boots } = dash, swing = fight.swingLeft(now);
       slots.offhand.button.classList.toggle('up', up);
       // A beam has nothing to wait for. Its slot is lit for as long as it is on.
       signs.show('weapon', fight.channels ? { left: 0, every: 0, on: fight.channel } : swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);

@@ -2,7 +2,7 @@
 import type { Adventure } from '../adventure';
 import { CALM, FALLS, REVIVE, wakesAt } from './revive';
 import { STEP_MS, WALK_SPEED } from '../config';
-import { lacksQuiver, type ItemId, type Worn } from '../items';
+import { isShield, lacksQuiver, shieldSlot, wearOf, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
 import { Dens } from './dens';
 import { buildOf, type SlotBuild } from './build';
@@ -18,7 +18,7 @@ import { FIRST_HEALTH, nextHealth } from './health';
 import { IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
 import { blowOf, IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import { powerOf } from './kinds/ranks';
-import { dropShield, GUARD, isRaised, stops } from './shield';
+import { dropShield, GUARD, isAway, isRaised, stops } from './shield';
 import { round } from '../numbers';
 
 /** Whether blows with it neither push nor stop anyone. client/elements.ts says the same. */
@@ -49,7 +49,7 @@ export interface Weapon {
   /** The combo, one after another. time: until the next can begin. contact: when it lands. stagger: how far it brings a foe with a stagger bar toward falling. Imps have none. push: about 6.5 for each tile.
    * reach and arc: instead of the weapon's own. charges: the hit is decided when it lands and not when it begins, because so much can happen before.
    * pull: how far the weight of the swing takes you along, in tiles, or less when an enemy is close. When and which way is in swing-pull.ts. steps: it is a blow of a dash, which begins at once. line and ahead: instead of the weapon's own, and 0 for none. behind: for a `flurry`, everyone they ran past during this blow is hit too, and so many tiles further back. */
-  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; reach?: number; arc?: number; line?: number; ahead?: number; behind?: number; steps?: boolean; charges?: boolean; /** It takes the same time however quick the weapon is. */ steady?: boolean }[];
+  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; reach?: number; arc?: number; line?: number; ahead?: number; behind?: number; steps?: boolean; charges?: boolean; /** It takes the same time however quick the weapon is. */ steady?: boolean; /** The weapon leaves the hand as this lands, see HURLS. */ throws?: boolean }[];
   /** What the right mouse button does with a weapon that takes both hands. It isn't part of the combo, and counts as the move after its last. */
   special?: Weapon['moves'][number];
   /** More blows of the special, one right after another, see `flurry`. They count as the moves after it. */
@@ -139,6 +139,18 @@ export const WEAPONS = {
     { time: 160, contact: 100, damage: 14, stagger: 12, push: 1.8, pull: 0, reach: 3.3, line: 0.8, behind: 0.6, steps: true, charges: true },
     { time: 680, contact: 110, damage: 24, stagger: 24, push: 6, pull: 0, reach: 4, line: 0.95, behind: 0.6, steps: true, charges: true },
   ] },
+  /** With the newer kind of gear a shield is a weapon, safe and heavy: two slashes with its rim, and a bash with all of it. What its right click does is in shield.ts. */
+  acorn_shield: { reach: 1.25, arc: 1.6, most: 6, hearts: 0, from: 3.8, moves: [
+    { time: 340, contact: 145, damage: 5, stagger: 6, push: 2, pull: 0.15 },
+    { time: 340, contact: 150, damage: 5, stagger: 6, push: 2, pull: 0.15 },
+    { time: 780, contact: 340, damage: 12, stagger: 30, push: 8, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
+  ] },
+  /** The same two slashes, and then it flies out, comes back, and hits both ways. How it flies is THROW in shield.ts, and the next strike waits until it is caught. */
+  silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, moves: [
+    { time: 350, contact: 150, damage: 8, stagger: 8, push: 2, pull: 0.15 },
+    { time: 350, contact: 155, damage: 8, stagger: 8, push: 2, pull: 0.15 },
+    { time: 820, contact: 350, damage: 14, stagger: 16, push: 3, pull: 0.2, charges: true, throws: true },
+  ] },
   /** It takes both hands. A slice, two turns of the whole body that run into each other, and after a charge one more all around. How it moves is one curve over all four, with these times in it (client/view/moves/storm-dance.ts), so change both together. Its special is in storm-staff.ts. */
   storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
     { time: 320, contact: 185, damage: 9, stagger: 7, push: 1.4, pull: 0.25, charges: true },
@@ -150,7 +162,7 @@ export const WEAPONS = {
   ], special: { time: 520, contact: 95, damage: 30, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
 /** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */
-const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', cloud_staff: 'bloom_staff', storm_staff: 'greatsword' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
+const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', cloud_staff: 'bloom_staff', storm_staff: 'greatsword', silver_shield: 'acorn_shield' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
 /** A weapon with ways of its own. */
 export type Kin = Exclude<WeaponName, keyof typeof KIN>;
 export function kinOf(name: WeaponName): Kin;
@@ -162,7 +174,7 @@ export type WeaponName = keyof typeof WEAPONS;
 /** One move of a weapon. The one after its combo is its special, and then come the other blows of that. */
 export const moveIn = (name: WeaponName, move: number): Weapon['moves'][number] => { const { moves, special, then }: Weapon = WEAPONS[name]; return moves[move] ?? then?.[move - moves.length - 1] ?? special ?? moves[0]!; };
 /** What someone fights with. */
-export const isWeapon = (name: unknown): name is WeaponName => typeof name === 'string' && Object.hasOwn(WEAPONS, name);
+export const isWeapon = (name: unknown): name is WeaponName => typeof name === 'string' && Object.hasOwn(WEAPONS, name) && (name === 'fists' || wearOf(name as ItemId) === 'weapon');
 export const weaponOf = ({ weapon }: Worn): WeaponName => (isWeapon(weapon) ? weapon : 'fists');
 
 export const HERO = {
@@ -188,6 +200,8 @@ const LATE = 600, SLACK = 0.35;
 export const FROM_DASH = { quick: 1.5, least: 50, lasts: 200 };
 /** The server lets it begin this long after it heard of the dash, because messages arrive unevenly. */
 const DASHED = 1000;
+/** And an answer to a blocked blow this long after its time is over. */
+const ANSWERED = 500;
 /** The sliders in dev mode can make attacks pull this many times as far. */
 export const MOST_PULL = 4;
 /** So much further, in tiles, a swing takes you if that is what it needs to hit whoever you aim at. Never more, because a dash with every swing is too much. */
@@ -215,6 +229,7 @@ interface Hero {
   bites: { steps: number; x: number; z: number; dir: number; by: ImpKind; rank: number; imp: number }[];
   /** Whether the last news about imps had none in it. */
   alone: boolean;
+  /** Until when a blow can answer the one that their shield stopped. */ answers: number;
   /** What everyone was last told this person fights with. */
   weapon: WeaponName;
   /** What their board makes of it, and whether the shield cut their last blow short. */
@@ -238,6 +253,10 @@ export const STRUCK: ((adventure: Adventure, struck: Struck) => void)[] = [];
 export const EMPTY_HANDED = new WeakSet<Player>();
 /** What a weapon does that isn't a blow, called when its attack begins. at: where the mouse points, or null without one. quick: 1.2 is 20% quicker. move: which one of its combo. */
 export const CASTS: { [W in WeaponName]?: (adventure: Adventure, player: Player, at: { x: number; z: number } | null, quick: number, dir: number, move: number) => void } = {};
+/** Moves that throw the weapon itself, called as it leaves the hand. */
+export const HURLS: { [W in WeaponName]?: (adventure: Adventure, player: Player, dir: number, blow: Blow, move: number) => void } = {};
+/** Catches what they threw if it is nearly back, because messages arrive unevenly. Returns whether they have it. */
+export const CATCHES: { now: (adventure: Adventure, player: Player) => boolean } = { now: () => true };
 /** Called once for each swing after that, also for one that hit nobody. */
 export const SWUNG: ((adventure: Adventure, swing: Omit<Struck, 'who'>) => void)[] = [];
 
@@ -277,14 +296,14 @@ class Fight {
   hero(player: Player): Hero {
     const key = this.adventure.key(player);
     let hero = this.heroes.get(key);
-    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, mendAt: this.adventure.now + HERO.mend, move: -1, free: 0, again: 0, dashes: player.dashes, ahead: false, leaps: 0, bites: [], alone: false, weapon: 'fists', quick: 1, big: 1, cut: false, flurry: [], began: { x: 0, z: 0 }, blow: null, look: null });
+    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, mendAt: this.adventure.now + HERO.mend, move: -1, free: 0, again: 0, dashes: player.dashes, ahead: false, leaps: 0, answers: 0, bites: [], alone: false, weapon: 'fists', quick: 1, big: 1, cut: false, flurry: [], began: { x: 0, z: 0 }, blow: null, look: null });
     return hero;
   }
   /** The most health someone has of their own. It is saved. */
   private own(player: Player): number { return Number(this.adventure.recall(`combat:health:${this.adventure.key(player)}`) ?? HERO.health); }
   /** With what their weapon and their outfit add. */
   private most(player: Player): number {
-    const { adventure } = this, worn = wornBy(adventure, player), gear = adventure.gear ? buildOf(adventure, player).health + (worn.offhand === 'acorn_shield' ? GUARD.health : 0) : 0;
+    const { adventure } = this, worn = wornBy(adventure, player), gear = adventure.gear ? buildOf(adventure, player).health + (shieldSlot(worn) ? GUARD.health : 0) : 0;
     return nextHealth(this.own(player), WEAPONS[weaponOf(worn)].hearts + outfitHearts(adventure, player)) + gear;
   }
   /** Sees whether their greatest health has changed. A new heart is full, and one that goes takes only what no longer fits. */
@@ -347,7 +366,7 @@ class Fight {
     if (player.dashes !== hero.dashes) { hero.dashes = player.dashes; if (!hero.ahead) this.breaksOff(hero, now); hero.ahead = false; }
     else if (hero.ahead && !adventure.dashComes(player)) hero.ahead = false;
     const { blow } = hero;
-    if (blow && now >= blow.at && !(blow.dashes && player.lunge.left > player.lunge.later + 0.15 && now < blow.at + 150)) { hero.blow = null; if (blow.run) blow.run(); else this.strike(player, blow.dir, blow.seen + now - blow.at, blow.weapon, blow.move, blow.to && this.by(player, blow.to)); }
+    if (blow && now >= blow.at && !(blow.dashes && player.lunge.left > player.lunge.later + 0.15 && now < blow.at + 150)) { hero.blow = null; const name = weaponOf(wornBy(adventure, player)), hurl = blow.move.throws ? HURLS[name] : undefined; if (blow.run) blow.run(); else if (hurl) hurl(adventure, player, blow.dir, blow.move, WEAPONS[name].moves.length - 1); else this.strike(player, blow.dir, blow.seen + now - blow.at, blow.weapon, blow.move, blow.to && this.by(player, blow.to)); }
     const [next] = hero.flurry;
     if (next && now >= next.at && !hero.blow) { hero.flurry.shift(); this.stab(player, next); }
     for (const bite of hero.bites) if (--bite.steps <= 0) this.bite(player, hero, bite);
@@ -379,9 +398,9 @@ class Fight {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
     if (hero.downUntil || player.dodge || now < hero.safeUntil) return false;
     if (foe !== undefined && adventure.gear) {
-      const stopped = now < hero.free && !hero.cut ? null : stops(adventure, player, this.looks(player), dir, buildOf(adventure, player).slots.offhand?.quicker ?? 1);
+      const stopped = now < hero.free && !hero.cut ? null : stops(adventure, player, this.looks(player), dir, buildOf(adventure, player).slots[shieldSlot(wornBy(adventure, player)) ?? 'offhand']?.quicker ?? 1);
       if (stopped) adventure.news('guard', { block: player.id, dir: round(dir), clean: stopped === 'clean' });
-      if (stopped === 'clean') { hero.safeUntil = now + HERO.safe; for (const heard of BLOCKED) heard(adventure, player, foe, dir); return false; }
+      if (stopped === 'clean') { hero.safeUntil = now + HERO.safe; hero.answers = now + GUARD.answers + ANSWERED; for (const heard of BLOCKED) heard(adventure, player, foe, dir); return false; }
       if (stopped) { damage = Math.ceil(damage * GUARD.half); push *= GUARD.half; }
     }
     damage = this.sheltered(player, damage);
@@ -434,16 +453,20 @@ class Fight {
   private breaksOff(hero: Hero, now: number) { hero.move = -1; hero.free = Math.min(hero.free, now); hero.again = Math.min(hero.again, now); hero.blow = null; hero.flurry = []; hero.leaps = now + DASHED; }
 
   /** first: they pressed too late for the combo to go on, see `hurry`. pull: how far the swing will have taken them once it lands, along x and z. Those steps are still on their way. */
-  punch(player: Player, dir: number, seen: number, pull: readonly [number, number] = [0, 0], at: { x: number; z: number } | null = null, first = false, leaps = false) {
+  punch(player: Player, dir: number, seen: number, pull: readonly [number, number] = [0, 0], at: { x: number; z: number } | null = null, first = false, leaps = false, answers = false) {
     const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(wornBy(adventure, player)), weapon: Weapon = WEAPONS[name];
     if (leaps && !hero.ahead && adventure.dashComes(player)) { this.breaksOff(hero, now); hero.ahead = true; }
     const out = leaps && now < hero.leaps;
     // Presses can arrive unevenly, so one may come a little early.
-    if (hero.downUntil || now < hero.free - 120 || lacksQuiver(wornBy(adventure, player)) || EMPTY_HANDED.has(player)) return;
-    const next = !(first && weapon.hurry) && now <= hero.free + HERO.chain ? (hero.move + 1) % weapon.moves.length : 0;
+    if (hero.downUntil || now < hero.free - 120 || lacksQuiver(wornBy(adventure, player)) || EMPTY_HANDED.has(player) || (isAway(adventure, player) && !CATCHES.now(adventure, player))) return;
+    // Out of the block it goes at once, and after a clean one straight to the last blow.
+    const slot = shieldSlot(wornBy(adventure, player)), raised = isRaised(adventure, player), answer = answers && slot === 'weapon' && now < hero.answers;
+    const next = answer ? weapon.moves.length - 1 : !(first && weapon.hurry) && now <= hero.free + HERO.chain ? (hero.move + 1) % weapon.moves.length : 0;
     if (!next && now < hero.again - 120) return;
+    if (answer) hero.answers = 0;
+    const guards = !raised ? 1 : slot !== 'weapon' ? GUARD.swings : answer || now > hero.free + GUARD.calm - 100 ? GUARD.out : 1;
     hero.move = next;
-    const move = weapon.moves[next]!, quick = hero.quick * (isRaised(adventure, player) ? GUARD.swings : 1) * (out ? FROM_DASH.quick : 1), begins = Math.max(now, hero.free, next ? 0 : hero.again);
+    const move = weapon.moves[next]!, quick = hero.quick * guards * (out ? FROM_DASH.quick : 1), begins = Math.max(now, hero.free, next ? 0 : hero.again);
     hero.leaps = 0;
     hero.free = begins + move.time / quick; hero.again = begins + Math.max(move.time, weapon.pause ?? 0) / quick; hero.cut = false;
     hero.look = { dir, x: player.x, z: player.z };
@@ -538,6 +561,16 @@ class Fight {
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most).forEach(o => o.hit());
     if (adventure.gear) for (const heard of SWUNG) heard(adventure, swing);
   }
+
+  /** What they threw meets someone: a blow of their main hand, only further away. */
+  hurled(player: Player, who: Imp | Foe, dir: number, { damage: usual, stagger, push }: Blow, move: number) {
+    const { adventure } = this, piece = buildOf(adventure, player).slots.weapon, damage = round(usual * this.might(player));
+    this.hero(player).healAt = Math.max(this.hero(player).healAt, adventure.now + HERO.rest);
+    if ('kind' in who) this.hit(player, who, dir, { damage, push }, true, isCalm(piece)); else who.hit(player, damage, dir, piece?.ethereal ? 0 : stagger, true);
+    for (const heard of STRUCK) heard(adventure, { player, who, damage, dir, move });
+  }
+  /** It is back in their hand, which ends that swing. */
+  caught(player: Player, dir: number, damage: number, move: number) { for (const heard of SWUNG) heard(this.adventure, { player, dir, damage: round(damage * this.might(player)), move }); }
 
   /** Cuts whoever is this near, all around. meets: what the blade does to one that stands this way, or null if it isn't there just now. Returns what landed, and whoever calls this tells STRUCK. */
   cleave(player: Player, reach: number, meets: (who: Imp | Foe, way: number) => Blow | null): Struck[] {
@@ -697,6 +730,9 @@ export const cleave = (adventure: Adventure, player: Player, reach: number, meet
 export const flurry = (adventure: Adventure, player: Player, dir: number, moves: readonly number[], lasts: (move: number, next: number) => number, holds: (move: number, quick: number) => number): boolean => fightIn(adventure).flurry(player, dir, moves, lasts, holds);
 /** Hits one enemy from afar. It never hurts people. */
 export const zap = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow) => { fightIn(adventure).zap(player, who, dir, blow); };
+/** For features/shield-throw.ts: see Fight. */
+export const hurled = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow, move: number) => { fightIn(adventure).hurled(player, who, dir, blow, move); };
+export const caught = (adventure: Adventure, player: Player, dir: number, damage: number, move: number) => { fightIn(adventure).caught(player, dir, damage, move); };
 /** Ends a blow of theirs that hasn't landed. */
 export const cutShort = (adventure: Adventure, player: Player) => { fightIn(adventure).cutShort(player); };
 /** Ends the swing that would have gone on until then, so that the next can begin at once. */
@@ -706,7 +742,7 @@ let using: SlotBuild | null = null;
 /** An enemy lost health to someone, and holds it against them. Whatever goes through a blow, a blast or zap() is counted already. */
 export function resent(adventure: Adventure, player: Player, foe: number, damage: number, far: boolean) {
   const { slots } = buildOf(adventure, player), piece = using ?? (far ? slots.pendant : slots.weapon);
-  grudgesOf(adventure).add(player, foe, damage * (piece?.grudge ?? 1) * (!far && slots.offhand?.item === 'acorn_shield' ? GRUDGE.shielded : GRUDGE.damage));
+  grudgesOf(adventure).add(player, foe, damage * (piece?.grudge ?? 1) * (isShield(slots.weapon?.item ?? null) || (!far && isShield(slots.offhand?.item ?? null)) ? GRUDGE.shielded : GRUDGE.damage));
 }
 /** Takes an enemy away without a drop. */
 export const removeImp = (adventure: Adventure, imp: Imp) => { fightIn(adventure).imps.all.delete(imp.id); };
@@ -756,11 +792,11 @@ export const enemiesNear = (adventure: Adventure, at: { x: number; z: number }, 
 export const combat: Feature = {
   step(adventure) { fightIn(adventure).step(); },
   joined(adventure, player) { fightIn(adventure).joined(player); },
-  ask(adventure, player, { punch, seen, pull, at, first, leaps, aim: turned }) {
+  ask(adventure, player, { punch, seen, pull, at, first, leaps, answers, aim: turned }) {
     if (typeof turned === 'number' && Number.isFinite(turned)) { fightIn(adventure).turnTo(player, wrap(turned)); return; }
     if (typeof punch !== 'number' || !Number.isFinite(punch) || typeof seen !== 'number' || !Number.isFinite(seen)) return;
     const far = Array.isArray(pull) && pull.length === 2 && pull.every(n => typeof n === 'number' && Number.isFinite(n)) ? [pull[0] as number, pull[1] as number] as const : undefined;
     const aim = Array.isArray(at) && at.length === 2 && at.every(n => typeof n === 'number' && Number.isFinite(n)) ? { x: at[0] as number, z: at[1] as number } : null;
-    fightIn(adventure).punch(player, wrap(punch), seen, far, aim, first === true, leaps === true);
+    fightIn(adventure).punch(player, wrap(punch), seen, far, aim, first === true, leaps === true, answers === true);
   },
 };

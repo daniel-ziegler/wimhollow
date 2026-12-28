@@ -12,7 +12,7 @@ import { spawnFoe } from '../src/rules/features/combat';
 import { lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId, WearSlot } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
-import { cellsOf, pack, settle, unpack, work, wornIn, wornOn } from '../src/rules/patchwork';
+import { PIECES, cellsOf, pack, settle, unpack, work, wornIn, wornOn } from '../src/rules/patchwork';
 import { World } from '../src/rules/world';
 
 type Row = readonly [item: ItemId, x: number, y: number, turn: number];
