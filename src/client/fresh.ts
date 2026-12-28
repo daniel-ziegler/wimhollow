@@ -34,6 +34,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'calm-radiance', name: 'Radiance: no more floating balls of light', line: 'Hold left click. Hits with Radiance no longer send off golden balls. The small suns that count its stacks and the rings of light are as before.', feel: 'moonsliver,-,yellow_pendant,leather_boots,board.only_radiance', fight: 'still' },
   { id: 'calm-hits', name: 'Hits: your settings, with far fewer particles', line: 'Hold left click. Hits are now small, quick splinters with only a few pieces, and weapons hardly slow down in an enemy. It is so for every weapon and everywhere in the game.', feel: 'frostfang,-,-,leather_boots', fight: 'still' },
   { id: 'wood-smash', name: 'Wooden Sword: the first smash is back', line: 'Hold left click. The third strike is the overhead smash as it was at first, with its own timing. Only the head still stays more on the enemy.', feel: 'thorn_sword,-,yellow_pendant,leather_boots', fight: 'still', tests: 'running', said: 'The wooden sword overhead smash animation got much worse than it was before. Revert that to the original' },
   { id: 'sword-leap', name: 'Wooden Sword: right click leaps in with a stab', line: 'PRESS toward an enemy that is a few steps away. You leap to it and stab, and can go on with left click at once. Ready again after 3 seconds.', feel: 'thorn_sword,-,yellow_pendant,leather_boots', fight: 'apart', tests: 'done' },
