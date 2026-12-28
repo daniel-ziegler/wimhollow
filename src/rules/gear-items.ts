@@ -56,6 +56,7 @@ export const GEAR_ITEMS = {
   fireball_patch: { name: 'Fireball', group: 'weapons' }, bolt_patch: { name: 'Lightning Bolt', group: 'weapons' }, healing_patch: { name: 'Healing Light', group: 'weapons' }, knife_patch: { name: 'Throwing Knives', group: 'weapons' },
   wind_patch: { name: 'Wind Patch', group: 'weapons' }, shadow_patch: { name: 'Shadow Patch', group: 'weapons' }, radiance_patch: { name: 'Radiance Patch', group: 'weapons' },
   // These change what elements do on enemies.
+  friendship_braid: { name: 'Friendship Braid', group: 'weapons' },
   acorn_cup: { name: 'Acorn Cup', group: 'weapons' }, honey_drop: { name: 'Honey Drop', group: 'weapons' }, tinderbox: { name: 'Tinderbox', group: 'weapons' }, night_owl: { name: 'Night Owl', group: 'weapons' },
   buckle: { name: 'Buckle', group: 'weapons' },
   forked_twig: { name: 'Forked Twig', group: 'weapons' },
@@ -286,6 +287,7 @@ export const GEAR_RECIPES = {
   bead_string: { makes: 'bead_string', needs: { glow_gem: 1, stone: 2, reed: 2 } },
   bead_corner: { makes: 'bead_corner', needs: { glow_gem: 1, stone: 2, reed: 2 } },
   // What changes elements, and what counts them.
+  friendship_braid: { makes: 'friendship_braid', needs: { reed: 4, soft_fur: 2, amber: 2, blue_amber: 1 } },
   acorn_cup: { makes: 'acorn_cup', needs: { birch_wood: 2, bark_curl: 1, reed: 1 } },
   honey_drop: { makes: 'honey_drop', needs: { beeswax: 3, glow_gem: 1 } },
   tinderbox: { makes: 'tinderbox', needs: { birch_wood: 2, stone: 4, amber: 1 } },

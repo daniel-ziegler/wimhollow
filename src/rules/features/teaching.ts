@@ -124,7 +124,7 @@ export const teaching: Feature = {
     // On the longer trail that waits until its end.
     if (!isIntro(adventure)) for (const [part, recipe] of PARTS) {
       // Whoever knows the Fireball had an ember, even if it is used up by now.
-      if (!adventure.knows(recipe) && (recipe === 'canoe' && adventure.knows('fireball_patch') || [...adventure.players.values()].some(p => adventure.bag(p)[part]))) adventure.learn(recipe);
+      if (!adventure.knows(recipe) && ((recipe === 'canoe' || recipe === 'friendship_braid') && adventure.knows('fireball_patch') || [...adventure.players.values()].some(p => adventure.bag(p)[part]))) adventure.learn(recipe);
     }
   },
 };

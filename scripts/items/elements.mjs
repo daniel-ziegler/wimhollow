@@ -15,8 +15,19 @@ const LOOKS = {
   shadow: { felt: '#5b3788', rim: '#3a2159', sign: `<path d="M148 6a38 38 0 1 0 18 62a31 31 0 1 1-18-62Z" fill="#a65fe0"/>` },
   radiance: { felt: '#f6c343', rim: '#d9992b', sign: `<path d="M128 6l11 22 23-11-4 25 25 3-18 17 14 20H77l14-20-18-17 25-3-4-25 23 11Z" fill="#ffe27a"/><circle cx="128" cy="58" r="20" fill="#fff6cf"/>` },
 };
+/** Two threads that go over and under each other, with a knot and loose ends at both sides. */
+const braid = colors => {
+  const at = (x, s) => 62 + s * 17 * Math.sin((x - 40) / 176 * 3 * Math.PI), way = (from, to, s) => Array.from({ length: 13 }, (_, i) => { const x = from + (to - from) * i / 12; return `${i ? 'L' : 'M'}${x.toFixed(1)} ${at(x, s).toFixed(1)}`; }).join('');
+  const piece = (from, to, k) => `<path d="${way(from, to, k ? -1 : 1)}" fill="none" stroke-width="27" stroke-linecap="butt"/><path d="${way(from - 1, to + 1, k ? -1 : 1)}" fill="none" stroke="${colors[k]}" stroke-width="15" stroke-linecap="butt"/>`, part = 176 / 6;
+  // At every crossing the other thread is on top.
+  const pieces = Array.from({ length: 6 }, (_, i) => { const top = Math.floor((i + 1) / 2) % 2; return [1 - top, top].map(k => piece(40 + i * part, 40 + (i + 1) * part, k)).join(''); }).join('');
+  const ends = [-1, 1].map(s => { const x = 128 + s * 92; return colors.map((c, k) => `<path d="M${x} 62l${s * 26} ${k ? 16 : -16}" stroke-width="20"/><path d="M${x} 62l${s * 26} ${k ? 16 : -16}" stroke="${c}" stroke-width="9"/>`).join('') + `<circle cx="${x}" cy="62" r="13" fill="#ffe9b0"/>`; }).join('');
+  // The dot at the top leaves room for the outline, which the felt would cut off otherwise.
+  return `<path d="M128 14v1" stroke="none"/>${pieces}${ends}`;
+};
 /** Those that change what elements do: more stacks, friends, and another way to burn. */
 const PLAIN = {
+  friendship_braid: { felt: '#f4b6bc', rim: '#cf7f8c', sign: braid(['#f0743a', '#6cc7bd']) },
   acorn_cup: { felt: '#c98a5a', rim: '#96603f', sign: `<path d="M74 40c4 40 26 56 54 56s50-16 54-56Z" fill="#a0683c"/><path d="M90 58h76M100 76h56" stroke="${THREAD}" stroke-width="4" stroke-dasharray="9 7"/><path d="M70 40h116" stroke-width="16" stroke="${INK}"/><path d="M72 40h112" stroke="#c99a63" stroke-width="7"/>` },
   honey_drop: { felt: '#f0a530', rim: '#c9781c', sign: `<path d="M128 8c16 28 34 42 34 62a34 34 0 0 1-68 0c0-20 18-34 34-62Z" fill="#ffc23d"/><path d="M112 72c0 10 5 16 13 18" fill="none" stroke="#fff3c0" stroke-width="6"/>` },
   night_owl: { felt: '#4d4680', rim: '#2f2a52', sign: `<path d="M80 10c8 12 20 16 48 16s40-4 48-16c8 22 8 50-4 72H84C72 60 72 32 80 10Z" fill="#8470b8"/><circle cx="108" cy="52" r="17" fill="#ffd257"/><circle cx="148" cy="52" r="17" fill="#ffd257"/><circle cx="108" cy="52" r="5" fill="#2a1c2e"/><circle cx="148" cy="52" r="5" fill="#2a1c2e"/><path d="M122 66h12l-6 11Z" fill="#f29a3a"/>` },
