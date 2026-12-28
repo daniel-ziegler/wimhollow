@@ -17,6 +17,8 @@ export const FRESH = SLOTS;
 export const WAND = SLOTS + 1;
 /** How long something you found stays there before it goes where it belongs, unless you hold it. */
 export const FOUND_MS = 8000;
+/** The same for what you just crafted, also while you hold it, because it is in your hand by itself. Tobias asked for a minute. */
+export const MADE_MS = 60_000;
 /** The bar only points at stacks of items, see slots.ts: they are counted in the bag, and the slot of an item that ran out is empty again. */
 export interface Packed extends Slots {
   chosen: readonly RecipeId[];
@@ -26,26 +28,28 @@ export interface Packed extends Slots {
   placed: readonly ItemId[];
   /** Whether they ever took something off the ground. Until then the button shows them how. */
   taken: boolean;
-  /** What this person just crafted or found. It has a slot of its own beside the bar, which nothing else ever fills, until they use it up, move it or craft something else. */
+  /** What this person just crafted or found. It has a slot of its own beside the bar, which nothing else ever fills, until they use it up, move it, craft something else or its time is up. */
   fresh: ItemId | null;
-  /** When that leaves the slot by itself, for something found. What they crafted stays. */
+  /** When that leaves the slot by itself. */
   until: number | null;
+  /** Whether they crafted it, and didn't find it. */
+  crafted: boolean;
 }
 /** What everyone knows from the start in a world with gear isn't new to anybody. */
-const NOTHING_YET = (adventure: Adventure): Packed => ({ bar: EMPTY_BAR, part: [], chosen: [], old: adventure.gear ? KNOWN : [], placed: [], taken: false, fresh: null, until: null });
+const NOTHING_YET = (adventure: Adventure): Packed => ({ bar: EMPTY_BAR, part: [], chosen: [], old: adventure.gear ? KNOWN : [], placed: [], taken: false, fresh: null, until: null, crafted: false });
 const noteOf = (adventure: Adventure, player: Player) => `bag:${adventure.key(player)}`;
 function read(adventure: Adventure, player: Player): Packed | null {
-  const kept = adventure.recall(noteOf(adventure, player)) as { bar?: unknown[]; part?: unknown[]; chosen?: unknown[]; old?: unknown[]; placed?: unknown[]; taken?: unknown; fresh?: unknown; until?: unknown } | undefined;
+  const kept = adventure.recall(noteOf(adventure, player)) as { bar?: unknown[]; part?: unknown[]; chosen?: unknown[]; old?: unknown[]; placed?: unknown[]; taken?: unknown; fresh?: unknown; until?: unknown; crafted?: unknown } | undefined;
   if (!kept) return null;
   // Bars saved before this was kept: whoever had something loose took it from somewhere.
   const taken = kept.taken ?? [...(kept.bar ?? []), ...(kept.placed ?? []), ...listItems(adventure.bag(player)).map(([item]) => item)].some(item => isItemId(item) && isLoose(item));
   // Skips items and recipes that this version of the game doesn't know.
   // With gear, tools have slots of their own, so they leave the bars saved before that. They are still in the bag.
-  return { bar: EMPTY_BAR.map((_, i) => { const item = kept.bar?.[i]; return isItemId(item) && !(adventure.gear && toolSlotOf(item)) ? item : null; }), part: (kept.part ?? []).filter((slot): slot is number => typeof slot === 'number'), chosen: (kept.chosen ?? []).filter(isRecipeId), old: (kept.old ?? []).filter(isRecipeId), placed: (kept.placed ?? []).filter(isItemId), taken: taken === true, fresh: isItemId(kept.fresh) && !hasPlace(adventure.gear, kept.fresh) ? kept.fresh : null, until: typeof kept.until === 'number' ? kept.until : null };
+  return { bar: EMPTY_BAR.map((_, i) => { const item = kept.bar?.[i]; return isItemId(item) && !(adventure.gear && toolSlotOf(item)) ? item : null; }), part: (kept.part ?? []).filter((slot): slot is number => typeof slot === 'number'), chosen: (kept.chosen ?? []).filter(isRecipeId), old: (kept.old ?? []).filter(isRecipeId), placed: (kept.placed ?? []).filter(isItemId), taken: taken === true, fresh: isItemId(kept.fresh) && !hasPlace(adventure.gear, kept.fresh) ? kept.fresh : null, until: typeof kept.until === 'number' ? kept.until : null, crafted: kept.crafted === true || (kept.crafted === undefined && kept.until == null && isItemId(kept.fresh)) };
 }
 function write(adventure: Adventure, player: Player, { bar, part, chosen, old, placed, taken, ...rest }: Packed) {
   const fresh = rest.fresh && adventure.bag(player)[rest.fresh] ? rest.fresh : null;
-  const kept = { bar: [...bar], part: [...part], chosen: [...chosen], old: [...old], placed: [...placed], taken, fresh, until: fresh ? rest.until : null };
+  const kept = { bar: [...bar], part: [...part], chosen: [...chosen], old: [...old], placed: [...placed], taken, fresh, until: fresh ? rest.until : null, crafted: fresh !== null && rest.crafted };
   adventure.remember(noteOf(adventure, player), kept);
   adventure.news('bag', kept, player);
 }
@@ -97,7 +101,7 @@ function hold(adventure: Adventure, player: Player, item: ItemId | null) {
 /** Empties the slot for what is new. What was in it gets an empty one in the bar, or else is only in the bag. */
 function putAway(adventure: Adventure, player: Player, kept: Packed): Packed {
   const slots = kept.fresh && fills(adventure.gear)(kept.fresh) ? place(adventure.bag(player), kept, kept.fresh) : kept;
-  return { ...kept, bar: slots.bar, part: slots.part, fresh: null, until: null };
+  return { ...kept, bar: slots.bar, part: slots.part, fresh: null, until: null, crafted: false };
 }
 /** Someone crafted this. It goes into the slot for what is new and into their hand, but what has a place of its own goes there at once. */
 export function justMade(adventure: Adventure, player: Player, item: ItemId) {
@@ -105,7 +109,7 @@ export function justMade(adventure: Adventure, player: Player, item: ItemId) {
   // Nobody has to gather for it any more.
   const chosen = kept.chosen.filter(id => RECIPES[id].makes !== item);
   if (hasPlace(adventure.gear, item)) { write(adventure, player, { ...kept, chosen }); return; }
-  write(adventure, player, { ...(kept.fresh === item ? kept : putAway(adventure, player, kept)), chosen, fresh: item, until: null });
+  write(adventure, player, { ...(kept.fresh === item ? kept : putAway(adventure, player, kept)), chosen, fresh: item, until: adventure.now + MADE_MS, crafted: true });
   adventure.news('bag', { crafted: item }, player);
 }
 /**
@@ -116,8 +120,8 @@ export function justFound(adventure: Adventure, player: Player, item: ItemId) {
   const kept = read(adventure, player) ?? NOTHING_YET(adventure);
   // The first seed is shown big instead.
   if (seen.get(player)?.[item] || kept.bar.includes(item) || !fills(adventure.gear)(item) || (item === 'gem_seed' && !kept.placed.includes(item))) return;
-  if (kept.fresh && (kept.until === null || handSlots.get(player) === FRESH)) return;
-  write(adventure, player, { ...(kept.fresh === item ? kept : putAway(adventure, player, kept)), fresh: item, until: adventure.now + FOUND_MS });
+  if (kept.fresh && (kept.crafted || handSlots.get(player) === FRESH)) return;
+  write(adventure, player, { ...(kept.fresh === item ? kept : putAway(adventure, player, kept)), fresh: item, until: adventure.now + FOUND_MS, crafted: false });
 }
 
 export const bag: Feature = {
@@ -133,15 +137,17 @@ export const bag: Feature = {
     // Bars saved while an item that ran out still kept its slot.
     if (kept) { const slots = tidy(items, kept); if (slots !== kept) { kept = { ...kept, bar: slots.bar, part: slots.part }; write(adventure, player, kept); } }
     if (kept && before) write(adventure, player, { ...kept, old: RECIPE_IDS.filter(id => adventure.knows(id)) });
-    else if (kept) adventure.news('bag', { bar: [...kept.bar], part: [...kept.part], chosen: [...kept.chosen], old: [...kept.old], placed: [...kept.placed], taken: kept.taken, fresh: kept.fresh, until: kept.until }, player);
+    else if (kept) adventure.news('bag', { bar: [...kept.bar], part: [...kept.part], chosen: [...kept.chosen], old: [...kept.old], placed: [...kept.placed], taken: kept.taken, fresh: kept.fresh, until: kept.until, crafted: kept.crafted }, player);
     else if (listItems(items).length) write(adventure, player, { ...NOTHING_YET(adventure), ...settled(adventure, items, NO_SLOTS, {}), taken: listItems(items).some(([item]) => isLoose(item)) });
-    else adventure.news('bag', { bar: [...EMPTY_BAR], part: [], chosen: [], old: [...NOTHING_YET(adventure).old], placed: [], taken: false, fresh: null, until: null }, player);
+    else adventure.news('bag', { bar: [...EMPTY_BAR], part: [], chosen: [], old: [...NOTHING_YET(adventure).old], placed: [], taken: false, fresh: null, until: null, crafted: false }, player);
   },
   left(adventure, player) { hold(adventure, player, null); },
   step(adventure) {
     for (const player of adventure.players.values()) {
-      const { until } = (adventure.recall(noteOf(adventure, player)) ?? {}) as { until?: number | null };
-      if (until && adventure.now >= until && handSlots.get(player) !== FRESH) { const kept = read(adventure, player); if (kept) write(adventure, player, putAway(adventure, player, kept)); }
+      const { fresh, until, crafted } = (adventure.recall(noteOf(adventure, player)) ?? {}) as { fresh?: ItemId | null; until?: number | null; crafted?: boolean };
+      // Saved while what they crafted stayed for good: its minute begins now.
+      if (fresh && !until) { const kept = read(adventure, player); if (kept?.fresh) write(adventure, player, { ...kept, until: adventure.now + MADE_MS }); }
+      if (until && adventure.now >= until && (crafted || handSlots.get(player) !== FRESH)) { const kept = read(adventure, player); if (kept) write(adventure, player, putAway(adventure, player, kept)); }
       const items = adventure.bag(player), before = seen.get(player);
       if (!before || items === before) continue;
       seen.set(player, items);
