@@ -19,7 +19,7 @@ if (TEST !== null) { const asked = new URLSearchParams(location.search).get('bow
 interface Way { arms: 'sleeves' | 'hands'; size: number; grows: number; bends: number; pulls: number; sinks: number; squash: number; leans: number; kicks: number; pops: number; whips: number; springs: number; flings: number }
 const WAYS: Record<Exclude<BowWay, 'today'>, Way> = {
   poses: { arms: 'sleeves', size: 1.05, grows: 0.08, bends: 1.7, pulls: 1.12, sinks: 4, squash: 0.13, leans: 0.14, kicks: 3, pops: 0.16, whips: 0.3, springs: 0.6, flings: 0.17 },
-  hands: { arms: 'hands', size: 1.08, grows: 0.12, bends: 1.8, pulls: 1.25, sinks: 3.4, squash: 0.17, leans: 0.05, kicks: 2.4, pops: 0.2, whips: 0.34, springs: 0.7, flings: 0.05 },
+  hands: { arms: 'hands', size: 1.08, grows: 0.12, bends: 1.8, pulls: 1.25, sinks: 2.4, squash: 0.13, leans: 0.05, kicks: 1.4, pops: 0.12, whips: 0.34, springs: 0.7, flings: 0 },
   bow: { arms: 'sleeves', size: 1.22, grows: 0.2, bends: 2.3, pulls: 1.2, sinks: 2.2, squash: 0.08, leans: 0, kicks: 0.8, pops: 0.09, whips: 0.42, springs: 1, flings: 0.13 },
 };
 const knobs = (item: 'willow_bow' | 'ramhorn_bow') => tuned(item, 'New ways of the bow', { weight: 1, power: 1, lean: 1, big: 1, bend: 1 }, { weight: ['How heavy the draw is', 0, 2], power: ['Power of the release', 0, 2], lean: ['Body leans back', 0, 2.5], big: ['Size of the bow', 0.7, 1.5], bend: ['How far the bow bends', 0, 1.6] });
