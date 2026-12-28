@@ -3,7 +3,7 @@ import { BOOK, CARD_MS, cookbook, cookSign, howToCook, knowsDish, mixOf, roseTex
 import { linesOfFood } from '../item-effects';
 import { TRY } from '../../address';
 import { boostOf } from '../../../rules/cooks';
-import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, FLIP, INGREDIENTS, isDishId, isIngredient, isPart, isPlatter, isShining, missingFrom, mixKey, pairOf, plainPart, PLATTERS, POT, type Book, type DishId, type Ingredient, type Part } from '../../../rules/dishes';
+import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, FLIP, INGREDIENTS, isDishId, isIngredient, isPart, isPlatter, isRareIngredient, isShining, missingFrom, mixKey, pairOf, plainPart, PLATTERS, POT, type Book, type DishId, type Ingredient, type Part } from '../../../rules/dishes';
 import { BASICS, WITH_STEP } from '../../../rules/recipe-book';
 import { isSpice, SPICE_IDS, SPICES, spiceText, type SpiceId } from '../../../rules/spices';
 import { beside, can, LONGER, MADE, SEASONS_FROM, SINCE, STATION, stepOf, type How } from '../../../rules/station';
@@ -79,7 +79,7 @@ export const cooking: StartScreen = app => {
   const seasons = () => mix.length === POT && step() >= SEASONS_FROM && !dudNow();
   const dudNow = () => mix.length === POT && book.tried.includes(mixKey(mix.map(plainPart)));
   /** The plants that you have, and others in pale after them until a row is full. What you just used up keeps its place. */
-  const plants = () => { const have = INGREDIENTS.filter(id => game.bag[id]); return [...have, ...INGREDIENTS.filter(id => !game.bag[id] && id !== 'starlit_fruit').slice(0, Math.max(0, ROW - have.length))]; };
+  const plants = () => { const have = INGREDIENTS.filter(id => game.bag[id]); return [...have, ...INGREDIENTS.filter(id => !game.bag[id] && !isRareIngredient(id)).slice(0, Math.max(0, ROW - have.length))]; };
   /** What goes into the pot as it is shown: once the oven is there, whole dishes that you have are on the shelf too. */
   const shelfNow = (): (Part | SpiceId)[] => seasons() ? [...SPICE_IDS].sort((a, b) => Number(!game.bag[a]) - Number(!game.bag[b])) : [...plants(), ...(can(step(), 'oven') ? PLATTERS.filter(id => (game.bag[id] ?? 0) > 0) : [])];
   const full = () => mix.length === POT && !seasons();

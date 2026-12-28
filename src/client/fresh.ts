@@ -19,6 +19,8 @@ export interface Fresh {
   gear?: 'new';
   /** The new versions of enemies are here, in place of today's (rules/features/kinds/remade.ts), and it is about this one. */
   remade?: ImpKind | 'bellwether';
+  /** The bar is full of food. */
+  food?: true;
   /** Begins the endless waves too. */
   waves?: true;
   /** It is about the patchwork, so the line also says how to open it. */
@@ -38,6 +40,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'food-fight', name: 'Food: try every buff in a real fight', line: 'Eat something from your bar, or click any plant or dish under Food at the right. Then press “Start a fight”: enemies come in waves, with the health and damage of the game, until you press Stop or fall. “Clear all buffs” shows how it feels without food, and “Lose half my health” how fast star berries bring it back.', about: 'Every plant has a buff of its own, and dishes make it stronger or mix several. Three foods work at once. Here all of them can be felt in a fight, with a Silver Sword and no patches. Useful to hear: which buffs do you notice, which would you never cook, and do star berries heal enough?', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'imp*2,still', food: true, tests: 'done', by: 'Esiou1' },
   { id: 'staff-twirl', name: 'Silver Staff: the fourth hit snaps, the fifth whips around after it', line: 'Hold left click and watch the last two of the five hits. The fourth winds up longer and snaps through. Then the staff stays out there while the body already turns away from it, until it is whipped all the way around for the fifth. Those two hits take 100 ms longer and hit a bit harder, so the damage per second is the same.', feel: 'storm_staff,-,yellow_pendant,leather_boots', fight: 'still', round: 8, tests: 'done', old: true, said: 'The fourth hit needs more oomph, then the body turns first and the staff whips through' },
   { id: 'hammer-arms', name: 'The Silver Hammer is swung with both arms', line: 'Hold left click. The left hand holds the handle too, and its arm goes around the chest and pulls along in the slow swings and the slam. The shoulders stay on the body: with every weapon, an arm that reaches across begins further in, and no round end sticks out on the other side.', feel: 'bellringer,-,yellow_pendant,leather_boots,way.prize_pumpkin', fight: 'imp*4,still', sliders: 'bellringer', tests: 'done' },
   { id: 'staff-elements', name: 'Silver Staff: takes two elements by itself', line: 'Hold left click, then hold right click for 3 seconds. The staff has Life and Fire without a Friendship Braid, and takes a third with one. The element you add first makes the bolt, and the others come along with its hits. Elements are 10% stronger on it, and its own damage is about 10% lower. Pick others on the right, under “Several at once”.', feel: 'storm_staff,-,yellow_pendant,leather_boots,life.weapon,fire.weapon', fight: 'still', tests: 'done', old: true, said: 'The staff takes more than one element by itself, with less damage and 10% stronger elements' },

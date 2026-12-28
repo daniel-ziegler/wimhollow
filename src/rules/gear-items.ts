@@ -40,6 +40,11 @@ export const DISH_ITEMS = {
   squash_roast: { name: 'Two-Squash Roast', group: 'plants' },
   tiptoe_fritters: { name: 'Tiptoe Fritters', group: 'plants' },
   shooting_star_pie: { name: 'Shooting Star Pie', group: 'plants' },
+  honey_carrots: { name: 'Honey-Glazed Carrots', group: 'plants' },
+  hog_biscuits: { name: 'Hog Biscuits', group: 'plants' },
+  picnic_skillet: { name: 'Picnic Skillet', group: 'plants' },
+  whirly_omelet: { name: 'Whirly Omelet', group: 'plants' },
+  cloud_fondue: { name: 'Cloud Fondue', group: 'plants' },
 } as const satisfies Record<string, ItemInfo>;
 
 type Dishes = typeof DISH_ITEMS & { fine_star_salad: ItemInfo };
@@ -148,6 +153,8 @@ export const GEAR_ITEMS = {
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' }, planter_row: { name: 'Planter row', group: 'tools', use: 'Place' }, long_planter: { name: 'Long planter', group: 'tools', use: 'Place' },
   /** For what grows in the dark, see `shade` in crops.ts. */
   shade_cover: { name: 'Shade Cover', group: 'tools', use: 'Place' },
+  /** Waters a plot by itself after a rainy day, see features/rain-chain.ts. */
+  rain_chain: { name: 'Rain Chain', group: 'tools', use: 'Place' },
   // What makes a planter better, see planters.ts. Players call what hangs from its corners trinkets, because charms are patches.
   forest_frame: { name: 'Forest Frame', group: 'tools', use: 'Place' },
   hollow_frame: { name: 'Hollow Frame', group: 'tools', use: 'Place' },
@@ -226,6 +233,11 @@ export const GEAR_ITEMS = {
   /** Woven from reeds. Every trinket hangs from a piece of it. */
   reed_cloth: { name: 'Reed cloth', group: 'materials' },
   beeswax: { name: 'Beeswax', group: 'materials' },
+  /** Only for cooking, see INGREDIENTS_OF in features/drops.ts. */
+  pilfered_sausage: { name: 'Pilfered sausage', group: 'materials' },
+  grumble_honey: { name: 'Grumble honey', group: 'materials' },
+  scrambled_egg: { name: 'Scrambled egg', group: 'materials' },
+  cloud_cheese: { name: 'Cloud cheese', group: 'materials' },
   wobble_stone: { name: 'Wobble stone', group: 'materials' },
   whirl_feather: { name: 'Whirl feather', group: 'materials' },
   cloud_wool: { name: 'Cloud wool', group: 'materials' },
@@ -285,6 +297,7 @@ export const GEAR_RECIPES = {
   planter_row: { makes: 'planter_row', needs: { branch: 8, stone: 4 } },
   long_planter: { makes: 'long_planter', needs: { branch: 14, stone: 6 } },
   shade_cover: { makes: 'shade_cover', needs: { branch: 3, reed: 2 } },
+  rain_chain: { makes: 'rain_chain', needs: { birch_wood: 4, stone: 4, amber: 3, reed: 4 } },
   reed_cloth: { makes: 'reed_cloth', needs: { reed: 3 } },
   forest_frame: { makes: 'forest_frame', needs: { birch_wood: 4, bark_curl: 1 } },
   hollow_frame: { makes: 'hollow_frame', needs: { oak_wood: 4, glowcap: 3, moon_moss: 2 } },

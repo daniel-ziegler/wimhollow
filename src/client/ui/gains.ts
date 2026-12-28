@@ -1,5 +1,6 @@
 // Everything that a patchwork gives right now, for whoever shows it: each piece of gear with its numbers, what adds up, the chains and the tags.
 // Every `from` is a place in board.pieces, so that a page can light up where something comes from.
+import { tagsShown } from '../tags-shown';
 import { buildFrom } from '../../rules/features/build';
 import { TWICE } from '../../rules/features/elements';
 import { KEEN } from '../../rules/features/keen';
@@ -30,7 +31,7 @@ export interface Gains {
   stats: Stat[];
   /** Each by what starts it. Those with `by` belong on that gear's card, the others are for you. */
   chains: Chain[];
-  /** Only tags of which there is at least one. next: how many it takes for the next bonus, or null after the last. */
+  /** Only tags of which there is at least one, and none before their time (tags-shown.ts). next: how many it takes for the next bonus, or null after the last. */
   tags: { tag: Tag; name: string; count: number; next: number | null; from: number[]; steps: { at: (typeof TAG_STEPS)[number]; on: boolean; /** Plain words. */ text: string; /** HTML, one line for each thing that it does. */ lines: string[] }[] }[];
 }
 
@@ -46,7 +47,8 @@ export function gainsOf(board: Board): Gains {
   const nameOf = (from: number) => ITEMS[board.pieces[from]!.item].name, bonus = (tag: Tag, step: number, value: string): Part[] => (stepOf(tags[tag].count) ? [{ from: null, tag, name: `${step} ${TAG_NAMES[tag]}`, value }] : []);
   const add = (sort: string, name: string, much: number, value: string, to: WearSlot | null, parts: Part[], less = false, own: number | null = null, say: (n: number) => string = signed) => {
     if (Math.abs(much) < 0.001) return;
-    const tagged = parts.some(p => p.from === null && p.tag), alone = own ?? much;
+    // Before tags are shown, nothing else on the page says what they add.
+    const tagged = tagsShown() && parts.some(p => p.from === null && p.tag), alone = own ?? much;
     stats.push({ sort, name, word: sum.slots.find(s => s.slot === to)?.facts.find(f => f.sort === (FACTS[sort] ?? sort))?.word ?? name, value, much: tidy(much), ...(less && { less }), to, parts, own: !tagged ? { value, much: tidy(much) } : Math.abs(alone) < 0.001 ? null : { value: say(alone), much: tidy(alone) } });
   };
   const on = board.pieces.flatMap((p, id) => (does.off.has(id) ? [] : [{ id, info: pieceOf(p.item)!, much: does.much.get(id) ?? 1 }]));
@@ -95,6 +97,6 @@ export function gainsOf(board: Board): Gains {
     draws: does.flows.flatMap(f => (f.draws ? [{ from: f.to, name: nameOf(f.to), costs: f.draws }] : [])),
     stats,
     chains: chainsOn(board, does),
-    tags: TAG_IDS.filter(tag => tags[tag].count).map(tag => { const { count, from, much } = tags[tag]; return { tag, name: TAG_NAMES[tag], count, next: TAG_STEPS.find(s => s > count) ?? null, from: [...from], steps: TAG_STEPS.map(at => ({ at, on: count >= at, text: bonusText(tag, at, much), lines: bonusLines(tag, at, much) })) }; }),
+    tags: TAG_IDS.filter(tag => tagsShown() && tags[tag].count).map(tag => { const { count, from, much } = tags[tag]; return { tag, name: TAG_NAMES[tag], count, next: TAG_STEPS.find(s => s > count) ?? null, from: [...from], steps: TAG_STEPS.map(at => ({ at, on: count >= at, text: bonusText(tag, at, much), lines: bonusLines(tag, at, much) })) }; }),
   };
 }
