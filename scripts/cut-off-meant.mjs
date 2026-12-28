@@ -3,6 +3,7 @@ export const MEANT = [
   ['if (KIND != 31) p = (p -', 'the shield curves away from the eye there'],
   ['if (vUp < uFrom) discard', 'someone seen through a tree, as a shape in one color'],
   ['atan(vAt.x - uFrom.', 'a coat of light around a body'],
+  ['around = atan(d.x, d.y)/6.2832', 'the element that an enemy wears on its body'],
   ['vec4(uColor, uFlash)', 'a body that flashes when it is hit'],
   ['noise(vec2(x*.8 + seed*9., y*7. + seed*31.)), fine = noise(vec2(x*2.2', 'the wind of a trail folds over where the blade turns', .3],
   ['vec2 p = vGround; vec4 g = ground(p)', 'the land, which goes on in the next piece'],

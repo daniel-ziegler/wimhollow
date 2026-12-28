@@ -1,9 +1,8 @@
-// What the elements of patches put on enemies: small charms that go around whoever has them, one for each stack, flames that grow as wind stokes them, threads of shadow from one to the other, and what a hit sets off there.
+// What the elements of patches put on enemies: a look on the body that takes more of it with each stack (client/pack/worn.ts), flames that grow as wind stokes them, threads of shadow from one to the other, and what a hit sets off there.
 // The rules are in rules/features/stacks.ts. The effects are those of client/pack/, drawn by elements.ts beside this.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mixed } from '../../../rules/elementals';
-import type { Element } from '../../../rules/patchwork';
+import { ELEMENT_IDS, type Element } from '../../../rules/patchwork';
 import type { Mark, StacksNews } from '../../../rules/features/stacks';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
@@ -12,52 +11,25 @@ import type { Effects } from '../../pack/fx';
 import { airOf } from '../wind/wind';
 import { FACING } from './combat';
 import { middleOf } from './cores';
+import { aboveYou } from '../mountain/ground';
 import type { FeatureView, Scene } from './scene';
 
-type Point = readonly [x: number, y: number];
-interface Drawing { /** Its outlines, about one tile high. */ parts: readonly { points: readonly Point[]; color: number }[]; rim: number; /** How it turns while it goes around: it spins, or sways like a leaf or a flame. */ spins?: number; sways?: number }
-const around = (n: number, r: (i: number) => number): Point[] => Array.from({ length: n }, (_, i) => [Math.sin(i / n * 6.283) * r(i), Math.cos(i / n * 6.283) * r(i)] as const);
-const FLAME: readonly Point[] = [[0, 0.62], [0.13, 0.32], [0.33, 0.08], [0.38, -0.18], [0.25, -0.42], [0, -0.5], [-0.25, -0.42], [-0.38, -0.18], [-0.3, 0.1], [-0.16, 0.02], [-0.12, 0.3]];
-const smaller = (points: readonly Point[], much: number, y = 0): Point[] => points.map(([a, b]) => [a * much, b * much + y] as const);
-/** A curl of air, thick where it begins and thin at both ends. */
-const curl = (thick: number): Point[] => { const n = 22, line = (side: number) => Array.from({ length: n + 1 }, (_, i): Point => { const q = i / n, a = 0.6 + q * 7.4, r = 0.52 * (1 - q * 0.8) + side * thick * Math.sin(Math.PI * (0.12 + 0.88 * q)); return [Math.sin(a) * r, Math.cos(a) * r]; }); return [...line(1), ...line(-1).reverse()]; };
-const moon = (out: number, cut: number, aside: number): Point[] => { const n = 16, open = 0.75; return [...Array.from({ length: n + 1 }, (_, i): Point => { const a = open + i / n * (6.283 - 2 * open); return [Math.cos(a) * out, Math.sin(a) * out]; }), ...Array.from({ length: n + 1 }, (_, i): Point => { const a = 6.283 - open * 1.25 - i / n * (6.283 - 2.5 * open); return [Math.cos(a) * cut + aside, Math.sin(a) * cut]; })]; };
-/** The shape says which element it is, so that nobody needs the color. */
-const DRAWINGS: Record<Element, Drawing> = {
-  fire: { rim: 0x8a2412, sways: 0.16, parts: [{ points: FLAME, color: 0xff7a22 }, { points: smaller(FLAME, 0.62, -0.12), color: 0xffc846 }, { points: smaller(FLAME, 0.3, -0.22), color: 0xfff7c3 }] },
-  lightning: { rim: 0x2d4a9e, sways: 0.1, parts: [{ points: [[0.16, 0.62], [-0.32, -0.06], [-0.04, -0.04], [-0.18, -0.62], [0.34, 0.12], [0.06, 0.1]], color: 0x9df4ff }] },
-  life: { rim: 0x1f5c30, sways: 0.35, parts: [{ points: [[0, 0.6], [0.24, 0.32], [0.33, 0], [0.22, -0.32], [0, -0.52], [-0.22, -0.32], [-0.33, 0], [-0.24, 0.32]], color: 0x6fce5c }, { points: [[0, 0.46], [0.05, 0], [0, -0.46], [-0.05, 0]], color: 0xd8ffb4 }] },
-  wind: { rim: 0x2f7f7c, spins: 3.2, parts: [{ points: curl(0.085), color: 0xeafff8 }] },
-  shadow: { rim: 0xc565f0, sways: 0.12, parts: [{ points: moon(0.52, 0.4, 0.2), color: 0x241038 }] },
-  radiance: { rim: 0xb0691a, spins: 0.9, parts: [{ points: around(16, i => (i % 2 ? 0.34 : 0.62)), color: 0xffcf3f }, { points: around(14, () => 0.26), color: 0xfffbe0 }] },
-};
-/** Flat, with a rim of the same width all around it, so that it shows on grass, on sand and at night. */
-function charmOf({ parts, rim }: Drawing): THREE.BufferGeometry {
-  const flat = (points: readonly Point[], color: number, x: number, y: number, z: number) => {
-    const g = new THREE.ShapeGeometry(new THREE.Shape(points.map(([a, b]) => new THREE.Vector2(a, b)))).translate(x, y, z), c = new THREE.Color(color), n = g.getAttribute('position').count;
-    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3));
-    return g;
-  };
-  return mergeGeometries([...Array.from({ length: 10 }, (_, i) => flat(parts[0]!.points, rim, Math.sin(i * 0.6283) * 0.12, Math.cos(i * 0.6283) * 0.12, 0)), ...parts.map((p, i) => flat(p.points, p.color, 0, 0, 0.03 * (i + 1)))]);
-}
-
-/** In tiles and milliseconds. size: of a charm. turn: how long a ring takes to go around. row: between the rings of two elements. */
-const RING = { size: 0.2, wide: 0.3, turn: 3400, row: 0.25, tilt: 0.3, comes: 180, goes: 900 };
+/** On the body, in milliseconds: how fast it comes, how long the last of it takes to go, and how much more shows for a moment when another stack comes. tall: of a boss. */
+const BODY = { comes: 130, goes: 900, pulse: 0.22, beats: 260, tall: 2.7 };
 /** Flames on whoever burns: how often new ones come, and how big they are with one stack, with five, and with all the wind there is. */
-const FLAMES = { every: 230, lasts: 430, one: 0.3, five: 0.62, stoked: 1.15, gust: 640 };
+const FLAMES = { every: 230, lasts: 430, one: 0.26, five: 0.5, stoked: 0.95, gust: 640 };
 /** A thread of shadow: how wide it is at first and at its strongest, how far it hangs, and how many pieces it has. */
 const THREAD = { thin: 0.035, thick: 0.13, rim: 0.035, hangs: 0.22, pieces: 9 };
-const MOST = 240, TIES = 40;
-const IDS = Object.keys(DRAWINGS) as Element[];
+const TIES = 40;
+/** So many stacks take all of a body. */
+const FULL = 5;
 interface Has { element: Element; many: number; most: number; until: number; /** When the last one came. */ came: number }
 interface On { mark: Mark; has: Has[]; body: ReturnType<typeof middleOf>; /** When its next flames come, and the next wind in them. */ flames: number; gust: number }
 const AT = new THREE.Matrix4(), PLACE = new THREE.Vector3(), TURN = new THREE.Quaternion(), SIZE = new THREE.Vector3(), AHEAD = new THREE.Vector3(0, 0, 1), TO = new THREE.Vector3(), RIGHT = new THREE.Vector3(), HIGH = new THREE.Vector3();
-const out = (q: number) => { const p = Math.min(1, Math.max(0, q)) - 1; return 1 + 2.7 * p ** 3 + 1.7 * p ** 2; };
 
 class StackScene implements Scene {
   readonly group = new THREE.Group();
   private readonly elements; private readonly fight;
-  private readonly charms = new Map<Element, THREE.InstancedMesh>();
   /** The dark middle of all threads, and their bright rim behind it. */
   private readonly threads = [0x1d0b30, 0xb55cf0].map(color => { const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }), TIES * THREAD.pieces); m.frustumCulled = false; m.count = 0; m.visible = false; return m; });
   private readonly on = new Map<number, On>();
@@ -68,13 +40,9 @@ class StackScene implements Scene {
   private now = performance.now(); /** When the next ring of light may come. */ private rings = 0;
   constructor(private readonly game: Game) {
     this.elements = elementsOf(game); this.fight = fightOf(game);
-    for (const e of IDS) {
-      const mesh = new THREE.InstancedMesh(charmOf(DRAWINGS[e]), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), MOST);
-      mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; this.charms.set(e, mesh); this.group.add(mesh);
-    }
     this.group.add(...this.threads);
   }
-  welcome() { this.on.clear(); this.ties = []; this.runs.clear(); this.later.length = 0; }
+  welcome() { this.on.clear(); this.elements.wears.clear(); this.ties = []; this.runs.clear(); this.later.length = 0; }
   private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run }); }
   private draw(element: Element, ms: number, draw: (fx: Effects) => void) { this.elements.drawn.push({ element, ms, draw }); }
   private body([id, x, z]: Mark) { return middleOf(this.game, this.group, id, x, z) ?? { at: () => ({ x, y: 0.7, z }), front: 0 }; }
@@ -112,14 +80,12 @@ class StackScene implements Scene {
         break;
       }
       case 'shine':
-        this.draw('radiance', 900, fx => m.at.forEach(({ at, reach, many }, i) => {
-          const body = this.body(at), { x, z } = body.at(), strong = Math.min(1, many / 5);
-          fx.halo('radiance', body.at, 0.35 + 0.3 * strong, 320, false);
-          // A ring as far as it shines, but not with every hit, or they would never stop.
-          if (!i && this.now >= this.rings) { this.rings = this.now + 1100; fx.ring('radiance', x, z, 0.3, reach, 260 + 200 * strong); }
-        }));
+        // One ring over the ground as far as it shines, but not with every hit, or they would never stop. Everything else is on the bodies.
+        if (this.now < this.rings) break;
+        this.rings = this.now + 2800;
+        this.draw('radiance', 900, fx => { const { at, reach, many } = m.at[0]!, { x, z } = this.body(at).at(); fx.ring('radiance', x, z, 0.3, reach, 260 + 200 * Math.min(1, many / 5)); });
         break;
-      case 'share': this.runs.set(m.at[0], this.now + 260); for (const to of m.to) { const b = this.body(to); this.in(130, () => this.draw('shadow', 500, fx => { const p = b.at(); for (let i = 0; i < 3; i++) fx.spark('shadow', p); })); } break;
+      case 'share': this.runs.set(m.at[0], this.now + 260); break;
       case 'deep': { const b = this.body(m.at); if (m.part > 0.15) this.draw('shadow', 700, fx => { const { x, z } = b.at(); fx.open('shadow', b.at, null, 0.45 + 0.85 * m.part, 0.4 + 0.7 * m.part, []); if (m.part >= 1) fx.ring('shadow', x, z, 1.3, 0.2, 260); }); break; }
       case 'heal': { const from = this.body(m.at), many = this.on.get(m.at[0])?.has.find(h => h.element === 'life')?.many ?? 1; this.draw('life', 900, fx => { for (const id of m.to) { fx.strand('life', from.at, this.person(id), { run: 140, stay: 130, go: 200, size: 0.45 + 0.12 * many, bow: 0.18, many: many > 3 ? 2 : 1 }); fx.lift('life', this.person(id), 1 + Math.round(many / 3), 700); } }); break; }
     }
@@ -138,7 +104,7 @@ class StackScene implements Scene {
   frame(now: number, elapsedMs: number) {
     this.now = now;
     for (const o of this.later.filter(o => o.at <= now)) { this.later.splice(this.later.indexOf(o), 1); o.run(); }
-    const count = new Map<Element, number>(IDS.map(e => [e, 0]));
+    const { wears } = this.elements;
     TO.set(0, 0, 1).applyQuaternion(FACING); RIGHT.set(1, 0, 0).applyQuaternion(FACING); HIGH.set(0, 1, 0).applyQuaternion(FACING);
     for (const [id, one] of this.on) {
       const imp = id ? this.fight.imps.get(id) : undefined;
@@ -147,22 +113,19 @@ class StackScene implements Scene {
       one.body ??= middleOf(this.game, this.group, ...one.mark);
       if (!one.body) continue;
       this.burn(one, now);
-      const { x, y, z } = one.body.at(), { front } = one.body, broad = id ? 0.12 + front * 0.62 : 1.3, rows = one.has.length;
-      one.has.forEach((h, row) => {
-        const { sways, spins } = DRAWINGS[h.element], full = h.many >= h.most, mesh = this.charms.get(h.element)!, left = h.until - now;
-        if (left <= 0) return;
-        const fades = Math.min(1, left / RING.goes), high = (row - (rows - 1) / 2) * RING.row;
-        for (let i = 0; i < h.many; i++) {
-          const n = count.get(h.element)!; if (n >= MOST) return;
-          // They keep their places in the ring, so an empty place shows how many are missing. The whole ring is in front of the body.
-          const a = now / RING.turn * 6.283 * (full ? 1.6 : 1) * (row % 2 ? -1 : 1) + i / h.most * 6.283 + id, near = Math.cos(a), fresh = i === h.many - 1 ? out((now - h.came) / RING.comes) : 1, size = (id ? 1 : 1.7) * RING.size * (full ? 1.12 : 1) * fades * fresh * (0.88 + 0.16 * near);
-          PLACE.set(x, y, z).addScaledVector(RIGHT, Math.sin(a) * broad).addScaledVector(HIGH, high - near * broad * RING.tilt).addScaledVector(TO, front + 0.1 + near * 0.1);
-          TURN.setFromAxisAngle(AHEAD, spins ? -now / 1000 * spins + i : (sways ?? 0) * Math.sin(now / 260 + i * 2)).premultiply(FACING);
-          mesh.setMatrixAt(n, AT.compose(PLACE, TURN, SIZE.setScalar(Math.max(0.001, size)))); count.set(h.element, n + 1);
-        }
-      });
+      if (!wears.has(id)) wears.set(id, { has: ELEMENT_IDS.map(() => 0), stoked: 0, x: 0, y: 0, z: 0, tall: id ? Math.min(1.7, Math.max(0.75, one.body.at().y * 2.1)) : BODY.tall });
     }
-    for (const [e, mesh] of this.charms) { mesh.count = count.get(e)!; mesh.visible = mesh.count > 0; if (mesh.count) mesh.instanceMatrix.needsUpdate = true; }
+    for (const [id, own] of wears) {
+      const one = this.on.get(id), { x, z } = (id ? this.fight.imps.get(id) : this.fight.boss) ?? own, ease = 1 - Math.exp(-Math.min(100, elapsedMs) / BODY.comes);
+      own.x = x; own.z = z; own.y = this.game.land.beyond(x, z) ? aboveYou(x, z) : 0;
+      ELEMENT_IDS.forEach((e, i) => {
+        const h = one?.has.find(h => h.element === e), to = h ? Math.min(1.35, h.many / FULL) * Math.min(1, Math.max(0, h.until - now) / BODY.goes) + BODY.pulse * Math.max(0, 1 - (now - h.came) / BODY.beats) : 0;
+        own.has[i]! += (to - own.has[i]!) * ease;
+      });
+      const [fire, wind] = (['fire', 'wind'] as const).map(e => one?.has.find(h => h.element === e)?.many ?? 0) as [number, number];
+      own.stoked += (mixed(fire, wind) - own.stoked) * ease;
+      if (!one && own.has.every(n => n < 0.01)) wears.delete(id);
+    }
     this.tie(now, Math.min(100, elapsedMs) / 1000);
   }
   /** The threads between enemies. They grow thicker with their bond, and a hit runs along them as a thicker place. */
