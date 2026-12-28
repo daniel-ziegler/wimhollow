@@ -32,6 +32,7 @@ export const WORDS = {
   bug: { name: 'Bug', find: 'bugs?', means: `A kind of patch: ${allOf('bug')}.` },
   plant: { name: 'Plant', find: 'plants?', capital: true, means: `A kind of patch: ${allOf('plant')}.` },
   bird: { name: 'Bird', find: 'birds?(?! bath)', capital: true, means: `A kind of patch: ${allOf('bird')}.` },
+  unique: { name: 'Unique', find: 'unique', capital: true, means: 'Only one of this patch fits on your patchwork.' },
   loner: { name: 'Loner', find: 'loners?', capital: true, means: 'Does nothing while it touches another of the same.' },
 } as const satisfies Record<string, Word>;
 export type WordId = keyof typeof WORDS;

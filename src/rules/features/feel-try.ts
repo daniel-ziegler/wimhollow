@@ -2,7 +2,7 @@
 // People choose what sets off what, and the board that does it is found here, so nobody has to sew one first.
 import type { Adventure } from '../adventure';
 import { energyIn, recipesOf, takesBoth, type ItemId, type WearSlot } from '../items';
-import { cellsOf, coveredBy, FIELD, fits, isPatch, PATCH, pieceOf, ELEMENT_IDS, PIECES, WAYS, work, wornIn, type Board, type Element, type Placed, type Spot } from '../patchwork';
+import { linksOf, cellsOf, coveredBy, FIELD, fits, isPatch, PATCH, pieceOf, ELEMENT_IDS, PIECES, WAYS, work, wornIn, type Board, type Element, type Placed, type Spot } from '../patchwork';
 import { WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { readyAgain } from './abilities';
@@ -100,8 +100,8 @@ const SEWN = {
   mender: { name: 'Blue: heals when you get hurt', pieces: [['bellringer', 0, 3, 0], ['blue_pendant', 4, 4, 0], ['leather_boots', 5, 0, 0], ['life_patch', 1, 2, 1], ['healing_patch', 3, 4, 2], ['hedgehog', 3, 3, 1], ['firecracker', 2, 4, 0], ['fire_patch', 2, 3, 1]] },
   // For the tags: 2, 4 and 8 of each, and 4 of two at once.
   fire2: { name: '2 Fire', pieces: [['moonsliver', 2, 1, 0], ['silver_knives', 3, 1, 0], ['fire_pendant', 1, 2, 0], ['leather_boots', 5, 2, 0]] },
-  fire4: { name: '4 Fire', pieces: [['moonsliver', 3, 4, 1], ['silver_knives', 4, 6, 2], ['fire_pendant', 6, 4, 2], ['leather_boots', 5, 3, 2], ['candle', 6, 5, 3], ['firefly', 5, 5, 3]] },
-  fire8: { name: '8 Fire', pieces: [['moonsliver', 4, 2, 2], ['silver_knives', 4, 0, 0], ['fire_pendant', 3, 2, 0], ['leather_boots', 5, 4, 3], ['candle', 5, 1, 3], ['candle', 3, 3, 0], ['bramble_thorn', 3, 0, 0], ['firefly', 4, 1, 3], ['sun_button', 3, 1, 3], ['firecracker', 3, 4, 2]] },
+  fire4: { name: '4 Fire', pieces: [['moonsliver', 3, 4, 1], ['silver_knives', 4, 6, 2], ['fire_pendant', 6, 4, 2], ['leather_boots', 5, 3, 2], ['candle', 6, 5, 3], ['firecracker', 5, 5, 3]] },
+  fire8: { name: '8 Fire', pieces: [['moonsliver', 4, 2, 2], ['silver_knives', 4, 0, 0], ['fire_pendant', 3, 2, 0], ['leather_boots', 5, 4, 3], ['candle', 5, 1, 3], ['firecracker', 3, 4, 2], ['fire_patch', 2, 4, 0], ['fire_patch', 3, 0, 0], ['hot_coal', 0, 1, 1]] },
   lightning2: { name: '2 Lightning', pieces: [['moonsliver', 2, 1, 0], ['silver_knives', 3, 1, 0], ['lightning_pendant', 1, 2, 0], ['leather_boots', 5, 2, 0]] },
   lightning4: { name: '4 Lightning', pieces: [['moonsliver', 2, 1, 1], ['silver_knives', 2, 6, 2], ['lightning_pendant', 2, 2, 1], ['leather_boots', 5, 4, 3], ['storm_kite', 3, 4, 1], ['quick_feather', 2, 0, 1]] },
   lightning8: { name: '8 Lightning', pieces: [['moonsliver', 2, 1, 0], ['silver_knives', 3, 0, 3], ['lightning_pendant', 3, 3, 0], ['leather_boots', 1, 5, 1], ['storm_kite', 0, 2, 0], ['quick_feather', 0, 6, 0], ['dragonfly', 4, 3, 0], ['woodpecker', 5, 0, 2], ['slingshot', 4, 0, 2], ['firefly', 3, 2, 1]] },
@@ -131,7 +131,7 @@ const SEWN = {
   area_frog: { name: 'Line: Frog', pieces: [['moonsliver', 2, 1, 0], ['yellow_pendant', 6, 4, 1], ['leather_boots', 4, 3, 1], ['frog', 1, 2, 0], ['mosquito', 3, 2, 2], ['dragonfly', 6, 2, 3], ['stag_beetle', 2, 0, 1]] },
   area_pinwheel: { name: 'Line: Pinwheel', pieces: [['moonsliver', 3, 2, 3], ['yellow_pendant', 4, 1, 1], ['leather_boots', 3, 3, 2], ['pinwheel', 4, 4, 3], ['fire_patch', 3, 1, 1], ['mosquito', 2, 2, 0]] },
   area_ring: { name: 'Outline: Fairy Ring', pieces: [['moonsliver', 3, 2, 2], ['yellow_pendant', 4, 0, 0], ['leather_boots', 1, 3, 0], ['fairy_ring', 2, 2, 2], ['lucky_penny', 2, 4, 0], ['mosquito', 3, 1, 1], ['bramble_thorn', 4, 2, 2]] },
-  area_gnome: { name: 'Circle: Garden Gnome', pieces: [['moonsliver', 3, 3, 0], ['yellow_pendant', 5, 3, 1], ['leather_boots', 1, 4, 3], ['garden_gnome', 3, 2, 1], ['puffcap', 1, 3, 0], ['bramble_thorn', 4, 3, 2], ['sunflower', 2, 2, 3], ['seedling', 4, 2, 2], ['seedling', 4, 1, 0]] },
+  area_gnome: { name: 'Circle: Garden Gnome', pieces: [['moonsliver', 3, 3, 0], ['yellow_pendant', 5, 3, 1], ['leather_boots', 1, 4, 3], ['garden_gnome', 3, 2, 1], ['puffcap', 1, 3, 0], ['bramble_thorn', 4, 3, 2], ['sunflower', 2, 2, 3], ['seedling', 4, 2, 2], ['bluebell', 4, 1, 0]] },
   area_birds: { name: 'Diamond: Bird Bath', pieces: [['moonsliver', 3, 2, 1], ['yellow_pendant', 2, 1, 2], ['leather_boots', 5, 3, 1], ['bird_bath', 3, 1, 1], ['woodpecker', 2, 2, 2], ['crow_feather', 1, 1, 1], ['quick_feather', 3, 3, 3], ['firecracker', 1, 2, 1]] },
 } as const satisfies Record<string, { name: string; pieces: readonly Row[] }>;
 /** Those for the elements, in lines. */
@@ -288,7 +288,7 @@ function search(feel: Feel): Board | null {
   const gear: ItemId[] = [weapon, ...(offhand ? [offhand] : []), boots, ...(pendant ? [pendant] : [])];
   // Each piece takes only so many arrows. The one behind a patch gives one only to a Buckle.
   const arrows = (item: ItemId) => wants.filter(w => w.to === wornIn(item) || (w.patch === 'buckle' && w.from === wornIn(item))).length + (pendant && item === weapon && !SPIRIT.on ? 1 : 0) + (feel.turns ?? []).filter(t => t.endsWith(`.${wornIn(item)}`)).length;
-  if (gear.some(item => arrows(item) > pieceOf(item)!.links!)) return null;
+  if (gear.some(item => arrows(item) > linksOf(item))) return null;
   let steps = 0;
   /** What still has to be laid comes one after another: each patch beside the main hand, whoever is at its other end beside it, then the rest. */
   const place = (laid: ReadonlyMap<string, Placed>, at: number): Placed[] | null => {
