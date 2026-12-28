@@ -2,7 +2,7 @@
 // As in effects.ts there are no texts here. Numbers, sources and tools are read from the rules, so a changed one shows by itself.
 import { AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, type AxeId } from '../../rules/chopping';
 import { rightOf } from '../../rules/clicks';
-import { cropFrom, cropInfo, CROP_IDS, PAIL, SICKLES, type SickleId, WATER, WILD_KINDS, WILD_CROPS, type WildKind } from '../../rules/crops';
+import { cropFrom, cropInfo, lovesShade, CROP_IDS, PAIL, SICKLES, type SickleId, WATER, WILD_KINDS, WILD_CROPS, type WildKind } from '../../rules/crops';
 import { POT } from '../../rules/dishes';
 import { BUFFS, FOODS, GLOWS, healsInAll, isFood, NIGHT_CRITS, type BuffId, type Buffs, type FoodId } from '../../rules/food';
 import { BOW } from '../../rules/features/bow';
@@ -189,7 +189,7 @@ const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   needle: () => [use('sews'), use('kept')], chest_key: () => [use('opens', { item: 'chest_key', names: ['the chest in the Mushroom Hollow'] })], workbench: () => [use('crafts')], storage_chest: () => [use('stores'), use('shared')], builders_wand: () => [use('builds', { names: ['walls', 'floors', 'doors'] })], spark: () => [use('nothing')],
   pick_stone: () => pick('pick_stone'), pick_amber: () => pick('pick_amber'), pick_silver: () => pick('pick_silver'), axe_stone: () => axe('axe_stone'), axe_amber: () => axe('axe_amber'), axe_silver: () => axe('axe_silver'),
   whet_amber: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_amber')], whet_silver: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_silver')],
-  planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')],
+  planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], shade_cover: () => [use('shades', { names: ['mushrooms', 'truffles'] }), use('sunless')], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')],
   homeward_button: () => [use('home'), use('kept')], deeper_backpack: () => [use('spaces', { many: 9 })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
   pail: () => [use('fills'), use('waters', { many: PAIL.pours }), { does: stat('growth', WATER.quicker), lasts: WATER.lasts, per: 'watering' }, { does: { k: 'cap', stat: 'growth', by: WATER.quicker * WATER.most } }],
 };
@@ -230,7 +230,7 @@ export function itemEffects(item: ItemId, piece: SlotBuild = plain(item)): Effec
   if (isWeapon(item)) return [...comboEffects(item, piece), ...(item === 'harvest_sickle' ? reaps(item) : [])];
   if (isPatch(item) || item === 'buckle') return patchEffects(item);
   const seed = cropFrom(item), boss = OPENS[item], from = sourcesOf(item).map((source): Effect => ({ does: { k: 'source', ...source } })), power = powerOf(piece);
-  if (seed) return [use('grows', { item: cropInfo(seed).fruit }), ...from];
+  if (seed) return [use('grows', { item: cropInfo(seed).fruit }), ...(lovesShade(seed) ? [use('dark', { item: 'shade_cover' })] : []), ...from];
   if (isFood(item)) return [...foodEffects(item), ...from];
   if (boss) return [use('wakes', { names: [bossName(boss)] }), use('marks'), use('kept')];
   switch (item) {

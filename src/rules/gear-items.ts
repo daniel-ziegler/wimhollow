@@ -125,6 +125,8 @@ export const GEAR_ITEMS = {
   whet_silver: { name: 'Silver Whetstone', group: 'tools', own: true },
   planter: { name: 'Planter', group: 'tools', use: 'Place' },
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },
+  /** For what grows in the dark, see `shade` in crops.ts. */
+  shade_cover: { name: 'Shade Cover', group: 'tools', use: 'Place' },
   cooking_fire: { name: 'Cooking Fire', group: 'tools', use: 'Place' },
   /** In hand it builds like the wand does, see features/building.ts. */
   stone_wall: { name: 'Stone Wall', group: 'tools' },
@@ -238,6 +240,7 @@ export const GEAR_RECIPES = {
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
+  shade_cover: { makes: 'shade_cover', needs: { branch: 3, reed: 2 } },
   cooking_fire: { makes: 'cooking_fire', needs: { branch: 6, stone: 5 } },
   stone_wall: { makes: 'stone_wall', needs: { stone: 1 } },
   lantern: { makes: 'lantern', needs: { branch: 3, stone: 2 } },

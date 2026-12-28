@@ -1,7 +1,7 @@
 // The planter, the garden plot made of four of them, and the pail. All in the softer look, like other small furniture.
 import * as THREE from 'three';
 import { join, put } from './shapes';
-import { board, hoop, soft, times, TONES, tube, turned, type Three, type Tones } from './soft';
+import { board, hoop, mark, soft, times, TONES, tube, turned, type Three, type Tones } from './soft';
 
 const EARTH: Tones = [0x4a2f38, 0x8a5a48, 0xa8745a], WET: Tones = [0x2c1d2c, 0x573a3c, 0x74504a], STONE: Tones = [0x7d748f, 0xc9bda6, 0xe6d9ba];
 /** How high the soil is, which is where plants stand. */
@@ -28,6 +28,23 @@ export function earth(wet: boolean, whole: boolean): THREE.BufferGeometry {
 /** With its soil, for the hand and the bag. */
 export const planter = () => join([planterBox(), earth(false, true)]);
 export const gardenPlot = () => join([[-0.5, -0.5], [-0.5, 0.5], [0.5, 0.5], [0.5, -0.5]].flatMap(([x, z], turn) => [put(plotCorner(), [x!, 0, z!], [0, turn * Math.PI / 2, 0]), put(earth(false, false), [x!, 0, z!])]));
+
+const NIGHT: Tones = [0x2c3a78, 0x4f63ae, 0x8a9be0], HEM: Tones = [0xb9a58c, 0xfff0cc, 0xffffff];
+/** A cloth the color of the night sky over the back half of a planter, like the hood of a cradle, on two bent twigs. It stays inside the planter's square and is open toward the camera, so that people see what grows. It stands on the ground beside the soil. */
+export function shadeCover(): THREE.BufferGeometry {
+  const foot = 0.85, over = (r: number, many = 48) => Array.from({ length: many + 1 }, (_, i) => { const a = i / many * Math.PI; return [Math.cos(a) * (0.47 + r), foot + Math.sin(a) ** 0.8 * (0.73 + r)] as const; });
+  const from = -0.5, to = 0, shape = new THREE.Shape([...over(0.012), ...over(-0.012).reverse()].map(([x, y]) => new THREE.Vector2(x, y)));
+  const cloth = put(new THREE.ExtrudeGeometry(shape, { depth: to - from, bevelEnabled: false }), [from, 0, 0], [0, Math.PI / 2, 0]);
+  // The lower edge of the cloth hangs in waves.
+  const at = cloth.getAttribute('position');
+  for (let i = 0; i < at.count; i++) if (at.getY(i) < foot + 0.02) at.setY(i, at.getY(i) - 0.06 - 0.03 * Math.cos((at.getX(i) - from) / (to - from) * Math.PI * 2));
+  cloth.computeVertexNormals();
+  const edge = (x: number) => soft(tube(over(0.004).map(([z, y], i, all) => [x, i % (all.length - 1) ? y : y - 0.09, z] as Three), () => 0.02, 56, 7), HEM);
+  const twig = (x: number) => [-1, 1].map(s => soft(tube([[x, 0.2, s * 0.43], [x + 0.015, 0.5, s * 0.46], [x, foot + 0.12, s * 0.452]], t => 0.03 - 0.008 * t, 6, 7), TONES.bark));
+  const star = (t: number, x: number, r: number) => { const a = t * Math.PI, y = foot + Math.sin(a) ** 0.8 * 0.744, z = Math.cos(a) * 0.484, out = new THREE.Vector3(0, (y - foot) / 0.48, z / 0.23).normalize(), side = new THREE.Vector3(1, 0, 0), up = side.clone().cross(out), mid = new THREE.Vector3(x, y, z).addScaledVector(out, 0.012);
+    return mark(mid.clone().addScaledVector(out, 0.008), Array.from({ length: 10 }, (_, i) => { const b = i * Math.PI / 5, k = i % 2 ? r * 0.45 : r; return mid.clone().addScaledVector(side, Math.sin(b) * k).addScaledVector(up, Math.cos(b) * k); }), out, TONES.gold); };
+  return join([soft(cloth, NIGHT), edge(from + 0.01), edge(to), ...twig(from + 0.03), ...twig(to - 0.02), ...([[0.16, -0.2, 0.05], [0.27, -0.38, 0.035], [0.33, -0.1, 0.04], [0.45, -0.28, 0.055], [0.6, -0.12, 0.035]] as const).map(([t, x, r]) => star(t, x, r))]);
+}
 
 /** Half as wide as the inside of a pail is at this height. */
 const within = (y: number) => 0.148 + (y - 0.035) * 0.145;

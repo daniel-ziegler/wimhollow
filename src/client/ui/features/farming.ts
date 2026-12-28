@@ -1,6 +1,6 @@
 // The wheel for choosing a seed is in seed-wheel.ts. The pail: E fills it at the water and waters a planter. And a sign over a plant that still grows, with how long it takes.
 import { USE_REACH } from '../../../rules/config';
-import { bedOf, cropInfo, cropOf, isRipe, isWet, PAIL, ripeAt } from '../../../rules/crops';
+import { bedOf, cropInfo, cropOf, isRipe, isWet, PAIL, ripeAt, soilOf } from '../../../rules/crops';
 import { byWater, isChoose, isReap, isThirsty, type FarmingNews } from '../../../rules/features/farming';
 import { ITEMS } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
@@ -9,7 +9,7 @@ import { SCOOP } from '../../view/features/farming';
 import { NOW_LOOKS } from '../pictures';
 import { NOW } from '../tip';
 import type { Offer, StartScreen } from './screen';
-import { seedWheel } from './seed-wheel';
+import { MOON, seedWheel } from './seed-wheel';
 import './farming.css';
 
 /** How close you are for the sign, how near an angry enemy hides it all, and how high things float over a planter. */
@@ -64,7 +64,7 @@ export const farming: StartScreen = app => {
       const plant = wheel.isOpen || busy() ? null : nearest(SIGN, p => cropOf(p) !== null && !isRipe(p));
       app.pin(sign, plant && { x: plant.x, y: SIGN_OVER, z: plant.z });
       if (!plant) return;
-      const now = Date.now(), text = `${isWet(plant, now) ? DROP : ''}<span>${ITEMS[cropInfo(cropOf(plant)!).fruit].name}: ${wait(ripeAt(plant) - now)}</span>`;
+      const now = Date.now(), text = `${isWet(plant, now) ? DROP : ''}<span>${ITEMS[cropInfo(cropOf(plant)!).fruit].name}: ${wait(ripeAt(plant) - now)}</span>${soilOf(plant).dark ? `<span class="dark">${MOON}Only at night</span>` : ''}`;
       if (sign.dataset.text !== text) { sign.dataset.text = text; sign.innerHTML = text; }
     },
   };
