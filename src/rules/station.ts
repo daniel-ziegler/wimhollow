@@ -23,7 +23,7 @@ export const STATION: readonly Step[] = [
 ];
 /** From which step on there is a pan, a board and so on. */
 export const SINCE: Readonly<Record<How, number>> = { pot: 1, pan: 2, board: 2, oven: 4 };
-/** From which step on a fourth ingredient can go in, see SEASONS in dishes.ts. */
+/** From which step on a fourth ingredient can go in, see spices.ts. */
 export const SEASONS_FROM = 3;
 /** The step of a fire, from 1. Fires from before they could grow have none. */
 export const stepOf = ({ state }: { readonly state: Readonly<Record<string, unknown>> }) => Math.min(STATION.length, Math.max(1, Math.floor(Number(state.step) || 1)));
