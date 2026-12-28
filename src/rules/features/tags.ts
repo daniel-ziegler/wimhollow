@@ -12,7 +12,7 @@ import { enemiesNear, harm, HURT, isDown, KILLED, STRUCK, type Foe, type Struck 
 import { callBolt, ignite, isBurning } from './elements';
 import type { Feature } from './feature';
 import { glowOf } from './glow';
-import { GIVEN, heal } from './healing';
+import { GIVEN, heal, showFlowers, showGarden } from './healing';
 import type { Imp } from './imps';
 import { soak, stacksOn } from './stacks';
 
@@ -27,9 +27,9 @@ function power(adventure: Adventure, player: Player, tag: Tag, step: 2 | 4 | 8):
   const { count, much } = buildOf(adventure, player).tags[tag];
   return stepOf(count) >= step ? much * glowOf(adventure, player) : 0;
 }
-/** A burst all around a spot, on everyone but `but`. Returns whom it hit. */
+/** A burst all around a spot, on everyone but `but`. Returns whom it hit. Life has a look of its own, which healing.ts shows. */
 function burst(adventure: Adventure, player: Player, at: { x: number; z: number }, reach: number, damage: number, element: Element, but: Imp | Foe | null = null): (Imp | Foe)[] {
-  showSweep(adventure, { by: player.id, x: at.x, z: at.z, dir: player.facing, reach, arc: Math.PI, element, heals: false });
+  if (element !== 'life') showSweep(adventure, { by: player.id, x: at.x, z: at.z, dir: player.facing, reach, arc: Math.PI, element, heals: false });
   const found = enemiesNear(adventure, at, reach).filter(who => who !== but);
   for (const who of found) harm(adventure, player, who, round(damage));
   return found;
@@ -57,6 +57,7 @@ GIVEN.push((adventure, player, much) => {
   mine.given += much;
   if (mine.given < health) return;
   mine.given %= health;
+  showFlowers(adventure, player, reach);
   burst(adventure, player, player, reach, damage * strong, 'life');
 });
 
@@ -87,8 +88,10 @@ export const tags: Feature = {
       }
       if (gardens && now >= mine.garden) {
         mine.garden = now + garden.every;
+        const friends = [...adventure.players.values()].filter(p => !isDown(adventure, p) && Math.hypot(p.x - player.x, p.z - player.z) <= garden.reach);
+        showGarden(adventure, player, garden.reach, friends);
         burst(adventure, player, player, garden.reach, garden.damage * gardens, 'life');
-        for (const friend of adventure.players.values()) if (!isDown(adventure, friend) && Math.hypot(friend.x - player.x, friend.z - player.z) <= garden.reach) heal(adventure, player, friend, garden.heals * gardens, 'garden', null);
+        for (const friend of friends) heal(adventure, player, friend, garden.heals * gardens, 'garden', null);
       }
     }
   },

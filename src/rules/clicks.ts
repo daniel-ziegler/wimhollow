@@ -13,7 +13,7 @@ export const CLICKS: { readonly [I in ItemId]?: Clicks } = {
   frostfang: { left: 'Combo of heavy cuts.', right: { wait: 8000, says: 'Spins you around with the blade out.' } },
   harvest_sickle: { left: 'Combo of sweeps.', right: { wait: 2500, says: 'Throws the sickle. It cuts everyone on its way out and back.' } },
   acorn_maul: { left: 'Combo of slams.', right: { wait: 6000, says: 'Hooks into the ground ahead and drags everyone there together in front of you.' } },
-  bellringer: { left: 'Combo of slams.', right: { wait: 5000, says: 'Jumps to where you point and slams the ground. A ring stuns everyone around.' } },
+  bellringer: { left: 'Combo of slams.', right: { wait: 5000, says: 'Jumps to where you point and slams the ground. A ring stuns everyone around. Hold it to choose the moment: it reaches a little further and hits a little harder.' } },
   willow_bow: { left: 'Shoots arrows.', right: { wait: 2000, says: 'Hold to draw, then shoot one heavy arrow through everyone.' } },
   ramhorn_bow: { left: 'Shoots arrows.', right: { wait: 8000, says: 'Shoots up into the sky. Arrows rain down where you point.' } },
   bloom_staff: { left: 'Pulses in front of you.', right: { wait: 10000, says: 'Petals circle you and friends close by. They stop the next hit, then burst, hurt enemies around and push them away.' } },

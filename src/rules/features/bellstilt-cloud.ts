@@ -51,7 +51,7 @@ export const BELLSTILT = {
 /** What the browser hears about clouds. `opens` and `ends` are milliseconds from now, and `opens` is below 0 once it is open. */
 /** A cloud comes a second time as it opens, if its caster was shoved away from where it began. */
 export type BellstiltNews =
-  | { t: 'cloud'; id: number; /** The enemy that casts it, or 0. */ by: number; x: number; z: number; opens: number; ends: number }
+  | { t: 'cloud'; id: number; /** The enemy that casts it, or 0. */ by: number; x: number; z: number; opens: number; ends: number; /** How far it spreads next to a Grunt's. */ size: number }
   /** It never opened, because the Bellstilt was beaten first. */
   | { t: 'stop'; id: number; by: number }
   /** It is about to shoot a petal. */
@@ -62,7 +62,7 @@ export type BellstiltNews =
   /** Someone is poisoned for this many milliseconds more. 0: no longer. */
   | { t: 'sick'; who: number; left: number };
 
-export interface Cloud { readonly id: number; /** Who dropped it. */ readonly by: Imp | null; x: number; z: number; readonly opens: number; readonly ends: number; readonly damage: number }
+export interface Cloud { readonly id: number; /** Who dropped it. */ readonly by: Imp | null; x: number; z: number; readonly opens: number; readonly ends: number; readonly damage: number; readonly size: number }
 export interface Petal { readonly id: number; readonly by: number; x: number; z: number; readonly dir: number; left: number; /** What it takes in all. */ readonly damage: number }
 interface Clouds { all: Cloud[]; petals: Petal[]; /** Who is poisoned: how many parts are still to come, and when the next one does. */ readonly sick: Map<Player, { parts: number; at: number; damage: number }>; next: number; /** When poison may hurt each person again. */ readonly again: WeakMap<Player, number> }
 const clouds = new WeakMap<Adventure, Clouds>();
@@ -72,12 +72,12 @@ export function cloudsIn(adventure: Adventure): Clouds {
   return found;
 }
 export const tell = (adventure: Adventure, news: BellstiltNews, to?: Player) => adventure.news('bellstilt', news as unknown as Note, to);
-export const share = (adventure: Adventure, { id, by, x, z, opens, ends }: Cloud, to?: Player) => tell(adventure, { t: 'cloud', id, by: by?.id ?? 0, x: tidy(x), z: tidy(z), opens: opens - adventure.now, ends: ends - adventure.now }, to);
+export const share = (adventure: Adventure, { id, by, x, z, opens, ends, size }: Cloud, to?: Player) => tell(adventure, { t: 'cloud', id, by: by?.id ?? 0, x: tidy(x), z: tidy(z), opens: opens - adventure.now, ends: ends - adventure.now, size }, to);
 
 /** The warning starts now, and the poison follows. */
-export function dropCloud(adventure: Adventure, x: number, z: number, by: Imp | null = null, warns: number = BELLSTILT.cloud.warns, damage: number = BELLSTILT.cloud.damage): Cloud {
+export function dropCloud(adventure: Adventure, x: number, z: number, by: Imp | null = null, warns: number = BELLSTILT.cloud.warns, damage: number = BELLSTILT.cloud.damage, size = 1): Cloud {
   const { lasts } = BELLSTILT.cloud, here = cloudsIn(adventure), opens = adventure.now + warns;
-  const cloud = { id: here.next++, by, x, z, opens, ends: opens + lasts, damage };
+  const cloud = { id: here.next++, by, x, z, opens, ends: opens + lasts, damage, size };
   here.all.push(cloud);
   share(adventure, cloud);
   return cloud;
@@ -119,7 +119,7 @@ export function spread(land: Land, from: { x: number; z: number }, way: number, 
   }
   return far;
 }
-export const inCloud = (land: Land, cloud: { x: number; z: number }, at: { x: number; z: number }, age: number) => {
+export const inCloud = (land: Land, cloud: { x: number; z: number; size: number }, at: { x: number; z: number }, age: number) => {
   const gap = Math.hypot(at.x - cloud.x, at.z - cloud.z);
-  return gap < reachAt(age) && gap <= spread(land, cloud, Math.atan2(at.x - cloud.x, at.z - cloud.z), gap + 0.01);
+  return gap < reachAt(age) * cloud.size && gap <= spread(land, cloud, Math.atan2(at.x - cloud.x, at.z - cloud.z), gap + 0.01);
 };

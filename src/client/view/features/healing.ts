@@ -9,7 +9,10 @@ import { mixOf } from '../../makings/mix';
 import { LOOK } from '../../pack/look';
 import { tuned } from '../../tune';
 import { BLOOM_BEAM, onAgain } from '../bloom-beam';
+import { LittleFlowers } from '../little-flowers';
 import { blossoms } from '../people';
+import { StaffLight } from '../staff-light';
+import { FACING } from './combat';
 import type { FeatureView, Scene } from './scene';
 import { clamp, whole } from '../../../rules/numbers';
 
@@ -21,13 +24,22 @@ interface Count { who: number; much: number; at: number; x: number; z: number; s
 const REACHES = 220, LETS_GO = 180, WAVE = 260;
 /** It waits so long for the next cast, which can come late over a slow connection, before it lets go by itself. */
 const WAITS = 600;
-/** Without life in it, the Wooden Staff shoots a ray with each pulse: of pale wood, or of the pendant's element. last: how much thicker the third one is. */
-const RAY = tuned('bloom_staff', 'Ray, without Life', { thick: 0.45, last: 1.7, lasts: 440 }, { thick: ['Thickness', 0.2, 4], last: ['Third pulse: how much thicker', 1, 4], lasts: ['How long you see it, ms', 80, 900] });
-const WOODEN = ['#8a5730', '#dca566', '#ffe3b3'] as const;
+/** With an element other than life, each pulse also shoots a ray of it along the beam. last: how much thicker the third one is. */
+const RAY = tuned('bloom_staff', 'Ray of an element', { thick: 0.45, last: 1.7, lasts: 440 }, { thick: ['Thickness', 0.2, 4], last: ['Third pulse: how much thicker', 1, 4], lasts: ['How long you see it, ms', 80, 900] });
+/** The garden around someone with 8 Life tags, and the flowers that burst with 4. In milliseconds and tiles. */
+const GARDEN = tuned('life_patch', 'Life garden', { wisps: 10, big: 1.7, lasts: 1150, curl: 1, flowers: 4, bloom: 0.5, stands: 1700, around: 1.3 }, {
+  wisps: ['Wisps with each heal', 0, 24], big: ['Size of the wisps', 0.2, 3], lasts: ['How long they fly, ms', 300, 3000], curl: ['How much they curl', 0, 3], flowers: ['Flowers with each heal', 0, 12], bloom: ['Height of the flowers', 0.1, 1.5], stands: ['How long the flowers stand, ms', 700, 5000], around: ['Wisps that stay around you', 0, 2],
+});
+const BURST = tuned('life_patch', 'Flowers that burst', { wisps: 16, big: 1.7, lasts: 800, flowers: 7, bloom: 0.6, stands: 1400 }, {
+  wisps: ['Wisps', 0, 40], big: ['Size of the wisps', 0.2, 3], lasts: ['How long they fly, ms', 200, 2500], flowers: ['Flowers', 0, 16], bloom: ['Height of the flowers', 0.1, 1.5], stands: ['How long the flowers stand, ms', 700, 5000],
+});
+/** So long after the last heal, in milliseconds, the wisps of a garden stay around someone. A bit more than the time between two. */
+const STAYS = 1500;
 interface Beam { to: number | null; foe: number | null; at: number; /** Since when it is on this one. It stays while somebody goes on. */ since: number; ms: number; ended: number; /** Whether its fireflies are on their way. */ drawn: boolean; /** Where it last went. */ last: { x: number; z: number } | null }
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), fight = fightOf(game), elements = elementsOf(game), beams = new Map<number, Beam>(), pulsed = new Map<number, number>(), glows = new Map<number, { at: number; ends: number }>();
+  const group = new THREE.Group(), flowers = new LittleFlowers(), fight = fightOf(game), elements = elementsOf(game), beams = new Map<number, Beam>(), pulsed = new Map<number, number>(), glows = new Map<number, { at: number; ends: number }>(), tended = new Map<number, { at: number; ends: number; /** When it last healed. */ beat: number }>();
+  group.add(flowers.group);
   const target = (b: Beam) => (b.to !== null ? game.people.get(b.to)?.shown : b.foe !== null && b.foe <= 0 ? fight.boss : fight.imps.get(b.foe!));
   /** The fireflies of a beam. They stay for as long as it goes on at the same one, also when the next swing keeps it up. */
   const shine = (who: number, since: number) => {
@@ -43,16 +55,35 @@ function live(game: Game): Scene {
       return { shown: clamp((now - since) / REACHES) * (1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO)), wave: STAFF.pulses.map(p => (now - b.at - p.at * quick + WAVE) / WAVE).find(k => k >= 0 && k <= 1) ?? null };
     }, BLOOM_BEAM));
   };
+  const light = new StaffLight(), lit = new Map<number, number>(); group.add(light.group);
+  /** The beam of a staff without life, and the glow at the tip of any that is on. */
+  const glowing = (now: number, passed: number) => {
+    light.begin();
+    for (const who of game.people.keys()) {
+      const swing = fight.swings.get(who), b = beams.get(who), on = (swing?.weapon === 'bloom_staff' && !swing.move) || (who === game.you && fight.channel);
+      const much = clamp((lit.get(who) ?? 0) + passed / (on ? 120 : -220)), at = game.people.get(who)?.shown, tip = blossoms.get(who);
+      if (!much || !at || !tip) { lit.delete(who); continue; }
+      lit.set(who, much);
+      const element = elements.edges.get(who) ?? null, from = { x: at.x + tip.x, y: tip.y, z: at.z + tip.z }, to = b?.last ? { ...b.last, y: b.to === null && b.foe !== null && b.foe <= 0 ? 0.9 : 0.6 } : null;
+      light.glow(who, element, from, much, to, now, passed);
+      if (!b || !to || element === 'life') continue;
+      const quick = b.ms / WEAPONS.bloom_staff.moves[0].time, stays = 1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO), shown = clamp((now - b.since) / REACHES);
+      const nth = STAFF.pulses.findIndex(p => { const k = (now - b.at - p.at * quick + WAVE) / WAVE; return k >= 0 && k <= 1; }), wave = nth < 0 ? null : (now - b.at - STAFF.pulses[nth]!.at * quick + WAVE) / WAVE, big = nth === STAFF.pulses.length - 1;
+      // It lets go of the staff first, and what is left of it still arrives.
+      light.beam(who, element, from, to, { tail: 1 - stays, head: shown, wave, open: clamp((shown - 0.8) / 0.2), left: stays }, big ? 1 + 0.6 * Math.sin(Math.PI * wave!) : 1, now, FACING);
+    }
+    light.end(now);
+  };
   onAgain(() => { for (const b of beams.values()) { b.since = performance.now() - REACHES; b.drawn = false; } });
-  /** One pulse of a staff that has no life in it. */
+  /** One pulse of a staff with another element in it. */
   const shoot = (who: number, nth: number) => {
     const b = beams.get(who), element = elements.edges.get(who) ?? null, last = nth === STAFF.pulses.length - 1;
-    if (!b || b.foe === null || element === 'life') return;
-    const jumps = element !== null && mixOf('bloom_staff', element, null).item.sorts.some(s => s.jumps > 0.5), boss = b.foe <= 0;
+    if (!b || b.foe === null || element === null || element === 'life') return;
+    const jumps = mixOf('bloom_staff', element, null).item.sorts.some(s => s.jumps > 0.5), boss = b.foe <= 0;
     let from = { x: 0, y: 1.15, z: 0 }, to = { x: b.last?.x ?? 0, y: boss ? 0.9 : 0.6, z: b.last?.z ?? 0 };
     const staff = () => { const at = game.people.get(who)?.shown, tip = blossoms.get(who); if (at && tip) from = { x: at.x + tip.x, y: tip.y, z: at.z + tip.z }; return from; };
     const aim = () => { const at = target(b); if (at) to = { ...to, x: at.x, z: at.z }; return to; };
-    elements.life.push(fx => { fx.chain(element, staff, [{ at: aim, front: 0, body: true, lands: () => {} }], { thick: RAY.thick * (last ? RAY.last : 1), jagged: jumps ? 0.3 : 0, corners: 3.4, gap: 60, lasts: RAY.lasts * (last ? 1.4 : 1), forks: jumps ? 2 : 0, colors: element ? [LOOK[element].deep, LOOK[element].bright, LOOK[element].core] : WOODEN }); });
+    elements.life.push(fx => { fx.chain(element, staff, [{ at: aim, front: 0, body: true, lands: () => {} }], { thick: RAY.thick * (last ? RAY.last : 1), jagged: jumps ? 0.3 : 0, corners: 3.4, gap: 60, lasts: RAY.lasts * (last ? 1.4 : 1), forks: jumps ? 2 : 0, colors: [LOOK[element].deep, LOOK[element].bright, LOOK[element].core] }); });
   };
   /** The fireflies around somebody who glows. */
   const swarm = (who: number) => {
@@ -60,6 +91,19 @@ function live(game: Game): Scene {
     elements.life.push(fx => fx.circle('life', () => { const at = game.people.get(who)?.shown; if (at) last = { x: at.x, z: at.z }; return last; }, () => {
       const g = glows.get(who), now = performance.now();
       return g ? clamp((now - g.at) / 200) * clamp((g.ends - now) / 500) : null;
+    }));
+  };
+  const seen = (who: number) => { let last = { x: 0, z: 0 }; return () => { const p = game.people.get(who)?.shown; if (p) last = { x: p.x, z: p.z }; return last; }; };
+  /** Small flowers that spring up here and there around someone, one after the other. */
+  const grow = (who: number, reach: number, many: number, tall: number, lasts: number) => {
+    const at = seen(who)(), from = Math.random() * 6.283, n = Math.round(many);
+    for (let i = 0; i < n; i++) { const a = from + (i + 0.6 * Math.random()) / n * 6.283, r = reach * (0.3 + 0.6 * Math.random()); flowers.add(at.x + Math.sin(a) * r, at.z + Math.cos(a) * r, tall * (0.75 + 0.5 * Math.random()), lasts * (0.8 + 0.4 * Math.random()), 300 * Math.random()); }
+  };
+  /** The wisps that stay around whoever a garden heals, for as long as it goes on. */
+  const tend = (who: number) => {
+    elements.life.push(fx => fx.circle('life', seen(who), () => {
+      const g = tended.get(who), now = performance.now();
+      return g ? clamp((now - g.at) / 400) * clamp((g.ends - now) / 500) * (1 + 0.5 * Math.exp(-(((now - g.beat - 700) / 200) ** 2))) * GARDEN.around : null;
     }));
   };
   /** Fireflies rise from whoever an ethereal blade touched. */
@@ -89,8 +133,8 @@ function live(game: Game): Scene {
     counts.push({ who, much, at: now, x: at.x, z: at.z, sprite });
   };
   return {
-    group, first: () => [new THREE.Sprite(written('+1'))],
-    welcome() { for (const c of counts.splice(0)) group.remove(c.sprite); beams.clear(); pulsed.clear(); glows.clear(); },
+    group, first: () => [new THREE.Sprite(written('+1')), ...light.first(), new LittleFlowers().group],
+    welcome() { for (const c of counts.splice(0)) group.remove(c.sprite); beams.clear(); pulsed.clear(); glows.clear(); tended.clear(); flowers.clear(); },
     news(news) {
       const m = news as HealingNews, now = performance.now();
       if ('well' in m) for (const [who, health, most] of m.well) { const person = game.people.get(who); if (person) person.well = health / most; }
@@ -98,12 +142,21 @@ function live(game: Game): Scene {
       else if ('heal' in m) { if (m.from !== 'steal') count(m.to, m.much, now); if (m.from === 'ethereal' || (m.from === 'staff' && game.people.get(m.heal)?.holds === 'cloud_staff' && m.to !== m.heal)) touch(m.to); if (m.from !== 'staff' && m.from !== 'steal' && m.from !== 'food') fight.note({ t: 'healed', who: m.to }); }
       else if ('ends' in m) { const b = beams.get(m.ends); if (b && !b.ended) b.ended = now; if (m.ends !== game.you || m.lost) fight.letGo(m.ends); }
       else if ('glow' in m) { if (m.ms) { const had = glows.get(m.glow); glows.set(m.glow, { at: had?.at ?? now, ends: now + m.ms }); if (!had) swarm(m.glow); } else glows.delete(m.glow); }
+      else if ('garden' in m) {
+        for (const who of m.to) {
+          const had = tended.get(who); tended.set(who, { at: had?.at ?? now, ends: now + STAYS, beat: now }); if (!had) tend(who);
+          elements.life.push(fx => fx.wisps('life', seen(who), who === m.garden ? m.reach : 1.3, Math.round(GARDEN.wisps * (who === m.garden ? 1 : 0.6)), GARDEN.lasts, { big: GARDEN.big, curl: GARDEN.curl }));
+        }
+        grow(m.garden, m.reach, GARDEN.flowers, GARDEN.bloom, GARDEN.stands);
+      }
+      else if ('flowers' in m) { elements.life.push(fx => fx.wisps('life', seen(m.flowers), m.reach, Math.round(BURST.wisps), BURST.lasts, { big: BURST.big, out: true })); grow(m.flowers, m.reach, BURST.flowers, BURST.bloom, BURST.stands); }
       else if ('beam' in m) {
         const had = beams.get(m.beam), goes = had !== undefined && !had.ended && had.to === m.to && had.foe === m.foe;
         if (m.to !== m.beam) beams.set(m.beam, { to: m.to, foe: m.foe, at: now, since: goes ? had.since : now, ms: m.ms, ended: 0, drawn: goes && had.drawn, last: goes ? had.last : null }); else beams.delete(m.beam);
       }
     },
-    frame(now) {
+    frame(now, passed) {
+      flowers.frame(now);
       for (const [who, swing] of fight.swings) {
         if (swing.weapon !== 'bloom_staff' || swing.move) continue;
         const ms = msOf(swing, now), n = STAFF.pulses.filter(p => p.at <= ms).length, had = pulsed.get(who) ?? 0;
@@ -122,6 +175,7 @@ function live(game: Game): Scene {
         if (!game.people.has(who) || !b.last || now - (b.ended || b.at + b.ms + WAITS) >= LETS_GO) beams.delete(who);
         else if (!b.drawn) { b.drawn = true; if (elements.edges.get(who) === 'life') shine(who, b.since); }
       }
+      glowing(now, passed);
       for (const c of [...counts]) {
         const t = (now - c.at) / COUNTS, at = game.people.get(c.who)?.shown;
         if (t >= 1) { group.remove(c.sprite); counts.splice(counts.indexOf(c), 1); continue; }
@@ -129,6 +183,7 @@ function live(game: Game): Scene {
         const size = 0.75 * Math.min(1, t * 9) * (1 - clamp((t - 0.8) / 0.2));
         c.sprite.position.set(c.x, 2.15 + 0.5 * (1 - (1 - t) ** 2), c.z); c.sprite.scale.set(size * 2, size, 1);
       }
+      for (const [who, g] of tended) if (!game.people.has(who) || now >= g.ends) tended.delete(who);
       for (const [who, g] of glows) if (!game.people.has(who) || now >= g.ends) glows.delete(who);
     },
   };

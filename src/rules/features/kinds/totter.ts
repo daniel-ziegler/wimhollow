@@ -33,7 +33,7 @@ export const SLAM = {
   creep: 1.8, hop: 4,
 } as const;
 /** Everything a drawing needs to know about a slam by this form. */
-/** size: how big this one is, see ranks.ts. */
+/** size: how big this one is and how much further it reaches, see ranks.ts. */
 export function slamOf(form: number, gear = false, size = 1) {
   const n = heightOf(form), pace = BY_HEIGHT.pace[n];
   return { long: (gear ? BY_HEIGHT.longWithGear : BY_HEIGHT.long)[n] * size, wide: (gear ? SLAM.wideWithGear : SLAM.wide) * size, damage: BY_HEIGHT.damage[n], speed: BY_HEIGHT.speed[n], wind: SLAM.wind * pace, bounce: SLAM.bounce * pace, tired: SLAM.tired * pace };
@@ -68,7 +68,7 @@ function think(imp: Imp, step: KindStep): boolean {
   const tower = [imp, ...step.kin].sort(leads)[0]!;
   shed(imp, step);
   if (tower !== imp) return runBack(imp, tower, step);
-  const slam = slamOf(imp.form, adventure.gear, step.size);
+  const slam = slamOf(imp.form, adventure.gear, step.size * step.reach);
   watch(imp, who, step);
 
   switch (imp.state) {
