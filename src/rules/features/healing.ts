@@ -9,6 +9,7 @@ import type { Feature } from './feature';
 import { giveGlow, dimGlow, GLOW, glowLeft, glowOf } from './glow';
 import { GRUDGE, grudgesOf } from './grudges';
 import { wrap, type Imp } from './imps';
+import { kindOf } from './kinds';
 import { isRaised } from './shield';
 import { HELPING, sweepHeals, type AidId } from '../helping';
 import { far as gap } from '../numbers';
@@ -18,9 +19,15 @@ export const STAFF = {
   pulses: [{ at: 450, heals: 4, damage: 9 }, { at: 950, heals: 4, damage: 9 }, { at: 1550, heals: 8, damage: 15 }],
   /** What part of the health you get if you heal yourself. */
   self: 0.5,
-  /** Tiles. A beam that has begun holds a little further, and a mouse picks a friend this near to where it points. */
-  reach: WEAPONS.bloom_staff.reach, holds: 9, aim: 3,
+  /** Tiles. A beam that has begun holds a little further, and a mouse picks a friend this near to where it points. stays: another enemy has to be this much nearer to the mouse before the beam leaves the one it is on. */
+  reach: WEAPONS.bloom_staff.reach, holds: 9, aim: 3, stays: 0.8,
 } as const;
+type Spot = { readonly x: number; readonly z: number };
+/** The enemy nearest the mouse of all that a beam from here can reach, wherever the mouse is. on: the one it is on already. big: how much further this staff reaches. The browser asks this while the mouse moves, and the server when a cast begins. */
+export function snapsTo<T>(foes: readonly (Spot & { readonly who: T; readonly radius: number })[], from: Spot, mouse: Spot, on: T | null, big = 1): T | null {
+  const near = foes.filter(f => gap(f, from) - f.radius <= (f.who === on ? STAFF.holds : STAFF.reach) * big).map(f => ({ who: f.who, off: gap(f, mouse) - f.radius })).sort((a, b) => a.off - b.off), [best] = near, had = near.find(f => f.who === on);
+  return (had && best && had.off - best.off < STAFF.stays ? had : best)?.who ?? null;
+}
 /** The Silver Wand's two waves of light, see cloud-staff.ts. In tiles. wide: to each side, when it leaves and at the end. back: what its holder gets for a wave that hits an enemy. */
 export const WAVES_OF_LIGHT = [
   { heals: 5, damage: WEAPONS.cloud_staff.moves[0].damage, back: 2, reach: WEAPONS.cloud_staff.reach, wide: [0.75, 1.6] },
@@ -74,8 +81,8 @@ export type HealingNews =
   | { well: [who: number, health: number, most: number][] };
 
 /** dashes: how many dashes they had made when it began. A newer one ends it. */
-interface Cast { player: Player; dashes: number; to: Player | null; foe: Imp | Foe | null; pulses: { at: number; heals: number; damage: number; nth: number }[] }
-/** Whom a beam is on. It stays there from one cast to the next, also while the mouse is on nobody. A stop or losing them ends that, and pointing at somebody else moves it over (`turn`). free: when the swing of this one ends. */
+interface Cast { player: Player; dashes: number; /** Where the mouse was as it began. */ at: Spot | null; to: Player | null; foe: Imp | Foe | null; pulses: { at: number; heals: number; damage: number; nth: number }[] }
+/** Whom a beam is on. It stays on a friend from one cast to the next, also while the mouse is on nobody, and on an enemy until another is clearly nearer to the mouse (`snapsTo`). A stop or losing them ends that, and pointing at somebody else moves it over (`turn`). free: when the swing of this one ends. */
 interface Kept { to: Player | null; foe: Imp | Foe | null; free: number }
 interface Healing { casts: Cast[]; kept: Map<Player, Kept>; /** Friends whom an ethereal blade is about to touch. */ touches: { at: number; player: Player; run: () => void }[]; balms: Map<string, number>; told: string; toldAt: number }
 const all = new WeakMap<Adventure, Healing>();
@@ -130,69 +137,76 @@ export function balmOnHit(adventure: Adventure, player: Player, at?: { x: number
 const told = new WeakSet<Player>();
 /** How much further a staff reaches with its board. */
 const bigOf = (adventure: Adventure, player: Player) => buildOf(adventure, player).slots.weapon?.bigger ?? 1;
-CASTS.bloom_staff = (adventure, player, at, quick) => {
-  const { aim } = STAFF, reach = STAFF.reach * bigOf(adventure, player), piece = buildOf(adventure, player).slots.weapon, mends = mendsWith(piece), all = [...(mends ? adventure.players.values() : [])].filter(p => p !== player && !isDown(adventure, p) && gap(p, player) <= reach);
+/** Whom a cast goes to. at: where the mouse is, or null for whatever is near. last: whom their beam was on. With nobody to be found it is themselves. */
+function chosen(adventure: Adventure, player: Player, at: Spot | null, last?: Kept): Pick<Cast, 'to' | 'foe'> {
+  const big = bigOf(adventure, player), reach = STAFF.reach * big, piece = buildOf(adventure, player).slots.weapon, mends = mendsWith(piece), all = [...(mends ? adventure.players.values() : [])].filter(p => p !== player && !isDown(adventure, p) && gap(p, player) <= reach);
   // With only a Helping Hand it is for enemies too, so a friend with full health doesn't take the beam away from them.
   const both = mends && !livens(piece), friends = both ? all.filter(p => isHurt(adventure, p)) : all;
-  const { health, most } = healthOf(adventure, player);
-  const mine = healingIn(adventure), { now } = adventure, last = mine.kept.get(player);
-  let to: Player | null = null, foe: Imp | Foe | null = null;
-  if (at && both) ({ to, foe } = either(adventure, player, at, reach, friends, last));
-  else if (at && last && holds(adventure, player, last)) ({ to, foe } = last);
-  else if (at) {
-    // An enemy right under the mouse comes before a friend who is only near it.
-    const friend = friends.sort((a, b) => gap(a, at) - gap(b, at))[0], pointed = gap(player, at) <= reach + 1 ? touched(adventure, at, 0.6) : null;
-    if (friend && gap(friend, at) <= (pointed ? 0.8 : aim)) to = friend;
-    else if (pointed) foe = pointed;
-    // It only looks for enemies then, so it isn't as strict.
-    else if (!mends) { const near = closest(adventure, at, aim); foe = near && gap(near, player) <= reach ? near : closest(adventure, player, reach); }
-  } else {
-    to = mends ? neediest(adventure, player, reach, [player]) ?? null : null;
-    if (both && to && !isHurt(adventure, to)) to = null;
-    if (!to && (!mends || both || health >= most)) foe = closest(adventure, player, reach);
+  const { health, most } = healthOf(adventure, player), hurt = mends && health < most, self = { to: player, foe: null };
+  if (!at) {
+    const most = mends ? neediest(adventure, player, reach, [player]) : undefined, to = both && most && !isHurt(adventure, most) ? undefined : most, foe = to || (hurt && !both) ? null : snapsTo(foesOf(adventure), player, player, null, big);
+    return to ? { to, foe: null } : foe ? { to: null, foe } : self;
   }
-  if (!to && !foe) to = player;
+  const kept = last && holds(adventure, player, last) ? last : null;
+  if (both) return either(adventure, player, at, reach, friends, kept) ?? self;
+  // It stays on a friend until the mouse is on somebody else, see `turn`.
+  if (kept?.to) return { to: kept.to, foe: null };
+  // An enemy right under the mouse comes before a friend who is only near it, and so does the one it is on.
+  const friend = friends.sort((a, b) => gap(a, at) - gap(b, at))[0], under = touched(adventure, at, 0.6), pointed = under && gap(player, under) - radiusOf(under) <= reach ? under : null;
+  if (friend && gap(friend, at) <= (pointed || kept ? 0.8 : STAFF.aim)) return { to: friend, foe: null };
+  if (pointed && !kept) return { to: null, foe: pointed };
+  // Whoever points at themselves heals themselves, also in a fight.
+  if (hurt && !kept && gap(player, at) <= 0.8) return self;
+  const foe = snapsTo(foesOf(adventure), player, at, kept?.foe ?? null, big);
+  if (friend && !kept && (!foe || gap(friend, at) < gap(foe, at) - radiusOf(foe))) return { to: friend, foe: null };
+  return foe ? { to: null, foe } : self;
+}
+CASTS.bloom_staff = (adventure, player, at, quick) => {
+  const mends = mendsWith(buildOf(adventure, player).slots.weapon), mine = healingIn(adventure), { now } = adventure, { to, foe } = chosen(adventure, player, at, mine.kept.get(player));
   const time = WEAPONS.bloom_staff.moves[0].time / quick;
   // Whoever tries to heal with it hears why it doesn't, once.
-  if (!mends && !foe && at && !told.has(player) && [...adventure.players.values()].some(p => p !== player && gap(p, at) <= aim)) { told.add(player); adventure.say(player, 'This staff heals only with a Life Patch or a Helping Hand pointing at it.'); }
+  if (!mends && !foe && at && !told.has(player) && [...adventure.players.values()].some(p => p !== player && gap(p, at) <= STAFF.aim)) { told.add(player); adventure.say(player, 'This staff heals only with a Life Patch or a Helping Hand pointing at it.'); }
   // With nobody to heal but themselves, the next cast looks again.
   mine.kept.set(player, { to: to === player ? null : to, foe, free: freeAt(adventure, player) });
   const { power } = grandOf(adventure, player);
   // Their dash is the wind-up of this one, as with every weapon, so it isn't over when that dash comes. Whatever is left of the one before is.
   mine.casts = mine.casts.filter(c => c.player !== player);
-  mine.casts.push({ player, dashes: player.dashes + Number(adventure.dashComes(player)), to, foe, pulses: STAFF.pulses.map((p, nth) => ({ at: now + p.at / quick, heals: p.heals * power, damage: p.damage * power, nth })) });
+  mine.casts.push({ player, dashes: player.dashes + Number(adventure.dashComes(player)), at, to, foe, pulses: STAFF.pulses.map((p, nth) => ({ at: now + p.at / quick, heals: p.heals * power, damage: p.damage * power, nth })) });
   tell(adventure, { beam: player.id, to: to?.id ?? null, foe: idOf(foe), ms: Math.round(time) });
 };
-/** A beam that is for friends and enemies alike: whoever the pointer is on, then a friend who is hurt unless an enemy is clearly nearer to it, then whoever it was on. */
-function either(adventure: Adventure, player: Player, at: { x: number; z: number }, reach: number, hurt: readonly Player[], last: Kept | undefined): Pick<Cast, 'to' | 'foe'> {
-  const near = closest(adventure, at, STAFF.aim), foe = near && gap(near, player) <= reach + 1 ? near : null, friend = [...hurt].sort((a, b) => gap(a, at) - gap(b, at))[0], far = friend ? gap(friend, at) : Infinity;
-  const pointed = gap(player, at) <= reach + 1 ? touched(adventure, at, 0.6) : null;
+/** A beam that is for friends and enemies alike: whoever the pointer is on, then a friend who is hurt unless an enemy is clearly nearer to it, then the enemy nearest to it, and then whoever it was on. */
+function either(adventure: Adventure, player: Player, at: Spot, reach: number, hurt: readonly Player[], kept: Kept | null): Pick<Cast, 'to' | 'foe'> | null {
+  const foe = snapsTo(foesOf(adventure), player, at, kept?.foe ?? null, bigOf(adventure, player)), friend = [...hurt].sort((a, b) => gap(a, at) - gap(b, at))[0], far = friend ? gap(friend, at) : Infinity;
+  const under = touched(adventure, at, 0.6), pointed = under && gap(player, under) - radiusOf(under) <= reach ? under : null;
   if (friend && far <= (pointed ? 0.8 : STAFF.aim) && (!foe || pointed || far <= gap(foe, at) + HELPING.aims)) return { to: friend, foe: null };
   if (pointed ?? foe) return { to: null, foe: pointed ?? foe };
-  if (last && holds(adventure, player, last) && (!last.to || isHurt(adventure, last.to))) return last;
-  return { to: null, foe: closest(adventure, player, reach) };
+  return kept && (!kept.to || isHurt(adventure, kept.to)) ? kept : null;
 }
 const idOf = (foe: Imp | Foe | null): number | null => (foe ? ('id' in foe ? foe.id : foe.mind?.id ?? null) : null);
-/** The mouse is on somebody else now, so the beam goes over to them, with the pulses that are left. */
-function turn(adventure: Adventure, player: Player, at: { x: number; z: number }) {
+/** The mouse is on somebody else now, or nearer to another enemy, so the beam goes over to them, with the pulses that are left. id: which enemy it is, for one that has walked on meanwhile or stands in a crowd. */
+function turn(adventure: Adventure, player: Player, at: Spot, id: unknown) {
   const mine = healingIn(adventure), kept = mine.kept.get(player), cast = mine.casts.find(c => c.player === player);
   if (!kept || !cast) return;
   const piece = buildOf(adventure, player).slots.weapon, friends = mendsWith(piece) ? [...adventure.players.values()].filter(p => p !== player && gap(p, at) <= 0.8 && (livens(piece) || isHurt(adventure, p))) : [];
-  const to = friends.sort((a, b) => gap(a, at) - gap(b, at))[0] ?? null, foe = to ? null : touched(adventure, at, 0.6);
+  let to = friends.sort((a, b) => gap(a, at) - gap(b, at))[0] ?? null;
+  const meant = typeof id === 'number' ? impsIn(adventure).get(id) : undefined, foe = meant ?? (to ? null : touched(adventure, at, 0.6));
+  if (foe) to = null;
   if ((to === kept.to && foe === kept.foe) || !holds(adventure, player, { to, foe })) return;
+  goOver(adventure, kept, cast, { to, foe });
+}
+function goOver(adventure: Adventure, kept: Kept, cast: Cast, { to, foe }: Pick<Cast, 'to' | 'foe'>) {
   Object.assign(kept, { to, foe }); Object.assign(cast, { to, foe });
-  tell(adventure, { turns: player.id, to: to?.id ?? null, foe: idOf(foe) });
+  tell(adventure, { turns: cast.player.id, to: to?.id ?? null, foe: idOf(foe) });
 }
-function closest(adventure: Adventure, at: { x: number; z: number }, reach: number): Imp | Foe | null {
-  const foes: (Imp | Foe)[] = [...[...impsIn(adventure).values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout'), ...foesIn(adventure)];
-  return foes.filter(f => gap(f, at) <= reach).sort((a, b) => gap(a, at) - gap(b, at))[0] ?? null;
-}
+const radiusOf = (who: Imp | Foe) => ('id' in who ? kindOf(who).target : who.radius);
+/** Every enemy that a beam finds by itself. A thread in the way has to be pointed at. */
+const foesOf = (adventure: Adventure) => [...[...impsIn(adventure).values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout'), ...[...foesIn(adventure)].filter(foe => !foe.aside)].map(who => ({ who: who as Imp | Foe, x: who.x, z: who.z, radius: radiusOf(who) }));
 const gone = (adventure: Adventure, who: Imp | Foe) => ('id' in who ? who.hp <= 0 || !impsIn(adventure).has(who.id) : !foesIn(adventure).has(who));
 
 /** Whether a beam can stay on whoever it is on. */
 function holds(adventure: Adventure, player: Player, { to, foe }: Pick<Cast, 'to' | 'foe'>): boolean {
   const other = to ?? foe;
-  return other !== null && !(to ? isDown(adventure, to) || !adventure.players.has(to.id) : gone(adventure, foe!)) && gap(player, other) <= STAFF.holds * bigOf(adventure, player);
+  return other !== null && !(to ? isDown(adventure, to) || !adventure.players.has(to.id) : gone(adventure, foe!)) && gap(player, other) - (foe ? radiusOf(foe) : 0) <= STAFF.holds * bigOf(adventure, player);
 }
 /** Their beam ends, and they may begin again at once. */
 function stop(adventure: Adventure, player: Player, lost = false) {
@@ -282,14 +296,19 @@ export const healing: Feature = {
     mine.touches = mine.touches.filter(t => t.player !== player);
   },
   /** Whoever lets go stops their beam, and whoever points at somebody else moves it there. */
-  ask(adventure, player, { stop: stops, turn: at }) {
+  ask(adventure, player, { stop: stops, turn: at, foe }) {
     if (stops === true) stop(adventure, player);
-    else if (Array.isArray(at) && Number.isFinite(at[0]) && Number.isFinite(at[1])) turn(adventure, player, { x: at[0] as number, z: at[1] as number });
+    else if (Array.isArray(at) && Number.isFinite(at[0]) && Number.isFinite(at[1])) turn(adventure, player, { x: at[0] as number, z: at[1] as number }, foe);
   },
   step(adventure) {
     const mine = healingIn(adventure), { now } = adventure;
     for (const player of adventure.players.values()) if (glowLeft(adventure, player) && isDown(adventure, player)) { dimGlow(adventure, player); tell(adventure, { glow: player.id, ms: 0 }); }
     for (const cast of [...mine.casts]) if (!holds(adventure, cast.player, cast) && !isDown(adventure, cast.player)) stop(adventure, cast.player, true);
+    // Whoever began before anybody was near goes over to the first who is, without waiting for the next cast.
+    for (const cast of mine.casts) if (cast.to === cast.player) {
+      const kept = mine.kept.get(cast.player), next = chosen(adventure, cast.player, cast.at);
+      if (kept && next.to !== cast.player) goOver(adventure, kept, cast, next);
+    }
     mine.casts = mine.casts.filter(cast => {
       const { player } = cast;
       if (isDown(adventure, player) || player.dashes > cast.dashes || isRaised(adventure, player)) { tell(adventure, { ends: player.id }); return false; }

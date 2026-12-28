@@ -6,6 +6,7 @@ import { DASH, STEP_MS } from '../src/rules/config';
 import { BLADE_WAYS, ONE_BY_ONE, sweepTime, touches } from '../src/rules/features/blade-way';
 import { laidBoard } from '../src/rules/features/build';
 import { harm, healthOf, hurtPlayer, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
+import { snapsTo } from '../src/rules/features/healing';
 import { strike as ghost } from '../src/rules/features/echoes';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
@@ -224,6 +225,23 @@ describe("the Wooden Staff's beam", () => {
     m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(cy.id);
     m.run(100); m.adventure.take(ada, { bloom_staff: 1 }); m.adventure.give(ada, { greatsword: 1 }); m.run(1900);
     const before = swings(); m.punch(ada, 0); m.ask(ada, 'healing', { stop: true }); m.punch(ada, 0); expect(swings()).toBe(before + 1);
+  });
+  it('always finds the enemy nearest the mouse, wherever the mouse is, and doesn’t flicker between two', () => {
+    for (const life of [false, true]) {
+      const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff', ...(life ? ['needle', 'life_pendant'] as const : [])), on = () => m.news('healing').filter(n => 'beam' in n || 'turns' in n).at(-1)!.foe, press = (x: number, z: number) => m.ask(ada, 'combat', { punch: 0, seen: 0, at: [x, z] });
+      // Held before anybody is near: it goes to the first who is, in the same cast.
+      m.run(300); press(X - 6, Z); m.run(200); expect(on()).toBe(null);
+      const a = m.imp(X + 3, Z); m.run(100); expect(on(), `life: ${life}`).toBe(a.id);
+      m.ask(ada, 'healing', { stop: true }); press(X - 20, Z - 20); expect(on()).toBe(a.id);
+      const b = m.imp(X - 3, Z); Object.assign(a, { x: X + 3, z: Z }); Object.assign(b, { x: X - 3, z: Z });
+      // Only a little nearer to the other one isn't enough, clearly nearer is.
+      m.run(1); m.ask(ada, 'healing', { stop: true }); press(X + 1, Z); expect(on()).toBe(a.id);
+      m.ask(ada, 'healing', { turn: [b.x, b.z], foe: b.id }); expect(on()).toBe(b.id);
+      m.ask(ada, 'healing', { turn: [b.x, b.z], foe: 99999 }); m.ask(ada, 'healing', { turn: [b.x, b.z], foe: 'x' }); expect(on()).toBe(b.id);
+    }
+    const spots = [{ who: 1, x: 3, z: 0, radius: 0.4 }, { who: 2, x: -3, z: 0, radius: 0.4 }], me = { x: 0, z: 0 };
+    expect([0.3, -0.3, -0.5, -9].map(x => snapsTo(spots, me, { x, z: 5 }, 1))).toEqual([1, 1, 1, 2]);
+    expect(snapsTo(spots, { x: 20, z: 0 }, me, null)).toBe(null);
   });
   it('ends with a dash, and goes on right out of it for whoever still holds the button', () => {
     // The next cast is asked for during the dash, or a moment before its first step is here.
