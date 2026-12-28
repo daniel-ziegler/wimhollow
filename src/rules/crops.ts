@@ -1,7 +1,8 @@
 // What grows in planters, in worlds with gear: how long it takes, what it gives, and what water does. The server and the browser both work with this.
 import { bestTool, type ItemId, type Items } from './items';
 import type { Thing, ThingKind } from './things';
-import { afterNight, nightIn, ROUND_MS } from './daytime';
+import { afterBoth, nightIn, ROUND_MS } from './daytime';
+import { AT_HOME, hangsOn, homeOf, HOMES, loves, STARLIT, TRINKETS, type HomeId } from './planters';
 
 export interface Crop {
   seed: ItemId; fruit: ItemId;
@@ -15,6 +16,8 @@ export interface Crop {
   back: number;
   /** It loves the dark, as mushrooms and truffles do: it grows day and night under a shade cover, and without one only at night. Nothing else grows under a cover. */
   shade?: true;
+  /** It only grows in a planter with this frame. */
+  only?: HomeId;
 }
 const DAY = ROUND_MS;
 /** Never rename one, because planters are saved with it. The wheel for choosing a seed shows them in this order. The times are in days of the game, of 18 minutes each: from a little over one to five, because longer felt too slow in a playtest. */
@@ -38,6 +41,8 @@ export const CROPS = {
   // These two lie in the Hollow anyway. Taking one there gives a spore the first time, and then now and again, see features/gathering.ts.
   glowcap: { seed: 'glowcap_seed', fruit: 'glowcap', shade: true, grows: 1.25 * DAY, gives: [3, 5], back: 1 },
   rose_truffle: { seed: 'rose_truffle_seed', fruit: 'rose_truffle', shade: true, grows: 5 * DAY, gives: [2, 3], back: 1 },
+  /** From the mountain, and at home only in a Mountain Planter. Its seeds come as those spores do. */
+  edelweiss: { seed: 'edelweiss_seed', fruit: 'edelweiss', only: 'mountain', grows: 3.5 * DAY, gives: [2, 3], back: 1 },
 } as const satisfies Record<string, Crop>;
 export type CropId = keyof typeof CROPS;
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
@@ -47,8 +52,12 @@ export const isCropId = (value: unknown): value is CropId => typeof value === 's
 export const cropInfo = (id: CropId): Crop => CROPS[id];
 export const lovesShade = (id: CropId): boolean => !!cropInfo(id).shade;
 export const isCovered = ({ state }: Thing): boolean => !!state.cover;
-/** Whether this could be planted here: under a shade cover only what loves the dark. */
-export const growsHere = (planter: Thing, crop: CropId): boolean => !isCovered(planter) || lovesShade(crop);
+/** Whether this could be planted here: under a shade cover only what loves the dark, and what needs a certain frame only there. */
+export const growsHere = (planter: Thing, crop: CropId): boolean => whyNotGrows(planter, crop) === null;
+export function whyNotGrows(planter: Thing, crop: CropId): string | null {
+  const { only } = cropInfo(crop);
+  return isCovered(planter) && !lovesShade(crop) ? 'only mushrooms and truffles grow under a cover' : only && homeOf(planter) !== only ? `it only grows in a planter with a ${HOMES[only].name} Frame` : null;
+}
 export const cropOf = ({ kind, state }: Thing): CropId | null => (kind === 'planter' && isCropId(state.crop) ? state.crop : null);
 export const cropFrom = (seed: ItemId): CropId | null => CROP_IDS.find(id => CROPS[id].seed === seed) ?? null;
 /** The kinds of seeds in a bag that grow in this planter. */
@@ -90,20 +99,24 @@ export type PailId = keyof typeof PAILS;
 export const pailOf = (bag: Readonly<Items>) => bestTool(bag, 'pail') as PailId | null;
 
 export interface Wet { /** When the soil dries. */ wet: number; /** Days of watering so far. */ days: number }
-/** What decides how fast something grows here. dark: it only grows at night. */
-export interface Soil extends Wet { dark: boolean }
+/** What decides how fast something grows here: how many times as fast as usual by day and at night. What only grows at night has 0 by day. */
+export interface Soil extends Wet { day: number; night: number }
 export const isWet = ({ state }: Thing, now: number) => Number(state.wet) > now;
 /** For what grows in a planter, or for a crop that would. */
-export const soilOf = (planter: Thing, crop = cropOf(planter)): Soil => ({ wet: Number(planter.state.wet), days: Number(planter.state.days), dark: crop !== null && lovesShade(crop) && !isCovered(planter) });
+export function soilOf(planter: Thing, crop = cropOf(planter)): Soil {
+  const usual = (1 + (crop && loves(planter, crop) ? AT_HOME : 0) + (hangsOn(planter, 'sun_catcher') ? TRINKETS.sun_catcher.faster : 0)) / (hangsOn(planter, 'tortoise') ? TRINKETS.tortoise.slower : 1);
+  return { wet: Number(planter.state.wet), days: Number(planter.state.days), day: crop !== null && lovesShade(crop) && !isCovered(planter) ? 0 : usual, night: usual * (hangsOn(planter, 'moonlight') ? TRINKETS.moonlight.night : 1) };
+}
+export const isNightly = (soil: Soil) => soil.day === 0;
 const pace = ({ days }: Wet) => 1 + WATER.quicker * Math.min(WATER.most, days);
 /** How much a plant grows between two times, in milliseconds of growing without water. */
 export function grownIn(from: number, to: number, soil: Soil): number {
-  const dries = Math.min(to, Math.max(from, soil.wet)), counts = (a: number, b: number) => (soil.dark ? nightIn(a, b) : b - a);
+  const dries = Math.min(to, Math.max(from, soil.wet)), counts = (a: number, b: number) => { const night = nightIn(a, b); return soil.day * (b - a - night) + soil.night * night; };
   return counts(from, dries) * pace(soil) + counts(dries, to);
 }
 /** When it will have grown this much. */
 export function grownAt(from: number, much: number, soil: Soil): number {
-  const dries = Math.max(from, soil.wet), most = grownIn(from, dries, soil), after = (start: number, long: number) => (soil.dark ? afterNight(start, long) : start + long);
+  const dries = Math.max(from, soil.wet), most = grownIn(from, dries, soil), after = (start: number, long: number) => afterBoth(start, long, soil.day, soil.night);
   return much <= most ? after(from, much / pace(soil)) : after(dries, much - most);
 }
 /** How many times faster than usual it grows, as on the longer first trail. */
@@ -112,6 +125,15 @@ export const fasterOf = ({ state }: Thing) => Number(state.faster) || 1;
 export function ripeAt(planter: Thing): number {
   const crop = cropOf(planter), { stage, until } = planter.state;
   return crop ? grownAt(Number(until), Math.max(0, RIPE - 1 - Number(stage)) * CROPS[crop].grows / RIPE / fasterOf(planter), soilOf(planter)) : Infinity;
+}
+
+/** The chance that this plant shines with a starlit fruit when it gets ripe. */
+export function starlitChance(planter: Thing): number {
+  const crop = cropOf(planter);
+  if (!crop) return 0;
+  const { grows, again = grows } = cropInfo(crop), whole = Math.min(1, again / DAY), cared = Number(planter.state.days) >= Math.max(1, Math.min(WATER.most, Math.floor(again / DAY)));
+  if (planter.state.golden) return STARLIT.golden * whole;
+  return (cared ? STARLIT.watered : STARLIT.chance) * whole * (hangsOn(planter, 'falling_star') ? TRINKETS.falling_star.starlit : 1);
 }
 
 /** The planters that belong together: the four of a garden plot, or one by itself. */
