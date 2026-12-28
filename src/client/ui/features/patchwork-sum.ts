@@ -60,10 +60,14 @@ export function sumCards(before: Gains, after: Gains, does: Working, moving: boo
   };
   const stats = names.map(name => `<div><dt>${underlined(name)}</dt><dd>${[...after.stats.filter(s => s.name === name).map(s => chip(s, false)), ...gone.filter(s => s.name === name).map(s => chip(s, true))].join('')}</dd></div>`).join('');
   const chains = after.chains.filter(c => !c.by).map(chainText).join('');
-  const tags = after.tags.map(t => {
-    const was = before.tags.find(b => b.tag === t.tag)?.count ?? 0, on = t.steps.filter(s => s.on), next = t.steps.find(s => !s.on), full = t.next ?? t.count;
-    return `<li class="tag" style="--tag:${TAGS[t.tag] ?? '#7a5130'}" data-from="${fromOf(t.from)}"><p><b>${t.name}</b><i class="pips">${Array.from({ length: full }, (_, i) => `<i class="${i < t.count ? 'on' : ''}"></i>`).join('')}</i><small class="${moving && was !== t.count ? `moves ${t.count > was ? 'better' : 'worse'}` : ''}">${t.next ? `${t.count} of ${t.next}` : t.count}</small></p>${on.map(s => `<span>${underlined(s.text)}</span>`).join('')}${next ? `<span class="next">With ${next.at}: ${underlined(next.text)}</span>` : ''}</li>`;
-  }).join('');
-  return gear + (stats || chains || tags ? `<section class="gained"><div><h3>From your Patchwork</h3>${stats ? `<dl>${stats}</dl>` : ''}${tags ? `<ul>${tags}</ul>` : ''}${chains}</div></section>` : '');
+  const tagOf = (t: Gains['tags'][number], tag: 'span' | 'p') => {
+    const was = before.tags.find(b => b.tag === t.tag)?.count ?? 0, next = t.steps.find(s => !s.on), says = next ? `With ${next.at}: ${next.text}` : t.steps.at(-1)!.text;
+    return `<${tag} class="tag" style="--tag:${TAGS[t.tag] ?? '#7a5130'}" data-from="${fromOf(t.from)}" data-says="${says.replace(/"/g, '&quot;')}"><b>${t.name}</b><i class="pips">${Array.from({ length: t.next ?? t.count }, (_, i) => `<i class="${i < t.count ? 'on' : ''}"></i>`).join('')}</i><small class="${moving && was !== t.count ? `moves ${t.count > was ? 'better' : 'worse'}` : ''}">${t.next ? `${t.count} of ${t.next}` : t.count}</small></${tag}>`;
+  };
+  const counts = after.tags.map(t => tagOf(t, 'span')).join('');
+  // What the tags bring in words, at the end of the list. The summary below it has only numbers, so it is always short enough to show whole.
+  const bonuses = after.tags.map(t => { const next = t.steps.find(s => !s.on); return `<li data-from="${fromOf(t.from)}">${tagOf(t, 'p')}${t.steps.filter(s => s.on).map(s => `<span>${underlined(s.text)}</span>`).join('')}${next ? `<span class="next">With ${next.at}: ${underlined(next.text)}</span>` : ''}</li>`; }).join('');
+  return gear + (bonuses || chains ? `<section class="bonuses"><div>${bonuses ? `<h3>Tags</h3><ul>${bonuses}</ul>` : ''}${chains}</div></section>` : '')
+    + (stats || counts ? `<section class="gained"><div><h3>From your Patchwork</h3>${stats ? `<dl>${stats}</dl>` : ''}${counts ? `<p>${counts}</p>` : ''}</div></section>` : '');
 }
 const nameOf = (patch: ItemId, triggers: boolean) => `${ITEMS[patch].name}${triggers ? ', on trigger' : ''}`;

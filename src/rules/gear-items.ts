@@ -37,7 +37,7 @@ export const GEAR_ITEMS = {
   harvest_sickle: { name: 'Wooden Sickle', group: 'weapons', wear: 'weapon' },
   acorn_maul: { name: 'Thistle Hammer', group: 'weapons', wear: 'weapon' },
   acorn_shield: { name: 'Acorn Shield', group: 'weapons', wear: 'offhand', shield: true },
-  /** Always a weapon. There is no way to get one yet but the page for trying fights. */
+  /** Always a weapon. */
   silver_shield: { name: 'Silver Shield', group: 'weapons', wear: 'weapon', both: true, shield: true },
   // For doing damage, see features/offhands.ts.
   silver_knives: { name: 'Silver Throwing Knives', group: 'weapons', wear: 'offhand' },
@@ -59,9 +59,7 @@ export const GEAR_ITEMS = {
   acorn_cup: { name: 'Acorn Cup', group: 'weapons' }, honey_drop: { name: 'Honey Drop', group: 'weapons' }, tinderbox: { name: 'Tinderbox', group: 'weapons' }, night_owl: { name: 'Night Owl', group: 'weapons' },
   buckle: { name: 'Buckle', group: 'weapons' },
   forked_twig: { name: 'Forked Twig', group: 'weapons' },
-  root_knot: { name: 'Root Knot', group: 'weapons' },
   raindrop: { name: 'Raindrop', group: 'weapons' },
-  twine: { name: 'Twine', group: 'weapons' },
   bramble_thorn: { name: 'Bramble Thorn', group: 'weapons' },
   quick_feather: { name: 'Quick Feather', group: 'weapons' },
   puffcap: { name: 'Puffcap', group: 'weapons' },
@@ -255,9 +253,7 @@ export const GEAR_RECIPES = {
   lightning_pendant: { makes: 'lightning_pendant', needs: { storm_pearl: 1, ice_shard: 3, horn_chip: 1, blue_amber: 1 } },
   life_pendant: { makes: 'life_pendant', needs: { living_thread: 1, glow_gem: 1, reed: 2 } },
   buckle: { makes: 'buckle', needs: { stone: 4, wobble_stone: 2, beeswax: 1 } },
-  root_knot: { makes: 'root_knot', needs: { branch: 5, moon_moss: 2 } },
   raindrop: { makes: 'raindrop', needs: { glow_gem: 3, moonmorel: 2 } },
-  twine: { makes: 'twine', needs: { reed: 6, soft_fur: 1 } },
   bramble_thorn: { makes: 'bramble_thorn', needs: { thistle_tuft: 2, branch: 1 } },
   quick_feather: { makes: 'quick_feather', needs: { whirl_feather: 2, reed: 1 } },
   puffcap: { makes: 'puffcap', needs: { glowcap: 4, moon_moss: 1 } },
@@ -271,11 +267,29 @@ export const GEAR_RECIPES = {
   balm_leaf: { makes: 'balm_leaf', needs: { dewberry: 4, reed: 1 } },
   beehive: { makes: 'beehive', needs: { beeswax: 5, birch_wood: 3, amber: 1, bark_curl: 2 } },
   hot_coal: { makes: 'hot_coal', needs: { stone: 6, glowcap: 4, amber: 2, star_iron: 1 } },
+  // Pendants with spirit energy. Blue takes more, because it is for bigger moments.
+  yellow_pendant: { makes: 'yellow_pendant', needs: { glow_gem: 2, reed: 2, stone: 2 } },
+  blue_pendant: { makes: 'blue_pendant', needs: { glow_gem: 2, reed: 2, amber: 2 } },
+  silver_shield: { makes: 'silver_shield', needs: { acorn_shield: 1, oak_wood: 2, dawnsilver: 8, star_iron: 1 } },
+  // One patch for each element. Fire, Lightning, Life and Wind take nothing rare, because so much else is about them.
+  wind_patch: { makes: 'wind_patch', needs: { whirl_feather: 1, reed: 3 } },
+  shadow_patch: { makes: 'shadow_patch', needs: { moon_moss: 2, glowcap: 3 } },
+  radiance_patch: { makes: 'radiance_patch', needs: { glow_gem: 4, amber: 3, blue_amber: 1 } },
+  // Spells. The first three take what a boss drops, so everyone can make one of each.
+  healing_patch: { makes: 'healing_patch', needs: { living_thread: 1, glow_gem: 1, reed: 2 } },
+  fireball_patch: { makes: 'fireball_patch', needs: { ember: 1, amber: 2, glowcap: 3 } },
+  bolt_patch: { makes: 'bolt_patch', needs: { storm_pearl: 1, amber: 2, whirl_feather: 2 } },
+  knife_patch: { makes: 'knife_patch', needs: { dawnsilver: 4, soft_fur: 1 } },
+  // What changes elements, and what counts them.
+  acorn_cup: { makes: 'acorn_cup', needs: { birch_wood: 2, bark_curl: 1, reed: 1 } },
+  honey_drop: { makes: 'honey_drop', needs: { beeswax: 3, glow_gem: 1 } },
+  tinderbox: { makes: 'tinderbox', needs: { birch_wood: 2, stone: 4, amber: 1 } },
+  night_owl: { makes: 'night_owl', needs: { whirl_feather: 2, moon_moss: 2 } },
   cloth_heart: { makes: 'cloth_heart', needs: { glow_gem: 3, thistle_tuft: 4 } },
   quilted_heart: { makes: 'quilted_heart', needs: { cloth_heart: 1, glow_gem: 5, bellsquash: 6, soft_fur: 3, golden_acorn: 1 } },
   gem_heart: { makes: 'gem_heart', needs: { quilted_heart: 1, glow_gem: 25, cloudberry: 6, cloud_wool: 4, rose_truffle: 1, moonstone: 1, red_cone: 3 } },
-  // Tobias's newer patches, on trial: only the world with the longer first trail teaches them so far, see ON_TRIAL in teaches.ts. All of it is found before the mountain.
-  fire_patch: { makes: 'fire_patch', needs: { glowcap: 2, stone: 3, thistle_tuft: 1 } },
+  // The newer patches. The strongest take something rare, and those that begin with an element take only what people have by the first Needle.
+  fire_patch: { makes: 'fire_patch', needs: { glow_gem: 2, branch: 2, amber: 1 } },
   lightning_patch: { makes: 'lightning_patch', needs: { amber: 2, reed: 2 } },
   life_patch: { makes: 'life_patch', needs: { glow_gem: 2, dewberry: 2 } },
   woodpecker: { makes: 'woodpecker', needs: { birch_wood: 2, thistle_tuft: 1 } },
@@ -292,7 +306,7 @@ export const GEAR_RECIPES = {
   lucky_penny: { makes: 'lucky_penny', needs: { amber: 3, stone: 2 } },
   dragonfly: { makes: 'dragonfly', needs: { reed: 4, whirl_feather: 1, amber: 1 } },
   pocket_watch: { makes: 'pocket_watch', needs: { amber: 4, wobble_stone: 2, star_iron: 1 } },
-  spinning_top: { makes: 'spinning_top', needs: { birch_wood: 4, whirl_feather: 2 } },
+  spinning_top: { makes: 'spinning_top', needs: { birch_wood: 4, whirl_feather: 2, bark_curl: 2 } },
   grasshopper: { makes: 'grasshopper', needs: { reed: 3, thistle_tuft: 2 } },
   hand_mirror: { makes: 'hand_mirror', needs: { birch_wood: 2, amber: 3, star_iron: 1 } },
   prize_pumpkin: { makes: 'prize_pumpkin', needs: { bellsquash: 8, amber: 2, golden_acorn: 1 } },

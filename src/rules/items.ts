@@ -1,5 +1,6 @@
 // What people can carry, and what they can craft from it. What only worlds with gear have is in gear-items.ts.
 import { GEAR_ITEMS, GEAR_RECIPES } from './gear-items';
+import { isOlder } from './older-gear';
 import { SPIRIT, type Energy } from './spirit';
 
 /** The bag's pages, in order. */
@@ -92,8 +93,8 @@ export type ItemId = keyof typeof ITEMS;
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const isItemId = (value: unknown): value is ItemId => typeof value === 'string' && Object.hasOwn(ITEMS, value);
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
-/** The items of a world. */
-export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => gear || !Object.hasOwn(GEAR_ITEMS, id));
+/** The items of a world. The newer kind of gear leaves out some older ones (older-gear.ts). */
+export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
 /** Small finds such as branches and seeds, and not a tool, weapon or key. */
 export const isLoose = (id: ItemId) => { const { group } = itemInfo(id); return group !== 'tools' && group !== 'weapons'; };
 
@@ -149,4 +150,6 @@ export type RecipeId = keyof typeof RECIPES;
 export const RECIPE_IDS = Object.keys(RECIPES) as RecipeId[];
 export const isRecipeId = (value: unknown): value is RecipeId => typeof value === 'string' && Object.hasOwn(RECIPES, value);
 /** The recipes that a world can teach. */
-export const recipesOf = (gear: boolean) => RECIPE_IDS.filter(id => gear || !Object.hasOwn(GEAR_RECIPES, id));
+export const recipesOf = (gear: boolean) => RECIPE_IDS.filter(id => (gear ? !isPast(id) : !Object.hasOwn(GEAR_RECIPES, id)));
+/** Whether a recipe belongs to the kind of gear from before. A save may still hold it, but nobody can use it. */
+export const isPast = (id: RecipeId): boolean => SPIRIT.on && isOlder(id);

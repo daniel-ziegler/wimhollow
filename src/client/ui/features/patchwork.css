@@ -115,27 +115,24 @@
 .patchwork .sum small.worse { color: #c2261f; }
 /* Everything that the patchwork gives, below the gear. */
 #hud #bag .patchwork .sum .gained { background: #fff8e2; }
-/* It always shows, and the gear scrolls behind it, where there is room for both. */
+/* It always shows whole, and only the list of gear and tags above it scrolls. On phones the list is low, so it stands first there. */
 .patchwork .sum { container: cards / size; }
-@container cards (min-height: 380px) { #hud #bag .patchwork .sum .gained { position: sticky; bottom: 0; margin-top: auto; box-shadow: 0 0 0 6px #37315a; }
-  /* Never so tall that the gear has no room. */
-  .patchwork .gained > div { max-height: calc(62cqh - 1.6rem); overflow: hidden auto; scrollbar-width: thin; }
-}
-.patchwork .gained dl { display: grid; grid-template-columns: fit-content(55%) minmax(0, 1fr); gap: .3rem .8rem; margin: .1rem 0 0; font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
-.patchwork .gained dl > div { display: contents; }
-.patchwork .gained dd { display: flex; flex-wrap: wrap; gap: .25rem .8rem; margin: 0; }
+@container cards (min-height: 340px) { #hud #bag .patchwork .sum .gained { position: sticky; bottom: 0; margin-top: auto; box-shadow: 0 0 0 6px #37315a; } }
+@container cards (max-height: 339.9px) { .patchwork .sum .gained { order: -1; } }
+.patchwork .gained dl { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; margin: .1rem 0 0; font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
+.patchwork .gained dl > div { display: flex; flex-wrap: wrap; gap: 0 .45rem; }
+.patchwork .gained dd { display: flex; flex-wrap: wrap; gap: .25rem .55rem; margin: 0; }
 .patchwork .gain { display: inline-flex; align-items: center; gap: .3rem; border-radius: .4rem; }
 .patchwork .gain .for { width: 1.05rem; height: 1.05rem; padding: .12rem; border: 1.5px solid var(--ink); border-radius: .35rem; }
-.patchwork .gained :is(.gain, li) { cursor: default; }
-#hud .patchwork .gained .tag { flex-direction: column; gap: .05rem; }
-#hud#hud .patchwork .gained .tag p { display: flex; align-items: center; gap: .5rem; }
-.patchwork .gained .tag b { color: var(--tag); }
-.patchwork .gained .tag .pips { display: flex; gap: .2rem; width: auto; height: auto; }
-.patchwork .gained .tag .pips i { width: .6rem; height: .6rem; border: 1.5px solid var(--ink); border-radius: 50%; background: #e9dbb6; }
-.patchwork .gained .tag .pips .on { background: var(--tag); }
-.patchwork .gained .tag .next { color: #7a5130; }
-/* Where the gear needs the room, a tag says each of its bonuses in one line, and all of it below the board when someone points at the line. */
-@container cards (max-height: 640px) { #hud#hud .patchwork .gained .tag > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+.patchwork .sum :is(.gain, .tag) { cursor: default; }
+#hud#hud #bag .patchwork .gained p { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; margin-top: .4rem; padding-top: .4rem; border-top: 2px dashed #dcc9a0; }
+#hud#hud .patchwork .sum .tag { display: inline-flex; align-items: center; gap: .4rem; margin: 0; border-radius: .4rem; }
+.patchwork .sum .tag b { color: var(--tag); }
+.patchwork .sum .tag .pips { display: flex; gap: .2rem; width: auto; height: auto; font-style: normal; }
+.patchwork .sum .tag .pips i { width: .6rem; height: .6rem; border: 1.5px solid var(--ink); border-radius: 50%; background: #e9dbb6; }
+.patchwork .sum .tag .pips .on { background: var(--tag); }
+#hud .patchwork .bonuses li { flex-direction: column; align-items: flex-start; gap: .05rem; }
+.patchwork .bonuses .next { color: #7a5130; }
 
 #piece { position: fixed; z-index: 31; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); pointer-events: none; }
 #piece text { font: 800 15px Nunito, ui-rounded, system-ui, sans-serif; fill: #1d1830; text-anchor: middle; }

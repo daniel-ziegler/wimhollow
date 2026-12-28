@@ -30,7 +30,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   fire_patch: () => more.elementPatch('fire'), lightning_patch: () => more.elementPatch('lightning'), life_patch: () => more.elementPatch('life'),
   fireball_patch: () => more.spellPatch('fireball'), bolt_patch: () => more.spellPatch('bolt'), healing_patch: () => more.spellPatch('heals'), knife_patch: () => more.spellPatch('knives'),
   wind_patch: () => more.elementPatch('wind'), shadow_patch: () => more.elementPatch('shadow'), radiance_patch: () => more.elementPatch('radiance'), acorn_cup: () => more.elementPatch('cup'), honey_drop: () => more.elementPatch('honey'), night_owl: () => more.elementPatch('owl'), tinderbox: () => more.elementPatch('tinder'),
-  buckle: charms.buckle, forked_twig: charms.forkedTwig, root_knot: charms.rootKnot, raindrop: charms.raindrop, twine: charms.twine,
+  buckle: charms.buckle, forked_twig: charms.forkedTwig, raindrop: charms.raindrop,
   bramble_thorn: charms.brambleThorn, quick_feather: charms.quickFeather, puffcap: charms.puffcap, twin_cherry: charms.twinCherry, grumpy_stone: charms.grumpyStone, magpie_nest: charms.magpieNest,
   ladybird: charms.ladybird, shy_snail: charms.shySnail, queen_bee: charms.queenBee, firefly: charms.firefly, balm_leaf: charms.balmLeaf, acorn_rattle: charms.acornRattle, bluebell: charms.bluebell,
   sun_button: charms.sunButton, sunflower: charms.sunflower, beehive: charms.beehive, hot_coal: charms.hotCoal,

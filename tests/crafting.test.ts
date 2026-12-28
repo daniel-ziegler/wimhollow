@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { FOUND_MS, FRESH, type Packed } from '../src/rules/features/bag';
 import { needsFor } from '../src/rules/features/crafting';
-import { SPACES, spacesUsed, listItems, RECIPE_IDS, RECIPES, recipesOf, type ItemId } from '../src/rules/items';
+import { SPACES, spacesUsed, listItems, RECIPES, recipesOf, type ItemId } from '../src/rules/items';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { arrivalOn } from '../src/rules/waterfall';
@@ -117,7 +117,7 @@ describe('crafting', () => {
     if (name === 'gear') { sqlite = new DatabaseSync(':memory:'); world = name; start(); putBench(); start(); }
     const ada = join('Ada');
     ada.walkToBench();
-    for (const recipe of name === 'gear' ? RECIPE_IDS : recipesOf(false)) {
+    for (const recipe of recipesOf(name === 'gear')) {
       ada.tool({ empty: true });
       ada.tool({ learn: recipe }); // What a bag can hold with the spark. One of anything has to fit.
       const count = [3, 2, 1].find(n => spacesUsed(needsFor(recipe, n), []) < SPACES)!;

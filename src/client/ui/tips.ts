@@ -93,7 +93,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   silver_knives: 'Damage from a few steps away, in turns with your main hand.', wooden_quiver: 'Every bow needs one.',
   leather_boots: 'Getting out of the way.', clover_boots: 'Getting around faster, and luck for mining and woodcutting.',
   fire_pendant: 'More damage to one enemy.', lightning_pendant: 'Damage to groups.', life_pendant: 'Healing yourself or a friend in a fight.',
-  buckle: 'Getting two moves out of one button.', forked_twig: 'Sharing one strong patch between two pieces of gear.', root_knot: 'Gear that has no room left for patches.', raindrop: 'Using a strong charm twice.', twine: 'Reaching gear that a patch doesn’t touch.', glass_bead: 'More patches that use energy than fit around your pendant.', bead_string: 'Energy for the other side of your patchwork.', bead_corner: 'Energy around a corner.',
+  buckle: 'Getting two moves out of one button.', forked_twig: 'Sharing one strong patch between two pieces of gear.', raindrop: 'Using a strong charm twice.', glass_bead: 'More patches that use energy than fit around your pendant.', bead_string: 'Energy for the other side of your patchwork.', bead_corner: 'Energy around a corner.',
   bramble_thorn: 'The most damage for one pocket, if its left side stays empty.', quick_feather: 'Making your favorite gear faster at the cost of another piece.', puffcap: 'Hitting or healing more at once.', twin_cherry: 'Pendants and other strong single uses.', grumpy_stone: 'Heavy hits that don’t need to be fast.', magpie_nest: 'Patchworks full of patches.',
   ladybird: 'A small bonus for two pieces, with no penalty.', shy_snail: 'Patchworks with empty pockets.', queen_bee: 'Using long cooldowns more often.', firefly: 'Using your gear in turns.', balm_leaf: 'Healing without a healing weapon.',
   acorn_rattle: 'Tanks. Turned over, for healers and fighters whom enemies should leave alone.', bluebell: 'Tanks and anyone who fights close to friends.', beehive: 'Patchworks with several bugs.', sun_button: 'Making everything that one piece of gear or one patch does stronger, with no penalty.', sunflower: 'Gear and strong patches close together.', hot_coal: 'Several pieces of gear close together.',
@@ -102,7 +102,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   frog: 'Patchworks with a row of bugs.', pinwheel: 'Gear that lies in one line.', fairy_ring: 'Strong patches that lie in a ring.', garden_gnome: 'Surviving more hits, with plants close together.', bird_bath: 'Patchworks with several birds.',
   candle: 'Patchworks full of Fire.', storm_kite: 'Patchworks full of Lightning.', seedling: 'Patchworks full of Life.', rainbow_ribbon: 'Getting to the next bonus of several Tags.',
   cloth_heart: 'Surviving more hits.', quilted_heart: 'Surviving more hits.', gem_heart: 'Surviving more hits.',
-  planter: 'Growing a single plant.', garden_plot: 'Growing a lot with less watering.', cooking_fire: 'Turning crops into food that heals more.', stone_wall: 'A yard that keeps the night out.', lantern: 'A yard that keeps the night out.', chopping_table: 'Star berry salads, without a fire.', pail: 'Faster harvests.', pick_stone: 'Your first pickaxe.', pick_amber: 'Faster mining.', pick_silver: 'The fastest mining, and rare gems.', axe_stone: 'Your first axe.', axe_amber: 'Purple wood.', axe_silver: 'Birch wood from the Birch Grove.',
+  planter: 'Growing a single plant.', garden_plot: 'Growing a lot with less watering.', cooking_fire: 'Turning crops into food that heals more.', stone_wall: 'A yard of your own.', lantern: 'Light around your home.', chopping_table: 'Star berry salads, without a fire.', pail: 'Faster harvests.', pick_stone: 'Your first pickaxe.', pick_amber: 'Faster mining.', pick_silver: 'The fastest mining, and rare gems.', axe_stone: 'Your first axe.', axe_amber: 'Purple wood.', axe_silver: 'Birch wood from the Birch Grove.',
   workbench: 'You need it for almost every recipe.', storage_chest: 'Making room in your bag.', builders_wand: 'Building a base.',
 };
 
@@ -156,10 +156,8 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Connectors
   buckle: joins('buckle', 'Lies between two of your main hand, off-hand and boots.', row('gains', 'Both', `finishing a move with one uses the other for free, where it hit. At most once every ${seconds(BORROW)}`)),
   forked_twig: joins('forked_twig', 'Passes the patch that points at it on to 2 pieces of gear, at full strength for each.'),
-  root_knot: joins('root_knot', '', front(`${PIECES.root_knot!.room} more patches can be attached`)),
   raindrop: joins('raindrop', 'Copies the charm behind it for the gear in front, with its penalty.'),
   glass_bead: joins('glass_bead', BEADS), bead_string: joins('bead_string', BEADS), bead_corner: joins('bead_corner', BEADS),
-  twine: joins('twine', 'Passes the patch that points at it on to the gear at its other end.'),
   // Charms, bugs and areas. What one does to a certain piece is said by board-text.ts, once it is on the patchwork.
   bramble_thorn: charm('bramble_thorn', '', front(`${signed(sewn('bramble_thorn').push!.stronger!)} ${BOTH}`), row('pays', 'Gear on its left', COST), row('pays', 'Patch on its left', 'stops working')),
   quick_feather: charm('quick_feather', '', front(`${signed(sewn('quick_feather').pull!.quicker!)} Speed`), back(COST), aside(`With no gear at its back: ${signed(sewn('quick_feather').free!.quicker!)} Speed, no penalty.`)),
@@ -229,8 +227,8 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   planter: { is: 'For the garden', does: ['Holds one plant of any kind. Enemies leave it alone.'] },
   garden_plot: { is: 'For the garden', does: ['Holds 4 plants.', 'Water or pick all 4 at once.'] },
   cooking_fire: { is: 'For cooking', does: ['Put three crops in the pot. Some mixes make a dish.', 'Everyone shares one recipe book.'] },
-  stone_wall: { is: 'For your home', does: ['Take it in hand to build walls and gates.', 'Walls all around and a light inside keep the monsters of the night out.'] },
-  lantern: { is: 'For your home', does: ['Shines all night.', 'With walls all around it, no monster comes in at night.'] },
+  stone_wall: { is: 'For your home', does: ['Take it in hand to build walls and gates.'] },
+  lantern: { is: 'For your home', does: ['Shines all night.'] },
   chopping_table: { is: 'For cooking', does: ['Chop three star berries into a salad. An even beat makes it better.'] },
   homeward_button: { is: 'From Ondalo', does: ['Take it in hand and press it. It takes you home to the waterfall in a blink, from anywhere.', 'It never wears out.'] },
   deeper_backpack: { is: 'From Ondalo', does: ['Nine more spaces in your bag, for as long as you have it.'] },

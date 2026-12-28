@@ -65,7 +65,7 @@ describe('bags and recipes', () => {
   it('gives back what an item that left the game was made of, once, and keeps the item in the save', () => {
     const land = WORLDS.gear, map = LANDS[land](), open = () => { room = new Room(map, new Save(db), () => now, new WildSave(db, land), { save: new AdventureSave(db), testing: false, gear: true, random: () => 0.5 }); };
     open();
-    db.run("INSERT INTO adventure_bags (player, item, count) VALUES ('ada', 'pincushion', 2), ('ada', 'branch', 3)");
+    db.run("INSERT INTO adventure_bags (player, item, count) VALUES ('ada', 'pincushion', 2), ('ada', 'branch', 3), ('ada', 'root_knot', 1)");
     db.run("INSERT INTO adventure_things (id, kind, x, z, state) VALUES (90000, 'storage_chest', 60.5, 60.5, '{\"glow_lantern\":1,\"reed\":2}'), (90001, 'loot', 61.5, 60.5, '{\"item\":\"fiddlehead\",\"count\":1,\"placed\":true}')");
     const look = () => {
       open(); const ada = join('Ada'), { things } = ada.last('welcome')!.adventure!;
@@ -74,7 +74,7 @@ describe('bags and recipes', () => {
     };
     for (let i = 0; i < 2; i++) {
       const { bag, chest, piles } = look();
-      expect(bag).toMatchObject({ branch: 3, thistle_tuft: 8, soft_fur: 4 });
+      expect(bag).toMatchObject({ branch: 8, moon_moss: 2, thistle_tuft: 8, soft_fur: 4 });
       expect(chest).toMatchObject({ glow_gem: 3, reed: 5 });
       expect(piles).toEqual([['glow_gem', 2], ['moon_moss', 2], ['reed', 5]]);
     }

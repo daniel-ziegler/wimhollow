@@ -285,7 +285,7 @@ const wakesFor = (adventure: Adventure, player: Player) => (adventure.gear ? (ad
 function prizeFor(adventure: Adventure, player: Player): ItemId | null {
   const bag = adventure.bag(player);
   if (!adventure.gear) return bag.fire_pendant ? null : 'fire_pendant';
-  return bag.ember || bag.fire_pendant ? null : 'ember';
+  return bag.ember || bag.fireball_patch ? null : 'ember';
 }
 function grumble(b: Boss) { begin(b, 'grumble'); b.grumbleAt = steps(TOAD.grumble.again); }
 /** The fight begins. */
@@ -526,7 +526,7 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
       const prize = prizeFor(adventure, p);
       adventure.give(p, prize ? { [prize]: 1 } : { glow_gem: TOAD.gems });
       if (prize) adventure.news('gear', { found: prize }, p);
-      adventure.say(p, !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? 'You beat the Wartlock! Its Ember makes a Fire Pendant at a workbench.' : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
+      adventure.say(p, !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? 'You beat the Wartlock! Its Ember makes a Fireball, a patch, at a workbench.' : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
       finish(adventure, p);
       gainXp(adventure, p, XP.boss, 'fight');
     }

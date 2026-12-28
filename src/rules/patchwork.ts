@@ -75,8 +75,6 @@ export interface PieceInfo {
   /** Connectors for spirit energy: it goes on through them, and only through them. They do nothing else. */
   conducts?: true;
   charm?: true;
-  /** How many more links it gives. */
-  room?: number;
   copies?: true;
   /** Turns whatever its arrow points at into this element, besides those that it has already: gear, or a patch that does something by itself. */
   turns?: Element;
@@ -161,9 +159,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
 
   buckle: { cells: one, arrows: [[0, L], [0, R]], joins: true, free: true, most: 1 },
   forked_twig: { cells: [[0, 0], [1, 0], [2, 0], [1, 1]], arrows: [[0, L], [2, R]], passes: { in: 3 } },
-  root_knot: { cells: one, arrows: [[0, R]], room: 2 },
   raindrop: { cells: one, arrows: [[0, R]], copies: true },
-  twine: { cells: two, arrows: [[1, R]], passes: {} },
 
   bramble_thorn: between(one, { push: { stronger: 0.35 } }),
   quick_feather: between(one, { pull: { quicker: 0.35 }, free: { quicker: 0.12 } }),
@@ -222,7 +218,7 @@ export const TAGS: { readonly [I in ItemId]?: readonly Tag[] } = {
 /** What each patch is, at most one of these. */
 export const KINDS: { readonly [I in ItemId]?: Kind } = {
   ladybird: 'bug', shy_snail: 'bug', queen_bee: 'bug', firefly: 'bug', mosquito: 'bug', stag_beetle: 'bug', dragonfly: 'bug', grasshopper: 'bug',
-  bramble_thorn: 'plant', puffcap: 'plant', twin_cherry: 'plant', balm_leaf: 'plant', bluebell: 'plant', seedling: 'plant', sunflower: 'plant', forked_twig: 'plant', root_knot: 'plant', prize_pumpkin: 'plant',
+  bramble_thorn: 'plant', puffcap: 'plant', twin_cherry: 'plant', balm_leaf: 'plant', bluebell: 'plant', seedling: 'plant', sunflower: 'plant', forked_twig: 'plant', prize_pumpkin: 'plant',
   quick_feather: 'bird', magpie_nest: 'bird', woodpecker: 'bird', crow_feather: 'bird', night_owl: 'bird',
 };
 /** The bonuses that this many bring: 0, 2, 4 or 8. */
@@ -338,11 +334,11 @@ export function settle(board: Board, bag: Readonly<Items>, worn: Worn, pockets: 
 /** Whatever people sew on: a charm, a connector or a heart, and not what they wear. */
 export const isPatch = (item: ItemId): boolean => !!pieceOf(item) && !pieceOf(item)!.free;
 
-/** on: it works. full: what it points at takes no more, or the Twine or Forked Twig carries something else already. off: it touches nothing it could help. */
+/** on: it works. full: what it points at takes no more, or the Forked Twig carries something else already. off: it touches nothing it could help. */
 export type ArrowState = 'on' | 'full' | 'off';
 export interface Shown { /** Its place in board.pieces. */ from: number; x: number; y: number; way: number; state: ArrowState; /** It carries this element. */ element: Element | null; /** The worn piece that it points at in the end, by its place in board.pieces, also where it does nothing for it. For a Sun Button, it may be a patch. */ to: number | null; /** The end behind a patch, or the sharp side of a Bramble Thorn. */ back?: 'pays' | 'sets' }
 /** What one patch, or the pendant, does for the piece it is attached to. does: whose work it does, which for a Raindrop is that of the charm it copies. */
-export interface Added { from: number; does: ItemId; change?: Change; room?: number; element?: true; joins?: WearSlot; /** This piece pays for that slot, sets something off in it, or has it set off by it. */ pays?: WearSlot; sets?: WearSlot; setBy?: WearSlot | 'patch'; /** This piece begins a chain with it, or a chain uses it. */ starts?: true; uses?: true; /** How many times as much it does, with its Efficacy. */ much?: number }
+export interface Added { from: number; does: ItemId; change?: Change; element?: true; joins?: WearSlot; /** This piece pays for that slot, sets something off in it, or has it set off by it. */ pays?: WearSlot; sets?: WearSlot; setBy?: WearSlot | 'patch'; /** This piece begins a chain with it, or a chain uses it. */ starts?: true; uses?: true; /** How many times as much it does, with its Efficacy. */ much?: number }
 /** When the piece in `back` does its thing, the one in `front` gets `gives`. */
 export interface Moment { from: number; item: ItemId; gives: 'stronger' | 'sooner' | 'mends'; /** Null if only other patches set it off. */ back: WearSlot | null; front: WearSlot; /** How many times as much. */ much: number }
 /** A patch with an area, and which pieces in it feel it. */
@@ -396,10 +392,10 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     if (!infos[id]!.copies) return id;
     const behind = pointsAt(id, [0, L]).to;
     if (behind === null || seen.includes(behind) || off.has(behind)) return null;
-    const { charm: isCharm, room, copies } = infos[behind]!;
-    return isCharm || room || copies ? does(behind, [...seen, id]) : null;
+    const { charm: isCharm, copies } = infos[behind]!;
+    return isCharm || copies ? does(behind, [...seen, id]) : null;
   };
-  /** Follows an arrow through Twine and the Forked Twig, to everything it reaches in the end. */
+  /** Follows an arrow through the Forked Twig, to everything it reaches in the end. */
   const follow = ({ x, y, way, next, to }: ReturnType<typeof pointsAt>, from: number, nth: number, via: number[] = [], patches = false): Reach[] => {
     const end = (at: number | null): Reach[] => [{ from, nth, x, y, way, to: at, via }];
     const passes = to === null ? undefined : infos[to]!.passes;
@@ -419,7 +415,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     const key = `${r.from}:${r.nth}`, old = shown.get(key), better = old && (old.state === 'on' || (old.state === 'full' && state === 'off'));
     if (!better) shown.set(key, { from: r.from, x: r.x, y: r.y, way: r.way, state, element, to: r.to !== null && r.to !== r.from && (cores.has(r.to) || beams.has(key)) ? r.to : null });
   };
-  /** The Twine and Forked Twig on its way are taken by this arrow from now on. */
+  /** The Forked Twig on its way is taken by this arrow from now on. */
   const carry = (r: Reach, element: Element | null) => {
     for (const v of r.via) carries.set(v, `${r.from}:${r.nth}`);
     r.via.forEach((v, i) => { const next = r.via[i + 1] ?? r.to!; infos[v]!.arrows.forEach((a, nth) => { const p = pointsAt(v, a); if (p.to === next) show({ from: v, nth, x: p.x, y: p.y, way: p.way, to: next, via: [] }, 'on', element); }); });
@@ -486,10 +482,9 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
   const shines = rays.map(({ from, to, plain }): Shine => ({ from, to, adds: tidy(plain * muchOf(from)) }));
   /** The element of a patch for one, or of the one that a Raindrop copies. */
   const turnsOf = (id: number): Element | null => { const by = off.has(id) || infos[id]!.links ? null : does(id); return by === null ? null : infos[by]!.turns ?? null; };
-  const helpers = all.filter(id => !sewnOf(id) && !infos[id]!.chain && !off.has(id) && !turnsOf(id) && (infos[id]!.charm || infos[id]!.room || infos[id]!.copies)), knots = helpers.filter(id => { const d = does(id); return d !== null && infos[d]!.room; });
-  // Root Knots first, since they make room. Then the pendant's element, the Buckle, and the charms from top to bottom.
+  const helpers = all.filter(id => !sewnOf(id) && !infos[id]!.chain && !off.has(id) && !turnsOf(id) && (infos[id]!.charm || infos[id]!.copies));
+  // First the pendant's element, then the Buckle, and then the charms from top to bottom.
   let around = false;
-  run(reaches(knots), false, null, (core, from) => { const room = infos[does(from)!]!.room!; core.links += room; core.added.push({ from, does: pieces[does(from)!]!.item, room }); if (core.placed === pendant) around = true; return true; });
   const turn = (core: Core, from: number, element: Element) => { if (core.elements.includes(element)) return false; core.added.push({ from, does: pieces[does(from)!]!.item, element: true }); core.elements.push(element); return core.element = true; };
   const own = pendant === null ? null : infos[pendant]!.turns ?? null;
   if (pendant !== null && own) {
@@ -531,7 +526,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     // Whatever takes pockets and isn't a heart is a charm or a connector.
     return { tags: counts, seen: found.get(id)?.length ?? 0, empty: [...next].filter(k => pockets.has(k) && !owner.has(k)).length, charms: touching.filter(i => i.joins || (!i.free && !i.health)).length };
   };
-  run(reaches(helpers.filter(id => !knots.includes(id))).filter(({ from, nth, to }) => to !== null || !beams.has(`${from}:${nth}`)), true, null, (core, from) => {
+  run(reaches(helpers).filter(({ from, nth, to }) => to !== null || !beams.has(`${from}:${nth}`)), true, null, (core, from) => {
     const by = does(from), once = by === null ? undefined : infos[by]!.change?.(beside(from)), much = muchOf(from), change = once && scaled(once, much);
     if (!change || !helps(core, change)) return false;
     core.efficacy += change.efficacy ?? 0; core.stronger += change.stronger ?? 0; core.quicker += change.quicker ?? 0; core.bigger += change.bigger ?? 0;

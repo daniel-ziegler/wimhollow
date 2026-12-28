@@ -507,7 +507,7 @@ export const patchwork: StartScreen = app => {
   /** Every line beside the board lights up the patches that it comes from. */
   function lineAt(target: Element): typeof about {
     const line = target.closest<HTMLElement>('.sum [data-from]'), places = line ? `${line.dataset.from} ${line.dataset.to ?? ''}`.split(' ').filter(Boolean).map(Number) : [];
-    return line && places.length ? { on: places, line: line.dataset.parts ? `From ${line.dataset.parts}` : target.closest('.tag > span')?.textContent ?? '' } : null;
+    return line && places.length ? { on: places, line: line.dataset.parts ? `From ${line.dataset.parts}` : line.dataset.says ?? '' } : null;
   }
   // A finger can't point, so it taps the line, and once more to let go of it.
   sum.addEventListener('click', e => { if (!touch || held || (e.target as Element).closest('u')) return; const on = lineAt(e.target as Element); about = on && JSON.stringify(on) !== JSON.stringify(about) ? on : null; light(); tell(); });
