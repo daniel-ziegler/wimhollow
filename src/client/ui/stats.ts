@@ -19,13 +19,13 @@ import { aboutRight, rightKnown } from './right-known';
 import { RATE } from './rate';
 import { rangesOf } from './item-effects';
 import { comboStrip } from './effect';
+import { days } from './days';
 
 /** One line of the table. much: for comparing. less: the smaller one is better. */
 export interface Stat { name: string; value: string; much?: number; less?: true }
 const round = (n: number) => (n < 10 ? Math.round(n * 10) / 10 : Math.round(n));
 export const seconds = (ms: number) => `${round(ms / 1000)} s`;
 export const percent = (part: number) => `${Math.round(part * 100)}%`;
-const minutes = (ms: number) => { if (ms % 60_000) return `${Math.round(ms / 1000)} s`; const all = Math.round(ms / 60_000), hours = Math.floor(all / 60); return hours ? `${hours} h${all % 60 ? ` ${all % 60} min` : ''}` : `${all} min`; };
 const tiles = (n: number) => `${round(n)} tiles`;
 const sum = (all: readonly number[]) => all.reduce((a, b) => a + b, 0);
 
@@ -81,7 +81,7 @@ function seed(item: ItemId): Stat[] {
   const id = cropFrom(item);
   if (!id) return [];
   const { fruit, grows, again, gives: [few, many] } = cropInfo(id);
-  return [{ name: 'Gives', value: `${few === many ? few : `${few} to ${many}`} ${ITEMS[fruit].name.toLowerCase()}` }, { name: 'Ready after', value: minutes(grows) }, { name: 'Then again', value: again ? `every ${minutes(again)}` : 'no, but you get the seed back' }];
+  return [{ name: 'Gives', value: `${few === many ? few : `${few} to ${many}`} ${ITEMS[fruit].name.toLowerCase()}` }, { name: 'Ready after', value: days(grows) }, { name: 'Then again', value: again ? `every ${days(again)}` : 'no, but you get the seed back' }];
 }
 /** piece: with what is attached to it. Without one, the item by itself. */
 export const statsOf = (item: ItemId, piece: SlotBuild = plain(item)): Stat[] => (isQuiver(item) ? [] : itemInfo(item).wear ? gear(piece) : seed(item));

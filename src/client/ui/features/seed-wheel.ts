@@ -5,16 +5,18 @@ import { cropFrom, cropInfo, cropOf, grownAt, isCovered, isNightly, lovesShade, 
 import { ITEMS, type ItemId } from '../../../rules/items';
 import { loves } from '../../../rules/planters';
 import { fightOf } from '../../fight';
+import { days } from '../days';
 import { picture } from '../pictures';
 import { wheelTurns } from '../wheel';
-import { wait } from './farming';
 import type { App } from './screen';
 import './seed-wheel.css';
 
 /** How high over the planter its middle is, in tiles, and how near an angry enemy closes it. */
 const OVER = 0.5, ANGRY = 5;
 /** In pixels: the middle, the room that each seed needs along the ring, the smallest and the largest wheel, the room to the edge of the screen, and from what stands in it to its rim. */
-const HUB = 62, EACH = 64, LEAST = 142, MOST = 218, EDGE = 10, RIM = 12;
+const HUB = 76, EACH = 64, LEAST = 156, MOST = 218, EDGE = 10, RIM = 12;
+/** What is written in the middle stays this far from its edge, in pixels, and gets smaller step by step until it does. */
+const CLEAR = 9, SMALLER = [1, 0.94, 0.88, 0.82, 0.76, 0.7];
 /** A few seeds still leave a gap in the ring as narrow as many do, in pixels. */
 const GAP = 3;
 const TURNS: { readonly [code: string]: number } = { KeyA: -1, ArrowLeft: -1, KeyW: -1, ArrowUp: -1, KeyD: 1, ArrowRight: 1, KeyS: 1, ArrowDown: 1 };
@@ -22,6 +24,8 @@ const TURNS: { readonly [code: string]: number } = { KeyA: -1, ArrowLeft: -1, Ke
 export const MOON = '<svg class="moon" viewBox="0 0 12 12" aria-hidden="true"><path d="M7.6 .6A5.6 5.6 0 1 0 11.6 8 4.6 4.6 0 0 1 7.6 .6Z"/></svg>';
 const cropOfSeed = (seed: ItemId): CropId => cropFrom(seed)!;
 
+/** Where the count of a seed goes, from the middle of its picture: beside it and toward the rim, so that it never touches the middle of the wheel. */
+const badge = (angle: number, size: number) => `${((Math.sin(angle) * 0.2 + Math.cos(angle) * 0.4) * size).toFixed(1)}px ${((Math.sin(angle) * 0.4 - Math.cos(angle) * 0.2) * size).toFixed(1)}px`;
 /** One piece of the ring around 0, 0, between two angles clockwise from the top. */
 function piece(from: number, to: number, inner: number, outer: number): string {
   const at = (angle: number, r: number) => `${(Math.sin(angle) * r).toFixed(2)} ${(-Math.cos(angle) * r).toFixed(2)}`;
@@ -57,9 +61,18 @@ export function seedWheel(app: App) {
     box.querySelectorAll('[data-seed]').forEach((one, i) => { one.classList.toggle('on', i === at); });
     const seed = seeds[at]!, crop = cropOfSeed(seed), { fruit, grows, again } = cropInfo(crop), hub = box.querySelector<HTMLElement>('.hub')!, thing = game.land.things.get(planter!), now = Date.now();
     // In this planter, without water. What grows only at night takes until enough nights have passed.
-    const soil = thing && soilOf(thing, crop), nightly = !!soil && isNightly(soil), home = !!thing && loves(thing, crop), takes = wait(soil ? grownAt(now, grows, { ...soil, wet: 0 }) - now : grows);
+    const soil = thing && soilOf(thing, crop), nightly = !!soil && isNightly(soil), home = !!thing && loves(thing, crop), takes = days(soil ? grownAt(now, grows, { ...soil, wet: 0 }) - now : grows);
     hub.innerHTML = `<b>${ITEMS[fruit].name}</b><span>${takes}</span><span>${nightly ? `${MOON}Only at night` : home ? 'At home here' : again ? 'Grows back' : 'One harvest'}</span><em>Plant</em>`;
+    fit(hub);
     hub.setAttribute('aria-label', `Plant ${ITEMS[seed].name}. Ready in ${takes}. ${home ? 'It is at home here and grows faster. ' : ''}${nightly ? 'It grows only at night, or day and night under a shade cover. ' : ''}${again ? 'Grows back after a harvest' : 'One harvest'}.`);
+  }
+  /** Nothing in the middle may touch its round edge, however long a name is. */
+  function fit(hub: HTMLElement) {
+    for (const size of SMALLER) {
+      hub.style.setProperty('--fit', `${size}`);
+      const own = hub.getBoundingClientRect(), x = own.left + own.width / 2, y = own.top + own.height / 2;
+      if ([...hub.children].every(line => { const { left, right, top, bottom } = line.getBoundingClientRect(); return Math.hypot(Math.max(x - left, right - x), Math.max(y - top, bottom - y)) <= own.width / 2 - CLEAR; })) return;
+    }
   }
   /** Whether it would grow only at night in this planter. A cover would help it. */
   const dark = (seed: ItemId) => { const thing = game.land.things.get(planter!); return !!thing && !isCovered(thing) && lovesShade(cropOfSeed(seed)); };
@@ -70,7 +83,7 @@ export function seedWheel(app: App) {
     const size = Math.min(64, radius - HUB - RIM * 1.5, (radius - RIM) * step / (1 + step / 2) - 4), ring = radius - RIM - size / 2;
     box.style.setProperty('--r', `${radius}px`); box.style.setProperty('--hub', `${HUB}px`); box.style.setProperty('--size', `${size}px`);
     box.innerHTML = `<div class="ring"><svg viewBox="${-radius} ${-radius} ${radius * 2} ${radius * 2}" aria-hidden="true"><circle r="${radius - 2}"/>${seeds.map((_, i) => `<path data-seed="${i}" d="${piece((i - 0.5) * step, (i + 0.5) * step, HUB + 3, radius - 7)}"/>`).join('')}</svg>
-      ${seeds.map((seed, i) => `<i style="translate:${(Math.sin(i * step) * ring).toFixed(1)}px ${(-Math.cos(i * step) * ring).toFixed(1)}px">${picture(cropInfo(cropOfSeed(seed)).fruit, false, true)}${dark(seed) ? MOON : ''}<b>${game.bag[seed]}</b></i>`).join('')}
+      ${seeds.map((seed, i) => `<i style="translate:${(Math.sin(i * step) * ring).toFixed(1)}px ${(-Math.cos(i * step) * ring).toFixed(1)}px">${picture(cropInfo(cropOfSeed(seed)).fruit, false, true)}${dark(seed) ? MOON : ''}<b style="translate:${badge(i * step, size)}">${game.bag[seed]}</b></i>`).join('')}
       <button type="button" class="hub" aria-live="polite"></button></div>`;
     choose(at);
     place();
