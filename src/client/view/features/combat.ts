@@ -59,6 +59,7 @@ import { drivenBy, Gashes, throwOff } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
 import type { FeatureView, Scene } from './scene';
 import { Stir } from './stir';
+import { stretch, stripMesh, type StripMesh } from './strip';
 import { tuneSpin, tuneSwings, type TrailLook } from './swing-knobs';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
@@ -68,40 +69,24 @@ export const FACING = new THREE.Quaternion().setFromEuler(new THREE.Euler(-THREE
 /** Marks on top of everything, such as an imp's health. */
 const mark = (color: number, order: number) => new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, name: `mark ${order}` });
 
-/** The strip where a pounce will land. It fills up, and is drawn on the ground, never over people or trees. */
+/** The strip where a pounce will land. */
 class Lane {
-  readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  constructor(private readonly kind: SeenImp['kind']) {
-    // From 0 to 1 along it and from -1 to 1 across. It is stretched to whatever the strip needs, so that no size of enemy cuts off the round ends.
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 1).rotateX(-Math.PI / 2).translate(0, 0.03, 0.5), new THREE.ShaderMaterial({
-      transparent: true, ...ON_GROUND, side: THREE.DoubleSide,
-      uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: kindOf({ kind }).leap }, uWide: { value: 0.5 } },
-      vertexShader: 'varying vec2 vP; uniform float uLong, uWide; void main() { float r = uWide + .1; vP = vec2(position.x*r, mix(-r, uLong + r, position.z)); gl_Position = projectionMatrix*modelViewMatrix*vec4(vP.x, position.y, vP.y, 1.); }',
-      fragmentShader: `varying vec2 vP; uniform float uFill, uShow, uLong, uWide;
-void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - uWide, w = fwidth(d);
-  float inside = 1. - smoothstep(-w, w, d), edge = inside*smoothstep(-.05 - w, -.05 + w, d), full = step(vP.y, uFill*(uLong + 2.*uWide) - uWide);
-  gl_FragColor = vec4(mix(vec3(.87, .12, .07), vec3(.35, .03, .06), edge), inside*uShow*max(edge*.9, mix(.3, .62, full)));
-  #include <colorspace_fragment>
-}`,
-    }));
-    this.mesh.renderOrder = 3; this.mesh.frustumCulled = false; this.mesh.visible = false;
-  }
+  readonly mesh: StripMesh;
+  constructor(private readonly kind: SeenImp['kind']) { this.mesh = stripMesh(kindOf({ kind }).leap); }
   show(imp: SeenImp) {
-    const jump = imp.state === 'pounce', wind = imp.state === 'wind', u = this.mesh.material.uniforms, { lane } = FIGURES[this.kind];
+    const jump = imp.state === 'pounce', wind = imp.state === 'wind', { lane } = FIGURES[this.kind];
     if (typeof lane === 'function') {
       const strip = lane(imp);
       this.mesh.visible = strip !== null;
       if (!strip) return;
       if (strip.aims) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
-      u.uLong!.value = strip.long; u.uWide!.value = strip.wide; u.uFill!.value = strip.fill; u.uShow!.value = strip.show;
+      stretch(this.mesh, strip.long, strip.wide, strip.fill, strip.show);
       return;
     }
     this.mesh.visible = lane && (wind || jump);
     if (wind) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
     const { leap, power } = kindOf(imp);
-    u.uWide!.value = 0.5 * (power ? power.size * power.reach : 1); u.uLong!.value = leap;
-    u.uFill!.value = jump ? 1 : imp.t / windOf(imp);
-    u.uShow!.value = jump ? 1 - clamp(imp.t / kindOf(imp).pounce) : clamp(imp.t / 110);
+    stretch(this.mesh, leap, 0.5 * (power ? power.size * power.reach : 1), jump ? 1 : imp.t / windOf(imp), jump ? 1 - clamp(imp.t / kindOf(imp).pounce) : clamp(imp.t / 110));
   }
 }
 
