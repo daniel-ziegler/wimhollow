@@ -26,6 +26,8 @@ export interface WorldMap {
   mountain?: true;
   /** With the ruined market behind its moon door, see market.ts. */
   market?: true;
+  /** With the start on a plateau of its own and rivers, rocks and steps between the areas, see divided-land.ts. */
+  divided?: true;
   /** The open ground where the Seamantis hangs in her silk, on land that has a place for her. No enemy lives there and nothing can be built. See features/bosses/. */
   mantis?: { x: number; z: number; radius: number };
   /** The same for the Bellwether, up on the mountain. */
