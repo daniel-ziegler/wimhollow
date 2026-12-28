@@ -1,9 +1,10 @@
 // What people cook, in the softer look. Three of a kind come on a platter or in a bowl by themselves, so that they look like more of the same. Mixes are pies, soups and stews.
 import * as THREE from 'three';
-import { DISH_IDS, FINE_SALAD, shining, type DishId } from '../../rules/dishes';
+import { DISH_IDS, FINE_SALAD, shining, type DishId, type Ingredient } from '../../rules/dishes';
 import type { ShiningId } from '../../rules/gear-items';
 import { CROP_ITEMS } from './crops';
 import { glowcaps } from './gathered';
+import { edelweiss } from './gear/materials';
 import { GARDEN_ITEMS } from './planter-kinds';
 import type { Shape } from './items';
 import { bare, join, part, put } from './shapes';
@@ -16,8 +17,8 @@ const serve = (...all: (THREE.BufferGeometry | Parts)[]): Shape => {
   const solid = all.flatMap(a => (a instanceof THREE.BufferGeometry ? [a] : a.solid)), glow = all.flatMap(a => (a instanceof THREE.BufferGeometry ? [] : a.glow));
   return { solid: join(solid), ...(glow.length && { glow: join(glow) }) };
 };
-const FRUIT = { ...CROP_ITEMS, glowcap: glowcaps };
-const fruit = (id: 'starberry' | 'dewberry' | 'cloudberry' | 'bellsquash' | 'moonmorel' | 'glowcap', at: Three, turn: Three, size: number): Parts => {
+const FRUIT = { ...CROP_ITEMS, glowcap: glowcaps, edelweiss, starlit_fruit: GARDEN_ITEMS.starlit_fruit };
+const fruit = (id: Ingredient, at: Three, turn: Three, size: number): Parts => {
   const { solid, glow }: Shape = FRUIT[id]();
   return { solid: solid ? [put(solid, at, turn, size)] : [], glow: glow ? [put(glow, at, turn, size)] : [] };
 };
@@ -32,7 +33,7 @@ const pool = (wide: number, y: number, tones: Tones) => soft(new THREE.CylinderG
 const sprig = (at: Three, turn: Three, long = 0.2, tones: Tones = TONES.leaf) => soft(put(petal({ long, wide: long * 0.55, thick: 0.014, bend: 0.4, cup: 0.15, rows: 7, sides: 8 }), at, turn), tones, veined);
 
 const CREAM: Tones = [0xb79c93, 0xf6e6cf, 0xfffaf0], CLAY: Tones = [0x7d3f3c, 0xc87555, 0xeba67c], CRUST: Tones = [0x9c5c30, 0xe3a654, 0xffd894], POT: Tones = [0x2e2a4c, 0x5b5684, 0x9690bf];
-const MILK: Tones = [0xd8c7d6, 0xfff3ea, 0xffffff], AMBER: Tones = [0xc9682a, 0xf8a63e, 0xffdc8a], RED: Tones = [0x8f1d3c, 0xd8384a, 0xff8570], PLUM: Tones = [0x3c2d7a, 0x6d5cc0, 0xa99bea], GOURD: Tones = [0xb85a34, 0xf2964a, 0xffc987];
+const MILK: Tones = [0xd8c7d6, 0xfff3ea, 0xffffff], AMBER: Tones = [0xc9682a, 0xf8a63e, 0xffdc8a], RED: Tones = [0x8f1d3c, 0xd8384a, 0xff8570], PLUM: Tones = [0x5c1f6a, 0xa94cb4, 0xe3a0e6], GOURD: Tones = [0xb85a34, 0xf2964a, 0xffc987];
 
 /** A wooden platter with a raised rim and rings in its grain. */
 const platter = (wide = 0.4) => soft(turned([[0, 0], [wide * 0.62, 0], [wide * 0.94, 0.035], [wide, 0.065], [wide * 0.95, 0.075], [wide * 0.85, 0.05], [0, 0.045]], 26, 40), TONES.wood, c => { const r = Math.hypot(c.p.x * 1.1, c.p.z); times(c, r < wide * 0.84 ? 0.95 + 0.06 * Math.sin(r * 85) : 1.02); });
@@ -44,6 +45,17 @@ const bowl = (tones: Tones, band?: Tones, wide = 0.31) => [
 /** The bottom crust of a pie with its wavy rim. */
 const crust = () => { const n = 14; return [soft(turned([[0, 0], [0.26, 0], [0.34, 0.12], [0.33, 0.13], [0, 0.12]], 16, 36), CLAY), ...Array.from({ length: n }, (_, i) => { const a = i / n * TAU; return ball([Math.sin(a) * 0.325, 0.145, Math.cos(a) * 0.325], [0.08, 0.042, 0.055], CRUST, [0, a, 0]); })]; };
 const shell = (tones: Tones, ribs: number) => soft(turned([[0, 0], [0.17, 0], [0.3, 0.09], [0.33, 0.2], [0.28, 0.3], [0.25, 0.3], [0.27, 0.2], [0.2, 0.17], [0, 0.17]], 28, 48), tones, c => { const rib = Math.cos(Math.atan2(c.p.z, c.p.x) * ribs); times(c, 0.9 + 0.1 * rib, 0.8 + 0.18 * rib, 0.78 + 0.18 * rib); });
+/** A jar full of jam or syrup, with a cloth tied over it. */
+const jar = (tones: Tones, cloth: Tones) => [
+  soft(turned([[0, 0], [0.19, 0], [0.235, 0.05], [0.24, 0.27], [0.19, 0.34], [0.19, 0.37], [0, 0.37]], 24, 36), tones), ball([0, 0.375, 0], [0.225, 0.075, 0.225], cloth),
+  ...Array.from({ length: 12 }, (_, i) => { const a = i / 12 * TAU; return ball([Math.sin(a) * 0.215, 0.335, Math.cos(a) * 0.215], [0.066, 0.04, 0.045], cloth, [0.5, a, 0]); }), soft(put(hoop(0.205, 0.014), [0, 0.365, 0], [Math.PI / 2, 0, 0]), TONES.gold),
+];
+/** Slices or cakes that lie on top of each other in a ring. */
+const ring = (many: number, each: (a: number, i: number) => (THREE.BufferGeometry | Parts)[]) => Array.from({ length: many }, (_, i) => each(i / many * TAU, i)).flat();
+/** A round slice or a small cake that leans on the one before it. */
+const cake = (a: number, far: number, y: number, size: number, edge: Tones, top: Tones) => { const at: Three = [Math.sin(a) * far, y, Math.cos(a) * far], lean: Three = [0.22, a, 0]; return [soft(put(new THREE.CylinderGeometry(size, size * 0.94, 0.06, 22), at, lean), edge), soft(put(new THREE.CylinderGeometry(size * 0.84, size * 0.84, 0.066, 22), at, lean), top)]; };
+
+const ROSE: Tones = [0x7a1c4e, 0xc93a7c, 0xf490b4], HONEY: Tones = [0xa9702c, 0xe9b659, 0xffe7a2], NIGHT: Tones = [0x2c2458, 0x54479c, 0x9a90de], SKY: Tones = [0x26407e, 0x4a78c8, 0x9cc4f4], TEA: Tones = [0xa8a04a, 0xdfd98a, 0xf8f5c8], CARROT: Tones = [0xb8562c, 0xf58f45, 0xffcb8c], BUTTER: Tones = [0xd8a63a, 0xffe07a, 0xfff6c4], MOON: Tones = [0x9490b8, 0xdedbf0, 0xffffff];
 
 export const DISH_SHAPES: Record<DishId, () => Shape> = {
   star_salad: () => serve(...bowl(TONES.teal, TONES.gold),
@@ -78,6 +90,30 @@ export const DISH_SHAPES: Record<DishId, () => Shape> = {
   cloud_pudding: () => serve(soft(turned([[0, 0], [0.24, 0], [0.36, 0.03], [0.38, 0.05], [0.33, 0.055], [0, 0.03]], 18, 40), TONES.teal), pool(0.29, 0.05, AMBER),
     ...([[0, 0.13, 0, 0.17], [-0.14, 0.11, 0.09, 0.12], [0.15, 0.11, 0.07, 0.12], [0.03, 0.11, 0.16, 0.11], [-0.05, 0.12, -0.14, 0.13], [0.13, 0.12, -0.1, 0.11], [0, 0.25, 0, 0.12]] as const).map(([x, y, z, r]) => ball([x, y, z], [r, r * 0.86, r], MILK)),
     fruit('cloudberry', [0, 0.28, 0], O, 0.55), ball([-0.17, 0.19, 0.12], 0.03, TONES.gold), ball([0.16, 0.2, 0.12], 0.025, TONES.gold), ball([0.02, 0.21, 0.2], 0.022, TONES.gold)),
+  // Three of a kind.
+  glazed_carrots: () => serve(platter(0.46), soft(new THREE.CylinderGeometry(0.33, 0.33, 0.012, 32).translate(0, 0.06, 0), HONEY),
+    ...[-0.17, 0, 0.17].map((z, i) => roasted(fruit('unicorn_carrot', [0.25, 0.13, z], [0, (i - 1) * 0.14, Math.PI / 2], 0.62))), sprig([-0.3, 0.07, 0.2], [1.25, 0.8, 0], 0.18), ball([0.05, 0.2, 0.02], 0.028, BUTTER), ball([-0.12, 0.2, 0.17], 0.022, BUTTER)),
+  buttered_squash: () => serve(platter(0.44), ...ring(3, a => [roasted(fruit('button_squash', [Math.sin(a) * 0.19, 0.04, Math.cos(a) * 0.19], [0.2, a, 0], 0.52)), soft(put(new THREE.BoxGeometry(0.1, 0.05, 0.1), [Math.sin(a) * 0.21, 0.38, Math.cos(a) * 0.21], [0.2, a + 0.5, 0]), BUTTER)]), ...[1, 3.1, 5.2].map(a => sprig([Math.sin(a) * 0.24, 0.06, Math.cos(a) * 0.24], [1.25, a, 0], 0.17))),
+  truffle_rounds: () => serve(platter(0.44), ...ring(7, (a, i) => cake(a, 0.23, 0.1 + (i % 2) * 0.012, 0.125, HONEY, MOON)), ...cake(0.4, 0.02, 0.17, 0.13, HONEY, MOON), fruit('moon_truffle', [0, 0.19, 0], O, 0.3), sprig([0.16, 0.18, 0.17], [1.1, 0.8, 0], 0.16)),
+  baked_acorn_squash: () => serve(soft(turned([[0, 0], [0.27, 0], [0.36, 0.05], [0.4, 0.14], [0.375, 0.15], [0.33, 0.08], [0, 0.06]], 20, 40), CLAY), ...ring(3, a => [roasted(fruit('acorn_squash', [Math.sin(a) * 0.17, 0.06, Math.cos(a) * 0.17], [0.15, a, 0], 0.56)), ball([Math.sin(a) * 0.2, 0.42, Math.cos(a) * 0.2], [0.07, 0.03, 0.07], HONEY)]), ...[1, 3.1, 5.2].map(a => sprig([Math.sin(a) * 0.27, 0.09, Math.cos(a) * 0.27], [1.1, a, 0], 0.18))),
+  elderberry_syrup: () => serve(...jar(NIGHT, CREAM), fruit('elderberry', [0.2, 0, 0.2], [0.25, 0.6, -0.5], 0.42), sprig([-0.16, 0.03, 0.24], [1.3, -0.7, 0], 0.2)),
+  gourd_puree: () => serve(...bowl(TONES.teal, TONES.gold), pool(0.27, 0.185, AMBER), ball([0, 0.19, 0], [0.21, 0.05, 0.21], AMBER), ball([0, 0.235, 0], [0.13, 0.045, 0.13], AMBER), ball([0, 0.275, 0], [0.06, 0.045, 0.06], AMBER),
+    soft(tube(Array.from({ length: 16 }, (_, i): Three => { const a = i / 15 * TAU * 1.4, r = 0.21 - 0.12 * i / 15; return [Math.sin(a) * r, 0.225 + 0.045 * i / 15, Math.cos(a) * r]; }), t => 0.014 - 0.006 * t, 40, 6), MILK), fruit('lantern_gourd', [0.13, 0.22, -0.1], [0.1, 0.5, -0.25], 0.3)),
+  bilberry_bowl: () => serve(...bowl(CREAM, SKY), pool(0.27, 0.185, MILK), fruit('bilberry', [-0.09, 0.15, 0.06], [0.2, 0.3, 0.1], 0.5), fruit('bilberry', [0.11, 0.15, 0.05], [0.2, 2.2, -0.1], 0.46), fruit('bilberry', [0.01, 0.17, -0.11], [0, 4, 0], 0.46)),
+  heartbeet_soup: () => serve(...bowl(POT, ROSE), pool(0.27, 0.185, ROSE), ball([0.05, 0.196, 0.08], [0.1, 0.018, 0.08], MILK), ball([-0.02, 0.2, 0.12], [0.045, 0.014, 0.04], MILK), fruit('heartbeet', [-0.09, 0.12, -0.07], [0.1, 0.3, 0.25], 0.46)),
+  gilded_porridge: () => serve(...bowl(CLAY, TONES.gold), ball([0, 0.18, 0], [0.265, 0.06, 0.265], HONEY), ...ring(18, (_, i) => { const r = 0.21 * Math.sqrt((i + 0.5) / 18), a = i * 2.39996; return [ball([Math.sin(a) * r, 0.235 - r * r * 0.7, Math.cos(a) * r], 0.022 + 0.006 * (i % 3), i % 3 ? BUTTER : CRUST)]; }), fruit('buckwheat', [-0.03, 0.2, -0.04], [0.25, 0.4, 0.2], 0.42)),
+  edelweiss_tea: () => serve(soft(turned([[0, 0], [0.3, 0], [0.37, 0.04], [0.35, 0.05], [0.2, 0.025], [0, 0.025]], 18, 40), MILK), ...bowl(MILK, TONES.gold, 0.26).map(g => put(g, [0, 0.03, 0], O, 1)), pool(0.225, 0.215, TEA), soft(tube(Array.from({ length: 12 }, (_, i): Three => { const a = i / 11 * Math.PI; return [0.23 + Math.sin(a) * 0.13, 0.22 - 0.13 * i / 11, 0]; }), () => 0.02, 20, 8), MILK), fruit('edelweiss', [-0.03, 0.2, 0.02], [0.3, 0.2, 0], 0.4)),
+  // Mixes from the meadow where people begin.
+  berry_jam: () => serve(...jar(PLUM, RED), fruit('dewberry', [0.24, 0, 0.17], [0, 1, 0], 0.5), fruit('starberry', [-0.2, 0.02, 0.24], [-0.2, 0.3, 0.5], 0.4)),
+  carrot_soup: () => serve(...bowl(CREAM, CARROT), pool(0.27, 0.185, CARROT), fruit('unicorn_carrot', [-0.02, 0.24, -0.06], [0.35, 0, -0.7], 0.42), fruit('dewberry', [0.13, 0.13, 0.08], [0, 1, 0], 0.5), sprig([-0.13, 0.2, 0.13], [1.2, -0.8, 0], 0.14)),
+  star_stew: () => serve(...bowl(TONES.teal, RED), pool(0.27, 0.185, RED), fruit('starberry', [-0.12, 0.14, 0.07], [-0.4, -0.4, 0.3], 0.42), fruit('starberry', [0.1, 0.14, 0.1], [-0.4, 0.5, -0.2], 0.42), fruit('unicorn_carrot', [0.03, 0.27, -0.1], [0.2, 0, -0.6], 0.38)),
+  cloud_jam: () => serve(...jar(PLUM, AMBER), fruit('dewberry', [0.23, 0, 0.18], [0, 1, 0], 0.5), fruit('cloudberry', [-0.2, 0, 0.21], O, 0.55)),
+  midnight_jam: () => serve(...jar(NIGHT, SKY), fruit('elderberry', [0.22, 0, 0.17], [0.25, 0.6, -0.5], 0.38), fruit('bilberry', [-0.2, 0, 0.23], [0, 0.4, 0], 0.4)),
+  stubborn_stew: () => serve(...bowl(POT, TONES.gold), pool(0.27, 0.185, ROSE), fruit('heartbeet', [-0.12, 0.12, 0.03], [0.1, 0.3, 0.3], 0.42), fruit('heartbeet', [0.12, 0.12, -0.08], [0.1, 1.5, -0.25], 0.42), fruit('moon_truffle', [0.06, 0.16, 0.12], O, 0.3)),
+  wayfinder_soup: () => serve(shell(CARROT, 9), { solid: [], glow: [pool(0.255, 0.255, [0xc9682a, 0xf8b04e, 0xffe6a0])] }, fruit('lantern_gourd', [-0.08, 0.22, 0], [0.1, 0.4, 0.2], 0.38), fruit('unicorn_carrot', [0.13, 0.33, 0], [0.2, 0, -0.45], 0.36)),
+  foragers_hash: () => serve(platter(0.44), ...ring(16, (_, i) => { const r = 0.28 * Math.sqrt((i + 0.5) / 16), a = i * 2.39996; return [soft(put(new THREE.CylinderGeometry(0.065, 0.065, 0.05, 14), [Math.sin(a) * r, 0.13 - r * 0.15, Math.cos(a) * r], [0.6 * Math.cos(i), a, 0.5 * Math.sin(i * 2)]), i % 4 === 3 ? HONEY : CARROT)]; }), fruit('moonmorel', [-0.1, 0.14, 0.04], [0.1, 0, 0.35], 0.5), fruit('moonmorel', [0.12, 0.13, -0.05], [0.1, 1, -0.4], 0.46), sprig([0.1, 0.16, 0.18], [1.1, 0.6, 0], 0.18)),
+  squash_roast: () => serve(platter(0.46), roasted(fruit('acorn_squash', [-0.2, 0.05, 0.06], [0.1, 0.4, 0.1], 0.52)), roasted(fruit('acorn_squash', [0.05, 0.05, 0.2], [0.15, 1.4, 0], 0.48)), roasted(fruit('bellsquash', [0.12, 0.06, -0.12], [0, 1, -0.1], 0.9)), ...[0.9, 2.6, 4.4, 5.6].map(a => sprig([Math.sin(a) * 0.27, 0.06, Math.cos(a) * 0.27], [1.25, a, 0], 0.2))),
+  tiptoe_fritters: () => serve(platter(0.44), ...ring(5, a => cake(a, 0.2, 0.11, 0.155, CRUST, BUTTER)), ...cake(0.8, 0.02, 0.19, 0.16, CRUST, BUTTER), ball([0, 0.25, 0], [0.1, 0.045, 0.1], MILK), fruit('cloudberry', [0, 0.26, 0], O, 0.42), sprig([0.13, 0.22, 0.1], [1, 0.9, 0], 0.13)),
 };
 /** The same salad, chopped well: small gold stars stand around it. */
 export const fineSalad = () => starred(DISH_SHAPES.star_salad());
