@@ -144,7 +144,7 @@ export const WEAPONS = {
   acorn_shield: { reach: 1.25, arc: 1.6, most: 6, hearts: 0, from: 3.8, moves: [
     { time: 340, contact: 145, damage: 5, stagger: 6, push: 2, pull: 0.15 },
     { time: 340, contact: 150, damage: 5, stagger: 6, push: 2, pull: 0.15 },
-    { time: 620, contact: 340, damage: 12, stagger: 30, push: 8, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
+    { time: 680, contact: 340, damage: 12, stagger: 30, push: 8, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
   ] },
   /** The same two slashes, and then it flies out, comes back, and hits both ways. How it flies is THROW in shield.ts, and the next strike waits until it is caught. */
   silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, moves: [
