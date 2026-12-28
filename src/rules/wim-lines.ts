@@ -94,7 +94,7 @@ export const WIM_LINES = {
   needle: { part: AFTER, when: 'You have the Needle and a patch', in: GEAR, text: 'A Needle! And a patch to go with it. Look under Patchwork in your bag. I love a pocket.' },
   stones: { part: AFTER, when: 'The puzzle of stacked stones comes next', in: GEAR, text: 'Someone crusty sleeps in the Mushroom Hollow, down the stone path. First, somebody stacked stones there and never finished.' },
   coal: { part: AFTER, when: 'You can wake the Crusty One', in: GEAR, text: 'That coal is still warm. The Crusty One will wake for it, in the Mushroom Hollow. I’d bring something sharp.' },
-  mountain: { part: AFTER, when: 'You beat the Crusty One', in: GEAR, text: 'You beat the Crusty One! It looked so surprised. There’s a new path, up to the mountain. Do you think there’s a puzzle? I think there’s a puzzle.' },
+  mountain: { part: AFTER, when: 'You beat the Crusty One', in: GEAR, text: 'You beat the Crusty One! It looked so surprised. Now you have its light, and mist can’t stand that. There’s a new path, up to the mountain. Do you think there’s a puzzle? I think there’s a puzzle.' },
   bell: { part: AFTER, when: 'You have the Sky Bell', in: GEAR, text: 'I know that bell. I think. Somebody up on the mountain has been listening for it.' },
   beatAll: { part: AFTER, when: 'You beat every boss, and puzzles are left', in: GEAR, text: 'All of them! You’re a little frightening, you know. But a few puzzles are still unfinished. Doesn’t that itch?' },
   allDone: { part: AFTER, when: 'Every boss is beaten and every puzzle solved', in: GEAR, text: 'Nothing left to beat, and nothing left to solve. You’ll stay anyway, won’t you?' },
