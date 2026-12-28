@@ -70,6 +70,7 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
   expect((await fetch(`${SITE}/api/notes`, { headers: { Cookie: cookie } })).status).toBe(404);
   expect((await fetch(`${SITE}/api/notes/tests`, { method: 'POST', headers: { Origin: SITE, Cookie: cookie }, body: JSON.stringify({ id: 'x', title: 'X', line: '', checked: true, who: '' }) })).status).toBe(401);
   expect((await fetch(`${SITE}/api/notes`, { headers: { Cookie: cookie, Authorization: `Bearer ${'0'.repeat(64)}` } })).status).toBe(404);
+  expect((await fetch(`${SITE}/api/speed?all`, { headers: { Authorization: `Bearer ${'0'.repeat(64)}` } })).status).toBe(401);
   // What became of a note shows only to the browser that wrote it, and only the key changes it.
   const answers = (headers: Record<string, string>, body?: string) => fetch(`${SITE}/api/notes/answers`, { method: body ? 'POST' : 'GET', headers: { Origin: SITE, Cookie: cookie, ...headers }, ...(body && { body }) });
   const [hers, his] = ['a'.repeat(32), 'b'.repeat(32)];
