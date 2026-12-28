@@ -18,6 +18,7 @@ import { tryItems } from '../rules/features/items-try';
 import { stationLuck, stationStep, stationSupplies, tryStation } from '../rules/features/cooking-try';
 import { tryCrops, tryFarm } from '../rules/features/farm-try';
 import { askYard, keepYard, prepareYard, type YardAsk } from '../rules/features/yard-try';
+import { tryRain } from '../rules/features/rain-try';
 import { tryChopping } from '../rules/features/chopping-try';
 import { tryMining } from '../rules/features/mining-try';
 import { bringHog } from '../rules/features/hogs';
@@ -156,6 +157,7 @@ export class Alone {
     if (this.situation) this.beginSituation(this.situation);
     if (FROM && beginsWithFall(FROM) && this.adventure) this.beginFall(this.adventure);
     if (this.adventure && TRY.includes('show=hog')) bringHog(this.adventure, this.you);
+    if (this.adventure && TRY.includes('show=hogs')) { this.adventure.give(this.you, { unicorn_carrot: 5 }); for (const x of [-1.6, 1.6]) bringHog(this.adventure, { x: this.you.x + x, z: this.you.z }); }
     if (this.adventure && TRY.includes('show=revive')) { const { adventure } = this; const wait = window.setInterval(() => { if (document.getElementById('loading')) return; clearInterval(wait); window.setTimeout(() => drainPlayer(adventure, this.you, 1000), 3000); }, 100); }
     if (this.adventure && TRY.includes('show=shrine')) {
       const first = this.adventure.thingsOf('shrine')[0];
@@ -174,6 +176,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=farm')) tryFarm(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=station')) tryStation(this.adventure, this.you, Number(/step=([1-4])/.exec(TRY)?.[1] ?? 1));
     if (this.adventure && TRY.includes('show=crops')) tryCrops(this.adventure, this.you);
+    if (this.adventure && TRY.includes('show=rain')) tryRain(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=mining')) tryMining(this.adventure, this.you, TRY.includes('show=mining-epic') ? 'epic' : TRY.includes('show=mining-rare') ? 'rare' : null);
     if (this.adventure && TRY.includes('show=chopping')) tryChopping(this.adventure, this.you, (['uncommon', 'rare', 'superb', 'epic'] as const).find(r => TRY.includes(`show=chopping-${r}`)) ?? null, TRY.includes('show=chopping-'));
     if (this.adventure && TRY.includes('show=sparkles')) {

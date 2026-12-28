@@ -212,6 +212,17 @@ function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number, folds: num
   arm.scale.lerp(fold3.set(1.08, long, 1.08), much);
   arm.quaternion.slerp(aim.setFromUnitVectors(fold3.set(0.43, -8.4 * long, 3.67).normalize(), to.normalize()), much);
 }
+/** Where an arm begins once it reaches across the body: how far from the middle, in the figure's own units. much: 1 for all of it. */
+const SHOULDERS = { near: 3, much: 1 };
+/** An arm begins at the edge of the robe. When it reaches over to the other side, its round end would stick out behind it, as if it had come off. So it begins further in there, on the side that it goes to. The hand stays where it is. side: 1 for the left arm, -1 for the right. */
+function shouldered(arm: THREE.Object3D, side: 1 | -1, much: number, folds: number) {
+  handAt.set(side * 0.43, -8.4 * arm.scale.y, 3.67).applyQuaternion(arm.quaternion).add(arm.position);
+  const to = away.copy(handAt).sub(arm.position), flat = Math.hypot(to.x, to.z, 5) /* a hand close to the body has no side yet */, k = smooth((0.35 - side * to.x / flat) / 1.1) * smooth((flat / Math.hypot(to.x, to.y, to.z, 5) - 0.25) / 0.6) * much * SHOULDERS.much;
+  if (k < 0.001) return;
+  arm.position.lerp(bent(fold3.set(to.x / flat * SHOULDERS.near, SHOULDER[1] - 0.6, to.z / flat * SHOULDERS.near), folds), k);
+  const way = to.copy(handAt).sub(arm.position), long = Math.max(0.6, way.length() / 9.17);
+  arm.quaternion.setFromUnitVectors(fold3.set(side * 0.43, -8.4 * long, 3.67).normalize(), way.normalize()); arm.scale.y = long;
+}
 /** How the Silver Spear is held between two stabs, in the figure's own units and seen from its body, so that it turns along. The spear lies through both hands: one hangs down beside the pocket, and the other is ahead of the belly, with its elbow at the ribs and the forearm level. */
 const ACROSS = tuned('edelweiss_spear', 'Between stabs', { side: 9.5, low: 11.5, ahead: 3, over: 3.5, high: 14, out: 11, elbow: 9.4, ribs: 13.2 }, {
   side: ['Right hand to the side', 5, 14], low: ['Right hand high', 7, 18], ahead: ['Right hand ahead', -4, 10], over: ['Left hand to the side', -4, 10], high: ['Left hand high', 9, 20], out: ['Left hand ahead', 7, 17], elbow: ['Left elbow to the side', 6, 13], ribs: ['Left elbow high', 9, 18],
@@ -225,6 +236,15 @@ function layAcross(thing: THREE.Object3D, arm: THREE.Object3D, much: number, fol
   const to = away.copy(thing.position).sub(arm.position), long = Math.min(1.7, Math.max(0.7, to.length() / 9.17));
   arm.scale.lerp(fold3.set(1.08, long, 1.08), much);
   arm.quaternion.slerp(aim.setFromUnitVectors(fold3.set(-0.43, -8.4 * long, 3.67).normalize(), to.normalize()), much);
+}
+/** The left arm goes around the chest to a hand on the other side, and not through it: the shoulder a little further in, and the elbow outside of the robe, ahead of them. The sleeve bends there. */
+const AROUND = { shoulder: 4.6, out: 9, low: 2 };
+function around(arm: THREE.Object3D, sleeve: Sleeve, much: number, folds: number) {
+  handAt.set(0.43, -8.4 * arm.scale.y, 3.67).applyQuaternion(arm.quaternion).add(arm.position);
+  // The middle between shoulder and hand, moved out of the body.
+  const x = (AROUND.shoulder + handAt.x) / 2, z = Math.max((2 + handAt.z) / 2, 0) + 3, far = Math.hypot(x, z), out = Math.max(AROUND.out, far) / far;
+  const from = shoulderAt.copy(arm.position).lerp(bent(fold3.set(AROUND.shoulder, SHOULDER[1] - 0.5, 2.5), folds), much);
+  sleeve.curve(from, elbowAt.copy(from).lerp(handAt, 0.45).lerp(fold3.set(x * out, (from.y + handAt.y) / 2 - AROUND.low, z * out), much), handAt);
 }
 /** An open chest: how much wider it gets, and how far the shoulders go apart and the drawing one back. */
 const OPENS = { chest: 0.16, deep: 0.05, shoulders: 0.2, back: 2.6 } as const;
@@ -487,7 +507,7 @@ export class PeopleView {
     if (string.length) { joint.add(...string); bend(string, limbs, 0); }
     figure.up.add(joint, back);
     figure.held = { item, of, ethereal, shape, joint, back, shine, paints, string, limbs, over: 1, tipped: { much: 0, at: 0 } };
-    if ((bends || item === 'edelweiss_spear') && !figure.sleeve) {
+    if ((bends || item === 'edelweiss_spear' || item === 'bellringer') && !figure.sleeve) {
       const [arm, bowArm] = ([[figure.freeArm, 1], [figure.swordArms[1], -1]] as const).map(([whole, side]) => {
         const arm = new Sleeve(figure.wears ? inLight(whole) : whole, side), group = new THREE.Group(), over = new THREE.Mesh(arm.shape, figure.flash);
         this.paint(group, arm.shape, false, figure.wears ? this.formed : this.fill);
@@ -882,6 +902,11 @@ export class PeopleView {
           sleeve.group.visible = true; parts.armR.visible = false;
         }
       }
+      if (thing.item === 'bellringer' && holds > 0) holdOn(parts.armR, away.set(0, -5.5, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), holds, folds, 2.6);
+      if (thing.item === 'bellringer' && sleeve && holds > 0.02) {
+        around(parts.armR, sleeve.arm, holds, folds);
+        sleeve.group.visible = true; parts.armR.visible = false;
+      }
       if (second && holds > 0) holdOn(parts.armR, away.set(0, second.at / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), second.firm * holds, folds);
       // The hand goes to the string itself, so that it is always drawn straight back. Once it has let go it has a way of its own.
       if (sleeve && thing.string.length && fingers * taken > 0) {
@@ -896,6 +921,7 @@ export class PeopleView {
         bowSleeve.arm.curve(position, elbowAt.copy(position).add(hand).multiplyScalar(0.5).add(fold3.set(-0.8, -1.1, 0)), hand);
         bowSleeve.group.visible = true; parts.armL.visible = false;
       }
+      if (!bow) { shouldered(parts.armL, -1, drawn, folds); if (parts.armR.visible && !carried && !shield) shouldered(parts.armR, 1, drawn, folds); }
       const glow = held?.blade?.glow ?? 0;
       thing.shine.visible = glow > 0.01;
       if (glow > 0.01) for (const paint of thing.paints) paint.color.set(held?.blade?.light ?? 0xffffff);

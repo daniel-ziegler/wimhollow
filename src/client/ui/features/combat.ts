@@ -3,6 +3,7 @@ import { elementsOf } from '../../elements';
 import { WEAPONS } from '../../../rules/features/combat';
 import { kinOf } from '../../../rules/features/combat';
 import { isQuiver, listItems } from '../../../rules/items';
+import { SKY } from '../../view/sky';
 import { fightOf } from '../../fight';
 import { Later } from '../../seen';
 import { healthShown, isReviving, revivedFor } from '../../revive';
@@ -158,6 +159,7 @@ export const combat: StartScreen = app => {
         if (h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }], 600);
       }
       if (chimes && revivedFor(fight, app.game.you, now) > REVIVE.rise) { chimes = false; sounds.play({ t: 'woke', who: app.game.you }, app.game); }
+      sounds.rain(SKY.uRain.value);
       damage.frame(now); stacks.frame(now);
       trying?.frame();
       const health = healthShown(fight, app.game.you, now);

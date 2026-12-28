@@ -65,7 +65,7 @@ export interface Bend {
   /** Its stacks do this as well. */ readonly adds?: Hold;
   /** Elements mix so much more strongly: 0.5 is half as much again. */ readonly mixes?: number;
 }
-/** Fire that is so much stronger. What a Tinderbox sets off is a part of the same burn. */
+/** Fire that is so much stronger: its burn, and with it what a Tinderbox makes of that. */
 const kindled = (by: number): Numbers => ({ 'burns.rate': by });
 /** What a patch that only makes things stronger does when it points at the patch of an element, instead of at a weapon. Only for elements that don't go by the damage of hits, because the others get stronger with the weapon anyway. */
 export const STRENGTHENED: { readonly [E in Element]?: (by: number) => Numbers } = { fire: kindled };

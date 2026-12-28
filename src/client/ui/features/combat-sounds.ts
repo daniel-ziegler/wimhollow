@@ -58,6 +58,24 @@ export class FightSounds {
     return swing?.weapon === 'moonsliver' && (swing.finale || swing.move === WEAPONS.moonsliver.moves.length - 1) ? 'last' : 'hit';
   }
 
+  private shower: { all: GainNode; near: GainNode } | null = null;
+  /** The rain: a soft hush that never stops, and a lower murmur under it. much: from 0 to 1. */
+  rain(much: number) {
+    const a = this.audio;
+    if (!a || a.state !== 'running' || (!this.shower && (!this.on || much <= 0))) return;
+    if (!this.shower) {
+      const all = a.createGain(), near = a.createGain(), soft = a.createBuffer(1, a.sampleRate * 3, a.sampleRate), data = soft.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      for (const [type, at, volume] of [['highpass', 3800, 0.05], ['lowpass', 520, 0.16]] as const) {
+        const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+        s.buffer = soft; s.loop = true; f.type = type; f.frequency.value = at; g.gain.value = volume;
+        s.connect(f).connect(g).connect(near); s.start(0, Math.random() * 2);
+      }
+      all.gain.value = 0; near.connect(all).connect(this.out); this.shower = { all, near };
+    }
+    this.shower.all.gain.setTargetAtTime(this.on ? much : 0, a.currentTime, 0.25);
+  }
+
   /** Two soft, deep thumps. The higher tone in each is what small speakers can play. */
   heartbeat() {
     const a = this.audio;
@@ -173,6 +191,7 @@ export class FightSounds {
         else if (h.move === 2) { tone(t + 0.05, 0.4, 330 * p, 990 * p, 0.07, 'triangle'); hiss(t + 0.31, 0.14, 400 * p, 1900 * p, 0.65, 0.08); tone(t + 0.4, 0.24, 130, 38, 0.8); hiss(t + 0.4, 0.16, 900, 200, 0.4, 0.004); }
         else hiss(t + (kinOf(h.weapon) === 'thorn_sword' ? h.move ? 0.055 : 0.04 : 0.08), 0.15, (h.move ? 850 : 700) * p, (h.move ? 3100 : 2600) * p, 0.5, 0.03);
         break;
+      case 'splash': hiss(t, 0.1 + 0.16 * h.big, (1500 + 700 * (1 - h.big)) * p, 480, 0.16 + 0.4 * h.big, 0.004); tone(t, 0.07 + 0.07 * h.big, 300 * p, 720 * p, 0.05 + 0.1 * h.big); if (h.big > 0.6) hiss(t + 0.09, 0.2, 3600 * p, 1800, 0.14, 0.03); break;
       case 'cast': hiss(t, 0.26, 300 * p, 1500 * p, 0.28, 0.05); tone(t, 0.18, 240 * p, 560 * p, 0.09, 'triangle'); break;
       case 'boom': tone(t, 0.26, 130 * p, 44, 0.5); hiss(t, 0.26, 1000, 200, 0.36, 0.01); break;
       case 'bow': {

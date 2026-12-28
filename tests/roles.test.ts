@@ -370,9 +370,11 @@ describe('food', () => {
     eat('stuffed_squash'); eat('lantern_soup');
     expect(Object.keys(fedOf(ada)).sort()).toEqual(['glows', 'hearts', 'luck', 'mends']);
     expect(hearts()).toBe(strong);
-    m.run(5.5 * 60_000);
-    expect(hearts()).toBeLessThan(strong!);
-    expect(fedOf(ada).luck).toBeGreaterThan(0);
+    // The pie, whose hearts are as many as those of the squash, ends before a soup that is eaten late.
+    m.run(8.5 * 60_000); m.adventure.give(ada, { lantern_soup: 1 }); eat('lantern_soup');
+    expect([hearts(), fedOf(ada).luck! > 0]).toEqual([strong, true]);
+    m.run(2.5 * 60_000);
+    expect(hearts()).toBeLessThan(strong!); expect(hearts()).toBeGreaterThan(0);
   });
 
   it('lets a moon truffle keep someone on their feet once', () => {

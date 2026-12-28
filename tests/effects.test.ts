@@ -66,7 +66,7 @@ describe('what a tooltip says about stacks is what happens', () => {
     for (let i = 0; i < 20; i++) { f.hit('fire'); f.run(1000); }
     expect(f.on('fire')).toBe(5);
     const had = f.foe.hp; soak(f.adventure, f.ada, ['fire'], [{ who: f.foe, damage: 10 }], true);
-    // Five stacks, and all of their six seconds, because the blow itself put a stack on.
+    // The burn of five stacks, and all of their six seconds, because the blow itself put a stack on.
     expect(f.on('fire')).toBe(0); expect(had - f.foe.hp).toBeCloseTo(ELEMENTALS.fire.hold.burns!.rate * 5 * 6 * part, 0);
     (build as { bends: readonly Bend[] }).bends = own;
   });

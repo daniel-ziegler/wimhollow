@@ -16,7 +16,7 @@ const stalk = (points: readonly Three[], thick: number, tones: Tones = TONES.lea
 const EARTH: Tones = [0x4a2f38, 0x8a5a48, 0xa8745a];
 
 // ---- fruit ----
-const PLUM: Tones = [0x3c2d7a, 0x6d5cc0, 0xa99bea], AMBER: Tones = [0xc9682a, 0xf8a63e, 0xffdc8a], UNRIPE: Tones = [0xa8485e, 0xe88a8c, 0xf8bfb0], GREENISH: Tones = [0x6f8a3c, 0xb6c962, 0xe2e79a];
+const PLUM: Tones = [0x5c1f6a, 0xa94cb4, 0xe3a0e6], AMBER: Tones = [0xc9682a, 0xf8a63e, 0xffdc8a], UNRIPE: Tones = [0xa8485e, 0xe88a8c, 0xf8bfb0], GREENISH: Tones = [0x6f8a3c, 0xb6c962, 0xe2e79a];
 /** A berry made of many small balls, hanging or standing around `at`. */
 const cluster = (size: number, tones: Tones, many: number, at: Three = O, fine = 8, tall = 1.12): THREE.BufferGeometry[] => Array.from({ length: many }, (_, i) => {
   const y = 1 - (i + 0.5) / many * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996, each = size * 1.95 / Math.sqrt(many);
@@ -81,14 +81,14 @@ const rimmed = (c: Corner) => { if (Math.abs(c.p.x) > 0.105) times(c, 0.86, 0.72
 /** Round, with small spots all over. */
 const spore = (tones: Tones, spots: Tones) => () => join([round(ball(16, 12), tones, O, O, 0.115), ...Array.from({ length: 14 }, (_, i) => { const y = 1 - (i + 0.5) / 7, r = Math.sqrt(1 - y * y), a = i * 2.39996; return round(ball(7, 5), spots, [Math.sin(a) * r * 0.105, y * 0.105, Math.cos(a) * r * 0.105], O, 0.03); })]);
 const SEEDS: Record<Exclude<CropId, 'gem'>, () => THREE.BufferGeometry> = {
-  dewberry: drop([0x3c2d7a, 0x7c6ccb, 0xb9aef0], 0.27, 0.29, stripes(0x3c2d7a, 5)),
+  dewberry: drop([0x5c1f6a, 0xb25fbe, 0xe8b0ea], 0.27, 0.29, stripes(0x5c1f6a, 5)),
   bellsquash: drop([0xc9a068, 0xf8e3b4, 0xfffaea], 0.36, 0.38, rimmed),
   moonmorel: spore(MOON, PIT),
   cloudberry: drop([0xb8622c, 0xf3a548, 0xffdf9c], 0.29, 0.27, stripes(0xb8622c, 4)),
   edelweiss: drop([0xb7b9d4, 0xf3f1f6, 0xffffff], 0.24, 0.3, stripes(0x9a9cb8, 6)),
   // A star that is a little fat.
   starberry: () => join([round(ball(12, 9), STARS, O, O, [0.085, 0.085, 0.06]), ...Array.from({ length: 5 }, (_, i) => round(petal({ long: 0.17, wide: 0.12, thick: 0.05, tip: 1.6, belly: 0.25, rows: 5 }), STARS, O, [0, 0, i / 5 * TAU]))]),
-  elderberry: drop([0x271a4a, 0x573b92, 0xa58ad8], 0.24, 0.29, stripes(0x271a4a, 4)),
+  elderberry: drop([0x17123c, 0x3a3282, 0x8580cf], 0.24, 0.29, stripes(0x17123c, 4)),
   lantern_gourd: drop([0xd98a4a, 0xffdc9a, 0xfff6dc], 0.34, 0.38, rimmed),
   acorn_squash: drop([0xa8744a, 0xe9c48a, 0xfff0cc], 0.34, 0.36, rimmed),
   unicorn_carrot: drop([0x8a5a3c, 0xd9a86a, 0xf5d8a4], 0.19, 0.33, stripes(0x8a5a3c, 6)),
@@ -179,8 +179,8 @@ const cloudSprout = (): Shape => ({ solid: join([mound(0.22), cloud(0.48), ...ri
 const trefoil = (a: number, far: number, high: number, size: number, tones: Tones) => { const x = Math.sin(a) * far, z = Math.cos(a) * far; return [fine(stalk([[0, 0.02, 0], [x * 0.55, high * 0.75, z * 0.55], [x, high, z]], 0.013, LIGHT, 5), 0.75),
   ...[-1, 0, 1].map(s => fine(round(petal({ long: size, wide: size * 0.86, thick: 0.012, bend: 0.35, cup: 0.18, belly: 0.6, tip: 0.8 }), tones, [x, high, z], [1.15, a + s * 1.15, 0], 1, veined), 0.8))]; };
 /** Star berries hang from thin stalks that bend out over a low bush: which way, how far out, how high, and how big. */
-const DANGLE = [[0.15, 0.4, 0.2, 0.25], [-0.75, 0.41, 0.2, 0.24], [1, 0.41, 0.19, 0.23], [-1.65, 0.38, 0.22, 0.2], [1.95, 0.38, 0.22, 0.2], [0.55, 0.27, 0.36, 0.2], [-0.35, 0.24, 0.37, 0.2]] as const;
-const starberryPlant = (ripe: boolean): Shape => ({ solid: join([mound(0.24), ...Array.from({ length: 9 }, (_, i) => trefoil(i * 2.4 + 0.3, i < 4 ? 0.12 : 0.24, i < 4 ? 0.27 : 0.19, 0.17, i % 2 ? DARK : LIGHT)).flat(),
+const DANGLE = [[0.15, 0.34, 0.31, 0.24], [-0.75, 0.36, 0.3, 0.23], [1, 0.36, 0.29, 0.22], [-1.65, 0.35, 0.3, 0.19], [1.95, 0.35, 0.3, 0.19], [0.55, 0.23, 0.46, 0.2], [-0.35, 0.2, 0.47, 0.2]] as const;
+const starberryPlant = (ripe: boolean): Shape => ({ solid: join([mound(0.24), ...Array.from({ length: 9 }, (_, i) => trefoil(i * 2.4 + 0.3, i < 4 ? 0.11 : 0.22, i < 4 ? 0.37 : 0.27, 0.17, i % 2 ? DARK : LIGHT)).flat(),
   ...DANGLE.flatMap(([a, far, high, size], i) => { const x = Math.sin(a) * far, z = Math.cos(a) * far; return [fine(stalk([[0, 0.05, 0], [x * 0.5, high + 0.1, z * 0.5], [x, high, z]], 0.012, LIGHT), 0.75), ...(ripe ? [starberry(size, [x, high, z], [0.15, a, 0])] : i < 5 ? blossom([x, high + 0.02, z], 0.085, WHITE, i * 0.3) : [starberry(0.12, [x, high, z], [0, a, 0], PALE)])]; })]) });
 const starberrySprout = (): Shape => ({ solid: join([mound(0.22), ...[0.3, 2.4, 4.5].flatMap((a, i) => trefoil(a, 0.1, 0.09, 0.12, i % 2 ? DARK : LIGHT))]) });
 

@@ -82,6 +82,10 @@ function mend(adventure: Adventure, from: Player, to: Player, much: number): boo
 /** Those who are tied to this one. */
 const tiedTo = (adventure: Adventure, who: Enemy, reach: number): Enemy[] => [...worldOf(adventure).on].filter(([o]) => o !== who && !isGone(adventure, o) && far(o, who) <= reach).filter(([, all]) => [...all].some(([e, s]) => rulesFor(e, bendsOf(adventure, s.by)).hold.ties)).map(([o]) => o);
 
+/** Who burns someone with these stacks, until when, and how much each stack does in a second. */
+const burnOf = (adventure: Adventure, all: Map<Element, Stack>, element: Element, s: Stack): { by: Player; until: number; rate: number }[] =>
+  [...s.fed].flatMap(([by, until]) => { const rate = adventure.now < until && holdOn(adventure, all, element, rulesFor(element, bendsOf(adventure, by))).burns?.rate; return rate ? [{ by, until, rate }] : []; });
+
 /** What a hit with these elements does to everyone it hit. For a weapon this happens by itself. Anything else that hits, such as a dash, a burst or a throw, calls it. finisher: whether it was the last blow of a combo. */
 export function soak(adventure: Adventure, player: Player, elements: readonly Element[], hits: readonly { who: Enemy; damage: number }[], finisher = false) {
   if (!elements.length) return;
@@ -106,11 +110,11 @@ export function soak(adventure: Adventure, player: Player, elements: readonly El
       while (path.length <= Math.floor(bursts.jumps + 0.01)) { const next = enemiesNear(adventure, path.at(-1)!, bursts.reach).find(o => !path.includes(o)); if (!next) break; path.push(next); }
       strikes.push({ path, many: s.many, damage: s.built * bursts.part * s.many, burst: bursts });
     }
-    // Everyone's own fire, with their own numbers, like the burn itself. Only what this weapon burns with.
+    // Everyone's burn comes at once, each with their own fire. Only what this weapon burns with.
     if (finisher && flares && burns && elements.includes(element)) {
-      const all = on.get(who)!, fires = [...s.fed].map(([own, until]) => [own, (holdOn(adventure, all, element, rulesFor(element, bendsOf(adventure, own))).burns?.rate ?? 0) * Math.max(0, until - now) / 1000] as const);
-      all.delete(element); flared.push({ at: markOf(who), many: s.many, of: element });
-      for (const [own, left] of fires) hurt(adventure, own, who, left * s.many * flares.part);
+      const left = burnOf(adventure, on.get(who)!, element, s).map(b => ({ ...b, damage: b.rate * s.many * (b.until - now) / 1000 * flares.part }));
+      on.get(who)!.delete(element); flared.push({ at: markOf(who), many: s.many, of: element });
+      for (const { by, damage } of left) hurt(adventure, by, who, damage);
     }
     if (heals) {
       const much = damage * heals.part * s.many, to = [...adventure.players.values()].filter(p => !isDown(adventure, p) && (p === player || (heals.friends > 0 && far(p, player) <= heals.reach))).filter(p => mend(adventure, player, p, p === player ? much : much * heals.friends));
@@ -155,10 +159,7 @@ export const stacks: Feature = {
       for (const { element, s, hold: { burns, slows, ties } } of doesOn(adventure, who)) {
         if (slows) slow -= slows.part * s.many;
         if (ties) s.tied = tiedTo(adventure, who, ties.reach).length ? s.tied + 0.05 : 0;
-        if (burns && now >= s.bite) {
-          s.bite = now + BITE;
-          for (const [player, until] of s.fed) { const own = now < until && holdOn(adventure, all, element, rulesFor(element, bendsOf(adventure, player))).burns; if (own) hurt(adventure, player, who, own.rate * s.many * BITE / 1000); }
-        }
+        if (burns && now >= s.bite) { s.bite = now + BITE; for (const { by, rate } of burnOf(adventure, all, element, s)) hurt(adventure, by, who, rate * s.many * BITE / 1000); }
       }
       // Stacks of whoever fell stay until here, so that what a defeat sets off can still ask for them.
       const gone = isGone(adventure, who);
