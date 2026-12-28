@@ -328,9 +328,12 @@ export function feelPage(app: App) {
   const back = froze === null ? null : button('Put my sliders back', () => { location.href = froze; });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...(back ? [back] : []), slows, knobs.element) });
   foot(sends.element); told = sends.again;
-  const [singles, windy, changed] = ELEMENT_BOARDS.map((ids, i) => row(['One element', 'Two or more at once', 'Patches that change them'][i]!, ...ids.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part);
+  // One element goes on whatever weapon you hold. The others are whole boards with gear of their own.
+  const only = (e: GearElement) => { const { board: _, ...rest } = wish; wear({ ...rest, turns: [`${e}.weapon`] }); };
+  const singles = row('One element, on your weapon', ...ELEMENT_IDS.map(e => pressed(button(sewnName(`only_${e}`), () => only(e)), () => feel.board === `only_${e}` || !feel.board && feel.turns?.length === 1 && feel.turns[0] === `${e}.weapon`))).part;
+  const [windy, changed] = ELEMENT_BOARDS.slice(1).map((ids, i) => row(['Two or more at once', 'Patches that change them'][i]!, ...ids.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part);
   // Elements put stacks on enemies only with the newer kind of gear.
-  if (SPIRIT.on) section({ id: 'elements', name: 'Elements', side: 'right', element: inside(singles!, windy!, changed!, stacked.element) });
+  if (SPIRIT.on) section({ id: 'elements', name: 'Elements', side: 'right', element: inside(singles, windy!, changed!, stacked.element) });
   section({ id: 'moving', name: 'Moves, new and before', side: 'right', element: moving });
   section({ id: 'wind', name: 'Wind of swings and slams', side: 'right', element: inside(flames, winds[0]!.part, mixed) });
   section({ id: 'mix', name: 'Mix anything', side: 'right', element: mixes.element });
