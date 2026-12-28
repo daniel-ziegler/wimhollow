@@ -1,4 +1,5 @@
 // Sliders for how each weapon is swung, worked out from the numbers of its combo, so that a new combo in combat.ts has them by itself. Only on test links (client/tune.ts).
+import { BLADE_WAYS } from '../../../rules/features/blade-way';
 import { WEAPONS, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { PULL_SHAPES, type PullShape } from '../../../rules/features/swing-pull';
 import { SPIN, spinning } from '../../../rules/features/twirl';
@@ -53,6 +54,7 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
     const rulesOwn = steps[i] as Changing<Weapon['moves'][number]>;
     Object.assign(rulesOwn, { time: Math.round((rule.time + by('wind') + by('cut') + by('after')) / all.speed), contact: Math.round(when(rule.contact)), push: is.push, pull: is.pull });
     if (shapes[i]) Object.assign(shapes[i], { before: Math.max(1, when(rule.contact) - when(rule.contact - is.begins)), after: is.fades / all.speed, aside: is.aside });
+    const blade = BLADE_WAYS[weapon]?.[i]; if (blade) blade.stretch = is.cut / cut.for / all.speed;
     stops[i] = is.stop;
     const moves: Cut = {
       ...cut, from: is.wind / all.speed, for: is.cut / all.speed, rest: Math.max((is.wind + is.cut) / all.speed + 30, (cut.rest + by('wind') + by('cut') + by('after')) / all.speed), holds: is.holds, oomph: is.strong,
