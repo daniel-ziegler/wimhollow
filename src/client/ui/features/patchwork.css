@@ -109,8 +109,6 @@
 .patchwork .border:is(:hover, .held)::after { top: 0; height: 100%; opacity: 1; background: var(--button-top); }
 /* The search has the rest of the row of Undo and Redo. */
 #bag .patchwork .finds { border-color: var(--sewn2); background: #2a2548; color: var(--sewn2); flex: none; box-sizing: border-box; max-width: none; margin: -2.3rem 0 0 4.9rem; }
-/* In a narrower window, what is said about a patch stands beside Undo and Redo, so the search has a row of its own. */
-@container pane (max-width: 1179px) { #hud #bag .windowed .patchwork .finds { margin: 0; } }
 #hud#hud .patchwork .sum p span span { margin: 0; }
 
 /* The patches, with Undo and Redo above them in every layout. */
