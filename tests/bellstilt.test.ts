@@ -48,7 +48,7 @@ describe('the poison cloud', () => {
     dropCloud(adventure, at.x, at.z); step(steps(warns) + 20);
     const ben = world.join('Ben', 0, { ...at, facing: 0 });
     adventure.joined(ben);
-    expect(heard.at(-1)).toEqual([{ t: 'cloud', id: 1, by: 0, x: at.x, z: at.z, opens: -20 * STEP_MS, ends: lasts - 20 * STEP_MS }, ben]);
+    expect(heard.at(-1)).toEqual([{ t: 'cloud', id: 1, by: 0, x: at.x, z: at.z, opens: -20 * STEP_MS, ends: lasts - 20 * STEP_MS, size: 1 }, ben]);
   });
 });
 

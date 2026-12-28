@@ -10,9 +10,9 @@ import type { FeatureView, Scene } from './scene';
 const { corals, golds } = COLORS, AMBER = 0xe08f24;
 /** How high it leaves the dipper and how high it climbs, how long a puddle takes to spread, and to dry, in seconds. */
 const FROM = 1.1, CLIMBS = 2, SPREADS = 0.22, DRIES = 0.7;
-interface Fling { from: { x: number; z: number }; to: [x: number, z: number]; age: number; marks: THREE.Mesh[] }
+interface Fling { from: { x: number; z: number }; to: [x: number, z: number]; size: number; age: number; marks: THREE.Mesh[] }
 /** The mark where a deep puddle will come up. */
-interface Brew { age: number; takes: number; marks: THREE.Mesh[] }
+interface Brew { size: number; age: number; takes: number; marks: THREE.Mesh[] }
 interface Puddle { group: THREE.Group; age: number; left: number; wide: number }
 interface Drip { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; size: number }
 
@@ -51,15 +51,15 @@ function live(_game: Game): Scene {
     news(news) {
       const m = news as HoneyNews;
       if (m.t === 'fling') {
-        flings.set(m.id, { from: { x: m.x, z: m.z }, to: m.to, age: 0, marks: markAt(...m.to) });
-      } else if (m.t === 'brew') brews.set(m.id, { age: 0, takes: m.takes / 1000, marks: markAt(m.x, m.z) });
+        flings.set(m.id, { from: { x: m.x, z: m.z }, to: m.to, size: m.size, age: 0, marks: markAt(...m.to) });
+      } else if (m.t === 'brew') brews.set(m.id, { size: m.size, age: 0, takes: m.takes / 1000, marks: markAt(m.x, m.z) });
       else if (m.t === 'puddle') {
         land(m.id); lift(m.id);
         const whole = new THREE.Group();
         [[m.deep ? deepEdge : edge, line], [rim, dark], [top, gold], [shine, pale], [fleck, pale]].forEach(([shape, paint], i) => lay(whole, shape as THREE.BufferGeometry, paint as THREE.Material, i - 12));
         // Turned a little differently each time.
         whole.position.set(m.x, 0.04, m.z); whole.rotation.y = Math.sin(m.id * 2.4) * 0.6; group.add(whole);
-        puddles.set(m.id, { group: whole, age: m.splat ? 0 : SPREADS, left: m.left / 1000, wide: m.deep ? HONEY.deep.radius / r : 1 });
+        puddles.set(m.id, { group: whole, age: m.splat ? 0 : SPREADS, left: m.left / 1000, wide: m.radius / r });
         const many = m.deep ? 22 : 12;
         if (m.splat) for (let i = 0; i < many; i++) { const a = (i / many) * Math.PI * 2 + Math.random() * 0.4, v = (m.deep ? 2.2 : 1.4) + Math.random() * 1.6; drips.push({ x: m.x, y: 0.15, z: m.z, dx: Math.sin(a) * v, dy: 2 + Math.random() * 2, dz: Math.cos(a) * v, age: 0, size: 0.7 + Math.random() * 0.8 }); }
       } else if (m.t === 'dry') { land(m.id); lift(m.id); }
@@ -67,10 +67,10 @@ function live(_game: Game): Scene {
     frame(_now, elapsed) {
       const seconds = Math.min(elapsed, 100) / 1000, air: THREE.Matrix4[] = [];
       for (const [id, f] of flings) {
-        const t = (f.age += seconds) / (HONEY.flies / 1000), at = Math.min(1, t), grown = Math.min(1, f.age / 0.12) * HONEY.splash;
+        const t = (f.age += seconds) / (HONEY.flies / 1000), at = Math.min(1, t), grown = Math.min(1, f.age / 0.12) * HONEY.splash * f.size;
         // The news of its landing is late or lost.
         if (t > 2) { land(id); continue; }
-        f.marks.forEach((m, i) => m.scale.setScalar(i === 1 ? HONEY.splash * at : grown));
+        f.marks.forEach((m, i) => m.scale.setScalar(i === 1 ? HONEY.splash * f.size * at : grown));
         const climb = Math.atan2(FROM - 4 * CLIMBS * (1 - 2 * at), 6), x = f.from.x + (f.to[0] - f.from.x) * at, z = f.from.z + (f.to[1] - f.from.z) * at;
         if (t < 1) air.push(matrix(x, FROM * (1 - at) + 4 * CLIMBS * at * (1 - at) + 0.1, z, Math.atan2(f.to[0] - f.from.x, f.to[1] - f.from.z), climb, 1));
       }
@@ -78,7 +78,7 @@ function live(_game: Game): Scene {
       for (const [id, b] of brews) {
         const t = (b.age += seconds) / b.takes;
         if (t > 2) { land(id); continue; }
-        b.marks.forEach((m, i) => m.scale.setScalar(HONEY.deep.radius * Math.min(1, i === 1 ? t : b.age / 0.15)));
+        b.marks.forEach((m, i) => m.scale.setScalar(HONEY.deep.radius * b.size * Math.min(1, i === 1 ? t : b.age / 0.15)));
       }
       for (const [id, p] of puddles) {
         p.age += seconds; p.left -= seconds;
