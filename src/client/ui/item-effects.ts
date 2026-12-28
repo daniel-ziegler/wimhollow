@@ -30,8 +30,8 @@ import { spinning, turnsOf } from '../../rules/features/twirl';
 import { GUARDED, HELPING, targetOf } from '../../rules/helping';
 import { energyIn, isShield, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { BETTER as ROCK_FINDS, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
-import { isPatch, waitWith, type Element } from '../../rules/patchwork';
-import { RELEASES } from '../../rules/spirit';
+import { isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
+import { RELEASES, SPIRIT } from '../../rules/spirit';
 import { linesOf, plainOf, type Does, type Effect, type Price, type RARITIES as HOW_RARE, type Shape, type Stat } from './effect';
 import { patchEffects, releaseEffects, rightTriggers } from './effects';
 import { plain, powerOf } from './numbers';
@@ -85,7 +85,9 @@ export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as 
     }
     return [];
   })();
-  return [target, ...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...more, ...(weapon.hurry ? [{ does: { k: 'restarts' } } satisfies Effect] : [])];
+  // More elements than anything else takes, and stronger ones.
+  const { takes, imbues } = (SPIRIT.on && pieceOf(name as ItemId)) || {}, holds: Effect[] = [...(takes ? [{ does: { k: 'elements', many: takes } } satisfies Effect] : []), ...(imbues ? [{ does: stat('imbued', imbues) } satisfies Effect] : [])];
+  return [target, ...holds, ...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...more, ...(weapon.hurry ? [{ does: { k: 'restarts' } } satisfies Effect] : [])];
 }
 
 /** The two damages of the Silver Staff's right click: pressed, and charged all the way. */

@@ -66,6 +66,8 @@ export interface Bend {
 const kindled = (by: number): Numbers => ({ 'burns.rate': by, 'deepens.part': by });
 /** What a patch that only makes things stronger does when it points at the patch of an element, instead of at a weapon. Only for elements that don't go by the damage of hits, because the others get stronger with the weapon anyway. */
 export const STRENGTHENED: { readonly [E in Element]?: (by: number) => Numbers } = { fire: kindled };
+/** Everything that stacks do, this part stronger. */
+export const imbued = (by: number): Numbers => Object.fromEntries(['burns.rate', 'slows.part', 'bursts.part', 'heals.part', 'shines.part', 'ties.part', 'deepens.part'].map(path => [path, by]));
 /** What tags change about stacks: all bonuses of the newer elements, and the first one of fire. The others are in features/tags.ts. */
 export function tagBends(tags: Readonly<Record<Tag, Tagged>>): Bend[] {
   const { fire, wind, shadow, radiance } = BONUS, at = (tag: Tag, step: number, bend: (much: number) => Bend) => (stepOf(tags[tag].count) >= step ? [bend(tags[tag].much)] : []);
