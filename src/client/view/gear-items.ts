@@ -45,7 +45,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   cloth_heart: charms.clothHeart, quilted_heart: charms.quiltedHeart, gem_heart: charms.gemHeart,
   golden_thimble: materials.goldenThimble, waking_coal: materials.wakingCoal, sky_bell: materials.skyBell, living_thread: materials.livingThread, ember: materials.ember, storm_pearl: materials.stormPearl, needle: materials.needle,
   stone_wall: () => ({ solid: stoneWall(0).scale(0.6, 0.6, 0.6) }), lantern: () => { const { solid, glow } = logLantern(); return { solid: solid.scale(0.42, 0.42, 0.42), glow: glow.scale(0.42, 0.42, 0.42) }; },
-  planter: () => ({ solid: planter().scale(0.6, 0.6, 0.6) }), shade_cover: () => ({ solid: shadeCover().translate(0.25, -0.2, 0).scale(0.55, 0.55, 0.55) }), garden_plot: () => ({ solid: gardenPlot().scale(0.34, 0.34, 0.34) }), pail: () => ({ solid: pail() }), pail_lily: () => ({ solid: lilyPail() }), cooking_fire: () => ({ solid: fireShape().scale(0.36, 0.36, 0.36) }), canoe: () => ({ solid: canoe().scale(0.36, 0.36, 0.36).translate(0, 0.03, 0) }),
+  planter: () => ({ solid: planter().scale(0.6, 0.6, 0.6) }), shade_cover: () => ({ solid: shadeCover(1, 1, 0.95).translate(0.05, -0.2, 0.05).scale(0.6, 0.6, 0.6) }), garden_plot: () => ({ solid: gardenPlot().scale(0.34, 0.34, 0.34) }), pail: () => ({ solid: pail() }), pail_lily: () => ({ solid: lilyPail() }), cooking_fire: () => ({ solid: fireShape().scale(0.36, 0.36, 0.36) }), canoe: () => ({ solid: canoe().scale(0.36, 0.36, 0.36).translate(0, 0.03, 0) }),
   ...GARDEN_ITEMS,
   moon_piece: moonPiece, homeward_button: homewardButton, deeper_backpack: deeperBackpack,
   whet_amber: amberWhetstone, whet_silver: silverWhetstone,

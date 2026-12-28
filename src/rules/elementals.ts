@@ -65,6 +65,8 @@ export interface Bend {
   /** Its stacks do this as well. */ readonly adds?: Hold;
   /** Elements mix so much more strongly: 0.5 is half as much again. */ readonly mixes?: number;
 }
+/** Everything that stacks do, this part stronger. */
+export const imbued = (by: number): Numbers => Object.fromEntries(['burns.part', 'slows.part', 'bursts.part', 'heals.part', 'shines.part', 'ties.part', 'deepens.part'].map(path => [path, by]));
 /** What tags change about stacks: all bonuses of the newer elements, and the first one of fire. The others are in features/tags.ts. */
 export function tagBends(tags: Readonly<Record<Tag, Tagged>>): Bend[] {
   const { fire, wind, shadow, radiance } = BONUS, at = (tag: Tag, step: number, bend: (much: number) => Bend) => (stepOf(tags[tag].count) >= step ? [bend(tags[tag].much)] : []);

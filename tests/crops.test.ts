@@ -1,7 +1,7 @@
 // The farm's crops: each grows and gives what it says, all of them grow somewhere in the wild, and mushrooms from the Hollow give spores.
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
-import { CROP_IDS, cropInfo, CROPS, lovesShade, PLANTER_SEEDS, RIPE, WILD_CROPS, WILD_KINDS } from '../src/rules/crops';
+import { CROP_IDS, cropInfo, CROPS, lovesShade, OPEN_NIGHT, PLANTER_SEEDS, RIPE, WILD_CROPS, WILD_KINDS } from '../src/rules/crops';
 import { ROUND_MS } from '../src/rules/daytime';
 import { sow, takeBack } from '../src/rules/features/farming';
 import { wildCrops } from '../src/rules/features/wild-crops';
@@ -48,12 +48,12 @@ describe('crops', () => {
     adventure.give(ada, { glowcap_seed: 1, dewberry_seed: 1, shade_cover: 1 });
     expect(sow(adventure, ada, planter, 'glowcap_seed')).toBe(true);
     const third = grows / RIPE;
+    // Nothing by day, and in the night so much faster: a minute of night in the open is as good as two under a cover.
     wait(ROUND_MS - NIGHT); expect(of().stage).toBe(0);
-    // One night is a little less than the third that a stage takes, and the next day adds nothing.
-    wait(NIGHT); wait(third - NIGHT + 60_000); expect(of().stage).toBe(0);
+    wait(third / OPEN_NIGHT - 60_000); expect(of().stage).toBe(0);
     adventure.receive(ada, { t: 'useItem', item: 'shade_cover', x: X + 1, z: Z });
     expect([of().cover, adventure.bag(ada).shade_cover ?? 0]).toEqual([1, 0]);
-    wait(third - NIGHT - 1000); expect(of().stage).toBe(0);
+    wait(60_000 * OPEN_NIGHT - 1000); expect(of().stage).toBe(0);
     wait(2000); expect(of().stage).toBe(1);
     takeBack(adventure, ada, adventure.things.get(planter.id)!);
     expect([of().cover, of().crop, adventure.bag(ada).shade_cover]).toEqual([0, 'glowcap', 1]);
