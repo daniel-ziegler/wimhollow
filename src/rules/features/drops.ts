@@ -1,4 +1,4 @@
-// What enemies drop in a world with gear, for each person who fought them. Imps keep their thistle tuft, see combat.ts.
+// What enemies drop in a world with gear, for each person who fought them. Imps keep their thistle tuft, see combat.ts, and only their sausage is here.
 import type { Adventure } from '../adventure';
 import type { Ingredient } from '../dishes';
 import type { ItemId } from '../items';
@@ -9,7 +9,7 @@ import { hasSewn } from './patchwork';
 
 export const DROPS: { readonly [K in ImpKind]?: ItemId } = { cub: 'soft_fur', hive: 'beeswax', totter: 'wobble_stone', whirl: 'whirl_feather', bellstilt: 'bell_petal', fleecer: 'cloud_wool', oompaw: 'horn_chip', moletain: 'iron_nugget', thistlurk: 'soft_fur' };
 /** What goes into a dish, on top of the usual drop. The first of a kind always has it, later ones this often, and Elites and Champions always. */
-export const INGREDIENTS_OF: { readonly [K in ImpKind]?: Ingredient } = { hive: 'grumble_honey' };
+export const INGREDIENTS_OF: { readonly [K in ImpKind]?: Ingredient } = { imp: 'pilfered_sausage', hive: 'grumble_honey', whirl: 'scrambled_egg', fleecer: 'cloud_cheese' };
 const TASTY = 0.25;
 /** The rarer second drop: a whole or better piece of the creature, from its higher tiers only. */
 export const RARE_DROPS: { readonly [K in ImpKind]: ItemId } = { imp: 'imp_thorn', cub: 'golden_mane', hive: 'royal_honey', totter: 'steady_stone', whirl: 'whirl_eye', bellstilt: 'whole_bell', fleecer: 'golden_fleece', oompaw: 'whole_horn', moletain: 'mountain_heart', netter: 'imp_thorn', thistlurk: 'golden_mane' };
