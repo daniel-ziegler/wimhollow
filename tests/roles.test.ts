@@ -15,7 +15,9 @@ import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rule
 import { isAway, isRaised } from '../src/rules/features/shield';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
 import { boardOf } from '../src/rules/features/patchwork';
-import { teach } from '../src/rules/features/teaching';
+import { openStep } from '../src/rules/features/patch-steps';
+import { PATCH_STEPS } from '../src/rules/patch-order';
+import { teach, trickle } from '../src/rules/features/teaching';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
 import { fits, needsPendant, pack, unpack } from '../src/rules/patchwork';
@@ -308,14 +310,16 @@ describe('what puzzles teach', () => {
     expect(m.adventure.bag(ada)[TEACHES.garden2!.gives!]).toBe(1);
     const ben = m.join('Ben'); expect(m.adventure.bag(ben)[TEACHES.garden2!.gives!]).toBe(1);
   });
-  it('teaches nothing that needs energy before a boss brought the first pendant, and everything after it', () => {
-    const m = meadow(LANDS[WORLDS.gear]()), ada = m.join('Ada'), empty = () => m.learned().filter(id => needsPendant(RECIPES[id].makes));
+  it('teaches nothing that needs energy before a boss brought the first pendant and its step has come', () => {
+    const m = meadow(LANDS[WORLDS.gear]()), ada = m.join('Ada'), empty = () => m.learned().filter(id => needsPendant(RECIPES[id].makes)), open = () => { for (const { id } of PATCH_STEPS) openStep(m.adventure, ada, id); };
     m.adventure.give(ada, { needle: 1, living_thread: 1, dawnsilver: 1 }); m.run(200);
     for (const thing of [...m.adventure.thingsOf('garden'), ...m.adventure.thingsOf('cairns')]) m.adventure.change(thing, { solved: true });
     for (let i = 1; i <= 40; i++) for (const kind of ['garden', 'cairns']) teach(m.adventure, `${kind}${i}`);
-    m.run(200); expect(empty()).toEqual([]); expect(m.adventure.knows('blue_pendant') || m.adventure.knows('yellow_pendant')).toBe(false);
-    m.adventure.take(ada, { living_thread: 1 }); m.adventure.give(ada, { ember: 1, living_thread: 1 }); m.run(200);
-    expect(empty()).toEqual(expect.arrayContaining(['glass_bead', 'firecracker', 'fireball_patch', 'healing_patch', 'knife_patch'])); expect(m.adventure.knows('yellow_pendant')).toBe(false);
+    for (let i = 0; i < 1000; i++) trickle(m.adventure, ada);
+    expect(empty()).toEqual([]); expect(m.adventure.knows('blue_pendant') || m.adventure.knows('yellow_pendant')).toBe(false);
+    m.adventure.give(ada, { ember: 1, blue_pendant: 1 }); m.run(200); expect(m.adventure.knows('blue_pendant')).toBe(true); expect(empty()).toEqual([]);
+    open(); for (let i = 0; i < 1000; i++) trickle(m.adventure, ada);
+    expect(empty()).toEqual(expect.arrayContaining(['firecracker', 'fireball_patch', 'healing_patch', 'knife_patch'])); expect(empty()).not.toContain('bolt_patch'); expect(m.adventure.knows('yellow_pendant')).toBe(false);
     m.adventure.give(ada, { storm_pearl: 1 }); m.run(200); expect(m.adventure.knows('yellow_pendant')).toBe(true);
   });
 });
