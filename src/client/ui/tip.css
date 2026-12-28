@@ -36,7 +36,7 @@
 #hud .stats i { margin-left: .5em; white-space: nowrap; }
 #hud :is(.stats, .than) i { font-style: normal; font-weight: 800; }
 #hud .better { color: #2f6b3c; }
-#hud .worse { color: #a5492c; }
+#hud .worse { color: #c2261f; }
 #hud .tip-text .than { margin: -.2rem 0 .4rem; font-size: .8rem; color: #7a5130; text-align: right; }
 /* What patches do to it on the board, or what it does there. */
 /* How a patch works, beside its text: at most three squares wide or high in full size, and smaller squares above that. */
@@ -54,7 +54,10 @@
 #hud .fx > i.pays { border-left: .7rem solid #e5322d; border-right: 0; }
 #hud .fx > i.sets { border-right: .7rem solid #4fc4b0; border-left: 0; }
 #hud .fx .num, #hud .price .num { font-weight: 800; color: #2f6b3c; }
-#hud .fx.pays, #hud .fx.pays .num { color: #c2261f; }
+/* Something bad is red altogether, with an arrow down where others have a dot. */
+#hud .fx.pays, #hud .fx.pays .num { color: #a81d17; }
+#hud .fx.pays { padding: .12rem .4rem; border-radius: .4rem; background: #ffd9d2; }
+#hud .fx.pays > i.dot { width: .62em; height: .52em; margin: .42em 0 0; border-radius: 0; background: #c2261f; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 #hud .when { font-weight: 800; color: #8a4a12; }
 #hud .fx.pays .when { color: inherit; }
 #hud .fx small { font: inherit; font-size: .86em; color: #7a5130; }

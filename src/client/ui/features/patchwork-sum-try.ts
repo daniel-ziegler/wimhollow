@@ -1,7 +1,6 @@
-// Only for trying the patchwork: a box of the test page, below the game's window. /?test=patch-panel has few and many patches and two ways to show next steps, and /?test=patch-battery the looks of the battery.
-// Each goes away, with LOOK in patchwork-sum.ts or CELLS in patchwork-battery.ts, once one is chosen.
+// Only for trying the patchwork: a box of the test page, below the game's window. /?test=patch-panel has few and many patches and two ways to show next steps.
+// The second goes away, with LOOK in patchwork-sum.ts, once one is chosen.
 import { PANEL_BOARDS, sewnName, type SewnId } from '../../../rules/features/feel-try';
-import { CELLS } from './patchwork-battery';
 import { LOOK } from './patchwork-sum';
 import { side } from './screen';
 import { button, row } from './try-parts';
@@ -19,8 +18,7 @@ export function patchTry({ put, now, mark }: { put: (id: SewnId) => void; now: (
   title.textContent = 'Test page, not part of the game';
   box.className = 'panel-try'; box.hidden = true;
   const rows: Readonly<Record<string, readonly HTMLElement[]>> = { 'patch-panel': [row('', ...PANEL_BOARDS.map(id => add(sewnName(id), () => put(id), () => now() === id))).part,
-    row('', ...([[false, 'Next steps if they fit'], [true, 'Always']] as const).map(([full, name]) => add(name, () => { LOOK.full = full; changed(); mark(); }, () => LOOK.full === full))).part],
-    'patch-battery': [row('', ...([['tint', 'Soft color'], ['cream', 'Like other patches'], ['pink', 'Pink']] as const).map(([look, name]) => add(name, () => { CELLS.look = look; changed(); mark(); }, () => CELLS.look === look))).part] };
+    row('', ...([[false, 'Next steps if they fit'], [true, 'Always']] as const).map(([full, name]) => add(name, () => { LOOK.full = full; changed(); mark(); }, () => LOOK.full === full))).part] };
   box.append(title, ...Object.values(rows).flat());
   side().append(box);
   return {
