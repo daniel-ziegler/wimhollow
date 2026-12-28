@@ -7,6 +7,7 @@ import { farFrom, type Thing } from '../../../rules/things';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
 import { ghostAhead, ghostAt, glide, placing as hand, type Ghost } from '../../placing';
+import { hint } from '../hints';
 import { label, overButton, type Use } from '../use';
 import './placing.css';
 import type { StartScreen } from './screen';
@@ -59,13 +60,15 @@ export const placing: StartScreen = app => {
     }
     return best;
   }
-  function takeBack(now: number) {
+  function takeBack(now: number, elapsed: number) {
     const thing = nearest();
     if (thing?.id !== near?.id) {
       near = thing; came = now; stop();
       if (thing) { remove.innerHTML = `<kbd aria-hidden="true">Q</kbd>Hold: ${removeWord(thing)}`; remove.setAttribute('aria-keyshortcuts', 'Q'); }
     }
-    app.pin(remove, near && (since !== null || now - came > SHOWS_AFTER) ? { x: near.x, y: 0, z: near.z } : null);
+    // With Q it is said for a few seconds and then not for a good while, because a base is full of these. Fingers need the button.
+    const shows = near !== null && (since !== null || (now - came > SHOWS_AFTER && (matchMedia('(pointer: coarse)').matches || hint('take-back', elapsed) !== null)));
+    app.pin(remove, near && shows ? { x: near.x, y: 0, z: near.z } : null);
     const full = since === null ? 0 : Math.min(1, (now - since) / HOLD_MS);
     remove.style.setProperty('--full', full.toFixed(2));
     if (full < 1 || !near) return;
@@ -83,7 +86,7 @@ export const placing: StartScreen = app => {
     welcome() { hand.ghost = null; key = ''; near = null; stop(); },
     changed() { key = ''; },
     frame(now, elapsed) {
-      aim(now); glide(game, elapsed); takeBack(now);
+      aim(now); glide(game, elapsed); takeBack(now, elapsed);
       const { ghost } = hand;
       app.pin(sign, ghost?.allowed ? above({ ...ghost, ...hand.shown }) : null);
     },
