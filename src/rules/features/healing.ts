@@ -12,7 +12,7 @@ import { wrap, type Imp } from './imps';
 import { isRaised } from './shield';
 import { far as gap } from '../numbers';
 
-/** One cast is three pulses, at these moments. The last one gives the glow. A press starts the beam and another one stops it: until then the browser asks for one cast after the other (`channel` in client/fight.ts). */
+/** One cast is three pulses, at these moments. The last one gives the glow. The beam is on for as long as the button is held: until then the browser asks for one cast after the other (`channel` in client/fight.ts). */
 export const STAFF = {
   pulses: [{ at: 450, heals: 4, damage: 6 }, { at: 950, heals: 4, damage: 6 }, { at: 1550, heals: 8, damage: 10 }],
   /** What part of the health you get if you heal yourself. */
@@ -244,7 +244,7 @@ export const healing: Feature = {
     for (const [healer, { to }] of [...mine.kept]) if (to === player) stop(adventure, healer, true);
     mine.touches = mine.touches.filter(t => t.player !== player);
   },
-  /** Whoever presses again stops their beam. */
+  /** Whoever lets go stops their beam. */
   ask(adventure, player, { stop: stops }) { if (stops === true) stop(adventure, player); },
   step(adventure) {
     const mine = healingIn(adventure), { now } = adventure;

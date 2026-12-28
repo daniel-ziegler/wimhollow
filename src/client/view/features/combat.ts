@@ -20,6 +20,7 @@ import { DROPS } from '../../../rules/features/drops';
 import { isShield, type ItemId } from '../../../rules/items';
 import { mixOf } from '../../makings/mix';
 import { Sting } from '../../pack/sting';
+import { Worn } from '../../pack/worn';
 import { shapeOfItem, soonShown } from '../items';
 import { DAWN, GLINTS, LIFE } from '../gear/dawnsilver';
 import { COLORS, INK } from '../palette';
@@ -163,7 +164,7 @@ const DRIVES: Record<Kin, number> = { fists: 0.7, thorn_sword: 1, greatsword: 1.
 const UPRIGHT = { wide: 1, tall: 1, hop: 0 };
 class Foe {
   readonly group = new THREE.Group();
-  private readonly sting: Sting | null;
+  private readonly sting: Sting | null; private readonly worn: Worn | null;
   /** Holds the figure, and leans with the blow that hit it. */
   private readonly leans = new THREE.Group();
   private readonly tilt = { x: 0, z: 0, flat: 0 }; private readonly speed = { x: 0, z: 0, flat: 0 };
@@ -177,7 +178,7 @@ class Foe {
     this.figure = FIGURES[kind].make(); if (rankWays.trait !== 'details') coatFor(kind, rank, this.figure); dressFor(kind, rank, this.figure.spots); fuse(this.figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind, rank);
     this.leans.matrixAutoUpdate = false; this.leans.add(this.figure.group);
     this.group.add(this.lane.mesh, this.leans, this.marks.group);
-    this.sting = game.gear ? new Sting(this.figure) : null;
+    this.sting = game.gear ? new Sting(this.figure) : null; this.worn = game.gear ? new Worn(this.figure.group, this.figure.bare) : null;
   }
   /** A blow landed. across: as in `acrossOf`. Big ones lean less, and one that only burns or stings them goes on, so it leans half as far. */
   struck(imp: SeenImp, dir: number, across: 1 | -1 | 0 | null, weapon: WeaponName) {
@@ -213,7 +214,8 @@ class Foe {
   frame(imp: SeenImp, now: number, seconds: number) {
     this.lean(imp, now, seconds);
     const seen = slower(imp, now);
-    if (this.sting) this.sting.pose(seen, now, seconds, elementsOf(this.game).ails.get(imp.id), elementsOf(this.game).shocks(imp)); else this.figure.pose(seen, now, seconds);
+    if (this.sting) this.sting.pose(seen, now, seconds, elementsOf(this.game).ails.get(imp.id), elementsOf(this.game).shocks(imp), elementsOf(this.game).wears.has(imp.id)); else this.figure.pose(seen, now, seconds);
+    this.worn?.frame(imp.state === 'dead' ? undefined : elementsOf(this.game).wears.get(imp.id), imp.facing, imp.id, now);
     // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
     if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);
     else if (!this.figure.steps) this.figure.group.position.y += footingAt(this.game.land.map, imp.x, imp.z); // long legs find the ground by themselves
@@ -222,7 +224,7 @@ class Foe {
   get steps() { return this.figure.steps; }
   get body() { return this.figure.group; }
   get core() { return this.figure.core; }
-  dispose() { this.sting?.dispose(); this.figure.dispose(); this.lane.mesh.material.dispose(); this.marks.dispose(); }
+  dispose() { this.sting?.dispose(); this.worn?.dispose(); this.figure.dispose(); this.lane.mesh.material.dispose(); this.marks.dispose(); }
 }
 
 /** A body in a fight, in the terms of Pose: how it stands, each arm's up and out, and how far it bends at the waist. */
@@ -434,8 +436,8 @@ const WAYS: { readonly [W in Kin]?: readonly Cut[] } = { thorn_sword: CUTS, grea
 const flat = (yaw: number, elev: number, far: number, roll = 0): Blade => ({ yaw, elev, wrist: 0, roll, far });
 /** Where the blow of the Silver Hammer from above begins, in radians as in SMASH: on the ground behind them. */
 const FLIP = 3.4;
-/** While the Silver Hammer waits for its jump, they are in their knees already with the hammer far behind them, and sink a little deeper. The jump begins right there (its first pose in OWN). */
-const CROUCHED: readonly [Stance, Stance] = [[-0.7, -0.3, 4.2, -1, 0, 0, 1, 0.4, -0.4], [-0.85, -0.42, 6, -1.3, 0, 0, 1, 0.5, -0.5]];
+/** While the Silver Hammer waits for its jump, they stand upright with one foot a little behind, and only the back arches as the hammer hangs far behind them. `lean` tips the whole body with its legs, so it stays near 0 here. The jump begins right there (its first pose in OWN), with a short dip into the knees. */
+const CROUCHED: readonly [Stance, Stance] = [[-0.6, -0.02, 0.8, -0.6, 0, 0, 1, 0.45, -0.22], [-0.8, -0.05, 1.4, -0.85, 0, 0, 1, 0.55, -0.42]];
 /** While the Silver Staff is charged, its crystal is behind them and gathers lightning, and its back end points where the bolt will go. It trembles more and more. */
 const CHARGE: Stance = [-0.7, 0.1, 3, 0.9, 0, 0, 0, 0], CHARGE_BLADE = two(-Math.PI, 0.16, [-1.15, -0.5], 1.05);
 /** While the Silver Spear is charged, they crouch behind it with the point ahead, and lean further and further back. */
@@ -472,7 +474,7 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   // Two slashes with the rim. Then the shield turns upright far behind the shoulder, the whole body goes after it, and all of its face lands at once.
   acorn_shield: [
     ...RIMS,
-    { thrust: true, body: [[-1.45, -0.26, 3.6, -1.3, 0, 0, 1, 0.35], [0.95, 0.5, 4.4, 1.9, 0, 0, 0.1, -1.1], [-0.4, 0.02, 2.8, 0.3, 0, 0, 0.6, -0.1]], blade: [facing(-0.75, [-2, -0.35], 1.05, -0.1), facing(0, [0.05, -0.1], 1.62, 0.12), facing(-0.3, [-0.95, -0.4], 0.95, 0.05)], from: 262, for: 82, rest: 520, holds: 60, oomph: 1.6 },
+    { thrust: true, body: [[-1.45, -0.26, 3.6, -1.3, 0, 0, 1, 0.35], [0.95, 0.5, 4.4, 1.9, 0, 0, 0.1, -1.1], [-0.4, 0.02, 2.8, 0.3, 0, 0, 0.6, -0.1]], blade: [facing(-0.75, [-2, -0.35], 1.05, -0.1), facing(0, [0.05, -0.1], 1.62, 0.12), facing(-0.3, [-0.95, -0.4], 0.95, 0.05)], from: 282, for: 60, stays: 70, rest: 610, holds: 60, oomph: 1.6 },
   ],
   // The same two, and then it is drawn as far back as it goes and let go straight ahead, as a disc is thrown. The empty arm swings on.
   silver_shield: [
@@ -505,9 +507,9 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
       [230, [-0.95, 0.3, 6.4, -1.2, 0, 0, 0.9, 0.3, 0.5]], [520, [-0.7, -0.2, 2.2, -1.2, 0, 0, 1, 0.45, -0.35]], [700, [-0.6, -0.26, 4.4, -1, 0, 0, 1, 0.5, -0.55]], [790, [-0.2, -0.05, 0.6, -0.4, 0, 0, 1, 0.2, -0.5]],
       [890, [0.35, 0.42, 6, 1.6, 0, 0, 0.2, -1.1, 0.95]], [980, [0.4, 0.46, 7, 1.7, 0, 0, 0.2, -1.1, 1.05]], [1200, [0.38, 0.42, 6.4, 1.7, 0, 0, 0.2, -1, 0.95]], [1590, [-0.4, 0.3, 5, 1.2, 0, 0, 0.4, -0.6, 0.45]],
     ], strains: [420, 720], leaps: { high: 7.5, from: 700, to: 885 }, blade: [{ ...smashing(0, FLIP), far: 1.45 }, { ...smashing(1), far: 1.6 }, flat(-1.1, -0.5, 1.5)], arc: t => ({ ...smashing(t, FLIP), far: 1.45 + 0.15 * t + 0.35 * Math.sin(Math.PI * t) }), gathers: 2.1, lifts: 430, from: 730, for: 160, stays: 300, rest: 1590, holds: 200, oomph: 2.9 },
-    // The right click. They sink deep into their knees while the hammer goes far back, spring off, hang in the air with an arched back, and fold together over it as both come down.
+    // The right click. They dip into their knees while the hammer goes far back, spring off, hang in the air with an arched back, and fold together over it as both come down.
     { drags: true, body: ACTED, acts: [
-      [110, [-0.8, -0.38, 5.4, -1.2, 0, 0, 1, 0.45, -0.45]], [190, [-0.55, -0.1, 0.4, -0.9, 0, 0, 1, 0.5, -0.55]], [345, [-0.75, -0.34, 0.6, -1.2, 0, 0, 1, 0.55, -0.65]], [410, [-0.25, -0.05, 0.6, -0.4, 0, 0, 1, 0.2, -0.5]],
+      [110, [-0.8, -0.08, 3.4, -0.9, 0, 0, 1, 0.5, -0.45]], [190, [-0.55, -0.1, 0.4, -0.9, 0, 0, 1, 0.5, -0.55]], [345, [-0.75, -0.34, 0.6, -1.2, 0, 0, 1, 0.55, -0.65]], [410, [-0.25, -0.05, 0.6, -0.4, 0, 0, 1, 0.2, -0.5]],
       [490, [0.35, 0.42, 6, 1.6, 0, 0, 0.2, -1.1, 0.95]], [575, [0.4, 0.46, 7, 1.7, 0, 0, 0.2, -1.1, 1.05]], [760, [0.38, 0.42, 6.4, 1.7, 0, 0, 0.2, -1, 0.95]], [1000, [-0.4, 0.3, 5, 1.2, 0, 0, 0.4, -0.6, 0.45]],
     ], leaps: { high: 36, from: 130, to: 478 }, blade: [{ ...smashing(0, FLIP), far: 1.45 }, { ...smashing(1), far: 1.6 }, flat(-1.1, -0.5, 1.5)], arc: t => ({ ...smashing(t, FLIP), far: 1.45 + 0.15 * t + 0.35 * Math.sin(Math.PI * t) }), gathers: 2.1, lifts: 110, from: 335, for: 145, stays: 220, rest: 1000, holds: 200, oomph: 2.9 },
   ],
@@ -524,8 +526,8 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
 };
 /** On test links, the combos with everything that their sliders moved. */
 const MOVED = new Map<WeaponName, readonly Cut[]>();
-/** Which of the two smashes the Wooden Sword has where the new moves are on: the first one, or that with a longer way back and the flow of the newer swings. */
-export const SMASHES = { best: true };
+/** Which of the two smashes the Wooden Sword has: the first one, which the game has, or on ?test=feel that with a longer way back and the flow of the newer swings. */
+export const SMASHES = { best: false };
 /** How far back it goes, and how far it leans over to the side, as in SMASH. */
 const FURTHER = 3.06, TILTS = 0.3;
 /** The first smash with what the newer swings have: the second slash carries the blade on, up and over the shoulder, further back than before, the hips and the chest go ahead of it, and they land with all their weight. It lands at the same moment. */
@@ -540,16 +542,16 @@ const unwound = (blade: Blade, to: Blade, onward = false): Blade => {
 };
 /** The staff points ahead while its beam flows, and dips a little with each pulse. It stays up at the end, because the beam mostly goes on. */
 const CASTING: Stance = [0.25, 0.1, 1, 0.6, 0, 0, 0.55, 0.1], CASTING_BLADE: Blade = { yaw: 0.05, elev: 0.1, wrist: 0.85, roll: 0, far: 1.1 };
-/** The Wooden Staff's right click: it goes up over their head as they rise, and its foot comes down on the ground, which wakes the petals. Each with its moment. */
+/** The Wooden Staff's right click: its foot comes down on the ground at once, which sends out the blast, and they stay low for a moment as it goes. Each with its moment. */
 const PLANTS: readonly (readonly [ms: number, stance: Stance, blade: Blade])[] = [
-  [175, [-0.35, -0.16, -0.8, 0.4, 0, 0, 1.3, 0.6, -0.25], { yaw: 0.2, elev: 1.3, wrist: 0, roll: 0, far: 1.05, hands: { yaw: 0.2, elev: 0.75 } }],
-  [270, [0.2, 0.26, 4.4, 0.9, 0, 0, 0.9, 0.7, 0.4], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.15, hands: { yaw: 0.2, elev: -0.35 } }],
-  [430, [0.2, 0.2, 3.8, 0.9, 0, 0, 0.9, 0.7, 0.3], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.12, hands: { yaw: 0.2, elev: -0.3 } }],
-  [620, CASTING, CASTING_BLADE],
+  [65, [0.2, 0.28, 5, 0.9, 0, 0, 0.9, 0.7, 0.4], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.15, hands: { yaw: 0.2, elev: -0.35 } }],
+  [120, [0.2, 0.3, 5.4, 1, 0, 0, 0.9, 0.7, 0.42], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.17, hands: { yaw: 0.2, elev: -0.38 } }],
+  [260, [0.2, 0.2, 3.8, 0.9, 0, 0, 0.9, 0.7, 0.3], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.12, hands: { yaw: 0.2, elev: -0.3 } }],
+  [460, CASTING, CASTING_BLADE],
 ];
 function planting(ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
   let before: readonly [number, Stance, Blade] = [0, from, fromBlade];
-  for (const key of PLANTS) { if (ms < key[0]) { const q = clamp((ms - before[0]) / (key[0] - before[0])), t = key === PLANTS[1] ? q * q : smooth(q); return { stance: each(before[1], key[1], t), blade: { ...blend(before[2], key[2], t), glow: 0.6 * Math.exp(-(((ms - 270) / 110) ** 2)) } }; } before = key; }
+  for (const key of PLANTS) { if (ms < key[0]) { const q = clamp((ms - before[0]) / (key[0] - before[0])), t = key === PLANTS[0] ? 1 - (1 - q) ** 2 : smooth(q); return { stance: each(before[1], key[1], t), blade: { ...blend(before[2], key[2], t), glow: 0.6 * Math.exp(-(((ms - 40) / 110) ** 2)) } }; } before = key; }
   return { stance: before[1], blade: before[2] };
 }
 function casting(ms: number, from: Stance, fromBlade: Blade, move = 0): { stance: Stance; blade: Blade } {
@@ -671,19 +673,20 @@ function whipping(weapon: WeaponName, move: number, from: Stance, fromBlade: Bla
   };
 }
 /** A swing as it goes on from how somebody stood, and from the swing before it if that is still going. */
-function movesAfter(weapon: WeaponName, move: number, held: Moved, before: { moves: (ms: number) => Moved; ms: number } | null, speed: Going): (ms: number) => Moved {
+function movesAfter(weapon: WeaponName, move: number, held: Moved, before: { moves: (ms: number) => Moved; ms: number; move: number } | null, speed: Going): (ms: number) => Moved {
   const from = held.stance, blade = weapon === 'bellringer' ? unwound(held.blade, waysOf(weapon)![move]!.blade[0]) : held.blade, sped = before && speedOf(before.moves, before.ms);
   return whips(weapon, move) ? whipping(weapon, move, from, blade, held.more ?? null, sped) : weapon === 'storm_staff' ? stormMoves(move, held, before, speed) : weapon === 'edelweiss_spear' ? springing(weapon, move, from, blade, held.more ?? null, sped) : (ms: number): Moved => swinging(weapon, move, ms, from, blade, speed);
 }
-/** For scripts that draw where the tip of a weapon goes: its whole combo without a pause, as [ms, move, body and blade]. */
+/** For scripts that draw where the tip of a weapon goes: its whole combo without a pause and the first swing of the next round, as [ms, move, body and blade]. */
 export function comboOf(weapon: WeaponName, step = 2): { ms: number; move: number; pose: Pose; into: number }[] {
   const all: ReturnType<typeof comboOf> = [], own = HELD(weapon);
   let held: Moved = { stance: own.stance, blade: own.ready, hop: 0, more: null }, before: ((ms: number) => Moved) | null = null, ends = 0, came = STILL, clock = 0;
-  WEAPONS[weapon].moves.forEach((_, move) => {
-    const speed = came, moves = movesAfter(weapon, move, held, before && { moves: before, ms: ends }, speed), { time } = moveIn(weapon, move), long = move === WEAPONS[weapon].moves.length - 1 ? time + 300 : time;
-    for (let ms = 0; ms < long; ms += step) { const next = moves(ms); came = goingFrom(held, next, step); held = next; all.push({ ms: clock + ms, move, into: ms, pose: poseOf(held.stance, held.blade, held.spin ?? 0, 0, held.hop, held.more) }); }
+  const many = WEAPONS[weapon].moves.length;
+  for (let n = 0; n <= many; n++) {
+    const move = n % many, speed = came, moves = movesAfter(weapon, move, held, before && { moves: before, ms: ends, move: (n - 1) % many }, speed), { time } = moveIn(weapon, move), long = n === many ? time + 300 : time;
+    for (let ms = 0; ms < long; ms += step) { const next = moves(ms); came = goingFrom(held, next, step); held = next; all.push({ ms: clock + ms, move: n, into: ms, pose: poseOf(held.stance, held.blade, held.spin ?? 0, 0, held.hop, held.more) }); }
     before = whips(weapon, move) || weapon === 'storm_staff' || weapon === 'edelweiss_spear' ? moves : null; ends = time; clock += time;
-  });
+  }
   return all;
 }
 /** How fast each part of the body moves at a moment, for each second. */
@@ -701,7 +704,7 @@ function onTrial(way: Way, move: number, from: Stance, fromBlade: Blade, more: M
 /** How long a blade goes on once a dash broke off its swing, in milliseconds. */
 const COASTS = 70;
 /** A swing of the Silver Staff. Its first slice is a cut like any other, and everything after it is one movement. */
-function stormMoves(move: number, was: Moved, before: { moves: (ms: number) => Moved; ms: number } | null, came: Going): (ms: number) => Moved {
+function stormMoves(move: number, was: Moved, before: { moves: (ms: number) => Moved; ms: number; move: number } | null, came: Going): (ms: number) => Moved {
   const from = was.stance, begins = OWN.storm_staff![move]!, turned = wrap(was.spin ?? 0), fromBlade = unwound({ ...was.blade, yaw: was.blade.yaw + turned }, begins.blade[0]);
   return stormDance(move, was, before, ms => {
     const held = swinging('storm_staff', 0, ms, from, fromBlade, came), q = clamp(ms / begins.from);
@@ -831,7 +834,7 @@ class Slash {
   static wind(key: object, weapon: WeaponName, big: number, { x, z }: { x: number; z: number }, turn: number, move: number, ms: number, from: Stance, fromBlade: Blade, moves: ((ms: number) => Moved) | null, lent: 'stronger' | 'mends' | null, turns: number, element: Element | null, /** Of the back end of the Silver Staff. */ back = false): WindBlade | null {
     const cut = waysOf(weapon)![move]!, behind = back ? backTrailOf(move) : null, side = back ? -1 : 1;
     if (cut.thrust || back && !behind) return null;
-    const trail = turns ? { from: spinning().from, for: spinning().for + SPIN.ends * 0.45 } : behind ?? (weapon === 'storm_staff' && moves ? trailOf(move) : null), { from: begins, for: goes } = trail ?? seen(cut), grown = grownOf(weapon) * big, long = back ? BACK_END : tipOf(weapon), { wide: widens, strong } = trails.get(weapon) ?? TRAIL, hard = cut.oomph ?? 1, wide = Math.min(long * 0.92, (cut.arc ? 1 : 0.8) * Math.min(1.4, hard) * widens);
+    const trail = turns ? { from: spinning().from, for: spinning().for + SPIN.ends * 0.45 } : behind ?? (weapon === 'storm_staff' && moves ? trailOf(move, moves) : null), { from: begins, for: goes } = trail ?? seen(cut), grown = grownOf(weapon) * big, long = back ? BACK_END : tipOf(weapon), { wide: widens, strong } = trails.get(weapon) ?? TRAIL, hard = cut.oomph ?? 1, wide = Math.min(long * 0.92, (cut.arc ? 1 : 0.8) * Math.min(1.4, hard) * widens);
     return { key, from: begins, to: begins + goes, ms, x, z, hard, strong, tint: lent ? TINTS[lent === 'stronger' ? 'firefly' : 'life'] : tintOf(weapon, element), at(when, tip, inner) {
       const held: Moved = moves ? moves(when) : swinging(weapon, move, when, from, fromBlade), pose = poseOf(held.stance, held.blade, turn + (held.spin ?? 0), 0, held.hop, held.more);
       for (const [to, far] of [[tip, long + 0.04], [inner, long + 0.04 - wide]] as const) { onBlade({ x, z }, pose, side * far, to); to.set(x + (to.x - x) * grown, Math.max(0.05, to.y), z + (to.z - z) * grown); }
@@ -839,7 +842,7 @@ class Slash {
   }
   /** ms: how far into the cut. from: how the body and the blade began it. */
   frame(weapon: WeaponName, big: number, at: { x: number; z: number }, turn: number, move: number, ms: number, from: Stance, fromBlade: Blade, moves: ((ms: number) => Moved) | null = null, lent: 'stronger' | 'mends' | null = null, turns = 0) {
-    const trail = turns ? { from: spinning().from, for: spinning().for + SPIN.ends * 0.45 } : weapon === 'storm_staff' && moves ? (this.back ? backTrailOf : trailOf)(move) : null, grown = grownOf(weapon) * big, long = this.back ? BACK_END : tipOf(weapon), side = this.back ? -1 : 1, cut = waysOf(weapon)![move]!, { from: begins, for: goes } = trail ?? seen(cut), end = begins + goes, { wide: widens, tail: TAIL, fade: FADE, strong } = trails.get(weapon) ?? TRAIL;
+    const trail = turns ? { from: spinning().from, for: spinning().for + SPIN.ends * 0.45 } : weapon === 'storm_staff' && moves ? (this.back ? backTrailOf(move) : trailOf(move, moves)) : null, grown = grownOf(weapon) * big, long = this.back ? BACK_END : tipOf(weapon), side = this.back ? -1 : 1, cut = waysOf(weapon)![move]!, { from: begins, for: goes } = trail ?? seen(cut), end = begins + goes, { wide: widens, tail: TAIL, fade: FADE, strong } = trails.get(weapon) ?? TRAIL;
     this.mesh.visible = !cut.thrust && (!this.back || !!trail) && ms > begins + 8 && ms < end + FADE;
     if (!this.mesh.visible) return;
     this.mesh.geometry.setAttribute('color', this.colors[lent === 'stronger' ? 4 : lent === 'mends' ? 3 : OWN[weapon] || weapon === 'cloud_staff' ? 1 : 0]!);
@@ -860,7 +863,7 @@ export const poseOf = ([twist, lean, drop, stride, upL, outL, upR, outR, bend = 
 export interface Solo { /** When it lands, in milliseconds. */ contact: number; /** It goes straight ahead and leaves no trail around them. */ straight: boolean; pose(ms: number, turn: number): Pose; /** Its trail, as in `Slash.wind`. */ wind(key: object, at: { x: number; z: number }, turn: number, ms: number, big: number, element: Element | null): WindBlade | null }
 export function soloOf(weapon: WeaponName, which: number): Solo {
   const own = HELD(weapon), kin = kinOf(weapon), { length } = WEAPONS[weapon].moves, move = which % length, { contact } = moveIn(weapon, move);
-  let held: Moved = { stance: own.stance, blade: own.ready, hop: 0, more: null }, before: { moves: (ms: number) => Moved; ms: number } | null = null, came = STILL, moves: (ms: number) => Moved;
+  let held: Moved = { stance: own.stance, blade: own.ready, hop: 0, more: null }, before: { moves: (ms: number) => Moved; ms: number; move: number } | null = null, came = STILL, moves: (ms: number) => Moved;
   if (weapon === 'fists') { moves = ms => ({ ...held, stance: punching(move, ms, GUARD) }); return { contact, straight: true, pose: (ms, turn) => poseOf(moves(ms).stance, null, turn), wind: () => null }; }
   if (kin === 'willow_bow' || kin === 'bloom_staff') { const { stance, blade } = held; moves = ms => ({ ...(kin === 'bloom_staff' ? casting(ms, stance, blade, move) : drawing(weapon, move, ms, stance, blade)), hop: 0 }); return { contact, straight: true, pose: (ms, turn) => { const h = moves(ms); return poseOf(h.stance, h.blade, turn, 0, 0, h.more ?? null); }, wind: () => null }; }
   // Through the swings before it, but only where they end.
@@ -868,7 +871,7 @@ export function soloOf(weapon: WeaponName, which: number): Solo {
     moves = movesAfter(weapon, n, held, before, came);
     if (n === move) break;
     const { time } = moveIn(weapon, n), next = moves(time);
-    came = goingFrom(moves(time - 2), next, 2); held = next; before = whips(weapon, n) || weapon === 'storm_staff' || weapon === 'edelweiss_spear' ? { moves, ms: time } : null;
+    came = goingFrom(moves(time - 2), next, 2); held = next; before = whips(weapon, n) || weapon === 'storm_staff' || weapon === 'edelweiss_spear' ? { moves, ms: time, move: n } : null;
   }
   const { stance, blade } = held;
   return { contact, straight: !!waysOf(weapon)![move]!.thrust,
@@ -1025,7 +1028,7 @@ class CombatScene implements Scene {
       else if (person.drawn > 0 && now - held.fought > (slung?.stays ?? AWAY)) person.drawn = Math.max(0, person.drawn - seconds * 1000 / (slung?.away ?? 420));
       const fighting = busy || (slung ? !down && person.drawn === 1 : !down && ((swing && now - swing.at < 700) || fight.nearest(shown.x, shown.z, 5, true) !== null && (!sword || person.drawn === 1)));
       held.lie += ((down ? 1 : 0) - held.lie) * ease(14); held.ready += ((fighting ? 1 : 0) - held.ready) * ease(9);
-      if (swing && swing !== held.swing) { gaits.get(person.id)?.strikes(); held.coasts = null; const last = held.swing, before = held.flows && held.moves && last?.weapon === 'storm_staff' && swing.weapon === 'storm_staff' ? { moves: held.moves, ms: msOf(last, swing.at) } : null, spun = held.spin, sped = held.moves && swing.weapon === 'edelweiss_spear' ? speedOf(held.moves, held.was) : null, whippedOn = held.moves && last && whips(swing.weapon, swing.move) ? speedOf(held.moves, held.was) : null; held.swing = swing; held.was = 0; held.from = held.stance; held.fromMore = held.more; held.came = held.goes; held.last = null; held.fromBlade = swing.weapon === 'storm_staff' || swing.weapon === 'bellringer' ? unwound(held.blade, waysOf(swing.weapon)![swing.move]!.blade[0]) : held.blade; held.thrown = false; const way = ways.get(person.id); held.moves = swing.turns ? twirling(swing.turns, held.from, held.fromBlade, held.came) : way && way !== 'today' && swing.weapon === 'thorn_sword' ? onTrial(way, swing.move, held.from, held.fromBlade, held.more) : whips(swing.weapon, swing.move) ? whipping(swing.weapon, swing.move, held.from, held.fromBlade, held.more, whippedOn) : swing.weapon === 'edelweiss_spear' ? springing(swing.weapon, swing.move, held.from, held.fromBlade, held.more, sped) : swing.weapon === 'storm_staff' && swing.move <= 5 ? stormMoves(swing.move, { stance: held.stance, blade: held.blade, spin: spun, hop: 0 }, before, held.came) : null; held.flows = false; if (element && sword) elements.cuts.push({ who: person.id, weapon: swing.weapon, move: swing.move, from: held.from, fromBlade: held.fromBlade, moves: held.moves }); }
+      if (swing && swing !== held.swing) { gaits.get(person.id)?.strikes(); held.coasts = null; const last = held.swing, before = held.flows && held.moves && last?.weapon === 'storm_staff' && swing.weapon === 'storm_staff' ? { moves: held.moves, ms: msOf(last, swing.at), move: last.move } : null, spun = held.spin, sped = held.moves && swing.weapon === 'edelweiss_spear' ? speedOf(held.moves, held.was) : null, whippedOn = held.moves && last && whips(swing.weapon, swing.move) ? speedOf(held.moves, held.was) : null; held.swing = swing; held.was = 0; held.from = held.stance; held.fromMore = held.more; held.came = held.goes; held.last = null; held.fromBlade = swing.weapon === 'storm_staff' || swing.weapon === 'bellringer' ? unwound(held.blade, waysOf(swing.weapon)![swing.move]!.blade[0]) : held.blade; held.thrown = false; const way = ways.get(person.id); held.moves = swing.turns ? twirling(swing.turns, held.from, held.fromBlade, held.came) : way && way !== 'today' && swing.weapon === 'thorn_sword' ? onTrial(way, swing.move, held.from, held.fromBlade, held.more) : whips(swing.weapon, swing.move) ? whipping(swing.weapon, swing.move, held.from, held.fromBlade, held.more, whippedOn) : swing.weapon === 'edelweiss_spear' ? springing(swing.weapon, swing.move, held.from, held.fromBlade, held.more, sped) : swing.weapon === 'storm_staff' && swing.move <= 5 ? stormMoves(swing.move, { stance: held.stance, blade: held.blade, spin: spun, hop: 0 }, before, held.came) : null; held.flows = false; if (element && sword) elements.cuts.push({ who: person.id, weapon: swing.weapon, move: swing.move, from: held.from, fromBlade: held.fromBlade, moves: held.moves }); }
       held.slash.mesh.visible = held.behind.mesh.visible = false;
       const lingering = !busy && !down && swing !== undefined && msOf(swing, now) < moveIn(swing.weapon, swing.move).time + lingers(swing.weapon, swing.move);
       if (busy) {

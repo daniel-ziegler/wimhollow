@@ -1,4 +1,4 @@
-// Another way to walk, stop and dash, on trial beside today's on ?test=moves. Only that page fills in `gaits`, so everyone else walks as before.
+// How everyone walks, stops and dashes, since 28 December 2026. ?test=moves shows it beside the way from before.
 // Walking is a cycle with weight on it: the foot in the air goes ahead, the body sinks on each step and leans over the foot that stands, and the arms go against the legs.
 // Starting, stopping and landing push springs, which settle by themselves. The dash has drawn poses.
 import type * as THREE from 'three';
@@ -84,3 +84,11 @@ export class Gait {
 }
 /** Who walks this way, by their number. */
 export const gaits = new Map<number, Gait>();
+/** on: off only to compare it with the way from before. */
+export const GAITS = { on: true };
+/** Gives everyone who is here a walk of their own, and forgets those who left. */
+export function walkAll(people: ReadonlyMap<number, unknown>) {
+  if (!GAITS.on) return;
+  for (const id of people.keys()) if (!gaits.has(id)) gaits.set(id, new Gait());
+  for (const id of gaits.keys()) if (!people.has(id)) gaits.delete(id);
+}

@@ -51,8 +51,9 @@ function live(game: Game): Scene {
     group,
     welcome() { for (const who of [...auras.keys()]) drop(who); },
     news(news) {
-      const { by, kind, ms } = news as unknown as ReleaseNews, now = performance.now(), had = auras.get(by);
+      const { by, kind, ms, more } = news as unknown as ReleaseNews, now = performance.now(), had = auras.get(by);
       if (ms === 0) { if (had) { had.ends = Math.min(had.ends, now + (kind === 'blue' ? RING : GOES)); if (kind === 'blue') had.rang = now; } return; }
+      if (more && had && ms !== null) { had.ends = now + ms; return; }
       drop(by);
       const { light, rim } = COLORS[kind], ring = flat(0.86, light), halo = flat(0.8, rim), all = new THREE.Group(), on = stuck(by);
       const bits = Array.from({ length: kind === 'blue' ? SURGE.many : RUSH.many }, (_, i) => { const m = new THREE.Mesh(bit, paints[kind][i % 2]); m.frustumCulled = false; (kind === 'blue' ? on : all).add(m); return m; });
