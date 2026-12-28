@@ -7,7 +7,8 @@
 #carry .held.snaps { transition: translate .09s ease-out; }
 #carry .count { position: absolute; right: -6%; bottom: -8%; color: #fff; font: 600 max(calc(var(--wide) * .34), .85rem)/1 Fredoka, sans-serif; -webkit-text-stroke: 4px var(--ink, #1d1830); paint-order: stroke fill; }
 /* What letting go would do, or why it can't, in the line below. */
-#bag .hint .will { font-style: normal; color: #ffe3a1; }
+#bag .hint .will { font-weight: 800; color: #ffe3a1; }
+#hud#hud#hud .items:not(.windowed) .neat + .hint:has(.will:not(:empty)) { display: block; }
 #bag .hint .will.no { color: #ffb8a3; }
 #bag .hint .will:empty, #bag .hint .will:not(:empty) + span { display: none; }
 #carry [hidden] { display: none; }
