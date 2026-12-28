@@ -238,7 +238,7 @@ const PARTS = Object.fromEntries([
   ...HOME_IDS.flatMap(home => [[HOMES[home].frame, () => [use('framed'), use('loves', { percent: AT_HOME, names: lovedBy(home) }), use('corners', { many: 1 })]], [HOMES[home].arch, () => [use('atop', { item: HOMES[home].frame }), use('corners', { many: 2 })]]]),
   ...(Object.keys(HANGS) as TrinketId[]).map(item => [item, () => [...HANGS[item], use('hangs')]]),
 ]) as { readonly [I in ItemId]?: () => Effect[] };
-const waters = (id: PailId): Effect[] => [use('fills'), use('waters', { many: PAILS[id] }), { does: stat('growth', WATER.quicker), lasts: WATER.lasts, per: 'watering' }, { does: { k: 'cap', stat: 'growth', by: WATER.quicker * WATER.most } }];
+const waters = (id: PailId): Effect[] => [use('fills'), use('waters', { many: PAILS[id] }), { does: stat('growth', WATER.quicker), lasts: WATER.lasts, per: 'watering', capped: WATER.quicker * WATER.most }];
 /** What can be done with an item that is no gear, no patch, no food and no seed. */
 const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   needle: () => [use('sews'), use('kept')], chest_key: () => [use('opens', { item: 'chest_key', names: ['the chest in the Mushroom Hollow'] })], workbench: () => [use('crafts')], storage_chest: () => [use('stores'), use('shared')], builders_wand: () => [use('builds', { names: ['walls', 'floors', 'doors'] })], spark: () => [use('nothing')],
