@@ -42,24 +42,38 @@ const NIGHT: Tones = [0x2c3a78, 0x4f63ae, 0x8a9be0], HEM: Tones = [0xb9a58c, 0xf
 /** How high the cloth of a shade cover hangs: so high that the camera, which looks down on it, still sees what grows under it. And how tall a plant may be there: a taller one is drawn smaller. */
 const CLOTH = 1.7;
 export const UNDER_CLOTH = 1;
-/** A flat square of cloth in the color of the night sky, over a planter on thin twigs. It hangs through a little between them, and lies a little to the back, where it hides less. The corner toward the camera has no twig, so that nothing stands in front of the plant.
- * wide, deep: how many squares it reaches over along x and z, as for a long planter, whose middle is then at 0. tall: how high it hangs, lower in the hand and the bag. */
+/** A three-cornered cloth in the color of the night sky, tied to three twigs around a planter. It hangs through in the middle and along its edges, and has soft folds toward its ties. The corner toward the camera is open, so that nothing stands in front of the plant.
+ * wide, deep: how many squares it reaches over along x and z, as for a long planter, whose middle is then at 0. A row has several cloths, which share their twigs. tall: how high it hangs, lower in the hand and the bag. */
 export function shadeCover(wide = 1, deep = 1, tall = CLOTH): THREE.BufferGeometry {
-  const w = wide / 2 - 0.08, d = deep / 2 - 0.08, rows = 12, BACK = -0.1;
-  /** Where the cloth is at a spot. Between two squares it hangs from the edges, as from a line. */
-  const sag = (x: number, z: number) => Math.abs(Math.sin((x + w) / (2 * w) * wide * Math.PI) * Math.sin((z + d) / (2 * d) * deep * Math.PI)), high = (x: number, z: number) => tall - 0.07 * sag(x, z);
-  const cloth = new THREE.BoxGeometry(w * 2, 0.022, d * 2, rows * wide, 1, rows * deep), at = cloth.getAttribute('position');
-  for (let i = 0; i < at.count; i++) at.setY(i, at.getY(i) + high(at.getX(i), at.getZ(i)));
-  cloth.computeVertexNormals();
-  const line = (from: readonly [number, number], to: readonly [number, number], many: number) => soft(tube(Array.from({ length: many + 1 }, (_, i): Three => { const x = from[0] + (to[0] - from[0]) * i / many, z = from[1] + (to[1] - from[1]) * i / many; return [x, high(x, z) + 0.002, z]; }), () => 0.016, many * 3, 6), HEM);
-  const edges = [line([-w, -d], [w, -d], 8 * wide), line([-w, d], [w, d], 8 * wide), line([-w, -d], [-w, d], 8 * deep), line([w, -d], [w, d], 8 * deep)];
-  const twig = (x: number, z: number) => soft(tube([[x * 0.96 - BACK, 0.2, z * 0.96 - BACK], [x * 0.97 - BACK * 0.5 + 0.012, tall * 0.53, z * 0.97 - BACK * 0.5], [x * 0.98, tall + 0.05, z * 0.98]], t => 0.024 - 0.007 * t, 7, 7), TONES.bark);
-  // One at each corner but the front one, and on a long cloth another every two squares.
-  const along = (squares: number, half: number) => Array.from({ length: Math.ceil(squares / 2) + 1 }, (_, i) => -half + 2 * half * i / Math.ceil(squares / 2));
-  const feet = [...along(wide, w).map(x => [x, -d] as const), ...along(deep, d).slice(1).map(z => [-w, z] as const), ...(wide > 1 ? along(wide, w).slice(1, -1).map(x => [x, d] as const) : []), ...(deep > 1 ? along(deep, d).slice(1, -1).map(z => [w, z] as const) : [])];
-  const star = (x: number, z: number, r: number, turn: number) => { const y = high(x, z) + 0.02; return mark(new THREE.Vector3(x, y, z), Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 + turn, k = i % 2 ? r * 0.45 : r; return new THREE.Vector3(x + Math.sin(a) * k, y, z + Math.cos(a) * k); }), new THREE.Vector3(0, 1, 0), TONES.gold); };
-  const stars = Array.from({ length: wide * deep }, (_, i) => { const x = -wide / 2 + 0.5 + i % wide, z = -deep / 2 + 0.5 + Math.floor(i / wide); return ([[0.02, 0.05, 0.095], [-0.24, 0.2, 0.05], [0.25, -0.2, 0.06], [-0.18, -0.25, 0.042], [0.24, 0.26, 0.036]] as const).map(([a, b, r], k) => star(x + a, z + b, r, 0.733 + k * 0.5)); }).flat();
-  return join([soft(cloth, NIGHT), ...edges, ...feet.map(([x, z]) => twig(x, z)), ...stars]).translate(BACK, 0, BACK);
+  // Everything is made along x. A row along z is its mirror image.
+  const flip = deep > wide, long = Math.max(wide, deep), count = long > 1 ? Math.ceil(long / 1.5) : 1, half = long / 2 - 0.05, step = half * 2 / count, side = 0.45, BACK = -0.1;
+  const spot = (x: number, y: number, z: number) => flip ? new THREE.Vector3(z, y, x) : new THREE.Vector3(x, y, z);
+  const twig = (x: number, z: number, up: number): THREE.BufferGeometry => {
+    const at = (k: number, back: number, y: number): Three => { const p = spot(x * k, y, z * k); return [p.x - back, y, p.z - back]; };
+    return soft(tube([at(0.96, BACK, 0.2), at(0.97, BACK * 0.5, tall * 0.53), at(1, 0, up + 0.07)], t => 0.026 - 0.008 * t, 7, 7), TONES.bark);
+  };
+  const FAR = tall + 0.05, NEAR = tall - 0.02;
+  const sail = (nth: number): THREE.BufferGeometry[] => {
+    const from = -half + nth * step, tilt = nth * 2.1;
+    /** Where the cloth is. a, b, c: how near the spot is to the tie at the back left, back right and front left. Together they are 1. */
+    const on = (a: number, b: number, c: number, over = 0) => {
+      const back = a * b * 4 * (1 - c), left = a * c * 4 * (1 - b), front = b * c * 4 * (1 - a);
+      // The edges are cut a little hollow, as on a sail.
+      const x = from + 0.02 + b * (step - 0.04) + 0.05 * left - 0.02 * front, z = -side + c * side * 2 + 0.05 * back - 0.02 * front;
+      const folds = [[a, b - c], [b, c - a], [c, a - b]].reduce((all, [near, across], i) => all + Math.sin(across! / (1.05 - near!) * 7 + i * 2 + tilt) * near! * near! * (1 - near!), 0);
+      return spot(x, FAR * (a + b) + NEAR * c - (0.075 * (back + left) + 0.12 * front) - 2.6 * a * b * c + 0.05 * folds + over, z);
+    };
+    // A square board, drawn together at the first tie.
+    const cloth = new THREE.BoxGeometry(1, 0.02, 1, 14, 1, 14), at = cloth.getAttribute('position');
+    for (let i = 0; i < at.count; i++) { const u = 0.03 + 0.97 * (at.getX(i) + 0.5), v = at.getZ(i) + 0.5, p = on(1 - u, u * (1 - v), u * v, at.getY(i)); at.setXYZ(i, p.x, p.y, p.z); }
+    if (flip) { const index = cloth.getIndex()!; for (let i = 0; i < index.count; i += 3) { const k = index.getX(i); index.setX(i, index.getX(i + 1)); index.setX(i + 1, k); } }
+    cloth.computeVertexNormals();
+    const hem = (way: (t: number) => THREE.Vector3) => soft(tube(Array.from({ length: 11 }, (_, i): Three => { const p = way(i / 10); return [p.x, p.y, p.z]; }), () => 0.015, 24, 6), HEM);
+    const star = (b: number, c: number, r: number, turn: number) => mark(on(1 - b - c, b, c, 0.022), Array.from({ length: 10 }, (_, i) => { const w = i * Math.PI / 5 + turn, k = i % 2 ? r * 0.45 : r, bb = b + Math.sin(w) * k / step, cc = c + Math.cos(w) * k / (side * 2); return on(1 - bb - cc, bb, cc, 0.022); }), new THREE.Vector3(0, 1, 0), TONES.gold);
+    return [soft(cloth, NIGHT), hem(t => on(1 - t, t, 0)), hem(t => on(1 - t, 0, t)), hem(t => on(0, 1 - t, t)),
+      ...([[0.32, 0.33, 0.1], [0.62, 0.14, 0.052], [0.13, 0.62, 0.06], [0.16, 0.14, 0.045], [0.45, 0.46, 0.036]] as const).map(([b, c, r], k) => star(b, c, r, 0.733 + k * 0.5)), twig(from, side, NEAR), ...(nth ? [] : [twig(from, -side, FAR)]), twig(from + step, -side, FAR)];
+  };
+  return join(Array.from({ length: count }, (_, i) => sail(i)).flat()).translate(BACK, 0, BACK);
 }
 /** The same shape as it looks in the shade of a cover: darker and bluer. k: how much of its light is left. */
 export function inShade(shape: THREE.BufferGeometry, k = 1): THREE.BufferGeometry {
