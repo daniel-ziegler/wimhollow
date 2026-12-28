@@ -116,6 +116,8 @@ function bang(color: number) {
   const stroke = () => new THREE.PlaneGeometry(0.1, 0.24).translate(0, 0.2, 0), dot = () => new THREE.PlaneGeometry(0.1, 0.1);
   return mergeGeometries([paint(stroke().scale(1.6, 1.16, 1), INK), paint(dot().scale(1.6, 1.6, 1), INK), paint(stroke(), color), paint(dot(), color)])!;
 }
+/** So long an enemy shows that it was startled, in milliseconds. */
+const STARTLED = 1000;
 /** Yellow while a cub waits for you to turn your back, red when something comes at you. An angry cub has none, because its ambush is over. */
 const BANGS = { ready: bang(YELLOW), now: bang(HEART) }, BANG = mark(0xffffff, 6);
 BANG.vertexColors = true;
@@ -127,7 +129,7 @@ class Marks {
   private readonly health = new HealthBar(); private readonly bar = this.health.mesh;
   /** For one with a tier. */
   private readonly stars: THREE.Mesh | null;
-  private was: SeenImp['state'] = 'idle'; private came = false; private since = 0;
+  private readied = false; private came = false; private since = 0;
   constructor(private readonly kind: SeenImp['kind'], rank: number) {
     this.group.add(this.bar);
     const stars = rankWays.tier === 'body' ? null : starsOf(rank, rankWays.trait !== 'details');
@@ -137,7 +139,7 @@ class Marks {
     this.group.add(this.bang);
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || (REMADE.on && imp.kind === 'cub')), ready = imp.state === 'lurk' && !plays, angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || (REMADE.on && imp.kind === 'cub')), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
     const { tall: usual, tallNow } = FIGURES[this.kind], tall = (tallNow?.(imp) ?? usual) * (kindOf(imp).power?.size ?? 1), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
     this.health.show(imp.hp, hp, imp.hitAt, now);
     this.bar.visible = imp.hp < hp || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad));
@@ -147,8 +149,8 @@ class Marks {
     const since = now - imp.hitAt;
     this.group.scale.setScalar(1 + 0.4 * Math.exp(-since / 70));
     // The "!" pops up each time it changes color, and trembles when it is red.
-    if ((this.was === 'lurk' && !plays) !== ready || this.came !== coming) this.since = now;
-    this.was = imp.state; this.came = coming;
+    if (this.readied !== ready || this.came !== coming) this.since = now;
+    this.readied = ready; this.came = coming;
     const age = now - this.since, pop = 1.35 * (1 + 0.7 * Math.exp(-age / 90)) * clamp(age / 50 + 0.3);
     this.bang.visible = imp.warns = ready || coming;
     this.bang.geometry = ready ? BANGS.ready : BANGS.now;

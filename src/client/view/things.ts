@@ -44,6 +44,8 @@ type Look = { [layer in 'solid' | 'glow']?: Batch };
 /** How fast walls slide down and up again: all the way takes about 0.15 seconds. */
 const SLIDES = 6.5;
 const spot = (x: number, z: number) => `${x},${z}`;
+/** Whether two lists put the same things in the same places. */
+const isSame = (a: Places, b: Places) => a.ids.length === b.ids.length && a.deep === b.deep && a.ids.every((id, i) => id === b.ids[i] && a.places[i]!.equals(b.places[i]!) && a.by[i]!.length === b.by[i]!.length && a.by[i]!.every((n, k) => n === b.by[i]![k]));
 /** Stone walls hide nothing, so the yard inside them isn't a room. Otherwise a house there would sink while you stand beside it. */
 const isTall = (edge: Thing | undefined) => edge !== undefined && edge.kind !== 'stone_wall' && edge.kind !== 'stone_gate';
 
@@ -58,6 +60,8 @@ export class ThingsView {
   /** Where everything stands when nothing shakes it, and which of these lists did shake in the last picture. */
   private lists = new Map<string, Places>();
   private shaking = new Set<string>();
+  /** Which of these lists changed when things were last arranged. The others stay as they are, because most changes are about one thing. */
+  private changed = new Set<string>();
   /** Straight walls and doors by the middle of their edge, all of them, the tall ones that slant or bend, and the floors. */
   private edges = new Map<string, Thing>();
   private walls: readonly Thing[] = [];
@@ -79,7 +83,7 @@ export class ThingsView {
     for (const [key, list] of this.lists) {
       const shakes = list.ids.some(id => struck.has(id));
       if (shakes) this.shaking.add(key);
-      if (!fresh && !shakes && !were.has(key) && !(moved.size && list.deep && list.by.some(ids => ids.some(id => moved.has(id))))) continue;
+      if (!(fresh && this.changed.has(key)) && !shakes && !were.has(key) && !(moved.size && list.deep && list.by.some(ids => ids.some(id => moved.has(id))))) continue;
       this.place(key, { ...list, places: list.places.map((place, i) => {
         const id = list.ids[i]!, low = list.deep && Math.min(...list.by[i]!.map(n => this.down.get(n) ?? 0)), shaken = struck.has(id);
         if (!low && !shaken) return place;
@@ -139,7 +143,8 @@ export class ThingsView {
       add(word, [id]);
       for (const { look: shape, end } of also?.(thing, beside) ?? []) add(shape, end === undefined ? [id] : beside(end).map(other => other.id));
     }
-    for (const key of this.looks.keys()) if (!lists.has(key)) this.place(key);
+    for (const key of this.lists.keys()) if (!lists.has(key)) this.place(key);
+    this.changed = new Set([...lists].filter(([key, list]) => { const was = this.lists.get(key); return !was || !isSame(was, list); }).map(([key]) => key));
     this.lists = lists;
   }
 
