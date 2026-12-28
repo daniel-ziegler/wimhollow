@@ -14,12 +14,16 @@ import { blossoms } from '../people';
 import { StaffLight } from '../staff-light';
 import { FACING } from './combat';
 import type { FeatureView, Scene } from './scene';
+import type { Element } from '../../../rules/features/build';
+import type { AidId } from '../../../rules/helping';
 import { clamp, whole } from '../../../rules/numbers';
 
 /** In milliseconds: how long a number stays, and how long a new heal still adds to the last one. */
 const COUNTS = 1100, ADDS = 250;
 /** Health that somebody just got, over their head. */
-interface Count { who: number; much: number; at: number; x: number; z: number; sprite: THREE.Sprite }
+interface Count { who: number; much: number; at: number; x: number; z: number; sprite: THREE.Sprite; /** A word is wider than a number. */ wide?: number }
+/** What a friend's sword, hammer or bow with a Helping Hand gives: a word over their head as it begins, and lights around them for as long as it lasts. */
+const AID_EVERY = 650, AID_LOOK = { guard: { word: 'Protected', element: 'radiance', color: '#ffe08a' }, strong: { word: 'Stronger', element: 'fire', color: '#ffb27a' }, quick: { word: 'Faster', element: 'wind', color: '#a9ecdf' } } as const satisfies Record<AidId, { word: string; element: Element; color: string }>;
 /** In milliseconds: the beam gets there, lets go, and a wave of health runs along it before it heals. */
 const REACHES = 110, LETS_GO = 90, WAVE = 260;
 /** It waits so long for the next cast, which can come late over a slow connection, before it lets go by itself. */
@@ -120,12 +124,12 @@ function live(game: Game): Scene {
     elements.life.push(fx => fx.lift('life', at, 2, 700));
   };
   const counts: Count[] = [], words = new Map<string, THREE.SpriteMaterial>();
-  const written = (text: string) => {
+  const written = (text: string, color = '#b6f28a', wide = 1) => {
     let paint = words.get(text);
     if (!paint) {
-      const c = document.createElement('canvas'), pen = c.getContext('2d')!; c.width = 192; c.height = 96;
-      pen.font = '800 68px Nunito, sans-serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.lineJoin = 'round';
-      pen.lineWidth = 16; pen.strokeStyle = '#1c2340'; pen.strokeText(text, 96, 50); pen.fillStyle = '#b6f28a'; pen.fillText(text, 96, 50);
+      const c = document.createElement('canvas'), pen = c.getContext('2d')!; c.width = 192 * wide; c.height = 96;
+      pen.font = `800 ${wide > 1 ? 54 : 68}px Nunito, sans-serif`; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.lineJoin = 'round';
+      pen.lineWidth = 16; pen.strokeStyle = '#1c2340'; pen.strokeText(text, 96 * wide, 50); pen.fillStyle = color; pen.fillText(text, 96 * wide, 50);
       const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
       words.set(text, paint = new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false }));
     }
@@ -133,15 +137,25 @@ function live(game: Game): Scene {
   };
   /** Small heals that come together make one number. */
   const count = (who: number, much: number, now: number) => {
-    const at = game.people.get(who)?.shown, had = counts.find(c => c.who === who && now - c.at < ADDS);
+    const at = game.people.get(who)?.shown, had = counts.find(c => c.who === who && !c.wide && now - c.at < ADDS);
     if (had) { had.much += much; had.sprite.material = written(`+${Math.max(1, whole(had.much))}`); return; }
     if (!at) return;
     const sprite = new THREE.Sprite(written(`+${Math.max(1, whole(much))}`)); sprite.renderOrder = 7; group.add(sprite);
     counts.push({ who, much, at: now, x: at.x, z: at.z, sprite });
   };
+  const aided = new Map<string, { who: number; kind: AidId; ends: number; /** When the next lights rise. */ next: number }>();
+  const aid = (who: number, kind: AidId, ms: number, now: number) => {
+    const key = `${who} ${kind}`, had = aided.get(key), { word, color } = AID_LOOK[kind];
+    aided.set(key, { who, kind, ends: now + ms, next: had?.next ?? now });
+    if (had) return;
+    const at = game.people.get(who)?.shown;
+    if (!at) return;
+    const sprite = new THREE.Sprite(written(word, color, 2)); sprite.renderOrder = 7; group.add(sprite);
+    counts.push({ who, much: 0, at: now, x: at.x, z: at.z, sprite, wide: 2 });
+  };
   return {
     group, first: () => [new THREE.Sprite(written('+1')), ...light.first(), new LittleFlowers().group],
-    welcome() { for (const c of counts.splice(0)) group.remove(c.sprite); beams.clear(); pulsed.clear(); glows.clear(); tended.clear(); flowers.clear(); },
+    welcome() { for (const c of counts.splice(0)) group.remove(c.sprite); beams.clear(); pulsed.clear(); glows.clear(); tended.clear(); aided.clear(); flowers.clear(); },
     news(news) {
       const m = news as HealingNews, now = performance.now();
       if ('well' in m) for (const [who, health, most] of m.well) { const person = game.people.get(who); if (person) person.well = health / most; }
@@ -149,6 +163,7 @@ function live(game: Game): Scene {
       else if ('heal' in m) { if (m.from !== 'steal') count(m.to, m.much, now); if (m.from === 'ethereal' || m.from === 'helping' || (m.from === 'staff' && game.people.get(m.heal)?.holds === 'cloud_staff' && m.to !== m.heal)) touch(m.to); if (m.from !== 'staff' && m.from !== 'steal' && m.from !== 'food') fight.note({ t: 'healed', who: m.to }); }
       else if ('ends' in m) { const b = beams.get(m.ends); if (b && !b.ended) b.ended = now; if (m.ends !== game.you || m.lost) fight.letGo(m.ends); }
       else if ('glow' in m) { if (m.ms) { const had = glows.get(m.glow); glows.set(m.glow, { at: had?.at ?? now, ends: now + m.ms }); if (!had) swarm(m.glow); } else glows.delete(m.glow); }
+      else if ('aid' in m) aid(m.aid, m.kind, m.ms, now);
       else if ('garden' in m) {
         for (const who of m.to) {
           const had = tended.get(who); tended.set(who, { at: had?.at ?? now, ends: now + STAYS, beat: now }); if (!had) tend(who);
@@ -190,13 +205,17 @@ function live(game: Game): Scene {
         else if (!b.drawn) { b.drawn = true; shine(who, b.since); }
       }
       yours();
+      for (const [key, a] of aided) {
+        if (now >= a.ends || !game.people.has(a.who)) aided.delete(key);
+        else if (now >= a.next) { a.next = now + AID_EVERY; elements.life.push(fx => fx.lift(AID_LOOK[a.kind].element, seen(a.who), 3, 900)); }
+      }
       glowing(now, passed);
       for (const c of [...counts]) {
         const t = (now - c.at) / COUNTS, at = game.people.get(c.who)?.shown;
         if (t >= 1) { group.remove(c.sprite); counts.splice(counts.indexOf(c), 1); continue; }
         if (at) { c.x = at.x; c.z = at.z; }
         const size = 0.75 * Math.min(1, t * 9) * (1 - clamp((t - 0.8) / 0.2));
-        c.sprite.position.set(c.x, 2.15 + 0.5 * (1 - (1 - t) ** 2), c.z); c.sprite.scale.set(size * 2, size, 1);
+        c.sprite.position.set(c.x, 2.15 + 0.5 * (1 - (1 - t) ** 2), c.z); c.sprite.scale.set(size * 2 * (c.wide ?? 1), size, 1);
       }
       for (const [who, g] of tended) if (!game.people.has(who) || now >= g.ends) tended.delete(who);
       for (const [who, g] of glows) if (!game.people.has(who) || now >= g.ends) glows.delete(who);

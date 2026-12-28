@@ -10,7 +10,7 @@ import { giveGlow, dimGlow, GLOW, glowLeft, glowOf } from './glow';
 import { GRUDGE, grudgesOf } from './grudges';
 import { wrap, type Imp } from './imps';
 import { isRaised } from './shield';
-import { HELPING } from '../helping';
+import { HELPING, type AidId } from '../helping';
 import { far as gap } from '../numbers';
 
 /** One cast is three pulses, at these moments. The last one gives the glow. The beam is on for as long as the button is held: until then the browser asks for one cast after the other (`channel` in client/fight.ts). */
@@ -62,6 +62,8 @@ export type HealingNews =
   /** Someone's Balm Leaf did its work for these people, also for those who had full health. */
   | { balm: number; to: number[] }
   | { glow: number; ms: number }
+  /** Someone's weapon with a Helping Hand gave this person something for a while, see aid.ts. */
+  | { aid: number; kind: AidId; ms: number }
   /** The garden of 8 Life tags did its work around someone, for these people. */
   | { garden: number; reach: number; to: number[] }
   /** The flowers of 4 Life tags burst around someone. */
