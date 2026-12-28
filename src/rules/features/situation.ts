@@ -14,6 +14,7 @@ import type { Imp } from './imps';
 import { comerOf, type Comer } from './feel-try';
 import { boardFor, provoke, type Choice } from './offhands-try';
 import { freely, lay, liftPockets } from './patchwork';
+import { prepareTour, stopOf } from './patch-tour';
 import { attackOf, holdBack, isGiant, showOnly, type GiantId, type OneAttack } from './one-attack';
 import { bossesOf, callBoss, sendBossesOff } from './bosses';
 import { fullHealth, kindOf } from './kinds';
@@ -94,6 +95,8 @@ export class Situation {
       const on = Object.values(wornBy(adventure, player));
       for (const item of worn) if (wornIn(item) && !on.includes(item)) this.unknown.push(`${item} (not worn)`);
     }
+    const stop = stopOf(asked.get('step'));
+    if (stop) { prepareTour(adventure, player, stop); freely.add(adventure); }
     const hearts = Number(asked.get('hearts'));
     if (hearts) growHealth(adventure, player, Math.max(-10, Math.min(50, Math.floor(hearts))));
   }

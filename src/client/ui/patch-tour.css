@@ -1,0 +1,13 @@
+#patch-tour { position: fixed; left: .75rem; top: 11rem; z-index: 6; display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; width: 12.5rem; padding: .55rem .7rem; border-radius: 1rem; background: #fff6df; color: #4a3423; box-shadow: 0 .2rem .8rem #1d183055; pointer-events: auto; font-size: .85rem; line-height: 1.35; }
+#patch-tour > div { grid-column: 1 / -1; }
+#patch-tour h2 { margin: 0; font-size: 1rem; }
+#patch-tour p { margin: .1rem 0 0; }
+#patch-tour small { font-size: .78rem; opacity: .8; }
+#patch-tour button { min-width: 2.75rem; min-height: 2.75rem; font-size: 1.3rem; }
+#patch-tour button:disabled { opacity: .35; }
+@media (max-width: 740px) {
+  #patch-tour { left: 50%; top: 7.5rem; transform: translateX(-50%); grid-template-columns: auto 1fr auto; align-items: center; width: calc(100vw - 1.5rem); font-size: .78rem; }
+  #patch-tour > div { grid-area: 1 / 2; }
+  /* The patchwork takes the whole screen there. */
+  body:has(#pack:not([hidden])) #patch-tour { display: none; }
+}

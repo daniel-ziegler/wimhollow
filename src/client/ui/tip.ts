@@ -6,6 +6,7 @@ import { SPIRIT } from '../../rules/spirit';
 import { CONNECTS } from './board-text';
 import { isItemId, ITEMS, WEAR, wearOf, type ItemId, type WearSlot } from '../../rules/items';
 import { mark } from './kinds';
+import { tagsShown } from '../tags-shown';
 import { TAG_NAMES } from './tags';
 import { drawOf, isPatch, mostOf, PIECES, TAG_IDS, TAGS } from '../../rules/patchwork';
 import { aboutRight, rightKnown } from './right-known';
@@ -19,7 +20,7 @@ const coarse = () => matchMedia('(pointer: coarse)').matches;
 
 /** "Main hand · Left click", or "Charm · 1 pocket". */
 export function kindLine(item: ItemId): string {
-  const wear = wearOf(item), button = wear && BUTTONS[wear], tags = sews() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
+  const wear = wearOf(item), button = wear && BUTTONS[wear], tags = sews() && tagsShown() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
   return `${wear ? `${WEAR[wear]}${coarse() || !button ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : TIPS[item].is ?? ''}${tags}${onlyOne(item) && sews() ? ' · Unique' : ''}${sews() && PIECES[item]?.loner ? ' · Loner' : ''}`;
 }
 /** What a patch costs each time, with the newer kind of gear. */
@@ -38,7 +39,7 @@ function newer(item: ItemId, texts: readonly string[]): readonly string[] {
   return [...all, ...(all.some(text => text.startsWith('Right click')) ? [] : [`Right click: ${right.says}`]), rightPrice(right)];
 }
 /** A patch that someone finds before they have a needle. */
-const EARLY = { does: ['It gives your gear power once it is sewn onto magic cloth. Keep it until you have a needle.'] } as const;
+const EARLY = { does: ['This is for later. Keep it until you have a Needle: then it makes your gear stronger.'] } as const;
 /** What a patch does, in a sentence or two. */
 export const aboutOf = (item: ItemId): string => { const text = sews() && TIPS[item].about; return text ? `<p class="about">${text}</p>` : ''; };
 /** Whether a second one is of no use, because only one fits on the patchwork. */
