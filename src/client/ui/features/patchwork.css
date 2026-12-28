@@ -34,6 +34,8 @@
 .patchwork .sews { position: absolute; inset: 0; pointer-events: none; }
 .patchwork .sews svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .patchwork .piece { cursor: grab; outline: none; }
+/* Only the cloth catches the mouse. The empty corners of a large turned picture lie over the squares beside it. */
+.patchwork .piece image { pointer-events: none; }
 /* Light is drawn as lines, and what steps back only fades: filters made the page slow. */
 .patchwork .piece:is(:hover, :focus-visible, .held) .halo, .patchwork .links .linked .halo { display: inline; }
 .patchwork .piece.lifted { opacity: .35; }
@@ -57,6 +59,14 @@
 .patchwork .veil { display: none; }
 .patchwork .links .piece:not(.linked, .held) .veil { display: inline; }
 .patchwork .seam.back { opacity: .3; }
+/* Why a patch that was just put on does nothing: a thread to what is in its way. */
+.patchwork .accuses { position: absolute; inset: 0; pointer-events: none; animation: accuses 2.2s ease-in-out both; }
+.patchwork .accuses svg { display: block; width: 100%; height: 100%; }
+.patchwork .accuses .thread { fill: none; stroke: #ff6a5c; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 2 13; }
+.patchwork .accuses .ring { fill: none; stroke: #ff6a5c; stroke-width: 5; animation: accused .55s ease-in-out 4 alternate; }
+@keyframes accuses { 0%, 100% { opacity: 0; } 12%, 80% { opacity: 1; } }
+@keyframes accused { to { stroke-width: 11; } }
+@media (prefers-reduced-motion: reduce) { .patchwork .accuses, .patchwork .accuses .ring { animation: none; } }
 .patchwork .linen { cursor: grab; }
 .patchwork .over { pointer-events: none; }
 .patchwork.fights .field { opacity: .6; }
@@ -241,6 +251,8 @@
 #hud .row i { margin-top: .22rem; filter: drop-shadow(0 0 .5px #1d1830) drop-shadow(0 0 .5px #1d1830); }
 #hud .tip-text .row.pays { color: #c2261f; }
 #hud .tip-text .none { color: #7a5130; }
+/* Why it does nothing comes before all that it would do. */
+#hud .tip-text .why { margin-bottom: .45rem; color: #b3271d; }
 #hud .tip-text .stats small { font-weight: 700; }
 #hud .worse { color: #c2261f; }
 /* What a patch reaches: faint always, clear while it is pointed at. */
