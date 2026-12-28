@@ -1,6 +1,6 @@
 // What people can eat, in worlds with gear, and what it does for them. The server and the browser both work with this.
 // Each plant has one buff of its own: a small one raw, a stronger one when two of it are in a dish, and the strongest with three. It works only for whoever eats.
-import { DISHES, isShining, type DishId, type FINE_SALAD } from './dishes';
+import { DISHES, isShining, plantsOf, type DishId, type FINE_SALAD } from './dishes';
 import type { ShiningId } from './gear-items';
 import { LASTS as DISH_LASTS, LONGER } from './station';
 import type { ItemId } from './items';
@@ -43,6 +43,12 @@ export const BUFFS = {
   bounty: { raw: 10, twice: 10, strong: 10, baked: 10 },
   /** A bee follows them and helps what grows in planters, see features/bee.ts. No plant has it. */
   bee: { raw: 1, twice: 1, strong: 1, baked: 1 },
+  /** So many more dashes in a row, see features/boots.ts. No plant has these three. */
+  leaps: { raw: 1, twice: 1, strong: 1, baked: 1 },
+  /** A shell takes a whole hit, and grows back, see features/shell.ts. */
+  shell: { raw: 1, twice: 1, strong: 1, baked: 1 },
+  /** A magpie comes along and brings small finds, see features/magpie.ts. */
+  magpie: { raw: 1, twice: 1, strong: 1, baked: 1 },
   /** Small enemies go for them before anybody else, every few hits strike all around them, and every few hits they take are softer, see features/larder.ts. No plant has these. */
   lures: { raw: 1, twice: 1, strong: 1, baked: 1 },
   whirls: { raw: 1, twice: 1, strong: 1, baked: 1 },
@@ -90,7 +96,7 @@ const heals = (much: number, times = 10): Healing => ({ much, each: 2000, times 
 const raw = (plant: BuffPlant): Food => ({ does: buffsOf([plant]), lasts: RAW_LASTS });
 const only = (healing: Healing): Food => ({ heals: healing, lasts: healing.each * healing.times });
 /** healing: only for dishes with star berries in them, because that is what star berries do. Every other dish is about its buffs, so that not everything heals. */
-const dish = (id: DishId, healing?: Healing): Food => ({ ...(healing && { heals: healing }), does: { ...buffsOf(DISHES[id].mix, DISHES[id].how === 'oven'), ...DISHES[id].special }, ...(DISHES[id].special && { special: true }), lasts: DISH_LASTS[DISHES[id].how] });
+const dish = (id: DishId, healing?: Healing): Food => ({ ...(healing && { heals: healing }), does: { ...buffsOf(plantsOf(id), DISHES[id].how === 'oven'), ...DISHES[id].special }, ...(DISHES[id].special && { special: true }), lasts: DISH_LASTS[DISHES[id].how] });
 const LIST = {
   /** One heart in all. A Wooden Staff gives a friend nearly as much in one cast. */
   starberry: only(heals(2)),
@@ -133,6 +139,8 @@ const LIST = {
   foragers_hash: dish('foragers_hash'),
   squash_roast: dish('squash_roast'),
   tiptoe_fritters: dish('tiptoe_fritters'),
+  nutshell_pie: dish('nutshell_pie'),
+  magpie_pie: dish('magpie_pie'),
   shooting_star_pie: dish('shooting_star_pie'),
   harvest_moon_crepes: dish('harvest_moon_crepes'),
   hog_biscuits: dish('hog_biscuits'),

@@ -39,6 +39,8 @@ export const DISH_ITEMS = {
   foragers_hash: { name: 'Forager’s Hash', group: 'plants' },
   squash_roast: { name: 'Two-Squash Roast', group: 'plants' },
   tiptoe_fritters: { name: 'Tiptoe Fritters', group: 'plants' },
+  nutshell_pie: { name: 'Nutshell Pie', group: 'plants' },
+  magpie_pie: { name: 'Magpie Pie', group: 'plants' },
   shooting_star_pie: { name: 'Shooting Star Pie', group: 'plants' },
   harvest_moon_crepes: { name: 'Harvest Moon Crêpes', group: 'plants' },
   honey_carrots: { name: 'Honey-Glazed Carrots', group: 'plants' },

@@ -1,9 +1,9 @@
 // On the prototype and test copies everyone's map shows all of the land from the start, with every place marked, so that it is easy to look things over.
 // The live game's address never does, whatever was merged to it: there the map shows only what you have seen. It changes only what this browser draws, so nobody counts as having been anywhere.
 import { marketOf } from '../../../rules/market';
-import { middleOfSquare, PAST, SQUARE, squareAt } from '../../../rules/features/map';
+import { middleOfSquare, pastOf, SQUARE, squareAt } from '../../../rules/features/map';
 import type { WorldMap } from '../../../rules/map';
-import { isBeyond, onMountain, roomIn } from '../../../rules/mountain';
+import { mountainOf } from '../../../rules/mountain';
 import { takesNotes } from '../../../rules/notes';
 import { query } from '../../address';
 
@@ -15,11 +15,11 @@ const all = new WeakMap<WorldMap, readonly number[]>();
 export function squaresOf(map: WorldMap): readonly number[] {
   let squares = all.get(map);
   if (squares) return squares;
-  const { size, wild, mountain, market } = map, found: number[] = [], first = mountain ? -PAST : 0;
+  const { size, wild, mountain, market } = map, found: number[] = [], first = mountain ? -pastOf(mountain) : 0, shape = mountain ? mountainOf(map) : null;
   const isLand = (x: number, z: number) => {
     if (market && marketOf(market).has(x, z)) return true;
-    if (mountain && isBeyond(x, z)) { const { u, v } = onMountain(x, z); return roomIn(u, v) > 0; }
-    return x >= 0 && z >= 0 && x < size && z < size && (!wild?.coast || wild.coast.land(x, z) > -6);
+    if (shape?.isBeyond(x, z)) return shape.roomAt(x, z) > 0;
+    return (wild?.apron ? x > -100 && z > -100 && x + z > -60 : x >= 0 && z >= 0) && x < size && z < size && (!wild?.coast || wild.coast.land(x, z) > -6);
   };
   for (let z = first; z < size; z += SQUARE) for (let x = first; x < size; x += SQUARE) {
     const square = squareAt(x, z), middle = middleOfSquare(square);
