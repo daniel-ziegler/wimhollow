@@ -1,6 +1,6 @@
 // The boards of every fence garden but the first three. puzzle-places.ts gives each a place.
 // Each has exactly one answer, also for someone who thinks that
-// the thistlehogs fit through the tunnel. Only `dawn`, the very first one, has several. The crow has no clues for them yet: CLUES in crow.ts needs a list for each.
+// the thistlehogs fit through the tunnel. Only `dawn`, the very first one, has several. The crow's hints for them are in garden-clues.json: a new or changed board needs a list there.
 import boards from './more-gardens.json';
 import type { Board } from './puzzle-board';
 
