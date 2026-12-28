@@ -10,7 +10,7 @@ import { askAbout } from '../answered';
 import { ELEMENTS } from '../../../rules/features/build';
 import { FINALE } from '../../../rules/features/finale';
 import type { BetweenNews } from '../../../rules/features/between';
-import { FROM_DASH, WEAPONS } from '../../../rules/features/combat';
+import { FROM_DASH, kinOf, WEAPONS } from '../../../rules/features/combat';
 import { GROUPS } from '../../../rules/features/group-try';
 import { attacksOf, GIANT_IDS, GIANT_NAMES, isGiant, type FoeId } from '../../../rules/features/one-attack';
 import { AREA_BOARDS, boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, patchesNow, jointsNow, sewnBoard, sewnNow, sewnFeel, sewnName, SUNS, ELEMENT_BOARDS, PANEL_BOARDS, TAG_BOARDS, TURNS, unsewn, WAYS_TO, type Way, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
@@ -63,6 +63,7 @@ import { mixer, mixMoved, mixText, mixWords, readMix } from './mixer';
 import { HEAD } from '../../view/moves/head';
 import { WHIP } from '../../view/moves/whip';
 import { GAITS } from '../../view/moves/gait';
+import { BOW_WAY, BOW_WAYS, type BowWay } from '../../view/features/bow-ways';
 import { PARTS_SEEN } from '../../view/people';
 import { linesOf, plainOf as wordsOf } from '../effect';
 import { traitEffects } from '../item-effects';
@@ -332,6 +333,8 @@ export function feelPage(app: App) {
 
   picks('weapon', 'Main hand', choicesNow('weapon'));
   const how = document.createElement('p'); marks.push(() => { const text = bare.has('weapon') ? null : HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
+  const bows = row('How the bow is drawn', ...(Object.keys(BOW_WAYS) as BowWay[]).map(way => pressed(button(BOW_WAYS[way], () => { BOW_WAY.now = way; mark(); remember(); }), () => BOW_WAY.now === way))).part;
+  marks.push(() => { bows.hidden = bare.has('weapon') || kinOf(feel.weapon) !== 'willow_bow'; }); gear.append(bows);
   picks('pendant', 'Pendant, your spirit energy', choicesNow('pendant')); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   // As many elements as there is room for.
   const toggles = (['weapon', 'boots'] as const).map(to => row(`Elements on your ${to}`, ...ELEMENT_IDS.map(e => {
@@ -343,7 +346,7 @@ export function feelPage(app: App) {
   const thornArrow = () => !!pieceOf('bramble_thorn')?.sewn;
   const pricks: Slider = { part: 'Bramble Thorn', key: 'pricks', name: 'Enemies hit you harder by, each Thorn', min: 0, max: 1, step: 0.05, was: THORN_PRICKS, get: () => THORN.pricks, set: value => { THORN.pricks = value; if (started) wear({ ...wish }); } };
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${thornArrow() ? '&thorn=arrow' : ''}${isMoved(pricks) ? `&pricks=${pricks.get()}` : ''}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${BOW_WAY.now === 'bow' ? '' : `&bow=${BOW_WAY.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${thornArrow() ? '&thorn=arrow' : ''}${isMoved(pricks) ? `&pricks=${pricks.get()}` : ''}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0, told: (() => void) | null = null;
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.much, reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', tiers: rankMoves() || 'as in the game', newEnemies: remadeText(), shows: waysText(), mix: mixText() || 'as in the game' }));
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };

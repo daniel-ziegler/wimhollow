@@ -16,6 +16,7 @@ import { tuned } from '../../tune';
 import { willowArrow } from '../gear/worn';
 import { Batch } from '../ink';
 import { nocks } from '../people';
+import { BOW_WAY } from './bow-ways';
 import { looseAt, pullOf } from './bow-pose';
 import { bossCore, coresOf, Stuck } from './cores';
 import type { FeatureView, Scene } from './scene';
@@ -246,7 +247,7 @@ function live(game: Game): Scene {
         if (a.heavy) { flies(a, look, far, now, own); continue; }
         const at = rests(a, now), gone = a.until ? clamp((a.until - now) / GOES) : 1;
         // On the string it is as thin as it is there, and grows a little as it gets going.
-        if (!a.down) { const k = clamp(far / 1.2); put(look, at, along(a, far), 1 + (size - 1) * k, 1 + (thick - 1) * k, k); }
+        if (!a.down) { const k = clamp(far / 1.2); const long = BOW_WAY.now === 'today' ? 0 : 0.75 * Math.sin(Math.PI * clamp(far / 4)); put(look, at, along(a, far), (1 + (size - 1) * k) * (1 + long), (1 + (thick - 1) * k) * (1 - long * 0.3), k); }
         // The trail catches up with it once it came down.
         const since = a.down ? (now - a.down) / 150 : 0, long = a.ray ? own.bigLong : own.long;
         if (since < 1 && far > 0.05) { const line = lineOf(look), start = Math.max(0, far - long * (1 - since)), wide = a.ray ? own.bigWide : own.wide; line?.ribbon.show(k => tip(a, start + (far - start) * k), 0, 1, k => wide * k * (1 - since * 0.6), EYE); }
