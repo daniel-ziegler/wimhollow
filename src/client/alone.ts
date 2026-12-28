@@ -29,7 +29,6 @@ import { layOut } from '../rules/features/uses-try';
 import { tryHouse, tryWalls } from '../rules/features/house-try';
 import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
-import { stopOf } from '../rules/features/patch-tour';
 import { beginStage, FIRST_STAGE, isStage } from '../rules/features/stages';
 import { Situation } from '../rules/features/situation';
 import { giveMoonPiece } from '../rules/features/market';
