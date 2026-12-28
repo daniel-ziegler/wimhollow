@@ -189,13 +189,13 @@ describe('the short sword', () => {
     return { mine, harm: mine.reduce((sum, i) => sum + moves[i]!.damage, 0) };
   };
   it('repeats its first slash for quick clicks, and goes on with the combo for a hurry or a held button', () => {
-    for (const every of [350, 400, 500]) expect(new Set(clicks(every).mine)).toEqual(new Set([0]));
-    for (const every of [100, 200, 250, 300]) expect(clicks(every).mine.slice(0, 4), `every ${every} ms`).toEqual([0, 1, 2, 0]);
+    for (const every of [250, 300, 400, 500]) expect(new Set(clicks(every).mine)).toEqual(new Set([0]));
+    for (const every of [100, 200]) expect(clicks(every).mine.slice(0, 4), `every ${every} ms`).toEqual([0, 1, 2, 0]);
     expect(clicks(1, true).mine.slice(0, 4)).toEqual([0, 1, 2, 0]);
   });
   it('does much less harm with first slashes alone than with the combo, however fast someone clicks', () => {
     const combo = clicks(1, true).harm;
-    for (const every of [350, 400, 450]) expect(clicks(every).harm, `every ${every} ms`).toBeLessThan(combo * 0.65);
+    for (const every of [250, 300, 350, 450]) expect(clicks(every).harm, `every ${every} ms`).toBeLessThan(combo * 0.65);
   });
 });
 
