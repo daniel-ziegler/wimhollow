@@ -131,9 +131,10 @@ it('a board from before the new rules keeps its gear, and what no longer fits is
 
 it('Life Steal, Speed and shorter cooldowns have a limit, however many patches there are', () => {
   const cooled = (watches: number) => work(boardWith(Array.from({ length: watches }, (_, i): Row => ['pocket_watch', (i % 5) * 2, Math.floor(i / 5) * 2, 0]))).cools;
-  expect(cooled(1)).toBe(0.25);
+  const one = pieceOf('pocket_watch')!.cools!;
+  expect(cooled(1)).toBe(one);
   // Each takes its part off what the others left, so four of them never add up to nothing.
-  expect(cooled(4)).toBeCloseTo(1 - 0.75 ** 4, 2);
+  expect(cooled(4)).toBeCloseTo(1 - (1 - one) ** 4, 2);
   expect(waitWith(8000, { quicker: 2, cools: cooled(10) })).toBeGreaterThanOrEqual(2000);
   // Whatever helps a dash, people must stand still between two.
   const dash = work(boardWith([['leather_boots', 3, 2, 0], ...[0, 1, 2, 3, 4, 5, 6].flatMap((y): Row[] => [['hourglass', 2, y, 0], ['hourglass', 5, y, 2]]), ['pocket_watch', 0, 0, 0], ['pocket_watch', 0, 3, 0]])).cores.boots!;
@@ -228,6 +229,30 @@ it('a ghost beside you hits once for each of your hits, for its part of the dama
   expect(swings).toBeGreaterThan(4); expect(ghosts).toBe(swings);
   const part = buildOf(adventure, you).slots.weapon!.mirrors!;
   expect(lost[1]).toBe(0); expect(lost[0]! / own).toBeCloseTo(1 + part, 1);
+});
+
+it('the ghost of a bow hits no more enemies than its arrow could, and the ghost of a healing staff does something too', () => {
+  const lostWith = (weapon: ItemId, mirror: boolean) => {
+    const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
+    let now = 1e12;
+    const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: () => 0.5, cleared() {}, keep: { thing() {}, thingGone() {}, bag() {}, recipe() {}, note() {} }, tell() {} }, true, true);
+    const you = world.join('Ada', 0, { x: 87.5, z: 93.5, facing: 0 });
+    prepareBetween(adventure, you); adventure.joined(you); liftPockets(adventure, you, 14); adventure.give(you, { [weapon]: 1, hand_mirror: 1 });
+    lay(adventure, you, boardOfFeel({ weapon, offhand: null, pendant: null, boots: 'leather_boots', joints: {}, ways: mirror ? ['hand_mirror'] : [] })!);
+    const spots = [[0, 2.5], [-0.8, 3], [0.8, 3]] as const, foes = spots.map(([x, z]) => spawnFoe(adventure, 'cub', you.x + x, you.z + z)!), lost = [0, 0, 0];
+    for (let t = 0; t < 8000; t += STEP_MS) {
+      now += STEP_MS;
+      foes.forEach((foe, i) => { Object.assign(foe, { hp: 1e6, state: 'hurt', x: you.x + spots[i]![0], z: you.z + spots[i]![1] }); });
+      if (t < 6000) adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now, at: [you.x, you.z + 2.5] } });
+      world.step(STEP_MS); adventure.step();
+      foes.forEach((foe, i) => { lost[i]! += 1e6 - foe.hp; });
+    }
+    return lost;
+  };
+  const sum = (l: number[]) => l.reduce((a, b) => a + b, 0), gain = (weapon: ItemId) => sum(lostWith(weapon, true)) / sum(lostWith(weapon, false)) - 1, { mirrors } = pieceOf('hand_mirror')!.change!({} as never);
+  // With the newer gear bows need no quiver.
+  SPIRIT.on = true;
+  try { for (const weapon of ['willow_bow', 'ramhorn_bow', 'bloom_staff', 'cloud_staff'] as const) { const more = gain(weapon); expect(more, weapon).toBeGreaterThan(mirrors! * 0.4); expect(more, weapon).toBeLessThan(mirrors! * 1.3); } } finally { SPIRIT.on = false; }
 });
 
 it('switching gear keeps the patchwork, and going back to the old gear brings it back exactly', () => {
