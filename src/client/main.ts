@@ -31,6 +31,7 @@ import { device, SpeedPanel } from './ui/speed';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
 import { Meter } from './speed';
+import { Quality } from './quality';
 import { SpeedWatch } from './speed-watch';
 import { lap, nextPicture, startLap } from './laps';
 import { fetchPage, leaveForUpdate, liftPicture, reloadAndReturn, reloadBehindPicture, wasUpdated, zoomBefore } from './still';
@@ -137,6 +138,8 @@ const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, 
   menu.ways.zoom = { at: () => first / view.zoomed, by: factor => view.zoom(1 / factor) };
   if (menu.zoomed) view.zoom(1 / menu.zoomed);
 }
+const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, level => view.fit(level), text => hud.notice(text));
+menu.ways.quality = quality;
 menu.begin(on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
   // Alone there is no door to walk back in through.
@@ -446,12 +449,15 @@ function picture() {
   if (over !== overBefore) { overBefore = over; menu.covered(over); }
   view.covered = !reloading && !notes.wants && over && (!windowed() || document.body.classList.contains('dragging') || now - behind < BEHIND_MS);
   if (!view.covered) behind = now;
-  view.draw(online || game.me ? game : null, now, elapsed, speedTest?.frame(now, online && loaded) ?? lab?.frame(now, elapsed));
+  const tour = speedTest?.frame(now, online && loaded) ?? lab?.frame(now, elapsed);
+  view.draw(online || game.me ? game : null, now, elapsed, tour);
   notes.take(canvas, view.zoomed);
   if (!loaded && online) settle(elapsed);
   if (reloading) { reloading = false; reloadBehindPicture(canvas, view.zoomed); }
   meter.end();
   speed.frame(now);
   recorder.frame(now, elapsed, online);
-  watch?.frame(elapsed, performance.now() - now, online && loaded && !lost.shown && !over && !colors?.isOpen);
+  const counts = online && loaded && !lost.shown && !over && !colors?.isOpen;
+  watch?.frame(elapsed, performance.now() - now, counts);
+  quality.frame(elapsed, counts && !tour);
 }
