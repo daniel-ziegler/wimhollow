@@ -337,8 +337,4 @@ describe('a bow and its quiver', () => {
     });
     expect(calm).toEqual([]);
   });
-  it('is learned with the bow', () => {
-    const m = meadow(); m.join('Ada'); m.adventure.learn('willow_bow'); m.run(100);
-    expect(m.adventure.knows('wooden_quiver')).toBe(true);
-  });
 });

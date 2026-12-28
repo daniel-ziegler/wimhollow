@@ -64,13 +64,13 @@ const LIGHTS = false;
 /** What the longer first trail is about, and what stays afterwards: the light that each of the three bosses holds. */
 function lightsGoal(game: Game, told: GoalsNews): Goal[] {
   if (!LIGHTS) return [];
-  const { bag } = game, lit = [bag.living_thread || bag.life_pendant, told.won, bag.storm_pearl || bag.lightning_pendant].filter(Boolean).length;
+  const { bag } = game, lit = [bag.living_thread || bag.healing_patch, told.won, bag.storm_pearl || bag.bolt_patch].filter(Boolean).length;
   return [{ text: 'Wake the three old lights', done: lit === 3, count: `${lit}/3`, id: 'lights', places: () => [] }];
 }
 /** After it: a first piece for one of the two other roles. */
 function rolesGoal(game: Game): Goal[] {
   const { recipes, bag } = FROM_MANTIS.recipes.every(r => game.recipes.has(r)) ? { recipes: FROM_MANTIS.recipes, bag: game.bag } : { recipes: [], bag: game.bag };
-  return recipes.length ? [{ text: `Craft an ${itemInfo(recipes[0]!).name}, or a ${itemInfo(recipes[1]!).name} and a ${itemInfo('life_pendant').name}`, done: Boolean(bag.acorn_shield || (bag.bloom_staff && bag.life_pendant)), id: 'roles', places: () => [] }] : [];
+  return recipes.length ? [{ text: `Craft an ${itemInfo(recipes[0]!).name}, or a ${itemInfo(recipes[1]!).name} and a ${itemInfo('life_patch').name}`, done: Boolean(bag.acorn_shield || (bag.bloom_staff && bag.life_patch)), id: 'roles', places: () => [] }] : [];
 }
 /** And then the next of the lights: the Wartlock's, in the Mushroom Hollow, where the puzzle of stacked stones gives what wakes it. */
 function nextLight(game: Game, told: GoalsNews): Goal[] {
@@ -213,13 +213,13 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
         return bench ? [{ x: bench.x, z: bench.z, wide: 1.8, deep: 1, tall: 1.1, count: 4, front: 0.8 }] : [];
       },
     },
-    ...boss('seamantis', 'Defeat the silky one', 'golden_thimble', 'living_thread', 'life_pendant'),
+    ...boss('seamantis', 'Defeat the silky one', 'golden_thimble', 'living_thread', 'healing_patch'),
     ...(game.gear && canSew(game) ? [{ text: 'Sew a patch into your patchwork', done: hasSewn(game), places: () => [] }] : []),
     {
       text: 'Defeat the crusty one', done: told.won,
       // Not in a fight, where people have to see what it does.
       places() { const { boss } = fightOf(game); return boss?.resting && boss.name === 'wartlock' ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; },
     },
-    ...boss('bellwether', 'Defeat the woolly one', 'sky_bell', 'storm_pearl', 'lightning_pendant'),
+    ...boss('bellwether', 'Defeat the woolly one', 'sky_bell', 'storm_pearl', 'bolt_patch'),
   ];
 }
