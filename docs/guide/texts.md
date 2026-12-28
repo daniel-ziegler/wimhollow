@@ -26,15 +26,16 @@
 - **Say a thing once.** Lines about the same moment or piece stand below each other, and only the first says which. A definition doesn't repeat the tooltip, so an element patch, which tells all about its stacks, doesn't explain them again on C.
 - **What stacks do has one form:** what a stack does, how long and up to how many in one line, then what they come to together, then that new ones refresh the old ones.
 - **A price or penalty is red.**
-- **A Combo shows as a strip,** one box for each hit with its damage. The Finisher is last and gold. An effect that a patch adds to a main hand has the same marks in front, lit for the hits that it happens at.
+- **Arrows are shown, not said.** Tobias asked for this. A line about whatever lies at an arrow begins with a small arrow of the same color, so no text says "at yellow arrow". What people have in their hand is always a "Weapon", also a shield.
+- **A Combo shows as a strip,** one box for each hit with its damage. The Finisher is last and gold. An effect that a patch adds to a weapon has the same marks in front, lit for the hits that it happens at.
 - **Details of a word stay in the word.** A tooltip says "Stuns", and pointing at it says what a Stun is.
 
 | Trigger | When |
 | --- | --- |
 | On Hit | Every hit of a Combo, for each enemy it hits. The Finisher is a hit too, and so are right clicks |
 | Finisher | The last hit of a Combo |
-| Special | Whatever triggers a patch at its green arrow: Finisher or Right Click (main hand), Dash (boots), Shift (pendant) or Perfect Block (shield). Something that is only about some of these names them instead |
-| On Trigger | The gear at the patch's green arrow used its Special, or another patch triggered it |
+| Special | Whatever triggers a patch from behind, where its green arrow is: Finisher or Right Click (weapon), Dash (boots), Shift (pendant) or Perfect Block (shield). Something that is only about some of these names them instead |
+| On Trigger | The gear behind the patch used its Special, or another patch triggered it |
 | Hit 1, 2 | Only these hits of the Combo |
 | Held 0.9 s | The button was held that long |
 

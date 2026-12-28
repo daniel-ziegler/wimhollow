@@ -15,7 +15,7 @@ import { onQuickGear } from '../quick-gear';
 import { hands } from '../../hands';
 
 const TRYING = TRY.includes('show=offhands');
-const NAMES: Record<keyof Choice, string> = { offhand: 'Off-hand', weapon: 'Main hand', pendant: 'Pendant', patch: 'Patch' };
+const NAMES: Record<keyof Choice, string> = { offhand: 'Off-hand', weapon: 'Weapon', pendant: 'Pendant', patch: 'Patch' };
 const FOES: Record<FoesName, string> = { imps: 'Seven imps', mixed: 'Mixed group', wartlock: 'The Wartlock' };
 /** What to do, and when. */
 export const HOW: Record<string, string> = {
@@ -29,7 +29,7 @@ export const HOW: Record<string, string> = {
   storm_staff: 'Hold left click: three slashes to and fro, and one big turn that hits twice. PRESS for a magic bolt, or keep holding for up to 3 seconds for a stronger one. Each element makes something else of it.',
   silver_shield: 'Hold left click for two slashes and a throw that comes back. PRESS and hold to block.',
   acorn_shield: 'PRESS and hold to keep your shield up, and let go to lower it. Raised just before a blow, it stops all of it.',
-  none: 'Only the main hand, to compare.',
+  none: 'Only the weapon, to compare.',
 };
 
 function page(app: App) {

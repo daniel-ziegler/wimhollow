@@ -343,7 +343,7 @@ export function feelPage(app: App) {
   marks.push(panel.again);
   const open = button('Open the patchwork', () => app.ask('testing', { sees: true }));
 
-  picks('weapon', 'Main hand', choicesNow('weapon'));
+  picks('weapon', 'Weapon', choicesNow('weapon'));
   const how = document.createElement('p'); marks.push(() => { const text = bare.has('weapon') ? null : HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
   const bows = row('Sound of the bow', ...[false, true].map(heavy => pressed(button(heavy ? 'Heavier, to try' : 'As in the game', () => { BOW_SOUND.heavy = heavy; mark(); remember(); }), () => BOW_SOUND.heavy === heavy))).part;
   marks.push(() => { bows.hidden = bare.has('weapon') || kinOf(feel.weapon) !== 'willow_bow'; }); gear.append(bows);
