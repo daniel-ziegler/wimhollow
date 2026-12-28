@@ -4,6 +4,7 @@ import { CALM, FALLS, REVIVE, wakesAt } from './revive';
 import { STEP_MS, WALK_SPEED } from '../config';
 import { isShield, lacksQuiver, shieldSlot, wearOf, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
+import { aidOf } from './aid';
 import { Dens } from './dens';
 import { buildOf, type SlotBuild } from './build';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
@@ -445,13 +446,14 @@ class Fight {
     return true;
   }
 
-  /** What is left of some damage beside people with Bluebells. */
+  /** What is left of some damage beside people with Bluebells, and of that after a friend's sword with a Helping Hand. */
   private sheltered(player: Player, damage: number): number {
     const { adventure } = this;
     if (!adventure.gear) return damage;
     let guards = 0;
     for (const p of adventure.players.values()) if (p === player || (!this.hero(p).downUntil && Math.hypot(p.x - player.x, p.z - player.z) <= SHELTER.reach)) guards += buildOf(adventure, p).guards;
-    return guards ? round(damage * (1 - Math.min(SHELTER.most, guards))) : damage;
+    const aid = aidOf(adventure, player, 'guard');
+    return guards || aid ? round(damage * (1 - Math.min(SHELTER.most, guards)) * (1 - aid)) : damage;
   }
 
   /** Takes health without a blow, like poison: it pushes nobody, stops no swing, and being hurt a moment ago is no help. */

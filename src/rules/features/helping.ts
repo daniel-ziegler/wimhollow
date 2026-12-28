@@ -1,9 +1,10 @@
 // What the Helping Hand does besides the healing that is part of the Wooden Staff's beam and the Silver Wand's light: the Silver Staff's last hit and its bolts, and a little for whoever has no friend near. Its numbers are in rules/helping.ts.
 import type { Adventure } from '../adventure';
-import { HELPING } from '../helping';
+import { AID_REACH, aidFrom, HELPING } from '../helping';
 import { far as gap } from '../numbers';
 import type { Player } from '../world';
-import { buildOf, type SlotBuild } from './build';
+import { aidOf, endAids, giveAid } from './aid';
+import { buildOf, FOR_NOW, type Build, type SlotBuild } from './build';
 import { alongLine, grandOf, isDown, STRUCK, SWUNG, WEAPONS, type Weapon } from './combat';
 import type { Feature } from './feature';
 import { heal, HEALED, isHurt, staffOf } from './healing';
@@ -39,6 +40,39 @@ export function mendOnWay(adventure: Adventure, player: Player, piece: SlotBuild
   }
 }
 
+/** Boards of people who are stronger or faster for now, so that each is made only once. */
+const lits = new WeakMap<Build, Map<string, Build>>();
+FOR_NOW.push((adventure, player, build) => {
+  const { weapon } = build.slots;
+  if (!weapon) return build;
+  const [strong, quick] = [aidOf(adventure, player, 'strong'), aidOf(adventure, player, 'quick')];
+  if (!strong && !quick) return build;
+  const key = `${strong} ${quick}`, made = lits.get(build) ?? lits.set(build, new Map()).get(build)!, old = made.get(key);
+  if (old) return old;
+  const next: Build = { ...build, slots: { ...build.slots, weapon: { ...weapon, stronger: weapon.stronger * (1 + strong), quicker: weapon.quicker * (1 + quick) } } };
+  made.set(key, next);
+  return next;
+});
+
+/** The last hit of a sword or a hammer helps every friend around, whether it meets an enemy or not. */
+SWUNG.push((adventure, { player, move }) => {
+  const piece = buildOf(adventure, player).slots.weapon, aid = piece?.friends && aidFrom(piece.item);
+  if (!aid || aid === 'quick' || move !== WEAPONS[piece.item as keyof typeof WEAPONS].moves.length - 1) return;
+  for (const friend of adventure.players.values()) if (friend !== player && !isDown(adventure, friend) && gap(friend, player) <= AID_REACH.tiles) giveAid(adventure, friend, aid, 1, piece.efficacy);
+});
+/** An arrow makes every friend faster whom it passes on its way from one spot to the next, and flies on. passed: whom it met already. */
+export function aidOnWay(adventure: Adventure, player: Player, from: { x: number; z: number }, to: { x: number; z: number }, passed: Set<Player>) {
+  const piece = buildOf(adventure, player).slots.weapon, aid = piece?.friends && aidFrom(piece.item);
+  if (!aid) return;
+  const long = gap(from, to), dir = Math.atan2(to.x - from.x, to.z - from.z), reach = HELPING.wide;
+  for (const friend of adventure.players.values()) {
+    if (friend === player || passed.has(friend) || isDown(adventure, friend)) continue;
+    const { on, off } = alongLine(friend.x - from.x, friend.z - from.z, dir);
+    if (on < -reach || on > long + reach || off > reach) continue;
+    passed.add(friend); giveAid(adventure, friend, aid, 1, piece.efficacy);
+  }
+}
+
 /** What a whole combo heals. */
 const comboOf = (piece: SlotBuild) => staffOf(piece.item)?.pulses.reduce((sum, p) => sum + p.heals, 0) ?? HELPING.twirl;
 /** So that a hit on several enemies counts once. */
@@ -49,7 +83,9 @@ STRUCK.push((adventure, { player, move }) => {
   const last = (piece.item === 'bloom_staff' ? staffOf(piece.item)!.pulses.length : piece.item in WEAPONS ? WEAPONS[piece.item as keyof typeof WEAPONS].moves.length : 0) - 1;
   if (move !== last || [...adventure.players.values()].some(p => p !== player && !isDown(adventure, p) && gap(p, player) <= HELPING.near)) return;
   helped.set(player, adventure.now);
+  const aid = aidFrom(piece.item);
+  if (aid) { giveAid(adventure, player, aid, HELPING.alone, piece.efficacy); return; }
   heal(adventure, player, player, comboOf(piece) * HELPING.alone * powerOf(piece) * grandOf(adventure, player).power, 'helping', piece);
 });
 
-export const helping: Feature = { gear: true };
+export const helping: Feature = { gear: true, left(_, player) { endAids(player); } };

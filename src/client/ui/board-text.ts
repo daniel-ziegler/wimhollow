@@ -20,7 +20,7 @@ import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
 import { elementShort } from './element-text';
 import { SPIRIT } from '../../rules/spirit';
-import { HELPING } from '../../rules/helping';
+import { AID_REACH, aidFrom, AIDS, HELPING } from '../../rules/helping';
 import { TAG_NAMES } from './tags';
 
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
@@ -102,6 +102,14 @@ export function bothOf(piece: SlotBuild): string {
 }
 /** Whether it would heal friends without a Helping Hand too. */
 const mendsAlready = (piece: SlotBuild) => livens(piece) && staffOf(piece.item) !== null;
+/** What a weapon with a Helping Hand does for friends. */
+export function helpText(item: ItemId): string {
+  const aid = aidFrom(item);
+  if (!aid) return 'also heals friends';
+  const much = AIDS[aid].much, lasts = `for ${seconds(AIDS[aid].lasts)}`;
+  if (aid === 'quick') return `arrows that pass friends give them ${signed(much)} Speed ${lasts}`;
+  return `last hit gives friends within ${AID_REACH.tiles} tiles ${aid === 'guard' ? `${signed(-much)} damage taken` : `${signed(much)} damage`} ${lasts}`;
+}
 /** What one patch does to this piece. It goes on after the ability's name: "Dash (Space)" and "heals you …", or ": +20% damage". */
 function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string {
   // Health that a pendant gives bit by bit is always the same much, so nothing raises it. Stolen life goes along with the damage.
@@ -121,7 +129,7 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
   // Boots without a pendant have only their speed.
   const all = wornIn(item) !== 'boots' || element;
   if (change.efficacy && all) said.push(`${signed(change.efficacy)} Efficacy`);
-  if (change.friends) return `: also heals friends${mendsAlready(piece) ? `, for ${signed(HELPING.life - 1)} more` : ''}, ${signed(change.stronger ?? 0)} damage`;
+  if (change.friends) return `: ${helpText(item)}${mendsAlready(piece) ? `, for ${signed(HELPING.life - 1)} more` : ''}, ${signed(change.stronger ?? 0)} damage`;
   if (change.stronger && all) said.push(`${signed(change.stronger)} ${both}`);
   if (change.quicker) said.push(`${signed(change.quicker)} ${energyIn(item) ? 'energy each second' : 'speed'}`);
   if (change.bigger && all) said.push(`${signed(change.bigger)} range`);
@@ -242,7 +250,7 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
   if (info.passes) return 'No effect: point a charm at it, and its own arrow at a piece you wear.';
   if (full) return `No effect: ${name || 'that piece'} takes no more patches.`;
   if (at && PIECES[placed.item]?.change && ['mosquito', 'stag_beetle', 'lucky_penny', 'spinning_top', 'grasshopper', 'hand_mirror', 'prize_pumpkin'].includes(placed.item)) return `No effect: it only helps a main hand.`;
-  const only = ({ rain_barrel: 'pendant', kettle_drum: 'pendant', blood_thistle: 'pendant', swallow: 'boots', full_moon: 'main hand', helping_hand: 'staff' } as { readonly [I in ItemId]?: string })[placed.item];
+  const only = ({ rain_barrel: 'pendant', kettle_drum: 'pendant', blood_thistle: 'pendant', swallow: 'boots', full_moon: 'main hand', helping_hand: 'staff, sword, hammer or bow' } as { readonly [I in ItemId]?: string })[placed.item];
   if (only) return `No effect: point its arrow at your ${only}.`;
   if (!at) return `No effect: point its arrow at ${placed.item === 'sun_button' ? 'gear or a patch' : 'a piece you wear'}.`;
   if (info.copies) return `No effect: it needs a charm behind it that helps ${name}.`;
