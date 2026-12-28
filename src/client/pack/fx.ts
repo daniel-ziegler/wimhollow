@@ -147,6 +147,8 @@ export class Effects {
   }
   /** One spark that floats up. */
   spark(e: Element, { x, z }: Spot) { const a = Math.random() * 6.283, v = 0.6 + Math.random() * 1.6; this.field.ember({ x, y: 0.4, z }, Math.sin(a) * v, 1.5 + Math.random() * 2.5, Math.cos(a) * v, 1.3 * LOOK[e].embers ** 0.3); }
+  /** One small spark that drifts up from here. */
+  glint({ x, y, z }: End) { const a = Math.random() * 6.283; this.field.ember({ x, y, z }, Math.sin(a) * 0.25, 0.5 + Math.random() * 0.5, Math.cos(a) * 0.25, 0.55); }
   /** Only the flying pieces. */
   shatter(x: number, z: number, dir: number, size = 1.6) { this.slivers.burst(x, 0.6, z, dir, size, 16); }
   /** Light for this one frame. */

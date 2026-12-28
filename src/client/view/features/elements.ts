@@ -11,7 +11,11 @@ import { POWERS, type Foe } from '../../makings/matter';
 import { looseOnly, mixOf } from '../../makings/mix';
 import { ARC } from '../../pack/arc';
 import type { Element } from '../../pack/look';
-import { Coat, edges, oneFlame, Trails } from '../../pack/edge';
+import { LOOK } from '../../pack/look';
+import { burningArrows } from '../../pack/arrow-fire';
+import type { FlameBox } from '../flame-box';
+import { kinOf } from '../../../rules/features/combat';
+import { arrowFire, Coat, edges, oneFlame, Trails } from '../../pack/edge';
 import { Field } from '../../pack/field';
 import { Effects } from '../../pack/fx';
 import { Ripples } from '../../pack/ripples';
@@ -243,6 +247,8 @@ class ElementScene implements Scene {
     }
     this.stars.count = n; this.stars.visible = n > 0; if (n) this.stars.instanceMatrix.needsUpdate = true;
   }
+  /** The flames of burning arrows. Where these are is asked for as late as the fire is drawn. */
+  private readonly arrows = arrowFire(); private readonly tips = (box: FlameBox) => this.arrows.place(burningArrows.get(this.game) ?? [], box);
   /** What is on the blades, and what they leave in the air. */
   private people(now: number, ms: number) {
     const { game, elements } = this, seconds = ms / 1000;
@@ -255,6 +261,8 @@ class ElementScene implements Scene {
       const blade = this.bladeOf(id), busy = this.fight.busy(id, now); blade.roused += (Number(busy) - blade.roused) * (1 - Math.exp(-seconds * (busy ? 32 : 5)));
       for (const e of all) this.edge(person, e, blade.roused, now, ms);
     }
+    const lit = !!burningArrows.get(game)?.length; if (lit !== this.fire.burning.has(this.tips)) { if (lit) { this.fire.burning.add(this.tips); this.fire.scene.add(this.arrows.mesh); } else { this.fire.burning.delete(this.tips); this.fire.scene.remove(this.arrows.mesh); } }
+    if (lit) this.arrows.frame(now);
     this.fire.frame(now);
   }
   private bladeOf(id: number) {
@@ -272,7 +280,13 @@ class ElementScene implements Scene {
     const { wears } = POWERS[e], item = wielded.get(person.id)?.item;
     if (wears && item && isWeapon(item)) { if (!blade.air) this.group.add((blade.air = new Carried(airOf(this.game))).group); blade.air.frame(wears, person.id, roused, stopped ? 0 : ms, tintOf(item, e)); } else blade.air?.end();
     if (pose?.blade && (!wears || wears.shines)) pose.blade = { ...pose.blade, glow: Coat.glow(e) * (0.1 + 0.9 * roused), light: Coat.light(e) };
-    if (looseOnly(e)) { blade.coat.frame(null, now, person.id, shown, 0, 0); blade.trails.frame(stopped ? 0 : ms, now, shown, 0); return; }
+    // A bow doesn't burn itself, only its arrows do (bow.ts). It has a faint glow, and now and then a small spark comes off it.
+    const held = wielded.get(person.id), bow = e === 'fire' && !!held && kinOf(held.item) === 'willow_bow';
+    if (bow) {
+      if (pose?.blade) pose.blade = { ...pose.blade, glow: 0.3 + 0.08 * Math.sin(now / 420), light: LOOK[e].middle };
+      if (held.drawn >= 1 && ms > 0 && Math.random() < ms * 0.0022) this.use(e, 900).glint(held.joint.localToWorld(PLACE.set(0, (Math.random() - 0.5) * 1.1, 0)));
+    }
+    if (looseOnly(e) || bow) { blade.coat.frame(null, now, person.id, shown, 0, 0); blade.trails.frame(stopped ? 0 : ms, now, shown, 0); return; }
     const on = blade.coat.frame(e, now, person.id, shown, roused, stopped ? 0 : ms, this.fight.swings.get(person.id)?.move);
     if (on) { const power = Math.max(0.4 * roused, 0.8 * on.wake); if (power > 0.02) this.use(e, 0).gleam(on, power); }
     for (const { power, ...at } of blade.trails.frame(stopped ? 0 : ms, now, shown, pose?.turn ?? shown.facing)) this.use(e, 0).gleam(at, power);
