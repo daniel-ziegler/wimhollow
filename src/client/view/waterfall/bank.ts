@@ -22,6 +22,7 @@ export function heights() {
   return map;
 }
 
+const middle = fallsAt(0, 0);
 export const HILL = { HILL: '' };
 export const HIGH_GLSL = /* glsl */`uniform sampler2D uHigh; uniform vec2 uHighFrom; float high(vec2 p) { return textureLod(uHigh, (p - uHighFrom)/${ACROSS}., 0.).r; }`;
 /** Needs the paint's `ns` and `hash`. */
@@ -40,7 +41,10 @@ vec3 cliff(vec3 c, vec2 p, float h) { float e = .12; vec2 up = vec2(high(p + vec
   if (foot < .3 + rag) tone = min(tone, dim*.98); if (foot < .14 + rag*.7) tone = dark*.95;
   return c*tone; }
 /** The ground's color there: grass on a slope, or bare earth where it is steep. */
-vec3 banked(vec3 c, vec2 p, float h, float stroke) { float steep = steepness(p) + (ns(p*2.) - .5)*.45 + stroke*.12; if (steep <= 1.6) return c*sloping(p);
+vec3 banked(vec3 c, vec2 p, float h, float stroke) { float steep = steepness(p) + (ns(p*2.) - .5)*.45 + stroke*.12;
+  // Beside the arm around the rock no grass is left on the small steps in the earth.
+  vec2 f = p - uHighFrom - vec2(${(middle.x - WEST).toFixed(3)}, ${(middle.z - NORTH).toFixed(3)}); f = vec2(dot(f, vec2(.7431, -.6691)), dot(f, vec2(.6691, .7431))); if (h > .05 && abs(f.x - 2.4) < .85 && abs(f.y + 2.65) < 1.) steep = max(steep, 2.);
+  if (steep <= 1.6) return c*sloping(p);
   vec2 q = vec2(dot(p, vec2(.743, -.669)), dot(p, vec2(-.669, -.743))); float layer = h*4.2 + (ns(q*vec2(1.1, .5)) - .5)*1.6, row = fract(layer) + 2.*step(ns(q*vec2(1.7, 4.)), .82);
   vec3 earth = mix(vec3(.235, .135, .105), vec3(.29, .175, .125), step(.5, ns(q*vec2(1.4, 2.6) + 7.))); earth *= mix(1., .72, step(row, .16)); earth *= mix(1., .6, step(steep, 1.78)); return cliff(earth, p, h)*max(sloping(p), vec3(.74, .76, .82)); }
 `;

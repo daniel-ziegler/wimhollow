@@ -5,6 +5,7 @@ import { rightOf } from '../../rules/clicks';
 import { SPIRIT } from '../../rules/spirit';
 import { picture } from './pictures';
 import { rightArt } from './right-art';
+import { rightKnown } from './right-known';
 import './slot-waits.css';
 
 const mouse = (button: string) => `<svg viewBox="0 0 20 26" aria-hidden="true"><path d="${button}" fill="#f0634a"/><path d="M10 2a7 7 0 0 1 7 7v8a7 7 0 0 1-14 0V9a7 7 0 0 1 7-7ZM10 2v9M3 11h14" fill="none" stroke="#1d1830" stroke-width="2.4"/></svg>`;
@@ -16,7 +17,7 @@ const SIGNS = '<i class="wait"></i><b class="left" aria-hidden="true"></b><i cla
 /** Whether there is anything to press the right button for. A shield is held up. */
 export const hasRight = (item: ItemId | null): item is ItemId => item !== null && (rightOf(item) !== null || itemInfo(item).shield === true);
 /** With the newer kind of gear: the right click of a main hand, a round sign beside its slot. It alone shows the wait, because the left click always works. */
-export const rightSign = (item: ItemId | null) => (SPIRIT.on && hasRight(item) ? `<div class="right"><div class="right-click" role="img" data-tip="right-${item}" aria-label="Right click: ${rightOf(item)?.says ?? 'Hold to block.'}">${rightArt(item)}${SIGNS}${LOCK}<kbd aria-hidden="true">${KEYS.offhand}</kbd></div></div>` : '');
+export const rightSign = (item: ItemId | null) => (SPIRIT.on && hasRight(item) ? `<div class="right"><div class="right-click" role="img" data-tip="right-${item}" aria-label="${rightKnown() ? `Right click: ${rightOf(item)?.says ?? 'Hold to block.'}` : 'Locked: needs a pendant'}">${rightArt(item)}${SIGNS}${LOCK}<kbd aria-hidden="true">${KEYS.offhand}</kbd></div></div>` : '');
 /** The same picture and wait on the round button for fingers. */
 export const buttonSigns = (item: ItemId, slot: 'offhand' | 'pendant') => `${slot === 'offhand' && SPIRIT.on ? rightArt(item) : picture(item, false, true)}${SPIRIT.on ? SIGNS : ''}${slot === 'offhand' && SPIRIT.on ? LOCK : ''}`;
 
