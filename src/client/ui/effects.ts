@@ -1,7 +1,7 @@
 // What everything in the game does, as data for effect.ts, which turns it into lines. Nothing here is written for one item: it is read from the rules, so a new patch or a changed number has its tooltip by itself.
 // There are no texts here, only ids and numbers from the rules. tests/effects.test.ts checks that, and compares the numbers with a fight.
 import { ELEMENTALS, rulesFor, type Bend, type Hold } from '../../rules/elementals';
-import { AID_REACH, AIDS, aidFrom, HELPERS, helpOf, HELPING, LIVELY, type HelperId } from '../../rules/helping';
+import { aidBy, aidFrom, HELPERS, helpOf, HELPING, LIVELY, weakerOf, type AidId, type HelperId } from '../../rules/helping';
 import { MOMENT } from '../../rules/features/between';
 import { SHELTER } from '../../rules/features/combat';
 import { LIFE, LIGHTNING, THROW, TWICE } from '../../rules/features/elements';
@@ -113,24 +113,34 @@ export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlo
   return all;
 }
 /** What a weapon gives friends for a while, longer with its Efficacy. */
-function aidEffect(gives: keyof typeof AIDS, passes: boolean, efficacy = 1): Effect {
-  const { much, lasts } = AIDS[gives], does = stat(({ guard: 'taken', strong: 'both', quick: 'speed' } as const)[gives], gives === 'guard' ? -much : much);
-  return { when: passes ? 'passes' : 'finisher', does, lasts: lasts * efficacy, ...(passes ? { to: 'passed' } : { to: 'friends', within: AID_REACH.tiles }) };
+function aidEffect(item: ItemId, gives: AidId, efficacy = 1): Effect {
+  const { much, lasts, tiles } = aidBy(item, gives), passes = HELPERS.bow.items.some(bow => bow === item), does = stat(({ guard: 'taken', strong: 'both', quick: 'speed' } as const)[gives], gives === 'guard' ? -much : much);
+  return { when: passes ? 'passes' : 'finisher', does, lasts: lasts * efficacy, ...(passes ? { to: 'passed' } : { to: 'friends', within: tiles }) };
 }
 /** With no friend near, whoever holds it has no price to pay, or a little help for themselves. */
 const aloneEffect = (): Effect => ({ when: { alone: HELPING.near }, does: HELPING.lifts ? { k: 'nothing', free: true } : { k: 'share', part: HELPING.alone } });
-/** What the Helping Hand does for friends, a line for all kinds of weapons that do the same. */
-function helpEffects(on: Partial<Effect>): Effect[] {
-  const kinds = (Object.keys(HELPERS) as HelperId[]).filter(kind => HELPERS[kind].items.some(item => wearOf(item) === 'weapon')), same = new Map<string, HelperId[]>();
-  for (const kind of kinds) { const key = `${HELPERS[kind].gives} ${'passes' in HELPERS[kind]}`; same.set(key, [...same.get(key) ?? [], kind]); }
-  return [...[...same.values()].map((what): Effect => { const { gives } = HELPERS[what[0]!], passes = 'passes' in HELPERS[what[0]!]; return { ...on, what, ...(gives === 'heals' ? { does: { k: 'mends' }, to: 'friends' } : aidEffect(gives, passes)) }; }),
-    { ...on, items: LIVELY, with: 'life', does: stat('healing', HELPING.life - 1), to: 'friends' }];
+/** The kinds of weapons that `of` answers the same for, together. */
+function alike<T>(of: (item: ItemId) => T): { what: HelperId[]; same: T }[] {
+  const groups = new Map<string, { what: HelperId[]; same: T }>();
+  for (const what of Object.keys(HELPERS) as HelperId[]) {
+    const item = HELPERS[what].items.find(id => wearOf(id) === 'weapon');
+    if (!item) continue;
+    const same = of(item), key = JSON.stringify(same), group = groups.get(key);
+    if (group) group.what.push(what); else groups.set(key, { what: [what], same });
+  }
+  return [...groups.values()];
+}
+/** What the Helping Hand does for friends and what it costs, a line for all kinds of weapons that do the same. */
+function helpEffects(at: At): Effect[] {
+  return [...alike((item): Effect => { const aid = aidFrom(item); return aid ? aidEffect(item, aid) : { does: { k: 'mends' }, to: 'friends' }; }).map(({ what, same }): Effect => ({ at, what, ...same })),
+    { at, items: LIVELY, with: 'life', does: stat('healing', HELPING.life - 1), to: 'friends' },
+    ...alike(weakerOf).map(({ what, same }): Effect => ({ at, what, does: stat('damage', -same), bad: true })), aloneEffect()];
 }
 /** The same for one weapon, with its numbers. */
 function helpsWith(piece: SlotBuild): Effect[] {
   const { item, efficacy } = piece, aid = aidFrom(item), { heals = [] } = numbersOf(piece), last = heals.at(-1) ?? 0;
   if (!helpOf(item)) return [];
-  if (aid) return [aidEffect(aid, HELPERS.bow.items.some(bow => bow === item), efficacy)];
+  if (aid) return [aidEffect(item, aid, efficacy)];
   return [item === 'harvest_sickle' ? { when: 'finisher', does: { k: 'heal', much: last }, to: 'needs', within: SICKLE.reach } : item === 'storm_staff' ? { when: 'finisher', does: { k: 'heal', much: last }, to: 'friends' } : { does: { k: 'blows', each: heals, heals: true }, to: item === 'bloom_staff' ? 'friend' : 'friends' }];
 }
 /** What gear pays that lies where a patch has its red arrow. */
@@ -178,9 +188,7 @@ export function patchEffects(item: ItemId, rate: number | null = null): Effect[]
   if (conducts) all.push({ does: { k: 'conducts' } });
   if (change) {
     const always = probe(), only = onlyFor(always), what: What = only ?? (always.efficacy ? 'any' : 'gear'), on: Partial<Effect> = { at, what };
-    if (always.friends) all.push(...helpEffects({ at }));
-    all.push(...changeEffects(always, on, only));
-    if (always.friends) all.push(aloneEffect());
+    all.push(...(always.friends ? helpEffects(at) : changeEffects(always, on, only)));
     // What grows with something around it: once with one of each, and nothing else.
     all.push(...changeEffects(probe({ charms: 1 }), on).filter(() => !Object.keys(always).some(key => always[key as keyof Change])).map((e): Effect => ({ ...e, per: 'touching' })).slice(0, hasSome(probe({ charms: 1 })) ? undefined : 0));
     if (hasSome(probe({ empty: 1 })) && !hasSome(always)) all.push(...changeEffects(probe({ empty: 1 }), on).map((e): Effect => ({ ...e, per: 'pocket' })));
