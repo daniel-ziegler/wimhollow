@@ -2,7 +2,6 @@
 // Squares with room get a quiet warm tint, and all else stays as it is. Only what is right under the hand gets a clear outline, and a cross with a word why where it can't go, so that nothing depends on color alone.
 import type { ItemId } from '../../../rules/items';
 import { cellsOf, coveredBy, FIELD, fits, inField, keyOf, PATCH, pieceOf, pocketsFit, pocketsIn, type Board, type Cell } from '../../../rules/patchwork';
-import { TEST } from '../../address';
 import { tuned } from '../../tune';
 import { around } from '../kinds';
 
@@ -49,29 +48,40 @@ export function verdict(cells: readonly Cell[], is: 'fits' | 'idle' | 'no'): str
     + (no ? `<g transform="translate(${(x + 1) * Q - 6} ${y * Q + 6})"><circle r="12" fill="${BAD}" stroke="#fff8e6" stroke-width="2.5"/><path d="M-4 -4L4 4M4 -4L-4 4" fill="none" stroke="#fff8e6" stroke-width="3.5" stroke-linecap="round"/></g></g>` : '</g>');
 }
 // ---- the first patch ----
-const DONE = 'wimhollow-first-patch';
-let done = false;
-/** Whether this person still has to put their very first patch on. Links for testing always begin anew. */
-export const isFirst = (): boolean => { if (done) return false; if (TEST !== null) return true; try { return localStorage.getItem(DONE) === null; } catch { return true; } };
-export const wasFirst = () => { if (done) return; done = true; if (TEST === null) try { localStorage.setItem(DONE, 'yes'); } catch { /* private browsing */ } };
-
 const HAND = `<svg class="hand" viewBox="0 0 40 46" aria-hidden="true"><path d="M13 25V7a4 4 0 0 1 8 0v12l10 2.500a5 5 0 0 1 4 5.500l-1.500 9a8 8 0 0 1-8 7H20a8 8 0 0 1-6.500-3.500L5 28.500a3.800 3.800 0 0 1 5.500-5Z" fill="#fff6e0" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></svg>`;
-/** A hand that takes the first patch from the list to its square, again and again until somebody does it. */
+/** How long the arrow is shown, in milliseconds, when in that time it is whole, and when the patch leaves and gets there. */
+const SHOWS = 3800, DRAWN = 0.24, LEAVES = 0.32, THERE = 0.74;
+/** An arrow from a patch in the list to a pocket where it fits, and a hand that drags the patch along it. Once for each time that the page opens. */
 export class ShowsHow {
   private readonly over = document.createElement('div');
-  private drawn = '';
+  private left = false; private ends = 0; private drawn = '';
   constructor(private readonly page: HTMLElement) { this.over.className = 'shows-how'; this.over.hidden = true; this.over.setAttribute('aria-hidden', 'true'); page.append(this.over); }
-  hide() { if (this.over.hidden) return; this.over.hidden = true; this.over.replaceChildren(); this.drawn = ''; }
-  /** from, to: the middle of the button and of the square, on the screen. wide: how wide two squares are, as part of the page. */
+  /** The page has just opened. */
+  opens() { this.hide(); this.left = true; }
+  /** It has been seen, or they are doing it themselves. */
+  hide() { this.left = false; window.clearTimeout(this.ends); if (this.over.hidden) return; this.over.hidden = true; this.over.replaceChildren(); this.drawn = ''; }
+  /** from, to: the button and the middle of the square, on the screen. wide: how wide two squares are there. */
   show(picture: string, from: DOMRect, to: { x: number; y: number }, wide: number, waits: number) {
-    const page = this.page.getBoundingClientRect(), at = (x: number, y: number) => ({ left: `${((x - page.left) / page.width * 100).toFixed(2)}%`, top: `${((y - page.top) / page.height * 100).toFixed(2)}%` });
-    const a = at(from.left + from.width / 2, from.top + from.height / 2), b = at(to.x, to.y), now = JSON.stringify([picture, a, b, wide]);
+    if (!this.left) return;
+    const page = this.page.getBoundingClientRect(), size = page.width / this.page.offsetWidth || 1, a = { x: (from.left + from.width / 2 - page.left) / size, y: (from.top + from.height / 2 - page.top) / size }, b = { x: (to.x - page.left) / size, y: (to.y - page.top) / size }, now = JSON.stringify([picture, a, b, wide]);
     if (now === this.drawn) return;
     this.drawn = now; this.over.hidden = false;
-    this.over.innerHTML = `<div>${picture}${HAND}</div>`;
-    const moves = this.over.firstElementChild as HTMLElement;
-    moves.style.width = `${wide / page.width * 100}%`;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { Object.assign(moves.style, b); return; }
-    moves.animate([{ ...a, opacity: 0, offset: 0 }, { ...a, opacity: 1, offset: 0.14 }, { ...a, opacity: 1, offset: 0.24, easing: 'ease-in-out' }, { ...b, opacity: 1, offset: 0.68 }, { ...b, opacity: 1, offset: 0.86 }, { ...b, opacity: 0, offset: 1 }], { duration: 2800, delay: waits, iterations: Infinity, fill: 'backwards' });
+    // It bends upwards, or to the side where the way is steep, and ends just before the middle of the square.
+    const far = Math.hypot(b.x - a.x, b.y - a.y) || 1, bend = Math.min(far * 0.22, 90) * (b.x < a.x ? 1 : -1), mid = { x: (a.x + b.x) / 2 + (b.y - a.y) / far * -bend, y: (a.y + b.y) / 2 + (b.x - a.x) / far * bend };
+    const on = (t: number) => ({ x: (1 - t) ** 2 * a.x + 2 * t * (1 - t) * mid.x + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * t * (1 - t) * mid.y + t * t * b.y });
+    const back = Math.atan2(mid.y - b.y, mid.x - b.x), wing = (turn: number) => `${b.x + Math.cos(back + turn) * 20} ${b.y + Math.sin(back + turn) * 20}`, line = `M${a.x} ${a.y}Q${mid.x} ${mid.y} ${b.x} ${b.y}`, head = `M${wing(0.6)}L${b.x} ${b.y}L${wing(-0.6)}`;
+    this.over.innerHTML = `<svg class="arrow">${['under', 'over'].map(what => `<path class="${what} way" pathLength="1" d="${line}"/><path class="${what} head" d="${head}"/>`).join('')}</svg><div>${picture}${HAND}</div>`;
+    const moves = this.over.lastElementChild as HTMLElement, still = matchMedia('(prefers-reduced-motion: reduce)').matches, times = { duration: SHOWS, delay: waits, fill: 'both' } as const;
+    moves.style.width = `${wide / size}px`;
+    const at = (t: number) => { const { x, y } = on(t); return { left: `${x}px`, top: `${y}px` }; };
+    this.over.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }], times);
+    if (still) Object.assign(moves.style, at(1));
+    else {
+      const eased = (t: number) => t * t * (3 - 2 * t), steps = Array.from({ length: 17 }, (_, i) => i / 16), when = (t: number) => LEAVES + (THERE - LEAVES) * t;
+      moves.animate([{ ...at(0), offset: 0 }, ...steps.map(t => ({ ...at(eased(t)), offset: when(t) })), { ...at(1), offset: 1 }], times);
+      for (const way of this.over.querySelectorAll('.way')) way.animate([{ strokeDashoffset: 1, offset: 0 }, { strokeDashoffset: 1, offset: 0.04, easing: 'ease-in-out' }, { strokeDashoffset: 0, offset: DRAWN }, { strokeDashoffset: 0, offset: 1 }], times);
+      for (const tip of this.over.querySelectorAll('.head')) tip.animate([{ opacity: 0, offset: 0 }, { opacity: 0, offset: DRAWN - 0.04 }, { opacity: 1, offset: DRAWN }, { opacity: 1, offset: 1 }], times);
+    }
+    window.clearTimeout(this.ends); this.ends = window.setTimeout(() => this.hide(), SHOWS + waits);
   }
 }

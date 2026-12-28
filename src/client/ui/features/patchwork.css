@@ -59,7 +59,19 @@
 .patchwork .arrow.goes path { animation: goes .7s ease-in-out infinite alternate; }
 @keyframes goes { to { transform: translateX(6px); } }
 @media (prefers-reduced-motion: reduce) { .patchwork .arrow.goes path { animation: none; } }
+/* What its tooltip is about has a ring in the color of the tooltip, a thread leads there, and the rest steps back a little. After a click, all of that is yellow. */
+#hud #bag .patchwork .tray button.asked { outline: 4px solid #b99cff; outline-offset: -1px; background: var(--scrap-lit); }
+#hud #bag .patchwork .tray button.asked.on { outline-color: #ffc93d; }
+#hud .patchwork .field > :is(.thread, .ring) { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; --asks: #b99cff; }
+#hud .patchwork .field > .stays { --asks: #ffc93d; }
+.patchwork :is(.thread, .ring) path { fill: none; stroke: var(--ink); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+.patchwork :is(.thread, .ring) .over { stroke: var(--asks); stroke-width: 5; }
+.patchwork .thread .tab { fill: var(--asks); stroke-width: 3; }
+.patchwork .ring .under { stroke-width: 11.5; }
+.patchwork .ring .over { stroke-width: 7; }
+.patchwork .ring .glow { stroke: var(--asks); stroke-width: 30; opacity: .4; }
 .patchwork .veil { display: none; }
+.patchwork.tells .cloths:not(.links):has(.asked) .piece:not(.asked, .held) .veil { display: inline; opacity: .6; }
 .patchwork .links .piece:not(.linked, .held) .veil { display: inline; }
 .patchwork .seam.back { opacity: .3; }
 /* Why a patch that was just put on does nothing: a thread to what is in its way. */
@@ -81,6 +93,8 @@
 #hud .patchwork .now .tip-text :is(h2, p) { margin: 0; }
 #hud .patchwork .now .tip-text h2 { font-size: 1.05rem; }
 #hud .patchwork .now .tip-text p { font-size: .85rem; line-height: 1.25; }
+#hud .patchwork .now .when { color: #ffd98a; }
+#hud .patchwork .now .tip-text .when { color: #8a4a12; }
 .patchwork .does { flex: none; display: flex; gap: .5rem; }
 .patchwork .does[hidden] { display: none; }
 #hud #bag .patchwork .does button { min-height: 2.75rem; padding: .3rem 1.1rem; border: 2px solid var(--ink); border-radius: 1.4rem; background: var(--button); color: var(--ink); font: 600 1rem/1 Fredoka, sans-serif; }
@@ -95,6 +109,8 @@
 .patchwork .border:is(:hover, .held)::after { top: 0; height: 100%; opacity: 1; background: var(--button-top); }
 /* The search has the rest of the row of Undo and Redo. */
 #bag .patchwork .finds { border-color: var(--sewn2); background: #2a2548; color: var(--sewn2); flex: none; box-sizing: border-box; max-width: none; margin: -2.3rem 0 0 4.9rem; }
+/* In a narrower window, what is said about a patch stands beside Undo and Redo, so the search has a row of its own. */
+@container pane (max-width: 1179px) { #hud #bag .windowed .patchwork .finds { margin: 0; } }
 #hud#hud .patchwork .sum p span span { margin: 0; }
 
 /* The patches, with Undo and Redo above them in every layout. */
@@ -212,6 +228,9 @@
 .patchwork .shows-how[hidden] { display: none; }
 .patchwork .shows-how > div { position: absolute; translate: -50% -50%; aspect-ratio: 1; }
 .patchwork .shows-how svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.patchwork .shows-how path:is(.way, .head) { fill: none; stroke: var(--ink); stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; }
+.patchwork .shows-how path.over { stroke: #ffc93d; stroke-width: 8; }
+.patchwork .shows-how .way { stroke-dasharray: 1; }
 .patchwork .shows-how .hand { position: absolute; left: 54%; top: 56%; width: 34%; height: auto; }
 @media (prefers-reduced-motion: reduce) { #hud #bag .patchwork .tray .first { animation: none; } }
 /* Moving several things at once (patchwork-group.ts). */
