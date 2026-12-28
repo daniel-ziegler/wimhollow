@@ -15,6 +15,7 @@ import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
 import { coresOf } from './cores';
+import { fillMark, isLand, LAND, landMark, type LandLook } from './land-marks';
 import type { FeatureView, Scene } from './scene';
 import { PLOPS, shard } from './toad-fall';
 import { stretch, stripMesh } from './strip';
@@ -22,7 +23,7 @@ import { ToadFigure } from './toad-figure';
 
 const { corals, golds, woods } = COLORS;
 interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; }
-interface Ball { x: number; y: number; z: number; way: number; age: number; marks: THREE.Mesh[]; flat: FlatBall }
+interface Ball { x: number; y: number; z: number; way: number; age: number; /** How far away it comes down. */ far: number; marks: THREE.Mesh[]; flat: FlatBall }
 /** Burning ground, with the black patch under it. */
 interface Burn { x: number; z: number; age: number; lasts: number; radius: number; marks: THREE.Mesh[] }
 /** How much bigger its fireballs are than the ones that people throw, and those of the rain. */
@@ -99,13 +100,21 @@ function live(game: Game): Scene {
   const lay = (x: number, z: number, shapes: readonly [THREE.BufferGeometry, number, number, number][]) => shapes.map(([shape, color, opacity, size], i) => {
     const m = under(shape, flat(color, opacity), i - 6); m.userData.opacity = opacity; m.position.set(x, 0.05, z); m.scale.setScalar(size); m.visible = true; return m;
   });
+  /** Where fire comes down and where the wave of a smash is: what lands there, or plain circles. */
+  const mark = (look: LandLook, x: number, z: number, radius: number, plain: Parameters<typeof lay>[2]): THREE.Mesh[] => {
+    if (!LAND.on) return lay(x, z, plain);
+    const m = landMark(look, x, z, radius); group.add(m); return [m];
+  };
+  /** Where the smash that is coming will land, and how far its wave will go. */
+  let smash: { x: number; z: number; marks: ReturnType<typeof landMark>[] } | null = null;
+  const endSmash = () => { if (smash) lift(smash.marks); smash = null; };
   const lift = (marks: THREE.Mesh[]) => { for (const m of marks) { group.remove(m); (m.material as THREE.Material).dispose(); } };
   const dropBall = (id: number) => { lift(balls.get(id)?.marks ?? []); douse(balls.get(id)?.flat); balls.delete(id); };
   const dropRain = () => { for (const d of drops) { lift(d.marks); douse(d.flat); } drops.length = 0; };
   /** The small fires of the rain, which count down so that they never share a number with a big one. */
   let small = 0;
   const light = (id: number, x: number, z: number, age: number, r: number = TOAD.burn.radius, lasts: number = TOAD.burn.lasts) => {
-    burns.set(id, { x, z, age, lasts, radius: r, marks: lay(x, z, [[scorch, woods[0], 0.75, r], [scorch, corals[0], 0.7, r * 0.78], [rim, corals[3], 0.9, r]]) });
+    burns.set(id, { x, z, age, lasts, radius: r, marks: mark('scorch', x, z, r, [[scorch, woods[0], 0.75, r], [scorch, corals[0], 0.7, r * 0.78], [rim, corals[3], 0.9, r]]) });
   };
 
   /** Pieces of the shell are solid. All else is the same small stuff that flies off when anything is hit (bits.ts). */
@@ -149,7 +158,7 @@ function live(game: Game): Scene {
   const MUMBLES = ['Grrmbl…', 'Hrrmpf!', 'Mrrrgh…'];
   /** The last of its acts that was shown, and whether it has burst out of its shell. */
   let shown = '', mumbled = 0, burstOut = false;
-  const leave = () => { nudge.x = nudge.z = 0; thump = 9; if (toad) group.remove(toad.group); toad = null; news = null; fight.boss = null; shown = ''; words.visible = false; blows.length = 0; };
+  const leave = () => { nudge.x = nudge.z = 0; thump = 9; if (toad) group.remove(toad.group); toad = null; news = null; endSmash(); fight.boss = null; shown = ''; words.visible = false; blows.length = 0; };
   const place = (batch: Batch, list: THREE.Matrix4[]) => { if (!batch.group.parent) group.add(batch.group); batch.place(list); };
   const matrix = (x: number, y: number, z: number, way: number, size: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), way), new THREE.Vector3().setScalar(size));
 
@@ -165,19 +174,19 @@ function live(game: Game): Scene {
           news = m; heard = performance.now();
           break;
         case 'gone': if (news && actName(news.act) !== 'beaten') { burst('dust', news.x, 0.5, news.z, 26, 3, 2); burst('ember', news.x, 0.8, news.z, 14, 2.4); } leave(); break;
-        case 'ball': balls.set(m.id, { x: m.x, y: FLIES + 1, z: m.z, way: m.way, age: 0, flat: throwOne(m.x, FLIES + 1, m.z, m.way, BIG), marks: lay(...m.to, [[disc, corals[2], 0.3, TOAD.fire.blast], [rim, golds[3], 0.95, TOAD.fire.blast]]) }); break;
+        case 'ball': balls.set(m.id, { x: m.x, y: FLIES + 1, z: m.z, way: m.way, age: 0, flat: throwOne(m.x, FLIES + 1, m.z, m.way, BIG), far: Math.max(0.1, Math.hypot(m.to[0] - m.x, m.to[1] - m.z)), marks: mark('scorch', ...m.to, TOAD.fire.blast, [[disc, corals[2], 0.3, TOAD.fire.blast], [rim, golds[3], 0.95, TOAD.fire.blast]]) }); break;
         case 'burst': splinters.burst(m.x, 0.7, m.z, balls.get(m.id)?.way ?? 0, BIG); dropBall(m.id); light(m.id, m.x, m.z, 0); fire.wink({ x: m.x, y: 0.6, z: m.z }, 2.2); burst('dust', m.x, 0.2, m.z, 12, 3.6, 1.5);
           if (m.hit) fire.wrap(() => game.people.get(m.hit)?.shown ?? null);
           break;
         case 'burn': light(m.id, m.x, m.z, TOAD.burn.lasts - m.left); break;
         case 'drop': {
           const from = toad ? { ...toad.flameAt(staffAt) } : { x: m.x, y: 3, z: m.z }, r = TOAD.rain.radius;
-          drops.push({ x: from.x, y: from.y, z: from.z, from: { x: from.x, y: from.y, z: from.z }, to: [m.x, m.z], age: 0, flat: throwOne(from.x, from.y, from.z, 0, SMALL), marks: lay(m.x, m.z, [[disc, corals[2], 0.3, r], [rim, golds[3], 0.9, r]]) });
+          drops.push({ x: from.x, y: from.y, z: from.z, from: { x: from.x, y: from.y, z: from.z }, to: [m.x, m.z], age: 0, flat: throwOne(from.x, from.y, from.z, 0, SMALL), marks: mark('scorch', m.x, m.z, r, [[disc, corals[2], 0.3, r], [rim, golds[3], 0.9, r]]) });
           break;
         }
         case 'out': dropRain(); for (const id of [...balls.keys()]) dropBall(id); for (const b of burns.values()) b.age = Math.max(b.age, b.lasts - 0.4); for (const s of shocks) lift(s.marks); shocks.length = 0; break;
         case 'land':
-          if (actName(m.act) === 'smash') { gust(m.x, m.z, TOAD.smash.radius); burst('dust', m.x, 0.15, m.z, 22, 3.4, 1.7); shocks.push({ x: m.x, z: m.z, radius: TOAD.smash.radius, marks: lay(m.x, m.z, [[front, golds[3], 0.95, TOAD.smash.radius], [trail, corals[3], 0.5, TOAD.smash.radius]]) }); }
+          if (actName(m.act) === 'smash') { gust(m.x, m.z, TOAD.smash.radius); burst('dust', m.x, 0.15, m.z, 22, 3.4, 1.7); shocks.push({ x: m.x, z: m.z, radius: TOAD.smash.radius, marks: mark('front', m.x, m.z, TOAD.smash.radius, [[front, golds[3], 0.95, TOAD.smash.radius], [trail, corals[3], 0.5, TOAD.smash.radius]]) }); }
           else air.sweep({ x: m.x, z: m.z, y: 0.7, dir: at.facing, arc: TOAD.slash.arc, far: TOAD.slash.radius, deep: 0.5, tint: tintOfBody('wartlock', 'fire') }, performance.now());
           break;
         // It shows when the fist or blade gets there, which is a moment after the server decided.
@@ -237,7 +246,12 @@ function live(game: Game): Scene {
         if (words.visible) { const t = age / TOAD.grumble.lasts, paint = words.material as THREE.MeshBasicMaterial; words.position.set(at.x, 2.5 + t * 0.5, at.z); words.scale.setScalar(Math.min(1, 0.5 + t * 4)); paint.opacity = Math.min(1, (1 - t) * 4); }
         toad.shine(elapsed); toad.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
         if (!fight.frozen) toad.pose(act, age, act === 'walk' || act === 'dash' || act === 'double' ? Math.hypot(at.x - was.x, at.z - was.z) : 0, seconds);
-        if (act === 'smash' && age < TOAD.smash.lands) {
+        if (smash && (act !== 'smash' || age >= TOAD.smash.lands)) endSmash();
+        if (act === 'smash' && age < TOAD.smash.lands && LAND.on) {
+          const { radius, lands } = TOAD.smash, { reach } = TOAD.shock, [x, z] = news.aim;
+          if (!smash) { smash = { x, z, marks: [landMark('smash', x, z, radius), landMark('outer', x, z, reach, { from: radius })] }; group.add(...smash.marks); }
+          for (const m of smash.marks) { m.position.set(x, 0.06, z); fillMark(m, age / lands, Math.min(1, age / 0.15), age); }
+        } else if (act === 'smash' && age < TOAD.smash.lands) {
           const { radius } = TOAD.smash, [x, z] = news.aim, grown = Math.min(1, age / 0.15) * radius;
           for (const [mesh, size] of [[spot, grown], [full, radius * Math.min(1, age / TOAD.smash.lands)], [edge, grown], [outer, grown * TOAD.shock.reach / radius], [outerEdge, grown * TOAD.shock.reach / radius]] as const) { mesh.visible = age > 0.05; mesh.position.set(x, 0.06, z); mesh.scale.setScalar(size); }
         }
@@ -260,6 +274,7 @@ function live(game: Game): Scene {
         if (ball.age > 3) { dropBall(id); continue; }
         // It leaves the staff up high and comes down to where people are.
         ball.y = FLIES + Math.max(0, 1 - ball.age * 2.4) ** 2;
+        if (isLand(ball.marks[0])) fillMark(ball.marks[0], ball.age * TOAD.fire.speed / ball.far, Math.min(1, ball.age / 0.1), ball.age);
         const dir = new THREE.Vector3(ball.x - from.x, ball.y - from.y, ball.z - from.z).normalize();
         ball.flat.show(ball.x, ball.y, ball.z, ball.age, dir.lengthSq() ? dir : undefined); fire.glow(ball, 1.8); shed(fire, ball, dir, TOAD.fire.speed, seconds, BIG);
       }
@@ -267,6 +282,7 @@ function live(game: Game): Scene {
         const d = drops[i]!, t = (d.age += seconds) / TOAD.rain.falls, was = { x: d.x, y: d.y, z: d.z };
         // Up out of the staff and down on its spot.
         d.x = d.from.x + (d.to[0] - d.from.x) * t; d.z = d.from.z + (d.to[1] - d.from.z) * t; d.y = d.from.y * (1 - t) + 0.2 * t + 7 * t * (1 - t);
+        if (isLand(d.marks[0])) fillMark(d.marks[0], t, Math.min(1, d.age / 0.1), d.age);
         if (t < 1) {
           const dir = new THREE.Vector3(d.x - was.x, d.y - was.y, d.z - was.z), long = dir.length(); dir.normalize();
           d.flat.show(d.x, d.y, d.z, d.age, long ? dir : undefined); fire.glow(d, 0.9); shed(fire, d, dir, long / Math.max(seconds, 0.001), seconds * 0.5, SMALL);
@@ -279,7 +295,8 @@ function live(game: Game): Scene {
       for (let i = shocks.length - 1; i >= 0; i--) {
         const s = shocks[i]!, { reach, speed } = TOAD.shock, gone = (s.radius += speed * seconds) - reach;
         if (gone > 0.5) { lift(s.marks); shocks.splice(i, 1); continue; }
-        for (const m of s.marks) { m.scale.setScalar(Math.min(reach, s.radius)); (m.material as THREE.MeshBasicMaterial).opacity = m.userData.opacity * Math.min(1, 1 - gone / 0.5); }
+        if (isLand(s.marks[0])) fillMark(s.marks[0], 1, Math.min(1, 1 - gone / 0.5), 0, Math.min(reach, s.radius));
+        else for (const m of s.marks) { m.scale.setScalar(Math.min(reach, s.radius)); (m.material as THREE.MeshBasicMaterial).opacity = m.userData.opacity * Math.min(1, 1 - gone / 0.5); }
         // Earth thrown up along the front.
         if (gone < 0) for (let n = Math.ceil(seconds * 130); n > 0; n--) { const a = Math.random() * 6.283; air.bits?.scatter('dust', s.x + Math.sin(a) * s.radius, 0.1, s.z + Math.cos(a) * s.radius, 1, 1.6, 1.4); }
       }
@@ -287,7 +304,8 @@ function live(game: Game): Scene {
         const left = 1 - (b.age += seconds) / b.lasts;
         if (left <= 0) { lift(b.marks); burns.delete(id); continue; }
         fire.ground(b.x, b.z, b.radius, seconds, Math.min(1, left * 4));
-        for (const m of b.marks) (m.material as THREE.MeshBasicMaterial).opacity = m.userData.opacity * Math.min(1, left * 6);
+        if (isLand(b.marks[0])) fillMark(b.marks[0], 1, Math.min(1, left * 6), b.age);
+        else for (const m of b.marks) (m.material as THREE.MeshBasicMaterial).opacity = m.userData.opacity * Math.min(1, left * 6);
       }
       fire.update(seconds);
       const flown = splinters.step(seconds), some = flown.some(p => p.length > 0);

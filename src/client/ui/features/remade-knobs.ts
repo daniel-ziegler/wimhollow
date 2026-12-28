@@ -9,6 +9,7 @@ import { SNARE } from '../../../rules/features/kinds/netter';
 import { NET, ROCK } from '../../../rules/features/nets';
 import { PEAK, PEAKS } from '../../../rules/features/kinds/grumpeak';
 import { RARER } from '../../../rules/features/drops';
+import { LAND } from '../../view/features/land-marks';
 import { REMADE, remadeAnew, useRemade } from '../../../rules/features/kinds/remade';
 import { CHASE } from '../../../rules/features/kinds/thistle-cub';
 import { LURK } from '../../../rules/features/kinds/thistlurk';
@@ -72,10 +73,11 @@ const KNOBS: readonly Slider[] = [
 export const REMADE_KINDS: readonly ImpKind[] = ['cub', 'thistlurk', 'fleecer', 'moletain', 'oompaw', 'hive', 'imp', 'totter', 'whirl', 'bellstilt', 'netter'];
 export const remadeMoved = () => KNOBS.filter(isMoved);
 export const remadeWords = () => (REMADE.on ? inWords('', KNOBS) : ['The old versions of the enemies are on']);
-/** "on,cub.creep.5", for the address. */
-export const remadeText = () => [REMADE.on ? 'on' : 'off', ...remadeMoved().map(k => `${k.key}.${Number(k.get().toFixed(3))}`)].join(',');
+/** "on,circles,cub.creep.5", for the address. circles: where attacks land shows as plain circles. */
+export const remadeText = () => [REMADE.on ? 'on' : 'off', ...(LAND.on ? [] : ['circles']), ...remadeMoved().map(k => `${k.key}.${Number(k.get().toFixed(3))}`)].join(',');
 export function readRemade(text: string | null, on: boolean) {
   const [first, ...moves] = (text ?? '').split(',');
+  LAND.on = !moves.includes('circles');
   for (const one of moves) {
     const [kind, key, ...rest] = one.split('.'), value = Number(rest.join('.')), k = KNOBS.find(s => s.key === `${kind}.${key}`);
     if (k && rest.length && Number.isFinite(value)) k.set(Math.min(k.max, Math.max(k.min, value)));

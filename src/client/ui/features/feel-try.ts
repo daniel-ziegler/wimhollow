@@ -19,6 +19,7 @@ import { rankOf, TIER_IDS, TIERS, TRAIT_IDS, TRAITS, type TierId, type TraitId }
 import { REMADE_KINDS, readRemade, remadeKnobs, remadeMoved, remadeText, remadeWords } from './remade-knobs';
 import { useRarer } from '../../../rules/features/rarer';
 import { FIRST } from '../../../rules/features/bosses/alike';
+import { LAND } from '../../view/features/land-marks';
 import { REMADE, useRemade } from '../../../rules/features/kinds/remade';
 import { readThread, threadKnobs, threadMoved, threadMoves, threadWords } from './thread-knobs';
 import { readSpread, spreadKnobs, spreadMoved, spreadMoves, spreadWords } from './spread-knobs';
@@ -253,7 +254,8 @@ export function feelPage(app: App) {
   fresh.append(...REMADE_KINDS.map(kind => newOne(kind, () => upper(plainOf(kind).one), [['One', kind], ['Three', `${kind}*3`], ['With others', kind === 'cub' ? 'cub*2,hive,imp*2' : `${kind},imp*3`]])),
     newOne('bellwether', () => (REMADE.on ? 'Tollstorm, a giant' : 'Bellwether, a giant'), [['Fight it', 'bellwether']]));
   const unfoldNew = (f: Fresh | null) => { for (const [kind, fold] of folds) if (f?.remade) fold.open = f.remade === kind; };
-  fights.prepend(versions, fresh);
+  const lands = row('Where an attack lands', ...([true, false] as const).map(on => pressed(button(on ? 'Shows what lands' : 'Plain circles', () => { LAND.on = on; mark(); remember(); }), () => LAND.on === on))).part;
+  fights.prepend(versions, lands, fresh);
   // One attack by itself, from any of them, with the tier and traits picked above. Once more on the same one ends it.
   const shown = document.createElement('p');
   marks.push(() => { const { only } = crowd; shown.textContent = only ? `${attacksOf(only.of).find(([id]) => id === only.attack)![1].tip ?? ''} You can’t fall, and neither can it. Slow it down with the speeds at the bottom.`.trim() : ''; shown.hidden = !only; });

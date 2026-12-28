@@ -2,6 +2,8 @@
 
 Read this before you change an enemy, the Wartlock, weapons, health, the dash or the ending.
 
+**Where an attack lands** is drawn as what lands there, never as a plain circle: `view/features/land-marks.ts` for spots (cracks, scorched ground, a net, honey), `volt-marks.ts` for lightning, `strip.ts` for strips. A new one is a branch in the shader and a name in `LOOKS`. Its edge may only bite into the circle of the rules a little, never reach past it. For now only the combat lab shows them (`LAND.on`), with a switch under Enemies.
+
 **Health and weapons:** everyone starts with 100 health, shown as hearts of 20. `hurtPlayer(adventure, player, damage, dir, push)` takes health, `drainPlayer(adventure, player, damage)` takes it without a blow, like poison, and `growHealth(adventure, player)` gives one more heart for good. Which hearts show how much is in `rules/features/health.ts`. After 6 seconds without hitting or being hurt, health comes back fast, and until then by 1 every 2 seconds (`mends` in `HERO`). In Alpha 1.0 nothing comes back by itself during a fight: not in those 6 seconds, and not while an enemy is after someone or a boss fights near them (`hunted` in `combat.ts`). Weapons are in `WEAPONS` in `rules/features/combat.ts`: `weaponOf` says which one is worn in the main hand slot, so nobody has to hold it in the bar. A sword is worn on the back and drawn by itself to swing.
 
 **A dash doesn't interrupt a combo** (`Kept` in `rules/features/combat.ts`): whoever strikes up to `HERO.chain` after the dash goes on with the next blow, or the Finisher. The browser decides whether that was soon enough and says so with `on`, so that both count the same with a slow connection. A blow that the dash cut short counts as done.

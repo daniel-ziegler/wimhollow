@@ -28,6 +28,7 @@ import { elementsOf } from '../../elements';
 import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
+import { LAND } from './land-marks';
 import type { FeatureView, Scene } from './scene';
 import { bead, button, knot, needle, SeamantisFigure, wisp } from './seamantis-figure';
 import { SilkFigure } from './seamantis-silk';
@@ -52,6 +53,8 @@ const SIZE: Record<BossKind, { wide: number; out: number; high: number; make: ()
 };
 /** The silk bursts this long after she has begun to move in it, in seconds. */
 const BURSTS = 0.35, /** Above the grass of the mountain, which is a little uneven. */ OVER = 0.07, SEEN = 40, SIDES = 96;
+/** How many points the ring of the bell has, while it isn't a plain circle. */
+const TEETH = 24;
 /** Someone's shadow that stands up: the shape of a player, violet with a pale hem, a black face and bright eyes, so that nobody takes it for a friend or for a shadow on the ground. */
 function shadeShape() {
   const dark = { cloak: 0x6c4fb0, rim: 0xd9c4ff, scarf: 0xd9c4ff, ends: 0xb79bf0, skin: 0x241a3a, eye: 0xffffff, blush: 0x241a3a, nose: 0x241a3a, hood: outfitOf(0).hood } as const, parts = explorer(dark);
@@ -136,7 +139,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const bandOf = (mesh: THREE.Mesh, r: Ring, from: number, to: number) => {
     const p = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i <= SIDES; i++) {
-      const a = i / SIDES * Math.PI * 2, reach = reachOf(r, a, RAM.toll.reach, r.rocks), inner = Math.min(from, reach), outer = Math.min(to, reach);
+      const a = i / SIDES * Math.PI * 2, reach = reachOf(r, a, RAM.toll.reach, r.rocks);
+      // Jagged like the mark before it. The points that stick out are where it hurts.
+      const back = LAND.on ? 0.42 * Math.abs((i * TEETH / SIDES) % 1 - 0.5) * 2 : 0, inner = Math.min(from - back, reach), outer = Math.min(to - back, reach);
       p.setXYZ(i * 2, Math.sin(a) * inner, 0, Math.cos(a) * inner); p.setXYZ(i * 2 + 1, Math.sin(a) * outer, 0, Math.cos(a) * outer);
     }
     p.needsUpdate = true;
