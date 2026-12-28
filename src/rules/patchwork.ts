@@ -17,7 +17,7 @@ export type Arrow = readonly [cell: number, way: number];
 export interface Change { /** Multiplies everything good that the piece does, see EFFICACY in features/build.ts. */ efficacy?: number; stronger?: number; quicker?: number; bigger?: number; grudge?: number; twice?: true; mends?: true;
   /** Only for a main hand, see features/keen.ts: the part of its damage that it steals as life, its chance of a critical hit, and how much more it does to enemies who are almost beaten. */ steals?: number; crits?: number; finishes?: number;
   /** Also only for a main hand, see features/finale.ts: so many more blows at the end of its combo. grander: 1 for each of them, and more with Efficacy. */ finales?: number; grander?: number;
-  /** The same, see features/ways.ts. opens: the first hit out of a dash is the last one of the combo. mirrors: this part of each blow also lands behind them. giant: how much bigger the weapon itself is. */ opens?: true; mirrors?: number; giant?: number;
+  /** The same, see features/ways.ts. opens: the first hit out of a dash is the last one of the combo. mirrors: a ghost beside them does this part of each blow again. giant: how much bigger the weapon itself is. */ opens?: true; mirrors?: number; giant?: number;
   /** What a patch does with spirit energy, see features/energy.ts. For a pendant, holds: how much more it holds, and drums: Shift does more, 1 is as usual. For boots, drinks: energy for a dash through an enemy. bleeds: patches take health for the energy that is missing. For a main hand, brims: how much stronger it is while there is plenty. */ holds?: number; drums?: number; drinks?: number; brims?: number; bleeds?: true }
 /** What a charm sees around it. empty: free pockets beside it. charms: how many others touch it. */
 export interface Around { empty: number; charms: number; /** How many of each tag are active, see TAGS. */ tags?: Readonly<Record<Tag, number>>; /** How many of what it counts are in its area, see `counts`. */ seen?: number; /** It is turned over. */ over?: boolean }
@@ -181,8 +181,8 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   dragonfly: charm(two, [[1, R], [0, L]], () => ({ quicker: 0.15 })),
   pocket_watch: charm([[0, 0], [1, 0], [0, 1]], [], undefined, { cools: 0.25 }),
   grasshopper: charm(one, [[0, R]], () => ({ opens: true })),
-  hand_mirror: charm(two, [[1, R]], () => ({ mirrors: 0.5 })),
-  prize_pumpkin: charm(four, [[1, R]], () => ({ giant: 0.7, bigger: 0.5, stronger: 0.25, quicker: -0.2 })),
+  hand_mirror: charm(two, [[1, R]], () => ({ mirrors: 0.35 })),
+  prize_pumpkin: charm(four, [[1, R]], () => ({ giant: 0.45, bigger: 0.5, stronger: 0.25, quicker: -0.2 })),
   woodpecker: starter('hits'), crow_feather: starter('kills'), hedgehog: starter('hurt'),
   slingshot: answer('uses'), firecracker: answer('bursts'), snowball: answer('grows'), echo_shell: answer('echoes'), jam_jar: answer('stores', two),
   fireball_patch: caster('fireball'), bolt_patch: caster('bolt'), healing_patch: caster('heals'), knife_patch: caster('knives'),

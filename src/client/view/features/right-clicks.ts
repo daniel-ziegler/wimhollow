@@ -4,13 +4,13 @@ import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { HEAVY, heldFor, isHeld, SLAM, THROW, throwPace, type RightNews } from '../../../rules/features/right-clicks';
 import { BOW } from '../../../rules/features/bow';
+import { WEAPONS } from '../../../rules/features/combat';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { tuned } from '../../tune';
 import { harvestSickle } from '../gear/worn';
 import { Batch } from '../ink';
-import { onBlade, tipOf } from '../people';
 import { tintOf } from '../wind/looks';
 import { airOf, type RibbonPoint } from '../wind/wind';
 import type { FeatureView, Scene } from './scene';
@@ -20,9 +20,9 @@ const FLIES = tuned('harvest_sickle', 'Throw', { far: THROW.far, out: THROW.out,
   far: ['How far, in tiles', 2, 12], out: ['Speed on the way out, tiles a second', 4, 40], home: ['Speed on the way back, tiles a second', 4, 40], wide: ['How wide it hits, in tiles', 0.2, 2],
   size: ['Size', 0.5, 3], turns: ['Spins in a second', 0, 8], high: ['Height', 0.2, 1.4], trail: ['How much of the circle each end draws, degrees', 0, 180], strong: ['Strength of the trail', 0, 1],
 }, () => { const { far, out, home, wide } = FLIES; Object.assign(THROW, { far, out, home, wide }); });
-const SLAMS = tuned('bellringer', 'Charged slam', { full: SLAM.full, tap: SLAM.damage[0], most: SLAM.damage[1], ringTap: SLAM.ring[0], ringMost: SLAM.ring[1], stunTap: SLAM.stuns[0], stunMost: SLAM.stuns[1] }, {
-  full: ['Time to a full charge, ms', 200, 3000], tap: ['Damage of a tap, × the hit', 0.1, 2], most: ['Damage of a full charge, × the hit', 0.5, 4], ringTap: ['Ring of a tap, in tiles', 1, 8], ringMost: ['Ring of a full charge, in tiles', 2, 12], stunTap: ['Stun of a tap, ms', 0, 3000], stunMost: ['Stun of a full charge, ms', 0, 5000],
-}, () => { const s = SLAMS; Object.assign(SLAM, { full: s.full, damage: [s.tap, s.most], ring: [s.ringTap, s.ringMost], stuns: [s.stunTap, s.stunMost] }); });
+const SLAMS = tuned('bellringer', 'Jump slam', { far: SLAM.far, damage: WEAPONS.bellringer.special.damage, wide: SLAM.wide, ring: SLAM.ring, stuns: SLAM.stuns }, {
+  far: ['How far you jump, in tiles', 0, 8], damage: ['Damage', 5, 120], wide: ['How wide it hits, in tiles', 0.5, 5], ring: ['How far the ring goes, in tiles', 1, 10], stuns: ['Stun, ms', 0, 4000],
+}, () => { const { damage, ...more } = SLAMS; Object.assign(SLAM, more); (WEAPONS.bellringer.special as { damage: number }).damage = damage; });
 const SHOTS = tuned('willow_bow', 'Heavy shot', { full: HEAVY.full, tap: HEAVY.damage[0], most: HEAVY.damage[1], pushTap: HEAVY.push[0], pushMost: HEAVY.push[1], farTap: HEAVY.reach[0], farMost: HEAVY.reach[1], speed: BOW.heavy.speed, wide: BOW.heavy.wide }, {
   full: ['Time to a full draw, ms', 200, 3000], tap: ['Damage of a tap, × the hit', 0.1, 2], most: ['Damage of a full draw, × the hit', 0.5, 4], pushTap: ['Push of a tap', 0, 10], pushMost: ['Push of a full draw', 0, 20], farTap: ['Range of a tap, in tiles', 2, 20], farMost: ['Range of a full draw, in tiles', 4, 26], speed: ['Speed, in tiles for each second', 15, 120], wide: ['How far beside it still hits, in tiles', 0.1, 1.5],
 }, () => { const s = SHOTS; Object.assign(HEAVY, { full: s.full, damage: [s.tap, s.most], push: [s.pushTap, s.pushMost], reach: [s.farTap, s.farMost] }); Object.assign(BOW.heavy, { speed: s.speed, wide: s.wide }); });
@@ -89,7 +89,7 @@ function live(game: Game): Scene {
         if (!person || !isHeld(weapon) || heldFor(weapon, now - since) < 1) { full.delete(who); continue; }
         if (full.has(who)) continue;
         full.add(who); fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: 6 });
-        const at = person.pose && weapon === 'bellringer' ? onBlade(person.shown, { ...person.pose, turn: person.pose.turn ?? person.shown.facing }, tipOf(weapon) - 0.1, spot) : person.shown;
+        const at = person.shown;
         air.ring({ x: at.x, z: at.z, far: 0.9, from: 0.2, at: now, ends: now + 180, tint: tintOf(weapon, elementsOf(game).edges.get(who)) });
       }
       for (const who of full) if (!fight.charging.has(who)) full.delete(who);

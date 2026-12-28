@@ -10,6 +10,10 @@ export const FINALE = {
   power: 1,
   /** Reach and width, push, and how much longer the blade slows down in whoever it hits. */
   reach: 1.25, push: 1.5, stop: 1.6,
+  /** One that follows another flows out of it: no pause between them, this part of its wind-up and whirl is gone, and the one before it only swings out for this part of its usual time. */
+  blend: 0.3, follow: 0.4,
+  /** People have so much longer to go on with the second one, for a thrown shield that has to come back first. */
+  waits: 700,
   /** The most that one combo can have. */
   most: 3,
 };
@@ -17,7 +21,9 @@ export const FINALE = {
 export const WINDS = 0.78;
 
 /** A beam has no blow to whirl into, so it only gets stronger. */
-export const whirlOf = (weapon: string) => (weapon === 'bloom_staff' ? 0 : FINALE.whirl);
+export const whirls = (weapon: string) => weapon !== 'bloom_staff';
+/** How much longer the wind-up takes, which is `winds` without a whirl. nth: which finale. One that flows out of another can even take less. */
+export const whirlOf = (weapon: string, winds: number, nth: number) => (!nth || !whirls(weapon) ? 0 : nth > 1 ? FINALE.whirl - FINALE.blend * (winds + FINALE.whirl) : FINALE.whirl);
 /** How many times as much it does. nth: which one. much: the Efficacy of the Spinning Tops. */
 export const finalePower = (nth: number, much = 1) => (nth ? 1 + FINALE.power * nth * much : 1);
 export const finaleReach = (nth: number) => (nth ? FINALE.reach : 1);
