@@ -75,6 +75,8 @@ const GAP = 12, WIDE = 300;
 const FADES_MS = 300;
 /** How long the mouse has to get from something to a word in its tooltip, over whatever lies between and below, in milliseconds. */
 const REACHES_MS = 350;
+/** The defined word that this is on, if it is one. */
+const wordAt = (target: EventTarget | null) => ((target instanceof Element && target.closest<HTMLElement>('u[data-tip]')?.dataset.tip?.slice('word-'.length)) || null) as WordId | null;
 export class Tip {
   private readonly card = document.createElement('div');
   /** What it is about, and the panel around that. */
@@ -82,8 +84,10 @@ export class Tip {
   private panel: Element | null = null;
   /** Runs while it only shows for a moment. */
   private timer = 0;
-  /** Someone tapped a word in it, so it explains them all until it goes away. */
+  /** Someone tapped it, so it explains all of its words until it goes away. */
   private tapped = false;
+  /** The word that they tapped, if it was one. */
+  private tappedWord: WordId | null = null;
   /** The word in it that the mouse points at, or last did. */
   private word: WordId | null = null;
   /** Runs while the mouse may be on its way to a word. */
@@ -108,7 +112,7 @@ export class Tip {
     // A tap shows it until the next one. The press itself may draw everything again, so this waits for that.
     within.addEventListener('click', e => {
       if ((e.target as Element).closest('#tip .tip-do')) { this.act(); return; }
-      if (this.card.contains(e.target as Node)) { clearTimeout(this.timer); this.timer = 0; this.card.classList.remove('fades'); this.tapped = !this.tapped; this.fill(); return; }
+      if (this.card.contains(e.target as Node)) { clearTimeout(this.timer); this.timer = 0; this.card.classList.remove('fades'); this.tapped = !this.tapped; this.tappedWord = this.tapped ? wordAt(e.target) : null; this.fill(); return; }
       // Not for what a press only brought up under the finger.
       if ((e as PointerEvent).pointerType === 'mouse' || !(e.target as Element).closest('[data-tip]')) return; const { x, y } = e as PointerEvent; setTimeout(() => this.over(document.elementFromPoint(x, y)));
     });
@@ -161,7 +165,7 @@ export class Tip {
   /** mouse: it only just got there, so it may be on its way to a word. */
   private over(target: EventTarget | null, mouse = false) {
     if (target instanceof Node && this.card.contains(target)) {
-      const id = mouse && (target as Element).closest?.<HTMLElement>('u[data-tip]')?.dataset.tip?.slice('word-'.length) as WordId | undefined;
+      const id = mouse && wordAt(target);
       if (id && id !== this.word) { clearTimeout(this.reaching); this.reaching = 0; this.word = id; learned(); this.fill(); }
       return;
     }
@@ -183,7 +187,7 @@ export class Tip {
   private show(on: HTMLElement | null) {
     clearTimeout(this.timer); this.timer = 0; clearTimeout(this.reaching); this.reaching = 0;
     this.card.classList.remove('fades');
-    this.on = on; this.tapped = false; this.word = null; this.panel = on?.closest('[id]') ?? null;
+    this.on = on; this.tapped = false; this.tappedWord = null; this.word = null; this.panel = on?.closest('[id]') ?? null;
     this.fill();
   }
   private fill() {
@@ -192,7 +196,7 @@ export class Tip {
     if (this.card.hidden || !on) return;
     this.card.classList.toggle('small', on.closest('#hotbar, #worn') !== null);
     const text = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
-    this.card.innerHTML = item!.startsWith('word-') ? text : withWords(text, this.tapped || (this.word ?? false));
+    this.card.innerHTML = item!.startsWith('word-') ? text : withWords(text, this.tapped || (this.word ?? false), this.tappedWord);
     // Not in a short look, where a word would catch a blow.
     this.card.classList.toggle('points', !this.timer && !coarse() && this.card.querySelector('u[data-tip]') !== null);
     // What only holds for this one, such as how many of a patch are free.

@@ -9,7 +9,7 @@
 | `client/ui/effects.ts` | What states, patches, chains, Shift and Tags do, read from the rules |
 | `client/ui/item-effects.ts` | The same for weapons, right clicks, boots, food, tools, where materials come from, and traits of enemies |
 | `client/ui/item-class.ts` | The line below the name: "Bug · 1 pocket" |
-| `client/ui/words.ts` | The defined words. Every tooltip underlines them, and pointing at one explains it |
+| `client/ui/words.ts` | The defined words. Every tooltip underlines them, and pointing at one explains it. Holding C explains those that say what this item does, and no others |
 | `client/ui/stats.ts`, `numbers.ts` | The table of numbers and the strip with the hits of a combo, with everything attached |
 
 ## How a line is built
@@ -31,7 +31,8 @@
 | --- | --- |
 | On Hit | Every hit of a Combo, for each enemy it hits. The Finisher is a hit too, and so are right clicks |
 | Finisher | The last hit of a Combo |
-| On Trigger | The gear at the patch's green arrow did its thing: Finisher or Right Click (main hand), Dash, Shift or Perfect Block |
+| Special | Whatever triggers a patch at its green arrow: Finisher or Right Click (main hand), Dash (boots), Shift (pendant) or Perfect Block (shield). Something that is only about some of these names them instead |
+| On Trigger | The gear at the patch's green arrow used its Special, or another patch triggered it |
 | Hit 1, 2 | Only these hits of the Combo |
 | Held 0.9 s | The button was held that long |
 

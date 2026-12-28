@@ -17,7 +17,9 @@ export const FIREBALL = {
   /** From one to the next, in milliseconds. */
   every: 4000,
   /** Tiles a second, how far it goes, and how wide it is. */
-  speed: 10, range: 9, radius: 0.25,
+  speed: 14, range: 9, radius: 0.25,
+  /** It flies on into whatever it meets before it bursts: to the middle, but no further than this. */
+  into: 0.55,
   /** `damage` is for what it hits first, and `near` for whatever else is within `blast` of there. */
   damage: 14, near: 8, stagger: 10, push: 3, blast: 1.5,
 } as const;
@@ -35,13 +37,15 @@ export type FireballNews =
   /** Only to whoever threw it, where a board can make this quicker: ready again in so many milliseconds. */
   | { t: 'ready'; ms: number };
 
-interface Ball { id: number; by: Player; x: number; z: number; way: number; left: number; radius: number; /** How strong it is. */ part: number; /** What it is made of besides fire. */ own: readonly Element[] }
+interface Ball { id: number; by: Player; x: number; z: number; way: number; left: number; radius: number; /** Whom it is flying into. */ meets: ReturnType<typeof touched>; /** How strong it is. */ part: number; /** What it is made of besides fire. */ own: readonly Element[] }
 interface Spells { next: number; balls: Ball[]; ready: Map<string, number>; later: { at: number; run: () => void }[] }
 const worlds = new WeakMap<Adventure, Spells>();
 const spellsIn = (adventure: Adventure): Spells => worlds.get(adventure) ?? worlds.set(adventure, { next: 1, balls: [], ready: new Map(), later: [] }).get(adventure)!;
 const tell = (adventure: Adventure, news: FireballNews, to?: Player) => { adventure.news('fireball', { ...news }, to); };
 
 function burst(adventure: Adventure, ball: Ball, first: ReturnType<typeof touched>) {
+  // Something else may have beaten them on its last bit of the way.
+  if (first && 'kind' in first && first.state === 'dead') first = null;
   tell(adventure, { t: 'burst', id: ball.id, x: round(ball.x), z: round(ball.z) });
   if (adventure.gear) scorch(adventure, ball.by, ball, ball.way, first, ball.part, ball.own); else blast(adventure, ball.by, ball, ball.way, first, FIREBALL);
 }
@@ -51,17 +55,21 @@ function fly(adventure: Adventure, ball: Ball, far: number): boolean {
   // In small pieces, so that it can't pass through a thin wall or a small enemy.
   for (let parts = Math.ceil(far / 0.2), i = 0; i < parts; i++) {
     const long = Math.min(far / parts, ball.left), x = ball.x + Math.sin(ball.way) * long, z = ball.z + Math.cos(ball.way) * long;
-    if (adventure.land.stopsShot(x, z, 0.12)) { burst(adventure, ball, null); return false; }
+    if (adventure.land.stopsShot(x, z, 0.12)) { burst(adventure, ball, ball.meets); return false; }
     ball.x = x; ball.z = z; ball.left -= long;
-    const first = touched(adventure, ball, ball.radius);
-    if (first || ball.left <= 0.001) { burst(adventure, ball, first); return false; }
+    if (!ball.meets) {
+      const who = ball.meets = touched(adventure, ball, ball.radius);
+      // As far as it comes nearest to their middle.
+      if (who) ball.left = Math.max(0, Math.min(FIREBALL.into, (who.x - ball.x) * Math.sin(ball.way) + (who.z - ball.z) * Math.cos(ball.way)));
+    }
+    if (ball.left <= 0.001) { burst(adventure, ball, ball.meets); return false; }
   }
   return true;
 }
 
 /** One ball. An enemy or a wall right in front of them stops it at once. */
 export function send(adventure: Adventure, player: Player, way: number, bigger: number, part: number, own: readonly Element[] = []) {
-  const spells = spellsIn(adventure), far = FIREBALL.range * bigger, ball: Ball = { id: spells.next++, by: player, x: player.x, z: player.z, way, left: far, radius: FIREBALL.radius * bigger, part, own };
+  const spells = spellsIn(adventure), far = FIREBALL.range * bigger, ball: Ball = { id: spells.next++, by: player, x: player.x, z: player.z, way, left: far, radius: FIREBALL.radius * bigger, meets: null, part, own };
   tell(adventure, { t: 'ball', id: ball.id, by: player.id, x: round(ball.x + Math.sin(way) * START), z: round(ball.z + Math.cos(way) * START), way: round(way), far: round(far) });
   if (fly(adventure, ball, START)) spells.balls.push(ball);
 }

@@ -123,11 +123,11 @@
 .patchwork .bonuses dd { display: flex; flex-wrap: wrap; gap: .2rem .5rem; margin: 0; }
 .patchwork .gain { display: inline-flex; align-items: center; gap: .25rem; border-radius: .4rem; cursor: default; }
 .patchwork .gain i { width: 1.2rem; height: 1.2rem; }
-.patchwork .sum .for { flex: none; box-sizing: border-box; width: 1.2rem; height: 1.2rem; padding: .1rem; border: 1.5px solid var(--ink); border-radius: .35rem; }
-.patchwork .bonuses ul { display: flex; flex-direction: column; gap: .3rem; margin-bottom: 0; padding: 0; list-style: none; }
-.patchwork .bonuses ul li { display: flex; align-items: center; gap: .35rem; border-radius: .4rem; }
-.patchwork .bonuses ul i { flex: none; width: 1.4rem; height: 1.4rem; }
-.patchwork .sum :is(.worn > i, .bonuses i) :is(img, .no-picture) { display: block; width: 100%; height: 100%; object-fit: contain; }
+.patchwork .worn .chain { margin-top: .25rem; }
+.patchwork .sum .adds { display: flex; flex-direction: column; gap: .2rem; margin: .25rem 0 0; padding: 0; list-style: none; }
+.patchwork .sum .adds li { display: flex; align-items: center; gap: .35rem; border-radius: .4rem; }
+.patchwork .sum .adds i { flex: none; width: 1.4rem; height: 1.4rem; }
+.patchwork .sum i :is(img, .no-picture) { display: block; width: 100%; height: 100%; object-fit: contain; }
 /* An element: what counts for it, and its steps, lit once they are reached. */
 .patchwork .element { padding: .4rem .5rem .45rem; border: 2px solid var(--ink); border-radius: .6rem; background: color-mix(in srgb, var(--tag) 24%, #fffaf0); }
 .patchwork .element.waits { border-color: #cdb98f; background: none; }

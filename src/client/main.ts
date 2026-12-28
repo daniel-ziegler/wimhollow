@@ -358,7 +358,7 @@ const input = new Input({
     if (code === 'Escape' && menu.open) { menu.show(false); return; }
     if (!online || !loaded || lost.shown || colors?.isOpen || adventuring?.key(code)) return;
     // Escape closes whatever is open first, and only then opens the menu.
-    if (code === 'Escape' && !hud.tool) menu.show(true); else hud.key(code);
+    if (code === 'Escape' && !hud.tool) { if (!notes.escape()) menu.show(true); } else hud.key(code);
   },
   press(x, z) {
     if (!adventuring) return 'walk';

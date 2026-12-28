@@ -28,7 +28,9 @@ export const WORDS = {
   // What sets something off. Each of these words stands in WHENS in effect.ts too.
   on_hit: { name: 'On Hit', find: 'on hit', means: rule(`Every hit of a Combo, for each enemy it hits. The Finisher is a hit too.`, 'Right Clicks that hit count as well.') },
   finisher: { name: 'Finisher', find: 'finishers?', means: rule('The last hit of a Combo.', 'It happens on top of everything On Hit.') },
-  trigger: { name: 'On Trigger', find: 'on trigger|triggers?', means: rule('Happens when the gear at the patch’s green arrow does this:', `Main hand: ${WHENS.finisher} or ${WHENS.right}`, 'Boots: Dash', 'Pendant: Shift', 'Shield: Perfect Block', 'Another patch can trigger it too, with its yellow arrow.') },
+  // Everything that sets off a patch at its green arrow, and nothing else: whatever is only a part of this, such as the cooldown of the right click, says so itself.
+  special: { name: 'Special', find: 'specials?', capital: true, means: rule(`Main hand: ${WHENS.finisher} or ${WHENS.right}`, 'Boots: Dash', 'Pendant: Shift', 'Shield: Perfect Block') },
+  trigger: { name: 'On Trigger', find: 'on trigger|triggers?', means: rule('Happens when the gear at the patch’s green arrow uses its Special.', 'Another patch can trigger it too, with its yellow arrow.') },
   combo: { name: 'Combo', find: 'combos?', means: rule('All hits of a weapon in a row. The last one is the Finisher.', 'Hold the button to do them one after another.') },
   fight: { name: 'In Combat', find: 'in combat', means: rule(`From your first hit, given or taken, until ${time(FLOW.fight)} after the last one.`) },
   // What is on an enemy.
@@ -103,13 +105,15 @@ addEventListener('wheel', e => { if (e.ctrlKey && held && shows()) e.preventDefa
 
 /** Someone found out how, so no tooltip says it any more. */
 export function learned() { try { localStorage.setItem(KNOWN, 'yes'); } catch { /* private browsing */ } }
-/** A whole tooltip with its words underlined, and below it what they mean, or how to see that. open: someone tapped one, which explains them all. A single word: the mouse points at that one. */
-export function withWords(html: string, open: boolean | WordId = false): string {
-  const found = new Set<WordId>(), text = underlined(html, found);
-  if (!found.size) return text;
-  if (!open && !held) return known() && !matchMedia('(pointer: coarse)').matches ? text : `${text}<p class="words">${matchMedia('(pointer: coarse)').matches ? 'Tap an <u>underlined</u> word to see what it means.' : 'Point at an <u>underlined</u> word to see what it means, or hold <kbd>C</kbd> for all of them.'}</p>`;
-  if (typeof open === 'string' && !held) return `${text}<dl class="words"><div><dt>${WORDS[open].name}</dt><dd>${WORDS[open].means}</dd></div></dl>`;
-  // An explanation may use another of these words.
-  for (const id of found) underlined(WORDS[id].means, found);
-  return `${text}<dl class="words">${[...found].map(id => `<div><dt>${WORDS[id].name}</dt><dd>${WORDS[id].means}</dd></div>`).join('')}</dl>`;
+/** The line below the name, such as "Charm · 2 pockets · Unique". It says what sort of thing it is, not what it does. */
+const KIND = /(<p class="kind">[\s\S]*?<\/p>)/;
+/** A whole tooltip with its words underlined, and below it what they mean, or how to see that. open: someone tapped it, which explains them all. A single word: the mouse points at that one. tapped: the word under the finger, if there was one.
+ * All of them are those that say what it does. Words of an explanation aren't explained too, and those in the line below the name only when someone points at one or taps it. */
+export function withWords(html: string, open: boolean | WordId = false, tapped: WordId | null = null): string {
+  const found = new Set<WordId>(), beside = new Set<WordId>(), text = html.split(KIND).map((part, i) => underlined(part, i % 2 ? beside : found)).join('');
+  if (!found.size && !beside.size) return text;
+  const wanted = held || open === true ? [...new Set([...found, ...(tapped ? [tapped] : [])])] : open ? [open] : [];
+  if (wanted.length) return `${text}<dl class="words">${wanted.map(id => `<div><dt>${WORDS[id].name}</dt><dd>${WORDS[id].means}</dd></div>`).join('')}</dl>`;
+  const touch = matchMedia('(pointer: coarse)').matches;
+  return known() && !touch ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size ? ', or hold <kbd>C</kbd> for all of them' : ''}.`}</p>`;
 }

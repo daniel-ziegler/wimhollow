@@ -15,7 +15,7 @@ import { tuned } from '../../tune';
 import { willowArrow } from '../gear/worn';
 import { tintOf } from '../wind/looks';
 import { airOf } from '../wind/wind';
-import { flyingArc, type ArcOf } from '../wind/arc';
+import { DRAGS, flyingArc, type ArcOf } from '../wind/arc';
 import { MagicPetals, type Circle } from '../magic-petals';
 import { GLOWS } from './bow';
 import { FACING } from './combat';
@@ -28,7 +28,7 @@ function sliders<K extends string>(item: ItemId, part: string, own: Record<K, nu
 }
 const specialOf = (weapon: keyof typeof WEAPONS) => (WEAPONS[weapon] as { special: { damage: number; reach: number; ahead: number; push: number } } & Pick<Weapon, 'reach'>).special;
 sliders('thorn_sword', 'Leap', { far: LEAP.far, stops: LEAP.stops }, { far: ['How far, in tiles', 0.5, 7], stops: ['Room to the enemy, in tiles', 0.4, 2] }, ({ far, stops }) => { Object.assign(LEAP, { far, stops }); });
-const ARCS = sliders('moonsliver', 'Arc of wind', { damage: specialOf('moonsliver').damage, range: specialOf('moonsliver').reach, speed: ARC.speed, wide: ARC.wide, thick: 0.38, bends: 0.8 }, { damage: ['Damage', 0, 40], range: ['How far it flies, in tiles', 2, 12], speed: ['Speed, in tiles a second', 5, 40], wide: ['Width to each side, in tiles', 0.3, 3], thick: ['How thick it looks', 0.1, 1.2], bends: ['How much it bends', 0, 2] },
+const ARCS = sliders('moonsliver', 'Arc of wind', { damage: specialOf('moonsliver').damage, range: specialOf('moonsliver').reach, speed: ARC.speed, wide: ARC.wide, thick: 0.38, bends: 0.45, high: 1.6, lags: 0.8 }, { damage: ['Damage', 0, 40], range: ['How far it flies, in tiles', 2, 12], speed: ['Speed, in tiles a second', 5, 40], wide: ['Width to each side, in tiles', 0.3, 3], thick: ['How thick it looks', 0.1, 1.2], bends: ['How much it bends', 0, 2], high: ['How high its left end is, in tiles', 0.2, 3.5], lags: ['How far its left end stays behind, in tiles', 0, 2] },
   ({ damage, range, speed, wide }) => { Object.assign(specialOf('moonsliver'), { damage, reach: range }); Object.assign(ARC, { speed, wide }); });
 sliders('acorn_maul', 'Hook', { wide: HOOK.wide, ahead: specialOf('acorn_maul').ahead, to: HOOK.to }, { wide: ['How wide it grabs, in tiles', 0.5, 7], ahead: ['How far ahead it hooks in', 0.5, 6], to: ['How far in front of you they end up', 0.5, 3] }, ({ wide, ahead, to }) => { Object.assign(HOOK, { wide, to }); specialOf('acorn_maul').ahead = ahead; });
 const RAINS = sliders('ramhorn_bow', 'Rain of arrows', { wide: RAIN.wide, damage: specialOf('ramhorn_bow').damage, hits: RAIN.hits, every: RAIN.every, falls: RAIN.falls, many: 9, size: 0.85, clear: 0.7 }, {
@@ -92,8 +92,8 @@ function live(game: Game): Scene {
       const m = news as MoreRightNews, now = performance.now(), air = airOf(game);
       if (m.t === 'arc') {
         const flies = m.by === game.you ? arcs.find(a => a.guessed) : undefined, { x, z, dir, far, wide } = m;
-        if (flies) Object.assign(flies, { dir, far, wide, guessed: false });
-        else arcs.push({ x, z, dir, far, wide, at: now, seed: Math.random(), ...airOfArc(m.element) });
+        if (flies) Object.assign(flies, { dir, far, wide, guessed: false, stopped: far < specialOf('moonsliver').reach - 0.2 });
+        else arcs.push({ x, z, dir, far, wide, at: now, seed: Math.random(), stopped: far < specialOf('moonsliver').reach - 0.2, ...airOfArc(m.element) });
       } else if (m.t === 'hook') {
         const to = new THREE.Vector3(m.to[0], 0.12, m.to[1]), tint = tintOf('acorn_maul', m.element);
         const root = (who: number | null, x: number, z: number, i: number) => { const ribbon = new Ribbon(rootsOf(m.element)); ribbon.mesh.visible = false; group.add(ribbon.mesh); roots.push({ ribbon, at: now, from: to, who, end: new THREE.Vector3(x, 0.25, z), bends: (i % 2 ? 1 : -1) * (0.25 + (i * 0.37 % 1) * 0.3) }); };
@@ -158,10 +158,10 @@ function live(game: Game): Scene {
       arrows.material.opacity = RAINS.clear;
       const mine = fight.swings.get(game.you), me = game.people.get(game.you);
       if (mine?.weapon === 'bloom_staff' && mine.move && me && mine.at > blew) { blew = mine.at; blast(me.shown.x, me.shown.z, specialOf('bloom_staff').reach, edgeOf(game), now); }
-      // Your own doesn't wait for the server either. It leaves the blade in the middle of the slash.
-      if (mine?.weapon === 'moonsliver' && mine.move === WEAPONS.moonsliver.moves.length && me && mine.at > slashed && now >= whenOf(mine, WEAPONS.moonsliver.special.contact)) {
+      // Your own doesn't wait for the server either. The blade drags it off the ground, and lets go of it in the middle of the slash.
+      if (mine?.weapon === 'moonsliver' && mine.move === WEAPONS.moonsliver.moves.length && me && mine.at > slashed && now >= whenOf(mine, WEAPONS.moonsliver.special.contact - DRAGS)) {
         const { x, z } = me.shown, { dir } = mine; slashed = mine.at;
-        arcs.push({ x, z, dir, far: arcFar(game.land, x, z, dir, specialOf('moonsliver').reach), wide: ARC.wide, at: now, seed: Math.random(), ...airOfArc(edgeOf(game)), guessed: true });
+        arcs.push({ x, z, dir, far: arcFar(game.land, x, z, dir, specialOf('moonsliver').reach), wide: ARC.wide, at: whenOf(mine, WEAPONS.moonsliver.special.contact), seed: Math.random(), ...airOfArc(edgeOf(game)), guessed: true });
       }
       arcs = arcs.filter(a => flyingArc(airOf(game), a, ARC, ARCS, now));
       for (const [who, w] of worn) if (now > w.until + 200 || !game.people.has(who)) worn.delete(who);
