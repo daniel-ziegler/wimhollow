@@ -17,6 +17,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   mountain: 'world=gear&show=mountain',
   seamantis: 'world=gear&show=seamantis',
   bellwether: 'world=gear&show=bellwether',
+  // The very first patch, as people have it after the Seamantis.
+  'first-patch': 'first&wear=thorn_sword,leather_boots&bag=ladybird&say=Open the Patchwork (P) and put your first patch on.',
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
   house: 'show=house&quiet',
