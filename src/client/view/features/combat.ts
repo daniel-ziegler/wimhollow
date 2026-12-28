@@ -497,7 +497,7 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { body: [[-1.7, -0.1, 3.8, -1.4, 0, 0, 1, 0.3], [0.65, 0.34, 3.4, 1.7, 0, 0, 0.2, -1], [1.15, 0.36, 3.2, 1.7, 0, 0, 0.2, -1]], blade: [{ yaw: -2.85, elev: 0.02, wrist: 0, roll: Math.PI, far: 1.1 }, { yaw: 0.05, elev: 0.04, wrist: 0, roll: Math.PI, far: 1.5 }, { yaw: 0.95, elev: 0.2, wrist: 0, roll: Math.PI, far: 1.3 }], from: 238, for: 114, rest: 640, holds: 40, oomph: 1.35 },
   ],
   storm_staff: [
-    { flows: true, body: [[1, -0.06, 1.6, 0.9, 0, 0, 0, 0], [-0.6, 0.26, 4.2, -1.4, 0, 0, 0, 0], [-1.05, 0.2, 3.6, -1.5, 0, 0, 0, 0]], blade: [two(1.9, 0.55, [0.95, 0.4], 1.6), two(-1.2, -0.08, [-0.6, -0.12], 1.9), two(-2.2, 0, [-0.9, 0], 1.8)], from: 100, for: 130, rest: 420, holds: 130, oomph: 1.2 },
+    { flows: true, body: [[1, -0.06, 1.6, 0.9, 0, 0, 0, 0], [-0.6, 0.26, 4.2, -1.4, 0, 0, 0, 0], [-1.05, 0.2, 3.6, -1.5, 0, 0, 0, 0]], blade: [two(1.9, 0.9, [0.95, 0.5], 1.9), two(-1.2, -0.08, [-0.6, -0.12], 1.9), two(-2.2, 0, [-0.9, 0], 1.8)], from: 100, for: 130, rest: 420, holds: 130, oomph: 1.2 },
     // All others are in moves/storm-dance.ts. Here is only when they go.
     { flows: true, body: ACTED, blade: [two(2.9, 0, [0.7, -0.1]), two(2.9 + Math.PI * 2, 0, [0.5, 0]), two(2.9 + Math.PI * 2, 0, [0.5, 0])], from: 0, for: 340, rest: 700, holds: 230, oomph: 1.9 },
     { flows: true, body: ACTED, blade: [two(2.6, 0, [0.5, 1]), two(2.6 + Math.PI * 2, 0, [0.4, 1]), two(2.6 + Math.PI * 2, 0, [0.4, 1])], from: 0, for: 300, rest: 700, holds: 230, rings: true, oomph: 2.2 },

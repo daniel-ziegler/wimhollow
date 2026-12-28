@@ -122,6 +122,8 @@ function live(game: Game): Scene {
   let was = performance.now(); const crackled = new Map<number, number>();
   /** Whose blow with the Silver Staff has flashed already, and whose stab with the Silver Sword has sent its feather. */
   const struck = new WeakSet<object>();
+  /** How much wider than usual someone's bolt bursts. */
+  const wider = new Map<number, number>();
   const levels = new Map<number, { since: number; level: number }>(), spot = new THREE.Vector3();
   const ahead = (far: number, y: number) => (who: number, dir: number, x: number, z: number) => () => { const at = game.people.get(who)?.shown ?? { x, z }; return { x: at.x + Math.sin(dir) * far, y, z: at.z + Math.cos(dir) * far }; };
   /** Where the back end of someone's Silver Staff is while it points ahead, */
@@ -206,7 +208,7 @@ function live(game: Game): Scene {
           // n: 0 if it hit nobody, and otherwise 1 more than how far it was charged, from 0 to 10.
           if (!small || news.hits) fight.note({ t: 'lands', by, x, z, dir, n: news.hits ? 1 + Math.round(power * 10) * (small ? 0 : 1) : 0 }); break;
         }
-        case 'charge': if (by !== game.you) { if (news.on) fight.charging.set(by, now); else fight.charging.delete(by); } break;
+        case 'charge': if (news.on) wider.set(by, news.bigger ?? 1); if (by !== game.you) { if (news.on) fight.charging.set(by, now); else fight.charging.delete(by); } break;
         case 'wave': {
           const { dir, nth } = news, element = elementIn(by) ?? news.element;
           // A softer one runs after each.
@@ -270,7 +272,7 @@ function live(game: Game): Scene {
         if (person.holds !== 'storm_staff' || !person.pose) continue;
         // Only the one that jumps gets more enemies with each tick. Any other bolt grows at the back end, where it leaves, and ticks once, when it is full.
         const element = elementIn(who), level = jumpy(element) ? jumpsOf(much) : much >= 1 ? STORM.jumps : 0, had = levels.get(who); if (had?.since !== since) levels.set(who, { since, level: 0 }); else if (level > had.level) { had.level = level; fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: level === STORM.jumps ? 6 : level }); }
-        if (!jumpy(element)) { if (now - since > STORM.held * 0.5) { gather(person, much, now, -1); bolts.grows(onBlade(person.shown, person.pose, -0.95, spot), person.pose.turn ?? person.shown.facing, element, much, now); } continue; }
+        if (!jumpy(element)) { if (now - since > STORM.held * 0.5) { gather(person, much, now, -1); bolts.grows(onBlade(person.shown, person.pose, -0.95, spot), person.pose.turn ?? person.shown.facing, element, much, now); if (who === game.you) bolts.aims(person.shown, person.pose.turn ?? person.shown.facing, element, much, wider.get(who) ?? 1, glintIn(element), now); } continue; }
         if (now < (crackled.get(who) ?? 0)) continue;
         crackled.set(who, now + 95 - 55 * much); sparkAt(person, 1, 0.25 + 0.4 * much, 0.6 + 0.7 * much);
         // Once it is full, it wants to get out at the other end.

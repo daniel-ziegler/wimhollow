@@ -1,7 +1,8 @@
 // What the magic bolts of the Silver Staff look like (rules/features/magic-bolt.ts). Plain ones are a drop of silver light with a star in it. Any other is the ball that its element has everywhere (client/pack/fx.ts).
 // tiers.ts hears of them and keeps the staff itself, the glow and the sparkles.
 import * as THREE from 'three';
-import { BOLTS, grown } from '../../../rules/features/magic-bolt';
+import { BOLTS, CHARGED, grown, widthOf } from '../../../rules/features/magic-bolt';
+import { STORM } from '../../../rules/features/storm-staff';
 import type { TierNews } from '../../../rules/features/tier-news';
 import { clamp } from '../../../rules/numbers';
 import { elementsOf } from '../../elements';
@@ -22,6 +23,8 @@ type Halo = (color: number, strong: number) => THREE.Mesh;
 
 const LOOKS = tuned('storm_staff', 'Magic bolt', { size: 1.2, long: 1.9, spin: 1, glow: 0.6, sparkles: 60, ball: 1.15 }, { size: ['Size without an element', 0.3, 3], long: ['Length of its tail', 0.5, 5], spin: ['Spin of its star', 0, 4], glow: ['Glow around it', 0, 1.5], sparkles: ['Sparkles a second', 0, 200], ball: ['Size with an element', 0.3, 3] });
 for (const [name, way] of Object.entries(BOLTS)) if (way) knobsFor('storm_staff', name === 'none' ? 'Magic bolt: how fast' : `Magic bolt with ${name}: how fast`, way, { speed: ['Speed, tiles a second', 2, 40] });
+for (const [name, way] of Object.entries(BOLTS)) if (way?.bursts) knobsFor('storm_staff', name === 'none' ? 'Magic bolt: its burst' : `Magic bolt with ${name}: its burst`, way.bursts, { ...(!way.drags && { wide: ['How wide with a quick press, tiles', 0.3, 4] as const }), part: ['Damage to all others, as a part', 0, 1] });
+knobsFor('storm_staff', 'Magic bolt: how wide it bursts', CHARGED, { bursts: ['With a full charge, times as wide', 1, 4], drags: ['Shadow drags with a full charge, times as wide', 1, 4] });
 /** How high they fly, in tiles, and how long one takes to come out of the staff onto its way, in milliseconds. */
 const HIGH = 0.68, OUT = 90;
 const SILVER = [DAWN.body, DAWN.light, 0xffffff] as const, SPARKLES = [DAWN.light, DAWN.edge, 0xffffff];
@@ -52,7 +55,12 @@ export class MagicBolts {
   private readonly paints = SILVER.map(color => new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
   /** Those that grow on somebody's staff, as many as there are in this picture. */
   private readonly growing: THREE.Group[] = []; private grew = 0;
-  constructor(private readonly game: Game, private readonly group: THREE.Group, private readonly halo: Halo, private readonly twinkle: Twinkle, private readonly calm: () => boolean) {}
+  /** Around where yours will burst while you charge it. */
+  private readonly mark = new THREE.Group(); private marked = false;
+  constructor(private readonly game: Game, private readonly group: THREE.Group, private readonly halo: Halo, private readonly twinkle: Twinkle, private readonly calm: () => boolean) {
+    for (const shape of [new THREE.RingGeometry(0.955, 1, 72), new THREE.CircleGeometry(0.955, 72)]) { const mesh = new THREE.Mesh(shape.rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); mesh.renderOrder = 3; this.mark.add(mesh); }
+    this.mark.visible = false; group.add(this.mark);
+  }
 
   sample(): THREE.Object3D { return this.silver(); }
   private silver() {
@@ -84,15 +92,16 @@ export class MagicBolts {
     const { x, z, wide, met, hits, mended } = news, { news: { element, power, small, size }, dir } = one, imp = met ? fightOf(this.game).imps.get(met) : undefined;
     const last = { x: imp?.x ?? x, y: HIGH, z: imp?.z ?? z }, at = () => { const o = met ? fightOf(this.game).imps.get(met) : undefined; if (o) { last.x = o.x; last.z = o.z; } return last; };
     if (!element) {
-      for (let i = this.calm() ? 0 : hits ? 16 + Math.round(14 * power) : 7; i > 0; i--) { const a = Math.random() * 6.28, v = (1 + 2.6 * Math.random()) * (hits ? 1 + power : 0.6); this.twinkle({ x: last.x, y: HIGH, z: last.z, vx: Math.sin(a) * v, vy: 0.4 + 1.6 * Math.random(), vz: Math.cos(a) * v, at: now, lasts: 260 + 340 * Math.random(), size: 0.12 + 0.14 * Math.random() }, SPARKLES); }
-      if (hits) airOf(this.game).ring({ x: last.x, z: last.z, far: 0.9 + 0.9 * power, from: 0.2, at: now, ends: now + 200, tint: tintOf('storm_staff', null) });
+      for (let i = this.calm() ? 0 : Math.round((hits ? 16 : 7) * (1 + 1.5 * power)); i > 0; i--) { const a = Math.random() * 6.28, v = (1 + 2.6 * Math.random()) * wide; this.twinkle({ x: last.x, y: HIGH, z: last.z, vx: Math.sin(a) * v, vy: 0.4 + 1.6 * Math.random(), vz: Math.cos(a) * v, at: now, lasts: 260 + 340 * Math.random(), size: 0.12 + 0.14 * Math.random() }, SPARKLES); }
+      // One ring runs out to where it hits, and a stronger one stays further in.
+      for (const part of [1, 0.6]) airOf(this.game).ring({ x, z, far: wide * part, from: 0.2, at: now, ends: now + 130 + 40 * wide * part, tint: tintOf('storm_staff', null) });
     } else {
       const way = BOLTS[element as keyof typeof BOLTS], big = size / 0.3;
       elementsOf(this.game).drawn.push({ element, ms: 900, draw: fx => {
         // What it drags closes in from all around before it bursts there.
         if (way?.drags && !small) { fx.ring(element, x, z, wide, 0.25, 300); fx.ring(element, x, z, wide * 0.65, 0.2, 240); }
         fx.open(element, at, dir, small ? 0.6 : big, small ? 0.6 : Math.max(0.8, wide), []);
-        if (way?.bursts && !way.drags) { fx.ring(element, x, z, 0.3, wide, 260); fx.patch(element, x, z, grown(way.bursts.wide, power) * 0.6, 900); }
+        if (way?.bursts && !way.drags) { fx.ring(element, x, z, 0.3, wide, 260); fx.patch(element, x, z, wide * 0.6, 900); }
         const friend = mended ? this.game.people.get(mended) : undefined;
         if (friend) fx.strand(element, at, () => ({ x: friend.shown.x, y: 0.6, z: friend.shown.z }), { run: 170, stay: 160, go: 220, size: 1 + 0.5 * power });
       } });
@@ -109,7 +118,18 @@ export class MagicBolts {
     this.lay(own, at, dir, size * LOOKS.size, 0.35, now); this.shine(at, size, 0.4 + 0.6 * much);
     if (!this.calm() && Math.random() < 0.25 + 0.4 * much) { const a = Math.random() * 6.28, r = 0.45 + 0.35 * much; this.twinkle({ x: at.x + Math.sin(a) * r, y: at.y + (Math.random() - 0.3) * r, z: at.z + Math.cos(a) * r, vx: -Math.sin(a) * r * 3.4, vy: 0, vz: -Math.cos(a) * r * 3.4, at: now, lasts: 280, size: 0.13 }, SPARKLES); }
   }
+  /** Shows where the one that you charge will burst, and how wide: at the first enemy on its way, or where it ends. */
+  aims(from: { x: number; z: number }, dir: number, element: Element | null, much: number, bigger: number, color: THREE.ColorRepresentation, now: number) {
+    const way = BOLTS[(element ?? 'none') as keyof typeof BOLTS], wide = way ? widthOf(way, much) * bigger : 0; if (!way || !wide) return;
+    const far = STORM.reach * bigger, size = grown(way.size, much) * bigger, fight = fightOf(this.game); let on = 0.5, x = from.x, z = from.z;
+    for (; on < far; on += 0.15) { x = from.x + Math.sin(dir) * on; z = from.z + Math.cos(dir) * on; if (this.game.land.stopsShot(x, z, 0.1) || fight.nearest(x, z, size + 0.3)) break; }
+    this.marked = true; this.mark.position.set(x, 0.07, z); this.mark.scale.setScalar(wide);
+    const [line, inside] = this.mark.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[], full = much >= 1 && !this.calm() ? 0.15 * Math.sin(now / 70) : 0;
+    for (const { material } of [line!, inside!]) material.color.set(color);
+    line!.material.opacity = 0.45 + 0.35 * much + full; inside!.material.opacity = 0.07 + 0.09 * much;
+  }
   frame(now: number, ms: number) {
+    this.mark.visible = this.marked; this.marked = false;
     this.growing.forEach((own, i) => { own.visible = i < this.grew; }); this.grew = 0;
     for (const [id, one] of this.all) {
       const { news: { speed, far, size, element }, since } = one, age = now - since, on = Math.min(one.left, speed * ms / 1000);

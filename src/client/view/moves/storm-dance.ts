@@ -45,8 +45,8 @@ const DANCE: readonly Omit<Key, 'go'>[] = [
   // It lets go, hips first, into one whole turn of the body that never slows down in the middle, with the feet stepping around. The staff strikes as they come past the front, runs out, and is dragged along behind them.
   // On the way the hands slide down to its end, so that it reaches out long when it is whipped all the way around for the last blow.
   { at: 1280, spin: 0.62, rise: 0.16, hand: [-0.95, 0.08], far: 1.35, body: [-1.05, 0.24, 7, -0.6, 0, 0, 0, 0, 0.3], glow: 0.9 },
-  { at: 1330, spin: 1.15, rise: -0.08, hand: [-0.45, -0.08], far: 1.75, body: [-0.2, 0.34, 5.6, 1.6, 0, 0, 0, 0, 0.3], glow: 0.7, slide: 0.12 },
-  { at: 1390, spin: 1.85, rise: -0.02, hand: [0.1, 0], far: 1.7, body: [0.3, 0.24, 4.4, 0.3, 0, 0, 0, 0, 0.2], glow: 0.6, slide: 0.18 },
+  { at: 1330, spin: 1.15, rise: -0.08, hand: [-0.25, -0.08], far: 2.1, body: [-0.2, 0.34, 5.6, 1.6, 0, 0, 0, 0, 0.3], glow: 0.7, slide: 0.25 },
+  { at: 1390, spin: 1.85, rise: 0, hand: [0.8, 0], far: 2.1, body: [0.3, 0.24, 4.4, 0.3, 0, 0, 0, 0, 0.2], glow: 0.6, slide: 0.3 },
   { at: 1480, spin: 2.95, rise: 0.12, hand: [-0.35, 0.1], far: 1.55, body: [0, 0.18, 4.8, -1.5, 0, 0, 0, 0, 0.2], hop: 1, glow: 0.8, slide: 0.28 },
   { at: 1565, spin: 3.95, rise: 0.26, hand: [-0.8, 0.2], far: 1.5, body: [-0.55, 0.16, 5.8, 1, 0, 0, 0, 0, 0.2], hop: 2.5, glow: 1, slide: 0.36 },
   { at: 1630, spin: 4.8, rise: 0.22, hand: [-0.95, 0.12], far: 1.6, body: [-0.6, 0.24, 7, -0.6, 0, 0, 0, 0, 0.3], glow: 1, slide: 0.4 },
