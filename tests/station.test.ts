@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { COOKS, TEACHES } from '../src/rules/cooks';
-import { COOK_MS, DISH_IDS } from '../src/rules/dishes';
+import { COOK_MS, DISH_IDS, FLIP } from '../src/rules/dishes';
 import '../src/rules/features';
 import { hasRoom, setSkill, skillOf, writeBook } from '../src/rules/features/cooking';
 import { givenBack } from '../src/rules/features/given-back';
@@ -73,4 +73,11 @@ it('turns the chopping tables of before into their wood and stone, once', () => 
   const lies = () => [...s.adventure.thingsOf('loot')].map(t => [t.state.item, t.state.count]);
   givenBack.open!(s.adventure); givenBack.open!(s.adventure);
   expect([[...s.adventure.thingsOf('chopping_table')].length, lies()]).toEqual([0, [['branch', 6], ['stone', 2]]]);
+});
+it('makes a boosted dish likelier for a flip at the right moment only, and by its own cook', () => {
+  for (const [wait, item] of [[0, 'roasted_squash'], [FLIP.at, 'shining_roasted_squash'], [COOK_MS - 1, 'roasted_squash']] as const) {
+    const s = at(2, { bellsquash: 3 }); s.time.luck = 0.15;
+    s.cook(['bellsquash', 'bellsquash', 'bellsquash']); s.time.now += wait; s.send('cooking', { flip: s.fire().id }); s.send('cooking', { flip: 'x' }); s.done();
+    expect(s.bag()).toEqual({ [item]: 1 });
+  }
 });
