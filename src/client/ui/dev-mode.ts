@@ -1,4 +1,4 @@
-// The way into dev mode, and out of it, from inside the game: seven quick taps or clicks on the line at the top left that says who is here.
+// The way into dev mode, and out of it, from inside the game: seven quick taps or clicks on the title of the menu.
 // Nothing on the screen gives it away. It only hides and shows buttons, like ?dev: it is no lock, because the rules don't check it.
 import { query } from '../address';
 
