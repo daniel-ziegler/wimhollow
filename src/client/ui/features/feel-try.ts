@@ -255,7 +255,8 @@ export function feelPage(app: App) {
   fights.append(more('One attack at a time', shown, ...IMP_KIND_IDS.map(kind => shows(kind, upper(plainOf(kind).one))), ...GIANT_IDS.map(id => shows(id, GIANT_NAMES[id]))));
   const picks = <K extends 'weapon' | 'offhand' | 'pendant' | 'boots'>(key: K, title: string, all: readonly Feel[K][]) => {
     const { part, head } = row(title, ...all.map(item => {
-      const act = () => { bare.delete(key); wear({ ...wish, [key]: item }); };
+      // Its sliders too, also when it was already worn.
+      const act = () => { bare.delete(key); wear({ ...wish, [key]: item }); if (item) knobs.show(item); };
       return pressed(item ? pick(item, act) : none(act), () => feel[key] === item && !bare.has(key));
     }));
     marks.push(() => { const item = bare.has(key) ? null : feel[key]; head.textContent = `${title}: ${item ? ITEMS[item].name : 'None'}`; });
