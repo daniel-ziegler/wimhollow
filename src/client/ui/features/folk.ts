@@ -1,6 +1,7 @@
 // Talking to the moth or the heron: E next to one, or a click or tap on them. What they say is in a bubble over them, and below you write
 // whatever you like. Walking away ends it. What they tell, and who thinks of it, is up to rules/folk/.
 import { PRIZE, type FolkName } from '../../../rules/features/folk';
+import type { ItemId } from '../../../rules/items';
 import { SIT } from '../../../rules/folk/story';
 import type { FolkNews } from '../../../rules/folk/talks';
 import { TALK } from '../../../rules/talks';
@@ -45,7 +46,8 @@ export const folk: StartScreen = app => {
   bubble.id = 'folk-says'; bubble.hidden = true; bubble.setAttribute('role', 'status'); bubble.append(words);
   bar.id = 'folk-bar'; bar.hidden = true;
   bar.innerHTML = `<p id="folk-you"></p><div><input id="folk-text" name="folk-words" maxlength="${TALK.typed}" ${NO_FILL} enterkeyhint="send" aria-label="What you say" placeholder="Say something…"><button id="folk-say">Say</button></div><footer><button type="button" id="folk-sit">Sit down quietly</button><button type="button" id="folk-bye">Walk on</button></footer>`;
-  const leaves = new Leaves(), reunion = new Reunion(leaves, () => [...document.querySelectorAll<HTMLImageElement>('#hotbar img')].find(i => i.src === pictureUrl(PRIZE)) ?? document.getElementById('satchel'));
+  let prize: ItemId = PRIZE;
+  const leaves = new Leaves(), reunion = new Reunion(leaves, () => [...document.querySelectorAll<HTMLImageElement>('#hotbar img')].find(i => i.src === pictureUrl(prize)) ?? document.getElementById('satchel'));
   /** The lantern isn't in the bag, so it is said once where you carry it. */
   const lantern = () => moments.tell({ title: 'You got a Lantern!', rows: [{ picture: `<img src="${LANTERN}" alt="" draggable="false">`, name: 'You carry it', text: 'Moths see its light in the dark' }] });
   hud.append(bubble, bar, leaves.behind, reunion.element, leaves.front);
@@ -89,7 +91,7 @@ export const folk: StartScreen = app => {
     welcome() { stage = null; lent = false; close(); reunion.hide(); leaves.clear(); },
     news(news) {
       const now = news as FolkNews;
-      if (now.reunited) reunion.show(PRIZE);
+      if (now.reunited) { prize = now.reunited; reunion.show(prize); }
       if (now.stage === 'lent' && stage !== null && stage !== 'lent') { lent = true; named = false; }
       stage = now.stage;
     },
