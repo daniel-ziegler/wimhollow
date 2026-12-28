@@ -218,5 +218,18 @@ export class SeamantisFigure extends BossFigure {
 
 /** A needle that comes up out of the ground, with its eye on top. */
 export const needle = () => join([part(new THREE.CylinderGeometry(0.05, 0.035, 1.15, 10), STEEL, 0, 0.55), part(put(new THREE.TorusGeometry(0.075, 0.03, 7, 16), [0, 1.22, 0], [0, 0, 0], [0.8, 1.6, 1]), STEEL)]);
+const BOW = 0xe23a42, TAILS = 0xb3263a;
+/** The bow in the middle of her thread, which people hit to break it. */
+export const knot = () => join([
+  part(put(new THREE.SphereGeometry(0.17, 16, 12), [0, 0, 0], [0, 0, 0], [1.05, 0.95, 0.9]), BOW),
+  ...[-1, 1].flatMap(s => [
+    part(put(new THREE.TorusGeometry(0.17, 0.062, 9, 24), [s * 0.29, 0.08, 0], [0, 0, s * 0.35], [1.25, 0.85, 1]), BOW),
+    part(put(new THREE.CapsuleGeometry(0.052, 0.26, 5, 10), [s * 0.15, -0.23, 0.03], [0, 0, s * 0.5]), TAILS),
+  ]),
+]);
+/** A piece of thread that has come loose from it, from its middle outward. */
+export const wisp = () => join([part(put(new THREE.CapsuleGeometry(0.028, 0.34, 4, 8), [0, 0.3, 0], [0, 0, 0.12]), TAILS), part(put(new THREE.CapsuleGeometry(0.026, 0.14, 4, 8), [-0.09, 0.53, 0], [0, 0, 0.75]), TAILS)]);
+/** One for each hit that it takes, over the knot: bright while it is still to come. */
+export const bead = (left: boolean) => () => part(new THREE.SphereGeometry(left ? 0.1 : 0.075, 14, 10), left ? 0xff6a5e : 0x4a3340);
 /** The big wooden button that thread hangs on. */
 export const button = () => join([part(new THREE.CylinderGeometry(0.62, 0.66, 0.2, 32), woods[3], 0, 0.1), part(put(new THREE.TorusGeometry(0.56, 0.07, 8, 32), [0, 0.21, 0], [Math.PI / 2, 0, 0]), woods[2]), ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => bare(part(new THREE.CylinderGeometry(0.085, 0.085, 0.02, 12), woods[0], x! * 0.16, 0.205, z! * 0.16)))]);

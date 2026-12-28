@@ -10,7 +10,7 @@ export interface Fresh {
   /** What to do and to look at, in a sentence or two. PRESS becomes "Right click", or on a phone "Press the round button with your weapon". */
   line: string;
   /** Weapon, -, pendant and boots, then patches, as "Copy this setup" writes them. The dash is where off-hands were. */
-  feel: string; fight: FeelFoes | `${ImpKind}${string}`; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
+  feel: string; fight: FeelFoes | `${ImpKind | 'seamantis' | 'bellwether'}${string}`; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
   /** What "Mix anything" begins with: a material and an element, as `mix` in the address. */
   mix?: string;
   /** Not needed any more: the whole page has the newer gear. Only here so that lines written before that still fit. */
@@ -34,7 +34,8 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
-  { id: 'groups', name: 'Enemies: ready-made mixed groups', line: 'Eight groups are on the right, under Enemies, one click each. The enemies are as they are in the game, only together: honey slows you while imps pounce, or a horn takes aim while you are busy. Which are fun, and which are unfair?', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'imp*3,hive*2', tests: 'running' },
+  { id: 'thread', name: 'Seamantis: her thread can be broken', line: 'She ties you to a button again and again here. Hit the red bow or the button: after three hits the thread snaps. Friends can hit it too. It has sliders under Enemies. Is three right?', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'seamantis,only.seamantis.tie', tests: 'running' },
+  { id: 'groups', name: 'Enemies: ready-made mixed groups', line: 'Eight groups are on the right, under Enemies, one click each. The enemies are as they are in the game, only together: honey slows you while imps pounce, or a horn takes aim while you are busy. Which are fun, and which are unfair?', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'imp*3,hive*2', tests: 'done' },
   { id: 'enemies', name: 'Enemies: all of them, one attack at a time', line: 'All enemies and the three giants are on the right, under Enemies, as they are in the game. Pick a tier and traits, then click to add some. “One attack at a time” repeats a single attack, and nobody falls. Slow it down at the bottom.', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'imp,cub,hive', tests: 'done' },
   { id: 'walk-calm', name: 'Walking: calmer arms, less wobble, a soft stop', line: 'Walk around and stop a few times. Your arms swing less, your body wobbles about half as much, and you come to rest without rocking back and forth. Under the sliders, the boots have one for the arms and one for the wobble.', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'still', sliders: 'leather_boots', tests: 'running', said: 'Arms slightly more chill, slightly less wobbly when walking, and no wobbling back and forth when you stop' },
   { id: 'one-by-one', name: 'Wide swings hit each enemy as the blade gets there', line: 'Hold left click with five imps around you. Each one is hit when the blade reaches it, and no longer all at once. The first hit has the full weight, and the last a small accent. It is so for every weapon that swings from side to side. “Wide swings hit” at the left shows how it was.', feel: 'frostfang,-,yellow_pendant,leather_boots', fight: 'imp*5,still', tests: 'done', said: 'Let’s do the each one as the blade gets there' },
