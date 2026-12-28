@@ -1,4 +1,4 @@
-// How a flying fireball looks, yours and the Wartlock's: a round ball in clean colors, without a line around it. Its flames all come out of the middle of the ball,
+// How the Wartlock's flying fireball looks, and the sparks of both, yours too (pack/ball-fire.ts): a round ball in clean colors, without a line around it. Its flames all come out of the middle of the ball,
 // and bits of them break off and burn out behind it as sparks.
 import * as THREE from 'three';
 import type { Fire } from '../fire';
