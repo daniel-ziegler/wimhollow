@@ -1,5 +1,6 @@
 // Fighting, health and drops. The server decides every hit. How imps behave is in imps.ts.
 import type { Adventure } from '../adventure';
+import { guardedBy } from './aid';
 import { CALM, FALLS, REVIVE, wakesAt } from './revive';
 import { STEP_MS, WALK_SPEED } from '../config';
 import { isShield, lacksQuiver, shieldSlot, wearOf, type ItemId, type Worn } from '../items';
@@ -489,7 +490,8 @@ class Fight {
     if (!adventure.gear) return damage;
     let guards = 0;
     for (const p of adventure.players.values()) if (p === player || (!this.hero(p).downUntil && Math.hypot(p.x - player.x, p.z - player.z) <= SHELTER.reach)) guards += buildOf(adventure, p).guards;
-    return guards ? round(damage * (1 - Math.min(SHELTER.most, guards))) : damage;
+    const guarded = guardedBy(adventure, player);
+    return guards || guarded ? round(damage * (1 - Math.min(SHELTER.most, guards)) * (1 - guarded)) : damage;
   }
 
   /** Takes health without a blow, like poison: it pushes nobody, stops no swing, and being hurt a moment ago is no help. */
