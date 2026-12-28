@@ -8,6 +8,8 @@
     #hud#hud .patchwork { --told: 5.8rem; --high: 108px; --wide: 33rem; grid-template: minmax(0, 1fr) var(--told) / minmax(10.6rem, 1fr) auto minmax(16.5rem, 2fr); grid-template-areas: "tray field sum" "tray field told"; gap: .4rem .9rem; }
     #hud#hud .windowed .patchwork { --high: 92px; --wide: 32rem; }
     #hud#hud .patchwork .field { width: min(100cqh - var(--high), 100cqw - var(--wide)); height: auto; align-self: center; }
+    #hud#hud .windowed .patchwork .steps-back { margin-top: 0; }
+    #hud#hud .windowed .patchwork .told { padding-left: 0; }
     #hud#hud .patchwork .tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.7rem, 1fr)); gap: .4rem; overflow: hidden auto; }
     #hud#hud .patchwork .tray button { width: auto; gap: 0; padding: .35rem .15rem .4rem; font-size: .74rem; line-height: 1.05; touch-action: pan-y; }
     #hud#hud .patchwork .tray svg { width: 3rem; height: 3rem; }
@@ -18,7 +20,6 @@
     #hud#hud .patchwork .now { padding: 0; }
     #hud#hud .patchwork .does { margin-top: auto; gap: .35rem; }
     #hud#hud #bag .patchwork .does button { padding-inline: .7rem; font-size: .92rem; }
-    #hud#hud .patchwork .steps-back { grid-area: told; align-self: end; margin: 0; }
     #hud#hud .patchwork .now { font-size: .9rem; line-height: 1.2; }
     #hud#hud .patchwork .does button { min-height: 2.1rem; }
     /* The cards: the words use the whole width, below the picture too. */
@@ -95,7 +96,6 @@
     #hud#hud .items:not(.windowed) .patchwork { --field: min(100cqh - 62px, 60cqw - 5.5rem); grid-template: minmax(0, 1fr) 5.6rem / minmax(4.3rem, 1fr) auto minmax(0, 2.3fr); grid-template-areas: "tray field sum" "tray field told"; gap: .4rem .7rem; }
     #hud#hud .items:not(.windowed) .patchwork .now { padding: 0; }
     #hud#hud .items:not(.windowed) .patchwork .does { margin-top: auto; gap: .3rem; }
-    #hud#hud .items:not(.windowed) .patchwork .steps-back { grid-area: told; align-self: end; margin: 0; }
     #hud#hud .items:not(.windowed) nav { gap: 5px; padding-top: 6px; }
     #hud#hud .items:not(.windowed) nav button { height: clamp(22px, (100cqh - 170px) / 7, 44px); }
     #hud#hud .items:not(.windowed) .tabs [data-page=board] { width: 6.4rem; }
@@ -109,7 +109,6 @@
   @container pane (max-width: 859px) and (max-aspect-ratio: 1/1) {
     #hud#hud .items:not(.windowed) .has-board .page { padding: 66px 12px 10px; }
     #hud#hud .items:not(.windowed) .patchwork { --field: min(100cqw - 7.5rem, 50cqh); grid-template: var(--field) minmax(4.6rem, auto) minmax(0, 1fr) / auto minmax(0, 1fr); grid-template-areas: "field tray" "told told" "sum sum"; gap: .4rem .7rem; }
-    #hud#hud .items:not(.windowed) .patchwork .steps-back { grid-area: told; align-self: start; margin: 0; }
   }
   /* N still writes a comment. The button would cover the open pane. */
   body:has(:is(#bag, #bench):not([hidden])) #write-note { visibility: hidden; }

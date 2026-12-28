@@ -33,6 +33,7 @@ import { mostLogical, OTHERWISE, SNAP, type Spot as Near } from './patchwork-sna
 import { backAgain, between, fliers, SWAPS, play, showWay, swapMark, swapped, swapWays, type Swap } from './patchwork-swap';
 import { dusk, isFirst, roomForPiece, roomForPockets, ShowsHow, TINT, tints, verdict, wasFirst, whyNoRoom } from './patchwork-place';
 import { sumCards } from './patchwork-sum';
+import { hearPanelRow, panelRow } from './patchwork-sum-try';
 import type { StartScreen } from './screen';
 
 /** One square of the board in its drawing. */
@@ -204,10 +205,9 @@ export const patchwork: StartScreen = app => {
   if (!game.gear) return {};
   const element = document.createElement('div');
   element.className = 'patchwork';
-  element.innerHTML = `<div class="tray" role="group" aria-label="Pieces in your bag"></div>
+  element.innerHTML = `<div class="pieces"><div class="steps-back"><button type="button" data-back="undo" aria-label="Undo" title="Undo (Ctrl+Z)">${CURL}</button><button type="button" data-back="redo" aria-label="Redo" title="Redo (Ctrl+Y)">${CURL}</button></div><div class="tray" role="group" aria-label="Pieces in your bag"></div></div>
     <div class="field"><div class="magic" aria-hidden="true"><svg viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}">${GROUND}</svg>${MOTES}</div><svg class="auras" viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}" aria-hidden="true"></svg><svg class="cloths" viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}" role="group" aria-label="Your patchwork"></svg><div class="frame" hidden></div></div>
     <div class="told"><div class="now" role="status"></div><div class="does"><button type="button" data-does="turn">Turn</button><button type="button" data-does="over">Turn over</button><button type="button" data-does="off">Take off</button></div></div>
-    <div class="steps-back"><button type="button" data-back="undo" aria-label="Undo" title="Undo (Ctrl+Z)">${CURL}</button><button type="button" data-back="redo" aria-label="Redo" title="Redo (Ctrl+Y)">${CURL}</button></div>
     <div class="sum"></div>`;
   const part = <E extends Element>(selector: string) => element.querySelector<E & HTMLElement>(selector)!;
   const tray = part('.tray'), svg = element.querySelector<SVGSVGElement>('.cloths')!, glows = element.querySelector<SVGSVGElement>('.auras')!, now = part('.now'), sum = part('.sum'), does = part('.does');
@@ -456,7 +456,8 @@ export const patchwork: StartScreen = app => {
     svg.querySelectorAll<HTMLElement>('.arrow').forEach(a => a.classList.toggle('goes', !found.length && id !== null && (Number(a.dataset.arrow) === id || a.dataset.to === String(id))));
     // A seam steps back with its pieces.
     svg.querySelectorAll<HTMLElement>('.seam').forEach(s => s.classList.toggle('back', one && !s.dataset.seam!.split(' ').every(n => on.has(Number(n)))));
-    const lists = (e: HTMLElement) => id !== null && !about && (e.dataset.from?.split(' ').includes(String(id)) || e.dataset.to === String(id));
+    // A line of the panel also shows which gear there it is about.
+    const lists = (e: HTMLElement) => about ? e.classList.contains('worn') && about.on.includes(Number(e.dataset.to)) : id !== null && (e.dataset.from?.split(' ').includes(String(id)) || e.dataset.to === String(id));
     sum.querySelectorAll<HTMLElement>('[data-from]').forEach(e => e.classList.toggle('linked', lists(e)));
   }
   /** How tall each card on the right was when the drag began. */
@@ -559,8 +560,8 @@ export const patchwork: StartScreen = app => {
 
     // Something that is dragged off the patchwork shows what goes with it.
     const gone = !preview && moving && h?.what === 'piece' && h.from >= 0 ? settled(without(h)) : null, would = gone ?? shown;
-    const gained = gainsOf(would), cards = sumCards(preview || gone ? gainsOf(board) : gained, gained, gone ? work(gone) : does_, !!(preview?.ok || gone));
-    if (cards !== drawnSum) { sum.innerHTML = drawnSum = cards; if (moving) sum.querySelectorAll<HTMLElement>('section:not(.gained)').forEach((s, i) => { if (tallest[i]) s.style.minHeight = `${tallest[i]}px`; }); }
+    const gained = gainsOf(would), cards = panelRow() + sumCards(preview || gone ? gainsOf(board) : gained, gained, would, gone ? work(gone) : does_, !!(preview?.ok || gone));
+    if (cards !== drawnSum) { sum.innerHTML = drawnSum = cards; if (moving) sum.querySelectorAll<HTMLElement>('section').forEach((s, i) => { if (tallest[i]) s.style.minHeight = `${tallest[i]}px`; }); }
 
     light();
 
@@ -742,7 +743,7 @@ export const patchwork: StartScreen = app => {
     touch = e.pointerType !== 'mouse';
     if (was !== touch) draw();
     // A tap on an underlined word explains it (tip.ts), and what is in hand stays there.
-    if ((e.target as Element).closest('.does, .now u, .sum u, .steps-back')) return;
+    if ((e.target as Element).closest('.does, .now u, .sum u, .panel-try, .steps-back')) return;
     // A finger on the texts scrolls them, and what is picked stays picked.
     if (touch && (e.target as Element).closest('.now, .sum')) return;
     const found = under(e), at = svg.contains(e.target as Node) ? square(e) : null, adds = e.shiftKey && !!at;
@@ -759,6 +760,7 @@ export const patchwork: StartScreen = app => {
     const line = target.closest<HTMLElement>('.sum [data-from]'), places = line ? `${line.dataset.from} ${line.dataset.to ?? ''}`.split(' ').filter(Boolean).map(Number) : [];
     return line && places.length ? { on: places, line: line.dataset.parts ? `From ${line.dataset.parts}` : line.dataset.says ?? '' } : null;
   }
+  hearPanelRow(sum, () => draw());
   // A finger can't point, so it taps the line, and once more to let go of it.
   sum.addEventListener('click', e => { if (!touch || held || (e.target as Element).closest('u')) return; const on = lineAt(e.target as Element); about = on && JSON.stringify(on) !== JSON.stringify(about) ? on : null; light(); tell(); });
   // Pointing at a patch shows which piece it is attached to, and the other way round. A line beside the board does the same.
@@ -801,7 +803,7 @@ export const patchwork: StartScreen = app => {
       const from = square({ clientX: drag.x, clientY: drag.y }), whole = drag.adds && from && drag.click!.what !== 'group' ? clothAt(board, from) : [];
       take((from && groupOf(whole, from)) ?? drag.click, grabbed); drag.moving = true; begun = true;
       // While something is dragged, no card gets smaller, so that those below it stay where they are.
-      tallest = [...sum.querySelectorAll<HTMLElement>('section:not(.gained)')].map(s => s.offsetHeight);
+      tallest = [...sum.querySelectorAll<HTMLElement>('section')].map(s => s.offsetHeight);
       const size = svg.getBoundingClientRect().width / (FIELD * Q + 12) * Q;
       ghost.innerHTML = held!.what === 'group' ? groupArt(held!) : held!.what === 'piece' ? alone(held!.item, turn, held!.over) : `<svg viewBox="-36 -36 136 136">${linen([[0, 0]])}</svg>`;
       ghost.style.setProperty('--wide', `${size * 2}px`);
