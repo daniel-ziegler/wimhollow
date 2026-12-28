@@ -27,9 +27,9 @@ function ahead(adventure: Adventure, player: Player, reach: number): number {
   const friend = mendsWith(buildOf(adventure, player).slots.weapon) ? neediest(adventure, player, reach, [player]) : undefined, needs = friend && healthOf(adventure, friend), to = needs && needs.health < needs.most ? friend : enemiesNear(adventure, player, reach)[0] ?? friend;
   return to && gap(to, player) > 0.05 ? Math.atan2(to.x - player.x, to.z - player.z) : player.facing;
 }
-CASTS.cloud_staff = (adventure, player, at, quick, _dir, move) => {
+CASTS.cloud_staff = (adventure, player, at, quick, _dir, move, into) => {
   const { bigger = 1, element = null } = buildOf(adventure, player).slots.weapon ?? {}, grand = grandOf(adventure, player), big = bigger * grand.reach, power = might(adventure, player) * grand.power, later = (ms: number, run: () => void) => waitingIn(adventure).push({ by: player, at: adventure.now + ms / quick, run });
-  later(moveIn('cloud_staff', move, grand.finale).contact, () => {
+  later(moveIn('cloud_staff', move, grand.finale).contact - into, () => {
     const { x, z } = player, own = WAVES_OF_LIGHT[move]!, far = own.reach * big, dir = at && gap(at, player) > 0.2 ? Math.atan2(at.x - x, at.z - z) : ahead(adventure, player, far);
     lightsIn(adventure).push({ by: player, x, z, dir, at: 0, far, big, nth: move, heals: own.heals * power, damage: own.damage * power, met: new Set([player]) });
     tellTier(adventure, { t: 'wave', by: player.id, x: round(x), z: round(z), dir: round(dir), far: round(far), big: round(big), element, nth: move });
@@ -47,19 +47,19 @@ function touches({ x, z, dir, big, nth }: Light, to: number, who: { x: number; z
 export const wideAt = (nth: number, far: number) => { const { wide, reach } = WAVES_OF_LIGHT[nth]!; return wide[0] + (wide[1] - wide[0]) * Math.min(1, far / reach); };
 
 function shine(adventure: Adventure, light: Light, to: number) {
-  const { by, x, z, nth, met } = light, piece = buildOf(adventure, by).slots.weapon, mends = mendsWith(piece), life = livens(piece);
+  const { by, x, z, nth, met } = light, piece = buildOf(adventure, by).slots.weapon, mends = mendsWith(piece);
   if (mends) for (const friend of adventure.players.values()) {
     if (met.has(friend) || isDown(adventure, friend) || !touches(light, to, friend, 0.3)) continue;
     met.add(friend);
-    const much = heal(adventure, by, friend, light.heals * (piece?.friends ?? 1), 'staff', piece);
+    const much = heal(adventure, by, friend, light.heals * (piece?.kinder ?? 1), 'staff', piece);
     for (const heard of HEALED) heard(adventure, { player: by, friend, much, pulse: nth });
-    if (life && nth === LAST) glow(adventure, by, friend);
+    if (livens(piece) && nth === LAST) glow(adventure, by, friend);
     if (piece?.mends) balmOnHit(adventure, by, friend);
   }
   for (const who of enemiesNear(adventure, { x, z }, light.far + 1.5)) {
     if (met.has(who) || !touches(light, to, who, 'radius' in who ? who.radius : 0.3)) continue;
     // A little of the life that a wave takes comes back to whoever sent it.
-    if (life && !light.struck) heal(adventure, by, by, WAVES_OF_LIGHT[nth]!.back * might(adventure, by), 'staff', piece);
+    if (livens(piece) && !light.struck) heal(adventure, by, by, WAVES_OF_LIGHT[nth]!.back * might(adventure, by), 'staff', piece);
     met.add(who); light.struck = true;
     const { dir } = light, damage = Math.round(light.damage * glowOf(adventure, by) * 10) / 10;
     zap(adventure, by, who, dir, { damage, stagger: moveIn('cloud_staff', nth).stagger, push: 0, still: true });

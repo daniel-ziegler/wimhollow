@@ -14,16 +14,14 @@ import { blossoms } from '../people';
 import { StaffLight } from '../staff-light';
 import { FACING } from './combat';
 import type { FeatureView, Scene } from './scene';
-import type { Element } from '../../../rules/features/build';
-import type { AidId } from '../../../rules/helping';
 import { clamp, whole } from '../../../rules/numbers';
 
 /** In milliseconds: how long a number stays, and how long a new heal still adds to the last one. */
 const COUNTS = 1100, ADDS = 250;
 /** Health that somebody just got, over their head. */
 interface Count { who: number; much: number; at: number; x: number; z: number; sprite: THREE.Sprite; /** A word is wider than a number. */ wide?: number }
-/** What a friend's sword, hammer or bow with a Helping Hand gives: a word over their head as it begins, and lights around them for as long as it lasts. */
-const AID_EVERY = 650, AID_LOOK = { guard: { word: 'Protected', element: 'radiance', color: '#ffe08a' }, strong: { word: 'Stronger', element: 'fire', color: '#ffb27a' }, quick: { word: 'Faster', element: 'wind', color: '#a9ecdf' } } as const satisfies Record<AidId, { word: string; element: Element; color: string }>;
+/** A friend's shield protects someone: a word over their head as it begins, and lights around them for as long as it lasts, a wisp every so many milliseconds. All help has the same green. */
+const GUARD_EVERY = 650, HELPS = '#b6f28a';
 /** In milliseconds: the beam gets there, lets go, and a wave of health runs along it before it heals. */
 const REACHES = 110, LETS_GO = 90, WAVE = 260;
 /** It waits so long for the next cast, which can come late over a slow connection, before it lets go by itself. */
@@ -48,8 +46,8 @@ function live(game: Game): Scene {
   group.add(flowers.group);
   /** Whether someone's beam is yours and went over just now, which the server hears of later. */
   const ahead = (who: number, now: number) => who === game.you && now - fight.turned < LAGS;
-  /** Whether someone's beam heals, which looks the same with a Helping Hand as with Life. */
-  const heals = (who: number, b: Beam | undefined) => elements.edges.get(who) === 'life' || (!!b && b.to !== null);
+  /** Whether someone's beam heals, which looks the same with Life and without. Without, it never goes to whoever holds it. */
+  const heals = (who: number, b: Beam | undefined) => elements.edges.get(who) === 'life' || (!!b && b.to !== null && b.to !== who);
   const yours = () => { const b = beams.get(game.you); fight.beam = b && !b.ended ? b : null; };
   const target = (b: Beam) => (b.to !== null ? game.people.get(b.to)?.shown : b.foe !== null && b.foe <= 0 ? fight.boss : fight.imps.get(b.foe!));
   /** The fireflies of a beam. They stay for as long as it goes on at the same one, also when the next swing keeps it up. */
@@ -124,7 +122,7 @@ function live(game: Game): Scene {
     elements.life.push(fx => fx.lift('life', at, 2, 700));
   };
   const counts: Count[] = [], words = new Map<string, THREE.SpriteMaterial>();
-  const written = (text: string, color = '#b6f28a', wide = 1) => {
+  const written = (text: string, color = HELPS, wide = 1) => {
     let paint = words.get(text);
     if (!paint) {
       const c = document.createElement('canvas'), pen = c.getContext('2d')!; c.width = 192 * wide; c.height = 96;
@@ -144,34 +142,29 @@ function live(game: Game): Scene {
     counts.push({ who, much, at: now, x: at.x, z: at.z, sprite });
   };
   /** A word over someone's head. */
-  const word = (who: number, text: string, color: string, now: number) => {
+  const word = (who: number, text: string, now: number) => {
     const at = game.people.get(who)?.shown;
     if (!at) return;
-    const sprite = new THREE.Sprite(written(text, color, 2)); sprite.renderOrder = 7; group.add(sprite);
+    const sprite = new THREE.Sprite(written(text, HELPS, 2)); sprite.renderOrder = 7; group.add(sprite);
     counts.push({ who, much: 0, at: now, x: at.x, z: at.z, sprite, wide: 2 });
   };
-  const aided = new Map<string, { who: number; kind: AidId; ends: number; /** When the next lights rise. */ next: number }>();
-  const aid = (who: number, kind: AidId, ms: number, now: number) => {
-    const key = `${who} ${kind}`, had = aided.get(key), { word: says, color } = AID_LOOK[kind];
-    aided.set(key, { who, kind, ends: now + ms, next: had?.next ?? now });
-    if (had) return;
-    word(who, says, color, now);
+  const guarded = new Map<number, { ends: number; /** When the next lights rise. */ next: number }>();
+  const guard = (who: number, ms: number, now: number) => {
+    const had = guarded.get(who);
+    guarded.set(who, { ends: now + ms, next: had?.next ?? now });
+    if (!had) word(who, 'Protected', now);
   };
   return {
     group, first: () => [new THREE.Sprite(written('+1')), ...light.first(), new LittleFlowers().group],
-    welcome() { for (const c of counts.splice(0)) group.remove(c.sprite); beams.clear(); pulsed.clear(); glows.clear(); fight.hand = 'none'; tended.clear(); aided.clear(); flowers.clear(); },
+    welcome() { for (const c of counts.splice(0)) group.remove(c.sprite); beams.clear(); pulsed.clear(); glows.clear(); tended.clear(); guarded.clear(); flowers.clear(); },
     news(news) {
       const m = news as HealingNews, now = performance.now();
       if ('well' in m) for (const [who, health, most] of m.well) { const person = game.people.get(who); if (person) person.well = health / most; }
       else if ('balm' in m) for (const who of m.to) { let last = { x: 0, z: 0 }; const at = () => { const p = game.people.get(who)?.shown; if (p) last = { x: p.x, z: p.z }; return last; }; elements.life.push(fx => { fx.coil('life', at, 900, { r: 0.45, high: 1.4, loose: 0.3, turns: 2 }); fx.lift('life', at, 6, 900); }); }
-      else if ('heal' in m) { if (m.from !== 'steal') count(m.to, m.much, now); if (m.from === 'ethereal' || m.from === 'helping' || (m.from === 'staff' && game.people.get(m.heal)?.holds === 'cloud_staff' && m.to !== m.heal)) touch(m.to); if (m.from !== 'staff' && m.from !== 'steal' && m.from !== 'food') fight.note({ t: 'healed', who: m.to }); }
+      else if ('heal' in m) { if (m.from !== 'steal') count(m.to, m.much, now); if (m.from === 'ethereal' || (m.from === 'sickle' && m.to !== m.heal) || (m.from === 'staff' && game.people.get(m.heal)?.holds === 'cloud_staff' && m.to !== m.heal)) touch(m.to); if (m.from !== 'staff' && m.from !== 'steal' && m.from !== 'food') fight.note({ t: 'healed', who: m.to }); }
       else if ('ends' in m) { const b = beams.get(m.ends); if (b && !b.ended) b.ended = now; if (m.ends !== game.you || m.lost) fight.letGo(m.ends); }
       else if ('glow' in m) { if (m.ms) { const had = glows.get(m.glow); glows.set(m.glow, { at: had?.at ?? now, ends: now + m.ms }); if (!had) swarm(m.glow); } else glows.delete(m.glow); }
-      else if ('hand' in m) {
-        const was = fight.hand; fight.hand = m.hand;
-        if (was !== 'none' && m.hand !== 'none') word(game.you, m.hand === 'alone' ? 'Full damage' : 'Helping', m.hand === 'alone' ? '#fff8e4' : '#f7b3c4', now);
-      }
-      else if ('aid' in m) aid(m.aid, m.kind, m.ms, now);
+      else if ('guarded' in m) guard(m.guarded, m.ms, now);
       else if ('garden' in m) {
         for (const who of m.to) {
           const had = tended.get(who); tended.set(who, { at: had?.at ?? now, ends: now + STAYS, beat: now }); if (!had) tend(who);
@@ -213,9 +206,9 @@ function live(game: Game): Scene {
         else if (!b.drawn) { b.drawn = true; shine(who, b.since); }
       }
       yours();
-      for (const [key, a] of aided) {
-        if (now >= a.ends || !game.people.has(a.who)) aided.delete(key);
-        else if (now >= a.next) { a.next = now + AID_EVERY; elements.life.push(fx => fx.lift(AID_LOOK[a.kind].element, seen(a.who), 3, 900)); }
+      for (const [who, g] of guarded) {
+        if (now >= g.ends || !game.people.has(who)) guarded.delete(who);
+        else if (now >= g.next) { g.next = now + GUARD_EVERY; elements.life.push(fx => fx.lift('life', seen(who), 3, 900)); }
       }
       glowing(now, passed);
       for (const c of [...counts]) {

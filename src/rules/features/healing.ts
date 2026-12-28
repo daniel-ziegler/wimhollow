@@ -1,7 +1,9 @@
 // Healing: the Wooden Staff, the Wooden Sickle's sweep and the Balm Leaf. Only in worlds with gear.
-// No weapon heals by itself. A staff and the sickle do it while a Life Pendant is attached to them (mendsWith), and until then they only hurt enemies.
+// The staffs and the sickle heal friends by themselves (mendsWith), and more with a Life Pendant attached (livens). Whom each click is for is in rules/clicks.ts.
 // Whoever gets health from a friend's weapon or light also glows for a while, see glow.ts.
 import type { Adventure, Note } from '../adventure';
+import { HELPING } from '../helping';
+import type { ItemId } from '../items';
 import type { Player } from '../world';
 import { buildOf, type SlotBuild } from './build';
 import { CASTS, ETHEREAL, foesIn, freeAt, grandOf, heal as giveHealth, healthOf, impsIn, isDown, letGo, mindsIn, STRUCK, SWUNG, touched, WEAPONS, zap, type Foe, type Weapon, type WeaponName } from './combat';
@@ -11,7 +13,6 @@ import { GRUDGE, grudgesOf } from './grudges';
 import { wrap, type Imp } from './imps';
 import { kindOf } from './kinds';
 import { isRaised } from './shield';
-import { HELPING, sweepHeals, type AidId } from '../helping';
 import { far as gap } from '../numbers';
 
 /** One cast is three pulses, at these moments. The last one gives the glow. The beam is on for as long as the button is held: until then the browser asks for one cast after the other (`channel` in client/fight.ts). */
@@ -37,12 +38,18 @@ export const WAVES_OF_LIGHT = [
 export const LIGHT_GOES = { speed: 15, from: 0.4 };
 /** What a staff does, pulse by pulse over its whole combo: `damage` to an enemy, and `heals` for a friend with a Life Pendant. Null for any other item. */
 export const staffOf = (item: string | undefined): { readonly pulses: readonly { heals: number; damage: number }[] } | null => (item === 'bloom_staff' ? STAFF : item === 'cloud_staff' ? { pulses: WAVES_OF_LIGHT } : null);
-/** Whether this piece heals friends by itself: a staff or the sickle with a Life Pendant attached, or a staff with a Helping Hand. */
-export const mendsWith = (piece: Pick<SlotBuild, 'item' | 'elements' | 'friends'> | null): boolean => livens(piece) || (!!piece?.friends && staffOf(piece.item) !== null);
-/** Only with Life. That also makes friends glow, and some of it comes back to whoever heals. */
-export const livens = (piece: Pick<SlotBuild, 'item' | 'elements'> | null): boolean => !!piece?.elements.includes('life') && (staffOf(piece.item) !== null || piece.item === 'harvest_sickle');
+/** Whether this is a weapon that heals friends: a staff or the sickle. */
+const isMending = (item: ItemId) => staffOf(item) !== null || item === 'harvest_sickle';
+/** Whether this piece heals friends. A staff and the sickle do it by themselves (HELPING.bare). */
+export const mendsWith = (piece: Pick<SlotBuild, 'item' | 'elements'> | null): boolean => !!piece && isMending(piece.item) && (!!HELPING.bare || piece.elements.includes('life'));
+/** The same with Life on it. That also heals whoever holds it and makes friends glow. */
+export const livens = (piece: Pick<SlotBuild, 'item' | 'elements'> | null): boolean => !!piece?.elements.includes('life') && isMending(piece.item);
 export const isHurt = (adventure: Adventure, player: Player) => { const { health, most } = healthOf(adventure, player); return health < most; };
-/** With a Life Pendant, for you and for the friend within `reach` tiles who needs it most, once for each sweep that hits. */
+/** How many times as much as STAFF says the beam heals a friend. */
+export const beamHeals = () => (HELPING.bare ? HELPING.beam : 1);
+/** What the sickle's Finisher heals for a friend. */
+export const sweepHeals = () => (HELPING.bare ? HELPING.sweep : SICKLE.heals);
+/** What its Finisher heals for you with a Life Pendant, and how far away the friend can be who needs it most, in tiles. What that friend gets is HELPING.sweep. */
 export const SICKLE = { heals: 2.5, reach: 5 } as const;
 /** The Balm Leaf heals each time the piece it is attached to is used. wait: for a main hand, which hits all the time. */
 export const BALM = { heals: 8, wait: 4000, reach: 2 } as const;
@@ -55,9 +62,11 @@ export const HEALED: ((adventure: Adventure, healed: Healed) => void)[] = [];
 export const GIVEN: ((adventure: Adventure, player: Player, much: number) => void)[] = [];
 /** Called when someone's staff ends with its last pulse. */
 export const CAST: ((adventure: Adventure, player: Player, dir: number) => void)[] = [];
-type HealFrom = 'helping' | 'staff' | 'sickle' | 'balm' | 'lent' | 'steal' | 'ethereal' | 'pendant' | 'food' | 'garden';
+type HealFrom = 'staff' | 'sickle' | 'balm' | 'lent' | 'steal' | 'ethereal' | 'pendant' | 'food' | 'garden';
 /** What the browser hears. */
 export type HealingNews =
+  /** A friend's shield protects this person for a while. */
+  | { guarded: number; ms: number }
   /** Someone's staff begins, at a person or at an enemy. ms: how long it takes. */
   | { beam: number; to: number | null; foe: number | null; ms: number }
   /** Someone's beam goes over to somebody else, in the middle of it. */
@@ -69,10 +78,6 @@ export type HealingNews =
   /** Someone's Balm Leaf did its work for these people, also for those who had full health. */
   | { balm: number; to: number[] }
   | { glow: number; ms: number }
-  /** Only to whoever it is about: whether their weapon has a Helping Hand, and whether it does full damage because no friend is near. */
-  | { hand: 'none' | 'helps' | 'alone' }
-  /** Someone's weapon with a Helping Hand gave this person something for a while, see aid.ts. */
-  | { aid: number; kind: AidId; ms: number }
   /** The garden of 8 Life tags did its work around someone, for these people. */
   | { garden: number; reach: number; to: number[] }
   /** The flowers of 4 Life tags burst around someone. */
@@ -140,7 +145,7 @@ const bigOf = (adventure: Adventure, player: Player) => buildOf(adventure, playe
 /** Whom a cast goes to. at: where the mouse is, or null for whatever is near. last: whom their beam was on. With nobody to be found it is themselves. */
 function chosen(adventure: Adventure, player: Player, at: Spot | null, last?: Kept): Pick<Cast, 'to' | 'foe'> {
   const big = bigOf(adventure, player), reach = STAFF.reach * big, piece = buildOf(adventure, player).slots.weapon, mends = mendsWith(piece);
-  // With only a Helping Hand it is for enemies too, so a friend with full health doesn't take the beam away from them.
+  // Without Life it is for enemies too, so a friend with full health doesn't take the beam away from them.
   const both = mends && !livens(piece), friends = [...(mends ? adventure.players.values() : [])].filter(p => p !== player && !isDown(adventure, p) && gap(p, player) <= reach && (!both || isHurt(adventure, p)));
   const { health, most } = healthOf(adventure, player), hurt = mends && health < most, self = { to: player, foe: null };
   if (!at) {
@@ -153,7 +158,7 @@ function chosen(adventure: Adventure, player: Player, at: Spot | null, last?: Ke
   // An enemy right under the mouse comes before a friend who is only near it, and so does the one it is on.
   const friend = friends.sort((a, b) => gap(a, at) - gap(b, at))[0], under = touched(adventure, at, 0.6), pointed = under && gap(player, under) - radiusOf(under) <= reach ? under : null;
   const foe = snapsTo(foesOf(adventure), player, at, kept?.foe ?? null, big), near = pointed ?? foe;
-  // With a Helping Hand, a friend who is hurt and near the mouse comes first unless an enemy is clearly nearer to it.
+  // Without Life, a friend who is hurt and near the mouse comes first unless an enemy is clearly nearer to it.
   if (friend && gap(friend, at) <= (pointed || (kept && !both) ? 0.8 : STAFF.aim) && (!both || pointed || !near || gap(friend, at) <= gap(near, at) - radiusOf(near) + HELPING.aims)) return { to: friend, foe: null };
   if (pointed && !kept) return { to: null, foe: pointed };
   // Whoever points at themselves heals themselves, also in a fight.
@@ -165,7 +170,7 @@ CASTS.bloom_staff = (adventure, player, at, quick) => {
   const mends = mendsWith(buildOf(adventure, player).slots.weapon), mine = healingIn(adventure), { now } = adventure, { to, foe } = chosen(adventure, player, at, mine.kept.get(player));
   const time = WEAPONS.bloom_staff.moves[0].time / quick;
   // Whoever tries to heal with it hears why it doesn't, once.
-  if (!mends && !foe && at && !told.has(player) && [...adventure.players.values()].some(p => p !== player && gap(p, at) <= STAFF.aim)) { told.add(player); adventure.say(player, 'This staff heals only with a Life Patch or a Helping Hand pointing at it.'); }
+  if (!mends && !foe && at && !told.has(player) && [...adventure.players.values()].some(p => p !== player && gap(p, at) <= STAFF.aim)) { told.add(player); adventure.say(player, 'This staff heals only with a Life Patch pointing at it.'); }
   // With nobody to heal but themselves, the next cast looks again.
   mine.kept.set(player, { to: to === player ? null : to, foe, free: freeAt(adventure, player) });
   const { power } = grandOf(adventure, player);
@@ -179,7 +184,7 @@ const idOf = (foe: Imp | Foe | null): number | null => (foe ? ('id' in foe ? foe
 function turn(adventure: Adventure, player: Player, at: Spot, id: unknown) {
   const mine = healingIn(adventure), kept = mine.kept.get(player), cast = mine.casts.find(c => c.player === player);
   if (!kept || !cast) return;
-  const friends = mendsWith(buildOf(adventure, player).slots.weapon) ? [...adventure.players.values()].filter(p => p !== player && gap(p, at) <= 0.8 && (livens(buildOf(adventure, player).slots.weapon) || isHurt(adventure, p))) : [];
+  const piece = buildOf(adventure, player).slots.weapon, friends = mendsWith(piece) ? [...adventure.players.values()].filter(p => p !== player && gap(p, at) <= 0.8 && (livens(piece) || isHurt(adventure, p))) : [];
   let to = friends.sort((a, b) => gap(a, at) - gap(b, at))[0] ?? null;
   const meant = typeof id === 'number' ? impsIn(adventure).get(id) : undefined, foe = meant ?? (to ? null : touched(adventure, at, 0.6));
   if (foe) to = null;
@@ -222,8 +227,8 @@ function beat(adventure: Adventure, { player, to, foe }: Cast, { heals, damage: 
     for (const heard of STRUCK) heard(adventure, { player, who: foe, damage, dir, move: nth });
     return;
   }
-  if (!to || !mendsWith(piece)) return;
-  const last = nth === STAFF.pulses.length - 1, much = heal(adventure, player, to, heals * stronger * (piece?.friends ?? 1) * (to === player ? (livens(piece) ? STAFF.self : HELPING.alone) : 1), 'staff', piece);
+  if (!to || !mendsWith(piece) || (to === player && !livens(piece))) return;
+  const last = nth === STAFF.pulses.length - 1, much = heal(adventure, player, to, heals * stronger * (to === player ? STAFF.self : beamHeals() * (piece?.kinder ?? 1)), 'staff', piece);
   if (piece?.mends) balmOnHit(adventure, player, to);
   for (const heard of HEALED) heard(adventure, { player, friend: to, much, pulse: nth });
   if (last && livens(piece)) glow(adventure, player, to);
@@ -234,14 +239,14 @@ const swept = new WeakMap<Player, number>();
 STRUCK.push((adventure, { player, move }) => {
   const piece = buildOf(adventure, player).slots.weapon;
   if (piece?.mends) balmOnHit(adventure, player);
-  if (piece?.item !== 'harvest_sickle' || !(livens(piece) || piece.friends) || move !== WEAPONS.harvest_sickle.moves.length - 1 || swept.get(player) === adventure.now) return;
+  if (piece?.item !== 'harvest_sickle' || !mendsWith(piece) || move !== WEAPONS.harvest_sickle.moves.length - 1 || swept.get(player) === adventure.now) return;
   swept.set(player, adventure.now);
-  const alive = livens(piece), power = piece.stronger * twice(piece) * grandOf(adventure, player).power, friend = neediest(adventure, player, SICKLE.reach, [player]);
-  if (alive) heal(adventure, player, player, SICKLE.heals * power, 'sickle', piece);
+  const power = piece.stronger * twice(piece) * grandOf(adventure, player).power, friend = neediest(adventure, player, SICKLE.reach, [player]);
+  if (livens(piece)) heal(adventure, player, player, SICKLE.heals * power, 'sickle', piece);
   if (!friend) return;
-  const got = heal(adventure, player, friend, (piece.friends ? sweepHeals() * piece.friends : SICKLE.heals) * power, piece.friends ? 'helping' : 'sickle', piece);
+  const got = heal(adventure, player, friend, sweepHeals() * power * (piece.kinder ?? 1), 'sickle', piece);
   for (const heard of HEALED) heard(adventure, { player, friend, much: got, pulse: move });
-  if (alive) glow(adventure, player, friend);
+  if (livens(piece)) glow(adventure, player, friend);
 });
 
 /** An ethereal blade heals every friend it touches, and its last blow makes them glow. The first blows are decided when someone presses, and heal when they land. */

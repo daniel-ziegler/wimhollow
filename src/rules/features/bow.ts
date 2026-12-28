@@ -7,7 +7,6 @@ import { CASTS, enemiesNear, foesIn, grandOf, impsIn, isDown, moveIn, STRUCK, SW
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { aidOnWay } from './helping';
 import { wrap, type Imp } from './imps';
 import { round } from '../numbers';
 
@@ -40,7 +39,7 @@ export type BowNews =
 
 /** What arrows that were loosed together share, so that three of them don't do three times the damage to one enemy. */
 interface Shot { hits: Map<Enemy, number>; move: number; swung: boolean }
-interface Arrow { id: number; by: Player; x: number; z: number; dir: number; left: number; damage: number; again: number; shot: Shot; hit: Set<Enemy>; until: number; state: 'flies' | 'lies' | 'stuck'; /** How many more it goes through. */ through: number; push: number; heavy: boolean; in: Enemy | null; /** Friends it flew past. */ passed: Set<Player> }
+interface Arrow { id: number; by: Player; x: number; z: number; dir: number; left: number; damage: number; again: number; shot: Shot; hit: Set<Enemy>; until: number; state: 'flies' | 'lies' | 'stuck'; /** How many more it goes through. */ through: number; push: number; heavy: boolean; in: Enemy | null }
 interface State { arrows: Arrow[]; later: { at: number; by: Player; /** Which way, where the browser said so shortly before. */ aim?: number; run: (aim?: number) => void }[]; next: number }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { arrows: [], later: [], next: 1 }).get(adventure)!;
@@ -56,7 +55,7 @@ function loose(adventure: Adventure, player: Player, dirs: readonly number[], wh
     // Walls and trunks don't move, so everyone knows from the start where it comes down.
     let far = 0;
     while (far < what.reach && !land.stopsShot(x + Math.sin(dir) * (far + 0.1), z + Math.cos(dir) * (far + 0.1), 0.06)) far += 0.1;
-    return { id: state.next++, by: player, x, z, dir, left: far, damage: what.damage, again: what.again, shot, hit: new Set(), until: 0, state: 'flies', through: what.through ?? 0, push: what.push ?? 0, heavy: !!what.heavy, in: null, passed: new Set() };
+    return { id: state.next++, by: player, x, z, dir, left: far, damage: what.damage, again: what.again, shot, hit: new Set(), until: 0, state: 'flies', through: what.through ?? 0, push: what.push ?? 0, heavy: !!what.heavy, in: null };
   });
   state.arrows.push(...arrows);
   tell(adventure, { t: 'shot', by: player.id, arrows: arrows.map(a => [a.id, round(a.x), round(a.z), round(a.dir), round(a.left)] as const), lies: BOW.fades, kind: what.kind, element: what.element, ...(what.heavy && { heavy: true }), ...(what.through && { through: what.through }) });
@@ -66,10 +65,10 @@ const LAST = WEAPONS.willow_bow.moves.length - 1;
 /** The Wooden Bow's right click: one arrow through everybody, which throws them back. It counts as the end of a combo. */
 export const shootHeavy = (adventure: Adventure, player: Player, dir: number, { damage, push, reach, element }: { damage: number; push: number; reach: number; element: Element | null }) =>
   loose(adventure, player, [dir], { damage, again: 1, reach, move: LAST, kind: 'ray', element, through: 99, push, heavy: true });
-CASTS.willow_bow = CASTS.ramhorn_bow = (adventure, player, _at, quick, dir, move) => {
+CASTS.willow_bow = CASTS.ramhorn_bow = (adventure, player, _at, quick, dir, move, into) => {
   const state = stateOf(adventure), name = weaponOf(wornBy(adventure, player)), grand = grandOf(adventure, player), { contact } = moveIn(name, move, grand.finale);
   // It is loosed also when someone dashes meanwhile. Only a fall ends it.
-  state.later.push({ at: adventure.now + contact / quick, by: player, run: (aimed = dir) => {
+  state.later.push({ at: adventure.now + (contact - into) / quick, by: player, run: (aimed = dir) => {
     const dir = aimed, { weapon } = buildOf(adventure, player).slots, power = might(adventure, player, weapon) * grand.power, { damage, reach: own = WEAPONS[name].reach } = moveIn(name, move), reach = own * (weapon?.bigger ?? 1) * grand.reach, element = weapon?.element ?? null;
     if (weaponOf(wornBy(adventure, player)) !== name) return;
     if (name === 'ramhorn_bow' && move) {
@@ -114,13 +113,11 @@ export const bow: Feature = {
     const gone = new Set<Arrow>(), PART = 0.19;
     for (const a of state.arrows) {
       if (a.state === 'flies') {
-        const from = { x: a.x, z: a.z };
         for (let go = (a.heavy ? BOW.heavy.speed : BOW.speed) / 20; go > 0 && a.left > 0 && a.state === 'flies'; go -= PART) {
           const part = Math.min(PART, go, a.left); a.x += Math.sin(a.dir) * part; a.z += Math.cos(a.dir) * part; a.left -= part;
           const who = enemiesNear(adventure, a, a.heavy ? BOW.heavy.wide : BOW.wide).find(o => !a.hit.has(o) && alive(adventure, o));
           if (who) strike(adventure, a, who);
         }
-        aidOnWay(adventure, a.by, from, a, a.passed);
         if (a.state === 'flies' && a.left <= 0.001) {
           a.state = 'lies'; a.until = now + BOW.fades;
           // A shot into thin air still ends the combo.

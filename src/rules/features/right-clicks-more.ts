@@ -136,8 +136,9 @@ const petals: Ability = {
     around(adventure, player, piece, player, wide, true, who => blownFrom(player, who, wide));
     for (const who of adventure.players.values()) {
       if (who !== player && (isDown(adventure, who) || gap(who, player) > PETALS.near * piece.bigger)) continue;
-      stateOf(adventure).petals.set(who, { by: player, piece, until: adventure.now + ms });
-      tell(adventure, { t: 'petals', who: who.id, ms: Math.round(ms), element: piece.element });
+      const own = who === player ? ms : ms * (piece.kinder ?? 1);
+      stateOf(adventure).petals.set(who, { by: player, piece, until: adventure.now + own });
+      tell(adventure, { t: 'petals', who: who.id, ms: Math.round(own), element: piece.element });
     }
   }),
 };
@@ -161,7 +162,7 @@ const light: Ability = {
     if (!mendsWith(piece)) return;
     for (const friend of adventure.players.values()) {
       if (isDown(adventure, friend) || gap(friend, player) > wide || (friend === player && !livens(piece))) continue;
-      const much = heal(adventure, player, friend, (friend === player ? BURST.self : BURST.heals) * might(adventure, player, piece) * (piece.friends ?? 1), 'staff', piece);
+      const much = heal(adventure, player, friend, (friend === player ? BURST.self : BURST.heals * (piece.kinder ?? 1)) * might(adventure, player, piece), 'staff', piece);
       if (friend !== player) for (const heard of HEALED) heard(adventure, { player, friend, much, pulse: lastOf('cloud_staff') });
     }
   }),
