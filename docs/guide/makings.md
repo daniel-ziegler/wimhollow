@@ -35,3 +35,13 @@ const { item, body, stays } = mixOf(weapon, element, imp.kind); // element: what
 `npm run mixes -- --weapons "Silver Sword,Silver Hammer" --materials "As made,Wood" --elements "Fire,Frost" --foes "Imp,Grumblehive"`
 
 The names are those on the buttons of the page. `--at 60,120,200` takes several moments of each, `--late 130` waits so long after the hit, `--near 300` goes closer, and `--link "&hit=edge"` adds anything to the address.
+
+## How it sounds
+
+`client/makings/sounds.ts` puts the sound of a blow together from the same descriptions: a swing, a hit, an element and what rings or falls off after it. It asks how long the attack takes and how hard it hits, and gives a list of parts. `client/ui/features/woven.ts` plays them from any set of recordings, and brings those to the same loudness by itself. It is only in `/?test=feel` until Tobias has picked: the section "Sounds" has a board for any weapon, element, enemy and length, and `&woven=on` or `off` switches the fight.
+
+- **Short sounds are never stretched.** They play between 0.78 and 1.28 times as fast (`RATES`). A harder blow goes over from `thump` to `deep`, which is another recording.
+- **Air and elements are steady recordings** of 2 to 3 seconds without a beginning or an end. A piece as long as needed is cut out at a random place, and it swells, opens and fades by the rules. Longer than the recording, two pieces lie over each other. So their length has no limit.
+- **An element never goes on for less than 0.35 seconds** (`SHORTEST`). Measured on 28 December 2026: in a shorter one the hit covers most of them. Lightning and frost, and life and wind, are the closest to each other.
+- A new element needs a line in `VOICES` and a steady recording. A new material or enemy needs nothing, because its traits and pieces say how it sounds.
+- What stands in for the elements is made in code (`codedSources`). Recordings that were bought or generated may not lie in this repository.
