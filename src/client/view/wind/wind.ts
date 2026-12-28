@@ -12,7 +12,7 @@ import { TINTS, wind, WIND_LOOKS, type Tint, type WindLook } from './looks';
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const V = () => new THREE.Vector3();
 /** Which way the camera looks, and what is right and up on the screen. */
-const eye = V(), right = V(), up = V();
+const eye = V(), right = V(), up = V(), near = V();
 const LEAVES = [0xa3c763, 0xcfe07c, 0x82bc5c, 0xf2b5c4], DUST = [0xe6d9ba];
 
 /** A list of strips that all have one paint, filled anew for every picture. */
@@ -78,8 +78,8 @@ const lit = new THREE.Color(), dim = new THREE.Color();
 /** The tint of a side of a trail that looks up so much, from 1 to -1. Its lower side is in its own shade. */
 function sideOf([light, shade]: Tint, up: number): Tint { const much = 0.75 * smooth(clamp(0.5 - up * 0.9)); return [lit.copy(light).lerp(shade, much), dim.copy(shade).multiplyScalar(1 - 0.22 * much)]; }
 
-/** gone: how far along the ribbon it is, in tiles, so that its streaks stay where they are in the air. */
-export interface RibbonPoint { p: THREE.Vector3; gone: number; age: number; wide: number }
+/** gone: how far along the ribbon it is, in tiles, so that its streaks stay where they are in the air. nearer: how much closer to the camera it is drawn, in tiles, which doesn't move it on the screen but keeps a wide one out of the ground. */
+export interface RibbonPoint { p: THREE.Vector3; gone: number; age: number; wide: number; nearer?: number }
 
 export class Wind {
   readonly group = new THREE.Group();
@@ -171,7 +171,8 @@ export class Wind {
     const strip = this.strips.brush; if (!strip.fits(points.length * 2)) return;
     // Both of its ends run out, or a short and broad one would look like a cut-off piece.
     const from = points[0]!.gone, to = points.at(-1)!.gone, over = Math.max(1e-3, Math.min(0.3, Math.abs(to - from) * 0.3)), runs = (gone: number) => smooth(clamp(Math.abs(gone - from) / over)) * smooth(clamp(Math.abs(to - gone) / over));
-    points.forEach(({ p, gone, age, wide }, i) => {
+    points.forEach(({ p: at, gone, age, wide, nearer = 0 }, i) => {
+      const p = nearer ? near.copy(at).addScaledVector(eye, -nearer) : at;
       along.subVectors(points[Math.min(points.length - 1, i + 1)]!.p, points[Math.max(0, i - 1)]!.p); side.crossVectors(along, eye); if (side.lengthSq() < 1e-9) side.copy(up); side.normalize().multiplyScalar(wide);
       strip.point(p.x - side.x, p.y - side.y, p.z - side.z, gone, 0, age, strong * runs(gone), 1, seed, tint); strip.point(p.x + side.x, p.y + side.y, p.z + side.z, gone, 1, age, strong * runs(gone), 1, seed, tint);
       if (i) strip.join();
