@@ -90,7 +90,7 @@ export class FightSounds {
           else hiss(t, 0.09, 900 * p, 2600 * p, 0.35, 0.03);
         }
         // Each pulse of the Wooden Staff has its own sound, see 'pulse'.
-        else if (h.weapon === 'bloom_staff') { if (!h.move) break; hiss(t + 0.02, 0.2, 500 * p, 1700 * p, 0.2, 0.1); tone(t + 0.26, 0.16, 150, 60, 0.6); [659, 784, 988].forEach((f, i) => tone(t + 0.28 + i * 0.05, 0.3, f, f, 0.08, 'triangle')); }
+        else if (h.weapon === 'bloom_staff') { if (!h.move) break; hiss(t, 0.26, 2600 * p, 300 * p, 1.1, 0.012); tone(t, 0.22, 170, 48, 0.8); [659, 784, 988, 1319].forEach((f, i) => tone(t + 0.06 + i * 0.05, 0.32, f, f, 0.08, 'triangle')); }
         // Two broad swishes. The bash creaks back and pushes a wall of air ahead, and the throw winds up with a whistle.
         else if (kinOf(h.weapon) === 'acorn_shield') {
           if (h.move < 2) { hiss(t + 0.05, 0.16, 420 * p, (h.weapon === 'silver_shield' ? 2900 : 2000) * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }

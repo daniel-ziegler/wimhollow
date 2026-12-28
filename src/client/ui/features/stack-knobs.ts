@@ -1,4 +1,6 @@
 // The section "Elements" of ?test=feel: every number of what elements do to enemies, as they stand in rules/elementals.ts, and the switch between the two ways of shadow. A new number there needs only its name here.
+import { LOOSE } from '../../pack/look';
+import { SHOWS } from '../../pack/worn';
 import { ELEMENTALS, MIXES, SHADOWS } from '../../../rules/elementals';
 import { ELEMENT_IDS, type Element } from '../../../rules/patchwork';
 import { keptHere } from '../pane';
@@ -25,9 +27,11 @@ function slidersIn(part: string, start: string, all: object, before = '', flat =
     return [{ part, key: `${start}.${path}`, name, min: whole ? 1 : 0, max, step: whole ? 1 : Number((max / 200).toPrecision(1)), was: value, get: () => own[key]!, set: now => { own[key] = now; } }];
   });
 }
+/** How an element looks, which only this browser knows about. */
+const looks = (e: Element): Slider[] => ([['shows', 'How much of the body it takes', SHOWS], ['loose', 'Small pieces it throws', LOOSE]] as const).map(([key, name, all]) => ({ part: 'How it looks', key: `${e}.${key}`, name, min: 0, max: 1.5, step: 0.05, was: all[e], get: () => all[e], set: now => { all[e] = now; } }));
 /** Shadow has its two ways, and each has its own sliders. */
 const OF = Object.fromEntries(ELEMENT_IDS.map(e => [e, [
-  ...slidersIn(`${ELEMENTALS[e].stack}, its stacks`, e, ELEMENTALS[e], '', true),
+  ...slidersIn(`${ELEMENTALS[e].stack}, its stacks`, e, ELEMENTALS[e], '', true), ...looks(e),
   ...(e === 'shadow' ? Object.values(SHADOWS).flatMap(way => slidersIn(way.name, e, way.hold)) : slidersIn('What they do', e, ELEMENTALS[e].hold)),
   ...MIXES.filter(m => m.by === e || m.on === e).flatMap(m => [...slidersIn(`${m.name}: ${ELEMENTALS[m.by].name} on ${ELEMENTALS[m.on].name}`, `${m.name}.more`, m.more), ...slidersIn(`${m.name}: ${ELEMENTALS[m.by].name} on ${ELEMENTALS[m.on].name}`, `${m.name}.plus`, m.plus)]),
 ]])) as Record<Element, Slider[]>;
