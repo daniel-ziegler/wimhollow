@@ -95,6 +95,10 @@
 #hud #bag .patchwork .sum section { position: relative; flex: none; display: block; padding: .7rem .85rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--paper); color: var(--ink); }
 #bag .patchwork .sum section::before { content: ""; position: absolute; inset: 4px; border: 2px dashed var(--sewn); border-radius: .45rem; opacity: .75; pointer-events: none; }
 .patchwork .sum :is(p, dl, ul, ol, .chain) { font: 700 .85rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
+/* The effect texts come with these, which look otherwise elsewhere in the bag. */
+#hud #bag .patchwork .sum em { all: unset; font-weight: 800; }
+.patchwork .sum .line { display: block; }
+.patchwork .sum .line + .line { margin-top: .15rem; }
 .patchwork .sum h3 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 .3rem; margin: 0; font: 600 .95rem/1.25 Fredoka, sans-serif; }
 .patchwork .sum small { font: 700 .72rem/1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; white-space: nowrap; }
 .patchwork .sum :is(.worn, .bonuses > div > *) + * { margin-top: .5rem; }
@@ -150,16 +154,12 @@
 #piece { position: fixed; z-index: 31; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); pointer-events: none; }
 #piece text { font: 800 15px Nunito, ui-rounded, system-ui, sans-serif; fill: #1d1830; text-anchor: middle; }
 #piece[hidden] { display: none; }
-/* While something is in hand (patchwork-place.ts): squares with room breathe, and everything else steps back. */
+/* While something is in hand (patchwork-place.ts), squares with room have a quiet tint. */
 .patchwork .rooms { pointer-events: none; }
-.patchwork .rooms .best { animation: room .8s ease-in-out infinite alternate; }
-@keyframes room { from { opacity: .7; } }
-.patchwork.holds .magic i { animation: none; opacity: 0; }
-.patchwork.holds .tray button:not(.on) { opacity: .5; }
-.patchwork .why-not { position: absolute; z-index: 3; translate: -50% -100%; width: max-content; max-width: 12rem; padding: .3rem .7rem .35rem; border: 2px solid var(--ink); border-radius: .8rem; background: #fff3da; color: #a3241b; font: 800 .95rem/1.15 Nunito, ui-rounded, system-ui, sans-serif; text-align: center; pointer-events: none; }
+.patchwork .why-not { position: absolute; z-index: 3; translate: -50% -100%; width: max-content; max-width: 12rem; padding: .22rem .6rem .27rem; border: 2px solid #d9c49a; border-radius: .8rem; background: #fff3da; color: #9c3a2e; font: 800 .84rem/1.15 Nunito, ui-rounded, system-ui, sans-serif; text-align: center; pointer-events: none; }
 .patchwork .why-not.below { translate: -50% 0; }
-.patchwork .why-not.swaps { color: #14604f; }
-#hud #bag .patchwork .tray .gets { outline: 4px solid #6fe3ce; outline-offset: -2px; opacity: 1; }
+.patchwork .why-not.swaps { color: #5b4114; }
+#hud #bag .patchwork .tray .gets { outline: 3px solid #ffe08a; outline-offset: -2px; opacity: 1; }
 .patchwork .why-not[hidden] { display: none; }
 /* The very first patch: its button breathes, and a hand shows where it goes. */
 .patchwork { position: relative; }
@@ -170,7 +170,7 @@
 .patchwork .shows-how > div { position: absolute; translate: -50% -50%; aspect-ratio: 1; }
 .patchwork .shows-how svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .patchwork .shows-how .hand { position: absolute; left: 54%; top: 56%; width: 34%; height: auto; }
-@media (prefers-reduced-motion: reduce) { .patchwork .rooms .best, #hud #bag .patchwork .tray .first { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #hud #bag .patchwork .tray .first { animation: none; } }
 /* Moving several things at once (patchwork-group.ts). */
 .patchwork .frame { position: absolute; z-index: 2; box-sizing: border-box; border: 3px dashed #ffe08a; border-radius: .6rem; background: rgb(255 224 138 / .14); pointer-events: none; }
 .patchwork .frame[hidden] { display: none; }
@@ -248,3 +248,17 @@
 #hud .steps li::marker { color: #17766a; font-weight: 800; }
 #hud .steps.one { padding: 0; list-style: none; }
 #hud .tip-text .steps.one { padding-left: 1.15rem; }
+/* A swap: what you hold is lifted, and what is below it slides out on its way to its new place, where a faint picture of it waits. */
+.patchwork .cloths :is(.piece, .flier, .flies, .lands) { transform-box: fill-box; transform-origin: center; }
+.patchwork .piece.raised { animation: patch-lift .14s var(--wait) ease-out both; filter: drop-shadow(0 7px 5px rgb(10 6 40 / .5)); }
+.patchwork .piece.lands { animation: patch-waits .16s var(--wait) ease-out both; }
+.patchwork .flier { pointer-events: none; animation: patch-peeks .2s var(--wait) cubic-bezier(.3, 1.4, .5, 1) both, patch-nudges .7s calc(var(--wait) + .3s) ease-in-out infinite alternate; }
+.patchwork .ways { animation: patch-shows .14s var(--wait) ease-out both; }
+.patchwork .flies { pointer-events: none; }
+.patchwork path.lands { pointer-events: none; }
+@keyframes patch-lift { from { transform: none; } to { transform: translateY(-8px) scale(var(--lift)); } }
+@keyframes patch-waits { from { opacity: 0; } to { opacity: .45; } }
+@keyframes patch-peeks { from { transform: none; } to { transform: translate(var(--x), var(--y)); } }
+@keyframes patch-nudges { from { translate: 0 0; } to { translate: calc(var(--x) * .16) calc(var(--y) * .16); } }
+@keyframes patch-shows { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .patchwork :is(.piece.raised, .piece.lands, .flier, .ways) { animation-duration: 1ms, 0s; animation-delay: 0s; } }

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { marks, TREE } from './ink';
 import type { Shaders } from './shaders';
 import { COLORS } from './palette';
+import { keepLights, MOST_LAMPS, MOST_MOVED, movedLights, noLights, SKY, useLights, type Lit } from './sky';
 
 /** How long one backdrop takes to draw, in milliseconds, spread over the pictures shown meanwhile.
  * There are always a few of those. With fewer shares a slow game would do more for each picture, and stay slow. */
@@ -25,7 +26,7 @@ export interface Behind { trees: readonly THREE.Object3D[]; plants: readonly THR
 export type Holes = readonly [THREE.Vector4, THREE.Vector4];
 export const noHoles = (): Holes => [new THREE.Vector4(), new THREE.Vector4()];
 export const copyHoles = (to: Holes, from: Holes) => to.forEach((hole, i) => hole.copy(from[i]!));
-interface Drawn { holes: Holes; camera: THREE.OrthographicCamera; seconds: number; target: THREE.WebGLRenderTarget; at: THREE.Vector3; tall: number; near: number; wide: number; high: number; /** Tiles past the picture's edge. */ spare: number }
+interface Drawn { holes: Holes; /** The lights it was drawn in, the same for all its shares. */ lights: Lit; camera: THREE.OrthographicCamera; seconds: number; target: THREE.WebGLRenderTarget; at: THREE.Vector3; tall: number; near: number; wide: number; high: number; /** Tiles past the picture's edge. */ spare: number }
 
 export class Backdrop {
   /** Lie behind everything: one has its colors and hides what is behind trees or below the ground, and one marks where trees are. */
@@ -51,12 +52,30 @@ export class Backdrop {
   private readonly frustum = new THREE.Frustum(); private readonly toScreen = new THREE.Matrix4();
 
   constructor() {
+    const vectors = () => Array.from({ length: MOST_MOVED }, () => new THREE.Vector4()), none = this.shown.lights.lamps;
     this.stage.matrixWorldAutoUpdate = false; // and no background, for which Three.js would wipe away the earlier shares
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      glslVersion: THREE.GLSL3, uniforms: { uColor: { value: null }, uDepth: { value: null }, uFrom: { value: new THREE.Vector2() }, uCloser: { value: 0 }, uFine: { value: 1 } }, depthFunc: THREE.AlwaysDepth,
+      glslVersion: THREE.GLSL3, uniforms: { uColor: { value: null }, uDepth: { value: null }, uFrom: { value: new THREE.Vector2() }, uCloser: { value: 0 }, uFine: { value: 1 },
+        uTint: SKY.uTint, uTop: SKY.uTop, uDark: SKY.uDark, uLamps: { value: none }, uLampColors: { value: none }, uLampCount: { value: 0 },
+        uGone: { value: vectors() }, uGoneColors: { value: vectors() }, uCame: { value: vectors() }, uCameColors: { value: vectors() }, uMoved: { value: new THREE.Vector2() },
+        uCorner: { value: new THREE.Vector3() }, uRight: { value: this.right }, uUp: { value: this.up }, uAway: { value: this.away }, uPoint: { value: 0 }, uDeep: { value: 0 } }, depthFunc: THREE.AlwaysDepth,
       vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }',
       fragmentShader: `precision highp float; precision highp sampler2D; uniform sampler2D uColor, uDepth; uniform vec2 uFrom; uniform float uCloser, uFine; out vec4 o;
-void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDepth, ivec2(at), 0).r; o = vec4(texture(uColor, at/vec2(textureSize(uColor, 0))).rgb, 1.); gl_FragDepth = d >= 1. ? 1. : d + uCloser; }`,
+uniform vec4 uLamps[${MOST_LAMPS}], uLampColors[${MOST_LAMPS}], uGone[${MOST_MOVED}], uGoneColors[${MOST_MOVED}], uCame[${MOST_MOVED}], uCameColors[${MOST_MOVED}];
+uniform vec3 uTint, uTop, uCorner, uRight, uUp, uAway; uniform vec2 uMoved; uniform float uDark, uPoint, uDeep; uniform int uLampCount;
+vec3 from(vec4 lamp, vec3 color, vec3 p) { vec3 d = (p - lamp.xyz)*vec3(1., .75, 1.); float f = 1. - dot(d, d)/(lamp.w*lamp.w); return f > 0. ? color*(f*f*f*.7) : vec3(0.); }
+/** The land was drawn a few pictures ago. This moves the light of whoever walks along with them, or it would jump behind them, most of all where the game is slow. The same light as in SKY_GLSL. */
+vec3 moved(vec3 c, vec3 p) {
+  vec3 gone = vec3(0.), came = vec3(0.); int n = int(uMoved.x), m = int(uMoved.y);
+  for (int i = 0; i < ${MOST_MOVED}; i++) { if (i < n) gone += from(uGone[i], uGoneColors[i].rgb, p); if (i < m) came += from(uCame[i], uCameColors[i].rgb, p); }
+  if (gone == came) return c;
+  vec3 glow = vec3(0.); for (int i = 0; i < ${MOST_LAMPS}; i++) { if (i >= uLampCount) break; glow += from(uLamps[i], uLampColors[i].rgb, p); }
+  float dark = uDark*uDark; vec3 was = uTint*mix(vec3(1.), uTop, smoothstep(1.8, 1.83, p.y)*.4 + smoothstep(3.4, 3.43, p.y)*.6) + glow*dark;
+  c = mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.0405, c))*max(vec3(0.), was + (came - gone)*dark)/max(was, vec3(.001));
+  c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)); }
+void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDepth, ivec2(at), 0).r; vec3 c = texture(uColor, at/vec2(textureSize(uColor, 0))).rgb;
+  if (uMoved.x + uMoved.y > 0. && d < 1.) c = moved(c, uCorner + uRight*(gl_FragCoord.x*uPoint) + uUp*(gl_FragCoord.y*uPoint) + uAway*((d + uCloser)*uDeep));
+  o = vec4(c, 1.); gl_FragDepth = d >= 1. ? 1. : d + uCloser; }`,
     }));
     const trees = new THREE.Mesh(this.mesh.geometry, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.mesh.material.uniforms, vertexShader: this.mesh.material.vertexShader, colorWrite: false, depthWrite: false, depthTest: false, ...marks(TREE),
       fragmentShader: 'precision highp float; uniform sampler2D uColor; uniform vec2 uFrom; uniform float uFine; out vec4 o; void main() { if (texelFetch(uColor, ivec2(gl_FragCoord.xy*uFine + uFrom), 0).a > .75) discard; o = vec4(1.); }' }));
@@ -65,7 +84,7 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDep
   }
   private empty(): Drawn {
     const target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
-    return { holes: noHoles(), camera: new THREE.OrthographicCamera(), seconds: 0, target, at: new THREE.Vector3(1e9, 0, 0), tall: 0, near: 0, wide: 0, high: 0, spare: SPARE };
+    return { holes: noHoles(), lights: noLights(), camera: new THREE.OrthographicCamera(), seconds: 0, target, at: new THREE.Vector3(1e9, 0, 0), tall: 0, near: 0, wide: 0, high: 0, spare: SPARE };
   }
   /** Makes its shaders ready. They differ a little from those that draw to the page. */
   prepare(shaders: Shaders, samples: readonly THREE.Object3D[], camera: THREE.Camera) { return shaders.whenReady('backdrop', samples, camera, this.stage, this.next.target); }
@@ -101,10 +120,11 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDep
     const paint = (to: Drawn, what: THREE.Object3D[], fresh: boolean) => {
       const now = time.value, clear = renderer.autoClear;
       this.stage.children = what; time.value = to.seconds; copyHoles(land.leaveOut, to.holes);
+      const lights = useLights(to.lights);
       renderer.setRenderTarget(to.target); renderer.autoClear = false;
       if (fresh) { const alpha = renderer.getClearAlpha(); renderer.getClearColor(this.was); renderer.setClearColor(COLORS.sky, 1); renderer.clear(); renderer.setClearColor(this.was, alpha); }
       renderer.render(this.stage, to.camera);
-      renderer.setRenderTarget(null); renderer.autoClear = clear; time.value = now; this.stage.children = [];
+      useLights(lights); renderer.setRenderTarget(null); renderer.autoClear = clear; time.value = now; this.stage.children = [];
     };
     const draw = () => {
       const share = this.shares.shift();
@@ -129,7 +149,19 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDep
       target.scissorTest = false;
     }
     u.uColor!.value = this.shown.target.texture; u.uDepth!.value = this.shown.target.depthTexture; (u.uFrom!.value as THREE.Vector2).set(at.x, at.y); u.uCloser!.value = at.closer; u.uFine!.value = this.fine;
+    this.follow(camera, tall / high, wide, high);
     land.left(this.shown.holes);
+  }
+
+  /** Tells the picture which lights went on since the shown one was drawn. */
+  private follow(camera: THREE.OrthographicCamera, point: number, wide: number, high: number) {
+    const u = this.mesh.material.uniforms, { lights } = this.shown, moved = u.uMoved!.value as THREE.Vector2;
+    if (SKY.uDark.value <= 0) { moved.set(0, 0); return; }
+    const now = { lamps: SKY.uLamps.value, colors: SKY.uLampColors.value, count: SKY.uLampCount.value };
+    moved.set(movedLights(lights, now, u.uGone!.value, u.uGoneColors!.value), movedLights(now, lights, u.uCame!.value, u.uCameColors!.value));
+    u.uLamps!.value = lights.lamps; u.uLampColors!.value = lights.colors; u.uLampCount!.value = lights.count;
+    u.uPoint!.value = point; u.uDeep!.value = camera.far - camera.near;
+    (u.uCorner!.value as THREE.Vector3).copy(camera.position).addScaledVector(this.right, -wide / 2 * point).addScaledVector(this.up, -high / 2 * point).addScaledVector(this.away, camera.near);
   }
 
   /** The parts of the shown one, in its points, where something is stirred and that can be seen. Those that touch become one. */
@@ -161,7 +193,7 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDep
   private begin(camera: THREE.OrthographicCamera, { trees, plants, ground, arranged, holes }: Behind, seconds: number, wide: number, high: number, tall: number, parts: number) {
     const { next } = this, points = high / tall * this.fine, spare = Math.ceil(this.spare * points) + 1, w = Math.ceil(wide * this.fine) + spare * 2, h = Math.ceil(high * this.fine) + spare * 2;
     if (next.target.width !== w || next.target.height !== h) next.target.setSize(w, h);
-    Object.assign(next, { tall, near: camera.near, wide, high, spare: this.spare }); next.at.copy(camera.position); copyHoles(next.holes, holes); next.seconds = seconds;
+    Object.assign(next, { tall, near: camera.near, wide, high, spare: this.spare }); next.at.copy(camera.position); copyHoles(next.holes, holes); keepLights(next.lights); next.seconds = seconds;
     // Its points always lie on the same places of the land, or edges would shiver with each new one while you walk.
     for (const way of [this.right, this.up]) { const at = next.at.dot(way) * points; next.at.addScaledVector(way, (Math.round(at) - at) / points); }
     next.camera.copy(camera, false); next.camera.position.copy(next.at); next.camera.updateMatrixWorld();
