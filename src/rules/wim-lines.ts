@@ -18,12 +18,13 @@ interface Line {
 }
 
 const INTRO = ['intro'] as const, WIDE = ['wide'] as const, GEAR = ['intro', 'wide'] as const, SMALL = ['small'] as const, ALL = ['intro', 'wide', 'small'] as const;
-const OPENS = 'The opening', TRAIL = 'The first trail, when you come close to him. He hovers over what comes next', NEW = 'As a new goal comes', ANY = 'At any time', AFTER = 'After the first trail', FREE = 'Once you beat the Seamantis', WARN = 'Once each, before you walk into a place that is too hard for you', MAIN = 'Only in the main world', OLD = 'Only in the old, small world', HOW = 'How to find things';
+const OPENS = 'The opening', TRAIL = 'The first trail, when you come close to him. He hovers over what comes next', NEW = 'As a new goal comes', ANY = 'At any time', AFTER = 'After the first trail', FREE = 'Once you beat the Seamantis', WARN = 'At places that may be too hard for you', MAIN = 'Only in the main world', OLD = 'Only in the old, small world', HOW = 'How to find things';
 const THING = { thing: 'Wooden Sword' };
 const go = (where: string, ...rows: string[]) => ({ part: TRAIL, when: where + ' (each row is another thing he says there, in turn)', in: INTRO, rows: true, text: rows.join('\n') }) as const;
 const fresh = (goal: string, text: string) => ({ part: NEW, when: `Beside you, just before the goal about ${goal} comes up`, in: INTRO, text }) as const;
 const now = (goal: string, text: string) => ({ part: FREE, when: `You click on him, and your goal is ${goal}`, in: GEAR, text }) as const;
-const warn = (place: string, text: string) => ({ part: WARN, when: `You come close to ${place}, and your level is low for it`, in: GEAR, text }) as const;
+const warn = (place: string, text: string) => ({ part: WARN, when: `You come close to ${place}, and your level is low for it. He says it once`, in: GEAR, text }) as const;
+const stones = (place: string, text: string) => ({ part: WARN, when: `You pass the old stones into ${place}, and haven’t beaten the Seamantis yet. After the first time there he takes turns between a few of these`, in: GEAR, text }) as const;
 const how = (thing: string, text: string, where: readonly WimWorld[] = GEAR) => ({ part: HOW, when: `Under the list of what you still need: ${thing}`, in: where, text }) as const;
 
 /** The ids are saved, so never rename one. One whose words are gone from the game can go. */
@@ -70,15 +71,15 @@ export const WIM_LINES = {
   'make.hand': { part: ANY, when: 'You ask Wim, and have everything to make it without a workbench', in: GEAR, text: 'You have it all! Look for the {thing} under Recipes in your bag.', fills: THING },
   putBench: { part: ANY, when: 'You ask Wim with a workbench in your bag', in: ALL, text: 'Are you carrying a whole workbench? Put it down somewhere nice.' },
 
-  'warn.hollow': warn('the Mushroom Hollow', 'It gets harder in there. You might not be strong enough yet.'),
-  'warn.giants': warn('the Giant Trees', 'Harder area ahead. You might want to get stronger first.'),
-  'warn.brook': warn('the Boulder Brook', 'Entering a harder area. You might not be strong enough yet.'),
-  'warn.birches': warn('the Birch Grove', 'Looks pretty, but it’s harder in there. You may not be ready yet.'),
-  'warn.flowers': warn('the Giant Flowers', 'This area’s harder. Are you sure you’re strong enough?'),
-  'warn.caps': warn('the Mushroom Forest or the Cap Stacks', 'Tougher things live in here. You might not be strong enough yet.'),
-  'warn.shelves': warn('the Shelf Stumps', 'It’s a lot harder in there. I’d get stronger first.'),
-  'warn.puffs': warn('the Puffball Field or the Spinning Floor', 'Much harder area. I’d get stronger first. Not that I care.'),
-  'warn.glow': warn('the Glowing Deeps or the Bell Marsh', 'This is a really hard area. You might not be strong enough yet.'),
+  'warn.hollow': stones('the Mushroom Hollow', 'It gets harder from here. You might not be strong enough yet.'),
+  'warn.giants': stones('the Giant Trees', 'This is a harder area. You might want to get stronger first.'),
+  'warn.brook': stones('the Boulder Brook', 'Entering a harder area. You might not be strong enough yet.'),
+  'warn.birches': stones('the Birch Grove', 'Looks pretty, but it’s harder in here. You may not be ready yet.'),
+  'warn.flowers': stones('the Giant Flowers', 'This area’s harder. Are you sure you’re strong enough?'),
+  'warn.caps': stones('the Mushroom Forest or the Cap Stacks', 'Tougher things live in here. You might not be strong enough yet.'),
+  'warn.shelves': stones('the Shelf Stumps', 'It’s a lot harder in here. I’d get stronger first.'),
+  'warn.puffs': stones('the Puffball Field or the Spinning Floor', 'Much harder area. I’d get stronger first. Not that I care.'),
+  'warn.glow': stones('the Glowing Deeps or the Bell Marsh', 'This is a really hard area. You might not be strong enough yet.'),
   'warn.camp': warn('a camp of imps', 'That’s a lot of imps. You might not be strong enough yet.'),
   'warn.down': warn('a field of thistle cubs', 'It’s harder in this field. You might not be ready yet.'),
   'warn.honey': warn('Honeywood', 'Harder area. Everybody in there is grumpy. Maybe get stronger first.'),
