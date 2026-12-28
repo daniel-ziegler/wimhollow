@@ -1,5 +1,7 @@
-// What people can cook, in worlds with gear: what goes in the pot, and which mixes of three work. What each dish does follows from its mix, see food.ts. How cooking runs is in features/cooking.ts.
-import { DISH_ITEMS } from './gear-items';
+// What people can cook, in worlds with gear: what goes in the pot, which mixes of three work, and where each dish is made. What a dish does follows from its mix, see food.ts. How cooking runs is in features/cooking.ts.
+import { DISH_ITEMS, type ShiningId } from './gear-items';
+import type { FoodId } from './food';
+import type { How } from './station';
 
 export type DishId = keyof typeof DISH_ITEMS;
 export const DISH_IDS = Object.keys(DISH_ITEMS) as DishId[];
@@ -20,25 +22,25 @@ export const isPageFrom = (value: unknown): value is PageFrom => typeof value ==
 export interface Dish {
   mix: readonly [Ingredient, Ingredient, Ingredient];
   page?: PageFrom;
-  /** It is chopped at a chopping table and never sees the pot, see features/slicing.ts. */
-  chopped?: true;
+  /** Where it is made. What is chopped on the board never sees a fire, see features/slicing.ts. */
+  how: How;
 }
 export const DISHES: Readonly<Record<DishId, Dish>> = {
   // Three of a kind: the same as eating one, but stronger.
-  star_salad: { mix: ['starberry', 'starberry', 'starberry'], chopped: true },
-  dewberry_compote: { mix: ['dewberry', 'dewberry', 'dewberry'] },
-  cloudberry_crumble: { mix: ['cloudberry', 'cloudberry', 'cloudberry'] },
-  roasted_squash: { mix: ['bellsquash', 'bellsquash', 'bellsquash'] },
-  morel_skewers: { mix: ['moonmorel', 'moonmorel', 'moonmorel'] },
-  glowcap_broth: { mix: ['glowcap', 'glowcap', 'glowcap'] },
+  star_salad: { mix: ['starberry', 'starberry', 'starberry'], how: 'board' },
+  dewberry_compote: { mix: ['dewberry', 'dewberry', 'dewberry'], how: 'pot' },
+  cloudberry_crumble: { mix: ['cloudberry', 'cloudberry', 'cloudberry'], how: 'oven' },
+  roasted_squash: { mix: ['bellsquash', 'bellsquash', 'bellsquash'], how: 'pan' },
+  morel_skewers: { mix: ['moonmorel', 'moonmorel', 'moonmorel'], how: 'pan' },
+  glowcap_broth: { mix: ['glowcap', 'glowcap', 'glowcap'], how: 'pot' },
   // Mixes: a little of each.
-  three_berry_pie: { mix: ['starberry', 'dewberry', 'cloudberry'] },
-  stuffed_squash: { mix: ['bellsquash', 'moonmorel', 'dewberry'] },
-  meadow_tart: { mix: ['starberry', 'starberry', 'dewberry'], page: 'forest' },
-  lantern_soup: { mix: ['bellsquash', 'glowcap', 'glowcap'], page: 'hollow' },
-  wartlock_stew: { mix: ['moonmorel', 'moonmorel', 'glowcap'], page: 'wartlock' },
-  silk_soup: { mix: ['bellsquash', 'bellsquash', 'starberry'], page: 'seamantis' },
-  cloud_pudding: { mix: ['cloudberry', 'cloudberry', 'starberry'], page: 'bellwether' },
+  three_berry_pie: { mix: ['starberry', 'dewberry', 'cloudberry'], how: 'oven' },
+  stuffed_squash: { mix: ['bellsquash', 'moonmorel', 'dewberry'], how: 'oven' },
+  meadow_tart: { mix: ['starberry', 'starberry', 'dewberry'], how: 'oven', page: 'forest' },
+  lantern_soup: { mix: ['bellsquash', 'glowcap', 'glowcap'], how: 'pot', page: 'hollow' },
+  wartlock_stew: { mix: ['moonmorel', 'moonmorel', 'glowcap'], how: 'pot', page: 'wartlock' },
+  silk_soup: { mix: ['bellsquash', 'bellsquash', 'starberry'], how: 'pot', page: 'seamantis' },
+  cloud_pudding: { mix: ['cloudberry', 'cloudberry', 'starberry'], how: 'pot', page: 'bellwether' },
 };
 
 /** The same mix always reads the same, whatever went in first. */
@@ -55,8 +57,30 @@ export function pairOf(mix: readonly Ingredient[], made: readonly DishId[]): [In
   return null;
 }
 
+/** A finished dish of three of a kind can go into the oven in place of that ingredient, and then two dishes come out. */
+export type Part = Ingredient | DishId;
+export const PLATTERS: readonly DishId[] = DISH_IDS.filter(isPlatter);
+export const isPart = (value: unknown): value is Part => isIngredient(value) || PLATTERS.includes(value as DishId);
+/** What it counts as in a mix. */
+export const plainPart = (part: Part): Ingredient => (isIngredient(part) ? part : DISHES[part].mix[0]);
+
 /** What a salad is when it was chopped on the beat: the same dish, a little better. */
 export const FINE_SALAD = 'fine_star_salad';
+/** A boosted dish, and what any dish is without its boost. */
+export const shining = (item: DishId | typeof FINE_SALAD): ShiningId => `shining_${item}`;
+export const isShining = (item: unknown): item is ShiningId => typeof item === 'string' && item.startsWith('shining_');
+export const unboosted = (item: FoodId) => (isShining(item) ? item.slice('shining_'.length) : item) as Exclude<FoodId, ShiningId>;
+
+/** What a fourth ingredient does to any dish, on top of what the dish does. All of it works. */
+export const SEASONS = {
+  starberry: { name: 'Sweet', does: 'Heals a little more each time.' },
+  dewberry: { name: 'Juicy', does: 'Heals a whole heart with the first bite.' },
+  cloudberry: { name: 'Airy', does: 'One time in four, two dishes come out.' },
+  bellsquash: { name: 'Hearty', does: 'Lasts half as long again.' },
+  moonmorel: { name: 'Lucky', does: 'Three times as likely to come out boosted.' },
+  glowcap: { name: 'Glowing', does: 'You light up the dark while it lasts.' },
+} as const satisfies Record<Ingredient, { name: string; does: string }>;
+export const SEASONING = { sweet: 1, juicy: 20, airy: 0.25, hearty: 1.5, lucky: 3 } as const;
 
 /** The recipe book, which everyone shares. made: cooked at least once. pages: known from a page that somebody found. tried: mixes that gave nothing. */
 export interface Book { made: DishId[]; pages: DishId[]; tried: string[] }

@@ -103,7 +103,7 @@ export const crafting: StartScreen = app => {
       return `<li class="${enough ? 'enough' : ''}" ${game.gear ? `data-tip="${item}"` : ''}>${picture(item)}<span>${ITEMS[item].name}</span><b>${mine}/${wanted}</b><i>${enough ? TICK : ''}</i></li>`;
     }).join(''));
     // A second patch of a kind, or a second tool, has no use, so it says so where people choose how many.
-    const again = game.gear && !!toolSlotOf(makes) && have(shown) > 0, spare = game.gear && (onlyOne(makes) || toolSlotOf(makes)) ? have(shown) ? 'You have one already' : count > 1 ? 'You can only use one' : null : null;
+    const again = game.gear && !!toolSlotOf(makes) && have(shown) > 0, spare = game.gear && (onlyOne(makes) || toolSlotOf(makes) || itemInfo(makes).own) ? have(shown) ? 'You have one already' : count > 1 ? 'You can only use one' : null : null;
     get('.amount b').textContent = max ? spare ?? `Enough for ${max}` : short.length === 1 ? `You need ${short[0]![1] - (game.bag[short[0]![0]] ?? 0)} more ${ITEMS[short[0]![0]].name}` : 'You need more resources';
     less.disabled = !max || count <= 1; more.disabled = count >= max;
     const part = (n: number) => (max > 1 ? (n - 1) / (max - 1) * 100 : 0);

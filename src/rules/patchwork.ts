@@ -1,7 +1,7 @@
 // The patchwork board: how its pieces look, where they may lie, and what they do for each other. It is a page of the bag in worlds with gear.
 // Nothing here changes anything, so the browser and the server always agree. features/patchwork.ts keeps everyone's board, and features/build.ts
 // turns what lies on it into numbers for the fight.
-import { SHADOWS, STRENGTHENED, type Bend } from './elementals';
+import { imbued as imbuedBy, SHADOWS, STRENGTHENED, type Bend } from './elementals';
 import { COSTS, SPIRIT } from './spirit';
 import { rightWait } from './clicks';
 import { energyIn, isItemId, itemInfo, takesBoth, wearOf, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from './items';
@@ -26,8 +26,10 @@ export interface Around { empty: number; charms: number; /** How many of each ta
 /** Every element. What a thing has of them is in one place only: `elements` of its Core or Link here, and of its SlotBuild in features/build.ts. */
 export const ELEMENT_IDS = ['fire', 'lightning', 'life', 'wind', 'shadow', 'radiance'] as const;
 export type Element = (typeof ELEMENT_IDS)[number];
-/** A weapon, a pair of boots or a patch takes `each` elements, and with a Friendship Braid one more, but never over `most`. What it has by itself counts too. Of too many, those that were laid first work. */
-export const ELEMENTS = { each: 1, most: 2 } as const;
+/** A weapon, a pair of boots or a patch takes `each` elements, and with a Friendship Braid one more. The Silver Staff takes more by itself, see `takes`. What it has by itself counts too. Of too many, those that were laid first work. */
+export const ELEMENTS = { each: 1 } as const;
+/** How many elements this takes by itself, without a Friendship Braid. */
+export const takesOf = (item: ItemId): number => PIECES[item]?.takes ?? ELEMENTS.each;
 /** What a piece belongs to. For now these are the elements, and any other word can join them. */
 export const TAG_IDS = ELEMENT_IDS;
 export type Tag = (typeof TAG_IDS)[number];
@@ -85,6 +87,8 @@ export interface PieceInfo {
   turns?: Element;
   /** For something special: how many elements it takes by itself, where that isn't ELEMENTS.each. */
   takes?: number;
+  /** What the elements on it do is this part stronger. */
+  imbues?: number;
   /** The Friendship Braid: whatever its arrow points at takes one more element. It uses up none of that piece's room for patches. */
   braids?: true;
   /** Changes what the elements of whoever has it on their board do, wherever it lies. */
@@ -167,7 +171,7 @@ const area = (cells: readonly Cell[], zone: Zone, to: 'gear' | 'patch' | 'all' |
 export const THORN = { pricks: 0.07 };
 export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   // It takes as many squares as a main hand and an off-hand together, and as many arrows.
-  greatsword: wear(both, 6), frostfang: wear(both, 6), storm_staff: wear(both, 6), edelweiss_spear: wear(both, 6),
+  greatsword: wear(both, 6), frostfang: wear(both, 6), storm_staff: { ...wear(both, 6), takes: 2, imbues: 0.1 }, edelweiss_spear: wear(both, 6),
   thorn_sword: wear(three, 3), moonsliver: wear(three, 3), ramhorn_bow: wear(three, 3), cloud_staff: wear(three, 3), bloom_staff: wear(three, 3), harvest_sickle: wear([[0, 0], [1, 0], [0, 1]], 3), acorn_maul: wear(four, 4), bellringer: wear(four, 4),
   acorn_shield: wear(two, 2), silver_shield: wear(four, 4), silver_knives: wear(two, 3), willow_bow: wear(three, 3),
   // No patch works on a quiver, and none takes it for a piece behind that could pay, because it does nothing by itself.
@@ -368,7 +372,7 @@ export const isPatch = (item: ItemId): boolean => !!pieceOf(item) && !pieceOf(it
 export type ArrowState = 'on' | 'full' | 'off';
 export interface Shown { /** Its place in board.pieces. */ from: number; x: number; y: number; way: number; state: ArrowState; /** It carries this element. */ element: Element | null; /** The worn piece that it points at in the end, by its place in board.pieces, also where it does nothing for it. For a Sun Button, it may be a patch. */ to: number | null; /** The end behind a patch, or the sharp side of a Bramble Thorn. */ back?: 'pays' | 'sets' }
 /** What one patch, or the pendant, does for the piece it is attached to. does: whose work it does, which for a Raindrop is that of the charm it copies. */
-export interface Added { from: number; does: ItemId; change?: Change; element?: true; /** It lets this piece have a second element. */ braids?: true; joins?: WearSlot; /** This piece pays for that slot, sets something off in it, or has it set off by it. */ pays?: WearSlot; sets?: WearSlot; setBy?: WearSlot | 'patch'; /** This piece begins a chain with it, or a chain uses it. */ starts?: true; uses?: true; /** How many times as much it does, with its Efficacy. */ much?: number }
+export interface Added { from: number; does: ItemId; change?: Change; element?: true; /** It lets this piece have one more element. */ braids?: true; joins?: WearSlot; /** This piece pays for that slot, sets something off in it, or has it set off by it. */ pays?: WearSlot; sets?: WearSlot; setBy?: WearSlot | 'patch'; /** This piece begins a chain with it, or a chain uses it. */ starts?: true; uses?: true; /** How many times as much it does, with its Efficacy. */ much?: number }
 /** When the piece in `back` does its thing, the one in `front` gets `gives`. */
 export interface Moment { from: number; item: ItemId; gives: 'stronger' | 'sooner' | 'mends'; /** Null if only other patches set it off. */ back: WearSlot | null; front: WearSlot; /** How many times as much. */ much: number }
 /** A patch with an area, and which pieces in it feel it. */
@@ -544,7 +548,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
   const braids = all.filter(id => infos[id]!.braids && !off.has(id)).flatMap(id => infos[id]!.arrows.flatMap((a, nth) => follow(pointsAt(id, a), id, nth, [], true))), braided = new Set(braids.flatMap(r => (turnable(r.to) ? [r.to] : [])));
   /** Whether there is room for this one. If not, that is remembered, so that the board can say why. */
   const roomFor = (to: number, from: number) => {
-    const has = hasOf(to), room = !SPIRIT.on || has.length < Math.min(ELEMENTS.most, (infos[to]!.takes ?? ELEMENTS.each) + (braided.has(to) ? 1 : 0));
+    const has = hasOf(to), room = !SPIRIT.on || has.length < (infos[to]!.takes ?? ELEMENTS.each) + (braided.has(to) ? 1 : 0);
     if (!room) crowded.set(from, [...has]);
     return room;
   };
@@ -558,7 +562,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
       if (ok && !taken(r)) { imbued.set(r.to, [...(imbued.get(r.to) ?? []), element]); carry(r, element); }
     }
   }
-  // A braid does something once there is a second element.
+  // A braid does something once there is an element more than without it.
   for (const r of braids) {
     const ok = turnable(r.to) && hasOf(r.to).length > (infos[r.to]!.takes ?? ELEMENTS.each);
     if (r.to !== null && !cores.has(r.to)) beams.add(`${r.from}:${r.nth}`);
@@ -723,7 +727,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
   const out: { [S in WearSlot]?: Core } = {};
   for (const core of cores.values()) out[wornIn(core.item)!] = { ...core, efficacy: tidy(core.efficacy), stronger: tidy(core.stronger), quicker: tidy(core.quicker), bigger: tidy(core.bigger), grudge: tidy(core.grudge) };
   const pricks = tidy([...cores.values()].reduce((n, core) => n + core.added.reduce((m, a) => m + (a.change?.pricks ?? 0), 0), [...kindled.values()].reduce((n, k) => n + k.pricks, 0)));
-  return { crowded, cores: out, arrows: [...shown.values()], health, pricks, guards: tidy(guards), cools: tidy(cools), buckled, moments, chains, areas, off, healths, much: efficacy, tags, shines, flows, bound, kindles: kindled, bends: [...kindling, ...all.flatMap(id => { const by = off.has(id) ? null : does(id), info = by === null ? undefined : infos[by]!, bend = info?.binds ? bound.get(id) : info?.bends; return bend ? [bend] : []; })] };
+  return { crowded, cores: out, arrows: [...shown.values()], health, pricks, guards: tidy(guards), cools: tidy(cools), buckled, moments, chains, areas, off, healths, much: efficacy, tags, shines, flows, bound, kindles: kindled, bends: [...kindling, ...[...cores.values()].flatMap(core => { const by = SPIRIT.on && infos[core.placed]!.imbues; return by ? core.elements.map(on => ({ on, more: imbuedBy(by) })) : []; }), ...all.flatMap(id => { const by = off.has(id) ? null : does(id), info = by === null ? undefined : infos[by]!, bend = info?.binds ? bound.get(id) : info?.bends; return bend ? [bend] : []; })] };
 }
 
 // ---- as a message and in the save ----

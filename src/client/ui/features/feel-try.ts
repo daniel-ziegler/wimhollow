@@ -45,7 +45,7 @@ import { slowButtons } from './slow';
 import { patchTry } from './patchwork-sum-try';
 import { CELLS } from './patchwork-battery';
 import { LOOK as SUM_LOOK } from './patchwork-sum';
-import { PINS, TIPS } from '../tip';
+import { TIPS } from '../tip';
 import { afterFreeze, button, inside, marking, none, pick, row } from './try-parts';
 import { knobsOf } from '../../tune';
 import { HELPING } from '../../../rules/helping';
@@ -70,6 +70,7 @@ import { HEAD } from '../../view/moves/head';
 import { WHIP } from '../../view/moves/whip';
 import { retime, RHYTHM } from '../../view/features/swing-knobs';
 import { GAITS } from '../../view/moves/gait';
+import { CHARGE_LOOKS, chargeLook, type ChargeLook } from '../../view/features/charge-marks';
 import { BOW_SOUND } from './combat-sounds';
 import { PARTS_SEEN } from '../../view/people';
 import { linesOf, plainOf as wordsOf } from '../effect';
@@ -90,7 +91,7 @@ const RESTS = { buckle: 3000, other: 4000 };
 
 const isTurn = (text: string) => (TURNS as readonly string[]).includes(text);
 /** What the main hand is made of first: from its patch. */
-const elementOf = (f: Feel): GearElement | null => ELEMENT_IDS.find(e => f.turns?.includes(`${e}.weapon`)) ?? null;
+const elementOf = (f: Feel): GearElement | null => { const first = f.turns?.find(t => t.endsWith('.weapon')); return ELEMENT_IDS.find(e => first === `${e}.weapon`) ?? null; };
 /** "moonsliver,silver_knives,-,leather_boots,finish.buckle" and back. An element patch is fire.weapon. */
 const textOf = (f: Feel) => [f.weapon, f.offhand ?? '-', f.pendant ?? '-', f.boots, ...JOINT_IDS.flatMap(j => (f.joints[j] ? [`${j}.${f.joints[j]}`] : [])), ...(f.suns ?? []), ...(f.turns ?? []), ...(f.tops ? [`tops.${f.tops}`] : []), ...(f.ways ?? []).map(w => `way.${w}`), ...(f.board ? [`board.${f.board}`] : [])].join(',');
 function readFeel(text: string | null): Feel | null {
@@ -177,7 +178,7 @@ export function feelPage(app: App) {
     for (const j of JOINT_IDS) if (to.joints[j] && !boardOfFeel({ ...to, joints: { [j]: to.joints[j] } })) drop(j);
     for (const j of [...JOINT_IDS.filter(id => id !== keep).reverse(), ...(keep ? [keep] : [])]) if (to.joints[j] && !boardOfFeel(to)) drop(j);
     if (!boardOfFeel(to)) return;
-    for (const turn of wish.turns ?? []) { const more = { ...to, turns: TURNS.filter(t => t === turn || to.turns?.includes(t)) }; if (boardOfFeel(more)) to = more; else { const [, on] = turn.split('.'); app.say((to.turns ?? []).filter(t => t.endsWith(`.${on}`)).length > 1 ? `Your ${on} can't have more than two elements.` : `No room for ${turn.replace('.', ' on your ')} with this.`); } }
+    for (const turn of wish.turns ?? []) { const more = { ...to, turns: [...(to.turns ?? []), turn] }; if (boardOfFeel(more)) to = more; else { const [, on] = turn.split('.'); app.say((to.turns ?? []).filter(t => t.endsWith(`.${on}`)).length > 1 ? `Your ${on} can't have more elements.` : `No room for ${turn.replace('.', ' on your ')} with this.`); } }
     for (let tops = 1; tops <= (wish.tops ?? 0); tops++) if (boardOfFeel({ ...to, tops })) to = { ...to, tops };
     for (const way of wish.ways ?? []) { const more = { ...to, ways: WAYS_TO.filter(w => w === way || to.ways?.includes(w)) }; if (boardOfFeel(more)) to = more; else app.say(`No room for the ${ITEMS[way].name} with this.`); }
     for (const sun of wish.suns ?? []) { const more = { ...to, suns: SUNS.filter(s => s === sun || to.suns?.includes(s)) }; if (boardOfFeel(more)) to = more; }
@@ -201,7 +202,7 @@ export function feelPage(app: App) {
   useRarer(true);
   /** Back to how the game is now, with every choice between now and before. They were made for another entry, and would hide what the next one is about. Sliders stay as they were moved. */
   const asNow = () => {
-    LAND.on = PIVOT.on = GAITS.on = WHIP.on = true; FIRST.on = false; HELPING.bare = 1; BOW_SOUND.heavy = false; counted = null;
+    LAND.on = PIVOT.on = GAITS.on = WHIP.on = true; FIRST.on = false; HELPING.bare = 1; BOW_SOUND.heavy = false; chargeLook.now = 'bar'; counted = null;
     hitLook.now = 'splinters'; wind.trail = wind.ring = WIND; rankWays.tier = rankWays.trait = 'both';
     TIPS.at = 'panel'; SUM_LOOK.full = false; CELLS.look = 'tint';
     for (const e of ELEMENT_IDS) ELEMENTALS[e].most = MOST_STACKS[e];
@@ -335,22 +336,24 @@ export function feelPage(app: App) {
   marks.push(panel.again);
   const open = button('Open the patchwork', () => app.ask('testing', { sees: true }));
 
-  picks('weapon', 'Main hand', choicesNow('weapon'));
+  picks('weapon', 'Weapon', choicesNow('weapon'));
   const how = document.createElement('p'); marks.push(() => { const text = bare.has('weapon') ? null : HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
   const bows = row('Sound of the bow', ...[false, true].map(heavy => pressed(button(heavy ? 'Heavier, to try' : 'As in the game', () => { BOW_SOUND.heavy = heavy; mark(); remember(); }), () => BOW_SOUND.heavy === heavy))).part;
   marks.push(() => { bows.hidden = bare.has('weapon') || kinOf(feel.weapon) !== 'willow_bow'; }); gear.append(bows);
+  const charges = row('Showing the charge', ...(Object.keys(CHARGE_LOOKS) as ChargeLook[]).map(look => pressed(button(CHARGE_LOOKS[look], () => { chargeLook.now = look; mark(); remember(); }), () => chargeLook.now === look))).part;
+  marks.push(() => { charges.hidden = bare.has('weapon') || feel.weapon !== 'storm_staff'; }); gear.append(charges);
   picks('pendant', 'Pendant, your spirit energy', choicesNow('pendant')); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   // As many elements as there is room for.
   const toggles = (['weapon', 'boots'] as const).map(to => row(`Elements on your ${to}`, ...ELEMENT_IDS.map(e => {
-    const turn = `${e}.${to}` as const, b = pick(`${e}_patch`, () => wear({ ...wish, turns: TURNS.filter(t => (t === turn) !== !!wish.turns?.includes(t)) }));
+    const turn = `${e}.${to}` as const, b = pick(`${e}_patch`, () => wear({ ...wish, turns: wish.turns?.includes(turn) ? wish.turns.filter(t => t !== turn) : [...(wish.turns ?? []), turn] }));
     return pressed(b, () => !!feel.turns?.includes(turn));
   })).part);
   if (!SPIRIT.on) gear.append(...toggles);
   const pricks: Slider = { part: 'Bramble Thorn', key: 'pricks', name: 'Enemies hit you harder by, each Thorn', min: 0, max: 1, step: 0.01, was: THORN_PRICKS, get: () => THORN.pricks, set: value => { THORN.pricks = value; if (started) wear({ ...wish }); } };
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${BOW_SOUND.heavy ? '&bow-sound=heavy' : ''}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${PIVOT.on ? '' : '&pivot=today'}${isMoved(pricks) ? `&pricks=${pricks.get()}` : ''}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${rhythm.map(k => (isMoved(k) ? `&${k.key}=${k.get()}` : '')).join('')}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}${counted && about?.id !== 'stoked' ? '&counts=symbols' : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${BOW_SOUND.heavy ? '&bow-sound=heavy' : ''}${chargeLook.now === 'bar' ? '' : `&charge=${chargeLook.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${PIVOT.on ? '' : '&pivot=today'}${isMoved(pricks) ? `&pricks=${pricks.get()}` : ''}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${rhythm.map(k => (isMoved(k) ? `&${k.key}=${k.get()}` : '')).join('')}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}${counted && about?.id !== 'stoked' ? '&counts=symbols' : ''}`; };
   let later = 0, told: (() => void) | null = null;
-  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.much, reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', counts: countsNow() ? 'symbols' : 'none', tiers: rankMoves() || 'as in the game', newEnemies: remadeText(), shows: waysText(), mix: mixText() || 'as in the game' }));
+  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.much, charge: chargeLook.now, reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', counts: countsNow() ? 'symbols' : 'none', tiers: rankMoves() || 'as in the game', newEnemies: remadeText(), shows: waysText(), mix: mixText() || 'as in the game' }));
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
   // How many stacks an enemy has, over its head. Only the entry about it begins with them, until the game has them. An address or a link never takes them away from it, or whoever opens it looks for them in vain.
   const counts = new StackMarks(app), asked = query.get('counts'); let counted = asked && asked !== 'none' ? true : null;
@@ -377,16 +380,9 @@ export function feelPage(app: App) {
   });
   marks.push(() => mixes.wears(feel.weapon, elementOf(feel), crowd.foes[0]?.kind ?? null));
   /** Whether what there is to try stands beside the open bag. */
-  const besideBag = () => about?.sliders === 'ladybird' || about?.id === 'patch-tips';
+  const besideBag = () => about?.sliders === 'ladybird';
   // Only its own link compares the looks. Everywhere else it is the game's.
   marks.push(() => { document.body.classList.toggle('tunes-patchwork', besideBag()); });
-  // Goes away, with the other places of TIPS in ui/tip.ts, once one is chosen.
-  const PLACES = { panel: 'Instead of the panel', near: 'Right beside it', across: 'Over the list' } as const;
-  const places = inside(
-    row('Where tooltips stand', ...(Object.keys(PLACES) as (keyof typeof PLACES)[]).map(at => pressed(button(PLACES[at], () => { TIPS.at = at; PINS.changed(); mark(); }), () => TIPS.at === at))).part,
-    row('Patchwork', ...([['dash', 'Some patches'], ['panel20', 'Full board'], ['roomy', 'Room for more']] as const).map(([id, name]) => pressed(button(name, () => wear(sewnFeel(id))), () => feel.board === id))).part,
-  );
-  marks.push(() => { places.hidden = about?.id !== 'patch-tips'; });
   /** Patches on a whole board, if they have sliders. */
   const sewn = (): ItemId[] => (feel.board ? [...new Set(sewnBoard(feel.board).pieces.map(p => p.item))].filter(item => !wearOf(item) && knobsOf(item).length) : []);
   let slid: Fresh | null = null;
@@ -418,7 +414,7 @@ export function feelPage(app: App) {
   };
   setInterval(lastsNow, 300);
   slows.append(sliderLine(slow, remember), ...rhythm.map(k => sliderLine(k, remember)), lasts, more('How every weapon swings', ...[whip, lag, hangs, leap, head].map(k => sliderLine(k, remember))));
-  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, places, slows, knobs.element) });
+  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, slows, knobs.element) });
   foot(sends.element); told = sends.again;
   // One element goes on whatever weapon you hold. The others are whole boards with gear of their own.
   const only = (e: GearElement) => { const { board: _, ...rest } = wish; wear({ ...rest, turns: [`${e}.weapon`] }); };

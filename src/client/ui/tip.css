@@ -1,107 +1,108 @@
+/* Also on the page for the order of the patches, which lies over the game and not in its buttons and messages. */
 /* The tooltip of an item, on the same paper as the recipe's panel in the bag. */
 #tip { position: fixed; z-index: 30; box-sizing: border-box; width: max-content; max-width: min(19rem, calc(100vw - 16px)); padding: .7rem .95rem .8rem; border: 3px solid #1d1830; border-radius: 1.1rem; background: #fbf3dc; color: #1d1830; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38); pointer-events: none; }
 /* Over the bar and what you wear it is smaller, because it stands over the world while you play. */
 #tip.small { max-width: min(15.5rem, calc(100vw - 16px)); padding: .5rem .7rem .55rem; border-width: 2.5px; border-radius: .95rem; }
-#hud #tip.small .tip-text h2 { font-size: 1.02rem; }
-#hud #tip.small .tip-text p { margin-top: .2rem; font-size: .82rem; line-height: 1.28; }
-#hud #tip.small .tip-text .kind { margin: 0 0 .25rem; gap: .8rem; font-size: .74rem; }
-#hud #tip.small .tip-text .kind svg { width: 1.25rem; height: 1.25rem; }
-#hud #tip.small .stats { margin: .35em 0; font-size: .78rem; }
-#hud #tip.small :is(p.words, dl.words) { margin-top: .35rem; font-size: .74rem; }
+:is(#hud, #patch-plan) #tip.small .tip-text h2 { font-size: 1.02rem; }
+:is(#hud, #patch-plan) #tip.small .tip-text p { margin-top: .2rem; font-size: .82rem; line-height: 1.28; }
+:is(#hud, #patch-plan) #tip.small .tip-text .kind { margin: 0 0 .25rem; gap: .8rem; font-size: .74rem; }
+:is(#hud, #patch-plan) #tip.small .tip-text .kind svg { width: 1.25rem; height: 1.25rem; }
+:is(#hud, #patch-plan) #tip.small .stats { margin: .35em 0; font-size: .78rem; }
+:is(#hud, #patch-plan) #tip.small :is(p.words, dl.words) { margin-top: .35rem; font-size: .74rem; }
 /* What can be done with it, at the lower edge, right over the slot: a scrap of leather sewn onto the paper. Only this part takes the mouse, and the strip below it leads there. */
-#hud #tip .tip-do { position: relative; display: flex; align-items: center; justify-content: center; gap: .35rem; width: fit-content; min-height: 0; margin: .5rem auto 0; padding: .32rem .7rem .34rem; border: 2px solid #1d1830; border-radius: 1rem .75rem .95rem .7rem; outline: 1.5px dashed #ffe9c4; outline-offset: -5px; background: #b9784f; color: #fff6e0; font: 600 .84rem/1.15 Fredoka, sans-serif; text-shadow: 0 1px 0 rgb(29 24 48 / .55); box-shadow: 0 2px 0 rgb(29 24 48 / .4); cursor: pointer; pointer-events: auto; transition: rotate .12s, translate .12s; }
-#hud #tip .tip-do:hover { background: #c98a5e; rotate: -1.5deg; translate: 0 -1px; }
-#hud #tip .tip-do svg { flex: none; width: 1.05rem; height: 1.05rem; }
-#hud #tip .tip-do::after { content: ""; position: absolute; left: -4.5rem; right: -4.5rem; top: 100%; height: 2.1rem; }
-#hud #tip .tip-do kbd { white-space: nowrap; margin-left: .1rem; padding: .05rem .36rem; border: 1.5px solid #1d1830; border-radius: .35rem; background: #fffaf0; color: #1d1830; font: inherit; font-size: .74rem; text-shadow: none; }
+:is(#hud, #patch-plan) #tip .tip-do { position: relative; display: flex; align-items: center; justify-content: center; gap: .35rem; width: fit-content; min-height: 0; margin: .5rem auto 0; padding: .32rem .7rem .34rem; border: 2px solid #1d1830; border-radius: 1rem .75rem .95rem .7rem; outline: 1.5px dashed #ffe9c4; outline-offset: -5px; background: #b9784f; color: #fff6e0; font: 600 .84rem/1.15 Fredoka, sans-serif; text-shadow: 0 1px 0 rgb(29 24 48 / .55); box-shadow: 0 2px 0 rgb(29 24 48 / .4); cursor: pointer; pointer-events: auto; transition: rotate .12s, translate .12s; }
+:is(#hud, #patch-plan) #tip .tip-do:hover { background: #c98a5e; rotate: -1.5deg; translate: 0 -1px; }
+:is(#hud, #patch-plan) #tip .tip-do svg { flex: none; width: 1.05rem; height: 1.05rem; }
+:is(#hud, #patch-plan) #tip .tip-do::after { content: ""; position: absolute; left: -4.5rem; right: -4.5rem; top: 100%; height: 2.1rem; }
+:is(#hud, #patch-plan) #tip .tip-do kbd { white-space: nowrap; margin-left: .1rem; padding: .05rem .36rem; border: 1.5px solid #1d1830; border-radius: .35rem; background: #fffaf0; color: #1d1830; font: inherit; font-size: .74rem; text-shadow: none; }
 /* A finger gets more room than it sees. */
-:where(.by-touch) { #hud #tip .tip-do kbd { display: none; } #hud #tip .tip-do { padding: .5rem .9rem; } #hud #tip .tip-do::before { content: ""; position: absolute; inset: -.4rem -.6rem; } }
-@media (prefers-reduced-motion: reduce) { #hud #tip .tip-do { transition: none; } }
+:where(.by-touch) { :is(#hud, #patch-plan) #tip .tip-do kbd { display: none; } :is(#hud, #patch-plan) #tip .tip-do { padding: .5rem .9rem; } :is(#hud, #patch-plan) #tip .tip-do::before { content: ""; position: absolute; inset: -.4rem -.6rem; } }
+@media (prefers-reduced-motion: reduce) { :is(#hud, #patch-plan) #tip .tip-do { transition: none; } }
 #tip.fades .tip-do { pointer-events: none; }
 #tip[hidden] { display: none; }
 #tip.fades { opacity: 0; transition: opacity .3s; }
-#hud .tip-text h2 { margin: 0; font: 600 1.2rem/1.2 Fredoka, sans-serif; color: #1d1830; }
-#hud .tip-text p { margin: .3rem 0 0; font: 700 .95rem/1.35 Nunito, ui-rounded, system-ui, sans-serif; color: #1d1830; }
-#hud .tip-text .only { color: #7a5130; }
-#hud .tip-text .kind { display: flex; justify-content: space-between; gap: 1.2rem; margin: 0 0 .45rem; font-size: .82rem; color: #7a5130; }
-#hud .tip-text .kind b { white-space: nowrap; font: inherit; }
-#hud .tip-text .kind span { display: flex; align-items: center; gap: .4rem; }
-#hud .tip-text .kind svg { flex: none; width: 1.55rem; height: 1.55rem; }
+:is(#hud, #patch-plan) .tip-text h2 { margin: 0; font: 600 1.2rem/1.2 Fredoka, sans-serif; color: #1d1830; }
+:is(#hud, #patch-plan) .tip-text p { margin: .3rem 0 0; font: 700 .95rem/1.35 Nunito, ui-rounded, system-ui, sans-serif; color: #1d1830; }
+:is(#hud, #patch-plan) .tip-text .only { color: #7a5130; }
+:is(#hud, #patch-plan) .tip-text .kind { display: flex; justify-content: space-between; gap: 1.2rem; margin: 0 0 .45rem; font-size: .82rem; color: #7a5130; }
+:is(#hud, #patch-plan) .tip-text .kind b { white-space: nowrap; font: inherit; }
+:is(#hud, #patch-plan) .tip-text .kind span { display: flex; align-items: center; gap: .4rem; }
+:is(#hud, #patch-plan) .tip-text .kind svg { flex: none; width: 1.55rem; height: 1.55rem; }
 /* The numbers of an item. In em, because the workbench shows them too, in its own size. */
-#hud .stats { margin: .5em 0; border-block: 2px dashed #dcc9a0; padding: .2em 0; font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; color: #1d1830; }
-#hud .stats div { display: flex; justify-content: space-between; gap: 1.2em; padding: .12em 0; }
-#hud .stats dt { color: #7a5130; white-space: nowrap; }
-#hud .stats dd { margin: 0; text-align: right; font-weight: 800; }
-#hud .stats small { font: inherit; font-weight: 700; color: #7a5130; white-space: nowrap; }
-#hud .stats i { margin-left: .5em; white-space: nowrap; }
-#hud :is(.stats, .than) i { font-style: normal; font-weight: 800; }
-#hud .better { color: #2f6b3c; }
-#hud .worse { color: #a5492c; }
-#hud .tip-text .than { margin: -.2rem 0 .4rem; font-size: .8rem; color: #7a5130; text-align: right; }
+:is(#hud, #patch-plan) .stats { margin: .5em 0; border-block: 2px dashed #dcc9a0; padding: .2em 0; font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; color: #1d1830; }
+:is(#hud, #patch-plan) .stats div { display: flex; justify-content: space-between; gap: 1.2em; padding: .12em 0; }
+:is(#hud, #patch-plan) .stats dt { color: #7a5130; white-space: nowrap; }
+:is(#hud, #patch-plan) .stats dd { margin: 0; text-align: right; font-weight: 800; }
+:is(#hud, #patch-plan) .stats small { font: inherit; font-weight: 700; color: #7a5130; white-space: nowrap; }
+:is(#hud, #patch-plan) .stats i { margin-left: .5em; white-space: nowrap; }
+:is(#hud, #patch-plan) :is(.stats, .than) i { font-style: normal; font-weight: 800; }
+:is(#hud, #patch-plan) .better { color: #2f6b3c; }
+:is(#hud, #patch-plan) .worse { color: #a5492c; }
+:is(#hud, #patch-plan) .tip-text .than { margin: -.2rem 0 .4rem; font-size: .8rem; color: #7a5130; text-align: right; }
 /* What patches do to it on the board, or what it does there. */
 /* How a patch works, beside its text: at most three squares wide or high in full size, and smaller squares above that. */
-#hud .tip-text .shape { float: right; width: calc(var(--wide) * var(--one)); height: calc(var(--tall) * var(--one)); --one: min(2.3rem, 7rem / max(var(--wide), var(--tall))); margin: 0 0 .3rem .7rem; }
+:is(#hud, #patch-plan) .tip-text .shape { float: right; width: calc(var(--wide) * var(--one)); height: calc(var(--tall) * var(--one)); --one: min(2.3rem, 7rem / max(var(--wide), var(--tall))); margin: 0 0 .3rem .7rem; }
 /* Its lines flow around the drawing. */
-#hud .tip-text .shape ~ .row { display: block; position: relative; padding-left: 1.15rem; }
-#hud .tip-text .shape ~ .row > i { position: absolute; left: 0; top: .2rem; }
+:is(#hud, #patch-plan) .tip-text .shape ~ .row { display: block; position: relative; padding-left: 1.15rem; }
+:is(#hud, #patch-plan) .tip-text .shape ~ .row > i { position: absolute; left: 0; top: .2rem; }
 /* One effect: a dot or the arrow of the board, the trigger word, and what happens. effect.ts makes these lines. */
-#hud .fx { display: flex; align-items: flex-start; gap: .45rem; margin: .28rem 0 0; font: 700 .92em/1.32 Nunito, ui-rounded, system-ui, sans-serif; color: #1d1830; text-align: left; }
-#hud .fx.same { margin-top: .12rem; padding-left: .85rem; }
-#hud .fx > i { flex: none; box-sizing: border-box; }
-#hud .fx > i.dot { width: .36em; height: .36em; margin: .48em .15em 0; border-radius: 50%; background: #a98a63; }
-#hud .fx > i:not(.dot) { margin-top: .2em; border: .42rem solid transparent; filter: drop-shadow(0 0 .5px #1d1830) drop-shadow(0 0 .5px #1d1830); }
-#hud .fx > i.gains { border-left: .7rem solid #ffc93d; border-right: 0; }
-#hud .fx > i.pays { border-left: .7rem solid #e5322d; border-right: 0; }
-#hud .fx > i.sets { border-right: .7rem solid #4fc4b0; border-left: 0; }
-#hud .fx .num, #hud .price .num { font-weight: 800; }
-#hud .fx .num, #hud .num.better { color: #2f6b3c; }
-#hud .num.worse { color: #c2261f; }
-#hud .fx.pays, #hud .fx.pays .num { color: #c2261f; }
-#hud .when { font-weight: 800; color: #8a4a12; }
-#hud .fx.pays .when { color: inherit; }
+:is(#hud, #patch-plan) .fx { display: flex; align-items: flex-start; gap: .45rem; margin: .28rem 0 0; font: 700 .92em/1.32 Nunito, ui-rounded, system-ui, sans-serif; color: #1d1830; text-align: left; }
+:is(#hud, #patch-plan) .fx.same { margin-top: .12rem; padding-left: .85rem; }
+:is(#hud, #patch-plan) .fx > i { flex: none; box-sizing: border-box; }
+:is(#hud, #patch-plan) .fx > i.dot { width: .36em; height: .36em; margin: .48em .15em 0; border-radius: 50%; background: #a98a63; }
+:is(#hud, #patch-plan) .fx > i:not(.dot) { margin-top: .2em; border: .42rem solid transparent; filter: drop-shadow(0 0 .5px #1d1830) drop-shadow(0 0 .5px #1d1830); }
+:is(#hud, #patch-plan) .fx > i.gains { border-left: .7rem solid #ffc93d; border-right: 0; }
+:is(#hud, #patch-plan) .fx > i.pays { border-left: .7rem solid #e5322d; border-right: 0; }
+:is(#hud, #patch-plan) .fx > i.sets { border-right: .7rem solid #4fc4b0; border-left: 0; }
+:is(#hud, #patch-plan) .fx .num, :is(#hud, #patch-plan) .price .num { font-weight: 800; }
+:is(#hud, #patch-plan) .fx .num, :is(#hud, #patch-plan) .num.better { color: #2f6b3c; }
+:is(#hud, #patch-plan) .num.worse { color: #c2261f; }
+:is(#hud, #patch-plan) .fx.pays, :is(#hud, #patch-plan) .fx.pays .num { color: #c2261f; }
+:is(#hud, #patch-plan) .when { font-weight: 800; color: #8a4a12; }
+:is(#hud, #patch-plan) .fx.pays .when { color: inherit; }
 /* Whom a click is for. Whatever helps friends has the green of the healing numbers in the world. */
-#hud .fx .target { padding: 0 .45em; border-radius: .5em; font-weight: 800; color: #1d1830; background: #ecd9b4; }
-#hud .fx .target.both, #hud .fx .target.friends { background: #b6f28a; }
-#hud .fx small { font: inherit; font-size: .86em; color: #7a5130; }
-#hud .fx small.by::before { content: "· "; }
-#hud .tip-text .price { margin: .45rem 0 0; font-size: .85em; color: #7a5130; }
+:is(#hud, #patch-plan) .fx .target { padding: 0 .45em; border-radius: .5em; font-weight: 800; color: #1d1830; background: #ecd9b4; }
+:is(#hud, #patch-plan) .fx .target.both, :is(#hud, #patch-plan) .fx .target.friends { background: #b6f28a; }
+:is(#hud, #patch-plan) .fx small { font: inherit; font-size: .86em; color: #7a5130; }
+:is(#hud, #patch-plan) .fx small.by::before { content: "· "; }
+:is(#hud, #patch-plan) .tip-text .price { margin: .45rem 0 0; font-size: .85em; color: #7a5130; }
 /* The hits of a combo: those that something happens at are lit, and the Finisher is a gold diamond. */
-#hud .hits { display: inline-flex; align-items: center; gap: .2em; margin-right: .4em; vertical-align: .08em; }
-#hud .hits i { box-sizing: border-box; width: .55em; height: .55em; border: 1.5px solid #7a5130; border-radius: 50%; opacity: .45; }
-#hud .hits i.on { background: #d9604c; border-color: #1d1830; opacity: 1; }
-#hud .hits i.last { width: .66em; height: .66em; border-radius: .12em; rotate: 45deg; margin-left: .12em; }
-#hud .hits i.last.on { background: #ffc93d; }
+:is(#hud, #patch-plan) .hits { display: inline-flex; align-items: center; gap: .2em; margin-right: .4em; vertical-align: .08em; }
+:is(#hud, #patch-plan) .hits i { box-sizing: border-box; width: .55em; height: .55em; border: 1.5px solid #7a5130; border-radius: 50%; opacity: .45; }
+:is(#hud, #patch-plan) .hits i.on { background: #d9604c; border-color: #1d1830; opacity: 1; }
+:is(#hud, #patch-plan) .hits i.last { width: .66em; height: .66em; border-radius: .12em; rotate: 45deg; margin-left: .12em; }
+:is(#hud, #patch-plan) .hits i.last.on { background: #ffc93d; }
 /* Beside the drawing of a patch its lines flow around it. */
-#hud .tip-text .shape ~ .fx { display: block; position: relative; padding-left: 1.15rem; }
-#hud .tip-text .shape ~ .fx > i { position: absolute; left: 0; top: .1rem; }
-#hud .tip-text .shape ~ .fx > i.dot { left: .2rem; top: 0; }
-#hud .tip-text .shape ~ .fx.same { padding-left: 1.95rem; }
-#hud .tip-text .shape ~ .fx.same > i.dot { left: 1rem; }
-#hud dl.words .fx { font-size: 1em; margin-top: .15rem; }
+:is(#hud, #patch-plan) .tip-text .shape ~ .fx { display: block; position: relative; padding-left: 1.15rem; }
+:is(#hud, #patch-plan) .tip-text .shape ~ .fx > i { position: absolute; left: 0; top: .1rem; }
+:is(#hud, #patch-plan) .tip-text .shape ~ .fx > i.dot { left: .2rem; top: 0; }
+:is(#hud, #patch-plan) .tip-text .shape ~ .fx.same { padding-left: 1.95rem; }
+:is(#hud, #patch-plan) .tip-text .shape ~ .fx.same > i.dot { left: 1rem; }
+:is(#hud, #patch-plan) dl.words .fx { font-size: 1em; margin-top: .15rem; }
 /* A main hand's combo: each hit with its damage, and the Finisher at the end in gold. */
-#hud .tip-text .combo { display: flex; align-items: flex-end; gap: .3rem; margin: .1rem 0 .3rem; }
-#hud .combo span { display: grid; justify-items: center; gap: .1rem; min-width: 1.9rem; padding: .2rem .35rem .15rem; border-radius: .5rem; background: #efe0ba; line-height: 1.15; }
-#hud .combo i { width: .5rem; height: .5rem; border: 1.5px solid #1d1830; border-radius: 50%; background: #d9604c; }
-#hud .combo small { font: 700 .7rem/1.1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; }
-#hud .combo b { font-weight: 800; }
-#hud .combo .last { background: #ffe08a; box-shadow: inset 0 0 0 1.5px #c98a1d; }
-#hud .combo .last i { border-radius: .1rem; rotate: 45deg; background: #ffc93d; }
-#hud .combo .last small { color: #6b4300; }
+:is(#hud, #patch-plan) .tip-text .combo { display: flex; align-items: flex-end; gap: .3rem; margin: .1rem 0 .3rem; }
+:is(#hud, #patch-plan) .combo span { display: grid; justify-items: center; gap: .1rem; min-width: 1.9rem; padding: .2rem .35rem .15rem; border-radius: .5rem; background: #efe0ba; line-height: 1.15; }
+:is(#hud, #patch-plan) .combo i { width: .5rem; height: .5rem; border: 1.5px solid #1d1830; border-radius: 50%; background: #d9604c; }
+:is(#hud, #patch-plan) .combo small { font: 700 .7rem/1.1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; }
+:is(#hud, #patch-plan) .combo b { font-weight: 800; }
+:is(#hud, #patch-plan) .combo .last { background: #ffe08a; box-shadow: inset 0 0 0 1.5px #c98a1d; }
+:is(#hud, #patch-plan) .combo .last i { border-radius: .1rem; rotate: 45deg; background: #ffc93d; }
+:is(#hud, #patch-plan) .combo .last small { color: #6b4300; }
 /* The right click and Shift have a part of their own. */
-#hud .tip-text .part { margin: .55rem 0 0; padding-top: .4rem; border-top: 2px dashed #dcc9a0; font: 600 1rem/1.2 Fredoka, sans-serif; color: #1d1830; }
-#hud .tip-text .makes-of { margin-top: .45rem; font-size: .85em; color: #7a5130; }
+:is(#hud, #patch-plan) .tip-text .part { margin: .55rem 0 0; padding-top: .4rem; border-top: 2px dashed #dcc9a0; font: 600 1rem/1.2 Fredoka, sans-serif; color: #1d1830; }
+:is(#hud, #patch-plan) .tip-text .makes-of { margin-top: .45rem; font-size: .85em; color: #7a5130; }
 /* Beside the board of the patchwork: smaller where it wouldn't fit otherwise. */
-#hud #tip.tight { padding: .5rem .8rem .55rem; }
-#hud #tip.tight .tip-text p { margin-top: .18rem; font-size: .84rem; line-height: 1.27; }
-#hud #tip.tight .tip-text .kind { margin-bottom: .25rem; font-size: .76rem; }
-#hud #tip.tight .stats { margin: .3em 0; font-size: .8rem; }
-#hud #tip.tight :is(p.words, dl.words) { margin-top: .35rem; font-size: .76rem; }
+:is(#hud, #patch-plan) #tip.tight { padding: .5rem .8rem .55rem; }
+:is(#hud, #patch-plan) #tip.tight .tip-text p { margin-top: .18rem; font-size: .84rem; line-height: 1.27; }
+:is(#hud, #patch-plan) #tip.tight .tip-text .kind { margin-bottom: .25rem; font-size: .76rem; }
+:is(#hud, #patch-plan) #tip.tight .stats { margin: .3em 0; font-size: .8rem; }
+:is(#hud, #patch-plan) #tip.tight :is(p.words, dl.words) { margin-top: .35rem; font-size: .76rem; }
 /* A click keeps it, and then the mouse can go into it. */
-#hud #tip.pinned { pointer-events: auto; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38), 0 0 0 3px #ffc93d; }
-#hud #tip.long { overflow-y: auto; scrollbar-width: thin; }
+:is(#hud, #patch-plan) #tip.pinned { pointer-events: auto; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38), 0 0 0 3px #ffc93d; }
+:is(#hud, #patch-plan) #tip.long { overflow-y: auto; scrollbar-width: thin; }
 
 /* On the patchwork it has a color of its own, so that it is never taken for the cream panel beside the board or for a pocket. */
-#hud #tip.docked { background: #e3d9ff; }
-#hud #tip.docked :is(.stats, .part) { border-color: #a996e0; }
-#hud #tip.docked .combo span:not(.last) { background: #cdbff7; }
-#hud #tip.docked .fx > i.dot { background: #7f6cb8; }
+:is(#hud, #patch-plan) #tip.docked { background: #e3d9ff; }
+:is(#hud, #patch-plan) #tip.docked :is(.stats, .part) { border-color: #a996e0; }
+:is(#hud, #patch-plan) #tip.docked .combo span:not(.last) { background: #cdbff7; }
+:is(#hud, #patch-plan) #tip.docked .fx > i.dot { background: #7f6cb8; }

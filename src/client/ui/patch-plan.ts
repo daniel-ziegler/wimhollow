@@ -131,7 +131,7 @@ export function patchPlan(): boolean {
   onCopyInstead(draw);
   document.body.append(box);
   new Tip(box, tips);
-  if (mine.fresh.length) { keepDraft(mine); said = `New in the game since you were here: ${mine.fresh.map(nameOf).join(', ')}.`; }
+  if (mine.fresh.length || mine.again.length) { keepDraft(mine); said = [mine.fresh.length ? `New in the game since you were here: ${mine.fresh.map(nameOf).join(', ')}.` : '', mine.again.length ? `Something changed in these steps, so approve them again: ${mine.again.map(nameOfStep).join(', ')}.` : ''].filter(Boolean).join(' '); }
   draw();
   box.scrollTop = keptHere.read<number>(PLACE) ?? 0; keptHere.write(PLACE, null);
   // An open page changes to a newer build by itself, because the game's own line about it lies behind this screen. The order is kept in the browser.

@@ -1,7 +1,7 @@
 // The page for the order of the patches (/?test=patches) shows the game's own patches. These fail if the two could ever differ, or if somebody's own order got lost when the game changes.
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { isPatch, PIECES } from '../src/rules/patchwork';
+import { isPatch } from '../src/rules/patchwork';
 import { ITEMS, type ItemId } from '../src/rules/items';
 import { PATCHES, planText, readPlan, readRenewed, suggestion, type Plan } from '../src/rules/patch-plan';
 
@@ -21,7 +21,7 @@ it('nothing puts another version of a patch in the place of the game’s own, wh
   const page = readFileSync('src/client/ui/patch-plan.ts', 'utf8') + readFileSync('src/client/ui/patch-kept.ts', 'utf8');
   for (const patch of PATCHES) expect(page.includes(ITEMS[patch].name), patch).toBe(false);
   expect(page).toContain('tipText(patch)'); expect(page).toContain('data-tip="${item}"');
-  expect(PIECES.acorn_cup!.arrows.length).toBe(1);
+  expect(readFileSync('src/client/ui/tip.css', 'utf8')).not.toMatch(/#hud(?!, #patch-plan)/);
 });
 
 it('an order that somebody made keeps what they moved when the game gets, loses or moves patches', () => {

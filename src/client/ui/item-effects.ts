@@ -2,11 +2,9 @@
 // As in effects.ts there are no texts here. Numbers, sources and tools are read from the rules, so a changed one shows by itself.
 import { AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, type AxeId } from '../../rules/chopping';
 import { rightOf } from '../../rules/clicks';
-import { cropFrom, cropInfo, CROP_IDS, PAIL, WATER, WILD_KINDS, WILD_CROPS, type WildKind } from '../../rules/crops';
+import { cropFrom, cropInfo, lovesShade, CROP_IDS, PAILS, type PailId, SICKLES, type SickleId, WATER, WILD_KINDS, WILD_CROPS, type WildKind } from '../../rules/crops';
 import { POT } from '../../rules/dishes';
 import { BUFFS, FOODS, GLOWS, healsInAll, isFood, NIGHT_CRITS, type BuffId, type Buffs, type FoodId } from '../../rules/food';
-import { BUFFS as MEALS, givesOf, KITCHEN, PLAIN_PLATE, REGEN, type Plate } from '../../rules/buffs';
-import { isDishId, type DishId } from '../../rules/dishes';
 import { BOW } from '../../rules/features/bow';
 import type { SlotBuild } from '../../rules/features/build';
 import { isWeapon, moveIn, WEAPONS, type Weapon, type WeaponName } from '../../rules/features/combat';
@@ -32,8 +30,8 @@ import { spinning, turnsOf } from '../../rules/features/twirl';
 import { GUARDED, HELPING, targetOf } from '../../rules/helping';
 import { energyIn, isShield, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { BETTER as ROCK_FINDS, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
-import { isPatch, waitWith, type Element } from '../../rules/patchwork';
-import { RELEASES } from '../../rules/spirit';
+import { isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
+import { RELEASES, SPIRIT } from '../../rules/spirit';
 import { linesOf, plainOf, type Does, type Effect, type Price, type RARITIES as HOW_RARE, type Shape, type Stat } from './effect';
 import { patchEffects, releaseEffects, rightTriggers } from './effects';
 import { plain, powerOf } from './numbers';
@@ -87,7 +85,9 @@ export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as 
     }
     return [];
   })();
-  return [target, ...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...more, ...(weapon.hurry ? [{ does: { k: 'restarts' } } satisfies Effect] : [])];
+  // More elements than anything else takes, and stronger ones.
+  const { takes, imbues } = (SPIRIT.on && pieceOf(name as ItemId)) || {}, holds: Effect[] = [...(takes ? [{ does: { k: 'elements', many: takes } } satisfies Effect] : []), ...(imbues ? [{ does: stat('imbued', imbues) } satisfies Effect] : [])];
+  return [target, ...holds, ...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...more, ...(weapon.hurry ? [{ does: { k: 'restarts' } } satisfies Effect] : [])];
 }
 
 /** The two damages of the Silver Staff's right click: pressed, and charged all the way. */
@@ -103,16 +103,21 @@ function boltEffects(e: Element | null, bigger: number, all = false): Effect[] {
   const { pours, seeks, carries, stays, bursts, waits } = way, wide = stays ? grown(stays.wide, 1) * bigger : 0, during = stays && { over: stays.lasts };
   // Alone it says what its own first hit does, so everything after that is a part of that one.
   const of = (part: number): Effect['does'] => ({ k: 'damage', part: part / (all ? 1 : way.part), of: 'hit' });
+  // What spares the others says so for each of the two.
+  const spared = (part: number, where: Pick<Effect, 'within' | 'over'>): Effect[] => (stays?.others ? [{ does: of(part), to: 'first', ...(where.over && { over: where.over }) }, { does: of(part * stays.others), to: 'others', ...where }] : [{ does: of(part), to: 'all', ...where }]);
+  const hard = pours ?? stays;
   const does: Effect[] = [
     ...(pours && all ? [{ does: { k: 'damage', part: pours.part, of: 'hit' }, to: 'first', within: grown(pours.far, 1) * bigger, over: pours.lasts } satisfies Effect] : []),
-    ...(pours && e ? [{ does: { k: 'damage', part: all ? pours.part * pours.others : pours.others, of: 'hit' }, to: 'cone' } satisfies Effect, { when: full, does: { k: 'stack', state: e, many: grown(pours.stacks, 1) }, to: 'first' } satisfies Effect, { when: full, does: { k: 'stack', state: e, many: grown(pours.more, 1) }, to: 'others' } satisfies Effect] : []),
+    ...(pours && e ? [{ does: { k: 'damage', part: all ? pours.part * pours.others : pours.others, of: 'hit' }, to: 'cone' } satisfies Effect] : []),
     ...(all && e && !pours ? [{ does: of(way.part), to: way.through ? 'way' : 'first' } satisfies Effect] : []),
     ...(seeks ? [{ does: { k: 'seeks' } } satisfies Effect] : []),
     ...(carries ? [{ does: { k: 'carries' }, to: 'hit' } satisfies Effect, { does: of(carries.part), to: 'hit', every: carries.every } satisfies Effect] : []),
     ...(stays?.pulls ? [{ does: { k: 'draws' }, to: 'all', within: wide } satisfies Effect] : []),
-    ...(stays ? [stays.shoots ? { does: { k: 'rays', many: Math.round(stays.lasts / grown(stays.every, 1)), part: stays.part / (all ? 1 : way.part) }, to: 'all', within: wide, ...during } satisfies Effect : { does: of(stays.part), to: 'all', within: wide, ...during } satisfies Effect] : []),
+    ...(stays?.shoots ? [{ does: { k: 'rays', many: Math.round(stays.lasts / grown(stays.every, 1)), part: stays.part / (all ? 1 : way.part) }, to: 'all', within: wide, ...during } satisfies Effect] : []),
+    ...(stays && !stays.shoots ? spared(stays.part, { within: wide, ...during }) : []),
     ...(stays?.heals ? [{ does: { k: 'heal', much: grown(stays.heals, 1) * stays.lasts / grown(stays.every, 1) }, to: 'group', within: wide, ...during } satisfies Effect] : []),
-    ...(bursts ? [{ does: of(bursts.part), to: stays ? 'all' : 'others', within: widthOf(way, 0) * bigger } satisfies Effect, { when: full, does: stat('burst', CHARGED.bursts - 1) } satisfies Effect] : []),
+    ...(e && hard?.stacks && hard.more ? [{ when: full, does: { k: 'stack', state: e, many: grown(hard.stacks, 1) }, to: 'first' } satisfies Effect, { when: full, does: { k: 'stack', state: e, many: grown(hard.more, 1) }, to: 'others' } satisfies Effect] : []),
+    ...(bursts ? [...(stays ? spared(bursts.part, { within: widthOf(way, 0) * bigger }) : [{ does: of(bursts.part), to: 'others', within: widthOf(way, 0) * bigger } satisfies Effect]), { when: full, does: stat('burst', CHARGED.bursts - 1) } satisfies Effect] : []),
     ...(waits && all ? [{ does: stat('cooldown', waits - 1), bad: true } satisfies Effect] : []),
   ];
   return does.map(o => ({ ...on, ...o }));
@@ -212,28 +217,22 @@ const axe = (id: AxeId): Effect[] => [
   ...(id === 'axe_stone' ? [] : [{ does: stat('bite', AXES[id].bite - 1) }, { does: stat('window', AXES[id].steady - 1) }, { does: stat('rare', WOOD_FINDS.rare.axe[id] - 1) }] satisfies Effect[]),
   ...(AXES[id].twice ? [{ when: 'perfect', does: stat('bite', AXES[id].twice) } satisfies Effect] : []),
 ];
+/** What a sickle or a whetstone brings in the garden. Whetstones don't add up: the best one counts. */
+const reaps = (id: SickleId): Effect[] => [{ when: 'harvest', does: stat('stays', SICKLES[id].stays) }, { when: 'harvest', does: stat('seed', SICKLES[id].seed) }, { when: 'harvest', does: stat('crops', SICKLES[id].more, true) }];
 const use = (id: Extract<Does, { k: 'use' }>['use'], more: Partial<Extract<Does, { k: 'use' }>> = {}): Effect => ({ does: { k: 'use', use: id, ...more } });
 /** What a crow gives hints for, see rules/features/crow.ts. */
 const HINTED: readonly ItemId[] = ['golden_acorn', 'rose_truffle'];
+const waters = (id: PailId): Effect[] => [use('fills'), use('waters', { many: PAILS[id] }), { does: stat('growth', WATER.quicker), lasts: WATER.lasts, per: 'watering' }, { does: { k: 'cap', stat: 'growth', by: WATER.quicker * WATER.most } }];
 /** What can be done with an item that is no gear, no patch, no food and no seed. */
 const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   needle: () => [use('sews'), use('kept')], chest_key: () => [use('opens', { item: 'chest_key', names: ['the chest in the Mushroom Hollow'] })], workbench: () => [use('crafts')], storage_chest: () => [use('stores'), use('shared')], builders_wand: () => [use('builds', { names: ['walls', 'floors', 'doors'] })], spark: () => [use('nothing')],
   pick_stone: () => pick('pick_stone'), pick_amber: () => pick('pick_amber'), pick_silver: () => pick('pick_silver'), axe_stone: () => axe('axe_stone'), axe_amber: () => axe('axe_amber'), axe_silver: () => axe('axe_silver'),
-  planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')], chopping_table: () => [use('chops', { many: POT, item: 'star_salad' }), use('even', { item: 'fine_star_salad' })],
+  whet_amber: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_amber')], whet_silver: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_silver')],
+  planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], shade_cover: () => [use('shades'), use('sunless')], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')],
   homeward_button: () => [use('home'), use('kept')], deeper_backpack: () => [use('spaces', { many: 9 })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
-  pail: () => [use('fills'), use('waters', { many: PAIL.pours }), { does: stat('growth', WATER.quicker), lasts: WATER.lasts, per: 'watering' }, { does: { k: 'cap', stat: 'growth', by: WATER.quicker * WATER.most } }],
+  pail: () => waters('pail'), pail_lily: () => waters('pail_lily'),
 };
 
-/** What a dish does besides healing, while the kitchen is on (rules/buffs.ts). plate: how it was cooked, or as usual. */
-export function mealEffects(dish: DishId, { power, lasts }: Pick<Plate, 'power' | 'lasts'> = PLAIN_PLATE()): Effect[] {
-  if (!MEALS[dish]) return [];
-  const { damage: hits, haste, speed, dash, tough, health, regen, feast } = givesOf(dish, power), all: Effect[] = [
-    ...(hits ? [{ does: stat('damage', hits) }] : []), ...(haste ? [{ does: stat('attack', haste) }] : []), ...(feast ? [{ when: 'kill', does: { k: 'heal', much: feast } } as const] : []),
-    ...(speed ? [{ does: stat('walk', speed) }] : []), ...(dash ? [{ does: stat('dash', -dash) }] : []),
-    ...(health ? [{ does: { k: 'stat', stat: 'health', by: health, flat: true } } as const] : []), ...(tough ? [{ does: stat('taken', -tough) }] : []), ...(regen ? [{ when: 'fight', does: { k: 'heal', much: regen }, every: REGEN.every } as const] : []),
-  ];
-  return all.map((effect, i) => (i === all.length - 1 ? { ...effect, lasts } : effect));
-}
 /** What a buff from food does, for so long. */
 export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[] {
   const does = (): Effect[] => {
@@ -259,7 +258,6 @@ export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[]
 }
 const foodEffects = (item: FoodId): Effect[] => {
   const { heals, does = {}, lasts } = FOODS[item], healing = heals ? [{ does: { k: 'heal', much: healsInAll(item) }, over: heals.each * heals.times } satisfies Effect] : [];
-  if (KITCHEN.on) return [...(isDishId(item) ? mealEffects(item) : []), ...healing];
   return [...healing, ...(Object.entries(does) as [BuffId, number][]).flatMap(([id, power]) => buffEffects(id, power, lasts))];
 };
 /** All that a food or some of its buffs do, a line each, in plain words. */
@@ -268,10 +266,10 @@ export const linesOfBuffs = (does: Buffs): string[] => (Object.entries(does) as 
 
 /** Everything that an item does by itself, but for a patch (effects.ts), the right click and Shift, which have a part of their own in the tooltip. */
 export function itemEffects(item: ItemId, piece: SlotBuild = plain(item)): Effect[] {
-  if (isWeapon(item)) return comboEffects(item, piece);
+  if (isWeapon(item)) return [...comboEffects(item, piece), ...(item === 'harvest_sickle' ? reaps(item) : [])];
   if (isPatch(item) || item === 'buckle') return patchEffects(item);
   const seed = cropFrom(item), boss = OPENS[item], from = sourcesOf(item).map((source): Effect => ({ does: { k: 'source', ...source } })), power = powerOf(piece);
-  if (seed) return [use('grows', { item: cropInfo(seed).fruit }), ...from];
+  if (seed) return [use('grows', { item: cropInfo(seed).fruit }), ...(lovesShade(seed) ? [use('dark', { item: 'shade_cover' })] : []), ...from];
   if (isFood(item)) return [...foodEffects(item), ...from];
   if (boss) return [use('wakes', { names: [bossName(boss)] }), use('marks'), use('kept')];
   switch (item) {
