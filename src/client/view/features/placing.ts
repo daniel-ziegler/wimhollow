@@ -12,15 +12,15 @@ import { chestShape } from './storage';
 import { cropFrom, PLANTER_SEEDS } from '../../../rules/crops';
 import { CROP_STAGES } from '../crops';
 import { canoe } from '../canoe';
-import { gardenPlot, planter, SOIL } from '../planter';
+import { gardenPlot, planter, shadeCover, SOIL } from '../planter';
 import { logLantern } from '../yard';
 import { grownPlant } from './plants';
 import type { FeatureView, Scene } from './scene';
 
 /** A seed shows the plant that it will be, because the seed itself is lost in the grass. */
-const SHAPES: { readonly [I in ItemId]?: () => { solid: THREE.BufferGeometry; glow?: THREE.BufferGeometry } } = { ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, () => { const { solid, glow } = CROP_STAGES[cropFrom(seed)!].at(-1)!(); return { solid: (glow ? join([solid, glow]) : solid).translate(0, SOIL, 0) }; }])), canoe: () => ({ solid: canoe() }), lantern: logLantern, gem_seed: grownPlant, workbench, storage_chest: () => ({ solid: chestShape() }), planter: () => ({ solid: planter() }), garden_plot: () => ({ solid: gardenPlot() }), cooking_fire: () => ({ solid: fireShape() }) };
+const SHAPES: { readonly [I in ItemId]?: () => { solid: THREE.BufferGeometry; glow?: THREE.BufferGeometry } } = { ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, () => { const { solid, glow } = CROP_STAGES[cropFrom(seed)!].at(-1)!(); return { solid: (glow ? join([solid, glow]) : solid).translate(0, SOIL, 0) }; }])), canoe: () => ({ solid: canoe() }), lantern: logLantern, gem_seed: grownPlant, workbench, storage_chest: () => ({ solid: chestShape() }), planter: () => ({ solid: planter() }), shade_cover: () => ({ solid: shadeCover() }), garden_plot: () => ({ solid: gardenPlot() }), cooking_fire: () => ({ solid: fireShape() }) };
 /** How wide the ring on the ground is, in tiles. */
-const RING: { readonly [I in ItemId]?: number } = { gem_seed: 0.55, workbench: 1.05, storage_chest: 0.75, planter: 0.8, garden_plot: 1.55, cooking_fire: 1, lantern: 0.6, canoe: 1.7 };
+const RING: { readonly [I in ItemId]?: number } = { gem_seed: 0.55, workbench: 1.05, storage_chest: 0.75, planter: 0.8, garden_plot: 1.55, shade_cover: 0.8, cooking_fire: 1, lantern: 0.6, canoe: 1.7 };
 /** How quickly it turns red and back, in milliseconds. */
 const TURNS_RED = 100;
 
