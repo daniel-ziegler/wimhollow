@@ -105,13 +105,17 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | `pull` | Quick Feather, Twin Cherry | The front gains, the piece behind pays (`PRICE`): a main hand 25% of its damage, anything else waits 1.5 times as long. One piece pays for one patch at most |
 | `moment` | Queen Bee, Firefly, Balm Leaf | When the piece behind is used, the one in front gets something once. `features/between.ts` runs it, with its numbers in `MOMENT` |
 | `push` | Bramble Thorn | The front gains, and what lies on its left is hurt: gear pays, a patch stops |
-| `area` | Beehive, Hot Coal, Sunflower | Something for everything within `REACH` steps. The Coal stops patches that touch it. The Sunflower only reaches what touches it, gear and patches |
+| `area` | Beehive, Hot Coal, Sunflower, Pinwheel, Fairy Ring | Something for everything in its area that `to` names: gear, patches, both, or one kind of patch. The Coal stops patches that touch it |
+| `counts` | Frog, Garden Gnome, Bird Bath | Gets something from each patch in its area that has a certain tag or is of a certain kind |
 | `front` | Mosquito, Stag Beetle, Lucky Penny, Dragonfly | A simple bonus for the gear in front, with no cost. The first three only help a main hand, and `features/keen.ts` adds them to every blow that landed (`KEEN` has the limits) |
 | `front`, on a combo | Spinning Top | One more hit at the end of a main hand's combo: its own last hit after a whirl of the body, bigger (`FINALE` in `features/finale.ts`). It keeps the number of the last move and has `finale` beside it, so whatever happens on a last hit happens on it too. No weapon has code of its own for it, and a new one needs none, but anything drawn by a swing's clock has to ask `msOf()` in `client/fight.ts` |
 | `cools` | Pocket Watch | All cooldowns shorter, except a main hand's. It has no arrow and fills three pockets |
 | `chain` | Woodpecker, Crow Feather, Hedgehog, and Slingshot, Firecracker, Domino, Snowball, Jam Jar, Echo Shell | They set each other off, see below |
 | `spread` | Hearts | Health, a quarter less for each other heart within reach |
 
+- **Areas** are one system. A `Zone` has a shape, a size and for a line a direction: `diamond`, `outline` (only the edge of a diamond), `circle` or `line`. A patch either gives something there (`area(...)`) or gets something from there (`counts`). A new patch only names its zone: the board draws it, lights up what counts, and `whereIn` in `client/ui/kind-text.ts` has the words.
+- **Kinds** (`KINDS`): a patch can be a Bug, a Plant or a Bird. A kind brings nothing by itself and is only there for other patches to count or help. Only Tags have bonuses at 2, 4 and 8.
+- **Against using many of one patch**, the mildest rule that is enough: weaker close to others (hearts), `loner` (does nothing while it touches another of the same), or `most: 1` (only one on the board).
 - **Chains** (`chain` in `PIECES`, run by `features/chains.ts`, with their numbers in `CHAIN`) are made of parts that combine freely:
   - `starts` is what begins one: every 4th hit, an enemy defeated, getting hurt. Gear at the green back of any patch with `does` begins one too, when it is used.
   - `does` is what a patch does when something sets it off. Then it sets off every patch that its own arrows point at, 130 ms later. A Firefly, Queen Bee or Balm Leaf can be set off this way too, without gear at its back.

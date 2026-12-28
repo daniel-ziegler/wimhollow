@@ -10,7 +10,8 @@ import { KEEN } from '../../rules/features/keen';
 import { BALM, mendsWith, staffOf } from '../../rules/features/healing';
 import { energyIn, isShield, itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { ENERGIES, RELEASES } from '../../rules/spirit';
-import { cellsOf, pieceOf, PIECES, type Sewn, PRICE, REACH, WAYS, work, wornIn, wornOn, type Added, type Board, type Placed, type Working } from '../../rules/patchwork';
+import { KIND_NAMES, nameOfKind, whereIn } from './kind-text';
+import { cellsOf, pieceOf, PIECES, type Sewn, PRICE, WAYS, work, wornIn, wornOn, type Added, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { LAST, lentBy, numbersOf, plain } from './numbers';
 import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
@@ -110,7 +111,7 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
   const all = wornIn(item) !== 'boots' || element;
   if (change.efficacy && all) said.push(`${signed(change.efficacy)} Efficacy`);
   if (change.stronger && all) said.push(`${signed(change.stronger)} ${both}`);
-  if (change.quicker) said.push(`${signed(change.quicker)} speed`);
+  if (change.quicker) said.push(`${signed(change.quicker)} ${energyIn(item) ? 'energy each second' : 'speed'}`);
   if (change.bigger && all) said.push(`${signed(change.bigger)} range`);
   if (change.steals) said.push(`+${part(change.steals)} Life Steal`);
   if (change.crits) said.push(`${part(change.crits)} chance of a Critical Hit`);
@@ -169,7 +170,7 @@ function copiedBy(board: Board, drop: Placed, seen: readonly Placed[] = []): Sew
 export function whyNot(board: Board, id: number, does: Working = work(board)): string | null {
   const placed = board.pieces[id], info = placed && pieceOf(placed.item), mine = does.arrows.filter(a => a.from === id);
   const by = does.off.get(id);
-  if (by !== undefined) return `No effect: ${board.pieces[by]!.item === 'hot_coal' ? 'patches that touch a Hot Coal stop working' : 'it lies on the sharp side of a Bramble Thorn'}.`;
+  if (by !== undefined) return `No effect: ${board.pieces[by]!.item === placed!.item ? `it touches another ${ITEMS[placed!.item].name}` : board.pieces[by]!.item === 'hot_coal' ? 'patches that touch a Hot Coal stop working' : 'it lies on the sharp side of a Bramble Thorn'}.`;
   if (placed && info?.chain) {
     if (does.chains.some(l => l.from === id)) return null;
     const front = mine.find(a => !a.back), nothing = mine.find(a => a.back && a.to === null);
@@ -181,7 +182,7 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
   const sewn = placed && info ? info.sewn ?? (info.copies ? copiedBy(board, placed) : undefined) : undefined;
   if (placed && sewn) {
     if ('spread' in sewn) return null;
-    if ('area' in sewn) return does.areas.some(a => a.from === id && a.feels.length) ? null : sewn.area === 'touching' ? 'No effect: nothing that Efficacy helps touches it.' : `No effect: no ${sewn.area === 'bugs' ? 'bug' : 'gear'} within ${REACH} squares.`;
+    if ('area' in sewn) return does.areas.some(a => a.from === id && a.feels.length) ? null : `No effect: no ${sewn.to === 'gear' ? 'gear' : sewn.to === 'patch' ? 'patch that Efficacy helps' : sewn.to === 'all' ? 'gear or patch that Efficacy helps' : KIND_NAMES[sewn.to]} ${whereIn(sewn.area)}.`;
     if (mine.some(a => a.state === 'on' && !('push' in sewn && a.back))) return null;
     const front = mine.find(a => !a.back), behind = mine.find(a => a.back), nameOf = (to: number) => ITEMS[board.pieces[to]!.item].name;
     if (front?.state === 'full') return `No effect: the ${nameOf(front.to!)} has no room for more patches.`;
@@ -192,6 +193,7 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
     if (behind && Object.values(does.cores).some(c => c.placed === behind.to && c.added.some(a => a.pays && a.does !== 'bramble_thorn'))) return `No effect: the ${nameOf(behind.to!)} already has a penalty.`;
     return `No effect on the ${nameOf(front.to)}.`;
   }
+  if (placed && info?.counts && !does.areas.some(a => a.from === id && a.feels.length)) return `No effect: no ${nameOfKind(info.counts.of)} ${whereIn(info.counts.zone)}.`;
   if (!placed || !info || wornIn(placed.item) || !info.arrows.length || mine.some(a => a.state === 'on')) return null;
   if (info.turns) {
     const [at] = mine, to = at?.to == null ? null : board.pieces[at.to]!.item;

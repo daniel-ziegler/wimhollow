@@ -174,9 +174,15 @@
 #hud .tip-text .stats small { font-weight: 700; }
 #hud .worse { color: #c2261f; }
 /* What a patch reaches: faint always, clear while it is pointed at. */
-.patchwork .area { opacity: .4; pointer-events: none; transition: opacity .12s; fill-opacity: .14; stroke-width: 2.5; stroke-dasharray: 7 6; }
+.patchwork .area { opacity: .28; pointer-events: none; transition: opacity .12s; fill-opacity: .14; stroke-width: 2.5; stroke-dasharray: 7 6; }
 .patchwork .area.quiet { opacity: 0; }
 .patchwork .area.on { opacity: 1; fill-opacity: .3; }
+.patchwork .area path { stroke-width: 5; stroke-dasharray: none; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+/* While one patch is looked at, only its own area shows. */
+.patchwork .links .area:not(.on), .patchwork .cloths:has(.area.on) .area:not(.on) { opacity: 0; }
+/* A square with something in it that counts. */
+.patchwork .area .has { stroke-width: 4; stroke-dasharray: none; }
+.patchwork .area.on .has { stroke-width: 6; fill-opacity: .12; }
 .patchwork .stopped { pointer-events: none; }
 #hud .tip-text .about { margin: .25rem 0 .4rem; line-height: 1.35; }
 /* The steps of a chain, on what starts it. */
