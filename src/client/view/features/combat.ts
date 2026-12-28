@@ -47,6 +47,7 @@ import { tip } from '../rattle';
 import { Bits } from './bits';
 import { BlowSparks, PALE } from './blow-sparks';
 import { coresOf } from './cores';
+import { handsOf } from './throws';
 import { LATER } from './dash';
 import { gaits } from '../moves/gait';
 import { FIGURES, type Figure } from './figures';
@@ -55,7 +56,6 @@ import { reactsOf } from '../../../rules/features/reacts';
 import { slower } from './reacts';
 import { HealthBar } from './health-bar';
 import { coatFor } from './coats';
-import { REMADE } from '../../../rules/features/kinds/remade';
 import { starsOf } from './rank-stars';
 import { rankWays, waysText } from './rank-ways';
 import { HIT_LOOKS, hitLook, hitsOf } from './hit-looks';
@@ -67,6 +67,7 @@ import { drivenBy, Gashes, throwOff } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
 import type { FeatureView, Near, Scene } from './scene';
 import { Stir } from './stir';
+import { stretch, stripMesh, type StripMesh } from './strip';
 import { tuneSpin, tuneSwings, type TrailLook } from './swing-knobs';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
@@ -76,42 +77,24 @@ export const FACING = new THREE.Quaternion().setFromEuler(new THREE.Euler(-THREE
 /** Marks on top of everything, such as an imp's health. */
 const mark = (color: number, order: number) => new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, name: `mark ${order}` });
 
-/** Room on the ground for a strip that is a little longer and wider than the kind's own jump, in tiles. */
-const SPARE = 1.3;
-/** The strip where a pounce will land. It fills up, and is drawn on the ground, never over people or trees. */
+/** The strip where a pounce will land. */
 class Lane {
-  readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  constructor(private readonly kind: SeenImp['kind']) {
-    const leap = FIGURES[kind].laneLong ?? kindOf({ kind }).leap, long = leap + 1 + SPARE;
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.06 + SPARE + (REMADE.on ? 1.4 : 0), long).rotateX(-Math.PI / 2).translate(0, 0.03, leap / 2), new THREE.ShaderMaterial({
-      transparent: true, ...ON_GROUND, side: THREE.DoubleSide,
-      uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: leap }, uWide: { value: 0.5 } },
-      vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
-      fragmentShader: `varying vec2 vP; uniform float uFill, uShow, uLong, uWide;
-void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - uWide, w = fwidth(d);
-  float inside = 1. - smoothstep(-w, w, d), edge = inside*smoothstep(-.05 - w, -.05 + w, d), full = step(vP.y, uFill*(uLong + 2.*uWide) - uWide);
-  gl_FragColor = vec4(mix(vec3(.87, .12, .07), vec3(.35, .03, .06), edge), inside*uShow*max(edge*.9, mix(.3, .62, full)));
-  #include <colorspace_fragment>
-}`,
-    }));
-    this.mesh.renderOrder = 3; this.mesh.frustumCulled = false; this.mesh.visible = false;
-  }
+  readonly mesh: StripMesh;
+  constructor(private readonly kind: SeenImp['kind']) { this.mesh = stripMesh(kindOf({ kind }).leap); }
   show(imp: SeenImp) {
-    const jump = imp.state === 'pounce', wind = imp.state === 'wind', u = this.mesh.material.uniforms, { lane } = FIGURES[this.kind];
+    const jump = imp.state === 'pounce', wind = imp.state === 'wind', { lane } = FIGURES[this.kind];
     if (typeof lane === 'function') {
       const strip = lane(imp);
       this.mesh.visible = strip !== null;
       if (!strip) return;
       if (strip.aims) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
-      u.uLong!.value = strip.long; u.uWide!.value = strip.wide; u.uFill!.value = strip.fill; u.uShow!.value = strip.show;
+      stretch(this.mesh, strip.long, strip.wide, strip.fill, strip.show, { look: strip.look, age: imp.t / 1000, side: strip.side });
       return;
     }
     this.mesh.visible = lane && (wind || jump);
     if (wind) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
     const { leap, power } = kindOf(imp);
-    u.uWide!.value = 0.5 * (power ? power.size * power.reach : 1); u.uLong!.value = leap;
-    u.uFill!.value = jump ? 1 : imp.t / windOf(imp);
-    u.uShow!.value = jump ? 1 - clamp(imp.t / kindOf(imp).pounce) : clamp(imp.t / 110);
+    stretch(this.mesh, leap, 0.5 * (power ? power.size * power.reach : 1), jump ? 1 : imp.t / windOf(imp), jump ? 1 - clamp(imp.t / kindOf(imp).pounce) : clamp(imp.t / 110), { look: 'leap' });
   }
 }
 
@@ -146,7 +129,7 @@ class Marks {
     this.group.add(this.bang);
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || (REMADE.on && imp.kind === 'cub')), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || imp.kind === 'thistlurk'), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
     const { tall: usual, tallNow } = FIGURES[this.kind], tall = (tallNow?.(imp) ?? usual) * (kindOf(imp).power?.size ?? 1), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
     this.health.show(imp.hp, hp, imp.hitAt, now);
     this.bar.visible = imp.barred = imp.hp < hp || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad));
@@ -237,6 +220,7 @@ class Foe {
   get steps() { return this.figure.steps; }
   get body() { return this.figure.group; }
   get core() { return this.figure.core; }
+  get hand() { return this.figure.hand; }
   dispose() { this.sting?.dispose(); this.worn?.dispose(); this.figure.dispose(); this.lane.mesh.material.dispose(); this.marks.dispose(); }
 }
 
@@ -1012,6 +996,7 @@ class CombatScene implements Scene {
   constructor(private readonly game: Game) {
     soonShown(['thistle_tuft', ...Object.values(DROPS)]);
     coresOf(game).foe = id => this.foes.get(id)?.core ?? null;
+    handsOf(game).foe = id => this.foes.get(id)?.hand ?? null;
     this.fight = fightOf(game); this.marks = hitsOf(game); this.marks.bits = this.bits; this.wind = airOf(game); this.wind.bits = this.bits;
     this.stir = new Stir(game, this.fight, this.bits, this.sparks, (dir, tiles, now) => this.kicks(dir, tiles, now));
     this.bits.mesh.onBeforeRender = (_renderer, _scene, camera) => { FACING.copy(camera.quaternion); };

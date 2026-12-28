@@ -26,7 +26,7 @@ export const HONEY = {
 
 /** What the browser hears. `left` is how much longer a puddle stays, in milliseconds. */
 export type HoneyNews =
-  | { t: 'fling'; id: number; x: number; z: number; to: [x: number, z: number]; /** How big it is next to a Grunt's. */ size: number }
+  | { t: 'fling'; id: number; /** Which enemy threw it. */ by: number; x: number; z: number; to: [x: number, z: number]; /** How big it is next to a Grunt's. */ size: number }
   /** A deep puddle comes here in `takes` milliseconds. */
   | { t: 'brew'; id: number; x: number; z: number; takes: number; size: number }
   | { t: 'puddle'; id: number; x: number; z: number; left: number; splat: boolean; deep: boolean; radius: number }
@@ -51,10 +51,10 @@ export function honeyTarget(adventure: Adventure, from: Spot): Player | null {
 }
 
 /** Flings honey from one spot to another. It lands there whatever stands between. */
-export function flingHoney(adventure: Adventure, from: Spot, to: Spot, damage: number = HONEY.damage, size = 1) {
+export function flingHoney(adventure: Adventure, from: Spot & { id?: number }, to: Spot, damage: number = HONEY.damage, size = 1) {
   const mine = potsIn(adventure), id = mine.next++, spot = { x: round(to.x), z: round(to.z) };
   mine.flying.push({ id, damage, size, from: { x: from.x, z: from.z }, to: spot, at: adventure.now + HONEY.flies });
-  tell(adventure, { t: 'fling', id, x: round(from.x), z: round(from.z), to: [spot.x, spot.z], size });
+  tell(adventure, { t: 'fling', id, by: from.id ?? 0, x: round(from.x), z: round(from.z), to: [spot.x, spot.z], size });
 }
 
 /** Marks a spot, and drops deep honey there a moment later if `goes` still says so. */

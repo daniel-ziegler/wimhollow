@@ -5,9 +5,9 @@ import { blower, HORN, OOMPAW, type Horn } from './oompaw';
 import { REMADE } from './remade';
 
 /** The numbers of the Oompaw, but for these. They can change while it is there, in the combat lab. */
-export const BLARE: Horn & Required<Pick<Horn, 'hits' | 'parry' | 'gust'>> = {
-  ...HORN, blast: { ...HORN.blast, warns: 950, lock: 260, again: 1300 }, toot: { ...HORN.toot }, slide: { ...HORN.slide }, plug: { ...HORN.plug },
-  hits: { damage: 35, bounced: 20 }, parry: 180, gust: 14,
+export const BLARE: Horn & Required<Pick<Horn, 'further' | 'hits' | 'parry' | 'gust' | 'turns'>> = {
+  ...HORN, blast: { ...HORN.blast, from: 11.5, warns: 855, lock: 260, again: 1300 }, toot: { ...HORN.toot }, slide: { ...HORN.slide }, plug: { ...HORN.plug },
+  further: 1.4, hits: { damage: 35, bounced: 20 }, parry: 180, gust: 14, turns: true,
 };
 export const BLARES = { hp: 130 };
 const TAU = Math.PI * 2, apart = (a: number) => Math.abs(((a + Math.PI) % TAU + TAU) % TAU - Math.PI);

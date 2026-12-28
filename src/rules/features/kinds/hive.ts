@@ -11,6 +11,7 @@ import { gardenAt, gardensIn } from '../imps';
 import { stun } from '../combat';
 import { watch } from './fleecer';
 import type { Kind, KindStep } from './kind';
+import { tierOf, type TierId } from './ranks';
 import type { Loose } from './remade';
 
 /** From one throw to the next, how slowly it backs away from someone close, and how long its arm swings before the honey leaves. */
@@ -34,8 +35,8 @@ export const CROWDED = {
 /** Its numbers. What only the new version has can be left out. */
 export type Hive = Loose<typeof CROWDED> & {
   every?: number;
-  /** It throws `many` times in a row, `apart` from each other: the first at where you are, and each of the others that much further ahead of you. */
-  volley?: { many: number; apart: number; damage: number; ahead: number };
+  /** It throws so many times in a row, by its tier, `apart` from each other: the first at where you are, and the next two each that much further ahead of you. Then it begins again. */
+  volley?: { many: Record<TierId, number>; apart: number; damage: number; ahead: number };
   /** A heavy blow while it swells bursts it: it stands there for `dazed`, and honey glues every enemy within `reach` to the spot for `glued`. */
   bursts?: { reach: number; glued: number; dazed: number };
 };
@@ -109,13 +110,18 @@ export function thrower(C: Hive) { return (imp: Imp, step: KindStep): boolean =>
       return true;
     }
   }
-  const wind = (at: Player) => { memory.at = at.id; memory.ready = now + (C.every ?? EVERY) / step.haste; memory.left = (C.volley?.many ?? 1) - 1; memory.nth = 0; imp.dir = step.to(at); step.set('wind'); };
+  /** Begins to throw, and says whether it may already: while enough others attack them it waits, and tries again at the next step. */
+  const wind = (at: Player): boolean => {
+    step.set('wind');
+    if (imp.state !== 'wind') return false;
+    memory.at = at.id; memory.ready = now + (C.every ?? EVERY) / step.haste; memory.left = (C.volley?.many[tierOf(imp.rank)] ?? 1) - 1; memory.nth = 0; imp.dir = step.to(at);
+    return true;
+  };
   switch (imp.state) {
     case 'hurt': {
       // While it can't swell, it throws at whoever beats it.
       if (!who || t < C.shakes || now >= (memory.calm ?? 0) || now < (memory.ready ?? 0) || !step.may(who) || step.far(who) > HONEY.farthest) return false;
-      wind(who);
-      return true;
+      return wind(who);
     }
     case 'swell': {
       step.slow(14);
@@ -135,7 +141,7 @@ export function thrower(C: Hive) { return (imp: Imp, step: KindStep): boolean =>
       const close = [...players.values()].filter(p => step.may(p) && step.far(p) < HONEY.nearest).sort((a, b) => step.far(a) - step.far(b))[0];
       if (close && (goal || close === who)) { step.turn(step.to(close), 6); step.go(BACKS, step.to(close) + Math.PI); return true; }
       const at = aim();
-      if (at && now >= (memory.ready ?? 0)) { wind(at); return true; }
+      if (at && now >= (memory.ready ?? 0)) { if (wind(at)) return true; }
       const way = who && !goal ? who : goal!, gap = step.far(way);
       if (gap < 0.15 || (way === who && gap < HONEY.farthest - 1.5)) { if (at) step.turn(step.to(at), 6); step.slow(12); return true; }
       step.turn(step.to(way), 6); step.go(HIVE.speed, imp.facing);
@@ -154,7 +160,7 @@ export function thrower(C: Hive) { return (imp: Imp, step: KindStep): boolean =>
       const at = players.get(memory.at ?? -1);
       step.slow(12);
       if (!memory.thrown && t >= LEAVES) { memory.thrown = 1; if (at) {
-        const { volley } = C, ahead = volley ? volley.ahead * memory.nth! * HONEY.flies / 1000 : 0;
+        const { volley } = C, ahead = volley ? volley.ahead * (memory.nth! % 3) * HONEY.flies / 1000 : 0;
         flingHoney(adventure, imp, { x: at.x + (memory.vx ?? 0) * ahead, z: at.z + (memory.vz ?? 0) * ahead }, step.blow(volley?.damage ?? HONEY.damage), step.reach);
       } }
       if (memory.left && t >= LEAVES + 60) { memory.left--; memory.nth!++; step.set('wind'); } else if (t >= HIVE.pounce) step.set('tired');
