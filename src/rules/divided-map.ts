@@ -16,6 +16,8 @@ export const OUT_OF_THE_START = [{ x: 197.2, z: 147, turn: 4 }, { x: 168.7, z: 1
 
 /** The river around the Giant Flowers, from its spring near the birches to the sea. */
 export const FLOWER_RIVER: readonly Point[] = [[428.9, 119.5], [416.3, 121.8], [398.5, 131.4], [364, 158.8], [356.3, 196.8], [350.1, 240.5], [364.9, 287.3], [397.7, 321.6], [436.2, 317.9], [482.2, 318.4], [532, 337.3], [574.8, 362.6], [607.5, 396.9], [622, 406.5], [636, 411], [652, 411], [668, 413]];
+/** Where it runs out as drawn, straight into the sea: its last course (which ends close to the mouth, because the sea knows only of what is near its end), in place of the last five spots, and the middle of its mouth. */
+export const FLOWER_END: readonly Point[] = [[601.6, 394.8], [616, 406.5], [629, 418.5], [641, 430], [652, 441]], FLOWER_MOUTH = { x: 634, z: 423 } as const;
 export const FLOWER_SPRING = { x: 427.6, z: 119.6, reach: 5.2 } as const;
 
 /** Rocks in rows, with many ways through: mossy ones between the forest's areas, light ones in the Hollow. */
