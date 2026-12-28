@@ -1,5 +1,5 @@
 // The right clicks of the other six weapons that had none, beside those in right-clicks.ts. Only the switch of the newer kind of gear lets anyone reach them (SPIRIT in rules/spirit.ts).
-// The Wooden Sword leaps ahead with a stab. The Silver Sword throws a knife that stays, see offhands.ts. The Thistle Hammer hooks into the ground and drags everyone together. The Birch Bow makes arrows rain. The Wooden Staff blows everyone away and puts petals around people that stop a hit. The Silver Wand pushes everyone away with light.
+// The Wooden Sword leaps ahead with a stab. The Silver Sword sends out an arc of wind. The Thistle Hammer hooks into the ground and drags everyone together. The Birch Bow makes arrows rain. The Wooden Staff blows everyone away and puts petals around people that stop a hit. The Silver Wand pushes everyone away with light.
 // Their blows are `special` in WEAPONS (combat.ts). None has an element of its own: whatever is on the weapon works here too, because all of it goes through zap() and STRUCK.
 import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';
@@ -13,10 +13,11 @@ import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { heal, HEALED, mendsWith } from './healing';
 import type { Imp } from './imps';
-import { throwKnife } from './offhands';
 
 /** Distances in tiles, times in milliseconds. stops: how much room the leap leaves to the enemy it stops at. homes: how far it bends to one, in radians. steps: which part of the way each step of it goes. */
 export const LEAP = { far: 3, stops: 1.1, homes: 0.35, steps: [0, 0.1, 0.4, 0.35, 0.15] };
+/** The arc of wind that leaves the Silver Sword, as wide all the way and through everyone. How far it goes is `reach` of the blow. from: where it leaves the blade, in tiles. speed: in tiles for each second. wide: to each side. */
+export const ARC = { from: 0.7, speed: 19, wide: 1.05 };
 /** wide: around the spot it hooks into. to: how far in front of whoever swings they end up. */
 export const HOOK = { wide: 4, to: 1.35, /** What an enemy is pushed to go one tile, before its slide is over. */ tile: 8 };
 /** falls: from the shot until the first arrows come down. hits: how often each enemy in it is hit, and every: how long between two. */
@@ -28,6 +29,7 @@ export const BURST = { heals: 12, self: 6 };
 
 type Enemy = Imp | Foe;
 export type MoreRightNews =
+  | { t: 'arc'; by: number; x: number; z: number; dir: number; far: number; wide: number; element: Element | null }
   /** who: the numbers of the small enemies it drags. x, z: where it hooks into the ground, and to: where they end up. */
   | { t: 'hook'; by: number; x: number; z: number; to: readonly [x: number, z: number]; wide: number; who: readonly number[]; element: Element | null }
   | { t: 'rain'; by: number; x: number; z: number; wide: number; ms: number; element: Element | null }
@@ -41,9 +43,11 @@ export type MoreRightNews =
 const tell = (adventure: Adventure, news: MoreRightNews, to?: Player) => adventure.news('moreRightClicks', news as unknown as Note, to);
 
 interface Cloud { by: Player; piece: SlotBuild; x: number; z: number; next: number; left: number; wide: number; struck: boolean }
-interface State { /** How far someone's browser says that they leap. */ leaps: Map<Player, number>; rains: Cloud[]; petals: Map<Player, { by: Player; piece: SlotBuild; until: number }> }
+/** at: how far it has come. */
+interface Arc { by: Player; piece: SlotBuild; x: number; z: number; dir: number; at: number; far: number; wide: number; damage: number; met: Set<Enemy> }
+interface State { arcs: Arc[];  /** How far someone's browser says that they leap. */ leaps: Map<Player, number>; rains: Cloud[]; petals: Map<Player, { by: Player; piece: SlotBuild; until: number }> }
 const states = new WeakMap<Adventure, State>();
-const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { leaps: new Map(), rains: [], petals: new Map() }).get(adventure)!;
+const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { arcs: [], leaps: new Map(), rains: [], petals: new Map() }).get(adventure)!;
 const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
 const wideOf = (who: Enemy) => ('radius' in who ? who.radius : 0.3);
 const tenth = (n: number) => Math.round(n * 10) / 10;
@@ -73,10 +77,36 @@ const leap: Ability = {
     return true;
   },
 };
-const knife: Ability = {
+/** How far an arc gets from here. Trunks and walls stop it. */
+export function arcFar(land: Adventure['land'], x: number, z: number, dir: number, most: number): number {
+  let far = ARC.from;
+  while (far < most && !land.stopsShot(x + Math.sin(dir) * (far + 0.1), z + Math.cos(dir) * (far + 0.1), 0.1)) far += 0.1;
+  return far;
+}
+const arc: Ability = {
   wait: 300,
-  use: (adventure, player, { dir, power }, piece) => special(adventure, player, dir, () => { const { damage, stagger, reach } = WEAPONS.moonsliver.special; throwKnife(adventure, player, piece, dir, { damage: damage * power, stagger, push: 0, still: true }, reach); }),
+  use: (adventure, player, { dir, power }, piece) => special(adventure, player, dir, () => {
+    const { damage, reach } = WEAPONS.moonsliver.special, { x, z } = player, far = arcFar(adventure.land, x, z, dir, reach * piece.bigger), wide = ARC.wide * piece.bigger, does = tenth(damage * power * might(adventure, player, piece));
+    stateOf(adventure).arcs.push({ by: player, piece, x, z, dir, at: 0, far, wide, damage: does, met: new Set() });
+    tell(adventure, { t: 'arc', by: player.id, x: round(x), z: round(z), dir: round(dir), far: round(far), wide: round(wide), element: piece.element });
+    for (const heard of SWUNG) heard(adventure, { player, damage: does, dir, move: lastOf('moonsliver'), rang: true });
+  }),
 };
+/** Whoever it passes in this step is hit once. The blade itself begins it, so it also meets those right in front. */
+function flyOn(adventure: Adventure, arc: Arc) {
+  const { by, x, z, dir, wide, damage, met } = arc, to = Math.min(arc.far, Math.max(arc.at, ARC.from) + ARC.speed / 20), sin = Math.sin(dir), cos = Math.cos(dir);
+  arc.at = to;
+  if (isDown(adventure, by)) return;
+  for (const who of enemiesNear(adventure, { x, z }, arc.far + 1.5)) {
+    const dx = who.x - x, dz = who.z - z, on = dx * sin + dz * cos, body = wideOf(who);
+    if (met.has(who) || on + body < 0 || on - body > to || Math.abs(dx * cos - dz * sin) > wide + body) continue;
+    // The first counts as the end of a combo.
+    const move = met.size ? 0 : lastOf('moonsliver');
+    met.add(who);
+    zap(adventure, by, who, dir, { damage, stagger: WEAPONS.moonsliver.special.stagger, push: WEAPONS.moonsliver.special.push });
+    for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move });
+  }
+}
 const hook: Ability = {
   wait: 700,
   use: (adventure, player, { dir }, piece) => special(adventure, player, dir, () => {
@@ -136,16 +166,18 @@ const light: Ability = {
     }
   }),
 };
-Object.assign(ABILITIES as { [I in ItemId]?: Ability }, { thorn_sword: leap, moonsliver: knife, acorn_maul: hook, ramhorn_bow: rain, bloom_staff: petals, cloud_staff: light });
+Object.assign(ABILITIES as { [I in ItemId]?: Ability }, { thorn_sword: leap, moonsliver: arc, acorn_maul: hook, ramhorn_bow: rain, bloom_staff: petals, cloud_staff: light });
 
 export const moreRightClicks: Feature = {
   gear: true,
   joined(adventure, player) { for (const [who, { until, piece }] of stateOf(adventure).petals) tell(adventure, { t: 'petals', who: who.id, ms: Math.max(0, Math.round(until - adventure.now)), element: piece.element }, player); },
-  left(adventure, player) { const s = stateOf(adventure); s.leaps.delete(player); s.petals.delete(player); s.rains = s.rains.filter(r => r.by !== player); },
+  left(adventure, player) { const s = stateOf(adventure); s.leaps.delete(player); s.petals.delete(player); s.rains = s.rains.filter(r => r.by !== player); s.arcs = s.arcs.filter(a => a.by !== player); },
   /** How far they are about to leap. The press itself comes right after this. */
   ask(adventure, player, { far }) { if (typeof far === 'number' && far >= 0 && weaponOf(wornBy(adventure, player)) === 'thorn_sword') stateOf(adventure).leaps.set(player, far); },
   step(adventure) {
     const s = stateOf(adventure), { now } = adventure;
+    for (const arc of s.arcs) flyOn(adventure, arc);
+    s.arcs = s.arcs.filter(a => a.at < a.far);
     for (const cloud of s.rains) {
       if (now < cloud.next) continue;
       cloud.next += RAIN.every; cloud.left--;

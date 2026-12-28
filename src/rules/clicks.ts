@@ -8,7 +8,7 @@ export interface RightClick { wait: number; readonly says: string }
 export interface Clicks { readonly left: string; /** Null as long as it has none. */ readonly right: RightClick | null }
 export const CLICKS: { readonly [I in ItemId]?: Clicks } = {
   thorn_sword: { left: 'Combo of quick cuts.', right: { wait: 3000, says: 'Leaps ahead with a deep stab.' } },
-  moonsliver: { left: 'Combo of quick cuts.', right: { wait: 1500, says: 'Throws a silver knife that stays in the enemy for 8 s. Your hits deal 5% more damage for each knife in it.' } },
+  moonsliver: { left: 'Combo of quick cuts.', right: { wait: 1500, says: 'A slash that sends out an arc of wind, or of the element on the sword. It flies through everyone in its way.' } },
   greatsword: { left: 'Combo of heavy cuts.', right: { wait: 6000, says: 'A blow on the ground that raises a line of thorns.' } },
   frostfang: { left: 'Combo of heavy cuts.', right: { wait: 8000, says: 'Spins you around with the blade out.' } },
   harvest_sickle: { left: 'Combo of sweeps.', right: { wait: 2500, says: 'Throws the sickle. It cuts everyone on its way out and back.' } },
