@@ -6,6 +6,7 @@ import { addFoe, hurtPlayer, isDown, removeFoe, resent, type Foe } from '../comb
 import { BOSS_IDS, grudgesOf, type Mind } from '../grudges';
 import { findPage } from '../cooking';
 import { gainXp } from '../levels';
+import { ONLY_NEAR, onlyOf } from '../one-attack';
 import { ITEMS, type Items, type ItemId } from '../../items';
 import { crowdAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './alike';
 import { ahead, isIn, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
@@ -298,6 +299,8 @@ export abstract class Boss {
     this.crowd = Math.max(1, this.near(BOSS.sees)); this.health = round(share * this.full); this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear();
     this.begin('rise');
   }
+  /** For trying it: awake without what usually wakes it. */
+  rouse() { if (this.act === 'home') this.wake(); }
   private play() {
     const { now, act } = this;
     if (act === 'home') { if (this.people.some(p => far(p, this) < BOSS.home.wakes && this.opens(p))) this.wake(); return; }
@@ -327,6 +330,8 @@ export abstract class Boss {
   }
   private choose(target: Player, away: number): boolean {
     this.target = target;
+    const only = onlyOf(this.adventure, this.kind);
+    if (only) { if (away < ONLY_NEAR) { this.began = this.step; this.begin(only); } return away < ONLY_NEAR; }
     const can = Object.entries(this.choices(away)).filter(([act, n]) => n > 0 && act !== this.last);
     // Nothing new to do from here, so it comes closer first.
     if (!can.length) { this.last = ''; this.rest = steps(0.8); return false; }

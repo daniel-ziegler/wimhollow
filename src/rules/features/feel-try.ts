@@ -12,6 +12,7 @@ import { boardWith, type Row } from './build';
 import { IMP_KIND_IDS, type ImpKind } from './kinds';
 import { rankText, readRank } from './kinds/ranks';
 import { CHOICES, choicesNow } from './offhands-try';
+import { attackOf, isGiant, type GiantId, type OneAttack } from './one-attack';
 import { ELEMENTS } from './build';
 import { SPIRIT } from '../spirit';
 import { forgetLast } from './gear';
@@ -53,7 +54,7 @@ export type FeelFoes = keyof typeof FOES;
 /** One enemy that comes: its kind, and its tier and traits (kinds/ranks.ts). */
 export interface Comer { readonly kind: ImpKind; readonly rank: number }
 /** Whom you meet. still: they stand there and never fall. apart: further from each other. */
-export interface Crowd { foes: readonly Comer[]; still: boolean; apart: boolean; boss: boolean }
+export interface Crowd { foes: readonly Comer[]; still: boolean; apart: boolean; boss: GiantId | null; /** They do only this attack, again and again. */ only?: OneAttack | null }
 export const MOST_FOES = 30, MOST_FRIENDS = 5;
 export const isImpKind = (value: unknown): value is ImpKind => among(IMP_KIND_IDS, value);
 /** "imp.veteran.beefy" and back. */
@@ -63,23 +64,26 @@ export function comerOf(text: unknown): Comer | null {
   const [kind, ...words] = text.split('.'), rank = readRank(words);
   return isImpKind(kind) && rank !== null ? { kind, rank } : null;
 }
-/** Reads a name from FOES, or "imp*4,cub.elite.deadly,wartlock,still". "none" is nobody. */
+/** Reads a name from FOES, or "imp*4,cub.elite.deadly,wartlock,still", or "fleecer,only.fleecer.bites" for one attack. "none" is nobody. */
 export function crowdOf(text: unknown): Crowd | null {
   if (typeof text !== 'string') return null;
-  if (Object.hasOwn(FOES, text)) return { foes: FOES[text as FeelFoes].map(kind => ({ kind, rank: 0 })), still: text === 'still' || text === 'apart', apart: text === 'apart', boss: text === 'wartlock' };
+  if (Object.hasOwn(FOES, text)) return { foes: FOES[text as FeelFoes].map(kind => ({ kind, rank: 0 })), still: text === 'still' || text === 'apart', apart: text === 'apart', boss: text === 'wartlock' ? text : null };
   const foes: Comer[] = [], has = new Set<string>();
+  let boss: GiantId | null = null, only: OneAttack | null = null;
   for (const part of text.split(',')) {
     const [name = '', count = '1'] = part.split('*'), comer = comerOf(name);
     if (comer) for (let n = Math.min(MOST_FOES - foes.length, Math.floor(Number(count)) || 1); n > 0; n--) foes.push(comer);
-    else if (name === 'none' || name === 'still' || name === 'apart' || name === 'wartlock') has.add(name); else return null;
+    else if (isGiant(name)) boss = name;
+    else if (name.startsWith('only.')) only = attackOf(name.slice(5));
+    else if (name === 'none' || name === 'still' || name === 'apart') has.add(name); else return null;
   }
-  return { foes, still: has.has('still'), apart: has.has('apart'), boss: has.has('wartlock') };
+  return { foes, still: has.has('still'), apart: has.has('apart'), boss, only };
 }
-export function crowdText({ foes, still, apart, boss }: Crowd): string {
+export function crowdText({ foes, still, apart, boss, only }: Crowd): string {
   const many = new Map<string, number>();
   for (const foe of [...foes].sort((a, b) => IMP_KIND_IDS.indexOf(a.kind) - IMP_KIND_IDS.indexOf(b.kind))) { const text = comerText(foe); many.set(text, (many.get(text) ?? 0) + 1); }
   const all = [...many].map(([text, n]) => (n > 1 ? `${text}*${n}` : text));
-  return [...(all.length || boss ? all : ['none']), ...(boss ? ['wartlock'] : []), ...(still ? ['still'] : []), ...(apart ? ['apart'] : [])].join(',');
+  return [...(all.length || boss ? all : ['none']), ...(boss ? [boss] : []), ...(only ? [`only.${only.of}.${only.attack}`] : []), ...(still ? ['still'] : []), ...(apart ? ['apart'] : [])].join(',');
 }
 
 /** Whole boards to try with one click, for patches that work in ways the four places between gear can't show. The gear is part of them. */

@@ -16,6 +16,7 @@ import { gainXp, XP } from './levels';
 import { crowdAt as countAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
 import { EDGE, turnTo, wayTo } from './bosses/marks';
 import { far, round } from '../numbers';
+import { ONLY_NEAR, onlyOf } from './one-attack';
 
 /** Everything to tune about the fight, in seconds, tiles and health. A plain heart is 20. Its poses in toad-figure.ts follow the same times. */
 export const TOAD = {
@@ -233,6 +234,7 @@ const reel = (b: Boss) => { if (b.stagger >= fullStagger(b) && !isCasting(b.act)
 
 /** Only the smash can come twice in a row. Each of these is as likely as its number. */
 function choose(adventure: Adventure, b: Boss, target: Player) {
+  const only = onlyOf(adventure, 'wartlock') as ToadAct | null;
   const away = far(b, target), rain = b.rainAt <= 0 ? 2 : 0, { most, early } = adventure.gear ? TOAD.gear : TOAD.casts;
   const casts = away < TOAD.shoots && b.claws > 0 && (b.claws >= most || adventure.random() < early);
   const all: [ToadAct, number][] = casts ? [[rain ? 'rain' : 'fire', 1]]
@@ -241,8 +243,9 @@ function choose(adventure: Adventure, b: Boss, target: Player) {
     : [['dash', away < 9 && b.dashAt <= 0 ? 2 : 0], ['rain', away < TOAD.rain.farthest ? rain : 0], ['fire', 4]];
   const can = all.filter(([act, n]) => n > 0 && (act === 'smash' || act !== b.last));
   // Nothing new to do from here, so it comes closer first.
-  if (!can.length) { b.last = 'wait'; b.rest = steps(1.2); return; }
-  const act = pickOne(can, () => adventure.random());
+  if (!can.length && !only) { b.last = 'wait'; b.rest = steps(1.2); return; }
+  if (only && away > ONLY_NEAR) { b.rest = steps(0.2); return; }
+  const act = only ?? pickOne(can, () => adventure.random());
   b.last = act;
   b.began = b.step;
   b.claws = isCasting(act) ? 0 : b.claws + 1;

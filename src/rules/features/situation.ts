@@ -14,6 +14,9 @@ import type { Imp } from './imps';
 import { comerOf, type Comer } from './feel-try';
 import { boardFor, provoke, type Choice } from './offhands-try';
 import { freely, lay, liftPockets } from './patchwork';
+import { attackOf, holdBack, isGiant, showOnly, type GiantId, type OneAttack } from './one-attack';
+import { bossesOf, callBoss, sendBossesOff } from './bosses';
+import { fullHealth, kindOf } from './kinds';
 import { endToad, toadOf, wakeToad } from './toad';
 
 /** The next ones come this long after the last one fell, in milliseconds. */
@@ -34,7 +37,9 @@ export class Situation {
   private down = false;
   private clearAt: number | null = null;
   private readonly comers: Comer[] = [];
-  private boss: boolean;
+  private boss: GiantId | null = null;
+  /** They do only this, and nobody falls. */
+  private only: OneAttack | null = null;
   /** They only stand there and take it, for looking at your own blows. */
   private still = false;
   /** How much further apart than usual they begin. */
@@ -47,10 +52,9 @@ export class Situation {
     const foes = listOf(asked.get('foes'));
     this.still = asked.get('still') !== null;
     this.space = Math.max(0.5, Math.min(3, Number(asked.get('space')) || 1));
-    this.boss = foes.some(([name]) => name === 'wartlock');
     for (const [name, count] of foes) {
       const comer = comerOf(name);
-      if (comer) for (let i = 0; i < count && this.comers.length < MOST; i++) this.comers.push(comer); else if (name !== 'wartlock') this.unknown.push(name);
+      if (comer) for (let i = 0; i < count && this.comers.length < MOST; i++) this.comers.push(comer); else if (isGiant(name)) this.boss = name; else if (name.startsWith('only.')) this.only = attackOf(name.slice(5)); else this.unknown.push(name);
     }
   }
 
@@ -117,19 +121,19 @@ export class Situation {
   }
 
   /** Others from now on. still: they stand there, never hit back and never fall. */
-  meet(comers: readonly Comer[], still: boolean, boss = false, space = 1) {
-    this.comers.splice(0, Infinity, ...comers); this.still = still; this.boss = boss; this.space = space;
+  meet(comers: readonly Comer[], still: boolean, boss: GiantId | null = null, space = 1, only: OneAttack | null = null) {
+    this.comers.splice(0, Infinity, ...comers); this.still = still; this.boss = boss; this.space = space; this.only = only;
     this.fight();
   }
 
-  get fights() { return this.boss || this.comers.length > 0; }
+  get fights() { return this.boss !== null || this.comers.length > 0; }
 
   /** Everyone comes anew, up the screen from you. */
   fight() {
     const { adventure, player } = this;
     for (const foe of this.foes) if (foe) removeImp(adventure, foe);
     this.foes = [];
-    endToad(adventure);
+    endToad(adventure); sendBossesOff(adventure); showOnly(adventure, this.only);
     if (!this.fights) return;
     this.clearAt = null; this.down = false;
     const { health, most } = healthOf(adventure, player);
@@ -140,7 +144,7 @@ export class Situation {
       const way = -2.356 + (i - (comers.length - 1) / 2) * Math.min(0.42, 5 / comers.length) * this.space, far = this.still ? 2.2 + (i % 2) * 1.2 : 4.8 + (i % 2);
       return this.come(comer, x + Math.sin(way) * far, z + Math.cos(way) * far);
     });
-    if (this.boss) wakeToad(adventure, { x: x - 4, z: z - 4 }, true);
+    if (this.boss === 'wartlock') wakeToad(adventure, { x: x - 4, z: z - 4 }, true); else if (this.boss) callBoss(adventure, this.boss, { x: x - 4, z: z - 4 });
   }
 
   private come({ kind, rank }: Comer, x: number, z: number) {
@@ -169,15 +173,24 @@ export class Situation {
     foe.stroll = { ...foe.home, until: now + 5000 };
   }
 
+  /** For looking at one attack for as long as you like: nobody falls. */
+  private show() {
+    const { adventure, player } = this, { health, most } = healthOf(adventure, player);
+    if (health < most) heal(adventure, player, most - health);
+    for (const foe of this.foes) if (foe && foe.state !== 'dead') { const full = fullHealth(kindOf(foe), foe, adventure.gear); foe.hp = full; holdBack(adventure, foe, full); }
+    for (const boss of bossesOf(adventure)) if (boss.act !== 'beaten') boss.health = boss.full;
+  }
+
   /** Call it once for each step. */
   step() {
     const { adventure, player } = this;
     if (!this.fights) return;
     if (this.still) { for (const foe of this.foes) if (foe) this.hold(foe); return; }
+    if (this.only) this.show();
     // Imps are peaceful until someone hits them, but not here.
     for (const foe of this.foes) if (foe) provoke(adventure, player, foe);
     if (isDown(adventure, player)) { this.down = true; return; }
-    const left = this.foes.some(foe => foe && impsIn(adventure).has(foe.id) && foe.state !== 'dead') || (this.boss && toadOf(adventure) !== null);
+    const left = this.foes.some(foe => foe && impsIn(adventure).has(foe.id) && foe.state !== 'dead') || (this.boss === 'wartlock' ? toadOf(adventure) !== null : this.boss !== null && bossesOf(adventure).length > 0);
     if (left && !this.down) { this.clearAt = null; return; }
     this.clearAt ??= adventure.now + AGAIN_MS;
     if (this.down || adventure.now >= this.clearAt) this.fight();
