@@ -6,9 +6,9 @@ import { REMADE } from './remade';
 
 /** The numbers of the Moletain, but for these. They can change while it is there, in the combat lab. */
 export const PEAK: Dig & Required<Pick<Dig, 'stone' | 'charge'>> = {
-  ...DIG, least: 500, raises: 700, lock: 220, up: 2400, heals: { full: 0, missing: 0 },
-  slam: { ...DIG.slam, damage: 34 }, row: { ...DIG.row }, fence: { ...DIG.fence, below: 0 }, stone: 26,
-  charge: { warns: 900, lock: 280, speed: 9.5, long: 7, wide: 0.85, damage: 30, push: 1.8, bumps: 3000, up: 900 },
+  ...DIG, least: 280, most: 1100, emerges: 230, raises: 460, lock: 150, slaps: 320, up: 1100, turns: 3.2, dives: 220, dizzy: 1300, digs: 4.4, detours: 800, heals: { full: 0, missing: 0 },
+  slam: { ...DIG.slam, damage: 34 }, row: { ...DIG.row, warns: 490, each: 50 }, fence: { ...DIG.fence, below: 0 }, stone: 26,
+  charge: { warns: 640, lock: 200, speed: 11.8, long: 7, wide: 0.85, damage: 30, push: 1.8, bumps: 1900, up: 500 },
 };
 export const PEAKS = { hp: 145 };
 export const GRUMPEAK = Object.defineProperties({ ...MOLETAIN, think: digger(PEAK), one: 'Grumpeak', many: 'Grumpeaks', some: 'A Grumpeak' }, {

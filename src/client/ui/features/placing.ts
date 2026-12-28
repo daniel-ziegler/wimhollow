@@ -11,6 +11,7 @@ import { hint } from '../hints';
 import { label, overButton, type Use } from '../use';
 import './placing.css';
 import type { StartScreen } from './screen';
+import { hands } from '../../hands';
 
 /** How long you stay beside something before the button shows, so that it doesn't come up all over a garden as you walk. Q works at once. */
 const SHOWS_AFTER = 600;
@@ -81,7 +82,7 @@ export const placing: StartScreen = app => {
     }
     // With Q it is said for a few seconds and then not for a good while, because a base is full of these. Fingers need the button.
     // Over a lantern E already says so, while holding Q still works. At a workbench it is there every time, small, because people move theirs and looked for how.
-    const shows = near !== null && useWord(near) !== 'Pick up' && (since !== null || (now - came > SHOWS_AFTER && (matchMedia('(pointer: coarse)').matches || near.kind === 'workbench' || hint('take-back', elapsed) !== null)));
+    const shows = near !== null && useWord(near) !== 'Pick up' && (since !== null || (now - came > SHOWS_AFTER && (hands.touch || near.kind === 'workbench' || hint('take-back', elapsed) !== null)));
     app.pin(remove, near && shows ? { x: near.x, y: 0, z: near.z } : null);
     const full = since === null ? 0 : Math.min(1, (now - since) / HOLD_MS);
     remove.style.setProperty('--full', full.toFixed(2));

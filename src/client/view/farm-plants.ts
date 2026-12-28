@@ -154,15 +154,6 @@ const moons = (size: number) => (): Shape => ({ solid: join([...mound(), ...([[0
   glow: join(CRESCENT.map(([a, k]) => put(moonBall(), [Math.sin(a) * 0.32, -0.04 * k * size, Math.cos(a) * 0.26 + 0.02], [0, a * 0.4, 0], k * size))) });
 
 type Grown = readonly [sprout: () => Shape, before: () => Shape, ripe: () => Shape];
-const WOOLLY: Tones = [0x7f93a0, 0xb9cbc0, 0xe6f0dc], SNOWY: Tones = [0xb7b9d4, 0xf3f1f6, 0xffffff], SLATE: Tones = [0x5f5f80, 0x9a9cb8, 0xc9cde0];
-const rocks = (k: number) => [ball([-0.17, 0.03, -0.08], [0.15 * k, 0.12 * k, 0.12 * k], SLATE, [0, 0.4, 0.1], undefined, 7, 5), ball([0.19, 0.02, -0.12], [0.1 * k, 0.08 * k, 0.09 * k], SLATE, [0, 1.4, 0], undefined, 7, 5)];
-/** A white star with a yellow middle that looks up and to the front. */
-const edelStar = (at: Three, size: number, a: number) => put(join([...many(7, i => fine(soft(put(petal({ long: 1, wide: 0.42, thick: 0.08, bend: 0.2, belly: 0.4, tip: 1.6, rows: 5, sides: 5 }).rotateX(1.35), [0, 0, 0], [0, i * TAU / 7, 0]), SNOWY, veined), 0.7)),
-  ...many(6, i => fine(soft(put(petal({ long: 0.62, wide: 0.34, thick: 0.08, bend: 0.1, rows: 4, sides: 5 }).rotateX(1.15), [0, 0.05, 0], [0, (i + 0.5) * TAU / 6, 0]), SNOWY), 0.7)), ...many(6, i => { const b = i * TAU / 5, r = i === 5 ? 0 : 0.17; return fine(ball([Math.sin(b) * r, 0.16, Math.cos(b) * r], 0.11, GOLD, [0, 0, 0], undefined, 7, 5), 0.6); })]), at, [0.65, a, 0], size);
-const EDEL = [[0, 0.62, 0.02, 0.23], [0.24, 0.44, 0.1, 0.19], [-0.24, 0.48, 0.08, 0.2], [0.08, 0.3, 0.27, 0.17], [-0.13, 0.27, 0.25, 0.15]] as const;
-const stars = (ripe: boolean): Shape => ({ solid: join([...mound(), ...rocks(1), ...many(9, i => blade([0, 0.03, 0.03], i * TAU / 9, 1.0, 0.24, 0.06, i % 2 ? WOOLLY : SAGE)),
-  ...EDEL.flatMap(([x, y, z, size], i) => { const h = ripe ? y : y * 0.68; return [stem([[x * 0.2, 0, z * 0.3], [x * 0.7, h * 0.55, z * 0.7], [x, h, z]], 0.016, 0.012, WOOLLY, 5), blade([x * 0.6, h * 0.45, z * 0.6], i * 2.4, 0.8, 0.12, 0.04, WOOLLY), ripe ? edelStar([x, h, z], size, i * 0.25 - 0.3) : ball([x, h + 0.02, z], [0.045, 0.06, 0.045], SNOWY)]; })]) });
-
 export const FARM_PLANTS = {
   // A bare twig with a tuft on top.
   elderberry: [() => ({ solid: join([...mound(), stem([[0, 0, 0], [0.05, 0.16, 0], [-0.02, 0.34, 0]], 0.03, 0.018, TONES.bark), ...many(5, i => feather([-0.02, 0.33, 0], i * TAU / 5 + 0.4, 0.95, 0.25, i % 2 ? GREEN : LIGHT))]) }), () => elder(false), () => elder(true)],
@@ -181,8 +172,6 @@ export const FARM_PLANTS = {
   glowcap: [caps(0.32), caps(0.64), caps(1)],
   rose_truffle: [roses(0.42, 0), roses(0.74, 0.4), roses(1.06, 1)],
   moon_truffle: [moons(0.2), moons(0.45), moons(0.7)],
-  // White woolly stars on silver stalks, over a small gray rock.
-  edelweiss: [() => ({ solid: join([...mound(), ...rocks(0.7), ...many(6, i => blade([0.02, 0.03, 0.05], i * TAU / 6, 0.8, 0.17, 0.05, i % 2 ? WOOLLY : SAGE))]) }), () => stars(false), () => stars(true)],
 } satisfies Record<string, Grown>;
 
 /** The clump of an elderberry, closer up. */

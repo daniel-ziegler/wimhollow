@@ -1,21 +1,22 @@
 // Tooltips are written from data (client/ui/effects.ts). Here the data is held against a fight, and nothing in it may be a text of its own.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // First, because it and elementals.ts need each other.
-import { isPatch, pieceOf, TAG_IDS, type Element } from '../src/rules/patchwork';
+import { isPatch, TAG_IDS, type Element } from '../src/rules/patchwork';
 import { linesOf, plainOf, type Does, type Effect } from '../src/client/ui/effect';
 import { itemEffects, rightEffects, shiftOf } from '../src/client/ui/item-effects';
 import { patchEffects, stateEffects, tagEffects } from '../src/client/ui/effects';
-import { ELEMENTALS, type Bend } from '../src/rules/elementals';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { isWeapon, spawnFoe, WEAPONS, type Weapon } from '../src/rules/features/combat';
-import { buildOf } from '../src/rules/features/build';
 import { soak, stacksOn } from '../src/rules/features/stacks';
 import { isShield, ITEMS, type ItemId } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
 import { SPIRIT } from '../src/rules/spirit';
 import { World } from '../src/rules/world';
+import { boardOfFeel, FEEL, sewnFeel } from '../src/rules/features/feel-try';
+import { hearTags } from '../src/client/tags-shown';
+import { gainsOf } from '../src/client/ui/gains';
 
 const valley = LANDS['valley-1'](), OPEN: WorldMap = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] }, { x, z } = OPEN.spawn;
 const ALL = Object.keys(ITEMS) as ItemId[];
@@ -48,22 +49,14 @@ describe('what a tooltip says about stacks is what happens', () => {
     for (let i = 1; i <= most; i++) { f.hit(element); expect(f.on(element)).toBe(uses && i === most ? 0 : i); }
     if (!uses) { f.hit(element); expect(f.on(element)).toBe(most); }
   });
-  it('Burn deals its part of the damage per second for each stack', () => {
-    const f = fight(), part = JSON.stringify(stateEffects('fire')).match(/"part":([\d.]+)/)![1]!;
-    // 10 damage each second for long enough that it is what people do in a second.
-    for (let i = 0; i < 20; i++) { f.hit('fire'); f.run(1000); }
-    const had = f.foe.hp; f.run(2000);
-    expect((had - f.foe.hp) / 2).toBeCloseTo(10 * Number(part) * f.on('fire'), 0);
-  });
-  it('With the Tinderbox, only a Finisher uses up all Burn, and deals its part of what was left', () => {
-    const bends = [pieceOf('tinderbox')!.bends!], { part } = says(stateEffects('fire', bends), 'flares'), f = fight(['moonsliver', 'fire_patch', 'tinderbox', 'needle']), build = buildOf(f.adventure, f.ada), own = [...build.bends];
-    (build as { bends: readonly Bend[] }).bends = bends;
-    for (let i = 0; i < 20; i++) { f.hit('fire'); f.run(1000); }
-    expect(f.on('fire')).toBe(5);
-    const had = f.foe.hp; soak(f.adventure, f.ada, ['fire'], [{ who: f.foe, damage: 10 }], true);
-    // 10 damage a second, five stacks, and all of their six seconds, because the blow itself put a stack on.
-    expect(f.on('fire')).toBe(0); expect(had - f.foe.hp).toBeCloseTo(10 * ELEMENTALS.fire.hold.burns!.part * 5 * 6 * part, 0);
-    (build as { bends: readonly Bend[] }).bends = own;
+  it('Burn deals its damage each second for each stack, however hard the hits are', () => {
+    const each = (stateEffects('fire').map(e => e.does).find(d => d.k === 'damage') as { much: number }).much;
+    for (const damage of [1, 50]) {
+      const f = fight();
+      for (let i = 0; i < 5; i++) f.hit('fire', damage);
+      const had = f.foe.hp; f.run(4000);
+      expect((had - f.foe.hp) / 4).toBeCloseTo(each * f.on('fire'), 0);
+    }
   });
 });
 
@@ -106,4 +99,12 @@ describe('every item', () => {
   it('makes lines without a hole', () => {
     expect(ALL.flatMap(item => linesOf([...itemEffects(item), ...rightEffects(item, undefined, 'all')]).map(l => `${item}: ${plainOf(l.html)}`)).filter(line => /NaN|undefined|null|Infinity| {2}/.test(line))).toEqual([]);
   });
+});
+// The small bonuses of Tags count from the start, but the page tells about Tags only later. Until then they have to be in the numbers.
+it('the side panel leaves out no bonus of a Tag before Tags are shown', () => {
+  const speed = () => gainsOf(boardOfFeel({ ...FEEL, ...sewnFeel('lightning2') })!).stats.find(s => s.sort === 'quicker')!;
+  try {
+    hearTags(true); expect(speed().own?.much ?? 0).toBeLessThan(speed().much);
+    hearTags(false); expect(speed().own?.much).toBe(speed().much);
+  } finally { hearTags(true); }
 });

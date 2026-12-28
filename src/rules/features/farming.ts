@@ -1,14 +1,10 @@
 // Planters, garden plots and the pail, in worlds with gear. What grows in them, and how water helps, is in rules/crops.ts.
 // A garden plot is four planters with the same `bed`: one pour waters all of it, and one pick takes everything that is ready.
-import { givesMore } from './fed';
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { ROUND_MS } from '../daytime';
-import { bedOf, bestSickle, CROPS, CUT_TO, type Crop, cropFrom, type CropId, cropInfo, cropOf, fasterOf, grownAt, growsHere, grownIn, isCovered, isRipe, isWet, lovesShade, PAIL, pailOf, PAILS, PLANTER_SEEDS, RIPE, seedsIn, SICKLES, type SickleId, starlitChance, WATER, whyNotGrows, soilOf } from '../crops';
-import { isItemId, itemInfo, listItems, type ItemId, type Items } from '../items';
+import { bedOf, bestSickle, CROPS, CUT_TO, cropFrom, type CropId, cropInfo, cropOf, fasterOf, grownAt, growsHere, grownIn, isCovered, isRipe, isWet, lovesShade, PAIL, pailOf, PAILS, PLANTER_SEEDS, RIPE, seedsIn, SICKLES, type SickleId, WATER, soilOf } from '../crops';
+import { isItemId, listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
-import { LUCKY } from '../mining';
-import { FITS, fittedOn, fitting, hangsOn, HEIRLOOM, type PlanterChange, TRINKETS } from '../planters';
 import { spotFor, type Spot } from '../spots';
 import { thingInfo, type Thing } from '../things';
 import { arrivalOn } from '../waterfall';
@@ -18,8 +14,6 @@ import { CAIRNS_REACH } from './cairns';
 import { isDown } from './combat';
 import { isIntro, isOnOwn } from './guide-steps';
 import type { Feature } from './feature';
-import { fedOf } from './fed';
-import { wornBy } from './gear';
 import { hidden, keepOut } from './gathering';
 import { gainHarvestXp } from './levels';
 
@@ -77,16 +71,11 @@ export const shadeSpot = (land: Land, x: number, z: number): Thing | null => pla
 export function whyNotHere(land: Land, x: number, z: number, item: ItemId): string | null {
   const here = planterAt(land, x, z, () => true), crop = here && cropOf(here);
   if (!here) return null;
-  if (FITS.includes(item)) { const fit = fitting(here, item); return fit && 'why' in fit ? fit.why : null; }
-  if (item === 'heirloom_seed') return !crop ? 'plant something here first' : here.state.golden ? 'this plant is golden already' : null;
   if (item === 'shade_cover') return isCovered(here) ? 'it has a cover already' : crop && !lovesShade(crop) ? 'what grows here needs the sun' : null;
   const from = cropFrom(item);
-  return from && !crop ? whyNotGrows(here, from) : null;
+  return from && !crop && !growsHere(here, from) ? ONLY_FUNGI : null;
 }
-/** The planter at this spot that a frame, an arch or a trinket goes on. */
-export const fitSpot = (land: Land, x: number, z: number, item: ItemId): Thing | null => planterAt(land, x, z, t => { const fit = fitting(t, item); return fit !== null && 'change' in fit; });
-/** The planter at this spot with a plant that an heirloom seed can turn golden. */
-export const goldenSpot = (land: Land, x: number, z: number): Thing | null => planterAt(land, x, z, t => cropOf(t) !== null && !t.state.golden);
+export const ONLY_FUNGI = 'only mushrooms and truffles grow under a cover';
 
 // ---- planting and picking ----
 const around = (adventure: Adventure, planter: Thing) => bedOf(adventure.things.values(), planter);
@@ -108,62 +97,44 @@ export function sow(adventure: Adventure, player: Player, planter: Thing, seed: 
 function harvestOf(adventure: Adventure, player: Player, planter: Thing, sickle: SickleId | null): { got: Items; stays: boolean } {
   const { fruit, seed, gives: [few, many], back, again } = cropInfo(cropOf(planter)!);
   if (cropOf(planter) === 'gem' && isTrail(adventure, player)) return { got: { glow_gem: ON_TRAIL.fruit }, stays: true };
-  const { stays: odds, seed: extra, more } = sickle ? SICKLES[sickle] : { stays: 0, seed: 0, more: 0 }, stays = !!again || !!planter.state.golden || adventure.random() < odds;
+  const { stays: odds, seed: extra, more } = sickle ? SICKLES[sickle] : { stays: 0, seed: 0, more: 0 }, stays = !!again || adventure.random() < odds;
   const count = few + more + Math.floor(adventure.random() * (many - few + 1)), seeds = Number((again || !stays) && adventure.random() < back) + Number(adventure.random() < extra);
-  const giant = hangsOn(planter, 'giant_melon') && adventure.random() < TRINKETS.giant_melon.chance ? TRINKETS.giant_melon.more : 1, twice = hangsOn(planter, 'tortoise') ? TRINKETS.tortoise.more : 1;
-  const got: Items = { [fruit]: count * giant * twice, ...(seeds && { [seed]: seeds }), ...(planter.state.lit && { starlit_fruit: 1 }) }, guest = hangsOn(planter, 'butterfly') ? besides(adventure, planter) : null;
-  if (guest) got[guest.fruit] = guest.gives[0];
-  if (adventure.random() < heirloomChance(adventure, player, planter, sickle)) got.heirloom_seed = 1;
-  return { got, stays };
+  return { got: { [fruit]: count, ...(seeds && { [seed]: seeds }) }, stays };
 }
-/** Another kind that grows right beside this one, at random, for the Butterfly. */
-function besides(adventure: Adventure, planter: Thing): Crop | null {
-  const own = cropOf(planter), kinds = [...new Set(adventure.thingsOf('planter').filter(t => Math.hypot(t.x - planter.x, t.z - planter.z) < TRINKETS.butterfly.reach).map(cropOf))].filter(crop => crop !== null && crop !== own) as CropId[];
-  return kinds.length ? cropInfo(kinds[Math.floor(adventure.random() * kinds.length)]!) : null;
-}
-/** Gem plants are ready so soon that each has only a small part of the chance. */
-function heirloomChance(adventure: Adventure, player: Player, planter: Thing, sickle: SickleId | null): number {
-  const { grows, again = grows } = cropInfo(cropOf(planter)!);
-  return HEIRLOOM[sickle ?? 'hand'] * (wornBy(adventure, player).boots === LUCKY ? HEIRLOOM.lucky : 1) * (1 + (fedOf(player).luck ?? 0)) * Math.min(1, again / ROUND_MS);
-}
-const EMPTY = { crop: '', stage: 0, until: 0, days: 0, faster: 1, lit: 0, golden: 0 } as const;
+const EMPTY = { crop: '', stage: 0, until: 0, days: 0, faster: 1 } as const;
 function pick(adventure: Adventure, player: Player, planter: Thing) {
   const got: Items = {}, { now } = adventure, sickle = bestSickle(adventure.bag(player));
   for (const one of around(adventure, planter)) {
     if (!isRipe(one)) continue;
     const { again, grows } = cropInfo(cropOf(one)!), faster = paceOf(adventure, player, cropOf(one)!), { got: from, stays } = harvestOf(adventure, player, one, sickle);
     for (const [item, count] of listItems(from)) got[item] = (got[item] ?? 0) + count;
-    adventure.change(one, again ? { stage: RIPE - 1, lit: 0, faster, until: grownAt(now, again / faster, soilOf(one)) } : stays ? { stage: CUT_TO, lit: 0, faster, until: grownAt(now, grows / RIPE / faster, soilOf(one)) } : EMPTY);
+    adventure.change(one, again ? { stage: RIPE - 1, faster, until: grownAt(now, again / faster, soilOf(one)) } : stays ? { stage: CUT_TO, faster, until: grownAt(now, grows / RIPE / faster, soilOf(one)) } : EMPTY);
     gainHarvestXp(adventure, player, one.id);
   }
-  const [first] = listItems(got);
-  if (first && givesMore(adventure, player)) got[first[0]] = first[1] + 1;
   adventure.give(player, got);
-  for (const item of ['heirloom_seed', 'starlit_fruit'] as const) if (got[item]) { adventure.news('bag', { got: item }, player); break; }
   if (sickle) tellReap(adventure, player, sickle, planter);
 }
 
-/** Changes something about a planter that decides how fast things grow there, such as its cover. What grows there keeps how far it is, and goes on at the new pace. */
-function alter(adventure: Adventure, planter: Thing, change: PlanterChange & { cover?: 0 | 1 }) {
+/** Puts a shade cover on a planter or takes it off. What grows there keeps how far it is, and goes on in the new light. */
+function setCover(adventure: Adventure, planter: Thing, cover: 0 | 1) {
   const { now } = adventure, left = cropOf(planter) && !isRipe(planter) ? grownIn(now, Math.max(now, Number(planter.state.until)), soilOf(planter)) : null;
-  adventure.change(planter, { ...change });
+  adventure.change(planter, { cover });
   if (left !== null) adventure.change(planter, { until: grownAt(now, left, soilOf(planter)) });
 }
 
 /** The word for taking back a planter or what is in it. A cover comes off first. */
 export const planterWord = (planter: Thing) => (isCovered(planter) ? 'Take off cover' : cropOf(planter) ? 'Dig up' : 'Pack up');
-/** Digging up gives the seed back. Packing up takes the whole plot, with a seed and the cover of everything in it, its frame and its trinkets. Nothing that is ready is lost. */
+/** Digging up gives the seed back. Packing up takes the whole plot, with a seed and the cover of everything in it. Nothing that is ready is lost. */
 export function takeBack(adventure: Adventure, player: Player, planter: Thing) {
-  if (isCovered(planter)) { alter(adventure, planter, { cover: 0 }); adventure.give(player, { shade_cover: 1 }); return; }
+  if (isCovered(planter)) { setCover(adventure, planter, 0); adventure.give(player, { shade_cover: 1 }); return; }
   const got: Items = {}, whole = cropOf(planter) === null, all = whole ? around(adventure, planter) : [planter];
   const add = (items: Items) => { for (const [item, count] of listItems(items)) got[item] = (got[item] ?? 0) + count; };
   for (const one of all) {
     const crop = cropOf(one);
-    if (crop) { if (isRipe(one)) add({ [CROPS[crop].fruit]: CROPS[crop].gives[0], ...(one.state.lit && { starlit_fruit: 1 }) }); add({ [CROPS[crop].seed]: 1, ...(one.state.golden && { heirloom_seed: 1 }) }); }
+    if (crop) { if (isRipe(one)) add({ [CROPS[crop].fruit]: CROPS[crop].gives[0] }); add({ [CROPS[crop].seed]: 1 }); }
     if (whole && isCovered(one)) add({ shade_cover: 1 });
     if (whole) adventure.remove(one); else adventure.change(one, EMPTY);
   }
-  if (whole) add(fittedOn(planter));
   if (whole) add(planter.state.bed ? { garden_plot: 1 } : { planter: 1 });
   adventure.give(player, got);
 }
@@ -171,7 +142,7 @@ export function takeBack(adventure: Adventure, player: Player, planter: Thing) {
 /** A raider bit into a plant: it goes back one stage and grows on from there. Its seed is safe, so nobody has to plant it again. */
 export function biteCrop(adventure: Adventure, planter: Thing) {
   const crop = cropOf(planter), stage = Number(planter.state.stage);
-  if (crop && stage > 0) adventure.change(planter, { stage: stage - 1, lit: 0, until: grownAt(adventure.now, CROPS[crop].grows / RIPE, soilOf(planter)) });
+  if (crop && stage > 0) adventure.change(planter, { stage: stage - 1, until: grownAt(adventure.now, CROPS[crop].grows / RIPE, soilOf(planter)) });
 }
 
 // ---- water ----
@@ -211,7 +182,7 @@ export const farming: Feature = {
       let stage = Number(planter.state.stage), until = Number(planter.state.until);
       // More than one stage may have passed while nobody played.
       for (; stage < RIPE && now >= until; until = grownAt(until, CROPS[crop].grows / RIPE / fasterOf(planter), soilOf(planter))) stage++;
-      adventure.change(planter, { stage, until, ...(stage >= RIPE && adventure.random() < starlitChance(planter) && { lit: 1 }) });
+      adventure.change(planter, { stage, until });
     }
   },
   useItem: {
@@ -231,23 +202,8 @@ export const farming: Feature = {
       const planter = shadeSpot(adventure.land, x, z), why = whyNotHere(adventure.land, x, z, 'shade_cover');
       if (!planter) { adventure.say(player, why ? `The cover can’t go here: ${why}.` : 'It goes on a planter or a square of a garden plot.'); return; }
       if (!adventure.take(player, { shade_cover: 1 })) return;
-      alter(adventure, planter, { cover: 1 });
+      setCover(adventure, planter, 1);
       hasPlaced(adventure, player, 'shade_cover');
-    },
-    ...Object.fromEntries(FITS.map(item => [item, (adventure: Adventure, player: Player, { x, z }: Spot) => {
-      const planter = fitSpot(adventure.land, x, z, item), why = whyNotHere(adventure.land, x, z, item), name = itemInfo(item).name, fit = planter && fitting(planter, item);
-      if (!planter || !fit || 'why' in fit) { adventure.say(player, why ? `The ${name} can’t go here: ${why}.` : `The ${name} goes on a planter or a garden plot.`); return; }
-      if (!adventure.take(player, { [item]: fit.takes })) { adventure.say(player, `A garden plot takes ${fit.takes} of these.`); return; }
-      for (const one of around(adventure, planter)) alter(adventure, one, fit.change);
-      if (listItems(fit.back).length) adventure.give(player, fit.back);
-      hasPlaced(adventure, player, item);
-    }])),
-    heirloom_seed(adventure, player, { x, z }) {
-      const planter = goldenSpot(adventure.land, x, z), why = whyNotHere(adventure.land, x, z, 'heirloom_seed');
-      if (!planter) { adventure.say(player, why ? `The seed can’t go here: ${why}.` : 'Put it beside a plant in a planter, and that plant turns golden.'); return; }
-      if (!adventure.take(player, { heirloom_seed: 1 })) return;
-      adventure.change(planter, { golden: 1 });
-      hasPlaced(adventure, player, 'heirloom_seed');
     },
     garden_plot(adventure, player, { x, z }) {
       const spot = plotSpot(adventure.land, adventure.players.values(), x, z);
@@ -275,7 +231,7 @@ export const farming: Feature = {
   },
   /** { plant, seed } with the number of a planter, { fill } at the water, { pour } with the number of a planter, and { grow } from the test tools. */
   ask(adventure, player, { plant, seed, fill, pour: id, grow }) {
-    if (grow === true && adventure.testing) for (const t of adventure.thingsOf('planter')) if (cropOf(t) && !isRipe(t)) adventure.change(t, { stage: RIPE, ...(adventure.random() < starlitChance(t) && { lit: 1 }) });
+    if (grow === true && adventure.testing) for (const t of adventure.thingsOf('planter')) if (cropOf(t)) adventure.change(t, { stage: RIPE });
     if (isDown(adventure, player)) return;
     const near = (id: unknown) => { const t = typeof id === 'number' ? adventure.things.get(id) : undefined; return t?.kind === 'planter' && Math.hypot(t.x - player.x, t.z - player.z) <= USE_REACH + USE_SLACK ? t : null; };
     const empty = near(plant);

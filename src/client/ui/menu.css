@@ -20,4 +20,4 @@
 #music-way .off { display: none; }
 #music-way.muted .off { display: inline; }
 #music-way.muted { color: #1d1830a6; }
-@media (pointer: coarse) { #side #menu-way { display: grid; } }
+:where(.by-touch) { #side #menu-way { display: grid; } }

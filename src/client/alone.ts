@@ -50,6 +50,7 @@ import { Helpers } from './helpers';
 import { usual } from './pace';
 import { thinkHere } from './think';
 import { clock, moment } from './view/sky';
+import { hands } from './hands';
 
 /** Your look stays in this browser until the world is reset, so that its screen comes once and not at every visit. Pages made for trying don't keep it. */
 const LOOK = 'look-alone';
@@ -212,9 +213,9 @@ export class Alone {
       clearInterval(wait);
       if (this.situation !== situation) return;
       situation.begin();
-      const friends = Number(query.get('friends'));
+      const friends = Number(query.get('friends') ?? 0);
       if (friends && this.helpers) { this.helpers.practice = query.get('hurt') !== null; this.helpers.set(Math.min(5, friends)); }
-      const say = query.get('say')?.replace('PRESS', matchMedia('(pointer: coarse)').matches ? 'The round weapon button' : 'Right click');
+      const say = query.get('say')?.replace('PRESS', hands.touch ? 'The round weapon button' : 'Right click');
       const text = situation.unknown.length ? `This link asks for what the game doesn’t know: ${situation.unknown.join(', ')}` : say;
       if (text) this.tell({ t: 'say', text });
     }, 50);
@@ -272,7 +273,7 @@ export class Alone {
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.level === 'number') { if (this.adventure) beLevel(this.adventure, you, m.ask.level); }
         else if ((BETWEEN || FEEL) && m.t === 'ask' && m.feature === 'testing' && m.ask.sees === true) this.adventure?.news('bag', { opens: 'board' }, you);
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && 'between' in m.ask) { const asked = askedOf(m.ask.between); if (this.adventure && this.helpers && asked) { this.helpers.set(asked.tank && asked.fight ? 1 : 0); fightBetween(this.adventure, you, asked); } }
-        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = true; this.helpers.runs = m.ask.runs === true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel, Array.isArray(m.ask.bare) ? m.ask.bare.filter(isWearSlot) : []); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'spawn' in m.ask) { const comer = comerOf(m.ask.spawn); if (comer) this.situation?.add(comer); }

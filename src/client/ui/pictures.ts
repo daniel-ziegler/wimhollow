@@ -16,7 +16,7 @@ const NOTHING = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' vi
 /** What an item looks like right now, for one that changes, such as a pail with water: another file, and what lies over its picture on the bar and in the bag. A feature says so here. */
 export const NOW_LOOKS: { [I in ItemId]?: () => { file: string; over: string } } = {};
 /** What lies over an item's picture where people keep it. */
-export const overlay = (item: ItemId): string => (isShining(item) ? '<i class="dish-shine" aria-hidden="true"></i>' : NOW_LOOKS[item]?.().over ?? '');
+export const overlay = (item: ItemId): string => (isShining(item) ? '<i class="shines" aria-hidden="true"></i>' : NOW_LOOKS[item]?.().over ?? '');
 /** Changes when any of them looks different. */
 export const looksNow = (): string => Object.values(NOW_LOOKS).map(look => { const { file, over } = look(); return file + over; }).join();
 

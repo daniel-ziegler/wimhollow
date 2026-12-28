@@ -67,12 +67,3 @@ Read this before you change the map, or how the ground, water, trees, plants, pa
 - **Footprints** in the snow last a minute (`prints.ts`). Each browser draws its own.
 
 **The rock where newcomers begin** is the mossy one at the foot of the waterfall (`landingOn` and `PERCH` in `rules/waterfall.ts`). While someone stands on it, its own circles don't stop them and they can only step off on the side of the grass (`Land.walk`). Nobody climbs back up. Its height is only for looks (`perchHigh`), and `isFree` still says no there, so nothing is put on it. After a defeat people wake up on the grass beside it (`arrivalOn`), which is also what other places near the start are measured from.
-
-**The divided land** (`divided-1`, the world `divided`, `/?alone&world=divided`) is the wide land as Becca drew it up in pictures. `rules/divided-map.ts` has all its places, in the numbers of the older land `intro-3`, and `rules/divided-land.ts` does the rest:
-- **More room:** `withMoreRoom` moves everything past the start 40 tiles away along x and z. `moved(x, z)` says where a place of the older land is now.
-- **The deep river around the start is a piece of the sea** (`gorge` in `Outline`), so its cliffs, water and mouths come from the coast. `wild.start(x, z)` says whether a place is still on the start's side. Only the two bridges lead out, with old stones and a warning by Wim.
-- **River mouths are round** where `mouths` in `Outline` names them: the sea and the river both reach further there (`coast.rounded`).
-- **A step down in the land** (`wild.drops`, drawn by `client/view/coast/drops.ts`) is only drawn as one. Everyone walks on flat ground, and the camera's fixed slant makes a rock face in front of the rim look like one below it. Nobody can walk where it stands, except on its stairs.
-- **More rivers** go in `wild.also`. Their water runs like that of the brook.
-- **Levels** for each area are in `LEVELS` in `rules/hard-places.ts`. On this land they decide how hard the enemies are, and not the distance.
-- Not there yet: the larger plateau of the market, and the mountain as one climb with the High Peaks. Both are still the ones of the wide land.

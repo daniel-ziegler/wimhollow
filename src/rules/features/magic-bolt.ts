@@ -44,8 +44,7 @@ export const CHARGED = { bursts: 3 };
 /** null: it is there at once and jumps on from enemy to enemy, see storm-staff.ts. */
 export const BOLTS: Record<Element | 'none', BoltWay | null> = {
   none: { speed: 17, size: [0.28, 0.45], part: 1, push: [1, 5], bursts: { wide: 1, part: 0.5 } },
-  // Balanced for a burn that goes by the damage of hits: all in all slightly more than a plain bolt, on one enemy and on six.
-  fire: { speed: 0, size: [0, 0], part: 1, push: [0, 0], pours: { lasts: 1750, every: 250, far: [3.6, 6.5], half: [0.38, 0.62], part: 0.75, others: 0.6, stacks: [2, 3], more: [1, 2] }, waits: 2.4 },
+  fire: { speed: 0, size: [0, 0], part: 1, push: [0, 0], pours: { lasts: 1750, every: 250, far: [3.6, 6.5], half: [0.38, 0.62], part: 0.4, others: 0.4, stacks: [2, 3], more: [1, 2] }, waits: 2.4 },
   lightning: null,
   life: { speed: 12, size: [0.3, 0.45], part: 0.4, push: [0, 0], seeks: 3, stays: { lasts: 4000, every: [500, 500], wide: [1.7, 3.2], part: 0.7, heals: [1.2, 2.4] }, waits: 2.7 },
   wind: { speed: 7, size: [0.8, 1.5], part: 0.3, push: [6, 11], through: true, carries: { every: 250, part: 0.14 }, waits: 1.4 },

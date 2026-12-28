@@ -1,6 +1,6 @@
 // Chains of patches: something in a fight sets off a patch, and that one sets off the next, one after another along the arrows. Only in worlds with gear.
 // What starts a chain and what each patch in it does are parts that combine freely (ChainPart in patchwork.ts). Which patch points at which is in `chains` of work(), and this file runs them.
-// Nothing goes on forever: one chain reaches each patch once, each that does something costs energy, and nothing here counts as using a piece or as a blow of a main hand.
+// Nothing goes on forever: one chain reaches each patch once, those that do something rest afterwards, and nothing here counts as using a piece or as a blow of a main hand.
 import type { Adventure, Note } from '../adventure';
 import { lacksQuiver, type ItemId, type WearSlot } from '../items';
 import { CHAIN, type Element, type Link } from '../patchwork';
@@ -26,11 +26,11 @@ export interface ChainNews { chain: { from: number; item: ItemId; back: WearSlot
 
 /** One chain on its way. boost: Efficacy that it picked up. met: the patches that it has been to. left: where the dash that began it set out. */
 interface Spark { at: number; player: Player; id: number; boost: number; met: Set<number>; links: readonly Link[]; back: WearSlot | null; left: { x: number; z: number } | undefined }
-interface Mine { jars: Map<number, number>; hits: number; hitAt: number; last: { at: number; dir: number; hit: Struck[] } | null }
+interface Mine { /** When each patch may work again. */ rests: Map<number, number>; jars: Map<number, number>; hits: number; hitAt: number; last: { at: number; dir: number; hit: Struck[] } | null }
 interface World { sparks: Spark[]; people: Map<Player, Mine> }
 const worlds = new WeakMap<Adventure, World>();
 const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { sparks: [], people: new Map() }).get(adventure)!;
-const mineOf = (adventure: Adventure, player: Player): Mine => { const { people } = worldOf(adventure); return people.get(player) ?? people.set(player, { jars: new Map(), hits: 0, hitAt: 0, last: null }).get(player)!; };
+const mineOf = (adventure: Adventure, player: Player): Mine => { const { people } = worldOf(adventure); return people.get(player) ?? people.set(player, { rests: new Map(), jars: new Map(), hits: 0, hitAt: 0, last: null }).get(player)!; };
 
 /** Towards the nearest enemy, or the way they look. */
 function aim(adventure: Adventure, player: Player): number {
@@ -88,11 +88,13 @@ function go(adventure: Adventure, { player, id, boost, met, links, back, left }:
   const moment = moments.find(m => m.from === id), link = links.find(l => l.from === id);
   if (moment) { if (setOffBy(adventure, player, moment, boost)) tell(moment.item, moment.front); return; }
   if (!link) return;
-  const { item, does, much, next, fronts } = link, power = much + boost;
+  const { item, does, starts, much, next, fronts } = link, power = much + boost, rest = does ? CHAIN.rests[does] : starts === 'hurt' ? CHAIN.rests.hurt : 0;
+  if (adventure.now < (mine.rests.get(id) ?? 0)) return;
   // Too little spirit energy, and the chain ends here.
   if (does === 'casts' && !canCast(adventure, player, link.spell!, enemiesNear(adventure, player, CHAIN.sees).length > 0)) return;
   const costs = does === 'uses' || does === 'bursts' || does === 'echoes' || does === 'casts';
   if (costs && !spend(adventure, player, COSTS[does], true)) return;
+  if (rest) mine.rests.set(id, adventure.now + rest);
   if (does === 'stores') {
     const full = (mine.jars.get(id) ?? 0) + 1;
     mine.jars.set(id, full % CHAIN.jar); tell(item, null, full);

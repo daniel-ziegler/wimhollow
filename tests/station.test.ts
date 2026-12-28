@@ -1,10 +1,10 @@
 // The cooking station: it grows only for its price, keeps its step in the bag, and never loses or doubles what goes into it.
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
-import { COOKS, TEACHES } from '../src/rules/cooks';
+import { TEACHES } from '../src/rules/cooks';
 import { COOK_MS, DISH_IDS } from '../src/rules/dishes';
 import '../src/rules/features';
-import { hasRoom, setSkill, skillOf, writeBook } from '../src/rules/features/cooking';
+import { hasRoom, skillOf, writeBook } from '../src/rules/features/cooking';
 import { givenBack } from '../src/rules/features/given-back';
 import type { Items } from '../src/rules/items';
 import { Land } from '../src/rules/land';
@@ -61,7 +61,6 @@ it('teaches each cook, a dish that is new to them the most, and keeps it', () =>
   s.cook(broth); s.done(); expect(learned()).toBe(TEACHES.first);
   s.cook(broth); s.done(); expect(learned()).toBe(TEACHES.first + TEACHES.again);
   // By itself a fire of the first step never makes a boosted dish. A better cook does.
-  setSkill(s.adventure, s.ada, { learned: COOKS[1]!.from, made: ['glowcap_broth'] });
   s.time.luck = 0.01; s.cook(broth); s.done(); expect(s.bag()).toEqual({ glowcap_broth: 2, shining_glowcap_broth: 1 });
 });
 it('turns the chopping tables of before into their wood and stone, once', () => {

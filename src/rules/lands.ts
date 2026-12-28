@@ -6,7 +6,6 @@ import { LARGE } from './areas-map';
 import { LOOSE, withClusters } from './hollow-clusters';
 import { forest } from './forest';
 import { craftYard } from './craft-yard';
-import { dividedOutline, withBridgesDry, withDivides, withMoreRoom } from './divided-land';
 import { withClearing } from './grove-land';
 import { FAR, NEAR, withHollow } from './hollow';
 import { withArena } from './hollow-arena';
@@ -67,10 +66,7 @@ const wide = (more = (land: WorldMap) => land, dry?: (points: Layout['ponds'][nu
 /** Whether a pond would run into the river that flows west, or nearly. */
 const byTheRiver = (points: Layout['ponds'][number]) => points.some(([x, z]) => WESTWARD.course.some(p => Math.abs(p[0] - x) < 11 && Math.abs(p[1] - z) < 11));
 
-const beforeCoast = (dirt = WIDE_DIRT) => wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true, true, true), byTheRiver, dirt);
-const riverWest = (dirt = WIDE_DIRT) => withCoast(beforeCoast(dirt), RIVER_WEST);
-/** The same land with the start on a plateau of its own, more room behind it, and rivers, rocks and steps between the areas. */
-const divided = () => withBridgesDry(withCoast(withDivides(withMoreRoom(withGlade(withIntroTrail(beforeCoast(CALM_DIRT)), NEAR_GLADE))), dividedOutline(RIVER_WEST)));
+const riverWest = (dirt = WIDE_DIRT) => withCoast(wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true, true, true), byTheRiver, dirt), RIVER_WEST);
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {
@@ -138,8 +134,6 @@ export const LANDS = {
   'intro-3': () => withGlade(withIntroTrail(riverWest(CALM_DIRT)), NEAR_GLADE),
   /** The same with the ruined market in the sea beside the Giant Trees, shut in by cliffs with one door. See market.ts. */
   'intro-4': () => withMarket(withGlade(withIntroTrail(riverWest(CALM_DIRT)), NEAR_GLADE)),
-  /** For the world `divided`: as Becca drew it up, with the start on a plateau behind a deep river. See divided-map.ts. */
-  'divided-1': () => withMarket(divided()),
   /** A small meadow for testing one thing at a time, see docs/guide/test-links.md. */
   'meadow-1': meadow,
   /** The same with a few trees and a pond, for ?test=craft. */
@@ -149,14 +143,14 @@ export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'divided-1', meadow: 'meadow-1', yard: 'yard-1' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', meadow: 'meadow-1', yard: 'yard-1' } as const satisfies Record<string, LandName>;
 /** The lands before those that saves may still stand on. The build makes them ahead too, because a move needs the old land and the new one, and making one of them during the move once took longer than the hosting allows. */
 export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3'];
 export type WorldName = keyof typeof WORLDS;
 /** The world everyone plays in, at the plain address: the bigger one with the guided start. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. `intro` is the same with a save of its own: the first 15 minutes were tried there before they came to `wide`. `meadow` is only for test links (?test) and never on a server. */
 export const HOME = 'wide' satisfies WorldName;
 /** Worlds with the game's features: bags, Use, crafting and so on. `testing` adds the tools that hand out any item. `gear` is the switch for Alpha 1.0: roles through gear, the patchwork board, levels. Everything new asks for it, as `adventure.gear` or `game.gear`, so the other worlds stay as they are. `intro` is the longer first trail, see INTRO_STEPS in features/guide-steps.ts. */
-export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true; intro?: true } } = { prototype: { testing: true }, hollow: { testing: true }, gear: { testing: true, gear: true }, wide: { testing: true, gear: true, intro: true }, intro: { testing: true, gear: true, intro: true }, divided: { testing: true, gear: true, intro: true }, meadow: { testing: true, gear: true }, yard: { testing: true, gear: true } };
+export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true; intro?: true } } = { prototype: { testing: true }, hollow: { testing: true }, gear: { testing: true, gear: true }, wide: { testing: true, gear: true, intro: true }, intro: { testing: true, gear: true, intro: true }, meadow: { testing: true, gear: true }, yard: { testing: true, gear: true } };
 export const isWorldName = (value: unknown): value is WorldName => typeof value === 'string' && Object.hasOwn(WORLDS, value);
 /** The same for a world that people can join. The meadow and the yard run in one page only. */
 export const isSharedWorld = (value: unknown): value is WorldName => isWorldName(value) && !isLone(value);
