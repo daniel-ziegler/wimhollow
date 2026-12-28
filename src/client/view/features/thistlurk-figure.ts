@@ -66,8 +66,6 @@ export class ThistlurkFigure extends Beast {
       case 'idle': spread = 0.12; tilt = -1.35; roll += Math.sin(time * 1.3) * 0.06; break;
       // Closed. When it hides from blows it is pulled down tight, and trembles before it bursts open.
       case 'lurk': spread = 0; tilt = -Math.PI / 2; rush = 20; if (imp.form === SHUT) { const soon = clamp((t - LURK.hides + 450) / 450); squat = 0.82 + 0.1 * soon; roll = Math.sin(t * 0.07) * 0.09 * soon; hot = 0.25 * soon; } else roll = Math.sin(time * 1.3) * 0.05; break;
-      // It peeps out of its bud, and tiptoes.
-      case 'rush': spread = 0.34; tilt = -0.95; look = 'cross'; high += 0.05; break;
       case 'chase': look = 'cross'; break;
       case 'peek': {
         // It crouches and winds itself up the other way, then holds still, flat like a blade.

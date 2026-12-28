@@ -2,7 +2,7 @@
 // Each keeps its look, its name and its attacks, and gets one more thing that people can use against it.
 import { BELLSTILT_KIND, stilted } from './bellstilt';
 import { IMP } from './imp';
-import { isHeavy, QUICK, type Kind } from './kind';
+import { isHeavy, onStrip, QUICK, type Kind } from './kind';
 import { TOTTER } from './totter';
 import { spinner, WHIRLIGILL } from './whirl';
 
@@ -26,11 +26,8 @@ export const NEW_IMP: Kind = Object.defineProperties({
       slow(7);
       if (t >= IMPS.lands && memory.cut !== imp.since) {
         memory.cut = imp.since;
-        const { long, wide } = cutOf(step.size * step.reach), sin = Math.sin(imp.dir), cos = Math.cos(imp.dir);
-        for (const p of step.adventure.players.values()) {
-          const dx = p.x - memory.fromX!, dz = p.z - memory.fromZ!, along = Math.max(0, Math.min(long, dx * sin + dz * cos));
-          if (Math.hypot(dx - sin * along, dz - cos * along) < wide && step.may(p) && step.sees(p)) step.hurt(p, IMPS.damage, imp.form === SECOND ? 1 : 0.3);
-        }
+        const strip = cutOf(step.size * step.reach), from = { x: memory.fromX!, z: memory.fromZ! };
+        for (const p of step.adventure.players.values()) if (onStrip(from, imp.dir, strip, p) && step.may(p) && step.sees(p)) step.hurt(p, IMPS.damage, imp.form === SECOND ? 1 : 0.3);
       }
       if (t < IMPS.cut) return true;
       if (imp.form === SECOND || !who) set('tired'); else { imp.form = SECOND; set('peek'); }
