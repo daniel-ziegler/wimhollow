@@ -1,5 +1,5 @@
 // The right clicks of the other six weapons that had none, beside those in right-clicks.ts. Only the switch of the newer kind of gear lets anyone reach them (SPIRIT in rules/spirit.ts).
-// The Wooden Sword leaps ahead with a stab. The Silver Sword throws a knife that stays, see offhands.ts. The Thistle Hammer hooks into the ground and drags everyone together. The Birch Bow makes arrows rain. The Wooden Staff puts petals around people that stop a hit. The Silver Wand pushes everyone away with light.
+// The Wooden Sword leaps ahead with a stab. The Silver Sword throws a knife that stays, see offhands.ts. The Thistle Hammer hooks into the ground and drags everyone together. The Birch Bow makes arrows rain. The Wooden Staff blows everyone away and puts petals around people that stop a hit. The Silver Wand pushes everyone away with light.
 // Their blows are `special` in WEAPONS (combat.ts). None has an element of its own: whatever is on the weapon works here too, because all of it goes through zap() and STRUCK.
 import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';
@@ -21,8 +21,8 @@ export const LEAP = { far: 3, stops: 1.1, homes: 0.35, steps: [0, 0.1, 0.4, 0.35
 export const HOOK = { wide: 4, to: 1.35, /** What an enemy is pushed to go one tile, before its slide is over. */ tile: 8 };
 /** falls: from the shot until the first arrows come down. hits: how often each enemy in it is hit, and every: how long between two. */
 export const RAIN = { wide: 1.9, falls: 450, hits: 5, every: 400 };
-/** near: friends this close get them too. */
-export const PETALS = { lasts: 8000, near: 4 };
+/** near: friends this close get them too. throws: how far its blast throws whoever is closest, in tiles. */
+export const PETALS = { lasts: 8000, near: 4, throws: 4 };
 /** heals: with Life on the wand, for each friend in the light, and `self` for whoever holds it. */
 export const BURST = { heals: 12, self: 6 };
 
@@ -33,6 +33,8 @@ export type MoreRightNews =
   | { t: 'rain'; by: number; x: number; z: number; wide: number; ms: number; element: Element | null }
   /** ms: how long they stay, and 0 if they just fall off. */
   | { t: 'petals'; who: number; ms: number; element: Element | null }
+  /** The blast of the staff itself. */
+  | { t: 'blast'; by: number; x: number; z: number; far: number; element: Element | null }
   /** They stopped a hit. */
   | { t: 'spent'; who: number; x: number; z: number; far: number; element: Element | null }
   | { t: 'light'; by: number; x: number; z: number; far: number; element: Element | null };
@@ -94,10 +96,14 @@ const rain: Ability = {
     });
   },
 };
+/** Everyone flies, heavy and angry ones too, and whoever is closest the furthest. */
+const blownFrom = (from: Player, who: Enemy, wide: number) => ({ dir: wayTo(from, who), push: PETALS.throws * HOOK.tile * (1 - 0.35 * Math.min(1, gap(who, from) / wide)), drag: true });
 const petals: Ability = {
   wait: 600,
   use: (adventure, player, { dir }, piece) => special(adventure, player, dir, () => {
-    const ms = PETALS.lasts * piece.efficacy;
+    const ms = PETALS.lasts * piece.efficacy, wide = WEAPONS.bloom_staff.special.reach * piece.bigger;
+    tell(adventure, { t: 'blast', by: player.id, x: round(player.x), z: round(player.z), far: round(wide), element: piece.element });
+    around(adventure, player, piece, player, wide, true, who => blownFrom(player, who, wide));
     for (const who of adventure.players.values()) {
       if (who !== player && (isDown(adventure, who) || gap(who, player) > PETALS.near * piece.bigger)) continue;
       stateOf(adventure).petals.set(who, { by: player, piece, until: adventure.now + ms });
@@ -112,7 +118,7 @@ WARDS.push((adventure, player) => {
   const wide = WEAPONS.bloom_staff.special.reach * mine.piece.bigger;
   tell(adventure, { t: 'spent', who: player.id, x: round(player.x), z: round(player.z), far: round(wide), element: mine.piece.element });
   // Whoever gave them may have left since.
-  around(adventure, adventure.players.has(mine.by.id) ? mine.by : player, mine.piece, player, wide, false, who => ({ dir: wayTo(player, who), push: WEAPONS.bloom_staff.special.push }));
+  around(adventure, adventure.players.has(mine.by.id) ? mine.by : player, mine.piece, player, wide, false, who => blownFrom(player, who, wide));
   return true;
 });
 const light: Ability = {

@@ -23,14 +23,14 @@ export function shrineFor(game: Game): Thing | 'unseen' | null {
   }
   return best;
 }
-/** While you can level up: the closest shrine on this side of the bridge that you haven't used, seen or not, for Wim to lead you to. now: where it leads already, which stays unless another is much closer. */
-export function openShrine(game: Game, now: { x: number; z: number } | null): Thing | null {
+/** While you can level up: the closest shrine on this side of the bridge that you haven't used, seen or not. */
+export function openShrine(game: Game): Thing | null {
   if (!standingOf(game).ready) return null;
   const { land, position } = game, side = land.beyond(position.x, position.z);
   let best: Thing | null = null, least = Infinity;
   for (const thing of land.things.values()) {
     if (thing.kind !== 'shrine' || hasUsed(game, thing) || land.beyond(thing.x, thing.z) !== side) continue;
-    const far = Math.hypot(thing.x - position.x, thing.z - position.z) - (now && Math.hypot(thing.x - now.x, thing.z - now.z) < 1 ? 10 : 0);
+    const far = Math.hypot(thing.x - position.x, thing.z - position.z);
     if (far < least) { best = thing; least = far; }
   }
   return best;

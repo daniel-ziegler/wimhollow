@@ -113,7 +113,7 @@ const BLOCKS = ['Hold right click to keep it up. Raising it Taunts.', `Raised le
 export const TIPS: Readonly<Record<ItemId, TipText>> = {
   // Main hand. Their numbers are in stats.ts.
   thorn_sword: { does: ['Combo of 3: two quick slashes, then a heavy one.', 'Slow clicks repeat the first slash.'] },
-  bloom_staff: { does: ['One press starts the beam, the next stops it.', 'Combo of 3 pulses that damage the enemy you aim at.', `Heals only with a Life Patch pointing at it: then the pulses heal the friend you aim at, and the third raises that friend’s damage. Aimed at nobody, it heals you for ${percent(STAFF.self)} of that.`] },
+  bloom_staff: { does: ['The beam is on for as long as you hold the button.', 'Combo of 3 pulses that damage the enemy you aim at.', `Heals only with a Life Patch pointing at it: then the pulses heal the friend you aim at, and the third raises that friend’s damage. Aimed at nobody, it heals you for ${percent(STAFF.self)} of that.`] },
   greatsword: { does: ['Combo of 3: two wide cuts, then one all around you.', `Right click: wooden spikes up to ${RIFT.far} tiles ahead deal ${WEAPONS.greatsword.special.damage} damage and Stun for ${seconds(RIFT.stuns)}. Cooldown ${seconds(RIFT.wait)}.`] },
   harvest_sickle: { does: ['Combo of 5: three slashes, then two hits all around you.', `Heals only with a Life Patch pointing at it: if the last one hits, it heals you and a friend within ${SICKLE.reach} tiles, and raises that friend’s damage.`] },
   acorn_maul: { does: ['Combo of 2 slow blows. Each hits every enemy in a circle in front of you.'] },
@@ -203,7 +203,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   mosquito: charm('mosquito', '', row('gains', 'Main hand in front', `+${percent(keen('mosquito').steals!)} Life Steal`)),
   stag_beetle: charm('stag_beetle', '', row('gains', 'Main hand in front', `+${percent(keen('stag_beetle').finishes!)} damage to enemies below ${percent(KEEN.low)} health`)),
   lucky_penny: charm('lucky_penny', '', row('gains', 'Main hand in front', `${percent(keen('lucky_penny').crits!)} chance of a Critical Hit`)),
-  spinning_top: charm('spinning_top', '', row('gains', 'Main hand in front', `one more hit at the end of its combo: its last hit again, with ${signed(FINALE.power)} damage and healing and ${signed(FINALE.reach - 1)} range`), aside('A second Spinning Top adds another hit, stronger still.')),
+  spinning_top: charm('spinning_top', '', row('gains', 'Main hand in front', `one more hit at the end of its combo: its last hit again, with ${signed(FINALE.power)} damage and healing and ${signed(FINALE.reach - 1)} range`), aside('A second Spinning Top adds another hit, just as strong, right out of the first.')),
   grasshopper: charm('grasshopper', '', row('gains', 'Main hand in front', 'your first hit out of a dash is the last hit of its combo')),
   hand_mirror: charm('hand_mirror', '', row('gains', 'Main hand in front', `with each hit, a ghost beside you strikes the same way for ${percent(keen('hand_mirror').mirrors!)} of its damage`)),
   prize_pumpkin: charm('prize_pumpkin', '', row('gains', 'Main hand in front', `it becomes a giant: ${by('prize_pumpkin', 'bigger')} range and ${by('prize_pumpkin', 'stronger')} damage and healing`), row('pays', 'Main hand in front', `${by('prize_pumpkin', 'quicker')} Speed`)),

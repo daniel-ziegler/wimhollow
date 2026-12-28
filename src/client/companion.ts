@@ -12,12 +12,12 @@ import { REVIVE } from '../rules/features/revive';
 import { beatsOf, reading } from './beats';
 import { fightOf } from './fight';
 import type { Game } from './game';
-import { nextFor, type Next, type Stop } from './goals';
+import { goalsLeft, isFree, nextFor, type Next, type Stop } from './goals';
 import { revivedFor } from './revive';
 import { Route } from './route';
 import { keepClear } from './keep-clear';
 import { RIGHT, UP } from './view/ruin/picture';
-import { inNewWords, wimRows } from './wim-lines';
+import { inNewWords, wimRows, wimText } from './wim-lines';
 
 interface Spot { x: number; z: number }
 
@@ -30,8 +30,8 @@ const PACE = {
   speaks: 3.2, edge: 1.5, hushes: 12.5, hushesBrief: 6,
   /** Its short words stay this long, and others about the same come after so long at the earliest, in milliseconds. A line with only one row comes once. Becca doesn't want it to repeat itself. */
   stays: 5000, again: 180_000,
-  /** So long it leaves you alone after it told you of a shrine, in milliseconds. Then it leads you there, unless you are on your way. */
-  alone: 60_000,
+  /** After the Seamantis it waits for this much peace before it says that you can go on without it, in milliseconds. */
+  peace: 2500,
   /** On the longer first trail: so long it stays beside you before it leads the way to what comes next, in milliseconds, unless you come this close to that yourself, in tiles. Becca asked for half a minute to a minute. */
   patience: 45_000, joins: 4,
   /** On the way there it gets at most this far ahead of you, in tiles, so that you still see it. Then it waits right there until you are this close again. The same on an upright screen. */
@@ -64,7 +64,7 @@ const DOWN = { x: 0.6691, z: 0.7431 };
 const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** What it says before the next step when you ask, which comes once. */
-const ONCE: ReadonlySet<WimLineId> = new Set(['shrine', 'shrine.map', 'shrine.look', 'roles']);
+const ONCE: ReadonlySet<WimLineId> = new Set(['shrine', 'shrine.map', 'shrine.look']);
 
 export class Companion {
   /** Where it is, and how high. */
@@ -88,7 +88,7 @@ export class Companion {
   private beats: readonly string[] = []; private beat = 0; private shown = 0; private brief = false;
   private next: Next = { stop: null, line: null }; private looked = -Infinity; private waiting = false;
   /** How long it has been beside you since something new came next, whether it has gone there, and what you had when it last looked. */
-  private idle = 0; private off = false; private had = '';
+  private idle = 0; private off = false; private peace = 0; private spokeOf = 0; private had = '';
   private route: Route | null = null; private along = 0;
   /** The step of the way where it waits for you to follow, and which steps it would be seen at. */
   private goal = 0; private followed = false; private readonly pace = { x: 0, z: 0 }; private readonly clearest = new Map<number, boolean>();
@@ -124,6 +124,12 @@ export class Companion {
 
   /** You talked to it, and it says something if there is something to say here. false: only the rules know what, see `ask` in rules/features/wim.ts. */
   answers(): boolean {
+    if (this.free) {
+      // Another goal each time, if there are several.
+      const left = goalsLeft(this.game), goal = left[this.spokeOf++ % Math.max(1, left.length)];
+      this.murmur(goal ? wimText(goal.about ?? 'now.any', { goal: goal.text }) : wimText('now.none'));
+      return true;
+    }
     const { leading, next: { stop, line } } = this, me = this.game.me?.shown;
     if (!leading || !line) return false;
     // On the way there it stays silent. Becca was told of a game far away from any puzzle.
@@ -134,15 +140,26 @@ export class Companion {
   private chirp(line: WimLineId) {
     const rows = wimRows(line), n = this.told.get(line)?.times ?? 0;
     this.tells(line);
-    this.say({ text: rows[n % rows.length]!, needs: [] });
-    this.brief = true;
+    this.murmur(rows[n % rows.length]!);
+  }
+  /** Something short, which goes away again by itself. */
+  private murmur(text: string) { this.say({ text, needs: [] }); this.brief = true; }
+  /** Call for each picture while it hasn't said yet that you can go on without it. True once it has. */
+  parts(elapsedMs: number, quiet: boolean): boolean {
+    const me = this.game.me?.shown;
+    this.peace = me && this.free && this.here && !quiet && !this.words && !this.isDanger(me) ? this.peace + Math.min(elapsedMs, 100) : 0;
+    if (this.peace < PACE.peace) return false;
+    this.murmur(wimText('bye'));
+    return true;
   }
 
   /** It has only just begun, so a click was meant for something else. */
   get isNew() { return this.words !== null && this.said < 700; }
   forget() { this.step = this.words = this.route = null; this.next = { stop: null, line: null }; this.waiting = false; this.clear = 0; this.looked = -Infinity; this.told.clear(); this.idle = 0; this.off = false; }
+  /** Whether you have beaten the Seamantis. Then it only keeps you company, and leads nowhere. */
+  get free() { return isFree(this.game); }
   /** Whether it leads you along the longer first trail. */
-  get leading() { return this.step !== null && this.step !== 'done'; }
+  get leading() { return this.step !== null && !this.free; }
   /** Whether you can see it and talk to it. */
   get here() { return this.clear > 0.5; }
 
@@ -176,24 +193,18 @@ export class Companion {
     if (isNew || (!next.stop && had !== this.had)) { this.idle = 0; this.off = false; }
     this.had = had;
     const { level } = standingOf(game);
-    if (level !== this.level) {
-      this.level = level; this.idle = 0; this.off = false;
-      if (this.brief) this.words = null;
-      // The next time you can level up it may say so again.
-      if (!next.leads) for (const id of ['shrine', 'shrine.map', 'shrine.look'] as const) this.told.delete(id);
-    }
+    // The next time you can level up it may say so again.
+    if (level !== this.level) { this.level = level; for (const id of ONCE) this.told.delete(id); }
   }
   /** By itself it says a line with several rows again only much later, and any other once. */
   private isNews(line: WimLineId) { const told = this.told.get(line); return !told || (wimRows(line).length > 1 && performance.now() - told.at > PACE.again); }
-  /** Whether you are walking toward this spot already. */
-  private isHeading(me: Spot, to: Spot) { const { pace } = this, speed = Math.hypot(pace.x, pace.z), far = apart(me, to); return speed > PACE.moves && far > 0.5 && ((to.x - me.x) * pace.x + (to.z - me.z) * pace.z) / far / speed > PACE.toward; }
   /** Whether both of you are right at the place that its short thing is about. */
   private isAt(stop: Stop, me: Spot) { return apart(this.at, this.clearOf(this.besideTrunks(this.by(stop)), me)) < 1.2 && (apart(this.at, me) < PACE.speaks || apart(stop, me) - stop.aside < PACE.edge); }
   /** Says its short thing to whoever comes close to where it hovers. */
   private greets(me: Spot) {
-    const { next: { stop, line, leads } } = this;
-    if (!line || !this.isNews(line) || (!leads && stop && !this.isAt(stop, me))) return;
-    if ((leads || (stop ? this.off || this.waiting : this.idle > PACE.patience)) && !this.isDanger(me)) this.chirp(line);
+    const { next: { stop, line } } = this;
+    if (!line || !this.isNews(line) || (stop && !this.isAt(stop, me))) return;
+    if ((stop ? this.off || this.waiting : this.idle > PACE.patience) && !this.isDanger(me)) this.chirp(line);
   }
 
   /** An enemy that wants to fight is near. The Seamantis asleep in her silk is none. */
@@ -210,12 +221,10 @@ export class Companion {
     this.last = { x: me.x, z: me.z };
     const { next: { stop }, at, going } = this, far = stop ? Math.max(0, apart(stop, me) - stop.aside) : Infinity;
     this.waiting = far < (narrow ? (this.waiting ? PACE.leavesNarrow : PACE.waitsNarrow) : this.waiting ? PACE.leaves : PACE.waits);
-    const isShrine = this.next.leads === true, guides = this.leading || isShrine;
-    if (stop && guides && (far < PACE.joins || (this.idle > (isShrine ? PACE.alone : PACE.patience) && !(isShrine && this.isHeading(me, stop))))) this.off = true;
-    // You would rather do something else than go to the shrine, so it comes back and leaves you alone for a while again.
-    if (stop && isShrine && this.off && apart(at, me) > PACE.hushes && apart(me, stop) > apart(at, stop) - 2) { this.off = false; this.idle = 0; }
-    if (guides) this.waiting = false;
-    const wants = guides && stop !== null && this.off && !(isShrine && stays);
+    const { leading } = this;
+    if (stop && leading && (far < PACE.joins || this.idle > PACE.patience)) this.off = true;
+    if (leading) this.waiting = false;
+    const wants = leading && stop !== null && this.off;
     this.unseen = wants && !this.inView ? this.unseen + dt : 0;
     this.fetches = wants && (this.unseen > PACE.unseen || (this.fetches && apart(at, me) > PACE.fetched));
     const leads = wants && !this.fetches, to = leads ? this.lead(me, stop, narrow, dt) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me), goes = this.clearOf(this.besideTrunks(to), me);
